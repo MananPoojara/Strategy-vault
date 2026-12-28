@@ -1,7 +1,7 @@
 //! Bennett A. McDowell, 'The ART of Trading' (Wiley 2008; research share copy), ch.18 'Pyramid Trading Points (P and MP)' printed pp.97-104:
 //! the Pyramid Trading Point (PTP) trade: enter one tick beyond the apex, initial stop one tick beyond the base leg. Book id `mcart`.
 //! Lane K4 (catalogue-1214, D042971; lead spot check 15 Dec 2026 found the rule). Independent reference authors/catalog-1214/k4/mcart_ref.py.
-use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "mcart";
 const ID: &str = "mcart_pyramid_point";
@@ -31,7 +31,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Look for a consolidation with at least 20 price bars\"; \"place your long trade entry one tick above the upper consolidation band and your short trade entry one tick below the lower consolidation band\" (pp.169-170)",
             "X|\"Your initial stop loss is placed one tick under the lower band and adjusted upward as market activity warrants\" (p.175); bearish is the mirror",
             "X|\"An initial stop loss is set as on the base leg of the Pyramid Trading Point\" (p.170)"],
-        notes: "[4 unstated choices: (1) the bracket is the high and low of the 20 bars before the last 20, the last 20 all inside them; (2) after the fill the stop follows the base leg of each new Pyramid Trading Point in the trade direction (two rising bars then two falling, bearish mirror), only in the favourable direction; (3) the two orders stay until one fills, and no new bracket is taken while a trade is open; (4) tick 0.01.] Nearest live card is the four-week reversal rule (cov_tc_4week_reversal): that one takes every new 20-day extreme and reverses at the other; this one needs 20 quiet bars first, keeps a stop at the other band and trails by Pyramid points. The optional exit on a close and the 3 percent scalping use of the channel are not coded.", claim: None },
+        notes: "[4 unstated choices: (1) the bracket is the high and low of the 20 bars before the last 20, the last 20 all inside them; (2) after the fill the stop follows the base leg of each new Pyramid Trading Point in the trade direction (two rising bars then two falling, bearish mirror), only in the favourable direction; (3) the two orders stay until one fills, and no new bracket is taken while a trade is open; (4) tick 0.01.] Nearest live card is the four-week reversal rule (cov_tc_4week_reversal): that one takes every new 20-day extreme and reverses at the other; this one needs 20 quiet bars first, keeps a stop at the other band and trails by Pyramid points. Options, off by default: the exit only on a close beyond the base leg, and scalping reversal bars within 3 percent of a band out to the other band.", claim: None },
     StrategyDef { id: ONE, name: "One-Bar Reversal: elongated bar on rising volume, stop entry one tick beyond it", group: "McDowell · The ART of Trading", session: 0,
         dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
@@ -39,7 +39,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Go long on the next bar if prices go one tick above\" the bullish signal bar; bearish: one tick below (pp.123-124)",
             "E|The signal is void if price goes beyond the other side of the signal bar first; a new reversal bar cancels the previous one (p.123)",
             "X|Stop one tick beyond the other side of the signal bar (p.124); \"move your initial stop loss up one tick under the first pullback\" once the trend makes a new high (p.125)"],
-        notes: "[4 unstated choices: (1) a bullish signal bar closes above its open (bearish below); (2) the trend before it: the bar makes a lower low (bearish: higher high) than each of the previous five bars; (3) the trail: a pullback is two falling bars after two rising bars (mirror), and the stop moves one tick under it once price makes a new high above it; (4) no profit target: the trade ends at the stop or when an opposite reversal fills (stop and reverse).] \"At least one third longer than the previous five bars\" is read as at least 4/3 of the longest of the five ranges. The book says some reversals occur on bars that are not elongated and gives this one as the highest-probability form; only that form is coded. Variants not coded: 38 to 50 percent retracement exit (pp.171-176), 5/35 oscillator filter (pp.235-242), RSI(9) 80/20 confirmation (pp.257-258).", claim: None },
+        notes: "[4 unstated choices: (1) a bullish signal bar closes above its open (bearish below); (2) the trend before it: the bar makes a lower low (bearish: higher high) than each of the previous five bars; (3) the trail: a pullback is two falling bars after two rising bars (mirror), and the stop moves one tick under it once price makes a new high above it; (4) no profit target by default: the trade ends at the stop or when an opposite reversal fills (stop and reverse); the printed 38 to 50 percent retracement exit is the option retrace, its prior trend measured from the extreme of the last span (20) bars.] \"At least one third longer than the previous five bars\" is read as at least 4/3 of the longest of the five ranges. The book says some reversals occur on bars that are not elongated and gives this one as the highest-probability form; only that form is coded. Options, all off by default: countertrend or with-trend entries by the last Pyramid Point, the scalping stop-and-reverse, the 5/35 oscillator and the RSI(9) confirmation.", claim: None },
     StrategyDef { id: TWO, name: "Two-Bar Reversal: a bar against its reverse, stop entry one tick beyond the signal bar", group: "McDowell · The ART of Trading", session: 0,
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
@@ -47,7 +47,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Signal is voided if prices on the next price bars go below the signal bar before going above it\" (p.134)",
             "X|\"Set your initial stop loss one tick under the low of the first price bar in the bullish ART Two-Bar Reversal pattern\" (p.134); bearish is the mirror",
             "X|\"Move your initial stop loss up one tick under the first pullback\" once the trend makes a new high (p.125)"],
-        notes: "[4 unstated choices: (1) the pair as drawn (pp.133-134): the first bar closes below its open, the second closes above its open and above the first bar's open, without going below the first bar's low (bearish mirror); (2) the trend before it: the first bar makes a lower low (higher high) than each of the five bars before it; (3) the trail: a pullback is two falling bars after two rising bars (mirror), and the stop moves one tick under it once price makes a new high above it; (4) no profit target: the trade ends at the stop or when an opposite reversal fills.] No volume minimum (printed, p.133).", claim: None }]
+        notes: "[4 unstated choices: (1) the pair as drawn (pp.133-134): the first bar closes below its open, the second closes above its open and above the first bar's open, without going below the first bar's low (bearish mirror); (2) the trend before it: the first bar makes a lower low (higher high) than each of the five bars before it; (3) the trail: a pullback is two falling bars after two rising bars (mirror), and the stop moves one tick under it once price makes a new high above it; (4) no profit target by default: the trade ends at the stop or when an opposite reversal fills; the printed retracement exit is the option retrace.] Same options as the One-Bar card, off by default. No volume minimum (printed, p.133).", claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     match id {
@@ -59,7 +59,21 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if ![ID, BRK, ONE, TWO].contains(&id) { return None; }
-    Some(vec![ParamDef { key: "tick", label: "Tick (printed: one tick; 0.01)", def: 0.01, min: 0.0001, max: 1., step: 0.0001 }])
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    let mut v = vec![p("tick", "Tick (printed: one tick; 0.01)", 0.01, 0.0001, 1., 0.0001)];
+    v.extend(match id {
+        ID => vec![p("revexit", "Scalp (p.151): also exit one tick beyond an opposite One-Bar Reversal (0/1)", 0., 0., 1., 1.)],
+        BRK => vec![p("close_exit", "Alternate exit (p.170): a Pyramid base leg is broken only on a close (0/1)", 0., 0., 1., 1.),
+            p("scalp3", "Scalp the channel (p.175): reversal bars within 3% of a band, out at the other band (0/1)", 0., 0., 1., 1.)],
+        _ => vec![p("retrace", "Exit at this % retracement of the prior trend (pp.143, 155: 38 or 50; 0 = off)", 0., 0., 50., 1.),
+            p("span", "Bars back to the start of the prior trend (for the retracement)", 20., 5., 250., 1.),
+            p("trend", "Last Pyramid Point: 0 ignore, 1 trade with it, -1 countertrend only (pp.141-143, 147-151)", 0., -1., 1., 1.),
+            p("points", "Countertrend only after this many Pyramid Points in a row (p.143: 4; 0 = off)", 0., 0., 4., 1.),
+            p("sar", "Scalp between reversals (pp.147, 186): no trailing stop, stop and reverse (0/1)", 0., 0., 1., 1.),
+            p("osc", "5/35 oscillator on lows (pp.207-212): 0 off, methods 1-3 filter the entry, 4 = its exit", 0., 0., 4., 1.),
+            p("rsi", "RSI(9) 80/20 (p.227): buy only if the last band broken was 80, sell only if 20 (0/1)", 0., 0., 1., 1.)],
+    });
+    Some(v)
 }
 
 #[derive(Clone, Copy)]
@@ -89,13 +103,14 @@ fn stop_out(x: &Ctx, t: usize, pos: &mut Option<Pos>, out: &mut Vec<Trade>) {
     out.push(finish(q, t, px, "stop"));
 }
 
-fn bracket(x: &Ctx, from: usize, to: usize, tick: f64) -> Vec<Trade> {
+fn bracket(x: &Ctx, from: usize, to: usize, tick: f64, close_exit: bool) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let max = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max);
     let min = |v: &[f64]| v.iter().copied().fold(f64::MAX, f64::min);
     let mut out = Vec::new();
     let mut pos: Option<Pos> = None;
     let mut band: Option<(f64, f64, usize)> = None;
+    let mut leg: Option<f64> = None; // close_exit: the level a close must break
     for t in from..=to {
         if ![o[t], h[t], l[t], c[t]].iter().all(|v| v.is_finite()) { continue; }
         stop_out(x, t, &mut pos, &mut out);
@@ -105,12 +120,20 @@ fn bracket(x: &Ctx, from: usize, to: usize, tick: f64) -> Vec<Trade> {
             if dir != 0. {
                 let (px, stop) = if dir > 0. { (o[t].max(buy), sell) } else { (o[t].min(sell), buy) };
                 band = None;
+                leg = None;
                 let q = Pos { dir, e: t, px, stop, sig };
                 if (dir > 0. && l[t] <= stop) || (dir < 0. && h[t] >= stop) { out.push(finish(q, t, stop, "stop")); } else { pos = Some(q); }
             }
         }
         if let Some(q) = pos.as_mut() {
-            if t > q.e { if let Some((_, base)) = point(x, t, q.dir) { ratchet(q, base, tick); } }
+            if leg.is_some_and(|v| (c[t] - v) * q.dir < 0.) {
+                let q = pos.take().unwrap(); out.push(finish(q, t, c[t], "close beyond the base leg"));
+            } else if t > q.e {
+                if let Some((_, base)) = point(x, t, q.dir) {
+                    if close_exit { let v = base - q.dir * tick; leg = Some(leg.map_or(v, |w| if q.dir > 0. { w.max(v) } else { w.min(v) })); }
+                    else { ratchet(q, base, tick); }
+                }
+            }
         } else if band.is_none() && t >= from + 39 {
             let (up, dn) = (max(&h[t - 39..t - 19]), min(&l[t - 39..t - 19]));
             if max(&h[t - 19..=t]) <= up && min(&l[t - 19..=t]) >= dn { band = Some((up, dn, t)); }
@@ -120,11 +143,38 @@ fn bracket(x: &Ctx, from: usize, to: usize, tick: f64) -> Vec<Trade> {
     out
 }
 
-fn reversal(x: &Ctx, from: usize, to: usize, tick: f64, two: bool) -> Vec<Trade> {
+/// The 1B (elongated bar, rising volume) or 2B (bar and its reverse) signal at t in direction dir: (entry side, extreme).
+fn signal(x: &Ctx, t: usize, two: bool, dir: f64) -> Option<(f64, f64)> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let vol = |i: usize| x.r[i].volume.unwrap_or(f64::NAN);
+    if t < if two { 6 } else { 5 } { return None; }
+    // the extreme bar: the signal bar itself (1B) or the bar before it (2B)
+    let e = if two { t - 1 } else { t };
+    if !two {
+        let longest = (t - 5..t).map(|i| h[i] - l[i]).fold(0., f64::max);
+        if !(h[t] - l[t] > 0. && h[t] - l[t] >= longest * 4. / 3. && vol(t) > vol(t - 1) && vol(t) > vol(t - 2)) { return None; }
+    }
+    let body = |i: usize| (c[i] - o[i]) * dir;
+    let extreme = (e - 5..e).all(|i| if dir > 0. { l[e] < l[i] } else { h[e] > h[i] });
+    let inside = if dir > 0. { l[t] >= l[e] } else { h[t] <= h[e] };
+    let pair = !two || (body(e) < 0. && (c[t] - o[e]) * dir > 0. && inside);
+    (body(t) > 0. && extreme && pair).then(|| (if dir > 0. { h[t] } else { l[t] }, if dir > 0. { l[e] } else { h[e] }))
+}
+
+/// The printed variants of the reversal cards; all off by default.
+struct Filters { retrace: f64, span: usize, trend: f64, points: usize, sar: bool, osc: u8, rsi: bool }
+
+fn reversal(x: &Ctx, from: usize, to: usize, tick: f64, two: bool, f: &Filters) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    // 5/35 price oscillator on lows (simple averages)
+    let (fast, slow) = (sma(&x.l, 5), sma(&x.l, 35));
+    let hist: Vec<f64> = fast.iter().zip(&slow).map(|(a, b)| a - b).collect();
+    let r = rsi(&x.c, 9);
+    let mut band = 0.; // the last RSI band broken: 1 = above 80, -1 = below 20
+    let (mut last, mut run) = (0., 0usize); // direction of the last Pyramid Point and how many in a row
     let mut out = Vec::new();
     let mut pos: Option<Pos> = None;
+    let mut target: Option<f64> = None;
     let mut order: Option<(f64, f64, Setup)> = None; // direction, void price, levels (apex = entry side, base = stop side)
     let mut pull: Option<(f64, f64)> = None; // pullback waiting for a new extreme
     for t in from..=to {
@@ -136,41 +186,105 @@ fn reversal(x: &Ctx, from: usize, to: usize, tick: f64, two: bool) -> Vec<Trade>
             let stopped = if dir > 0. { l[t] <= stop } else { h[t] >= stop };
             if if dir > 0. { h[t] >= trig } else { l[t] <= trig } {
                 order = None;
-                if pos.as_ref().map_or(true, |q| q.dir != dir) {
-                    let fill = if dir > 0. { o[t].max(trig) } else { o[t].min(trig) };
+                let fill = if dir > 0. { o[t].max(trig) } else { o[t].min(trig) };
+                // the entry bar's low is not known at the fill: the lower of open and fill stands in for it
+                let pass = f.osc == 0 || f.osc == 4 || (t >= 35 && {
+                    let low = o[t].min(fill);
+                    let now = hist[t - 1] + (low - l[t - 5]) / 5. - (low - l[t - 35]) / 35.;
+                    match f.osc {
+                        1 => (now - hist[t - 1]) * dir > 0.,
+                        2 => (now - hist[t - 1]) * dir > 0. && now * dir > 0.,
+                        _ => (now - hist[s.sig]) * dir > 0.,
+                    }
+                });
+                if pass && pos.as_ref().map_or(true, |q| q.dir != dir) {
                     if let Some(q) = pos.take() { out.push(finish(q, t, fill, "opposite reversal")); }
                     let q = Pos { dir, e: t, px: fill, stop, sig: s.sig };
                     pull = None;
+                    target = (f.retrace > 0.).then(|| {
+                        let start = (s.sig.saturating_sub(f.span)..s.sig).map(|i| if dir > 0. { h[i] } else { l[i] }).fold(s.base, |a: f64, b| if dir > 0. { a.max(b) } else { a.min(b) });
+                        s.base + f.retrace * (start - s.base)
+                    }).filter(|v| (v - fill) * dir > 0.); // no target if the entry is already past the level
                     if stopped { out.push(finish(q, t, stop, "stop")); } else { pos = Some(q); }
                 }
             } else if dead { order = None; }
+        }
+        if let (Some(q), Some(v)) = (pos.as_ref(), target) {
+            if (q.dir > 0. && h[t] >= v) || (q.dir < 0. && l[t] <= v) {
+                let px = if q.dir > 0. { o[t].max(v) } else { o[t].min(v) };
+                let q = pos.take().unwrap(); out.push(finish(q, t, px, "retracement target"));
+            }
+        }
+        if f.osc == 4 && t >= 34 {
+            if pos.as_ref().is_some_and(|q| t > q.e && point(x, t, -q.dir).is_some() && hist[t] * q.dir < 0.) {
+                let q = pos.take().unwrap(); out.push(finish(q, t, c[t], "minor point across the zero line"));
+            }
         }
         if let Some(q) = pos.as_mut() {
             if let Some((apex, base)) = pull {
                 if (q.dir > 0. && h[t] > apex) || (q.dir < 0. && l[t] < apex) { ratchet(q, base, tick); pull = None; }
             }
-            if t > q.e { if let Some(p) = point(x, t, q.dir) { pull = Some(p); } }
+            if !f.sar && t > q.e { if let Some(p) = point(x, t, q.dir) { pull = Some(p); } }
         }
-        let first = if two { 6 } else { 5 };
-        if t < from + first || t < first { continue; }
-        // the extreme bar: the signal bar itself (1B) or the bar before it (2B)
-        let e = if two { t - 1 } else { t };
-        if !two {
-            let longest = (t - 5..t).map(|i| h[i] - l[i]).fold(0., f64::max);
-            if !(h[t] - l[t] > 0. && h[t] - l[t] >= longest * 4. / 3. && vol(t) > vol(t - 1) && vol(t) > vol(t - 2)) { continue; }
+        if r[t] > 80. { band = 1.; } else if r[t] < 20. { band = -1.; }
+        for d in [1., -1.] {
+            if point(x, t, d).is_some() { run = if last == d { run + 1 } else { 1 }; last = d; }
         }
+        if t < from + if two { 6 } else { 5 } { continue; }
         for dir in [1., -1.] {
-            let body = |i: usize| (c[i] - o[i]) * dir;
-            let extreme = (e - 5..e).all(|i| if dir > 0. { l[e] < l[i] } else { h[e] > h[i] });
-            let inside = if dir > 0. { l[t] >= l[e] } else { h[t] <= h[e] };
-            let pair = !two || (body(e) < 0. && (c[t] - o[e]) * dir > 0. && inside);
-            if body(t) > 0. && extreme && pair {
-                let apex = if dir > 0. { h[t] } else { l[t] };
-                let base = if dir > 0. { l[e] } else { h[e] };
-                // void: one tick beyond the signal bar's other side
-                let void = if dir > 0. { l[t] - tick / 2. } else { h[t] + tick / 2. };
-                order = Some((dir, void, Setup { apex, base, sig: t }));
-            }
+            let Some((apex, base)) = signal(x, t, two, dir) else { continue };
+            if f.trend != 0. && last != dir * f.trend { continue; }
+            if f.points > 0 && !(last == -dir && run >= f.points) { continue; }
+            if f.rsi && band != dir { continue; }
+            // void: one tick beyond the signal bar's other side
+            let void = if dir > 0. { l[t] - tick / 2. } else { h[t] + tick / 2. };
+            order = Some((dir, void, Setup { apex, base, sig: t }));
+        }
+    }
+    if let Some(q) = pos { let mut t = finish(q, to, c[to], "open"); t.open = true; out.push(t); }
+    out
+}
+
+/// p.175: inside a bracket, trade reversal bars that form within 3% of a band; out at the other band or the bar's stop.
+fn channel_scalp(x: &Ctx, from: usize, to: usize, tick: f64) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut out = Vec::new();
+    let mut pos: Option<Pos> = None;
+    let mut target = 0.;
+    let mut band: Option<(f64, f64)> = None;
+    let mut order: Option<(f64, Setup)> = None;
+    for t in from..=to {
+        if ![o[t], h[t], l[t], c[t]].iter().all(|v| v.is_finite()) { continue; }
+        stop_out(x, t, &mut pos, &mut out);
+        if let Some((dir, s)) = order {
+            let (trig, stop) = (s.apex + dir * tick, s.base - dir * tick);
+            let dead = if dir > 0. { l[t] <= stop } else { h[t] >= stop };
+            if if dir > 0. { h[t] >= trig } else { l[t] <= trig } {
+                order = None;
+                if let (None, Some((up, dn))) = (pos.as_ref(), band) {
+                    let q = Pos { dir, e: t, px: if dir > 0. { o[t].max(trig) } else { o[t].min(trig) }, stop, sig: s.sig };
+                    target = if dir > 0. { up } else { dn };
+                    if dead { out.push(finish(q, t, stop, "stop")); } else { pos = Some(q); }
+                }
+            } else if dead { order = None; }
+        }
+        if pos.as_ref().is_some_and(|q| (q.dir > 0. && h[t] >= target) || (q.dir < 0. && l[t] <= target)) {
+            let q = pos.take().unwrap();
+            let px = if q.dir > 0. { if t == q.e { q.px.max(target) } else { o[t].max(target) } } else if t == q.e { q.px.min(target) } else { o[t].min(target) };
+            out.push(finish(q, t, px, "other band"));
+        }
+        // a close outside ends the bracket
+        if band.is_some_and(|(up, dn)| c[t] > up || c[t] < dn) { band = None; order = None; }
+        if band.is_none() && t >= from + 39 {
+            let up = h[t - 39..t - 19].iter().copied().fold(f64::MIN, f64::max);
+            let dn = l[t - 39..t - 19].iter().copied().fold(f64::MAX, f64::min);
+            if (t - 19..=t).all(|i| h[i] <= up && l[i] >= dn) { band = Some((up, dn)); }
+        }
+        let Some((up, dn)) = band else { continue };
+        for dir in [1., -1.] {
+            let Some((apex, base)) = signal(x, t, false, dir) else { continue };
+            let edge = if dir > 0. { dn } else { up };
+            if (base - edge).abs() <= 0.03 * edge.abs() { order = Some((dir, Setup { apex, base, sig: t })); }
         }
     }
     if let Some(q) = pos { let mut t = finish(q, to, c[to], "open"); t.open = true; out.push(t); }
@@ -181,8 +295,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if ![ID, BRK, ONE, TWO].contains(&id) { return None; }
     if from >= to || to >= x.r.len() { return Some(Vec::new()); }
     let tick = p.get("tick").copied().unwrap_or(0.01);
-    if id == BRK { return Some(bracket(x, from, to, tick)); }
-    if id == ONE || id == TWO { return Some(reversal(x, from, to, tick, id == TWO)); }
+    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| params(id).and_then(|v| v.into_iter().find(|d| d.key == k)).map_or(0., |d| d.def));
+    if id == BRK { return Some(if g("scalp3") >= 0.5 { channel_scalp(x, from, to, tick) } else { bracket(x, from, to, tick, g("close_exit") >= 0.5) }); }
+    if id == ONE || id == TWO {
+        let f = Filters { retrace: g("retrace") / 100., span: g("span").max(5.) as usize, trend: g("trend"), points: g("points") as usize, sar: g("sar") >= 0.5, osc: g("osc") as u8, rsi: g("rsi") >= 0.5 };
+        return Some(reversal(x, from, to, tick, id == TWO, &f));
+    }
+    let revexit = g("revexit") >= 0.5;
+    let mut rev: Option<(f64, f64, f64)> = None; // latest reversal bar: (direction, trigger, the other side)
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out = Vec::new();
     let (mut lg, mut sh): (Option<Setup>, Option<Setup>) = (None, None);
@@ -196,6 +316,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let gap = if q.dir > 0. { o[t] <= q.stop } else { o[t] >= q.stop };
                 let px = if gap { o[t] } else { q.stop }; out.push(finish(q, t, px, "stop"));
             } else { pos = Some(q); }
+        }
+        if let (Some(q), Some((d, trig, _))) = (pos.as_ref(), rev) {
+            if q.dir != d && (if d > 0. { h[t] >= trig } else { l[t] <= trig }) {
+                let px = if d > 0. { o[t].max(trig) } else { o[t].min(trig) };
+                let q = pos.take().unwrap(); out.push(finish(q, t, px, "opposite reversal")); rev = None;
+            }
+        }
+        if rev.is_some_and(|(d, _, void)| if d > 0. { l[t] < void } else { h[t] > void }) { rev = None; }
+        if revexit && t >= from + 5 {
+            for d in [1., -1.] { if let Some((apex, _)) = signal(x, t, false, d) { rev = Some((d, apex + d * tick, if d > 0. { l[t] } else { h[t] })); } }
         }
         // 2. working entry orders: long first, then short
         for dir in [1., -1.] {
@@ -262,10 +392,21 @@ mod tests {
         let t = bars(&v);
         assert!((t[0].legs[0].px - 15.).abs() < 1e-9 && t[0].open);
     }
-    fn go(id: &str, v: &[(f64, f64, f64, f64, f64)]) -> Vec<Trade> {
+    fn go(id: &str, v: &[(f64, f64, f64, f64, f64)]) -> Vec<Trade> { go_with(id, v, &[]) }
+    fn go_with(id: &str, v: &[(f64, f64, f64, f64, f64)], p: &[(&str, f64)]) -> Vec<Trade> {
         let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, b)| crate::Row { ticker: "T".into(), date: format!("d{i:03}"), open: b.0, high: b.1, low: b.2, close: b.3, volume: Some(b.4) }).collect();
         let x = Ctx::new(&r, &r, &[]);
-        run(id, &x, 0, r.len() - 1, &BTreeMap::new()).unwrap()
+        let p: Params = p.iter().map(|(k, v)| (k.to_string(), *v)).collect();
+        run(id, &x, 0, r.len() - 1, &p).unwrap()
+    }
+    #[test]
+    fn retracement_option_takes_profit_half_way_back() {
+        let mut v = vec![(19., 20., 18., 19., 100.); 5];
+        v.push((9., 11.6, 8.6, 11.4, 200.));
+        v.push((11.4, 12., 11., 11.8, 100.));
+        v.push((12., 15., 11.9, 14.8, 100.));
+        let t = go_with(ONE, &v, &[("retrace", 50.)]);
+        assert!(t.len() == 1 && (t[0].exit_px - 14.3).abs() < 1e-9);
     }
     #[test]
     fn bracket_buys_above_the_band_after_twenty_quiet_bars() {
