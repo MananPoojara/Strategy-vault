@@ -147,9 +147,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "[Declared readings] Two unstated choices: n = 35 days; trigger = 0.7. The position follows the trend state."),
         d("kftsm5_rattlesnake", "Kaufman / Williams rattlesnake: band squeeze, then the Chaikin money flow crosses zero", "Both", true, &[
             "F|A 20-day, 2 standard deviation Bollinger band, a 20-day Keltner channel and a 21-day Chaikin oscillator (5th ed., PDF p.350)",
+            "F|The Keltner band is 1 x the average high-low range around the average of (H+L+C)/3: \"with a band on each side formed from the 10-day moving average of the high-low range\" (5th ed., PDF p.353; also p.341)",
             "E|\"The Bollinger bands constrict to inside the Keltner Channel while the Chaikin Oscillator is below zero. The Chaikin Oscillator crosses above the zero line\"; shorts mirrored (5th ed., PDF p.350)",
             "X|The opposite signal (our choice; the page gives no exit)."],
-          "[Declared readings] Three unstated choices: Keltner channel = 20-day average of (H+L+C)/3 plus and minus 1 x the 20-day average range; the 21-day oscillator is Chaikin money flow (sum of close-location x volume over sum of volume); the squeeze is read on the day before the cross."),
+          "[Declared readings] The 20-day length is p.350, the width the book's own (p.353, p.341). The 21-day oscillator is read as Chaikin money flow (sum of close-location x volume over sum of volume). The squeeze may fall on any day of the oscillator's stretch below zero (short: above) that the cross ends (R4 #1041); option day_before = 1: only on the day before the cross."),
         d("kftsm5_maxwell3", "Kaufman / Maxwell 5-day average-off and 10-day weighted average", "Both", false, &[
             "E|\"Enter a new position when both the 5-day average-modified and a 10-day weighted average move above the average price, provided the 5-day average lagged behind the 10-day (that is, the longer-term trend turned up first in order to get a buy signal)\" (5th ed., PDF p.976)",
             "X|\"Liquidate the position when the shorter-term average crossed the longer-term average in the direction opposite to the current position. No fixed stops were used.\" (5th ed., PDF p.976)"],
@@ -259,7 +260,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_dmi2" => vec![p("n", "DMI days", 2., 2., 30., 1.)],
         "kftsm5_donchian520" => vec![p("fast", "Fast average days", 5., 2., 100., 1.), p("slow", "Slow average and ATR days", 20., 3., 300., 1.), p("k", "ATR multiple", 1.0, 0., 4., 0.25)],
         "kftsm5_ewo" => vec![p("n", "Extreme days (not printed)", 35., 5., 200., 1.), p("trigger", "Trigger fraction of the extreme (not printed)", 0.7, 0., 1., 0.05)],
-        "kftsm5_rattlesnake" => vec![],
+        "kftsm5_rattlesnake" => vec![p("day_before", "1 = squeeze only on the day before the cross; 0 = any day of the stretch", 0., 0., 1., 1.)],
         "kftsm5_lorca" => vec![p("bar", "Bar minutes (30; the figure also shows 60)", 30., 30., 60., 30.)],
         "kftsm5_kst" => vec![p("line", "ROC line: 0 = 18 weeks smoothed 9, 1 = 9-period ROC", 0., 0., 1., 1.), p("fourth", "Fourth term ROC length (formula 6, list 9)", 6., 6., 9., 3.), p("scale", "KST divided by (10; 1 = as printed)", 10., 1., 10., 9.)],
         "kftsm5_williams_r" => vec![p("two", "Close above: 0 = the previous close, 1 = both previous closes", 0., 0., 1., 1.)],
@@ -380,7 +381,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm5_dmi2" => dmi2(x, from, to, len("n")),
         "kftsm5_donchian520" => donchian520(x, from, to, len("fast"), len("slow"), g("k")),
         "kftsm5_ewo" => ewo(x, from, to, len("n"), g("trigger")),
-        "kftsm5_rattlesnake" => rattlesnake(x, from, to),
+        "kftsm5_rattlesnake" => rattlesnake(x, from, to, g("day_before") >= 0.5),
         "kftsm5_maxwell3" => maxwell3(x, from, to, len("fast"), len("slow")),
         "kftsm5_timegoal" => timegoal(x, from, to, len("swing"), len("window")),
         "kftsm5_wheat_weekday" => wheat_weekday(x, from, to),
@@ -529,7 +530,7 @@ fn ewo(x: &Ctx, from: usize, to: usize, n: usize, trigger: f64) -> Vec<Trade> {
     pos.done(to, x.c[to])
 }
 
-fn rattlesnake(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn rattlesnake(x: &Ctx, from: usize, to: usize, day_before: bool) -> Vec<Trade> {
     let typ: Vec<f64> = x.r.iter().map(|r| (r.high + r.low + r.close) / 3.0).collect();
     let range: Vec<f64> = x.r.iter().map(|r| r.high - r.low).collect();
     let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
@@ -540,10 +541,13 @@ fn rattlesnake(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         m + 2.0 * sd < k + w && m - 2.0 * sd > k - w
     };
     let mut pos = Book::new();
-    for t in from.max(1)..to {
+    let mut seen = false; // a squeeze since the oscillator took its present side
+    for t in 1..to {
         let (was, now) = (cmf(t - 1), cmf(t));
-        if was < 0.0 && now > 0.0 && squeeze(t - 1) { pos.enter(1.0, t, x.c[t], "close"); }
-        if was > 0.0 && now < 0.0 && squeeze(t - 1) { pos.enter(-1.0, t, x.c[t], "close"); }
+        let sq = if day_before { squeeze(t - 1) } else { seen };
+        if t >= from && sq && was < 0.0 && now > 0.0 { pos.enter(1.0, t, x.c[t], "close"); }
+        if t >= from && sq && was > 0.0 && now < 0.0 { pos.enter(-1.0, t, x.c[t], "close"); }
+        seen = squeeze(t) || (seen && was * now > 0.0);
     }
     pos.done(to, x.c[to])
 }
