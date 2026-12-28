@@ -399,7 +399,8 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         for id in [DI, TIME, VOL] { assert!(run(id, &x, 0, r.len() - 1, &Params::new()).unwrap().iter().all(|t| t.exit_i >= t.legs[0].i)); }
     }
-
+    #[test]
+    fn cmtl2_is_long_only_and_alternates() {
         let r = super::super::sctraub::tests::bars(700);
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
