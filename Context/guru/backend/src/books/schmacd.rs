@@ -7,7 +7,8 @@ use super::rbtie::target_trades;
 
 pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123",
     "schmacd_line_pullback", "schmacd_breakaway_gap", "schmacd_cont_gap", "schmacd_exhaust_gap",
-    "schmacd_triangle", "schmacd_cup", "schmacd_climax"];
+    "schmacd_triangle", "schmacd_cup", "schmacd_climax",
+    "schmacd_common_gap"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Exponential averages use a = 2/(n+1) and are seeded with the first close (EMA 12 and 26) and the first MACD value (EMA 9 of the MACD line); the book gives no seed. (2) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (3) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (4) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
@@ -169,6 +170,46 @@ fn pattern_signals(id: &str, x: &Ctx, g_: &dyn Fn(&str) -> f64) -> Vec<Option<(S
     sig
 }
 
+const NOTE_CM: &str = "[Declared readings; 2 card-specific unstated choices, numbered one per item (R4 #1099)] (1) Volume reference = the average of the 20 days before; default allows no increase (shrank or stayed the same, p.99). (2) Swing strength k = 2 of the level and of the stop. Default confirmation = break of support / resistance, the other printed one (1-2-3) is an option. The setup ends when the gap has closed; the closed gap is the profit. Entry next open, daily bars.";
+
+/// Common gap fade: every gap stays a setup until price has closed it; the first confirmation against it is traded, target = the rim.
+fn common_gap_signals(x: &Ctx, sup: &[f64], res: &[f64], g_: &dyn Fn(&str) -> f64) -> Vec<Option<(Sig, f64)>> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let (k, len, more) = (g_("k").round().max(1.) as usize, g_("len").round().max(1.) as usize, g_("more") / 100.0);
+    // 1-2-3 (option): long and short signals of the reversal card
+    let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
+    let rev = (g_("confirm") >= 0.5).then(|| (one_two_three(h, l, c, k, 100, false), one_two_three(&neg(l), &neg(h), &neg(c), k, 100, false)));
+    let vol = |i: usize| x.r[i].volume.filter(|&v| v > 0.0);
+    let mut open: Vec<(usize, f64, f64)> = vec![]; // gap day, gap side, rim
+    let mut sig = vec![None; c.len()];
+    for t in 1..c.len() {
+        open.retain(|&(_, d, rim)| if d > 0.0 { l[t] > rim } else { h[t] < rim });
+        // newest gap first
+        for &(g, d, _) in open.iter().rev() {
+            let stop = match &rev {
+                Some((long, short)) => if d > 0.0 { short[t].map(|s| -s) } else { long[t] },
+                None => {
+                    let broke = if d > 0.0 { c[t] < sup[t] && c[t - 1] >= sup[t] } else { c[t] > res[t] && c[t - 1] <= res[t] };
+                    let level = if d > 0.0 { res[t] } else { sup[t] };
+                    let ext = || if d > 0.0 { h[g..=t].iter().copied().fold(f64::MIN, f64::max) } else { l[g..=t].iter().copied().fold(f64::MAX, f64::min) };
+                    broke.then(|| if d * (level - c[t]) > 0.0 { level } else { ext() })
+                }
+            };
+            if let Some(stop) = stop.filter(|&stop| d * (stop - c[t]) > 0.0) {
+                let rim = if d > 0.0 { h[g - 1] } else { l[g - 1] };
+                sig[t] = Some((Sig { tgt: rim, ..sig_open(-d, stop) }, 0.0));
+                break;
+            }
+        }
+        let d = if o[t] > h[t - 1] { 1.0 } else if o[t] < l[t - 1] { -1.0 } else { continue };
+        if t < len { continue; }
+        let Some(sum) = (t - len..t).map(vol).sum::<Option<f64>>() else { continue };
+        let rim = if d > 0.0 { h[t - 1] } else { l[t - 1] };
+        if vol(t).is_some_and(|v| v <= (1.0 + more) * sum / len as f64) && (if d > 0.0 { l[t] > rim } else { h[t] < rim }) { open.push((t, d, rim)); }
+    }
+    sig
+}
+
 /// Full gap (p.98) on bar g: +1 up, -1 down, 0 none. With it the volume against the average of the 20 days before.
 fn gap(x: &Ctx, g: usize) -> Option<(f64, f64)> {
     if g < 21 { return None; }
@@ -310,7 +351,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
             "E|\"Climactic volume is at least 100 percent more than the average daily volume ... confirm a possible reversal of the short-term trend\" (p.122); \"eight prior days of decline before heavy volume came in\" (p.123)",
             "X|Stop beyond the signal day, then the trail of p.87. No price target"],
-        notes: NOTE_CL, claim: None }]
+        notes: NOTE_CL, claim: None },
+    StrategyDef { id: "schmacd_common_gap", name: "Chua common gap fade: a full gap on no extra volume, trade against it after a support / resistance break, profit = the closed gap", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            "E|\"On all the common gaps, volume either shrank or stayed the same\" (p.99); \"wait for confirmation of the directional change ... Use the 1-2-3- reversal method or the break of support or resistance levels\"; \"If the gap is up, then your trade should be to go short\" (p.98)",
+            "X|\"Because prices tend to return and close the gap, a nice profit can be made\" (p.98): sold (covered) at the gap rim",
+            "X|Stop at the last resistance (support), moved as each further level breaks (p.87)"],
+        notes: NOTE_CM, claim: None }]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -325,6 +372,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "schmacd_triangle" => Some(("schmacd_triangle", "Chua triangles", "triangle break")),
         "schmacd_cup" => Some(("schmacd_cup", "Chua cup with handle", "breakout, measured target")),
         "schmacd_climax" => Some(("schmacd_climax", "Chua climactic volume", "volume reversal")),
+        "schmacd_common_gap" => Some(("schmacd_common_gap", "Chua common gap fade", "gap with volume")),
         _ => None,
     }
 }
@@ -349,6 +397,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "schmacd_triangle" => return Some(vec![p("type", "0 = all three, 1 = ascending, 2 = descending, 3 = symmetrical", 0., 0., 3., 1.), k(), p("flat", "Flat side: points within percent", 1., 0., 5., 0.1), p("trend", "Bars for the prior trend", 50., 5., 250., 5.)]),
         "schmacd_cup" => return Some(vec![p("n", "Bars the cup is looked for in", 120., 30., 500., 10.), p("depth", "Deepest cup, percent of the prior advance (38; extreme 62)", 38., 10., 62., 1.), p("tol", "Rims within percent", 3., 0., 15., 0.5), p("u", "Percent of cup bars in the bottom third", 20., 0., 60., 5.), k()]),
         "schmacd_climax" => return Some(vec![vol(100.), p("days", "Closes in a row in the run", 8., 2., 20., 1.), k()]),
+        "schmacd_common_gap" => return Some(vec![k(), p("len", "Days of the volume average", 20., 5., 100., 1.), p("more", "Volume increase still allowed, percent", 0., 0., 100., 5.), p("confirm", "0 = support / resistance break, 1 = 1-2-3 reversal", 0., 0., 1., 1.)]),
         _ => {}
     }
     reviewed(id).then(|| vec![p("fast", "Fast EMA days (12)", 12., 2., 50., 1.), p("slow", "Slow EMA days (26)", 26., 5., 100., 1.), p("sig", "Signal EMA days (9)", 9., 2., 50., 1.),
@@ -396,6 +445,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if ["schmacd_triangle", "schmacd_cup", "schmacd_climax"].contains(&id) {
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
         return Some(sr_trades(x, from, to, &pattern_signals(id, x, &g), &sup, &res, 0.0, 0.0));
+    }
+    if id == "schmacd_common_gap" {
+        let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
+        return Some(sr_trades(x, from, to, &common_gap_signals(x, &sup, &res, &g), &sup, &res, 0.0, 0.0));
     }
     let (f, s, sg) = (g("fast").round().max(2.) as usize, g("slow").round().max(3.) as usize, g("sig").round().max(2.) as usize);
     let (ef, es) = (ema(&x.c, f), ema(&x.c, s));
