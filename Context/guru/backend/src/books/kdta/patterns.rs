@@ -28,11 +28,17 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, nr: usize, k: f64) -> V
                     if i <= last {
                         let e = if o[i] >= up { Some((1.0, o[i])) }
                             else if o[i] <= dn { Some((-1.0, o[i])) }
-                            else if h[i] >= up && l[i] <= dn { lv = None; None } // order of the two stops unknown
+                            // both sides reached: one stops out the other; which was first is not known, the level nearer the open is taken
+                            else if h[i] >= up && l[i] <= dn { Some(if up - o[i] <= o[i] - dn { (1.0, up) } else { (-1.0, dn) }) }
                             else if h[i] >= up { Some((1.0, up)) }
                             else if l[i] <= dn { Some((-1.0, dn)) }
                             else { None };
-                        if let Some((dir, px)) = e { day(&mut out, dir, i, px, "stop"); lv = None; }
+                        if let Some((dir, px)) = e {
+                            // p.404: the opposite entry level is the protective stop, else out at the close
+                            let (stop, hit) = if dir > 0.0 { (dn, l[i] <= dn) } else { (up, h[i] >= up) };
+                            if hit { out.push(trade(dir, i, px, i, stop, "stop", "stop", false)); } else { day(&mut out, dir, i, px, "stop"); }
+                            lv = None;
+                        }
                     }
                 }
                 if i + 1 >= nr && (i + 1 - nr..i).all(|j| h[i] - l[i] < h[j] - l[j]) { lv = Some((h[i], l[i], i + 2)); }
@@ -114,4 +120,18 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, nr: usize, k: f64) -> V
         _ => {}
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn crabel_nr_stop_at_the_opposite_level() {
+        // four bars with the fourth the narrowest (101-99), then a day reaching both levels, open nearer 101
+        let rows: Vec<crate::Row> = [(100., 105., 95., 100.), (100., 105., 95., 100.), (100., 105., 95., 100.), (100., 101., 99., 100.), (100.5, 102., 98., 100.)]
+            .iter().enumerate().map(|(k, &(o, h, l, c))| crate::Row { ticker: "SPY".into(), date: format!("2020-01-0{}", k + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = trades("kdta_crabel_nr", &x, 0, 4, 4, 1.0);
+        assert_eq!((t[0].dir, t[0].legs[0].px, t[0].exit_px, t[0].reason.as_str()), (1.0, 101.0, 99.0, "stop"));
+    }
 }

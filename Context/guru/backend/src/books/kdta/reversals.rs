@@ -57,7 +57,11 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
             }
             if let Some(&(q, px)) = fills.first() {
                 orders.clear();
-                if q.dir * (px - q.stop) > 0.0 { pos = Some((i, px, q, if q.limit { "limit" } else { "stop" })); }
+                if q.dir * (px - q.stop) > 0.0 {
+                    // a limit fills before the stop beyond it can trade, so a stop reached on the entry bar is certain (REV-1228 F3)
+                    if q.limit && q.dir * ((if q.dir > 0.0 { l[i] } else { h[i] }) - q.stop) <= 0.0 { out.push(trade(q.dir, i, px, i, q.stop, "stop", "limit", false)); }
+                    else { pos = Some((i, px, q, if q.limit { "limit" } else { "stop" })); }
+                }
             }
         }
         orders.retain(|q| q.last > i);

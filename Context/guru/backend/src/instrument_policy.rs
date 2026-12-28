@@ -378,6 +378,9 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
         };
         return Some(Issue{status:"needs_data",note:format!("Not published on {ticker}: this card runs only on SPY. {why}")});
     }
+    if def.id=="kdta_gap_3bar" { // lane K6, R4 #1047 (#472/#476)
+        return Some(Issue{status:"needs_data",note:format!("This day trade runs on the tradable SPY 1-minute bars and the NIFTY futures 1-minute series only; {ticker} cash-index minutes are never used (R4 #472, #476), so no {ticker} result is published.")});
+    }
     if crate::intraday_ep::k5_us(def.id) { // lane K5 (REV-1217a, R4 #476): SPY and the NIFTY futures run, the SPX cash-index minutes are a comparison only
         return Some(Issue{status:"needs_data",note:format!("The tradable run of this rule is SPY (US minutes) and the NIFTY 50 / NIFTYBANK futures 1-minute series; the {ticker} cash-index minutes are a comparison only (R4 #476, #177a), so no {ticker} result is published.")});
     }
