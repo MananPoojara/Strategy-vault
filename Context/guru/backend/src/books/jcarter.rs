@@ -71,7 +71,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             ..nt("jcmtt_352", "The 3:52 play: fade the move since 15:30", "Mastering the Trade · p.332-347", BOOK, "", &[]) },
         live("jcmtt_gaps", "Opening gap fade: against a gap of 10 SPY cents or more at the open, out at the prior close", "Mastering the Trade · Ch.7 (p.169-183)",
             &["E|\"A gap must be at least 10 YM points or 1 ES point\"; \"when the regular cash market opens at 9:30 a.m. eastern, I buy the YM or ES at the market. The DIA and SPY can also be used\" (p.173); gap up sells are reversed",
-              "X|\"My target is the gap fill itself\"; \"under 40 YM or 4 ES points, I use a 1½:1 risk/reward ratio\" (stop = 1.5 x gap), over it 1:1; \"I don't trail stops\"; out at the close; one trade a day (p.173)"],
+              "X|\"My target is the gap fill itself\"; \"under 40 YM or 4 ES points, I use a 1½:1 risk/reward ratio\" (stop = 1.5 x gap), over it 1:1; \"I don't trail stops\"; out at the close; one trade a day (p.173)",
+              "F|A trade needs the 9:30 minute; the file starts at 9:31 or 9:32 on 234 days of 2000 and 74 of 2001, so 2000 has almost no gap trades"],
             GAP_NOTE),
         StrategyDef { needs_series: &["TRIN"], ..live("jcmtt_trin", "TRIN close: long for one day above 2.0, short for one day below 0.60", "Mastering the Trade · Ch.5 (p.129-130)",
             &["E|\"If the trin closes above 2.0, the market has an 80 percent chance of rallying the next day. If the trin closes below 0.60, the market has an 80 percent chance of selling off the next day.\" (p.129)",
@@ -79,7 +80,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             TRIN_NOTE) },
         live("jcmtt_sixpoint", "Six points with no retracement: take the other side (the pain of the late traders)", "Mastering the Trade · Ch.23 (p.452-453)",
             &["E|\"When I see a 6-point move without a retracement\" ... \"I step in and take the opposite side of this move\" (p.452-453)",
-              "X|no exit is printed; here a 2-point trailing stop and the close (declared)"],
+              "X|no exit is printed; here a 2-point trailing stop and the close (declared)",
+              "F|The 6 points are read as a fixed 60 SPY cents while SPY went from about 100 to 600, so the recent years' trades are noise-sized moves. Of 77,219 trades: 2000-02 5,355; 2003-06 1,605; 2007-11 8,495; 2012-17 5,600; 2018-19 6,365; 2020-25 49,799. If a 10-cent retracement already ends the run: 53,251"],
             SIX_NOTE),
         live("jcmtt_weekly", "Weekly trend entry: 10-week average above the 34-week, weekly close above the 10: buy; out below the 34", "Mastering the Trade · Ch.19 (p.401-402)",
             &["E|\"I want to enter my long trades when the 10 is above the 34, and the price closes above the 10 on a weekly basis.\" (p.402; sales reversed)",
@@ -87,6 +89,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             WEEKLY_NOTE),
         live("jcmtt_bricks", "Bricks: buy stop at the top of the third down brick back, half off at +15 cents, rest on the opposite signal", "Mastering the Trade · Ch.15 (p.321-325)",
             &["E|\"count backward to the third brick in the formation. Then draw a horizontal line across the top of this third brick back. Once the price action breaks above this horizontal line, go long.\" (p.321; sales reversed)",
+              "F|\"A series of three consecutive higher closes will form an 'up' brick\" (p.321; lower closes: 'down'). Read as a three-line break, which fits rules 2-4 and the trailing line of the p.322 example; one brick per three closes is another reading",
               "X|\"use a 20-point stop. I will exit half my position at +15 points and then stay in the trade until there is a brick that has formed in the opposite direction\" (p.322)"],
             BRICKS_NOTE),
         live("jcmtt_scalper", "Scalper alert intraday: with three higher closes long, with three lower closes reverse; flat at the close", "Mastering the Trade · Ch.14 (p.301-305)",
@@ -674,7 +677,8 @@ fn week_ends(x: &Ctx, to: usize) -> Vec<usize> {
     (0..=to).filter(|&i| if i + 1 < x.c.len() { day(i).div_euclid(7) != day(i + 1).div_euclid(7) } else { day(i).rem_euclid(7) == 4 }).collect()
 }
 
-/// p.283: per daily bar, the side of the last squeeze fired on completed weekly bars (0 = none yet).
+/// p.283: per daily bar, the side of the squeeze still running on completed weekly bars (0 = none). It ends like the p.258 one:
+/// weaker momentum or bands back inside.
 fn weekly_squeeze(x: &Ctx, to: usize, n: usize, mn: usize, bk: f64, kk: f64) -> Vec<f64> {
     let ends = week_ends(x, to);
     let (mut h, mut l, mut c, mut start) = (vec![], vec![], vec![], 0);
@@ -689,7 +693,10 @@ fn weekly_squeeze(x: &Ctx, to: usize, n: usize, mn: usize, bk: f64, kk: f64) -> 
     let (mut dir, mut k) = (0., 0);
     for (i, v) in out.iter_mut().enumerate() {
         if k < ends.len() && ends[k] == i {
-            if k > 0 && inside[k - 1] && !inside[k] && mom[k].is_finite() && mom[k] != 0. { dir = mom[k].signum(); }
+            if k > 0 {
+                if dir != 0. { if inside[k] || dir * (mom[k] - mom[k - 1]) < 0. { dir = 0.; } }
+                else if inside[k - 1] && !inside[k] && mom[k].is_finite() && mom[k] != 0. { dir = mom[k].signum(); }
+            }
             k += 1;
         }
         *v = dir;
