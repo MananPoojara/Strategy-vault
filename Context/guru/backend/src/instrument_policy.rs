@@ -1944,7 +1944,7 @@ pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue
     // lane K6, R4 #1026: the book's $1500 stop is a US-dollar amount
     if def.id=="putg_bollinger_a" && !us {return Some(Issue{status:"needs_data",note:format!("The book's $1500 stop is a US-dollar amount on the S&P future, so this card runs on US markets only; {ticker} is not offered.")});}
     // R4 #1082: the same for cmtl2's two US breadth cards
-    let signal=match def.id {"kbttm_pilot"|"kbttm_pilot24"|"kbttm_stoch_avg"=>"a US index","apwms_ma10_nyse"|"apwms_osc10_28"=>"the NYSE Composite","apwms_nvi1200"=>"NYSE advances, declines and volume","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
+    let signal=match def.id {"kbttm_pilot"|"kbttm_pilot24"|"kbttm_stoch_avg"=>"a US index","apwms_ma10_nyse"|"apwms_osc10_28"=>"the NYSE Composite","apwms_nvi1200"=>"NYSE advances, declines and volume","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average","masmt_above200"=>"the share of S&P 500 stocks above their 200-day average","masmt_above10w"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
     (!us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is {signal}, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})
 }
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
@@ -2509,6 +2509,7 @@ mod tests {
                     for t in ["SPY","NIFTY 50"] {assert!(check(d,t,false).is_some(),"{t}");}
                     continue;
                 }
+                if matches!(d.id,"masmt_above200"|"masmt_above10w") { continue; } // US-signal only, checked in the Masonson test
                 if d.id=="jpcppt_cot" { continue; } // SPY-only report rule, checked in the Person test
                 if d.id=="hgrail_bracket" { // R4 #986: SPY only
                     assert_eq!(policy(d).requirement,"declared_index_timing");
@@ -2989,6 +2990,11 @@ mod tests {
         for d in all.iter().filter(|d|want.contains(&d.id)) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
+            if matches!(d.id,"masmt_above200"|"masmt_above10w") { // R4 #814 (4): New York close signal
+                for t in ["SPY","QQQ","DJI"] {assert!(check(d,t,false).is_none(),"{} {t}",d.id);}
+                for (t,stock) in [("NIFTY 50",false),("RELIANCE",true)] {assert!(check(d,t,stock).is_some(),"{} {t}",d.id);}
+                continue;
+            }
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
             assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }

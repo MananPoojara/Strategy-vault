@@ -5,12 +5,14 @@
 //! made the same day as the moving average crossover signal was given", p.143). Cash earns nothing, except
 //! on the CASH list (T-bills) and the five 2:1 cards, whose margin account (R4 #727) charges the prime rate and pays T-bills on cash. Sources: library/masmt/.
 use crate::books::apta::bars;
+use crate::books::apwms::run_ls;
+use crate::books::cmtl2::{ABOVE200, ABOVE50};
 use crate::release::days as days_of;
 use crate::connors::{claim, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "masmt";
 /// Admitted ids (authors/masonson/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["masmt_penn_vl4", "masmt_six_pct_weekly", "masmt_six_pct_daily", "masmt_vl4_20dma", "masmt_ma20_sar", "masmt_ma25w_sar", "masmt_ma50_200", "masmt_harding_bsm", "masmt_colby_oct27_sep5", "masmt_ndr_oct1_may3", "masmt_vakkur_switch", "masmt_sept_avoid", "masmt_colby_sept_short", "masmt_pres_best2", "masmt_pres_worst2", "masmt_midterm_nov_apr", "masmt_harding_sts", "masmt_mcdonald", "masmt_vix49"];
+pub const REVIEWED: &[&str] = &["masmt_above200", "masmt_above10w", "masmt_penn_vl4", "masmt_six_pct_weekly", "masmt_six_pct_daily", "masmt_vl4_20dma", "masmt_ma20_sar", "masmt_ma25w_sar", "masmt_ma50_200", "masmt_harding_bsm", "masmt_colby_oct27_sep5", "masmt_ndr_oct1_may3", "masmt_vakkur_switch", "masmt_sept_avoid", "masmt_colby_sept_short", "masmt_pres_best2", "masmt_pres_worst2", "masmt_midterm_nov_apr", "masmt_harding_sts", "masmt_mcdonald", "masmt_vix49"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ dates
@@ -141,6 +143,11 @@ fn run_events(x: &Ctx, from: usize, to: usize, ev: &[Option<(i8, String)>], stop
         out.push(close_at(t, x, usize::MAX, to, ""));
     }
     out
+}
+
+/// masmt p.93-99: a reading at an extreme followed by one the other way. NaN readings give nothing.
+fn breadth_turn(prev: f64, now: f64, hi: f64, lo: f64) -> Option<i8> {
+    if prev <= lo && now > prev { Some(1) } else if prev >= hi && now < prev { Some(0) } else { None }
 }
 
 /// Percentage-reversal model on the closes of bars `idx`: buy when a close is >= `up`% above the lowest
@@ -312,7 +319,7 @@ const NDX6: &[&str] = &[
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     let d = |id, name, group, dir, status, rules, notes, claim| StrategyDef {
-        id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: if id == "masmt_penn_vl4" { &["VALUE_LINE_GEOM"] } else if LEVERED.contains(&id) { &["DPRIME", "DTB3"] } else { &[] }, book: BOOK, rules, notes, claim,
+        id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: if id == "masmt_above200" { &[ABOVE200] } else if id == "masmt_above10w" { &[ABOVE50] } else if id == "masmt_penn_vl4" { &["VALUE_LINE_GEOM"] } else if LEVERED.contains(&id) { &["DPRIME", "DTB3"] } else { &[] }, book: BOOK, rules, notes, claim,
     };
     let dup = |id, name, group, why, rules, notes| d(id, name, group, "Long", NotTestable(why), rules, notes, None);
     vec![
@@ -443,6 +450,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|sell and go short when it falls 4% from its high weekly close (the Zweig / Davis model Penn reviewed, p.155)"],
             "[3 unstated choices] Penn gives no detail: weekly closes, long and short as in the Davis test, fill at the same day's close. The signal is the Value Line Geometric index (to September 2020). Jurik (ed.), Computerized Trading pdf pp.200-201, tests the same idea on daily closes with 3.9% up and 1.3% down (daily = 1); there it trades the Value Line index itself.",
             None),
+        // ---- Ch 4 breadth (R4 #1056, lane K2)
+        d("masmt_above200", "Stocks above their 200-day average: 70 / 20 extremes", "Ch 4 · Ten indicators", "Long", Live,
+            &["E|\"only about 20 percent of all stocks are trading above their 200-dma\" at bottoms (p.94): buy when the share is 20 or less and turns up",
+              "X|\"When the market peaks, you will find that 70 percent or more\" (p.94): out when the share is 70 or more and turns down"],
+            "UNVERIFIED, no printed result. [2 unstated or replaced] (1) the share is counted on the vault's S&P 500 stocks (ever-members with a price file, to 11 Sep 2020), not all NYSE stocks; (2) a turn is the first reading the other way, waited for as the book says on p.99.", None),
+        d("masmt_above10w", "Stocks above their 10-week average: 78 / 20 turns", "Ch 4 · Ten indicators", "Long", Live,
+            &["E|\"when the 10-wma bottoms at 20 percent or below, and begins to turn up get ready to go long\" (p.99)",
+              "X|\"When the 10-wma hits 78 percent or higher, and then starts turning down\" (p.99): out"],
+            "UNVERIFIED, no printed result. Read at each week's last close; 50 days stand for 10 weeks as printed (\"equivalent to a 50-dma\"). [2 unstated or replaced] (1) the share is counted on the vault's S&P 500 stocks (ever-members with a price file, to 11 Sep 2020), not all NYSE stocks; (2) a turn is the first weekly reading the other way.", None),
         // ---- seen, not re-coded
         dup("masmt_vl4", "Value Line 4% strategy (VL4%)", "Ch 10", "duplicate: mbsot_zweig4 (p.pct=4, p.short=1) / mzwws_four_percent", &["E|\"If the VLCI rises 4 percent from its last market low ... that is a buy signal\" (p.154)"], "For a Value Line run: the signal series, the Value Line Composite (Geometric) Index (PDF p.183), is held as $VLIC 1961-06-30 to Sept 2020, but no run reading it as the signal is coded."),
         dup("masmt_bsm", "Hirsch Best Six Months (Nov 1 - Apr 30)", "Ch 7", "duplicate: hsta_best6 / kftsm_hirsch", &["E|\"invest ... on November 1 of each year, and then sell on April 30 of the following year\" (p.104)"], "Vakkur's Nov-Apr row (Table 7-4: $703,935) is the same rule."),
@@ -485,6 +501,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "masmt_vix49" => ("masmt_vix", "Masonson VIX", ""),
         "masmt_penn_vl4" => ("masmt_pct", "Masonson percentage filter", "Value Line 4% signal"),
         "masmt_vl4" => ("masmt_pct", "Masonson percentage filter", "VL4% (duplicate)"),
+        "masmt_above200" | "masmt_above10w" => ("masmt_breadth", "Masonson breadth extremes", ""),
         "masmt_ma20_sar" | "masmt_ma25w_sar" | "masmt_ma50_200" | "masmt_colby_ma" | "masmt_merriman_100" | "masmt_murphy_50" | "masmt_mcdonald" | "masmt_merriman_lev" => ("masmt_ma", "Masonson moving averages", ""),
         "masmt_pres_best2" | "masmt_pres_worst2" | "masmt_pres_lev2" | "masmt_pres_lbm" | "masmt_pres_optimal" | "masmt_midterm_nov_apr" | "masmt_hays_low_high" => ("masmt_pres", "Presidential cycle (Vakkur / Hays)", ""),
         s if s.starts_with("masmt_") => ("masmt_cal", "Calendar / seasonal (Ch 7)", ""),
@@ -517,6 +534,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "masmt_vl4_lev" => vec![p("lev", "Leverage", 2.0, 1.5, 2.0, 0.5)],
         "masmt_vix49" => vec![p("level", "VIX level", 49.0, 30.0, 70.0, 1.0), p("hold", "Days held (not printed)", 175.0, 5.0, 500.0, 5.0)],
         "masmt_sept_avoid" | "masmt_colby_sept_short" | "masmt_vakkur_may_oct" | "masmt_pres_best2" | "masmt_pres_worst2" | "masmt_midterm_nov_apr" => vec![],
+        "masmt_above200" => vec![p("hi", "Out: share at or above, then lower", 70.0, 50.0, 95.0, 1.0), p("lo", "Buy: share at or below, then higher", 20.0, 5.0, 50.0, 1.0)],
+        "masmt_above10w" => vec![p("hi", "Out: share at or above, then lower", 78.0, 50.0, 95.0, 1.0), p("lo", "Buy: share at or below, then higher", 20.0, 5.0, 50.0, 1.0)],
         _ => return None,
     })
 }
@@ -554,6 +573,18 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             idx.retain(|&i| vl[i].is_finite());
             let ev = swing_events(vl, &idx, g("buy_pct"), g("sell_pct"));
             run_events(x, from, to, &to_ev(n, &ev, short, "Value Line rose from its low close", "Value Line fell from its high close"), 0.0)
+        }
+        "masmt_above200" | "masmt_above10w" => {
+            let weekly = id == "masmt_above10w";
+            let Some(share) = x.series(if weekly { ABOVE50 } else { ABOVE200 }) else { return Some(vec![]) };
+            let idx = if weekly { bars(x, 1) } else { all };
+            let (hi, lo) = (g("hi"), g("lo"));
+            let to = to.min(share.iter().rposition(|v| v.is_finite()).unwrap_or(0)); // the run ends with the share series
+            if to <= from { return Some(vec![]); }
+            run_ls(x, &idx, from, to, true, |k, i| {
+                let turn = breadth_turn(share[idx[k.checked_sub(1)?]], share[i], hi, lo)?;
+                Some((turn, if turn > 0 { "share of stocks turned up from the low extreme" } else { "share of stocks turned down from the high extreme" }.into()))
+            })
         }
         "masmt_vl4_20dma" => {
             let pct = g("pct");
@@ -762,6 +793,11 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
 
 #[cfg(test)]
 mod margin_tests {
+    #[test]
+    fn breadth_turns_need_an_extreme_first() {
+        let t = |a, b| super::breadth_turn(a, b, 70., 20.);
+        assert_eq!((t(18., 25.), t(72., 65.), t(30., 40.), t(75., 80.), t(f64::NAN, 25.)), (Some(1), Some(0), None, None, None));
+    }
     use super::*;
     #[test]
     fn leverage_pays_on_the_borrowed_part_and_cash_earns() {
