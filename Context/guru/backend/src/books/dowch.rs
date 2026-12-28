@@ -17,7 +17,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Close Long (Sell) when INDU falls to a new 22-trading day low and TRAN falls to a new 166-trading day low\"; \"Close Short (Cover) when INDU rises to a new 36-trading day high and TRAN rises to a new 32-trading day high\" (pdf p.100)",
         ] }];
     v.extend(MORE.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "Trend and oscillator rules", dir: m.2, status: Status::Live,
-        needs_volume: ["dowch_double", "dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect"].contains(&m.0), needs_vix: false, needs_series: if m.0 == "dowch_dow" { &["DJ_TRANSPORT"] } else { &[] }, book: BOOK, session: 0, notes: m.3, claim: None, rules: m.4 }));
+        needs_volume: ["dowch_triple", "dowch_rabroad", "dowch_wedge", "dowch_double", "dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect"].contains(&m.0), needs_vix: false, needs_series: if m.0 == "dowch_dow" { &["DJ_TRANSPORT"] } else { &[] }, book: BOOK, session: 0, notes: m.3, claim: None, rules: m.4 }));
     v
 }
 
@@ -77,6 +77,18 @@ const MORE: &[More] = &[
         concat!("Found by a fixed swing rule; the book draws it by eye. 3 unstated: the swing rule, equal Tops and Bottoms = within 3%, upside volume above the 20-day average. Stop 5% beyond the last swing.", common!()),
         &["E|four Reversals, then a close 3% outside (pdf p.176-179, p.529); enter on a return to the border or a 40% correction (pdf p.533)",
           "X|Objective: the width of the Rectangle beyond the side that broke (pdf p.179)"]),
+    ("dowch_triple", "Triple Top and Bottom: break of the outer valley, entry on the throwback", "Long/Short",
+        concat!("Found by a fixed swing rule; the book draws it by eye. 4 unstated: the swing rule, 'well apart' = 15 days between the outer extremes, minimum valley depth 15% (as for Double Tops), the third extreme on less volume than the first. No objective; stop 5% beyond the third extreme.", common!()),
+        &["E|three Tops within 3%, confirmed by a decline through the lower valley floor (pdf p.193); mirrored for Bottoms; enter on a 40% throwback or return to the line, as for Head-and-Shoulders",
+          "X|stop beyond the third Top or Bottom (p.483 table)"]),
+    ("dowch_rabroad", "Right-Angled Broadening: break of the flat side, entry on the throwback", "Long/Short",
+        concat!("Found by a fixed swing rule; the book draws it by eye. 3 unstated: the swing rule, flat = the two extremes within 3% (the other side more than 3% further), at least 15 days long. No objective; stop 5% beyond the last swing. Upside volume above the 20-day average.", common!()),
+        &["E|long on a close 3% above a flat top with lower Bottoms (with volume), short on a close 3% below a flat bottom with higher Tops (pdf p.206-207); enter on a throwback",
+          "X|stop beyond the last swing (p.483 table)"]),
+    ("dowch_wedge", "Wedge: break against the slope late in the pattern, entry on the throwback", "Long/Short",
+        concat!("Found by a fixed swing rule; the book draws it by eye. 4 unstated: the swing rule, each line through two swings, both lines sloping one way and converging (no minimum), upside volume above the 20-day average. The Major Trend is not judged. Stop 5% beyond the last swing.", common!()),
+        &["E|more than 3 weeks long, break at least two thirds of the way to the apex (pdf p.211): short below a rising Wedge, long above a falling one; enter on a throwback",
+          "X|Objective: all the ground gained within the Wedge is retraced (pdf p.211)"]),
 ];
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
@@ -95,8 +107,25 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dowch_ema50" => return Some(vec![p("n", "EMA length in days (printed 50)", 50., 5., 200., 1.)]),
         "dowch_appel" => return Some(vec![p("level", "MACD level (S&P 2.5, NYSE 1.2)", 2.5, 0.1, 100., 0.1)]),
         "dowch_keyrev" => return Some(vec![p("look", "Days for a new high or low", 20., 2., 250., 1.)]),
-        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_hs" | "dowch_symtri" | "dowch_rtri" | "dowch_rect" => return Some(vec![]),
+        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_hs" | "dowch_symtri" | "dowch_rtri" | "dowch_rect" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" => return Some(vec![]),
         "dowch_basing" => return Some(vec![p("stop", "Stop distance from the Basing Point, per cent (Figure 210 example 6)", 6., 1., 25., 0.5)]),
+        "dowch_rabroad" if w[3].1 - w[0].1 >= 15 => {
+            if flat_top && bots[1].1 < bots[0].1 * 0.97 { out.push(Setup { d: 1., line: level(hi), from: last_bot, ..ANY }); }
+            if flat_bot && tops[1].1 > tops[0].1 * 1.03 { out.push(Setup { d: -1., line: level(lo), from: last_top, ..ANY }); }
+        }
+        "dowch_wedge" => {
+            let (up, dn) = (through(tops[0], tops[1]), through(bots[0], bots[1]));
+            let rising = up.1 > 0. && dn.1 > up.1;
+            if rising || (dn.1 < 0. && up.1 < dn.1) {
+                let base = w[0].1 as f64;
+                let apex = (dn.0 - up.0) / (up.1 - dn.1);
+                let since = base + 2. / 3. * (apex - base);
+                if apex > w[3].1 as f64 && w[3].1 - w[0].1 >= 15 {
+                    let (d, line, from, start) = if rising { (-1., dn, last_top, bots[0].1) } else { (1., up, last_bot, tops[0].1) };
+                    out.push(Setup { d, line, from, goal: (start, 0.), since, until: apex, ..ANY });
+                }
+            }
+        }
         _ => {}
     }
     if id != ID { return None; }
@@ -345,9 +374,10 @@ fn secondary_breaks(c: &[f64]) -> Vec<i8> {
 }
 
 /// A pattern waiting for its breakout: side, breakout line (a + b*bar), origin of the throwback and of the stop,
-/// objective (a line, or `height` beyond the line at the breakout), last bar a breakout counts.
+/// objective (a line, or `height` beyond the line at the breakout), first and last bar a breakout counts, close margin.
 #[derive(Clone, Copy)]
-struct Setup { d: f64, line: (f64, f64), from: f64, goal: (f64, f64), height: f64, until: f64 }
+struct Setup { d: f64, line: (f64, f64), from: f64, goal: (f64, f64), height: f64, since: f64, until: f64, margin: f64 }
+const ANY: Setup = Setup { d: 0., line: (0., 0.), from: 0., goal: (0., 0.), height: 0., since: 0., until: f64::INFINITY, margin: 0.03 };
 
 /// Setups completed by the latest swings `s` (oldest first).
 fn setups(id: &str, x: &Ctx, s: &[(usize, usize, bool)]) -> Vec<Setup> {
@@ -365,7 +395,20 @@ fn setups(id: &str, x: &Ctx, s: &[(usize, usize, bool)]) -> Vec<Setup> {
         if -d * (p[2] - p[0]) > 0. && -d * (p[2] - p[4]) > 0. && vol(w[4].1) < vol(w[0].1) && vol(w[4].1) < vol(w[2].1) {
             let neck = through((w[1].1, p[1]), (w[3].1, p[3]));
             let height = (p[2] - (neck.0 + neck.1 * w[2].1 as f64)).abs();
-            out.push(Setup { d, line: neck, from: p[4], goal: (0., 0.), height, until: f64::INFINITY });
+            out.push(Setup { d, line: neck, from: p[4], height, ..ANY });
+        }
+        return out;
+    }
+    if id == "dowch_triple" {
+        if s.len() < 5 { return out; }
+        let w = &s[s.len() - 5..];
+        let p: Vec<f64> = w.iter().map(price).collect();
+        let d = if w[0].2 { -1. } else { 1. };
+        let (ex, valley) = ([p[0], p[2], p[4]], if w[0].2 { p[1].min(p[3]) } else { p[1].max(p[3]) });
+        let (hi, lo) = (ex.iter().copied().fold(f64::MIN, f64::max), ex.iter().copied().fold(f64::MAX, f64::min));
+        let nearest = if w[0].2 { lo } else { hi };
+        if hi / lo <= 1.03 && w[4].1 - w[0].1 >= 15 && (nearest - valley).abs() >= 0.15 * nearest && vol(w[4].1) < vol(w[0].1) {
+            out.push(Setup { d, line: (valley, 0.), from: p[4], margin: 0., ..ANY });
         }
         return out;
     }
@@ -381,7 +424,7 @@ fn setups(id: &str, x: &Ctx, s: &[(usize, usize, bool)]) -> Vec<Setup> {
     let (last_top, last_bot) = (tops[1].1, bots[1].1);
     match id {
         "dowch_rect" if flat_top && flat_bot => for (d, line, from) in [(1., level(hi), last_bot), (-1., level(lo), last_top)] {
-            out.push(Setup { d, line, from, goal: (0., 0.), height: hi - lo, until: f64::INFINITY });
+            out.push(Setup { d, line, from, height: hi - lo, ..ANY });
         },
         "dowch_symtri" if falling && rising => {
             let (up, dn) = (through(tops[0], tops[1]), through(bots[0], bots[1]));
@@ -390,17 +433,17 @@ fn setups(id: &str, x: &Ctx, s: &[(usize, usize, bool)]) -> Vec<Setup> {
             let until = base + 0.75 * (apex - base);
             // objective: parallel to the other side, from the first Reversal on the side that breaks
             let parallel = |from: (usize, f64), m: f64| (from.1 - m * from.0 as f64, m);
-            out.push(Setup { d: 1., line: up, from: last_bot, goal: parallel(tops[0], dn.1), height: 0., until });
-            out.push(Setup { d: -1., line: dn, from: last_top, goal: parallel(bots[0], up.1), height: 0., until });
+            out.push(Setup { d: 1., line: up, from: last_bot, goal: parallel(tops[0], dn.1), until, ..ANY });
+            out.push(Setup { d: -1., line: dn, from: last_top, goal: parallel(bots[0], up.1), until, ..ANY });
         }
         "dowch_rtri" => {
             if flat_top && rising {
                 let dn = through(bots[0], bots[1]);
-                out.push(Setup { d: 1., line: level(hi), from: last_bot, goal: (tops[0].1 - dn.1 * tops[0].0 as f64, dn.1), height: 0., until: f64::INFINITY });
+                out.push(Setup { d: 1., line: level(hi), from: last_bot, goal: (tops[0].1 - dn.1 * tops[0].0 as f64, dn.1), ..ANY });
             }
             if flat_bot && falling {
                 let up = through(tops[0], tops[1]);
-                out.push(Setup { d: -1., line: level(lo), from: last_top, goal: (bots[0].1 - up.1 * bots[0].0 as f64, up.1), height: 0., until: f64::INFINITY });
+                out.push(Setup { d: -1., line: level(lo), from: last_top, goal: (bots[0].1 - up.1 * bots[0].0 as f64, up.1), ..ANY });
             }
         }
         _ => {}
@@ -448,7 +491,7 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         if broke.is_none() {
             let hit = armed.iter().copied().find(|s| {
                 let line = at(s.line, i);
-                (i as f64) <= s.until && s.d * (x.c[i] - line * (1. + s.d * 0.03)) > 0. && (s.d < 0. || heavy(i))
+                (i as f64) >= s.since && (i as f64) <= s.until && s.d * (x.c[i] - line * (1. + s.d * s.margin)) > 0. && (s.d < 0. || heavy(i))
             });
             if let Some(mut s) = hit {
                 if s.height > 0. { s.goal = (at(s.line, i) + s.d * s.height, 0.); }
@@ -507,7 +550,7 @@ fn more(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Tra
     if id == "dowch_basing" { return Some(basing(x, from, to, p.get("stop").copied().unwrap_or(6.) / 100.)); }
     if id == "dowch_double" { return Some(double(x, from, to)); }
     if id == "dowch_broad" { return Some(broadening(x, from, to)); }
-    if ["dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect"].contains(&id) { return Some(chart_trades(id, x, from, to)); }
+    if ["dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect", "dowch_triple", "dowch_rabroad", "dowch_wedge"].contains(&id) { return Some(chart_trades(id, x, from, to)); }
     if id == "dowch_dow" {
         let Some(tr) = x.series("DJ_TRANSPORT").filter(|t| t.len() == x.c.len()) else { return Some(vec![]) };
         let (a, b) = (secondary_breaks(&x.c), secondary_breaks(tr));
@@ -626,6 +669,18 @@ mod tests {
         let t = chart_trades("dowch_rect", &x, 0, c.len() - 1);
         assert_eq!((t.len(), t[0].reason.as_str()), (1, "measuring objective"));
         assert!((t[0].legs[0].px - 110.).abs() < 1e-9 && t[0].exit_px > 129.);
+    }
+    #[test]
+    fn a_triple_top_is_sold_on_the_rally_after_the_valley_breaks() {
+        let legs = [80., 110., 90., 110., 90., 110., 80., 89.95, 60.];
+        let mut c = vec![legs[0]];
+        for w in legs.windows(2) { c.extend((1..=8).map(|i| w[0] + (w[1] - w[0]) * i as f64 / 8.)); }
+        let mut r = ctx(&c.iter().map(|&v| (v + 0.2, v - 0.2, v)).collect::<Vec<_>>());
+        for (i, row) in r.iter_mut().enumerate() { row.volume = Some(1000. - i as f64); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = chart_trades("dowch_triple", &x, 0, c.len() - 1);
+        assert_eq!(t.len(), 1);
+        assert!((t[0].legs[0].px - 89.95).abs() < 1e-9);
     }
     /// K4_DJI=<DJI csv> K4_DJT=<DJT csv> K4_DUMP=<out>: Norgate files, trades for authors/catalog-1214/k4/dowch_ref.py.
     #[test]
