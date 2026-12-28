@@ -1235,10 +1235,6 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(usize
             }
             evs
         };
-        if pos.is_none() && !exited && cfg.order { // R4 #1077 (2)
-            let lv: Vec<_> = orders.iter().filter_map(|&(dir, od)| match od { E::Stop(lv) => Some(crate::intraday::Level { up: dir > 0.0, px: lv }), E::Limit(lv) => Some(crate::intraday::Level { up: dir < 0.0, px: lv }), _ => None }).collect();
-            crate::intraday::skip_excluded(x, i, &lv);
-        }
         let mut st = Bar3 { pos: pos.take(), exited, out: vec![] };
         let day = crate::intraday_ep6::resolve(x, i, cfg.order, crate::intraday_ep6::ts_high_first(o, h, l), &mut st,
             |s, hf| walk(s, &crate::intraday_ep6::bar_segs(o, h, l, c, hf)), &walk);

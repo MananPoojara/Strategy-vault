@@ -570,12 +570,40 @@ fn late_minute(x: &crate::connors::Ctx, ticker: &str, i: usize) -> Option<(Vec<B
     Some((m, at))
 }
 
-thread_local! { static SKIPPED: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) }; }
-/// Bar i's late minute came from `skip_excluded`: nothing is filled yet, so the move from the daily open to it is a gap.
-pub fn skipped(i: usize) -> bool { SKIPPED.get() == Some(i) }
 thread_local! { static LATE: std::cell::Cell<Option<(usize, u16)>> = const { std::cell::Cell::new(None) }; }
 /// The late minute, when `open_entry` moved an entry of bar i: that day's minute walk starts there (nothing fills before the entry).
-pub fn late_bar(i: usize) -> Option<u16> { LATE.get().filter(|l| l.0 == i).map(|l| l.1) }
+pub fn late_bar(i: usize) -> Option<u16> { LATE.get().filter(|l| l.0 == i).map(|l| l.1).or_else(|| FORCED.with(|f| f.borrow().get(&i).copied())) }
+/// R4 #1077 (2), #1096: days (bar -> late minute) on which an SPX stop or limit level was touched in the excluded first
+/// minutes. The order works from the late minute only: already beyond there, it fills at that open, else at the next touch.
+pub type Forced = std::collections::HashMap<usize, u16>;
+thread_local! { static FORCED: std::cell::RefCell<Forced> = Default::default(); }
+/// Returns the previous set, for connors::run to restore (a card may run another one).
+pub fn force_late(f: Forced) -> Forced { FORCED.with(|c| c.replace(f)) }
+pub fn forced(i: usize) -> bool { FORCED.with(|f| f.borrow().contains_key(&i)) }
+/// The days of the stop and limit fills (entries and adds) in `trades` whose level an excluded minute reached.
+pub fn excluded_fills(x: &crate::connors::Ctx, trades: &[crate::connors::Trade]) -> Forced {
+    let mut out = Forced::new();
+    let Some(ticker) = x.r.first().map(|r| r.ticker.as_str()).filter(|t| *t == "SPX") else { return out };
+    for t in trades.iter().filter(|t| matches!(t.entry_kind, "stop" | "limit")) {
+        let reg = fill_minutes(ticker, t);
+        for (n, l) in t.legs.iter().enumerate() {
+            let Some((m, at)) = late_minute(x, ticker, l.i) else { continue };
+            // an order the card itself places later in the day is not one of these
+            if n == 0 && reg.is_some_and(|v| v.0 >= m[at].m) { continue; }
+            // which way the price travels to the level: by the order type, and by the side of the open it sits on (some tables
+            // sell on the way up). Either one marks the day: a marked day is only walked from the late minute, so that is safe.
+            let by_type = (t.entry_kind == "stop") == (t.dir > 0.0);
+            let o = x.o[l.i];
+            let ups = [by_type, if same_px(l.px, o) { by_type } else { l.px > o }];
+            // or the market is already past it there without having touched it before (a gap inside the excluded minutes)
+            let hit = ups.iter().any(|&up| {
+                (if up { m[at].o > l.px } else { m[at].o < l.px }) && !same_px(m[at].o, l.px) || m[..at].iter().any(|b| if up { px_ge(b.h, l.px) } else { px_le(b.l, l.px) })
+            });
+            if hit { out.insert(l.i, m[at].m); }
+        }
+    }
+    out
+}
 thread_local! { static LISTED: std::cell::Cell<bool> = const { std::cell::Cell::new(true) }; }
 /// R4 #988 ADDENDUM 4 (a): (open, high, low) a card may use on bar i: after a late entry that day, from the late minute on.
 pub fn entry_bar(x: &crate::connors::Ctx, i: usize) -> (f64, f64, f64) {
@@ -587,22 +615,8 @@ pub fn entry_bar(x: &crate::connors::Ctx, i: usize) -> (f64, f64, f64) {
     day.unwrap_or((x.o[i], x.h[i], x.l[i]))
 }
 /// connors::run, per card: a shared engine moves an entry only for the listed cards (R4 #988 (d): the rest stay under #996).
-pub fn start_card(id: &str) { LATE.set(None); SKIPPED.set(None); LISTED.set(FIRST_OPEN_CARDS.contains(&id)); }
+pub fn start_card(id: &str) { LATE.set(None); LISTED.set(FIRST_OPEN_CARDS.contains(&id)); }
 
-/// R4 #1077 (2): call when flat, before the day's entry search, with the entry levels working that day. An SPX level first
-/// touched only in the excluded minutes may not fill there: the day is then walked from the late minute, like a late entry
-/// (next usable touch fills, none = no trade). A level the first print is already through stays with `late_through`.
-pub fn skip_excluded(x: &crate::connors::Ctx, i: usize, levels: &[Level]) -> Option<u16> {
-    let at = x.r.get(i).filter(|r| r.ticker == "SPX" && LISTED.get() && late_bar(i).is_none()).and_then(|r| {
-        let (m, at) = late_minute(x, &r.ticker, i)?;
-        let hit = |l: &Level, o: f64, h: f64, lo: f64| if l.up { px_ge(if h.is_nan() { o } else { h }, l.px) } else { px_le(if lo.is_nan() { o } else { lo }, l.px) };
-        let first = m.first()?.o;
-        let through = levels.iter().any(|l| hit(l, r.open, f64::NAN, f64::NAN) || hit(l, first, f64::NAN, f64::NAN));
-        (!through && m[..at].iter().any(|b| levels.iter().any(|l| hit(l, b.o, b.h, b.l)))).then(|| m[at].m)
-    });
-    if let Some(m) = at { LATE.set(Some((i, m))); SKIPPED.set(Some(i)); }
-    late_bar(i)
-}
 /// R4 #988 (a): the late price and minute of an entry stop (side `d`, level `lv`) that the session's first print is already through.
 pub fn late_through(x: &crate::connors::Ctx, i: usize, d: f64, lv: f64) -> Option<(f64, u16)> {
     let first = late_minute(x, &x.r.get(i)?.ticker, i)?.0.first()?.o;
@@ -1395,7 +1409,8 @@ mod r4_1087_order_start_tests {
         ("fxfs_weekly", "fxfs", "(a..=e).map(|d| crate::intraday_w2b::day(x, d)).collect();"),
         ("lgvp_volpat", "lgvp", "stop_entry_day(crate::intraday::from_entry(&m, at), 0, &lvls,"),
         ("lpgap_fade_spx", "lpgap", "let Some(m) = crate::intraday_w2b::day(x, i) else { continue };"),
-        ("lwlts_hh1 lwlts_hh10 lwlts_hh15 lwlts_mon_gap_t500 lwlts_oops_buy lwlts_oops_sell_ma9 lwlts_vb_sp_40_200", "lwlts", "pub(crate) fn simulate("),
+        ("lwlts_hh1 lwlts_hh10 lwlts_hh15 lwlts_mon_gap_t500 lwlts_oops_buy lwlts_oops_sell_ma9", "lwlts", "pub(crate) fn simulate("),
+        ("lwlts_vb_sp_40_200", "lwlts", "stop_entry_day_at(crate::intraday::from_entry(&b, at), 0,"),
         ("mhp_ftse_12_20041015", "mhpst", "return exit_on(x, i, dir, tp, sp)"),
         ("mhs_sp830120_1 mhs_sp830330_1 mhs_sp830825_1", "mhstp", "|| exit_on(x, i, dir, *tp, *sp)"),
         ("ss_hist_vol_crabel ss_holy_grail ss_id_nr4 ss_three_day_unfilled_gap", "ss", "Fill::Stop(lv) if phase <= 1 => {"),
@@ -1467,29 +1482,43 @@ mod r4_1087_order_start_tests {
 }
 
 #[cfg(test)]
-mod r4_1077_excluded_minute_tests {
+mod r4_1096_excluded_minute_tests {
     use super::*;
 
-    #[test]
-    fn a_level_touched_only_in_the_excluded_minute_waits_for_the_next_touch() {
-        let dir = std::env::temp_dir().join(format!("r1077{}", std::process::id()));
+    // minute 09:30 reaches both levels; `later` are the usable minutes
+    fn fill(name: &str, later: &str, lv: Level, kind: &'static str) -> (Forced, Option<f64>) {
+        let dir = std::env::temp_dir().join(format!("r1096{name}{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let head = "Date,Time,Open,High,Low,Close\n";
-        let body = "2020-03-02,09:30,100,105,100,101\n2020-03-02,09:31,101,102,100,101\n2020-03-02,09:32,101,104,101,103\n";
+        let body = format!("2020-03-02,09:30,100,105,95,100\n{later}");
         std::fs::write(dir.join("SPX.m1.csv"), format!("{head}{body}")).unwrap();
         std::fs::write(dir.join("SPX.m1idx.csv"), format!("Date,offset,bytes\n2020-03-02,{},{}\n", head.len(), body.len())).unwrap();
-        let r = vec![crate::Row { date: "2020-03-02".into(), ticker: "SPX".into(), open: 100.0, high: 105.0, low: 100.0, close: 103.0, volume: None }];
+        let r = vec![crate::Row { date: "2020-03-02".into(), ticker: "SPX".into(), open: 100.0, high: 108.0, low: 92.0, close: 100.0, volume: None }];
         let mut x = crate::connors::Ctx::new(&r, &r, &[]);
         x.minutes = Some(Box::leak(Box::new(Minutes::load(dir.to_str().unwrap(), "SPX").unwrap())));
-        let buy = |px| [Level { up: true, px }];
-        start_card("sflot_otf");
-        LISTED.set(true);
-        assert_eq!(skip_excluded(&x, 0, &buy(103.0)), Some(571)); // only 09:30 reached it early: walk from 09:31
-        assert!(skipped(0));
-        start_card("sflot_otf");
-        LISTED.set(true);
-        assert_eq!(skip_excluded(&x, 0, &buy(106.0)), None); // never touched early
-        assert_eq!(skip_excluded(&x, 0, &buy(99.0)), None); // through at the open: late_through's case
+        let mut t = day_trade(1.0, 0, lv.px, 0, 100.0, "x", kind, false);
+        t.legs[0].px = lv.px;
+        let f = excluded_fills(&x, &[t]);
+        let m = x.minutes.unwrap().day("2020-03-02").unwrap();
+        let px = stop_entry_day(from_entry(&m, f.get(&0).copied()), 0, &[lv], &|_, _| None).map(|v| v.1);
         std::fs::remove_dir_all(dir).ok();
+        (f, px)
+    }
+
+    #[test]
+    fn a_buy_stop_touched_in_the_excluded_minute_fills_the_same_or_worse() {
+        let lv = Level { up: true, px: 103.0 };
+        let (f, px) = fill("sb", "2020-03-02,09:31,104,106,103,105\n", lv, "stop");
+        assert_eq!((f.get(&0), px), (Some(&571), Some(104.0))); // already beyond: the late open
+        assert_eq!(fill("sn", "2020-03-02,09:31,101,104,100,101\n", lv, "stop").1, Some(103.0)); // next touch
+        assert_eq!(fill("s0", "2020-03-02,09:31,101,102,100,101\n", lv, "stop").1, None);
+    }
+
+    #[test]
+    fn a_buy_limit_touched_in_the_excluded_minute_fills_the_same_or_better() {
+        let lv = Level { up: false, px: 97.0 };
+        assert_eq!(fill("lb", "2020-03-02,09:31,96,98,95,96\n", lv, "limit").1, Some(96.0));
+        assert_eq!(fill("ln", "2020-03-02,09:31,99,100,96,99\n", lv, "limit").1, Some(97.0));
+        assert_eq!(fill("l0", "2020-03-02,09:31,99,100,98,99\n", lv, "limit").1, None);
     }
 }

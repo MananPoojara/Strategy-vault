@@ -11,7 +11,9 @@ pub const NIFTY_BAD_FROM: &str = "2026-08-11";
 pub fn day(x: &Ctx, i: usize) -> Option<Vec<Bar1>> {
     let r = x.r.get(i)?;
     if r.ticker == "NIFTY 50" && r.date.as_str() >= NIFTY_BAD_FROM && !crate::fut1::active() { return None; } // Q536: the rejection is of the cash-index minutes, not of the futures
-    x.minutes?.day(&r.date)
+    let m = x.minutes?.day(&r.date)?;
+    // R4 #1096: an excluded-minute day is read from the late minute only
+    Some(if crate::intraday::forced(i) { crate::intraday::from_entry(&m, crate::intraday::late_bar(i)).to_vec() } else { m })
 }
 
 /// Rules converted to the minute path in this wave that run on all four minute tickers (SPY, SPX, NIFTY 50, NIFTYBANK).

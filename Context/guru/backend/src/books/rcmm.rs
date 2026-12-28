@@ -294,7 +294,6 @@ fn mm(x: &Ctx, a: &[f64], c: &Cfg, from: usize, to: usize, on: bool) -> Vec<Trad
         let mut b = Bar6 { cur: cur.take(), may_enter: flat };
         let day = if on {
             let (o, h, l, cl) = (x.o[i], x.h[i], x.l[i], x.c[i]);
-            if flat { crate::intraday::skip_excluded(x, i, &[crate::intraday::Level { up: true, px: up }, crate::intraday::Level { up: false, px: dn }]); } // R4 #1077 (2)
             resolve_conv(x, i, true, &mut b, |z: &mut Bar6| day_conv(x, c, i, av, up, dn, z),
                 |z: &mut Bar6, hf: bool| { let mut v = day_walk(x, c, i, av, up, dn, z, &[]); v.extend(day_walk(x, c, i, av, up, dn, z, &bar_segs(o, h, l, cl, hf))); v },
                 |z: &mut Bar6, g: &[Seg]| day_walk(x, c, i, av, up, dn, z, g))

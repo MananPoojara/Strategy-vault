@@ -158,7 +158,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let Some(b) = mm.day(&x.r[i].date) else { continue };
                 let d = k * c[i - 1];
                 let lv = [Level { up: true, px: c[i - 1] + d }, Level { up: false, px: c[i - 1] - d }];
-                let at = crate::intraday::skip_excluded(x, i, &lv); // R4 #1077 (2)
+                let at = crate::intraday::late_bar(i); // R4 #1077 (2)
                 let Some((e, px, _, a, xa)) = stop_entry_day_at(crate::intraday::from_entry(&b, at), 0, &lv, &|_, _| None) else { continue };
                 out.push(filled(&x.r[i].ticker, day_trade(if e == 0 { 1.0 } else { -1.0 }, i, px, i, c[i], "exit on the close", "stop", false), a, xa));
             }

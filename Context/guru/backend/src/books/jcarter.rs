@@ -245,8 +245,9 @@ fn propulsion(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
         let d = if f[k] > s[k] && x.c[k] > f[k] { 1. } else if f[k] < s[k] && x.c[k] < f[k] { -1. } else { 0. };
         if d == 0. || !(side == 0. || side == d) { continue; }
         let bid = f[k];
-        let fill = if d > 0. { if x.o[i] <= bid { Some(x.o[i]) } else if x.l[i] <= bid { Some(bid) } else { None } }
-                   else if x.o[i] >= bid { Some(x.o[i]) } else if x.h[i] >= bid { Some(bid) } else { None };
+        let (eo, eh, el) = crate::intraday::entry_bar(x, i); // R4 #1096
+        let fill = if d > 0. { if eo <= bid { Some(eo) } else if el <= bid { Some(bid) } else { None } }
+                   else if eo >= bid { Some(eo) } else if eh >= bid { Some(bid) } else { None };
         let Some(px) = fill else { continue };
         let px = crate::intraday::open_entry(x, i, px).0; // R4 #988 (a)
         let Some(px) = crate::intraday::limit_fill(x, i, d, bid, px) else { continue };

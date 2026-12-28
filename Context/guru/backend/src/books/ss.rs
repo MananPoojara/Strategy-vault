@@ -551,8 +551,6 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
             let mut st = Eb::default();
             // R4 #988 (a): an entry stop already through at the open works from the late minute
             if cands.iter().any(|c| matches!(c.0.fill, Fill::Stop(lv) if c.0.dir * (o[j] - lv) >= 0.0)) { crate::intraday::open_entry(x, j, o[j]); }
-            let lv: Vec<_> = cands.iter().filter_map(|c| match c.0.fill { Fill::Stop(lv) => Some(crate::intraday::Level { up: c.0.dir > 0.0, px: lv }), _ => None }).collect();
-            crate::intraday::skip_excluded(x, j, &lv); // R4 #1077 (2)
             day = crate::intraday_ep6::resolve_conv(x, j, true, &mut st, |_| {},
                 |z, hf| { let mut e = walk(z, &[]); e.extend(walk(z, &bar_segs(o[j], h[j], l[j], c[j], hf))); e }, &walk);
             if matches!(day, Day::Minutes | Day::Ambiguous) {

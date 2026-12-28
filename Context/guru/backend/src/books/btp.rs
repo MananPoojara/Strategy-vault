@@ -209,7 +209,14 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
     // Manage an open position on bar j; Some((price, reason)) = closed on this bar. `from_min` = the entry minute on the entry bar, else 0.
     let manage = |j: usize, p: &mut Pos, entry_bar: bool, setup_bar: bool, from_min: usize, exit_open: &mut Option<String>| -> Option<(f64, String)> {
         let long = p.dir > 0.0;
-        let (oj, hj, lj) = crate::intraday::entry_bar(x, j); // the bar from a late entry on
+        let (oj, mut hj, mut lj) = crate::intraday::entry_bar(x, j); // the bar from a late entry on
+        if entry_bar && from_min > 0 && !ex.book_check {
+            // R4 #1077 (3): an exit is looked for from the entry minute on (the close is the official print)
+            if let Some(m) = crate::intraday_w2b::day(x, j) {
+                hj = m.iter().skip(from_min).fold(c[j], |a, b| a.max(b.h));
+                lj = m.iter().skip(from_min).fold(c[j], |a, b| a.min(b.l));
+            }
+        }
         if !entry_bar {
             if let Some(n) = ex.trail.filter(|&n| n > 0 && j >= n && (!ex.trail_after_half || p.half.is_some())) {
                 let lv = if long { l[j - n..j].iter().cloned().fold(f64::INFINITY, f64::min) } else { h[j - n..j].iter().cloned().fold(f64::NEG_INFINITY, f64::max) };
@@ -277,7 +284,7 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
         // R4 #351 (2): when that minute is the session's FIRST, the daily open stands in for the minute file's first open (they differ on some days)
         let late = crate::intraday::late_bar(j);
         crate::intraday_w2b::day(x, j).and_then(|m| m.into_iter().enumerate().find(|(_, b)| late.is_none_or(|a| b.m >= a) && if long { b.h >= lv } else { b.l <= lv }))
-            .map_or(lv, |(k, b)| { let op = if k == 0 { o[j] } else { b.o }; if long { op.max(lv) } else { op.min(lv) } })
+            .map_or(lv, |(k, b)| { let op = if k == 0 { crate::intraday::entry_bar(x, j).0 } else { b.o }; if long { op.max(lv) } else { op.min(lv) } })
     };
     let bar_old = |j: usize, st: &mut Bst| {
         if let Some(mut p) = st.pos.take() {
@@ -310,12 +317,13 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
                 Fill::Open => (j == od.from).then(|| o[j]),
                 Fill::Stop(lv) => {
                     let through = if long { o[j] >= lv } else { o[j] <= lv };
+                    let (eo, eh, el) = crate::intraday::entry_bar(x, j); // R4 #1096
                     if j == od.setup && through {
                         None // the setup bar opened beyond the level: the breakout came before the setup
-                    } else if long && h[j] >= lv {
-                        Some(if o[j] >= lv { o[j] } else { stop_fill(j, lv, true) })
-                    } else if !long && l[j] <= lv {
-                        Some(if o[j] <= lv { o[j] } else { stop_fill(j, lv, false) })
+                    } else if long && eh >= lv {
+                        Some(if eo >= lv { eo } else { stop_fill(j, lv, true) })
+                    } else if !long && el <= lv {
+                        Some(if eo <= lv { eo } else { stop_fill(j, lv, false) })
                     } else {
                         None
                     }

@@ -586,12 +586,12 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                     let rk = if entry_bar { if s.is_finite() { (f - s).abs() } else { 0.0 } } else { risk0 };
                     if has_half { None } else if mm.half_r && rk > 0.0 { Some(f + d * rk) } else if mm.half_pct > 0.0 { Some(f * (1.0 + d * mm.half_pct / 100.0)) } else { None }
                 };
-                let o_i = o[i];
+                let (o_i, h_i, l_i) = crate::intraday::entry_bar(x, i); // R4 #1096: the bar from a late entry on
                 let walk = |z: &mut Ab, g: &[crate::intraday_ep6::Seg]| ats_walk(o_i, d, entry_bar, lv, s, &tgf, z, g);
                 let paid = !lv.is_finite() && crate::intraday::late_bar(i).is_some(); // a late open fill keeps the price really paid (SPX only)
                 let mut z = Ab { filled: (!entry_bar || paid).then_some(p.px), ..Ab::default() };
                 let day = crate::intraday_ep6::resolve_conv(x, i, true, &mut z, |_| {},
-                    |q, hf| { let mut e = walk(q, &[]); e.extend(walk(q, &crate::intraday_ep6::bar_segs(o[i], h[i], l[i], c[i], hf))); e }, &walk);
+                    |q, hf| { let mut e = walk(q, &[]); e.extend(walk(q, &crate::intraday_ep6::bar_segs(o_i, h_i, l_i, c[i], hf))); e }, &walk);
                 p.od = if entry_bar { day } else { p.od.worst(day) };
                 if matches!(day, crate::intraday_ep6::Day::Minutes | crate::intraday_ep6::Day::Ambiguous) { minute = Some(z); }
             }
@@ -978,9 +978,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         continue;
                     }
                     if let Some((lvl, stop, k)) = setup(i, d) {
-                        if if d > 0.0 { h[i] >= lvl } else { l[i] <= lvl } {
-                            let gap = i > k && if d > 0.0 { o[i] > lvl } else { o[i] < lvl };
-                            return Some((d, if gap { o[i] } else { lvl }, stop, gap));
+                        let (eo, eh, el) = crate::intraday::entry_bar(x, i); // R4 #1096
+                        if if d > 0.0 { eh >= lvl } else { el <= lvl } {
+                            let gap = i > k && if d > 0.0 { eo > lvl } else { eo < lvl };
+                            return Some((d, if gap { eo } else { lvl }, stop, gap));
                         }
                     }
                 }

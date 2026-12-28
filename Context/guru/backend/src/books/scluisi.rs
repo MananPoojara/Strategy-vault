@@ -76,7 +76,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             ev
         };
         let mut st = S { side: if o[t] > ph { 1. } else if o[t] < pl { -1. } else { 0. }, e: if o[t] > ph || o[t] < pl { o[t] } else { f64::NAN }, out: None };
-        crate::intraday::skip_excluded(x, t, &[crate::intraday::Level { up: true, px: ph }, crate::intraday::Level { up: false, px: pl }]); // R4 #1077 (2)
         let day = crate::intraday_ep6::resolve_conv(x, t, on, &mut st, conv, |s, hf| walk(s, &crate::intraday_ep6::bar_segs(o[t], h[t], l[t], c[t], hf)), walk);
         if st.side == 0. { continue; }
         pos.enter(st.side, t, st.e, "stop");

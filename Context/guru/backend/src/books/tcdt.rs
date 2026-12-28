@@ -586,7 +586,7 @@ fn orb_fill_m(x: &Ctx, i: usize, lvl: f64, mode: f64, mult: f64, sn: usize, side
     let off = if mode >= 0.5 { let s = stretch(x, i, sn); if !s.is_finite() { return None; } lvl.signum() * mult * s } else { lvl };
     let b = x.minutes?.day(&x.r[i].date)?;
     let lv = crate::intraday::Level { up: off >= 0.0, px: x.o[i] + off };
-    let at = crate::intraday::skip_excluded(x, i, &[lv]); // R4 #1077 (2)
+    let at = crate::intraday::late_bar(i); // R4 #1077 (2)
     let (_, px, _) = crate::intraday::stop_entry_day(crate::intraday::from_entry(&b, at), 0, &[lv], &|_, _| None)?;
     // R4 #988 (4 (b)): a limit filled at a stale open beyond it takes the late price only when that is no worse, else keeps resting
     let stale = crate::intraday::same_px(px, x.o[i]) || b.first().is_some_and(|q| crate::intraday::same_px(px, q.o));

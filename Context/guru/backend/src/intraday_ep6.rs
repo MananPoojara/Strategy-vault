@@ -126,7 +126,7 @@ fn walk_late<S: Clone>(x: &crate::connors::Ctx, i: usize, st: &S, walk: &impl Fn
     let at = crate::intraday::late_bar(i)?;
     let m = crate::intraday_w2b::day(x, i)?;
     let m = crate::intraday::from_entry(&m, Some(at));
-    let open = if crate::intraday::skipped(i) { x.o[i] } else { m.first()?.o }; // R4 #1077 (2): a gap to the late open
+    let open = if crate::intraday::forced(i) { x.o[i] } else { m.first()?.o }; // R4 #1096: a gap to the late open
     Some(walk_minutes_from(m, open, true, st.clone(), walk))
 }
 
