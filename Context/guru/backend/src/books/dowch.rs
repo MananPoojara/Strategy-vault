@@ -17,7 +17,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Close Long (Sell) when INDU falls to a new 22-trading day low and TRAN falls to a new 166-trading day low\"; \"Close Short (Cover) when INDU rises to a new 36-trading day high and TRAN rises to a new 32-trading day high\" (pdf p.100)",
         ] }];
     v.extend(MORE.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "Trend and oscillator rules", dir: m.2, status: Status::Live,
-        needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: m.3, claim: None, rules: m.4 }));
+        needs_volume: m.0 == "dowch_double", needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: m.3, claim: None, rules: m.4 }));
     v
 }
 
@@ -43,6 +43,17 @@ const MORE: &[More] = &[
         concat!("Short at that close; buy stop at the reversal day's high (at the open if it gaps over); cover at the close of an opposite Key Reversal Day. 2 unstated: a new high is above the highest high of the last 20 days (a new low likewise); the stop is exactly the high (the book allows slightly above).", common!()),
         &["E|\"a new high in an upmove and then a close below the close of the previous day\"; \"the trader shorts the stock on the close with a stop at the high of the reversal day\" (pdf p.229)",
           "X|\"He may then exit on the profit side on the occurrence of a Key Reversal Day in the opposite direction\" (pdf p.229)"]),
+    ("dowch_rsifs", "RSI(14) failure swing: W below 30, M above 70", "Long/Short",
+        concat!("Buy when RSI closes above the middle of the W; sell the mirror; stop-and-reverse, next-open fills. 3 unstated: a spike is a one-day turn of the RSI, the second spike may stay short of 30, exit on the opposite signal.", common!()),
+        &["E|\"penetrates 30 on the Index Scale, then moves up, then is followed by another down spike (less than the first), a buy signal is generated as the index line rises to a level equal to the middle of the 'W'\" (pdf p.708)"]),
+    ("dowch_basing", "Basing Points trailing stop, reversed when hit", "Long/Short",
+        concat!("Minor tops and bottoms by the book's three-days-away rule, found mechanically; the book keeps judgment for unclear ones. 3 unstated: the stop is 6% from the Basing Point (the Figure 210 example; the book's table varies it by stock), the position reverses when stopped, the first side comes from the first confirmed swing. Stops fill at the stop or a worse open.", common!()),
+        &["E|\"a Bottom has been made when the stock has moved 'three days away' from the day marking the suspected low\" (pdf p.487)",
+          "X|\"Protective stops for long stocks can move only up\"; the Bottom of each Minor Reaction, and a Minor Top passed by 3% on a close, are Basing Points (pdf p.488-489)"]),
+    ("dowch_double", "Double top and double bottom: break of the valley between two extremes", "Long/Short",
+        concat!("Swings by the three-days-away rule, not by eye. Tops within 3%, over a month (21 days) apart. 4 unstated or approximate: the swing rule's use for peaks, valley depth 15% (the book gives about 15 to 20), less volume on the second = the extreme day's volume, stop at the outer extreme (objective as printed: the valley depth again beyond the valley).", common!()),
+        &["E|\"If prices, on their recession from the second peak, drop through the Bottom level of the valley, a Reversal of Trend from up to down is signaled\" (pdf p.190); two Tops within 3% and \"more than a month apart\" (pdf p.186-190)",
+          "X|\"the decline will continue at least as far below the valley level as the distance from peak to valley\" (pdf p.190)"]),
 ];
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
@@ -61,7 +72,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dowch_ema50" => return Some(vec![p("n", "EMA length in days (printed 50)", 50., 5., 200., 1.)]),
         "dowch_appel" => return Some(vec![p("level", "MACD level (S&P 2.5, NYSE 1.2)", 2.5, 0.1, 100., 0.1)]),
         "dowch_keyrev" => return Some(vec![p("look", "Days for a new high or low", 20., 2., 250., 1.)]),
-        "dowch_wma5" | "dowch_macd" => return Some(vec![]),
+        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" => return Some(vec![]),
+        "dowch_basing" => return Some(vec![p("stop", "Stop distance from the Basing Point, per cent (Figure 210 example 6)", 6., 1., 25., 0.5)]),
         _ => {}
     }
     if id != ID { return None; }
@@ -145,12 +157,140 @@ fn targets(id: &str, c: &[f64], p: &Params) -> Option<Vec<i8>> {
             let (m, l) = (line(12, 26), g("level", 2.5));
             walk(&|i| if m[i - 1] > -l && m[i] <= -l { 1 } else if m[i - 1] < l && m[i] >= l { -1 } else { 0 });
         }
+        "dowch_rsifs" => {
+            let r = crate::connors::rsi(c, 14);
+            let (buy, sell) = (failure_swing(&r), failure_swing(&r.iter().map(|v| 100. - v).collect::<Vec<_>>()));
+            walk(&|i| if buy[i] { 1 } else if sell[i] { -1 } else { 0 });
+        }
         _ => return None,
     }
     Some(tgt)
 }
 
+/// Bars where the index completes a "W" below 30: low under 30, rally, higher low, then a close above the rally's peak.
+fn failure_swing(r: &[f64]) -> Vec<bool> {
+    let mut out = vec![false; r.len()];
+    // first spike, highest value since it, level to beat once the second spike is in
+    let (mut first, mut peak, mut level) = (None::<f64>, f64::NEG_INFINITY, None::<f64>);
+    for i in 2..r.len() {
+        let turn = r[i - 1] <= r[i - 2] && r[i - 1] < r[i];
+        match first {
+            Some(a) if r[i] >= a => {
+                if level.is_none() && turn && r[i - 1] < peak { level = Some(peak); }
+                if level.is_some_and(|m| r[i] > m) { out[i] = true; (first, level) = (None, None); continue; }
+                peak = peak.max(r[i]);
+            }
+            _ => (first, level) = (None, None),
+        }
+        if first.is_none() && turn && r[i - 1] < 30. { (first, peak) = (Some(r[i - 1]), r[i]); }
+    }
+    out
+}
+
+/// The book's Minor Tops and Bottoms (p.487): three days whose whole range is away from the extreme day.
+/// Returns (bar it is known on, extreme bar, is a top), tops and bottoms alternating.
+fn swings(h: &[f64], l: &[f64]) -> Vec<(usize, usize, bool)> {
+    let mut out: Vec<(usize, usize, bool)> = vec![];
+    let (mut top, mut bot, mut nt, mut nb) = (0usize, 0usize, 0, 0);
+    for i in 1..h.len() {
+        let want = out.last().map(|s| !s.2); // Some(true) = looking for a top
+        if h[i] > h[top] { (top, nt) = (i, 0); } else if h[i] < l[top] { nt += 1; }
+        if l[i] < l[bot] { (bot, nb) = (i, 0); } else if l[i] > h[bot] { nb += 1; }
+        if nt >= 3 && want != Some(false) {
+            out.push((i, top, true));
+            bot = (top + 1..=i).fold(top + 1, |b, k| if l[k] < l[b] { k } else { b });
+            nb = (bot + 1..=i).filter(|&k| l[k] > h[bot]).count();
+        } else if nb >= 3 && want != Some(true) {
+            out.push((i, bot, false));
+            top = (bot + 1..=i).fold(bot + 1, |t, k| if h[k] > h[t] { k } else { t });
+            nt = (top + 1..=i).filter(|&k| h[k] < l[top]).count();
+        }
+    }
+    out
+}
+
+/// Stop-and-reverse on stops held `s` away from the latest Basing Point, moved only in the position's favour.
+fn basing(x: &Ctx, from: usize, to: usize, s: f64) -> Vec<Trade> {
+    let sw = swings(&x.h, &x.l);
+    let mut out = vec![];
+    let (mut side, mut stop) = (0f64, 0.);
+    let (mut last_top, mut last_bot) = (None::<f64>, None::<f64>);
+    let mut pos = None::<(f64, usize, f64, &'static str)>; // dir, entry bar, price, kind
+    let mut k = 0;
+    for i in 0..=to {
+        if side != 0. && (if side > 0. { x.l[i] <= stop } else { x.h[i] >= stop }) {
+            let px = if side > 0. { x.o[i].min(stop) } else { x.o[i].max(stop) };
+            if let Some((d, e, ep, kind)) = pos.take() { out.push(mk(d, e, ep, kind, i, px, "Basing Point stop", false, e)); }
+            side = -side;
+            let opposite = if side > 0. { last_bot } else { last_top };
+            stop = match opposite { Some(v) if side * (px - v * (1. - side * s)) > 0. => v * (1. - side * s), _ => px * (1. - side * s) };
+            if i >= from && i < to { pos = Some((side, i, px, "stop")); }
+        }
+        while k < sw.len() && sw[k].0 == i {
+            let (_, j, is_top) = sw[k];
+            k += 1;
+            let v = if is_top { x.h[j] } else { x.l[j] };
+            if is_top { last_top = Some(v) } else { last_bot = Some(v) }
+            if side == 0. {
+                side = if is_top { -1. } else { 1. };
+                stop = v * (1. - side * s);
+                if i >= from && i < to { pos = Some((side, i, x.c[i], "close")); }
+            } else if side > 0. && !is_top { stop = f64::max(stop, v * (1. - s)); }
+            else if side < 0. && is_top { stop = stop.min(v * (1. + s)); }
+        }
+        // a Minor Top (Bottom) passed by 3% on a close is a Basing Point too
+        if side > 0. { if let Some(t) = last_top { if x.c[i] > t * 1.03 { stop = f64::max(stop, t * (1. - s)); } } }
+        if side < 0. { if let Some(b) = last_bot { if x.c[i] < b * 0.97 { stop = stop.min(b * (1. + s)); } } }
+    }
+    if let Some((d, e, ep, kind)) = pos { out.push(mk(d, e, ep, kind, to, x.c[to], "open", true, e)); }
+    out
+}
+
+/// Double top (short) and double bottom (long) on consecutive swings.
+fn double(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let sw = swings(&x.h, &x.l);
+    let vol = |i: usize| x.r[i].volume.unwrap_or(f64::NAN);
+    let mut out = vec![];
+    // [short, long]: (valley or middle peak, outer extreme)
+    let mut armed = [None::<(f64, f64)>; 2];
+    let mut pos = None::<(f64, usize, f64, f64, f64)>; // dir, entry bar, price, stop, objective
+    let mut k = 0;
+    for i in 0..=to {
+        if let Some((d, e, ep, stop, goal)) = pos {
+            let exit = if (d > 0. && x.l[i] <= stop) || (d < 0. && x.h[i] >= stop) { Some((if d > 0. { x.o[i].min(stop) } else { x.o[i].max(stop) }, "stop at the pattern's extreme")) }
+                else if goal > 0. && ((d > 0. && x.h[i] >= goal) || (d < 0. && x.l[i] <= goal)) { Some((if d > 0. { x.o[i].max(goal) } else { x.o[i].min(goal) }, "measuring objective")) }
+                else { None };
+            if let Some((px, why)) = exit { out.push(mk(d, e, ep, "close", i, px, why, false, e)); pos = None; }
+        }
+        while k < sw.len() && sw[k].0 == i {
+            k += 1;
+            if k < 3 { continue; }
+            let (a, v, b) = (sw[k - 3].1, sw[k - 2].1, sw[k - 1].1);
+            let top = sw[k - 1].2;
+            let y = |j: usize| if top { x.h[j] } else { x.l[j] };
+            let mid = if top { x.l[v] } else { x.h[v] };
+            let depth = if top { (y(a) - mid) / y(a) } else { (mid - y(a)) / y(a) };
+            if (y(b) / y(a) - 1.).abs() <= 0.03 && b - a > 21 && depth >= 0.15 && vol(b) < vol(a) {
+                let outer = if top { y(a).max(y(b)) } else { y(a).min(y(b)) };
+                armed[usize::from(!top)] = Some((mid, outer));
+            }
+        }
+        for (side, d) in [(0, -1f64), (1, 1.)] {
+            let Some((mid, outer)) = armed[side] else { continue };
+            if (d < 0. && x.h[i] > outer) || (d > 0. && x.l[i] < outer) { armed[side] = None; continue; }
+            if d * (x.c[i] - mid) > 0. {
+                armed[side] = None;
+                if pos.is_none() && i >= from && i < to { pos = Some((d, i, x.c[i], outer, mid + (mid - outer))); }
+            }
+        }
+    }
+    if let Some((d, e, ep, _, _)) = pos { out.push(mk(d, e, ep, "close", to, x.c[to], "open", true, e)); }
+    out
+}
+
 fn more(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "dowch_basing" { return Some(basing(x, from, to, p.get("stop").copied().unwrap_or(6.) / 100.)); }
+    if id == "dowch_double" { return Some(double(x, from, to)); }
     if id != "dowch_keyrev" { return targets(id, &x.c, p).map(|t| target_trades(x, &t, from, to, true, "opposite signal")); }
     let look = (p.get("look").copied().unwrap_or(20.).round() as usize).max(2);
     let top = |i: usize| i >= look && x.c[i] < x.c[i - 1] && x.h[i - look..i].iter().all(|v| x.h[i] > *v);
@@ -204,6 +344,32 @@ mod tests {
         }
         let fall: Vec<f64> = (0..100).map(|i| if i < 50 { 500. } else { 500. - (i - 50) as f64 * 3. }).collect();
         assert_eq!(targets("dowch_appel", &fall, &Params::new()).unwrap()[99], 1);
+    }
+    #[test]
+    fn swings_need_three_whole_days_away() {
+        let h = [10., 12., 10., 10., 10., 9., 8., 13., 14., 15.];
+        let l = [9., 11., 9., 9., 9., 8., 7., 12., 13., 14.];
+        assert_eq!(swings(&h, &l), [(4, 1, true), (9, 6, false)]);
+    }
+    #[test]
+    fn a_w_under_thirty_is_bought_at_its_middle() {
+        let r = [50., 40., 25., 35., 45., 38., 28., 33., 46., 50.];
+        let hit: Vec<usize> = failure_swing(&r).iter().enumerate().filter(|(_, b)| **b).map(|(i, _)| i).collect();
+        assert_eq!(hit, [8]);
+    }
+    #[test]
+    fn a_double_top_is_sold_under_its_valley_and_covered_at_the_objective() {
+        // two tops at 100 thirty days apart, valley at 80, then a slide to 55
+        let mut c: Vec<f64> = (0..15).map(|i| 72. + 2. * i as f64).collect();
+        c.extend((1..=15).map(|i| 100. - i as f64 * 4. / 3.));
+        c.extend((1..=15).map(|i| 80. + i as f64 * 4. / 3.));
+        c.extend((1..=30).map(|i| 100. - i as f64 * 1.5));
+        let mut r = ctx(&c.iter().map(|&v| (v + 0.2, v - 0.2, v)).collect::<Vec<_>>());
+        for (i, row) in r.iter_mut().enumerate() { row.volume = Some(if i < 20 { 2000. } else { 1000. }); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = double(&x, 0, c.len() - 1);
+        assert_eq!((t.len(), t[0].reason.as_str()), (1, "measuring objective"));
+        assert!(t[0].legs[0].px < 79.8 && t[0].exit_px < 60.);
     }
     /// K4_DJI=<DJI csv> K4_DJT=<DJT csv> K4_DUMP=<out>: Norgate files, trades for authors/catalog-1214/k4/dowch_ref.py.
     #[test]
