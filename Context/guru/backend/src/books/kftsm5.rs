@@ -581,8 +581,10 @@ fn williams_r(x: &Ctx, from: usize, to: usize, two: bool) -> Vec<Trade> {
 
 fn putcall(x: &Ctx, v: &[f64], from: usize, to: usize, n: usize, level: f64, buy: bool) -> Vec<Trade> {
     // Mean of the values present: one missing day must not blank the window.
+    // The first average needs n days of the series behind it, not one value.
+    let first = v.iter().position(|z| z.is_finite()).unwrap_or(v.len());
     let s: Vec<f64> = (0..v.len()).map(|t| {
-        if t + 1 < n { return f64::NAN; }
+        if t + 1 < first + n { return f64::NAN; }
         let w: Vec<f64> = v[t + 1 - n..=t].iter().copied().filter(|z| z.is_finite()).collect();
         w.iter().sum::<f64>() / w.len() as f64
     }).collect();
