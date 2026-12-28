@@ -18,7 +18,7 @@ pub const ROLL: &str = "fmnr7_rsi_rollover";
 pub const WATCH: &str = "fmnr7_third_watch";
 const NOTE_WATCH: &str = "[2 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.307-309): the 3rd watch scan takes a breakout to a 6-month high, with no new high within 4 weeks before it and volume at least 150 % of average, on the daily close; place a trailing stop once the position is in profit, or sell into the first sharp expansion. Read as: the close passes the highest high of the 126 bars before, that high is more than 20 bars old, entry at the next open. Choices: (1) the volume average is 50 bars; (2) exit: stop under the breakout bar's low, raised to the previous bar's low once a bar has closed above the entry (option exit = 1: same first stop, sell at the close of the first up bar whose range is 1.5 times the 20-bar average). Not coded: the cup and handle shape, entry before the breakout on a narrow bar (p.308) and the first-pullback entry. No result is compared.";
 const NOTE_BEAR: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.120): in a sustained downtrend let the price reach overbought on a 14-day RSI, and as it tops out sell the reversal. Choices: (1) downtrend is a close below the 200-day average (parameter; the page also names the 50-day); (2) overbought is 80, from the 20-80 setting of p.174; (3) the reversal is the first close under the previous bar's low within 5 bars of the reading, filled at the next open (the page wants a double top on a lower time frame, which daily bars cannot show); (4) exit: cover at the lowest low of the last 20 bars, or above the highest high since the reading; both inside one bar count as the stop, and a signal with the next open already past either level is skipped. Left out: the 62 % limit of a squeeze and the major support and resistance test (p.120), so the card trades more often than the book. No result is compared.";
-const NOTE_ROLL: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.174): a 14-day RSI with a 7-day average; follow the signal when it reaches extreme territory and rolls over; 20-80 works for RSI. Choices: (1) the extremes are those 80 and 20; (2) rolling over is the first downturn (upturn) of the average while it was at the extreme, one signal per visit, filled at the next open; (3) the trade is held until the opposite signal, with no stop. Left out: the printed precondition \"after rapid price change\", which has no amounts, so the card trades more often than the book. No result is compared.";
+const NOTE_ROLL: &str = "[2 counted unstated choices (#339/#400); UNVERIFIED] A short held this way lost more than the account in all 12 checked runs (SPY, QQQ, IWM, AAPL, MSFT, XOM; levels 80/20 and 70/30): SPY on 10 Jul 2024 and QQQ on 8 Jul 2020 at the default. Printed (pdf p.174): a 14-day RSI with a 7-day average; follow the signal when it reaches extreme territory and rolls over; 20-80 works for RSI. The extremes are the printed 20 and 80. Choices: (1) rolling over is the first downturn (upturn) of the average while it was at the extreme, one signal per visit, filled at the next open; (2) the trade is held until the opposite signal, with no stop (option exit = 1, off by default: close at the next open once the averaged RSI is back at 50). Left out: the printed precondition \"after rapid price change\", which has no amounts, so the card trades more often than the book. No result is compared.";
 
 const NOTE_SECOND: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.82): swing traders can sell short into the second rise of a double top if they exit immediately when price violates the old high; the execution target stands at or just below the old high. Read as a resting sell limit just below a swing high, covered just above it. Choices: (1) the old high is a bar with a higher high than the N bars on each side (N = 5, parameter `n`); (2) 'just below' and 'violates' are one tick of 0.01 (option `tk`); (3) the page names no profit exit: the lowest low between the two tops. Only the second rise counts (p.83: the third should rarely be sold); an open above the old high gives no trade. A fill and a touch of the stop inside one bar count as stopped; the low of the entry bar may precede the fill, so the profit exit starts on the next bar; stop and profit exit inside one bar count as the stop. Left out: p.82 sells only \"When both conditions support a double top failure\" (a violent first reversal and a long time before the retest); the condition is printed without amounts, so the card trades more often than the book. Daily bars of an index, ETF or stock; no costs. No result is compared.";
 
@@ -172,7 +172,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "ma", label: "Downtrend: close below this simple average", def: 200., min: 50., max: 200., step: 50. },
         ParamDef { key: "w", label: "Bars after the reading in which the reversal may print", def: 5., min: 1., max: 20., step: 1. },
         ParamDef { key: "m", label: "Bars of the low before the rally (profit target)", def: 20., min: 5., max: 60., step: 5. }]); }
-    if id == ROLL { return Some(vec![ParamDef { key: "level", label: "Upper extreme of the averaged RSI (the lower one is 100 minus it)", def: 80., min: 60., max: 90., step: 5. }]); }
+    if id == ROLL { return Some(vec![ParamDef { key: "level", label: "Upper extreme of the averaged RSI (the lower one is 100 minus it)", def: 80., min: 60., max: 90., step: 5. },
+        ParamDef { key: "exit", label: "0 = held to the opposite signal (no stop); 1 = close when the averaged RSI is back at 50", def: 0., min: 0., max: 1., step: 1. }]); }
     if id != ID && id != NR72 { return None; }
     Some(vec![ParamDef { key: "tk", label: "Entry and stop offset beyond the NR7 extremes, price units (one tick, 0.01)", def: 0.01, min: 0., max: 0.1, step: 0.01 }])
 }
@@ -435,6 +436,7 @@ fn bear_rally(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
 
 fn rsi_rollover(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let level = p.get("level").copied().unwrap_or(80.).clamp(60., 90.);
+    let back = p.get("exit").copied().unwrap_or(0.) == 1.;
     let rsi = crate::connors::rsi(&x.c, 14);
     let s: Vec<f64> = (0..x.c.len()).map(|i| if i < 6 { f64::NAN } else { rsi[i - 6..=i].iter().sum::<f64>() / 7. }).collect();
     let mut out = Vec::new();
@@ -447,7 +449,10 @@ fn rsi_rollover(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         if a <= 100. - level && b > a + 1e-9 && !bought { bought = true; side = 1.; }
         if b < level { sold = false; }
         if b > 100. - level { bought = false; }
-        if i < from || side == 0. || pos.is_some_and(|(d, ..)| d == side) { continue; }
+        if i < from || side == 0. || pos.is_some_and(|(d, ..)| d == side) {
+            if let Some((d, e, was)) = pos.filter(|&(d, ..)| back && d * (b - 50.) >= -1e-9) { out.push(day_trade(d, e, was, i + 1, x.o[i + 1], "average back at 50", "limit", false)); pos = None; }
+            continue;
+        }
         let ep = x.o[i + 1];
         if let Some((d, e, was)) = pos { out.push(day_trade(d, e, was, i + 1, ep, "opposite signal", "limit", false)); }
         pos = Some((side, i + 1, ep));
