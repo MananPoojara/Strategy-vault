@@ -100,10 +100,9 @@ fn defs() -> Vec<S> {
                      "X|Short: cover on April 26. Long: sell at the open on Oct 2."],
             notes: "Unstated details (2): (1) fills at the close except the printed open exit on Oct 2; (2) a date with no session moves to the next session. The author picked the dates by a search over the same data. Option fill=1 uses the open for all. Printed 1983-2001: short 18 trades, 72%, $1,177.78 a trade; long 19 trades, 79%, $2,907.89. The article's own list of five losing short years (1985, 1986, 1993, 1995, 2000) is ours without 1983; our 1983 short (-$3,438) is the extra trade. Without it: 18 trades, 72.2%, $890 a trade (net $16,016; about $989 at the 1998 price scale) against $1,177.78. Part of the dollar gap is the vendor's lower note prices (about 0.90 in 1998); the rest is not explained. Norgate's T-note prices before 2000 are lower than the prices printed then. Run on the Norgate continuous contract (back-adjusted), from 1983; no costs.",
             claim: claim("18 short, 19 long", "72% short, 79% long", "$1,177.78 short, $2,907.89 long per trade", "", "1983 to 2001") },
-        S { id: "ftm2_rg_seasonal_fut", name: "Corn seasonal window breakout (10-day breakout)", group: G_RGS, dir: "Long/Short",
-            status: NotTestable("the article dates only the long side (10-day breakout after Feb. 7, before the end of the month; sell June 15-30); it reports 23 short trades of the 37 but prints no entry window or exit date for them"),
+        S { id: "ftm2_rg_seasonal_fut", name: "Corn seasonal window breakout: 10-day high after Feb 7, sell June 15", group: G_RGS, dir: "Long", status: Live,
             rules: &["E|\"We will buy on a breakout after Feb. 7 but before the end of the month. We will sell between June 15 and June 30. We will enter on a 10-day breakout\" (200202 PDF 52, p.52)", "X|Sell between June 15 and June 30"],
-            notes: "Published: 37 trades (14 long, 23 short), 70% winners, $39,031 net, $1,054.89 a trade, drawdown -$4,100.", claim: None },
+            notes: "Two choices: (1) sell at the close of the first session on or after June 15 (p.day, up to 30); (2) long side only: the article reports 23 short trades of its 37 but prints no window or exit for them. The entry is a buy stop at the highest high of the 10 bars before. So the published 37 trades, 70% winners, $39,031 net are NOT comparable.", claim: None },
         S { id: "ftm2_rg_adaptive_cbo", name: "Adaptive channel breakout (n = Hilbert dominant cycle)", group: G_RGG, dir: "Long/Short",
             status: NotTestable("n is 'the length of the current dominant cycle' from Ehlers' Hilbert transform; the article gives no formula (it refers to Rocket Science for Traders) and the code calls an unprinted function hilbertcycle((H+L)/2); taking the formula from another book is not allowed"),
             rules: &["E|\"we are defining n as the length of the current dominant cycle\"; \"Buy at highest(high,value1) + 1 point stop; Sell at lowest(low,value1) - 1 point stop\" (200111 PDF 63, p.61; 200112 PDF 56, p.56)"],
@@ -225,6 +224,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
                        p("conf", "Entry: close of day N after the crossing", 3., 1., 10., 1.), p("target", "Profit target % (book 3 or 5)", 3., 0.5, 20., 0.5)];
     Some(match id {
         "ftm2_zg_nday" => vec![p("n", "Breakout look-back N (exit uses N/2)", 50., 10., 100., 10.)],
+        "ftm2_rg_seasonal_fut" => vec![p("n", "Breakout length (10)", 10., 2., 60., 1.), p("day", "Sell on or after this day of June (15-30)", 15., 15., 30., 1.)],
         "ftm2_rg_santa" | "ftm2_rg_santa_up" | "ftm2_rg_corn_seas" | "ftm2_rg_tnote_seas" => vec![p("fill", "Fill: 0 = closes (default), 1 = opens", 0., 0., 1., 1.)],
         "ftm2_dm_skew" => vec![p("alpha", "Moving-mean smoothing α", 0.1, 0.01, 0.5, 0.01), p("beta", "Moving-SD smoothing β", 0.05, 0.01, 0.5, 0.01),
                                p("gamma", "Skewness smoothing Υ", 0.333, 0.05, 0.9, 0.01), p("sl", "Pulse selection level SL", 4.4, 1., 10., 0.1),
@@ -250,6 +250,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ftm2_rg_santa" => santa(x, from, to, g("fill") >= 0.5, false),
         "ftm2_rg_santa_up" => santa(x, from, to, g("fill") >= 0.5, true),
         "ftm2_rg_corn_seas" => seasonal(x, from, to, g("fill") >= 0.5, &[(1., (2, 26), Some((6, 20)), false), (-1., (6, 20), None, false)]),
+        "ftm2_rg_seasonal_fut" => corn_breakout(x, from, to, u("n").max(1), g("day") as i64),
         "ftm2_rg_tnote_seas" => seasonal(x, from, to, g("fill") >= 0.5, &[(-1., (2, 2), Some((4, 26)), false), (1., (4, 26), Some((10, 2)), true)]),
         "ftm2_dm_skew" => skew(x, from, to, g("alpha"), g("beta"), g("gamma"), g("sl"), g("k"), u("startup")),
         "ftm2_mm_macd_r1" => macd_r(x, from, to, u("fast").max(1), u("slow").max(2), u("sig").max(1), u("conf").max(1), g("target"), None),
@@ -331,6 +332,25 @@ fn seasonal(x: &Ctx, from: usize, to: usize, open_fill: bool, legs: &[SeasonLeg]
                 Some(i) if i <= to => out.push(fin(t, i, if open_fill || at_open { x.o[i] } else { x.c[i] }, i, "printed exit date")),
                 _ => mark_open(&mut out, Some(t), x, to),
             }
+        }
+    }
+    out
+}
+
+/// Corn window breakout: a buy stop at the n-bar high from Feb 8 to the end of February, one trade a year, out in June.
+fn corn_breakout(x: &Ctx, from: usize, to: usize, n: usize, day: i64) -> Vec<Trade> {
+    let d: Vec<_> = x.r.iter().map(|r| ymd(&r.date)).collect();
+    let (mut out, mut last_year) = (vec![], 0);
+    for e in from.max(n)..=to {
+        let (y, m, dd) = d[e];
+        if y == last_year || m != 2 || dd < 8 { continue; }
+        let lvl = x.h[e - n..e].iter().copied().fold(f64::MIN, f64::max);
+        if x.h[e] < lvl { continue; }
+        last_year = y;
+        let t = mk(1., e, x.o[e].max(lvl), e, "stop");
+        match (e + 1..=to).find(|&i| d[i].0 > y || (d[i].1, d[i].2) >= (6, day)) {
+            Some(i) => out.push(fin(t, i, x.c[i], i, "June exit date")),
+            None => mark_open(&mut out, Some(t), x, to),
         }
     }
     out

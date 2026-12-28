@@ -1,7 +1,6 @@
 //! Gerald Appel & Martin E. Hitschler, Stock Market Trading Systems (Dow Jones-Irwin, 1980).
 //! Moving-average, channel and breadth systems with complete buy/sell rules are Live; the
-//! Time-Trend-Momentum system ("signals may prove open to some subjectivity", p.138), the 10-week
-//! swing system, cycles and zero balance are NotTestable. Printed page = PDF page - 13.
+//! Time-Trend-Momentum system is Live but unverified; cycles are NotTestable. Printed page = PDF page - 13.
 //! Sources, transcription and checks: library/apsmts/.
 use super::apta::bars;
 use super::apwms::{ema_a, moving_total, run_ls, sma, wma, NSE_AD, NYSE_AD};
@@ -10,7 +9,8 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 /// Admitted 2026-10-24 (authors/appel/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
 /// `apsmts_filter5` was added 2026-11-24 (lane K4): checked against a pandas re-implementation of the same declared readings, 0 mismatches (see its gate row), not a separate source ledger.
 pub const REVIEWED: &[&str] = &["apsmts_pen", "apsmts_confirm", "apsmts_shift", "apsmts_mmacd", "apsmts_lead", "apsmts_chord", "apsmts_ad_obos", "apsmts_ad_obos_nse", "apsmts_channel", "apsmts_filter5",
-    "apsmts_cats_dogs" /* lane F3 (13 Nov 2026, R4 #294 (2)): Norgate $COMP / $NYA, independent reference titles-1030/F3w */];
+    "apsmts_cats_dogs" /* lane F3 (13 Nov 2026, R4 #294 (2)): Norgate $COMP / $NYA, independent reference titles-1030/F3w */,
+    "apsmts_excess", "apsmts_mmacd_dbl", "apsmts_swing10wk", "apsmts_ttm", "apsmts_zero_balance" /* lane K5 (28 Dec 2026): 0 differences, apsmts-1228/cmp-apsmts-2.out */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub const BOOK: &str = "apsmts";
@@ -50,6 +50,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"When your plot falls, you will be on a sell signal.\" (p.42) Sell on the close of a day the difference falls."],
             "Book: NYSE Index 1970-78 (Table 5-1, p.43): 0.15-0.075: 152 trades, 72 profitable, 55.70 points, .37/trade, .61%; 0.08-0.04: 141 trades, 55 profitable, 55.49 points. The book does not say whether sells were shorted; long only by default, p.side=0 long and short.",
         ),
+        d("apsmts_mmacd_dbl", "MMACD double bottom / double top (0.15 and 0.075 exponential averages)", "Ch 5 · MMACDTS", "Long", Live, &[],
+            &["E|\"you might try this oscillator, buying on the first higher double bottom\" (p.57-58)",
+              "X|\"and selling at the first turndown from a lower double top. Use as measurement points peaks and troughs spaced at least three weeks apart.\" (p.58)",
+              "F|Declared readings, 3: (1) a trough / peak is one daily turn of the difference of the two averages; (2) it is compared with the latest earlier trough / peak at least 15 trading days (three weeks) older, with no longest spacing; (3) long only, p.side=0 also sells short. No stop is printed."],
+            "Averages as in apsmts_mmacd (Table 5-1). No trade table for this rule.",
+        ),
         d("apsmts_lead", "Moving average plotted with a lead time (8-day, 1-day lead)", "Ch 6 · Lead time", "Long/Short", Live, &[],
             &["E|\"Buy signals are generated when the market average or stock price crosses from below to above the moving average plot that appears on the same time line in the plot as the most recent data.\" (p.53)",
               "X|\"Sell signals are rendered via a downside penetration ... if we are employing an 8-day moving average with a 1-day lead time, the latest price entry ... will have to cross above or below that one day old moving average to render an action signal.\" (p.53)"],
@@ -86,8 +92,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"A sell (and, if you choose, sell short) signal is rendered when the relative strength ratio ... crosses from above to below its .20 exponential average.\" (p.183)"],
             "Book: Table 14-1 (p.184), Value Line Composite traded 1972-79, buy signals only (cash after a sell): 17 trades, +76.11/-33.09 points, $10,000 -> $16,439.33. Lane F3 (R4 #294 (2)): OTC (Nasdaq) Composite and NYSE Index weekly closes from the Norgate US indices (snapshot 8 Sep 2020, to 2020-09-04); week = Monday-Friday, signal and fill at the traded instrument's last close of the week. Readings: the .20 exponential average starts at the first weekly ratio [book silent]. Not rounded by default: the book rounds ratio and average to two decimals (p.182) on its NYSE Index of about 50-60, while Norgate's NYSE Composite is the rebased series (about 10x: 594.56 on 1972-01-03), so two decimals would be a different, coarser rule; unrounded, the buy/sell weeks reproduce most of Table 14-1 (lane F3 check); p.round = 1 rounds on Norgate's scale (labelled option). Default long only (Table 14-1); p.side = 0 adds the short sales (p.183). The Value Line Composite is not held: runs on US indices, ETFs and stocks are a declared application.",
         ),
-        nt("apsmts_ttm", "Time-Trend-Momentum Trading System", "Ch 12-13 · Time-Trend-Momentum", "discretionary: \"at times signals may prove open to some subjectivity\" (p.138); double bottoms, \"clearly defined pattern of rising bottoms\", \"starts to turn down\" and the fail-safe \"unless you believe that a bull market is in effect\" (p.151) are judgement. Tables 12-1/12-2 (p.154-155) list 40 buys and 40 short sales on the NYSE Index 1970-79."),
-        nt("apsmts_swing10wk", "10-week moving average swing system", "Ch 8 · 10-week swing", "discretionary: buy/sell codes rely on \"spikes\", \"shortly following\" and \"a bit of subjectivity\"; \"the 10-week moving average swing system does involve both some judgment\" (p.82). Tables 8-1/8-2 list NYSE trades 1966-79."),
+        d("apsmts_ttm", "Time-Trend-Momentum Trading System", "Ch 12-13 · Time-Trend-Momentum", "Long/Short", Live, &[],
+            &["F|Daily NYSE Index: oscillator = 12-day change in points, its .20 exponential average, and the .15 and .04 exponential averages of the index. A turn of the oscillator is a turn of its .20 average.",
+              "E|1A: a rising or flat double bottom between -2.00 and -3.00, or a low in that area and a rise of 1.00. 1B: rising bottoms 3-6 weeks apart. 2: a close above the highest close of 25 days. 3: after -3.00, wait 4 weeks from the lowest reading, then the .20 average turns up or a rise of 1.00 from a secondary bottom. 4: any buy signal after a .04 sell, without waiting.",
+              "X|After +3.00 sell (not short) on a close below the falling .15 average; after +3.80, below the falling .04 average. Short on: a close below the lowest close of 25 days (5); descending peaks 3-6 weeks apart, the last below +2.00, or a second rise that fails below +2.00 and falls 1.00 (4); a rally with no new 25-day high that turns down (6).",
+              "F|Declared choices, 4: (1) a turn of the oscillator = a turn of its .20 average; (2) two bottoms / tops make a pattern; (3) the +3.00 / +3.80 state ends with the sell it triggers; (4) a new rally starts at a turn-up of the .20 average, and rule 6 is not used while the +3.00 state lasts.",
+              "F|p.rise = 1: the summary's buy, a rise of 1.00 from any low between -3.00 and +3.00, no -2.00 area needed (PDF p.163). p.sell3 = 1: the short-term traders' sell on a fall of 1.00, excluded from the book's results. p.unit = 0: 1.00 point is 10.5737 on the Norgate NYSE Composite, 2% of the .04 average elsewhere (declared application)."],
+            "UNVERIFIED, does NOT reproduce the book's Tables 12-1 / 12-2: 19 of 40 buys and 24 of 40 shorts within 4 days (with p.rise = 1: 26 and 33 of 40, but 73 / 74 signals instead of 40 / 40); points far below the book's (longs +23.8 against about +63, shorts +17.1 against about +58). The book's own table breaks its waiting rule (buy of 5/2/73 two days after -3.24, PDF p.155) and the author calls the signals \"open to some subjectivity\" (PDF p.151).",
+        ),
+        d("apsmts_swing10wk", "10-week moving average swing system", "Ch 8 · 10-week swing", "Long/Short", Live, &[],
+            &["F|Weekly: 10-week average of weekly closes; oscillator = close - the average of the last completed week (p.75-77). Levels are printed in points of the NYSE Index of the time.",
+              "E|Code 1: the oscillator falls below 0, stays above -3.00 and makes a double bottom (second spike not more than 0.20 lower, at least 3 weeks apart). Code 2: after -3.00, wait 4 weeks from the lowest reading, then a rising double bottom. Code 3a: after a moving-average sell, the close crosses the average upward. Code 3b: after a sell, the index rises 1.00 above its preceding highs. Code 4: after -2.00 (not -3.00), the close crosses the average upward. (p.79-81, double bottom p.92)",
+              "X|Stop 1.00 below the lows of the latest downswing. Sell on a break of the 10-week average after the oscillator reached +2.00 (4a also needs this); 4a: the .20 average of the oscillator falls below its previous low point; 4b: third downward penetration of +2.00. (p.80-83)",
+              "X|After a +3.00 reading a moving-average sell is not sold short unless an earlier +3.00 with a sell in between lies within 6 months, or the oscillator fell below 0 without one weekly uptick. (p.81)",
+              "F|Read from the printed trade tables, 2: a moving-average sell needs +2.00 before it; a previous low point of the .20 average is a weekly trough below zero.",
+              "F|Declared choices, 4: (1) 4b counts weekly and restarts with each new long; (2) a spike / downswing is one weekly uptick or downtick; (3) a double bottom is the latest two spikes below zero at least 3 weeks apart, no longest spacing; (4) code 3b's preceding highs are the highest close since the latest weekly trough before the sell. Also read: the .20 average's low point is updated only while long (kept while short), and the code 2 wait is dropped once the oscillator is back above 0.",
+              "F|1.00 point = p.unit price units; p.unit = 0 means 10.5737 on the Norgate NYSE Composite (rebased) and 2% of the 10-week average on any other instrument (declared application)."],
+            "Own reading, NOT verified against the book: on the NYSE Composite 6/1966-2/1979 31 of the 52 printed entries match within a week and 22 of 52 full trades (Tables 8-1, 8-2). Long and short as printed; p.side=1 long only. Code 1 sells (short-term traders) are not used, as in the book's results.",
+        ),
         nt("apsmts_ma_cross", "Basic multiple moving average crossing system (3/10, 3/30, 3/50, 10/30, 10/50)", "Ch 4 · Multiple moving averages", "duplicate of kftsm_hh_cross (shorter simple average crosses the longer, long and short, p.28-30); results only for NYSE, Honeywell and IBM (Tables 4-2, 4-3) - run kftsm_hh_cross with p.fast/p.slow"),
         nt("apsmts_direction", "Change of direction of a moving average (10- and 34-day)", "Ch 6 · Change of direction", "duplicate of kftsm_ma (buy when the simple average turns up, sell when it turns down, p.50-51; run kftsm_ma with p.period=10 or 34); Table 6-1 is NYSE only"),
         d("apsmts_filter5", "Five percent filter (Merrill, quoted)", "Ch 9 · Channel reversal", "Long/Short", Live, &[],
@@ -97,10 +119,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "A|[Second source, text only, lane K2 22 Dec 2026] The same 5% filter is printed in Reilly and Brown, Investment Analysis and Portfolio Management 7th ed. p.176: a positive breakout is a 5 percent rise from some base, a 5 percent decline from some peak is the breakout on the downside (sell, and possibly sell short); filters of 0.5 to 50 percent were simulated and small filters were quoted as yielding above-buy-and-hold results before costs (quoted from those studies, not book results). The textbook leaves the base and peak definition (here: lowest and highest close since the previous signal), fill bar, instrument and long-only vs reverse unstated. No reproduction claim."],
             "The authors quote Merrill's five percent filter and do not test it (p.99). Declared readings listed on the card. Not source-reproduced: no printed trade table.",
         ),
-        nt("apsmts_excess", "Stock excess bands (+-6 points from the 150-day average), % of stocks above 30-week average, specialist short sales", "Ch 7 · Market excesses", "per-stock levels chosen by eye; % above 30-week: \"simple and effective buy and sell signals could [not] be developed\" (p.69-71)"),
+        d("apsmts_excess", "Excess bands around the 150-day average (stocks in a trading range)", "Ch 7 · Market excesses", "Long", Live, &[],
+            &["E|\"International Paper has been a good buy when its price falls by six points below its 30-week moving average\" (Figure 7-5, p.77); ITT \"purchases and/or sales made at the appropriate ±4.00 point deviations from the 150-day moving average\" (p.79)",
+              "X|\"and a good sale when its price rises by six points above its 30-week moving average\" (p.77)",
+              "F|Simple 150-day average (p.77-79; a 50- or 10-day average may be used instead, p.79: p.n).",
+              "F|Declared reading, 1: the band for other stocks is a percent of the average, default 13.5, taken from the two printed examples (6 points on a stock near 42, 4 points on one near 30); \"back-check the history of your portfolio candidates\" (p.79). p.points > 0 uses a fixed point band instead."],
+            "The book names trading-range stocks only: \"Strongly trended stocks are ... poor candidates for oscillator traders\" (p.79). Long only by default (buy low, sale high); p.side=0 also sells short. No printed trade table. The other readings of Ch 7 are not rules here: percent of issues above the 30-week average (no simple signals found, p.69-71; data not held) and the specialist short sale ratio (data not held).",
+        ),
         nt("apsmts_roc", "5-, 12- and 25-day rate-of-change oscillators", "Ch 10 · Market momentum", "\"too sensitive to generate valid buy and sell signals on its own\" (p.114); 12-day rules are expectations (\"expect only ...\", p.120)"),
         nt("apsmts_cycles", "Time cycles and phases", "Ch 11 · Time cycles", "cycle lows and phases are judged on charts (p.125-136)"),
-        nt("apsmts_zero_balance", "Zero balance major trend trading system", "Ch 14 · Zero balance", "discretionary: reversal points are located by eye on a chart (p.186-191); Table 14-2 S&P 500 1971-79"),
+        d("apsmts_zero_balance", "Zero balance major trend trading system", "Ch 14 · Zero balance", "Long/Short", Live, &[],
+            &["F|Reversal points are the market's successive lows and highs on a 10-12 week cycle, 5-6 weeks apart (p.199). Each projected level = level of point N-2 + level of N-3 - level of N-5, placed ahead in time; the points joined by straight lines are the zero balance line (p.199-200).",
+              "E|Bullish while the market is above the zero balance line (p.201): buy and cover when the weekly close is above it.",
+              "X|Sell, and sell short, immediately when the line is violated downward (p.201-203): weekly close below it.",
+              "F|p.sched = 1 (p.201, printed for buying stock): buy only in a week that is a projected 10-week low.",
+              "F|Declared choices, 4: (1) a reversal point is the extreme weekly close 4-7 weeks after the previous point, used only after week 7 has closed; (2) spacing 5 weeks (book 5-6; p.spacing = 6), 5 being closer to the months printed in Table 14-2; (3) the first week of the data is the first bottom (on the S&P 500 1971-79 it gives the same months as starting at the May 1970 low); (4) the book's override for trends running parallel to the line (p.205) is left out: it gives no definition. The second sell on p.201 (a reversal-point level below its projected point: sell at the next projected top) is also left out; only the line violation sells."],
+            "Own reading, NOT verified against the book's trades: on the S&P 500, 22 of the 25 months printed in Table 14-2 (1971-79) have a signal of ours within one month (months rebuilt from the text layer; no days or full trade list). Long and short as printed; p.side=1 long only.",
+        ),
         nt("apsmts_market_logic", "Market Logic daily composite", "Ch 15 · One final trading system", "probabilities of a rise next day, no trade rule (\"will probably not suffice for in and out trading\", p.204)"),
         nt("apsmts_options_funds", "Option scale trading, discount brokers, switch funds", "Ch 15 · Portfolio management", "not market-timing rules (p.194-202)"),
     ]
@@ -109,12 +144,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "apsmts_pen" | "apsmts_lead" => ("apsmts_ma", "Moving average penetration systems", if id == "apsmts_pen" { "Basic" } else { "Lead time" }),
+        "apsmts_mmacd_dbl" => ("apsmts_two_ma", "Two-average systems", "MMACDTS double bottom / top"),
         "apsmts_confirm" | "apsmts_shift" | "apsmts_mmacd" => ("apsmts_two_ma", "Two-average systems", match id { "apsmts_confirm" => "Confirming", "apsmts_shift" => "Shifting", _ => "MMACDTS" }),
         "apsmts_chord" => ("apsmts_ma", "Moving average penetration systems", "Chord"),
         "apsmts_ad_obos" => ("apsmts_ad", "A-D overbought-oversold", "NYSE"),
         "apsmts_ad_obos_nse" => ("apsmts_ad", "A-D overbought-oversold", "NSE"),
         "apsmts_channel" => ("apsmts_channel", "Channel reversal", "Closing levels"),
         "apsmts_filter5" => ("apsmts_channel", "Channel reversal", "Five percent filter"),
+        "apsmts_swing10wk" => ("apsmts_swing", "10-week swing system", "NYSE Index"),
+        "apsmts_ttm" => ("apsmts_ttm", "Time-Trend-Momentum", "NYSE Index"),
+        "apsmts_zero_balance" => ("apsmts_zero", "Zero balance", "S&P 500"),
+        "apsmts_excess" => ("apsmts_excess", "Excess bands around a moving average", "150-day"),
         s if s.starts_with("apsmts_") => ("apsmts_other", "Other Stock Market Trading Systems material", ""),
         _ => return None,
     })
@@ -125,16 +165,30 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let side = |def| p("side", "1 = long only (sell = flat); 0 = long and short", def, 0., 1., 1.);
     Some(match id {
         "apsmts_pen" => vec![p("n", "Moving average days", 150., 2., 250., 1.), p("kind", "0 straight, 1 weighted, 2 exponential", 2., 0., 2., 1.),
-            p("filt", "Penetration filter % (Ch 3)", 0., 0., 3., 0.25), side(0.)],
+            p("filt", "Penetration filter % (Ch 3)", 0., 0., 3., 0.25),
+            p("pts", "Penetration filter in price points (Table 3-1: 0.15 book NYSE points = 1.59 on the Norgate NYSE Composite)", 0., 0., 10., 0.01), side(0.)],
         "apsmts_confirm" => vec![p("a1", "Shorter exponential constant", 0.15, 0.05, 0.3, 0.01), p("a2", "Longer exponential constant", 0.04, 0.01, 0.1, 0.01), side(1.)],
         "apsmts_shift" => vec![p("a1", "Shorter exponential constant", 0.15, 0.05, 0.3, 0.01), p("a2", "Longer exponential constant", 0.075, 0.02, 0.15, 0.005),
             p("prev", "Preceding sell = 0 any downside crossing, 1 last executed sale", 0., 0., 1., 1.)],
         "apsmts_mmacd" => vec![p("a1", "Shorter exponential constant", 0.15, 0.05, 0.3, 0.01), p("a2", "Longer exponential constant", 0.075, 0.02, 0.15, 0.005), side(1.)],
+        "apsmts_mmacd_dbl" => vec![p("a1", "Shorter exponential constant", 0.15, 0.05, 0.3, 0.01), p("a2", "Longer exponential constant", 0.075, 0.02, 0.15, 0.005),
+            p("gap", "Least spacing of the two troughs / peaks (trading days)", 15., 5., 60., 1.), side(1.)],
         "apsmts_lead" => vec![p("n", "Moving average days", 8., 2., 100., 1.), p("lead", "Lead days", 1., 1., 30., 1.), side(0.)],
         "apsmts_chord" => vec![p("n", "Moving average weeks", 15., 3., 30., 1.), p("chord", "Chord weeks", 3., 1., 20., 1.), p("wd", "Weekly close: 0 Wednesday (book), 1 Friday", 0., 0., 1., 1.), side(1.)],
         "apsmts_ad_obos" | "apsmts_ad_obos_nse" => vec![p("n", "Moving total days", 10., 5., 20., 1.), p("level", "Overbought/oversold line", 2000., 500., 5000., 100.)],
-        "apsmts_channel" => vec![p("n", "Reversal period (trading days)", 25., 2., 60., 1.), side(0.)],
-        "apsmts_filter5" => vec![p("pct", "Filter (% from the most recent low / high)", 5., 1., 20., 0.5), side(0.)],
+        "apsmts_channel" => vec![p("n", "Reversal period (trading days)", 25., 2., 60., 1.),
+            p("hl", "Levels: 0 closing, 1 intraday high / low (p.100, stocks)", 0., 0., 1., 1.),
+            p("target", "1 = take profit once beyond the channel by its depth (p.107-108)", 0., 0., 1., 1.), side(0.)],
+        "apsmts_filter5" => vec![p("pct", "Filter (% from the most recent low / high)", 5., 1., 20., 0.5),
+            p("pts", "Filter in price points instead of % (0 = use %; p.100: 0.35 book NYSE points = 3.70 on the Norgate NYSE Composite)", 0., 0., 20., 0.01), side(0.)],
+        "apsmts_swing10wk" => vec![p("unit", "Price units per printed point (0 = 10.5737 on the NYSE Composite, else 2% of the average)", 0., 0., 100., 0.5), side(0.)],
+        "apsmts_ttm" => vec![p("rise", "1.00 rise buy: 0 from the -2.00 to -3.00 area (rule 1A), 1 from any neutral low (summary)", 0., 0., 1., 1.),
+            p("sell3", "1 = also sell (flat) on a fall of 1.00 in the oscillator", 0., 0., 1., 1.),
+            p("unit", "Price units per printed point (0 = 10.5737 on the NYSE Composite, else 2% of the average)", 0., 0., 100., 0.5), side(0.)],
+        "apsmts_zero_balance" => vec![p("spacing", "Weeks between projected points (book 5-6)", 5., 5., 6., 1.),
+            p("sched", "1 = buy only in a projected low week", 0., 0., 1., 1.), side(0.)],
+        "apsmts_excess" => vec![p("n", "Moving average days", 150., 10., 200., 10.), p("pct", "Band (% of the average)", 13.5, 1., 40., 0.5),
+            p("points", "Band in price points (0 = use the percent band)", 0., 0., 50., 0.5), side(1.)],
         "apsmts_cats_dogs" => vec![p("a", "Exponential constant", 0.2, 0.05, 0.5, 0.01), p("round", "Round ratio and average to two decimals (p.182, on the book's NYSE Index scale): 1 yes, 0 no", 0., 0., 1., 1.), side(1.)],
         _ => return None,
     })
@@ -231,13 +285,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                 1 => wma(c, n),
                 _ => ema_stab(c, 2.0 / (n as f64 + 1.0)),
             };
-            let f = g("filt") / 100.0;
+            let (f, pts) = (g("filt") / 100.0, g("pts"));
             run_ls(x, &daily, from, to, lo, |_, i| {
                 if !fin(ma[i]) {
                     None
-                } else if c[i] > ma[i] * (1.0 + f) {
+                } else if c[i] > ma[i] * (1.0 + f) + pts {
                     Some((1, "close above the moving average".into()))
-                } else if c[i] < ma[i] * (1.0 - f) {
+                } else if c[i] < ma[i] * (1.0 - f) - pts {
                     Some((-1, "close below the moving average".into()))
                 } else {
                     None
@@ -308,6 +362,30 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                 }
             })
         }
+        "apsmts_mmacd_dbl" => {
+            let (e1, e2) = (ema_stab(c, g("a1")), ema_stab(c, g("a2")));
+            let df: Vec<f64> = e1.iter().zip(&e2).map(|(a, b)| a - b).collect();
+            let gap = u("gap");
+            let (mut troughs, mut peaks) = (Vec::<usize>::new(), Vec::<usize>::new());
+            run_ls(x, &daily, from, to, lo, |_, i| {
+                if i < 2 || !(fin(df[i]) && fin(df[i - 1]) && fin(df[i - 2])) {
+                    return None;
+                }
+                let t = i - 1;
+                let earlier = |v: &[usize]| v.iter().rev().find(|&&p| t - p >= gap).copied();
+                if df[t] <= df[t - 1] && df[i] > df[t] {
+                    let prior = earlier(&troughs);
+                    troughs.push(t);
+                    prior.filter(|&p| df[t] > df[p]).map(|_| (1, "higher double bottom in the averages' difference".into()))
+                } else if df[t] >= df[t - 1] && df[i] < df[t] {
+                    let prior = earlier(&peaks);
+                    peaks.push(t);
+                    prior.filter(|&p| df[t] < df[p]).map(|_| (-1, "turndown from a lower double top".into()))
+                } else {
+                    None
+                }
+            })
+        }
         "apsmts_lead" => {
             let (ma, lead) = (sma(c, u("n")), u("lead"));
             run_ls(x, &daily, from, to, lo, |_, i| {
@@ -372,6 +450,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
         }
         "apsmts_filter5" => {
             let (up, dn) = (1.0 + g("pct") / 100.0, 1.0 - g("pct") / 100.0);
+            let pts = g("pts");
             let (mut st, mut lo_c, mut hi_c) = (0i8, f64::NAN, f64::NAN);
             run_ls(x, &daily, from, to, lo, |_, i| {
                 if !fin(c[i]) {
@@ -381,12 +460,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                     (lo_c, hi_c) = (c[i], c[i]);
                     return None;
                 }
-                if st <= 0 && c[i] >= lo_c * up {
+                if st <= 0 && c[i] >= (if pts > 0.0 { lo_c + pts } else { lo_c * up }) {
                     (st, hi_c) = (1, c[i]);
-                    Some((1, "close 5% above the lowest close since the last signal".into()))
-                } else if st >= 0 && c[i] <= hi_c * dn {
+                    Some((1, "close above the lowest close since the last signal by the filter".into()))
+                } else if st >= 0 && c[i] <= (if pts > 0.0 { hi_c - pts } else { hi_c * dn }) {
                     (st, lo_c) = (-1, c[i]);
-                    Some((-1, "close 5% below the highest close since the last signal".into()))
+                    Some((-1, "close below the highest close since the last signal by the filter".into()))
                 } else {
                     lo_c = lo_c.min(c[i]);
                     hi_c = hi_c.max(c[i]);
@@ -394,20 +473,361 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                 }
             })
         }
+        "apsmts_swing10wk" => {
+            let unit = g("unit");
+            let nya = x.r[to].ticker == crate::futures::NYA_TICKER;
+            let wk = bars(x, 1);
+            let (mut wc, mut w_osc, mut ema) = (Vec::<f64>::new(), Vec::<f64>::new(), Vec::<f64>::new());
+            let mut troughs: Vec<(usize, f64)> = vec![]; // (week, value) of the oscillator's weekly spikes
+            let mut ends: Vec<usize> = vec![];
+            let (mut ma, mut prev_d) = (f64::NAN, f64::NAN);
+            let (mut idx_hi, mut idx_lo) = (0usize, 0usize); // day of the latest weekly peak / trough of the index
+            let (mut pos, mut stop, mut sold) = (0i8, f64::NAN, false);
+            let (mut high, mut pen2, mut hit3, mut no_uptick) = (0.0f64, 0u32, false, true);
+            let (mut ema_low, mut deep) = (None::<f64>, None::<(usize, f64)>);
+            let (mut armed4, mut rebuy) = (false, false);
+            let (mut sells, mut prev3) = (0usize, None::<(i64, usize)>);
+            run_ls(x, &daily, from, to, lo, |_, i| {
+                let week_end = wk.binary_search(&i).is_ok();
+                if week_end {
+                    wc.push(c[i]);
+                    ends.push(i);
+                    let n = wc.len();
+                    if n >= 10 {
+                        ma = wc[n - 10..].iter().sum::<f64>() / 10.0;
+                        let o = c[i] - ma;
+                        w_osc.push(o);
+                        let e = ema.last().map_or(o, |&e: &f64| e + 0.2 * (o - e));
+                        ema.push(e);
+                    }
+                    if n >= 3 {
+                        if wc[n - 2] >= wc[n - 3] && wc[n - 1] < wc[n - 2] {
+                            idx_hi = ends[n - 2];
+                        }
+                        if wc[n - 2] <= wc[n - 3] && wc[n - 1] > wc[n - 2] {
+                            idx_lo = ends[n - 2];
+                        }
+                    }
+                }
+                if !(fin(ma) && fin(c[i])) {
+                    return None;
+                }
+                let d = c[i] - ma;
+                let u = if unit > 0.0 { unit } else if nya { 10.5737 } else { ma * 0.02 };
+                let (up_cross, dn_cross) = (prev_d <= 0.0 && d > 0.0, prev_d >= 0.0 && d < 0.0);
+                prev_d = d;
+                let (mut buy, mut sell): (Option<&str>, Option<&str>) = (None, None);
+                let mut short_ok = true;
+                if week_end && w_osc.len() >= 3 {
+                    let k = w_osc.len() - 1;
+                    let (w, w1, w2) = (w_osc[k], w_osc[k - 1], w_osc[k - 2]);
+                    if w <= -3.0 * u {
+                        armed4 = false;
+                    } else if w < -2.0 * u && w1 >= -2.0 * u {
+                        armed4 = true;
+                    }
+                    if w <= -3.0 * u && deep.map_or(true, |d| w < d.1) {
+                        deep = Some((k, w));
+                    }
+                    if w > 0.0 {
+                        deep = None;
+                    }
+                    if w1 <= w2 && w > w1 {
+                        let t = (k - 1, w1);
+                        if deep.is_some_and(|d| w1 <= -3.0 * u && w1 <= d.1) {
+                            deep = Some(t);
+                        }
+                        match deep {
+                            Some(d) => {
+                                if t.0 >= d.0 + 4 && w1 >= d.1 {
+                                    buy = Some("2");
+                                    deep = None;
+                                }
+                            }
+                            None => {
+                                if troughs.last().is_some_and(|&(pk, pv)| w1 < 0.0 && pv < 0.0 && t.0 >= pk + 3 && w1 >= pv - 0.20 * u
+                                    && w_osc[pk..].iter().all(|&v| v > -3.0 * u))
+                                {
+                                    buy = Some("1");
+                                }
+                            }
+                        }
+                        troughs.push(t);
+                    }
+                    if pos == 1 {
+                        if w >= 3.0 * u {
+                            hit3 = true;
+                        }
+                        if w1 >= 2.0 * u && w < 2.0 * u {
+                            pen2 += 1;
+                        }
+                        if w > w1 && high >= 3.0 * u {
+                            no_uptick = false;
+                        }
+                        if w > high {
+                            high = w;
+                            no_uptick = true;
+                        }
+                        if pen2 >= 3 {
+                            sell = Some("4b");
+                        }
+                        let m = ema.len() - 1;
+                        if m >= 2 && ema[m - 1] <= ema[m - 2] && ema[m] > ema[m - 1] && ema[m - 1] < 0.0 {
+                            ema_low = Some(ema[m - 1]);
+                        }
+                        if sell.is_none() && high >= 2.0 * u && ema_low.is_some_and(|l| ema[m] < l) {
+                            sell = Some("4a");
+                        }
+                    }
+                }
+                let stopped = pos != 0 && (if pos == 1 { c[i] <= stop } else { c[i] >= stop });
+                if pos == 1 {
+                    if stopped {
+                        sell = Some("stop");
+                    } else if sell.is_none() && dn_cross && high >= 2.0 * u {
+                        sell = Some("3");
+                        if hit3 {
+                            let again = prev3.is_some_and(|(day, n)| days(&x.r[i].date) - day <= 183 && n < sells);
+                            short_ok = again || (high >= 3.0 * u && no_uptick && w_osc.last().is_some_and(|&v| v < 0.0));
+                        }
+                    }
+                } else {
+                    if armed4 && up_cross {
+                        buy = buy.or(Some("4"));
+                    }
+                    if rebuy && up_cross {
+                        buy = buy.or(Some("3a"));
+                    }
+                    if stopped || (pos == 0 && sold && c[i] >= stop) {
+                        buy = Some("3b");
+                    }
+                }
+                if pos == 1 {
+                    let code = sell?;
+                    sells += 1;
+                    rebuy = code == "3";
+                    if hit3 {
+                        prev3 = Some((days(&x.r[i].date), sells));
+                    }
+                    stop = c[idx_lo..=i].iter().copied().fold(f64::MIN, f64::max) + u;
+                    (pos, sold) = if short_ok { (-1, false) } else { (0, true) };
+                    armed4 = false;
+                    Some((if short_ok { -1 } else { 0 }, format!("sell code {code}")))
+                } else {
+                    let code = buy?;
+                    (pos, sold) = (1, false);
+                    stop = c[idx_hi..=i].iter().copied().fold(f64::MAX, f64::min) - u;
+                    high = *w_osc.last()?;
+                    (pen2, hit3, no_uptick) = (0, high >= 3.0 * u, true);
+                    (armed4, rebuy) = (false, false);
+                    Some((1, format!("buy code {code}")))
+                }
+            })
+        }
+        "apsmts_ttm" => {
+            // reference: authors/apsmts-1228/ttm.py
+            let (rise, sell3, unit) = (g("rise") > 0.5, g("sell3") > 0.5, g("unit"));
+            let nya = x.r[to].ticker == crate::futures::NYA_TICKER;
+            let (mut e15, mut e04, mut e, mut prev_r) = (f64::NAN, f64::NAN, f64::NAN, 0.0);
+            let (mut up, mut seg_lo, mut seg_hi) = (false, (0usize, 0.0), (0usize, 0.0));
+            let (mut troughs, mut peaks): (Vec<(usize, f64)>, Vec<(usize, f64)>) = (vec![], vec![]);
+            let (mut area, mut block, mut sec): (Option<f64>, Option<(usize, f64)>, Option<f64>) = (None, None, None);
+            let (mut pos, mut state, mut after04) = (0i8, 0u8, false);
+            let (mut rally, mut rally_new_high) = (None::<f64>, false);
+            run_ls(x, &daily, from, to, lo, |_, i| {
+                let (p15, p04) = (e15, e04);
+                e15 = if i == 0 { c[i] } else { e15 + 0.15 * (c[i] - e15) };
+                e04 = if i == 0 { c[i] } else { e04 + 0.04 * (c[i] - e04) };
+                if i < 12 {
+                    return None;
+                }
+                let r = (c[i] - c[i - 12]) / if unit > 0.0 { unit } else if nya { 10.5737 } else { e04 * 0.02 };
+                let pe = e;
+                e = if pe.is_nan() { r } else { pe + 0.2 * (r - pe) };
+                if pe.is_nan() {
+                    (seg_lo, seg_hi) = ((i, r), (i, r));
+                    return None;
+                }
+                let (turned_up, turned_dn) = (!up && e > pe, up && e < pe);
+                if r < seg_lo.1 { seg_lo = (i, r); }
+                if r > seg_hi.1 { seg_hi = (i, r); }
+                if turned_up {
+                    troughs.push(seg_lo);
+                    (up, seg_hi, rally, rally_new_high) = (true, (i, r), Some(r), false);
+                }
+                if turned_dn {
+                    peaks.push(seg_hi);
+                    (up, seg_lo) = (false, (i, r));
+                }
+                let (hi25, lo25) = if i >= 37 {
+                    let w = &c[i - 25..i];
+                    (c[i] > w.iter().copied().fold(f64::NEG_INFINITY, f64::max), c[i] < w.iter().copied().fold(f64::INFINITY, f64::min))
+                } else {
+                    (false, false)
+                };
+                if let Some(h) = rally {
+                    rally = Some(h.max(r));
+                    rally_new_high |= hi25;
+                }
+                if r >= 3.8 { state = 2; } else if r >= 3.0 { state = state.max(1); }
+                if r <= -3.0 && block.map_or(true, |b| prev_r > -3.0 || r < b.1) {
+                    (block, sec) = (Some((i, r)), None);
+                }
+                prev_r = r;
+                if r <= -2.0 && r > -3.0 { area = Some(area.map_or(r, |a: f64| a.min(r))); }
+                if pos != 1 {
+                    let mut buy: Option<&str> = None;
+                    if block.is_none() || after04 {
+                        if turned_up && troughs.len() >= 2 {
+                            let ((d1, v1), (d2, v2)) = (troughs[troughs.len() - 2], troughs[troughs.len() - 1]);
+                            let in_area = |v: f64| v > -3.0 && v <= -2.0;
+                            if in_area(v1) && in_area(v2) && v2 >= v1 {
+                                buy = Some("1A");
+                            } else if v2 > v1 && v1 > -3.0 && (15..=30).contains(&(d2 - d1)) {
+                                buy = Some("1B");
+                            }
+                        }
+                        let one = if rise { up && seg_lo.1 > -3.0 && seg_lo.1 <= r - 1.0 } else { area.map_or(false, |a| r >= a + 1.0) };
+                        if buy.is_none() && one { buy = Some("1A"); }
+                    } else if block.map_or(false, |b| i - b.0 >= 20) {
+                        let s = sec.map_or(r, |s: f64| s.min(r));
+                        sec = Some(s);
+                        if e > pe || r >= s + 1.0 { buy = Some("3"); }
+                    }
+                    if buy.is_none() && hi25 { buy = Some("2"); }
+                    if let Some(code) = buy {
+                        let fast = if after04 { "-4" } else { "" };
+                        (pos, area, block, after04) = (1, None, None, false);
+                        return Some((1, format!("buy rule {code}{fast}")));
+                    }
+                }
+                if pos == -1 {
+                    return None;
+                }
+                let breach: u8 = if state == 2 && c[i] < e04 && e04 < p04 { 2 } else if state == 1 && c[i] < e15 && e15 < p15 { 1 } else { 0 };
+                let mut short: Option<&str> = None;
+                if lo25 {
+                    short = Some(if breach == 2 { "2-5" } else { "5" });
+                } else if turned_dn && peaks.len() >= 2 && state < 2 {
+                    let ((d1, p1), (d2, p2)) = (peaks[peaks.len() - 2], peaks[peaks.len() - 1]);
+                    if p2 < 2.0 && 2.0 <= p1 && p1 < 3.8 && (15..=30).contains(&(d2 - d1)) { short = Some("4"); }
+                }
+                if short.is_none() && state == 0 && up && peaks.last().map_or(false, |p| p.1 >= 2.0 && p.1 < 3.0) && seg_hi.1 < 2.0 && r <= seg_hi.1 - 1.0 {
+                    short = Some("4");
+                }
+                if short.is_none() && state == 0 && !rally_new_high && rally.map_or(false, |h| turned_dn || (up && r <= h - 1.0)) {
+                    short = Some("6");
+                }
+                if turned_dn || short == Some("6") { rally = None; }
+                if let Some(code) = short {
+                    (pos, state, area, after04) = (-1, 0, None, code.starts_with('2'));
+                    return Some((-1, format!("sell short rule {code}")));
+                }
+                let why = if breach > 0 {
+                    format!("sell rule {breach}: close below the falling {} average", if breach == 2 { ".04" } else { ".15" })
+                } else if sell3 && pos == 1 && up && r <= seg_hi.1 - 1.0 {
+                    "sell rule 3: oscillator 1.00 below its high".into()
+                } else {
+                    return None;
+                };
+                (state, after04) = (0, breach == 2);
+                if pos != 1 {
+                    return None;
+                }
+                pos = 0;
+                Some((0, why))
+            })
+        }
+        "apsmts_zero_balance" => {
+            let (step, sched) = (u("spacing"), g("sched") > 0.5);
+            let wk = bars(x, 1);
+            let wc: Vec<f64> = wk.iter().map(|&i| c[i]).collect();
+            let mut pts: Vec<(usize, f64)> = vec![]; // (week, close) of the reversal points; even = lows
+            let mut proj: std::collections::BTreeMap<usize, (usize, f64)> = Default::default(); // point number -> (week, level)
+            let mut pos = 0i8;
+            run_ls(x, &wk, from, to, lo, |w, _| {
+                if w == 0 {
+                    pts.push((0, wc[0]));
+                    return None;
+                }
+                let t = pts.last()?.0;
+                if w == t + 7 {
+                    let top = pts.len() % 2 == 1;
+                    let j = (t + 4..=w).fold(t + 4, |j, i| if (top && wc[i] > wc[j]) || (!top && wc[i] < wc[j]) { i } else { j });
+                    pts.push((j, wc[j]));
+                }
+                let n = pts.len();
+                for m in [n, n + 1] {
+                    if m >= 5 && !proj.contains_key(&m) {
+                        proj.insert(m, (pts[n - 1].0 + step * (m - n + 1), pts[m - 2].1 + pts[m - 3].1 - pts[m - 5].1));
+                    }
+                }
+                let by = |a: &&(usize, f64), b: &&(usize, f64)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1));
+                let (wa, va) = *proj.values().filter(|p| p.0 <= w).max_by(by)?;
+                let v = proj.values().filter(|p| p.0 > w).min_by(by).map_or(va, |&(wb, vb)| va + (vb - va) * (w - wa) as f64 / (wb - wa) as f64);
+                let low_week = proj.iter().any(|(m, p)| m % 2 == 0 && p.0 == w);
+                if pos != 1 && wc[w] > v && (!sched || low_week) {
+                    pos = 1;
+                    Some((1, "weekly close above the zero balance line".into()))
+                } else if pos != -1 && wc[w] < v {
+                    pos = -1;
+                    Some((-1, "weekly close below the zero balance line".into()))
+                } else {
+                    None
+                }
+            })
+        }
+        "apsmts_excess" => {
+            let ma = sma(c, u("n"));
+            let (pts, pct) = (g("points"), g("pct") / 100.0);
+            run_ls(x, &daily, from, to, lo, |_, i| {
+                if !fin(ma[i]) {
+                    return None;
+                }
+                let band = if pts > 0.0 { pts } else { ma[i] * pct };
+                if c[i] <= ma[i] - band {
+                    Some((1, "close a full band below the moving average".into()))
+                } else if c[i] >= ma[i] + band {
+                    Some((-1, "close a full band above the moving average".into()))
+                } else {
+                    None
+                }
+            })
+        }
         "apsmts_channel" => {
             let n = u("n");
+            let (hl, take) = (g("hl") > 0.5, g("target") > 0.5);
+            let (top, bot) = if hl { (&x.h, &x.l) } else { (c, c) };
+            // shortcut: an intraday break fills at that day's close, not at the channel level; add stop-order fills if asked
+            let (mut pos, mut goal) = (0i8, f64::NAN);
             run_ls(x, &daily, from, to, lo, |_, i| {
                 if i < n {
                     return None;
                 }
-                let w = &c[i - n..i];
-                if c[i] > w.iter().copied().fold(f64::NEG_INFINITY, f64::max) {
-                    Some((1, "close above the highest close of the period".into()))
-                } else if c[i] < w.iter().copied().fold(f64::INFINITY, f64::min) {
-                    Some((-1, "close below the lowest close of the period".into()))
-                } else {
-                    None
+                let max = top[i - n..i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                let min = bot[i - n..i].iter().copied().fold(f64::INFINITY, f64::min);
+                let (up, dn) = (top[i] > max, bot[i] < min);
+                if up && (pos != 1 || !dn) {
+                    if pos != 1 {
+                        (pos, goal) = (1, max + (max - min));
+                    }
+                    if !take || top[i] < goal { // NaN goal = target already taken: stay flat
+                        return Some((pos, "break above the highest level of the period".into()));
+                    }
+                } else if dn {
+                    if pos != -1 {
+                        (pos, goal) = (-1, min - (max - min));
+                    }
+                    if !take || bot[i] > goal {
+                        return Some((pos, "break below the lowest level of the period".into()));
+                    }
                 }
+                let hit = take && ((pos == 1 && top[i] >= goal) || (pos == -1 && bot[i] <= goal));
+                if hit {
+                    goal = f64::NAN; // flat until the opposite break
+                    return Some((0, "channel depth target reached".into()));
+                }
+                None
             })
         }
         _ => return None,

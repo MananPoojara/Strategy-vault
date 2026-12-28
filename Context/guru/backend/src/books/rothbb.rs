@@ -25,7 +25,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     (id == "rothbb_dow_losers5").then(|| vec![
-        ParamDef { key: "members", label: "Universe: 0 = every stock ever in the Dow (default, undated), 1 = today's 30 members only (survivorship bias)", def: 0., min: 0., max: 1., step: 1. }])
+        ParamDef { key: "members", label: "Universe: 0 = every stock ever in the Dow (default, undated), 1 = today's 30 members only (survivorship bias)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "count", label: "Stocks bought: 5 (the rule) or 10 (option, The Dick Davis Dividend p.185)", def: 5., min: 5., max: 10., step: 5. }])
 }
 
 /// The basket account runs rothbb_dow_losers5 (books::rotation::basket_account); there is no single-instrument run.

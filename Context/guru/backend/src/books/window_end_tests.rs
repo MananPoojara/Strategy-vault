@@ -37,7 +37,10 @@ fn a_window_ending_on_a_known_fill_or_exit_keeps_the_trade() {
         (kftsm::run, "kftsm_parabolic"), (wdgig::run, "wdgig_swing25"), (wdgig::run, "wdgig_pct3"), (jbtifm::run, "jbtifm_2000st"),
         (kbttm::run, "kbttm_ath_breakout"), (slct::run, "slct_ct_formula"), (jbid::run, "jbid_inside_day"), (fpjis::run, "fpjis_key_ma1"),
         (slmma::run, "slmma_delphic"), (djcs::run, "djcs_pct_reversal"), (cspr::run, "cspr_t2n_filter"), (dgtmp::run, "dgtmp_spring"),
-        (sasma::run, "sasma_sma_sar"), (tlhf::run, "tlhf_month_outside"), (tpl301::run, "tpl301_three_closes"), (mstt::run, "mstt_konstenius"),
+        (sasma::run, "sasma_sma_sar"), (tlhf::run, "tlhf_month_outside"), (tpl301::run, "tpl301_three_closes"), (mstt::run, "mstt_konstenius"), (eltfl::run, "eltfl_adx_wake"),
+        (kftsm5::run, "kftsm5_force13"), (kftsm5::run, "kftsm5_kurt_fade"), (kftsm5::run, "kftsm5_vwmacd"), (kftsm5::run, "kftsm5_fade_fast"), (kftsm5::run, "kftsm5_stokes_rsi2d"), (kftsm5::run, "kftsm5_ma40_stoch5"),
+        (kftsm5::run, "kftsm5_key_reversal"), (kftsm5::run, "kftsm5_inside3"), (kftsm5::run, "kftsm5_star"),
+        (kftsm5::run, "kftsm5_kst"), (kftsm5::run, "kftsm5_williams_r"),
     ];
     let data: Vec<Vec<Row>> = (1..=4).map(|k| walk_rows(k, 900)).collect();
     let (mut bad, mut empty) = (vec![], vec![]);

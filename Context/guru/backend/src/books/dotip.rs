@@ -7,7 +7,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "dotip";
 const ID: &str = "dotip_double_top";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 4 counted unstated readings (#339/#400)] Printed (PDF pp.32-40): a daily high/low point-and-figure chart on the standard box scale (a quarter point per box up to $5, a half point from $5 to $20, one point from $20 to $100, two points from $100 to $200, four points above $200; the book stresses these changes are not percentages) with the 3-box reversal and at least 3 boxes in a column; buy signal: an X column exceeds the previous X column (a double top, 'the simplest of all buy signals'); sell signal: an O column exceeds (falls below) the previous O column (a double bottom). The book reports 14 signals in the Dow Jones 20 Bond Average since 1992, 11 of them profitable (p.103); the bond average is not in the vault, so that is not compared. Run on the US ETFs in the vault, whose prices are real dollar prices (a fixed dollar scale on split-adjusted stock prices is not read, R4 #166). Unstated: (1) the chart starts with the first close as an X, the box ladder is the table above at each price (a column keeps one box size because boxes are counted on the ladder), and a day is one chart move (a column is extended when the high fills a new box, otherwise the low is tested for a reversal, and mirrored); (2) a signal acts the day a column first passes the previous column of its kind, filled at the level of the passed box (a stop at the line) or at the open if it gaps through; (3) long and flat: a buy signal opens a long, a sell signal closes it, shorting on the double bottom is option p.short = 1 (the book also sells short); (4) one unit, no costs, a long open at the end of the data is marked at the last close. The book's second rule (buy the first 3-box reversal up after 18 or more Os straight down, the double bottom as stop), the bullish percent index and the 5-day moving average filters are not coded.";
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 4 counted unstated readings (#339/#400)] Printed (PDF pp.32-40): a daily high/low point-and-figure chart on the standard box scale (a quarter point per box up to $5, a half point from $5 to $20, one point from $20 to $100, two points from $100 to $200, four points above $200; the book stresses these changes are not percentages) with the 3-box reversal and at least 3 boxes in a column; buy signal: an X column exceeds the previous X column (a double top, 'the simplest of all buy signals'); sell signal: an O column exceeds (falls below) the previous O column (a double bottom). The book reports 14 signals in the Dow Jones 20 Bond Average since 1992, 11 of them profitable (p.103); the bond average is not in the vault, so that is not compared. Run on the US ETFs in the vault, whose prices are real dollar prices (a fixed dollar scale on split-adjusted stock prices is not read, R4 #166). Unstated: (1) the chart starts with the first close as an X, the box ladder is the table above at each price (a column keeps one box size because boxes are counted on the ladder), and a day is one chart move (a column is extended when the high fills a new box, otherwise the low is tested for a reversal, and mirrored); (2) a signal acts the day a column first passes the previous column of its kind, filled at the price of the first box past it or at the open if it gaps through (a high fills an X box at or above its price, a low fills an O box only at or below its price, D051140 pdf pp.44, 46); (3) long and flat: a buy signal opens a long, a sell signal closes it, shorting on the double bottom is option p.short = 1 (the book also sells short); (4) one unit, no costs, a long open at the end of the data is marked at the last close. The book's second rule (buy the first 3-box reversal up after 18 or more Os straight down, the double bottom as stop), the bullish percent index and the 5-day moving average filters are not coded.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Dorsey point-and-figure: buy when an X column exceeds the previous X column, sell when an O column exceeds the previous O column", group: "Dorsey · Trading Tips", session: 0,
@@ -22,7 +22,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    Some(vec![p("rev", "Reversal in boxes (printed 3)", 3., 1., 6., 1.), p("short", "0 = long and flat; 1 = also sell short on the double bottom", 0., 0., 1., 1.)])
+    Some(vec![p("rev", "Reversal in boxes (printed 3)", 3., 1., 6., 1.), p("short", "0 = long and flat; 1 = also sell short on the double bottom", 0., 0., 1., 1.),
+        p("pullback", "1 = buy the first pullback after a signal instead of the breakout (pp.101-102, 120-121)", 0., 0., 1., 1.),
+        p("poles", "1 = high pole warning also sells, low pole warning also buys (pp.99-103)", 0., 0., 1., 1.),
+        p("rr", "Enter only if the vertical-count reward is at least this many times the risk to the last bottom (pp.134-137 print 2; 0 = off; with pullback = 1 it is judged at the breakout price, not the pullback fill)", 0., 0., 10., 0.5),
+        p("thirds", "1 = sell a third at +30 % and a third at +50 % (pp.152, 156; applied to shorts too, though p.152 speaks of owned stock)", 0., 0., 1., 1.)])
 }
 
 /// the box index on the standard ladder: quarter point to $5 (20 boxes), half point to $20 (30), one point to $100 (80), two points to $200 (50), four points above
@@ -33,6 +37,8 @@ pub(crate) fn level(p: f64) -> i64 {
     else if p < 200. { 130 + ((p - 100.) / 2. + 1e-9).floor() as i64 }
     else { 180 + ((p - 200.) / 4. + 1e-9).floor() as i64 }
 }
+/// box reached by a low: the smallest box whose price is at or above it (a low of 28.875 reads as 29, D051140 pdf pp.44, 46; R4 #1051)
+pub(crate) fn level_low(p: f64) -> i64 { let k = level(p); if price_of(k) < p - 1e-9 { k + 1 } else { k } }
 /// the lower edge price of a box index
 pub(crate) fn price_of(k: i64) -> f64 {
     if k < 20 { k as f64 * 0.25 } else if k < 50 { 5. + (k - 20) as f64 * 0.5 } else if k < 130 { 20. + (k - 50) as f64 } else if k < 180 { 100. + (k - 130) as f64 * 2. } else { 200. + (k - 180) as f64 * 4. }
@@ -41,14 +47,18 @@ pub(crate) fn price_of(k: i64) -> f64 {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let rev = p.get("rev").copied().unwrap_or(3.).round().max(1.) as i64;
-    let short = p.get("short").copied().unwrap_or(0.) >= 0.5;
+    let on = |k: &str| p.get(k).copied().unwrap_or(0.) >= 0.5;
+    let (short, pullback, poles, thirds) = (on("short"), on("pullback"), on("poles"), on("thirds"));
+    let rr = p.get("rr").copied().unwrap_or(0.);
+    let mut armed = 0.0; // pullback: direction of the signal still waiting for its pullback
+    let mut base = [0, 0]; // columns of the last sell / buy signal: where the vertical count of the next long / short starts
     // columns: (up, lo, hi)
     let mut cols: Vec<(bool, i64, i64)> = vec![(true, level(x.c[from]), level(x.c[from]))];
     let mut pos: Option<(f64, usize, f64)> = None;
     let mut out: Vec<Trade> = Vec::new();
     let mk = |d: f64, e: usize, epx: f64, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "stop", signal_i: e, open, exits: vec![] };
     for i in from + 1..=to {
-        let (hb, lb) = (level(x.h[i]), level(x.l[i]));
+        let (hb, lb) = (level(x.h[i]), level_low(x.l[i]));
         let n0 = cols.len();
         let (old_hi, old_lo) = (cols[n0 - 1].2, cols[n0 - 1].1);
         let mut created = false;
@@ -57,21 +67,70 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if hb > cur.2 { cur.2 = hb; } else if lb <= cur.2 - rev { let c = (false, lb, cur.2 - 1); cols.push(c); created = true; }
         } else if lb < cur.1 { cur.1 = lb; } else if hb >= cur.1 + rev { let c = (true, cur.1 + 1, hb); cols.push(c); created = true; }
         let n = cols.len();
+        let cur = cols[n - 1];
+        // the resting order at the 3-box reversal fills before anything later that day can happen
+        if created && armed != 0. && cur.0 == (armed < 0.) && pos.is_none() {
+            let px = if armed > 0. { x.o[i].min(price_of(cur.2 + 1 - rev)) } else { x.o[i].max(price_of(cur.1 - 1 + rev)) };
+            pos = Some((armed, i, px));
+            armed = 0.;
+        }
         let prev_same = (0..n - 1).rev().find(|&k| cols[k].0 == cols[n - 1].0);
         let Some(ps) = prev_same else { continue };
-        let cur = cols[n - 1];
+        let mut signal: Option<(f64, f64, &str)> = None; // direction, price, reason
         if cur.0 && cur.2 > cols[ps].2 && (created || old_hi <= cols[ps].2) {
             // buy signal: the current X column passes the previous X column's top
-            let line = price_of(cols[ps].2 + 1);
-            if let Some((d, e, epx)) = pos { if d < 0. { out.push(mk(d, e, epx, i, x.o[i].max(line), "double top buy signal", false)); pos = None; } }
-            if pos.is_none() { pos = Some((1., i, x.o[i].max(line))); }
+            signal = Some((1., x.o[i].max(price_of(cols[ps].2 + 1)), "double top buy signal"));
         } else if !cur.0 && cur.1 < cols[ps].1 && (created || old_lo >= cols[ps].1) {
-            let line = price_of(cols[ps].1);
-            if let Some((d, e, epx)) = pos { if d > 0. { out.push(mk(d, e, epx, i, x.o[i].min(line), "double bottom sell signal", false)); pos = None; } }
-            if short && pos.is_none() { pos = Some((-1., i, x.o[i].min(line))); }
+            // first box below the passed one
+            signal = Some((-1., x.o[i].min(price_of(cols[ps].1 - 1)), "double bottom sell signal"));
         }
+        if poles && signal.is_none() && n >= 4 {
+            // a column that beat the one before by 3+ boxes, then more than half of it given back
+            let (pole, before) = (cols[n - 2], cols[n - 4]);
+            let half = (pole.2 - pole.1 + 1) / 2 + 1;
+            if !cur.0 && pole.2 >= before.2 + 3 {
+                let at = pole.2 - half;
+                if cur.1 <= at && (created || old_lo > at) { signal = Some((-1., x.o[i].min(price_of(at)), "high pole warning")); }
+            } else if cur.0 && pole.1 <= before.1 - 3 {
+                let at = pole.1 + half;
+                if cur.2 >= at && (created || old_hi < at) { signal = Some((1., x.o[i].max(price_of(at)), "low pole warning")); }
+            }
+        }
+        let Some((d, px, why)) = signal else { continue };
+        armed = 0.;
+        base[(d > 0.) as usize] = n - 1;
+        if let Some((pd, e, epx)) = pos { if pd != d { out.push(mk(pd, e, epx, i, px, why, false)); pos = None; } }
+        if pos.is_some() || (d < 0. && !short) { continue; }
+        if rr > 0. {
+            // vertical count: 3 x the boxes of the first column off the base's extreme; risk to the last opposite column
+            let ends = (base[(d < 0.) as usize]..n - 1).filter(|&k| cols[k].0 == (d < 0.));
+            let k = if d > 0. { ends.min_by_key(|&k| cols[k].1) } else { ends.max_by_key(|&k| cols[k].2) };
+            let Some(k) = k else { continue };
+            let count = 3 * (cols[k + 1].2 - cols[k + 1].1 + 1);
+            let target = price_of(if d > 0. { cols[k].1 + count } else { (cols[k].2 - count).max(0) });
+            let stop = price_of(if d > 0. { cols[n - 2].1 - 1 } else { cols[n - 2].2 + 1 });
+            if d * (target - px) < rr * d * (px - stop) { continue; }
+        }
+        if pullback { armed = d; } else { pos = Some((d, i, px)); }
     }
     if let Some((d, e, epx)) = pos { out.push(mk(d, e, epx, to, x.c[to], "open", true)); }
+    if thirds {
+        for t in &mut out {
+            let (d, e, px) = (t.dir, t.legs[0].i, t.legs[0].px);
+            let mut pieces = Vec::new();
+            for gain in [0.3, 0.5] {
+                let at = px * (1. + d * gain);
+                // only bars before the exit bar: the order of the two inside one day is not known
+                if let Some(j) = (e + 1..t.exit_i).find(|&j| if d > 0. { x.h[j] >= at } else { x.l[j] <= at }) {
+                    pieces.push((j, if d > 0. { x.o[j].max(at) } else { x.o[j].min(at) }, 1. / 3.));
+                }
+            }
+            if pieces.is_empty() { continue; }
+            pieces.push((t.exit_i, t.exit_px, 1. - pieces.len() as f64 / 3.));
+            t.exit_px = pieces.iter().map(|q| q.1 * q.2).sum();
+            t.exits = pieces;
+        }
+    }
     Some(out)
 }
 
@@ -86,15 +145,36 @@ mod tests {
     }
     #[test]
     fn a_double_top_buys_and_a_double_bottom_sells() {
-        // $20-$100 band, one point per box. Day highs and lows in dollars: X 50-55, O 52-54 (low 52 <= 55-3), X 53-56 (high 56 passes the previous top 55: buy at the line 56.00),
-        // O 53-55 (low 53 <= 56-3), X back 54-55 (does not pass 56), O 50-54 (low 50 passes the previous O low 52: double bottom sell at 52.00)
-        let days: [(f64, f64); 7] = [(50.5, 50.2), (55.5, 50.2), (54.9, 52.2), (56.5, 53.2), (55.9, 53.1), (55.2, 54.1), (54.9, 50.5)];
+        // $20-$100 band, one point per box. Day highs and lows in dollars: X 50-55, O 52-54 (low 52 = 55-3), X 53-56 (high 56 passes the previous top 55: buy at the line 56.00),
+        // O 53-55 (low 53 = 56-3), X back 54-55 (does not pass 56), O down to 51 (passes the previous O low 52: double bottom sell at 51.00)
+        let days: [(f64, f64); 7] = [(50.5, 50.2), (55.5, 50.2), (54.9, 52.0), (56.5, 53.2), (55.9, 53.0), (55.2, 54.1), (54.9, 51.0)];
         let r: Vec<Row> = days.iter().enumerate().map(|(i, (h, l))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 3), open: (*h + *l) / 2.0, high: *h, low: *l, close: *h - 0.1, volume: None }).collect();
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1, "{:?}", t.iter().map(|t| (t.legs[0].i, t.exit_i, t.legs[0].px, t.exit_px)).collect::<Vec<_>>());
         assert_eq!((t[0].legs[0].i, t[0].exit_i), (3, 6));
-        assert!((t[0].legs[0].px - 56.0).abs() < 1e-9 && (t[0].exit_px - 52.0).abs() < 1e-9);
+        assert!((t[0].legs[0].px - 56.0).abs() < 1e-9 && (t[0].exit_px - 51.0).abs() < 1e-9);
+        // Dorsey's own readings: a low of 28.875 is 29; from a top of 50 the low must reach 47 (pdf pp.44, 46)
+        assert_eq!((price_of(level_low(28.875)), price_of(level_low(47.5)), price_of(level_low(47.0)), price_of(level(28.875))), (29.0, 48.0, 47.0, 28.0));
         assert!(run("x", &x, 0, 3, &Params::new()).is_none());
+        // pullback: bought when the next O column reaches the 3-box reversal, at 53
+        let t = run(ID, &x, 0, r.len() - 1, &Params::from([("pullback".into(), 1.0)])).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i), (4, 53.0, 6));
+    }
+    #[test]
+    fn the_double_top_options() {
+        let go = |days: &[(f64, f64)], opt: &str, v: f64| {
+            let r: Vec<Row> = days.iter().enumerate().map(|(i, (h, l))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 3), open: (*h + *l) / 2.0, high: *h, low: *l, close: *h - 0.1, volume: None }).collect();
+            run(ID, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::from([(opt.to_string(), v)])).unwrap()
+        };
+        // X from 53 to 60 (5 boxes over the last top), back to 55: more than half given back
+        let pole = [(50.5, 50.2), (55.5, 50.2), (54.9, 52.0), (60.5, 53.2), (59.0, 55.0)];
+        let t = go(&pole, "poles", 1.);
+        assert_eq!((t[0].exit_i, t[0].exit_px, t[0].open), (4, 55.0, false));
+        assert!(go(&pole, "poles", 0.)[0].open);
+        assert!(go(&pole, "rr", 10.).is_empty());
+        // bought at 56, a third out at the open above +30 %, a third at +50 %
+        let t = go(&[(50.5, 50.2), (55.5, 50.2), (54.9, 52.0), (56.5, 53.2), (90.0, 60.0), (80.0, 70.0)], "thirds", 1.);
+        assert_eq!(t[0].exits.iter().map(|q| (q.0, q.1)).collect::<Vec<_>>(), vec![(4, 75.0), (4, 84.0), (5, t[0].exits[2].1)]);
     }
 }

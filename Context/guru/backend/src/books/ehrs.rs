@@ -208,13 +208,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("ehrs_sinetrend_cp110", "SineTrend · CycPart 1.10 (Fig. 12.8)", Status::Live, RULES,
           "Book: CycPart optimized to 1.10, $2,200 stop, back-adjusted Swiss Franc futures 13 Feb 1975 - 1 Jun 2000 (the Fig. 12.8 caption says Deutschemark; text says Swiss Franc).",
           claim("460", "50.87%", "$302.64", "16 bars win / 7 bars loss", "CHF/DM futures 13 Feb 1975-1 Jun 2000, $2,200 stop")),
-        d("ehrs_zerolag", "ZeroLag Intraday Trading System (Fig. 16.3)", Status::NotTestable("the exit is incomplete: the money-management stop amount is cut off at the page edge in our scans (p.171), and the bar size is not stated"),
+        d("ehrs_zerolag", "ZeroLag Intraday Trading System (Fig. 16.3)", Status::Live,
           &["F|ZeroLag = alpha*(Price + .5*(Price - Price[3])) + (1 - alpha)*ZeroLag[1], alpha = .33; Instantaneous Trendline as Fig. 10.1. (pp.169-175)",
             "F|Demand an outside day: Ht >= Yh or Lt <= Yl (today's running high/low vs yesterday's).",
             "E|At the end of the second bar of the day, flat: buy if ZeroLag > Trendline, Open > Open[1], High > High[1] and Close[1] > Low[1] + (High[1]-Low[1])/3; sell if ZeroLag < Trendline, Open < Open[1], Low < Low[1] and Close[1] < High[1] - (High[1]-Low[1])/3.",
             "E|Crossover rule: if ZeroLag Crosses Over Trendline and High < High[1] and Close > Low + (High-Low)/2 then buy; if ZeroLag Crosses Under Trendline and Low > Low[1] and Close > High - (High-Low)/2 then sell.",
             "X|Intraday trade closed at the end of the day (text p.170); money-management stop in dollars."],
-          "Book: S&P futures intraday 1 Jan 1997 - 7 Jun 2000. Not coded: the stop amount is not readable and the bar size is not stated.",
+          "SPY bars built from the vault's 1-minute file, one continuous series (the book used S&P futures). Two choices: (1) 5-minute bars (p.bar; the bar size is not printed); (2) the money-management stop is off (p.stop, percent of the entry price): the printed dollar amount is cut off at the page edge in our scans (p.171). Signals at a bar close fill at the next bar's open; an opposite signal reverses; flat at the day's last close. The futures figures below are not comparable.",
           claim("283", "50.18%", "$517.4x (last digit cut in scan)", "7 bars win / 7 bars loss", "S&P futures intraday 1 Jan 1997-7 Jun 2000")),
         d("ehrs_sinewave_cycle", "Sinewave Indicator signals (Ch. 9)", Status::NotTestable("chart reading: signals are taken only while the reader judges the market to be in a Cycle Mode (p.103); the mechanical version is SineTrend"),
           &["E|LeadSine crossing the Sine line gives advance cycle-turn signals (pp.95-105)."], "Indicator chapter; automated in ehrs_sinetrend.", None),
@@ -263,6 +263,10 @@ pub fn reviewed_sinetrend(id: &str) -> bool {
 fn required_mbb(cp: f64) -> usize { MBB.max((cp * 50.).ceil() as usize - 1) }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "ehrs_zerolag" {
+        let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+        return Some(vec![p("bar", "Bar length, minutes (5)", 5., 1., 60., 1.), p("stop", "Money-management stop, % of entry (0 = off)", 0., 0., 5., 0.1)]);
+    }
     let (cp, _) = variant(id)?;
     if !reviewed_sinetrend(id) {
         return Some(vec![ParamDef { key: "cyc_part", label: "CycPart (trendline length / dominant cycle)", def: cp, min: 0.5, max: 1.5, step: 0.05 }]);
@@ -295,6 +299,11 @@ pub fn validate(id: &str, p: &Params) -> Option<String> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "ehrs_zerolag" {
+        if from > to || to >= x.c.len() { return None; }
+        let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+        return Some(zerolag(x, from, to, g("bar", 5.).max(1.) as u16, g("stop", 0.) / 100.));
+    }
     let (cp_def, trend_only) = variant(id)?;
     let cp = p.get("cyc_part").copied().unwrap_or(cp_def);
     if !reviewed_sinetrend(id) {
@@ -327,10 +336,81 @@ pub fn sinetrend_order(st: &SineTrend, i: usize, pos: i8, trend_only: bool, mbb:
         order
 }
 
+/// Fig. 16.3 on n-minute bars: (day row, bar) for every bar of the range.
+fn zerolag(x: &Ctx, from: usize, to: usize, n: u16, stop: f64) -> Vec<Trade> {
+    let mut day = vec![];
+    let mut r: Vec<crate::Row> = vec![];
+    for i in from..=to {
+        let Some((_, _, _, v)) = crate::intraday_ep::day_bars(x, i, n) else { continue };
+        for z in v {
+            day.push(i);
+            r.push(crate::Row { ticker: x.r[i].ticker.clone(), date: x.r[i].date.clone(), open: z.o, high: z.h, low: z.l, close: z.c, volume: None });
+        }
+    }
+    if r.len() < 60 { return vec![]; }
+    let ictx = Ctx::new(&r, &r, &[]);
+    let tl = sinetrend(&ictx, 1.0).trendline;
+    zerolag_trades(&r, &day, &tl, stop)
+}
+
+fn zerolag_trades(r: &[crate::Row], day: &[usize], tl: &[f64], stop: f64) -> Vec<Trade> {
+    use crate::intraday::day_trade;
+    let price: Vec<f64> = r.iter().map(|b| (b.high + b.low) / 2.).collect();
+    let mut zl = price.clone();
+    for k in 3..r.len() { zl[k] = 0.33 * (price[k] + 0.5 * (price[k] - price[k - 3])) + 0.67 * zl[k - 1]; }
+    let mut out = vec![];
+    let (mut yest, mut today) = ((f64::NAN, f64::NAN), (f64::MIN, f64::MAX)); // (high, low)
+    let (mut start, mut pos, mut want) = (0usize, None::<(f64, f64)>, 0f64); // position (dir, entry); order for this bar's open
+    for k in 0..r.len() {
+        let b = &r[k];
+        let i = day[k];
+        if k == 0 || day[k - 1] != i {
+            if k > 0 { yest = today; }
+            today = (f64::MIN, f64::MAX); start = k; want = 0.;
+        }
+        if want != 0. {
+            if let Some((d, e)) = pos { if d != want { out.push(day_trade(d, i, e, i, b.open, "reverse", "open", false)); pos = None; } }
+            if pos.is_none() { pos = Some((want, b.open)); }
+            want = 0.;
+        }
+        if let Some((d, e)) = pos {
+            let lvl = e * (1. - d * stop);
+            if stop > 0. && (if d > 0. { b.low <= lvl } else { b.high >= lvl }) {
+                out.push(day_trade(d, i, e, i, if d > 0. { b.open.min(lvl) } else { b.open.max(lvl) }, "stop", "open", false));
+                pos = None;
+            }
+        }
+        today = (today.0.max(b.high), today.1.min(b.low));
+        if k + 1 == r.len() || day[k + 1] != i {
+            if let Some((d, e)) = pos.take() { out.push(day_trade(d, i, e, i, b.close, "end of day", "open", false)); }
+            continue;
+        }
+        if k < 3 || !(today.0 >= yest.0 || today.1 <= yest.1) { continue; }
+        let a = &r[k - 1];
+        let (z, t, mid) = (zl[k], tl[k], (b.high + b.low) / 2.);
+        if k == start + 1 && pos.is_none() {
+            let third = (a.high - a.low) / 3.;
+            if z > t && b.open > a.open && b.high > a.high && a.close > a.low + third { want = 1.; }
+            else if z < t && b.open < a.open && b.low < a.low && a.close < a.high - third { want = -1.; }
+        }
+        if zl[k - 1] <= tl[k - 1] && z > t && b.high < a.high && b.close > mid { want = 1.; }
+        else if zl[k - 1] >= tl[k - 1] && z < t && b.low > a.low && b.close > mid { want = -1.; }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn zerolag_second_bar_buy_fills_next_open_and_ends_with_the_day() {
+        let b = [(10., 11.5, 9.5, 10.), (10., 11., 9.6, 10.), (10., 11., 9., 10.5), (10.2, 12., 10., 11.), (11.1, 11.3, 10.9, 11.2), (11.2, 11.4, 11., 11.3)];
+        let r: Vec<Row> = b.iter().map(|&(o, h, l, c)| Row { ticker: "T".into(), date: "2020-01-02".into(), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let t = super::zerolag_trades(&r, &[0, 0, 1, 1, 1, 1], &[0.; 6], 0.);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].dir, t[0].legs[0].px, t[0].exit_px, t[0].reason.as_str()), (1., 11.1, 11.3, "end of day"));
+    }
     fn rows(n: usize, f: impl Fn(usize) -> f64) -> Vec<Row> {
         (0..n).map(|i| { let c = f(i); Row { ticker: "T".into(), date: format!("{:05}", i), open: c, high: c + 1., low: c - 1., close: c, volume: None } }).collect()
     }

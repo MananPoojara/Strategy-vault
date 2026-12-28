@@ -6,7 +6,7 @@ use crate::connors::{sma, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jcurt";
 /// Admitted ids (authors/vendor/laneb/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["jcurt_jk24_hl_bands", "jcurt_jk31_pattern"];
+pub const REVIEWED: &[&str] = &["jcurt_jk22_index", "jcurt_jk27_nyse_dt", "jcurt_jk24_hl_bands", "jcurt_jk31_pattern"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const J24: &str = "jcurt_jk24_hl_bands";
 const J31: &str = "jcurt_jk31_pattern";
@@ -47,13 +47,13 @@ Daily cash indices (instrument swap). Fills: market orders at the next open. Ind
             "E|\"IF C < H-(Range/6) and C > C[1] Then Buy Next Bar h Stop\"",
             "E|\"IF C > L+(Range/6) and C < C[1] Then Sell Short Next Bar l Stop\"",
             "X|No exit statement: the opposite stop reverses the position (TradeStation Buy / Sell Short). The block name says DT (day trade) but the code prints no end-of-day exit: read as printed, the position is carried overnight"], JK21_NOTE),
-        d("jcurt_jk22_index", "JK-22-SC-INDEXBB: Friday close below its 3-bar MA -> buy", NotTestable("no exit in the code"), &[
-            "E|\"IF DayOfWeek(Date)=5 and C < Average(C,3) Then Buy Next Bar at Market\""], ""),
+        d("jcurt_jk22_index", "JK-22-SC-INDEXBB: Friday close below its 3-bar MA -> buy", Live, &[
+            "E|\"IF DayOfWeek(Date)=5 and C < Average(C,3) Then Buy Next Bar at Market\"", "X|Our exit, not the book's (the code has no exit statement): sell at the next open after a close above Average(C,3), the mirror of the entry"], "[Literal code] The code buys only and has no exit statement. Our choice (R4 #1075): sell at the next open after a close above Average(C,3), the mirror of the entry."),
         d("jcurt_jk23_jy", "JK-23-SC-JY-LTBB (Japanese yen): L > MA(H,50) buy, H < MA(L,65) sell short", Live, &["E|\"IF L > Average(H,Input2) Then Buy\" (50); \"IF H<Average(L,Input1) Then Sell Short\" (65)", "X|No exit statement: the opposite order reverses the position (TradeStation Buy / Sell Short)"], FUT_LIVE),
         d("jcurt_jk25_dm", "JK-25-SC-DM-LTBB (Deutsche mark): L > MA(H,60) buy, H < MA(L,45) sell short", Live, &["E|\"IF L > Average(H,Input2) Then Buy\" (60); \"IF H<Average(L,Input1) Then Sell Short\" (45)", "X|No exit statement: the opposite order reverses the position (TradeStation Buy / Sell Short)"], DM_NOTE),
         d("jcurt_jk26_bp", "JK-26-SC-BP-LTBB (British pound): L > MA(H,45) buy, H < MA(L,45) sell short", Live, &["E|\"IF L > Average(H,Input2) Then Buy\" (45); \"IF H<Average(L,Input1) Then Sell Short\" (45)", "X|No exit statement: the opposite order reverses the position (TradeStation Buy / Sell Short)"], FUT_LIVE),
-        d("jcurt_jk27_nyse_dt", "JK-27-SC-NYSE-DTBB: day-of-week x 3-bar MA buys", NotTestable("no exit in the code (day-trade exit not stated)"), &[
-            "E|\"IF (DayOfWeek(date)=VarA and C < Average(C,3)) OR (DayOfWeek(date)=VarB and C > Average(C,3)) OR (DayOfWeek(Date)=VarC and C > Average(C,3)) Then Buy Next Bar at Market\" (5/4/3)"], ""),
+        d("jcurt_jk27_nyse_dt", "JK-27-SC-NYSE-DTBB: day-of-week x 3-bar MA buys", Live, &[
+            "E|\"IF (DayOfWeek(date)=VarA and C < Average(C,3)) OR (DayOfWeek(date)=VarB and C > Average(C,3)) OR (DayOfWeek(Date)=VarC and C > Average(C,3)) Then Buy Next Bar at Market\" (5/4/3)", "X|Our exit, not the book's (the code has no exit statement): a day trade, bought at the next open and sold at that session's close"], "[Literal code] A day trade (DT) with no exit statement. Our choice (R4 #1075): enter at the next open and leave at that session's close."),
         d("jcurt_jk28_dual", "JK-28-SC-DualBB: data2 close vs its 9-bar MA", NotTestable("trades on data2, a second market the code never names"), &[
             "E|\"IF C of data2 < Average(C of data2,VarA) Then Buy Next Bar at Market; IF C of data2 > Average(C of data2,VarA) Then Sell Short Next Bar at Market\" (VarA 9)"], ""),
         d("jcurt_jk29_bp_lw19", "JK-29-SC-BP-LW-19BB (British pound): pivot-channel stops", Live, &[
@@ -74,6 +74,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         J24 | J26 => Some(vec![p("input1", "Input1 (MA of lows)", 45., 5., 150., 1.), p("input2", "Input2 (MA of highs)", 45., 5., 150., 1.)]),
         J25 => Some(vec![p("input1", "Input1 (MA of lows)", 45., 5., 150., 1.), p("input2", "Input2 (MA of highs)", 60., 5., 150., 1.)]),
         J23 => Some(vec![p("input1", "Input1 (MA of lows)", 65., 5., 150., 1.), p("input2", "Input2 (MA of highs)", 50., 5., 150., 1.)]),
+        "jcurt_jk22_index" | "jcurt_jk27_nyse_dt" => Some(vec![p("ma", "Average of closes", 3., 2., 20., 1.)]),
         _ => None,
     }
 }
@@ -81,6 +82,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    if id == "jcurt_jk22_index" || id == "jcurt_jk27_nyse_dt" { return Some(day_buys(id == "jcurt_jk27_nyse_dt", x, from, to, g("ma", 3.).max(1.) as usize)); }
     let mut s = Sim::new();
     match id {
         J24 | J23 | J25 | J26 => {
@@ -139,11 +141,33 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(s.done(x, to))
 }
 
+/// JK-22 (buy after a Friday close below the average, out after a close above it) and JK-27 (weekday day trade).
+fn day_buys(day_trade: bool, x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
+    use crate::books::atm03::{done, finish, new_trade};
+    let ma = sma(&x.c, n);
+    let (mut out, mut cur) = (vec![], None::<Trade>);
+    for j in from + 1..=to {
+        let i = j - 1;
+        if let Some(t) = cur.take() {
+            if crate::connors::dm_gt(x.c[i], ma[i], x.c[i]) { out.push(done(t, j, x.o[j], i, "close above the average: next open")); } else { cur = Some(t); continue; }
+        }
+        let gt = crate::connors::dm_gt; // a close equal to its average is neither side (R4 #928)
+        let (d, lo, hi) = (crate::books::cbpst::weekday(&x.r[i].date), gt(ma[i], x.c[i], x.c[i]), gt(x.c[i], ma[i], x.c[i]));
+        if day_trade {
+            if (d == 5 && lo) || ((d == 4 || d == 3) && hi) { out.push(done(new_trade(1., j, x.o[j], "open"), j, x.c[j], j, "day trade: session close")); }
+        } else if d == 5 && lo {
+            cur = Some(new_trade(1., j, x.o[j], "open"));
+        }
+    }
+    finish(&mut out, cur, x, to);
+    out
+}
+
 // Instrument admission: J. Curtis systems 2026-10-26 (lane B) block, moved from instrument_policy.rs on 31 Oct 2026 (lane ST).
 // Admission only for the module REVIEWED lists (authors/vendor/laneb/SOURCE-CONTRACT.md); kept in one block to merge.
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book=="jcurt" && crate::books::jcurt::reviewed(def.id),
     label: "Vendor and newsletter code with no per-market test the vault can compare; runs on indices, ETFs and single stocks (US and India) are a declared application, one unit per trade.",
-    basis: "J. Curtis TradeStation system code (JK-24, JK-31)",
+    basis: "J. Curtis TradeStation system code (JK-22, JK-24, JK-27, JK-31)",
 };

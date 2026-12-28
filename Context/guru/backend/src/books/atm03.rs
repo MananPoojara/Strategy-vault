@@ -7,7 +7,7 @@ use Status::*;
 
 pub const BOOK: &str = "atm03";
 /// Admitted ids (authors/activetrader/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["atm03_gap_closer", "atm03_bb60", "atm03_pullback6", "atm03_pullback_fut", "atm03_tpe", "atm03_tpe_ls", "atm03_ch100_20", "atm03_triple2", "atm03_triple5", "atm03_blood", "atm03_mfi", "atm03_twobar", "atm03_cmo_srsi", "atm03_ob_cont", "atm03_memorial", "atm03_july4"];
+pub const REVIEWED: &[&str] = &["atm03_ob_cont_stops", "atm03_gap_closer", "atm03_bb60", "atm03_pullback6", "atm03_pullback_fut", "atm03_tpe", "atm03_tpe_ls", "atm03_ch100_20", "atm03_triple2", "atm03_triple5", "atm03_blood", "atm03_mfi", "atm03_twobar", "atm03_cmo_srsi", "atm03_ob_cont", "atm03_memorial", "atm03_july4"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ helpers (shared with atm04)
@@ -280,11 +280,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["F|\"high > high[1] and low < low[1] and (high - close)/(high - low) < .50 and close > open and close > close[2] and close > 20-day moving average and (high[1] > 20-day moving average[1] or high[2] > 20-day moving average[2])\"; invert for bearish",
             "E|\"Buy the next day on the open.\" (sell short the next day on the open after a bearish bar)",
             "X|Positions held \"until an offsetting bearish outside bar produced a sell signal\" (Table 1 test, no stop-loss or other exit rules)"],
-          "Table 1 version (signals only). 20-day MA = SMA(20) [B]. The article's second version (stop-loss on the close and a 3% profit exit) is atm03_ob_cont_stops (not testable). SPY 3 years 2 months to 7/9/2002.",
+          "Table 1 version (signals only). 20-day MA = SMA(20) [B]. The article's second version (stop-loss on the close and a 3% profit exit) is atm03_ob_cont_stops. SPY 3 years 2 months to 7/9/2002.",
           c("n/a", "n/a", "net $34,164 (long -$13,577, short +$47,741)", "53.07 bars", "SPY ~5/2000-7/9/2002")),
         d("atm03_ob_cont_stops", "Outside bar continuation with stop and 3% profit exit", "Trading Strategies Sep 2003", "Long/Short",
-          NotTestable("the exit rules leave open whether 'dropped below' means the low or the close, whether the 3% profit is taken during the first five bars, and what exits a trade that never reaches 3% after the stop period"), false,
-          &["X|\"exits (win or lose) long trades if the first two bars after the entry bar dropped below both the previous bar's low and the outside bar's low by more than .05 percent. For the next three bars, long trades are exited simply if price moves below the previous day's low by more than .05 percent ... All these trades are executed on the close. To close trades that are still open (and thus, profitable) after this initial period, we will exit when the position has built a 3-percent profit\""],
+          Live, false,
+          &["E|Entry as in the signals-only version: the next open after a bullish (short: bearish) outside bar; an opposite bar reverses",
+            "X|\"exits (win or lose) long trades if the first two bars after the entry bar (the first three bars after the outside bar) dropped below both the previous bar's low and the outside bar's low by more than .05 percent. For the next three bars, long trades are exited simply if price moves below the previous day's low by more than .05 percent ... All these trades are executed on the close. To close trades that are still open (and thus, profitable) after this initial period, we will exit when the position has built a 3-percent profit\"",
+            "A|The article leaves three points open. Our choices (R4 #1073): 'dropped below' is read on the low (p.by_close=1 = the close); the 3% exit starts after the five bars (p.tp_early=1 = from the first); a trade that never reaches 3% stays until the opposite bar (p.late_stop=1 = the previous-low stop goes on)"],
           "Not completed (Table 2: net $12,649, long -$301, short +$12,950).", None),
         d("atm03_spike", "Spike-reversal bars · S&P E-Mini · long 3 days, short 5 days", "Futures Trading Strategies Nov 2003", "Long/Short", Live, false,
           &["F|High bar: high at least 1.5% above the previous high and close in the lower half of the bar; low bar: low at least 1.5% below the previous low and close in the upper half (text p.53; the printed formulas carry sign typos)",
@@ -359,7 +361,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "atm03_pullback_fut" => vec![p("drop", "Close-to-close drop %", 4., 1., 10., 0.5), p("target", "Profit % (on the close)", 5., 1., 15., 0.5), p("stop", "Stop-loss %", 5., 1., 15., 0.5)],
         "atm03_tpe" | "atm03_tpe_ls" => vec![p("ma", "Trend SMA", 100., 25., 200., 25.), p("atr_n", "ATR length", 10., 5., 30., 1.), p("atr_k", "ATR multiple", 4., 1., 8., 0.5), p("target", "Profit % (on the close)", 5., 1., 15., 0.5)],
         "atm03_gap_closer" => vec![p("atr_n", "ATR length", 20., 5., 50., 1.), p("w", "Position weight (fraction of equity)", 0.09, 0.01, 1., 0.01)],
-        "atm03_ch100_20" => vec![p("entry", "Entry channel (days)", 100., 20., 250., 5.), p("exit", "Exit channel (days)", 20., 5., 100., 5.)],
+        "atm03_ch100_20" => vec![p("entry", "Entry channel (days; Kirkpatrick p.308 shows 200 with a 20-day exit)", 100., 20., 250., 5.), p("exit", "Exit channel (days)", 20., 5., 100., 5.)],
         "atm03_triple2" | "atm03_triple5" => vec![p("stop", "Stop-loss % from basis", if id == "atm03_triple2" { 2. } else { 5. }, 1., 10., 0.5), p("target", "Profit target % from basis", 5., 1., 15., 0.5), tick()],
         "atm03_blood" => vec![p("rsi_n", "RSI length", 30., 5., 50., 1.), p("rsi_lvl", "RSI below", 40., 20., 50., 1.), p("count", "Consecutive closes vs 4 bars earlier", 9., 5., 13., 1.), p("profit", "Exit open profit %", 13., 5., 30., 1.)],
         "atm03_mfi" => vec![p("n", "MFI length", 14., 5., 30., 1.), p("lo", "Oversold level", 25., 10., 40., 1.), p("hi", "Overbought level", 75., 60., 90., 1.), p("w", "Leg weight (fraction of equity)", 0.05, 0.01, 1., 0.01)],
@@ -367,11 +369,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "atm03_cmo_srsi" => vec![p("srsi_n", "Entry StochRSI length", 14., 5., 30., 1.), p("cmo_n", "CMO length", 20., 5., 40., 1.), p("cmo_in", "Entry CMO below", -28., -60., 0., 1.), p("srsi_x", "Exit StochRSI length", 2., 2., 14., 1.), p("srsi_hi", "Exit StochRSI above", 90., 50., 100., 1.), p("cmo_out", "Exit CMO above", 20., 0., 60., 1.), p("w", "Leg weight (fraction of equity)", 0.10, 0.01, 1., 0.01), p("max_legs", "Maximum legs (0 = unlimited)", 0., 0., 20., 1.)],
         "atm03_or_rev" | "atm03_fut_or_rev" => vec![p("ema", "EMA length", 10., 3., 30., 1.), p("xl", "BarToExitOn long", 3., 1., 60., 1.), p("xs", "BarToExitOn short", 47., 1., 60., 1.)],
         "atm03_ob_cont" => vec![p("ma", "Moving average length", 20., 5., 50., 1.)],
+        "atm03_ob_cont_stops" => vec![p("ma", "Moving average length", 20., 5., 50., 1.), p("tp", "Profit exit % (on the close)", 3., 1., 10., 0.5),
+            p("by_close", "Stop read on: 0 low / high, 1 close", 0., 0., 1., 1.), p("tp_early", "Profit exit: 0 after bar 5, 1 from bar 1", 0., 0., 1., 1.), p("late_stop", "Previous-low stop after bar 5: 0 off, 1 on", 0., 0., 1., 1.)],
         "atm03_spike" => vec![p("pct", "Spike size %", 1.5, 0.5, 5., 0.25), p("xl", "Long exit (days)", 3., 1., 10., 1.), p("xs", "Short exit (days)", 5., 1., 10., 1.)],
         "atm03_memorial" => vec![p("after", "Exit: sessions after the holiday", 4., 1., 10., 1.)],
         "atm03_july4" => vec![p("before", "Entry: sessions before the holiday", 6., 2., 10., 1.)],
         "atm03_harris_delay" => vec![p("target", "Profit target %", 7., 1., 20., 0.5), p("stop", "Stop-loss %", 7., 1., 20., 0.5), p("delay", "Delay (bars after the pattern bar before the entry bar)", 1., 0., 3., 1.)],
-        "atm03_dyn_breakout" | "atm03_ob_cont_stops" | "atm03_meyers" | "atm03_intraday_misc" | "atm03_chart_patterns" | "atm03_bodri" => vec![],
+        "atm03_dyn_breakout" | "atm03_meyers" | "atm03_intraday_misc" | "atm03_chart_patterns" | "atm03_bodri" => vec![],
         "atm03_shirley" => vec![p("stop", "Stop loss per share (Table 1: $350 on 200 shares)", 1.75, 0.1, 10., 0.05), p("floor", "Floor: bail at break-even once the open profit per share exceeds (book: $350 / 200)", 1.75, 0.1, 10., 0.05),
                                 p("off", "Entry offset beyond the day's high / low ($, book .02)", 0.02, 0., 1., 0.01),
                                 p("once", "1 = one entry a day (no reversal or re-entry after the first fill; the reading Table 1 fits); 0 = the printed code (default)", 0., 0., 1., 1.)],
@@ -599,6 +603,42 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 else if crate::connors::dm_gt(0.5, (c[i] - l[i]) / (h[i] - l[i]), 0.5) && c[i] < o[i] && c[i] < c[i - 2] && c[i] < m[i] && (l[i - 1] < m[i - 1] || l[i - 2] < m[i - 2]) { Some(-1) }
                 else { None }
             })
+        }
+        "atm03_ob_cont_stops" => {
+            let m = sma(c, u("ma"));
+            let (byc, early, late, tp) = (g("by_close") >= 0.5, g("tp_early") >= 0.5, g("late_stop") >= 0.5, g("tp") / 100.);
+            let sig = |i: usize| -> f64 {
+                if i < 2 || m[i - 2].is_nan() || !(h[i] > l[i]) || !(h[i] > h[i - 1] && l[i] < l[i - 1]) { return 0.0; }
+                let q = (h[i] - c[i]) / (h[i] - l[i]);
+                if crate::connors::dm_gt(0.5, q, 0.5) && c[i] > o[i] && c[i] > c[i - 2] && c[i] > m[i] && (h[i - 1] > m[i - 1] || h[i - 2] > m[i - 2]) { 1.0 }
+                else if crate::connors::dm_gt(0.5, (c[i] - l[i]) / (h[i] - l[i]), 0.5) && c[i] < o[i] && c[i] < c[i - 2] && c[i] < m[i] && (l[i - 1] < m[i - 1] || l[i - 2] < m[i - 2]) { -1.0 }
+                else { 0.0 }
+            };
+            let (mut out, mut cur, mut pend) = (vec![], None::<(Trade, usize)>, None::<(f64, usize)>);
+            for i in from..=to {
+                if let Some((d, s)) = pend.take() {
+                    if let Some((t, _)) = cur.take() { out.push(done(t, i, o[i], s, "opposite bar: reverse at open")); }
+                    cur = Some((new_trade(d, i, o[i], "open"), s));
+                }
+                let exit = cur.as_ref().and_then(|(t, ob)| {
+                    let (n, d, ob) = (i - t.legs[0].i, t.dir, *ob);
+                    let edge = |k: usize| if d > 0.0 { l[k] } else { h[k] };
+                    let mut lvl = edge(i - 1);
+                    // the entry bar is the first of the "first three bars after the outside bar" (R4 #1102)
+                    if n <= 2 { lvl = if d > 0.0 { lvl.min(edge(ob)) } else { lvl.max(edge(ob)) }; }
+                    let probe = if byc { c[i] } else { edge(i) };
+                    if (n <= 5 || late) && d * (lvl * (1.0 - d * 0.0005) - probe) > 0.0 { return Some("stop (exit on close)"); }
+                    let target = t.legs[0].px * (1.0 + d * tp);
+                    ((n > 5 || early) && if d > 0.0 { crate::intraday::px_ge(c[i], target) } else { crate::intraday::px_le(c[i], target) }).then_some("profit exit on close")
+                });
+                if let Some(why) = exit { let (t, _) = cur.take().unwrap(); out.push(done(t, i, c[i], i, why)); }
+                if i < to {
+                    let d = sig(i);
+                    if d != 0.0 && cur.as_ref().map_or(true, |(t, _)| t.dir != d) { pend = Some((d, i)); }
+                }
+            }
+            finish(&mut out, cur.map(|v| v.0), x, to);
+            out
         }
         "atm03_spike" => {
             let (pc, xl, xs) = (g("pct") / 100., u("xl"), u("xs"));

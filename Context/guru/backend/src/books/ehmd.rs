@@ -171,7 +171,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
         "ehmd_mama" => vec![p("fast_limit", "FastLimit", 0.5, 0.1, 0.9, 0.05), p("slow_limit", "SlowLimit", 0.05, 0.01, 0.2, 0.01),
-            p("max_bars_back", "MaxBarsBack (declared research setting)", 50., 50., 250., 1.)],
+            p("max_bars_back", "MaxBarsBack (declared research setting)", 50., 50., 250., 1.),
+            p("shorts", "Also sell short when MAMA crosses under (Kirkpatrick p.283; not the article's test)", 0., 0., 1., 1.)],
         "ehmd_laguerre_rsi" => vec![p("gamma", "Laguerre damping gamma", 0.5, 0.1, 0.9, 0.05), p("lower", "Buy level", 0.2, 0.05, 0.4, 0.05),
             p("upper", "Sell level", 0.8, 0.6, 0.95, 0.05), p("long_only", "Long only (1 = 'sell' only exits; not the default reading)", 0., 0., 1., 1.)],
         "ehmd_lms_zerolag" => vec![p("length", "LMS Length", 10., 4., 25., 1.)],
@@ -202,7 +203,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(match id {
         "ehmd_mama" => {
             let (m, f) = mama_with_mbb(x, g("fast_limit"), g("slow_limit"), mbb);
-            next_open_sim(x, from, to, |i, _| mama_order(&m, &f, i, mbb))
+            let shorts = g("shorts") == 1.;
+            next_open_sim(x, from, to, |i, _| mama_order(&m, &f, i, mbb).map(|(d, w)| if shorts && d == 0 { (-1, "MAMA crosses under FAMA · sell short") } else { (d, w) }))
         }
         "ehmd_laguerre_rsi" => {
             let r = laguerre_rsi(x, g("gamma"));
@@ -267,6 +269,8 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let ts = run("ehmd_mama", &x, 0, 499, &Params::new()).unwrap();
         assert!(!ts.is_empty() && ts.iter().all(|t| t.dir == 1.));
+        let both = run("ehmd_mama", &x, 0, 499, &Params::from([("shorts".to_string(), 1.)])).unwrap();
+        assert!(both.iter().any(|t| t.dir == -1.));
         assert!(laguerre_rsi(&x, 0.5).iter().all(|v| (0. ..=1.).contains(v)));
         let lr = run("ehmd_laguerre_rsi", &x, 0, 499, &Params::new()).unwrap();
         assert!(lr.iter().any(|t| t.dir == -1.));

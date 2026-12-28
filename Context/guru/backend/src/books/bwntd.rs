@@ -157,7 +157,7 @@ pub fn ind(x: &Ctx, teeth_n: usize, teeth_off: usize, fast: usize, slow: usize, 
 
 /// Bar k on which the fractal centred on m is confirmed (2 strictly lower highs - higher lows for `up=false` -
 /// on each side, equal bars skipped, any bar beyond the middle cancels).
-fn confirm(v: &[f64], m: usize, up: bool) -> Option<usize> {
+pub(crate) fn confirm(v: &[f64], m: usize, up: bool) -> Option<usize> {
     let beyond = |a: f64, b: f64| if up { a > b } else { a < b };
     let (mut n, mut j) = (0, m);
     while n < 2 {
