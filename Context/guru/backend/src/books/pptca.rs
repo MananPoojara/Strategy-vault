@@ -46,7 +46,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let long = p("side", "Sides: 0 = long only, the sell signal exits (default), 1 = long and short, always in", 0., 0., 1., 1.);
     Some(match id {
-        "pptca_band40w" => vec![p("band", "Band width, % (10; the course also names 3 and 20)", 10., 1., 30., 1.), long],
+        "pptca_band40w" => vec![p("band", "Band width, % (10; the course also names 3 and 20; Pring p.250: 35)", 10., 1., 40., 1.), long, p("n", "Average, weeks (40; 52 = the 12 months of Pring p.250)", 40., 10., 60., 1.)],
         "pptca_rsi_adx" => vec![long],
         _ => return None,
     })
@@ -64,7 +64,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let k = p.get("band").copied().unwrap_or(10.) / 100.;
             let w = bars(x, to, true);
             let wc: Vec<f64> = w.iter().map(|b| b.5).collect();
-            let m = sma(&wc, 40);
+            let m = sma(&wc, p.get("n").copied().unwrap_or(40.).round().max(1.) as usize);
             let (lb, ub): (Vec<f64>, Vec<f64>) = (m.iter().map(|v| v * (1. - k)).collect(), m.iter().map(|v| v * (1. + k)).collect());
             for j in 1..w.len() {
                 let i = w[j].1;
