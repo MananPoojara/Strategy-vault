@@ -143,6 +143,9 @@ const MS: &str = " MetaStock System Tester defaults (trade price = close, trade 
 fn defs() -> Vec<S> {
     use Status::*;
     vec![
+        S { id: "dgmf_swing_expert", name: "Swing expert: rally day after an inside or outside day", group: "Formula 20", dir: "Long", status: Live, vol: false,
+            rules: &["E|signal: today a rally day and yesterday an inside or outside day, each measured against the previous rally or reaction day (p.241-242); buy stop just above the signal bar, next bar only", "X|[our choice] stop under the signal bar's low; out at the close of the third session after entry", "F|[our choice] 'just above' = 0.01; the stop also applies on the entry bar"],
+            notes: "guppymsformulas.pdf p. 241-242 (Steve Denk; definitions from Ken Hunt's answer). RallyWithVol OR Rally is the rally test alone." },
         S { id: "dgmf_mcclellan_sum", name: "McClellan Summation Index rules (NYSE breadth)", group: "Formula 9", dir: "Long", status: Live, vol: false,
             rules: &["E|buy when the summation index (running total of EMA19 - EMA39 of advances minus declines) falls below -1300; entry = 2: buy when it crosses above +1900 having risen more than 3600 points from its low (p.164-165)", "X|[our choice] exit at the first cross above +1600 (the printed top needs a divergence, not defined); entry = 2 exits when it falls back below +1600", "F|[our choice] the total starts at the first day of the breadth history; the low is the lowest value since the last +1900 cross"],
             notes: "guppymsformulas.pdf p. 163-165. The levels depend on where the running total starts." },
@@ -526,6 +529,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_tsf_osc" => vec![p("o1", "opt1", -1., -2., 0., 0.1), p("o2", "opt2", 1., 0., 2., 0.1), p("n", "TSF length", 5., 2., 8., 1.)],
         "dgmf_bianchi" => vec![p("o1", "opt1", 12., 5., 20., 1.), p("o2", "opt2", 13., 10., 16., 1.), p("o3", "opt3", 10., 5., 15., 1.), p("o4", "opt4", 24., 20., 29., 1.)],
         "dgmf_dsema" => vec![p("vol", "Minimum volume", 500000., 0., 1000000., 100000.)],
+        "dgmf_swing_expert" => vec![p("tick", "Entry above the signal high", 0.01, 0., 1., 0.01), p("days", "Sessions held", 3., 1., 10., 1.)],
         "dgmf_gap1" => vec![],
         "dgmf_ipi" => vec![],
         _ => return None,
@@ -1031,6 +1035,36 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 else if ok && cross(&b, &a, i) { pend = Some((i, -1., l[i] - 0.05)); }
             }
             if let Some(mut t) = cur { t.exit_i = to; t.exit_px = c[to]; t.open = true; out.push(t); }
+            return Some(out);
+        }
+        "dgmf_swing_expert" => {
+            // (high, low) of the previous rally or reaction day; other days leave it standing
+            let (mut rh, mut rl) = (h[0], l[0]);
+            let (mut rally, mut in_out) = (vec![false; n], vec![false; n]);
+            for i in 1..n {
+                rally[i] = h[i] > rh && l[i] >= rl;
+                let reaction = h[i] <= rh && l[i] < rl;
+                in_out[i] = (h[i] <= rh && l[i] >= rl) || (h[i] > rh && l[i] < rl);
+                if rally[i] || reaction { rh = h[i]; rl = l[i]; }
+            }
+            let (tick, days) = (g("tick"), u("days"));
+            let mut out: Vec<Trade> = vec![];
+            let mut cur: Option<(Trade, f64)> = None; // trade, stop
+            for i in from..=to {
+                if cur.is_none() && i > from && i >= 2 && rally[i - 1] && in_out[i - 2] && h[i] >= h[i - 1] + tick {
+                    cur = Some((new_trade(1., i, o[i].max(h[i - 1] + tick), i - 1, "stop"), l[i - 1]));
+                }
+                if let Some((mut t, stop)) = cur.take() {
+                    let e = t.legs[0].i;
+                    let done = if l[i] <= stop { Some((if i > e { o[i].min(stop) } else { stop }, "Stop under the signal bar")) }
+                        else if i >= e + days { Some((c[i], "Sessions held")) } else { None };
+                    match done {
+                        Some((px, why)) => { t.exit_i = i; t.exit_px = px; t.reason = why.into(); out.push(t); }
+                        None => cur = Some((t, stop)),
+                    }
+                }
+            }
+            if let Some((mut t, _)) = cur { t.exit_i = to; t.exit_px = c[to]; t.open = true; out.push(t); }
             return Some(out);
         }
         "dgmf_barnes_ma" => {
