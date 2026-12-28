@@ -229,7 +229,7 @@ mod tests {
             d.extend(extra.iter().enumerate().map(|(k, &(h, c))| Bar1 { m: 600 + k as u16, o: c, h: h.max(c), l: h.min(c), c }));
             d
         };
-        assert_eq!(v(&with(1, &[(99.0, 100.5)])), 3); // Fig 4.15: C down touched, not held, close inside
+        assert_eq!(v(&with(1, &[(98.5, 100.5)])), 3); // Fig 4.15: C down touched, not held, close inside
         assert_eq!(v(&with(1, &[(98.0, 98.0); 8])), -4); // Fig 4.8
         assert_eq!(v(&with(0, &[(103.0, 100.5)])), -1); // Fig 4.21 side: failed A up only
     }
@@ -238,7 +238,8 @@ mod tests {
         let vals: Vec<i32> = [vec![0; 30], vec![2; 6], vec![-2; 14]].concat();
         let t = line(&|i| Some((vals[i], i as f64)), 0.0, 0, vals.len() - 1);
         // sum reaches 10 on day 34, held on day 35; below 0 on days 43+ (first -2 is day 43)
-        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].exit_i), (1, 1.0, 35, 43));
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].exit_i), (2, 1.0, 35, 43));
+        assert_eq!((t[1].dir, t[1].legs[0].i), (-1.0, 47)); // sum -10 on day 46, held on day 47
     }
     #[test]
     fn figures_6_3_and_6_4_are_not_reversals() {
