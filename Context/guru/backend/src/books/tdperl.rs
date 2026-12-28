@@ -6,17 +6,21 @@
 //! serves both sides. Perl, p.48: "it's up to you to manage the risk and the take-profit level (since
 //! DeMark doesn't explain how to manage the trade once it starts to move in your favor). Remember,
 //! TD Sequential is an indicator, not a system." Countdown trades therefore have the book's entry and
-//! the book's TD risk-level stop, plus one labelled vault exit (the opposite signal of the same study).
+//! the book's TD risk-level stop; the exit is the opposite signal of the same count (p.49, one counted choice, R4 #1136).
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "tdperl";
 /// Admitted ids (authors/perl/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["tdperl_tdline_long", "tdperl_clop_long", "tdperl_clop_short" /* intraday wave 2b: daily bars decide every trade */,
+pub const REVIEWED: &[&str] = &["tdperl_seq13_long", "tdperl_seq13_short", "tdperl_agg13_long", "tdperl_agg13_short", "tdperl_9139_long", "tdperl_9139_short",
+    "tdperl_combo1_long", "tdperl_combo1_short", "tdperl_combo2_long", "tdperl_combo2_short", // R4 #1136
+    "tdperl_tdline_long", "tdperl_clop_long", "tdperl_clop_short" /* intraday wave 2b: daily bars decide every trade */,
     /* lanes R2B/R2E (13 Nov 2026, R4 #297, #309 (3)): Perl's TD Setup trade; rule 3 read as within 0.5 x ATR(10) of TDST, open-through target first (2 labelled readings) */
     "tdperl_setup_long", "tdperl_setup_short"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NO_EXIT: &str = "[Not from the book] Perl gives no profit exit (p.48: \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\"). Vault exit: the opposite signal of the same study, at its close (p.49: \"there isn't always a signal in the opposite direction to tell you where to close out a profitable trade\"). Optional time exit max_bars (p.28: \"a meaningful response within twelve price bars\") is off by default.";
+const NO_EXIT: &str = "One counted choice (R4 #1136): the exit is the completed opposite signal of the same count. Perl p.49 speaks of closing a profitable trade on \"a signal in the opposite direction\", says there isn't always one, and leaves the take-profit to the trader (p.48). The TD risk-level stop is printed.";
+const EXIT_13: &str = "X|Exit at the close of the opposite 13 of the same study (p.49) [1 counted choice]";
+const EXIT_9139: &str = "X|Exit at the close of the opposite completed 9-13-9 (p.49) [1 counted choice]";
 const STOP: &str = "X|TD risk level (p.26-27, 39): \"identify the lowest true low throughout the TD Sequential Buy Countdown process, which includes bars one through thirteen, whether or not it is a numbered price bar; calculate the difference between the true high and true low for that bar; and subtract that true range from its true low.\" Stop = intrabar sell stop at that level (Perl: \"My own preference is to stop out of a long position as soon as the downside risk level is violated on an intrabar basis\", p.28); a gap through it fills at the open. Sell side mirrored.";
 const ENTRY_OPTS: &str = "E|Entry options (entry=1..6, not default) are the book's conservative and alternative entries (p.24-26, 35-38): 1 first close beyond the close four bars earlier after the 13 (TD Price Flip), 2 TD Camouflage, 3 TD Clop, 4 TD Clopwin, 5 TD Open, 6 TD Trap. [Book silent] a pending alternative entry is void once price reaches the TD risk level or an opposite 13 prints.";
 const SETUP: &str = "F|TD Buy Setup (p.2-3): \"A Bearish TD Price Flip occurs when the market records a close greater than the close four bars earlier, immediately followed by a close less than the close four bars earlier\"; \"after a bearish TD Price Flip, there must be nine consecutive closes, each one less than the corresponding close four bars earlier\" (flip bar = bar one). Sell Setup mirrored (bullish flip, closes greater than the close four bars earlier).";
@@ -29,56 +33,56 @@ fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static st
         needs_series: &[], book: BOOK, rules, notes, claim: None }
 }
 
-macro_rules! seq_rules { ($($r:expr),* $(,)?) => { &[SETUP, $($r,)* CANCEL, RECYCLE, ENTRY_OPTS, STOP, "X|Exit at the close of the opposite 13 of the same study [Not from the book; see notes]"] } }
+macro_rules! seq_rules { ($x:expr; $($r:expr),* $(,)?) => { &[SETUP, $($r,)* CANCEL, RECYCLE, ENTRY_OPTS, STOP, $x] } }
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     let cd_note = NO_EXIT;
     let opt_note = "Book: TD Sequential/Combo are indicators; Perl prints no statistics. India: instrument swap only.";
     vec![
-        d("tdperl_seq13_long", "TD Sequential Buy Countdown 13", "Ch 1 · TD Sequential", "Long", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|TD Buy Countdown (p.17-19): starts on setup bar nine (inclusive); \"a total of thirteen closes, each one less than, or equal to, the low two bars earlier\" (need not be consecutive).",
+        d("tdperl_seq13_long", "TD Sequential Buy Countdown 13", "Ch 1 · TD Sequential", "Long", Live,
+          seq_rules![EXIT_13; "F|TD Buy Countdown (p.17-19): starts on setup bar nine (inclusive); \"a total of thirteen closes, each one less than, or equal to, the low two bars earlier\" (need not be consecutive).",
             "F|Bar 13 (p.19): \"1. The low of TD Buy Countdown bar thirteen must be less than, or equal to, the close of TD Buy Countdown bar eight, and 2. The close of TD Buy Countdown bar thirteen must be less than, or equal to, the low two bars earlier.\" Otherwise deferred (+). Options: q85=1 bar 8 low <= bar 5 close (p.20 'elective'); term_open=1 DeMark's open termination count (p.26).",
             "E|Aggressive Approach (p.24, Perl's preference): \"Buy on the close of a TD Buy Countdown bar thirteen\"."],
           cd_note),
-        d("tdperl_seq13_short", "TD Sequential Sell Countdown 13", "Ch 1 · TD Sequential", "Short", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|TD Sell Countdown (p.31): thirteen closes, each \"greater than, or equal to, the high two bars earlier\"; bar 13 high >= close of bar 8 (p.31).",
+        d("tdperl_seq13_short", "TD Sequential Sell Countdown 13", "Ch 1 · TD Sequential", "Short", Live,
+          seq_rules![EXIT_13; "F|TD Sell Countdown (p.31): thirteen closes, each \"greater than, or equal to, the high two bars earlier\"; bar 13 high >= close of bar 8 (p.31).",
             "E|Aggressive Approach (p.35): \"Sell on the close of TD Sell Countdown bar thirteen\"."],
           cd_note),
-        d("tdperl_agg13_long", "TD Aggressive Sequential Buy 13", "Ch 1 · TD Aggressive Sequential", "Long", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|TD Aggressive Sequential (p.58): \"compares the low with the low two price bars earlier during the TD Buy Countdown phase\" (low <= low two bars earlier). [Book silent] bar-13 qualifier kept as TD Sequential (low of 13 <= close of 8): \"it's just the TD Countdown phase that differs\".",
+        d("tdperl_agg13_long", "TD Aggressive Sequential Buy 13", "Ch 1 · TD Aggressive Sequential", "Long", Live,
+          seq_rules![EXIT_13; "F|TD Aggressive Sequential (p.58): \"compares the low with the low two price bars earlier during the TD Buy Countdown phase\" (low <= low two bars earlier). [Book silent] bar-13 qualifier kept as TD Sequential (low of 13 <= close of 8): \"it's just the TD Countdown phase that differs\".",
             "E|Buy on the close of countdown bar thirteen."],
           cd_note),
-        d("tdperl_agg13_short", "TD Aggressive Sequential Sell 13", "Ch 1 · TD Aggressive Sequential", "Short", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|TD Aggressive Sequential (p.58): \"compares the high with the high two price bars earlier\" (high >= high two bars earlier).",
+        d("tdperl_agg13_short", "TD Aggressive Sequential Sell 13", "Ch 1 · TD Aggressive Sequential", "Short", Live,
+          seq_rules![EXIT_13; "F|TD Aggressive Sequential (p.58): \"compares the high with the high two price bars earlier\" (high >= high two bars earlier).",
             "E|Sell on the close of countdown bar thirteen."],
           cd_note),
-        d("tdperl_9139_long", "TD Sequential 9-13-9 Buy", "Ch 1 · TD Sequential", "Long", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|After a TD Buy Countdown 13 (rules as tdperl_seq13_long).",
+        d("tdperl_9139_long", "TD Sequential 9-13-9 Buy", "Ch 1 · TD Sequential", "Long", Live,
+          seq_rules![EXIT_9139; "F|After a TD Buy Countdown 13 (rules as tdperl_seq13_long).",
             "F|Validation (p.29): \"1. The TD Buy Setup must not begin before or on the same price bar as the completed TD Buy Countdown, 2. The ensuing bullish TD Buy Setup must be preceded by a TD Price Flip [bullish flip after the 13], and 3. No completed TD Sell Setup should occur prior to the appearance of the TD Buy Setup.\"",
             "E|\"a fresh long position can be established on the close of the completed TD Sequential 9-13-9\" (setup bar nine).",
             "X|Risk (p.31, Perl's own method): \"Subtract the true range of the price bar with the lowest true low in the TD Buy Countdown and ensuing TD Buy Setup from the true low of that bar\" (all bars from countdown bar 1 to setup bar 9)."],
           cd_note),
-        d("tdperl_9139_short", "TD Sequential 9-13-9 Sell", "Ch 1 · TD Sequential", "Short", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|Mirror of the buy 9-13-9 (p.41): sell setup not beginning before/on the sell 13, preceded by a bearish TD Price Flip, no completed TD Buy Setup in between.",
+        d("tdperl_9139_short", "TD Sequential 9-13-9 Sell", "Ch 1 · TD Sequential", "Short", Live,
+          seq_rules![EXIT_9139; "F|Mirror of the buy 9-13-9 (p.41): sell setup not beginning before/on the sell 13, preceded by a bearish TD Price Flip, no completed TD Buy Setup in between.",
             "E|Sell on the close of the completed 9-13-9 sell setup bar nine.",
             "X|Risk (p.41): add the true range of the bar with the highest true high in the sell countdown and ensuing sell setup to that true high."],
           cd_note),
-        d("tdperl_combo1_long", "TD Combo Buy 13 (Version I, strict)", "Ch 2 · TD Combo", "Long", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|TD Combo Buy Countdown begins retrospectively at bar one of the completed TD Buy Setup (p.60). Each counted bar, Version I (p.60): \"1. The close must be less than, or equal to, the low two price bars earlier; 2. Each TD Combo Buy Countdown low must be less than, or equal to, the low of the prior price bar; 3. Each TD Combo Buy Countdown close must be less than the previous TD Combo Buy Countdown close; and 4. Each TD Combo Buy Countdown close must be less than the close of the prior price bar.\" Option combo_eq=1 uses <= for 3-4 (settings dialog p.67 shows '<=').",
+        d("tdperl_combo1_long", "TD Combo Buy 13 (Version I, strict)", "Ch 2 · TD Combo", "Long", Live,
+          seq_rules![EXIT_13; "F|TD Combo Buy Countdown begins retrospectively at bar one of the completed TD Buy Setup (p.60). Each counted bar, Version I (p.60): \"1. The close must be less than, or equal to, the low two price bars earlier; 2. Each TD Combo Buy Countdown low must be less than, or equal to, the low of the prior price bar; 3. Each TD Combo Buy Countdown close must be less than the previous TD Combo Buy Countdown close; and 4. Each TD Combo Buy Countdown close must be less than the close of the prior price bar.\" Option combo_eq=1 uses <= for 3-4 (settings dialog p.67 shows '<=').",
             "E|\"Establish a long position on the close of bar thirteen\" (p.62).",
             "X|Risk (p.62): lowest true low of combo bars 1-13 (all bars) minus that bar's true range."],
           cd_note),
-        d("tdperl_combo1_short", "TD Combo Sell 13 (Version I, strict)", "Ch 2 · TD Combo", "Short", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|Mirror (p.64): close >= high two bars earlier; high >= prior high; close > previous countdown close; close > prior close; counted from sell setup bar one.",
+        d("tdperl_combo1_short", "TD Combo Sell 13 (Version I, strict)", "Ch 2 · TD Combo", "Short", Live,
+          seq_rules![EXIT_13; "F|Mirror (p.64): close >= high two bars earlier; high >= prior high; close > previous countdown close; close > prior close; counted from sell setup bar one.",
             "E|Sell on the close of combo bar thirteen (p.65)."],
           cd_note),
-        d("tdperl_combo2_long", "TD Combo Buy 13 (Version II, less strict)", "Ch 2 · TD Combo", "Long", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|Version II (p.61): Version I conditions for bars 1-10; \"for TD Combo Buy Countdown bars eleven, twelve, and thirteen only, 5. The closes need only be successively lower\".",
+        d("tdperl_combo2_long", "TD Combo Buy 13 (Version II, less strict)", "Ch 2 · TD Combo", "Long", Live,
+          seq_rules![EXIT_13; "F|Version II (p.61): Version I conditions for bars 1-10; \"for TD Combo Buy Countdown bars eleven, twelve, and thirteen only, 5. The closes need only be successively lower\".",
             "E|Buy on the close of combo bar thirteen."],
           cd_note),
-        d("tdperl_combo2_short", "TD Combo Sell 13 (Version II, less strict)", "Ch 2 · TD Combo", "Short", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|Version II (p.65): bars 11-13 \"only need to be successively higher\".",
+        d("tdperl_combo2_short", "TD Combo Sell 13 (Version II, less strict)", "Ch 2 · TD Combo", "Short", Live,
+          seq_rules![EXIT_13; "F|Version II (p.65): bars 11-13 \"only need to be successively higher\".",
             "E|Sell on the close of combo bar thirteen."],
           cd_note),
         d("tdperl_setup_long", "Perfected TD Buy Setup (Perl's rules)", "Ch 1 · TD Setup", "Long", Live,
@@ -411,7 +415,7 @@ fn run_countdown(x: &Ctx, b: &Bars, sigs: &[Sig], opp: &[usize], entry: u32, max
             let e = t.legs[0].i;
             if b.o[i] <= risk { out.push(close(t, b, i, b.o[i], "TD risk level (gap)")); }
             else if b.l[i] <= risk { out.push(close(t, b, i, risk, "TD risk level")); }
-            else if opp_now { out.push(close(t, b, i, b.c[i], "Opposite 13 [not from the book]")); }
+            else if opp_now { out.push(close(t, b, i, b.c[i], "Opposite signal (p.49)")); }
             else if max_bars > 0 && i >= e + max_bars { out.push(close(t, b, i, b.c[i], "Time exit [not from the book]")); }
             else { cur = Some((t, risk)); }
             continue; // no re-entry on an exit bar
@@ -717,7 +721,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(if let Some(k) = kind {
         let o = opts(k);
         let mine = countdowns(&b, &o);
-        let opp: Vec<usize> = countdowns(&m, &o).iter().map(|s| s.i).collect();
+        let mut other = countdowns(&m, &o);
+        if base == "tdperl_9139" { other = nine_thirteen_nine(&m, &other, &o); } // the same count on the other side (R4 #1136)
+        let opp: Vec<usize> = other.iter().map(|s| s.i).collect();
         if base == "tdperl_9139" {
             run_countdown(x, &b, &nine_thirteen_nine(&b, &mine, &o), &opp, 0, u("max_bars"), from, to)
         } else {
