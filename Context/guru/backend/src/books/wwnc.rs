@@ -381,8 +381,19 @@ fn rt_system_ep6(x: &Ctx, from: usize, to: usize, trail_n: usize, margin: f64, d
                         ords.iter().filter(|q| ((!q.1 && !q.2) || (q.1 && q.2)) && crate::intraday::px_gt(q.0, a) && crate::intraday::px_le(q.0, b)).min_by(|p, q| p.0.total_cmp(&q.0))
                     };
                     let (q, px, na) = match (now, next) { (Some(q), _) => (*q, if gap { b } else { a }, a), (None, Some(q)) => (*q, if gap { b } else { q.0 }, q.0), _ => break };
-                    ev.push(Ev { k: q.3 as u8, px, up: q.1 == q.2 });
-                    fire(s, q.3, px, done, cur, out);
+                    // R4 #988 (4 (b)): a limit entry the stale open is through fills late, never worse than its level
+                    let limit = matches!(q.3, Act::ReactLong | Act::ReactShort | Act::LongRev | Act::ShortRev);
+                    let px = if limit && crate::intraday::same_px(px, o) && !crate::intraday::same_px(px, q.0) {
+                        let p = crate::intraday::open_entry(x, i, px).0;
+                        crate::intraday::limit_fill(x, i, if q.1 { 1. } else { -1. }, q.0, p)
+                    } else if q.2 && matches!(q.3, Act::TrendLong | Act::TrendShort) && crate::intraday::same_px(px, o) && !crate::intraday::same_px(px, q.0) {
+                        let p = crate::intraday::open_entry(x, i, px).0; // R4 #1096 (A): a stop entry, never short of its level
+                        crate::intraday::stop_fill(x, i, if q.1 { 1. } else { -1. }, q.0, p)
+                    } else { Some(px) };
+                    if let Some(px) = px {
+                        ev.push(Ev { k: q.3 as u8, px, up: q.1 == q.2 });
+                        fire(s, q.3, px, done, cur, out);
+                    }
                     filled_level = Some(q.0);
                     a = na;
                 }

@@ -33,7 +33,7 @@ pub fn nbars(day: &[Bar1], anchor: u16, n: u16, close: u16) -> Vec<BarN> {
 /// Session-aligned N-minute bars of daily row i (None: no minutes, day excluded by the cleaner, or a rejected NIFTY 50 day).
 /// Returns (session open minute, session close minute, bars).
 pub fn day_bars(x: &crate::connors::Ctx, i: usize, n: u16) -> Option<(u16, u16, Vec<Bar1>, Vec<BarN>)> {
-    let m = crate::intraday_w2b::day(x, i)?;
+    let m = crate::intraday_w2b::full_day(x, i)?;
     let r = &x.r[i];
     let (open, close) = (crate::intraday::session_open(&r.ticker, &r.date), session_close(&r.ticker));
     let b = nbars(&m, open, n, close);

@@ -85,7 +85,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if if dir < 0. { m.h >= st } else { m.l <= st } { done = Some(if dir < 0. { m.o.max(st) } else { m.o.min(st) }); break; }
             }
             let (xp, why) = match done { Some(px) => (px, "stop"), None => (mins[mins.len() - 1].c, "session close") };
-            out.push(day_trade(dir, i, ep, i, xp, why, "limit", false));
+            let t = day_trade(dir, i, ep, i, xp, why, "limit", false);
+            crate::intraday::note_fill(ticker, &t, (mins[f].m, 0, false)); // R4 #1087: the order starts after the third bar
+            out.push(t);
             break;
         }
     }
