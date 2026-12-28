@@ -185,7 +185,7 @@ fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64
     while j <= to {
         let d = j - 1;
         let dir = if lo_ok && lb[d] < bl { 1.0 } else if sh_ok && lb[d] > sl { -1.0 } else { 0.0 };
-        let Some(b) = (dir != 0.0).then(|| crate::intraday_w2b::day(x, j)).flatten() else { j += 1; continue }; // K25: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
+        let Some(b) = (dir != 0.0).then(|| crate::intraday_w2b::full_day(x, j)).flatten() else { j += 1; continue }; // K25: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
         let open = session_open(&x.r[j].ticker, &x.r[j].date);
         let k0 = b.iter().position(|z| z.m >= open + 60).unwrap_or(b.len());
         if k0 == 0 || k0 == b.len() { j += 1; continue; }

@@ -55,7 +55,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut e = a; while e < to && wk[e + 1] == wk[a] { e += 1; }
         let wkd: Vec<Option<Vec<crate::intraday::Bar1>>> = (a..=e).map(|d| crate::intraday_w2b::day(x, d)).collect();
         if wkd.iter().all(|d| d.as_ref().is_some_and(|v| !v.is_empty())) {
-            let base = wkd[0].as_ref().unwrap()[0].o;
+            let Some(base) = crate::intraday_w2b::full_day(x, a).and_then(|m| m.first().map(|z| z.o)) else { a = e + 1; continue };
             let (up, dn) = (base * (1.0 + ent), base * (1.0 - ent));
             let mut pos: Option<(f64, f64, f64, usize)> = None; // dir, fill, stop, entry day
             let mut res: Option<(usize, f64, &'static str)> = None;
