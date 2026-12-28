@@ -7,7 +7,10 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 const NHNL: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"];
 const AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
-const IDS: [&str; 12] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix"];
+/// Percent of S&P 500 basket members above their 50-day (10-week) average, built once at load (main.rs).
+pub const PCT: &str = "SP500_PCT_ABOVE_10W";
+const PCT_SERIES: &[&str] = &[PCT];
+const IDS: [&str; 14] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "pnf_pct10", "pnf_sector_bp"];
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#364) + declared readings] Point-and-figure chart of daily highs and lows, standard box scale, 3-box reversal (an X column extends on the high first, else reverses on the low; O columns mirror). A signal fills at its box price, or at the open if that is already past it. A position open at the last bar is marked at its close. The fixed dollar box scale is meant for real share prices. Printed success rates have not been compared.";
 
@@ -65,12 +68,34 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "E|Dorsey p.327-330: relative-strength chart of every country ETF against every other, rank by buy signals, hold the top five equally weighted",
         "X|a fund that loses significant relative strength is replaced, not rebalanced, by the best one not held",
         "F|20 held country ETFs (book: about 30); losing significant strength = leaving the top half of the ranking (declared reading)"]));
+    v.push(b(IDS[12], "Percent of S&P 500 stocks above their 10-week average, reversal from below 30 / above 70", PCT_SERIES, &[
+        "E|Dorsey p.244-245: buy when the index of 2 percent boxes (3-box reversal) declines below 30 percent and reverses back up",
+        "X|sell when it rises above 70 percent and reverses down below that level. The book says never to use it as the sole indicator",
+        "F|today's S&P 500 members of the vault basket (book: NYSE stocks; delisted names missing); 10 weeks = 50 days; a day needs 100 members with data"]));
+    v.push(StrategyDef { status: Status::NeedsData("point-in-time sector member lists (the book wants 100 or more stocks per sector, p.268)"), dir: "Long",
+        ..b(IDS[13], "Sector Bullish Percent reversal", &[], &["E|Dorsey p.266-275: buy a sector on a reversal up from below 30 percent bullish", "X|defense on a reversal down from above 70"]) });
     v
+}
+
+/// The series of `PCT` by date from the S&P 500 basket.
+pub fn pct_above_series(cat: &crate::baskets::Catalogue) -> Option<std::collections::BTreeMap<String, f64>> {
+    let mut count: std::collections::BTreeMap<String, (u32, u32)> = Default::default(); // above, with data
+    for m in cat.members("us_sp500") {
+        let rows = match cat.ranking_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {PCT} not built: {} {e}", m.key); return None; } };
+        let mut sum = 0.0;
+        for i in 0..rows.len() {
+            sum += rows[i].close;
+            if i >= 50 { sum -= rows[i - 50].close; }
+            if i >= 49 { let c = count.entry(rows[i].date.clone()).or_default(); c.0 += (rows[i].close > sum / 50.0) as u32; c.1 += 1; }
+        }
+    }
+    let out: std::collections::BTreeMap<String, f64> = count.into_iter().filter(|(_, c)| c.1 >= 100).map(|(d, c)| (d, 100.0 * c.0 as f64 / c.1 as f64)).collect();
+    (!out.is_empty()).then_some(out)
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let i = IDS.iter().position(|x| *x == id)?;
-    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix"][i];
+    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix", "Percent above 10 weeks", "Sector Bullish Percent"][i];
     Some(("pnf", "Point-and-figure patterns", v))
 }
 
@@ -83,6 +108,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_catapult" => vec![p("half", "Half on the throwback, half on the double top (1 = yes)", 0., 0., 1., 1.), short],
         "pnf_trendline" | "pnf_signal_reversed" => vec![short],
         "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
+        "pnf_pct10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
+        "pnf_sector_bp" => vec![],
         "pnf_ad10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_rs_pair" => vec![p("pair", "1 = AGG against SPY, 2 = EFA against SPY", 1., 1., 2., 1.), p("read", "0 = last buy / sell signal, 1 = current column", 0., 0., 1., 1.), p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5)],
         "pnf_rs_columns" | "pnf_rs_matrix" => vec![p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5)],
@@ -137,6 +164,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !IDS.contains(&id) || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, v: f64| p.get(k).copied().unwrap_or(v);
     if id.starts_with("pnf_rs_") { return Some(vec![]); } // portfolio cards: books/rotation.rs runs them
+    if id == "pnf_sector_bp" { return Some(vec![]); }
+    if id == "pnf_pct10" {
+        let Some(v) = x.extra.get(PCT) else { return Some(vec![]) };
+        return Some(timing(x, from, to, &chart30_70(&v[..=to], false), g("short", 0.) >= 0.5));
+    }
     if id == "pnf_highlow" || id == "pnf_ad10" {
         let names = if id == "pnf_highlow" { NHNL } else { AD };
         let (Some(a), Some(b)) = (x.extra.get(names[0]), x.extra.get(names[1])) else { return Some(vec![]) };
@@ -291,14 +323,21 @@ pub(crate) fn rs_states(a: &[f64], b: &[f64], pct_box: f64) -> Vec<(i8, i8)> {
 
 /// +1 / -1 on the days the High-Low Index chart says buy / sell, 0 otherwise.
 fn highlow(nh: &[f64], nl: &[f64], to: usize, previous: bool) -> Vec<i8> {
-    let mut want = vec![0i8; to + 1];
     let mut days: Vec<f64> = Vec::new();
-    let mut cols: Vec<Col> = Vec::new(); // boxes of 2 points, box k = 2k percent
-    for i in 0..=to {
-        if !(nh[i] + nl[i] > 0.0) { continue; }
+    let avg: Vec<f64> = (0..=to).map(|i| {
+        if !(nh[i] + nl[i] > 0.0) { return f64::NAN; }
         days.push(100.0 * nh[i] / (nh[i] + nl[i]));
-        if days.len() < 10 { continue; }
-        let v = days[days.len() - 10..].iter().sum::<f64>() / 10.0;
+        if days.len() < 10 { f64::NAN } else { days[days.len() - 10..].iter().sum::<f64>() / 10.0 }
+    }).collect();
+    chart30_70(&avg, previous)
+}
+
+/// Buy / sell marks of a percent index charted in 2-point boxes (box k = 2k percent) with the 30 and 70 levels.
+fn chart30_70(values: &[f64], previous: bool) -> Vec<i8> {
+    let mut want = vec![0i8; values.len()];
+    let mut cols: Vec<Col> = Vec::new();
+    for (i, &v) in values.iter().enumerate() {
+        if !v.is_finite() { continue; }
         let b = (v / 2.0).floor() as i64;
         if cols.is_empty() { cols.push(Col { up: true, lo: b, hi: b }); continue; }
         let before = *cols.last().unwrap();
