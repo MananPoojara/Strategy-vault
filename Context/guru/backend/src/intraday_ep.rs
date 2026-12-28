@@ -185,7 +185,7 @@ pub const K1_SPY: &[&str] = &["putg_sp_daytrade"];
 /// Lane K3 (25 Dec 2026): Chan's 5-minute E-mini Bollinger rule on SPY minutes (R4 #476).
 pub const K3_SPY: &[&str] = &["ecqt_es_bb_5m", "rwtlc_orb_gap"];
 /// Lane K6 (28 Dec 2026, R4 #1020, #1024): Carter's pivot and gap plays with their levels in US cents, SPY 1-minute bars.
-pub const K6_SPY: &[&str] = &["jcmtt_pivots", "jcmtt_gaps", "jcmtt_squeeze5", "jcmtt_scalper"];
+pub const K6_SPY: &[&str] = &["jcmtt_pivots", "jcmtt_gaps", "jcmtt_squeeze5", "jcmtt_scalper", "jcmtt_bricks"];
 pub fn spy_only(id: &str) -> bool { K6_SPY.contains(&id) || K53_SPY.contains(&id) || K75_SPY.contains(&id) || K4_SPY.contains(&id) || K1_SPY.contains(&id) || K3_SPY.contains(&id) }
 /// K4 (23 Dec 2026): Larry Williams's S&P future day trades. SPY only: the SPX cash-index minutes flatter all three (comparison only).
 pub const K4_SPY: &[&str] = &["lwmdc_30min_brk", "lwmdc_3steps", "lwmdc_noon"];

@@ -7,7 +7,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jcmtt";
-pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion", "jcmtt_rtm", "jcmtt_pivots", "jcmtt_gaps", "jcmtt_trin", "jcmtt_vix", "jcmtt_squeeze5", "jcmtt_scalper"];
+pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion", "jcmtt_rtm", "jcmtt_pivots", "jcmtt_gaps", "jcmtt_trin", "jcmtt_vix", "jcmtt_squeeze5", "jcmtt_scalper", "jcmtt_bricks"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const SQUEEZE_NOTE: &str = "[Declared readings, not from the book] TradeStation defaults as the book says (p.248): Bollinger Bands = 20-bar simple average +/- 2 population standard deviations of the close; Keltner Channels = 20-bar simple average of the close +/- 1.5 x the 20-bar simple average of the true range (first bar: high - low); 'Bollinger Bands inside the Keltner Channels' = upper band below the upper channel and lower band above the lower channel (a black dot); the signal = the first bar that is not inside after at least one inside bar (the first gray dot; one black dot is enough, p.253). Momentum index = close - close 12 bars ago (TradeStation Momentum, 12 periods, p.251). Daily bars: the signal is known at the close, the market order fills at the next open; long if momentum > 0, short if < 0, none at exactly 0 (the 'below zero yet ascending' exception, p.250, contradicts the zero-line rule of p.248/252 and is the option asc = 1). Exit at the next open after the first lower momentum high (long: momentum below the previous bar's; short: above, p.253-254). Protective stop: the book's per-market points/dollars (p.250) do not carry across instruments; its own fallback 'place the 14-period average true range (ATR) on your chart, double the current value, and use that as your stop' (p.249) is the default: entry -/+ 2 x ATR(14, simple) at the signal bar, resting from the bar after entry, filled at the level or at a gapped open; stop_atr = 0 = no stop. Stops are not trailed (p.251). One position at a time; flat at the window start. [Unstated choices, honest count 9 (R4 #400/#408)] (1) Bollinger Bands use the population standard deviation; (2) Keltner Channels use the simple average of the true range; (3) 'inside' = upper band below the upper channel and lower band above the lower channel; (4) the signal bar is the first bar not inside after at least one inside bar (one black dot is enough); (5) momentum = close minus the close 12 bars ago; (6) fill at the next open, no trade at zero momentum; (7) exit at the open after the first lower momentum high; (8) the stop = 2 x simple ATR(14) at the signal bar; (9) one position at a time, flat at the window start.";
@@ -21,6 +21,7 @@ const GAP_NOTE: &str = "[Declared readings, not from the book] Book (p.169-183) 
 const VIX_NOTE: &str = "[Declared readings, not from the book] CBOE VIX daily close against its own 20-day Bollinger Band (2 population standard deviations); a day without a VIX value gives no band for 20 days. The book calls such a day a market bottom in the making (p.143) and shows it on SPY; it states no order and no exit. Choices (3): (1) the VIX must close at or above the band, a touch during the day does not count; (2) bought at that close, one position at a time; (3) sold at the first close with the VIX at or below its 20-day average. The book gives no result figure. Unverified.";
 const SQUEEZE5_NOTE: &str = "[Declared readings, not from the book] SPY 1-minute bars made into 5-minute bars, the chart running on from one day to the next. Signal at the close of the first bar with the Bollinger Bands (20, 2) back outside the Keltner Channels (20, 1.5: simple average of the close and of the true range); side from the sign of the 12-bar momentum (close less the close 12 bars before). Market order at the next bar's open. Out at the next bar's open after the first weaker momentum bar (p.251 item 7) or after the bands go back inside (p.255: \"I just get out\"). Stop 20 SPY cents: the book's 2 ES points with 1 ES point = 10 SPY cents (change of unit). Choices (3): (1) regular session only, where the book uses a 24-hour chart; (2) flat at the close; (3) p.250 adds that momentum below zero but rising is also a long: not coded, the book gives no way to rank it against the sign rule. The book shows single examples and no result figure. Unverified.";
 const SCALPER_NOTE: &str = "[Declared readings, not from the book] SPY 1-minute bars made into 15-minute bars (option: 60), the chart running on from one day to the next. Signal at the close of the third higher (lower) close in a row; only a reversal of the last signal counts (p.303). p.301 also says his indicator ignores three lower closes that stay above the signal bar's low; the trading rules on p.302 do not repeat it, and held to the first bar of the last signal it leaves 27 trades in 25 years of 15-minute bars (the level goes stale), so it is not coded. No stop on intraday bars (p.302). 15-minute trades are closed at the day's last price; 60-minute trades are held until the reverse signal. Choices (2): (1) regular session only, where the book uses a 24-hour chart; (2) out at 16:00 instead of 16:10. The daily-chart version is the Carter workbook card cbotsc_price_scalper. Unverified.";
+const BRICKS_NOTE: &str = "[Declared readings, not from the book] SPY 1-minute bars. Bricks are a three-line break of 5-minute closes: a new brick in the same direction for a close past the last brick, the other colour for a close past all of the last three. While the bricks are down a buy stop rests at the top of the third brick back and is moved with each new brick (p.322); sales reversed. Stop 20 SPY cents, half off at +15 cents, the rest out when price breaks the third brick back the other way or at that stop; no trailing (p.322 item 6; 10 YM points = 10 SPY cents, a change of unit). In a minute that reaches both stop and target the stop is taken. Choices (4): (1) the three-line-break drawing; (2) regular session only, where the book uses a 24-hour chart; (3) flat at the close; (4) one entry for each run of one colour. p.321 step 5 prints a second exit (10-point stop, half at +10, a quarter at +20, stop moved), not coded. No result figure in the book. Unverified.";
 const TRIN_NOTE: &str = "[Declared readings, not from the book] NYSE TRIN daily close (extra_data/us, 1965-03-01 to 2020-02-10; a day without a value gives no signal). The book gives the two levels and a next-day expectation, which it uses to choose the side of the next day's set-ups (p.129). Choices (2): (1) it is traded by itself, in at the signal close; (2) out at the next close. The book's 80% is not reproduced: on the S&P 500 (Norgate $SPX, 1965-2020) the next close moved the expected way after 50.2% of 470 readings above 2.0 and 44.1% of 1,373 below 0.60 (up to 2005: 46.5% and 43.5%). Unverified.";
 
 const PIVOT_NOTE: &str = "[Declared readings, not from the book] Book (p.184-195), SPY 1-minute bars with the printed stock settings: limit orders 5 cents in front of a level; the levels are the daily, weekly and monthly floor pivots and the daily midpoints; after price goes through a level and a quarter of the way to the next, bid (or offer) the first retracement to it; always fade the first move to the central daily pivot (p.188); half off in front of the next level, stop then just beyond the entry level, the rest in front of the level after; levels at most 10 cents apart count as one; stop 20 cents under $10 plus 10 cents per further $10 (the book's $75 example says 80 cents, its own steps give 90); gap play first, else from 9:45; fade the daily R3 and S3; no new trade from 15:30; out 15:58; done after two losers in a row. Choices (4): (1) the ES 5-minute volume condition (25,000 contracts) is not applied: every day is handled as a trending day; (2) points are turned into SPY cents (1 ES point = 10 cents: the playable gap; 40 YM points = 40 cents); (3) the first move to the pivot is counted from 9:30, so one that happens before 9:45 is over; (4) the 40-point midpoint test is made for each pair of daily levels. Levels come from the regular session's high, low and close. Worst case inside a minute (stop before target, no target on the entry minute). The choppy-day version needs YM/ES minutes. No printed result.";
@@ -74,6 +75,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"If the trin closes above 2.0, the market has an 80 percent chance of rallying the next day. If the trin closes below 0.60, the market has an 80 percent chance of selling off the next day.\" (p.129)",
               "X|The claim is about the next day only: out at the next day's close"],
             TRIN_NOTE) },
+        live("jcmtt_bricks", "Bricks: buy stop at the top of the third down brick back, half off at +15 cents, rest on the opposite signal", "Mastering the Trade · Ch.15 (p.321-325)",
+            &["E|\"count backward to the third brick in the formation. Then draw a horizontal line across the top of this third brick back. Once the price action breaks above this horizontal line, go long.\" (p.321; sales reversed)",
+              "X|\"use a 20-point stop. I will exit half my position at +15 points and then stay in the trade until there is a brick that has formed in the opposite direction\" (p.322)"],
+            BRICKS_NOTE),
         live("jcmtt_scalper", "Scalper alert intraday: with three higher closes long, with three lower closes reverse; flat at the close", "Mastering the Trade · Ch.14 (p.301-305)",
             &["E|\"After three consecutive higher closes, I go long at the market at the close of the third bar in the sequence.\" (p.302; sales reversed)",
               "X|\"The trade is valid until three consecutive lower closes occur\"; no stop on intraday charts; an intraday trade is closed at the end of the day (p.302-303)"],
@@ -118,6 +123,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jcmtt_vix" => ("jcmtt_vix", "Carter, VIX at the upper band", "VIX 20/2, out at the VIX average"),
         "jcmtt_squeeze5" => ("jcmtt_squeeze5", "Carter, five-minute squeeze", "SPY 1-minute, 20-cent stop, out on weaker momentum"),
         "jcmtt_scalper" => ("jcmtt_scalper", "Carter, scalper alert intraday", "SPY 15- or 60-minute, three closes, stop and reverse"),
+        "jcmtt_bricks" => ("jcmtt_bricks", "Carter, bricks", "SPY 5-minute three-line break, 20-cent stop, half off at +15 cents"),
         "jcmtt_rtm" => ("jcmtt_rtm", "Carter, reversion to the mean", "13-EMA, bands 1.5 x ATR(14), target 1 ATR"),
         _ if mine(id) => ("jcarter_nt", "Carter (held)", "-"),
         _ => return None,
@@ -149,6 +155,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jcmtt_vix" => vec![p("n", "VIX Bollinger length", 20., 10., 40., 1.), p("k", "VIX Bollinger standard deviations", 2., 1., 3., 0.25)],
         "jcmtt_squeeze5" => vec![p("stop", "Stop from the fill, in SPY dollars", 0.20, 0.05, 2., 0.05), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_scalper" => vec![p("tf", "Bar in minutes: 15 (flat at the close) or 60 (held overnight)", 15., 15., 60., 45.),
+            p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
+        "jcmtt_bricks" => vec![p("stop", "Stop from the fill, in SPY dollars", 0.20, 0.05, 2., 0.05), p("target", "Half off at this gain, in SPY dollars", 0.15, 0.05, 2., 0.05),
             p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_trin" => vec![p("hi", "Long when TRIN closes above", 2., 1., 4., 0.1), p("lo", "Short when TRIN closes below", 0.6, 0.3, 1., 0.05),
             p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
@@ -525,6 +533,97 @@ fn scalper(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
     out
 }
 
+/// Three-line break: the last three bricks as (top, bottom), their colour and the number of colour changes.
+#[derive(Default)]
+struct Bricks { lines: Vec<(f64, f64)>, dir: f64, run: u32 }
+
+impl Bricks {
+    fn close(&mut self, c: f64) {
+        let Some(&(top, bottom)) = self.lines.last() else { self.lines.push((c, c)); return };
+        if self.dir == 0. {
+            if c != top { self.dir = if c > top { 1. } else { -1. }; self.lines = vec![(c.max(top), c.min(bottom))]; }
+            return;
+        }
+        let up = self.dir > 0.;
+        if (up && c > top) || (!up && c < bottom) {
+            self.lines.push(if up { (c, top) } else { (bottom, c) });
+        } else if (up && c < self.level(-1.)) || (!up && c > self.level(1.)) {
+            self.lines.push(if up { (bottom, c) } else { (c, top) });
+            self.dir = -self.dir;
+            self.run += 1;
+        }
+        if self.lines.len() > 3 { self.lines.remove(0); }
+    }
+    /// The top (d = 1) or bottom (d = -1) of the third brick back.
+    fn level(&self, d: f64) -> f64 {
+        self.lines.iter().map(|b| if d > 0. { b.0 } else { b.1 }).fold(if d > 0. { f64::MIN } else { f64::MAX }, |a, v| if d > 0. { a.max(v) } else { a.min(v) })
+    }
+}
+
+/// p.321-322: one session of the brick play: (side, entry, exit parts, reason).
+fn bricks_day(bars: &[&[crate::intraday::Bar1]], br: &mut Bricks, used: &mut Option<u32>, stop: f64, target: f64, side: f64) -> Vec<(f64, f64, Vec<(f64, f64)>, &'static str)> {
+    let mut out = vec![];
+    let mut pos: Option<(f64, f64, Vec<(f64, f64)>)> = None; // side, entry, parts taken
+    for bar in bars {
+        for z in bar.iter() {
+            let worst = |d: f64| if d > 0. { z.l } else { z.h };
+            let best = |d: f64| if d > 0. { z.h } else { z.l };
+            if let Some((d, e, mut parts)) = pos.take() {
+                let left = if parts.is_empty() { 1. } else { 0.5 };
+                let (st, opp) = (e - d * stop, br.level(-d));
+                let out_at = if d * (opp - st) > 0. { opp } else { st };
+                if d * (worst(d) - out_at) <= 1e-9 {
+                    parts.push((if d * (z.o - out_at) <= 0. { z.o } else { out_at }, left));
+                    out.push((d, e, parts, if out_at == st { "stop" } else { "opposite signal" }));
+                } else {
+                    let tg = e + d * target;
+                    if parts.is_empty() && d * (best(d) - tg) >= -1e-9 { parts.push((if d * (z.o - tg) >= 0. { z.o } else { tg }, 0.5)); }
+                    pos = Some((d, e, parts));
+                }
+            }
+            if pos.is_none() && br.dir != 0. && *used != Some(br.run) {
+                let d = -br.dir;
+                let lv = br.level(d);
+                if d * (best(d) - lv) > 1e-9 && (side == 0. || side == d) {
+                    let e = if d * (z.o - lv) > 0. { z.o } else { lv };
+                    *used = Some(br.run);
+                    // worst case: the stop can follow the fill inside the same minute
+                    if d * (worst(d) - (e - d * stop)) <= 1e-9 { out.push((d, e, vec![(e - d * stop, 1.)], "stop")); }
+                    else { pos = Some((d, e, vec![])); }
+                }
+            }
+        }
+        br.close(bar[bar.len() - 1].c);
+    }
+    if let (Some((d, e, mut parts)), Some(z)) = (pos, bars.last().and_then(|b| b.last())) {
+        let left = if parts.is_empty() { 1. } else { 0.5 };
+        parts.push((z.c, left));
+        out.push((d, e, parts, "close"));
+    }
+    out
+}
+
+fn bricks(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let mut out = vec![];
+    if x.minutes.is_none() { return out; }
+    let (stop, target, side) = (g("stop"), g("target"), g("side"));
+    let (mut br, mut used) = (Bricks::default(), None);
+    // twenty earlier sessions draw the bricks the first day starts from
+    for i in from.saturating_sub(20)..=to {
+        let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
+        let ms: Vec<crate::intraday::Bar1> = m.iter().copied().filter(|z| (570..960).contains(&z.m)).collect();
+        let day = bricks_day(&chunk(&ms, 5), &mut br, &mut used, stop, target, side);
+        if i < from { continue; }
+        for (d, e, parts, why) in day {
+            let px = parts.iter().map(|&(q, w)| q * w).sum();
+            let mut t = crate::intraday::day_trade(d, i, e, i, px, why, "stop", false);
+            if parts.len() > 1 { t.exits = parts.iter().map(|&(q, w)| (i, q, w)).collect(); }
+            out.push(t);
+        }
+    }
+    out
+}
+
 /// Floor pivots of the last completed week or month before bar `i`, from the daily bars (p.186-187).
 fn higher_pivots(x: &Ctx, i: usize, key: &dyn Fn(&str) -> i64) -> Option<[f64; 7]> {
     let now = key(&x.r[i].date);
@@ -708,6 +807,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "jcmtt_gaps" => gaps(x, from, to, &g),
         "jcmtt_squeeze5" => squeeze5(x, from, to, &g),
         "jcmtt_scalper" => scalper(x, from, to, &g),
+        "jcmtt_bricks" => bricks(x, from, to, &g),
         "jcmtt_trin" => trin(x, from, to, &g),
         "jcmtt_vix" => vix_band(x, from, to, &g),
         _ => propulsion(x, from, to, &g),
@@ -744,6 +844,17 @@ mod pivot_tests {
         let mut last = 0.;
         let got: Vec<f64> = (0..c.len()).map(|k| alert(&c, k, &mut last)).collect();
         assert_eq!(got, vec![0., 0., 0., 1., 0., 0., 0., -1.]);
+    }
+
+    #[test]
+    fn bricks_turn_on_the_third_brick_back() {
+        let mut b = Bricks::default();
+        for c in [10., 9., 8., 7., 6.] { b.close(c); }
+        assert_eq!((b.dir, b.level(1.)), (-1., 9.));
+        b.close(9.);
+        assert_eq!(b.dir, -1.);
+        b.close(9.5);
+        assert_eq!((b.dir, b.run), (1., 1));
     }
 
     #[test]
