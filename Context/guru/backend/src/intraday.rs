@@ -541,6 +541,21 @@ pub const FIRST_OPEN_CARDS: &[&str] = &[
     "tcdt_idnr4_m80", "tcdt_nr4_p160", "tcdt_nr7_m160", "tcdt_nr7_m80", "tcdt_triseg_orb", "tcdt_ws4_p160",
     "tcdt_ws4_p80", "tcdt_ws7_p160", "tcdt_ws7_p80", "upg18_traders_dream", "wwnc_rt", "wwnc_tbp",
 ];
+/// R4 #988 (a): the cards whose level is set from the entry price: their own engine fills late (`open_entry`), and the
+/// after-run pass only checks that it left no entry behind.
+pub const ENTRY_LEVEL_CARDS: &[&str] = &[
+    "acbff_contract", "acbff_fade_rev", "acbff_forever_long", "atm00_gold_digger", "ats_1234", "ats_8day_hl_reversal", "ats_gipsons", "ats_two_for_one", "bab80_daytrade",
+    "bfmm_mm2_es", "bfmm_mm2_nq", "bfmmx_esl4", "bfmmx_s4", "btp2_1234_long", "btp2_1234_short", "btp2_8day_hl_reversal_long", "btp2_8day_hl_reversal_short", "btp2_gipsons_long",
+    "btp2_momentum_ma_long", "btp2_momentum_ma_short", "btp2_smtp_long", "btp2_smtp_short", "btp2_wide_range_exhaustion_gap_long", "btp_dvmtm_short", "btp_turtle_thrust",
+    "ch_bta2_bottom_fish_generic", "ch_bta2_xopp", "ch_bta2_xopp_trail", "cov_turtle_s1", "cov_turtle_s2", "cwin_double_window", "cwin_first_window", "dbnotp_abc_currency",
+    "dbnotp_abc_index", "dbnotp_abc_stock", "dbnotp_abc_trail", "dl10b_egp", "dlost_bow_tie", "dlost_simple_pb", "dlost_tko", "dlost_tpp", "fot08_fib_pivots", "fxfs_weekly",
+    "fxgap_m", "fxim_h4", "j9s1_long", "j9s1_short", "jbcdt_gap_go", "jbeft_oc_osc", "jbid_inside_day", "jcmtt_propulsion", "jnits_impact", "jr_zulu", "klhpt_cci_right",
+    "klhpt_rsi_coaster", "lcttr_minor", "lgtt30_tt30", "lpgap_fade_spx", "lwicw_oops_tdom_buy", "lwicw_oops_tdom_sell", "lwlts_hh1", "lwlts_hh10", "lwlts_hh15", "lwlts_mon_gap_t500",
+    "lwlts_oops_buy", "lwlts_oops_sell_ma9", "lwlts_vb_sp_40_200", "lwnl_nov97_td6_buy_30d", "lwnl_proj_contra", "lwnl_pullback", "mhp_ftse_12_20041015", "mhs_sp830120_1",
+    "mhs_sp830330_1", "mhs_sp830825_1", "mtenl_dx2", "rcmm_20", "rcmm_55", "rdhft_ema3_turn", "rwmts_2h_cb15_8", "rwmts_2h_rsi400", "rwmts_2h_stoch_cci", "rwmts_30m_rsi100h",
+    "rwmts_60m_rsi_cross", "ss_hist_vol_crabel", "ss_holy_grail", "ss_id_nr4", "stad13_volex", "stad5_stochob", "stad7_fibret", "stkch_gap_fgd_long", "stkch_gap_fgd_short",
+    "stkch_gap_fgu_long", "stkch_gap_fgu_short", "strtw_meander1_long", "strtw_meander1_short", "tbabc_micro_m", "tbabc_micro_w", "upg18_traders_dream",
+];
 pub const LATE_OPEN_NOTE: &str = " Fills at the open: the S&P 500 cash index's first prints are stale, so on its 1-minute bars an order due at the first open fills at the open of the 2nd minute (6th before 2017); NIFTY 50 and NIFTY Bank fill at the first open, and before 18 Oct 2010 no future is held to measure that print.";
 pub fn late_open_notes(v: &mut [crate::connors::StrategyDef]) {
     for d in v.iter_mut().filter(|d| FIRST_OPEN_CARDS.contains(&d.id)) { d.notes = Box::leak(format!("{}{LATE_OPEN_NOTE}", d.notes).into_boxed_str()); }
@@ -562,11 +577,15 @@ thread_local! { static LISTED: std::cell::Cell<bool> = const { std::cell::Cell::
 /// connors::run, per card: a shared engine moves an entry only for the listed cards (R4 #988 (d): the rest stay under #996).
 pub fn start_card(id: &str) { LATE.set(None); LISTED.set(FIRST_OPEN_CARDS.contains(&id)); }
 
+/// R4 #988 (a): the late price and minute of an entry stop (side `d`, level `lv`) that the session's first print is already through.
+pub fn late_through(x: &crate::connors::Ctx, i: usize, d: f64, lv: f64) -> Option<(f64, u16)> {
+    let first = late_minute(x, &x.r.get(i)?.ticker, i)?.0.first()?.o;
+    // the daily open, or the first minute's print where the two feeds differ
+    [x.o[i], first].into_iter().filter(|o| d * (o - lv) >= 0.0 || same_px(*o, lv)).find_map(|o| match open_entry(x, i, o) { (p, Some(m)) => Some((p, m)), _ => None })
+}
 /// R4 #988 (a): an entry stop already through at the open fills at the late price, and its day is walked from that minute.
 pub fn gapped_entry<'a>(x: &crate::connors::Ctx, i: usize, b: &'a [Bar1], d: f64, lv: f64) -> (&'a [Bar1], f64) {
-    if d * (x.o[i] - lv) >= 0.0 {
-        if let (p, Some(m)) = open_entry(x, i, x.o[i]) { return (from_entry(b, Some(m)), p); }
-    }
+    if let Some((p, m)) = late_through(x, i, d, lv) { return (from_entry(b, Some(m)), p); }
     (b, lv)
 }
 
@@ -592,9 +611,10 @@ pub fn from_entry(m: &[Bar1], at: Option<u16>) -> &[Bar1] {
 /// the run; levels and windows are left as read. A same-day exit that the minutes reach only before the entry fill moves to the
 /// entry price's side of it: at the later open when already beyond, else at the next touch, else at the close.
 // shortcut: a level the card set from the stale entry price (stop = entry - x) keeps its value; re-derive per card if a ruling asks.
-pub fn late_open_fill(x: &crate::connors::Ctx, trades: &mut [crate::connors::Trade]) {
-    let Some(ticker) = x.r.first().map(|r| r.ticker.as_str()).filter(|t| *t == "SPX") else { return };
-    let Some(min) = x.minutes else { return };
+pub fn late_open_fill(x: &crate::connors::Ctx, trades: &mut [crate::connors::Trade], entry_level: bool) -> usize {
+    let Some(ticker) = x.r.first().map(|r| r.ticker.as_str()).filter(|t| *t == "SPX") else { return 0 };
+    let Some(min) = x.minutes else { return 0 };
+    let mut left = 0; // entries of an entry-level card still at the first print
     for t in trades {
         let before = t.clone();
         // the minutes the run's card registered for this trade: (entry, exit, exit at the close)
@@ -611,6 +631,8 @@ pub fn late_open_fill(x: &crate::connors::Ctx, trades: &mut [crate::connors::Tra
         for (n, l) in t.legs.iter_mut().enumerate() {
             if kind == "close" { break; }
             if let Some((m, at)) = late(l.i, l.px, if n == 0 { reg.map(|v| v.0) } else { None }) {
+                // moving it here would leave the card's levels on the old price: count it instead
+                if entry_level { left += 1; continue; }
                 l.px = m[at].o;
                 if n == 0 { entry_at = Some((l.i, m, at)); }
             }
@@ -646,6 +668,7 @@ pub fn late_open_fill(x: &crate::connors::Ctx, trades: &mut [crate::connors::Tra
             }
         }
     }
+    left
 }
 // ---- end intraday wave 1
 
@@ -947,6 +970,41 @@ mod q18_daily_range_tests {
         // entry: the stop at Friday's low, reached after the open: stays. Exit: the next open (105), moved to the 2nd-minute open.
         assert!(t.len() == 1 && t[0].legs[0].px == 99.0 && t[0].exit_px == 106.0, "{t:?}");
     }
+    /// lpgap_fade_spx through run(): prior close 100, the minutes of `date` with daily open 80.
+    fn fade(name: &str, date: &str, lines: &[&str], o: f64) -> crate::connors::Trade {
+        let row = |d: &str, o: f64, h: f64, l: f64, c: f64| crate::Row { ticker: "SPX".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None };
+        let r = vec![row("2000-01-03", 100., 101., 99., 100.), row(date, o, 90., 60., 70.)];
+        let m = load(name, &[(date, lines)]).with_daily(&r);
+        let mut x = crate::connors::Ctx::new(&r, &r, &[]);
+        x.minutes = Some(Box::leak(Box::new(m)));
+        let t = crate::connors::run("lpgap_fade_spx", &x, 0, 1, &Default::default()).unwrap();
+        assert_eq!(t.len(), 1, "{t:?}");
+        t[0].clone()
+    }
+    #[test]
+    fn r4_988_entry_level_card_takes_its_stop_from_the_late_entry() {
+        let t = fade("fade_stop", "2020-01-06", &["09:30,80,85,80,84", "09:31,84,85,80,82", "09:32,82,83,63,70"], 80.);
+        // entry at the 2nd minute (84), stop 95 % of the 20-point gap below it: 65, which 80 - 19 = 61 would not have reached
+        assert_eq!((t.legs[0].px, t.exit_px), (84., 65.), "{t:?}");
+    }
+    #[test]
+    fn r4_988_a_dropped_first_minute_is_not_replaced_by_the_next_one() {
+        // 09:30 lies outside the daily range and is dropped: 09:31's print is not stale, although it is the first one left
+        let mut lines = vec!["09:30,200,200,200,200".to_string()];
+        lines.extend((31..45).map(|k| format!("09:{k},{0},{0},{0},{0}", k + 40)));
+        let t = fade("fade_drop", "2016-01-04", &lines.iter().map(|s| s.as_str()).collect::<Vec<_>>(), 80.);
+        assert_eq!(t.legs[0].px, 71., "{t:?}");
+    }
+    #[test]
+    fn r4_988_a_close_equal_to_the_open_stays() {
+        let m: &'static Minutes = Box::leak(Box::new(load("close_open", &[("2017-01-03", &["09:30,100,101,99,100", "09:31,101,102,100,101"])])));
+        let rows: Vec<crate::Row> = ["2017-01-02", "2017-01-03"].iter().map(|d| crate::Row { ticker: "SPX".into(), date: d.to_string(), open: 100., high: 102., low: 99., close: 100., volume: None }).collect();
+        let mut x = crate::connors::Ctx::new(&rows, &rows, &[]);
+        x.minutes = Some(m);
+        let mut t = [day_trade(1., 0, 99.5, 1, 100., "r", "stop", false)];
+        late_open_fill(&x, &mut t, false);
+        assert_eq!(t[0].exit_px, 100.);
+    }
     #[test]
     fn r4_988_spx_first_open_fills_at_the_late_open() {
         let day: &[&str] = &["09:30,100,100,90,95", "09:31,101,102,101,102", "09:32,102,103,102,103", "09:33,103,104,103,104",
@@ -963,7 +1021,8 @@ mod q18_daily_range_tests {
         let mut pieces = tr(1, 100., 100.5);
         pieces.exits = vec![(1, 100., 0.5), (1, 101., 0.5)];
         t.push(pieces);
-        late_open_fill(&x, &mut t);
+        assert_eq!(late_open_fill(&x, &mut t.clone(), true), 5); // for an entry-level card these would be left over
+        assert_eq!(late_open_fill(&x, &mut t, false), 0);
         let p = t.pop().unwrap();
         assert_eq!((p.exits[0].1, p.exit_px), (101., 101.));
         let got: Vec<(f64, f64)> = t.iter().map(|t| (t.legs[0].px, t.exit_px)).collect();
