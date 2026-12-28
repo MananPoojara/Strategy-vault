@@ -28,8 +28,6 @@ pub const CAMEL: &str = "jr_camel";
 pub const REVIEWED: &[&str] = &[
     "jr_zulu", "jr_ambush", "jr_ledge_tbtb", "jr_sne_l", "jr_sne_s", "jr_sne_vol_l", "jr_sne_vol_s", "jr_bb2_l", "jr_bb2_s",
     "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_camelback",
-    // Aktien-Trading IV cards, books::joe_ross_at4 (R4 #1057)
-    "jr4_toys", "jr4_rhythm", "jr4_gimmee", "jr4_second", "jr4_wagon", "jr4_gapfade", "jr4_cci", "jr4_trap", "jr4_blowoff", "jr4_kiss", "jr4_keltner", "jr4_thrust", "jr4_gaprev", "jr4_intragap",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 /// All of them read the open (gap tests, stops filled at a gapped open, day-4 open exit).
@@ -812,7 +810,7 @@ mod tests {
     #[test]
     fn catalogue_ids_are_reviewed_live_and_have_params() {
         let cat = catalogue();
-        assert_eq!(cat.len(), REVIEWED.iter().filter(|id| !id.starts_with("jr4_")).count());
+        assert_eq!(cat.len(), REVIEWED.len());
         for d in &cat {
             assert!(reviewed(d.id) && d.status == Status::Live && d.book.starts_with("jr_") && d.claim.is_none(), "{}", d.id);
             assert!(params(d.id).is_some() && family_of(d.id).is_some(), "{}", d.id);

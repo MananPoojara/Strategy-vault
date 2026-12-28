@@ -1,6 +1,7 @@
 //! Joe Ross, Aktien-Trading Vol. IV (catalogue row D001042), R4 #1057. Daily-bar conventions of `joe_ross_rules`
-//! (whose REVIEWED list admits these ids): orders for bar k come from the bars up to k-1, one position, a stop entry with the open
-//! already beyond it is not filled. All cards are chart-example rules with declared readings. NOT yet compiled.
+//! (whose REVIEWED list will admit these ids): orders for bar k come from the bars up to k-1, one position, a stop entry with the open
+//! already beyond it is not filled. All cards are chart-example rules with declared readings.
+//! Held: off REVIEWED until each has an independent reference (lead, 29 Dec).
 use crate::connors::{atr, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{day_trade, Bar1};
 
@@ -8,9 +9,11 @@ use crate::intraday::{day_trade, Bar1};
 pub const AT4: &str = "jr_at4";
 pub const TOYS: &str = "jr_toys";
 
+const HELD: &str = "Held: coded from the book, not yet checked against an independent reference.";
+
 macro_rules! def {
     ($id:expr, $name:expr, $group:expr, $dir:expr, $book:expr, $rules:expr, $notes:expr) => {
-        StrategyDef { id: $id, name: $name, group: $group, session: 0, dir: $dir, status: Status::Live, needs_volume: false,
+        StrategyDef { id: $id, name: $name, group: $group, session: 0, dir: $dir, status: Status::NotTestable(HELD), needs_volume: false,
             needs_vix: false, needs_series: &[], book: $book, rules: $rules, notes: $notes, claim: None }
     };
 }
