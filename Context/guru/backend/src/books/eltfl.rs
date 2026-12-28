@@ -6,7 +6,12 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake"];
+
+const ADX_WAKE: &[&str] = &[
+    "E|\"Cuando el ADX sube cuatro puntos (p.e., de 9 a 13) desde el punto más profundo alcanzado por debajo de ambas líneas Direccionales ... Compre si +DI va por encima\" (PDF p.172-173): buy when the ADX rises four points from its lowest value below both lines and +DI is on top; sell short when -DI is on top",
+    "X|\"coloque un stop por debajo del último mínimo. Venda al descubierto si es -DI la que está arriba y coloque un stop por arriba\" (PDF p.173): protective stop beyond the last low or high",
+];
 
 const FI2: &[&str] = &[
     "F|\"It pays to buy when the 2-day EMA is negative and sell when it is positive, as long as you trade in the direction of the 13-day EMA of prices.\" (p.228); trend = slope of the 13-day EMA (Fig 42-2, p.230).",
@@ -73,6 +78,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     let minor = "protective stop 'below the latest minor low' / 'above the latest minor high' is not defined, and exits are by divergence or judgement";
     vec![
+        d("eltfl_adx_wake", "Directional System: ADX wakes up from below both lines (13-day, rise of 4 points)", "Sec 27 · Directional System", "Long/Short", Live, false, ADX_WAKE,
+          "[Declared readings] The source is the Spanish edition (Vivir del trading, PDF p.172-173). Four unstated choices: the stop is the lowest low (highest high) of the days the ADX was below both lines; one day below both lines is enough; besides the stop, the trade is closed when the two Directional lines cross against it (rule 1); daily bars. Entry at the close of the signal day. The book prints no result."),
         d("eltfl_fi2", "Force Index 2-day EMA · 13-day EMA trend, trailing stop entry", "Sec 42 · Force Index", "Long/Short", Live, true, FI2,
           "pp.227-232. Book prints no test results. 'Turns negative' = 2-day EMA of Force Index crosses from >= 0 to < 0 on the close while the 13-day EMA rose that day. Buy stop fills at the open on a gap, else at the stop; protective stop is active from the day after entry. Needs volume (NIFTY 50 from 2000). India = instrument swap only."),
         d("eltfl_ts_elderray", "Triple Screen (1993) · weekly MACD-Histogram + daily Elder-ray", "Sec 43 · Triple Screen", "Long/Short", Live, false, TS_ER,
@@ -99,6 +106,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
+        "eltfl_adx_wake" => ("el_directional", "Elder Directional System", "ADX wake-up, 4 points"),
         "eltfl_fi2" => ("el_force_index", "Elder Force Index", "13-day EMA trend, trailing stop (1993)"),
         "eltfl_ts_elderray" => ("el_triple_screen", "Elder Triple Screen", "1993 · Elder-ray"),
         "eltfl_ts_fi" => ("el_triple_screen", "Elder Triple Screen", "1993 · Force Index (not testable)"),
@@ -112,6 +120,10 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
+        "eltfl_adx_wake" => Some(vec![
+            p("n", "Directional System days", 13., 5., 40., 1.),
+            p("rise", "ADX rise from its low, points", 4., 1., 15., 0.5),
+        ]),
         "eltfl_fi2" => Some(vec![
             p("ema", "Trend EMA length", 13., 5., 30., 1.),
             p("fi", "Force Index EMA length", 2., 1., 13., 1.),
@@ -137,6 +149,33 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+fn adx_wake(x: &Ctx, from: usize, to: usize, n: usize, rise: f64) -> Vec<Trade> {
+    let (pdi, mdi, adx) = crate::books::bfmmx::dmi3(x, n);
+    let mut pos = crate::books::tselhs::Book::new();
+    // armed: (lowest ADX below both lines, lowest low and highest high of those days)
+    let (mut armed, mut stop): (Option<(f64, f64, f64)>, f64) = (None, f64::NAN);
+    for t in 0..=to {
+        let d = pos.side();
+        if d != 0.0 {
+            let hit = if d > 0.0 { x.l[t] <= stop } else { x.h[t] >= stop };
+            if hit { pos.exit(t, if d > 0.0 { x.o[t].min(stop) } else { x.o[t].max(stop) }, "stop beyond the last low or high"); }
+            else if d * (pdi[t] - mdi[t]) < 0.0 { pos.exit(t, x.c[t], "Directional lines crossed against the trade"); }
+        }
+        if adx[t] < pdi[t] && adx[t] < mdi[t] {
+            let (a, lo, hi) = armed.unwrap_or((f64::MAX, f64::MAX, f64::MIN));
+            armed = Some((a.min(adx[t]), lo.min(x.l[t]), hi.max(x.h[t])));
+        }
+        let Some((low_adx, lo, hi)) = armed else { continue };
+        if adx[t] < low_adx + rise { continue; }
+        armed = None;
+        let side = if pdi[t] > mdi[t] { 1.0 } else if mdi[t] > pdi[t] { -1.0 } else { 0.0 };
+        if t < from || side == 0.0 || side == pos.side() { continue; }
+        stop = if side > 0.0 { lo } else { hi };
+        pos.enter(side, t, x.c[t], "close");
+    }
+    pos.done(to, x.c[to])
+}
+
 fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if super::elcim::validate_with(&schema, p).is_some() || from > to || to >= x.c.len() {
@@ -147,6 +186,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let both: &[f64] = &[1.0, -1.0];
     let never = |_: usize, _: f64| false;
     match id {
+        "eltfl_adx_wake" => Some(adx_wake(x, from, to, u("n"), g("rise"))),
         "eltfl_fi2" => {
             let e = ema(&x.c, u("ema"));
             let fi = ema(&force(x), u("fi"));
