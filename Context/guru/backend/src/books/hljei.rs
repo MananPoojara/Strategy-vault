@@ -1,6 +1,7 @@
 //! Lane K4 (17 Dec 2026, D013875; lead order 05:56): Robert A. Haugen and Josef Lakonishok, The Incredible January Effect (Dow Jones-Irwin 1988), ch.5 (pdf pp.117-121, 125): the Clark-Ziemba
 //! January spread, 'buying one Value Line contract and selling one S&P ... opened on December 15 and closed on January 15 of each year'. Book id `hljei`. Runs on the two-leg spread account
 //! (crate::spread) in the SPY context with IWM (small caps) as the long leg. Independent reference authors/catalog-1214/k4/hljei_ref.py.
+//! Lane K2 (28 Dec 2026, R4 #1021): McMillan's dates for the same spread as p.window (default unchanged).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::spread::{self, Leg};
 
@@ -19,14 +20,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"The positions are opened on December 15\": buy the Value Line, sell the S&P (pdf p.120)",
             "X|\"and closed on January 15 of each year\": reverse both trades (pdf pp.120-121)",
             "A|[Second source, text only, lane K2 22 Dec 2026] The same Clark-Ziemba trade is printed in Ziemba, Scenarios for Risk Management and Global Investment Strategies (D044223), pdf pp.36-41: 'The VL/S&P spread is long in small stocks and short in big stocks at the end of the year ... entered in mid December', closed January 15 (Tables 2.4-2.6 columns Dec 15 to Jan 15; a December 15 to 31 variant is also tabulated, Russell 2000 vs S&P 500 futures in Table 2.6, 1993/94-2004/05). Book-reported, quoted from Clark and Ziemba (1987) and the author's own tables: the 1976/77-1986/87 spread averaged 2.85 points ($1342.50 per spread after commissions). Not reproduced here: futures spreads, the Value Line is discontinued, and the ETF stand-in IWM/SPY has no futures roll or $500-per-point sizing.",
-            "A|[Third source, text only, lane K2 22 Dec 2026] The same spread, same 2.85-point average, is printed in Ziemba, The Stochastic Programming Approach to Asset, Liability, and Wealth Management (AIMR 2003, D023340), pdf pp.188-190: entered in mid-December, closed by 15 January; a live trade bought 17 December 1986 at -22.18 and cashed out 14 January at -16.47, +5.55 points, US$14,278.50 after costs (book-reported single trade, sized at about a quarter Kelly; not reproduced here). The book notes the Russell 2000 is more liquid than the Value Line."],
+            "A|[Third source, text only, lane K2 22 Dec 2026] The same spread, same 2.85-point average, is printed in Ziemba, The Stochastic Programming Approach to Asset, Liability, and Wealth Management (AIMR 2003, D023340), pdf pp.188-190: entered in mid-December, closed by 15 January; a live trade bought 17 December 1986 at -22.18 and cashed out 14 January at -16.47, +5.55 points, US$14,278.50 after costs (book-reported single trade, sized at about a quarter Kelly; not reproduced here). The book notes the Russell 2000 is more liquid than the Value Line.",
+            "A|[McMillan on Options ch.5, lane K2, R4 #1021] p.window = 1: \"from about December 19 to January 5\" (pdf p.423). p.window = 2: from the 59th to the 67th trading day after the end of September (pdf p.425). p.window = 3, the pre-January effect with the sides reversed, short small caps and long the S&P: \"from about mid-November\", unwound \"three to six weeks later\" (pdf p.423), run as 15 November to 10 December (one reading of the printed ranges). McMillan's money stop and trailing variant are not coded."],
         notes: NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "January spread", "Clark-Ziemba")) }
-pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == ID).then(|| vec![ParamDef { key: "window", label: "Dates: 0 = 15 Dec to 15 Jan; McMillan: 1 = 19 Dec to 5 Jan, 2 = trading days 59 to 67 after September, 3 = 15 Nov to 10 Dec reversed", def: 0., min: 0., max: 3., step: 1. }])
+}
 
-pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> { (id == ID).then(|| trade(x, from, to)) }
-fn trade(x: &Ctx, from: usize, to: usize) -> Result<Vec<crate::options::Pos>, String> {
+pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> { (id == ID).then(|| trade(x, from, to, p.get("window").map_or(0, |v| *v as u8))) }
+fn trade(x: &Ctx, from: usize, to: usize, window: u8) -> Result<Vec<crate::options::Pos>, String> {
     if x.r.first().map_or(true, |r| r.ticker != "SPY") { return Err("not_testable: the January spread runs only in the SPY context, with IWM as the small-cap leg".into()); }
     let iwm = x.series(IWM).ok_or("needs_data: the IWM prices are not loaded")?;
     let spy = &x.c[..];
@@ -36,15 +40,23 @@ fn trade(x: &Ctx, from: usize, to: usize) -> Result<Vec<crate::options::Pos>, St
     let y0: i32 = x.r[j[0]].date[..4].parse().unwrap();
     let y1: i32 = x.r[*j.last().unwrap()].date[..4].parse().unwrap();
     for y in y0..=y1 {
-        let (d0, d1) = (format!("{y}-12-15"), format!("{}-01-15", y + 1));
-        let Some(ke) = j.iter().position(|&i| x.r[i].date >= d0 && i >= from) else { continue };
-        if x.r[j[ke]].date[..4] != y.to_string() { continue; }
-        let kx = j.iter().position(|&i| x.r[i].date >= d1);
+        let first = |d: String| j.iter().position(|&i| x.r[i].date >= d);
+        let (ke, kx, dir) = match window {
+            2 => {
+                // the n-th joint day after the end of September is n - 1 after the first one in October
+                let oct = first(format!("{y}-10-01"));
+                (oct.map(|k| k + 58), oct.map(|k| k + 66).filter(|&k| k < j.len()), 1.0)
+            }
+            3 => (first(format!("{y}-11-15")), first(format!("{y}-12-10")), -1.0),
+            1 => (first(format!("{y}-12-19")), first(format!("{}-01-05", y + 1)), 1.0),
+            _ => (first(format!("{y}-12-15")), first(format!("{}-01-15", y + 1)), 1.0),
+        };
+        let Some(ke) = ke.filter(|&k| k < j.len() && j[k] >= from && x.r[j[k]].date[..4] == y.to_string()) else { continue };
         let (xi, open) = match kx { Some(k) => (k, false), None => (j.len() - 1, true) };
         if xi <= ke { continue; }
         let (e, xx) = (j[ke], j[xi]);
         let legs = [Leg { qty: 1.0 / iwm[e], px: iwm, base: iwm, mult: 1.0 }, Leg { qty: -1.0 / spy[e], px: spy, base: spy, mult: 1.0 }];
-        if let Some(p) = spread::position(&legs, 1.0, e, xx, format!("long IWM, short SPY at the {} close; closed at the {} close", x.r[e].date, x.r[xx].date), open) { out.push(p); }
+        if let Some(p) = spread::position(&legs, dir, e, xx, format!("{} at the {} close; closed at the {} close", if dir > 0.0 { "long IWM, short SPY" } else { "short IWM, long SPY" }, x.r[e].date, x.r[xx].date), open) { out.push(p); }
     }
     Ok(out)
 }

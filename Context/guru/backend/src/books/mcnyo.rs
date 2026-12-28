@@ -24,15 +24,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(vec![p("alpha", "Weight of today's advances - declines (printed 0.1)", 0.1, 0.02, 0.5, 0.01), p("alert", "Alert level (printed 200)", 200., 50., 600., 10.), p("fire", "Signal level on the way back (printed 180)", 180., 40., 590., 10.)])
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != ID || from >= to || to >= x.r.len() { return None; }
-    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
-    let (alpha, alert, fire) = (g("alpha", 0.1), g("alert", 200.), g("fire", 180.));
-    let (Some(adv), Some(dec)) = (x.series("NYSE_ADV"), x.series("NYSE_DECL")) else { return Some(vec![]) };
-    let (o, c) = (&x.o, &x.c);
-    let mut out = Vec::new();
+/// The oscillator's bars after the 60-day warm-up, before `to`: (bar, M, sell signal, buy signal). Also read by mcmop_autumn.
+pub fn turns(adv: &[f64], dec: &[f64], alpha: f64, alert: f64, fire: f64, to: usize) -> Vec<(usize, f64, bool, bool)> {
     let (mut m, mut seen, mut high, mut low) = (0.0_f64, 0usize, false, false);
-    let mut cur: Option<(f64, usize)> = None;
+    let mut out = vec![];
     for t in 0..to {
         let v = adv[t] - dec[t];
         if !v.is_finite() { continue; }
@@ -41,7 +36,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (mut sell, mut buy) = (false, false);
         if m > alert { high = true; } else if high && m < fire { sell = true; high = false; }
         if m < -alert { low = true; } else if low && m > -fire { buy = true; low = false; }
-        if seen <= 60 || t < from { continue; }
+        if seen > 60 { out.push((t, m, sell, buy)); }
+    }
+    out
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id != ID || from >= to || to >= x.r.len() { return None; }
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (alpha, alert, fire) = (g("alpha", 0.1), g("alert", 200.), g("fire", 180.));
+    let (Some(adv), Some(dec)) = (x.series("NYSE_ADV"), x.series("NYSE_DECL")) else { return Some(vec![]) };
+    let (o, c) = (&x.o, &x.c);
+    let mut out = Vec::new();
+    let mut cur: Option<(f64, usize)> = None;
+    for (t, m, sell, buy) in turns(adv, dec, alpha, alert, fire, to) {
+        if t < from { continue; }
         let f = t + 1;
         let stop = cur.is_some_and(|(d, _)| (d < 0.0 && m > alert) || (d > 0.0 && m < -alert));
         let want = if sell { -1.0 } else if buy { 1.0 } else { 0.0 };
