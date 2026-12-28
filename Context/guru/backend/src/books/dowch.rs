@@ -58,35 +58,35 @@ const MORE: &[More] = &[
         concat!("Long the Industrials from the day both averages have closed above their last secondary high until both have closed below their last secondary low; closes only, next-open fills. A secondary is a counter move of at least 15 trading days that takes back at least one third of the swing before it. 4 unstated: that mechanical swing definition, the swing the third is measured on, Lines are not used, the first leg is the direction of the first 15 days. The book calls Dow Theory partly judgment; its 1897-1956 record is not compared here.", common!()),
         &["E|\"Any price movement contrary in direction to the Primary Trend that lasts for at least 3 weeks and retraces at least one third of the preceding net move\" (pdf p.61); closing prices only, both averages must confirm (pdf p.59-71)"]),
     ("dowch_broad", "Broadening Top: short the 40% rally after the break under point 4", "Short",
-        concat!("Five alternating swings by the three-days-away rule: tops 1, 3, 5 each higher, bottom 4 under bottom 2. Armed by a close 3% under point 4; short when a rally takes back 40% of the fall from point 5; stop above point 5. 4 unstated or mechanical: the swing rule, no spacing test, the breakout low is the lowest low until the rally, and the cover: the pattern's height below point 4 (the book only compares its measure with a Head-and-Shoulders).", common!()),
+        concat!("Five alternating swings by the three-days-away rule: tops 1, 3, 5 each higher, bottom 4 under bottom 2. Armed by a close 3% under point 4; short when a rally takes back 40% of the fall from point 5; stop 5% above point 5. 4 unstated or mechanical: the swing rule, no spacing test, the breakout low is the lowest low until the rally, and the cover: the pattern's height below point 4 (the book only compares its measure with a Head-and-Shoulders).", common!()),
         &["E|\"After downside penetration and close below the fourth point of Reversal in the pattern, you are justified in selling short on a rally of about 40% of the distance covered from the extreme top\" (pdf p.529)",
           "X|\"The stop, of course, would be placed at the proper distance above the fifth Reversal\" (pdf p.529)"]),
     ("dowch_hs", "Head-and-Shoulders top and bottom: neckline break, entry on the throwback", "Long/Short",
-        concat!("Found by a fixed swing rule (three days away, p.487); the book draws it by eye. 2 unstated: that swing rule, and 'decidedly less' volume = the right shoulder's extreme day below both the left shoulder's and the head's; an upside break needs volume above the average of the 20 days before. Stop 5% beyond the right shoulder (median column of the p.483 table). The smaller objective from the advance before the pattern is not coded.", common!()),
+        concat!("Found by a fixed swing rule (three days away, p.487); the book draws it by eye. 2 unstated: that swing rule, and 'decidedly less' volume = the right shoulder's extreme day below both the left shoulder's and the head's; an upside break needs volume above the average of the 20 days before. Stop 5% beyond the right shoulder (median column of the p.483 table). The smaller objective from the advance before the pattern is not coded. A pattern is dropped on a close beyond the head; a waiting entry is cancelled when the objective is reached or a newer pattern completes. Not coded: lighter volume on the 40% reaction (p.477) and the line through head and right shoulder as a further entry level (pp.476-477).", common!()),
         &["E|\"a close below that line by an amount approximately equivalent to 3% of the stock's market price\" (pdf p.105); short on a recovery of 40% or a Pullback to the neckline, whichever first (pdf p.522-523)",
           "X|\"Measure the number of points down vertically from the Top of the head to the neckline ... Then measure the same distance down from the neckline at the point where prices finally penetrated it\" (pdf p.112)"]),
     ("dowch_symtri", "Symmetrical Triangle: breakout before three quarters to the apex, entry on the throwback", "Long/Short",
-        concat!("Found by a fixed swing rule; the book draws it by eye. 3 unstated: the swing rule, lines through the last two Tops and two Bottoms redrawn at each new swing (falling Tops and rising Bottoms = more than 3% apart), upside volume above the 20-day average. The book's Major Trend condition on the entry is not coded (no mechanical definition). Stop 5% beyond the last swing.", common!()),
+        concat!("Found by a fixed swing rule; the book draws it by eye. 3 unstated: the swing rule, lines through the last two Tops and two Bottoms redrawn at each new swing (falling Tops and rising Bottoms = more than 3% apart), upside volume above the 20-day average. The book's Major Trend condition on the entry is not coded (no mechanical definition). Stop 5% beyond the last swing. A pattern is dropped on a close beyond its stop level; a waiting entry is cancelled when the objective is reached or a newer pattern completes.", common!()),
         &["E|close 3% outside the Triangle, upside only on increased volume, not past three quarters of the way to the apex (pdf p.149); enter on a return to the border or a 40% correction (pdf p.527-528)",
           "X|Objective: a line from the first Reversal point parallel to the opposite side (pdf p.167)"]),
     ("dowch_rtri", "Ascending and Descending Triangles: break of the flat side, entry on the throwback", "Long/Short",
-        concat!("Found by a fixed swing rule; the book draws it by eye. 4 unstated: the swing rule, flat = the two extremes within 3% of each other, the sloping line through the last two swings of the other side, upside volume above the 20-day average. Stop 5% beyond the last swing.", common!()),
+        concat!("Found by a fixed swing rule; the book draws it by eye. 4 unstated: the swing rule, flat = the two extremes within 3% of each other, the sloping line through the last two swings of the other side, upside volume above the 20-day average. Stop 5% beyond the last swing. A pattern is dropped on a close beyond its stop level; a waiting entry is cancelled when the objective is reached or a newer pattern completes.", common!()),
         &["E|long on a close 3% above the flat top of rising Bottoms (with volume), short on a close 3% below the flat bottom of falling Tops; enter on a return to the border or a 40% correction (pdf p.149, p.527-529)",
           "X|Objective: a line from the first Reversal point parallel to the sloping side (pdf p.167)"]),
     ("dowch_rect", "Rectangle: break of a flat range, entry on the throwback", "Long/Short",
-        concat!("Found by a fixed swing rule; the book draws it by eye. 3 unstated: the swing rule, equal Tops and Bottoms = within 3%, upside volume above the 20-day average. Stop 5% beyond the last swing.", common!()),
+        concat!("Found by a fixed swing rule; the book draws it by eye. 3 unstated: the swing rule, equal Tops and Bottoms = within 3%, upside volume above the 20-day average. Stop 5% beyond the last swing. A pattern is dropped on a close beyond its stop level; a waiting entry is cancelled when the objective is reached or a newer pattern completes.", common!()),
         &["E|four Reversals, then a close 3% outside (pdf p.176-179, p.529); enter on a return to the border or a 40% correction (pdf p.533)",
           "X|Objective: the width of the Rectangle beyond the side that broke (pdf p.179)"]),
     ("dowch_triple", "Triple Top and Bottom: break of the outer valley, entry on the throwback", "Long/Short",
-        concat!("Found by a fixed swing rule; the book draws it by eye. 4 unstated: the swing rule, 'well apart' = 15 days between the outer extremes, minimum valley depth 15% (as for Double Tops), the third extreme on less volume than the first. No objective; stop 5% beyond the third extreme.", common!()),
+        concat!("Found by a fixed swing rule; the book draws it by eye. 4 unstated: the swing rule, 'well apart' = 15 days between the outer extremes, minimum valley depth 15% (as for Double Tops), the third extreme on less volume than the first. No objective; stop 5% beyond the third extreme. A pattern is dropped on a close beyond its stop level; a waiting entry is cancelled when the objective is reached or a newer pattern completes. The break also needs volume above the 20-day average when it is upward.", common!()),
         &["E|three Tops within 3%, confirmed by a decline through the lower valley floor (pdf p.193); mirrored for Bottoms; enter on a 40% throwback or return to the line, as for Head-and-Shoulders",
           "X|stop beyond the third Top or Bottom (p.483 table)"]),
     ("dowch_rabroad", "Right-Angled Broadening: break of the flat side, entry on the throwback", "Long/Short",
-        concat!("Found by a fixed swing rule; the book draws it by eye. 3 unstated: the swing rule, flat = the two extremes within 3% (the other side more than 3% further), at least 15 days long. No objective; stop 5% beyond the last swing. Upside volume above the 20-day average.", common!()),
+        concat!("Found by a fixed swing rule; the book draws it by eye. 3 unstated: the swing rule, flat = the two extremes within 3% (the other side more than 3% further), at least 15 days long. No objective; stop 5% beyond the last swing. Upside volume above the 20-day average. A pattern is dropped on a close beyond its stop level; a waiting entry is cancelled when the objective is reached or a newer pattern completes.", common!()),
         &["E|long on a close 3% above a flat top with lower Bottoms (with volume), short on a close 3% below a flat bottom with higher Tops (pdf p.206-207); enter on a throwback",
           "X|stop beyond the last swing (p.483 table)"]),
     ("dowch_wedge", "Wedge: break against the slope late in the pattern, entry on the throwback", "Long/Short",
-        concat!("Found by a fixed swing rule; the book draws it by eye. 4 unstated: the swing rule, each line through two swings, both lines sloping one way and converging (no minimum), upside volume above the 20-day average. The Major Trend is not judged. Stop 5% beyond the last swing.", common!()),
+        concat!("Found by a fixed swing rule; the book draws it by eye. 4 unstated: the swing rule, each line through two swings, both lines sloping one way and converging (no minimum), upside volume above the 20-day average. The Major Trend is not judged. Stop 5% beyond the last swing. A pattern is dropped on a close beyond its stop level; a waiting entry is cancelled when the objective is reached or a newer pattern completes.", common!()),
         &["E|more than 3 weeks long, break at least two thirds of the way to the apex (pdf p.211): short below a rising Wedge, long above a falling one; enter on a throwback",
           "X|Objective: all the ground gained within the Wedge is retraced (pdf p.211)"]),
     ("dowch_flag", "Flag and Pennant: a short sloping pause after a steep move, bought on the breakout", "Long/Short",
@@ -94,7 +94,7 @@ const MORE: &[More] = &[
         &["E|after a rapid advance or decline, 5 days to 3 weeks of pause (pdf p.236-239); longer than 3 weeks is open to question (pdf p.539)",
           "X|Half-mast: the same distance as the move before, measured from the breakout (pdf p.241-242); stop beyond the pause (p.539)"]),
     ("dowch_support", "Buy the reaction to Support after a breakout, sell on the volume climax", "Long",
-        concat!("Found by a fixed swing rule. 4 unstated: the swing rule (the Peak that becomes Support), reaction = the low touching the old Peak, climax = a new high on twice the 20-day average volume, a very substantial decline = 20% from the high (restarts the count). Stop 5% below Support. The Major Trend is not judged.", common!()),
+        concat!("Found by a fixed swing rule. 4 unstated: the swing rule (the Peak that becomes Support), reaction = the low touching the old Peak, climax = a new high on twice the 20-day average volume, a very substantial decline = 20% from the high (restarts the count). Stop 5% below Support. The Major Trend is not judged. The waiting buy at the old Peak does not expire; only a 20% fall clears it.", common!()),
         &["E|buy on the reaction to Support after the first breakout and after the next advance, not a third time (pdf p.508)",
           "X|sell on the climax after a new Top (pdf p.508); stop below Support (p.483 table)"]),
     ("dowch_madip", "Buy the dip to a rising average; sell the rally to a falling one", "Long/Short",
@@ -121,23 +121,6 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dowch_keyrev" => return Some(vec![p("look", "Days for a new high or low", 20., 2., 250., 1.)]),
         "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_hs" | "dowch_symtri" | "dowch_rtri" | "dowch_rect" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" | "dowch_flag" | "dowch_support" | "dowch_madip" => return Some(vec![]),
         "dowch_basing" => return Some(vec![p("stop", "Stop distance from the Basing Point, per cent (Figure 210 example 6)", 6., 1., 25., 0.5)]),
-        "dowch_rabroad" if w[3].1 - w[0].1 >= 15 => {
-            if flat_top && bots[1].1 < bots[0].1 * 0.97 { out.push(Setup { d: 1., line: level(hi), from: last_bot, ..ANY }); }
-            if flat_bot && tops[1].1 > tops[0].1 * 1.03 { out.push(Setup { d: -1., line: level(lo), from: last_top, ..ANY }); }
-        }
-        "dowch_wedge" => {
-            let (up, dn) = (through(tops[0], tops[1]), through(bots[0], bots[1]));
-            let rising = up.1 > 0. && dn.1 > up.1;
-            if rising || (dn.1 < 0. && up.1 < dn.1) {
-                let base = w[0].1 as f64;
-                let apex = (dn.0 - up.0) / (up.1 - dn.1);
-                let since = base + 2. / 3. * (apex - base);
-                if apex > w[3].1 as f64 && w[3].1 - w[0].1 >= 15 {
-                    let (d, line, from, start) = if rising { (-1., dn, last_top, bots[0].1) } else { (1., up, last_bot, tops[0].1) };
-                    out.push(Setup { d, line, from, goal: (start, 0.), since, until: apex, ..ANY });
-                }
-            }
-        }
         _ => {}
     }
     if id != ID { return None; }
@@ -388,8 +371,8 @@ fn secondary_breaks(c: &[f64]) -> Vec<i8> {
 /// A pattern waiting for its breakout: side, breakout line (a + b*bar), origin of the throwback and of the stop,
 /// objective (a line, or `height` beyond the line at the breakout), first and last bar a breakout counts, close margin.
 #[derive(Clone, Copy)]
-struct Setup { d: f64, line: (f64, f64), from: f64, goal: (f64, f64), height: f64, since: f64, until: f64, margin: f64 }
-const ANY: Setup = Setup { d: 0., line: (0., 0.), from: 0., goal: (0., 0.), height: 0., since: 0., until: f64::INFINITY, margin: 0.03 };
+struct Setup { d: f64, line: (f64, f64), from: f64, goal: (f64, f64), height: f64, since: f64, until: f64, margin: f64, void: f64 }
+const ANY: Setup = Setup { d: 0., line: (0., 0.), from: 0., goal: (0., 0.), height: 0., since: 0., until: f64::INFINITY, margin: 0.03, void: 0. };
 
 /// Setups completed by the latest swings `s` (oldest first).
 fn setups(id: &str, x: &Ctx, s: &[(usize, usize, bool)]) -> Vec<Setup> {
@@ -407,7 +390,7 @@ fn setups(id: &str, x: &Ctx, s: &[(usize, usize, bool)]) -> Vec<Setup> {
         if -d * (p[2] - p[0]) > 0. && -d * (p[2] - p[4]) > 0. && vol(w[4].1) < vol(w[0].1) && vol(w[4].1) < vol(w[2].1) {
             let neck = through((w[1].1, p[1]), (w[3].1, p[3]));
             let height = (p[2] - (neck.0 + neck.1 * w[2].1 as f64)).abs();
-            out.push(Setup { d, line: neck, from: p[4], height, ..ANY });
+            out.push(Setup { d, line: neck, from: p[4], height, void: p[2], ..ANY });
         }
         return out;
     }
@@ -458,6 +441,23 @@ fn setups(id: &str, x: &Ctx, s: &[(usize, usize, bool)]) -> Vec<Setup> {
                 out.push(Setup { d: -1., line: level(lo), from: last_top, goal: (bots[0].1 - up.1 * bots[0].0 as f64, up.1), ..ANY });
             }
         }
+        "dowch_rabroad" if w[3].1 - w[0].1 >= 15 => {
+            if flat_top && bots[1].1 < bots[0].1 * 0.97 { out.push(Setup { d: 1., line: level(hi), from: last_bot, ..ANY }); }
+            if flat_bot && tops[1].1 > tops[0].1 * 1.03 { out.push(Setup { d: -1., line: level(lo), from: last_top, ..ANY }); }
+        }
+        "dowch_wedge" => {
+            let (up, dn) = (through(tops[0], tops[1]), through(bots[0], bots[1]));
+            let rising = up.1 > 0. && dn.1 > up.1;
+            if rising || (dn.1 < 0. && up.1 < dn.1) {
+                let base = w[0].1 as f64;
+                let apex = (dn.0 - up.0) / (up.1 - dn.1);
+                let since = base + 2. / 3. * (apex - base);
+                if apex > w[3].1 as f64 && w[3].1 - w[0].1 >= 15 {
+                    let (d, line, from, start) = if rising { (-1., dn, last_top, bots[0].1) } else { (1., up, last_bot, tops[0].1) };
+                    out.push(Setup { d, line, from, goal: (start, 0.), since, until: apex, ..ANY });
+                }
+            }
+        }
         _ => {}
     }
     out
@@ -490,7 +490,13 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                 broke = None;
                 let px = if s.d > 0. { x.o[i].min(level) } else { x.o[i].max(level) };
                 // a throwback that runs through the whole pattern voids it
-                if pos.is_none() && i >= from && i < to && s.d * (px - s.from) > 0. { pos = Some((s, i, px)); }
+                if pos.is_none() && i >= from && i < to && s.d * (px - s.from) > 0. {
+                    let stop = s.from * (1. - s.d * 0.05);
+                    if s.d * ((if s.d > 0. { x.l[i] } else { x.h[i] }) - stop) <= 0. { out.push(mk(s.d, i, px, "limit", i, stop, "stop beyond the last swing", false, i)); }
+                    else { pos = Some((s, i, px)); }
+                }
+            } else if at(s.goal, i) > 0. && s.d * ((if s.d > 0. { x.h[i] } else { x.l[i] }) - at(s.goal, i)) >= 0. {
+                broke = None; // the objective is reached without us
             } else {
                 broke = Some((s, if s.d > 0. { far.max(x.h[i]) } else { far.min(x.l[i]) }));
             }
@@ -498,8 +504,10 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         while k < sw.len() && sw[k].0 == i {
             k += 1;
             let new = setups(id, x, &sw[..k]);
-            if !new.is_empty() { armed = new; }
+            if !new.is_empty() { armed = new; broke = None; }
         }
+        // a pattern is void on a close beyond its stop level (Head-and-Shoulders: beyond the head)
+        armed.retain(|s| s.d * (x.c[i] - if s.void > 0. { s.void } else { s.from * (1. - s.d * 0.05) }) > 0.);
         if broke.is_none() {
             let hit = armed.iter().copied().find(|s| {
                 let line = at(s.line, i);
@@ -575,7 +583,10 @@ fn support_trades(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
             if x.l[i] <= level {
                 armed = None;
                 let px = x.o[i].min(level);
-                if i >= from && i < to && px > level * 0.95 { pos = Some((i, px, level)); }
+                if i >= from && i < to && px > level * 0.95 {
+                    if x.l[i] <= level * 0.95 { out.push(mk(1., i, px, "limit", i, level * 0.95, "stop below Support", false, i)); }
+                    else { pos = Some((i, px, level)); }
+                }
             }
         }
         high = high.max(x.h[i]);
@@ -634,11 +645,16 @@ fn broadening(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         }
         if let Some((lo, five)) = broke {
             let level = lo + 0.4 * (five - lo);
-            if x.h[i] > five { broke = None; }
-            else if x.h[i] >= level {
+            if x.h[i] >= level {
                 broke = None;
                 let four_five = armed.map_or(0., |a| a.0);
-                if pos.is_none() && i >= from && i < to { pos = Some((i, x.o[i].max(level), five, four_five - (five - four_five))); }
+                if pos.is_none() && i >= from && i < to {
+                    let (px, stop) = (x.o[i].max(level), five * 1.05);
+                    if px < stop {
+                        if x.h[i] >= stop { out.push(mk(-1., i, px, "limit", i, stop, "stop above point 5", false, i)); }
+                        else { pos = Some((i, px, stop, four_five - (five - four_five))); }
+                    }
+                }
                 armed = None;
             } else { broke = Some((lo.min(x.l[i]), five)); }
         }
