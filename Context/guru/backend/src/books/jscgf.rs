@@ -92,7 +92,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"A reaction is defined when the net position is long and the market closes below the prior 10-day low. Once a reaction is defined, an additional long position is initiated on any subsequent 10-day high\" if it is above the last long entry and the position is under three units (short mirrored) p.253",
             "X|\"Liquidate all pyramid positions whenever ... An opposite trend-following signal is received. The market closes above (below) the high (low) price since the most recently defined reaction that was followed by a pyramid sell (buy).\" p.253; the base unit reverses on the opposite breakout",
             "F|Base system: breakout with N = 40 (Figure 16.12, gold, p.253), signals and 10-day highs/lows on closes [Book silent: declared reading]",
-            "F|[Unstated choices, count 3] (1) base length 40 taken from the figure; (2) one pyramid unit per reaction; (3) the stop level is the lowest low (highest high) from the reaction to the added unit",
+            "F|[Unstated choices, count 3] (1) base length 40 taken from the figure; (2) one pyramid unit per reaction; (3) the stop level is the lowest low (highest high) from the reaction to the added unit; all open pyramid units share the newest level (p.253)",
             "F|Option p.add = 1 (p.251): add when the close crosses the moving average (p.n, 35 as in Figure 16.1) against a still-rising (falling) average; only while the last unit shows a profit (p.182). These units leave on the opposite breakout [no own stop is printed, so p.182's stop condition is not applied]",
         ]),
         c("jscgf_td", "TD trend-line reversal (3 closes beyond the line)", &[
@@ -395,7 +395,7 @@ fn pyramid(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
     let mut out: Vec<Trade> = vec![];
     let mut dir = 0.0f64;
     let mut legs: Vec<Leg> = vec![];
-    // per unit: its exit once taken, and its own stop level (pyramid units of add = 0)
+    // per unit: its exit once taken, and its stop level (pyramid units of add = 0)
     let mut units: Vec<(Option<(usize, f64)>, f64)> = vec![];
     let mut reaction: Option<usize> = None;
     let finish = |dir: f64, legs: &mut Vec<Leg>, units: &mut Vec<(Option<(usize, f64)>, f64)>, i: usize, open: bool| {
@@ -426,7 +426,11 @@ fn pyramid(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
             let ten = if dir > 0.0 { c > max(&x.h[i - 10..i]) } else { c < min(&x.l[i - 10..i]) };
             if ten && dir * (c - last) > 0.0 && held < 3 { add = Some(if dir > 0.0 { min(&x.l[r..=i]) } else { max(&x.h[r..=i]) }); }
         }
-        if let Some(level) = add { if held < 3 { legs.push(Leg { i, px: c, w: 1.0 }); units.push((None, level)); reaction = None; } }
+        if let Some(level) = add { if held < 3 {
+            // p.253: all open pyramid units share the newest stop; the base unit (index 0) has none
+            for u in units.iter_mut().skip(1) { if u.0.is_none() { u.1 = level; } }
+            legs.push(Leg { i, px: c, w: 1.0 }); units.push((None, level)); reaction = None;
+        } }
         if if dir > 0.0 { c < min(&x.l[i - 10..i]) } else { c > max(&x.h[i - 10..i]) } { reaction = Some(i); }
     }
     if dir != 0.0 { out.push(finish(dir, &mut legs, &mut units, to, true)); }
@@ -745,6 +749,24 @@ mod tests {
         let t = run("jscgf_pyr", &x, 0, r.len() - 1, &p).unwrap();
         assert_eq!((t.len(), t[0].legs.len()), (1, 2));
         assert_eq!(t[0].exits, vec![(33, 99.8), (33, 99.8)]); // the base unit is still open, marked at the last close
+    }
+    #[test]
+    fn pyramid_units_share_the_newest_stop() {
+        let p: Params = [("n".to_string(), 20.0)].into_iter().collect();
+        let mut r: Vec<Row> = (0..20).map(|_| bar(100., 101., 99., 100.)).collect();
+        r.push(bar(100., 103., 100., 102.)); // 20: base long at 102
+        for _ in 0..10 { r.push(bar(102., 103., 101., 102.)); }
+        r.push(bar(102., 102., 100., 100.5)); // 31: reaction
+        r.push(bar(101., 105., 101., 104.)); // 32: unit 1 added, stop 100
+        for _ in 0..10 { r.push(bar(104., 104.5, 103., 104.)); }
+        r.push(bar(104., 104., 101., 102.)); // 43: second reaction
+        r.push(bar(102., 106., 102., 106.)); // 44: unit 2 added, stop 101 for both
+        r.push(bar(106., 106., 100.5, 100.8)); // 45: close below 101 -> both pyramid units out
+        r.push(bar(101., 103., 100.8, 103.));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jscgf_pyr", &x, 0, r.len() - 1, &p).unwrap();
+        assert_eq!((t.len(), t[0].legs.len()), (1, 3));
+        assert_eq!(t[0].exits, vec![(46, 103.), (45, 100.8), (45, 100.8)]);
     }
     #[test]
     fn run_day_definition() {
