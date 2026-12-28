@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel", "mptae_kst_12m", "mptae_kst_trend", "mptae_kst_dip"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -76,6 +76,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Select a security when its long-term relative KST is below zero and starting to cross above its 26-week EMA (p.416)",
             "X|[Our choice] sell when it crosses back below the 26-week EMA"],
           "[R4 #1058, 2 choices] benchmark = S&P 500 (relative line = close / S&P close); exit on the cross back below. Weekly closes; long only. US instruments only (no S&P series on other markets); needs about 170 weeks before the first signal.") },
+        d("mptae_kst_12m", "Bear market only when KST and price are both below their averages", "Ch.33 · World equities (p.711)",
+          &["F|Monthly long-term KST: ROC/SMA 9/6, 12/6, 18/6, 24/9, weights 1-4 (Table 15.2)",
+            "X|Bearish when the KST is below its 9-month MA and the price is below its 12-month MA (p.711): sell",
+            "E|[Our choice] buy when that state ends"],
+          "[R4 #1058, 2 choices] re-entry as soon as either line is recovered; instrument (the book: MSCI World). Month-end closes; long or cash (p.short = 1 reverses). Needs about 33 months."),
+        d("mptae_kst_trend", "Trade only with a rising KST and price above its 12-month average", "Ch.34 · The best signals go with the trend (p.724)",
+          &["E|\"When the KST is rising and the price is above its 12-month MA, a bull market environment is indicated\": buy. When the KST has peaked and the price is below it, only the short side",
+            "X|Liquidate at a negative crossover of the price and its 12-month MA"],
+          "[R4 #1058, 3 choices] rising / peaked = this month's KST above / below last month's; the printed MACD 18/20/9 substitute is not coded; long only by default (p.short = 1 adds shorts, covered on the price back above the average). Month-end closes; monthly long-term KST 9/6, 12/6, 18/6, 24/9."),
+        d("mptae_kst_dip", "Short-term KST upturn at or below zero in a long-term uptrend", "Ch.32 · Short-term analysis (p.690-692)",
+          &["F|Daily long-term KST = the monthly formula times 21 sessions (p.690); short-term KST: ROC/SMA 10/10, 15/10, 20/10, 30/15 (Table 15.2)",
+            "E|With the long-term KST above its MA, buy a short-term KST upturn that develops at or below zero (p.690-691)",
+            "X|[Our choice] sell when the long-term KST falls below its MA"],
+          "[R4 #1058, 3 choices] long-term signal line = 189 sessions (9 months); upturn = the first higher day; exit on the long-term cross. Long only; needs about 850 sessions."),
         d("mptae_roc_ma", "Rate of change crossing its moving average", "Ch.8 · Rate of Change (p.288)",
           &["E|Buy when the rate of change crosses above its moving average (p.288)", "X|Sell when it crosses below"],
           "[R4 #1058, 3 choices] 12-session ROC, 10-session simple average (p.roc, p.ma); the book's short-against-long average of ROC is the other printed form, not coded. Daily closes; long or cash (p.short = 1 reverses)."),
@@ -141,6 +155,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_three_methods" => ("mptae_candle", "Pring TA Explained candlesticks", "Three methods"),
         "mptae_tasuki" => ("mptae_candle", "Pring TA Explained candlesticks", "Tasuki gap"),
         "mptae_kst_rel" => ("mptae_mom", "Pring TA Explained momentum", "Relative KST buy below zero"),
+        "mptae_kst_12m" => ("mptae_mom", "Pring TA Explained momentum", "KST + 12-month MA out state"),
+        "mptae_kst_trend" => ("mptae_mom", "Pring TA Explained momentum", "KST + 12-month MA trend filter"),
+        "mptae_kst_dip" => ("mptae_mom", "Pring TA Explained momentum", "Short KST upturn in long uptrend"),
         "mptae_coppock" => ("mptae_mom", "Pring TA Explained momentum", "Coppock buy, standard exits"),
         _ if id.starts_with("mptae_") => ("mptae_nt", "Pring TA Explained (not testable)", "-"),
         _ => return None,
@@ -170,6 +187,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_three_methods" => vec![p("long", "Strong body, times the 10-session average body", 1., 0.5, 3., 0.1), p("small", "Small body, at most this share of the first body", 0.5, 0.1, 1., 0.1), short],
         "mptae_tasuki" => vec![p("body", "Gap line body, at most times the 10-session average body", 1., 0.5, 3., 0.1), p("trend", "Sessions of the prior move", 10., 2., 60., 1.), short],
         "mptae_kst_rel" => vec![p("ema", "Signal EMA of the KST, weeks", 26., 5., 60., 1.)],
+        "mptae_kst_12m" => vec![p("ma", "Price average, months", 12., 3., 24., 1.), short],
+        "mptae_kst_trend" => vec![p("ma", "Price average, months", 12., 3., 24., 1.), short],
+        "mptae_kst_dip" => vec![p("sig", "Long-term KST signal line, sessions", 189., 50., 300., 1.)],
         "mptae_coppock" => vec![p("exit", "Exit: 0 = after hold bars, 1 = 2 x ATR(5) trail, 2 = first up close [0-2 not from the book]; 3 = Middleton: hold N months (S&C V.12:11, 1994)", 0., 0., 3., 1.),
                                 p("hold", "[Not from the book] bars held (3 / 5 / 10)", 10., 3., 10., 1.),
                                 p("months", "Exit 3: months held (Middleton 'about two years' = 24; he also measured 6 / 12 / 18)", 24., 1., 36., 1.),
@@ -311,6 +331,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (up, down) = kst_rel(&wk, &rel, u("ema"));
             one_at_a_time(x, from, to, 1., |i| up[i].then_some(0.), |i, _| down[i], "relative KST crossed below its EMA")
         }
+        "mptae_kst_12m" | "mptae_kst_trend" => {
+            let k = on_ends(&mo, c, |v| kst(v, &MONTHLY));
+            let ks = on_ends(&mo, &k, |v| sma(v, 9));
+            let m = on_ends(&mo, c, |v| sma(v, u("ma")));
+            if id == "mptae_kst_12m" {
+                let st: Vec<Option<i8>> = (0..n).map(|i| if i == 0 { Some(-1) } else if ks[i].is_finite() && m[i].is_finite() { Some(if k[i] < ks[i] && c[i] < m[i] { -1 } else { 1 }) } else { None }).collect();
+                states(x, from, to, &st, long_only, ["KST or price recovered its average", "KST and price below their averages"])
+            } else {
+                let before = on_ends(&mo, &k, |v| (0..v.len()).map(|i| if i > 0 { v[i - 1] } else { f64::NAN }).collect());
+                patterns(x, from, to, |i| {
+                    if k[i] > before[i] && c[i] > m[i] { Some((1., 0.)) } else if !long_only && k[i] < before[i] && c[i] < m[i] { Some((-1., 0.)) } else { None }
+                }, |i, d, _| d * (c[i] - m[i]) < 0., "price crossed its 12-month average")
+            }
+        }
+        "mptae_kst_dip" => {
+            let long = kst(c, &MONTHLY.map(|(r, s)| (21 * r, 21 * s)));
+            let sig = sma(&long, u("sig"));
+            let short = kst(c, &[(10, 10), (15, 10), (20, 10), (30, 15)]);
+            one_at_a_time(x, from, to, 1., |i| (i > 1 && long[i] > sig[i] && short[i] <= 0. && short[i] > short[i - 1] && short[i - 1] <= short[i - 2]).then_some(0.),
+                |i, _| long[i] < sig[i], "long-term KST below its average")
+        }
         "mptae_vol_break" => vol_break(x, from, to, u("ma"), g("mult")),
         "mptae_vol_record" => vol_record(x, from, to, u("look"), u("near")),
         "mptae_coppock" => coppock(x, from, to, &mo, g("exit").round() as i64, u("hold"), u("months"), g("avg") >= 0.5),
@@ -413,6 +454,19 @@ fn one_at_a_time(x: &Ctx, from: usize, to: usize, dir: f64, entry: impl Fn(usize
         } else if let Some(level) = entry(i) { keep = level; cur = Some(open(dir, i, x.c[i])); }
     }
     if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+
+/// Monthly long-term KST (ROC months, SMA months), Table 15.2.
+const MONTHLY: [(usize, usize); 4] = [(9, 6), (12, 6), (18, 6), (24, 9)];
+
+/// Four smoothed rates of change weighted 1-4.
+fn kst(v: &[f64], parts: &[(usize, usize); 4]) -> Vec<f64> {
+    let mut out = vec![0.; v.len()];
+    for (w, &(r, s)) in parts.iter().enumerate() {
+        let roc: Vec<f64> = (0..v.len()).map(|i| if i >= r { 100. * (v[i] / v[i - r] - 1.) } else { f64::NAN }).collect();
+        for (o, x) in out.iter_mut().zip(sma(&roc, s)) { *o += (w + 1) as f64 * x; }
+    }
     out
 }
 
