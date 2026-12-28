@@ -8,9 +8,11 @@ pub const BOOK: &str = "svtv2";
 const ID_2B: &str = "svtv2_2b_stop";
 const ID_4D: &str = "svtv2_four_day";
 const ID_4C: &str = "svtv2_four_day_corollary";
+const ID_LB: &str = "svtv2_line_breakout";
+const NOTE_LB: &str = "Four counted choices (R4 #1136): (1) the line is the range of the last 20 days (parameter; the book: any of the three trends) (2) and is at most 5 percent high (the book gives no size) (3) heavy volume is more than 1.5 times the range days' average (skipped where there is no volume, as printed, pdf p.79) (4) the profit exit is the opposite breakout (none is printed; the stop is). The day's volume is known at its close, so 'buy the market' fills at the next open; no trade if that open is already back through the line.";
 const NOTE_4: &str = "Three counted choices (R4 #1136): (1) an 'intermediate move' is a move of at least 10 percent (the book gives no size; it calls the intermediate trend weeks to months, pdf p.54) (2) measured over the last 63 days (parameter) (3) the profit exit is the opposite signal of the same rule (none is printed; the stop is). The signal is known at a close and fills at the next open. Long and short.";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && (def.id == ID_2B || def.id == ID_4D || def.id == ID_4C),
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && (def.id == ID_2B || def.id == ID_4D || def.id == ID_4C || def.id == ID_LB),
     label: "The book shows these rules on index and futures charts (p.78, 160-162); here they run on daily bars of actual indices, ETFs and stocks (US and NSE), long and short as printed (R4 #340).",
     basis: "Victor Sperandeo, Trader Vic II pp.76-78, 160-162 (R4 #1136); independent check authors/needs-data-1224/k1-973/svtv2b_cmp.py.",
 };
@@ -30,11 +32,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"the ideal way to capitalize on a 2B is to sell on a stop when prices break below the previous high\" (pdf p.77); the short-term 2B drops back within 1-2 days (pdf p.76); the mirror buys on a stop above the previous low",
             "X|\"After selling, you then put in a buy stop at the 2B high\" (pdf p.77); the worked NASDAQ example sells at 640 with the buy stop at 644 (pdf p.78)"],
           NOTE_2B),
-        d("svtv2_line_breakout", "Trading a market that draws a line", g10,
-          NotTestable("the trading range ('line') and 'heavy volume' are judged on the chart; stop only, no profit exit"),
-          &["E|\"Draw horizontal lines corresponding to the highest and lowest points of the trading range\" (p. 151)",
-            "E|\"If the market breaks out above the top horizontal line on heavy volume, buy the market with a sell stop at the point of the breakout\" (p. 151)"],
-          "Not coded."),
+        d(ID_LB, "Trading a market that draws a line", g10, Live,
+          &["F|\"Draw horizontal lines corresponding to the highest and lowest points of the trading range\" (p. 151) [choices 1-2: the last 20 days, at most 5 percent high]",
+            "E|\"If the market breaks out above the top horizontal line on heavy volume, buy the market with a sell stop at the point of the breakout\"; below the bottom line, sell with a buy stop (p. 151) [choice 3: heavy volume = 1.5 times the range average]; next open",
+            "X|[choice 4] Exit at the next open after the opposite breakout"],
+          NOTE_LB),
         d(ID_4D, "Four-day rule", g10, Live,
           &["E|\"When the market has a reversal, in the form of a 4-day up or down sequence from a high or a low, after an intermediate move has taken place, the odds of the trend having changed is very high\" (p. 160): four higher closes right after the low (lower closes after the high) [choices 1-2: the move is at least 10 percent within 63 days]; next open",
             "X|Stop at that low (high for a short): \"it should never trade below the low\" (p. 160)",
@@ -73,6 +75,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == ID_LB {
+        return Some(vec![p("len", "[choice] Days of the trading range", 20., 10., 63., 1.), p("height", "[choice] Range at most this high, percent", 5., 2., 15., 1.), p("vol", "[choice] Heavy volume: times the range average (0 off)", 1.5, 0., 3., 0.25)]);
+    }
     if id == ID_4D || id == ID_4C {
         return Some(vec![p("move", "[choice] Intermediate move, percent", 10., 5., 30., 1.), p("days", "[choice] Days the move is measured over", 63., 21., 252., 21.)]);
     }
@@ -84,7 +89,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id == ID_4D || id == ID_4C {
         if from > to || to >= x.r.len() { return None; }
         let q = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
-        return Some(four_day(x, id == ID_4C, q("move", 10.) / 100., q("days", 63.).round().max(2.) as usize, from, to));
+        return Some(with_stop(x, from, to, |i| four_signal(x, i, id == ID_4C, q("move", 10.) / 100., q("days", 63.).round().max(2.) as usize)));
+    }
+    if id == ID_LB {
+        if from > to || to >= x.r.len() { return None; }
+        let q = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+        return Some(with_stop(x, from, to, |i| line_signal(x, i, q("len", 20.).round().max(2.) as usize, q("height", 5.) / 100., q("vol", 1.5))));
     }
     if id != ID_2B || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.) as usize;
@@ -158,7 +168,21 @@ fn four_signal(x: &Ctx, i: usize, corollary: bool, mv: f64, n: usize) -> Option<
     None
 }
 
-fn four_day(x: &Ctx, corollary: bool, mv: f64, n: usize, from: usize, to: usize) -> Vec<Trade> {
+/// A breakout on bar i from the range of the n bars before it: side and the line broken (the stop).
+fn line_signal(x: &Ctx, i: usize, n: usize, height: f64, vol: f64) -> Option<(f64, f64)> {
+    if i < n { return None; }
+    let top = x.h[i - n..i].iter().cloned().fold(f64::MIN, f64::max);
+    let bot = x.l[i - n..i].iter().cloned().fold(f64::MAX, f64::min);
+    let (up, down) = (x.h[i] > top, x.l[i] < bot);
+    if up == down || (top - bot) / bot > height { return None; }
+    let v = |j: usize| x.r[j].volume.unwrap_or(0.);
+    let avg = (i - n..i).map(v).sum::<f64>() / n as f64;
+    if vol > 0. && avg > 0. && v(i) > 0. && v(i) <= vol * avg { return None; }
+    Some(if up { (1., top) } else { (-1., bot) })
+}
+
+/// Enter at the open after a signal with its stop; leave on the stop or at the open after the opposite signal.
+fn with_stop(x: &Ctx, from: usize, to: usize, signal: impl Fn(usize) -> Option<(f64, f64)>) -> Vec<Trade> {
     use crate::connors::Leg;
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out = Vec::new();
@@ -185,7 +209,7 @@ fn four_day(x: &Ctx, corollary: bool, mv: f64, n: usize, from: usize, to: usize)
                 }
             }
         }
-        sig = four_signal(x, i, corollary, mv, n);
+        sig = signal(i);
     }
     if let Some((mut t, _)) = cur { (t.exit_i, t.exit_px, t.signal_i, t.open, t.reason) = (to, c[to], to, true, "open".into()); out.push(t); }
     out
