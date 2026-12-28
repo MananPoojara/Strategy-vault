@@ -229,7 +229,7 @@ fn plan(id: &str, x: &Ctx, ind: &Ind, s: usize, dir: f64, k: f64, tick: f64, ms:
         }
         "jchr1_slingshots" => new_extreme(true).then(|| Plan { stop: Stop::Off(2. * k), arm: Some(far(s, s) - dir * t), gap_only: ms, days: 2, ..base }),
         "jchr1_whoops" => (!up && c[s] < ind.s10[s] && c[s] < ind.s50[s] && (ms || c[s] < o[s]) && o.get(s + 1).is_some_and(|&v| v >= c[s] + 0.25 * k))
-            .then(|| Plan { level: c[s] - t, again: !ms, trail: (!ms).then_some([(k, -t), (f64::INFINITY, 0.)]), ..base }),
+            .then(|| Plan { level: c[s] - t, again: !ms, trail: (!ms).then_some([(k, t), (f64::INFINITY, 0.)]), ..base }),
         "jchr1_lizard" => { // the printed Lizard setup, for the confluence count
             let (po, pc) = ((o[s] - l[s]) / rng(s), at(s));
             let ok = if up { po >= 0.75 && pc >= 0.75 && l[s] <= lo(s - 9, s) } else { po <= 0.25 && pc <= 0.25 && h[s] >= hi(s - 9, s) };
@@ -266,9 +266,9 @@ fn plan2(id: &str, x: &Ctx, ind: &Ind, s: usize, dir: f64, k: f64, t: f64, base:
         }
         "jchr2_jack_in_the_box" => (new_n(s - 1, 60, up) && widest(s - 1, 10) && inside(s, s - 1)).then(|| Plan { level: ext(s - 1, s - 1) + dir * t, ..base }),
         "jchr2_v_thrust" => {
-            // the 60-day high 4 to 7 sessions ago leaves 3 to 6 sell-off days before yesterday (= s); "sharp" = 5% off the high
+            // the 60-day high 5 to 7 sessions ago leaves 3 to 5 sell-off days before yesterday (= s), the most that fits "within the past seven sessions"; "sharp" = 5% off the high
             if !up || h[s] <= h[s - 1] { return None; }
-            (s - 6..=s - 3).any(|d| new_n(d, 60, true) && (lo(d + 1, s - 1) <= h[d] * 0.95) && hi(d + 1, s) < h[d]).then_some(base)
+            (s - 6..=s - 4).any(|d| new_n(d, 60, true) && (lo(d + 1, s - 1) <= h[d] * 0.95) && hi(d + 1, s) < h[d]).then_some(base)
         }
         "jchr2_erds" => (!up && new_n(s - 1, 60, true) && third(s - 1) && c[s] < o[s] && third(s)).then_some(base),
         "jchr2_boomerangs" => {
