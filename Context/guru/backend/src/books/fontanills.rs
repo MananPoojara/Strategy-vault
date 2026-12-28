@@ -9,7 +9,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::books::mpts::sma;
 
-pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */];
+pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_sector_roc14" /* lane K4, R4 #1056 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, " [Declared conventions, not from the book] A run starts flat; history before the window builds the indicators; an open trade is marked at the window's last close; one unit, no commissions. Index, ETF and stock runs (US and India) are a declared application where the book used another market; cash-index shorts are hypothetical.") }; }
@@ -86,6 +86,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
         held("fgitsm_elliott", "ProfitSource Elliott-wave trades", "Seminar manual", "fgitsm", NotTestable("depends on proprietary Elliott-wave counts"), &["E|Proprietary"]),
         held("fg_options", "Option strategies (straddles, spreads, covered calls ...)", "Options Course, Trading Options For Dummies, seminar manuals", "fgtofd",
             NotTestable("rules not fully defined: the positions (calls, puts, spreads, straddles, covered calls) are chosen to a market view; entry and exit rules are not specified (The Index Trading Course Ch.4-7 and 13, p.47-132 and 287-308; the For Dummies trading guide; The Stock Market Course Ch.5 p.117-157); real SPY/QQQ/IWM and NIFTY chains are now held, but there is no rule to run"), &["E|Option positions"]),
+        // ---- R4 #1056 (lane K4). NOT COMPILED. PDF pages.
+        live("fgtofd_roc34", "ROC momentum: 34-day entry, 21-day exit, 15% stop", "Ch.7 · System testing", "fgtofd", "Long", false,
+            &["E|\"ROC: 34, SMA: 13\" for entry, and \"the 21-day ROC to be higher than its 13-day SMA\" (p.138): the 34-day ROC crosses above its 13-day average while the 21-day ROC is above its own",
+              "X|\"exit [ROC: 21, SMA: 8]\" (p.138): the 21-day ROC crosses below its 8-day average",
+              "X|\"A 15% stop was included\" (p.139)"],
+            note!("Tested on six semiconductor stocks including SMH, 1999-2005. Signals and fills at the close; the stop fills at its level, or at the open on a gap.")),
+        live("fgtofd_sector_roc14", "Sector ETFs: long the strongest, short the weakest by 14-day ROC", "Ch.6 · Targeting sectors", "fgtofd", "Long/Short", false,
+            &["F|\"rank the sectors by strength using a 14-day ROC value\" (p.111-112), the nine Select Sector SPDRs",
+              "E|\"establish bullish positions in relatively strong performers and bearish position in relatively weak performers\" (p.112)",
+              "X|No exit is printed. [Choice] ranked at each week's last close; the pair is held until the top or bottom sector changes. Half the account on each side."],
+            note!("\"see how the rankings change each week\" (p.112).")),
     ]
 }
 
@@ -100,6 +111,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fgsmc_ma50_200" => ("fgsmc_ma50_200", "Fontanills 50/200", "50/200"),
         "fgtofd_ema20_50" => ("fgtofd_ema20_50", "Fontanills 20/50 EMA", "20/50"),
         "fgtofd_sector_tilt" => ("fgtofd_sector_tilt", "Fontanills sector SPDR tilt", "3-month rank, SPY 50/200"),
+        "fgtofd_roc34" => ("fgtofd_roc34", "Fontanills ROC 34/21", "34/13, 21/8, 15%"),
+        "fgtofd_sector_roc14" => ("fgtofd_sector_roc14", "Fontanills sector long/short", "14-day ROC"),
         "fgitc_rotation" => ("fgitc_rotation", "Fontanills Pure Momentum country rotation", "top 5 of 20, 240 days"),
         _ if id.starts_with("fgitc_") || id.starts_with("fgitcwb_") || id.starts_with("fgitsm_") || id.starts_with("fgsmc_") || id.starts_with("fgtofd_") || id.starts_with("fg_") => ("fg_nt", "Fontanills (held)", "-"),
         _ => return None,
@@ -118,6 +131,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fgsmc_ma50_200" => vec![p("s", "Short average (book: 50)", 50., 2., 200., 1.), p("l", "Long average (book: 200)", 200., 3., 400., 1.)],
         "fgtofd_ema20_50" => vec![p("s", "Short EMA (book: 20)", 20., 2., 100., 1.), p("l", "Long EMA (book: 50)", 50., 3., 250., 1.)],
         "fgtofd_sector_tilt" => vec![], // lane K28: runs in books::rotation
+        "fgtofd_sector_roc14" => vec![], // runs in books::rotation
+        "fgtofd_roc34" => vec![p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
         "fgitc_rotation" => vec![p("fill", "Rebalance fill: 0 = the month's last close (default), 1 = the next session's open", 0., 0., 1., 1.)], // lane K54: books::rotation
         _ => return None,
     })
@@ -202,6 +217,24 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if !matches!((st[i], st[i - 1]), (Some(a), Some(b)) if a != b) { continue; }
                 if st[i] == Some(1) { if cur.is_none() && adx[i] > lvl { cur = Some(trade(1., i, c[i], "close", i)); } }
                 else if let Some(t) = cur.take() { close(t, i, c[i], i, "ROC crossed below its average", &mut out); }
+            }
+        }
+        "fgtofd_roc34" => {
+            let roc = |n: usize| -> Vec<f64> { (0..c.len()).map(|i| if i >= n { c[i] / c[i - n] } else { f64::NAN }).collect() };
+            let (r34, r21) = (roc(34), roc(21));
+            let slow = state(&r34, &sma(&r34, 13));
+            let fast13 = state(&r21, &sma(&r21, 13));
+            let fast8 = state(&r21, &sma(&r21, 8));
+            let stop_f = 1. - g("stop", 15.) / 100.;
+            for i in start..=to {
+                if let Some(t) = cur.take() {
+                    let sp = t.legs[0].px * stop_f;
+                    if l[i] <= sp { close(t, i, o[i].min(sp), i, "15% stop", &mut out); }
+                    else if fast8[i] == Some(-1) && fast8[i - 1] == Some(1) { close(t, i, c[i], i, "21-day ROC crossed below its 8-day average", &mut out); }
+                    else { cur = Some(t); }
+                    continue;
+                }
+                if slow[i] == Some(1) && slow[i - 1] == Some(-1) && fast13[i] == Some(1) { cur = Some(trade(1., i, c[i], "close", i)); }
             }
         }
         "fgitc_qqqvol" => {

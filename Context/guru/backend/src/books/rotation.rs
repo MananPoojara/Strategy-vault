@@ -16,7 +16,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["fgtofd_sector_roc14", "dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -507,6 +507,21 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             }
             (ev, false)
         }
+        "fgtofd_sector_roc14" => {
+            // weekly: long half in the top 14-day ROC sector, short half in the bottom one; traded only when either changes
+            let mut held = None;
+            for k in from.max(14)..=to {
+                if !week_end(x, k) || !u.all(&[k, k - 14]) { continue; }
+                let sc: Vec<f64> = u.c.iter().map(|c| ret(c, k, 14)).collect();
+                let r = u.rank(&sc);
+                let pick = (r[0], r[r.len() - 1]);
+                if held != Some(pick) {
+                    held = Some(pick);
+                    ev.push(Ev { k, open: false, hold: vec![(pick.0, 0.5), (pick.1, -0.5)], why: format!("long {} {} (strongest), short {} {} (weakest) by 14-day ROC", name(pick.0), pct(sc[pick.0]), name(pick.1), pct(sc[pick.1])) });
+                }
+            }
+            (ev, false)
+        }
         "fgtofd_sector_tilt" => {
             // SPY 50/200-day SMAs on the anchor's own closes
             let sma = |len: usize, k: usize| if k + 1 >= len { x.c[k + 1 - len..=k].iter().sum::<f64>() / len as f64 } else { f64::NAN };
@@ -615,7 +630,8 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
     }
 }
 
-struct Pos { a: usize, i: usize, px: f64, alloc: f64, open_fill: bool, why: String }
+/// dir -1: a short with its full value reserved in cash (no leverage).
+struct Pos { a: usize, i: usize, px: f64, alloc: f64, open_fill: bool, why: String, dir: f64 }
 
 /// Daily account from the rebalances: (trades, allocation at entry, equity per bar from..=to).
 fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade>, Vec<f64>, Vec<f64>), String> {
@@ -624,10 +640,10 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: u
     let gap = |a: usize, k: usize| format!("needs_data: {} has no price on {} while held; no price is carried or filled in", u.names[a], x.r[k].date);
     // signal_i: the bar whose close decided the exit (the bar before a next-open fill)
     let close = |p: Pos, k: usize, px: f64, at_open: bool, open: bool, why: &str, trades: &mut Vec<Trade>, alloc: &mut Vec<f64>| {
-        trades.push(Trade { dir: 1., legs: vec![Leg { i: p.i, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: format!("{}: {}; {}", u.names[p.a], p.why, why),
+        trades.push(Trade { dir: p.dir, legs: vec![Leg { i: p.i, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: format!("{}: {}; {}", u.names[p.a], p.why, why),
             entry_kind: if p.open_fill && u.names[p.a] != BILLS { "open" } else { "close" }, signal_i: if at_open { k.saturating_sub(1).max(p.i) } else { k }, open, exits: vec![] });
         alloc.push(p.alloc);
-        p.alloc * (px / p.px - 2. * cost)
+        p.alloc * (1. + p.dir * (px / p.px - 1.) - 2. * cost)
     };
     for k in from..=to {
         // a year-end rebalance is two events on one bar: sell all (empty hold), then buy the holdings again
@@ -644,21 +660,22 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: u
             let new: Vec<(usize, f64)> = e.hold.iter().copied().filter(|h| !pos.iter().any(|p| p.a == h.0)).collect();
             let (pool, count) = (cash, new.len() as f64);
             // slot > 0: each buy is that fraction of account equity, capped by free cash (no rebalancing)
-            let equity = cash + pos.iter().map(|p| p.alloc * px(p.a) / p.px).sum::<f64>();
+            let equity = cash + pos.iter().map(|p| p.alloc * (1. + p.dir * (px(p.a) / p.px - 1.))).sum::<f64>();
             for (a, w) in new {
                 if !ok(px(a)) { return Err(gap(a, k)); }
                 // keep mode: the free cash (a sold holding's proceeds) is split equally among the newcomers
-                let amount = if slot > 0. { (slot * equity).min(cash) } else if keep { pool / count } else { pool * w };
+                let amount = if slot > 0. { (slot * equity).min(cash) } else if keep { pool / count } else { pool * w.abs() };
                 cash -= amount;
-                pos.push(Pos { a, i: k, px: px(a), alloc: amount, open_fill: e.open, why: e.why.clone() });
+                pos.push(Pos { a, i: k, px: px(a), alloc: amount, open_fill: e.open, why: e.why.clone(), dir: w.signum() });
             }
             if cash.abs() < 1e-12 { cash = 0.; }
         }
         let mut v = cash;
         for p in &pos {
             if !ok(u.c[p.a][k]) { return Err(gap(p.a, k)); }
-            v += p.alloc * (u.c[p.a][k] / p.px - cost);
+            v += p.alloc * (1. + p.dir * (u.c[p.a][k] / p.px - 1.) - cost);
         }
+        if v <= 0. { return Err(format!("not_testable: the account's equity reached zero on {} (short losses beyond the reserved principal)", x.r[k].date)); }
         eq.push(v);
     }
     for p in pos { let px = u.c[p.a][to]; close(p, to, px, false, true, "still held at the last bar (marked at its close)", &mut trades, &mut alloc); }
@@ -716,7 +733,7 @@ fn slots(x: &Ctx, u: &U, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade
             let amount = value(cash, &pos, k)? / 3.;
             if amount > cash + 1e-12 { continue; }
             cash -= amount;
-            pos.push(Pos { a, i: k, px: u.c[a][k], alloc: amount, open_fill: false, why: "5-day average crossed above the 20-day".into() });
+            pos.push(Pos { a, i: k, px: u.c[a][k], alloc: amount, open_fill: false, why: "5-day average crossed above the 20-day".into(), dir: 1. });
         }
         eq.push(value(cash, &pos, k)?);
     }
