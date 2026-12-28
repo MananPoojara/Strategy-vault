@@ -455,7 +455,7 @@ fn run_plans(x: &Ctx, b: &[super::n1intra::Bn], mut close: impl FnMut(usize, f64
                 let (ed, _, _, s) = ent[what - 2].unwrap();
                 bk.enter(ed, z.i, px, "order", "reverse");
                 stop = s;
-                let hit = |v: f64| if ed > 0.0 { v <= s } else { v >= s };
+                let hit = |v: f64| if ed > 0.0 { crate::intraday::px_le(v, s) } else { crate::intraday::px_ge(v, s) };
                 // filled already past the stop (opened through both): the stop is a market order at the fill, never a better price
                 if s.is_finite() && hit(px) { bk.at_touch(t, m, px); bk.exit(z.i, px, "stop"); ent = [None; 2]; }
                 else if s.is_finite() && hit(if ed > 0.0 { m.l } else { m.h }) { bk.at(t, m.m, crate::intraday_ep::Fill::Touch); bk.exit(z.i, s, "stop"); ent = [None; 2]; }
@@ -563,15 +563,16 @@ fn bars(id: &str, x: &Ctx, from: usize, to: usize, n: u16, a: [f64; 3]) -> Vec<T
                 let out = (d > 0.0 && c[k] < trail) || (d < 0.0 && c[k] > trail);
                 if out { p.mkt = Some(0.0); trail = f64::NAN; }
                 if k >= 1 && sk[k - 1].is_finite() {
-                    let d = if out { 0.0 } else { d };
+                    // a fresh cross on the stop-out bar in the same direction does not cancel the exit (re-entry needs a later bar)
                     if sk[k] >= 75.0 && sk[k - 1] < 75.0 && d != 1.0 { p.mkt = Some(1.0); trail = f64::NAN; } else if sk[k] < 25.0 && sk[k - 1] >= 25.0 && d != -1.0 { p.mkt = Some(-1.0); trail = f64::NAN; }
                 }
             }
             "jbcdt_ma_sr" => {
                 if v[k].is_finite() {
-                    if u[k] > v[k] {
-                        if d >= 0.0 && c[k] > v[k] { p.ent[0] = Some((1.0, v[k], false, day_lo.min(v[k]) - 2.0 * tick)); }
-                    } else if u[k] < v[k] && c[k] < v[k] && d <= 0.0 {
+                    use crate::intraday::{px_gt, px_lt}; // equal averages / close on the average are not above or below it (R4 #923)
+                    if px_gt(u[k], v[k]) {
+                        if d >= 0.0 && px_gt(c[k], v[k]) { p.ent[0] = Some((1.0, v[k], false, day_lo.min(v[k]) - 2.0 * tick)); }
+                    } else if px_lt(u[k], v[k]) && px_lt(c[k], v[k]) && d <= 0.0 {
                         p.ent[0] = Some((-1.0, v[k], true, day_hi.max(v[k]) + 2.0 * tick));
                     }
                 }
