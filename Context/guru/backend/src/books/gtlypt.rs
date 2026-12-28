@@ -50,7 +50,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     }
     if id == "gtlypt_obv_ma39" {
         let mut v = vec![0.; x.c.len()];
-        for i in 1..v.len() { let d = x.c[i] - x.c[i - 1]; v[i] = v[i - 1] + if d > 0. { 1. } else if d < 0. { -1. } else { 0. } * x.r[i].volume.unwrap_or(0.); }
+        for i in 1..v.len() { let d = x.c[i] - x.c[i - 1]; v[i] = v[i - 1] + (if d > 0. { 1. } else if d < 0. { -1. } else { 0. }) * x.r[i].volume.unwrap_or(0.); }
         return Some(cross_reverse(x, &v, &mean(&v, 39), from, to));
     }
     let mut out = vec![];

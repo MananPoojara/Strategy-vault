@@ -178,6 +178,15 @@ mod tests {
     use super::*;
     use std::collections::BTreeMap;
     #[test]
+    fn half_cycle_trades_a_sine_after_warm_up() {
+        let c: Vec<f64> = (0..300).map(|i| 100. + 10. * (i as f64 * std::f64::consts::TAU / 20.).sin()).collect();
+        let r: Vec<crate::Row> = c.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("d{i:03}"), open: c, high: c + 1., low: c - 1., close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = half_cycle(&x, 0, 299, 20.);
+        assert!(t.len() > 5 && t.iter().all(|t| t.legs[0].i > 100));
+        assert!(t.windows(2).all(|w| w[0].dir == -w[1].dir));
+    }
+    #[test]
     fn burg_finds_a_pure_cycle_of_twenty_days() {
         let x: Vec<f64> = (0..60).map(|i| (2. * std::f64::consts::PI * i as f64 / 20.).sin()).collect();
         let pers: Vec<usize> = (8..=50).collect();
