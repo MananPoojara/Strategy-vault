@@ -17,7 +17,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Close Long (Sell) when INDU falls to a new 22-trading day low and TRAN falls to a new 166-trading day low\"; \"Close Short (Cover) when INDU rises to a new 36-trading day high and TRAN rises to a new 32-trading day high\" (pdf p.100)",
         ] }];
     v.extend(MORE.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "Trend and oscillator rules", dir: m.2, status: Status::Live,
-        needs_volume: ["dowch_triple", "dowch_rabroad", "dowch_wedge", "dowch_double", "dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect"].contains(&m.0), needs_vix: false, needs_series: if m.0 == "dowch_dow" { &["DJ_TRANSPORT"] } else { &[] }, book: BOOK, session: 0, notes: m.3, claim: None, rules: m.4 }));
+        needs_volume: ["dowch_flag", "dowch_support", "dowch_triple", "dowch_rabroad", "dowch_wedge", "dowch_double", "dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect"].contains(&m.0), needs_vix: false, needs_series: if m.0 == "dowch_dow" { &["DJ_TRANSPORT"] } else { &[] }, book: BOOK, session: 0, notes: m.3, claim: None, rules: m.4 }));
     v
 }
 
@@ -89,6 +89,18 @@ const MORE: &[More] = &[
         concat!("Found by a fixed swing rule; the book draws it by eye. 4 unstated: the swing rule, each line through two swings, both lines sloping one way and converging (no minimum), upside volume above the 20-day average. The Major Trend is not judged. Stop 5% beyond the last swing.", common!()),
         &["E|more than 3 weeks long, break at least two thirds of the way to the apex (pdf p.211): short below a rising Wedge, long above a falling one; enter on a throwback",
           "X|Objective: all the ground gained within the Wedge is retraced (pdf p.211)"]),
+    ("dowch_flag", "Flag and Pennant: a short sloping pause after a steep move, bought on the breakout", "Long/Short",
+        concat!("Found by a fixed rule; the book draws it by eye. 4 unstated: steep mast = 15% or more within 15 days, the pause slopes against the move or lies flat (least-squares slope of highs and lows), volume drying up = its average below the mast's, breakout = a close beyond the extreme of its later half on volume above the pause's average. Entry at that close; stop 5% beyond the pause. Buying inside the pattern (p.492-493) is not coded.", common!()),
+        &["E|after a rapid advance or decline, 5 days to 3 weeks of pause (pdf p.236-239); longer than 3 weeks is open to question (pdf p.539)",
+          "X|Half-mast: the same distance as the move before, measured from the breakout (pdf p.241-242); stop beyond the pause (p.539)"]),
+    ("dowch_support", "Buy the reaction to Support after a breakout, sell on the volume climax", "Long",
+        concat!("Found by a fixed swing rule. 4 unstated: the swing rule (the Peak that becomes Support), reaction = the low touching the old Peak, climax = a new high on twice the 20-day average volume, a very substantial decline = 20% from the high (restarts the count). Stop 5% below Support. The Major Trend is not judged.", common!()),
+        &["E|buy on the reaction to Support after the first breakout and after the next advance, not a third time (pdf p.508)",
+          "X|sell on the climax after a new Top (pdf p.508); stop below Support (p.483 table)"]),
+    ("dowch_madip", "Buy the dip to a rising average; sell the rally to a falling one", "Long/Short",
+        concat!("4 unstated: simple average, 200 days, 'falls to' = the low comes within 1% and the close stays above, 'moves back up' = the next close is higher. Crossover signals are the separate average card.", common!()),
+        &["E|price falls to the Moving Average but does not cross it and then moves back up; mirrored in a downtrend (pdf p.698)",
+          "X|held while price stays on its side of the average (pdf p.698)"]),
 ];
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
@@ -107,7 +119,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dowch_ema50" => return Some(vec![p("n", "EMA length in days (printed 50)", 50., 5., 200., 1.)]),
         "dowch_appel" => return Some(vec![p("level", "MACD level (S&P 2.5, NYSE 1.2)", 2.5, 0.1, 100., 0.1)]),
         "dowch_keyrev" => return Some(vec![p("look", "Days for a new high or low", 20., 2., 250., 1.)]),
-        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_hs" | "dowch_symtri" | "dowch_rtri" | "dowch_rect" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" => return Some(vec![]),
+        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_hs" | "dowch_symtri" | "dowch_rtri" | "dowch_rect" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" | "dowch_flag" | "dowch_support" | "dowch_madip" => return Some(vec![]),
         "dowch_basing" => return Some(vec![p("stop", "Stop distance from the Basing Point, per cent (Figure 210 example 6)", 6., 1., 25., 0.5)]),
         "dowch_rabroad" if w[3].1 - w[0].1 >= 15 => {
             if flat_top && bots[1].1 < bots[0].1 * 0.97 { out.push(Setup { d: 1., line: level(hi), from: last_bot, ..ANY }); }
@@ -504,6 +516,107 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     out
 }
 
+fn mean_volume(x: &Ctx, a: usize, b: usize) -> f64 {
+    x.r[a..b].iter().map(|r| r.volume.unwrap_or(f64::NAN)).sum::<f64>() / (b - a) as f64
+}
+
+fn flag_trades(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let slope = |v: &[f64]| { let m = (v.len() as f64 - 1.) / 2.; v.iter().enumerate().map(|(i, y)| (i as f64 - m) * y).sum::<f64>() };
+    let mut out = vec![];
+    let mut pos = None::<(f64, usize, f64, f64, f64)>; // side, entry bar, entry, stop, objective
+    for i in from..=to {
+        if let Some((d, e, ep, stop, goal)) = pos {
+            let (bad, good) = if d > 0. { (x.l[i], x.h[i]) } else { (x.h[i], x.l[i]) };
+            let exit = if d * (bad - stop) <= 0. { Some((if d > 0. { x.o[i].min(stop) } else { x.o[i].max(stop) }, "stop beyond the pause")) }
+                else if d * (good - goal) >= 0. { Some((if d > 0. { x.o[i].max(goal) } else { x.o[i].min(goal) }, "half-mast objective")) }
+                else { None };
+            if let Some((px, why)) = exit { out.push(mk(d, e, ep, "close", i, px, why, false, e)); pos = None; }
+            continue;
+        }
+        if i == to { break; }
+        for d in [1f64, -1.] {
+            let (ext, base) = if d > 0. { (&x.h, &x.l) } else { (&x.l, &x.h) };
+            let beyond = |a: f64, b: f64| if d * (b - a) > 0. { b } else { a };
+            let hit = (5..=15usize).find_map(|n| {
+                if i < n + 16 { return None; }
+                let top = i - n - 1;
+                let b = base[top - 15..top].iter().copied().fold(base[top], |a, v| if d * (v - a) < 0. { v } else { a });
+                if d * (ext[top] / b - 1.) < 0.15 || (top - 15..i).any(|j| d * (ext[j] - ext[top]) > 0.) { return None; }
+                let start = (top - 15..top).rev().find(|&j| base[j] == b)?;
+                if d * slope(&x.h[top + 1..i]) > 0. || d * slope(&x.l[top + 1..i]) > 0. { return None; }
+                let quiet = mean_volume(x, top + 1, i);
+                if !(quiet < mean_volume(x, start, top + 1)) { return None; }
+                let line = ext[i - (n / 2).max(1)..i].iter().copied().fold(ext[i - 1], beyond);
+                if !(d * (x.c[i] - line) > 0. && x.r[i].volume.is_some_and(|v| v > quiet)) { return None; }
+                let far = base[top + 1..i].iter().copied().fold(base[i - 1], |a, v| if d * (v - a) < 0. { v } else { a });
+                Some((far * (1. - d * 0.05), x.c[i] + (ext[top] - b)))
+            });
+            if let Some((stop, goal)) = hit { pos = Some((d, i, x.c[i], stop, goal)); break; }
+        }
+    }
+    if let Some((d, e, ep, _, _)) = pos { out.push(mk(d, e, ep, "close", to, x.c[to], "open", true, e)); }
+    out
+}
+
+fn support_trades(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let sw = swings(&x.h, &x.l);
+    let mut out = vec![];
+    let (mut peak, mut armed, mut pos) = (None::<f64>, None::<f64>, None::<(usize, f64, f64)>);
+    let (mut high, mut count, mut k) = (0f64, 0, 0);
+    for i in 0..=to {
+        if let Some((e, ep, support)) = pos {
+            let stop = support * 0.95;
+            let climax = i >= 20 && x.h[i] > high && x.r[i].volume.is_some_and(|v| v >= 2. * mean_volume(x, i - 20, i));
+            let exit = if x.l[i] <= stop { Some((x.o[i].min(stop), "stop below Support")) }
+                else if climax { Some((x.c[i], "volume climax")) }
+                else { None };
+            if let Some((px, why)) = exit { out.push(mk(1., e, ep, "limit", i, px, why, false, e)); pos = None; }
+        } else if let Some(level) = armed {
+            if x.l[i] <= level {
+                armed = None;
+                let px = x.o[i].min(level);
+                if i >= from && i < to && px > level * 0.95 { pos = Some((i, px, level)); }
+            }
+        }
+        high = high.max(x.h[i]);
+        if x.l[i] <= high * 0.8 { count = 0; armed = None; high = x.h[i]; }
+        if let Some(level) = peak {
+            if x.c[i] > level * 1.03 {
+                peak = None;
+                count += 1;
+                if count <= 2 { armed = Some(level); }
+            }
+        }
+        while k < sw.len() && sw[k].0 == i {
+            if sw[k].2 { peak = Some(x.h[sw[k].1]); }
+            k += 1;
+        }
+    }
+    if let Some((e, ep, _)) = pos { out.push(mk(1., e, ep, "limit", to, x.c[to], "open", true, e)); }
+    out
+}
+
+fn madip_trades(x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
+    let mut ma = vec![f64::NAN; to + 1];
+    for i in n.saturating_sub(1)..=to { ma[i] = x.c[i + 1 - n..=i].iter().sum::<f64>() / n as f64; }
+    let mut out = vec![];
+    let mut pos = None::<(f64, usize, f64)>;
+    for i in from.max(n + 1)..=to {
+        if let Some((d, e, ep)) = pos {
+            if d * (x.c[i] - ma[i]) < 0. { out.push(mk(d, e, ep, "close", i, x.c[i], "close across the average", false, e)); pos = None; }
+            continue;
+        }
+        if i == to { break; }
+        for d in [1f64, -1.] {
+            let dip = if d > 0. { x.l[i - 1] } else { x.h[i - 1] };
+            if d * (ma[i] - ma[i - 1]) > 0. && d * (x.c[i - 1] - ma[i - 1]) > 0. && d * (dip / ma[i - 1] - 1.) <= 0.01
+                && d * (x.c[i] - x.c[i - 1]) > 0. && d * (x.c[i] - ma[i]) > 0. { pos = Some((d, i, x.c[i])); break; }
+        }
+    }
+    if let Some((d, e, ep)) = pos { out.push(mk(d, e, ep, "close", to, x.c[to], "open", true, e)); }
+    out
+}
+
 /// Short-only Broadening Top (p.201-205, tactics p.529).
 fn broadening(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let sw = swings(&x.h, &x.l);
@@ -551,6 +664,12 @@ fn more(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Tra
     if id == "dowch_double" { return Some(double(x, from, to)); }
     if id == "dowch_broad" { return Some(broadening(x, from, to)); }
     if ["dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect", "dowch_triple", "dowch_rabroad", "dowch_wedge"].contains(&id) { return Some(chart_trades(id, x, from, to)); }
+    match id {
+        "dowch_flag" => return Some(flag_trades(x, from, to)),
+        "dowch_support" => return Some(support_trades(x, from, to)),
+        "dowch_madip" => return Some(madip_trades(x, from, to, 200)),
+        _ => {}
+    }
     if id == "dowch_dow" {
         let Some(tr) = x.series("DJ_TRANSPORT").filter(|t| t.len() == x.c.len()) else { return Some(vec![]) };
         let (a, b) = (secondary_breaks(&x.c), secondary_breaks(tr));
@@ -681,6 +800,27 @@ mod tests {
         let t = chart_trades("dowch_triple", &x, 0, c.len() - 1);
         assert_eq!(t.len(), 1);
         assert!((t[0].legs[0].px - 89.95).abs() < 1e-9);
+    }
+    #[test]
+    fn a_flag_is_bought_at_the_breakout_and_sold_at_half_mast() {
+        let mut c = vec![100f64; 20];
+        c.extend((1..=10).map(|i| 100. + 3. * i as f64)); // mast to 130
+        c.extend((1..=8).map(|i| 130. - 0.5 * i as f64)); // flag to 126
+        c.extend([131., 150., 170.]);
+        let mut r = ctx(&c.iter().map(|&v| (v + 0.2, v - 0.2, v)).collect::<Vec<_>>());
+        for (i, row) in r.iter_mut().enumerate() { row.volume = Some(if (30..38).contains(&i) { 100. } else { 1000. }); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = flag_trades(&x, 0, c.len() - 1);
+        assert_eq!((t.len(), t[0].reason.as_str()), (1, "half-mast objective"));
+        assert!((t[0].legs[0].px - 131.).abs() < 1e-9);
+    }
+    #[test]
+    fn a_dip_to_a_rising_average_is_bought_on_the_turn() {
+        let c = [10., 11., 12., 13., 14., 13.6, 14.5, 15., 9.];
+        let r = ctx(&c.map(|v| (v + 0.1, if v == 13.6 { 13. } else { v - 0.1 }, v)));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = madip_trades(&x, 0, c.len() - 1, 3);
+        assert_eq!((t.len(), t[0].legs[0].px), (1, 14.5));
     }
     /// K4_DJI=<DJI csv> K4_DJT=<DJT csv> K4_DUMP=<out>: Norgate files, trades for authors/catalog-1214/k4/dowch_ref.py.
     #[test]
