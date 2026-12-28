@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -63,6 +63,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"An advance above the limits of the 'line' indicates accumulation and predicts higher prices\" (p.45): buy when both averages close above their lines",
             "X|[Our choice] sell when both averages close below their lines (\"and vice versa\", p.45)"],
           "[R4 #1058, 4 choices] closes, not highs and lows; line = the previous 15 sessions (p.n, three weeks), highest minus lowest close within 5 % (p.pct) of their mean; both averages must break on the same day; out on the opposite break. The Dow Jones Industrial and Transportation closes (held to 2020-09-04) give the signal; the instrument run is traded at the signal close. Long only by default (p.short = 1 reverses).") },
+        d("mptae_spk_joint", "Special K primary turn: price and Special K cross their averages together", "Ch.15 · Special K (p.339-342)",
+          &["F|Special K = the sum of twelve smoothed rates of change (Table 15.3, p.339): ROC/SMA 10/10, 15/10, 20/10, 30/15 (weights 1-4), 50/50, 65/65, 75/75, 100/100 (1-4), 195/130, 265/130, 390/130, 530/195 (1-4)",
+            "E|\"joint moving-average crossovers between the price and SPK that develop within a short time of each other\": \"The MA for the price has a 200-day span, and the one for the SPK has a 100-day span smoothed by an additional 100-day MA\" (p.340)",
+            "X|Sell on the joint crossover downwards"],
+          "[R4 #1058, 2 choices] short time = 20 sessions (p.near), the other line still on the same side; long or cash (p.short = 1 reverses). The book's trendline and peak-and-trough readings are not coded. Needs about 930 sessions before the first signal."),
+        d("mptae_spk_10d", "Special K short-term buy: cross above its 10-day average in a primary bull market", "Ch.15 · Special K (p.346-347)",
+          &["F|Primary bull market while the Special K is above its 100-day average smoothed by a 100-day average (p.346)",
+            "E|\"when the SPK crosses above its 10-day MA and when the primary bull/bear model is bullish\" (p.346): buy that close",
+            "X|[Our choice] sell when the Special K is back below its 10-day average"],
+          "[R4 #1058, 3 choices] exit on the cross back below the 10-day average; simple averages; long only. The book calls it an alert to be filtered by other indicators, not a mechanical system (p.347)."),
         StrategyDef { dir: "Short", needs_volume: true, ..d("mptae_vol_break", "Downside breakout on heavy volume", "Ch.4 · Volume (p.121)",
           &["E|A break below support on heavy volume confirms the sell signal (p.121): short at the close that crosses below the moving average on heavy volume", "X|[Our choice] cover when the close is back above the average"],
           "[R4 #1058, 4 choices] support = the 50-session simple average (p.ma, one of the printed levels); heavy = volume at least 1.5 times (p.mult) the average of the previous 50 sessions; cover on a close back above the average. Short only.") },
@@ -99,6 +109,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_smooth_mom" => ("mptae_mom", "Pring TA Explained momentum", "Smoothed momentum turns"),
         "mptae_vol_break" => ("mptae_vol", "Pring TA Explained volume", "Heavy-volume breakdown"),
         "mptae_dow_line" => ("mptae_px", "Pring TA Explained price patterns", "Dow line breakout"),
+        "mptae_spk_joint" => ("mptae_mom", "Pring TA Explained momentum", "Special K joint crossover"),
+        "mptae_spk_10d" => ("mptae_mom", "Pring TA Explained momentum", "Special K 10-day cross"),
         "mptae_vol_record" => ("mptae_vol", "Pring TA Explained volume", "Record volume off a low"),
         "mptae_coppock" => ("mptae_mom", "Pring TA Explained momentum", "Coppock buy, standard exits"),
         _ if id.starts_with("mptae_") => ("mptae_nt", "Pring TA Explained (not testable)", "-"),
@@ -122,6 +134,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_vol_break" => vec![p("ma", "Support average, sessions", 50., 10., 200., 5.), p("mult", "Heavy volume, times the 50-session average", 1.5, 1., 4., 0.1)],
         "mptae_vol_record" => vec![p("look", "Record and major-low window, sessions", 250., 60., 1000., 10.), p("near", "Sessions since the low", 20., 1., 60., 1.)],
         "mptae_dow_line" => vec![p("n", "Line length, sessions (printed 2-3 weeks or longer)", 15., 10., 60., 1.), p("pct", "Line range, % of the mean close", 5., 2., 10., 0.5), short],
+        "mptae_spk_joint" => vec![p("near", "Sessions between the two crossovers", 20., 1., 60., 1.), short],
+        "mptae_spk_10d" => vec![p("ma", "Average of the Special K, sessions", 10., 2., 60., 1.)],
         "mptae_coppock" => vec![p("exit", "Exit: 0 = after hold bars, 1 = 2 x ATR(5) trail, 2 = first up close [0-2 not from the book]; 3 = Middleton: hold N months (S&C V.12:11, 1994)", 0., 0., 3., 1.),
                                 p("hold", "[Not from the book] bars held (3 / 5 / 10)", 10., 3., 10., 1.),
                                 p("months", "Exit 3: months held (Middleton 'about two years' = 24; he also measured 6 / 12 / 18)", 24., 1., 36., 1.),
@@ -232,6 +246,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if a.len() != n || b.len() != n { return None; }
             states(x, from, to, &dow_line(a, b, u("n"), g("pct") / 100.), long_only, ["both averages closed above their lines", "both averages closed below their lines"])
         }
+        "mptae_spk_joint" => {
+            let k = special_k(c);
+            states(x, from, to, &joint(c, &sma(c, 200), &k, &sma(&sma(&k, 100), 100), u("near")), long_only, ["price and Special K crossed above their averages", "price and Special K crossed below their averages"])
+        }
+        "mptae_spk_10d" => {
+            let k = special_k(c);
+            let (slow, fast) = (sma(&sma(&k, 100), 100), sma(&k, u("ma")));
+            one_at_a_time(x, from, to, 1., |i| (i > 0 && k[i] > fast[i] && k[i - 1] <= fast[i - 1] && k[i] > slow[i]).then_some(0.), |i, _| k[i] < fast[i], "Special K below its average")
+        }
         "mptae_vol_break" => vol_break(x, from, to, u("ma"), g("mult")),
         "mptae_vol_record" => vol_record(x, from, to, u("look"), u("near")),
         "mptae_coppock" => coppock(x, from, to, &mo, g("exit").round() as i64, u("hold"), u("months"), g("avg") >= 0.5),
@@ -272,6 +295,32 @@ fn dow_line(a: &[f64], b: &[f64], len: usize, pct: f64) -> Vec<Option<i8>> {
     for i in len..a.len() {
         let s = side(a, i);
         if s != 0 && s == side(b, i) { st[i] = Some(s); }
+    }
+    st
+}
+
+/// Table 15.3 (p.339).
+fn special_k(c: &[f64]) -> Vec<f64> {
+    const T: [(usize, usize, f64); 12] = [(10, 10, 1.), (15, 10, 2.), (20, 10, 3.), (30, 15, 4.), (50, 50, 1.), (65, 65, 2.), (75, 75, 3.), (100, 100, 4.), (195, 130, 1.), (265, 130, 2.), (390, 130, 3.), (530, 195, 4.)];
+    let mut out = vec![0.; c.len()];
+    for (r, s, w) in T {
+        let roc: Vec<f64> = (0..c.len()).map(|i| if i >= r { 100. * (c[i] / c[i - r] - 1.) } else { f64::NAN }).collect();
+        for (o, v) in out.iter_mut().zip(sma(&roc, s)) { *o += w * v; }
+    }
+    out
+}
+
+/// p.340: +1 when price and Special K are both above their lines and both crossed up within `near` sessions, -1 the mirror.
+fn joint(c: &[f64], cm: &[f64], k: &[f64], km: &[f64], near: usize) -> Vec<Option<i8>> {
+    let mut st = vec![None; c.len()];
+    if c.is_empty() { return st; }
+    st[0] = Some(-1); // flat until the first buy
+    let (mut price, mut spk) = ((0i8, 0usize), (0i8, 0usize)); // side of the latest crossover and its bar
+    for i in 1..c.len() {
+        for (a, b, last) in [(c, cm, &mut price), (k, km, &mut spk)] {
+            if a[i] > b[i] && a[i - 1] <= b[i - 1] { *last = (1, i) } else if a[i] < b[i] && a[i - 1] >= b[i - 1] { *last = (-1, i) }
+        }
+        if price.0 != 0 && price.0 == spk.0 && price.1.abs_diff(spk.1) <= near { st[i] = Some(price.0) }
     }
     st
 }
