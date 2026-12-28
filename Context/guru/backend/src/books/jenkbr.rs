@@ -126,7 +126,7 @@ const CARDS: &[Card] = &[
         notes: concat!(pre!(), "(1) weekly trend = the last full week closed above (below) the week before; (2) entry at Thursday's open; (3) stop at Wednesday's low (high).") },
     Card { id: RATIO, name: "Jenkins natural ratio lines: fade the levels built from the opening impulse", dir: "Long/Short",
         rules: &["E|Divide the first top by the base and multiply repeatedly; buy or sell against these lines with a stop, mostly intraday from the first impulse (pp.53-54, 65)."],
-        notes: concat!(pre!(), "(1) impulse = the first 15 minutes (p.53 charts lines from the first 2 bars of a 5-minute chart and says to try several impulses), top = its high, base = its low; (2) no re-entry rule is printed: every later touch of a line is traded again once the last position is closed, with no daily limit; (3) stop a quarter of the line spacing beyond; (4) target the next line back, else the day's last minute. As printed: buy or sell against the lines (sell one reached from below, buy one reached from above).") },
+        notes: concat!(pre!(), "(1) impulse = the first 15 minutes (p.53 charts lines from the first 2 bars of a 5-minute chart and says to try several impulses), top = its high, base = its low; (2) no re-entry rule is printed: each line is traded once per side and day (option: every later touch again); (3) stop a quarter of the line spacing beyond; (4) target the next line back, else the day's last minute. As printed: buy or sell against the lines (sell one reached from below, buy one reached from above).") },
 ];
 
 fn more_catalogue() -> Vec<StrategyDef> {
@@ -147,7 +147,7 @@ fn more_params(id: &str) -> Option<Vec<ParamDef>> {
         LINE2 => vec![p("line", "Entry line, percent under the high", 2., 0.5, 10., 0.5), p("stop", "Stop line, percent under the high", 4., 1., 20., 0.5)],
         SQRT => vec![p("len", "Bars for the anchor high and low", 20., 5., 260., 1.)],
         WEEK => vec![],
-        RATIO => vec![p("minutes", "Length of the opening impulse in minutes", 15., 5., 60., 5.)],
+        RATIO => vec![p("minutes", "Length of the opening impulse in minutes", 15., 5., 60., 5.), p("repeat", "Trade a line again (0 = once per side and day, 1 = every touch)", 0., 0., 1., 1.)],
         _ => return None,
     })
 }
@@ -248,17 +248,21 @@ fn minute_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) -
                 let q = (top / base).ln();
                 let line = |n: f64| top * (n * q).exp();
                 let mut at = first.len();
+                let mut used: Vec<(i64, bool)> = Vec::new(); // (line number, short)
+                let again = g("repeat", 0.) >= 0.5;
                 while at > 0 && at < m.len() {
                     // the two lines around the last close
                     let n = ((m[at - 1].c / top).ln() / q).floor();
                     let (below, above) = (line(n), line(n + 1.));
                     let b = &m[at];
-                    let d = if b.h >= above { -1. } else if b.l <= below { 1. } else { at += 1; continue };
+                    let free = |k: i64, short: bool| again || !used.contains(&(k, short));
+                    let (up, dn) = (n as i64 + 1, n as i64);
+                    let d = if b.h >= above && free(up, true) { -1. } else if b.l <= below && free(dn, false) { 1. } else { at += 1; continue };
                     let lv = if d < 0. { above } else { below };
                     let px = if d < 0. { b.o.max(lv) } else { b.o.min(lv) };
                     let gap = above - below;
                     let exit = leave(&m, at, d, lv - d * gap / 4., lv + d * gap, u16::MAX);
-                    if d * (px - (lv - d * gap / 4.)) > 0. { put(&mut out, x, i, &m, (at, px), exit, d, "limit"); at = exit.0 + 1; } else { at += 1; }
+                    if d * (px - (lv - d * gap / 4.)) > 0. { used.push((if d < 0. { up } else { dn }, d < 0.)); put(&mut out, x, i, &m, (at, px), exit, d, "limit"); at = exit.0 + 1; } else { at += 1; }
                 }
             }
         }
