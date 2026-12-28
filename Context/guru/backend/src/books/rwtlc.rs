@@ -270,6 +270,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let rsi_t = |trail: f64| vec![p("rsi_n", "RSI period", 9., 2., 30., 1.), p("hi", "Long entry RSI above", 65., 50., 90., 1.),
         p("lo", "Short entry RSI below", 35., 10., 50., 1.), p("trail", "Trailing stop bars (LoLevel/HiLevel)", trail, 1., 30., 1.)];
     Some(match id {
+        "rwtlc_orb_gap" => vec![p("gap", "1 = only days that open outside yesterday's range (Pring p.196)", 0., 0., 1., 1.)],
         "rwtlc_adx_lowvol_bb" => vec![p("bb_n", "Bollinger days", 20., 10., 50., 1.), p("k", "Standard deviations", 2., 1., 3., 0.25),
             p("adx_n", "ADX period", 10., 5., 30., 1.), p("adx_lt", "ADX below (2 bars back)", 20., 10., 40., 1.),
             p("trail", "Trailing stop bars", 3., 1., 20., 1.), p("adx_wilder", "ADX: 0 book average, 1 Wilder smoothing", 0., 0., 1., 1.)],
@@ -293,11 +294,13 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
 
 /// pp.172-173 on 1-minute bars: stop entry a tick beyond the first 15-minute bar, half on a limit a tick beyond the breakout bar, half
 /// on a previous-bar trail; prices are signed by direction so one set of comparisons serves long and short.
-fn orb(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn orb(x: &Ctx, from: usize, to: usize, gap_only: bool) -> Vec<Trade> {
     use crate::intraday_ep::Fill;
     const TICK: f64 = 0.01;
     let mut out = Vec::new();
     for i in from..=to {
+        // Pring p.196 option: only days that open outside yesterday's range
+        if gap_only && !(i > 0 && (x.o[i] > x.h[i - 1] || x.o[i] < x.l[i - 1])) { continue; }
         let Some((open, _, m, v)) = crate::intraday_ep::day_bars(x, i, 15) else { continue };
         if v.len() < 2 || m[v[0].a].m >= open + 15 { continue; }
         let hi_of = |k: usize| m[v[k].a..v[k].b].iter().map(|z| z.h).fold(f64::MIN, f64::max);
@@ -348,7 +351,7 @@ fn orb(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("rwtlc_") { return None; }
-    if id == "rwtlc_orb_gap" { return (p.is_empty() && from <= to && to < x.r.len()).then(|| orb(x, from, to)); }
+    if id == "rwtlc_orb_gap" { return (p.keys().all(|k| k == "gap") && from <= to && to < x.r.len()).then(|| orb(x, from, to, p.get("gap").is_some_and(|v| *v >= 0.5))); }
     let schema = params(id)?;
     if from >= to || to >= x.r.len() { return Some(vec![]); }
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)

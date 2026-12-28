@@ -510,7 +510,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("im_sell", "IMO sell (LLV(IM,4) < level)", 50., 30., 60., 5.), p("im_cover", "IMO cover (HHV(IM,3) > level)", 50., 40., 70., 5.),
             p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.),
         ]),
-        "mkits_rect" => Some(vec![p("zz", "Peak/Trough minimum change (%), the code's A1", 5., 2., 10., 0.5), p("hold", "Inactivity stop (trading days after the entry bar)", 65., 20., 120., 5.)]),
+        "mkits_rect" => Some(vec![p("zz", "Peak/Trough minimum change (%), the code's A1", 5., 2., 10., 0.5), p("hold", "Inactivity stop (trading days after the entry bar)", 65., 20., 120., 5.),
+            p("heights", "Target: this many rectangle heights beyond the edge (0 = the code's target; Pring p.103)", 0., 0., 3., 0.5),
+            p("confirm", "1 = needs a close 3% beyond the edge, or two closes beyond it; stop at the other edge (Pring p.104)", 0., 0., 1., 1.),
+            p("opposite", "1 = a close beyond the other edge ends the trade", 0., 0., 1., 1.),
+            p("short", "1 = also sell the downside breakout (same rectangle and volume tests only)", 0., 0., 1., 1.)]),
         "mkits_rs_fut" | "mkits_rs_etf" => {
             let mut v = vec![
                 p("rs_n", "RS smoothing EMA", 150., 50., 250., 10.),
@@ -907,7 +911,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let Some(s2) = x.series("DX_RAW") else { return Some(vec![]) };
             Some(gold_dxy(id, x, s2, from, to, &g, &u))
         }
-        "mkits_rect" => Some(rect(x, from, to, g("zz") / 100.0, u("hold"))),
+        "mkits_rect" => Some(rect(x, from, to, g("zz") / 100.0, u("hold"), g("heights"), [g("confirm") >= 0.5, g("opposite") >= 0.5, g("short") >= 0.5])),
         _ => None,
     }
 }
@@ -1158,7 +1162,7 @@ fn zigzag(x: &[f64], pct: f64, peaks: bool) -> Vec<(f64, f64, f64)> {
 }
 
 /// Appendix C rectangle breakout (see RECT_RULES / RECT_NOTE).
-fn rect(x: &Ctx, from: usize, to: usize, zz: f64, hold: usize) -> Vec<Trade> {
+fn rect(x: &Ctx, from: usize, to: usize, zz: f64, hold: usize, heights: f64, [confirm, opposite, short]: [bool; 3]) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let n = c.len();
     let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
@@ -1182,25 +1186,40 @@ fn rect(x: &Ctx, from: usize, to: usize, zz: f64, hold: usize) -> Vec<Trade> {
     let (pk, tr) = (zigzag(h, zz, true), zigzag(l, zz, false));
     let h1: Vec<f64> = (0..n).map(|i| pk[i].0.max(pk[i].1)).collect();
     let l1: Vec<f64> = (0..n).map(|i| tr[i].0.min(tr[i].1)).collect();
-    let sig = |t: usize| -> bool {
-        if t < 1 { return false; }
+    // +1 upside breakout, -1 downside (option), 0 none
+    let sig = |t: usize| -> f64 {
+        if t < 2 { return 0.0; }
         let p12 = pk[t].0 > 0.97 * pk[t].1 && pk[t].0 < 1.03 * pk[t].1 && pk[t].2 < 180.0;
         let t12 = tr[t].0 > 0.97 * tr[t].1 && tr[t].0 < 1.03 * tr[t].1 && tr[t].2 < 180.0;
+        if !(p12 && t12 && v[t] > back(&v100, t, 2)) { return 0.0; }
+        // the breakout bar: a close beyond the edge; with `confirm`, 3% beyond it or the second close beyond it
+        let broke = |d: f64, e: &[f64]| {
+            if !confirm { return d * (c[t] - e[t]) > 0.0 && d * (c[t - 1] - e[t - 1]) <= 0.0; }
+            let ok = |i: usize| d * (c[i] - e[i] * (1.0 + 0.03 * d)) > 0.0 || (d * (c[i] - e[i]) > 0.0 && d * (c[i - 1] - e[i - 1]) > 0.0);
+            ok(t) && !ok(t - 1)
+        };
         let cd = back(&ci, t, 181);
         let s2 = back(&slope_c, t, 2);
-        fve[t] > 8.0 && fve_s[t] > 0.5 && s2 < 0.12 && s2 > -0.09 && c[t] > h1[t] && c[t - 1] <= h1[t - 1] && v[t] > back(&v100, t, 2)
-            && cd != 0.0 && back(&ci, t, 1) / cd < 1.0 && p12 && t12
+        if fve[t] > 8.0 && fve_s[t] > 0.5 && s2 < 0.12 && s2 > -0.09 && cd != 0.0 && back(&ci, t, 1) / cd < 1.0 && broke(1.0, &h1) { 1.0 }
+        else if short && broke(-1.0, &l1) { -1.0 } else { 0.0 }
     };
-    let (mut out, mut cur): (Vec<Trade>, Option<(Trade, f64, f64)>) = (vec![], None);
+    // (trade, stop, target, the other edge)
+    let (mut out, mut cur): (Vec<Trade>, Option<(Trade, f64, f64, f64)>) = (vec![], None);
     for t in from..to {
-        if let Some((tr0, stop, tgt)) = cur.as_ref() {
-            let e = tr0.legs[0].i;
-            let why = if c[t] < *stop { Some("stop: close below 0.98 x H1 (Column C)") } else if c[t] >= *tgt { Some("profit target (Column B or +55%)") }
+        if let Some((tr0, stop, tgt, far)) = cur.as_ref() {
+            let (e, d) = (tr0.legs[0].i, tr0.dir);
+            let why = if d * (c[t] - *stop) < 0.0 { Some("stop") } else if d * (c[t] - *tgt) >= 0.0 { Some("profit target") }
+                else if opposite && d * (c[t] - *far) < 0.0 { Some("opposite breakout") }
                 else if t - e >= hold { Some("inactivity stop (65 trading days)") } else { None };
             if let Some(w) = why { out.push(close_out(cur.take().unwrap().0, t + 1, o[t + 1], t, w)); }
-        } else if sig(t) {
-            let tgt = (h1[t] + 2.3 * (h1[t] - l1[t]).powf(0.8)).min(1.55 * h1[t]);
-            cur = Some((new_trade(1.0, t + 1, o[t + 1], t, "open"), 0.98 * h1[t], tgt));
+        } else {
+            let d = sig(t);
+            if d == 0.0 { continue; }
+            let (edge, far) = if d > 0.0 { (h1[t], l1[t]) } else { (l1[t], h1[t]) };
+            let h = h1[t] - l1[t];
+            let tgt = if heights > 0.0 { edge + d * heights * h } else if d > 0.0 { (h1[t] + 2.3 * h.powf(0.8)).min(1.55 * h1[t]) } else { (l1[t] - 2.3 * h.powf(0.8)).max(0.45 * l1[t]) };
+            let stop = if confirm { far } else { edge * (1.0 - 0.02 * d) };
+            cur = Some((new_trade(d, t + 1, o[t + 1], t, "open"), stop, tgt, far));
         }
     }
     finish(cur.map(|c| c.0), x, to, &mut out);
