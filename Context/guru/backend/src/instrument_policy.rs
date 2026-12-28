@@ -395,6 +395,9 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if crate::intraday_ep::K1_SPY.contains(&def.id) {
         return Some(Issue{status:"needs_data",note:format!("This day-trade system was written for S&P futures on a US clock; it runs on SPY 5-minute bars only (its point stop scaled to a percent); {ticker} would need invented times, so no result is published.")});
     }
+    if crate::intraday_ep::K5_SPY.contains(&def.id) { // lane K5
+        return Some(Issue{status:"needs_data",note:format!("This Farley day trade runs on SPY 1-minute bars only; other markets have not been compared, so no result is published for {ticker}.")});
+    }
     if crate::intraday_ep::K6_SPY.contains(&def.id) { // lane K6
         return Some(Issue{status:"needs_data",note:format!("This Carter day trade uses offsets, stops or a minimum gap in US cents; it runs on SPY 1-minute bars only, so no result is published for {ticker}.")});
     }
