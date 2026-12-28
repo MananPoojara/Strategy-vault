@@ -1,7 +1,7 @@
 //! Ed Gately, "Forecasting Profits Using Price & Time" (Wiley Trader's Exchange 1998), Ch.5 "The Monday Phenomenon", book p.86.
 //! Book id `gtlypt`. Ch.4 pp.68-71 adds the RSI and OBV crossings (R4 #1018, K5). Ch.5 rule: on each of the two Mondays before monthly options expiration (third Friday) buy at the open and sell
 //! at the same day's close, no stop. Lane K1 (16 Dec 2026). Independent check authors/titles-1030/K1w/k1_gately_ref.py.
-use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{dm_gt, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::mk;
 use super::lwlts::dow;
 
@@ -76,7 +76,8 @@ pub fn mean(v: &[f64], n: usize) -> Vec<f64> {
 pub fn cross_reverse(x: &Ctx, a: &[f64], b: &[f64], from: usize, to: usize) -> Vec<Trade> {
     let (mut out, mut side, mut open): (Vec<Trade>, f64, Option<(f64, usize, usize)>) = (vec![], 0., None);
     for t in 0..to {
-        let s = if a[t] > b[t] { 1. } else if a[t] < b[t] { -1. } else { continue };
+        // R4 #928: sides within 1e-9 are equal (float noise of an exact tie is not a cross)
+        let s = if dm_gt(a[t], b[t], b[t]) { 1. } else if dm_gt(b[t], a[t], b[t]) { -1. } else { continue };
         let crossed = side != 0. && s != side;
         side = s;
         if !crossed || t < from { continue; }
@@ -107,6 +108,14 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = cross_reverse(&x, &[0., 2., 2., 0., 0., 0.], &[1.; 6], 0, 5);
         assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.open)).collect::<Vec<_>>(), vec![(1., 2, 4, false), (-1., 4, 5, true)]);
+    }
+    #[test]
+    fn an_exact_tie_with_float_noise_is_no_cross() {
+        let r: Vec<Row> = (0..6).map(|i| row(&format!("2024-03-0{}", i + 1), 100., 100.)).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        // as on SPY 1994-01-21: both averages 47.41252, one a rounding step below
+        let t = cross_reverse(&x, &[47., 48., 47.41252 - 7e-15, 48., 48., 48.], &[47.41252; 6], 0, 5);
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.open)).collect::<Vec<_>>(), vec![(1., 2, true)]);
     }
     #[test]
     fn matches_independent_reference() {
