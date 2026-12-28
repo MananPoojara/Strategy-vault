@@ -73,6 +73,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if from >= to || to >= x.r.len() { return None; }
     if id == BEAR { return Some(bear_run(x, from, to)); }
     let arg = |k: &str| p.get(k).copied().or_else(|| params(id)?.iter().find(|d| d.key == k).map(|d| d.def)).unwrap_or(0.);
+    // the gold and S&P 500 cards refuse other instruments
+    let ticker = x.r.first().map_or("", |r| r.ticker.as_str());
+    let sym = crate::futures::ctx_market(x).map_or("", |m| m.sym);
+    if (id == STARS && sym != "&GC" && ticker != "GLD") || (id == ALLOC && sym != "&ES" && ticker != "SPY" && ticker != "SPX") { return Some(vec![]); }
     match id {
         STARS => return Some(stars(x, from, to)),
         MAXY => return Some(max_yield(x, from, to)),
@@ -299,13 +303,13 @@ fn fed_direction(x: &Ctx, from: usize, to: usize, short: bool) -> Vec<Trade> {
     }).collect();
     let raw = crate::futures::ctx_market(x).and_then(|m| crate::futures::quoted_close(m.sym));
     let quoted = |i: usize| raw.and_then(|m| m.get(&x.r[i].date)).copied().unwrap_or(x.c[i]);
-    let (mut low, mut room, mut stopped) = (f64::INFINITY, 0.0_f64, false);
+    let (mut room, mut stopped) = (0.0_f64, false);
     targets(x, from, to, |i, t| {
         let r = raising[past + i]?;
         if !short { return Some(f64::from(u8::from(!r))); }
         if !r { stopped = false; return Some(0.); }
-        if t.is_none() || x.c[i] < low { low = x.c[i]; room = 0.2 * quoted(i); }
-        if x.c[i] - low >= room && t.is_some() { stopped = true; }
+        // maximum loss from the entry (p.202), judged at the close
+        match t { None => room = 0.2 * quoted(i), Some(t) => stopped |= x.c[i] - t.legs[0].px >= room }
         Some(if stopped { 0. } else { -1. })
     })
 }
@@ -334,7 +338,9 @@ fn alloc(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 fn model123(x: &Ctx, from: usize, to: usize, yellow: f64) -> Vec<Trade> {
     let Some(b) = bear_bars(x) else { return vec![] };
     let mut seen = false; // bear_bars gives no light count before 45 weeks
-    let want: Vec<Option<f64>> = b.iter().map(|bar| { seen = bar.week.is_some(); seen.then(|| match bar.lights { 0 => 1., 1 => yellow, _ => 0. }) }).collect();
+    let (Some(eps), Some((past, v))) = (x.series("SHIL_EPS4Q"), crate::books::history(x, &["FEDTARGET"])) else { return vec![] };
+    // no signal while the P/E or the Fed target is missing: a missing light is not a green one
+    let want: Vec<Option<f64>> = b.iter().enumerate().map(|(i, bar)| { seen = bar.week.is_some() && eps[i].is_finite() && v[0][past + i].is_finite(); seen.then(|| match bar.lights { 0 => 1., 1 => yellow, _ => 0. }) }).collect();
     targets(x, from, to, |i, _| want[i])
 }
 
