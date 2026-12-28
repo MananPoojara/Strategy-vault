@@ -9,7 +9,7 @@ pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stoke
     "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_kurt_fade", "kftsm5_shock_fade",
     "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star",
     "kftsm5_jackson", "kftsm5_lorca", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall",
-    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake", "kftsm5_maxwell3", "kftsm5_timegoal", "kftsm5_wheat_weekday", "kftsm5_bond_weekday", "kftsm5_rates_inflation", "kftsm5_rates_sentiment", "kftsm5_meyers"];
+    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake", "kftsm5_maxwell3", "kftsm5_timegoal", "kftsm5_wheat_weekday", "kftsm5_bond_weekday", "kftsm5_rates_inflation", "kftsm5_rates_sentiment", "kftsm5_mcginley5", "kftsm5_meyers"];
 /// Corn future only (registered in futures.rs, not by ADMISSION below).
 pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_wheat_weekday", "kftsm5_bond_weekday", "kftsm5_rates_inflation", "kftsm5_rates_sentiment"];
 /// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
@@ -182,7 +182,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy when HRmax > threshold high and LRmax < threshold low\"; \"Sell when LRmax > threshold low and HRmax < threshold high\" (5th ed., PDF p.817)",
             "X|\"Close out all trades 5 minutes before the close of trading\" (5th ed., PDF p.817); the opposite signal reverses.",
             "A|QQQ values printed: n = 6, a = 0.75, threshold high 0.50, threshold low 1.05 (PDF p.817)."],
-          "[Declared adaptation] Minute bars of SPY and the indices, not QQQ. [Declared readings] The low range is taken as H(t-n) - L(t), the fall: with the printed L(t) - H(t-n) a sell needs a large rise while HRmax stays small, which practically never happens. One-minute bars; ATR = simple average true range of n bars; each day starts afresh."),
+          "[Declared adaptation] Minute bars of SPY and the indices, not QQQ. [Default as printed, R4 #1038] With LR = L(t) - H(t-n), LR never exceeds HR, so the printed sell cannot fire at the printed thresholds: the card only buys. [Labelled option] fall = 1 takes the low range as H(t-n) - L(t), the fall, and sells too. [Declared readings] One-minute bars; ATR = simple average true range of n bars; each day starts afresh."),
+        d("kftsm5_mcginley5", "Kaufman / McGinley January indicator: first five days up, hold the year", "Long", false, &[
+            "E|\"if each of the first five trading days of January are up, buy the S&P and hold for the entire year\" (5th ed., PDF p.502)",
+            "X|The last close of the year."],
+          "[Declared readings] A day is up when its close is above the previous close; buy at the close of the fifth day. The January-up variant the page also mentions is not in this card."),
     ]
 }
 
@@ -199,6 +203,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm5_rates_inflation" => ("kftsm5_rates_inflation", "Kaufman / Ruggiero T-bond from the inflation-yield ratio", "inflation"),
         "kftsm5_rates_sentiment" => ("kftsm5_rates_sentiment", "Kaufman / Ruggiero T-bond from Michigan consumer sentiment", "sentiment"),
         "kftsm5_meyers" => ("kftsm5_meyers", "Kaufman / Meyers adaptive intraday breakout", "n 6"),
+        "kftsm5_mcginley5" => ("kftsm5_mcginley5", "Kaufman / McGinley January indicator: first five days up, hold the year", "5 days"),
         "kftsm5_putcall" => ("kftsm5_putcall", "Kaufman put/call 65%", "10-day"),
         "kftsm5_divindex" => ("kftsm5_divindex", "Kaufman divergence index", "10 / 40"),
         "kftsm5_dmi2" => ("kftsm5_dmi2", "Kaufman / Colby 2-day DMI", "2-day"),
@@ -242,7 +247,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_inside3" => vec![p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.)],
         "kftsm5_star" => vec![p("avg", "Average body days (printed 20)", 20., 5., 100., 1.)],
         "kftsm5_jackson" => vec![],
-        "kftsm5_meyers" => vec![p("n", "Look-back bars", 6., 2., 25., 1.), p("a", "Power of n", 0.75, 0., 1.5, 0.05), p("hi", "High threshold", 0.50, 0., 5., 0.05), p("lo", "Low threshold", 1.05, 0., 5., 0.05)],
+        "kftsm5_mcginley5" => vec![],
+        "kftsm5_meyers" => vec![p("n", "Look-back bars", 6., 2., 25., 1.), p("a", "Power of n", 0.75, 0., 1.5, 0.05), p("hi", "High threshold", 0.50, 0., 5., 0.05), p("lo", "Low threshold", 1.05, 0., 5., 0.05), p("fall", "Low range: 0 = as printed L(t) - H(t-n) (buys only), 1 = our reading H(t-n) - L(t)", 0., 0., 1., 1.)],
         "kftsm5_rates_inflation" => vec![],
         "kftsm5_rates_sentiment" => vec![],
         "kftsm5_wheat_weekday" => vec![],
@@ -381,6 +387,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm5_bond_weekday" => bond_weekday(x, from, to),
         "kftsm5_rates_inflation" => rates_inflation(x, from, to),
         "kftsm5_rates_sentiment" => rates_sentiment(x, from, to),
+        "kftsm5_mcginley5" => mcginley5(x, from, to),
         "kftsm5_star" => {
             let k = len("avg");
             let body: Vec<f64> = (0..n).map(|i| x.c[i] - x.o[i]).collect();
@@ -679,6 +686,7 @@ fn rates_sentiment(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 
 fn meyers(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let (n, a, hi, lo) = (g("n").round().max(2.) as usize, g("a"), g("hi"), g("lo"));
+    let sign = if g("fall") >= 0.5 { -1.0 } else { 1.0 };
     let mut pos = Minute::default();
     for i in from..=to {
         let Some(day) = session(x, i) else { continue };
@@ -691,7 +699,7 @@ fn meyers(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade
         // (NHR, NLR) of bar k >= n
         let range = |k: usize| {
             let scale = (n as f64).powf(a) * tr[k + 1 - n..=k].iter().sum::<f64>() / n as f64;
-            ((day[k].h - day[k - n].l) / scale, (day[k - n].h - day[k].l) / scale)
+            ((day[k].h - day[k - n].l) / scale, sign * (day[k].l - day[k - n].h) / scale)
         };
         for k in 2 * n - 1..day.len() {
             let z = day[k];
@@ -711,6 +719,18 @@ fn meyers(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade
         }
     }
     pos.finish(to, x.c[to])
+}
+
+fn mcginley5(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let year = |t: usize| &x.r[t].date[..4];
+    let mut pos = Book::new();
+    for t in from.max(5)..=to {
+        // last bar of its year, known from the next bar
+        if x.r.get(t + 1).is_some_and(|n| n.date[..4] != x.r[t].date[..4]) { pos.exit(t, x.c[t], "year end"); }
+        let fifth = x.r[t].date[5..7] == *"01" && year(t - 4) == year(t) && year(t - 5) != year(t);
+        if fifth && t < to && (t - 4..=t).all(|k| x.c[k] > x.c[k - 1]) { pos.enter(1.0, t, x.c[t], "close"); }
+    }
+    pos.done(to, x.c[to])
 }
 
 /// Month-end rules on the position of the unadjusted close in the same month's 5-year range. No trades without RAW.Close.
