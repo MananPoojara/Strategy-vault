@@ -7,7 +7,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "oneils";
 const ID: &str = "oneils_short_50dma";
 
-const NOTE: &str = "[Stated rule, audit read D037876 rules_found; 4 counted unstated details (#339/#400, audit verdict wins #474)] (1) 'high volume / increased volume' break = volume above its own 50-day average; (2) a rally = a close above the 50-day average after a close below it, and the count restarts only when the stock makes a new absolute high: after a covered short the next high-volume break is shorted again, as the book says to keep watching a stock that stopped one out (pp.267-268); (3) 'former leader' = a rise of at least 100 percent from the lowest close in the 252 days before the peak to the peak close (the screen is a reading, the peak date itself is objective); (4) the general-market bear-trend filter is NOT applied (the book gives distribution days and follow-through days but no single on/off rule), so every qualifying break is shorted. Labelled, not counted: absolute peak = highest close so far; 5 months = 105 sessions; stop 7 percent (inside 'a little less than 8 percent') and target 20 percent (inside 20-30 percent) checked on the high and low of each later bar, a gap through a level fills at the open, stop first when one bar touches both; entry at the close of the breaking bar. The market follow-through-day and panic covers (p.83, 196-200) are market-level and not coded. The book prints hindsight model cases only, no backtest table.";
+const NOTE: &str = "[Stated rule, audit read D037876 rules_found; 4 counted unstated details (#339/#400, audit verdict wins #474)] (1) 'high volume / increased volume' break = volume above its own 50-day average; (2) a rally = a close above the 50-day average after a close below it, and the count restarts only when the stock makes a new absolute high: after a covered short the next high-volume break is shorted again, as the book says to keep watching a stock that stopped one out (pp.267-268); (3) 'former leader' = a rise of at least 100 percent from the lowest close in the 252 days before the peak to the peak close (the screen is a reading, the peak date itself is objective); (4) the general-market bear-trend filter is NOT applied (the book gives distribution days and follow-through days but no single on/off rule), so every qualifying break is shorted. Labelled, not counted: absolute peak = highest close so far; 5 months = 105 sessions; stop 7 percent (inside 'a little less than 8 percent') and target 20 percent (inside 20-30 percent) checked on the high and low of each later bar, a gap through a level fills at the open, stop first when one bar touches both; entry at the close of the breaking bar. The panic cover on the VIX (pp.198-200) is an option, off by default; the market follow-through-day cover (p.83, 196) is not coded. The book prints hindsight model cases only, no backtest table.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "O'Neil short sale: former leader breaks the 50-day average on volume after 3-4 rallies above it", group: "O'Neil · How to Make Money Selling Stocks Short", session: 0, dir: "Short", status: Status::Live,
@@ -27,7 +27,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("months", "Minimum sessions after the peak (printed 5-7 months, 21 per month)", 105., 63., 147., 1.),
         p("leader", "Former leader: minimum rise to the peak, percent", 100., 50., 300., 10.),
         p("undercut", "Cover as price reaches the lowest low of this many sessions before the break (pp.264-266; the look-back is our choice; 0 = off)", 0., 0., 120., 5.),
-        p("vix", "Cover at the close when the VIX closes above this level (printed 40, pp.198-200; 0 = off)", 0., 0., 60., 5.),
+        p("vix", "Cover when the VIX closes above this level (printed 40 for the CBOE VIX, pp.198-200; 0 = off)", 0., 0., 60., 5.),
         crate::connors::fill_param(),
     ])
 }
@@ -68,7 +68,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                             if x.o[j] <= cover { ex = Some((j, x.o[j], what)); break; }
                             if x.h[j] >= sp { ex = Some((j, sp, "stop")); break; }
                             if x.l[j] <= cover { ex = Some((j, cover, what)); break; }
-                            if panic > 0. && x.vix.close.get(j).is_some_and(|v| *v > panic) { ex = Some((j, x.c[j], "VIX panic")); break; }
+                            if panic > 0. && x.vix.close.get(j).is_some_and(|v| *v > panic) {
+                                // R4 #838: read on the close, filled at the next open unless the at-close fill is chosen; no next bar = stays open
+                                if crate::connors::at_close(p) { ex = Some((j, x.c[j], "VIX panic")); } else if let Some(k) = crate::connors::next_real(x, j, to) { ex = Some((k, x.o[k], "VIX panic")); }
+                                break;
+                            }
                         }
                         let (xi, xp, why, open) = match ex { Some((j, q, w)) => (j, q, w, false), None => (to, x.c[to], "open", true) };
                         if xi > i { out.push(Trade { dir: -1., legs: vec![Leg { i: ei, px: e, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: if ei == i { "close" } else { "open" }, signal_i: i, open, exits: vec![] }); }
@@ -104,7 +108,7 @@ mod tests {
         let base = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         for k in ["vix", "undercut"] {
             let t = run(ID, &x, 0, r.len() - 1, &Params::from([(k.into(), 40.)])).unwrap();
-            assert!(t[0].exit_i <= base[0].exit_i && (k != "vix" || t[0].exit_i == base[0].signal_i + 1), "{k}");
+            assert!(t[0].exit_i <= base[0].exit_i && (k != "vix" || t[0].exit_i == base[0].signal_i + 2), "{k}");
         }
     }
     /// REV-1216l: the former-leader rule is admitted on actual stocks only, never on an index or ETF.
