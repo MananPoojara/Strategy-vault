@@ -105,7 +105,7 @@ fn pick(v: &[f64], max: bool) -> Option<usize> {
 fn week(x: &Ctx, k: usize) -> i64 { (crate::day_number(&x.r[k].date) + 3).div_euclid(7) } // Monday-based weeks
 fn week_end(x: &Ctx, k: usize) -> bool { k + 1 < x.r.len() && week(x, k) != week(x, k + 1) }
 /// The bars that hold each week's Tuesday close (Monday's when the market is closed on Tuesday).
-fn tuesdays(days: &[i64]) -> Vec<usize> {
+pub(crate) fn tuesdays(days: &[i64]) -> Vec<usize> {
     let (week, wd) = (|k: usize| (days[k] + 3).div_euclid(7), |k: usize| (days[k] + 3).rem_euclid(7));
     (0..days.len()).filter(|&k| wd(k) == 1 || (wd(k) == 0 && k + 1 < days.len() && (week(k + 1) != week(k) || wd(k + 1) > 1))).collect()
 }
