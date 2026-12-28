@@ -366,9 +366,13 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
         })));
     }
     let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, _ => NYSE_AD };
-    let (past, v) = super::history(x, series)?;
-    let n = past + x.c.len();
-    Some((past, match id {
+    let (past, mut v) = super::history(x, series)?;
+    let total = past + x.c.len();
+    // R4 #933: the rule runs over the series' own rows; a blank day keeps the state. The A/D line card also needs the price rows.
+    let at: Vec<usize> = (0..total).filter(|&k| id == "kdta_ad_sma30" || v.iter().all(|c| c[k].is_finite())).collect();
+    for c in &mut v { *c = at.iter().map(|&k| c[k]).collect(); }
+    let n = at.len();
+    let own = match id {
         "kdta_ad_sma30" => {
             let mut sum = 0.;
             let line: Vec<f64> = (0..n).map(|k| { let d = v[0][k] - v[1][k]; if d.is_finite() { sum += d; } sum }).collect();
@@ -415,7 +419,8 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             states(n, |k, s| if m[k] < lo { 1 } else if m[k] > hi { 0 } else { s })
         }
         "kdta_yield_ratio" => {
-            let d = super::history_dates(x, series[0]);
+            let all = super::history_dates(x, series[0]);
+            let d: Vec<&String> = at.iter().map(|&k| &all[k]).collect();
             states(n, |k, s| {
                 if d[k][0..7] == d[k - 1][0..7] { return s; }
                 let (long, short) = (v[0][k - 1], v[1][k - 1]);
@@ -425,7 +430,13 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             })
         }
         _ => return None,
-    }))
+    };
+    let (mut tgt, mut j) = (vec![0; total], 0);
+    for k in 0..total {
+        if j < n && at[j] == k { j += 1; }
+        if j > 0 { tgt[k] = own[j - 1]; }
+    }
+    Some((past, tgt))
 }
 
 fn r1038_trades(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
