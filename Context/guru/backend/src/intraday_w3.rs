@@ -230,13 +230,14 @@ mod tests {
             let d = cat.iter().find(|d| d.id == *id).unwrap_or_else(|| panic!("{id}"));
             assert!(!ip::intraday_p1(d) && !ip::reviewed_cash_rule(d), "{id}");
             assert_eq!(crate::gate::get(id).unwrap().verdict, "withheld", "{id}");
-            assert!(crate::gate::get(id).unwrap().reason.contains("5% limit"), "{id}");
+            let why = crate::gate::get(id).unwrap().reason; // the jbcdt variants are withheld as duplicates (R4 #1134)
+            assert!(why.contains("5% limit") || why.contains("VARIANT"), "{id}");
             for t in ip::INTRADAY_P1_TICKERS { assert!(ip::check(d, t, false).is_some(), "{id} {t}"); }
         }
         // R4 #1113: the K2 minute cards opened after the independent reference matched (authors/k2-jbcdt/ref.py); SPY only
         for id in crate::books::jbcdt::K2 {
             let d = cat.iter().find(|d| d.id == *id).unwrap_or_else(|| panic!("{id}"));
-            assert!(ip::intraday_p1(d) && ip::check(d, "SPY", false).is_some() == super::held(id), "{id}");
+            assert_eq!((ip::intraday_p1(d), ip::check(d, "SPY", false).is_some()), (!super::held(id), super::held(id)), "{id}");
             assert!(ip::check(d, "SPX", false).is_some(), "{id}");
         }
         // the long side stays the reviewed daily rule; the other wave-1 ids are no longer withheld by the gate

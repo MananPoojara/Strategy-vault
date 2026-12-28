@@ -104,6 +104,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Lane K2 (R4 #1057, D001159). [Choices] (1) average length 9 (Fig. 8-5); (2) 10-minute bars; (3) reversing signal as the stop, not the dollar stop. No costs in the vault's run."),
         def!("jbcdt_keyrev", "Intraday key reversal bar (5-minute)", "Ch.12 · Traditional Methods", "Long/Short", Live,
             &["E|\"A key reversal up occurs when a market trades below the low of its last price bar, above the high of its last price bar, and closes above the close of its last price bar\"; down mirrored (p.117)",
+              "X|Not printed: the book gives no exit (read below as the opposite reversal).",
               "A|The book prints the pattern only, no stop and no exit. Read: 5-minute bars; enter at the next open; the opposite reversal reverses; stop at the reversal bar's far end; out at the day's last close.", BERN_PATH],
             "Lane K2 (R4 #1057, D001159). [Choices] (1) 5-minute bars; (2) a stop at the reversal bar's extreme; (3) exit on the opposite reversal; (4) stop exactly at the extreme. No costs in the vault's run."),
         def!("jbcdt_mac_scalp", "5/4 MAC scalp: buy the channel low, sell the channel high", "Ch.14 · Scalping the Markets", "Long/Short", Live,
