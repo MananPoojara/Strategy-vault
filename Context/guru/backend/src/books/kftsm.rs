@@ -115,6 +115,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"if close > ma + band then buy on close; if close < ma - band then sell on close\" band = ma*pcband/100 (TSM MA percent bands, CD Ch08, period(20), pcband(2.0)); p.267-268",
             "X|Reversal: always in once started",
             "F|The book prints the lower band differently: \"BL = MAt/p where p = a percentage, expressed as 1.05 for 5%\" (p.267). The disc program's ma - ma*pcband/100 runs by default (R4 #937); option lower = 1 runs the printed band MA / (1 + pcband/100).",
+            "F|Options, off by default (1987 edition): leave at the average instead of reversing (p.77); use the day's high and low, with yesterday's band and average as resting orders (p.78); enter only on volume 20% above its 10-day average (Waxenberg, p.179)",
         ], "Defaults = CD inputs."),
         d("kftsm_ma_tr_band", "Moving average with true-range bands", "Ch 8 · Bands and channels", "Long/Short", Live, &[
             "E|\"ma = average(close[1],period); avgtr = average(trange[1],period); if close > ma + avgtr*band then buy on close; if close < ma - avgtr*band then sell on close\" (TSM MA TR bands, CD Ch08, period(20), band(5))",
@@ -396,7 +397,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_two_ma_counter" => vec![p("slow", "Long (best-score) average", 40., 2., 250., 1.), p("fast", "Short (worst-score) average", 5., 1., 100., 1.), p("lag", "Entry delay (bars)", 0., 0., 1., 1.)],
         "kftsm_bb_ma" => vec![p("period", "MA / std-dev period", 20., 5., 100., 1.), p("nsd", "Band std devs", 2., 0.5, 4., 0.1)],
         "kftsm_fc_bb_abx" => vec![p("period", "MA / std-dev period", 21., 5., 100., 1.), p("nsd", "Outer band std devs (inner = half)", 2., 0.5, 4., 0.1)],
-        "kftsm_ma_pct_band" => vec![p("period", "MA period", 20., 2., 250., 1.), p("pcband", "Band (% of MA)", 2., 0.1, 10., 0.1), p("lower", "Lower band: 0 = disc program MA - MA x %, 1 = printed MA / (1 + %) (p.267)", 0., 0., 1., 1.)],
+        "kftsm_ma_pct_band" => vec![p("period", "MA period", 20., 2., 250., 1.), p("pcband", "Band (% of MA)", 2., 0.1, 10., 0.1), p("lower", "Lower band: 0 = disc program MA - MA x %, 1 = printed MA / (1 + %) (p.267)", 0., 0., 1., 1.), p("neutral", "Exit at the average, stay out until the next band (p.77; 0/1)", 0., 0., 1., 1.), p("intraday", "Day high/low through the band enters, through the average exits (p.78; 0/1)", 0., 0., 1., 1.), p("volf", "Enter only on volume 20% above its 10-day average (p.179; 0/1)", 0., 0., 1., 1.)],
         "kftsm_ma_tr_band" => vec![p("period", "MA / ATR period", 20., 2., 250., 1.), p("band", "Band (x average true range)", 5., 0.1, 10., 0.1)],
         "kftsm_triple_smooth" => vec![p("len1", "First smoothing period", 20., 2., 100., 1.), p("len2", "Second smoothing period", 10., 2., 100., 1.), p("len3", "Third smoothing period", 5., 2., 100., 1.)],
         "kftsm_vol_breakout" => vec![p("length", "ATR period", 20., 2., 100., 1.), p("factor", "Volatility factor k", 3., 0.5, 5., 0.1), p("vlag", "1 = previous bar's ATR (text), 0 = include today (CD Ch08)", 1., 0., 1., 1.)],
@@ -973,11 +974,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ma = sma(c, u("period").max(1));
             let k = g("pcband") / 100.;
             let printed = g("lower") >= 0.5;
+            let (hl, volf) = (g("intraday") >= 0.5, g("volf") >= 0.5);
+            let neutral = hl || g("neutral") >= 0.5; // p.78: the high/low rules exit at the average
+            let up: Vec<f64> = ma.iter().map(|m| m + m * k).collect();
+            let dn: Vec<f64> = ma.iter().map(|m| if printed { m / (1. + k) } else { m - m * k }).collect();
+            // p.179: volume 20% above its 10-day average confirms
+            let ok = |i: usize| !volf || (i >= 9 && x.r[i].volume.is_some_and(|v| v >= 1.2 * (i - 9..=i).map(|j| x.r[j].volume.unwrap_or(f64::NAN)).sum::<f64>() / 10.));
             let mut b = Bk::new(x, from, to);
             for i in from..=to {
-                if c[i] > ma[i] + ma[i] * k { b.at_close(i, 1, "close above upper band"); }
-                let lower = if printed { ma[i] / (1. + k) } else { ma[i] - ma[i] * k };
-                if c[i] < lower { b.at_close(i, -1, "close below lower band"); }
+                if hl {
+                    // yesterday's levels are the resting orders; today's volume is not known at an intraday fill
+                    if i == 0 { continue; }
+                    let j = i - 1;
+                    if b.pos() > 0 && l[i] <= ma[j] { b.exit(i, o[i].min(ma[j]), "low through the average"); }
+                    if b.pos() < 0 && h[i] >= ma[j] { b.exit(i, o[i].max(ma[j]), "high through the average"); }
+                    if ok(j) && h[i] >= up[j] { b.go(i, 1, o[i].max(up[j]), "stop", "high through upper band"); }
+                    else if ok(j) && l[i] <= dn[j] { b.go(i, -1, o[i].min(dn[j]), "stop", "low through lower band"); }
+                } else {
+                    if neutral && ((b.pos() > 0 && c[i] < ma[i]) || (b.pos() < 0 && c[i] > ma[i])) { b.exit(i, c[i], "back through the average"); }
+                    if ok(i) && c[i] > up[i] { b.at_close(i, 1, "close above upper band"); }
+                    if ok(i) && c[i] < dn[i] { b.at_close(i, -1, "close below lower band"); }
+                }
             }
             b.done()
         }
