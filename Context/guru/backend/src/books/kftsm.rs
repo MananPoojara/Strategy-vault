@@ -426,7 +426,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_multi_tf" => vec![p("fast", "Daily slow-K period", 5., 3., 30., 1.), p("slow", "Weekly regression period", 50., 5., 100., 1.), p("overbot", "Overbought", 80., 50., 95., 1.), p("oversold", "Oversold", 20., 5., 50., 1.)],
         "kftsm_month_end" => vec![p("day", "Entry: 0 last trading day, 1 second-to-last", 0., 0., 1., 1.), p("exit_day", "Exit on trading day N of the new month", 4., 1., 10., 1.)],
         "kftsm_hirsch" => vec![p("in_month", "Entry month", 11., 1., 12., 1.), p("out_month", "Exit month", 4., 1., 12., 1.)],
-        "kftsm_early_patterns" => vec![p("wait", "Minutes after the open for the second entry (printed: 20 or 30)", 20., 10., 60., 5.)],
+        "kftsm_early_patterns" => vec![p("wait", "Minutes after the open for the second entry (printed: 20 or 30)", 20., 10., 60., 5.),
+            p("dir", "Opening direction: 0 = move of the first 5 minutes (p.317), 1 = the gap from the previous close", 0., 0., 1., 1.)],
         "kftsm_cot_jiler" => vec![p("level", "Smallest deviation from normal (points of open interest; printed floor 5)", 5., 1., 40., 1.)],
         "kftsm_first_hour" => vec![p("length", "Days in the average daily range (code input 10)", 10., 2., 50., 1.), p("off", "Stop offset beyond the first-hour high/low (S&P points; '20 point' = 0.20)", 0.2, 0., 5., 0.05)], // intraday EP block (K42)
         _ => return None,
@@ -756,7 +757,7 @@ pub fn validate(id: &str, p: &Params) -> Option<String> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == "kftsm_early_patterns" {
         let wait = p.get("wait").copied().unwrap_or(20.).round().clamp(10., 60.) as usize;
-        return (from <= to && to < x.r.len()).then(|| early_patterns(x, from, to, wait / 5));
+        return (from <= to && to < x.r.len()).then(|| early_patterns(x, from, to, wait / 5, p.get("dir").copied().unwrap_or(0.) >= 0.5));
     }
     if id == "kftsm_first_hour" { // intraday EP block (K42)
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
@@ -1571,12 +1572,12 @@ fn first_hour(x: &Ctx, from: usize, to: usize, len: usize, off: f64) -> Vec<Trad
 // ---- end intraday EP block
 
 /// p.282: fade the first 5 minutes' move at the 6th minute, reverse into it at 5 x `k` minutes, flat at the close.
-fn early_patterns(x: &Ctx, from: usize, to: usize, k: usize) -> Vec<Trade> {
+fn early_patterns(x: &Ctx, from: usize, to: usize, k: usize, gap: bool) -> Vec<Trade> {
     let mut bk = crate::intraday_ep::Book::default();
     for i in from.max(1)..=to {
         let Some((_, _, _, b)) = crate::intraday_ep::day_bars(x, i, 5) else { continue };
         if b.len() <= k { continue; }
-        let first = b[0].c - b[0].o;
+        let first = if gap { x.r[i].open - x.r[i - 1].close } else { b[0].c - b[0].o };
         if first == 0. || !first.is_finite() { continue; }
         let d = first.signum();
         bk.enter(-d, i, b[1].o, "open", "fade");
