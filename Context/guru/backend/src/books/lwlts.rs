@@ -613,6 +613,7 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
     for i in from.max(1)..=to {
         let (o, h, l, c) = (x.o[i], x.h[i], x.l[i], x.c[i]);
         let open_pos = |dir: f64, px: f64| {
+            let px = crate::intraday::open_entry(x, i, px).0; // R4 #988 (a): stop and target from the price really paid
             let rs = cfg.stop_rng * (x.h[i - 1] - x.l[i - 1]);
             // lane F1D: "$1,500 or 50 percent of the previous day's range" (p.61) = the nearer of the two when both are set
             let st = if dir < 0.0 && cfg.stop_s.is_finite() { cfg.stop_s } else { cfg.stop };

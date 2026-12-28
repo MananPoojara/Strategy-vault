@@ -401,6 +401,7 @@ fn simulate_ep6(x: &Ctx, bars: &Bars, from: usize, to: usize, logic: &str, dir: 
         if cur.is_some() || !signal(bars, &dnf, i) { continue; }
         let (k, fill) = if at_open { if i >= to { continue; } (i + 1, x.o[i + 1]) } else { (i, x.c[i]) };
         if !fill.is_finite() { continue; }
+        let fill = if at_open { crate::intraday::open_entry(x, k, fill).0 } else { fill }; // R4 #988 (a)
         let (tp, sp) = levels(fill);
         let active = if at_open && entry_bar_exits { k } else { k + 1 };
         let t = Trade { dir, legs: vec![Leg { i: k, px: fill, w: 1. }], exit_i: k, exit_px: fill, reason: String::new(),
