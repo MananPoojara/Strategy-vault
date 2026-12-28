@@ -2,8 +2,13 @@
 //! module (kftsm.rs) does not hold. Lane K1, R4 #1008 (28 Dec 2026). Page numbers are PDF pages (printed + 20).
 use crate::connors::{rsi, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::tselhs::Book;
+use crate::intraday::Bar1;
+use crate::intraday_ep::{nbars, session_close, Book as Minute, Fill};
 
-pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stokes_rsi2d", "kftsm5_fade_fast"];
+pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stokes_rsi2d", "kftsm5_fade_fast",
+    "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar"];
+/// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
+pub const INTRA: &[&str] = &["kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const GROUP: &str = "Kaufman, Trading Systems and Methods 5th ed.";
@@ -32,6 +37,27 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Exit the long position when the slow average turns down. Cover the short position when the slow average turns up\" (5th ed., PDF p.970)",
             "A|PDF p.971 prints for NASDAQ futures: 72 trades, 47% profitable, profit factor 2.26 (moving average alone: 212 trades, 35%, 1.51), with no lengths stated."],
           "[Declared readings] Two unstated choices: fast length 5 and slow length 40 (the pairing the book uses on PDF p.438); they were not fitted to the printed table. Simple averages; an average is up or down by its last one-day change (no change keeps the direction). Orders at the close."),
+        d("kftsm5_ma40_stoch5", "Kaufman: 40-day average trend, entry timed by the 5-day stochastic (20 / 80)", "Both", false, &[
+            "E|\"Buy when the 40-day trend is up and the 5-day stochastic < 20. Sell when the 40-day trend is down and the 5-day stochastic > 80\" (5th ed., PDF p.438)",
+            "X|\"It may also be better to enter trades using this timing method but exit immediately when the trend changes\" (5th ed., PDF p.438)"],
+          "[Declared readings] Three choices: the stochastic is the raw 5-day %K; the trend is up or down by the last one-day change of the 40-day average; the exit is the trend turn the page suggests. Orders at the close. The page's forced entry after n days is not coded."),
+        d("kftsm5_midday_sr", "Kaufman TSM Midday Support/Resistance: afternoon reversal at, or breakout of, the morning range (30-minute bars)", "Both", false, &[
+            "F|\"Define 'afternoon' beginning at 12:00 P.M. local time. Record the high and low from the open until 12:00 P.M.\" (5th ed., PDF p.774)",
+            "E|\"If there is no position or we are short, and the closing price of the bar is in the lower 25% of the morning high-low range, then cover shorts and go long\"; mirrored for shorts in the highest 25% (5th ed., PDF p.774)",
+            "X|\"If we are long and prices break below the low of the morning range, then exit longs and go short\"; mirrored above the morning high (5th ed., PDF p.774). Trades can be held into the next day",
+            "A|PDF p.774 prints for S&P futures, January 2000 to mid-May 2011: $268 a trade on 8,404 trades, one contract, no costs."],
+          "[Declared adaptation] Minute bars of SPY, the SPX cash index and the NIFTY indices, not S&P futures; 12:00 is the exchange's own clock. [Declared readings] A break is a resting stop at the morning high or low (filled there, or at the open beyond it); the 25% zones are tested at each 30-minute close and a close outside the morning range is not in a zone. 15-minute bars are the page's other choice (option)."),
+        d("kftsm5_gap_hl", "Kaufman TSM Intraday High-Low: fade a 0.50% opening gap, stop and reverse at the day's low or high", "Both", false, &[
+            "F|\"Define a minimum gap ... For the S&P, a gap of 0.50% is used. Define the bar on which a signal will be taken\" (5th ed., PDF p.792)",
+            "E|\"Buy on the designated bar if the gap is satisfied and the gap direction is down. Set a stop and reverse as the low of the day at the time of entry\"; sell short on a gap up, stop and reverse at the high (5th ed., PDF p.792-793)",
+            "X|\"Exit on the close of the day\" (5th ed., PDF p.793)",
+            "A|PDF p.793 prints for the S&P, 30-minute bars, January 2000 to May 2011: more than 1,600 trades, $32 average profit per contract, no costs."],
+          "[Declared adaptation] SPY and NIFTY minute bars, not the large S&P contract; the SPX cash index is not run because its first print is not a real open. [Declared readings] The designated bar is the first 30-minute bar (entry at its close); the gap is today's first price against the previous day's last minute; the trade reverses once only."),
+        d("kftsm5_first_bar", "Kaufman: at the end of the first 30 minutes, trade in the direction from the previous close; out at the close", "Both", false, &[
+            "F|\"there was a modest continuation of the prior close to end of first bar direction throughout the day\" (5th ed., PDF p.712)",
+            "E|\"a small profit ... can be extracted by taking a position at the end of the first bar in the direction of the previous close\" (5th ed., PDF p.714)",
+            "X|The position is held for the rest of the day (5th ed., PDF p.714 prints \"end of first bar\", where the figures of p.712 show the move to the day's close)"],
+          "[Declared readings] The direction is the first 30-minute close against the previous day's last minute (p.712). Page 714 misprints the exit as the end of the first bar; the exit used is the day's close. No trade when the two prices are equal."),
     ]
 }
 
@@ -41,6 +67,10 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm5_vwmacd" => ("kftsm5_vwmacd", "Kaufman volume-weighted MACD", "12 / 26"),
         "kftsm5_stokes_rsi2d" => ("kftsm5_stokes_rsi2d", "Kaufman / Stokes 2-day-change RSI", "10 / 90"),
         "kftsm5_fade_fast" => ("kftsm5_fade_fast", "Kaufman fade-the-fast-trend", "5 / 40"),
+        "kftsm5_ma40_stoch5" => ("kftsm5_ma40_stoch5", "Kaufman 40-day trend with 5-day stochastic timing", "40 / 5"),
+        "kftsm5_midday_sr" => ("kftsm5_midday_sr", "Kaufman TSM Midday Support/Resistance", "30-minute"),
+        "kftsm5_gap_hl" => ("kftsm5_gap_hl", "Kaufman TSM Intraday High-Low gap fade", "0.50% gap"),
+        "kftsm5_first_bar" => ("kftsm5_first_bar", "Kaufman first-30-minutes direction", "30-minute"),
         _ => return None,
     })
 }
@@ -52,6 +82,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_vwmacd" => vec![p("fast", "Fast days", 12., 2., 100., 1.), p("slow", "Slow days", 26., 3., 300., 1.), p("k", "Signal smoothing constant", 0.20, 0.01, 1., 0.01)],
         "kftsm5_stokes_rsi2d" => vec![p("n", "RSI length (14; 2 = RSI(2) as labelled in Figure 9.12a, 5th ed. PDF p.410)", 14., 2., 100., 1.), p("low", "Buy below", 10., 1., 49., 1.), p("high", "Sell above", 90., 51., 99., 1.)],
         "kftsm5_fade_fast" => vec![p("fast", "Fast average days", 5., 2., 100., 1.), p("slow", "Slow average days", 40., 3., 300., 1.)],
+        "kftsm5_ma40_stoch5" => vec![p("ma", "Trend average days", 40., 3., 300., 1.), p("k", "Stochastic days", 5., 2., 100., 1.), p("low", "Buy below", 20., 1., 49., 1.), p("high", "Sell above", 80., 51., 99., 1.)],
+        "kftsm5_midday_sr" => vec![p("bar", "Bar minutes (30; 15 = the page's other choice)", 30., 15., 30., 15.), p("zone", "Zone, % of the morning range", 25., 1., 49., 1.)],
+        "kftsm5_gap_hl" => vec![p("gap", "Minimum opening gap, %", 0.50, 0.05, 5., 0.05), p("bar", "Designated first bar, minutes", 30., 5., 120., 5.)],
+        "kftsm5_first_bar" => vec![p("bar", "First bar, minutes", 30., 5., 120., 5.)],
         _ => return None,
     })
 }
@@ -79,6 +113,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
     let len = |k: &str| g(k).round().max(1.) as usize;
+    if INTRA.contains(&id) { return Some(intraday(id, x, from, to, &g)); }
     let n = x.r.len();
     let vol = |t: usize| x.r[t].volume.unwrap_or(f64::NAN);
     Some(match id {
@@ -116,6 +151,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             pos.done(to, x.c[to])
         }
+        "kftsm5_ma40_stoch5" => {
+            let ma = crate::connors::sma(&x.c, len("ma"));
+            let k = len("k");
+            let (mut trend, mut pos) = (0.0, Book::new());
+            for t in 1..=to {
+                if ma[t] > ma[t - 1] { trend = 1.0 } else if ma[t] < ma[t - 1] { trend = -1.0 }
+                if t < from || t + 1 < k { continue; }
+                if pos.side() != 0.0 && trend == -pos.side() { pos.exit(t, x.c[t], "trend turned"); }
+                let hh = x.h[t + 1 - k..=t].iter().fold(f64::MIN, |a, &b| a.max(b));
+                let ll = x.l[t + 1 - k..=t].iter().fold(f64::MAX, |a, &b| a.min(b));
+                let st = 100.0 * (x.c[t] - ll) / (hh - ll);
+                if pos.side() == 0.0 && ((trend > 0.0 && st < g("low")) || (trend < 0.0 && st > g("high"))) { pos.enter(trend, t, x.c[t], "close"); }
+            }
+            pos.done(to, x.c[to])
+        }
         _ => {
             let (fast, slow) = (crate::connors::sma(&x.c, len("fast")), crate::connors::sma(&x.c, len("slow")));
             let dir = |m: &[f64], t: usize, was: f64| if m[t] > m[t - 1] { 1.0 } else if m[t] < m[t - 1] { -1.0 } else { was };
@@ -134,6 +184,60 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     })
 }
 
+/// The three day rules, walked on the day's 1-minute bars.
+fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let mut pos = Minute::default();
+    let bar = g("bar").round().clamp(5., 120.) as u16;
+    for i in from..=to {
+        let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
+        let t = x.r[i].ticker.as_str();
+        let (open, close) = (crate::intraday::session_open(t, &x.r[i].date), session_close(t));
+        let Some(last) = m.last().copied() else { continue };
+        if id == "kftsm5_midday_sr" {
+            const NOON: u16 = 12 * 60;
+            let (pm, am): (Vec<Bar1>, Vec<Bar1>) = m.iter().filter(|z| z.m >= open).partition(|z| z.m >= NOON);
+            if am.is_empty() { continue; }
+            let (hi, lo) = (am.iter().fold(f64::MIN, |a, z| a.max(z.h)), am.iter().fold(f64::MAX, |a, z| a.min(z.l)));
+            let zone = g("zone") / 100.0 * (hi - lo);
+            for b in nbars(&pm, NOON, bar, close) {
+                for z in &pm[b.a..b.b] {
+                    if pos.dir() > 0.0 && z.l < lo { let px = z.o.min(lo); pos.at_touch(t, z, px); pos.enter(-1.0, i, px, "stop", "morning low broken"); }
+                    else if pos.dir() < 0.0 && z.h > hi { let px = z.o.max(hi); pos.at_touch(t, z, px); pos.enter(1.0, i, px, "stop", "morning high broken"); }
+                }
+                let d = if b.c >= lo && b.c <= lo + zone { 1.0 } else if b.c <= hi && b.c >= hi - zone { -1.0 } else { 0.0 };
+                if d != 0.0 && zone > 0.0 { pos.at(t, pm[b.b - 1].m, Fill::Close); pos.enter(d, i, b.c, "close", "reversal at the morning range"); }
+            }
+            continue;
+        }
+        // Both other rules need the previous day's last price and act at the first bar's close.
+        let Some(prev) = i.checked_sub(1).and_then(|k| crate::intraday_w2b::day(x, k)).and_then(|p| p.last().map(|z| z.c)) else { continue };
+        let split = m.partition_point(|z| z.m < open + bar);
+        if split == 0 || split == m.len() { continue; }
+        let (first, rest) = m.split_at(split);
+        let (entry, em) = (first[split - 1].c, first[split - 1].m);
+        let d = if id == "kftsm5_first_bar" {
+            if entry > prev { 1.0 } else if entry < prev { -1.0 } else { 0.0 }
+        } else {
+            let gap = 100.0 * (first[0].o / prev - 1.0);
+            if gap <= -g("gap") { 1.0 } else if gap >= g("gap") { -1.0 } else { 0.0 }
+        };
+        if d == 0.0 { continue; }
+        pos.at(t, em, Fill::Close);
+        pos.enter(d, i, entry, "close", "entry");
+        if id == "kftsm5_gap_hl" {
+            let stop = if d > 0.0 { first.iter().fold(f64::MAX, |a, z| a.min(z.l)) } else { first.iter().fold(f64::MIN, |a, z| a.max(z.h)) };
+            if let Some(z) = rest.iter().find(|z| if d > 0.0 { z.l <= stop } else { z.h >= stop }) {
+                let px = if d > 0.0 { z.o.min(stop) } else { z.o.max(stop) };
+                pos.at_touch(t, z, px);
+                pos.enter(-d, i, px, "stop", "stop and reverse");
+            }
+        }
+        pos.at(t, last.m, Fill::Close);
+        pos.exit(i, last.c, "day's close");
+    }
+    pos.finish(to, x.c[to])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,11 +246,25 @@ mod tests {
         let mut r = super::super::sctraub::tests::bars(3000);
         for (i, b) in r.iter_mut().enumerate() { b.volume = Some(1000. + (i % 7) as f64 * 100.); }
         let x = Ctx::new(&r, &r, &[]);
-        for id in REVIEWED {
+        for id in REVIEWED.iter().filter(|id| !INTRA.contains(id)) {
             let t = run(id, &x, 100, r.len() - 1, &Params::new()).unwrap();
             assert!(!t.is_empty() || *id == "kftsm5_stokes_rsi2d", "{id}");
             assert!(t.iter().all(|z| z.legs[0].i >= 100 && z.exit_i >= z.legs[0].i), "{id}");
             if *id == "kftsm5_stokes_rsi2d" { assert!(t.iter().all(|z| z.open || z.exit_i == z.legs[0].i + 1)); }
+        }
+    }
+    /// KF5_T=<ticker> KF5_OUT=<dir> with VAULT_US (or VAULT_IDX for NIFTY) and VAULT_M1_DIR.
+    #[test]
+    #[ignore]
+    fn dump_m1() {
+        let t = std::env::var("KF5_T").unwrap();
+        let rows = crate::load_csv(&std::env::var(if t.starts_with("NIFTY") { "VAULT_IDX" } else { "VAULT_US" }).unwrap()).unwrap().remove(&t).unwrap();
+        let mut x = Ctx::new(&rows, &rows, &[]);
+        x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(&std::env::var("VAULT_M1_DIR").unwrap(), &t).unwrap())));
+        let from = rows.partition_point(|r| r.date.as_str() < x.minutes.unwrap().first());
+        for id in INTRA.iter().chain(&["kftsm5_ma40_stoch5"]) {
+            let s: String = run(id, &x, if INTRA.contains(id) { from } else { 0 }, rows.len() - 1, &Params::new()).unwrap().iter().map(|z| format!("{},{},{:.4},{},{:.4},{}\n", z.dir as i8, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px, z.open as u8)).collect();
+            std::fs::write(format!("{}/{id}.csv", std::env::var("KF5_OUT").unwrap()), s).unwrap();
         }
     }
     /// Reference dump for the lane's Python check: KF5_CSV=<file of one ticker: date,close,volume> KF5_OUT=<dir>.
@@ -156,7 +274,7 @@ mod tests {
         let csv = std::fs::read_to_string(std::env::var("KF5_CSV").unwrap()).unwrap();
         let r: Vec<crate::Row> = csv.lines().map(|l| { let f: Vec<&str> = l.split(',').collect(); let c = f[1].parse().unwrap(); crate::Row { ticker: "T".into(), date: f[0].into(), open: c, high: c, low: c, close: c, volume: f[2].parse().ok() } }).collect();
         let x = Ctx::new(&r, &r, &[]);
-        for id in REVIEWED {
+        for id in REVIEWED.iter().filter(|id| !INTRA.contains(id)) {
             let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
             let s: String = t.iter().map(|z| format!("{},{},{},{}\n", z.dir as i8, r[z.legs[0].i].date, r[z.exit_i].date, z.open as u8)).collect();
             std::fs::write(format!("{}/{id}.csv", std::env::var("KF5_OUT").unwrap()), s).unwrap();
@@ -166,7 +284,7 @@ mod tests {
 
 // Instrument admission: Kaufman 5th ed. (R4 #1008, lane K1).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "kftsm" && reviewed(def.id),
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "kftsm" && reviewed(def.id) && !INTRA.contains(&def.id),
     label: "Kaufman states these rules for price series in general (NASDAQ futures for the printed fade table). Runs on indices, ETFs and stocks, US and India, are a declared application.",
-    basis: "Perry J. Kaufman, Trading Systems and Methods, 5th ed., PDF pp.409, 556, 563-564, 970-971, read from the page images (R4 #1008, lane K1)",
+    basis: "Perry J. Kaufman, Trading Systems and Methods, 5th ed., PDF pp.409, 438, 556, 563-564, 970-971, read from the page images (R4 #1008, lane K1)",
 };
