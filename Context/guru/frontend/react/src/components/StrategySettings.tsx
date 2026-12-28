@@ -43,9 +43,12 @@ export function draftErrors(d: Draft): Partial<Record<keyof Draft, string>> {
   if (!num(d.maxPos, 1, 100) || !Number.isInteger(+d.maxPos)) e.maxPos = "Enter a whole number from 1 to 100.";
   return e;
 }
-/** URL-state keys of a draft. Brokerage is stored as the engine's fee in bps per side; open positions apply to basket runs only. */
-export function draftPatch(d: Draft, basket = false): Record<string, string> {
-  return {...(basket ? {max_positions: String(+d.maxPos), position_choice: ["10", "20"].includes(String(+d.maxPos)) ? String(+d.maxPos) : "custom"} : {}), report_mode: d.sizeMode, equity: String(+d.equity), size_pct: String(+d.sizePct), alloc: String(+d.alloc),
+/** URL-state keys of a draft. Brokerage is stored as the engine's fee in bps per side; open positions apply to basket runs only.
+ * The page's Slippage and Rollover buttons start off: an amount typed here (changed from `was`, not the default) switches its button on. */
+export function draftPatch(d: Draft, basket = false, was: Draft = d): Record<string, string> {
+  const typed = (k: keyof typeof DEFAULT_COSTS) => +d[k] > 0 && +d[k] !== +was[k] && +d[k] !== +DEFAULT_COSTS[k];
+  return {...(typed("slippage") ? {slip_on: "1"} : {}), ...(typed("rollLong") || typed("rollShort") ? {roll_on: "1"} : {}),
+    ...(basket ? {max_positions: String(+d.maxPos), position_choice: ["10", "20"].includes(String(+d.maxPos)) ? String(+d.maxPos) : "custom"} : {}), report_mode: d.sizeMode, equity: String(+d.equity), size_pct: String(+d.sizePct), alloc: String(+d.alloc),
     cost: String(+(+d.brokerage * 100).toFixed(6)), slip: String(+d.slippage), roll_long: String(+d.rollLong), roll_short: String(+d.rollShort), dead_stock: d.deadStock, penny: String(+d.penny)};
 }
 const RERUN: (keyof Draft)[] = ["maxPos", "brokerage", "slippage", "rollLong", "rollShort", "deadStock", "penny"];
@@ -216,7 +219,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
             </>}
             <button type="button" onClick={close}>Cancel</button>
             <button type="button" className="strategy-settings-apply" disabled={invalid || Object.keys(errors).length > 0 || (bt ? !btChanged && !paramsChanged : Boolean(disabledReason) && !paramsChanged)}
-              onClick={() => {close(); const patch = bt && draftBt && btChanged ? draftPatch(draftBt, bt.basket) : undefined;
+              onClick={() => {close(); const patch = bt && draftBt && btChanged ? draftPatch(draftBt, bt.basket, draftOf(bt)) : undefined;
                 if (patch) onApply(patch.report_mode as ReturnDisplayMode, paramsChanged ? encoded! : undefined, patch);
                 else if (paramsChanged) onApply(draft, encoded!); else onApply(draft);}}>{bt && (rerun || paramsChanged) ? "Run backtest" : "Apply"}</button>
           </footer>

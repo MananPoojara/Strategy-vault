@@ -1559,7 +1559,7 @@ function exitCheck(t) { return tradeExitCheck(t); }
 // ================================================================ FULL VARIANT 1
 // Routes:  #/  landing (legends)  ·  #/guru/<id>  author grid  ·  #/strategies  all gurus  ·  #/s/<id>  one strategy
 // Filters live in a top navbar of dropdowns (DaisyUI-style); animation by motion.dev; charts in the Bklit style.
-DEF.research_mode=''; DEF.side=''; DEF.slip='0.3'; DEF.roll_long='1'; DEF.roll_short='0.5'; DEF.slip_on='1'; DEF.roll_on='1'; DEF.carry=''; /* cost settings of a backtest page (user 24 Dec 2026): % per trade, % per 30 days and their buttons; slippage and carry (bps) are worked out from them in costSettings() */ DEF.view = 'grid'; DEF.region = 'in'; DEF.from = ''; DEF.to = ''; DEF.cost = '0'; DEF.slippage='0'; DEF.rollover='0'; DEF.basket=''; DEF.run_scope='single'; DEF.report_mode='fixed'; DEF.equity='1000000'; DEF.size_pct='100'; DEF.alloc=''; DEF.dead_stock='0'; DEF.penny='0'; DEF.membership='current'; DEF.max_positions='10'; DEF.position_choice='10'; DEF.p = ''; DEF.library_scope='trading'; DEF.library_market=''; DEF.library_q=''; DEF.library_view='authors'; DEF.library_sort='default'; DEF.book_category=''; DEF.library_limit='24'; DEF.library_page='1';DEF.list_page='1'; DEF.source_page='1'; DEF.book_progress=''; Object.assign(DEF,CLEAR_ALL); // p = custom strategy settings 'key:value,…' (empty = the book's) // custom backtest period, kept in the link
+DEF.research_mode=''; DEF.side=''; DEF.slip='0.3'; DEF.roll_long='1'; DEF.roll_short='0.5'; DEF.slip_on='0'; DEF.roll_on='0'; DEF.carry=''; /* cost settings of a backtest page (user 24 Dec 2026): % per trade, % per 30 days and their buttons, both off until switched on (user 28 Dec 2026); slippage and carry (bps) are worked out from them in costSettings() */ DEF.view = 'grid'; DEF.region = 'in'; DEF.from = ''; DEF.to = ''; DEF.cost = '0'; DEF.slippage='0'; DEF.rollover='0'; DEF.basket=''; DEF.run_scope='single'; DEF.report_mode='fixed'; DEF.equity='1000000'; DEF.size_pct='100'; DEF.alloc=''; DEF.dead_stock='0'; DEF.penny='0'; DEF.membership='current'; DEF.max_positions='10'; DEF.position_choice='10'; DEF.p = ''; DEF.library_scope='trading'; DEF.library_market=''; DEF.library_q=''; DEF.library_view='authors'; DEF.library_sort='default'; DEF.book_category=''; DEF.library_limit='24'; DEF.library_page='1';DEF.list_page='1'; DEF.source_page='1'; DEF.book_progress=''; Object.assign(DEF,CLEAR_ALL); // p = custom strategy settings 'key:value,…' (empty = the book's) // custom backtest period, kept in the link
 const getS = () => S;
 const MO = window.Motion, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const anim = (el, kf, o) => { if (MO && !CALM && el && (el.length === undefined || el.length)) try { return MO.animate(el, kf, o); } catch (e) {} };
@@ -1632,9 +1632,9 @@ const fixedCosts=v=>!v||pristineMethod(v.id,v.book)||unitExposureMethod(v.id,v.b
 const isStrategyCosted=v=>R.name==='strategy'&&!fixedCosts(v);
 const rollsOver=(v,st=S)=>st.run_scope!=='basket'&&!isFutures(st.tk)&&!/ futures$/.test(v.variant||'');
 function costSettings(v,given) {
-  const old=+given.get('slippage');if(old>0&&old<=500&&!given.has('slip'))S.slip=String(old/50); // a link from before: bps per side
+  const old=+given.get('slippage');if(old>0&&old<=500){if(!given.has('slip'))S.slip=String(old/50);if(!given.has('slip_on'))S.slip_on='1';} // a link from before: bps per side
   for(const [k,max] of [['slip',10],['roll_long',50],['roll_short',50]])if(S[k].trim()===''||!(+S[k]>=0&&+S[k]<=max))S[k]=DEF[k];
-  for(const k of ['slip_on','roll_on'])S[k]=S[k]==='0'?'0':'1';
+  for(const k of ['slip_on','roll_on'])S[k]=S[k]==='1'?'1':'0';
   S.slippage=S.slip_on==='1'?String(+(+S.slip*50).toFixed(6)):'0';
   S.carry=S.roll_on==='1'&&rollsOver(v)&&(+S.roll_long>0||+S.roll_short>0)?[S.roll_long,S.roll_short].map(x=>+(+x*100).toFixed(6)).join(','):'';
 }
