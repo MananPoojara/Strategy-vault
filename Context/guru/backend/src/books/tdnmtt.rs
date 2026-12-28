@@ -134,7 +134,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let u = |k: &str| g(k).round() as usize;
     let ver = if id.starts_with("tdnmtt_seq") { Ver::Nmtt } else if id.starts_with("tdnmtt_combo1") { Ver::Combo1 } else { Ver::Combo2 };
     let cfg = Cfg { ver, setup_n: u("setup_n").max(5), look: u("look").max(1), cd_n: u("cd_n").max(8), cd_look: u("cd_look").max(1),
-        mult: g("mult"), q13: if ver == Ver::Nmtt { u("q13") as u8 } else { 0 }, term_open: g("term_open") >= 0.5 };
+        mult: g("mult"), q13: if ver == Ver::Nmtt { u("q13") as u8 } else { 0 }, term_open: g("term_open") >= 0.5, cnt_close: false };
     let ex = ExitCfg { nsta: false, entry: u("entry") as u8, stop_kind: 1, stop_closes: u("stop_closes"), e3_true: g("e3_true") >= 0.5 };
     Some(run_countdown(x, from, to, short, &cfg, &ex))
 }

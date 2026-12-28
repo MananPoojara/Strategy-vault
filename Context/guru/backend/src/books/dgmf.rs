@@ -436,7 +436,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_roc_ma" => vec![p("fast", "Fast EMA", 12., 5., 30., 1.), p("slow", "Slow EMA", 60., 30., 120., 5.)],
         "dgmf_brow_dmi" => vec![p("n", "Channel length", 21., 10., 50., 1.)],
         "dgmf_ccifp" => vec![p("lvl", "CCI level", 100., 50., 200., 25.)],
-        "dgmf_fosc_alt" | "dgmf_fosc_sys" => vec![p("n", "Forecast length", 21., 5., 50., 1.), p("sig", "Signal EMA", 3., 2., 10., 1.), p("exit_lvl", "Exit level", 6., 0., 10., 1.)],
+        "dgmf_fosc_alt" | "dgmf_fosc_sys" => vec![p("n", "Forecast length", 21., 5., 50., 1.), p("sig", "Signal EMA", 3., 2., 10., 1.), p("exit_lvl", "Exit level", 6., 0., 10., 1.)]
+            .into_iter().chain((id == "dgmf_fosc_sys").then(|| [p("rule", "1 = this system; 2 = basic system p.81, long and short (buy when the oscillator falls below lo, sell when it rises above hi)", 1., 1., 2., 1.),
+                p("bn", "Rule 2: forecast length", 5., 3., 10., 1.), p("lo", "Rule 2: lower level", -1., -3., 0., 0.5), p("hi", "Rule 2: upper level", 1., 0., 3., 0.5)]).into_iter().flatten()).collect(),
         "dgmf_karnish_bbh" => vec![p("n", "Band length", 20., 10., 40., 1.)],
         "dgmf_cci_spike" => vec![p("n", "CCI length", 13., 5., 30., 1.), p("ratio", "Spike ratio", 1.5, 1., 3., 0.25), p("lo", "Entry CCI below", -25., -100., 0., 25.), p("hi", "Exit CCI above", 200., 100., 300., 25.)],
         "dgmf_gap2" | "dgmf_gap3" => vec![p("n1", "Gap lookback", 5., 1., 20., 1.), p("n2", "Exit lookback (Gap 3)", 3., 1., 20., 1.)],
@@ -444,7 +446,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_maas_rsi5" => vec![p("rsi", "RSI length", 5., 2., 14., 1.), p("hold", "Max bars", 10., 3., 20., 1.)],
         "dgmf_disp_ema" => vec![p("n", "EMA length", 50., 10., 100., 5.), p("disp", "Displacement", 15., 0., 30., 1.)],
         "dgmf_stoch_cross" => vec![p("buy", "Buy below", 36., 20., 50., 2.), p("sell", "Sell above", 52., 40., 70., 2.), p("w3", "Exit WMA level", 55., 40., 80., 5.)],
-        "dgmf_rsi9_divergence" => vec![p("rsi", "RSI length", 9., 5., 21., 2.), p("n", "Lookback bars", 19., 10., 40., 1.), crate::books::msws::FILL_PARAM],
+        "dgmf_rsi9_divergence" => vec![p("rsi", "RSI length", 9., 5., 21., 2.), p("n", "Lookback bars", 19., 10., 40., 1.), crate::books::msws::FILL_PARAM,
+            p("def", "1 = RSI(9) 19-bar extremes (this card); 2 = p.158 exploration: RSI(14) against its last trough (0.8%), close against its last trough (0.2%), mirrored to sell", 1., 1., 2., 1.)],
         "dgmf_triple_ma" => vec![p("s", "Short MA", 25., 10., 50., 5.), p("m", "Medium MA", 75., 50., 150., 5.), p("l", "Long MA", 200., 100., 300., 10.)],
         "dgmf_williams_exp" => vec![],
         "dgmf_vbo_taylor" => vec![p("mult", "Range fraction", 0.7, 0.3, 1., 0.1)],
@@ -942,6 +945,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             (Sig { el: bools(n, |i| (rising(i) && cross(&f, &ml, i)) || cross(&f, &pl, i)),
                    xl: bools(n, |i| (i >= 1 && f[i] < f[i - 1] && cross(&pl, &f, i)) || cross(&ml, &f, i)), es: no.clone(), xs: no.clone() }, close)
         }
+        "dgmf_fosc_sys" if g("rule") == 2. => {
+            let fo = forecast_osc(c, u("bn"));
+            let (lo, hi) = (konst(g("lo"), n), konst(g("hi"), n));
+            let (dn, up) = (bools(n, |i| cross(&lo, &fo, i)), bools(n, |i| cross(&fo, &hi, i)));
+            (Sig { el: dn.clone(), xl: up.clone(), es: up, xs: dn }, close)
+        }
         "dgmf_fosc_alt" | "dgmf_fosc_sys" => {
             let fo = forecast_osc(c, u("n"));
             let ref_line = if id == "dgmf_fosc_alt" { ema(&fo, u("sig")) } else { ema(c, u("sig")) };
@@ -1006,6 +1015,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let el = bools(n, |i| fin(hh[i]) && c[i] == hh[i]);
             let xl = bools(n, |i| i >= 2 && fin(ipi[i]) && fin(ipi[i - 2]) && ipi[i] < 97.6 && ipi[i] - ipi[i - 2] <= -0.04);
             (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_rsi9_divergence" if g("def") == 2. => {
+            // Trough/Peak(1, x, pct): the last CONFIRMED zig-zag turn (MetaStock's own repaints)
+            let last = |v: &[f64], pct: f64| {
+                let (mut pk, mut tr) = (vec![f64::NAN; n], vec![f64::NAN; n]);
+                let (mut p, mut t, mut dir, mut hi, mut lo) = (f64::NAN, f64::NAN, 0i8, f64::NAN, f64::NAN);
+                for i in 0..n {
+                    if !fin(v[i]) { continue; }
+                    if !(v[i] <= hi) { hi = v[i]; }
+                    if !(v[i] >= lo) { lo = v[i]; }
+                    if dir >= 0 && v[i] <= hi * (1. - pct) { p = hi; dir = -1; lo = v[i]; }
+                    else if dir <= 0 && v[i] >= lo * (1. + pct) { t = lo; dir = 1; hi = v[i]; }
+                    (pk[i], tr[i]) = (p, t);
+                }
+                (pk, tr)
+            };
+            let r = rsi(c, 14);
+            let ((rp, rt), (cp, ct)) = (last(&r, 0.008), last(c, 0.002));
+            let el = bools(n, |i| i > 0 && r[i - 1] > rt[i] && c[i - 1] < ct[i]);
+            let es = bools(n, |i| i > 0 && r[i - 1] < rp[i] && c[i - 1] > cp[i]);
+            (Sig { xl: no.clone(), xs: no.clone(), el, es }, { let nx = g("fill") != 1.; Exec { entry_open: nx, exit_open: nx, ..close } })
         }
         "dgmf_rsi9_divergence" => {
             let (r, k) = (rsi(c, u("rsi")), u("n"));
