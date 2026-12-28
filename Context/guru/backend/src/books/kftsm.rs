@@ -2127,11 +2127,25 @@ fn early_entries(b: &[crate::intraday_ep::BarN], open: u16, k: usize) -> Option<
     let at = |min: u16| b.iter().find(|q| q.s >= open + min).map(|q| q.o);
     Some((at(5)?, at(5 * k as u16)?))
 }
+/// The day's minutes and n-minute bars: SPY its own series; NIFTY 50 / NIFTYBANK the FUT1 futures minutes before 15:30, never the cash index (#177a, #476).
+fn session(x: &Ctx, i: usize, n: u16) -> Option<(u16, Vec<crate::intraday::Bar1>, Vec<crate::intraday_ep::BarN>)> {
+    let r = &x.r[i];
+    if !r.ticker.starts_with("NIFTY") { return crate::intraday_ep::day_bars(x, i, n).map(|(open, _, m, b)| (open, m, b)); }
+    let m = x.fut?.cut_at(15 * 60 + 30).day(&r.date)?;
+    let open = crate::intraday::session_open(&r.ticker, &r.date);
+    let b = crate::intraday_ep::nbars(&m, open, n, crate::intraday_ep::session_close(&r.ticker));
+    (!b.is_empty()).then_some((open, m, b))
+}
+/// R4 #605: the excursions of a NIFTY trade are read from the futures minutes it was filled on.
+fn on_futures(out: Vec<Trade>, x: &Ctx) -> Vec<Trade> {
+    if let Some(r) = x.r.first().filter(|r| r.ticker.starts_with("NIFTY")) { out.iter().for_each(|t| crate::intraday::mark_fut(&r.ticker, t)); }
+    out
+}
 /// p.282: fade the first 5 minutes' move at the 6th minute, reverse into it at 5 x `k` minutes, flat at the close.
 fn early_patterns(x: &Ctx, from: usize, to: usize, k: usize, gap: bool) -> Vec<Trade> {
     let mut bk = crate::intraday_ep::Book::default();
     for i in from.max(1)..=to {
-        let Some((open, _, _, b)) = crate::intraday_ep::day_bars(x, i, 5) else { continue };
+        let Some((open, _, b)) = session(x, i, 5) else { continue };
         let Some((fade, with)) = early_entries(&b, open, k) else { continue };
         let first = if gap { x.r[i].open - x.r[i - 1].close } else { b[0].c - b[0].o };
         if first == 0. || !first.is_finite() { continue; }
@@ -2140,17 +2154,17 @@ fn early_patterns(x: &Ctx, from: usize, to: usize, k: usize, gap: bool) -> Vec<T
         bk.enter(d, i, with, "open", "with the opening");
         bk.exit(i, b[b.len() - 1].c, "session close");
     }
-    bk.out
+    on_futures(bk.out, x)
 }
 
 /// 1987 pp.283-284: opening-range breakout, taken off on a test of the day's high / low at 11:00 and re-entered on a new break.
 fn orb_day(x: &Ctx, from: usize, to: usize, len: u16, look: u16, reverse: bool) -> Vec<Trade> {
     let mut bk = crate::intraday_ep::Book::default();
     for i in from..=to {
-        let Some((open, _, m, _)) = crate::intraday_ep::day_bars(x, i, 1) else { continue };
+        let Some((open, m, _)) = session(x, i, 1) else { continue };
         orb_session(&mut bk, &x.r[i].ticker, i, open, &m, len, look, reverse);
     }
-    bk.out
+    on_futures(bk.out, x)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2296,6 +2310,18 @@ mod tests {
         super::orb_session(&mut bk, "SPY", 0, 0, &day, 15, 120, false);
         let t: Vec<(f64, f64, f64)> = bk.out.iter().map(|t| (t.dir, t.legs[0].px, t.exit_px)).collect();
         assert_eq!(t, vec![(1., 11., 11.5), (1., 12.5, 14.)]);
+    }
+    #[test] fn nifty_day_cards_read_the_futures_never_the_cash_index() {
+        let dir = std::env::temp_dir().join(format!("kftsmfut{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("T.FUT1.m1.csv");
+        std::fs::write(&p, "Date,Time,Open,High,Low,Close,Volume,OI\n2020-01-02,09:15,200,201,199,201,5,1\n2020-01-02,09:20,201,202,200,202,5,1\n2020-01-02,09:35,202,203,201,203,5,1\n").unwrap();
+        let r: Vec<crate::Row> = ["2020-01-01", "2020-01-02"].iter().map(|d| crate::Row { ticker: "NIFTY 50".into(), date: d.to_string(), open: 100., high: 101., low: 99., close: 100., volume: None }).collect();
+        let mut x = crate::connors::Ctx::new(&r, &r, &[]);
+        assert!(super::early_patterns(&x, 0, 1, 4, false).is_empty()); // no futures file: no trades
+        x.fut = crate::intraday::Minutes::scan_fut(p.to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        let t = super::early_patterns(&x, 0, 1, 4, false);
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].px)).collect::<Vec<_>>(), vec![(-1., 201.), (1., 202.)]);
     }
     #[test] fn seasonal_calendar_lookup() {
         assert!(super::T78.iter().all(|c| c.2.windows(2).all(|w| w[0].0 < w[1].0) && c.2.iter().all(|x| (1..=52).contains(&x.0) && x.1 <= 100)));
