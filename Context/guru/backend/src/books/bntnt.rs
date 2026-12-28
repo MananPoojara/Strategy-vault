@@ -14,7 +14,9 @@ const CALENDAR: [(&str, f64, &str, bool, &str, i32, bool, &str); 3] = [
     (APRIL, 1.0, "03-15", false, "05-01", 0, true, "end of April close"),
     (SEPT, -1.0, "09-01", true, "10-01", 0, true, "end of September close"),
 ];
-pub fn reviewed(id: &str) -> bool { CALENDAR.iter().any(|c| c.0 == id) }
+pub const BREAKOUT: &str = "bntnt_52wk_breakout";
+pub const POLICY_BASIS: &str = "Burns, The Naked Trader: 52-week upward breakout (PDF p.109), stop 10% from the buying price (p.338). Written for UK shares; run on single stocks as a declared adaptation.";
+pub fn reviewed(id: &str) -> bool { id == BREAKOUT || CALENDAR.iter().any(|c| c.0 == id) }
 const REMARK: &str = "A remark of the author without a printed test or record of this trade.";
 
 const NOTE: &str = "[Printed calendar rule; unverified] \"I buy the FTSE 100 Index in early/mid December and I sell in early January to take advantage of the fact the FTSE usually rises in this time period. I usually just make a simple FTSE 100 spread bet long, with a stop loss in place\"; example: \"in 2005, I bought the FTSE at 5495 on 15 December and sold on 12 January at 5735 for an excellent profit of 240 points\" (p.174). 3 unstated choices (R4 #339), each a labelled reading: (1) the entry is the close of 15 December and the exit the close of 12 January, the book's own example dates, each the first session on or after the date; (2) no stop loss is applied, because the author gives no stop level for this trade (a 'stop loss in place' is stated but never sized); (3) the future is the Norgate continuous FTSE 100 contract (the author trades a spread bet on the index), close to close, no costs. The one printed trade (2005, 5495 to 5735) is a spread bet on the cash index and is not reproduced exactly.";
@@ -34,12 +36,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "E|\"If you ever want to try shorting, this is the month\" (p.172); sell short the last close of August",
             "X|Cover at the last close of September"],
-        notes: "[Unverified] A remark of the author without a printed test of this trade; the print gives only the September average of -1.4%. 1 unstated choice (R4 #339): which index, read as the FTSE 100 (the Norgate continuous future, close to close, no costs); entry and exit are the month itself.", claim: None }]
+        notes: "[Unverified] A remark of the author without a printed test of this trade; the print gives only the September average of -1.4%. 1 unstated choice (R4 #339): which index, read as the FTSE 100 (the Norgate continuous future, close to close, no costs); entry and exit are the month itself.", claim: None },
+        StrategyDef { id: BREAKOUT, name: "Naked Trader 52-week breakout with a 10% stop from the buying price", group: "Naked Trader · breakouts", session: 0, dir: "Long", status: Status::Live,
+        needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "E|\"My preference is for 52-week breakouts\" (PDF p.109); buy the close above the highest high of the previous 252 days",
+            "X|Stop 10% below the buying price (p.338, point 23); fixed, not trailed; no profit exit"],
+        notes: "[Unverified; no printed test] 3 labelled choices (R4 #1033): (1) breakout = close above the highest high of the previous 252 days, bought at that close; (2) no profit exit, the stop is the only exit; (3) the author's own screen (fundamentals, no AIM or illiquid shares, preferred size 50 to 900 million pounds) is not held and is left out. Declared adaptation: run on the stocks held here, not on UK shares.", claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { CALENDAR.iter().find(|c| c.0 == id).map(|c| (c.0, "Naked Trader · times of the year", "calendar")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    if id == BREAKOUT { return Some((BREAKOUT, "Naked Trader · breakouts", "breakout")); }
+    CALENDAR.iter().find(|c| c.0 == id).map(|c| (c.0, "Naked Trader · times of the year", "calendar")) }
 pub fn params(_id: &str) -> Option<Vec<crate::connors::ParamDef>> { None }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+    if id == BREAKOUT { return (from < to && to < x.r.len()).then(|| breakout(x, from, to)); }
     let &(_, dir, ein, before, xin, xyear, xbefore, label) = CALENDAR.iter().find(|c| c.0 == id)?;
     if from >= to || to >= x.r.len() { return None; }
     let n = x.r.len();
@@ -64,6 +74,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     Some(out)
 }
 
+/// Buy a close above the previous 252 highs; stop fixed 10% under the buying price, from the next day.
+fn breakout(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut out = Vec::new();
+    let mut held: Option<usize> = None;
+    let trade = |e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir: 1.0, legs: vec![Leg { i: e, px: x.c[e], w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
+    for t in from.max(252)..=to {
+        if let Some(e) = held {
+            let stop = 0.9 * x.c[e];
+            if x.l[t] <= stop { out.push(trade(e, t, x.o[t].min(stop), "10% stop", false)); held = None; }
+        } else if t < to && x.c[t] > x.h[t - 252..t].iter().copied().fold(f64::MIN, f64::max) {
+            held = Some(t);
+        }
+    }
+    if let Some(e) = held { out.push(trade(e, to, x.c[to], "open", true)); }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,6 +109,13 @@ mod tests {
             assert!(t.len() > 5, "{id}");
             assert!(t.iter().all(|z| z.dir == sign && month(z.legs[0].i) == m_in && (z.open || month(z.exit_i) == m_out)), "{id}");
         }
+        // rising rows: one breakout, never stopped
+        let b = run(BREAKOUT, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert!(b.len() == 1 && b[0].open && b[0].legs[0].i == 252);
+        let mut fall = rows.clone();
+        fall[260].low = 1.0; fall[260].open = 2.0; // gap under the stop: out at the open
+        let f = run(BREAKOUT, &Ctx::new(&fall, &fall, &[]), 0, rows.len() - 1, &Params::new()).unwrap();
+        assert!(!f[0].open && f[0].exit_i == 260 && f[0].exit_px == 2.0);
         assert!(run("bntnt_x", &x, 0, 5, &Params::new()).is_none());
     }
 }
