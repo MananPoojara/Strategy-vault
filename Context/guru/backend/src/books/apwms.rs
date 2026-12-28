@@ -284,7 +284,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let side = || p("side", "1 = long only (sell = flat); 0 = long and short (book)", 0., 0., 1., 1.);
     Some(match id {
-        "apwms_trin5" | "apwms_trin5_nse" => vec![p("n", "TRIN average days", 5., 2., 20., 1.), p("level", "Signal level", 1., 0.7, 1.3, 0.05), side()],
+        "apwms_trin5" | "apwms_trin5_nse" => vec![p("n", "TRIN average days", 5., 2., 20., 1.), p("overnight", "1 = one day's TRIN above 1.30 buy / below 0.70 short, close to next open (Fontanills p.90-91)", 0., 0., 1., 1.), p("level", "Signal level", 1., 0.7, 1.3, 0.05), side()],
         "apwms_updown_vol" | "apwms_updown_vol_nse" => vec![p("n", "Volume average days", 10., 3., 30., 1.), side()],
         "apwms_shadow" => vec![p("n", "Moving average weeks", 10., 3., 40., 1.), p("lead", "Shadow lead weeks", 1., 1., 8., 1.), side()],
         "apwms_ad10" | "apwms_ad10_nse" => vec![p("n", "Moving total days", 10., 3., 30., 1.), side()],
@@ -337,6 +337,19 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                 let v = (y[0][i] / y[1][i]) / (y[2][i] / y[3][i]);
                 if v.is_finite() { v } else { f64::NAN }
             }).collect();
+            // Fontanills, Trading Options For Dummies p.90-91 (option, R4 #1056): one day's TRIN, held from the close to the next open
+            if g("overnight") >= 0.5 {
+                let mut out = vec![];
+                for i in from..to {
+                    let v = t[past + i];
+                    let d = if v > 1.3 { 1. } else if v < 0.7 { -1. } else { continue };
+                    let mut tr = trade(d, i, x.c[i]);
+                    tr.exit_i = i + 1; tr.exit_px = x.o[i + 1]; tr.signal_i = i;
+                    tr.reason = if d > 0. { "TRIN above 1.30: sold at the next open" } else { "TRIN below 0.70: covered at the next open" }.into();
+                    out.push(tr);
+                }
+                return Some(out);
+            }
             let m = super::own_rows(&[&t], f64::NAN, |c| sma(&c[0], u("n")));
             let lv = g("level");
             // below the level = buy, above = sell
