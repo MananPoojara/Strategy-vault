@@ -390,7 +390,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_swing" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("active", "Rule (p.149): 0 = conservative, break of the previous swing high / low; 1 = active, on the new swing, next open (SPX, NDX and DJI then start where opens are real: 2014, 2001, 2016)", 0., 0., 1., 1.)],
         "kftsm_pf" => vec![p("mode", "Box: 0 = percent of price (default, R4 #277 (1)); 1 = the book's literal index points (literal 5 points: meaningful on SPX/NDX only)", 0., 0., 1., 1.),
             p("pct", "Percent box (0 = auto: 0.518% = 5 S&P points at the 2003 average 965; 0.410% on NDX/QQQ = 5 NQ points at 1,220)", 0., 0., 5., 0.01),
-            p("box", "Literal box size (points, mode 1; Table 5.2: 5)", 5., 0.05, 500., 0.05), p("rev", "Reversal boxes", 3., 1., 5., 1.)],
+            p("box", "Literal box size (points, mode 1; Table 5.2: 5)", 5., 0.05, 500., 0.05), p("rev", "Reversal boxes", 3., 1., 5., 1.),
+            p("entry", "Entry: 0 = on the signal; 1 = pullback to a set risk (p.224); 2 = second reversal after the signal (p.225). 1 and 2 close on the opposite signal", 0., 0., 2., 1.),
+            p("risk", "Pullback entry: boxes of risk from the entry to the stop box", 5., 1., 20., 1.),
+            p("trail", "Profit exit: after a column of this many boxes, leave on its reversal and re-enter on the reversal back (p.226: 10; 0 = off)", 0., 0., 50., 1.),
+            p("revfirst", "A day with continuation and reversal: plot the reversal (pp.226-227; 0/1)", 0., 0., 1., 1.),
+            p("triple", "Davis: buy only an ascending triple top, sell only a triple bottom breakout; a simple opposite signal closes (p.218; 0/1)", 0., 0., 1., 1.)],
         "kftsm_momentum_fade" => vec![p("period", "Momentum span (days)", 10., 1., 100., 1.), p("length", "Days in the standard deviation", 100., 20., 250., 1.),
             p("kind", "Entry: 1 penetration, 2 first turn after it, 3 recross, 4 after hold days outside", 1., 1., 4., 1.), p("hold", "Days outside (entry 4)", 3., 1., 20., 1.),
             p("exit", "Exit: 0 reverse signal, 1 zero line, 2 one std dev beyond zero, 3 recross of zero", 0., 0., 3., 1.)],
@@ -915,32 +920,69 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if md0(c[0]) { bl -= 1.; }
             let mut last: i8 = if c[0] >= (h[0] - l[0]) / 2. { 1 } else { -1 };
             let (mut trend, mut lasth, mut lastl) = (0i8, 0f64, 0f64);
+            let (entry, risk, trail) = (g("entry") as u8, g("risk").max(1.), g("trail"));
+            let (rf, triple) = (g("revfirst") >= 0.5, g("triple") >= 0.5);
+            let price = |box_: f64| if lit { box_ * bx } else { (box_ * k).exp() };
+            let (mut lasth2, mut lastl2) = (0f64, 0f64); // the column tops / bottoms before lasth / lastl
+            let (mut pend, mut armed) = (0i8, false); // direction waiting for its entry; the trailing stop is on
             for i in 0..=to {
+                // pullback entry: a limit at the box that leaves `risk` boxes to the stop box, at least a reversal back
+                if entry == 1 && pend != 0 {
+                    let (d, target) = (f64::from(pend), if pend > 0 { lastl - 1. + risk } else { lasth + 1. - risk });
+                    let level = price(target);
+                    let back = if pend > 0 { l[i] <= level && target <= bh - rev } else { h[i] >= level && target >= bl + rev };
+                    if back && i >= from { b.go(i, pend, if (o[i] - level) * d < 0. { o[i] } else { level }, "limit", "P&F pullback"); pend = 0; }
+                }
+                let (was_trend, was_last, was_bh, was_bl) = (trend, last, bh, bl);
                 let nh = ip(h[i]);
                 let nl = ip(l[i]) + 1.;
                 if md0(l[i]) { bl -= 1.; }
                 if last == 1 {
-                    if nh > bh {
+                    if nh > bh && !(rf && bh - nl >= rev) {
                         bh = nh; bl = bh + 1.;
-                        if trend < 1 && nh > lasth { trend = 1; b.at_close(i, 1, "P&F buy"); }
+                        if trend < 1 && nh > lasth { trend = 1; }
                     } else if nl < bl {
                         bl = nl;
                         if bh - bl >= rev {
-                            last = -1; lasth = bh; bh = bl - 1.;
-                            if trend > -1 && bl < lastl { trend = -1; b.at_close(i, -1, "P&F sell"); }
+                            last = -1; lasth2 = lasth; lasth = bh; bh = bl - 1.;
+                            if trend > -1 && bl < lastl { trend = -1; }
                         }
                     }
                 } else if last == -1 {
-                    if nl < bl {
+                    if nl < bl && !(rf && nh - bl >= rev) {
                         bl = nl; bh = bl - 1.;
-                        if trend > -1 && nl < lastl { trend = -1; b.at_close(i, -1, "P&F sell"); }
+                        if trend > -1 && nl < lastl { trend = -1; }
                     } else if nh > bh {
                         bh = nh;
                         if bh - bl >= rev {
-                            last = 1; lastl = bl; bl = bh + 1.;
-                            if trend < 1 && bh > lasth { trend = 1; b.at_close(i, 1, "P&F buy"); }
+                            last = 1; lastl2 = lastl; lastl = bl; bl = bh + 1.;
+                            if trend < 1 && bh > lasth { trend = 1; }
                         }
                     }
+                }
+                let sig = if trend != was_trend { trend } else { 0 }; // the simple buy / sell signal
+                let turn = if last != was_last { last } else { 0 }; // a new column
+                // the first day this column passes the previous one of its kind
+                let brk: i8 = if last == 1 && bh > lasth && (turn != 0 || was_bh <= lasth) { 1 }
+                    else if last == -1 && bl < lastl && (turn != 0 || was_bl >= lastl) { -1 }
+                    else { 0 };
+                let (s, out) = if !triple { (sig, 0) }
+                    else if brk == 1 && lasth2 > 0. && lasth > lasth2 { (1, 0) }
+                    else if brk == -1 && lastl2 > 0. && lastl == lastl2 { (-1, 0) }
+                    else { (0, brk) };
+                if out != 0 && b.pos() == -out { b.at_close(i, 0, "P&F opposite signal"); }
+                if out != 0 && pend == -out { pend = 0; }
+                if s != 0 {
+                    let why = if s > 0 { "P&F buy" } else { "P&F sell" };
+                    if entry == 0 { b.at_close(i, s, why); pend = 0; }
+                    else if b.pos() != s { if b.pos() != 0 { b.at_close(i, 0, why); } pend = s; }
+                } else if pend != 0 && turn == pend && (entry != 1 || trail > 0. && armed) {
+                    b.at_close(i, pend, "P&F reversal back"); pend = 0; armed = false;
+                } else if trail > 0. {
+                    let p = b.pos();
+                    if p == 0 { if pend == 0 { armed = false; } }
+                    else if armed && turn == -p { b.at_close(i, 0, "P&F trailing reversal"); pend = p; }
+                    else if (p > 0 && last == 1 && bh - lastl >= trail) || (p < 0 && last == -1 && lasth - bl >= trail) { armed = true; }
                 }
             }
             b.done()
@@ -1549,6 +1591,14 @@ mod tests {
         c.iter().enumerate().map(|(i, &p)| crate::Row { ticker: "T".into(), date: format!("d{i:03}"), open: p, high: p, low: p, close: p, volume: Some(1.) }).collect()
     }
     const WMT: [f64; 10] = [44.66, 47.28, 48.40, 49.48, 49.39, 49.50, 49.76, 51.60, 52.73, 51.50];
+    #[test]
+    fn pf_second_reversal_enters_after_the_pullback() {
+        // literal 1-point boxes: buy signal on bar 1, column of Os on bar 2, back to Xs on bar 3
+        let r = closes(&[100.5, 104.5, 101.5, 104.5, 104.5]);
+        let x = Ctx::new(&r, &r, &[]);
+        let first = |e: f64| run("kftsm_pf", &x, 0, 4, &Params::from([("mode".to_string(), 1.), ("box".to_string(), 1.), ("entry".to_string(), e)])).unwrap()[0].legs[0].i;
+        assert_eq!((first(0.), first(2.)), (1, 3));
+    }
     #[test]
     fn momentum_fade_shorts_the_upper_bound_and_covers_at_zero() {
         let mut c = vec![10.0; 30];
