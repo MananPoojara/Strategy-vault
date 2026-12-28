@@ -1454,7 +1454,7 @@ function viewStrategies(rs, perVariant, missing = []) {
   const counted = listTotal(shown, what, missing.length ? ` · ${missing.length} unavailable listed ${shown.last ? 'below' : 'on the last page'}` : ''), pager = listPager(shown, what);
   if (S.view === 'list') {
     const M = TABS[S.tab].metric, ruleLine = v => { const e = (v.rules || []).find(x => x.startsWith('E|')), x = (v.rules || []).find(x => x.startsWith('X|')); return [e && 'Entry: ' + e.slice(2), x && 'Exit: ' + x.slice(2)].filter(Boolean).map(esc).join(' · '); };
-    return `${counted}<div class="list"><div class="lr lr-head" aria-hidden="true"><span>#</span><span>Equity</span><span>Strategy</span><div class="lk"><span>${esc(M.label)}</span><span>CAGR</span><span>Max DD</span><span>Trades</span></div><span></span></div>${shown.rows.map((r, i) => { const vd = verdictOf(r.s); return `<div class="lr"><span class="ln">${first + i + 1}</span><div class="sp">${spark(r, 110, 40)}</div>
+    return `${counted}<div class="list">${shown.rows.map((r, i) => { const vd = verdictOf(r.s); return `<div class="lr"><span class="ln">${first + i + 1}</span><div class="sp">${spark(r, 110, 40)}</div>
       <div class="lt"><b>${title(r)}</b><small>${sub(r)}${byline(r.v)}${S.tk === 'ALL' ? ' · ' + esc(LABEL[r.tk]) : ''}</small><span class="rl">${ruleLine(r.v)}</span>
         <span class="ltags"><span class="tag">${HOLD[holdOf(r.s)]}</span><span class="tag">${esc(r.v.style)}</span><span class="tag">${r.v.dir}</span>${!perVariant && nVar(r) > 1 ? `<span class="tag link" data-fam="${esc(r.v.family)}">${nVar(r)} variants</span>` : ''}</span></div>
       <div class="lk"><span>${esc(M.label)}<b class="p">${M.fmt(M.get(r))}</b></span><span>CAGR<b class="${cls(r.s.cagr)}">${pct(r.s.cagr, 1, true)}</b></span><span>Max DD<b class="neg">${pct(r.s.max_dd, 1)}</b></span><span>Trades<b>${fx(r.s.trades, 0)}</b>${r.ruinDate ? `<i class="ruinmk" data-ruin-mark>stopped at account ruin on ${esc(r.ruinDate)}</i>` : ''}</span></div>
@@ -1846,8 +1846,7 @@ async function viewList() {
   if(R.name==='guru'&&S.book&&!BOOK[S.book]?.live)return readingBookPage(GURU[R.id],BOOK[S.book]);
   if (R.name === 'guru' && !S.book) return `<div class="dz gpg">${head}${summaryNoticeHTML(listSummaryIssues())}${R.id==='ross'?rossResearchNotice():R.id==='chande'?experimentNotice({guru:'chande'},null):''}${await bookShelf(GURU[R.id])}</div>`; // design colours (user 16 Dec)
   const missing=await unavailableForSelectedBook();
-  const filters=await filterBar(),body=`${summaryNoticeHTML(listSummaryIssues())}${resultsBar(rs)}${pendingNote(rs)}<div id="results">${resultsHtml(rs,missing)}</div>`;
-  return R.name==='all'?`${head}<div class="st-body">${filters}<div class="st-main">${body}</div></div>`:`${head}${filters}${body}`;
+  return `${head}${await filterBar()}${summaryNoticeHTML(listSummaryIssues())}${resultsBar(rs)}${pendingNote(rs)}<div id="results">${resultsHtml(rs,missing)}</div>`;
 }
 // A guru's books as covers; opening one shows its strategies.
 function rossResearchNotice() {

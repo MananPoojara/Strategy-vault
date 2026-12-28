@@ -1,7 +1,6 @@
 /* All strategies page (user, 28 Dec 2026): the backtest page's colours, dividers and type; no plum, no heavy frames.
-   PREVIEW: three arrangements, chosen by html[data-slook]; the two not picked go before release. */
+   Cards layout chosen by the user from three previews. */
 .st-what {margin:0;font-size:13px;line-height:1.45;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-.lr.lr-head {display:none;}
 :root:root:root:root:root [data-react-page="strategies"] {
   .ahero {padding:10px 0 0;} .ahero h1 {font-size:30px;font-weight:700;font-stretch:normal;letter-spacing:-.02em;line-height:1.15;margin:0 0 6px;}
   .ahero .lede {font-size:14.5px;font-stretch:normal;line-height:1.5;max-width:none;}
@@ -44,23 +43,3 @@
   }
 }
 @media (min-width:1101px) {:root:root:root:root:root [data-react-page="strategies"] [data-list-total] {margin:-40px 0 24px;max-width:46%;}}
-/* B. Rows: one strategy per line under one header, dividers only. */
-@media (min-width:1101px) {
-  :root[data-slook="b"]:root:root:root:root:root [data-react-page="strategies"] {
-    .lr {grid-template-columns:26px 150px minmax(0,1fr) 400px 124px;gap:22px;padding:18px 24px;} .lr .sp {width:150px;}
-    .lr.lr-head {display:grid;padding-block:12px;border-bottom:1px solid var(--steel);font:700 13px var(--font);color:var(--ink2);} .lr.lr-head:hover {background:none;}
-    .lr-head .lk span {font-weight:700;} .lk {gap:14px;} .lk span, .lk b {text-align:right;} .lk b {font-size:16px;font-weight:600;}
-    .lr:not(.lr-head) .lk span {font-size:0;} .lr:not(.lr-head) .lk .ruinmk {font-size:11px;white-space:normal;}
-  }
-}
-/* C. Filters on the left, two wide cards per row on the right. */
-@media (min-width:1101px) {
-  :root[data-slook="c"]:root:root:root:root:root [data-react-page="strategies"] {
-    .st-body {display:grid;grid-template-columns:248px minmax(0,1fr);gap:26px;align-items:start;margin-top:18px;} .st-main {min-width:0;} .rbar {margin-top:0;}
-    .fbar {margin:0;padding:12px;top:calc(var(--hdr-h,58px) + 12px);} .fbar-in {flex-direction:column;align-items:stretch;gap:2px;} .dsearch {order:-1;flex:none;margin:0 0 8px;}
-    .dd-btn {display:flex;padding:9px 10px;} .dd-btn b {margin-left:auto;max-width:130px;overflow:hidden;text-overflow:ellipsis;} .dd-btn .chev {flex:none;} .dd-btn:not(:has(b)) .chev {margin-left:auto;}
-    .dd:nth-child(3) {padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--rule);}
-    .menu {min-width:100%;} .chips {padding:10px 4px 2px;border-top:1px solid var(--rule);margin:8px 0 0;}
-    .grid {grid-template-columns:repeat(2,minmax(0,1fr));} .card .strip text {font-size:9px;}
-  }
-}
