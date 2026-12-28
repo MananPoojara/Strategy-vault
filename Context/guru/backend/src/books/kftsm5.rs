@@ -9,9 +9,9 @@ pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stoke
     "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_kurt_fade", "kftsm5_shock_fade",
     "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star",
     "kftsm5_jackson", "kftsm5_lorca", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall",
-    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake", "kftsm5_maxwell3", "kftsm5_timegoal", "kftsm5_wheat_weekday", "kftsm5_bond_weekday"];
+    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake", "kftsm5_maxwell3", "kftsm5_timegoal", "kftsm5_wheat_weekday", "kftsm5_bond_weekday", "kftsm5_rates_inflation", "kftsm5_rates_sentiment"];
 /// Corn future only (registered in futures.rs, not by ADMISSION below).
-pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_wheat_weekday", "kftsm5_bond_weekday"];
+pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_wheat_weekday", "kftsm5_bond_weekday", "kftsm5_rates_inflation", "kftsm5_rates_sentiment"];
 /// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
 pub const INTRA: &[&str] = &["kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_shock_fade", "kftsm5_jackson", "kftsm5_lorca"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
@@ -167,6 +167,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"If Monday is up and Tuesday is down, we sell on Tuesday's close, expecting another down day\" (5th ed., PDF p.738)",
             "X|\"But Wednesday is up ... Thursday has a 57% chance of XOXO, then we can stay short and try again\" (5th ed., PDF p.738)"],
           "[Declared reading] The exit is stated loosely: cover at the Wednesday close, but after an up Wednesday at the Thursday close. No long side is printed. Weeks with a missing day are skipped."),
+        StrategyDef { needs_series: &["DTB3", "CPIAUCNS_yoy_release"], ..d("kftsm5_rates_inflation", "Kaufman / Ruggiero T-bond from the inflation-yield ratio", "Both", false, &[
+            "F|\"Ratio = 1 - Rate of Inflation / Yield\", \"IYO = R - R-bar\", Yield = 3-month Treasury bill, R-bar = 20-day average of the ratio (5th ed., PDF p.97)",
+            "E|\"If (R < 0.2 or IYO < 0) and Yield(t) > Yield(t-3mo) then rates will rise\"; \"If (R > 0.3 or IYO > 0.5) and Yield(t) < Yield(t-3mo) then rates will fall\" (5th ed., PDF p.97)",
+            "X|The opposite forecast (our choice): short the bond future when rates will rise, long when they will fall."],
+          "[Declared readings] The page forecasts the direction of yields and prints no trade: we trade the T-bond future against it. Inflation is the 12-month change of CPI-U from its release date; 3 months = 63 bars. Orders at the close.") },
+        StrategyDef { needs_series: &["DTB3", "BOU_UMCSENT"], ..d("kftsm5_rates_sentiment", "Kaufman / Ruggiero T-bond from Michigan consumer sentiment", "Both", false, &[
+            "E|\"If CS(m) > CS(m-12) and CS(m) > CS(m-11) and Yield(t) > Yield(t-4mo) then rates will rise\" (5th ed., PDF p.97)",
+            "E|\"If CS(m) < CS(m-12) and CS(m) < CS(m-11) and Yield(t) < Yield(t-4mo) then rates will fall\" (5th ed., PDF p.97)",
+            "X|The opposite forecast (our choice): short the bond future when rates will rise, long when they will fall."],
+          "[Declared readings] The page forecasts the direction of yields and prints no trade: we trade the T-bond future against it. Read at each month end from the sentiment value then published; 4 months = the month end 4 months before. Yield = 3-month Treasury bill.") },
     ]
 }
 
@@ -180,6 +190,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm5_timegoal" => ("kftsm5_timegoal", "Kaufman / Fischer time-goal day, 5-day price reversal", "1.618"),
         "kftsm5_wheat_weekday" => ("kftsm5_wheat_weekday", "Kaufman wheat weekday rule: Thursday and Friday against Monday", "Thu / Fri"),
         "kftsm5_bond_weekday" => ("kftsm5_bond_weekday", "Kaufman bond weekday rule: short Tuesday close after Monday up, Tuesday down", "Tuesday"),
+        "kftsm5_rates_inflation" => ("kftsm5_rates_inflation", "Kaufman / Ruggiero T-bond from the inflation-yield ratio", "inflation"),
+        "kftsm5_rates_sentiment" => ("kftsm5_rates_sentiment", "Kaufman / Ruggiero T-bond from Michigan consumer sentiment", "sentiment"),
         "kftsm5_putcall" => ("kftsm5_putcall", "Kaufman put/call 65%", "10-day"),
         "kftsm5_divindex" => ("kftsm5_divindex", "Kaufman divergence index", "10 / 40"),
         "kftsm5_dmi2" => ("kftsm5_dmi2", "Kaufman / Colby 2-day DMI", "2-day"),
@@ -223,6 +235,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_inside3" => vec![p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.)],
         "kftsm5_star" => vec![p("avg", "Average body days (printed 20)", 20., 5., 100., 1.)],
         "kftsm5_jackson" => vec![],
+        "kftsm5_rates_inflation" => vec![],
+        "kftsm5_rates_sentiment" => vec![],
         "kftsm5_wheat_weekday" => vec![],
         "kftsm5_bond_weekday" => vec![],
         "kftsm5_maxwell3" => vec![p("fast", "Average-off days", 5., 2., 100., 1.), p("slow", "Weighted average days", 10., 3., 200., 1.)],
@@ -357,6 +371,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm5_timegoal" => timegoal(x, from, to, len("swing"), len("window")),
         "kftsm5_wheat_weekday" => wheat_weekday(x, from, to),
         "kftsm5_bond_weekday" => bond_weekday(x, from, to),
+        "kftsm5_rates_inflation" => rates_inflation(x, from, to),
+        "kftsm5_rates_sentiment" => rates_sentiment(x, from, to),
         "kftsm5_star" => {
             let k = len("avg");
             let body: Vec<f64> = (0..n).map(|i| x.c[i] - x.o[i]).collect();
@@ -617,6 +633,40 @@ fn bond_weekday(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         if t < to && week_to(x, t, 2) && move_of(x, t - 1) > 0.0 && move_of(x, t) < 0.0 { pos.enter(-1.0, t, x.c[t], "close"); }
     }
     pos.done(to, x.c[to])
+}
+
+fn rates_trade(x: &Ctx, from: usize, to: usize, rise: impl Fn(usize) -> Option<bool>) -> Vec<Trade> {
+    let mut pos = Book::new();
+    for t in from..to {
+        if let Some(up) = rise(t) { pos.enter(if up { -1.0 } else { 1.0 }, t, x.c[t], "close"); }
+    }
+    pos.done(to, x.c[to])
+}
+
+fn rates_inflation(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (Some(bill), Some(cpi)) = (x.series("DTB3"), x.series("CPIAUCNS_yoy_release")) else { return vec![] };
+    let r: Vec<f64> = (0..x.c.len()).map(|t| if bill[t] > 0.0 { 1.0 - cpi[t] / bill[t] } else { f64::NAN }).collect();
+    rates_trade(x, from, to, |t| {
+        if t < 63 { return None; }
+        let iyo = r[t] - mean_sd(&r, t, 20).0;
+        if (r[t] < 0.2 || iyo < 0.0) && bill[t] > bill[t - 63] { Some(true) }
+        else if (r[t] > 0.3 || iyo > 0.5) && bill[t] < bill[t - 63] { Some(false) }
+        else { None }
+    })
+}
+
+fn rates_sentiment(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (Some(bill), Some(cs)) = (x.series("DTB3"), x.series("BOU_UMCSENT")) else { return vec![] };
+    // last bar of every month, known from the next bar's date
+    let ends: Vec<usize> = (0..x.r.len() - 1).filter(|&t| x.r[t].date[..7] != x.r[t + 1].date[..7]).collect();
+    rates_trade(x, from, to, |t| {
+        let m = ends.binary_search(&t).ok()?;
+        if m < 12 { return None; }
+        let (now, a, b, y) = (cs[t], cs[ends[m - 12]], cs[ends[m - 11]], bill[ends[m - 4]]);
+        if now > a && now > b && bill[t] > y { Some(true) }
+        else if now < a && now < b && bill[t] < y { Some(false) }
+        else { None }
+    })
 }
 
 /// Month-end rules on the position of the unadjusted close in the same month's 5-year range. No trades without RAW.Close.
