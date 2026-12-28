@@ -1282,6 +1282,9 @@ const RECOUNT: &[(&str, &str)] = &[
     ("ttdms_dmi_adx", "5: length 14; stop at the crossover bar; three rises; ADX as a mean; fill"),
     ("lhqi_ma30_5", "5: cross on closes; average includes the day; exits before entries; wait for the next cross; fill"),
     ("gibson_shen_spread", "5: percentile window; 192-month warm-up; earnings lag; bill series; fill"),
+    ("tywew_credit_spread", "4: how support / resistance is drawn; its 25-session window; sideways test; entry day"),
+    ("tywew_naked_put", "4: how support is drawn; its 20-session window; entry day; IV percentile filter left out"),
+    ("tywew_sector_sma50", "3: rising = above the average; holding several rising sectors; daily check"),
 ];
 pub fn fill_param() -> ParamDef { ParamDef { key: "fill", label: "0 = next open (default); 1 = signal close, not tradable", def: 0., min: 0., max: 1., step: 1. } }
 pub fn at_close(p: &Params) -> bool { p.get("fill").is_some_and(|v| *v >= 0.5) }
