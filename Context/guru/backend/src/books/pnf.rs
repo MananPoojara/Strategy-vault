@@ -10,7 +10,7 @@ const AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
 /// Percent of S&P 500 basket members above their 50-day (10-week) average, built once at load (main.rs).
 pub const PCT: &str = "SP500_PCT_ABOVE_10W";
 const PCT_SERIES: &[&str] = &[PCT];
-const IDS: [&str; 14] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "pnf_pct10", "pnf_sector_bp"];
+const IDS: [&str; 15] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "pnf_pct10", "pnf_sector_bp", "pnf_trend_filter"];
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#364) + declared readings] Point-and-figure chart of daily highs and lows, standard box scale, 3-box reversal (an X column extends on the high first, else reverses on the low; O columns mirror). A high fills an X box at or above its price; a low fills an O box only at or below it (Dorsey D051140 pdf pp.44, 46; R4 #1051). A signal fills at its box price, or at the open if that is already past it. A position open at the last bar is marked at its close. The fixed dollar box scale is meant for real share prices. Printed success rates have not been compared.";
 
@@ -75,6 +75,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "F|today's S&P 500 members of the vault basket (book: NYSE stocks; delisted names missing); 10 weeks = 50 days; a day needs 100 members with data"]) });
     v.push(StrategyDef { status: Status::NeedsData("point-in-time sector member lists (the book wants 100 or more stocks per sector, p.268)"), dir: "Long",
         ..b(IDS[13], "Sector Bullish Percent reversal", &[], &["E|Dorsey p.266-275: buy a sector on a reversal up from below 30 percent bullish", "X|defense on a reversal down from above 70"]) });
+    v.push(d(IDS[14], "P&F signals with the 45-degree trend line: longs above the bullish support line only, shorts below the bearish resistance line only", "dotip", "Long/Short", &[
+        "E|Dorsey p.343-346: take a double top buy only while the chart is above its bullish support line, a double bottom sell only while below the bearish resistance line",
+        "X|the signal against the trend closes the position and opens nothing (p.344: \"should be limited to long positions\")",
+        "F|[2 unstated] (1) lines start as on the trend-line break card; the first, arbitrary line gives no trade; (2) on a future the box is the mean daily high-low range of the series' first 100 bars (no box per market is printed for these), so no trade before bar 101; stocks and indices use the standard scale"]));
     v
 }
 
@@ -96,7 +100,7 @@ pub fn pct_above_series(cat: &crate::baskets::Catalogue) -> Option<std::collecti
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let i = IDS.iter().position(|x| *x == id)?;
-    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix", "Percent above 10 weeks", "Sector Bullish Percent"][i];
+    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix", "Percent above 10 weeks", "Sector Bullish Percent", "Trend-line filter"][i];
     Some(("pnf", "Point-and-figure patterns", v))
 }
 
@@ -107,7 +111,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "pnf_davis" => vec![p("pattern", "1 rising bottom, 2 triple, 3 ascending triple, 4 spread triple, 5 triangle", 2., 1., 5., 1.), short],
         "pnf_catapult" => vec![p("half", "Half on the throwback, half on the double top (1 = yes)", 0., 0., 1., 1.), short],
-        "pnf_trendline" | "pnf_signal_reversed" => vec![short],
+        "pnf_trendline" | "pnf_signal_reversed" | "pnf_trend_filter" => vec![short],
         "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_pct10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_sector_bp" => vec![],
@@ -178,6 +182,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     let short = g("short", 1.) >= 0.5;
     let (pattern, half, entry) = (g("pattern", 2.).round() as i64, g("half", 0.) >= 0.5, g("entry", 0.).round() as i64);
+    // lane K2 (R4 #1046): back-adjusted futures can be negative or any size, so their box is in the contract's own points
+    let bx = (id == "pnf_trend_filter" && crate::futures::ctx_market(x).is_some() && x.r.len() > 100)
+        .then(|| (0..100).map(|i| x.h[i] - x.l[i]).sum::<f64>() / 100.).filter(|&b| b > 0.);
+    let from = if bx.is_some() { from.max(100) } else { from };
+    if from >= to { return Some(vec![]); }
+    let level = |p: f64| bx.map_or_else(|| level(p), |b| (p / b + 1e-9).floor() as i64);
+    let level_low = |p: f64| bx.map_or_else(|| level_low(p), |b| (p / b - 1e-9).ceil() as i64);
+    let price_of = |k: i64| bx.map_or_else(|| price_of(k), |b| k as f64 * b);
     let first = level(x.c[from]);
     let mut cols = vec![Col { up: true, lo: first, hi: first }];
     let mut pos: Option<(i64, Vec<Leg>, Option<i64>)> = None; // direction, legs, stop box (exit when passed)
@@ -243,6 +255,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let px = if line_break > 0 { price_of(line + 1) } else { price_of(line - 1) };
                 buy = buy.map(|b| (b.0, if line_break > 0 { b.1.max(px) } else { b.1.min(px) }, 1., None));
             },
+            "pnf_trend_filter" => if flat && signal && !seed && (d > 0) == bull { buy = Some((d, fill(ext(cols[n - 3], d)), 1., None)); },
             "pnf_catapult" => {
                 let s = (d < 0) as usize;
                 // a setup on the other side of today's column is the throwback after that side's breakout
@@ -400,6 +413,11 @@ mod tests {
         let t = go("pnf_davis", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (55.5, 53.0), (54.0, 52.0), (56.5, 53.2), (55.0, 51.0)]);
         // the last day is also a triple bottom, so the short side opens there
         assert_eq!(t, vec![(1, 5, 56.0, 6, false), (-1, 6, 51.0, 6, true)]);
+    }
+    #[test]
+    fn trend_filter_waits_for_a_real_line() {
+        // the first line is arbitrary: the triple-top days that trade the Davis card give nothing here
+        assert!(go("pnf_trend_filter", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (55.5, 53.0), (54.0, 52.0), (56.5, 53.2), (55.0, 51.0)]).is_empty());
     }
     #[test]
     fn breadth_cards() {
