@@ -443,7 +443,7 @@ pub fn next_diagnostics(id: &str,x: &Ctx,to: usize,p: &Params) -> Option<NextDia
         "lkqts_rsi14"=>{
             for (i,state) in next_rsi_states(c)?.into_iter().enumerate() {
                 if let Some((up,down))=state {
-                    let side=next_rsi_side(up,down);
+                    let side=if p.get("rev")==Some(&1.) {-next_rsi_side(up,down)} else {next_rsi_side(up,down)};
                     let rsi=next_rsi_value(up,down);if !rsi.is_finite() {return None;}
                     states[i]=Some(NextRuleState{values:vec![("rma_up_14",up),("rma_down_14",down),("rsi_14",rsi),("long_comparison_13_up",13.*up),("long_comparison_7_down",7.*down),("short_comparison_7_up",7.*up),("short_comparison_13_down",13.*down)],long_condition:side==1,short_condition:side== -1});
                 }
@@ -466,7 +466,7 @@ pub fn next_diagnostics(id: &str,x: &Ctx,to: usize,p: &Params) -> Option<NextDia
 pub fn validate_next_candidate(id: &str, p: &Params) -> Option<String> {
     if !next_candidate(id) { return Some("Not a next Kestner conversion candidate".into()); }
     let schema=params(id)?;
-    (!p.iter().all(|(key,value)| value.is_finite() && schema.iter().any(|s|s.key==key && *value==s.def)))
+    (!p.iter().all(|(key,value)| value.is_finite() && schema.iter().any(|s|s.key==key && (*value==s.def || (s.key=="rev" && *value==1.)))))
         .then(|| "Next Kestner profiles require exact volbo100/2, declared RSI14/35/65 or the named fixed MACD12/26/9 alpha profile. Changed, unknown, fractional or nonfinite settings are not rounded into this contract or allowed to inherit reviewed admission.".into())
 }
 
@@ -1011,7 +1011,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lkqts_mom80" => vec![p("n", "Momentum days", 80., 80., 80., 1.)],
         "lkqts_volbo" => vec![p("k", "Sigma multiple", 2., 2., 2., 1.), p("sd_n", "Sigma look-back (price changes)", 100., 100., 100., 1.)],
         "lkqts_stoch14" => vec![p("n", "Stochastic days", 14., 5., 30., 1.), p("lo", "Oversold level", 20., 5., 40., 5.), p("hi", "Overbought level", 80., 60., 95., 5.)],
-        "lkqts_rsi14" => vec![p("n", "Declared RMA days", 14., 14., 14., 1.), p("lo", "Level long below", 35., 35., 35., 1.), p("hi", "Level short above", 65., 65., 65., 1.)],
+        "lkqts_rsi14" => vec![p("n", "Declared RMA days", 14., 14., 14., 1.), p("lo", "Level long below", 35., 35., 35., 1.), p("hi", "Level short above", 65., 65., 65., 1.), p("rev", "Rules reversed (Kestner, A Comparison of Popular Trading Systems, p.224): 1 = buy and sell swapped, 0 = as tested", 0., 0., 1., 1.)],
         "lkqts_macd" | "lkqts_macd_literal_alpha" => vec![p("fast", "Fast EMA label", 12., 12., 12., 1.), p("slow", "Slow EMA label", 26., 26., 26., 1.), p("sig", "Signal EMA days", 9., 9., 9., 1.)],
         "lkqts_kma" => vec![p("n1", "Short MA length", 20., 5., 50., 5.), p("n2", "Long MA length", 80., 40., 200., 10.), p("x_one", "Filter: compare with yesterday (1, book's GE example and results) or n days ago (0, p.183 'typically')", 1., 0., 1., 1.)],
         "lkqts_sob" => vec![p("search", "Maximum current-inclusive close horizon", 80., 80., 80., 1.), p("chan", "Current-inclusive statistic channel", 40., 40., 40., 1.), p("min", "Strict absolute statistic threshold", 20., 20., 20., 1.)],
@@ -1201,8 +1201,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "lkqts_stoch14" => stoch_sar(&slow_k(x, u("n")), from, to, x, g("lo"), g("hi")),
         "lkqts_rsi14" => {
             let states=next_rsi_states(&c[..=to])?;
-            let sig:Vec<_>=states.iter().map(|v|v.map_or(0,|(up,down)|next_rsi_side(up,down))).collect();
-            sar(x, from, to, &sig, "RSI(14) below 35", "RSI(14) above 65")
+            // R4 #1029: "rules reversed" flips the side, so long then comes from above 65
+            let rev = g("rev") >= 0.5;
+            let sig:Vec<_>=states.iter().map(|v|v.map_or(0,|(up,down)|if rev {-next_rsi_side(up,down)} else {next_rsi_side(up,down)})).collect();
+            let (lw, sw) = if rev { ("RSI(14) above 65", "RSI(14) below 35") } else { ("RSI(14) below 35", "RSI(14) above 65") };
+            sar(x, from, to, &sig, lw, sw)
         }
         "lkqts_macd" | "lkqts_macd_literal_alpha" => {
             let d=next_macd_histogram(&c[..=to],id=="lkqts_macd_literal_alpha")?;
@@ -1656,7 +1659,7 @@ mod tests {
             let defaults:Params=schema.iter().map(|s|(s.key.to_string(),s.def)).collect();
             assert!(validate_next_candidate(id,&defaults).is_none());
             for s in schema {
-                assert_eq!(s.min,s.def);assert_eq!(s.max,s.def);
+                if s.key!="rev" {assert_eq!(s.min,s.def);assert_eq!(s.max,s.def);}
                 for value in [s.def+0.1,f64::NAN,f64::INFINITY] {
                     assert!(validate_next_candidate(id,&Params::from([(s.key.to_string(),value)])).is_some());
                 }

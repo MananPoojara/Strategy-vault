@@ -99,9 +99,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kfsc_channel", "Trend channel trading", "Ch 6 · Channels and bands", "Long/Short", NotTestable("channels are hand-drawn; 'buy in the lower zone' uses 20-25% zones of a drawn channel (p.91-96)"), &[
             "E|\"buy in the lower zone of the channel and sell in the upper zone of the channel\" (p.93)",
         ], ""),
-        d("kfsc_regression_band", "Rolling regression bands", "Ch 6 · Channels and bands", "Long/Short", NotTestable("band width ('standard deviation of the price changes') and the exit are not given exactly (p.102-104)"), &[
+        d("kfsc_regression_band", "Rolling regression bands", "Ch 6 · Channels and bands", "Long/Short", Live, &[
             "F|\"If you calculate a new 60-day regression every day and look only at the last point on the regression bands\" (p.103)",
-        ], ""),
+            "E|Bands two standard deviations of the price changes from the regression value; buy at the lower band, sell at the upper band (p.102-104).",
+            "X|A long is closed on a close above the upper band and a short on a close below the lower band, reversing (p.102-104; the reversal is our choice, p.reverse).",
+        ], "Three choices: (1) a close beyond a band is the signal and the fill (p.fill 1 = next open); (2) the deviation is the sample deviation of the last 60 one-day price changes; (3) at the far band the position is closed and reversed (p.reverse 0 = close only)."),
         d("kfsc_stops", "Support-level and volatility stops", "Ch 8/17 · Risk control", "Long/Short", NotTestable("exit rules only (support levels by eye; 2x/3x range targets need an entry the book does not give)"), &[
             "X|\"A stop-loss must not be closer than 1½ times the current volatility\" (p.120); \"Profit target = entry price + (2 × daily range); Stop-loss = entry price − (3 × daily range)\" (p.248-249)",
         ], ""),
@@ -146,6 +148,8 @@ fn s_static(s: &str) -> &'static str {
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
+        "kfsc_regression_band" => vec![p("n", "Regression days (60)", 60., 10., 250., 5.), p("nsd", "Deviations of the price changes (2)", 2., 0.5, 4., 0.5),
+            p("fill", "Fill: 0 = the signal close, 1 = next open", 0., 0., 1., 1.), p("reverse", "1 = reverse at the far band, 0 = close only", 1., 0., 1., 1.)],
         "kfsc_pct_band" => vec![p("period", "Selected source MA period", 20., 20., 20., 1.), p("pct", "Selected band (%): upper MA×1.05, lower MA/1.05", 5., 5., 5., 1.)],
         "kfsc_bollinger" => vec![p("period", "Selected source MA / sample-SD period", 20., 20., 20., 1.), p("nsd", "Selected price-level sample SDs (literal Excel formula)", 2., 2., 2., 1.)],
         "kfsc_two_ma" => vec![p("slow", "Selected example slow SMA", 80., 80., 80., 1.), p("fast", "Selected example fast SMA", 10., 10., 10., 1.)],
@@ -405,6 +409,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let n = x.r.len();
     let c = &x.c;
     Some(match id {
+        "kfsc_regression_band" => {
+            let (m, k, next_open, rev) = (u("n").max(3), g("nsd"), g("fill") >= 0.5, g("reverse") >= 0.5);
+            let chg: Vec<f64> = (0..n).map(|i| if i == 0 { 0. } else { c[i] - c[i - 1] }).collect();
+            let (mx, sxx) = ((m - 1) as f64 / 2., (m * (m * m - 1)) as f64 / 12.);
+            let mut b = Bk::source_close(x, from, to);
+            for i in from.max(m)..=to {
+                let w = &c[i + 1 - m..=i];
+                let mean = w.iter().sum::<f64>() / m as f64;
+                let slope = w.iter().enumerate().map(|(t, v)| (t as f64 - mx) * (v - mean)).sum::<f64>() / sxx;
+                let (mid, half) = (mean + slope * mx, k * sd_sample(&chg, m, i));
+                let (dir, why) = if c[i] < mid - half { (1, "close below the lower regression band") } else if c[i] > mid + half { (-1, "close above the upper regression band") } else { continue };
+                if b.pos() == dir { continue; }
+                let to_dir = if rev || b.pos() == 0 { dir } else { 0 };
+                if !next_open { b.at_close(i, to_dir, why); } else if i < to { b.go(i + 1, to_dir, x.o[i + 1], "open", why); }
+            }
+            b.done()
+        }
         "kfsc_pct_band" => {
             let ma = avg_n(c, u("period").max(1));
             let f = 1. + g("pct") / 100.;
@@ -726,4 +747,10 @@ pub const ADMISSION_STOCH: crate::instrument_policy::Admission = crate::instrume
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && def.id == "kfsc_stoch",
     label: "Kaufman's stochastic timing rule (p.219) on daily bars of indices, ETFs and stocks, US and India; every market is read as 'sideways' (both signals taken) because the book's trend test is undefined. Adapted: 2 unstated details, labelled on the card.",
     basis: "A Short Course in Technical Trading p.216-222, Fig 15.2; R4 #297; independent check authors/titles-1030/R2Ew/r2e_ref.py",
+};
+
+pub const ADMISSION_BAND: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "kfsc" && def.id == "kfsc_regression_band",
+    label: "Kaufman's rolling regression bands (p.102-104) on daily closes of indices, ETFs and stocks, US and India, as a declared application; the reversal is our choice.",
+    basis: "A Short Course in Technical Trading p.102-104; R4 #1073",
 };

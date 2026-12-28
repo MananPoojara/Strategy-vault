@@ -383,12 +383,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("ch_bta2_65sma_volstop", "65sma-3cc with volatility-based stop", "Ch 4 · 65sma-3cc system", "Long/Short", NotTestable(
             "The book tests multiples 0.25-3.0 of the 15-day SMA of true range on bond/hogs/sugar charts and names no single multiple or the bar the stop is measured on."), &[
             "X|\"an initial money management stop as a multiple of the 15-day SMA of the daily true range\" (p.91)"], "Printed pp.91-93, Figures 4.13-4.15 only."),
-        d("ch_bta2_cbo_dmi50", "20-day channel breakout with DMI > 50 filter", "Ch 6 · Equity curve", "Long/Short", NotTestable(
-            "\"the 14-day DMI be greater than ... 50\" does not say which DMI line (DX, +DI, -DI or ADX); entries/exits of the CHBO system in this test are not restated."), &[
-            "F|\"The filter merely stipulates that the 14-day DMI be greater than an arbitrarily chosen level such as 50.\" (p.201)"], "Printed pp.200-204, Table 6.1 (DM only)."),
-        d("ch_bta2_65sma_two_exits", "65sma-3cc with 10-day and volatility exits", "Ch 6 · Equity curve", "Long/Short", NotTestable(
-            "Case 4 combines a 10-day high/low exit with \"the volatility-based exit discussed in chapter 5\" (defined from a 20-day channel the 65sma system does not have); precedence and reentry are not given."), &[
-            "X|\"one an exit at the lowest low or highest high of 10 days, and the other the volatility-based exit discussed in chapter 5\" (p.187)"], "Printed pp.187-190, DM equity curves only."),
+        d("ch_bta2_cbo_dmi50", "20-day channel breakout with DMI > 50 filter", "Ch 6 · Equity curve", "Long/Short", Live, &[
+            "F|\"The filter merely stipulates that the 14-day DMI be greater than an arbitrarily chosen level such as 50.\" (p.201)",
+            "E|Breakout on the close beyond the 20-day high/low (p.201, rules as p.149)",
+            "X|$1,500 initial stop (p.201)",
+            "X|No other exit is restated. Our choice (R4 #1073): an opposite filtered breakout reverses, as in the reference system"],
+            "DMI read as DX = 100 x |+DI - -DI| / (+DI + -DI), not ADX (the page says DMI is more sensitive than ADX) - our choice (R4 #1073). The filter also applies to the reversing signal (our choice). Printed pp.200-204, Table 6.1 (DM only)."),
+        d("ch_bta2_65sma_two_exits", "65sma-3cc with 10-day and volatility exits", "Ch 6 · Equity curve", "Long/Short", Live, &[
+            "E|65sma-3cc entry at the next open (p.187, system of Ch 4)",
+            "X|\"one an exit at the lowest low or highest high of 10 days, and the other the volatility-based exit discussed in chapter 5\" (p.187)",
+            "X|Volatility exit: 20-day high minus 3 x 10-day SMA of the daily range (long), 20-day low plus it (short), on a stop (p.152)",
+            "X|$5,000 initial stop (p.187)"],
+            "The stop reached first fills. After an exit the same direction is not re-entered until an opposite 65sma-3cc signal has occurred - our choice (R4 #1073); reenter=1 re-enters while the signal holds. Printed pp.187-190, DM equity curves only."),
     ]
 }
 
@@ -399,7 +405,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ch_bta2_65sma_ravi_x14" => ("ch_reversal", "65sma-3cc reversal", "RAVI 0.5 + 14-day exit"),
         "ch_bta2_65sma_stop" => ("ch_reversal", "65sma-3cc reversal", "$1,000 stop · Data missing"),
         "ch_bta2_65sma_volstop" => ("ch_reversal", "65sma-3cc reversal", "Volatility stop · Not testable"),
-        "ch_bta2_65sma_two_exits" => ("ch_reversal", "65sma-3cc reversal", "Two exits · Not testable"),
+        "ch_bta2_65sma_two_exits" => ("ch_reversal", "65sma-3cc reversal", "10-day and volatility exits"),
         "ch_bta2_tat" => ("ch_tat", "Trend-Anti-trend", "TradeStation code"),
         "ch_bta2_ma1011_trend" => ("ch_sp1011", "S&P 10/11-day SMA crossover", "Trend"),
         "ch_bta2_ma1011_anti" => ("ch_sp1011", "S&P 10/11-day SMA crossover", "Anti-trend"),
@@ -413,7 +419,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ch_bta2_cbo_inside" => ("ch_cbo", "20-day channel breakout on close", "Inside volatility barrier"),
         "ch_bta2_cbo_ref" => ("ch_cbo", "20-day channel breakout on close", "No exits (reference)"),
         "ch_bta2_cbo_20tick" => ("ch_cbo", "20-day channel breakout on close", "20-tick barrier"),
-        "ch_bta2_cbo_dmi50" => ("ch_cbo", "20-day channel breakout on close", "DMI filter · Not testable"),
+        "ch_bta2_cbo_dmi50" => ("ch_cbo", "20-day channel breakout on close", "DMI > 50 filter"),
         "ch_bta2_adx30" => ("ch_adx", "ADX systems", "ADX crosses 30"),
         "ch_bta2_adx_burst" => ("ch_adx", "ADX systems", "ADX burst"),
         "ch_bta2_adx_rising" => ("ch_adx", "ADX systems", "ADX rising (28 days)"),
@@ -461,6 +467,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ch_bta2_cbo_volexit" => vec![p("chan", "Breakout days", 20., 10., 40., 5.), p("vol_n", "Range SMA days", 10., 5., 20., 1.), p("mult", "Range multiple", 3., 1., 5., 0.5), stop(0.)],
         "ch_bta2_cbo_inside" => vec![p("chan", "Breakout days", 20., 10., 40., 5.), p("vol_n", "Range SMA days", 10., 5., 20., 1.), p("mult", "Exit range multiple", 3., 1., 5., 0.5), stop(0.)],
         "ch_bta2_cbo_ref" => vec![p("chan", "Breakout days", 20., 10., 40., 5.), stop(0.)],
+        "ch_bta2_cbo_dmi50" => vec![p("chan", "Breakout days", 20., 10., 40., 5.), p("dmi_n", "DMI days", 14., 7., 28., 1.), p("level", "DMI level", 50., 0., 70., 5.), stop(0.)],
+        "ch_bta2_65sma_two_exits" => vec![sma_n(), cc(), p("trail_n", "Low/high exit days", 10., 5., 20., 1.), p("chan", "Volatility exit days", 20., 10., 40., 5.),
+            p("vol_n", "Range SMA days", 10., 5., 20., 1.), p("mult", "Range multiple", 3., 1., 5., 0.5), p("reenter", "Re-enter while the signal holds (0/1)", 0., 0., 1., 1.), stop(0.)],
         "ch_bta2_cbo_20tick" => vec![p("chan", "Breakout days", 20., 10., 40., 5.), p("ticks", "Barrier, ticks beyond the 20-day high/low", 20., 1., 40., 1.),
             p("tick", "Tick size. On a Norgate futures contract, leave it unset: the contract's tick applies; a value sent here replaces it", 0.01, 0., 5., 0.01),
             p("vol_n", "Range SMA days", 10., 5., 20., 1.), p("mult", "Range multiple of the volatility exit (0 = no exit, Table 5.5)", 3., 0., 5., 0.5), stop(0.)],
@@ -521,9 +530,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     // lane F1B: the ch.5 systems' $1,500 initial stop (p.148, p.165, p.169, p.176) on each tested market's contract
     let fut_stop = match id {
         "ch_bta2_vol2x" => 3000.,
-        "ch_bta2_goldbond_ma" | "ch_bta2_goldbond_adx" | "ch_bta2_intermarket_trio" => 5000.,
+        "ch_bta2_goldbond_ma" | "ch_bta2_goldbond_adx" | "ch_bta2_intermarket_trio" | "ch_bta2_65sma_two_exits" => 5000.,
         "ch_bta2_cbo_trail5" | "ch_bta2_cbo_volexit" | "ch_bta2_cbo_inside" | "ch_bta2_cbo_ref" | "ch_bta2_cbo_20tick" | "ch_bta2_adx30" | "ch_bta2_adx_rising"
-        | "ch_bta2_pullback" | "ch_bta2_long_bomb" => 1500.,
+        | "ch_bta2_pullback" | "ch_bta2_long_bomb" | "ch_bta2_cbo_dmi50" => 1500.,
         "ch_bta2_adx_burst" => 5000.,
         _ => 0.,
     };
@@ -593,6 +602,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 };
                 sys!(&entry, &none_exit, &ex, &no_trail, true)
             }
+        }
+        "ch_bta2_cbo_dmi50" => {
+            let (ch, lvl) = (u("chan"), g("level"));
+            let (pdi, mdi, _) = crate::books::agdmi::dmi(&x.h, &x.l, &x.c, u("dmi_n"));
+            let entry = |i: usize, _: f64| {
+                if !(100. * (pdi[i] - mdi[i]).abs() / (pdi[i] + mdi[i]) > lvl) { return [None, None]; }
+                let (l, s) = (x.c[i] > hh1(x, i, ch), x.c[i] < ll1(x, i, ch));
+                one(if l && !s { Some((1., Kind::Close)) } else if s && !l { Some((-1., Kind::Close)) } else { None })
+            };
+            sys!(&entry, &none_exit, &none_exit, &no_trail, false)
+        }
+        "ch_bta2_65sma_two_exits" => {
+            let (ma, k, vol) = (sma(&x.c, u("sma")), u("confirm"), sma(&rng, u("vol_n")));
+            let (tn, ch, mult) = (u("trail_n"), u("chan"), g("mult"));
+            let entry = |i: usize, _: f64| {
+                if i + 1 < k { return [None, None]; }
+                let up = (i + 1 - k..=i).all(|j| x.c[j] > ma[j]);
+                let dn = (i + 1 - k..=i).all(|j| x.c[j] < ma[j]);
+                one(if up { Some((1., Kind::Open)) } else if dn { Some((-1., Kind::Open)) } else { None })
+            };
+            let tr = |i: usize, q: &Pos| {
+                if q.dir > 0. { ll(x, i, tn).max(hh(x, i, ch) - mult * vol[i]) } else { hh(x, i, tn).min(ll(x, i, ch) + mult * vol[i]) }
+            };
+            sys!(&entry, &none_exit, &none_exit, &tr, g("reenter") < 0.5)
         }
         "ch_bta2_tat" => {
             let nb = u("n");

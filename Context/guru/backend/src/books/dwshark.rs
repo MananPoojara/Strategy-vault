@@ -29,7 +29,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
-        "dwshark_32" => Some(vec![p("sym", "Symmetry (printed 0.28)", 0.28, 0.05, 0.5, 0.01), p("days", "Days a pattern stays valid (printed 25)", 25., 5., 60., 1.)]),
+        "dwshark_32" => Some(vec![p("sym", "Symmetry (printed 0.28)", 0.28, 0.05, 0.5, 0.01), p("days", "Days a pattern stays valid (printed 25)", 25., 5., 60., 1.), p("late", "1 = buy at the close after the breakout close (Kirkpatrick p.390)", 0., 0., 1., 1.)]),
         _ => None,
     }
 }
@@ -38,7 +38,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
-    let (sym, days) = (g("sym"), g("days").round().max(2.) as usize);
+    let (sym, days, late) = (g("sym"), g("days").round().max(2.) as usize, g("late") >= 0.5);
+    let mut due = false;
     let (h, l, c) = (&x.h, &x.l, &x.c);
     let shark = |t: usize| -> bool {
         if t < from + 2 { return false; }
@@ -50,6 +51,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (mut lvl, mut cb, mut cs) = (None::<(usize, f64, f64)>, 0usize, 0usize);
     let (mut out, mut cur) = (vec![], None::<(usize, f64)>);
     for t in from + 2..=to {
+        if due { due = false; if cur.is_none() { cur = Some((t, c[t])); } }
         let prev = lvl;
         if shark(t) { lvl = Some((t, h[t - 2], l[t - 2])); cb = 0; cs = 0; }
         let Some((pb, lh, ll)) = lvl else { continue };
@@ -66,7 +68,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             cs += 1;
         }
         if buyok {
-            if cb == 0 && valid && cur.is_none() { cur = Some((t, c[t])); }
+            if cb == 0 && valid && cur.is_none() { if late { due = true; } else { cur = Some((t, c[t])); } }
             cb += 1;
         }
     }

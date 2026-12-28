@@ -281,7 +281,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
                                  p("stop", "Close-only stop, SD units", 1.5, 0.5, 4., 0.25), p("skipwed", "Skip Wednesday signals (1 = book's tweak)", 0., 0., 1., 1.)],
         "ftm_mt_macd" | "ftm_mt_macd_rsi" | "ftm_mt_macd_stoch" => vec![p("s1", "Higher smoothing factor", 0.95, 0.05, 1., 0.05), p("s2", "Lower smoothing factor", 0.90, 0.05, 1., 0.05),
                                  p("osc", "Oscillator length (sized variants)", 10., 2., 30., 1.)],
-        "ftm_carr_macd" => vec![p("fast", "MACD fast EMA", 12., 2., 50., 1.), p("slow", "MACD slow EMA", 26., 5., 100., 1.), p("signal", "MACD signal EMA", 9., 2., 30., 1.)],
+        "ftm_carr_macd" => vec![p("fast", "MACD fast EMA", 12., 2., 50., 1.), p("slow", "MACD slow EMA", 26., 5., 100., 1.), p("signal", "MACD signal EMA", 9., 2., 30., 1.), p("long", "1 = long only (Kelly, Trade Your Way to Wealth, Fig 3.3)", 0., 0., 1., 1.)],
         "ftm_carr_mom" | "ftm_carr_roc" => vec![p("n", if id == "ftm_carr_mom" { "Momentum length" } else { "ROC length" }, 10., 1., 50., 1.)],
         "ftm_carr_rsi" => vec![p("rsi", "RSI length", 14., 2., 50., 1.), p("lo", "RSI buy level (cross above)", 30., 5., 50., 1.), p("hi", "RSI sell level (cross below)", 70., 50., 95., 1.),
                                p("rsi_simple", "RSI: 0 = Wilder, 1 = plain averages", 0., 0., 1., 1.)],
@@ -333,7 +333,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "ftm_mt_macd" => matoba(x, from, to, g("s1"), g("s2"), 0, u("osc").max(2)),
         "ftm_mt_macd_rsi" => matoba(x, from, to, g("s1"), g("s2"), 1, u("osc").max(2)),
         "ftm_mt_macd_stoch" => matoba(x, from, to, g("s1"), g("s2"), 2, u("osc").max(2)),
-        "ftm_carr_macd" => carr(x, from, to, 1, &|k| g(k), &|k| u(k).max(1)),
+        "ftm_carr_macd" => { let mut v = carr(x, from, to, 1, &|k| g(k), &|k| u(k).max(1)); if g("long") >= 0.5 { v.retain(|t| t.dir > 0.); } v }
         "ftm_carr_mom" => carr(x, from, to, 2, &|k| g(k), &|k| u(k).max(1)),
         "ftm_carr_rsi" => carr(x, from, to, 3, &|k| g(k), &|k| u(k).max(1)),
         "ftm_carr_roc" => carr(x, from, to, 4, &|k| g(k), &|k| u(k).max(1)),

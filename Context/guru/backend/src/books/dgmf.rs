@@ -8,7 +8,9 @@ use crate::connors::{true_range, wilder, Ctx, Leg, ParamDef, Params, Status, Str
 
 pub const BOOK: &str = "dgmf";
 /// Admitted ids (authors/guppyf/laneb/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["dgmf_rsi9_divergence", "dgmf_ipi" /* lane PG: NYSE Composite from Norgate */, "dgmf_21d_rev_di", "dgmf_katz_cyclical", "dgmf_roc_ma", "dgmf_stoch_ma", "dgmf_bb7", "dgmf_brow_dmi", "dgmf_cci_spike", "dgmf_ccifp", "dgmf_disp_ema", "dgmf_ema_5_21", "dgmf_evans_ema", "dgmf_fosc_alt", "dgmf_fosc_sys", "dgmf_gapup_5d", "dgmf_gap1", "dgmf_gap2", "dgmf_gap3", "dgmf_karnish_bbh", "dgmf_maas_rsi5", "dgmf_stoch_cross", "dgmf_tezel_ma", "dgmf_tezel_reg", "dgmf_triple_ma", "dgmf_williams_exp", "dgmf_vbo_taylor" /* intraday wave 2b: daily bars decide every trade */];
+pub const REVIEWED: &[&str] = &["dgmf_rsi9_divergence", "dgmf_ipi" /* lane PG: NYSE Composite from Norgate */, "dgmf_21d_rev_di", "dgmf_katz_cyclical", "dgmf_roc_ma", "dgmf_stoch_ma", "dgmf_bb7", "dgmf_brow_dmi", "dgmf_cci_spike", "dgmf_ccifp", "dgmf_disp_ema", "dgmf_ema_5_21", "dgmf_evans_ema", "dgmf_fosc_alt", "dgmf_fosc_sys", "dgmf_gapup_5d", "dgmf_gap1", "dgmf_gap2", "dgmf_gap3", "dgmf_karnish_bbh", "dgmf_maas_rsi5", "dgmf_stoch_cross", "dgmf_tezel_ma", "dgmf_tezel_reg", "dgmf_triple_ma", "dgmf_williams_exp", "dgmf_vbo_taylor" /* intraday wave 2b: daily bars decide every trade */,
+    // #1057 batches A-D (K2): exact matches with authors/k2-1057/ref_abc.py, ref_d.py only
+    "dgmf_mcclellan_sum", "dgmf_barnes_accel", "dgmf_barnes_forecast", "dgmf_bdpl", "dgmf_greening03", "dgmf_greening05", "dgmf_r2slope", "dgmf_tsf_osc", "dgmf_bianchi", "dgmf_gap_trade", "dgmf_simplex", "dgmf_mick_breakout", "dgmf_buy_trigger", "dgmf_engulf_bear3", "dgmf_ergodic_trend", "dgmf_j2l", "dgmf_dblstoch", "dgmf_dz_willr", "dgmf_kst_below0", "dgmf_mma_six", "dgmf_dyn_zones", "dgmf_ma200_pct", "dgmf_bandini", "dgmf_macd_sar", "dgmf_hunt25", "dgmf_rsi30_ema", "dgmf_high60_trail", "dgmf_engulf_roc", "dgmf_debry_week", "dgmf_greening01", "dgmf_consol80", "dgmf_bullfear_dx", "dgmf_zz_double", "dgmf_trix_weekly", "dgmf_rsi3070_wave", "dgmf_rsi3up", "dgmf_ma200_2vol", "dgmf_dsema", "dgmf_barnes_ma", "dgmf_adx_stoch", "dgmf_pfe_macd", "dgmf_hammer2", "dgmf_hammer_cci", "dgmf_greening04", "dgmf_greening_pv", "dgmf_dual_bwave", "dgmf_move20vol", "dgmf_confidence", "dgmf_pv_breakout", "dgmf_swing_expert", "dgmf_tosc", ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const NAN: f64 = f64::NAN;
 
@@ -143,6 +145,159 @@ const MS: &str = " MetaStock System Tester defaults (trade price = close, trade 
 fn defs() -> Vec<S> {
     use Status::*;
     vec![
+        S { id: "dgmf_swing_expert", name: "Swing expert: rally day after an inside or outside day", group: "Formula 20", dir: "Long", status: Live, vol: false,
+            rules: &["E|signal: today a rally day and yesterday an inside or outside day, each measured against the previous rally or reaction day (p.241-242); buy stop just above the signal bar, next bar only", "X|[our choice] stop under the signal bar's low; out at the close of the third session after entry", "F|[our choice] 'just above' = 0.01; the stop also applies on the entry bar"],
+            notes: "guppymsformulas.pdf p. 241-242 (Steve Denk; definitions from Ken Hunt's answer). RallyWithVol OR Rally is the rally test alone." },
+        S { id: "dgmf_mcclellan_sum", name: "McClellan Summation Index rules (NYSE breadth)", group: "Formula 9", dir: "Long", status: Live, vol: false,
+            rules: &["E|buy when the summation index (running total of EMA19 - EMA39 of advances minus declines) falls below -1300; entry = 2: buy when it crosses above +1900 having risen more than 3600 points from its low (p.164-165)", "X|[our choice] exit at the first cross above +1600 (the printed top needs a divergence, not defined); entry = 2 exits when it falls back below +1600", "F|[our choice] the total starts at the first day of the breadth history; the low is the lowest value since the last +1900 cross"],
+            notes: "guppymsformulas.pdf p. 163-165. The levels depend on where the running total starts." },
+        S { id: "dgmf_barnes_accel", name: "Barnes acceleration state", group: "Formula 9", dir: "Long/Short", status: Live, vol: false,
+            rules: &["X|the position closes when the state ends (hold = 1: only at the opposite state)", "E|long while the 20-day EMA of the daily change of a is above 0.0001, short while below -0.0001, flat between (p.166)", "F|[our choice] a = EMA of the 1-day return over 10 days (length not printed)"],
+            notes: "guppymsformulas.pdf p. 166." },
+        S { id: "dgmf_barnes_forecast", name: "Barnes adaptive forecast state", group: "Formula 9", dir: "Long/Short", status: Live, vol: false,
+            rules: &["X|the position closes when the state ends (hold = 1: only at the opposite state)", "E|long while EMA(close) minus its value the day before is above 0.05, short while below -0.05, flat between (p.166)", "F|[our choice] 10-day average; 0.05 taken in price units as printed (option: percent of price)"],
+            notes: "guppymsformulas.pdf p. 166." },
+        S { id: "dgmf_bdpl", name: "BDPL trend filter (Andy G.)", group: "Formula 9", dir: "Long", status: Live, vol: false,
+            rules: &["E|buy when the filter's 21-day change divided by its 21-day range is at or below -1 (p.152)", "X|sell when it is at or above 1", "F|[our reading] 'BUY -1 SELL 1'; SELL as an exit (option: also short)"],
+            notes: "guppymsformulas.pdf p. 152." },
+        S { id: "dgmf_greening01", name: "Jim Greening test 01: R-squared, Tema slope, Tema MFI(55), VMA(55)", group: "Formula 5", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|long: R-squared(21) below 0.15 within 13 days, Tema slope(34) above opt1 and both it and Tema MFI(55) with a 5-day high equal to the 13-day high (p.284-285); short: the mirror below opt2, MFI below 50, VMA(55) making lows", "X|long: MFI below 50, slope below opt1, both making lows; short: VMA(55) making highs and MFI above 50", "F|[our choice] opt1 = -21, opt2 = -38 (middle of the printed ranges); VAR average read as VIDYA with CMO(9)"],
+            notes: "guppymsformulas.pdf p. 283-286." },
+        S { id: "dgmf_greening03", name: "Jim Greening test 03: Tema PDI-MDI with ADX", group: "Formula 19", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|long: Tema(PDI13 - MDI13) crossed above opt1 within 13 days, MDI - ADX between -2 and 4, ADX 8 to 21; short: crossed below opt2 within 8 days with ADX above 34 (p.290-292)", "X|long: below opt1, MDI above 21, VMA(55) of lows making lows; short: above 13", "F|[our choice] opt1 = -3, opt2 = -13; VAR average read as VIDYA with CMO(9)"],
+            notes: "guppymsformulas.pdf p. 290-292." },
+        S { id: "dgmf_greening04", name: "Jim Greening test 04: Tema price/volume binary wave with Tema StochRSI(21)", group: "Formula 7", dir: "Long/Short", status: Live, vol: true,
+            rules: &["E|long: wave crosses opt1 with StochRSI above 0, or StochRSI crosses 0 with wave above 0; short: wave below opt2 and StochRSI below 0.1 x opt2 (p.295-297)", "X|long: wave below -opt1 and StochRSI below 0; short: both above 0", "F|[our choice] opt1 = 0, opt2 = -5, Tema period 21 (printed default)"],
+            notes: "guppymsformulas.pdf p. 292-297." },
+        S { id: "dgmf_greening_pv", name: "Jim Greening Tema price/volume binary wave, zero cross", group: "Formula 7", dir: "Long/Short", status: Live, vol: true,
+            rules: &["E|long when the wave crosses above 0, short when it crosses below 0 (p.295)", "X|[our choice] the opposite cross reverses"],
+            notes: "guppymsformulas.pdf p. 293-295." },
+        S { id: "dgmf_greening05", name: "Jim Greening test 05: Tema StochRSI 13 and 55", group: "Formula 19", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|long: StochRSI13 crossed opt1 within 21 days with StochRSI55 below 0 and VMA(21) up over 8 days, or StochRSI55 crossed opt1 within 13 days with StochRSI13 above 0; short: StochRSI55 crossed below opt2 within 13 days and VMA(21) down (p.298-300)", "X|no close rule printed: the opposite entry reverses", "F|[our choice] opt1 = opt2 = -0.1; VAR average read as VIDYA with CMO(9)"],
+            notes: "guppymsformulas.pdf p. 297-300." },
+        S { id: "dgmf_r2slope", name: "Jim Greening R-squared / regression slope tests (p.87-90)", group: "Formula 5", dir: "Long/Short", status: Live, vol: false,
+            rules: &["X|each test has its own close rule (test 02: long closes on slope below 0, CMO below 0 and a 5-day low close; short on slope above -0.1, CMO above 0 and a 5-day high close)", "E|R-squared(21) below 0.15 recently and LinRegSlope(34) past opt with confirmation (test 01 MFI + TSF, 02 CMO, 03 QStick, 04 CCI + TSF)", "F|[our choice] test 02 shown first; opt1 = 0, opt2 = -0.1 (price units)"],
+            notes: "guppymsformulas.pdf p. 87-90." },
+        S { id: "dgmf_tosc", name: "RMTA oscillator system test", group: "Formula 2", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|buy when TOSC = RMTA - EMA(21) crosses above -3, sell short when it crosses below 3 (p.54)", "X|no close rule: the opposite entry reverses", "F|3 points is printed in the code; it does not scale with price"],
+            notes: "guppymsformulas.pdf p. 54." },
+        S { id: "dgmf_tsf_osc", name: "TSF oscillator system (Steve Karnish)", group: "Formula 8", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|long when the percent gap of close over yesterday's TSF falls below opt1, short when it rises above opt2 (p.132-133)", "X|long ends on a rise above opt2, short on a fall below opt1", "F|[our choice] opt1 = -1, opt2 = 1, opt3 = 5 (middle of the printed ranges)"],
+            notes: "guppymsformulas.pdf p. 132-133." },
+        S { id: "dgmf_bianchi", name: "Bianchi mid-price EMA cross with momentum (Ton Maas)", group: "Formula 11", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|long when EMA(Mid, opt1) crosses above EMA(Mid, opt2) while the EMA of momentum is rising; short on the cross down, momentum also rising (p.192)", "X|the opposite entry reverses", "F|[our choice] opt1 = 12, opt2 = 13, opt3 = 10, opt4 = 24"],
+            notes: "guppymsformulas.pdf p. 192." },
+        S { id: "dgmf_dsema", name: "Double-smoothed EMA 4/8 median-price cross with stop entry (Rakesh Sahgal)", group: "Formula 20", dir: "Long/Short", status: Live, vol: true,
+            rules: &["E|signal when EMA4(EMA4(median)) crosses EMA8(EMA8(median)) with volume at least 500,000 and ADX(14) above its 8-day EMA; buy stop at high + 0.05 (sell stop low - 0.05) for 3 days (p.312-314)", "X|[our choice] held until the opposite stop fills", "F|[our reading] 3-day order life from the trigger column"],
+            notes: "guppymsformulas.pdf p. 312-314." },
+        S { id: "dgmf_barnes_ma", name: "Barnes moving-average signal", group: "Formula 9", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|+1 when the close is more than a band above its EMA, -1 when more than a band below (p.166)", "X|position follows the state, flat at 0 (option: hold until the opposite state); [our choice] 10-day average, band 1 % of price (the page prints neither)"],
+            notes: "guppymsformulas.pdf p. 166. Two choices: average length; band." },
+        S { id: "dgmf_gap_trade", name: "Trade the 1 % opening gap back", group: "Formula 10 · Bob Anderton", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|gap up 1 % or more: short at the open; gap down 1 % or more: long at the open (p.180-181)", "X|the same day's close"],
+            notes: "guppymsformulas.pdf p. 180-181. No open choice." },
+        S { id: "dgmf_bullfear_dx", name: "Bull Fear / Bear Fear with DX", group: "Formula 11 · Mike Arnoldi", dir: "Long", status: Live, vol: false,
+            rules: &["E|close crosses above the middle of the n-day range of highs, DX(10) above the level (p.196-197)", "X|close below the middle of the n-day range of lows", "F|[our choice] n = 20, DX level = 20 (both optimised on the page); flat, not reversed"],
+            notes: "guppymsformulas.pdf p. 196-197. Three choices: n; DX level; flat." },
+        S { id: "dgmf_adx_stoch", name: "ADX trend with a stochastic dip", group: "Formula 12", dir: "Long", status: Live, vol: false,
+            rules: &["E|ADX(14) above 20, 15-day and 5-day averages above the 30-day, Stochastic(5,3) crosses below 30 (p.199-200)", "X|[our choice] exit after 10 bars"],
+            notes: "guppymsformulas.pdf p. 199-200. One choice: the exit." },
+        S { id: "dgmf_simplex", name: "SimpleX: weakness in a strong trend", group: "Formula 15", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|long: three falling or flat closes with EMA(21) rising; short is the mirror (p.227-228)", "X|[our choice] the opposite signal reverses"],
+            notes: "guppymsformulas.pdf p. 227-228. One choice: the exit." },
+        S { id: "dgmf_mick_breakout", name: "Mick's breakout", group: "Formula 16", dir: "Long", status: Live, vol: false,
+            rules: &["E|close above the four prior closes after three closes that did not rise above earlier ones (p.229)", "X|[our choice] 10 % trailing stop on closes (the page says only 'trailing stop')"],
+            notes: "guppymsformulas.pdf p. 229-230. One choice: the trail." },
+        S { id: "dgmf_confidence", name: "Excel Confidence %", group: "Formula 17", dir: "Long", status: Live, vol: true,
+            rules: &["F|the printed stochastic of the 10-day average of C x 2.5 / sqrt(50 x V), 5-day range, 3-day sums (p.245)", "E|buy at 90 or higher", "X|sell at 10 or lower"],
+            notes: "guppymsformulas.pdf p. 245. One choice: long only." },
+        S { id: "dgmf_buy_trigger", name: "Buy trigger 5 % with 5 % target", group: "Formula 17", dir: "Long", status: Live, vol: false,
+            rules: &["E|(EMA10 - EMA30) / EMA30 above 0.05 (p.270-271)", "X|close at or above the entry close x 1.05"],
+            notes: "guppymsformulas.pdf p. 270-271. One choice: the printed example 0.05." },
+        S { id: "dgmf_engulf_bear3", name: "Engulfing bear short for three days", group: "Formula 17", dir: "Short", status: Live, vol: false,
+            rules: &["E|bearish engulfing bar (p.270)", "X|cover three bars later", "F|[our reading] textbook engulfing (MetaStock built-in)"],
+            notes: "guppymsformulas.pdf p. 270. One choice: the engulfing definition." },
+        S { id: "dgmf_ergodic_trend", name: "Ergodic cross with the slow TSI trend", group: "Formula 18 · William Blau", dir: "Long/Short", status: Live, vol: false,
+            rules: &["F|Ergodic = TSI(close,20,5), signal = its EMA(5); slow trend = TSI(close,64,64) (p.278-280)", "E|Ergodic crosses its signal line while the signal slopes with the trend", "X|the opposite cross", "F|[our choice] r = 20; the trend is the slope of the slow TSI"],
+            notes: "guppymsformulas.pdf p. 278-282. Two choices: r; the trend measure." },
+        S { id: "dgmf_j2l", name: "J2L: regression slope across a trigger line", group: "Formula 20 · Jean-Louis Lepreux", dir: "Long", status: Live, vol: false,
+            rules: &["F|time series forecast minus linear regression, that is the regression slope (p.308)", "E|crosses above zero", "X|crosses below the trigger line", "F|[our choice] period 20, trigger 0 (printed ranges 5-100 and 0-0.05)"],
+            notes: "guppymsformulas.pdf p. 308. Two choices: period; trigger." },
+        S { id: "dgmf_rsi3up", name: "RSI up three days off a 14-day low", group: "Formula 20", dir: "Long", status: Live, vol: false,
+            rules: &["E|RSI(14) up two days running, two days ago above its prior 14-day low, close two days ago under the prior 14-day lowest close (p.309, the printed formula; the page's prose says three days ago)", "X|[our choice] exit after 10 bars"],
+            notes: "guppymsformulas.pdf p. 309. Two choices: the printed price line (not the alternative); the exit." },
+        S { id: "dgmf_dblstoch", name: "Double stochastic turn", group: "Formula 21", dir: "Long", status: Live, vol: false,
+            rules: &["F|10-day stochastic, 3-day EMA, stochastic of that over 10 days, 3-day EMA (p.318-319)", "E|below 40 and just turned up", "X|above 70 and just turned down (the printed sell signal)"],
+            notes: "guppymsformulas.pdf p. 318-319. One choice: the sell signal as the exit." },
+        S { id: "dgmf_dz_willr", name: "Dynamic Zone Williams %R(19)", group: "Formula 22", dir: "Long", status: Live, vol: false,
+            rules: &["F|2-day average of Williams %R(19) + 50; zones = 20-bar average +/- 1.3185 standard deviations (p.327-328)", "E|crosses above the lower zone", "X|[our choice] crosses below the upper zone"],
+            notes: "guppymsformulas.pdf p. 327-328. One choice: the exit." },
+        S { id: "dgmf_zz_double", name: "Double top and double bottom (10 % Zig Zag)", group: "Formula 4 · Bulkowski", dir: "Long/Short", status: Live, vol: false,
+            rules: &["F|10 % Zig Zag on the close; a turn counts only from the bar that confirms it (p.76-77)", "E|long: last two troughs within 4 % of each other, at least 10 bars apart, close crosses above the last peak; short is the mirror for double tops", "X|[our choice] the opposite signal reverses"],
+            notes: "guppymsformulas.pdf p. 76-77. Two choices: confirmation-bar Zig Zag (no look-ahead); the exit." },
+        S { id: "dgmf_kst_below0", name: "Pring daily KST buy signal from below zero", group: "Formula 6", dir: "Long", status: Live, vol: false,
+            rules: &["F|KST = 10-day average of ROC10 + 2 x of ROC15 + 3 x of ROC20 + 4 x 15-day average of ROC30; signal = 10-day average (p.91)", "E|KST above its average and below zero, and yesterday below its average", "X|[our choice] KST back under its average"],
+            notes: "guppymsformulas.pdf p. 91. One choice: the exit." },
+        S { id: "dgmf_debry_week", name: "DeBry weekday patterns", group: "Formula 7", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|Tuesday reverses Monday; after XXOO Thursday follows Wednesday; after XXXX and XOXXX Friday continues (p.118-119)", "F|X / O = the day's close-to-close direction, Monday to Friday of one week", "X|[our choice] held one day, close to close; [our reading] a same-direction signal the next day keeps the position (the page prints no holding rule)"],
+            notes: "guppymsformulas.pdf p. 118-119. Three choices: direction by close change; one-day hold; a same-side signal the next day keeps the position." },
+        S { id: "dgmf_engulf_roc", name: "Engulfing bar after a large 60-day move", group: "Formula 7", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|short: bearish engulfing, ROC(60) above 15 % and Stochastic(9,1) above 90, each within 5 bars; long: the mirror, below -15 % and below 10 (p.125)", "F|[our reading] the page heads the bearish-engulfing filter 'Bullish' and the mirror 'Bearish'; the sides follow the candle", "X|[our choice] exit after 10 bars"],
+            notes: "guppymsformulas.pdf p. 125. Three choices: textbook engulfing; which side; the exit." },
+        S { id: "dgmf_mma_six", name: "Guppy MMA: six averages turn net positive", group: "Formula 8 · 17", dir: "Long", status: Live, vol: false,
+            rules: &["E|+1 / -1 for each of EMA 3/30, 5/35, 8/40, 10/45, 12/50, 15/60; the sum crosses above zero (p.129, 265-266)", "X|[our choice] the sum crosses below zero"],
+            notes: "guppymsformulas.pdf p. 129, 265-266. One choice: the exit." },
+        S { id: "dgmf_trix_weekly", name: "Weekly TRIX with time-series average (Joe Luisi)", group: "Formula 8", dir: "Long/Short", status: Live, vol: false,
+            rules: &["F|weekly bars: TRIX(3) and its 8-week time-series average (p.130)", "E|long +1: TRIX under its average, last week over, TRIX between 0 and 2; short -1: the mirror between -2 and 0; otherwise the previous state (as printed)", "X|the opposite state reverses; orders at the week's last close"],
+            notes: "guppymsformulas.pdf p. 130. No open choice; the printed sides buy a cross down." },
+        S { id: "dgmf_pfe_macd", name: "PFE, MACD 4/35/5, RSI and selling pressure", group: "Formula 9", dir: "Long", status: Live, vol: false,
+            rules: &["E|PFE crosses above -80, MACD(4,35) crosses above its 5-bar signal, RSI(9) up one day, selling pressure down one day (p.152)", "F|[our reading] all on the same bar; selling pressure = close - low (the book's own term, p.167)", "X|[our choice] PFE crosses below +80; long only"],
+            notes: "guppymsformulas.pdf p. 152. Four choices: same bar; selling pressure; exit; long only." },
+        S { id: "dgmf_dyn_zones", name: "Dynamic Zones on RSI(9)", group: "Formula 9 · Zamansky & Stendahl", dir: "Long/Short", status: Live, vol: false,
+            rules: &["F|zones = 70-bar average of RSI(9) +/- 1.3185 standard deviations (p.153)", "E|[our choice] long when RSI crosses back above the lower zone, short when it crosses back below the upper zone", "X|the opposite signal reverses"],
+            notes: "guppymsformulas.pdf p. 153. Two choices: the trigger; the exit." },
+        S { id: "dgmf_hammer2", name: "Two-day hammer", group: "Formula 9", dir: "Long", status: Live, vol: false,
+            rules: &["E|yesterday closed in the lowest 30 % of its range, today in the top 30 %; yesterday's true range above ATR(10), today's at least ATR(10) (p.154-155)", "X|[our choice] exit after 10 bars"],
+            notes: "guppymsformulas.pdf p. 154-155. One choice: the exit." },
+        S { id: "dgmf_hammer_cci", name: "Hammer / hanging man with CCI(11)", group: "Formula 9", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|long: hammer and CCI(11) below -50; short: hanging man and CCI(11) above 50 (p.158-159)", "X|long: CCI falls back through 80 or through -80; short: CCI rises back through -80 or falls back through 80 (as printed)", "F|[our reading] hammer: lower shadow at least twice the body, upper shadow no longer than the body"],
+            notes: "guppymsformulas.pdf p. 158-159. One choice: the hammer shape." },
+        S { id: "dgmf_ma200_pct", name: "200-day average violated by 50 %", group: "Formula 14 · Moving Average Violated", dir: "Short", status: Live, vol: false,
+            rules: &["E|\"200 dma violated by 50% enter short c>=(mov(c,200,s)*1.5)\" (p.29); 100 % is the other printed line", "X|[our choice] no exit printed: cover after 10 bars"],
+            notes: "guppymsformulas.pdf p. 29. One choice: the exit." },
+        S { id: "dgmf_bandini", name: "Trending Bandini", group: "Formula 2", dir: "Long", status: Live, vol: false,
+            rules: &["E|ten chained 2-day averages ascending: Mov(C,2,S) > Mov(Mov(C,2,S),2,S) AND ... up to the tenth (p.49-50)", "X|[our choice] exit when the chain breaks"],
+            notes: "guppymsformulas.pdf p. 49-50. One choice: the exit." },
+        S { id: "dgmf_pv_breakout", name: "Price and volume breakout", group: "Formula 3", dir: "Long", status: Live, vol: true,
+            rules: &["E|\"the price increased 5% and the volume is 50% above a 50- day moving average\": ROC(C,1)>=5 AND V>=1.5*Mov(V,50,E) (p.61)", "X|[our choice] exit after 10 bars"],
+            notes: "guppymsformulas.pdf p. 61. One choice: the exit." },
+        S { id: "dgmf_rsi3070_wave", name: "RSI(10) 30/70 cross binary wave", group: "Formula 3", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|formula 47: +1 when rsi(10) crosses above 30, -1 when it crosses below 70 (p.66)", "X|[our reading] +1 / -1 are positions: the opposite cross reverses"],
+            notes: "guppymsformulas.pdf p. 65-66. One choice: the wave read as positions." },
+        S { id: "dgmf_dual_bwave", name: "Dual oscillator B-wave", group: "Formula 3", dir: "Long/Short", status: Live, vol: false,
+            rules: &["F|Osc1 = mov(C,2,S)-mov(C,10,S); Osc2 = mov((H+L+C)/3,5,S)-mov((H+L+C)/3,20,S) (p.66)", "E|\"+1 buy, -1 sell\": Osc1 crosses above Osc2 buy, below sell (the printed if() bracket is broken; read as the two crosses)", "X|the opposite cross reverses"],
+            notes: "guppymsformulas.pdf p. 65-66. One choice: the broken bracket." },
+        S { id: "dgmf_macd_sar", name: "MACD with Parabolic SAR states", group: "Formula 3 · collection 59", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|formula 59: macd > trigger and sar(.02,.2) < C = +2 buy long; macd < trigger and sar > C = -2 sell short (p.66)", "X|[our reading] long ends when MACD is under its trigger ('stop longs'), short when over it ('stop shorts')"],
+            notes: "guppymsformulas.pdf p. 66. MACD = EMA12 - EMA26, trigger EMA9. One choice: the exit state." },
+        S { id: "dgmf_hunt25", name: "John Hunt: first close over the 25-day average", group: "Formula 5", dir: "Long", status: Live, vol: false,
+            rules: &["E|C-Mov(C,25,S)>0 AND Ref(..,-1)<=0 AND HHV(Mov(Ref(C-Mov(C,25,S),-1),3,S),19)<=0 AND C<0.8*HHV(C,260) (p.91)", "X|[our choice] exit after 10 bars"],
+            notes: "guppymsformulas.pdf p. 91. One choice: the exit." },
+        S { id: "dgmf_rsi30_ema", name: "RSI(14) crosses 30 above EMA5 and EMA200", group: "Formula 7", dir: "Long", status: Live, vol: false,
+            rules: &["E|C>MOV(C,5,E) AND C>MOV(C,200,E) AND CROSS(RSI(14),30) (p.111)", "X|[our choice] exit after 10 bars"],
+            notes: "guppymsformulas.pdf p. 111. One choice: the exit." },
+        S { id: "dgmf_move20vol", name: "Up or down 20 % in 5 days on double volume", group: "Formula 8", dir: "Long/Short", status: Live, vol: true,
+            rules: &["E|long: ROC(C,5,%)>=20 AND Mov(V,5,S)>=2*Ref(Mov(V,60,S),-5); short: ROC(C,5,%)<=-20 with the same volume (p.125)", "X|[our choice] the opposite signal reverses"],
+            notes: "guppymsformulas.pdf p. 125. One choice: the exit." },
+        S { id: "dgmf_ma200_2vol", name: "200-day average cross on double volume", group: "Formula 8", dir: "Long/Short", status: Live, vol: true,
+            rules: &["E|long: C>Mov(C,200,S) AND Ref(C,-5)<Ref(Mov(C,200,S),-5) AND C>5 AND V>2*Mov(V,200,S); short is the mirror (p.126)", "X|[our choice] the opposite signal reverses"],
+            notes: "guppymsformulas.pdf p. 126. One choice: the exit." },
+        S { id: "dgmf_consol80", name: "16-week consolidation breakout", group: "Formula 8", dir: "Long/Short", status: Live, vol: true,
+            rules: &["F|congestion = (HHV(C,80)-LLV(C,80))/LLV(C,80)*100 (p.126)", "E|congestion 5 bars ago < 10, today >= 10, close beyond the 80-bar high (low) of 5 bars ago, Mov(V,5,S) >= 1.5*Ref(Mov(V,60,S),-5) (p.126-127)", "X|[our choice] the opposite signal reverses"],
+            notes: "guppymsformulas.pdf p. 126-127, 150-151. One choice: the exit." },
+        S { id: "dgmf_high60_trail", name: "60-day breakout with a 10 % trailing stop", group: "Formula 8", dir: "Long", status: Live, vol: false,
+            rules: &["E|C > Ref(HHV(H,59),-1) AND Ref(C,-1) < that level AND H = HHV(H,60) (Ton Maas, p.135-136)", "X|10 % trailing stop (the exit tool printed on these pages), tested on the close"],
+            notes: "guppymsformulas.pdf p. 135-136. Two choices: the Maas variant; the trail on closes." },
         S { id: "dgmf_200dma_1pt", name: "200 dma w/i 1 pt", group: "Formula 14 · Moving Average Violated", dir: "Long/Short", status: Live, vol: false,
             rules: &["E|enter long: c>=mov(c,200,s)+1", "X|exit long: ((if ((c<=prev(llv(c,15)-.5, 1)),1,0)) + (if ((c<=.75*hhv(c,10)),1,0)))>=1",
                      "E|enter short: c<=mov(c,200,s)-1", "X|exit short: c>=hhv(llv(c,15), 15)+.5"],
@@ -268,9 +423,9 @@ fn defs() -> Vec<S> {
             rules: &["E|Enter Long: Fml(\"WSO\") > Mov( Fml(\"WSO\") , 4 , S ) OR Mov( Fml(\"WRO\") , 30 , S ) > 95"], notes: "guppymsformulas.pdf p. 77-78. Not coded." },
         S { id: "dgmf_shark32", name: "Shark-32 (Walter Downs, TASC Oct 1998)", group: "Formula 7", dir: "Long/Short", status: NotTestable("Duplicate of the live card dwshark_32 (same TASC Oct 1998 system): the expert prints a Shark Buy and a Shark Sell (close crosses above the pattern high or below its low within 25 bars), so the opposite signal is the exit."), vol: false,
             rules: &["E|Buy:= Buyok=1 AND Ref(Chk,-1)=0 AND ValidChk=1 (close crosses the pattern high within 25 bars)"], notes: "guppymsformulas.pdf p. 112-114. Not coded." },
-        S { id: "dgmf_greening", name: "Jim Greening MetaStock Profit system tests 01-05 (R2/Regress Slope, Tema Binary Wave, Tema PDI-MDI, Tema PV Binary Wave, Tema StochRSI)", group: "Formulas 5, 7, 19", dir: "Long/Short", status: NotTestable("Thresholds are optimisation variables (opt1/opt2 given only as ranges); the '05_Tema PV Binary Wave' zero-cross test has entries but no exits."), vol: false,
+        S { id: "dgmf_greening", name: "Jim Greening MetaStock Profit system tests 01-05 (R2/Regress Slope, Tema Binary Wave, Tema PDI-MDI, Tema PV Binary Wave, Tema StochRSI)", group: "Formulas 5, 7, 19", dir: "Long/Short", status: NotTestable("Coded as dgmf_greening01 / 03 / 04 / 05, dgmf_greening_pv and dgmf_r2slope (R4 #1057, middle of each printed range). Test 02 is not coded: the book does not define DI() (Demand Index)."), vol: false,
             rules: &["E|e.g. Open Long: Alert(Cross(Fml(\"Tema PDI - MDI\"),opt1),13) AND ...; Opt1: Min = -1 Max = -5 Step = 2"], notes: "Not coded." },
-        S { id: "dgmf_optimised", name: "Optimisation-only systems (Forecast Oscillator basic, TSF Optimised, RMTA/TOSC, Bianchi, Bull/Bear Fear with DX, J2L, Linear Regression (Ledermann))", group: "Formulas 2, 5, 8, 11, 17, 20", dir: "Long/Short", status: NotTestable("Every threshold/length is an optimisation variable (opt1..opt5) given only as a range; the book fixes no value."), vol: false,
+        S { id: "dgmf_optimised", name: "Optimisation-only systems (Forecast Oscillator basic, TSF Optimised, RMTA/TOSC, Bianchi, Bull/Bear Fear with DX, J2L, Linear Regression (Ledermann))", group: "Formulas 2, 5, 8, 11, 17, 20", dir: "Long/Short", status: NotTestable("Coded one by one: dgmf_fosc_sys rule 2, dgmf_tsf_osc, dgmf_tosc, dgmf_bianchi, dgmf_j2l (R4 #1057, labelled values)."), vol: false,
             rules: &["E|e.g. Enter Long: Cross(opt1,ForecastOsc(CLOSE,opt3)); Close Long: Cross(ForecastOsc(CLOSE,opt3),opt2)"], notes: "Not coded." },
         S { id: "dgmf_builtin_patterns", name: "Systems on MetaStock built-in candle patterns (Boomers watchsig, Hammer/Hanging Man + CCI, Three-day EngulfingBear short)", group: "Formulas 9, 14, 17", dir: "Long/Short", status: NotTestable("Use BullHarami(), EngulfingBear() or an undefined Fml(\"Candle - Hammer\"); the collection never gives their definitions."), vol: false,
             rules: &["E|e.g. ENTER SHORT Engulfingbear(); EXIT SHORT Ref(Engulfingbear, -3)"], notes: "Not coded." },
@@ -292,7 +447,7 @@ fn defs() -> Vec<S> {
 pub fn catalogue() -> Vec<StrategyDef> {
     defs().into_iter().map(|s| StrategyDef {
         id: s.id, name: s.name, group: s.group, session: 0, dir: s.dir, status: s.status, needs_volume: s.vol, needs_vix: false,
-        needs_series: if s.id == "dgmf_ipi" { &["NYSE_COMP"] } else { &[] }, book: BOOK, rules: s.rules, notes: if s.status == Status::Live { leak(format!("{}{}", s.notes, MS)) } else { s.notes }, claim: None,
+        needs_series: match s.id { "dgmf_ipi" => &["NYSE_COMP"], "dgmf_mcclellan_sum" => &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"], _ => &[] }, book: BOOK, rules: s.rules, notes: if s.status == Status::Live { leak(format!("{}{}", s.notes, MS)) } else { s.notes }, claim: None,
     }).collect()
 }
 fn leak(s: String) -> &'static str { Box::leak(s.into_boxed_str()) }
@@ -328,7 +483,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_roc_ma" => vec![p("fast", "Fast EMA", 12., 5., 30., 1.), p("slow", "Slow EMA", 60., 30., 120., 5.)],
         "dgmf_brow_dmi" => vec![p("n", "Channel length", 21., 10., 50., 1.)],
         "dgmf_ccifp" => vec![p("lvl", "CCI level", 100., 50., 200., 25.)],
-        "dgmf_fosc_alt" | "dgmf_fosc_sys" => vec![p("n", "Forecast length", 21., 5., 50., 1.), p("sig", "Signal EMA", 3., 2., 10., 1.), p("exit_lvl", "Exit level", 6., 0., 10., 1.)],
+        "dgmf_fosc_alt" | "dgmf_fosc_sys" => vec![p("n", "Forecast length", 21., 5., 50., 1.), p("sig", "Signal EMA", 3., 2., 10., 1.), p("exit_lvl", "Exit level", 6., 0., 10., 1.)]
+            .into_iter().chain((id == "dgmf_fosc_sys").then(|| [p("rule", "1 = this system; 2 = basic system p.81, long and short (buy when the oscillator falls below lo, sell when it rises above hi)", 1., 1., 2., 1.),
+                p("bn", "Rule 2: forecast length", 5., 3., 10., 1.), p("lo", "Rule 2: lower level", -1., -3., 0., 0.5), p("hi", "Rule 2: upper level", 1., 0., 3., 0.5)]).into_iter().flatten()).collect(),
         "dgmf_karnish_bbh" => vec![p("n", "Band length", 20., 10., 40., 1.)],
         "dgmf_cci_spike" => vec![p("n", "CCI length", 13., 5., 30., 1.), p("ratio", "Spike ratio", 1.5, 1., 3., 0.25), p("lo", "Entry CCI below", -25., -100., 0., 25.), p("hi", "Exit CCI above", 200., 100., 300., 25.)],
         "dgmf_gap2" | "dgmf_gap3" => vec![p("n1", "Gap lookback", 5., 1., 20., 1.), p("n2", "Exit lookback (Gap 3)", 3., 1., 20., 1.)],
@@ -336,10 +493,45 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_maas_rsi5" => vec![p("rsi", "RSI length", 5., 2., 14., 1.), p("hold", "Max bars", 10., 3., 20., 1.)],
         "dgmf_disp_ema" => vec![p("n", "EMA length", 50., 10., 100., 5.), p("disp", "Displacement", 15., 0., 30., 1.)],
         "dgmf_stoch_cross" => vec![p("buy", "Buy below", 36., 20., 50., 2.), p("sell", "Sell above", 52., 40., 70., 2.), p("w3", "Exit WMA level", 55., 40., 80., 5.)],
-        "dgmf_rsi9_divergence" => vec![p("rsi", "RSI length", 9., 5., 21., 2.), p("n", "Lookback bars", 19., 10., 40., 1.), crate::books::msws::FILL_PARAM],
+        "dgmf_rsi9_divergence" => vec![p("rsi", "RSI length", 9., 5., 21., 2.), p("n", "Lookback bars", 19., 10., 40., 1.), crate::books::msws::FILL_PARAM,
+            p("def", "1 = RSI(9) 19-bar extremes (this card); 2 = p.158 exploration: RSI(14) against its last trough (0.8%), close against its last trough (0.2%), mirrored to sell", 1., 1., 2., 1.)],
         "dgmf_triple_ma" => vec![p("s", "Short MA", 25., 10., 50., 5.), p("m", "Medium MA", 75., 50., 150., 5.), p("l", "Long MA", 200., 100., 300., 10.)],
         "dgmf_williams_exp" => vec![],
         "dgmf_vbo_taylor" => vec![p("mult", "Range fraction", 0.7, 0.3, 1., 0.1)],
+        "dgmf_ma200_pct" => vec![p("pct", "Percent above the average (50 or 100)", 50., 50., 100., 50.), HOLD],
+        "dgmf_bandini" | "dgmf_rsi3070_wave" | "dgmf_dual_bwave" | "dgmf_macd_sar" => vec![],
+        "dgmf_pv_breakout" | "dgmf_hunt25" | "dgmf_rsi30_ema" => vec![HOLD],
+        "dgmf_move20vol" => vec![p("move", "5-day move %", 20., 10., 40., 5.)],
+        "dgmf_ma200_2vol" => vec![p("ma", "MA length", 200., 100., 300., 20.)],
+        "dgmf_consol80" => vec![p("n", "Consolidation bars", 80., 40., 160., 10.), p("width", "Max width %", 10., 5., 25., 5.)],
+        "dgmf_high60_trail" => vec![p("n", "Breakout length", 60., 20., 120., 10.), p("trail", "Trailing stop %", 10., 5., 25., 5.)],
+        "dgmf_zz_double" => vec![p("pct", "Zig Zag %", 10., 5., 20., 1.), p("tol", "Two extremes within %", 4., 1., 10., 1.)],
+        "dgmf_kst_below0" | "dgmf_debry_week" | "dgmf_mma_six" | "dgmf_trix_weekly" | "dgmf_dyn_zones" | "dgmf_hammer_cci" => vec![],
+        "dgmf_engulf_roc" | "dgmf_hammer2" => vec![HOLD],
+        "dgmf_pfe_macd" => vec![p("level", "PFE level", 80., 50., 90., 5.)],
+        "dgmf_barnes_ma" => vec![p("n", "Average length", 10., 5., 50., 5.), p("pct", "Band % of price", 1., 0., 5., 0.5), p("hold", "0 = flat in the 0 state (printed state, default); 1 = hold until the opposite state", 0., 0., 1., 1.)],
+        "dgmf_gap_trade" => vec![p("gap", "Gap %", 1., 0.5, 3., 0.5)],
+        "dgmf_bullfear_dx" => vec![p("n", "Range length", 20., 10., 50., 5.), p("dx", "DX level", 20., 5., 30., 5.)],
+        "dgmf_adx_stoch" | "dgmf_rsi3up" => vec![HOLD],
+        "dgmf_simplex" | "dgmf_confidence" | "dgmf_engulf_bear3" | "dgmf_ergodic_trend" | "dgmf_dblstoch" | "dgmf_dz_willr" => vec![],
+        "dgmf_mick_breakout" => vec![p("trail", "Trailing stop %", 10., 5., 25., 5.)],
+        "dgmf_buy_trigger" => vec![p("trig", "Trigger", 0.05, 0.02, 0.1, 0.01)],
+        "dgmf_j2l" => vec![p("n", "Regression length", 20., 5., 100., 5.), p("line", "Trigger line", 0., 0., 0.05, 0.01)],
+        "dgmf_mcclellan_sum" => vec![p("entry", "1 = buy below -1300 (default); 2 = buy the +1900 bull-market start", 1., 1., 2., 1.)],
+        "dgmf_barnes_accel" => vec![p("days", "Return average days", 10., 5., 30., 5.), p("hold", "0 = flat in the 0 state (printed state, default); 1 = hold until the opposite state", 0., 0., 1., 1.)],
+        "dgmf_barnes_forecast" => vec![p("days", "Average days", 10., 5., 30., 5.), p("unit", "0 = 0.05 in price units (printed); 1 = 0.05 % of price", 0., 0., 1., 1.), p("hold", "0 = flat in the 0 state (printed state, default); 1 = hold until the opposite state", 0., 0., 1., 1.)],
+        "dgmf_bdpl" => vec![p("short", "1 = the SELL level also sells short", 0., 0., 1., 1.)],
+        "dgmf_greening01" => vec![p("o1", "opt1", -21., -34., -8., 13.), p("o2", "opt2", -38., -55., -21., 17.)],
+        "dgmf_greening03" => vec![p("o1", "opt1", -3., -5., -1., 2.), p("o2", "opt2", -13., -21., -5., 8.)],
+        "dgmf_greening04" => vec![p("o1", "opt1", 0., -5., 5., 5.), p("o2", "opt2", -5., -8., -2., 3.), p("tema", "Wave Tema period", 21., 8., 55., 1.)],
+        "dgmf_greening_pv" => vec![p("tema", "Wave Tema period", 21., 8., 55., 1.)],
+        "dgmf_greening05" => vec![p("o1", "opt1", -0.1, -0.3, 0., 0.1), p("o2", "opt2", -0.1, -0.3, 0., 0.1)],
+        "dgmf_r2slope" => vec![p("test", "Printed test: 1 MFI+TSF, 2 CMO, 3 QStick, 4 CCI+TSF", 2., 1., 4., 1.), p("o1", "opt1", 0., -0.1, 0., 0.1), p("o2", "opt2", -0.1, -0.2, 0., 0.1)],
+        "dgmf_tosc" => vec![p("n", "Look-back", 21., 3., 30., 1.), p("ent", "Entry value", 3., 0., 5., 1.)],
+        "dgmf_tsf_osc" => vec![p("o1", "opt1", -1., -2., 0., 0.1), p("o2", "opt2", 1., 0., 2., 0.1), p("n", "TSF length", 5., 2., 8., 1.)],
+        "dgmf_bianchi" => vec![p("o1", "opt1", 12., 5., 20., 1.), p("o2", "opt2", 13., 10., 16., 1.), p("o3", "opt3", 10., 5., 15., 1.), p("o4", "opt4", 24., 20., 29., 1.)],
+        "dgmf_dsema" => vec![p("vol", "Minimum volume", 500000., 0., 1000000., 100000.)],
+        "dgmf_swing_expert" => vec![p("tick", "Entry above the signal high", 0.01, 0., 1., 0.01), p("days", "Sessions held", 3., 1., 10., 1.)],
         "dgmf_gap1" => vec![],
         "dgmf_ipi" => vec![],
         _ => return None,
@@ -349,11 +541,59 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(v)
 }
 
+const HOLD: ParamDef = ParamDef { key: "hold", label: "Bars held (our choice: the book prints no exit)", def: 10., min: 1., max: 60., step: 1. };
+
 // ------------------------------------------------------------------ simulator
 struct Sig { el: Vec<bool>, xl: Vec<bool>, es: Vec<bool>, xs: Vec<bool> }
 #[derive(Clone, Copy, Default)]
 struct Exec { entry_open: bool, exit_open: bool, max_loss: Option<f64>, hold: Option<usize> }
 
+/// A printed +1 / -1 / 0 state as a position: flat in the 0 state, or held until the opposite state (`hold`).
+fn state_sig(up: Vec<bool>, dn: Vec<bool>, hold: bool) -> Sig {
+    let not = |v: &[bool]| v.iter().map(|x| !x).collect::<Vec<bool>>();
+    Sig { xl: if hold { dn.clone() } else { not(&up) }, xs: if hold { up.clone() } else { not(&dn) }, el: up, es: dn }
+}
+/// MetaStock Alert(cond, k): true on any of the last k bars.
+fn within(cond: &[bool], k: usize) -> Vec<bool> { (0..cond.len()).map(|i| cond[i.saturating_sub(k - 1)..=i].iter().any(|x| *x)).collect() }
+/// HHV(v,5) = HHV(v,13) / LLV(v,5) = LLV(v,13).
+fn at_high(v: &[f64]) -> Vec<bool> { hhv(v, 5).iter().zip(hhv(v, 13)).map(|(a, b)| *a == b).collect() }
+fn at_low(v: &[f64]) -> Vec<bool> { llv(v, 5).iter().zip(llv(v, 13)).map(|(a, b)| *a == b).collect() }
+fn tema(v: &[f64], n: usize) -> Vec<f64> {
+    let a = ema(v, n); let b = ema(&a, n); let d = ema(&b, n);
+    (0..v.len()).map(|i| 3. * a[i] - 3. * b[i] + d[i]).collect()
+}
+/// MetaStock Mov(v,n,VAR), read as VIDYA on CMO(9).
+fn vma(v: &[f64], n: usize) -> Vec<f64> { crate::books::chntt::vidya(v, 9, 2. / (n as f64 + 1.)) }
+/// Greening's Tema StochRSI(n) - 0.5; `eps` is the 0.0001 printed in test 05.
+fn tema_stoch_rsi(c: &[f64], n: usize, eps: f64) -> Vec<f64> {
+    let r = rsi(c, n);
+    let (hh, ll) = (hhv(&r, n), llv(&r, n));
+    tema(&(0..c.len()).map(|i| (r[i] - ll[i]) / (eps + hh[i] - ll[i]) - 0.5).collect::<Vec<_>>(), n)
+}
+/// Greening's price/volume binary wave PVBW01-04 (p.293-295), Tema smoothed.
+fn pv_wave(x: &Ctx, period: usize) -> Vec<f64> {
+    let (c, h, l) = (&x.c, &x.h, &x.l);
+    let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(NAN)).collect();
+    let (v2, v3, v21) = (sma(&v, 2), sma(&v, 3), sma(&v, 21));
+    let spans = [8, 21, 55, 233];
+    let ex = |s: &[f64], hi: bool| spans.map(|k| if hi { hhv(s, k) } else { llv(s, k) });
+    let (hl, hh, lh, ll) = (ex(l, true), ex(h, true), ex(h, false), ex(l, false));
+    let raw: Vec<f64> = (0..c.len()).map(|i| {
+        if i < 233 || !fin(v21[i]) { return NAN; }
+        let mut s = 0.;
+        for (k, w) in [2., 2., 1.].into_iter().enumerate() {
+            for (m, sign) in [(&hl, 1.), (&hh, 1.), (&lh, -1.), (&ll, -1.)] { if m[k][i] == m[k + 1][i] { s += sign * w; } }
+        }
+        if v3[i] > 1.02 * v21[i] && c[i] > h[i - 1] { s += 2.; }
+        if v2[i] > 1.02 * v21[i] {
+            if c[i] < l[i - 1] { s -= 2.; }
+            if h[i] >= hh[3][i] { s += 3.; }
+            if l[i] <= ll[3][i] { s -= 3.; }
+        }
+        s + (2. * (c[i] - c[i - 21]) + 2. * (c[i] - c[i - 55]) + (c[i] - c[i - 233])) / c[i]
+    }).collect();
+    tema(&raw, period)
+}
 fn new_trade(dir: f64, i: usize, px: f64, sig: usize, kind: &'static str) -> Trade {
     Trade { dir, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: kind, signal_i: sig, open: false, exits: vec![] }
 }
@@ -442,6 +682,497 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let es = bools(n, |i| fin(ma[i]) && c[i] <= ma[i] - pts);
             let xs = bools(n, |i| fin(hh_ll[i]) && c[i] >= hh_ll[i] + off);
             (Sig { el, xl, es, xs }, close)
+        }
+        "dgmf_ma200_pct" => {
+            let ma = sma(c, 200); let k = 1. + g("pct") / 100.;
+            (Sig { el: no.clone(), xl: no.clone(), es: bools(n, |i| fin(ma[i]) && c[i] >= ma[i] * k), xs: no.clone() }, Exec { hold: Some(u("hold")), ..close })
+        }
+        "dgmf_bandini" => {
+            let mut m = vec![sma(c, 2)];
+            for _ in 1..10 { let nx = sma(&m[m.len() - 1], 2); m.push(nx); }
+            let up = |i: usize| m.windows(2).all(|w| w[0][i] > w[1][i]);
+            (Sig { el: bools(n, up), xl: bools(n, |i| fin(m[9][i]) && !up(i)), es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_pv_breakout" => {
+            let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(NAN)).collect(); let va = ema(&v, 50);
+            (Sig { el: bools(n, |i| i >= 1 && c[i] >= 1.05 * c[i - 1] && v[i] >= 1.5 * va[i]), xl: no.clone(), es: no.clone(), xs: no.clone() }, Exec { hold: Some(u("hold")), ..close })
+        }
+        "dgmf_rsi3070_wave" => {
+            let r = rsi(c, 10); let (lo, hi) = (konst(30., n), konst(70., n));
+            let el = bools(n, |i| cross(&r, &lo, i)); let es = bools(n, |i| cross(&hi, &r, i));
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_dual_bwave" => {
+            let tp: Vec<f64> = (0..n).map(|i| (h[i] + l[i] + c[i]) / 3.).collect();
+            let a = zip(&sma(c, 2), &sma(c, 10), |a, b| a - b); let b = zip(&sma(&tp, 5), &sma(&tp, 20), |a, b| a - b);
+            // Equal oscillators differ only by rounding: snap them together (R4 #920), so no false cross.
+            let b: Vec<f64> = (0..n).map(|i| if (a[i] - b[i]).abs() <= 1e-9 * c[i] { a[i] } else { b[i] }).collect();
+            let el = bools(n, |i| cross(&a, &b, i)); let es = bools(n, |i| cross(&b, &a, i));
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_macd_sar" => {
+            let m = zip(&ema(c, 12), &ema(c, 26), |a, b| a - b); let t = ema(&m, 9); let s = crate::books::msws::sar(x, 0.02, 0.2);
+            let ok = |i: usize| fin(m[i]) && fin(t[i]) && fin(s[i]);
+            (Sig { el: bools(n, |i| ok(i) && m[i] > t[i] && s[i] < c[i]), xl: bools(n, |i| ok(i) && m[i] < t[i]),
+                   es: bools(n, |i| ok(i) && m[i] < t[i] && s[i] > c[i]), xs: bools(n, |i| ok(i) && m[i] > t[i]) }, close)
+        }
+        "dgmf_hunt25" => {
+            let ma = sma(c, 25); let d = zip(c, &ma, |a, b| a - b); let w = hhv(&sma(&back(&d, 1), 3), 19); let top = hhv(c, 260);
+            (Sig { el: bools(n, |i| i >= 1 && d[i] > 0. && d[i - 1] <= 0. && w[i] <= 0. && c[i] < 0.8 * top[i]), xl: no.clone(), es: no.clone(), xs: no.clone() }, Exec { hold: Some(u("hold")), ..close })
+        }
+        "dgmf_rsi30_ema" => {
+            let (a, b, r) = (ema(c, 5), ema(c, 200), rsi(c, 14)); let lv = konst(30., n);
+            (Sig { el: bools(n, |i| c[i] > a[i] && c[i] > b[i] && cross(&r, &lv, i)), xl: no.clone(), es: no.clone(), xs: no.clone() }, Exec { hold: Some(u("hold")), ..close })
+        }
+        "dgmf_move20vol" => {
+            let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(NAN)).collect();
+            let (v5, v60) = (sma(&v, 5), back(&sma(&v, 60), 5)); let r = roc_pct(c, 5); let m = g("move");
+            let el = bools(n, |i| r[i] >= m && v5[i] >= 2. * v60[i]); let es = bools(n, |i| r[i] <= -m && v5[i] >= 2. * v60[i]);
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_ma200_2vol" => {
+            let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(NAN)).collect();
+            let ma = sma(c, u("ma")); let va = sma(&v, u("ma"));
+            let ok = |i: usize| i >= 5 && fin(ma[i - 5]) && c[i] > 5. && v[i] > 2. * va[i];
+            let el = bools(n, |i| ok(i) && c[i] > ma[i] && c[i - 5] < ma[i - 5]); let es = bools(n, |i| ok(i) && c[i] < ma[i] && c[i - 5] > ma[i - 5]);
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_consol80" => {
+            let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(NAN)).collect();
+            let (v5, v60) = (sma(&v, 5), back(&sma(&v, 60), 5));
+            let (hh, ll) = (hhv(c, u("n")), llv(c, u("n"))); let cong = zip(&hh, &ll, |a, b| 100. * (a - b) / b); let w = g("width");
+            let base = |i: usize| i >= 5 && cong[i - 5] < w && cong[i] >= w && v5[i] >= 1.5 * v60[i];
+            let el = bools(n, |i| base(i) && c[i] > hh[i - 5]); let es = bools(n, |i| base(i) && c[i] < ll[i - 5]);
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_high60_trail" => {
+            let k = u("n"); let prev = back(&hhv(h, k - 1), 1); let top = hhv(h, k); let tr = 1. - g("trail") / 100.;
+            let el = bools(n, |i| i >= 1 && c[i] > prev[i] && c[i - 1] < prev[i] && h[i] == top[i]);
+            let mut xl = vec![false; n]; let mut peak = NAN;
+            // the trail follows the highest close since the entry bar (p.135 tool works off closes)
+            for i in from..=to {
+                if !fin(peak) { if el[i] { peak = c[i]; } continue; }
+                if c[i] <= tr * peak { xl[i] = true; peak = NAN; continue; }
+                peak = peak.max(c[i]);
+            }
+            (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_zz_double" => {
+            // confirmed turns only: (price, bar) lists grow as closes move pct away from the running extreme
+            let k = g("pct") / 100.; let tol = g("tol") / 100.;
+            let (mut el, mut es) = (no.clone(), no.clone());
+            let (mut pk, mut tr): (Vec<(f64, usize)>, Vec<(f64, usize)>) = (vec![], vec![]);
+            let (mut dir, mut hi, mut lo) = (0i8, (c[0], 0usize), (c[0], 0usize));
+            for i in 1..n {
+                if c[i] > hi.0 { hi = (c[i], i); }
+                if c[i] < lo.0 { lo = (c[i], i); }
+                if dir >= 0 && c[i] <= hi.0 * (1. - k) { pk.push(hi); dir = -1; lo = (c[i], i); }
+                else if dir <= 0 && c[i] >= lo.0 * (1. + k) { tr.push(lo); dir = 1; hi = (c[i], i); }
+                let twin = |v: &[(f64, usize)]| v.len() >= 2 && { let (a, b) = (v[v.len() - 1], v[v.len() - 2]); (a.0 / b.0 - 1.).abs() < tol && a.1 >= b.1 + 10 };
+                if let Some(&(p1, _)) = pk.last() { el[i] = twin(&tr) && c[i] > p1 && c[i - 1] <= p1; }
+                if let Some(&(t1, _)) = tr.last() { es[i] = twin(&pk) && c[i] < t1 && c[i - 1] >= t1; }
+            }
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_kst_below0" => {
+            let (a, b, d, e) = (sma(&roc_pct(c, 10), 10), sma(&roc_pct(c, 15), 10), sma(&roc_pct(c, 20), 10), sma(&roc_pct(c, 30), 15));
+            let kst: Vec<f64> = (0..n).map(|i| a[i] + 2. * b[i] + 3. * d[i] + 4. * e[i]).collect(); let m = sma(&kst, 10);
+            (Sig { el: bools(n, |i| i >= 1 && kst[i] > m[i] && kst[i] < 0. && kst[i - 1] < m[i - 1]), xl: bools(n, |i| cross(&m, &kst, i)), es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_debry_week" => {
+            let wd: Vec<u32> = x.r.iter().map(|r| crate::books::cbpst::weekday(&r.date)).collect();
+            // +1 / -1: the position to hold over the next bar
+            let want: Vec<f64> = (0..n).map(|i| {
+                let k = wd[i] as usize; // 1 = Monday
+                if !(1..=4).contains(&k) || i < k { return 0.; }
+                if (0..k).any(|j| wd[i - j] as usize != k - j) { return 0.; }
+                let d: Vec<f64> = (0..k).rev().map(|j| (c[i - j] - c[i - j - 1]).signum() * if c[i - j] == c[i - j - 1] { 0. } else { 1. }).collect();
+                if d.iter().any(|v| *v == 0.) { return 0.; }
+                match k {
+                    1 => -d[0],
+                    3 if d[1] == d[0] && d[2] != d[0] => d[2],
+                    4 if d.iter().all(|v| *v == d[0]) => d[0],
+                    4 if d[1] != d[0] && d[2] == d[0] && d[3] == d[0] => d[2],
+                    _ => 0.,
+                }
+            }).collect();
+            (Sig { el: bools(n, |i| want[i] > 0.), es: bools(n, |i| want[i] < 0.), xl: bools(n, |i| want[i] <= 0.), xs: bools(n, |i| want[i] >= 0.) }, close)
+        }
+        "dgmf_engulf_roc" => {
+            let o = &x.o; let roc = roc_pct(c, 60); let st = stoch(x, 9, 1);
+            let within = |f: &dyn Fn(usize) -> bool, i: usize| (i.saturating_sub(5)..=i).any(f);
+            let bear = |j: usize| j >= 1 && c[j - 1] > o[j - 1] && c[j] < o[j] && o[j] >= c[j - 1] && c[j] <= o[j - 1];
+            let bull = |j: usize| j >= 1 && c[j - 1] < o[j - 1] && c[j] > o[j] && o[j] <= c[j - 1] && c[j] >= o[j - 1];
+            let es = bools(n, |i| within(&bear, i) && within(&|j| roc[j] > 15., i) && within(&|j| st[j] > 90., i));
+            let el = bools(n, |i| within(&bull, i) && within(&|j| roc[j] < -15., i) && within(&|j| st[j] < 10., i));
+            (Sig { el, es, xl: no.clone(), xs: no.clone() }, Exec { hold: Some(u("hold")), ..close })
+        }
+        "dgmf_mma_six" => {
+            let pairs = [(3, 30), (5, 35), (8, 40), (10, 45), (12, 50), (15, 60)];
+            let mut tot = vec![0.; n];
+            for (a, b) in pairs {
+                let (f, sl) = (ema(c, a), ema(c, b));
+                for i in 0..n { tot[i] += if !fin(sl[i]) { NAN } else if f[i] > sl[i] { 1. } else { -1. }; }
+            }
+            let zero = konst(0., n);
+            (Sig { el: bools(n, |i| cross(&tot, &zero, i)), xl: bools(n, |i| cross(&zero, &tot, i)), es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_trix_weekly" => {
+            // weekly closes at each week's last bar (known from the calendar), orders on that bar
+            let wk: Vec<i64> = x.r.iter().map(|r| (crate::books::cbpst::day_number(&r.date) + 3).div_euclid(7)).collect();
+            let ends: Vec<usize> = (0..n).filter(|&i| if i + 1 < n { wk[i + 1] != wk[i] } else { crate::books::cbpst::weekday(&x.r[i].date) == 5 }).collect();
+            let w: Vec<f64> = ends.iter().map(|&i| c[i]).collect();
+            let t3 = ema(&ema(&ema(&w, 3), 3), 3);
+            let trix: Vec<f64> = (0..w.len()).map(|k| if k >= 1 { 100. * (t3[k] / t3[k - 1] - 1.) } else { NAN }).collect();
+            let avg = linreg(&trix, 8).0;
+            let (mut el, mut es) = (no.clone(), no.clone());
+            for k in 1..w.len() {
+                let (a, b, m, pm) = (trix[k], trix[k - 1], avg[k], avg[k - 1]);
+                el[ends[k]] = a < m && b > pm && a > 0. && a < 2.;
+                es[ends[k]] = a > m && b < pm && a < 0. && a > -2.;
+            }
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_pfe_macd" => {
+            let step: Vec<f64> = (0..n).map(|i| if i >= 1 { ((c[i] - c[i - 1]).powi(2) + 1.).sqrt() } else { NAN }).collect();
+            let path = sum(&step, 9);
+            let raw: Vec<f64> = (0..n).map(|i| if i >= 9 { let d = c[i] - c[i - 9]; 100. * if d > 0. { 1. } else { -1. } * (d * d + 100.).sqrt() / path[i] } else { NAN }).collect();
+            let pfe = ema(&raw, 5);
+            let macd = zip(&ema(c, 4), &ema(c, 35), |a, b| a - b); let sig = ema(&macd, 5); let r = rsi(c, 9);
+            let (lo, hi) = (konst(-g("level"), n), konst(g("level"), n));
+            let el = bools(n, |i| cross(&pfe, &lo, i) && cross(&macd, &sig, i) && r[i] > r[i - 1] && c[i] - x.l[i] < c[i - 1] - x.l[i - 1]);
+            (Sig { el, xl: bools(n, |i| cross(&hi, &pfe, i)), es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_dyn_zones" => {
+            let r = rsi(c, 9); let (m, d) = (sma(&r, 70), sd(&r, 70));
+            let (lo, up) = (zip(&m, &d, |m, d| m - 1.3185 * d), zip(&m, &d, |m, d| m + 1.3185 * d));
+            let (el, es) = (bools(n, |i| cross(&r, &lo, i)), bools(n, |i| cross(&up, &r, i)));
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_hammer2" => {
+            let tr: Vec<f64> = true_range(x.r); let atr = wilder(&tr, 10);
+            let pos = |i: usize| (c[i] - x.l[i]) / (h[i] - x.l[i]);
+            let el = bools(n, |i| i >= 1 && pos(i - 1) <= 0.30 && pos(i) >= 0.70 && tr[i - 1] > atr[i] && tr[i] >= atr[i]);
+            (Sig { el, xl: no.clone(), es: no.clone(), xs: no.clone() }, Exec { hold: Some(u("hold")), ..close })
+        }
+        "dgmf_hammer_cci" => {
+            let k = cci(x, 11); let o = &x.o;
+            let ham = |i: usize| { let body = (c[i] - o[i]).abs(); h[i] > x.l[i] && o[i].min(c[i]) - x.l[i] >= 2. * body && h[i] - o[i].max(c[i]) <= body };
+            let down = |i: usize, v: f64| i >= 1 && k[i] < v && k[i - 1] > v;
+            let up = |i: usize, v: f64| i >= 1 && k[i] > v && k[i - 1] < v;
+            (Sig { el: bools(n, |i| ham(i) && k[i] < -50.), xl: bools(n, |i| down(i, 80.) || down(i, -80.)),
+                   es: bools(n, |i| ham(i) && k[i] > 50.), xs: bools(n, |i| up(i, -80.) || down(i, 80.)) }, close)
+        }
+        "dgmf_mcclellan_sum" => {
+            let Some((past, ad)) = super::history(x, &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"]) else { return Some(vec![]) };
+            let net = zip(&ad[0], &ad[1], |a, d| a - d);
+            let (a, b) = (ema(&net, 19), ema(&net, 39));
+            let mut run = 0.;
+            let all: Vec<f64> = zip(&a, &b, |a, b| a - b).iter().map(|v| if fin(*v) { run += v; run } else { NAN }).collect();
+            let start = g("entry") == 2.;
+            let (mut low, mut bull) = (f64::INFINITY, vec![false; all.len()]);
+            for i in 1..all.len() {
+                if all[i] < low { low = all[i]; }
+                if all[i - 1] <= 1900. && all[i] > 1900. { bull[i] = all[i] - low > 3600.; low = all[i]; }
+            }
+            let s = &all[past..];
+            let (lo, hi) = (konst(-1300., n), konst(1600., n));
+            let el = if start { bull[past..].to_vec() } else { bools(n, |i| cross(&lo, s, i)) };
+            let xl = if start { bools(n, |i| cross(&hi, s, i)) } else { bools(n, |i| cross(s, &hi, i)) };
+            (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_barnes_accel" => {
+            let r = zip(c, &back(c, 1), |a, b| a / b - 1.);
+            let a = ema(&r, u("days"));
+            let d = ema(&zip(&a, &back(&a, 1), |a, b| a - b), 20);
+            (state_sig(bools(n, |i| d[i] > 0.0001), bools(n, |i| d[i] < -0.0001), g("hold") == 1.), close)
+        }
+        "dgmf_barnes_forecast" => {
+            let m = ema(c, u("days"));
+            let pct = g("unit") == 1.;
+            let f: Vec<f64> = (0..n).map(|i| if i == 0 { NAN } else if pct { (m[i] - m[i - 1]) / c[i] * 100. } else { m[i] - m[i - 1] }).collect();
+            (state_sig(bools(n, |i| f[i] > 0.05), bools(n, |i| f[i] < -0.05), g("hold") == 1.), close)
+        }
+        "dgmf_bdpl" => {
+            let d = zip(c, &back(c, 1), |a, b| a - b);
+            let (md, ms) = (sma(&d, 21), sma(&zip(&d, &d, |a, b| a * b), 21));
+            let mut run = 0.;
+            let f: Vec<f64> = (0..n).map(|i| if !fin(ms[i]) { NAN } else {
+                run += if md[i] > 0. { 1. } else { -1. } * (ms[i] + 1.).sqrt() + (d[i] * d[i] + 1.).sqrt() * if d[i] > 0. { 1. } else { -1. };
+                run }).collect();
+            let (hh, ll, old) = (hhv(&f, 21), llv(&f, 21), back(&f, 21));
+            let v: Vec<f64> = (0..n).map(|i| (f[i] - old[i]) / (hh[i] - ll[i])).collect();
+            let (el, out) = (bools(n, |i| v[i] <= -1.), bools(n, |i| v[i] >= 1.));
+            let es = if g("short") == 1. { out.clone() } else { no.clone() };
+            (Sig { xs: el.clone(), el, es, xl: out }, close)
+        }
+        "dgmf_greening01" => {
+            let lr = linreg(c, 34).1;
+            let sc = tema(&zip(&lr, c, |s, c| 10000. * s / c), 34);
+            let tm = tema(&crate::books::atm03::mfi(x, 55), 55);
+            let cor = linreg(c, 21).3;
+            let flat = within(&bools(n, |i| cor[i] * cor[i] < 0.15), 13);
+            let (su, sd, tu, td) = (at_high(&sc), at_low(&sc), at_high(&tm), at_low(&tm));
+            let vma = vma(c, 55);
+            let (vu, vd) = (at_high(&vma), at_low(&vma));
+            let (o1, o2) = (g("o1"), g("o2"));
+            (Sig { el: bools(n, |i| flat[i] && sc[i] > o1 && su[i] && tu[i]),
+                   xl: bools(n, |i| tm[i] < 50. && sc[i] < o1 && sd[i] && td[i]),
+                   es: bools(n, |i| flat[i] && sc[i] < o2 && sd[i] && td[i] && tm[i] < 50. && vd[i]),
+                   xs: bools(n, |i| vu[i] && tm[i] > 50.) }, close)
+        }
+        "dgmf_greening03" => {
+            let (pdi, mdi, adx) = dmi(x, 13);
+            let w = tema(&zip(&pdi, &mdi, |a, b| a - b), 13);
+            let (o1, o2) = (konst(g("o1"), n), konst(g("o2"), n));
+            let up = within(&bools(n, |i| cross(&w, &o1, i)), 13);
+            let dn = within(&bools(n, |i| cross(&o2, &w, i)), 8);
+            let vd = at_low(&vma(l, 55));
+            (Sig { el: bools(n, |i| up[i] && (-2. ..=4.).contains(&(mdi[i] - adx[i])) && (8. ..=21.).contains(&adx[i])),
+                   xl: bools(n, |i| w[i] < o1[i] && mdi[i] > 21. && vd[i]),
+                   es: bools(n, |i| dn[i] && adx[i] > 34.),
+                   xs: bools(n, |i| w[i] > 13.) }, close)
+        }
+        "dgmf_greening04" => {
+            let w = pv_wave(x, u("tema"));
+            let st = tema_stoch_rsi(c, 21, 0.);
+            let (o1, o2, z) = (g("o1"), g("o2"), konst(0., n));
+            let l1 = konst(o1, n);
+            (Sig { el: bools(n, |i| (cross(&w, &l1, i) && st[i] > 0.) || (cross(&st, &z, i) && w[i] > 0.)),
+                   xl: bools(n, |i| w[i] < -o1 && st[i] < 0.),
+                   es: bools(n, |i| w[i] < o2 && st[i] < 0.1 * o2),
+                   xs: bools(n, |i| w[i] > 0. && st[i] > 0.) }, close)
+        }
+        "dgmf_greening_pv" => {
+            let w = pv_wave(x, u("tema")); let z = konst(0., n);
+            let (el, es) = (bools(n, |i| cross(&w, &z, i)), bools(n, |i| cross(&z, &w, i)));
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_greening05" => {
+            let (s, lg) = (tema_stoch_rsi(c, 13, 0.0001), tema_stoch_rsi(c, 55, 0.0001));
+            let (o1, o2) = (konst(g("o1"), n), konst(g("o2"), n));
+            let a = within(&bools(n, |i| cross(&s, &o1, i)), 21);
+            let b = within(&bools(n, |i| cross(&lg, &o1, i)), 13);
+            let d = within(&bools(n, |i| cross(&o2, &lg, i)), 13);
+            let v = vma(c, 21);
+            let old = back(&v, 8);
+            (Sig { el: bools(n, |i| (a[i] && lg[i] < 0. && v[i] > old[i]) || (b[i] && s[i] > 0.)),
+                   es: bools(n, |i| d[i] && v[i] < old[i]), xl: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_r2slope" => {
+            let test = u("test");
+            let lr = linreg(c, 34).1;
+            let cor = linreg(c, 21).3;
+            let low = bools(n, |i| cor[i] * cor[i] < 0.15);
+            let (f21, f13) = (within(&low, 21), within(&low, 13));
+            let (o1, o2) = (g("o1"), g("o2"));
+            let (su, sd) = (at_high(&lr), at_low(&lr));
+            let tsf = |len| { let (v, s, _, _) = linreg(c, len); zip(&v, &s, |v, s| v + s) };
+            let (t55, t144) = (tsf(55), tsf(144));
+            let (a55, b55, a144, b144) = (at_high(&t55), at_low(&t55), at_high(&t144), at_low(&t144));
+            let (top, bot) = { let (h5, l5) = (hhv(c, 5), llv(c, 5)); (bools(n, |i| c[i] >= h5[i]), bools(n, |i| c[i] <= l5[i])) };
+            let k = match test { 1 => crate::books::atm03::mfi(x, 55), 2 => crate::books::atm03::cmo(c, 55), 3 => sma(&zip(c, o, |c, o| c - o), 55), _ => cci(x, 55) };
+            let (ku, kd) = (at_high(&k), at_low(&k));
+            let el = bools(n, |i| f21[i] && lr[i] > o1 && su[i] && match test {
+                1 => ku[i] && a55[i], 2 => k[i] > 0. && top[i], 3 => k[i] > o1 && ku[i] && top[i], _ => ku[i] && k[i] > 0. && a55[i] && top[i] });
+            let xl = bools(n, |i| lr[i] < o1 && match test {
+                1 => b55[i], 2 => k[i] < 0. && bot[i], 3 => k[i] < o1 && bot[i], _ => b55[i] && k[i] < 0. && bot[i] });
+            let es = bools(n, |i| f13[i] && lr[i] < o2 && sd[i] && match test {
+                1 => kd[i] && b144[i], 2 => k[i] < 0. && bot[i], 3 => k[i] < o2 && kd[i] && bot[i], _ => kd[i] && b144[i] && bot[i] });
+            let xs = bools(n, |i| match test {
+                1 => a144[i], 2 => lr[i] > o2 && k[i] > 0. && top[i], 3 => lr[i] > o2 && k[i] > o2 && top[i], _ => a144[i] && top[i] });
+            (Sig { el, xl, es, xs }, close)
+        }
+        "dgmf_tosc" => {
+            let len = u("n"); let a = 2. / (len as f64 + 1.);
+            let (mut bot, mut r) = (vec![0.; n], vec![0.; n]);
+            for i in 0..n {
+                // PREV inside each line is that line's own last value; before bar `len` it is the close
+                let pb = if i + 1 < len || i == 0 { c[i] } else { bot[i - 1] };
+                bot[i] = (1. - a) * pb + c[i];
+                let pr = if i + 1 < len || i == 0 { c[i] } else { r[i - 1] };
+                r[i] = (1. - a) * pr + a * (c[i] + bot[i] - if i > 0 { bot[i - 1] } else { bot[i] }).abs();
+            }
+            let t = zip(&r, &ema(c, len), |r, m| r - m);
+            let (dn, up) = (konst(-g("ent"), n), konst(g("ent"), n));
+            let (el, es) = (bools(n, |i| i >= 3 * len && cross(&t, &dn, i)), bools(n, |i| i >= 3 * len && cross(&up, &t, i)));
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_tsf_osc" => {
+            let (v, s, _, _) = linreg(c, u("n"));
+            let prev = back(&zip(&v, &s, |v, s| v + s), 1);
+            let q = zip(c, &prev, |c, t| (c - t) / c * 100.);
+            let (a, b) = (konst(g("o1"), n), konst(g("o2"), n));
+            let (dn, up) = (bools(n, |i| cross(&a, &q, i)), bools(n, |i| cross(&q, &b, i)));
+            (Sig { el: dn.clone(), xl: up.clone(), es: up, xs: dn }, close)
+        }
+        "dgmf_bianchi" => {
+            let mid = zip(&hhv(c, u("o1")), &llv(c, u("o1")), |a, b| (a + b) / 2.);
+            let (a, b) = (ema(&mid, u("o1")), ema(&mid, u("o2")));
+            let mo = ema(&zip(c, &back(c, u("o3")), |c, p| (100. * c / p).abs()), u("o4"));
+            let rising = |i: usize| i > 0 && mo[i] > mo[i - 1];
+            let (el, es) = (bools(n, |i| cross(&a, &b, i) && rising(i)), bools(n, |i| cross(&b, &a, i) && rising(i)));
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_dsema" => {
+            let mp = zip(h, l, |h, l| (h + l) / 2.);
+            let (a, b) = (ema(&ema(&mp, 4), 4), ema(&ema(&mp, 8), 8));
+            let adx = dmi(x, 14).2; let avg = ema(&adx, 8);
+            let minv = g("vol");
+            let mut out = vec![];
+            let mut cur: Option<Trade> = None;
+            let mut pend: Option<(usize, f64, f64)> = None; // signal bar, side, stop level
+            for i in from..=to {
+                if let Some((k, d, px)) = pend {
+                    if i > k + 3 { pend = None; }
+                    else if (d > 0. && h[i] >= px) || (d < 0. && l[i] <= px) {
+                        let fill = if d > 0. { o[i].max(px) } else { o[i].min(px) };
+                        if cur.as_ref().map_or(true, |t| t.dir != d) {
+                            if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = fill; t.reason = "Opposite stop filled".into(); out.push(t); }
+                            cur = Some(new_trade(d, i, fill, k, "stop"));
+                        }
+                        pend = None;
+                    }
+                }
+                let ok = x.r[i].volume.map_or(false, |v| v >= minv) && adx[i] > avg[i];
+                if ok && cross(&a, &b, i) { pend = Some((i, 1., h[i] + 0.05)); }
+                else if ok && cross(&b, &a, i) { pend = Some((i, -1., l[i] - 0.05)); }
+            }
+            if let Some(mut t) = cur { t.exit_i = to; t.exit_px = c[to]; t.open = true; out.push(t); }
+            return Some(out);
+        }
+        "dgmf_swing_expert" => {
+            // (high, low) of the previous rally or reaction day; other days leave it standing
+            let (mut rh, mut rl) = (h[0], l[0]);
+            let (mut rally, mut in_out) = (vec![false; n], vec![false; n]);
+            for i in 1..n {
+                rally[i] = h[i] > rh && l[i] >= rl;
+                let reaction = h[i] <= rh && l[i] < rl;
+                in_out[i] = (h[i] <= rh && l[i] >= rl) || (h[i] > rh && l[i] < rl);
+                if rally[i] || reaction { rh = h[i]; rl = l[i]; }
+            }
+            let (tick, days) = (g("tick"), u("days"));
+            let mut out: Vec<Trade> = vec![];
+            let mut cur: Option<(Trade, f64)> = None; // trade, stop
+            for i in from..=to {
+                if cur.is_none() && i > from && i >= 2 && rally[i - 1] && in_out[i - 2] && h[i] >= h[i - 1] + tick {
+                    cur = Some((new_trade(1., i, o[i].max(h[i - 1] + tick), i - 1, "stop"), l[i - 1]));
+                }
+                if let Some((mut t, stop)) = cur.take() {
+                    let e = t.legs[0].i;
+                    let done = if l[i] <= stop { Some((if i > e { o[i].min(stop) } else { stop }, "Stop under the signal bar")) }
+                        else if i >= e + days { Some((c[i], "Sessions held")) } else { None };
+                    match done {
+                        Some((px, why)) => { t.exit_i = i; t.exit_px = px; t.reason = why.into(); out.push(t); }
+                        None => cur = Some((t, stop)),
+                    }
+                }
+            }
+            if let Some((mut t, _)) = cur { t.exit_i = to; t.exit_px = c[to]; t.open = true; out.push(t); }
+            return Some(out);
+        }
+        "dgmf_barnes_ma" => {
+            let m = ema(c, u("n")); let k = g("pct") / 100.;
+            let el = bools(n, |i| fin(m[i]) && c[i] - m[i] > k * c[i]);
+            let es = bools(n, |i| fin(m[i]) && m[i] - c[i] > k * c[i]);
+            (state_sig(el, es, g("hold") == 1.), close)
+        }
+        "dgmf_gap_trade" => {
+            let k = g("gap") / 100.;
+            let mut out = vec![];
+            for i in from.max(1)..=to {
+                let gap = o[i] / c[i - 1] - 1.;
+                let d = if gap >= k - 1e-9 { -1. } else if gap <= -k + 1e-9 { 1. } else { continue };
+                let mut t = new_trade(d, i, o[i], i, "open");
+                t.exit_px = c[i]; t.exit_i = i; t.signal_i = i; t.reason = "Same day's close".into();
+                out.push(t);
+            }
+            return Some(out);
+        }
+        "dgmf_bullfear_dx" => {
+            let k = u("n"); let (pdi, mdi, _) = dmi(x, 10);
+            let mid = |v: &[f64]| zip(&hhv(v, k), &llv(v, k), |a, b| (a - b) / 2. + b);
+            let (bull, bear) = (mid(h), mid(l));
+            let dx = |i: usize| 100. * (pdi[i] - mdi[i]).abs() / (pdi[i] + mdi[i]);
+            (Sig { el: bools(n, |i| cross(c, &bull, i) && dx(i) > g("dx")), xl: bools(n, |i| c[i] < bear[i]), es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_adx_stoch" => {
+            let (_, _, adx) = dmi(x, 14); let (a, b, d) = (sma(c, 15), sma(c, 30), sma(c, 5)); let st = stoch(x, 5, 3);
+            let el = bools(n, |i| i >= 1 && adx[i] > 20. && a[i] > b[i] && d[i] > b[i] && st[i] < 30. && st[i - 1] >= 30.);
+            (Sig { el, xl: no.clone(), es: no.clone(), xs: no.clone() }, Exec { hold: Some(u("hold")), ..close })
+        }
+        "dgmf_simplex" => {
+            let m = ema(c, 21);
+            let el = bools(n, |i| i >= 3 && (0..3).all(|j| c[i - j] <= c[i - j - 1]) && m[i] > m[i - 1]);
+            let es = bools(n, |i| i >= 3 && (0..3).all(|j| c[i - j] >= c[i - j - 1]) && m[i] < m[i - 1]);
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_mick_breakout" => {
+            let el = bools(n, |i| i >= 4 && (1..=4).all(|j| c[i] > c[i - j]) && (1..=3).all(|a| (a + 1..=4).all(|b| c[i - a] <= c[i - b])));
+            let tr = 1. - g("trail") / 100.;
+            let mut xl = vec![false; n]; let mut peak = NAN;
+            for i in from..=to {
+                if !fin(peak) { if el[i] { peak = c[i]; } continue; }
+                peak = peak.max(c[i]);
+                if c[i] <= tr * peak { xl[i] = true; peak = NAN; }
+            }
+            (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_confidence" => {
+            let raw: Vec<f64> = (0..n).map(|i| x.r[i].volume.filter(|v| *v > 0.).map_or(NAN, |v| c[i] * 2.5 / (50. * v).sqrt())).collect();
+            let m = sma(&raw, 10); let (hh, ll) = (hhv(&m, 5), llv(&m, 5));
+            let (num, den) = (sum(&zip(&m, &ll, |a, b| a - b), 3), sum(&zip(&hh, &ll, |a, b| a - b), 3));
+            let k = zip(&num, &den, |a, b| if b > 0. { 100. * a / b } else { NAN });
+            (Sig { el: bools(n, |i| k[i] >= 90.), xl: bools(n, |i| k[i] <= 10.), es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_buy_trigger" => {
+            let (f, sl) = (ema(c, 10), ema(c, 30)); let t = g("trig");
+            let el = bools(n, |i| (f[i] - sl[i]) / sl[i] > t);
+            let mut xl = vec![false; n]; let mut entry = NAN;
+            for i in from..=to {
+                if !fin(entry) { if el[i] { entry = c[i]; } continue; }
+                if c[i] >= entry * (1. + t) { xl[i] = true; entry = NAN; }
+            }
+            (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_engulf_bear3" => {
+            let es = bools(n, |j| j >= 1 && c[j - 1] > o[j - 1] && c[j] < o[j] && o[j] >= c[j - 1] && c[j] <= o[j - 1]);
+            (Sig { el: no.clone(), xl: no.clone(), es, xs: no.clone() }, Exec { hold: Some(3), ..close })
+        }
+        "dgmf_ergodic_trend" => {
+            let mom: Vec<f64> = (0..n).map(|i| if i >= 1 { c[i] - c[i - 1] } else { NAN }).collect();
+            let am: Vec<f64> = mom.iter().map(|v| v.abs()).collect();
+            let tsi = |a: usize, b: usize| zip(&ema(&ema(&mom, a), b), &ema(&ema(&am, a), b), |x, y| 100. * x / y);
+            let e = tsi(20, 5); let sg = ema(&e, 5); let slow = tsi(64, 64);
+            let el = bools(n, |i| cross(&e, &sg, i) && sg[i] > sg[i - 1] && slow[i] > slow[i - 1]);
+            let es = bools(n, |i| cross(&sg, &e, i) && sg[i] < sg[i - 1] && slow[i] < slow[i - 1]);
+            (Sig { el, es, xl: bools(n, |i| cross(&sg, &e, i)), xs: bools(n, |i| cross(&e, &sg, i)) }, close)
+        }
+        "dgmf_j2l" => {
+            let slope = linreg(c, u("n")).1;
+            let (zero, line) = (konst(0., n), konst(g("line"), n));
+            (Sig { el: bools(n, |i| cross(&slope, &zero, i)), xl: bools(n, |i| cross(&line, &slope, i)), es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_rsi3up" => {
+            let r = rsi(c, 14); let (rl, cl) = (llv(&r, 14), llv(c, 14));
+            let el = bools(n, |i| i >= 3 && r[i] > r[i - 1] && r[i - 1] > r[i - 2] && r[i - 2] > rl[i - 3] && c[i - 2] < cl[i - 3]);
+            (Sig { el, xl: no.clone(), es: no.clone(), xs: no.clone() }, Exec { hold: Some(u("hold")), ..close })
+        }
+        "dgmf_dblstoch" => {
+            let p1 = ema(&stoch(x, 10, 1), 3); let (hh, ll) = (hhv(&p1, 10), llv(&p1, 10));
+            let raw: Vec<f64> = (0..n).map(|i| if hh[i] > ll[i] { 100. * (p1[i] - ll[i]) / (hh[i] - ll[i]) } else { NAN }).collect();
+            let d = ema(&raw, 3);
+            let el = bools(n, |i| i >= 2 && d[i] < 40. && d[i] > d[i - 1] && d[i - 1] < d[i - 2]);
+            let xl = bools(n, |i| i >= 2 && d[i] > 70. && d[i] < d[i - 1] && d[i - 1] > d[i - 2]);
+            (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_dz_willr" => {
+            let (hh, ll) = (hhv(h, 19), llv(l, 19));
+            let w: Vec<f64> = (0..n).map(|i| -100. * (hh[i] - c[i]) / (hh[i] - ll[i])).collect();
+            let d: Vec<f64> = sma(&w, 2).iter().map(|v| v + 50.).collect();
+            let (m, sdv) = (sma(&d, 20), sd(&d, 20));
+            let (lo, up) = (zip(&m, &sdv, |m, s| m - 1.3185 * s), zip(&m, &sdv, |m, s| m + 1.3185 * s));
+            (Sig { el: bools(n, |i| cross(&d, &lo, i)), xl: bools(n, |i| cross(&up, &d, i)), es: no.clone(), xs: no.clone() }, close)
         }
         "dgmf_21d_rev_di" => {
             let k = u("n");
@@ -532,6 +1263,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             (Sig { el: bools(n, |i| (rising(i) && cross(&f, &ml, i)) || cross(&f, &pl, i)),
                    xl: bools(n, |i| (i >= 1 && f[i] < f[i - 1] && cross(&pl, &f, i)) || cross(&ml, &f, i)), es: no.clone(), xs: no.clone() }, close)
         }
+        "dgmf_fosc_sys" if g("rule") == 2. => {
+            let fo = forecast_osc(c, u("bn"));
+            let (lo, hi) = (konst(g("lo"), n), konst(g("hi"), n));
+            let (dn, up) = (bools(n, |i| cross(&lo, &fo, i)), bools(n, |i| cross(&fo, &hi, i)));
+            (Sig { el: dn.clone(), xl: up.clone(), es: up, xs: dn }, close)
+        }
         "dgmf_fosc_alt" | "dgmf_fosc_sys" => {
             let fo = forecast_osc(c, u("n"));
             let ref_line = if id == "dgmf_fosc_alt" { ema(&fo, u("sig")) } else { ema(c, u("sig")) };
@@ -596,6 +1333,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let el = bools(n, |i| fin(hh[i]) && c[i] == hh[i]);
             let xl = bools(n, |i| i >= 2 && fin(ipi[i]) && fin(ipi[i - 2]) && ipi[i] < 97.6 && ipi[i] - ipi[i - 2] <= -0.04);
             (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_rsi9_divergence" if g("def") == 2. => {
+            // Trough/Peak(1, x, pct): the last CONFIRMED zig-zag turn (MetaStock's own repaints)
+            let last = |v: &[f64], pct: f64| {
+                let (mut pk, mut tr) = (vec![f64::NAN; n], vec![f64::NAN; n]);
+                let (mut p, mut t, mut dir, mut hi, mut lo) = (f64::NAN, f64::NAN, 0i8, f64::NAN, f64::NAN);
+                for i in 0..n {
+                    if !fin(v[i]) { continue; }
+                    if !(v[i] <= hi) { hi = v[i]; }
+                    if !(v[i] >= lo) { lo = v[i]; }
+                    if dir >= 0 && v[i] <= hi * (1. - pct) { p = hi; dir = -1; lo = v[i]; }
+                    else if dir <= 0 && v[i] >= lo * (1. + pct) { t = lo; dir = 1; hi = v[i]; }
+                    (pk[i], tr[i]) = (p, t);
+                }
+                (pk, tr)
+            };
+            let r = rsi(c, 14);
+            let ((rp, rt), (cp, ct)) = (last(&r, 0.008), last(c, 0.002));
+            let el = bools(n, |i| i > 0 && r[i - 1] > rt[i] && c[i - 1] < ct[i]);
+            let es = bools(n, |i| i > 0 && r[i - 1] < rp[i] && c[i - 1] > cp[i]);
+            (Sig { xl: no.clone(), xs: no.clone(), el, es }, { let nx = g("fill") != 1.; Exec { entry_open: nx, exit_open: nx, ..close } })
         }
         "dgmf_rsi9_divergence" => {
             let (r, k) = (rsi(c, u("rsi")), u("n"));

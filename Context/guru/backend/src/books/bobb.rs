@@ -6,7 +6,7 @@ use crate::connors::{pct_b, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 
 pub const BOOK: &str = "bobb";
 /// Admitted ids (authors/bollinger/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["bobb_m2_band", "bobb_m2_sar", "bobb_m3_long", "bobb_m1_squeeze"];
+pub const REVIEWED: &[&str] = &["bobb_m3_short", "bobb_m2_band", "bobb_m2_sar", "bobb_m3_long", "bobb_m1_squeeze"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -30,9 +30,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"go long if %b is less than 0.05 and II% is greater than zero\" (p.165), II% = 21-day Intraday Intensity normalised: sum of (2C - H - L)/(H - L) x volume / sum of volume (Tables 18.3-18.4, p.148-151; \"21-day II%\", p.165)",
             "X|\"A tag of the upper band, the logical target after such a setup\" (p.165)",
         ], "Bands SMA(20) ± 2 SD (defaults, p.157). Entry at the next open (book silent). Exit when the day's high reaches the upper band, at that close (book silent on the fill; the band is only known at the close). No stop in the book. An H = L day adds 0 to II (book silent; CODE.DOC carries the previous value). Run on the index."),
-        d("bobb_m3_short", "Method III · reversal sell: upper-band tag with negative AD%", "Ch 20 · Method III", "Short", NotTestable("The book gives the sell setup (\"go short if %b is greater than 0.95 and AD% is less than zero\", p.165) but no exit for it; the 'logical target' is stated only for the buy."), true, &[
+        d("bobb_m3_short", "Method III · reversal sell: upper-band tag with negative AD%", "Ch 20 · Method III", "Short", Live, true, &[
             "E|\"go short if %b is greater than 0.95 and AD% is less than zero\" (p.165), AD% = 20-day Accumulation Distribution normalised (p.151, p.165)",
-        ], "Not testable: no exit (user rule)."),
+            "X|Cover at the close of the day that tags the lower band (our choice, R4 #1073; the book prints no exit for this sell).",
+        ], "The book prints no exit for this sell. Exit is our choice (R4 #1073): cover on a tag of the lower band, mirroring the printed target of the buy (p.165)."),
         d("bobb_m1_squeeze", "Method I · volatility breakout after The Squeeze", "Ch 15-16 · Method I", "Long/Short", Live, false, &[
             "F|BandWidth = (upper BB - lower BB)/middle BB (Table 8.2, p.63); \"a Squeeze is triggered when BandWidth drops to its lowest level in six months\" (p.120; \"BandWidth is at a six-month low\", p.67)",
             "E|\"we'll actually buy when the upper band is exceeded and short when the lower band is broken to the downside\" (p.126); \"Just wait for a Squeeze and go with the first breakout\" (p.129)",
@@ -55,7 +56,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "bobb_m2_band" => ("bobb_m2", "Bollinger Method II", "Opposite-band exit"),
         "bobb_m2_sar" => ("bobb_m2", "Bollinger Method II", "Parabolic stop"),
         "bobb_m3_long" => ("bobb_m3", "Bollinger Method III", "Buy · upper-band target"),
-        "bobb_m3_short" => ("bobb_m3", "Bollinger Method III", "Sell · no exit"),
+        "bobb_m3_short" => ("bobb_m3", "Bollinger Method III", "Sell · lower-band target"),
         "bobb_m1_squeeze" => ("bobb_m1", "Bollinger Method I", "Squeeze breakout · opposite-band exit"),
         "bobb_ch8_examples" | "bobb_ch20_breadth" | "bobb_patterns" => ("bobb_other", "Bollinger examples", "Not testable"),
         _ => return None,
@@ -74,6 +75,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             v
         }
         "bobb_m3_long" => { let mut v = bands(); v.extend([p("pb", "%b below", 0.05, -0.2, 0.3, 0.05), p("ii_n", "II% days", 21., 5., 40., 1.)]); v }
+        "bobb_m3_short" => { let mut v = bands(); v.extend([p("pb", "%b above", 0.95, 0.7, 1.2, 0.05), p("ad_n", "AD% days", 20., 5., 40., 1.)]); v }
         "bobb_m1_squeeze" => { let mut v = bands(); v.extend([p("look", "Squeeze look-back (days; six months = 125)", 125., 60., 250., 5.), p("win", "Breakout window after the Squeeze (days; 0 = the first breakout, however late)", 0., 0., 60., 1.)]); v }
         _ => return None,
     })
@@ -122,6 +124,19 @@ pub fn ii_pct(x: &Ctx, n: usize) -> Vec<f64> {
     out
 }
 
+/// AD% = 100 x sum((C - O)/(H - L) x V) / sum(V) over n days (Tables 18.3-18.4).
+fn ad_pct(x: &Ctx, n: usize) -> Vec<f64> {
+    let len = x.c.len();
+    let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+    let ad: Vec<f64> = (0..len).map(|i| { let r = x.h[i] - x.l[i]; if r > 0. { (x.c[i] - x.o[i]) / r * v[i] } else { 0. * v[i] } }).collect();
+    let mut out = vec![f64::NAN; len];
+    for i in n.saturating_sub(1)..len {
+        let (a, b): (f64, f64) = (ad[i + 1 - n..=i].iter().sum(), v[i + 1 - n..=i].iter().sum());
+        if a.is_finite() && b > 0. { out[i] = 100. * a / b; }
+    }
+    out
+}
+
 /// Method I signal at each close: +1 / -1 on the first close above the upper / below the lower band after the latest Squeeze
 /// (BandWidth the lowest of the last `look` days, the Squeeze day included); the breakout uses up the setup (`win` > 0: the
 /// setup lapses `win` days after its Squeeze). Market events only, independent of any open position.
@@ -162,6 +177,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let t = g("pb");
             Box::new(move |i| if pb[i] < t && ii[i] > 0. { 1. } else { 0. })
         }
+        "bobb_m3_short" => {
+            let ad = ad_pct(x, u("ad_n"));
+            let t = g("pb");
+            Box::new(move |i| if pb[i] > t && ad[i] < 0. { -1. } else { 0. })
+        }
         "bobb_m1_squeeze" => {
             let s = m1_signals(&x.c, &up, &lo, u("look"), g("win").round().max(0.) as usize);
             Box::new(move |i| s[i])
@@ -193,6 +213,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
             } else if id == "bobb_m3_long" {
                 if x.h[i] >= up[i] { exit = Some((x.c[i], "Tag of the upper band")); }
+            } else if id == "bobb_m3_short" {
+                if x.l[i] <= lo[i] { exit = Some((x.c[i], "Tag of the lower band")); }
             } else if (d > 0. && x.l[i] <= lo[i]) || (d < 0. && x.h[i] >= up[i]) {
                 exit = Some((x.c[i], if d > 0. { "Tag of the lower band" } else { "Tag of the upper band" }));
             }

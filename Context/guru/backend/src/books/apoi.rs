@@ -66,7 +66,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
-        "apoi_pres_s1" | "apoi_pres_s2" | "apoi_hy_125_050" => vec![],
+        "apoi_pres_s1" => vec![ParamDef { key: "jan", label: "Entry: 0 = October 1 of the midterm year, 1 = the last close of the midterm year (hold the last two years of the term; Hirsch, in Kirkpatrick)", def: 0., min: 0., max: 1., step: 1. }],
+        "apoi_pres_s2" | "apoi_hy_125_050" => vec![],
         _ => return None,
     })
 }
@@ -77,7 +78,7 @@ fn week_points(dates: &[&str]) -> Vec<(usize, usize)> {
     (0..dates.len().saturating_sub(1)).filter(|&i| week(dates[i]) != week(dates[i + 1])).map(|i| (i, i + 1)).collect()
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     params(id)?;
     if from > to || to >= x.r.len() {
         return None;
@@ -89,6 +90,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     // last trading day on/before Sep 30 of a midterm year
     let oct1 = |i: usize| { let (y, m) = ym(i); y % 4 == 2 && m == 10 && i > 0 && ym(i - 1).1 == 9 };
     let year_end = |i: usize| { let (y, _) = ym(i); y % 4 == 0 && i + 1 < n && ym(i + 1).0 != y };
+    // jan: the printed "last two years" (in from the last close of the midterm year)
+    let midterm_end = |i: usize| { let (y, _) = ym(i); y % 4 == 2 && i + 1 < n && ym(i + 1).0 != y };
+    let jan = p.get("jan").copied().unwrap_or(0.) >= 0.5;
     let sep30 = |i: usize| { let (y, m) = ym(i); y % 4 == 2 && m == 9 && i + 1 < n && ym(i + 1).1 != 9 };
     Some(match id {
         "apoi_hy_125_050" => {
@@ -97,7 +101,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
             super::mahrs::swing(&x.c, &points, from, to, 0.0125, 0.005)
         }
         "apoi_pres_s1" => run_long(x, &daily, from, to, |_, i, h| {
-            if !h && oct1(i) { Some("October 1 of the midterm year".into()) } else if h && year_end(i) { Some("end of the election year".into()) } else { None }
+            if !h && (if jan { midterm_end(i) } else { oct1(i) }) { Some(if jan { "end of the midterm year".into() } else { "October 1 of the midterm year".into() }) } else if h && year_end(i) { Some("end of the election year".into()) } else { None }
         }),
         _ => run_long(x, &daily, from, to, |_, i, h| {
             if !h && year_end(i) { Some("end of the election year (inauguration)".into()) } else if h && sep30(i) { Some("September 30 of the midterm year".into()) } else { None }
