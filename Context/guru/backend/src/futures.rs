@@ -656,7 +656,7 @@ fn compact_date(d: &str) -> Option<String> { (d.len() == 8 && d.bytes().all(|b| 
 pub const NYA_TICKER: &str = "NYSE Composite (Norgate $NYA)";
 pub const NYA_CARDS: &[&str] = &["scholt_obvdi", "scholt_nvdi",
     // lane PF: Appel & Hitschler's close-only NYSE Index systems (Stock Market Trading Systems, Tables 4-5, 4-6, 5-1, 6-2, 9-1)
-    "apsmts_confirm", "apsmts_shift", "apsmts_mmacd", "apsmts_lead", "apsmts_channel", "apsmts_filter5", "apsmts_swing10wk", "apsmts_mmacd_dbl",
+    "apsmts_confirm", "apsmts_shift", "apsmts_mmacd", "apsmts_lead", "apsmts_channel", "apsmts_filter5", "apsmts_swing10wk", "apsmts_mmacd_dbl", "apsmts_excess",
     // lane U4 (Q30): Appel, Technical Analysis (2005) trades the NYSE Index for the breadth cards (p.144-145 trade list, Table 8.1 p.197-198)
     "apta_breadth_impulse", "apta_breadth_macd"];
 /// Lane K6: the Northeast Investors Trust (high-yield mutual fund, NTHEX) as its own context, from extra_data/us/ADJ_NTHEX.csv

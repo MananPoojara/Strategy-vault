@@ -1,7 +1,7 @@
 //! Gerald Appel & Martin E. Hitschler, Stock Market Trading Systems (Dow Jones-Irwin, 1980).
 //! Moving-average, channel and breadth systems with complete buy/sell rules are Live; the
-//! Time-Trend-Momentum system ("signals may prove open to some subjectivity", p.138), the 10-week
-//! swing system, cycles and zero balance are NotTestable. Printed page = PDF page - 13.
+//! Time-Trend-Momentum system ("signals may prove open to some subjectivity", p.138),
+//! cycles and zero balance are NotTestable. Printed page = PDF page - 13.
 //! Sources, transcription and checks: library/apsmts/.
 use super::apta::bars;
 use super::apwms::{ema_a, moving_total, run_ls, sma, wma, NSE_AD, NYSE_AD};
