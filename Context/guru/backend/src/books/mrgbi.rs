@@ -33,7 +33,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some(("mrgbi", "Miekka summation index buy signal", "normalized NYSE MCOSI above +1500")), ID_OMEN => Some(("mrgbi_omen", "Hindenburg Omen", "NYSE new high / new low split, short on negative MCO")), _ => None } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id == ID_OMEN { return Some(vec![]); }
+    if id == ID_OMEN { return Some(vec![ParamDef { key: "pct", label: "Smaller of new highs and new lows, percent of issues traded, more than (card 2.8; Kirkpatrick p.167 prints 2.4)", def: 2.8, min: 2., max: 5., step: 0.1 }]); }
     if id != ID { return None; }
     Some(vec![ParamDef { key: "level", label: "Normalized summation index level (+1500)", def: 1500., min: 0., max: 3000., step: 100. }])
 }
@@ -41,7 +41,7 @@ pub fn index_only() -> &'static str { "Miekka NYSE breadth signals (summation in
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if (id != ID && id != ID_OMEN) || from >= to || to >= x.r.len() { return None; }
-    if id == ID_OMEN { return Some(omen(x, from, to)); }
+    if id == ID_OMEN { return Some(omen(x, from, to, p.get("pct").copied().unwrap_or(2.8))); }
     let lvl = p.get("level").copied().unwrap_or(1500.);
     let Some((past, adu)) = super::history(x, SERIES) else { return Some(vec![]) }; // R4 #933: the trends run from the series' first date
     let (a, d, u) = (&adu[0], &adu[1], &adu[2]);
@@ -80,7 +80,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
-fn omen(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn omen(x: &Ctx, from: usize, to: usize, pct: f64) -> Vec<Trade> {
     let Some((past, s)) = super::history(x, OMEN_SERIES) else { return vec![] }; // R4 #933
     let mut standing = false; // R4 #926: a short standing before the window is not entered
     let short = |e: usize, ep: f64, i: usize, open: bool| Trade { dir: -1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: i, exit_px: x.c[i],
@@ -104,7 +104,7 @@ fn omen(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         ema = Some((f, sl));
         nya.push(p);
         let k = nya.len() - 1; // breadth-day count
-        if k >= 50 && until.map_or(true, |u| k > u) && h.min(l) / (a + d) > 0.028 && p > nya[k - 50] { until = Some(k + 30); }
+        if k >= 50 && until.map_or(true, |u| k > u) && h.min(l) / (a + d) > pct / 100. && p > nya[k - 50] { until = Some(k + 30); }
         let inside = until.map_or(false, |u| k < u);
         let want = if !inside || f > sl { Some(false) } else if f < sl { Some(true) } else { None };
         if early { standing = want.unwrap_or(standing); continue; }
