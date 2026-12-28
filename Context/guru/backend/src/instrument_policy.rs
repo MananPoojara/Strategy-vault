@@ -432,7 +432,7 @@ pub fn options_tickers(id:&str)->&'static [&'static str] {
         "optecp_protective_put"=>&["IWM"], // lane K2: the Russell 2000 fund and its puts stand in for the index (declared, R4 #340)
         "ccl08_weekly_rsi_options"|"mahrs_covered_calls"|"ccl08_quick_scalp"|"fotol_covered_call"|"fotol_monthend_call"
             |"hfm_und"|"hfm_und_long"|"hfm_und_short"|"otvt_diz_short_strangle"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // hfm_und: lane K34, close fills only; otvt_diz: lane K54
-        "opedge_atm_straddle"=>&["SPY","QQQ","IWM"], // lane K4: the book's futures options are not held; the US ETF chains stand in (declared)
+        "opedge_atm_straddle"|"ccl08_adx_quiet"=>&["SPY","QQQ","IWM"], // lane K4: the book's futures options are not held; the US ETF chains stand in (declared); ccl08 condor wings are in dollars
         "otvt_sector_options_overpriced"=>&["NIFTYBANK"], // lane I1 (R4 #303 (3)): the sector index with real option prices
         "fotol_bb_breakout"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // needs the underlying's volume (NSE index files have none): lane IN2 (R4 #340) reads the NIFTY / BANKNIFTY futures volume as a labelled adaptation; lane K29
         "fotol_adjusted_cc"=>&["QQQ"], // $0.20 / $0.40 time-premium amounts on the book's own QQQ options; lane K29
@@ -3916,7 +3916,7 @@ mod tests {
             assert_eq!(policy(&def(id,"ccl08")).requirement,if open {"index_etf_or_stock"} else {"index_or_etf"});
             assert_eq!(metadata_json(&def(id,"ccl08")).contains("\"declared_application\":\"Book shows these day trades on US stocks"),dt);
         }
-        for id in ["ccl08_crdt_emini",/* ccl08_weekly_rsi_options, ccl08_quick_scalp: options phase 2 */"ccl08_adx_quiet","ccl08_busted_options"] {
+        for id in ["ccl08_crdt_emini",/* ccl08_weekly_rsi_options, ccl08_quick_scalp: options phase 2 */"ccl08_busted_options"] {
             assert!(!reviewed_cash_rule(&def(id,"ccl08")),"{id}");
         }
     }
