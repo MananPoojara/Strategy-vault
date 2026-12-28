@@ -83,7 +83,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == "fotol_covered_call" {
-        return Some(vec![ParamDef { key: "signal", label: "0 = always written (default); 1 = written only after a swing-chart sell signal, bought back on the buy signal (Rivalland pp.192-193)", def: 0., min: 0., max: 1., step: 1. }]);
+        return Some(vec![ParamDef { key: "signal", label: "0 = always written (default); 1 = written only after a swing-chart sell signal, bought back on the buy signal (Rivalland pp.192-193). The strike stays this card's own (most time premium); Rivalland p.192 writes it somewhat above the market (525 -> 550)", def: 0., min: 0., max: 1., step: 1. }]);
     }
     family_of(id).map(|_| Vec::new())
 }
