@@ -9,7 +9,7 @@ pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stoke
     "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_kurt_fade", "kftsm5_shock_fade",
     "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star",
     "kftsm5_jackson", "kftsm5_lorca", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall",
-    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake"];
+    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake", "kftsm5_maxwell3", "kftsm5_timegoal"];
 /// Corn future only (registered in futures.rs, not by ADMISSION below).
 pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear"];
 /// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
@@ -150,6 +150,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"The Bollinger bands constrict to inside the Keltner Channel while the Chaikin Oscillator is below zero. The Chaikin Oscillator crosses above the zero line\"; shorts mirrored (5th ed., PDF p.350)",
             "X|The opposite signal (our choice; the page gives no exit)."],
           "[Declared readings] Three unstated choices: Keltner channel = 20-day average of (H+L+C)/3 plus and minus 1 x the 20-day average range; the 21-day oscillator is Chaikin money flow (sum of close-location x volume over sum of volume); the squeeze is read on the day before the cross."),
+        d("kftsm5_maxwell3", "Kaufman / Maxwell 5-day average-off and 10-day weighted average", "Both", false, &[
+            "E|\"Enter a new position when both the 5-day average-modified and a 10-day weighted average move above the average price, provided the 5-day average lagged behind the 10-day (that is, the longer-term trend turned up first in order to get a buy signal)\" (5th ed., PDF p.976)",
+            "X|\"Liquidate the position when the shorter-term average crossed the longer-term average in the direction opposite to the current position. No fixed stops were used.\" (5th ed., PDF p.976)"],
+          "[Declared readings] Each average turns up when the close crosses to its upper side and down when it crosses to its lower side; \"average price\" is read as the close. Buy when both are up and the 10-day turned up before the 5-day; short mirrored. The exit is the 5-day average crossing the 10-day against the position. Average-off = ((n-1) x previous + close) / n (p.303). Orders at the close. The page tests May 1972 pork bellies."),
+        d("kftsm5_timegoal", "Kaufman / Fischer time-goal day, 5-day price reversal", "Both", false, &[
+            "F|Time-goal day: T = 1.618 x (L(i) - L(i-1)) + L(i), and the same with two highs, on the days where lows and highs occurred (5th ed., PDF p.683)",
+            "E|\"A long signal is given following a time-goal day when the closing price is higher than the high of the past 5 days\" (5th ed., PDF p.684); shorts mirrored (our choice)",
+            "X|\"the stop-loss to be the recent low\" (5th ed., PDF p.684); the opposite signal also closes."],
+          "[Declared readings] Three unstated choices: a low or high is a day that is the extreme of 5 days each side, used only once known; the signal is valid on the time-goal day and the 5 days after it; the recent low is the lowest low of the 5 days before entry. Stop orders fill at the open when it gaps beyond."),
     ]
 }
 
@@ -159,6 +168,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm5_lorca" => ("kftsm5_lorca", "Kaufman / Lorca short cycle", "30-minute"),
         "kftsm5_kst" => ("kftsm5_kst", "Kaufman / Pring KST with ROC line", "weekly"),
         "kftsm5_williams_r" => ("kftsm5_williams_r", "Kaufman / Williams %R set-up", "20%"),
+        "kftsm5_maxwell3" => ("kftsm5_maxwell3", "Kaufman / Maxwell 5-day average-off and 10-day weighted average", "5 / 10"),
+        "kftsm5_timegoal" => ("kftsm5_timegoal", "Kaufman / Fischer time-goal day, 5-day price reversal", "1.618"),
         "kftsm5_putcall" => ("kftsm5_putcall", "Kaufman put/call 65%", "10-day"),
         "kftsm5_divindex" => ("kftsm5_divindex", "Kaufman divergence index", "10 / 40"),
         "kftsm5_dmi2" => ("kftsm5_dmi2", "Kaufman / Colby 2-day DMI", "2-day"),
@@ -202,6 +213,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_inside3" => vec![p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.)],
         "kftsm5_star" => vec![p("avg", "Average body days (printed 20)", 20., 5., 100., 1.)],
         "kftsm5_jackson" => vec![],
+        "kftsm5_maxwell3" => vec![p("fast", "Average-off days", 5., 2., 100., 1.), p("slow", "Weighted average days", 10., 3., 200., 1.)],
+        "kftsm5_timegoal" => vec![p("swing", "Swing days each side (not printed)", 5., 2., 30., 1.), p("window", "Days the time-goal stays valid (not printed)", 5., 0., 30., 1.)],
         "kftsm5_divindex" => vec![p("fast", "Fast average days", 10., 2., 100., 1.), p("slow", "Slow average and deviation days", 40., 3., 300., 1.), p("f", "Band factor", 1.0, 0.1, 4., 0.1)],
         "kftsm5_dmi2" => vec![p("n", "DMI days", 2., 2., 30., 1.)],
         "kftsm5_donchian520" => vec![p("fast", "Fast average days", 5., 2., 100., 1.), p("slow", "Slow average and ATR days", 20., 3., 300., 1.), p("k", "ATR multiple", 1.0, 0., 4., 0.25)],
@@ -328,6 +341,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm5_donchian520" => donchian520(x, from, to, len("fast"), len("slow"), g("k")),
         "kftsm5_ewo" => ewo(x, from, to, len("n"), g("trigger")),
         "kftsm5_rattlesnake" => rattlesnake(x, from, to),
+        "kftsm5_maxwell3" => maxwell3(x, from, to, len("fast"), len("slow")),
+        "kftsm5_timegoal" => timegoal(x, from, to, len("swing"), len("window")),
         "kftsm5_star" => {
             let k = len("avg");
             let body: Vec<f64> = (0..n).map(|i| x.c[i] - x.o[i]).collect();
@@ -484,6 +499,62 @@ fn rattlesnake(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         let (was, now) = (cmf(t - 1), cmf(t));
         if was < 0.0 && now > 0.0 && squeeze(t - 1) { pos.enter(1.0, t, x.c[t], "close"); }
         if was > 0.0 && now < 0.0 && squeeze(t - 1) { pos.enter(-1.0, t, x.c[t], "close"); }
+    }
+    pos.done(to, x.c[to])
+}
+
+fn maxwell3(x: &Ctx, from: usize, to: usize, fast: usize, slow: usize) -> Vec<Trade> {
+    let c = &x.c;
+    let mut off = vec![f64::NAN; c.len()];
+    for t in 0..c.len() {
+        off[t] = if t + 1 < fast { f64::NAN } else if t + 1 == fast { mean_sd(c, t, fast).0 } else { ((fast - 1) as f64 * off[t - 1] + c[t]) / fast as f64 };
+    }
+    let wma = |t: usize| if t + 1 < slow { f64::NAN } else { (0..slow).map(|k| (slow - k) as f64 * c[t - k]).sum::<f64>() / (slow * (slow + 1) / 2) as f64 };
+    // the bar each average last changed side
+    let (mut a, mut b) = ((0.0, 0), (0.0, 0));
+    let mut pos = Book::new();
+    for t in 0..=to {
+        for (state, v) in [(&mut a, off[t]), (&mut b, wma(t))] {
+            let s = if c[t] > v + 1e-9 * c[t].abs() { 1.0 } else if c[t] < v - 1e-9 * c[t].abs() { -1.0 } else { continue };
+            if s != state.0 { *state = (s, t); }
+        }
+        if t < from { continue; }
+        if pos.side() * (off[t] - wma(t)) < -1e-9 * c[t].abs() { pos.exit(t, c[t], "averages crossed back"); }
+        if t < to && a.0 != 0.0 && a.0 == b.0 && b.1 < a.1 && a.1 == t { pos.enter(a.0, t, c[t], "close"); }
+    }
+    pos.done(to, c[to])
+}
+
+fn timegoal(x: &Ctx, from: usize, to: usize, swing: usize, window: usize) -> Vec<Trade> {
+    let r = &x.r;
+    let mut goals: Vec<usize> = vec![];
+    let mut last: [Option<usize>; 2] = [None, None];
+    let mut stop = f64::NAN;
+    let mut pos = Book::new();
+    for t in 0..=to {
+        if t >= 2 * swing {
+            let i = t - swing;
+            let w = &r[t - 2 * swing..=t];
+            let found = [w.iter().all(|b| r[i].low <= b.low), w.iter().all(|b| r[i].high >= b.high)];
+            for k in 0..2 {
+                if !found[k] { continue; }
+                if let Some(prev) = last[k] {
+                    let goal = i + (1.618 * (i - prev) as f64).round() as usize;
+                    if goal >= t { goals.push(goal); }
+                }
+                last[k] = Some(i);
+            }
+        }
+        if t < from || t < 5 { continue; }
+        let side = pos.side();
+        if side > 0.0 && r[t].low <= stop { pos.exit(t, stop.min(r[t].open), "stop"); }
+        if side < 0.0 && r[t].high >= stop { pos.exit(t, stop.max(r[t].open), "stop"); }
+        if t == to || !goals.iter().any(|&g| g <= t && t <= g + window) { continue; }
+        let w = &r[t - 5..t];
+        let (hi, lo) = (w.iter().map(|b| b.high).fold(f64::MIN, f64::max), w.iter().map(|b| b.low).fold(f64::MAX, f64::min));
+        for (d, hit, level) in [(1.0, r[t].close > hi, lo), (-1.0, r[t].close < lo, hi)] {
+            if hit && pos.side() != d { pos.enter(d, t, r[t].close, "close"); stop = level; }
+        }
     }
     pos.done(to, x.c[to])
 }
