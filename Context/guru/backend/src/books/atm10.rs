@@ -65,7 +65,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"3. Exit any trade if its open loss climbs to $1,000 per contract.\" (p.28)",
             "A|The system adds a second contract after an open profit of $1,500, once per trade; if that contract is stopped out, no further one is added (p.31).",
             "X|$15,000 profit target; exit after 20 trading days (p.30-31)."],
-          "Three choices: (1) the added contract is a resting stop order $1,500 beyond the first entry, from the bar after it (p.add_fill 1 = next open after a close that far in profit); (2) after a target, stop or time exit the system waits for the next cross (p.reenter 1 = same direction again at the next open); (3) the target is measured on the first contract and closes both (the article says per contract). The added contract has its own $1,000 stop (p.31). The 20 days count from the first entry; the exit is at an open. The $15,000, $1,500 and 20 days were picked on the article's own test data (2004-2009), so results in that window are in-sample. Data: Norgate back-adjusted soybeans, not the article's contract; $50 round-turn cost is the run's commission setting.",
+          "Three choices: (1) the added contract is a resting stop order $1,500 beyond the first entry, from the bar after it (p.add_fill 1 = next open after a close that far in profit); (2) after a target, stop or time exit the system waits for the next cross (p.reenter 1 = same direction again at the next open); (3) the target is measured on the first contract and closes both (the article says per contract). The added contract has its own $1,000 stop (p.31). Each contract is shown as half the account, so returns are on a two-contract account. The 20 days count from the first entry; the exit is at an open. The $15,000, $1,500 and 20 days were picked on the article's own test data (2004-2009), so results in that window are in-sample. Data: Norgate back-adjusted soybeans, not the article's contract; $50 round-turn cost is the run's commission setting.",
           None),
         d("atm10_sysdes_short", "System design short rule · sell 4 higher highs when the 20-day median close is not above the 62-day, cover after 4 days", "Active Trader Mar 2010 p.24-27, Apr 2010 p.32-35 (Trading Strategies)", "Short",
           Live,
@@ -361,7 +361,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
                 if cur.is_none() {
                     let want = if cross != 0. { cross } else if again != 0. && again * q > 0. { again } else { 0. };
-                    if want != 0. { cur = Some(new_trade(want, j, o[j], "open")); added = false; again = 0.; }
+                    if want != 0. { let mut t = new_trade(want, j, o[j], "open"); t.legs[0].w = 0.5; cur = Some(t); added = false; again = 0.; }
                 }
                 let Some(mut t) = cur.take() else { continue };
                 let (d, e) = (t.dir, t.legs[0].px);
@@ -380,7 +380,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
                 if !added && ad > 0. && j > t.legs[0].i {
                     let fill = if g("add_fill") >= 0.5 { (d * (c[i] - e) >= ad).then_some(o[j]) } else { fav(e + d * ad) };
-                    if let Some(px) = fill { t.legs.push(Leg { i: j, px, w: 1. }); added = true; }
+                    if let Some(px) = fill { t.legs.push(Leg { i: j, px, w: 0.5 }); added = true;
+                        // filled at the open: the rest of this bar can reach its own stop
+                        if px == o[j] { if let Some(s) = stop_at(px - d * sl) { t.exits.push((j, s, 0.5)); } }
+                    }
                 }
                 if let Some(px) = fav(e + d * tg) {
                     again = if g("reenter") >= 0.5 { d } else { 0. };
@@ -462,6 +465,17 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("atm10_sma30_soy", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1., 36, 610., 36, 590.));
+    }
+    #[test]
+    fn soy_extended_two_contracts_stay_within_one_allocation() {
+        // Unit-test fixture only (no market data): cross up, then a $1,500 gain adds the second contract.
+        let mut r: Vec<crate::Row> = (0..40).map(|i| crate::Row { ticker: "Soybeans (Norgate &ZS)".into(), date: format!("1990-{:02}-{:02}", 1 + i / 21, 1 + i % 21), open: 600., high: 600., low: 600., close: 600., volume: None }).collect();
+        r[35].close = 610.; r[35].high = 610.;
+        for i in 36..40 { r[i].open = 610.; r[i].high = 610.; r[i].low = 610.; r[i].close = 610.; }
+        r[37].high = 645.;
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("atm10_soy_extended", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t[0].legs.len(), t[0].deployed()), (2, 1.));
     }
     #[test]
     fn sysdes_short_units_leave_together() {
