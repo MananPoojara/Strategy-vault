@@ -107,10 +107,40 @@ const CARDS: &[(&str, &str, &str, &str, &str)] = &[
     ("tamjc_records", "Eight new record lows or highs", "Eight-to-ten records",
         "E|Eight consecutive lower lows (higher highs); a white (black) candle closes beyond the two candles before it (p.153-154).",
         "X|Stop beyond the last two candles (p.153-154)"),
+    ("tamjc_separating", "Separating lines", "Separating lines",
+        "E|Two candles of opposite colour with the same open, the second a belt-hold; it closes beyond candle 1 (continuation) (p.159-160).",
+        "X|Stop beyond candle 1 (p.159-160)"),
+    ("tamjc_kicking", "Kicking pattern", "Kicking",
+        "E|Two candles of opposite colour, the second opening beyond the first open, closing beyond candle 1 (p.162-164).",
+        "X|Stop beyond candle 1 (p.162-164)"),
+    ("tamjc_onneck", "On-neck (sell)", "On-neck",
+        "E|Long black day, a small white one closing at its low; candle 3 closes below the low of candle 2 (p.166-167).",
+        "X|Stop above the high of candle 1 (p.166-167)"),
+    ("tamjc_inneck", "In-neck (sell)", "In-neck",
+        "E|Long black day, a white closing bozu opening below its low and closing at or just inside its close; candle 3 closes below the low of candle 2 (p.168-169).",
+        "X|Stop above the high of candle 1 (p.168-169)"),
+    ("tamjc_thrustcont", "Thrusting line as a continuation (sell)", "Thrusting continuation",
+        "E|Long black day, a white one opening below its low and closing into the body below the mid-point; candle 3 closes below the low of candle 2 (p.170-171).",
+        "X|Stop above the high of candle 1 (p.170-171)"),
+    ("tamjc_threemethods", "Rising and falling three methods", "Three methods",
+        "E|Long candle, one to five small ones inside its range, a long candle of the same colour closing beyond all of them (p.172-174).",
+        "X|Stop beyond the last two candles (p.172-174)"),
+    ("tamjc_mathold", "Mat hold (buy)", "Mat hold",
+        "E|Long white day, a black candle leaving a window, two more falling ones staying above the mid-point, a long white fifth closing above candles 1-4 (p.176-177).",
+        "X|Stop below candles 4 and 5 (p.176-177)"),
+    ("tamjc_tasuki", "Tasuki upside and downside gap", "Tasuki gap",
+        "E|Long candle, a small one of the same colour gapping beyond it, a small opposite one opening in the second body and closing past it without breaking the window; candle 4 closes beyond candles 2 and 3 (p.180-181).",
+        "X|Stop beyond the window (p.180-181)"),
+    ("tamjc_sidebyside", "Gapping side-by-side white lines", "Side-by-side white lines",
+        "E|Long candle, two small white candles of like size and open beyond a window; candle 4 closes beyond candles 2 and 3 in the direction of the gap (p.183-184).",
+        "X|Stop beyond the window (p.183-184)"),
+    ("tamjc_gapplay", "High-price and low-price gapping play", "Gapping play",
+        "E|Long candle, two to five small-bodied candles, a long candle of the same colour gapping away and closing beyond them (p.186-188).",
+        "X|Stop beyond the window (p.186-188)"),
 ];
 
-const LONG: &[&str] = &["tamjc_hammer", "tamjc_babyswallow", "tamjc_ladder"];
-const SHORT: &[&str] = &["tamjc_hangingman", "tamjc_advanceblock", "tamjc_deliberation", "tamjc_twocrows"];
+const LONG: &[&str] = &["tamjc_hammer", "tamjc_babyswallow", "tamjc_ladder", "tamjc_mathold"];
+const SHORT: &[&str] = &["tamjc_hangingman", "tamjc_advanceblock", "tamjc_deliberation", "tamjc_twocrows", "tamjc_onneck", "tamjc_inneck", "tamjc_thrustcont"];
 
 pub fn has(id: &str) -> bool { CARDS.iter().any(|c| c.0 == id) }
 
@@ -294,6 +324,61 @@ fn long_setup(id: &str, x: &Ctx, i: usize) -> (Side, Side) {
         "tamjc_records" => {
             if (1..=8).all(|n| x.l[i - n] < x.l[i - n - 1]) && white(&k(0)) { out.0 = Some((hi(2, 1), lo(1, 0))); }
             if (1..=8).all(|n| x.h[i - n] > x.h[i - n - 1]) && black(&k(0)) { out.1 = Some((lo(2, 1), hi(1, 0))); }
+        }
+        "tamjc_separating" | "tamjc_kicking" => {
+            let (a, b) = (k(1), k(0));
+            // a belt-hold opens at its low and closes near its high (p.159); kicking needs no shadow rule (p.162)
+            let sep = id == "tamjc_separating";
+            let same = (b.o - a.o).abs() <= b.tol();
+            if black(&a) && white(&b) && if sep { same && b.lower() <= b.tol() && b.upper() <= 2.0 * b.tol() } else { b.o > a.o } { out.0 = Some((a.h, a.l)); }
+            if white(&a) && black(&b) && if sep { same && b.upper() <= b.tol() && b.lower() <= 2.0 * b.tol() } else { b.o < a.o } { out.1 = Some((a.l, a.h)); }
+        }
+        "tamjc_onneck" | "tamjc_inneck" | "tamjc_thrustcont" => {
+            let (a, b) = (k(2), k(1));
+            let ok = a.long() && black(&a) && white(&b) && match id {
+                "tamjc_onneck" => b.short() && (b.c - a.l).abs() <= b.tol(),
+                "tamjc_inneck" => b.o < a.l && b.c > a.l && b.c <= a.c + b.tol() && b.upper() <= b.tol(),
+                _ => b.o < a.l && b.c > a.c + b.tol() && b.c < (a.o + a.c) / 2.0,
+            };
+            if ok { out.1 = Some((b.l, a.h)); }
+        }
+        "tamjc_threemethods" => {
+            let last = k(0);
+            for m in 1..=5usize {
+                let first = k(m + 1);
+                if !last.long() || !first.long() || !(1..=m).all(|n| { let c = k(n); c.short() && c.h <= first.h && c.l >= first.l }) { continue; }
+                if white(&first) && white(&last) && x.c[i] > first.c { out.0 = Some((hi(m + 1, 1), lo(1, 0))); }
+                if black(&first) && black(&last) && x.c[i] < first.c { out.1 = Some((lo(m + 1, 1), hi(1, 0))); }
+            }
+        }
+        "tamjc_mathold" => {
+            let (a, b, c, d, e) = (k(4), k(3), k(2), k(1), k(0));
+            let mid = (a.o + a.c) / 2.0;
+            if a.long() && white(&a) && black(&b) && b.l > a.h && c.c < a.c && d.c < c.c && d.c > mid && e.long() && white(&e) { out.0 = Some((hi(4, 1), lo(1, 0))); }
+        }
+        "tamjc_tasuki" => {
+            let (a, b, c) = (k(3), k(2), k(1));
+            if a.long() && white(&a) && b.short() && white(&b) && b.l > a.h && black(&c) && c.short() && c.o <= b.c && c.o >= b.o && c.c < b.o && c.c >= a.h { out.0 = Some((hi(2, 1), a.h)); }
+            if a.long() && black(&a) && b.short() && black(&b) && b.h < a.l && white(&c) && c.short() && c.o >= b.c && c.o <= b.o && c.c > b.o && c.c <= a.l { out.1 = Some((lo(2, 1), a.l)); }
+        }
+        "tamjc_sidebyside" => {
+            let (a, b, c) = (k(3), k(2), k(1));
+            let pair = white(&b) && white(&c) && b.short() && c.short() && (c.o - b.o).abs() <= b.tol() && (c.range() - b.range()).abs() <= b.tol();
+            if pair && a.long() && white(&a) && b.l > a.h && c.l > a.h { out.0 = Some((hi(2, 1), a.h)); }
+            if pair && a.long() && black(&a) && b.h < a.l && c.h < a.l { out.1 = Some((lo(2, 1), a.l)); }
+        }
+        "tamjc_gapplay" => {
+            let (prev, last) = (k(1), k(0));
+            for m in 2..=5usize {
+                let first = k(m + 1);
+                // "small real bodies": below half the average range
+                if !last.long() || !first.long() || !(1..=m).all(|n| { let c = k(n); c.body() < 0.5 * c.avg }) { continue; }
+                // volume higher than the consolidation average on the breakout day, where the series has volume
+                let vol = |j: usize| x.r[j].volume.unwrap_or(0.0);
+                if vol(i) > 0.0 && vol(i) <= (i - m..i).map(vol).sum::<f64>() / m as f64 { continue; }
+                if white(&first) && white(&last) && last.l > prev.h { out.0 = Some((hi(m, 1), prev.h)); }
+                if black(&first) && black(&last) && last.h < prev.l { out.1 = Some((lo(m, 1), prev.l)); }
+            }
         }
         _ => {}
     }
