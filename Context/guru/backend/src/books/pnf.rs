@@ -12,7 +12,7 @@ pub const PCT: &str = "SP500_PCT_ABOVE_10W";
 const PCT_SERIES: &[&str] = &[PCT];
 pub const BULL: &str = "SP500_BULLISH_PCT";
 const BULL_SERIES: &[&str] = &[BULL];
-const IDS: [&str; 18] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "pnf_pct10", "pnf_sector_bp", "pnf_trend_filter", "pnf_bullish_pct", "pnf_stock_rs", "pnf_market_lows"];
+const IDS: [&str; 19] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "pnf_pct10", "pnf_sector_bp", "pnf_trend_filter", "pnf_bullish_pct", "pnf_stock_rs", "pnf_market_lows", "pnf_pullback"];
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#364) + declared readings] Point-and-figure chart of daily highs and lows, standard box scale, 3-box reversal (an X column extends on the high first, else reverses on the low; O columns mirror). A high fills an X box at or above its price; a low fills an O box only at or below it (Dorsey D051140 pdf pp.44, 46; R4 #1051). A signal fills at its box price, or at the open if that is already past it. A position open at the last bar is marked at its close. The fixed dollar box scale is meant for real share prices. Printed success rates have not been compared.";
 
@@ -44,6 +44,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d(IDS[6], "P&F Low Pole: after an O column 3+ boxes under the last low is more than half retraced, buy the pullback", "dopfc", "Long", &[
             "E|Dorsey p.103-104: an O column that exceeds the previous one by at least three boxes, more than 50 percent retraced; wait for a pullback and buy there (option: at the next double top)",
             "X|stop below the pole's low; otherwise out on a double bottom sell signal (declared reading)"]),
+        d(IDS[18], "P&F pullback to the bullish support line: buy the uptrend where it meets the line", "dotip", "Long", &[
+            "E|Dorsey's Trading Tips pdf pp.138-140 and 151-152: above its bullish support line, a column of O's comes back down to the line: buy there. The alternative entry printed there (prior chart support) is not run",
+            "X|sell when the support line is broken; the stop moves up with the stock: a double bottom sell below the last O column (pp.151-152). The vertical count is a target to trail toward, not an exit",
+            "F|[2 unstated] (1) at the line = the O column reaches within one box of it; (2) filled at that day's close"]),
     ];
     let b = |id: &'static str, name: &'static str, needs_series: &'static [&'static str], rules: &'static [&'static str]| StrategyDef { needs_series, rules,
         notes: "US index ETFs only (SPY, QQQ, DIA, IWM, MDY): NYSE breadth times the chosen fund (book market: the US stock market). Long or cash unless short = 1. Fills at the close of the signal day. Printed results have not been compared.",
@@ -145,7 +149,7 @@ pub fn bullish_series(cat: &crate::baskets::Catalogue) -> Option<std::collection
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let i = IDS.iter().position(|x| *x == id)?;
-    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix", "Percent above 10 weeks", "Sector Bullish Percent", "Trend-line filter", "Market Bullish Percent", "Stock relative strength", "Strength in a falling market"][i];
+    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix", "Percent above 10 weeks", "Sector Bullish Percent", "Trend-line filter", "Market Bullish Percent", "Stock relative strength", "Strength in a falling market", "Pullback to support"][i];
     Some(("pnf", "Point-and-figure patterns", v))
 }
 
@@ -160,7 +164,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_signal_reversed" | "pnf_trend_filter" => vec![short],
         "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_pct10" | "pnf_bullish_pct" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
-        "pnf_sector_bp" => vec![],
+        "pnf_sector_bp" | "pnf_pullback" => vec![],
         "pnf_market_lows" => vec![p("days", "Window in trading days", 63., 5., 252., 1.)],
         "pnf_stock_rs" => vec![p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5), p("columns", "Enter only while the RS chart is also in a column of X's (1 = yes)", 0., 0., 1., 1.)],
         "pnf_ad10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
@@ -312,12 +316,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         // exits
         if let Some((pd, legs, stop)) = pos.take() {
             let stopped = stop.is_some_and(|s| if pd > 0 { cur.lo < s && !cur.up } else { cur.hi > s && cur.up });
-            let reversal = if hold { line_break == -pd } else { signal && d != pd };
+            let broken = id == "pnf_pullback" && line_break == -pd;
+            let reversal = if hold { line_break == -pd } else { broken || (signal && d != pd) };
             if stopped {
                 let s = price_of(stop.unwrap() - pd); // one box past the level
                 out.push(mk(pd, legs, i, if pd > 0 { x.o[i].min(s) } else { x.o[i].max(s) }, "stop", false));
             } else if reversal {
-                let (px, why) = if hold { (line_px, "trend line broken") } else { (fill(ext(cols[n - 3], d)), "simple reversal signal") };
+                let (px, why) = if hold || broken { (line_px, "trend line broken") } else { (fill(ext(cols[n - 3], d)), "simple reversal signal") };
                 out.push(mk(pd, legs, i, px, why, false));
             } else { pos = Some((pd, legs, stop)); }
         }
@@ -331,6 +336,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if let Some(lv) = davis_level(&cols, pattern, d).filter(|&lv| passed(lv)) { buy = Some((d, fill(lv), 1., None)); }
             },
             "pnf_trendline" => if flat && line_break != 0 { buy = Some((line_break, line_px, 1., None)); },
+            "pnf_pullback" => if flat && bull && !seed && !cur.up {
+                let at = v0 + (n - 1 - k0) as i64 + 1; // one box above the line
+                if cur.lo < at + 1 && cur.lo >= at - 1 && (created || before.lo > at) { buy = Some((1, x.c[i], 1., None)); }
+            },
             "pnf_trend_filter" => if flat && signal && !seed && (d > 0) == bull { buy = Some((d, fill(ext(cols[n - 3], d)), 1., None)); },
             "pnf_catapult" => {
                 let s = (d < 0) as usize;
@@ -390,6 +399,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
     }
     if let Some((d, legs, _)) = pos { out.push(mk(d, legs, to, x.c[to], "open", true)); }
+    if id == "pnf_pullback" { out.iter_mut().for_each(|t| t.entry_kind = "close"); }
     Some(out)
 }
 
@@ -524,6 +534,12 @@ mod tests {
         x.extra.insert("BENCH.C".into(), vec![100., 101., 99., 98., 99., 102.]);
         let t = run("pnf_market_lows", &x, 0, r.len() - 1, &Params::from([("days".into(), 2.0)])).unwrap();
         assert_eq!(t.iter().map(|t| (t.dir as i8, t.legs[0].i, t.exit_i, t.open)).collect::<Vec<_>>(), vec![(1, 3, 5, false)]);
+    }
+    #[test]
+    fn pullback_buys_at_the_support_line_and_sells_when_it_breaks() {
+        // up, down through the old low (first line), back up through the resistance line, then down to the new support and through it
+        let t = go("pnf_pullback", &[(50., 50.), (55., 55.), (51., 51.), (47., 47.), (60., 60.), (48., 48.), (45., 45.)]);
+        assert_eq!(t.iter().map(|t| (t.0, t.1, t.3, t.4)).collect::<Vec<_>>(), vec![(1, 5, 6, false)]);
     }
     #[test]
     fn trend_filter_waits_for_a_real_line() {
