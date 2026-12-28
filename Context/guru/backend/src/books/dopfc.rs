@@ -27,6 +27,31 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(vec![p("rev", "Reversal in boxes (printed 3)", 3., 1., 6., 1.), p("tail", "Boxes in the down column (printed 20)", 20., 5., 40., 1.)])
 }
 
+type Cols = Vec<(bool, i64, i64)>; // (is X, lowest box, highest box)
+
+/// Adds a day to the chart; true when it started a new column.
+fn step(cols: &mut Cols, hb: i64, lb: i64, rev: i64) -> bool {
+    let cur = cols.last_mut().unwrap();
+    let new = if cur.0 {
+        if hb > cur.2 { cur.2 = hb; None } else { (lb <= cur.2 - rev).then(|| (false, lb, cur.2 - 1)) }
+    } else if lb < cur.1 { cur.1 = lb; None } else { (hb >= cur.1 + rev).then(|| (true, cur.1 + 1, hb)) };
+    let created = new.is_some();
+    cols.extend(new);
+    created
+}
+
+/// True right after an up reversal whose O column before it had `tail` or more boxes.
+fn tail_reversal(cols: &Cols, created: bool, tail: i64) -> bool {
+    let n = cols.len();
+    created && cols[n - 1].0 && n >= 2 && cols[n - 2].2 - cols[n - 2].1 + 1 >= tail
+}
+
+/// Every day a Long Tail Down buy signal prints, whether or not a position is open.
+pub(crate) fn tail_buys(x: &Ctx, from: usize, to: usize, rev: i64, tail: i64) -> Vec<usize> {
+    let mut cols: Cols = vec![(true, level(x.c[from]), level(x.c[from]))];
+    (from + 1..=to).filter(|&i| { let created = step(&mut cols, level(x.h[i]), level_low(x.l[i]), rev); tail_reversal(&cols, created, tail) }).collect()
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let rev = p.get("rev").copied().unwrap_or(3.).round().max(1.) as i64;
@@ -37,16 +62,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for i in from + 1..=to {
         let (hb, lb) = (level(x.h[i]), level_low(x.l[i]));
         let n0 = cols.len();
-        let (old_lo, mut created) = (cols[n0 - 1].1, false);
-        let cur = &mut cols[n0 - 1];
-        if cur.0 {
-            if hb > cur.2 { cur.2 = hb; } else if lb <= cur.2 - rev { let c = (false, lb, cur.2 - 1); cols.push(c); created = true; }
-        } else if lb < cur.1 { cur.1 = lb; } else if hb >= cur.1 + rev { let c = (true, cur.1 + 1, hb); cols.push(c); created = true; }
+        let old_lo = cols[n0 - 1].1;
+        let created = step(&mut cols, level(x.h[i]), level(x.l[i]), rev);
         let n = cols.len();
         let cur = cols[n - 1];
         if pos.is_none() {
             // the first reversal up after an O column of `tail` or more boxes: the entry is the lower edge of the third box (the 3-box reversal price)
-            if created && cur.0 && n >= 2 && cols[n - 2].2 - cols[n - 2].1 + 1 >= tail {
+            if tail_reversal(&cols, created, tail) {
                 let line = price_of(cols[n - 2].1 + rev);
                 pos = Some((i, x.o[i].max(line)));
             }
@@ -81,6 +103,7 @@ mod tests {
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1, "{:?}", t.iter().map(|t| (t.legs[0].i, t.exit_i, t.legs[0].px, t.exit_px)).collect::<Vec<_>>());
         assert_eq!(t[0].legs[0].i, 4);
+        assert_eq!(tail_buys(&x, 0, r.len() - 1, 3, 20), [4]);
         assert!((t[0].legs[0].px - 62.0).abs() < 1e-9 && (t[0].exit_px - 58.0).abs() < 1e-9 && t[0].exit_i == 8);
         // a 10-box fall is not a tail
         let r2 = rows(&[(80.5, 80.2), (70.5, 70.2), (70.0, 69.5), (73.5, 70.5), (77.5, 73.5)]);

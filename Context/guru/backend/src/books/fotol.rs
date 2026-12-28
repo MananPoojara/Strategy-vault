@@ -82,19 +82,22 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "fotol_covered_call" {
+        return Some(vec![ParamDef { key: "signal", label: "0 = always written (default); 1 = written only after a swing-chart sell signal, bought back on the buy signal (Rivalland pp.192-193). The strike stays this card's own (most time premium); Rivalland p.192 writes it somewhat above the market (525 -> 550)", def: 0., min: 0., max: 1., step: 1. }]);
+    }
     family_of(id).map(|_| Vec::new())
 }
 
 pub fn is_rule(id: &str) -> bool { family_of(id).is_some() }
 
 /// Option positions of a fotol rule (None = not a fotol rule; Err = no chain for this instrument).
-pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Result<Vec<opt::Pos>, String>> {
+pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<opt::Pos>, String>> {
     if !is_rule(id) { return None; }
     let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
     let mut w = opt::Window::new(chain, x, 16);
     Some(Ok(match id {
         "fotol_bb_breakout" => bb_breakout(&mut w, x, from, to),
-        "fotol_covered_call" => covered_call(&mut w, x, from, to),
+        "fotol_covered_call" => covered_call(&mut w, x, from, to, p.get("signal").is_some_and(|v| *v >= 0.5)),
         "fotol_adjusted_cc" => adjusted_cc(&mut w, chain, x, from, to),
         "fotol_monthend_call" => monthend_call(&mut w, x, from, to),
         "fotol_calendar_spread" => calendar_spread(&mut w, x, from, to),
@@ -182,14 +185,26 @@ fn bb_breakout(w: &mut opt::Window, x: &Ctx, from: usize, to: usize) -> Vec<opt:
     out
 }
 
-fn covered_call(w: &mut opt::Window, x: &Ctx, from: usize, to: usize) -> Vec<opt::Pos> {
+/// `signal`: write only while the swing chart is in a sell, buy back on its buy signal, hold the underlying alone in between.
+fn covered_call(w: &mut opt::Window, x: &Ctx, from: usize, to: usize, signal: bool) -> Vec<opt::Pos> {
+    let trend = if signal && from < to { crate::books::rvsw::trend(x, from, to) } else { Vec::new() };
+    let at = |k: usize| trend.get(k - from).copied().unwrap_or(0.0);
     let mut out = Vec::new();
     let mut i = from;
     while i <= to {
+        if signal && at(i) >= 0.0 {
+            let j = (i + 1..=to).find(|&k| at(k) < 0.0).unwrap_or(to);
+            if j == i { break; }
+            out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl: (i..=j).map(|k| x.c[k] - x.c[i]).collect(), open: at(j) >= 0.0, traded: [x.c[i], x.c[j]],
+                reason: format!("long the underlying at {:.2} on {}, no call while there is no sell signal", x.c[i], x.r[i].date) });
+            if at(j) >= 0.0 { break; }
+            i = j;
+        }
         let day = w.at(i);
         let Some((c, px0)) = front(day, x, opt::ymd(&x.r[i].date)).and_then(|e| most_time_premium(day, e, x.c[i])) else { i += 1; continue };
         let last = opt::last_day(x, c.expiry);
-        let (j, mut pnl, why, open, marks) = opt::follow(w, x, c, -1.0, i, px0, to, &mut |k| (Some(k) == last).then(|| (Exit::Close, "expiration day: bought back at the close".to_string())));
+        let (j, mut pnl, why, open, marks) = opt::follow(w, x, c, -1.0, i, px0, to, &mut |k| if signal && at(k) > 0.0 { Some((Exit::Close, "buy signal: call bought back at the close".to_string())) }
+            else { (Some(k) == last).then(|| (Exit::Close, "expiration day: bought back at the close".to_string())) });
         let [a, b] = opt::traded(&[(px0, -1.0, &pnl)]);
         for (k, v) in pnl.iter_mut().enumerate() { *v += x.c[i + k] - x.c[i]; }
         out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded: [a + x.c[i], b + x.c[j]],

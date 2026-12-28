@@ -432,14 +432,15 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
 /// Option rules run on the real monthly-option chain of the underlying (src/options.rs): NSE index options from the
 /// F&O bhavcopy (NIFTY 2001-2026, BANKNIFTY 2005-2026) and SPY/QQQ/IWM options (2008/2011-2025). Each id runs only where
 /// its rule can be priced. Evidence: data-survey/PHASE2-REPORT.md.
-pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
+pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
 pub fn options_tickers(id:&str)->&'static [&'static str] {
     match id {
         "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"gmsmc_put_call"|"sdwcs_put_spread"|"sdwcs_call_spread"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
         "leglien_itm_covered_call"=>&["SPY"], // lane K2: SPY and its calls stand in for the S&P 500 (declared, R4 #340)
         "javivol_skew_trade"=>&["SPY"], // lane K2: SPY and its options stand in for the S&P 500 (declared, R4 #340)
         "optecp_protective_put"=>&["IWM"], // lane K2: the Russell 2000 fund and its puts stand in for the index (declared, R4 #340)
-        "ccl08_weekly_rsi_options"|"mahrs_covered_calls"|"ccl08_quick_scalp"|"fotol_covered_call"|"fotol_monthend_call"
+        "rvsw_long_tail_put"=>&["SPY","QQQ","IWM"], // lane K6 (R4 #1055): no single-stock options held
+        "tywew_naked_put"|"tywew_credit_spread"|"ccl08_weekly_rsi_options"|"mahrs_covered_calls"|"ccl08_quick_scalp"|"fotol_covered_call"|"fotol_monthend_call"
             |"hfm_und"|"hfm_und_long"|"hfm_und_short"|"otvt_diz_short_strangle"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // hfm_und: lane K34, close fills only; otvt_diz: lane K54
         "opedge_atm_straddle"|"ccl08_adx_quiet"=>&["SPY","QQQ","IWM"], // lane K4: the book's futures options are not held; the US ETF chains stand in (declared); ccl08 condor wings are in dollars
         "otvt_sector_options_overpriced"=>&["NIFTYBANK"], // lane I1 (R4 #303 (3)): the sector index with real option prices
@@ -1251,7 +1252,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.book==crate::books::cmtl1::BOOK {let mut p=requirement("index_or_etf",&["index","etf"],"CMT Level I, Kaufman point-and-figure 3-box reversal (daily highs and lows): run on index and ETF closes, India indices as a declared adaptation (R4 #340); the book tests futures 2000-2010 (not reproduced); UNVERIFIED");p.market_adaptation=true;return p;} // lane K3 catalogue-1214 D041907
     if crate::books::cmtl2::CARDS.contains(&def.id) {let mut p=requirement("index_or_etf",&["index","etf"],crate::books::cmtl2::BASIS);p.market_adaptation=true;return p;} // lane K1 R4 #1022
     if def.book==crate::books::cmtl2::BOOK {let mut p=requirement("index_or_etf",&["index","etf"],"CMT Level II rules on a major index (Woodshedder ROC method; R4 #1005: Ned Davis stochastic, breadth thrust, Force Index spike): run on index and ETF closes, India indices as a declared adaptation (R4 #340); UNVERIFIED");p.market_adaptation=true;return p;} // lane K1 catalogue-1214 D041908
-    if def.book==crate::books::tywew::BOOK {return etf("Kraft, Trade Your Way to Wealth, Chapter 8 p.114: the 15-day / 30-day exponential average crossover is described on the QQQQ ETF (and ETFs generally); run on the actual QQQ ETF only; UNVERIFIED");} // lane K2 D058172
+    if def.id=="tywew_ema15_30" {return etf("Kraft, Trade Your Way to Wealth, Chapter 8 p.114: the 15-day / 30-day exponential average crossover is described on the QQQQ ETF (and ETFs generally); run on the actual QQQ ETF only; UNVERIFIED");} // lane K2 D058172
     if def.book==crate::books::itcwb::BOOK {return etf("Index Trading Course Workbook p.119: the DIA Monthly Expiration System trades the DIA ETF (the Dow Jones Industrials ETF) and reads the Dow index close; run on the actual DIA ETF only; UNVERIFIED");} // lane K2 D056918
     if def.book==crate::books::whqcci::BOOK {return index("Whistler, Macro to Micro Volatility Trading, Quad CCI strategy (Appendix A): the book shows hourly charts of EUR/USD and IBM; run on daily bars of actual indices (NSE indices, SPX / NDX / DJI) as a declared adaptation (R4 #340); UNVERIFIED");} // lane K2 D000715
     if def.book==crate::books::mcnyo::BOOK {return index("McMillan NYSE Oscillator (option strategies course slides): a broad-market breadth signal the author prefers to trade with OEX options; run on a US index long or short with the NYSE advance / decline series, a declared adaptation (R4 #340); UNVERIFIED");} // lane K1 Q565
@@ -3767,7 +3768,7 @@ mod tests {
     }
     #[test]
     fn options_p2_admits_option_tickers_only() {
-        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","sdwc"=>"sdwcs","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
+        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","sdwc"=>"sdwcs","tywe"=>"tywew","rvsw"=>"rvsw","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
         for &id in crate::options::RULES {
             let d=def(id,book(id));
             assert!(options_p2(&d)&&reviewed_cash_rule(&d)&&held_reason(id).is_none(),"{id}");
