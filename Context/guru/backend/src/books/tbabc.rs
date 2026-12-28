@@ -243,6 +243,9 @@ impl St {
             let Some((tm, _, j, px)) = best else { break };
             let o = self.ords.remove(j);
             now = tm;
+            let px = if o.entry { let p = crate::intraday::open_entry(x, b, px).0;
+                match o.k { K::Limit => crate::intraday::limit_fill(x, b, o.dir as f64, o.px, p), K::Stop => crate::intraday::stop_fill(x, b, o.dir as f64, o.px, p), _ => Some(p) } } else { Some(px) }; // R4 #988 (a), ADDENDUM 4 (b)
+            let Some(px) = px else { continue };
             self.fill(b, t, o, px, immediate, on_entry);
         }
     }
@@ -267,7 +270,10 @@ impl St {
                 let Some((_, j)) = best else { break };
                 let o = self.ords.remove(j);
                 ev.push(crate::intraday_ep6::Ev { k: code(&o), px: op, up: rising(&o) });
-                self.fill(b, t, o, op, immediate, on_entry);
+                let px = if o.entry { let p = crate::intraday::open_entry(x, b, op).0;
+                    match o.k { K::Limit => crate::intraday::limit_fill(x, b, o.dir as f64, o.px, p), K::Stop => crate::intraday::stop_fill(x, b, o.dir as f64, o.px, p), _ => Some(p) } } else { Some(op) };
+                let Some(px) = px else { continue };
+                self.fill(b, t, o, px, immediate, on_entry);
             }
             return ev;
         }

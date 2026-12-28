@@ -613,6 +613,7 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
     for i in from.max(1)..=to {
         let (o, h, l, c) = (x.o[i], x.h[i], x.l[i], x.c[i]);
         let open_pos = |dir: f64, px: f64| {
+            let px = crate::intraday::open_entry(x, i, px).0; // R4 #988 (a): stop and target from the price really paid
             let rs = cfg.stop_rng * (x.h[i - 1] - x.l[i - 1]);
             // lane F1D: "$1,500 or 50 percent of the previous day's range" (p.61) = the nearer of the two when both are set
             let st = if dir < 0.0 && cfg.stop_s.is_finite() { cfg.stop_s } else { cfg.stop };
@@ -639,7 +640,12 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
         let mut used = [false, false]; // one fill per direction per bar
         for (k, e, dir) in [(0usize, le, 1.0), (1, se, -1.0)] {
             let at_open = match e { Some(Ent::Open) => true, Some(Ent::Stop(lv)) => dir * (o - lv) >= 0.0 || crate::intraday::same_px(o, lv), Some(Ent::Limit(lv)) => dir * (o - lv) <= 0.0 || crate::intraday::same_px(o, lv), Some(Ent::Close) | None => false };
-            if at_open { used[k] = true; enter(&mut pos, &mut out, dir, o); }
+            if at_open {
+                used[k] = true;
+                // R4 #1096 (A): a stop passed at the stale open never fills short of its level
+                let px = match e { Some(Ent::Stop(lv)) => crate::intraday::stop_fill(x, i, dir, lv, crate::intraday::open_entry(x, i, o).0), _ => Some(o) };
+                if let Some(px) = px { enter(&mut pos, &mut out, dir, px); }
+            }
         }
         // 3. intrabar path O -> nearer extreme -> other extreme -> C (TradeStation default); EP6: an order-dependent day
         // of an EP6 id is walked on the real 1-minute path instead (intraday_ep6::resolve)
@@ -761,7 +767,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if wd(i) != 1 { continue; }
                 let Some(b) = mm.day(&x.r[i].date) else { continue };
                 let st = |_: usize, px: f64| (sd.is_finite() && cfg.day0).then(|| Level { up: false, px: px - sd });
-                let Some((_, px, xs, a, xa)) = stop_entry_day_at(&b, 0, &[Level { up: true, px: o[i] + m * (h[i - 1] - l[i - 1]) }], &st) else { continue };
+                let lv = [Level { up: true, px: o[i] + m * (h[i - 1] - l[i - 1]) }];
+                let at = crate::intraday::late_bar(i); // R4 #1077 (2)
+                let Some((_, px, xs, a, xa)) = stop_entry_day_at(crate::intraday::from_entry(&b, at), 0, &lv, &st) else { continue };
                 out.push(filled(&x.r[i].ticker, day_trade(1.0, i, px, i, xs.unwrap_or(c[i]), if xs.is_some() { "stop" } else { "time exit on the close" }, "stop", false), a, xa));
             }
             out

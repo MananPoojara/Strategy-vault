@@ -91,7 +91,11 @@ pub fn run_ts_pp_ep6(x: &Ctx, from: usize, to: usize, ep6: bool, mut f: impl FnM
             loop {
                 let hit = (0..pending.len()).find(|&k| { let od = pending[k]; !s.done[k] && s.valid(&od) && match od.p {
                     P::Stop(v) => if rising(od.a) { op >= v } else { op <= v }, P::Lim(v) => if rising(od.a) { op <= v } else { op >= v }, P::Mkt | P::FillStop(_) => false } });
-                match hit { Some(k) => { let od = pending[k]; s.exec(od, k, i, op, kind(&od)); } None => break }
+                // R4 #1096 (A): a stop or limit entry passed at the stale open never fills worse than its level (next touch, else none)
+                match hit { Some(k) => { let od = pending[k]; let d = if od.a == A::Buy { 1.0 } else { -1.0 };
+                    let px = if matches!(od.a, A::Buy | A::Sell) { let p = crate::intraday::open_entry(x, i, op).0;
+                        match od.p { P::Stop(v) => crate::intraday::stop_fill(x, i, d, v, p), P::Lim(v) => crate::intraday::limit_fill(x, i, d, v, p), _ => Some(p) } } else { Some(op) };
+                    match px { Some(px) => s.exec(od, k, i, px, kind(&od)), None => s.done[k] = true } } None => break }
             }
             drain(&mut s, &mut out, crate::intraday_ep6::Day::Plain);
             // the bar's path open -> nearer extreme (tie: the low) -> other extreme -> close, as segments; EP6: an

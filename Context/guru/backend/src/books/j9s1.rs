@@ -70,7 +70,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if !sig { continue; }
         let (ed, ea, _, _) = bars[k + 1];
         if ed < from || ed > to || (ed, ea) <= busy { continue; }
-        let px = mins[ed].as_ref().unwrap()[ea].o;
+        let m0 = mins[ed].as_ref().unwrap();
+        let (px, at) = crate::intraday::open_entry(x, ed, m0[ea].o); // R4 #988 (a): entry, levels and walk from the late open
+        let ea = at.and_then(|a| m0.iter().position(|b| b.m >= a)).unwrap_or(ea);
         let (st, tg) = (px * (1.0 - dir * stp), px * (1.0 + dir * tgt));
         let mut res: Option<(usize, usize, f64, &'static str)> = None;
         'w: for d in ed..=to {

@@ -1,7 +1,7 @@
 //! Stephen A. Pierce, "Rapid Fire Swing Trading: A Simple But Powerful Overlooked Method" (2001-2002).
 //! Source copy: Books/Stephen A. Pierce/Pierce, Stephen A - Rapid Fire Swing Trading.pdf (PDF page = printed page).
 //! README and oracle: library/sprfs/.
-use crate::books::rcmm::{path_entry, ts_path};
+use crate::books::rcmm::{gap_stop, path_entry, ts_path};
 use crate::connors::{hv, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "sprfs";
@@ -102,6 +102,10 @@ struct E { dir: f64, fill: f64, stopped: Option<f64> }
 fn entry_bar(x: &Ctx, i: usize, up: f64, dn: f64) -> E {
     let pts = ts_path(x, i);
     let Some((dir, fill, seg)) = path_entry(&pts, up, dn) else { return E { dir: 0.0, fill: f64::NAN, stopped: None } };
+    let fill = if pts[0] >= up || pts[0] <= dn {
+        let Some(f) = gap_stop(x, i, dir, if dir > 0.0 { up } else { dn }, fill) else { return E { dir: 0.0, fill: f64::NAN, stopped: None } };
+        f
+    } else { fill };
     let stop = if dir > 0.0 { dn } else { up };
     let after = pts[seg + 1..].iter().copied().fold(dir * f64::INFINITY, |m, v| if dir > 0.0 { m.min(v) } else { m.max(v) });
     E { dir, fill, stopped: (dir * (after - stop) <= 0.0).then_some(stop) }
@@ -114,8 +118,8 @@ fn entry_walk(x: &Ctx, i: usize, up: f64, dn: f64, s: &mut E, segs: &[crate::int
     let mut ev = vec![];
     if segs.is_empty() {
         let o = x.o[i];
-        if s.dir == 0.0 && o >= up { *s = E { dir: 1.0, fill: o, stopped: None }; ev.push(Ev { k: 0, px: o, up: true }); }
-        else if s.dir == 0.0 && o <= dn { *s = E { dir: -1.0, fill: o, stopped: None }; ev.push(Ev { k: 1, px: o, up: false }); }
+        if s.dir == 0.0 && o >= up { if let Some(f) = gap_stop(x, i, 1.0, up, o) { *s = E { dir: 1.0, fill: f, stopped: None }; ev.push(Ev { k: 0, px: o, up: true }); } }
+        else if s.dir == 0.0 && o <= dn { if let Some(f) = gap_stop(x, i, -1.0, dn, o) { *s = E { dir: -1.0, fill: f, stopped: None }; ev.push(Ev { k: 1, px: o, up: false }); } }
         return ev;
     }
     for g in segs {

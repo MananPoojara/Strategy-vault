@@ -530,7 +530,14 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                     if let Kind::Stop { px, .. } = ord.kind {
                         let fill = if ord.dir > 0.0 { (h[i] >= px).then(|| o[i].max(px)) } else { (l[i] <= px).then(|| o[i].min(px)) };
                         match fill {
-                            Some(f) => pos = Some(Pos { lvl: if f == o[i] { f64::NAN } else { px }, ..Pos::new(ord.dir, i, f, ord.stop, f == o[i], "stop") }),
+                            Some(f) => {
+                                let gap = f == o[i];
+                                let f = if gap { crate::intraday::stop_fill(x, i, ord.dir, px, crate::intraday::open_entry(x, i, f).0) } else { Some(f) }; // R4 #988 (a), #1096 (A)
+                                match f {
+                                    Some(f) => pos = Some(Pos { lvl: if gap { f64::NAN } else { px }, ..Pos::new(ord.dir, i, f, ord.stop, gap, "stop") }),
+                                    None => pend = Some((ord, until)),
+                                }
+                            }
                             None => pend = Some((ord, until)),
                         }
                     }
@@ -538,7 +545,8 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
             }
             if pos.is_none() {
                 if let Some((dir, px, stop, at_open)) = r.touch.and_then(|t| t(i)) {
-                    pos = Some(Pos { lvl: if at_open { f64::NAN } else { px }, ..Pos::new(dir, i, px, stop, at_open, "stop") });
+                    let fpx = if at_open { crate::intraday::open_entry(x, i, px).0 } else { px };
+                    pos = Some(Pos { lvl: if at_open { f64::NAN } else { px }, ..Pos::new(dir, i, fpx, stop, at_open, "stop") });
                     pend = None;
                 }
             }
@@ -581,11 +589,12 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                     let rk = if entry_bar { if s.is_finite() { (f - s).abs() } else { 0.0 } } else { risk0 };
                     if has_half { None } else if mm.half_r && rk > 0.0 { Some(f + d * rk) } else if mm.half_pct > 0.0 { Some(f * (1.0 + d * mm.half_pct / 100.0)) } else { None }
                 };
-                let o_i = o[i];
+                let (o_i, h_i, l_i) = crate::intraday::entry_bar(x, i); // R4 #1096: the bar from a late entry on
                 let walk = |z: &mut Ab, g: &[crate::intraday_ep6::Seg]| ats_walk(o_i, d, entry_bar, lv, s, &tgf, z, g);
-                let mut z = Ab { filled: (!entry_bar).then_some(p.px), ..Ab::default() };
+                let paid = !lv.is_finite() && crate::intraday::late_bar(i).is_some(); // a late open fill keeps the price really paid (SPX only)
+                let mut z = Ab { filled: (!entry_bar || paid).then_some(p.px), ..Ab::default() };
                 let day = crate::intraday_ep6::resolve_conv(x, i, true, &mut z, |_| {},
-                    |q, hf| { let mut e = walk(q, &[]); e.extend(walk(q, &crate::intraday_ep6::bar_segs(o[i], h[i], l[i], c[i], hf))); e }, &walk);
+                    |q, hf| { let mut e = walk(q, &[]); e.extend(walk(q, &crate::intraday_ep6::bar_segs(o_i, h_i, l_i, c[i], hf))); e }, &walk);
                 p.od = if entry_bar { day } else { p.od.worst(day) };
                 if matches!(day, crate::intraday_ep6::Day::Minutes | crate::intraday_ep6::Day::Ambiguous) { minute = Some(z); }
             }
@@ -976,9 +985,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         continue;
                     }
                     if let Some((lvl, stop, k)) = setup(i, d) {
-                        if if d > 0.0 { h[i] >= lvl } else { l[i] <= lvl } {
-                            let gap = i > k && if d > 0.0 { o[i] > lvl } else { o[i] < lvl };
-                            return Some((d, if gap { o[i] } else { lvl }, stop, gap));
+                        let (eo, eh, el) = crate::intraday::entry_bar(x, i); // R4 #1096
+                        if if d > 0.0 { eh >= lvl } else { el <= lvl } {
+                            let gap = i > k && if d > 0.0 { eo > lvl } else { eo < lvl };
+                            return Some((d, if gap { eo } else { lvl }, stop, gap));
                         }
                     }
                 }

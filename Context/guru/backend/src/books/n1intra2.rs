@@ -109,15 +109,26 @@ struct P { d: f64, ep: f64, tag: u8, ei: usize, kind: &'static str, em: u16 }
 #[derive(Clone, Default)]
 struct St { pos: Option<P>, done: Vec<(P, usize, f64, &'static str)>, live: Vec<Ord>, used: u32, i: usize, n: u32, a: f64, b: f64,
     /// W3 17 Nov: the minute being walked (start), whether a fill happens at a bar close (that minute included), and each `done` exit's (minute, at close)
-    cm: u16, cl: bool, fm: Vec<(u16, bool)> }
+    cm: u16, cl: bool, fm: Vec<(u16, bool)>,
+    /// R4 #988 (a): on a session's first bar, (stale open, late price, late minute)
+    late: Option<(f64, f64, u16)> }
 impl St {
     fn dir(&self) -> f64 { self.pos.map_or(0.0, |p| p.d) }
     /// Entry: ignored in the held direction; an opposite position is closed at the same price ("reverse").
     fn enter(&mut self, d: f64, px: f64, tag: u8, kind: &'static str) {
         if self.dir() == d { return; }
+        let px = match self.late { Some((s, p, m)) if self.cm < m && crate::intraday::same_px(px, s) => { self.cm = m; p } _ => px };
         if let Some(p) = self.pos.take() { self.done.push((p, self.i, px, "reverse")); self.fm.push((self.cm, self.cl)); }
         self.pos = Some(P { d, ep: px, tag, ei: self.i, kind, em: self.cm });
         self.n += 1;
+    }
+    /// R4 #1096 (A): an entry order (`tags`) the stale open is through and the late price is not keeps resting: walk from
+    /// the late minute (returned; 0 = the whole bar) with no price moved.
+    fn rest(&mut self, tags: &[u8]) -> u16 {
+        let Some((s, p, m)) = self.late else { return 0 };
+        if !self.live.iter().any(|o| tags.contains(&o.tag) && if o.up { s >= o.lv && p < o.lv } else { s <= o.lv && p > o.lv }) { return 0; }
+        self.late = None;
+        m
     }
     fn exit(&mut self, px: f64, why: &'static str) { if let Some(p) = self.pos.take() { self.done.push((p, self.i, px, why)); self.fm.push((self.cm, self.cl)); } }
     fn flush(&mut self, out: &mut Vec<Trade>) { self.fm.clear(); for (p, xi, xp, why) in self.done.drain(..) { out.push(day_trade(p.d, p.ei, p.ep, xi, xp, why, p.kind, false)); } }
@@ -129,7 +140,9 @@ impl St {
             out.push(t);
         }
     }
-    fn walk(&mut self, q: &Bar1, orders: &dyn Fn(&St) -> Vec<Ord>, fill: &dyn Fn(&mut St, u8, f64)) { self.cm = q.m; let adv = self.dir() < 0.0; minute(q, self, orders, fill, adv); }
+    fn walk(&mut self, q: &Bar1, orders: &dyn Fn(&St) -> Vec<Ord>, fill: &dyn Fn(&mut St, u8, f64)) {
+        if self.late.is_some_and(|l| q.m < l.2) && self.pos.is_some_and(|p| Some(p.em) == self.late.map(|l| l.2)) { return; } // nothing fills before a late entry
+        self.cm = q.m; let adv = self.dir() < 0.0; minute(q, self, orders, fill, adv); }
     fn finish(mut self, out: &mut Vec<Trade>, i: usize, px: f64) {
         self.flush(out);
         if let Some(p) = self.pos.take() { out.push(day_trade(p.d, p.ei, p.ep, i, px, "open", p.kind, true)); }
@@ -158,7 +171,9 @@ fn fib(x: &Ctx, from: usize, to: usize, f1: f64, f2: f64) -> Vec<Trade> {
         for (k, z) in b.iter().enumerate() {
             st.live = std::mem::take(&mut next);
             st.used = 0;
-            for q in &m[z.a..z.b] { st.walk(q, &orders, &fill); }
+            st.late = (k == 0).then(|| crate::intraday::open_entry(x, i, x.o[i])).and_then(|(p, m)| m.map(|m| (x.o[i], p, m)));
+            let rest = st.rest(&[1, 2, 3, 4]);
+            for q in m[z.a..z.b].iter().filter(|q| q.m >= rest) { st.walk(q, &orders, &fill); }
             if k + 1 == b.len() { st.exit(z.c, "end of day"); break; }
             if sw && z.e > open && z.e < open + 210 && st.pos.is_none() {
                 if z.c < r1 { next.push(ord(true, r1, 1)); }
@@ -172,7 +187,8 @@ fn fib(x: &Ctx, from: usize, to: usize, f1: f64, f2: f64) -> Vec<Trade> {
                     3 => vec![ord(false, pv, 12)], _ => vec![ord(true, pv, 12)] });
             }
         }
-        st.flush(&mut out);
+        // R4 #988: registered minutes keep a later level equal to the late open; SPX only (accounting reads them on any series)
+        if x.r[0].ticker == "SPX" { st.flush_fm(x, &mut out) } else { st.flush(&mut out) }
     }
     out
 }
@@ -247,7 +263,9 @@ fn rlevels(x: &Ctx, from: usize, to: usize, rev: f64, rmin: f64, f1: f64, f2: f6
         st.i = z.i;
         st.live = std::mem::take(&mut next);
         st.used = 0;
-        for q in &z.m { st.walk(q, &orders, &fill); }
+        st.late = z.first.then(|| crate::intraday::open_entry(x, z.i, x.o[z.i])).and_then(|(p, m)| m.map(|m| (x.o[z.i], p, m)));
+        let rest = st.rest(&[1, 2]);
+        for q in z.m.iter().filter(|q| q.m >= rest) { st.walk(q, &orders, &fill); }
         if let Some(d) = st.done.last() { last_entry = Some(d.0.ei); }
         st.flush(&mut out);
         if k > 0 && z.first {

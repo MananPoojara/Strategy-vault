@@ -162,7 +162,9 @@ fn gap(x: &Ctx, from: usize, to: usize, kind: i8, dir: f64, trail: f64, after: u
         let best = if dir > 0. { px.max(x.c[t]) } else { px.min(x.c[t]) };
         cur = Some((tr, best));
     }
+    let open_at = eat.filter(|_| cur.is_some());
     mark_open(&mut out, cur.map(|c| c.0), x, to);
+    if let (Some(a), Some(t)) = (open_at, out.last()) { crate::intraday::note_fill(&x.r[t.legs[0].i].ticker, t, (a.0, 0, false)); } // R4 #1087
     out
 }
 
