@@ -17,9 +17,9 @@ const FOUR_ID: &str = "gmsmc_four_weeks";
 const MID_NOTE: &str = "[Declared adaptation (R4 #340/#380) + 4 counted unstated choices (#339/#400), R4 #1021] Printed (pdf p.265): 'To get this point, add the extreme low of any move to the extreme high of that move and divide by 2. When a stock advances or declines to this half-way point, you should sell or buy with a stop loss order of 1,2, or 3 points'; 'the next point above the half-way point is the 5/8 point'. Choices: (1) the move is the range of the 252 sessions before the day; (2) stop 2 percent of the half-way price (1 point on a stock near $50); (3) target at the 5/8 point for a buy, the 3/8 point for a sale; (4) the weekly trend line the book says to watch is not checked. One position, no costs, no tested result printed.";
 const FOUR_NOTE: &str = "[Declared adaptation (R4 #340) + 3 counted unstated choices (#339/#400), R4 #1021] Printed (pdf p.286): 'As a general rule, when any stock closes higher the 4th consecutive week, it will go higher.' Choices: (1) sold at the next open after the first week that closes lower; (2) no stop; (3) run on the price series we hold. Bought at the open after the fourth higher weekly close. No costs, no tested result printed.";
 
-const JAN_NOTE: &str = "[Declared adaptation (R4 #340) + 4 counted unstated choices (#339/#400), R4 #1017] Printed (pdf p.222 and p.286): 'Watch these periods each year and note the high and low prices made. Until these high prices are crossed or low prices broken, consider the trend up or down.' Periods: January 2nd to 7th and 15th to 21st. Long when the high is crossed, short when the low is broken, always one unit, no costs. The book shows U.S. Steel 1930 and prints no tested result. Choices: (1) both periods give one pair of levels, in force after 21 January (setting 1: each period sets its own pair when it ends); (2) crossed means any trade beyond the level, no margin, filled at the level or at the open beyond it; (3) the old levels stay in force until the new ones are complete, and the position is carried over the year end; (4) with no position, a day that touches both levels is skipped, its order unknown.";
-const WHEEL_NOTE: &str = "[Declared adaptation (R4 #340) + 3 counted unstated choices (#339/#400), R4 #1017] Printed (pdf p.461-463, dated 1941): sell a put good 30 days below the market until the stock is delivered, then sell calls good 30 days until it is called away, then puts again. SPY and its real listed options stand in for U.S. Steel. Choices: (1) put strike: the highest listed strike at or below 94 % of the close (the book says 2-3 to as much as 10-15 points under; its examples are about 6 %); (2) call strike: the lowest listed strike at or above 105 % of the close (its examples are about 4-6 % over); (3) the first listed expiry at least 25 days ahead stands for '30 days'. Assignment only at expiry, on the close. No costs, no dividends, no interest on the cash. No tested result is printed.";
-const HALF_NOTE: &str = "[Declared adaptation (R4 #340) + 3 counted unstated choices (#339/#400), R4 #1017] Printed (pdf p.24): 50 % of the highest price ever sold; 'when once these points are exceeded, you should reverse the position'. Long when the price crosses that level upwards, short when it breaks it downwards, no costs. Signals are very rare. Choices: (1) no margin, filled at the level or at the open beyond it; (2) 'highest ever' counts from the first bar we hold, which is later than the true history of most series; (3) no stop besides the opposite signal. The book's second 50 % point (between extreme low and extreme high) is not coded. No tested result is printed.";
+const JAN_NOTE: &str = "[Trend reading; declared adaptation (R4 #340) + 4 counted unstated choices (#339/#400), R4 #1017] Printed (pdf p.222 and p.286): 'Watch these periods each year and note the high and low prices made. Until these high prices are crossed or low prices broken, consider the trend up or down.' Periods: January 2nd to 7th and 15th to 21st. Long when the high is crossed, short when the low is broken, always one unit, no costs. The book shows U.S. Steel 1930 and prints no tested result. Choices: (1) the two periods are used one after the other, each pair in force once its period has ended (option each = 0: one pair from both, after 21 January); (2) crossed means any trade beyond the level, no margin, filled at the level or at the open beyond it; (3) the old levels stay in force until the new ones are complete, and the position is carried over the year end; (4) with no position, a day that touches both levels is skipped, its order unknown.";
+const WHEEL_NOTE: &str = "[Declared adaptation (R4 #340) + 3 counted unstated choices (#339/#400), R4 #1017] Printed (pdf p.461-463, dated 1941): sell a put good 30 days below the market until the stock is delivered, then sell calls good 30 days until it is called away, then puts again. SPY and its real listed options stand in for U.S. Steel. Choices: (1) put strike: the highest listed strike at or below 94 % of the close (the book says 2-3 to as much as 10-15 points under; its examples are about 6 %); (2) call strike: the lowest listed strike at or above 106 % of the close (example 67 at 63); (3) the monthly expiry nearest 30 days stands for '30 days'. Assignment only at expiry, on the close. Option short = 1 is the mirrored side of p.462 (calls until delivered short, then puts). No dividends, no interest on the cash. No tested result is printed.";
+const HALF_NOTE: &str = "[Declared adaptation (R4 #340) + 2 counted unstated choices (#339/#400), R4 #1017] Printed (pdf p.24): 50 % of the highest price ever sold; 'when once these points are exceeded, you should reverse the position'. Long when the close crosses that level upwards, short when it crosses downwards, filled at that close, no costs. Choices: (1) the highest price is the highest in the data we hold up to the previous bar, later than the true history of most series: prices before our data start are not known; (2) crossing means by the close. Option point = 1: the second printed level, half-way between the extreme low and the extreme high. Signals are very rare: the independent reference gives 6 trades on SPY and 12 on NIFTY 50. Book example (p.24): Celanese high 58 in 1951, 50 % is 29; it broke 29 in April 1953, never sold 2 points higher and declined to 16 in 1954. No tested result is printed.";
 
 const ON_NOTE: &str = "[Declared adaptation (R4 #340/#364, #380) + 4 counted unstated readings (#339/#400)] Printed (Chapter 3, pp.72-75 = printed pp.69-72, 'purely mechanical ... you use no judgement but simply follow rules and reverse your position when the Overnight Chart indicates it'): the Overnight Chart is taken from the daily high and low chart; 'as long as a stock makes higher bottoms each day, you move the Overnight Chart up, but the first day it makes 1/4 point or more under a previous day's bottom you move the Overnight Chart down to this level, but always recording the highest top reached before the Overnight Chart turns. Then as long as the Overnight Chart makes lower bottoms, you continue to move it down. Should it make a higher bottom and a lower top the same day, you would move it up to the top of that day because the Overnight Chart is based on bottoms'; a wide day is taken high first, then low. Rule 4/7: when the chart reverses, reverse the position and go with the trend. Coded: always in the market, short when the chart turns down, long when it turns up. The printed record of the highest top reached before the chart turns, and the 'higher bottom and lower top the same day: move it up to the top of that day' step, only fix the chart\'s drawn level and are NOT coded: the position follows the turn of direction alone, so no trade depends on them. Unstated: (1) the 1/4 point of a 1915 stock around $50 is a fixed price amount, scaled to a percentage of the chart bottom (0.5 percent, 0.25 / 50), option p.pct; (2) fills: the short at the break level (1/4 point under the previous bottom, the day's open if it gaps below), the long at the next open because a higher bottom is only known when the day is complete; (3) in a down chart the first day with a higher bottom than the previous chart bottom turns it up, whatever its top; a day inside the 1/4 point band changes nothing; (4) no position until the first turn of the chart, which starts up on the first bar of the run. Not coded: the stop orders of 1 or 3 points, buying or selling on double and triple tops or bottoms, the Resistance Levels (half-way points), doubling up and pyramiding (Rules 1-9) and the capital rule: they need discretion about which bottoms count or sizing the unit method does not give. The printed U.S. Steel record 1915-1930 (pp.76-115) is a discretionary use of those rules and is not reproduced; no printed figure is compared. One unit, no costs.";
 
@@ -65,9 +65,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if id == ON_ID { return Some(vec![p("pct", "Break distance, percent of the chart bottom (printed 1/4 point on a stock near $50 = 0.5)", 0.5, 0.05, 5., 0.05), p("swing", "0 = reverse on every turn of the chart; 1 = only when the previous swing top or bottom is broken (p.74, Rules 4 and 6)", 0., 0., 1., 1.), p("margin", "Swing version: break of the old top or bottom, points on a $50 stock (printed 1 or 3)", 1., 1., 3., 2.)]); }
     if id == MID_ID || id == FOUR_ID { return Some(vec![]); }
-    if id == JAN_ID { return Some(vec![p("each", "0 = one pair of levels from both periods (from 22 Jan); 1 = each period sets its own", 0., 0., 1., 1.)]); }
-    if id == WHEEL_ID { return Some(vec![p("put", "Put strike, percent below the close", 6., 0., 25., 1.), p("call", "Call strike, percent above the close", 5., 0., 25., 1.)]); }
-    if id == HALF_ID { return Some(vec![]); }
+    if id == JAN_ID { return Some(vec![p("each", "0 = one pair of levels from both periods (from 22 Jan); 1 = each period sets its own", 1., 0., 1., 1.)]); }
+    if id == WHEEL_ID { return Some(vec![p("put", "Put strike, percent below the close", 6., 0., 25., 1.), p("call", "Call strike, percent above the close", 6., 0., 25., 1.), p("short", "1 = the mirrored short side of p.462", 0., 0., 1., 1.)]); }
+    if id == HALF_ID { return Some(vec![p("point", "0 = 50 % of the highest price; 1 = half-way between extreme low and high", 0., 0., 1., 1.)]); }
     if id != ID { return None; }
     Some(vec![p("short", "0 = long only (sell exits); 1 = sell short at the change to red", 0., 0., 1., 1.)])
 }
@@ -205,54 +205,86 @@ fn january(x: &Ctx, from: usize, to: usize, each: bool) -> Vec<Trade> {
     })
 }
 
-/// Half of the highest high of all bars before t (p.24). Flat: only the side the previous close has not reached yet.
-fn half_high(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
-    let mut top = f64::MIN;
-    reverse_at(x, from, to, "crossed half of the highest price", move |t| {
-        let lv = 0.5 * top;
+/// Half of the highest high of all bars before t (p.24), or with `mid` half-way between the extreme low and high before t.
+/// Crossing by the close (R4 #1017), filled at that close. Flat: only a close that crosses the level opens.
+fn half_high(x: &Ctx, from: usize, to: usize, mid: bool) -> Vec<Trade> {
+    let mk = |d: f64, e: usize, t: usize, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: x.c[e], w: 1.0 }], exit_i: t, exit_px: x.c[t], reason: why.into(), entry_kind: "close", signal_i: t, open, exits: vec![] };
+    let (mut top, mut low) = (f64::MIN, f64::MAX);
+    let mut pos: Option<(f64, usize)> = None;
+    let mut out = Vec::new();
+    for t in 0..=to {
+        let lv = if mid { (top + low) / 2. } else { top / 2. };
         top = top.max(x.h[t]);
-        (t > 0).then(|| (lv, lv, x.c[t - 1] < lv, x.c[t - 1] > lv))
-    })
+        low = low.min(x.l[t]);
+        if t == 0 || t < from { continue; }
+        let d = pos.map_or(0., |p| p.0);
+        let buy = x.c[t] > lv && (d < 0. || (d == 0. && x.c[t - 1] <= lv));
+        let sell = x.c[t] < lv && (d > 0. || (d == 0. && x.c[t - 1] >= lv));
+        if !buy && !sell { continue; }
+        if let Some((d, e)) = pos.take() { out.push(mk(d, e, t, "crossed the half level", false)); }
+        pos = Some((if buy { 1. } else { -1. }, t));
+    }
+    if let Some((d, e)) = pos { out.push(mk(d, e, to, "open", true)); }
+    out
 }
 
 /// Puts until the fund is delivered, then calls against it until it is called (p.461-462); one position per option month.
+/// `short` = the mirror on p.462: calls until the fund is delivered short, then puts until it is bought back.
 pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
     use crate::options::{self as opt, Contract};
     if id != WHEEL_ID { return None; }
     let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
-    let (put_pct, call_pct) = (p.get("put").copied().unwrap_or(6.) / 100., p.get("call").copied().unwrap_or(5.) / 100.);
+    let (put_pct, call_pct) = (p.get("put").copied().unwrap_or(6.) / 100., p.get("call").copied().unwrap_or(6.) / 100.);
+    let short = p.get("short").copied().unwrap_or(0.) >= 0.5;
+    let side = if short { -1. } else { 1. };
+    // the fund held over sessions with no option to sell: its own P&L, charged only for a delivery
+    let bare = |s: usize, e: usize, fresh: bool, open: bool| opt::Pos { dir: side, s0: x.c[s], entry_i: s, exit_i: e,
+        pnl: (s..=e).map(|k| side * (x.c[k] - x.c[s])).collect(), open, traded: [if fresh { x.c[s] } else { 0. }, 0.],
+        reason: format!("fund held, no option quoted from {}", x.r[s].date) };
     let mut w = opt::Window::new(chain, x, 8);
     let mut out = Vec::new();
-    let (mut i, mut held) = (from, false);
+    let (mut i, mut held, mut fresh, mut gap) = (from, false, false, None::<usize>);
     while i <= to {
         let today = opt::day_no(opt::ymd(&x.r[i].date));
         let day = w.at(i);
-        let pick = opt::expiries(day).into_iter().find(|&e| opt::day_no(e) - today >= 25).and_then(|e| {
-            let strikes = opt::strikes(day, e, !held);
-            let strike = if held { strikes.into_iter().find(|s| *s >= x.c[i] * (1. + call_pct)) } else { strikes.into_iter().rev().find(|s| *s <= x.c[i] * (1. - put_pct)) };
-            strike.map(|strike| Contract { expiry: e, put: !held, strike })
+        let is_put = held == short;
+        let pick = opt::expiries(day).into_iter().filter(|&e| opt::day_no(e) > today).min_by_key(|&e| (opt::day_no(e) - today - 30).abs()).and_then(|e| {
+            let strikes = opt::strikes(day, e, is_put);
+            let strike = if is_put { strikes.into_iter().rev().find(|s| *s <= x.c[i] * (1. - put_pct)) } else { strikes.into_iter().find(|s| *s >= x.c[i] * (1. + call_pct)) };
+            strike.map(|strike| Contract { expiry: e, put: is_put, strike })
         });
-        let Some((c, px0)) = pick.and_then(|c| w.quote(i, c).and_then(|q| q.fill_close()).map(|v| (c, v))) else { i += 1; continue };
+        let Some((c, px0)) = pick.and_then(|c| w.quote(i, c).and_then(|q| q.fill_close()).map(|v| (c, v))) else {
+            if held { gap.get_or_insert(i); }
+            i += 1;
+            continue;
+        };
+        if let Some(s) = gap.take() { out.push(bare(s, i, fresh, false)); fresh = false; }
         let (j, mut pnl, why, open, marks) = opt::follow(&mut w, x, c, -1.0, i, px0, to, &mut |_| None);
         let [a, b] = opt::traded(&[(px0, -1.0, &pnl)]);
+        // at expiry on the close: a put takes the fund below the strike, a call at or above it
+        let assigned = !open && if c.put { x.c[j] < c.strike } else { x.c[j] >= c.strike };
+        let next = if held { !assigned } else { assigned };
         let traded = if held {
-            for (k, v) in pnl.iter_mut().enumerate() { *v += x.c[i + k] - x.c[i]; }
-            [a + x.c[i], b + x.c[j]]
+            for (k, v) in pnl.iter_mut().enumerate() { *v += side * (x.c[i + k] - x.c[i]); }
+            // the fund is charged once in and once out, not on every option month
+            [a + if fresh { x.c[i] } else { 0. }, b + if assigned { x.c[j] } else { 0. }]
         } else { [a, b] };
-        let what = if held { "long the fund, sold call" } else { "sold put" };
-        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded,
+        let what = match (held, short) { (false, false) => "sold put", (false, true) => "sold call", (true, false) => "long the fund, sold call", (true, true) => "short the fund, sold put" };
+        out.push(opt::Pos { dir: side, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded,
             reason: format!("{why} · {what} {} exp {} at {px0:.2} on {} (fund {:.2}) · {}", c.strike, c.expiry, x.r[i].date, x.c[i], marks.text()) });
         if open || j == i { break; }
-        held = x.c[j] < c.strike; // put: delivered below the strike; call: kept below it, called away at or above
+        fresh = !held && next;
+        held = next;
         i = j;
     }
+    if let Some(s) = gap { out.push(bare(s, to, fresh, true)); }
     Some(Ok(out))
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if ![ID, ON_ID, JAN_ID, WHEEL_ID, HALF_ID, MID_ID, FOUR_ID].contains(&id) || from >= to || to >= x.r.len() { return None; }
-    if id == JAN_ID { return Some(january(x, from, to, p.get("each").copied().unwrap_or(0.) >= 0.5)); }
-    if id == HALF_ID { return Some(half_high(x, from, to)); }
+    if id == JAN_ID { return Some(january(x, from, to, p.get("each").copied().unwrap_or(1.) >= 0.5)); }
+    if id == HALF_ID { return Some(half_high(x, from, to, p.get("point").copied().unwrap_or(0.) >= 0.5)); }
     if id == WHEEL_ID { return option_positions(id, x, from, to, p).map(|r| crate::options::account(r.unwrap_or_default(), from, to, 0.0).trades); }
     if id == MID_ID { return Some(half_way(x, from, to)); }
     if id == FOUR_ID { return Some(four_weeks(x, from, to)); }
@@ -313,14 +345,14 @@ mod tests {
     fn january_levels_reverse_and_half_high() {
         use crate::Row;
         let b = |date: &str, o: f64, h: f64, l: f64, c: f64| Row { ticker: "T".into(), date: date.into(), open: o, high: h, low: l, close: c, volume: None };
-        // levels 110/90 after 21 Jan; long above 110, reversed below 90
-        let r = vec![b("2000-01-03", 100., 110., 95., 100.), b("2000-01-17", 100., 105., 90., 100.), b("2000-01-24", 100., 111., 99., 108.), b("2000-02-01", 95., 96., 85., 88.)];
+        // second window replaces the first: levels 105/96; long above 105, reversed below 96
+        let r = vec![b("2000-01-03", 100., 110., 95., 100.), b("2000-01-17", 100., 105., 96., 100.), b("2000-01-24", 100., 111., 99., 108.), b("2000-02-01", 95., 96., 85., 88.)];
         let t = run(JAN_ID, &Ctx::new(&r, &r, &[]), 0, 3, &Params::new()).unwrap();
-        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].px)).collect::<Vec<_>>(), vec![(1., 110.), (-1., 90.)]);
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].px)).collect::<Vec<_>>(), vec![(1., 105.), (-1., 95.)]);
         // top 200, half 100: break down on bar 1, cross up on bar 2
         let r = vec![b("2000-01-03", 150., 200., 140., 150.), b("2000-01-04", 120., 121., 99., 99.5), b("2000-01-05", 99., 104., 98., 103.)];
         let t = run(HALF_ID, &Ctx::new(&r, &r, &[]), 0, 2, &Params::new()).unwrap();
-        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].px)).collect::<Vec<_>>(), vec![(-1., 100.), (1., 100.)]);
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].px)).collect::<Vec<_>>(), vec![(-1., 99.5), (1., 103.)]);
     }
     #[test]
     fn four_higher_weeks_buys_and_a_lower_week_sells() {
@@ -330,6 +362,26 @@ mod tests {
             .map(|&(d, c)| Row { ticker: "T".into(), date: d.into(), open: c, high: c, low: c, close: c, volume: None }).collect();
         let t = run(FOUR_ID, &Ctx::new(&r, &r, &[]), 0, 6, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 5, 6));
+    }
+    #[test]
+    fn delivered_fund_is_carried_while_no_call_is_quoted() {
+        use crate::Row;
+        let days = [("2004-01-02", 100.), ("2004-01-05", 90.), ("2004-01-06", 91.), ("2004-01-07", 92.), ("2004-01-08", 100.)];
+        let r: Vec<Row> = days.iter().map(|&(d, c)| Row { ticker: "T".into(), date: d.into(), open: c, high: c, low: c, close: c, volume: None }).collect();
+        // a put on day 0, nothing while the delivered fund falls under the next strike, a call on day 3
+        let lines = [("2004-01-02", "20040105,P,94,1.0,1.2,1.1,10"), ("2004-01-07", "20040108,C,98,1.0,1.2,1.1,10")];
+        let (mut csv, mut idx) = (String::from("Date,Expiry,Type,Strike,Bid,Ask,Last,Volume\n"), String::from("Date,offset,bytes\n"));
+        for (d, l) in lines { let at = csv.len(); csv += &format!("{d},{l}\n"); idx += &format!("{d},{at},{}\n", csv.len() - at); }
+        let dir = std::env::temp_dir().join(format!("gmsmc-fixture-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("T.opt.csv"), csv).unwrap();
+        std::fs::write(dir.join("T.optidx.csv"), idx).unwrap();
+        let chain = crate::options::Chain::load(dir.to_str().unwrap(), "T").unwrap();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.options = Some(&chain);
+        let p = option_positions(WHEEL_ID, &x, 0, 4, &Params::new()).unwrap().unwrap();
+        assert_eq!(p.iter().map(|p| (p.entry_i, p.exit_i)).collect::<Vec<_>>(), vec![(0, 1), (1, 3), (3, 4)]);
+        assert_eq!((p[1].pnl.clone(), p[1].traded), (vec![0., 1., 2.], [90., 0.]));
     }
     #[test]
     fn new_gann_cards_run() {
