@@ -407,6 +407,9 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if def.id=="rwtlc_orb_gap" { // lane K3
         return Some(Issue{status:"needs_data",note:format!("Weissman shows this opening-range day trade on a US share. It has been run on SPY 1-minute bars only; {ticker} would need its own run, tick size and session clock, so no result is published.")});
     }
+    if crate::intraday_ep::BRGAP_SPY.contains(&def.id) { // lane K1 (R4 #1075)
+        return Some(Issue{status:"needs_data",note:format!("This day-trade rule was written for S&P futures. It has been run on SPY minutes only; {ticker} would need its own run, tick size and session clock, so no result is published.")});
+    }
     if crate::intraday_ep::spy_only(def.id) { // lane K53 (decision #229 (1))
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule's 1-point risk and 1/8 entry offset are literal US-dollar amounts for a share price, and it needs real 1-minute bars. It runs on SPY only, an ETF that has never split (decision #229); {ticker} would need an invented conversion, so no result is published.")});
     }
@@ -432,7 +435,7 @@ pub fn options_tickers(id:&str)->&'static [&'static str] {
         "optecp_protective_put"=>&["IWM"], // lane K2: the Russell 2000 fund and its puts stand in for the index (declared, R4 #340)
         "ccl08_weekly_rsi_options"|"mahrs_covered_calls"|"ccl08_quick_scalp"|"fotol_covered_call"|"fotol_monthend_call"
             |"hfm_und"|"hfm_und_long"|"hfm_und_short"|"otvt_diz_short_strangle"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // hfm_und: lane K34, close fills only; otvt_diz: lane K54
-        "opedge_atm_straddle"=>&["SPY","QQQ","IWM"], // lane K4: the book's futures options are not held; the US ETF chains stand in (declared)
+        "opedge_atm_straddle"|"ccl08_adx_quiet"=>&["SPY","QQQ","IWM"], // lane K4: the book's futures options are not held; the US ETF chains stand in (declared); ccl08 condor wings are in dollars
         "otvt_sector_options_overpriced"=>&["NIFTYBANK"], // lane I1 (R4 #303 (3)): the sector index with real option prices
         "fotol_bb_breakout"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // needs the underlying's volume (NSE index files have none): lane IN2 (R4 #340) reads the NIFTY / BANKNIFTY futures volume as a labelled adaptation; lane K29
         "fotol_adjusted_cc"=>&["QQQ"], // $0.20 / $0.40 time-premium amounts on the book's own QQQ options; lane K29
@@ -687,7 +690,7 @@ mod short_course_policy_tests {
             for symbol in ["NIFTY 50","SPX","SPY","QQQ"] {assert!(check(&d,symbol,false).is_none());}
             let mut wrong=d;wrong.book="kftsm";assert!(!reviewed_cash_rule(&wrong));
         }
-        for id in ["kfsc_regression_band"] { // kfsc_stoch admitted by lane R2E (kfsc::ADMISSION_STOCH, R4 #297)
+        for id in [] as [&str;0] { // kfsc_stoch admitted by lane R2E (kfsc::ADMISSION_STOCH, R4 #297)
             let d=crate::books::kfsc::catalogue().into_iter().find(|d|d.id==id).unwrap();
             assert!(!reviewed_cash_rule(&d));assert_eq!(policy(&d).requirement,"source_review_required");
         }
@@ -1932,13 +1935,17 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "ch_bta2_adx_burst"=>"Held: fixed dollar stop on futures. Chande tests this system on a group of futures markets with a $5,000 initial stop per contract (Beyond Technical Analysis, Ch 4); a dollar stop per contract has no equivalent on an index, ETF or stock, and leaving the stop out would not be his test.",
         "ch_bta2_adx30"|"ch_bta2_adx_rising"|"ch_bta2_cbo_trail5"|"ch_bta2_cbo_volexit"|"ch_bta2_cbo_inside"|"ch_bta2_cbo_ref"|"ch_bta2_cbo_20tick"|"ch_bta2_pullback"=>"Held: fixed dollar stop on futures. Chande tests this system on a group of futures markets (currencies, metals, grains, bonds, oil) with a $1,500 initial stop per contract (Beyond Technical Analysis, Ch 5); a dollar stop per contract has no equivalent on an index, ETF or stock, and leaving the stop out would not be his test.",
         // "ch_bta2_bottom_fish_generic": admitted SPX only by lane K58 (decision #202, books::chbta2::ADMISSION_SPX)
+        "ch_bta2_65sma_two_exits"=>"Held: data not held. Chande shows this system on Deutsche mark futures only (Beyond Technical Analysis p.187), with a $5,000 stop per contract; no Deutsche mark series is held and no other market is put in its place.",
+        "ch_bta2_cbo_dmi50"=>"Held: data not held. Chande shows this system on Deutsche mark futures only (Beyond Technical Analysis p.201), with a $1,500 stop per contract; no Deutsche mark series is held and no other market is put in its place.",
         "ch_bta2_vol2x"=>"Held: fixed dollar stop on futures. Chande tests the 2x-range volatility system on Swiss franc futures (1989-95) with a $3,000 initial stop per contract (p.236-239); a dollar stop per contract has no equivalent on an index, ETF or stock.",
         "ch_bta2_long_bomb"=>"Held: futures sizing and dollar stop. The Long Bomb buys a number of contracts set by $10,000 of risk per contract point value, with a $1,500 stop per contract, on 10 futures markets (p.173-177); neither the sizing nor the dollar stop has an equivalent on an index, ETF or stock.",
         // "ch_bta2_bottom_fish": admitted SPX only by lane K58 (decision #202, books::chbta2::ADMISSION_SPX)
         "ch_bta2_bottom_fish_case2"=>"Held: S&P futures points. Chande tests this exit on S&P 500 futures with a $2,000 stop and a $1,000 profit trigger per contract (Beyond Technical Analysis, p.137); the card runs on the S&P 500 futures contract only.",
         "ftm2_rg_corn_seas"=>"Held: corn futures. Ruggiero's dates come from the corn crop year (Futures Magazine Feb 2002 p.52); the card runs on the corn futures contract only.",
+        "ftm2_rg_seasonal_fut"=>"Held: corn futures. Ruggiero's window breakout is dated by the corn crop year (Futures Magazine Feb 2002 p.52); the card runs on the corn futures contract only.",
         "ftm2_rg_tnote_seas"=>"Held: T-note futures. Ruggiero's dates come from US Treasury seasonality (Futures Magazine Feb 2002 p.54); the card runs on the 10-year T-note futures contract only.",
         "atm10_sma30_soy"=>"Held: soybean futures. Davey tests the 30-day average crossover with a $1,000 per contract loss exit on soybean continuous futures (Active Trader, April 2010, p.26-31).",
+        "atm10_soy_extended"=>"Held: soybean futures. Davey tests the extended 30-day average crossover (target, added contract, 20-day exit) on soybean continuous futures (Active Trader, April 2010, p.28-31).",
         "jb624_cot"=>"Held: commodity futures. Bernstein says the COT commercials method works best on markets other than the financials (p.91); the card runs on commodity futures contracts only.",
         "dmst2_noisechannel2"=>"Held: bond futures points. Meyers prints a 0.625 point filter and a 1/32 tick for US Treasury Bond futures (ch. XIII); the card runs on the T-bond contract only.",
         "ptjmt_cvr4"|"ptjmt_cvr4_friday"=>"Held: S&P futures open. Connors CVR IV exits at the next day-session open and was tested on S&P 500 futures (p.17-19); the card runs on the S&P 500 futures contract only.",
@@ -2176,10 +2183,10 @@ mod tests {
             // stkch: the intraday block admits the three first-hour gap cards (intraday_ep::K75, lane K75, 11 Nov 2026).
             // kets, phbt: ADMISSION_I1 admits the Indian applications on NSE F&O data (lane I1, 13 Nov 2026) with their own label.
             // alfrd: the intraday block admits alfrd_onyx_intraday (intraday_ep::IDS, lane Q15, 19 Nov 2026).
-            const SHARED:&[&str]=&["alfrd","pspec","lebsp","mbsot","baboops","kets","phbt","stkch","atm03","as51ts","acbff","chbta2","agtsic","atm04","bab80","bllstr","ccl07","covel","hbqts","hbiab","jcsis","jkbwts","upg18","kftsm","lkqts","mhpst","phbttk","putg","stad","stad2","tcdt","tdnmtt","tdperl","atm00","pbwts","jbeft","fot08","mkits","strmm","mlhpt","rwmts","rwtlc","hcta","radge","scachobs","scarmx","jcmtt"]; // jcmtt: the minute cards come in by the intraday block. pspec: ADMISSION_YEAR admits pspec_second_year with its own label (lane K1, R4 #746.1). scachobs, scarmx: ADMISSION_NSE admits the NSE-breadth twin with its own label (lane C7, R4 #347); radge: ADMISSION_MA220 admits radge_ma220 (lane K74, #277 (2)), the radge_oc_long special line the open-to-close rule; hcta: ADMISSION_GLD admits the April-gold seasonal on GLD (lane K74, #277 (5)), jperson's entry the S&P trades; rwtlc: ADMISSION_SPX admits rwtlc_rsix, SPX only (lane K74, R4 #277), rwmts::ADMISSION the rest; as51ts: Singhal's four minute rules (intraday EP block, lane K70, 8 Nov 2026), the five daily rules by its ADMISSION; mlhpt, rwmts: mlhpt_ma3 and the Weissman ch.5 Nasdaq-100 tables on minute bars (intraday EP block, lane K53, 5 Nov 2026); fot08: fot08_fib_pivots on 5-minute bars (intraday_ep, lane K48, 5 Nov 2026); mkits, strmm: a second entry ADMISSION_RS admits the relative-strength ids fed by EP4 (lane K51, decision #223); stad, stad2, tcdt: books::units::ADMISSION admits their multi-unit ids (lane K43); atm00: atm00_fourplay (lane K44); pbwts: pbwts_super_combo on 5-minute bars (intraday block, lane K44); jbeft: jbeft_oc_osc on 15-minute bars (intraday block, lane K45)
+            const SHARED:&[&str]=&["alfrd","pspec","lebsp","mbsot","baboops","kets","phbt","stkch","atm03","as51ts","acbff","chbta2","agtsic","atm04","bab80","bllstr","ccl07","covel","hbqts","hbiab","jcsis","jkbwts","upg18","kftsm","lkqts","mhpst","phbttk","putg","stad","stad2","tcdt","tdnmtt","tdperl","atm00","pbwts","jbeft","fot08","mkits","strmm","mlhpt","rwmts","rwtlc","hcta","radge","scachobs","scarmx","jcmtt","gfstsb"]; // jcmtt: the minute cards come in by the intraday block. pspec: ADMISSION_YEAR admits pspec_second_year with its own label (lane K1, R4 #746.1). scachobs, scarmx: ADMISSION_NSE admits the NSE-breadth twin with its own label (lane C7, R4 #347); radge: ADMISSION_MA220 admits radge_ma220 (lane K74, #277 (2)), the radge_oc_long special line the open-to-close rule; hcta: ADMISSION_GLD admits the April-gold seasonal on GLD (lane K74, #277 (5)), jperson's entry the S&P trades; rwtlc: ADMISSION_SPX admits rwtlc_rsix, SPX only (lane K74, R4 #277), rwmts::ADMISSION the rest; as51ts: Singhal's four minute rules (intraday EP block, lane K70, 8 Nov 2026), the five daily rules by its ADMISSION; mlhpt, rwmts: mlhpt_ma3 and the Weissman ch.5 Nasdaq-100 tables on minute bars (intraday EP block, lane K53, 5 Nov 2026); fot08: fot08_fib_pivots on 5-minute bars (intraday_ep, lane K48, 5 Nov 2026); mkits, strmm: a second entry ADMISSION_RS admits the relative-strength ids fed by EP4 (lane K51, decision #223); stad, stad2, tcdt: books::units::ADMISSION admits their multi-unit ids (lane K43); atm00: atm00_fourplay (lane K44); pbwts: pbwts_super_combo on 5-minute bars (intraday block, lane K44); jbeft: jbeft_oc_osc on 15-minute bars (intraday block, lane K45)
             // R4 #309 (6): ids admitted by a second, newer entry in a book that already had other routes (lanes R2B/R2E, R4 #297):
             // the newer entry must admit only these ids, and the book's other routes must not admit them.
-            const NEW_IDS:&[&str]=&["sbma_p73_rsi34","sbma_p73_rsi51_short","sbma_p73_200_rsi65","fejmma_barnes_5pct","kfsc_stoch","ch_ntt_qstick_zero","ch_ntt_cmo_zero","ch_ntt_cmo_ma",crate::books::nkms2::CHAIKIN_ID,"gtlypt_rsi12_ma45","gtlypt_obv_ma39" /* R4 #1018: gtlypt::ADMISSION_OSC */];
+            const NEW_IDS:&[&str]=&["sbma_p73_rsi34","sbma_p73_rsi51_short","sbma_p73_200_rsi65","fejmma_barnes_5pct","kfsc_stoch","ch_ntt_qstick_zero","ch_ntt_cmo_zero","ch_ntt_cmo_ma",crate::books::nkms2::CHAIKIN_ID,"gtlypt_rsi12_ma45","gtlypt_obv_ma39" /* R4 #1018: gtlypt::ADMISSION_OSC */,"kfsc_regression_band"];
             let new_entry=admitted.iter().all(|d|NEW_IDS.contains(&d.id));
             for d in all.iter().filter(|d|books.contains(&d.book) && !SHARED.contains(&d.book) && !crate::intraday_ep::m1(d.id) && reviewed_cash_rule(d)!=(a.reviewed)(d)
                 && !(new_entry && NEW_IDS.contains(&d.id) && crate::books::ADMISSIONS.iter().any(|o|!std::ptr::eq(*o,*a) && (o.reviewed)(d))) && !(new_entry && !NEW_IDS.contains(&d.id)) && !(!new_entry && NEW_IDS.contains(&d.id))) {other.push((d.book,d.id));}
@@ -3946,7 +3953,7 @@ mod tests {
             assert_eq!(policy(&def(id,"ccl08")).requirement,if open {"index_etf_or_stock"} else {"index_or_etf"});
             assert_eq!(metadata_json(&def(id,"ccl08")).contains("\"declared_application\":\"Book shows these day trades on US stocks"),dt);
         }
-        for id in ["ccl08_crdt_emini",/* ccl08_weekly_rsi_options, ccl08_quick_scalp: options phase 2 */"ccl08_adx_quiet","ccl08_busted_options"] {
+        for id in ["ccl08_crdt_emini",/* ccl08_weekly_rsi_options, ccl08_quick_scalp: options phase 2 */"ccl08_busted_options"] {
             assert!(!reviewed_cash_rule(&def(id,"ccl08")),"{id}");
         }
     }
@@ -4341,7 +4348,7 @@ mod tests {
             assert!(policy(&st).source_basis.contains("Ehlers"));assert!(!policy(&st).source_basis.contains("Kaufman"));
             assert_eq!(policy(&def(id,"other_book")).requirement,"source_review_required");
         }
-        for (id,book) in [("ehrs_sinetrend_cp110","ehrs"),("ehrs_zerolag","ehrs"),("ehrs_sinewave_cycle","ehrs"),("ehrs_optimum_predictor","ehrs"),("ehrs_adaptive_osc","ehrs"),("ehrs_snr_filter","ehrs"),("ehmd_new_unreviewed","ehmd")] {
+        for (id,book) in [("ehrs_sinetrend_cp110","ehrs"),("ehrs_sinewave_cycle","ehrs"),("ehrs_optimum_predictor","ehrs"),("ehrs_adaptive_osc","ehrs"),("ehrs_snr_filter","ehrs"),("ehmd_new_unreviewed","ehmd")] {
             assert_eq!(policy(&def(id,book)).requirement,"source_review_required");
         }
         assert_eq!(policy(&def("ehmd_mama","other_book")).requirement,"source_review_required");

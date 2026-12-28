@@ -20,7 +20,7 @@ use crate::connors::{sma, true_range, wilder, Claim, Ctx, Leg, ParamDef, Params,
 
 pub const BOOK: &str = "atm00";
 /// Admitted ids (authors/activetrader2/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["atm00_gold_digger", "atm00_bear_claw", "atm00_ma_9_18", "atm00_pullback1", "atm00_moore_season"];
+pub const REVIEWED: &[&str] = &["atm00_lucy", "atm00_gold_digger", "atm00_bear_claw", "atm00_ma_9_18", "atm00_pullback1", "atm00_moore_season"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ shared helpers (used by atm01 / atm02)
@@ -223,9 +223,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Book: S&P 500 futures, Oct 9 1990-Oct 27 1999, 3% of equity risked per trade, $50 costs (TSL p.54). The vault runs SPX (cash index) for the comparison; India: NIFTY 50.",
             cl("474", "55.91%", "$610", "5.00 days", "S&P 500 futures 10/1990-10/1999")),
         def!("atm00_lucy", "Lucy stock picking system (May 2000 TSL)", "Trading System Lab · May 2000", "Long",
-            NotTestable("\"after a retracement of at least 2.5 percent\" names no reference point or lookback for the retracement, and the \"lock in a profit after a move of 0.6 percent\" exit gives no locked level in this column (TSL p.51)"), false,
+            Live, false,
             &["E|\"Enter on the close (long side only) if: 1. Today's low is 0.2 percent lower than yesterday's low and 2. today's close is 0.3 percent higher than yesterday's close, but only if the market is above its 350-day moving average and after a retracement of at least 2.5 percent.\" (TSL p.51)",
-              "X|\"1. Stop out immediately if the market moves against you 1.6 percent; 2. lock in a profit after a move of 0.6 percent or more in your favor and 3. exit immediately if market moves 3 percent in your favor. 4. Exit any open positions after nine days.\" (TSL p.51)"],
+              "X|\"1. Stop out immediately if the market moves against you 1.6 percent; 2. lock in a profit after a move of 0.6 percent or more in your favor and 3. exit immediately if market moves 3 percent in your favor. 4. Exit any open positions after nine days.\" (TSL p.51)",
+              "A|The column names no start point or look-back for the 2.5 percent retracement. It says the stop and exit rules \"lock in profits through the use of a trailing stop\" (TSL p.51) but names no distance or level for it. Our choices (R4 #1073): today's low at least 2.5 percent below the highest high of the 20 days before (p.look; p.from_close=1 = highest close); once the trade has been 0.6 percent ahead the stop moves to that level (p.lock_at=0 = entry price). Each is a choice of ours, not the column's"],
             "Book: all Dow stocks, Jan 1995-Feb 2000: 3,201 trades, 52.92% winners, avg $64, 2.77 days.", None),
         def!("atm00_fourplay", "Fourplay pyramiding strategy (Jun 2000 TSL)", "Trading System Lab · Jun 2000", "Long", Live, false,
             &["E|\"Enter on the close (long side only) if: today's close crosses above its 50-day moving average.\" (TSL p.49)",
@@ -299,6 +300,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("tgt_pct", "Profit target %", 2.8, 0.5, 10., 0.1), p("hold", "Exit after days", 8., 2., 20., 1.), p("low_n", "New-low exception days", 60., 10., 120., 5.),
             p("entry_open", "Entry: 0 at the close, 1 next open", 0., 0., 1., 1.), p("lock_close", "Lock trigger: 0 intrabar, 1 close", 0., 0., 1., 1.),
             p("low_basis", "New 60-day low by: 0 low, 1 close", 0., 0., 1., 1.)].into_iter().chain({ let mut v = vec![]; crate::intraday_ep6::add_param(id, &mut v); v }).collect(), // EP6 (#243, lane K63)
+        "atm00_lucy" => vec![p("look", "Retracement look-back days", 20., 5., 250., 5.), p("from_close", "Retracement from: 0 highest high, 1 highest close", 0., 0., 1., 1.),
+            p("lock_at", "Locked level % above entry", 0.6, 0., 0.6, 0.1), p("ret_pct", "Retracement %", 2.5, 0.5, 15., 0.5), p("stop_pct", "Stop loss %", 1.6, 0.2, 5., 0.1),
+            p("lock_pct", "Lock-in trigger %", 0.6, 0.1, 3., 0.1), p("tgt_pct", "Profit target %", 3., 0.5, 10., 0.1), p("hold", "Exit after days", 9., 2., 20., 1.), p("ma", "Trend MA days", 350., 50., 400., 10.)],
         "atm00_fourplay" => vec![p("ma", "Moving average days", 50., 10., 200., 5.), p("add_pct", "First add-on %", 1., 0.25, 5., 0.25)],
         "atm00_bear_claw" => vec![p("ma", "Trend MA days", 200., 50., 300., 10.), p("pdi_n", "DMI+ days", 14., 5., 30., 1.), p("mdi_n", "DMI- days", 8., 3., 30., 1.)],
         "atm00_ma_9_18" => vec![p("fast", "Short MA days", 9., 2., 50., 1.), p("slow", "Long MA days", 18., 5., 200., 1.)],
@@ -327,11 +331,21 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let on = crate::intraday_ep6::on(id, p); // EP6 (#243, lane K63)
     Some(match id {
         "atm00_moore_season" => season(x, from, to, u("window")),
-        "atm00_gold_digger" => {
+        "atm00_gold_digger" | "atm00_lucy" => {
+            let lucy = id == "atm00_lucy";
+            let m = if lucy { sma(c, u("ma")) } else { vec![] };
             let wc = prev_week_closes(x);
             let (sp, lp, tp, hold, ln) = (g("stop_pct") / 100., g("lock_pct") / 100., g("tgt_pct") / 100., u("hold"), u("low_n"));
             let (eo, lock_close, lowc) = (g("entry_open") >= 0.5, g("lock_close") >= 0.5, g("low_basis") >= 0.5);
             let sig = |s: usize| -> f64 {
+                if lucy {
+                    let n = u("look");
+                    if s < n + 1 || !m[s].is_finite() { return 0.0; }
+                    let top = if g("from_close") >= 0.5 { c[s - n..s].iter().cloned().fold(f64::MIN, f64::max) } else { hi_n(x, s - 1, n) };
+                    let ok = crate::intraday::px_le(l[s], l[s - 1] * 0.998) && crate::intraday::px_ge(c[s], c[s - 1] * 1.003) && c[s] > m[s]
+                        && crate::intraday::px_le(l[s], top * (1.0 - g("ret_pct") / 100.));
+                    return if ok { 1.0 } else { 0.0 };
+                }
                 if s < ln + 2 { return 0.0; }
                 let same_week = week_of(&x.r[s].date) == week_of(&x.r[s - 1].date);
                 let (w1, w2) = wc[s];
@@ -349,12 +363,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }, &|t, q| {
                 let days = t - q.ei + usize::from(q.kind == "open");
                 if t > q.ei {
-                    let lock_lvl = q.epx * (1.0 + q.dir * lp);
+                    let trig = q.epx * (1.0 + q.dir * lp);
+                    let lock_lvl = if lucy { q.epx * (1.0 + q.dir * g("lock_at") / 100.) } else { trig };
                     let tol = lock_lvl.abs() * 1e-9;
-                    let touched = |k: usize| if q.dir > 0.0 { h[k] >= lock_lvl - tol } else { l[k] <= lock_lvl + tol };
+                    let touched = |k: usize| if q.dir > 0.0 { h[k] >= trig - tol } else { l[k] <= trig + tol };
                     // lock armed once an earlier bar of the trade reached it intrabar (or closed beyond it, p.lock_close)
                     let k0 = if q.kind == "open" { q.ei } else { q.ei + 1 };
-                    let armed = (k0..t).any(|k| if lock_close { q.dir * (c[k] - lock_lvl) >= 0.0 } else { touched(k) });
+                    let armed = (k0..t).any(|k| if lock_close { q.dir * (c[k] - trig) >= 0.0 } else { touched(k) });
                     let base_stop = q.epx * (1.0 - q.dir * sp);
                     let stop = if armed { if q.dir > 0.0 { base_stop.max(lock_lvl) } else { base_stop.min(lock_lvl) } } else { base_stop };
                     let tgt = q.epx * (1.0 + q.dir * tp);
@@ -380,14 +395,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                                 let s = if z.0 { lock_stop } else { stop };
                                 if d * (op - s) <= 0.0 { z.1 = Some((op, if z.0 { "lock-in stop" } else { "stop (gap at open)" })); ev.push(Ev { k: 0, px: op, up: d < 0.0 }); }
                                 else if d * (op - tgt) >= 0.0 { z.1 = Some((op, "target (gap at open)")); ev.push(Ev { k: 1, px: op, up: d > 0.0 }); }
-                                else if !z.0 && !lock_close && d * (op - lock_lvl) >= 0.0 { z.0 = true; ev.push(Ev { k: 2, px: op, up: d > 0.0 }); }
+                                else if !z.0 && !lock_close && d * (op - trig) >= 0.0 { z.0 = true; ev.push(Ev { k: 2, px: op, up: d > 0.0 }); }
                                 return ev;
                             }
                             for g in sg {
                                 if z.1.is_some() { break; }
                                 if g.up() == (d > 0.0) {
                                     if g.inside(tgt) { z.1 = Some((g.fill(tgt), "target")); ev.push(Ev { k: 1, px: g.fill(tgt), up: d > 0.0 }); }
-                                    else if !z.0 && !lock_close && g.inside(lock_lvl) { z.0 = true; ev.push(Ev { k: 2, px: lock_lvl, up: d > 0.0 }); }
+                                    else if !z.0 && !lock_close && g.inside(trig) { z.0 = true; ev.push(Ev { k: 2, px: trig, up: d > 0.0 }); }
                                 } else {
                                     let s = if z.0 { lock_stop } else { stop };
                                     // a lock armed exactly at the end of the previous piece is hit by a fall from that level (Codex)

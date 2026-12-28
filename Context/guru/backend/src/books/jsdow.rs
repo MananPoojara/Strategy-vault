@@ -1,6 +1,7 @@
 //! Jack Schannep, *Dow Theory for the 21st Century* (Wiley 2008). Source + audit: library/jsdow/.
-//! Every signal rule needs the Dow Jones Transportation Average, the NYSE Composite, Fed data or an undisclosed
-//! formula; the book has no DJIA-only trading rule. Nothing is Live.
+//! The Dow Theory rules need confirmation between averages (no engine path) and the timing indicator is undisclosed;
+//! only the capitulation buy is Live (with our own exit).
+use crate::books::atm03::{done, ema, finish, new_trade};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jsdow";
@@ -21,10 +22,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Using the Dow Jones Industrials, Transports, and the S&P 500 Index with any two of the three indices confirming one another\"; \"Whenever either the Industrials or Transports confirm the S&P 500, then a signal is given ... the first to give a signal is the winner!\" (p.99)",
             "A|Scale-in: 25% at capitulation, 25% at a second capitulation, 25% on the 3% pullback, 25% at the bull-market definition, complete 100% on the buy signal (p.100-101)",
         ], "44 signals since 1957, 'average improvement 2.2 percent' per signal (p.101)."),
-        d("jsdow_capitulation", "Capitulation Indicator", "Part III · Ch 8 Capitulation",
-          NotTestable("no exit of its own (exits are Dow Theory / Schannep Timing Indicator sells); the NYSE Composite ($NYA) is held, so data is not the block; the moving-average type is given two ways ('ten-week, time-weighted' vs 'exponentially smoothed 50-day')"), &[
+        StrategyDef { needs_series: &["DJ_INDUSTRIAL", "NYSE_COMP"], ..d("jsdow_capitulation", "Capitulation Indicator · DJIA, NYSE Composite and S&P all 10% under their 10-week average", "Part III · Ch 8 Capitulation", Live, &[
             "E|\"Market bottoms are identified when the divergence between the three major stock market indices is 10% below their respective ten-week, exponentially time-weighted moving averages ... The date used is the first day the level was attained\" (p.90)",
-        ], "Table 8.3: 11 capitulation buys 1962-2002, S&P 500 +11.0%/+18.5%/+24.7%/+25.4% after 3/6/9/12 months (p.93)."),
+            "X|Our exit, not the book's: sell at the close 252 trading days after the buy (p.hold); the book sells on its Dow Theory and undisclosed timing signals",
+        ], "Run it on SPY or the S&P 500: the run market's close is the S&P leg. Buy at the next open after the first day all three closes are at least 10% under their average. The average is the printed 10-week exponential average of weekly closes, with the running week at the day's close (p.avg 0 = the 50-day exponential average the page names as similar). One choice: the exit is OURS, after 252 days (p.hold): the book sells on its Dow Theory and undisclosed timing signals, and Table 8.3 gives 3, 6, 9 and 12-month results (p.93: +11.0%, +18.5%, +24.7%, +25.4%, S&P 500, 11 buys 1962-2002). A new buy needs the condition to have cleared first.") },
         d("jsdow_sti", "Schannep Timing Indicator", "Part IV · Ch 10",
           NotTestable("construction not disclosed ('My CPA is privy to my indicator's very specific construction', p.125); uses Fed Funds and free-reserve data"), &[
             "F|\"When the positive or negative momentum trend reaches a 1 percent threshold of change\" plus a favorable/neutral/unfavorable monetary atmosphere (p.124)"], "Signal dates in tables 10.1-10.2 and Appendix D."),
@@ -51,11 +52,58 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         _ => None,
     }
 }
-pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
-pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<Trade>> { None }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    (id == "jsdow_capitulation").then(|| vec![p("pct", "Each index this far below its average, % (10)", 10., 3., 20., 0.5), p("avg", "0 = 50-day exponential average, 1 = 10-week (weekly closes)", 1., 0., 1., 1.),
+        p("hold", "Sell after trading days (our exit)", 252., 20., 756., 1.)])
+}
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let schema = params(id)?;
+    if from > to || to >= x.r.len() || !p.keys().all(|k| schema.iter().any(|d| d.key == k)) { return None; }
+    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
+    let (cut, weekly, hold) = (1. - g("pct") / 100., g("avg") >= 0.5, g("hold").max(1.) as usize);
+    let under = |v: &[f64]| -> Vec<bool> {
+        let at: Vec<usize> = (0..v.len()).filter(|&i| v[i].is_finite()).collect();
+        let own: Vec<f64> = at.iter().map(|&i| v[i]).collect();
+        let avg = if weekly { weekly_ema10(&at.iter().map(|&i| x.r[i].date.as_str()).collect::<Vec<_>>(), &own) } else { ema(&own, 50) };
+        let mut out = vec![false; v.len()];
+        for (k, &i) in at.iter().enumerate() { out[i] = own[k] <= cut * avg[k]; }
+        out
+    };
+    let (a, b, c) = (under(&x.c), under(x.series("DJ_INDUSTRIAL")?), under(x.series("NYSE_COMP")?));
+    let all = |i: usize| a[i] && b[i] && c[i];
+    let (mut out, mut cur) = (vec![], None::<Trade>);
+    for j in from.max(1)..=to {
+        let i = j - 1;
+        if let Some(t) = cur.take() {
+            if j - t.legs[0].i >= hold { out.push(done(t, j, x.o[j], i, "holding period over")); } else { cur = Some(t); continue; }
+        }
+        if all(i) && !(i > 0 && all(i - 1)) { cur = Some(new_trade(1., j, x.o[j], "open")); }
+    }
+    finish(&mut out, cur, x, to);
+    Some(out)
+}
+/// 10-week exponential average read on each day: the finished weeks' average stepped with that day's close.
+fn weekly_ema10(dates: &[&str], v: &[f64]) -> Vec<f64> {
+    let week = |d: &str| (crate::books::cbpst::day_number(d) + 3).div_euclid(7);
+    let (k, mut seed, mut prev) = (2. / 11., Vec::new(), f64::NAN);
+    (0..v.len()).map(|i| {
+        let now = if prev.is_nan() { f64::NAN } else { prev + k * (v[i] - prev) };
+        if i + 1 == v.len() || week(dates[i + 1]) != week(dates[i]) {
+            if prev.is_nan() { seed.push(v[i]); if seed.len() == 10 { prev = seed.iter().sum::<f64>() / 10.; } } else { prev = now; }
+        }
+        now
+    }).collect()
+}
 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn nothing_is_live() { assert!(super::catalogue().iter().all(|d| d.status != crate::connors::Status::Live)); }
+    fn only_the_capitulation_buy_is_live() { assert!(super::catalogue().iter().all(|d| (d.status == crate::connors::Status::Live) == (d.id == "jsdow_capitulation"))); }
 }
+
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "jsdow" && def.id == "jsdow_capitulation",
+    label: "Schannep reads the Dow, the NYSE Composite and the S&P 500 together; the rule runs on SPY only (the S&P leg), with the Dow and NYSE Composite series as inputs.",
+    basis: "Jack Schannep, Dow Theory for the 21st Century (2008) Ch 8 p.90-93; R4 #1075",
+};
