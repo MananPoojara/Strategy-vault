@@ -130,6 +130,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|x = (ratio - lowest)/(highest - lowest) - 0.5 + 0.5 x[1], held within +-0.999; Fisher = 0.5 ln((1+x)/(1-x)) + 0.5 Fisher[1] (program of Ehlers, pdf p.406-407)",
             "X|Closed when the indicator comes back to zero (pdf p.470)",
         ], "Period 4 weeks, read from the figure legend (the number is missing in the text). Labelled choices: (1) '80' = 0.8 on the indicator's own scale; (2) near zero = the first weekly value across zero; (3) the mirror trade below -0.8 (buy the S&P, sell small caps). Adaptation: no Russell futures are held, so SPY and IWM stand for the two indices, equal money in each, at the week's last close. No results are printed.") },
+        d("kftsm_range_fade", "Prior-day range fade, stop and reverse", "Ch 16 · Support and resistance", "Long/Short", NeedsData("intraday bars for the 1975 silver contract or another market chosen for it: daily bars do not show whether the high or the low came first"), &[
+            "E|\"buy just above 493 and sell just below 505\" (the prior day's low and high), stop and reverse on a breakout (pdf p.594)",
+        ], ""),
+        d("kftsm_meyers_range", "Meyers adaptive intraday range breakout", "Ch 17 · Adaptive intraday breakout", "Long/Short", NeedsData("QQQ (Nasdaq 100 ETF) minute bars"), &[
+            "E|\"Buy when HRmax > threshold high and LRmax < threshold low\", mirrored to sell; n = 6, a = .75, thresholds .50 and 1.05; flat 5 minutes before the close (pdf p.614; the print says LRmax = maximum(NHR,n), taken as NLR)",
+        ], ""),
         d("kftsm_ndb", "N-day breakout (high/low with close confirmation)", "Ch 5/8 · N-day breakout", "Long/Short", Live, &[
             "E|\"BUY when high is above N-day high and close > prior close; SELL when low is below N-day low and close < prior close\" (TSMNDBsignal, CD Ch05/Ch08; Table 8.2 p.278)",
             "E|CD code: nhigh = highest(high,period)[1], nlow = lowest(low,period)[1]; \"if signal = 1 then buy at close\" (TSM N-Day Breakout / TSM N-Day Breakout 2, period(20))",
