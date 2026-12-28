@@ -40,11 +40,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("jbsmsw_dca_mom42", "MOM/MA 42 dollar-cost averaging: buy when the signal holds ten periods, never sell", "Ch.10 · Implementing Market Strategies", "Long", Live,
             &["E|\"consider a buy signal valid only if it remains bullish for ten periods in a row\" (p.136); buy at that close",
               "X|\"We hold our shares as momentum falls below its moving average\" (p.137): never sold"],
-            "Accumulation plan shown as ONE open position: each purchase is an equal-money leg, valued at the last close, so the return is value over money invested. Closed-trade statistics do not describe it."),
+            "Accumulation plan shown as ONE open position: each purchase is an equal-money leg, valued at the last close, so the return is value over money invested. Closed-trade statistics do not describe it. The entry price shown is the plain mean of the purchase prices; the return is value / money invested - 1, so it is not exit / entry - 1; the trade count is 1 because all purchases are one position."),
         def!("jbsmsw_dca_biq", "Biquarterly dollar-cost averaging benchmark: buy every six months, never sell", "Ch.10 · Implementing Market Strategies", "Long", Live,
             &["E|\"Every half-year we invest $250, whether the price seems high or low\" (p.136)",
               "X|never sold"],
-            "Accumulation plan: first purchase on the first bar of the run, then on each six-month anniversary (the trading day before when closed, as 12 Feb 1999 in the book). Shown as ONE open position of equal-money purchases, valued at the last close: the return is value over money invested."),
+            "Accumulation plan: first purchase on the first bar of the run, then on each six-month anniversary (the trading day before when closed, as 12 Feb 1999 in the book). Shown as ONE open position of equal-money purchases, valued at the last close: the return is value over money invested. The entry price shown is the plain mean of the purchase prices; the return is value / money invested - 1, so it is not exit / entry - 1; the trade count is 1 because all purchases are one position."),
     ]
 }
 
