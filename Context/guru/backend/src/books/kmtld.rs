@@ -24,6 +24,10 @@ const ASC: &str = "kmtldpp_ascending_base";
 
 const NOTE_ASC: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed (pdf pp.313-314): an ascending base is 9 to 18 weeks long with three sharp pullbacks, each pullback ending just above the low of the previous one; buy the breakout. Stop 7 to 8 percent (p.25), 8 used. Read on weekly bars, the breakout being the first daily close above the highest high of the completed weeks of the formation. Choices: (1) a pullback = a run of weeks closing below the week before, and there are exactly three; (2) no least depth is asked for 'sharp' (option `sharp`); (3) no fill is printed, so the close signal is bought at the next open (option fill = 1: at the close, not tradable); (4) the exit above the stop is the authors' Seven-Week Rule as on the card kmtldpp_sevenweek. No volume test (the passage states none). Long only, one position per stock.";
 
+const STAIR: &str = "kmtldpp_stair_step";
+
+const NOTE_STAIR: &str = "[3 counted unstated choices (R4 #1067 add. 2); UNVERIFIED] Printed: three little bases on top of each other, each three to four weeks long, none pulling back down into the prior range (pdf pp.315-316); a base starts with its first down week (p.97); stop 7 to 8 percent; sell on a violation of the 50-day average, of the 10-day average after seven weeks above it. Used: a breakout is a daily close above the base high from completed weeks; a base counts when its low is at or above the high of the base before it, and the third such base is bought (later ones too); a longer base restarts the count. Choices: (1) a base may be at most 35 percent deep (option `depth`) and no breakout volume is asked; (2) no fill is printed, so the close signal is bought at the next open (option fill = 1: at the close, not tradable); (3) the exit above the stop is the card kmtldpp_base_breakout's: 8 percent stop and the guide-average violation. Long only, no costs.";
+
 const LSFB: &str = "kmtldpp_failed_base_short";
 
 const NOTE_LSFB: &str = "[4 counted unstated choices (R4 #1059, #1066); UNVERIFIED] Printed: short a late-stage base, usually the third or later formed on the way up (pdf p.221), on the immediate breach of the 50-day average on very heavy volume (p.222); stop 3 to 5 percent, the tighter 3 percent when the stock rallies on above-average volume (p.209); target 20 to 30 percent (p.210), 25 to 30 for this set-up (p.222). Used: stop 5 percent, 3 percent from the day after a rise on above-average volume; cover 25 percent under the entry. A breakout = the base of the card kmtldpp_base_breakout (6 weeks, 4 down weeks, volume 1.5 times the 50-day average); it has failed when the 50-day line breaks before the stock gained 20 percent. Choices: (1) bases are counted when each breakout level is above the last one, and a base deeper than the limit restarts the count; (2) a base may be at most 35 percent deep (option `depth`); (3) 'very heavy' = 1.5 times the 50-day average (option `heavy`); (4) no fill is printed, so the close signal is sold at the next open (option fill = 1: at the close, not tradable). Option add = 1 (p.222): while short, a rise on volume 35 percent under average adds a second short at the next open (listed as its own trade), stopped at that day's high and covered 25 percent lower. Not applied: a stock falling out of a late base without a breakout, and the bear-market timing the authors advise. Borrowing is not modelled. Short only, no costs.";
@@ -80,9 +84,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"usually the third or later base formed on the way up\" (pdf p.221); \"shorting the immediate breach of the 50-day moving average would have been the proper entry point\", on very heavy volume (p.222)",
             "X|\"Set stop-losses at an average of 3-5 percent, using the tighter 3 percent stop if the stock begins to rally against you on strong, above-average volume\" (p.209)",
             "X|\"set a downside profit target objective of 20-30 percent\" (p.212)"],
-        notes: NOTE_LSFB, claim: None }]
+        notes: NOTE_LSFB, claim: None },
+    StrategyDef { id: STAIR, name: "Stair-step bases: buy the breakout of the third small base that stays above the one before", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"three little 'stair-step' style bases, each three to four weeks in length\" (pdf p.315)",
+            "E|the little bases \"do not pull back down into the prior range\" (p.316)",
+            "X|7-8 percent stop, or a violation of the guide average"],
+        notes: NOTE_STAIR, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == BASE { return Some(("kmtld_base", "O'Neil disciple base breakout", "weekly base, volume breakout")); }
+    if id == STAIR { return Some(("kmtld_stair", "O'Neil disciple stair-step bases", "three small bases, breakout")); }
     if id == LSFB { return Some(("kmtld_lsfb", "O'Neil disciple failed-base short", "late-stage base, 50-day break")); }
     if id == ASC { return Some(("kmtld_ascending", "O'Neil disciple ascending base", "three rising pullbacks, breakout")); }
     if id == ROCKET { return Some(("kmtld_rocket", "O'Neil disciple rocket-stock short", "4.5-fold run, first down day")); }
@@ -90,6 +102,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     (id == ID).then_some(("kmtld", "Trade Like an O'Neil Disciple", "pocket pivot, Seven-Week Rule")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let opt = |key, label| ParamDef { key, label, def: 0., min: 0., max: 1., step: 1. };
+    if id == STAIR { return Some(vec![
+        ParamDef { key: "depth", label: "Deepest little base, percent (not stated)", def: 35., min: 10., max: 60., step: 5. },
+        ParamDef { key: "stop", label: "Stop under the entry, percent (printed 7-8)", def: 8., min: 7., max: 8., step: 1. },
+        crate::connors::fill_param(),
+    ]); }
     if id == LSFB { return Some(vec![
         ParamDef { key: "stage", label: "Least base number (printed: third or later)", def: 3., min: 2., max: 5., step: 1. },
         ParamDef { key: "heavy", label: "'Very heavy' volume, multiple of the 50-day average (not stated)", def: 1.5, min: 1., max: 3., step: 0.25 },
@@ -248,7 +265,7 @@ pub fn state_series(r: &[Row]) -> Vec<f64> {
 }
 
 /// The highest base high that a close at `close` (previous close `prev`) breaks, with completed weeks `w`: (high, down weeks on the left, depth).
-pub(crate) fn base(w: &[Row], prev: f64, close: f64, min_weeks: usize) -> Option<(f64, usize, f64)> {
+pub(crate) fn base(w: &[Row], prev: f64, close: f64, min_weeks: usize) -> Option<(f64, usize, f64, usize)> {
     let n = w.len();
     let (mut after, mut found) = (f64::MIN, None);
     for p in (0..n).rev() {
@@ -256,7 +273,7 @@ pub(crate) fn base(w: &[Row], prev: f64, close: f64, min_weeks: usize) -> Option
         if h > after && h >= prev && h < close {
             if let Some(s) = (p + 1..n).find(|&k| w[k].close < w[k - 1].close).filter(|&s| n - s >= min_weeks) {
                 let q = (s..n).min_by(|&a, &b| w[a].low.total_cmp(&w[b].low)).unwrap_or(s);
-                found = Some((h, (s..=q).filter(|&k| w[k].close < w[k - 1].close).count(), 1. - w[q].low / h));
+                found = Some((h, (s..=q).filter(|&k| w[k].close < w[k - 1].close).count(), 1. - w[q].low / h, s));
             }
         }
         after = after.max(h);
@@ -293,8 +310,8 @@ struct Held { e: usize, px: f64, pivot: f64, trig: f64, run: usize, target: f64,
 fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<Trade> {
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let on = |k: &str| g(k, 0.) >= 0.5;
-    let (depth, avg, mult) = (g("depth", 35.) / 100., g("avg", 50.).max(10.) as usize, g("vol", 1.5));
-    let (min_weeks, down, stop_pct, hold) = (g("min_weeks", 6.) as usize, g("down", 4.) as usize, g("stop", 8.) / 100., g("weeks", 35.).max(1.) as usize);
+    let (depth, avg, mult) = (g("depth", 35.) / 100., g("avg", 50.).max(10.) as usize, g("vol", if on("stair") { 0. } else { 1.5 }));
+    let (min_weeks, down, stop_pct, hold) = (g("min_weeks", if on("stair") { 3. } else { 6. }) as usize, g("down", if on("stair") { 0. } else { 4. }) as usize, g("stop", 8.) / 100., g("weeks", 35.).max(1.) as usize);
     let (min_vol, close_fill) = (g("min_vol", 0.), at_close(p));
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let (a10, a50) = (sma(c, 10), sma(c, 50));
@@ -303,6 +320,7 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
     let wv: Vec<f64> = (0..w.len()).map(|k| vol[if k == 0 { 0 } else { last[k - 1] + 1 }..=last[k]].iter().sum()).collect();
     let mut out = Vec::new();
     let mut pos: Option<Held> = None;
+    let mut steps = 0; // little stair-step bases in a row
     let mut pend: Option<(f64, f64)> = None; // base high, target
     let (mut open_bo, mut fails, mut prior) = (None::<f64>, 0, None::<f64>); // the last breakout not yet failed or succeeded; failures in a row; the last base high
     let sell = |out: &mut Vec<Trade>, q: &Held, t: usize, px: f64, why: &str, open: bool| {
@@ -347,11 +365,17 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
         }
         if t < avg || !vol[t].is_finite() { continue; }
         let n = last.partition_point(|&k| k < t); // completed weeks before the week of bar t
-        let Some((pivot, downs, deep)) = base(&w[..n], c[t - 1], c[t], min_weeks) else { continue };
+        let Some((pivot, downs, deep, start)) = base(&w[..n], c[t - 1], c[t], min_weeks) else { continue };
         let mean = vol[t - avg..t].iter().sum::<f64>() / avg as f64;
         let pocket = on("pocket") && t >= 11 && vol[t] >= (t - 10..t).filter(|&k| c[k] < c[k - 1]).fold(0., |m, k| vol[k].max(m));
         if downs < down || deep > depth || !(vol[t] >= mult * mean || pocket) || mean < min_vol { continue; }
         if on("wedge") && n >= 13 && (n - 3..n).all(|k| w[k].close > w[k - 1].close && wv[k] < wv[n - 13..n - 3].iter().sum::<f64>() / 10.) { continue; }
+        if on("stair") {
+            if n - start > 4 { (steps, prior) = (0, None); continue; }
+            if prior == Some(pivot) { continue; }
+            steps = if prior.is_some_and(|b| pivot * (1. - deep) >= b * (1. - 1e-9)) { steps + 1 } else { 1 };
+            if steps < 3 { prior = Some(pivot); continue; }
+        }
         let third = fails == 2;
         let target = match prior { Some(b) if on("target") && pivot > b => pivot * pivot / b, _ => f64::NAN };
         (open_bo, prior) = (Some(pivot), Some(pivot));
@@ -454,7 +478,7 @@ fn failed_base(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
             }
         }
         let n = last.partition_point(|&k| k < t);
-        if let Some((pivot, downs, deep)) = base(&w[..n], c[t - 1], c[t], 6) {
+        if let Some((pivot, downs, deep, _)) = base(&w[..n], c[t - 1], c[t], 6) {
             if deep > depth { (stage, top, armed) = (0, 0., None); }
             else if downs >= 4 && vol[t] >= 1.5 * mean && pivot > top {
                 (stage, top) = (stage + 1, pivot);
@@ -477,6 +501,7 @@ fn failed_base(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == BASE { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p, false)); }
+    if id == STAIR { let mut q = p.clone(); q.insert("stair".into(), 1.); return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, &q, false)); }
     if id == LSFB { return (from < to && to < x.r.len()).then(|| failed_base(x, from, to, p)); }
     if id == ASC { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p, true)); }
     if id == ROCKET { return (from < to && to < x.r.len()).then(|| rocket(x, from, to, p)); }
@@ -561,6 +586,24 @@ mod tests {
         let t = run(BASE, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 71, 72));
         assert!((t[0].exit_px - 102. * 0.92).abs() < 1e-9);
+    }
+    /// Twelve rising weeks, then three 3-week bases, each above the one before; the third breakout is bought at the next open.
+    #[test]
+    fn the_third_stair_step_base_is_bought() {
+        let mut weeks: Vec<f64> = (0..12).map(|k| 60. + 3. * k as f64).collect();
+        for top in [100., 110., 120.] { weeks.extend([top, top - 1., top - 0.5, top - 0.2]); }
+        let mut b: Vec<(f64, f64, f64, f64, f64)> = weeks.iter().flat_map(|&c| vec![(c, c + 0.5, c - 0.5, c, 1000.); 5]).collect();
+        let buy = b.len() + 1;
+        b.extend([(120., 122., 120., 122., 1000.), (122., 123., 121., 122., 1000.), (122., 122., 100., 101., 1000.)]);
+        let month = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31];
+        let rows: Vec<Row> = b.iter().enumerate().map(|(i, &(o, h, l, c, v))| {
+            let (mut d, mut m) = (i / 5 * 7 + i % 5, 0);
+            while d >= month[m] { d -= month[m]; m += 1; }
+            Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", m + 1, d + 1), open: o, high: h, low: l, close: c, volume: Some(v) }
+        }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(STAIR, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px), (1, buy, 122.));
     }
     /// The base-breakout bars above, then a break of the 50-day line on three times the volume: sold at the next open, covered 25 % lower.
     #[test]
