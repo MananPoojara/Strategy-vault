@@ -11,6 +11,13 @@ pub const FOLLOW: &str = "fmnr7_followthrough";
 pub const MACD_PB: &str = "fmnr7_macd_pullback";
 pub const FADE: &str = "fmnr7_band_fade";
 
+pub const SECOND: &str = "fmnr7_second_rise";
+pub const ALARM: &str = "fmnr7_silent_alarm";
+
+const NOTE_SECOND: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.82): swing traders can sell short into the second rise of a double top if they exit immediately when price violates the old high; the execution target stands at or just below the old high. Read as a resting sell limit just below a swing high, covered just above it. Choices: (1) the old high is a bar with a higher high than the N bars on each side (N = 5, parameter `n`); (2) 'just below' and 'violates' are one tick of 0.01 (option `tk`); (3) the page names no profit exit: the lowest low between the two tops. Only the second rise counts (p.83: the third should rarely be sold); an open above the old high gives no trade. A fill and a touch of the stop inside one bar count as stopped; the low of the entry bar may precede the fill, so the profit exit starts on the next bar; stop and profit exit inside one bar count as the stop. Left out: p.82 sells only \"When both conditions support a double top failure\" (a violent first reversal and a long time before the retest); the condition is printed without amounts, so the card trades more often than the book. Daily bars of an index, ETF or stock; no costs. No result is compared.";
+
+const NOTE_ALARM: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.103): the silent alarm is a bar with volume more than 3 to 5 times the 50-60 bar average, a range below the average of the last 7 bars, inside congestion that the bar does not break; take a position in whatever direction price leaves that bar's range. Choices: (1) 3 times the average of the 50 bars before (options `mult`, `vn`); (2) congestion = the bar's high and low stay within those of the 20 bars before (option `m`); (3) the stop is one tick past the other side of the alarm bar; (4) no exit is printed: the stop then trails the previous bar's low (high), as on the Coiled Spring card (p.241). The orders sit one tick beyond the bar and wait until one is hit or a new alarm replaces them; both on one bar: a gap takes that side, otherwise the level nearer the open, and the other then stops the trade. Not coded: the check of earlier trading at that price and of a scheduled block sale. Daily bars with volume of a stock or ETF; no costs. No result is compared.";
+
 const NOTE_FADE: &str = "[4 counted unstated choices (#339/#400, #1064); UNVERIFIED] Printed (pdf pp.111-112): fade price when a long bar thrusts out of a Bollinger band extreme by more than 50% of its entire length (above the top band: short; below the bottom band: long), with a tight stop; bands of 20 bars and 2 standard deviations (p.51; 13 bars intraday, p.170, option `n`). Read as: over half of the bar's high-to-low range lies beyond the band of that bar (no trade if its close is already at or past the middle average). Choices: (1) a long bar is one whose range is above the average range of the 20 bars before it; (2) the stop is just past the bar's far extreme; (3) the exit is the middle average, the central axis of p.169, as it stood on the bar before; (4) the page prints no fill (R4 #838): the entry is at the next open; option fill = 1: at the signal close, not tradable. A stop and the average inside one bar count as the stop. Not coded: the flat band and other support or resistance that improve the odds, the lower time frame entry and candle patterns (p.170). The book calls it dangerous and says some blowoffs print a series of such bars. No result is compared.";
 
 const NOTE_FOLLOW: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.64, 195-196): a trending stock that prints a wide range bar, moves to a new high or low and ends the day near it is bought (sold short) at the close and closed quickly the next morning. Choices: (1) near the high or low = the close within the outer quarter of the bar's range (option `near`); (2) wide range = at least 1.5 times the average range of the 20 bars before (option `wide`); (3) trending at a new extreme = the bar's high (low) passes that of the 20 bars before (option `n`); (4) on daily bars the quick exit is the next open. The book warns (p.196) that this carries greater risk than intraday or longer position trades: use it in runaway markets and avoid it the rest of the time; that judgement is not coded. Printed only as an estimate (p.195): 80-90% continuation bias. Daily bars of an index, ETF or stock; no costs.";
@@ -72,9 +79,28 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Use cross-verification and tight stop loss to manage risk\" (p.112)",
             "F|20-bar, 2 standard deviation bands (p.51)",
         ],
-        notes: NOTE_FADE, claim: None }]
+        notes: NOTE_FADE, claim: None },
+    StrategyDef { id: SECOND, name: "Second rise into a double top: sell just below the old high, cover just above it", group: "Double tops", session: 0,
+        dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"swing traders can sell short into the second rise\" (pdf p.82)",
+            "X|\"willing to exit immediately if price violates the old high\" (p.82)",
+            "E|\"The execution target stands at or just below the old high\" (p.82)",
+        ],
+        notes: NOTE_SECOND, claim: None },
+    StrategyDef { id: ALARM, name: "Silent alarm: a narrow bar on 3 times volume inside congestion, traded the way price leaves it", group: "Silent alarm", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"Volume exceeds 3 times to 5 times the average 50\u{2013}60 bar VMA\" (pdf p.103)",
+            "F|\"Price bar range measures below the average of the last 7 bars\" and \"sits within congestion not broken by the volume event\" (p.103)",
+            "E|\"take positions in whatever direction that price finally ejects out of that bar\u{2019}s range\" (p.103)",
+            "X|No exit is printed: a stop past the other side of the alarm bar, then trailing the previous bar, as on the Coiled Spring card (p.241)",
+        ],
+        notes: NOTE_ALARM, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    if id == SECOND { return Some((SECOND, "Farley second rise", "short the second rise into a double top")); }
+    if id == ALARM { return Some((ALARM, "Farley silent alarm", "quiet high-volume bar, trade the way out")); }
     if id == NR72 { return Some((NR72, "Farley NR7-2", "second NR7 in a row, range breakout")); }
     if id == FADE { return Some((FADE, "Farley Bollinger extreme fade", "bar more than half outside the band")); }
     if id == FOLLOW { return Some((FOLLOW, "Farley overnight follow-through", "wide-range close at a new extreme, out next open")); }
@@ -97,6 +123,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "n", label: "Bars of the highest close, and the bars it stays recent", def: 20., min: 5., max: 100., step: 1. },
         ParamDef { key: "zero", label: "1 = wait for the histogram to cross zero from below (conservative)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "stop", label: "1 = stop under the lowest low since the high (not on the page)", def: 0., min: 0., max: 1., step: 1. }, crate::connors::fill_param()]); }
+    if id == SECOND { return Some(vec![
+        ParamDef { key: "n", label: "Bars on each side of the old high", def: 5., min: 2., max: 20., step: 1. },
+        ParamDef { key: "tk", label: "Offset below the old high (entry) and above it (stop), price units", def: 0.01, min: 0., max: 0.1, step: 0.01 }]); }
+    if id == ALARM { return Some(vec![
+        ParamDef { key: "mult", label: "Volume at least this many times its average", def: 3., min: 3., max: 5., step: 0.5 },
+        ParamDef { key: "vn", label: "Bars of the volume average", def: 50., min: 50., max: 60., step: 10. },
+        ParamDef { key: "m", label: "Bars of the congestion the alarm bar stays inside", def: 20., min: 5., max: 60., step: 5. },
+        ParamDef { key: "tk", label: "Entry and stop offset beyond the alarm bar, price units", def: 0.01, min: 0., max: 0.1, step: 0.01 }]); }
     if id != ID && id != NR72 { return None; }
     Some(vec![ParamDef { key: "tk", label: "Entry and stop offset beyond the NR7 extremes, price units (one tick, 0.01)", def: 0.01, min: 0., max: 0.1, step: 0.01 }])
 }
@@ -253,7 +287,83 @@ fn fade(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+/// a >= b, values within 1e-9 of the price counting as equal (R4 #928).
+fn reaches(a: f64, b: f64) -> bool { !crate::connors::dm_gt(b, a, a.abs().max(b.abs())) }
+
+fn second_rise(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let n = p.get("n").copied().unwrap_or(5.).clamp(2., 20.) as usize;
+    let tk = p.get("tk").copied().unwrap_or(0.01);
+    let mut out = Vec::new();
+    let mut level: Option<(usize, f64)> = None; // the latest confirmed swing high price has not come back to
+    let mut pos: Option<(usize, f64, f64, f64)> = None; // entry bar, entry price, stop, target
+    for i in 0..=to {
+        if let Some((e, ep, stop, target)) = pos {
+            if reaches(x.h[i], stop) { out.push(day_trade(-1., e, ep, i, x.o[i].max(stop), "old high violated", "limit", false)); pos = None; }
+            else if reaches(target, x.l[i]) { out.push(day_trade(-1., e, ep, i, x.o[i].min(target), "low between the tops", "limit", false)); pos = None; }
+        }
+        if let Some((q, high)) = level.filter(|&(_, high)| reaches(x.h[i], high - tk)) {
+            level = None;
+            if pos.is_none() && i >= from && reaches(high, x.o[i]) {
+                let (ep, stop) = (x.o[i].max(high - tk), high + tk);
+                let target = x.l[q + 1..i].iter().fold(f64::MAX, |a, &b| a.min(b));
+                // the rest of the entry bar comes after the fill only on the way up
+                if reaches(x.h[i], stop) { out.push(day_trade(-1., i, ep, i, stop, "old high violated", "limit", false)); } else { pos = Some((i, ep, stop, target)); }
+            }
+        }
+        if i >= 2 * n {
+            let q = i - n;
+            if (q - n..=i).all(|k| k == q || x.h[k] < x.h[q]) { level = Some((q, x.h[q])); }
+        }
+    }
+    if let Some((e, ep, ..)) = pos { out.push(day_trade(-1., e, ep, to, x.c[to], "open", "limit", true)); }
+    out
+}
+
+fn silent_alarm(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let mult = p.get("mult").copied().unwrap_or(3.);
+    let vn = p.get("vn").copied().unwrap_or(50.).clamp(50., 60.) as usize;
+    let m = p.get("m").copied().unwrap_or(20.).clamp(5., 60.) as usize;
+    let tk = p.get("tk").copied().unwrap_or(0.01);
+    let v = |k: usize| x.r[k].volume.unwrap_or(0.);
+    let alarm = |t: usize| {
+        let avg = (t - vn..t).map(v).sum::<f64>() / vn as f64;
+        let rg = (t - 7..t).map(|k| x.h[k] - x.l[k]).sum::<f64>() / 7.;
+        avg > 0. && v(t) > mult * avg && !reaches(x.h[t] - x.l[t], rg)
+            && x.h[t] <= x.h[t - m..t].iter().fold(f64::MIN, |a, &b| a.max(b)) && x.l[t] >= x.l[t - m..t].iter().fold(f64::MAX, |a, &b| a.min(b))
+    };
+    let mut out = Vec::new();
+    let mut wait: Option<(f64, f64)> = None; // buy stop, sell stop
+    let mut pos: Option<(f64, usize, f64, f64)> = None; // direction, entry bar, entry price, stop
+    for i in from.max(vn.max(m))..=to {
+        if let Some((d, e, ep, stop)) = pos {
+            let stop = if d > 0. { stop.max(x.l[i - 1]) } else { stop.min(x.h[i - 1]) };
+            if (d > 0. && reaches(stop, x.l[i])) || (d < 0. && reaches(x.h[i], stop)) {
+                out.push(day_trade(d, e, ep, i, if d > 0. { x.o[i].min(stop) } else { x.o[i].max(stop) }, "stop", "stop", false));
+                pos = None;
+            } else { pos = Some((d, e, ep, stop)); }
+        } else if let Some((hi, lo)) = wait {
+            let (lg, sh) = (reaches(x.h[i], hi), reaches(lo, x.l[i]));
+            let side = match (lg, sh) {
+                (false, false) => 0.,
+                (true, false) => 1.,
+                (false, true) => -1.,
+                _ => if x.o[i] >= hi { 1. } else if x.o[i] <= lo { -1. } else if crate::intraday_ep6::ts_high_first(x.o[i], hi, lo) { 1. } else { -1. },
+            };
+            if side != 0. {
+                let (ep, stop) = if side > 0. { (x.o[i].max(hi), lo) } else { (x.o[i].min(lo), hi) };
+                wait = None;
+                if lg && sh { out.push(day_trade(side, i, ep, i, stop, "stop", "stop", false)); } else { pos = Some((side, i, ep, stop)); }
+            }
+        }
+        if pos.is_none() && i < to && alarm(i) { wait = Some((x.h[i] + tk, x.l[i] - tk)); }
+    }
+    if let Some((d, e, ep, _)) = pos { out.push(day_trade(d, e, ep, to, x.c[to], "open", "stop", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == SECOND { return (from < to && to < x.r.len()).then(|| second_rise(x, from, to, p)); }
+    if id == ALARM { return (from < to && to < x.r.len()).then(|| silent_alarm(x, from, to, p)); }
     if id == FADE { return (from < to && to < x.r.len()).then(|| fade(x, from, to, p)); }
     if id == FOLLOW { return (from < to && to < x.r.len()).then(|| follow(x, from, to, p)); }
     if id == MACD_PB { return (from < to && to < x.r.len()).then(|| macd_pullback(x, from, to, p)); }
@@ -323,6 +433,25 @@ mod tests {
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(NR72, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1, 1., 8, 108.01));
+    }
+    fn invented(b: &[(f64, f64, f64, f64, f64)]) -> Vec<crate::Row> {
+        b.iter().enumerate().map(|(i, &(o, h, l, c, v))| crate::Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: o, high: h, low: l, close: c, volume: Some(v) }).collect()
+    }
+    /// Invented prices: swing high 110 at bar 2, low 100 at bar 4; bar 6 rises into 109.99 and is covered at the low on bar 8.
+    #[test]
+    fn the_second_rise_is_sold_below_the_old_high() {
+        let rows = invented(&[(104., 105., 103., 104., 1.), (105., 106., 104., 105., 1.), (108., 110., 107., 108., 1.), (105., 107., 104., 105., 1.), (101., 104., 100., 101., 1.), (102., 105., 101., 104., 1.), (108., 110., 107., 109., 1.), (108., 109., 104., 105., 1.), (103., 104., 99., 100., 1.)]);
+        let t = run(SECOND, &Ctx::new(&rows, &rows, &[]), 0, 8, &Params::from([("n".to_string(), 2.)])).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1, 6, 109.99, 8, 100.));
+    }
+    /// Invented bars: 50 bars of range 4 and volume 100, then a range-2 bar on volume 400; the next bar rises through it.
+    #[test]
+    fn a_silent_alarm_is_traded_the_way_price_leaves_the_bar() {
+        let mut b = vec![(100., 102., 98., 100., 100.); 50];
+        b.extend([(100., 101., 99., 100., 400.), (100.5, 103., 100., 102., 100.), (102., 103., 99.5, 100., 100.)]);
+        let rows = invented(&b);
+        let t = run(ALARM, &Ctx::new(&rows, &rows, &[]), 0, 52, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_px), (1, 1., 51, 101.01, 100.));
     }
     /// Invented bars: 20 quiet bars of range 2, then a range-6 bar to a new high closing near it; the next open is 108.
     #[test]
