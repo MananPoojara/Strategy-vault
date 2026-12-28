@@ -224,6 +224,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"and sold on the last day of April, holding the position for six months.\" (p.375)",
         ], "Fills on the close of the first/last trading day [time of day not given]."),
         // ------------------------------------------------ Needs data
+        d("kftsm_early_patterns", "Fade the open, then join it", "Ch 13 · Time of day", "Long/Short", Live, &[
+            "F|The opening direction is the gap: the open against the previous close",
+            "E|5 minutes after the open trade against that direction; after 20 minutes (or 30) reverse and trade with it",
+            "X|Close at the end of the session",
+        ], "Kaufman p.282: \"The best opportunity for trading against the trend would be 5 minutes after the open ... After 20 or 30 minutes, the opening reversal should have occurred and a trade may be entered in the same direction as the opening\". [Two open choices: (1) the second entry at 20 or at 30 minutes, both printed; (2) exit, not printed: the fade is reversed by the second entry and that position closes with the session. The opening direction is read as the gap, the sense of Table 13-4.] The book measured 76 days of cattle and judged the move too small there; here it runs on SPY and the NIFTY futures minutes."),
         d("kftsm_first_hour", "First-hour breakout", "Ch 16/19 · Day trading", "Long/Short", Live, &[
             "F|First hour = the first 60-minute bar (DATA2) of the session; avedayrange = average(high - low of DATA3 daily, 10) (TSM 1stHour Breakout, CD Ch16/19)",
             "E|After the first hour, while time of data2 < Sess1EndTime: \"if close[1] < Sess1FirstBarHigh then buy at Sess1FirstBarHigh + 20 point stop; if close[1] > Sess1FirstBarLow then sell at Sess1FirstBarLow - 20 point stop\" on 10-minute bars (CD); do not allow multiple entries in the same direction (stop and reverse)",
@@ -410,6 +415,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_multi_tf" => vec![p("fast", "Daily slow-K period", 5., 3., 30., 1.), p("slow", "Weekly regression period", 50., 5., 100., 1.), p("overbot", "Overbought", 80., 50., 95., 1.), p("oversold", "Oversold", 20., 5., 50., 1.)],
         "kftsm_month_end" => vec![p("day", "Entry: 0 last trading day, 1 second-to-last", 0., 0., 1., 1.), p("exit_day", "Exit on trading day N of the new month", 4., 1., 10., 1.)],
         "kftsm_hirsch" => vec![p("in_month", "Entry month", 11., 1., 12., 1.), p("out_month", "Exit month", 4., 1., 12., 1.)],
+        "kftsm_early_patterns" => vec![p("wait", "Minutes after the open for the second entry (printed: 20 or 30)", 20., 10., 60., 5.)],
         "kftsm_first_hour" => vec![p("length", "Days in the average daily range (code input 10)", 10., 2., 50., 1.), p("off", "Stop offset beyond the first-hour high/low (S&P points; '20 point' = 0.20)", 0.2, 0., 5., 0.05)], // intraday EP block (K42)
         _ => return None,
     })
@@ -698,6 +704,10 @@ pub fn validate(id: &str, p: &Params) -> Option<String> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "kftsm_early_patterns" {
+        let wait = p.get("wait").copied().unwrap_or(20.).round().clamp(10., 60.) as usize;
+        return (from <= to && to < x.r.len()).then(|| early_patterns(x, from, to, wait / 5));
+    }
     if id == "kftsm_first_hour" { // intraday EP block (K42)
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
         return (from <= to && to < x.r.len()).then(|| first_hour(x, from, to, g("length", 10.).max(1.).round() as usize, g("off", 0.2)));
@@ -1454,6 +1464,21 @@ fn first_hour(x: &Ctx, from: usize, to: usize, len: usize, off: f64) -> Vec<Trad
     match last { Some((i, c)) => bk.finish(i, c), None => vec![] }
 }
 // ---- end intraday EP block
+
+/// p.282: fade the gap direction at the 6th minute, reverse into it at 5 x `k` minutes, flat at the close.
+fn early_patterns(x: &Ctx, from: usize, to: usize, k: usize) -> Vec<Trade> {
+    let mut bk = crate::intraday_ep::Book::default();
+    for i in from.max(1)..=to {
+        let Some((_, _, _, b)) = crate::intraday_ep::day_bars(x, i, 5) else { continue };
+        let gap = x.r[i].open - x.r[i - 1].close;
+        if b.len() <= k || gap == 0. || !gap.is_finite() { continue; }
+        let d = gap.signum();
+        bk.enter(-d, i, b[1].o, "open", "fade");
+        bk.enter(d, i, b[k].o, "open", "with the opening");
+        bk.exit(i, b[b.len() - 1].c, "session close");
+    }
+    bk.out
+}
 
 #[cfg(test)]
 mod tests {
