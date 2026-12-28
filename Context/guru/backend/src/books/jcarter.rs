@@ -10,7 +10,7 @@ pub const BOOK: &str = "jcmtt";
 pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion", "jcmtt_rtm", "jcmtt_pivots", "jcmtt_gaps", "jcmtt_trin", "jcmtt_vix", "jcmtt_squeeze5", "jcmtt_scalper", "jcmtt_bricks", "jcmtt_weekly", "jcmtt_sixpoint"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const SQUEEZE_NOTE: &str = "[Declared readings, not from the book] TradeStation defaults as the book says (p.248): Bollinger Bands = 20-bar simple average +/- 2 population standard deviations of the close; Keltner Channels = 20-bar simple average of the close +/- 1.5 x the 20-bar simple average of the true range (first bar: high - low); 'Bollinger Bands inside the Keltner Channels' = upper band below the upper channel and lower band above the lower channel (a black dot); the signal = the first bar that is not inside after at least one inside bar (the first gray dot; one black dot is enough, p.253). Momentum index = close - close 12 bars ago (TradeStation Momentum, 12 periods, p.251). Daily bars: the signal is known at the close, the market order fills at the next open; long if momentum > 0, short if < 0, none at exactly 0 (the 'below zero yet ascending' exception, p.250, contradicts the zero-line rule of p.248/252 and is the option asc = 1). Exit at the next open after the first lower momentum high (long: momentum below the previous bar's; short: above, p.253-254). Protective stop: the book's per-market points/dollars (p.250) do not carry across instruments; its own fallback 'place the 14-period average true range (ATR) on your chart, double the current value, and use that as your stop' (p.249) is the default: entry -/+ 2 x ATR(14, simple) at the signal bar, resting from the bar after entry, filled at the level or at a gapped open; stop_atr = 0 = no stop. Stops are not trailed (p.251). One position at a time; flat at the window start. [Unstated choices, honest count 9 (R4 #400/#408)] (1) Bollinger Bands use the population standard deviation; (2) Keltner Channels use the simple average of the true range; (3) 'inside' = upper band below the upper channel and lower band above the lower channel; (4) the signal bar is the first bar not inside after at least one inside bar (one black dot is enough); (5) momentum = close minus the close 12 bars ago; (6) fill at the next open, no trade at zero momentum; (7) exit at the open after the first lower momentum high; (8) the stop = 2 x simple ATR(14) at the signal bar; (9) one position at a time, flat at the window start.";
+const SQUEEZE_NOTE: &str = "[Declared readings, not from the book] TradeStation defaults as the book says (p.248): Bollinger Bands = 20-bar simple average +/- 2 population standard deviations of the close; Keltner Channels = 20-bar simple average of the close +/- 1.5 x the 20-bar simple average of the true range (first bar: high - low); 'Bollinger Bands inside the Keltner Channels' = upper band below the upper channel and lower band above the lower channel (a black dot); the signal = the first bar that is not inside after at least one inside bar (the first gray dot; one black dot is enough, p.253). Momentum index = close - close 12 bars ago (TradeStation Momentum, 12 periods, p.251). Daily bars: the signal is known at the close, the market order fills at the next open; long if momentum > 0, short if < 0, none at exactly 0 (the 'below zero yet ascending' exception, p.250, contradicts the zero-line rule of p.248/252 and is the option asc = 1). Exit at the next open after the first lower momentum high (long: momentum below the previous bar's; short: above, p.253-254). Protective stop: the book's per-market points/dollars (p.250) do not carry across instruments; its own fallback 'place the 14-period average true range (ATR) on your chart, double the current value, and use that as your stop' (p.249) is the default: entry -/+ 2 x ATR(14, simple) at the signal bar, resting from the bar after entry, filled at the level or at a gapped open; stop_atr = 0 = no stop. Stops are not trailed (p.251). One position at a time; flat at the window start. [Unstated choices, honest count 9 (R4 #400/#408)] (1) Bollinger Bands use the population standard deviation; (2) Keltner Channels use the simple average of the true range; (3) 'inside' = upper band below the upper channel and lower band above the lower channel; (4) the signal bar is the first bar not inside after at least one inside bar (one black dot is enough); (5) momentum = close minus the close 12 bars ago; (6) fill at the next open, no trade at zero momentum; (7) exit at the open after the first lower momentum high; (8) the stop = 2 x simple ATR(14) at the signal bar; (9) one position at a time, flat at the window start. Options, off by default: (p.297) half off at the loss of momentum, stop to the entry, the rest after two TTM trend bars of the other colour in a row, a bar being blue when the average of the six closes before it is in the upper half of those six bars' range (declared); (p.283) only signals in the direction of the last squeeze fired on completed weekly bars. TTM Wave C (p.285) is not defined by the book and is not coded.";
 const HOLP_NOTE: &str = "[Declared readings, not from the book] 'Making new 20-day highs' = the bar's high is the highest high of the last 20 bars including it (lows mirrored); that bar is the high bar, and a later higher high replaces it ('the next bar goes even higher, then this new, higher bar becomes the high bar', p.352). Short at the close of the first bar that closes below the high bar's low; long at the close of the first close above the low bar's high (examples p.352-358 enter at the close). Initial stop = the high (low) of the high (low) bar; from the third bar of the trade (the entry bar is the first) the two-bar trailing stop = the highest high (lowest low) of the two previous bars. Exits are on the close: a close beyond the stop level ('I'm looking for a close above these levels as a signal to exit', p.355), filled at that close. The 'held on the stop bar' remark of p.350 rule 5 refers to a chart and is not used. After an exit a signal on the same close can open the opposite side (p.353). A used high/low bar is cleared; one position at a time; flat at the window start. [Unstated choices, honest count 8 (R4 #400/#408)] (1) 'making new 20-day highs' = the bar's high is the highest of the last 20 bars including it (lows mirrored); (2) a later higher high replaces the high bar; (3) entry at the close of the first bar that closes beyond the high bar's low (the low bar's high); (4) the two-bar trailing stop starts from the third bar of the trade, the entry bar being the first; (5) an exit is a close beyond the stop level, filled at that close; (6) an exit close can open the opposite side on the same close; (7) a used high/low bar is cleared; (8) one position at a time, flat at the window start.";
 const PROP_NOTE: &str = "[Declared readings, not from the book] EMA = TradeStation XAverage (factor 2/(n+1), seeded with the first close). Long set-up on the close: 8-EMA above the 21-EMA and the close above the 8-EMA; the next day a buy limit at that 8-EMA ('pull-back to the 8-period EMA', p.373; 'trailing bid', p.377) fills when the low reaches it, at the level or at a lower open. Initial stop = the lower of the 21-EMA (set-up close) and entry x (1 - 4%) ('the 21-period EMA or 4 percent of the stock price, whichever is greater', p.373); target = entry x (1 + 8%) on stocks; on indices and ETFs the book's stock-index values are the default (lead decision 194: 'instead of an 8 percent target, I just use a 1 percent target and a 0.5 percent stop to start', p.374), i.e. stop = the lower of the 21-EMA and entry x (1 - 0.5%), target entry x (1 + 1%); once a close is 4% above the entry (the watermark, p.373/377) the stop becomes the 21-EMA of each close, never lowered. Stop and target rest from the bar after entry, the stop fills at the level or a gapped open, the target at the level or a gapped open; if both are reachable in one bar the stop is taken. Shorts mirror. The book gives no index watermark: the 4% watermark is kept on every instrument, so with the 1% index target the 21-EMA trail never starts before the target on indices and ETFs. p.stop_pct / p.target_pct set other values (0 = the book's value for the instrument). One position at a time; flat at the window start. [Unstated choices, honest count 8 (R4 #400/#408)] (1) the EMA is TradeStation XAverage, seeded with the first close; (2) set-up on the close: 8-EMA above the 21-EMA and the close above the 8-EMA; (3) the entry is a buy limit at the 8-EMA the next day; (4) the initial stop is the lower of the 21-EMA and 4% although the book says whichever is greater; (5) the index/ETF 1% target and 0.5% stop are taken as the default values; (6) the 4% watermark is kept on every instrument; (7) stop and target rest from the bar after entry; (8) the stop is taken if both are reachable in one bar.";
 
@@ -155,6 +155,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("kc_k", "Keltner ATR multiple", 1.5, 1., 3., 0.25), p("mom", "Momentum length", 12., 5., 30., 1.),
             p("stop_atr", "Stop: x ATR(14) (book fallback 2; 0 none)", 2., 0., 5., 0.5),
             p("asc", "1 = momentum direction decides when it contradicts the zero line (p.250 exception)", 0., 0., 1., 1.),
+            p("ttm", "Exit: 0 at loss of momentum; 1 half there, stop to entry, rest after two opposite TTM trend bars (p.297)", 0., 0., 1., 1.),
+            p("higher", "1 = take only signals in the direction of the last weekly squeeze (p.283)", 0., 0., 1., 1.),
             p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_holp" => vec![p("n", "New high/low period (bars; book 20, 17-18 'fine')", 20., 5., 60., 1.),
             p("trail", "Trailing stop bars", 2., 1., 5., 1.), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
@@ -640,12 +642,49 @@ fn bricks(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade
     out
 }
 
+/// The last bar of each completed Monday-to-Friday week up to `to`.
+fn week_ends(x: &Ctx, to: usize) -> Vec<usize> {
+    let day = |i: usize| crate::books::kftsm::days(&x.r[i].date) + 3; // 1970-01-01 was a Thursday
+    // shortcut: a Friday holiday on the newest bar is seen as a week end only once the next week's bar is there
+    (0..=to).filter(|&i| if i + 1 < x.c.len() { day(i).div_euclid(7) != day(i + 1).div_euclid(7) } else { day(i).rem_euclid(7) == 4 }).collect()
+}
+
+/// p.283: per daily bar, the side of the last squeeze fired on completed weekly bars (0 = none yet).
+fn weekly_squeeze(x: &Ctx, to: usize, n: usize, mn: usize, bk: f64, kk: f64) -> Vec<f64> {
+    let ends = week_ends(x, to);
+    let (mut h, mut l, mut c, mut start) = (vec![], vec![], vec![], 0);
+    for &e in &ends {
+        h.push(x.h[start..=e].iter().copied().fold(f64::MIN, f64::max));
+        l.push(x.l[start..=e].iter().copied().fold(f64::MAX, f64::min));
+        c.push(x.c[e]);
+        start = e + 1;
+    }
+    let (inside, mom) = squeeze_bars(&h, &l, &c, n, mn, bk, kk);
+    let mut out = vec![0.; to + 1];
+    let (mut dir, mut k) = (0., 0);
+    for (i, v) in out.iter_mut().enumerate() {
+        if k < ends.len() && ends[k] == i {
+            if k > 0 && inside[k - 1] && !inside[k] && mom[k].is_finite() && mom[k] != 0. { dir = mom[k].signum(); }
+            k += 1;
+        }
+        *v = dir;
+    }
+    out
+}
+
+/// p.297 TTM trend bar: +1 when the average of the six closes before bar `i` is in the upper half of their range, else -1.
+fn ttm(x: &Ctx, i: usize) -> f64 {
+    if i < 6 { return 0.; }
+    let avg = x.c[i - 6..i].iter().sum::<f64>() / 6.;
+    let h = x.h[i - 6..i].iter().copied().fold(f64::MIN, f64::max);
+    let l = x.l[i - 6..i].iter().copied().fold(f64::MAX, f64::min);
+    if avg > (h + l) / 2. { 1. } else { -1. }
+}
+
 /// p.401-402: weekly closes, 10-week SMA over 34-week EMA.
 fn weekly_trend(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let (fast, slow, side) = (g("fast") as usize, g("slow") as usize, g("side"));
-    let day = |i: usize| crate::books::kftsm::days(&x.r[i].date) + 3; // 1970-01-01 was a Thursday
-    // shortcut: a Friday holiday on the newest bar is seen as a week end only once the next week's bar is there
-    let ends: Vec<usize> = (0..=to).filter(|&i| if i + 1 < x.c.len() { day(i).div_euclid(7) != day(i + 1).div_euclid(7) } else { day(i).rem_euclid(7) == 4 }).collect();
+    let ends = week_ends(x, to);
     let c: Vec<f64> = ends.iter().map(|&i| x.c[i]).collect();
     if c.is_empty() { return vec![]; }
     let (s, e) = (sma(&c, fast), ema(&c, slow));
@@ -745,16 +784,32 @@ fn pivots(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade
 fn squeeze(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let (n, mn) = (g("bb") as usize, g("mom") as usize);
     let (bk, kk, sa, asc, side) = (g("bb_k"), g("kc_k"), g("stop_atr"), g("asc") == 1., g("side"));
+    let (half, higher) = (g("ttm") == 1., g("higher") == 1.);
     let atr14 = sma(&true_range(x), 14);
     let (inside, mom) = squeeze_state(x, n, mn, bk, kk);
+    let week = if higher { weekly_squeeze(x, to, n, mn, bk, kk) } else { vec![] };
     let mut out = vec![];
     let mut cur: Option<(Trade, f64)> = None;
+    let mut part: Option<(usize, f64)> = None; // the half sold at loss of momentum
+    let done = |mut t: Trade, part: &mut Option<(usize, f64)>, i: usize, px: f64, sig: usize, why: &str| {
+        let px = match part.take() {
+            Some((j, q)) => { t.exits = vec![(j, q, 0.5), (i, px, 0.5)]; (q + px) / 2. }
+            None => px,
+        };
+        close_out(t, i, px, sig, why)
+    };
     let mut pend_exit: Option<usize> = None;
     let mut pend_entry: Option<(f64, usize)> = None;
     for i in from..=to {
         if let Some(sig) = pend_exit.take() {
-            let (t, _) = cur.take().unwrap();
-            out.push(close_out(t, i, x.o[i], sig, "first lower momentum high · next open"));
+            if half && part.is_none() {
+                part = Some((i, x.o[i]));
+                if let Some((t, st)) = cur.as_mut() { *st = t.legs[0].px; }
+            } else {
+                let (t, _) = cur.take().unwrap();
+                let why = if half { "two opposite TTM bars · next open" } else { "first lower momentum high · next open" };
+                out.push(done(t, &mut part, i, x.o[i], sig, why));
+            }
         }
         if let Some((d, sig)) = pend_entry.take() {
             let mut t = new_trade(d, i, x.o[i], "open"); t.signal_i = sig;
@@ -763,10 +818,13 @@ fn squeeze(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
         }
         if let Some((t, st)) = cur.as_ref() {
             if i > t.legs[0].i && st.is_finite() { if let Some(px) = stop_fill(x, i, t.dir, *st) {
-                let (t, _) = cur.take().unwrap(); out.push(close_out(t, i, px, i, "ATR stop")); continue;
+                let why = if part.is_some() { "stop at entry" } else { "ATR stop" };
+                let (t, _) = cur.take().unwrap(); out.push(done(t, &mut part, i, px, i, why)); continue;
             } }
             let d = t.dir;
-            if i < to && mom[i].is_finite() && mom[i - 1].is_finite() && d * (mom[i] - mom[i - 1]) < 0. { pend_exit = Some(i); }
+            let exit = if part.is_some() { ttm(x, i) == -d && ttm(x, i - 1) == -d }
+                else { mom[i].is_finite() && mom[i - 1].is_finite() && d * (mom[i] - mom[i - 1]) < 0. };
+            if i < to && exit { pend_exit = Some(i); }
             continue;
         }
         if i == 0 || i >= to || !(inside[i - 1] && !inside[i]) || !mom[i].is_finite() { continue; }
@@ -774,9 +832,9 @@ fn squeeze(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
         if asc && i > 0 && mom[i - 1].is_finite() {
             if d < 0. && mom[i] > mom[i - 1] { d = 1.; } else if d > 0. && mom[i] < mom[i - 1] { d = -1.; }
         }
-        if d != 0. && (side == 0. || side == d) { pend_entry = Some((d, i)); }
+        if d != 0. && (side == 0. || side == d) && (!higher || week[i] == d) { pend_entry = Some((d, i)); }
     }
-    if let Some((mut t, _)) = cur { t = close_out(t, to, x.c[to], to, "open"); t.open = true; out.push(t); }
+    if let Some((t, _)) = cur { let mut t = done(t, &mut part, to, x.c[to], to, "open"); t.open = true; out.push(t); }
     out
 }
 
@@ -966,6 +1024,15 @@ mod pivot_tests {
         // short at 100.60; the next minute's low 100.30 moves the stop to 100.50, hit in the minute after
         assert_eq!(t.len(), 1);
         assert!((t[0].1 - 100.6).abs() < 1e-9 && (t[0].2 - 100.5).abs() < 1e-9 && t[0].0 == -1.);
+    }
+
+    #[test]
+    fn ttm_bar_follows_the_six_bars_before_it() {
+        let colour = |c: [f64; 7]| {
+            let r: Vec<crate::Row> = c.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "SPY".into(), date: format!("2000-01-0{}", i + 1), open: c, high: c + 0.1, low: c - 0.1, close: c, volume: None }).collect();
+            ttm(&Ctx::new(&r, &r, &[]), 6)
+        };
+        assert_eq!((colour([10., 10., 10., 10., 10., 12., 9.]), colour([10., 12., 12., 12., 12., 12., 9.])), (-1., 1.));
     }
 
     #[test]
