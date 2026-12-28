@@ -2,9 +2,12 @@
 //! LIVE (R4 #489b, K3 17 Dec 2026): the equity-percent daily version of Appendix 2 (stop to entry at +6 percent, profit at +11 percent). The NASDAQ 100 point rules (a-e, RSI, blackout) are not coded.
 use crate::connors::{claim, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::mk;
+use crate::options as opt;
 
 pub const BOOK: &str = "rvsw";
 const ID: &str = "rvsw_swing_chart";
+pub const PUT: &str = "rvsw_long_tail_put";
+const PUT_NOTE: &str = "[3 card-specific unstated choices (R4 #1055)] Printed (pdf pp.190-192): write a naked put at or slightly below the money, nearest expiry month, on a long tail down buy signal (p.118: a fall of about 20 boxes, then the first 3-box reversal up). Choices: (1) the box scale is Dorsey's standard table (card dopfc_long_tail_down), the book prints none; (2) strike = the highest traded strike at or below the signal day's close; (3) held to expiry, no stop. Adaptation: SPY, QQQ, IWM option chains (no single-stock options held); sold at the signal day's close.";
 const NOTE: &str = "[Declared version (R4 #340/#380), 4 counted unstated readings (#339/#489b); the equity-percent version of Appendix 2 only] Printed (pp.43-59, 78-79, 208): an up day has a higher high and a higher low than the previous day, a down day a lower high and a lower low, inside days are ignored (p.43); a countertrend swing is 3 or more days (Mod 1, p.46-47: a 3-bar chart sets the trade up and a 1-bar chart activates it): after a rally of at least 3 up days in a downtrend a stop order to sell sits below the previous day's low and is moved up each day, the stop loss goes just above the assumed swing high (the rally's highest high); a third day that is an outside day with a higher high is part of the rally and the sell stop below the second day's low is hit on that day (Mod 2, p.47-48); the trend turns down when the last swing low is breached by about 0.5 percent for equities (turns up when the last swing high is) and the trade is taken on the breach (p.40-41, 56-57); with no nearby swing point the stop is 2.5 percent (p.79); Appendix 2 rules for a stock (Rio Tinto): stop and entry orders 6p (about 0.5 percent) beyond the level, stop moved to entry after the trade is 6 percent in profit, profits taken at 11 percent (p.208). Not coded: the doubling up in linear phases, the half position at 11 percent and the rest at 25 percent or an extreme RSI, the NASDAQ 100 point rules, the false-start and failed-signal pages (pp.62-73), and the author's discretion in the Rio Tinto trade list (the printed list is not matched: it kills and avoids trades by judgement). Counted readings (the complex swing is the first): (1) complex swings are not coded: a swing is 3 or more up (down) days, inside days skipped, where one single day against a run that is still under 3 days is an interruption that does not break it (Mod 3, p.49-51, coded as printed), while a swing with two or more interrupting days is not coded (in the code the first interrupting day is skipped and the second starts the opposite run at 1 instead of 2, one day short for a genuine two-day opposite move) (the book says to back off when unclear, p.55); (2) nearby swing point: the change-of-trend stop is the last opposite swing point beyond the 0.5 percent order offset when that is within 2.5 percent of the entry, else 2.5 percent from the entry; (3) when a continuation order and a change-of-trend breach both fall on one day the change of trend is taken and the continuation order is dropped; (4) the start state: there is no trend until the first breach of a confirmed swing point, swing points are confirmed from the first run of 3 or more days. Conventions: orders fill at their level or at the open when it gaps through; the stop is tested first, then the 11 percent target; the stop moves to entry once the day's high (low) has touched 6 percent in profit (App.2 says after the swing has moved 6 percent in your favour), effective from the next day; management starts the day after entry; one position at a time, a change-of-trend breach against an open position closes it at the breach level; an open trade at the end is marked at the last close. Nothing is compared with the printed NASDAQ 100 or Rio Tinto lists. No costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -15,10 +18,22 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|After a 3-day rally in a downtrend sell below the previous day's low (mirror in an uptrend); a breach of the last swing point is a change-of-trend entry (pp.46-48, 56-57)",
             "X|Stop just beyond the assumed swing point (2.5 percent when none is near), stop to entry after 6 percent, profit at 11 percent (pp.78-79, 208)",
         ],
-        notes: NOTE, claim: claim("NASDAQ 100 Apr 2001 to Apr 2002: 13 trades", "n/a", "11 winners, 2 losers, +2624 points (book)", "days to weeks", "NASDAQ 100, 2001-2002") }]
+        notes: NOTE, claim: claim("NASDAQ 100 Apr 2001 to Apr 2002: 13 trades", "n/a", "11 winners, 2 losers, +2624 points (book)", "days to weeks", "NASDAQ 100, 2001-2002") },
+    StrategyDef { id: PUT, name: "Rivalland naked put on a long tail down buy signal", group: "Swing charting", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"By writing a naked put at or slightly below the money\" (p.190) on \"a long tail down buy signal\" (p.191); \"it is best to choose the nearest expiry month\" (p.192)",
+            "X|Held to expiry: the premium is kept, or the put is exercised (pp.191-192)",
+        ],
+        notes: PUT_NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("rvsw", "Rivalland swing chart", "3-bar set-up, 1-bar trigger")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id {
+    ID => Some(("rvsw", "Rivalland swing chart", "3-bar set-up, 1-bar trigger")),
+    PUT => Some(("rvsw_put", "Rivalland naked puts", "long tail down buy signal")),
+    _ => None,
+} }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == PUT { return Some(vec![ParamDef { key: "tail", label: "Boxes in the down column (printed about 20)", def: 20., min: 5., max: 40., step: 1. }]); }
     (id == ID).then(|| vec![
         ParamDef { key: "buf", label: "Order offset beyond a level, percent (0.5)", def: 0.5, min: 0.1, max: 2., step: 0.1 },
         ParamDef { key: "be", label: "Stop to entry after, percent (6)", def: 6., min: 2., max: 20., step: 1. },
@@ -30,7 +45,42 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 struct Pos { d: f64, e: usize, ep: f64, stop: f64, tgt: f64, be: f64, arm: bool, cot: bool }
 
+pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<opt::Pos>, String>> {
+    if id != PUT { return None; }
+    let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
+    let tail = p.get("tail").copied().unwrap_or(20.).round().max(1.) as i64;
+    let mut w = opt::Window::new(chain, x, 8);
+    let (mut out, mut resume) = (Vec::new(), from);
+    for i in super::dopfc::tail_buys(x, from, to, 3, tail) {
+        if i < resume || i >= to { continue; }
+        let day = w.at(i);
+        let today = opt::ymd(&x.r[i].date);
+        let Some(e) = opt::expiries(day).into_iter().find(|&e| opt::ltd(x, e) > today) else { continue };
+        let Some(k) = opt::strikes(day, e, true).into_iter().rev().find(|&k| k <= x.c[i]) else { continue };
+        let c = opt::Contract { expiry: e, put: true, strike: k };
+        let Some(px0) = w.quote(i, c).and_then(|q| q.fill_close()) else { continue };
+        let (j, pnl, why, open, marks) = opt::follow(&mut w, x, c, -1.0, i, px0, to, &mut |_| None);
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, traded: opt::traded(&[(px0, -1.0, &pnl)]), pnl, open,
+            reason: format!("{why} · sold {k} put exp {e} at {px0:.2} on {} · {}", x.r[i].date, marks.text()) });
+        if open { break; }
+        resume = j + 1;
+    }
+    Some(Ok(out))
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == PUT { return option_positions(id, x, from, to, p).map(|r| opt::account(r.unwrap_or_default(), from, to, 0.0).trades); }
+    walk(id, x, from, to, p, &mut Vec::new())
+}
+
+/// The swing chart's trend at the close of bar from + 1 + k: -1 after a sell signal, +1 after a buy signal, 0 before the first.
+pub(crate) fn trend(x: &Ctx, from: usize, to: usize) -> Vec<f64> {
+    let mut t = vec![0.0]; // bar `from`
+    walk(ID, x, from, to, &Params::new(), &mut t);
+    t
+}
+
+fn walk(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, trend: &mut Vec<f64>) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str| super::jb624::getp(id, p, k);
     let (b, bep, tp, cap, nrun) = (g("buf") / 100., g("be") / 100., g("tgt") / 100., g("cap") / 100., g("run").round() as usize);
@@ -116,6 +166,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if t < 0. && up >= nrun { pend = Some((-1., l[i] * (1. - b), uh)); }
             else if t > 0. && dn >= nrun { pend = Some((1., h[i] * (1. + b), dl)); }
         }
+        trend.push(t);
     }
     if let Some(q) = pos { out.push(mk(q.d, q.e, q.ep, "stop", to, c[to], "open", true, to)); }
     let _ = (|q: &Pos| q.cot);

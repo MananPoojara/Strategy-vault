@@ -276,6 +276,7 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &crate::connors::
         .or_else(|| tywew::option_positions(id, x, from, to, p)) // lane K6 (R4 #1053)
         .or_else(|| opedge::option_positions(id, x, from, to, p)) // lane K4 (21 Dec 2026)
         .or_else(|| fotol::option_positions(id, x, from, to, p))
+        .or_else(|| rvsw::option_positions(id, x, from, to, p)) // lane K6 (R4 #1055)
         .or_else(|| hfm::option_positions(id, x, from, to, p))
         .or_else(|| elm98::option_positions(id, x, from, to, p))
         .or_else(|| as51ts::option_positions(id, x, from, to, p)) // lanes F2 / F4: NIFTY / BANKNIFTY weekly 1-minute prices (src/optw1.rs)
@@ -292,7 +293,7 @@ pub fn coverage(id: &str, x: &Ctx) -> Option<(String, String)> {
 pub fn is_option_rule(id: &str) -> bool { RULES.contains(&id) }
 /// Every rule that runs on real option prices (instrument_policy admits each on its own instruments).
 pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_three_put", "oiss_plus_three_call", "otvt_cvr1_sell_puts",
-    "ccl08_weekly_rsi_options", "mahrs_covered_calls", "spmt_eom_puts", "rhoads_putwrite", "sdwcs_put_spread", "sdwcs_call_spread", "tywew_naked_put", "tywew_credit_spread",
+    "ccl08_weekly_rsi_options", "mahrs_covered_calls", "spmt_eom_puts", "rhoads_putwrite", "sdwcs_put_spread", "sdwcs_call_spread", "tywew_naked_put", "tywew_credit_spread", "rvsw_long_tail_put",
     "ccl08_quick_scalp", "fotol_adjusted_cc", "fotol_bb_breakout", "fotol_covered_call", "fotol_monthend_call", "fotol_pullback_calls", "fotol_calendar_spread", // + lane K29
     "hfm_und", "hfm_und_long", "hfm_und_short", // + lane K34 (decision 186)
     "otvt_diz_short_strangle", // + lane K54 (decision #229 (4))
