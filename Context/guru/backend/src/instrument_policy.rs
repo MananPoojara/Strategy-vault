@@ -1969,7 +1969,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         // ---- Bruce Babcock block (26 Oct 2026, lane B): held Live rules
         // ---- end Bruce Babcock held
         // ---- Masonson block (26 Oct 2026): held Live rules
-        "masmt_vakkur_lev_seasonal"|"masmt_vakkur_lev_all"|"masmt_pres_lev2"|"masmt_pres_lbm"|"masmt_pres_optimal"=>"Held: this 2:1 margin card runs on the S&P 500 index (Norgate $SPX) only; other tickers are not admitted (the margin and T-bill rates are US rates).",
+        "masmt_vakkur_lev_seasonal"|"masmt_vakkur_lev_all"|"masmt_pres_lev2"|"masmt_pres_lbm"|"masmt_pres_optimal"|"masmt_merriman_lev"|"masmt_vl4_lev"=>"Held: this 2:1 margin card runs on the S&P 500 index (Norgate $SPX) only; other tickers are not admitted (the margin and T-bill rates are US rates).",
         // ---- end Masonson block
         // ---- Art Collins block (26 Oct 2026): held Live rules
         // ---- end Art Collins block
@@ -2696,7 +2696,7 @@ mod tests {
         use crate::books::{masmt};
         let all:Vec<StrategyDef>=masmt::catalogue().into_iter().collect();
         let mut want:Vec<&str>=masmt::REVIEWED.iter().copied().collect();
-        for id in ["masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal"] {assert!(!want.contains(&id) && held_reason(id).is_some_and(|r|r.starts_with("Held: ")),"{id}");}
+        for id in ["masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","masmt_merriman_lev","masmt_vl4_lev"] {assert!(!want.contains(&id) && held_reason(id).is_some_and(|r|r.starts_with("Held: ")),"{id}");}
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
