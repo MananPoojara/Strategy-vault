@@ -190,7 +190,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_sector_bp" => vec![],
         "pnf_short_rally" => vec![boxes, fill],
         "pnf_pullback" => vec![p("within", "Instead of the line itself: buy within this percent above it, with positive relative strength in X's (Dorsey p.193-194 prints 10; 0 = off)", 0., 0., 25., 1.), boxes,
-            p("fill", "0 = buy at the trend line as it is touched (p.152), 1 = the signal day's close, 2 = the next open", 0., 0., 2., 1.)],
+            p("fill", "0 = buy at the trend line as it is touched (p.152; with within above 0: the next open), 1 = the signal day's close, 2 = the next open", 0., 0., 2., 1.)],
         "pnf_selling_climax" => vec![p("weeks", "Weeks held", 13., 1., 52., 1.), fill],
         "pnf_market_lows" => vec![p("days", "Window in trading days", 63., 5., 252., 1.), fill],
         "pnf_stock_rs" => vec![p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5), p("columns", "Enter only while the RS chart is also in a column of X's (1 = yes)", 0., 0., 1., 1.), fill],
