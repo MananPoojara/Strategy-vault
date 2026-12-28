@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel", "mptae_kst_12m", "mptae_kst_trend", "mptae_kst_dip", "mptae_discount_low", "mptae_yield_ema", "mptae_yield_pt", "mptae_secular_dev", "mptae_udvol_line", "mptae_udvol_kst", "mptae_arms150", "mptae_nnh_line", "mptae_staples", "mptae_govt_baa"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel", "mptae_kst_12m", "mptae_kst_trend", "mptae_kst_dip", "mptae_discount_low", "mptae_yield_ema", "mptae_yield_pt", "mptae_secular_dev", "mptae_udvol_line", "mptae_udvol_kst", "mptae_arms150", "mptae_nnh_line", "mptae_staples", "mptae_govt_baa", "mptae_comm_nnh", "mptae_comm_diff", "mptae_ctry_diff"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -130,6 +130,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["F|12-month rate of change of the government bond yield divided by the Moody's BAA yield (p.614)",
             "E|Buy when the rate of change turns up from below -15 (p.615)", "X|Sell when it turns down from above +15"],
           "[R4 #1058, 3 choices] 10-year Treasury yield (the book's 20-year series is not held); reversal = the first month the rate of change moves back; long or cash (p.short = 1 reverses). Monthly averages, each used one month later, from 1962. US stocks and indices only.") },
+        StrategyDef { needs_series: &["MPTAE_COMM_NNH"], ..d("mptae_comm_nnh", "Commodity net new high line against its 100-day average", "Ch.27 · Breadth: commodities (p.592)",
+          &["F|Running total of commodities at a 165-day closing high less those at a 165-day low (p.592)",
+            "E|Buy commodities when the line is above its 100-day average", "X|Sell when it is below"],
+          "[R4 #1058, 2 choices] own basket (not the book's): the commodity futures held, counted once at least 10 have 165 days, data to 2020; traded on the CRB index and the commodity futures only. Long or cash (p.short = 1 reverses). The book calls it an imperfect guide to the primary trend.") },
+        StrategyDef { needs_series: &["MPTAE_COMM_M24"], ..d("mptae_comm_diff", "Commodity diffusion: share above the 24-month average", "Ch.27 · Breadth: commodities (p.594-595)",
+          &["F|Percentage of commodities above their 24-month average, smoothed by a 9-month average, and a 9-month average of that (p.594)",
+            "E|Buy when the smoothed line turns up from an extreme and crosses its average", "X|Sell when it turns down from the other extreme and crosses it"],
+          "[R4 #1058, 4 choices] the commodity futures held, not the book's CRB spot basket (at least 10, data to 2020); extremes below 30 and above 70; reversal = the cross of the average; traded on the CRB index and the commodity futures. The book advises waiting for the price to confirm.") },
+        StrategyDef { needs_series: &["MPTAE_CTRY_M24"], ..d("mptae_ctry_diff", "World diffusion: country indexes above their 24-month average", "Ch.33 · International markets (p.714-715)",
+          &["F|Percentage of country indexes above their 24-month average, and its 9-month average (p.714)",
+            "E|Buy when it reverses from below the equilibrium and crosses above its average", "X|Sell when it crosses below its average from the overbought zone"],
+          "[R4 #1058, 3 choices] the country ETFs held (US dollars, from 1996) in place of local-currency indexes from 1969; the book's zero line read as 50%; overbought zone 75%. Traded on SPY, the S&P 500, ACWI, EFA and the country ETFs.") },
         d("mptae_roc_ma", "Rate of change crossing its moving average", "Ch.8 · Rate of Change (p.288)",
           &["E|Buy when the rate of change crosses above its moving average (p.288)", "X|Sell when it crosses below"],
           "[R4 #1058, 3 choices] 12-session ROC, 10-session simple average (p.roc, p.ma); the book's short-against-long average of ROC is the other printed form, not coded. Daily closes; long or cash (p.short = 1 reverses)."),
@@ -207,6 +219,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_nnh_line" => ("mptae_nnh", "Pring TA Explained new highs", "Cumulative line"),
         "mptae_staples" => ("mptae_conf", "Pring TA Explained confidence", "Staples momentum"),
         "mptae_govt_baa" => ("mptae_conf", "Pring TA Explained confidence", "Government / BAA momentum"),
+        "mptae_comm_nnh" => ("mptae_breadth", "Pring TA Explained breadth", "Commodity net new highs"),
+        "mptae_comm_diff" => ("mptae_breadth", "Pring TA Explained breadth", "Commodity diffusion"),
+        "mptae_ctry_diff" => ("mptae_breadth", "Pring TA Explained breadth", "World country diffusion"),
         "mptae_secular_dev" => ("mptae_secular", "Pring TA Explained secular", "3/12-year deviation"),
         "mptae_coppock" => ("mptae_mom", "Pring TA Explained momentum", "Coppock buy, standard exits"),
         _ if id.starts_with("mptae_") => ("mptae_nt", "Pring TA Explained (not testable)", "-"),
@@ -248,6 +263,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_nnh_line" => vec![p("ma", "Average of the line, days", 100., 20., 200., 10.), p("weekly8", "8-day net new highs above zero instead (1)", 0., 0., 1., 1.), short],
         "mptae_staples" => vec![p("ma", "Average, days", 50., 20., 200., 5.), p("advance", "Days the average is advanced", 10., 0., 30., 1.)],
         "mptae_govt_baa" => vec![p("zone", "Extreme zone, % change", 15., 5., 40., 1.), short],
+        "mptae_comm_nnh" => vec![p("ma", "Average, days", 100., 30., 200., 10.), short],
+        "mptae_comm_diff" => vec![p("low", "Buy extreme, %", 30., 5., 50., 5.), p("high", "Sell extreme, %", 70., 50., 95., 5.), short],
+        "mptae_ctry_diff" => vec![p("low", "Buy from below, %", 50., 5., 60., 5.), p("high", "Overbought zone, %", 75., 50., 95., 5.), short],
         "mptae_secular_dev" => vec![p("fast", "Short average, years", 3., 1., 5., 1.), p("slow", "Long average, years", 12., 8., 20., 1.), p("low", "Turn up from this deviation, %", -10., -40., 0., 1.), p("high", "Sell on a cross below this, %", 40., 10., 80., 1.)],
         "mptae_yield_pt" => vec![p("pct", "Swing size, % of the yield", 12.5, 5., 30., 0.5), short],
         "mptae_coppock" => vec![p("exit", "Exit: 0 = after hold bars, 1 = 2 x ATR(5) trail, 2 = first up close [0-2 not from the book]; 3 = Middleton: hold N months (S&C V.12:11, 1994)", 0., 0., 3., 1.),
@@ -504,6 +522,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let st = govt_baa(x, crate::books::full_series("DGS10")?, crate::books::full_series("BAA_M")?, g("zone"));
             states(x, from, to, &st, long_only, ["confidence turned down from an extreme", "confidence turned up from an extreme"])
         }
+        "mptae_comm_nnh" => {
+            if !commodity(&x.r[0].ticker) { return None; }
+            let line = crate::books::full_series("MPTAE_COMM_NNH")?;
+            let v: Vec<f64> = line.values().copied().collect();
+            let m = sma(&v, u("ma"));
+            let by: std::collections::BTreeMap<&String, i8> = line.keys().enumerate().filter_map(|(k, d)| sign(v[k], m[k]).map(|s| (d, s))).collect();
+            // the breadth ends in 2020: no reading more than a week old
+            let st: Vec<_> = (0..n).map(|i| by.range::<String, _>(..=&x.r[i].date).next_back().filter(|(d, _)| days(&x.r[i].date) - days(d) <= 7).map(|r| *r.1)).collect();
+            states(x, from, to, &st, long_only, ["net new high line below its average", "net new high line above its average"])
+        }
+        "mptae_comm_diff" | "mptae_ctry_diff" => {
+            let world = id == "mptae_ctry_diff";
+            let t = x.r[0].ticker.as_str();
+            if world { if !(matches!(t, "SPY" | "SPX" | "ACWI" | "EFA") || COUNTRY.contains(&t)) { return None; } } else if !commodity(t) { return None; }
+            let st = diffusion(x, crate::books::full_series(if world { "MPTAE_CTRY_M24" } else { "MPTAE_COMM_M24" })?, if world { 1 } else { 9 }, g("low"), g("high"));
+            states(x, from, to, &st, long_only, ["diffusion turned down from an extreme", "diffusion turned up from an extreme"])
+        }
         "mptae_vol_break" => vol_break(x, from, to, u("ma"), g("mult")),
         "mptae_vol_record" => vol_record(x, from, to, u("look"), u("near")),
         "mptae_coppock" => coppock(x, from, to, &mo, g("exit").round() as i64, u("hold"), u("months"), g("avg") >= 0.5),
@@ -661,6 +696,81 @@ fn govt_baa(x: &Ctx, gov: &std::collections::BTreeMap<String, f64>, baa: &std::c
         let m = index(&x.r[i].date) - 1;
         let (Some(a), Some(b)) = (roc(m - 1), roc(m)) else { continue };
         st[i] = if a < -zone && b > a { Some(1) } else if a > zone && b < a { Some(-1) } else { None };
+    }
+    // flat until the first signal, which counts as a change
+    if let Some(i) = st.iter().position(|s| s.is_some()) { if i > 0 { st[i - 1] = st[i].map(|s| -s); } }
+    st
+}
+
+const COUNTRY: &[&str] = &["EWA", "EWC", "EWD", "EWG", "EWH", "EWI", "EWJ", "EWK", "EWL", "EWM", "EWN", "EWO", "EWP", "EWQ", "EWS", "EWT", "EWU", "EWW", "EWY", "EWZ"];
+const NOT_COMMODITY: &[&str] = &["&6J", "&6A", "&6B", "&6C", "&6S", "&6E", "&SP", "&ES", "&NQ", "&NKD", "&ZB", "&ZF", "&ZN", "&ZT", "&GE", "&DX", "&YYT", "&YXT", "&YAP", "&FESX", "&FSMI", "&FGBL", "&CGB", "&SXF", "&FCE", "&FDAX", "&LFT", "&LLG"];
+fn commodity_future(t: &str) -> bool { crate::futures::of_ticker(t).is_some_and(|m| !NOT_COMMODITY.contains(&m.sym)) }
+fn commodity(t: &str) -> bool { t == crate::futures::CRB_TICKER || commodity_future(t) }
+fn month_number(d: &str) -> i32 { d[..4].parse::<i32>().unwrap_or(0) * 12 + d[5..7].parse::<i32>().unwrap_or(1) - 1 }
+fn days(d: &str) -> i32 { month_number(d) * 31 + d[8..10].parse::<i32>().unwrap_or(0) }
+
+/// The breadth series of p.592-595 (commodity futures) and p.714-715 (country ETFs), built once from the price data;
+/// a reading needs at least 10 members with the history.
+pub fn breadth(data: &std::collections::BTreeMap<String, Vec<crate::Row>>) -> Vec<(&'static str, std::collections::BTreeMap<String, f64>)> {
+    use std::collections::BTreeMap;
+    let commodities: Vec<&Vec<crate::Row>> = data.iter().filter(|(t, _)| commodity_future(t)).map(|x| x.1).collect();
+    let countries: Vec<&Vec<crate::Row>> = COUNTRY.iter().filter_map(|t| data.get(*t)).collect();
+    let mut net: BTreeMap<String, (f64, usize)> = BTreeMap::new();
+    for rows in &commodities {
+        for i in 165..rows.len() {
+            let before = rows[i - 165..i].iter().map(|r| r.close);
+            let (hi, lo) = before.fold((f64::MIN, f64::MAX), |(h, l), c| (h.max(c), l.min(c)));
+            let e = net.entry(rows[i].date.clone()).or_default();
+            e.0 += (rows[i].close > hi) as i8 as f64 - (rows[i].close < lo) as i8 as f64;
+            e.1 += 1;
+        }
+    }
+    let mut total = 0.;
+    let line = net.into_iter().filter(|(_, v)| v.1 >= 10).map(|(d, v)| { total += v.0; (d, total) }).collect();
+    let share = |members: &[&Vec<crate::Row>]| {
+        let mut by: BTreeMap<String, (String, f64, f64)> = BTreeMap::new(); // month -> last date, members above, members
+        for rows in members {
+            let ends: Vec<&crate::Row> = (0..rows.len()).filter(|&i| i + 1 == rows.len() || rows[i].date[..7] != rows[i + 1].date[..7]).map(|i| &rows[i]).collect();
+            for w in ends.windows(24) {
+                let last = w[23];
+                let e = by.entry(last.date[..7].to_string()).or_default();
+                if last.date > e.0 { e.0 = last.date.clone(); }
+                e.1 += (last.close > w.iter().map(|r| r.close).sum::<f64>() / 24.) as u8 as f64;
+                e.2 += 1.;
+            }
+        }
+        by.into_values().filter(|v| v.2 >= 10.).map(|v| (v.0, 100. * v.1 / v.2)).collect::<BTreeMap<_, _>>()
+    };
+    vec![("MPTAE_COMM_NNH", line), ("MPTAE_COMM_M24", share(&commodities)), ("MPTAE_CTRY_M24", share(&countries))]
+}
+
+/// p.594 / p.714: the share (smoothed over `smooth` months) against its 9-month average, at each month-end bar. Buy on a
+/// cross above after a reading below `low` since the last cross down; sell on a cross below after a reading above `high`.
+fn diffusion(x: &Ctx, share: &std::collections::BTreeMap<String, f64>, smooth: usize, low: f64, high: f64) -> Vec<Option<i8>> {
+    let raw: Vec<f64> = share.values().copied().collect();
+    let line = if smooth > 1 { sma(&raw, smooth) } else { raw };
+    let start = smooth - 1;
+    let tail = sma(&line[start.min(line.len())..], 9);
+    let (mut min, mut max) = (f64::MAX, f64::MIN);
+    let mut signal = std::collections::BTreeMap::new();
+    let mut before = None;
+    for (k, date) in share.keys().enumerate().skip(start) {
+        let (v, m) = (line[k], tail[k - start]);
+        min = min.min(v);
+        max = max.max(v);
+        // a level share equals its average exactly; rounding noise must not make it a cross
+        let Some(side) = sign((v * 1e6).round(), (m * 1e6).round()) else { continue };
+        if before.is_some_and(|b| b != side) {
+            if side > 0 { if min < low { signal.insert(month_number(date), 1i8); } max = v; }
+            else { if max > high { signal.insert(month_number(date), -1i8); } min = v; }
+        }
+        before = Some(side);
+    }
+    let n = x.r.len();
+    let mut st = vec![None; n];
+    for i in 0..n {
+        if i + 1 < n && x.r[i].date[..7] == x.r[i + 1].date[..7] { continue; }
+        st[i] = signal.get(&month_number(&x.r[i].date)).copied();
     }
     // flat until the first signal, which counts as a change
     if let Some(i) = st.iter().position(|s| s.is_some()) { if i > 0 { st[i - 1] = st[i].map(|s| -s); } }
