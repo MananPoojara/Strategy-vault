@@ -1381,7 +1381,7 @@ mod r4_1087_order_start_tests {
         ("dl10b_egp", "dl10b", ""),
         ("dlost_bow_tie dlost_simple_pb dlost_tko dlost_tpp", "dlost", ""),
         ("jbid_inside_day", "jbid", ""),
-        ("jcmtt_propulsion", "jcarter", ""),
+        ("jcmtt_propulsion", "jcarter", "crate::intraday::entry_bar(x, i); // R4 #1096"), // daily bars; the file's minute cards are SPY ones
         ("jkppnt_code", "jkppnt", ""),
         ("jnits_impact", "jnits", ""),
         ("jr_zulu", "joe_ross_rules", ""),
