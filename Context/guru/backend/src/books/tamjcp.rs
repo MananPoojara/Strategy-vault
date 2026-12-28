@@ -62,12 +62,60 @@ const CARDS: &[(&str, &str, &str, &str, &str)] = &[
     ("tamjc_tweezers", "Tweezers bottom and top, confirmed", "Tweezers",
         "E|Two candles with matching lows (bottom) or highs (top); buy when candle 3 closes above the high of candles 1 and 2, sell when it closes below their low (p.113-114)",
         "X|Stop: \"sell-stop below the lowest low of candles 1 and 2\" / \"buy-stop above the highest high of candles 1 and 2\" (p.113-114)"),
+    ("tamjc_dojistar", "Doji-star at the bottom and at the top, confirmed by candle 3", "Doji-star",
+        "E|A doji that gaps away from a black (white) day; candle 3 closes above the highest high (below the lowest low) of candles 1 and 2 (p.116-117).",
+        "X|Stop beyond candles 1, 2 and 3 (p.116-117)"),
+    ("tamjc_morningdojistar", "3-river morning and evening doji-star", "3-river doji-star",
+        "E|Doji-star whose third candle does not leave an island; entry on candle 3 when it closes beyond candles 1-2, else on candle 4 beyond candles 1-3 (p.117-120).",
+        "X|Stop beyond candles 1-3 (the evening star's fourth-candle entry: 1-4) (p.117-120)"),
+    ("tamjc_abandonedbaby", "Abandoned baby bottom and top", "Abandoned baby",
+        "E|Doji-star with a window between the doji and candle 3; entry as the 3-river doji-star (p.122-124).",
+        "X|Stop beyond candles 1-3 (the bottom's fourth-candle entry: 1-4) (p.122-124)"),
+    ("tamjc_riverstar", "3-river morning and evening star", "3-river star",
+        "E|Long first day, a small spinning top gapping away; candle 3 closes beyond candles 1-2, else candle 4 (p.126).",
+        "X|Stop beyond candles 1-3 (as the doji-star pages print) (p.126)"),
+    ("tamjc_tristar", "Tri-star bottom and top", "Tri-star",
+        "E|Three doji, the second gapping away, the third back; the next candle closes beyond the first doji's high (low) (p.128).",
+        "X|Stop beyond the three doji (the book prints none) (p.128)"),
+    ("tamjc_breakaway", "Breakaway three-new-price bottom and top", "Breakaway",
+        "E|Long day, a window, three small candles making new lows (highs); the fifth, a long candle of the other colour, closes beyond candles 2-4 (p.130-131).",
+        "X|Stop beyond candles 2-5 (p.130-131)"),
+    ("tamjc_threegaps", "Black three gaps and white three gaps", "Three gaps",
+        "E|Four same-coloured candles each opening beyond the previous close; the fifth, of the other colour, closes beyond the close of candle 3 (p.133-134).",
+        "X|Stop beyond candles 3, 4 and 5 (p.133-134)"),
+    ("tamjc_soldiers", "Three white soldiers and three black crows", "Soldiers / crows",
+        "E|Three candles of one colour, each closing further and near its extreme, opening in or just beyond the previous body; enter on the third (p.136-137).",
+        "X|Stop beyond the three candles (p.136-137)"),
+    ("tamjc_advanceblock", "Advance block (sell)", "Advance block",
+        "E|Three rising white candles, the second and third with long upper shadows; candle 4 closes below the lows of candles 2 and 3 (p.139-140).",
+        "X|Stop above the highest high of candles 1-3 (p.139-140)"),
+    ("tamjc_deliberation", "Deliberation / stalled pattern (sell)", "Deliberation",
+        "E|Two long white candles and a small spinning top above or beside the second close; candle 4 closes below the lows of candles 2 and 3 (p.141-142).",
+        "X|Stop above the highest high of candles 1-3 (p.141-142)"),
+    ("tamjc_twocrows", "Upside gap two crows (sell)", "Upside gap two crows",
+        "E|Long white day, a small black spinning top gapping above, a black candle opening higher and closing lower; candle 4 closes below the lows of candles 2 and 3 (p.143-144).",
+        "X|Stop above the highs of candles 2 and 3 (p.143-144)"),
+    ("tamjc_babyswallow", "Concealing baby swallow (buy)", "Concealing baby swallow",
+        "E|Two black marubozu, a black inverted hammer gapping down, a black candle engulfing it; candle 5 closes above the high of candle 4 (p.145-146).",
+        "X|Stop below the low of candle 4 (p.145-146)"),
+    ("tamjc_ladder", "Ladder bottom (buy)", "Ladder bottom",
+        "E|Three long falling black candles and a black inverted hammer; candle 5 closes above the highest high of candles 3 and 4 (p.147-148).",
+        "X|Stop below the low of candle 4 (p.147-148)"),
+    ("tamjc_tower", "Tower bottom and top", "Tower",
+        "E|A long candle, one to four small ones, a long candle of the other colour; the next candle closes beyond the two before it (p.149-151).",
+        "X|Stop beyond the second tower and the confirmation candle (p.149-151)"),
+    ("tamjc_records", "Eight new record lows or highs", "Eight-to-ten records",
+        "E|Eight consecutive lower lows (higher highs); a white (black) candle closes beyond the two candles before it (p.153-154).",
+        "X|Stop beyond the last two candles (p.153-154)"),
 ];
+
+const LONG: &[&str] = &["tamjc_hammer", "tamjc_babyswallow", "tamjc_ladder"];
+const SHORT: &[&str] = &["tamjc_hangingman", "tamjc_advanceblock", "tamjc_deliberation", "tamjc_twocrows"];
 
 pub fn has(id: &str) -> bool { CARDS.iter().any(|c| c.0 == id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    CARDS.iter().map(|&(id, name, _, entry, stop)| StrategyDef { id, name, group: "Ch.3 Single candles \u{b7} Ch.4 Reversal patterns", session: 0, dir: match id { "tamjc_hammer" => "Long", "tamjc_hangingman" => "Short", _ => "Long/Short" },
+    CARDS.iter().map(|&(id, name, _, entry, stop)| StrategyDef { id, name, group: "Candlestick patterns (ch.3-5)", session: 0, dir: if LONG.contains(&id) { "Long" } else if SHORT.contains(&id) { "Short" } else { "Long/Short" },
         status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "tamjc", claim: None, notes: NOTE,
         rules: Box::leak(Box::new([entry, stop, "F|Trend: close above / below the 24-day average (p.200, p.223)"])) }).collect()
 }
@@ -136,8 +184,120 @@ fn setup(id: &str, x: &Ctx, i: usize) -> (Side, Side) {
         "tamjc_haramicross" => two(a.long() && black && b.doji() && inside, a.long() && white && b.doji() && inside),
         "tamjc_pigeon" => two(a.long() && black && bb && b.short() && inside && b.o > a.c, a.long() && white && bw && b.short() && inside && b.o < a.c),
         "tamjc_tweezers" => two((a.l - b.l).abs() <= b.tol(), (a.h - b.h).abs() <= b.tol()),
-        _ => (None, None),
+        _ => long_setup(id, x, i),
     }
+}
+
+/// Patterns of three or more candles; candle `i` is the one that triggers. `k(n)` is the candle `n` days before it.
+fn long_setup(id: &str, x: &Ctx, i: usize) -> (Side, Side) {
+    let k = |n: usize| K::at(x, i - n);
+    // lowest low / highest high from `a` days back to `b` days back
+    let lo = |a: usize, b: usize| (i - a..=i - b).map(|j| x.l[j]).fold(f64::INFINITY, f64::min);
+    let hi = |a: usize, b: usize| (i - a..=i - b).map(|j| x.h[j]).fold(f64::NEG_INFINITY, f64::max);
+    let white = |c: &K| c.c > c.o;
+    let black = |c: &K| c.c < c.o;
+    let spin = |c: &K| c.short() && !c.doji() && c.body() < c.upper() + c.lower();
+    let inv = |c: &K| c.range() > 0.0 && !c.doji() && c.upper() >= 2.0 * c.body() && c.lower() <= c.tol();
+    let mut out: (Side, Side) = (None, None);
+    match id {
+        "tamjc_dojistar" => {
+            let (a, b) = (k(2), k(1));
+            if b.doji() && black(&a) && b.o < a.c && x.c[i] > x.o[i] { out.0 = Some((hi(2, 1), lo(2, 0))); }
+            if b.doji() && white(&a) && b.o > a.c && x.c[i] < x.o[i] { out.1 = Some((lo(2, 1), hi(2, 0))); }
+        }
+        // the star is candle 2; `late` = the entry comes on candle 4
+        "tamjc_morningdojistar" | "tamjc_abandonedbaby" | "tamjc_riverstar" => {
+            for late in [0usize, 1] {
+                let (a, b, c) = (k(2 + late), k(1 + late), k(late));
+                let star = if id == "tamjc_riverstar" { a.long() && spin(&b) } else { b.doji() };
+                if !star { continue; }
+                let island_up = c.l > b.h;
+                let island_dn = c.h < b.l;
+                let kind = |island: bool| match id { "tamjc_abandonedbaby" => island, "tamjc_morningdojistar" => !island, _ => true };
+                let third_white = id == "tamjc_riverstar" || white(&c);
+                let third_black = id == "tamjc_riverstar" || black(&c);
+                if black(&a) && b.o < a.c && kind(island_up) {
+                    let first = hi(2 + late, 1 + late);
+                    if late == 0 { if third_white { out.0 = Some((first, lo(2, 0))); } }
+                    else if third_white && c.c <= first && (id == "tamjc_riverstar" || x.c[i] > x.o[i]) {
+                        out.0 = Some((hi(3, 1), if id == "tamjc_abandonedbaby" { lo(3, 0) } else { lo(3, 1) }));
+                    }
+                }
+                if white(&a) && b.o > a.c && kind(island_dn) {
+                    let first = lo(2 + late, 1 + late);
+                    if late == 0 { if third_black { out.1 = Some((first, hi(2, 0))); } }
+                    else if third_black && c.c >= first && (id == "tamjc_riverstar" || x.c[i] < x.o[i]) {
+                        out.1 = Some((lo(3, 1), if id == "tamjc_morningdojistar" { hi(3, 0) } else { hi(3, 1) }));
+                    }
+                }
+            }
+        }
+        "tamjc_tristar" => {
+            let (a, b, c) = (k(3), k(2), k(1));
+            if a.doji() && b.doji() && c.doji() {
+                if b.o < a.c && c.o > b.c { out.0 = Some((a.h, lo(3, 1))); }
+                if b.o > a.c && c.o < b.c { out.1 = Some((a.l, hi(3, 1))); }
+            }
+        }
+        "tamjc_breakaway" => {
+            let (a, b, c, d, e) = (k(4), k(3), k(2), k(1), k(0));
+            if a.long() && black(&a) && b.short() && black(&b) && b.h < a.l && c.short() && d.short() && c.l < b.l && d.l < c.l && c.c < a.l && d.c < a.l && e.long() && white(&e) {
+                out.0 = Some((hi(3, 1), lo(3, 0)));
+            }
+            if a.long() && white(&a) && b.short() && white(&b) && b.l > a.h && c.short() && d.short() && c.h > b.h && d.h > c.h && c.c > a.h && d.c > a.h && e.long() && black(&e) {
+                out.1 = Some((lo(3, 1), hi(3, 0)));
+            }
+        }
+        "tamjc_threegaps" => {
+            if (1..=4).all(|n| black(&k(n))) && (1..=3).all(|n| k(n).o < k(n + 1).c) && white(&k(0)) { out.0 = Some((k(2).c, lo(2, 0))); }
+            if (1..=4).all(|n| white(&k(n))) && (1..=3).all(|n| k(n).o > k(n + 1).c) && black(&k(0)) { out.1 = Some((k(2).c, hi(2, 0))); }
+        }
+        "tamjc_soldiers" => {
+            let (a, b, c) = (k(2), k(1), k(0));
+            let up = |p: &K, q: &K| q.c > p.c && q.o >= p.o && q.o <= p.c + q.tol();
+            let down = |p: &K, q: &K| q.c < p.c && q.o <= p.o && q.o >= p.c - q.tol();
+            if [&a, &b, &c].iter().all(|v| white(v) && v.upper() <= v.tol()) && up(&a, &b) && up(&b, &c) { out.0 = Some((f64::NEG_INFINITY, lo(2, 0))); }
+            if [&a, &b, &c].iter().all(|v| black(v) && v.lower() <= v.tol()) && down(&a, &b) && down(&b, &c) { out.1 = Some((f64::INFINITY, hi(2, 0))); }
+        }
+        "tamjc_advanceblock" => {
+            let (a, b, c) = (k(3), k(2), k(1));
+            let up = |p: &K, q: &K| q.c > p.c && q.o >= p.o && q.o <= p.c + q.tol();
+            if white(&a) && white(&b) && white(&c) && up(&a, &b) && up(&b, &c) && b.upper() >= b.body() && c.upper() >= c.body() { out.1 = Some((lo(2, 1), hi(3, 1))); }
+        }
+        "tamjc_deliberation" => {
+            let (a, b, c) = (k(3), k(2), k(1));
+            if a.long() && white(&a) && b.long() && white(&b) && b.c > a.c && white(&c) && c.c > b.c && spin(&c) && c.o >= b.c - b.tol() { out.1 = Some((lo(2, 1), hi(3, 1))); }
+        }
+        "tamjc_twocrows" => {
+            let (a, b, c) = (k(3), k(2), k(1));
+            if a.long() && white(&a) && black(&b) && spin(&b) && b.o > a.c && black(&c) && c.o > b.o && c.c < b.c { out.1 = Some((lo(2, 1), hi(2, 1))); }
+        }
+        "tamjc_babyswallow" => {
+            let (a, b, c, d) = (k(4), k(3), k(2), k(1));
+            let bozu = |v: &K| black(v) && v.upper() <= v.tol() && v.lower() <= v.tol();
+            if bozu(&a) && bozu(&b) && b.c < a.c && black(&c) && inv(&c) && c.o < b.c && c.h > b.c && black(&d) && d.o >= c.h && d.c <= c.l { out.0 = Some((d.h, d.l)); }
+        }
+        "tamjc_ladder" => {
+            let (a, b, c, d) = (k(4), k(3), k(2), k(1));
+            if [&a, &b, &c].iter().all(|v| v.long() && black(v)) && b.o < a.o && b.c < a.c && c.o < b.o && c.c < b.c && black(&d) && inv(&d) && d.c < c.c { out.0 = Some((hi(2, 1), d.l)); }
+        }
+        // candle 1 back is the second tower, then 1 to 4 small candles, then the first tower
+        "tamjc_tower" => {
+            let right = k(1);
+            for m in 1..=4usize {
+                if !right.long() || !(2..2 + m).all(|n| k(n).short()) { continue; }
+                let left = k(2 + m);
+                if left.long() && black(&left) && white(&right) { out.0 = Some((hi(2, 1), lo(1, 0))); }
+                if left.long() && white(&left) && black(&right) { out.1 = Some((lo(2, 1), hi(1, 0))); }
+            }
+        }
+        "tamjc_records" => {
+            if (1..=8).all(|n| x.l[i - n] < x.l[i - n - 1]) && white(&k(0)) { out.0 = Some((hi(2, 1), lo(1, 0))); }
+            if (1..=8).all(|n| x.h[i - n] > x.h[i - n - 1]) && black(&k(0)) { out.1 = Some((lo(2, 1), hi(1, 0))); }
+        }
+        _ => {}
+    }
+    out
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -149,7 +309,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let close_fill = crate::connors::at_close(p);
     let fill = |i: usize| if close_fill { Some((i, x.c[i], "close")) } else { crate::connors::next_real(x, i, to).map(|j| (j, x.o[j], "open")) };
     let mut held_from = 0usize;
-    for i in from.max(2)..=to {
+    for i in from.max(10)..=to {
         if !m[i].is_finite() { continue; }
         let s = pos.side();
         if s != 0. && i >= held_from {
@@ -186,5 +346,17 @@ mod tests {
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].open), (1, 1., 32, true));
         assert!(run("tamjc_hangingman", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
         for c in CARDS { assert!(run(c.0, &x, 0, r.len() - 1, &Params::new()).is_some(), "{}", c.0); }
+    }
+    #[test]
+    fn doji_star_confirmed_on_candle_three() {
+        let mut r: Vec<Row> = (0..30).map(|i| bar(i, 100., 100.5, 99.5, 100.)).collect();
+        r.push(bar(30, 101., 101.1, 100.1, 100.2)); // black
+        r.push(bar(31, 100., 100.4, 99.6, 100.));   // doji below its close
+        r.push(bar(32, 100.1, 101.6, 100.05, 101.5));
+        r.push(bar(33, 101.5, 102., 101.2, 101.8));
+        let x = Ctx::new(&r, &r, &[]);
+        let go = |id| run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        for id in ["tamjc_dojistar", "tamjc_morningdojistar"] { assert_eq!((go(id)[0].dir, go(id)[0].legs[0].i), (1., 33), "{id}"); }
+        assert!(go("tamjc_abandonedbaby").is_empty()); // candle 3 overlaps the doji: no island
     }
 }
