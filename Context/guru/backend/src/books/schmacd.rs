@@ -5,7 +5,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::target_trades;
 
-pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break"];
+pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Exponential averages use a = 2/(n+1) and are seeded with the first close (EMA 12 and 26) and the first MACD value (EMA 9 of the MACD line); the book gives no seed. (2) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (3) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (4) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
@@ -70,6 +70,32 @@ fn sr_trades(x: &Ctx, from: usize, to: usize, sig: &[Option<(Sig, f64)>], sup: &
     out
 }
 
+const NOTE_123: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) A swing high / low stands above / below the k = 2 bars on each side. (2) The trend is the last n = 100 bars: C is its lowest low, A the highest high before C, B the last swing high between A and C that lies below A; no high from A to C lies above the line A-B. (3) A successful test = the first swing low confirmed after the break of the line that holds above C. (4) A break is a daily close beyond the line or level, and D is the highest high between C and the test. Short mirrored. Daily bars (the book trades intraday). Stop and trail: the book's general rule (p.83-88).";
+
+/// Long side of the 1-2-3 reversal (p.92-93): per close, the low of the successful test if the entry is signalled on that close.
+/// The short side is the same scan on negated prices.
+fn one_two_three(h: &[f64], l: &[f64], c: &[f64], k: usize, n: usize, brk: bool) -> Vec<Option<f64>> {
+    let swing = |v: &[f64], j: usize, up: bool| j >= k && j + k < v.len() && (j - k..=j + k).all(|i| i == j || if up { v[i] < v[j] } else { v[i] > v[j] });
+    let mut out = vec![None; c.len()];
+    for t in n..c.len() {
+        let w = t + 1 - n;
+        let cc = (w..=t).fold(w, |m, i| if l[i] <= l[m] { i } else { m });
+        let a = (w..=cc).fold(w, |m, i| if h[i] > h[m] { i } else { m });
+        let Some(b) = (a + 1..cc).rev().find(|&j| swing(h, j, true) && h[j] < h[a]) else { continue };
+        let line = |i: usize| h[a] + (h[b] - h[a]) * (i - a) as f64 / (b - a) as f64;
+        if (a..=cc).any(|i| h[i] > line(i) + 1e-9) { continue; }
+        let Some(brk_i) = (cc + 1..=t).find(|&i| c[i] > line(i)) else { continue };
+        // the test must be a swing low that is already confirmed on close t
+        let Some(m) = (brk_i + 1..=t.saturating_sub(k)).find(|&m| swing(l, m, false) && l[m] > l[cc]) else { continue };
+        let fire = if brk {
+            let d = h[cc..=m].iter().copied().fold(f64::MIN, f64::max);
+            c[t] > d && c[m + k..t].iter().all(|&x| x <= d)
+        } else { t == m + k };
+        if fire { out[t] = Some(l[m]); }
+    }
+    out
+}
+
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "schmacd_x", name: "Chua MACD (12, 26, 9) crossover, stop and reverse: buy when MACD closes above its signal line, sell and sell short when it closes below", group: "Day Trade Your Way to Financial Freedom (MACD crossover)",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
@@ -83,13 +109,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"The only time you want to move your stop-loss point is after prices break out of a resistance level ... your stop-loss point should be moved to the support level below it\" (p.87); short: \"the first place to put your stop-loss order would be the prior resistance\", moved down as each support breaks (p.87). No price target (p.87-88)",
             "F|Option size=1: \"Divide the maximum loss per trade by the possible loss per share\", 2 % of the account (p.66-67); the position is capped at the account value",
             "F|Option chase: \"Our plan was to chase the entry by no more than $0.25\" (p.38), \"If the stock runs up quickly, I will cancel the order and wait for a pullback\" (p.44, stock at $35 = 0.71 %)"],
-        notes: SR_NOTE, claim: None }]
+        notes: SR_NOTE, claim: None },
+    StrategyDef { id: "schmacd_123", name: "Chua 1-2-3 reversal: trend line broken, old low tested and held: buy the test, or the break of the last swing high (short mirrored)", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            "E|\"A successful test at point 2 of that high set at resistance level C ... This is a good place to go short on the security\" (p.92); long: \"a successful test (2) of the support of the lowest low (C). This is good place to be long\" (p.93)",
+            "E|Option entry=break: \"A break of support level D at point 3 confirms that the trend has, in fact, reversed\" (p.92, p.93 mirrored)",
+            "X|\"The only time you want to move your stop-loss point is after prices break out of a resistance level\" (p.87); first stop at the low (high) of the test. No price target (p.87-88)"],
+        notes: NOTE_123, claim: None }]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     match id {
         "schmacd_x" => Some(("schmacd_x", "Chua MACD crossover", "MACD 12/26/9, stop and reverse")),
         "schmacd_sr_break" => Some(("schmacd_sr_break", "Chua support / resistance breakout", "swing levels, trailing stop")),
+        "schmacd_123" => Some(("schmacd_123", "Chua 1-2-3 reversal", "trend line, failed test, trailing stop")),
         _ => None,
     }
 }
@@ -99,6 +132,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == "schmacd_sr_break" {
         return Some(vec![p("k", "Swing strength: bars on each side of a swing low / high", 2., 1., 10., 1.), p("size", "1 = risk 2 % of the account per trade (p.66-67), 0 = full position", 0., 0., 1., 1.),
             p("chase", "Entry limit: percent beyond the broken level, 0 = no limit (p.38, p.44: 0.71)", 0., 0., 5., 0.01)]);
+    }
+    if id == "schmacd_123" {
+        return Some(vec![p("k", "Swing strength: bars on each side of a swing low / high", 2., 1., 10., 1.), p("n", "Bars in which the trend and its extremes are looked for", 100., 20., 500., 10.),
+            p("entry", "0 = at the successful test (p.92-93), 1 = at the break of the last swing level (point 3)", 0., 0., 1., 1.)]);
     }
     reviewed(id).then(|| vec![p("fast", "Fast EMA days (12)", 12., 2., 50., 1.), p("slow", "Slow EMA days (26)", 26., 5., 100., 1.), p("sig", "Signal EMA days (9)", 9., 2., 50., 1.),
         crate::connors::fill_param()])
@@ -123,6 +160,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             else if x.c[t] < sup[t] && x.c[t - 1] >= sup[t] && res[t] > x.c[t] { sig[t] = Some((Sig { dir: -1.0, stop: res[t] }, sup[t])); }
         }
         return Some(sr_trades(x, from, to, &sig, &sup, &res, g("chase") / 100.0, if g("size") >= 0.5 { 0.02 } else { 0.0 }));
+    }
+    if id == "schmacd_123" {
+        let (k, n, brk) = (g("k").round().max(1.) as usize, g("n").round().max(10.) as usize, g("entry") >= 0.5);
+        let (sup, res) = swing_levels(x, k);
+        let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
+        let long = one_two_three(&x.h, &x.l, &x.c, k, n, brk);
+        let short = one_two_three(&neg(&x.l), &neg(&x.h), &neg(&x.c), k, n, brk);
+        let sig: Vec<_> = long.iter().zip(&short).map(|(l, s)| match (l, s) {
+            (Some(stop), _) => Some((Sig { dir: 1.0, stop: *stop }, 0.0)),
+            (_, Some(stop)) => Some((Sig { dir: -1.0, stop: -stop }, 0.0)),
+            _ => None,
+        }).collect();
+        return Some(sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0));
     }
     let (f, s, sg) = (g("fast").round().max(2.) as usize, g("slow").round().max(3.) as usize, g("sig").round().max(2.) as usize);
     let (ef, es) = (ema(&x.c, f), ema(&x.c, s));
@@ -162,6 +212,15 @@ mod tests {
         let t = run("schmacd_sr_break", &x, 0, 6, &Params::from([("k".to_string(), 1.)])).unwrap();
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i), (1.0, 5, 12.6, 6));
         assert_eq!(t[0].exit_px, 8.0);
+    }
+    #[test]
+    fn one_two_three_long() {
+        // A = high 20, B = swing high 16, C = low 8, close 13 breaks the line, test low 10 confirmed one bar later
+        let h = [18., 20., 15., 16., 12., 10., 14., 12., 13.];
+        let l = [17., 18., 13., 14., 10., 8., 11., 10., 11.];
+        let c = [17.5, 19., 14., 15., 11., 9., 13., 11., 12.];
+        let s = one_two_three(&h, &l, &c, 1, 8, false);
+        assert_eq!(s[8], Some(10.));
     }
 }
 
