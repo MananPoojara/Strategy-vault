@@ -50,6 +50,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"When your plot falls, you will be on a sell signal.\" (p.42) Sell on the close of a day the difference falls."],
             "Book: NYSE Index 1970-78 (Table 5-1, p.43): 0.15-0.075: 152 trades, 72 profitable, 55.70 points, .37/trade, .61%; 0.08-0.04: 141 trades, 55 profitable, 55.49 points. The book does not say whether sells were shorted; long only by default, p.side=0 long and short.",
         ),
+        d("apsmts_mmacd_dbl", "MMACD double bottom / double top (0.15 and 0.075 exponential averages)", "Ch 5 · MMACDTS", "Long", Live, &[],
+            &["E|\"you might try this oscillator, buying on the first higher double bottom\" (p.57-58)",
+              "X|\"and selling at the first turndown from a lower double top. Use as measurement points peaks and troughs spaced at least three weeks apart.\" (p.58)",
+              "F|Declared readings, 3: (1) a trough / peak is one daily turn of the difference of the two averages; (2) it is compared with the latest earlier trough / peak at least 15 trading days (three weeks) older, with no longest spacing; (3) long only, p.side=0 also sells short. No stop is printed."],
+            "Averages as in apsmts_mmacd (Table 5-1). No trade table for this rule.",
+        ),
         d("apsmts_lead", "Moving average plotted with a lead time (8-day, 1-day lead)", "Ch 6 · Lead time", "Long/Short", Live, &[],
             &["E|\"Buy signals are generated when the market average or stock price crosses from below to above the moving average plot that appears on the same time line in the plot as the most recent data.\" (p.53)",
               "X|\"Sell signals are rendered via a downside penetration ... if we are employing an 8-day moving average with a 1-day lead time, the latest price entry ... will have to cross above or below that one day old moving average to render an action signal.\" (p.53)"],
@@ -115,6 +121,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "apsmts_pen" | "apsmts_lead" => ("apsmts_ma", "Moving average penetration systems", if id == "apsmts_pen" { "Basic" } else { "Lead time" }),
+        "apsmts_mmacd_dbl" => ("apsmts_two_ma", "Two-average systems", "MMACDTS double bottom / top"),
         "apsmts_confirm" | "apsmts_shift" | "apsmts_mmacd" => ("apsmts_two_ma", "Two-average systems", match id { "apsmts_confirm" => "Confirming", "apsmts_shift" => "Shifting", _ => "MMACDTS" }),
         "apsmts_chord" => ("apsmts_ma", "Moving average penetration systems", "Chord"),
         "apsmts_ad_obos" => ("apsmts_ad", "A-D overbought-oversold", "NYSE"),
@@ -137,6 +144,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "apsmts_shift" => vec![p("a1", "Shorter exponential constant", 0.15, 0.05, 0.3, 0.01), p("a2", "Longer exponential constant", 0.075, 0.02, 0.15, 0.005),
             p("prev", "Preceding sell = 0 any downside crossing, 1 last executed sale", 0., 0., 1., 1.)],
         "apsmts_mmacd" => vec![p("a1", "Shorter exponential constant", 0.15, 0.05, 0.3, 0.01), p("a2", "Longer exponential constant", 0.075, 0.02, 0.15, 0.005), side(1.)],
+        "apsmts_mmacd_dbl" => vec![p("a1", "Shorter exponential constant", 0.15, 0.05, 0.3, 0.01), p("a2", "Longer exponential constant", 0.075, 0.02, 0.15, 0.005),
+            p("gap", "Least spacing of the two troughs / peaks (trading days)", 15., 5., 60., 1.), side(1.)],
         "apsmts_lead" => vec![p("n", "Moving average days", 8., 2., 100., 1.), p("lead", "Lead days", 1., 1., 30., 1.), side(0.)],
         "apsmts_chord" => vec![p("n", "Moving average weeks", 15., 3., 30., 1.), p("chord", "Chord weeks", 3., 1., 20., 1.), p("wd", "Weekly close: 0 Wednesday (book), 1 Friday", 0., 0., 1., 1.), side(1.)],
         "apsmts_ad_obos" | "apsmts_ad_obos_nse" => vec![p("n", "Moving total days", 10., 5., 20., 1.), p("level", "Overbought/oversold line", 2000., 500., 5000., 100.)],
@@ -312,6 +321,30 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                     Some((1, "difference of the averages rising".into()))
                 } else if df[i] < df[i - 1] {
                     Some((-1, "difference of the averages falling".into()))
+                } else {
+                    None
+                }
+            })
+        }
+        "apsmts_mmacd_dbl" => {
+            let (e1, e2) = (ema_stab(c, g("a1")), ema_stab(c, g("a2")));
+            let df: Vec<f64> = e1.iter().zip(&e2).map(|(a, b)| a - b).collect();
+            let gap = u("gap");
+            let (mut troughs, mut peaks) = (Vec::<usize>::new(), Vec::<usize>::new());
+            run_ls(x, &daily, from, to, lo, |_, i| {
+                if i < 2 || !(fin(df[i]) && fin(df[i - 1]) && fin(df[i - 2])) {
+                    return None;
+                }
+                let t = i - 1;
+                let earlier = |v: &[usize]| v.iter().rev().find(|&&p| t - p >= gap).copied();
+                if df[t] <= df[t - 1] && df[i] > df[t] {
+                    let prior = earlier(&troughs);
+                    troughs.push(t);
+                    prior.filter(|&p| df[t] > df[p]).map(|_| (1, "higher double bottom in the averages' difference".into()))
+                } else if df[t] >= df[t - 1] && df[i] < df[t] {
+                    let prior = earlier(&peaks);
+                    peaks.push(t);
+                    prior.filter(|&p| df[t] < df[p]).map(|_| (-1, "turndown from a lower double top".into()))
                 } else {
                     None
                 }
