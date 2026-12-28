@@ -126,7 +126,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|3-5 percent stop, the tighter 3 percent on a rally on above-average volume (p.209)"],
         notes: NOTE_POD, claim: None },
     StrategyDef { id: PULL, name: "Pullback to the 50-day average: buy the first touch that holds in an uptrend", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
-        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[MDM_STATE], book: BOOK,
         rules: &[
             "E|\"could be bought here for those who prefer to buy on weakness around the 50-day moving average\" (pdf p.203)",
             "X|7-8 percent stop, or a violation of the guide average"],
@@ -162,6 +162,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == PULL { return Some(vec![
         ParamDef { key: "dry", label: "1 = only on dried-up volume", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "lift", label: "1 = also buy the new high off the average", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "ftd", label: "1 = only while the market card on SPY stands on a buy signal (row 1562; US stocks)", def: 0., min: 0., max: 1., step: 1. },
         stop(), crate::connors::fill_param(),
     ]); }
     if id == TIGHT4 { return Some(vec![
@@ -496,7 +497,7 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
                         && mean_of(true).zip(mean_of(false)).is_some_and(|(u, d)| u > d)
                 }
             };
-            if signal {
+            if signal && (!on("ftd") || x.series(MDM_STATE).and_then(|v| v.get(t)).is_some_and(|&v| v > 0.5)) {
                 if close_fill { pos = Some(Held { e: t, px: c[t], pivot: c[t], trig: f64::NAN, run: 0, target: f64::NAN, eight: false }); } else { pend = Some((c[t], f64::NAN)); }
             }
             continue;
