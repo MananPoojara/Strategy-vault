@@ -1,19 +1,16 @@
 //! Mr Naked Trader (Robbie Burns), "The Naked Trader" (Harriman House, 2nd edition printed 2007; D054093): "First (and I do this most years): I buy the FTSE 100 Index in early/mid December and I sell in early January to take advantage of the fact the FTSE usually rises in this time period"
 //! (Part 4 "Trading Strategies / Trading Tips - Times Of The Year", p.174, pdf p.185); the worked example is "in 2005, I bought the FTSE at 5495 on 15 December and sold on 12 January at 5735 for an excellent profit of 240 points".
-//! Book id `bntnt`. Lane K5 (16 Dec 2026): the FTSE Christmas card. Lane K2 (R4 #1028): three more remarks on times of the year (FTSE cards: futures.rs CARDS_K5BN; retail card: the XLY ETF).
+//! Book id `bntnt`. Lane K5 (16 Dec 2026): the FTSE Christmas card. Lane K2 (R4 #1028): two more remarks on times of the year (futures.rs CARDS_K5BN). Retail stocks in December (p.174) is not coded: no US retail sector membership or retail ETF is held.
 use crate::connors::{Ctx, Leg, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "bntnt";
 pub const ID: &str = "bntnt_ftse_dec_jan";
-pub const RETAIL: &str = "bntnt_retail_december";
 pub const APRIL: &str = "bntnt_ftse_april";
 pub const SEPT: &str = "bntnt_ftse_september_short";
-pub const POLICY_BASIS: &str = "Burns, The Naked Trader p.174: retail stocks in December. UK retailers are not held; run on the XLY consumer discretionary ETF as a declared adaptation.";
 
 /// (id, direction, entry "MM-DD", entry is the session before it, exit "MM-DD", exit year offset, exit is the session before it, exit label)
-const CALENDAR: [(&str, f64, &str, bool, &str, i32, bool, &str); 4] = [
+const CALENDAR: [(&str, f64, &str, bool, &str, i32, bool, &str); 3] = [
     (ID, 1.0, "12-15", false, "01-12", 1, false, "12 January close"),
-    (RETAIL, 1.0, "12-01", false, "01-05", 1, false, "early January close"),
     (APRIL, 1.0, "03-15", false, "05-01", 0, true, "end of April close"),
     (SEPT, -1.0, "09-01", true, "10-01", 0, true, "end of September close"),
 ];
@@ -28,11 +25,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"I buy the FTSE 100 Index in early/mid December\" (p.174); the example buys on 15 December (\"in 2005, I bought the FTSE at 5495 on 15 December\")",
             "X|\"and I sell in early January\"; the example sells on 12 January (\"sold on 12 January at 5735 ... a profit of 240 points\"); the stop loss the author mentions is not sized, so none is used"],
         notes: NOTE, claim: None },
-        StrategyDef { id: RETAIL, name: "Naked Trader retail stocks in December (XLY)", group: "Naked Trader · times of the year", session: 0, dir: "Long", status: Status::Live,
-        needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
-            "E|\"I also like buying retail stocks short-term, only in December\" (p.174); buy the 1 December close",
-            "X|\"I\'m normally out by early January\"; sell the close of 5 January"],
-        notes: "[Unverified; declared adaptation] A remark of the author without a printed test or record of this trade. 3 unstated choices (R4 #339): (1) the entry day, read as the first session on or after 1 December; (2) the exit day, the first session on or after 5 January; (3) which retailers: UK retail shares are not held, so the US consumer discretionary ETF XLY is used.", claim: None },
         StrategyDef { id: APRIL, name: "Naked Trader April lift: long the FTSE 100 from mid March through April", group: "Naked Trader · times of the year", session: 0, dir: "Long", status: Status::Live,
         needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "E|\"it may be worth thinking about buying in mid March to catch the April lift\" (p.171); buy the 15 March close",
@@ -85,7 +77,7 @@ mod tests {
         assert!(t.len() > 5);
         for z in &t { assert!(x.r[z.legs[0].i].date[5..] >= *"12-15" && z.exit_i > z.legs[0].i && (z.open || x.r[z.exit_i].date[5..] >= *"01-12")); }
         let month = |i: usize| &x.r[i].date[5..7];
-        for (id, sign, m_in, m_out) in [(RETAIL, 1.0, "12", "01"), (APRIL, 1.0, "03", "04"), (SEPT, -1.0, "08", "09")] {
+        for (id, sign, m_in, m_out) in [(APRIL, 1.0, "03", "04"), (SEPT, -1.0, "08", "09")] {
             let t = run(id, &x, 0, rows.len() - 1, &Params::new()).unwrap();
             assert!(t.len() > 5, "{id}");
             assert!(t.iter().all(|z| z.dir == sign && month(z.legs[0].i) == m_in && (z.open || month(z.exit_i) == m_out)), "{id}");
