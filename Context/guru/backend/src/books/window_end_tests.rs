@@ -40,7 +40,7 @@ fn a_window_ending_on_a_known_fill_or_exit_keeps_the_trade() {
         (sasma::run, "sasma_sma_sar"), (tlhf::run, "tlhf_month_outside"), (tpl301::run, "tpl301_three_closes"), (mstt::run, "mstt_konstenius"),
         (kftsm5::run, "kftsm5_force13"), (kftsm5::run, "kftsm5_kurt_fade"), (kftsm5::run, "kftsm5_vwmacd"), (kftsm5::run, "kftsm5_fade_fast"), (kftsm5::run, "kftsm5_stokes_rsi2d"), (kftsm5::run, "kftsm5_ma40_stoch5"),
         (kftsm5::run, "kftsm5_key_reversal"), (kftsm5::run, "kftsm5_inside3"), (kftsm5::run, "kftsm5_star"),
-        (kftsm5::run, "kftsm5_kst"), (kftsm5::run, "kftsm5_williams_r"),
+        (kftsm5::run, "kftsm5_kst"), (kftsm5::run, "kftsm5_williams_r"), (kftsm5::run, "kftsm5_williams_mon"),
     ];
     let data: Vec<Vec<Row>> = (1..=4).map(|k| walk_rows(k, 900)).collect();
     let (mut bad, mut empty) = (vec![], vec![]);
