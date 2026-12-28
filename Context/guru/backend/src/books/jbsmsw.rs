@@ -248,3 +248,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     mark_open(&mut out, cur, x, to);
     Some(out)
 }
+
+#[cfg(test)]
+mod hand_tests {
+    use super::*;
+    use crate::Row;
+    fn row(date: String, o: f64, c: f64) -> Row {
+        Row { ticker: "T".into(), date, open: o, high: o.max(c), low: o.min(c), close: c, volume: None }
+    }
+    #[test]
+    fn biq_buys_first_bar_then_last_bar_on_or_before_each_anniversary() {
+        let r: Vec<Row> = ["2000-01-03", "2000-06-30", "2000-07-05", "2000-12-29", "2001-01-05"]
+            .iter().map(|d| row(d.to_string(), 10., 10.)).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jbsmsw_dca_biq", &x, 0, 4, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| t.legs[0].i).collect::<Vec<_>>(), [0, 1, 3]);
+    }
+    #[test]
+    fn three_six_ten_buys_the_open_after_the_cross_and_trails_after_the_goal() {
+        // flat, one up close (3 and 6 above 10), then a run to +30% and a fall through 85% of the high
+        let closes = [10., 10., 10., 10., 10., 10., 10., 10., 10., 10., 10., 11., 11., 14., 9.];
+        let r: Vec<Row> = closes.iter().enumerate().map(|(i, &c)| row(format!("2000-01-{:02}", i + 1), c, c)).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jbsmsw_3610_parabolic", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (12, 14, 9.)); // gap through 14 * 0.85 fills at the open
+    }
+}

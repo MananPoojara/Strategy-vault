@@ -20,7 +20,8 @@ fn pd(key: &'static str, label: &'static str, def: f64, min: f64, max: f64, step
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let stop = |d: f64| pd("stop", "Fail-safe stop % of entry", d, 0.25, 6., 0.25);
     Some(match id {
-        "jb30d_or30" => vec![pd("last", "No trigger in the last N minutes of the session (book: the last hour)", 60., 0., 180., 30.)],
+        "jb30d_or30" => vec![pd("last", "No trigger in the last N minutes of the session (book: the last hour)", 60., 0., 180., 30.),
+            pd("after_losses", "Trade only after this many losing trades in a row (book: 3 to 5; 0 = always)", 0., 0., 5., 1.)],
         "stad7_idbo" => vec![pd("init", "InitMin: minutes of the initial range", 90., 10., 240., 10.)],
         "stad7_fibret" => vec![pd("start", "StartTme as minutes after the session open (12:00 ET = 150)", 150., 30., 330., 5.),
             pd("r66", "R66: limit at the .66 level (code default off)", 0., 0., 1., 1.), pd("r50", "R50: limit at the .50 level", 1., 0., 1., 1.),
@@ -50,7 +51,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| super::jb624::getp(id, p, k);
     let rw = |n: u16, sys: Sys| rwmts(x, from, to, n, sys, g("stop") / 100.0);
     Some(match id {
-        "jb30d_or30" => or30(x, from, to, g("last").round() as u16),
+        "jb30d_or30" => match g("after_losses").round() as usize {
+            0 => or30(x, from, to, g("last").round() as u16),
+            // losses are counted on the unfiltered method from the start of the data (p.169)
+            n => after_losses(or30(x, 0, to, g("last").round() as u16), n, from),
+        },
         "stad7_idbo" => idbo(x, from, to, g("init").round() as u16),
         "stad7_fibret" => fibret(x, from, to, g("start").round() as u16, [g("r66") >= 0.5, g("r50") >= 0.5, g("r33") >= 0.5]),
         "mlhpt_ma3" => ma3(x, from, to, g("fast").round() as usize, g("mid").round() as usize, g("slow").round() as usize),
@@ -112,6 +117,12 @@ fn series(x: &Ctx, from: usize, to: usize, n: u16) -> Vec<B> {
 /// enters at that close (no trigger in the last `last` minutes); the stop is a 30-minute close beyond the opposite side,
 /// which reverses once a day; once the trade has gained twice the first bar's range a stop sits at the first target
 /// (entry +/- range); out at the close.
+/// Keeps a trade when the `n` trades before it in the unfiltered list all lost.
+fn after_losses(all: Vec<Trade>, n: usize, from: usize) -> Vec<Trade> {
+    let lost: Vec<bool> = all.iter().map(|t| t.dir * (t.exit_px - t.legs[0].px) < 0.0).collect();
+    all.into_iter().enumerate().filter(|(k, t)| t.legs[0].i >= from && *k >= n && lost[k - n..*k].iter().all(|&l| l)).map(|(_, t)| t).collect()
+}
+
 fn or30(x: &Ctx, from: usize, to: usize, last: u16) -> Vec<Trade> {
     let mut out = vec![];
     for i in from..=to {
@@ -413,6 +424,13 @@ mod tests {
         std::fs::write(dir.join("T.m1idx.csv"), &idx).unwrap();
         Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(), "T").unwrap()))
     }
+    #[test]
+    fn after_losses_counts_the_unfiltered_trades() {
+        let t = |i: usize, exit_px: f64| Trade { dir: 1., legs: vec![crate::connors::Leg { i, px: 100., w: 1. }], exit_i: i, exit_px, reason: String::new(), entry_kind: "close", signal_i: i, open: false, exits: vec![] };
+        let kept = after_losses(vec![t(0, 99.), t(1, 99.), t(2, 101.), t(3, 99.), t(4, 99.), t(5, 99.)], 2, 0);
+        assert_eq!(kept.iter().map(|t| t.legs[0].i).collect::<Vec<_>>(), [2, 5]);
+    }
+
     #[test]
     fn or30_by_hand() {
         // day 1 rises 0.01 a minute from 100: first bar 99.995..100.295 (range 0.30); the 10:00-10:29 bar closes 100.59 above

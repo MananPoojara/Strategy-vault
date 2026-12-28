@@ -68,7 +68,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
         "jbcaf_stoch_2575" => vec![p("n", "Stochastic period", 14., 5., 40., 1.), p("lo", "Oversold level", 25., 5., 45., 5.), p("hi", "Overbought level", 75., 55., 95., 5.),
-                                   p("long_only", "Long only (1) / long-short (0)", 0., 0., 1., 1.), p("kd_exit", "Also exit on %K/%D cross (rule 1-2 reading)", 0., 0., 1., 1.)],
+                                   p("long_only", "Long only (1) / long-short (0)", 0., 0., 1., 1.), p("kd_exit", "Also exit on %K/%D cross (rule 1-2 reading)", 0., 0., 1., 1.),
+                                   p("lines", "Lines that must cross back: 2 = both, 1 = either one (glossary reading)", 2., 1., 2., 1.)],
         "jbcaf_mac_10h8l" => vec![p("h", "MA of highs", 10., 3., 30., 1.), p("l", "MA of lows", 8., 3., 30., 1.), p("k", "Successive closes outside", 2., 1., 5., 1.),
                                   p("long_only", "Long only (1) / long-short (0)", 0., 0., 1., 1.)],
         _ => return None,
@@ -127,7 +128,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = run_trades(id, x, from, to, p)?;
     crate::books::relabel::apply(&mut out, p, params(id), &[("10-bar MA of highs", "{h}-bar MA of highs"), ("8-bar MA of lows", "{l}-bar MA of lows")]);
     if let Some(k) = p.get("k").filter(|&&v| id == "jbcaf_mac_10h8l" && v != 2.0) { for t in &mut out { t.reason = t.reason.replace("two closes", &format!("{k} closes")); } }
-    crate::books::relabel::apply(&mut out, p, params(id), &[("back above 25 (after both <= 25)", "back above {lo} (after both <= {lo})"), ("back below 75 (after both >= 75)", "back below {hi} (after both >= {hi})")]);
+    crate::books::relabel::apply(&mut out, p, params(id), &[("back above 25 (after both <= 25)", "back above {lo} (after both <= {lo})"), ("back below 75 (after both >= 75)", "back below {hi} (after both >= {hi})"), ("one line back above 25", "one line back above {lo}"), ("one line back below 75", "one line back below {hi}")]);
     Some(out)
 }
 
@@ -153,12 +154,21 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if !gt(k[i], lo) && !gt(d[i], lo) { arm_b = true; }
                 if !gt(hi, k[i]) && !gt(hi, d[i]) { arm_s = true; }
             }
+            if g("lines") < 1.5 {
+                // glossary: "one or both crosses" is enough, so the cross itself shows the line was beyond the level
+                for i in 1..n {
+                    let up = |v: &[f64]| v[i - 1].is_finite() && !gt(v[i - 1], lo) && gt(v[i], lo);
+                    let dn = |v: &[f64]| v[i - 1].is_finite() && !gt(hi, v[i - 1]) && gt(hi, v[i]);
+                    sig[i] = if up(&k) || up(&d) { Some(1) } else if dn(&k) || dn(&d) { Some(-1) } else { None };
+                }
+            }
             let kd = g("kd_exit") >= 0.5;
             // rule 1/2 option: flat when %K is on the wrong side of %D for the open position
             let flat_l: Vec<bool> = (0..n).map(|i| k[i] < d[i]).collect();
             let flat_s: Vec<bool> = (0..n).map(|i| k[i] > d[i]).collect();
             machine(x, from, to, &sig, kd.then_some((&flat_l[..], &flat_s[..])), long_only,
-                    ["both lines back above 25 (after both <= 25)", "both lines back below 75 (after both >= 75)", "%K crossed %D against the position"])
+                    [if g("lines") < 1.5 { "one line back above 25" } else { "both lines back above 25 (after both <= 25)" },
+                     if g("lines") < 1.5 { "one line back below 75" } else { "both lines back below 75 (after both >= 75)" }, "%K crossed %D against the position"])
         }
         "jbcaf_mac_10h8l" => {
             let (mh, ml) = (sma(&x.h, u("h")), sma(&x.l, u("l")));
@@ -188,5 +198,19 @@ mod tests {
         let k = (pk * 2. + raw) / 3.;
         let d = (pd * 2. + k) / 3.;
         assert!((k - 40.).abs() < 1e-12 && (d - 80. / 3.).abs() < 1e-12);
+    }
+    #[test]
+    fn one_line_fires_no_later_than_both() {
+        // a fall that pins both lines under 25, then a rise: the faster %K crosses back first
+        let r: Vec<crate::Row> = (0..60).map(|i| {
+            let c = if i < 40 { 100. - i as f64 } else { 61. + 3. * (i - 39) as f64 };
+            crate::Row { ticker: "T".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: c, high: c + 1., low: c - 1., close: c, volume: None }
+        }).collect();
+        let x = crate::connors::Ctx::new(&r, &r, &[]);
+        let first = |lines: f64| {
+            let p: crate::connors::Params = [("lines".to_string(), lines)].into_iter().collect();
+            super::run("jbcaf_stoch_2575", &x, 0, 59, &p).unwrap().iter().find(|t| t.dir > 0.).unwrap().legs[0].i
+        };
+        assert!(first(1.) < first(2.));
     }
 }
