@@ -657,7 +657,7 @@ fn compact_date(d: &str) -> Option<String> { (d.len() == 8 && d.bytes().all(|b| 
 pub const NYA_TICKER: &str = "NYSE Composite (Norgate $NYA)";
 pub const NYA_CARDS: &[&str] = &["scholt_obvdi", "scholt_nvdi",
     // lane PF: Appel & Hitschler's close-only NYSE Index systems (Stock Market Trading Systems, Tables 4-5, 4-6, 5-1, 6-2, 9-1)
-    "apsmts_confirm", "apsmts_shift", "apsmts_mmacd", "apsmts_lead", "apsmts_channel", "apsmts_filter5",
+    "apsmts_confirm", "apsmts_shift", "apsmts_mmacd", "apsmts_lead", "apsmts_channel", "apsmts_filter5", "apsmts_swing10wk", "apsmts_ttm", "apsmts_mmacd_dbl", "apsmts_excess",
     // lane U4 (Q30): Appel, Technical Analysis (2005) trades the NYSE Index for the breadth cards (p.144-145 trade list, Table 8.1 p.197-198)
     "apta_breadth_impulse", "apta_breadth_macd"];
 /// Lane K6: the Northeast Investors Trust (high-yield mutual fund, NTHEX) as its own context, from extra_data/us/ADJ_NTHEX.csv
@@ -693,7 +693,7 @@ pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, 
 /// previous close from 1962 to about 2005. Only the cards listed here are admitted (instrument_policy::check): close-fill cards and, since R4 #765, cards that
 /// fill at the next open and say on the card what that means on this file.
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
-pub const SPX_CARDS: &[&str] = &["rbhetf_s1", "rbhetf_s2", "rbhetf_s3", "rbhetf_s4" /* lane K8, R4 #922 (2): Hanna's book market */, "mzwws_fed_indicator" /* lane K6: Tables 4-5 are on the S&P 500 from 1958 */, "hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
+pub const SPX_CARDS: &[&str] = &["apsmts_zero_balance" /* lane K5, R4 #1050: Table 14-2 is on the S&P 500 1971-79 */, "rbhetf_s1", "rbhetf_s2", "rbhetf_s3", "rbhetf_s4" /* lane K8, R4 #922 (2): Hanna's book market */, "mzwws_fed_indicator" /* lane K6: Tables 4-5 are on the S&P 500 from 1958 */, "hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
     "mbsot_renshaw_divcon" /* K1: the book starts 1953; the vault S&P starts 1983 */,
     "mbsot_nhnl_tbill" /* K1: results from 1954; the vault S&P starts 1983 */,
     "gibson_shen_spread" /* K1: the book starts 1970; the vault S&P starts 1983 */,
