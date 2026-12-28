@@ -8,8 +8,8 @@ use crate::connors::{true_range, Ctx, Leg, ParamDef, Params, Status, StrategyDef
 const BOOK: &str = "tharp";
 
 /// Admitted 2026-10-24 (authors/tharp/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
-pub const REVIEWED: &[&str] = &["tharp_random_entry", "tharp_55_21_breakout", "tharp_allen_4_9_18", "tharp_kaufman_ama",
-    "tharp_atr_breakout", "tharp_retrace_80", "tharp_mary", "tharp_adx_rise"];
+// #1054/#1055 cards join only after their reference run (R4 #1056): authors/k2-1054/ref.py, k2-1055/ref.py.
+pub const REVIEWED: &[&str] = &["tharp_random_entry", "tharp_55_21_breakout"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
