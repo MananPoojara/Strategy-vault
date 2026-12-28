@@ -147,10 +147,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         _ => {}
     }
+    // these three buy and sell at the close; the others enter on stop orders (accounting.rs reads the kind for MAE/MFE and the daily path)
+    let kind = if matches!(id, "agmev_permanencia" | "agmev_fornext" | "agmev_sksd") { "close" } else { "stop" };
     let (mut out, mut pos) = (vec![], None::<(f64, usize, f64)>);
     let (mut bs, mut ss, mut ls) = (None::<f64>, None::<f64>, None::<f64>);
     let (mut techo, mut up, mut down) = (None::<f64>, None::<f64>, None::<f64>);
-    let close = |out: &mut Vec<Trade>, q: (f64, usize, f64), i: usize, px: f64| out.push(mk(q.0, q.1, q.2, "stop", i, px, "exit", false, i));
+    let close = |out: &mut Vec<Trade>, q: (f64, usize, f64), i: usize, px: f64| out.push(mk(q.0, q.1, q.2, kind, i, px, "exit", false, i));
     for i in from..=to {
         if let (Some(st), Some(q)) = (ls, pos) {
             if q.0 > 0. && l[i] <= st { close(&mut out, q, i, o[i].min(st)); pos = None; }
@@ -208,7 +210,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         if last { (bs, ss, ls) = (None, None, None); }
     }
-    if let Some(q) = pos { out.push(mk(q.0, q.1, q.2, "stop", to, c[to], "open", true, to)); }
+    if let Some(q) = pos { out.push(mk(q.0, q.1, q.2, kind, to, c[to], "open", true, to)); }
     Some(out)
 }
 
@@ -225,6 +227,17 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("agmev_alcista", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!((t[0].legs[0].i, t[0].open), (3, true));
+    }
+    #[test]
+    fn close_entries_are_marked_close() {
+        // waves, so that the stochastic of agmev_sksd crosses below 20 and above 80
+        let c: Vec<f64> = (0..300).map(|i| 100. + 20. * (i as f64 / 6.).sin() + 2. * (i as f64).sin()).collect();
+        let r = rows(&c);
+        let x = Ctx::new(&r, &r, &[]);
+        for id in ["agmev_permanencia", "agmev_fornext", "agmev_sksd"] {
+            let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
+            assert!(!t.is_empty() && t.iter().all(|t| t.entry_kind == "close" && t.legs[0].px == c[t.legs[0].i]), "{id}: {t:?}");
+        }
     }
     #[test]
     fn wma_weights_recent_bars() {
