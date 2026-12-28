@@ -121,7 +121,7 @@ const CARDS: &[Card] = &[
         notes: concat!(pre!(), "(1) bounce = the low reaches the line and the close is back above it; (2) stop at the 4% line; (3) exit at the old high. The high is the highest of 20 bars, at least 3 bars old.") },
     Card { id: SQRT, name: "Jenkins square-root envelope: levels one fourth root beyond the last high and low", dir: "Long/Short",
         rules: &["E|The square root of the square root of a high, added to it, is the target once the high is exceeded; subtracted from a low it is a level to buy if it holds, or to stop and reverse short if exceeded (p.44)."],
-        notes: concat!(pre!(), "(1) anchors = the highest high and lowest low of the previous 20 bars; (2) holds = touched with the close back above, broken = close below; (3) long exits at the high side target, short one step lower or on a close back above the level. The step depends on the price unit.") },
+        notes: concat!(pre!(), "(1) anchors = the highest high and lowest low of the previous 20 bars; (2) holds = touched with the close back above, broken = close below; (3) long exits at the high side target; on a close below the level it is stopped and reversed short at that close (printed); short exits one step lower or on a close back above the level. The step depends on the price unit.") },
     Card { id: WEEK, name: "Jenkins weekly pattern: buy Thursday, sell Friday's close in an up week trend (mirror down)", dir: "Long/Short",
         rules: &["E|In an up market corrections run Wednesday into Thursday morning and Friday closes at the week's high; the bear pattern is the opposite (p.50-51)."],
         notes: concat!(pre!(), "(1) weekly trend = the last full week closed above (below) the week before; (2) entry at Thursday's open; (3) stop at Wednesday's low (high).") },
@@ -348,17 +348,26 @@ fn daily_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) ->
                 if i < n { None } else {
                     let (hi, lo) = (max_of(&h[i - n..i]), min_of(&l[i - n..i]));
                     let level = lo - lo.sqrt().sqrt();
-                    if l[i] <= level && c[i] > level {
-                        Some(ride(x, to, 1., i, c[i], "close", level, hi + hi.sqrt().sqrt()))
-                    } else if c[i] < level && c[i - 1] >= level {
+                    // short from the close of bar e: one step lower, or covered on a close back above the level
+                    let short = |e: usize| {
                         let tgt = level - level.sqrt().sqrt();
-                        let j = (i + 1..=to).find(|&j| l[j] <= tgt || c[j] > level);
-                        Some(match j {
-                            Some(j) if l[j] <= tgt => tr(-1., i, c[i], j, o[j].min(tgt), "target", "close", false),
-                            Some(j) => tr(-1., i, c[i], j, c[j], "back above the level", "close", false),
-                            None => tr(-1., i, c[i], to, c[to], "open", "close", true),
+                        match (e + 1..=to).find(|&j| l[j] <= tgt || c[j] > level) {
+                            Some(j) if l[j] <= tgt => tr(-1., e, c[e], j, o[j].min(tgt), "target", "close", false),
+                            Some(j) => tr(-1., e, c[e], j, c[j], "back above the level", "close", false),
+                            None => tr(-1., e, c[e], to, c[to], "open", "close", true),
+                        }
+                    };
+                    if l[i] <= level && c[i] > level {
+                        let tgt = hi + hi.sqrt().sqrt();
+                        Some(match (i + 1..=to).find(|&j| h[j] >= tgt || c[j] < level) {
+                            Some(j) if h[j] >= tgt => tr(1., i, c[i], j, o[j].max(tgt), "target", "close", false),
+                            // "stop out longs and go short": both on the same close
+                            Some(j) => { out.push(tr(1., i, c[i], j, c[j], "level broken", "close", false)); short(j) }
+                            None => tr(1., i, c[i], to, c[to], "open", "close", true),
                         })
-                    } else { None }
+                    } else {
+                        (c[i] < level && c[i - 1] >= level).then(|| short(i))
+                    }
                 }
             }
             WEEK if wd(i) == 4 && wd(i - 1) == 3 && week_close.is_finite() && prev_week_close.is_finite() && week_close != prev_week_close => {
