@@ -347,7 +347,10 @@ fn manage_ep6(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64,
         let mut k = i;
         loop {
             let mut st = s.clone();
-            if k == i && (if d > 0.0 { o[k] >= od.level } else { o[k] <= od.level }) { enter(&mut st, crate::intraday::open_entry(x, k, o[k]).0); } // through at the open (R4 #988 (a))
+            if k == i && (if d > 0.0 { o[k] >= od.level } else { o[k] <= od.level }) {
+                let p = crate::intraday::open_entry(x, k, o[k]).0;
+                if if d > 0.0 { p >= od.level } else { p <= od.level } { enter(&mut st, p); } // through at the open (R4 #988 (a), #1096 (A): else wait)
+            }
             at_open(&mut st, k);
             let day = if !on { daily(&mut s, k); Day::Plain } else {
                 let day = resolve_conv(x, k, true, &mut st, |z| { let mut y = s.clone(); daily(&mut y, k); *z = y; },
