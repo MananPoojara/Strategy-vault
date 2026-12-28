@@ -71,6 +71,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|COT Index = 100 x (net long - lowest) / (highest - lowest) over n weekly reports (pdf p.491); Ctrigger 30, Strigger 50, lag 1 week, Treasury bonds (pdf p.492)",
             "X|The position is reversed by the opposite signal; no other exit is printed (pdf p.492)",
         ], "Footnote 17 (pdf p.492) says Ruggiero's own book shows the second rule as a buy and that it seems it should have been a sell; Kaufman's print is followed (second = 0); second = 1 gives the buy. Labelled choices: (1) n = 52 weekly reports (Ruggiero's stochastic uses 1 year, p.491; Briese 1.5 to 4 years, p.491); (2) small traders = the non-reportable positions of the CFTC futures-only report for the 30-year bond; (3) a report is used from its release date; a week ends on its last trading day and the order is filled at the next open. Reverses on the opposite signal; no other exit is printed. No figures printed. Signal from the bond report: meant for Treasury bond futures.") },
+        d("kftsm_reversal_day_buy", "Buy the bearish reversal day", "Ch 15 · Reversal patterns", "Long", Live, &[
+            "E|\"whenever today's high is above the prior high and today's close is less than yesterday's close, a buy should prove consistently profitable\" (pdf p.576)",
+            "X|The study measures the next day: the trade is closed at the next close (pdf p.576)",
+        ], "No profit figure is printed; the book itself asks readers to verify the unusual 83.6% turn-back frequency and the program behind it (pdf p.576). Labelled choice: (1) bought at the close of the reversal day, where the printed study starts measuring."),
+        d("kftsm_monday_fade", "Monday against the previous week", "Ch 15 · Weekend patterns", "Long/Short", Live, &[
+            "E|\"If the USD/euro Friday-to-Friday trend is up, and the euro opens on Monday morning higher, or trades higher during the morning, then selling the euro has a good chance of being a successful trade by Monday's close.\" (pdf p.571)",
+            "F|Table 15.20: the previous week's Friday-to-Friday direction (pdf p.570-571)",
+        ], "No trade results are printed, only how often Monday traded and closed in the week's direction (June 1998 - May 2003, pdf p.571). Labelled choices: (1) the trade is taken at Monday's open when it is already beyond Friday's close (the 'during the morning' entry is not tried); (2) the down week is the mirror, bought; a week's last session stands for Friday, and a Monday holiday means no trade."),
+        d("kftsm_runs_trend", "Buy a down day in an uptrend", "Ch 22 · Runs (daily sequences)", "Long", Live, &[
+            "E|\"Assuming that the trend is up, as determined from a chart or moving average, enter a long position on the close of a day in which the price moves lower.\" (pdf p.789)",
+            "X|\"A single day in which prices move up should recoup all losses and net a reasonable profit\": closed on the first higher close (pdf p.789)",
+        ], "No results are printed. The Martingale doubling and the two-day variations on the same page are not coded. Labelled choices: (1) trend up = close above its 200-day simple average (no length is printed); (2) the exit is the first higher close. Only the printed long side."),
+        d("kftsm_drf_ad", "Waters-Williams A/D oscillator", "Ch 9 · Momentum (Williams)", "Long/Short", Live, &[
+            "F|BP = high - open, SP = close - low, DRF = (BP + SP) / (2 (high - low)), smoothed exponentially with constant .30 (pdf p.326-327)",
+            "E|\"Sell when the DRF (or smoothed DRF) penetrates into the overbought zone. Close out all accumulated long positions (if any) and go short on the open of the next trading day.\" (pdf p.328)",
+            "E|\"Buy and exit the long position when the opposite conditions occurs.\" (pdf p.328)",
+            "X|\"Exit the short sale if the raw or smoothed DRF makes a new high for this move.\" (pdf p.328)",
+        ], "The book says these rules were not defined by the authors ('some simple rules could be') and that the zones were drawn after the fact (pdf p.327-328). No trade results. Labelled choices: (1) the smoothed series is used (alpha = 1 gives the raw DRF); (2) zones 0.65 and 0.40, read off the broken lines of Figure 9.13; (3) 'new high for this move' = beyond the value on the signal day, filled at the next open; (4) one position: the added units on a re-entry are not taken. A day with high = low has no DRF and keeps the last value."),
         d("kftsm_rvi", "Ehlers Relative Vigor Index signal cross", "Ch 9 · Momentum (Ehlers)", "Long/Short", Live, &[
             "E|\"The RVI signal line is used in the same manner as the MACD signal line.\" (pdf p.330)",
             "E|\"After a peak in the RVI value, showing an overbought situation, the sell signal occurs the first time that the RVI crosses the RVI signal line moving lower.\" (pdf p.330)",
@@ -298,6 +316,10 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_dmi2_colby" => Some(("kftsm_dmi2_colby", "Colby 2-day directional movement", "")),
         "kftsm_pivot_reverse" => Some(("kftsm_pivot_reverse", "Pivot point reversal (Colby)", "")),
         "kftsm_cot_timing" => Some(("kftsm_cot_timing", "Ruggiero COT timing (T-bond report)", "")),
+        "kftsm_reversal_day_buy" => Some(("kftsm_reversal_day_buy", "Buy the bearish reversal day", "")),
+        "kftsm_monday_fade" => Some(("kftsm_monday_fade", "Monday against the previous week", "")),
+        "kftsm_runs_trend" => Some(("kftsm_runs_trend", "Buy a down day in an uptrend", "")),
+        "kftsm_drf_ad" => Some(("kftsm_drf_ad", "Waters-Williams A/D oscillator", "")),
         "kftsm_rvi" => Some(("kftsm_rvi", "Ehlers Relative Vigor Index", "")),
         "kftsm_cambridge_hook" => Some(("kftsm_cambridge_hook", "Cambridge Hook", "")),
         "kftsm_two_ma_price" => Some(("kftsm_two_ma_price", "Price above both averages", "")),
@@ -384,6 +406,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_dmi2_colby" => vec![p("period", "DMI and ADX period", 2., 2., 30., 1.), p("mixed", "Both rules true: 0 = flat, 1 = keep", 0., 0., 1., 1.)],
         "kftsm_pivot_reverse" => vec![],
         "kftsm_cot_timing" => vec![p("lb", "COT Index weeks n", 52., 2., 208., 1.), p("ctrig", "Ctrigger", 30., 0., 100., 5.), p("strig", "Strigger", 50., 0., 100., 5.), p("lag", "Commercials lag, weeks", 1., 0., 8., 1.), p("second", "Second rule: 0 = sell (Kaufman), 1 = buy (Ruggiero)", 0., 0., 1., 1.)],
+        "kftsm_reversal_day_buy" | "kftsm_monday_fade" => vec![],
+        "kftsm_runs_trend" => vec![p("trend", "Trend average (days)", 200., 2., 250., 1.)],
+        "kftsm_drf_ad" => vec![p("alpha", "Smoothing constant (1 = raw DRF)", 0.3, 0.05, 1., 0.05), p("ob", "Overbought zone", 0.65, 0.5, 0.95, 0.05), p("os", "Oversold zone", 0.4, 0.05, 0.5, 0.05)],
         "kftsm_rvi" => vec![p("n", "Calculation period", 10., 2., 60., 1.)],
         "kftsm_cambridge_hook" => vec![p("rsi", "RSI period", 14., 2., 30., 1.), p("level", "Overbought level (buy side: 100 - level)", 60., 50., 90., 5.)],
         "kftsm_two_ma_price" | "kftsm_two_trend" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.)],
@@ -768,6 +793,60 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let dir = if cm > g("ctrig") && sm < g("strig") { 1 } else if cm < g("ctrig") && sm > g("strig") { if g("second") >= 0.5 { 1 } else { -1 } } else { continue };
                 let j = ends[w] + 1;
                 b.go(j, dir, o[j], "open", "opposite COT signal");
+            }
+            b.done()
+        }
+        "kftsm_reversal_day_buy" => {
+            let mut b = Bk::new(x, from, to);
+            for i in from.max(1)..=to {
+                if b.pos() != 0 { b.at_close(i, 0, "next close"); }
+                if h[i] > h[i - 1] && c[i] < c[i - 1] { b.at_close(i, 1, ""); }
+            }
+            b.done()
+        }
+        "kftsm_monday_fade" => {
+            let week = |i: usize| (days(&x.r[i].date) + 3).div_euclid(7);
+            let mut b = Bk::new(x, from, to);
+            let mut prev_end = None; // last close of the week before the previous one
+            for i in 1..=to {
+                if week(i) == week(i - 1) { continue; }
+                if let (Some(e), true) = (prev_end, (days(&x.r[i].date) + 3).rem_euclid(7) == 0 && week(i) == week(i - 1) + 1) {
+                    let dir = if c[i - 1] > c[e] && o[i] > c[i - 1] { -1 } else if c[i - 1] < c[e] && o[i] < c[i - 1] { 1 } else { 0 };
+                    b.go(i, dir, o[i], "open", "");
+                    if b.pos() != 0 { b.exit(i, c[i], "Monday close"); }
+                }
+                prev_end = Some(i - 1);
+            }
+            b.done()
+        }
+        "kftsm_runs_trend" => {
+            let m = u("trend").max(2);
+            let ma = sma(c, m);
+            let mut b = Bk::new(x, from, to);
+            for i in from.max(1)..=to {
+                if b.pos() != 0 { if c[i] > c[i - 1] { b.at_close(i, 0, "up day"); } }
+                else if ma[i].is_finite() && c[i] > ma[i] && c[i] < c[i - 1] { b.at_close(i, 1, ""); }
+            }
+            b.done()
+        }
+        "kftsm_drf_ad" => {
+            let (alpha, ob, os) = (g("alpha"), g("ob"), g("os"));
+            let mut s = vec![f64::NAN; n];
+            let mut last = f64::NAN;
+            for i in 0..n {
+                if h[i] > l[i] {
+                    let raw = (h[i] - o[i] + c[i] - l[i]) / (2. * (h[i] - l[i]));
+                    last = if last.is_finite() { last + alpha * (raw - last) } else { raw };
+                }
+                s[i] = last;
+            }
+            let mut b = Bk::new(x, from, to);
+            let mut mark = 0.; // value on the signal day
+            for i in 1..to {
+                let j = i + 1; // orders go to the next open
+                let dir = if s[i] > ob && s[i - 1] <= ob { -1 } else if s[i] < os && s[i - 1] >= os { 1 } else { 0 };
+                if dir != 0 && dir != b.pos() { b.go(j, dir, o[j], "open", "opposite zone"); mark = s[i]; }
+                else if (b.pos() < 0 && s[i] > mark) || (b.pos() > 0 && s[i] < mark) { b.go(j, 0, o[j], "open", "new extreme"); }
             }
             b.done()
         }
@@ -1503,6 +1582,21 @@ mod tests {
     }
     const WMT: [f64; 10] = [44.66, 47.28, 48.40, 49.48, 49.39, 49.50, 49.76, 51.60, 52.73, 51.50];
     /// Table 6.1 (pdf p.186): b = .70703, a = 45.5413, n = 10.
+    #[test]
+    fn read2_batch3() {
+        let row = |date: &str, o: f64, h: f64, l: f64, c: f64| Row { ticker: "T".into(), date: date.into(), open: o, high: h, low: l, close: c, volume: None };
+        // Fri 1, Fri 8 (up week), Mon 11 gaps up -> short, covered at the close; Tue 12 is a bearish reversal day.
+        let r = vec![row("2024-03-01", 10., 11., 9., 10.), row("2024-03-08", 11., 13., 10., 12.), row("2024-03-11", 13., 14., 11., 13.), row("2024-03-12", 13., 15., 11., 12.), row("2024-03-13", 12., 13., 11., 12.5)];
+        let x = Ctx::new(&r, &r, &[]);
+        let t = |id: &str| run(id, &x, 0, 4, &Params::new()).unwrap().iter().map(|z| (z.dir as i8, z.legs[0].i, z.legs[0].px, z.exit_i, z.exit_px)).collect::<Vec<_>>();
+        assert_eq!(t("kftsm_monday_fade"), vec![(-1, 2, 13., 2, 13.)]);
+        assert_eq!(t("kftsm_reversal_day_buy"), vec![(1, 3, 12., 4, 12.5)]);
+        // raw DRF: .5, then 1 (open on the low, close on the high): short at the next open
+        let r = vec![row("2024-03-01", 10., 11., 9., 10.), row("2024-03-04", 10., 12., 10., 12.), row("2024-03-05", 12., 13., 11., 12.), row("2024-03-06", 12., 13., 11., 12.)];
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kftsm_drf_ad", &x, 0, 3, &Params::from([("alpha".to_string(), 1.)])).unwrap();
+        assert_eq!(t.iter().map(|z| (z.dir as i8, z.legs[0].i)).collect::<Vec<_>>(), vec![(-1, 2)]);
+    }
     #[test]
     fn regression_forecast_table_6_1() {
         assert!((lr_slope(&WMT, 10, 9) - 0.70703).abs() < 5e-6);
