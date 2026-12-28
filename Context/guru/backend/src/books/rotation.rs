@@ -17,7 +17,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix"]; // + lane K2 (R4 #1046, D051140): point-and-figure relative-strength switches; + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "ddiv_portfolios", "bkmei_age_mix"]; // + lane K2 (R4 #1046, D051140): point-and-figure relative-strength switches; + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -126,12 +126,15 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             }
             (ev, false)
         }
-        "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" => {
+        "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" | "ddiv_portfolios" | "bkmei_age_mix" => {
             let next = p.get("fill").copied().unwrap_or(0.) >= 0.5;
             let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
-            for k in super::fixmix::decisions(&dates, |k| u.all(&[k]), from) {
+            let w = match id { "ddiv_portfolios" => super::ddiv::weights(p), "bkmei_age_mix" => super::bkmei_mix::weights(p), _ => super::fixmix::weights(id, p) };
+            let mut dec = super::fixmix::decisions(&dates, |k| u.all(&[k]), from);
+            if p.get("band").copied().unwrap_or(0.) >= 0.5 { dec = super::fixmix::banded(dec, &w, &u.c); }
+            for k in dec {
                 if next && k + 1 >= n { continue; }
-                ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: super::fixmix::weights(id, p).into_iter().enumerate().collect(), why: "brought to the fixed weight".into() });
+                ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: w.iter().copied().enumerate().collect(), why: "brought to the fixed weight".into() });
             }
             (ev, false)
         }
@@ -838,6 +841,8 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::FUNDS.to_vec(),
             "apbtm3m_top2" | "apbtm3m_definitive" => super::apbtm3m::funds(id).to_vec(),
             "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" => super::fixmix::funds(id, p),
+            "ddiv_portfolios" => super::ddiv::funds(p),
+            "bkmei_age_mix" => super::bkmei_mix::funds(p),
             "rubpi_floor0" => vec!["SPY", BILLS],
             "fasi_6040" => vec!["SPY", "AGG"],
             "iaa_simpleton" => vec!["SPY", "IWM", "EFA", "SHY"],
@@ -868,7 +873,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
         if id == "rubpi_floor0" { for t in trades.iter_mut().filter(|t| !t.open) { while t.signal_i > t.legs[0].i && crate::connors::filler(x, t.signal_i) { t.signal_i -= 1; } } }
         let (_, _, gross) = sim(0.)?;
-        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, "apbtm3m_top2" => super::apbtm3m::BASIS, "apbtm3m_definitive" => super::apbtm3m::DEF_BASIS, "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" => super::fixmix::basis(id), "dvetf_ishares_sectors_rs" | "dvetf_sector_1y" => super::dvetf::SECTOR_BASIS, s if super::dvetf::funds(s).is_some() => super::dvetf::BASIS, _ => BASIS }, leverage: None, turnover: Vec::new() })
+        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, "apbtm3m_top2" => super::apbtm3m::BASIS, "apbtm3m_definitive" => super::apbtm3m::DEF_BASIS, "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" => super::fixmix::basis(id), "ddiv_portfolios" | "bkmei_age_mix" => super::ddiv::BASIS, "dvetf_ishares_sectors_rs" | "dvetf_sector_1y" => super::dvetf::SECTOR_BASIS, s if super::dvetf::funds(s).is_some() => super::dvetf::BASIS, _ => BASIS }, leverage: None, turnover: Vec::new() })
     })())
 }
 
@@ -1715,8 +1720,8 @@ fn kotok(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
 /// Rothchild, The Bear Book (1998) pp.183-184 (pdf), the O'Higgins "5 Stock" rule: at each year end buy the five worst price performers of the Dow Industrials over
 /// the year just ended, equal weight, hold the following year, then re-rank. Universe: the Dow basket (default: every stock the vault holds that was ever in the Dow,
 /// undated). Needs 5 ranked stocks. Ties: ticker.
-fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
-    const N: usize = 5;
+fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+    let count = if p.get("count").copied().unwrap_or(5.) > 7.5 { 10 } else { 5 };
     let (n, u) = (x.r.len(), &m.u);
     let ye: Vec<usize> = (0..n).filter(|&k| year_end(x, k)).collect();
     let mut plans = vec![];
@@ -1725,12 +1730,12 @@ fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
         if s < from || s > to { continue; }
         let sc: Vec<f64> = (0..m.len()).map(|a| if m.live(a, s) && m.has(a, b) { u.c[a][s] / u.c[a][b] - 1. } else { f64::NAN }).collect();
         let mut elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
-        if elig.len() < N { continue; }
+        if elig.len() < count { continue; }
         elig.reverse(); // rank() is best first: the five worst are the last five, worst first
         let e = ye.get(q + 1).copied().unwrap_or(n);
-        for (r, &a) in elig[..N].iter().enumerate() {
+        for (r, &a) in elig[..count].iter().enumerate() {
             let (xi, gone) = m.exit_at(a, e);
-            plans.push(P5 { px: 0., a, dir: 1., i: s, io: false, x: xi, xo: false, sleeve: 0, size: 0., legs: N,
+            plans.push(P5 { px: 0., a, dir: 1., i: s, io: false, x: xi, xo: false, sleeve: 0, size: 0., legs: count,
                 why: format!("bought: worst {} of {} by the 1-year price change {} at {}", r + 1, elig.len(), pct(sc[a]), x.r[s].date),
                 xwhy: if gone { "the stock's price file ends".into() } else { "one-year holding period ended, re-ranked".into() } });
         }
@@ -2469,7 +2474,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "kotok_rs10" => (kotok(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "kdta_rs_alpha" | "kdta_rs_slope" => (kdta_rs(x, &m, from, to, p, id == "kdta_rs_alpha"), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "elgr_levy_rs27" => (levy(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
-            "rothbb_dow_losers5" => (rothbb(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "rothbb_dow_losers5" => (rothbb(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "falkfa_beta_arb" => (falk(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: true }),
             "qmgv_fip_mom" => (qmgv(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "ckbtm_rs_triggers" => (ckbtm_ps(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
@@ -2669,7 +2674,7 @@ mod tests {
         let x = Ctx::new(&spy, &spy, &[]);
         let mem: Vec<(String, Vec<Row>)> = (0..30).map(|i| { let t = format!("S{i:02}"); let r = rows(&t, &(0..n).map(|k| 10. * (1. + (i as f64 - 14.5) / 10000.).powi(k as i32)).collect::<Vec<_>>()); (t, r) }).collect();
         let m = Members::new(&x, mem);
-        let pl = rothbb(&x, &m, 0, n - 1);
+        let pl = rothbb(&x, &m, 0, n - 1, &Params::new());
         let years: std::collections::BTreeSet<i32> = pl.iter().map(|p| x.r[p.i].date[..4].parse().unwrap()).collect();
         assert!(years.len() >= 3 && pl.len() == 5 * years.len() && pl.iter().all(|p| p.legs == 5 && m.u.names[p.a] < "S05"));
         assert!(pl.iter().filter(|p| p.i == pl[0].i).all(|p| p.x == pl.iter().find(|q| q.i > pl[0].i).unwrap().i)); // held exactly to the next year end
