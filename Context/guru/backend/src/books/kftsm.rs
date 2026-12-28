@@ -14,6 +14,27 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 pub const BOOK: &str = "kftsm";
 
 
+/// Weekday trees of Kaufman 1987 (chance in % that the next day repeats Monday's direction), heap order: node k, same direction 2k, else 2k+1.
+const WEEKDAY_TREES: [[u8; 15]; 17] = [
+    [42, 42, 47, 53, 54, 50, 50, 49, 47, 54, 60, 57, 50, 64, 50], // 1 23 commodities 1976 (Fig 13-5)
+    [50, 52, 46, 53, 48, 64, 49, 68, 47, 68, 58, 67, 33, 62, 61], // 2 cattle 1970-75 (Fig 13-6a)
+    [45, 43, 50, 63, 62, 57, 55, 55, 39, 51, 52, 41, 57, 68, 39], // 3 cattle 1977-84 (Fig 13-6b)
+    [43, 43, 47, 44, 62, 52, 45, 57, 67, 50, 56, 42, 23, 52, 46], // 4 metals 1976 (Fig A6-1)
+    [40, 34, 44, 46, 54, 45, 48, 39, 29, 56, 60, 56, 67, 69, 54], // 5 grains and soybean complex 1976 (Fig A6-2)
+    [51, 49, 46, 64, 45, 68, 47, 46, 48, 70, 31, 44, 50, 61, 46], // 6 cotton 1970-75 (Fig A6-3)
+    [50, 38, 40, 42, 51, 54, 52, 55, 63, 52, 64, 53, 31, 43, 44], // 7 copper 1970-75 (Fig A6-4)
+    [40, 46, 51, 42, 65, 52, 49, 42, 50, 59, 55, 58, 57, 56, 61], // 8 cocoa 1970-75 (Fig A6-5)
+    [44, 40, 60, 58, 51, 49, 42, 62, 42, 69, 42, 49, 44, 54, 48], // 9 soybeans 1977-84 (Fig A6-6)
+    [48, 56, 57, 55, 59, 51, 45, 75, 50, 50, 38, 59, 36, 60, 45], // 10 sugar 1977-84 (Fig A6-7)
+    [49, 51, 52, 61, 46, 60, 38, 54, 54, 48, 41, 54, 38, 39, 34], // 11 coffee 1977-84 (Fig A6-8)
+    [51, 44, 52, 63, 57, 52, 53, 50, 48, 66, 58, 56, 55, 59, 46], // 12 pork bellies 1977-84 (Fig A6-9)
+    [48, 48, 75, 50, 52, 44, 58, 52, 55, 55, 57, 44, 60, 42, 57], // 13 gold 1977-84 (Fig A6-10)
+    [49, 54, 53, 61, 61, 59, 39, 61, 42, 53, 55, 53, 57, 50, 41], // 14 silver 1977-84 (Fig A6-11)
+    [46, 49, 59, 70, 53, 63, 39, 65, 65, 53, 50, 55, 53, 64, 35], // 15 Swiss franc 1977-84 (Fig A6-12)
+    [56, 52, 54, 69, 43, 52, 45, 63, 57, 41, 59, 53, 62, 48, 43], // 16 Treasury bills 1977-84 (Fig A6-13)
+    [41, 43, 56, 50, 63, 30, 28, 50, 67, 40, 33, 43, 50, 20, 62], // 17 S&P 500 1982-84 (Fig A6-14)
+];
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef {
         id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None,
@@ -42,6 +63,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Ft+1 = a + b(n+1), the least-squares line of the last n closes carried one day on; Rt = standard deviation of the residuals, square root of (sum of e squared / N) (formula, pdf p.194)",
             "X|Long until the sell level is closed below, short until the buy level is closed above: each signal reverses the other; no stop or target is given",
         ], "Rules A and B of pdf p.217 as one method: band = the multiple of Rt, 2.0 = rule B (default; \"most people use 2.0\"), 0 = rule A (no band, Hochheimer and Vaughn), 1.65 = the 90% band. The page prints \".196\" for the 95% multiplier, a slip for 1.96. Labelled choices (the book leaves them open): (1) n = 60: the only figure given is Hochheimer's best 60 to 70 days, from a study without bands (pdf p.218); (2) the signal is taken and filled on the close of day t+1; (3) between the two levels the position is kept; (4) a close equal to a level is not a signal. Instrument swap only."),
+        d("kftsm_weekday", "Weekday pattern (sugar)", "1987 Ch 13 · Weekday patterns", "Long/Short", Live, &[
+            "E|\"to take advantage of the sugar trends (R T CT C*), an order should be placed on Tuesday's close to buy if Monday was up or sell if Monday was down\" (1987 ed. p.292, scan p.327)",
+            "X|\"A continuation of the trend is expected through Friday, when the position is liquidated on-the-close\"; \"If prices move opposite to the trend on Thursday (O), the trade is reversed and carried into Friday\" (same page)",
+            "A|Sequence 1-17 = the figures of the book (13-5, 13-6a/b, A6-1 to A6-14): at each close Monday to Thursday, hold in Monday's direction if the next box repeating it is above 50%, against it if below, flat at 50%; out at Friday's close",
+        ], "The sequences are the book's own fit (1970-84 samples; its p.323 shows patterns differ between 1970-75 and 1977-84). [Choice] A trade from a figure follows the whole tree, not only the printed high-probability list under some figures. [Choice] An unchanged Monday gives no trade; a later unchanged day counts as not repeating Monday and does not reverse the sugar rule. [Choice] A missing weekday (holiday) ends the week at the next close. The optional favourable-move exit on Friday is not used."),
+        d("kftsm_key_reversal", "Key reversal 1-day trade", "1987 Ch 13 · Reversal patterns", "Long/Short", Live, &[
+            "E|\"a short position can be entered on the close of a downward key reversal day\" (1987 ed. p.297, scan p.332); \"Key Reversal. The current high (low) was above (below) the prior high (low), and the current close was below (above) the prior close\", counter to \"yesterday's price direction\" (p.330)",
+            "X|\"then closed-out on the open or sometime during the following day\" (p.297); default the next close (Table 13-15, \"Next CLOSE\"), option the next open",
+            "A|long = 1 adds the mirror trade: buy the close of an upward key reversal (Table 13-14)",
+        ], "[Choice] \"Sometime during the following day\" is taken as its close."),
         d("kftsm_lr_r2", "Regression slope with R2 filter", "Ch 6 · Linear regression model", "Long/Short", Live, &[
             "E|\"Buy when the slope is rising and R2 is above .13. Close out the trade when either the slope declines below zero or R2 falls below .13.\" (pdf p.219)",
             "E|\"Sell short when the slope is falling and R2 is above .13. Close out the trade when either the slope rises above zero or R2 falls below .13.\" (pdf p.219)",
@@ -250,6 +281,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_exp" => Some(("kftsm_exp", "Exponential smoothing trendline direction", "")),
         "kftsm_lrs" => Some(("kftsm_lrs", "Linear regression slope", "")),
         "kftsm_lr_forecast" => Some(("kftsm_lr_forecast", "Regression forecast breakout", "")),
+        "kftsm_weekday" => Some(("kftsm_weekday", "Weekday pattern (sugar)", "")),
+        "kftsm_key_reversal" => Some(("kftsm_key_reversal", "Key reversal 1-day trade", "")),
         "kftsm_lr_r2" => Some(("kftsm_lr_r2", "Regression slope with R2 filter", "")),
         "kftsm_ndb" => Some(("kftsm_ndb", "N-day breakout with close confirmation", "")),
         "kftsm_bb_ma" => Some(("kftsm_bb_ma", "Moving average with Bollinger bands", "")),
@@ -327,6 +360,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_ma" => fl(20.),
         "kftsm_exp" => { let mut v = fl(20.); v.push(p("kind", "Smoothing: 0 SmoothedAverage (book code), 1 = 2/(n+1), 2 = 1/(n+1) spreadsheet", 0., 0., 2., 1.)); v }
         "kftsm_lrs" => vec![p("period", "Regression period", 20., 2., 250., 1.), p("filter", "Slope filter", 0., 0., 10., 0.1), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)],
+        "kftsm_weekday" => vec![p("sequence", "0 = sugar rule p.327; 1 = 23 commodities 1976, 2/3 = cattle 70-75/77-84, 4 = metals, 5 = grains, 6 = cotton, 7 = copper, 8 = cocoa, 9 = soybeans, 10 = sugar, 11 = coffee, 12 = pork bellies, 13 = gold, 14 = silver, 15 = Swiss franc, 16 = T-bills, 17 = S&P", 0., 0., 17., 1.)],
+        "kftsm_key_reversal" => vec![p("long", "Also buy upward key reversals (0/1)", 0., 0., 1., 1.), p("exit", "Exit: 0 = next close, 1 = next open", 0., 0., 1., 1.)],
         "kftsm_lr_forecast" => vec![p("period", "Regression days n", 60., 3., 250., 1.), p("band", "Band (x Rt): 2 = rule B, 0 = rule A, 1.65 = 90%", 2., 0., 4., 0.05)],
         "kftsm_lr_r2" => vec![p("period", "Regression days n", 30., 3., 250., 1.), p("r2", "R2 threshold (Table 6.9 value for n)", 0.13, 0., 1., 0.01)],
         "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.)],
@@ -568,7 +603,7 @@ pub fn validate(id: &str, p: &Params) -> Option<String> {
         let integer = matches!(key.as_str(), "period" | "lag" | "kind" | "printed" | "rev" |
             "len1" | "len2" | "len3" | "length" | "n" | "vlag" | "osc1" | "osc2" | "ntrend" |
             "length1" | "length2" | "length3" | "hold" | "stop_ref" | "weeks" | "per2" |
-            "fast" | "slow" | "fstoch" | "holddays" | "day" | "exit_day" | "in_month" | "out_month");
+            "fast" | "slow" | "fstoch" | "holddays" | "day" | "exit_day" | "in_month" | "out_month" | "sequence" | "long" | "exit");
         if !value.is_finite() || value < def.min || value > def.max || (integer && value.fract() != 0.) {
             return Some(format!("Kaufman TSM parameter {key} must be {}from {} to {}",
                 if integer { "an integer " } else { "finite " }, def.min, def.max));
@@ -618,6 +653,44 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let pn = u("period").max(2);
             let s: Vec<f64> = (0..n).map(|i| lr_slope(c, pn, i)).collect();
             run_signal(x, from, to, &latch_change(c, &s, g("filter"), u("lag"), false), "slope turned")
+        }
+        "kftsm_weekday" => {
+            let seq = u("sequence").min(WEEKDAY_TREES.len());
+            let mut b = Bk::new(x, from, to);
+            let mut wk: Option<(i8, usize)> = None; // (Monday's direction, tree node)
+            for i in 1..=to {
+                let (date, wd) = (&x.r[i].date, weekday(&x.r[i].date));
+                let mv: i8 = if c[i] > c[i - 1] { 1 } else if c[i] < c[i - 1] { -1 } else { 0 };
+                if wd == 0 {
+                    wk = (mv != 0).then_some((mv, 1));
+                } else {
+                    wk = wk.filter(|_| days(date) - days(&x.r[i - 1].date) == 1);
+                    if let Some((md, k)) = wk.as_mut() { *k = 2 * *k + (mv != *md) as usize; }
+                }
+                if i < from { continue; }
+                let dir = match wk {
+                    None => 0,
+                    Some(_) if wd >= 4 => 0,
+                    Some((md, k)) if seq > 0 => md * (WEEKDAY_TREES[seq - 1][k - 1] as i8 - 50).signum(),
+                    Some((md, _)) => match wd { 0 => 0, 1 => md, 3 if mv == -md => -md, _ => b.pos() },
+                };
+                b.at_close(i, dir, if dir == 0 { "Friday close or week broken" } else { "weekday pattern" });
+            }
+            b.done()
+        }
+        "kftsm_key_reversal" => {
+            let (long, at_open) = (u("long") == 1, u("exit") == 1);
+            let mut b = Bk::new(x, from, to);
+            for i in from..=to {
+                if b.pos() != 0 { b.exit(i, if at_open { o[i] } else { c[i] }, "next day"); }
+                if i < 2 { continue; }
+                if h[i] > h[i - 1] && c[i] < c[i - 1] && c[i - 1] > c[i - 2] {
+                    b.at_close(i, -1, "downward key reversal");
+                } else if long && l[i] < l[i - 1] && c[i] > c[i - 1] && c[i - 1] < c[i - 2] {
+                    b.at_close(i, 1, "upward key reversal");
+                }
+            }
+            b.done()
         }
         "kftsm_lr_forecast" => {
             let (pn, k) = (u("period").max(3), g("band"));
