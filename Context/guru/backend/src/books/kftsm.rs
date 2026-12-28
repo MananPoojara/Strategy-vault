@@ -454,7 +454,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_two_ma_price" | "kftsm_two_trend" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.)],
         "kftsm_keyrev_day" => vec![p("filter", "1-day filter: yesterday moved against the reversal (0 = none)", 1., 0., 1., 1.),
             p("exit", "Exit on the next day's: 0 open, 1 close", 0., 0., 1., 1.), p("long", "Also buy upward key reversals (mirror, not printed)", 0., 0., 1., 1.)],
-        "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.)],
+        "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.), p("minor", "1 = Keltner minor-trend rule: break of the previous bar's high or low, no close test, always reverse (pp.246-247); N is not used", 0., 0., 1., 1.)],
         "kftsm_swg" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25)],
         "kftsm_swing" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("active", "Rule (p.149): 0 = conservative, break of the previous swing high / low; 1 = active, on the new swing, next open (SPX, NDX and DJI then start where opens are real: 2014, 2001, 2016)", 0., 0., 1., 1.)],
         "kftsm_pf" => vec![p("mode", "Box: 0 = percent of price (default, R4 #277 (1)); 1 = the book's literal index points (literal 5 points: meaningful on SPX/NDX only)", 0., 0., 1., 1.),
@@ -774,7 +774,7 @@ pub fn validate(id: &str, p: &Params) -> Option<String> {
         let Some(def) = schema.iter().find(|d| d.key == key) else {
             return Some(format!("Unknown Kaufman TSM parameter: {key}"));
         };
-        let integer = matches!(key.as_str(), "period" | "lag" | "kind" | "printed" | "rev" |
+        let integer = matches!(key.as_str(), "period" | "lag" | "kind" | "printed" | "rev" | "minor" |
             "len1" | "len2" | "len3" | "length" | "n" | "vlag" | "osc1" | "osc2" | "ntrend" |
             "length1" | "length2" | "length3" | "hold" | "stop_ref" | "weeks" | "per2" |
             "fast" | "slow" | "fstoch" | "holddays" | "day" | "exit_day" | "in_month" | "out_month");
@@ -1058,13 +1058,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "kftsm_ndb" => {
             let pn = u("period").max(1);
-            let w = if u("printed") == 1 { pn.saturating_sub(1).max(1) } else { pn };
+            let minor = u("minor") == 1;
+            let w = if minor { 1 } else if u("printed") == 1 { pn.saturating_sub(1).max(1) } else { pn };
             let mut s = vec![0i8; n];
             let mut cur = 0;
             for i in 0..n {
                 if i >= w && i >= 1 {
-                    if h[i] > hi(h, i - w, i) && c[i] > c[i - 1] { cur = 1; }
-                    if l[i] < lo(l, i - w, i) && c[i] < c[i - 1] { cur = -1; }
+                    let (up, down) = (h[i] > hi(h, i - w, i), l[i] < lo(l, i - w, i));
+                    if minor {
+                        // an outside bar breaks both: daily bars do not say which came first, so the position is kept
+                        if up != down { cur = if up { 1 } else { -1 }; }
+                    } else {
+                        if up && c[i] > c[i - 1] { cur = 1; }
+                        if down && c[i] < c[i - 1] { cur = -1; }
+                    }
                 }
                 s[i] = cur;
             }
