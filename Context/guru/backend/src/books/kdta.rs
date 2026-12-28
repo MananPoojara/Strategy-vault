@@ -197,7 +197,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "futures open interest; also needs a judged trading range",
            &["F|\"a 30% change in open interest is necessary before action is contemplated\" (p.431)"]),
     ]);
-    v.extend(R1038.iter().map(|c| d(c.0, c.1, c.4, c.2, Live, c.0 == "kdta_kaeppel", c.3, c.6, c.5)));
+    v.extend(R1038.iter().map(|c| d(c.0, c.1, c.4, c.2, Live, false, c.3, c.6, c.5)));
     v
 }
 
@@ -234,7 +234,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match base {
         "kdta_crabel_inside" => vec![],
         "kdta_pcr_ratio" => vec![p("hi", "Extreme ratio that buys", 1.1, 1.02, 1.5, 0.02)],
-        "kdta_kaeppel" => vec![p("hi", "Sentiment index that buys", 1.1, 1.0, 1.5, 0.02), p("lo", "Sentiment index that sells", 0.9, 0.5, 1.0, 0.02)],
+        "kdta_kaeppel" => vec![p("short", "1 = the sell signal also goes short", 0.0, 0.0, 1.0, 1.0)],
         "kdta_mcclellan" => vec![p("level", "Oscillator extreme (book 100 or 150)", 100.0, 50.0, 200.0, 10.0)],
         "kdta_ad21" => vec![p("ratio", "Advance / decline ratio (book 2 or 3)", 2.0, 1.5, 4.0, 0.5)],
         "kdta_hl_logic" => vec![p("smooth", "0 = raw index; 1 = 10-week average", 0.0, 0.0, 1.0, 1.0)],
@@ -320,6 +320,7 @@ pub fn stock_series(cat: &crate::baskets::Catalogue) -> Vec<(&'static str, BTree
     all.into_iter().filter(|(_, m)| !m.is_empty()).collect()
 }
 
+const KDTA_PCVXO: &[&str] = &["CBOE_EQ_PCR", "VXO_OHLC.Close"];
 const KDTA_COT: &[&str] = &["COT_020601.NonCommLong", "COT_020601.NonCommShort"];
 const KDTA_DISC: &[&str] = &["BOU_DISCOUNT"];
 const BR: &str = "Ch 8 · Measuring market strength";
@@ -377,9 +378,9 @@ const R1038: &[Card] = &[
     ("kdta_pcr_ratio", "Equity put/call volume: 10-day average against 126-day (Tower)", "Long", &["CBOE_EQ_PCR"], "Ch 7 · Sentiment",
         "[3 unstated] extreme = ratio of 1.10 or more; out when it is back to 1.00 or less; long side only. CBOE equity ratio from October 2003.",
         &["F|10-day average of the put/call volume ratio / its 126-day average (p.115)", "E|contrary: buy a high ratio (p.115)", "X|the ratio back at its average"]),
-    ("kdta_kaeppel", "Kaeppel option sentiment: put/call and volatility index", "Long", &["CBOE_EQ_PCR"], "Ch 7 · Sentiment",
-        "[3 unstated] buy at 1.10 or more, out at 0.90 or less, long side only. The VIX stands in for the VXO, which is not held.",
-        &["F|average of (10-day / 65-day average) of the equity put/call ratio and of the volatility index (p.118)", "E|buy when the index is high", "X|when it is low"]),
+    ("kdta_kaeppel", "Kaeppel option sentiment (PCVXO): put/call and VXO", "Long", KDTA_PCVXO, "Ch 7 · Sentiment",
+        "[1 unstated] long only; p.short = 1 also sells short on the sell signal. Levels from Kaeppel, Active Trader, August 2004, the article the book cites. VXO held to 23 September 2021: flat after that.",
+        &["F|PCVXO = 100 x the average of (10-day / 65-day average) of the equity put/call ratio and of the VXO (p.118)", "E|buy when PCVXO falls below 110 after rising to 110 or above", "X|sell when it rises above 90 after falling to 90 or below"]),
     ("kdta_cot_bond", "Treasury bond: long while large speculators are net long", "Long", KDTA_COT, "Ch 7 · Sentiment",
         "COT report used from its release date. Printed: +13.8% a year while net long, -3.3% otherwise (August 1992 - December 2004).",
         &["E|long while large speculators are net long (p.140)", "X|out when they are not"]),
@@ -433,15 +434,6 @@ fn states(n: usize, mut f: impl FnMut(usize, i8) -> i8) -> Vec<i8> {
 
 /// Standing target of the breadth cards over `past` history rows plus the bars (R4 #926 / #933).
 fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Vec<i8>)> {
-    if id == "kdta_kaeppel" {
-        let pcr = x.series("CBOE_EQ_PCR")?;
-        let idx = super::own_rows(&[pcr, &x.vix.close], f64::NAN, |c| {
-            let rel = |v: &[f64]| avg(v, 10).into_iter().zip(avg(v, 65)).map(|(a, b)| a / b).collect::<Vec<_>>();
-            rel(&c[0]).into_iter().zip(rel(&c[1])).map(|(a, b)| (a + b) / 2.0).collect()
-        });
-        let (hi, lo) = (g("hi"), g("lo"));
-        return Some((0, states(x.c.len(), |i, s| if idx[i] >= hi { 1 } else if idx[i] <= lo { 0 } else { s })));
-    }
     if id == "kdta_climax" {
         let w = Weeks::new(x);
         let mut tgt = vec![0i8; x.c.len()];
@@ -470,7 +462,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             s => s,
         })));
     }
-    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], "kdta_pcr_ratio" => &["CBOE_EQ_PCR"], "kdta_cot_bond" => KDTA_COT, "kdta_three_steps" => KDTA_DISC, _ => NYSE_AD };
+    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], "kdta_pcr_ratio" => &["CBOE_EQ_PCR"], "kdta_cot_bond" => KDTA_COT, "kdta_kaeppel" => KDTA_PCVXO, "kdta_three_steps" => KDTA_DISC, _ => NYSE_AD };
     let (past, mut v) = super::history(x, series)?;
     let total = past + x.c.len();
     // R4 #933: the rule runs over the series' own rows; a blank day keeps the state. The A/D line card also needs the price rows.
@@ -548,6 +540,12 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             let (short, long, hi) = (avg(&v[0], 10), avg(&v[0], 126), g("hi"));
             states(n, |k, s| { let r = short[k] / long[k]; if r >= hi { 1 } else if r <= 1.0 { 0 } else { s } })
         }
+        "kdta_kaeppel" => {
+            let rel = |v: &[f64]| avg(v, 10).into_iter().zip(avg(v, 65)).map(|(a, b)| a / b).collect::<Vec<_>>();
+            let p: Vec<f64> = rel(&v[0]).into_iter().zip(rel(&v[1])).map(|(a, b)| 50.0 * (a + b)).collect();
+            let out = if g("short") >= 0.5 { -1 } else { 0 };
+            states(n, |k, s| if p[k - 1] >= 110.0 && p[k] < 110.0 { 1 } else if p[k - 1] <= 90.0 && p[k] > 90.0 { out } else { s })
+        }
         "kdta_cot_bond" => (0..n).map(|k| (v[0][k] > v[1][k]) as i8).collect(),
         "kdta_three_steps" => {
             let (mut up, mut down) = (0, 0);
@@ -563,6 +561,8 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
         if j < n && at[j] == k { j += 1; }
         if j > 0 { tgt[k] = own[j - 1]; }
     }
+    // the VXO stopped in September 2021: no position is carried on after it
+    if id == "kdta_kaeppel" { if let Some(&last) = at.last() { tgt[last + 1..].fill(0); } }
     Some((past, tgt))
 }
 
