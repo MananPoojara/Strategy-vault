@@ -28,6 +28,7 @@ pub const MANUAL: &str = "jr_manual";
 pub const REVIEWED: &[&str] = &[
     "jr_zulu", "jr_ambush", "jr_ledge_tbtb", "jr_sne_l", "jr_sne_s", "jr_sne_vol_l", "jr_sne_vol_s", "jr_bb2_l", "jr_bb2_s",
     "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_camel_std_l", "jr_camel_std_s",
+    "jr_gimmee_std_l", "jr_gimmee_std_s",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 /// All of them read the open (gap tests, stops filled at a gapped open, day-4 open exit).
@@ -146,6 +147,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("jr_camel_std_s", "Camelback · Short", "Electronic Trading TNT IV · ch.23 Camelback", "Short", MANUAL,
             &["F|EMA(15) of closes and the 40-bar averages of highs and lows (ch.23 p.189-190); the signal bar entirely below the channel", "F|No trade when the 15-bar average is flat or has turned away (p.191). [Declared] falling = it fell over the last bar and by more than flat_pct % of price over the last 3 bars", "E|\"we sell short on a violation of the low of the bar making the local high\" (p.191), one tick below it; no entry on a gap. [Declared] local high = a bar with a higher high than the bar before", "X|A trailing stop above the high of each bar (p.192, mirrored), one tick beyond, working from the bar after entry", "X|[Option thirds = 1, off by default] one third covers costs, one third takes a short-term objective, one third rides on the trail (p.197). The book names neither amount: [declared] cover_pct and target_pct, % from the entry price"],
             "Book: any time frame, shown on daily futures charts. Daily index/ETF/stock runs are a declared application; cash-index shorts are hypothetical exposure. [Unstated choices, honest count 2 by default, 4 with thirds (R4 #1101)] (1) how flat is flat; (2) which bar is the local high; with thirds: (3) the cost-covering amount; (4) the objective."),
+        def!("jr_gimmee_std_l", "Gimmee bar · Long", "Electronic Trading TNT IV · ch.14 Gimmees", "Long", MANUAL,
+            &["F|Bollinger Bands: 20-bar average of closes, two standard deviations; the market must be overall sideways (Trading Manual ch.14 p.110-112). [Declared] sideways = the 20-bar average moved no more than flat_sd standard deviations over 20 bars",
+              "E|The bar that touches the lower band, or the very next one, closing higher than it opens, is the Gimmee bar; buy one tick above its high (p.112-113). [Declared] the order is for the next bar",
+              "F|No trade if the Gimmee bar's high has touched or is very close to the middle band, if the bar is excessively long against the preceding bars, or if the next bar opens outside the Gimmee bar's range (p.114). [Declared] very close = within near_sd standard deviations; long = range over long_x times the mean range of the 10 bars before",
+              "X|[Not from the book] the chapter prints no exit (p.115 is missing from the file): the trade closes when price reaches the 20-bar average, where p.114 says prices often stall",
+              "X|[Option stop = 1, off by default, not from the book] also a protective stop one tick below the Gimmee bar's other extreme"],
+            "Book: any time frame. Daily index/ETF/stock runs are a declared application. No protective stop is printed, so none by default. [Unstated choices, honest count 4 (R4 #1101)] (1) what is sideways; (2) how close is very close; (3) how long is excessively long; (4) the exit."),
+        def!("jr_gimmee_std_s", "Gimmee bar · Short", "Electronic Trading TNT IV · ch.14 Gimmees", "Short", MANUAL,
+            &["F|Bollinger Bands: 20-bar average of closes, two standard deviations; the market must be overall sideways (Trading Manual ch.14 p.110-112). [Declared] sideways = the 20-bar average moved no more than flat_sd standard deviations over 20 bars",
+              "E|The bar that touches the upper band, or the very next one, closing lower than it opens, is the Gimmee bar; sell one tick below its low (p.112-113). [Declared] the order is for the next bar",
+              "F|No trade if the Gimmee bar's low has touched or is very close to the middle band, if the bar is excessively long against the preceding bars, or if the next bar opens outside the Gimmee bar's range (p.114). [Declared] very close = within near_sd standard deviations; long = range over long_x times the mean range of the 10 bars before",
+              "X|[Not from the book] the chapter prints no exit (p.115 is missing from the file): the trade closes when price reaches the 20-bar average, where p.114 says prices often stall",
+              "X|[Option stop = 1, off by default, not from the book] also a protective stop one tick above the Gimmee bar's other extreme"],
+            "Book: any time frame. Daily index/ETF/stock runs are a declared application; cash-index shorts are hypothetical exposure. No protective stop is printed, so none by default. [Unstated choices, honest count 4 (R4 #1101)] (1) what is sideways; (2) how close is very close; (3) how long is excessively long; (4) the exit."),
     ]
 }
 
@@ -167,6 +182,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jr_hook_std_s" => ("jr_hook", "Ross Hook breakout", "Short · standard exits"),
         "jr_camel_std_l" => ("jr_camelback", "Camelback", "Long"),
         "jr_camel_std_s" => ("jr_camelback", "Camelback", "Short"),
+        "jr_gimmee_std_l" => ("jr_gimmee", "Gimmee bars", "Long"),
+        "jr_gimmee_std_s" => ("jr_gimmee", "Gimmee bars", "Short"),
         _ => return None,
     })
 }
@@ -205,6 +222,11 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("thirds", "1 = exit a third at the cost-covering level, a third at the objective, trail the last third (p.197); 0 = trail all", 0.0, 0.0, 1.0, 1.0),
             p("cover_pct", "[Not from the book] thirds only: cost-covering level, % from the entry", 0.5, 0.1, 3.0, 0.1),
             p("target_pct", "[Not from the book] thirds only: short-term objective, % from the entry", 2.0, 0.5, 10.0, 0.5), tick()],
+        "jr_gimmee_std_l" | "jr_gimmee_std_s" => vec![
+            p("flat_sd", "[Not from the book] sideways: the 20-bar average moved no more than this many standard deviations over 20 bars", 1.0, 0.25, 3.0, 0.25),
+            p("near_sd", "[Not from the book] no trade if the Gimmee bar comes within this many standard deviations of the middle band", 0.25, 0.0, 1.0, 0.05),
+            p("long_x", "[Not from the book] no trade if the Gimmee bar is longer than this many times the mean range of the 10 bars before", 2.0, 1.0, 5.0, 0.25),
+            p("stop", "[Not from the book] 1 = protective stop one tick beyond the Gimmee bar's other extreme (option, off by default)", 0.0, 0.0, 1.0, 1.0), tick()],
         "jr_hook_std_l" | "jr_hook_std_s" => {
             let mut v = std();
             v.push(p("cci", "CCI(30) hook filter of Trading the Ross Hook pp.172-177: 1 = take a hook only if its breakout price gives a tradable CCI reading (option, off by default)", 0.0, 0.0, 1.0, 1.0));
@@ -281,6 +303,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let lv = camel_levels(x, to, d, g("flat_pct"), &tick);
             let parts = [g("cover_pct"), g("target_pct")];
             violation_trades(x, from, to, d, &lv, &tick, None, if g("thirds") >= 0.5 { &parts } else { &[] })
+        }
+        "jr_gimmee_std_l" | "jr_gimmee_std_s" => {
+            let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
+            gimmee(x, from, to, d, g("flat_sd"), g("near_sd"), g("long_x"), g("stop") >= 0.5, &tick)
         }
         "jr_bb2_l" | "jr_bb2_s" => {
             let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
@@ -667,6 +693,54 @@ fn camel_levels(x: &Ctx, to: usize, d: f64, flat_pct: f64, tick: &dyn Fn(usize) 
     out
 }
 
+/// Gimmee bar (Trading Manual ch.14 pp.110-114): a reversal bar at a Bollinger band in a sideways market, entered beyond
+/// its extreme on the next bar, out at the 20-bar average.
+#[allow(clippy::too_many_arguments)]
+fn gimmee(x: &Ctx, from: usize, to: usize, d: f64, flat_sd: f64, near_sd: f64, long_x: f64, stop: bool, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
+    const N: usize = 20;
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let (mut ma, mut sd) = (vec![f64::NAN; to + 1], vec![f64::NAN; to + 1]);
+    for k in N - 1..=to {
+        let w = &c[k + 1 - N..=k];
+        ma[k] = w.iter().sum::<f64>() / N as f64;
+        sd[k] = (w.iter().map(|v| (v - ma[k]).powi(2)).sum::<f64>() / N as f64).sqrt();
+    }
+    // `near` is the side of a bar facing the band, `far` the side facing the average
+    let near = |k: usize| if d > 0.0 { l[k] } else { h[k] };
+    let far = |k: usize| if d > 0.0 { h[k] } else { l[k] };
+    let touched = |k: usize| (near(k) - (ma[k] - d * 2.0 * sd[k])) * d <= 0.0;
+    let gimmee_bar = |s: usize| {
+        s >= 2 * N - 1
+            && (touched(s) || touched(s - 1))
+            && (c[s] - o[s]) * d > 0.0
+            && (ma[s] - ma[s - N]).abs() <= flat_sd * sd[s]
+            && (far(s) - (ma[s] - d * near_sd * sd[s])) * d < 0.0
+            && h[s] - l[s] <= long_x * (s - 10..s).map(|i| h[i] - l[i]).sum::<f64>() / 10.0
+    };
+    let (mut out, mut pos): (Vec<Trade>, Option<Pos>) = (Vec::new(), None);
+    for k in from.max(1)..=to {
+        if let Some(p) = &pos {
+            if let Some((px, why)) = bar_exit(x, k, d, p.stop, ma[k - 1]) {
+                out.push(trade(p, k, px, k, why));
+                pos = None;
+            }
+            continue;
+        }
+        let s = k - 1;
+        if !gimmee_bar(s) || o[k] > h[s] || o[k] < l[s] { continue; }
+        let e = far(s) + d * tick(k);
+        if (far(k) - e) * d < 0.0 { continue; }
+        let st = if stop { near(s) - d * tick(k) } else { f64::NAN };
+        let p = Pos { dir: d, e: k, px: e, stop: st, tgt: ma[s], kind: "stop" };
+        match entry_bar_exit(x, k, &p) {
+            Some((px, why)) => out.push(trade(&p, k, px, k, why)),
+            None => pos = Some(p),
+        }
+    }
+    if let Some(p) = pos { out.push(open_trade(&p, x, to)); }
+    out
+}
+
 /// jr_sne_vol: entry as violation_trades (level +/- 1 tick, no fill on a gap); from the bar after entry the stop starts one
 /// average volatility (mean high-low of the `nb` bars before entry) from the entry; once the maximum open profit reaches
 /// one average volatility the stop is entry + `trail` of the maximum open profit (breakeven included). Never loosened.
@@ -922,6 +996,23 @@ mod tests {
         assert_eq!(cci_top(top, 50.0, -10.0), None); // rule 6
         assert_eq!(cci_need(None, -10.0), 100.0);
     }
+    #[test]
+    fn gimmee_buys_the_reversal_at_the_lower_band_and_exits_at_the_average() {
+        // flat market swinging 99/101, then a dip through the lower band that closes up
+        let mut v: Vec<(f64, f64, f64, f64)> = (0..45).map(|i| { let c = if i % 2 == 0 { 99.0 } else { 101.0 }; (c, c + 0.6, c - 0.6, c) }).collect();
+        v.push((97.0, 98.2, 96.5, 98.0)); // gimmee bar
+        v.push((98.0, 100.5, 97.9, 100.3)); // entry above 98.2, average about 99.9 reached
+        let r = rows(&v);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jr_gimmee_std_l", &x, 0, v.len() - 1, &tp(0.01)).unwrap();
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].reason.as_str()), (46, 46, "target"));
+        // an opening gap above the gimmee bar cancels the order
+        v[46] = (98.5, 100.5, 98.4, 100.3);
+        let r2 = rows(&v);
+        assert!(run("jr_gimmee_std_l", &Ctx::new(&r2, &r2, &[]), 0, v.len() - 1, &tp(0.01)).unwrap().is_empty());
+    }
+
     #[test]
     fn camelback_buys_over_the_local_low_and_takes_thirds() {
         // 40 rising bars fill the channel, then a lower low (local low) far above it, then its high is broken
