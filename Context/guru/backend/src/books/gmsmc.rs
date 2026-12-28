@@ -376,9 +376,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("T.opt.csv"), csv).unwrap();
         std::fs::write(dir.join("T.optidx.csv"), idx).unwrap();
-        let chain = crate::options::Chain::load(dir.to_str().unwrap(), "T").unwrap();
+        let chain: &'static _ = Box::leak(Box::new(crate::options::Chain::load(dir.to_str().unwrap(), "T").unwrap()));
         let mut x = Ctx::new(&r, &r, &[]);
-        x.options = Some(&chain);
+        x.options = Some(chain);
         let p = option_positions(WHEEL_ID, &x, 0, 4, &Params::new()).unwrap().unwrap();
         assert_eq!(p.iter().map(|p| (p.entry_i, p.exit_i)).collect::<Vec<_>>(), vec![(0, 1), (1, 3), (3, 4)]);
         assert_eq!((p[1].pnl.clone(), p[1].traded), (vec![0., 1., 2.], [90., 0.]));
