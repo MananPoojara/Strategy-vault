@@ -9,6 +9,9 @@ pub const TWO_B: &str = "fmnr7_2b";
 pub const NR72: &str = "fmnr7_nr72";
 pub const FOLLOW: &str = "fmnr7_followthrough";
 pub const MACD_PB: &str = "fmnr7_macd_pullback";
+pub const FADE: &str = "fmnr7_band_fade";
+
+const NOTE_FADE: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.111-112): fade price when a long bar thrusts out of a Bollinger band extreme by more than 50% of its entire length (above the top band: short; below the bottom band: long), with a tight stop; bands of 20 bars and 2 standard deviations (p.51; 13 bars intraday, p.170, option `n`). Choices: (1) more than 50% out = over half of the bar's high-to-low range lies beyond the band of that bar, and the entry is its close (not if the close is already at or past the middle average); (2) the stop is just past the bar's far extreme; (3) the exit is the middle average, the central axis of p.169, as it stood on the bar before; (4) a long bar is one whose range is above the average range of the 20 bars before it. A stop and the average inside one bar count as the stop. Not coded: the flat band and other support or resistance that improve the odds, the lower time frame entry and candle patterns (p.170). The book calls it dangerous and says some blowoffs print a series of such bars. No result is compared.";
 
 const NOTE_FOLLOW: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.64, 195-196): a trending stock that prints a wide range bar, moves to a new high or low and ends the day near it is bought (sold short) at the close and closed quickly the next morning. Choices: (1) near the high or low = the close within the outer quarter of the bar's range (option `near`); (2) wide range = at least 1.5 times the average range of the 20 bars before (option `wide`); (3) trending at a new extreme = the bar's high (low) passes that of the 20 bars before (option `n`); (4) on daily bars the quick exit is the next open. The book warns (p.196) that this carries greater risk than intraday or longer position trades: use it in runaway markets and avoid it the rest of the time; that judgement is not coded. Printed only as an estimate (p.195): 80-90% continuation bias. Daily bars of an index, ETF or stock; no costs.";
 
@@ -60,10 +63,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Conservative traders can wait until the indicator crosses the zero signal line from below to above\" (p.77, option)",
             "X|\"Use the descending histogram slope to exit positions\" (p.77)",
         ],
-        notes: NOTE_MACD_PB, claim: None }]
+        notes: NOTE_MACD_PB, claim: None },
+    StrategyDef { id: FADE, name: "Bollinger extreme fade: a bar more than half outside the band is faded back to the 20-bar average", group: "Bollinger band fades", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"The strategy fades price when a long bar thrusts out of a Bollinger Band extreme more than 50% of its entire length\" (pdf p.111)",
+            "X|\"Use cross-verification and tight stop loss to manage risk\" (p.112)",
+            "F|20-bar, 2 standard deviation bands (p.51)",
+        ],
+        notes: NOTE_FADE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == NR72 { return Some((NR72, "Farley NR7-2", "second NR7 in a row, range breakout")); }
+    if id == FADE { return Some((FADE, "Farley Bollinger extreme fade", "bar more than half outside the band")); }
     if id == FOLLOW { return Some((FOLLOW, "Farley overnight follow-through", "wide-range close at a new extreme, out next open")); }
     if id == MACD_PB { return Some((MACD_PB, "Farley MACD histogram pullback", "histogram turns up in a pullback from new highs")); }
     if id == TWO_B { return Some((TWO_B, "Farley 2B reversal", "failed break of a swing level")); }
@@ -73,6 +85,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == TWO_B { return Some(vec![
         ParamDef { key: "n", label: "Bars on each side of a prior high or low, and the bars allowed for the close back inside", def: 5., min: 2., max: 20., step: 1. },
         ParamDef { key: "filter", label: "0 = none; 1 = RSI 14 rolled over from 70/30; 2 = 2B finger (shadow through the Bollinger band, body inside)", def: 0., min: 0., max: 2., step: 1. }]); }
+    if id == FADE { return Some(vec![ParamDef { key: "n", label: "Bars of the Bollinger bands and their middle average (13 = the book's intraday setting)", def: 20., min: 10., max: 50., step: 1. }]); }
     if id == FOLLOW { return Some(vec![
         ParamDef { key: "near", label: "Close within this share of the bar's range from its high (low)", def: 0.25, min: 0.05, max: 0.5, step: 0.05 },
         ParamDef { key: "wide", label: "Range at least this many times the average of the 20 bars before", def: 1.5, min: 1., max: 3., step: 0.1 },
@@ -84,15 +97,17 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(vec![ParamDef { key: "tk", label: "Entry and stop offset beyond the NR7 extremes, price units (one tick, 0.01)", def: 0.01, min: 0., max: 0.1, step: 0.01 }])
 }
 
+/// (middle average, 2 standard deviations) of the n closes ending at bar i.
+fn bands(c: &[f64], i: usize, n: usize) -> (f64, f64) {
+    let w = &c[i + 1 - n..=i];
+    let m = w.iter().sum::<f64>() / n as f64;
+    (m, 2. * (w.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / n as f64).sqrt())
+}
+
 /// 2B tops on one price series: (stop, target) on each bar that closes back under a just-broken swing high. Bottoms are the tops of the mirrored series.
 fn tops(o: &[f64], h: &[f64], l: &[f64], c: &[f64], n: usize, filter: i64) -> Vec<Option<(f64, f64)>> {
     let rsi = crate::connors::rsi(c, 14);
-    let upper = |i: usize| {
-        if i < 19 { return f64::INFINITY; }
-        let w = &c[i - 19..=i];
-        let m = w.iter().sum::<f64>() / 20.;
-        m + 2. * (w.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / 20.).sqrt()
-    };
+    let upper = |i: usize| if i < 19 { f64::INFINITY } else { let (m, w) = bands(c, i, 20); m + w };
     let mut out = vec![None; c.len()];
     let mut level: Option<(usize, f64)> = None; // the latest confirmed swing high not yet broken
     let mut broke: Option<(f64, usize, f64, f64)> = None; // level, break bar, extreme since, target
@@ -194,7 +209,31 @@ fn macd_pullback(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+fn fade(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let n = p.get("n").copied().unwrap_or(20.).clamp(10., 50.) as usize;
+    let mut out = Vec::new();
+    let mut pos: Option<(f64, usize, f64)> = None; // direction, entry bar, stop
+    for i in from.max(n.max(20))..=to {
+        if let Some((d, e, stop)) = pos {
+            let mid = bands(&x.c, i - 1, n).0;
+            // d = -1 short: the stop is above, the average below; d = 1 the reverse
+            let (worst, best) = if d < 0. { (x.h[i], x.l[i]) } else { (x.l[i], x.h[i]) };
+            if d * (worst - stop) < 0. { out.push(day_trade(d, e, x.c[e], i, if d * (x.o[i] - stop) < 0. { x.o[i] } else { stop }, "stop past the thrust bar", "close", false)); pos = None; }
+            else if d * (best - mid) >= 0. { out.push(day_trade(d, e, x.c[e], i, if d * (x.o[i] - mid) > 0. { x.o[i] } else { mid }, "middle average", "close", false)); pos = None; }
+        }
+        if pos.is_none() && i < to {
+            let ((m, w), h, l) = (bands(&x.c, i, n), x.h[i], x.l[i]);
+            if (i - 20..i).map(|k| x.h[k] - x.l[k]).sum::<f64>() / 20. >= h - l { continue; }
+            if h - l.max(m + w) > 0.5 * (h - l) && x.c[i] > m { pos = Some((-1., i, h)); }
+            else if h.min(m - w) - l > 0.5 * (h - l) && x.c[i] < m { pos = Some((1., i, l)); }
+        }
+    }
+    if let Some((d, e, _)) = pos { out.push(day_trade(d, e, x.c[e], to, x.c[to], "open", "close", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == FADE { return (from < to && to < x.r.len()).then(|| fade(x, from, to, p)); }
     if id == FOLLOW { return (from < to && to < x.r.len()).then(|| follow(x, from, to, p)); }
     if id == MACD_PB { return (from < to && to < x.r.len()).then(|| macd_pullback(x, from, to, p)); }
     if id == TWO_B { return (from < to && to < x.r.len()).then(|| two_b(x, from, to, p)); }
@@ -278,6 +317,16 @@ mod tests {
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(MACD_PB, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert!(t.iter().all(|t| t.dir == 1. && t.exit_i >= t.legs[0].i && (t.open || t.exit_i > t.legs[0].i)));
+    }
+    /// Invented bars: 20 closes near 100, then a bar 104-112 that lies wholly above the top band; the average is reached next bar but one.
+    #[test]
+    fn a_bar_thrust_over_the_top_band_is_sold_back_to_the_average() {
+        let mut b: Vec<(f64, f64, f64, f64)> = (0..20).map(|i| { let c = 100. + (i % 2) as f64; (c, c + 1., c - 1., c) }).collect();
+        b.extend([(105., 112., 104., 110.), (108., 109., 106., 107.), (105., 106., 100., 101.)]);
+        let rows: Vec<crate::Row> = b.iter().enumerate().map(|(i, &(o, h, l, c))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(FADE, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].px, t[0].exit_i, t[0].reason.as_str()), (1, -1., 110., 22, "middle average"));
     }
     #[test]
     fn fmnr7_runs() {
