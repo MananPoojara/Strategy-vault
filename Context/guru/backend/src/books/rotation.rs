@@ -17,7 +17,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix"]; // + lane K2 (R4 #1046, D051140): point-and-figure relative-strength switches; + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -561,6 +561,53 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             }
             (ev, false)
         }
+        "pnf_rs_pair" | "pnf_rs_columns" | "pnf_rs_matrix" => {
+            // Lane K2 (R4 #1046): relative strength = 100 * close A / close B charted in percentage boxes, 3-box reversal,
+            // read at each week's last close (books/pnf.rs rs_states). Filled at that close.
+            let pct_box = p.get("box").copied().unwrap_or(6.5);
+            let funds = if id == "pnf_rs_columns" { SECTORS.len() } else { u.names.len() };
+            let states: Vec<Vec<Vec<(i8, i8)>>> = (0..funds).map(|a| {
+                let against: Vec<usize> = match id { "pnf_rs_pair" => vec![1], "pnf_rs_columns" => vec![funds], _ => (0..funds).collect() };
+                against.iter().map(|&b| super::pnf::rs_states(&u.c[a], &u.c[b], pct_box)).collect()
+            }).collect();
+            let mut held: Vec<usize> = Vec::new();
+            for k in (0..n).filter(|&k| week_end(x, k) && k >= from) {
+                let (hold, why): (Vec<usize>, String) = match id {
+                    "pnf_rs_pair" => {
+                        let (column, signal) = states[0][0][k];
+                        let s = if p.get("read").copied().unwrap_or(0.) >= 0.5 { column } else { signal };
+                        if s == 0 { continue; }
+                        (vec![usize::from(s < 0)], format!("RS chart {}/{} on {}", name(0), name(1), if s > 0 { "a buy / X" } else { "a sell / O" }))
+                    }
+                    "pnf_rs_columns" => {
+                        let v: Vec<usize> = (0..funds).filter(|&a| states[a][0][k].0 > 0).collect();
+                        let why = format!("RS column in X against {}: {}", name(funds), v.iter().map(|&a| name(a)).collect::<Vec<_>>().join(", "));
+                        (v, why)
+                    }
+                    _ => {
+                        // wins = RS charts on a buy signal; ties go to the charts in a column of X's
+                        let score: Vec<f64> = (0..funds).map(|a| states[a].iter().enumerate().filter(|(b, _)| *b != a).map(|(_, v)| if v[k].1 > 0 { 100. } else { 0. } + if v[k].0 > 0 { 1. } else { 0. }).sum()).collect();
+                        if score.iter().all(|&s| s < 100.) { continue; }
+                        let mut order: Vec<usize> = (0..funds).collect();
+                        order.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
+                        // declared reading of "loses significant RS": the fund drops out of the top half of the matrix
+                        let mut v: Vec<usize> = held.iter().copied().filter(|a| order[..funds / 2].contains(a)).collect();
+                        for &a in &order { if v.len() < 5 && !v.contains(&a) { v.push(a); } }
+                        let why = format!("matrix of relative strength: {}", v.iter().map(|&a| name(a)).collect::<Vec<_>>().join(", "));
+                        (v, why)
+                    }
+                };
+                let mut sorted = hold.clone();
+                sorted.sort();
+                let mut before = held.clone();
+                before.sort();
+                if sorted == before { continue; }
+                let w = 1. / if id == "pnf_rs_matrix" { 5. } else { hold.len().max(1) as f64 };
+                held = hold.clone();
+                ev.push(Ev { k, open: false, hold: hold.into_iter().map(|a| (a, w)).collect(), why });
+            }
+            (ev, id == "pnf_rs_matrix")
+        }
         "fgitc_rotation" => {
             // Table 11.8 country ETFs (lane K54): after the month's last close rank the 20 by their 240-trading-day gain; equal
             // fifths in the five with the largest gain, a fifth in cash for each of those five without a positive gain (p.251-252)
@@ -801,7 +848,9 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "maetf_ultimate" => vec!["AGG", "ICF", "EFA", "SPY", BILLS, "IWM", "IWF", "IWD", "IWO", "IWN"],
             "alpha_rising_assets" => RISING.to_vec(),
             "alpha_dyn_treasuries" => TREASURY.to_vec(),
-            "fgitc_rotation" => COUNTRIES.to_vec(),
+            "fgitc_rotation" | "pnf_rs_matrix" => COUNTRIES.to_vec(),
+            "pnf_rs_pair" => vec![if p.get("pair").copied().unwrap_or(1.) >= 1.5 { "EFA" } else { "AGG" }, "SPY"],
+            "pnf_rs_columns" => SECTORS.iter().copied().chain(["SPY"]).collect(),
             s if s.starts_with("kfgei_alloc_") => GEI.to_vec(),
             s if super::dvetf::funds(s).is_some() => super::dvetf::funds(s).unwrap().to_vec(),
             _ => SECTORS.to_vec(),

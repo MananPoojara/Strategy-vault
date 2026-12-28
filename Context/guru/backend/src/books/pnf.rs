@@ -7,7 +7,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 const NHNL: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"];
 const AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
-const IDS: [&str; 9] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10"];
+const IDS: [&str; 12] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix"];
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#364) + declared readings] Point-and-figure chart of daily highs and lows, standard box scale, 3-box reversal (an X column extends on the high first, else reverses on the low; O columns mirror). A signal fills at its box price, or at the open if that is already past it. A position open at the last bar is marked at its close. The fixed dollar box scale is meant for real share prices. Printed success rates have not been compared.";
 
@@ -50,12 +50,27 @@ pub fn catalogue() -> Vec<StrategyDef> {
     v.push(b(IDS[8], "NYSE advance-decline line against its level 10 days ago", AD, &[
         "E|Dorsey p.250: the Advance-Decline Line is positive short term when it is above its level of 10 days ago",
         "X|out (or short) when it is below that level (declared reading of the other side)"]));
+    let r = |id: &'static str, name: &'static str, rules: &'static [&'static str]| StrategyDef { rules, group: "Point-and-figure relative strength (rotation)",
+        notes: "Rotation account on actual ETFs (price only), SPY calendar, checked at each week's last close. The relative-strength chart is 100 x close / close in percentage boxes, 3-box reversal; the box size is not printed for these cards (p.182 only says smaller for matrix charts), so it is a parameter. Printed returns have not been compared.",
+        ..d(id, name, "dopfc", "Long", &[]) };
+    v.push(r(IDS[9], "P&F relative-strength pair switch (bonds or foreign stocks against the S&P 500)", &[
+        "E|Dorsey p.301-302: an AGG/SPX relative-strength buy signal means overweight AGG, a sell signal shift to equities; p.170-175 and p.327 treat other pairs the same way",
+        "X|hold the other side of the pair",
+        "F|SPY stands for SPX; the book's IJS/IVW and ILF/EWJ pairs are not held"]));
+    v.push(r(IDS[10], "P&F relative-strength column rotation of the sector ETFs", &[
+        "E|Dorsey p.323-326: hold, equally weighted, every sector ETF whose relative-strength chart against the market is in a column of X's; change only on a column change",
+        "X|sold when its chart reverses into O's",
+        "F|the nine SPDR sector ETFs against SPY stand for about 20 iShares sector ETFs against IYY (not held)"]));
+    v.push(r(IDS[11], "P&F international ETF matrix: the five strongest country ETFs", &[
+        "E|Dorsey p.327-330: relative-strength chart of every country ETF against every other, rank by buy signals, hold the top five equally weighted",
+        "X|a fund that loses significant relative strength is replaced, not rebalanced, by the best one not held",
+        "F|20 held country ETFs (book: about 30); losing significant strength = leaving the top half of the ranking (declared reading)"]));
     v
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let i = IDS.iter().position(|x| *x == id)?;
-    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days"][i];
+    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix"][i];
     Some(("pnf", "Point-and-figure patterns", v))
 }
 
@@ -69,6 +84,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_trendline" | "pnf_signal_reversed" => vec![short],
         "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_ad10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
+        "pnf_rs_pair" => vec![p("pair", "1 = AGG against SPY, 2 = EFA against SPY", 1., 1., 2., 1.), p("read", "0 = last buy / sell signal, 1 = current column", 0., 0., 1., 1.), p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5)],
+        "pnf_rs_columns" | "pnf_rs_matrix" => vec![p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5)],
         "pnf_low_pole" => vec![p("entry", "0 = on the pullback, 1 = at the next double top", 0., 0., 1., 1.)],
         _ => vec![],
     })
@@ -119,6 +136,7 @@ fn mk(d: i64, legs: Vec<Leg>, i: usize, px: f64, why: &str, open: bool) -> Trade
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !IDS.contains(&id) || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, v: f64| p.get(k).copied().unwrap_or(v);
+    if id.starts_with("pnf_rs_") { return Some(vec![]); } // portfolio cards: books/rotation.rs runs them
     if id == "pnf_highlow" || id == "pnf_ad10" {
         let names = if id == "pnf_highlow" { NHNL } else { AD };
         let (Some(a), Some(b)) = (x.extra.get(names[0]), x.extra.get(names[1])) else { return Some(vec![]) };
@@ -251,6 +269,26 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// Per bar (column, signal) of the chart of 100 * a / b: +1 X / last signal a buy, -1 O / sell, 0 not yet known
+/// (the first column is arbitrary). A day with a missing close keeps the last state.
+pub(crate) fn rs_states(a: &[f64], b: &[f64], pct_box: f64) -> Vec<(i8, i8)> {
+    let mut cols: Vec<Col> = Vec::new();
+    let mut state = (0i8, 0i8);
+    a.iter().zip(b).map(|(&a, &b)| {
+        if !(a > 0.0 && b > 0.0) { return state; }
+        let k = ((100.0 * a / b).ln() / (1.0 + pct_box / 100.0).ln()).floor() as i64;
+        if cols.is_empty() { cols.push(Col { up: true, lo: k, hi: k }); return state; }
+        step(&mut cols, k, k);
+        let (n, cur) = (cols.len(), *cols.last().unwrap());
+        if n >= 2 { state.0 = if cur.up { 1 } else { -1 }; }
+        if n >= 3 {
+            let d = if cur.up { 1 } else { -1 };
+            if ext(cur, d) > ext(cols[n - 3], d) { state.1 = d as i8; }
+        }
+        state
+    }).collect()
+}
+
 /// +1 / -1 on the days the High-Low Index chart says buy / sell, 0 otherwise.
 fn highlow(nh: &[f64], nl: &[f64], to: usize, previous: bool) -> Vec<i8> {
     let mut want = vec![0i8; to + 1];
@@ -329,6 +367,15 @@ mod tests {
         assert_eq!(w.iter().position(|&v| v > 0), Some(25));
         assert_eq!(ad10(&nh, &nl, 39)[24], -1);
         assert_eq!(ad10(&nh, &nl, 39)[39], 1);
+    }
+    #[test]
+    fn rs_chart_column_and_signal() {
+        let a = [100., 80., 100., 70., 130.];
+        let s = rs_states(&a, &[100.; 5], 6.5);
+        assert_eq!(s[1], (-1, 0));
+        assert_eq!(s[2], (1, 0));
+        assert_eq!(s[3], (-1, -1));
+        assert_eq!(s[4], (1, 1));
     }
     #[test]
     fn broadening_top_buys_the_second_double_top() {
