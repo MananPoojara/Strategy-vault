@@ -44,7 +44,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|stop below the pole's low; otherwise out on a double bottom sell signal (declared reading)"]),
     ];
     let b = |id: &'static str, name: &'static str, needs_series: &'static [&'static str], rules: &'static [&'static str]| StrategyDef { needs_series, rules,
-        notes: "NYSE breadth timing of the chosen instrument (book market: the US stock market). Long or cash unless short = 1. Fills at the close of the signal day. Printed results have not been compared.",
+        notes: "US index ETFs only (SPY, QQQ, DIA, IWM, MDY): NYSE breadth times the chosen fund (book market: the US stock market). Long or cash unless short = 1. Fills at the close of the signal day. Printed results have not been compared.",
         ..d(id, name, "dopfc", "Long/Short", &[]) };
     v.push(b(IDS[7], "NYSE High-Low Index reversal (10-day average of highs / (highs + lows), 3-box chart)", NHNL, &[
         "E|Dorsey p.246: buy on a reversal up from below 30 percent; grid of 2 percent per box, 3-box reversal. NYSE new 52-week highs and lows (#NYSEHI / #NYSELO)",
@@ -68,10 +68,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "E|Dorsey p.327-330: relative-strength chart of every country ETF against every other, rank by buy signals, hold the top five equally weighted",
         "X|a fund that loses significant relative strength is replaced, not rebalanced, by the best one not held",
         "F|20 held country ETFs (book: about 30); losing significant strength = leaving the top half of the ranking (declared reading)"]));
-    v.push(b(IDS[12], "Percent of S&P 500 stocks above their 10-week average, reversal from below 30 / above 70", PCT_SERIES, &[
+    v.push(StrategyDef { notes: "US index ETFs only (SPY, QQQ, DIA, IWM, MDY): S&P 500 breadth times the chosen fund. Long or cash unless short = 1. Fills at the close of the signal day. Printed results have not been compared.",
+        ..b(IDS[12], "Percent of S&P 500 stocks above their 10-week average, reversal from below 30 / above 70", PCT_SERIES, &[
         "E|Dorsey p.244-245: buy when the index of 2 percent boxes (3-box reversal) declines below 30 percent and reverses back up",
         "X|sell when it rises above 70 percent and reverses down below that level. The book says never to use it as the sole indicator",
-        "F|today's S&P 500 members of the vault basket (book: NYSE stocks; delisted names missing); 10 weeks = 50 days; a day needs 100 members with data"]));
+        "F|today's S&P 500 members of the vault basket (book: NYSE stocks; delisted names missing); 10 weeks = 50 days; a day needs 100 members with data"]) });
     v.push(StrategyDef { status: Status::NeedsData("point-in-time sector member lists (the book wants 100 or more stocks per sector, p.268)"), dir: "Long",
         ..b(IDS[13], "Sector Bullish Percent reversal", &[], &["E|Dorsey p.266-275: buy a sector on a reversal up from below 30 percent bullish", "X|defense on a reversal down from above 70"]) });
     v
@@ -142,7 +143,7 @@ fn davis_level(cols: &[Col], n: i64, d: i64) -> Option<i64> {
     match n {
         1 => (o(1)? > o(3)?).then_some(a),
         2 => (x(4)? == a).then_some(a),
-        3 => (a > x(4)? && x(4)? > x(6)?).then_some(a),
+        3 => (a > x(4)?).then_some(a), // three rising tops with today's (K&D p.369)
         4 => {
             let tops: Vec<i64> = [2, 4, 6, 8].iter().filter_map(|&k| x(k)).collect();
             let top = *tops.iter().max()?;
@@ -252,7 +253,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 if let Some((b, _)) = setup[s] {
                     if n - 1 == b + 2 && signal {
-                        let w = if half && pos.as_ref().is_some_and(|q| q.0 == d) { 0.5 } else if half { 0. } else { 1. };
+                        // never stack: full size only from flat, the second half only on an open half
+                        let held: f64 = pos.as_ref().filter(|q| q.0 == d).map_or(0., |q| q.1.iter().map(|l| l.w).sum());
+                        let w = if half { if held == 0.5 { 0.5 } else { 0. } } else if held == 0. { 1. } else { 0. };
                         if w > 0. { buy = Some((d, fill(ext(cols[n - 3], d)), w, None)); }
                         setup[s] = None;
                     }
