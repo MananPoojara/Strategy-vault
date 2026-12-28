@@ -4,12 +4,12 @@
   "long": [
    "F|\"In my Eurodollar indicator, basically the only work you have to do is keep track of the daily high, low and settlement price of each trading day. The most important price is the settlement price of the last trading day of the week, usually Friday.\"",
    "E|\"Whenever the settlement price of the week is higher than the highest price of the previous two weeks, we will initiate a long position in the market.\"",
-   "X|\"We maintained this position until we received a sell signal.\" \"giving us the go-ahead to reverse our long position and go short the market\""
+   "X|\"Sell if the Friday settlement is lower than the lowest low of the previous two weeks.\" [Figure 1 caption, p.2: stop-and-reverse]"
   ],
   "short": [
    "F|\"In my Eurodollar indicator, basically the only work you have to do is keep track of the daily high, low and settlement price of each trading day. The most important price is the settlement price of the last trading day of the week, usually Friday.\"",
    "E|\"Whenever the settlement price of the week is lower than the lowest price of the previous two weeks, we will initiate a short position in the market.\"",
-   "X|\"We kept this position until we received a buy signal.\""
+   "X|\"buying on Friday if the settlement price is higher than the highest high of the previous two weeks.\" [Figure 1 caption, p.2: stop-and-reverse]"
   ]
  }
 }

@@ -531,6 +531,8 @@ fn years(ctx: &Ctx, from: usize, to: usize) -> f64 {
     ((day_number(&ctx.r[to].date) - day_number(&ctx.r[from].date)) as f64 / 365.25).max(1.0 / 365.25)
 }
 
+/// Cost per side of trade `i`'s notional: an option pays on its own traded prices (options::Account::cost_scale), every other trade in full.
+fn trade_cost(run: &Run, i: usize, cost: f64) -> f64 { cost * run.option_account.as_ref().map_or(1.0, |a| a.cost_scale(i)) }
 fn stats(ctx: &Ctx, run: &Run, cost: f64) -> BTreeMap<&'static str, f64> {
     if let Some(report)=&run.unit_exposure_report {return report.common_stats(ctx,&run.trades,run.from,run.to,unit_exposure_report::View::Net);}
 
@@ -560,7 +562,7 @@ fn stats(ctx: &Ctx, run: &Run, cost: f64) -> BTreeMap<&'static str, f64> {
     let closed: Vec<&Trade> = run.trades.iter().filter(|t| !t.open).collect();
     let tr: Vec<f64> = if let Some(account)=&run.bandy_account {
         account.trades.iter().zip(&account.trade_audit).filter(|(t,_)|!t.open).map(|(_,a)|if cost==0.{a.gross/a.entry_equity}else{a.net/a.entry_equity}).collect()
-    } else {closed.iter().map(|t| t.ret(cost)).collect()};
+    } else {run.trades.iter().enumerate().filter(|(_, t)| !t.open).map(|(i, t)| t.ret(trade_cost(run, i, cost))).collect()};
     let n = tr.len() as f64;
     let wins: Vec<f64> = tr.iter().copied().filter(|r| *r > 0.0).collect();
     let losses: Vec<f64> = tr.iter().copied().filter(|r| *r <= 0.0).collect();
@@ -610,7 +612,7 @@ fn stats(ctx: &Ctx, run: &Run, cost: f64) -> BTreeMap<&'static str, f64> {
     s.insert("max_consec_losses", max_streak as f64);
     s.insert("avg_bars", closed.iter().map(|t| (t.exit_i - t.legs[0].i) as f64).sum::<f64>() / n);
     s.insert("avg_deployed", closed.iter().map(|t| t.deployed()).sum::<f64>() / n);
-    s.insert("open_trade", run.trades.iter().find(|t| t.open).map_or(f64::NAN, |t| t.ret(cost)));
+    s.insert("open_trade", run.trades.iter().enumerate().find(|(_, t)| t.open).map_or(f64::NAN, |(i, t)| t.ret(trade_cost(run, i, cost))));
     s.insert("trades_per_year", n / yrs);
     // Conclusion stats (the user's definitions; the Excel "Formulas" sheet recomputes each from the trade list):
     // net profit = sum of closed-trade net returns; the separately declared
@@ -653,9 +655,8 @@ fn financial_stats(ctx: &Ctx, run: &Run, costs: accounting::Costs) -> BTreeMap<&
         for (key,source) in [("gross_total_return","total_return"),("gross_avg_trade","avg_trade"),("gross_win_rate","win_rate"),("gross_sharpe","sharpe"),("gross_max_dd","max_dd")] {s.insert(key,gross[source]);}
         s.insert("avg_net_pnl",s["avg_trade"]);
         let (mut ledger,mut fees,mut slips)=(0.,0.,0.);
-        for (t,al) in run.trades.iter().zip(&a.alloc) {ledger+=al*t.ret(0.);fees+=al*2.*costs.fees_bps/10000.;slips+=al*2.*costs.slippage_bps/10000.;}
+        for (i,(t,al)) in run.trades.iter().zip(&a.alloc).enumerate() {let sides=2.*a.cost_scale(i);ledger+=al*t.ret(0.);fees+=al*sides*costs.fees_bps/10000.;slips+=al*sides*costs.slippage_bps/10000.;}
         s.insert("ledger_gross_return",ledger);s.insert("fee_return",fees);s.insert("slippage_return",slips);
-        s.insert("open_trade",run.trades.iter().find(|t|t.open).map_or(f64::NAN,|t|t.ret(costs.side_rate())));
         return s;
     }
     let mut s=stats(ctx,run,costs.side_rate());
@@ -1100,7 +1101,7 @@ fn checked_params_of(q: &BTreeMap<String, String>) -> Result<Params,String> {
         for (key,text) in q {
             if let Some(name)=key.strip_prefix("p.") {
                 let setting=schema.iter().find(|s|s.key==name).ok_or_else(||format!("Unknown Kestner parameter: {key}"))?;
-                if !hv_raw_default(text,setting.def) {return Err(format!("Kestner {key} must equal its exact source default before rounding or underflow"));}
+                if !hv_raw_default(text,setting.def) && !(name=="rev" && text=="1") {return Err(format!("Kestner {key} must equal its exact source default before rounding or underflow"));}
             }
             if let Some(name)=key.strip_prefix("g.") {
                 let setting=schema.iter().find(|s|s.key==name).ok_or_else(||format!("Unknown Kestner grid: {key}"))?;
@@ -1792,6 +1793,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     arr(&mut o, &mut run.trades.iter().enumerate().filter_map(|(i,t)| {
         if let Some(account)=&run.source_account {allocation=account.trade_audit[i].entry_equity;}
         if let Some(a)=&run.option_account {allocation=a.alloc[i];}
+        let costs=accounting::Costs{fees_bps:trade_cost(&run,i,costs.fees_bps),slippage_bps:trade_cost(&run,i,costs.slippage_bps),..costs};
         // Outside the page: only the allocation moves on. TradeLedger::new's net_ret is t.ret(side rate) (source accounts are
         // never paged); skipping its excursion pass (a minute-file read per partial bar) keeps a summary-only answer fast.
         if page.is_some_and(|(offset,limit)|i<offset||i>=offset+limit) {allocation*=1.+t.ret(costs.side_rate());return None;}
@@ -2569,6 +2571,9 @@ fn main() {
     let baskets=std::env::var("VAULT_BASKET_DATA_DIR").ok().map_or_else(baskets::Catalogue::default,|directory|baskets::Catalogue::load(std::path::Path::new(&directory)).unwrap_or_else(|error|{eprintln!("warning: basket admission unavailable: {error}");baskets::Catalogue::default()}));
     // lane K40 (scaim): Chan & Lin's Advance Issues Momentum, counted once from the US Dow basket's own closes; absent elsewhere
     if let Some(m)=books::scaim::aim_series(&baskets) {extra.entry(("*".into(),books::scaim::SERIES.into())).or_insert(m);}
+    for (k,m) in books::kdta::stock_series(&baskets) {extra.entry(("*".into(),k.into())).or_insert(m);} // lane K5: Kirkpatrick p.164-169, S&P 500 stock-group breadth
+    if let Some(m)=books::pnf::pct_above_series(&baskets) {extra.entry(("*".into(),books::pnf::PCT.into())).or_insert(m);} // lane K2: percent of S&P 500 members above 10 weeks
+    if let Some(m)=books::cmtl2::above50_series(&baskets) {extra.entry(("*".into(),books::cmtl2::ABOVE50.into())).or_insert(m);}
     for (k,m) in books::vanvliet::pair_series(&baskets) {extra.entry(k).or_insert(m);}
     for (k,m) in books::aqfin::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K5: the voting / non-voting share classes of the aqfin pairs rule // lane P1: the declared pairs' stock closes on the SPY / NIFTY 50 calendar
     for (k,m) in books::revdk::dow_series(&baskets) {extra.entry(k).or_insert(m);} // lane K4: the eight stocks of Reverre's five Dow pairs
@@ -3325,6 +3330,13 @@ mod tests {
                 // with no series there is no run, and the instrument policy admits SPX/SPY/DJI/DIA only, so readiness refuses NIFTY (not_testable).
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
                 assert_eq!(readiness::check(&ctx,d,20,rows.len()-1,&Params::new()).unwrap().status,"not_testable","{}",d.id);
+                other_path += 1;
+                continue;
+            }
+            if d.id == "cmtl2_breadth_thrust" {
+                // R4 #1005: NYSE advances / declines are not in the test price file: no run, never a fill.
+                assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
+                assert_ne!(readiness::check(&ctx,d,20,rows.len()-1,&Params::new()).unwrap().status,"ready","{}",d.id);
                 other_path += 1;
                 continue;
             }

@@ -42,7 +42,7 @@ import {futuresChoices,futuresLabel,futuresNote,futuresOnly,isFutures,noFuturesH
 import {catalogueMethodLabel,kestnerSourceAssessment} from '../services/kestner-presentation';
 import {makeRuleVisualModel} from '../services/rule-evidence';
 import {strategyMetricRows,extendedRisk,worstDrawdowns} from '../services/desk-stats';
-import {plainRule,niceTicks,drawPoints,ruleColumns,ruleSummary,grossClosedReturn,bookedAccount,underwater,monthExtremes,bracketPct,compareTable} from '../services/backtest-layout';
+import {plainRule,titleParts,ruleSteps,niceTicks,drawPoints,ruleColumns,ruleSummary,grossClosedReturn,bookedAccount,underwater,monthExtremes,bracketPct,compareTable} from '../services/backtest-layout';
 import {entryReading,plotDecimals} from '../services/run-plots';
 import {paramView,paramText} from '../services/param-labels';
 import {sideRules,loadSideRules} from '../services/side-rules';
@@ -1155,6 +1155,8 @@ function sourceResearchAuthors() {
   return `<section class="box" data-source-research><div class="box-h">Source research <small>Book references awaiting complete rules and market data</small></div><p>These sources are being reviewed. They have no implemented backtests and are excluded from performance rankings.</p><a class="research-author" href="${guruLink('ross')}"><div class="cover">${pframe(GURU.ross)}<div><h3>Joe Ross</h3><p>${rossCounts().methods} methods backtested · other source methods held</p><p><b>Held methods: data missing · rules unresolved</b></p><span class="dbtn sm">Open source review</span></div></div></a></section>`;
 }
 function familyDisplayName(v){return catalogueMethodLabel(v,ALLCAT);}
+/** Short title; a long name's other words are the steps above the rules (user 28 Dec 2026). */
+const strategyTitle=v=>{const name=familyDisplayName(v),{title}=titleParts(name);return `<h1 class="st${title.length>60?' st-long':''}" title="${esc(name)}">${esc(title)}</h1>`;};
 function gptSection(v,tk,d=null,issue=null) {
   const e=sourceEvidence(v),recorded=kestnerSourceAssessment(v,d,issue,e),detailed=R.path.startsWith('/o/');
   if(recorded){
@@ -1397,7 +1399,8 @@ function distBox(rs) {
 }
 
 // ---------------------------------------------------------------- shared pieces
-const appLink = r => stratLink(r.v.id, r.tk, r.region); // opens the single-strategy page inside this page
+// Opens the strategy page on exactly what the card shows: the card's period, and no costs (the list is always calculated without them).
+const appLink = r => stratLink(r.v.id, r.tk, r.region, { from: r.w?.from || '', to: r.w?.to || '', ...(pristineMethod(r.v.id, PRISTINE_BOOK) ? {} : { cost: '0', slip_on: '0', roll_on: '0' }) });
 const RTAG = { F: 'IF', E: 'ENTRY', A: 'ADD', X: 'EXIT' };
 const rulesList = v => `<details class="rules"><summary>Rules as written in the book</summary><ul>${(v.rules || []).map(x => { const [t, ...rest] = x.split('|'); return `<li><span class="t">${RTAG[t] || ''}</span>${esc(rest.join('|') || x)}</li>`; }).join('')}</ul></details>`;
 // Card stats (user layout 29 Oct 2026): Net Return (fixed size, not compounded; B&H same period) | Max DD (CAGR) | Win % (closed trades).
@@ -1405,6 +1408,8 @@ const kpiTriplet = r => {
   const s = r.s;
   return `<div class="kpis"><div title="Net return with a fixed position size (closed-trade returns added, not compounded), same as Net Profit on the strategy page; B&amp;H = buy and hold of the same instrument and period"><span>Net Return</span><b class="${cls(s.net_profit)}">${pct(s.net_profit, 1, true)}</b><i>B&amp;H ${pct(s.bh_total, 1, true)}</i></div><div><span>Max DD</span><b class="neg">${pct(s.max_dd, 1)}</b><i>CAGR ${pct(s.cagr, 1, true)}</i></div><div><span>Win</span><b class="p">${pct(s.win_rate, 0)}</b><i>${fx(s.trades, 0)} trades</i></div></div>`;
 };
+// The words a long name carries after its short title, so two strategies with the same short title stay apart.
+const shortSteps = v => { const {steps} = titleParts(familyDisplayName(v)); return steps.length ? `<p class="st-what" title="${esc(steps.join('; '))}">${esc(steps.join('; '))}</p>` : ''; };
 const byline = v => `${esc(GURU[v.guru].name)} · ${esc(BOOK[v.book].title)} (${bookYear(BOOK[v.book])}) · ${srcOf(v)}`;
 
 // ---------------------------------------------------------------- MODES
@@ -1442,7 +1447,7 @@ function viewStrategies(rs, perVariant, missing = []) {
   let list = rs;
   if (!perVariant) { const seen = new Map(); for (const r of rs) { const k = r.v.family; if (!seen.has(k)) seen.set(k, { ...r, all: [] }); seen.get(k).all.push(r); } list = [...seen.values()]; }
   const nVar = r => r.all ? new Set(r.all.map(x => x.v.id)).size : 1, nIdx = r => r.all ? new Set(r.all.map(x => x.tk)).size : 1;
-  const title = r => esc(familyDisplayName(r.v)) + gateBadge(r.v);
+  const title = r => { const name = familyDisplayName(r.v); return `<span title="${esc(name)}">${esc(titleParts(name).title)}</span>` + gateBadge(r.v); };
   const sub = r => perVariant && r.v.variant ? `<b style="font-weight:600">${esc(r.v.variant)}</b> · ` : '';
   if (S.tab === 'awaiting') return S.book&&missing.length?`<div class="grid">${missing.map(unavailableBookCard).join('')}</div>`:awaiting(rs);
   const what = perVariant ? 'rule sets' : 'strategies', shown = listPage(list), first = shown.start;
@@ -1452,7 +1457,7 @@ function viewStrategies(rs, perVariant, missing = []) {
     const M = TABS[S.tab].metric, ruleLine = v => { const e = (v.rules || []).find(x => x.startsWith('E|')), x = (v.rules || []).find(x => x.startsWith('X|')); return [e && 'Entry: ' + e.slice(2), x && 'Exit: ' + x.slice(2)].filter(Boolean).map(esc).join(' · '); };
     return `${counted}<div class="list">${shown.rows.map((r, i) => { const vd = verdictOf(r.s); return `<div class="lr"><span class="ln">${first + i + 1}</span><div class="sp">${spark(r, 110, 40)}</div>
       <div class="lt"><b>${title(r)}</b><small>${sub(r)}${byline(r.v)}${S.tk === 'ALL' ? ' · ' + esc(LABEL[r.tk]) : ''}</small><span class="rl">${ruleLine(r.v)}</span>
-        <span class="ltags"><span class="tag">⏱ ${HOLD[holdOf(r.s)]}</span><span class="tag">${esc(r.v.style)}</span><span class="tag">${r.v.dir}</span>${!perVariant && nVar(r) > 1 ? `<span class="tag link" data-fam="${esc(r.v.family)}">${nVar(r)} variants</span>` : ''}</span></div>
+        <span class="ltags"><span class="tag">${HOLD[holdOf(r.s)]}</span><span class="tag">${esc(r.v.style)}</span><span class="tag">${r.v.dir}</span>${!perVariant && nVar(r) > 1 ? `<span class="tag link" data-fam="${esc(r.v.family)}">${nVar(r)} variants</span>` : ''}</span></div>
       <div class="lk"><span>${esc(M.label)}<b class="p">${M.fmt(M.get(r))}</b></span><span>CAGR<b class="${cls(r.s.cagr)}">${pct(r.s.cagr, 1, true)}</b></span><span>Max DD<b class="neg">${pct(r.s.max_dd, 1)}</b></span><span>Trades<b>${fx(r.s.trades, 0)}</b>${r.ruinDate ? `<i class="ruinmk" data-ruin-mark>stopped at account ruin on ${esc(r.ruinDate)}</i>` : ''}</span></div>
       <div class="la"><span class="stamp" style="color:${vd.c}">${vd.t}</span><a class="go" href="${appLink(r)}">Full backtest</a></div></div>`; }).join('')}</div>${pager}${missingGrid}`;
   }
@@ -1465,9 +1470,9 @@ function viewStrategies(rs, perVariant, missing = []) {
   }
   return `${counted}<div class="grid">${shown.rows.map((r, i) => { const vd = verdictOf(r.s); return `<article class="card">
       <div class="rank"><span>#${first + i + 1}${S.tk === 'ALL' ? ' · ' + esc(LABEL[r.tk]) : ''}</span><span class="stamp" style="color:${vd.c}">${vd.t}</span></div>
-      <h3>${title(r)}</h3><div class="by">${sub(r)}${byline(r.v)}</div>
-      ${spark(r)}${kpiTriplet(r)}${r.auto ? `<p class="rnote" data-auto-start>${esc(r.auto)}</p>` : ''}${r.autoEnd ? `<p class="rnote" data-auto-end>${esc(r.autoEnd)}</p>` : ''}${r.priceScale ? `<p class="rnote" data-price-scale>${esc(r.priceScale)}</p>` : ''}${r.leverage ? `<p class="rnote" data-leverage>${esc(r.leverage)}</p>` : ''}${r.ruin ? `<p class="rnote gate ruin" data-ruin><b>${esc(r.ruin)}</b></p>` : ''}
-      <div class="tags"><span class="tag">⏱ ${HOLD[holdOf(r.s)]}</span><span class="tag">${esc(r.v.style)}</span><span class="tag">${r.v.dir}</span>${!perVariant && nVar(r) > 1 ? `<span class="tag link" data-fam="${esc(r.v.family)}">${nVar(r)} variants</span>` : ''}${!perVariant && S.tk === 'ALL' && nIdx(r) > 1 ? `<span class="tag">best of ${nIdx(r)} indices</span>` : ''}</div>
+      <div class="card-top"><h3>${title(r)}</h3><div class="by">${sub(r)}${byline(r.v)}</div>${shortSteps(r.v)}</div>
+      ${spark(r)}${kpiTriplet(r)}<div class="card-notes">${r.auto ? `<p class="rnote" data-auto-start>${esc(r.auto)}</p>` : ''}${r.autoEnd ? `<p class="rnote" data-auto-end>${esc(r.autoEnd)}</p>` : ''}${r.priceScale ? `<p class="rnote" data-price-scale>${esc(r.priceScale)}</p>` : ''}${r.leverage ? `<p class="rnote" data-leverage>${esc(r.leverage)}</p>` : ''}${r.ruin ? `<p class="rnote gate ruin" data-ruin><b>${esc(r.ruin)}</b></p>` : ''}</div>
+      <div class="tags"><span class="tag">${HOLD[holdOf(r.s)]}</span><span class="tag">${esc(r.v.style)}</span><span class="tag">${r.v.dir}</span>${!perVariant && nVar(r) > 1 ? `<span class="tag link" data-fam="${esc(r.v.family)}">${nVar(r)} variants</span>` : ''}${!perVariant && S.tk === 'ALL' && nIdx(r) > 1 ? `<span class="tag">best of ${nIdx(r)} indices</span>` : ''}</div>
       ${rulesList(r.v)}
       <div class="btns"><a class="btn solid" href="${appLink(r)}">Full backtest</a><button class="btn" data-book="${r.v.book}">Book</button></div>
     </article>`; }).join('')}${shown.last ? missing.map(unavailableBookCard).join('') : ''}</div>${pager}`;
@@ -1557,7 +1562,7 @@ function exitCheck(t) { return tradeExitCheck(t); }
 // ================================================================ FULL VARIANT 1
 // Routes:  #/  landing (legends)  ·  #/guru/<id>  author grid  ·  #/strategies  all gurus  ·  #/s/<id>  one strategy
 // Filters live in a top navbar of dropdowns (DaisyUI-style); animation by motion.dev; charts in the Bklit style.
-DEF.research_mode=''; DEF.side=''; DEF.slip='0.3'; DEF.roll_long='1'; DEF.roll_short='0.5'; DEF.slip_on='1'; DEF.roll_on='1'; DEF.carry=''; /* cost settings of a backtest page (user 24 Dec 2026): % per trade, % per 30 days and their buttons; slippage and carry (bps) are worked out from them in costSettings() */ DEF.view = 'grid'; DEF.region = 'in'; DEF.from = ''; DEF.to = ''; DEF.cost = '0'; DEF.slippage='0'; DEF.rollover='0'; DEF.basket=''; DEF.run_scope='single'; DEF.report_mode='fixed'; DEF.equity='1000000'; DEF.size_pct='100'; DEF.alloc=''; DEF.dead_stock='0'; DEF.penny='0'; DEF.membership='current'; DEF.max_positions='10'; DEF.position_choice='10'; DEF.p = ''; DEF.library_scope='trading'; DEF.library_market=''; DEF.library_q=''; DEF.library_view='authors'; DEF.library_sort='default'; DEF.book_category=''; DEF.library_limit='24'; DEF.library_page='1';DEF.list_page='1'; DEF.source_page='1'; DEF.book_progress=''; Object.assign(DEF,CLEAR_ALL); // p = custom strategy settings 'key:value,…' (empty = the book's) // custom backtest period, kept in the link
+DEF.research_mode=''; DEF.side=''; DEF.slip='0.3'; DEF.roll_long='1'; DEF.roll_short='0.5'; DEF.slip_on='0'; DEF.roll_on='0'; DEF.carry=''; /* cost settings of a backtest page (user 24 Dec 2026): % per trade, % per 30 days and their buttons, both off until switched on (user 28 Dec 2026); slippage and carry (bps) are worked out from them in costSettings() */ DEF.view = 'grid'; DEF.region = 'in'; DEF.from = ''; DEF.to = ''; DEF.cost = '0'; DEF.slippage='0'; DEF.rollover='0'; DEF.basket=''; DEF.run_scope='single'; DEF.report_mode='fixed'; DEF.equity='1000000'; DEF.size_pct='100'; DEF.alloc=''; DEF.dead_stock='0'; DEF.penny='0'; DEF.membership='current'; DEF.max_positions='10'; DEF.position_choice='10'; DEF.p = ''; DEF.library_scope='trading'; DEF.library_market=''; DEF.library_q=''; DEF.library_view='authors'; DEF.library_sort='default'; DEF.book_category=''; DEF.library_limit='24'; DEF.library_page='1';DEF.list_page='1'; DEF.source_page='1'; DEF.book_progress=''; Object.assign(DEF,CLEAR_ALL); // p = custom strategy settings 'key:value,…' (empty = the book's) // custom backtest period, kept in the link
 const getS = () => S;
 const MO = window.Motion, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const anim = (el, kf, o) => { if (MO && !CALM && el && (el.length === undefined || el.length)) try { return MO.animate(el, kf, o); } catch (e) {} };
@@ -1630,9 +1635,9 @@ const fixedCosts=v=>!v||pristineMethod(v.id,v.book)||unitExposureMethod(v.id,v.b
 const isStrategyCosted=v=>R.name==='strategy'&&!fixedCosts(v);
 const rollsOver=(v,st=S)=>st.run_scope!=='basket'&&!isFutures(st.tk)&&!/ futures$/.test(v.variant||'');
 function costSettings(v,given) {
-  const old=+given.get('slippage');if(old>0&&old<=500&&!given.has('slip'))S.slip=String(old/50); // a link from before: bps per side
+  const old=+given.get('slippage');if(old>0&&old<=500){if(!given.has('slip'))S.slip=String(old/50);if(!given.has('slip_on'))S.slip_on='1';} // a link from before: bps per side
   for(const [k,max] of [['slip',10],['roll_long',50],['roll_short',50]])if(S[k].trim()===''||!(+S[k]>=0&&+S[k]<=max))S[k]=DEF[k];
-  for(const k of ['slip_on','roll_on'])S[k]=S[k]==='0'?'0':'1';
+  for(const k of ['slip_on','roll_on'])S[k]=S[k]==='1'?'1':'0';
   S.slippage=S.slip_on==='1'?String(+(+S.slip*50).toFixed(6)):'0';
   S.carry=S.roll_on==='1'&&rollsOver(v)&&(+S.roll_long>0||+S.roll_short>0)?[S.roll_long,S.roll_short].map(x=>+(+x*100).toFixed(6)).join(','):'';
 }
@@ -1650,7 +1655,7 @@ const setState = patch => { const st = { ...S, ...patch }; if (!('list_page' in 
 const guruLink = id => href('/guru/' + id, {view:'grid',tk:S.tk,basket:S.basket,from:S.from,to:S.to});
 // KG Phase 3: a quiet "View in Graph" crumb link (#/graph?focus=<node id>, docs/kg/KG_SCHEMA.md; catalogue ids are [a-z0-9_]).
 const graphLink = id => `<a class="crumb-graph" href="#/graph?focus=${encodeURIComponent(id)}">View in Graph</a>`;
-const stratLink = (id, tk, region) => href('/s/' + encodeURIComponent(id), { ...(region ? { region } : S.region === 'all' ? { region: 'in' } : {}), ...(tk && tk !== 'NIFTY 50' && tk !== 'ALL' ? { tk } : {}), from: S.from, to: S.to, cost: S.cost,...(pristineMethod(id,PRISTINE_BOOK)?{slippage:S.slippage}:{slip:S.slip,roll_long:S.roll_long,roll_short:S.roll_short,slip_on:S.slip_on,roll_on:S.roll_on}),rollover:S.rollover,basket:S.basket,run_scope:S.run_scope,report_mode:S.report_mode,membership:S.membership,max_positions:S.max_positions,position_choice:S.position_choice });
+const stratLink = (id, tk, region, shown = {}) => href('/s/' + encodeURIComponent(id), { ...(region ? { region } : S.region === 'all' ? { region: 'in' } : {}), ...(tk && tk !== 'NIFTY 50' && tk !== 'ALL' ? { tk } : {}), from: S.from, to: S.to, cost: S.cost,...(pristineMethod(id,PRISTINE_BOOK)?{slippage:S.slippage}:{slip:S.slip,roll_long:S.roll_long,roll_short:S.roll_short,slip_on:S.slip_on,roll_on:S.roll_on}),rollover:S.rollover,basket:S.basket,run_scope:S.run_scope,report_mode:S.report_mode,membership:S.membership,max_positions:S.max_positions,position_choice:S.position_choice, ...shown });
 
 // ---------------------------------------------------------------- shared bits
 const GUILL = (() => { const paths = [[80, 23, 60, 23], [74, 19, 48, 19], [66, 29, 40, 29]].map(([R_, r, d, turns]) => { let p = ''; for (let k = 0; k <= 2400; k++) { const t = k / 2400 * Math.PI * 2 * turns, x = (R_ - r) * Math.cos(t) + d * Math.cos((R_ - r) / r * t), y = (R_ - r) * Math.sin(t) - d * Math.sin((R_ - r) / r * t); p += `${k ? 'L' : 'M'}${(100 + x * .7).toFixed(2)},${(100 + y * .7).toFixed(2)}`; } return `<path d="${p}"/>`; }); return `<svg viewBox="0 0 200 200">${paths.join('')}</svg>`; })();
@@ -1808,7 +1813,7 @@ function pendingCards() {
   if (!list.length) return `<div class="empty" role="status"><b>Checking availability…</b>The reasons appear here once the engine has answered.</div>`;
   const what = S.mode === 'variants' ? 'rule sets' : 'strategies', shown = listPage(list);
   return `${listTotal(shown, `${what} listed`, ' · results loading')}<div class="grid">${shown.rows.map(r => `<article class="card" data-result-pending><div class="rank"><span>${esc(LABEL[r.tk] || r.tk)}</span><span class="stamp">CALCULATING</span></div>
-      <h3>${esc(familyDisplayName(r.v))}${gateBadge(r.v)}</h3><div class="by">${byline(r.v)}</div>${rulesList(r.v)}
+      <h3 title="${esc(familyDisplayName(r.v))}">${esc(titleParts(familyDisplayName(r.v)).title)}${gateBadge(r.v)}</h3><div class="by">${byline(r.v)}</div>${shortSteps(r.v)}${rulesList(r.v)}
       <div class="btns"><a class="btn solid" href="${stratLink(r.v.id, r.tk, r.region)}">Full backtest</a><button class="btn" data-book="${r.v.book}">Book</button></div></article>`).join('')}</div>${listPager(shown, what)}`;
 }
 const pendingNote = rs => PAINT.waiting() ? `<p class="rnote" role="status" data-results-pending>${rs.length ? 'More results are still calculating. This ranking can change until they arrive.' : 'Backtests are calculating. Each result fills in here when it arrives; filters on results apply then.'}</p>` : '';
@@ -2029,7 +2034,7 @@ function withheldStrategy(v,tk,crumbs,switches,issue) {
   const recovery=S.run_scope==='basket'&&S.membership==='current'&&instrumentControls(v.instrument_policy,v.id,v.book).basket&&issue.status==='needs_data'
     ?priceRecoveryPeriod(coverage,S.from||span.first,S.to||span.last):null;
   const recoveryHTML=recovery?`<p data-price-recovery>Daily price coverage is available from ${esc(recovery.from)} to ${esc(recovery.to)}. Some requested dates have no supplied quotation; the selected dates have not been changed. <button type="button" class="dbtn sm" data-period="${recovery.from}|${recovery.to}">Run available price period</button></p>`:'';
-  return `${crumbs}<section class="box" data-settings-box data-backtest-state="${esc(issue.status)}"><div class="st-head"><h1 class="st">${esc(familyDisplayName(v))}</h1><div class="st-tools">${VaultUI.toolbar()}</div></div>${switches}${periodPanel(tk,null,issue)}${sourceBlockers(v)}<div class="empty gapbox"><b>${esc(heldLabel(issue))} · ${esc(label)}</b><p title="${esc(issue.note)}">${esc(heldNote(issue.note))}</p><p>No figures or charts are shown for this run. The rules below are for reference only.</p>${recoveryHTML}</div></section><section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,v.guru==='ross'?'Source rules and unresolved requirements':'Book rules and implementation notes'))}">Entry &amp; Exit Criteria ${ruleSides(v)}<span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}</section>${v.added_rules?.length?`<details class="method-notes box" data-strategy-method-notes><summary>How this is calculated</summary>${addedNote(v)}</details>`:''}${gptSection(v,tk,null,issue)}`;
+  return `${crumbs}<section class="box" data-settings-box data-backtest-state="${esc(issue.status)}"><div class="st-head">${strategyTitle(v)}<div class="st-tools">${VaultUI.toolbar()}</div></div>${switches}${periodPanel(tk,null,issue)}${sourceBlockers(v)}<div class="empty gapbox"><b>${esc(heldLabel(issue))} · ${esc(label)}</b><p title="${esc(issue.note)}">${esc(heldNote(issue.note))}</p><p>No figures or charts are shown for this run. The rules below are for reference only.</p>${recoveryHTML}</div></section><section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,v.guru==='ross'?'Source rules and unresolved requirements':'Book rules and implementation notes'))}">Entry &amp; Exit Criteria ${ruleSides(v)}<span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}</section>${v.added_rules?.length?`<details class="method-notes box" data-strategy-method-notes><summary>How this is calculated</summary>${addedNote(v)}</details>`:''}${gptSection(v,tk,null,issue)}`;
 }
 
 const BASKET_RUNS=new Map();
@@ -2071,7 +2076,7 @@ async function viewBasket(v,tk,crumbs,switches,selection,api,generation){
   const benchmark=d.benchmark_symbol||(selection.region==='us'?'SPX':'NIFTY 50');
   const benchmarkPrices=await benchmarkOhlc(benchmark,api).catch(()=>null);if(generation!==busy)return '';
   const [uw,yearly]=underwaterParts(d,false,false);
-  return `${crumbs}<section class="box" data-settings-box><div class="st-head"><h1 class="st">${esc(familyDisplayName(v))}</h1><div class="st-tools">${VaultUI.toolbar()}</div></div>${gateNotice(v,tk)}${switches}${periodPanel(tk,d,null,true,false)}${optimBanner(v)}</section>
+  return `${crumbs}<section class="box" data-settings-box><div class="st-head">${strategyTitle(v)}<div class="st-tools">${VaultUI.toolbar()}</div></div>${gateNotice(v,tk)}${switches}${periodPanel(tk,d,null,true,false)}${optimBanner(v)}</section>
   <section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,`Source stock rule with a declared equal-slot portfolio application`))}"><span>Entry &amp; Exit Criteria</span>${ruleSides(v)}<span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}${bookLine(v.claim)}</section>
   <section class="box" data-basket-result><p class="rnote" data-results-provenance><b>${esc(runLabel)} · ${selection.region==='us'?'US':'India'}</b> · ${calculatedPeriodHTML(d)}</p>${tilesHTML(tiles)}${variantRow(v,tk)}<details class="method-notes" data-basket-method-notes><summary>How this basket is calculated</summary>${addedNote(v)}${(d.notices||[]).length?`<p class="rnote" data-basket-notices>${esc(d.notices.join(' '))}</p>`:''}${p.timing_disclosure?`<p class="rnote" data-basket-timing-disclosure>${esc(p.timing_disclosure)}</p>`:''}${p.funding_disclosure?`<p class="rnote" data-basket-funding-disclosure>${esc(p.funding_disclosure)}</p>`:''}<p class="rnote" data-return-definition><b>Basket Net Profit = sum of accepted closed-trade returns × their initial-equity slot allocations.</b> Avg net pnl is the source-unit average per stock trade. Avg × trade count gives an unallocated return sum, not the basket return.</p><div class="portfolio-basis"><b>${esc(selection.max_positions)} simultaneous positions · 1/${esc(selection.max_positions)} per full position.</b> ${esc(p.allocation_basis)}<br>${esc(p.ranking)}. ${esc(p.signal_mode)}.<br>${esc(p.timing_basis)}<br>${esc(p.accepted_positions)} accepted positions · ${esc(p.rejected_capacity)} capacity rejections · ${esc(p.rejected_cash)} cash rejections. ${esc(p.gross_basis)}</div></details></section>${coverage}
   ${reportSections({signals:'',costs:costRow(false,v,d),trades:VaultUI.tradeHTML(d,`Spot Tradesheet - ${runLabel}`),
@@ -2094,12 +2099,13 @@ function rulesPanel(v) {
   // The Ross source caveats stay visible; everything else is the recorded rule, with page numbers and code kept for Rules (i).
   const caveat = v.guru==='ross'&&v.status!=='live', sub = {Setup:'All must be true',Entry:caveat?'Source entry conditions; unresolved choices remain explicit':'When all of these happen on a bar’s close',Exit:caveat?'Source management; a complete automatic exit is not assumed':'How the trade is closed'};
   const cards = rules => { const cols = ruleColumns(rules).filter(c => c.items.length || c.title !== 'Setup');
-    return `<div class="rgrid crit crit4" style="--cols:${cols.length}">${cols.map(({title, items}, n) => `<div class="rcol"><h4 title="${esc(sub[title])}">${n + 1}. ${title}</h4>${caveat&&items.length&&title!=='Setup' ? `<p class="rsub">${sub[title]}</p>` : ''}${items.length?`<ul>${items.map(r => `<li title="${esc(r)}">${esc(plainRule(r))}</li>`).join('')}</ul>`:`<p class="muted">None in this rule</p>`}</div>`).join('')}</div>`; };
+    return `<div class="rgrid crit crit4" style="--cols:${cols.length}">${cols.map(({title, items}, n) => `<div class="rcol rc-${title.toLowerCase()}"><h4 title="${esc(sub[title])}">${n + 1}. ${title}</h4>${caveat&&items.length&&title!=='Setup' ? `<p class="rsub">${sub[title]}</p>` : ''}${items.length?`<ul>${items.flatMap(r => ruleSteps(plainRule(r)).map(x => `<li title="${esc(r)}">${esc(x)}</li>`)).join('')}</ul>`:`<p class="muted">None in this rule</p>`}</div>`).join('')}</div>`; };
   const flag = (v.added_rules || []).length ? `<p class="rsub" data-unverified>${/unverified/i.test(v.added_rules.join(' ')) ? 'Some details are our reading of the book and are not verified.' : 'The backtest also uses details that are not from the book.'} See “How this is calculated”.</p>` : '';
   const split = sideRules(v), shown = S.side === 'short' ? 'short' : 'long';
-  if (split) return ['long', 'short'].map(k => `<div data-rules-of="${k}" ${split.source ? `title="${esc(split.source)}"` : ''} ${k === shown ? '' : 'hidden'}><h3 class="side-name">${k === 'long' ? 'Long' : 'Short'}</h3>${cards(split[k])}</div>`).join('') + flag;
-  const summary = ruleSummary(v.rules || []);
-  return `${summary?`<p class="rule-summary"><b>${esc(familyDisplayName(v))}</b> ${esc(summary)}</p>`:''}${cards(v.rules || [])}${flag}`;
+  const {steps} = titleParts(familyDisplayName(v)), inShort = steps.length ? `<ol class="rule-steps" aria-label="The strategy in short">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '';
+  if (split) return inShort + ['long', 'short'].map(k => `<div data-rules-of="${k}" ${split.source ? `title="${esc(split.source)}"` : ''} ${k === shown ? '' : 'hidden'}><h3 class="side-name">${k === 'long' ? 'Long' : 'Short'}</h3>${cards(split[k])}</div>`).join('') + flag;
+  const summary = steps.length ? '' : ruleSummary(v.rules || []);
+  return `${inShort}${summary?`<p class="rule-summary"><b>${esc(familyDisplayName(v))}</b> ${esc(summary)}</p>`:''}${cards(v.rules || [])}${flag}`;
 }
 // ---- Full backtest page sections (user sheet "Full Backtest Page Changes", 23 Dec 2026); single runs and baskets share them.
 const futureTwin = v => {const tag=' · NIFTY futures',fut=(v.variant||'').endsWith(tag),want=fut?v.variant.slice(0,-tag.length):(v.variant||'')+tag;return {fut,other:CAT.find(x=>x.family===v.family&&x.variant===want&&x.status==='live')};};
@@ -2135,10 +2141,10 @@ function costRow(fixed,v,d) {
   const locked='This reviewed account keeps its fixed costs',tip='The amount comes from Backtest settings';
   return `<div class="cost-row" role="group" aria-label="Costs">${b('slip','Slippage',S.slip_on==='1',!fixed,fixed?'fixed':`${esc(S.slip)}% per trade`,fixed?locked:tip)}${b('roll','Rollover',S.roll_on==='1',!fixed&&roll,fixed?'fixed':roll?`long ${esc(S.roll_long)}% · short ${esc(S.roll_short)}% per 30 days`:'not for this run',fixed?locked:roll?tip:why)}${b('interest','Interest',false,false,'no data','Interest is not available: the engine does not charge it yet')}${!fixed&&(S.slip_on==='1'&&+S.slip||S.roll_on==='1'&&roll)?'<small class="cost-note">Library cards and lists show results before these costs.</small>':''}</div>`;
 }
-function metricsBar(v,d,tk,toggle='') {
+function metricsBar(v,tk) {
   const span=selectedSpan(tk),y0=+span.first.slice(0,4),y1=+span.last.slice(0,4),years=Array.from({length:Math.max(1,y1-y0+1)},(_,i)=>y0+i),from=+(S.from||span.first).slice(0,4),to=+(S.to||span.last).slice(0,4);
   const sel=(id,label,value)=>`<label class="dfield">${label}<select data-metric-year="${id}">${years.map(y=>`<option value="${y}" ${y===value?'selected':''}>${y}</option>`).join('')}</select></label>`;
-  return `<div class="metric-bar">${sel('from','From Year',from)}${sel('to','To Year',to)}${toggle}<span class="bar-right">${futureSpot(v,tk)}</span></div>`;
+  return `<div class="metric-bar">${sel('from','From Year',from)}${sel('to','To Year',to)}<span class="bar-right">${futureSpot(v,tk)}</span></div>`;
 }
 /** Money rows of Strategy Metrics; net is the Net P&L tile's own value. */
 function metricMoney(d,display,sel,booked) {
@@ -2224,7 +2230,7 @@ async function viewStrategy() {
   if (!v) return `<nav class="crumbs"><a href="#/gurus">Gurus</a></nav><div class="empty"><b>This strategy is not in the vault</b>The link may be old.</div>`;
   await loadSideRules(v.book); if (generation !== busy) return '';
   const g = GURU[v.guru], b = BOOK[v.book], fam = CAT.filter(x => x.family === v.family), tk = S.tk === 'ALL'&&!pristineMethod(v.id,v.book) ? TICKERS[0].ticker : S.tk;
-  const crumbs = `<nav class="crumbs"><a href="#/gurus">Gurus</a><span>/</span><a href="${guruLink(g.id)}">${esc(g.name)}</a><span>/</span><a href="${href('/guru/' + g.id, {view:'grid',book:b.id,tk:S.tk,basket:S.basket,from:S.from,to:S.to})}">${esc(b.title)}</a><span>/</span><span>${esc(familyDisplayName(v))}</span><span class="crumb-tools">${graphLink('strategy:'+v.id)}${modeToggle()}<a class="back" href="${LIST_HASH || guruLink(g.id)}">Back to strategies</a></span></nav>`;
+  const crumbs = `<nav class="crumbs"><a href="#/gurus">Gurus</a><span>/</span><a href="${guruLink(g.id)}">${esc(g.name)}</a><span>/</span><a href="${href('/guru/' + g.id, {view:'grid',book:b.id,tk:S.tk,basket:S.basket,from:S.from,to:S.to})}">${esc(b.title)}</a><span>/</span><span>${esc(titleParts(familyDisplayName(v)).title)}</span><span class="crumb-tools">${graphLink('strategy:'+v.id)}${modeToggle()}<a class="back" href="${LIST_HASH || guruLink(g.id)}">Back to strategies</a></span></nav>`;
   if(pristineMethod(v.id,v.book))return viewPristineStrategy(v,tk,crumbs,selection,runApi,generation,optimization);
   const switches = marketControls(v,tk);
   const selectedBasket=BASKETS.find(b=>b.id===S.basket);
@@ -2259,14 +2265,14 @@ async function viewStrategy() {
       <div class="px-bar"><div class="pxread" id="pxread"></div><div class="px-tools"><span class="join sm"><button type="button" class="join-item" id="px-prev" aria-label="Previous trade" title="Previous trade">◀</button><button type="button" class="join-item" id="px-next" aria-label="Next trade" title="Next trade">▶</button></span><span class="join sm">${[["D", "Daily"], ["W", "Weekly"], ["M", "Monthly"]].map(([k, t]) => `<button class="join-item ${TF === k ? "active" : ""}" data-tf="${k}">${t}</button>`).join("")}</span><span class="join sm"><button class="join-item" id="px3">3Y</button><button class="join-item active" id="px1">1Y</button><button class="join-item" id="pxall">All</button></span><button type="button" class="ibtn ibtn-text" id="px-full" aria-pressed="false">Full screen</button></div></div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-px">Download PNG</button></div>
       ${d.trades_page?`<p class="rnote">No trade markers for a run of ${d.trades_page.total.toLocaleString('en-US')} trades; see the tradesheet.</p>`:''}<div class="lwc px" id="c-px"></div>${indicatorControlsHTML(STRAT.indicators,true)}</section>`;
   return `${crumbs}
-    <section class="box" data-settings-box><div class="st-head"><h1 class="st">${esc(familyDisplayName(v))}</h1><div class="st-tools">${VaultUI.toolbar()}</div></div>
+    <section class="box" data-settings-box><div class="st-head">${strategyTitle(v)}<div class="st-tools">${VaultUI.toolbar()}</div></div>
       ${gateNotice(v,tk)}${switches}${periodPanel(tk, d, null, false, false)}${optimBanner(v)}</section>
     <section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,`${v.guru==='chande'?'Source interpretation and declared adaptation':'implemented interpretation of the'} ${v.book === 'stc9' ? 'course' : 'book'}, ${srcOf(v)}`))}"><span>Entry &amp; Exit Criteria</span>${ruleSides(v)}<span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}${bookLine(cl)}</section>
     <section class="box" data-result-box>${sides?`<div class="side-bar"><b>Trades shown</b>${sideToggle(sides,side,d)}<small>${side?`The ${side} trades of this same test, not a new test with ${side==='long'?'shorting':'buying'} switched off. ${S.report_mode==='compound'?'Each side is compounded on its own, so the two do not add up to Both. ':''}Downloads hold both sides.`:'This strategy trades both ways. Choose one side to see it alone.'}</small></div>`:''}${tilesHTML(tiles)}${variantRow(v,tk)}
       ${VaultUI.exportAllHTML()}${notes?`<details class="method-notes" data-strategy-method-notes><summary>How this is calculated</summary>${notes}</details>`:''}</section>
     ${reportSections({signals,costs:costRow(!!(account||unit),v,d),
       trades:VaultUI.tradeHTML(shown,`${spotWord(v)} Tradesheet - ${run}`,futureSpot(v,tk)),
-      metrics:VaultUI.detailHTML(d,metricsBar(v,d,tk,sideToggle(sides,side,d))+(sides?sideLine(Object.fromEntries((side?[side]:['long','short']).map(k=>[k,sideReturn(k).value]))):''),account||unit?null:metricMoney(d,display,selection,!!booked),sides&&[['long','Long'],['short','Short']].map(([k,name])=>({name,half:true,on:side===k,d:sides[k],money:metricMoney(sides[k],sideReturn(k),selection,true)})).concat({name:'Both',on:!side,d,money:metricMoney(d,display,selection,!!booked)})),
+      metrics:VaultUI.detailHTML(d,metricsBar(v,tk)+(sides?sideLine(Object.fromEntries((side?[side]:['long','short']).map(k=>[k,sideReturn(k).value]))):''),account||unit?null:metricMoney(d,display,selection,!!booked),sides&&[['long','Long'],['short','Short']].map(([k,name])=>({name,half:true,on:side===k,d:sides[k],money:metricMoney(sides[k],sideReturn(k),selection,true)})).concat({name:'Both',on:!side,d,money:metricMoney(d,display,selection,!!booked)})),
       equity:equityBox(d,v,selection,shownDisplay.value,!!booked,'',!(account||unit),side),
       note:side?'<p class="side-note">Everything below covers <b>both sides together</b>: it is measured on the daily account value.</p>':'',
       monthly:monthBox(d),underwater:uw,yearly,risk:VaultUI.riskHTML(d),worst:VaultUI.worstHTML(d),

@@ -1,5 +1,5 @@
 import {expect, it} from "vitest";
-import {bookedAccount, bracketPct, compareTable, grossClosedReturn, plainRule, ruleColumns, ruleSummary, underwater} from "../src/services/backtest-layout";
+import {bookedAccount, bracketPct, compareTable, grossClosedReturn, plainRule, ruleColumns, ruleSteps, ruleSummary, titleParts, underwater} from "../src/services/backtest-layout";
 import {splitSides, type SideRules} from "../src/services/side-rules";
 import {bookRules, splitBookText} from "../src/services/book-rules";
 import {returnDisplay} from "../src/services/return-display";
@@ -56,6 +56,23 @@ it("our notes leave the rules; book words, page quotes and the only exit line st
     rules: ["F|\"2. C > 200MA\"", "E|\"Buy the open\" (p.4)", "X|Exit the Monday close [reading: the table gives no order type]"], added: ["[Declared reading 2] average type: simple"]});
   expect(bookRules(["E|Buy", "X|[Declared adaptation] The basic page prints no exit. Coded: a trailing stop"]).rules).toEqual(["E|Buy", "X|The book gives no exit rule."]);
   expect(bookRules(["E|Buy (symmetrical system; vault reading: they reverse) at once", "X|Sell"])).toEqual({rules: ["E|Buy (symmetrical system) at once", "X|Sell"], added: ["vault reading: they reverse"]});
+});
+it("a long name becomes a short title and steps; a short name or an open bracket stays", () => {
+  expect(titleParts("6.2 Multi-time option selling: sell the call and put nearest Rs 40 at 9:16 and 10:16; stop 100% of premium; out 3:15 pm")).toEqual({title: "6.2 Multi-time option selling", steps: ["Sell the call and put nearest Rs 40 at 9:16 and 10:16", "Stop 100% of premium", "Out 3:15 pm"]});
+  expect(titleParts("6.11 The 3:00 PM NIFTY strategy: at 3 pm sell the ATM call / put; 9% stop; out 3:29 pm")).toEqual({title: "6.11 The 3:00 PM NIFTY strategy", steps: ["At 3 pm sell the ATM call / put", "9% stop", "Out 3:29 pm"]});
+  expect(titleParts("Gold: LRS divergence (DXY)")).toEqual({title: "Gold: LRS divergence (DXY)", steps: []});
+  expect(titleParts("Monday reversal (long: buy the open; short: sell the open) on the index, all years").steps).toEqual([]);
+});
+it("a long rule reads as short steps without losing a word", () => {
+  const rule = '"Our stop is 100% of the premium. Meaning, if we sell for Rs. 42, our stop would be placed at Rs. 84 on the same day of the entry, whatever the index does."; "At 50% decay (9:16 a.m.; 10:16 a.m.) we trail"; "out by 3:15 p.m."';
+  expect(ruleSteps(rule)).toEqual(['"Our stop is 100% of the premium."', '"Meaning, if we sell for Rs. 42, our stop would be placed at Rs. 84 on the same day of the entry, whatever the index does."', '"At 50% decay (9:16 a.m.; 10:16 a.m.) we trail"', '"out by 3:15 p.m."']);
+  expect(ruleSteps('"1. The two-bar StochRSI must be above 90. 2. The 20-bar CMO must be above 20 on that bar. 3. When rules 1 and 2 are true, exit all positions on the next bar at the market."')).toEqual(['"1. The two-bar StochRSI must be above 90."', '"2. The 20-bar CMO must be above 20 on that bar."', '"3. When rules 1 and 2 are true, exit all positions on the next bar at the market."']);
+  expect(ruleSteps("Buy; sell")).toEqual(["Buy; sell"]);
+});
+it("a data note under the scale-in tag leaves the rules; a real scale-in stays", () => {
+  const got = bookRules(["E|Sell", "A|Real NIFTY weekly options, 1-minute: the store", "A|Buy a second unit if RSI falls again", "X|Out"]);
+  expect(got).toEqual({rules: ["E|Sell", "A|Buy a second unit if RSI falls again", "X|Out"], added: ["Real NIFTY weekly options, 1-minute: the store"]});
+  expect(ruleColumns(["A|Buy a second unit if RSI falls again", "A|HLR = close less the 10-day low"])[1].items).toEqual(["Scale-in: Buy a second unit if RSI falls again", "Note: HLR = close less the 10-day low"]);
 });
 it("comparison, gross return and bracketed losses", () => {
   const rows = compareTable([{name: "A", value: 0.165, stats: {total_return: 0.1765, cagr: 0.02, max_dd: -0.1}, hold: {total: 1, cagr: 0.1, dd: -0.5}}, {name: "B", note: "no data"}], 1e6);

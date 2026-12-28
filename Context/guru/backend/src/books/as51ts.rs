@@ -902,7 +902,7 @@ fn leg_pos(x: &Ctx, d: &crate::optw1::Day, i: usize, l: &crate::optw1::Leg, entr
     let amb = if l.amb { " · ambiguous minute (#175: the order inside one minute is unknown; nearer extreme first)" } else { "" };
     let when = if exit_i == i { hhmm(m) } else { format!("{} {}", x.r[exit_i].date, hhmm(m)) };
     let und = if x.r[0].ticker == "NIFTYBANK" { "BANKNIFTY" } else { "NIFTY" };
-    Some(crate::options::Pos { dir, s0, entry_i: i, exit_i, pnl, open,
+    Some(crate::options::Pos { dir, s0, entry_i: i, exit_i, pnl, traded: [l.q.abs() * entry.0, l.q.abs() * px], open,
         reason: format!("{side} {und} {strike} {ty} exp {}-{:02}-{:02} at {} {:.2}; out {when} {px:.2} ({why}){amb}", exp / 10000, exp / 100 % 100, exp % 100, hhmm(entry.1), entry.0) })
 }
 

@@ -27,6 +27,8 @@ export function splitBookText(text: string): {book: string; added: string[]} {
 // Our other notes: how an unclear rule was read, what the book leaves open, fill conventions, options.
 const OURS = String.raw`(?:declared|unstated|adapted|book silent|labelled option|vault|coded\b|convention|reading\s*[\]:,]|lane [a-z]\d|decisions? #?\d|r4 #)`;
 const LINE = new RegExp(String.raw`^(?:\[\s*|\(\s*)?${OURS}|^read\s*[:(\[]|^[^.:"]{0,40}\[convention\]\s*:`, "i"), LABEL = new RegExp(String.raw`\[\s*${OURS}[^\]]*\]`, "i"),
+  // Whole notes recorded under the scale-in tag: data used, fill conventions, numbered readings, the same rule in another book (user 28 Dec 2026).
+  ASIDE = /^(?:real (?:bank)?nifty\b|minute path\b|data substitution\b|(?:engine-wide )?lag\b|counted \d|staggered rounds\b|settled by\b|detail \d|not stated\b|card-specific\b|(?:two|three|four|five|six) (?:unstated|readings)\b|option\b|the run ends\b|cash earns\b|from \d{1,2} [a-z]+ \d{4}|\[(?:second|third) sources?\b|\[publication lag\b)/i,
   REF = /\s*\((?:(?:lane [A-Z]\d+|decisions? #?\d+|R4 #\d+)[^()"]*)\)/g, TAIL = /(^|[.;"”)]\s+)((?:unstated in|vault (?:reading|convention)|not coded:|coded:|declared (?:reading|convention|adaptation|implementation))[^]*)$/i;
 const QUOTED = /["“”]|\(p\.? ?\d|\(pp\./, NONE = /\bno (?:exits?|sell rule)\b/i;
 /** Takes our notes out of one rule text. A clause that quotes the book or names its page is never taken out with a label. */
@@ -53,7 +55,7 @@ export function bookRules(recorded: string[] = []): {rules: string[]; added: str
   for (const raw of recorded) {
     const cut = raw.indexOf("|"), tag = raw.slice(0, cut), part = splitBookText(raw.slice(cut + 1));
     if (tag === "X" && part.added.length) { exits = true; noExact ||= /the book gives none/i.test(part.added.join(" ")); }
-    const note = LINE.test(part.book) ? {book: "", added: [part.book]} : splitNotes(part.book);
+    const note = LINE.test(part.book) || tag === "A" && ASIDE.test(part.book) ? {book: "", added: [part.book]} : splitNotes(part.book);
     if (part.book && note.added.length && !/[a-z]{3}/i.test(note.book)) { whole.push({at: rules.length, raw: `${tag}|${part.book}`}); added.push(...part.added); continue; }
     added.push(...part.added, ...note.added);
     if (note.book) rules.push(part.added.length || note.added.length ? `${tag}|${note.book}` : raw);

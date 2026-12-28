@@ -1,10 +1,12 @@
 //! Thompson (ed.), 'Trading Plans 301' (Trend Dynamics Letter, 1999; research share copy), 'Enhancing Risk/Reward Through Understanding Mean Reversion', the Three Higher / Lower
 //! Closes system, pdf pp.104-105 (Table 10). Book id `tpl301`. Lane K4 (catalogue-1214, D050962; lead audit 16 Dec 2026 found the rule). The Crabel NR4 + ORB system is not coded
-//! here (the ORB stretch as printed is unclear); the 7/65 SMA crossover with a $1500 stop is a dollar rule and is not coded. Independent reference authors/catalog-1214/k4/tpl301_ref.py.
+//! here (the ORB stretch as printed is unclear). The 7/65 SMA crossover with a $1,500 stop (pdf pp.89-90) is `tpl301_sf_7_65` (R4 #1018 item 6). Independent reference authors/catalog-1214/k4/tpl301_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "tpl301";
 const ID: &str = "tpl301_three_closes";
+const SF: &str = "tpl301_sf_7_65";
+const SF_NOTE: &str = "[4 unstated choices; unverified] pdf p.89: 7-day and 65-day simple averages with a $1500 stop, Swiss Franc, May 1989 to June 1995, 3 contracts, $86,801 (no costs stated). Choices: (1) a cross on a close is filled at the next open; (2) the stop is $1,500 per contract from the fill; (3) it is an intraday stop (a gap fills at the open); (4) after a stop, wait for the next cross. Python check on the Norgate back-adjusted &6S, same window, 3 contracts, 28 Dec 2026: $140,625 (29 trades), the same as the engine. The printed $86,801 is not reproduced.";
 
 const NOTE: &str = "[3 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The book prints (pdf p.105): 'three up days that close successively higher followed by a higher opening on the fourth day. A stop is placed at the 10-day average range away from the opening. One sells on the higher opening, then holds until stopped out or until the next day's open, whichever comes first. (Reverse these rules for a buy.)' Table 10 (p.104) lists 30 US futures markets June 1988 to January 1996: 5,269 trades (2,593 buys, 2,676 sells), $221,387 gross profit. Unstated: (1) 'higher opening' = the open above the previous close (lower for a buy); the three days each close above the close before; (2) the average range is the mean of high minus low over the 10 days before the fourth day, and the stop is touched when the fourth day's high reaches it (low for a buy), filled at the stop; (3) otherwise the position is closed at the next day's open; no costs. Adaptation: the Norgate back-adjusted continuous contracts stand for the book's contracts.";
 
@@ -14,15 +16,27 @@ pub fn catalogue() -> Vec<StrategyDef> {
         rules: &[
             "E|\"three up days that close successively higher followed by a higher opening on the fourth day ... One sells on the higher opening\" (reverse for a buy) (pdf p.105)",
             "X|\"A stop is placed at the 10-day average range away from the opening ... then holds until stopped out or until the next day's open, whichever comes first\" (pdf p.105)"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+    StrategyDef { id: SF, name: "Swiss Franc 7 / 65-day average crossover with a $1,500 stop", group: "Trading Plans 301 · Trend", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"a dual-moving average crossover system using 7-day and 65-day simple moving averages ... to trading 3 contracts in the Swiss Franc\" (pdf p.89): long when the 7-day average crosses above the 65-day, short when it crosses below",
+            "X|\"with a $1500 stop\" (pdf p.89); otherwise the opposite cross reverses the trade"],
+        notes: SF_NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("tpl301_three_closes", "Three higher / lower closes", "mean reversion fade")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id {
+    ID => Some(("tpl301_three_closes", "Three higher / lower closes", "mean reversion fade")),
+    SF => Some(("tpl301_sf_7_65", "7 / 65-day crossover, $1,500 stop", "trend")),
+    _ => None,
+} }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == SF { return Some(vec![]); }
     if id != ID { return None; }
     Some(vec![ParamDef { key: "range_days", label: "Average range days (printed 10)", def: 10., min: 3., max: 30., step: 1. }])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == SF { return (from < to && to < x.r.len()).then(|| sf(x, from, to)); }
     if id != ID { return None; }
     if from >= to || to >= x.r.len() { return Some(Vec::new()); }
     let n = p.get("range_days").copied().unwrap_or(10.).round().max(2.) as usize;
@@ -42,6 +56,25 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         out.push(Trade { dir, legs: vec![Leg { i: t, px: o[t], w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: t - 1, open, exits: vec![] });
     }
     Some(out)
+}
+
+/// Fixed US$ stop, so only on a futures context; elsewhere no trades.
+fn sf(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (fast, slow) = (crate::connors::sma(&x.c, 7), crate::connors::sma(&x.c, 65));
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut stop = f64::NAN;
+    for t in from.max(2)..=to {
+        let d = pos.side();
+        if d != 0. && d * (x.o[t] - stop) <= 0. { pos.exit(t, x.o[t], "stop (gap)"); }
+        let (a, b) = (fast[t - 1] - slow[t - 1], fast[t - 2] - slow[t - 2]);
+        let s = if a > 0. && b <= 0. { 1. } else if a < 0. && b >= 0. { -1. } else { 0. };
+        if s != 0. && s != pos.side() {
+            if let Some(pts) = crate::futures::usd_points(x, t, 1500.) { pos.enter(s, t, x.o[t], "open"); stop = x.o[t] - s * pts; }
+        }
+        let d = pos.side();
+        if d != 0. && if d > 0. { x.l[t] <= stop } else { x.h[t] >= stop } { pos.exit(t, stop, "stop"); }
+    }
+    pos.done(to, x.c[to])
 }
 
 #[cfg(test)]

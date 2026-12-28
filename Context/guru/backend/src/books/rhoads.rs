@@ -48,6 +48,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) 
         });
         let Some((c, px0)) = pick.and_then(|c| w.quote(i, c).and_then(|q| q.fill_close()).map(|v| (c, v))) else { i += 1; continue };
         let (j, mut pnl, why, open, marks) = opt::follow(&mut w, x, c, -1.0, i, px0, to, &mut |_| None);
+        let traded = opt::traded(&[(px0, -1.0, &pnl)]);
         let (mut cum, mut last_rate) = (0.0, f64::NAN);
         for k in 1..pnl.len() {
             let r = rate[i + k - 1];
@@ -57,7 +58,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) 
             cum += accrual(c.strike, last_rate, days);
             pnl[k] += cum;
         }
-        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, traded, open,
             reason: format!("{why} · sold {} put exp {} at {px0:.2} on {} (underlying {:.2}) · T-bill interest {cum:.2} · {}", c.strike, c.expiry, x.r[i].date, x.c[i], marks.text()) });
         if open || j == i { break; }
         i = j;

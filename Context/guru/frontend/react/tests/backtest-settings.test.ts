@@ -17,6 +17,10 @@ describe("backtest settings", () => {
   });
   it("brokerage % becomes engine bps; bad values are named", () => {
     expect(draftPatch(draft as never)).toMatchObject({report_mode: "compound", cost: "3", slip: "0.3", roll_long: "1", roll_short: "0.5", dead_stock: "1", penny: "10", size_pct: "50"});
+    // the cost buttons start off; a typed amount switches its button on, an untouched or default amount does not
+    expect(draftPatch(draft as never)).not.toHaveProperty("slip_on");
+    expect(draftPatch({...draft, slippage: "0.5"} as never, false, draft as never)).toMatchObject({slip: "0.5", slip_on: "1"});
+    expect(draftPatch(draft as never, false, {...draft, slippage: "0.5"} as never)).not.toHaveProperty("slip_on");
     expect(draftErrors(draft as never)).toEqual({});
     expect(Object.keys(draftErrors({...draft, sizeMode: "fixed", alloc: "2000000", brokerage: "6", sizePct: "0"} as never))).toEqual(["alloc", "brokerage"]);
   });

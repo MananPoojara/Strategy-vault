@@ -209,6 +209,8 @@ pub const IDS: &[&str] = &[
     "jbid_inside_day",
     // wave 4 (lane K62): a position's stop and target on one bar (intraday_ep6::stop_target)
     "rwtlc_adx_hivol_ct", "rwmts_bb_fade", "jcmtt_propulsion",
+    // Tharp 0.7 x ATR bracket (K2, R4 #1055)
+    "tharp_atr_breakout",
     // wave 5 (lane K63): Collins's TradeStation order engine (books::acbff engine_ep6)
     "acbff_3rd_fade", "acbff_contract", "acbff_cup_3day", "acbff_fade_rev",
     // Bierovic's path-ordered simulator (books::tbabc sim_ep6)
@@ -283,7 +285,7 @@ pub const WINDOW_ONLY: &[&str] = &["btp2_8day_hl_reversal_long", "btp2_8day_hl_r
     // wave 3 (lane K62)
     "dlost_simple_pb", "dlost_tko", "ltcoat_coat_tails", "scluisi_nr", "stad2_adxdiff", "stad5_stochob", "tsvega_stoch",
     // wave 5 (lane K63)
-    "acbff_3rd_fade", "lgtt30_tt30", "rcmm_55", "wwnc_tbp",
+    "acbff_3rd_fade", "lgtt30_tt30", "rcmm_55", "wwnc_tbp", "tharp_atr_breakout",
     "dbnotp_abc_index", "strmm_meander", "atm00_gold_digger", "jr_zulu",
     "cwin_single_window", "cwin_double_window", "cwin_first_window", "ss_three_day_unfilled_gap", "ss_holy_grail",
     "ss_hist_vol_crabel", "ats_8day_hl_reversal", "strtw_meander1_long", "strtw_meander1_short",

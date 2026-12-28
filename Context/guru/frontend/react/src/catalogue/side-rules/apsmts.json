@@ -1,13 +1,14 @@
 {
  "apsmts_pen": {
-  "source": "Appel & Hitschler, Stock Market Trading Systems, Ch.2 basic moving average system, PDF p.27 (printed 14) and PDF p.29 (printed 16)",
+  "source": "Appel & Hitschler, Stock Market Trading Systems, Ch.2 basic moving average system, PDF p.27 (printed 14) and PDF p.29 (printed 16), PDF p.32 (printed 19) for the average",
   "long": [
+   "F|\"penetrations of the 150-day exponential average\" [printed p.19, under \"The best of the moving averages to employ if you are using the basic moving average system\"]",
    "E|\"A buy signal for the NYSE Index was presumed to have taken place whenever the level of the index rose on a daily closing basis from below to above the moving average employed.\"",
    "X|\"A sell signal was presumed to have been rendered whenever the NYSE Index fell from above to below the moving average employed.\""
   ],
   "short": [
+   "F|\"penetrations of the 150-day exponential average\" [printed p.19, under \"The best of the moving averages to employ if you are using the basic moving average system\"]",
    "E|\"A sell signal was presumed to have been rendered whenever the NYSE Index fell from above to below the moving average employed.\"",
-   "E|\"sold short whenever a 2-day moving average was penetrated to the downside\"",
    "X|\"A buy signal for the NYSE Index was presumed to have taken place whenever the level of the index rose on a daily closing basis from below to above the moving average employed.\""
   ]
  }

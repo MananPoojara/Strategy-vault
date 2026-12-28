@@ -2,10 +2,30 @@
  "dmlut_daily": {
   "source": "Stocks & Commodities V15:3, Meyers, \"A New Utility Market System\" (log utility), printed p.105-106 (long) and p.105-106 (short)",
   "long": [
+   "F|\"Util = 100 (LOG(Dow Jones Utility Closing price)) daily\"",
+   "F|\"UtSpR = 100 (LOG(DJ Util/S&P500)) daily\"",
+   "F|\"= 2/(1 + 3)= 0.500 = 3 day exponential smoothing constant\"",
+   "F|\"UtSpRav = UtSpRav[1] + α(UtSpR - UtSpRav[1]) = exponential moving average of UtSpR\"",
+   "F|\"Utav = Ut[1] + α(Util - Utav[1]) exponential moving average of Util\"",
+   "F|\"UtDrB = Utav - Utav[Uplag] = Utility Direction for buy signals\"",
+   "F|\"UtRsB = UtSpRav - UtSpRav[Uplag] = Utility Relative Strength for buy signals\"",
+   "F|\"UtDrS = Utav - Utav[DnLag] = Utility Direction for sell signals\"",
+   "F|\"UtRsS = UtSpRav - UtSpRav[Dnlag] = Utility Relative Strength for sell signals\"",
+   "F|\"Brs=3, BrsOnly=3, Bcons=0, UpLag=65days, Srs=-6, SrsOnly=-24, Scons=52, DnLag=100\"",
    "E|\"Buy rules: If UtRsB is greater than or equal to the value Brs and UtDrB is positive for Bcons days in a row or UtRsB is greater than or equal to the value BrsOnly Then Buy SP on the close.\"",
    "X|\"Sell rules: If UtRsS is less than or equal to the value Srs and UtDrS is negative for Scons days in a row or UtRsS is less than or equal to the value SrsOnly Then Sell SP on the close.\""
   ],
   "short": [
+   "F|\"Util = 100 (LOG(Dow Jones Utility Closing price)) daily\"",
+   "F|\"UtSpR = 100 (LOG(DJ Util/S&P500)) daily\"",
+   "F|\"= 2/(1 + 3)= 0.500 = 3 day exponential smoothing constant\"",
+   "F|\"UtSpRav = UtSpRav[1] + α(UtSpR - UtSpRav[1]) = exponential moving average of UtSpR\"",
+   "F|\"Utav = Ut[1] + α(Util - Utav[1]) exponential moving average of Util\"",
+   "F|\"UtDrB = Utav - Utav[Uplag] = Utility Direction for buy signals\"",
+   "F|\"UtRsB = UtSpRav - UtSpRav[Uplag] = Utility Relative Strength for buy signals\"",
+   "F|\"UtDrS = Utav - Utav[DnLag] = Utility Direction for sell signals\"",
+   "F|\"UtRsS = UtSpRav - UtSpRav[Dnlag] = Utility Relative Strength for sell signals\"",
+   "F|\"Brs=3, BrsOnly=3, Bcons=0, UpLag=65days, Srs=-6, SrsOnly=-24, Scons=52, DnLag=100\"",
    "E|\"Sell rules: If UtRsS is less than or equal to the value Srs and UtDrS is negative for Scons days in a row or UtRsS is less than or equal to the value SrsOnly Then Sell SP on the close.\"",
    "X|\"Buy rules: If UtRsB is greater than or equal to the value Brs and UtDrB is positive for Bcons days in a row or UtRsB is greater than or equal to the value BrsOnly Then Buy SP on the close.\""
   ]

@@ -5,6 +5,8 @@
  * drawdown columns as formulas. The statistic columns follow the costs of the run: one Profit % column when no cost is
  * charged, else Gross %, Slippage %, Brokerage % and Net %. Every value comes from the run's own trades; nothing is estimated.
  */
+import {addLine} from "./backtest-layout";
+
 export interface SheetTrade {
   dir?: number; entry: string; exit: string; open: boolean; avg_px?: number; exit_px?: number; reason?: string;
   ret?: number; ret_full_precision?: number;
@@ -94,7 +96,7 @@ export function tradesheetSheet(input: SheetInput): TradesheetSheet {
   const ruleRows: [string, string[]][] = [
     ["Rules:", [input.strategy + (input.book ? ` (${input.book})` : "")]],
     ["Setup:", input.rules.setup],
-    ["Entry:", [...input.rules.entry, ...input.rules.scaleIn.map(s => "Scale-in: " + s)]],
+    ["Entry:", [...input.rules.entry, ...input.rules.scaleIn.map(addLine)]],
     ["Exit:", input.rules.exit],
     ["Filter:", [`${input.symbol}, ${input.period.from} to ${input.period.to}`,
       input.filters.penny > 0 ? `Penny stock price: a trade is skipped when the close of the bar before its entry (the entry bar for a close fill) is at or below ${input.currency}${input.filters.penny}; the rule is not re-run` : "",

@@ -62,7 +62,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
         let c = strike.map(|strike| Contract { expiry: f1, put, strike });
         let Some((c, px0)) = c.and_then(|c| w.quote(i, c).and_then(|q| q.fill_close()).map(|v| (c, v))) else { i += 1; continue };
         let (j, pnl, why, open, marks) = opt::follow(&mut w, x, c, -1.0, i, px0, to, &mut |_| None::<(Exit, String)>);
-        out.push(opt::Pos { dir: if put { 1.0 } else { -1.0 }, s0: s, entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: if put { 1.0 } else { -1.0 }, s0: s, entry_i: i, exit_i: j, traded: opt::traded(&[(px0, -1.0, &pnl)]), pnl, open,
             reason: format!("{why} · sold {} {} exp {} on {} at {px0:.2} · {}", c.strike, if put { "put" } else { "call" }, c.expiry, x.r[i].date, marks.text()) });
         i += 1;
     }

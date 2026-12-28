@@ -90,6 +90,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
         let (paid, got) = (buy(&c), sell(&pt));
         let (mut lc, mut lp, mut hedge, mut interest) = (mid(&c), mid(&pt), 0.0, 0.0);
         let (end, mut pnl, mut j, mut open) = (opt::last_day(x, e), vec![0.0], i, true);
+        let (mut held, mut hedged, mut legs_out) = (0.0f64, 0.0, 0.0); // hedge shares held and the value traded to keep them; the options' closing prices
         let mut why = String::from("open");
         for k in i + 1..=to {
             // hedge held from the previous close: short (call delta - put delta)
@@ -97,6 +98,8 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
             let (t, r) = ((fri - no(h)) as f64 / 365.0, rate(h).unwrap_or(0.0));
             let delta = if t > 0.0 { bs(false, x.c[h], c.strike, t, r, vc).1 - bs(true, x.c[h], pt.strike, t, r, vp).1 } else { 0.0 };
             hedge -= delta * (x.c[k] - x.c[h]);
+            hedged += (delta - held).abs() * x.c[h];
+            held = delta;
             interest += delta * ((r * (no(k) - no(h)) as f64 / 365.0).exp() - 1.0) * x.c[h];
             let (qc, qp) = (w.quote(k, cc), w.quote(k, cp));
             let (qc, qp) = (qc.filter(quoted), qp.filter(quoted));
@@ -112,12 +115,14 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
             };
             if let Some((cv, pv, text)) = done {
                 pnl.push((cv - paid) - (pv - got) + hedge + interest);
+                legs_out = cv + pv;
                 (open, why) = (false, text);
                 break;
             }
             pnl.push((lc - paid) - (lp - got) + hedge + interest);
+            legs_out = lc + lp;
         }
-        out.push(opt::Pos { dir: 1.0, s0, entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: 1.0, s0, entry_i: i, exit_i: j, pnl, open, traded: [paid + got, legs_out + hedged + held.abs() * x.c[j]],
             reason: format!("{why} · bought {} call at {paid:.2} (IV {:.1}%), sold {} put at {got:.2} (IV {:.1}%), exp {e}, on {} at {s0:.2} · hedge {hedge:+.2}, interest {interest:+.2}",
                 c.strike, vc * 100.0, pt.strike, vp * 100.0, x.r[i].date) });
         if open || j == i { break; }

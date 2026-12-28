@@ -99,9 +99,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
           NotTestable("Held: Kaufman's adaptive average is named without its fastest and slowest lengths, and how the bands are built from the averages of highs and lows is not stated. Checked against the two band lines printed in Fig. 1 (Nasdaq 100, January to July 2003): with the standard lengths 2 and 30 they are missed by 62 points on average. The upper band of the average of highs and the lower band of the average of lows matches them to about 3 points with much slower lengths, but several pairs fit about equally well and give different trade dates, so no rule can be chosen"), false,
           &["E|\"Go long and cover a short position on the next bar's open when price closes above the upper band of 38-bar, three-standard-deviation Bollinger Bands based on an 10-bar AMA of highs and lows.\""],
           "Not completed.", None),
-        d("atm04_other", "Other 2004 columns: intraday (Meyers, Carter, Kerr, Hartle %b), COT, put/call-VXO, earnings, chart patterns", "2004 issues", "Long/Short",
-          NeedsData("intraday bars, CFTC COT, CBOE put/call + VXO or earnings dates; chart-pattern columns are discretionary"), false,
-          &["E|e.g. Kaeppel Aug 2004: \"Buy when the PCVXO falls below 110.0 after previously rising to 110.0 or above. Sell when the PCVXO rises above 90.0 after previously falling to 90.0 or below.\""],
+        d("atm04_other", "Other 2004 columns: intraday (Meyers, Carter, Kerr, Hartle %b), COT, earnings, chart patterns", "2004 issues", "Long/Short",
+          NeedsData("intraday bars, CFTC COT or earnings dates; chart-pattern columns are discretionary"), false,
+          &["E|Kaeppel Aug 2004 (put/call and VXO) is coded as the card kdta_kaeppel: \"Buy when the PCVXO falls below 110.0 after previously rising to 110.0 or above. Sell when the PCVXO rises above 90.0 after previously falling to 90.0 or below.\""],
           "See README.", None),
     ]
 }
