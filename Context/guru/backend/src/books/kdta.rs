@@ -13,7 +13,7 @@ use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, 
 
 pub const BOOK: &str = "kdta";
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
+pub const REVIEWED: &[&str] = &["kdta_pcr_ratio", "kdta_kaeppel", "kdta_three_steps", "kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -197,7 +197,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "futures open interest; also needs a judged trading range",
            &["F|\"a 30% change in open interest is necessary before action is contemplated\" (p.431)"]),
     ]);
-    v.extend(R1038.iter().map(|c| d(c.0, c.1, c.4, c.2, Live, false, c.3, c.6, c.5)));
+    v.extend(R1038.iter().map(|c| d(c.0, c.1, c.4, c.2, Live, c.0 == "kdta_kaeppel", c.3, c.6, c.5)));
     v
 }
 
@@ -217,6 +217,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
         "kdta_decennial" | "kdta_thanksgiving" | "kdta_mon_fri" | "kdta_oj_june" => ("kdta_calendar", "K&D seasonal", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_yield_ratio" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_pcr_ratio" | "kdta_kaeppel" | "kdta_cot_bond" => ("kdta_sentiment2", "K&D sentiment", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_three_steps" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_climax" => ("kdta_climax", "K&D weekly climax", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_above30w" | "kdta_bullish_pct" | "kdta_90day" => ("kdta_stockgroup", "K&D stock-group breadth", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_ad_sma30" | "kdta_mcclellan" | "kdta_summation" | "kdta_zweig_reversal" | "kdta_ad21" | "kdta_pullback200" | "kdta_ndr_nhnl" | "kdta_hl_logic" =>
@@ -231,6 +233,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let base = id.trim_end_matches("_nse");
     Some(match base {
         "kdta_crabel_inside" => vec![],
+        "kdta_pcr_ratio" => vec![p("hi", "Extreme ratio that buys", 1.1, 1.02, 1.5, 0.02)],
+        "kdta_kaeppel" => vec![p("hi", "Sentiment index that buys", 1.1, 1.0, 1.5, 0.02), p("lo", "Sentiment index that sells", 0.9, 0.5, 1.0, 0.02)],
         "kdta_mcclellan" => vec![p("level", "Oscillator extreme (book 100 or 150)", 100.0, 50.0, 200.0, 10.0)],
         "kdta_ad21" => vec![p("ratio", "Advance / decline ratio (book 2 or 3)", 2.0, 1.5, 4.0, 0.5)],
         "kdta_hl_logic" => vec![p("smooth", "0 = raw index; 1 = 10-week average", 0.0, 0.0, 1.0, 1.0)],
@@ -316,6 +320,8 @@ pub fn stock_series(cat: &crate::baskets::Catalogue) -> Vec<(&'static str, BTree
     all.into_iter().filter(|(_, m)| !m.is_empty()).collect()
 }
 
+const KDTA_COT: &[&str] = &["COT_020601.NonCommLong", "COT_020601.NonCommShort"];
+const KDTA_DISC: &[&str] = &["BOU_DISCOUNT"];
 const BR: &str = "Ch 8 · Measuring market strength";
 const KDTA_HL: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS", "NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.Unchanged"];
 const R1038: &[Card] = &[
@@ -368,6 +374,18 @@ const R1038: &[Card] = &[
     ("kdta_90day", "90% downside day, then a 90% upside day or two 80% days", "Long", &[KDTA_90], BR,
         "[2 unstated] no time limit between the two days; held to the next 90% downside day. Volume and points are from the S&P 500 stocks held (delisted price files missing in part, split-adjusted points), not the whole NYSE.",
         &["F|a 90% day has both volume and points on one side at 90% or more of the total (p.164)", "E|after a 90% downside day buy a 90% upside day, or two upside days of 80% back to back (p.165)", "X|the next 90% downside day"]),
+    ("kdta_pcr_ratio", "Equity put/call volume: 10-day average against 126-day (Tower)", "Long", &["CBOE_EQ_PCR"], "Ch 7 · Sentiment",
+        "[3 unstated] extreme = ratio of 1.10 or more; out when it is back to 1.00 or less; long side only. CBOE equity ratio from October 2003.",
+        &["F|10-day average of the put/call volume ratio / its 126-day average (p.115)", "E|contrary: buy a high ratio (p.115)", "X|the ratio back at its average"]),
+    ("kdta_kaeppel", "Kaeppel option sentiment: put/call and volatility index", "Long", &["CBOE_EQ_PCR"], "Ch 7 · Sentiment",
+        "[3 unstated] buy at 1.10 or more, out at 0.90 or less, long side only. The VIX stands in for the VXO, which is not held.",
+        &["F|average of (10-day / 65-day average) of the equity put/call ratio and of the volatility index (p.118)", "E|buy when the index is high", "X|when it is low"]),
+    ("kdta_cot_bond", "Treasury bond: long while large speculators are net long", "Long", KDTA_COT, "Ch 7 · Sentiment",
+        "COT report used from its release date. Printed: +13.8% a year while net long, -3.3% otherwise (August 1992 - December 2004).",
+        &["E|long while large speculators are net long (p.140)", "X|out when they are not"]),
+    ("kdta_three_steps", "Three steps and a stumble / two tumbles and a jump (discount rate)", "Long", KDTA_DISC, "Ch 10 · Flow of funds",
+        "Discount rate only; the margin and reserve requirements the book also names are not held. Exit = the opposite signal.",
+        &["E|buy after two falls of the rate in a row (p.201, Fosback)", "X|out after three rises in a row (p.201, Gould)"]),
 ];
 
 fn close_trade(x: &Ctx, dir: f64, e: usize, i: usize, open: bool, why: &str) -> Trade {
@@ -415,6 +433,15 @@ fn states(n: usize, mut f: impl FnMut(usize, i8) -> i8) -> Vec<i8> {
 
 /// Standing target of the breadth cards over `past` history rows plus the bars (R4 #926 / #933).
 fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Vec<i8>)> {
+    if id == "kdta_kaeppel" {
+        let pcr = x.series("CBOE_EQ_PCR")?;
+        let idx = super::own_rows(&[pcr, &x.vix.close], f64::NAN, |c| {
+            let rel = |v: &[f64]| avg(v, 10).into_iter().zip(avg(v, 65)).map(|(a, b)| a / b).collect::<Vec<_>>();
+            rel(&c[0]).into_iter().zip(rel(&c[1])).map(|(a, b)| (a + b) / 2.0).collect()
+        });
+        let (hi, lo) = (g("hi"), g("lo"));
+        return Some((0, states(x.c.len(), |i, s| if idx[i] >= hi { 1 } else if idx[i] <= lo { 0 } else { s })));
+    }
     if id == "kdta_climax" {
         let w = Weeks::new(x);
         let mut tgt = vec![0i8; x.c.len()];
@@ -443,7 +470,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             s => s,
         })));
     }
-    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], _ => NYSE_AD };
+    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], "kdta_pcr_ratio" => &["CBOE_EQ_PCR"], "kdta_cot_bond" => KDTA_COT, "kdta_three_steps" => KDTA_DISC, _ => NYSE_AD };
     let (past, mut v) = super::history(x, series)?;
     let total = past + x.c.len();
     // R4 #933: the rule runs over the series' own rows; a blank day keeps the state. The A/D line card also needs the price rows.
@@ -515,6 +542,18 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
                 if d == -1.0 { armed = true; 0 }
                 else if armed && (d == 1.0 || (d >= 0.8 && v[0][k - 1] >= 0.8)) { armed = false; 1 }
                 else { s }
+            })
+        }
+        "kdta_pcr_ratio" => {
+            let (short, long, hi) = (avg(&v[0], 10), avg(&v[0], 126), g("hi"));
+            states(n, |k, s| { let r = short[k] / long[k]; if r >= hi { 1 } else if r <= 1.0 { 0 } else { s } })
+        }
+        "kdta_cot_bond" => (0..n).map(|k| (v[0][k] > v[1][k]) as i8).collect(),
+        "kdta_three_steps" => {
+            let (mut up, mut down) = (0, 0);
+            states(n, |k, s| {
+                if v[0][k] > v[0][k - 1] { up += 1; down = 0; } else if v[0][k] < v[0][k - 1] { down += 1; up = 0; } else { return s; }
+                if up >= 3 { 0 } else if down >= 2 { 1 } else { s }
             })
         }
         _ => return None,
