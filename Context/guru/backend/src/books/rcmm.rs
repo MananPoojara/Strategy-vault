@@ -131,12 +131,13 @@ impl Pos {
         self.out.push(None);
     }
     /// Open beyond the shared stop = every held unit out at the open; open beyond unit prices = those units at the open.
-    fn open_gap(&mut self, c: &Cfg, i: usize, o: f64) {
+    /// `late`: the price an add due at this open really fills at (R4 #988 (a)).
+    fn open_gap(&mut self, c: &Cfg, i: usize, o: f64, late: &dyn Fn() -> f64) {
         if self.dir * (o - self.stop) <= 0.0 {
             for x in self.out.iter_mut().filter(|x| x.is_none()) { *x = Some((i, o, self.why)); }
             return;
         }
-        while self.adding && self.legs.len() < c.units && self.dir * (o - self.price(self.legs.len(), c.add)) >= 0.0 { self.fill(c, i, o); }
+        while self.adding && self.legs.len() < c.units && self.dir * (o - self.price(self.legs.len(), c.add)) >= 0.0 { let px = late(); self.fill(c, i, px); }
     }
     /// Walk the rest of bar i's path from `start` on segment s: units fill at their matrix price on favourable legs,
     /// stops (1/2 ATR entry stop for units filled today, the shared stop otherwise) fill at their level on adverse legs.
@@ -229,7 +230,7 @@ struct Bar6 { cur: Option<Pos>, may_enter: bool }
 fn day_conv(x: &Ctx, c: &Cfg, i: usize, av: f64, up: f64, dn: f64, b: &mut Bar6) {
     let pts = ts_path(x, i);
     if let Some(p) = b.cur.as_mut() {
-        p.open_gap(c, i, pts[0]);
+        p.open_gap(c, i, pts[0], &|| crate::intraday::open_entry(x, i, pts[0]).0);
         p.walk(c, i, &pts, 0, pts[0]);
         return;
     }
@@ -237,7 +238,7 @@ fn day_conv(x: &Ctx, c: &Cfg, i: usize, av: f64, up: f64, dn: f64, b: &mut Bar6)
     let Some((dir, fill, s)) = path_entry(&pts, up, dn) else { return };
     let mut p = Pos { dir, a: av, x0: if dir > 0.0 { up } else { dn }, legs: vec![], out: vec![], stop: f64::NAN, why: "", adding: true };
     p.fill(c, i, crate::intraday::open_entry(x, i, fill).0); // R4 #988 (a)
-    p.open_gap(c, i, pts[0]);
+    p.open_gap(c, i, pts[0], &|| crate::intraday::open_entry(x, i, pts[0]).0);
     p.walk(c, i, &pts, s, fill);
     b.cur = Some(p);
 }
@@ -253,13 +254,13 @@ fn day_walk(x: &Ctx, c: &Cfg, i: usize, av: f64, up: f64, dn: f64, b: &mut Bar6,
     if segs.is_empty() {
         if let Some(p) = b.cur.as_mut() {
             let (n, live) = (p.legs.len(), p.live());
-            p.open_gap(c, i, o);
+            p.open_gap(c, i, o, &|| crate::intraday::open_entry(x, i, o).0);
             if p.legs.len() != n || p.live() != live { ev.push(Ev { k: 30, px: o, up: true }); }
         } else if b.may_enter && (o >= up || o <= dn) {
             let dir = if o >= up { 1.0 } else { -1.0 };
             let mut p = new(dir);
-            p.fill(c, i, o);
-            p.open_gap(c, i, o);
+            p.fill(c, i, crate::intraday::open_entry(x, i, o).0);
+            p.open_gap(c, i, o, &|| crate::intraday::open_entry(x, i, o).0);
             ev.push(Ev { k: if dir > 0.0 { 0 } else { 1 }, px: o, up: dir > 0.0 });
             b.cur = Some(p);
         }

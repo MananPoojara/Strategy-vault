@@ -147,7 +147,8 @@ fn daytrade_minutes(x: &Ctx, from: usize, to: usize, n: usize, stop_pts: f64) ->
         let lv = c[i - 1] + tr;
         let Some(b) = crate::intraday_w2b::day(x, i) else { continue };
         let stop = |_: usize, _: f64| (stop_pts > 0.0).then(|| Level { up: false, px: lv - stop_pts });
-        let Some((_, px, st, at, xat)) = stop_entry_day_at(&b, 0, &[Level { up: true, px: lv }], &stop) else { continue };
+        let (bars, el) = crate::intraday::gapped_entry(x, i, &b, 1.0, lv); // R4 #988 (a); the stop stays at the system level
+        let Some((_, px, st, at, xat)) = stop_entry_day_at(bars, 0, &[Level { up: true, px: el }], &stop) else { continue };
         let t = match st {
             Some(xp) => trade(i, px, i, xp, "stop", "stop"),
             None => trade(i, px, i, c[i], "exit on the close", "stop"),

@@ -687,8 +687,9 @@ fn run_gated(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, ok: &[bool])
                 // on the real 1-minute path (meander_walk); the book's spreadsheet order (the stop assumed first) otherwise
                 let (lv_in, lv_out) = if long { (vlo, vhi) } else { (vhi, vlo) };
                 // R4 #988 (a): an entry order already through at the open fills at the late price
-                let gapped = if long { o < vlo } else { o > vhi };
-                let oe = if gapped { crate::intraday::open_entry(x, i, o).0 } else { o };
+                let late = crate::intraday::late_through(x, i, -d, lv_in);
+                let gapped = late.is_some() || if long { o < vlo } else { o > vhi };
+                let oe = late.map_or(o, |l| l.0);
                 let walk = |z: &mut Mw, g: &[crate::intraday_ep6::Seg]| meander_walk(oe, cl, d, lv_in, lv_out, risk, z, g);
                 let mut z = Mw::default();
                 let day = crate::intraday_ep6::resolve_conv(x, i, ep6, &mut z, |_| {},

@@ -528,7 +528,7 @@ fn manage(b: &Bars, i: usize, pos: &mut Option<Pos>, m: Mgmt, to: usize) -> Opti
 
 /// One position at a time over bars [from, to]. `sig(i)` = setups seen on bar i's close: Close orders fill now,
 /// the others are next-bar orders (tried in the order given). Returns trades + the stop level that closed each (if any).
-fn sim(b: &Bars, sig: &dyn Fn(usize) -> Vec<Setup>, m: Mgmt, from: usize, to: usize) -> Vec<(Trade, Option<f64>)> { sim_ep6(b, sig, m, from, to, None) }
+fn sim(b: &Bars, sig: &dyn Fn(usize) -> Vec<Setup>, m: Mgmt, from: usize, to: usize) -> Vec<(Trade, Option<f64>)> { sim_ep6(b, sig, m, from, to, None, None) }
 
 /// EP6 (#243, lane K63): the entry day of a next-bar stop entry whose protective stop works the same day, walked along a
 /// price path (`segs` empty = the open: an open at or through the trigger fills there): the trigger fills where the path
@@ -561,14 +561,14 @@ fn entry_walk(o: f64, d: f64, t: f64, stop: f64, s: &mut Ed, segs: &[Seg]) -> Ve
 
 /// `sim` with EP6 (`ep6` = the daily bars, resolver on): an entry day on which the stop entry and the same-day protective
 /// stop are order-dependent is walked on the real 1-minute path (entry_walk); the daily rule otherwise.
-fn sim_ep6(b: &Bars, sig: &dyn Fn(usize) -> Vec<Setup>, m: Mgmt, from: usize, to: usize, ep6: Option<&Ctx>) -> Vec<(Trade, Option<f64>)> {
+fn sim_ep6(b: &Bars, sig: &dyn Fn(usize) -> Vec<Setup>, m: Mgmt, from: usize, to: usize, ep6: Option<&Ctx>, late: Option<&Ctx>) -> Vec<(Trade, Option<f64>)> {
     let mut out = Vec::new();
     let mut pend: Vec<Setup> = Vec::new();
     let mut pos: Option<Pos> = None;
     for i in from..=to {
         if pos.is_none() {
             if let Some((s, (px, de))) = pend.iter().find_map(|s| fill(b, i, s).map(|f| (s, f))) {
-                let px = match ep6 { Some(x) if b.wk.is_none() => crate::intraday::open_entry(x, i, px).0, _ => px }; // R4 #988 (a)
+                let px = match late { Some(x) => crate::intraday::open_entry(x, i, px).0, None => px }; // R4 #988 (a)
                 let mut p = open_pos(b, i, px, de, s);
                 let mut keep = true;
                 if let (Some(x), Ord::NextStop(t)) = (ep6, s.ord) {
@@ -581,7 +581,7 @@ fn sim_ep6(b: &Bars, sig: &dyn Fn(usize) -> Vec<Setup>, m: Mgmt, from: usize, to
                         p.od = day;
                         if matches!(day, crate::intraday_ep6::Day::Minutes | crate::intraday_ep6::Day::Ambiguous) {
                             match e.fill {
-                                Some(f) => { p.px = f; p.risk = (f - st).abs(); p.entry_stop = Some(e.stop); }
+                                Some(f) => { let f = match late { Some(x) if d * (o - t) >= 0.0 => crate::intraday::open_entry(x, de, f).0, _ => f }; p.px = f; p.risk = (f - st).abs(); p.entry_stop = Some(e.stop); }
                                 None => keep = false, // the minutes never reach the trigger: no entry that day
                             }
                         }
@@ -714,7 +714,7 @@ fn run_inner(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
             Some(f) if f < tw => f,
             _ => return Some(vec![]),
         };
-        return Some(sim_ep6(&b, &sig, mgmt("max_hold_weeks"), fw, tw, crate::intraday_ep6::on(id, p).then_some(x)).into_iter().map(|(t, _)| t).collect());
+        return Some(sim_ep6(&b, &sig, mgmt("max_hold_weeks"), fw, tw, crate::intraday_ep6::on(id, p).then_some(x), None).into_iter().map(|(t, _)| t).collect());
     }
 
     let (up, dn, adx) = trend_of(x.r);
@@ -738,7 +738,7 @@ fn run_inner(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
             let prev = |i: usize| i > 0 && ((lt_ma(h[i - 1], ma[i - 1]) && lt_ma(h[i], ma[i]) && (!tb || up[i - 1]))
                 || (gt_ma(l[i - 1], ma[i - 1]) && gt_ma(l[i], ma[i]) && (!tb || dn[i - 1])));
             let sig = |i: usize| keep(i, single_setups(&b, &up, &dn, i, tick, gap, !dbl || prev(i)));
-            sim_ep6(&b, &sig, mgmt("max_hold_days"), from, to, crate::intraday_ep6::on(id, p).then_some(x)) // EP6 (#243, lane K63)
+            sim_ep6(&b, &sig, mgmt("max_hold_days"), from, to, crate::intraday_ep6::on(id, p).then_some(x), Some(x)) // EP6 (#243, lane K63)
         }
         "cwin_first_window" => {
             let (tick, gap, amin) = (g("entry_tick"), g("gap_stop") >= 0.5, g("adx_min"));
@@ -757,7 +757,7 @@ fn run_inner(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
                 }
             }
             let sig = |i: usize| keep(i, single_setups(&b, &up, &dn, i, tick, gap, first[i]));
-            sim_ep6(&b, &sig, mgmt("max_hold_days"), from, to, crate::intraday_ep6::on(id, p).then_some(x)) // EP6 (#243, lane K63)
+            sim_ep6(&b, &sig, mgmt("max_hold_days"), from, to, crate::intraday_ep6::on(id, p).then_some(x), Some(x)) // EP6 (#243, lane K63)
         }
         "cwin_aggressive_window" => {
             let (k, next) = (g("close_pct"), g("entry_mode") >= 0.5);

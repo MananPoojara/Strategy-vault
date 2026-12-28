@@ -204,7 +204,7 @@ fn day_conv(x: &Ctx, k: usize, s: &mut Ps, ords: &[Order]) {
             px.map(|px| (*od, px))
         }).collect();
         let Some((od, e)) = fills.iter().find(|f| f.1 == o[k]).or(fills.first()).copied() else { return };
-        enter(s, &od, e);
+        enter(s, &od, crate::intraday::open_entry(x, k, e).0); // R4 #988 (a)
         if s.phase != 1 { return; }
     } else {
         let left = if s.half { 0.5 } else { 1.0 };
