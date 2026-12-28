@@ -89,7 +89,7 @@ impl Book {
 
 /// Stop / target fill on bar t: gap through first (at the open), then stop before target (conservative).
 fn level_fill(x: &Ctx, t: usize, dir: f64, stop: Option<f64>, tgt: Option<f64>) -> Option<(f64, &'static str)> {
-    let (o, h, l) = (x.o[t], x.h[t], x.l[t]);
+    let (o, h, l) = crate::intraday::entry_bar(x, t);
     let s_hit = |s: f64| if dir > 0.0 { l <= s } else { h >= s };
     let t_hit = |g: f64| if dir > 0.0 { h >= g } else { l <= g };
     let s_gap = |s: f64| if dir > 0.0 { o <= s } else { o >= s };
@@ -119,8 +119,8 @@ fn sim_ep6(x: &Ctx, from: usize, to: usize, ent: &dyn Fn(usize) -> i8, cx: &dyn 
             let d = e as f64;
             match b.pos {
                 Some(p) if p.dir == d => {}
-                Some(_) => { b.exit(t, x.o[t], "opposite signal (reverse at open)", s); b.enter(d, t, x.o[t]); }
-                None => b.enter(d, t, x.o[t]),
+                Some(_) => { b.exit(t, x.o[t], "opposite signal (reverse at open)", s); b.enter(d, t, crate::intraday::open_entry(x, t, x.o[t]).0); }
+                None => b.enter(d, t, crate::intraday::open_entry(x, t, x.o[t]).0),
             }
         }
         if let Some(p) = b.pos {

@@ -178,7 +178,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if !flat || pos.is_some() || t < from || df * (fill - (cc + df * lim * r)) > 0. || (d > 0 && side == 2) || (d < 0 && side == 1) { continue; }
             let fav_first = if d > 0 { hf } else { !hf };
             let tgt = match style { 0 => cc + df * 0.75 * r, 1 => cc + df * r, _ => f64::NAN };
-            let new = |fill: f64, gap: bool| Pos { d: df, ei: t, ep: fill, kind: if gap { "open" } else { "stop" }, c: cc, r, stop: cc - df * tick, tgt, nxt: 0.5 };
+            let new = |fill: f64, gap: bool| { let fill = crate::intraday::open_entry(x, t, fill).0; Pos { d: df, ei: t, ep: fill, kind: if gap { "open" } else { "stop" }, c: cc, r, stop: cc - df * tick, tgt, nxt: 0.5 } };
             let conv = |z: &mut B6| {
                 if !gap && !fav_first && df * ((if d > 0 { l[t] } else { h[t] }) - cc) < 0. { z.cancel = true; return; } // C broken before the entry: C moves
                 let mut ps = new(fill, gap);

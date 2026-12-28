@@ -204,12 +204,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // 1) entry
                 if pos.is_none() {
                     if let Some((px, mmd, sig)) = pend.take() {
-                        let hit = if short { crate::intraday::px_le(l[t], px) } else { crate::intraday::px_ge(h[t], px) };
-                        if hit {
-                            let fill = if short { o[t].min(px) } else { o[t].max(px) };
+                        let (eo, eh, el) = crate::intraday::entry_bar(x, t); // R4 #1096
+                        let hit = if short { crate::intraday::px_le(el, px) } else { crate::intraday::px_ge(eh, px) };
+                        let fill = if hit { let f = crate::intraday::open_entry(x, t, if short { eo.min(px) } else { eo.max(px) }).0; // R4 #988 (a)
+                            crate::intraday::stop_fill(x, t, dir, px, f) } else { None }; // R4 #1096 (A)
+                        if let Some(fill) = fill {
                             let mm = fill - dir * mmd;
                             pos = Some(Pos { t: new_trade(dir, t, fill, sig), entry: fill, ei: t, mm, trail: None, target: None, od: crate::intraday_ep6::Day::Plain });
-                            if same_bar && (if short { crate::intraday::px_ge(h[t], mm) } else { crate::intraday::px_le(l[t], mm) }) {
+                            if same_bar && (if short { crate::intraday::px_ge(eh, mm) } else { crate::intraday::px_le(el, mm) }) {
                                 let q = pos.take().unwrap();
                                 out.push(close_t(q.t, t, mm, "money management stop (entry day)"));
                             }
@@ -342,20 +344,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // 2) entry when flat (a reversal closed the old side at this stop above). If both stops of an outside bar
                 //    could fill, the one nearer the open is taken (the open decides when it is already through one).
                 if pos.is_none() {
-                    let mut hits: Vec<&(f64, f64, f64, usize)> = pe.iter().filter(|e| if e.0 > 0. { crate::intraday::px_ge(h[t], e.1) } else { crate::intraday::px_le(l[t], e.1) }).collect();
-                    hits.sort_by(|a, b| (a.1 - o[t]).abs().partial_cmp(&(b.1 - o[t]).abs()).unwrap());
+                    let (eo, eh, el) = crate::intraday::entry_bar(x, t); // R4 #1096
+                    let mut hits: Vec<&(f64, f64, f64, usize)> = pe.iter().filter(|e| if e.0 > 0. { crate::intraday::px_ge(eh, e.1) } else { crate::intraday::px_le(el, e.1) }).collect();
+                    hits.sort_by(|a, b| (a.1 - eo).abs().partial_cmp(&(b.1 - eo).abs()).unwrap());
                     let rev_hit = rev_at.and_then(|(rp, day)| pe.iter().find(|e| if e.0 > 0. { crate::intraday::px_ge(h[t], e.1) } else { crate::intraday::px_le(l[t], e.1) }).map(|e| (e, rp, day)));
                     if let Some((&(d, _, mmd, sig), rp, day)) = rev_hit {
                         // the reversing stop filled on the minutes: the new position opens at that fill, with its mark
                         let mm = rp - d * mmd;
                         pos = Some(Pos { t: new_trade(d, t, rp, sig), entry: rp, ei: t, mm, trail: None, target: None, od: day });
                         if d > 0. { set_l = None } else { set_s = None }
-                    } else if let Some(&&(d, px, mmd, sig)) = hits.first() {
-                        let fill = if d > 0. { o[t].max(px) } else { o[t].min(px) };
+                    } else if let Some((d, mmd, sig, fill)) = hits.iter().find_map(|&&(d, px, mmd, sig)| {
+                        let f = crate::intraday::open_entry(x, t, if d > 0. { eo.max(px) } else { eo.min(px) }).0; // R4 #988 (a)
+                        crate::intraday::stop_fill(x, t, d, px, f).map(|f| (d, mmd, sig, f)) // R4 #1096 (A)
+                    }) {
                         let mm = fill - d * mmd;
                         pos = Some(Pos { t: new_trade(d, t, fill, sig), entry: fill, ei: t, mm, trail: None, target: None, od: crate::intraday_ep6::Day::Plain });
                         if d > 0. { set_l = None } else { set_s = None }
-                        if same_bar && (if d > 0. { crate::intraday::px_le(l[t], mm) } else { crate::intraday::px_ge(h[t], mm) }) {
+                        if same_bar && (if d > 0. { crate::intraday::px_le(el, mm) } else { crate::intraday::px_ge(eh, mm) }) {
                             out.push(close_t(pos.take().unwrap().t, t, mm, "money management stop (entry day)"));
                         }
                     }

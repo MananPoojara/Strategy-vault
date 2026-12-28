@@ -213,7 +213,7 @@ fn run_rsic(x: &Ctx, from: usize, to: usize, n: usize, hi: f64, tf: f64, on: boo
     };
     for i in 1..=to {
         if let Some((d, stop, sig)) = pend.take() {
-            let e = x.o[i];
+            let e = crate::intraday::open_entry(x, i, x.o[i]).0; // R4 #988 (a)
             if cur.is_none() && i >= from && (e - stop) * d > 0. {
                 let t = Trade { dir: d, legs: vec![Leg { i, px: e, w: 1. }], exit_i: i, exit_px: e, reason: String::new(), entry_kind: "open", signal_i: sig, open: false, exits: vec![] };
                 cur = Some(P { t, stop, e, risk: (e - stop) * d, done: false, ob: false, ex: vec![], od: Day::Plain });
@@ -227,7 +227,7 @@ fn run_rsic(x: &Ctx, from: usize, to: usize, n: usize, hi: f64, tf: f64, on: boo
             if gapped { p.ex.push((i, x.o[i], 0.5)); p.done = true; } // R4 #910 (3): break-even holds from this fill
             let (s, tgt) = (if p.done { p.e } else { p.stop }, if p.done { f64::NAN } else { first });
             let at_entry = p.done;
-            let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
+            let (o, h, l) = crate::intraday::entry_bar(x, i);
             let conv = || -> Option<(f64, &'static str)> {
                 let why = if at_entry { "breakeven stop after the first target" } else { "stop: swing" };
                 if (d > 0. && o <= s) || (d < 0. && o >= s) { return Some((o, why)); }
