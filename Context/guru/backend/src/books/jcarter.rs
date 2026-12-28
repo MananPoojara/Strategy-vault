@@ -355,14 +355,19 @@ fn pivot_day(m: &[crate::intraday::Bar1], daily: &[f64; 7], higher: &[f64], pc: 
         // the first move to the pivot is over once price has come there, traded or not
         if fade.map_or(false, |(d, b, _)| touches(z, d, b)) { fade = None; }
         // the first retracement is gone once price has come back to the order unfilled (position open, or out of hours)
-        if ord.map_or(false, |(d, b, _)| z.m >= start && touches(z, d, b)) { ord = None; }
+        if ord.map_or(false, |(d, b, _)| touches(z, d, b)) { ord = None; }
         // rule 3: through a level and a quarter of the way to the next one
         let mut new: Vec<(f64, f64, usize)> = vec![];
         for k in 0..n {
             if let Some(j) = next_level(&lv, k, 1.) { if under[k] && z.h >= lv[k] + (lv[j] - lv[k]) / 4. { under[k] = false; new.push((1., lv[k] + OFF, k)); } }
             if let Some(j) = next_level(&lv, k, -1.) { if over[k] && z.l <= lv[k] - (lv[k] - lv[j]) / 4. { over[k] = false; new.push((-1., lv[k] - OFF, k)); } }
         }
-        for k in 0..n { if z.l < lv[k] { under[k] = true; } if z.h > lv[k] { over[k] = true; } }
+        // a level used by this bar re-arms from its close only: the same bar's other extreme is not a new penetration
+        for k in 0..n {
+            let used = |d: f64| new.iter().any(|q| q.0 == d && q.2 == k);
+            if (if used(1.) { z.c } else { z.l }) < lv[k] { under[k] = true; }
+            if (if used(-1.) { z.c } else { z.h }) > lv[k] { over[k] = true; }
+        }
         // close levels: the one nearest to price
         if let Some(q) = new.into_iter().min_by(|a, b| (a.1 - z.c).abs().total_cmp(&(b.1 - z.c).abs())) { ord = Some(q); }
         prev = z.c;
