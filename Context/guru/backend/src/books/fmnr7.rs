@@ -7,6 +7,12 @@ pub const BOOK: &str = "fmnr7";
 const ID: &str = "fmnr7_coil";
 pub const TWO_B: &str = "fmnr7_2b";
 pub const NR72: &str = "fmnr7_nr72";
+pub const FOLLOW: &str = "fmnr7_followthrough";
+pub const MACD_PB: &str = "fmnr7_macd_pullback";
+
+const NOTE_FOLLOW: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.64, 195-196): a trending stock that prints a wide range bar, moves to a new high or low and ends the day near it is bought (sold short) at the close and closed quickly the next morning. Choices: (1) near the high or low = the close within the outer quarter of the bar's range (option `near`); (2) wide range = at least 1.5 times the average range of the 20 bars before (option `wide`); (3) trending at a new extreme = the bar's high (low) passes that of the 20 bars before (option `n`); (4) on daily bars the quick exit is the next open. The book warns (p.196) that this carries greater risk than intraday or longer position trades: use it in runaway markets and avoid it the rest of the time; that judgement is not coded. Printed only as an estimate (p.195): 80-90% continuation bias. Daily bars of an index, ETF or stock; no costs.";
+
+const NOTE_MACD_PB: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.77): on stocks at new highs, enter long when price pulls back but the MACD histogram slope begins to rise; conservative traders wait for the histogram to cross zero from below; use the descending histogram slope to exit. Choices: (1) a pull back from new highs = a highest close of 20 bars stands within the last 20 bars (option `n`) and the close is below it; (2) the slope begins to rise = the histogram rises after a bar on which it did not; it descends when it is lower than on the bar before; (3) the aggressive version is the default, the conservative zero cross is the option `zero` (it needs the recent high but not a close still below it); (4) a stop under the lowest low since that high. MACD 12/26/9, exponential. Long only, as printed. Entry and slope exit at the close. Not coded: trendline entries and the book's judgement of the chart. No result is compared.";
 
 const NOTE_NR72: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.242): after a second NR7 in a row, buy as price rises above the 5-day congestion range, with the stop below the first NR7 bar. Choices: (1) the short side mirrors the long one; (2) the orders are live on the next bar only; (3) the exit is the trailing stop of the Coiled Spring card (the previous bar's low or high once held a bar). 'Just beyond' is one tick of 0.01 (option `tk`). The triangle around the printed example and its profit targets are not coded. Daily bars of an index, ETF or stock; one position at a time; no costs. No result is compared.";
 
@@ -38,10 +44,28 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy immediately or as soon as price rises above the 5-day congestion range\" (p.242)",
             "X|\"Place a stop loss below the first NR7 range\" (p.242); then a trailing stop (p.241)",
         ],
-        notes: NOTE_NR72, claim: None }]
+        notes: NOTE_NR72, claim: None },
+    StrategyDef { id: FOLLOW, name: "Follow-through overnight: wide-range bar closing at a new extreme, held to the next open", group: "Overnight follow-through", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"One popular strategy takes a closing position in a trending stock that prints a wide range bar and ends the day near its high or low\" (pdf p.64)",
+            "X|\"a quick exit in the pre-morning action or early in the first hour\" (p.64)",
+            "F|\"Use it in runaway markets, but avoid it the rest of the time\" (p.196): a warning, not coded",
+        ],
+        notes: NOTE_FOLLOW, claim: None },
+    StrategyDef { id: MACD_PB, name: "MACD histogram pullback: buy a pullback from new highs as the histogram turns up, out when it turns down", group: "MACD histogram", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"Aggressive participants can enter long positions when price pulls back but the MACD slope begins to rise\" (pdf p.77)",
+            "E|\"Conservative traders can wait until the indicator crosses the zero signal line from below to above\" (p.77, option)",
+            "X|\"Use the descending histogram slope to exit positions\" (p.77)",
+        ],
+        notes: NOTE_MACD_PB, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == NR72 { return Some((NR72, "Farley NR7-2", "second NR7 in a row, range breakout")); }
+    if id == FOLLOW { return Some((FOLLOW, "Farley overnight follow-through", "wide-range close at a new extreme, out next open")); }
+    if id == MACD_PB { return Some((MACD_PB, "Farley MACD histogram pullback", "histogram turns up in a pullback from new highs")); }
     if id == TWO_B { return Some((TWO_B, "Farley 2B reversal", "failed break of a swing level")); }
     (id == ID).then_some(("fmnr7", "Farley Coiled Spring", "bilateral NR7 breakout with trailing stop"))
 }
@@ -49,6 +73,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == TWO_B { return Some(vec![
         ParamDef { key: "n", label: "Bars on each side of a prior high or low, and the bars allowed for the close back inside", def: 5., min: 2., max: 20., step: 1. },
         ParamDef { key: "filter", label: "0 = none; 1 = RSI 14 rolled over from 70/30; 2 = 2B finger (shadow through the Bollinger band, body inside)", def: 0., min: 0., max: 2., step: 1. }]); }
+    if id == FOLLOW { return Some(vec![
+        ParamDef { key: "near", label: "Close within this share of the bar's range from its high (low)", def: 0.25, min: 0.05, max: 0.5, step: 0.05 },
+        ParamDef { key: "wide", label: "Range at least this many times the average of the 20 bars before", def: 1.5, min: 1., max: 3., step: 0.1 },
+        ParamDef { key: "n", label: "Bars whose high (low) the bar must pass", def: 20., min: 5., max: 250., step: 1. }]); }
+    if id == MACD_PB { return Some(vec![
+        ParamDef { key: "n", label: "Bars of the highest close, and the bars it stays recent", def: 20., min: 5., max: 100., step: 1. },
+        ParamDef { key: "zero", label: "1 = wait for the histogram to cross zero from below (conservative)", def: 0., min: 0., max: 1., step: 1. }]); }
     if id != ID && id != NR72 { return None; }
     Some(vec![ParamDef { key: "tk", label: "Entry and stop offset beyond the NR7 extremes, price units (one tick, 0.01)", def: 0.01, min: 0., max: 0.1, step: 0.01 }])
 }
@@ -122,7 +153,50 @@ fn two_b(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+fn follow(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let near = p.get("near").copied().unwrap_or(0.25).clamp(0.05, 0.5);
+    let wide = p.get("wide").copied().unwrap_or(1.5);
+    let n = p.get("n").copied().unwrap_or(20.).clamp(5., 250.) as usize;
+    let mut out = Vec::new();
+    for i in from.max(n.max(20))..=to {
+        let rg = x.h[i] - x.l[i];
+        let avg = (i - 20..i).map(|k| x.h[k] - x.l[k]).sum::<f64>() / 20.;
+        if !(rg > 0. && rg >= wide * avg) { continue; }
+        let up = x.h[i] > x.h[i - n..i].iter().fold(f64::MIN, |a, &b| a.max(b)) && x.h[i] - x.c[i] <= near * rg;
+        let dn = x.l[i] < x.l[i - n..i].iter().fold(f64::MAX, |a, &b| a.min(b)) && x.c[i] - x.l[i] <= near * rg;
+        if up == dn { continue; }
+        let dir = if up { 1. } else { -1. };
+        out.push(if i < to { day_trade(dir, i, x.c[i], i + 1, x.o[i + 1], "next open", "close", false) } else { day_trade(dir, i, x.c[i], i, x.c[i], "open", "close", true) });
+    }
+    out
+}
+
+fn macd_pullback(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let n = p.get("n").copied().unwrap_or(20.).clamp(5., 100.) as usize;
+    let zero = p.get("zero").copied().unwrap_or(0.) == 1.;
+    let hist = super::elcim::macd_hist(&x.c, 12, 26, 9);
+    let mut out = Vec::new();
+    let mut high: Option<usize> = None; // the latest bar that closed at an n-bar high
+    let mut pos: Option<(usize, f64)> = None; // entry bar, stop
+    for i in 0..=to {
+        if i + 1 >= n && x.c[i - (n - 1)..i].iter().all(|&v| x.c[i] > v) { high = Some(i); }
+        if let Some((e, stop)) = pos {
+            if x.l[i] < stop { out.push(day_trade(1., e, x.c[e], i, x.o[i].min(stop), "stop under the pullback low", "close", false)); pos = None; continue; }
+            if hist[i] < hist[i - 1] { out.push(day_trade(1., e, x.c[e], i, x.c[i], "histogram turns down", "close", false)); pos = None; continue; }
+        }
+        // 35 bars: the slow average and the signal line have settled
+        if pos.is_some() || i < from.max(35) || i >= to { continue; }
+        let Some(k) = high.filter(|&k| i > k && i - k <= n) else { continue };
+        let turn = if zero { hist[i - 1] <= 0. && hist[i] > 0. } else { x.c[i] < x.c[k] && hist[i] > hist[i - 1] && hist[i - 1] <= hist[i - 2] };
+        if turn { pos = Some((i, x.l[k + 1..=i].iter().fold(f64::MAX, |a, &b| a.min(b)))); }
+    }
+    if let Some((e, _)) = pos { out.push(day_trade(1., e, x.c[e], to, x.c[to], "open", "close", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == FOLLOW { return (from < to && to < x.r.len()).then(|| follow(x, from, to, p)); }
+    if id == MACD_PB { return (from < to && to < x.r.len()).then(|| macd_pullback(x, from, to, p)); }
     if id == TWO_B { return (from < to && to < x.r.len()).then(|| two_b(x, from, to, p)); }
     if (id != ID && id != NR72) || from >= to || to >= x.r.len() { return None; }
     let tk = p.get("tk").copied().unwrap_or(0.01);
@@ -187,6 +261,23 @@ mod tests {
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(NR72, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1, 1., 8, 108.01));
+    }
+    /// Invented bars: 20 quiet bars of range 2, then a range-6 bar to a new high closing near it; the next open is 108.
+    #[test]
+    fn a_wide_close_at_a_new_high_is_held_to_the_next_open() {
+        let mut b = vec![(100., 101., 99., 100.); 20];
+        b.extend([(100., 106., 100., 105.5), (108., 109., 107., 107.)]);
+        let rows: Vec<crate::Row> = b.iter().enumerate().map(|(i, &(o, h, l, c))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(FOLLOW, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].px, t[0].exit_px, t[0].open), (1, 1., 105.5, 108., false));
+    }
+    #[test]
+    fn macd_pullback_trades_are_long_and_exit_after_entry() {
+        let rows = super::super::sctraub::tests::bars(1500);
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(MACD_PB, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert!(t.iter().all(|t| t.dir == 1. && t.exit_i >= t.legs[0].i && (t.open || t.exit_i > t.legs[0].i)));
     }
     #[test]
     fn fmnr7_runs() {
