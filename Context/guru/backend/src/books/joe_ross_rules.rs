@@ -825,7 +825,7 @@ fn bb123(x: &Ctx, from: usize, to: usize, d: f64, avg_break: bool, trend_bars: u
     out
 }
 
-/// The rhythm cycle low as known at bar k (p.106-107): count as many bars again from point 3, then, from the first bar after
+/// The rhythm cycle low as known once bar k has closed (p.106-107): count as many bars again from point 3, then, from the first bar after
 /// that count and after its top, the next low before a bar with a higher low and a higher high.
 fn cycle_low(h: &[f64], l: &[f64], one: usize, three: usize, k: usize) -> Option<usize> {
     let end = three + (three - one + 1); // last bar of the second count
@@ -1248,8 +1248,8 @@ mod tests {
         (h[11], l[11]) = (19.0, 11.0); // a dip inside the second count, turned up by bar 12
         (h[15], l[15], h[16], l[16]) = (19.0, 13.0, 18.0, 12.0);
         (h[17], l[17]) = (21.0, 14.0);
-        assert_eq!(cycle_low(&h, &l, 1, 7, 17), None); // not confirmed before bar 17 has closed
-        assert_eq!(cycle_low(&h, &l, 1, 7, 18), Some(16)); // 16 - 1 = 15 steps
+        assert_eq!(cycle_low(&h, &l, 1, 7, 16), None); // bar 17, which confirms it, has not closed
+        assert_eq!(cycle_low(&h, &l, 1, 7, 17), Some(16)); // 16 - 1 = 15 steps
     }
 
     #[test]
