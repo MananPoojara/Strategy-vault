@@ -27,7 +27,7 @@ pub const CAMEL: &str = "jr_camel";
 /// Every id here is reviewed and admitted (index, ETF and stock, US and India, declared application).
 pub const REVIEWED: &[&str] = &[
     "jr_zulu", "jr_ambush", "jr_ledge_tbtb", "jr_sne_l", "jr_sne_s", "jr_sne_vol_l", "jr_sne_vol_s", "jr_bb2_l", "jr_bb2_s",
-    "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_camelback",
+    "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 /// All of them read the open (gap tests, stops filled at a gapped open, day-4 open exit).
@@ -44,11 +44,13 @@ const STD_X: &str = "X|[Not from the book] the book gives no complete exit (cost
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![
-        def!("jr_camelback", "Camelback: break of the local low's high above the 40-bar high average (mirror below), trailed stop", "Trend following · Camelback", "Long/Short", CAMEL,
+        // Held, not REVIEWED: the same rule as K4's jr_camel_std_l/_s, which stays (lead, 29 Dec).
+        StrategyDef { status: Status::NotTestable("Held: same rule as the Camelback long/short cards (jr_camel_std), which replace it."),
+            ..def!("jr_camelback", "Camelback: break of the local low's high above the 40-bar high average (mirror below), trailed stop", "Trend following · Camelback", "Long/Short", CAMEL,
             &["F|SMA(40) of highs and SMA(40) of lows form the channel; the whole bar lies above it (long) or below it (short); EMA(15) of closes moves in the trade direction (Aktien-Trading IV, ch.23, pp.152-153).",
               "E|Buy one tick above the high of the bar that made the local low (short: one tick below the low of the local-high bar); no entry when the open gaps past the level (p.153).",
               "X|A trailing stop moved under the low of each following bar (above the high for a short), the example of p.154."],
-            "[Declared adaptation + 4 counted unstated choices (R4 #1056); UNVERIFIED, chart examples only] Source: Joe Ross, Aktien-Trading Vol. IV, ch.23 (catalogue row D001042), PDF pp.152-156. Choices: (1) local low = a bar with a higher low on both sides, so it is known one bar later (mirror for a local high); (2) flat average = the EMA(15) is not rising (falling) from the bar before last to the last bar; (3) the exit is the trailed stop of p.154, not the three thirds of p.156 (cover costs, short objective, runner), which state no levels; (4) the order works until a newer local low, a bar back inside the channel, or a gap past it; none is placed when the confirming bar already traded through the level. The entry bar carries no stop: the first trailing stop is that bar's low (high), active from the next bar. Replaces the held source references jr_camelback_l / jr_camelback_s; same family. One unit, no costs."),
+            "[Declared adaptation + 4 counted unstated choices (R4 #1056); UNVERIFIED, chart examples only] Source: Joe Ross, Aktien-Trading Vol. IV, ch.23 (catalogue row D001042), PDF pp.152-156. Choices: (1) local low = a bar with a higher low on both sides, so it is known one bar later (mirror for a local high); (2) flat average = the EMA(15) is not rising (falling) from the bar before last to the last bar; (3) the exit is the trailed stop of p.154, not the three thirds of p.156 (cover costs, short objective, runner), which state no levels; (4) the order works until a newer local low, a bar back inside the channel, or a gap past it; none is placed when the confirming bar already traded through the level. The entry bar carries no stop: the first trailing stop is that bar's low (high), active from the next bar. Replaces the held source references jr_camelback_l / jr_camelback_s; same family. One unit, no costs.") },
         def!("jr_zulu", "ZULU gap reversal", "Course package · Zulu Trading Method (soybeans)", "Long/Short", ZULU,
             &["E|\"Buy one tick above the low of the last trading day using a Stop Order, but only when the market opens with a gap down (this is when the market opens below the low of the last trading day)\" (Zulu Method p.11)",
               "E|\"Sell one tick below the high of the last trading day using a Stop Order, but only when the market opens with a gap up\" (p.11)",
@@ -810,8 +812,8 @@ mod tests {
     #[test]
     fn catalogue_ids_are_reviewed_live_and_have_params() {
         let cat = catalogue();
-        assert_eq!(cat.len(), REVIEWED.len());
-        for d in &cat {
+        assert_eq!(cat.iter().filter(|d| d.id != "jr_camelback").count(), REVIEWED.len());
+        for d in cat.iter().filter(|d| d.id != "jr_camelback") {
             assert!(reviewed(d.id) && d.status == Status::Live && d.book.starts_with("jr_") && d.claim.is_none(), "{}", d.id);
             assert!(params(d.id).is_some() && family_of(d.id).is_some(), "{}", d.id);
         }
