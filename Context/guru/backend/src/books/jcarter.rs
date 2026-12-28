@@ -7,7 +7,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jcmtt";
-pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion", "jcmtt_rtm", "jcmtt_pivots", "jcmtt_gaps", "jcmtt_trin", "jcmtt_vix", "jcmtt_squeeze5", "jcmtt_scalper", "jcmtt_bricks", "jcmtt_weekly"];
+pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion", "jcmtt_rtm", "jcmtt_pivots", "jcmtt_gaps", "jcmtt_trin", "jcmtt_vix", "jcmtt_squeeze5", "jcmtt_scalper", "jcmtt_bricks", "jcmtt_weekly", "jcmtt_sixpoint"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const SQUEEZE_NOTE: &str = "[Declared readings, not from the book] TradeStation defaults as the book says (p.248): Bollinger Bands = 20-bar simple average +/- 2 population standard deviations of the close; Keltner Channels = 20-bar simple average of the close +/- 1.5 x the 20-bar simple average of the true range (first bar: high - low); 'Bollinger Bands inside the Keltner Channels' = upper band below the upper channel and lower band above the lower channel (a black dot); the signal = the first bar that is not inside after at least one inside bar (the first gray dot; one black dot is enough, p.253). Momentum index = close - close 12 bars ago (TradeStation Momentum, 12 periods, p.251). Daily bars: the signal is known at the close, the market order fills at the next open; long if momentum > 0, short if < 0, none at exactly 0 (the 'below zero yet ascending' exception, p.250, contradicts the zero-line rule of p.248/252 and is the option asc = 1). Exit at the next open after the first lower momentum high (long: momentum below the previous bar's; short: above, p.253-254). Protective stop: the book's per-market points/dollars (p.250) do not carry across instruments; its own fallback 'place the 14-period average true range (ATR) on your chart, double the current value, and use that as your stop' (p.249) is the default: entry -/+ 2 x ATR(14, simple) at the signal bar, resting from the bar after entry, filled at the level or at a gapped open; stop_atr = 0 = no stop. Stops are not trailed (p.251). One position at a time; flat at the window start. [Unstated choices, honest count 9 (R4 #400/#408)] (1) Bollinger Bands use the population standard deviation; (2) Keltner Channels use the simple average of the true range; (3) 'inside' = upper band below the upper channel and lower band above the lower channel; (4) the signal bar is the first bar not inside after at least one inside bar (one black dot is enough); (5) momentum = close minus the close 12 bars ago; (6) fill at the next open, no trade at zero momentum; (7) exit at the open after the first lower momentum high; (8) the stop = 2 x simple ATR(14) at the signal bar; (9) one position at a time, flat at the window start.";
@@ -23,6 +23,7 @@ const SQUEEZE5_NOTE: &str = "[Declared readings, not from the book] SPY 1-minute
 const SCALPER_NOTE: &str = "[Declared readings, not from the book] SPY 1-minute bars made into 15-minute bars (option: 60), the chart running on from one day to the next. Signal at the close of the third higher (lower) close in a row; only a reversal of the last signal counts (p.303). p.301 also says his indicator ignores three lower closes that stay above the signal bar's low; the trading rules on p.302 do not repeat it, and held to the first bar of the last signal it leaves 27 trades in 25 years of 15-minute bars (the level goes stale), so it is not coded. No stop on intraday bars (p.302). 15-minute trades are closed at the day's last price; 60-minute trades are held until the reverse signal. Choices (2): (1) regular session only, where the book uses a 24-hour chart; (2) out at 16:00 instead of 16:10. The daily-chart version is the Carter workbook card cbotsc_price_scalper. Unverified.";
 const BRICKS_NOTE: &str = "[Declared readings, not from the book] SPY 1-minute bars. Bricks are a three-line break of 5-minute closes: a new brick in the same direction for a close past the last brick, the other colour for a close past all of the last three. While the bricks are down a buy stop rests at the top of the third brick back and is moved with each new brick (p.322); sales reversed. Stop 20 SPY cents, half off at +15 cents, the rest out when price breaks the third brick back the other way or at that stop; no trailing (p.322 item 6; 10 YM points = 10 SPY cents, a change of unit). In a minute that reaches both stop and target the stop is taken. Choices (4): (1) the three-line-break drawing; (2) regular session only, where the book uses a 24-hour chart; (3) flat at the close; (4) one entry for each run of one colour. p.321 step 5 prints a second exit (10-point stop, half at +10, a quarter at +20, stop moved), not coded. No result figure in the book. Unverified.";
 const WEEKLY_NOTE: &str = "[Declared readings, not from the book] Weekly bars from the daily closes. Long at a weekly close above the 10-week simple average while that average is above the 34-week exponential average (p.402); short sales reversed. Entry at that week's last close. Choice (1): out at a weekly close beyond the 34-week average; the book prints no exit, only that leaving at the first close through one average was too tight and that the pair is the more lenient way (p.401). The monthly squeeze that picks the market (p.400) is not applied. Unverified.";
+const SIX_NOTE: &str = "[Declared readings, not from the book] SPY 1-minute bars; 6 ES points = 60 SPY cents (a change of unit). When price has run 60 cents from a turning point with no retracement, a limit order takes the other side there. Choices (4): (1) a meaningful retracement is 20 cents (2 points) back from the run's extreme; (2) stop and exit are one trailing stop 20 cents from the best price since entry, the 2-point trail p.452 prints for another trade; no target is printed; (3) regular session only; (4) flat at the close. One trade for each run. Worst case inside a minute (the stop can follow the fill). No result figure. Unverified.";
 const TRIN_NOTE: &str = "[Declared readings, not from the book] NYSE TRIN daily close (extra_data/us, 1965-03-01 to 2020-02-10; a day without a value gives no signal). The book gives the two levels and a next-day expectation, which it uses to choose the side of the next day's set-ups (p.129). Choices (2): (1) it is traded by itself, in at the signal close; (2) out at the next close. The book's 80% is not reproduced: on the S&P 500 (Norgate $SPX, 1965-2020) the next close moved the expected way after 50.2% of 470 readings above 2.0 and 44.1% of 1,373 below 0.60 (up to 2005: 46.5% and 43.5%). Unverified.";
 
 const PIVOT_NOTE: &str = "[Declared readings, not from the book] Book (p.184-195), SPY 1-minute bars with the printed stock settings: limit orders 5 cents in front of a level; the levels are the daily, weekly and monthly floor pivots and the daily midpoints; after price goes through a level and a quarter of the way to the next, bid (or offer) the first retracement to it; always fade the first move to the central daily pivot (p.188); half off in front of the next level, stop then just beyond the entry level, the rest in front of the level after; levels at most 10 cents apart count as one; stop 20 cents under $10 plus 10 cents per further $10 (the book's $75 example says 80 cents, its own steps give 90); gap play first, else from 9:45; fade the daily R3 and S3; no new trade from 15:30; out 15:58; done after two losers in a row. Choices (4): (1) the ES 5-minute volume condition (25,000 contracts) is not applied: every day is handled as a trending day; (2) points are turned into SPY cents (1 ES point = 10 cents: the playable gap; 40 YM points = 40 cents); (3) the first move to the pivot is counted from 9:30, so one that happens before 9:45 is over; (4) the 40-point midpoint test is made for each pair of daily levels. Levels come from the regular session's high, low and close. Worst case inside a minute (stop before target, no target on the entry minute). The choppy-day version needs YM/ES minutes. No printed result.";
@@ -76,6 +77,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"If the trin closes above 2.0, the market has an 80 percent chance of rallying the next day. If the trin closes below 0.60, the market has an 80 percent chance of selling off the next day.\" (p.129)",
               "X|The claim is about the next day only: out at the next day's close"],
             TRIN_NOTE) },
+        live("jcmtt_sixpoint", "Six points with no retracement: take the other side (the pain of the late traders)", "Mastering the Trade · Ch.23 (p.452-453)",
+            &["E|\"When I see a 6-point move without a retracement\" ... \"I step in and take the opposite side of this move\" (p.452-453)",
+              "X|no exit is printed; here a 2-point trailing stop and the close (declared)"],
+            SIX_NOTE),
         live("jcmtt_weekly", "Weekly trend entry: 10-week average above the 34-week, weekly close above the 10: buy; out below the 34", "Mastering the Trade · Ch.19 (p.401-402)",
             &["E|\"I want to enter my long trades when the 10 is above the 34, and the price closes above the 10 on a weekly basis.\" (p.402; sales reversed)",
               "X|no exit is printed; here a weekly close beyond the 34-week exponential average (declared)"],
@@ -130,6 +135,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jcmtt_scalper" => ("jcmtt_scalper", "Carter, scalper alert intraday", "SPY 15- or 60-minute, three closes, stop and reverse"),
         "jcmtt_bricks" => ("jcmtt_bricks", "Carter, bricks", "SPY 5-minute three-line break, 20-cent stop, half off at +15 cents"),
         "jcmtt_weekly" => ("jcmtt_weekly", "Carter, weekly trend entry", "10-week SMA and 34-week EMA, weekly closes"),
+        "jcmtt_sixpoint" => ("jcmtt_sixpoint", "Carter, fade a 6-point run", "SPY 60-cent run, 20-cent trailing stop"),
         "jcmtt_rtm" => ("jcmtt_rtm", "Carter, reversion to the mean", "13-EMA, bands 1.5 x ATR(14), target 1 ATR"),
         _ if mine(id) => ("jcarter_nt", "Carter (held)", "-"),
         _ => return None,
@@ -166,6 +172,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_weekly" => vec![p("fast", "Weeks in the simple average", 10., 5., 30., 1.), p("slow", "Weeks in the exponential average", 34., 20., 60., 1.),
             p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
+        "jcmtt_sixpoint" => vec![p("run", "Run without retracement, in SPY dollars", 0.60, 0.20, 3., 0.10), p("retrace", "Retracement that ends a run, in SPY dollars", 0.20, 0.05, 1., 0.05),
+            p("trail", "Trailing stop, in SPY dollars", 0.20, 0.05, 2., 0.05), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_trin" => vec![p("hi", "Long when TRIN closes above", 2., 1., 4., 0.1), p("lo", "Short when TRIN closes below", 0.6, 0.3, 1., 0.05),
             p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_pivots" => vec![p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
@@ -658,6 +666,49 @@ fn weekly_trend(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec
     out
 }
 
+/// p.452-453: one session of fades: (side, entry, exit, reason).
+fn six_day(m: &[crate::intraday::Bar1], run: f64, retrace: f64, trail: f64, side: f64) -> Vec<(f64, f64, f64, &'static str)> {
+    let mut out = vec![];
+    let Some(first) = m.first() else { return out };
+    // the current run: direction, where it started, its extreme, whether it has been faded
+    let (mut dir, mut start, mut ext, mut done) = (1., first.o, first.o, false);
+    let mut pos: Option<(f64, f64, f64)> = None; // side, entry, best price
+    for z in m {
+        let worst = |d: f64| if d > 0. { z.l } else { z.h };
+        let best = |d: f64| if d > 0. { z.h } else { z.l };
+        if let Some((d, e, b)) = pos.take() {
+            let st = b - d * trail;
+            if d * (worst(d) - st) <= 1e-9 { out.push((d, e, if d * (z.o - st) <= 0. { z.o } else { st }, "trailing stop")); }
+            else { pos = Some((d, e, if d * (best(d) - b) > 0. { best(d) } else { b })); }
+        }
+        let lv = start + dir * run;
+        let retraced_at_open = dir * (ext - z.o) >= retrace - 1e-9;
+        if pos.is_none() && !done && !retraced_at_open && dir * (best(dir) - lv) >= -1e-9 && (side == 0. || side == -dir) {
+            let (d, e) = (-dir, if dir * (z.o - lv) > 0. { z.o } else { lv });
+            done = true;
+            if d * (worst(d) - (e - d * trail)) <= 1e-9 { out.push((d, e, e - d * trail, "trailing stop")); }
+            else { pos = Some((d, e, e)); }
+        }
+        if dir * (best(dir) - ext) > 0. { ext = best(dir); }
+        else if dir * (ext - worst(dir)) >= retrace - 1e-9 { (start, ext, dir, done) = (ext, worst(dir), -dir, false); }
+    }
+    if let (Some((d, e, _)), Some(z)) = (pos, m.last()) { out.push((d, e, z.c, "close")); }
+    out
+}
+
+fn six(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let mut out = vec![];
+    if x.minutes.is_none() { return out; }
+    for i in from..=to {
+        let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
+        let ms: Vec<crate::intraday::Bar1> = m.iter().copied().filter(|z| (570..960).contains(&z.m)).collect();
+        for (d, e, px, why) in six_day(&ms, g("run"), g("retrace"), g("trail"), g("side")) {
+            out.push(crate::intraday::day_trade(d, i, e, i, px, why, "limit", false));
+        }
+    }
+    out
+}
+
 /// Floor pivots of the last completed week or month before bar `i`, from the daily bars (p.186-187).
 fn higher_pivots(x: &Ctx, i: usize, key: &dyn Fn(&str) -> i64) -> Option<[f64; 7]> {
     let now = key(&x.r[i].date);
@@ -843,6 +894,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "jcmtt_scalper" => scalper(x, from, to, &g),
         "jcmtt_bricks" => bricks(x, from, to, &g),
         "jcmtt_weekly" => weekly_trend(x, from, to, &g),
+        "jcmtt_sixpoint" => six(x, from, to, &g),
         "jcmtt_trin" => trin(x, from, to, &g),
         "jcmtt_vix" => vix_band(x, from, to, &g),
         _ => propulsion(x, from, to, &g),
@@ -904,6 +956,16 @@ mod pivot_tests {
         let t = weekly_trend(&x, 0, 49, &|k| match k { "fast" => 10., "slow" => 34., _ => 1. });
         assert_eq!((t.len(), t[0].legs[0].i), (1, 33));
         assert!(t[0].exit_i > 39 && !t[0].open);
+    }
+
+    #[test]
+    fn six_point_run_is_faded_and_trailed() {
+        let b = |m, o, h, l, c| crate::intraday::Bar1 { m, o, h, l, c };
+        let day = [b(570, 100., 100.3, 100., 100.3), b(571, 100.3, 100.7, 100.3, 100.65), b(572, 100.6, 100.6, 100.3, 100.35), b(573, 100.35, 100.55, 100.3, 100.5)];
+        let t = six_day(&day, 0.6, 0.2, 0.2, 0.);
+        // short at 100.60; the next minute's low 100.30 moves the stop to 100.50, hit in the minute after
+        assert_eq!(t.len(), 1);
+        assert!((t[0].1 - 100.6).abs() < 1e-9 && (t[0].2 - 100.5).abs() < 1e-9 && t[0].0 == -1.);
     }
 
     #[test]
