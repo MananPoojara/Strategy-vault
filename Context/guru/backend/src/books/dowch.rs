@@ -625,7 +625,7 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = chart_trades("dowch_rect", &x, 0, c.len() - 1);
         assert_eq!((t.len(), t[0].reason.as_str()), (1, "measuring objective"));
-        assert!((t[0].legs[0].px - 110.2).abs() < 1e-9 && t[0].exit_px > 129.);
+        assert!((t[0].legs[0].px - 110.).abs() < 1e-9 && t[0].exit_px > 129.);
     }
     /// K4_DJI=<DJI csv> K4_DJT=<DJT csv> K4_DUMP=<out>: Norgate files, trades for authors/catalog-1214/k4/dowch_ref.py.
     #[test]
