@@ -171,12 +171,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"Ratio = 1 - Rate of Inflation / Yield\", \"IYO = R - R-bar\", Yield = 3-month Treasury bill, R-bar = 20-day average of the ratio (5th ed., PDF p.97)",
             "E|\"If (R < 0.2 or IYO < 0) and Yield(t) > Yield(t-3mo) then rates will rise\"; \"If (R > 0.3 or IYO > 0.5) and Yield(t) < Yield(t-3mo) then rates will fall\" (5th ed., PDF p.97)",
             "X|The opposite forecast (our choice): short the bond future when rates will rise, long when they will fall."],
-          "[Declared readings] The page forecasts the direction of yields and prints no trade: we trade the T-bond future against it. Inflation is the 12-month change of CPI-U from its release date; 3 months = 63 bars. Orders at the close.") },
+          "[Declared readings] The page forecasts the direction of yields and prints no trade: we trade the T-bond future against it. Inflation is the 12-month change of CPI-U from its release date; the bill yield is the print of the bar before; 3 months = 63 bars. Orders at the close.") },
         StrategyDef { needs_series: &["DTB3", "BOU_UMCSENT"], ..d("kftsm5_rates_sentiment", "Kaufman / Ruggiero T-bond from Michigan consumer sentiment", "Both", false, &[
             "E|\"If CS(m) > CS(m-12) and CS(m) > CS(m-11) and Yield(t) > Yield(t-4mo) then rates will rise\" (5th ed., PDF p.97)",
             "E|\"If CS(m) < CS(m-12) and CS(m) < CS(m-11) and Yield(t) < Yield(t-4mo) then rates will fall\" (5th ed., PDF p.97)",
             "X|The opposite forecast (our choice): short the bond future when rates will rise, long when they will fall."],
-          "[Declared readings] The page forecasts the direction of yields and prints no trade: we trade the T-bond future against it. Read at each month end from the sentiment value then published; 4 months = the month end 4 months before. Yield = 3-month Treasury bill.") },
+          "[Declared readings] The page forecasts the direction of yields and prints no trade: we trade the T-bond future against it. Read at each month end from the sentiment value then published; 4 months = the month end 4 months before. Yield = 3-month Treasury bill, the print of the bar before.") },
         d("kftsm5_meyers", "Kaufman / Meyers adaptive intraday breakout", "Both", false, &[
             "F|\"HR = H(t) - L(t-n)\", \"LR = L(t) - H(t-n)\", each divided by n^a and by ATR(n); HRmax = highest(NHR, n), LRmax = highest(NLR, n) (5th ed., PDF p.816)",
             "E|\"Buy when HRmax > threshold high and LRmax < threshold low\"; \"Sell when LRmax > threshold low and HRmax < threshold high\" (5th ed., PDF p.817)",
@@ -658,8 +658,20 @@ fn rates_trade(x: &Ctx, from: usize, to: usize, rise: impl Fn(usize) -> Option<b
     pos.done(to, x.c[to])
 }
 
+/// The bill print of the bar before (a print is published the next day, R4 #372); a missing day keeps the last print.
+fn lagged(v: &[f64]) -> Vec<f64> {
+    let mut last = f64::NAN;
+    let mut out = vec![];
+    for &a in v {
+        out.push(last);
+        if a.is_finite() { last = a; }
+    }
+    out
+}
+
 fn rates_inflation(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let (Some(bill), Some(cpi)) = (x.series("DTB3"), x.series("CPIAUCNS_yoy_release")) else { return vec![] };
+    let bill = lagged(bill);
     let r: Vec<f64> = (0..x.c.len()).map(|t| if bill[t] > 0.0 { 1.0 - cpi[t] / bill[t] } else { f64::NAN }).collect();
     rates_trade(x, from, to, |t| {
         if t < 63 { return None; }
@@ -672,6 +684,7 @@ fn rates_inflation(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 
 fn rates_sentiment(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let (Some(bill), Some(cs)) = (x.series("DTB3"), x.series("BOU_UMCSENT")) else { return vec![] };
+    let bill = lagged(bill);
     // last bar of every month, known from the next bar's date
     let ends: Vec<usize> = (0..x.r.len() - 1).filter(|&t| x.r[t].date[..7] != x.r[t + 1].date[..7]).collect();
     rates_trade(x, from, to, |t| {
