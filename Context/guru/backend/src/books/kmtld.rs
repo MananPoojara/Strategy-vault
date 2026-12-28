@@ -12,6 +12,12 @@ const ID: &str = "kmtldpp_sevenweek";
 // not "kmtld_": kmoneil.rs claims that prefix for its held entries
 const BASE: &str = "kmtldpp_base_breakout";
 
+const MDM: &str = "kmtldpp_mdm";
+/// Series: 1 while the market card (on SPY, default settings) stands on a buy signal.
+pub const MDM_BUY: &str = "KMTLD_MDM_BUY";
+
+const NOTE_MDM: &str = "[3 counted unstated choices (R4 #1059); UNVERIFIED] Built from the PRINTED parts of Dr. K's Market Direction Model (pp.248-256, 276). It is NOT the authors' full model, which they do not disclose, and their +33.1 % a year is not reproduced (p.244, p.253). Distribution day: volume above the day before and either a fall of 0.1 % or more, or a change under +0.1 % with the close in the lowest 25 % of the range. Five within 20 sessions = sell-signal standby; a later trade under the standby day's low is the sell signal (short, or cash with long_only = 1); a trade over the standby day's high first cancels the standby, and over it after the sale ends the short. Buy: a follow-through day, day 4 or later of a rally attempt, up 1.5 % or more (the level the authors give for early 2010; it has been 1 to 2.1 %) on volume above the day before. A buy is cancelled under the buy day's low (after a gap up: the lower of that and the close before); after 5 sessions with a new high since the buy, under the buy day's close. The first distribution day after a buy starts no standby unless it trades under the buy day's low. Choices: (1) a new low, from which a rally attempt starts, is the lowest low of 20 sessions (the attempt starts that day if it closes mid-range or higher, else at the first up close after it); (2) the attempt is dropped when the close falls 6 % from its highest close (the printed 'correction of 6 % or more'); (3) a follow-through day is bought at the next open (no fill is printed; option fill = 1: at the close, not tradable). Not applied: the third-day follow-through ('very rare'), the authors' judgement on base quality, and their discretionary override. Distribution is counted on the chosen symbol (the authors use the NASDAQ Composite). No costs.";
+
 const NOTE_BASE: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed: the base count starts with the first down week (p.97); a base is at least 6 weeks long, read on the weekly chart (pp.97-98; 5 weeks is allowed for a second-stage base, but the stage is not judged here, so 6 for all); 4 to 5 down weeks on the left side (p.309); a new-high breakout wants volume 50 percent above average or more (pp.154-155); a 7 to 8 percent automatic stop (p.25), 8 percent on p.298. Read as: the base high is the high of a week that no later week has passed, the base runs from the first week after it that closes below the week before, the left side runs from there to the week of the lowest low, and the breakout is the first daily close above that high. Choices: (1) a base may be at most 35 percent deep (option `depth`); (2) average volume = the 50 sessions before (option `avg`); (3) no fill is printed for this rule, so the signal at the close is bought at the next open (option fill = 1: at the close, not tradable); (4) the exit above the stop is the authors' Seven-Week Rule as read by the card kmtldpp_sevenweek (10-day line after 35 sessions above it, else 50-day; a violation is a later trade below the low of the first close under the line). Chart judgement (tight closes, quiet volume, market direction) is not applied. Long only, one position per stock.";
 
 const NOTE: &str = "[Counted unstated choices, 4 (R4 #339/#373/#400)] (1) The pocket pivot is judged at the close (the intraday volume is not known when it happens) and bought at the next open; an up day = close above the previous close, a down-volume day = close below the previous close, 'prior 10 days' = the 10 sessions before the signal day (the choppy-volume 11-15 day variant is not used). \
@@ -28,16 +34,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"after the first day the price closed below the 10-day moving average, the stock must move below the intraday low of that first day to meet the definition of a moving average 'violation'\" (printed p.174)"],
         notes: NOTE, claim: None },
     StrategyDef { id: BASE, name: "Weekly base breakout: 6 weeks or more, 4 down weeks on the left, volume 50 % above average, 8 % stop", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
-        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[MDM_BUY], book: BOOK,
         rules: &[
             "F|\"it is only on the first week down that we begin counting weeks in a base\" (p.97)",
             "F|\"make sure I was buying a stock that has built a proper base of at least six weeks in length\" (p.98)",
             "F|\"You need to see four to five down weeks on the left side\" (p.309)",
             "E|\"when you would normally want to see volume come in at 50 percent above average or more\" (p.154)",
             "X|\"a 7 to 8 percent automatic stop-loss policy on all stock purchases\" (p.25)"],
-        notes: NOTE_BASE, claim: None }]
+        notes: NOTE_BASE, claim: None },
+    StrategyDef { id: MDM, name: "Market direction from the printed parts: follow-through day buys, 5 distribution days in 20 sessions sell", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"the NASDAQ Composite or S&P 500 indexes must be up at least 1.5 percent on increased volume from the prior day, often on the fourth through seventh days of a rally attempt off the bottom\" (p.253)",
+            "E|\"Once a number of distribution days are reached within a brief period, usually five in a rolling 20-day period, the model goes to 'sell signal standby.' Once the low of the sell signal standby day is exceeded to the downside, the model issues a sell signal\" (p.254)",
+            "X|\"Sell signals are neutralized during the trading day once the high of the sell signal standby day is exceeded on the upside\" (p.254)"],
+        notes: NOTE_MDM, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == BASE { return Some(("kmtld_base", "O'Neil disciple base breakout", "weekly base, volume breakout")); }
+    if id == MDM { return Some(("kmtld_mdm", "O'Neil disciple market direction", "follow-through buys, distribution-day sells")); }
     (id == ID).then_some(("kmtld", "Trade Like an O'Neil Disciple", "pocket pivot, Seven-Week Rule")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let opt = |key, label| ParamDef { key, label, def: 0., min: 0., max: 1., step: 1. };
@@ -56,7 +70,18 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         opt("hold6", "1 = only the stop for the first six weeks (p.298)"),
         opt("third", "1 = only the third breakout after two that failed (p.304-306); failed = a close back under its base high before a 20 % rise"),
         opt("wedge", "1 = no breakout after three rising weeks on less than average volume (p.309; 10-week average, not stated)"),
+        opt("ftd", "1 = only while the market card on SPY stands on a buy signal (pp.70-78; US stocks)"),
         opt("target", "1 = sell at the previous base-to-base rise repeated, unless reached within 5 weeks (p.310-311)"),
+        crate::connors::fill_param()]); }
+    if id == MDM { return Some(vec![
+        ParamDef { key: "thr", label: "Follow-through day: least rise, percent (printed 1.5 for 2010; 1 to 2.1 before)", def: 1.5, min: 1., max: 2.1, step: 0.1 },
+        ParamDef { key: "churn", label: "Churning day: close within this share of the range from the low (printed 0.25)", def: 0.25, min: 0.1, max: 0.5, step: 0.05 },
+        ParamDef { key: "reset", label: "Fall that drops the rally attempt, percent (printed 6)", def: 6., min: 3., max: 10., step: 0.5 },
+        ParamDef { key: "highs", label: "Sessions with a new high after which the buy day's close cancels the buy (printed 5)", def: 5., min: 3., max: 10., step: 1. },
+        ParamDef { key: "first_dd", label: "1 = the first distribution day after a buy starts no standby unless under the buy day's low (printed)", def: 1., min: 0., max: 1., step: 1. },
+        opt("expiry", "1 = leave out the quarterly expiry Friday (p.249: viewed with skepticism)"),
+        opt("add", "1 = while short, add one unit under the low of the sell-signal day (p.276; unit size not stated)"),
+        opt("long_only", "1 = cash instead of short on a sell signal"),
         crate::connors::fill_param()]); }
     if id != ID { return None; }
     Some(vec![
@@ -69,6 +94,98 @@ fn sma(v: &[f64], n: usize) -> Vec<f64> {
     let mut out = vec![f64::NAN; v.len()];
     for i in n.saturating_sub(1)..v.len() { out[i] = v[i + 1 - n..=i].iter().sum::<f64>() / n as f64; }
     out
+}
+
+/// The market card: its trades and, per bar, whether it stands on a buy signal at that close.
+fn market(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[f64], date: &[&str], from: usize, to: usize, p: &Params) -> (Vec<Trade>, Vec<bool>) {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (thr, churn, reset, highs) = (g("thr", 1.5) / 100., g("churn", 0.25), g("reset", 6.) / 100., g("highs", 5.) as usize);
+    let (first_dd, add, long_only, expiry, close_fill) = (g("first_dd", 1.) >= 0.5, g("add", 0.) >= 0.5, g("long_only", 0.) >= 0.5, g("expiry", 0.) >= 0.5, at_close(p));
+    let (mut out, mut state): (Vec<Trade>, Vec<bool>) = (Vec::new(), vec![false; c.len()]);
+    let mut pos: Option<(f64, Vec<Leg>)> = None; // direction and legs
+    let mut dds: Vec<usize> = Vec::new();
+    let mut standby: Option<(f64, f64)> = None; // low, high of the standby day
+    let mut short: (usize, f64, f64) = (0, 0., 0.); // sale bar, standby high, low of the sale day
+    let (mut count, mut armed, mut top) = (0usize, false, 0.0f64); // days of the rally attempt (0 = none), a new low waits for an up close, highest close
+    // the buy in force: bar, low of the day, cancel level, close of the day, highest high since, sessions with a new high
+    let mut buy: Option<(usize, f64, f64, f64, f64, usize)> = None;
+    let mut pend = false;
+    let close = |out: &mut Vec<Trade>, pos: &mut Option<(f64, Vec<Leg>)>, t: usize, px: f64, why: &str, open: bool| {
+        if let Some((dir, legs)) = pos.take() { out.push(Trade { dir, legs, exit_i: t, exit_px: px, reason: why.into(), entry_kind: if close_fill { "close" } else { "open" }, signal_i: t, open, exits: vec![] }); }
+    };
+    for t in 1..=to {
+        if pend {
+            close(&mut out, &mut pos, t, o[t], "follow-through day", false);
+            pos = Some((1., vec![Leg { i: t, px: o[t], w: 1. }]));
+            pend = false;
+        }
+        if let Some((lo, hi)) = standby {
+            if l[t] < lo {
+                let px = o[t].min(lo);
+                close(&mut out, &mut pos, t, px, "sell signal", false);
+                buy = None;
+                if !long_only && t >= from { pos = Some((-1., vec![Leg { i: t, px, w: 1. }])); }
+                (standby, short) = (None, (t, hi, l[t]));
+            } else if h[t] > hi { standby = None; }
+        }
+        if let (Some(b), Some((d, _))) = (buy, pos.as_ref()) {
+            // a buy filled at its own close is watched from the next bar
+            if *d > 0. && t > b.0 && l[t] < b.2 { close(&mut out, &mut pos, t, o[t].min(b.2), "buy signal cancelled", false); buy = None; }
+        }
+        if let Some((d, legs)) = pos.as_mut() {
+            if *d < 0. && t > short.0 {
+                if h[t] > short.1 { let px = o[t].max(short.1); close(&mut out, &mut pos, t, px, "standby high passed", false); }
+                else if add && legs.len() == 1 && l[t] < short.2 { legs.push(Leg { i: t, px: o[t].min(short.2), w: 1. }); }
+            }
+        }
+        let dd = v[t] > v[t - 1] && (c[t] <= c[t - 1] * 0.999 || (c[t] < c[t - 1] * 1.001 && c[t] - l[t] <= churn * (h[t] - l[t])))
+            && !(expiry && third_friday(date[t]));
+        if dd { dds.push(t); }
+        dds.retain(|&k| t - k < 20);
+        if let Some(b) = buy.as_mut() {
+            if t > b.0 && h[t] > b.4 { (b.4, b.5) = (h[t], b.5 + 1); if b.5 >= highs { b.2 = b.2.max(b.3); } }
+        }
+        let new_low = t >= 19 && l[t] <= l[t - 19..t].iter().fold(f64::MAX, |m, &x| m.min(x));
+        if count > 0 {
+            count += 1;
+            top = top.max(c[t]);
+            if c[t] <= top * (1. - reset) { (count, armed) = (0, new_low); }
+        } else if (new_low && c[t] - l[t] >= 0.5 * (h[t] - l[t])) || (armed && c[t] > c[t - 1]) {
+            (count, armed, top) = (1, false, c[t]);
+        } else if new_low { armed = true; }
+        let long = buy.is_some();
+        if !long && count >= 4 && c[t] >= c[t - 1] * (1. + thr) && v[t] > v[t - 1] {
+            let gap = o[t] > c[t - 1];
+            buy = Some((t, l[t], if gap { l[t].min(c[t - 1]) } else { l[t] }, c[t], h[t], 0));
+            standby = None;
+            if t >= from {
+                if close_fill { close(&mut out, &mut pos, t, c[t], "follow-through day", false); pos = Some((1., vec![Leg { i: t, px: c[t], w: 1. }])); }
+                else if t < to { pend = true; }
+            }
+        } else if dd && dds.len() >= 5 && standby.is_none() && !pos.as_ref().is_some_and(|x| x.0 < 0.) {
+            // the first distribution day after a buy does not count unless it undercuts the buy day
+            let first = first_dd && buy.is_some_and(|b| dds.iter().filter(|&&k| k > b.0).count() == 1 && l[t] >= b.1);
+            if !first { standby = Some((l[t], h[t])); }
+        }
+        state[t] = buy.is_some();
+    }
+    close(&mut out, &mut pos, to, c[to], "open", true);
+    (out, state)
+}
+
+fn third_friday(d: &str) -> bool {
+    let (m, day): (u32, u32) = (d.get(5..7).and_then(|x| x.parse().ok()).unwrap_or(0), d.get(8..10).and_then(|x| x.parse().ok()).unwrap_or(0));
+    // ponytail: the date alone; 15th-21st of a quarter month on a Friday (days since 1970 mod 7 = 1)
+    m % 3 == 0 && (15..=21).contains(&day) && (super::btp::days(d) + 3).rem_euclid(7) == 4
+}
+
+/// MDM_BUY series of a market index, default settings.
+pub fn buy_state(r: &[Row]) -> Vec<f64> {
+    if r.len() < 2 { return vec![0.; r.len()]; }
+    let col = |f: fn(&Row) -> f64| r.iter().map(f).collect::<Vec<_>>();
+    let date: Vec<&str> = r.iter().map(|x| x.date.as_str()).collect();
+    let (_, s) = market(&col(|x| x.open), &col(|x| x.high), &col(|x| x.low), &col(|x| x.close), &col(|x| x.volume.unwrap_or(f64::NAN)), &date, 0, r.len() - 1, &Params::new());
+    s.into_iter().map(|b| f64::from(u8::from(b))).collect()
 }
 
 /// The highest base high that a close at `close` (previous close `prev`) breaks, with completed weeks `w`: (high, down weeks on the left, depth).
@@ -147,6 +264,7 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         let third = fails == 2;
         let target = match prior { Some(b) if on("target") && pivot > b => pivot * pivot / b, _ => f64::NAN };
         (open_bo, prior) = (Some(pivot), Some(pivot));
+        if on("ftd") && !x.series(MDM_BUY).and_then(|v| v.get(t)).is_some_and(|&v| v > 0.5) { continue; }
         if pos.is_some() || t < from || (on("third") && !third) { continue; }
         if close_fill { pos = Some(Held { e: t, px: c[t], pivot, trig: f64::NAN, run: 0, target, eight: false }); } else if t < to { pend = Some((pivot, target)); }
     }
@@ -156,6 +274,11 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == BASE { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p)); }
+    if id == MDM && from < to && to < x.r.len() {
+        let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+        let date: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+        return Some(market(&x.o, &x.h, &x.l, &x.c, &vol, &date, from, to, p).0);
+    }
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (nv, hold) = (g("vol_days", 10.).max(1.) as usize, g("weeks", 35.).max(1.) as usize);
@@ -216,6 +339,17 @@ mod tests {
         let t = run(BASE, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 71, 72));
         assert!((t[0].exit_px - 102. * 0.92).abs() < 1e-9);
+    }
+    /// Invented bars: 20 falling bars, a low closing at its high, three quiet days, a 2 % day on more volume (day 5), bought next open and cancelled under that day's low.
+    #[test]
+    fn a_follow_through_day_buys_and_its_low_cancels() {
+        let mut b: Vec<(f64, f64, f64, f64, f64)> = (0..20).map(|i| { let c = 120. - i as f64; (c, c + 0.5, c - 0.5, c, 1000.) }).collect();
+        b.extend([(100., 101., 98., 101., 900.), (101., 101.5, 100.5, 101., 900.), (101., 101.5, 100.5, 101., 900.), (101., 101.5, 100.5, 101., 900.),
+            (101.5, 103.5, 101., 103.1, 1200.), (103., 104., 102., 103.5, 1000.), (102., 102., 99., 100., 1000.)]);
+        let rows: Vec<Row> = b.iter().enumerate().map(|(i, &(o, h, l, c, v))| Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(v) }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(MDM, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1, 1., 25, 26, 101.));
     }
     #[test]
     fn kmtld_runs() {
