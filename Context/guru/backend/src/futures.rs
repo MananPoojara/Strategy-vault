@@ -905,6 +905,7 @@ const CARDS_F1B: &[(&str, &str, &str)] = &[
     ("nfgu_pathfinder", "&6S", NFGU), ("nfgu_pathfinder", "&6B", NFGU), ("nfgu_pathfinder", "&6J", NFGU),
     ("stad5_chbopb", "&ZB", STAD5), ("stad5_fib382", "&GC", STAD5),
     ("lwdg2_money_supply_bonds", "&ZB", LWDG2_WT),
+    ("kftsm_keyrev_day", "&SP", "Perry Kaufman, The New Commodity Trading Systems and Methods (1987), p.295-297: the key reversal one-day trade; Table 13-15 lists S&P 500 futures among the markets studied; run on the Norgate S&P 500 continuous contract (&SP, back-adjusted daily bars; R4 #293 (1))."),
     ("lwdg2_vco_test2", "&SP", "Larry Williams, The Definitive Guide to Futures Trading Vol. II, p.238-239: volume, close and next open on S&P 500 futures, open to close; run on the Norgate S&P 500 continuous contract (&SP, back-adjusted daily bars; R4 #293 (1)) with NYSE total volume."),
     ("lwlts_tdm8_bonds", "&ZB", LWTDM),
     ("lwlts_tdm18_bonds", "&ZB", LWTDM),
