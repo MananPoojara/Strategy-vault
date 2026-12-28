@@ -13,8 +13,10 @@ use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, 
 pub const BOOK: &str = "kdta";
 #[path = "kdta/patterns.rs"]
 mod patterns;
+#[path = "kdta/charts.rs"]
+mod charts;
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */, "kdta_crabel_4day", "kdta_crabel_nr", "kdta_hikkake", "kdta_breakaway_gap", "kdta_three_inside", "kdta_three_outside", "kdta_starc" /* lane K6, R4 #1034 / #1035 */];
+pub const REVIEWED: &[&str] = &["kdta_double", "kdta_rectangle", "kdta_hns", "kdta_wedge", "kdta_flag", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */, "kdta_crabel_4day", "kdta_crabel_nr", "kdta_hikkake", "kdta_breakaway_gap", "kdta_three_inside", "kdta_three_outside", "kdta_starc" /* lane K6, R4 #1034 / #1035 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -164,6 +166,21 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kdta_three_outside", "Three outside up / down", "Ch 17 · Candlestick patterns (p.406)", "Long/Short", Live, false, &[],
             &["F|\"The first body is small, a spinning top, and the second body is large, engulfing the smaller previous body. The first is black and the second is white. A white body that closes above the second bar and reaches a new high above the previous two bars follows\" (p.406); mirror for three outside down", "E|[Choice] buy (sell) at the close of the third bar", "X|[Choice] close 5 bars later", "A|[Choice] 5: (1) small body = below the average body of the 10 bars before the pattern, large = above it; (2) engulfing compares bodies; (3) declining trend = first close below the close 10 bars earlier; (4) entry at the third close; (5) exit after 5 bars. One position at a time."],
             "Book market not stated; daily bars of the chosen instrument. No costs. Ranked fourth of the candle patterns (p.407); no trade figures printed."),
+        d("kdta_double", "Double bottom / double top breakout", "Ch 15 · Double top and bottom (p.323-325)", "Long/Short", Live, false, &[],
+            &["F|\"A true formation is only valid when the two tops or bottoms are at the same price level and once the intervening reaction reversal point has been penetrated.\"", "E|[Choice] buy (sell short) at the first close beyond the middle swing point of two bottoms (tops)", "X|[Choice] target = the pattern height beyond the middle point; stop = the outer of the two bottoms (tops)", "A|[Choice] (1) Swing points are the confirmed 5-bar fractals of bwntd_fractal; (2) \"same price\" = within 3% (option); (3) the swing before the pattern lies beyond the middle point; (4) target and stop, stop first when one bar reaches both; (5) the setup ends when the next swing changes the pattern. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. The book calls it one of the least reliable patterns."),
+        d("kdta_rectangle", "Rectangle breakout", "Ch 15 · Rectangle (p.325-327)", "Long/Short", Live, false, &[],
+            &["F|\"A target can be calculated by adding the height of the rectangle formation to the breakout price.\"", "E|[Choice] buy (sell short) at the first close above the highs (below the lows) of two touches each", "X|[Choice] target = the height beyond the broken line; stop = the other line", "A|[Choice] (1) Swing points are the confirmed 5-bar fractals of bwntd_fractal; (2) two highs within 3% of each other and two lows likewise (option); (3) breakout = a close beyond, no filter; (4) stop at the other line, stop first when one bar reaches both; (5) no minimum length. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. Bulkowski figures quoted in the book are not reproduced by this card."),
+        d("kdta_hns", "Head and shoulders, both stops", "Ch 15 · Head and shoulders (p.343-347)", "Long/Short", Live, false, &[],
+            &["F|\"break-out stops should be placed both outside the neckline from the formation and outside the right shoulder reversal point\" (Box 15.9)", "E|[Choice] one stop order through the sloping neckline and one beyond the right shoulder; the first filled cancels the other", "X|[Choice] target = the head-to-neckline height from the fill; stop = the right shoulder (neckline trade) or the neckline at the entry bar (shoulder trade)", "A|[Choice] (1) Swing points are the confirmed 5-bar fractals of bwntd_fractal; (2) head beyond both shoulders, neckline through the two swings between; (3) target and stop as above, stop first when one bar reaches both, exits from the bar after entry; (4) no trade when both orders would fill in one bar; (5) inverse pattern mirrored. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. The book prints tops and bottoms together."),
+        d("kdta_wedge", "Wedge breakout against the wedge", "Ch 15 · Wedge and climax (p.339-342)", "Long/Short", Live, false, &[],
+            &["F|\"Bulkowski requires that at least five reversal points be touched to qualify the pattern as a wedge.\"", "E|[Choice] sell short on the first close below the lower line of a rising wedge; buy on the first close above the upper line of a falling one", "X|[Choice] target = the first swing-to-swing height from the entry; stop = the last swing on the other side", "A|[Choice] (1) Swing points are the confirmed 5-bar fractals of bwntd_fractal; (2) five swings, each side moving the same way, lines through the first and last swing of a side and converging; (3) target and stop as above; (4) no climax test (the book mentions the climax retest as one case); (5) stop first when one bar reaches both. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. No formula is printed."),
+        d("kdta_flag", "Flag / pennant, measured rule", "Ch 17 · Flags and pennants (p.347-349)", "Long/Short", Live, false, &[],
+            &["F|\"The price target for these patterns is calculated by taking the distance from the beginning of the sharp trend, not necessarily the beginning of the entire trend, to the first reversal in the pattern and adding it to the breakout price.\" (Box 15.10)", "E|[Choice] buy (sell short) at the first close beyond the pole end, 5 to 15 bars after it", "X|[Choice] target = pole height added to the breakout close; stop = the flag low (high)", "A|[Choice] (1) Swing points are the confirmed 5-bar fractals of bwntd_fractal; (2) steep trend = 15% or more from the extreme of the 20 bars before the pole end; (3) flag = 5 to 15 bars with no close back past the middle of the pole; (4) stop at the flag extreme, stop first when one bar reaches both; (5) pennant and flag not told apart; volume not tested. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. The book calls the target only partially accurate."),
         d("kdta_starc", "STARC band breakout", "Ch 14 · Bands (p.305-306)", "Long/Short", Live, false, &[],
             &["F|\"This system uses the ATR over five periods added to and subtracted from a five-period SMA of prices.\" (p.305)",
               "E|[Choice] buy at the close when it is above the upper band; sell short at the close when it is below the lower band",
@@ -240,6 +257,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_breakaway_gap" => ("kdta_short_term", "K&D short-term patterns", "Breakaway gap"),
         "kdta_three_inside" => ("kdta_short_term", "K&D short-term patterns", "Three inside"),
         "kdta_three_outside" => ("kdta_short_term", "K&D short-term patterns", "Three outside"),
+        "kdta_double" => ("kdta_chart", "K&D chart patterns", "Double top / bottom"),
+        "kdta_rectangle" => ("kdta_chart", "K&D chart patterns", "Rectangle"),
+        "kdta_hns" => ("kdta_chart", "K&D chart patterns", "Head and shoulders"),
+        "kdta_wedge" => ("kdta_chart", "K&D chart patterns", "Wedge"),
+        "kdta_flag" => ("kdta_chart", "K&D chart patterns", "Flag"),
         "kdta_starc" => ("kdta_bands", "K&D bands", "STARC breakout"),
         "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" => ("kdta_breadth", "K&D breadth systems", mkt),
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
@@ -253,6 +275,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let base = id.trim_end_matches("_nse");
     Some(match base {
         "kdta_crabel_inside" | "kdta_crabel_4day" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" => vec![],
+        "kdta_double" | "kdta_rectangle" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005)],
+        "kdta_hns" | "kdta_wedge" | "kdta_flag" => vec![],
         "kdta_starc" => vec![p("k", "Band width in 5-day average true ranges", 1.0, 0.5, 3.0, 0.25)],
         "kdta_crabel_nr" => vec![p("nr", "Narrow range over N days (4 or 7)", 4.0, 4.0, 7.0, 3.0)],
         "kdta_vix_ema" => vec![p("ema", "VIX EMA length", 10.0, 3.0, 30.0, 1.0)],
@@ -476,6 +500,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             out
         }
         "kdta_crabel_4day" | "kdta_crabel_nr" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" | "kdta_starc" => patterns::trades(base, x, from, to, g("nr") as usize, g("k")),
+        "kdta_double" | "kdta_rectangle" => charts::trades(base, x, from, to, g("tol")),
+        "kdta_hns" | "kdta_wedge" | "kdta_flag" => charts::trades(base, x, from, to, 0.0),
         "kdta_two_bar" => {
             // lane D3 (PASS 3): stop entries one tick beyond the signal bar, exit stop at the completed day's low (high), same-side stops only
             let off = g("tick").max(0.0) * x.market_tick();
