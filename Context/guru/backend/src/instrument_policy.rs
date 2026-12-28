@@ -1727,7 +1727,9 @@ fn one_stock_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
 }
 /// R4 #814 (4): a signal from a New York close cannot fill at the same day's close of a market that closed earlier.
 pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue> {
-    (def.id=="apwms_ma10_nyse" && !us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is the NYSE Composite, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})
+    // R4 #1082: the same for cmtl2's two US breadth cards
+    let signal=match def.id {"apwms_ma10_nyse"=>"the NYSE Composite","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
+    (!us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is {signal}, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})
 }
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
