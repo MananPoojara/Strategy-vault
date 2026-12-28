@@ -367,7 +367,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "atm03_cmo_srsi" => vec![p("srsi_n", "Entry StochRSI length", 14., 5., 30., 1.), p("cmo_n", "CMO length", 20., 5., 40., 1.), p("cmo_in", "Entry CMO below", -28., -60., 0., 1.), p("srsi_x", "Exit StochRSI length", 2., 2., 14., 1.), p("srsi_hi", "Exit StochRSI above", 90., 50., 100., 1.), p("cmo_out", "Exit CMO above", 20., 0., 60., 1.), p("w", "Leg weight (fraction of equity)", 0.10, 0.01, 1., 0.01), p("max_legs", "Maximum legs (0 = unlimited)", 0., 0., 20., 1.)],
         "atm03_or_rev" | "atm03_fut_or_rev" => vec![p("ema", "EMA length", 10., 3., 30., 1.), p("xl", "BarToExitOn long", 3., 1., 60., 1.), p("xs", "BarToExitOn short", 47., 1., 60., 1.)],
         "atm03_ob_cont" => vec![p("ma", "Moving average length", 20., 5., 50., 1.)],
-        "atm03_spike" => vec![p("pct", "Spike size %", 1.5, 0.5, 5., 0.25), p("xl", "Long exit (days)", 3., 1., 10., 1.), p("xs", "Short exit (days)", 5., 1., 10., 1.)],
+        "atm03_spike" => vec![p("pct", "Spike size %", 1.5, 0.5, 5., 0.25), p("xl", "Long exit (days)", 3., 1., 10., 1.), p("xs", "Short exit (days)", 5., 1., 10., 1.),
+            p("def", "Spike: 0 the article's, 1 Schwager's true-range spike with a stop at its extreme (rule 63)", 0., 0., 1., 1.)],
         "atm03_memorial" => vec![p("after", "Exit: sessions after the holiday", 4., 1., 10., 1.)],
         "atm03_july4" => vec![p("before", "Entry: sessions before the holiday", 6., 2., 10., 1.)],
         "atm03_harris_delay" => vec![p("target", "Profit target %", 7., 1., 20., 0.5), p("stop", "Stop-loss %", 7., 1., 20., 0.5), p("delay", "Delay (bars after the pattern bar before the entry bar)", 1., 0., 3., 1.)],
@@ -605,6 +606,25 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             // R4 #264 (3), lane K67: every spike-reversal bar is its own position (Table 3 trades signals that overlap open
             // ones), one unit each on the multi-unit account (books::units)
             let mut out = vec![];
+            if g("def") == 1. {
+                // known at the close of the day after the spike; stop at the spike's extreme, else the article's time exit
+                let tr = crate::connors::true_range(x.r);
+                for i in from.max(1)..=to {
+                    let side = super::jscgf::spike_day(x, &tr, i - 1, 0.75, 50);
+                    if side == 0 { continue; }
+                    let (dir, level) = if side == 1 { (-1., h[i - 1]) } else { (1., l[i - 1]) };
+                    if dir * (c[i] - level) <= 0. { continue; }
+                    let t = new_trade(dir, i, c[i], "close");
+                    let xi = i + if dir > 0. { xl } else { xs };
+                    let hit = (i + 1..=xi.min(to)).find(|&j| if dir > 0. { l[j] <= level } else { h[j] >= level });
+                    match hit {
+                        Some(j) => { let px = if dir > 0. { o[j].min(level) } else { o[j].max(level) }; out.push(done(t, j, px, j, "stop at the spike extreme")); }
+                        None if xi > to => finish(&mut out, Some(t), x, to),
+                        None => out.push(done(t, xi, c[xi], xi, "time exit at the close")),
+                    }
+                }
+                return Some(out);
+            }
             for i in from.max(1)..=to {
                 let rng = h[i] - l[i];
                 let dir = if rng > 0. && !crate::connors::dm_gt(pc, (h[i] - h[i - 1]) / h[i - 1], pc) && crate::connors::dm_gt((h[i] - c[i]) / rng, 0.5, 0.5) { -1. }
