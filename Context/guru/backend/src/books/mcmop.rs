@@ -34,6 +34,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { dir: "Long", group: "Ch.5 Trading Systems and Strategies · Intermarket Spreads", ..d(HUGHOG, "Unleaded gasoline / heating oil seasonal spread: long RBOB, short heating oil, early October to mid-January", &[
             "E|\"we'd want to enter the spread in September, 7 trading days into the month ... the entry point in early October—23 trading days after the end of August—is nearly as good\" (pdf p.414): long unleaded, short heating oil",
             "X|\"exit it 92 trading days later, in mid-January\"; \"I usually recommend using a stop about 2.00 points from entry\" (pdf p.414)"], NOTE_HUGHOG) },
+        StrategyDef { dir: "Long/Short", group: "Ch.4 Implied Volatility · Trading Volatility Directly", status: Status::NeedsData("CBOE VIX futures (listed March 2004); no US VIX futures series is held, and the cash VIX cannot stand in for a futures price"),
+            ..d("mcmop_vx_season", "VIX futures seasonal: long in July, short in October, out in late December", &[
+            "E|\"looking to buy them in July and reverse to a short position in October\" (pdf p.304); the book says speculators \"might be able to rely on\" the composite chart",
+            "X|\"covering in late December\" (pdf p.304)"], "No entry or cover day is printed within the months.") },
+        StrategyDef { dir: "Long/Short", group: "Ch.5 Trading Systems and Strategies · TICKI", status: Status::NeedsData("intraday TICKI readings (net upticks of the 30 Dow stocks) with S&P 500 futures intraday; TICKI history is not held"),
+            ..d("mcmop_ticki", "TICKI day-trading system on S&P futures: fade a +22 / -22 reading once it falls back to 12", &[
+            "E|sell S&P futures when TICKI reaches +22 and falls back to +12; buy on the mirror -22 / -12 (pdf p.380-386)",
+            "X|the close, a TICKI re-test, or 0.20 beyond the program extreme; no entry after 15:30, stop after two losses (pdf p.380-386)"], "Includes the reversal corollary after two losses (pdf p.387-388).") },
     ]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -42,6 +50,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mcmop_jan_d5" => Some(("mcmop_seasonal", "McMillan on Options: seasonal buy points", "Late January, exit day 5")),
         "mcmop_jan_d4" => Some(("mcmop_seasonal", "McMillan on Options: seasonal buy points", "Late January, exit day 4")),
         HUGHOG => Some((HUGHOG, "McMillan unleaded / heating oil spread", "seasonal, early October to mid-January")),
+        "mcmop_vx_season" => Some(("mcmop_vx_season", "McMillan VIX futures season", "July long, October short")),
+        "mcmop_ticki" => Some(("mcmop_ticki", "McMillan TICKI system", "tick-reading fade")),
         POSTEXP => Some((POSTEXP, "McMillan post-expiration reversal", "expiration-week fade")),
         _ => None,
     }
@@ -222,7 +232,7 @@ mod tests {
 }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && def.id != POSTEXP && def.id != HUGHOG, // K2 review pending
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && ![POSTEXP, HUGHOG, "mcmop_vx_season", "mcmop_ticki"].contains(&def.id), // K2 review pending
     label: "McMillan prints these dates on the S&P 500 cash index and futures. SPY and the other US and India indices, ETFs and stocks are a declared application of the same calendar dates, not the author's test.",
     basis: "McMillan on Options (2nd ed., 2004), Ch.5 Other Seasonal Tendencies, Tables 5.7-5.9, reviewed in authors/rev/REV-1220i.md with an independent plain-Python reference (K1/mcmop/mcmop_ref.py)",
 };
