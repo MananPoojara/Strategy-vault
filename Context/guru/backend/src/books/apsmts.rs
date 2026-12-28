@@ -149,7 +149,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let side = |def| p("side", "1 = long only (sell = flat); 0 = long and short", def, 0., 1., 1.);
     Some(match id {
         "apsmts_pen" => vec![p("n", "Moving average days", 150., 2., 250., 1.), p("kind", "0 straight, 1 weighted, 2 exponential", 2., 0., 2., 1.),
-            p("filt", "Penetration filter % (Ch 3)", 0., 0., 3., 0.25), side(0.)],
+            p("filt", "Penetration filter % (Ch 3)", 0., 0., 3., 0.25),
+            p("pts", "Penetration filter in price points (Table 3-1: 0.15 book NYSE points = 1.59 on the Norgate NYSE Composite)", 0., 0., 10., 0.01), side(0.)],
         "apsmts_confirm" => vec![p("a1", "Shorter exponential constant", 0.15, 0.05, 0.3, 0.01), p("a2", "Longer exponential constant", 0.04, 0.01, 0.1, 0.01), side(1.)],
         "apsmts_shift" => vec![p("a1", "Shorter exponential constant", 0.15, 0.05, 0.3, 0.01), p("a2", "Longer exponential constant", 0.075, 0.02, 0.15, 0.005),
             p("prev", "Preceding sell = 0 any downside crossing, 1 last executed sale", 0., 0., 1., 1.)],
@@ -159,8 +160,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "apsmts_lead" => vec![p("n", "Moving average days", 8., 2., 100., 1.), p("lead", "Lead days", 1., 1., 30., 1.), side(0.)],
         "apsmts_chord" => vec![p("n", "Moving average weeks", 15., 3., 30., 1.), p("chord", "Chord weeks", 3., 1., 20., 1.), p("wd", "Weekly close: 0 Wednesday (book), 1 Friday", 0., 0., 1., 1.), side(1.)],
         "apsmts_ad_obos" | "apsmts_ad_obos_nse" => vec![p("n", "Moving total days", 10., 5., 20., 1.), p("level", "Overbought/oversold line", 2000., 500., 5000., 100.)],
-        "apsmts_channel" => vec![p("n", "Reversal period (trading days)", 25., 2., 60., 1.), side(0.)],
-        "apsmts_filter5" => vec![p("pct", "Filter (% from the most recent low / high)", 5., 1., 20., 0.5), side(0.)],
+        "apsmts_channel" => vec![p("n", "Reversal period (trading days)", 25., 2., 60., 1.),
+            p("hl", "Levels: 0 closing, 1 intraday high / low (p.100, stocks)", 0., 0., 1., 1.),
+            p("target", "1 = take profit once beyond the channel by its depth (p.107-108)", 0., 0., 1., 1.), side(0.)],
+        "apsmts_filter5" => vec![p("pct", "Filter (% from the most recent low / high)", 5., 1., 20., 0.5),
+            p("pts", "Filter in price points instead of % (0 = use %; p.100: 0.35 book NYSE points = 3.70 on the Norgate NYSE Composite)", 0., 0., 20., 0.01), side(0.)],
         "apsmts_swing10wk" => vec![p("unit", "Price units per printed point (0 = 10.5737 on the NYSE Composite, else 2% of the average)", 0., 0., 100., 0.5), side(0.)],
         "apsmts_excess" => vec![p("n", "Moving average days", 150., 10., 200., 10.), p("pct", "Band (% of the average)", 13.5, 1., 40., 0.5),
             p("points", "Band in price points (0 = use the percent band)", 0., 0., 50., 0.5), side(1.)],
@@ -260,13 +264,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                 1 => wma(c, n),
                 _ => ema_stab(c, 2.0 / (n as f64 + 1.0)),
             };
-            let f = g("filt") / 100.0;
+            let (f, pts) = (g("filt") / 100.0, g("pts"));
             run_ls(x, &daily, from, to, lo, |_, i| {
                 if !fin(ma[i]) {
                     None
-                } else if c[i] > ma[i] * (1.0 + f) {
+                } else if c[i] > ma[i] * (1.0 + f) + pts {
                     Some((1, "close above the moving average".into()))
-                } else if c[i] < ma[i] * (1.0 - f) {
+                } else if c[i] < ma[i] * (1.0 - f) - pts {
                     Some((-1, "close below the moving average".into()))
                 } else {
                     None
@@ -425,6 +429,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
         }
         "apsmts_filter5" => {
             let (up, dn) = (1.0 + g("pct") / 100.0, 1.0 - g("pct") / 100.0);
+            let pts = g("pts");
             let (mut st, mut lo_c, mut hi_c) = (0i8, f64::NAN, f64::NAN);
             run_ls(x, &daily, from, to, lo, |_, i| {
                 if !fin(c[i]) {
@@ -434,12 +439,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                     (lo_c, hi_c) = (c[i], c[i]);
                     return None;
                 }
-                if st <= 0 && c[i] >= lo_c * up {
+                if st <= 0 && c[i] >= (if pts > 0.0 { lo_c + pts } else { lo_c * up }) {
                     (st, hi_c) = (1, c[i]);
-                    Some((1, "close 5% above the lowest close since the last signal".into()))
-                } else if st >= 0 && c[i] <= hi_c * dn {
+                    Some((1, "close above the lowest close since the last signal by the filter".into()))
+                } else if st >= 0 && c[i] <= (if pts > 0.0 { hi_c - pts } else { hi_c * dn }) {
                     (st, lo_c) = (-1, c[i]);
-                    Some((-1, "close 5% below the highest close since the last signal".into()))
+                    Some((-1, "close below the highest close since the last signal by the filter".into()))
                 } else {
                     lo_c = lo_c.min(c[i]);
                     hi_c = hi_c.max(c[i]);
@@ -617,18 +622,38 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
         }
         "apsmts_channel" => {
             let n = u("n");
+            let (hl, take) = (g("hl") > 0.5, g("target") > 0.5);
+            let (top, bot) = if hl { (&x.h, &x.l) } else { (c, c) };
+            // shortcut: an intraday break fills at that day's close, not at the channel level; add stop-order fills if asked
+            let (mut pos, mut goal) = (0i8, f64::NAN);
             run_ls(x, &daily, from, to, lo, |_, i| {
                 if i < n {
                     return None;
                 }
-                let w = &c[i - n..i];
-                if c[i] > w.iter().copied().fold(f64::NEG_INFINITY, f64::max) {
-                    Some((1, "close above the highest close of the period".into()))
-                } else if c[i] < w.iter().copied().fold(f64::INFINITY, f64::min) {
-                    Some((-1, "close below the lowest close of the period".into()))
-                } else {
-                    None
+                let max = top[i - n..i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                let min = bot[i - n..i].iter().copied().fold(f64::INFINITY, f64::min);
+                let (up, dn) = (top[i] > max, bot[i] < min);
+                if up && (pos != 1 || !dn) {
+                    if pos != 1 {
+                        (pos, goal) = (1, max + (max - min));
+                    }
+                    if !take || top[i] < goal { // NaN goal = target already taken: stay flat
+                        return Some((pos, "break above the highest level of the period".into()));
+                    }
+                } else if dn {
+                    if pos != -1 {
+                        (pos, goal) = (-1, min - (max - min));
+                    }
+                    if !take || bot[i] > goal {
+                        return Some((pos, "break below the lowest level of the period".into()));
+                    }
                 }
+                let hit = take && ((pos == 1 && top[i] >= goal) || (pos == -1 && bot[i] <= goal));
+                if hit {
+                    goal = f64::NAN; // flat until the opposite break
+                    return Some((0, "channel depth target reached".into()));
+                }
+                None
             })
         }
         _ => return None,
