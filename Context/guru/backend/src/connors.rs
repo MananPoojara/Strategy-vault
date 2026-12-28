@@ -1365,6 +1365,7 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
     let (mut p, mut at_close) = (p, true);
     if shift.is_some() { own = p.clone(); at_close = own.remove("fill").is_some_and(|v| v >= 0.5); p = &own; }
     crate::intraday::take_minutes_read();
+    crate::intraday::start_card(id);
     let mut t = if RATIO_CARDS.contains(&id) && p.contains_key(RAW_SIGNALS) {
         let mut q = p.clone(); // the books reject keys they do not define (dmast)
         if q.remove(RAW_SIGNALS).is_some_and(|v| v >= 0.5) { run_raw_signals(id, ctx, from, to, &q)? } else { run_card(id, ctx, from, to, &q)? }

@@ -555,15 +555,23 @@ fn late_minute(x: &crate::connors::Ctx, ticker: &str, i: usize) -> Option<(Vec<B
     Some((m, at))
 }
 
+thread_local! { static LATE: std::cell::Cell<Option<(usize, u16)>> = const { std::cell::Cell::new(None) }; }
+/// The late minute, when `open_entry` moved an entry of bar i: that day's minute walk starts there (nothing fills before the entry).
+pub fn late_bar(i: usize) -> Option<u16> { LATE.get().filter(|l| l.0 == i).map(|l| l.1) }
+thread_local! { static LISTED: std::cell::Cell<bool> = const { std::cell::Cell::new(true) }; }
+/// connors::run, per card: a shared engine moves an entry only for the listed cards (R4 #988 (d): the rest stay under #996).
+pub fn start_card(id: &str) { LATE.set(None); LISTED.set(FIRST_OPEN_CARDS.contains(&id)); }
+
 /// R4 #988 (a): for a card whose level is set from the entry price. Call it on the fill of an entry order working at bar i's
 /// open (market at the open, or a resting order the open passed): on SPX the late price and its minute, so the card takes its
 /// levels from the price really paid and walks from that minute. A level fill, another market or a day without minutes: (px, None).
 pub fn open_entry(x: &crate::connors::Ctx, i: usize, px: f64) -> (f64, Option<u16>) {
-    let late = x.r.get(i).filter(|r| r.ticker == "SPX").and_then(|r| {
+    let late = x.r.get(i).filter(|r| r.ticker == "SPX" && LISTED.get()).and_then(|r| {
         let (m, at) = late_minute(x, &r.ticker, i)?;
         let first = same_px(px, r.open) || (!x.minutes?.opening_minute_dropped(&r.date) && same_px(px, m[0].o));
         first.then(|| (m[at].o, Some(m[at].m)))
     });
+    if let Some((_, Some(m))) = late { LATE.set(Some((i, m))); }
     late.unwrap_or((px, None))
 }
 /// The minutes of an entry day from the late entry's minute on (all of them for any other fill).
