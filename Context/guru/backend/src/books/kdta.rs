@@ -147,6 +147,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kdta_ma10_20", "Donchian 10-day / 20-day moving average crossover", "Ch 3 · History of technical analysis (PDF p.49)", "Long/Short", Live, false, &[],
             &["E|The history chapter names Donchian's crossing of the 10-day and 20-day moving averages as buy and sell signals (PDF p.49)",
               "A|[2 choices] simple averages (the type is not given); stop and reverse on each cross. Fill at the close of the signal day."], close_note!()),
+        d("kdta_gold_djia", "Gold / DJIA ratio against its 48-month EMA", "Ch 21 · Selection of markets (p.526)", "Long", Live, false, &[],
+            &["E|\"The broad signal as to when to switch from one asset class to another is given when the ratio crosses its 48-month EMA\" (p.526): hold gold above, stocks below",
+              "A|Ratio of the unadjusted gold future (&GC) to the DJIA close at each month's last common day. Run it on gold (GLD or &GC) for the hard-asset side, on SPX/SPY/DJI for the stock side; other instruments give no trades. Signals start after 48 months (1982). Printed switch June 2002 comes out May 2002 here."], close_note!()),
+        d("kdta_note_spx", "Ten-year note / S&P 500 ratio against its 52-week EMA", "Ch 21 · Selection of markets (pp.530-531)", "Long", Live, false, &[],
+            &["E|Figure 21.6: hold bonds when the note/S&P ratio is above its weekly EMA, stocks when below (pp.530-531)",
+              "A|52 weeks (the business-cycle signal line of p.528); unadjusted &ZN close over S&P 500 close at each week's last common day. Run it on &ZN for the bond side, on SPX/SPY for the stock side."], close_note!()),
         d("kdta_macd_above0", "MACD signal-line buy while MACD is above zero", "Ch 18 · Confirmation, MACD (p.436)", "Long", Live, false, &[],
             &["E|\"when the MACD is above zero, suggesting an upward trend, buy signals occur when the MACD crosses from below to above the signal line\" (p.436)",
               "A|[2 choices] exit when the MACD falls below zero (downward signal-line crosses are not traded while the trend is up); no short side. MACD 12/26, signal 9."], close_note!()),
@@ -242,6 +248,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_pullback6" => ("kdta_short_term", "K&D short-term patterns", "6% pullback"),
         "kdta_two_bar" => ("kdta_short_term", "K&D short-term patterns", "Two-bar breakout"),
         "kdta_ma10_20" => ("kdta_trend", "K&D trend rules", "10/20-day averages"),
+        "kdta_gold_djia" => ("kdta_trend", "K&D trend rules", "Gold / DJIA switch"),
+        "kdta_note_spx" => ("kdta_trend", "K&D trend rules", "Note / S&P switch"),
         "kdta_macd_above0" => ("kdta_osc", "K&D oscillator rules", "MACD above zero"),
         "kdta_roc14" => ("kdta_osc", "K&D oscillator rules", "14-day ROC"),
         "kdta_rsi_drop10" => ("kdta_osc", "K&D oscillator rules", "RSI 10-point dip"),
@@ -284,6 +292,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kdta_arms_ext" => vec![p("low", "Arms Index below", 0.523, 0.3, 0.8, 0.001), p("high", "Arms Index above", 1.444, 1.1, 2.5, 0.001), p("hold", "Bars held after the last signal (a year = 252)", 252.0, 10.0, 504.0, 1.0)],
         "kdta_arms10ma" => vec![p("ma", "SMA length of the Arms Index", 10.0, 3.0, 30.0, 1.0), p("level", "SMA breaks above", 1.266, 1.0, 2.0, 0.001), p("hold", "Bars held (a year = 252)", 252.0, 10.0, 504.0, 1.0)],
         "kdta_ma10_20" => vec![p("fast", "Short average (days)", 10.0, 3.0, 30.0, 1.0), p("slow", "Long average (days)", 20.0, 10.0, 60.0, 1.0)],
+        "kdta_gold_djia" => vec![p("len", "EMA length in months", 48.0, 12.0, 96.0, 6.0)],
+        "kdta_note_spx" => vec![p("len", "EMA length in weeks", 52.0, 13.0, 104.0, 13.0)],
         "kdta_roc14" => vec![p("roc", "ROC length", 14.0, 5.0, 50.0, 1.0), p("trend", "Trend average (days)", 200.0, 20.0, 300.0, 10.0)],
         "kdta_rsi_drop10" => vec![p("drop", "RSI points below the peak", 10.0, 3.0, 25.0, 1.0), p("hold", "Days held after entry", 1.0, 0.0, 5.0, 1.0)],
         "kdta_force7" => vec![p("look", "Divergence window (days)", 20.0, 8.0, 60.0, 2.0)],
@@ -336,6 +346,22 @@ fn finish(out: &mut Vec<Trade>, cur: Option<Trade>, x: &Ctx, to: usize) {
 
 /// Close-to-close position driver: `f(i, dir, entry_i)` returns Some((new_dir, reason)) to change the position at
 /// bar i's close (exit and, if new_dir != 0, enter the new direction at the same close).
+/// Side of the a / b ratio against its n-period EMA at each period's last common date (month, or Monday week), from the
+/// n-th period on; the unfinished last period is left out.
+fn ratio_side(a: &std::collections::BTreeMap<String, f64>, b: &std::collections::BTreeMap<String, f64>, n: usize, weekly: bool) -> std::collections::BTreeMap<String, bool> {
+    let key = |d: &str| if weekly { (crate::day_number(d) + 3).div_euclid(7).to_string() } else { d[..7].to_string() };
+    let days: Vec<(&String, f64)> = a.iter().filter_map(|(d, v)| b.get(d).map(|w| (d, v / w))).collect();
+    let (mut out, mut e, mut seen) = (std::collections::BTreeMap::new(), f64::NAN, 0);
+    for w in days.windows(2) {
+        let (d, v) = w[0];
+        if key(d) == key(w[1].0) { continue; }
+        e = if seen == 0 { v } else { e + 2. / (n + 1) as f64 * (v - e) };
+        seen += 1;
+        if seen >= n { out.insert(d.clone(), v > e); }
+    }
+    out
+}
+
 fn drive(x: &Ctx, from: usize, to: usize, mut f: impl FnMut(usize, i8, usize) -> Option<(i8, String)>) -> Vec<Trade> {
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
@@ -493,6 +519,25 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             drive(x, from, to, |i, d, _| {
                 if first_on_after(x, i, 10, 1) && d != 1 { Some((1, "October 1".into())) }
                 else if first_on_after(x, i, 5, 15) && d == 1 { Some((if shorts { -1 } else { 0 }, "May 15".into())) } else { None }
+            })
+        }
+        "kdta_gold_djia" | "kdta_note_spx" => {
+            let gold = id == "kdta_gold_djia";
+            let t = x.r[0].ticker.as_str();
+            let hard = if gold { t == "GLD" || t.ends_with("Norgate &GC)") } else { t.ends_with("Norgate &ZN)") };
+            if !hard && !(t == "SPX" || t == "SPY" || (gold && t == "DJI")) { return Some(vec![]); }
+            let raw = |m: &str| crate::books::rotation::RAW_CLOSE.get()?.get(m);
+            let a = raw(if gold { "Gold (Norgate &GC)" } else { "10-Year T-Note (Norgate &ZN)" })?;
+            let spx: std::collections::BTreeMap<String, f64>;
+            let b = if gold { crate::books::full_series("DJ_INDUSTRIAL")? } else {
+                spx = crate::books::rotation::PRELOADED.get()?.get("SPX")?.iter().map(|r| (r.date.clone(), r.close)).collect();
+                &spx
+            };
+            let side = ratio_side(a, b, g("len") as usize, !gold);
+            let above = if gold { "gold" } else { "the note" };
+            drive(x, from, to, |i, _, _| {
+                let (day, &up) = side.range(..=x.r[i].date.clone()).next_back()?;
+                Some((i8::from(up == hard), format!("ratio of {above} to stocks {} its EMA at {day}", if up { "above" } else { "below" })))
             })
         }
         "kdta_ma10_20" => {
@@ -856,6 +901,15 @@ mod tests {
         let mp = (5 * doy + 2) / 153; let d = (doy - (153 * mp + 2) / 5 + 1) as u32; let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
         (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
     }
+    #[test]
+    fn ratio_side_reads_period_ends_and_drops_the_open_one() {
+        let m = |v: &[(&str, f64)]| v.iter().map(|(d, c)| (d.to_string(), *c)).collect::<std::collections::BTreeMap<_, _>>();
+        let a = m(&[("2000-01-31", 1.), ("2000-02-28", 1.), ("2000-02-29", 2.), ("2000-03-31", 1.), ("2000-04-28", 9.)]);
+        let b = m(&[("2000-01-31", 1.), ("2000-02-28", 1.), ("2000-02-29", 1.), ("2000-03-31", 1.), ("2000-04-28", 1.)]);
+        let s = super::ratio_side(&a, &b, 2, false);
+        assert_eq!(s.into_iter().collect::<Vec<_>>(), [("2000-02-29".to_string(), true), ("2000-03-31".to_string(), false)]);
+    }
+
     #[test]
     fn ma10_20_reverses_and_macd_stays_long_only() {
         let px: Vec<_> = (0..300).map(|i| { let c = 100.0 + 10.0 * (i as f64 / 15.0).sin(); (c, c + 1.0, c - 1.0, c) }).collect();
