@@ -85,6 +85,8 @@ impl St {
                 if !lv.is_finite() { return; }
                 let hit = if first { if rising { o >= lv } else { o <= lv } } else if rising { up && lv >= cur - 1e-12 && lv <= nxt } else { !up && lv <= cur + 1e-12 && lv >= nxt };
                 if !hit { return; }
+                // R4 #1096 (A): an entry the stale open is through, but the late open is short of, waits for its level on the path
+                if first && kind < 2 { let p = crate::intraday::open_entry(x, t, o).0; if if rising { p < lv } else { p > lv } { return; } }
                 let better = match best { None => true, Some((b, _, _)) => if rising { lv < b } else { lv > b } };
                 if better { best = Some((lv, kind, rising)); }
             };

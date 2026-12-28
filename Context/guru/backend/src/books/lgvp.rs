@@ -112,7 +112,8 @@ fn oco_minutes(x: &Ctx, from: usize, to: usize, lv: impl Fn(usize) -> (f64, f64)
         if !b.is_finite() || !s.is_finite() { continue; }
         let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
         let lvls = [Level { up: true, px: b }, Level { up: false, px: s }];
-        let Some((k, px, st)) = stop_entry_day(&m, 0, &lvls, &|k, _| Some(lvls[1 - k])) else { continue };
+        let at = crate::intraday::late_bar(i); // R4 #1077 (2)
+        let Some((k, px, st)) = stop_entry_day(crate::intraday::from_entry(&m, at), 0, &lvls, &|k, _| Some(lvls[1 - k])) else { continue };
         let dir = if k == 0 { 1.0 } else { -1.0 };
         out.push(match st {
             Some(xp) => day_trade(dir, i, px, i, xp, if k == 0 { "Stopped by the sell point" } else { "Stopped by the buy point" }, "stop", false),

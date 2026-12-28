@@ -88,7 +88,7 @@ pub(crate) fn run_sys_path(x: &Ctx, from: usize, to: usize, s: &Sys, minute: boo
                     pend[k] = None;
                     if pos.as_ref().is_some_and(|p| p.dir == d) || (s.oneway && last == d && pos.is_none()) { continue; }
                     if let Some(p) = pos.take() { out.push(done(p, i, x.o[i], "Opposite signal · next-open reversal", i - 1)); }
-                    pos = Some(Pos { dir: d, i, px: x.o[i], kind: "open" });
+                    pos = Some(Pos { dir: d, i, px: crate::intraday::open_entry(x, i, x.o[i]).0, kind: "open" });
                     last = d;
                     trail = f64::NAN;
                 }
@@ -102,7 +102,7 @@ pub(crate) fn run_sys_path(x: &Ctx, from: usize, to: usize, s: &Sys, minute: boo
                     // R4 #338: an opposite stop entry on the same side of the open that the price reaches before this stop
                     // reverses the position first (it fills below on its own level); the held stop is then moot.
                     let entry_first = pend.iter().flatten().any(|&(d, k)| d == -p.dir && matches!(k, Kind::Stop(e)
-                        if ((d > 0. && x.h[i] >= e) || (d < 0. && x.l[i] <= e)) && ((if d > 0. { x.o[i].max(e) } else { x.o[i].min(e) }) - x.o[i]).abs() < (px - x.o[i]).abs()));
+                        if { let (eo, eh, el) = crate::intraday::entry_bar(x, i); ((d > 0. && eh >= e) || (d < 0. && el <= e)) && ((if d > 0. { eo.max(e) } else { eo.min(e) }) - x.o[i]).abs() < (px - x.o[i]).abs() }));
                     if !entry_first {
                         let why = if lv == st { "Initial stop" } else { "Trailing/exit stop" };
                         out.push(done(pos.take().unwrap(), i, px, why, i));
@@ -114,9 +114,10 @@ pub(crate) fn run_sys_path(x: &Ctx, from: usize, to: usize, s: &Sys, minute: boo
             for k in 0..2 {
                 if let Some((d, Kind::Stop(lv))) = pend[k] {
                     pend[k] = None;
-                    if (d > 0. && x.h[i] >= lv) || (d < 0. && x.l[i] <= lv) {
-                        let px = if d > 0. { x.o[i].max(lv) } else { x.o[i].min(lv) };
-                        hits.push(((px - x.o[i]).abs(), d, px, lv));
+                    let (eo, eh, el) = crate::intraday::entry_bar(x, i); // R4 #1096
+                    if (d > 0. && eh >= lv) || (d < 0. && el <= lv) {
+                        let px = crate::intraday::open_entry(x, i, if d > 0. { eo.max(lv) } else { eo.min(lv) }).0; // R4 #988 (a)
+                        if let Some(px) = crate::intraday::stop_fill(x, i, d, lv, px) { hits.push(((px - x.o[i]).abs(), d, px, lv)); } // R4 #1096 (A)
                     }
                 }
             }
@@ -128,14 +129,17 @@ pub(crate) fn run_sys_path(x: &Ctx, from: usize, to: usize, s: &Sys, minute: boo
                     let p = Pos { dir: d, i, px, kind: "stop" };
                     let st = init(&p);
                     last = d;
-                    if st.is_finite() && ((d > 0. && x.l[i] <= st) || (d < 0. && x.h[i] >= st)) {
+                    let (_, eh, el) = crate::intraday::entry_bar(x, i);
+                    if st.is_finite() && ((d > 0. && el <= st) || (d < 0. && eh >= st)) {
                         if !minute {
                             out.push(done(p, i, st, "Initial stop · same bar as entry (conservative)", i));
                         } else if let Some(bars) = crate::intraday_w2b::day(x, i) {
                             use crate::intraday::{stop_entry_day, Level};
+                            let (bars, lv) = crate::intraday::gapped_entry(x, i, &bars, d, lv);
                             let entry = [Level { up: d > 0., px: lv }];
+                            let bars = crate::intraday::from_entry(bars, crate::intraday::late_bar(i)); // R4 #1077 (2)
                             let pts = s.stop_pts;
-                            match stop_entry_day(&bars, 0, &entry, &|_, f| Some(Level { up: d < 0., px: f - d * pts })) {
+                            match stop_entry_day(bars, 0, &entry, &|_, f| Some(Level { up: d < 0., px: f - d * pts })) {
                                 Some((_, f, Some(xp))) => out.push(done(Pos { px: f, ..p }, i, xp, "Initial stop · same day as entry (1-minute path)", i)),
                                 Some((_, f, None)) => pos = Some(Pos { px: f, ..p }),
                                 None => {} // the minutes never reach the entry level: no trade

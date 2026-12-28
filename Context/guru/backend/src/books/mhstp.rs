@@ -368,7 +368,7 @@ fn signal(b: &Bars, dnf: &[Conj], i: usize) -> bool {
 /// Fixed target/stop around the fill. Same bar: a gap through a level fills at the open; if the bar's range
 /// holds both levels the stop is assumed first (book silent; conservative).
 fn exit_on(x: &Ctx, i: usize, dir: f64, tp: f64, sp: f64) -> Option<(f64, &'static str)> {
-    let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
+    let (o, h, l) = crate::intraday::entry_bar(x, i);
     if dir > 0. {
         if o <= sp { Some((o, "stop (opened through)")) } else if o >= tp { Some((o, "target (opened through)")) }
         else if l <= sp { Some((sp, "stop")) } else if h >= tp { Some((tp, "target")) } else { None }
@@ -401,6 +401,7 @@ fn simulate_ep6(x: &Ctx, bars: &Bars, from: usize, to: usize, logic: &str, dir: 
         if cur.is_some() || !signal(bars, &dnf, i) { continue; }
         let (k, fill) = if at_open { if i >= to { continue; } (i + 1, x.o[i + 1]) } else { (i, x.c[i]) };
         if !fill.is_finite() { continue; }
+        let fill = if at_open { crate::intraday::open_entry(x, k, fill).0 } else { fill }; // R4 #988 (a)
         let (tp, sp) = levels(fill);
         let active = if at_open && entry_bar_exits { k } else { k + 1 };
         let t = Trade { dir, legs: vec![Leg { i: k, px: fill, w: 1. }], exit_i: k, exit_px: fill, reason: String::new(),

@@ -185,7 +185,7 @@ fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64
     while j <= to {
         let d = j - 1;
         let dir = if lo_ok && lb[d] < bl { 1.0 } else if sh_ok && lb[d] > sl { -1.0 } else { 0.0 };
-        let Some(b) = (dir != 0.0).then(|| crate::intraday_w2b::day(x, j)).flatten() else { j += 1; continue }; // K25: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
+        let Some(b) = (dir != 0.0).then(|| crate::intraday_w2b::full_day(x, j)).flatten() else { j += 1; continue }; // K25: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
         let open = session_open(&x.r[j].ticker, &x.r[j].date);
         let k0 = b.iter().position(|z| z.m >= open + 60).unwrap_or(b.len());
         if k0 == 0 || k0 == b.len() { j += 1; continue; }
@@ -194,7 +194,8 @@ fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64
         let t = tick(d);
         let (entry, stop) = if dir > 0.0 { (Level { up: true, px: fh + t }, Level { up: false, px: fl }) } else { (Level { up: false, px: fl - t }, Level { up: true, px: fh }) };
         let Touch::Hit { bar: kf, px, .. } = first_touch(&b, k0, &[entry]) else { j += 1; continue };
-        let tr = |xi: usize, xp: f64, why: &str, open: bool| mtrade(dir, j, px, xi, xp, why, open);
+        // R4 #1087: the entry stop starts after the first hour; the exits work from the day's start (0)
+        let tr = |xi: usize, xp: f64, why: &str, open: bool| { let t = mtrade(dir, j, px, xi, xp, why, open); crate::intraday::note_fill(&x.r[j].ticker, &t, (b[kf].m, 0, false)); t };
         if touched(&b[kf], stop) {
             out.push(tr(j, stop.px, "protective stop (same minute as the fill: fill taken first)", false));
         } else if let Touch::Hit { px: xp, .. } = first_touch(&b, kf + 1, &[stop]) {
@@ -548,6 +549,8 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
         if ex.ep6 && cands.iter().all(|c| matches!(c.0.fill, Fill::Stop(_))) {
             let walk = |s: &mut Eb, g: &[Seg]| entry_walk(x, j, &cands, s, g);
             let mut st = Eb::default();
+            // R4 #988 (a): an entry stop already through at the open works from the late minute
+            if cands.iter().any(|c| matches!(c.0.fill, Fill::Stop(lv) if c.0.dir * (o[j] - lv) >= 0.0)) { crate::intraday::open_entry(x, j, o[j]); }
             day = crate::intraday_ep6::resolve_conv(x, j, true, &mut st, |_| {},
                 |z, hf| { let mut e = walk(z, &[]); e.extend(walk(z, &bar_segs(o[j], h[j], l[j], c[j], hf))); e }, &walk);
             if matches!(day, Day::Minutes | Day::Ambiguous) {
@@ -556,6 +559,8 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
                 ep = Some(st);
             }
         }
+        if !matches!(od.fill, Fill::Close) { px = crate::intraday::open_entry(x, j, px).0; } // R4 #988 (a)
+        if let Fill::Stop(lv) = od.fill { let Some(p) = crate::intraday::stop_fill(x, j, od.dir, lv, px) else { continue }; px = p; } // R4 #1096 (A)
         re = None;
         tmpl = Some(if from_re { od } else { Ord { fill: Fill::Stop(px), ..od } });
         let kind = if from_re { "re-entry" } else { match od.fill { Fill::Close => "close", Fill::Open => "open", _ => "stop" } };
