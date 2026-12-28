@@ -21,6 +21,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["F|DSP = EMA(smoothing 6 / DC) - EMA(smoothing 3 / DC) of price (fast less slow); ELI = (DSP - EMA(DSP, 6 / DC)) / .682 (p.68-70)",
             "E|\"When the indicator crosses the synthetic price from the top, sell on the next period ... Conversely, buy when the indicator crosses the synthetic price from the bottom\" (p.68)",
             "X|\"Stop (D + 1) = Low (D) - (1 - 2 * Age/DC) * (Low (D) - Stop (D))\"; initial stop one average daily range (half-cycle average) beyond the entry day's low or high; a stop hit reverses (p.73-75)"], NOTE),
+        d("ehmtc_half_cycle", "Half-cycle against full-cycle moving average", "Ch. 4 \u{b7} Moving averages", Status::Live,
+          &["E|\"You would buy when the half-cycle moving average crosses the full-cycle moving average from top to bottom\" (p.39)",
+            "E|\"You would sell when the half-cycle moving average crosses the full-cycle moving average from bottom to top\" (p.39)"],
+          "[4 choices] No printed result: the book draws the rule on a perfect sine wave only (pp.38-39) and it is the opposite of a trend-following crossover. (1) The dominant cycle is this card's own Burg estimate (the same as the ELI card, first cycle 20 days, 100 bars of warm-up); (2) simple averages of the close over the rounded half cycle and full cycle; (3) a cross is filled at the next open; (4) stop-and-reverse, no stop or other exit."),
         d("ehmtc_accel_stop", "Accelerating cycle stop", "Ch. 7 \u{b7} Setting stops", Status::NotTestable("exit only; it is coded as part of ehmtc_eli (the book attaches it to its MESA entries)"),
           &["X|Initial stop: entry-day low less the average daily range over half the dominant cycle (long). (p.72)",
             "X|Stop(D+1) = Low(D) - (1 - 2*Age/DC)*(Low(D) - Stop(D)). (p.73)"], ""),
@@ -34,7 +38,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { id.starts_with("ehmtc_").then_some(("ehmtc", "Ehlers MESA & Trading Market Cycles (1992)", "cycle stop-and-reverse")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id != ID { return None; }
+    if id != ID && id != "ehmtc_half_cycle" { return None; }
     Some(vec![ParamDef { key: "dc0", label: "First dominant cycle in days (unstated; 20)", def: 20., min: 8., max: 50., step: 1. }])
 }
 
@@ -80,12 +84,32 @@ fn dominant_cycle(c: &[f64], t: usize, prev: f64) -> f64 {
     pers[best] as f64
 }
 
+/// Printed pp.38-39: long when the half-cycle average falls below the full-cycle one, short when it rises above.
+fn half_cycle(x: &Ctx, from: usize, to: usize, dc0: f64) -> Vec<Trade> {
+    let c = &x.c;
+    let mut dc = dc0.round().clamp(8., 50.);
+    let (mut half, mut full) = (vec![f64::NAN; to + 1], vec![f64::NAN; to + 1]);
+    for t in from..=to {
+        if !c[t].is_finite() { continue; }
+        dc = dominant_cycle(c, t, dc);
+        let (n, m) = (dc.round() as usize, (dc / 2.).round() as usize);
+        if t + 1 >= n && t >= from + 100 {
+            full[t] = c[t + 1 - n..=t].iter().sum::<f64>() / n as f64;
+            half[t] = c[t + 1 - m..=t].iter().sum::<f64>() / m as f64;
+        }
+    }
+    full.resize(c.len(), f64::NAN);
+    half.resize(c.len(), f64::NAN);
+    crate::books::gtlypt::cross_reverse(x, &full, &half, from, to)
+}
+
 struct Pos { dir: f64, e: usize, px: f64, stop: f64, sig: usize }
 fn finish(p: &Pos, k: usize, px: f64, why: &str, open: bool) -> Trade {
     Trade { dir: p.dir, legs: vec![Leg { i: p.e, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: p.sig, open, exits: vec![] }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "ehmtc_half_cycle" { return (from <= to && to < x.r.len()).then(|| half_cycle(x, from, to, p.get("dc0").copied().unwrap_or(20.))); }
     if id != ID { return None; }
     if from >= to || to >= x.r.len() { return Some(Vec::new()); }
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
