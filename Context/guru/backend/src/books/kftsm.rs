@@ -205,6 +205,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"2. If buying, place a stop-loss just below the low of the outside day; if selling, place the stop just above the high.\" (p.125)",
             "X|\"3. Close out the position on the close three days after entry.\" (p.125)",
         ], "Reviewed baseline follows PDF125: length1, hold3, outside-day extreme stop. Entry is at the completed outside day's close; its stop first becomes active next day, so the entry day's earlier low/high cannot stop it. The omitted tick offset is explicitly adapted to strict penetration with boundary fill, or observed open if gapped. Stop precedes the later close/time orders. Same-direction signals do not pyramid or reset the holding clock/stop; opposite close signals reverse. length/hold/stop_ref variations are research variants: stop_ref1 changes the boundary to the prior range, but does not claim literal CD parity (CD2/2 also resets entrybar on repeated signals). [Unstated choices, honest count 5 (R4 #400/#408)] (1) the omitted tick offset becomes strict penetration with a boundary fill; (2) the stop is active from the next day; (3) the stop precedes the later close/time orders; (4) same-direction signals do not pyramid or reset; (5) an opposite close signal reverses."),
+        // R4 #1003: the one-day trade of the 1987 edition (D038147), printed p.295-297; row 40 of catalog-1214/missed-rules/DECIDE-1228.tsv
+        d("kftsm_keyrev_day", "Key reversal, one-day trade", "Ch 13 · Reversal patterns (1987 edition)", "Short", Live, &[
+            "F|\"Key Reversal. The current high (low) was above (below) the prior high (low), and the current close was below (above) the prior close\" (Kaufman, The New Commodity Trading Systems and Methods, 1987, p.295)",
+            "E|\"a short position can be entered on the close of a downward key reversal day\" (p.297)",
+            "X|\"then closed out on the open or sometime during the following day\" (p.297)",
+        ], "[Unstated, R4 #339: (1) the 1-day filter of p.295 is applied (yesterday's close moved against the reversal), the filter Table 13-15 summarises; (2) the exit is the next open, the first of the two p.297 names (option: next close); (3) only the short trade is printed; the mirrored long on an upward key reversal is an option, off by default.] The book says the reversal \"does not stand alone as a trading method\" (p.297). Its figures (p.296) are day counts, not money results, so nothing is compared as a result. Do not read the high percentages as success rates: in Table 13-14 (T-bonds) the 77% and 81% are 98 of 126 and 75 of 92, the share of the continuing days that the 1-day filter keeps; 63% of all 199 reversals down continued at the next open and 46% at the next close. Table 13-15 repeats the 77% and 81% for T-bonds and prints 88% and 83% for 79 S&P reversals. Independent recomputation of the default on Norgate &SP (1982-05-05 to 2020-09-10): 1,203 shorts, 640 lower at the next open (53%), sum +298.2 points before costs; covering at the next close instead: 513 winners, -939.35 points."),
         d("kftsm_donchian_4wk", "Donchian Four-Week Rule", "Ch 5 · N-day breakout", "Long/Short", Live, &[
             "E|\"1. Go long (and cover shorts) when the current price exceeds the highs of the previous four full calendar weeks.\" (p.177)",
             "E|\"2. Sell short (and liquidate longs) when the current price falls below the lows of the previous four full calendar weeks.\" (p.177)",
@@ -354,6 +360,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_yield_curve" => Some(("kftsm_yield_curve", "30y - 10y T-bond spread trend", "")),
         "kftsm_cap_fisher" => Some(("kftsm_cap_fisher", "Fisher of the S&P / small-cap ratio", "")),
         "kftsm_ndb" => Some(("kftsm_ndb", "N-day breakout with close confirmation", "")),
+        "kftsm_keyrev_day" => Some(("kftsm_keyrev_day", "Key reversal one-day trade", "")),
         "kftsm_bb_ma" => Some(("kftsm_bb_ma", "Moving average with Bollinger bands", "")),
         "kftsm_ma_pct_band" => Some(("kftsm_ma_pct_band", "Moving average with percent bands", "")),
         "kftsm_ma_tr_band" => Some(("kftsm_ma_tr_band", "Moving average with true-range bands", "")),
@@ -445,6 +452,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_rvi" => vec![p("n", "Calculation period", 10., 2., 60., 1.)],
         "kftsm_cambridge_hook" => vec![p("rsi", "RSI period", 14., 2., 30., 1.), p("level", "Overbought level (buy side: 100 - level)", 60., 50., 90., 5.)],
         "kftsm_two_ma_price" | "kftsm_two_trend" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.)],
+        "kftsm_keyrev_day" => vec![p("filter", "1-day filter: yesterday moved against the reversal (0 = none)", 1., 0., 1., 1.),
+            p("exit", "Exit on the next day's: 0 open, 1 close", 0., 0., 1., 1.), p("long", "Also buy upward key reversals (mirror, not printed)", 0., 0., 1., 1.)],
         "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.)],
         "kftsm_swg" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25)],
         "kftsm_swing" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("active", "Rule (p.149): 0 = conservative, break of the previous swing high / low; 1 = active, on the new swing, next open (SPX, NDX and DJI then start where opens are real: 2014, 2001, 2016)", 0., 0., 1., 1.)],
@@ -1193,6 +1202,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             b.done()
         }
         "kftsm_parabolic" => parabolic(x, from, to, g("afmin"), g("afinc"), g("afmax")),
+        "kftsm_keyrev_day" => key_reversal_day(x, from, to, g("filter") >= 0.5, g("exit") >= 0.5, g("long") >= 0.5),
         "kftsm_outside_day" => outside_day(x, from, to, u("length").max(1), u("hold").max(1), u("stop_ref") == 1),
         "kftsm_donchian_4wk" => donchian_weeks(x, from, to, u("weeks").max(1) as i64),
         "kftsm_weekly_channel" => weekly_channel(x, from, to, u("weeks").max(1)),
@@ -1431,6 +1441,17 @@ fn outside_day(x: &Ctx, from: usize, to: usize, len: usize, hold: usize, code_st
                 stop = match (d, code_stop) { (1, false) => l[i], (1, true) => rl, (_, false) => h[i], _ => rh };
             }
         }
+    }
+    b.done()
+}
+
+fn key_reversal_day(x: &Ctx, from: usize, to: usize, filter: bool, exit_close: bool, long: bool) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut b = Bk::new(x, from, to);
+    for i in from.max(2)..=to {
+        if b.pos() != 0 { b.exit(i, if exit_close { c[i] } else { o[i] }, "next day"); }
+        if h[i] > h[i - 1] && c[i] < c[i - 1] && (!filter || c[i - 1] > c[i - 2]) { b.at_close(i, -1, "downward key reversal"); }
+        else if long && l[i] < l[i - 1] && c[i] > c[i - 1] && (!filter || c[i - 1] < c[i - 2]) { b.at_close(i, 1, "upward key reversal"); }
     }
     b.done()
 }
@@ -1935,6 +1956,17 @@ mod tests {
         let x2 = Ctx::new(&r2, &r2, &[]);
         let ts = run("kftsm_outside_day", &x2, 2, 29, &Params::new()).unwrap();
         assert_eq!((ts[0].exit_i, ts[0].exit_px), (12, 97.)); // stop at the outside day's low
+    }
+    #[test]
+    fn key_reversal_day_shorts_the_close_and_covers_next_day() {
+        let mut r = rows(4); // unit fixture, no market data
+        for (i, (oo, hh, ll, cc)) in [(100., 101., 99., 100.), (100., 103., 99., 102.), (102., 104., 100., 101.), (99., 100., 97., 98.)].into_iter().enumerate() {
+            r[i].open = oo; r[i].high = hh; r[i].low = ll; r[i].close = cc;
+        }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = |p: Params| run("kftsm_keyrev_day", &x, 0, 3, &p).unwrap().iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect::<Vec<_>>();
+        assert_eq!(t(Params::new()), vec![(-1., 2, 101., 3, 99.)]);
+        assert_eq!(t(Params::from([("exit".to_string(), 1.)])), vec![(-1., 2, 101., 3, 98.)]);
     }
     #[test]
     fn ma_direction_and_ndb_windows() {

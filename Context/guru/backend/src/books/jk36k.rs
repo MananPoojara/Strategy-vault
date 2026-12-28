@@ -4,7 +4,7 @@
 //! System sheet, p.47). The JK20-JK31 code exists only in KRUTSI.ELA / TSSTUFF.ELA / the .ELS: their outer PKWARE-DCL
 //! layer decodes, but each code record is a second, unidentified compressed/encrypted stream, so the rules are unread.
 //! Library: library/jk36k/. Simulator conventions: see `jkbwts`.
-use super::jkbwts::buy_monday;
+use super::jkbwts::buy_monday_if;
 use crate::connors::{claim, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jk36k";
@@ -44,7 +44,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     (id == "jk36k_jk1_buy_monday").then(|| vec![p("stop_usd", "Money management stop $ (0 = none)", 1250., 0., 5000., 50.),
-        p("pt_usd", "$ per index point of the book's futures contract", 500., 1., 1000., 50.)])
+        p("pt_usd", "$ per index point of the book's futures contract", 500., 1., 1000., 50.),
+        p("gap_up", "Only when Monday opens above Friday's close (1; a rule of another source, D037780 p.110)", 0., 0., 1., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -52,5 +53,5 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if from > to || to >= x.c.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let stop = if g("stop_usd") > 0.0 { if crate::futures::ctx_market(x).is_some() { crate::futures::usd_points(x, from, g("stop_usd"))? } else { g("stop_usd") / g("pt_usd") } } else { 0.0 }; // Q458c (K3): futures: the $ stop is converted ONCE at `from` (valid only inside the US$500-per-point pit window); other contexts unchanged
-    Some(buy_monday(x, from, to, stop))
+    Some(buy_monday_if(x, from, to, stop, g("gap_up") >= 0.5))
 }

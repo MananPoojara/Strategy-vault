@@ -622,7 +622,7 @@ const EVENING_OPEN_IDS: &[&str] = &[
     "jmtwc_bullish_kicker", "jmtwc_bearish_kicker",
     "lwmdc_open_up_oc", "acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66",
     "acbff_six_q66_v2", "tscom_aztec", "bfmm_esl", "adbld_es_daily", "brymc_es_breakout",
-    "fot08_3bar", "lonr8_nr8", "tdexo_exit_one", "bfmm_nql", "jmtwc_hanging_man",
+    "fot08_3bar", "lonr8_nr8", "tdexo_exit_one", "tdexo_camouflage", "tdexo_range_projection_fade", "tdexo_fib_range", "bfmm_nql", "jmtwc_hanging_man",
     "jmtwc_hammer", "jmtwc_inverted_hammer", "jmtwc_shooting_star", "jmtwc_morning_star", "jmtwc_evening_star",
     "jmtwc_gravestone_doji", "jmtwc_dragonfly_doji", "jmtwc_bullish_engulfing", "jmtwc_bearish_engulfing", "jmtwc_bullish_harami",
     "jmtwc_bearish_harami", "jmtwc_bullish_spinning_top", "jmtwc_bearish_spinning_top", "jmtwc_bullish_abandoned_baby", "jmtwc_bearish_abandoned_baby",
@@ -907,6 +907,8 @@ const CARDS_F1B: &[(&str, &str, &str)] = &[
     ("nfgu_pathfinder", "&6S", NFGU), ("nfgu_pathfinder", "&6B", NFGU), ("nfgu_pathfinder", "&6J", NFGU),
     ("stad5_chbopb", "&ZB", STAD5), ("stad5_fib382", "&GC", STAD5),
     ("lwdg2_money_supply_bonds", "&ZB", LWDG2_WT),
+    ("kftsm_keyrev_day", "&SP", "Perry Kaufman, The New Commodity Trading Systems and Methods (1987), p.295-297: the key reversal one-day trade; Table 13-15 lists S&P 500 futures among the markets studied; run on the Norgate S&P 500 continuous contract (&SP, back-adjusted daily bars; R4 #293 (1))."),
+    ("lwdg2_vco_test2", "&SP", "Larry Williams, The Definitive Guide to Futures Trading Vol. II, p.238-239: volume, close and next open on S&P 500 futures, open to close; run on the Norgate S&P 500 continuous contract (&SP, back-adjusted daily bars; R4 #293 (1)) with NYSE total volume."),
     ("lwlts_tdm8_bonds", "&ZB", LWTDM),
     ("lwlts_tdm18_bonds", "&ZB", LWTDM),
     ("lwlts_tdm19_bonds", "&ZB", LWTDM),
@@ -1911,7 +1913,8 @@ const CARDS_K5BT: &[(&str, &str, &str)] = &[("bmtgr_break20_10", "&6B", BMTGR), 
 const TLPRO: &str = "Trade Like a Pro (Wiley) pdf 113-115, 153, 155, 182-183: the 50-day moving average crossing as the entry and exit of the underlying leg, on the Norgate continuous E-mini S&P 500, gold and euro FX of the examples (crude oil is not run, see the card note) (lane K5, 16 Dec 2026)";
 const CARDS_K5TL: &[(&str, &str, &str)] = &[("tlpro_ma50", "&ES", TLPRO), ("tlpro_ma50", "&GC", TLPRO), ("tlpro_ma50", "&6E", TLPRO)];
 const TDEXO: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.291-294, 345: TD Exit One on the Norgate continuous E-mini S&P 500, the held series standing in for the full-size S&P future of Figure 9.3 (lane K5, 16 Dec 2026)";
-const CARDS_K5TD: &[(&str, &str, &str)] = &[("tdexo_exit_one", "&ES", TDEXO)];
+const TDEXO_DAY: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.288-311: day-trade indicators applied to the underlying (S&P 500 futures figures), on the Norgate continuous E-mini S&P 500 standing in for the full-size S&P future (lane K6, 28 Dec 2026)";
+const CARDS_K5TD: &[(&str, &str, &str)] = &[("tdexo_exit_one", "&ES", TDEXO), ("tdexo_camouflage", "&ES", TDEXO_DAY), ("tdexo_range_projection_fade", "&ES", TDEXO_DAY), ("tdexo_fib_range", "&ES", TDEXO_DAY)];
 const FXMIR: &str = "The Forex Miracle (Kaplan) System 2, pdf pp.46-49 and examples pp.50-60: daily Heiken Ashi bars with a 14-day EMA, run on the Norgate continuous euro FX, British pound and Australian dollar futures standing in for EUR/USD, GBP/USD and AUD/USD of the examples (pip = 0.0001 of the futures price). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 const CARDS_K5FX: &[(&str, &str, &str)] = &[("fxmir_ha_ema14", "&6E", FXMIR), ("fxmir_ha_ema14", "&6B", FXMIR), ("fxmir_ha_ema14", "&6A", FXMIR)];
 const UPTAG: &str = "The Ultimate Price Action Trading Guide (Matov) Ch.4 pin bar, pdf pp.31-32: daily bars, run on the Norgate continuous Canadian dollar, euro FX, British pound and Australian dollar futures (the book chart is USDCAD daily). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
