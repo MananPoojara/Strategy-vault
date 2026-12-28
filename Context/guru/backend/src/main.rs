@@ -2572,7 +2572,7 @@ fn main() {
     // lane K40 (scaim): Chan & Lin's Advance Issues Momentum, counted once from the US Dow basket's own closes; absent elsewhere
     if let Some(m)=books::scaim::aim_series(&baskets) {extra.entry(("*".into(),books::scaim::SERIES.into())).or_insert(m);}
     if let Some(m)=books::pnf::pct_above_series(&baskets) {extra.entry(("*".into(),books::pnf::PCT.into())).or_insert(m);} // lane K2: percent of S&P 500 members above 10 weeks
-    if let Some(m)=books::pnf::bullish_series(&baskets) {extra.entry(("*".into(),books::pnf::BULL.into())).or_insert(m);}
+    for (k,m) in books::pnf::bullish_series(&baskets) {extra.entry(("*".into(),k)).or_insert(m);}
     for (k,m) in books::vanvliet::pair_series(&baskets) {extra.entry(k).or_insert(m);}
     for (k,m) in books::aqfin::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K5: the voting / non-voting share classes of the aqfin pairs rule // lane P1: the declared pairs' stock closes on the SPY / NIFTY 50 calendar
     for (k,m) in books::revdk::dow_series(&baskets) {extra.entry(k).or_insert(m);} // lane K4: the eight stocks of Reverre's five Dow pairs
