@@ -13,7 +13,7 @@ use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, 
 
 pub const BOOK: &str = "kdta";
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_dow_theory", "kdta_pcr_ratio", "kdta_kaeppel", "kdta_three_steps", "kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
+pub const REVIEWED: &[&str] = &["kdta_m2", "kdta_bank_loans", "kdta_misery", "kdta_zweig_fed", "kdta_dow_theory", "kdta_pcr_ratio", "kdta_kaeppel", "kdta_three_steps", "kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -218,7 +218,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_decennial" | "kdta_thanksgiving" | "kdta_mon_fri" | "kdta_oj_june" => ("kdta_calendar", "K&D seasonal", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_yield_ratio" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_pcr_ratio" | "kdta_kaeppel" | "kdta_cot_bond" => ("kdta_sentiment2", "K&D sentiment", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
-        "kdta_three_steps" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_three_steps" | "kdta_m2" | "kdta_bank_loans" | "kdta_misery" | "kdta_zweig_fed" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_dow_theory" => ("kdta_dowtheory", "K&D Dow Theory", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_climax" => ("kdta_climax", "K&D weekly climax", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_above30w" | "kdta_bullish_pct" | "kdta_90day" => ("kdta_stockgroup", "K&D stock-group breadth", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
@@ -323,6 +323,10 @@ pub fn stock_series(cat: &crate::baskets::Catalogue) -> Vec<(&'static str, BTree
 
 const KDTA_PCVXO: &[&str] = &["CBOE_EQ_PCR", "VXO_OHLC.Close"];
 const KDTA_DOW: &[&str] = &["DJ_INDUSTRIAL", "DJ_TRANSPORT"];
+const KDTA_M2: &[&str] = &["M2SL.Value", "M2SL.Mean12"];
+const KDTA_LOANS: &[&str] = &["LOANS.Value", "LOANS.YearAgo"];
+const KDTA_MISERY: &[&str] = &["CPIAUCNS_yoy_release", "UNRATE.Value", "BOU_TB3M"];
+const KDTA_TARGET: &[&str] = &["FEDTARGET"];
 const KDTA_COT: &[&str] = &["COT_020601.NonCommLong", "COT_020601.NonCommShort"];
 const KDTA_DISC: &[&str] = &["BOU_DISCOUNT"];
 const BR: &str = "Ch 8 · Measuring market strength";
@@ -392,6 +396,18 @@ const R1038: &[Card] = &[
     ("kdta_dow_theory", "Dow Theory: both averages close beyond their last secondary reaction", "Long", KDTA_DOW, "Ch 6 · Dow Theory",
         "[4 labelled choices] a secondary reaction retraces 33% or more of the move since the one before and lasts 15 trading days or more; its low (high) is fixed once a third of it is recovered; the 66% the book mentions is not a ceiling; long only. $DJI and $DJT to 4 September 2020: flat after that. Read this way the trend changes rarely (the Industrials stay bearish from 1930 to 1945). Unlike stdow_primary, which uses 3% swings.",
         &["F|\"usually lasting from three weeks to as many months\", retracing \"from 33 percent to 66 percent of the primary price change\" (Rhea, p.98-99)", "E|long once both averages have closed above their last secondary rally high (p.100-101)", "X|out once both have closed below their last secondary reaction low"]),
+    ("kdta_m2", "M2 above its 12-month average", "Long", KDTA_M2, "Ch 10 · Flow of funds",
+        "Each month's first published figure, from its release date, against the 12-month average in the same release.",
+        &["E|long while M2 is above its 12-month moving average (p.194)", "X|out when it is below"]),
+    ("kdta_bank_loans", "Bank loan growth: below 5.5% a year in, above 13% out", "Long", KDTA_LOANS, "Ch 10 · Flow of funds",
+        "Loans and leases in bank credit, first published figure against the year-earlier figure of the same release. Between the two levels the state is held.",
+        &["E|long when loans grow 5.5% a year or less (p.195)", "X|out when they grow more than 13%"]),
+    ("kdta_misery", "American Misery Index: buy a 0.3 point fall, sell a 3.2 point rise", "Long", KDTA_MISERY, "Ch 10 · Flow of funds",
+        "[2 unstated] the fall is measured from the highest reading since the sale, the rise from the lowest since the purchase; the interest rate is the 3-month bill. Read once a month from released figures.",
+        &["F|index = inflation + unemployment + interest rate (p.196)", "E|buy when the index falls 0.3 points", "X|sell when it rises 3.2 points"]),
+    ("kdta_zweig_fed", "Zweig Fed indicator on the federal funds target: +2 buy, -3 sell", "Long", KDTA_TARGET, "Ch 10 · Flow of funds",
+        "Federal funds target from September 1982 (not announced before 1994). Unlike mzwws_fed_indicator, which uses the discount rate and reserve requirements.",
+        &["F|each hike: -1 for six months, plus points wiped. A first cut (after a hike, or after two years): +2, minus points wiped, one point gone after six months and one after a year; each further cut +1 for six months (p.200)", "E|buy at +2 or more", "X|sell at -3 or less"]),
 ];
 
 fn close_trade(x: &Ctx, dir: f64, e: usize, i: usize, open: bool, why: &str) -> Trade {
@@ -435,6 +451,29 @@ fn avg(v: &[f64], n: usize) -> Vec<f64> {
 fn states(n: usize, mut f: impl FnMut(usize, i8) -> i8) -> Vec<i8> {
     let mut s = 0;
     (0..n).map(|k| { if k > 0 { s = f(k, s); } s }).collect()
+}
+
+/// Zweig's points at each row, from the changes of the target rate (`d` = the rows' ISO dates).
+fn fed_points(d: &[&String], rate: &[f64]) -> Vec<i32> {
+    // the same day of the month, `m` months later (string compare, so a day past the month's end still works)
+    let later = |a: &str, m: i32| {
+        let t = a[0..4].parse::<i32>().unwrap_or(0) * 12 + a[5..7].parse::<i32>().unwrap_or(1) - 1 + m;
+        format!("{:04}-{:02}{}", t / 12, t % 12 + 1, &a[7..])
+    };
+    let (mut live, mut last) = (Vec::<(i32, String)>::new(), None::<(bool, String)>);
+    (0..rate.len()).map(|k| {
+        let now = d[k].as_str();
+        live.retain(|p| now < p.1.as_str());
+        if k > 0 && rate[k] != rate[k - 1] {
+            let cut = rate[k] < rate[k - 1];
+            live.retain(|p| (p.0 > 0) == cut);
+            let initial = last.as_ref().is_none_or(|(was_cut, at)| !was_cut || now >= later(at, 24).as_str());
+            live.push((if cut { 1 } else { -1 }, later(now, 6)));
+            if cut && initial { live.push((1, later(now, 12))); }
+            last = Some((cut, now.to_string()));
+        }
+        live.iter().map(|p| p.0).sum()
+    }).collect()
 }
 
 /// Primary direction of one average per close: +1 / -1, 0 until the first secondary reaction has been answered.
@@ -491,7 +530,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             s => s,
         })));
     }
-    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], "kdta_pcr_ratio" => &["CBOE_EQ_PCR"], "kdta_cot_bond" => KDTA_COT, "kdta_dow_theory" => KDTA_DOW, "kdta_kaeppel" => KDTA_PCVXO, "kdta_three_steps" => KDTA_DISC, _ => NYSE_AD };
+    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], "kdta_pcr_ratio" => &["CBOE_EQ_PCR"], "kdta_cot_bond" => KDTA_COT, "kdta_m2" => KDTA_M2, "kdta_bank_loans" => KDTA_LOANS, "kdta_misery" => KDTA_MISERY, "kdta_zweig_fed" => KDTA_TARGET, "kdta_dow_theory" => KDTA_DOW, "kdta_kaeppel" => KDTA_PCVXO, "kdta_three_steps" => KDTA_DISC, _ => NYSE_AD };
     let (past, mut v) = super::history(x, series)?;
     let total = past + x.c.len();
     // R4 #933: the rule runs over the series' own rows; a blank day keeps the state. The A/D line card also needs the price rows.
@@ -578,6 +617,27 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
         "kdta_dow_theory" => {
             let (a, b) = (dow_dirs(&v[0]), dow_dirs(&v[1]));
             states(n, |k, s| if a[k] == 1 && b[k] == 1 { 1 } else if a[k] == -1 && b[k] == -1 { 0 } else { s })
+        }
+        "kdta_m2" => (0..n).map(|k| (v[0][k] > v[1][k]) as i8).collect(),
+        "kdta_bank_loans" => states(n, |k, s| { let g = v[0][k] / v[1][k] - 1.0; if g > 0.13 { 0 } else if g <= 0.055 { 1 } else { s } }),
+        "kdta_misery" => {
+            let all = super::history_dates(x, series[0]);
+            let d: Vec<&String> = at.iter().map(|&k| &all[k]).collect();
+            let index: Vec<f64> = (0..n).map(|k| v[0][k] + v[1][k] + v[2][k]).collect();
+            // `turn`: highest reading since the sale while out, lowest since the purchase while long
+            let mut turn = index.first().copied().unwrap_or(0.0);
+            states(n, |k, s| {
+                if d[k][0..7] == d[k - 1][0..7] { return s; }
+                let m = index[k - 1];
+                turn = if s == 1 { turn.min(m) } else { turn.max(m) };
+                // a hair of slack: these are sums of one-decimal figures
+                if s == 0 && m <= turn - 0.3 + 1e-9 { turn = m; 1 } else if s == 1 && m >= turn + 3.2 - 1e-9 { turn = m; 0 } else { s }
+            })
+        }
+        "kdta_zweig_fed" => {
+            let all = super::history_dates(x, series[0]);
+            let p = fed_points(&at.iter().map(|&k| &all[k]).collect::<Vec<_>>(), &v[0]);
+            states(n, |k, s| if p[k] >= 2 { 1 } else if p[k] <= -3 { 0 } else { s })
         }
         "kdta_cot_bond" => (0..n).map(|k| (v[0][k] > v[1][k]) as i8).collect(),
         "kdta_three_steps" => {
@@ -1062,6 +1122,13 @@ mod tests {
         let mut q: Vec<f64> = (0..31).map(|i| 100.0 + i as f64).collect();
         q.extend([125.0, 120.0, 115.0, 118.0, 122.0, 114.0]);
         assert_eq!(*dow_dirs(&q).last().unwrap(), 0);
+    }
+    #[test]
+    fn zweig_points_add_wipe_and_expire() {
+        let d: Vec<String> = ["2000-01-03", "2000-02-01", "2000-03-01", "2000-08-02", "2000-09-02", "2001-03-01", "2001-04-02"].iter().map(|s| s.to_string()).collect();
+        // hike, first cut (+2), further cut (+1), then expiries only
+        let r = [5.0, 5.5, 5.25, 5.0, 5.0, 5.0, 5.0];
+        assert_eq!(fed_points(&d.iter().collect::<Vec<_>>(), &r), vec![0, -1, 2, 3, 2, 0, 0]);
     }
     #[test]
     fn calendar_dates() {
