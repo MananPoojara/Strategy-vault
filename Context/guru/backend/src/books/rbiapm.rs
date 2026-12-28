@@ -13,10 +13,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![
         d("rbiapm_putcall", "Contrary put/call: buy at 0.60 and above, sell at 0.30 and below", Status::Live, &[crate::books::phbt::CBOE_PCR],
           &["E|\"Readings of 0.60 and above are considered bullish\" (pdf p.556)", "X|\"while readings of 0.30 and below are bearish signals\" (pdf p.556)",
-            "F|[Choice] The book says \"CBOE put-call ratio\" without naming which; held is the equity ratio (volume puts / calls), 2003-2019. The 7th edition prints 0.40 for the sell level."], NOTE),
+            "F|[Choice] The book says \"CBOE put-call ratio\" without naming which; held is the equity ratio (volume puts / calls), 2003-2019. The other edition (pdf p.630) prints 0.40 for the sell level: set sell to 0.40."], NOTE),
         d("rbiapm_updown", "Upside/downside volume: sell at 1.75 and above, buy at 0.75 and below", Status::Live, &["NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"],
           &["E|Upside-downside volume ratio of the NYSE 0.75 or less = oversold, buy (pdf p.559)", "X|1.75 or more = overbought, sell (pdf p.559)",
-            "F|[Choice] The book speaks of a moving average of the ratio without giving its length; the day's value is used. The 7th edition prints 1.50 for the sell level."], NOTE),
+            "F|[Choice] The book speaks of a moving average of the ratio without giving its length; the day's value is used. The other edition (pdf p.635) prints 1.50 for the sell level: set sell to 1.50."], NOTE),
         d("rbiapm_above200", "Share of stocks above their 200-day average: sell above 80%, buy below 20%",
           Status::NeedsData("needs a daily series of the share of stocks above their own 200-day average, counted over the members of each date; no such series is held"), &[],
           &["E|Under 20% of stocks above the 200-day average = oversold, buy (pdf p.558)", "X|Over 80% = overbought, sell (pdf p.558)"], ""),
