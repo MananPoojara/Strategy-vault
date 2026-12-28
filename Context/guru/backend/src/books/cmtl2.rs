@@ -52,6 +52,9 @@ fn months(m: &std::collections::BTreeMap<String, f64>, date: &str, n: usize) -> 
     (v.len() == n).then(|| v.into_iter().rev().collect())
 }
 
+/// R4 #372: month m-1 is known from the 2nd trading day of month m, so the first one looks up as of the bar before.
+fn cut<'a>(prev: &'a str, date: &'a str) -> &'a str { if prev.get(..7) == date.get(..7) { date } else { prev } }
+
 /// `state` over the rows where every column is finite; a gap of up to five bars keeps the last state, a longer one is flat.
 fn daily(cols: &[&[f64]], state: impl FnOnce(&[Vec<f64>]) -> Vec<i8>) -> Vec<i8> {
     let own = super::own_rows(cols, None, |c| state(c).into_iter().map(Some).collect());
@@ -111,14 +114,14 @@ fn targets(id: &str, x: &Ctx, to: usize, p: &Params) -> Option<(Vec<i8>, &'stati
             let (eps, bill, note) = (x.series("SHIL_EPS4Q")?, x.series("DTB3_PREV")?, x.series("DGS10_PREV")?);
             let baa = super::full_series("BAA_M")?;
             (weekly(x, to, |i| {
-                let b = months(baa, &x.r[i].date, 1).map_or(f64::NAN, |v| v[0]);
+                let b = months(baa, cut(&x.r[i.saturating_sub(1)].date, &x.r[i].date), 1).map_or(f64::NAN, |v| v[0]);
                 (100.0 * eps[i] / x.c[i]) / ((bill[i] + note[i] + b) / 3.0)
             }, |v| brackets(v, n, k)), "earnings yield against interest rates outside its bracket")
         }
         BAA => {
             let (n, buy, sell) = (len("weeks", 26.), g("buy", -3.), g("sell", 6.));
             let baa = super::full_series("BAA_M")?;
-            (weekly(x, to, |i| months(baa, &x.r[i].date, 1).map_or(f64::NAN, |v| v[0]),
+            (weekly(x, to, |i| months(baa, cut(&x.r[i.saturating_sub(1)].date, &x.r[i].date), 1).map_or(f64::NAN, |v| v[0]),
                 |v| (0..v.len()).map(|i| {
                     if i < n { return 0; }
                     let r = 100.0 * (v[i] / v[i - n] - 1.0);
@@ -140,7 +143,7 @@ fn targets(id: &str, x: &Ctx, to: usize, p: &Params) -> Option<(Vec<i8>, &'stati
             let (n, buy, sell) = (len("months", 12.), g("buy", 200.), g("sell", 180.));
             let (ex, bor) = (super::full_series("EXCRESNS_M")?, super::full_series("BORROW_M")?);
             // in $ million: excess reserves are held in $ billion, borrowings in $ million
-            (weekly(x, to, |i| match (months(ex, &x.r[i].date, n), months(bor, &x.r[i].date, n)) {
+            (weekly(x, to, |i| match (months(ex, cut(&x.r[i.saturating_sub(1)].date, &x.r[i].date), n), months(bor, cut(&x.r[i.saturating_sub(1)].date, &x.r[i].date), n)) {
                 (Some(e), Some(b)) => {
                     let free: Vec<f64> = e.iter().zip(&b).map(|(e, b)| 1000.0 * e - b).collect();
                     free[n - 1] - free.iter().sum::<f64>() / n as f64
@@ -186,11 +189,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
     out.push(c(ADV, "Advancing volume percent in 200-day brackets (CMT Level II), contrary", "Long/Short", Live, false, NYSE_VOL, &[
         "E|Short when advancing volume as a percentage of advancing plus declining volume is above its upper standard-deviation bracket (p.571: \"typically negative for the market\"); long below the lower bracket.",
         "X|Flat between the brackets."],
-        "UNVERIFIED. Choices: (1) 200 days and (2) one standard deviation, the chapter's daily pair (p.581); no smoothing; (3) NYSE volume (1965 to February 2020) for the NDR Multi-Cap universe; (4) flat between the brackets; the long side is the mirror of the printed short side (\"overbought-oversold\")."));
+        "UNVERIFIED. Choices: (1) 200 days and (2) one standard deviation, borrowed from the chapter's broker/dealer index (p.581); (3) no smoothing; (4) NYSE volume (1965 to February 2020) for the NDR Multi-Cap universe; (5) flat between the brackets, and the long side is the mirror of the printed short side (\"overbought-oversold\")."));
     out.push(c(VIX, "VIX in 200-day brackets (CMT Level II): long when high, short when low", "Long/Short", Live, true, &[], &[
         "E|Long when the VIX is above its upper standard-deviation bracket, short when below the lower one (p.571: \"bearish during low volatility periods and bullish during high volatility periods\").",
         "X|Flat between the brackets."],
-        "UNVERIFIED. Choices: (1) 200 days and (2) one standard deviation, the chapter's daily pair (p.581); no smoothing; (3) flat between the brackets."));
+        "UNVERIFIED. Choices: (1) 200 days and (2) one standard deviation, borrowed from the chapter's broker/dealer index (p.581); (3) no smoothing; (4) flat between the brackets."));
     out.push(c(ZW, "Zweig bond model with the 50-day option (CMT Level II)", "Long", NeedsData("the Dow Jones 20 Bond Average, which two of the model's parts read, is not held"), false, &[], &[
         "F|Parts (p.598-608): Dow Jones 20 Bond Average reversals of 0.6% and 1.8%, the discount rate / fed funds target, and AAA yield minus 90-day commercial paper (0.6 and -0.2); signals at +1 and -1.",
         "F|Option (p.603): the Dow Jones 20 Bond Average against its 50-day average with a 1% band."],
@@ -259,6 +262,8 @@ mod tests {
         assert_eq!(months(&m, "2000-02-29", 1), Some(vec![1.0]));
         assert_eq!(months(&m, "2000-03-01", 2), Some(vec![1.0, 2.0]));
         assert_eq!(months(&m, "2000-06-01", 1), None);
+        assert_eq!(months(&m, cut("2000-02-29", "2000-03-01"), 1), Some(vec![1.0]));
+        assert_eq!(months(&m, cut("2000-03-01", "2000-03-02"), 1), Some(vec![2.0]));
         assert_eq!(daily(&[&[1., f64::NAN, 1.]], |c| vec![1; c[0].len()]), [1, 1, 1]);
     }
     #[test]
