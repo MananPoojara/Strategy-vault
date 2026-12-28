@@ -562,6 +562,14 @@ thread_local! { static LISTED: std::cell::Cell<bool> = const { std::cell::Cell::
 /// connors::run, per card: a shared engine moves an entry only for the listed cards (R4 #988 (d): the rest stay under #996).
 pub fn start_card(id: &str) { LATE.set(None); LISTED.set(FIRST_OPEN_CARDS.contains(&id)); }
 
+/// R4 #988 (a): an entry stop already through at the open fills at the late price, and its day is walked from that minute.
+pub fn gapped_entry<'a>(x: &crate::connors::Ctx, i: usize, b: &'a [Bar1], d: f64, lv: f64) -> (&'a [Bar1], f64) {
+    if d * (x.o[i] - lv) >= 0.0 {
+        if let (p, Some(m)) = open_entry(x, i, x.o[i]) { return (from_entry(b, Some(m)), p); }
+    }
+    (b, lv)
+}
+
 /// R4 #988 (a): for a card whose level is set from the entry price. Call it on the fill of an entry order working at bar i's
 /// open (market at the open, or a resting order the open passed): on SPX the late price and its minute, so the card takes its
 /// levels from the price really paid and walks from that minute. A level fill, another market or a day without minutes: (px, None).

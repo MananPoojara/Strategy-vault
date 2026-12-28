@@ -88,7 +88,7 @@ pub(crate) fn run_sys_path(x: &Ctx, from: usize, to: usize, s: &Sys, minute: boo
                     pend[k] = None;
                     if pos.as_ref().is_some_and(|p| p.dir == d) || (s.oneway && last == d && pos.is_none()) { continue; }
                     if let Some(p) = pos.take() { out.push(done(p, i, x.o[i], "Opposite signal · next-open reversal", i - 1)); }
-                    pos = Some(Pos { dir: d, i, px: x.o[i], kind: "open" });
+                    pos = Some(Pos { dir: d, i, px: crate::intraday::open_entry(x, i, x.o[i]).0, kind: "open" });
                     last = d;
                     trail = f64::NAN;
                 }
@@ -115,7 +115,7 @@ pub(crate) fn run_sys_path(x: &Ctx, from: usize, to: usize, s: &Sys, minute: boo
                 if let Some((d, Kind::Stop(lv))) = pend[k] {
                     pend[k] = None;
                     if (d > 0. && x.h[i] >= lv) || (d < 0. && x.l[i] <= lv) {
-                        let px = if d > 0. { x.o[i].max(lv) } else { x.o[i].min(lv) };
+                        let px = crate::intraday::open_entry(x, i, if d > 0. { x.o[i].max(lv) } else { x.o[i].min(lv) }).0; // R4 #988 (a)
                         hits.push(((px - x.o[i]).abs(), d, px, lv));
                     }
                 }
@@ -133,9 +133,10 @@ pub(crate) fn run_sys_path(x: &Ctx, from: usize, to: usize, s: &Sys, minute: boo
                             out.push(done(p, i, st, "Initial stop · same bar as entry (conservative)", i));
                         } else if let Some(bars) = crate::intraday_w2b::day(x, i) {
                             use crate::intraday::{stop_entry_day, Level};
+                            let (bars, lv) = crate::intraday::gapped_entry(x, i, &bars, d, lv);
                             let entry = [Level { up: d > 0., px: lv }];
                             let pts = s.stop_pts;
-                            match stop_entry_day(&bars, 0, &entry, &|_, f| Some(Level { up: d < 0., px: f - d * pts })) {
+                            match stop_entry_day(bars, 0, &entry, &|_, f| Some(Level { up: d < 0., px: f - d * pts })) {
                                 Some((_, f, Some(xp))) => out.push(done(Pos { px: f, ..p }, i, xp, "Initial stop · same day as entry (1-minute path)", i)),
                                 Some((_, f, None)) => pos = Some(Pos { px: f, ..p }),
                                 None => {} // the minutes never reach the entry level: no trade

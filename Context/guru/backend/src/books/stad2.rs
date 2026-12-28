@@ -313,7 +313,8 @@ impl<'a> Eng<'a> {
         let mut done = vec![false; ords.len()];
         macro_rules! fire { ($k:expr, $px:expr) => {{
             done[$k] = true; let od = ords[$k]; let was = self.pos;
-            self.exec(&od, i, $px, kind_of(&od), i - 1);
+            let px = if matches!(od.a, A::Buy | A::Sell) { crate::intraday::open_entry(self.x, i, $px).0 } else { $px }; // R4 #988 (a)
+            self.exec(&od, i, px, kind_of(&od), i - 1);
             if matches!(od.a, A::Buy | A::Sell) && self.pos != was {
                 if od.prot.is_finite() {
                     ords.push(O { a: if od.a == A::Buy { A::Xl } else { A::Xs }, p: P::Stop(od.prot), from: od.tag, ..o(A::Xl, P::Mkt, "Entry-bar stop (at$)") });
@@ -336,6 +337,7 @@ impl<'a> Eng<'a> {
                 // open -> nearer extreme -> farther extreme -> close (the daily bar rule applied to the minute; no bounce)
                 Some(bars) => {
                     for z in &bars {
+                        if self.pos != 0 && crate::intraday::late_bar(i).is_some_and(|m| z.m < m) { continue; } // nothing fills before a late entry
                         loop {
                             let hit = ords.iter().enumerate().find(|(k, od)| !done[*k] && self.valid(od) && match od.p {
                                 P::Stop(s) => if rising(od.a) { crate::intraday::px_ge(z.o, s) } else { crate::intraday::px_le(z.o, s) },

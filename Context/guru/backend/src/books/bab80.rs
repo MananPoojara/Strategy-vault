@@ -115,7 +115,7 @@ fn momentum(x: &Ctx, from: usize, to: usize, n: usize, stop_pts: f64, daytrade: 
         let lv = c[i - 1] + tr;
         if !setup || h[i] < lv { continue; }
         let gap = o[i] >= lv;
-        let px = if gap { o[i] } else { lv };
+        let px = if gap { crate::intraday::open_entry(x, i, o[i]).0 } else { lv };
         let sp = if refp > 0.0 { stop_pts * lv / refp } else { stop_pts }; // #380 on the NSE indices
         let st = if stop_pts > 0.0 { lv - sp } else { f64::NEG_INFINITY };
         // entry bar: TradeStation path. Gap fill or O->H->L->C: the low comes after the entry; O->L->H->C: only the close does.
@@ -183,7 +183,7 @@ fn calendar(x: &Ctx, from: usize, to: usize, stop_pts: f64, refp: f64, cut: Opti
         let is_entry = m == 11 && d >= fm && !(py == y && pm == 11 && pd >= fm);
         if !is_entry || cut.is_some_and(|d| x.r[i].date.as_str() < d) { i += 1; continue; }
         let (ey, lf) = (y + 1, last_friday_apr(y + 1));
-        let px = o[i];
+        let px = crate::intraday::open_entry(x, i, o[i]).0; // R4 #988 (a)
         let st = if stop_pts > 0.0 { px - if refp > 0.0 { stop_pts * px / refp } else { stop_pts } } else { f64::NEG_INFINITY };
         let mut j = i;
         let mut done = None;

@@ -69,11 +69,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 /// Minute-walker state: the position (dir, entry px, entry day row, kind), trades closed in the walk, the day row, a flag
 /// (or30: twice the range reached) and the orders placed for this bar.
 #[derive(Clone, Default)]
-struct St { ne: usize, pos: Option<(f64, f64, usize, &'static str, At)>, done: Vec<(f64, f64, usize, usize, f64, &'static str, &'static str, At, At)>, i: usize, k: bool, live: Vec<Ord>, amb: bool, nt: usize, na: usize }
+struct St { ne: usize, pos: Option<(f64, f64, usize, &'static str, At)>, done: Vec<(f64, f64, usize, usize, f64, &'static str, &'static str, At, At)>, i: usize, k: bool, live: Vec<Ord>, amb: bool, nt: usize, na: usize, late: Option<(f64, f64, Bar1)> }
 impl St {
+    /// R4 #988 (a): on a session's first bar, the stale open and the late minute an order due at it fills at.
+    fn bar(&mut self, z: &B) { self.late = z.late; }
     fn dir(&self) -> f64 { self.pos.map_or(0.0, |p| p.0) }
     fn enter(&mut self, d: f64, px: f64, kind: &'static str) {
         if self.dir() == d { return; }
+        let px = match self.late {
+            Some((stale, p, q)) if kind != "close" && crate::intraday::same_px(px, stale) => { now(&q); p }
+            _ => { self.late = None; px }
+        };
         self.exit(px, "reverse");
         self.ne += 1;
         self.pos = Some((d, px, self.i, kind, at(px)));
@@ -81,7 +87,11 @@ impl St {
         self.amb = false;
     }
     fn exit(&mut self, px: f64, why: &'static str) { if let Some((d, ep, ei, k, a)) = self.pos.take() { self.nt += 1; self.na += self.amb as usize; self.done.push((d, ep, ei, self.i, px, why, k, a, at(px))); } }
-    fn walk(&mut self, q: &Bar1, orders: &dyn Fn(&St) -> Vec<Ord>, fill: &dyn Fn(&mut St, u8, f64)) { let adv = self.dir() < 0.0;
+    fn walk(&mut self, q: &Bar1, orders: &dyn Fn(&St) -> Vec<Ord>, fill: &dyn Fn(&mut St, u8, f64)) {
+        if let Some((_, _, b)) = self.late {
+            if q.m >= b.m { self.late = None; } else if self.pos.is_some() { return; } // nothing fills before the late entry
+        }
+        let adv = self.dir() < 0.0;
         let (nt0, na0) = (self.nt, self.na);
         now(q);
         // #175 (as k53_ref.py): a trade is ambiguous when a minute it lives in fills differently on the other path (counted, not used)
@@ -98,12 +108,15 @@ impl St {
 fn ord(up: bool, lv: f64, tag: u8) -> Ord { Ord { up, lv, tag } }
 
 /// One N-minute bar of a continuous series: day row, session open, stamp, OHLC, its minutes, first bar of its day.
-struct B { i: usize, open: u16, e: u16, o: f64, h: f64, l: f64, c: f64, m: Vec<Bar1>, first: bool }
+struct B { i: usize, open: u16, e: u16, o: f64, h: f64, l: f64, c: f64, m: Vec<Bar1>, first: bool, late: Option<(f64, f64, Bar1)> }
 fn series(x: &Ctx, from: usize, to: usize, n: u16) -> Vec<B> {
     let mut out = vec![];
     for i in from..=to {
         let Some((open, _, m, v)) = crate::intraday_ep::day_bars(x, i, n) else { continue };
-        out.extend(v.into_iter().enumerate().map(|(j, z)| B { i, open, e: z.e, o: z.o, h: z.h, l: z.l, c: z.c, m: m[z.a..z.b].to_vec(), first: j == 0 }));
+        out.extend(v.into_iter().enumerate().map(|(j, z)| {
+            let late = (j == 0).then(|| crate::intraday::open_entry(x, i, x.o[i])).and_then(|(p, at)| m[z.a..z.b].iter().find(|q| Some(q.m) == at).map(|q| (x.o[i], p, *q)));
+            B { i, open, e: z.e, o: z.o, h: z.h, l: z.l, c: z.c, m: m[z.a..z.b].to_vec(), first: j == 0, late }
+        }));
     }
     out
 }
@@ -193,6 +206,7 @@ fn fibret(x: &Ctx, from: usize, to: usize, start: u16, on: [bool; 3]) -> Vec<Tra
     let mut next: Vec<Ord> = vec![];
     for (k, z) in bars.iter().enumerate() {
         st.i = z.i;
+        st.bar(z);
         st.live = std::mem::take(&mut next);
         for q in &z.m { st.walk(q, &orders, &fill); }
         st.flush(&x.r[0].ticker, &mut out);
@@ -231,6 +245,7 @@ fn ma3(x: &Ctx, from: usize, to: usize, nf: usize, nm: usize, ns: usize) -> Vec<
     let mut st = St::default();
     for (k, z) in bars.iter().enumerate() {
         st.i = z.i;
+        st.bar(z);
         if s[k].is_nan() || m[k].is_nan() || f[k].is_nan() { continue; }
         let d = st.dir();
         now_close(&z.m[z.m.len() - 1]);
@@ -252,7 +267,10 @@ fn stoops(x: &Ctx, from: usize, to: usize, gap: f64, early: f64, cap: f64, tick:
     for i in from.max(1)..=to {
         let (d, lv) = if o[i] <= l[i - 1] - gap + 1e-9 { (1.0, l[i - 1] - early) } else if o[i] >= h[i - 1] + gap - 1e-9 { (-1.0, h[i - 1] + early) } else { continue };
         let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
-        let Some((px, stop, mut k, hit)) = stoops_fill(&m, d, lv, cap, tick) else { continue };
+        let (b, lv) = crate::intraday::gapped_entry(x, i, &m, d, lv); // R4 #988 (a)
+        let ex0 = m[..m.len() - b.len()].iter().fold(f64::NAN, |e: f64, q| if d > 0.0 { e.min(q.l) } else { e.max(q.h) });
+        let m = b.to_vec();
+        let Some((px, stop, mut k, hit)) = stoops_fill(&m, d, lv, cap, tick, ex0) else { continue };
         let a = (m[k].m, crate::intraday_ep::Fill::level(&m[k], px));
         let mut xat = (m[k].m, crate::intraday_ep::Fill::Touch);
         let mut xp = if hit { Some(stop) } else { None };
@@ -274,8 +292,8 @@ fn stoops(x: &Ctx, from: usize, to: usize, gap: f64, early: f64, cap: f64, tick:
 /// The entry minute of STOOPS: (fill, protective stop, minute, stopped in that minute). The day's extreme "at the time of
 /// entry" includes the fill minute's extreme only when the minute path reaches it before the fill (open, nearer extreme,
 /// farther extreme, close; a tie: low first, as for a flat position).
-fn stoops_fill(m: &[Bar1], d: f64, lv: f64, cap: f64, tick: f64) -> Option<(f64, f64, usize, bool)> {
-    let mut ex = f64::NAN; // the adverse extreme so far (low for a long, high for a short)
+fn stoops_fill(m: &[Bar1], d: f64, lv: f64, cap: f64, tick: f64, ex0: f64) -> Option<(f64, f64, usize, bool)> {
+    let mut ex = ex0; // the adverse extreme so far (low for a long, high for a short)
     for (k, q) in m.iter().enumerate() {
         let (adv, fav) = if d > 0.0 { (q.l, q.h) } else { (q.h, q.l) };
         if d * (fav - lv) < 0.0 { ex = if ex.is_nan() { adv } else if d > 0.0 { ex.min(adv) } else { ex.max(adv) }; continue; }
@@ -353,6 +371,7 @@ fn rwmts(x: &Ctx, from: usize, to: usize, n: u16, sys: Sys, stp: f64) -> Vec<Tra
     for t in 1..nb {
         let (s, z) = (t - 1, &bars[t]);
         st.i = z.i;
+        st.bar(z);
         now(&z.m[0]);
         if let Some((d, ..)) = st.pos { if let Some(why) = cx(s, d, ei) { st.exit(z.o, why); } }
         let e = ent(s);
@@ -377,6 +396,7 @@ fn chan_amb(tk: &str, bars: &[B], ne: usize, nx: usize, tm: usize) -> (Vec<Trade
     for t in ne.max(nx)..bars.len() {
         let z = &bars[t];
         st.i = z.i;
+        st.bar(z);
         now(&z.m[0]);
         if st.pos.is_some() && t - ei > tm { st.exit(z.o, "time exit"); } // BarsSinceEntry at the close of bar t-1 = t-ei
         let ((eh, el), (xh, xl)) = (ext(t, ne), ext(t, nx));
@@ -432,13 +452,13 @@ mod tests {
         // long buy stop 99.90: minute 1 never reaches it (low 98.00); minute 2's low is nearer its open, so its low 99.10 comes
         // before the fill: day low at entry 98.00 -> stop max(97.95, 96.90) = 97.95, not hit in the minute.
         let m = [q(570, 99.0, 99.5, 98.0, 99.2), q(571, 99.2, 100.2, 99.1, 100.0)];
-        assert_eq!(stoops_fill(&m, 1.0, 99.9, 3.0, 0.05).map(|v| (v.0, (v.1 * 100.0).round() / 100.0, v.2, v.3)), Some((99.9, 97.95, 1, false)));
+        assert_eq!(stoops_fill(&m, 1.0, 99.9, 3.0, 0.05, f64::NAN).map(|v| (v.0, (v.1 * 100.0).round() / 100.0, v.2, v.3)), Some((99.9, 97.95, 1, false)));
         // the cap is nearer: a minute opening through the level fills at its open 100.00; day low 95.00 -> stop 100.00 - 3.00 = 97.00, hit by its low
         let m = [q(570, 96.0, 96.5, 95.0, 96.2), q(571, 100.0, 100.2, 96.0, 99.0)];
-        assert_eq!(stoops_fill(&m, 1.0, 99.9, 3.0, 0.05).map(|v| (v.0, (v.1 * 100.0).round() / 100.0, v.3)), Some((100.0, 97.0, true)));
+        assert_eq!(stoops_fill(&m, 1.0, 99.9, 3.0, 0.05, f64::NAN).map(|v| (v.0, (v.1 * 100.0).round() / 100.0, v.3)), Some((100.0, 97.0, true)));
         // R4 #947: a short on a mid-range minute takes the low first (raw h-o < o-l by 1e-18), so the stop is over the open and hit
         let m = [q(570, 0.3022, 0.3067, 0.2977, 0.3010)];
-        assert_eq!(stoops_fill(&m, -1.0, 0.3, 1.0, 0.0001).map(|v| (v.0, (v.1 * 1e4).round() / 1e4, v.3)), Some((0.3, 0.3023, true)));
+        assert_eq!(stoops_fill(&m, -1.0, 0.3, 1.0, 0.0001, f64::NAN).map(|v| (v.0, (v.1 * 1e4).round() / 1e4, v.3)), Some((0.3, 0.3023, true)));
     }
     /// The reference comparison (run by hand): VAULT_US=<us_data.csv> VAULT_IDX=<idx_data.csv> VAULT_M1_DIR=<data/intraday>
     /// K53_OUT=<csv> cargo test --release k53_dump -- --ignored; then authors/titles-1030/K53w/cmp_dump.py.
