@@ -250,7 +250,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { dir: "Long/Short", group: VXG, ..d(VXSEASON, "VIX futures seasonal: long in July, short in October, out in late December", &[
             "E|\"looking to buy them in July and reverse to a short position in October\" (pdf p.304); the book says speculators \"might be able to rely on\" the composite chart",
             "X|\"covering in late December\" (pdf p.304)"], NOTE_VXSEASON) },
-        StrategyDef { dir: "Long", group: VXG, ..d(VXLEVEL, "VIX futures by level: buy with VIX at 15 or below, sell above 40", &[
+        StrategyDef { dir: "Long", group: VXG, needs_vix: true, ..d(VXLEVEL, "VIX futures by level: buy with VIX at 15 or below, sell above 40", &[
             "E|\"buy VIX when it is low (in the 10-to-15 area)\" (pdf p.304): buy the VIX future after a VIX close of 15 or below",
             "X|\"sell it when it's high (above 40)\" (pdf p.304): close the long after a VIX close above 40"], NOTE_VXLEVEL) },
         StrategyDef { dir: "Long/Short", group: "Ch.5 Trading Systems and Strategies · TICKI", status: Status::NeedsData("intraday TICKI readings (net upticks of the 30 Dow stocks) with S&P 500 futures intraday; TICKI history is not held"),
