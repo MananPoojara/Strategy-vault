@@ -420,10 +420,10 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
 /// Option rules run on the real monthly-option chain of the underlying (src/options.rs): NSE index options from the
 /// F&O bhavcopy (NIFTY 2001-2026, BANKNIFTY 2005-2026) and SPY/QQQ/IWM options (2008/2011-2025). Each id runs only where
 /// its rule can be priced. Evidence: data-survey/PHASE2-REPORT.md.
-pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
+pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
 pub fn options_tickers(id:&str)->&'static [&'static str] {
     match id {
-        "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"sdwcs_put_spread"|"sdwcs_call_spread"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
+        "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"gmsmc_put_call"|"sdwcs_put_spread"|"sdwcs_call_spread"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
         "leglien_itm_covered_call"=>&["SPY"], // lane K2: SPY and its calls stand in for the S&P 500 (declared, R4 #340)
         "javivol_skew_trade"=>&["SPY"], // lane K2: SPY and its options stand in for the S&P 500 (declared, R4 #340)
         "optecp_protective_put"=>&["IWM"], // lane K2: the Russell 2000 fund and its puts stand in for the index (declared, R4 #340)
@@ -1306,6 +1306,9 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id==crate::books::rgcts::USLIFE {let mut p=requirement("individual_stock", &["individual_stock"], "Ruggiero, Cybernetic Trading Strategies, p.40: a model for one stock, U.S. Life Corporation (USH-199706 in the S&P 500 current and past basket), with T-Bonds as the second series; UNVERIFIED (no test period is printed)."); p.preferred_basket=Some("us_sp500_past"); return p;}
     if def.id=="revdk_close_fade" {let mut p=requirement("individual_stock", &["individual_stock"], "Reverre, The Complete Arbitrage Deskbook, Chapter 10 pp.493-497: the 2.5 percent close-to-close fade on the 30 Dow Jones stocks 1998-99 (Table 10-9 counts and both dollar profits agree on 11 of 30 names; unverified); here the US Dow 30 basket is the stock route (dated 1997-99 membership is not held), one share per stock."); p.preferred_basket=Some("us_dow30"); return p;}
     if def.id=="revdk_gap_fade" {let mut p=requirement("individual_stock", &["individual_stock", "index"], "Reverre, The Complete Arbitrage Deskbook, Chapter 10 (printed p.486-490): the 2.5 percent close-to-open fade is run on the 30 Dow Jones stocks 1997-99; here the US Dow 30 basket is the stock route (dated 1997-99 membership is not held, today's constituents are used), one share per stock; NSE index series are a declared adaptation (R4 #340/#364); UNVERIFIED (the printed counts are for other stocks and years)"); p.preferred_basket=Some("us_dow30"); return p;}
+    if def.id=="gmsmc_january"||def.id=="gmsmc_half_high" {return requirement("declared_ohlc_adaptation", &["index","etf","individual_stock"], "Gann, The W.D. Gann Master Stock Market Course (pdf p.222 January periods, p.24 half of the highest price): rules on daily highs and lows of stocks and averages; no tested result printed (R4 #1017).");}
+    if def.id=="gmsmc_half_way"||def.id=="gmsmc_four_weeks" {return requirement("declared_ohlc_adaptation", &["index","etf","individual_stock"], "Gann, The W.D. Gann Master Stock Market Course (pdf p.265 half-way point, p.286 fourth higher weekly close): rules on prices of stocks and averages; no tested result printed (R4 #1021).");}
+    if def.id=="gmsmc_put_call" {return requirement("declared_ohlc_adaptation", &["etf"], "Gann, The W.D. Gann Master Stock Market Course (pdf p.461-463): puts and calls on U.S. Steel; SPY and its real listed options stand in (declared, R4 #340, #1017).");}
     if def.id=="gmsmc_trendline" {return index("Gann, The W.D. Gann Master Stock Market Course, Chapter 8 (printed p.243): the weekly Green/Red Trend Line is studied on the Dow-Jones 20 Railroad averages 1896-1914; run on index price series only at one fixed unit, a declared adaptation (R4 #340/#364); UNVERIFIED (the book prints no trade list for the rule)")}
     if def.id=="gmsmc_overnight" {return stock("Gann, The W.D. Gann Master Stock Market Course, Chapter 3 Overnight Chart (printed pp.69-72): the book trades U.S. Steel 1915-1930; run on actual stocks only (NSE Nifty 50 basket), the 1/4 point is scaled to a percentage of the chart bottom (0.5), no fixed price amount is read; UNVERIFIED, the printed U.S. Steel record is discretionary and not reproduced (lane K3 18 Dec 2026, D033645)");}
     if def.id=="tgfa_newmoon" {return index("Pesavento and Smoleny, A Trader's Guide to Financial Astrology, Chapter 8 (PDF pp.134-137, Table 8.1): the New Moon window is tested on the Dow Jones 1885-2013; run on the index series we hold at one fixed unit, a declared adaptation (R4 #340); UNVERIFIED, the printed table is not reproducible (the vault holds the DJI from 1970) (lane K3 18 Dec 2026, D013608)");}
@@ -3699,7 +3702,7 @@ mod tests {
     }
     #[test]
     fn options_p2_admits_option_tickers_only() {
-        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","sdwc"=>"sdwcs","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
+        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","sdwc"=>"sdwcs","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
         for &id in crate::options::RULES {
             let d=def(id,book(id));
             assert!(options_p2(&d)&&reviewed_cash_rule(&d)&&held_reason(id).is_none(),"{id}");
