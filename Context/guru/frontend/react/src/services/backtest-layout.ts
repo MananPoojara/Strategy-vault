@@ -17,20 +17,52 @@ export const plainRule = (rule: string) => {
     .replace(/(["”'.;])\s+pp?\. ?\d+(?:\s?[-–,]\s?\d+)*(?=$|[\s;,.])/g, "$1").replace(/[;,]\s*=\s+/g, "; ").replace(/^[\s=;,]+|[\s;,]+$/g, "").replace(/\s{2,}/g, " ").trim();
   return text || rule;
 };
+/** An "A" line is a scale-in only when its words add to or re-enter a position; anything else recorded there is a note. */
+export const addLine = (text: string) => `${/\b(?:add(?:s|ed|ing)?|additional|another|again|more|scale|sizing|units?|contracts?|positions?|re-?ent\w+|reentrada|second (?:long|short|entry)|buy|short \d+)\b/i.test(text) ? "Scale-in" : "Note"}: ${text}`;
+/** A long catalogue name as a short title and its remaining words as steps: "6.2 Multi-time selling: sell …; stop …; out …". */
+export function titleParts(name: string): {title: string; steps: string[]} {
+  const m = name.length > 60 ? /^([^:]{6,70}): (.+)$/s.exec(name) : null;
+  if (!m || m[1].split("(").length !== m[1].split(")").length) return {title: name, steps: []};
+  return {title: m[1], steps: splitTop(m[2], CLAUSE).map(s => s[0].toUpperCase() + s.slice(1))};
+}
+/** Splits where the sticky `at` matches outside brackets and quotes; one piece when they do not close. */
+function splitTop(text: string, at: RegExp): string[] {
+  const out: string[] = []; let depth = 0, quoted = false, from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (!depth && !quoted) { at.lastIndex = i; const cut = at.exec(text); if (cut && i > from) { out.push(text.slice(from, i)); from = i + cut[0].length; i = from - 1; continue; } }
+    if (c === '"') quoted = !quoted; else if (c === "“") quoted = true; else if (c === "”") quoted = false;
+    else if ("([".includes(c)) depth++; else if (")]".includes(c)) depth--;
+  }
+  return depth || quoted ? [text] : [...out, text.slice(from)].map(s => s.trim()).filter(Boolean);
+}
+// A new sentence, a printed number ("2. …") or the next quote; "Rs. 42" and "9:16 a.m. on" are neither.
+const CLAUSE = /;\s+/y, SENTENCE = /(?<=(?:[a-z]{3}|\d|[%)])[.?!]["”]?)(?<!(?:^|["“.;:] ?)\(?\d{1,2}\.) (?=["“(]?[A-Z])|(?<=(?:[a-z]{3}|\d|[%)])[.;:])(?<!(?:^|["“.;:] ?)\(?\d{1,2}\.) (?=\(?\d{1,2}[.)] )|(?<=[.?!]["”]) (?=["“])/;
+const TOP_SENTENCE = new RegExp(SENTENCE.source, "y");
+/** A long recorded rule as short steps, one per quote or sentence. Only the breaks are new: no word is changed or dropped. */
+export function ruleSteps(rule: string): string[] {
+  if (rule.length <= 140) return [rule];
+  return splitTop(rule, CLAUSE).flatMap(part => part.length > 140 ? splitTop(part, TOP_SENTENCE) : [part]).flatMap(part => {
+    const q = part.length > 140 ? /^["“]([^"“”]+)["”]([.,]?)$/.exec(part) : null;
+    if (!q) return [part];
+    const steps = q[1].split(SENTENCE).flatMap(s => s.length > 200 ? s.split(/(?<=;) /) : [s]);
+    return steps.map((s, i) => `"${s}"${i === steps.length - 1 ? q[2] : ""}`);
+  });
+}
 export function ruleColumns(rules: string[] = []): RuleColumn[] {
   const out: Record<RuleColumn["title"], string[]> = {Setup: [], Entry: [], Exit: []};
   for (const raw of rules) {
     const cut = raw.indexOf("|"), tag = raw.slice(0, cut), text = raw.slice(cut + 1);
     if (tag === "F") out.Setup.push(text); // as recorded and verified: no guess from the words which of them is a "filter" (user 24 Dec 2026)
     else if (tag === "X") out.Exit.push(text);
-    else out.Entry.push(tag === "A" ? `Scale-in: ${text}` : text);
+    else out.Entry.push(tag === "A" ? addLine(text) : text);
   }
   return (["Setup", "Entry", "Exit"] as const).map(title => ({title, items: out[title]}));
 }
 /** One or two lines from the recorded first entry and exit rules. */
 export function ruleSummary(rules: string[] = []): string {
   const clip = (s: string) => s.length > 150 ? s.slice(0, 147).replace(/\s+\S*$/, "") + "…" : s, [, entry, exit] = ruleColumns(rules);
-  return [["Entry", entry.items[0]], ["Exit", exit.items[0]]].filter(([, x]) => x).map(([k, x]) => `${k}: ${clip(plainRule(x!).replace(/^["“'](.*?)["”']\.?$/, "$1"))}`).join(" · ");
+  return [["Entry", entry.items[0]], ["Exit", exit.items[0]]].filter(([, x]) => x).map(([k, x]) => `${k}: ${clip(ruleSteps(plainRule(x!))[0].replace(/^["“'](.*?)["”']\.?$/, "$1"))}`).join(" · ");
 }
 
 /** Closed-trade return before costs, on the same sizing as the Net P&L tile; null when a trade has no gross return. */

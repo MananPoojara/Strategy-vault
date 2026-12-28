@@ -4,10 +4,16 @@
 [data-settings-box] .period {display:flex;flex-wrap:wrap;margin:0;padding:0;border:0!important;background:none!important;box-shadow:none;align-items:flex-end;gap:10px 8px;}
 .rule-summary {margin:0 0 14px;padding:11px 14px;border:1px solid var(--rule);border-left:3px solid var(--blue);border-radius:8px;background:color-mix(in srgb,var(--blue) 5%,var(--card));font-size:13.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
 .rule-summary b {margin-right:6px;}
+/* A long name's words as numbered steps (user 28 Dec 2026: short title, rules nobody has to read as a paragraph). */
+.rule-steps {display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 24px;margin:0 0 20px;padding:0;list-style:none;counter-reset:step;}
+.rule-steps li {counter-increment:step;display:flex;gap:11px;font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;}
+.rule-steps li::before {content:counter(step);flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:#fff;font-size:12.5px;font-weight:700;}
+.st.st-long {font-size:clamp(20px,2vw,25px);line-height:1.2;}
 .rgrid.crit.crit4 {grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:0;}
 .rgrid.crit.crit4 .rcol {padding:4px 18px 6px;border-left:1px solid var(--rule);overflow-wrap:anywhere;}
 .rgrid.crit.crit4 .rcol:first-child {padding-left:0;border-left:0;}
-.rgrid.crit.crit4 .rcol ul {max-height:260px;overflow:auto;}
+.rgrid.crit.crit4 .rcol ul {max-height:560px;overflow:auto;}
+.rgrid.crit.crit4 .rcol li {position:relative;padding-left:16px;} .rgrid.crit.crit4 .rcol li::before {position:absolute;left:0;top:13px;margin:0;}
 .book-line {margin:12px 0 0;padding-top:10px;border-top:1px solid var(--rule);font-size:12px;color:var(--ink2);}
 .variant-row {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;max-height:128px;overflow:auto;}
 .vbtn {border:1px solid var(--steel);border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:650;color:var(--ink);background:var(--card);text-decoration:none;}
@@ -66,7 +72,7 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 :root:root:has([data-settings-box]) .topbar {background:var(--topbar);}
 :root:root:has([data-settings-box]) .page .box {border:0;border-radius:16px;box-shadow:0 1px 2px rgb(30 27 36/.05),0 8px 24px -14px rgb(30 27 36/.18);padding:22px 26px;}
 }
-:root:root:has([data-settings-box]) .rcol:nth-child(1) {--rc:#5B6B86;} :root:root:has([data-settings-box]) .rcol:nth-child(2) {--rc:var(--green);} :root:root:has([data-settings-box]) .rcol:nth-child(3) {--rc:var(--red);} :root:root:has([data-settings-box]) .rcol:nth-child(4) {--rc:#8F6215;}
+:root:root:has([data-settings-box]) .rcol.rc-setup {--rc:#5B6B86;} :root:root:has([data-settings-box]) .rcol.rc-entry {--rc:var(--green);} :root:root:has([data-settings-box]) .rcol.rc-exit {--rc:var(--red);} :root:root:has([data-settings-box]) .rcol:nth-child(4) {--rc:#8F6215;}
 :root:root:has([data-settings-box]) .page .crit4 .rcol h4 {color:var(--rc);padding-bottom:9px;border-bottom:2px solid color-mix(in srgb,var(--rc) 45%,transparent);margin-bottom:6px;}
 :root:root:has([data-settings-box]) .page .box > .box-h {padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--steel);position:relative;font-family:var(--font);font-size:17px;font-weight:700;}
 :root:root:has([data-settings-box]) .page .box > .box-h::after {content:"";position:absolute;left:0;bottom:-2px;width:56px;height:3px;border-radius:3px;background:var(--blue);}
