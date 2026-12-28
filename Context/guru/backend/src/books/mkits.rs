@@ -215,6 +215,7 @@ const DX: &[&str] = &["DX_RAW"];
 pub const GLD: &str = "GLD";
 /// Published on GLD only (the book's instrument and the vault's only gold ETF); other instruments are not gold.
 pub fn home(id: &str, ticker: &str) -> Option<String> {
+    if id == "mkits_vix_imo" && !matches!(ticker, "SPY" | "SPX") { return Some(format!("Not published on {ticker}: Katsanos reads the VIX against the S&P 500 only (p.82-84); open the card on SPY or SPX.")); }
     (GOLD_DXY.contains(&id) && ticker != GLD).then(|| format!("Not published on {ticker}: this is Katsanos's gold system (App. A.2); the vault's gold series is GLD (open the card on GLD). Running it on another instrument would change the asset class."))
 }
 macro_rules! adj { () => { "[Adapted: partner = Norgate &DX dollar index futures (unadjusted close, R4 #985; ends 2020-09-11) in place of the DXY cash index, which is not held (R4 #340); aligned to GLD's dates, only &DX bars dated on or before each GLD date (a GLD date without an &DX bar shows the previous &DX bar, as MetaStock Security(); no look-ahead; more than 5% carried bars withholds the run). Instrument = GLD, the book's own; the book spliced gold spot/10 before 18-Nov-2004 (not held), so GLD starts 2004-11-18 and the indicators need 200-700 bars before the first signal. UNVERIFIED.] " }; }
@@ -405,6 +406,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["CRB_CARRIED", "DGS10_CARRIED"], false, None),
     ]);
     v.push(d("mkits_rect", "Rectangle breakout exploration (Appendix C)", "App. C Rectangles", "Long", Status::Live, RECT_RULES, RECT_NOTE, &[], true, None));
+    v.push(StrategyDef { needs_vix: true, ..d("mkits_vix_imo", "VIX extreme on 2-day bars: trade the S&P turn", "Ch.4 International Indices", "Long/Short", Status::Live,
+        &["F|IM = Mov(VIX-LLV(VIX,75),3,S)*100 / Mov(HHV(VIX,75)-LLV(VIX,75),3,S) on 2-day bars (p.82-84; formula p.146-147)",
+          "E|Buy: IM rose above 80 and then falls back below 80", "E|Short: IM fell below 30 and then rises back above 30", "X|The opposite signal reverses"],
+        "Intermarket Trading Strategies p.82-84. The book counts signals on a chart (May 2006 to February 2008: seven buys, nine sells, most sells early) and prints no system results. Choices: (1) S&P 500 as SPY or SPX; (2) 2-day bars paired from the first VIX day; (3) order at the next open; (4) the opposite signal as exit.",
+        &[], false, None) });
     v.push(d("mkits_ci", "Congestion Index trend start (+20 / -20)", "Ch.9 Indicators", "Long/Short", Status::Live,
         &["F|CI = Mov(ROC(C,X-1,%) / ((HHV(H,X)-LLV(L,X))/(LLV(L,X)+.01)+.000001), 3, E) (p.158; MetaStock code in App. A)",
           "E|Buy: CI crosses above +20", "E|Short: CI crosses below -20", "X|The opposite signal reverses; option: CI reverses from beyond +85 / -85"],
@@ -425,6 +431,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mkits_euro_ma" => ("mkits_fx", "Katsanos forex systems", "Euro classic MA (single market)"),
         "mkits_euro_ma_im" => ("mkits_fx", "Katsanos forex systems", "Euro MA + CRB and 10-year yield filter"),
         "mkits_rect" => ("mkits_rect", "Katsanos rectangle breakout (App. C)", "Long · causal 5% ZigZag pivots"),
+        "mkits_vix_imo" => ("mkits_vix_imo", "Katsanos VIX extremes", "IM oscillator of the VIX, 80 / 30"),
         "mkits_ci" => ("mkits_ci", "Katsanos Congestion Index", "Trend start at +20 / -20"),
         "mkits_rs_fut" => ("mkits_rs", "Katsanos relative strength vs S&P 500", "Test I (no volume)"),
         "mkits_rs_etf" => ("mkits_rs", "Katsanos relative strength vs S&P 500", "Test II (VFI)"),
@@ -516,6 +523,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("im_sell", "IMO sell (LLV(IM,4) < level)", 50., 30., 60., 5.), p("im_cover", "IMO cover (HHV(IM,3) > level)", 50., 40., 70., 5.),
             p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.),
         ]),
+        "mkits_vix_imo" => Some(vec![p("n", "Oscillator length in 2-day bars", 75., 30., 150., 5.)]),
         "mkits_ci" => Some(vec![p("n", "Congestion Index length X", 28., 10., 50., 1.), p("exit85", "1 = also exit when the CI reverses from beyond +85 / -85", 0., 0., 1., 1.)]),
         "mkits_rect" => Some(vec![p("zz", "Peak/Trough minimum change (%), the code's A1", 5., 2., 10., 0.5), p("hold", "Inactivity stop (trading days after the entry bar)", 65., 20., 120., 5.)]),
         "mkits_rs_fut" | "mkits_rs_etf" => {
@@ -922,6 +930,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let u = |k: &str| fig.and_then(|f| f.0.iter().find(|l| l.0 == k)).map_or_else(|| u(k), |l| l.1);
             Some(gold_dxy(id, x, s2, from, to, &g, &u))
         }
+        "mkits_vix_imo" => {
+            let s = vix_imo_sig(&x.vix.close, u("n").max(3));
+            Some(next_open_reverse(x, from, to, 0, |t| s[t], |_, _| None))
+        }
         "mkits_ci" => {
             let c = ema(&ci(x, u("n").max(2)), 3);
             let ex = g("exit85") == 1.0;
@@ -940,6 +952,21 @@ fn linreg_end(v: &[f64], n: usize) -> Vec<f64> {
 }
 /// ALERT(x,n): x true on this bar or any of the previous n-1 bars (book p.180).
 fn alert(x: &[bool], i: usize, n: usize) -> bool { x[(i + 1).saturating_sub(n)..=i].iter().any(|b| *b) }
+/// p.82-84: the IM oscillator of the VIX on 2-day bars (paired from the first VIX day). +1 on the day it falls back below 80, -1 on the day it rises back above 30.
+fn vix_imo_sig(vix: &[f64], n: usize) -> Vec<f64> {
+    let mut sig = vec![0.0; vix.len()];
+    let Some(s) = vix.iter().position(|v| *v > 0.0) else { return sig };
+    let (mut last, mut day, mut two) = (vix[s], vec![], vec![]);
+    for (i, v) in vix.iter().enumerate().skip(s) {
+        if *v > 0.0 { last = *v; } // a day without a VIX print keeps the previous close
+        if (i - s) % 2 == 1 { two.push(last); day.push(i); }
+    }
+    let m = imo(&two, n);
+    for k in (n + 2).max(1)..two.len() {
+        sig[day[k]] = if m[k - 1] >= 80.0 && m[k] < 80.0 { 1.0 } else if m[k - 1] <= 30.0 && m[k] > 30.0 { -1.0 } else { 0.0 };
+    }
+    sig
+}
 /// Momentum oscillator of a divergence series (the book's IM line).
 fn imo(dv: &[f64], n: usize) -> Vec<f64> {
     let (ll, hh) = (llv(dv, n), hhv(dv, n));
@@ -1300,6 +1327,16 @@ mod tests {
         assert_eq!(ts.len(), 1);
         assert_eq!((ts[0].legs[0].i, ts[0].legs[0].px), (3, 103.0));
         assert_eq!((ts[0].exit_i, ts[0].exit_px, ts[0].reason.as_str()), (8, 108.0, "time exit"));
+    }
+    #[test]
+    fn vix_extreme_signals() {
+        // n=3: VIX on 2-day bars rises to a new high (oscillator 100), then falls to a new low and turns up
+        let two = [10., 11., 12., 13., 14., 15., 20., 19., 12., 9., 8., 9., 14.];
+        let v: Vec<f64> = two.iter().flat_map(|&c| [c, c]).collect();
+        let s = vix_imo_sig(&v, 3);
+        assert!(s.contains(&1.0) && s.contains(&-1.0));
+        assert!(s.iter().position(|&a| a > 0.0) < s.iter().position(|&a| a < 0.0));
+        assert!(s.iter().step_by(2).all(|&a| a == 0.0)); // only on the second day of a pair
     }
     #[test]
     fn next_open_reverse_flips_on_the_opposite_signal_and_reenters_after_an_exit() {
