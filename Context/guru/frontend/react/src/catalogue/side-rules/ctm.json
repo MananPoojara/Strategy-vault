@@ -82,5 +82,33 @@
    "X|\"Exit short next day at market when the Trend Strength indicator crosses above zero.\"",
    "X|\"Stop-loss: Exit with a loss on a move above the highest SMA value at the time of entry.\""
   ]
+ },
+ "ctm_mom20": {
+  "source": "Currency Trader, August 2009, \"20-day momentum\" (Trading Strategies), PDF p.24 (long and short)",
+  "long": [
+   "E|\"Go long when the close is above the close 20 days ago.\"",
+   "X|\"Exit all trades after 20 days.\""
+  ],
+  "short": [
+   "E|\"Go short when the close is below the close 20 days ago.\"",
+   "X|\"Exit all trades after 20 days.\""
+  ]
+ },
+ "ctm_ts_cross": {
+  "source": "Currency Trader, April 2006, \"Trend Strength Crossover\" (Currency System Analysis), PDF p.36-38 (long and short)",
+  "long": [
+   "F|\"The Trend Strength Crossover indicator is calculated by adding 1 when a shorter-term moving average crosses above a longer-term moving average and subtracting 1 when a shorter-term SMA crosses below a longer-term SMA.\"",
+   "F|\"The Trend Strength Crossover indicator uses 10 SMAs ranging from 10 to 100 days in steps of 10.\"",
+   "E|\"Go long and exit short next day at market if the Trend Strength Crossover indicator’s 20-day sum rises above zero.\"",
+   "X|\"Stop-loss: Exit with a loss on a move above three times the 10-day average true range (ATR).\"",
+   "X|\"Go short and exit long next day at market if the Trend Strength Crossover indicator’s 20-day sum drops below zero.\""
+  ],
+  "short": [
+   "F|\"The Trend Strength Crossover indicator is calculated by adding 1 when a shorter-term moving average crosses above a longer-term moving average and subtracting 1 when a shorter-term SMA crosses below a longer-term SMA.\"",
+   "F|\"The Trend Strength Crossover indicator uses 10 SMAs ranging from 10 to 100 days in steps of 10.\"",
+   "E|\"Go short and exit long next day at market if the Trend Strength Crossover indicator’s 20-day sum drops below zero.\"",
+   "X|\"Stop-loss: Exit with a loss on a move above three times the 10-day average true range (ATR).\"",
+   "X|\"Go long and exit short next day at market if the Trend Strength Crossover indicator’s 20-day sum rises above zero.\""
+  ]
  }
 }

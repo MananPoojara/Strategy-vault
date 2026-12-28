@@ -100,5 +100,18 @@
    "X|\"setstopposition; SetstopLoss(TrueRisk);\"",
    "X|\"Exits occurred either at the end of the trading day or by triggering a stop-loss.\""
   ]
+ },
+ "atm03_fut_or_rev": {
+  "source": "ACTIVE TRADER, Apr 2003 p.42 and May 2003 p.42-44 (Timothy Andrews, \"Outside bars\", Trading Strategies), outside reversal day",
+  "long": [
+   "F|\"high > high[1] and low < low[1] and (high - close)/(high - low) < .50 and close > open and close > close[2] and 10-day EMA < 10-day EMA[1] and low < 10-day EMA\"",
+   "E|\"Trades were entered on the open the day after the outside day.\"",
+   "X|\"a three-day exit for long trades\""
+  ],
+  "short": [
+   "F|\"The definition is reversed (i.e., low replacing high, high replacing low, \"greater than\" replacing \"less than\" and \"less than\" replacing \"greater than\") for bearish outside reversal bars.\"",
+   "E|\"Trades were entered on the open the day after the outside day.\"",
+   "X|\"a 47-day exit for short trades\""
+  ]
  }
 }

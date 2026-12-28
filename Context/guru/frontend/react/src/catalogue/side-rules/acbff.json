@@ -1186,5 +1186,53 @@
    "E|\"Vice versa for sells.\" The book does not print the short rule in full.",
    "X|No exit stops, no profit targets . . . you’re perpetually in the market."
   ]
+ },
+ "acbff_range10": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 10, Appendix Table 10.5, PDF p.236 (long) and p.236 (short)",
+  "long": [
+   "F|Delete appropriate sides of the “or” equations to individually test each half of formula.",
+   "E|if (range < average(range,n) and c > c[1])or (range > average(range,n) and c < c[1]) then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|Delete appropriate sides of the “or” equations to individually test each half of formula.",
+   "E|if (range < average(range,n) and c < c[1]) or (range > average(range,n) and c > c[1])then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_fut_5c_perp": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 36, Appendix Table 36.2, PDF p.259 (long) and p.259 (short); text PDF p.190",
+  "long": [
+   "E|if c < c[1] and c[1] > c[2] and c[2] > c[3] and c[3] > c[4] and c[4] > c[5] and c[5] > c[6] then buy next bar at market;",
+   "X|This time, you don’t exit at the end of the day, but rather, perpetually hold your position until you get a reverse signal."
+  ],
+  "short": [
+   "E|if c > c[1] and c[1] < c[2]and c[2] < c[3] and c[3] < c[4] and c[4] < c[5] and c[5] < c[6] then sell short next bar at market;",
+   "X|This time, you don’t exit at the end of the day, but rather, perpetually hold your position until you get a reverse signal."
+  ]
+ },
+ "acbff_fut_5c1_perp": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 36, Appendix Table 36.3, PDF p.260 (long) and p.260 (short)",
+  "long": [
+   "E|if c[1] < c[2] and c[2] > c[3] and c[3] > c[4] and c[4] > c[5] and c[5] > c[6] and c[6] > c[7] then buy next bar at market;",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|if c[1] > c[2] and c[2] < c[3] and c[3] < c[4] and c[4] < c[5] and c[5] < c[6] and c[6] < c[7] then sell short next bar at market;",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "acbff_fut_rx_filter": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 33, Appendix Table 33.1, PDF p.257 (long) and p.257 (short); text PDF p.178",
+  "long": [
+   "F|if (c > c[1] and c[1] > c[2])or (c < c[1] and c[1] < c[2]) then x=1 else x=0;",
+   "E|if average(x,n) > =u then buy next bar at o of tomorrow+(.5*average(range,3)) stop;",
+   "X|sell next bar at o of tomorrow-(.5*average(range,3)) stop;"
+  ],
+  "short": [
+   "F|if (c > c[1] and c[1] > c[2])or (c < c[1] and c[1] < c[2]) then x=1 else x=0;",
+   "E|if average(x,n) > =u then sell short next bar at o of tomorrow-(.5*average(range,3)) stop;",
+   "X|buy to cover next bar at o of tomorrow+(.5*average(range,3)) stop;"
+  ]
  }
 }

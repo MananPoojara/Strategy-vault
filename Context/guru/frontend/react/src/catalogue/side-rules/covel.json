@@ -133,5 +133,52 @@
    "E|\"The buys and sells occur when the 150-day moving average crosses over a slower 250-day moving average.\"",
    "X|\"Trades are exited when the 150-day average crosses the 250-day average.\""
   ]
+ },
+ "cov_tf_mechanica_89_13": {
+  "source": "Trend Following (Updated Ed.), Appendix, Trading System Example from Trading Recipes, PDF p.281 and p.283 (long and short)",
+  "long": [
+   "F|\"Our sample Trend Following system enters on a 89-day price breakout and exits on a 13-day price breakdown, bets 2 percent of equity on every trade, and implements a mechanism to ensure that we don't risk too much.\"",
+   "F|\"we trade the lesser quantity of contracts as calculated by 2% divided by new risk (defined as the dollar value of the absolute value of entry - stop) or 2% divided by twice the dollar value of 15-day average volatility.\"",
+   "E|\"As it processes each day of each market, our system will search for a breakout to enter a trade (long or short)\"",
+   "E|\"COL2 = MAX[H,89,1] + TICK[1] '89-day breakout for long entry\"",
+   "X|\"Once in a trade, our Trend Following system will search for a breakdown to exit a trade (long or short)\"",
+   "X|\"COL3 = MIN[L,13,1] - TICK[1] '13-day breakdown for long exit\""
+  ],
+  "short": [
+   "F|\"Our sample Trend Following system enters on a 89-day price breakout and exits on a 13-day price breakdown, bets 2 percent of equity on every trade, and implements a mechanism to ensure that we don't risk too much.\"",
+   "F|\"we trade the lesser quantity of contracts as calculated by 2% divided by new risk (defined as the dollar value of the absolute value of entry - stop) or 2% divided by twice the dollar value of 15-day average volatility.\"",
+   "E|\"As it processes each day of each market, our system will search for a breakout to enter a trade (long or short)\"",
+   "E|\"COL4 = MIN[L,89,1] - TICK[1] '89-day breakout for short entry\"",
+   "X|\"Once in a trade, our Trend Following system will search for a breakdown to exit a trade (long or short)\"",
+   "X|\"COL5 = MAX[H,13,1] + TICK[1] '13-day breakdown for short exit\""
+  ]
+ },
+ "cov_wott_donchian_time": {
+  "source": "Way of the Turtle, Chapter 10, Donchian Trend and Donchian Trend with Time Exit, PDF p.166-167 (long and short)",
+  "long": [
+   "F|\"includes a 350-day/25-day exponential moving average trend filter. Trades are taken only in the direction indicated by the faster moving average. If the 25-day moving average is above the 350-day average, only longs may be taken\"",
+   "E|\"It uses a 20-day breakout for entry\"",
+   "X|\"A variation on the Donchian Trend system, the Donchian Trend with Time Exit system, uses a time-based exit instead of a breakout exit. It exits the trade after 80 days and does not use any stops whatsoever.\""
+  ],
+  "short": [
+   "F|\"includes a 350-day/25-day exponential moving average trend filter. Trades are taken only in the direction indicated by the faster moving average. ... if the 25-day moving average is below the 350-day average, only shorts may be taken.\"",
+   "E|\"It uses a 20-day breakout for entry\"",
+   "X|\"A variation on the Donchian Trend system, the Donchian Trend with Time Exit system, uses a time-based exit instead of a breakout exit. It exits the trade after 80 days and does not use any stops whatsoever.\""
+  ]
+ },
+ "cov_wott_donchian_trend": {
+  "source": "Way of the Turtle, Chapter 10, Donchian Trend, PDF p.166 (long and short)",
+  "long": [
+   "F|\"includes a 350-day/25-day exponential moving average trend filter. Trades are taken only in the direction indicated by the faster moving average. If the 25-day moving average is above the 350-day average, only longs may be taken\"",
+   "E|\"It uses a 20-day breakout for entry\"",
+   "X|\"a 10-day breakout for exits\"",
+   "X|\"The system also uses a 2-ATR stop just as the original Turtle system did.\""
+  ],
+  "short": [
+   "F|\"includes a 350-day/25-day exponential moving average trend filter. Trades are taken only in the direction indicated by the faster moving average. ... if the 25-day moving average is below the 350-day average, only shorts may be taken.\"",
+   "E|\"It uses a 20-day breakout for entry\"",
+   "X|\"a 10-day breakout for exits\"",
+   "X|\"The system also uses a 2-ATR stop just as the original Turtle system did.\""
+  ]
  }
 }

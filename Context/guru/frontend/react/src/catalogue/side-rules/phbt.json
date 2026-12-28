@@ -15,5 +15,20 @@
    "X|\"The position is exited if it is either unprofitable exactly five days after entry, or if it is reversed by a buy signal.\"",
    "X|\"SHORT EXIT: If BarsSinceEntry=5 and c > c[5] Then ExitShort on Close\""
   ]
+ },
+ "phbt_vix_bb_weekly": {
+  "source": "Headley, Big Trends in Trading, ch.11 Options, \"How to Profit from a Summer Sell Signal in the VIX with S&P 100 (OEX) Options\", PDF p.180-181 (printed p.165-166) (long and short)",
+  "long": [
+   "F|\"Using the weekly CBOE Volatility Index (VIX) chart, I recently plotted 20-week Bollinger Bands around the VIX, with plus and minus one standard deviation\"",
+   "E|\"when the VIX sees a close outside these Bollinger Bands followed by the next week's close back into the band, then you have a contrarian buy signal (if coming from above the upper band back into the band, suggesting a peak in the VIX and a peak in fear to then buy the OEX)\"",
+   "E|\"The one caveat that improves performance significantly is to only take such signals when accompanied by technical price confirmation, which I used in the form of buy if the close this week is above the high of the prior week\"",
+   "X|\"buy signals (the last occurring on April 13, 2001 at 608.26) are held until a sell signal reversal occurs\""
+  ],
+  "short": [
+   "F|\"Using the weekly CBOE Volatility Index (VIX) chart, I recently plotted 20-week Bollinger Bands around the VIX, with plus and minus one standard deviation\"",
+   "E|\"when the VIX sees a close outside these Bollinger Bands followed by the next week's close back into the band, then you have a ... sell signal (if coming from below the bottom band back above it, suggesting a bottom in the VIX, or a sign that the greed/complacency period is ending).\"",
+   "E|\"The one caveat that improves performance significantly is to only take such signals when accompanied by technical price confirmation, which I used in the form of ... sell if the close this week is below the low of last week.\"",
+   "X|\"maximum profitability over all sell signals is achieved by closing the short at the end of the third week\""
+  ]
  }
 }

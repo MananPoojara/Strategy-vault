@@ -50,5 +50,48 @@
    "E|\"SHORT ENTRY If : Range/MaxList(1,V)< Average(Range/MaxList(1,V),Length) Then Sell next bar at L Stop\"",
    "X|The book gives no exit rule."
   ]
+ },
+ "jkbwts_ehrlich17": {
+  "source": "Joe Krutsinger, Building Winning Trading Systems (seminar manual, Dec 1997), Ehrlich17, printed p.6-7 (PDF p.7-8); the code on printed p.7 prints both sides",
+  "long": [
+   "F|\"Use DAILY bars for the Crude Oil\"",
+   "E|\"If Low of Today < Lowest(Low,13)[3] Then buy tomorrow at @Highest(High,3)[1] Stop;\"",
+   "X|\"$2500 money management stop, $2500 trailing stop,$55 comm. deducted\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"Use DAILY bars for the Crude Oil\"",
+   "E|\"If High of Today > Highest(High,13)[3] Then Sell tomorrow at @Lowest(Low,3)[1] Stop;\"",
+   "X|\"$2500 money management stop, $2500 trailing stop,$55 comm. deducted\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "jkbwts_kase30": {
+  "source": "Joe Krutsinger, Building Winning Trading Systems (seminar manual, Dec 1997), Kase30, printed p.14-15 (PDF p.15-16); the code on printed p.15 prints both sides",
+  "long": [
+   "F|\"Input: Length(2);\"",
+   "E|\"IF CurrentBar > 1 and Average(C,Length*2) crosses over Average(C,Length*3) Then Buy Highest(High,Length) + 1 point Stop;\"",
+   "X|\"Use on Daily Bars,British Pound, $1000 Money management stop,$55 commission\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"Input: Length(2);\"",
+   "E|\"IF CurrentBar > 1 and Average(C,Length*2) crosses below Average(C,Length*3) Then Sell Lowest(Low,Length) - 1 point Stop;\"",
+   "X|\"Use on Daily Bars,British Pound, $1000 Money management stop,$55 commission\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "jkbwts_williams19": {
+  "source": "Joe Krutsinger, Building Winning Trading Systems (seminar manual, Dec 1997), Williams 19, printed p.34-35 (PDF p.35-36); the Quick System sheet on printed p.35 prints both sides",
+  "long": [
+   "F|\"PH ((H+L+C)/3*2)-L; PL ((H+L+C)/3*2)-H; Length 16\"",
+   "E|\"LONG ENTRY Buy next bar at Highest(PH,Length)+1 point Stop\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"PH ((H+L+C)/3*2)-L; PL ((H+L+C)/3*2)-H; Length 16\"",
+   "E|\"SHORT ENTRY Sell next bar at Lowest(PL,Length)- 1 point Stop\"",
+   "X|The book gives no exit rule."
+  ]
  }
 }

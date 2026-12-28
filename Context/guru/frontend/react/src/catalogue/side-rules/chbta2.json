@@ -278,5 +278,43 @@
    "X|we will test an arbitrary trend following exit: exiting on the close of the twentieth day in the trade.",
    "X|using a $3,000 initial stop"
   ]
+ },
+ "ch_bta2_xopp": {
+  "source": "Beyond Technical Analysis (Chande), ch. 4 (Identifying Extraordinary Opportunities), PDF p.150, 151 (long) and p.150, 151 (short)",
+  "long": [
+   "F|Use a 50-day SMA and plot a 3-percent trading band around it. Then a 7-day SMA must cross outside the upper or lower band to complete the identification of extraordinary markets.",
+   "F|Thus, if the 7-day SMA crosses above the upper 3-percent band, an upside extraordinary situation is declared",
+   "E|These calculations combined the usual 20-day channel breakout with the rules for declaring an extraordinary market opportunity.",
+   "E|The long entry rule requires that the 7-day SMA be beyond 1.03 times the 50-day SMA in order to purchase just above the highest high of the last 20 days.",
+   "X|The exit was on the close of the twentieth day",
+   "X|a $3,000 stop and $100 for slippage and commissions were used"
+  ],
+  "short": [
+   "F|Use a 50-day SMA and plot a 3-percent trading band around it. Then a 7-day SMA must cross outside the upper or lower band to complete the identification of extraordinary markets.",
+   "F|A converse definition is applicable for bearish markets.",
+   "E|These calculations combined the usual 20-day channel breakout with the rules for declaring an extraordinary market opportunity.",
+   "E|\"The opposite conditions are needed for the short trades.\" The book does not print the short rule in full.",
+   "X|The exit was on the close of the twentieth day",
+   "X|a $3,000 stop and $100 for slippage and commissions were used"
+  ]
+ },
+ "ch_bta2_xopp_trail": {
+  "source": "Beyond Technical Analysis (Chande), ch. 4 (Identifying Extraordinary Opportunities, Table 4.23), PDF p.150, 151, 152, 153 (long) and p.150, 151, 152, 153 (short)",
+  "long": [
+   "F|Use a 50-day SMA and plot a 3-percent trading band around it. Then a 7-day SMA must cross outside the upper or lower band to complete the identification of extraordinary markets.",
+   "F|Table 4.23 Performance results with 1 percent trading band and trailing 20-day stop",
+   "E|These calculations combined the usual 20-day channel breakout with the rules for declaring an extraordinary market opportunity.",
+   "E|[Table 4.22 rule] The long entry rule requires that the 7-day SMA be beyond 1.03 times the 50-day SMA in order to purchase just above the highest high of the last 20 days.",
+   "X|the results of adding a trailing stop and narrowing the bands are shown in Table 4.23",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|Use a 50-day SMA and plot a 3-percent trading band around it. Then a 7-day SMA must cross outside the upper or lower band to complete the identification of extraordinary markets.",
+   "F|Table 4.23 Performance results with 1 percent trading band and trailing 20-day stop",
+   "E|These calculations combined the usual 20-day channel breakout with the rules for declaring an extraordinary market opportunity.",
+   "E|\"The opposite conditions are needed for the short trades.\" The book does not print the short rule in full.",
+   "X|the results of adding a trailing stop and narrowing the bands are shown in Table 4.23",
+   "X|The book does not give an exact exit."
+  ]
  }
 }

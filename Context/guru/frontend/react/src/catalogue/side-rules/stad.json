@@ -404,5 +404,24 @@
    "E|If SellSetup Then Sell Next Bar on Open;",
    "X|The book gives no exit rule."
   ]
+ },
+ "stad10_mwt": {
+  "source": "Omega Research STAD Club Vol. 10, Chapter 1 JK Monday We Trade, PDF p.12-13 (long) and p.12-13 (short); the printed code line says Input: Length(5) while the rules, the inputs table and the text say a two-day average (two-day quoted); StopLoss_Amount 1500 (p.12) is set in the Common Stops Appendix, which is not printed on these pages",
+  "long": [
+   "F|Length 2",
+   "E|a) Buy at the open on Monday if Friday's close was above a two-day simple moving average.",
+   "E|If DayOfWeek(Date) = Friday AND Close > Average(Close, Length) Then Buy Next Bar at Market;",
+   "X|Place a money-management protective stop, limiting the potential loss on the trade to a specified dollar amount (not counting possible slippage if the stop is hit).",
+   "X|If not stopped out during the day, exit on the close.",
+   "X|SetExitOnClose;"
+  ],
+  "short": [
+   "F|Length 2",
+   "E|b) Sell short at the open on Monday if Friday's close was below a two-day simple moving average.",
+   "E|If DayOfWeek(Date) = Friday AND Close <= Average(Close, Length) Then Sell Next Bar at Market;",
+   "X|Place a money-management protective stop, limiting the potential loss on the trade to a specified dollar amount (not counting possible slippage if the stop is hit).",
+   "X|If not stopped out during the day, exit on the close.",
+   "X|SetExitOnClose;"
+  ]
  }
 }

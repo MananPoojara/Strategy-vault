@@ -1,0 +1,23 @@
+{
+ "lbdt_swing_stoch": {
+  "source": "Day Trading Systems and Methods, Swing Reversals plus Stochastics, PDF p.39-40 (long and short)",
+  "long": [
+   "F|Use 30-minute bars on the S&P futures and a nine-period slow stochastic.",
+   "F|Watch for the short-term key reversal or swing reversal patterns we described above.",
+   "F|This is a three-bar pattern with a swing low that makes a new short-term low followed by a third bar, which does not make a low and whose close is above the swing close.",
+   "E|Enter the trade when you've observed a key reversal pattern that is accompanied by a stochastic reading (%D) below 30 for a buy pattern, or above 70 if it's a sell pattern.",
+   "X|Set a protective stop a tick or two outside the swing high or low.",
+   "X|If this stop is too far away to be comfortable, use a tighter dollar stop.",
+   "X|Exit on any key reversal patterns in the opposite direction or at the close."
+  ],
+  "short": [
+   "F|Use 30-minute bars on the S&P futures and a nine-period slow stochastic.",
+   "F|Watch for the short-term key reversal or swing reversal patterns we described above.",
+   "F|The reverse of this pattern would be used for identifying market tops.",
+   "E|Enter the trade when you've observed a key reversal pattern that is accompanied by a stochastic reading (%D) below 30 for a buy pattern, or above 70 if it's a sell pattern.",
+   "X|Set a protective stop a tick or two outside the swing high or low.",
+   "X|If this stop is too far away to be comfortable, use a tighter dollar stop.",
+   "X|Exit on any key reversal patterns in the opposite direction or at the close."
+  ]
+ }
+}

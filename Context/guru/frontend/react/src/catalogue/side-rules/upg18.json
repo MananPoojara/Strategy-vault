@@ -43,5 +43,22 @@
    "X|\"IF MarketPosition=-1 and BarsSinceEntry >=Walk Then Buy to Cover(\"SX\") Next Bar at Market;\"",
    "X|\"Exit all trades with on the open after being in the trade 6 days (If Walk = 6)\""
   ]
+ },
+ "upg18_traders_dream": {
+  "source": "Joe Krutsinger, Traders Dream for TS, Open Code.rar -> Open Code.txt (system code only, no PDF page)",
+  "long": [
+   "E|\"IF C < C[2] Then Buy Next Bar H Stop;\"",
+   "X|\"Inputs:STP(300);\"",
+   "X|\"SetStopLoss(STP);\"",
+   "X|\"SetStopContract;\"",
+   "X|\"SetExitOnClose;\""
+  ],
+  "short": [
+   "E|\"IF C >= C[2] Then Sell Short Next Bar L Stop;\"",
+   "X|\"Inputs:STP(300);\"",
+   "X|\"SetStopLoss(STP);\"",
+   "X|\"SetStopContract;\"",
+   "X|\"SetExitOnClose;\""
+  ]
  }
 }

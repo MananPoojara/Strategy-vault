@@ -338,5 +338,35 @@
    "X|if(marketPosition = –1) then begin BuyToCover (\"shortLoss\")next bar at shortProtStop on a stop;",
    "X|BuyToCover (\"shortProfit\")next bar at shortProfitStop on a limit;"
   ]
+ },
+ "pbwts_mom_rsi": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.4 Momentum, RSI-Based Strategy with Built-in Money Management, PDF p.89-90 (long and short)",
+  "long": [
+   "E|if(Momentum(Close,momLength)>0 and RSI(Close,rsiLength) crosses below 60) then begin buy(\"Mom+RetB\")next bar at Lowest(Low,3) limit;",
+   "X|SetStopLoss(protStop$);",
+   "X|SetPercentTrailing(trailStopThresh$,trailStopPrcnt);"
+  ],
+  "short": [
+   "E|if(Momentum(Close,momLength)<0 and RSI(Close,rsiLength) crosses above 40) then begin SellShort(\"Mom-RetS\") next bar at Highest(High,3) limit;",
+   "X|SetStopLoss(protStop$);",
+   "X|SetPercentTrailing(trailStopThresh$,trailStopPrcnt);"
+  ]
+ },
+ "pbwts_cot": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.8 Commitment of Traders (CotTrader), PDF p.191-192 (long and short)",
+  "long": [
+   "F|bullPos = cotBullsArray[arrayIndex];",
+   "F|bearPos = cotBearsArray[arrayIndex];",
+   "E|if(value2 < value1 and barDelay = 3)then begin if(bullPos > bearPos) then {if the bulls = bears no new action} begin",
+   "E|buy tomorrow at Open;",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|bullPos = cotBullsArray[arrayIndex];",
+   "F|bearPos = cotBearsArray[arrayIndex];",
+   "E|if(value2 < value1 and barDelay = 3)then begin",
+   "E|if(bullPos < bearPos) then {if the bears = bulls no new action} begin sell short tomorrow at Open;",
+   "X|The book gives no exit rule."
+  ]
  }
 }

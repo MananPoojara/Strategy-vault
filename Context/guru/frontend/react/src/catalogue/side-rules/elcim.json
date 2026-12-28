@@ -15,5 +15,20 @@
    "X|If you go short in a downtrend after the two-day EMA of Force Index turns positive, cover when it turns negative.",
    "X|You need to place stops where they are not likely to be hit, outside of the range of market noise (see SafeZone on page 173)."
   ]
+ },
+ "elcim_impulse": {
+  "source": "Come Into My Trading Room (Elder, 2002), Ch.6 Trading, Impulse System, PDF p.170 (long and short entries) and p.172 (exits)",
+  "long": [
+   "F|Use a 26-week EMA, the slope of weekly MACD-Histogram, or both, on the weekly chart.",
+   "F|The Impulse System uses a 13-day EMA and a 12-26-9 MACD-Histogram.",
+   "E|When the weekly trend is up, turn to the daily charts and wait for both the 13-day EMA and MACD-Histogram to turn up. When both inertia and momentum rise, you have a strong buy signal, telling you to get long and stay long until the buy signal disappears.",
+   "X|Hop off as soon as a single indicator turns down. Usually, daily MACD-Histogram turns first as the upside momentum starts weakening. When the buy signal disappears, sell without waiting for a sell signal."
+  ],
+  "short": [
+   "F|Use a 26-week EMA, the slope of weekly MACD-Histogram, or both, on the weekly chart.",
+   "F|The Impulse System uses a 13-day EMA and a 12-26-9 MACD-Histogram.",
+   "E|When the weekly trend is down, turn to the daily charts and wait for both the 13-day EMA and MACD-Histogram to turn down. They give you a signal to go short, but be ready to cover when that signal disappears.",
+   "X|Cover shorts as soon as one of those indicators stops giving a sell signal."
+  ]
  }
 }

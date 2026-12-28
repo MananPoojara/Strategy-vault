@@ -1,0 +1,19 @@
+{
+ "hgrail_bracket": {
+  "source": "The Holy Grail Trading System, Appendix 1: The Grail System, rules of trade placement, PDF p.92, long and short",
+  "long": [
+   "F|\"At exactly 8am UK Time take the price of GBP USD\"",
+   "E|\"Place a Buy stop at price +40 pips\"",
+   "E|\"If trade entry level is hit, delete second trade order\"",
+   "X|\"stop loss 80 pips, take profit 240 pips, trailing stop 60 pips\"",
+   "X|\"Close all trades at 6pm UK time\""
+  ],
+  "short": [
+   "F|\"At exactly 8am UK Time take the price of GBP USD\"",
+   "E|\"Place a sell stop at price -40 pips\"",
+   "E|\"If trade entry level is hit, delete second trade order\"",
+   "X|\"stop loss 80 pips, take profit 240 pips, trailing stop 60 pips\"",
+   "X|\"Close all trades at 6pm UK time\""
+  ]
+ }
+}

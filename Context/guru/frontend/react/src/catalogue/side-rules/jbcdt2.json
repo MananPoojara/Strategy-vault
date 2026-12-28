@@ -40,5 +40,22 @@
    "X|\"Exit on the first profitable opening (FPO).\"",
    "X|\"Stop loss $3500.\""
   ]
+ },
+ "jbcdt2_add": {
+  "source": "Jake Bernstein, The Compleat Day Trader II, ch.13 Accumulation Distribution Oscillator Derivative, ADD Signals, PDF p.188 (printed p.164) (long and short)",
+  "long": [
+   "F|\"Compute the A/D values.\"",
+   "F|\"Compute a simple 28-period moving average of the A/D values.\"",
+   "E|\"A buy signal occurs when the A/D line crosses above its moving average after being below it.\"",
+   "E|\"In order for a signal to be valid, the crossover must remain in effect for at least two postings of the values. This is done in order to avoid whipsaw moves.\"",
+   "X|\"All trades are exited at the end of the day session - win, lose, or draw.\""
+  ],
+  "short": [
+   "F|\"Compute the A/D values.\"",
+   "F|\"Compute a simple 28-period moving average of the A/D values.\"",
+   "E|\"A sell signal occurs when the A/D line crosses below its moving average after being above it.\"",
+   "E|\"In order for a signal to be valid, the crossover must remain in effect for at least two postings of the values. This is done in order to avoid whipsaw moves.\"",
+   "X|\"All trades are exited at the end of the day session - win, lose, or draw.\""
+  ]
  }
 }

@@ -15,5 +15,50 @@
    "E|\"Sell short the opening after FibCMO closes above the trigger of '+34'.\"",
    "X|\"Cover the short position if there is a close below the lower standard error band.\""
   ]
+ },
+ "sixpk_seb_classic": {
+  "source": "The Six-Pack Trading System, 1-SEB Classic, PDF p.1 and Formulae PDF p.13; long and short on the same page",
+  "long": [
+   "F|\"Initiate trades only if the 34 sma confirms the direction of the signal (the trend is your friend).\"",
+   "F|\"SEB = lin. reg:8; 2 std. err.; 3sma\" (PDF p.13)",
+   "E|\"Buy the opening after price closes below the lower standard error band.\"",
+   "X|\"Cover the long position if there is a close above the upper standard error band.\""
+  ],
+  "short": [
+   "F|\"Initiate trades only if the 34 sma confirms the direction of the signal (the trend is your friend).\"",
+   "F|\"SEB = lin. reg:8; 2 std. err.; 3sma\" (PDF p.13)",
+   "E|\"Sell short the opening after price closes above the upper standard error band.\"",
+   "X|\"Cover the short position if there is a close below the lower standard error band.\""
+  ]
+ },
+ "sixpk_storsi": {
+  "source": "The Six-Pack Trading System, II-StoRSI, PDF p.3 (read from the page image) and Formulae PDF p.13; long and short on the same page",
+  "long": [
+   "F|\"Initiate trades only if the 21 sma confirms the direction of the signal (the trend is your friend).\"",
+   "F|\"StoRSI = Mov( ( RSI(8) - LLV( RSI(8) ,8 ) ) / ( ( HHV( RSI(8) ,8) ) - LLV(RSI(8),8) ),3,E) *100\" (PDF p.13)",
+   "E|\"Buy the opening after StoRSI closes below the trigger of '10'.\"",
+   "X|\"Cover the long position if there is a close above the trigger of '90'.\""
+  ],
+  "short": [
+   "F|\"Initiate trades only if the 21 sma confirms the direction of the signal (the trend is your friend).\"",
+   "F|\"StoRSI = Mov( ( RSI(8) - LLV( RSI(8) ,8 ) ) / ( ( HHV( RSI(8) ,8) ) - LLV(RSI(8),8) ),3,E) *100\" (PDF p.13)",
+   "E|\"Sell short the opening after StoRSI closes above the trigger of '90'.\"",
+   "X|\"Cover the short position if there is a close below the trigger of '10'.\""
+  ]
+ },
+ "sixpk_cmo3": {
+  "source": "The Six-Pack Trading System, VI-CMO3, PDF p.11 and Formulae PDF p.13; long and short on the same page",
+  "long": [
+   "F|\"Initiate trades only if the 34 sma confirms the direction of the signal (the trend is your friend).\"",
+   "F|\"CMO3 = CMO set to 3 periods\" (PDF p.13)",
+   "E|\"Buy the opening after the CMO3 closes below the trigger of '-21'.\"",
+   "X|\"Cover the long position if the CMO3 closes above the '+21'.\""
+  ],
+  "short": [
+   "F|\"Initiate trades only if the 34 sma confirms the direction of the signal (the trend is your friend).\"",
+   "F|\"CMO3 = CMO set to 3 periods\" (PDF p.13)",
+   "E|\"Sell short the opening after CMO3 closes above the trigger of '+21'.\"",
+   "X|\"Cover the short position if the CMO3 closes below '-21'.\""
+  ]
  }
 }

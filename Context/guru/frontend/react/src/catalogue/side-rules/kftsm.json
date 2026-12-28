@@ -493,5 +493,20 @@
    "X|\"IF CLOSE CROSSES ABOVE inlower THEN EXITSHORT 1 CONTRACT NEXT BAR AT MARKET;\"",
    "X|\"IF CLOSE CROSSES ABOVE mavg THEN EXITSHORT 1 CONTRACT NEXT BAR AT MARKET;\""
   ]
+ },
+ "kftsm_swing": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 5 Percentage Swings, PDF p.151, and Ch 8 Table 8.2 swing breakout, PDF p.278 (long and short)",
+  "long": [
+   "F|\"The swing filter, expressed as a percentage p, avoids this problem. Minimum swing value MSVt = p × pricet\"",
+   "F|\"swhigh is the highest price that occurs before a price decline of p*swhigh, where p is a percent. swlow is the lowest price that occurs before a rally of p*swlow, where p is a percent.\"",
+   "E|\"BUY if high > swhigh\" \"Buy when the current high exceeds the previous swing high.\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ],
+  "short": [
+   "F|\"The swing filter, expressed as a percentage p, avoids this problem. Minimum swing value MSVt = p × pricet\"",
+   "F|\"swhigh is the highest price that occurs before a price decline of p*swhigh, where p is a percent. swlow is the lowest price that occurs before a rally of p*swlow, where p is a percent.\"",
+   "E|\"SELL if low < swlow\" \"Sell when the current low falls below the previous swing low.\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ]
  }
 }

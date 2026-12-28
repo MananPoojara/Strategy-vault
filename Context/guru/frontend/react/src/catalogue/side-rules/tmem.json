@@ -1,0 +1,67 @@
+{
+ "tmem_bounce": {
+  "source": "The 3-Minute E-Mini Trading System, 12th ed., Section 7 Strategy #1 (PDF p.17), and Section 12 B (PDF p.23)",
+  "long": [
+   "E|\"If a higher high, a higher low, and a lower close than yesterday, BUY tomorrow if price goes above yesterday's high.\"",
+   "X|\"we strongly recommend against holding any position beyond the end of the U.S. trading hours.\"",
+   "X|\"Thus, there are only two ways a trade is closed: by hitting the stop order price, or by closing the position at the end of US trading hours.\""
+  ],
+  "short": [
+   "E|\"If a lower high, a lower low, and a higher close than yesterday, SELL tomorrow if price goes below yesterday's low.\"",
+   "X|\"we strongly recommend against holding any position beyond the end of the U.S. trading hours.\"",
+   "X|\"Thus, there are only two ways a trade is closed: by hitting the stop order price, or by closing the position at the end of US trading hours.\""
+  ]
+ },
+ "tmem_escalator": {
+  "source": "The 3-Minute E-Mini Trading System, 12th ed., Section 8 Strategy #2 (PDF p.18), and Section 12 B (PDF p.23)",
+  "long": [
+   "E|\"If today closed below yesterday's low, BUY tomorrow if the price goes above today's high.\"",
+   "X|\"we strongly recommend against holding any position beyond the end of the U.S. trading hours.\"",
+   "X|\"Thus, there are only two ways a trade is closed: by hitting the stop order price, or by closing the position at the end of US trading hours.\""
+  ],
+  "short": [
+   "E|\"If today closed above yesterday's high, SELL tomorrow if the price goes below today's low.\"",
+   "X|\"we strongly recommend against holding any position beyond the end of the U.S. trading hours.\"",
+   "X|\"Thus, there are only two ways a trade is closed: by hitting the stop order price, or by closing the position at the end of US trading hours.\""
+  ]
+ },
+ "tmem_opening": {
+  "source": "The 3-Minute E-Mini Trading System, 12th ed., Section 9 Strategy #3 (PDF p.19), and Section 12 B (PDF p.23)",
+  "long": [
+   "E|\"If today opens below yesterday's low, BUY today if the price goes above yesterday's low.\"",
+   "X|\"we strongly recommend against holding any position beyond the end of the U.S. trading hours.\"",
+   "X|\"Thus, there are only two ways a trade is closed: by hitting the stop order price, or by closing the position at the end of US trading hours.\""
+  ],
+  "short": [
+   "E|\"If today opens above yesterday's high, SELL today if the price goes below yesterday's high.\"",
+   "X|\"we strongly recommend against holding any position beyond the end of the U.S. trading hours.\"",
+   "X|\"Thus, there are only two ways a trade is closed: by hitting the stop order price, or by closing the position at the end of US trading hours.\""
+  ]
+ },
+ "tmem_wider": {
+  "source": "The 3-Minute E-Mini Trading System, 12th ed., Section 10 Strategy #4 (PDF p.20), and Section 12 B (PDF p.23)",
+  "long": [
+   "E|\"If an outside day (higher high and lower low) and closed below yesterday's close, BUY at tomorrow's open plus 10% of today's range.\"",
+   "X|\"we strongly recommend against holding any position beyond the end of the U.S. trading hours.\"",
+   "X|\"Thus, there are only two ways a trade is closed: by hitting the stop order price, or by closing the position at the end of US trading hours.\""
+  ],
+  "short": [
+   "E|\"If an outside day (higher high and lower low) and closed above yesterday's close, SELL at tomorrow's open minus 10% of today's range.\"",
+   "X|\"we strongly recommend against holding any position beyond the end of the U.S. trading hours.\"",
+   "X|\"Thus, there are only two ways a trade is closed: by hitting the stop order price, or by closing the position at the end of US trading hours.\""
+  ]
+ },
+ "tmem_modesc": {
+  "source": "The 3-Minute E-Mini Trading System, 12th ed., Section 11 Strategy #5 (PDF p.21), and Section 12 B (PDF p.23)",
+  "long": [
+   "E|\"If a higher high, low and close than yesterday, and today's close is lower than today's open or in the lower third of today's range, BUY tomorrow if the price goes above today's high.\"",
+   "X|\"we strongly recommend against holding any position beyond the end of the U.S. trading hours.\"",
+   "X|\"Thus, there are only two ways a trade is closed: by hitting the stop order price, or by closing the position at the end of US trading hours.\""
+  ],
+  "short": [
+   "E|\"If a lower high, low and close than yesterday, and today's close is higher than today's open or in the upper third of today's range, SELL tomorrow if the price goes below today's low.\"",
+   "X|\"we strongly recommend against holding any position beyond the end of the U.S. trading hours.\"",
+   "X|\"Thus, there are only two ways a trade is closed: by hitting the stop order price, or by closing the position at the end of US trading hours.\""
+  ]
+ }
+}
