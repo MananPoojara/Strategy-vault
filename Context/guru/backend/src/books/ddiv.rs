@@ -78,7 +78,7 @@ fn targets(quarter: &[i32], eps: &[f64]) -> Vec<i8> {
     quarter.iter().zip(eps).map(|(&q, &e)| {
         if !first.contains_key(&q) {
             first.insert(q, e);
-            state = first.get(&(q - 4)).map_or(0, |&p: &f64| i8::from(p > 0. && (-0.25..=-0.10).contains(&(e / p - 1.))));
+            state = first.get(&(q - 4)).map_or(0, |&p: &f64| i8::from(p > 0. && crate::connors::dm_ge(p * 0.90, e, p) && crate::connors::dm_ge(e, p * 0.75, p)));
         }
         state
     }).collect()

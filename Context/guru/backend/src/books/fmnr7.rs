@@ -264,7 +264,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = Vec::new();
     let nr7 = |i: usize| (1..7).all(|k| rg(i) < rg(i - k));
     let two = id == NR72;
-    let mut t = from.max(if two { 8 } else { 7 });
+    let mut t = from.max(7); // bar 7 is the first with two NR7 bars behind it
     while t < to {
         // NR7 bar t: strictly the narrowest of the last 7 bars
         if !nr7(t) || (two && !nr7(t - 1)) { t += 1; continue; }
