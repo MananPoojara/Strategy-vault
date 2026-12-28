@@ -1911,6 +1911,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "ftm2_rg_corn_seas"=>"Held: corn futures. Ruggiero's dates come from the corn crop year (Futures Magazine Feb 2002 p.52); the card runs on the corn futures contract only.",
         "ftm2_rg_tnote_seas"=>"Held: T-note futures. Ruggiero's dates come from US Treasury seasonality (Futures Magazine Feb 2002 p.54); the card runs on the 10-year T-note futures contract only.",
         "atm10_sma30_soy"=>"Held: soybean futures. Davey tests the 30-day average crossover with a $1,000 per contract loss exit on soybean continuous futures (Active Trader, April 2010, p.26-31).",
+        "atm10_soy_extended"=>"Held: soybean futures. Davey tests the extended 30-day average crossover (target, added contract, 20-day exit) on soybean continuous futures (Active Trader, April 2010, p.28-31).",
         "jb624_cot"=>"Held: commodity futures. Bernstein says the COT commercials method works best on markets other than the financials (p.91); the card runs on commodity futures contracts only.",
         "dmst2_noisechannel2"=>"Held: bond futures points. Meyers prints a 0.625 point filter and a 1/32 tick for US Treasury Bond futures (ch. XIII); the card runs on the T-bond contract only.",
         "ptjmt_cvr4"|"ptjmt_cvr4_friday"=>"Held: S&P futures open. Connors CVR IV exits at the next day-session open and was tested on S&P 500 futures (p.17-19); the card runs on the S&P 500 futures contract only.",

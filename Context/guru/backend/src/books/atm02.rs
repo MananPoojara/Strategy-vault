@@ -80,10 +80,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Book: 30 Nasdaq-100 stocks, Sep 1992-Apr 2002, 4% risk: 945 trades, 41.3% winners, avg $89, 6.9 days (TSL Sep 2002 p.79).",
             cl("945", "41.3%", "$89", "6.9 days", "30 Nasdaq-100 stocks 9/1992-4/2002")),
         def!("atm02_vol_breakout_fut", "Futures volatility breakout: 60-day MA + Bollinger (Oct 2002 F&O TSL)", "F&O Trading System Lab · Oct 2002", "Long/Short",
-            NotTestable("held: five points are not settled by the column, more than four: (1) the Bollinger Band length (the column refers to the Trading System Lab on p.56, not on the research drive); (2) the kind of moving average, taken here as simple; (3) whether the exit stop is live on the entry day; (4) whether the same side may be re-entered on the day it is stopped out; (5) which entry fills first when both entry levels are reached in one day"),
+            Live,
             &["E|\"1. Go long tomorrow if price moves above the 60-day moving average and breaks the upper Bollinger Band.\" (F&O TSL Oct 2002 p.70)",
               "X|\"2. Exit with a profit or loss if price moves below its 30-day moving average and penetrates a lower Bollinger Band set one standard deviation away (instead of the usual two). Reverse the rules for short trades.\""],
-            "Book: 8 currency futures, Nov 1992-Jun 2002: 303 trades, 42.1% winners.", None),
+            "Book: 8 currency futures, Nov 1992-Jun 2002: 303 trades, 42.1% winners. Our choices (R4 #1075): bands 60 days (the column's Bollinger length is on p.56, not held; 60 is the printed average); entry is a stop at the higher of the average and the 2-SD upper band of the prior day; exit a stop at the lower of the 30-day average and the 1-SD lower band; the stop is not live on the entry day (entry_stop=1 makes it live); if both entries are reached the one nearer the open fills. Simple averages, population SD, no re-entry on the exit day.", None),
         def!("atm02_counterpunch_fut", "Counterpunch stock index futures system (Nov 2002 F&O TSL)", "F&O Trading System Lab · Nov 2002", "Long/Short", Live,
             &["E|\"1. Go long tomorrow on the open if a) today's close is below both yesterday's close and the close of the previous week, b) yesterday's close is below the previous day's close and c) the close of the previous week is below the close of the week before that.\" (F&O TSL p.74) Week = calendar week, week close = its last daily close",
               "X|\"2. Exit one-third of the position with a loss if the trade goes against you by 1 percent. 3. Exit one-third of the position with a profit if the trade goes your way by 4 percent.\"",
@@ -119,6 +119,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "atm02_pristine" => vec![p("bars", "Down bars", 3., 2., 6., 1.)],
         "atm02_ma_9_36" => vec![p("fast", "Short MA days", 9., 2., 50., 1.), p("slow", "Long MA days", 36., 10., 200., 1.),
             p("atr_n", "ATR days", 10., 2., 50., 1.), p("k", "Stop x ATR", 4., 1., 10., 0.5)],
+        "atm02_vol_breakout_fut" => vec![p("bb_n", "Band and entry average days", 60., 10., 100., 5.), p("k_entry", "Entry band SD", 2., 0.5, 3., 0.25),
+            p("exit_n", "Exit average days", 30., 5., 100., 5.), p("k_exit", "Exit band SD", 1., 0.5, 3., 0.25), p("entry_stop", "Exit stop live on the entry day (0/1)", 0., 0., 1., 1.)],
         "atm02_idnr4" => vec![p("nr", "Narrowest range of days", 4., 2., 10., 1.), p("k_stop", "Stop x prior range", 1., 0.25, 5., 0.25),
             p("k_tgt", "Target x prior range", 3., 0.5, 10., 0.25)],
         "atm02_counterpunch_fut" => vec![p("stop_pct", "Part 1 stop %", 1., 0.25, 5., 0.25), p("tgt1_pct", "Part 1 target %", 4., 1., 10., 0.25),
@@ -257,6 +259,24 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if t == q.ei { return None; }
                 let r = rg[q.sig];
                 levels(x, t, q.dir, Some(q.epx - q.dir * ks * r), Some(q.epx + q.dir * kt * r))
+            })
+        }
+        "atm02_vol_breakout_fut" => {
+            let (n, m) = (u("bb_n"), u("exit_n"));
+            let (mid, out_ma) = (sma(c, n), sma(c, m));
+            let sd: Vec<f64> = (0..c.len()).map(|i| if i + 1 < n { f64::NAN } else {
+                (c[i + 1 - n..=i].iter().map(|v| (v - mid[i]).powi(2)).sum::<f64>() / n as f64).sqrt() }).collect();
+            let (ke, kx, live) = (g("k_entry"), g("k_exit"), g("entry_stop") >= 0.5);
+            sim(x, from, to, &|t| {
+                let s = t - 1;
+                if !sd[s].is_finite() { return vec![]; }
+                vec![(1.0, Ord::Stop(mid[s] + (ke * sd[s]).max(0.))), (-1.0, Ord::Stop(mid[s] - (ke * sd[s]).max(0.)))]
+            }, &|t, q| {
+                if t == q.ei && !live { return None; }
+                let s = t - 1;
+                let lv = if q.dir > 0. { out_ma[s].min(mid[s] - kx * sd[s]) } else { out_ma[s].max(mid[s] + kx * sd[s]) };
+                if t == q.ei { return ((q.dir > 0. && l[t] <= lv) || (q.dir < 0. && h[t] >= lv)).then_some((lv, "stop")); }
+                levels(x, t, q.dir, Some(lv), None)
             })
         }
         "atm02_counterpunch_fut" => counterpunch(x, from, to, &g),
