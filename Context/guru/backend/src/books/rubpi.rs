@@ -145,6 +145,16 @@ mod tests {
         fills.dedup();
         assert!(fills[0] == 672 && fills[1] - fills[0] >= 32, "{fills:?}");
     }
+    /// R4 #1056, pp.375-376: with cash at 0.5% a year a 0.6% floor cannot be bought, so the plan drops to 0.4% and holds less than the 0% plan.
+    #[test]
+    fn floor_steps_lower_an_unaffordable_floor() {
+        let s: Vec<f64> = (0..200).map(|i| 100. + (i % 2) as f64).collect();
+        let rows: Vec<Row> = (0..200).map(|i| Row { ticker: "SPY".into(), date: format!("20{:02}-{:02}-{:02}", 10 + i / 100, i / 10 % 10 + 1, i % 10 + 1), open: s[i], high: s[i], low: s[i], close: s[i], volume: None }).collect();
+        let x = crate::connors::Ctx::new(&rows, &rows, &[]);
+        let (bill, tb) = (vec![1.0; 200], vec![0.5; 200]);
+        let first = |steps: f64| super::events(&x, &s, None, &bill, &tb, 0, 199, &crate::connors::Params::from([("window".into(), 63.), ("floor_steps".into(), steps)]))[0].1;
+        assert!(first(1.) > 0. && first(1.) < first(0.), "{} {}", first(1.), first(0.));
+    }
     #[test]
     #[ignore]
     fn rubpi_dump() {
