@@ -639,17 +639,19 @@ pub fn late_open_fill(x: &crate::connors::Ctx, trades: &mut [crate::connors::Tra
         // the minutes the run's card registered for this trade: (entry, exit, exit at the close)
         let reg = fill_minutes(ticker, t);
         let day = |i: usize| late_minute(x, ticker, i);
-        // the late minute when `px` is the day's first print and the order (registered at `when`) was filled there
-        let late = |i: usize, px: f64, when: Option<u16>| {
+        let kind = t.entry_kind;
+        // the late minute when `px` is the day's first print of an open fill: registered (`when`) in the first minute, or,
+        // unregistered, when its own rule is the open (R4 #1077 (1): an equal price alone is a coincidence)
+        let open_exit = t.reason.contains("open") && !t.reason.contains("opening range");
+        let late = |i: usize, px: f64, when: Option<u16>, at_open: bool| {
             let (m, at) = day(i)?;
             let first = same_px(px, x.r[i].open) || (!min.opening_minute_dropped(&x.r[i].date) && same_px(px, m[0].o));
-            (first && when.is_none_or(|w| w <= m[0].m)).then_some((m, at))
+            (first && when.map_or(at_open, |w| w <= m[0].m)).then_some((m, at))
         };
-        let kind = t.entry_kind;
         let mut entry_at = None;
         for (n, l) in t.legs.iter_mut().enumerate() {
             if kind == "close" { break; }
-            if let Some((m, at)) = late(l.i, l.px, if n == 0 { reg.map(|v| v.0) } else { None }) {
+            if let Some((m, at)) = late(l.i, l.px, if n == 0 { reg.map(|v| v.0) } else { None }, kind == "open") {
                 // moving it here would leave the card's levels on the old price: count it instead
                 if entry_level { left += 1; continue; }
                 l.px = m[at].o;
@@ -662,7 +664,7 @@ pub fn late_open_fill(x: &crate::connors::Ctx, trades: &mut [crate::connors::Tra
             if i != first_leg {
                 // a later bar: an order working from the day's start; never a close order
                 let at_close = reg.is_some_and(|v| v.2) || same_px(px, x.r[i].close);
-                return match late(i, px, reg.map(|v| v.1)) { Some((m, at)) if !at_close => m[at].o, _ => px };
+                return match late(i, px, reg.map(|v| v.1), open_exit) { Some((m, at)) if !at_close => m[at].o, _ => px };
             }
             // the entry bar: only an exit the late entry overtakes
             let Some((_, m, at)) = entry_at.as_ref().filter(|e| e.0 == i) else { return px };
@@ -1041,6 +1043,36 @@ mod q18_daily_range_tests {
         assert_eq!(t[0].exit_px, 100.);
     }
     #[test]
+    fn r4_1077_an_equal_price_alone_is_no_open_fill() {
+        let day: &[&str] = &["09:30,100,101,99,100", "09:31,101,102,100,101", "11:30,100,101,99,100"];
+        let m: &'static Minutes = Box::leak(Box::new(load("equal_px", &[("2017-01-03", day)])));
+        let rows = [crate::Row { ticker: "SPX".into(), date: "2017-01-03".into(), open: 100., high: 102., low: 99., close: 100.5, volume: None }];
+        let mut x = crate::connors::Ctx::new(&rows, &rows, &[]);
+        x.minutes = Some(m);
+        let run = |kind, at: Option<u16>| {
+            let _f = fill_scope();
+            let mut t = [day_trade(1., 0, 100., 0, 100.5, "r", kind, false)];
+            if let Some(at) = at { note_fill("SPX", &t[0], (at, 959, true)); }
+            late_open_fill(&x, &mut t, false);
+            t[0].legs[0].px
+        };
+        assert_eq!(run("limit", None), 100.); // unregistered level fill: left alone
+        assert_eq!(run("limit", Some(690)), 100.); // filled 11:30
+        assert_eq!(run("limit", Some(570)), 101.); // registered in the first minute
+        assert_eq!(run("open", None), 101.); // the card's rule is the open
+        // a later-bar exit at the open's price: moved only when its own reason is the open, whatever the entry was
+        let rows = [crate::Row { date: "2017-01-02".into(), ..rows[0].clone() }, rows[0].clone()];
+        let mut x = crate::connors::Ctx::new(&rows, &rows, &[]);
+        x.minutes = Some(m);
+        let exit = |why| {
+            let mut t = [day_trade(1., 0, 90., 1, 100., why, "open", false)];
+            late_open_fill(&x, &mut t, false);
+            t[0].exit_px
+        };
+        assert_eq!(exit("stop"), 100.);
+        assert_eq!(exit("next open"), 101.);
+    }
+    #[test]
     fn r4_988_spx_first_open_fills_at_the_late_open() {
         let day: &[&str] = &["09:30,100,100,90,95", "09:31,101,102,101,102", "09:32,102,103,102,103", "09:33,103,104,103,104",
             "09:34,104,105,104,105", "09:35,105,106,105,106", "09:36,106,107,106,107"];
@@ -1048,7 +1080,7 @@ mod q18_daily_range_tests {
         let rows: Vec<crate::Row> = ["2016-01-04", "2017-01-03"].iter().map(|d| crate::Row { ticker: "SPX".into(), date: d.to_string(), open: 100., high: 107., low: 90., close: 107., volume: None }).collect();
         let mut x = crate::connors::Ctx::new(&rows, &rows, &[]);
         x.minutes = Some(m);
-        let tr = |i, px, xp| day_trade(1., i, px, i, xp, "r", "open", false);
+        let tr = |i, px, xp| day_trade(1., i, px, i, xp, "next open", "open", false);
         let mut t = vec![tr(0, 100., 107.), tr(1, 100., 107.), tr(1, 100., 92.), tr(1, 103., 100.)];
         let mut held = tr(0, 100., 100.);
         held.exit_i = 1;
