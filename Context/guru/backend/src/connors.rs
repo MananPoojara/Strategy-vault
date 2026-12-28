@@ -325,6 +325,8 @@ pub struct Ctx<'a> {
     /// The benchmark's close aligned by date (NaN where it has no bar) and its own 63-day simple moving average aligned the same way
     /// (computed on the benchmark's own bars, so gaps in this ticker do not change it); used by the beta-trend card (atm01_beta, Q479).
     pub bench_c: Vec<f64>,
+    /// The benchmark's high and low aligned by date (NaN where it has no bar), for an index swing chart (books/rvpnf.rs).
+    pub bench_hl: Vec<(f64, f64)>,
     pub bench_ma63: Vec<f64>,
     /// Trusted market of a server-qualified native stock (set only by the server from catalogue evidence; None for
     /// index/ETF series). Used for the instrument's real tick in stock runs: NSE 0.05 INR, US 0.01 USD.
@@ -432,6 +434,10 @@ impl<'a> Ctx<'a> {
                 let bc: Vec<f64> = bench.iter().map(|b| b.close).collect();
                 let at: std::collections::HashMap<&str, f64> = bench.iter().zip(hv(&bc, 100)).map(|(b, d)| (b.date.as_str(), d)).collect();
                 r.iter().map(|x| at.get(x.date.as_str()).copied().unwrap_or(f64::NAN)).collect()
+            },
+            bench_hl: {
+                let at: std::collections::HashMap<&str, (f64, f64)> = bench.iter().map(|b| (b.date.as_str(), (b.high, b.low))).collect();
+                r.iter().map(|x| at.get(x.date.as_str()).copied().unwrap_or((f64::NAN, f64::NAN))).collect()
             },
             bench_c: {
                 let at: std::collections::HashMap<&str, f64> = bench.iter().map(|b| (b.date.as_str(), b.close)).collect();

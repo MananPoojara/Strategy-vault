@@ -127,6 +127,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(engine(x, from, to, p, &mut vec![]))
 }
 
+/// The plain swing chart from the first bar: trend after each bar (+1, -1, 0 unknown) and its continuation signals (bar, price, direction, first since the change of trend).
+pub(crate) fn chart(x: &Ctx, to: usize) -> (Vec<f64>, Vec<(usize, f64, f64, bool)>) {
+    let mut sp = Params::new();
+    sp.insert("sar".into(), 1.);
+    let mut phases = vec![];
+    let mut trend = vec![0.0; to + 1];
+    if to > 0 { for t in engine(x, 0, to, &sp, &mut phases) { trend[t.legs[0].i..].fill(t.dir); } }
+    (trend, phases)
+}
+
 fn hedge(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let g = |k: &str| super::jb624::getp(id, p, k);
     let stop_f = g("stop") / 100.;
@@ -139,7 +149,7 @@ fn hedge(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let chart = engine(x, from, to, &sp, &mut phases);
     let late = |i: usize| { let md = &x.r[i].date[5..10]; &md[..2] == "12" && md > "12-07" };
     let ups: Vec<(usize, f64)> = chart.iter().filter(|t| t.dir > 0. && !late(t.legs[0].i)).map(|t| (t.legs[0].i, t.legs[0].px)).collect();
-    let signals: Vec<(usize, f64)> = if id == HEDGE_A { chart.iter().filter(|t| t.dir < 0.).map(|t| (t.legs[0].i, t.legs[0].px)).collect() } else { phases };
+    let signals: Vec<(usize, f64)> = if id == HEDGE_A { chart.iter().filter(|t| t.dir < 0.).map(|t| (t.legs[0].i, t.legs[0].px)).collect() } else { phases.iter().filter(|s| s.2 < 0.).map(|s| (s.0, s.1)).collect() };
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out: Vec<Trade> = vec![];
     let mut free = 0usize; // bar of the last exit
@@ -165,8 +175,8 @@ fn hedge(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
-/// The swing chart. In stop-and-reverse mode (`sar`) no continuation positions are opened; downward linear-phase signals are listed in `phases` instead.
-fn engine(x: &Ctx, from: usize, to: usize, p: &Params, phases: &mut Vec<(usize, f64)>) -> Vec<Trade> {
+/// The swing chart. In stop-and-reverse mode (`sar`) no continuation positions are opened; continuation (linear-phase) signals are listed in `phases` instead.
+fn engine(x: &Ctx, from: usize, to: usize, p: &Params, phases: &mut Vec<(usize, f64, f64, bool)>) -> Vec<Trade> {
     let id = ID;
     let g = |k: &str| super::jb624::getp(id, p, k);
     let (b, bep, tp, cap, nrun) = (g("buf") / 100., g("be") / 100., g("tgt") / 100., g("cap") / 100., g("run").round() as usize);
@@ -313,7 +323,7 @@ fn engine(x: &Ctx, from: usize, to: usize, p: &Params, phases: &mut Vec<(usize, 
                 let stop = if d < 0. { sw * (1. + b) } else { sw * (1. - b) };
                 let first = std::mem::take(&mut first_cont);
                 if sar {
-                    if d < 0. { phases.push((i, ep)); }
+                    phases.push((i, ep, d, first));
                 } else if let Some(q) = pos.as_ref() {
                     // linear phase: first countertrend swing, 14-day average (to yesterday) still with the trend,
                     // not 8-31 December, not more than 3 percent worse than the change-of-trend price

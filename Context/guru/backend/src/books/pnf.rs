@@ -105,7 +105,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let short = p("short", "Also sell short (1 = yes)", 1., 0., 1., 1.);
     Some(match id {
-        "pnf_davis" => vec![p("pattern", "1 rising bottom, 2 triple, 3 ascending triple, 4 spread triple, 5 triangle", 2., 1., 5., 1.), short],
+        "pnf_davis" => vec![p("pattern", "1 rising bottom, 2 triple, 3 ascending triple, 4 spread triple, 5 triangle, 6 triple with rising lows", 2., 1., 6., 1.),
+            p("early", "Pattern 2 only: enter on the first reversal when 3 boxes are gained (Rivalland p.136-137)", 0., 0., 1., 1.), short],
         "pnf_catapult" => vec![p("half", "Half on the throwback, half on the double top (1 = yes)", 0., 0., 1., 1.), short],
         "pnf_trendline" | "pnf_signal_reversed" => vec![short],
         "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
@@ -120,10 +121,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 #[derive(Clone, Copy)]
-struct Col { up: bool, lo: i64, hi: i64 }
+pub(crate) struct Col { pub(crate) up: bool, pub(crate) lo: i64, pub(crate) hi: i64 }
 
 /// Adds one day to the chart; true when a new column was started.
-fn step(cols: &mut Vec<Col>, hb: i64, lb: i64) -> bool {
+pub(crate) fn step(cols: &mut Vec<Col>, hb: i64, lb: i64) -> bool {
     let cur = cols.last_mut().unwrap();
     if cur.up {
         if hb > cur.hi { cur.hi = hb; } else if lb <= cur.hi - 3 { let c = Col { up: false, lo: lb, hi: cur.hi - 1 }; cols.push(c); return true; }
@@ -131,11 +132,11 @@ fn step(cols: &mut Vec<Col>, hb: i64, lb: i64) -> bool {
     false
 }
 /// The far end of a column and its near end, mirrored for the bearish side (`d` = +1 bullish, -1 bearish).
-fn ext(c: Col, d: i64) -> i64 { if d > 0 { c.hi } else { -c.lo } }
-fn opp(c: Col, d: i64) -> i64 { if d > 0 { c.lo } else { -c.hi } }
+pub(crate) fn ext(c: Col, d: i64) -> i64 { if d > 0 { c.hi } else { -c.lo } }
+pub(crate) fn opp(c: Col, d: i64) -> i64 { if d > 0 { c.lo } else { -c.hi } }
 
 /// Level (mirrored) the current column has to pass for Davis pattern `n`, or None when the earlier columns do not fit.
-fn davis_level(cols: &[Col], n: i64, d: i64) -> Option<i64> {
+pub(crate) fn davis_level(cols: &[Col], n: i64, d: i64) -> Option<i64> {
     let l = cols.len();
     let x = |k: usize| (l > k).then(|| ext(cols[l - 1 - k], d)); // same-direction columns: k = 2, 4, 6, 8 back
     let o = |k: usize| (l > k).then(|| opp(cols[l - 1 - k], d)); // opposite columns: k = 1, 3 back
@@ -152,6 +153,7 @@ fn davis_level(cols: &[Col], n: i64, d: i64) -> Option<i64> {
             tops[first..=last].iter().any(|&t| t < top).then_some(top)
         }
         5 => (a < x(4)? && o(1)? > o(3)?).then_some(a),
+        6 => (x(4)? == a && o(1)? > o(3)?).then_some(a), // Rivalland p.118-128: triple top with rising lows (falling highs for the short)
         _ => None,
     }
 }
@@ -237,6 +239,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         match id {
             "pnf_davis" => if flat {
                 if let Some(lv) = davis_level(&cols, pattern, d).filter(|&lv| passed(lv)) { buy = Some((d, fill(lv), 1., None)); }
+                // jump in early: two equal tops, a higher low, and at least 3 boxes between the reversal box and the breakout box
+                if buy.is_none() && g("early", 0.) >= 0.5 && pattern == 2 && created && n >= 5 {
+                    let e = |k: usize| ext(cols[n - 1 - k], d);
+                    let o = |k: usize| opp(cols[n - 1 - k], d);
+                    if e(2) == e(4) && o(1) > o(3) && e(2) + 1 - (opp(cur, d) + 2) >= 3 { buy = Some((d, turn, 1., None)); }
+                }
             },
             "pnf_trendline" => if flat && line_break != 0 {
                 buy = Some((line_break, x.o[i], 1., None));
