@@ -26,7 +26,7 @@ const WEEKLY_NOTE: &str = "[Declared readings, not from the book] Weekly bars fr
 const SIX_NOTE: &str = "[Declared readings, not from the book] SPY 1-minute bars; 6 ES points = 60 SPY cents (a change of unit). When price has run 60 cents from a turning point with no retracement, a limit order takes the other side there. Choices (4): (1) a meaningful retracement is 20 cents (2 points) back from the run's extreme; (2) stop and exit are one trailing stop 20 cents from the best price since entry, the 2-point trail p.452 prints for another trade; no target is printed; (3) regular session only; (4) flat at the close. One trade for each run. Worst case inside a minute (the stop can follow the fill). No result figure. Unverified.";
 const TRIN_NOTE: &str = "[Declared readings, not from the book] NYSE TRIN daily close (extra_data/us, 1965-03-01 to 2020-02-10; a day without a value gives no signal). The book gives the two levels and a next-day expectation, which it uses to choose the side of the next day's set-ups (p.129). Choices (2): (1) it is traded by itself, in at the signal close; (2) out at the next close. The book's 80% is not reproduced: on the S&P 500 (Norgate $SPX, 1965-2020) the next close moved the expected way after 50.2% of 470 readings above 2.0 and 44.1% of 1,373 below 0.60 (up to 2005: 46.5% and 43.5%). Unverified.";
 
-const PIVOT_NOTE: &str = "[Declared readings, not from the book] Book (p.184-195), SPY 1-minute bars with the printed stock settings: limit orders 5 cents in front of a level; the levels are the daily, weekly and monthly floor pivots and the daily midpoints; after price goes through a level and a quarter of the way to the next, bid (or offer) the first retracement to it; always fade the first move to the central daily pivot (p.188); half off in front of the next level, stop then just beyond the entry level, the rest in front of the level after; levels at most 10 cents apart count as one; stop 20 cents under $10 plus 10 cents per further $10 (the book's $75 example says 80 cents, its own steps give 90); gap play first, else from 9:45; fade the daily R3 and S3; no new trade from 15:30; out 15:58; done after two losers in a row. Choices (4): (1) the ES 5-minute volume condition (25,000 contracts) is not applied: every day is handled as a trending day; (2) points are turned into SPY cents (1 ES point = 10 cents: the playable gap; 40 YM points = 40 cents); (3) the first move to the pivot is counted from 9:30, so one that happens before 9:45 is over; (4) the 40-point midpoint test is made for each pair of daily levels. Levels come from the regular session's high, low and close. Worst case inside a minute (stop before target, no target on the entry minute). The choppy-day version needs YM/ES minutes. No printed result.";
+const PIVOT_NOTE: &str = "[Declared readings, not from the book] Book (p.184-195), SPY 1-minute bars with the printed stock settings: limit orders 5 cents in front of a level; the levels are the daily, weekly and monthly floor pivots and the daily midpoints; after price goes through a level and a quarter of the way to the next, bid (or offer) the first retracement to it; always fade the first move to the central daily pivot (p.188); half off in front of the next level, stop then just beyond the entry level, the rest in front of the level after; levels at most 10 cents apart count as one; stop 20 cents under $10 plus 10 cents per further $10 (the book's $75 example says 80 cents, its own steps give 90); gap play first, else from 9:45; fade the daily R3 and S3; no new trade from 15:30; out 15:58; done after two losers in a row. Choices (4): (1) the ES 5-minute volume condition (25,000 contracts) is not applied: every day is handled as a trending day; (2) points are turned into SPY cents (1 ES point = 10 cents: the playable gap; 40 YM points = 40 cents); (3) the first move to the pivot is counted from 9:30, so one that happens before 9:45 is over; (4) the 40-point midpoint test is made for each pair of daily levels. Levels come from the regular session's high, low and close. Worst case inside a minute (stop before target, no target on the entry minute). The choppy-day version needs YM/ES minutes. No printed result. Option, off by default (p.258, 'never fight the five-minute squeeze'): no fill against a squeeze fired on the 5-minute chart, from the next bar until its momentum weakens or the bands are back inside (the jcmtt_squeeze5 card's chart).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
@@ -178,7 +178,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("trail", "Trailing stop, in SPY dollars", 0.20, 0.05, 2., 0.05), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_trin" => vec![p("hi", "Long when TRIN closes above", 2., 1., 4., 0.1), p("lo", "Short when TRIN closes below", 0.6, 0.3, 1., 0.05),
             p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
-        "jcmtt_pivots" => vec![p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
+        "jcmtt_pivots" => vec![p("sq5", "1 = never against a five-minute squeeze in force (p.258)", 0., 0., 1., 1.), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_propulsion" => vec![p("fast", "Fast EMA", 8., 3., 20., 1.), p("slow", "Slow EMA", 21., 10., 50., 1.),
             p("stop_pct", "Initial stop % (0 = the book's: stocks 4, indices/ETFs 0.5)", 0., 0., 10., 0.25), p("target_pct", "Target % (0 = the book's: stocks 8, indices/ETFs 1)", 0., 0., 20., 0.5),
             p("wm_pct", "Watermark % for the 21-EMA trail (book: stocks 4)", 4., 0.25, 10., 0.25), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
@@ -289,7 +289,7 @@ fn next_level(lv: &[f64], k: usize, d: f64) -> Option<usize> {
 
 /// One day of the trending-day pivot play on 1-minute bars (p.188-195). `pc` = the previous session close.
 /// Returns (dir, entry, parts (price, fraction), reason).
-fn pivot_day(m: &[crate::intraday::Bar1], daily: &[f64; 7], higher: &[f64], pc: f64, side: f64) -> Vec<(f64, f64, Vec<(f64, f64)>, &'static str)> {
+fn pivot_day(m: &[crate::intraday::Bar1], daily: &[f64; 7], higher: &[f64], pc: f64, side: f64, sq5: &[f64]) -> Vec<(f64, f64, Vec<(f64, f64)>, &'static str)> {
     const OFF: f64 = 0.05;
     let mut out = vec![];
     let Some(first) = m.first() else { return out };
@@ -340,7 +340,9 @@ fn pivot_day(m: &[crate::intraday::Bar1], daily: &[f64; 7], higher: &[f64], pc: 
             // rule 10: fade the daily R3 and S3 whenever price comes to them from inside
             if prev < lv[r3] - OFF || z.m == first.m { orders.push((-1., lv[r3] - OFF, r3)); }
             if prev > lv[s3] + OFF || z.m == first.m { orders.push((1., lv[s3] + OFF, s3)); }
-            let fill = orders.into_iter().filter(|&(d, _, _)| side == 0. || side == d)
+            // p.258: never against a five-minute squeeze in force
+            let held = sq5.get((z.m.saturating_sub(570) / 5) as usize).copied().unwrap_or(0.);
+            let fill = orders.into_iter().filter(|&(d, _, _)| (side == 0. || side == d) && held != -d)
                 .filter_map(|(d, b, k)| if d * (z.o - b) <= 0. { Some((d, z.o, k)) } else if touches(z, d, b) { Some((d, b, k)) } else { None })
                 .min_by(|a, b| (a.1 - z.o).abs().total_cmp(&(b.1 - z.o).abs()));
             if let Some((d, e, k)) = fill {
@@ -485,6 +487,31 @@ fn squeeze5_day(bars: &[&[crate::intraday::Bar1]], inside: &[bool], mom: &[f64],
     out
 }
 
+/// Adds one regular session to the continuous 5-minute chart and returns its minutes.
+fn five_push(x: &Ctx, i: usize, h: &mut Vec<f64>, l: &mut Vec<f64>, c: &mut Vec<f64>) -> Option<Vec<crate::intraday::Bar1>> {
+    let ms: Vec<crate::intraday::Bar1> = crate::intraday_w2b::day(x, i)?.iter().copied().filter(|z| (570..960).contains(&z.m)).collect();
+    for b in chunk(&ms, 5) {
+        h.push(b.iter().fold(f64::MIN, |a, z| a.max(z.h)));
+        l.push(b.iter().fold(f64::MAX, |a, z| a.min(z.l)));
+        c.push(b[b.len() - 1].c);
+    }
+    Some(ms)
+}
+
+/// p.258: per 5-minute slot of the session, the side of the fired squeeze in force when the slot starts (0 = none).
+fn five_force(bars: &[&[crate::intraday::Bar1]], inside: &[bool], mom: &[f64], base: usize) -> Vec<f64> {
+    let mut out = vec![0.; 78];
+    let mut dir = 0.;
+    for (j, bar) in bars.iter().enumerate() {
+        if let Some(v) = out.get_mut(((bar[0].m - 570) / 5) as usize) { *v = dir; }
+        let k = base + j;
+        if k == 0 { continue; }
+        if dir != 0. { if inside[k] || dir * (mom[k] - mom[k - 1]) < 0. { dir = 0.; } }
+        else if inside[k - 1] && !inside[k] { dir = if mom[k] > 0. { 1. } else if mom[k] < 0. { -1. } else { 0. }; }
+    }
+    out
+}
+
 fn squeeze5(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let mut out = vec![];
     if x.minutes.is_none() { return out; }
@@ -492,20 +519,13 @@ fn squeeze5(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Tra
     let (mut h, mut l, mut c) = (vec![], vec![], vec![]);
     // two earlier sessions give the 20 bars of the bands and the 12 of the momentum
     for i in from.saturating_sub(2)..=to {
-        let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
-        let ms: Vec<crate::intraday::Bar1> = m.iter().copied().filter(|z| (570..960).contains(&z.m)).collect();
-        let bars = chunk(&ms, 5);
         let base = c.len();
-        for b in &bars {
-            h.push(b.iter().fold(f64::MIN, |a, z| a.max(z.h)));
-            l.push(b.iter().fold(f64::MAX, |a, z| a.min(z.l)));
-            c.push(b[b.len() - 1].c);
-        }
+        let Some(ms) = five_push(x, i, &mut h, &mut l, &mut c) else { continue };
         if i < from || c.len() < 21 { continue; }
         // shortcut: 20-bar windows are recomputed on the last 40 bars plus the day, enough for every value the day reads
         let s = base.saturating_sub(40);
         let (inside, mom) = squeeze_bars(&h[s..], &l[s..], &c[s..], 20, 12, 2., 1.5);
-        for (d, e, q, why) in squeeze5_day(&bars, &inside, &mom, base - s, stop, side) {
+        for (d, e, q, why) in squeeze5_day(&chunk(&ms, 5), &inside, &mom, base - s, stop, side) {
             out.push(crate::intraday::day_trade(d, i, e, i, q, why, "open", false));
         }
     }
@@ -765,13 +785,26 @@ fn pivots(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade
     // any number that is constant inside a Monday-to-Friday week
     let week = |d: &str| (crate::books::kftsm::days(d) + 3).div_euclid(7);
     let month = |d: &str| d[..4].parse::<i64>().unwrap_or(0) * 12 + d[5..7].parse::<i64>().unwrap_or(0);
-    for i in from.max(1)..=to {
+    let (veto, first) = (g("sq5") == 1., from.max(1));
+    let (mut h, mut l, mut cl) = (vec![], vec![], vec![]);
+    for i in first.saturating_sub(if veto { 2 } else { 0 })..=to {
+        let base = cl.len();
+        let today = if veto { five_push(x, i, &mut h, &mut l, &mut cl) } else { None };
+        if i < first { continue; }
+        let force = match &today {
+            Some(t) if cl.len() >= 21 => {
+                let s = base.saturating_sub(40);
+                let (inside, mom) = squeeze_bars(&h[s..], &l[s..], &cl[s..], 20, 12, 2., 1.5);
+                five_force(&chunk(t, 5), &inside, &mom, base - s)
+            }
+            _ => vec![],
+        };
         let (Some(m), Some(pm)) = (crate::intraday_w2b::day(x, i), crate::intraday_w2b::day(x, i - 1)) else { continue };
         let Some(c) = pm.last().map(|z| z.c) else { continue };
         let daily = floor(pm.iter().map(|z| z.h).fold(f64::MIN, f64::max), pm.iter().map(|z| z.l).fold(f64::MAX, f64::min), c);
         let higher: Vec<f64> = [higher_pivots(x, i, &week), higher_pivots(x, i, &month)].into_iter().flatten().flatten().collect();
         let ms: Vec<crate::intraday::Bar1> = m.iter().copied().collect();
-        for (d, e, parts, why) in pivot_day(&ms, &daily, &higher, c, g("side")) {
+        for (d, e, parts, why) in pivot_day(&ms, &daily, &higher, c, g("side"), &force) {
             let px = parts.iter().map(|&(q, w)| q * w).sum();
             let mut t = crate::intraday::day_trade(d, i, e, i, px, why, "limit", false);
             if parts.len() > 1 { t.exits = parts.iter().map(|&(q, w)| (i, q, w)).collect(); }
@@ -1041,12 +1074,12 @@ mod pivot_tests {
         let bar = |m, o, h, l, c| Bar1 { m, o, h, l, c };
         let first = bar(570, 100.5, 100.5, 100.3, 100.4);
         let day = [first, bar(571, 100.5, 101.5, 100.5, 101.4), bar(572, 101.4, 102.7, 101.4, 102.6)];
-        let t = pivot_day(&day, &lv, &[], 101., 0.);
+        let t = pivot_day(&day, &lv, &[], 101., 0., &[]);
         assert_eq!((t.len(), t[0].0, t[0].3), (1, 1., "target"));
         assert!((t[0].1 - (lv[3] + 0.05)).abs() < 1e-9 && (t[0].2[0].0 - 101.45).abs() < 1e-9 && (t[0].2[1].0 - (lv[4] - 0.05)).abs() < 1e-9, "{t:?}");
         // a weekly level between them becomes the first target
-        assert!((pivot_day(&day, &lv, &[101.], 101., 0.)[0].2[0].0 - 100.95).abs() < 1e-9);
-        let t = pivot_day(&[first, bar(571, 100.4, 100.4, 99.0, 99.1)], &lv, &[], 101., 1.);
+        assert!((pivot_day(&day, &lv, &[101.], 101., 0., &[])[0].2[0].0 - 100.95).abs() < 1e-9);
+        let t = pivot_day(&[first, bar(571, 100.4, 100.4, 99.0, 99.1)], &lv, &[], 101., 1., &[]);
         assert_eq!((t[0].3, t[0].2.len()), ("stop", 1));
         assert!((t[0].2[0].0 - (t[0].1 - 1.2)).abs() < 1e-9, "stop 20 + 10 x 10 cents: {t:?}");
     }
@@ -1090,9 +1123,9 @@ mod pivot_tests {
     fn first_move_to_the_pivot_is_faded_once() {
         let lv = floor(102., 98., 101.);
         let bar = |m, o, h, l, c| Bar1 { m, o, h, l, c };
-        let t = pivot_day(&[bar(585, 101., 101., 100.3, 100.4)], &lv, &[], 101., 0.);
+        let t = pivot_day(&[bar(585, 101., 101., 100.3, 100.4)], &lv, &[], 101., 0., &[]);
         assert!(t.len() == 1 && (t[0].1 - (lv[3] + 0.05)).abs() < 1e-9, "{t:?}");
-        assert!(pivot_day(&[bar(570, 101., 101., 100.3, 101.), bar(585, 101., 101., 100.3, 100.4)], &lv, &[], 101., 0.).is_empty());
+        assert!(pivot_day(&[bar(570, 101., 101., 100.3, 101.), bar(585, 101., 101., 100.3, 100.4)], &lv, &[], 101., 0., &[]).is_empty());
         assert_eq!(levels(&[1.0, 1.3, 2.0, 2.1, 2.2, 2.3, 2.4], &[]).len(), 8, "one pair more than 40 cents apart");
     }
 }
