@@ -63,7 +63,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (hb, lb) = (level(x.h[i]), level_low(x.l[i]));
         let n0 = cols.len();
         let old_lo = cols[n0 - 1].1;
-        let created = step(&mut cols, level(x.h[i]), level(x.l[i]), rev);
+        let created = step(&mut cols, hb, lb, rev);
         let n = cols.len();
         let cur = cols[n - 1];
         if pos.is_none() {
@@ -110,5 +110,9 @@ mod tests {
         let x2 = Ctx::new(&r2, &r2, &[]);
         assert!(run(ID, &x2, 0, r2.len() - 1, &Params::new()).unwrap().is_empty());
         assert!(run("x", &x, 0, 3, &Params::new()).is_none());
+        // a low between two box lines fills only the box above it (R4 #1051): low 59.5 = box 60, so the reversal price is 63, not 62
+        let r3 = rows(&[(80.5, 80.2), (70.5, 65.2), (60.5, 59.5), (61.5, 60.1), (63.5, 60.5)]);
+        let x3 = Ctx::new(&r3, &r3, &[]);
+        assert!((run(ID, &x3, 0, r3.len() - 1, &Params::new()).unwrap()[0].legs[0].px - 63.0).abs() < 1e-9);
     }
 }
