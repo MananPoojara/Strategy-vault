@@ -7,12 +7,14 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jcmtt";
-pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion"];
+pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion", "jcmtt_high_fade"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const SQUEEZE_NOTE: &str = "[Declared readings, not from the book] TradeStation defaults as the book says (p.248): Bollinger Bands = 20-bar simple average +/- 2 population standard deviations of the close; Keltner Channels = 20-bar simple average of the close +/- 1.5 x the 20-bar simple average of the true range (first bar: high - low); 'Bollinger Bands inside the Keltner Channels' = upper band below the upper channel and lower band above the lower channel (a black dot); the signal = the first bar that is not inside after at least one inside bar (the first gray dot; one black dot is enough, p.253). Momentum index = close - close 12 bars ago (TradeStation Momentum, 12 periods, p.251). Daily bars: the signal is known at the close, the market order fills at the next open; long if momentum > 0, short if < 0, none at exactly 0 (the 'below zero yet ascending' exception, p.250, contradicts the zero-line rule of p.248/252 and is the option asc = 1). Exit at the next open after the first lower momentum high (long: momentum below the previous bar's; short: above, p.253-254). Protective stop: the book's per-market points/dollars (p.250) do not carry across instruments; its own fallback 'place the 14-period average true range (ATR) on your chart, double the current value, and use that as your stop' (p.249) is the default: entry -/+ 2 x ATR(14, simple) at the signal bar, resting from the bar after entry, filled at the level or at a gapped open; stop_atr = 0 = no stop. Stops are not trailed (p.251). One position at a time; flat at the window start. [Unstated choices, honest count 9 (R4 #400/#408)] (1) Bollinger Bands use the population standard deviation; (2) Keltner Channels use the simple average of the true range; (3) 'inside' = upper band below the upper channel and lower band above the lower channel; (4) the signal bar is the first bar not inside after at least one inside bar (one black dot is enough); (5) momentum = close minus the close 12 bars ago; (6) fill at the next open, no trade at zero momentum; (7) exit at the open after the first lower momentum high; (8) the stop = 2 x simple ATR(14) at the signal bar; (9) one position at a time, flat at the window start.";
 const HOLP_NOTE: &str = "[Declared readings, not from the book] 'Making new 20-day highs' = the bar's high is the highest high of the last 20 bars including it (lows mirrored); that bar is the high bar, and a later higher high replaces it ('the next bar goes even higher, then this new, higher bar becomes the high bar', p.352). Short at the close of the first bar that closes below the high bar's low; long at the close of the first close above the low bar's high (examples p.352-358 enter at the close). Initial stop = the high (low) of the high (low) bar; from the third bar of the trade (the entry bar is the first) the two-bar trailing stop = the highest high (lowest low) of the two previous bars. Exits are on the close: a close beyond the stop level ('I'm looking for a close above these levels as a signal to exit', p.355), filled at that close. The 'held on the stop bar' remark of p.350 rule 5 refers to a chart and is not used. After an exit a signal on the same close can open the opposite side (p.353). A used high/low bar is cleared; one position at a time; flat at the window start. [Unstated choices, honest count 8 (R4 #400/#408)] (1) 'making new 20-day highs' = the bar's high is the highest of the last 20 bars including it (lows mirrored); (2) a later higher high replaces the high bar; (3) entry at the close of the first bar that closes beyond the high bar's low (the low bar's high); (4) the two-bar trailing stop starts from the third bar of the trade, the entry bar being the first; (5) an exit is a close beyond the stop level, filled at that close; (6) an exit close can open the opposite side on the same close; (7) a used high/low bar is cleared; (8) one position at a time, flat at the window start.";
 const PROP_NOTE: &str = "[Declared readings, not from the book] EMA = TradeStation XAverage (factor 2/(n+1), seeded with the first close). Long set-up on the close: 8-EMA above the 21-EMA and the close above the 8-EMA; the next day a buy limit at that 8-EMA ('pull-back to the 8-period EMA', p.373; 'trailing bid', p.377) fills when the low reaches it, at the level or at a lower open. Initial stop = the lower of the 21-EMA (set-up close) and entry x (1 - 4%) ('the 21-period EMA or 4 percent of the stock price, whichever is greater', p.373); target = entry x (1 + 8%) on stocks; on indices and ETFs the book's stock-index values are the default (lead decision 194: 'instead of an 8 percent target, I just use a 1 percent target and a 0.5 percent stop to start', p.374), i.e. stop = the lower of the 21-EMA and entry x (1 - 0.5%), target entry x (1 + 1%); once a close is 4% above the entry (the watermark, p.373/377) the stop becomes the 21-EMA of each close, never lowered. Stop and target rest from the bar after entry, the stop fills at the level or a gapped open, the target at the level or a gapped open; if both are reachable in one bar the stop is taken. Shorts mirror. The book gives no index watermark: the 4% watermark is kept on every instrument, so with the 1% index target the 21-EMA trail never starts before the target on indices and ETFs. p.stop_pct / p.target_pct set other values (0 = the book's value for the instrument). One position at a time; flat at the window start. [Unstated choices, honest count 8 (R4 #400/#408)] (1) the EMA is TradeStation XAverage, seeded with the first close; (2) set-up on the close: 8-EMA above the 21-EMA and the close above the 8-EMA; (3) the entry is a buy limit at the 8-EMA the next day; (4) the initial stop is the lower of the 21-EMA and 4% although the book says whichever is greater; (5) the index/ETF 1% target and 0.5% stop are taken as the default values; (6) the 4% watermark is kept on every instrument; (7) stop and target rest from the bar after entry; (8) the stop is taken if both are reachable in one bar.";
+
+const HIGH_FADE_NOTE: &str = "[Declared adaptation] The book's second exit, after key support breaks (a close above the high of the lowest 60-minute bar), is dropped: key support is drawn by eye and 60-minute stock history is not held. [Declared readings, not from the book] (1) 'Significant decrease' in volume = the new-high day trades at most half the volume of the earlier high day (the book's example shows one quarter). (2) The earlier high = the highest day of the last earlier run of 52-week highs, runs being separated by more than 5 sessions without one; price, 7-period RSI and volume are compared with that day. (3) The close back below it must come within 5 sessions of the diverging high. Shorts only; US stocks only (the 25-cent stop is a US dollar amount).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
@@ -39,6 +41,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"The initial stop is the 21-period EMA or 4 percent of the stock price, whichever is greater\" (p.373); \"Once I'm up 4 percent on the position (I call this my watermark level), I will move up my stop to the 21-period EMA. I will then use this 21-period EMA as a trailing stop until my target or trailing stop is hit\" (p.373)",
               "X|\"My target is an 8 percent move in the price of the stock from my entry price ... On a daily chart [stock index futures], instead of an 8 percent target, I just use a 1 percent target and a 0.5 percent stop to start\" (p.373-374)"],
             PROP_NOTE),
+        StrategyDef { dir: "Short", needs_volume: true, ..live("jcmtt_high_fade", "52-week-high fade: new high on weaker RSI and volume, short the close back below the earlier high", "Mastering the Trade · Ch.1 (p.40-42)",
+            &["F|\"For stocks that are making new highs, look for a significant decrease in volume\" and \"a bearish divergence using a seven-period RSI\" (p.41)",
+              "E|\"Short the stock the day after it closes below the previous 52-week high\" (p.41)",
+              "X|\"She places a stop at 25 cents above the all-time highs\"; \"This is a stop-market order\" (p.41)",
+              "X|\"To exit, use a close above the high of the low day while above key support\"; \"Don't trail stops\" (p.41)"],
+            HIGH_FADE_NOTE) },
         nt("jcmtt_gaps", "Opening gap fade to the gap fill", "Mastering the Trade · Ch.7 The Opening Gap", BOOK,
            "intraday futures play: gaps measured in YM/ES points (10 YM / 1 ES minimum, stops of 1.5:1 or 1:1 in points) and graded by pre-market volume, which the vault does not hold",
            &["E|\"With a gap down, when the regular cash market opens at 9:30 a.m. eastern, I buy the YM or ES at the market\" (p.172)", "X|\"My target is the gap fill itself\" (p.172)"]),
@@ -67,6 +75,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "jcmtt_squeeze" => ("jcmtt_squeeze", "Carter, the Squeeze", "BB 20/2 inside KC 20/1.5, momentum 12"),
         "jcmtt_holp" => ("jcmtt_holp", "Carter, HOLP / LOHP", "20-day high/low bar, two-bar trail"),
+        "jcmtt_high_fade" => ("jcmtt_high_fade", "Carter, 52-week-high fade", "new high on weaker RSI(7) and volume, stop ATH + 0.25"),
         "jcmtt_propulsion" => ("jcmtt_propulsion", "Carter, Propulsion play", "8/21 EMA, stop 4% (index 0.5%), target 8% (index 1%)"),
         _ if mine(id) => ("jcarter_nt", "Carter (held)", "-"),
         _ => return None,
@@ -92,6 +101,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jcmtt_propulsion" => vec![p("fast", "Fast EMA", 8., 3., 20., 1.), p("slow", "Slow EMA", 21., 10., 50., 1.),
             p("stop_pct", "Initial stop % (0 = the book's: stocks 4, indices/ETFs 0.5)", 0., 0., 10., 0.25), p("target_pct", "Target % (0 = the book's: stocks 8, indices/ETFs 1)", 0., 0., 20., 0.5),
             p("wm_pct", "Watermark % for the 21-EMA trail (book: stocks 4)", 4., 0.25, 10., 0.25), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
+        "jcmtt_high_fade" => vec![p("year", "New-high look-back (bars; 52 weeks)", 252., 60., 504., 1.), p("vol", "Volume at most this share of the earlier high day", 0.5, 0.1, 1., 0.05),
+            p("quiet", "Sessions without a new high that separate two runs", 5., 1., 40., 1.), p("days", "Sessions for the close back below", 5., 1., 20., 1.)],
         _ if mine(id) => vec![],
         _ => return None,
     })
@@ -262,6 +273,49 @@ fn propulsion(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
 /// EP6 (lane K62): the resolver's switch, present (and 1 by default) only for EP6 ids (intraday_ep6::add_param).
 fn schema_has_order(g: &dyn Fn(&str) -> f64) -> bool { g("order") >= 0.5 }
 
+/// p.40-42, shorts only. New-high day with lower RSI(7) and much lower volume than the earlier high day; short the open after
+/// a close back below that earlier high; stop-market 0.25 above the all-time high; out the open after a close above the low day's high.
+fn high_fade(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let (year, share, quiet, days) = (g("year") as usize, g("vol"), g("quiet") as usize, g("days") as usize);
+    let rsi = crate::connors::rsi(&x.c, 7);
+    let vol = |i: usize| x.r[i].volume.unwrap_or(f64::NAN);
+    let (mut run_peak, mut prev_peak, mut last_high): (Option<usize>, Option<usize>, usize) = (None, None, 0);
+    let mut armed: Option<(usize, f64)> = None; // diverging bar, earlier high
+    let (mut ath, mut pend_entry, mut pend_exit) = (f64::NEG_INFINITY, None::<(usize, f64)>, false);
+    let mut cur: Option<(Trade, f64, usize)> = None; // trade, stop, low day
+    let mut out = vec![];
+    for i in 0..=to {
+        ath = ath.max(x.h[i]);
+        if pend_exit { if let Some((t, ..)) = cur.take() { out.push(close_out(t, i, x.o[i], i - 1, "close above the low day's high · next open")); } pend_exit = false; }
+        if let Some((sig, stop)) = pend_entry.take() {
+            if x.o[i] < stop { let mut t = new_trade(-1., i, x.o[i], "open"); t.signal_i = sig; cur = Some((t, stop, i)); }
+        }
+        let held = cur.is_some();
+        if let Some((_, stop, low)) = cur.as_mut() {
+            if x.h[i] >= *stop { let px = x.o[i].max(*stop); let (t, ..) = cur.take().unwrap(); out.push(close_out(t, i, px, i, "stop above the all-time high")); }
+            else if i < to && *low < i && x.c[i] > x.h[*low] { pend_exit = true; }
+            else if x.l[i] < x.l[*low] { *low = i; }
+        }
+        if i >= year && x.h[i] > x.h[i - year..i].iter().cloned().fold(f64::NEG_INFINITY, f64::max) {
+            if run_peak.is_some() && i - last_high > quiet { prev_peak = run_peak; run_peak = None; armed = None; }
+            last_high = i;
+            if run_peak.is_none_or(|p| x.h[i] > x.h[p]) { run_peak = Some(i); }
+            if let Some(p) = prev_peak {
+                if x.h[i] > x.h[p] && rsi[i] < rsi[p] && vol(i) <= share * vol(p) { armed = Some((i, x.h[p])); }
+            }
+        }
+        if let Some((a, level)) = armed {
+            if i - a > days { armed = None; }
+            else if x.c[i] < level {
+                armed = None;
+                if !held && i >= from && i < to { pend_entry = Some((i, ath + 0.25)); }
+            }
+        }
+    }
+    if let Some((mut t, ..)) = cur { t = close_out(t, to, x.c[to], to, "open"); t.open = true; out.push(t); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !REVIEWED.contains(&id) { return if mine(id) { Some(vec![]) } else { None }; }
     let schema = params(id)?;
@@ -270,6 +324,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
     Some(match id {
+        "jcmtt_high_fade" => high_fade(x, from, to, &g),
         "jcmtt_squeeze" => squeeze(x, from, to, &g),
         "jcmtt_holp" => holp(x, from, to, &g),
         _ => propulsion(x, from, to, &g),
