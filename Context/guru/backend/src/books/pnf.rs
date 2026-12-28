@@ -342,7 +342,7 @@ fn chart30_70(values: &[f64], previous: bool) -> Vec<i8> {
     let mut cols: Vec<Col> = Vec::new();
     for (i, &v) in values.iter().enumerate() {
         if !v.is_finite() { continue; }
-        let (b, bl) = ((v / 2.0).floor() as i64, (v / 2.0).ceil() as i64);
+        let (b, bl) = ((v / 2.0).floor() as i64, (v / 2.0 - 1e-9).ceil() as i64);
         if cols.is_empty() { cols.push(Col { up: true, lo: b, hi: b }); continue; }
         let before = *cols.last().unwrap();
         let created = step(&mut cols, b, bl);
