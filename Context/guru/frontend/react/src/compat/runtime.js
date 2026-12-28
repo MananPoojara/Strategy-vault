@@ -2141,10 +2141,10 @@ function costRow(fixed,v,d) {
   const locked='This reviewed account keeps its fixed costs',tip='The amount comes from Backtest settings';
   return `<div class="cost-row" role="group" aria-label="Costs">${b('slip','Slippage',S.slip_on==='1',!fixed,fixed?'fixed':`${esc(S.slip)}% per trade`,fixed?locked:tip)}${b('roll','Rollover',S.roll_on==='1',!fixed&&roll,fixed?'fixed':roll?`long ${esc(S.roll_long)}% · short ${esc(S.roll_short)}% per 30 days`:'not for this run',fixed?locked:roll?tip:why)}${b('interest','Interest',false,false,'no data','Interest is not available: the engine does not charge it yet')}${!fixed&&(S.slip_on==='1'&&+S.slip||S.roll_on==='1'&&roll)?'<small class="cost-note">Library cards and lists show results before these costs.</small>':''}</div>`;
 }
-function metricsBar(v,d,tk,toggle='') {
+function metricsBar(v,tk) {
   const span=selectedSpan(tk),y0=+span.first.slice(0,4),y1=+span.last.slice(0,4),years=Array.from({length:Math.max(1,y1-y0+1)},(_,i)=>y0+i),from=+(S.from||span.first).slice(0,4),to=+(S.to||span.last).slice(0,4);
   const sel=(id,label,value)=>`<label class="dfield">${label}<select data-metric-year="${id}">${years.map(y=>`<option value="${y}" ${y===value?'selected':''}>${y}</option>`).join('')}</select></label>`;
-  return `<div class="metric-bar">${sel('from','From Year',from)}${sel('to','To Year',to)}${toggle}<span class="bar-right">${futureSpot(v,tk)}</span></div>`;
+  return `<div class="metric-bar">${sel('from','From Year',from)}${sel('to','To Year',to)}<span class="bar-right">${futureSpot(v,tk)}</span></div>`;
 }
 /** Money rows of Strategy Metrics; net is the Net P&L tile's own value. */
 function metricMoney(d,display,sel,booked) {
@@ -2272,7 +2272,7 @@ async function viewStrategy() {
       ${VaultUI.exportAllHTML()}${notes?`<details class="method-notes" data-strategy-method-notes><summary>How this is calculated</summary>${notes}</details>`:''}</section>
     ${reportSections({signals,costs:costRow(!!(account||unit),v,d),
       trades:VaultUI.tradeHTML(shown,`${spotWord(v)} Tradesheet - ${run}`,futureSpot(v,tk)),
-      metrics:VaultUI.detailHTML(d,metricsBar(v,d,tk,sideToggle(sides,side,d))+(sides?sideLine(Object.fromEntries((side?[side]:['long','short']).map(k=>[k,sideReturn(k).value]))):''),account||unit?null:metricMoney(d,display,selection,!!booked),sides&&[['long','Long'],['short','Short']].map(([k,name])=>({name,half:true,on:side===k,d:sides[k],money:metricMoney(sides[k],sideReturn(k),selection,true)})).concat({name:'Both',on:!side,d,money:metricMoney(d,display,selection,!!booked)})),
+      metrics:VaultUI.detailHTML(d,metricsBar(v,tk)+(sides?sideLine(Object.fromEntries((side?[side]:['long','short']).map(k=>[k,sideReturn(k).value]))):''),account||unit?null:metricMoney(d,display,selection,!!booked),sides&&[['long','Long'],['short','Short']].map(([k,name])=>({name,half:true,on:side===k,d:sides[k],money:metricMoney(sides[k],sideReturn(k),selection,true)})).concat({name:'Both',on:!side,d,money:metricMoney(d,display,selection,!!booked)})),
       equity:equityBox(d,v,selection,shownDisplay.value,!!booked,'',!(account||unit),side),
       note:side?'<p class="side-note">Everything below covers <b>both sides together</b>: it is measured on the daily account value.</p>':'',
       monthly:monthBox(d),underwater:uw,yearly,risk:VaultUI.riskHTML(d),worst:VaultUI.worstHTML(d),
