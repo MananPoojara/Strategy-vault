@@ -32,7 +32,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 /// Wilder DMI: returns (DI+, DI-, ADX), NaN until defined.
-fn dmi(h: &[f64], l: &[f64], c: &[f64], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+pub(crate) fn dmi(h: &[f64], l: &[f64], c: &[f64], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let m = c.len();
     let (mut pdi, mut mdi, mut adx) = (vec![f64::NAN; m], vec![f64::NAN; m], vec![f64::NAN; m]);
     if m <= 2 * n { return (pdi, mdi, adx); }
