@@ -86,8 +86,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         if id == MODEL_MIX { v.extend([
             ParamDef { key: "mix", label: "Model: 0 = conservative, 1 = moderate, 2 = aggressive, 3 = all stocks", def: 1., min: 0., max: 3., step: 1. },
             ParamDef { key: "global", label: "Assets: 0 = US only, 1 = global (adds EAFE and REITs)", def: 1., min: 0., max: 1., step: 1. },
-            ParamDef { key: "smid", label: "Mid/small-cap fund: 0 = IJH, 1 = IJR", def: 0., min: 0., max: 1., step: 1. }]); }
-        if id == MODEL_MIX { v.push(ParamDef { key: "band", label: "Restore: 0 = every year end, 1 = only when a fund is more than 5 points off target (a fifth of a target of 10 % or less)", def: 0., min: 0., max: 1., step: 1. }); }
+            ParamDef { key: "smid", label: "Mid/small-cap fund: 0 = IJH, 1 = IJR", def: 0., min: 0., max: 1., step: 1. },
+            ParamDef { key: "band", label: "Restore: 0 = every year end, 1 = only when a fund is more than 5 points off target (a fifth of a target of 10 % or less)", def: 0., min: 0., max: 1., step: 1. }]); }
         else { v.push(ParamDef { key: "commodity", label: "Commodity fund: 0 = DBC, 1 = GSG", def: 0., min: 0., max: 1., step: 1. }); }
         if id == TWELVE { v.extend([
             ParamDef { key: "smallcap", label: "Small-cap value fund: 0 = VBR, 1 = IJS, 2 = IWN", def: 0., min: 0., max: 2., step: 1. },

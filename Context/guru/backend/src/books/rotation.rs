@@ -1670,8 +1670,8 @@ fn kotok(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
 /// Rothchild, The Bear Book (1998) pp.183-184 (pdf), the O'Higgins "5 Stock" rule: at each year end buy the five worst price performers of the Dow Industrials over
 /// the year just ended, equal weight, hold the following year, then re-rank. Universe: the Dow basket (default: every stock the vault holds that was ever in the Dow,
 /// undated). Needs 5 ranked stocks. Ties: ticker.
-fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
-    const N: usize = 5;
+fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+    let count = if p.get("count").copied().unwrap_or(5.) > 7.5 { 10 } else { 5 };
     let (n, u) = (x.r.len(), &m.u);
     let ye: Vec<usize> = (0..n).filter(|&k| year_end(x, k)).collect();
     let mut plans = vec![];
@@ -1680,12 +1680,12 @@ fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
         if s < from || s > to { continue; }
         let sc: Vec<f64> = (0..m.len()).map(|a| if m.live(a, s) && m.has(a, b) { u.c[a][s] / u.c[a][b] - 1. } else { f64::NAN }).collect();
         let mut elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
-        if elig.len() < N { continue; }
+        if elig.len() < count { continue; }
         elig.reverse(); // rank() is best first: the five worst are the last five, worst first
         let e = ye.get(q + 1).copied().unwrap_or(n);
-        for (r, &a) in elig[..N].iter().enumerate() {
+        for (r, &a) in elig[..count].iter().enumerate() {
             let (xi, gone) = m.exit_at(a, e);
-            plans.push(P5 { px: 0., a, dir: 1., i: s, io: false, x: xi, xo: false, sleeve: 0, size: 0., legs: N,
+            plans.push(P5 { px: 0., a, dir: 1., i: s, io: false, x: xi, xo: false, sleeve: 0, size: 0., legs: count,
                 why: format!("bought: worst {} of {} by the 1-year price change {} at {}", r + 1, elig.len(), pct(sc[a]), x.r[s].date),
                 xwhy: if gone { "the stock's price file ends".into() } else { "one-year holding period ended, re-ranked".into() } });
         }
@@ -2368,7 +2368,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "kotok_rs10" => (kotok(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "elgr_levy_rs27" => (levy(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
-            "rothbb_dow_losers5" => (rothbb(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "rothbb_dow_losers5" => (rothbb(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "falkfa_beta_arb" => (falk(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: true }),
             "qmgv_fip_mom" => (qmgv(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "ckbtm_rs_triggers" => (ckbtm_ps(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
@@ -2563,7 +2563,7 @@ mod tests {
         let x = Ctx::new(&spy, &spy, &[]);
         let mem: Vec<(String, Vec<Row>)> = (0..30).map(|i| { let t = format!("S{i:02}"); let r = rows(&t, &(0..n).map(|k| 10. * (1. + (i as f64 - 14.5) / 10000.).powi(k as i32)).collect::<Vec<_>>()); (t, r) }).collect();
         let m = Members::new(&x, mem);
-        let pl = rothbb(&x, &m, 0, n - 1);
+        let pl = rothbb(&x, &m, 0, n - 1, &Params::new());
         let years: std::collections::BTreeSet<i32> = pl.iter().map(|p| x.r[p.i].date[..4].parse().unwrap()).collect();
         assert!(years.len() >= 3 && pl.len() == 5 * years.len() && pl.iter().all(|p| p.legs == 5 && m.u.names[p.a] < "S05"));
         assert!(pl.iter().filter(|p| p.i == pl[0].i).all(|p| p.x == pl.iter().find(|q| q.i > pl[0].i).unwrap().i)); // held exactly to the next year end
