@@ -733,7 +733,7 @@ fn weekly_trend(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec
             if d != 0. && (side == 0. || side == d) { cur = Some(new_trade(d, i, c[k], "close")); }
         }
     }
-    crate::mkits::finish(cur, x, to, &mut out);
+    super::mkits::finish(cur, x, to, &mut out);
     out
 }
 
