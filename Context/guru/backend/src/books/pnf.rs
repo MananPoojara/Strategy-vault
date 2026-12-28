@@ -45,10 +45,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d(IDS[6], "P&F Low Pole: after an O column 3+ boxes under the last low is more than half retraced, buy the pullback", "dopfc", "Long", &[
             "E|Dorsey p.103-104: an O column that exceeds the previous one by at least three boxes, more than 50 percent retraced; wait for a pullback and buy there (option: at the next double top)",
             "X|stop below the pole's low; otherwise out on a double bottom sell signal (declared reading)"]),
-        StrategyDef { notes: "Point-and-figure chart of daily highs and lows, 3-box reversal, in percentage boxes (option box, 2 percent by default): a declared adaptation, the book uses a table of dollar boxes, not applied to split-adjusted or rupee prices. Entry at the next open (option fill = 1: the signal day's close). Printed results have not been compared.", ..d(IDS[18], "P&F pullback to the bullish support line: buy the uptrend where it meets the line", "dotip", "Long", &[
+        StrategyDef { notes: "Point-and-figure chart of daily highs and lows, 3-box reversal, in percentage boxes (option box, 2 percent by default): a declared adaptation, the book uses a table of dollar boxes, not applied to split-adjusted or rupee prices. Entry at the trend line as it is touched (option fill = 1: the signal day's close, 2: the next open). Printed results have not been compared.", ..d(IDS[18], "P&F pullback to the bullish support line: buy the uptrend where it meets the line", "dotip", "Long", &[
             "E|Dorsey's Trading Tips pdf pp.138-140 and 151-152: above its bullish support line, a column of O's comes back down to the line: buy there. The alternative entry printed there (prior chart support) is not run",
             "X|sell when the support line is broken; the stop moves up with the stock: a double bottom sell below the last O column (pp.151-152). The vertical count is a target to trail toward, not an exit",
-            "F|[3 unstated] (1) at the line = the O column reaches within one box of it, and the bar is not itself a double bottom sell; (2) filled at the next open (p.152 says bought as it hits the line); option fill = 1: that day's close; (3) boxes of 2 percent (option box), a declared adaptation: the book uses dollar boxes"]) },
+            "E|Dorsey p.152: a stock in an uptrend may be purchased as it hits the bottom of the trendline: a buy at the line, known before the bar (the open if below), once per O column; a bar that runs one box through the line is bought and stopped the same day",
+            "F|[2 unstated] (1) the line is the price of the line's box; (2) boxes of 2 percent (option box), a declared adaptation: the book uses dollar boxes. Options fill = 1 / 2: the column comes within one box of the line (no double bottom sell on that bar), filled at that day's close / the next open"]) },
     ];
     let b = |id: &'static str, name: &'static str, needs_series: &'static [&'static str], rules: &'static [&'static str]| StrategyDef { needs_series, rules,
         notes: "US index ETFs only (SPY, QQQ, DIA, IWM, MDY): NYSE breadth times the chosen fund (book market: the US stock market). Long or cash unless short = 1. Fills at the close of the signal day. Printed results have not been compared.",
@@ -188,7 +189,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_bullish_pct" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.), boxes],
         "pnf_sector_bp" => vec![],
         "pnf_short_rally" => vec![boxes, fill],
-        "pnf_pullback" => vec![p("within", "Instead of the line itself: buy within this percent above it, with positive relative strength in X's (Dorsey p.193-194 prints 10; 0 = off)", 0., 0., 25., 1.), boxes, fill],
+        "pnf_pullback" => vec![p("within", "Instead of the line itself: buy within this percent above it, with positive relative strength in X's (Dorsey p.193-194 prints 10; 0 = off)", 0., 0., 25., 1.), boxes,
+            p("fill", "0 = buy at the trend line as it is touched (p.152), 1 = the signal day's close, 2 = the next open", 0., 0., 2., 1.)],
         "pnf_selling_climax" => vec![p("weeks", "Weeks held", 13., 1., 52., 1.), fill],
         "pnf_market_lows" => vec![p("days", "Window in trading days", 63., 5., 252., 1.), fill],
         "pnf_stock_rs" => vec![p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5), p("columns", "Enter only while the RS chart is also in a column of X's (1 = yes)", 0., 0., 1., 1.), fill],
@@ -329,7 +331,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     // R4 #1065: the single-stock cards use percentage boxes, ln of the box width
     let stock = id == "pnf_pullback" || id == "pnf_short_rally";
     let q = stock.then(|| (1.0 + g("box", 2.) / 100.0).ln());
-    let next_open = stock && next;
+    let touch = id == "pnf_pullback" && within == 0. && g("fill", 0.) < 0.5; // resting buy at the line (p.152)
+    let next_open = stock && !touch && (next || g("fill", 0.) > 1.5);
     let level = |p: f64| if let Some(q) = q { (p.ln() / q + 1e-9).floor() as i64 } else { bx.map_or_else(|| level(p), |b| (p / b + 1e-9).floor() as i64) };
     let level_low = |p: f64| if let Some(q) = q { (p.ln() / q - 1e-9).ceil() as i64 } else { bx.map_or_else(|| level_low(p), |b| (p / b - 1e-9).ceil() as i64) };
     let price_of = |k: i64| if let Some(q) = q { (k as f64 * q).exp() } else { bx.map_or_else(|| price_of(k), |b| k as f64 * b) };
@@ -346,6 +349,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for i in from + 1..=to {
         let (hb, lb) = (level(x.h[i]), level_low(x.l[i]));
         let before = *cols.last().unwrap();
+        // (O column, line box) of the resting buy, both known before the bar
+        let order = (touch && bull && !seed && pos.is_none()).then(|| {
+            let o_col = if before.up { cols.len() } else { cols.len() - 1 };
+            let at = v0 + (o_col - k0) as i64;
+            let above = if before.up { before.hi > at } else { before.lo > at };
+            (above && used != o_col && x.l[i] <= price_of(at) * (1. + 1e-9)).then_some((o_col, at))
+        }).flatten();
         let created = step(&mut cols, hb, lb);
         let n = cols.len();
         let cur = cols[n - 1];
@@ -411,6 +421,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let line = price_of(v0 + (n - 1 - k0) as i64);
                 if x.c[i] > line && x.c[i] <= line * (1. + within / 100.) { buy = Some((1, x.c[i], 1., None)); used = n; }
             },
+            "pnf_pullback" if touch => if let Some((o_col, at)) = order {
+                used = o_col;
+                let legs = vec![Leg { i, px: x.o[i].min(price_of(at)), w: 1. }];
+                let s = price_of(at - 1); // the line is broken one box under it
+                if x.l[i] <= s * (1. + 1e-9) { out.push(mk(1, legs, i, x.o[i].min(s), "stop", false)); } else { pos = Some((1, legs, None)); }
+            },
             "pnf_pullback" => if flat && bull && !seed && !cur.up && !signal { // the bar of a double bottom sell is not bought
                 let at = v0 + (n - 1 - k0) as i64 + 1; // one box above the line
                 if cur.lo < at + 1 && cur.lo >= at - 1 && (created || before.lo > at) { buy = Some((1, x.c[i], 1., None)); }
@@ -475,7 +491,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
     }
     if let Some((d, legs, _)) = pos { out.push(mk(d, legs, to, x.c[to], "open", true)); }
-    if stock { out.iter_mut().for_each(|t| t.entry_kind = if next_open { "open" } else { "close" }); }
+    if stock { out.iter_mut().for_each(|t| t.entry_kind = if touch { "limit" } else if next_open { "open" } else { "close" }); }
     Some(out)
 }
 
@@ -635,7 +651,15 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let go = |fill: f64| run("pnf_pullback", &x, 0, r.len() - 1, &Params::from([("fill".into(), fill)])).unwrap().iter().map(|t| (t.dir as i8, t.legs[0].i, t.exit_i, t.open)).collect::<Vec<_>>();
         assert_eq!(go(1.0), vec![(1, 5, 6, false)]);
-        assert_eq!(go(0.0), vec![(1, 6, 6, false)]); // next open
+        assert_eq!(go(2.0), vec![(1, 6, 6, false)]); // next open
+        // touch fill (default), line at box 48: (bar 5 open = high, low) -> (entry, exit bar, exit)
+        for (o, l, entry, exit_i, exit) in [(50., 48., 48., 6, 45.), (50., 46., 48., 5, 47.), (47.5, 47.5, 47.5, 6, 45.), (46., 46., 46., 5, 46.)] {
+            let mut r = r.clone();
+            (r[5].open, r[5].high, r[5].low) = (pc(o), pc(o), pc(l));
+            let t = run("pnf_pullback", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap();
+            assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 5, exit_i), "{o} {l}");
+            assert!((t[0].legs[0].px - pc(entry)).abs() < 1e-9 && (t[0].exit_px - pc(exit)).abs() < 1e-9, "{o} {l}: {} {}", t[0].legs[0].px, t[0].exit_px);
+        }
     }
     #[test]
     fn selling_climax_needs_a_new_52_week_low_and_a_higher_week() {
