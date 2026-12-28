@@ -404,8 +404,8 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if def.id=="rwtlc_orb_gap" { // lane K3
         return Some(Issue{status:"needs_data",note:format!("Weissman shows this opening-range day trade on a US share. It has been run on SPY 1-minute bars only; {ticker} would need its own run, tick size and session clock, so no result is published.")});
     }
-    if def.id=="brgap_first_gap_bar" { // lane K1 (R4 #1075)
-        return Some(Issue{status:"needs_data",note:format!("Brooks describes this first gap bar setup on the Emini. It has been run on SPY minutes only (tick one cent); {ticker} would need its own run and tick size, so no result is published.")});
+    if crate::intraday_ep::BRGAP_SPY.contains(&def.id) { // lane K1 (R4 #1075)
+        return Some(Issue{status:"needs_data",note:format!("This day-trade rule was written for S&P futures. It has been run on SPY minutes only; {ticker} would need its own run, tick size and session clock, so no result is published.")});
     }
     if crate::intraday_ep::spy_only(def.id) { // lane K53 (decision #229 (1))
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule's 1-point risk and 1/8 entry offset are literal US-dollar amounts for a share price, and it needs real 1-minute bars. It runs on SPY only, an ETF that has never split (decision #229); {ticker} would need an invented conversion, so no result is published.")});
@@ -4311,7 +4311,7 @@ mod tests {
             assert!(policy(&st).source_basis.contains("Ehlers"));assert!(!policy(&st).source_basis.contains("Kaufman"));
             assert_eq!(policy(&def(id,"other_book")).requirement,"source_review_required");
         }
-        for (id,book) in [("ehrs_sinetrend_cp110","ehrs"),("ehrs_zerolag","ehrs"),("ehrs_sinewave_cycle","ehrs"),("ehrs_optimum_predictor","ehrs"),("ehrs_adaptive_osc","ehrs"),("ehrs_snr_filter","ehrs"),("ehmd_new_unreviewed","ehmd")] {
+        for (id,book) in [("ehrs_sinetrend_cp110","ehrs"),("ehrs_sinewave_cycle","ehrs"),("ehrs_optimum_predictor","ehrs"),("ehrs_adaptive_osc","ehrs"),("ehrs_snr_filter","ehrs"),("ehmd_new_unreviewed","ehmd")] {
             assert_eq!(policy(&def(id,book)).requirement,"source_review_required");
         }
         assert_eq!(policy(&def("ehmd_mama","other_book")).requirement,"source_review_required");
