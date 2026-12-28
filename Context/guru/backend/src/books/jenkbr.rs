@@ -103,9 +103,10 @@ const CARDS: &[Card] = &[
     Card { id: CLOSEHI, name: "Jenkins close on the high: buy the close of a one-day breakout that ends on its high, sell the next open", dir: "Long",
         rules: &["E|Buy just before the close a stock closing on the day's extreme high after a dramatic one-day breakout, sell on the next open (p.38)."],
         notes: concat!(pre!(), "(1) on the high = the close is within 5% of the day's range from the high; (2) a dramatic breakout = a close above the 20-day high on a range of at least twice the 20-day average. The book's 'great news' cannot be tested.") },
-    Card { id: BASE, name: "Jenkins base equals height: break of a narrow multi-year range, target one range height", dir: "Long",
-        rules: &["E|A stock in a narrow range for years that breaks above it is bought; the move equals the base (pp.38-39)."],
-        notes: concat!(pre!(), "(1) base = the last 1260 bars; (2) narrow = the range is at most 25% of its low; (3) exit at the top plus one height, stop at the middle of the range (the book's trend angles give no number).") },
+    Card { id: BASE, name: "Jenkins five-year base: buy the break of a narrow five-year range, target a double", dir: "Long",
+        rules: &["E|Pick a stock that held a narrow range in all five past years (like $22 to $26) and this year trades above it (p.38).",
+            "X|\"Those types of patterns were an easy double\" (p.39; the author adds they often did more, and then used trend angles and stops, with no numbers)."],
+        notes: concat!(pre!(), "(1) narrow = the five-year range is at most 18.2% of its low, read from the printed example 22 to 26; (2) stop, not printed: a close below the base low. Printed: five calendar years, the break in the current year, the double (entry x 2). 'The length of the base is equal to the height of the move' equates the base's duration with the move and is not used as a price target. Bought by stop order at the base high (or the open above it), first break of the year. Prices are back-adjusted; split adjustment keeps the ratio, dividend adjustment can widen it.") },
     Card { id: SLING, name: "Jenkins slingshot scalp: buy stop above an obvious intraday base, sell a fixed small step higher", dir: "Long",
         rules: &["E|Buy stop just above the breakout of an obvious base; rest the sell 0.50-0.75 S&P points (15-20 cents on stocks) higher; out within one or two bars (pp.39-40)."],
         notes: concat!(pre!(), "(1) base = four 15-minute bars no wider than twice the average 15-minute range of the 20 bars before; (2) stop at the base low; (3) out at the close of the second 15-minute bar. Step: 0.06 on SPY, 0.15 otherwise. US only.") },
@@ -140,7 +141,7 @@ fn more_params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         FADE => vec![p("frac", "Overlap as a fraction of the prior range (printed 1/4 or 1/3)", 0.25, 0.1, 0.5, 0.01)],
         CLOSEHI => vec![p("near", "Close within this share of the range from the high", 0.05, 0.0, 0.3, 0.01)],
-        BASE => vec![p("len", "Base length in bars", 1260., 250., 2500., 10.), p("width", "Widest base, share of its low", 0.25, 0.05, 1.0, 0.05)],
+        BASE => vec![p("years", "Calendar years in the base (printed: 5)", 5., 1., 10., 1.), p("width", "Widest base, share of its low (printed example 22-26 = 0.182)", 0.182, 0.05, 1.0, 0.001), p("target", "Target as a multiple of the entry (printed: an easy double; 0 = none)", 2., 0., 5., 0.5)],
         SLING => vec![p("step", "Profit step in price units (0 = 0.06 on SPY, else 0.15)", 0., 0., 2., 0.01)],
         EXPIRY => vec![],
         DIP => vec![p("bid", "Institutional version: bid this many dollars under the high, US stocks (0 = three-day dip)", 0., 0., 10., 0.5)],
@@ -165,6 +166,16 @@ fn ride(x: &Ctx, to: usize, d: f64, e: usize, px: f64, kind: &'static str, stop:
         if (d > 0. && x.h[i] >= tgt) || (d < 0. && x.l[i] <= tgt) { return tr(d, e, px, i, tgt, "target", kind, false); }
     }
     tr(d, e, px, to, x.c[to], "open", kind, true)
+}
+
+/// Long held until a close below `floor` (the entry bar included) or a limit at `mult` times the entry (0 = none).
+fn base_ride(x: &Ctx, to: usize, e: usize, px: f64, floor: f64, mult: f64) -> Trade {
+    let tgt = if mult > 0. { px * mult } else { f64::INFINITY };
+    for i in e..=to {
+        if i > e && x.h[i] >= tgt { return tr(1., e, px, i, x.o[i].max(tgt), "target", "stop", false); }
+        if x.c[i] < floor { return tr(1., e, px, i, x.c[i], "close below the base", "stop", false); }
+    }
+    tr(1., e, px, to, x.c[to], "open", "stop", true)
 }
 
 /// Exit of a minute position entered in m[at]: stop before target in one minute, else the last minute's close.
@@ -290,10 +301,15 @@ fn daily_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) ->
                     .then(|| tr(1., i, c[i], i + 1, o[i + 1], "next open", "close", false))
             }
             BASE => {
-                let n = g("len", 1260.) as usize;
-                if i < n { None } else {
-                    let (hi, lo) = (max_of(&h[i - n..i]), min_of(&l[i - n..i]));
-                    (lo > 0. && (hi - lo) / lo <= g("width", 0.25) && h[i] > hi).then(|| ride(x, to, 1., i, o[i].max(hi), "stop", (hi + lo) / 2., hi + (hi - lo)))
+                let back = g("years", 5.).round().max(1.) as i32;
+                let year = |k: usize| x.r[k].date[..4].parse::<i32>().unwrap_or(0);
+                let y = year(i);
+                let at = |yr: i32| x.r[..i].partition_point(|r| r.date[..4].parse::<i32>().unwrap_or(0) < yr);
+                let (s, e) = (at(y - back), at(y));
+                if year(0) >= y - back || s == e { None } else {
+                    let (hi, lo) = (max_of(&h[s..e]), min_of(&l[s..e]));
+                    (lo > 0. && (hi - lo) / lo <= g("width", 0.182) && h[i] > hi && (e == i || max_of(&h[e..i]) <= hi))
+                        .then(|| base_ride(x, to, i, o[i].max(hi), lo, g("target", 2.)))
                 }
             }
             // the third Friday of March, June, September or December lies 8 days after the Thursday that starts the watch
@@ -412,5 +428,16 @@ mod tests {
         }
         // a reversal exit is the next trade's entry at the same price
         for w in t.windows(2) { if w[0].exit_i == w[1].legs[0].i { assert_eq!(w[0].exit_px, w[1].legs[0].px); assert_eq!(w[0].dir, -w[1].dir); } }
+    }
+    #[test]
+    fn five_year_base_is_bought_once_and_sold_at_a_double() {
+        let row = |d: String, h: f64, l: f64, c: f64| crate::Row { ticker: "T".into(), date: d, open: l, high: h, low: l, close: c, volume: Some(1.) };
+        let mut r: Vec<crate::Row> = (2000..=2005).map(|y| row(format!("{y}-03-01"), 26., 22., 24.)).collect();
+        r.push(row("2006-02-01".into(), 29., 25., 28.));
+        r.push(row("2006-03-01".into(), 60., 28., 55.));
+        r.push(row("2006-04-01".into(), 62., 55., 60.));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(BASE, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].px, t[0].exit_px), (1, 26., 52.));
     }
 }
