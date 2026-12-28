@@ -366,8 +366,8 @@ fn boxes5(m: &[Bar1]) -> Vec<(f64, f64, usize)> {
 fn gap_day(d: f64, m: &[Bar1], prior: &[(f64, f64, usize)], t: f64) -> Option<(f64, f64, &'static str)> {
     let back = |q: &Bar1| prior.iter().any(|&(lo, hi, _)| if d > 0.0 { q.l <= (lo + hi) / 2.0 } else { q.h >= (lo + hi) / 2.0 });
     let pulled = m.iter().position(back)?;
-    // today's consolidations whose first bar is not before the pullback
-    let mut today = boxes5(m).into_iter().filter(|b| b.2 >= pulled + 24);
+    // today's consolidations whose first bar is after the pullback bar ("a consolidation then forms")
+    let mut today = boxes5(m).into_iter().filter(|b| b.2 >= pulled + 25);
     let (lo, hi, end) = today.next()?;
     let (level, stop) = if d > 0.0 { (hi + t, lo - t) } else { (lo - t, hi + t) };
     let rest = &m[end + 1..];

@@ -3630,7 +3630,7 @@ mod tests {
     #[test]
     fn joe_ross_reviewed_rules_run_on_indices_etfs_and_stocks_and_references_stay_held() {
         use crate::books::{joe_ross,joe_ross_rules as jr};
-        let cat=jr::catalogue();
+        let cat:Vec<_>=jr::catalogue().into_iter().filter(|d|d.status==crate::connors::Status::Live).collect();
         assert_eq!(cat.len(),jr::REVIEWED.len());
         for d in &cat { if crate::intraday_ep6::held_note(d.id,"SPY").is_some() {continue;} // K59 #243: held (intraday_ep6::HELD)
             let p=policy(d);

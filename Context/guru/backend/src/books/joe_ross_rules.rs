@@ -804,7 +804,7 @@ mod tests {
         v.extend([(232.0, 233.0, 228.0, 232.0), (232.0, 232.5, 230.0, 232.0), (232.0, 236.0, 231.0, 235.0), (235.0, 238.0, 234.0, 237.0), (237.0, 237.5, 229.0, 230.0)]);
         let r = rows(&v);
         let x = Ctx::new(&r, &r, &[]);
-        let t = run("jr_camelback", &x, 0, r.len() - 1, &tp(0.0)).unwrap();
+        let t = camelback(&x, 0, r.len() - 1, &|_| 0.0); // held card: run() refuses it
         let q = t.last().unwrap();
         assert_eq!((q.dir, q.legs[0].i, q.legs[0].px, q.exit_i, q.exit_px), (1.0, 47, 233.0, 49, 234.0));
     }

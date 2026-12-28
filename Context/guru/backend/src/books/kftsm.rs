@@ -2268,7 +2268,7 @@ mod tests {
     #[test]
     fn pf_second_reversal_enters_after_the_pullback() {
         // literal 1-point boxes: buy signal on bar 1, column of Os on bar 2, back to Xs on bar 3
-        let r = closes(&[100.5, 104.5, 101.5, 104.5, 104.5]);
+        let r = closes(&[100.5, 104.5, 100.5, 104.5, 104.5]); // 104 -> 101: a full 3-box column
         let x = Ctx::new(&r, &r, &[]);
         let first = |e: f64| run("kftsm_pf", &x, 0, 4, &Params::from([("mode".to_string(), 1.), ("box".to_string(), 1.), ("entry".to_string(), e)])).unwrap()[0].legs[0].i;
         assert_eq!((first(0.), first(2.)), (1, 3));
