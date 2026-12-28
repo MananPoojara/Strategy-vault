@@ -16,7 +16,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ] }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((BOOK, "Shen earnings-yield spread", "valuation level")) }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { (id == ID).then(Vec::new) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == ID).then(|| vec![ParamDef { key: "ten_year", label: "Yield compared with earnings/price: 0 = 3-month T-bill (book), 1 = 10-year Treasury", def: 0., min: 0., max: 1., step: 1. }])
+}
 
 /// Position after each bar: decided on month-end bars only, held in between.
 fn targets(spread: &[f64], month_end: &[bool], warmup: usize) -> Vec<i8> {
@@ -33,9 +35,9 @@ fn targets(spread: &[f64], month_end: &[bool], warmup: usize) -> Vec<i8> {
     }).collect()
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
-    let (Some(eps), Some(bill)) = (x.series("SHIL_EPS4Q"), x.series("BOU_TB3M")) else { return Some(vec![]) };
+    let (Some(eps), Some(bill)) = (x.series("SHIL_EPS4Q"), x.series(if p.get("ten_year").is_some_and(|v| *v >= 0.5) { "DGS10" } else { "BOU_TB3M" })) else { return Some(vec![]) };
     let spread: Vec<f64> = (0..x.c.len()).map(|i| 100.0 * eps[i] / x.c[i] - bill[i]).collect();
     let month_end: Vec<bool> = (0..x.r.len()).map(|i| x.r.get(i + 1).is_some_and(|n| n.date[..7] != x.r[i].date[..7])).collect();
     let tgt = targets(&spread, &month_end, WARMUP);

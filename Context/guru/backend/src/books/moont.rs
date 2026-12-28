@@ -22,7 +22,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     reviewed(id).then_some(("moont_kurt_skew", "MoonTide kurtosis / skew", "Kurtosis 40, Skew 15"))
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    reviewed(id).then(|| vec![pd("est", "Kurtosis / Skew: 0 = population (excess) moments; 1 = sample (spreadsheet) formulas", 0., 0., 1., 1.)])
+    reviewed(id).then(|| vec![pd("est", "Kurtosis / Skew: 0 = population (excess) moments; 1 = sample (spreadsheet) formulas", 0., 0., 1., 1.), pd("vol", "Minimum 10-day average true range, % of close (0 = off; Kaufman 5th ed. p.840)", 0., 0., 10., 0.1)])
 }
 
 /// Excess kurtosis of the last n closes; NaN before the window or when the window is flat.
@@ -65,9 +65,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let sk = skew(&x.c, 15, sample);
     let rng: Vec<f64> = x.h.iter().zip(&x.l).map(|(h, l)| h - l).collect();
     let ar = sma(&rng, 4);
+    // Kaufman 5th ed. PDF p.840 states the same trend entry with "volatility > minimum level" (R4 #1008 item 11)
+    let min = g(p, "vol", 0.);
+    let tr: Vec<f64> = (0..x.c.len()).map(|i| if i == 0 { rng[0] } else { x.h[i].max(x.c[i - 1]) - x.l[i].min(x.c[i - 1]) }).collect();
+    let atr = sma(&tr, 10);
     let (mut stop, mut mp1) = (0.0f64, 0i8);
     Some(run_ts(x, from, to, |i, st, now, next| {
-        if i >= 1 && kurt[i] < 0. && kurt[i - 1] >= 0. {
+        if i >= 1 && kurt[i] < 0. && kurt[i - 1] >= 0. && (min <= 0. || 100. * atr[i] / x.c[i] > min) {
             if sk[i] > 0. { now.push(o(A::Buy, P::Mkt, "LE")); }
             if sk[i] < 0. { now.push(o(A::Sell, P::Mkt, "SE")); }
         }

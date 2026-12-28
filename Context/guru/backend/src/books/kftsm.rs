@@ -488,7 +488,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let fl = |n: f64| vec![p("period", "Calculation period (days)", n, 2., 250., 1.), p("filter", "Trend change filter (whole %, 0 = none)", 0., 0., 2., 0.05), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)];
     let adapt = |extra: Vec<ParamDef>| { let mut v = vec![p("period", "Calculation period", 10., 2., 50., 1.), p("sdfilter", "Std-dev filter on trend change", 0.1, 0., 2., 0.05), p("mfilter", "Minimum trend change (points)", 0., 0., 50., 0.5)]; v.extend(extra); v };
     Some(match id {
-        "kftsm_ma" => fl(20.),
+        "kftsm_ma" => { let mut v = fl(20.); v.extend([p("vol_high", "No entry, and exit, above mean + k sd of 20-day volatility (0 = off; Kaufman p.882)", 0., 0., 6., 0.5), p("vol_low", "No entry below mean - k sd of 20-day volatility (0 = off)", 0., 0., 3., 0.5)]); v }
         "kftsm_exp" => { let mut v = fl(20.); v.push(p("kind", "Smoothing: 0 SmoothedAverage (book code), 1 = 2/(n+1), 2 = 1/(n+1) spreadsheet", 0., 0., 2., 1.)); v }
         "kftsm_lrs" => vec![p("period", "Regression period", 20., 2., 250., 1.), p("filter", "Slope filter", 0., 0., 10., 0.1), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)],
         "kftsm_weekday" => vec![p("sequence", "0 = sugar rule p.327; 1 = 23 commodities 1976, 2/3 = cattle 70-75/77-84, 4 = metals, 5 = grains, 6 = cotton, 7 = copper, 8 = cocoa, 9 = soybeans, 10 = sugar, 11 = coffee, 12 = pork bellies, 13 = gold, 14 = silver, 15 = Swiss franc, 16 = T-bills, 17 = S&P", 0., 0., 17., 1.)],
@@ -513,7 +513,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_two_ma_price" | "kftsm_two_trend" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.)],
         "kftsm_keyrev_day" => vec![p("filter", "1-day filter: yesterday moved against the reversal (0 = none)", 1., 0., 1., 1.),
             p("exit", "Exit on the next day's: 0 open, 1 close", 0., 0., 1., 1.), p("long", "Also buy upward key reversals (mirror, not printed)", 0., 0., 1., 1.)],
-        "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.)],
+        "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.), p("minor", "1 = Keltner minor-trend rule: break of the previous bar's high or low, no close test, always reverse (pp.246-247); N is not used", 0., 0., 1., 1.)],
         "kftsm_swg" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25)],
         "kftsm_swing" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("active", "Rule (p.149): 0 = conservative, break of the previous swing high / low; 1 = active, on the new swing, next open (SPX, NDX and DJI then start where opens are real: 2014, 2001, 2016)", 0., 0., 1., 1.)],
         "kftsm_pf" => vec![p("mode", "Box: 0 = percent of price (default, R4 #277 (1)); 1 = the book's literal index points (literal 5 points: meaningful on SPX/NDX only)", 0., 0., 1., 1.),
@@ -910,6 +910,33 @@ fn runs_trend(x: &Ctx, from: usize, to: usize, ma: &[f64], add: usize, run: usiz
 }
 
 /// Signal-state systems (TSMxxsignal): sig[i] = 1/-1 latched, 0 before the first signal. Orders at the close.
+/// R4 #1034 (p.882-884): enter only inside the volatility thresholds, leave above the high one; a blocked entry waits.
+/// Volatility = deviation of the 20 returns before today; thresholds from all earlier values (the page does not say over what history).
+fn vol_filtered(x: &Ctx, from: usize, to: usize, sig: &[i8], high: f64, low: f64) -> Vec<Trade> {
+    let mut b = Bk::new(x, from, to);
+    let (mut n, mut sum, mut sq) = (0.0, 0.0, 0.0);
+    for i in 21..=to {
+        let r: Vec<f64> = (i - 20..i).map(|k| x.c[k] / x.c[k - 1] - 1.0).collect();
+        let m = r.iter().sum::<f64>() / 20.0;
+        let v = (r.iter().map(|a| (a - m) * (a - m)).sum::<f64>() / 20.0).sqrt();
+        n += 1.0;
+        sum += v;
+        sq += v * v;
+        let mean = sum / n;
+        let sd = (sq / n - mean * mean).max(0.0).sqrt();
+        if i < from || n < 20.0 { continue; }
+        let too_high = high > 0.0 && v > mean + high * sd;
+        if too_high { let px = x.c[i]; b.exit(i, px, "volatility above the high threshold"); continue; }
+        if sig[i] == 0 { continue; }
+        // the filter withholds the entry only; the trend's exit still happens (p.883)
+        if low > 0.0 && v < mean - low * sd {
+            if b.pos() != sig[i] { let px = x.c[i]; b.exit(i, px, "trendline turned"); }
+            continue;
+        }
+        b.at_close(i, sig[i], "trendline turned");
+    }
+    b.done()
+}
 fn run_signal(x: &Ctx, from: usize, to: usize, sig: &[i8], why: &str) -> Vec<Trade> {
     let mut b = Bk::new(x, from, to);
     for i in from..=to { if sig[i] != 0 { b.at_close(i, sig[i], why); } }
@@ -1043,7 +1070,7 @@ pub fn validate(id: &str, p: &Params) -> Option<String> {
         let Some(def) = schema.iter().find(|d| d.key == key) else {
             return Some(format!("Unknown Kaufman TSM parameter: {key}"));
         };
-        let integer = matches!(key.as_str(), "period" | "lag" | "kind" | "printed" | "rev" |
+        let integer = matches!(key.as_str(), "period" | "lag" | "kind" | "printed" | "rev" | "minor" |
             "len1" | "len2" | "len3" | "length" | "n" | "vlag" | "osc1" | "osc2" | "ntrend" |
             "length1" | "length2" | "length3" | "hold" | "stop_ref" | "weeks" | "per2" |
             "fast" | "slow" | "fstoch" | "holddays" | "day" | "exit_day" | "in_month" | "out_month" | "sequence" | "long" | "exit");
@@ -1095,7 +1122,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ma = sma(c, pn);
             // R4 #253: SMA_t - SMA_t-1 = (C[t] - C[t-n]) / n, exact in sign (the filter compares the same value in %)
             let ch: Vec<f64> = (0..n).map(|i| if i >= pn && ma[i].is_finite() && ma[i - 1].is_finite() { (c[i] - c[i - pn]) / pn as f64 * 100. / c[i - 1] } else { f64::NAN }).collect();
-            run_signal(x, from, to, &latch(&ch, g("filter"), u("lag")), "trendline turned")
+            let sig = latch(&ch, g("filter"), u("lag"));
+            if g("vol_high") > 0.0 || g("vol_low") > 0.0 { vol_filtered(x, from, to, &sig, g("vol_high"), g("vol_low")) } else { run_signal(x, from, to, &sig, "trendline turned") }
         }
         "kftsm_exp" => {
             let pn = u("period").max(1);
@@ -1358,13 +1386,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "kftsm_ndb" => {
             let pn = u("period").max(1);
-            let w = if u("printed") == 1 { pn.saturating_sub(1).max(1) } else { pn };
+            let minor = u("minor") == 1;
+            let w = if minor { 1 } else if u("printed") == 1 { pn.saturating_sub(1).max(1) } else { pn };
             let mut s = vec![0i8; n];
             let mut cur = 0;
             for i in 0..n {
                 if i >= w && i >= 1 {
-                    if h[i] > hi(h, i - w, i) && c[i] > c[i - 1] { cur = 1; }
-                    if l[i] < lo(l, i - w, i) && c[i] < c[i - 1] { cur = -1; }
+                    let (up, down) = (h[i] > hi(h, i - w, i), l[i] < lo(l, i - w, i));
+                    if minor {
+                        // an outside bar breaks both: daily bars do not say which came first, so the position is kept
+                        if up != down { cur = if up { 1 } else { -1 }; }
+                    } else {
+                        if up && c[i] > c[i - 1] { cur = 1; }
+                        if down && c[i] < c[i - 1] { cur = -1; }
+                    }
                 }
                 s[i] = cur;
             }

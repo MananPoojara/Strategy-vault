@@ -110,7 +110,12 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64) -> Vec<Trade>
             }
             // no trade when the price is already past the target or the stop
             if let Some(&(d, px, stop, tgt, kind)) = hit.first() {
-                if d * (tgt - px) > 0.0 && d * (px - stop) > 0.0 { pos = Some((d, i, px, stop, tgt, kind)); }
+                if d * (tgt - px) > 0.0 && d * (px - stop) > 0.0 {
+                    // R4 #1114: a stop entry reaches a target beyond it only after the fill; with the stop also in the bar the order is unknown
+                    let (worst, best) = if d > 0.0 { (l[i], h[i]) } else { (h[i], l[i]) };
+                    if kind == "stop" && d * (best - tgt) >= 0.0 && d * (worst - stop) > 0.0 { out.push(done(d, i, px, i, tgt, "target", kind, false)); }
+                    else { pos = Some((d, i, px, stop, tgt, kind)); }
+                }
             }
         }
         for &(m, v, up) in &at[i] {
