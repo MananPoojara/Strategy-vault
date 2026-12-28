@@ -2,7 +2,7 @@
 //! Source: a 249-page scan, read as page images (printed page = PDF page - 22). Transcription and checks: library/jbhsms/.
 //! Testable on our data: the S&P, Dow Jones and US-stock key-date seasonal trades of ch.7 (each printed with its full
 //! trade history) and the ch.6 gap trade with the printed IBM / EBAY inputs (US stocks, cents per share).
-use super::jb624::{finish, getp, hit_after_entry, mark_open, new_trade, stop_fill};
+use super::jb624::{finish, getp, hit_after_entry, mark_open, new_trade, stop_fill, week_changes};
 use super::jbcdt2::{days, days_ymd};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -121,10 +121,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
           ..def!("jbhsms_gap_ebay", "Gap trade · EBAY inputs (gap 48c / 48c, penetration 4c / 98c, 3.55% stop, FPO)", "Ch.6 · Gap Your Way to Profits", "Long/Short", Live,
             &[R_GAP[0], R_GAP[1], R_GAPX, "F|Table 6.3 (p.94-95): \"Size of opening gap up: 48 cents; Size of opening gap down: 48 cents; Penetration down into previous daily high: 4 cents; Penetration up into previous daily low: 98 cents; Stop loss: 3.55 percent\""],
             N_GAP) },
-        def!("jbhsms_fri_mon", "Friday-Monday pattern (stocks / SPY / QQQ / DIA)", "Ch.8 · Day-of-Week Patterns", "Long/Short", NotTestable("the penetration \"given amount\" and the stop are not given (\"the triggers and stops for each of these stocks are different\", p.151); the S&P inputs of other books are jbcdt2_dbo_mon / jbeft_dow_fm97 / jb624_fri_mon"),
+        def!("jbhsms_fri_mon", "Friday-Monday pattern (stocks / SPY / QQQ / DIA)", "Ch.8 · Day-of-Week Patterns", "Long/Short", Live,
             &["F|\"examine the relationship between the opening price and the closing price in S&P futures on Friday (or the last trading day of the week if the market is closed on Friday)\" (p.142)",
               "E|\"place an order to BUY at a given amount ABOVE the HIGH of Friday\" (p.144); sell short below the Friday low \"by a given amount\" (p.144-145)",
-              "X|\"The smart stop for this trading method is a dollar-risk stop or a percentage stop of the entry price\"; \"close out the Friday-Monday trade on the first profitable opening (FPO)\" (p.147-148)"], ""),
+              "X|\"The smart stop for this trading method is a dollar-risk stop or a percentage stop of the entry price\"; \"close out the Friday-Monday trade on the first profitable opening (FPO)\" (p.147-148)"], "UNVERIFIED (R4 #1059, D038961 pp.142-150). Friday (last session of the week): close above the open sets up a buy stop above its high for the next session; close below the open a sell-short stop below its low; equal = no trade. Exit on the first profitable opening, or at the stop. Labelled choices, not in the book: (1) the penetration 'given amount' = 1 cent (p.pen, $ per share); (2) the stop = 4.75 % of the entry price, the author's own gap-trade stop for IBM (p.stop_pct; 0 = none). Option setup_day = 1: set up by Monday's bar, enter Tuesday, as Figures 8.5 and 8.6 are captioned (pp.173-174). Option stop_usd: a dollar stop for the whole position (printed $500 to $3,000, p.147, for a QQQ system), turned into points with p.shares = 1,000 (our choice, only used with stop_usd). US stocks and ETFs; prices in dollars. Entry-day stop by the bar path O-near-far-C. No result is compared."),
         def!("jbhsms_mac", "High-low moving average channel (MAC 10/8)", "Ch.9 · Surfing the Stock Channel", "Long/Short", NotTestable("duplicate: the two-bar MAC trend change is jb624_mac2_sar and the buy-at-support use is jb624_mac_sr / jbsmsw_mac_pullback; this chapter adds no exit rule"),
             &["E|\"Use a 10.MA of highs and an 8.MA of lows. Two consecutive price bars entirely above the high of the MAC suggests a change in trend from down to up\" (p.165)"], ""),
         def!("jbhsms_ma200", "200-day moving average results for SPY", "Ch.9 · Surfing the Stock Channel", "Long/Short", NotTestable("Figure 9.7 (p.163) prints results (41 trades, 26.8%, $2,896 on 1,000 shares) but not the entry/exit rule"),
@@ -134,8 +134,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 /// Admission (bernstein-g3, 2026-10-22): every Live key-date and gap id, reviewed with independent chronological ledgers.
 pub fn reviewed_daily(id: &str) -> bool {
-    KD.iter().any(|k| k.0 == id) || gap_rule(id) || id == NEM
+    KD.iter().any(|k| k.0 == id) || gap_rule(id) || id == NEM || id == FRI
 }
+const FRI: &str = "jbhsms_fri_mon";
 /// Gap trades: per-share US cent inputs, US stocks only; they read the open (stop entry, first profitable opening).
 pub fn gap_rule(id: &str) -> bool {
     GAP.iter().any(|g| g.0 == id)
@@ -163,7 +164,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jbhsms_gap_ibm" => ("jbhsms_gap", "Gap trade in stocks (Hot Stock Market Strategies)", "IBM inputs (Table 6.1)"),
         "jbhsms_gap_ibm2" => ("jbhsms_gap", "Gap trade in stocks (Hot Stock Market Strategies)", "IBM inputs 2 (Table 6.2)"),
         "jbhsms_gap_ebay" => ("jbhsms_gap", "Gap trade in stocks (Hot Stock Market Strategies)", "EBAY inputs (Table 6.3)"),
-        "jbhsms_fri_mon" | "jbhsms_mac" | "jbhsms_ma200" => ("jbhsms_other", "Hot Stock Market Strategies · other methods", "Not run"),
+        "jbhsms_fri_mon" => ("jbhsms_fri", "Friday-Monday pattern (Hot Stock Market Strategies)", "Friday setup, stop entry, first profitable opening"),
+        "jbhsms_mac" | "jbhsms_ma200" => ("jbhsms_other", "Hot Stock Market Strategies · other methods", "Not run"),
         _ => return None,
     })
 }
@@ -176,6 +178,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("stop_pct", "Stop loss, % of the entry price", g.5, 0.5, 20., 0.05), p("entry_day", "Entry-day stop: 0 = bar path O-near-far-C, 1 = any touch [Not from the book]", 0., 0., 1., 1.),
             p("days", "Gap beyond the high / low of the last N days (multi-gap: 10 or more, p.97)", 1., 1., 60., 1.), p("nth", "Exit on the Nth profitable opening (p.97)", 1., 1., 10., 1.),
             p("gap_pct", "Gap size as % of price instead of dollars (0 = off; printed 0.25)", 0., 0., 3., 0.05), p("day_exit", "1 = exit at the end of the entry day", 0., 0., 1., 1.)]);
+    }
+    if id == FRI {
+        return Some(vec![p("pen", "Stop entry beyond the setup day's high / low, $ per share (our choice)", 0.01, 0., 5., 0.01),
+            p("stop_pct", "Stop, % of the entry price (our choice; 0 = none)", 4.75, 0., 20., 0.05),
+            p("stop_usd", "Dollar stop for the position instead of the % stop (printed $500-3000; 0 = off)", 0., 0., 3000., 250.),
+            p("shares", "Position used by the dollar stop (our choice)", 1000., 100., 10000., 100.),
+            p("setup_day", "0 = Friday setup, Monday entry (text); 1 = Monday setup, Tuesday entry (figures)", 0., 0., 1., 1.)]);
     }
     if id == NEM {
         return Some(vec![p("entry_m", "Entry month", 9., 1., 12., 1.), p("entry_d", "Entry day", 26., 1., 31., 1.), p("exit_m", "Exit month", 10., 1., 12., 1.),
@@ -269,6 +278,40 @@ pub fn gap_fpo(x: &Ctx, from: usize, to: usize, gap_up: f64, gap_dn: f64, pen_hi
     out
 }
 
+/// Ch.8: the setup bar (last of the week, or with `monday` the first) closes above / below its open; on the next
+/// session a stop `pen` beyond its high / low. Exit on the first later opening in profit, or the stop.
+#[allow(clippy::too_many_arguments)]
+pub fn fri_mon(x: &Ctx, from: usize, to: usize, pen: f64, stop_pct: f64, stop_pts: f64, monday: bool) -> Vec<Trade> {
+    let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (Vec::new(), None);
+    let mut sl = f64::NAN;
+    for i in from.max(2)..=to {
+        if let Some(t) = cur.as_ref() {
+            let (d, e) = (t.dir, t.legs[0].px);
+            if (x.o[i] - e) * d > 0.0 {
+                out.push(finish(cur.take().unwrap(), i, x.o[i], i, "First profitable opening"));
+            } else if let Some(px) = stop_fill(x, i, -d, sl) {
+                out.push(finish(cur.take().unwrap(), i, px, i, "Stop loss"));
+            }
+            continue; // no new entry on an exit day
+        }
+        let s = i - 1;
+        let setup = if monday { week_changes(x, s - 1) && !week_changes(x, s) } else { week_changes(x, s) };
+        if !setup || x.c[s] == x.o[s] || i >= to {
+            continue;
+        }
+        let d = if x.c[s] > x.o[s] { 1.0 } else { -1.0 };
+        let lvl = if d > 0.0 { x.h[s] + pen } else { x.l[s] - pen };
+        if let Some(px) = stop_fill(x, i, d, lvl) {
+            sl = if stop_pts > 0.0 { px - d * stop_pts } else if stop_pct > 0.0 { px * (1.0 - d * stop_pct / 100.0) } else { f64::NAN };
+            let t = new_trade(d, i, px, "stop", s);
+            if sl.is_finite() && hit_after_entry(x, i, d, lvl, sl) { out.push(finish(t, i, sl, i, "Stop loss (entry day)")); }
+            else { cur = Some(t); }
+        }
+    }
+    mark_open(&mut out, cur, x, to);
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("jbhsms_") || to >= x.c.len() || from > to {
         return None;
@@ -280,6 +323,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if GAP.iter().any(|k| k.0 == id) {
         return Some(gap_fpo(x, from, to, g("gap_up"), g("gap_dn"), g("pen_hi"), g("pen_lo"), g("stop_pct") / 100.0, g("entry_day") >= 0.5,
             GapOpt { days: g("days") as usize, nth: g("nth") as usize, gap_pct: g("gap_pct"), day_exit: g("day_exit") >= 0.5 }));
+    }
+    if id == FRI {
+        let pts = if g("stop_usd") > 0.0 { g("stop_usd") / g("shares").max(1.0) } else { 0.0 };
+        return Some(fri_mon(x, from, to, g("pen"), g("stop_pct"), pts, g("setup_day") >= 0.5));
     }
     let dir = if id == NEM && g("side") < 0.5 { -1.0 } else { 1.0 };
     let mut out = keydate_dir(x, from, to, g("entry_m"), g("entry_d"), g("exit_m"), g("exit_d"), g("stop_pct"), dir);
@@ -302,6 +349,17 @@ mod tests {
     }
     fn bar(d: &str, o: f64, h: f64, l: f64, c: f64) -> Row {
         Row { ticker: "IBM".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None }
+    }
+    /// Invented bars: Friday closes up, Monday trades through its high, Tuesday opens in profit.
+    #[test]
+    fn friday_setup_monday_stop_entry_first_profitable_opening() {
+        let r = vec![bar("2004-01-08", 100., 101., 99., 100.), bar("2004-01-09", 100., 102., 99., 101.), bar("2004-01-12", 101.5, 103., 101., 102.5),
+            bar("2004-01-13", 104., 104., 103., 103.5), bar("2004-01-14", 103.5, 104., 103., 103.5)];
+        let x = Ctx::new(&r, &r, &[]);
+        let t = fri_mon(&x, 0, 4, 0.01, 4.75, 0.0, false);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1.0, 2, 3, 104.));
+        assert!((t[0].legs[0].px - 102.01).abs() < 1e-9);
     }
     #[test]
     fn gap_entry_stop_and_first_profitable_opening() {

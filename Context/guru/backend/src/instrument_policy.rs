@@ -551,7 +551,7 @@ pub fn jb_g3_reviewed(def:&StrategyDef)->bool {
         || (def.book==crate::books::jbhpp::BOOK && crate::books::jbhpp::reviewed_daily(def.id))
 }
 fn t2w_money_flow(def:&StrategyDef)->bool {def.book=="t2w" && matches!(def.id,"t2w_ste"|"t2w_ste_aggr"|"t2w_rvt")}
-fn jb_g3_gap(def:&StrategyDef)->bool {def.book==crate::books::jbhsms::BOOK && crate::books::jbhsms::gap_rule(def.id)}
+fn jb_g3_gap(def:&StrategyDef)->bool {def.book==crate::books::jbhsms::BOOK && (crate::books::jbhsms::gap_rule(def.id) || def.id=="jbhsms_fri_mon")} // US dollars per share
 macro_rules! JBSMSW_LABEL {()=>{"The book applies these methods to individual stocks; index and ETF runs (US and India) are a declared application, not the authors' test."}}
 macro_rules! JBHSMS_KD_LABEL {()=>{"Calendar trade printed for one market (S&P futures, the Dow or one US stock); the same dates on any other index, ETF or stock (US and India) are a declared application, not the author's test."}}
 const JBSMSW_BASIS:&str="Stock Market Strategies That Work (Jake & Elliott Bernstein, 2002): MOM/MA 28 (ch.10, pp.129-133) and the MAC pullback (ch.8, pp.95-112), reviewed against the book with independent chronological ledgers (authors/bernstein, bernstein-g3). Actual stocks are the book's instrument; actual index/ETF runs are a declared application. Close fills for MOM/MA; the MAC buy (sell) limit at yesterday's channel line fills at the open when price gaps through it; the 10% closing stop is the labelled alternative (off by default). The authors' discretionary overrides in the narrated trades are not modelled. No book performance is reproduced (none is printed).";
@@ -712,6 +712,7 @@ pub fn policy(def:&StrategyDef)->Policy {
         ("ats","ats_cbp")=>Some("Advanced Trading Strategies Chapter 11 filters US momentum stocks above USD 20. The executable min_price parameter is compared directly with INR stock prices; a local currency specification is missing."),
         ("ats","ats_15min_adx_breakout_equities")=>Some("Advanced Trading Strategies p.164 requires a US equity price above USD 40 and stock execution ticks. Comparing a literal min_price with INR prices or substituting a generic tick does not preserve this source rule."),
         ("p_tools_tactics","pvtt_key_buy")=>Some("Tools & Tactics Ch.14-15 use US stocks at $20-$40 with a 1/8 USD buy offset, 1/16 USD stop offsets and a $1 break-even rule. The runner's literal USD amounts do not establish an INR offset or the NSE tick."),
+        ("jbhsms","jbhsms_fri_mon")=>Some("Friday-Monday (Bernstein, Hot Stock Market Strategies ch.8): the entry penetration and the dollar stop are US amounts per share; no INR version is given."),
         _ if jb_g3_gap(def)=>Some("Hot Stock Market Strategies Tables 6.1-6.3 give the gap sizes and penetrations in US cents per share (IBM, EBAY). Cents cannot become rupees; no INR version is given."),
         _=>None,
     };
@@ -1418,6 +1419,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if let Some(p)=joe_ross_policy(def) {return p;}
     // ---- end Joe Ross block ----
     if jb_g3_reviewed(def) {
+        if def.id=="jbhsms_fri_mon" {let mut p=requirement("etf_or_stock", &["etf","individual_stock"], "Hot Stock Market Strategies ch.8 pp.142-150: the Friday-Monday pattern on stocks, SPY, QQQ and DIA; penetration and stop are our labelled choices.");p.preferred_basket=Some("us_sp500");p.market_adaptation=true;return p;}
         if jb_g3_gap(def) {let mut p=stock(JBHSMS_GAP_BASIS);p.preferred_basket=Some("us_sp500");p.market_adaptation=true;return p;}
         if def.book==crate::books::jbeft::BOOK {let mut p=index(JBEFT_BASIS);p.market_adaptation=true;return p;}
         let mut p=requirement("index_etf_or_stock", &["index","etf","individual_stock"], if def.book==crate::books::jbsmsw::BOOK {JBSMSW_BASIS} else if def.book==crate::books::jbtywr::BOOK || def.book==crate::books::jbhpp::BOOK {JBTYWR_BASIS} else if def.book==crate::books::jbtifm::BOOK {JBTIFM_BASIS} else {JBHSMS_KD_BASIS});
