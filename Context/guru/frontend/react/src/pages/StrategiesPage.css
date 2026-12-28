@@ -42,4 +42,6 @@
     > .tags {grid-row:5;margin-top:14px;} > .rules {grid-row:6;margin-top:12px;} > .card-notes {grid-row:7;margin-top:10px;} > .btns {grid-row:8;margin-top:14px;align-self:end;}
   }
 }
-@media (min-width:1101px) {:root:root:root:root:root [data-react-page="strategies"] [data-list-total] {margin:-40px 0 24px;max-width:46%;}}
+@media (min-width:1101px) {
+  :root:root:root:root:root [data-react-page="strategies"] {[data-list-total] {margin:-40px 0 24px;max-width:46%;} .lr {grid-template-columns:26px 110px minmax(0,1fr) 340px 116px;} .lk {grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}}
+}
