@@ -12,19 +12,19 @@ const NOTE: &str = "[3 card-specific unstated choices] The text prints (p.333): 
 /// R4 #1005: id, name, needs_volume, series, note, rules.
 const MORE: &[(&str, &str, bool, &[&str], &str, &[&str])] = &[
     ("cmtl2_stoch85", "85-day stochastic with 11 / 65 reverse brackets (Ned Davis, CMT Level II)", false, &[],
-        "[Adaptation] The book runs it on Ned Davis's equal-weighted index, which is not held: it runs on the chart symbol. Stochastic of closes; negative and neutral ('oops') readings are both flat. The book reports the indicator positive 56% of the time, neutral 25%, negative 19%.",
+        "[Adaptation] The book runs it on Ned Davis's equal-weighted index, which is not held: it runs on the chart symbol. Stochastic of closes; negative and neutral ('oops') readings are both flat. The book reports the indicator positive 56% of the time, neutral 25%, negative 19%. Printed for the book's index, 30 Sep 1980 to 1 Jul 2014 (Figure 14.3, pdf p.547): 85% of long trades profitable, 11.9% a year against 8.5% buy and hold.",
         &["E|buy when the 5-day average of the 85-day stochastic dips below 11 and rises above it (pdf p.546)",
           "X|out when it crosses above and then below 65; neutral when it falls back below 11 first (pdf p.546)"]),
     ("cmtl2_breadth_thrust", "Breadth thrust: 10-day advances / declines above 1.9, hold 80 days (CMT Level II)", false, NYSE_AD,
-        "[Adaptation] The book uses the NDR Multi-Cap advance/decline data (NYSE data for the early years); NYSE advances and declines are used here. A new signal inside the 80 days is ignored, as printed.",
+        "[Adaptation] The book uses the NDR Multi-Cap advance/decline data (NYSE data for the early years); NYSE advances and declines are used here. A new signal inside the 80 days is ignored, as printed. The book prints a table of signal dates and S&P 500 gains (Figure 14.5, pdf p.550): its 7 signals of 1967-1976, when it also uses NYSE data, have the same dates and ratios here; after 1980 it uses another universe and no match is claimed. US markets only.",
         &["E|\"When the advance/decline ratio exceeds 1.9, we call that a breadth thrust\" (10-day sums, pdf p.549)",
           "X|80 market days (pdf p.550)"]),
     ("cmtl2_force_spike", "Force Index spike: buy the recoil from a down spike (CMT Level II)", true, &[],
-        "[3 unstated] usual depth = average of the negative readings of the last 100 days; recoil = the first day the 2-day EMA rises; only the long side is printed. Force Index = (close - previous close) x volume.",
+        "[3 unstated] usual depth = average of the negative readings of the last 100 days; recoil = the first day the 2-day EMA rises; only the long side is printed. If the 2-day EMA is already positive on the recoil day, the exit is the next close where it is positive. Force Index = (close - previous close) x volume.",
         &["E|\"Whenever the 2-day EMA of Force Index spikes down to five times or more its usual depth and then recoils from that low, expect prices to rally\" (pdf p.937)",
           "X|a short-term trader sells when the 2-day EMA turns positive (pdf p.937)"]),
     ("cmtl2_above50", "Stocks above their 50-day average, 25% / 75% turns (Elder, CMT Level II)", false, &[ABOVE50],
-        "[Adaptation, 2 unstated] The share is counted from the vault's S&P 500 stocks (every ever-member with a price file, to 11 Sep 2020), not the whole US market. Unstated: the exit (the opposite signal) and acting short on the upper turn.",
+        "[Adaptation, 3 unstated] The share is counted from the vault's S&P 500 stocks (every ever-member with a price file, to 11 Sep 2020), not the whole US market. Every ever-member is counted on every date it has prices, also before it joined the index (selection bias). Unstated: the exit (the opposite signal), acting short on the upper turn, and requiring a cross below 25% or above 75% where the book says the share falls below or even near 25% (pdf p.980). The book views this line weekly; this card is daily. US markets only.",
         &["E|buy when the share of stocks above their 50-day average falls below 25% and rises back above it (pdf p.979-980)",
           "X|reverse to short when it rises above 75% and falls back below it (pdf p.979-980)"]),
 ];
@@ -202,6 +202,37 @@ mod tests {
         let stock = |c: [f64; 3]| (0..3).map(|i| (format!("2000-01-0{}", i + 1), c[i])).collect::<Vec<_>>();
         let s = share_above([stock([1., 2., 3.]), stock([3., 2., 1.])].into_iter(), 2, 2);
         assert_eq!(s.values().copied().collect::<Vec<_>>(), vec![50., 50.]);
+    }
+    #[test]
+    fn us_breadth_cards_are_refused_on_indian_indices() {
+        for id in ["cmtl2_breadth_thrust", "cmtl2_above50"] {
+            let d = catalogue().into_iter().find(|d| d.id == id).unwrap();
+            for t in ["NIFTY 50", "NIFTYBANK"] { assert!(crate::instrument_policy::check(&d, t, false).unwrap().note.contains("US markets only"), "{id} {t}"); }
+            assert!(crate::instrument_policy::check(&d, "SPY", false).is_none(), "{id}");
+        }
+    }
+    fn closes(c: &[f64]) -> Vec<crate::Row> {
+        c.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "SPY".into(), date: format!("2000-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: c, high: c, low: c, close: c, volume: Some(1.) }).collect()
+    }
+    fn entries(id: &str, c: &[f64]) -> Vec<(usize, usize)> {
+        let r = closes(c);
+        run(id, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap().iter().map(|t| (t.legs[0].i, t.exit_i)).collect()
+    }
+    #[test]
+    fn stoch85_enters_above_11_and_leaves_below_65_or_back_below_11() {
+        let falling: Vec<f64> = (0..90).map(|i| 200. - i as f64).collect();
+        // 5-day average 20 on bar 90; 80 then 60 on bars 96-97: out below 65
+        let c: Vec<f64> = falling.iter().copied().chain([300.; 6]).chain([0.; 6]).collect();
+        assert_eq!(entries("cmtl2_stoch85", &c), vec![(90, 97)]);
+        // never above 65: out when it falls back below 11
+        let c: Vec<f64> = falling.iter().copied().chain([300.]).chain([0.; 8]).collect();
+        assert_eq!(entries("cmtl2_stoch85", &c), vec![(90, 95)]);
+    }
+    #[test]
+    fn force_spike_buys_the_recoil_and_sells_when_positive() {
+        let mut c: Vec<f64> = (0..120).map(|i| if i % 2 == 1 { 99. } else { 100. }).collect();
+        c.extend([89., 90., 91., 91., 91.]);
+        assert_eq!(entries("cmtl2_force_spike", &c), vec![(121, 122)]);
     }
     #[test]
     fn a_thrust_is_held_eighty_days() {
