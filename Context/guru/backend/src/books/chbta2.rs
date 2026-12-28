@@ -117,7 +117,7 @@ pub(crate) fn run_sys_path(x: &Ctx, from: usize, to: usize, s: &Sys, minute: boo
                     let (eo, eh, el) = crate::intraday::entry_bar(x, i); // R4 #1096
                     if (d > 0. && eh >= lv) || (d < 0. && el <= lv) {
                         let px = crate::intraday::open_entry(x, i, if d > 0. { eo.max(lv) } else { eo.min(lv) }).0; // R4 #988 (a)
-                        hits.push(((px - x.o[i]).abs(), d, px, lv));
+                        if let Some(px) = crate::intraday::stop_fill(x, i, d, lv, px) { hits.push(((px - x.o[i]).abs(), d, px, lv)); } // R4 #1096 (A)
                     }
                 }
             }

@@ -84,7 +84,7 @@ impl St<'_> {
         if o.entry {
             if self.pos.as_ref().is_some_and(|p| p.dir == o.dir) { return false; }
             let late = crate::intraday::open_entry(self.x, i, px).0; // R4 #988 (a)
-            let Some(late) = (if o.ty == Ty::Limit { crate::intraday::limit_fill(self.x, i, o.dir as f64, o.px, late) } else { Some(late) }) else { return false };
+            let Some(late) = (match o.ty { Ty::Limit => crate::intraday::limit_fill(self.x, i, o.dir as f64, o.px, late), Ty::Stop => crate::intraday::stop_fill(self.x, i, o.dir as f64, o.px, late), Ty::Mkt => Some(late) }) else { return false };
             if self.pos.is_some() { self.close(i, px, &format!("Reversed by {}", o.tag), i); }
             self.open(i, o.dir, late, kind);
             true

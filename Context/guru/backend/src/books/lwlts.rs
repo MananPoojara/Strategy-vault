@@ -640,7 +640,12 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
         let mut used = [false, false]; // one fill per direction per bar
         for (k, e, dir) in [(0usize, le, 1.0), (1, se, -1.0)] {
             let at_open = match e { Some(Ent::Open) => true, Some(Ent::Stop(lv)) => dir * (o - lv) >= 0.0 || crate::intraday::same_px(o, lv), Some(Ent::Limit(lv)) => dir * (o - lv) <= 0.0 || crate::intraday::same_px(o, lv), Some(Ent::Close) | None => false };
-            if at_open { used[k] = true; enter(&mut pos, &mut out, dir, o); }
+            if at_open {
+                used[k] = true;
+                // R4 #1096 (A): a stop passed at the stale open never fills short of its level
+                let px = match e { Some(Ent::Stop(lv)) => crate::intraday::stop_fill(x, i, dir, lv, crate::intraday::open_entry(x, i, o).0), _ => Some(o) };
+                if let Some(px) = px { enter(&mut pos, &mut out, dir, px); }
+            }
         }
         // 3. intrabar path O -> nearer extreme -> other extreme -> C (TradeStation default); EP6: an order-dependent day
         // of an EP6 id is walked on the real 1-minute path instead (intraday_ep6::resolve)

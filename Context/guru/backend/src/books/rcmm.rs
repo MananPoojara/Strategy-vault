@@ -102,6 +102,12 @@ pub(crate) fn ts_path(x: &Ctx, i: usize) -> [f64; 4] {
 }
 
 /// First stop-entry trigger reached along the path: (dir, fill, segment). Open through a trigger = open fill.
+/// R4 #1096 (A): the price of a stop entry the stale open `o` is through: the late price when not short of `lv`, else the
+/// next touch, else no entry.
+pub(crate) fn gap_stop(x: &Ctx, i: usize, d: f64, lv: f64, o: f64) -> Option<f64> {
+    crate::intraday::stop_fill(x, i, d, lv, crate::intraday::open_entry(x, i, o).0)
+}
+
 pub(crate) fn path_entry(pts: &[f64; 4], up: f64, dn: f64) -> Option<(f64, f64, usize)> {
     if pts[0] >= up { return Some((1.0, pts[0], 0)); }
     if pts[0] <= dn { return Some((-1.0, pts[0], 0)); }
@@ -237,7 +243,9 @@ fn day_conv(x: &Ctx, c: &Cfg, i: usize, av: f64, up: f64, dn: f64, b: &mut Bar6)
     if !b.may_enter { return; }
     let Some((dir, fill, s)) = path_entry(&pts, up, dn) else { return };
     let mut p = Pos { dir, a: av, x0: if dir > 0.0 { up } else { dn }, legs: vec![], out: vec![], stop: f64::NAN, why: "", adding: true };
-    p.fill(c, i, crate::intraday::open_entry(x, i, fill).0); // R4 #988 (a)
+    let through = if pts[0] >= up || pts[0] <= dn { gap_stop(x, i, dir, p.x0, fill) } else { Some(crate::intraday::open_entry(x, i, fill).0) }; // R4 #988 (a)
+    let Some(px) = through else { return };
+    p.fill(c, i, px);
     p.open_gap(c, i, pts[0], &|| crate::intraday::open_entry(x, i, pts[0]).0);
     p.walk(c, i, &pts, s, fill);
     b.cur = Some(p);
@@ -259,7 +267,8 @@ fn day_walk(x: &Ctx, c: &Cfg, i: usize, av: f64, up: f64, dn: f64, b: &mut Bar6,
         } else if b.may_enter && (o >= up || o <= dn) {
             let dir = if o >= up { 1.0 } else { -1.0 };
             let mut p = new(dir);
-            p.fill(c, i, crate::intraday::open_entry(x, i, o).0);
+            let Some(px) = gap_stop(x, i, dir, if dir > 0.0 { up } else { dn }, o) else { return ev };
+            p.fill(c, i, px);
             p.open_gap(c, i, o, &|| crate::intraday::open_entry(x, i, o).0);
             ev.push(Ev { k: if dir > 0.0 { 0 } else { 1 }, px: o, up: dir > 0.0 });
             b.cur = Some(p);

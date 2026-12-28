@@ -418,7 +418,8 @@ fn chan_amb(tk: &str, bars: &[B], ne: usize, nx: usize, tm: usize) -> (Vec<Trade
         };
         let fill = |s: &mut St, tag: u8, px: f64| match tag { 1 => s.enter(1.0, px, "stop"), 2 => s.enter(-1.0, px, "stop"), 3 => s.exit(px, "8-day low"), _ => s.exit(px, "8-day high") };
         let n0 = st.ne;
-        for q in &z.m { st.walk(q, &orders, &fill); }
+        let rest = st.rest_limits(&[1, 2]); // R4 #1096 (A): a stop passed at the stale open only keeps resting
+        for q in z.m.iter().filter(|q| q.m >= rest) { st.walk(q, &orders, &fill); }
         if st.ne != n0 { ei = t; }
         st.flush(tk, &mut out);
     }

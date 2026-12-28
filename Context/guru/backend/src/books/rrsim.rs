@@ -133,7 +133,8 @@ impl<'a> Eng<'a> {
                 P::Mkt | P::FillStop(_) => false,
             }).map(|(k, _)| k);
             match hit { Some(k) => { done[k] = true; let od = ords[k]; let px = if matches!(od.a, A::Buy | A::Sell) { let p = crate::intraday::open_entry(x, i, op).0;
-                match od.p { P::Lim(lv) => crate::intraday::limit_fill(x, i, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p), _ => Some(p) } } else { Some(op) };
+                match od.p { P::Lim(lv) => crate::intraday::limit_fill(x, i, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p),
+                P::Stop(lv) => crate::intraday::stop_fill(x, i, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p), _ => Some(p) } } else { Some(op) };
                 if let Some(px) = px { self.s.exec(&od, i, px, kind(&od), i - 1); } } None => break }
         }
         self.drain(crate::intraday_ep6::Day::Plain);

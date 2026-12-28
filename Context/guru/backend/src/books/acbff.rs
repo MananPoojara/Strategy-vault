@@ -134,7 +134,8 @@ impl<'a, 'b> Eng<'a, 'b> {
                 T::Close => false,
             };
             let px = if hit && matches!(od.a, A::Buy | A::Short) { let p = crate::intraday::open_entry(x, j, op).0;
-                match od.t { T::Lim(lv) => crate::intraday::limit_fill(x, j, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p), _ => Some(p) } } else { Some(op) };
+                match od.t { T::Lim(lv) => crate::intraday::limit_fill(x, j, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p),
+                T::Stop(lv) => crate::intraday::stop_fill(x, j, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p), _ => Some(p) } } else { Some(op) };
             let Some(px) = px else { pend.remove(k); tried.remove(k); continue }; // ADDENDUM 4 (b): the limit is not reached after the late entry
             if hit && self.act(&od, px, j, sig) {
                 pend.remove(k); tried.remove(k);

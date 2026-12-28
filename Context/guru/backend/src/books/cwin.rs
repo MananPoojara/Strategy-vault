@@ -569,8 +569,11 @@ fn sim_ep6(b: &Bars, sig: &dyn Fn(usize) -> Vec<Setup>, m: Mgmt, from: usize, to
         if pos.is_none() {
             if let Some((s, (px, de))) = pend.iter().find_map(|s| fill(b, i, s).map(|f| (s, f))) {
                 let px = match late { Some(x) => crate::intraday::open_entry(x, i, px).0, None => px }; // R4 #988 (a)
+                // R4 #1096 (A): a stop entry passed at the stale open never fills short of its level
+                let st = match (late, s.ord) { (Some(x), Ord::NextStop(t)) => crate::intraday::stop_fill(x, i, s.dir, t, px), _ => Some(px) };
+                let mut keep = st.is_some();
+                let px = st.unwrap_or(px);
                 let mut p = open_pos(b, i, px, de, s);
-                let mut keep = true;
                 if let (Some(x), Ord::NextStop(t)) = (ep6, s.ord) {
                     if p.stop.is_finite() && p.stop_from <= i {
                         let (o, h, l, c, d, st) = (x.o[de], x.h[de], x.l[de], x.c[de], p.dir, p.stop);
@@ -581,7 +584,7 @@ fn sim_ep6(b: &Bars, sig: &dyn Fn(usize) -> Vec<Setup>, m: Mgmt, from: usize, to
                         p.od = day;
                         if matches!(day, crate::intraday_ep6::Day::Minutes | crate::intraday_ep6::Day::Ambiguous) {
                             match e.fill {
-                                Some(f) => { let f = match late { Some(x) if d * (o - t) >= 0.0 => crate::intraday::open_entry(x, de, f).0, _ => f }; p.px = f; p.risk = (f - st).abs(); p.entry_stop = Some(e.stop); }
+                                Some(f) => { let f = match late { Some(x) if d * (o - t) >= 0.0 => { let p = crate::intraday::open_entry(x, de, f).0; crate::intraday::stop_fill(x, de, d, t, p).unwrap_or(p) } _ => f }; p.px = f; p.risk = (f - st).abs(); p.entry_stop = Some(e.stop); }
                                 None => keep = false, // the minutes never reach the trigger: no entry that day
                             }
                         }

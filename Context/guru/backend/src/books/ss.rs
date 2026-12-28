@@ -560,6 +560,7 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
             }
         }
         if !matches!(od.fill, Fill::Close) { px = crate::intraday::open_entry(x, j, px).0; } // R4 #988 (a)
+        if let Fill::Stop(lv) = od.fill { let Some(p) = crate::intraday::stop_fill(x, j, od.dir, lv, px) else { continue }; px = p; } // R4 #1096 (A)
         re = None;
         tmpl = Some(if from_re { od } else { Ord { fill: Fill::Stop(px), ..od } });
         let kind = if from_re { "re-entry" } else { match od.fill { Fill::Close => "close", Fill::Open => "open", _ => "stop" } };

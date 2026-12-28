@@ -247,14 +247,17 @@ fn ll(x: &Ctx, i: usize, n: usize) -> f64 { x.l[i - n..i].iter().copied().fold(f
 fn stop_entry(x: &Ctx, i: usize, up: f64, dn: f64) -> Option<(f64, f64)> {
     let o = x.o[i];
     let (u, d) = (x.h[i] >= up, x.l[i] <= dn);
-    match (u, d) {
+    let (dir, fill) = match (u, d) {
         (true, false) => Some((1.0, o.max(up))),
         (false, true) => Some((-1.0, o.min(dn))),
         (true, true) if o >= up => Some((1.0, o)),
         (true, true) if o <= dn => Some((-1.0, o)),
         (true, true) => Some(if up - o <= o - dn { (1.0, up) } else { (-1.0, dn) }),
         _ => None,
-    }
+    }?;
+    if fill != o { return Some((dir, fill)); }
+    // R4 #1096 (A): through at the stale open = the late price only when it is not short of the level
+    crate::intraday::stop_fill(x, i, dir, if dir > 0.0 { up } else { dn }, crate::intraday::open_entry(x, i, o).0).map(|f| (dir, f))
 }
 
 struct Bo { entry: usize, exit: usize, hold: usize, stop: f64, add: f64, units: usize, tick: f64, reenter: bool }
@@ -296,6 +299,7 @@ impl Pos {
             let (px, bar) = self.wait[k];
             if bar < i && (if self.dir > 0.0 { x.h[i] >= px } else { x.l[i] <= px }) {
                 let fill = crate::intraday::open_entry(x, i, if self.dir > 0.0 { x.o[i].max(px) } else { x.o[i].min(px) }).0;
+                let Some(fill) = crate::intraday::stop_fill(x, i, self.dir, px, fill) else { k += 1; continue }; // R4 #1096 (A)
                 let w = size(self.n, fill, ex);
                 self.push_unit(b, Leg { i, px: fill, w }, px); self.reent += 1; self.wait.remove(k);
             } else { k += 1; }
@@ -305,6 +309,7 @@ impl Pos {
     fn adds(&mut self, x: &Ctx, b: &Bo, i: usize, size: &dyn Fn(f64, f64, f64) -> f64, ex: f64) {
         while self.can_add(b) && (if self.dir > 0.0 { x.h[i] >= self.next_add } else { x.l[i] <= self.next_add }) {
             let fill = crate::intraday::open_entry(x, i, if self.dir > 0.0 { x.o[i].max(self.next_add) } else { x.o[i].min(self.next_add) }).0;
+            let Some(fill) = crate::intraday::stop_fill(x, i, self.dir, self.next_add, fill) else { break }; // R4 #1096 (A)
             if !b.reenter { for s in &mut self.stops { *s += self.dir * b.add * self.n; } } // whipsaw alternative: stops stay 1/2 N from each unit's own entry
             let w = size(self.n, fill, ex);
             self.push_unit(b, Leg { i, px: fill, w }, fill);
@@ -424,12 +429,13 @@ fn breakout_ep6(x: &Ctx, n: &[f64], b: &Bo, from: usize, to: usize, levels: &dyn
             if b.reenter { p.sweep(); p.cancel_if_exit(x, i, ex); }
             if p.live() == 0 && p.wait.is_empty() { s.done = Some(p); s.closed = true; } else { s.pos = Some(p); }
         };
-        let add_unit = |p: &mut Pos, f: f64| {
-            let f = crate::intraday::open_entry(x, i, f).0;
+        let add_unit = |p: &mut Pos, f: f64| -> bool {
+            let Some(f) = crate::intraday::stop_fill(x, i, p.dir, p.next_add, crate::intraday::open_entry(x, i, f).0) else { return false }; // R4 #1096 (A)
             if !b.reenter { for st in &mut p.stops { *st += p.dir * b.add * p.n; } }
             let w = size(p.n, f, exl(p.dir));
             p.push_unit(b, Leg { i, px: f, w }, f);
             p.next_add = f + p.dir * b.add * p.n;
+            true
         };
         let lvl = |p: &Pos, k: usize| { let ex = exl(p.dir); let sk = p.stops[k];
             let stop = if p.dir > 0.0 { sk >= ex || ex.is_nan() } else { sk <= ex || ex.is_nan() };
@@ -450,16 +456,17 @@ fn breakout_ep6(x: &Ctx, n: &[f64], b: &Bo, from: usize, to: usize, levels: &dyn
                         let mut k = 0;
                         while k < p.wait.len() {
                             let (px, bar) = p.wait[k];
-                            if bar < i && (o - px) * p.dir >= 0.0 { let w = size(p.n, o, exl(p.dir)); p.push_unit(b, Leg { i, px: crate::intraday::open_entry(x, i, o).0, w }, px); p.reent += 1; p.wait.remove(k); ev.push(Ev { k: 1, px: o, up: p.dir > 0.0 }); } else { k += 1; }
+                            if let Some(f) = if bar < i && (o - px) * p.dir >= 0.0 { crate::intraday::stop_fill(x, i, p.dir, px, crate::intraday::open_entry(x, i, o).0) } else { None } { let w = size(p.n, o, exl(p.dir)); p.push_unit(b, Leg { i, px: f, w }, px); p.reent += 1; p.wait.remove(k); ev.push(Ev { k: 1, px: o, up: p.dir > 0.0 }); } else { k += 1; }
                         }
                     }
                     while p.can_add(b) && (o - p.next_add) * p.dir >= 0.0 {
-                        add_unit(p, o); ev.push(Ev { k: 1, px: o, up: p.dir > 0.0 });
+                        if !add_unit(p, o) { break; } ev.push(Ev { k: 1, px: o, up: p.dir > 0.0 });
                     }
                 } else if !s.closed {
                     if let Some((up, dn)) = entry {
                         let d = if o >= up { 1.0 } else if o <= dn { -1.0 } else { 0.0 };
-                        if d != 0.0 { s.pos = Some(new_pos(d, o)); ev.push(Ev { k: 0, px: o, up: d > 0.0 }); }
+                        let f = if d != 0.0 { crate::intraday::stop_fill(x, i, d, if d > 0.0 { up } else { dn }, crate::intraday::open_entry(x, i, o).0) } else { None };
+                        if let Some(f) = f { s.pos = Some(new_pos(d, f)); ev.push(Ev { k: 0, px: o, up: d > 0.0 }); }
                     }
                 }
                 return ev;

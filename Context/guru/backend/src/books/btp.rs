@@ -338,6 +338,7 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
         if let Some((_, od, px)) = best {
             let kind = match od.fill { Fill::Close => "close", Fill::Open => "open", Fill::Stop(_) => "stop" };
             let px = if matches!(od.fill, Fill::Close) { px } else { crate::intraday::open_entry(x, j, px).0 }; // R4 #988 (a)
+        let px = match od.fill { Fill::Stop(lv) => crate::intraday::stop_fill(x, j, od.dir, lv, px).unwrap_or(px), _ => px }; // R4 #1096 (A)
             let risk = if od.stop.is_finite() { (px - od.stop).abs() } else { 0.0 };
             let mut p = Pos { dir: od.dir, i: j, px, stop: od.stop, risk, half: None, why_half: String::new(), kind, od: crate::intraday_ep6::Day::Plain };
             if matches!(od.fill, Fill::Close) {
@@ -367,6 +368,7 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
     let enter = |st: &mut Bst, od: &Ord, j: usize, px: f64| {
         let kind = match od.fill { Fill::Close => "close", Fill::Open => "open", Fill::Stop(_) => "stop" };
         let px = if matches!(od.fill, Fill::Close) { px } else { crate::intraday::open_entry(x, j, px).0 }; // R4 #988 (a)
+        let px = match od.fill { Fill::Stop(lv) => crate::intraday::stop_fill(x, j, od.dir, lv, px).unwrap_or(px), _ => px }; // R4 #1096 (A)
         let risk = if od.stop.is_finite() { (px - od.stop).abs() } else { 0.0 };
         st.pos = Some(Pos { dir: od.dir, i: j, px, stop: od.stop, risk, half: None, why_half: String::new(), kind, od: crate::intraday_ep6::Day::Plain });
         st.entered = true;

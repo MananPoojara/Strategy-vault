@@ -122,6 +122,14 @@ impl St {
         self.pos = Some(P { d, ep: px, tag, ei: self.i, kind, em: self.cm });
         self.n += 1;
     }
+    /// R4 #1096 (A): an entry order (`tags`) the stale open is through and the late price is not keeps resting: walk from
+    /// the late minute (returned; 0 = the whole bar) with no price moved.
+    fn rest(&mut self, tags: &[u8]) -> u16 {
+        let Some((s, p, m)) = self.late else { return 0 };
+        if !self.live.iter().any(|o| tags.contains(&o.tag) && if o.up { s >= o.lv && p < o.lv } else { s <= o.lv && p > o.lv }) { return 0; }
+        self.late = None;
+        m
+    }
     fn exit(&mut self, px: f64, why: &'static str) { if let Some(p) = self.pos.take() { self.done.push((p, self.i, px, why)); self.fm.push((self.cm, self.cl)); } }
     fn flush(&mut self, out: &mut Vec<Trade>) { self.fm.clear(); for (p, xi, xp, why) in self.done.drain(..) { out.push(day_trade(p.d, p.ei, p.ep, xi, xp, why, p.kind, false)); } }
     /// flush + record each trade's entry and exit minute for the excursion window (zones: fills at 10-minute bar closes)
@@ -164,7 +172,8 @@ fn fib(x: &Ctx, from: usize, to: usize, f1: f64, f2: f64) -> Vec<Trade> {
             st.live = std::mem::take(&mut next);
             st.used = 0;
             st.late = (k == 0).then(|| crate::intraday::open_entry(x, i, x.o[i])).and_then(|(p, m)| m.map(|m| (x.o[i], p, m)));
-            for q in &m[z.a..z.b] { st.walk(q, &orders, &fill); }
+            let rest = st.rest(&[1, 2, 3, 4]);
+            for q in m[z.a..z.b].iter().filter(|q| q.m >= rest) { st.walk(q, &orders, &fill); }
             if k + 1 == b.len() { st.exit(z.c, "end of day"); break; }
             if sw && z.e > open && z.e < open + 210 && st.pos.is_none() {
                 if z.c < r1 { next.push(ord(true, r1, 1)); }
@@ -255,7 +264,8 @@ fn rlevels(x: &Ctx, from: usize, to: usize, rev: f64, rmin: f64, f1: f64, f2: f6
         st.live = std::mem::take(&mut next);
         st.used = 0;
         st.late = z.first.then(|| crate::intraday::open_entry(x, z.i, x.o[z.i])).and_then(|(p, m)| m.map(|m| (x.o[z.i], p, m)));
-        for q in &z.m { st.walk(q, &orders, &fill); }
+        let rest = st.rest(&[1, 2]);
+        for q in z.m.iter().filter(|q| q.m >= rest) { st.walk(q, &orders, &fill); }
         if let Some(d) = st.done.last() { last_entry = Some(d.0.ei); }
         st.flush(&mut out);
         if k > 0 && z.first {

@@ -651,6 +651,8 @@ pub fn limit_fill(x: &crate::connors::Ctx, i: usize, d: f64, lv: f64, p: f64) ->
     LATE.set(touch.map(|m| (i, m)));
     touch.map(|_| lv)
 }
+/// R4 #1096 (A): `limit_fill` for a stop entry. The late price counts only if it is at or beyond `lv`; else the next touch.
+pub fn stop_fill(x: &crate::connors::Ctx, i: usize, d: f64, lv: f64, p: f64) -> Option<f64> { limit_fill(x, i, -d, lv, p) }
 /// The minutes of an entry day from the late entry's minute on (all of them for any other fill).
 pub fn from_entry(m: &[Bar1], at: Option<u16>) -> &[Bar1] {
     at.and_then(|a| m.iter().position(|b| b.m >= a)).map_or(m, |k| &m[k..])
@@ -1052,6 +1054,9 @@ mod q18_daily_range_tests {
         // limits (4 (b)): 100 is within a buy limit of 105; a buy limit of 98 waits for its own price; a sell limit of 105 is never reached
         let limit = |d, lv| { let p = open_entry(&x, 0, 110.).0; limit_fill(&x, 0, d, lv, p) };
         assert_eq!((limit(1., 105.), limit(1., 98.), limit(-1., 105.)), (Some(100.), Some(98.), None));
+        // stops (R4 #1096 (A)): the late 100 is beyond a buy stop of 99, short of one of 101 (next touch) and of 105 (none)
+        let stop = |d, lv| { let p = open_entry(&x, 0, 110.).0; stop_fill(&x, 0, d, lv, p) };
+        assert_eq!((stop(1., 99.), stop(1., 101.), stop(1., 105.)), (Some(100.), Some(101.), None));
     }
     #[test]
     fn r4_988_a_dropped_first_minute_is_not_replaced_by_the_next_one() {

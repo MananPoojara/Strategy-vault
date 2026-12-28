@@ -380,6 +380,9 @@ fn rt_system_ep6(x: &Ctx, from: usize, to: usize, trail_n: usize, margin: f64, d
                     let px = if limit && crate::intraday::same_px(px, o) && !crate::intraday::same_px(px, q.0) {
                         let p = crate::intraday::open_entry(x, i, px).0;
                         crate::intraday::limit_fill(x, i, if q.1 { 1. } else { -1. }, q.0, p)
+                    } else if q.2 && matches!(q.3, Act::TrendLong | Act::TrendShort) && crate::intraday::same_px(px, o) && !crate::intraday::same_px(px, q.0) {
+                        let p = crate::intraday::open_entry(x, i, px).0; // R4 #1096 (A): a stop entry, never short of its level
+                        crate::intraday::stop_fill(x, i, if q.1 { 1. } else { -1. }, q.0, p)
                     } else { Some(px) };
                     if let Some(px) = px {
                         ev.push(Ev { k: q.3 as u8, px, up: q.1 == q.2 });

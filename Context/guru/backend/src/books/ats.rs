@@ -532,8 +532,11 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                         match fill {
                             Some(f) => {
                                 let gap = f == o[i];
-                                let f = if gap { crate::intraday::open_entry(x, i, f).0 } else { f }; // R4 #988 (a)
-                                pos = Some(Pos { lvl: if gap { f64::NAN } else { px }, ..Pos::new(ord.dir, i, f, ord.stop, gap, "stop") })
+                                let f = if gap { crate::intraday::stop_fill(x, i, ord.dir, px, crate::intraday::open_entry(x, i, f).0) } else { Some(f) }; // R4 #988 (a), #1096 (A)
+                                match f {
+                                    Some(f) => pos = Some(Pos { lvl: if gap { f64::NAN } else { px }, ..Pos::new(ord.dir, i, f, ord.stop, gap, "stop") }),
+                                    None => pend = Some((ord, until)),
+                                }
                             }
                             None => pend = Some((ord, until)),
                         }

@@ -204,7 +204,8 @@ fn day_conv(x: &Ctx, k: usize, s: &mut Ps, ords: &[Order]) {
             px.map(|px| (*od, px))
         }).collect();
         let Some((od, e)) = fills.iter().find(|f| f.1 == o[k]).or(fills.first()).copied() else { return };
-        enter(s, &od, crate::intraday::open_entry(x, k, e).0); // R4 #988 (a)
+        let Some(e) = crate::intraday::stop_fill(x, k, od.dir, od.level, crate::intraday::open_entry(x, k, e).0) else { return }; // R4 #988 (a), #1096 (A)
+        enter(s, &od, e);
         if s.phase != 1 { return; }
     } else {
         let left = if s.half { 0.5 } else { 1.0 };
@@ -225,8 +226,9 @@ fn day_walk(x: &Ctx, k: usize, s: &mut Ps, ords: &[Order], held: bool, segs: &[S
         let o = x.o[k];
         if s.phase == 0 {
             if let Some(od) = ords.iter().find(|od| od.dir * (o - od.level) >= 0.0) {
-                enter(s, od, crate::intraday::open_entry(x, k, o).0); // R4 #988 (a)
-                ev.push(Ev { k: 0, px: o, up: od.dir > 0.0 });
+                if let Some(e) = crate::intraday::stop_fill(x, k, od.dir, od.level, crate::intraday::open_entry(x, k, o).0) { // R4 #988 (a), #1096 (A)
+                enter(s, od, e);
+                ev.push(Ev { k: 0, px: o, up: od.dir > 0.0 }); }
             }
         } else if s.phase == 1 && held {
             let left = if s.half { 0.5 } else { 1.0 };
