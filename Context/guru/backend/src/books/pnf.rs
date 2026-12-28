@@ -10,7 +10,9 @@ const AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
 /// Percent of S&P 500 basket members above their 50-day (10-week) average, built once at load (main.rs).
 pub const PCT: &str = "SP500_PCT_ABOVE_10W";
 const PCT_SERIES: &[&str] = &[PCT];
-const IDS: [&str; 15] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "pnf_pct10", "pnf_sector_bp", "pnf_trend_filter"];
+pub const BULL: &str = "SP500_BULLISH_PCT";
+const BULL_SERIES: &[&str] = &[BULL];
+const IDS: [&str; 16] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "pnf_pct10", "pnf_sector_bp", "pnf_trend_filter", "pnf_bullish_pct"];
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#364) + declared readings] Point-and-figure chart of daily highs and lows, standard box scale, 3-box reversal (an X column extends on the high first, else reverses on the low; O columns mirror). A high fills an X box at or above its price; a low fills an O box only at or below it (Dorsey D051140 pdf pp.44, 46; R4 #1051). A signal fills at its box price, or at the open if that is already past it. A position open at the last bar is marked at its close. The fixed dollar box scale is meant for real share prices. Printed success rates have not been compared.";
 
@@ -73,6 +75,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "E|Dorsey p.244-245: buy when the index of 2 percent boxes (3-box reversal) declines below 30 percent and reverses back up",
         "X|sell when it rises above 70 percent and reverses down below that level. The book says never to use it as the sole indicator",
         "F|today's S&P 500 members of the vault basket (book: NYSE stocks; delisted names missing); 10 weeks = 50 days; a day needs 100 members with data"]) });
+    v.push(StrategyDef { notes: "US index ETFs only (SPY, QQQ, DIA, IWM, MDY): S&P 500 breadth times the chosen fund. Long or cash unless short = 1. Fills at the close of the signal day. Today's members only, so the history is survivorship-biased. Printed results have not been compared.", book: "dotip",
+        ..b(IDS[15], "S&P 500 Bullish Percent (share of stocks on a P&F buy signal), reversal from below 30 / above 70", BULL_SERIES, &[
+        "E|Dorsey's Trading Tips pdf pp.44-47, 223-233: chart the percent of stocks whose last P&F signal is a buy in 2 percent boxes (3-box reversal); buy when it reverses up from below 30 percent",
+        "X|sell when it reverses down from above 70 percent and falls below that level",
+        "F|[2 unstated] (1) the universe is today's S&P 500 members of the vault basket (book: NYSE stocks; delisted names missing); a day needs 100 members that have given a signal; (2) each stock is charted on the standard box scale from its adjusted daily highs and lows"]) });
     v.push(StrategyDef { status: Status::NeedsData("point-in-time sector member lists (the book wants 100 or more stocks per sector, p.268)"), dir: "Long",
         ..b(IDS[13], "Sector Bullish Percent reversal", &[], &["E|Dorsey p.266-275: buy a sector on a reversal up from below 30 percent bullish", "X|defense on a reversal down from above 70"]) });
     v.push(d(IDS[14], "P&F signals with the 45-degree trend line: longs above the bullish support line only, shorts below the bearish resistance line only", "dotip", "Long/Short", &[
@@ -98,9 +105,37 @@ pub fn pct_above_series(cat: &crate::baskets::Catalogue) -> Option<std::collecti
     (!out.is_empty()).then_some(out)
 }
 
+/// Per day, whether the stock's last P&F signal (double top / double bottom) is a buy; None before its first signal.
+fn buy_states(hl: impl Iterator<Item = (f64, f64)>) -> Vec<Option<bool>> {
+    let mut cols: Vec<Col> = Vec::new();
+    let mut state = None;
+    hl.map(|(h, l)| {
+        if !(h > 0.0 && l > 0.0) { return state; }
+        if cols.is_empty() { let k = level(l); cols.push(Col { up: true, lo: k, hi: k }); }
+        step(&mut cols, level(h), level_low(l));
+        let (n, cur) = (cols.len(), *cols.last().unwrap());
+        let d = if cur.up { 1 } else { -1 };
+        if n >= 3 && ext(cur, d) > ext(cols[n - 3], d) { state = Some(cur.up); }
+        state
+    }).collect()
+}
+
+/// The series of `BULL` by date from the S&P 500 basket.
+pub fn bullish_series(cat: &crate::baskets::Catalogue) -> Option<std::collections::BTreeMap<String, f64>> {
+    let mut count: std::collections::BTreeMap<String, (u32, u32)> = Default::default(); // on a buy, with a signal
+    for m in cat.members("us_sp500") {
+        let rows = match cat.ranking_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {BULL} not built: {} {e}", m.key); return None; } };
+        for (r, s) in rows.iter().zip(buy_states(rows.iter().map(|r| (r.high, r.low)))) {
+            if let Some(buy) = s { let c = count.entry(r.date.clone()).or_default(); c.0 += buy as u32; c.1 += 1; }
+        }
+    }
+    let out: std::collections::BTreeMap<String, f64> = count.into_iter().filter(|(_, c)| c.1 >= 100).map(|(d, c)| (d, 100.0 * c.0 as f64 / c.1 as f64)).collect();
+    (!out.is_empty()).then_some(out)
+}
+
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let i = IDS.iter().position(|x| *x == id)?;
-    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix", "Percent above 10 weeks", "Sector Bullish Percent", "Trend-line filter"][i];
+    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix", "Percent above 10 weeks", "Sector Bullish Percent", "Trend-line filter", "Market Bullish Percent"][i];
     Some(("pnf", "Point-and-figure patterns", v))
 }
 
@@ -114,7 +149,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_trendline" => vec![short, p("hold", "Hold until the opposite trend line breaks, not the next simple signal (Dorsey p.110-115; 1 = yes)", 0., 0., 1., 1.)],
         "pnf_signal_reversed" | "pnf_trend_filter" => vec![short],
         "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
-        "pnf_pct10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
+        "pnf_pct10" | "pnf_bullish_pct" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_sector_bp" => vec![],
         "pnf_ad10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_rs_pair" => vec![p("pair", "1 = AGG against SPY, 2 = EFA against SPY", 1., 1., 2., 1.), p("read", "0 = last buy / sell signal, 1 = current column", 0., 0., 1., 1.), p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5)],
@@ -171,8 +206,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str, v: f64| p.get(k).copied().unwrap_or(v);
     if id.starts_with("pnf_rs_") { return Some(vec![]); } // portfolio cards: books/rotation.rs runs them
     if id == "pnf_sector_bp" { return Some(vec![]); }
-    if id == "pnf_pct10" {
-        let Some(v) = x.extra.get(PCT) else { return Some(vec![]) };
+    if id == "pnf_pct10" || id == "pnf_bullish_pct" {
+        let Some(v) = x.extra.get(if id == "pnf_pct10" { PCT } else { BULL }) else { return Some(vec![]) };
         return Some(timing(x, from, to, &chart30_70(&v[..=to], false), g("short", 0.) >= 0.5));
     }
     if id == "pnf_highlow" || id == "pnf_ad10" {
@@ -424,6 +459,12 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("pnf_trendline", &x, 0, r.len() - 1, &Params::from([("hold".into(), 1.0)])).unwrap();
         assert_eq!(t.iter().map(|t| (t.dir as i8, t.legs[0].i, t.legs[0].px, t.exit_i, t.open)).collect::<Vec<_>>(), vec![(1, 3, 55.0, 4, false), (-1, 4, 45.0, 4, true)]);
+    }
+    #[test]
+    fn a_stock_is_on_a_buy_after_a_double_top_until_a_double_bottom() {
+        // X to 55, O to 52, X to 56 (double top), O to 51 (double bottom)
+        let s = buy_states([(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (56.5, 53.2), (55.0, 51.0)].into_iter());
+        assert_eq!(s, vec![None, None, None, Some(true), Some(false)]);
     }
     #[test]
     fn trend_filter_waits_for_a_real_line() {
