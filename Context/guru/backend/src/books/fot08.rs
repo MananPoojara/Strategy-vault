@@ -3,7 +3,7 @@
 //! (futuresandoptionstrader.com)/2008, /2009, /2010; text authors/titles-1030/K15w/src/fo*.txt (pdftotext of the article pages).
 //! Book id `fot08`. Lane K15 (titles loop, 2 Nov 2026), to-code rows 276-288; lead decisions 88, 19; independent check
 //! authors/titles-1030/K15w/k15_ref.py. Orders use the engine in `ctm`.
-use crate::connors::{atr, dmi, rsi, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{atr, dmi, rsi, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use super::ctm::{ent, ext, fin, g, orders, K};
 /// Simple averages as plain window sums (msws::sma), so equal averages stay exactly equal.
 use super::msws::sma;
@@ -106,6 +106,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
+        "fot08_bbtrend" => vec![p("second", "1 = half at the breakout, half on the first pullback toward the SMA (Kirkpatrick p.306; zone = SMA + 0.25 SD)", 0., 0., 1., 1.)],
         "fot08_volbo" => vec![p("k", "Entry distance in ATR(14) (0.5 basic; 0.68 the article's conservative option)", 0.5, 0.3, 1., 0.01),
             p("ref", "Entry reference: 0 = the previous close (text and example); 1 = the next open (rules box)", 0., 0., 1., 1.)],
         "fot08_pretrend" => vec![p("walk", "Time exit Walk (bars since entry; code default 1; article Table 1 per market)", 1., 1., 50., 1.),
@@ -261,7 +262,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if t == to { break; }
                 if pos.side() != 0. { ords = vec![ext(-pos.side(), K::Stop, m[t])]; }
             }
-            pos.done(to, c[to])
+            let mut out = pos.done(to, c[to]);
+            // R4 #1040 (Kirkpatrick p.306): half at the breakout, half on the first retracement toward the SMA
+            if gp("second") >= 0.5 {
+                for tr in &mut out {
+                    let (d, e) = (tr.dir, tr.legs[0].i);
+                    tr.legs[0].w = 0.5;
+                    let last = if tr.reason == "stop" { tr.exit_i } else { tr.exit_i.saturating_sub(1) };
+                    for t in e + 1..=last {
+                        let lim = m[t - 1] + d * 0.25 * s[t - 1];
+                        if d * (c[t - 1] - lim) <= 0. || d * ((if d > 0. { l[t] } else { h[t] }) - lim) > 0. { continue; }
+                        let px = if d * (o[t] - lim) <= 0. { o[t] } else { lim };
+                        tr.legs.push(Leg { i: t, px, w: 0.5 });
+                        break;
+                    }
+                }
+            }
+            out
         }
         "fot08_rsi9" => {
             let (r9, m200) = (rsi(c, 9), sma(c, 200));

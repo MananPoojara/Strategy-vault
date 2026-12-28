@@ -12,8 +12,16 @@ use std::collections::BTreeMap;
 use crate::connors::{dm_ge, dm_gt, rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "kdta";
+#[path = "kdta/patterns.rs"]
+mod patterns;
+#[path = "kdta/charts.rs"]
+mod charts;
+#[path = "kdta/gap.rs"]
+mod gap;
+#[path = "kdta/reversals.rs"]
+mod reversals;
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_m2", "kdta_bank_loans", "kdta_misery", "kdta_zweig_fed", "kdta_dow_theory", "kdta_pcr_ratio", "kdta_kaeppel", "kdta_three_steps", "kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_macd_above0", "kdta_roc14", "kdta_rsi_drop10", "kdta_force7", "kdta_mfi7", "kdta_rsi_swing", "kdta_popsteckle2" /* lane K2, review REV-1228-K1-k2kirkpatrick */, "kdta_rs_alpha", "kdta_rs_slope", "kdta_gold_djia", "kdta_note_spx" /* lane K2, review REV-1228-K1-k2kirkpatrick2 */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
+pub const REVIEWED: &[&str] = &["kdta_m2", "kdta_bank_loans", "kdta_misery", "kdta_zweig_fed", "kdta_dow_theory", "kdta_pcr_ratio", "kdta_kaeppel", "kdta_three_steps", "kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_macd_above0", "kdta_roc14", "kdta_rsi_drop10", "kdta_force7", "kdta_mfi7", "kdta_rsi_swing", "kdta_popsteckle2", "kdta_rs_alpha", "kdta_rs_slope", "kdta_gold_djia", "kdta_note_spx", "kdta_three_crows", "kdta_island", "kdta_dead_cat", "kdta_naked_bar", "kdta_hook", "kdta_crabel_stretch", "kdta_double", "kdta_rectangle", "kdta_hns", "kdta_wedge", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */, "kdta_crabel_4day", "kdta_crabel_nr", "kdta_hikkake", "kdta_breakaway_gap", "kdta_three_inside", "kdta_three_outside", "kdta_starc" /* lane K6, R4 #1034 / #1035 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -145,6 +153,66 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"His exit criterion was to close the position on the close of the day the trade was entered.\" (p.385)",
               "A|Declared readings (lane I2, Q386 re-open, R4 #339/#343/#348): the original hold said 'no exit is stated'; the exit is printed on p.385, after Figures 17.10-17.11. (1) an inside bar = a high below the previous bar's high and a low above the previous bar's low (strict); (2) an open equal to the inside bar's close takes no trade; (3) only the base test of Figure 17.10 is run: the 74% (higher inside close and higher open), 80% and 90% four-day variants add conditions the book describes only in prose and are not applied; (4) the book's market is S&P futures 1982-1986, run here on daily index bars as a declared adaptation (R4 #340). Entry at the open and exit at the close of the same day, no stop, so no same-bar order ambiguity (#240 n/a). UNVERIFIED."],
             "Crabel inside-bar open breakout, Kirkpatrick and Dahlquist ch.17 p.384-385; the book prints only the winning percentage (68%), no trade count."),
+        d("kdta_crabel_4day", "Crabel four-day inside-bar open pattern", "Ch 17 · Inside bar (p.384)", "Long/Short", Live, false, &[],
+            &["E|\"If Day 2 had a higher low than Day 1, Day 3 was an inside day, and if Day 4 opened lower than the mid-range and close of the inside day, a sell signal was generated\" (p.384)", "E|\"when Day 2 had a lower high than Day 1, Day 3 was an inside day, and Day 4 opened above the inside day close, triggering a buy signal\" (p.384)", "X|\"close the position on the close of the day the trade was entered\" (p.385)", "A|[Choice] 1: the exit printed for the inside-bar test (p.385) is used for the four-day test; an inside day is strictly inside; the entry is the Day 4 open. The book prints 80% (sell) and 90% (buy) winners on S&P futures 1982-1986, about twice a year."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. 80% / 90% winners printed; no trade count."),
+        d("kdta_crabel_nr", "Crabel NR4 / NR7 breakout", "Ch 17 · Narrow-range bar (p.404)", "Long/Short", Live, false, &[],
+            &["F|\"if the current day has a narrower range than the past three days, it is called an NR4 day\" (p.404); NR7 = the past six days (p.nr = 7)", "E|\"we place a buy and sell entry stop on either side to be acted upon tomorrow or the next day\" (p.404): buy stop at the narrow day's high, sell stop at its low", "X|\"an additional exit stop is placed where the opposite entry stop currently exists. Exit the position at the close of the day if not already stopped out.\" (p.404, Raschke's version of the method)", "A|[Choice] 2: (1) if one day reaches both levels and does not open beyond either, the level nearer the open is taken as filled first and the other stops it out; (2) a newer narrow day replaces the older orders. Raschke's volatility filter is not applied."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. No figures printed for this rule."),
+        d("kdta_hikkake", "Hikkake: failed inside-bar breakout", "Ch 17 · Hikkake (p.385)", "Long/Short", Live, false, &[],
+            &["E|\"The hikkake pattern occurs when the breakout fails to continue and prices in the following bars return to break in the opposite direction through the previous inside bar extreme. The reversal and opposite breakout must occur within three bars after the first breakout\" (p.385)", "X|[Choice] sell or cover at the close of the entry day", "A|[Choice] 4: (1) entry by stop order at the inside bar's other extreme; (2) no protective stop; (3) the exit (none is printed); (4) the first breakout is the bar right after the inside bar, on one side only. Corcoran's hikkake (corlsh_hikkake, held) needs a higher high and higher low and stops beyond that bar."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. No figures printed."),
+        d("kdta_breakaway_gap", "Breakaway gap: wait a day, stop at the gap fill, reverse if filled at once", "Ch 17 · Gaps (p.382)", "Long/Short", Live, false, &[],
+            &["E|\"wait a short while for the initial fading or profit-taking by the professionals to see if the gap is filled and if not, to enter in the direction of the gap with a stop at the point where the gap would be filled\" (p.382)", "E|\"If the gap is filled immediately, a stop and reverse may be appropriate\" (p.382)", "X|[Choice] the stop, or the close 20 bars after entry", "A|[Choice] 4 open: (1) \"a short while\" = one day, entry at its close; (2) \"filled immediately\" = on that day; (3) the reverse trade's stop is the other edge of the gap; (4) exit after 20 bars. From the book: the gap makes a 20-day high or low (p.382); stop at the point where the gap is filled, and stop and reverse there (p.382). Stops are tested from the next bar. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. No figures printed."),
+        d("kdta_three_inside", "Three inside up / down", "Ch 17 · Candlestick patterns (p.405)", "Long/Short", Live, false, &[],
+            &["F|\"The first bar of this pattern has a large black body, and the second bar is a white spinning top (or doji) that forms a harami pattern. Then, the third bar is a large, white candle that breaks and closes above the large black body of the first bar\" (p.405); mirror for three inside down", "E|[Choice] buy (sell) at the close of the third bar", "X|[Choice] close 5 bars later", "A|[Choice] 4 open: (1) large body = above the average body of the 10 bars before; (2) trend = first close below (above) the close 10 bars earlier; (3) entry at the third close; (4) exit after 5 bars. From the book: the second body lies within the first, no size limit of its own (harami, p.409-410); third bar closes beyond the first body (p.417). One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. Ranked best of four candle patterns from Caginalp and Laurent; no trade figures printed."),
+        d("kdta_three_outside", "Three outside up / down", "Ch 17 · Candlestick patterns (p.406)", "Long/Short", Live, false, &[],
+            &["F|\"The first body is small, a spinning top, and the second body is large, engulfing the smaller previous body. The first is black and the second is white. A white body that closes above the second bar and reaches a new high above the previous two bars follows\" (p.406); mirror for three outside down", "E|[Choice] buy (sell) at the close of the third bar", "X|[Choice] close 5 bars later", "A|[Choice] 4 open: (1) small / large body = below / above the average body of the 10 bars before; (2) trend = first close below (above) the close 10 bars earlier; (3) entry at the third close; (4) exit after 5 bars. From the book: second body engulfs the first, third bar closes beyond the second and makes a new extreme over both (p.418). One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. Ranked fourth of the candle patterns (p.407); no trade figures printed."),
+        d("kdta_double", "Double bottom / double top breakout", "Ch 15 · Double top and bottom (p.323-325)", "Long/Short", Live, false, &[],
+            &["F|\"A true formation is only valid when the two tops or bottoms are at the same price level and once the intervening reaction reversal point has been penetrated.\"", "E|[Choice] buy (sell short) at the first close beyond the middle swing point of two bottoms (tops)", "X|[Choice] target = the pattern height beyond the middle point; stop = the outer of the two bottoms (tops)", "A|[Choice] 3 open: (1) \"same price level\" = within 3% (option); (2) stop at the outer of the two bottoms (tops); (3) the setup ends when the next swing changes the pattern. From the book: Swing points: two bars with higher lows (lower highs) on each side (DeMark / Williams, p.239). Price enters from beyond the middle point (p.323). Entry on a close beyond it (close filter, p.263). Target = pattern height beyond the breakout level (p.323). The volume and shape hints of Box 15.3 are not applied. Stop counts first when one bar reaches both."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. The book calls it one of the least reliable patterns."),
+        d("kdta_rectangle", "Rectangle breakout", "Ch 15 · Rectangle (p.325-327)", "Long/Short", Live, false, &[],
+            &["F|\"A target can be calculated by adding the height of the rectangle formation to the breakout price.\"", "E|[Choice] buy (sell short) at the first close above the highs (below the lows) of two touches each", "X|[Choice] target = the height beyond the broken line; stop = the other line", "A|[Choice] 3 open: (1) two highs and two lows each within 3% (option); (2) stop at the other line; (3) the setup ends when the next swing changes the pattern. From the book: Swing points: two bars with higher lows (lower highs) on each side (DeMark / Williams, p.239). Each line touched at least twice (p.325). Close breakout (p.263). Target = rectangle height added to the breakout (p.328). No volume or minimum-length filter is applied. Stop counts first when one bar reaches both."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. Bulkowski figures quoted in the book are not reproduced by this card."),
+        d("kdta_hns", "Head and shoulders, both stops", "Ch 15 · Head and shoulders (p.343-347)", "Long/Short", Live, false, &[],
+            &["F|\"break-out stops should be placed both outside the neckline from the formation and outside the right shoulder reversal point\" (Box 15.9)", "E|[Choice] one stop order through the sloping neckline and one beyond the right shoulder; the first filled cancels the other", "X|[Choice] target = the head-to-neckline height from the fill; stop = the right shoulder (neckline trade) or the neckline at the entry bar (shoulder trade)", "A|[Choice] 3 open: (1) protective stops (right shoulder for the neckline trade, neckline for the shoulder trade); (2) the shoulder trade uses the head height as target (the book points to triangle figures and prints no target for it); (3) the setup ends when the next swing changes the pattern. From the book: Swing points: two bars with higher lows (lower highs) on each side (DeMark / Williams, p.239). Both entry stops (Box 15.9, p.347); target = head to neckline from the breakout (p.347); inverse mirrored (p.346). Shoulder symmetry and level, which p.346 says \"should\" hold, and volume are not tested. No trade when both entry stops fill in one bar."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. The book prints tops and bottoms together."),
+        d("kdta_wedge", "Wedge breakout against the wedge", "Ch 15 · Wedge and climax (p.339-342)", "Long/Short", Live, false, &[],
+            &["F|\"Bulkowski requires that at least five reversal points be touched to qualify the pattern as a wedge.\"", "E|[Choice] sell short on the first close below the lower line of a rising wedge; buy on the first close above the upper line of a falling one", "X|[Choice] target = the first swing-to-swing height from the entry; stop = the last swing on the other side", "A|[Choice] 3 open: (1) lines through the first and last swing of each side; (2) stop at the last swing on the other side; (3) the setup ends when the next swing changes the pattern. From the book: Swing points: two bars with higher lows (lower highs) on each side (DeMark / Williams, p.239). Five reversal points, three on one line (p.341-342); lines in the same direction and converging (p.339); close breakout against the wedge (p.263, p.342); target = height from the breakout (p.323, p.339). The climax and volume remarks are not applied. Stop counts first when one bar reaches both."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. No formula is printed."),
+        d("kdta_three_crows", "Three black crows / white soldiers, pullback entry", "Ch 17 · Candlestick patterns (p.416)", "Long/Short", Live, false, &[],
+            &["F|\"Nison believes that the first or second bar in the pattern is the best location for entry on the retracement.\"", "E|[Choice] sell short (buy) with a limit at the open of the second pattern bar, valid 10 bars", "X|[Choice] stop = the pattern high (low); close after 10 bars", "A|[Choice] (1) long body = above the average of the 10 bars before, close within a quarter of the range from the low (high); (2) meaningful trend = the close before the pattern against 10 bars earlier; (3) limit at the second bar open, 10 bars; (4) stop and 10-bar exit. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_island", "Island reversal, pullback entry", "Ch 17 · Island reversal (p.391)", "Long/Short", Live, false, &[],
+            &["F|\"Pullbacks and throwbacks are very common and should be used as the entry point.\"", "E|[Choice] after the second gap, a limit order at the edge of that gap, valid 10 bars", "X|[Choice] stop = the extreme of the island (the book allows this or the trend line); close after 20 bars", "A|[Choice] (1) long trend = close against 40 bars earlier and an island beyond the 20 bars before it; (2) island at most 20 bars; (3) limit at the second gap edge, 10 bars; (4) exit after 20 bars. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_dead_cat", "Dead cat bounce short", "Ch 17 · Dead cat bounce (p.389-390)", "Short", Live, false, &[],
+            &["F|\"Ideally, the rally should follow an event decline of over 20%.\"", "E|[Choice] sell short at the first close below the previous low, 2 to 10 bars after the decline low", "X|[Choice] stop = the rally high; target = the decline low; close after 20 bars", "A|[Choice] (1) event decline = a low 20% or more under a close of the last 3 bars; (2) end of the rally = a close below the previous low; (3) stop and target; (4) time exit 20 bars. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_naked_bar", "Naked bar with inside bar reversal", "Ch 17 · Naked bar (p.397)", "Long/Short", Live, false, &[],
+            &["F|\"If an inside bar follows a naked bar with open greater than naked bar close, it is a sign that the downtrend is reversing.\"", "E|[Choice] stop order beyond the inside bar on the next bar only (mirror for a naked up bar)", "X|[Choice] stop = the other end of the inside bar; close after 5 bars", "A|[Choice] (1) the order works one bar; (2) stop at the other end; (3) close after 5 bars. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_hook", "Hook reversal day, downward break", "Ch 17 · Hook reversal (p.397)", "Long/Short", Live, false, &[],
+            &["F|\"The narrow-range bar must open at above the previous high and close below the previous close.\"", "E|[Choice] after a run up, a sell stop at the hook bar low on the next bar (mirror after a run down)", "X|[Choice] stop = the other end of the hook bar; close after 5 bars", "A|[Choice] (1) run = 3 bars with higher highs and lows; narrow = narrower than the bar before; (2) the order works one bar; (3) stop at the other end; (4) close after 5 bars. The second hook variant (break back above the close) is not coded. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_crabel_stretch", "Crabel stretch opening-range breakout", "Ch 17 · Opening range breakout (p.406)", "Long/Short", Live, false, &[],
+            &["F|\"Crabel found that the use of ORBs worked well with NR4, NR7, inside days, and hook days.\"", "E|[Choice] after such a day, stop orders one stretch above and below the open (stretch = 10-day average distance from the open to the nearer extreme)", "X|[Choice] close of the entry day", "A|[Choice] (1) hook day = open beyond the previous extreme, close back against it, narrower range; (2) no trade when both stops would fill; (3) exit at the close. NR7 days are also NR4 days. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_gap_3bar", "Opening gap: break of the first three 5-minute bars", "Ch 17 · Opening gap (p.383-384)", "Long/Short", Live, false, &[],
+            &["F|\"watch the first three five-minute bars (a three-bar range)\" after an open outside the previous day's range (p.383-384).",
+              "E|Stop orders at the high and the low of the first 15 minutes; the first one reached decides the day, one trade. A break in the gap direction is held (\"the trend will continue\"); a break toward the gap fill targets the previous day's close (p.384). [Choice] no fill-side trade when the range already reached that close.",
+              "X|[Choice] stop (the book says \"a tight stop\") at the other side of the range; [Choice] exit at the session close; [Choice] no minimum gap: any open outside the previous session's range.",
+              "A|The book's remark that the range must be obvious and \"not a continued run in the gap direction\" is not mechanised. Previous day's high, low and close are taken from its session minutes."],
+            "Day trade on real 1-minute bars of SPY and the NIFTY near-month futures (R4 #1047); a day without minutes, and a futures roll day, makes no trade. No costs."),
+        d("kdta_starc", "STARC band breakout", "Ch 14 · Bands (p.305-306)", "Long/Short", Live, false, &[],
+            &["F|\"This system uses the ATR over five periods added to and subtracted from a five-period SMA of prices.\" (p.305)",
+              "E|[Choice] buy at the close when it is above the upper band; sell short at the close when it is below the lower band",
+              "X|[Choice] the opposite signal reverses the position",
+              "A|[Choice] 4: (1) band width = 1 ATR (p.305-306; the book prints no multiplier); (2) the average is of closes and the ATR a simple mean; (3) a close beyond the band, filled at that close; (4) exit on the opposite breakout. The book's breakout use is its general remark on bands."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. No figures printed."),
         d("kdta_rs_alpha", "Relative strength by alpha against the S&P 500", "Ch 21 · Selection of issues (pp.538-539)", "Long", Live, false, &[],
             &["E|Weekly percentage changes of the stock plotted against those of the S&P 500 over a year, regression line; the intercept (alpha) measures strength relative to the index (p.538)",
               "A|52 weeks. Kirkpatrick and Dahlquist name the method but print no basket size, rebalance or exit; ours: top 10, month-end, a name is sold when it leaves the top 10, equal money, fill at the formation close, no costs. Universe: every stock ever in the S&P 500 (the book names none). SPY stands for the S&P 500.",
@@ -199,9 +267,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
         nt("kdta_raschke_nr4", "Raschke NR4 / inside day with 6/100-day volatility", "Ch 17 · Narrow-range bar (p.392)", "Long/Short",
            "duplicate: Raschke's ID/NR4 with the 6/100-day historical-volatility filter is already in the vault (Street Smarts, ss.rs); K&D only cites it",
            &["E|\"If the 6-day historic volatility is 50% less than the 100-day ... The buy and sell entry stops are placed at the high and low of the qualified NR4 or inside day\" (p.392)"]),
-        nt("kdta_crabel_nr", "Crabel NR4 / NR7 breakout", "Ch 17 · Narrow-range bar (p.392)", "Long/Short",
-           "no exit stated (\"we place a buy and sell entry stop on either side to be acted upon tomorrow or the next day\")",
-           &["E|\"Their entry signal is a breakout from the most recent narrow-range day\" (p.392)"]),
         nt("kdta_connors_vix_ma", "Connors VIX 5% / 10% stretch zones", "Ch 17 · VIX (p.392)", "Long",
            "zones for 'when action can be contemplated', not entry/exit rules (\"not necessarily a good time to buy except on throwbacks\"); Connors' own VIX rules are in the vault (ws5, vixr)",
            &["F|\"Connors uses a 5% deviation from a ten-day simple moving average ... When the ratio is above 5%, and even more so when it is above 10% of the SMA, the time is usually excellent to buy\" (p.392)"]),
@@ -262,6 +327,24 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_may_oct" => ("kdta_calendar", "K&D seasonal", "May-October"),
         "kdta_pullback6" => ("kdta_short_term", "K&D short-term patterns", "6% pullback"),
         "kdta_two_bar" => ("kdta_short_term", "K&D short-term patterns", "Two-bar breakout"),
+        "kdta_crabel_4day" => ("kdta_short_term", "K&D short-term patterns", "Crabel four-day"),
+        "kdta_crabel_nr" => ("kdta_short_term", "K&D short-term patterns", "NR4 / NR7"),
+        "kdta_hikkake" => ("kdta_short_term", "K&D short-term patterns", "Hikkake"),
+        "kdta_breakaway_gap" => ("kdta_short_term", "K&D short-term patterns", "Breakaway gap"),
+        "kdta_three_inside" => ("kdta_short_term", "K&D short-term patterns", "Three inside"),
+        "kdta_three_outside" => ("kdta_short_term", "K&D short-term patterns", "Three outside"),
+        "kdta_double" => ("kdta_chart", "K&D chart patterns", "Double top / bottom"),
+        "kdta_rectangle" => ("kdta_chart", "K&D chart patterns", "Rectangle"),
+        "kdta_hns" => ("kdta_chart", "K&D chart patterns", "Head and shoulders"),
+        "kdta_wedge" => ("kdta_chart", "K&D chart patterns", "Wedge"),
+        "kdta_three_crows" => ("kdta_short_term", "K&D short-term patterns", "Three crows"),
+        "kdta_island" => ("kdta_short_term", "K&D short-term patterns", "Island reversal"),
+        "kdta_dead_cat" => ("kdta_short_term", "K&D short-term patterns", "Dead cat bounce"),
+        "kdta_naked_bar" => ("kdta_short_term", "K&D short-term patterns", "Naked bar"),
+        "kdta_hook" => ("kdta_short_term", "K&D short-term patterns", "Hook reversal"),
+        "kdta_crabel_stretch" => ("kdta_short_term", "K&D short-term patterns", "Crabel stretch"),
+        "kdta_starc" => ("kdta_bands", "K&D bands", "STARC breakout"),
+        "kdta_gap_3bar" => ("kdta_short_term", "K&D short-term patterns", "Opening gap"),
         "kdta_rs_alpha" => ("kdta_rs", "K&D relative strength", "Alpha rank"),
         "kdta_rs_slope" => ("kdta_rs", "K&D relative strength", "Trend-slope rank"),
         "kdta_gold_djia" => ("kdta_trend", "K&D trend rules", "Gold / DJIA switch"),
@@ -294,6 +377,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let base = id.trim_end_matches("_nse");
     Some(match base {
         "kdta_crabel_inside" => vec![p("confirm", "1 = the inside day must also close above (below) the prior close to buy (sell) (Kirkpatrick p.317)", 0.0, 0.0, 1.0, 1.0)],
+        "kdta_crabel_4day" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" => vec![],
+        "kdta_double" | "kdta_rectangle" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005)],
+        "kdta_hns" | "kdta_wedge" => vec![],
+        "kdta_three_crows" | "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_hook" | "kdta_crabel_stretch" | "kdta_gap_3bar" => vec![],
+        "kdta_starc" => vec![p("k", "Band width in 5-day average true ranges", 1.0, 0.5, 3.0, 0.25)],
+        "kdta_crabel_nr" => vec![p("nr", "Narrow range over N days (4 or 7)", 4.0, 4.0, 7.0, 3.0)],
         "kdta_pcr_ratio" => vec![p("hi", "Extreme ratio that buys", 1.1, 1.02, 1.5, 0.02)],
         "kdta_kaeppel" => vec![p("short", "1 = the sell signal also goes short", 0.0, 0.0, 1.0, 1.0)],
         "kdta_mcclellan" => vec![p("level", "Oscillator extreme (book 100 or 150)", 100.0, 50.0, 200.0, 10.0)],
@@ -1166,6 +1255,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
             out
         }
+        "kdta_crabel_4day" | "kdta_crabel_nr" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" | "kdta_starc" => patterns::trades(base, x, from, to, g("nr") as usize, g("k")),
+        "kdta_double" | "kdta_rectangle" => charts::trades(base, x, from, to, g("tol")),
+        "kdta_hns" | "kdta_wedge" => charts::trades(base, x, from, to, 0.0),
+        "kdta_three_crows" | "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_hook" | "kdta_crabel_stretch" => reversals::trades(base, x, from, to),
+        "kdta_gap_3bar" => gap::trades(x, from, to),
         "kdta_two_bar" => {
             // lane D3 (PASS 3): stop entries one tick beyond the signal bar, exit stop at the completed day's low (high), same-side stops only
             let off = g("tick").max(0.0) * x.market_tick();
