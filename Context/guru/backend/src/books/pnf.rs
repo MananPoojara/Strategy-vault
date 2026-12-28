@@ -416,8 +416,9 @@ mod tests {
     }
     #[test]
     fn trend_filter_waits_for_a_real_line() {
-        // the first line is arbitrary: the triple-top days that trade the Davis card give nothing here
-        assert!(go("pnf_trend_filter", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (55.5, 53.0), (54.0, 52.0), (56.5, 53.2), (55.0, 51.0)]).is_empty());
+        // the first line is arbitrary, so the triple top gives nothing; the last day breaks it and is a double bottom: short
+        let t = go("pnf_trend_filter", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (55.5, 53.0), (54.0, 52.0), (56.5, 53.2), (55.0, 51.0)]);
+        assert_eq!(t, vec![(-1, 6, 51.0, 6, true)]);
     }
     #[test]
     fn breadth_cards() {
