@@ -8,11 +8,12 @@
 //! that read NSE breadth (extra_data/india, 1999-) - India = instrument swap only, thresholds unchanged.
 //! Every signal is evaluated on the close and filled at that close unless the rule names another order (the book
 //! never states the fill for its close-based rules; close-of-signal is the neutral reading, documented per strategy).
+use std::collections::BTreeMap;
 use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "kdta";
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
+pub const REVIEWED: &[&str] = &["kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -216,6 +217,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
         "kdta_decennial" | "kdta_thanksgiving" | "kdta_mon_fri" | "kdta_oj_june" => ("kdta_calendar", "K&D seasonal", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_yield_ratio" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_climax" => ("kdta_climax", "K&D weekly climax", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_above30w" | "kdta_bullish_pct" | "kdta_90day" => ("kdta_stockgroup", "K&D stock-group breadth", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_ad_sma30" | "kdta_mcclellan" | "kdta_summation" | "kdta_zweig_reversal" | "kdta_ad21" | "kdta_pullback200" | "kdta_ndr_nhnl" | "kdta_hl_logic" =>
             ("kdta_breadth2", "K&D breadth signals", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         _ if id.starts_with("kdta_") => ("kdta_other", "K&D cited rules (not testable)", ""),
@@ -264,6 +267,55 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 type Card = (&'static str, &'static str, &'static str, &'static [&'static str], &'static str, &'static str, &'static [&'static str]);
 const CAL: &str = "Ch 9 · Temporal patterns";
 const KDTA_YC: &[&str] = &["DGS10", "DTB3"];
+pub const KDTA_ABOVE: &str = "SP500_PCT_ABOVE150";
+pub const KDTA_PF: &str = "SP500_PF_BULLISH_PCT";
+pub const KDTA_90: &str = "SP500_90PCT_DAY";
+const STOCK_NOTE: &str = "Counted from the S&P 500 stocks held (some delisted members have no price file), days with 100 or more stocks; the book means the whole exchange.";
+
+/// Per date: [stocks, above their 150-day average], [stocks with a P&F signal, bullish], [volume up, down, points up, down].
+type Tally = BTreeMap<String, [f64; 8]>;
+
+fn add_stock(t: &mut Tally, r: &[crate::Row]) {
+    let c: Vec<f64> = r.iter().map(|r| r.close).collect();
+    let sig = super::psntd::pf_dtb(&c, 1.0, 3).0;
+    let (mut sum, mut pf) = (0.0, 0i8);
+    for i in 0..r.len() {
+        sum += c[i];
+        if i >= 150 { sum -= c[i - 150]; }
+        if sig[i] != 0 { pf = sig[i]; }
+        let e = t.entry(r[i].date.clone()).or_default();
+        if i >= 149 { e[0] += 1.0; e[1] += (c[i] > sum / 150.0) as u8 as f64; }
+        if pf != 0 { e[2] += 1.0; e[3] += (pf > 0) as u8 as f64; }
+        if i > 0 {
+            let d = c[i] - c[i - 1];
+            if d > 0.0 { e[4] += r[i].volume.unwrap_or(0.0); e[6] += d; } else if d < 0.0 { e[5] += r[i].volume.unwrap_or(0.0); e[7] -= d; }
+        }
+    }
+}
+
+/// +-1 = a 90% day, +0.8 = an 80% upside day, 0 = neither.
+fn day90(e: &[f64; 8]) -> f64 {
+    let (vol, pts) = (e[4] + e[5], e[6] + e[7]);
+    let (up, down) = ((e[4] / vol).min(e[6] / pts), (e[5] / vol).min(e[7] / pts));
+    if up >= 0.9 { 1.0 } else if down >= 0.9 { -1.0 } else if up >= 0.8 { 0.8 } else { 0.0 }
+}
+
+/// The three S&P 500 stock-group series, counted once at start.
+// shortcut: reads every member file at start-up; cache the result if start-up gets slow
+pub fn stock_series(cat: &crate::baskets::Catalogue) -> Vec<(&'static str, BTreeMap<String, f64>)> {
+    let mut t = Tally::new();
+    for m in cat.members("us_sp500_past") {
+        if let Ok(r) = cat.ranking_rows(&m.key) { add_stock(&mut t, &r); }
+    }
+    let pick = |f: &dyn Fn(&[f64; 8]) -> Option<f64>| t.iter().filter_map(|(d, e)| f(e).map(|v| (d.clone(), v))).collect::<BTreeMap<_, _>>();
+    let all = [
+        (KDTA_ABOVE, pick(&|e| (e[0] >= 100.0).then(|| 100.0 * e[1] / e[0]))),
+        (KDTA_PF, pick(&|e| (e[2] >= 100.0).then(|| 100.0 * e[3] / e[2]))),
+        (KDTA_90, pick(&|e| (e[0] >= 100.0 && e[4] + e[5] > 0.0).then(|| day90(e)))),
+    ];
+    all.into_iter().filter(|(_, m)| !m.is_empty()).collect()
+}
+
 const BR: &str = "Ch 8 · Measuring market strength";
 const KDTA_HL: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS", "NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.Unchanged"];
 const R1038: &[Card] = &[
@@ -306,6 +358,16 @@ const R1038: &[Card] = &[
     ("kdta_yield_ratio", "Yield curve steepness: 10-year yield / 3-month bill", "Long", KDTA_YC, "Ch 10 · Flow of funds",
         "[2 unstated] between 102.3 and 149.7 the previous state is held; the long bond is the 10-year. Read once a month, from the last day of the month before. Printed: +12.7% a year above 149.7, -8.4% at 102.3 and below.",
         &["F|steepness = 100 x 10-year yield / 3-month yield, monthly (Figure 10.10, p.205)", "E|long while the ratio is above 149.7", "X|out at 102.3 and below"]),
+    ("kdta_climax", "Weekly buying / selling climax, held four months", "Long/Short", &[], "Ch 7 · Sentiment",
+        "Four months = 84 trading days; a newer climax restarts them. 52 weeks = the 52 weeks before the signal week.",
+        &["E|sell short when a new 52-week high closes below the previous week's close (p.123)", "E|buy when a new 52-week low closes above the previous week's close", "X|after four months"]),
+    ("kdta_above30w", "Percent of stocks above their 30-week average: below 30 buy, above 70 sell", "Long", &[KDTA_ABOVE], BR, STOCK_NOTE,
+        &["F|share of S&P 500 stocks above their 150-day (30-week) average (p.167-168)", "E|buy below 30%", "X|sell above 70%"]),
+    ("kdta_bullish_pct", "Bullish percent index (point and figure): below 30 buy, above 70 sell", "Long", &[KDTA_PF], BR, STOCK_NOTE,
+        &["F|share of S&P 500 stocks whose last point-and-figure double top / bottom signal is a buy; 1% box, 3-box reversal on closes (p.168-169)", "E|buy below 30%", "X|sell above 70%"]),
+    ("kdta_90day", "90% downside day, then a 90% upside day or two 80% days", "Long", &[KDTA_90], BR,
+        "[2 unstated] no time limit between the two days; held to the next 90% downside day. Volume and points are from the S&P 500 stocks held (delisted price files missing in part, split-adjusted points), not the whole NYSE.",
+        &["F|a 90% day has both volume and points on one side at 90% or more of the total (p.164)", "E|after a 90% downside day buy a 90% upside day, or two upside days of 80% back to back (p.165)", "X|the next 90% downside day"]),
 ];
 
 fn close_trade(x: &Ctx, dir: f64, e: usize, i: usize, open: bool, why: &str) -> Trade {
@@ -353,6 +415,22 @@ fn states(n: usize, mut f: impl FnMut(usize, i8) -> i8) -> Vec<i8> {
 
 /// Standing target of the breadth cards over `past` history rows plus the bars (R4 #926 / #933).
 fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Vec<i8>)> {
+    if id == "kdta_climax" {
+        let w = Weeks::new(x);
+        let mut tgt = vec![0i8; x.c.len()];
+        let (mut s, mut left) = (0i8, 0);
+        for i in 0..x.c.len() {
+            if left > 0 { left -= 1; if left == 0 { s = 0; } }
+            let k = w.k[i];
+            if w.end[i] && k >= 52 {
+                let hi = w.wh[k] > w.wh[k - 52..k].iter().copied().fold(f64::MIN, f64::max);
+                let lo = w.wl[k] < w.wl[k - 52..k].iter().copied().fold(f64::MAX, f64::min);
+                if hi && w.wc[k] < w.wc[k - 1] { s = -1; left = 84; } else if lo && w.wc[k] > w.wc[k - 1] { s = 1; left = 84; }
+            }
+            tgt[i] = s;
+        }
+        return Some((0, tgt));
+    }
     if id == "kdta_pullback200" {
         let c = &x.c;
         let m = avg(c, 200);
@@ -365,7 +443,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             s => s,
         })));
     }
-    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, _ => NYSE_AD };
+    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], _ => NYSE_AD };
     let (past, mut v) = super::history(x, series)?;
     let total = past + x.c.len();
     // R4 #933: the rule runs over the series' own rows; a blank day keeps the state. The A/D line card also needs the price rows.
@@ -427,6 +505,16 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
                 // a bill at or below zero is the steepest curve, not a negative ratio
                 let r = if short <= 0.0 && long > 0.0 { f64::INFINITY } else { 100.0 * long / short };
                 if r > 149.7 { 1 } else if r <= 102.3 { 0 } else { s }
+            })
+        }
+        "kdta_above30w" | "kdta_bullish_pct" => states(n, |k, s| if v[0][k] < 30.0 { 1 } else if v[0][k] > 70.0 { 0 } else { s }),
+        "kdta_90day" => {
+            let mut armed = false;
+            states(n, |k, s| {
+                let d = v[0][k];
+                if d == -1.0 { armed = true; 0 }
+                else if armed && (d == 1.0 || (d >= 0.8 && v[0][k - 1] >= 0.8)) { armed = false; 1 }
+                else { s }
             })
         }
         _ => return None,
@@ -878,6 +966,18 @@ mod tests {
         x.extra.insert("NYSE_ADV_DEC.Declines".into(), vec![1.0; 12]);
         let t = run("kdta_ad21", &x, 0, 11, &Params::new()).unwrap();
         assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i)).collect::<Vec<_>>(), vec![(-1.0, 3, 8)]);
+    }
+    #[test]
+    fn ninety_percent_days_and_stock_tally() {
+        assert_eq!(day90(&[0., 0., 0., 0., 95., 5., 9., 1.]), 1.0);
+        assert_eq!(day90(&[0., 0., 0., 0., 5., 95., 1., 9.]), -1.0);
+        assert_eq!(day90(&[0., 0., 0., 0., 85., 15., 9., 1.]), 0.8);
+        let mut r = ctx_rows(&[(10.0, 11.0, 9.0, 10.0), (11.0, 12.0, 10.0, 11.0)], dnum("2020-01-06"));
+        r[1].volume = Some(500.0);
+        let mut t = Tally::new();
+        add_stock(&mut t, &r);
+        let last = t[&r[1].date];
+        assert_eq!((last[4], last[6], last[0]), (500.0, 1.0, 0.0));
     }
     #[test]
     fn calendar_dates() {
