@@ -264,7 +264,15 @@ d("kftsm_moving_channel", "Moving channel (midpoint + range)", "Ch 4 · Moving c
             "E|\"A long position is taken when the new price P(t+1) > U(t+1); a short is taken when P(t+1) < L(t+1).\" (p.135)",
             "X|The profit objective is optional (\"If a channel profit objective is needed\", 2wR beyond the band): not coded; the position is held until the opposite band is broken",
         ], "[R1-1116, R4 #297/#339: adapted, 5 unstated details (honest count, R4 #400/#408), UNVERIFIED] Unstated in the book: (1) n, the number of days: vault reading n = 20 (p.n); (2) the scaling factor w: vault reading w = 1.0 (p.w); (3) how a band break is traded: vault reading = a stop order at the band computed on the prior day's data, filled at the band, or at the open when the open is already beyond it, and when one bar breaks both bands the band nearer the open is taken (upper on a tie; the order within the bar is unknown, counted for #240 in the gate text); (4) the exit: vault reading = stop-and-reverse at the opposite band (always in the market after the first break; the optional profit objective is not coded). Stated and read literally: M = n-day average of (high + low + close)/3, R = n-day average of (high - low). Declared application on index, ETF and stock daily bars. [Unstated choices, honest count 5 (R4 #400/#408)] (1) n = 20; (2) w = 1.0; (3) a band-break stop fills at the band or at the open; (4) when both bands break in one bar the nearer to the open is taken; (5) the exit is stop-and-reverse, the profit objective not being coded."),
-        d("kftsm_momentum_fade", "Momentum extremes fade", "Ch 9 · Momentum", "Long/Short", NotTestable("bands 'selected visually'; no span or threshold given"), &["E|Aggressive / minor / major confirmation entries; exit when momentum reaches zero (p.315-316)"], ""),
+        d("kftsm_momentum_fade", "Momentum extremes fade (bounds at two standard deviations)", "Ch 9 · Momentum", "Long/Short", Live, &[
+            "F|\"the band is formed by the zero line, plus or minus two standard deviations\" (p.120)",
+            "E|\"Enter a new long position when the momentum value penetrates the lower bound and a new short position when the value penetrates the upper bound\"; also on the first turn after it, on the recross, or after t days outside (pp.120-121)",
+            "X|\"Close-out long positions or cover shorts when the momentum value satisfies the entry condition for a reverse position\"; also at the zero line, at one standard deviation beyond it, or on a recross of zero (p.121)"],
+            "[Unstated: (1) momentum = close minus the close span days ago, span 10; (2) the standard deviation is measured on the last window (100) momentum values; (3) t = 3 days for entry form 4.] The book gives the two-standard-deviation band as one of three ways to set the bounds; the other two (by eye, share of the maximum) are not coded. Entry form and exit are printed alternatives. The protective stops on p.121 are optional and not coded."),
+        d("kftsm_two_ma_counter", "Two moving averages: long average sets the side, enter against the short one", "Ch 15 · Optimization", "Long/Short", Live, &[
+            "E|\"When prices cross the long-term moving average, a long position becomes eligible. A long position is entered when the short-term moving average signals a short signal. Positions may be entered on a 1-day delay\" (p.367); shorts are the opposite",
+            "X|Positions are closed when prices cross back through the long-term average; they must be closed when the opposite position is entered (p.367)"],
+            "[Unstated: (1) long average 40 days; (2) short average 5 days; (3) no entry delay. The book takes both lengths from each market's optimisation (best and worst score) and prints none; no optimiser is run here, so set them yourself.] A short-average signal is read as the close crossing that average."),
         d("kftsm_macd_threshold", "MACD crossover with thresholds", "Ch 9 · MACD", "Long/Short", NotTestable("thresholds 'based on observing the MACD movement for less than one year' on one chart"), &["E|Sell only after MACD above +2.00, buy only below -2.00 (p.318-319)"], ""),
         d("kftsm_holiday", "Pre-holiday strategy (Fosback)", "Ch 10 · Seasonality", "Long", NotTestable("same trade as the card mzwws_preholiday when 'major holiday' is read as Merrill's seven (R4 #797): run that card"), &["E|\"bought two days prior to a major holiday and exited on the day prior to the holiday\" (p.374)"], ""),
         d("kftsm_january_barometer", "January barometer", "Ch 10 · Seasonality", "Long/Short", NotTestable("Table 10.15 gives an expectation (bullish/bearish), not entry and exit orders"), &["F|First 5 days and January direction -> expectation for Feb-Dec (p.375-376)"], ""),
@@ -285,6 +293,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_key_reversal" => Some(("kftsm_key_reversal", "Key reversal 1-day trade", "")),
         "kftsm_lr_r2" => Some(("kftsm_lr_r2", "Regression slope with R2 filter", "")),
         "kftsm_ndb" => Some(("kftsm_ndb", "N-day breakout with close confirmation", "")),
+        "kftsm_momentum_fade" => Some(("kftsm_momentum_fade", "Momentum extremes fade", "")),
+        "kftsm_two_ma_counter" => Some(("kftsm_two_ma_counter", "Two-average countertrend entry", "")),
         "kftsm_bb_ma" => Some(("kftsm_bb_ma", "Moving average with Bollinger bands", "")),
         "kftsm_ma_pct_band" => Some(("kftsm_ma_pct_band", "Moving average with percent bands", "")),
         "kftsm_ma_tr_band" => Some(("kftsm_ma_tr_band", "Moving average with true-range bands", "")),
@@ -370,6 +380,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_pf" => vec![p("mode", "Box: 0 = percent of price (default, R4 #277 (1)); 1 = the book's literal index points (literal 5 points: meaningful on SPX/NDX only)", 0., 0., 1., 1.),
             p("pct", "Percent box (0 = auto: 0.518% = 5 S&P points at the 2003 average 965; 0.410% on NDX/QQQ = 5 NQ points at 1,220)", 0., 0., 5., 0.01),
             p("box", "Literal box size (points, mode 1; Table 5.2: 5)", 5., 0.05, 500., 0.05), p("rev", "Reversal boxes", 3., 1., 5., 1.)],
+        "kftsm_momentum_fade" => vec![p("period", "Momentum span (days)", 10., 1., 100., 1.), p("length", "Days in the standard deviation", 100., 20., 250., 1.),
+            p("kind", "Entry: 1 penetration, 2 first turn after it, 3 recross, 4 after hold days outside", 1., 1., 4., 1.), p("hold", "Days outside (entry 4)", 3., 1., 20., 1.),
+            p("exit", "Exit: 0 reverse signal, 1 zero line, 2 one std dev beyond zero, 3 recross of zero", 0., 0., 3., 1.)],
+        "kftsm_two_ma_counter" => vec![p("slow", "Long (best-score) average", 40., 2., 250., 1.), p("fast", "Short (worst-score) average", 5., 1., 100., 1.), p("lag", "Entry delay (bars)", 0., 0., 1., 1.)],
         "kftsm_bb_ma" => vec![p("period", "MA / std-dev period", 20., 5., 100., 1.), p("nsd", "Band std devs", 2., 0.5, 4., 0.1)],
         "kftsm_fc_bb_abx" => vec![p("period", "MA / std-dev period", 21., 5., 100., 1.), p("nsd", "Outer band std devs (inner = half)", 2., 0.5, 4., 0.1)],
         "kftsm_ma_pct_band" => vec![p("period", "MA period", 20., 2., 250., 1.), p("pcband", "Band (% of MA)", 2., 0.1, 10., 0.1), p("lower", "Lower band: 0 = disc program MA - MA x %, 1 = printed MA / (1 + %) (p.267)", 0., 0., 1., 1.)],
@@ -509,6 +523,64 @@ fn weekday(d: &str) -> i64 { (days(d) + 3).rem_euclid(7) } // 0 = Monday
 fn run_signal(x: &Ctx, from: usize, to: usize, sig: &[i8], why: &str) -> Vec<Trade> {
     let mut b = Bk::new(x, from, to);
     for i in from..=to { if sig[i] != 0 { b.at_close(i, sig[i], why); } }
+    b.done()
+}
+/// kftsm p.120-121: fade momentum at +/- ub. Fills at the close.
+fn momentum_fade(x: &Ctx, from: usize, to: usize, m: &[f64], ub: &[f64], kind: usize, hold: usize, exit: usize) -> Vec<Trade> {
+    let mut b = Bk::new(x, from, to);
+    // [short side, long side]: days outside, turn still awaited
+    let (mut days, mut armed) = ([0usize; 2], [false; 2]);
+    let mut crossed_zero = false;
+    for i in from.max(1)..=to {
+        if !(ub[i].is_finite() && ub[i - 1].is_finite() && ub[i] > 0.) { continue; }
+        let mut sig = 0i8;
+        for (k, side) in [(0usize, -1i8), (1, 1)] {
+            // mirrored so that "outside" is always above +ub
+            let f = -(side as f64);
+            let (v, prev) = (m[i] * f, m[i - 1] * f);
+            let out = v > ub[i];
+            let pen = out && prev <= ub[i - 1];
+            days[k] = if out { days[k] + 1 } else { 0 };
+            if pen { armed[k] = true; }
+            let fire = match kind {
+                2 => { let t = armed[k] && v < prev; if t { armed[k] = false; } t }
+                3 => !out && prev > ub[i - 1],
+                4 => days[k] == hold,
+                _ => pen,
+            };
+            if fire { sig = side; }
+        }
+        let pos = b.pos();
+        if sig != 0 && sig != pos { b.at_close(i, sig, "momentum at the bound"); crossed_zero = false; continue; }
+        if pos == 0 || exit == 0 { continue; }
+        // for the open trade, v < 0 means momentum has come through zero in its favour
+        let v = m[i] * -(pos as f64);
+        let done = match exit {
+            1 => v <= 0.,
+            2 => v <= -ub[i] / 2.,
+            _ => { if v < 0. { crossed_zero = true; } crossed_zero && v > 0. }
+        };
+        if done { b.at_close(i, 0, "momentum exit"); crossed_zero = false; }
+    }
+    b.done()
+}
+/// kftsm p.367: the long average sets the eligible side, a cross of the short average against it enters.
+fn two_ma_counter(x: &Ctx, from: usize, to: usize, slow: usize, fast: usize, lag: usize) -> Vec<Trade> {
+    let c = &x.c;
+    let (s, f) = (sma(c, slow), sma(c, fast));
+    let mut b = Bk::new(x, from, to);
+    let mut side = 0i8;
+    let mut pend: Option<(usize, i8)> = None;
+    for i in from.max(1)..=to {
+        let turned = if crosses_above(c, &s, i) { 1 } else if crosses_below(c, &s, i) { -1 } else { 0 };
+        if turned != 0 {
+            side = turned;
+            pend = None;
+            if b.pos() == -turned { b.at_close(i, 0, "close crossed the long average"); }
+        }
+        if (side == 1 && crosses_below(c, &f, i)) || (side == -1 && crosses_above(c, &f, i)) { pend = Some((i + lag, side)); }
+        if let Some((at, d)) = pend { if i >= at { b.at_close(i, d, "against the short average"); pend = None; } }
+    }
     b.done()
 }
 /// change = (trend - trend[1])*100/close[1], latched by filter and lag (TSMMAsignal / TSMExpSignal).
@@ -817,6 +889,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             b.done()
         }
+        "kftsm_momentum_fade" => {
+            let (span, w) = (u("period").max(1), u("length").max(2));
+            let m: Vec<f64> = (0..n).map(|i| if i >= span { c[i] - c[i - span] } else { 0. }).collect();
+            let ub: Vec<f64> = (0..n).map(|i| if i + 1 >= w + span { 2. * sd_at(&m, w, i) } else { f64::NAN }).collect();
+            momentum_fade(x, from, to, &m, &ub, u("kind"), u("hold"), u("exit"))
+        }
+        "kftsm_two_ma_counter" => two_ma_counter(x, from, to, u("slow").max(2), u("fast").max(1), u("lag")),
         "kftsm_bb_ma" => {
             let (pn, k) = (u("period").max(2), g("nsd"));
             let ma = sma(c, pn);
@@ -1383,6 +1462,25 @@ mod tests {
         c.iter().enumerate().map(|(i, &p)| crate::Row { ticker: "T".into(), date: format!("d{i:03}"), open: p, high: p, low: p, close: p, volume: Some(1.) }).collect()
     }
     const WMT: [f64; 10] = [44.66, 47.28, 48.40, 49.48, 49.39, 49.50, 49.76, 51.60, 52.73, 51.50];
+    #[test]
+    fn momentum_fade_shorts_the_upper_bound_and_covers_at_zero() {
+        let mut c = vec![10.0; 30];
+        for i in 0..30 { c[i] += (i % 2) as f64 * 0.1; }
+        c.extend([14., 14., 14.]);
+        let r = closes(&c);
+        let x = Ctx::new(&r, &r, &[]);
+        let p: Params = [("period", 1.), ("length", 20.), ("exit", 1.)].iter().map(|(k, v)| (k.to_string(), *v)).collect();
+        let t = run("kftsm_momentum_fade", &x, 0, r.len() - 1, &p).unwrap();
+        assert!(t.len() == 1 && t[0].dir == -1. && t[0].exit_i == 31);
+    }
+    #[test]
+    fn two_average_counter_buys_the_dip_above_the_long_average() {
+        let r = closes(&[10., 10., 10., 10., 12., 13., 14., 13., 13.5]);
+        let x = Ctx::new(&r, &r, &[]);
+        let p: Params = [("slow", 4.), ("fast", 2.)].iter().map(|(k, v)| (k.to_string(), *v)).collect();
+        let t = run("kftsm_two_ma_counter", &x, 0, r.len() - 1, &p).unwrap();
+        assert!(t.len() == 1 && t[0].dir == 1. && t[0].legs[0].i == 7);
+    }
     /// Table 6.1 (pdf p.186): b = .70703, a = 45.5413, n = 10.
     #[test]
     fn regression_forecast_table_6_1() {
