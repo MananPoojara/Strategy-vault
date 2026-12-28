@@ -210,6 +210,8 @@ fn calendar(x: &Ctx, from: usize, to: usize, stop_pts: f64, refp: f64, cut: Opti
 /// First date from which the series' opens are real (before it the file's open is about the previous close); measured on the vault index files, see kzsea.rs.
 fn real_open_from(ticker: &str) -> Option<&'static str> { match ticker { "NIFTY 50" => Some("2011-01-01"), "NIFTYMIDCAP100" => Some("2013-04-01"), _ => None } }
 pub fn nse_scaled(id: &str) -> bool { matches!(id, "bab80_novapr_stop10k" | "bab80_novapr_stop5k" | "bab80_shortterm") }
+/// R4 #995 addendum: the run shown on these cards starts here (no trade before it).
+pub fn shown_from(id: &str, ticker: &str) -> Option<&'static str> { nse_scaled(id).then(|| real_open_from(ticker)).flatten() }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
