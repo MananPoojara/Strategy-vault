@@ -192,7 +192,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let (h, l, c) = (&x.h, &x.l, &x.c);
     let n = |k: &str, d: f64| g(p, k, d).round().max(1.) as usize;
-    if id == "rrlft_commando2" { return Some(commando(x, from, to, n("bpv", 50.))); }
+    if id == "rrlft_commando2" { return Some(commando(x, from, to, g(p, "bpv", 50.).max(1.))); }
     if id == "rrlft_schaff" { return Some(schaff(x, from, to, n("cycle", 10.), n("sh", 23.), n("lg", 50.))); }
     let (fe, se) = (xavg(c, n("fast", 7.)), xavg(c, n("slow", 10.)));
     let macd: Vec<f64> = fe.iter().zip(&se).map(|(a, b)| a - b).collect();
