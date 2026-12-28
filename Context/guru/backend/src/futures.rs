@@ -1499,6 +1499,12 @@ const CARDS_P1: &[(&str, &str, &str)] = &[("vvbats_spread", "&ES", "Benjamin Van
 /// context as `<sym>.Close` / `<sym>.RAW.Close` (extra series: exact date, NaN where it has no bar).
 pub const LEG2: &[(&str, &str)] = &[("&ZF", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC"), ("&ZW", "&ZC"), ("&SI", "&GC"), ("&6C", "&CL"), ("&6A", "&GC"), ("&6J", "&DX"), ("&CL", "&DX"), ("&ZB", "&GE"), ("&ZB", "&HG")];
 pub fn leg2_series(data: &BTreeMap<String, Vec<Row>>, extra: &mut BTreeMap<(String, String), BTreeMap<String, f64>>) {
+    // lane K1 (mcart spread option): E-mini Nasdaq-100 minus E-mini S&P closes by date, for every ticker
+    let close = |sym: &str| MARKETS.iter().find(|m| m.sym == sym).and_then(|m| data.get(&ticker(m)));
+    if let (Some(nq), Some(es)) = (close("&NQ"), close("&ES")) {
+        let es: BTreeMap<&str, f64> = es.iter().map(|r| (r.date.as_str(), r.close)).collect();
+        extra.insert(("*".into(), "NQ_ES".into()), nq.iter().filter_map(|r| es.get(r.date.as_str()).map(|v| (r.date.clone(), r.close - v))).collect());
+    }
     for (a, b) in LEG2 {
         let (Some(ma), Some(mb)) = (MARKETS.iter().find(|m| m.sym == *a), MARKETS.iter().find(|m| m.sym == *b)) else { continue };
         let (ta, tb) = (ticker(ma), ticker(mb));
