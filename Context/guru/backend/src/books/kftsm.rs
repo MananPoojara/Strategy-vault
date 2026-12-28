@@ -35,6 +35,8 @@ const WEEKDAY_TREES: [[u8; 15]; 17] = [
     [41, 43, 56, 50, 63, 30, 28, 50, 67, 40, 33, 43, 50, 20, 62], // 17 S&P 500 1982-84 (Fig A6-14)
 ];
 
+const HELD: &str = "Held: coded from the book, not yet checked against an independent reference.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef {
         id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None,
@@ -63,7 +65,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Ft+1 = a + b(n+1), the least-squares line of the last n closes carried one day on; Rt = standard deviation of the residuals, square root of (sum of e squared / N) (formula, pdf p.194)",
             "X|Long until the sell level is closed below, short until the buy level is closed above: each signal reverses the other; no stop or target is given",
         ], "Rules A and B of pdf p.217 as one method: band = the multiple of Rt, 2.0 = rule B (default; \"most people use 2.0\"), 0 = rule A (no band, Hochheimer and Vaughn), 1.65 = the 90% band. The page prints \".196\" for the 95% multiplier, a slip for 1.96. Labelled choices (the book leaves them open): (1) n = 60: the only figure given is Hochheimer's best 60 to 70 days, from a study without bands (pdf p.218); (2) the signal is taken and filled on the close of day t+1; (3) between the two levels the position is kept; (4) a close equal to a level is not a signal. Instrument swap only."),
-        d("kftsm_weekday", "Weekday pattern (sugar)", "1987 Ch 13 · Weekday patterns", "Long/Short", Live, &[
+        d("kftsm_weekday", "Weekday pattern (sugar)", "1987 Ch 13 · Weekday patterns", "Long/Short", NotTestable(HELD), &[
             "E|\"to take advantage of the sugar trends (R T CT C*), an order should be placed on Tuesday's close to buy if Monday was up or sell if Monday was down\" (1987 ed. p.292, scan p.327)",
             "X|\"A continuation of the trend is expected through Friday, when the position is liquidated on-the-close\"; \"If prices move opposite to the trend on Thursday (O), the trade is reversed and carried into Friday\" (same page)",
             "A|Sequence 1-17 = the figures of the book (13-5, 13-6a/b, A6-1 to A6-14): at each close Monday to Thursday, hold in Monday's direction if the next box repeating it is above 50%, against it if below, flat at 50%; out at Friday's close",
@@ -312,23 +314,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"He simply bought on the first day of November\" (p.375)",
             "X|\"and sold on the last day of April, holding the position for six months.\" (p.375)",
         ], "Fills on the close of the first/last trading day [time of day not given]."),
-        d("kftsm_seasonal_calendar", "Weekly seasonal calendar", "Ch 7 · Seasonality", "Long/Short", Live, &[
+        d("kftsm_seasonal_calendar", "Weekly seasonal calendar", "Ch 7 · Seasonality", "Long/Short", NotTestable(HELD), &[
             "F|Table 7-8: for each futures delivery month and week of the year, the % of years that week closed up (J. Bernstein); only the printed weeks are listed",
             "E|Buy at the last close before a week printed 64% or higher, sell short before a week of 36% or lower, if the last listed week moved as the calendar said",
             "X|Close at the last close of that week, or hold if the next week has the same signal",
         ], "Kaufman p.163: \"Weeks of 64% and higher represent upwards moves; weeks of 36% and lower display downward trends\", combined with logic which asks \"Is the market acting in a seasonal manner?\" [Choices, none printed: (1) that test = the last listed week moved in its calendar direction; (2) the continuous contract takes the column of the nearest delivery month after the week; (3) week number = Thursday's day of year / 7, capped at 52.] Printed cells of 37 to 63% are kept in the table and not traded. Silver, currencies and financial markets are left out (advised against on p.163); pork bellies are not held. The signal at a week's last close is known only once the calendar week is over; live, one trades on the last session by the exchange calendar. The table was compiled from history up to Bernstein's book (Seasonal Concepts in Futures Trading, 1986), so results before 1987 are not a test of it, only later years are."),
         // ------------------------------------------------ Needs data
-        StrategyDef { needs_series: JILER_SERIES, ..d("kftsm_cot_jiler", "COT positions against their seasonal normal", "Ch 16 · Commitment of Traders", "Long/Short", Live, &[
+        StrategyDef { needs_series: JILER_SERIES, ..d("kftsm_cot_jiler", "COT positions against their seasonal normal", "Ch 16 · Commitment of Traders", "Long/Short", NotTestable(HELD), &[
             "F|Each report: net position of large hedgers, large speculators and small traders as % of open interest, against the average of the same calendar month over the previous six years",
             "E|Buy when hedgers are more net long than normal by the level, large speculators are net long and small traders more net short than normal by the level; sell the mirror",
             "X|Reverse on the opposite reading; a reading with either deviation above 40 points is distrusted",
         ], "Kaufman pp.351-353 (W. L. Jiler): \"large hedgers heavily net long more than normal, large speculators clearly net long, small traders heavily net short more than seasonal\"; \"disregard deviations of less than 5%\", be wary of more than 40%; six-year average as in Figure 16-5. [Four open choices: (1) \"heavily\" = the level, default the printed floor of 5; (2) exit, not printed: reverse on the opposite reading; (3) delay: the report is used from its release date and filled at that close; (4) deviation measured in points of % of open interest, the month taken from the release date.] CFTC legacy futures-only data with small-trader positions is held for S&P 500 (138741), T-bonds (020601) and coffee (083731) only; this card is offered on SPY.") },
-        d("kftsm_early_patterns", "Fade the open, then join it", "Ch 13 · Time of day", "Long/Short", Live, &[
+        d("kftsm_early_patterns", "Fade the open, then join it", "Ch 13 · Time of day", "Long/Short", NotTestable(HELD), &[
             "F|The opening direction is the move of the first 5 minutes (p.317, opening momentum)",
             "E|5 minutes after the open trade against that direction; after 20 minutes (or 30) reverse and trade with it",
             "X|Close at the end of the session",
         ], "Kaufman p.282: \"The best opportunity for trading against the trend would be 5 minutes after the open ... After 20 or 30 minutes, the opening reversal should have occurred and a trade may be entered in the same direction as the opening\". [Two open choices: (1) the second entry at 20 or at 30 minutes, both printed; (2) exit, not printed: the fade is reversed by the second entry and that position closes with the session. ] The book measured 76 days of cattle and judged the move too small there; here it runs on SPY and the NIFTY futures minutes."),
-        d("kftsm_orb_day", "Opening-range breakout with the 11:00 look", "Ch 13 · Time of day", "Long/Short", Live, &[
+        d("kftsm_orb_day", "Opening-range breakout with the 11:00 look", "Ch 13 · Time of day", "Long/Short", NotTestable(HELD), &[
             "F|Opening range = the first 15 minutes; support and resistance for the day",
             "E|Buy the upside breakout with the stop below the range (mirror for a downside breakout). If the day's high is tested at 11:00, liquidate; on another upside breakout buy again for the close",
             "X|No test at 11:00: hold to the close. Support broken: close out (option: reverse) and expect the low at the close",
@@ -373,7 +375,7 @@ d("kftsm_moving_channel", "Moving channel (midpoint + range)", "Ch 4 · Moving c
             "E|\"A long position is taken when the new price P(t+1) > U(t+1); a short is taken when P(t+1) < L(t+1).\" (p.135)",
             "X|The profit objective is optional (\"If a channel profit objective is needed\", 2wR beyond the band): not coded; the position is held until the opposite band is broken",
         ], "[R1-1116, R4 #297/#339: adapted, 5 unstated details (honest count, R4 #400/#408), UNVERIFIED] Unstated in the book: (1) n, the number of days: vault reading n = 20 (p.n); (2) the scaling factor w: vault reading w = 1.0 (p.w); (3) how a band break is traded: vault reading = a stop order at the band computed on the prior day's data, filled at the band, or at the open when the open is already beyond it, and when one bar breaks both bands the band nearer the open is taken (upper on a tie; the order within the bar is unknown, counted for #240 in the gate text); (4) the exit: vault reading = stop-and-reverse at the opposite band (always in the market after the first break; the optional profit objective is not coded). Stated and read literally: M = n-day average of (high + low + close)/3, R = n-day average of (high - low). Declared application on index, ETF and stock daily bars. [Unstated choices, honest count 5 (R4 #400/#408)] (1) n = 20; (2) w = 1.0; (3) a band-break stop fills at the band or at the open; (4) when both bands break in one bar the nearer to the open is taken; (5) the exit is stop-and-reverse, the profit objective not being coded."),
-        d("kftsm_momentum_fade", "Momentum extremes fade (bounds at two standard deviations)", "Ch 9 · Momentum", "Long/Short", Live, &[
+        d("kftsm_momentum_fade", "Momentum extremes fade (bounds at two standard deviations)", "Ch 9 · Momentum", "Long/Short", NotTestable(HELD), &[
             "F|\"the band is formed by the zero line, plus or minus two standard deviations\" (p.120)",
             "E|\"Enter a new long position when the momentum value penetrates the lower bound and a new short position when the value penetrates the upper bound\"; also on the first turn after it, on the recross, or after t days outside (pp.120-121)",
             "X|\"Close-out long positions or cover shorts when the momentum value satisfies the entry condition for a reverse position\"; also at the zero line, at one standard deviation beyond it, or on a recross of zero (p.121)"],
