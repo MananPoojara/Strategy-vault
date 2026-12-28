@@ -1323,10 +1323,10 @@ mod tests {
     #[test]
     fn regression_forecast_band_hold_and_reversal() {
         let mut c = WMT.to_vec();
-        c.extend([56., 54., 40.]);
+        c.extend([56., 54., 40., 40.]);
         let r = closes(&c);
         let x = crate::connors::Ctx::new(&r, &r, &[]);
-        let t = |band: f64| run("kftsm_lr_forecast", &x, 0, 12, &Params::from([("period".to_string(), 10.), ("band".to_string(), band)])).unwrap();
+        let t = |band: f64| run("kftsm_lr_forecast", &x, 0, 13, &Params::from([("period".to_string(), 10.), ("band".to_string(), band)])).unwrap();
         let b = t(2.);
         assert_eq!(b.iter().map(|z| (z.dir as i8, z.legs[0].i, z.open)).collect::<Vec<_>>(), vec![(1, 10, false), (-1, 12, true)]);
         assert_eq!(t(0.)[0].exit_i, 11);
