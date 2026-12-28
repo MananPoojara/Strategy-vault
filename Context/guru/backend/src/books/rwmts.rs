@@ -47,7 +47,7 @@ fn sd(v: &[f64], n: usize) -> Vec<f64> {
     out
 }
 /// Wilder +DI and -DI (n), returned as (+DI, -DI).
-fn di(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>) {
+pub(crate) fn di(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>) {
     let len = x.r.len();
     let (mut p, mut m, mut tr) = (vec![f64::NAN; len], vec![f64::NAN; len], vec![f64::NAN; len]);
     let trs = true_range(x.r);
@@ -493,7 +493,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "rwmts_macd_sar" | "rwmts_macd" => vec![p("fast", "Fast EMA", 13., 5., 30., 1.), p("slow", "Slow EMA", 26., 15., 60., 1.), p("sig", "Signal EMA", 9., 3., 20., 1.)],
         "rwmts_macd_pt" | "rwmts_macd_pt_sl" => vec![p("fast", "Fast EMA", 13., 5., 30., 1.), p("slow", "Slow EMA", 26., 15., 60., 1.), p("sig", "Signal EMA", 9., 3., 20., 1.),
             p("pts", "Profit (and stop) in index points ($2,500 / $50 ES)", 50., 10., 400., 10.)],
-        "rwmts_dmi_sar" => vec![p("n", "DMI period", 14., 5., 30., 1.)],
+        "rwmts_dmi_sar" => vec![p("n", "DMI period", 14., 5., 30., 1.), p("entry", "Entry: 0 = next open (Fig 2.12), 1 = only beyond the previous day's high / low (Wilder, Tharp TYW p.254)", 0., 0., 1., 1.)],
         "rwmts_psar" => vec![p("af", "Acceleration step", 0.02, 0.01, 0.05, 0.01), p("afmax", "Maximum acceleration", 0.2, 0.1, 0.5, 0.05), p("flip", PSAR_FLIP, 0., 0., 1., 1.)],
         "rwmts_psar_fade" => vec![p("af", "Acceleration step", 0.02, 0.01, 0.05, 0.01), p("afmax", "Maximum acceleration", 0.2, 0.1, 0.5, 0.05),
             p("n", "Band MA days", 20., 10., 50., 1.), p("k", "Standard deviations", 2.5, 1., 4., 0.25), p("flip", PSAR_FLIP, 0., 0., 1., 1.)],
@@ -597,7 +597,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "rwmts_dmi_sar" => {
             let (pd, md) = di(x, u("n"));
-            sim(x, from, to, &|s| lvl(&pd, &md, s), &no_cx, &no_lv)
+            if g("entry") < 0.5 { sim(x, from, to, &|s| lvl(&pd, &md, s), &no_cx, &no_lv) } else {
+                let mut b = Book::new();
+                for t in from + 1..=to {
+                    let d = lvl(&pd, &md, t - 1) as f64;
+                    if d == 0.0 || matches!(b.pos, Some(q) if q.dir == d) { continue; }
+                    let (lv, hit) = if d > 0.0 { (x.h[t - 1], x.h[t] > x.h[t - 1]) } else { (x.l[t - 1], x.l[t] < x.l[t - 1]) };
+                    if !hit { continue; }
+                    let px = if d > 0.0 { x.o[t].max(lv) } else { x.o[t].min(lv) };
+                    if b.pos.is_some() { b.exit(t, px, "opposite signal (reverse)", t - 1); }
+                    b.enter(d, t, px);
+                }
+                b.finish(x, to)
+            }
         }
         "rwmts_psar" | "rwmts_psar_fade" if g("flip").round() < 0.5 => {
             // R4 #264 (1), lane K67: close flips; every order (reversal, fade entry, fail-safe exit) at the next open (p.42-43)
