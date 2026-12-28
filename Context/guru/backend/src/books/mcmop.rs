@@ -12,6 +12,11 @@ const POSTEXP: &str = "mcmop_postexp";
 const NOTE_POSTEXP: &str = "[Adapted: 1 unstated detail] Printed (pdf p.172-178, Steps 1-3): take the largest change of the Wednesday, Thursday and Friday closes of expiration week from the previous Friday's close; trade only if it is at least 1.50 OEX points; short after a rise, buy after a fall; intraday stop 3.10 points (2.20 is the second printed setting); otherwise close the following Friday (Thursday on a holiday). Entry is on the expiration Friday close (p.176 'bought OEX on Friday night'). Unstated: a gap through the stop fills at the open. The book is on the OEX; other indices are a labelled application. The point values are the printed ones from the 1980s-90s, when the OEX traded near 200-600, so at today's levels both are far smaller in percent. Printed results (133 trades; 3.10 stop: 69 profitable, +135.11 points; 2.20: 61, +139.08) have not been compared.";
 const HUGHOG: &str = "mcmop_hug_hog";
 const NOTE_HUGHOG: &str = "[Adapted: 3 unstated details] Printed (pdf p.412-419): buy February unleaded gasoline futures and sell February heating oil against them 23 trading days after the end of August, exit 92 trading days after the 7th day of September (day 99, mid-January), stop about 2.00 points (cents per gallon) from entry. Labelled changes: RBOB (from 2005) instead of the old unleaded contract, so the printed 1992-2003 years cannot be compared; continuous back-adjusted series instead of the February contracts. Unstated: one contract against one; the stop is tested on the close; no re-entry after a stop before the next year. The book's 3.00 stop for volatile years and its trailing stop 'perhaps 2.00 points or so' are not coded (the stop parameter can be set to 3).";
+const VXG: &str = "Ch.4 Implied Volatility · Trading Volatility Directly";
+const VXSEASON: &str = "mcmop_vx_season";
+const VXLEVEL: &str = "mcmop_vx_level";
+const NOTE_VXSEASON: &str = "[Adapted: 3 unstated details] Printed (pdf p.304): buy VIX futures in July, reverse to short in October, cover in late December. Unstated: the July day (first trading day, at the close), the October day (first trading day, at the close) and the December day (first trading day on or after the 20th, at the close). Continuous back-adjusted VIX futures from March 2004, not one chosen contract month. The book prints no results; its composite chart is of the VXO index, not of futures.";
+const NOTE_VXLEVEL: &str = "[Adapted: 4 unstated details] Printed (pdf p.304): \"Another strategy would be to buy VIX when it is low (in the 10-to-15 area) and sell it when it's high (above 40)\". Choices: the cash CBOE VIX close is the signal and the continuous VIX future is traded; buy at 15 or below; 'sell' closes the long (no short); orders at the next open. The book prints no results and no stop.";
 const NOTE_OCT: &str = "[Adapted: 1 unstated detail] Printed (p.434): buy the S&P at the close on October 27 and sell at the close on November 2 (Table 5.7, S&P cash index 1978-2003, average +11.95 points, 1.84%); 'if October 27 falls on a weekend, you buy the S&Ps at close of trading on the Friday before October 27. However, if November 2 falls on a weekend, you don't sell until the close of trading on the Monday after'. A Friday November 1 exit reproduces the printed 1985 (+4.01 vs +4.00) and 1991 (+7.12 exact) results, so the printed table seems to have used a Friday exit, but the text says Monday after a weekend, and the card keeps the text rule (October 27 to November 2); 2003 and 1984 (+2.20 vs +2.13) stay unexplained. A weekday exchange holiday on either date is not covered by the weekend sentence: the entry moves to the last trading day on or before October 27 and the exit to the first trading day on or after November 2 (same direction as the printed weekend rule). The optional trailing stop and partial profit at three points ('I would use a trailing stop ... you might want to take partial profits', p.435) are advice, not part of Table 5.7, and are not coded. Book: S&P cash index and futures; SPY and the India index are a labelled application of the same dates.";
 const NOTE_JAN: &str = "[Adapted: 1 unstated detail] Printed (p.436): 'buy \"the market\" on the eighteenth trading day of January, and sell your position out at the close of trading, five days later'. Table 5.8 lists the SPX buy level (the 18th trading day's close, 2004: 1128.4 on January 28) and the level five days later (1126.5 on February 4, the fifth trading day after the buy), 1986-2004. Fills on the closes. Unstated: which bar counts as the 18th trading day when the data calendar differs from the book's (the vault SPX January calendar has bars on closed days 1984-01-02 and 1986-01-01 and lacks 1995-01-19/20; the card counts the bars it is given and the data is not edited). The author's later advice (p.438) to use options and exit after day 4 is the separate card mcmop_jan_d4 (Table 5.9, 1999-2004). Run on the SPX close.";
 
@@ -34,10 +39,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { dir: "Long", group: "Ch.5 Trading Systems and Strategies · Intermarket Spreads", ..d(HUGHOG, "Unleaded gasoline / heating oil seasonal spread: long RBOB, short heating oil, early October to mid-January", &[
             "E|\"we'd want to enter the spread in September, 7 trading days into the month ... the entry point in early October—23 trading days after the end of August—is nearly as good\" (pdf p.414): long unleaded, short heating oil",
             "X|\"exit it 92 trading days later, in mid-January\"; \"I usually recommend using a stop about 2.00 points from entry\" (pdf p.414)"], NOTE_HUGHOG) },
-        StrategyDef { dir: "Long/Short", group: "Ch.4 Implied Volatility · Trading Volatility Directly", status: Status::NeedsData("CBOE VIX futures (listed March 2004); no US VIX futures series is held, and the cash VIX cannot stand in for a futures price"),
-            ..d("mcmop_vx_season", "VIX futures seasonal: long in July, short in October, out in late December", &[
+        StrategyDef { dir: "Long/Short", group: VXG, ..d(VXSEASON, "VIX futures seasonal: long in July, short in October, out in late December", &[
             "E|\"looking to buy them in July and reverse to a short position in October\" (pdf p.304); the book says speculators \"might be able to rely on\" the composite chart",
-            "X|\"covering in late December\" (pdf p.304)"], "No entry or cover day is printed within the months.") },
+            "X|\"covering in late December\" (pdf p.304)"], NOTE_VXSEASON) },
+        StrategyDef { dir: "Long", group: VXG, needs_vix: true, ..d(VXLEVEL, "VIX futures by level: buy with VIX at 15 or below, sell above 40", &[
+            "E|\"buy VIX when it is low (in the 10-to-15 area)\" (pdf p.304): buy the VIX future after a VIX close of 15 or below",
+            "X|\"sell it when it's high (above 40)\" (pdf p.304): close the long after a VIX close above 40"], NOTE_VXLEVEL) },
         StrategyDef { dir: "Long/Short", group: "Ch.5 Trading Systems and Strategies · TICKI", status: Status::NeedsData("intraday TICKI readings (net upticks of the 30 Dow stocks) with S&P 500 futures intraday; TICKI history is not held"),
             ..d("mcmop_ticki", "TICKI day-trading system on S&P futures: fade a +22 / -22 reading once it falls back to 12", &[
             "E|sell S&P futures when TICKI reaches +22 and falls back to +12; buy on the mirror -22 / -12 (pdf p.380-386)",
@@ -50,7 +57,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mcmop_jan_d5" => Some(("mcmop_seasonal", "McMillan on Options: seasonal buy points", "Late January, exit day 5")),
         "mcmop_jan_d4" => Some(("mcmop_seasonal", "McMillan on Options: seasonal buy points", "Late January, exit day 4")),
         HUGHOG => Some((HUGHOG, "McMillan unleaded / heating oil spread", "seasonal, early October to mid-January")),
-        "mcmop_vx_season" => Some(("mcmop_vx_season", "McMillan VIX futures season", "July long, October short")),
+        VXSEASON => Some((VXSEASON, "McMillan VIX futures season", "July long, October short")),
+        VXLEVEL => Some((VXLEVEL, "McMillan VIX level", "buy 15, sell 40")),
         "mcmop_ticki" => Some(("mcmop_ticki", "McMillan TICKI system", "tick-reading fade")),
         POSTEXP => Some((POSTEXP, "McMillan post-expiration reversal", "expiration-week fade")),
         _ => None,
@@ -59,6 +67,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if id == HUGHOG { return Some(vec![p("stop", "Stop, cents per gallon from entry (printed 2.00; 3.00 in volatile years)", 2.0, 0.5, 20.0, 0.5)]); }
+    if id == VXLEVEL { return Some(vec![p("lo", "Buy after a VIX close at or below (printed area 10-15)", 15.0, 8.0, 30.0, 1.0), p("hi", "Sell after a VIX close above (printed 40)", 40.0, 20.0, 80.0, 1.0)]); }
     if id != POSTEXP { return None; }
     Some(vec![p("stop", "Stop, index points (printed 3.10; second setting 2.20)", 3.1, 0.5, 100.0, 0.1), p("move", "Smallest expiration-week move, index points (printed 1.50)", 1.5, 0.0, 100.0, 0.1)])
 }
@@ -150,6 +159,38 @@ fn postexp(x: &Ctx, from: usize, to: usize, stop_pts: f64, min_move: f64) -> Vec
     out
 }
 
+/// Long from the first July bar, short from the first October bar, flat on the first bar from 20 December; all at closes.
+fn vx_season(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
+    for i in from.max(1)..=to {
+        let ((m, d), (pm, pd)) = (md(&x.r[i].date), md(&x.r[i - 1].date));
+        let new_year = x.r[i].date[..4] != x.r[i - 1].date[..4];
+        let cover = (m == 12 && d >= 20 && !(pm == 12 && pd >= 20)) || new_year;
+        let (july, october) = (m == 7 && pm != 7, m == 10 && pm != 10);
+        if cover || october {
+            if let Some(t) = cur.take() { out.push(finish(t, i, x.c[i], i, if october { "Reverse in October (close)" } else { "Cover in late December (close)" })); }
+        }
+        if i < to && (july || october) { cur = Some(new_trade(if july { 1.0 } else { -1.0 }, i, x.c[i], "close", i)); }
+    }
+    mark_open(&mut out, cur, x, to);
+    out
+}
+
+/// Long after a VIX close at or below `lo`, out after one above `hi`; orders at the next open.
+fn vx_level(x: &Ctx, vix: &[f64], from: usize, to: usize, lo: f64, hi: f64) -> Vec<Trade> {
+    let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
+    for t in from..to {
+        let v = vix.get(t).copied().unwrap_or(f64::NAN);
+        match cur.take() {
+            Some(c) if v > hi => out.push(finish(c, t + 1, x.o[t + 1], t, "VIX above the sell level (next open)")),
+            Some(c) => cur = Some(c),
+            None => if v > 0.0 && v <= lo { cur = Some(new_trade(1.0, t + 1, x.o[t + 1], "open", t)); }
+        }
+    }
+    mark_open(&mut out, cur, x, to);
+    out
+}
+
 fn md(d: &str) -> (u32, u32) { (d[5..7].parse().unwrap_or(0), d[8..10].parse().unwrap_or(0)) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -157,6 +198,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if from > to || to >= x.c.len() { return None; }
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
         return Some(postexp(x, from, to, g("stop", 3.1), g("move", 1.5)));
+    }
+    if id == VXSEASON || id == VXLEVEL {
+        if from > to || to >= x.c.len() { return None; }
+        if id == VXSEASON { return Some(vx_season(x, from, to)); }
+        return Some(vx_level(x, &x.vix.close, from, to, p.get("lo").copied().unwrap_or(15.0), p.get("hi").copied().unwrap_or(40.0)));
     }
     if !IDS.contains(&id) || from > to || to >= x.c.len() { return None; }
     let (mut out, mut cur): (Vec<Trade>, Option<(Trade, usize)>) = (vec![], None);
@@ -208,6 +254,17 @@ mod tests {
         assert!(postexp(&x, 0, 6, 3.1, 4.0).is_empty());
     }
     #[test]
+    fn vx_season_and_level_orders() {
+        let d = ["2005-06-30", "2005-07-01", "2005-09-30", "2005-10-03", "2005-12-19", "2005-12-20", "2005-12-21"];
+        let r: Vec<Row> = d.iter().enumerate().map(|(k, d)| bar(d, 10. + k as f64)).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = vx_season(&x, 0, 6);
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].exit_i, t[1].dir, t[1].legs[0].i, t[1].exit_i), (2, 1.0, 1, 3, -1.0, 3, 5));
+        let v = [20., 14., 30., 41., 20., 12., 12.];
+        let t = vx_level(&x, &v, 0, 6, 15., 40.);
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i, t[1].legs[0].i), (2, 2, 4, 6));
+    }
+    #[test]
     fn october_weekend_rolls_back_for_entry_and_forward_for_exit() {
         // 1986: Oct 27 is a Monday (trade that day); 1980: Oct 27 Monday too. 2002: Oct 27 Sunday -> buy Friday Oct 25; Nov 2 Saturday -> sell Monday Nov 4.
         let r = vec![bar("2002-10-24", 10.), bar("2002-10-25", 11.), bar("2002-10-28", 12.), bar("2002-10-31", 12.5), bar("2002-11-01", 13.), bar("2002-11-04", 14.), bar("2002-11-05", 15.)];
@@ -232,7 +289,7 @@ mod tests {
 }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && ![POSTEXP, HUGHOG, "mcmop_vx_season", "mcmop_ticki"].contains(&def.id), // K2 review pending
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && ![POSTEXP, HUGHOG, VXSEASON, VXLEVEL, "mcmop_ticki"].contains(&def.id), // K2 review pending
     label: "McMillan prints these dates on the S&P 500 cash index and futures. SPY and the other US and India indices, ETFs and stocks are a declared application of the same calendar dates, not the author's test.",
     basis: "McMillan on Options (2nd ed., 2004), Ch.5 Other Seasonal Tendencies, Tables 5.7-5.9, reviewed in authors/rev/REV-1220i.md with an independent plain-Python reference (K1/mcmop/mcmop_ref.py)",
 };

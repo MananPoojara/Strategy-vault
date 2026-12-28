@@ -884,6 +884,7 @@ fn preloaded_market(ticker:&str)->Option<baskets::Market>{
         "NIFTY 50"|"NIFTY BANK"|"NIFTYBANK"|"NIFTY IT"|"NIFTYIT"|"NIFTY MIDCAP 100"|"NIFTYMIDCAP100"|"NIFTYMIDCAPSELECT"|"NIFTY MIDCAP SELECT"=>Some(baskets::Market::India),
         "SPX"|"NDX"|"DJI"=>Some(baskets::Market::UnitedStates),
         t if instrument_policy::US_ETFS.contains(&t)=>Some(baskets::Market::UnitedStates),
+        "CBOE Volatility Index (Norgate &VX)"=>Some(baskets::Market::UnitedStates), // mcmop_vx_level reads the cash VIX beside the future
         _=>None,
     }
 }
