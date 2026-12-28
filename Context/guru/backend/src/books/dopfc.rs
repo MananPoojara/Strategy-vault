@@ -3,7 +3,7 @@
 //! you take the first three-box reversal back up the chart as your action point. The stop-loss point is the Double Bottom sell signal that is set up when the stock reverses up into a column of X's ... If the stock rises from
 //! your entry point, you can raise your stop to each subsequent sell signal that forms." Rule 1 of the audit (double top buy / double bottom sell, p.62) is the card `dotip_double_top`. Lane K5 (19 Dec 2026, TA category).
 //! Reference authors/conv-1214/K5/dopfc/dopfc_ref.py.
-use super::dotip::{level, price_of};
+use super::dotip::{level, level_low, price_of};
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "dopfc";
@@ -35,7 +35,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pos: Option<(usize, f64)> = None;
     let mut out: Vec<Trade> = Vec::new();
     for i in from + 1..=to {
-        let (hb, lb) = (level(x.h[i]), level(x.l[i]));
+        let (hb, lb) = (level(x.h[i]), level_low(x.l[i]));
         let n0 = cols.len();
         let (old_lo, mut created) = (cols[n0 - 1].1, false);
         let cur = &mut cols[n0 - 1];
@@ -55,7 +55,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if let Some(ps) = (0..n - 1).rev().find(|&k| !cols[k].0) {
                 if cur.1 < cols[ps].1 && (created || old_lo >= cols[ps].1) {
                     let (e, epx) = pos.take().unwrap();
-                    out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: i, exit_px: x.o[i].min(price_of(cols[ps].1)), reason: "double bottom sell signal (stop)".into(), entry_kind: "stop", signal_i: e, open: false, exits: vec![] });
+                    out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: i, exit_px: x.o[i].min(price_of(cols[ps].1 - 1)), reason: "double bottom sell signal (stop)".into(), entry_kind: "stop", signal_i: e, open: false, exits: vec![] });
                 }
             }
         }
@@ -73,15 +73,15 @@ mod tests {
     }
     #[test]
     fn a_20_box_fall_then_the_first_reversal_buys_and_the_double_bottom_stops() {
-        // $20-$100 band, one point per box. Fall 80.5 -> 59.5 (21 boxes, no reversal), reverse up on 63.5 (3 boxes above the low box 59): buy at 62.0 (the lower edge of the third box, the reversal price, is price_of(59+3))
-        // then X to 66, O 62.5 (low 62.5 <= 66-3, boxes 62), X 64.5 (not a new box), O to 58.5: below the first O column's bottom 59 -> double bottom sell at 59.0
-        let days = [(80.5, 80.2), (70.5, 65.2), (60.5, 59.5), (61.5, 59.9), (63.5, 60.5), (66.5, 64.5), (65.5, 62.5), (64.5, 63.5), (63.0, 58.5)];
+        // $20-$100 band, one point per box. Fall 80.5 -> 59.0 (21 boxes, no reversal), reverse up on 63.5 (past 3 boxes above the low box 59): buy at 62.0 (the lower edge of the third box, the reversal price, is price_of(59+3))
+        // then X to 66, O 62.5 (low 62.5 reads 63 = 66-3), X 64.5 (not a new box), O to 58.0: below the first O column's bottom 59 -> double bottom sell at 58.0
+        let days = [(80.5, 80.2), (70.5, 65.2), (60.5, 59.0), (61.5, 59.9), (63.5, 60.5), (66.5, 64.5), (65.5, 62.5), (64.5, 63.5), (63.0, 58.0)];
         let r = rows(&days);
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1, "{:?}", t.iter().map(|t| (t.legs[0].i, t.exit_i, t.legs[0].px, t.exit_px)).collect::<Vec<_>>());
         assert_eq!(t[0].legs[0].i, 4);
-        assert!((t[0].legs[0].px - 62.0).abs() < 1e-9 && (t[0].exit_px - 59.0).abs() < 1e-9 && t[0].exit_i == 8);
+        assert!((t[0].legs[0].px - 62.0).abs() < 1e-9 && (t[0].exit_px - 58.0).abs() < 1e-9 && t[0].exit_i == 8);
         // a 10-box fall is not a tail
         let r2 = rows(&[(80.5, 80.2), (70.5, 70.2), (70.0, 69.5), (73.5, 70.5), (77.5, 73.5)]);
         let x2 = Ctx::new(&r2, &r2, &[]);
