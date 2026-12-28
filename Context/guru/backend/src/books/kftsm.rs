@@ -82,7 +82,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kftsm_runs_trend", "Buy a down day in an uptrend", "Ch 22 · Runs (daily sequences)", "Long", Live, &[
             "E|\"Assuming that the trend is up, as determined from a chart or moving average, enter a long position on the close of a day in which the price moves lower.\" (pdf p.789)",
             "X|\"A single day in which prices move up should recoup all losses and net a reasonable profit\": closed on the first higher close (pdf p.789)",
-        ], "No results are printed. The Martingale doubling and the two-day variations on the same page are not coded. Labelled choices: (1) trend up = close above its 200-day simple average (no length is printed); (2) the exit is the first higher close. Only the printed long side."),
+        ], "No results are printed. Options (p.406): Martingale doubling, anti-Martingale doubling with profit after a run of 3, and holding for 2 up days (run = 2); the delayed entry is not coded. Labelled choices: (1) trend up = close above its 200-day simple average (no length is printed); (2) at most 3 doublings, the first position 1/8 of the allocation; (3) anti-Martingale: a down day after a doubling closes the position. Only the printed long side."),
         d("kftsm_drf_ad", "Waters-Williams A/D oscillator", "Ch 9 · Momentum (Williams)", "Long/Short", Live, &[
             "F|BP = high - open, SP = close - low, DRF = (BP + SP) / (2 (high - low)), smoothed exponentially with constant .30 (pdf p.326-327)",
             "E|\"Sell when the DRF (or smoothed DRF) penetrates into the overbought zone. Close out all accumulated long positions (if any) and go short on the open of the next trading day.\" (pdf p.328)",
@@ -437,7 +437,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_reversal_day_buy" | "kftsm_monday_fade" => vec![],
         "kftsm_cap_fisher" => vec![p("n", "Fisher period (weeks)", 4., 2., 52., 1.), p("level", "Overbought / oversold level", 0.8, 0.1, 3., 0.1)],
         "kftsm_yield_curve" => vec![p("n", "Moving average of the spread (days)", 10., 2., 100., 1.)],
-        "kftsm_runs_trend" => vec![p("trend", "Trend average (days)", 200., 2., 250., 1.)],
+        "kftsm_runs_trend" => vec![p("trend", "Trend average (days)", 200., 2., 250., 1.),
+                                   p("add", "Sizing: 0 = one position, 1 = Martingale (double after each further down day), 2 = anti-Martingale (double after each up day)", 0., 0., 2., 1.),
+                                   p("run", "Take profit after this many up days in a row (0 = printed: 1, or 3 with anti-Martingale)", 0., 0., 4., 1.),
+                                   p("cap", "Most doublings; the first position is 1/2^cap of the allocation", 3., 1., 7., 1.)],
         "kftsm_drf_ad" => vec![p("alpha", "Smoothing constant (1 = raw DRF)", 0.3, 0.05, 1., 0.05), p("ob", "Overbought zone", 0.65, 0.5, 0.95, 0.05), p("os", "Oversold zone", 0.4, 0.05, 0.5, 0.05)],
         "kftsm_hurst_phase" => vec![p("full", "Full-span average (days); half-span is half of it", 40., 8., 250., 2.)],
         "kftsm_counter_2ma" => vec![p("slow", "Long-term average", 40., 3., 250., 1.), p("fast", "Short-term average", 5., 2., 100., 1.)],
@@ -641,6 +644,31 @@ fn days(d: &str) -> i64 {
 fn ymd(d: &str) -> (i64, i64, i64) { (d[0..4].parse().unwrap_or(0), d[5..7].parse().unwrap_or(0), d[8..10].parse().unwrap_or(0)) }
 fn week(d: &str) -> i64 { (days(d) + 3).div_euclid(7) } // Monday-start weeks
 fn weekday(d: &str) -> i64 { (days(d) + 3).rem_euclid(7) } // 0 = Monday
+
+/// pp.369 (pdf p.406): buy a down day in an uptrend. add 1 = double after each further down day, 2 = after each up day;
+/// cap = most doublings, the first position is 1/2^cap of the allocation. run = up closes in a row that take profit.
+fn runs_trend(x: &Ctx, from: usize, to: usize, ma: &[f64], add: usize, run: usize, cap: usize) -> Vec<Trade> {
+    let run = if run > 0 { run } else if add == 2 { 3 } else { 1 };
+    let c = &x.c;
+    let mut b = Bk::new(x, from, to);
+    let mut ups = 0;
+    for i in from.max(1)..=to {
+        let (up, down) = (c[i] > c[i - 1], c[i] < c[i - 1]);
+        if b.pos() != 0 {
+            ups = if up { ups + 1 } else { 0 };
+            if ups >= run { b.at_close(i, 0, "up run"); continue; }
+            let Some(t) = b.cur.as_mut() else { continue };
+            if add == 2 && down && t.legs.len() > 1 { b.at_close(i, 0, "run broken"); continue; }
+            let size = t.deployed();
+            if ((add == 1 && down) || (add == 2 && up)) && size * 2. <= 1. + 1e-9 { t.legs.push(Leg { i, px: c[i], w: size }); }
+        } else if ma[i].is_finite() && c[i] > ma[i] && down {
+            b.at_close(i, 1, "");
+            ups = 0;
+            if let Some(t) = b.cur.as_mut() { if add > 0 { t.legs[0].w = 0.5f64.powi(cap as i32); } }
+        }
+    }
+    b.done()
+}
 
 /// Signal-state systems (TSMxxsignal): sig[i] = 1/-1 latched, 0 before the first signal. Orders at the close.
 fn run_signal(x: &Ctx, from: usize, to: usize, sig: &[i8], why: &str) -> Vec<Trade> {
@@ -910,13 +938,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "kftsm_runs_trend" => {
             let m = u("trend").max(2);
-            let ma = sma(c, m);
-            let mut b = Bk::new(x, from, to);
-            for i in from.max(1)..=to {
-                if b.pos() != 0 { if c[i] > c[i - 1] { b.at_close(i, 0, "up day"); } }
-                else if ma[i].is_finite() && c[i] > ma[i] && c[i] < c[i - 1] { b.at_close(i, 1, ""); }
-            }
-            b.done()
+            runs_trend(x, from, to, &sma(c, m), u("add"), u("run"), u("cap"))
         }
         "kftsm_drf_ad" => {
             let (alpha, ob, os) = (g("alpha"), g("ob"), g("os"));
@@ -1764,6 +1786,14 @@ mod tests {
         c.iter().enumerate().map(|(i, &p)| crate::Row { ticker: "T".into(), date: format!("d{i:03}"), open: p, high: p, low: p, close: p, volume: Some(1.) }).collect()
     }
     const WMT: [f64; 10] = [44.66, 47.28, 48.40, 49.48, 49.39, 49.50, 49.76, 51.60, 52.73, 51.50];
+    #[test]
+    fn runs_trend_doubling() { // buy the down day at 11; Martingale adds 1 then 2 units on the next two; out on the up day
+        let r = closes(&[10., 12., 11., 10., 9., 10.]);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = runs_trend(&x, 0, 5, &[1.; 6], 1, 0, 3);
+        assert_eq!(t[0].legs.iter().map(|l| l.w).collect::<Vec<_>>(), vec![0.125, 0.125, 0.25]);
+        assert_eq!((t.len(), t[0].exit_i), (1, 5));
+    }
     /// Table 6.1 (pdf p.186): b = .70703, a = 45.5413, n = 10.
     #[test]
     fn read2_batch3() {
