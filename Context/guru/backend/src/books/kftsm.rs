@@ -428,7 +428,7 @@ fn lr_slope(v: &[f64], n: usize, i: usize) -> f64 {
 fn crosses_above(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && a[i] > b[i] && a[i - 1] <= b[i - 1] }
 fn crosses_below(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && a[i] < b[i] && a[i - 1] >= b[i - 1] }
 /// Days since 1970-01-01 of "YYYY-MM-DD".
-fn days(d: &str) -> i64 {
+pub fn days(d: &str) -> i64 {
     let y: i64 = d[0..4].parse().unwrap_or(1970);
     let m: i64 = d[5..7].parse().unwrap_or(1);
     let dd: i64 = d[8..10].parse().unwrap_or(1);

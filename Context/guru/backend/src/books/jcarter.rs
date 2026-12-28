@@ -7,12 +7,16 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jcmtt";
-pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion"];
+pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion", "jcmtt_rtm", "jcmtt_pivots"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const SQUEEZE_NOTE: &str = "[Declared readings, not from the book] TradeStation defaults as the book says (p.248): Bollinger Bands = 20-bar simple average +/- 2 population standard deviations of the close; Keltner Channels = 20-bar simple average of the close +/- 1.5 x the 20-bar simple average of the true range (first bar: high - low); 'Bollinger Bands inside the Keltner Channels' = upper band below the upper channel and lower band above the lower channel (a black dot); the signal = the first bar that is not inside after at least one inside bar (the first gray dot; one black dot is enough, p.253). Momentum index = close - close 12 bars ago (TradeStation Momentum, 12 periods, p.251). Daily bars: the signal is known at the close, the market order fills at the next open; long if momentum > 0, short if < 0, none at exactly 0 (the 'below zero yet ascending' exception, p.250, contradicts the zero-line rule of p.248/252 and is the option asc = 1). Exit at the next open after the first lower momentum high (long: momentum below the previous bar's; short: above, p.253-254). Protective stop: the book's per-market points/dollars (p.250) do not carry across instruments; its own fallback 'place the 14-period average true range (ATR) on your chart, double the current value, and use that as your stop' (p.249) is the default: entry -/+ 2 x ATR(14, simple) at the signal bar, resting from the bar after entry, filled at the level or at a gapped open; stop_atr = 0 = no stop. Stops are not trailed (p.251). One position at a time; flat at the window start. [Unstated choices, honest count 9 (R4 #400/#408)] (1) Bollinger Bands use the population standard deviation; (2) Keltner Channels use the simple average of the true range; (3) 'inside' = upper band below the upper channel and lower band above the lower channel; (4) the signal bar is the first bar not inside after at least one inside bar (one black dot is enough); (5) momentum = close minus the close 12 bars ago; (6) fill at the next open, no trade at zero momentum; (7) exit at the open after the first lower momentum high; (8) the stop = 2 x simple ATR(14) at the signal bar; (9) one position at a time, flat at the window start.";
 const HOLP_NOTE: &str = "[Declared readings, not from the book] 'Making new 20-day highs' = the bar's high is the highest high of the last 20 bars including it (lows mirrored); that bar is the high bar, and a later higher high replaces it ('the next bar goes even higher, then this new, higher bar becomes the high bar', p.352). Short at the close of the first bar that closes below the high bar's low; long at the close of the first close above the low bar's high (examples p.352-358 enter at the close). Initial stop = the high (low) of the high (low) bar; from the third bar of the trade (the entry bar is the first) the two-bar trailing stop = the highest high (lowest low) of the two previous bars. Exits are on the close: a close beyond the stop level ('I'm looking for a close above these levels as a signal to exit', p.355), filled at that close. The 'held on the stop bar' remark of p.350 rule 5 refers to a chart and is not used. After an exit a signal on the same close can open the opposite side (p.353). A used high/low bar is cleared; one position at a time; flat at the window start. [Unstated choices, honest count 8 (R4 #400/#408)] (1) 'making new 20-day highs' = the bar's high is the highest of the last 20 bars including it (lows mirrored); (2) a later higher high replaces the high bar; (3) entry at the close of the first bar that closes beyond the high bar's low (the low bar's high); (4) the two-bar trailing stop starts from the third bar of the trade, the entry bar being the first; (5) an exit is a close beyond the stop level, filled at that close; (6) an exit close can open the opposite side on the same close; (7) a used high/low bar is cleared; (8) one position at a time, flat at the window start.";
 const PROP_NOTE: &str = "[Declared readings, not from the book] EMA = TradeStation XAverage (factor 2/(n+1), seeded with the first close). Long set-up on the close: 8-EMA above the 21-EMA and the close above the 8-EMA; the next day a buy limit at that 8-EMA ('pull-back to the 8-period EMA', p.373; 'trailing bid', p.377) fills when the low reaches it, at the level or at a lower open. Initial stop = the lower of the 21-EMA (set-up close) and entry x (1 - 4%) ('the 21-period EMA or 4 percent of the stock price, whichever is greater', p.373); target = entry x (1 + 8%) on stocks; on indices and ETFs the book's stock-index values are the default (lead decision 194: 'instead of an 8 percent target, I just use a 1 percent target and a 0.5 percent stop to start', p.374), i.e. stop = the lower of the 21-EMA and entry x (1 - 0.5%), target entry x (1 + 1%); once a close is 4% above the entry (the watermark, p.373/377) the stop becomes the 21-EMA of each close, never lowered. Stop and target rest from the bar after entry, the stop fills at the level or a gapped open, the target at the level or a gapped open; if both are reachable in one bar the stop is taken. Shorts mirror. The book gives no index watermark: the 4% watermark is kept on every instrument, so with the 1% index target the 21-EMA trail never starts before the target on indices and ETFs. p.stop_pct / p.target_pct set other values (0 = the book's value for the instrument). One position at a time; flat at the window start. [Unstated choices, honest count 8 (R4 #400/#408)] (1) the EMA is TradeStation XAverage, seeded with the first close; (2) set-up on the close: 8-EMA above the 21-EMA and the close above the 8-EMA; (3) the entry is a buy limit at the 8-EMA the next day; (4) the initial stop is the lower of the 21-EMA and 4% although the book says whichever is greater; (5) the index/ETF 1% target and 0.5% stop are taken as the default values; (6) the 4% watermark is kept on every instrument; (7) stop and target rest from the bar after entry; (8) the stop is taken if both are reachable in one bar.";
+
+const RTM_NOTE: &str = "[Declared readings, not from the book] The book prints (p.236-240): a mean set to 13 (an EMA, p.235) with bands 1.5 x ATR(14) around it; only trade in the direction the bands slope; buy the pull-back to the mean and take 1 ATR (\"or even slightly less\"); the trade is off once a squeeze has fired, until its histogram loses momentum. Squeeze as on the Squeeze card (20/2/1.5, momentum 12). The order is a resting limit at the previous day's 13-EMA after a close beyond it; a position already open keeps its target and stop when a squeeze fires. Choices (3): (1) the slope is the 13-EMA against its value 5 bars earlier; (2) the stop is at the outer band (p.237), 2 x ATR from entry (p.238) is the option; (3) ATR, stop and target are fixed at entry. The stop can fill on the entry bar, the target from the next bar. Not applied: the scratch exit and the half-size doubling at the lower band (p.237-238). One position at a time; flat at the window start. No printed result.";
+
+const PIVOT_NOTE: &str = "[Declared readings, not from the book] Book (p.184-195), SPY 1-minute bars with the printed stock settings: limit orders 5 cents in front of a level; the levels are the daily, weekly and monthly floor pivots and the daily midpoints; after price goes through a level and a quarter of the way to the next, bid (or offer) the first retracement to it; always fade the first move to the central daily pivot (p.188); half off in front of the next level, stop then just beyond the entry level, the rest in front of the level after; levels at most 10 cents apart count as one; stop 20 cents under $10 plus 10 cents per further $10 (the book's $75 example says 80 cents, its own steps give 90); gap play first, else from 9:45; fade the daily R3 and S3; no new trade from 15:30; out 15:58; done after two losers in a row. Choices (4): (1) the ES 5-minute volume condition (25,000 contracts) is not applied: every day is handled as a trending day; (2) points are turned into SPY cents (1 ES point = 10 cents: the playable gap; 40 YM points = 40 cents); (3) the first move to the pivot is counted from 9:30, so one that happens before 9:45 is over; (4) the 40-point midpoint test is made for each pair of daily levels. Levels come from the regular session's high, low and close. Worst case inside a minute (stop before target, no target on the entry minute). The choppy-day version needs YM/ES minutes. No printed result.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
@@ -39,14 +43,30 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"The initial stop is the 21-period EMA or 4 percent of the stock price, whichever is greater\" (p.373); \"Once I'm up 4 percent on the position (I call this my watermark level), I will move up my stop to the 21-period EMA. I will then use this 21-period EMA as a trailing stop until my target or trailing stop is hit\" (p.373)",
               "X|\"My target is an 8 percent move in the price of the stock from my entry price ... On a daily chart [stock index futures], instead of an 8 percent target, I just use a 1 percent target and a 0.5 percent stop to start\" (p.373-374)"],
             PROP_NOTE),
+        live("jcmtt_rtm", "Reversion to the mean: pull-back to the 13-EMA in the slope's direction, target 1 ATR", "Mastering the Trade · Ch.10 (p.236-240)",
+            &["F|\"I have the 'mean' price (the middle dotted band) set to 13, and I set the bands to be 1.5 times that average true range\" (p.236); \"The bands are sloping upward, indicating, surprise, an uptrend. Because of this, I'm interested in initiating only long trades\" (p.237); \"this trade becomes irrelevant once a squeeze fires off\" (p.238)",
+              "E|\"At point 4, we get a pullback to the mean. I initiate a long\" (p.237)",
+              "X|\"I'm really interested in capturing only 1 ATR worth of movement, or even slightly less than that\" (p.237)",
+              "X|\"For best results, have stop losses, in this case, just outside the lower bands\" (p.237)"],
+            RTM_NOTE),
+        live("jcmtt_pivots", "Floor pivots on a trending day: buy the first retracement to a broken level, half at the next, half at the one after", "Mastering the Trade · Ch.8 (p.184-195)",
+            &["F|Floor pivot, R1-R3 and S1-S3 of the previous day, week and month, and the daily midpoints (p.184-188)",
+              "E|\"I will always fade the first move to the daily pivot.\" (p.188)",
+              "E|\"If there is a gap down, then I buy a decline into the closest pivot level. If there isn't a playable gap ... then I will wait until 9:45\" (p.193)",
+              "E|\"wait for the markets to penetrate a pivot level and move up at least a quarter of the way to the next pivot level ... set up a bid to buy the first retracement\" (p.193); \"For ... individual stocks, 5 cents\" (p.193)",
+              "X|\"close the first half at the next pivot level and the second half at the pivot level after that\"; \"a stop of 20 cents\" under $10, 10 cents more per $10; after the first target the stop moves to the entry pivot (p.193)",
+              "F|\"I don't initiate any new positions after 3:30 p.m.\"; out at 3:58; \"After two losers in a row, I'm done\"; above R3 or below S3 \"I will always fade the move\" (p.193)"],
+            PIVOT_NOTE),
+        StrategyDef { status: NeedsData("the rule is complete (at 15:52 fade the move since 15:30 if at least 1 ES or 10 YM points, stop 2 or 20 points, out at 16:13), but it needs ES or YM one-minute bars to 16:13, which are not held; SPY and the cash index end at 16:00"),
+            ..nt("jcmtt_352", "The 3:52 play: fade the move since 15:30", "Mastering the Trade · p.332-347", BOOK, "", &[]) },
         nt("jcmtt_gaps", "Opening gap fade to the gap fill", "Mastering the Trade · Ch.7 The Opening Gap", BOOK,
            "intraday futures play: gaps measured in YM/ES points (10 YM / 1 ES minimum, stops of 1.5:1 or 1:1 in points) and graded by pre-market volume, which the vault does not hold",
            &["E|\"With a gap down, when the regular cash market opens at 9:30 a.m. eastern, I buy the YM or ES at the market\" (p.172)", "X|\"My target is the gap fill itself\" (p.172)"]),
-        nt("jcmtt_intraday", "Pivots, tick fades, scalper alerts, bricks and the 3:52 play", "Mastering the Trade · Ch.8, 9, 14, 15, 16", BOOK,
+        nt("jcmtt_intraday", "Tick fades, scalper alerts and bricks", "Mastering the Trade · Ch.8, 9, 14, 15, 16", BOOK,
            "intraday futures plays on NYSE TICK readings, tick charts and floor pivots with fixed YM/ES point stops; the vault has no intraday TICK and the levels are chosen by the trader",
-           &["E|Pivot fades and breakouts, TICK +1000/-1000 fades, 3:52 p.m. TICK-based plays (Ch.8-9, 16)"]),
+           &["E|Pivot fades and breakouts, TICK +1000/-1000 fades (Ch.8-9)"]),
         nt("jcmtt_waves", "Waves, anchor charts and contributors' chapters", "Mastering the Trade · Ch.10, 12, 13, 19-24", BOOK,
-           "chart reading and trader essays: the wave indicator settings, 'reverting to the mean' targets and the contributors' setups are not given as complete rules",
+           "chart reading and trader essays: the wave indicator settings and the contributors' setups are not given as complete rules (the daily reversion to the mean of Ch.10 is a card of its own)",
            &[]),
         nt("jcteu_box", "Euro box play and squeeze", "Trading the Euro: Box It, Squeeze It, Love It, Leave It", "jcteu",
            "the box is drawn by hand ('take a horizontal line and start marking highs and lows', two tests of each side) on EUR/USD (no forex data in the vault); the squeeze is the Mastering the Trade rule",
@@ -68,6 +88,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jcmtt_squeeze" => ("jcmtt_squeeze", "Carter, the Squeeze", "BB 20/2 inside KC 20/1.5, momentum 12"),
         "jcmtt_holp" => ("jcmtt_holp", "Carter, HOLP / LOHP", "20-day high/low bar, two-bar trail"),
         "jcmtt_propulsion" => ("jcmtt_propulsion", "Carter, Propulsion play", "8/21 EMA, stop 4% (index 0.5%), target 8% (index 1%)"),
+        "jcmtt_pivots" => ("jcmtt_pivots", "Carter, floor pivots (trending day)", "SPY 1-minute, stock stop and offset, two targets"),
+        "jcmtt_rtm" => ("jcmtt_rtm", "Carter, reversion to the mean", "13-EMA, bands 1.5 x ATR(14), target 1 ATR"),
         _ if mine(id) => ("jcarter_nt", "Carter (held)", "-"),
         _ => return None,
     })
@@ -89,6 +111,10 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_holp" => vec![p("n", "New high/low period (bars; book 20, 17-18 'fine')", 20., 5., 60., 1.),
             p("trail", "Trailing stop bars", 2., 1., 5., 1.), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
+        "jcmtt_rtm" => vec![p("slope", "Bars over which the 13-EMA must rise or fall", 5., 1., 20., 1.),
+            p("stop2", "1 = stop 2 x ATR(14) from entry (p.238); 0 = at the outer band", 0., 0., 1., 1.),
+            p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
+        "jcmtt_pivots" => vec![p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_propulsion" => vec![p("fast", "Fast EMA", 8., 3., 20., 1.), p("slow", "Slow EMA", 21., 10., 50., 1.),
             p("stop_pct", "Initial stop % (0 = the book's: stocks 4, indices/ETFs 0.5)", 0., 0., 10., 0.25), p("target_pct", "Target % (0 = the book's: stocks 8, indices/ETFs 1)", 0., 0., 20., 0.5),
             p("wm_pct", "Watermark % for the 21-EMA trail (book: stocks 4)", 4., 0.25, 10., 0.25), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
@@ -117,21 +143,208 @@ fn stop_fill(x: &Ctx, i: usize, d: f64, s: f64) -> Option<f64> {
     else if x.o[i] >= s { Some(x.o[i]) } else if x.h[i] >= s { Some(s) } else { None }
 }
 
-fn squeeze(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
-    let (n, mn) = (g("bb") as usize, g("mom") as usize);
-    let (bk, kk, sa, asc, side) = (g("bb_k"), g("kc_k"), g("stop_atr"), g("asc") == 1., g("side"));
+/// Per bar: Bollinger Bands inside the Keltner Channels (a black dot), and the momentum index.
+fn squeeze_state(x: &Ctx, n: usize, mn: usize, bk: f64, kk: f64) -> (Vec<bool>, Vec<f64>) {
     let c = &x.c;
     let m = sma(c, n);
-    let tr = true_range(x);
-    let atr_n = sma(&tr, n);
-    let atr14 = sma(&tr, 14);
-    let len = c.len();
-    let inside: Vec<bool> = (0..len).map(|i| {
+    let atr_n = sma(&true_range(x), n);
+    let inside = (0..c.len()).map(|i| {
         if !m[i].is_finite() || !atr_n[i].is_finite() { return false; }
         let sd = (c[i + 1 - n..=i].iter().map(|v| (v - m[i]).powi(2)).sum::<f64>() / n as f64).sqrt();
         m[i] + bk * sd < m[i] + kk * atr_n[i] && m[i] - bk * sd > m[i] - kk * atr_n[i]
     }).collect();
-    let mom: Vec<f64> = (0..len).map(|i| if i >= mn { c[i] - c[i - mn] } else { f64::NAN }).collect();
+    let mom = (0..c.len()).map(|i| if i >= mn { c[i] - c[i - mn] } else { f64::NAN }).collect();
+    (inside, mom)
+}
+
+/// Reversion to the mean (p.236-240): limit at yesterday's 13-EMA in the direction of its slope, target 1 ATR, stop at the
+/// outer band (or 2 ATR), no new order while a fired squeeze (20/2/1.5/12) has not lost momentum.
+fn rtm(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let (look, two, side) = (g("slope") as usize, g("stop2") == 1., g("side"));
+    let e = ema(&x.c, 13);
+    let atr = sma(&true_range(x), 14);
+    let (inside, mom) = squeeze_state(x, 20, 12, 2., 1.5);
+    // fired[i]: at the close of i a squeeze has fired and its momentum has not weakened yet
+    let mut fired = vec![false; x.c.len()];
+    let mut dir = 0.0;
+    for i in 1..x.c.len() {
+        if inside[i - 1] && !inside[i] { dir = if mom[i] > 0. { 1. } else if mom[i] < 0. { -1. } else { 0. }; }
+        else if inside[i] || dir * (mom[i] - mom[i - 1]) < 0. { dir = 0.; }
+        fired[i] = dir != 0.;
+    }
+    let mut out = vec![];
+    let mut cur: Option<(Trade, f64, f64)> = None; // trade, stop, target
+    for i in from..=to {
+        if cur.is_none() {
+            if i == from || i < look + 1 { continue; }
+            let k = i - 1;
+            if !atr[k].is_finite() || fired[k] { continue; }
+            let d = if e[k] > e[k - look] && x.c[k] > e[k] { 1. } else if e[k] < e[k - look] && x.c[k] < e[k] { -1. } else { continue };
+            if !(side == 0. || side == d) { continue; }
+            let bid = e[k];
+            let px = if d * (x.o[i] - bid) <= 0. { x.o[i] } else if (d > 0. && x.l[i] <= bid) || (d < 0. && x.h[i] >= bid) { bid } else { continue };
+            let st = if two { px - d * 2. * atr[k] } else { bid - d * 1.5 * atr[k] };
+            let mut t = new_trade(d, i, px, "limit"); t.signal_i = k;
+            // the stop lies beyond the entry price, so a bar that reaches it did so after the fill
+            if d * (px - st) <= 0. { out.push(close_out(t, i, px, i, "stop")); continue; }
+            if (d > 0. && x.l[i] <= st) || (d < 0. && x.h[i] >= st) { out.push(close_out(t, i, st, i, "stop")); continue; }
+            cur = Some((t, st, px + d * atr[k]));
+            continue;
+        }
+        let Some((t, st, tg)) = cur.as_ref() else { continue };
+        let (d, st, tg) = (t.dir, *st, *tg);
+        let hit = if d * (x.o[i] - tg) >= 0. { Some((x.o[i], "target")) }
+            else if let Some(q) = stop_fill(x, i, d, st) { Some((q, "stop")) }
+            else if (d > 0. && x.h[i] >= tg) || (d < 0. && x.l[i] <= tg) { Some((tg, "target")) } else { None };
+        if let Some((q, why)) = hit { let (t, ..) = cur.take().unwrap(); out.push(close_out(t, i, q, i, why)); }
+    }
+    if let Some((mut t, ..)) = cur { t = close_out(t, to, x.c[to], to, "open"); t.open = true; out.push(t); }
+    out
+}
+
+/// Floor pivots of one bar, low to high: S3, S2, S1, P, R1, R2, R3 (p.186).
+fn floor(h: f64, l: f64, c: f64) -> [f64; 7] {
+    let p = (h + l + c) / 3.;
+    [l - 2. * (h - p), p - (h - l), 2. * p - h, p, 2. * p - l, p + (h - l), h + 2. * (p - l)]
+}
+
+/// The multipivot list (p.184-188): daily, weekly and monthly levels, plus daily midpoints where the two levels are more than 40 cents apart.
+fn levels(daily: &[f64; 7], higher: &[f64]) -> Vec<f64> {
+    let mids = daily.windows(2).filter(|w| w[1] - w[0] > 0.40).map(|w| (w[0] + w[1]) / 2.);
+    let mut lv: Vec<f64> = daily.iter().copied().chain(mids).chain(higher.iter().copied()).collect();
+    lv.sort_by(f64::total_cmp);
+    lv
+}
+
+/// The next level beyond `k` in direction `d`; levels at most 10 cents apart count as one (p.207).
+fn next_level(lv: &[f64], k: usize, d: f64) -> Option<usize> {
+    let far = |j: &usize| d * (lv[*j] - lv[k]) > 0.10 + 1e-9;
+    if d > 0. { (k + 1..lv.len()).find(far) } else { (0..k).rev().find(far) }
+}
+
+/// One day of the trending-day pivot play on 1-minute bars (p.188-195). `pc` = the previous session close.
+/// Returns (dir, entry, parts (price, fraction), reason).
+fn pivot_day(m: &[crate::intraday::Bar1], daily: &[f64; 7], higher: &[f64], pc: f64, side: f64) -> Vec<(f64, f64, Vec<(f64, f64)>, &'static str)> {
+    const OFF: f64 = 0.05;
+    let mut out = vec![];
+    let Some(first) = m.first() else { return out };
+    let o = first.o;
+    let lv = levels(daily, higher);
+    let n = lv.len();
+    let at_level = |v: f64| lv.iter().position(|&x| x == v).unwrap_or(0);
+    let (s3, p, r3) = (at_level(daily[0]), at_level(daily[3]), at_level(daily[6]));
+    // a level can be penetrated upwards once price has been under it, and downwards once price has been over it
+    let mut under: Vec<bool> = lv.iter().map(|&v| o < v).collect();
+    let mut over: Vec<bool> = lv.iter().map(|&v| o > v).collect();
+    // the one resting order from rules 2 and 3: (dir, price, level index)
+    let gap = o - pc;
+    let mut ord: Option<(f64, f64, usize)> = None;
+    if gap < -0.10 - 1e-9 { ord = (0..n).rev().find(|&k| lv[k] + OFF < o).map(|k| (1., lv[k] + OFF, k)); }
+    if gap > 0.10 + 1e-9 { ord = (0..n).find(|&k| lv[k] - OFF > o).map(|k| (-1., lv[k] - OFF, k)); }
+    let start = if gap.abs() > 0.10 + 1e-9 { 0 } else { 585 }; // no gap: from 9:45
+    // p.188: always fade the first move to the daily pivot (dir, price, level index), until price has come there once
+    let mut fade = (o != lv[p]).then(|| { let d = (o - lv[p]).signum(); (d, lv[p] + d * OFF, p) });
+    // open position: dir, entry, stop, level index, price of the half taken at target 1
+    let mut pos: Option<(f64, f64, f64, usize, Option<f64>)> = None;
+    let (mut losers, mut prev) = (0, o);
+    let done = |d: f64, e: f64, parts: Vec<(f64, f64)>, why: &'static str, losers: &mut i32| {
+        let pnl: f64 = parts.iter().map(|&(q, w)| w * d * (q - e)).sum();
+        *losers = if pnl < 0. { *losers + 1 } else { 0 };
+        (d, e, parts, why)
+    };
+    let touches = |z: &crate::intraday::Bar1, d: f64, b: f64| d * (if d > 0. { z.l } else { z.h }) <= d * b;
+    for z in m {
+        if let Some((d, e, st, k, first_half)) = pos {
+            let left = if first_half.is_some() { 0.5 } else { 1. };
+            let close = |q: f64| first_half.map(|t| (t, 0.5)).into_iter().chain([(q, left)]).collect::<Vec<_>>();
+            if z.m >= 958 { out.push(done(d, e, close(z.o), "time", &mut losers)); pos = None; }
+            else if touches(z, d, st) { // worst case: the stop before a target
+                let q = if d * (z.o - st) <= 0. { z.o } else { st };
+                out.push(done(d, e, close(q), "stop", &mut losers)); pos = None;
+            } else {
+                let t1 = next_level(&lv, k, d);
+                let price = |j: Option<usize>| j.map(|j| lv[j] - d * OFF);
+                let reach = |t: f64| if d * (z.o - t) >= 0. { Some(z.o) } else if d * (if d > 0. { z.h } else { z.l }) >= d * t { Some(t) } else { None };
+                let mut half = first_half;
+                if half.is_none() { if let Some(q) = price(t1).and_then(reach) { half = Some(q); pos = Some((d, e, lv[k] - d * OFF, k, half)); } }
+                let t2 = t1.and_then(|j| next_level(&lv, j, d));
+                if let (Some(a), Some(q)) = (half, price(t2).and_then(reach)) { out.push(done(d, e, vec![(a, 0.5), (q, 0.5)], "target", &mut losers)); pos = None; }
+            }
+        } else if losers < 2 && z.m >= start && z.m < 930 {
+            let mut orders: Vec<(f64, f64, usize)> = ord.into_iter().chain(fade).collect();
+            // rule 10: fade the daily R3 and S3 whenever price comes to them from inside
+            if prev < lv[r3] - OFF || z.m == first.m { orders.push((-1., lv[r3] - OFF, r3)); }
+            if prev > lv[s3] + OFF || z.m == first.m { orders.push((1., lv[s3] + OFF, s3)); }
+            let fill = orders.into_iter().filter(|&(d, _, _)| side == 0. || side == d)
+                .filter_map(|(d, b, k)| if d * (z.o - b) <= 0. { Some((d, z.o, k)) } else if touches(z, d, b) { Some((d, b, k)) } else { None })
+                .min_by(|a, b| (a.1 - z.o).abs().total_cmp(&(b.1 - z.o).abs()));
+            if let Some((d, e, k)) = fill {
+                let st = e - d * (0.20 + 0.10 * (e / 10.).floor()); // rule 6, stocks
+                ord = None;
+                if touches(z, d, st) { out.push(done(d, e, vec![(st, 1.)], "stop", &mut losers)); }
+                else { pos = Some((d, e, st, k, None)); }
+            }
+        }
+        // the first move to the pivot is over once price has come there, traded or not
+        if fade.map_or(false, |(d, b, _)| touches(z, d, b)) { fade = None; }
+        // the first retracement is gone once price has come back to the order unfilled (position open, or out of hours)
+        if ord.map_or(false, |(d, b, _)| z.m >= start && touches(z, d, b)) { ord = None; }
+        // rule 3: through a level and a quarter of the way to the next one
+        let mut new: Vec<(f64, f64, usize)> = vec![];
+        for k in 0..n {
+            if let Some(j) = next_level(&lv, k, 1.) { if under[k] && z.h >= lv[k] + (lv[j] - lv[k]) / 4. { under[k] = false; new.push((1., lv[k] + OFF, k)); } }
+            if let Some(j) = next_level(&lv, k, -1.) { if over[k] && z.l <= lv[k] - (lv[k] - lv[j]) / 4. { over[k] = false; new.push((-1., lv[k] - OFF, k)); } }
+        }
+        for k in 0..n { if z.l < lv[k] { under[k] = true; } if z.h > lv[k] { over[k] = true; } }
+        // close levels: the one nearest to price
+        if let Some(q) = new.into_iter().min_by(|a, b| (a.1 - z.c).abs().total_cmp(&(b.1 - z.c).abs())) { ord = Some(q); }
+        prev = z.c;
+    }
+    if let (Some((d, e, _, _, half)), Some(z)) = (pos, m.last()) {
+        let parts = half.map(|t| (t, 0.5)).into_iter().chain([(z.c, if half.is_some() { 0.5 } else { 1. })]).collect();
+        out.push((d, e, parts, "square-off"));
+    }
+    out
+}
+
+/// Floor pivots of the last completed week or month before bar `i`, from the daily bars (p.186-187).
+fn higher_pivots(x: &Ctx, i: usize, key: &dyn Fn(&str) -> i64) -> Option<[f64; 7]> {
+    let now = key(&x.r[i].date);
+    let end = (0..i).rev().find(|&j| key(&x.r[j].date) != now)?;
+    let last = key(&x.r[end].date);
+    let start = (0..=end).rev().take_while(|&j| key(&x.r[j].date) == last).last()?;
+    let h = x.h[start..=end].iter().copied().fold(f64::MIN, f64::max);
+    let l = x.l[start..=end].iter().copied().fold(f64::MAX, f64::min);
+    Some(floor(h, l, x.c[end]))
+}
+
+fn pivots(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let mut out = vec![];
+    if x.minutes.is_none() { return out; }
+    // any number that is constant inside a Monday-to-Friday week
+    let week = |d: &str| (crate::books::kftsm::days(d) + 3).div_euclid(7);
+    let month = |d: &str| d[..4].parse::<i64>().unwrap_or(0) * 12 + d[5..7].parse::<i64>().unwrap_or(0);
+    for i in from.max(1)..=to {
+        let (Some(m), Some(pm)) = (crate::intraday_w2b::day(x, i), crate::intraday_w2b::day(x, i - 1)) else { continue };
+        let Some(c) = pm.last().map(|z| z.c) else { continue };
+        let daily = floor(pm.iter().map(|z| z.h).fold(f64::MIN, f64::max), pm.iter().map(|z| z.l).fold(f64::MAX, f64::min), c);
+        let higher: Vec<f64> = [higher_pivots(x, i, &week), higher_pivots(x, i, &month)].into_iter().flatten().flatten().collect();
+        let ms: Vec<crate::intraday::Bar1> = m.iter().copied().collect();
+        for (d, e, parts, why) in pivot_day(&ms, &daily, &higher, c, g("side")) {
+            let px = parts.iter().map(|&(q, w)| q * w).sum();
+            let mut t = crate::intraday::day_trade(d, i, e, i, px, why, "limit", false);
+            if parts.len() > 1 { t.exits = parts.iter().map(|&(q, w)| (i, q, w)).collect(); }
+            out.push(t);
+        }
+    }
+    out
+}
+
+fn squeeze(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let (n, mn) = (g("bb") as usize, g("mom") as usize);
+    let (bk, kk, sa, asc, side) = (g("bb_k"), g("kc_k"), g("stop_atr"), g("asc") == 1., g("side"));
+    let atr14 = sma(&true_range(x), 14);
+    let (inside, mom) = squeeze_state(x, n, mn, bk, kk);
     let mut out = vec![];
     let mut cur: Option<(Trade, f64)> = None;
     let mut pend_exit: Option<usize> = None;
@@ -272,6 +485,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(match id {
         "jcmtt_squeeze" => squeeze(x, from, to, &g),
         "jcmtt_holp" => holp(x, from, to, &g),
+        "jcmtt_rtm" => rtm(x, from, to, &g),
+        "jcmtt_pivots" => pivots(x, from, to, &g),
         _ => propulsion(x, from, to, &g),
     })
 }
@@ -284,3 +499,37 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     label: "John Carter traded the Squeeze, HOLP/LOHP and Propulsion plays on stock-index futures, forex and US stocks; runs on indices, ETFs and single stocks (US and India) are a declared application.",
     basis: "Mastering the Trade, 3rd ed. (McGraw-Hill 2018): The Squeeze Ch.11 p.248-254, HOLP and LOHP Ch.17 p.349-358, Propulsion Plays Ch.18 p.373-378. Index/ETF/stock runs are a declared application.",
 };
+
+#[cfg(test)]
+mod pivot_tests {
+    use super::*;
+    use crate::intraday::Bar1;
+
+    /// Previous day 102/98/101: P = 100.333, mid P-R1 = 101.5, R1 = 102.667. A gap down to 100.5 bids P + 5 cents.
+    #[test]
+    fn gap_play_takes_two_targets_or_the_stop() {
+        let lv = floor(102., 98., 101.);
+        let bar = |m, o, h, l, c| Bar1 { m, o, h, l, c };
+        let first = bar(570, 100.5, 100.5, 100.3, 100.4);
+        let day = [first, bar(571, 100.5, 101.5, 100.5, 101.4), bar(572, 101.4, 102.7, 101.4, 102.6)];
+        let t = pivot_day(&day, &lv, &[], 101., 0.);
+        assert_eq!((t.len(), t[0].0, t[0].3), (1, 1., "target"));
+        assert!((t[0].1 - (lv[3] + 0.05)).abs() < 1e-9 && (t[0].2[0].0 - 101.45).abs() < 1e-9 && (t[0].2[1].0 - (lv[4] - 0.05)).abs() < 1e-9, "{t:?}");
+        // a weekly level between them becomes the first target
+        assert!((pivot_day(&day, &lv, &[101.], 101., 0.)[0].2[0].0 - 100.95).abs() < 1e-9);
+        let t = pivot_day(&[first, bar(571, 100.4, 100.4, 99.0, 99.1)], &lv, &[], 101., 1.);
+        assert_eq!((t[0].3, t[0].2.len()), ("stop", 1));
+        assert!((t[0].2[0].0 - (t[0].1 - 1.2)).abs() < 1e-9, "stop 20 + 10 x 10 cents: {t:?}");
+    }
+
+    /// No gap: the first move down to the pivot is bought from 9:45; one that came earlier is over.
+    #[test]
+    fn first_move_to_the_pivot_is_faded_once() {
+        let lv = floor(102., 98., 101.);
+        let bar = |m, o, h, l, c| Bar1 { m, o, h, l, c };
+        let t = pivot_day(&[bar(585, 101., 101., 100.3, 100.4)], &lv, &[], 101., 0.);
+        assert!(t.len() == 1 && (t[0].1 - (lv[3] + 0.05)).abs() < 1e-9, "{t:?}");
+        assert!(pivot_day(&[bar(570, 101., 101., 100.3, 101.), bar(585, 101., 101., 100.3, 100.4)], &lv, &[], 101., 0.).is_empty());
+        assert_eq!(levels(&[1.0, 1.3, 2.0, 2.1, 2.2, 2.3, 2.4], &[]).len(), 8, "one pair more than 40 cents apart");
+    }
+}
