@@ -12,7 +12,7 @@ use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, 
 
 pub const BOOK: &str = "kdta";
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
+pub const REVIEWED: &[&str] = &["kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -215,6 +215,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" => ("kdta_breadth", "K&D breadth systems", mkt),
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
         "kdta_decennial" | "kdta_thanksgiving" | "kdta_mon_fri" | "kdta_oj_june" => ("kdta_calendar", "K&D seasonal", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_ad_sma30" | "kdta_mcclellan" | "kdta_summation" | "kdta_zweig_reversal" | "kdta_ad21" | "kdta_pullback200" | "kdta_ndr_nhnl" | "kdta_hl_logic" =>
+            ("kdta_breadth2", "K&D breadth signals", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         _ if id.starts_with("kdta_") => ("kdta_other", "K&D cited rules (not testable)", ""),
         _ => return None,
     })
@@ -225,6 +227,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let base = id.trim_end_matches("_nse");
     Some(match base {
         "kdta_crabel_inside" => vec![],
+        "kdta_mcclellan" => vec![p("level", "Oscillator extreme (book 100 or 150)", 100.0, 50.0, 200.0, 10.0)],
+        "kdta_ad21" => vec![p("ratio", "Advance / decline ratio (book 2 or 3)", 2.0, 1.5, 4.0, 0.5)],
+        "kdta_hl_logic" => vec![p("smooth", "0 = raw index; 1 = 10-week average", 0.0, 0.0, 1.0, 1.0)],
         "kdta_vix_ema" => vec![p("ema", "VIX EMA length", 10.0, 3.0, 30.0, 1.0)],
         "kdta_rsi_wrong_long" | "kdta_rsi_wrong_short" => vec![
             p("rsi", "RSI length", 14.0, 5.0, 30.0, 1.0), p("hi", "Upper RSI level", 75.0, 55.0, 90.0, 1.0),
@@ -257,6 +262,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 /// (id, name, direction, series, chapter, notes, rules)
 type Card = (&'static str, &'static str, &'static str, &'static [&'static str], &'static str, &'static str, &'static [&'static str]);
 const CAL: &str = "Ch 9 · Temporal patterns";
+const BR: &str = "Ch 8 · Measuring market strength";
+const KDTA_HL: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS", "NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.Unchanged"];
 const R1038: &[Card] = &[
     ("kdta_decennial", "Decennial pattern: long years ending 5, 8, 9; out years ending 3, 7, 0", "Long", &[], CAL,
         "[2 unstated] years not named (1, 2, 4, 6) keep the previous state; the 'year' starts 1 October of the calendar year before.",
@@ -270,6 +277,30 @@ const R1038: &[Card] = &[
     ("kdta_oj_june", "Orange juice seasonal: short 4 June, cover 1 July", "Short", &[], CAL,
         "Momsen's entry and exit dates as quoted (74% profitable over 35 years); fills at the close of the first trading day on or after each date.",
         &["E|\"short trades initiated on June 4 and closed on July 1\" (p.183)", "X|the close on 1 July"]),
+    ("kdta_ad_sma30", "Index and A/D line both above / below their 30-day averages", "Long/Short", NYSE_AD, BR,
+        "A/D line = running total of NYSE advances minus declines. Book test on the S&P 500, April 2000 - February 2005: -13.6% against -18.2% buy and hold.",
+        &["E|buy when both the index and the breadth line are above their 30-day simple averages (p.151)", "X|reverse when both are below (p.151)"]),
+    ("kdta_mcclellan", "McClellan oscillator leaving the -100 / +100 extremes", "Long/Short", NYSE_AD, BR,
+        "[1 unstated] exit = the opposite signal. p.level = 150 is the book's other level. The authors found the +/-100 crossing unprofitable.",
+        &["F|19-day and 39-day exponential averages of advances minus declines, subtracted (p.155)", "E|buy on leaving the -100 extreme (p.155)", "X|reverse on leaving the +100 extreme"]),
+    ("kdta_summation", "McClellan summation index direction, long side", "Long", NYSE_AD, BR,
+        "The summation index rises exactly when the oscillator is above zero. Colby's average holding of 172 days is not reproduced by the daily turn.",
+        &["E|buy when the summation index turns up (p.156)", "X|sell when it turns down (p.156)"]),
+    ("kdta_zweig_reversal", "Zweig 10-day breadth ratio direction reversal", "Long", NYSE_AD, BR,
+        "Long side, as for Zweig's levels on the same page.",
+        &["E|the 10-day average of advances / (advances + declines) turns up (p.161)", "X|it turns down"]),
+    ("kdta_ad21", "2:1 advance / decline day is contrary for a week", "Long/Short", NYSE_AD, BR,
+        "A week = 5 trading days; a newer signal restarts the week. p.ratio = 3 is the book's other ratio.",
+        &["E|sell short after a day with advances at least 2 x declines, buy after declines at least 2 x advances (p.169)", "X|after the next week (p.169)"]),
+    ("kdta_pullback200", "New 10-day low above the 200-day average, new 10-day high below it", "Long/Short", &[], BR,
+        "[1 unstated] exit = the opposite 10-day extreme on the close.",
+        &["E|above the 200-day average buy a new 10-day low of closes; below it short a new 10-day high (p.170)", "X|a long leaves on a new 10-day high, a short on a new 10-day low"]),
+    ("kdta_ndr_nhnl", "New highs minus new lows / issues, 5-day average below -13.8%", "Long", KDTA_HL, BR,
+        "[1 unstated] exit = the average back above zero. Issues = advances + declines + unchanged.",
+        &["E|buy when the five-day smoothed (new highs - new lows) / issues falls below -13.8% (p.166)", "X|the average rises above zero"]),
+    ("kdta_hl_logic", "High low logic index (Fosback)", "Long", KDTA_HL, BR,
+        "[Adaptation] computed from daily new highs and lows; 10 weeks = 50 days. Held from the low signal to the high signal (the book prints horizons of 1 to 12 months, not an exit).",
+        &["F|the lesser of new highs and new lows divided by total issues (p.167)", "E|buy below 0.002 raw, or below 0.005 on the 10-week average (p.smooth = 1)", "X|sell above 0.020 raw, 0.058 smoothed (p.167)"]),
 ];
 
 fn close_trade(x: &Ctx, dir: f64, e: usize, i: usize, open: bool, why: &str) -> Trade {
@@ -304,7 +335,85 @@ fn decennial(date: &str) -> Option<bool> {
     match (y + (date[5..7] >= *"10") as i32) % 10 { 5 | 8 | 9 => Some(true), 3 | 7 | 0 => Some(false), _ => None }
 }
 
-fn r1038_trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+/// Simple average of the last n values (NaN until n finite values).
+fn avg(v: &[f64], n: usize) -> Vec<f64> {
+    (0..v.len()).map(|i| if i + 1 < n { f64::NAN } else { v[i + 1 - n..=i].iter().sum::<f64>() / n as f64 }).collect()
+}
+
+/// Walk a standing state: `f(k, state)` gives the state at the close of row k.
+fn states(n: usize, mut f: impl FnMut(usize, i8) -> i8) -> Vec<i8> {
+    let mut s = 0;
+    (0..n).map(|k| { if k > 0 { s = f(k, s); } s }).collect()
+}
+
+/// Standing target of the breadth cards over `past` history rows plus the bars (R4 #926 / #933).
+fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Vec<i8>)> {
+    if id == "kdta_pullback200" {
+        let c = &x.c;
+        let m = avg(c, 200);
+        let new = |i: usize, low: bool| i >= 10 && c[i - 10..i].iter().all(|&v| if low { c[i] < v } else { c[i] > v });
+        return Some((0, states(c.len(), |i, s| match s {
+            1 if new(i, false) => 0,
+            -1 if new(i, true) => 0,
+            0 if c[i] > m[i] && new(i, true) => 1,
+            0 if c[i] < m[i] && new(i, false) => -1,
+            s => s,
+        })));
+    }
+    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, _ => NYSE_AD };
+    let (past, v) = super::history(x, series)?;
+    let n = past + x.c.len();
+    Some((past, match id {
+        "kdta_ad_sma30" => {
+            let mut sum = 0.;
+            let line: Vec<f64> = (0..n).map(|k| { let d = v[0][k] - v[1][k]; if d.is_finite() { sum += d; } sum }).collect();
+            // the index has no rows before the first bar
+            let (lm, pm) = (avg(&line, 30), avg(&x.c, 30));
+            states(n, |k, s| {
+                if k < past { return 0; }
+                let i = k - past;
+                if x.c[i] > pm[i] && line[k] > lm[k] { 1 } else if x.c[i] < pm[i] && line[k] < lm[k] { -1 } else { s }
+            })
+        }
+        "kdta_mcclellan" | "kdta_summation" => {
+            let net: Vec<f64> = (0..n).map(|k| v[0][k] - v[1][k]).collect();
+            let (a, b) = (ema(&net, 19), ema(&net, 39));
+            let o: Vec<f64> = (0..n).map(|k| a[k] - b[k]).collect();
+            if id == "kdta_summation" { states(n, |k, s| if o[k] > 0. { 1 } else if o[k] < 0. { 0 } else { s }) } else {
+                let l = g("level");
+                states(n, |k, s| if o[k - 1] <= -l && o[k] > -l { 1 } else if o[k - 1] >= l && o[k] < l { -1 } else { s })
+            }
+        }
+        "kdta_zweig_reversal" => {
+            let r: Vec<f64> = (0..n).map(|k| v[0][k] / (v[0][k] + v[1][k])).collect();
+            let m = avg(&r, 10);
+            states(n, |k, s| if m[k] > m[k - 1] { 1 } else if m[k] < m[k - 1] { 0 } else { s })
+        }
+        "kdta_ad21" => {
+            let (ratio, mut left) = (g("ratio"), 0);
+            states(n, |k, s| {
+                let (a, d) = (v[0][k], v[1][k]);
+                if a >= ratio * d { left = 5; -1 } else if d >= ratio * a { left = 5; 1 }
+                else if left > 1 { left -= 1; s } else { 0 }
+            })
+        }
+        "kdta_ndr_nhnl" => {
+            let r: Vec<f64> = (0..n).map(|k| (v[0][k] - v[1][k]) / (v[2][k] + v[3][k] + v[4][k])).collect();
+            let m = avg(&r, 5);
+            states(n, |k, s| if m[k] < -0.138 { 1 } else if m[k] > 0. { 0 } else { s })
+        }
+        "kdta_hl_logic" => {
+            let r: Vec<f64> = (0..n).map(|k| v[0][k].min(v[1][k]) / (v[2][k] + v[3][k] + v[4][k])).collect();
+            let smooth = g("smooth") >= 0.5;
+            let m = if smooth { avg(&r, 50) } else { r };
+            let (lo, hi) = if smooth { (0.005, 0.058) } else { (0.002, 0.020) };
+            states(n, |k, s| if m[k] < lo { 1 } else if m[k] > hi { 0 } else { s })
+        }
+        _ => return None,
+    }))
+}
+
+fn r1038_trades(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let day = |i: usize| dnum(&x.r[i].date);
     let week = |i: usize| (day(i) + 3).div_euclid(7);
     match id {
@@ -321,7 +430,11 @@ fn r1038_trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
             let inside = |i: usize| (&x.r[i].date[5..] >= "06-04") && (&x.r[i].date[5..] < "07-01");
             window_trades(x, from, to, -1.0, "July 1", |i| first_on_after(x, i, 6, 4) && inside(i), |i| !inside(i))
         }
-        _ => vec![],
+        _ => {
+            let Some((past, tgt)) = r1038_target(id, x, g) else { return vec![] };
+            let t = super::past_targets(tgt, past, from);
+            drive(x, from, to, |i, _, _| Some((t[i], "rule state".into())))
+        }
     }
 }
 
@@ -709,7 +822,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let sig: Vec<bool> = (0..n).map(|i| cross(past + i) && end.map_or(true, |e| past + i > e)).collect();
             hold_bars(x, from, to, &sig, hold, false, "10-day Arms average breaks above 1.266")
         }
-        _ => r1038_trades(id, x, from, to),
+        _ => r1038_trades(id, x, from, to, &g),
     };
     Some(out)
 }
@@ -730,6 +843,15 @@ mod tests {
         let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
         let mp = (5 * doy + 2) / 153; let d = (doy - (153 * mp + 2) / 5 + 1) as u32; let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
         (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
+    }
+    #[test]
+    fn two_to_one_day_is_faded_for_five_days() {
+        let r = ctx_rows(&[(100.0, 101.0, 99.0, 100.0); 12], dnum("2020-01-06"));
+        let mut x = Ctx::new(&r, &[], &[]);
+        x.extra.insert("NYSE_ADV_DEC.Advances".into(), (0..12).map(|i| if i == 3 { 3.0 } else { 1.0 }).collect());
+        x.extra.insert("NYSE_ADV_DEC.Declines".into(), vec![1.0; 12]);
+        let t = run("kdta_ad21", &x, 0, 11, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i)).collect::<Vec<_>>(), vec![(-1.0, 3, 8)]);
     }
     #[test]
     fn calendar_dates() {
