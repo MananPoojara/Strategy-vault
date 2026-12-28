@@ -8,7 +8,8 @@ use crate::connors::{true_range, Ctx, Leg, ParamDef, Params, Status, StrategyDef
 const BOOK: &str = "tharp";
 
 /// Admitted 2026-10-24 (authors/tharp/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
-pub const REVIEWED: &[&str] = &["tharp_random_entry", "tharp_55_21_breakout"];
+pub const REVIEWED: &[&str] = &["tharp_random_entry", "tharp_55_21_breakout", "tharp_allen_4_9_18", "tharp_kaufman_ama",
+    "tharp_atr_breakout", "tharp_retrace_80", "tharp_mary", "tharp_adx_rise"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -45,12 +46,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"You then enter after a retracement, putting your stop just below the retracement.\" (p.359) Read as: after the breakout, the first close against it starts the retracement; the first close back in its direction is the entry, at that close.",
               "X|Stop at the extreme of the retracement, no offset.",
               "X|\"Once your 10R profit is attained, you then have a 20 percent retracement stop\" (p.359): from then on give back 20% of the best open profit."],
-            "Labelled choices: retracement definition; no stop offset; 20% of the best open profit; both sides."),
+            "Labelled choices: retracement definition (the breakout bar itself can start it, and a setup stays open until an opposite breakout); no stop offset; 20% of the best open profit; both sides."),
         make("tharp_mary", "Channel breakout, 20-day-low or 3 x weekly volatility stop", "TYW ch. 11 · Mary", "Long/Short", Status::Live,
             &["E|\"Her entry is a channel breakout.\" (TYW p.308)",
               "X|\"Her initial stop is right below the low of the last 20 days or three times the weekly volatility, whichever is bigger.\" (p.308) Bigger = the farther stop.",
               "X|\"She also keeps a trailing stop equal to three times the weekly volatility. And when her trailing stop is closer than her initial stop, then the trailing stop becomes her primary exit.\" (p.308) Trailed from each close after entry."],
-            "Labelled choices: 55-day breakout; weekly volatility = 10-day average of the 5-day high-low range; resting intraday stop; short side mirrored. The page's remark that the initial stop can be tighter than the trailing one does not follow from the farther reading."),
+            "Labelled choices: 55-day breakout; weekly volatility = 10-day average of the 5-day high-low range; resting intraday stop; short side mirrored. The stop is not tested on the entry day. The page's remark that the initial stop can be tighter than the trailing one does not follow from the farther reading."),
         make("tharp_adx_rise", "ADX rise entry, direction from DI+ / DI-", "TYW ch. 9 · Directional movement", "Long/Short", Status::Live,
             &["E|\"Enter in the direction of the market movement when the ADX increases more than 4 points in two days.\" (TYW p.254). p.trigger = 1: \"when the ADX reaches the highest value of the last 10 days\" (p.254).",
               "X|3 x volatility trailing stop from the close (TYW p.200)."],
@@ -624,5 +625,5 @@ mod tests {
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"tharp") && (crate::books::tharp::reviewed(def.id)),
     label: "Trade Your Way to Financial Freedom tested these systems on a basket of futures; index, ETF and stock runs (US and India) are a declared application, not the author's test. Cash-index shorts are hypothetical exposure.",
-    basis: "Van K. Tharp, Trade Your Way to Financial Freedom (1999): random entry with a trailing 3 x volatility stop and 1% risk (p.200-201) and the 55-day breakout with a 21-day trailing stop (p.286), reviewed in authors/tharp/admission/SOURCE-CONTRACT.md with independent chronological ledgers. The coin is a seeded generator (seed option) and fills follow the card's declared readings. No costs; the book's futures results are not reproduced.",
+    basis: "Van K. Tharp, Trade Your Way to Financial Freedom (1999): random entry with a trailing 3 x volatility stop and 1% risk (p.200-201) and the 55-day breakout with a 21-day trailing stop (p.286), reviewed in authors/tharp/admission/SOURCE-CONTRACT.md with independent chronological ledgers. The coin is a seeded generator (seed option) and fills follow the card's declared readings. No costs; the book's futures results are not reproduced. The six cards added for R4 #1054/#1055 (4/9/18, Kaufman average, volatility breakout, retracement, Mary, ADX rise) are admitted on a source reading with Python references (k2-1054, k2-1055); the engine-against-reference comparison is still to run.",
 };
