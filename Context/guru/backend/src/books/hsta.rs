@@ -9,8 +9,39 @@ use crate::books::apta::ema;
 use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "hsta";
+const SECTOR: &str = "hsta_sector";
+/// p.114 rows whose index is held: (ticker, series of futures::INDEX_SERIES, start month, first day of its third, finish month, first day of its third).
+const SECTORS: [(&str, &str, u32, u32, u32, u32); 7] = [("BTK", "ARCA_BIOTECH", 7, 21, 3, 1), ("XAU", "XAU_INDEX", 7, 21, 9, 21), ("UTY", "PHLX_UTILITY", 7, 21, 1, 1),
+    ("DRG", "ARCA_DRUG", 9, 1, 2, 11), ("SOX", "PHLX_SEMI", 10, 21, 12, 1), ("DJT", "DJ_TRANSPORT", 10, 1, 5, 1), ("XOI", "XOI_INDEX", 12, 11, 6, 11)];
+pub fn is_spread(id: &str) -> bool { id == SECTOR }
+
+/// Positions of the sector windows on the single-leg account (None = not this card; Err = wrong context or series not loaded).
+pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+    if !is_spread(id) { return None; }
+    if x.r.first().map_or(true, |r| r.ticker != crate::futures::SPX_TICKER) { return Some(Err("not_testable: the sector windows run only on the S&P 500 Index (Norgate $SPX) context, which carries the sector indices".into())); }
+    let k = p.get("sector").map_or(0, |v| v.round().clamp(0., 6.) as usize);
+    let (name, series, sm, sd, fm, fd) = SECTORS[k];
+    let Some(v) = x.series(series) else { return Some(Err(format!("needs_data: the {name} index series {series} is not loaded"))) };
+    let j = crate::spread::joint(&[&x.c[..], v]);
+    let date: Vec<(i64, u32, u32)> = j.iter().map(|&b| ymd(&x.r[b].date)).collect();
+    // first joint bar on or after (year, month, day); None if that date is before the data begins or after the last bar tested
+    let at = |t: (i64, u32, u32)| { let n = date.partition_point(|&d| d < t); (n > 0 && n < j.len() && j[n] <= to).then_some(n) };
+    let mut out = vec![];
+    let (Some(first), Some(last)) = (date.first(), j.iter().rposition(|&b| b <= to)) else { return Some(Ok(out)) };
+    for y in first.0..=date[date.len() - 1].0 {
+        let Some(e) = at((y, sm, sd)).map(|n| j[n]) else { continue };
+        if e < from { continue; }
+        let exit = at((if fm > sm { y } else { y + 1 }, fm, fd)).map(|n| j[n]);
+        let (xi, open) = exit.map_or((j[last], true), |b| (b, false));
+        if xi <= e { continue; }
+        let legs = [crate::spread::Leg { qty: 1. / v[e], px: v, base: v, mult: 1. }];
+        let reason = if open { "open".into() } else { format!("{name}: printed finish of the seasonality") };
+        out.extend(crate::spread::position(&legs, 1., e, xi, reason, open));
+    }
+    Some(Ok(out))
+}
 /// Admitted ids (authors/hirsch/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["hsta_best6", "hsta_best6_macd", "hsta_best8_macd", "hsta_best6_4yr", "hsta_santa", "hsta_stpat", "hsta_midyear", "hsta_first_day", "hsta_thanksgiving", "hsta_super8", "hsta_yk_passover", "hsta_election"];
+pub const REVIEWED: &[&str] = &["hsta_best6", "hsta_best6_macd", "hsta_best8_macd", "hsta_best6_4yr", "hsta_santa", "hsta_stpat", "hsta_midyear", "hsta_first_day", "hsta_thanksgiving", "hsta_super8", "hsta_yk_passover", "hsta_election", "hsta_sector"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ calendar helpers
@@ -270,8 +301,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|Russell 2000 vs Russell 1000 half-month returns from 12/15 (p.104)"], "Statistic only.", None),
         d("hsta_free_lunch", "Free lunch: NYSE stocks at new lows on December 15", "STA 2008 p.110", "Long", NotTestable("stock selection is discretionary (\"we sift through the chaff\"; 'stocks down the most are selected') and needs the NYSE new-low universe"),
             &["E|\"NYSE stocks selling at their lows on December 15 will usually outperform the market by February 15\" (p.110)"], "Needs a stock universe with 52-week lows; selection not mechanical.", None),
-        d("hsta_sector", "Sector seasonality percentage plays", "STA 2008 p.114-116", "Long", NotTestable("start/finish given only as the beginning/middle/end third of a month (B/M/E); exact points are sent to newsletter subscribers"),
-            &["E|e.g. \"XAU Gold & Silver July E September E\" (p.114)"], "Would also need the sector indices (XNG, BTK, XAU, SOX, ...).", None),
+        d("hsta_sector", "Sector index seasonality: buy and sell by the printed thirds of the month", "STA 2007 p.114 · Sector Index Seasonality Table", "Long", Live,
+            &["E|\"We specify whether the seasonality starts or finishes in the beginning third (B), middle third (M) or last third (E) of the month.\" Buy the sector index at the start date printed for it",
+              "X|Sell at its printed finish date: BTK Jul E to Mar B, XAU Jul E to Sep E, UTY Jul E to Jan B, DRG Sep B to Feb M, SOX Oct E to Dec B, DJT Oct B to May B, XOI Dec M to Jun M"],
+            "[Declared adaptation (R4 #340) + 3 counted unstated choices (#339/#400), R4 #1019] 2007 edition of the table (returns through June 2006). Choices: (1) a third's day is the close of the first trading day on or after the 1st (B), 11th (M) or 21st (E); (2) the sector index itself, not an ETF; (3) this edition's table. Only the 7 sectors whose index is held are offered, one per run (parameter): XNG, RXH, XCI, RXP, MSH, IIX, CMR, XTC, BKX, XBD, CYC, S5MATR and RMZ are not held. Index data ends 11 Sep 2020 (starts: DRG 1992, BTK and SOX 1997). Runs on the S&P 500 Index context only; the S&P itself is not traded. The book sends exact entry and exit points to subscribers; they are not used.", None),
         d("hsta_presidential", "Presidential election / stock market cycle statistics", "STA 2008 p.130; 2010 p.130", "Long", NotTestable("cycle statistics only; the cycle's only trading rule is hsta_best6_4yr"),
             &["F|Gains by year of the four-year cycle since 1833 (p.130)"], "Statistic only.", None),
         d("hsta_decennial", "Decennial cycle", "STA 2008 p.129", "Long", NotTestable("year-of-decade statistics; no trading rule"),
@@ -295,9 +328,10 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "hsta_first_day" => ("hsta_month", "Turn of the month", "First trading day"),
         "hsta_super8" => ("hsta_month", "Turn of the month", "Super-8 days"),
         "hsta_election" => ("hsta_cycle", "Presidential cycle", "Election-year last months"),
+        SECTOR => ("hsta_sector", "Sector seasonality", "Index windows"),
         "hsta_presidential" | "hsta_decennial" => ("hsta_cycle", "Presidential cycle", "Statistics"),
         "hsta_first5" | "hsta_jan_barometer" | "hsta_dec_low" | "hsta_dfdm" => ("hsta_forecast", "Almanac forecasting indicators", "Indicator"),
-        "hsta_holidays" | "hsta_weekdays" | "hsta_rally_seasons" | "hsta_first_month_q" | "hsta_triple_witch" | "hsta_jan_effect" | "hsta_free_lunch" | "hsta_sector" => ("hsta_stats", "Almanac statistics", "Statistic"),
+        "hsta_holidays" | "hsta_weekdays" | "hsta_rally_seasons" | "hsta_first_month_q" | "hsta_triple_witch" | "hsta_jan_effect" | "hsta_free_lunch" => ("hsta_stats", "Almanac statistics", "Statistic"),
         _ => return None,
     })
 }
@@ -330,12 +364,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("mid_to", "Middle window last day", 11., 8., 15., 1.),
         ],
         "hsta_election" => vec![p("months", "Last N months of the election year (7 or 8)", 7., 7., 8., 1.)],
+        SECTOR => vec![p("sector", "Sector: 0 BTK, 1 XAU, 2 UTY, 3 DRG, 4 SOX, 5 DJT, 6 XOI", 0., 0., 6., 1.)],
         "hsta_first_day" | "hsta_stpat" | "hsta_yk_passover" => vec![],
         _ => return None,
     })
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if is_spread(id) { return None; } // positions() above
     let schema = params(id)?;
     let n = x.r.len();
     if n == 0 || from > to || to >= n {
@@ -541,5 +577,22 @@ mod tests {
         let t = run("hsta_santa", &x, 0, 9, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].exit_i), (1, 8)); // close of 12-21 (6th-to-last) -> close of Jan 3 (2nd day)
+    }
+}
+
+#[cfg(test)]
+mod sector_tests {
+    use super::*;
+    #[test]
+    fn buys_and_sells_on_the_first_bar_of_the_printed_thirds() {
+        let dates = ["2001-07-20", "2001-07-23", "2001-07-24", "2002-02-28", "2002-03-04", "2002-07-19", "2002-07-22"];
+        let rows: Vec<crate::Row> = dates.iter().map(|d| crate::Row { ticker: crate::futures::SPX_TICKER.into(), date: d.to_string(), open: 1., high: 1., low: 1., close: 1., volume: None }).collect();
+        let mut x = Ctx::new(&rows, &rows, &[]);
+        x.extra.insert("ARCA_BIOTECH".into(), vec![9., 100., 101., 105., 110., 9., 200.]);
+        let p = Params::new();
+        let pos = positions(SECTOR, &x, 0, 6, &p).unwrap().unwrap();
+        assert_eq!(pos.len(), 1); // the July 2002 entry is the last bar: nothing to hold yet
+        assert_eq!((pos[0].entry_i, pos[0].exit_i, pos[0].open), (1, 4, false));
+        assert!((pos[0].pnl[3] - 0.10).abs() < 1e-12);
     }
 }
