@@ -367,7 +367,7 @@ pub fn validate_four_reviewed(id: &str, p: &Params) -> Option<&'static str> {
         "sbma_x_10s200s" => (10.,200.), "sbma_x_50s200s" => (50.,200.), _ => unreachable!(),
     };
     if p.iter().any(|(key,value)| !value.is_finite() || !match key.as_str() {
-        "fast"=>*value==fast, "slow"=>*value==slow, "always_in"=>*value==0., "slopes"=>*value==0.,
+        "fast"=>*value==fast, "slow"=>*value==slow, "always_in"=>*value==0., "slopes"=>[0.,1.].contains(value),
         "fill"=>[0.,1.].contains(value), _=>false,
     }) {
         return Some("This four-version Burns review covers only the exact source-default periods, long/cash and fill 0 (idealized signal close) or 1 (next actual observed open). Altered periods, short reversal, unknown or nonfinite settings require separate research validation.");
