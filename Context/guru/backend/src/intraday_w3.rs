@@ -22,7 +22,7 @@ pub fn k38_us(id: &str) -> bool { K38_US.contains(&id) }
 /// Minute-path rules of waves 1/phase 1 where more than 5% of the trades fall in a minute that reaches two levels without
 /// opening through exactly one of them (order decided by a convention, not by the data): withheld (gate row says how many).
 pub const HELD: &[&str] = &["btp2_wide_range_exhaustion_gap_short", "hfm_vix", "ss_80_20"];
-pub fn held(id: &str) -> bool { HELD.contains(&id) }
+pub fn held(id: &str) -> bool { HELD.contains(&id) || crate::books::jbcdt::K2.contains(&id) } // K2: closed until compared with an independent reference (R4 #1113)
 /// Lane I1 (23 Nov 2026, lead ruling, R4 #175 per ticker): ats_wide_range_gap has 1 deciding minute in 47 NIFTYBANK trades (2.13%,
 /// at or under the 5% limit) and 6/80 SPY (7.50%), 3/34 SPX (8.82%), 6/50 NIFTY 50 (12.00%) (authors/india-1123/I1w/wrg_amb.out):
 /// published on NIFTYBANK only; the other tickers stay withheld.
@@ -229,6 +229,12 @@ mod tests {
             assert!(!ip::intraday_p1(d) && !ip::reviewed_cash_rule(d), "{id}");
             assert_eq!(crate::gate::get(id).unwrap().verdict, "withheld", "{id}");
             assert!(crate::gate::get(id).unwrap().reason.contains("5% limit"), "{id}");
+            for t in ip::INTRADAY_P1_TICKERS { assert!(ip::check(d, t, false).is_some(), "{id} {t}"); }
+        }
+        // R4 #1113: minute cards without an independent reference stay closed everywhere, whatever their gate row says
+        for id in crate::books::jbcdt::K2 {
+            let d = cat.iter().find(|d| d.id == *id).unwrap_or_else(|| panic!("{id}"));
+            assert!(!ip::intraday_p1(d) && !ip::reviewed_cash_rule(d), "{id}");
             for t in ip::INTRADAY_P1_TICKERS { assert!(ip::check(d, t, false).is_some(), "{id} {t}"); }
         }
         // the long side stays the reviewed daily rule; the other wave-1 ids are no longer withheld by the gate
