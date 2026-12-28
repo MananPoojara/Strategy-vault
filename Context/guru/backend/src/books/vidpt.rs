@@ -118,7 +118,8 @@ mod tests {
         let mut x = Ctx::new(&r, &r, &[]);
         x.extra.insert(super::super::vanvliet::pair_key("KO"), pa);
         x.extra.insert(super::super::vanvliet::pair_key("PEP"), pb);
-        let pos = pair(&x, 0, n - 1, &Params::new()).unwrap();
+        // 3 sigma keeps the small saw-tooth noise inside the band, so only the two shocks trade
+        let pos = pair(&x, 0, n - 1, &Params::from([("k".to_string(), 3.)])).unwrap();
         assert!(!pos.is_empty());
         let first = pos.iter().find(|q| q.entry_i == 300).unwrap();
         assert_eq!(first.dir, 1.);

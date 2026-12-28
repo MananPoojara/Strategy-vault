@@ -2182,6 +2182,10 @@ mod tests {
                     assert!(check(d,"SPY",false).is_none() && check(d,"AAPL",true).is_none());
                     continue;
                 }
+                if d.id=="rrlft_commando2" { // R4 #1092: vendor code for the S&P 500 future only
+                    assert_eq!(policy(d).requirement,"futures");
+                    continue;
+                }
                 if d.id=="ndbrm_cpi_smoothing" { // charts 2-23 / 3-5: the Dow; SPX is the declared application
                     assert_eq!(policy(d).requirement,"index");
                     for t in ["SPY","QQQ","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
