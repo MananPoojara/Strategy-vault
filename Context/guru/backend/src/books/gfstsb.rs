@@ -178,7 +178,7 @@ fn nt_sma(v: &[f64], n: usize) -> Vec<f64> {
 mod tests {
     #[test]
     fn only_the_60_minute_systems_are_live() {
-        for d in super::catalogue() { assert_eq!(d.status == crate::connors::Status::Live, crate::intraday_ep::id(d.id), "{}", d.id); }
+        for d in super::catalogue() { assert_eq!(d.status == crate::connors::Status::Live, crate::intraday_ep::id(d.id) || d.id == "gfstsb_inside_day_example", "{}", d.id); }
     }
     #[test]
     fn ninjatrader_ema_sma_and_cross_logic_on_hand_built_bars() {

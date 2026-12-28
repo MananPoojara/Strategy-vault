@@ -102,6 +102,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kfsc_regression_band", "Rolling regression bands", "Ch 6 · Channels and bands", "Long/Short", Live, &[
             "F|\"If you calculate a new 60-day regression every day and look only at the last point on the regression bands\" (p.103)",
             "E|Bands two standard deviations of the price changes from the regression value; buy at the lower band, sell at the upper band (p.102-104).",
+            "X|A long is closed on a close above the upper band and a short on a close below the lower band, reversing (p.102-104; the reversal is our choice, p.reverse).",
         ], "Three choices: (1) a close beyond a band is the signal and the fill (p.fill 1 = next open); (2) the deviation is the sample deviation of the last 60 one-day price changes; (3) at the far band the position is closed and reversed (p.reverse 0 = close only)."),
         d("kfsc_stops", "Support-level and volatility stops", "Ch 8/17 · Risk control", "Long/Short", NotTestable("exit rules only (support levels by eye; 2x/3x range targets need an entry the book does not give)"), &[
             "X|\"A stop-loss must not be closer than 1½ times the current volatility\" (p.120); \"Profit target = entry price + (2 × daily range); Stop-loss = entry price − (3 × daily range)\" (p.248-249)",
