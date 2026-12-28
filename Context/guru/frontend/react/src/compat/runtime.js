@@ -1399,7 +1399,8 @@ function distBox(rs) {
 }
 
 // ---------------------------------------------------------------- shared pieces
-const appLink = r => stratLink(r.v.id, r.tk, r.region); // opens the single-strategy page inside this page
+// Opens the strategy page on exactly what the card shows: the card's period, and no costs (the list is always calculated without them).
+const appLink = r => stratLink(r.v.id, r.tk, r.region, { from: r.w?.from || '', to: r.w?.to || '', ...(pristineMethod(r.v.id, PRISTINE_BOOK) ? {} : { cost: '0', slip_on: '0', roll_on: '0' }) });
 const RTAG = { F: 'IF', E: 'ENTRY', A: 'ADD', X: 'EXIT' };
 const rulesList = v => `<details class="rules"><summary>Rules as written in the book</summary><ul>${(v.rules || []).map(x => { const [t, ...rest] = x.split('|'); return `<li><span class="t">${RTAG[t] || ''}</span>${esc(rest.join('|') || x)}</li>`; }).join('')}</ul></details>`;
 // Card stats (user layout 29 Oct 2026): Net Return (fixed size, not compounded; B&H same period) | Max DD (CAGR) | Win % (closed trades).
@@ -1654,7 +1655,7 @@ const setState = patch => { const st = { ...S, ...patch }; if (!('list_page' in 
 const guruLink = id => href('/guru/' + id, {view:'grid',tk:S.tk,basket:S.basket,from:S.from,to:S.to});
 // KG Phase 3: a quiet "View in Graph" crumb link (#/graph?focus=<node id>, docs/kg/KG_SCHEMA.md; catalogue ids are [a-z0-9_]).
 const graphLink = id => `<a class="crumb-graph" href="#/graph?focus=${encodeURIComponent(id)}">View in Graph</a>`;
-const stratLink = (id, tk, region) => href('/s/' + encodeURIComponent(id), { ...(region ? { region } : S.region === 'all' ? { region: 'in' } : {}), ...(tk && tk !== 'NIFTY 50' && tk !== 'ALL' ? { tk } : {}), from: S.from, to: S.to, cost: S.cost,...(pristineMethod(id,PRISTINE_BOOK)?{slippage:S.slippage}:{slip:S.slip,roll_long:S.roll_long,roll_short:S.roll_short,slip_on:S.slip_on,roll_on:S.roll_on}),rollover:S.rollover,basket:S.basket,run_scope:S.run_scope,report_mode:S.report_mode,membership:S.membership,max_positions:S.max_positions,position_choice:S.position_choice });
+const stratLink = (id, tk, region, shown = {}) => href('/s/' + encodeURIComponent(id), { ...(region ? { region } : S.region === 'all' ? { region: 'in' } : {}), ...(tk && tk !== 'NIFTY 50' && tk !== 'ALL' ? { tk } : {}), from: S.from, to: S.to, cost: S.cost,...(pristineMethod(id,PRISTINE_BOOK)?{slippage:S.slippage}:{slip:S.slip,roll_long:S.roll_long,roll_short:S.roll_short,slip_on:S.slip_on,roll_on:S.roll_on}),rollover:S.rollover,basket:S.basket,run_scope:S.run_scope,report_mode:S.report_mode,membership:S.membership,max_positions:S.max_positions,position_choice:S.position_choice, ...shown });
 
 // ---------------------------------------------------------------- shared bits
 const GUILL = (() => { const paths = [[80, 23, 60, 23], [74, 19, 48, 19], [66, 29, 40, 29]].map(([R_, r, d, turns]) => { let p = ''; for (let k = 0; k <= 2400; k++) { const t = k / 2400 * Math.PI * 2 * turns, x = (R_ - r) * Math.cos(t) + d * Math.cos((R_ - r) / r * t), y = (R_ - r) * Math.sin(t) - d * Math.sin((R_ - r) / r * t); p += `${k ? 'L' : 'M'}${(100 + x * .7).toFixed(2)},${(100 + y * .7).toFixed(2)}`; } return `<path d="${p}"/>`; }); return `<svg viewBox="0 0 200 200">${paths.join('')}</svg>`; })();
