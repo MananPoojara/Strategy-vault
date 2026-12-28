@@ -126,7 +126,7 @@ const CARDS: &[Card] = &[
         notes: concat!(pre!(), "(1) weekly trend = the last full week closed above (below) the week before; (2) entry at Thursday's open; (3) stop at Wednesday's low (high).") },
     Card { id: RATIO, name: "Jenkins natural ratio lines: fade the levels built from the opening impulse", dir: "Long/Short",
         rules: &["E|Divide the first top by the base and multiply repeatedly; buy or sell against these lines with a stop, mostly intraday from the first impulse (pp.53-54, 65)."],
-        notes: concat!(pre!(), "(1) impulse = the first 15 minutes, top = its high, base = its low; (2) sell a line reached from below, buy one reached from above; (3) stop a quarter of the line spacing beyond; (4) target the next line back, else the day's last minute.") },
+        notes: concat!(pre!(), "(1) impulse = the first 15 minutes (p.53 charts lines from the first 2 bars of a 5-minute chart and says to try several impulses), top = its high, base = its low; (2) no re-entry rule is printed: every later touch of a line is traded again once the last position is closed, with no daily limit; (3) stop a quarter of the line spacing beyond; (4) target the next line back, else the day's last minute. As printed: buy or sell against the lines (sell one reached from below, buy one reached from above).") },
 ];
 
 fn more_catalogue() -> Vec<StrategyDef> {
