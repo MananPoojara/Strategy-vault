@@ -68,6 +68,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|Rule 7: \"As soon as two bars on the chart are out of the congestion, I move my stop to one tick ... below the second bar if the breakout is to the upside\" (p.238); [declared] out = closed beyond the ledge boundary, entry bar = bar 1",
               "X|\"Our profit objective is an amount equal to the height of the ledge\" measured from the ledge boundary (34800 - 455 = 34345, p.246)",
               "X|\"If our target objective is not hit on the third day, we place it as a regular market stop order the fourth day ... filled on or about the open\" (p.246): exit at the open of day 4 (entry day = day 1)",
+              "E|[Option prior_leg = 1, off by default] only the order in the direction of the leg before the ledge is an entry (Law of Charts article PDF 6-7: trade the breakout in the direction of the prior trend); the other side is still the protective stop. [Declared] that leg = the swing direction on the bar before the ledge's first bar",
               "X|Not used [account-dependent or not numeric]: the doubled reversing stop (Rules 3 and 9), \"move our stop as quickly as possible to breakeven\" (p.246)"],
             "Trading by the Book Part V, OCR pages 238-246; also German Futures-Trading PDF 249-257. Book: US futures, daily. Default tick = 0.015% of price, the book's S&P ratio (0.05 at 348.00, p.246); tick_pct -1 = 0.01% on an index/ETF or the real stock tick, p.match_pct = a wider match in % of price [labelled options, not from the book]. A different, book-literal ledge from the Law of Charts ledge (jr_ledge, held). Index, ETF and stock runs are a declared application. [Unstated choices, honest count 9 (R4 #400/#408)] (1) the ledge is the longest window of 3-10 bars [declared reading]; (2) the swing convention for the legs [declared]; (3) the tick is 0.015% of price; (4) stop-limit orders give no fill when the open is already beyond the order [declared]; (5) when both sides trade on one bar the side nearer the open fills first; (6) out means closed beyond the ledge boundary [declared]; (7) match_ticks defaults to 2; (8) the doubled reversing stop is not used; (9) the exit is at the open of day 4."),
         def!("jr_sne_l", "Simple count: three higher highs · Long", "Electronic Trading TNT I · ch.27 Trend finding", "Long", TNT1,
@@ -128,12 +129,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|[Declared] only the 1-2-3 origin is used (ledge and trading-range origins are not coded); the 1-2-3 is the jr_123_std_l formation",
               "E|\"Buy on a breakout of the point of the Ross Hook\" (p.13), one tick above it; no fill on a gap over it (p.17-18); \"if we were to get more than three correcting bars, we would have to assume that the trend is at least temporarily over\" (p.23): the order works for three bars after the hook bar",
               "X|\"Place a protective stop one tick below the lower of the last two days, including the day you enter the trade\" (Trading by the Book p.375), working from the bar after entry",
+              "F|[Option cci = 1, off by default] Trading the Ross Hook pp.172-177: take the hook (long) only if its breakout gives a tradable CCI(30) reading: CCI has passed, or is projectable to pass, two of +100 / 0 / -100; beyond +100 the breakout must carry it to +150, then in steps of 25; a recrossed line has to be passed again, two recrossed visible lines reset the count. [Declared] the breakout price stands for the day's typical price; the printed divisor 1.5 x mean deviation is read as 0.015; the book's gap-aware program change (pp.170-171) is not used",
               STD_X],
             "Hook definition: The Law of Charts; stop: Trading by the Book newspaper version. Congestion-precedence and second-time-through rules of Trading the Ross Hook are not applied (that book's version stays held as jr_hook). Daily index/ETF/stock runs are a declared application. [Unstated choices, honest count 6 (R4 #400/#408)] (1) the hook point is the previous high of the first bar that fails to make a new high; (2) only the 1-2-3 origin is used [declared]; (3) the order works for three bars after the hook bar; (4) one tick is the instrument's tick size; (5) the standard exits are [Not from the book]; (6) the hold 3 / 5 / 10, trailing 2 x ATR(5) and first up close variants."),
         def!("jr_hook_std_s", "Ross Hook after a 1-2-3 breakout with standard exits · Short", "Law of Charts · Ross Hook (standard exits)", "Short", LOC,
             &["F|\"after the breakout of a 1-2-3 high, the first instance of the failure of a price bar to make a new low creates a Ross Hook\" (Law of Charts p.7); hook point = the previous low",
               "E|Sell one tick below the hook point for three bars after the hook bar; no fill on a gap through it",
               "X|Stop one tick above the higher of the highs of the entry day and the day before (TBTB p.375, mirror), from the bar after entry",
+              "F|[Option cci = 1, off by default] Trading the Ross Hook pp.172-177: take the hook (short (CCI mirrored)) only if its breakout gives a tradable CCI(30) reading: CCI has passed, or is projectable to pass, two of +100 / 0 / -100; beyond +100 the breakout must carry it to +150, then in steps of 25; a recrossed line has to be passed again, two recrossed visible lines reset the count. [Declared] the breakout price stands for the day's typical price; the printed divisor 1.5 x mean deviation is read as 0.015; the book's gap-aware program change (pp.170-171) is not used",
               STD_X],
             "Mirror of jr_hook_std_l. Cash-index shorts are hypothetical exposure. [Unstated choices, honest count 5 (R4 #400/#408)] (1) the hook definition mirrors the long hook; (2) the order works for three bars after the hook bar; (3) one tick is the instrument's tick size; (4) the standard exits are [Not from the book]; (5) the hold and trailing variants."),
     ]
@@ -181,12 +184,18 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jr_ledge_tbtb" => vec![p("match_ticks", "Matching highs/lows within ticks (book 1-2)", 2.0, 0.0, 3.0, 1.0), p("with_ticks", "Entry ticks beyond the ledge with the current leg (book 1)", 1.0, 1.0, 3.0, 1.0),
             p("against_ticks", "Entry ticks beyond the ledge against the current leg (book at least 3)", 3.0, 1.0, 5.0, 1.0),
             p("match_pct", "[Not from the book] wider match: highs/lows within this % of price instead of match_ticks (0 = off, book)", 0.0, 0.0, 0.5, 0.05),
+            p("prior_leg", "Trade only in the direction of the leg before the ledge (Law of Charts article PDF 6-7); the other side stays the protective stop (option, off by default)", 0.0, 0.0, 1.0, 1.0),
             book_tick(0.015, "1 tick = % of the previous close: 0.015 = the book's S&P 500 futures (0.05 point at 348.00, TBTB p.246: 34800 - 34795); -1 = auto (0.01% on an index/ETF, the real tick on a stock) [declared]")],
         "jr_sne_vol_l" | "jr_sne_vol_s" => vec![p("correction", "Wait for a correction bar before arming the break (0 = break of the third high at once, p.141 primary entry; 1 = hook fallback only)", 0.0, 0.0, 1.0, 1.0), p("avg_bars", "Average volatility bars before entry (book 5)", 5.0, 3.0, 10.0, 1.0), p("trail_pct", "Trail: % of the maximum open profit locked in (book 50)", 50.0, 25.0, 75.0, 5.0), tick()],
         "jr_sne_l" | "jr_sne_s" => vec![p("correction", "Wait for a correction bar (1 = TNT I p.231; 0 = By the Minute 1999 recap) ", 1.0, 0.0, 1.0, 1.0), tick()],
         "jr_bb2_l" | "jr_bb2_s" => vec![p("len", "Average and band length (9 = TNT III; 20 = German Band III)", 9.0, 5.0, 30.0, 1.0), p("sd", "Standard deviations", 2.0, 1.0, 3.0, 0.5),
             p("band_exit", "Exit on a reversal bar at the band (1 = book)", 1.0, 0.0, 1.0, 1.0), tick()],
-        "jr_123_std_l" | "jr_123_std_s" | "jr_hook_std_l" | "jr_hook_std_s" => std(),
+        "jr_123_std_l" | "jr_123_std_s" => std(),
+        "jr_hook_std_l" | "jr_hook_std_s" => {
+            let mut v = std();
+            v.push(p("cci", "CCI(30) hook filter of Trading the Ross Hook pp.172-177: 1 = take a hook only if its breakout price gives a tradable CCI reading (option, off by default)", 0.0, 0.0, 1.0, 1.0));
+            v
+        }
         _ => return None,
     })
 }
@@ -242,7 +251,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             zulu(x, from, to, g("target_ticks"), g("stop_ticks"), &tick, crate::intraday_ep6::on(id, p)) // EP6 (#243, lane K63)
         }
         "jr_ambush" => ambush(x, from, to, g("target_ticks"), g("stop_ticks"), g("days").round().max(1.0) as usize, &tick),
-        "jr_ledge_tbtb" => ledge(x, from, to, g("match_ticks"), g("match_pct"), g("with_ticks"), g("against_ticks"), &tick),
+        "jr_ledge_tbtb" => ledge(x, from, to, g("match_ticks"), g("match_pct"), g("with_ticks"), g("against_ticks"), g("prior_leg") >= 0.5, &tick),
         "jr_sne_l" | "jr_sne_s" => {
             let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
             let lv = sne_levels(x, to, d, g("correction") >= 0.5, &tick);
@@ -262,8 +271,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
             let (f123, hooks) = formations(x, to, d, &tick);
             let atr5 = atr(x.r, 5);
-            let lv = if id.starts_with("jr_123") { f123 } else { hooks };
-            std_trades(x, from, to, d, &lv, id.starts_with("jr_hook"), g("exit").round() as i64, g("hold").round().max(1.0) as usize, &atr5, &tick)
+            let hook = id.starts_with("jr_hook");
+            let mut lv = if hook { hooks } else { f123 };
+            if hook && g("cci") >= 0.5 { cci_filter(x, to, d, &mut lv, &tick); }
+            std_trades(x, from, to, d, &lv, hook, g("exit").round() as i64, g("hold").round().max(1.0) as usize, &atr5, &tick)
         }
     })
 }
@@ -399,7 +410,7 @@ fn legs(x: &Ctx, to: usize) -> Vec<i8> {
 }
 
 /// The ledge ending at bar t: (high, low) of the longest qualifying 3-10 bar window, or None.
-fn ledge_at(x: &Ctx, t: usize, earliest: usize, tol: f64) -> Option<(f64, f64)> {
+fn ledge_at(x: &Ctx, t: usize, earliest: usize, tol: f64) -> Option<(f64, f64, usize)> {
     let (h, l) = (&x.h, &x.l);
     for n in (3..=10usize).rev() {
         if n > t + 1 || t + 1 - n < earliest { continue; }
@@ -408,13 +419,13 @@ fn ledge_at(x: &Ctx, t: usize, earliest: usize, tol: f64) -> Option<(f64, f64)> 
         let lo = (s..=t).map(|i| l[i]).fold(f64::INFINITY, f64::min);
         let pair = |near: &dyn Fn(usize) -> bool| (s..=t).any(|i| near(i) && (i + 2..=t).any(|j| near(j)));
         if pair(&|i| h[i] >= hi - tol) && pair(&|i| l[i] <= lo + tol) {
-            return Some((hi, lo));
+            return Some((hi, lo, s));
         }
     }
     None
 }
 
-fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
+fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, prior_leg: bool, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let lg = legs(x, to);
     // first bar of the leg two legs before the current one, for every bar (Rule 10)
@@ -451,11 +462,24 @@ fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, ti
         let t = k - 1;
         let tk = tick(k);
         let tol = if mp > 0.0 { c[t] * mp / 100.0 } else { mt * tk };
-        let Some((hi, lo)) = ledge_at(x, t, start2[t], tol) else { continue };
+        let Some((hi, lo, first)) = ledge_at(x, t, start2[t], tol) else { continue };
         let (bo, so) = if lg[t] > 0 { (wt, at) } else if lg[t] < 0 { (at, wt) } else { (at, at) };
         let (buy, sell) = (hi + bo * tk, lo - so * tk);
         if o[k] >= buy || o[k] <= sell { continue; } // stop-limit: no fill through a gap, the ledge is gone
-        let (bh, sh) = (h[k] >= buy, l[k] <= sell);
+        let (mut bh, mut sh) = (h[k] >= buy, l[k] <= sell);
+        if prior_leg {
+            // [declared] prior leg = the leg in force on the bar before the ledge's first bar; one entry order only
+            let side = if first >= 1 { lg[first - 1] } else { 0 };
+            let other_first = if side > 0 { sh && !(bh && buy - o[k] <= o[k] - sell) } else { bh && !(sh && o[k] - sell < buy - o[k]) };
+            bh &= side > 0;
+            sh &= side < 0;
+            // the protective side traded before the entry: only the close proves a later stop (entry_bar_exit)
+            if (bh || sh) && other_first {
+                let p = mk(if bh { 1.0 } else { -1.0 });
+                if let Some((px, why)) = entry_bar_exit(x, k, &p) { out.push(trade(&p, k, px, k, why)); } else { pos = Some((p, hi, lo)); }
+                continue;
+            }
+        }
         let height = hi - lo;
         let mk = |d: f64| if d > 0.0 { Pos { dir: 1.0, e: k, px: buy, stop: sell, tgt: hi + height, kind: "stop" } } else { Pos { dir: -1.0, e: k, px: sell, stop: buy, tgt: lo - height, kind: "stop" } };
         let p = match (bh, sh) {
@@ -691,6 +715,61 @@ pub fn formations(x: &Ctx, to: usize, d: f64, tick: &dyn Fn(usize) -> f64) -> (V
     (f, hk)
 }
 
+// Trading the Ross Hook pp.172-177, rules 1 and 3-6, in the mirrored scale (CCI * d). Visible lines -100, 0, +100;
+// invisible 150, 175, ... CCI(30) on typical prices; the printed divisor "1.5 x mean deviation" is read as 0.015.
+fn cci_next(line: f64) -> f64 {
+    if line < 0.0 { 0.0 } else if line < 100.0 { 100.0 } else if line < 150.0 { 150.0 } else { line + 25.0 }
+}
+fn cci_floor(v: f64) -> Option<f64> {
+    if v >= 150.0 { Some(150.0 + 25.0 * ((v - 150.0) / 25.0).floor()) } else if v >= 100.0 { Some(100.0) } else if v >= 0.0 { Some(0.0) } else if v >= -100.0 { Some(-100.0) } else { None }
+}
+/// Highest line passed since the last reset, after a close moving from `prev` to `cur`.
+fn cci_top(mut top: Option<f64>, prev: f64, cur: f64) -> Option<f64> {
+    if let Some(t) = top {
+        // rule 4: a recrossed invisible line has to be crossed again; rule 6: two recrossed visible lines reset
+        let t2 = if t > 100.0 && cur < t { cci_floor(cur).map_or(100.0, |f| f.max(100.0)) } else { t };
+        top = if cur < t.min(100.0) - 100.0 { None } else { Some(t2) };
+    }
+    if let Some(f) = cci_floor(cur) {
+        if prev < f { top = Some(top.map_or(f, |t| t.max(f))); }
+    }
+    top
+}
+/// The reading the hook breakout has to reach. Nothing passed: two visible lines must be projectable (rule 1).
+fn cci_need(top: Option<f64>, cur: f64) -> f64 {
+    match top {
+        Some(t) => cci_next(t),
+        None if cur < -100.0 => 0.0,
+        None if cur < 0.0 => 100.0,
+        None => cci_next(cci_floor(cur).unwrap_or(0.0).max(100.0)),
+    }
+}
+/// Drop the hook orders whose breakout would not give a tradable CCI reading ("projectable": the breakout price
+/// stands for today's typical price).
+fn cci_filter(x: &Ctx, to: usize, d: f64, lv: &mut [Option<Armed>], tick: &dyn Fn(usize) -> f64) {
+    const N: usize = 30;
+    let tp: Vec<f64> = (0..=to).map(|i| (x.h[i] + x.l[i] + x.c[i]) / 3.0).collect();
+    let cci = |w: &[f64]| crate::books::joe_ross_math::cci_from_typical_prices(w, 0.015).map(|v| v * d);
+    let (mut top, mut prev): (Option<f64>, Option<f64>) = (None, None);
+    for k in 1..=to {
+        if lv[k].is_some() {
+            let ok = k >= N && prev.is_some_and(|cur| {
+                let e = lv[k].map_or(f64::NAN, |a| d * a.level + d * tick(k));
+                let mut w = tp[k + 1 - N..k].to_vec();
+                w.push(e);
+                cci(&w).is_some_and(|v| v >= cci_need(top, cur))
+            });
+            if !ok { lv[k] = None; }
+        }
+        if k + 1 >= N {
+            if let Some(cur) = cci(&tp[k + 1 - N..=k]) {
+                top = cci_top(top, prev.unwrap_or(cur), cur);
+                prev = Some(cur);
+            }
+        }
+    }
+}
+
 /// Entries from a flat book at the working level + 1 tick (no fill through a gap; a 1-2-3 order is cancelled by a
 /// bar reaching point 1), with the book's initial stop and the user's standard exits.
 #[allow(clippy::too_many_arguments)]
@@ -755,6 +834,20 @@ mod tests {
             assert!(reviewed(d.id) && d.status == Status::Live && d.book.starts_with("jr_") && d.claim.is_none(), "{}", d.id);
             assert!(params(d.id).is_some() && family_of(d.id).is_some(), "{}", d.id);
         }
+    }
+    #[test]
+    fn cci_tradable_readings_follow_the_book() {
+        // rules 3-6, pp.174-175
+        let top = cci_top(cci_top(None, -120.0, -50.0), -50.0, 20.0); // passed -100 and 0
+        assert_eq!((top, cci_need(top, 20.0)), (Some(0.0), 100.0));
+        let top = cci_top(top, 20.0, 180.0); // at +175: next line +200
+        assert_eq!(cci_need(top, 180.0), 200.0);
+        let top = cci_top(top, 180.0, 160.0); // rule 4: recrossed +175, cross it again
+        assert_eq!(cci_need(top, 160.0), 175.0);
+        let top = cci_top(top, 160.0, 50.0); // one visible line recrossed
+        assert_eq!(cci_need(top, 50.0), 150.0);
+        assert_eq!(cci_top(top, 50.0, -10.0), None); // rule 6
+        assert_eq!(cci_need(None, -10.0), 100.0);
     }
     #[test]
     fn zulu_gap_down_buys_one_tick_above_the_low_and_hits_the_target() {
