@@ -21,6 +21,8 @@ pub struct Market { pub sym: &'static str, pub name: &'static str, pub tick: f64
 /// Contract multipliers (#293 (3)): exchange contract specifications (reference data, not market data). Norgate quotes
 /// currencies in US$ per unit (yen per 100 yen), metals/energy in the exchange's quote unit, T-bonds in points of par.
 pub const MARKETS: &[Market] = &[
+    Market { sym: "&VX", name: "CBOE Volatility Index", tick: 0.05, usd: &[("2004-03-26", 1000.)],
+        source: "CFE VIX futures: US$1,000 per index point. Cboe circular IC07-03 (rescale of 26 March 2007): prices divided by 10 and the multiplier raised from US$100 to US$1,000, contract value unchanged; Norgate quotes the whole series in index points" },
     Market { sym: "&6J", name: "Japanese Yen", tick: 0.0001, usd: &[("1972-05-16", 125_000.)],
         source: "CME Japanese yen futures: 12,500,000 yen per contract; Norgate quotes US$ per 100 yen, so 1.00 = US$125,000 (0.0001 = US$12.50, the tick of the book era)" },
     Market { sym: "&6A", name: "Australian Dollar", tick: 0.0001, usd: &[("1987-01-13", 100_000.)],
@@ -621,7 +623,7 @@ const EVENING_OPEN_IDS: &[&str] = &[
     "jmtwc_bullish_kicker", "jmtwc_bearish_kicker",
     "lwmdc_open_up_oc", "acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66",
     "acbff_six_q66_v2", "tscom_aztec", "bfmm_esl", "adbld_es_daily", "brymc_es_breakout",
-    "fot08_3bar", "lonr8_nr8", "tdexo_exit_one", "bfmm_nql", "jmtwc_hanging_man",
+    "fot08_3bar", "lonr8_nr8", "tdexo_exit_one", "tdexo_camouflage", "tdexo_range_projection_fade", "tdexo_fib_range", "bfmm_nql", "jmtwc_hanging_man",
     "jmtwc_hammer", "jmtwc_inverted_hammer", "jmtwc_shooting_star", "jmtwc_morning_star", "jmtwc_evening_star",
     "jmtwc_gravestone_doji", "jmtwc_dragonfly_doji", "jmtwc_bullish_engulfing", "jmtwc_bearish_engulfing", "jmtwc_bullish_harami",
     "jmtwc_bearish_harami", "jmtwc_bullish_spinning_top", "jmtwc_bearish_spinning_top", "jmtwc_bullish_abandoned_baby", "jmtwc_bearish_abandoned_baby",
@@ -905,6 +907,8 @@ const CARDS_F1B: &[(&str, &str, &str)] = &[
     ("nfgu_pathfinder", "&6S", NFGU), ("nfgu_pathfinder", "&6B", NFGU), ("nfgu_pathfinder", "&6J", NFGU),
     ("stad5_chbopb", "&ZB", STAD5), ("stad5_fib382", "&GC", STAD5),
     ("lwdg2_money_supply_bonds", "&ZB", LWDG2_WT),
+    ("kftsm_keyrev_day", "&SP", "Perry Kaufman, The New Commodity Trading Systems and Methods (1987), p.295-297: the key reversal one-day trade; Table 13-15 lists S&P 500 futures among the markets studied; run on the Norgate S&P 500 continuous contract (&SP, back-adjusted daily bars; R4 #293 (1))."),
+    ("lwdg2_vco_test2", "&SP", "Larry Williams, The Definitive Guide to Futures Trading Vol. II, p.238-239: volume, close and next open on S&P 500 futures, open to close; run on the Norgate S&P 500 continuous contract (&SP, back-adjusted daily bars; R4 #293 (1)) with NYSE total volume."),
     ("lwlts_tdm8_bonds", "&ZB", LWTDM),
     ("lwlts_tdm18_bonds", "&ZB", LWTDM),
     ("lwlts_tdm19_bonds", "&ZB", LWTDM),
@@ -1304,7 +1308,10 @@ const DAVEY_SOY: &str = "Kevin J. Davey, 'Improving both ends of a system', Acti
 const CARDS_ATM10S: &[(&str, &str, &str)] = &[("atm10_sma30_soy", "&ZS", DAVEY_SOY)];
 const CARDS_JAEG: &[(&str, &str, &str)] = &[("jaeg_ed_ma20", "&GE", "Jaeger, All About Hedge Funds (2003), ch.16 pdf pp.253-257: the 1-day versus 20-day moving-average system on 90-day Eurodollar futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's Bloomberg series).")];
 const CARDS_JBEFT: &[(&str, &str, &str)] = &[("jbeft_gold_kd", "&GC", "Jake Bernstein, Strategies for the Electronic Futures Trader (2000), Figure 4-1 p.62 (October gold key date): run on the Norgate continuous gold contract (R4 #293, #340, #423).")];
-fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_K4MO).chain(CARDS_FADX).chain(CARDS_JAEG).chain(CARDS_JBEFT).chain(CARDS_ATM10S).chain(CARDS_F3).chain(CARDS_JBCOT).chain(CARDS_SVTVC).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_K3G).chain(CARDS_K3BG).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_FGCOM).chain(CARDS_K5A).chain(CARDS_K1VS).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()).chain(CARDS_K4IT).chain(CARDS_ILMER).chain(CARDS_K4PW).chain(CARDS_K4RG).chain(CARDS_K4CR) }
+/// Lane K6 (R4 #1049): McMillan on Options; the gasoline / heating oil spread (second leg in LEG2) and the two VIX futures rules.
+const MCMOP_F: &str = "McMillan on Options (2nd ed., 2004): the heating-oil spread (pdf p.412-419) and the VIX futures rules (pdf p.304), run on Norgate continuous futures.";
+const CARDS_K6MCM: &[(&str, &str, &str)] = &[("mcmop_hug_hog", "&RB", MCMOP_F), ("mcmop_vx_season", "&VX", MCMOP_F), ("mcmop_vx_level", "&VX", MCMOP_F)];
+fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_K6MCM).chain(CARDS_K4MO).chain(CARDS_FADX).chain(CARDS_JAEG).chain(CARDS_JBEFT).chain(CARDS_ATM10S).chain(CARDS_F3).chain(CARDS_JBCOT).chain(CARDS_SVTVC).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_K3G).chain(CARDS_K3BG).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_FGCOM).chain(CARDS_K5A).chain(CARDS_K1VS).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()).chain(CARDS_K4IT).chain(CARDS_ILMER).chain(CARDS_K4PW).chain(CARDS_K4RG).chain(CARDS_K4CR) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
 /// The continuous contracts a futures card runs on (one for most cards; every tested market for CARDS_F1B).
 pub fn card_markets(id: &str) -> Vec<&'static str> { cards().filter(|c| c.0 == id).map(|c| c.1).collect() }
@@ -1498,7 +1505,7 @@ const CARDS_F1D: &[(&str, &str, &str)] = &[
 const CARDS_P1: &[(&str, &str, &str)] = &[("vvbats_spread", "&ES", "Benjamin Van Vliet, Building Automated Trading Systems (Academic Press 2007) ch.46 p.290-301 (Spreader_Example: spread = -1 x ES + 2 x NQ, z of the last 30 spread prices, |z| > 2 entry, target z = 0, stop 4 ES ticks): run on the Norgate E-mini S&P 500 continuous contract with the Norgate E-mini Nasdaq-100 contract as the second leg, joined by exact date, daily closes instead of bid/ask quotes (R4 #293 (1), #297), lane P1.")];
 /// (traded contract, second leg): the second leg's back-adjusted and unadjusted closes are attached to the traded contract's
 /// context as `<sym>.Close` / `<sym>.RAW.Close` (extra series: exact date, NaN where it has no bar).
-pub const LEG2: &[(&str, &str)] = &[("&ZF", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC"), ("&ZW", "&ZC"), ("&SI", "&GC"), ("&6C", "&CL"), ("&6A", "&GC"), ("&6J", "&DX"), ("&CL", "&DX"), ("&ZB", "&GE"), ("&ZB", "&HG")];
+pub const LEG2: &[(&str, &str)] = &[("&ZF", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&RB", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC"), ("&ZW", "&ZC"), ("&SI", "&GC"), ("&6C", "&CL"), ("&6A", "&GC"), ("&6J", "&DX"), ("&CL", "&DX"), ("&ZB", "&GE"), ("&ZB", "&HG")];
 pub fn leg2_series(data: &BTreeMap<String, Vec<Row>>, extra: &mut BTreeMap<(String, String), BTreeMap<String, f64>>) {
     for (a, b) in LEG2 {
         let (Some(ma), Some(mb)) = (MARKETS.iter().find(|m| m.sym == *a), MARKETS.iter().find(|m| m.sym == *b)) else { continue };
@@ -1906,7 +1913,8 @@ const CARDS_K5BT: &[(&str, &str, &str)] = &[("bmtgr_break20_10", "&6B", BMTGR), 
 const TLPRO: &str = "Trade Like a Pro (Wiley) pdf 113-115, 153, 155, 182-183: the 50-day moving average crossing as the entry and exit of the underlying leg, on the Norgate continuous E-mini S&P 500, gold and euro FX of the examples (crude oil is not run, see the card note) (lane K5, 16 Dec 2026)";
 const CARDS_K5TL: &[(&str, &str, &str)] = &[("tlpro_ma50", "&ES", TLPRO), ("tlpro_ma50", "&GC", TLPRO), ("tlpro_ma50", "&6E", TLPRO)];
 const TDEXO: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.291-294, 345: TD Exit One on the Norgate continuous E-mini S&P 500, the held series standing in for the full-size S&P future of Figure 9.3 (lane K5, 16 Dec 2026)";
-const CARDS_K5TD: &[(&str, &str, &str)] = &[("tdexo_exit_one", "&ES", TDEXO)];
+const TDEXO_DAY: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.288-311: day-trade indicators applied to the underlying (S&P 500 futures figures), on the Norgate continuous E-mini S&P 500 standing in for the full-size S&P future (lane K6, 28 Dec 2026)";
+const CARDS_K5TD: &[(&str, &str, &str)] = &[("tdexo_exit_one", "&ES", TDEXO), ("tdexo_camouflage", "&ES", TDEXO_DAY), ("tdexo_range_projection_fade", "&ES", TDEXO_DAY), ("tdexo_fib_range", "&ES", TDEXO_DAY)];
 const FXMIR: &str = "The Forex Miracle (Kaplan) System 2, pdf pp.46-49 and examples pp.50-60: daily Heiken Ashi bars with a 14-day EMA, run on the Norgate continuous euro FX, British pound and Australian dollar futures standing in for EUR/USD, GBP/USD and AUD/USD of the examples (pip = 0.0001 of the futures price). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 const CARDS_K5FX: &[(&str, &str, &str)] = &[("fxmir_ha_ema14", "&6E", FXMIR), ("fxmir_ha_ema14", "&6B", FXMIR), ("fxmir_ha_ema14", "&6A", FXMIR)];
 const UPTAG: &str = "The Ultimate Price Action Trading Guide (Matov) Ch.4 pin bar, pdf pp.31-32: daily bars, run on the Norgate continuous Canadian dollar, euro FX, British pound and Australian dollar futures (the book chart is USDCAD daily). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
