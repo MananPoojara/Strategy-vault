@@ -7,7 +7,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jcmtt";
-pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion", "jcmtt_rtm", "jcmtt_pivots"];
+pub const REVIEWED: &[&str] = &["jcmtt_squeeze", "jcmtt_holp", "jcmtt_propulsion", "jcmtt_rtm", "jcmtt_pivots", "jcmtt_gaps"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const SQUEEZE_NOTE: &str = "[Declared readings, not from the book] TradeStation defaults as the book says (p.248): Bollinger Bands = 20-bar simple average +/- 2 population standard deviations of the close; Keltner Channels = 20-bar simple average of the close +/- 1.5 x the 20-bar simple average of the true range (first bar: high - low); 'Bollinger Bands inside the Keltner Channels' = upper band below the upper channel and lower band above the lower channel (a black dot); the signal = the first bar that is not inside after at least one inside bar (the first gray dot; one black dot is enough, p.253). Momentum index = close - close 12 bars ago (TradeStation Momentum, 12 periods, p.251). Daily bars: the signal is known at the close, the market order fills at the next open; long if momentum > 0, short if < 0, none at exactly 0 (the 'below zero yet ascending' exception, p.250, contradicts the zero-line rule of p.248/252 and is the option asc = 1). Exit at the next open after the first lower momentum high (long: momentum below the previous bar's; short: above, p.253-254). Protective stop: the book's per-market points/dollars (p.250) do not carry across instruments; its own fallback 'place the 14-period average true range (ATR) on your chart, double the current value, and use that as your stop' (p.249) is the default: entry -/+ 2 x ATR(14, simple) at the signal bar, resting from the bar after entry, filled at the level or at a gapped open; stop_atr = 0 = no stop. Stops are not trailed (p.251). One position at a time; flat at the window start. [Unstated choices, honest count 9 (R4 #400/#408)] (1) Bollinger Bands use the population standard deviation; (2) Keltner Channels use the simple average of the true range; (3) 'inside' = upper band below the upper channel and lower band above the lower channel; (4) the signal bar is the first bar not inside after at least one inside bar (one black dot is enough); (5) momentum = close minus the close 12 bars ago; (6) fill at the next open, no trade at zero momentum; (7) exit at the open after the first lower momentum high; (8) the stop = 2 x simple ATR(14) at the signal bar; (9) one position at a time, flat at the window start.";
@@ -15,6 +15,8 @@ const HOLP_NOTE: &str = "[Declared readings, not from the book] 'Making new 20-d
 const PROP_NOTE: &str = "[Declared readings, not from the book] EMA = TradeStation XAverage (factor 2/(n+1), seeded with the first close). Long set-up on the close: 8-EMA above the 21-EMA and the close above the 8-EMA; the next day a buy limit at that 8-EMA ('pull-back to the 8-period EMA', p.373; 'trailing bid', p.377) fills when the low reaches it, at the level or at a lower open. Initial stop = the lower of the 21-EMA (set-up close) and entry x (1 - 4%) ('the 21-period EMA or 4 percent of the stock price, whichever is greater', p.373); target = entry x (1 + 8%) on stocks; on indices and ETFs the book's stock-index values are the default (lead decision 194: 'instead of an 8 percent target, I just use a 1 percent target and a 0.5 percent stop to start', p.374), i.e. stop = the lower of the 21-EMA and entry x (1 - 0.5%), target entry x (1 + 1%); once a close is 4% above the entry (the watermark, p.373/377) the stop becomes the 21-EMA of each close, never lowered. Stop and target rest from the bar after entry, the stop fills at the level or a gapped open, the target at the level or a gapped open; if both are reachable in one bar the stop is taken. Shorts mirror. The book gives no index watermark: the 4% watermark is kept on every instrument, so with the 1% index target the 21-EMA trail never starts before the target on indices and ETFs. p.stop_pct / p.target_pct set other values (0 = the book's value for the instrument). One position at a time; flat at the window start. [Unstated choices, honest count 8 (R4 #400/#408)] (1) the EMA is TradeStation XAverage, seeded with the first close; (2) set-up on the close: 8-EMA above the 21-EMA and the close above the 8-EMA; (3) the entry is a buy limit at the 8-EMA the next day; (4) the initial stop is the lower of the 21-EMA and 4% although the book says whichever is greater; (5) the index/ETF 1% target and 0.5% stop are taken as the default values; (6) the 4% watermark is kept on every instrument; (7) stop and target rest from the bar after entry; (8) the stop is taken if both are reachable in one bar.";
 
 const RTM_NOTE: &str = "[Declared readings, not from the book] The book prints (p.236-240): a mean set to 13 (an EMA, p.235) with bands 1.5 x ATR(14) around it; only trade in the direction the bands slope; buy the pull-back to the mean and take 1 ATR (\"or even slightly less\"); the trade is off once a squeeze has fired, until its histogram loses momentum. Squeeze as on the Squeeze card (20/2/1.5, momentum 12). The order is a resting limit at the previous day's 13-EMA after a close beyond it; a position already open keeps its target and stop when a squeeze fires. Choices (3): (1) the slope is the 13-EMA against its value 5 bars earlier; (2) the stop is at the outer band (p.237), 2 x ATR from entry (p.238) is the option; (3) ATR, stop and target are fixed at entry. The stop can fill on the entry bar, the target from the next bar. Not applied: the scratch exit and the half-size doubling at the lower band (p.237-238). One position at a time; flat at the window start. No printed result.";
+
+const GAP_NOTE: &str = "[Declared readings, not from the book] Book (p.169-183) on SPY 1-minute bars: the gap is the 9:30 open less the last one-minute close of the day before; 1 ES point = 10 SPY cents, so the minimum is 10 cents and the stop changes at 40 cents (a change of unit). Choices (2): (1) the book grades gaps by premarket volume of single stocks and stands aside when it is high; that volume is not held, so every gap is traded as a low-volume gap; (2) a gap of exactly 40 cents takes the 1:1 stop. Inside one minute the stop is taken before the target. Options, off by default: half off at 50% of the gap fill (p.171-172, 183); no trade on Mondays, third Fridays and the first trading day of a month (p.172; the Friday is taken by date, a holiday expiry is not moved). Unverified, no printed result.";
 
 const PIVOT_NOTE: &str = "[Declared readings, not from the book] Book (p.184-195), SPY 1-minute bars with the printed stock settings: limit orders 5 cents in front of a level; the levels are the daily, weekly and monthly floor pivots and the daily midpoints; after price goes through a level and a quarter of the way to the next, bid (or offer) the first retracement to it; always fade the first move to the central daily pivot (p.188); half off in front of the next level, stop then just beyond the entry level, the rest in front of the level after; levels at most 10 cents apart count as one; stop 20 cents under $10 plus 10 cents per further $10 (the book's $75 example says 80 cents, its own steps give 90); gap play first, else from 9:45; fade the daily R3 and S3; no new trade from 15:30; out 15:58; done after two losers in a row. Choices (4): (1) the ES 5-minute volume condition (25,000 contracts) is not applied: every day is handled as a trending day; (2) points are turned into SPY cents (1 ES point = 10 cents: the playable gap; 40 YM points = 40 cents); (3) the first move to the pivot is counted from 9:30, so one that happens before 9:45 is over; (4) the 40-point midpoint test is made for each pair of daily levels. Levels come from the regular session's high, low and close. Worst case inside a minute (stop before target, no target on the entry minute). The choppy-day version needs YM/ES minutes. No printed result.";
 
@@ -59,9 +61,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             PIVOT_NOTE),
         StrategyDef { status: NeedsData("the rule is complete (at 15:52 fade the move since 15:30 if at least 1 ES or 10 YM points, stop 2 or 20 points, out at 16:13), but it needs ES or YM one-minute bars to 16:13, which are not held; SPY and the cash index end at 16:00"),
             ..nt("jcmtt_352", "The 3:52 play: fade the move since 15:30", "Mastering the Trade · p.332-347", BOOK, "", &[]) },
-        nt("jcmtt_gaps", "Opening gap fade to the gap fill", "Mastering the Trade · Ch.7 The Opening Gap", BOOK,
-           "intraday futures play: gaps measured in YM/ES points (10 YM / 1 ES minimum, stops of 1.5:1 or 1:1 in points) and graded by pre-market volume, which the vault does not hold",
-           &["E|\"With a gap down, when the regular cash market opens at 9:30 a.m. eastern, I buy the YM or ES at the market\" (p.172)", "X|\"My target is the gap fill itself\" (p.172)"]),
+        live("jcmtt_gaps", "Opening gap fade: against a gap of 10 SPY cents or more at the open, out at the prior close", "Mastering the Trade · Ch.7 (p.169-183)",
+            &["E|\"A gap must be at least 10 YM points or 1 ES point\"; \"when the regular cash market opens at 9:30 a.m. eastern, I buy the YM or ES at the market. The DIA and SPY can also be used\" (p.173); gap up sells are reversed",
+              "X|\"My target is the gap fill itself\"; \"under 40 YM or 4 ES points, I use a 1½:1 risk/reward ratio\" (stop = 1.5 x gap), over it 1:1; \"I don't trail stops\"; out at the close; one trade a day (p.173)"],
+            GAP_NOTE),
         nt("jcmtt_intraday", "Tick fades, scalper alerts and bricks", "Mastering the Trade · Ch.8, 9, 14, 15, 16", BOOK,
            "intraday futures plays on NYSE TICK readings, tick charts and floor pivots with fixed YM/ES point stops; the vault has no intraday TICK and the levels are chosen by the trader",
            &["E|Pivot fades and breakouts, TICK +1000/-1000 fades (Ch.8-9)"]),
@@ -88,6 +91,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jcmtt_squeeze" => ("jcmtt_squeeze", "Carter, the Squeeze", "BB 20/2 inside KC 20/1.5, momentum 12"),
         "jcmtt_holp" => ("jcmtt_holp", "Carter, HOLP / LOHP", "20-day high/low bar, two-bar trail"),
         "jcmtt_propulsion" => ("jcmtt_propulsion", "Carter, Propulsion play", "8/21 EMA, stop 4% (index 0.5%), target 8% (index 1%)"),
+        "jcmtt_gaps" => ("jcmtt_gaps", "Carter, opening gap fade", "SPY 1-minute, gap of 10 cents or more, target the prior close"),
         "jcmtt_pivots" => ("jcmtt_pivots", "Carter, floor pivots (trending day)", "SPY 1-minute, stock stop and offset, two targets"),
         "jcmtt_rtm" => ("jcmtt_rtm", "Carter, reversion to the mean", "13-EMA, bands 1.5 x ATR(14), target 1 ATR"),
         _ if mine(id) => ("jcarter_nt", "Carter (held)", "-"),
@@ -113,6 +117,9 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("trail", "Trailing stop bars", 2., 1., 5., 1.), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_rtm" => vec![p("slope", "Bars over which the 13-EMA must rise or fall", 5., 1., 20., 1.),
             p("stop2", "1 = stop 2 x ATR(14) from entry (p.238); 0 = at the outer band", 0., 0., 1., 1.),
+            p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
+        "jcmtt_gaps" => vec![p("half", "1 = half off at 50% of the gap fill (p.171-172)", 0., 0., 1., 1.),
+            p("skip", "1 = no trade on Mondays, third Fridays, first day of the month (p.172)", 0., 0., 1., 1.),
             p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_pivots" => vec![p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_propulsion" => vec![p("fast", "Fast EMA", 8., 3., 20., 1.), p("slow", "Slow EMA", 21., 10., 50., 1.),
@@ -307,6 +314,53 @@ fn pivot_day(m: &[crate::intraday::Bar1], daily: &[f64; 7], higher: &[f64], pc: 
     out
 }
 
+/// One day of the gap fade (p.172-173): direction, entry and exit parts, from the minute bars and the prior close.
+fn gap_day(m: &[crate::intraday::Bar1], pc: f64, half: bool, side: f64) -> Option<(f64, f64, Vec<(f64, f64)>, &'static str)> {
+    let first = m.first().filter(|z| z.m == 570)?;
+    let (e, gap) = (first.o, (first.o - pc).abs());
+    let d = if e < pc { 1. } else { -1. };
+    if gap < 0.10 - 1e-9 || !(side == 0. || side == d) { return None; }
+    let st = e - d * gap * if gap < 0.40 - 1e-9 { 1.5 } else { 1. };
+    let mid = (e + pc) / 2.;
+    let mut parts = vec![];
+    for z in m {
+        let (bad, good) = if d > 0. { (z.l, z.h) } else { (z.h, z.l) };
+        let left = if parts.is_empty() { 1. } else { 0.5 };
+        if d * (bad - st) <= 0. { // worst case: the stop before a target
+            parts.push((if d * (z.o - st) <= 0. { z.o } else { st }, left));
+            return Some((d, e, parts, "stop"));
+        }
+        let fill = |t: f64| if d * (z.o - t) >= 0. { Some(z.o) } else if d * (good - t) >= -1e-9 { Some(t) } else { None };
+        if half && parts.is_empty() { if let Some(q) = fill(mid) { parts.push((q, 0.5)); } }
+        if let Some(q) = fill(pc) { parts.push((q, if parts.is_empty() { 1. } else { 0.5 })); return Some((d, e, parts, "target")); }
+    }
+    parts.push((m.last()?.c, if parts.is_empty() { 1. } else { 0.5 }));
+    Some((d, e, parts, "square-off"))
+}
+
+fn gaps(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let mut out = vec![];
+    if x.minutes.is_none() { return out; }
+    let (half, skip, side) = (g("half") == 1., g("skip") == 1., g("side"));
+    for i in from.max(1)..=to {
+        if skip {
+            let (d, prev) = (&x.r[i].date, &x.r[i - 1].date);
+            let weekday = (crate::books::kftsm::days(d) + 3).rem_euclid(7); // 0 = Monday
+            let day_of_month: u32 = d[8..10].parse().unwrap_or(0);
+            if weekday == 0 || (weekday == 4 && (15..=21).contains(&day_of_month)) || d[..7] != prev[..7] { continue; }
+        }
+        let (Some(m), Some(pm)) = (crate::intraday_w2b::day(x, i), crate::intraday_w2b::day(x, i - 1)) else { continue };
+        let Some(c) = pm.last().map(|z| z.c) else { continue };
+        let ms: Vec<crate::intraday::Bar1> = m.iter().copied().collect();
+        let Some((d, e, parts, why)) = gap_day(&ms, c, half, side) else { continue };
+        let px = parts.iter().map(|&(q, w)| q * w).sum();
+        let mut t = crate::intraday::day_trade(d, i, e, i, px, why, "open", false);
+        if parts.len() > 1 { t.exits = parts.iter().map(|&(q, w)| (i, q, w)).collect(); }
+        out.push(t);
+    }
+    out
+}
+
 /// Floor pivots of the last completed week or month before bar `i`, from the daily bars (p.186-187).
 fn higher_pivots(x: &Ctx, i: usize, key: &dyn Fn(&str) -> i64) -> Option<[f64; 7]> {
     let now = key(&x.r[i].date);
@@ -487,6 +541,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "jcmtt_holp" => holp(x, from, to, &g),
         "jcmtt_rtm" => rtm(x, from, to, &g),
         "jcmtt_pivots" => pivots(x, from, to, &g),
+        "jcmtt_gaps" => gaps(x, from, to, &g),
         _ => propulsion(x, from, to, &g),
     })
 }
@@ -520,6 +575,20 @@ mod pivot_tests {
         let t = pivot_day(&[first, bar(571, 100.4, 100.4, 99.0, 99.1)], &lv, &[], 101., 1.);
         assert_eq!((t[0].3, t[0].2.len()), ("stop", 1));
         assert!((t[0].2[0].0 - (t[0].1 - 1.2)).abs() < 1e-9, "stop 20 + 10 x 10 cents: {t:?}");
+    }
+
+    /// Gap down 30 cents: stop 45 cents under the open, target the prior close; half off at the middle as an option.
+    #[test]
+    fn gap_fade_targets_and_stop() {
+        let bar = |m, o, h, l, c| Bar1 { m, o, h, l, c };
+        let day = [bar(570, 100.0, 100.1, 99.9, 100.0), bar(571, 100.0, 100.35, 100.0, 100.3)];
+        let t = gap_day(&day, 100.3, false, 0.).unwrap();
+        assert_eq!((t.0, t.1, t.3), (1., 100.0, "target"));
+        assert_eq!(t.2, vec![(100.3, 1.)]);
+        assert_eq!(gap_day(&day, 100.3, true, 0.).unwrap().2.len(), 2);
+        let s = gap_day(&[bar(570, 100.0, 100.0, 99.5, 99.6)], 100.3, false, 0.).unwrap();
+        assert!(s.3 == "stop" && (s.2[0].0 - 99.55).abs() < 1e-9, "{s:?}");
+        assert!(gap_day(&day, 100.05, false, 0.).is_none() && gap_day(&day[1..], 100.3, false, 0.).is_none());
     }
 
     /// No gap: the first move down to the pivot is bought from 9:45; one that came earlier is over.
