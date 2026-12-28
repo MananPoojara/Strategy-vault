@@ -320,49 +320,4 @@ mod tests {
         is(&t[0], 1.0, 101.51, 100.9, "reversal");
         is(&t[1], -1.0, 100.9, 100.9, "square-off");
     }
-
-    /// Five prior rows (range 2) and two minute days: 7 Jan is flat 99.9-100.1, 8 Jan is `bars`.
-    fn two(bars: &[B]) -> Ctx<'static> {
-        let rows: &'static [Row] = Box::leak((2..9).map(|d| Row { ticker: "SPY".into(), date: format!("2020-01-0{d}"), open: 100.0, high: 101.0, low: 99.0, close: 100.0, volume: None }).collect::<Vec<_>>().into_boxed_slice());
-        let mut x = Ctx::new(rows, rows, &[]);
-        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let dir = std::env::temp_dir().join(format!("brooks-b{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-        std::fs::create_dir_all(&dir).unwrap();
-        let head = "Date,Time,Open,High,Low,Close\n";
-        let mut body = String::from(head);
-        let mut index = String::from("Date,offset,bytes\n");
-        let flat = [(100.0, 100.1, 99.9, 100.0); 5];
-        for (day, v) in [("2020-01-07", &flat[..]), ("2020-01-08", bars)] {
-            let at = body.len();
-            for (k, b) in v.iter().enumerate() { let m = 570 + k; body.push_str(&format!("{day},{:02}:{:02},{},{},{},{}\n", m / 60, m % 60, b.0, b.1, b.2, b.3)); }
-            index.push_str(&format!("{day},{at},{}\n", body.len() - at));
-        }
-        std::fs::write(dir.join("T.m1idx.csv"), index).unwrap();
-        std::fs::write(dir.join("T.m1.csv"), &body).unwrap();
-        x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(), "T").unwrap())));
-        x
-    }
-    fn five(b: B) -> Vec<B> { vec![b; 5] }
-
-    #[test]
-    fn narrow_range_breakout_reverses_once() {
-        // range 99.8-100.2 (0.4 < 30% of 2.0): long at 100.21, reversed at 99.79, stopped at 100.21 with no third entry
-        let mut v = five((100.0, 100.2, 99.8, 100.0));
-        for p in [100.0, 100.3, 99.7, 100.3, 99.7] { v.extend(five((p, p, p, p))); }
-        let t = run("brooks_narrow_or", &two(&v), 6, 6, &Params::from([("or_bars".into(), 1.0), ("adr_days".into(), 5.0)])).unwrap();
-        assert_eq!(t.len(), 2, "{t:?}");
-        is(&t[0], 1.0, 100.3, 99.7, "reversal");
-        is(&t[1], -1.0, 99.7, 100.3, "stop");
-    }
-
-    #[test]
-    fn gap_first_bar_breaks_out_and_reverses_on_the_next_bar() {
-        let mut v = vec![(101.0, 101.0, 101.0, 101.0), (101.0, 101.5, 101.0, 101.5), (101.5, 101.5, 101.5, 101.5), (101.5, 101.5, 101.5, 101.5), (101.5, 101.5, 101.5, 101.5)];
-        v.extend(five((101.5, 101.6, 101.5, 101.6))); // entry 101.51
-        v.extend(five((100.9, 100.9, 100.9, 100.9))); // next bar gaps through the stop 100.99
-        let t = run("brooks_gap_first_bar", &two(&v), 6, 6, &Params::new()).unwrap();
-        assert_eq!(t.len(), 2, "{t:?}");
-        is(&t[0], 1.0, 101.51, 100.9, "reversal");
-        is(&t[1], -1.0, 100.9, 100.9, "square-off");
-    }
 }
