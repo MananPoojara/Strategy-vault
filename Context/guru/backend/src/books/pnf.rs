@@ -158,7 +158,7 @@ fn davis_level(cols: &[Col], n: i64, d: i64) -> Option<i64> {
 
 fn mk(d: i64, legs: Vec<Leg>, i: usize, px: f64, why: &str, open: bool) -> Trade {
     let signal_i = if open { legs[0].i } else { i };
-    Trade { dir: d as f64, legs, exit_i: i, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i, open }
+    Trade { dir: d as f64, legs, exit_i: i, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i, open, exits: vec![] }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
