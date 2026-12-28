@@ -1495,7 +1495,7 @@ const CARDS_F1D: &[(&str, &str, &str)] = &[
 const CARDS_P1: &[(&str, &str, &str)] = &[("vvbats_spread", "&ES", "Benjamin Van Vliet, Building Automated Trading Systems (Academic Press 2007) ch.46 p.290-301 (Spreader_Example: spread = -1 x ES + 2 x NQ, z of the last 30 spread prices, |z| > 2 entry, target z = 0, stop 4 ES ticks): run on the Norgate E-mini S&P 500 continuous contract with the Norgate E-mini Nasdaq-100 contract as the second leg, joined by exact date, daily closes instead of bid/ask quotes (R4 #293 (1), #297), lane P1.")];
 /// (traded contract, second leg): the second leg's back-adjusted and unadjusted closes are attached to the traded contract's
 /// context as `<sym>.Close` / `<sym>.RAW.Close` (extra series: exact date, NaN where it has no bar).
-pub const LEG2: &[(&str, &str)] = &[("&ZF", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC"), ("&ZW", "&ZC"), ("&SI", "&GC"), ("&6C", "&CL"), ("&6A", "&GC"), ("&6J", "&DX"), ("&CL", "&DX"), ("&ZB", "&GE"), ("&ZB", "&HG")];
+pub const LEG2: &[(&str, &str)] = &[("&ZF", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC"), ("&ZW", "&ZC"), ("&SI", "&GC"), ("&6C", "&CL"), ("&6A", "&GC"), ("&6J", "&DX"), ("&CL", "&DX"), ("&ZB", "&GE"), ("&ZB", "&HG"), ("&ZB", "&ZN")];
 pub fn leg2_series(data: &BTreeMap<String, Vec<Row>>, extra: &mut BTreeMap<(String, String), BTreeMap<String, f64>>) {
     for (a, b) in LEG2 {
         let (Some(ma), Some(mb)) = (MARKETS.iter().find(|m| m.sym == *a), MARKETS.iter().find(|m| m.sym == *b)) else { continue };
@@ -1641,6 +1641,7 @@ pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "ctcn_goldfarb", "hfm_chadt
 /// (Q428 method: every existing admission is kept, DUAL). List authors/verify-1127/Q455-K3.tsv.
 const CARDS_Q455: &[(&str, &str, &str)] = &[
     ("kftsm_gustafson", "&SP", "Kaufman p.791, Gustafson price persistency, S&P futures 1988-1995 and 1982-mid 2001; run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21); index/ETF/stock admissions kept (R4 #1004)"),
+    ("kftsm_yield_curve", "&ZB", "Kaufman p.470, the 30-year minus 10-year futures spread; run on the Norgate US T-Bond continuous contract (&ZB) with the 10-year note (&ZN) as second leg (R4 #1004)"),
     ("kftsm_cot_timing", "&ZB", "Kaufman p.492, Ruggiero's timing of T-bonds from the T-bond COT report; run on the Norgate US T-Bond continuous contract (&ZB) only (R4 #1004)"),
     ("agtsic_expiry", "&SP", "Ruggiero Ch.4 p.41: the options-expiry disturbance trade on S&P 500 futures 4/1982-4/1997 (66 trades, net $122,530); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21), closes only, so no pit-open limit; the existing index/ETF/stock admissions are unchanged (R4 #430)."),
     ("ch_65sma3cc", "&SP", "Chande, Beyond Technical Analysis Table 4.2 p.81: 65sma-3cc on S&P 500 futures 9/82-7/95 (101 trades, 24%); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21); next-open fills, so only 1982-04-21..1995-07-31 is published (R4 #330); the existing index/ETF/stock admissions are unchanged (R4 #430)."),

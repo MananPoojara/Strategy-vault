@@ -114,6 +114,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy when the faster trendline turns up and the slower trendline is up. Sell when the faster trendline turns down and the slower trendline is down.\" (pdf p.294)",
             "X|\"Exit the trade when the two trendlines are moving in opposite directions.\" (pdf p.294)",
         ], "Labelled choices: (1) the trendlines are simple moving averages of 3 and 10 days, the example on the same page; (2) up or down = the last change of the average (an unchanged value keeps the direction). Orders at the close."),
+        d("kftsm_yield_curve", "30-year minus 10-year T-bond spread, moving average turn", "Ch 13 · Intermarket trend spreads", "Long/Short", Live, &[
+            "E|\"A 10-day moving average of the spread difference ... shows that the trend of the yield curve is relatively smooth. Buying when the trend turns up and selling when it turns down would have captured the most important moves.\" (pdf p.470)",
+            "F|Spread = 30-year Treasury bond futures minus 10-year Treasury note futures (pdf p.470, Figure 13.18)",
+            "X|The position is reversed when the average turns the other way (pdf p.470)",
+        ], "Read from a chart; no trade results are printed. Runs on the T-bond (&ZB) with the 10-year note (&ZN) as second leg, both filled at the close. Labelled choice: one contract in each leg (the book takes the plain difference of the two prices)."),
         d("kftsm_ndb", "N-day breakout (high/low with close confirmation)", "Ch 5/8 · N-day breakout", "Long/Short", Live, &[
             "E|\"BUY when high is above N-day high and close > prior close; SELL when low is below N-day low and close < prior close\" (TSMNDBsignal, CD Ch05/Ch08; Table 8.2 p.278)",
             "E|CD code: nhigh = highest(high,period)[1], nlow = lowest(low,period)[1]; \"if signal = 1 then buy at close\" (TSM N-Day Breakout / TSM N-Day Breakout 2, period(20))",
@@ -330,6 +335,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_cambridge_hook" => Some(("kftsm_cambridge_hook", "Cambridge Hook", "")),
         "kftsm_two_ma_price" => Some(("kftsm_two_ma_price", "Price above both averages", "")),
         "kftsm_two_trend" => Some(("kftsm_two_trend", "Two trendlines turning", "")),
+        "kftsm_yield_curve" => Some(("kftsm_yield_curve", "30y - 10y T-bond spread trend", "")),
         "kftsm_ndb" => Some(("kftsm_ndb", "N-day breakout with close confirmation", "")),
         "kftsm_bb_ma" => Some(("kftsm_bb_ma", "Moving average with Bollinger bands", "")),
         "kftsm_ma_pct_band" => Some(("kftsm_ma_pct_band", "Moving average with percent bands", "")),
@@ -413,6 +419,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_pivot_reverse" => vec![],
         "kftsm_cot_timing" => vec![p("lb", "COT Index weeks n", 52., 2., 208., 1.), p("ctrig", "Ctrigger", 30., 0., 100., 5.), p("strig", "Strigger", 50., 0., 100., 5.), p("lag", "Commercials lag, weeks", 1., 0., 8., 1.), p("second", "Second rule: 0 = sell (Kaufman), 1 = buy (Ruggiero)", 0., 0., 1., 1.)],
         "kftsm_reversal_day_buy" | "kftsm_monday_fade" => vec![],
+        "kftsm_yield_curve" => vec![p("n", "Moving average of the spread (days)", 10., 2., 100., 1.)],
         "kftsm_runs_trend" => vec![p("trend", "Trend average (days)", 200., 2., 250., 1.)],
         "kftsm_drf_ad" => vec![p("alpha", "Smoothing constant (1 = raw DRF)", 0.3, 0.05, 1., 0.05), p("ob", "Overbought zone", 0.65, 0.5, 0.95, 0.05), p("os", "Oversold zone", 0.4, 0.05, 0.5, 0.05)],
         "kftsm_counter_2ma" => vec![p("slow", "Long-term average", 40., 3., 250., 1.), p("fast", "Short-term average", 5., 2., 100., 1.)],
@@ -1593,6 +1600,46 @@ fn first_hour(x: &Ctx, from: usize, to: usize, len: usize, off: f64) -> Vec<Trad
 }
 // ---- end intraday EP block
 
+/// Two-leg rules (crate::spread); they return no single-instrument trades.
+pub fn is_spread(id: &str) -> bool { id == "kftsm_yield_curve" }
+pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+    is_spread(id).then(|| yield_curve(x, from, to, p.get("n").copied().filter(|v| v.is_finite()).unwrap_or(10.).round().max(2.) as usize))
+}
+/// p.470: long 1 T-bond / short 1 10-year note while the n-day average of the difference rises, the reverse while it falls.
+fn yield_curve(x: &Ctx, from: usize, to: usize, n: usize) -> Result<Vec<crate::options::Pos>, String> {
+    use crate::spread::{self, Leg};
+    let m = crate::futures::ctx_market(x).filter(|m| m.sym == "&ZB").ok_or("not_testable: this spread runs only in the T-bond (Norgate &ZB) context, with the 10-year note (&ZN) as the second leg")?;
+    let zn = crate::futures::MARKETS.iter().find(|m| m.sym == "&ZN").ok_or("needs_data: the ZN contract is not defined")?;
+    let miss = || "needs_data: the 10-year note (&ZN) leg or an unadjusted series is not loaded".to_string();
+    let (a, a_raw) = (&x.c[..], x.series("RAW.Close").ok_or_else(miss)?);
+    let (b, b_raw) = (x.series("&ZN.Close").ok_or_else(miss)?, x.series("&ZN.RAW.Close").ok_or_else(miss)?);
+    let j = spread::joint(&[a, a_raw, b, b_raw]);
+    let mk = |e: usize, xi: usize, dir: f64, open: bool| {
+        let date = &x.r[e].date;
+        let (Some(ua), Some(ub)) = (crate::futures::usd_per_point(m, date), crate::futures::usd_per_point(zn, date)) else { return Err(format!("needs_data: no contract multiplier on {date}")) };
+        let legs = [Leg { qty: 1., px: a, base: a_raw, mult: ua }, Leg { qty: -1., px: b, base: b_raw, mult: ub }];
+        let side = if dir > 0. { "turned up: long 1 T-bond, short 1 10-year note" } else { "turned down: short 1 T-bond, long 1 10-year note" };
+        let end = if open { "still open at the last bar (marked at its close)".to_string() } else { format!("reversed at the {} close", x.r[xi].date) };
+        let reason = format!("{n}-day average of the spread {side} at the {date} close (30y {:.2}, 10y {:.2} unadjusted); {end}", a_raw[e], b_raw[e]);
+        spread::position(&legs, dir, e, xi, reason, open).ok_or_else(|| format!("calculation_unavailable: no positive gross exposure on {date}"))
+    };
+    let (mut out, mut pos, mut last) = (Vec::new(), None::<(usize, f64)>, None);
+    for k in n..j.len() {
+        let i = j[k];
+        if i > to { break; }
+        last = Some(i);
+        // change of the n-day average = (s[k] - s[k-n]) / n; an unchanged average keeps the position
+        let d = (a[i] - b[i]) - (a[j[k - n]] - b[j[k - n]]);
+        if i < from || d.abs() < 1e-9 { continue; }
+        let dir = d.signum();
+        if pos.is_some_and(|p| p.1 == dir) { continue; }
+        if let Some((e, old)) = pos { out.push(mk(e, i, old, false)?); }
+        pos = Some((i, dir));
+    }
+    if let (Some((e, dir)), Some(xi)) = (pos, last) { out.push(mk(e, xi, dir, true)?); }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1976,6 +2023,19 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn yield_curve_reverses_when_the_spread_average_turns() {
+        let zb = [100., 101., 102., 103., 102., 101., 100., 99.];
+        let r: Vec<crate::Row> = zb.iter().enumerate().map(|(i, &v)| crate::Row { ticker: "US T-Bond (Norgate &ZB)".into(), date: format!("2001-01-{:02}", i + 2), open: v, high: v, low: v, close: v, volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("RAW.Close".into(), zb.to_vec());
+        x.extra.insert("&ZN.Close".into(), vec![90.; 8]);
+        x.extra.insert("&ZN.RAW.Close".into(), vec![90.; 8]);
+        let pos = positions("kftsm_yield_curve", &x, 0, 7, &Params::from([("n".to_string(), 2.)])).unwrap().unwrap();
+        // 2-day average: up from bar 2, unchanged on bar 4 (keeps), down from bar 5
+        assert_eq!(pos.iter().map(|p| (p.entry_i, p.exit_i, p.dir, p.open)).collect::<Vec<_>>(), vec![(2, 5, 1., false), (5, 7, -1., true)]);
+        assert!((pos[0].pnl.last().unwrap() - (101. - 102.) * 1000.).abs() < 1e-9);
     }
 }
 
