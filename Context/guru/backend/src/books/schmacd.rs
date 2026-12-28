@@ -47,6 +47,8 @@ fn sr_trades(x: &Ctx, from: usize, to: usize, sig: &[Option<(Sig, f64)>], sup: &
     let (mut out, mut cur, mut stop, mut pend, mut tgt) = (vec![], None::<Trade>, 0.0, None::<(Sig, f64)>, f64::NAN);
     for t in from..=to {
         if let Some((s, level)) = pend {
+            // the opposite break closes the old position at the next open, also while a chased entry waits (p.83)
+            if s.at.is_nan() { if let Some(tr) = cur.take() { out.push(done(tr, t, o[t], "opposite break", t - 1)); } }
             let lim = level * (1.0 + s.dir * chase);
             let beyond = chase > 0.0 && s.dir * (o[t] - lim) > 0.0;
             let px = if s.at.is_finite() {
@@ -58,7 +60,8 @@ fn sr_trades(x: &Ctx, from: usize, to: usize, sig: &[Option<(Sig, f64)>], sup: &
                 let dist = s.dir * (px - s.stop) / px;
                 let w = if risk > 0.0 && dist > 0.0 { (risk / dist).min(1.0) } else { 1.0 };
                 let tr = Trade { dir: s.dir, legs: vec![Leg { i: t, px, w }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: kind, signal_i: to, open: true, exits: vec![] };
-                if dist <= 0.0 { out.push(done(tr, t, px, "open beyond the stop", t)); } else { (cur, stop, tgt) = (Some(tr), s.stop, s.tgt); }
+                if s.dir * (px - s.tgt) >= 0.0 {} // already at or past the target (no target = NaN): no entry
+                else if dist <= 0.0 { out.push(done(tr, t, px, "open beyond the stop", t)); } else { (cur, stop, tgt) = (Some(tr), s.stop, s.tgt); }
             }
         }
         if let Some(d) = cur.as_ref().map(|tr| tr.dir) {
@@ -104,7 +107,7 @@ const NOTE_CG: &str = "[Declared readings; 4 card-specific unstated choices, num
 const NOTE_EG: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) A trend before the gap = the close before it is beyond the close 20 days earlier. (2) The return into the gap must come within 5 days: a stop order at the gap day's far extreme. (3) High volume = above the average of the 20 days before. (4) Swing strength of the trail k = 2. The protective stop also counts on the entry day. Daily bars.";
 
 const NOTE_TR: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Swing strength k = 2; the lines run through the last two swing highs and the last two swing lows. (2) A flat side = the two points within 1 %. (3) Prior trend = the close at the pattern's first point against the close 50 bars earlier. (4) A break is a daily close across the line, entry next open. Daily bars.";
-const NOTE_CUP: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) The cup is looked for in the last 120 bars: B their lowest low, the left rim the highest high before B, the right rim the highest high after it; the prior advance starts at the lowest low of the 120 bars before the left rim. (2) The rims are within 3 % of each other. (3) U not V: at least 20 % of the bars from rim to rim have their low in the bottom third of the cup. (4) Swing strength of the trail k = 2. Long only, daily bars.";
+const NOTE_CUP: &str = "[Declared readings; 5 card-specific unstated choices, numbered one per item] (1) The cup is looked for in the last 120 bars: B their lowest low, the left rim the highest high before B, the right rim the highest high after it. (2) The prior advance starts at the lowest low of the 120 bars before the left rim. (3) The rims are within 3 % of each other. (4) U not V: at least 20 % of the bars from rim to rim have their low in the bottom third of the cup. (5) Swing strength of the trail k = 2. Long only, daily bars.";
 const NOTE_CL: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Average volume = the 20 days before. (2) The end of a run = 8 lower closes in a row (the printed example, p.123), the signal day one of them; short mirrored. (3) Exit: stop beyond the signal day's far extreme, then the general trail (p.87). (4) Swing strength of the trail k = 2. Entry next open.";
 
 /// Signals of the triangle, cup and climax cards, one per close.
