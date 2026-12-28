@@ -34,7 +34,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d(IDS[3], "P&F shakeout: in an uptrend, buy the reversal up after the first double bottom sell under two equal tops", "dopfc", "Long", &[
             "E|Dorsey p.98-100 and Kirkpatrick & Dahlquist p.374-375: price above its bullish support line, two tops at one price, then the first double bottom sell of the trend: buy the 3-box reversal back up",
             "X|stop just below the prior low; otherwise out on a double bottom sell signal",
-            "F|SUBSET: the book's market and relative-strength conditions are not tested"]),
+            "F|SUBSET: the book's market and relative-strength conditions are not tested",
+            "E|Option trend = 0 (Dorsey's Trading Tips p.36): the pattern alone, without the uptrend and first-sell conditions"]),
         d(IDS[4], "P&F broadening top: double top buy, double bottom sell, then buy the next double top", "dopfc", "Long", &[
             "E|Dorsey p.105-106: a top above the last one (buy signal), a lower bottom (sell signal), then another double top buy",
             "X|out on the next double bottom sell (declared reading)"]),
@@ -170,6 +171,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "pnf_davis" => vec![p("pattern", "1 rising bottom, 2 triple, 3 ascending triple, 4 spread triple, 5 triangle", 2., 1., 5., 1.), short],
         "pnf_catapult" => vec![p("half", "Half on the throwback, half on the double top (1 = yes)", 0., 0., 1., 1.), short],
+        "pnf_shakeout" => vec![p("trend", "Require the uptrend and the first sell signal of it (0 = off: the pattern as Dorsey's Trading Tips p.36 prints it)", 1., 0., 1., 1.)],
         "pnf_trendline" => vec![short, p("hold", "Hold until the opposite trend line breaks, not the next simple signal (Dorsey p.110-115; 1 = yes)", 0., 0., 1., 1.)],
         "pnf_signal_reversed" | "pnf_trend_filter" => vec![short],
         "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
@@ -294,6 +296,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let short = g("short", 1.) >= 0.5;
     let (pattern, half, entry) = (g("pattern", 2.).round() as i64, g("half", 0.) >= 0.5, g("entry", 0.).round() as i64);
     let hold = id == "pnf_trendline" && g("hold", 0.) >= 0.5;
+    let trend = id == "pnf_shakeout" && g("trend", 1.) >= 0.5;
     let within = if id == "pnf_pullback" { g("within", 0.) } else { 0. };
     // relative strength against the market as of the latest Tuesday
     let mut rs = Vec::new();
@@ -415,7 +418,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             "pnf_shakeout" => if flat && created && cur.up && n >= 5 {
                 // the column before today's is the shakeout O column; the two X columns before it topped at one price
                 let (oc, a, b, prior) = (cols[n - 2], cols[n - 3], cols[n - 5], cols[n - 4]);
-                if bull && !seed && sells_in_trend == 1 && a.hi == b.hi && oc.lo < prior.lo { buy = Some((1, turn, 1., Some(oc.lo))); }
+                if (!trend || (bull && !seed && sells_in_trend == 1)) && a.hi == b.hi && oc.lo < prior.lo { buy = Some((1, turn, 1., Some(oc.lo))); }
             },
             "pnf_broadening" => if flat && signal && d > 0 && n >= 5 && cols[n - 3].hi > cols[n - 5].hi && cols[n - 2].lo < cols[n - 4].lo {
                 buy = Some((1, fill(cols[n - 3].hi), 1., None));
@@ -551,6 +554,16 @@ mod tests {
         let t = go("pnf_davis", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (55.5, 53.0), (54.0, 52.0), (56.5, 53.2), (55.0, 51.0)]);
         // the last day is also a triple bottom, so the short side opens there
         assert_eq!(t, vec![(1, 5, 56.0, 6, false), (-1, 6, 51.0, 6, true)]);
+    }
+    #[test]
+    fn shakeout_without_the_trend_conditions() {
+        // two tops at 55, a double bottom at 51, then the 3-box reversal up (bought at 54); no drawn uptrend
+        let r: Vec<Row> = [(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (55.5, 53.0), (54.0, 51.0), (54.5, 51.5)].iter().enumerate()
+            .map(|(i, &(h, l))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 3), open: (h + l) / 2.0, high: h, low: l, close: h - 0.1, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let go = |t: f64| run("pnf_shakeout", &x, 0, r.len() - 1, &Params::from([("trend".into(), t)])).unwrap().iter().map(|t| (t.legs[0].i, t.legs[0].px)).collect::<Vec<_>>();
+        assert_eq!(go(1.0), vec![]);
+        assert_eq!(go(0.0), vec![(5, 54.0)]);
     }
     #[test]
     fn trend_line_hold_exits_at_the_line_not_the_signal() {
