@@ -6,6 +6,9 @@ use crate::intraday::day_trade;
 pub const BOOK: &str = "fmnr7";
 const ID: &str = "fmnr7_coil";
 pub const TWO_B: &str = "fmnr7_2b";
+pub const NR72: &str = "fmnr7_nr72";
+
+const NOTE_NR72: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.242): after a second NR7 in a row, buy as price rises above the 5-day congestion range, with the stop below the first NR7 bar. Choices: (1) the short side mirrors the long one; (2) the orders are live on the next bar only; (3) the exit is the trailing stop of the Coiled Spring card (the previous bar's low or high once held a bar). 'Just beyond' is one tick of 0.01 (option `tk`). The triangle around the printed example and its profit targets are not coded. Daily bars of an index, ETF or stock; one position at a time; no costs. No result is compared.";
 
 const NOTE_2B: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.111, 212): price breaks a prior high or low and comes back; enter against the break and ride the pullback to the first natural swing level; fade the first test only; the second test should take more bars than the decline before it. Mirror for bottoms. Choices: (1) a prior high is a bar with a higher high than the N bars on each side (N = 5, parameter), and \"reverses immediately\" means within N bars of the break; (2) entry at the close of the first bar that closes back inside; (3) stop just past the extreme of the break; (4) the first natural swing level is the lowest low (highest high) between the prior extreme and the break. Both a stop and a target inside one bar count as the stop. Options from the book: the oscillator filter (p.212-213: RSI 14 reached 70, or 30 for a bottom, within the last N bars and has turned back) and the 2B finger (pp.257-261: the break bar itself reaches through the 20-bar, 2 standard deviation Bollinger band and its open and close stay inside the old level). Not coded: the trend of the larger frame, volume, candle names, and the first-leg bar count of p.212, which has no stated start. No result is compared.";
 
@@ -27,9 +30,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"fade the first test after a significant pullback but trade in the direction of the extreme on subsequent tests\" (p.111): only the first break of a level counts",
             "X|\"Ride the subsequent pullback to the first natural swing level and then exit\" (p.111)",
         ],
-        notes: NOTE_2B, claim: None }]
+        notes: NOTE_2B, claim: None },
+    StrategyDef { id: NR72, name: "NR7-2: two NR7 bars in a row, stop orders beyond the 5-bar range, stop beyond the first NR7", group: "NR7 breakouts", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|NR7-2, \"the second NR7 in a row\" (pdf pp.238, 362)",
+            "E|\"Buy immediately or as soon as price rises above the 5-day congestion range\" (p.242)",
+            "X|\"Place a stop loss below the first NR7 range\" (p.242); then a trailing stop (p.241)",
+        ],
+        notes: NOTE_NR72, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    if id == NR72 { return Some((NR72, "Farley NR7-2", "second NR7 in a row, range breakout")); }
     if id == TWO_B { return Some((TWO_B, "Farley 2B reversal", "failed break of a swing level")); }
     (id == ID).then_some(("fmnr7", "Farley Coiled Spring", "bilateral NR7 breakout with trailing stop"))
 }
@@ -37,7 +49,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == TWO_B { return Some(vec![
         ParamDef { key: "n", label: "Bars on each side of a prior high or low, and the bars allowed for the close back inside", def: 5., min: 2., max: 20., step: 1. },
         ParamDef { key: "filter", label: "0 = none; 1 = RSI 14 rolled over from 70/30; 2 = 2B finger (shadow through the Bollinger band, body inside)", def: 0., min: 0., max: 2., step: 1. }]); }
-    if id != ID { return None; }
+    if id != ID && id != NR72 { return None; }
     Some(vec![ParamDef { key: "tk", label: "Entry and stop offset beyond the NR7 extremes, price units (one tick, 0.01)", def: 0.01, min: 0., max: 0.1, step: 0.01 }])
 }
 
@@ -112,20 +124,24 @@ fn two_b(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == TWO_B { return (from < to && to < x.r.len()).then(|| two_b(x, from, to, p)); }
-    if id != ID || from >= to || to >= x.r.len() { return None; }
+    if (id != ID && id != NR72) || from >= to || to >= x.r.len() { return None; }
     let tk = p.get("tk").copied().unwrap_or(0.01);
     let rg = |i: usize| x.h[i] - x.l[i];
     let mut out = Vec::new();
-    let mut t = from.max(7);
+    let nr7 = |i: usize| (1..7).all(|k| rg(i) < rg(i - k));
+    let two = id == NR72;
+    let mut t = from.max(if two { 8 } else { 7 });
     while t < to {
         // NR7 bar t: strictly the narrowest of the last 7 bars
-        if !(1..7).all(|k| rg(t) < rg(t - k)) { t += 1; continue; }
-        let (hi, lo) = (x.h[t] + tk, x.l[t] - tk);
+        if !nr7(t) || (two && !nr7(t - 1)) { t += 1; continue; }
+        // order levels, then the protective stops (the coil's are the other order's level; NR7-2's sit beyond the first NR7 bar)
+        let (hi, lo) = if two { (x.h[t - 4..=t].iter().fold(f64::MIN, |a, &b| a.max(b)) + tk, x.l[t - 4..=t].iter().fold(f64::MAX, |a, &b| a.min(b)) - tk) } else { (x.h[t] + tk, x.l[t] - tk) };
+        let (long_stop, short_stop) = if two { (x.l[t - 1] - tk, x.h[t - 1] + tk) } else { (lo, hi) };
         let e = t + 1;
         let (lg, sh) = (x.h[e] >= hi, x.l[e] <= lo);
         let side = if lg && sh { if x.o[e] >= hi { 1. } else if x.o[e] <= lo { -1. } else if crate::intraday_ep6::ts_high_first(x.o[e], hi, lo) { 1. } else { -1. } } else if lg { 1. } else if sh { -1. } else { t += 1; continue };
         let ep = if side > 0. { x.o[e].max(hi) } else { x.o[e].min(lo) };
-        let mut stop = if side > 0. { lo } else { hi };
+        let mut stop = if side > 0. { long_stop } else { short_stop };
         let mut done: Option<(usize, f64)> = None;
         let mut j = e;
         while j <= to {
@@ -162,6 +178,15 @@ mod tests {
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(TWO_B, &x, 0, rows.len() - 1, &Params::from([("n".to_string(), 2.)])).unwrap();
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1, -1., 10, 12, 100.));
+    }
+    /// Invented bars: ranges shrink so bars 6 and 7 are both NR7; bar 8 breaks the 5-bar high 108 and holds above the first NR7 low.
+    #[test]
+    fn a_second_nr7_in_a_row_buys_the_five_bar_breakout() {
+        let hl = [(112., 100.), (111., 101.), (110., 102.), (108., 102.), (108., 103.), (107., 103.), (106., 103.5), (105.5, 103.5), (110., 105.)];
+        let rows: Vec<crate::Row> = hl.iter().enumerate().map(|(i, &(h, l))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: (h + l) / 2., high: h, low: l, close: (h + l) / 2., volume: None }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(NR72, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1, 1., 8, 108.01));
     }
     #[test]
     fn fmnr7_runs() {
