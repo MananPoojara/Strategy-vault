@@ -38,7 +38,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     if FRB.iter().any(|f| f.0 == id) { return Some(("satac_frb", "Currency forward rate bias (Acar)", "Monthly · always in the market")); }
     (id == ID).then_some(("satac_ar1", "Currency AR(1) (Acar)", "Monthly · always in the market"))
 }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { let _ = id; None }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == "satac_fx_frb_jpy").then(|| vec![ParamDef { key: "carry_trade", label: "1 = yen-funded carry trade: only the long-dollar side, held 3 months (Benning p.209)", def: 0., min: 0., max: 1., step: 1. }])
+}
 
 /// Indices of the last bar of each calendar month (a bar whose next bar is in another month; the final bar only if `last`).
 pub(crate) fn month_ends(x: &Ctx, to: usize) -> Vec<usize> {
@@ -46,7 +48,7 @@ pub(crate) fn month_ends(x: &Ctx, to: usize) -> Vec<usize> {
     (0..=to).filter(|&i| i == to || ym(i) != ym(i + 1)).collect()
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let frb = FRB.iter().find(|f| f.0 == id);
     if (id != ID && frb.is_none()) || from > to || to >= x.c.len() { return None; }
     let rates = match frb.map(|f| (x.series(f.2[0]), x.series(f.2[1]))) {
@@ -56,17 +58,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     };
     let me = month_ends(x, to);
     let mut out = vec![];
+    let carry = id == "satac_fx_frb_jpy" && p.get("carry_trade").is_some_and(|v| *v >= 0.5);
+    let mut free = 0; // first month-end index at which the carry trade may be entered again
     // the final bar is a month end only when the next bar (not loaded) is in another month: it is treated as the open mark instead
     let full: Vec<usize> = me.iter().copied().filter(|&i| i < to || x.r.get(to + 1).is_some_and(|n| n.date[..7] != x.r[to].date[..7])).collect();
     for w in 0..full.len() {
         let m = full[w];
-        if m < from { continue; }
+        if m < from || w < free { continue; }
         let v = match &rates {
             Some((usd, other)) => other[m] - usd[m],
             None => match w.checked_sub(1).and_then(|k| full.get(k)) { Some(&p) => x.c[m] - x.c[p], None => continue },
         };
         let d = if v > 0. { 1. } else if v < 0. { -1. } else { continue };
-        match full.get(w + 1) {
+        // long the dollar = short the yen future; taken only while the yen rate is below the dollar rate
+        if carry && d > 0. { continue; }
+        let hold = if carry { 3 } else { 1 };
+        free = w + hold;
+        match full.get(w + hold) {
             Some(&n) if n <= to => out.push(tr(d, m, x.c[m], n, x.c[n], "Next month-end close (reversal point)", "close", false)),
             _ => out.push(tr(d, m, x.c[m], to, x.c[to], "open", "close", true)),
         }
@@ -95,5 +103,8 @@ mod tests {
         y.extra.insert("FX3M_JPY_release".into(), vec![6.0, 6.0, 6.0, 4.0, 4.0, 6.0, 6.0, 6.0]);
         let t = run("satac_fx_frb_jpy", &y, 0, 7, &Params::new()).unwrap();
         assert_eq!(t.iter().map(|t| t.dir).collect::<Vec<_>>(), vec![1., -1., 1.]);
+        // carry option: only the short-yen side (second month end), held three months, so still open at the last bar
+        let t = run("satac_fx_frb_jpy", &y, 0, 7, &Params::from([("carry_trade".to_string(), 1.)])).unwrap();
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.open)).collect::<Vec<_>>(), vec![(-1., 3, true)]);
     }
 }

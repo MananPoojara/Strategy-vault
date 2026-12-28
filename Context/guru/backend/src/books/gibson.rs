@@ -10,13 +10,15 @@ const NOTE: &str = "UNVERIFIED: the book's figures (1970-2000: 72 of 372 months 
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Shen: out of stocks when the earnings yield minus the T-bill yield is in its lowest tenth", group: "Gibson · Shen earnings-yield spread", dir: "Long", status: Status::Live,
-        needs_volume: false, needs_vix: false, needs_series: &["SHIL_EPS4Q", "BOU_TB3M"], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
+        needs_volume: false, needs_vix: false, needs_series: &["SHIL_EPS4Q", "BOU_TB3M", "DGS10"], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
             "E|\"sells stocks when the spread between the S&P 500 earnings/price ratio and the yield on the three-month Treasury bill falls below the 10th percentile value for the spread\" (PDF p.100): long at a month-end close when the spread is not that low",
             "X|The same sentence: to cash at a month-end close when the spread is below its 10th percentile",
         ] }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((BOOK, "Shen earnings-yield spread", "valuation level")) }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { (id == ID).then(Vec::new) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == ID).then(|| vec![ParamDef { key: "ten_year", label: "Yield compared with earnings/price: 0 = 3-month T-bill (book), 1 = 10-year Treasury", def: 0., min: 0., max: 1., step: 1. }])
+}
 
 /// Position after each bar: decided on month-end bars only, held in between.
 fn targets(spread: &[f64], month_end: &[bool], warmup: usize) -> Vec<i8> {
@@ -33,9 +35,9 @@ fn targets(spread: &[f64], month_end: &[bool], warmup: usize) -> Vec<i8> {
     }).collect()
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
-    let (Some(eps), Some(bill)) = (x.series("SHIL_EPS4Q"), x.series("BOU_TB3M")) else { return Some(vec![]) };
+    let (Some(eps), Some(bill)) = (x.series("SHIL_EPS4Q"), x.series(if p.get("ten_year").is_some_and(|v| *v >= 0.5) { "DGS10" } else { "BOU_TB3M" })) else { return Some(vec![]) };
     let spread: Vec<f64> = (0..x.c.len()).map(|i| 100.0 * eps[i] / x.c[i] - bill[i]).collect();
     let month_end: Vec<bool> = (0..x.r.len()).map(|i| x.r.get(i + 1).is_some_and(|n| n.date[..7] != x.r[i].date[..7])).collect();
     let tgt = targets(&spread, &month_end, WARMUP);

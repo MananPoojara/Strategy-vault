@@ -151,6 +151,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("level", "VIX level", 45., 30., 60., 1.), p("hold", "Holding period (weeks)", 35., 5., 52., 1.),
             p("basis", "0 = weekly high above level (book's examples), 1 = weekly close", 0., 0., 1., 1.),
             p("src", "Volatility index: 0 = server VIX, 1 = VXO_OHLC (book's OEX VIX)", 0., 0., 1., 1.),
+            p("daily_days", "0 = weekly signal (this book); above 0 = daily spike, held this many trading days (Benning p.451 says 30)", 0., 0., 60., 1.),
         ]),
         "phbt_accel_daily" | "phbt_accel_weekly" | "phbt_accel_monthly" => Some(vec![
             p("len", "Band average length (bars)", 20., 10., 40., 1.), p("factor", "Band width factor", 2., 1., 4., 0.5),
@@ -373,8 +374,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "phbt_vix45_weekly" => {
             let field = if g("basis") >= 0.5 { "Close" } else { "High" };
             let Some(v) = x.series(&vol_name(field)) else { return Some(out) };
-            let (level, hold) = (g("level"), u("hold").max(1));
-            let ends = period_ends(x, 1);
+            let (level, days) = (g("level"), g("daily_days") as usize);
+            let hold = if days > 0 { days } else { u("hold").max(1) };
+            let ends = if days > 0 { (0..x.r.len()).collect() } else { period_ends(x, 1) };
             let mut cur: Option<(Trade, usize)> = None; // trade, entry week number in `ends`
             let mut start = 0; // first daily bar of the current week
             for (w, &e) in ends.iter().enumerate() {
@@ -384,7 +386,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if let Some((_, k)) = cur.as_ref() {
                     if w - k == hold {
                         let (t, _) = cur.take().unwrap();
-                        out.push(close_t(t, e, x.c[e], e, "35 weeks after the buy"));
+                        out.push(close_t(t, e, x.c[e], e, "holding period over"));
                     }
                 }
                 let wk = if field == "High" { v[s..=e].iter().copied().filter(|z| z.is_finite()).fold(f64::NAN, f64::max) } else { v[e] };
