@@ -11,7 +11,7 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     basis: "J.D. Markman, Swing Trading ch.1 pdf pp.63-65; independent check authors/conv-1123/k6-held/mkswt_ref.py.",
 };
 
-const NOTE: &str = "[4 card-specific unstated choices, R4 #1094] The book prints (pdf pp.63-65): 'a cup with handle is a rally to a new high, a decline of 20 percent to 50 percent over 8 to 12 weeks, a rally falling just short of making a new high, a second decline of 8 percent to 20 percent over one to four weeks, followed by a breakout to fresh new highs on strong volume'; 'most cup with handle patterns are completed over 9 to 16 weeks'; 'To swing-trade, place a buy stop order a fraction above the rim of the cup. ... Place a sell stop approximately 5 percent below the breakout'; the technical target 'is derived by adding the height of the cup portion of the pattern to the eventual breakout from the handle portion'. The book prints no result for the pattern. Unstated: (1) the first top is the highest high of its preceding 252 trading days ('a new high'); (2) how the points are located, using only the printed durations (week = 5 days): the first top is the highest high of the 80 bars (16 weeks) before the breakout bar ahead of the rim, the rim is the highest high of the last 20 bars (4 weeks) and nothing between the cup low and the breakout bar is above it, the cup low is the lowest low between the two tops, 40-60 bars after the first, and the handle low the lowest low after the rim, 5-20 bars after it; (3) 'falling just short' = the rim is below the first top and at most 5 percent under it; (4) 'a fraction above' = 0.1 percent. Engine conventions: a gap over the buy stop fills at the open, the 5 percent stop and the target (fill plus the cup height) are measured from the fill, a bar touching both exits at the stop, one position at a time, each rim once. 'Strong volume' is not used: it is unknown when a buy stop fills. Option close = 1 (default off): exit at the close when it is back below the rim, 'If the stock closes below this level (now support) for any reason, the pattern becomes invalid' (pdf p.65). 9 to 16 weeks is what 'most' patterns take, so the 80-bar limit is the span setting.";
+const NOTE: &str = "[4 card-specific unstated choices, R4 #1094] The book prints (pdf pp.63-65): 'a cup with handle is a rally to a new high, a decline of 20 percent to 50 percent over 8 to 12 weeks, a rally falling just short of making a new high, a second decline of 8 percent to 20 percent over one to four weeks, followed by a breakout to fresh new highs on strong volume'; 'most cup with handle patterns are completed over 9 to 16 weeks'; 'To swing-trade, place a buy stop order a fraction above the rim of the cup. ... Place a sell stop approximately 5 percent below the breakout'; the technical target 'is derived by adding the height of the cup portion of the pattern to the eventual breakout from the handle portion'. The book prints no result for the pattern. Unstated: (1) the first top is the highest high of its preceding 252 trading days ('a new high'); (2) how the points are located, using only the printed durations (week = 5 days): the first top is the highest high of the 80 bars (16 weeks) before the breakout bar ahead of the rim, the rim is the highest high of the last 20 bars (4 weeks) and nothing between the cup low and the breakout bar is above it, the cup low is the lowest low between the two tops, 40-60 bars after the first, and the handle low the lowest low after the rim, 5-20 bars after it; (3) 'falling just short' = the rim is below the first top and at most 5 percent under it; (4) 'a fraction above' = 0.1 percent. Engine conventions: a gap over the buy stop fills at the open, the 5 percent stop and the target (fill plus the cup height) are measured from the fill, a bar touching both exits at the stop, one position at a time, each rim once. 'Strong volume' is not used: it is unknown when a buy stop fills. Option close = 1 (default off): exit at the close when it is back below the rim, 'If the stock closes below this level (now support) for any reason, the pattern becomes invalid' (pdf p.65). 9 to 16 weeks is what 'most' patterns take, so the 80-bar limit is the span setting. Option target_pct (default off): sell that percent above the entry instead of at the cup height; O'Neil's selling rules are a 7-8 percent loss stop and 20-25 percent profit (stop 7.5, target_pct 20; R4 #1105).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Cup with handle: buy stop above the rim, 5 percent stop, cup-height target", group: "Markman · Swing Trading", session: 0,
@@ -28,6 +28,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(vec![p("high", "New-high lookback for the first top, days (reading)", 252., 60., 504., 21.), p("short", "Rim at most this percent under the first top (reading)", 5., 1., 20., 1.),
         p("offset", "Buy stop above the rim, percent (a fraction: reading)", 0.1, 0., 2., 0.05), p("stop", "Stop below the entry, percent (printed about 5)", 5., 1., 20., 0.5), p("span", "Longest pattern from the first top, bars (the book says most take 9-16 weeks)", 80., 45., 200., 5.),
+        p("target_pct", "Sell this percent above the entry instead of at the cup height (0 = the cup-height target; O'Neil sell rules: 20, with stop 7.5; R4 #1105)", 0., 0., 50., 5.),
         p("close", "Also exit on a close back below the rim (1 = yes)", 0., 0., 1., 1.)])
 }
 
@@ -36,7 +37,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if from >= to || to >= x.r.len() { return Some(Vec::new()); }
     let g = |k: &str, d: f64| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or(d);
     let span = g("span", 80.).round().max(45.) as usize;
-    let close_exit = g("close", 0.) >= 0.5;
+    let (close_exit, tp) = (g("close", 0.) >= 0.5, g("target_pct", 0.) / 100.);
     let (hl, short, off, stp) = (g("high", 252.).round().max(20.) as usize, g("short", 5.) / 100., g("offset", 0.1) / 100., g("stop", 5.) / 100.);
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let ok = |t: usize| [o[t], h[t], l[t], c[t]].iter().all(|v| v.is_finite());
@@ -64,7 +65,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     && (i2 + 1..t).all(|i| h[i] <= h3) && (0.08..=0.20).contains(&hand) && (5..=20).contains(&(i4 - i3)) {
                     let ep = o[t].max(trig);
                     used = Some(i3);
-                    pos = Some((t, ep, ep * (1. - stp), ep + (h1 - l2), i3));
+                    pos = Some((t, ep, ep * (1. - stp), if tp > 0. { ep * (1. + tp) } else { ep + (h1 - l2) }, i3));
                 }
             }
         }
@@ -72,7 +73,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let exit = if o[t] <= st && t > e { Some((o[t], "stop (gap at the open)")) }
                 else if l[t] <= st { Some((st, "5 percent stop")) }
                 else if o[t] >= tg && t > e { Some((o[t], "target (gap at the open)")) }
-                else if h[t] >= tg { Some((tg, "cup-height target")) }
+                else if h[t] >= tg { Some((tg, if tp > 0. { "percent target" } else { "cup-height target" })) }
                 else if close_exit && c[t] < h[sg] { Some((c[t], "close back below the rim")) } else { None };
             if let Some((px, why)) = exit {
                 out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: t, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: sg, open: false, exits: vec![] });
@@ -154,5 +155,14 @@ mod tests {
         let mut s = String::new();
         for tr in &t { s += &format!("{}\t{}\t{}\t{}\t{:.6}\t{:.6}\t{}\n", tr.dir, r[tr.legs[0].i].date, r[tr.exit_i].date, tr.reason, tr.legs[0].px, tr.exit_px, tr.open); }
         std::fs::write(out, s).unwrap();
+    }
+    #[test]
+    fn the_percent_target_option_sells_that_far_above_the_entry() {
+        let mut v = cup();
+        v.push((98.5, 95.));
+        v.push((120., 99.)); // high 120 >= 98.098 x 1.2 = 117.72; the cup-height target 124.098 is not reached
+        let t = run_p(&v, &BTreeMap::from([("target_pct".to_string(), 20.), ("stop".to_string(), 7.5)]));
+        assert_eq!((t.len(), t[0].reason.as_str()), (1, "percent target"));
+        assert!((t[0].exit_px - t[0].legs[0].px * 1.2).abs() < 1e-9);
     }
 }
