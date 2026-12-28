@@ -359,7 +359,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "atm03_pullback_fut" => vec![p("drop", "Close-to-close drop %", 4., 1., 10., 0.5), p("target", "Profit % (on the close)", 5., 1., 15., 0.5), p("stop", "Stop-loss %", 5., 1., 15., 0.5)],
         "atm03_tpe" | "atm03_tpe_ls" => vec![p("ma", "Trend SMA", 100., 25., 200., 25.), p("atr_n", "ATR length", 10., 5., 30., 1.), p("atr_k", "ATR multiple", 4., 1., 8., 0.5), p("target", "Profit % (on the close)", 5., 1., 15., 0.5)],
         "atm03_gap_closer" => vec![p("atr_n", "ATR length", 20., 5., 50., 1.), p("w", "Position weight (fraction of equity)", 0.09, 0.01, 1., 0.01)],
-        "atm03_ch100_20" => vec![p("entry", "Entry channel (days)", 100., 20., 250., 5.), p("exit", "Exit channel (days)", 20., 5., 100., 5.)],
+        "atm03_ch100_20" => vec![p("entry", "Entry channel (days; Kirkpatrick p.308 shows 200 with a 20-day exit)", 100., 20., 250., 5.), p("exit", "Exit channel (days)", 20., 5., 100., 5.)],
         "atm03_triple2" | "atm03_triple5" => vec![p("stop", "Stop-loss % from basis", if id == "atm03_triple2" { 2. } else { 5. }, 1., 10., 0.5), p("target", "Profit target % from basis", 5., 1., 15., 0.5), tick()],
         "atm03_blood" => vec![p("rsi_n", "RSI length", 30., 5., 50., 1.), p("rsi_lvl", "RSI below", 40., 20., 50., 1.), p("count", "Consecutive closes vs 4 bars earlier", 9., 5., 13., 1.), p("profit", "Exit open profit %", 13., 5., 30., 1.)],
         "atm03_mfi" => vec![p("n", "MFI length", 14., 5., 30., 1.), p("lo", "Oversold level", 25., 10., 40., 1.), p("hi", "Overbought level", 75., 60., 90., 1.), p("w", "Leg weight (fraction of equity)", 0.05, 0.01, 1., 0.01)],

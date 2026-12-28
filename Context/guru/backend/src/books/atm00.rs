@@ -301,7 +301,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("low_basis", "New 60-day low by: 0 low, 1 close", 0., 0., 1., 1.)].into_iter().chain({ let mut v = vec![]; crate::intraday_ep6::add_param(id, &mut v); v }).collect(), // EP6 (#243, lane K63)
         "atm00_fourplay" => vec![p("ma", "Moving average days", 50., 10., 200., 5.), p("add_pct", "First add-on %", 1., 0.25, 5., 0.25)],
         "atm00_bear_claw" => vec![p("ma", "Trend MA days", 200., 50., 300., 10.), p("pdi_n", "DMI+ days", 14., 5., 30., 1.), p("mdi_n", "DMI- days", 8., 3., 30., 1.)],
-        "atm00_ma_9_18" => vec![p("fast", "Short MA days", 9., 2., 50., 1.), p("slow", "Long MA days", 18., 5., 200., 1.)],
+        "atm00_ma_9_18" => vec![p("fast", "Short MA days", 9., 2., 50., 1.), p("slow", "Long MA days (Kirkpatrick p.291-292 shows 20 and 60)", 18., 5., 200., 1.)],
         "atm00_pullback1" => vec![p("ma", "Trend MA days", 50., 10., 200., 5.), p("stop_n", "Stop: lowest low of days", 2., 1., 10., 1.)],
         "atm00_moore_season" => vec![p("window", "Window: 1 = 10/17-12/29, 2 = 10/26-1/19, 3 = 12/14-2/08, 4 = 10/27-1/05", 1., 1., 4., 1.)],
         _ => return None,
