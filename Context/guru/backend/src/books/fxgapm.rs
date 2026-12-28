@@ -66,6 +66,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let mut ex: [Option<(usize, f64, &'static str)>; 2] = [None, None];
                 let mut be_on = false; // lot 2's breakeven stop is live from the minute after the retrace
                 let mut retr_pending = false;
+                let (mut retr_day, mut be_late) = (usize::MAX, 0); // R4 #1087: minute of a breakeven stop filled on the day it was armed
                 'w: for (k, day) in wkd.iter().enumerate() {
                     let d = a + k;
                     let mins = day.as_ref().unwrap();
@@ -77,6 +78,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         // in one minute needs a range of about 1.65 percent: the stop is then counted first, the declared convention)
                         if ex[1].is_none() && be_on && (if dir > 0.0 { b.l <= ep } else { b.h >= ep }) {
                             ex[1] = Some((d, if dir > 0.0 { b.o.min(ep) } else { b.o.max(ep) }, "breakeven stop"));
+                            if d == retr_day { be_late = b.m; }
                         }
                         let stop_hit = if dir > 0.0 { b.l <= st } else { b.h >= st };
                         let sp = if dir > 0.0 { b.o.min(st) } else { b.o.max(st) };
@@ -87,6 +89,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         if ex[0].is_none() && (if dir > 0.0 { b.h >= pc } else { b.l <= pc }) {
                             ex[0] = Some((d, if dir > 0.0 { b.o.max(pc) } else { b.o.min(pc) }, "previous week's close"));
                             retr_pending = true;
+                            retr_day = d;
                         }
                         if ex[0].is_some() && ex[1].is_some() { break 'w; }
                         if k == wkd.len() - 1 && j == mins.len() - 1 {
@@ -99,6 +102,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     pieces.sort_by_key(|z| z.0);
                     let fin = if l2.0 >= l1.0 { l2 } else { l1 };
                     out.push(Trade { dir, legs: vec![Leg { i: a, px: ep, w: 1. }], exit_i: fin.0, exit_px: 0.5 * l1.1 + 0.5 * l2.1, reason: fin.2.into(), entry_kind: "open", signal_i: if fin.2 == "end of the week" { fin.0 } else { a - 1 }, open: false, exits: pieces });
+                    crate::intraday::note_fill(&x.r[a].ticker, out.last().unwrap(), (0, be_late, false));
                 }
             }
         }

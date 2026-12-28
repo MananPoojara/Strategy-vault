@@ -194,7 +194,8 @@ fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64
         let t = tick(d);
         let (entry, stop) = if dir > 0.0 { (Level { up: true, px: fh + t }, Level { up: false, px: fl }) } else { (Level { up: false, px: fl - t }, Level { up: true, px: fh }) };
         let Touch::Hit { bar: kf, px, .. } = first_touch(&b, k0, &[entry]) else { j += 1; continue };
-        let tr = |xi: usize, xp: f64, why: &str, open: bool| mtrade(dir, j, px, xi, xp, why, open);
+        // R4 #1087: the entry stop starts after the first hour; the exits work from the day's start (0)
+        let tr = |xi: usize, xp: f64, why: &str, open: bool| { let t = mtrade(dir, j, px, xi, xp, why, open); crate::intraday::note_fill(&x.r[j].ticker, &t, (b[kf].m, 0, false)); t };
         if touched(&b[kf], stop) {
             out.push(tr(j, stop.px, "protective stop (same minute as the fill: fill taken first)", false));
         } else if let Touch::Hit { px: xp, .. } = first_touch(&b, kf + 1, &[stop]) {
