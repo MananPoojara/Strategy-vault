@@ -15,6 +15,8 @@ pub const BOOK: &str = "kdta";
 mod patterns;
 #[path = "kdta/charts.rs"]
 mod charts;
+#[path = "kdta/gap.rs"]
+mod gap;
 #[path = "kdta/reversals.rs"]
 mod reversals;
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
@@ -198,6 +200,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kdta_crabel_stretch", "Crabel stretch opening-range breakout", "Ch 17 · Opening range breakout (p.406)", "Long/Short", Live, false, &[],
             &["F|\"Crabel found that the use of ORBs worked well with NR4, NR7, inside days, and hook days.\"", "E|[Choice] after such a day, stop orders one stretch above and below the open (stretch = 10-day average distance from the open to the nearer extreme)", "X|[Choice] close of the entry day", "A|[Choice] (1) hook day = open beyond the previous extreme, close back against it, narrower range; (2) no trade when both stops would fill; (3) exit at the close. NR7 days are also NR4 days. One position at a time."],
             "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_gap_3bar", "Opening gap: break of the first three 5-minute bars", "Ch 17 · Opening gap (p.383-384)", "Long/Short", Live, false, &[],
+            &["F|\"watch the first three five-minute bars (a three-bar range)\" after an open outside the previous day's range (p.383-384).",
+              "E|Stop orders at the high and the low of the first 15 minutes; the first one reached decides the day, one trade. A break in the gap direction is held (\"the trend will continue\"); a break toward the gap fill targets the previous day's close (p.384). [Choice] no fill-side trade when the range already reached that close.",
+              "X|[Choice] stop (the book says \"a tight stop\") at the other side of the range; [Choice] exit at the session close; [Choice] no minimum gap: any open outside the previous session's range.",
+              "A|The book's remark that the range must be obvious and \"not a continued run in the gap direction\" is not mechanised. Previous day's high, low and close are taken from its session minutes."],
+            "Day trade on real 1-minute bars (SPY, SPX, NIFTY 50, NIFTYBANK); a day without minutes makes no trade. No costs."),
         d("kdta_starc", "STARC band breakout", "Ch 14 · Bands (p.305-306)", "Long/Short", Live, false, &[],
             &["F|\"This system uses the ATR over five periods added to and subtracted from a five-period SMA of prices.\" (p.305)",
               "E|[Choice] buy at the close when it is above the upper band; sell short at the close when it is below the lower band",
@@ -285,6 +293,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_hook" => ("kdta_short_term", "K&D short-term patterns", "Hook reversal"),
         "kdta_crabel_stretch" => ("kdta_short_term", "K&D short-term patterns", "Crabel stretch"),
         "kdta_starc" => ("kdta_bands", "K&D bands", "STARC breakout"),
+        "kdta_gap_3bar" => ("kdta_short_term", "K&D short-term patterns", "Opening gap"),
         "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" => ("kdta_breadth", "K&D breadth systems", mkt),
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
         _ if id.starts_with("kdta_") => ("kdta_other", "K&D cited rules (not testable)", ""),
@@ -299,7 +308,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kdta_crabel_inside" | "kdta_crabel_4day" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" => vec![],
         "kdta_double" | "kdta_rectangle" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005)],
         "kdta_hns" | "kdta_wedge" => vec![],
-        "kdta_three_crows" | "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_hook" | "kdta_crabel_stretch" => vec![],
+        "kdta_three_crows" | "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_hook" | "kdta_crabel_stretch" | "kdta_gap_3bar" => vec![],
         "kdta_starc" => vec![p("k", "Band width in 5-day average true ranges", 1.0, 0.5, 3.0, 0.25)],
         "kdta_crabel_nr" => vec![p("nr", "Narrow range over N days (4 or 7)", 4.0, 4.0, 7.0, 3.0)],
         "kdta_vix_ema" => vec![p("ema", "VIX EMA length", 10.0, 3.0, 30.0, 1.0)],
@@ -526,6 +535,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "kdta_double" | "kdta_rectangle" => charts::trades(base, x, from, to, g("tol")),
         "kdta_hns" | "kdta_wedge" => charts::trades(base, x, from, to, 0.0),
         "kdta_three_crows" | "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_hook" | "kdta_crabel_stretch" => reversals::trades(base, x, from, to),
+        "kdta_gap_3bar" => gap::trades(x, from, to),
         "kdta_two_bar" => {
             // lane D3 (PASS 3): stop entries one tick beyond the signal bar, exit stop at the completed day's low (high), same-side stops only
             let off = g("tick").max(0.0) * x.market_tick();
