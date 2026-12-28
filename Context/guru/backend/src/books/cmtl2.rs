@@ -23,17 +23,64 @@ const MORE: &[(&str, &str, bool, &[&str], &str, &[&str])] = &[
         "[3 unstated] usual depth = average of the negative readings of the last 100 days; recoil = the first day the 2-day EMA rises; only the long side is printed. Force Index = (close - previous close) x volume.",
         &["E|\"Whenever the 2-day EMA of Force Index spikes down to five times or more its usual depth and then recoils from that low, expect prices to rally\" (pdf p.937)",
           "X|a short-term trader sells when the 2-day EMA turns positive (pdf p.937)"]),
+    ("cmtl2_above50", "Stocks above their 50-day average, 25% / 75% turns (Elder, CMT Level II)", false, &[ABOVE50],
+        "[Adaptation, 2 unstated] The share is counted from the vault's S&P 500 stocks (every ever-member with a price file, to 11 Sep 2020), not the whole US market. Unstated: the exit (the opposite signal) and acting short on the upper turn.",
+        &["E|buy when the share of stocks above their 50-day average falls below 25% and rises back above it (pdf p.979-980)",
+          "X|reverse to short when it rises above 75% and falls back below it (pdf p.979-980)"]),
 ];
 
-/// R4 #1005: rules whose printed breadth universe is not held (NYSE and NASDAQ highs/lows only, no AMEX; no share-above-average series).
+/// R4 #1005: rules whose printed breadth universe is not held (NYSE and NASDAQ highs/lows only, no AMEX).
 const NO_DATA: &[(&str, &str, &str, &[&str])] = &[
     ("cmtl2_nhnl_week", "Weekly New High - New Low spike below -4,000 (Elder, CMT Level II)",
         "weekly new highs and new lows for NYSE, AMEX and NASDAQ together: AMEX is not held, and -4,000 cannot be run on a smaller universe",
         &["E|\"When it drops below minus 4,000 and then rallies above that level, it delivers major buy signals\" (pdf p.975-976); no exit is printed"]),
-    ("cmtl2_above50", "Stocks above their 50-day average, 75% / 25% (Elder, CMT Level II)",
-        "the daily share of NYSE, AMEX and NASDAQ stocks above their 50-day average",
-        &["E|the indicator goes \"above 75% or below 25% and then moves away from that level\": the intermediate trend has reached a likely turn (pdf p.979-980)"]),
 ];
+
+pub const ABOVE50: &str = "SP500_PCT_ABOVE50";
+
+/// Percent of the basket's stocks closing above their own n-day average, on days with at least `min` stocks counted.
+fn share_above(stocks: impl Iterator<Item = Vec<(String, f64)>>, n: usize, min: u32) -> std::collections::BTreeMap<String, f64> {
+    let mut count = std::collections::BTreeMap::<String, (u32, u32)>::new();
+    for rows in stocks {
+        let mut sum = 0.;
+        for (i, (date, c)) in rows.iter().enumerate() {
+            sum += c;
+            if i >= n { sum -= rows[i - n].1; }
+            if i + 1 < n { continue; }
+            let e = count.entry(date.clone()).or_insert((0, 0));
+            e.0 += (*c > sum / n as f64) as u32;
+            e.1 += 1;
+        }
+    }
+    count.into_iter().filter(|(_, v)| v.1 >= min).map(|(d, v)| (d, 100. * v.0 as f64 / v.1 as f64)).collect()
+}
+
+pub fn above50_series(cat: &crate::baskets::Catalogue) -> Option<std::collections::BTreeMap<String, f64>> {
+    let members = cat.members("us_sp500_past");
+    let stocks = members.iter().filter_map(|m| match cat.ranking_rows(&m.key) {
+        Ok(r) => Some(r.iter().map(|r| (r.date.clone(), r.close)).collect()),
+        Err(e) => { eprintln!("warning: {ABOVE50}: {} left out: {e}", m.key); None }
+    });
+    Some(share_above(stocks, 50, 100)).filter(|s| !s.is_empty())
+}
+
+fn above50(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let Some((past, v)) = super::history(x, &[ABOVE50]) else { return vec![] };
+    let v = &v[0];
+    let mut out: Vec<Trade> = vec![];
+    let mut cur: Option<(f64, usize)> = None;
+    let close = |d: f64, e: usize, i: usize, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: x.c[e], w: 1.0 }], exit_i: i, exit_px: x.c[i], reason: if open { "open" } else { "opposite turn" }.into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
+    for i in from..=to {
+        let k = past + i;
+        if k == 0 { continue; }
+        let side = if v[k - 1] < 25. && v[k] >= 25. { 1. } else if v[k - 1] > 75. && v[k] <= 75. { -1. } else { continue };
+        if cur.is_some_and(|(d, _)| d == side) { continue; }
+        if let Some((d, e)) = cur.take() { out.push(close(d, e, i, false)); }
+        if i < to { cur = Some((side, i)); }
+    }
+    if let Some((d, e)) = cur { out.push(close(d, e, to, true)); }
+    out
+}
 
 fn long_trades(c: &[f64], from: usize, to: usize, why: &str, enter: impl Fn(usize) -> bool, leave: impl Fn(usize, usize) -> bool) -> Vec<Trade> {
     let t = |e: usize, x: usize, reason: &str, open: bool| Trade { dir: 1.0, legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: x, exit_px: c[x], reason: reason.into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
@@ -91,7 +138,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy when the 5-day ROC (rate-of-change) is below the 252-day ROC for two consecutive days.\" (p.333)",
             "X|\"Exit the long when the 5-day ROC is above the 252-day ROC for two consecutive days.\""],
         notes: NOTE, claim: None }];
-    all.extend(MORE.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "CMT · Level II", session: 0, dir: "Long", status: Status::Live, needs_volume: m.2, needs_vix: false, needs_series: m.3, book: BOOK, rules: m.5, notes: m.4, claim: None }));
+    all.extend(MORE.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "CMT · Level II", session: 0, dir: if m.0 == "cmtl2_above50" { "Long/Short" } else { "Long" }, status: Status::Live, needs_volume: m.2, needs_vix: false, needs_series: m.3, book: BOOK, rules: m.5, notes: m.4, claim: None }));
     all.extend(NO_DATA.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "CMT · Level II", session: 0, dir: "Long/Short", status: Status::NeedsData(m.2), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: m.3, notes: "", claim: None }));
     all
 }
@@ -109,6 +156,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "cmtl2_stoch85" => return Some(stoch85(&x.c, from, to)),
         "cmtl2_breadth_thrust" => return breadth_thrust(x, from, to),
         "cmtl2_force_spike" => return Some(force_spike(x, from, to)),
+        "cmtl2_above50" => return Some(above50(x, from, to)),
         ID => {}
         _ => return None,
     }
@@ -147,6 +195,12 @@ mod tests {
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(t.iter().all(|q| q.dir > 0.0));
         for w in t.windows(2) { assert!(w[1].legs[0].i > w[0].exit_i); }
+    }
+    #[test]
+    fn share_above_counts_stocks_over_their_average() {
+        let stock = |c: [f64; 3]| (0..3).map(|i| (format!("2000-01-0{}", i + 1), c[i])).collect::<Vec<_>>();
+        let s = share_above([stock([1., 2., 3.]), stock([3., 2., 1.])].into_iter(), 2, 2);
+        assert_eq!(s.values().copied().collect::<Vec<_>>(), vec![50., 50.]);
     }
     #[test]
     fn a_thrust_is_held_eighty_days() {
