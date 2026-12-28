@@ -24,6 +24,14 @@ const ASC: &str = "kmtldpp_ascending_base";
 
 const NOTE_ASC: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed (pdf pp.313-314): an ascending base is 9 to 18 weeks long with three sharp pullbacks, each pullback ending just above the low of the previous one; buy the breakout. Stop 7 to 8 percent (p.25), 8 used. Read on weekly bars, the breakout being the first daily close above the highest high of the completed weeks of the formation. Choices: (1) a pullback = a run of weeks closing below the week before, and there are exactly three; (2) no least depth is asked for 'sharp' (option `sharp`); (3) no fill is printed, so the close signal is bought at the next open (option fill = 1: at the close, not tradable); (4) the exit above the stop is the authors' Seven-Week Rule as on the card kmtldpp_sevenweek. No volume test (the passage states none). Long only, one position per stock.";
 
+const PULL: &str = "kmtldpp_50day_pullback";
+const TIGHT4: &str = "kmtldpp_handle_tight";
+const WEEK6: &str = "kmtldpp_sixth_week";
+
+const NOTE_PULL: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed: in an uptrend the stock that touches its 50-day average can be bought there (pdf p.203), best after volume has dried up (p.338). Used: the day's low reaches the average and the close holds it, bought at the next open. Choices: (1) a touch = low at or under the average, close at or over it, no tolerance; (2) uptrend = every low of the 35 sessions before was above the average, so this is the first pullback in seven weeks; (3) no fill is printed (option fill = 1: at the close, not tradable); (4) the exit. Options: dry = 1 asks volume 35 percent under the 50-day average; lift = 1 also buys a new 20-day high on above-average volume within 15 sessions of a touch. The exit above the stop is the card kmtldpp_base_breakout's (8 percent stop, guide-average violation). Long only, no costs.";
+const NOTE_TIGHT4: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed: closes tight for four weeks in a row, more volume in the up weeks than in the down weeks, support at the 10-week average, bought right in the handle (pdf p.295). Used: judged at the week's last close, bought at the next open; each of the four weeks closes above the 50-day average. Choices: (1) tight = highest and lowest of the four weekly closes within 1.5 percent (option `tight`); (2) the handle's prior base = close within 15 percent of the 52-week high (option `near`); (3) no fill is printed (option fill = 1); (4) the exit. The exit above the stop is the card kmtldpp_base_breakout's (8 percent stop, guide-average violation). Long only, no costs.";
+const NOTE_WEEK6: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed: after a base of at least five weeks buy, from the sixth week on, on pullbacks near to or under the prior low of the base (pdf p.308); a base starts with its first down week (p.97). Used: the base high is the highest high of the last 52 completed weeks, the prior low the lowest of the base's first five weeks; a resting limit order, filled at the level or at the open when the bar opens under it; one buy for each base high. Choices: (1) near = within 2 percent above the prior low (option `near`); (2) a base is at most 35 percent deep (option `depth`); (3) the base high as the 52-week high; (4) the exit, where a break of the guide average counts only after a close above it. The exit above the stop is the card kmtldpp_base_breakout's (8 percent stop, guide-average violation). Long only, no costs.";
+
 const POD: &str = "kmtldpp_punchbowl_short";
 
 const NOTE_POD: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed: after a big run a fall of more than 50 percent, a rapid return to the old highs (pdf pp.228-229), the whole pattern some 28 to 40 weeks, examples from 8 weeks to a year, the right side rising in 4 to 8 weeks (pp.231, 233, 236, 238); short the first high-volume reversal off the right peak (p.235); cover around the 200-day average (p.230); stop 3 to 5 percent, 3 when the stock rallies on above-average volume (p.209). Used: left peak = highest high 40 to 260 sessions back; right side at most 40 sessions up from the low; cover by a resting order at the prior day's 200-day average; stop 5 percent. One short per left peak. Choices: (1) 'huge prior run' = the left peak at least 2 times the lowest low of the year before it (option `run`); (2) back at the old highs = within 10 percent under the left peak (option `near`); (3) 'high-volume reversal' = a close under the prior close on above-average volume, the right-side high made in the last 3 bars; (4) no fill is printed, so the close signal is sold at the next open (option fill = 1: at the close, not tradable). Option rally = 1 (pp.230, 232): after that short is closed, short again for 60 sessions whenever the high reaches the 50-day average, the close stays under it and volume is 35 percent under average. Borrowing is not modelled. Short only, no costs.";
@@ -114,9 +122,30 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"shortable on the first high-volume reversal off the peak\" (p.235)",
             "X|\"covering around the 200-day moving average\" (p.230)",
             "X|3-5 percent stop, the tighter 3 percent on a rally on above-average volume (p.209)"],
-        notes: NOTE_POD, claim: None }]
+        notes: NOTE_POD, claim: None },
+    StrategyDef { id: PULL, name: "Pullback to the 50-day average: buy the first touch that holds in an uptrend", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"could be bought here for those who prefer to buy on weakness around the 50-day moving average\" (pdf p.203)",
+            "X|7-8 percent stop, or a violation of the guide average"],
+        notes: NOTE_PULL, claim: None },
+    StrategyDef { id: TIGHT4, name: "Four tight weeks on the 10-week average: buy inside the handle", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"closing tight for four weeks in a row\", up weeks on more volume, support off the 10-week average (pdf p.295)",
+            "X|7-8 percent stop, or a violation of the guide average"],
+        notes: NOTE_TIGHT4, claim: None },
+    StrategyDef { id: WEEK6, name: "Sixth week of a base or later: buy the pullback to its prior low", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"bought on pullbacks that are near to or undercut the prior low of the base in the sixth week or later\" (pdf p.308)",
+            "X|7-8 percent stop, or a violation of the guide average"],
+        notes: NOTE_WEEK6, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == BASE { return Some(("kmtld_base", "O'Neil disciple base breakout", "weekly base, volume breakout")); }
+    if id == PULL { return Some(("kmtld_pull", "O'Neil disciple 50-day pullback", "first touch of the 50-day")); }
+    if id == TIGHT4 { return Some(("kmtld_tight4", "O'Neil disciple tight handle", "four tight weeks")); }
+    if id == WEEK6 { return Some(("kmtld_week6", "O'Neil disciple sixth-week buy", "pullback to the base low")); }
     if id == POD { return Some(("kmtld_pod", "O'Neil disciple punchbowl of death", "punchbowl reversal short")); }
     if id == SO3 { return Some(("kmtld_so3", "O'Neil disciple shakeout plus three", "undercut and rally")); }
     if id == STAIR { return Some(("kmtld_stair", "O'Neil disciple stair-step bases", "three small bases, breakout")); }
@@ -127,6 +156,22 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     (id == ID).then_some(("kmtld", "Trade Like an O'Neil Disciple", "pocket pivot, Seven-Week Rule")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let opt = |key, label| ParamDef { key, label, def: 0., min: 0., max: 1., step: 1. };
+    let stop = || ParamDef { key: "stop", label: "Stop under the entry, percent (printed 7-8)", def: 8., min: 7., max: 8., step: 1. };
+    if id == PULL { return Some(vec![
+        ParamDef { key: "dry", label: "1 = only on dried-up volume", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "lift", label: "1 = also buy the new high off the average", def: 0., min: 0., max: 1., step: 1. },
+        stop(), crate::connors::fill_param(),
+    ]); }
+    if id == TIGHT4 { return Some(vec![
+        ParamDef { key: "tight", label: "Four weekly closes within, percent (not stated)", def: 1.5, min: 0.5, max: 5., step: 0.5 },
+        ParamDef { key: "near", label: "Close within this percent of the 52-week high (not stated)", def: 15., min: 5., max: 35., step: 5. },
+        stop(), crate::connors::fill_param(),
+    ]); }
+    if id == WEEK6 { return Some(vec![
+        ParamDef { key: "near", label: "Buy level above the prior low, percent (not stated)", def: 2., min: 0., max: 8., step: 0.5 },
+        ParamDef { key: "depth", label: "Deepest base, percent (not stated)", def: 35., min: 15., max: 60., step: 5. },
+        stop(),
+    ]); }
     if id == POD { return Some(vec![
         ParamDef { key: "run", label: "Prior run, left peak over the year's low (not stated)", def: 2., min: 1., max: 5., step: 0.25 },
         ParamDef { key: "near", label: "Right peak within this percent of the left (not stated)", def: 10., min: 0., max: 25., step: 1. },
@@ -360,11 +405,12 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
     let mut out = Vec::new();
     let mut pos: Option<Held> = None;
     let mut steps = 0; // little stair-step bases in a row
+    let mut used = None; // base high already bought (week6)
     let (look, wait, rise) = (g("look", 40.) as usize, g("wait", 5.) as usize, g("rise", 6.3) / 100.);
     let mut pend: Option<(f64, f64)> = None; // base high, target
     let (mut open_bo, mut fails, mut prior) = (None::<f64>, 0, None::<f64>); // the last breakout not yet failed or succeeded; failures in a row; the last base high
     let sell = |out: &mut Vec<Trade>, q: &Held, t: usize, px: f64, why: &str, open: bool| {
-        out.push(Trade { dir: 1., legs: vec![Leg { i: q.e, px: q.px, w: 1.0 }], exit_i: t, exit_px: px, reason: why.into(), entry_kind: if on("shake") { "stop" } else if close_fill { "close" } else { "open" }, signal_i: t, open, exits: vec![] });
+        out.push(Trade { dir: 1., legs: vec![Leg { i: q.e, px: q.px, w: 1.0 }], exit_i: t, exit_px: px, reason: why.into(), entry_kind: if on("week6") { "limit" } else if on("shake") { "stop" } else if close_fill { "close" } else { "open" }, signal_i: t, open, exits: vec![] });
     };
     for t in 1..=to {
         if let (None, Some((pivot, target))) = (&pos, pend.take()) { pos = Some(Held { e: t, px: o[t], pivot, trig: f64::NAN, run: 0, target, eight: false }); }
@@ -389,7 +435,8 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
         if let Some(q) = pos.as_mut() {
             let guide = if q.run >= hold { a10[t] } else { a50[t] };
             q.run = if a10[t].is_finite() && c[t] > a10[t] { q.run + 1 } else { 0 };
-            if (q.eight && t - q.e < 40) || (on("hold6") && t - q.e < 30) || !(c[t] < guide) { q.trig = f64::NAN; } else if q.trig.is_nan() { q.trig = l[t]; }
+            let below = (on("shake") || on("week6")) && !(q.e..t).any(|k| c[k] > a50[k]); // never above it yet: nothing to violate
+            if below || (q.eight && t - q.e < 40) || (on("hold6") && t - q.e < 30) || !(c[t] < guide) { q.trig = f64::NAN; } else if q.trig.is_nan() { q.trig = l[t]; }
         }
         if let Some(b) = open_bo {
             if h[t] >= 1.2 * b { (open_bo, fails) = (None, 0); } else if c[t] < b { (open_bo, fails) = (None, fails + 1); }
@@ -406,6 +453,43 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
                         break;
                     }
                 }
+            }
+            continue;
+        }
+        if on("pull") || on("tight4") {
+            if pos.is_some() || t < from || t < 250 || t >= to { continue; }
+            let n = last.partition_point(|&k| k < t);
+            let mean = vol[t - 50..t].iter().sum::<f64>() / 50.;
+            let signal = if on("pull") {
+                let first = l[t] <= a50[t] && c[t] >= a50[t] && (t - 35..t).all(|k| l[k] > a50[k]);
+                let lift = on("lift") && (t - 15..t).any(|k| l[k] <= a50[k]) && vol[t] > mean && c[t] > h[t - 20..t].iter().copied().fold(f64::MIN, f64::max);
+                (first && (!on("dry") || vol[t] <= 0.65 * mean)) || lift
+            } else {
+                last.get(n) == Some(&t) && n >= 52 && {
+                    let four = n - 3..=n;
+                    let (lo, hi) = four.clone().fold((f64::MAX, f64::MIN), |a, k| (a.0.min(w[k].close), a.1.max(w[k].close)));
+                    let mean_of = |up: bool| { let v: Vec<f64> = four.clone().filter(|&k| if up { w[k].close > w[k - 1].close } else { w[k].close < w[k - 1].close }).map(|k| vol[last[k - 1] + 1..=last[k]].iter().sum()).collect(); (!v.is_empty()).then(|| v.iter().sum::<f64>() / v.len() as f64) };
+                    hi <= lo * (1. + g("tight", 1.5) / 100.) && four.clone().all(|k| c[last[k]] > a50[last[k]])
+                        && c[t] >= (1. - g("near", 15.) / 100.) * w[n - 51..=n].iter().map(|x| x.high).fold(f64::MIN, f64::max)
+                        && mean_of(true).zip(mean_of(false)).is_some_and(|(u, d)| u > d)
+                }
+            };
+            if signal {
+                if close_fill { pos = Some(Held { e: t, px: c[t], pivot: c[t], trig: f64::NAN, run: 0, target: f64::NAN, eight: false }); } else { pend = Some((c[t], f64::NAN)); }
+            }
+            continue;
+        }
+        if on("week6") {
+            let n = last.partition_point(|&k| k < t);
+            if pos.is_some() || t < from || n < 53 { continue; }
+            let m = (n - 52..n).max_by(|&a, &b| w[a].high.total_cmp(&w[b].high)).unwrap_or(n - 1);
+            let Some(start) = (m + 1..n).find(|&k| w[k].close < w[k - 1].close) else { continue };
+            if n - start < 5 || used == Some(m) { continue; }
+            let low = w[start..start + 5].iter().map(|x| x.low).fold(f64::MAX, f64::min);
+            let level = low * (1. + g("near", 2.) / 100.);
+            if 1. - low / w[m].high <= depth && l[t] <= level && l[t - 1] > level {
+                used = Some(m);
+                pos = Some(Held { e: t, px: o[t].min(level), pivot: low, trig: f64::NAN, run: 0, target: f64::NAN, eight: false });
             }
             continue;
         }
@@ -603,6 +687,8 @@ fn punchbowl(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == BASE { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p, false)); }
+    let mode = match id { PULL => Some("pull"), TIGHT4 => Some("tight4"), WEEK6 => Some("week6"), _ => None };
+    if let Some(m) = mode { let mut q = p.clone(); q.insert(m.into(), 1.); if id == WEEK6 { q.remove("fill"); } return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, &q, false)); }
     if id == POD { return (from < to && to < x.r.len()).then(|| punchbowl(x, from, to, p)); }
     if id == SO3 { let mut q = p.clone(); q.insert("shake".into(), 1.); q.remove("fill"); return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, &q, false)); }
     if id == STAIR { let mut q = p.clone(); q.insert("stair".into(), 1.); return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, &q, false)); }
@@ -690,6 +776,52 @@ mod tests {
         let t = run(BASE, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 71, 72));
         assert!((t[0].exit_px - 102. * 0.92).abs() < 1e-9);
+    }
+    fn daily(b: &[(f64, f64, f64, f64, f64)]) -> Vec<Row> {
+        b.iter().enumerate().map(|(i, &(o, h, l, c, v))| { let d = i / 5 * 7 + i % 5; Row { ticker: "T".into(), date: day(d), open: o, high: h, low: l, close: c, volume: Some(v) } }).collect()
+    }
+    /// Day d counted from Monday 1 Jan 2001.
+    fn day(mut d: usize) -> String {
+        let mut y = 2001;
+        loop { let leap = y % 4 == 0; let n = if leap { 366 } else { 365 }; if d < n { break; } d -= n; y += 1; }
+        let month = [31, if y % 4 == 0 { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        let mut m = 0;
+        while d >= month[m] { d -= month[m]; m += 1; }
+        format!("{y}-{:02}-{:02}", m + 1, d + 1)
+    }
+    fn bars(c: &[f64]) -> Vec<(f64, f64, f64, f64, f64)> { c.iter().map(|&c| (c, c + 0.5, c - 0.5, c, 1000.)).collect() }
+    fn first(id: &str, b: &[(f64, f64, f64, f64, f64)]) -> Trade {
+        let rows = daily(b);
+        let x = Ctx::new(&rows, &rows, &[]);
+        run(id, &x, 0, rows.len() - 1, &Params::new()).unwrap().swap_remove(0)
+    }
+    /// A steady rise, then one day down to the 50-day average that closes above it: bought at the next open.
+    #[test]
+    fn the_first_touch_of_the_50_day_is_bought() {
+        let mut b = bars(&(0..300).map(|k| 50. + 0.2 * k as f64).collect::<Vec<_>>());
+        b.extend([(109., 110., 100., 108., 1000.), (108., 109., 107., 108., 1000.)]);
+        let t = first(PULL, &b);
+        assert_eq!((t.legs[0].i, t.legs[0].px), (301, 108.));
+    }
+    /// A rise, then four weeks closing 120, 119.5, 120.5, 120 with more volume on the up weeks.
+    #[test]
+    fn four_tight_weeks_are_bought() {
+        let mut b = bars(&(0..300).map(|k| 60. + 0.1 * k as f64).collect::<Vec<_>>());
+        for (c, v) in [(120., 2000.), (119.5, 500.), (120.5, 2000.), (120., 500.)] { b.extend(vec![(c, c + 0.5, c - 0.5, c, v); 5]); }
+        b.push((121., 122., 120., 121., 1000.));
+        b.push((121., 122., 120., 121., 1000.));
+        let t = first(TIGHT4, &b);
+        assert_eq!((t.legs[0].i, t.legs[0].px), (320, 121.));
+    }
+    /// A 120 high after a year's rise, five base weeks with a low of 104.5, then in week six a dip to the level.
+    #[test]
+    fn the_sixth_week_pullback_is_bought_at_the_level() {
+        let mut b = bars(&(0..300).map(|k| 60. + 0.2 * k as f64).collect::<Vec<_>>());
+        for c in [110., 105., 108., 109., 110.] { b.extend(bars(&[c; 5])); }
+        b.extend([(108., 108., 105., 107., 1000.), (107., 108., 106., 107., 1000.)]);
+        let t = first(WEEK6, &b);
+        assert_eq!(t.legs[0].i, 325);
+        assert!((t.legs[0].px - 104.5 * 1.02).abs() < 1e-9);
     }
     /// Rise 40 to 100, fall to 45, 60 flat bars, 30 bars back to 95, a heavy down bar, sold at the next open, covered at the 200-day average.
     #[test]
