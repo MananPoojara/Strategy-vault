@@ -10,7 +10,7 @@ const PULL: &str = "uppl_pullback";
 const WDAY: &str = "uppl_weekday";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK,
-    label: "The book shows plunger patterns on daily futures charts (S&P, wheat, copper, 10-year notes, hogs); here the price-only pattern runs on daily bars of actual stocks, ETFs and indices (US and NSE); the book's COT-based IMPA method is not coded (R4 #340).",
+    label: "The book shows plunger patterns on daily futures charts (S&P, wheat, copper, 10-year notes, hogs); here the price-only pattern runs on daily bars of actual stocks, ETFs and indices (US and NSE); the book's COT-based IMPA method is not coded (R4 #340). uppl_ma18, uppl_pullback and uppl_weekday are the same book's 18-day rule and weekday bias (R4 #1057), on the same bars.",
     basis: "Floyd Upperman, Commitments of Traders ch.6 printed pp.82-85 and the 18-day two-day rule; independent check authors/catalog-1214/k4/uppl_ref.py.",
 };
 
@@ -24,20 +24,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"the market must exceed the plunger day high within three days following the plunger; otherwise, the plunger expires\"; \"I avoid buying or selling gap-opens\" (pdf p.103, 105); reverse plunger is the mirror",
             "X|\"Stop placement on a forward plunger should be at the low of the plunger\", on the close only (pdf p.104-105); 18-day moving average two-day rule (pdf p.66, 111-112)"],
         notes: NOTE, claim: None },
-        more(MA18, "18-day average two-day rule: two closes across the 18-day average, 10-day logical stop", "reversal of the 18-day trend", &[
+        more(MA18, "18-day average two-day rule: two closes across the 18-day average, 10-day logical stop", &[
             "E|\"the closing price must close over/under the 18-day moving average for two consecutive days to confirm the breakout\" (pdf p.62)",
             "X|The same two-day rule the other way, or a close beyond the logical stop (\"contract high/lows, or an 'X' day high/low\", pdf p.111)"],
             "[3 unstated choices, R4 #1057] (1) the logical stop is the lowest low (highest high) of the 10 days before the signal, checked on closes; (2) orders decided at a close fill at the next open; (3) only the first pair of closes of a run is a signal. Simple average of closes (p.88). Options: strict (second close with a higher high / lower low, p.62); p.mode 1 = enter when the 10-day average crosses the 18-day with price beyond both and both sloping that way (p.75, 90-91); p.mode 2 = the signal close must also break the prior 10-day high / low (p.88); reentry = after an exit no opposite trade while the 10-day has not crossed, and the re-entry stop is the correction low / high (p.112). Stop orders through the money rule are not coded."),
-        more(PULL, "Pullback to the 18-day (or 10-day) average after a two-day breakout", "missed entry on the first pullback", &[
+        more(PULL, "Pullback to the 18-day (or 10-day) average after a two-day breakout", &[
             "E|\"We simply wait for the market to regress back to the same key area of support, such as the 18-day moving average or even the 10-day moving average, and enter there\" (pdf p.91)",
             "X|Two closes back across the 18-day average, or a close beyond the recent correction low / high (pdf p.111-112)"],
             "[3 unstated choices, R4 #1057] (1) a limit order at the average known at the prior close (a gap beyond it fills at the open); (2) the correction low / high is the 10-day extreme before the fill, checked on closes, exit at the next open; (3) one entry per trend, the order stays until the two-day rule turns the trend."),
-        more(WDAY, "Day-of-week bias: weekday strong (weak) in both the last 161 days and 5 years", "open to close on the biased weekday", &[
+        more(WDAY, "Day-of-week bias: weekday strong (weak) in both the last 161 days and 5 years", &[
             "F|\"tracking the percentage of up closes over a short-term 161-day period and over a longer-term five-year period. Anytime a bias is identified and confirmed in both periods, it can be a useful tool for short-term swing trading\" (pdf p.71-72)"],
             "[4 unstated choices, R4 #1057] (1) bias = at least 55 % up closes of that weekday in both windows (five years = 1260 sessions); (2) enter at that day's open; (3) exit at its close; (4) 45 % or less is the mirrored short. Only closes before the day are counted."),
     ]
 }
-fn more(id: &'static str, name: &'static str, _sig: &str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
+fn more(id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
     StrategyDef { id, name, group: "Upperman · Commitments of Traders", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None }
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -112,8 +112,8 @@ fn ma18(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
             if strict && !(if d > 0. { h[t] > h[t - 1] } else { l[t] < l[t - 1] }) { continue; }
             if mode == 2 && !(t - n..t).all(|i| d * (c[t] - if d > 0. { h[i] } else { l[i] }) > 0.) { continue; }
             if reentry && d == -was && (avg(t, 10) - avg(t, 18)) * was >= 0. { continue; }
-            let from_i = if reentry && held == 0. && d == last.0 { last.1 } else { t - n };
-            let stop = (from_i..t).map(|i| if d > 0. { l[i] } else { h[i] }).fold(d * f64::MAX, |a, v| if d > 0. { a.min(v) } else { a.max(v) });
+            let (a, b) = if reentry && held == 0. && d == last.0 { (last.1.min(t), t + 1) } else { (t - n, t) }; // the correction, or the printed X days
+            let stop = (a..b).map(|i| if d > 0. { l[i] } else { h[i] }).fold(d * f64::MAX, |a, v| if d > 0. { a.min(v) } else { a.max(v) });
             entry = Some((d, stop));
         }
         if exit.is_some() || entry.is_some() && entry.map_or(0., |e| e.0) != held {
@@ -228,8 +228,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         // closing-basis failure of a pending plunger
         if pos.is_none() {
-            if let Some(s) = lg { if c[t] < s.pl { lg = None; if reverse_fail { flip = Some((-1., s)); } } }
-            if let Some(s) = sh { if c[t] > s.ph { sh = None; if reverse_fail { flip = Some((1., s)); } } }
+            if let Some(s) = lg { if t <= s.s + life && c[t] < s.pl { lg = None; if reverse_fail { flip = Some((-1., s)); } } }
+            if let Some(s) = sh { if t <= s.s + life && c[t] > s.ph { sh = None; if reverse_fail { flip = Some((1., s)); } } }
         }
         // exits decided at this close
         if let Some(q) = pos.as_mut() {
@@ -296,7 +296,7 @@ mod tests {
         v.push((87., 88., 86., 87.));
         let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, b)| crate::Row { ticker: "T".into(), date: format!("2020-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: b.0, high: b.1, low: b.2, close: b.3, volume: None }).collect();
         let t = run(MA18, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &BTreeMap::new()).unwrap();
-        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i), (1., 27, 30));
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i), (1., 27, 29)); // the logical stop leaves first
         assert_eq!((t[1].dir, t[1].legs[0].i), (-1., 30));
     }
     /// Dumps the card's trades on one ticker of us_data.csv (UPPL_CSV, UPPL_T, UPPL_DUMP) for authors/catalog-1214/k4/uppl_ref.py.
