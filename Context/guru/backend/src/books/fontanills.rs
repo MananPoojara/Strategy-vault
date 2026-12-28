@@ -9,7 +9,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::books::mpts::sma;
 
-pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_sector_roc14" /* lane K4, R4 #1056 */];
+pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34" /* lane K4, R4 #1056 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, " [Declared conventions, not from the book] A run starts flat; history before the window builds the indicators; an open trade is marked at the window's last close; one unit, no commissions. Index, ETF and stock runs (US and India) are a declared application where the book used another market; cash-index shorts are hypothetical.") }; }
@@ -81,7 +81,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"Using SPY and the nine major Select Sector SPDR ETFs\" (Table 13-4: XLB XLE XLF XLI XLK XLP XLU XLV XLY) (p.231-232)",
               "E|\"1. On a weekly basis rank the ETFs using three-month returns. The top ranked ETF is the one with the best returns over a three-month period 2. Invest in the top ranked ETF.\" (p.232)",
               "X|\"3. Maintain investment in ETF until it drops below the third rank (ranks 4 - 9) for two consecutive weeks. 4. Identify new ETF for investment by repeating steps 1 through 3.\" (p.232)",
-              "F|\"bullish periods are identified as those periods when the 50-day SMA is above the 200-day SMA ... as the 50-day SMA crosses below the 200-day SMA, a bearish period is identified ... the sector ETF position is exited\" (SPY daily chart, p.233); \"no sector investment is made during bearish periods\" (p.232)"],
+              "F|\"bullish periods are identified as those periods when the 50-day SMA is above the 200-day SMA ... as the 50-day SMA crosses below the 200-day SMA, a bearish period is identified ... the sector ETF position is exited\" (SPY daily chart, p.233); \"no sector investment is made during bearish periods\" (p.232)",
+              "F|p.mode = 1 (labelled option, p.111-112): \"rank the sectors by strength using a 14-day ROC value\", \"bullish positions in relatively strong performers and bearish position in relatively weak performers\". No exit is printed: [choice] ranked at each week's last close, the top and bottom sector held until either changes, half the account each; no SPY filter."],
             "Readings [book silent]: three-month return = close / close 63 trading days earlier - 1; the weekly ranking is taken at each week's last close and a switch fills there; the two weeks are counted from the purchase (two weekly rankings in a row at rank 4-9 while held); SMAs are simple averages of SPY's daily closes, checked every day: a close with the 50-day below the 200-day sells at that close, and a close with the 50-day above the 200-day while flat buys the top-ranked ETF at that close (the book's tilt starts on its first data day, 3 Jan 2000, already bullish); ties by ticker. Price-only ETF closes; the book's $5,000 tilt sits next to a protected SPY core that is not part of this card. Runs on the SPY calendar (SPY is also the bullish/bearish filter); the holdings are the ETFs named in each trade. US only (no NIFTY sector index series, decision #11).") },
         held("fgitsm_elliott", "ProfitSource Elliott-wave trades", "Seminar manual", "fgitsm", NotTestable("depends on proprietary Elliott-wave counts"), &["E|Proprietary"]),
         held("fg_options", "Option strategies (straddles, spreads, covered calls ...)", "Options Course, Trading Options For Dummies, seminar manuals", "fgtofd",
@@ -92,11 +93,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"exit [ROC: 21, SMA: 8]\" (p.138): the 21-day ROC crosses below its 8-day average",
               "X|\"A 15% stop was included\" (p.139)"],
             note!("Tested on six semiconductor stocks including SMH, 1999-2005. Signals and fills at the close; the stop fills at its level, or at the open on a gap.")),
-        live("fgtofd_sector_roc14", "Sector ETFs: long the strongest, short the weakest by 14-day ROC", "Ch.6 · Targeting sectors", "fgtofd", "Long/Short", false,
-            &["F|\"rank the sectors by strength using a 14-day ROC value\" (p.111-112), the nine Select Sector SPDRs",
-              "E|\"establish bullish positions in relatively strong performers and bearish position in relatively weak performers\" (p.112)",
-              "X|No exit is printed. [Choice] ranked at each week's last close; the pair is held until the top or bottom sector changes. Half the account on each side."],
-            note!("\"see how the rankings change each week\" (p.112).")),
     ]
 }
 
@@ -112,7 +108,6 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fgtofd_ema20_50" => ("fgtofd_ema20_50", "Fontanills 20/50 EMA", "20/50"),
         "fgtofd_sector_tilt" => ("fgtofd_sector_tilt", "Fontanills sector SPDR tilt", "3-month rank, SPY 50/200"),
         "fgtofd_roc34" => ("fgtofd_roc34", "Fontanills ROC 34/21", "34/13, 21/8, 15%"),
-        "fgtofd_sector_roc14" => ("fgtofd_sector_roc14", "Fontanills sector long/short", "14-day ROC"),
         "fgitc_rotation" => ("fgitc_rotation", "Fontanills Pure Momentum country rotation", "top 5 of 20, 240 days"),
         _ if id.starts_with("fgitc_") || id.starts_with("fgitcwb_") || id.starts_with("fgitsm_") || id.starts_with("fgsmc_") || id.starts_with("fgtofd_") || id.starts_with("fg_") => ("fg_nt", "Fontanills (held)", "-"),
         _ => return None,
@@ -130,8 +125,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fgsmc_vix" => vec![p("buy", "Buy above (book: 30)", 30., 10., 80., 1.), p("sell", "Sell below (book: 20; Niederhoffer: 25)", 20., 5., 60., 1.), p("src", "0 = VXO, the book's OEX index (default); 1 = the market's volatility index (US VIX, India VIX)", 0., 0., 1., 1.)],
         "fgsmc_ma50_200" => vec![p("s", "Short average (book: 50)", 50., 2., 200., 1.), p("l", "Long average (book: 200)", 200., 3., 400., 1.)],
         "fgtofd_ema20_50" => vec![p("s", "Short EMA (book: 20)", 20., 2., 100., 1.), p("l", "Long EMA (book: 50)", 50., 3., 250., 1.)],
-        "fgtofd_sector_tilt" => vec![], // lane K28: runs in books::rotation
-        "fgtofd_sector_roc14" => vec![], // runs in books::rotation
+        "fgtofd_sector_tilt" => vec![p("mode", "0 = 3-month tilt (p.232), 1 = long the strongest / short the weakest by 14-day ROC (p.111-112)", 0., 0., 1., 1.)], // runs in books::rotation
         "fgtofd_roc34" => vec![p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
         "fgitc_rotation" => vec![p("fill", "Rebalance fill: 0 = the month's last close (default), 1 = the next session's open", 0., 0., 1., 1.)], // lane K54: books::rotation
         _ => return None,
