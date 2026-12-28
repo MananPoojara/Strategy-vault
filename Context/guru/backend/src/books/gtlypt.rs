@@ -27,7 +27,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         osc("gtlypt_obv_ma39", "On-balance volume against its 39-day average", true, &[
             "E|\"Buys are initiated when the OBV is above the moving average.\" (printed p.70)",
             "X|The sell side is not printed; it is read as the mirror: sell when the OBV goes below the average (p.70)"],
-            "No printed result. The book finds the method \"subject to whipsaws during consolidation periods\" and says OBV is probably best used as a confirming indicator (pp.70-71). Declared readings: (1) simple moving average; (2) the sell side is implied, not printed; (3) a sell closes the long and goes short; a cross is filled at the next open.")]
+            "No printed result. The book finds the method \"subject to whipsaws during consolidation periods\" and says OBV is probably best used as a confirming indicator (pp.70-71). Declared readings: (1) simple moving average; (2) the sell side is implied, not printed; (3) a sell closes the long and goes short; a cross is filled at the next open; (4) days before the first day with volume are left out of the balance and its average (NIFTY 50: volume starts in 1997).")]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -50,8 +50,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
         return Some(cross_reverse(x, &v, &mean(&v, 45), from, to));
     }
     if id == "gtlypt_obv_ma39" {
-        let mut v = vec![0.; x.c.len()];
-        for i in 1..v.len() { let d = x.c[i] - x.c[i - 1]; v[i] = v[i - 1] + (if d > 0. { 1. } else if d < 0. { -1. } else { 0. }) * x.r[i].volume.unwrap_or(0.); }
+        let v = obv(x);
         return Some(cross_reverse(x, &v, &mean(&v, 39), from, to));
     }
     let mut out = vec![];
@@ -69,6 +68,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
 /// Simple average of the last `n` values; NaN until all of them exist.
 pub fn mean(v: &[f64], n: usize) -> Vec<f64> {
     (0..v.len()).map(|t| if t + 1 < n { f64::NAN } else { v[t + 1 - n..=t].iter().sum::<f64>() / n as f64 }).collect()
+}
+
+/// On-balance volume from the first bar that has a volume; NaN before it, so no average rests on missing volume.
+fn obv(x: &Ctx) -> Vec<f64> {
+    let k = x.r.iter().position(|r| r.volume.is_some_and(|v| v > 0.)).unwrap_or(x.c.len());
+    let (mut v, mut sum) = (vec![f64::NAN; x.c.len()], 0.);
+    for i in k..v.len() {
+        if i > k { let d = x.c[i] - x.c[i - 1]; sum += (if d > 0. { 1. } else if d < 0. { -1. } else { 0. }) * x.r[i].volume.unwrap_or(0.); }
+        v[i] = sum;
+    }
+    v
 }
 
 /// Long when `a` crosses above `b`, short when it crosses below: a cross at a close in [from, to) is filled at the next open,
@@ -116,6 +126,13 @@ mod tests {
         // as on SPY 1994-01-21: both averages 47.41252, one a rounding step below
         let t = cross_reverse(&x, &[47., 48., 47.41252 - 7e-15, 48., 48., 48.], &[47.41252; 6], 0, 5);
         assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.open)).collect::<Vec<_>>(), vec![(1., 2, true)]);
+    }
+    #[test]
+    fn obv_starts_at_the_first_bar_with_volume() {
+        let mut r: Vec<Row> = (0..4).map(|i| row(&format!("2024-03-0{}", i + 1), 100., 100. + i as f64)).collect();
+        r[2].volume = Some(5.); r[3].volume = Some(7.);
+        let v = obv(&Ctx::new(&r, &r, &[]));
+        assert!(v[1].is_nan() && v[2] == 0. && v[3] == 7.);
     }
     #[test]
     fn matches_independent_reference() {
