@@ -464,8 +464,10 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
         if let Some(b) = open_bo {
             if h[t] >= 1.2 * b { (open_bo, fails) = (None, 0); } else if c[t] < b { (open_bo, fails) = (None, fails + 1); }
         }
+        // the intraday order is unknown, so no resting order fills on the bar the last position left on
+        let left_today = out.last().is_some_and(|x| x.exit_i == t);
         if on("shake") {
-            if pos.is_none() && t >= from && t > look {
+            if pos.is_none() && !left_today && t >= from && t > look {
                 let m = (t - look..t).rev().max_by(|&a, &b| h[a].total_cmp(&h[b])).unwrap_or(t - 1);
                 for u in (t.saturating_sub(wait).max(m + 1)..t).filter(|&u| u >= m + 25) {
                     let j = (m + 1..u).min_by(|&a, &b| l[a].total_cmp(&l[b])).unwrap_or(u);
@@ -506,7 +508,7 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
         }
         if on("week6") {
             let n = last.partition_point(|&k| k < t);
-            if pos.is_some() || t < from || n < 53 { continue; }
+            if pos.is_some() || left_today || t < from || n < 53 { continue; }
             let m = (n - 52..n).max_by(|&a, &b| w[a].high.total_cmp(&w[b].high)).unwrap_or(n - 1);
             let Some(start) = (m + 1..n).find(|&k| w[k].close < w[k - 1].close) else { continue };
             if n - start < 5 || used == Some(m) { continue; }
