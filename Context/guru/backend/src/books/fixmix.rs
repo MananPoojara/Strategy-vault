@@ -2,6 +2,8 @@
 //! D072434 Tony Robbins, "MONEY Master the Game" (2014), ch.5.1-5.2, pdf pp.386-402: the All Seasons portfolio. Book id `rbmm`.
 //! D044882 Craig L. Israelsen, "7Twelve" (2010), pdf pp.46-53, 77-80, 121-125, 194-201: twelve equal parts and three Life Stage mixes. Book id `cisr`.
 //! D056013 John F. Merrill, "Outperforming the Market" (1998), ch.10, pdf pp.138-153: eight model portfolios. Book id `jfm`.
+//! R4 #1037: D053741 Bodie, Kane, Marcus "Essentials of Investments" (age mix pdf p.610, safety-first p.626; book id `bkmess`);
+//! D058237 "High-Powered Investing All-in-One For Dummies" (small value tilt p.133; book id `hpifd`).
 //! Runs on the rotation account (books/rotation.rs). Independent reference: authors/code-1123/k4mix/.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -10,7 +12,27 @@ pub const SEASONS: &str = "rbmm_all_seasons";
 pub const WEIGHTS: [f64; 5] = [0.30, 0.40, 0.15, 0.075, 0.075];
 pub const TWELVE: &str = "cisr_7twelve";
 pub const MODEL_MIX: &str = "jfm_model_portfolios";
-pub fn has(id: &str) -> bool { id == SEASONS || id == TWELVE || id == MODEL_MIX }
+pub const AGE: &str = "bkmess_age_mix";
+pub const SAFETY: &str = "bkmess_safety_first";
+pub const SMALL_VALUE: &str = "hpifd_small_value";
+pub fn has(id: &str) -> bool { [SEASONS, TWELVE, MODEL_MIX, AGE, SAFETY, SMALL_VALUE].contains(&id) }
+/// pdf p.610: stocks "65-75%" in the 20s-40s (midpoint), 50% in the 50s, 40% once retired.
+const AGE_STOCKS: [f64; 3] = [0.70, 0.50, 0.40];
+fn age_weights(stage: usize, bills: f64) -> Vec<f64> { let s = AGE_STOCKS[stage.min(2)]; vec![s, (1. - s) * (1. - bills), (1. - s) * bills] }
+/// p.626: (bar, stock share) at each decision bar. The account is valued close to close from `decisions[0]`; the floor is
+/// `floor` of the starting value growing with the bill index; the share is `base` while the value is `band` or more above
+/// the floor, falls in a straight line to nothing at the floor, and never rises again.
+pub fn safety_first(stock: &[f64], bill: &[f64], decisions: &[usize], base: f64, floor: f64, band: f64) -> Vec<(usize, f64)> {
+    let Some(&s) = decisions.first() else { return Vec::new() };
+    let (mut v, mut w, mut last) = (1.0, base, s);
+    decisions.iter().map(|&k| {
+        v *= 1. + w * (stock[k] / stock[last] - 1.) + (1. - w) * (bill[k] / bill[last] - 1.);
+        last = k;
+        let f = floor * bill[k] / bill[s];
+        w = w.min(base * ((v / f - 1.) / band).clamp(0., 1.));
+        (k, w)
+    }).collect()
+}
 /// pdf pp.139-140 (domestic) and 149-150 (global), per cent of: S&P 500, mid/small, micro, EAFE, REIT, 5-year Treasury, cash.
 const MERRILL: [[[u8; 7]; 4]; 2] = [
     [[13, 15, 2, 0, 0, 50, 20], [21, 23, 3, 0, 0, 47, 6], [30, 33, 4, 0, 0, 28, 5], [44, 50, 6, 0, 0, 0, 0]],
@@ -29,6 +51,9 @@ fn twelve_weights(stage: usize) -> Vec<f64> {
     (0..12).map(|a| e / 12. + if a >= 10 { (1. - e) / 2. } else { 0. }).collect()
 }
 pub fn weights(id: &str, p: &Params) -> Vec<f64> {
+    let get = |key, def: f64| p.get(key).copied().unwrap_or(def);
+    if id == AGE { return age_weights(get("stage", 0.) as usize, get("bills", 0.5)); }
+    if id == SMALL_VALUE { let v = get("value", 0.70); return vec![v, 1. - v]; }
     if id == MODEL_MIX { merrill(p).into_iter().map(|x| x.1).collect() }
     else if id == TWELVE { twelve_weights(p.get("stage").copied().unwrap_or(0.) as usize) } else { WEIGHTS.to_vec() }
 }
@@ -38,6 +63,9 @@ const SERIES: &[&str] = &["ETF_DBC.Open", "ETF_DBC.Close", "ETF_GSG.Open", "ETF_
 
 pub fn funds(id: &str, p: &Params) -> Vec<&'static str> {
     if id == MODEL_MIX { return merrill(p).into_iter().map(|x| x.0).collect(); }
+    if id == AGE { return vec!["SPY", "AGG", "TBILL"]; }
+    if id == SAFETY { return vec!["SPY", "TBILL"]; }
+    if id == SMALL_VALUE { return vec![["VBR", "IJS", "IWN"][(p.get("smallcap").copied().unwrap_or(0.) as usize).min(2)], "IJT"]; }
     let on = |key| p.get(key).copied().unwrap_or(0.) >= 0.5;
     let commodity = if on("commodity") { "GSG" } else { "DBC" };
     if id == TWELVE { vec!["SPY", "IJH", ["VBR", "IJS", "IWN"][(p.get("smallcap").copied().unwrap_or(0.) as usize).min(2)], "EFA", "VWO", "VNQ", "IGE", commodity, "AGG", "BWX", "TIP", "BIL"] }
@@ -47,7 +75,13 @@ pub fn funds(id: &str, p: &Params) -> Vec<&'static str> {
 pub const BASIS: &str = "Rotation account over five ETFs: SPY, TLT, IEF and GLD from the vault's US price file, DBC or GSG from the Norgate US ETF database (to 4 September 2020); all split-adjusted, price only (dividends and interest excluded). Positions are valued at each close; the whole account is brought back to the weights at each calendar year's last close; costs are the vault's fee and slippage setting.";
 
 pub const TWELVE_BASIS: &str = "Rotation account over twelve ETFs: SPY, EFA, VNQ and AGG from the vault's US price file, the rest from the vault's US ETF series; all split-adjusted, price only (dividends and interest excluded). Positions are valued at each close; the whole account is brought back to the weights at each calendar year's last close; costs are the vault's fee and slippage setting.";
-pub fn basis(id: &str) -> &'static str { match id { TWELVE => TWELVE_BASIS, MODEL_MIX => MERRILL_BASIS, _ => BASIS } }
+const SMALL_SERIES: &[&str] = &["ETF_VBR.Open", "ETF_VBR.Close", "ETF_IJS.Open", "ETF_IJS.Close", "ETF_IWN.Open", "ETF_IWN.Close", "ETF_IJT.Open", "ETF_IJT.Close"];
+const AGE_BASIS: &str = "Rotation account over SPY and AGG from the vault's US price file (split-adjusted, price only: dividends and coupons excluded) and a 3-month bill index built from the FRED DTB3 rate for the money market and risk-free part.";
+const SMALL_BASIS: &str = "Rotation account over a small-cap value fund (VBR, IJS or IWN) and the small-cap growth fund IJT from the vault's US ETF series; split-adjusted, price only (dividends excluded).";
+const AGE_NOTE: &str = "[Unverified] Bodie, Kane and Marcus, Essentials of Investments, the life-cycle box quoted from Vanguard (pdf p.610): 65-75% stocks in the 20s to 40s, about 50% in the 50s, 40% once retired, the rest in bonds and money market funds. Choices of this card: 70% in the first stage; the rest split half bonds, half bills (the page gives no split); brought back to the weights at each year end; the age stage is a setting, the run does not age. SPY and AGG stand for the stock and bond funds.";
+const SAFETY_NOTE: &str = "[Unverified] Bodie, Kane and Marcus, Essentials of Investments, safety-first target (pdf p.626): if the portfolio approaches a minimum acceptable goal, shift progressively into risk-free bonds. The page gives no numbers. Choices of this card: start 60% stocks (SPY) and 40% bills; the floor is 80% of the starting value and grows with the bill rate; the full stock share holds while the account is 25% or more above the floor and falls in a straight line to none at the floor; checked at each month end; stocks are never bought back (the page says shifting out gives up the hope of recovery). Bills stand for risk-free bonds. The result depends on the start date.";
+const SMALL_NOTE: &str = "[Unverified] High-Powered Investing All-in-One For Dummies (pdf p.133): put 60 to 75 percent of the domestic small-cap allocation in small value. The card holds only that small-cap allocation. Choices of this card: 70% small value; the other 30% in small growth (IJT, one of the funds the chapter lists); brought back to the weights at each year end.";
+pub fn basis(id: &str) -> &'static str { match id { AGE | SAFETY => AGE_BASIS, SMALL_VALUE => SMALL_BASIS, TWELVE => TWELVE_BASIS, MODEL_MIX => MERRILL_BASIS, _ => BASIS } }
 const MERRILL_BASIS: &str = "Rotation account over up to seven ETFs: SPY, EFA, VNQ and IEI from the vault's US price file, IJH or IJR, IWC and BIL from the vault's US ETF series; all split-adjusted, price only (dividends and interest excluded). Positions are valued at each close; the whole account is brought back to the weights at each calendar year's last close; costs are the vault's fee and slippage setting.";
 const MERRILL_NOTE: &str = "[Unverified] Merrill, Outperforming the Market, the model portfolios of chapter 10: eight fixed mixes (conservative, moderate, aggressive, all stocks; each US-only or global), rebalanced at the end of each calendar year (pdf pp.138-153; global mixes p.151, US-only mixes the annual-rebalancing table of p.151, and p.262). The book prints 9.1 / 10.2 / 11.2 / 12.7% a year for the US-only mixes (1960-1997) and 10.3 / 11.5 / 12.6 / 14.1% for the global ones (1972-1997), on indexes with income. None is reproduced: all of those years are before our funds, a mix with cash starts 30 May 2007 (BIL is its last fund), the all-stock mixes 16 August 2005 (IWC); every run ends 4 September 2020. Price only: dividends and interest are not included, which understates the bond and cash part most. The book names its own funds for these mixes (Chart 14-2, p.195): Vanguard S&P 500, Extended Market (mid/small and micro together), Total International, REIT Index, Intermediate-Term Treasury and Money Market. We do not hold those; one declared adaptation replaces them with ETFs: SPY for the S&P 500; IJH plus IWC at the pie's mid/small and micro weights for Extended Market; EFA (the pie's EAFE, without the emerging markets of Total International); VNQ for the REIT fund; IEI (3-7 years) for the intermediate Treasury fund; BIL for money market. IJH holds mid caps only, while the book's mid/small class is wider (CRSP deciles 3-8, pdf pp.42-43). Four choices are ours: (1) the mix run first is the global moderate one (the other seven are options); (2) IJH for mid/small stocks (option IJR); (3) the yearly rebalance is filled at the year's last close (option: the next session's open); (4) the account starts on the first day all the funds of the mix have a price. Without interest the cash part earns about nothing and the bonds only their price change, which is a large part of why the mixes end below SPY. Costs are not deducted unless set. Own run of the default, 30 May 2007 to 4 September 2020: +54.2%, largest fall -27.7%, BELOW SPY buy and hold over the same dates (+123.2%, -56.5%). All eight mixes end below SPY over their own dates.";
 
@@ -73,11 +107,29 @@ pub fn catalogue() -> Vec<StrategyDef> {
         rules: &[
             "E|Global Moderate Balanced: 14% S&P 500, 15% mid/small cap, 2% micro cap, 11% EAFE, 5% equity REITs, 47% 5-year Treasury bonds, 6% cash (pie chart, pdf p.149)",
             "X|\"each portfolio was rebalanced at the end of every calendar year to bring it back into alignment with its fixed asset allocation policy\" (pdf p.151)"],
-        notes: MERRILL_NOTE, claim: None }]
+        notes: MERRILL_NOTE, claim: None },
+    StrategyDef { id: AGE, name: "Age-based mix: 70, 50 or 40 percent stocks by stage of life, rest bonds and bills, rebalanced yearly",
+        group: "Bodie Kane Marcus Essentials of Investments · age-based allocation", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["DTB3"], book: "bkmess",
+        rules: &[
+            "E|\"A portfolio mix of 65–75% stocks and 25–35% bonds and money market investments would seem reasonable.\" (pdf p.610, 20s to 40s; about 50% stocks in the 50s, 40% once retired)",
+            "X|\"Moving assets from high-performing funds to those that may be lagging (on a relative basis) is not easy\" (pdf p.610)"],
+        notes: AGE_NOTE, claim: None },
+    StrategyDef { id: SAFETY, name: "Safety-first shifting: move from stocks to bills as the account nears its floor",
+        group: "Bodie Kane Marcus Essentials of Investments · safety-first target", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["DTB3"], book: "bkmess",
+        rules: &[
+            "E|\"you can set a “safety-first target” (i.e., a minimum acceptable goal) for the retirement annuity and continuously monitor your risky portfolio\" (pdf p.626)",
+            "X|\"If the portfolio does poorly and approaches the safety-first target, you progressively shift into risk-free bonds\" (pdf p.626)"],
+        notes: SAFETY_NOTE, claim: None },
+    StrategyDef { id: SMALL_VALUE, name: "Small value tilt: most of the small-cap money in small value, rebalanced yearly",
+        group: "High-Powered Investing For Dummies · small value tilt", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: SMALL_SERIES, book: "hpifd",
+        rules: &[
+            "E|\"Whatever your total allocation to domestic small cap stocks, I recommend that 60 to 75 percent of that amount be allocated to small value.\" (pdf p.133)",
+            "X|no exit stated: the split is held (yearly rebalance is this card's choice)"],
+        notes: SMALL_NOTE, claim: None }]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    match id { SEASONS => Some((SEASONS, "Robbins All Seasons mix", "fixed weights, yearly rebalance")), TWELVE => Some((TWELVE, "Israelsen 7Twelve mix", "fixed weights, yearly rebalance")), MODEL_MIX => Some((MODEL_MIX, "Merrill model portfolios", "fixed weights, yearly rebalance")), _ => None }
+    match id { AGE => Some((AGE, "Age-based asset mix", "fixed weights, yearly rebalance")), SAFETY => Some((SAFETY, "Safety-first shifting", "floor-based shift to bills")), SMALL_VALUE => Some((SMALL_VALUE, "Small value tilt", "fixed weights, yearly rebalance")), SEASONS => Some((SEASONS, "Robbins All Seasons mix", "fixed weights, yearly rebalance")), TWELVE => Some((TWELVE, "Israelsen 7Twelve mix", "fixed weights, yearly rebalance")), MODEL_MIX => Some((MODEL_MIX, "Merrill model portfolios", "fixed weights, yearly rebalance")), _ => None }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -87,10 +139,20 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             ParamDef { key: "mix", label: "Model: 0 = conservative, 1 = moderate, 2 = aggressive, 3 = all stocks", def: 1., min: 0., max: 3., step: 1. },
             ParamDef { key: "global", label: "Assets: 0 = US only, 1 = global (adds EAFE and REITs)", def: 1., min: 0., max: 1., step: 1. },
             ParamDef { key: "smid", label: "Mid/small-cap fund: 0 = IJH, 1 = IJR", def: 0., min: 0., max: 1., step: 1. }]); }
-        else { v.push(ParamDef { key: "commodity", label: "Commodity fund: 0 = DBC, 1 = GSG", def: 0., min: 0., max: 1., step: 1. }); }
+        else if id == SEASONS || id == TWELVE { v.push(ParamDef { key: "commodity", label: "Commodity fund: 0 = DBC, 1 = GSG", def: 0., min: 0., max: 1., step: 1. }); }
         if id == TWELVE { v.extend([
             ParamDef { key: "smallcap", label: "Small-cap value fund: 0 = VBR, 1 = IJS, 2 = IWN", def: 0., min: 0., max: 2., step: 1. },
             ParamDef { key: "stage", label: "Mix: 0 = core, 1 = Life Stage 50-60, 2 = 60-70, 3 = 70 and older", def: 0., min: 0., max: 3., step: 1. }]); }
+        if id == AGE { v.extend([
+            ParamDef { key: "stage", label: "Stage: 0 = 20s to 40s (70% stocks), 1 = 50s (50%), 2 = retired (40%)", def: 0., min: 0., max: 2., step: 1. },
+            ParamDef { key: "bills", label: "Money market share of the non-stock part", def: 0.5, min: 0., max: 1., step: 0.25 }]); }
+        if id == SAFETY { v.extend([
+            ParamDef { key: "base", label: "Stock share while far above the floor", def: 0.6, min: 0.1, max: 1., step: 0.05 },
+            ParamDef { key: "floor", label: "Floor as a share of the starting value", def: 0.8, min: 0.5, max: 0.95, step: 0.05 },
+            ParamDef { key: "band", label: "Shifting starts when the account is within this much of the floor", def: 0.25, min: 0.05, max: 1., step: 0.05 }]); }
+        if id == SMALL_VALUE { v.extend([
+            ParamDef { key: "value", label: "Share in small value", def: 0.70, min: 0.60, max: 0.75, step: 0.05 },
+            ParamDef { key: "smallcap", label: "Small-cap value fund: 0 = VBR, 1 = IJS, 2 = IWN", def: 0., min: 0., max: 2., step: 1. }]); }
         v })
 }
 
@@ -117,5 +179,10 @@ mod tests {
         for s in 0..4 { assert!((twelve_weights(s).iter().sum::<f64>() - 1.0).abs() < 1e-12); }
         assert!((twelve_weights(3)[11] - 1. / 3.).abs() < 1e-12);
         assert!((WEIGHTS.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+        for s in 0..3 { assert!((age_weights(s, 0.5).iter().sum::<f64>() - 1.0).abs() < 1e-12); }
+        // floor 0.8, flat bills: full share at the start, half way down after stocks fall 1/6 (value 0.9), never back up
+        let out = safety_first(&[6., 5., 12.], &[1., 1., 1.], &[0, 1, 2], 0.6, 0.8, 0.25);
+        assert!((out[0].1 - 0.6).abs() < 1e-12 && (out[1].1 - 0.6 * (0.9 / 0.8 - 1.) / 0.25).abs() < 1e-12);
+        assert_eq!(out[2].1, out[1].1);
     }
 }
