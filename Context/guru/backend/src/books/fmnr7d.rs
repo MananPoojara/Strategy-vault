@@ -14,11 +14,11 @@ pub const WATCH: &str = "fmnr7_swing_watch";
 pub const SIX: &str = "fmnr7_six_out";
 
 const NOTE_DIP: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.228-229): the 62% retracement of the last rally leg lines up with the 38% retracement of the whole rally; buy there, stop just under, exit as price nears the smaller leg's 38% retracement. Choices: (1) swing points are highs and lows with 5 bars on each side, and the rally starts at the lowest low of the 250 bars before its high; (2) the two levels agree when the leg starts within 3% of the rally's size from the rally's 62% retracement; (3) a resting buy limit at the rally's 38% retracement (the book's blind entry); (4) stop 1.25% under that level (the example: 19 3/4 under 20). The exit at the leg's 38% retracement is read from the text's smaller 38%. Left out: the other cross-checks (prior highs, averages, candles). Long only; a stop and target on one bar count as the stop; no costs.";
-const NOTE_PULL: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.234-235, 354): buy the first pullback after a breakout to an intermediate high, where support gathers at the breakout level. Choices: (1) the breakout is a high above the highest high of the 126 bars before; (2) once a bar has stayed wholly above that level, a resting buy limit waits at it (first return only; a newer breakout replaces the level, which otherwise waits without time limit); (3) target: the high of the run before the pullback; (4) give up at the close of a day that closes below the level. Left out: the Fibonacci and volume cross-checks, the intraday version. Long only; no costs.";
+const NOTE_PULL: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.234-235, 354): buy the first pullback after a breakout to an intermediate high, where support gathers at the breakout level. Choices: (1) the breakout is a high above the highest high of the 126 bars before; (2) once a bar has stayed wholly above that level, a resting buy limit waits at it (first return only; a newer breakout replaces the level, which otherwise waits without time limit); (3) target: the high of the run before the pullback; (4) give up after a day that closes below the level, at the next open. Left out: the thrust away from prior resistance on good participation (p.234), the Fibonacci and volume cross-checks, the intraday version. Long only; no costs.";
 const NOTE_DOWN: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.281-283): support that lasted months breaks on volume of at least 3 times the 50-day average; sell short the pullback to the broken level, stop at the top of the hidden gap, take profit at a test of a prior low. Choices: (1) support is the lowest low of the 126 bars before, set at least 42 bars earlier; (2) a resting sell limit at that level, placed once a bar has stayed wholly below it (it waits without time limit; a newer breakdown replaces it); (3) stop at the high of the breakdown bar (standing in for the hidden gap); (4) cover at the lowest low made between the breakdown and the entry. Short only; a stop and target on one bar count as the stop; no costs.";
-const NOTE_SPIKE: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.281, 284-285): a wide bar gaps above a long stable base on at least 3 times the 50-day average volume and closes above its middle; the next bar does not exceed its high; price pulls back to the 62% retracement of the rally; buy as it jumps back above, stop under the low, exit into the spike high. Choices: (1) the base is the 63 bars before the spike; (2) stable: its range is at most 25% of its low; (3) the pullback and the recovery must both come within 20 bars of the spike. Long only; no costs.";
+const NOTE_SPIKE: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.281, 284-285): a wide bar gaps above a long stable base on at least 3 times the 50-day average volume and closes above its middle; the next bar does not exceed its high; price pulls back to the 62% retracement of the rally; buy as it jumps back above, stop under the low, exit into the spike high. Choices: (1) the base is the 63 bars before the spike; (2) stable: its range is at most 25% of its low; (3) the pullback and the recovery must both come within 20 bars of the spike. Left out: the pullback that keeps some volatility while volume declines (p.285). Long only; no costs.";
 const NOTE_SWING: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.316): a failed double top across 5 to 10 sessions, a pullback of no more than 62%, a breakout to new highs; target: the distance from the base low to the resistance. The book uses 60-minute charts; this card uses daily bars. Choices: (1) the two tops are highs with 2 bars on each side, within 1% of each other, and the base low is the lowest low of the 20 bars before the first; (2) entry: a resting buy stop at the higher top; (3) stop under the pullback's low. A pullback past 62% cancels the setup. Long only; no costs.";
-const NOTE_SIX: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.330): count from the first bar below the thrust's extension; the next leg should begin by the sixth bar; buy with a limit deep in the small pattern on bar 4 or 5; sell 1/8 under the high. The book uses 5-minute charts; this card uses daily bars. Choices: (1) the thrust is a new 20-bar high on a range at least 1.5 times the average of the 20 before; (2) the limit is at a quarter of the pattern's height above its low; (3) stop under the pattern's low, and leave at the sixth bar's close unless that bar tops the bar before; (4) target 1/8 point under the extension high (the page allows 1/16 or 1/8). Long only; no costs.";
+const NOTE_SIX: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.330): count from the first bar below the thrust's extension; the next leg should begin by the sixth bar; buy with a limit deep in the small pattern on bar 4 or 5; sell 1/8 under the high. The book uses 5-minute charts; this card uses daily bars. Choices: (1) the thrust is a new 20-bar high on a range at least 1.5 times the average of the 20 before; (2) the limit is at a quarter of the pattern's height above its low; (3) stop under the pattern's low, and leave at the next open after the sixth bar unless that bar tops the bar before; (4) target 1/8 point under the extension high (the page allows 1/16 or 1/8). Long only; no costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, volume, rules, notes| StrategyDef { id, name, group, session: 0, dir, status: Status::Live,
@@ -120,18 +120,20 @@ fn first_pullback(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let mut out = vec![];
     let mut pos: Option<Pos> = None; // stop holds the breakout level
     let mut wait: Option<(f64, f64, bool)> = None; // level, run high, a bar has stayed above
+    let mut leave = false;
     for i in 126..=to {
         if let Some(q) = pos {
-            if ge(x.h[i], q.target) { out.push(day_trade(1., q.e, q.ep, i, x.o[i].max(q.target), "run high", "limit", false)); pos = None; }
-            else if gt(q.stop, x.c[i]) { out.push(day_trade(1., q.e, q.ep, i, x.c[i], "close below the breakout level", "limit", false)); pos = None; }
+            if leave { out.push(day_trade(1., q.e, q.ep, i, x.o[i], "close below the breakout level", "limit", false)); pos = None; }
+            else if ge(x.h[i], q.target) { out.push(day_trade(1., q.e, q.ep, i, x.o[i].max(q.target), "run high", "limit", false)); pos = None; }
+            leave = pos.is_some() && gt(q.stop, x.c[i]);
         }
         if let Some((level, run, armed)) = wait {
             if armed && ge(level, x.l[i]) {
                 wait = None;
                 if pos.is_none() && i >= from {
                     let ep = x.o[i].min(level);
-                    if gt(level, x.c[i]) { out.push(day_trade(1., i, ep, i, x.c[i], "close below the breakout level", "limit", false)); }
-                    else { pos = Some(Pos { e: i, ep, stop: level, target: run }); }
+                    pos = Some(Pos { e: i, ep, stop: level, target: run });
+                    leave = gt(level, x.c[i]);
                 }
             } else { wait = Some((level, run.max(x.h[i]), armed || gt(x.l[i], level))); }
         }
@@ -249,11 +251,13 @@ fn six_out(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let mut out = vec![];
     let mut pos: Option<(Pos, usize)> = None; // with the pattern's first bar
     let mut wait: Option<(f64, Option<(usize, f64)>)> = None; // extension high; (first pullback bar, pattern low)
+    let mut leave = false;
     for i in 20..=to {
         let sixth = |first: usize| i >= first + 5;
         if let Some((q, first)) = pos {
-            if let Some((px, why)) = exit_on(x, i, 1., q) { out.push(day_trade(1., q.e, q.ep, i, px, why, "limit", false)); pos = None; }
-            else if i == first + 5 && !gt(x.h[i], x.h[i - 1]) { out.push(day_trade(1., q.e, q.ep, i, x.c[i], "no new leg by bar 6", "limit", false)); pos = None; }
+            if leave { out.push(day_trade(1., q.e, q.ep, i, x.o[i], "no new leg by bar 6", "limit", false)); pos = None; leave = false; }
+            else if let Some((px, why)) = exit_on(x, i, 1., q) { out.push(day_trade(1., q.e, q.ep, i, px, why, "limit", false)); pos = None; }
+            else { leave = i == first + 5 && !gt(x.h[i], x.h[i - 1]); }
         }
         match wait {
             Some((high, None)) if gt(x.h[i], high) => wait = Some((x.h[i], None)),
