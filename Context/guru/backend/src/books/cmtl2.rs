@@ -25,6 +25,16 @@ const MORE: &[(&str, &str, bool, &[&str], &str, &[&str])] = &[
           "X|a short-term trader sells when the 2-day EMA turns positive (pdf p.937)"]),
 ];
 
+/// R4 #1005: rules whose printed breadth universe is not held (NYSE and NASDAQ highs/lows only, no AMEX; no share-above-average series).
+const NO_DATA: &[(&str, &str, &str, &[&str])] = &[
+    ("cmtl2_nhnl_week", "Weekly New High - New Low spike below -4,000 (Elder, CMT Level II)",
+        "weekly new highs and new lows for NYSE, AMEX and NASDAQ together: AMEX is not held, and -4,000 cannot be run on a smaller universe",
+        &["E|\"When it drops below minus 4,000 and then rallies above that level, it delivers major buy signals\" (pdf p.975-976); no exit is printed"]),
+    ("cmtl2_above50", "Stocks above their 50-day average, 75% / 25% (Elder, CMT Level II)",
+        "the daily share of NYSE, AMEX and NASDAQ stocks above their 50-day average",
+        &["E|the indicator goes \"above 75% or below 25% and then moves away from that level\": the intermediate trend has reached a likely turn (pdf p.979-980)"]),
+];
+
 fn long_trades(c: &[f64], from: usize, to: usize, why: &str, enter: impl Fn(usize) -> bool, leave: impl Fn(usize, usize) -> bool) -> Vec<Trade> {
     let t = |e: usize, x: usize, reason: &str, open: bool| Trade { dir: 1.0, legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: x, exit_px: c[x], reason: reason.into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
     let (mut out, mut cur) = (Vec::new(), None);
@@ -82,6 +92,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Exit the long when the 5-day ROC is above the 252-day ROC for two consecutive days.\""],
         notes: NOTE, claim: None }];
     all.extend(MORE.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "CMT · Level II", session: 0, dir: "Long", status: Status::Live, needs_volume: m.2, needs_vix: false, needs_series: m.3, book: BOOK, rules: m.5, notes: m.4, claim: None }));
+    all.extend(NO_DATA.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "CMT · Level II", session: 0, dir: "Long/Short", status: Status::NeedsData(m.2), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: m.3, notes: "", claim: None }));
     all
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("cmtl2_roc_woodshedder", "Woodshedder ROC method", "short ROC against long ROC")).or_else(|| MORE.iter().find(|m| m.0 == id).map(|m| (m.0, m.1, ""))) }
