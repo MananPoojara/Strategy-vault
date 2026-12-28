@@ -496,6 +496,21 @@ mod tests {
         assert_eq!((t[0].exit_i, t[0].exit_px), (72, 50.));
     }
     #[test]
+    fn hand_checked_cooper2_jack_in_the_box() {
+        let mut r: Vec<Row> = (0..80).map(|i| Row { ticker: "SPY".into(), date: format!("2000-{:03}", i),
+            open: 50., high: 51., low: 49., close: 50., volume: None }).collect();
+        r[69] = Row { open: 51., high: 55., low: 50., close: 54., ..r[69].clone() }; // 60-day high, widest range
+        r[70] = Row { open: 53., high: 54., low: 51., close: 53., ..r[70].clone() }; // inside day
+        r[71] = Row { open: 54.6, high: 57., low: 54.5, close: 56.9, ..r[71].clone() }; // buy 55.0625, winner and strong: hold
+        r[72] = Row { open: 57., high: 57.5, low: 55.5, close: 56., ..r[72].clone() }; // weak close: out
+        let daily = Params::from([("path".to_string(), 0.0)]);
+        let t = crate::books::jchr2::run("jchr2_jack_in_the_box", &Ctx::new(&r, &r, &[]), 0, 79, &daily).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (71, 55.0625, 72, 56.));
+        r[71] = Row { high: 55.1, close: 55., ..r[71].clone() }; // strong close but a loser: never held overnight
+        let t = crate::books::jchr2::run("jchr2_jack_in_the_box", &Ctx::new(&r, &r, &[]), 0, 79, &daily).unwrap();
+        assert_eq!((t[0].exit_i, t[0].exit_px), (71, 55.));
+    }
+    #[test]
     fn hand_checked_lizard_long_and_short() {
         let mut r: Vec<Row> = (0..20).map(|i| Row { ticker: "T".into(), date: format!("2000-{:03}", i),
             open: 50., high: 51., low: 49., close: 50., volume: None }).collect();
