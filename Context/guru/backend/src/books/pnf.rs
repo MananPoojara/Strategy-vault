@@ -48,7 +48,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d(IDS[18], "P&F pullback to the bullish support line: buy the uptrend where it meets the line", "dotip", "Long", &[
             "E|Dorsey's Trading Tips pdf pp.138-140 and 151-152: above its bullish support line, a column of O's comes back down to the line: buy there. The alternative entry printed there (prior chart support) is not run",
             "X|sell when the support line is broken; the stop moves up with the stock: a double bottom sell below the last O column (pp.151-152). The vertical count is a target to trail toward, not an exit",
-            "F|[2 unstated] (1) at the line = the O column reaches within one box of it; (2) filled at that day's close"]),
+            "F|[2 unstated] (1) at the line = the O column reaches within one box of it, and the bar is not itself a double bottom sell; (2) filled at that day's close"]),
     ];
     let b = |id: &'static str, name: &'static str, needs_series: &'static [&'static str], rules: &'static [&'static str]| StrategyDef { needs_series, rules,
         notes: "US index ETFs only (SPY, QQQ, DIA, IWM, MDY): NYSE breadth times the chosen fund (book market: the US stock market). Long or cash unless short = 1. Fills at the close of the signal day. Printed results have not been compared.",
@@ -103,8 +103,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     v.push(StrategyDef { notes: "Single stocks against the market benchmark (S&P 500 for US stocks, NIFTY 50 for Indian ones). Short or cash. Entry fills at that day's close. Printed results have not been compared.", needs_series: &["BENCH.C"],
         ..d(IDS[20], "P&F short: after a triple bottom break in a weak downtrend, short the rally", "dotip", "Short", &[
         "E|Dorsey's Trading Tips pdf pp.160-162: stock below its trend line, weak relative strength, a triple bottom broken: short the rally to resistance, the middle of the ten-week band (the 50-day average)",
-        "X|buy stop: cover on the next double top buy signal",
-        "F|[2 unstated] (1) the buy stop is that double top (the book says set one, not where); (2) the setup stays open until a double top buy or a new uptrend. The book says not all its listed conditions are needed; sector conditions are not run"]) });
+        "X|buy stop: cover on the next double top buy signal; no profit target (the price objective and reward / risk test are not applied)",
+        "F|[3 unstated] (3) the rally = a column of X's with the close at or above the 50-day average; (1) the buy stop is that double top (the book says set one, not where); (2) the setup stays open until a double top buy or a new uptrend. The book says not all its listed conditions are needed; sector conditions are not run"]) });
     v.push(StrategyDef { status: Status::NeedsData("point-in-time sector member lists (the book wants 100 or more stocks per sector, p.268)"), dir: "Long",
         ..b(IDS[13], "Sector Bullish Percent reversal", &[], &["E|Dorsey p.266-275: buy a sector on a reversal up from below 30 percent bullish", "X|defense on a reversal down from above 70"]) });
     v.push(d(IDS[14], "P&F signals with the 45-degree trend line: longs above the bullish support line only, shorts below the bearish resistance line only", "dotip", "Long/Short", &[
@@ -391,7 +391,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let line = price_of(v0 + (n - 1 - k0) as i64);
                 if x.c[i] > line && x.c[i] <= line * (1. + within / 100.) { buy = Some((1, x.c[i], 1., None)); used = n; }
             },
-            "pnf_pullback" => if flat && bull && !seed && !cur.up {
+            "pnf_pullback" => if flat && bull && !seed && !cur.up && !signal { // the bar of a double bottom sell is not bought
                 let at = v0 + (n - 1 - k0) as i64 + 1; // one box above the line
                 if cur.lo < at + 1 && cur.lo >= at - 1 && (created || before.lo > at) { buy = Some((1, x.c[i], 1., None)); }
             },

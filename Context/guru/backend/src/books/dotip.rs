@@ -25,8 +25,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(vec![p("rev", "Reversal in boxes (printed 3)", 3., 1., 6., 1.), p("short", "0 = long and flat; 1 = also sell short on the double bottom", 0., 0., 1., 1.),
         p("pullback", "1 = buy the first pullback after a signal instead of the breakout (pp.101-102, 120-121)", 0., 0., 1., 1.),
         p("poles", "1 = high pole warning also sells, low pole warning also buys (pp.99-103)", 0., 0., 1., 1.),
-        p("rr", "Enter only if the vertical-count reward is at least this many times the risk to the last bottom (pp.134-137 print 2; 0 = off)", 0., 0., 10., 0.5),
-        p("thirds", "1 = sell a third at +30 % and a third at +50 % (pp.152, 156)", 0., 0., 1., 1.)])
+        p("rr", "Enter only if the vertical-count reward is at least this many times the risk to the last bottom (pp.134-137 print 2; 0 = off; with pullback = 1 it is judged at the breakout price, not the pullback fill)", 0., 0., 10., 0.5),
+        p("thirds", "1 = sell a third at +30 % and a third at +50 % (pp.152, 156; applied to shorts too, though p.152 speaks of owned stock)", 0., 0., 1., 1.)])
 }
 
 /// the box index on the standard ladder: quarter point to $5 (20 boxes), half point to $20 (30), one point to $100 (80), two points to $200 (50), four points above
