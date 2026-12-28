@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel", "mptae_kst_12m", "mptae_kst_trend", "mptae_kst_dip", "mptae_discount_low", "mptae_yield_ema", "mptae_yield_pt", "mptae_secular_dev", "mptae_udvol_line", "mptae_udvol_kst"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel", "mptae_kst_12m", "mptae_kst_trend", "mptae_kst_dip", "mptae_discount_low", "mptae_yield_ema", "mptae_yield_pt", "mptae_secular_dev", "mptae_udvol_line", "mptae_udvol_kst", "mptae_arms150", "mptae_nnh_line"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -114,6 +114,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["F|A daily Know Sure Thing of upside volume and one of downside volume (p.565; spans Table 15.2)",
             "E|Buy when the upside-volume KST crosses above the downside-volume KST (p.566)", "X|Sell when it crosses below"],
           "[R4 #1058, 2 choices] short-term daily KST (ROC 10/15/20/30, simple averages 10/10/10/15); the price confirmation the book asks for has no printed rule and is not applied. Long or cash (p.short = 1 reverses). Market-wide NYSE volume 1965 to February 2020; the card stops there.") },
+        StrategyDef { needs_series: &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"], ..d("mptae_arms150", "Ten-day Arms index above 150", "Ch.26 · The Arms Index (p.566-572)",
+          &["F|Arms index = (advancing / declining issues) / (advancing / declining volume), taken over 10 days (p.566-567)",
+            "E|Buy when the 10-day reading rises above 150, a major low (p.567, p.572)", "X|[Our choice] sell 60 sessions later"],
+          "[R4 #1058, 3 choices] 10-day = simple average of the daily index (p.open = 1 takes the ratio of the 10-day totals, far rarer); buy on the day it crosses 1.50, though the book says the low may come 10 to 20 days later; exit after p.hold sessions (the book gives no sale). Market-wide NYSE data 1965 to February 2020. Long only.") },
+        StrategyDef { needs_series: &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"], ..d("mptae_nnh_line", "Cumulative net new high line against its 100-day average", "Ch.27 · New highs and lows (p.589-591)",
+          &["F|Add each day's NYSE new highs less new lows into a running total (p.589-590)",
+            "E|Buy when the total crosses above its 100-day moving average (p.590)", "X|Sell when it crosses below"],
+          "[R4 #1058, 2 choices] simple average; long or cash (p.short = 1 reverses). p.weekly8 = 1 is the book's other method: out while the 8-day average of net new highs is below zero (the book says weekly figures; we hold daily counts). NYSE counts to September 2020; the card stops there.") },
         d("mptae_roc_ma", "Rate of change crossing its moving average", "Ch.8 · Rate of Change (p.288)",
           &["E|Buy when the rate of change crosses above its moving average (p.288)", "X|Sell when it crosses below"],
           "[R4 #1058, 3 choices] 12-session ROC, 10-session simple average (p.roc, p.ma); the book's short-against-long average of ROC is the other printed form, not coded. Daily closes; long or cash (p.short = 1 reverses)."),
@@ -187,6 +195,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_yield_pt" => ("mptae_rate", "Pring TA Explained rates", "Yield peak-and-trough"),
         "mptae_udvol_line" => ("mptae_udvol", "Pring TA Explained up/down volume", "Line against average"),
         "mptae_udvol_kst" => ("mptae_udvol", "Pring TA Explained up/down volume", "KST crossover"),
+        "mptae_arms150" => ("mptae_arms", "Pring TA Explained Arms index", "Above 150"),
+        "mptae_nnh_line" => ("mptae_nnh", "Pring TA Explained new highs", "Cumulative line"),
         "mptae_secular_dev" => ("mptae_secular", "Pring TA Explained secular", "3/12-year deviation"),
         "mptae_coppock" => ("mptae_mom", "Pring TA Explained momentum", "Coppock buy, standard exits"),
         _ if id.starts_with("mptae_") => ("mptae_nt", "Pring TA Explained (not testable)", "-"),
@@ -224,6 +234,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_yield_ema" => vec![p("fast", "Fast EMA, months", 9., 2., 24., 1.), p("slow", "Slow EMA, months", 96., 24., 120., 1.), short],
         "mptae_udvol_line" => vec![p("ma", "Average, days", 200., 20., 300., 10.), p("both", "Price must confirm (1)", 0., 0., 1., 1.), short],
         "mptae_udvol_kst" => vec![short],
+        "mptae_arms150" => vec![p("level", "Level (book: 150)", 150., 110., 200., 5.), p("hold", "Sessions held", 60., 5., 250., 5.), p("open", "Ratio of 10-day totals (1)", 0., 0., 1., 1.)],
+        "mptae_nnh_line" => vec![p("ma", "Average of the line, days", 100., 20., 200., 10.), p("weekly8", "8-day net new highs above zero instead (1)", 0., 0., 1., 1.), short],
         "mptae_secular_dev" => vec![p("fast", "Short average, years", 3., 1., 5., 1.), p("slow", "Long average, years", 12., 8., 20., 1.), p("low", "Turn up from this deviation, %", -10., -40., 0., 1.), p("high", "Sell on a cross below this, %", 40., 10., 80., 1.)],
         "mptae_yield_pt" => vec![p("pct", "Swing size, % of the yield", 12.5, 5., 30., 0.5), short],
         "mptae_coppock" => vec![p("exit", "Exit: 0 = after hold bars, 1 = 2 x ATR(5) trail, 2 = first up close [0-2 not from the book]; 3 = Middleton: hold N months (S&C V.12:11, 1994)", 0., 0., 3., 1.),
@@ -429,6 +441,36 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             if from > end { return Some(vec![]); }
             states(x, from, to.min(end), &st, long_only, ["upside volume weakened", "upside volume strengthened"])
+        }
+        "mptae_arms150" => {
+            let v = [x.series("NYSE_ADV_DEC.Advances")?, x.series("NYSE_ADV_DEC.Declines")?, x.series("NYSE_ADV_DEC.AdvVolume")?, x.series("NYSE_ADV_DEC.DecVolume")?];
+            let idx: Vec<usize> = (0..n).filter(|&i| v.iter().all(|s| s[i].is_finite() && s[i] > 0.)).collect();
+            let (open, level, hold) = (g("open") >= 0.5, g("level") / 100., u("hold"));
+            let mut buy = vec![false; n];
+            let mut prev = f64::NAN;
+            for w in idx.windows(10) {
+                let t = |k: usize| w.iter().map(|&i| v[k][i]).sum::<f64>();
+                let a = if open { (t(0) / t(1)) / (t(2) / t(3)) } else { w.iter().map(|&i| (v[0][i] / v[1][i]) / (v[2][i] / v[3][i])).sum::<f64>() / 10. };
+                buy[w[9]] = prev <= level && a > level;
+                prev = a;
+            }
+            one_at_a_time(x, from, to, 1., |i| buy[i].then_some(i as f64), |i, at| i as f64 - at >= hold as f64, "held the set number of sessions")
+        }
+        "mptae_nnh_line" => {
+            let (hi, lo) = (x.series("NYSE_NEW_HIGHS")?, x.series("NYSE_NEW_LOWS")?);
+            let idx: Vec<usize> = (0..n).filter(|&i| hi[i].is_finite() && lo[i].is_finite()).collect();
+            let end = *idx.last()?;
+            let net: Vec<f64> = idx.iter().map(|&i| hi[i] - lo[i]).collect();
+            let (a, b) = if g("weekly8") >= 0.5 { (sma(&net, 8), vec![0.; net.len()]) } else {
+                let mut total = 0.;
+                let line: Vec<f64> = net.iter().map(|v| { total += v; total }).collect();
+                let m = sma(&line, u("ma"));
+                (line, m)
+            };
+            let mut st = vec![None; n];
+            for (k, &i) in idx.iter().enumerate() { st[i] = sign(a[k], b[k]); }
+            if from > end { return Some(vec![]); }
+            states(x, from, to.min(end), &st, long_only, ["net new highs weakened", "net new highs strengthened"])
         }
         "mptae_vol_break" => vol_break(x, from, to, u("ma"), g("mult")),
         "mptae_vol_record" => vol_record(x, from, to, u("look"), u("near")),
