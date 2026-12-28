@@ -405,6 +405,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["CRB_CARRIED", "DGS10_CARRIED"], false, None),
     ]);
     v.push(d("mkits_rect", "Rectangle breakout exploration (Appendix C)", "App. C Rectangles", "Long", Status::Live, RECT_RULES, RECT_NOTE, &[], true, None));
+    v.push(d("mkits_ci", "Congestion Index trend start (+20 / -20)", "Ch.9 Indicators", "Long/Short", Status::Live,
+        &["F|CI = Mov(ROC(C,X-1,%) / ((HHV(H,X)-LLV(L,X))/(LLV(L,X)+.01)+.000001), 3, E) (p.158; MetaStock code in App. A)",
+          "E|Buy: CI crosses above +20", "E|Short: CI crosses below -20", "X|The opposite signal reverses; option: CI reverses from beyond +85 / -85"],
+        "Intermarket Trading Strategies p.158. The book prints the levels, not a system: X = 28 is the S&P 500 example (p.159; the code's input default is 15, the book's own systems use 35 and 40); orders at the next open and the opposite signal as exit are project choices. No results printed.",
+        &[], false, None));
     v.push(d("mkits_ftse_nn", "FTSE neural network systems (5 NeuroShell nets)", "Ch.14 FTSE", "Long/Short", Status::NotTestable(NN),
         &["E|NeuroShell Day Trader prediction of FTSE from CAC/XOI/BIX inputs (Ch.14.5, Appendix B pp.357-366)"], NN, &[], false, None));
     v
@@ -420,6 +425,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mkits_euro_ma" => ("mkits_fx", "Katsanos forex systems", "Euro classic MA (single market)"),
         "mkits_euro_ma_im" => ("mkits_fx", "Katsanos forex systems", "Euro MA + CRB and 10-year yield filter"),
         "mkits_rect" => ("mkits_rect", "Katsanos rectangle breakout (App. C)", "Long · causal 5% ZigZag pivots"),
+        "mkits_ci" => ("mkits_ci", "Katsanos Congestion Index", "Trend start at +20 / -20"),
         "mkits_rs_fut" => ("mkits_rs", "Katsanos relative strength vs S&P 500", "Test I (no volume)"),
         "mkits_rs_etf" => ("mkits_rs", "Katsanos relative strength vs S&P 500", "Test II (VFI)"),
         x if x.starts_with("mkits_gold_") => ("mkits_gold", "Katsanos gold intermarket systems", "Gold (GLD) vs XAU / dollar index / silver"),
@@ -510,6 +516,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("im_sell", "IMO sell (LLV(IM,4) < level)", 50., 30., 60., 5.), p("im_cover", "IMO cover (HHV(IM,3) > level)", 50., 40., 70., 5.),
             p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.),
         ]),
+        "mkits_ci" => Some(vec![p("n", "Congestion Index length X", 28., 10., 50., 1.), p("exit85", "1 = also exit when the CI reverses from beyond +85 / -85", 0., 0., 1., 1.)]),
         "mkits_rect" => Some(vec![p("zz", "Peak/Trough minimum change (%), the code's A1", 5., 2., 10., 0.5), p("hold", "Inactivity stop (trading days after the entry bar)", 65., 20., 120., 5.)]),
         "mkits_rs_fut" | "mkits_rs_etf" => {
             let mut v = vec![
@@ -915,6 +922,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let u = |k: &str| fig.and_then(|f| f.0.iter().find(|l| l.0 == k)).map_or_else(|| u(k), |l| l.1);
             Some(gold_dxy(id, x, s2, from, to, &g, &u))
         }
+        "mkits_ci" => {
+            let c = ema(&ci(x, u("n").max(2)), 3);
+            let ex = g("exit85") == 1.0;
+            Some(next_open_reverse(x, from, to, 0, |t| ci_sig(&c, t),
+                |t, d| (ex && turn_sig(&c, t, 85.0, -85.0, false) == d).then_some("CI reversed from an extreme")))
+        }
         "mkits_rect" => Some(rect(x, from, to, g("zz") / 100.0, u("hold"))),
         _ => None,
     }
@@ -954,6 +967,10 @@ fn turn_sig(dv: &[f64], t: usize, hi: f64, lo: f64, back: bool) -> f64 {
     if b >= hi && (if back { c < hi } else { b > a && c < b }) { 1.0 }
     else if b <= lo && (if back { c > lo } else { b < a && c > b }) { -1.0 }
     else { 0.0 }
+}
+/// p.158: +1 when the smoothed CI crosses above +20, -1 when it crosses under -20.
+fn ci_sig(c: &[f64], t: usize) -> f64 {
+    if t == 0 { 0.0 } else if c[t] > 20.0 && c[t - 1] <= 20.0 { 1.0 } else if c[t] < -20.0 && c[t - 1] >= -20.0 { -1.0 } else { 0.0 }
 }
 /// Cover: ALERT(DIVERG>0,3) except Z-score, whose printed cover has no divergence term.
 fn z_cover_ok(z: bool, dpos: &[bool], t: usize) -> bool { z || alert(dpos, t, 3) }
@@ -1319,6 +1336,11 @@ mod tests {
         let r = rows(&(0..30).map(|i| 100. + i as f64).collect::<Vec<_>>());
         let x = Ctx::new(&r, &r, &[]);
         assert_eq!(run("mkits_gold_lrs_dxy", &x, 0, 29, &Params::new()).map(|t| t.len()), Some(0));
+    }
+    #[test]
+    fn congestion_index_crosses() { // p.158
+        let c = [19., 21., 22., 0., -21., -25.];
+        assert_eq!((0..6).map(|t| ci_sig(&c, t)).collect::<Vec<_>>(), [0., 1., 0., 0., -1., 0.]);
     }
     #[test]
     fn raw_level_turn_signals() { // #1045
