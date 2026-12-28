@@ -1,5 +1,5 @@
 //! R4 #1034/#1035: Kirkpatrick ch.15 chart patterns (p.323-349 PDF) on daily bars. The book draws them by eye,
-//! so every number here is a declared [Choice]. Swing points: the 5-bar fractal of the live card bwntd_fractal.
+//! so the open numbers are declared [Choice]s on the cards. Swing points: two bars each side (p.239), = bwntd_fractal. kdta_flag refused (R4 #1042): see authors/conv-1123/k6-kdta/.
 //! Python reference: authors/conv-1123/k6-kdta/ref_charts.py.
 use crate::books::bwntd::confirm;
 use crate::connors::{Ctx, Leg, Trade};
@@ -76,7 +76,6 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64) -> Vec<Trade>
         }
     }
     let (mut p, mut orders): (Vec<P>, Vec<Order>) = (vec![], vec![]);
-    let mut flags: [Option<(usize, f64, f64)>; 2] = [None, None]; // (pole-end bar, its price, pole start) long, short
     // open position: (dir, entry bar, entry px, stop, target, entry kind)
     let mut pos: Option<(f64, usize, f64, f64, f64, &'static str)> = None;
     let mut out = vec![];
@@ -104,16 +103,6 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64) -> Vec<Trade>
                 }
                 if !hit.is_empty() { orders.clear(); }
                 if hit.len() > 1 { hit.clear(); } // order of the two stops unknown
-            } else if id == "kdta_flag" {
-                for (s, d) in [(0usize, 1.0), (1, -1.0)] {
-                    let Some((m, top, base)) = flags[s] else { continue };
-                    if i > m + 15 || d * (c[i] - (top + base) / 2.0) < 0.0 { flags[s] = None; continue; }
-                    if d * (c[i] - top) <= 0.0 { continue; }
-                    flags[s] = None;
-                    if i < m + 5 { continue; } // a breakout this soon is no flag
-                    let stop = (m + 1..i).map(|j| if d > 0.0 { l[j] } else { h[j] }).fold(top, |a: f64, b| if d > 0.0 { a.min(b) } else { a.max(b) });
-                    hit.push((d, c[i], stop, c[i] + (top - base), "close"));
-                }
             } else if let Some(q) = orders.iter().find(|q| q.dir * (c[i] - q.level(i)) > 0.0).copied() {
                 orders.clear();
                 let tgt = if id == "kdta_wedge" { c[i] + q.dir * q.height } else { q.level(i) + q.dir * q.height };
@@ -133,11 +122,6 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64) -> Vec<Trade>
                 _ => p.push((m, v, up)),
             }
             orders = setup(id, &p, tol);
-            if id == "kdta_flag" && m >= from + 20 {
-                let d = if up { 1.0 } else { -1.0 };
-                let base = (m - 20..m).map(|j| if up { l[j] } else { h[j] }).fold(v, |a: f64, b| if up { a.min(b) } else { a.max(b) });
-                flags[if up { 0 } else { 1 }] = (d * (v - base) >= 0.15 * base).then_some((m, v, base));
-            }
         }
     }
     if let Some((d, e, ep, _, _, kind)) = pos { out.push(done(d, e, ep, to, c[to], "open", kind, true)); }

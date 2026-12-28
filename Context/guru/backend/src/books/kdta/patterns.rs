@@ -85,7 +85,7 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, nr: usize, k: f64) -> V
                         body(a) < m && body(b) > m && (o[b] - c[a]) * dir <= 0.0 && (c[b] - o[a]) * dir >= 0.0 && (c[i] - c[b]) * dir > 0.0
                             && if dir > 0.0 { h[i] > h[a].max(h[b]) } else { l[i] < l[a].min(l[b]) }
                     } else {
-                        body(a) > m && body(b) < body(a) / 2.0 && o[b].max(c[b]) < o[a].max(c[a]) && o[b].min(c[b]) > o[a].min(c[a])
+                        body(a) > m && o[b].max(c[b]) < o[a].max(c[a]) && o[b].min(c[b]) > o[a].min(c[a])
                             && body(i) > m && (c[i] - o[a]) * dir > 0.0
                     };
                     if !ok { continue; }
