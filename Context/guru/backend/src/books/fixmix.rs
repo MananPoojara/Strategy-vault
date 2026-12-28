@@ -86,7 +86,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         if id == MODEL_MIX { v.extend([
             ParamDef { key: "mix", label: "Model: 0 = conservative, 1 = moderate, 2 = aggressive, 3 = all stocks", def: 1., min: 0., max: 3., step: 1. },
             ParamDef { key: "global", label: "Assets: 0 = US only, 1 = global (adds EAFE and REITs)", def: 1., min: 0., max: 1., step: 1. },
-            ParamDef { key: "smid", label: "Mid/small-cap fund: 0 = IJH, 1 = IJR", def: 0., min: 0., max: 1., step: 1. }]); }
+            ParamDef { key: "smid", label: "Mid/small-cap fund: 0 = IJH, 1 = IJR", def: 0., min: 0., max: 1., step: 1. },
+            ParamDef { key: "band", label: "Restore: 0 = every year end, 1 = only when a fund is more than 5 points off target (a fifth of a target of 10 % or less)", def: 0., min: 0., max: 1., step: 1. }]); }
         else { v.push(ParamDef { key: "commodity", label: "Commodity fund: 0 = DBC, 1 = GSG", def: 0., min: 0., max: 1., step: 1. }); }
         if id == TWELVE { v.extend([
             ParamDef { key: "smallcap", label: "Small-cap value fund: 0 = VBR, 1 = IJS, 2 = IWN", def: 0., min: 0., max: 2., step: 1. },
@@ -105,6 +106,19 @@ pub fn decisions(dates: &[&str], listed: impl Fn(usize) -> bool, from: usize) ->
     out
 }
 
+/// The band rule (lane K5, R4 #1055; Davis PDF p.295): the first decision stays; a later one only if a fund has drifted more than 5 points from its
+/// target since the last trade (a fund with a target of 10 % or less: more than a fifth of its target). `c[a][k]` = close of fund a.
+pub fn banded(dec: Vec<usize>, w: &[f64], c: &[Vec<f64>]) -> Vec<usize> {
+    let mut out: Vec<usize> = Vec::new();
+    for k in dec {
+        let Some(&l) = out.last() else { out.push(k); continue };
+        let v: Vec<f64> = (0..w.len()).map(|a| w[a] * c[a][k] / c[a][l]).collect();
+        let sum: f64 = v.iter().sum();
+        if (0..w.len()).any(|a| (v[a] / sum - w[a]).abs() > if w[a] <= 0.10 + 1e-9 { 0.2 * w[a] } else { 0.05 }) { out.push(k); }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,5 +131,8 @@ mod tests {
         for s in 0..4 { assert!((twelve_weights(s).iter().sum::<f64>() - 1.0).abs() < 1e-12); }
         assert!((twelve_weights(3)[11] - 1. / 3.).abs() < 1e-12);
         assert!((WEIGHTS.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+        // 50/50: up 20 % against flat is 4.5 points off (kept), 25 % is 5.6 (restored)
+        let c = [vec![100., 120., 125.], vec![100., 100., 100.]];
+        assert_eq!(banded(vec![0, 1, 2], &[0.5, 0.5], &c), [0, 2]);
     }
 }

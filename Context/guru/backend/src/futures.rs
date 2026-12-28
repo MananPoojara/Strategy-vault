@@ -696,6 +696,7 @@ pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
 pub const SPX_CARDS: &[&str] = &["apsmts_zero_balance" /* lane K5, R4 #1050: Table 14-2 is on the S&P 500 1971-79 */, "rbhetf_s1", "rbhetf_s2", "rbhetf_s3", "rbhetf_s4" /* lane K8, R4 #922 (2): Hanna's book market */, "mzwws_fed_indicator" /* lane K6: Tables 4-5 are on the S&P 500 from 1958 */, "hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
     "mbsot_renshaw_divcon" /* K1: the book starts 1953; the vault S&P starts 1983 */,
     "mbsot_nhnl_tbill" /* K1: results from 1954; the vault S&P starts 1983 */,
+    "ddiv_eps_fall" /* K5: the quoted study starts 1927; the vault S&P starts 1983 */,
     "gibson_shen_spread" /* K1: the book starts 1970; the vault S&P starts 1983 */,
     "hassett_pe_average" /* K1: the average starts 1928; the vault S&P starts 1983 */,
     "dent_decennial" /* K1: the print starts 1952; the vault S&P starts 1983 */,
