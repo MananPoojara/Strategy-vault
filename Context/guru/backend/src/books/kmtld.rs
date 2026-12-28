@@ -24,6 +24,10 @@ const ASC: &str = "kmtldpp_ascending_base";
 
 const NOTE_ASC: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed (pdf pp.313-314): an ascending base is 9 to 18 weeks long with three sharp pullbacks, each pullback ending just above the low of the previous one; buy the breakout. Stop 7 to 8 percent (p.25), 8 used. Read on weekly bars, the breakout being the first daily close above the highest high of the completed weeks of the formation. Choices: (1) a pullback = a run of weeks closing below the week before, and there are exactly three; (2) no least depth is asked for 'sharp' (option `sharp`); (3) no fill is printed, so the close signal is bought at the next open (option fill = 1: at the close, not tradable); (4) the exit above the stop is the authors' Seven-Week Rule as on the card kmtldpp_sevenweek. No volume test (the passage states none). Long only, one position per stock.";
 
+const POD: &str = "kmtldpp_punchbowl_short";
+
+const NOTE_POD: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed: after a big run a fall of more than 50 percent, a rapid return to the old highs (pdf pp.228-229), the whole pattern some 28 to 40 weeks, examples from 8 weeks to a year, the right side rising in 4 to 8 weeks (pp.231, 233, 236, 238); short the first high-volume reversal off the right peak (p.235); cover around the 200-day average (p.230); stop 3 to 5 percent, 3 when the stock rallies on above-average volume (p.209). Used: left peak = highest high 40 to 260 sessions back; right side at most 40 sessions up from the low; cover by a resting order at the prior day's 200-day average; stop 5 percent. One short per left peak. Choices: (1) 'huge prior run' = the left peak at least 2 times the lowest low of the year before it (option `run`); (2) back at the old highs = within 10 percent under the left peak (option `near`); (3) 'high-volume reversal' = a close under the prior close on above-average volume, the right-side high made in the last 3 bars; (4) no fill is printed, so the close signal is sold at the next open (option fill = 1: at the close, not tradable). Option rally = 1 (pp.230, 232): after that short is closed, short again for 60 sessions whenever the high reaches the 50-day average, the close stays under it and volume is 35 percent under average. Borrowing is not modelled. Short only, no costs.";
+
 const SO3: &str = "kmtldpp_shakeout_three";
 
 const NOTE_SO3: &str = "[3 counted unstated choices (R4 #1059); UNVERIFIED] Printed: the stock undercuts a prior low within its base, quickly turns back, and is bought when it comes through that low plus three points (pdf p.94, 18 gives 21; pp.339-340, 47.67 gives 50.67); the turn should be swift; a base is at least five weeks long (p.308); stop 7 to 8 percent; sell on a violation of the 50-day average, of the 10-day average after seven weeks above it. Used: a resting buy stop, filled at the level or at the open when the bar opens above it, from the bar after the undercut for 5 sessions (option `wait`). Choices: (1) three points are scaled to the price as in the Amazon example, 3/47.67 = 6.3 percent (option `rise`; 16.7 is the Lumisys example; points = 1 adds 3 literally); (2) the prior low is the lowest low since the highest high of the last 40 sessions (option `look`), at least 5 sessions old, that high at least 25 sessions before the undercut; (3) the exit above the stop is the card kmtldpp_base_breakout's: 8 percent stop from the next bar and the guide-average violation. Long only, no costs.";
@@ -102,9 +106,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"adding three points to the support low at 18 gives you a buy point at 21\" (pdf p.94)",
             "E|\"a quick and sharp shakeout that immediately turns and begins rallying\" (p.339)",
             "X|7-8 percent stop, or a violation of the guide average"],
-        notes: NOTE_SO3, claim: None }]
+        notes: NOTE_SO3, claim: None },
+    StrategyDef { id: POD, name: "Punchbowl of death: short the heavy-volume reversal after a fast return to the old high", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
+        dir: "Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|a price run-up \"followed by an equally rapid price decline of more than 50 percent\", then \"a rapid run-up to old highs\" (pdf pp.228-229)",
+            "E|\"shortable on the first high-volume reversal off the peak\" (p.235)",
+            "X|\"covering around the 200-day moving average\" (p.230)",
+            "X|3-5 percent stop, the tighter 3 percent on a rally on above-average volume (p.209)"],
+        notes: NOTE_POD, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == BASE { return Some(("kmtld_base", "O'Neil disciple base breakout", "weekly base, volume breakout")); }
+    if id == POD { return Some(("kmtld_pod", "O'Neil disciple punchbowl of death", "punchbowl reversal short")); }
     if id == SO3 { return Some(("kmtld_so3", "O'Neil disciple shakeout plus three", "undercut and rally")); }
     if id == STAIR { return Some(("kmtld_stair", "O'Neil disciple stair-step bases", "three small bases, breakout")); }
     if id == LSFB { return Some(("kmtld_lsfb", "O'Neil disciple failed-base short", "late-stage base, 50-day break")); }
@@ -114,6 +127,13 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     (id == ID).then_some(("kmtld", "Trade Like an O'Neil Disciple", "pocket pivot, Seven-Week Rule")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let opt = |key, label| ParamDef { key, label, def: 0., min: 0., max: 1., step: 1. };
+    if id == POD { return Some(vec![
+        ParamDef { key: "run", label: "Prior run, left peak over the year's low (not stated)", def: 2., min: 1., max: 5., step: 0.25 },
+        ParamDef { key: "near", label: "Right peak within this percent of the left (not stated)", def: 10., min: 0., max: 25., step: 1. },
+        ParamDef { key: "stop", label: "Stop above the entry, percent (printed 3-5)", def: 5., min: 3., max: 8., step: 1. },
+        ParamDef { key: "rally", label: "1 = short later weak rallies into the 50-day average", def: 0., min: 0., max: 1., step: 1. },
+        crate::connors::fill_param(),
+    ]); }
     if id == SO3 { return Some(vec![
         ParamDef { key: "rise", label: "Rise above the undercut low, percent (3 points scaled, not stated)", def: 6.3, min: 2., max: 20., step: 0.1 },
         ParamDef { key: "points", label: "1 = add 3 points literally", def: 0., min: 0., max: 1., step: 1. },
@@ -534,8 +554,56 @@ fn failed_base(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+/// Punchbowl of death (pp.228-241).
+fn punchbowl(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (run_up, near, stop_pct) = (g("run", 2.), g("near", 10.) / 100., g("stop", 5.) / 100.);
+    let (rally, close_fill) = (g("rally", 0.) >= 0.5, at_close(p));
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let (a50, a200) = (sma(c, 50), sma(c, 200));
+    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+    let kind = if close_fill { "close" } else { "open" };
+    let trade = |e: usize, px: f64, t: usize, fill: f64, why: &str, open: bool| Trade { dir: -1., legs: vec![Leg { i: e, px, w: 1.0 }], exit_i: t, exit_px: fill, reason: why.into(), entry_kind: kind, signal_i: t, open, exits: vec![] };
+    let mut out = Vec::new();
+    let mut pos: Option<(usize, f64, f64)> = None; // entry bar, price, stop percent
+    let (mut pend, mut used, mut since) = (false, None::<usize>, None::<usize>);
+    for t in 261..=to {
+        if pend { pos = Some((t, o[t], stop_pct)); pend = false; }
+        if let Some((e, px, pct)) = pos {
+            if !(close_fill && e == t) {
+                let (stop, target) = (px * (1. + pct), a200[t - 1]);
+                if h[t] >= stop { out.push(trade(e, px, t, o[t].max(stop), "stop above the entry", false)); pos = None; }
+                else if l[t] <= target { out.push(trade(e, px, t, o[t].min(target), "200-day average", false)); pos = None; }
+            }
+        }
+        if !vol[t].is_finite() { continue; }
+        let mean = vol[t - 50..t].iter().sum::<f64>() / 50.;
+        if let Some((e, px, _)) = pos {
+            if t > e && c[t] > c[t - 1] && vol[t] > mean { pos = Some((e, px, stop_pct.min(0.03))); }
+            continue;
+        }
+        let m = (t - 260..=t - 40).max_by(|&a, &b| h[a].total_cmp(&h[b])).unwrap_or(t - 40);
+        let mut signal = false;
+        if used != Some(m) && h[t] >= h[m] * (1. - near) && c[t] < c[t - 1] && vol[t] > mean {
+            let b = (m + 1..t).rev().min_by(|&a, &b| l[a].total_cmp(&l[b])).unwrap_or(t);
+            let top = (b..=t).rev().max_by(|&a, &b| h[a].total_cmp(&h[b])).unwrap_or(t);
+            let base = l[m.saturating_sub(260)..=m].iter().copied().fold(f64::MAX, f64::min);
+            if l[b] < 0.5 * h[m] && t - b <= 40 && top + 2 >= t && h[m] >= run_up * base && c[t] > a200[t] {
+                (used, since, signal) = (Some(m), Some(t), true);
+            }
+        }
+        if rally && !signal && since.is_some_and(|s| t > s && t - s <= 60) && h[t] >= a50[t] && c[t] < a50[t] && vol[t] <= 0.65 * mean && c[t] > a200[t] { signal = true; }
+        if signal && t >= from && t < to {
+            if close_fill { pos = Some((t, c[t], stop_pct)); } else { pend = true; }
+        }
+    }
+    if let Some((e, px, _)) = pos { out.push(trade(e, px, to, c[to], "open", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == BASE { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p, false)); }
+    if id == POD { return (from < to && to < x.r.len()).then(|| punchbowl(x, from, to, p)); }
     if id == SO3 { let mut q = p.clone(); q.insert("shake".into(), 1.); q.remove("fill"); return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, &q, false)); }
     if id == STAIR { let mut q = p.clone(); q.insert("stair".into(), 1.); return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, &q, false)); }
     if id == LSFB { return (from < to && to < x.r.len()).then(|| failed_base(x, from, to, p)); }
@@ -622,6 +690,21 @@ mod tests {
         let t = run(BASE, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 71, 72));
         assert!((t[0].exit_px - 102. * 0.92).abs() < 1e-9);
+    }
+    /// Rise 40 to 100, fall to 45, 60 flat bars, 30 bars back to 95, a heavy down bar, sold at the next open, covered at the 200-day average.
+    #[test]
+    fn a_punchbowl_reversal_is_shorted() {
+        let mut c: Vec<f64> = (0..150).map(|k| 40. + 0.4 * k as f64).chain([100.]).collect();
+        c.extend((1..=55).map(|k| 100. - k as f64));
+        c.extend(vec![45.; 60]);
+        c.extend((1..=30).map(|k| 50. + 1.5 * k as f64));
+        let mut b: Vec<(f64, f64, f64, f64, f64)> = c.iter().map(|&c| (c, c + 0.5, c - 0.5, c, 1000.)).collect();
+        let buy = b.len() + 1;
+        b.extend([(95., 96., 89., 90., 2000.), (89., 89.5, 88., 89., 1000.), (80., 80., 40., 41., 1000.)]);
+        let rows: Vec<Row> = b.iter().enumerate().map(|(i, &(o, h, l, c, v))| Row { ticker: "T".into(), date: format!("{}-{:02}-{:02}", 2001 + i / 336, i / 28 % 12 + 1, i % 28 + 1), open: o, high: h, low: l, close: c, volume: Some(v) }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(POD, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px, t[0].reason.as_str()), (1, buy, 89., "200-day average"));
     }
     /// Flat at 100, a 110 peak, 24 bars lower with a low of 90, a rally, an undercut to 89, then up through 90 * 1.063 = 95.67.
     #[test]
