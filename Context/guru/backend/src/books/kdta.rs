@@ -202,7 +202,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"This system uses the ATR over five periods added to and subtracted from a five-period SMA of prices.\" (p.305)",
               "E|[Choice] buy at the close when it is above the upper band; sell short at the close when it is below the lower band",
               "X|[Choice] the opposite signal reverses the position",
-              "A|[Choice] 4: (1) band width = 1 ATR (p.k; the book prints no multiplier); (2) the average is of closes and the ATR a simple mean; (3) a close beyond the band, filled at that close; (4) exit on the opposite breakout. The book's breakout use is its general remark on bands."],
+              "A|[Choice] 4: (1) band width = 1 ATR (p.305-306; the book prints no multiplier); (2) the average is of closes and the ATR a simple mean; (3) a close beyond the band, filled at that close; (4) exit on the opposite breakout. The book's breakout use is its general remark on bands."],
             "Book market not stated; daily bars of the chosen instrument. No costs. No figures printed."),
         nt("kdta_connors_wr", "Connors wide-range bar reversal", "Ch 17 · Wide-range bar (p.391)", "Long/Short",
            "duplicate: Connors's Wide Range Exhaustion Gap Reversal is already in the vault (ats_wide_range_gap, also btp2_wide_range_exhaustion_gap_long and _short); K&D only cites it",
