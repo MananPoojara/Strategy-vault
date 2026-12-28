@@ -11,7 +11,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "tdnmtt";
 // Admitted 2026-10-24 (authors/demark/admission/SOURCE-CONTRACT.md): complete rules with independent US/India ledgers.
 pub const REVIEWED: &[&str] = &["tdnmtt_seq_long", "tdnmtt_seq_short", "tdnmtt_combo1_long", "tdnmtt_combo1_short", "tdnmtt_combo2_long", "tdnmtt_combo2_short",
-    "tdnmtt_tdst", "tdnmtt_tdma1", "tdnmtt_tdma2", "tdnmtt_tj", "tdnmtt_carrie", "tdnmtt_meghan", "tdnmtt_rocke"];
+    "tdnmtt_plurality", "tdnmtt_tdst", "tdnmtt_tdma1", "tdnmtt_tdma2", "tdnmtt_tj", "tdnmtt_carrie", "tdnmtt_meghan", "tdnmtt_rocke"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static str, status: Status,
@@ -67,7 +67,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("tdnmtt_combo2_short", "TD Combo version 2 sell (DeMark's profit level and stop)", "Ch 3 · TD Combo", "Short", Live, COMBO_RULES, combon),
         d("tdnmtt_trap_long", "TD Trap upside breakout, out on the close", "Ch 6 · Price breakouts", "Long", Live, TRAP_RULES, trapn),
         d("tdnmtt_trap_short", "TD Trap downside breakout, out on the close", "Ch 6 · Price breakouts", "Short", Live, TRAP_RULES, trapn),
-        d("tdnmtt_plurality", "TD Plurality", "Ch 1 · Oscillators", "Long/Short", NotTestable("composite chosen by the trader; no exit (p.34-39)"), &[], nt),
+        d("tdnmtt_plurality", "TD Plurality (printed two-comparison composite)", "Ch 1 · Oscillators", "Long/Short", Live, &[
+            "F|Each day adds +1 or -1 for close against open and +1 or -1 for close against the prior close (0 when equal); TD Plurality is the sum over 5 days (scan pp.30-31, Fig 1.9b).",
+            "E|Buy after Plurality falls below -2.5: the first close above the close 3 days earlier while Plurality is still below zero; a reading above zero cancels. Sell is the mirror above +2.5.",
+            "X|Held until the opposite signal [not printed]; fills on the signal close [not printed]."], "The printed example composite (the book calls Plurality a shell), 3 unstated choices (R4 #1085). No result printed."),
         d("tdnmtt_tdst", "TD Setup Trend (TDST) breakout", "Ch 2 · TD Sequential", "Long/Short", Live, &[
             "E|TDST (scan pp.44-45): long on the first close above the highest true high of the last buy Setup period (9 or more closes below the close 4 bars earlier); short on the first close below the lowest true low of the last sell Setup period. Each level signals once.",
             "X|Printed failure exits: no higher high (lower low) than the breakout day's within 3 days, or an opening gap against the breakout the next day that is not filled that day: out on that close.",
@@ -110,6 +113,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "tdnmtt_combo2_short" => ("tdnmtt_combo", "TD Combo (1997)", "Version 2 · Sell"),
         "tdnmtt_trap_long" => ("tdnmtt_trap", "TD Trap", "Upside"),
         "tdnmtt_trap_short" => ("tdnmtt_trap", "TD Trap", "Downside"),
+        "tdnmtt_plurality" => ("tdnmtt_plurality", "TD Plurality", ""),
         "tdnmtt_tdst" => ("tdnmtt_tdst", "TD Setup Trend", ""),
         "tdnmtt_tdma1" => ("tdnmtt_tdma", "TD Moving Average", "I"),
         "tdnmtt_tdma2" => ("tdnmtt_tdma", "TD Moving Average", "II"),
@@ -144,6 +148,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("ref_true", "Reference: 1 true high/low, 0 high/low", 1., 0., 1., 1.), p("skip_both", "Path 0 only: skip days breaking both sides", 1., 0., 1., 1.),
             // intraday wave 1
             p("path", "1 = real 1-minute bars: whichever side breaks out first is the trade (book Fig 6.19); 0 = [Not from the book] daily bars (skip_both)", 1., 0., 1., 1.)],
+        "tdnmtt_plurality" => vec![p("len", "Days summed", 5., 3., 10., 1.), p("band", "Extreme beyond", 2.5, 1.5, 6.5, 1.), p("look", "Confirming close against N days earlier", 3., 2., 5., 1.)],
         "tdnmtt_tdst" => vec![p("setup_n", "Setup: consecutive closes", 9., 7., 11., 1.), p("look", "Setup: vs close N bars earlier", 4., 3., 5., 1.),
             p("fail_days", "Days allowed for a new extreme beyond the breakout day", 3., 1., 5., 1.)],
         "tdnmtt_tdma1" => vec![p("look", "Low above all of the N prior lows", 12., 8., 20., 1.), p("len", "Average length", 5., 3., 10., 1.), p("days", "Days the average is shown", 4., 2., 8., 1.)],
@@ -162,6 +167,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let short = id.ends_with("_short");
     let n = |k: &str| g(k).round().max(1.) as usize;
     match id {
+        "tdnmtt_plurality" => return Some(plurality(x, from, to, n("len"), g("band"), n("look"))),
         "tdnmtt_tdst" => return Some(tdst(x, from, to, n("setup_n"), n("look"), n("fail_days"))),
         "tdnmtt_tdma1" => return Some(tdma1(x, from, to, n("look"), n("len"), n("days"))),
         "tdnmtt_tdma2" => return Some(tdma2(x, from, to, n("fast"), n("slow"))),
@@ -263,6 +269,28 @@ fn tdst(x: &Ctx, from: usize, to: usize, need: usize, look: usize, days: usize) 
     out
 }
 
+fn plurality(x: &Ctx, from: usize, to: usize, len: usize, band: f64, look: usize) -> Vec<Trade> {
+    let (o, c) = (&x.o, &x.c);
+    let step = |a: f64, b: f64| if a > b { 1.0 } else if a < b { -1.0 } else { 0.0 };
+    let mut armed = [false; 2]; // 0 buy, 1 sell
+    let mut pos: Option<Trade> = None;
+    let mut out = vec![];
+    for i in len.max(look)..=to {
+        let v: f64 = (i + 1 - len..=i).map(|k| step(c[k], o[k]) + step(c[k], c[k - 1])).sum();
+        for (k, d) in [1.0f64, -1.0].into_iter().enumerate() {
+            if v * d < -band { armed[k] = true; }
+            if v * d > 0. { armed[k] = false; }
+            if !(armed[k] && v * d < 0. && (c[i] - c[i - look]) * d > 0.) { continue; }
+            armed[k] = false;
+            if i < from || pos.as_ref().is_some_and(|t| t.dir == d) { continue; }
+            if let Some(t) = pos.take() { out.push(exit(t, i, c[i], "opposite signal")); }
+            if i < to { pos = Some(entry(d, i, c[i], "close")); }
+        }
+    }
+    if let Some(t) = pos { out.push(still_open(t, x, to)); }
+    out
+}
+
 fn mean(v: &[f64], i: usize, n: usize) -> f64 { v[i + 1 - n..=i].iter().fold(0., |s, a| s + a) / n as f64 }
 
 fn tdma1(x: &Ctx, from: usize, to: usize, look: usize, size: usize, days: usize) -> Vec<Trade> {
@@ -346,6 +374,17 @@ mod tests {
     use super::*;
     use crate::Row;
     fn row(i: usize, o: f64, h: f64, l: f64, c: f64) -> Row { Row { ticker: "T".into(), date: format!("{:04}-01-01", 1900 + i), open: o, high: h, low: l, close: c, volume: None } }
+    #[test]
+    fn plurality_buys_the_first_higher_close_while_still_below_zero() {
+        // five falling days (Plurality -10), then a jump above the close 3 days earlier with the sum still below zero
+        let mut r: Vec<Row> = (0..10).map(|i| { let c = 100. - i as f64; row(i, c + 0.5, c + 1., c - 1., c) }).collect();
+        r.push(row(10, 90., 95., 89., 94.));
+        r.push(row(11, 94., 95., 93., 94.));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = plurality(&x, 0, 11, 5, 2.5, 3);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].open), (1., 10, true));
+    }
     #[test]
     fn tdma2_holds_until_both_averages_turn() {
         let mut r: Vec<Row> = (0..60).map(|i| { let c = 100. + i as f64; row(i, c, c, c, c) }).collect();
