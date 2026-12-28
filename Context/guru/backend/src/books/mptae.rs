@@ -788,10 +788,10 @@ fn diffusion(x: &Ctx, share: &std::collections::BTreeMap<String, f64>, smooth: u
 }
 
 /// Monthly long-term KST (ROC months, SMA months), Table 15.2.
-const MONTHLY: [(usize, usize); 4] = [(9, 6), (12, 6), (18, 6), (24, 9)];
+pub(crate) const MONTHLY: [(usize, usize); 4] = [(9, 6), (12, 6), (18, 6), (24, 9)];
 
 /// Four smoothed rates of change weighted 1-4.
-fn kst(v: &[f64], parts: &[(usize, usize); 4]) -> Vec<f64> {
+pub(crate) fn kst(v: &[f64], parts: &[(usize, usize); 4]) -> Vec<f64> {
     let mut out = vec![0.; v.len()];
     for (w, &(r, s)) in parts.iter().enumerate() {
         let roc: Vec<f64> = (0..v.len()).map(|i| if i >= r { 100. * (v[i] / v[i - r] - 1.) } else { f64::NAN }).collect();
