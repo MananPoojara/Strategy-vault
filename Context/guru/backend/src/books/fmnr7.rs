@@ -15,6 +15,8 @@ pub const SECOND: &str = "fmnr7_second_rise";
 pub const ALARM: &str = "fmnr7_silent_alarm";
 pub const BEAR: &str = "fmnr7_bear_rally";
 pub const ROLL: &str = "fmnr7_rsi_rollover";
+pub const WATCH: &str = "fmnr7_third_watch";
+const NOTE_WATCH: &str = "[2 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.307-309): the 3rd watch scan takes a breakout to a 6-month high, with no new high within 4 weeks before it and volume at least 150 % of average, on the daily close; place a trailing stop once the position is in profit, or sell into the first sharp expansion. Read as: the close passes the highest high of the 126 bars before, that high is more than 20 bars old, entry at the next open. Choices: (1) the volume average is 50 bars; (2) exit: stop under the breakout bar's low, raised to the previous bar's low once a bar has closed above the entry (option exit = 1: same first stop, sell at the close of the first up bar whose range is 1.5 times the 20-bar average). Not coded: the cup and handle shape, entry before the breakout on a narrow bar (p.308) and the first-pullback entry. No result is compared.";
 const NOTE_BEAR: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.120): in a sustained downtrend let the price reach overbought on a 14-day RSI, and as it tops out sell the reversal. Choices: (1) downtrend is a close below the 200-day average (parameter; the page also names the 50-day); (2) overbought is 80, from the 20-80 setting of p.174; (3) the reversal is the first close under the previous bar's low within 5 bars of the reading, filled at the next open (the page wants a double top on a lower time frame, which daily bars cannot show); (4) exit: cover at the lowest low of the last 20 bars, or above the highest high since the reading; both inside one bar count as the stop, and a signal with the next open already past either level is skipped. Left out: the 62 % limit of a squeeze and the major support and resistance test (p.120), so the card trades more often than the book. No result is compared.";
 const NOTE_ROLL: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.174): a 14-day RSI with a 7-day average; follow the signal when it reaches extreme territory and rolls over; 20-80 works for RSI. Choices: (1) the extremes are those 80 and 20; (2) rolling over is the first downturn (upturn) of the average while it was at the extreme, one signal per visit, filled at the next open; (3) the trade is held until the opposite signal, with no stop. Left out: the printed precondition \"after rapid price change\", which has no amounts, so the card trades more often than the book. No result is compared.";
 
@@ -116,10 +118,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Follow the signals when RSI penetrates extreme territory after rapid price change and then rolls over\" (p.174)",
             "X|No exit is printed: held until the opposite signal",
         ],
-        notes: NOTE_ROLL, claim: None }]
+        notes: NOTE_ROLL, claim: None },
+    StrategyDef { id: WATCH, name: "3rd watch: breakout to a 6-month high after 4 weeks without one, on 150 % volume", group: "Breakouts", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"breakouts that occur within 6-month highs\" with \"no new high within 4 weeks of the signal\" (pdf p.307)",
+            "F|\"volume to spike at least 150% of average on the breakout bar\" (p.307)",
+            "X|\"Place a trailing stop below price as soon as the position moves into a profit\" (p.308)",
+        ],
+        notes: NOTE_WATCH, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == SECOND { return Some((SECOND, "Farley second rise", "short the second rise into a double top")); }
+    if id == WATCH { return Some((WATCH, "Farley 3rd watch", "6-month high breakout on volume")); }
     if id == BEAR { return Some((BEAR, "Farley bear rally short", "overbought rally in a downtrend, sold on reversal")); }
     if id == ROLL { return Some((ROLL, "Farley RSI rollover", "smoothed RSI turns back from an extreme")); }
     if id == ALARM { return Some((ALARM, "Farley silent alarm", "quiet high-volume bar, trade the way out")); }
@@ -153,6 +164,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "vn", label: "Bars of the volume average", def: 50., min: 50., max: 60., step: 10. },
         ParamDef { key: "m", label: "Bars of the congestion the alarm bar stays inside", def: 20., min: 5., max: 60., step: 5. },
         ParamDef { key: "tk", label: "Entry and stop offset beyond the alarm bar, price units", def: 0.01, min: 0., max: 0.1, step: 0.01 }]); }
+    if id == WATCH { return Some(vec![
+        ParamDef { key: "vn", label: "Bars of the volume average", def: 50., min: 20., max: 60., step: 10. },
+        ParamDef { key: "exit", label: "0 = trailing stop once in profit; 1 = sell at the close of the first sharp expansion bar", def: 0., min: 0., max: 1., step: 1. }]); }
     if id == BEAR { return Some(vec![
         ParamDef { key: "level", label: "RSI 14 reading that counts as overbought", def: 80., min: 60., max: 90., step: 5. },
         ParamDef { key: "ma", label: "Downtrend: close below this simple average", def: 200., min: 50., max: 200., step: 50. },
@@ -442,8 +456,36 @@ fn rsi_rollover(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+fn third_watch(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let vn = p.get("vn").copied().unwrap_or(50.).clamp(20., 60.) as usize;
+    let expansion = p.get("exit").copied().unwrap_or(0.) == 1.;
+    let v = |k: usize| x.r[k].volume.unwrap_or(0.);
+    let mut out = Vec::new();
+    let mut pos: Option<(usize, f64, f64, bool)> = None; // entry bar, entry price, stop, has closed in profit
+    for i in 0..=to {
+        if let Some((e, ep, mut stop, mut won)) = pos {
+            if won { stop = stop.max(x.l[i - 1]); }
+            let wide = x.h[i] - x.l[i];
+            let sharp = expansion && i > e && x.c[i] > x.o[i] && reaches(wide, 1.5 * (i - 20..i).map(|k| x.h[k] - x.l[k]).sum::<f64>() / 20.);
+            if reaches(stop, x.l[i]) { out.push(day_trade(1., e, ep, i, x.o[i].min(stop), "stop", "limit", false)); pos = None; }
+            else if sharp { out.push(day_trade(1., e, ep, i, x.c[i], "first expansion bar", "limit", false)); pos = None; }
+            else { won = won || (!expansion && crate::connors::dm_gt(x.c[i], ep, ep)); pos = Some((e, ep, stop, won)); }
+        }
+        if pos.is_some() || i < from.max(126).max(vn) || i >= to { continue; }
+        let top = x.h[i - 126..i].iter().fold(f64::MIN, |a, &b| a.max(b));
+        let avg = (i - vn..i).map(v).sum::<f64>() / vn as f64;
+        if !crate::connors::dm_gt(x.c[i], top, x.c[i]) || x.h[i - 20..i].iter().any(|&h| reaches(h, top)) || avg <= 0. || v(i) < 1.5 * avg { continue; }
+        let ep = x.o[i + 1];
+        if reaches(x.l[i], ep) { continue; } // the next open is already under the stop
+        pos = Some((i + 1, ep, x.l[i], false));
+    }
+    if let Some((e, ep, ..)) = pos { out.push(day_trade(1., e, ep, to, x.c[to], "open", "limit", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == SECOND { return (from < to && to < x.r.len()).then(|| second_rise(x, from, to, p)); }
+    if id == WATCH { return (from < to && to < x.r.len()).then(|| third_watch(x, from, to, p)); }
     if id == BEAR { return (from < to && to < x.r.len()).then(|| bear_rally(x, from, to, p)); }
     if id == ROLL { return (from < to && to < x.r.len()).then(|| rsi_rollover(x, from, to, p)); }
     if id == ALARM { return (from < to && to < x.r.len()).then(|| silent_alarm(x, from, to, p)); }
@@ -571,6 +613,17 @@ mod tests {
         assert!(run(BEAR, &x, 0, rows.len() - 1, &p).unwrap().iter().all(|t| t.dir == -1. && t.exit_i >= t.legs[0].i));
         let t = run(ROLL, &x, 0, rows.len() - 1, &p).unwrap();
         assert!(t.windows(2).all(|w| w[0].dir != w[1].dir && w[0].exit_i == w[1].legs[0].i));
+    }
+    /// Invented bars: 126 quiet bars with the top early, then a close above it on double volume; the next bar falls through its low.
+    #[test]
+    fn a_third_watch_breakout_is_bought_next_open_and_stopped_under_its_low() {
+        let mut b: Vec<(f64, f64, f64, f64, f64)> = vec![(100., 101., 99., 100., 10.); 130];
+        b[5].1 = 105.;
+        b.extend([(100., 108., 100., 107., 30.), (107., 108., 106., 107., 10.), (107., 107., 99., 99., 10.)]);
+        let rows: Vec<crate::Row> = b.iter().enumerate().map(|(i, &(o, h, l, c, v))| crate::Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: o, high: h, low: l, close: c, volume: Some(v) }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(WATCH, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1, 131, 132, 100.));
     }
     #[test]
     fn fmnr7_runs() {
