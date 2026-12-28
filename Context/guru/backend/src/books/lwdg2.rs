@@ -24,6 +24,9 @@ macro_rules! def {
 const VOL_X: &str = "X|\"buy the open and exit at the close\", $0 slippage and commissions (Tables 1-4, p.149-152)";
 const VOL_N: &str = "Tables 1-4 (p.149-152), S&P futures 04/21/82-03/10/87, 1,236 market days. Volume = the instrument's own daily volume (SPX: index volume; NIFTY: index volume where present). Compare win % and frequency, not dollars.";
 
+const VCO_SERIES: &[&str] = &["NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume", "NYSE_ADV_DEC.UnchVolume"];
+const VCO_N: &str = "[Unstated, R4 #339: (1) the pattern traded is +-+, the one the text on p.239 names most bullish (the options give the other seven, all bought, as in the table); (2) the table buys \"tomorrow's open\" after \"today's open\": read as the open that completes the pattern, sold on that day's close; (3) an unchanged volume, close or open means no trade.] Volume is total NYSE share volume (advancing + declining + unchanged), as the book (p.238-239), 1965-03-01 to 2020-02-10; no signals after that. On the few futures days without an NYSE row (the exchange shut) there is no reading: no signal on the next two days. Printed, S&P futures 04/21/82-03/10/87, $500 a point, no costs, trades / winners / dollars: --- 148/84/+22,500; --+ 143/66/-7,775; -+- 121/55/+3,850; -++ 145/72/+2,575; +-- 98/61/+23,500; +-+ 137/77/+26,950; ++- 156/81/+6,900; +++ 170/74/-15,575. Independent recomputation on Norgate &SP back-adjusted bars, same window: 155/89/+25,590; 154/73/-5,225; 120/55/-3,680; 150/74/+7,890; 108/62/+15,655; 142/79/+23,370; 170/94/+11,740; 176/73/-20,260. The signs agree for seven of the eight (-+- differs); the figures are not reproduced.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::{Live, NeedsData, NotTestable};
     let mut v = vec![
@@ -46,6 +49,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"IF VOLUME GREATER THAN YESTERDAY AND CLOSE LESS THAN YESTERDAY\"", "E|\"THEN BUY THE OPEN\"", VOL_X], VOL_N),
         def!("lwdg2_vol_dn_dn", "Volume down, close down: buy next open (Table 4)", "Ch 8 · Volume myths", "Long", Live, true,
             &["F|\"IF VOLUME LESS THAN YESTERDAY AND CLOSE LESS THAN YESTERDAY\"", "E|\"THEN BUY THE OPEN\"", VOL_X], VOL_N),
+        // R4 #1003 (row 47 of catalog-1214/missed-rules/DECIDE-1228.tsv): the volume of the whole NYSE, as the book
+        // not needs_series: the NYSE is shut on a few futures days, and requiring an unbroken series would cut 1982-2020 down to 1985-2010
+        def!("lwdg2_vco_test2", "Volume up, close down, next open up: buy that open (V,C,O Test 2)", "Ch 8 · Volume myths", "Long", Live, false,
+            &["F|Three readings, printed p.238-239: today's volume against yesterday's (V), today's close against yesterday's (C), tomorrow's open against today's close (O). Test 2: \"the data collected on tomorrow is after the fact of today's open\"",
+              "E|\"+-+ has a very bullish bias\", \"volume is up, price closes down ... but the next day opens higher than the previous day's close\" (p.239): buy that opening",
+              "X|\"today's open exit today's close\" (p.239, Test 2 table); no stop is given"],
+            VCO_N),
         def!("lwdg2_weekly_entry", "Weekly entry signal", "Ch 3 · Weekly trading signal", "Long/Short", Live, false,
             &["F|Buy: \"A Monday morning opening that is lower than the previous week's low\" (p.34); the week's first session is used when Monday is a holiday [Read]",
               "E|\"then a rally in the market that rallies above the previous week's low, by 1 or 2 ticks\" (p.34): buy stop at the previous week's low + p.ticks x p.tick during that week (default 1 tick of 0.05, the S&P futures tick)",
@@ -100,6 +110,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "lwdg2_vol_dn_up" => ("lwdg2_vol", "Volume / price studies", "Vol down, close up"),
         "lwdg2_vol_up_dn" => ("lwdg2_vol", "Volume / price studies", "Vol up, close down"),
         "lwdg2_vol_dn_dn" => ("lwdg2_vol", "Volume / price studies", "Vol down, close down"),
+        "lwdg2_vco_test2" => ("lwdg2_vol", "Volume / price studies", "Volume, close and next open"),
         "lwdg2_weekly_entry" => ("lwdg2_weekly", "Weekly entry signal", ""),
         "lwdg2_sli" => ("lwdg2_daytrade", "Williams day trades (1985 seminar)", "SLI"),
         "lwdg2_money_supply_bonds" => ("lwdg2_daytrade", "Williams day trades (1985 seminar)", "Thursday follows Wednesday (T-Bonds)"),
@@ -119,6 +130,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             // intraday wave 1: whichever number trades first is the day's trade; a minute reaching both without opening through one = unknown order, no trade
             p("path", "1 = real 1-minute bars (fills at the level or the minute's open; days without minute data make no trade), 0 = [Not from the book] daily bar path", 1.0, 0.0, 1.0, 1.0)],
         "lwdg2_vol_up_up" | "lwdg2_vol_dn_up" | "lwdg2_vol_up_dn" | "lwdg2_vol_dn_dn" | "lwdg2_sli" | "lwdg2_dc_lower_open" | "lwdg2_hh_gap_sell" | "lwdg2_money_supply_bonds" => vec![],
+        "lwdg2_vco_test2" => vec![p("vol", "Volume against the day before: 1 = up, -1 = down", 1.0, -1.0, 1.0, 2.0),
+            p("close", "Close against the day before: 1 = up, -1 = down", -1.0, -1.0, 1.0, 2.0),
+            p("open", "Next open against that close: 1 = up, -1 = down", 1.0, -1.0, 1.0, 2.0)],
         "lwdg2_weekly_entry" => vec![p("ticks", "Ticks beyond last week's low/high", 1.0, 1.0, 4.0, 1.0), p("tick", "Tick size in index points (S&P futures 0.05)", 0.05, 0.01, 1.0, 0.01)],
         _ => return None,
     })
@@ -180,6 +194,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let vok = if vup { v1 > v2 } else { v1 < v2 };
                 let cok = if cup { c[i - 1] > c[i - 2] } else { c[i - 1] < c[i - 2] };
                 if vok && cok { (Some(Ent::Open), None) } else { none }
+            })
+        }
+        "lwdg2_vco_test2" => {
+            let Some(vols) = VCO_SERIES.iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() else { return Some(vec![]) };
+            let v = |i: usize| vols.iter().map(|s| s[i]).sum::<f64>(); // NaN on a missing day: no comparison holds
+            let (sv, sc, so) = (g("vol"), g("close"), g("open"));
+            simulate(x, from, to, &day(f64::NAN, false), |i| {
+                if i >= 2 && (v(i - 1) - v(i - 2)) * sv > 0.0 && (c[i - 1] - c[i - 2]) * sc > 0.0 && (x.o[i] - c[i - 1]) * so > 0.0 {
+                    (Some(Ent::Open), None)
+                } else { none }
             })
         }
         "lwdg2_weekly_entry" => weekly(x, from, to, g("ticks") * g("tick")),
@@ -303,6 +327,15 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("lwdg2_money_supply_bonds", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_px)).collect::<Vec<_>>(), vec![(1.0, 2, 102.5, 103.), (-1.0, 5, 103.5, 104.)]);
+    }
+    #[test]
+    fn vco_buys_the_open_that_completes_volume_up_close_down_open_up() {
+        // Unit fixture, no market data. Bar 1: volume up, close down; bar 2 opens above it (trade). Bar 3 opens above an up close (none).
+        let r = vec![bar("1985-01-02", 10., 11., 9., 10.), bar("1985-01-03", 10., 10., 8., 9.), bar("1985-01-04", 9.5, 11., 9.4, 10.5), bar("1985-01-07", 11., 12., 10., 11.)];
+        let mut x = Ctx::new(&r, &r, &[]);
+        for n in VCO_SERIES { x.extra.insert(n.to_string(), vec![1., 2., 3., 4.]); }
+        let t = run("lwdg2_vco_test2", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_px)).collect::<Vec<_>>(), vec![(1.0, 2, 9.5, 10.5)]);
     }
     #[test]
     fn day_0105_buys_at_close_plus_pct_and_exits_close() {
