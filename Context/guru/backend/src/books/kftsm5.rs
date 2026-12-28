@@ -6,7 +6,7 @@ use crate::intraday::Bar1;
 use crate::intraday_ep::{nbars, session_close, Book as Minute, Fill};
 
 pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stokes_rsi2d", "kftsm5_fade_fast",
-    "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear"];
+    "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_kurt_fade"];
 /// Corn future only (registered in futures.rs, not by ADMISSION below).
 pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear"];
 /// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
@@ -69,6 +69,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"If this year's price at the end of January is in the upper 35% of the high-low range for the past 5 years, then Sell on the last day of January\" (5th ed., PDF p.481)",
             "X|\"and exit on the last day of October\" (5th ed., PDF p.481)"],
           "[Declared adaptation] Unadjusted close of the continuous corn future in place of cash corn. [Declared readings] The 5-year range is this year and the four before for January (Table 10.8). Orders at the month's last close."),
+        d("kftsm5_kurt_fade", "Kaufman: fade the kurtosis / skew extreme (40-day kurtosis, 15-day skew, 10-day stops)", "Both", false, &[
+            "E|\"Buy when the excess kurtosis crosses above 0, skew < 0, and volatility > minimum level. Sell when excess kurtosis crosses below 0, skew > 0, and volatility > minimum level\" (5th ed., PDF p.841)",
+            "X|\"(For longs) 5 points below the lowest low of the past 10 bars (For shorts) 5 points above the highest high of the past 10 bars\" (5th ed., PDF p.841)"],
+          "[Declared readings] Kurtosis of closes by the formula of PDF p.62, less 3. Four unstated choices: daily bars (the page shows 30-minute S&P futures and suggests daily data may help); no minimum volatility (10-day average true range, default 0%); one tick beyond the 10-day low or high in place of the 5 futures points; the opposite signal reverses. The stop level is the past 10 days as of each day. Entry at the close."),
     ]
 }
 
@@ -84,6 +88,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm5_first_bar" => ("kftsm5_first_bar", "Kaufman first-30-minutes direction", "30-minute"),
         "kftsm5_corn_seasonal" => ("kftsm5_corn_seasonal", "Kaufman corn seasonal", "April / July"),
         "kftsm5_corn_bear" => ("kftsm5_corn_bear", "Kaufman corn non-seasonal short", "January"),
+        "kftsm5_kurt_fade" => ("kftsm5_kurt_fade", "Kaufman kurtosis / skew fade", "40 / 15"),
         _ => return None,
     })
 }
@@ -100,6 +105,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_gap_hl" => vec![p("gap", "Minimum opening gap, %", 0.50, 0.05, 5., 0.05), p("bar", "Designated first bar, minutes", 30., 5., 120., 5.)],
         "kftsm5_first_bar" => vec![p("bar", "First bar, minutes", 30., 5., 120., 5.)],
         "kftsm5_corn_seasonal" | "kftsm5_corn_bear" => vec![],
+        "kftsm5_kurt_fade" => vec![p("k", "Kurtosis days", 40., 10., 100., 1.), p("s", "Skew days", 15., 5., 100., 1.), p("stop", "Stop: low / high of the past days", 10., 2., 100., 1.), p("vol", "Minimum 10-day average true range, % of close", 0., 0., 10., 0.1)],
         _ => return None,
     })
 }
@@ -163,6 +169,34 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if pos.side() == 0.0 {
                     if r[t - 1] >= low && r[t] < low { pend = 1.0; } else if r[t - 1] <= high && r[t] > high { pend = -1.0; }
                 }
+            }
+            pos.done(to, x.c[to])
+        }
+        "kftsm5_kurt_fade" => {
+            let (nk, ns, look) = (len("k"), len("s"), len("stop"));
+            // PDF p.62: sum of fourth powers / ((n - 1) x sample sigma^4), less 3.
+            let kurt: Vec<f64> = (0..n).map(|i| {
+                if i + 1 < nk { return f64::NAN; }
+                let w = &x.c[i + 1 - nk..=i];
+                let m = w.iter().sum::<f64>() / nk as f64;
+                let var = w.iter().map(|c| (c - m).powi(2)).sum::<f64>() / (nk as f64 - 1.0);
+                w.iter().map(|c| (c - m).powi(4)).sum::<f64>() / ((nk as f64 - 1.0) * var * var) - 3.0
+            }).collect();
+            let skew = super::moont::skew(&x.c, ns, false);
+            let tr: Vec<f64> = (0..n).map(|i| if i == 0 { x.h[0] - x.l[0] } else { x.h[i].max(x.c[i - 1]) - x.l[i].min(x.c[i - 1]) }).collect();
+            let atr = crate::connors::sma(&tr, 10);
+            let tick = super::elcim::tick(x);
+            let mut pos = Book::new();
+            for t in 1.max(look)..=to {
+                let d = pos.side();
+                if d != 0.0 {
+                    let past = t - look..t;
+                    let stop = if d > 0.0 { past.map(|i| x.l[i]).fold(f64::MAX, f64::min) - tick } else { past.map(|i| x.h[i]).fold(f64::MIN, f64::max) + tick };
+                    if (d > 0.0 && x.l[t] <= stop) || (d < 0.0 && x.h[t] >= stop) { pos.exit(t, if d > 0.0 { x.o[t].min(stop) } else { x.o[t].max(stop) }, "10-day stop"); }
+                }
+                if t < from || !(atr[t] / x.c[t] * 100.0 > g("vol")) { continue; }
+                let side = if kurt[t - 1] <= 0.0 && kurt[t] > 0.0 && skew[t] < 0.0 { 1.0 } else if kurt[t - 1] >= 0.0 && kurt[t] < 0.0 && skew[t] > 0.0 { -1.0 } else { 0.0 };
+                if side != 0.0 { pos.enter(side, t, x.c[t], "close"); }
             }
             pos.done(to, x.c[to])
         }
