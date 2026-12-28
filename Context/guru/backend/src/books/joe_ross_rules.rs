@@ -22,11 +22,12 @@ pub const TNT1: &str = "jr_tnt1";
 pub const TNT3: &str = "jr_tnt3";
 pub const LOC: &str = "jr_loc";
 pub const DTDE: &str = "jr_dtde";
+pub const MANUAL: &str = "jr_manual";
 
 /// Every id here is reviewed and admitted (index, ETF and stock, US and India, declared application).
 pub const REVIEWED: &[&str] = &[
     "jr_zulu", "jr_ambush", "jr_ledge_tbtb", "jr_sne_l", "jr_sne_s", "jr_sne_vol_l", "jr_sne_vol_s", "jr_bb2_l", "jr_bb2_s",
-    "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s",
+    "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_camel_std_l", "jr_camel_std_s",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 /// All of them read the open (gap tests, stops filled at a gapped open, day-4 open exit).
@@ -139,6 +140,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|[Option cci = 1, off by default] Trading the Ross Hook pp.172-177: take the hook (short (CCI mirrored)) only if its breakout gives a tradable CCI(30) reading: CCI has passed, or is projectable to pass, two of +100 / 0 / -100; beyond +100 the breakout must carry it to +150, then in steps of 25; a recrossed line has to be passed again, two recrossed visible lines reset the count. [Declared] the breakout price stands for the day's typical price; the printed divisor 1.5 x mean deviation is read as 0.015; the book's gap-aware program change (pp.170-171) is not used",
               STD_X],
             "Mirror of jr_hook_std_l. Cash-index shorts are hypothetical exposure. [Unstated choices, honest count 5 (R4 #400/#408)] (1) the hook definition mirrors the long hook; (2) the order works for three bars after the hook bar; (3) one tick is the instrument's tick size; (4) the standard exits are [Not from the book]; (5) the hold and trailing variants."),
+        def!("jr_camel_std_l", "Camelback · Long", "Electronic Trading TNT IV · ch.23 Camelback", "Long", MANUAL,
+            &["F|EMA(15) of closes; 40-bar simple averages of highs and of lows form the channel (Trading Manual ch.23 p.189-190). The signal bar must be entirely above the channel (p.192)", "F|No trade when the 15-bar average is flat or has turned away from the trade (p.191). [Declared] rising = it rose over the last bar and by more than flat_pct % of price over the last 3 bars", "E|\"we go long on a violation of the high of the bar making the local low\" (p.191), one tick above it; no entry on a gap opening beyond it. [Declared] local low = a bar with a lower low than the bar before; the order stays until filled, moved by a lower local low, or dropped when a bar is no longer entirely above the channel", "X|A trailing stop beneath the low of each bar (p.192), one tick beyond, working from the bar after entry", "X|[Option thirds = 1, off by default] one third covers costs, one third takes a short-term objective, one third rides on the trail (p.197). The book names neither amount: [declared] cover_pct and target_pct, % from the entry price"],
+            "Book: any time frame, shown on daily futures charts. Daily index/ETF/stock runs are a declared application. [Unstated choices, honest count 2 by default, 4 with thirds (R4 #1101)] (1) how flat is flat; (2) which bar is the local low; with thirds: (3) the cost-covering amount; (4) the objective."),
+        def!("jr_camel_std_s", "Camelback · Short", "Electronic Trading TNT IV · ch.23 Camelback", "Short", MANUAL,
+            &["F|EMA(15) of closes and the 40-bar averages of highs and lows (ch.23 p.189-190); the signal bar entirely below the channel", "F|No trade when the 15-bar average is flat or has turned away (p.191). [Declared] falling = it fell over the last bar and by more than flat_pct % of price over the last 3 bars", "E|\"we sell short on a violation of the low of the bar making the local high\" (p.191), one tick below it; no entry on a gap. [Declared] local high = a bar with a higher high than the bar before", "X|A trailing stop above the high of each bar (p.192, mirrored), one tick beyond, working from the bar after entry", "X|[Option thirds = 1, off by default] one third covers costs, one third takes a short-term objective, one third rides on the trail (p.197). The book names neither amount: [declared] cover_pct and target_pct, % from the entry price"],
+            "Book: any time frame, shown on daily futures charts. Daily index/ETF/stock runs are a declared application; cash-index shorts are hypothetical exposure. [Unstated choices, honest count 2 by default, 4 with thirds (R4 #1101)] (1) how flat is flat; (2) which bar is the local high; with thirds: (3) the cost-covering amount; (4) the objective."),
     ]
 }
 
@@ -158,6 +165,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jr_123_std_s" => ("jr_123", "1-2-3 reversal", "Short · standard exits"),
         "jr_hook_std_l" => ("jr_hook", "Ross Hook breakout", "Long · standard exits"),
         "jr_hook_std_s" => ("jr_hook", "Ross Hook breakout", "Short · standard exits"),
+        "jr_camel_std_l" => ("jr_camelback", "Camelback", "Long"),
+        "jr_camel_std_s" => ("jr_camelback", "Camelback", "Short"),
         _ => return None,
     })
 }
@@ -191,6 +200,11 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jr_bb2_l" | "jr_bb2_s" => vec![p("len", "Average and band length (9 = TNT III; 20 = German Band III)", 9.0, 5.0, 30.0, 1.0), p("sd", "Standard deviations", 2.0, 1.0, 3.0, 0.5),
             p("band_exit", "Exit on a reversal bar at the band (1 = book)", 1.0, 0.0, 1.0, 1.0), tick()],
         "jr_123_std_l" | "jr_123_std_s" => std(),
+        "jr_camel_std_l" | "jr_camel_std_s" => vec![
+            p("flat_pct", "[Not from the book] the 15-bar average is flat unless it moved more than this % of price over 3 bars", 0.1, 0.0, 1.0, 0.05),
+            p("thirds", "1 = exit a third at the cost-covering level, a third at the objective, trail the last third (p.197); 0 = trail all", 0.0, 0.0, 1.0, 1.0),
+            p("cover_pct", "[Not from the book] thirds only: cost-covering level, % from the entry", 0.5, 0.1, 3.0, 0.1),
+            p("target_pct", "[Not from the book] thirds only: short-term objective, % from the entry", 2.0, 0.5, 10.0, 0.5), tick()],
         "jr_hook_std_l" | "jr_hook_std_s" => {
             let mut v = std();
             v.push(p("cci", "CCI(30) hook filter of Trading the Ross Hook pp.172-177: 1 = take a hook only if its breakout price gives a tradable CCI reading (option, off by default)", 0.0, 0.0, 1.0, 1.0));
@@ -255,17 +269,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "jr_sne_l" | "jr_sne_s" => {
             let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
             let lv = sne_levels(x, to, d, g("correction") >= 0.5, &tick);
-            violation_trades(x, from, to, d, &lv, &tick, None)
+            violation_trades(x, from, to, d, &lv, &tick, None, &[])
         }
         "jr_sne_vol_l" | "jr_sne_vol_s" => {
             let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
             let lv = sne_levels(x, to, d, g("correction") >= 0.5, &tick);
             vol_trades(x, from, to, d, &lv, &tick, g("avg_bars").round().max(2.0) as usize, g("trail_pct") / 100.0)
         }
+        "jr_camel_std_l" | "jr_camel_std_s" => {
+            let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
+            let lv = camel_levels(x, to, d, g("flat_pct"), &tick);
+            let parts = [g("cover_pct"), g("target_pct")];
+            violation_trades(x, from, to, d, &lv, &tick, None, if g("thirds") >= 0.5 { &parts } else { &[] })
+        }
         "jr_bb2_l" | "jr_bb2_s" => {
             let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
             let (lv, band) = bb2_levels(x, to, d, g("len").round().max(2.0) as usize, g("sd"), &tick);
-            violation_trades(x, from, to, d, &lv, &tick, (g("band_exit") >= 0.5).then_some(&band[..]))
+            violation_trades(x, from, to, d, &lv, &tick, (g("band_exit") >= 0.5).then_some(&band[..]), &[])
         }
         _ => {
             let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
@@ -466,6 +486,8 @@ fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, pr
         let (bo, so) = if lg[t] > 0 { (wt, at) } else if lg[t] < 0 { (at, wt) } else { (at, at) };
         let (buy, sell) = (hi + bo * tk, lo - so * tk);
         if o[k] >= buy || o[k] <= sell { continue; } // stop-limit: no fill through a gap, the ledge is gone
+        let height = hi - lo;
+        let mk = |d: f64| if d > 0.0 { Pos { dir: 1.0, e: k, px: buy, stop: sell, tgt: hi + height, kind: "stop" } } else { Pos { dir: -1.0, e: k, px: sell, stop: buy, tgt: lo - height, kind: "stop" } };
         let (mut bh, mut sh) = (h[k] >= buy, l[k] <= sell);
         if prior_leg {
             // [declared] prior leg = the leg in force on the bar before the ledge's first bar; one entry order only
@@ -480,8 +502,6 @@ fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, pr
                 continue;
             }
         }
-        let height = hi - lo;
-        let mk = |d: f64| if d > 0.0 { Pos { dir: 1.0, e: k, px: buy, stop: sell, tgt: hi + height, kind: "stop" } } else { Pos { dir: -1.0, e: k, px: sell, stop: buy, tgt: lo - height, kind: "stop" } };
         let p = match (bh, sh) {
             (true, true) => {
                 let d = if buy - o[k] <= o[k] - sell { 1.0 } else { -1.0 };
@@ -564,19 +584,43 @@ fn bb2_levels(x: &Ctx, to: usize, d: f64, n: usize, k_sd: f64, tick: &dyn Fn(usi
 
 /// Entry at level +/- 1 tick from a flat book (no fill on a gap), exit on a violation of the previous bar's
 /// extreme (one tick beyond it) from the bar after entry, or on a reversal bar at the band.
-fn violation_trades(x: &Ctx, from: usize, to: usize, d: f64, lv: &[f64], tick: &dyn Fn(usize) -> f64, band: Option<&[f64]>) -> Vec<Trade> {
+/// `parts`: scale-out levels in % from the entry, each takes one third (empty = whole position on the trail).
+/// A bar reaching both the trailing stop and a level counts as stopped (module conventions).
+#[allow(clippy::too_many_arguments)]
+fn violation_trades(x: &Ctx, from: usize, to: usize, d: f64, lv: &[f64], tick: &dyn Fn(usize) -> f64, band: Option<&[f64]>, parts: &[f64]) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let (mut out, mut pos): (Vec<Trade>, Option<Pos>) = (Vec::new(), None);
+    let mut taken: Vec<(usize, f64, f64)> = vec![];
+    let take = |p: &Pos, k: usize, entry_bar: bool, taken: &mut Vec<(usize, f64, f64)>| {
+        while let Some(&pct) = parts.get(taken.len()) {
+            let tgt = p.px * (1.0 + d * pct / 100.0);
+            let open_past = !entry_bar && (o[k] - tgt) * d >= 0.0;
+            if !open_past && (if d > 0.0 { h[k] } else { l[k] } - tgt) * d < 0.0 { break; }
+            taken.push((k, if open_past { o[k] } else { tgt }, 1.0 / 3.0));
+        }
+    };
+    let close = |mut t: Trade, taken: &mut Vec<(usize, f64, f64)>| {
+        if !taken.is_empty() {
+            let rest = 1.0 - taken.iter().map(|e| e.2).sum::<f64>();
+            t.exits = std::mem::take(taken);
+            t.exits.push((t.exit_i, t.exit_px, rest));
+            t.exit_px = t.exits.iter().map(|e| e.1 * e.2).sum();
+        }
+        t
+    };
     for k in from..=to {
         if let Some(p) = &pos {
             let s = if d > 0.0 { l[k - 1] - tick(k) } else { h[k - 1] + tick(k) };
             if let Some((px, _)) = bar_exit(x, k, d, s, f64::NAN) {
-                out.push(trade(p, k, px, k, if d > 0.0 { "lower low (violation)" } else { "higher high (violation)" }));
+                out.push(close(trade(p, k, px, k, if d > 0.0 { "lower low (violation)" } else { "higher high (violation)" }), &mut taken));
                 pos = None;
-            } else if let Some(b) = band {
+                continue;
+            }
+            take(p, k, false, &mut taken);
+            if let Some(b) = band {
                 let rev = if d > 0.0 { h[k] >= b[k] && c[k] < o[k] } else { l[k] <= b[k] && c[k] > o[k] };
                 if b[k].is_finite() && rev {
-                    out.push(trade(p, k, c[k], k, "reversal bar at the band"));
+                    out.push(close(trade(p, k, c[k], k, "reversal bar at the band"), &mut taken));
                     pos = None;
                 }
             }
@@ -587,10 +631,39 @@ fn violation_trades(x: &Ctx, from: usize, to: usize, d: f64, lv: &[f64], tick: &
         let gap = if d > 0.0 { o[k] >= e } else { o[k] <= e };
         let hit = if d > 0.0 { h[k] >= e } else { l[k] <= e };
         if !gap && hit {
-            pos = Some(Pos { dir: d, e: k, px: e, stop: f64::NAN, tgt: f64::NAN, kind: "stop" });
+            let p = Pos { dir: d, e: k, px: e, stop: f64::NAN, tgt: f64::NAN, kind: "stop" };
+            take(&p, k, true, &mut taken);
+            pos = Some(p);
         }
     }
-    if let Some(p) = pos { out.push(open_trade(&p, x, to)); }
+    if let Some(p) = pos { out.push(close(open_trade(&p, x, to), &mut taken)); }
+    out
+}
+
+/// Camelback (Trading Manual ch.23 pp.189-192): the order above the high (below the low) of the latest local extreme
+/// of bars entirely outside the 40-bar channel, working while the 15-bar EMA trends the trade's way.
+fn camel_levels(x: &Ctx, to: usize, d: f64, flat_pct: f64, tick: &dyn Fn(usize) -> f64) -> Vec<f64> {
+    const N: usize = 40;
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut ema = vec![c[0]; to + 1];
+    for k in 1..=to { ema[k] = ema[k - 1] + (c[k] - ema[k - 1]) * 2.0 / 16.0; }
+    let mut out = vec![f64::NAN; to + 1];
+    let mut armed: Option<f64> = None;
+    for k in 1..=to {
+        if let Some(level) = armed {
+            if k >= 4 && (ema[k - 1] - ema[k - 2]) * d > 0.0 && (ema[k - 1] - ema[k - 4]) * d > c[k - 1] * flat_pct / 100.0 {
+                out[k] = level;
+            }
+            let e = level + d * tick(k);
+            if if d > 0.0 { o[k] >= e || h[k] >= e } else { o[k] <= e || l[k] <= e } { armed = None; }
+        }
+        if k + 1 < N { continue; }
+        let side = if d > 0.0 { h } else { l };
+        let band = side[k + 1 - N..=k].iter().sum::<f64>() / N as f64;
+        let outside = if d > 0.0 { l[k] > band } else { h[k] < band };
+        let local = if d > 0.0 { l[k] < l[k - 1] } else { h[k] > h[k - 1] };
+        if !outside { armed = None; } else if local { armed = Some(if d > 0.0 { h[k] } else { l[k] }); }
+    }
     out
 }
 
@@ -848,6 +921,21 @@ mod tests {
         assert_eq!(cci_need(top, 50.0), 150.0);
         assert_eq!(cci_top(top, 50.0, -10.0), None); // rule 6
         assert_eq!(cci_need(None, -10.0), 100.0);
+    }
+    #[test]
+    fn camelback_buys_over_the_local_low_and_takes_thirds() {
+        // 40 rising bars fill the channel, then a lower low (local low) far above it, then its high is broken
+        let mut v: Vec<(f64, f64, f64, f64)> = (0..45).map(|i| { let p = 100.0 + 2.0 * i as f64; (p, p + 1.0, p - 1.0, p) }).collect();
+        v.push((188.0, 188.5, 185.0, 188.0)); // local low, high 188.5
+        v.push((188.0, 195.0, 187.0, 194.0)); // entry above 188.5
+        v.push((194.0, 195.0, 180.0, 181.0)); // trail: below 187
+        let r = rows(&v);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jr_camel_std_l", &x, 0, v.len() - 1, &tp(0.01)).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 46, 47));
+        assert!(t[0].exits.is_empty() && (t[0].exit_px - (187.0 - 194.0 * 0.0001)).abs() < 1e-9);
+        let three = run("jr_camel_std_l", &x, 0, v.len() - 1, &Params::from([("tick_pct".to_string(), 0.01), ("thirds".to_string(), 1.0)])).unwrap();
+        assert_eq!(three[0].exits.len(), 3); // +0.5 % and +2 % both inside the entry bar
     }
     #[test]
     fn zulu_gap_down_buys_one_tick_above_the_low_and_hits_the_target() {
