@@ -516,7 +516,7 @@ thread_local! { static MINUTES_READ: std::cell::Cell<bool> = const { std::cell::
 /// Was any minute day read on this thread since the last call? (R4 #988: a run that reads minutes is a minute-bar run.)
 pub fn take_minutes_read() -> bool { MINUTES_READ.with(|f| f.replace(false)) }
 /// R4 #988 (4): the cards whose SPX trades the late open changes.
-const FIRST_OPEN_CARDS: &[&str] = &[
+pub const FIRST_OPEN_CARDS: &[&str] = &[
     "acbff_3rd_fade", "acbff_contract", "acbff_cup_3day", "acbff_fade_rev", "acbff_forever_long", "atm00_gold_digger",
     "ats_1234", "ats_8day_hl_reversal", "ats_gipsons", "ats_two_for_one", "axsym_gap_breakout", "bab80_daytrade",
     "bfmm_mm2_es", "bfmm_mm2_nq", "bfmmx_esl4", "bfmmx_s4", "btp2_1234_long", "btp2_1234_short",
@@ -535,7 +535,7 @@ const FIRST_OPEN_CARDS: &[&str] = &[
     "rdhft_ema3_turn", "rwmts_2h_cb15_8", "rwmts_2h_rsi400", "rwmts_2h_stoch_cci", "rwmts_30m_rsi100h", "rwmts_60m_rsi_cross",
     "rwtlc_adx_hivol_ct", "scluisi_nr", "sflot_otf", "sprfs_hvr_nr4", "sprfs_hvr_nr4ib", "sprfs_nr4ib",
     "ss_hist_vol_crabel", "ss_holy_grail", "ss_id_nr4", "ss_momentum_pinball", "ss_three_day_unfilled_gap", "stad13_volex",
-    "stad2_adxdiff", "stad5_stochob", "stad6_adxmac", "stad6_asi", "stad7_fibret", "stad8_stampede",
+    "stad2_adxdiff", "stad5_stochob", "stad7_fibret",
     "stkch_gap_fgd_long", "stkch_gap_fgd_short", "stkch_gap_fgu_long", "stkch_gap_fgu_short", "strtw_meander1_long", "strtw_meander1_short",
     "tbabc_micro_m", "tbabc_micro_w", "tcdt_ctl_p300", "tcdt_ctl_p600", "tcdt_id_m160", "tcdt_idnr4_m160",
     "tcdt_idnr4_m80", "tcdt_nr4_p160", "tcdt_nr7_m160", "tcdt_nr7_m80", "tcdt_triseg_orb", "tcdt_ws4_p160",
@@ -544,6 +544,31 @@ const FIRST_OPEN_CARDS: &[&str] = &[
 pub const LATE_OPEN_NOTE: &str = " Fills at the open: the S&P 500 cash index's first prints are stale, so on its 1-minute bars an order due at the first open fills at the open of the 2nd minute (6th before 2017); NIFTY 50 and NIFTY Bank fill at the first open, and before 18 Oct 2010 no future is held to measure that print.";
 pub fn late_open_notes(v: &mut [crate::connors::StrategyDef]) {
     for d in v.iter_mut().filter(|d| FIRST_OPEN_CARDS.contains(&d.id)) { d.notes = Box::leak(format!("{}{LATE_OPEN_NOTE}", d.notes).into_boxed_str()); }
+}
+
+/// (minutes of bar i, index of the late minute), counted from the session's open (the first minute may be missing).
+fn late_minute(x: &crate::connors::Ctx, ticker: &str, i: usize) -> Option<(Vec<Bar1>, usize)> {
+    let date = &x.r[i].date;
+    let m = x.minutes?.day(date)?;
+    let from = session_open(ticker, date) + if date.as_str() >= "2017" { 1 } else { 5 };
+    let at = m.iter().position(|b| b.m >= from)?;
+    Some((m, at))
+}
+
+/// R4 #988 (a): for a card whose level is set from the entry price. Call it on the fill of an entry order working at bar i's
+/// open (market at the open, or a resting order the open passed): on SPX the late price and its minute, so the card takes its
+/// levels from the price really paid and walks from that minute. A level fill, another market or a day without minutes: (px, None).
+pub fn open_entry(x: &crate::connors::Ctx, i: usize, px: f64) -> (f64, Option<u16>) {
+    let late = x.r.get(i).filter(|r| r.ticker == "SPX").and_then(|r| {
+        let (m, at) = late_minute(x, &r.ticker, i)?;
+        let first = same_px(px, r.open) || (!x.minutes?.opening_minute_dropped(&r.date) && same_px(px, m[0].o));
+        first.then(|| (m[at].o, Some(m[at].m)))
+    });
+    late.unwrap_or((px, None))
+}
+/// The minutes of an entry day from the late entry's minute on (all of them for any other fill).
+pub fn from_entry(m: &[Bar1], at: Option<u16>) -> &[Bar1] {
+    at.and_then(|a| m.iter().position(|b| b.m >= a)).map_or(m, |k| &m[k..])
 }
 
 /// R4 #988: the first prints of the cash S&P 500 are stale, so an order due at the session's first open fills at the open of the
@@ -558,14 +583,7 @@ pub fn late_open_fill(x: &crate::connors::Ctx, trades: &mut [crate::connors::Tra
         let before = t.clone();
         // the minutes the run's card registered for this trade: (entry, exit, exit at the close)
         let reg = fill_minutes(ticker, t);
-        // (minutes of bar i, index of the late minute), counted from the session's open (the first minute may be missing)
-        let day = |i: usize| {
-            let date = &x.r[i].date;
-            let m = min.day(date)?;
-            let from = session_open(ticker, date) + if date.as_str() >= "2017" { 1 } else { 5 };
-            let at = m.iter().position(|b| b.m >= from)?;
-            Some((m, at))
-        };
+        let day = |i: usize| late_minute(x, ticker, i);
         // the late minute when `px` is the day's first print and the order (registered at `when`) was filled there
         let late = |i: usize, px: f64, when: Option<u16>| {
             let (m, at) = day(i)?;
@@ -933,6 +951,11 @@ mod q18_daily_range_tests {
         let p = t.pop().unwrap();
         assert_eq!((p.exits[0].1, p.exit_px), (101., 101.));
         let got: Vec<(f64, f64)> = t.iter().map(|t| (t.legs[0].px, t.exit_px)).collect();
+        // the card-side helper: the first open is replaced and the walk starts there; a level fill is left alone
+        assert_eq!(open_entry(&x, 0, 100.), (105., Some(575)));
+        assert_eq!(open_entry(&x, 1, 100.), (101., Some(571)));
+        assert_eq!(open_entry(&x, 1, 103.), (103., None));
+        assert_eq!(from_entry(&m.day("2017-01-03").unwrap(), Some(571)).len(), 6);
         // 6th minute before 2017, 2nd from it; a stop at 92 reached only before the late entry stays untouched above it: out at the close;
         // an exit at a later day's open is moved too; a level entry and a later touch of the open price on the entry bar are not.
         assert_eq!(got, vec![(105., 107.), (101., 107.), (101., 107.), (103., 100.), (105., 101.)]);
