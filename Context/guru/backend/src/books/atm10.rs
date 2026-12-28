@@ -7,7 +7,7 @@ use Status::*;
 
 pub const BOOK: &str = "atm10";
 /// Admitted ids (authors/activetrader2/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["atm10_rsi_scaleout", "atm10_vol_scalein", "atm10_sysdes_short"];
+pub const REVIEWED: &[&str] = &["atm10_sysdes_long", "atm10_turtle_revised", "atm10_rsi_scaleout", "atm10_vol_scalein", "atm10_sysdes_short"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {

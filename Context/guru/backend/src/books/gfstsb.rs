@@ -51,7 +51,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         make("gfstsb_inside_day_example", "Inside day: buy just above its close, stop just below its open, out at the close", "Ch.8 Trade Entry (p.73)", "Long",
             Status::Live,
             &["E|\"enter a long order just above the close price of the inside day, with a stop-loss just below the open price of the inside day\" (p.73)", "X|End of day, the first exit of ch.9 (p.75)."],
-            "Daily bars. Four choices: (1) the buy stop is 0.1% above the close (p.buy); (2) the stop is 0.1% below the open (p.sl); (3) the order lives for the next bar only (p.life); (4) the exit is the close of the entry day, ch.9's first exit. A bar that reaches both the buy level and the stop counts as stopped (order inside the bar unknown)."),
+            "Daily bars. When the stop level is above the fill (the inside day closed well under its open) the trade is sold at once at the fill. Four choices: (1) the buy stop is 0.1% above the close (p.buy); (2) the stop is 0.1% below the open (p.sl); (3) the order lives for the next bar only (p.life); (4) the exit is the close of the entry day, ch.9's first exit. A bar that reaches both the buy level and the stop counts as stopped (order inside the bar unknown)."),
         make("gfstsb_exit_menu", "Exit and filter toolbox (ch.9-10)", "Ch.9-10 Exits / Filters (p.75-96)", "Long/Short",
             Status::NotTestable("menu of generic exits and filters (end of day, ATR, Donchian, pivots, Fibonacci, trailing stops, ADX/DMI) with no complete system or numbers"),
             &["X|End of day, time of day, static stops, X-bar high/low, ATR, moving average, Donchian, pivot, Fibonacci, trailing stop, profit target, direction reversal (ch.9)"], ""),
@@ -90,7 +90,8 @@ fn inside_day(x: &Ctx, from: usize, to: usize, buy: f64, sl: f64, life: usize) -
         if let Some((lvl, stop, last)) = order {
             if let Some(px) = stop_up(x, j, lvl) {
                 let t = new_trade(1., j, px, "stop");
-                out.push(match stop_dn(x, j, stop) { Some(_) => done(t, j, stop, j, "stop below the inside day's open"), None => done(t, j, x.c[j], j, "end of day") });
+                out.push(match stop_dn(x, j, stop) { // an inside day that closed well under its open puts the stop above the fill: it sells at once, at the fill
+                    Some(_) => done(t, j, stop.min(px), j, "stop below the inside day's open"), None => done(t, j, x.c[j], j, "end of day") });
                 order = None;
             } else if j >= last { order = None; }
         }
@@ -186,3 +187,9 @@ mod tests {
         assert_eq!(super::nt_sma(&[1., 3., 5., 7.], 3), vec![1., 2., 3., 5.]);
     }
 }
+
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "gfstsb" && def.id == "gfstsb_inside_day_example",
+    label: "Ford trades forex for spread betting; this daily entry example on indices, ETFs and single stocks (US and India) is a declared application, not the author's test.",
+    basis: "Gary Ford, Systems Trading for Spread Betting (2008) p.73 (entry, stop) and p.75 (end-of-day exit); R4 #1073",
+};

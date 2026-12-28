@@ -101,3 +101,9 @@ mod tests {
     #[test]
     fn only_the_capitulation_buy_is_live() { assert!(super::catalogue().iter().all(|d| (d.status == crate::connors::Status::Live) == (d.id == "jsdow_capitulation"))); }
 }
+
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "jsdow" && def.id == "jsdow_capitulation",
+    label: "Schannep reads the Dow, the NYSE Composite and the S&P 500 together; the rule runs on SPY only (the S&P leg), with the Dow and NYSE Composite series as inputs.",
+    basis: "Jack Schannep, Dow Theory for the 21st Century (2008) Ch 8 p.90-93; R4 #1075",
+};

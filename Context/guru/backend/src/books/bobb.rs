@@ -6,7 +6,7 @@ use crate::connors::{pct_b, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 
 pub const BOOK: &str = "bobb";
 /// Admitted ids (authors/bollinger/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["bobb_m2_band", "bobb_m2_sar", "bobb_m3_long", "bobb_m1_squeeze"];
+pub const REVIEWED: &[&str] = &["bobb_m3_short", "bobb_m2_band", "bobb_m2_sar", "bobb_m3_long", "bobb_m1_squeeze"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -32,7 +32,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ], "Bands SMA(20) ± 2 SD (defaults, p.157). Entry at the next open (book silent). Exit when the day's high reaches the upper band, at that close (book silent on the fill; the band is only known at the close). No stop in the book. An H = L day adds 0 to II (book silent; CODE.DOC carries the previous value). Run on the index."),
         d("bobb_m3_short", "Method III · reversal sell: upper-band tag with negative AD%", "Ch 20 · Method III", "Short", Live, true, &[
             "E|\"go short if %b is greater than 0.95 and AD% is less than zero\" (p.165), AD% = 20-day Accumulation Distribution normalised (p.151, p.165)",
-            "X|Cover on a tag of the lower band (our choice, R4 #1073; the book prints no exit for this sell).",
+            "X|Cover at the close of the day that tags the lower band (our choice, R4 #1073; the book prints no exit for this sell).",
         ], "The book prints no exit for this sell. Exit is our choice (R4 #1073): cover on a tag of the lower band, mirroring the printed target of the buy (p.165)."),
         d("bobb_m1_squeeze", "Method I · volatility breakout after The Squeeze", "Ch 15-16 · Method I", "Long/Short", Live, false, &[
             "F|BandWidth = (upper BB - lower BB)/middle BB (Table 8.2, p.63); \"a Squeeze is triggered when BandWidth drops to its lowest level in six months\" (p.120; \"BandWidth is at a six-month low\", p.67)",

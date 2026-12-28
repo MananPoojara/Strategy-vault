@@ -7,7 +7,7 @@ use Status::*;
 
 pub const BOOK: &str = "atm03";
 /// Admitted ids (authors/activetrader/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["atm03_gap_closer", "atm03_bb60", "atm03_pullback6", "atm03_pullback_fut", "atm03_tpe", "atm03_tpe_ls", "atm03_ch100_20", "atm03_triple2", "atm03_triple5", "atm03_blood", "atm03_mfi", "atm03_twobar", "atm03_cmo_srsi", "atm03_ob_cont", "atm03_memorial", "atm03_july4"];
+pub const REVIEWED: &[&str] = &["atm03_ob_cont_stops", "atm03_gap_closer", "atm03_bb60", "atm03_pullback6", "atm03_pullback_fut", "atm03_tpe", "atm03_tpe_ls", "atm03_ch100_20", "atm03_triple2", "atm03_triple5", "atm03_blood", "atm03_mfi", "atm03_twobar", "atm03_cmo_srsi", "atm03_ob_cont", "atm03_memorial", "atm03_july4"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ helpers (shared with atm04)

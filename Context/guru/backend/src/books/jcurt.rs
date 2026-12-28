@@ -6,7 +6,7 @@ use crate::connors::{sma, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jcurt";
 /// Admitted ids (authors/vendor/laneb/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["jcurt_jk24_hl_bands", "jcurt_jk31_pattern"];
+pub const REVIEWED: &[&str] = &["jcurt_jk22_index", "jcurt_jk27_nyse_dt", "jcurt_jk24_hl_bands", "jcurt_jk31_pattern"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const J24: &str = "jcurt_jk24_hl_bands";
 const J31: &str = "jcurt_jk31_pattern";
@@ -149,9 +149,10 @@ fn day_buys(day_trade: bool, x: &Ctx, from: usize, to: usize, n: usize) -> Vec<T
     for j in from + 1..=to {
         let i = j - 1;
         if let Some(t) = cur.take() {
-            if x.c[i] > ma[i] { out.push(done(t, j, x.o[j], i, "close above the average: next open")); } else { cur = Some(t); continue; }
+            if crate::connors::dm_gt(x.c[i], ma[i], x.c[i]) { out.push(done(t, j, x.o[j], i, "close above the average: next open")); } else { cur = Some(t); continue; }
         }
-        let (d, lo, hi) = (crate::books::cbpst::weekday(&x.r[i].date), x.c[i] < ma[i], x.c[i] > ma[i]);
+        let gt = crate::connors::dm_gt; // a close equal to its average is neither side (R4 #928)
+        let (d, lo, hi) = (crate::books::cbpst::weekday(&x.r[i].date), gt(ma[i], x.c[i], x.c[i]), gt(x.c[i], ma[i], x.c[i]));
         if day_trade {
             if (d == 5 && lo) || ((d == 4 || d == 3) && hi) { out.push(done(new_trade(1., j, x.o[j], "open"), j, x.c[j], j, "day trade: session close")); }
         } else if d == 5 && lo {
@@ -168,5 +169,5 @@ fn day_buys(day_trade: bool, x: &Ctx, from: usize, to: usize, n: usize) -> Vec<T
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book=="jcurt" && crate::books::jcurt::reviewed(def.id),
     label: "Vendor and newsletter code with no per-market test the vault can compare; runs on indices, ETFs and single stocks (US and India) are a declared application, one unit per trade.",
-    basis: "J. Curtis TradeStation system code (JK-24, JK-31)",
+    basis: "J. Curtis TradeStation system code (JK-22, JK-24, JK-27, JK-31)",
 };

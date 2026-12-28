@@ -40,7 +40,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         _ => None,
     }
 }
-pub const REVIEWED: &[&str] = &[];
+pub const REVIEWED: &[&str] = &["bwtm_daily"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
@@ -74,7 +74,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             Some(true) => { if recent(true).is_some_and(|sup| c[t] < sup) { white = Some(false); } }
             Some(false) => { if recent(false).is_some_and(|res| c[t] > res) { white = Some(true); } }
         }
-        let changed = white != prev && white.is_some();
+        let changed = white != prev && prev.is_some(); // the first colour is not a change
         // an unchanged close takes the colour of the day before and extends that colour's run (Pg2 #4)
         if c[t] < c[t - 1] { run_dn += 1; run_up = 0; } else if c[t] > c[t - 1] { run_up += 1; run_dn = 0; }
         else if unch { run_up = 0; run_dn = 0; }
@@ -116,3 +116,9 @@ mod tests {
         }
     }
 }
+
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "bwtm" && def.id == "bwtm_daily",
+    label: "The Black or White model names no market and prints no results; runs on indices, ETFs and single stocks (US and India) are a declared application, one unit per trade, signals at the close.",
+    basis: "Black or White Trading Model, daily close model Pg 1-2; R4 #1075",
+};

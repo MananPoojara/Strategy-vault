@@ -747,3 +747,9 @@ pub const ADMISSION_STOCH: crate::instrument_policy::Admission = crate::instrume
     label: "Kaufman's stochastic timing rule (p.219) on daily bars of indices, ETFs and stocks, US and India; every market is read as 'sideways' (both signals taken) because the book's trend test is undefined. Adapted: 2 unstated details, labelled on the card.",
     basis: "A Short Course in Technical Trading p.216-222, Fig 15.2; R4 #297; independent check authors/titles-1030/R2Ew/r2e_ref.py",
 };
+
+pub const ADMISSION_BAND: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "kfsc" && def.id == "kfsc_regression_band",
+    label: "Kaufman's rolling regression bands (p.102-104) on daily closes of indices, ETFs and stocks, US and India, as a declared application; the reversal is our choice.",
+    basis: "A Short Course in Technical Trading p.102-104; R4 #1073",
+};
