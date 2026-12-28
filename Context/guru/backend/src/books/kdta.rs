@@ -13,7 +13,7 @@ use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, 
 
 pub const BOOK: &str = "kdta";
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_pcr_ratio", "kdta_kaeppel", "kdta_three_steps", "kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
+pub const REVIEWED: &[&str] = &["kdta_dow_theory", "kdta_pcr_ratio", "kdta_kaeppel", "kdta_three_steps", "kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -219,6 +219,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_yield_ratio" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_pcr_ratio" | "kdta_kaeppel" | "kdta_cot_bond" => ("kdta_sentiment2", "K&D sentiment", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_three_steps" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_dow_theory" => ("kdta_dowtheory", "K&D Dow Theory", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_climax" => ("kdta_climax", "K&D weekly climax", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_above30w" | "kdta_bullish_pct" | "kdta_90day" => ("kdta_stockgroup", "K&D stock-group breadth", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_ad_sma30" | "kdta_mcclellan" | "kdta_summation" | "kdta_zweig_reversal" | "kdta_ad21" | "kdta_pullback200" | "kdta_ndr_nhnl" | "kdta_hl_logic" =>
@@ -321,6 +322,7 @@ pub fn stock_series(cat: &crate::baskets::Catalogue) -> Vec<(&'static str, BTree
 }
 
 const KDTA_PCVXO: &[&str] = &["CBOE_EQ_PCR", "VXO_OHLC.Close"];
+const KDTA_DOW: &[&str] = &["DJ_INDUSTRIAL", "DJ_TRANSPORT"];
 const KDTA_COT: &[&str] = &["COT_020601.NonCommLong", "COT_020601.NonCommShort"];
 const KDTA_DISC: &[&str] = &["BOU_DISCOUNT"];
 const BR: &str = "Ch 8 · Measuring market strength";
@@ -387,6 +389,9 @@ const R1038: &[Card] = &[
     ("kdta_three_steps", "Three steps and a stumble / two tumbles and a jump (discount rate)", "Long", KDTA_DISC, "Ch 10 · Flow of funds",
         "Discount rate only; the margin and reserve requirements the book also names are not held. Exit = the opposite signal.",
         &["E|buy after two falls of the rate in a row (p.201, Fosback)", "X|out after three rises in a row (p.201, Gould)"]),
+    ("kdta_dow_theory", "Dow Theory: both averages close beyond their last secondary reaction", "Long", KDTA_DOW, "Ch 6 · Dow Theory",
+        "[4 labelled choices] a secondary reaction retraces 33% or more of the move since the one before and lasts 15 trading days or more; its low (high) is fixed once a third of it is recovered; the 66% the book mentions is not a ceiling; long only. $DJI and $DJT to 4 September 2020: flat after that. Unlike stdow_primary, which uses 3% swings.",
+        &["F|\"usually lasting from three weeks to as many months\", retracing \"from 33 percent to 66 percent of the primary price change\" (Rhea, p.98-99)", "E|long once both averages have closed above their last secondary rally high (p.100-101)", "X|out once both have closed below their last secondary reaction low"]),
 ];
 
 fn close_trade(x: &Ctx, dir: f64, e: usize, i: usize, open: bool, why: &str) -> Trade {
@@ -432,6 +437,30 @@ fn states(n: usize, mut f: impl FnMut(usize, i8) -> i8) -> Vec<i8> {
     (0..n).map(|k| { if k > 0 { s = f(k, s); } s }).collect()
 }
 
+/// Primary direction of one average per close: +1 / -1, 0 until the first secondary reaction has been answered.
+fn dow_dirs(c: &[f64]) -> Vec<i8> {
+    if c.is_empty() { return vec![]; }
+    // `base`: where the current primary leg began; `ext`: its furthest close (at `ei`); `ct`: furthest close against it since (at `ci`)
+    let (mut d, mut base, mut ext, mut ei, mut ct, mut ci) = (1.0f64, c[0], c[0], 0, c[0], 0);
+    let (mut react, mut known) = (None::<f64>, false);
+    let mut out = vec![0i8; c.len()];
+    for i in 1..c.len() {
+        let p = c[i];
+        if react.is_some_and(|r| d * (p - r) < 0.0) {
+            (d, base, ext, ei, ct, ci, react, known) = (-d, ext, p, i, p, i, None, true);
+        } else if d * (p - ext) > 0.0 {
+            if let Some(r) = react { base = r; known = true; }
+            (ext, ei, ct, ci) = (p, i, p, i);
+        } else {
+            if d * (p - ct) < 0.0 { ct = p; ci = i; }
+            let size = d * (ext - ct);
+            if size > 0.0 && size >= d * (ext - base) / 3.0 && ci - ei >= 15 && d * (p - ct) >= size / 3.0 { react = Some(ct); }
+        }
+        if known { out[i] = d as i8; }
+    }
+    out
+}
+
 /// Standing target of the breadth cards over `past` history rows plus the bars (R4 #926 / #933).
 fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Vec<i8>)> {
     if id == "kdta_climax" {
@@ -462,7 +491,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             s => s,
         })));
     }
-    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], "kdta_pcr_ratio" => &["CBOE_EQ_PCR"], "kdta_cot_bond" => KDTA_COT, "kdta_kaeppel" => KDTA_PCVXO, "kdta_three_steps" => KDTA_DISC, _ => NYSE_AD };
+    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], "kdta_pcr_ratio" => &["CBOE_EQ_PCR"], "kdta_cot_bond" => KDTA_COT, "kdta_dow_theory" => KDTA_DOW, "kdta_kaeppel" => KDTA_PCVXO, "kdta_three_steps" => KDTA_DISC, _ => NYSE_AD };
     let (past, mut v) = super::history(x, series)?;
     let total = past + x.c.len();
     // R4 #933: the rule runs over the series' own rows; a blank day keeps the state. The A/D line card also needs the price rows.
@@ -546,6 +575,10 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             let out = if g("short") >= 0.5 { -1 } else { 0 };
             states(n, |k, s| if p[k - 1] >= 110.0 && p[k] < 110.0 { 1 } else if p[k - 1] <= 90.0 && p[k] > 90.0 { out } else { s })
         }
+        "kdta_dow_theory" => {
+            let (a, b) = (dow_dirs(&v[0]), dow_dirs(&v[1]));
+            states(n, |k, s| if a[k] == 1 && b[k] == 1 { 1 } else if a[k] == -1 && b[k] == -1 { 0 } else { s })
+        }
         "kdta_cot_bond" => (0..n).map(|k| (v[0][k] > v[1][k]) as i8).collect(),
         "kdta_three_steps" => {
             let (mut up, mut down) = (0, 0);
@@ -561,8 +594,8 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
         if j < n && at[j] == k { j += 1; }
         if j > 0 { tgt[k] = own[j - 1]; }
     }
-    // the VXO stopped in September 2021: no position is carried on after it
-    if id == "kdta_kaeppel" { if let Some(&last) = at.last() { tgt[last + 1..].fill(0); } }
+    // the VXO (September 2021) and the Dow averages (September 2020) stop: no position is carried on after them
+    if id == "kdta_kaeppel" || id == "kdta_dow_theory" { if let Some(&last) = at.last() { tgt[last + 1..].fill(0); } }
     Some((past, tgt))
 }
 
@@ -1017,6 +1050,18 @@ mod tests {
         add_stock(&mut t, &r);
         let last = t[&r[1].date];
         assert_eq!((last[4], last[6], last[0]), (500.0, 1.0, 0.0));
+    }
+    #[test]
+    fn dow_reversal_needs_a_long_enough_reaction() {
+        // up to 130, 20 days down to 115 (half the advance), recovery to 122, then below 115
+        let mut c: Vec<f64> = (0..31).map(|i| 100.0 + i as f64).collect();
+        c.extend((1..=20).map(|i| 130.0 - 0.75 * i as f64));
+        c.extend([118.0, 122.0, 114.0]);
+        assert_eq!(*dow_dirs(&c).last().unwrap(), -1);
+        // the same fall in 3 days is no secondary reaction
+        let mut q: Vec<f64> = (0..31).map(|i| 100.0 + i as f64).collect();
+        q.extend([125.0, 120.0, 115.0, 118.0, 122.0, 114.0]);
+        assert_eq!(*dow_dirs(&q).last().unwrap(), 0);
     }
     #[test]
     fn calendar_dates() {
