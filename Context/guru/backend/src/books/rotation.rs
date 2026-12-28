@@ -104,6 +104,11 @@ fn pick(v: &[f64], max: bool) -> Option<usize> {
 }
 fn week(x: &Ctx, k: usize) -> i64 { (crate::day_number(&x.r[k].date) + 3).div_euclid(7) } // Monday-based weeks
 fn week_end(x: &Ctx, k: usize) -> bool { k + 1 < x.r.len() && week(x, k) != week(x, k + 1) }
+/// The bars that hold each week's Tuesday close (Monday's when the market is closed on Tuesday).
+fn tuesdays(days: &[i64]) -> Vec<usize> {
+    let (week, wd) = (|k: usize| (days[k] + 3).div_euclid(7), |k: usize| (days[k] + 3).rem_euclid(7));
+    (0..days.len()).filter(|&k| wd(k) == 1 || (wd(k) == 0 && k + 1 < days.len() && (week(k + 1) != week(k) || wd(k + 1) > 1))).collect()
+}
 fn ret(c: &[f64], k: usize, n: usize) -> f64 { c[k] / c[k - n] - 1. }
 fn pct(v: f64) -> String { format!("{:+.2}%", v * 100.) }
 
@@ -566,27 +571,32 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             // read at each week's last close (books/pnf.rs rs_states). Filled at that close.
             let pct_box = p.get("box").copied().unwrap_or(6.5);
             let funds = if id == "pnf_rs_columns" { SECTORS.len() } else { u.names.len() };
+            // Dorsey's Trading Tips p.92: the sector chart is updated once a week with Tuesday's close
+            let tue = id == "pnf_rs_columns" && p.get("tuesday").copied().unwrap_or(0.) >= 0.5;
+            let days: Vec<usize> = if tue { tuesdays(&x.r.iter().map(|r| crate::day_number(&r.date)).collect::<Vec<_>>()) } else { (0..n).collect() };
+            let pick = |c: &[f64]| days.iter().map(|&k| c[k]).collect::<Vec<f64>>();
             let states: Vec<Vec<Vec<(i8, i8)>>> = (0..funds).map(|a| {
                 let against: Vec<usize> = match id { "pnf_rs_pair" => vec![1], "pnf_rs_columns" => vec![funds], _ => (0..funds).collect() };
-                against.iter().map(|&b| super::pnf::rs_states(&u.c[a], &u.c[b], pct_box)).collect()
+                against.iter().map(|&b| super::pnf::rs_states(&pick(&u.c[a]), &pick(&u.c[b]), pct_box)).collect()
             }).collect();
             let mut held: Vec<usize> = Vec::new();
-            for k in (0..n).filter(|&k| week_end(x, k) && k >= from) {
+            // j indexes `states`, k the bar
+            for (j, &k) in days.iter().enumerate().filter(|&(_, &k)| (tue || week_end(x, k)) && k >= from) {
                 let (hold, why): (Vec<usize>, String) = match id {
                     "pnf_rs_pair" => {
-                        let (column, signal) = states[0][0][k];
+                        let (column, signal) = states[0][0][j];
                         let s = if p.get("read").copied().unwrap_or(0.) >= 0.5 { column } else { signal };
                         if s == 0 { continue; }
                         (vec![usize::from(s < 0)], format!("RS chart {}/{} on {}", name(0), name(1), if s > 0 { "a buy / X" } else { "a sell / O" }))
                     }
                     "pnf_rs_columns" => {
-                        let v: Vec<usize> = (0..funds).filter(|&a| states[a][0][k].0 > 0).collect();
+                        let v: Vec<usize> = (0..funds).filter(|&a| states[a][0][j].0 > 0).collect();
                         let why = format!("RS column in X against {}: {}", name(funds), v.iter().map(|&a| name(a)).collect::<Vec<_>>().join(", "));
                         (v, why)
                     }
                     _ => {
                         // wins = RS charts on a buy signal; ties go to the charts in a column of X's
-                        let score: Vec<f64> = (0..funds).map(|a| states[a].iter().enumerate().filter(|(b, _)| *b != a).map(|(_, v)| if v[k].1 > 0 { 100. } else { 0. } + if v[k].0 > 0 { 1. } else { 0. }).sum()).collect();
+                        let score: Vec<f64> = (0..funds).map(|a| states[a].iter().enumerate().filter(|(b, _)| *b != a).map(|(_, v)| if v[j].1 > 0 { 100. } else { 0. } + if v[j].0 > 0 { 1. } else { 0. }).sum()).collect();
                         if score.iter().all(|&s| s < 100.) { continue; }
                         let mut order: Vec<usize> = (0..funds).collect();
                         order.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
@@ -2497,6 +2507,12 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tuesday_bars_use_monday_only_when_tuesday_is_closed() {
+        // Mon 3, Tue 4, Wed 5 Jan 2000; Mon 10, Wed 12 (no Tuesday); Mon 17 is the last bar
+        let days: Vec<i64> = ["2000-01-03", "2000-01-04", "2000-01-05", "2000-01-10", "2000-01-12", "2000-01-17"].iter().map(|d| crate::day_number(d)).collect();
+        assert_eq!(super::tuesdays(&days), vec![1, 3]);
+    }
     #[test]
     fn intercept_and_slope_of_a_straight_line() {
         let (a, b) = super::intercept_slope(&[0., 1., 2., 3.], &[1., 3., 5., 7.]);

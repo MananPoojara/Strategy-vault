@@ -64,7 +64,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "F|SPY stands for SPX; the book's IJS/IVW and ILF/EWJ pairs are not held"]));
     v.push(r(IDS[10], "P&F relative-strength column rotation of the sector ETFs", &[
         "E|Dorsey p.323-326: hold, equally weighted, every sector ETF whose relative-strength chart against the market is in a column of X's; change only on a column change",
-        "X|sold when its chart reverses into O's",
+        "X|sold when its chart reverses into O's. Option tuesday = 1 (Dorsey's Trading Tips p.92-94): the charts take Tuesday closes only and trades fill there",
         "F|the nine SPDR sector ETFs against SPY stand for about 20 iShares sector ETFs against IYY (not held)"]));
     v.push(r(IDS[11], "P&F international ETF matrix: the five strongest country ETFs", &[
         "E|Dorsey p.327-330: relative-strength chart of every country ETF against every other, rank by buy signals, hold the top five equally weighted",
@@ -153,7 +153,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_sector_bp" => vec![],
         "pnf_ad10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_rs_pair" => vec![p("pair", "1 = AGG against SPY, 2 = EFA against SPY", 1., 1., 2., 1.), p("read", "0 = last buy / sell signal, 1 = current column", 0., 0., 1., 1.), p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5)],
-        "pnf_rs_columns" | "pnf_rs_matrix" => vec![p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5)],
+        "pnf_rs_columns" => vec![p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5), p("tuesday", "Chart and trade on Tuesday closes (Dorsey's Trading Tips p.92; 1 = yes)", 0., 0., 1., 1.)],
+        "pnf_rs_matrix" => vec![p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5)],
         "pnf_low_pole" => vec![p("entry", "0 = on the pullback, 1 = at the next double top", 0., 0., 1., 1.)],
         _ => vec![],
     })
