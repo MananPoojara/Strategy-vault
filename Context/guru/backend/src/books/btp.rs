@@ -331,14 +331,18 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
             };
             let Some(px) = px else { continue };
             let dist = if matches!(od.fill, Fill::Close) { f64::INFINITY } else { (px - o[j]).abs() };
+            // R4 #1096 (A), #1123: at the late open; a stop the day never touches is no trade, so the next order may fill
+            let px = match od.fill {
+                Fill::Close => px,
+                Fill::Open => crate::intraday::open_entry(x, j, px).0,
+                Fill::Stop(lv) => { let p = crate::intraday::open_entry(x, j, px).0; let Some(p) = crate::intraday::stop_fill(x, j, od.dir, lv, p) else { continue }; p }
+            };
             cands.push((dist, od, px));
         }
         let mixed = cands.iter().any(|c| c.1.dir != cands[0].1.dir);
         let best = if mixed { cands.first().copied() } else { cands.iter().copied().fold(None, |b: Option<(f64, &Ord, f64)>, c| if b.map_or(true, |b| c.0 < b.0) { Some(c) } else { b }) };
         if let Some((_, od, px)) = best {
             let kind = match od.fill { Fill::Close => "close", Fill::Open => "open", Fill::Stop(_) => "stop" };
-            let px = if matches!(od.fill, Fill::Close) { px } else { crate::intraday::open_entry(x, j, px).0 }; // R4 #988 (a)
-        let px = match od.fill { Fill::Stop(lv) => crate::intraday::stop_fill(x, j, od.dir, lv, px).unwrap_or(px), _ => px }; // R4 #1096 (A)
             let risk = if od.stop.is_finite() { (px - od.stop).abs() } else { 0.0 };
             let mut p = Pos { dir: od.dir, i: j, px, stop: od.stop, risk, half: None, why_half: String::new(), kind, od: crate::intraday_ep6::Day::Plain };
             if matches!(od.fill, Fill::Close) {
@@ -367,8 +371,12 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
     let active = |j: usize| orders.iter().filter(move |od| od.from <= j && j <= od.last && od.from + 64 >= j);
     let enter = |st: &mut Bst, od: &Ord, j: usize, px: f64| {
         let kind = match od.fill { Fill::Close => "close", Fill::Open => "open", Fill::Stop(_) => "stop" };
-        let px = if matches!(od.fill, Fill::Close) { px } else { crate::intraday::open_entry(x, j, px).0 }; // R4 #988 (a)
-        let px = match od.fill { Fill::Stop(lv) => crate::intraday::stop_fill(x, j, od.dir, lv, px).unwrap_or(px), _ => px }; // R4 #1096 (A)
+        // R4 #988 (a); #1096 (A), #1123: a stop the day never touches is no trade
+        let px = match od.fill {
+            Fill::Close => px,
+            Fill::Open => crate::intraday::open_entry(x, j, px).0,
+            Fill::Stop(lv) => { let p = crate::intraday::open_entry(x, j, px).0; let Some(p) = crate::intraday::stop_fill(x, j, od.dir, lv, p) else { return }; p }
+        };
         let risk = if od.stop.is_finite() { (px - od.stop).abs() } else { 0.0 };
         st.pos = Some(Pos { dir: od.dir, i: j, px, stop: od.stop, risk, half: None, why_half: String::new(), kind, od: crate::intraday_ep6::Day::Plain });
         st.entered = true;
@@ -410,7 +418,7 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
         });
         if let Some(od) = pick {
             enter(st, od, j, o[j]);
-            ev.push(crate::intraday_ep6::Ev { k: 0, px: o[j], up: false });
+            if st.pos.is_some() { ev.push(crate::intraday_ep6::Ev { k: 0, px: o[j], up: false }); }
             let px = st.pos.as_ref().map_or(o[j], |p| p.px); // the late price, when the entry moved
             if entry_open_beyond_stop(od, px) {
                 // Q440 (R4 #427): the entry open is already beyond the initial stop: stopped at that open (zero length, no half or trail credit)

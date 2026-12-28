@@ -584,7 +584,10 @@ fn sim_ep6(b: &Bars, sig: &dyn Fn(usize) -> Vec<Setup>, m: Mgmt, from: usize, to
                         p.od = day;
                         if matches!(day, crate::intraday_ep6::Day::Minutes | crate::intraday_ep6::Day::Ambiguous) {
                             match e.fill {
-                                Some(f) => { let f = match late { Some(x) if d * (o - t) >= 0.0 => { let p = crate::intraday::open_entry(x, de, f).0; crate::intraday::stop_fill(x, de, d, t, p).unwrap_or(p) } _ => f }; p.px = f; p.risk = (f - st).abs(); p.entry_stop = Some(e.stop); }
+                                Some(f) => match match late { Some(x) if d * (o - t) >= 0.0 => { let p = crate::intraday::open_entry(x, de, f).0; crate::intraday::stop_fill(x, de, d, t, p) } _ => Some(f) } {
+                                    Some(f) => { p.px = f; p.risk = (f - st).abs(); p.entry_stop = Some(e.stop); }
+                                    None => keep = false, // R4 #1096 (A), #1123: never touched after the late open
+                                },
                                 None => keep = false, // the minutes never reach the trigger: no entry that day
                             }
                         }

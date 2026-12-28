@@ -89,10 +89,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let reach = if d > 0 { eh >= entry } else { el <= entry };
                 if df * (p3 - p1.2) > 0. && inside && untouched && reach {
                     let ep = crate::intraday::open_entry(x, t, if d > 0 { eo.max(entry) } else { eo.min(entry) }).0; // R4 #988 (a)
-                    let ep = crate::intraday::stop_fill(x, t, df, entry, ep).unwrap_or(ep); // R4 #1096 (A): reached on the late bar
-                    let tg = p2.2 + p3 - p1.2;
-                    cur = Some((df, t, ep, p2.2, p3, tg, (p3 + tg) / 2., (p3 - p2.2).abs() / 4., false, false, if d > 0 { f64::NEG_INFINITY } else { f64::INFINITY }));
-                    od = crate::intraday_ep6::Day::Plain;
+                    // R4 #1096 (A), #1123: reached on the late bar, else no trade
+                    if let Some(ep) = crate::intraday::stop_fill(x, t, df, entry, ep) {
+                        let tg = p2.2 + p3 - p1.2;
+                        cur = Some((df, t, ep, p2.2, p3, tg, (p3 + tg) / 2., (p3 - p2.2).abs() / 4., false, false, if d > 0 { f64::NEG_INFINITY } else { f64::INFINITY }));
+                        od = crate::intraday_ep6::Day::Plain;
+                    }
                 }
             }
         }
