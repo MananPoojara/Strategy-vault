@@ -372,14 +372,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let line = if bull { v0 + (n - 1 - k0) as i64 } else { v0 - (n - 1 - k0) as i64 };
         let broke = if bull { !cur.up && cur.lo < line } else { cur.up && cur.hi > line };
         if broke {
-            let since = &cols[k0.min(n - 1)..];
-            let (k, v) = if bull {
-                let (k, c) = since.iter().enumerate().max_by_key(|(_, c)| c.hi).unwrap();
-                (k0 + k, c.hi + 1)
-            } else {
-                let (k, c) = since.iter().enumerate().min_by_key(|(_, c)| c.lo).unwrap();
-                (k0 + k, c.lo - 1)
-            };
+            let (k, v) = line_start(&cols[k0.min(n - 1)..], !bull);
+            let k = k0 + k;
             if !seed { line_break = if bull { -1 } else { 1 }; }
             bull = !bull; k0 = k; v0 = v; seed = false; sells_in_trend = 0;
         }
@@ -577,6 +571,19 @@ fn timing(x: &Ctx, from: usize, to: usize, want: &[i8], short: bool, why: &str, 
     out
 }
 
+/// Where the new trend line starts after a break: a support line one box under the lowest column, a resistance
+/// line one box over the highest. Of equal extremes the later column, both ways (R4 #1115: a line from the earlier
+/// one is already pierced by the later).
+fn line_start(since: &[Col], support: bool) -> (usize, i64) {
+    if support {
+        let (k, c) = since.iter().enumerate().rev().min_by_key(|(_, c)| c.lo).unwrap();
+        (k, c.lo - 1)
+    } else {
+        let (k, c) = since.iter().enumerate().max_by_key(|(_, c)| c.hi).unwrap();
+        (k, c.hi + 1)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -692,6 +699,13 @@ mod tests {
         // the first line is arbitrary, so the triple top gives nothing; the last day breaks it and is a double bottom: short
         let t = go("pnf_trend_filter", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (55.5, 53.0), (54.0, 52.0), (56.5, 53.2), (55.0, 51.0)]);
         assert_eq!(t, vec![(-1, 6, 51.0, 6, true)]);
+    }
+    #[test]
+    fn line_starts_at_the_later_of_equal_extremes() {
+        let c = |up, lo, hi| super::Col { up, lo, hi };
+        let cols = [c(false, 5, 9), c(true, 6, 12), c(false, 5, 11), c(true, 6, 12)];
+        assert_eq!(super::line_start(&cols, true), (2, 4));
+        assert_eq!(super::line_start(&cols, false), (3, 13));
     }
     #[test]
     fn breadth_cards() {
