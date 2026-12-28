@@ -27,14 +27,26 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let n = p.get("n").copied().unwrap_or(14.).round().max(2.) as usize;
-    let (pd, md, _) = dmi(x, n);
+    let (mut pd, mut md, _) = dmi(x, n);
+    // Pring p.349-350 options: the DI lines smoothed, and price confirmation beyond the crossing bar's extreme
+    let smooth = p.get("smooth").copied().unwrap_or(0.).round() as usize;
+    if smooth > 1 {
+        let avg = |v: &[f64]| (0..v.len()).map(|i| if i + 1 < smooth { f64::NAN } else { v[i + 1 - smooth..=i].iter().sum::<f64>() / smooth as f64 }).collect::<Vec<f64>>();
+        pd = avg(&pd); md = avg(&md);
+    }
+    let confirm = p.get("confirm").copied().unwrap_or(0.) >= 0.5;
+    let mut wait: Option<(f64, f64)> = None; // (side, level a close must pass)
     let mut pos = Book::new();
     let mut pend = 0.0;
     for t in from..=to {
         if pend != 0.0 { pos.exit(t, x.c[t], "reversed"); pos.enter(pend, t, x.c[t], "close"); pend = 0.0; }
         if t > from && t < to && pd[t].is_finite() && md[t].is_finite() && pd[t - 1].is_finite() && md[t - 1].is_finite() {
             let d = if pd[t] > md[t] && pd[t - 1] <= md[t - 1] { 1.0 } else if md[t] > pd[t] && md[t - 1] <= pd[t - 1] { -1.0 } else { 0.0 };
-            if d != 0.0 && d != pos.side() { pend = d; }
+            if !confirm { if d != 0.0 && d != pos.side() { pend = d; } }
+            else {
+                if d != 0.0 { wait = (d != pos.side()).then(|| (d, if d > 0. { x.r[t].high } else { x.r[t].low })); }
+                else if let Some((s, level)) = wait { if s * (x.c[t] - level) > 0. { pend = s; wait = None; } }
+            }
         }
     }
     Some(pos.done(to, x.c[to]))

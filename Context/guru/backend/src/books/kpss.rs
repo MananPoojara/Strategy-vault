@@ -666,7 +666,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kpss_c53d" => vec![p("period", "Cycle length (calendar days)", 53., 40., 70., 1.), p("bull", "Bullish phase (calendar days)", 27., 15., 40., 1.)],
         "kpss_ctcm1" | "kpss_ctcm2" => vec![],
         "kpss_utcm" => vec![lev()],
-        "kpss_yr_post" | "kpss_yr_mid" | "kpss_yr_pre" | "kpss_yr_elec" | "kpss_yr_post_mid" | "kpss_yr_pre_elec" | "kpss_stoken15" | "kpss_fav14" | "kpss_fav21" | "kpss_pre_mar_jul" => vec![],
+        "kpss_yr_post" | "kpss_yr_mid" | "kpss_yr_pre" | "kpss_yr_elec" | "kpss_yr_post_mid" | "kpss_yr_pre_elec" | "kpss_fav14" | "kpss_fav21" | "kpss_pre_mar_jul" => vec![],
+        "kpss_stoken15" => vec![p("q3", "1 = sell at the end of September of the pre-election year (Pring p.531: about the last quarter)", 0., 0., 1., 1.)],
         "kpss_midterm" => vec![p("before", "Trading days before the midterm election", 5., 1., 10., 1.), p("after", "Trading days after", 3., 1., 10., 1.), elec()],
         "kpss_uecs" => vec![lev(), elec()],
         "kpss_nov_may" => vec![p("may_day", "Sell at the close of May trading day", 3., 1., 10., 1.)],
@@ -831,7 +832,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut w = ix.zeros();
             for y in cal.years() {
                 match y.rem_euclid(4) {
-                    2 if id == "kpss_stoken15" => cal.mark(&mut w, ymd(y, 9, 30), dec31(y + 1), 1.0),
+                    2 if id == "kpss_stoken15" => cal.mark(&mut w, ymd(y, 9, 30), if g("q3") >= 0.5 { ymd(y + 1, 9, 30) } else { dec31(y + 1) }, 1.0),
                     2 if id == "kpss_fav14" || id == "kpss_fav21" => {
                         cal.mark(&mut w, ymd(y, 9, 30), ymd(y + 1, 9, 30), 1.0);
                         cal.mark(&mut w, ymd(y + 1, 10, 31), dec31(y + 1), 1.0);
