@@ -1058,6 +1058,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "ss_three_day_unfilled_gap" => vec![p("window", "Buy stop live for N sessions", 3.0, 1.0, 5.0, 1.0), p("entry_ticks", "Entry: ticks beyond the gap-day extreme", 1.0, 0.0, 5.0, 1.0),
             p("max_risk_pct", "Cap the risk at % of entry (0 = gap-day extreme)", 0.0, 0.0, 6.0, 0.5), trail(), side(), tick()],
         "ss_id_nr4" => vec![p("nr", "Narrowest range of N days", 4.0, 3.0, 8.0, 1.0), p("entry_ticks", "Entry: ticks beyond the setup bar", 1.0, 0.0, 5.0, 1.0),
+            p("inside", "Require the inside day (0: Raschke NR4 alone, Kaufman p.782)", 1.0, 0.0, 1.0, 1.0),
             p("time_days", "Out MOC if not profitable N days after the setup (book p.155: 2; ELA S0014: 3)", 2.0, 1.0, 5.0, 1.0), trail(), side(), tick()],
         "ss_hist_vol_crabel" => vec![p("hv_short", "Short HV days", 6.0, 3.0, 10.0, 1.0), p("hv_long", "Long HV days", 100.0, 50.0, 150.0, 10.0), p("hv_ratio", "HV ratio below", 0.5, 0.3, 0.8, 0.05),
             p("nr", "NR days", 4.0, 3.0, 8.0, 1.0), p("entry_ticks", "Entry: ticks beyond day one", 1.0, 0.0, 5.0, 1.0), p("max_days", "Out on the close of day N (Larry: 1-4)", 4.0, 1.0, 8.0, 1.0), trail(), side(), tick()],
@@ -1357,7 +1358,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
             for s in nr.max(2)..=to {
                 let inside = h[s] < h[s - 1] && l[s] > l[s - 1];
                 let narrow = (s + 1 - nr..s).all(|k| crate::connors::dm_gt(h[k] - l[k], h[s] - l[s], c[s])); // R4 #937
-                let ok = if ratio.is_empty() { inside && narrow } else { ratio[s] < g("hv_ratio") && (inside || narrow) };
+                let ok = if ratio.is_empty() { narrow && (inside || g("inside") < 0.5) } else { ratio[s] < g("hv_ratio") && (inside || narrow) };
                 if !ok { continue; }
                 let (bl, sl) = (h[s] + et * tick(s), l[s] - et * tick(s));
                 let both = lo_ok() && sh_ok();

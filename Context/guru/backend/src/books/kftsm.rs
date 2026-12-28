@@ -433,7 +433,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let fl = |n: f64| vec![p("period", "Calculation period (days)", n, 2., 250., 1.), p("filter", "Trend change filter (whole %, 0 = none)", 0., 0., 2., 0.05), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)];
     let adapt = |extra: Vec<ParamDef>| { let mut v = vec![p("period", "Calculation period", 10., 2., 50., 1.), p("sdfilter", "Std-dev filter on trend change", 0.1, 0., 2., 0.05), p("mfilter", "Minimum trend change (points)", 0., 0., 50., 0.5)]; v.extend(extra); v };
     Some(match id {
-        "kftsm_ma" => fl(20.),
+        "kftsm_ma" => { let mut v = fl(20.); v.extend([p("vol_high", "No entry, and exit, above mean + k sd of 20-day volatility (0 = off; Kaufman p.882)", 0., 0., 6., 0.5), p("vol_low", "No entry below mean - k sd of 20-day volatility (0 = off)", 0., 0., 3., 0.5)]); v }
         "kftsm_exp" => { let mut v = fl(20.); v.push(p("kind", "Smoothing: 0 SmoothedAverage (book code), 1 = 2/(n+1), 2 = 1/(n+1) spreadsheet", 0., 0., 2., 1.)); v }
         "kftsm_lrs" => vec![p("period", "Regression period", 20., 2., 250., 1.), p("filter", "Slope filter", 0., 0., 10., 0.1), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)],
         "kftsm_lr_forecast" => vec![p("period", "Regression days n", 60., 3., 250., 1.), p("band", "Band (x Rt): 2 = rule B, 0 = rule A, 1.65 = 90%", 2., 0., 4., 0.05)],
@@ -653,6 +653,33 @@ fn week(d: &str) -> i64 { (days(d) + 3).div_euclid(7) } // Monday-start weeks
 fn weekday(d: &str) -> i64 { (days(d) + 3).rem_euclid(7) } // 0 = Monday
 
 /// Signal-state systems (TSMxxsignal): sig[i] = 1/-1 latched, 0 before the first signal. Orders at the close.
+/// R4 #1034 (p.882-884): enter only inside the volatility thresholds, leave above the high one; a blocked entry waits.
+/// Volatility = deviation of the 20 returns before today; thresholds from all earlier values (the page does not say over what history).
+fn vol_filtered(x: &Ctx, from: usize, to: usize, sig: &[i8], high: f64, low: f64) -> Vec<Trade> {
+    let mut b = Bk::new(x, from, to);
+    let (mut n, mut sum, mut sq) = (0.0, 0.0, 0.0);
+    for i in 21..=to {
+        let r: Vec<f64> = (i - 20..i).map(|k| x.c[k] / x.c[k - 1] - 1.0).collect();
+        let m = r.iter().sum::<f64>() / 20.0;
+        let v = (r.iter().map(|a| (a - m) * (a - m)).sum::<f64>() / 20.0).sqrt();
+        n += 1.0;
+        sum += v;
+        sq += v * v;
+        let mean = sum / n;
+        let sd = (sq / n - mean * mean).max(0.0).sqrt();
+        if i < from || n < 20.0 { continue; }
+        let too_high = high > 0.0 && v > mean + high * sd;
+        if too_high { let px = x.c[i]; b.exit(i, px, "volatility above the high threshold"); continue; }
+        if sig[i] == 0 { continue; }
+        // the filter withholds the entry only; the trend's exit still happens (p.883)
+        if low > 0.0 && v < mean - low * sd {
+            if b.pos() != sig[i] { let px = x.c[i]; b.exit(i, px, "trendline turned"); }
+            continue;
+        }
+        b.at_close(i, sig[i], "trendline turned");
+    }
+    b.done()
+}
 fn run_signal(x: &Ctx, from: usize, to: usize, sig: &[i8], why: &str) -> Vec<Trade> {
     let mut b = Bk::new(x, from, to);
     for i in from..=to { if sig[i] != 0 { b.at_close(i, sig[i], why); } }
@@ -789,7 +816,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ma = sma(c, pn);
             // R4 #253: SMA_t - SMA_t-1 = (C[t] - C[t-n]) / n, exact in sign (the filter compares the same value in %)
             let ch: Vec<f64> = (0..n).map(|i| if i >= pn && ma[i].is_finite() && ma[i - 1].is_finite() { (c[i] - c[i - pn]) / pn as f64 * 100. / c[i - 1] } else { f64::NAN }).collect();
-            run_signal(x, from, to, &latch(&ch, g("filter"), u("lag")), "trendline turned")
+            let sig = latch(&ch, g("filter"), u("lag"));
+            if g("vol_high") > 0.0 || g("vol_low") > 0.0 { vol_filtered(x, from, to, &sig, g("vol_high"), g("vol_low")) } else { run_signal(x, from, to, &sig, "trendline turned") }
         }
         "kftsm_exp" => {
             let pn = u("period").max(1);

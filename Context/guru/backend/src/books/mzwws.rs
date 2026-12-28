@@ -199,7 +199,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("window_months", "Second 9-to-1 day within (months)", 3.0, 1.0, 6.0, 1.0),
             p("hold_months", "Months held (book tables: 3, 6 or 12)", 3.0, 1.0, 12.0, 1.0),
         ]),
-        "mzwws_preholiday" => Some(vec![p("include_post", "Also the days after Thanksgiving and Christmas (table 27 '9 days')", 0.0, 0.0, 1.0, 1.0)]),
+        "mzwws_preholiday" => Some(vec![p("include_post", "Also the days after Thanksgiving and Christmas (table 27 '9 days')", 0.0, 0.0, 1.0, 1.0),
+            p("entry_back", "Entry: close N trading days before the pre-holiday close (1; Kaeppel 2, Kaufman p.500)", 1.0, 1.0, 5.0, 1.0)]),
         "mzwws_holiday_optimal" => Some(vec![p("thanks_min", "Thanksgiving Wed+Fri gain below which to short (%)", 0.5, 0.0, 2.0, 0.1)]),
         "mzwws_summer" | "mzwws_fed_indicator" | "mzwws_installment_debt" | "mzwws_monetary_model" | "mzwws_super_model" => Some(vec![]),
         _ => None,
@@ -567,7 +568,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             hold_months(x, from, to, &sig[past..], g("hold_months") as i64, "double 9-to-1 up-volume days")
         }
-        "mzwws_preholiday" | "mzwws_holiday_optimal" => holiday(id, x, from, to, g("include_post") >= 0.5, g("thanks_min") / 100.0),
+        "mzwws_preholiday" | "mzwws_holiday_optimal" => holiday(id, x, from, to, g("include_post") >= 0.5, g("thanks_min") / 100.0, if id == "mzwws_preholiday" { g("entry_back") as usize } else { 1 }),
         "mzwws_summer" => {
             let mut out = vec![];
             let mut cur: Option<(Trade, i64)> = None;
@@ -597,7 +598,7 @@ fn around(dn: &[i64], h: i64) -> (Option<usize>, Option<usize>) {
     (pre, if post_k < dn.len() { Some(post_k) } else { None })
 }
 
-fn holiday(id: &str, x: &Ctx, from: usize, to: usize, include_post: bool, thanks_min: f64) -> Vec<Trade> {
+fn holiday(id: &str, x: &Ctx, from: usize, to: usize, include_post: bool, thanks_min: f64, back: usize) -> Vec<Trade> {
     // the exchange calendar is known in advance: holiday neighbours come from the full bar list, trades are cut at `to`
     let n = x.r.len();
     let dn: Vec<i64> = x.r.iter().map(|r| { let (y, m, d) = ymd(&r.date); dnum(y, m, d) }).collect();
@@ -609,10 +610,11 @@ fn holiday(id: &str, x: &Ctx, from: usize, to: usize, include_post: bool, thanks
     for y in y0..=y1 {
         for (hol, hd) in holidays(y) {
             let (Some(pre), Some(q)) = around(&dn, hd) else { continue };
-            if pre == 0 || pre - 1 < from || pre - 1 > to { continue; }
+            let back = if id == "mzwws_preholiday" { back } else { 1 };
+            if pre < back || pre - back < from || pre - back > to { continue; }
             let name = format!("{hol:?}");
             if id == "mzwws_preholiday" {
-                out.push(lg(pre - 1, pre, format!("{name}: pre-holiday day")));
+                out.push(lg(pre - back, pre, format!("{name}: pre-holiday day")));
                 if include_post && matches!(hol, Hol::Thanksgiving | Hol::Christmas) { out.push(lg(q - 1, q, format!("{name}: day after"))); }
                 continue;
             }
