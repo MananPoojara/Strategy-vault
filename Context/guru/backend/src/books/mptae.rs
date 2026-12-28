@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel", "mptae_kst_12m", "mptae_kst_trend", "mptae_kst_dip"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel", "mptae_kst_12m", "mptae_kst_trend", "mptae_kst_dip", "mptae_discount_low", "mptae_yield_ema", "mptae_yield_pt"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -90,6 +90,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|With the long-term KST above its MA, buy a short-term KST upturn that develops at or below zero (p.690-691)",
             "X|[Our choice] sell when the long-term KST falls below its MA"],
           "[R4 #1058, 3 choices] long-term signal line = 189 sessions (9 months); upturn = the first higher day; exit on the long-term cross. Long only; needs about 850 sessions."),
+        StrategyDef { needs_series: &["BOU_DISCOUNT"], ..d("mptae_discount_low", "Buy a confirmed discount rate low", "Ch.31 · Interest rates and stocks (p.667-669)",
+          &["F|A discount rate low follows a series of declining steps and \"either remains unchanged at this low level for at least 15 months or is followed by two or more hikes in 2 different months\" (p.667)",
+            "E|Buy when the low is confirmed (p.667)", "X|[Our choice] sell at the third hike after the low"],
+          "[R4 #1058, 2 choices] series of declines = at least two cuts (p.cuts); exit at the third rise of the rate. US discount rate from 1948 by release date; only changes inside the instrument's price history are seen. Long only.") },
+        StrategyDef { needs_series: &["DGS30"], ..d("mptae_yield_ema", "Bond yield 9-month against 96-month EMA", "Ch.23 · Secular bond yield reversals (p.492-493)",
+          &["F|\"compare a 9-month exponential moving average (EMA) with that of a 96-month series\" on bond yields (p.492)",
+            "E|Yield average crosses below: the secular trend of yields is down, buy bonds", "X|Crosses above: sell"],
+          "[R4 #1058, 2 choices] instrument = the bond future or bond fund run; long or cash (p.short = 1 shorts on rising yields). 30-year Treasury yield, month-end; first signal possible 1985.") },
+        StrategyDef { needs_series: &["DGS30"], ..d("mptae_yield_pt", "Bond yield peak-and-trough progression, 12.5% swings", "Ch.23 · Secular bond yield reversals (p.494-495)",
+          &["F|Waves are moves in excess of 12.5 per cent (p.495)",
+            "E|Rising peaks and troughs in the yield replaced by falling ones: buy bonds", "X|Falling replaced by rising: sell"],
+          "[R4 #1058, 3 choices] a pivot counts from the month-end that reverses 12.5 % from it (p.pct), not from business cycles; instrument = the bond future or bond fund run; long or cash (p.short = 1 shorts). 30-year yield, month-end. Very few signals.") },
         d("mptae_roc_ma", "Rate of change crossing its moving average", "Ch.8 · Rate of Change (p.288)",
           &["E|Buy when the rate of change crosses above its moving average (p.288)", "X|Sell when it crosses below"],
           "[R4 #1058, 3 choices] 12-session ROC, 10-session simple average (p.roc, p.ma); the book's short-against-long average of ROC is the other printed form, not coded. Daily closes; long or cash (p.short = 1 reverses)."),
@@ -158,6 +170,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_kst_12m" => ("mptae_mom", "Pring TA Explained momentum", "KST + 12-month MA out state"),
         "mptae_kst_trend" => ("mptae_mom", "Pring TA Explained momentum", "KST + 12-month MA trend filter"),
         "mptae_kst_dip" => ("mptae_mom", "Pring TA Explained momentum", "Short KST upturn in long uptrend"),
+        "mptae_discount_low" => ("mptae_rate", "Pring TA Explained rates", "Discount rate low"),
+        "mptae_yield_ema" => ("mptae_rate", "Pring TA Explained rates", "Yield 9/96-month EMA"),
+        "mptae_yield_pt" => ("mptae_rate", "Pring TA Explained rates", "Yield peak-and-trough"),
         "mptae_coppock" => ("mptae_mom", "Pring TA Explained momentum", "Coppock buy, standard exits"),
         _ if id.starts_with("mptae_") => ("mptae_nt", "Pring TA Explained (not testable)", "-"),
         _ => return None,
@@ -190,6 +205,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_kst_12m" => vec![p("ma", "Price average, months", 12., 3., 24., 1.), short],
         "mptae_kst_trend" => vec![p("ma", "Price average, months", 12., 3., 24., 1.), short],
         "mptae_kst_dip" => vec![p("sig", "Long-term KST signal line, sessions", 189., 50., 300., 1.)],
+        "mptae_discount_low" => vec![p("cuts", "Cuts that make a series of declines", 2., 1., 5., 1.), p("months", "Months unchanged that confirm the low", 15., 3., 36., 1.)],
+        "mptae_yield_ema" => vec![p("fast", "Fast EMA, months", 9., 2., 24., 1.), p("slow", "Slow EMA, months", 96., 24., 120., 1.), short],
+        "mptae_yield_pt" => vec![p("pct", "Swing size, % of the yield", 12.5, 5., 30., 0.5), short],
         "mptae_coppock" => vec![p("exit", "Exit: 0 = after hold bars, 1 = 2 x ATR(5) trail, 2 = first up close [0-2 not from the book]; 3 = Middleton: hold N months (S&C V.12:11, 1994)", 0., 0., 3., 1.),
                                 p("hold", "[Not from the book] bars held (3 / 5 / 10)", 10., 3., 10., 1.),
                                 p("months", "Exit 3: months held (Middleton 'about two years' = 24; he also measured 6 / 12 / 18)", 24., 1., 36., 1.),
@@ -352,6 +370,25 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             one_at_a_time(x, from, to, 1., |i| (i > 1 && long[i] > sig[i] && short[i] <= 0. && short[i] > short[i - 1] && short[i - 1] <= short[i - 2]).then_some(0.),
                 |i, _| long[i] < sig[i], "long-term KST below its average")
         }
+        "mptae_discount_low" => discount_low(x, from, to, x.series("BOU_DISCOUNT")?, u("cuts"), u("months") as i32),
+        "mptae_yield_ema" | "mptae_yield_pt" => {
+            let mut last = f64::NAN;
+            let y: Vec<f64> = x.series("DGS30")?.iter().map(|&v| { if v.is_finite() { last = v; } last }).collect();
+            if y.len() != n { return None; }
+            let st: Vec<Option<i8>> = if id == "mptae_yield_ema" {
+                let ema = crate::books::mpmm::ema_pring;
+                let (f, s) = (on_ends(&mo, &y, |v| ema(v, u("fast"))), on_ends(&mo, &y, |v| ema(v, u("slow"))));
+                (0..n).map(|i| if i == 0 { Some(-1) } else { sign(s[i], f[i]) }).collect()
+            } else {
+                let idx: Vec<usize> = (0..n).filter(|&i| mo[i] && y[i].is_finite()).collect();
+                let mut st = vec![None; n];
+                for (k, v) in peak_trough(&idx.iter().map(|&i| y[i]).collect::<Vec<_>>(), g("pct") / 100.).into_iter().enumerate() {
+                    st[idx[k]] = if k == 0 { Some(-1) } else { v.map(|s| -s) };
+                }
+                st
+            };
+            states(x, from, to, &st, long_only, ["yields turned down", "yields turned up"])
+        }
         "mptae_vol_break" => vol_break(x, from, to, u("ma"), g("mult")),
         "mptae_vol_record" => vol_record(x, from, to, u("look"), u("near")),
         "mptae_coppock" => coppock(x, from, to, &mo, g("exit").round() as i64, u("hold"), u("months"), g("avg") >= 0.5),
@@ -455,6 +492,28 @@ fn one_at_a_time(x: &Ctx, from: usize, to: usize, dir: f64, entry: impl Fn(usize
     }
     if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
     out
+}
+
+/// p.667: buy when a discount rate low is confirmed, sell at the third rise after it.
+fn discount_low(x: &Ctx, from: usize, to: usize, rate: &[f64], cuts: usize, months: i32) -> Vec<Trade> {
+    let month = |i: usize| { let d = &x.r[i].date; d[0..4].parse::<i32>().unwrap() * 12 + d[5..7].parse::<i32>().unwrap() };
+    let (mut buy, mut sell) = (vec![false; rate.len()], vec![false; rate.len()]);
+    // series = cuts since the last confirmed low; hikes = months of the rises since the last cut; rises = since the low
+    let (mut prev, mut series, mut cut_at, mut hikes, mut rises) = (f64::NAN, 0, 0, Vec::new(), None::<usize>);
+    for i in 0..=to {
+        let v = rate[i];
+        if !v.is_finite() { continue; }
+        let (down, up) = (v < prev, v > prev);
+        prev = v;
+        if up { if let Some(k) = rises.as_mut() { *k += 1; sell[i] = *k >= 3; } }
+        if down { series += 1; cut_at = i; hikes.clear(); continue; }
+        if series < cuts { continue; }
+        if up && !hikes.contains(&month(i)) { hikes.push(month(i)); }
+        // unchanged: the same day of the month, `months` later
+        let held = hikes.is_empty() && (month(i) - month(cut_at), &x.r[i].date[8..]) >= (months, &x.r[cut_at].date[8..]);
+        if held || hikes.len() >= 2 { buy[i] = true; series = 0; rises = Some(hikes.len()); hikes.clear(); }
+    }
+    one_at_a_time(x, from, to, 1., |i| buy[i].then_some(0.), |i, _| sell[i], "third rise of the discount rate")
 }
 
 /// Monthly long-term KST (ROC months, SMA months), Table 15.2.
