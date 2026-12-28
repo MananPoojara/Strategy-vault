@@ -41,7 +41,7 @@ fn sig_open(dir: f64, stop: f64) -> Sig { Sig { dir, stop, tgt: f64::NAN, at: f6
 /// support (resistance) after each further close beyond a resistance (support). `chase` > 0: no entry further than that fraction
 /// beyond the signal level, a limit waits there until filled or a close beyond the stop. `at`: a stop order at that price, good for
 /// the next bar only. `tgt`: resting sale (cover) of the whole position. `risk` > 0: weight = risk / stop distance, at most 1.
-fn sr_trades(x: &Ctx, from: usize, to: usize, sig: &[Option<(Sig, f64)>], sup: &[f64], res: &[f64], chase: f64, risk: f64) -> Vec<Trade> {
+fn sr_trades(x: &Ctx, from: usize, to: usize, sig: &[Option<(Sig, f64)>], sup: &[f64], res: &[f64], chase: f64, risk: f64, hold: bool) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let done = |mut t: Trade, i: usize, px: f64, why: &str, signal_i: usize| { (t.exit_i, t.exit_px, t.reason, t.signal_i, t.open) = (i, px, why.into(), signal_i, false); t };
     let (mut out, mut cur, mut stop, mut pend, mut tgt) = (vec![], None::<Trade>, 0.0, None::<(Sig, f64)>, f64::NAN);
@@ -61,7 +61,7 @@ fn sr_trades(x: &Ctx, from: usize, to: usize, sig: &[Option<(Sig, f64)>], sup: &
                 let w = if risk > 0.0 && dist > 0.0 { (risk / dist).min(1.0) } else { 1.0 };
                 let tr = Trade { dir: s.dir, legs: vec![Leg { i: t, px, w }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: kind, signal_i: to, open: true, exits: vec![] };
                 if s.dir * (px - s.tgt) >= 0.0 {} // already at or past the target (no target = NaN): no entry
-                else if dist <= 0.0 { out.push(done(tr, t, px, "open beyond the stop", t)); } else { (cur, stop, tgt) = (Some(tr), s.stop, s.tgt); }
+                else if dist <= 0.0 { out.push(done(tr, t, px, "open beyond the stop", t)); } else { (cur, stop, tgt) = (Some(tr), s.stop, if hold { f64::NAN } else { s.tgt }); }
             }
         }
         if let Some(d) = cur.as_ref().map(|tr| tr.dir) {
@@ -103,7 +103,7 @@ fn line_break(h: &[f64], l: &[f64], c: &[f64], k: usize, n: usize, t: usize) -> 
 
 const NOTE_LP: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Swing strength k = 2 bars on each side. (2) The up trend is the last n = 100 bars: C its highest high, A the lowest low before C, B the last swing low between them above A; no low from A to C under the line A-B. (3) The break is a daily close below the line. (4) Close to the line = within 0.5 %; only the first such return counts, and only if that close is not above the line. Entry next open.";
 const NOTE_BG: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Volume increase is against the average of the 20 days before. (2) Congestion = the 10 days before the gap span no more than (3) 10 %, and the gap opens beyond all of them. (4) Swing strength of the trail k = 2. Volume is known at the close: entry next open. Daily bars.";
-const NOTE_CG: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Volume increase is against the average of the 20 days before. (2) The base of the move is the last swing low (high) with k = 2, the swing strength of the trail too. (3) Several days = 2 days of higher highs (lower lows) with the gap unfilled; entry next open. (4) The leg is measured from the base to the gap's near rim and projected from that rim; the position is sold there. Daily bars. No entry is made when the next open is already at or past the target (our reading).";
+const NOTE_CG: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Volume increase is against the average of the 20 days before. (2) The base of the move is the last swing low (high) with k = 2, the swing strength of the trail too. (3) Several days = 2 days of higher highs (lower lows) with the gap unfilled; entry next open. (4) The leg is measured from the base to the gap's near rim and projected from that rim; the position is sold there: p.102 calls the point the \"profit-taking point\". p.103's example says to tighten the stop there instead: option at_target = 1 holds past it and the trailing stop decides. Daily bars. No entry is made when the next open is already at or past the target (our reading).";
 const NOTE_EG: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) A trend before the gap = the close before it is beyond the close 20 days earlier. (2) The return into the gap must come within 5 days: a stop order at the gap day's far extreme. (3) High volume = above the average of the 20 days before. (4) Swing strength of the trail k = 2. The protective stop also counts on the entry day. Daily bars.";
 
 const NOTE_TR: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Swing strength k = 2; the lines run through the last two swing highs and the last two swing lows. (2) A flat side = the two points within 1 %. (3) Prior trend = the close at the pattern's first point against the close 50 bars earlier. (4) A break is a daily close across the line, entry next open. Daily bars. No entry is made when the next open is already at or past the target (our reading).";
@@ -396,7 +396,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
         "schmacd_line_pullback" => return Some(vec![k(), p("n", "Bars in which the trend and its extremes are looked for", 100., 20., 500., 10.), p("tol", "Close to the line: percent", 0.5, 0., 5., 0.1)]),
         "schmacd_breakaway_gap" => return Some(vec![k(), vol(100.), p("days", "Days of congestion before the gap", 10., 2., 60., 1.), p("range", "Widest congestion, percent", 10., 1., 50., 1.)]),
-        "schmacd_cont_gap" => return Some(vec![k(), vol(50.), p("days", "Confirming days of new extremes", 2., 1., 10., 1.)]),
+        "schmacd_cont_gap" => return Some(vec![k(), vol(50.), p("days", "Confirming days of new extremes", 2., 1., 10., 1.), p("at_target", "1 = no sale at the projected point, the trail decides (p.103)", 0., 0., 1., 1.)]),
         "schmacd_exhaust_gap" => return Some(vec![k(), p("days", "Days for price to come back into the gap", 5., 1., 20., 1.)]),
         "schmacd_triangle" => return Some(vec![p("type", "0 = all three, 1 = ascending, 2 = descending, 3 = symmetrical", 0., 0., 3., 1.), k(), p("flat", "Flat side: points within percent", 1., 0., 5., 0.1), p("trend", "Bars for the prior trend", 50., 5., 250., 5.)]),
         "schmacd_cup" => return Some(vec![p("n", "Bars the cup is looked for in", 120., 30., 500., 10.), p("depth", "Deepest cup, percent of the prior advance (38; extreme 62)", 38., 10., 62., 1.), p("tol", "Rims within percent", 3., 0., 15., 0.5), p("u", "Percent of cup bars in the bottom third", 20., 0., 60., 5.), k()]),
@@ -426,7 +426,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if x.c[t] > res[t] && x.c[t - 1] <= res[t] && sup[t] < x.c[t] { sig[t] = Some((sig_open(1.0, sup[t]), res[t])); }
             else if x.c[t] < sup[t] && x.c[t - 1] >= sup[t] && res[t] > x.c[t] { sig[t] = Some((sig_open(-1.0, res[t]), sup[t])); }
         }
-        return Some(sr_trades(x, from, to, &sig, &sup, &res, g("chase") / 100.0, if g("size") >= 0.5 { 0.02 } else { 0.0 }));
+        return Some(sr_trades(x, from, to, &sig, &sup, &res, g("chase") / 100.0, if g("size") >= 0.5 { 0.02 } else { 0.0 }, false));
     }
     if id == "schmacd_123" {
         let (k, n, brk) = (g("k").round().max(1.) as usize, g("n").round().max(10.) as usize, g("entry") >= 0.5);
@@ -439,20 +439,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             (_, Some(stop)) => Some((sig_open(-1.0, -stop), 0.0)),
             _ => None,
         }).collect();
-        return Some(sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0));
+        return Some(sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0, false));
     }
     if ["schmacd_line_pullback", "schmacd_breakaway_gap", "schmacd_cont_gap", "schmacd_exhaust_gap"].contains(&id) {
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
         let sig = gap_signals(id, x, &sup, &res, &g);
-        return Some(sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0));
+        let hold = id == "schmacd_cont_gap" && g("at_target") >= 0.5;
+        return Some(sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0, hold));
     }
     if ["schmacd_triangle", "schmacd_cup", "schmacd_climax"].contains(&id) {
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
-        return Some(sr_trades(x, from, to, &pattern_signals(id, x, &g), &sup, &res, 0.0, 0.0));
+        return Some(sr_trades(x, from, to, &pattern_signals(id, x, &g), &sup, &res, 0.0, 0.0, false));
     }
     if id == "schmacd_common_gap" {
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
-        return Some(sr_trades(x, from, to, &common_gap_signals(x, &sup, &res, &g), &sup, &res, 0.0, 0.0));
+        return Some(sr_trades(x, from, to, &common_gap_signals(x, &sup, &res, &g), &sup, &res, 0.0, 0.0, false));
     }
     let (f, s, sg) = (g("fast").round().max(2.) as usize, g("slow").round().max(3.) as usize, g("sig").round().max(2.) as usize);
     let (ef, es) = (ema(&x.c, f), ema(&x.c, s));
