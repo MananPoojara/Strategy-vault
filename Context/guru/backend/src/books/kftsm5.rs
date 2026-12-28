@@ -9,9 +9,9 @@ pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stoke
     "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_kurt_fade", "kftsm5_shock_fade",
     "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star",
     "kftsm5_jackson", "kftsm5_lorca", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall",
-    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake", "kftsm5_maxwell3", "kftsm5_timegoal"];
+    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake", "kftsm5_maxwell3", "kftsm5_timegoal", "kftsm5_wheat_weekday", "kftsm5_bond_weekday"];
 /// Corn future only (registered in futures.rs, not by ADMISSION below).
-pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear"];
+pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_wheat_weekday", "kftsm5_bond_weekday"];
 /// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
 pub const INTRA: &[&str] = &["kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_shock_fade", "kftsm5_jackson", "kftsm5_lorca"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
@@ -159,6 +159,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"A long signal is given following a time-goal day when the closing price is higher than the high of the past 5 days\" (5th ed., PDF p.684); shorts mirrored (our choice)",
             "X|\"the stop-loss to be the recent low\" (5th ed., PDF p.684); the opposite signal also closes."],
           "[Declared readings] Three unstated choices: a low or high is a day that is the extreme of 5 days each side, used only once known; the signal is valid on the time-goal day and the 5 days after it; the recent low is the lowest low of the 5 days before entry. Stop orders fill at the open when it gaps beyond."),
+        d("kftsm5_wheat_weekday", "Kaufman wheat weekday rule: Thursday and Friday against Monday", "Both", false, &[
+            "E|Wheat on Thursday \"favors a reversal from the Monday direction\"; Friday \"favors a reversal only when Tuesday shows a reversal\"; \"When Tuesday does not show a reversal, then Friday favors the same direction as Monday\" (5th ed., PDF p.737)",
+            "X|One day: the next close (the page tables one day patterns)."],
+          "[Declared readings] A day is up or down by its close against the previous close; a Tuesday reversal is a Tuesday direction opposite to Monday. Thursday trades enter at the Wednesday close, Friday trades at the Thursday close. Weeks with a missing day or an unchanged Monday or Tuesday are skipped."),
+        d("kftsm5_bond_weekday", "Kaufman bond weekday rule: short Tuesday close after Monday up, Tuesday down", "Short", false, &[
+            "E|\"If Monday is up and Tuesday is down, we sell on Tuesday's close, expecting another down day\" (5th ed., PDF p.738)",
+            "X|\"But Wednesday is up ... Thursday has a 57% chance of XOXO, then we can stay short and try again\" (5th ed., PDF p.738)"],
+          "[Declared reading] The exit is stated loosely: cover at the Wednesday close, but after an up Wednesday at the Thursday close. No long side is printed. Weeks with a missing day are skipped."),
     ]
 }
 
@@ -170,6 +178,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm5_williams_r" => ("kftsm5_williams_r", "Kaufman / Williams %R set-up", "20%"),
         "kftsm5_maxwell3" => ("kftsm5_maxwell3", "Kaufman / Maxwell 5-day average-off and 10-day weighted average", "5 / 10"),
         "kftsm5_timegoal" => ("kftsm5_timegoal", "Kaufman / Fischer time-goal day, 5-day price reversal", "1.618"),
+        "kftsm5_wheat_weekday" => ("kftsm5_wheat_weekday", "Kaufman wheat weekday rule: Thursday and Friday against Monday", "Thu / Fri"),
+        "kftsm5_bond_weekday" => ("kftsm5_bond_weekday", "Kaufman bond weekday rule: short Tuesday close after Monday up, Tuesday down", "Tuesday"),
         "kftsm5_putcall" => ("kftsm5_putcall", "Kaufman put/call 65%", "10-day"),
         "kftsm5_divindex" => ("kftsm5_divindex", "Kaufman divergence index", "10 / 40"),
         "kftsm5_dmi2" => ("kftsm5_dmi2", "Kaufman / Colby 2-day DMI", "2-day"),
@@ -213,6 +223,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_inside3" => vec![p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.)],
         "kftsm5_star" => vec![p("avg", "Average body days (printed 20)", 20., 5., 100., 1.)],
         "kftsm5_jackson" => vec![],
+        "kftsm5_wheat_weekday" => vec![],
+        "kftsm5_bond_weekday" => vec![],
         "kftsm5_maxwell3" => vec![p("fast", "Average-off days", 5., 2., 100., 1.), p("slow", "Weighted average days", 10., 3., 200., 1.)],
         "kftsm5_timegoal" => vec![p("swing", "Swing days each side (not printed)", 5., 2., 30., 1.), p("window", "Days the time-goal stays valid (not printed)", 5., 0., 30., 1.)],
         "kftsm5_divindex" => vec![p("fast", "Fast average days", 10., 2., 100., 1.), p("slow", "Slow average and deviation days", 40., 3., 300., 1.), p("f", "Band factor", 1.0, 0.1, 4., 0.1)],
@@ -343,6 +355,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm5_rattlesnake" => rattlesnake(x, from, to),
         "kftsm5_maxwell3" => maxwell3(x, from, to, len("fast"), len("slow")),
         "kftsm5_timegoal" => timegoal(x, from, to, len("swing"), len("window")),
+        "kftsm5_wheat_weekday" => wheat_weekday(x, from, to),
+        "kftsm5_bond_weekday" => bond_weekday(x, from, to),
         "kftsm5_star" => {
             let k = len("avg");
             let body: Vec<f64> = (0..n).map(|i| x.c[i] - x.o[i]).collect();
@@ -555,6 +569,52 @@ fn timegoal(x: &Ctx, from: usize, to: usize, swing: usize, window: usize) -> Vec
         for (d, hit, level) in [(1.0, r[t].close > hi, lo), (-1.0, r[t].close < lo, hi)] {
             if hit && pos.side() != d { pos.enter(d, t, r[t].close, "close"); stop = level; }
         }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// ISO weekday, 1 = Monday.
+fn weekday(date: &str) -> i64 {
+    let n = |a: usize, b: usize| date[a..b].parse::<i64>().unwrap_or(1);
+    (crate::books::atm03::weekday(crate::books::mzwws::dnum(n(0, 4), n(5, 7), n(8, 10))) + 6) % 7 + 1
+}
+
+/// True when the bars ending at t are Monday .. `day` of one week with no day missing.
+fn week_to(x: &Ctx, t: usize, day: i64) -> bool {
+    let k = day as usize;
+    t >= k && (0..k).all(|i| weekday(&x.r[t - i].date) == day - i as i64)
+}
+
+fn move_of(x: &Ctx, t: usize) -> f64 {
+    let d = x.c[t] - x.c[t - 1];
+    if d.abs() <= 1e-9 * x.c[t].abs() { 0.0 } else { d.signum() }
+}
+
+fn wheat_weekday(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut pos = Book::new();
+    for t in from..=to {
+        pos.exit(t, x.c[t], "next close");
+        if t == to { break; }
+        let d = if week_to(x, t, 3) {
+            -move_of(x, t - 2)
+        } else if week_to(x, t, 4) {
+            let (mon, tue) = (move_of(x, t - 3), move_of(x, t - 2));
+            if tue == 0.0 { 0.0 } else if tue == -mon { -mon } else { mon }
+        } else {
+            0.0
+        };
+        if d != 0.0 { pos.enter(d, t, x.c[t], "close"); }
+    }
+    pos.done(to, x.c[to])
+}
+
+fn bond_weekday(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut pos = Book::new();
+    for t in from..=to {
+        if let Some(e) = pos.entry_bar() {
+            if t > e + 1 || move_of(x, t) <= 0.0 { pos.exit(t, x.c[t], "cover"); }
+        }
+        if t < to && week_to(x, t, 2) && move_of(x, t - 1) > 0.0 && move_of(x, t) < 0.0 { pos.enter(-1.0, t, x.c[t], "close"); }
     }
     pos.done(to, x.c[to])
 }
