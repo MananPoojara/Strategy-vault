@@ -1,10 +1,12 @@
 //! Fred Tam, "Investing in KLSE Stocks and Futures with Japanese Candlestick Charting Techniques": the named patterns,
 //! one card per pattern, on the engine of tamjc_engulf_ma24 (R4 #1047, lane K1). Page numbers are pdf pages.
-use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{rsi, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use super::apta::ema;
+use super::atm03::cci_of;
 use super::msws::sma;
 use super::tselhs::Book;
 
-const NOTE: &str = "[Declared readings, shared by all Tam pattern cards; at most 4 per card] (1) A long candle has a range above, a short one below, the average range of the 10 candles before it (p.29-30). (2) 'Same price', 'no shadow' and 'mid-range' allow 10 percent of the candle's range. (3) The 'trend in progress' rule is the 24-day average of closes, as in tamjc_engulf_ma24 (p.200, p.223): buy only above it, sell only below it. (4) Exit: the printed stop, or the close back across the average (p.200). The confirmation is the close of the candle right after the pattern; a later confirmation is not taken. One position at a time. The book shows charts only and trades the KLSE (not held).";
+const NOTE: &str = "[Declared readings, shared by all Tam pattern cards; at most 4 per card] (1) A long candle has a range above, a short one below, the average range of the 10 candles before it (p.29-30). (2) 'Same price', 'no shadow' and 'mid-range' allow 10 percent of the candle's range. (3) The 'trend in progress' rule is the 24-day average of closes, as in tamjc_engulf_ma24 (p.200, p.223): buy only above it, sell only below it. (4) Exit: the printed stop, or the close back across the average (p.200). Each card enters where its rule says (on the pattern's last candle or the close that confirms it); a later confirmation is not taken. (5) Breakout: three small candles before the long one; spike: 'exceptionally long' = over twice the average range, 'next few days' = 3, sold without the average rule. (6) Stops the book does not print (tri-star, breakout) go beyond the pattern. (7) Filters of chapter 7 are one option, off by default: CCI length 20 (not printed); volume spike = over twice the 20-day average within 5 candles, price up or down over 5; Bollinger = a close outside within 5 candles and back inside; the oversold/overbought filters (3, 5, 7, 8, 9) drop the average rule at entry; MACD is read the standard way (MACD above signal = bullish), p.202 prints it the other way round. One position at a time. The book shows charts only and trades the KLSE (not held).";
 
 /// (id, name, family name, entry rule, stop rule)
 const CARDS: &[(&str, &str, &str, &str, &str)] = &[
@@ -137,10 +139,16 @@ const CARDS: &[(&str, &str, &str, &str, &str)] = &[
     ("tamjc_gapplay", "High-price and low-price gapping play", "Gapping play",
         "E|Long candle, two to five small-bodied candles, a long candle of the same colour gapping away and closing beyond them (p.186-188).",
         "X|Stop beyond the window (p.186-188)"),
+    ("tamjc_breakout", "Long candle breaking out of small candles", "Long candle breakout",
+        "E|After small candles a long white candle closes above their highs (a long black one below their lows); enter on it (p.37, 46).",
+        "X|Stop beyond the long candle (p.37, 46)"),
+    ("tamjc_spike", "Exceptionally long white candle after a run of new highs (sell)", "Long white spike",
+        "E|After 5 successive new highs an exceptionally long white candle; a black candle within three days closes below its low (p.40).",
+        "X|Stop above the highs of the two candles (p.40)"),
 ];
 
 const LONG: &[&str] = &["tamjc_hammer", "tamjc_babyswallow", "tamjc_ladder", "tamjc_mathold"];
-const SHORT: &[&str] = &["tamjc_hangingman", "tamjc_advanceblock", "tamjc_deliberation", "tamjc_twocrows", "tamjc_onneck", "tamjc_inneck", "tamjc_thrustcont"];
+const SHORT: &[&str] = &["tamjc_hangingman", "tamjc_advanceblock", "tamjc_deliberation", "tamjc_twocrows", "tamjc_onneck", "tamjc_inneck", "tamjc_thrustcont", "tamjc_spike"];
 
 pub fn has(id: &str) -> bool { CARDS.iter().any(|c| c.0 == id) }
 
@@ -151,7 +159,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { CARDS.iter().find(|c| c.0 == id).map(|c| ("tamjc", "Tam candlestick patterns", c.2)) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    has(id).then(|| vec![ParamDef { key: "n", label: "Trend average (days; 24, p.223)", def: 24., min: 5., max: 100., step: 1. }, crate::connors::fill_param()])
+    has(id).then(|| vec![ParamDef { key: "n", label: "Trend average (days; 24, p.223)", def: 24., min: 5., max: 100., step: 1. },
+        ParamDef { key: "filter", label: "0 none (default); 1 MACD 5/34/5; 2 RSI 50; 3 RSI 30/70; 4 stochastic 21; 5 %R 9; 6 CCI 0; 7 CCI 100; 8 volume spike; 9 Bollinger 20,2", def: 0., min: 0., max: 9., step: 1. }, crate::connors::fill_param()])
 }
 
 /// One candle's measures against the average range of the 10 candles before it.
@@ -380,15 +389,93 @@ fn long_setup(id: &str, x: &Ctx, i: usize) -> (Side, Side) {
                 if black(&first) && black(&last) && last.h < prev.l { out.1 = Some((lo(m, 1), prev.l)); }
             }
         }
+        "tamjc_breakout" => {
+            let c = k(0);
+            if c.long() && (1..=3).all(|n| k(n).short()) {
+                if white(&c) && x.c[i] > hi(3, 1) { out.0 = Some((hi(3, 1), c.l)); }
+                if black(&c) && x.c[i] < lo(3, 1) { out.1 = Some((lo(3, 1), c.h)); }
+            }
+        }
+        // the long candle `j` is one to three days back; candle `i` is the first close below its low
+        "tamjc_spike" => {
+            for d in 1..=3usize {
+                let j = i - d;
+                let big = K::at(x, j);
+                if big.range() > 2.0 * big.avg && white(&big) && (0..5).all(|n| x.h[j - n] > x.h[j - n - 1])
+                    && black(&k(0)) && (j + 1..i).all(|n| x.c[n] >= big.l) {
+                    out.1 = Some((big.l, big.h.max(x.h[i])));
+                }
+            }
+        }
         _ => {}
     }
     out
+}
+
+/// The book's chapter 7 filters; `false` = that side may not be entered on candle `i`.
+fn filtered(x: &Ctx, f: u8) -> Box<dyn Fn(usize, bool) -> bool> {
+    let c = x.c.clone();
+    let n = c.len();
+    // %K / %R position of the close in the range of the last `len` candles, 0 = at the low
+    let pos = |len: usize| -> Vec<f64> {
+        (0..n).map(|i| if i + 1 < len { f64::NAN } else {
+            let lo = x.l[i + 1 - len..=i].iter().fold(f64::INFINITY, |a, &b| a.min(b));
+            let hi = x.h[i + 1 - len..=i].iter().fold(f64::NEG_INFINITY, |a, &b| a.max(b));
+            if hi > lo { 100.0 * (c[i] - lo) / (hi - lo) } else { 50.0 }
+        }).collect()
+    };
+    // any of the signal candle and the four before it
+    let recent = |i: usize, p: &dyn Fn(usize) -> bool| (i.saturating_sub(4)..=i).any(p);
+    match f {
+        1 => {
+            let (a, b) = (ema(&c, 5), ema(&c, 34));
+            let macd: Vec<f64> = (0..n).map(|i| a[i] - b[i]).collect();
+            let signal = ema(&macd, 5);
+            Box::new(move |i, long| if long { macd[i] > signal[i] } else { macd[i] < signal[i] })
+        }
+        2 | 3 => {
+            let r = rsi(&c, 14);
+            if f == 2 { Box::new(move |i, long| if long { r[i] > 50.0 } else { r[i] < 50.0 }) }
+            else { Box::new(move |i, long| recent(i, &|j| if long { r[j] < 30.0 } else { r[j] > 70.0 })) }
+        }
+        4 => {
+            let slow = sma(&pos(21), 3);
+            let d = sma(&slow, 3);
+            Box::new(move |i, long| if long { slow[i] > d[i] } else { slow[i] < d[i] })
+        }
+        5 => {
+            let w = pos(9);
+            Box::new(move |i, long| recent(i, &|j| if long { w[j] < 20.0 } else { w[j] > 80.0 }))
+        }
+        6 | 7 => {
+            let v = cci_of(&x.h, &x.l, &c, 20);
+            if f == 6 { Box::new(move |i, long| if long { v[i] > 0.0 } else { v[i] < 0.0 }) }
+            else { Box::new(move |i, long| recent(i, &|j| if long { v[j] < -100.0 } else { v[j] > 100.0 })) }
+        }
+        8 => {
+            let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(0.0)).collect();
+            Box::new(move |i, long| recent(i, &|j| j >= 20 && vol[j] > 2.0 * vol[j - 20..j].iter().sum::<f64>() / 20.0 && if long { c[j] < c[j - 5] } else { c[j] > c[j - 5] }))
+        }
+        9 => {
+            let m = sma(&c, 20);
+            let band: Vec<f64> = (0..n).map(|i| if i < 19 { f64::NAN } else { 2.0 * (c[i - 19..=i].iter().map(|v| (v - m[i]).powi(2)).sum::<f64>() / 20.0).sqrt() }).collect();
+            Box::new(move |i, long| {
+                let s = if long { -1.0 } else { 1.0 };
+                recent(i, &|j| s * (c[j] - m[j]) > band[j]) && s * (c[i] - m[i]) <= band[i]
+            })
+        }
+        _ => Box::new(|_, _| true),
+    }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !has(id) || from >= to || to >= x.r.len() { return None; }
     let n = p.get("n").copied().unwrap_or(24.).max(2.) as usize;
     let m = sma(&x.c, n);
+    let f = p.get("filter").copied().unwrap_or(0.) as u8;
+    let allow = filtered(x, f);
+    // the overbought / oversold readings (and the spike sale) are reversals: no average rule at entry
+    let reversal = matches!(f, 3 | 5 | 7 | 8 | 9) || id == "tamjc_spike";
     let mut pos = Book::new();
     let mut stop = f64::NAN;
     let close_fill = crate::connors::at_close(p);
@@ -401,13 +488,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
             if s > 0. && l <= stop { pos.exit(i, o.min(stop), "stop"); }
             else if s < 0. && h >= stop { pos.exit(i, o.max(stop), "stop"); }
-            else if (s > 0. && x.c[i] < m[i]) || (s < 0. && x.c[i] > m[i]) { if let Some((j, px, _)) = fill(i) { pos.exit(j, px, "trend turned"); } }
+            else if (s > 0. && x.c[i] < m[i] && x.c[i - 1] >= m[i - 1]) || (s < 0. && x.c[i] > m[i] && x.c[i - 1] <= m[i - 1]) { if let Some((j, px, _)) = fill(i) { pos.exit(j, px, "trend turned"); } }
         }
         if pos.side() != 0. { continue; }
         let (up, dn) = setup(id, x, i);
-        if let Some((_, st)) = up.filter(|v| x.c[i] > v.0 && x.c[i] > m[i]) {
+        if let Some((_, st)) = up.filter(|v| x.c[i] > v.0 && (reversal || x.c[i] > m[i]) && allow(i, true)) {
             if let Some((j, px, k)) = fill(i) { pos.enter(1., j, px, k); stop = st; held_from = j.max(i + 1); }
-        } else if let Some((_, st)) = dn.filter(|v| x.c[i] < v.0 && x.c[i] < m[i]) {
+        } else if let Some((_, st)) = dn.filter(|v| x.c[i] < v.0 && (reversal || x.c[i] < m[i]) && allow(i, false)) {
             if let Some((j, px, k)) = fill(i) { pos.enter(-1., j, px, k); stop = st; held_from = j.max(i + 1); }
         }
     }
@@ -443,5 +530,16 @@ mod tests {
         let go = |id| run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
         for id in ["tamjc_dojistar", "tamjc_morningdojistar"] { assert_eq!((go(id)[0].dir, go(id)[0].legs[0].i), (1., 33), "{id}"); }
         assert!(go("tamjc_abandonedbaby").is_empty()); // candle 3 overlaps the doji: no island
+    }
+    #[test]
+    fn filters_default_off_and_run() {
+        let r: Vec<Row> = (0..200).map(|i| { let c = 100. + 8. * (i as f64 / 7.).sin() + (i % 5) as f64; bar(i, c - 1., c + 1.5, c - 2., c) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        for f in 0..=9 {
+            let p = Params::from([("filter".to_string(), f as f64)]);
+            for c in CARDS { assert!(run(c.0, &x, 0, r.len() - 1, &p).is_some(), "{} {f}", c.0); }
+        }
+        let n = |f: f64| run("tamjc_doji", &x, 0, r.len() - 1, &Params::from([("filter".to_string(), f)])).unwrap().len();
+        assert_eq!(n(0.), run("tamjc_doji", &x, 0, r.len() - 1, &Params::new()).unwrap().len());
     }
 }
