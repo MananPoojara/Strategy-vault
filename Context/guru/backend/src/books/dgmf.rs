@@ -10,7 +10,7 @@ pub const BOOK: &str = "dgmf";
 /// Admitted ids (authors/guppyf/laneb/SOURCE-CONTRACT.md).
 pub const REVIEWED: &[&str] = &["dgmf_rsi9_divergence", "dgmf_ipi" /* lane PG: NYSE Composite from Norgate */, "dgmf_21d_rev_di", "dgmf_katz_cyclical", "dgmf_roc_ma", "dgmf_stoch_ma", "dgmf_bb7", "dgmf_brow_dmi", "dgmf_cci_spike", "dgmf_ccifp", "dgmf_disp_ema", "dgmf_ema_5_21", "dgmf_evans_ema", "dgmf_fosc_alt", "dgmf_fosc_sys", "dgmf_gapup_5d", "dgmf_gap1", "dgmf_gap2", "dgmf_gap3", "dgmf_karnish_bbh", "dgmf_maas_rsi5", "dgmf_stoch_cross", "dgmf_tezel_ma", "dgmf_tezel_reg", "dgmf_triple_ma", "dgmf_williams_exp", "dgmf_vbo_taylor" /* intraday wave 2b: daily bars decide every trade */,
     // #1057 batches A-D (K2): exact matches with authors/k2-1057/ref_abc.py, ref_d.py only
-    "dgmf_mcclellan_sum", "dgmf_barnes_accel", "dgmf_barnes_forecast", "dgmf_bdpl", "dgmf_greening03", "dgmf_greening05", "dgmf_r2slope", "dgmf_tsf_osc", "dgmf_bianchi", "dgmf_gap_trade", "dgmf_simplex", "dgmf_mick_breakout", "dgmf_buy_trigger", "dgmf_engulf_bear3", "dgmf_ergodic_trend", "dgmf_j2l", "dgmf_dblstoch", "dgmf_dz_willr", "dgmf_kst_below0", "dgmf_mma_six", "dgmf_dyn_zones", "dgmf_ma200_pct", "dgmf_bandini", "dgmf_macd_sar", "dgmf_hunt25", "dgmf_rsi30_ema"];
+    "dgmf_mcclellan_sum", "dgmf_barnes_accel", "dgmf_barnes_forecast", "dgmf_bdpl", "dgmf_greening03", "dgmf_greening05", "dgmf_r2slope", "dgmf_tsf_osc", "dgmf_bianchi", "dgmf_gap_trade", "dgmf_simplex", "dgmf_mick_breakout", "dgmf_buy_trigger", "dgmf_engulf_bear3", "dgmf_ergodic_trend", "dgmf_j2l", "dgmf_dblstoch", "dgmf_dz_willr", "dgmf_kst_below0", "dgmf_mma_six", "dgmf_dyn_zones", "dgmf_ma200_pct", "dgmf_bandini", "dgmf_macd_sar", "dgmf_hunt25", "dgmf_rsi30_ema", "dgmf_high60_trail", "dgmf_engulf_roc", "dgmf_debry_week", "dgmf_greening01", "dgmf_consol80", "dgmf_bullfear_dx", "dgmf_zz_double", "dgmf_trix_weekly", "dgmf_rsi3070_wave", "dgmf_rsi3up", "dgmf_ma200_2vol", "dgmf_dsema", "dgmf_barnes_ma", "dgmf_adx_stoch", "dgmf_pfe_macd", "dgmf_hammer2", "dgmf_hammer_cci", "dgmf_greening04", "dgmf_greening_pv", "dgmf_dual_bwave", "dgmf_move20vol", "dgmf_confidence", "dgmf_pv_breakout", "dgmf_swing_expert", "dgmf_tosc", ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const NAN: f64 = f64::NAN;
 
@@ -239,7 +239,7 @@ fn defs() -> Vec<S> {
             rules: &["F|KST = 10-day average of ROC10 + 2 x of ROC15 + 3 x of ROC20 + 4 x 15-day average of ROC30; signal = 10-day average (p.91)", "E|KST above its average and below zero, and yesterday below its average", "X|[our choice] KST back under its average"],
             notes: "guppymsformulas.pdf p. 91. One choice: the exit." },
         S { id: "dgmf_debry_week", name: "DeBry weekday patterns", group: "Formula 7", dir: "Long/Short", status: Live, vol: false,
-            rules: &["E|Tuesday reverses Monday; after XXOO Thursday follows Wednesday; after XXXX and XOXXX Friday continues (p.118-119)", "F|X / O = the day's close-to-close direction, Monday to Friday of one week", "X|held one day, close to close"],
+            rules: &["E|Tuesday reverses Monday; after XXOO Thursday follows Wednesday; after XXXX and XOXXX Friday continues (p.118-119)", "F|X / O = the day's close-to-close direction, Monday to Friday of one week", "X|held one day, close to close; a same-direction signal the next day keeps the position"],
             notes: "guppymsformulas.pdf p. 118-119. Two choices: direction by close change; one-day hold." },
         S { id: "dgmf_engulf_roc", name: "Engulfing bar after a large 60-day move", group: "Formula 7", dir: "Long/Short", status: Live, vol: false,
             rules: &["E|short: bearish engulfing, ROC(60) above 15 % and Stochastic(9,1) above 90, each within 5 bars; long: the mirror, below -15 % and below 10 (p.125)", "F|[our reading] the page heads the bearish-engulfing filter 'Bullish' and the mirror 'Bearish'; the sides follow the candle", "X|[our choice] exit after 10 bars"],
@@ -705,6 +705,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "dgmf_dual_bwave" => {
             let tp: Vec<f64> = (0..n).map(|i| (h[i] + l[i] + c[i]) / 3.).collect();
             let a = zip(&sma(c, 2), &sma(c, 10), |a, b| a - b); let b = zip(&sma(&tp, 5), &sma(&tp, 20), |a, b| a - b);
+            // Equal oscillators differ only by rounding: snap them together (R4 #920), so no false cross.
+            let b: Vec<f64> = (0..n).map(|i| if (a[i] - b[i]).abs() <= 1e-9 * c[i] { a[i] } else { b[i] }).collect();
             let el = bools(n, |i| cross(&a, &b, i)); let es = bools(n, |i| cross(&b, &a, i));
             (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
         }
@@ -747,11 +749,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let k = u("n"); let prev = back(&hhv(h, k - 1), 1); let top = hhv(h, k); let tr = 1. - g("trail") / 100.;
             let el = bools(n, |i| i >= 1 && c[i] > prev[i] && c[i - 1] < prev[i] && h[i] == top[i]);
             let mut xl = vec![false; n]; let mut peak = NAN;
-            // the trail follows the highest high since the entry bar
+            // the trail follows the highest close since the entry bar (p.135 tool works off closes)
             for i in from..=to {
                 if !fin(peak) { if el[i] { peak = c[i]; } continue; }
-                peak = peak.max(h[i]);
-                if c[i] <= tr * peak { xl[i] = true; peak = NAN; }
+                if c[i] <= tr * peak { xl[i] = true; peak = NAN; continue; }
+                peak = peak.max(c[i]);
             }
             (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
         }
