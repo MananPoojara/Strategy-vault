@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -52,6 +52,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|Buy when the 9-month ROC recrosses above -20% (or touches it and turns up) (p.451-453)",
             "X|Sell when it recrosses below +20%"],
           "[R4 #1058, 2 choices] month-end closes; long or cash (p.short = 1 reverses). The book applies it to the S&P Composite; other instruments are a declared application."),
+        d("mptae_roc_ma", "Rate of change crossing its moving average", "Ch.8 · Rate of Change (p.288)",
+          &["E|Buy when the rate of change crosses above its moving average (p.288)", "X|Sell when it crosses below"],
+          "[R4 #1058, 3 choices] 12-session ROC, 10-session simple average (p.roc, p.ma); the book's short-against-long average of ROC is the other printed form, not coded. Daily closes; long or cash (p.short = 1 reverses)."),
+        d("mptae_smooth_mom", "Smoothed momentum: trade its turns", "Ch.8 · Smoothed momentum (p.289)",
+          &["F|Momentum smoothed by a moving average of 20 to 30 days (p.289)", "E|Buy when the smoothed line turns up", "X|Sell when it turns down"],
+          "[R4 #1058, 3 choices] oscillator = 10-session ROC (p.roc), simple 25-session average (p.ma, printed 20-30). Daily closes; long or cash (p.short = 1 reverses)."),
         StrategyDef { status: NotTestable(COPPOCK_HELD), ..d("mptae_coppock", "Coppock long-term momentum buy (10-month weighted average of 11- and 14-month ROC) with standard exits", "Ch.8 · Rate of Change (p.116-117)",
           &["F|\"the smoothing is a 10-month weighted average of 11- and 14-month rates of change of DJIA monthly closing prices\" (p.116)",
             "E|\"this index has been found useful for market bottoms rather than tops, so the momentum curve takes on significance only when it falls below the 0 reference line and then rises\" (p.116): buy at the month-end close when the curve turns up from below zero",
@@ -78,6 +84,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_peak_trough" => ("mptae_px", "Pring TA Explained price patterns", "Peak-and-trough reversal"),
         "mptae_island" => ("mptae_px", "Pring TA Explained price patterns", "One-bar island"),
         "mptae_roc9m20" => ("mptae_mom", "Pring TA Explained momentum", "9-month ROC +/-20%"),
+        "mptae_roc_ma" => ("mptae_mom", "Pring TA Explained momentum", "ROC crossing its average"),
+        "mptae_smooth_mom" => ("mptae_mom", "Pring TA Explained momentum", "Smoothed momentum turns"),
         "mptae_coppock" => ("mptae_mom", "Pring TA Explained momentum", "Coppock buy, standard exits"),
         _ if id.starts_with("mptae_") => ("mptae_nt", "Pring TA Explained (not testable)", "-"),
         _ => return None,
@@ -95,6 +103,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_peak_trough" => vec![p("pct", "Swing size, % reversal of the close", 5., 1., 20., 0.5), short],
         "mptae_island" => vec![p("move", "Prior move into the island, %", 5., 0., 40., 1.), p("look", "Sessions for the prior move", 20., 5., 60., 1.), short],
         "mptae_roc9m20" => vec![p("roc", "ROC, months", 9., 3., 24., 1.), p("level", "Level, % (buy at minus, sell at plus)", 20., 5., 50., 1.), short],
+        "mptae_roc_ma" => vec![p("roc", "ROC, sessions", 12., 2., 60., 1.), p("ma", "Average of the ROC, sessions", 10., 2., 60., 1.), short],
+        "mptae_smooth_mom" => vec![p("roc", "ROC, sessions", 10., 2., 60., 1.), p("ma", "Smoothing average, sessions (printed 20-30)", 25., 5., 60., 1.), short],
         "mptae_coppock" => vec![p("exit", "Exit: 0 = after hold bars, 1 = 2 x ATR(5) trail, 2 = first up close [0-2 not from the book]; 3 = Middleton: hold N months (S&C V.12:11, 1994)", 0., 0., 3., 1.),
                                 p("hold", "[Not from the book] bars held (3 / 5 / 10)", 10., 3., 10., 1.),
                                 p("months", "Exit 3: months held (Middleton 'about two years' = 24; he also measured 6 / 12 / 18)", 24., 1., 36., 1.),
@@ -192,6 +202,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 prev = r[i];
             }
             states(x, from, to, &st, long_only, ["ROC back above the lower level", "ROC back below the upper level"])
+        }
+        "mptae_roc_ma" | "mptae_smooth_mom" => {
+            let rn = u("roc");
+            let r: Vec<f64> = (0..n).map(|i| if i >= rn { 100. * (c[i] / c[i - rn] - 1.) } else { f64::NAN }).collect();
+            let m = sma(&r, u("ma"));
+            let st: Vec<Option<i8>> = (0..n).map(|i| if i == 0 { Some(-1) } else if id == "mptae_roc_ma" { sign(r[i], m[i]) } else { sign(m[i], m[i - 1]) }).collect();
+            states(x, from, to, &st, long_only, if id == "mptae_roc_ma" { ["ROC above its average", "ROC below its average"] } else { ["smoothed momentum turned up", "smoothed momentum turned down"] })
         }
         "mptae_coppock" => coppock(x, from, to, &mo, g("exit").round() as i64, u("hold"), u("months"), g("avg") >= 0.5),
         _ => return None,
