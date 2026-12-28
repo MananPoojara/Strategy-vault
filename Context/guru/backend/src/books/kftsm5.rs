@@ -9,9 +9,9 @@ pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stoke
     "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_kurt_fade", "kftsm5_shock_fade",
     "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star",
     "kftsm5_jackson", "kftsm5_lorca", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall",
-    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake", "kftsm5_maxwell3", "kftsm5_timegoal", "kftsm5_wheat_weekday", "kftsm5_bond_weekday", "kftsm5_rates_inflation", "kftsm5_rates_sentiment", "kftsm5_mcginley5", "kftsm5_meyers"];
+    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake", "kftsm5_marketsci_vix", "kftsm5_maxwell3", "kftsm5_timegoal", "kftsm5_wheat_weekday", "kftsm5_bond_weekday", "kftsm5_rates_inflation", "kftsm5_rates_sentiment", "kftsm5_mcginley5", "kftsm5_meyers"];
 /// Corn future only (registered in futures.rs, not by ADMISSION below).
-pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_wheat_weekday", "kftsm5_bond_weekday", "kftsm5_rates_inflation", "kftsm5_rates_sentiment"];
+pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_wheat_weekday", "kftsm5_bond_weekday", "kftsm5_rates_inflation", "kftsm5_rates_sentiment", "kftsm5_marketsci_vix"];
 /// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
 pub const INTRA: &[&str] = &["kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_shock_fade", "kftsm5_jackson", "kftsm5_lorca", "kftsm5_meyers"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
@@ -184,6 +184,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Close out all trades 5 minutes before the close of trading\" (5th ed., PDF p.817); the opposite signal reverses.",
             "A|QQQ values printed: n = 6, a = 0.75, threshold high 0.50, threshold low 1.05 (PDF p.817)."],
           "[Declared adaptation] Minute bars of SPY, and NIFTY / BANKNIFTY futures, not QQQ. [Default as printed, R4 #1038] With LR = L(t) - H(t-n), LR never exceeds HR, so the printed sell cannot fire at the printed thresholds: the card only buys. [Labelled option] fall = 1 takes the low range as H(t-n) - L(t), the fall, and sells too. [Declared readings] One-minute bars; ATR = simple average true range of n bars; each day starts afresh."),
+        StrategyDef { needs_vix: true, ..d("kftsm5_marketsci_vix", "Kaufman / MarketSci: VIX 10-day EMA against its 10-day average, traded in VIX futures", "Both", false, &[
+            "E|\"takes a 10-day exponential smoothing (EMA) and a 10-day simple moving average (SMA), both applied to the VIX index, and buys the VIX when the EMA falls below the SMA, then sells short when the EMA moves above the SMA\" (5th ed., PDF p.879)",
+            "X|\"It does this based on the concurrent closing prices.\" The opposite signal closes the trade and reverses it (PDF p.879)",
+            "A|\"It is important to note that this study was done using the VIX cash index, which is not tradable. There is a futures contract for VIX, but not enough data for a valid study.\" (PDF p.879)"],
+          "[Declared adaptation, R4 #1049] The signal is the cash VIX close; the order is filled in the &VX future (back-adjusted, held 2004-03 to 2020-09) at the same close. The book warns the study used cash VIX and saw too little futures data, so nothing here reproduces it. EMA constant 2/11, started at the first value. No position before the first change of side inside the window.") },
         d("kftsm5_mcginley5", "Kaufman / McGinley January indicator: first five days up, hold the year", "Long", false, &[
             "E|\"if each of the first five trading days of January are up, buy the S&P and hold for the entire year\" (5th ed., PDF p.502)",
             "X|The last close of the year."],
@@ -204,6 +209,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm5_rates_inflation" => ("kftsm5_rates_inflation", "Kaufman / Ruggiero T-bond from the inflation-yield ratio", "inflation"),
         "kftsm5_rates_sentiment" => ("kftsm5_rates_sentiment", "Kaufman / Ruggiero T-bond from Michigan consumer sentiment", "sentiment"),
         "kftsm5_meyers" => ("kftsm5_meyers", "Kaufman / Meyers adaptive intraday breakout", "n 6"),
+        "kftsm5_marketsci_vix" => ("kftsm5_marketsci_vix", "Kaufman / MarketSci VIX EMA against SMA", "10 days"),
         "kftsm5_mcginley5" => ("kftsm5_mcginley5", "Kaufman / McGinley January indicator: first five days up, hold the year", "5 days"),
         "kftsm5_putcall" => ("kftsm5_putcall", "Kaufman put/call 65%", "10-day"),
         "kftsm5_divindex" => ("kftsm5_divindex", "Kaufman divergence index", "10 / 40"),
@@ -248,7 +254,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_inside3" => vec![p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.)],
         "kftsm5_star" => vec![p("avg", "Average body days (printed 20)", 20., 5., 100., 1.)],
         "kftsm5_jackson" => vec![],
-        "kftsm5_mcginley5" => vec![],
+        "kftsm5_mcginley5" | "kftsm5_marketsci_vix" => vec![],
         "kftsm5_meyers" => vec![p("n", "Look-back bars", 6., 2., 25., 1.), p("a", "Power of n", 0.75, 0., 1.5, 0.05), p("hi", "High threshold", 0.50, 0., 5., 0.05), p("lo", "Low threshold", 1.05, 0., 5., 0.05), p("fall", "Low range: 0 = as printed L(t) - H(t-n) (buys only), 1 = our reading H(t-n) - L(t)", 0., 0., 1., 1.)],
         "kftsm5_rates_inflation" => vec![],
         "kftsm5_rates_sentiment" => vec![],
@@ -389,6 +395,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm5_rates_inflation" => rates_inflation(x, from, to),
         "kftsm5_rates_sentiment" => rates_sentiment(x, from, to),
         "kftsm5_mcginley5" => mcginley5(x, from, to),
+        "kftsm5_marketsci_vix" => sign_cross(x, &marketsci(&x.vix.close), from, to),
         "kftsm5_star" => {
             let k = len("avg");
             let body: Vec<f64> = (0..n).map(|i| x.c[i] - x.o[i]).collect();
@@ -745,6 +752,17 @@ fn meyers(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade
         }
     }
     pos.finish(to, x.c[to])
+}
+
+/// VIX 10-day SMA minus 10-day EMA: positive (EMA below) is long.
+fn marketsci(vix: &[f64]) -> Vec<f64> {
+    let ema = smooth(vix, 2.0 / 11.0);
+    let mut last: Vec<f64> = Vec::new(); // the average runs over the days that have a VIX close
+    (0..vix.len()).map(|t| {
+        if !vix[t].is_finite() { return f64::NAN; }
+        last.push(vix[t]);
+        if last.len() < 10 { f64::NAN } else { last[last.len() - 10..].iter().sum::<f64>() / 10.0 - ema[t] }
+    }).collect()
 }
 
 fn mcginley5(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
@@ -1118,6 +1136,13 @@ mod tests {
             assert!(t.iter().all(|z| z.legs[0].i >= 100 && z.exit_i >= z.legs[0].i), "{id}");
             if *id == "kftsm5_stokes_rsi2d" { assert!(t.iter().all(|z| z.open || z.exit_i == z.legs[0].i + 1)); }
         }
+    }
+    #[test]
+    fn marketsci_side() {
+        // falling VIX: the fast EMA sits below the average (long); rising: above (short)
+        let fall: Vec<f64> = (0..30).map(|t| 40.0 - t as f64).collect();
+        let rise: Vec<f64> = (0..30).map(|t| 10.0 + t as f64).collect();
+        assert!(marketsci(&fall)[29] > 0.0 && marketsci(&rise)[29] < 0.0 && marketsci(&fall)[8].is_nan());
     }
     /// KF5_T=<ticker> KF5_OUT=<dir> with VAULT_US (or VAULT_IDX for NIFTY) and VAULT_M1_DIR.
     #[test]
