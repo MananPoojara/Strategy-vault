@@ -223,7 +223,7 @@ pub const D1_SPX: &[&str] = &["clomw_early_range_breakout", "lpgap_fade_spx", "i
 // ---- end lane D1 block
 // ---- lane K6 block (15 Dec 2026; authors/catalog-1214/K6; books/blitz.rs)
 /// The e-Mini Blitzer: 5.00 / 7.00 / 4.00 / 6.00 / 25.00 S&P points, SPX only (R4 #340).
-pub const K6_SPX: &[&str] = &["blitz_emini", "logtr_acd_a", "logtr_acd_c"];
+pub const K6_SPX: &[&str] = &["blitz_emini", "logtr_acd_a", "logtr_acd_c", "logtr_acd_reversal", "logtr_acd_number_line"];
 // ---- end lane K6 block
 // ---- lane K75 block (11 Nov 2026, R4 #279 (2); authors/titles-1030/K75.tsv)
 /// Daily rules that read the first-hour / last-hour series built from the real 1-minute bars (intraday::session_series):

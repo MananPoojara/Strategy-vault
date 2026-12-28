@@ -293,6 +293,7 @@ pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("mrina_im_groups", 0, " It fills at the open; 1 of its &ZB trades is held through those months and none enters or leaves in them."), // R4 #859
     ("rgc_cot", 5, " 4 of its &ZB trades are entered in those months (8 open fills) and 1 more is held into them."), // R4 #774
     ("dmst2_noisechannel2", 6, " 6 of its &ZB trades are held through those months; none fills at an open there."),
+    ("wbmdd_erg_mdi_bonds", 13, " It fills at the next open: 13 of its &ZB trades enter or leave in those months."), // R4 #1018
     // Q428 (K1, 27 Nov 2026): counts measured on the Norgate &ZB runs (fills at the raw open in 1999-12..2000-10; trades held through those months in the sentence)
     ("mrina_xstoch14", 4, " Its orders fill at the next open; 4 of its 4 trades held through those months fill at an open."), ("hwdti_ma_sar", 0, " 7 of its trades are held through those months; its fills are at closes."), ("krftj_pro", 46, " 46 of its trades are held through those months; its stop fills read the open."), ("scpanag_2close", 0, " 5 of its trades are held through those months; its fills are at week closes."),
     ("mhs_ua830406_1", 0, ""), ("mhs_ua830407_1", 2, ""), ("mhs_ua830826_1", 4, ""), ("mhs_ua830131_1", 3, ""), ("mhs_ua830304_1", 2, ""),
@@ -801,6 +802,7 @@ pub fn first_nonpositive(id: &str, x: &Ctx) -> Option<usize> {
 
 /// Cards that run on one named continuous contract (#293 (1)): (strategy id, market symbol, instrument_policy basis).
 pub const CARDS: &[(&str, &str, &str)] = &[
+    ("wbmdd_erg_mdi_bonds", "&ZB", "William Blau, Momentum, Direction, and Divergence (1995) pp.49-51, the Ergodic MDI on daily Treasury bonds (Figure 5-2): run on the Norgate US T-Bond continuous contract (&ZB, back-adjusted); lane K6, R4 #1018."),
     ("lwdtfo_vb_close_cattle", "&LE", "Larry Williams, Day Trade Futures Online (2000) Table 4.1 p.76-77, Live cattle row: the always-in volatility breakout run on the Norgate live cattle continuous contract (&LE, back-adjusted daily bars; R4 #293 (1), #414); stops fill at the stop or at a gapped open, no costs, no amounts."),
     ("lwdtfo_vb_hilo_cattle", "&LE", "Larry Williams, Day Trade Futures Online (2000) Table 4.2 p.76-77, Live cattle row: the always-in volatility breakout run on the Norgate live cattle continuous contract (&LE, back-adjusted daily bars; R4 #293 (1), #414); stops fill at the stop or at a gapped open, no costs, no amounts."),
     ("lwdtfo_vb_open_cattle", "&LE", "Larry Williams, Day Trade Futures Online (2000) Table 4.3 p.76-77, Live cattle row: the always-in volatility breakout run on the Norgate live cattle continuous contract (&LE, back-adjusted daily bars; R4 #293 (1), #414); stops fill at the stop or at a gapped open, no costs, no amounts."),
