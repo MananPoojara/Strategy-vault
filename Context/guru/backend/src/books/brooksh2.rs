@@ -8,6 +8,9 @@ use crate::intraday_ep6::{self as ep6, Ev, Seg};
 
 pub const BOOK: &str = "brooksh2";
 pub const INTRA: &[&str] = &["brooks_high2"];
+// R4 #1002: two daily-bar rules of the same book
+const GAP: &str = "brooks_gapbar_fade";
+const VOL: &str = "brooks_volume_reversal";
 
 const NOTE: &str = "[Declared readings] Brooks gives the high 2 as the most reliable beginner day trade; his \"60-70%\" figures are the author's own estimates, not backtest results, and nothing here is shown as reported performance. Four counted unstated readings (R4 #404, #493, REV-1217j): (1) the trend filter is the book's p.517 test, seven of the past ten closes beyond the 20-bar EMA (the p.457 chart-corner test has no stated tolerance); (2) a high 2 is counted from the latest bar that made a new high of the pullback's leg: after it, each bar with a high above the previous bar's high is one more high, the second being the signal bar (the count restarts after a signal and at every new leg high); (3) the optional tightening of the stop after a strong entry bar is omitted (the book does not define a strong bar); (4) a trade still open at the last bar of the session is closed there (the book only defines a day trade as one whose intent is to exit on the day of entry, List of Terms p.12; it prints no exit time, so the session close is a counted reading). The swing low of the trail is the printed definition (at or below the bar before and the bar after), confirmed one bar later by the engine; the E-mini is replaced by SPY minutes (labelled adaptation, R4 #476). Conventions (#404), not counted: the EMA(20) of the 5-minute close is seeded on each session's first close; the tick is the market tick (0.01 on SPY); the signal bar must be a bull bar (bear for the short) whose low (high) reaches the EMA; the buy stop works through the next bar only; a minute that opens through it fills at its open; the half is a limit at one risk unit, the stop then moves to the entry price.";
 
@@ -17,15 +20,37 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"traders should buy every high 2 where the setup bar touches or penetrates the moving average\" in a bull trend (p.457); \"if seven of the past 10 bars are mostly above the moving average ... only look to buy\" (p.517)",
             "E|a buy stop one tick above the signal bar's high; the stop one tick below the signal bar (pp.13, 457)",
             "X|\"scalping out of half at a reward that is equal to the risk ... and then move the stop to breakeven\"; trail the rest beyond swing lows on the 5 minute chart (pp.455-457)"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+    daily(GAP, "Brooks gap-bar fade: after 30 daily bars off the 20 EMA, sell short above the prior bar's high and cover at the EMA", "Short", false, &[
+        "F|\"30 or more consecutive gap bars\": daily bars that do not touch the 20-bar EMA (p.432)",
+        "E|\"buying puts above the high of the prior bar for a bet on a test of the moving average\" (p.432): here a short sale at the prior bar's high",
+        "X|a touch of the moving average; the book: it \"came back and touched the moving average within 10 bars\" (p.432)"],
+        "[Declared adaptation (R4 #340) + 3 counted unstated choices (R4 #339)] (1) the index or stock is sold short in place of the puts; (2) a position still open at the close of the 10th bar is covered there; (3) no stop. Only the side the page prints (bars above the average). Exits are read from the day after entry; the average is the one known at the prior close. Book-reported, not ours: \"more than 95 percent\" of the time over 10 or 20 years the market touched the average within 10 bars. No costs. UNVERIFIED."),
+    daily(VOL, "Brooks huge-volume reversal: volume 5 times the month's average in a steep bear trend with a strong bull close; buy, exit at the 20 EMA", "Long", true, &[
+        "F|\"a stock is in a steep bear trend on the daily chart and then has a day with volume that is five to 10 times its recent average\" (p.265), \"a strong bull close\"",
+        "E|\"it was safe to buy at the close\" (p.266)",
+        "X|\"at least a two-legged move to at least the moving average\" (p.265): the first touch of the 20 EMA"],
+        "[4 counted unstated choices (R4 #339)] (1) steep bear trend = each of the 20 bars before closed below a falling 20 EMA; (2) strong bull close = close above the open and in the top third of the bar; (3) recent average = the 20 bars before (the book speaks of the past month); (4) no stop. A gap down is common but not required. The book shows single stocks (LEH); needs volume, so not the cash indices. No costs. No printed result. UNVERIFIED.")]
+}
+
+fn daily(id: &'static str, name: &'static str, dir: &'static str, needs_volume: bool, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
+    StrategyDef { id, name, group: "Brooks Trading Price Action Reversals · daily charts", session: 0, dir, status: Status::Live,
+        needs_volume, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None }
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    (id == "brooks_high2").then_some(("brooks_high2", "Brooks high 2 pullback", "Trading Price Action Reversals"))
+    match id {
+        "brooks_high2" => Some(("brooks_high2", "Brooks high 2 pullback", "Trading Price Action Reversals")),
+        GAP => Some((GAP, "Brooks gap-bar fade", "Trading Price Action Reversals")),
+        VOL => Some((VOL, "Brooks huge-volume reversal", "Trading Price Action Reversals")),
+        _ => None,
+    }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let pd = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == GAP { return Some(vec![pd("gap", "Consecutive daily bars off the 20 EMA (30)", 30., 10., 60., 1.), pd("hold", "Cover at the close of this bar after entry (10)", 10., 3., 40., 1.)]); }
+    if id == VOL { return Some(vec![pd("mult", "Volume as a multiple of the prior 20 bars' average (5)", 5., 2., 15., 0.5)]); }
     (id == "brooks_high2").then(|| vec![pd("trend_n", "Closes beyond the EMA out of the last 10 (7)", 7., 5., 10., 1.),
         pd("bar_min", "Bar length, minutes (5)", 5., 2., 15., 1.)])
 }
@@ -92,7 +117,9 @@ fn trade(q: &Pos, i: usize, why: &str, amb: bool) -> Trade {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != "brooks_high2" || to >= x.c.len() || from > to { return None; }
+    if to >= x.c.len() || from > to { return None; }
+    if id == GAP || id == VOL { return Some(daily_run(id, x, from, to, p)); }
+    if id != "brooks_high2" { return None; }
     if x.minutes.is_none() { return Some(vec![]); }
     let g = |k: &str| super::jb624::getp(id, p, k);
     let (tn, n) = (g("trend_n").round() as usize, g("bar_min").round() as u16);
@@ -137,9 +164,63 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// Signals on bar i-1 (GAP: the prior bar is at least the 30th off the average; VOL: bar i itself at its close). One position at a time.
+fn daily_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let g = |k: &str, d: f64| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or(d);
+    let (gap, hold, mult) = (g("gap", 30.) as usize, g("hold", 10.) as usize, g("mult", 5.));
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut e = c.to_vec(); // 20-bar EMA seeded with the first close
+    for i in 1..e.len() { e[i] = e[i - 1] + 2. / 21. * (c[i] - e[i - 1]); }
+    let (mut out, mut pos, mut run): (Vec<Trade>, Option<(usize, f64)>, usize) = (vec![], None, 0);
+    for i in 0..=to {
+        if let Some((ei, ep)) = pos {
+            let lv = e[i - 1];
+            let done = if id == GAP && l[i] <= lv { Some((o[i].min(lv), "ema")) }
+                else if id == GAP && i - ei >= hold { Some((c[i], "time")) }
+                else if id == VOL && h[i] >= lv { Some((o[i].max(lv), "ema")) }
+                else { None };
+            if done.is_some() || i == to {
+                let (px, why) = done.unwrap_or((c[i], "open"));
+                let mut t = day_trade(if id == GAP { -1. } else { 1. }, ei, ep, i, px, why, if id == GAP { "limit" } else { "close" }, done.is_none());
+                t.signal_i = if id == GAP { ei - 1 } else { ei };
+                out.push(t);
+                pos = None;
+            }
+        } else if i >= from.max(1) {
+            if id == GAP && run >= gap && h[i] > h[i - 1] { pos = Some((i, o[i].max(h[i - 1]))); }
+            if id == VOL && i >= 40 {
+                let vol = |j: usize| x.r[j].volume.unwrap_or(f64::NAN);
+                let avg = (i - 20..i).map(vol).sum::<f64>() / 20.;
+                if avg > 0. && vol(i) >= mult * avg && (i - 20..i).all(|j| c[j] < e[j] && e[j] < e[j - 1]) && c[i] > o[i] && 3. * (c[i] - l[i]) >= 2. * (h[i] - l[i]) { pos = Some((i, c[i])); }
+            }
+        }
+        run = if i >= 20 && l[i] > e[i] { run + 1 } else { 0 };
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn daily_ctx(bars: &[(f64, f64, f64, f64, f64)]) -> Vec<(f64, usize, f64, usize, String)> {
+        // unit fixtures, no market data
+        let r: Vec<crate::Row> = bars.iter().enumerate().map(|(i, b)| crate::Row { ticker: "T".into(), date: format!("2020-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: b.0, high: b.1, low: b.2, close: b.3, volume: Some(b.4) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let id = if bars[0].3 > bars[0].0 { GAP } else { VOL };
+        run(id, &x, 0, r.len() - 1, &Params::new()).unwrap().iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.reason.clone())).collect()
+    }
+    #[test]
+    fn gap_bar_fade_waits_for_thirty_bars_and_covers_on_the_tenth() {
+        let bars: Vec<_> = (0..61).map(|i| { let o = 100. + 2. * i as f64; (o, o + 1., o - 0.5, o + 1., 1.) }).collect();
+        assert_eq!(daily_ctx(&bars), vec![(-1., 50, 200., 60, "time".to_string())]);
+    }
+    #[test]
+    fn volume_reversal_buys_the_close_and_leaves_at_the_average() {
+        let mut bars: Vec<_> = (0..45).map(|i| { let o = 300. - 2. * i as f64; (o, o + 0.5, o - 1.5, o - 1., 100.) }).collect();
+        bars.push((206., 214., 205., 214., 1000.));
+        bars.push((215., 1000., 214., 216., 100.));
+        assert_eq!(daily_ctx(&bars), vec![(1., 45, 214., 46, "ema".to_string())]);
+    }
     fn w() -> W { W { lv: [100.01, f64::NAN], st0: [99.0, f64::NAN], k: 0, pos: None, out: vec![] } }
     #[test]
     fn buy_stop_fills_and_half_comes_off_at_one_risk_unit() {
