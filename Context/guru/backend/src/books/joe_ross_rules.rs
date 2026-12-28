@@ -30,7 +30,7 @@ pub const REVIEWED: &[&str] = &[
     "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_camel_std_l", "jr_camel_std_s",
     "jr_gimmee_std_l", "jr_gimmee_std_s", "jr_bb123_std_l", "jr_bb123_std_s", "jr_rhythm_std_l",
 ];
-pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
+pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) || super::joe_ross_at4::REVIEWED.contains(&id) }
 /// All of them read the open (gap tests, stops filled at a gapped open, day-4 open exit).
 pub fn reads_open(id: &str) -> bool { reviewed(id) }
 
@@ -325,7 +325,8 @@ fn entry_bar_exit(x: &Ctx, k: usize, p: &Pos) -> Option<(f64, &'static str)> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !reviewed(id) || to >= x.c.len() || from > to {
+    // own list, not reviewed(): the jr4_ cards run in joe_ross_at4
+    if !REVIEWED.contains(&id) || to >= x.c.len() || from > to {
         return None;
     }
     let g = |k: &str| getp(id, p, k);
@@ -1235,6 +1236,12 @@ mod tests {
         let t = camelback(&x, 0, r.len() - 1, &|_| 0.0); // held card: run() refuses it
         let q = t.last().unwrap();
         assert_eq!((q.dir, q.legs[0].i, q.legs[0].px, q.exit_i, q.exit_px), (1.0, 47, 233.0, 49, 234.0));
+    }
+
+    #[test]
+    fn run_leaves_jr4_cci_to_its_own_module() {
+        let r = rows(&[(100.0, 101.0, 99.0, 100.0); 3]);
+        assert!(reviewed("jr4_cci") && run("jr4_cci", &Ctx::new(&r, &r, &[]), 0, 2, &Params::new()).is_none());
     }
 
     #[test]
