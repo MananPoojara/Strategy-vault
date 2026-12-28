@@ -7,11 +7,12 @@ use crate::intraday_ep::{nbars, session_close, Book as Minute, Fill};
 
 pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stokes_rsi2d", "kftsm5_fade_fast",
     "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_kurt_fade", "kftsm5_shock_fade",
-    "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star"];
+    "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star",
+    "kftsm5_jackson", "kftsm5_lorca", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall"];
 /// Corn future only (registered in futures.rs, not by ADMISSION below).
 pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear"];
 /// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
-pub const INTRA: &[&str] = &["kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_shock_fade"];
+pub const INTRA: &[&str] = &["kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_shock_fade", "kftsm5_jackson", "kftsm5_lorca"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const GROUP: &str = "Kaufman, Trading Systems and Methods 5th ed.";
@@ -87,6 +88,38 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"we only required that the body of the first day be greater than the 20-day average, the second day less, and the third day greater\"; morning star: black, then a lower-opening white candle, then a gap-up white candle; evening star the reverse (5th ed., PDF pp.162-163)",
             "X|Close of the next day (the book measures \"the day following\")."],
           "[Declared readings] Two unstated choices: each body against the 20-day average body ending on its own day; entry at the close of the third day. The book prints (p.163): \"the S&P performs well on the day following both patterns\", although the evening star is called a bearish signal (p.162) and is sold short here."),
+        // R4 #1025 (K1's recounts). D038148 = 4th ed., D016390 = 5th ed.
+        d("kftsm5_jackson", "Kaufman / J. T. Jackson zones: fade the top of zone 4 and the bottom of zone 3 to the average", "Both", false, &[
+            "F|\"Average = (High + Low + Close) / 3\", \"Low1 = 2*Average - High\", \"High2 = Average + High1 - Low1\", \"Low2 = Average + Low1 - High1\", all on yesterday's prices; High1 is printed \"2*Average +Low\", a misprint for 2*Average - Low (4th ed., PDF p.620, page image)",
+            "E|\"selling at the top of Zone 4 and closing out that trade at about the average, or buying near the bottom of Zone 3 and closing out at about the average\" (PDF p.620-621)",
+            "X|Stop at the top of zone 5 (High2) for the sale, at Low2 for the purchase (\"with a stop in Zone 5\", PDF p.620-621); target the average; flat at the day's close (our choice)."],
+          "UNVERIFIED. SPY and index 1-minute bars; yesterday's high, low and close are taken from those bars. One unstated choice: flat at the close. Readings: resting orders, one sale and one purchase at most per day; no entry when the open is already beyond the stop; in the entry minute only the stop is tested. The vault's kftsm_zones is the CD's code of the same zones, with different levels of entry day and target."),
+        d("kftsm5_lorca", "Kaufman / Lorca short cycle indicator: sell signal on 30-minute bars", "Short", false, &[
+            "F|Lorca1 = ((XS - LH)^2 + (XS - HL)^2) / XS x (XF - XS) / XF x 1,000,000; XF, XS = 8 and 20 exponential smoothing; LH = Lowest(High, 20); HL = Highest(Low, 20) (5th ed., PDF p.542, page image)",
+            "E|1: Lorca1 > 0 and below its values 12, 14 and 16 bars ago, range above the previous bar's, and a 12-bar high (PDF p.543)",
+            "E|2 and 3: Lorca1 > 0, a 16-bar high, and Lorca1 now (2) or 2 bars ago (3) the lowest of the past 32 bars (PDF p.543)",
+            "X|Cover at the close of the first bar where Lorca1 is below zero (our choice; only sales are printed)."],
+          "UNVERIFIED. Choices: (1) the exit; (2) 30-minute bars (the figure also shows 60). Readings: one continuous series of session bars; \"Lowest(Lorca1,32)t-1\" is the lowest of the 32 bars before the current one, and \"the lowest\" means at or below it."),
+        d("kftsm5_kst", "Kaufman / Pring KST against a rate-of-change line, in the direction of the 12-week trend", "Both", false, &[
+            "F|\"KST = (4 x Average(ROC(price,24),9) + (3 x Average(ROC(price,18),9) + (2 x Average(ROC(price,12),6) + (1 x Average(ROC(price,6),6)\" (4th ed., PDF p.646)",
+            "E|\"Trading signals are taken in the direction of the moving average trendline in the upper panel, but timed when the KST indicator crosses the ROC line after the first turn in the trendline\"; 12-period average, weekly data (PDF p.646)",
+            "X|\"the trade could be exited when the KST crosses the ROC in the other direction\" (PDF p.646)."],
+          "UNVERIFIED. Weekly closes. Choices: (1) the ROC line is the 18-week change smoothed over 9 (Figure 19.4; option: the 9-period change); (2) fourth term 6 as in the formula (the list says 9); (3) KST is divided by its weight sum 10 so that both lines have the same units (option: as printed); (4) every crossing after a turn of the trendline counts."),
+        d("kftsm5_williams_r", "Kaufman / Larry Williams %R set-up with a 20% opening-range purchase", "Long", false, &[
+            "F|%R Index = (Close - Low10) / (High10 - Low10) (4th ed., PDF p.601, page image)",
+            "E|\"%R Index must be below 20% and today's close must be lower than the close 7 days ago\"; \"Today's close must be higher than the previous close or the previous two closes\"; \"Today must not be an inside day\" (PDF p.601)",
+            "E|Next day buy when price rises to \"today's opening price\" plus 20% of the previous day's range (PDF p.601)",
+            "X|Sell at that day's close (our choice; the passage is about day trading)."],
+          "UNVERIFIED. Choices: (1) exit at the close of the entry day; (2) one previous close (option: both of the previous two). The 10-day window includes today. The book shows the S&P."),
+        StrategyDef { needs_series: &[super::phbt::CBOE_PCR], ..d("kftsm5_putcall", "Kaufman put/call ratio above 65% and turning down: sell", "Both", false, &[
+            "E|\"When the ratio moves over 65% and turns down it is time to sell\" (4th ed., PDF p.496)",
+            "E|The sentence before it says that before 1986 \"the market was considered ready for an upturn when the total put volume exceeded 65% of the total call volume\" (PDF p.496): the two point opposite ways. Default = sell as printed; p.buy = 1 buys instead.",
+            "X|Cover when the smoothed ratio is back at or below 65% (our choice)."],
+          "UNVERIFIED. US only: the CBOE equity put/call ratio (2003-2019) stands for the total ratio. Choices: (1) 10-day simple average; (2) the exit; (3) the equity ratio. Signals act at the next open.") },
+        StrategyDef { status: Status::NeedsData("VIX futures"), ..d("kftsm5_vix_ema", "Kaufman / MarketSci: VIX 10-day exponential against simple average", "Both", false, &[
+            "E|\"buys the VIX when the EMA falls below the SMA, then sells short when the EMA moves above the SMA\", both 10-day (5th ed., PDF p.879)",
+            "A|\"this study was done using the VIX cash index, which is not tradable. There is a futures contract for VIX, but not enough data for a valid study.\" (PDF p.879)"],
+          "Needs a VIX futures series; none is held. The cash index is not run in its place.") },
         d("kftsm5_shock_fade", "Kaufman: fade an intraday price shock (20-minute bars, 3x the opening bar, 2x later)", "Both", false, &[
             "E|\"If the bar is the open of the day, and today's true range is greater than the average of the previous bar (the last bar of previous day) by a factor of 3\": sell short on the next open if the close is in the upper 20% of the range, buy if in the lower 20% (5th ed., PDF p.796)",
             "E|\"If the bar is not the open of the day\": the same if the bar's volatility \"is 2 times the size of the average volatility of that bar and the close is in the top or bottom 20% of the bar range\" (5th ed., PDF p.796)",
@@ -98,6 +131,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
+        "kftsm5_jackson" => ("kftsm5_jackson", "Kaufman / Jackson zones", "1-minute"),
+        "kftsm5_lorca" => ("kftsm5_lorca", "Kaufman / Lorca short cycle", "30-minute"),
+        "kftsm5_kst" => ("kftsm5_kst", "Kaufman / Pring KST with ROC line", "weekly"),
+        "kftsm5_williams_r" => ("kftsm5_williams_r", "Kaufman / Williams %R set-up", "20%"),
+        "kftsm5_putcall" => ("kftsm5_putcall", "Kaufman put/call 65%", "10-day"),
+        "kftsm5_vix_ema" => ("kftsm5_vix_ema", "Kaufman / MarketSci VIX averages", "10-day"),
         "kftsm5_force13" => ("kftsm5_force13", "Kaufman / Elder Force Index trend", "13-day"),
         "kftsm5_key_reversal" => ("kftsm5_key_reversal", "Kaufman key reversal day", "1.5x true range"),
         "kftsm5_inside3" => ("kftsm5_inside3", "Kaufman three-bar inside day", ""),
@@ -133,6 +172,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_key_reversal" => vec![p("n", "Trend and extreme days (not printed)", 20., 3., 200., 1.), p("mult", "True range above N x the prior 20-day average (0 = off; printed 1.5)", 1.5, 0., 5., 0.1), p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.)],
         "kftsm5_inside3" => vec![p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.)],
         "kftsm5_star" => vec![p("avg", "Average body days (printed 20)", 20., 5., 100., 1.)],
+        "kftsm5_jackson" => vec![],
+        "kftsm5_lorca" => vec![p("bar", "Bar minutes (30; the figure also shows 60)", 30., 30., 60., 30.)],
+        "kftsm5_kst" => vec![p("line", "ROC line: 0 = 18 weeks smoothed 9, 1 = 9-period ROC", 0., 0., 1., 1.), p("fourth", "Fourth term ROC length (formula 6, list 9)", 6., 6., 9., 3.), p("scale", "KST divided by (10; 1 = as printed)", 10., 1., 10., 9.)],
+        "kftsm5_williams_r" => vec![p("two", "Close above: 0 = the previous close, 1 = both previous closes", 0., 0., 1., 1.)],
+        "kftsm5_putcall" => vec![p("n", "Smoothing days (not printed)", 10., 1., 50., 1.), p("level", "Ratio level (printed 0.65)", 0.65, 0.4, 1.2, 0.01), p("buy", "1 = buy instead of sell", 0., 0., 1., 1.)],
         "kftsm5_kurt_fade" => vec![p("k", "Kurtosis days", 40., 10., 100., 1.), p("s", "Skew days", 15., 5., 100., 1.), p("stop", "Stop: low / high of the past days", 10., 2., 100., 1.), p("vol", "Minimum 10-day average true range, % of close", 0., 0., 10., 0.1)],
         _ => return None,
     })
@@ -239,6 +283,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if t < 3 || !(x.h[t - 1] < x.h[t - 2] && x.l[t - 1] > x.l[t - 2]) { return 0.0; }
             if x.c[t - 2] > x.c[t - 3] && x.c[t] > x.c[t - 1] { 1.0 } else if x.c[t - 2] < x.c[t - 3] && x.c[t] < x.c[t - 1] { -1.0 } else { 0.0 }
         }),
+        "kftsm5_kst" => kst(x, from, to, g("line") >= 0.5, len("fourth"), g("scale")),
+        "kftsm5_williams_r" => williams_r(x, from, to, g("two") >= 0.5),
+        "kftsm5_putcall" => {
+            let Some(v) = x.series(super::phbt::CBOE_PCR) else { return Some(vec![]) };
+            putcall(x, v, from, to, len("n"), g("level"), g("buy") >= 0.5)
+        }
         "kftsm5_star" => {
             let k = len("avg");
             let body: Vec<f64> = (0..n).map(|i| x.c[i] - x.o[i]).collect();
@@ -339,6 +389,8 @@ fn corn(bear: bool, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 /// The three day rules, walked on the day's 1-minute bars.
 fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     if id == "kftsm5_shock_fade" { return shock(x, from, to, g); }
+    if id == "kftsm5_jackson" { return jackson(x, from, to); }
+    if id == "kftsm5_lorca" { return lorca(x, from, to, g("bar").round() as u16); }
     let mut pos = Minute::default();
     let bar = g("bar").round().clamp(5., 120.) as u16;
     for i in from..=to {
@@ -389,6 +441,153 @@ fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) 
         pos.exit(i, last.c, "day's close");
     }
     pos.finish(to, x.c[to])
+}
+
+/// Regular-session minute bars of day `i`.
+fn session(x: &Ctx, i: usize) -> Option<Vec<Bar1>> {
+    let t = x.r[i].ticker.as_str();
+    let (open, close) = (crate::intraday::session_open(t, &x.r[i].date), session_close(t));
+    let day: Vec<Bar1> = crate::intraday_w2b::day(x, i)?.into_iter().filter(|z| z.m >= open && z.m < close).collect();
+    (!day.is_empty()).then_some(day)
+}
+
+/// (average, high1, low1, high2, low2) from yesterday's high, low, close (4th ed., PDF p.620).
+fn zones(h: f64, l: f64, c: f64) -> (f64, f64, f64, f64, f64) {
+    let avg = (h + l + c) / 3.0;
+    let (h1, l1) = (2.0 * avg - l, 2.0 * avg - h);
+    (avg, h1, l1, avg + h1 - l1, avg + l1 - h1)
+}
+
+fn jackson(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut pos = Minute::default();
+    for i in from..=to {
+        let (Some(day), Some(prev)) = (session(x, i), i.checked_sub(1).and_then(|k| session(x, k))) else { continue };
+        let t = x.r[i].ticker.as_str();
+        let (h, l) = prev.iter().fold((f64::MIN, f64::MAX), |(h, l), z| (h.max(z.h), l.min(z.l)));
+        let (avg, h1, l1, h2, l2) = zones(h, l, prev[prev.len() - 1].c);
+        let (mut sold, mut bought, mut em) = (false, false, 0u16);
+        for z in &day {
+            if pos.dir() == 0.0 {
+                if !sold && z.h >= h1 {
+                    sold = true;
+                    let px = z.o.max(h1);
+                    if px < h2 { em = z.m; pos.at_touch(t, z, px); pos.enter(-1.0, i, px, "limit", "top of zone 4"); }
+                } else if !bought && z.l <= l1 {
+                    bought = true;
+                    let px = z.o.min(l1);
+                    if px > l2 { em = z.m; pos.at_touch(t, z, px); pos.enter(1.0, i, px, "limit", "bottom of zone 3"); }
+                }
+            }
+            let d = pos.dir();
+            if d == 0.0 { continue; }
+            let stop = if d > 0.0 { l2 } else { h2 };
+            if (d > 0.0 && z.l <= stop) || (d < 0.0 && z.h >= stop) {
+                let px = if d > 0.0 { z.o.min(stop) } else { z.o.max(stop) };
+                pos.at_touch(t, z, px);
+                pos.exit(i, px, "stop");
+            } else if z.m > em && ((d > 0.0 && z.h >= avg) || (d < 0.0 && z.l <= avg)) {
+                let px = if d > 0.0 { z.o.max(avg) } else { z.o.min(avg) };
+                pos.at_touch(t, z, px);
+                pos.exit(i, px, "average");
+            }
+        }
+        let last = day[day.len() - 1];
+        pos.at(t, last.m, Fill::Close);
+        pos.exit(i, last.c, "day's close");
+    }
+    pos.finish(to, x.c[to])
+}
+
+fn lorca(x: &Ctx, from: usize, to: usize, n: u16) -> Vec<Trade> {
+    // (day row, last minute, high, low, close) of each session bar, with 20 days of warm-up.
+    let mut bars: Vec<(usize, u16, f64, f64, f64)> = vec![];
+    for i in from.saturating_sub(20)..=to {
+        let Some(day) = session(x, i) else { continue };
+        let t = x.r[i].ticker.as_str();
+        let open = crate::intraday::session_open(t, &x.r[i].date);
+        bars.extend(nbars(&day, open, n.max(5), session_close(t)).iter().map(|b| (i, day[b.b - 1].m, b.h, b.l, b.c)));
+    }
+    let c: Vec<f64> = bars.iter().map(|b| b.4).collect();
+    let (xf, xs) = (super::sctraub::ema0(&c, 8), super::sctraub::ema0(&c, 20));
+    let v: Vec<f64> = (0..bars.len()).map(|k| {
+        if k < 19 { return f64::NAN; }
+        let w = &bars[k - 19..=k];
+        let lh = w.iter().fold(f64::MAX, |a, b| a.min(b.2));
+        let hl = w.iter().fold(f64::MIN, |a, b| a.max(b.3));
+        ((xs[k] - lh).powi(2) + (xs[k] - hl).powi(2)) / xs[k] * (xf[k] - xs[k]) / xf[k] * 1e6
+    }).collect();
+    let top = |k: usize, m: usize| bars[k + 1 - m..=k].iter().all(|b| b.2 <= bars[k].2);
+    let mut pos = Minute::default();
+    for k in 51..bars.len() {
+        let (i, m, h, l, px) = bars[k];
+        if i < from { continue; }
+        let t = x.r[i].ticker.as_str();
+        if pos.dir() < 0.0 {
+            if v[k] < 0.0 { pos.at(t, m, Fill::Close); pos.exit(i, px, "indicator below zero"); }
+            continue;
+        }
+        if v[k] <= 0.0 || v[k].is_nan() { continue; }
+        let low = v[k - 32..k].iter().copied().fold(f64::MAX, f64::min);
+        let one = v[k] < v[k - 12] && v[k] < v[k - 14] && v[k] < v[k - 16] && h - l > bars[k - 1].2 - bars[k - 1].3 && top(k, 12);
+        let two = top(k, 16) && (v[k] <= low || v[k - 2] <= low);
+        if one || two { pos.at(t, m, Fill::Close); pos.enter(-1.0, i, px, "close", "sell signal"); }
+    }
+    pos.finish(to, x.c[to])
+}
+
+/// Weekly KST (4th ed., PDF p.646). The last week of the data counts only when it reaches Friday.
+fn kst(x: &Ctx, from: usize, to: usize, short_line: bool, fourth: usize, scale: f64) -> Vec<Trade> {
+    let weeks = super::sctraub::week_groups(x);
+    let c: Vec<f64> = weeks.iter().map(|w| x.c[w.1]).collect();
+    let roc = |n: usize| -> Vec<f64> { (0..c.len()).map(|k| if k < n { f64::NAN } else { 100.0 * (c[k] / c[k - n] - 1.0) }).collect() };
+    let avg = |v: &[f64], n: usize| -> Vec<f64> { (0..v.len()).map(|k| if k + 1 < n { f64::NAN } else { v[k + 1 - n..=k].iter().sum::<f64>() / n as f64 }).collect() };
+    let parts = [(4.0, avg(&roc(24), 9)), (3.0, avg(&roc(18), 9)), (2.0, avg(&roc(12), 6)), (1.0, avg(&roc(fourth), 6))];
+    let line = if short_line { roc(9) } else { avg(&roc(18), 9) };
+    let diff: Vec<f64> = (0..c.len()).map(|k| parts.iter().map(|(w, v)| w * v[k]).sum::<f64>() / scale - line[k]).collect();
+    let ma = avg(&c, 12);
+    let mut pos = Book::new();
+    let (mut dir, mut turned) = (0.0, false);
+    for (k, &(_, t)) in weeks.iter().enumerate() {
+        if t > to || (k + 1 == weeks.len() && super::sctraub::weekday(&x.r[t].date) < 4) { break; }
+        if k == 0 { continue; }
+        let now = if ma[k] > ma[k - 1] { 1.0 } else if ma[k] < ma[k - 1] { -1.0 } else { dir };
+        if dir != 0.0 && now != dir { turned = true; }
+        dir = now;
+        if t < from { continue; }
+        if pos.side() * diff[k] < 0.0 { pos.exit(t, x.c[t], "crossed back"); }
+        if pos.side() == 0.0 && turned && t < to && dir * diff[k] > 0.0 && dir * diff[k - 1] <= 0.0 { pos.enter(dir, t, x.c[t], "close"); }
+    }
+    pos.done(to, x.c[to])
+}
+
+fn williams_r(x: &Ctx, from: usize, to: usize, two: bool) -> Vec<Trade> {
+    let h: Vec<f64> = x.r.iter().map(|r| r.high).collect();
+    let l: Vec<f64> = x.r.iter().map(|r| r.low).collect();
+    let mut pos = Book::new();
+    for t in from.max(10)..=to {
+        let s = t - 1; // set-up day
+        let hi = h[s - 9.min(s)..=s].iter().copied().fold(f64::MIN, f64::max);
+        let lo = l[s - 9.min(s)..=s].iter().copied().fold(f64::MAX, f64::min);
+        let c = &x.c;
+        let set = c[s] - lo < 0.2 * (hi - lo) && c[s] < c[s - 7] && c[s] > c[s - 1] && (!two || c[s] > c[s - 2]) && !(h[s] <= h[s - 1] && l[s] >= l[s - 1]);
+        let level = x.o[t] + 0.2 * (h[s] - l[s]);
+        if set && h[t] >= level {
+            pos.enter(1.0, t, level, "stop");
+            pos.exit(t, c[t], "day's close");
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+fn putcall(x: &Ctx, v: &[f64], from: usize, to: usize, n: usize, level: f64, buy: bool) -> Vec<Trade> {
+    let s: Vec<f64> = (0..v.len()).map(|t| if t + 1 < n { f64::NAN } else { v[t + 1 - n..=t].iter().sum::<f64>() / n as f64 }).collect();
+    let mut pos = Book::new();
+    for t in from.max(3)..=to {
+        let k = t - 1; // the ratio of day k is published after its close
+        if pos.side() != 0.0 && s[k] <= level { pos.exit(t, x.o[t], "ratio back at the level"); }
+        else if pos.side() == 0.0 && s[k] > level && s[k] < s[k - 1] && s[k - 1] >= s[k - 2] { pos.enter(if buy { 1.0 } else { -1.0 }, t, x.o[t], "open"); }
+    }
+    pos.done(to, x.c[to])
 }
 
 /// PDF p.796: fade a bar whose true range is a multiple of the average for that time of day.
@@ -475,6 +674,16 @@ mod tests {
         assert_eq!(star(&o, &c, &body, 7, 5), 0.0);
     }
     #[test]
+    fn kaufman_1025_zones_and_putcall() {
+        // yesterday 12 / 9 / 12: average 11, high1 13, low1 10, high2 14, low2 8
+        assert_eq!(zones(12., 9., 12.), (11., 13., 10., 14., 8.));
+        let r = super::super::sctraub::tests::bars(8);
+        let x = Ctx::new(&r, &r, &[]);
+        // smoothed with n = 1: over 0.65, turns down on day 3 (sell at day 4's open), back under on day 5 (cover at day 6's open)
+        let t = putcall(&x, &[0.5, 0.6, 0.8, 0.7, 0.66, 0.6, 0.5, 0.5], 0, 7, 1, 0.65, false);
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].exit_i), (1, -1.0, 4, 6));
+    }
+    #[test]
     fn kaufman5_first_four() {
         let mut r = super::super::sctraub::tests::bars(3000);
         for (i, b) in r.iter_mut().enumerate() { b.volume = Some(1000. + (i % 7) as f64 * 100.); }
@@ -482,7 +691,7 @@ mod tests {
         for id in REVIEWED.iter().filter(|id| !INTRA.contains(id) && !FUT.contains(id)) {
             let t = run(id, &x, 100, r.len() - 1, &Params::new()).unwrap();
             // The smooth test bars give the last three no signal (wide range, inside days, gaps).
-            let quiet = ["kftsm5_stokes_rsi2d", "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star"];
+            let quiet = ["kftsm5_stokes_rsi2d", "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall"];
             assert!(!t.is_empty() || quiet.contains(id), "{id}");
             assert!(t.iter().all(|z| z.legs[0].i >= 100 && z.exit_i >= z.legs[0].i), "{id}");
             if *id == "kftsm5_stokes_rsi2d" { assert!(t.iter().all(|z| z.open || z.exit_i == z.legs[0].i + 1)); }
@@ -521,5 +730,5 @@ mod tests {
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "kftsm" && reviewed(def.id) && !INTRA.contains(&def.id) && !FUT.contains(&def.id),
     label: "Kaufman states these rules for price series in general. Runs on indices, ETFs and stocks, US and India, are a declared application.",
-    basis: "Perry J. Kaufman, Trading Systems and Methods, 5th ed., PDF pp.62, 131, 162-163, 178, 409, 438, 556, 563-564, 970-971 (R4 #1008 and #1010, lane K1)",
+    basis: "Perry J. Kaufman, Trading Systems and Methods, 5th ed., PDF pp.62, 131, 162-163, 178, 409, 438, 556, 563-564, 970-971 (R4 #1008 and #1010, lane K1); 4th ed. PDF pp.496, 601, 646, 5th ed. PDF pp.542-543 (R4 #1025)",
 };
