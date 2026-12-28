@@ -686,7 +686,10 @@ fn run_gated(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, ok: &[bool])
                 // EP6 (#243, lane K63): a day whose entry, stop and VS exit differ between its two extreme orders is walked
                 // on the real 1-minute path (meander_walk); the book's spreadsheet order (the stop assumed first) otherwise
                 let (lv_in, lv_out) = if long { (vlo, vhi) } else { (vhi, vlo) };
-                let walk = |z: &mut Mw, g: &[crate::intraday_ep6::Seg]| meander_walk(o, cl, d, lv_in, lv_out, risk, z, g);
+                // R4 #988 (a): an entry order already through at the open fills at the late price
+                let gapped = if long { o < vlo } else { o > vhi };
+                let oe = if gapped { crate::intraday::open_entry(x, i, o).0 } else { o };
+                let walk = |z: &mut Mw, g: &[crate::intraday_ep6::Seg]| meander_walk(oe, cl, d, lv_in, lv_out, risk, z, g);
                 let mut z = Mw::default();
                 let day = crate::intraday_ep6::resolve_conv(x, i, ep6, &mut z, |_| {},
                     |q, hf| { let mut e = walk(q, &[]); e.extend(walk(q, &crate::intraday_ep6::bar_segs(o, h, l, cl, hf))); e }, &walk);
@@ -698,15 +701,15 @@ fn run_gated(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, ok: &[bool])
                         _ => (e, cl, "close"),
                     }
                 } else if long {
-                    let e = if o < vlo { o } else { vlo };
+                    let e = if gapped { oe } else { vlo };
                     let r = e * (1. - risk);
                     if l < r { (e, r, "stop") } else if h > vhi && cl < vhi { (e, vhi, "VS High") } else { (e, cl, "close") }
                 } else {
-                    let e = if o > vhi { o } else { vhi };
+                    let e = if gapped { oe } else { vhi };
                     let r = e * (1. + risk);
                     if h > r { (e, r, "stop") } else if l < vlo && cl > vlo { (e, vlo, "VS Low") } else { (e, cl, "close") }
                 };
-                let mut t = open_trade(d, i, entry, if entry == o { "open" } else { "limit" }, j);
+                let mut t = open_trade(d, i, entry, if entry == oe { "open" } else { "limit" }, j);
                 t = close_trade(t, i, exit, why);
                 crate::intraday_ep6::mark(&mut t, day);
                 out.push(t);

@@ -87,7 +87,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let entry = p3 + (p2.2 - p1.2) / 4.;
                 let reach = if d > 0 { h[t] >= entry } else { l[t] <= entry };
                 if df * (p3 - p1.2) > 0. && inside && untouched && reach {
-                    let ep = if d > 0 { o[t].max(entry) } else { o[t].min(entry) };
+                    let ep = crate::intraday::open_entry(x, t, if d > 0 { o[t].max(entry) } else { o[t].min(entry) }).0; // R4 #988 (a)
                     let tg = p2.2 + p3 - p1.2;
                     cur = Some((df, t, ep, p2.2, p3, tg, (p3 + tg) / 2., (p3 - p2.2).abs() / 4., false, false, if d > 0 { f64::NEG_INFINITY } else { f64::INFINITY }));
                     od = crate::intraday_ep6::Day::Plain;

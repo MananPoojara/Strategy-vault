@@ -1188,7 +1188,7 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(usize
                     E::Limit(lv) => dir * (lv - o) >= 0.0 || crate::intraday::same_px(o, lv),
                     E::Close => false,
                 };
-                if at_open { pos = Some(mk(dir, i, o, if matches!(od, E::Open) { "open" } else { "stop" })); break; }
+                if at_open { pos = Some(mk(dir, i, crate::intraday::open_entry(x, i, o).0, if matches!(od, E::Open) { "open" } else { "stop" })); break; }
             }
         }
         // 3. intrabar path; EP6: an order-dependent day of an EP6 id is walked on the real 1-minute path (intraday_ep6::resolve)

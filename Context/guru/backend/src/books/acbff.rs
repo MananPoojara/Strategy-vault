@@ -133,7 +133,7 @@ impl<'a, 'b> Eng<'a, 'b> {
                 T::Lim(p) => if buy_side(od.a) { crate::intraday::px_le(op, p) } else { crate::intraday::px_ge(op, p) },
                 T::Close => false,
             };
-            if hit && self.act(&od, op, j, sig) {
+            if hit && self.act(&od, if matches!(od.a, A::Buy | A::Short) { crate::intraday::open_entry(x, j, op).0 } else { op }, j, sig) {
                 pend.remove(k); tried.remove(k);
                 self.after_fill(&od, op, &mut pend, &mut tried);
                 continue;

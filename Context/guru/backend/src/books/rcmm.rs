@@ -236,7 +236,7 @@ fn day_conv(x: &Ctx, c: &Cfg, i: usize, av: f64, up: f64, dn: f64, b: &mut Bar6)
     if !b.may_enter { return; }
     let Some((dir, fill, s)) = path_entry(&pts, up, dn) else { return };
     let mut p = Pos { dir, a: av, x0: if dir > 0.0 { up } else { dn }, legs: vec![], out: vec![], stop: f64::NAN, why: "", adding: true };
-    p.fill(c, i, fill);
+    p.fill(c, i, crate::intraday::open_entry(x, i, fill).0); // R4 #988 (a)
     p.open_gap(c, i, pts[0]);
     p.walk(c, i, &pts, s, fill);
     b.cur = Some(p);

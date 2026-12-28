@@ -267,7 +267,8 @@ impl St {
                 let Some((_, j)) = best else { break };
                 let o = self.ords.remove(j);
                 ev.push(crate::intraday_ep6::Ev { k: code(&o), px: op, up: rising(&o) });
-                self.fill(b, t, o, op, immediate, on_entry);
+                let px = if o.entry { crate::intraday::open_entry(x, b, op).0 } else { op }; // R4 #988 (a)
+                self.fill(b, t, o, px, immediate, on_entry);
             }
             return ev;
         }
