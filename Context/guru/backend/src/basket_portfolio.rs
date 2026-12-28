@@ -224,7 +224,7 @@ fn reviewed_execution_contract(id: &str, book: &str) -> Option<(Phase, Phase)> {
             "kftsm",
             "kftsm_ma" | "kftsm_exp" | "kftsm_lrs" | "kftsm_ndb" | "kftsm_swg" | "kftsm_swing"
             | "kftsm_kama" | "kftsm_adapt_exp" | "kftsm_vidya" | "kftsm_adapt_r2"
-            | "kftsm_adapt_rsi" | "kftsm_month_end" | "kftsm_hirsch",
+            | "kftsm_adapt_rsi" | "kftsm_month_end" | "kftsm_hirsch" | "kftsm_lr_forecast" | "kftsm_lr_r2" | "kftsm_dmi2_colby" | "kftsm_pivot_reverse" | "kftsm_reversal_day_buy" | "kftsm_runs_trend" | "kftsm_counter_2ma" | "kftsm_rvi" | "kftsm_two_ma_price" | "kftsm_two_trend",
         ) => Some((Phase::Close, Phase::Close)), // run_signal, adaptive_driver and seasonal Bk::at_close paths
         _ => None,
     }
@@ -1924,6 +1924,16 @@ mod tests {
                     "kftsm_ma",
                     "kftsm_exp",
                     "kftsm_lrs",
+                    "kftsm_lr_forecast",
+                    "kftsm_lr_r2",
+                    "kftsm_dmi2_colby",
+                    "kftsm_pivot_reverse",
+                    "kftsm_reversal_day_buy",
+                    "kftsm_runs_trend",
+                    "kftsm_counter_2ma",
+                    "kftsm_rvi",
+                    "kftsm_two_ma_price",
+                    "kftsm_two_trend",
                     "kftsm_ndb",
                     "kftsm_swg",
                     "kftsm_swing",

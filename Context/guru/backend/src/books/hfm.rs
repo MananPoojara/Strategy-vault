@@ -389,7 +389,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
         let Some(px0) = w.quote(i, c).and_then(|q| q.fill_close()) else { continue };
         let why_u = t.reason.clone();
         let (j, pnl, why, open, marks) = opt::follow(&mut w, x, c, -1.0, i, px0, to, &mut |b| (b == k && !t.open).then(|| (Exit::Close, why_u.clone())));
-        out.push(opt::Pos { dir: t.dir, s0: x.c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: t.dir, s0: x.c[i], entry_i: i, exit_i: j, traded: opt::traded(&[(px0, -1.0, &pnl)]), pnl, open,
             reason: format!("{why} · sold {} {} exp {} on {} at {px0:.2} (reversal week {} {ext:.2}) · {}", c.strike, if put { "put" } else { "call" }, c.expiry, x.r[i].date, if put { "low" } else { "high" }, marks.text()) });
     }
     Some(Ok(out))

@@ -55,9 +55,10 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) 
         });
         let Some((c, px0)) = pick.and_then(|c| w.quote(i, c).and_then(|q| q.fill_close()).map(|v| (c, v))) else { i += 1; continue };
         let (j, mut pnl, why, open, marks) = opt::follow(&mut w, x, c, 1.0, i, px0, to, &mut |_| None);
+        let [a, b] = opt::traded(&[(px0, 1.0, &pnl)]);
         for (k, v) in pnl.iter_mut().enumerate() { *v += x.c[i + k] - x.c[i]; }
         // capital = index + premium, the denominator of the book's return formula
-        out.push(opt::Pos { dir: 1.0, s0: x.c[i] + px0, entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i] + px0, entry_i: i, exit_i: j, pnl, open, traded: [a + x.c[i], b + x.c[j]],
             reason: format!("{why} · long the fund at {:.2}, bought {} put exp {} at {px0:.2} on {} · {}", x.c[i], c.strike, c.expiry, x.r[i].date, marks.text()) });
         if open || j == i { break; }
         i = j;

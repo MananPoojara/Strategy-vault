@@ -107,8 +107,10 @@
    "E|Wait for the first 15 minutes of trading to pass.",
    "E|Place a buy stop one tick above the first 15-minute bar high.",
    "E|If you are stopped out, it is correct to re-enter. These second entries tend to be the best trades.",
-   "E|I will not enter a trade three times in a day. Two losses are my psychological limit.",
+   "E|I will not enter a trade three times in a day. Two losses are my psychological limit. (example, PDF p.145)",
    "X|(This is critical.) Place a protective sell stop one tick below or at the first bar 15-minute low.",
+   "X|Ideally, you will use trailing stops to help lock in the gains.",
+   "X|With a methodology as volatile as this one, it is important to be prepared to lock-in profits on half the position and let the other half run.",
    "X|Close all positions out before the end of the day."
   ],
   "short": [
@@ -116,8 +118,10 @@
    "E|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
    "E|Wait for the first 15 minutes of trading to pass.",
    "E|If you are stopped out, it is correct to re-enter. These second entries tend to be the best trades.",
-   "E|I will not enter a trade three times in a day. Two losses are my psychological limit.",
+   "E|I will not enter a trade three times in a day. Two losses are my psychological limit. (example, PDF p.145)",
    "X|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|Ideally, you will use trailing stops to help lock in the gains.",
+   "X|With a methodology as volatile as this one, it is important to be prepared to lock-in profits on half the position and let the other half run.",
    "X|Close all positions out before the end of the day."
   ]
  },
@@ -129,7 +133,7 @@
    "E|If Rule 2a is met, buy at the day-one low.",
    "X|Your initial protective stop should be near the day-two opening.",
    "X|Lock in profits with a trailing stop or sell MOC.",
-   "X|Here is how the 10% Oops strategy fared in 1996 as a mechanical system with no stops."
+   "X|\"...as a mechanical system with no stops.\" (how the book tested it in 1996, PDF p.157)"
   ],
   "short": [
    "F|Day one—A commodity or stock must close in the top 10 percent of its range.",
@@ -137,7 +141,7 @@
    "E|If Rule 2a is met, sell at day-one high.",
    "X|Your initial protective stop should be near the day-two opening.",
    "X|Buy MOC or take profits via a trailing stop.",
-   "X|Here is how the 10% Oops strategy fared in 1996 as a mechanical system with no stops."
+   "X|\"...as a mechanical system with no stops.\" (how the book tested it in 1996, PDF p.157)"
   ]
  },
  "ats_wide_range_gap": {
@@ -157,19 +161,25 @@
   "source": "Connors on Advanced Trading Strategies, chapter 25, PDF p.180-181 (long) and p.180-181 (short)",
   "long": [
    "F|Identify the markets or stocks which are trending most strongly. I use a 14 period ADX reading and I look for readings above 25. The higher the reading, the better. I also identify the trend with +DI and -DI. This is critical because we only trade in the direction of the trend.",
-   "F|If a market or equity qualifies with a high ADX reading, I then wait for its 6/100 day historical volatility reading to drop under .40.",
+   "F|If a market or equity qualifies with a high ADX reading, I then wait for its 6/100 day historical volatility reading to drop under .40. This means the six-day reading is less than 40 percent of the 100-day reading.",
    "E|When rules 1 and 2 are met, I then wait for the market to resume its move in the direction of the trend. I will not take signals opposite the trend.",
    "E|A long entry is triggered for uptrending markets when the high of the signal day is exceeded.",
    "X|For uptrending markets, my initial protective stop is usually near the low of the signal day.",
-   "X|My recommendation: Exit half your position and tighten your stops on the other half when the 6-day H.V. reading reaches the 100-day reading."
+   "X|Exits: There are three ways to exit profitable positions.",
+   "X|a. Follow the price with a trailing stop until you are stopped out.",
+   "X|b. Look to make a specific percentage return on your investment. [...] for stocks you should look to exit at profit levels of at least 5 to 10 percent, etc.",
+   "X|My recommendation: Exit half your position and tighten your stops on the other half when the 6-day H.V. reading reaches the 100-day reading. [exit 5c; our calculation follows this one]"
   ],
   "short": [
    "F|Identify the markets or stocks which are trending most strongly. I use a 14 period ADX reading and I look for readings above 25. The higher the reading, the better. I also identify the trend with +DI and -DI. This is critical because we only trade in the direction of the trend.",
-   "F|If a market or equity qualifies with a high ADX reading, I then wait for its 6/100 day historical volatility reading to drop under .40.",
+   "F|If a market or equity qualifies with a high ADX reading, I then wait for its 6/100 day historical volatility reading to drop under .40. This means the six-day reading is less than 40 percent of the 100-day reading.",
    "E|When rules 1 and 2 are met, I then wait for the market to resume its move in the direction of the trend. I will not take signals opposite the trend.",
    "E|A short entry is triggered for downtrending markets when the low of the signal day is taken out.",
    "X|For downtrending markets, my initial protective stop is near the high of the signal day.",
-   "X|My recommendation: Exit half your position and tighten your stops on the other half when the 6-day H.V. reading reaches the 100-day reading."
+   "X|Exits: There are three ways to exit profitable positions.",
+   "X|a. Follow the price with a trailing stop until you are stopped out.",
+   "X|b. Look to make a specific percentage return on your investment. [...] for stocks you should look to exit at profit levels of at least 5 to 10 percent, etc.",
+   "X|My recommendation: Exit half your position and tighten your stops on the other half when the 6-day H.V. reading reaches the 100-day reading. [exit 5c; our calculation follows this one]"
   ]
  }
 }

@@ -127,7 +127,7 @@ fn episodes(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec
             let Some(ps) = spread::position(&legs, 1., *e, x_i, String::new(), false) else { eprintln!("rbhetf: episode entered at bar {e0} dropped, a leg price is missing"); return; };
             for k in *e..=x_i { pnl[k - e0] += ps.pnl[k - *e] / ps.s0 / tiers as f64; }
         }
-        out.push(Pos { dir: 1., s0: 1., entry_i: e0, exit_i: x_i, pnl, reason, open });
+        out.push(Pos { dir: 1., s0: 1., entry_i: e0, exit_i: x_i, pnl, traded: [1., 1.], reason, open });
     };
     // The book (p.24-25, 48) has one portfolio of three tranches, so the four scenarios are run together on both markets and each card
     // keeps its own trades.

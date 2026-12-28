@@ -842,7 +842,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
             (Some(k) == exit).then(|| (Exit::Open, "RSI(2) > 65: out next open".to_string()))
         });
         busy = j + 1;
-        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, traded: opt::traded(&[(px0, -1.0, &pnl)]), pnl, open,
             reason: format!("{why} · sold {} put exp {} on {} at {px0:.2} · {}", c.strike, c.expiry, x.r[i].date, marks.text()) });
     }
     Some(Ok(out))

@@ -63,7 +63,9 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
             opts + up.filter(|&u| b >= u).map_or(0.0, |u| x.c[b] - x.c[u]) + dn.filter(|&d| b >= d).map_or(0.0, |d| x.c[d] - x.c[b])
         }).collect();
         let hedge = |u: Option<usize>, s: &str| u.map_or(String::new(), |b| format!(" · {s} at {:.2} on {}", x.c[b], x.r[b].date));
-        out.push(opt::Pos { dir: -1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open: res.iter().any(|r| r.3),
+        let [a, b] = opt::traded(&px0.iter().zip(&res).map(|(&p0, r)| (p0, -1.0, &r.1[..])).collect::<Vec<_>>());
+        let futures: f64 = up.iter().chain(&dn).map(|&h| x.c[h] + x.c[j]).sum(); // each hedge is opened at its bar's close and closed at the end
+        out.push(opt::Pos { dir: -1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open: res.iter().any(|r| r.3), traded: [a, b + futures],
             reason: format!("{} · sold {k} straddle exp {e} on {} for {credit:.2}{}{} · {}", res[0].2, x.r[i].date, hedge(up, "long future"), hedge(dn, "short future"), res[0].4.text()) });
         last_exp = e;
         if res.iter().any(|r| r.3) { break; }

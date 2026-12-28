@@ -221,8 +221,16 @@ pub struct Pos {
     pub exit_i: usize,
     /// cumulative P&L in points for bars entry_i..=exit_i (last = final; finite)
     pub pnl: Vec<f64>,
+    /// prices traded, in the points of `pnl`: [at entry, after it (the exit, rolls, hedges)], all legs added up. Costs are charged on
+    /// these: an option pays on its own price, not on the underlying's level (user, 28 Dec 2026). Two-leg spreads: [s0, s0].
+    pub traded: [f64; 2],
     pub reason: String,
     pub open: bool,
+}
+
+/// `Pos::traded` of legs followed with `follow` (q = +-1): (price at entry, q, P&L points of the leg alone).
+pub fn traded(legs: &[(f64, f64, &[f64])]) -> [f64; 2] {
+    legs.iter().fold([0.0; 2], |[a, b], (px0, q, pnl)| [a + px0, b + (px0 + q * pnl.last().copied().unwrap_or(0.0)).max(0.0)])
 }
 
 /// Mark counter for a position's reason text.
@@ -239,12 +247,18 @@ impl Marks {
 
 #[derive(Clone, Debug)]
 /// Also the rotation account (books::rotation), which names its own model and basis.
-pub struct Account { pub trades: Vec<Trade>, pub alloc: Vec<f64>, pub equity: Vec<f64>, pub gross: Vec<f64>, pub ruin: Option<usize>, pub model: &'static str, pub basis: &'static str, pub leverage: Option<Leverage> }
+pub struct Account { pub trades: Vec<Trade>, pub alloc: Vec<f64>, pub equity: Vec<f64>, pub gross: Vec<f64>, pub ruin: Option<usize>, pub model: &'static str, pub basis: &'static str, pub leverage: Option<Leverage>,
+    /// per trade: (price traded at entry + after it) / notional; empty = the full notional both times (2.0)
+    pub turnover: Vec<f64> }
+impl Account {
+    /// What a cost rate per side of the notional is multiplied with for trade `i` (1 = both sides on the full notional).
+    pub fn cost_scale(&self, i: usize) -> f64 { self.turnover.get(i).map_or(1.0, |t| t / 2.0) }
+}
 /// R4 #992: borrowed size of a units run (books::units): most units held at once, mean and highest position value / account value at a close, and the account value (start = 1) on the highest day.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Leverage { pub units: usize, pub mean: f64, pub max: f64, pub at_max: f64 }
 
-pub const BASIS: &str = "Options phase 2 account. Real end-of-day prices of the exact option contracts the rule picks (NSE F&O bhavcopy for India; SPY/QQQ/IWM 16:00 ET option snapshot for the US). A fill needs a contract that traded that day: India at its close (or open), US at the 16:00 mid (bid+ask)/2 with volume > 0 (labelled; no bid/ask edge added). Open positions are valued every day at the held contract's own price: traded close, else the exchange settlement price (India) or the two-sided mid (US), else the last value; counts are in each trade's reason. A contract held to its last trading day settles at intrinsic value on the underlying's official close. Each position is one option per unit of the underlying, sized at the account equity on its entry close; overlapping positions are carried together and the equity curve, drawdown and risk statistics use these daily option values. Trade return = option points / underlying close at entry. Costs: the books give none; the vault fee and slippage settings are charged per side on each position's notional (0 by default). No option price is modelled, filled in or repaired; book performance is not reproduced (different market and period).";
+pub const BASIS: &str = "Options phase 2 account. Real end-of-day prices of the exact option contracts the rule picks (NSE F&O bhavcopy for India; SPY/QQQ/IWM 16:00 ET option snapshot for the US). A fill needs a contract that traded that day: India at its close (or open), US at the 16:00 mid (bid+ask)/2 with volume > 0 (labelled; no bid/ask edge added). Open positions are valued every day at the held contract's own price: traded close, else the exchange settlement price (India) or the two-sided mid (US), else the last value; counts are in each trade's reason. A contract held to its last trading day settles at intrinsic value on the underlying's official close. Each position is one option per unit of the underlying, sized at the account equity on its entry close; overlapping positions are carried together and the equity curve, drawdown and risk statistics use these daily option values. Trade return = option points / underlying close at entry. Costs: the books give none; the vault fee and slippage settings (0 by default) are charged on the prices traded: each option at its own entry and exit price (nothing at the end when it expires worthless), and a share or futures leg at its price. No option price is modelled, filled in or repaired; book performance is not reproduced (different market and period).";
 
 /// Option positions of an option rule (None = not an options phase 2 rule; Err = data gap for this instrument).
 pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &crate::connors::Params) -> Option<Result<Vec<Pos>, String>> {
@@ -253,6 +267,7 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &crate::connors::
         .or_else(|| otvt::option_positions(id, x, from, to, p))
         .or_else(|| ccl08::option_positions(id, x, from, to, p))
         .or_else(|| mahrs::option_positions(id, x, from, to, p))
+        .or_else(|| gmsmc::option_positions(id, x, from, to, p))
         .or_else(|| spmt::option_positions(id, x, from, to, p))
         .or_else(|| rhoads::option_positions(id, x, from, to, p))
         .or_else(|| optecp::option_positions(id, x, from, to, p)) // lane K2 (23 Dec 2026)
@@ -277,7 +292,7 @@ pub fn coverage(id: &str, x: &Ctx) -> Option<(String, String)> {
 pub fn is_option_rule(id: &str) -> bool { RULES.contains(&id) }
 /// Every rule that runs on real option prices (instrument_policy admits each on its own instruments).
 pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_three_put", "oiss_plus_three_call", "otvt_cvr1_sell_puts",
-    "ccl08_weekly_rsi_options", "mahrs_covered_calls", "spmt_eom_puts", "rhoads_putwrite", "sdwcs_put_spread", "sdwcs_call_spread",
+    "ccl08_weekly_rsi_options", "mahrs_covered_calls", "spmt_eom_puts", "rhoads_putwrite", "gmsmc_put_call", "sdwcs_put_spread", "sdwcs_call_spread",
     "ccl08_quick_scalp", "fotol_adjusted_cc", "fotol_bb_breakout", "fotol_covered_call", "fotol_monthend_call", "fotol_pullback_calls", "fotol_calendar_spread", // + lane K29
     "hfm_und", "hfm_und_long", "hfm_und_short", // + lane K34 (decision 186)
     "otvt_diz_short_strangle", // + lane K54 (decision #229 (4))
@@ -289,14 +304,16 @@ pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_thr
 
 /// Overlapping positions on one account. Each position is sized at the account equity on its entry close (one option
 /// per unit of the underlying, notional = that equity); its value moves with its own daily P&L / s0. Costs: `cost`
-/// per side of the position's notional (the vault's user cost setting; 0 by default, books give none). If equity
+/// on every price traded (`Pos::traded`; the vault's user cost setting; 0 by default, books give none). If equity
 /// reaches 0 the account is wiped out: later positions are dropped and open ones end that day.
 pub fn account(pos: Vec<Pos>, from: usize, to: usize, cost: f64) -> Account { account_frac(pos, from, to, cost, 1.0) }
 /// As `account`, each position sized at `frac` of the equity (several pairs held side by side).
 pub fn account_frac(mut pos: Vec<Pos>, from: usize, to: usize, cost: f64, frac: f64) -> Account {
-    pos.retain(|p| p.entry_i >= from && p.exit_i <= to && p.exit_i >= p.entry_i && p.pnl.len() == p.exit_i - p.entry_i + 1 && p.pnl.iter().all(|v| v.is_finite()) && p.s0 > 0.0);
+    pos.retain(|p| p.entry_i >= from && p.exit_i <= to && p.exit_i >= p.entry_i && p.pnl.len() == p.exit_i - p.entry_i + 1 && p.pnl.iter().all(|v| v.is_finite()) && p.s0 > 0.0 && p.traded.iter().all(|v| v.is_finite() && *v >= 0.0));
     pos.sort_by_key(|p| (p.entry_i, p.exit_i));
     let run = |cost: f64, pos: &[Pos]| {
+        let c = |p: &Pos, side: usize| cost * (p.traded[side] / p.s0);
+        let both = |p: &Pos| (p.traded[0] + p.traded[1]) / p.s0 * cost;
         let n = to - from + 1;
         let (mut eq, mut alloc) = (vec![0.0; n], vec![0.0; pos.len()]);
         let mut cash = 1.0;
@@ -305,18 +322,18 @@ pub fn account_frac(mut pos: Vec<Pos>, from: usize, to: usize, cost: f64, frac: 
             // value of positions opened earlier, then realize exits, then size today's entries
             let open_val = |alloc: &[f64]| pos.iter().enumerate()
                 .filter(|(j, p)| p.entry_i < k && k <= p.exit_i && alloc[*j] > 0.0)
-                .map(|(j, p)| alloc[j] * (p.pnl[k - p.entry_i] / p.s0 - cost - if k == p.exit_i { cost } else { 0.0 }))
+                .map(|(j, p)| alloc[j] * (p.pnl[k - p.entry_i] / p.s0 - c(p, 0) - if k == p.exit_i { c(p, 1) } else { 0.0 }))
                 .sum::<f64>();
             let e = cash + open_val(&alloc);
             for (j, p) in pos.iter().enumerate() {
-                if p.entry_i < k && p.exit_i == k && alloc[j] > 0.0 { cash += alloc[j] * (p.pnl[k - p.entry_i] / p.s0 - 2.0 * cost); }
+                if p.entry_i < k && p.exit_i == k && alloc[j] > 0.0 { cash += alloc[j] * (p.pnl[k - p.entry_i] / p.s0 - both(p)); }
             }
             let mut e2 = e;
             for (j, p) in pos.iter().enumerate() {
                 if p.entry_i == k && e > 0.0 {
                     alloc[j] = e * frac;
-                    let v = alloc[j] * (p.pnl.last().copied().unwrap_or(0.0) / p.s0 - 2.0 * cost);
-                    if p.exit_i == k { cash += v; e2 += v; } else { e2 += alloc[j] * (p.pnl[0] / p.s0 - cost); }
+                    let v = alloc[j] * (p.pnl.last().copied().unwrap_or(0.0) / p.s0 - both(p));
+                    if p.exit_i == k { cash += v; e2 += v; } else { e2 += alloc[j] * (p.pnl[0] / p.s0 - c(p, 0)); }
                 }
             }
             eq[k - from] = e2;
@@ -327,7 +344,7 @@ pub fn account_frac(mut pos: Vec<Pos>, from: usize, to: usize, cost: f64, frac: 
     let (equity, alloc, ruin) = run(cost, &pos);
     let (gross, _, _) = run(0.0, &pos);
     let mut trades = Vec::new();
-    let mut allocs = Vec::new();
+    let (mut allocs, mut turnover) = (Vec::new(), Vec::new());
     for (j, p) in pos.iter().enumerate() {
         if alloc[j] <= 0.0 { continue; }
         let (exit_i, last, open) = match ruin {
@@ -340,8 +357,9 @@ pub fn account_frac(mut pos: Vec<Pos>, from: usize, to: usize, cost: f64, frac: 
             reason: p.reason.clone(), entry_kind: "close", signal_i: exit_i, open, exits: Vec::new(),
         });
         allocs.push(alloc[j]);
+        turnover.push((p.traded[0] + p.traded[1]) / p.s0);
     }
-    Account { trades, alloc: allocs, equity, gross, ruin, model: "options_phase2_held_contract_marks_v1", basis: BASIS, leverage: None }
+    Account { trades, alloc: allocs, equity, gross, ruin, model: "options_phase2_held_contract_marks_v1", basis: BASIS, leverage: None, turnover }
 }
 
 #[cfg(test)]
@@ -349,7 +367,7 @@ mod tests {
     use super::*;
 
     fn pos(e: usize, x: usize, pnl: &[f64]) -> Pos {
-        Pos { dir: 1.0, s0: 100.0, entry_i: e, exit_i: x, pnl: pnl.to_vec(), reason: String::new(), open: false }
+        Pos { dir: 1.0, s0: 100.0, entry_i: e, exit_i: x, pnl: pnl.to_vec(), traded: [100.0, 100.0], reason: String::new(), open: false }
     }
 
     #[test]
@@ -357,6 +375,19 @@ mod tests {
         let a = account_frac(vec![pos(0, 1, &[0.0, 10.0])], 0, 1, 0.01, 0.2);
         assert!((a.equity[1] - (1.0 + 0.2 * 0.08)).abs() < 1e-12, "{:?}", a.equity);
         assert_eq!(a.alloc, vec![0.2]);
+    }
+
+    #[test]
+    fn an_option_pays_the_cost_on_its_own_price() {
+        // sold at 4, bought back at 1 on a 100 underlying, 1% per side: 0.04 + 0.01 points, not 2 points
+        let leg = [0.0, 3.0];
+        let t = traded(&[(4.0, -1.0, &leg)]);
+        assert_eq!(t, [4.0, 1.0]);
+        let a = account(vec![Pos { traded: t, ..pos(0, 1, &leg) }], 0, 1, 0.01);
+        assert!((a.equity[0] - (1.0 - 0.0004)).abs() < 1e-12 && (a.equity[1] - (1.0 + 0.03 - 0.0005)).abs() < 1e-12, "{:?}", a.equity);
+        assert!((1.0 + a.trades[0].ret(0.01 * a.cost_scale(0)) - a.equity[1]).abs() < 1e-12);
+        // expired worthless: nothing to trade at the end
+        assert_eq!(traded(&[(4.0, -1.0, &[0.0, 4.0])]), [4.0, 0.0]);
     }
 
     #[test]

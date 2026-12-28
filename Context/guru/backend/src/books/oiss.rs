@@ -156,6 +156,7 @@ struct Pos {
     added: bool,
     mark: f64,            // last mark of the held contract
     pnl: Vec<f64>,        // points per bar since entry
+    later: f64,           // option prices traded after the entry and before the final buy-back (rolls, the add-on)
     marks: opt::Marks,
     log: String,
 }
@@ -168,7 +169,7 @@ impl Pos {
         let x_eff = buy + self.roll_adj;
         let den = |e: f64| if self.roll_adj != 0.0 { self.last_sale } else { e };
         let pts: Vec<String> = self.sales.iter().map(|&e| format!("{:.2}pts book {:.2}%", e - x_eff, (e - x_eff) / den(e) * 100.0)).collect();
-        opt::Pos { dir: if put { 1.0 } else { -1.0 }, s0: self.s0, entry_i: self.entry, exit_i: i, pnl: self.pnl, open,
+        opt::Pos { dir: if put { 1.0 } else { -1.0 }, s0: self.s0, entry_i: self.entry, exit_i: i, traded: [self.sales[0], self.later + self.sales.len() as f64 * buy], pnl: self.pnl, open,
                    reason: format!("{reason} · {} · buy back {buy:.2} · {} · {}", self.log, pts.join(" / "), self.marks.text()) }
     }
 }
@@ -214,6 +215,7 @@ fn simulate_oiss(x: &Ctx, chain: &opt::Chain, put: bool, plus3: bool, from: usiz
                 match new {
                     Some((s, v)) => {
                         p.roll_adj += buy - v;
+                        p.later += p.sales.len() as f64 * (buy + v);
                         p.log += &format!(" → roll {} buy {buy:.2} ({how}), sell {} exp {} @{v:.2}", x.r[i].date, s.strike, s.expiry);
                         p.origin = i;
                         p.contract = s;
@@ -237,6 +239,7 @@ fn simulate_oiss(x: &Ctx, chain: &opt::Chain, put: bool, plus3: bool, from: usiz
                     if !p.added && p.streak >= addn && trend_ok(i) {
                         p.added = true;
                         p.log += &format!(" + add {} @{c:.2}", x.r[i].date);
+                        p.later += c;
                         p.sales.push(c + p.roll_adj); // sold after any roll: its points are c - final buy-back
                     }
                 }
@@ -254,7 +257,7 @@ fn simulate_oiss(x: &Ctx, chain: &opt::Chain, put: bool, plus3: bool, from: usiz
             && last_rsi(&hist(&mut w, s, i.saturating_sub(BACK), i), n) > hi
         {
             open.push(Pos { origin: i, contract: s, entry: i, s0: x.c[i], sales: vec![c], roll_adj: 0.0, last_sale: c, stop: sm * c, streak: 1,
-                            added: false, mark: c, pnl: vec![0.0], marks: opt::Marks::default(),
+                            added: false, mark: c, pnl: vec![0.0], later: 0.0, marks: opt::Marks::default(),
                             log: format!("{} {} exp {} sold {} {c:.2}", if put { "P" } else { "C" }, s.strike, s.expiry, x.r[i].date) });
         }
     }

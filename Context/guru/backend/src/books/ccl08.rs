@@ -324,7 +324,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
             if r2[k] < ex { Some((Exit::Close, format!("daily RSI(2) < {ex}"))) }
             else if k >= next_end { Some((Exit::Close, "one week later".into())) } else { None }
         });
-        out.push(opt::Pos { dir: -1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: -1.0, s0: x.c[i], entry_i: i, exit_i: j, traded: opt::traded(&[(px0, -1.0, &pnl)]), pnl, open,
             reason: format!("{why} · weekly RSI(2) {:.1} · sold {} call exp {} on {} at {px0:.2} · {}", wrsi[i], c.strike, c.expiry, x.r[i].date, marks.text()) });
         i = j + 1;
     }
@@ -354,7 +354,7 @@ fn quick_scalp(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate:
         let (j, pnl, why, open, marks) = opt::follow(&mut w, x, k, -1.0, i, px0, to, &mut |b| {
             (c[b] < c[b - 1]).then(|| (Exit::Close, "first down close: bought back at the close".to_string()))
         });
-        out.push(opt::Pos { dir: -1.0, s0: c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: -1.0, s0: c[i], entry_i: i, exit_i: j, traded: opt::traded(&[(px0, -1.0, &pnl)]), pnl, open,
             reason: format!("{why} · RSI(2) {:.1} · sold {} call exp {} on {} at {px0:.2} · {}", r2[i], k.strike, k.expiry, x.r[i].date, marks.text()) });
         if open { break; }
         i = j + 1;
