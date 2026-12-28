@@ -6,20 +6,62 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "oneils";
 const ID: &str = "oneils_short_50dma";
+pub const MARKET: &str = "oneils_market";
+/// Row 956: follow-through days of SPY (1.0, else 0.0), built once by main.rs with the market card's defaults.
+pub const FTD: &str = "ONEILS_FTD";
 
-const NOTE: &str = "[Stated rule, audit read D037876 rules_found; 4 counted unstated details (#339/#400, audit verdict wins #474)] (1) 'high volume / increased volume' break = volume above its own 50-day average; (2) a rally = a close above the 50-day average after a close below it, and the count restarts only when the stock makes a new absolute high: after a covered short the next high-volume break is shorted again, as the book says to keep watching a stock that stopped one out (pp.267-268); (3) 'former leader' = a rise of at least 100 percent from the lowest close in the 252 days before the peak to the peak close (the screen is a reading, the peak date itself is objective); (4) the general-market bear-trend filter is NOT applied (the book gives distribution days and follow-through days but no single on/off rule), so every qualifying break is shorted. Labelled, not counted: absolute peak = highest close so far; 5 months = 105 sessions; stop 7 percent (inside 'a little less than 8 percent') and target 20 percent (inside 20-30 percent) checked on the high and low of each later bar, a gap through a level fills at the open, stop first when one bar touches both; entry at the close of the breaking bar. The panic cover on the VIX (pp.198-200) is an option, off by default; the market follow-through-day cover (p.83, 196) is not coded. The book prints hindsight model cases only, no backtest table.";
+const MARKET_NOTE: &str = "UNVERIFIED (R4 #1059, D037876 pp.61-84). Printed: three, four or five distribution days (volume up on the day before, very little or no price progress) in two to four weeks: raise cash; turn bullish again on a follow-through day, the 4th to 10th day of an attempted rally, the index up 1.7 % or more on volume above the day before. Printed ranges, set as options: 4 days (3-5) in 20 sessions (10-20). Labelled choices, not in the book: (1) the index is the instrument the card runs on (one, not 'at least one of the major indexes'); (2) 'very little progress' = a close up 0.1 % or less; (3) a rally attempt starts at the first close above the day before (that day is day 1), is cancelled by a low under the lowest low since the sell signal, and lapses after day 10, the next up close starting a new one; (4) the count of distribution days starts again from zero after each signal. The test starts in the market. Long or cash, no costs, no interest on cash. No result is compared.";
+
+/// (in the market after each bar, follow-through days).
+pub fn market(l: &[f64], c: &[f64], v: &[f64], days: usize, window: usize, progress: f64) -> (Vec<i8>, Vec<bool>) {
+    let (mut state, mut ftd) = (vec![1i8; c.len()], vec![false; c.len()]);
+    let (mut out, mut low, mut day1) = (false, f64::MAX, None::<usize>);
+    let mut dist: Vec<usize> = vec![];
+    for i in 1..c.len() {
+        let (chg, more) = (c[i] / c[i - 1] - 1., v[i] > v[i - 1]);
+        if !out {
+            if more && chg <= progress { dist.push(i); }
+            dist.retain(|&d| i - d < window);
+            if dist.len() >= days { out = true; low = l[i]; day1 = None; dist.clear(); }
+        } else {
+            let under = l[i] < low;
+            if under { low = l[i]; day1 = None; }
+            match day1 {
+                Some(d) if i - d + 1 >= 4 && chg >= 0.017 && more => { out = false; ftd[i] = true; day1 = None; }
+                Some(d) if i - d + 1 >= 10 => day1 = None, // lapsed
+                Some(_) => {}
+                None if chg > 0. => day1 = Some(i),
+                None => {}
+            }
+        }
+        state[i] = i8::from(!out);
+    }
+    (state, ftd)
+}
+
+const NOTE: &str = "[Stated rule, audit read D037876 rules_found; 4 counted unstated details (#339/#400, audit verdict wins #474)] (1) 'high volume / increased volume' break = volume above its own 50-day average; (2) a rally = a close above the 50-day average after a close below it, and the count restarts only when the stock makes a new absolute high: after a covered short the next high-volume break is shorted again, as the book says to keep watching a stock that stopped one out (pp.267-268); (3) 'former leader' = a rise of at least 100 percent from the lowest close in the 252 days before the peak to the peak close (the screen is a reading, the peak date itself is objective); (4) the general-market bear-trend filter is NOT applied (the book gives distribution days and follow-through days but no single on/off rule), so every qualifying break is shorted. Labelled, not counted: absolute peak = highest close so far; 5 months = 105 sessions; stop 7 percent (inside 'a little less than 8 percent') and target 20 percent (inside 20-30 percent) checked on the high and low of each later bar, a gap through a level fills at the open, stop first when one bar touches both; entry at the close of the breaking bar. The panic cover on the VIX (pp.198-200) is an option, off by default; the follow-through-day cover (p.83, 196-197) is an option too, off by default, read on SPY with the definition of the oneils_market card. The book prints hindsight model cases only, no backtest table.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "O'Neil short sale: former leader breaks the 50-day average on volume after 3-4 rallies above it", group: "O'Neil · How to Make Money Selling Stocks Short", session: 0, dir: "Short", status: Status::Live,
-        needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, notes: NOTE, claim: None, rules: &[
+        needs_volume: true, needs_vix: false, needs_series: &[FTD], book: BOOK, notes: NOTE, claim: None, rules: &[
             "E|\"After the stock rallies two to four times back above its 50-day moving average, the proper time and price point to execute the short sale will present itself ... the first high-volume turn to the downside is your signal to sell short.\" (p.239-240); at least 5-7 months after the absolute peak (p.163, 222); \"stick to those short sale candidates that have put in three to four rallies or more\" (p.246-247).",
             "X|Loss limit \"a little less than the normal eight percent\" (p.194-195, read as 7 percent); \"Set 20-30% profit objectives\" (p.223, read as 20 percent).",
+        ] },
+    StrategyDef { id: MARKET, name: "O'Neil market rule: cash after 3-5 distribution days, back in on a follow-through day", group: "O'Neil · market direction", session: 0, dir: "Long", status: Status::Live,
+        needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, notes: MARKET_NOTE, claim: None, rules: &[
+            "X|\"when three, four or five of these begin to show up in a two- to four-week period, it's time to start raising cash\" (p.61)",
+            "E|\"anytime from the fourth to the tenth day of the attempted rally when at least one of the major indexes is up 1.7% or more on increasing volume from the prior day\" (p.83)",
         ] }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("oneils", "O'Neil short selling", "50-day break after 3-4 rallies")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some(("oneils", "O'Neil short selling", "50-day break after 3-4 rallies")), MARKET => Some((MARKET, "O'Neil market direction", "distribution days and follow-through day")), _ => None } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == MARKET { return Some(vec![
+        p("days", "Distribution days that move to cash (printed 3-5)", 4., 3., 5., 1.),
+        p("window", "Sessions the distribution days are counted in (printed 2-4 weeks)", 20., 10., 20., 5.),
+        p("progress", "'Very little progress': largest rise of a distribution day, percent (our choice)", 0.1, 0., 0.5, 0.1),
+        crate::connors::fill_param()]); }
+    if id != ID { return None; }
     Some(vec![
         p("rallies", "Rallies back above the 50-day average before the short (printed 3-4)", 3., 2., 5., 1.),
         p("stop", "Stop, percent above entry (printed a little under 8)", 7., 3., 8., 1.),
@@ -28,16 +70,22 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("leader", "Former leader: minimum rise to the peak, percent", 100., 50., 300., 10.),
         p("undercut", "Cover as price reaches the lowest low of this many sessions before the break (pp.264-266; the look-back is our choice; 0 = off)", 0., 0., 120., 5.),
         p("vix", "Cover when the VIX closes above this level (printed 40 for the CBOE VIX, pp.198-200; 0 = off)", 0., 0., 60., 5.),
+        p("ftd", "1 = cover all shorts on a follow-through day of SPY (p.83, 196-197; US stocks only; rally start and index are our choices)", 0., 0., 1., 1.),
         crate::connors::fill_param(),
     ])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != ID || from >= to || to >= x.r.len() { return None; }
+    if (id != ID && id != MARKET) || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+    if id == MARKET {
+        let (state, _) = market(&x.l, &x.c, &vol, g("days", 4.) as usize, g("window", 20.) as usize, g("progress", 0.1) / 100.);
+        return Some(crate::books::rbtie::target_trades(x, &state, from, to, !crate::connors::at_close(p), "distribution days / follow-through day"));
+    }
+    let ftd = x.extra.get(FTD).filter(|_| g("ftd", 0.) > 0.5 && x.native_market != Some(crate::baskets::Market::India));
     let (need, stop, tgt, minb, lead) = (g("rallies", 3.).round() as usize, g("stop", 7.) / 100., g("target", 20.) / 100., g("months", 105.).round() as usize, g("leader", 100.) / 100.);
     let (back, panic) = (g("undercut", 0.).round() as usize, g("vix", 0.));
-    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
     let n = to + 1;
     let sma = |v: &[f64], k: usize, w: usize| -> f64 { if k + 1 < w { return f64::NAN; } let s = &v[k + 1 - w..=k]; if s.iter().any(|a| !a.is_finite()) { f64::NAN } else { s.iter().sum::<f64>() / w as f64 } };
     let mut out = Vec::new();
@@ -68,9 +116,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                             if x.o[j] <= cover { ex = Some((j, x.o[j], what)); break; }
                             if x.h[j] >= sp { ex = Some((j, sp, "stop")); break; }
                             if x.l[j] <= cover { ex = Some((j, cover, what)); break; }
-                            if panic > 0. && x.vix.close.get(j).is_some_and(|v| *v > panic) {
+                            let why = if panic > 0. && x.vix.close.get(j).is_some_and(|v| *v > panic) { Some("VIX panic") } else if ftd.is_some_and(|f| f[j] == 1.) { Some("follow-through day") } else { None };
+                            if let Some(why) = why {
                                 // R4 #838: read on the close, filled at the next open unless the at-close fill is chosen; no next bar = stays open
-                                if crate::connors::at_close(p) { ex = Some((j, x.c[j], "VIX panic")); } else if let Some(k) = crate::connors::next_real(x, j, to) { ex = Some((k, x.o[k], "VIX panic")); }
+                                if crate::connors::at_close(p) { ex = Some((j, x.c[j], why)); } else if let Some(k) = crate::connors::next_real(x, j, to) { ex = Some((k, x.o[k], why)); }
                                 break;
                             }
                         }
@@ -98,6 +147,15 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(t.len() >= 2 && t[1].signal_i - t[0].exit_i <= 40, "{:?}", t.iter().map(|t| (t.signal_i, t.exit_i)).collect::<Vec<_>>());
+    }
+    /// Invented bars: four down days on rising volume sell; day 4 of the rally, up 2 % on more volume, buys back.
+    #[test]
+    fn distribution_sells_and_a_fourth_day_follow_through_buys() {
+        let c = [100., 99., 98., 97., 96., 96.5, 96.6, 96.7, 98.8, 99.];
+        let v = [10., 11., 12., 13., 14., 5., 5., 5., 9., 9.];
+        let (state, ftd) = market(&c, &c, &v, 4, 20, 0.001);
+        assert_eq!(state, vec![1, 1, 1, 1, 0, 0, 0, 0, 1, 1]);
+        assert_eq!(ftd.iter().position(|&f| f), Some(8));
     }
     #[test]
     fn panic_and_prior_low_covers_end_the_trade_earlier() {
