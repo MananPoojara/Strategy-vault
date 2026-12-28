@@ -39,7 +39,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Go long on the next bar if prices go one tick above\" the bullish signal bar; bearish: one tick below (pp.123-124)",
             "E|The signal is void if price goes beyond the other side of the signal bar first; a new reversal bar cancels the previous one (p.123)",
             "X|Stop one tick beyond the other side of the signal bar (p.124); \"move your initial stop loss up one tick under the first pullback\" once the trend makes a new high (p.125)"],
-        notes: "[4 unstated choices: (1) a bullish signal bar closes above its open (bearish below); (2) the trend before it: the bar makes a lower low (bearish: higher high) than each of the previous five bars; (3) the trail: a pullback is two falling bars after two rising bars (mirror), and the stop moves one tick under it once price makes a new high above it; (4) no profit target by default: the trade ends at the stop or when an opposite reversal fills (stop and reverse); the printed 38 to 50 percent retracement exit is the option retrace, its prior trend measured from the extreme of the last span (20) bars.] \"At least one third longer than the previous five bars\" is read as at least 4/3 of the longest of the five ranges. The book says some reversals occur on bars that are not elongated and gives this one as the highest-probability form; only that form is coded. Options, all off by default: countertrend or with-trend entries by the last Pyramid Point, the scalping stop-and-reverse, the 5/35 oscillator and the RSI(9) confirmation, entries only after three or four losing trades, and the NQ minus ES spread filter.", claim: None },
+        notes: "[4 unstated choices: (1) a bullish signal bar closes above its open (bearish below); (2) the trend before it: the bar makes a lower low (bearish: higher high) than each of the previous five bars; (3) the trail: a pullback is two falling bars after two rising bars (mirror), and the stop moves one tick under it once price makes a new high above it; (4) no profit target by default: the trade ends at the stop or when an opposite reversal fills (stop and reverse); the printed 38 to 50 percent retracement exit is the option retrace, its prior trend measured from the extreme of the last span (20) bars.] \"At least one third longer than the previous five bars\" is read as at least 4/3 of the longest of the five ranges. The book says some reversals occur on bars that are not elongated and gives this one as the highest-probability form; only that form is coded. Options, all off by default: countertrend or with-trend entries by the last Pyramid Point, the scalping stop-and-reverse, the 5/35 oscillator and the RSI(9) confirmation, entries only after three or four losing trades, the NQ minus ES spread filter, and confirmation by the accumulation/distribution or on-balance volume line.", claim: None },
     StrategyDef { id: TWO, name: "Two-Bar Reversal: a bar against its reverse, stop entry one tick beyond the signal bar", group: "McDowell · The ART of Trading", session: 0,
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
@@ -66,14 +66,15 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         BRK => vec![p("close_exit", "Alternate exit (p.170): a Pyramid base leg is broken only on a close (0/1)", 0., 0., 1., 1.),
             p("scalp3", "Scalp the channel (p.175): reversal bars within 3% of a band, out at the other band (0/1)", 0., 0., 1., 1.)],
         _ => vec![p("retrace", "Exit at this % retracement of the prior trend (pp.143, 155: 38 or 50; 0 = off)", 0., 0., 50., 1.),
-            p("span", "Bars back to the start of the prior trend (for the retracement)", 20., 5., 250., 1.),
+            p("span", "Bars back: start of the prior trend (retracement) and the previous high of the flow line", 20., 5., 250., 1.),
             p("trend", "Last Pyramid Point: 0 ignore, 1 trade with it, -1 countertrend only (pp.141-143, 147-151)", 0., -1., 1., 1.),
             p("points", "Countertrend only after this many Pyramid Points in a row (p.143: 4; 0 = off)", 0., 0., 4., 1.),
             p("sar", "Scalp between reversals (pp.147, 186): no trailing stop, stop and reverse (0/1)", 0., 0., 1., 1.),
             p("osc", "5/35 oscillator on lows (pp.207-212): 0 off, methods 1-3 filter the entry, 4 = its exit", 0., 0., 4., 1.),
             p("rsi", "RSI(9) 80/20 (p.227): buy only if the last band broken was 80, sell only if 20 (0/1)", 0., 0., 1., 1.),
             p("losses", "Trade only after this many losing trades in a row, skipped ones counted (p.242: 3 or 4; 0 = off)", 0., 0., 4., 1.),
-            p("spread", "NQ minus ES close against the bar before: rising = longs only, falling = shorts only (pp.235-236) (0/1)", 0., 0., 1., 1.)],
+            p("spread", "NQ minus ES close against the bar before: rising = longs only, falling = shorts only (pp.235-236) (0/1)", 0., 0., 1., 1.),
+            p("flow", "Line must make a higher high at the signal (shorts: lower low) over span bars: 1 accumulation/distribution, 2 on-balance volume (figs 30.2, 30.3; 0 = off)", 0., 0., 2., 1.)],
     });
     Some(v)
 }
@@ -164,7 +165,7 @@ fn signal(x: &Ctx, t: usize, two: bool, dir: f64) -> Option<(f64, f64)> {
 }
 
 /// The printed variants of the reversal cards; all off by default.
-struct Filters { retrace: f64, span: usize, trend: f64, points: usize, sar: bool, osc: u8, rsi: bool, spread: bool }
+struct Filters { retrace: f64, span: usize, trend: f64, points: usize, sar: bool, osc: u8, rsi: bool, spread: bool, flow: u8 }
 
 fn reversal(x: &Ctx, from: usize, to: usize, tick: f64, two: bool, f: &Filters) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
@@ -239,6 +240,7 @@ fn reversal(x: &Ctx, from: usize, to: usize, tick: f64, two: bool, f: &Filters) 
             if f.trend != 0. && last != dir * f.trend { continue; }
             if f.points > 0 && !(last == -dir && run >= f.points) { continue; }
             if f.rsi && band != dir { continue; }
+            if f.flow > 0 && !flow_confirms(x, t, f.span, f.flow == 2, dir) { continue; }
             // without the series the filter passes nothing
             if f.spread && !nq_es.is_some_and(|v| (v[t] - v[t - 1]) * dir > 0.) { continue; }
             // void: one tick beyond the signal bar's other side
@@ -248,6 +250,20 @@ fn reversal(x: &Ctx, from: usize, to: usize, tick: f64, two: bool, f: &Filters) 
     }
     if let Some(q) = pos { let mut t = finish(q, to, c[to], "open"); t.open = true; out.push(t); }
     out
+}
+
+/// Figs 30.2 / 30.3: the accumulation/distribution (or on-balance volume) line at `t` is beyond its `n` + 1 values before, in direction `dir`.
+fn flow_confirms(x: &Ctx, t: usize, n: usize, obv: bool, dir: f64) -> bool {
+    if t < n + 1 { return false; }
+    let step = |i: usize| {
+        let v = x.r[i].volume.unwrap_or(f64::NAN);
+        let (h, l, c) = (x.h[i], x.l[i], x.c[i]);
+        if obv { if c > x.c[i - 1] { v } else if c < x.c[i - 1] { -v } else { v * 0. } }
+        else if h > l { v * ((c - l) - (h - c)) / (h - l) } else { v * 0. }
+    };
+    let (mut s, mut best) = (0., 0f64);
+    for i in t - n..t { s += step(i); best = best.max(s * dir); }
+    (s + step(t)) * dir > best // a missing volume makes the sum NaN: not confirmed
 }
 
 /// p.242: keep a trade only if the `n` trades before it all lost (the unfiltered run is the record, skipped ones included).
@@ -309,7 +325,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| params(id).and_then(|v| v.into_iter().find(|d| d.key == k)).map_or(0., |d| d.def));
     if id == BRK { return Some(if g("scalp3") >= 0.5 { channel_scalp(x, from, to, tick) } else { bracket(x, from, to, tick, g("close_exit") >= 0.5) }); }
     if id == ONE || id == TWO {
-        let f = Filters { retrace: g("retrace") / 100., span: g("span").max(5.) as usize, trend: g("trend"), points: g("points") as usize, sar: g("sar") >= 0.5, osc: g("osc") as u8, rsi: g("rsi") >= 0.5, spread: g("spread") >= 0.5 };
+        let f = Filters { retrace: g("retrace") / 100., span: g("span").max(5.) as usize, trend: g("trend"), points: g("points") as usize, sar: g("sar") >= 0.5, osc: g("osc") as u8, rsi: g("rsi") >= 0.5, spread: g("spread") >= 0.5, flow: g("flow") as u8 };
         return Some(after_losses(reversal(x, from, to, tick, id == TWO, &f), g("losses") as usize));
     }
     let revexit = g("revexit") >= 0.5;
@@ -375,6 +391,12 @@ mod tests {
         let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, b)| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: b.0, high: b.1, low: b.2, close: b.3, volume: None }).collect();
         let x = Ctx::new(&r, &r, &[]);
         run(ID, &x, 0, r.len() - 1, &BTreeMap::new()).unwrap()
+    }
+    #[test]
+    fn flow_line_must_pass_its_previous_high() {
+        let r: Vec<crate::Row> = [10., 11., 10.5, 12.].iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: c, high: c, low: c, close: c, volume: Some(if i == 3 { 200. } else { 100. }) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(flow_confirms(&x, 3, 2, true, 1.) && !flow_confirms(&x, 2, 1, true, 1.) && !flow_confirms(&x, 3, 2, true, -1.));
     }
     #[test]
     fn after_losses_counts_skipped_trades() {
