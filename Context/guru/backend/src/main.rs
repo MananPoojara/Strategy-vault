@@ -1101,7 +1101,7 @@ fn checked_params_of(q: &BTreeMap<String, String>) -> Result<Params,String> {
         for (key,text) in q {
             if let Some(name)=key.strip_prefix("p.") {
                 let setting=schema.iter().find(|s|s.key==name).ok_or_else(||format!("Unknown Kestner parameter: {key}"))?;
-                if !hv_raw_default(text,setting.def) {return Err(format!("Kestner {key} must equal its exact source default before rounding or underflow"));}
+                if !hv_raw_default(text,setting.def) && !(name=="rev" && text=="1") {return Err(format!("Kestner {key} must equal its exact source default before rounding or underflow"));}
             }
             if let Some(name)=key.strip_prefix("g.") {
                 let setting=schema.iter().find(|s|s.key==name).ok_or_else(||format!("Unknown Kestner grid: {key}"))?;
