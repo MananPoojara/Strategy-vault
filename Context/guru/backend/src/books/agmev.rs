@@ -230,10 +230,11 @@ mod tests {
     }
     #[test]
     fn close_entries_are_marked_close() {
-        let c: Vec<f64> = (0..40).map(|i| 100. + i as f64).collect();
+        // waves, so that the stochastic of agmev_sksd crosses below 20 and above 80
+        let c: Vec<f64> = (0..300).map(|i| 100. + 20. * (i as f64 / 6.).sin() + 2. * (i as f64).sin()).collect();
         let r = rows(&c);
         let x = Ctx::new(&r, &r, &[]);
-        for id in ["agmev_permanencia", "agmev_fornext"] {
+        for id in ["agmev_permanencia", "agmev_fornext", "agmev_sksd"] {
             let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
             assert!(!t.is_empty() && t.iter().all(|t| t.entry_kind == "close" && t.legs[0].px == c[t.legs[0].i]), "{id}: {t:?}");
         }
