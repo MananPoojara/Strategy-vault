@@ -21,9 +21,9 @@ pub fn k38_us(id: &str) -> bool { K38_US.contains(&id) }
 // ---- end lane K38 block
 /// Minute-path rules of waves 1/phase 1 where more than 5% of the trades fall in a minute that reaches two levels without
 /// opening through exactly one of them (order decided by a convention, not by the data): withheld (gate row says how many).
-// jbcdt (R4 #1134): cbo, oc_osc, pop_trail, mac_scalp are variants (#1057); ma_sr 14.72% same-minute on SPY.
+// jbcdt (R4 #1134): cbo, oc_osc, pop_trail, mac_scalp are variants (#1057); ma_sr 14.72%, gap_dgo 7.05% same-minute on SPY (#1140).
 pub const HELD: &[&str] = &["btp2_wide_range_exhaustion_gap_short", "hfm_vix", "ss_80_20",
-    "jbcdt_cbo", "jbcdt_oc_osc", "jbcdt_pop_trail", "jbcdt_mac_scalp", "jbcdt_ma_sr"];
+    "jbcdt_cbo", "jbcdt_oc_osc", "jbcdt_pop_trail", "jbcdt_mac_scalp", "jbcdt_ma_sr", "jbcdt_gap_dgo"];
 pub fn held(id: &str) -> bool { HELD.contains(&id) }
 /// Lane I1 (23 Nov 2026, lead ruling, R4 #175 per ticker): ats_wide_range_gap has 1 deciding minute in 47 NIFTYBANK trades (2.13%,
 /// at or under the 5% limit) and 6/80 SPY (7.50%), 3/34 SPX (8.82%), 6/50 NIFTY 50 (12.00%) (authors/india-1123/I1w/wrg_amb.out):

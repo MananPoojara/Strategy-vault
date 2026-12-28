@@ -150,7 +150,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jbcdt_ctod" => vec![p("window", "Opening window (minutes; the book's 2 hours, 60/90 the author's alternatives)", 120., 60., 120., 30.)],
         "jbcdt_pop" => vec![p("bar", "Bar size (minutes; 5 default, 10 the author's other choice)", 5., 5., 10., 5.), p("len", "Stochastic length (bars)", 14., 2., 50., 1.),
             p("upper", "Buy at or above (%K)", 75., 50., 95., 5.), p("lower", "Sell below (%K)", 25., 5., 50., 5.),
-            p("trail", "Exit: 0 = %K/%D cross, 1 = half-hour trailing close stop (p.53-54)", 0., 0., 1., 1.)],
+            p("trail", "Exit: 0 = %K/%D cross, 1 = half-hour trailing close stop (p.53-54; compared on SPY only)", 0., 0., 1., 1.)],
         "jbcdt_gap_dgo" => vec![p("ticks", "Ticks beyond the level", 2., 1., 5., 1.)],
         "jbcdt_rsi" => vec![p("bar", "Bar size (minutes)", 30., 5., 30., 5.), p("len", "RSI length", 9., 2., 30., 1.), p("lower", "Lower level", 25., 5., 40., 5.), p("upper", "Upper level", 75., 60., 95., 5.)],
         "jbcdt_mom_roc" => vec![p("bar", "Bar size (minutes)", 10., 5., 30., 5.), p("roc", "0 = momentum, 1 = rate of change", 0., 0., 1., 1.)],
@@ -158,8 +158,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jbcdt_cc" | "jbcdt_ma_sr" | "jbcdt_so_cross" | "jbcdt_so_2575" | "jbcdt_pop_trail" | "jbcdt_keyrev" | "jbcdt_mac_scalp" =>
             vec![p("bar", "Bar size (minutes)", 5., 5., 30., 5.)],
         "jbcdt_mac" => vec![p("mah", "Average of highs (bars)", 10., 2., 50., 1.), p("mal", "Average of lows (bars)", 8., 2., 50., 1.),
-            p("level", "Entry level inside the channel: 0 = LBP/USP, 0.5 = MBP/MSP (default), 1 = HBP/LSP", 0.5, 0., 1., 0.5),
-            p("scalp", "1 = 5/4 scalp of ch.14 (p.134; ignores the three settings above)", 0., 0., 1., 1.)],
+            p("level", "Entry level inside the channel: 0 = LBP/USP, 0.5 = MBP/MSP (default), 1 = HBP/LSP", 0.5, 0., 1., 0.5)],
         _ => return None,
     })
 }
@@ -177,7 +176,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             "jbcdt_rsi" => bars(id, x, from, to, u("bar") as u16, [u("len") as f64, g("lower"), g("upper")]),
             "jbcdt_mom_roc" => bars(id, x, from, to, u("bar") as u16, [g("roc"), 0.0, 0.0]),
             "jbcdt_pop_trail" => bars(id, x, from, to, u("bar") as u16, [14.0, 75.0, 25.0]),
-            "jbcdt_mac" if g("scalp") >= 0.5 => bars("jbcdt_mac_scalp", x, from, to, 5, [0.0; 3]),
             i if K2.contains(&i) => bars(id, x, from, to, u("bar") as u16, [0.0; 3]),
             _ => mac(x, from, to, u("mah"), u("mal"), g("level")),
         });
