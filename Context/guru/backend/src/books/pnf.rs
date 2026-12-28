@@ -1,0 +1,262 @@
+//! Lane K2 (R4 #1037 D017483 Kirkpatrick p.362-375 and R4 #1046 D051140 Dorsey): three-box point-and-figure pattern
+//! cards on one column engine. Daily highs and lows on Dorsey's standard box scale (the ladder of dotip).
+//! Patterns are tested in mirrored coordinates, so each bearish pattern is the bullish code with the sign turned.
+
+use super::dotip::{level, price_of};
+use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+
+const IDS: [&str; 7] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole"];
+
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + declared readings] Point-and-figure chart of daily highs and lows, standard box scale, 3-box reversal (an X column extends on the high first, else reverses on the low; O columns mirror). A signal fills at its box price, or at the open if that is already past it. A position open at the last bar is marked at its close. The fixed dollar box scale is meant for real share prices. Printed success rates have not been compared.";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    let d = |id: &'static str, name: &'static str, book: &'static str, dir: &'static str, rules: &'static [&'static str]| StrategyDef { id, name, group: "Point-and-figure patterns (3-box)",
+        session: 0, dir, status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book, rules, notes: NOTE, claim: None };
+    vec![
+        d(IDS[0], "P&F Davis patterns: rising bottom, triple top, ascending triple, spread triple or triangle breakout; out on the simple reversal signal", "kdta", "Long/Short", &[
+            "E|Kirkpatrick & Dahlquist p.367-371 (Davis's patterns): pattern 1 rising bottom / declining top, 2 triple top / bottom, 3 ascending triple top / descending triple bottom, 4 spread triple, 5 triangle. Dorsey p.83-86 and p.92-94 print the triple top and the triangle",
+            "X|exit on the next simple reversal signal (a double bottom sell for a long, a double top buy for a short)",
+            "F|readings: a spread triple is two equal major tops with a lower top between them, both cleared; the triangle is lower X tops and higher O bottoms, then a double top (the prior-trend condition is not tested)"]),
+        d(IDS[1], "P&F 45-degree trend line break: buy through the bearish resistance line, sell through the bullish support line", "kdta", "Long/Short", &[
+            "E|Kirkpatrick & Dahlquist p.371-372: lines at 45 degrees (one box per column); a breakout above the bearish resistance line buys, a break below the bullish support line sells",
+            "X|exit on the next simple reversal signal",
+            "F|reading: after an upward break the support line starts one box below the lowest O since the old line began and rises one box per column (mirror for resistance); the first, arbitrary line gives no trade"]),
+        d(IDS[2], "P&F catapult: triple top breakout, throwback, then buy the next double top", "dopfc", "Long/Short", &[
+            "E|Dorsey p.86-91 and Kirkpatrick & Dahlquist p.372-373: after a triple top breakout and a reversal down, buy the next double top; option: half on the throwback, half on the double top",
+            "X|stop at the double bottom sell signal (Dorsey's mental stop, raised as later ones form); short mirror from a triple bottom"]),
+        d(IDS[3], "P&F shakeout: in an uptrend, buy the reversal up after the first double bottom sell under two equal tops", "dopfc", "Long", &[
+            "E|Dorsey p.98-100 and Kirkpatrick & Dahlquist p.374-375: price above its bullish support line, two tops at one price, then the first double bottom sell of the trend: buy the 3-box reversal back up",
+            "X|stop just below the prior low; otherwise out on a double bottom sell signal",
+            "F|SUBSET: the book's market and relative-strength conditions are not tested"]),
+        d(IDS[4], "P&F broadening top: double top buy, double bottom sell, then buy the next double top", "dopfc", "Long", &[
+            "E|Dorsey p.105-106: a top above the last one (buy signal), a lower bottom (sell signal), then another double top buy",
+            "X|out on the next double bottom sell (declared reading)"]),
+        d(IDS[5], "P&F signal reversed: seven columns of lower tops and bottoms broken by a double top (and the short mirror)", "dopfc", "Long/Short", &[
+            "E|Dorsey p.106-109: seven columns, each X lower than the X before and each O lower than the O before, then a double top buy; the bullish signal reversed is the mirror and is sold short",
+            "X|out on the opposite simple signal (declared reading)"]),
+        d(IDS[6], "P&F Low Pole: after an O column 3+ boxes under the last low is more than half retraced, buy the pullback", "dopfc", "Long", &[
+            "E|Dorsey p.103-104: an O column that exceeds the previous one by at least three boxes, more than 50 percent retraced; wait for a pullback and buy there (option: at the next double top)",
+            "X|stop below the pole's low; otherwise out on a double bottom sell signal (declared reading)"]),
+    ]
+}
+
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    let i = IDS.iter().position(|x| *x == id)?;
+    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole"][i];
+    Some(("pnf", "Point-and-figure patterns", v))
+}
+
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if !IDS.contains(&id) { return None; }
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    let short = p("short", "Also sell short (1 = yes)", 1., 0., 1., 1.);
+    Some(match id {
+        "pnf_davis" => vec![p("pattern", "1 rising bottom, 2 triple, 3 ascending triple, 4 spread triple, 5 triangle", 2., 1., 5., 1.), short],
+        "pnf_catapult" => vec![p("half", "Half on the throwback, half on the double top (1 = yes)", 0., 0., 1., 1.), short],
+        "pnf_trendline" | "pnf_signal_reversed" => vec![short],
+        "pnf_low_pole" => vec![p("entry", "0 = on the pullback, 1 = at the next double top", 0., 0., 1., 1.)],
+        _ => vec![],
+    })
+}
+
+#[derive(Clone, Copy)]
+struct Col { up: bool, lo: i64, hi: i64 }
+
+/// Adds one day to the chart; true when a new column was started.
+fn step(cols: &mut Vec<Col>, hb: i64, lb: i64) -> bool {
+    let cur = cols.last_mut().unwrap();
+    if cur.up {
+        if hb > cur.hi { cur.hi = hb; } else if lb <= cur.hi - 3 { let c = Col { up: false, lo: lb, hi: cur.hi - 1 }; cols.push(c); return true; }
+    } else if lb < cur.lo { cur.lo = lb; } else if hb >= cur.lo + 3 { let c = Col { up: true, lo: cur.lo + 1, hi: hb }; cols.push(c); return true; }
+    false
+}
+/// The far end of a column and its near end, mirrored for the bearish side (`d` = +1 bullish, -1 bearish).
+fn ext(c: Col, d: i64) -> i64 { if d > 0 { c.hi } else { -c.lo } }
+fn opp(c: Col, d: i64) -> i64 { if d > 0 { c.lo } else { -c.hi } }
+
+/// Level (mirrored) the current column has to pass for Davis pattern `n`, or None when the earlier columns do not fit.
+fn davis_level(cols: &[Col], n: i64, d: i64) -> Option<i64> {
+    let l = cols.len();
+    let x = |k: usize| (l > k).then(|| ext(cols[l - 1 - k], d)); // same-direction columns: k = 2, 4, 6, 8 back
+    let o = |k: usize| (l > k).then(|| opp(cols[l - 1 - k], d)); // opposite columns: k = 1, 3 back
+    let a = x(2)?;
+    match n {
+        1 => (o(1)? > o(3)?).then_some(a),
+        2 => (x(4)? == a).then_some(a),
+        3 => (a > x(4)? && x(4)? > x(6)?).then_some(a),
+        4 => {
+            let tops: Vec<i64> = [2, 4, 6, 8].iter().filter_map(|&k| x(k)).collect();
+            let top = *tops.iter().max()?;
+            let first = tops.iter().position(|&t| t == top)?;
+            let last = tops.iter().rposition(|&t| t == top)?;
+            tops[first..=last].iter().any(|&t| t < top).then_some(top)
+        }
+        5 => (a < x(4)? && o(1)? > o(3)?).then_some(a),
+        _ => None,
+    }
+}
+
+fn mk(d: i64, legs: Vec<Leg>, i: usize, px: f64, why: &str, open: bool) -> Trade {
+    let signal_i = if open { legs[0].i } else { i };
+    Trade { dir: d as f64, legs, exit_i: i, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i, open }
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if !IDS.contains(&id) || from >= to || to >= x.r.len() { return None; }
+    let g = |k: &str, v: f64| p.get(k).copied().unwrap_or(v);
+    let short = g("short", 1.) >= 0.5;
+    let (pattern, half, entry) = (g("pattern", 2.).round() as i64, g("half", 0.) >= 0.5, g("entry", 0.).round() as i64);
+    let first = level(x.c[from]);
+    let mut cols = vec![Col { up: true, lo: first, hi: first }];
+    let mut pos: Option<(i64, Vec<Leg>, Option<i64>)> = None; // direction, legs, stop box (exit when passed)
+    let mut out: Vec<Trade> = Vec::new();
+    // trend line: (bullish?, column the line starts at, box at that column, is it the arbitrary first line?)
+    let (mut bull, mut k0, mut v0, mut seed) = (true, 0usize, first - 1, true);
+    let mut sells_in_trend = 0;
+    // catapult / Low Pole setup: (direction, column index of the triple breakout or the pole, box level)
+    let mut setup: [Option<(usize, i64)>; 2] = [None, None];
+    for i in from + 1..=to {
+        let (hb, lb) = (level(x.h[i]), level(x.l[i]));
+        let before = *cols.last().unwrap();
+        let created = step(&mut cols, hb, lb);
+        let n = cols.len();
+        let cur = cols[n - 1];
+        let d: i64 = if cur.up { 1 } else { -1 };
+        // has today's column just passed this (mirrored) level?
+        let passed = |lv: i64| ext(cur, d) > lv && (created || ext(before, d) <= lv);
+        let signal = n >= 3 && passed(ext(cols[n - 3], d)); // double top (d=1) or double bottom (d=-1)
+        // fill price one box past the mirrored level, or the open when it is already beyond
+        let fill = |lv: i64| if d > 0 { x.o[i].max(price_of(lv + 1)) } else { x.o[i].min(price_of(-lv)) };
+        let turn = if d > 0 { x.o[i].max(price_of(cur.lo + 2)) } else { x.o[i].min(price_of(cur.hi - 1)) }; // 3-box reversal price
+
+        // trend line breaks
+        let mut line_break = 0;
+        let line = if bull { v0 + (n - 1 - k0) as i64 } else { v0 - (n - 1 - k0) as i64 };
+        let broke = if bull { !cur.up && cur.lo < line } else { cur.up && cur.hi > line };
+        if broke {
+            let since = &cols[k0.min(n - 1)..];
+            let (k, v) = if bull {
+                let (k, c) = since.iter().enumerate().max_by_key(|(_, c)| c.hi).unwrap();
+                (k0 + k, c.hi + 1)
+            } else {
+                let (k, c) = since.iter().enumerate().min_by_key(|(_, c)| c.lo).unwrap();
+                (k0 + k, c.lo - 1)
+            };
+            if !seed { line_break = if bull { -1 } else { 1 }; }
+            bull = !bull; k0 = k; v0 = v; seed = false; sells_in_trend = 0;
+        }
+
+        // exits
+        if let Some((pd, legs, stop)) = pos.take() {
+            let stopped = stop.is_some_and(|s| if pd > 0 { cur.lo < s && !cur.up } else { cur.hi > s && cur.up });
+            let reversal = signal && d != pd;
+            if stopped {
+                let s = price_of(stop.unwrap());
+                out.push(mk(pd, legs, i, if pd > 0 { x.o[i].min(s) } else { x.o[i].max(s) }, "stop", false));
+            } else if reversal {
+                out.push(mk(pd, legs, i, fill(ext(cols[n - 3], d)), "simple reversal signal", false));
+            } else { pos = Some((pd, legs, stop)); }
+        }
+        if signal && d < 0 && id == "pnf_shakeout" { sells_in_trend += 1; }
+
+        // entries: (direction, price, weight, stop box)
+        let mut buy: Option<(i64, f64, f64, Option<i64>)> = None;
+        let flat = pos.is_none();
+        match id {
+            "pnf_davis" => if flat {
+                if let Some(lv) = davis_level(&cols, pattern, d).filter(|&lv| passed(lv)) { buy = Some((d, fill(lv), 1., None)); }
+            },
+            "pnf_trendline" => if flat && line_break != 0 {
+                buy = Some((line_break, x.o[i], 1., None));
+                let px = if line_break > 0 { price_of(line + 1) } else { price_of(line) };
+                buy = buy.map(|b| (b.0, if line_break > 0 { b.1.max(px) } else { b.1.min(px) }, 1., None));
+            },
+            "pnf_catapult" => {
+                let s = (d < 0) as usize;
+                // a setup on the other side of today's column is the throwback after that side's breakout
+                let t = 1 - s;
+                if let Some((b, _)) = setup[t] {
+                    if n - 1 > b + 2 || (signal && n - 1 != b) { setup[t] = None; }
+                    else if half && created && n - 1 == b + 1 && flat { buy = Some((-d, turn, 0.5, None)); }
+                }
+                if let Some((b, _)) = setup[s] {
+                    if n - 1 == b + 2 && signal {
+                        let w = if half && pos.as_ref().is_some_and(|q| q.0 == d) { 0.5 } else if half { 0. } else { 1. };
+                        if w > 0. { buy = Some((d, fill(ext(cols[n - 3], d)), w, None)); }
+                        setup[s] = None;
+                    }
+                }
+                if davis_level(&cols, 2, d).is_some_and(|lv| passed(lv)) { setup[s] = Some((n - 1, ext(cols[n - 3], d))); }
+            }
+            "pnf_shakeout" => if flat && created && cur.up && n >= 5 {
+                // the column before today's is the shakeout O column; the two X columns before it topped at one price
+                let (oc, a, b, prior) = (cols[n - 2], cols[n - 3], cols[n - 5], cols[n - 4]);
+                if bull && !seed && sells_in_trend == 1 && a.hi == b.hi && oc.lo < prior.lo { buy = Some((1, turn, 1., Some(oc.lo))); }
+            },
+            "pnf_broadening" => if flat && signal && d > 0 && n >= 5 && cols[n - 3].hi > cols[n - 5].hi && cols[n - 2].lo < cols[n - 4].lo {
+                buy = Some((1, fill(cols[n - 3].hi), 1., None));
+            },
+            "pnf_signal_reversed" => if flat && signal && n >= 7 {
+                let e = |k: usize| ext(cols[n - 1 - k], d);
+                let o = |k: usize| opp(cols[n - 1 - k], d);
+                if e(2) < e(4) && e(4) < e(6) && o(1) < o(3) && o(3) < o(5) { buy = Some((d, fill(e(2)), 1., None)); }
+            },
+            "pnf_low_pole" => {
+                // setup[0] = (column of the pole, its low box); retraced means the X column after it is over half way back
+                if let Some((k, lo)) = setup[0] {
+                    let pole = cols[k];
+                    if cols[n - 1].lo < lo && !cur.up { setup[0] = None; }
+                    else if n - 1 >= k + 1 && (cols[k + 1].hi - lo) * 2 > pole.hi - lo + 1 {
+                        let go = if entry == 0 { created && !cur.up && n - 1 == k + 2 } else { signal && d > 0 && n - 1 >= k + 3 };
+                        if go && flat {
+                            let px = if entry == 0 { x.o[i].min(price_of(cur.hi - 1)) } else { fill(ext(cols[n - 3], d)) };
+                            buy = Some((1, px, 1., Some(lo)));
+                            setup[0] = None;
+                        }
+                    }
+                }
+                if !cur.up && n >= 3 && cur.lo <= cols[n - 3].lo - 3 { setup[0] = Some((n - 1, cur.lo)); }
+            }
+            _ => {}
+        }
+        let Some((bd, px, w, stop)) = buy else { continue };
+        if i < from || (bd < 0 && !short) { continue; }
+        match pos.as_mut() {
+            Some(q) if q.0 == bd => q.1.push(Leg { i, px, w }),
+            _ => pos = Some((bd, vec![Leg { i, px, w }], stop)),
+        }
+    }
+    if let Some((d, legs, _)) = pos { out.push(mk(d, legs, to, x.c[to], "open", true)); }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Row;
+    // $20-$100 band, one box per dollar: each pair is one day's (high, low)
+    fn go(id: &str, days: &[(f64, f64)]) -> Vec<(i8, usize, f64, usize, bool)> {
+        let r: Vec<Row> = days.iter().enumerate().map(|(i, (h, l))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 3), open: (*h + *l) / 2.0, high: *h, low: *l, close: *h - 0.1, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        run(id, &x, 0, r.len() - 1, &Params::new()).unwrap().iter().map(|t| (t.dir as i8, t.legs[0].i, t.legs[0].px, t.exit_i, t.open)).collect()
+    }
+    #[test]
+    fn triple_top_buys_and_the_double_bottom_sells() {
+        // X to 55, O to 52, X to 55, O to 52, X to 56 (triple top breakout at 56), O to 51 (double bottom)
+        let t = go("pnf_davis", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.2), (55.5, 53.0), (54.0, 52.2), (56.5, 53.2), (55.0, 51.5)]);
+        // the last day is also a triple bottom, so the short side opens there
+        assert_eq!(t, vec![(1, 5, 56.0, 6, false), (-1, 6, 52.0, 6, true)]);
+    }
+    #[test]
+    fn broadening_top_buys_the_second_double_top() {
+        // X 55, O 52, X 56 (buy signal), O 51 (sell signal), X 57 (buy again)
+        let t = go("pnf_broadening", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.2), (56.5, 53.0), (55.0, 51.5), (57.5, 52.0)]);
+        assert_eq!(t, vec![(1, 5, 57.0, 5, true)]);
+    }
+    #[test]
+    fn signal_reversed_needs_seven_columns() {
+        // tops 60, 58, 56 and bottoms 54, 52, 50, then X past 56
+        let t = go("pnf_signal_reversed", &[(50.5, 50.2), (60.5, 50.2), (59.0, 54.2), (58.5, 55.0), (57.0, 52.2), (56.5, 53.0), (55.0, 50.2), (57.5, 51.0)]);
+        assert_eq!(t, vec![(1, 7, 57.0, 7, true)]);
+    }
+}
