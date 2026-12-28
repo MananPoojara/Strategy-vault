@@ -124,6 +124,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Spread = 30-year Treasury bond futures minus 10-year Treasury note futures (pdf p.470, Figure 13.18)",
             "X|The position is reversed when the average turns the other way (pdf p.470)",
         ], "Read from a chart; no trade results are printed. Runs on the T-bond (&ZB) with the 10-year note (&ZN) as second leg, both filled at the close. Labelled choice: one contract in each leg (the book takes the plain difference of the two prices)."),
+        StrategyDef { needs_series: &[crate::books::hljei::IWM],
+            ..d("kftsm_cap_fisher", "Large caps against small caps: Fisher Transform of the weekly ratio", "Ch 13 · Relative levels using an oscillator", "Long/Short", Live, &[
+            "E|\"When the ratio peaks above 80 the S&P would be sold and the Russell bought. The trade would be closed out when the ratio is near zero\" (pdf p.470; the Fisher Transform of the S&P / Russell weekly ratio, Figure 13.16, pdf p.469, 'Fisher spread ratio(4)')",
+            "F|x = (ratio - lowest)/(highest - lowest) - 0.5 + 0.5 x[1], held within +-0.999; Fisher = 0.5 ln((1+x)/(1-x)) + 0.5 Fisher[1] (program of Ehlers, pdf p.406-407)",
+            "X|Closed when the indicator comes back to zero (pdf p.470)",
+        ], "Period 4 weeks, read from the figure legend (the number is missing in the text). Labelled choices: (1) '80' = 0.8 on the indicator's own scale; (2) near zero = the first weekly value across zero; (3) the mirror trade below -0.8 (buy the S&P, sell small caps). Adaptation: no Russell futures are held, so SPY and IWM stand for the two indices, equal money in each, at the week's last close. No results are printed.") },
         d("kftsm_ndb", "N-day breakout (high/low with close confirmation)", "Ch 5/8 · N-day breakout", "Long/Short", Live, &[
             "E|\"BUY when high is above N-day high and close > prior close; SELL when low is below N-day low and close < prior close\" (TSMNDBsignal, CD Ch05/Ch08; Table 8.2 p.278)",
             "E|CD code: nhigh = highest(high,period)[1], nlow = lowest(low,period)[1]; \"if signal = 1 then buy at close\" (TSM N-Day Breakout / TSM N-Day Breakout 2, period(20))",
@@ -342,6 +348,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_two_ma_price" => Some(("kftsm_two_ma_price", "Price above both averages", "")),
         "kftsm_two_trend" => Some(("kftsm_two_trend", "Two trendlines turning", "")),
         "kftsm_yield_curve" => Some(("kftsm_yield_curve", "30y - 10y T-bond spread trend", "")),
+        "kftsm_cap_fisher" => Some(("kftsm_cap_fisher", "Fisher of the S&P / small-cap ratio", "")),
         "kftsm_ndb" => Some(("kftsm_ndb", "N-day breakout with close confirmation", "")),
         "kftsm_bb_ma" => Some(("kftsm_bb_ma", "Moving average with Bollinger bands", "")),
         "kftsm_ma_pct_band" => Some(("kftsm_ma_pct_band", "Moving average with percent bands", "")),
@@ -425,6 +432,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_pivot_reverse" => vec![],
         "kftsm_cot_timing" => vec![p("lb", "COT Index weeks n", 52., 2., 208., 1.), p("ctrig", "Ctrigger", 30., 0., 100., 5.), p("strig", "Strigger", 50., 0., 100., 5.), p("lag", "Commercials lag, weeks", 1., 0., 8., 1.), p("second", "Second rule: 0 = sell (Kaufman), 1 = buy (Ruggiero)", 0., 0., 1., 1.)],
         "kftsm_reversal_day_buy" | "kftsm_monday_fade" => vec![],
+        "kftsm_cap_fisher" => vec![p("n", "Fisher period (weeks)", 4., 2., 52., 1.), p("level", "Overbought / oversold level", 0.8, 0.1, 3., 0.1)],
         "kftsm_yield_curve" => vec![p("n", "Moving average of the spread (days)", 10., 2., 100., 1.)],
         "kftsm_runs_trend" => vec![p("trend", "Trend average (days)", 200., 2., 250., 1.)],
         "kftsm_drf_ad" => vec![p("alpha", "Smoothing constant (1 = raw DRF)", 0.3, 0.05, 1., 0.05), p("ob", "Overbought zone", 0.65, 0.5, 0.95, 0.05), p("os", "Oversold zone", 0.4, 0.05, 0.5, 0.05)],
@@ -1666,8 +1674,12 @@ fn first_hour(x: &Ctx, from: usize, to: usize, len: usize, off: f64) -> Vec<Trad
 // ---- end intraday EP block
 
 /// Two-leg rules (crate::spread); they return no single-instrument trades.
-pub fn is_spread(id: &str) -> bool { id == "kftsm_yield_curve" }
+pub fn is_spread(id: &str) -> bool { id == "kftsm_yield_curve" || id == "kftsm_cap_fisher" }
 pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+    if id == "kftsm_cap_fisher" {
+        let get = |k: &str, d: f64| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or(d);
+        return Some(cap_fisher(x, from, to, get("n", 4.).round().max(2.) as usize, get("level", 0.8).abs()));
+    }
     is_spread(id).then(|| yield_curve(x, from, to, p.get("n").copied().filter(|v| v.is_finite()).unwrap_or(10.).round().max(2.) as usize))
 }
 /// p.470: long 1 T-bond / short 1 10-year note while the n-day average of the difference rises, the reverse while it falls.
@@ -1702,6 +1714,43 @@ fn yield_curve(x: &Ctx, from: usize, to: usize, n: usize) -> Result<Vec<crate::o
         pos = Some((i, dir));
     }
     if let (Some((e, dir)), Some(xi)) = (pos, last) { out.push(mk(e, xi, dir, true)?); }
+    Ok(out)
+}
+
+/// p.470: short SPY / long IWM while the Fisher Transform of the weekly ratio has been above `level`, until it is back at zero; mirrored below.
+fn cap_fisher(x: &Ctx, from: usize, to: usize, n: usize, level: f64) -> Result<Vec<crate::options::Pos>, String> {
+    use crate::spread::{self, Leg};
+    if x.r.first().map_or(true, |r| r.ticker != "SPY") { return Err("not_testable: this spread runs only in the SPY context, with IWM as the small-cap leg".into()); }
+    let iwm = x.series(crate::books::hljei::IWM).ok_or("needs_data: the IWM prices are not loaded")?;
+    let spy = &x.c[..];
+    let j: Vec<usize> = spread::joint(&[spy, iwm]).into_iter().filter(|&i| i <= to).collect();
+    let week = |i: usize| (crate::books::cbpst::day_number(&x.r[i].date) + 3).div_euclid(7);
+    let weeks: Vec<usize> = (0..j.len()).filter(|&k| match j.get(k + 1) {
+        Some(&next) => week(next) != week(j[k]),
+        None => crate::books::cbpst::weekday(&x.r[j[k]].date) == 5,
+    }).map(|k| j[k]).collect();
+    let ratio: Vec<f64> = weeks.iter().map(|&i| spy[i] / iwm[i]).collect();
+    let mk = |e: usize, xi: usize, dir: f64, open: bool| {
+        let legs = [Leg { qty: -1. / spy[e], px: spy, base: spy, mult: 1. }, Leg { qty: 1. / iwm[e], px: iwm, base: iwm, mult: 1. }];
+        let side = if dir > 0. { "high: short SPY, long IWM" } else { "low: long SPY, short IWM" };
+        let end = if open { "still open at the last bar".to_string() } else { format!("closed at zero at the {} close", x.r[xi].date) };
+        spread::position(&legs, dir, e, xi, format!("Fisher of the weekly ratio {side} at the {} close; {end}", x.r[e].date), open)
+    };
+    let (mut out, mut pos, mut v, mut fish) = (Vec::new(), None::<(usize, f64)>, 0.0f64, 0.0f64);
+    for k in n - 1..weeks.len() {
+        let w = &ratio[k + 1 - n..=k];
+        let (lo, hi) = w.iter().fold((f64::MAX, f64::MIN), |(a, b), &r| (a.min(r), b.max(r)));
+        if hi > lo { v = ((ratio[k] - lo) / (hi - lo) - 0.5 + 0.5 * v).clamp(-0.999, 0.999); }
+        fish = 0.5 * ((1. + v) / (1. - v)).ln() + 0.5 * fish;
+        let i = weeks[k];
+        if i < from { continue; }
+        if let Some((e, d)) = pos {
+            if d * fish <= 0. { out.extend(mk(e, i, d, false)); pos = None; }
+        }
+        // a few weeks of warm-up before the recursion is trusted
+        if pos.is_none() && k >= n + 8 && fish.abs() > level && i < to { pos = Some((i, fish.signum())); }
+    }
+    if let (Some((e, d)), Some(&last)) = (pos, j.last()) { out.extend(mk(e, last, d, true)); }
     Ok(out)
 }
 
@@ -2088,6 +2137,19 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn cap_fisher_sells_the_large_caps_when_the_ratio_peaks() {
+        // one row a week (Fridays from 5 Jan 2001); ratio flat, then a run up, then down
+        let c: Vec<f64> = (0..30).map(|i| if i < 14 { 100. + (i % 2) as f64 } else if i < 19 { 101. + 3. * (i - 13) as f64 } else { 116. - 3. * (i - 18) as f64 }).collect();
+        let r: Vec<crate::Row> = c.iter().enumerate().map(|(i, &v)| {
+            let (m, d) = [(1, 5), (1, 12), (1, 19), (1, 26), (2, 2), (2, 9), (2, 16), (2, 23), (3, 2), (3, 9), (3, 16), (3, 23), (3, 30), (4, 6), (4, 13), (4, 20), (4, 27), (5, 4), (5, 11), (5, 18), (5, 25), (6, 1), (6, 8), (6, 15), (6, 22), (6, 29), (7, 6), (7, 13), (7, 20), (7, 27)][i];
+            crate::Row { ticker: "SPY".into(), date: format!("2001-{m:02}-{d:02}"), open: v, high: v, low: v, close: v, volume: None }
+        }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert(crate::books::hljei::IWM.into(), vec![50.; 30]);
+        let pos = positions("kftsm_cap_fisher", &x, 0, 29, &Params::new()).unwrap().unwrap();
+        assert!(pos.iter().any(|p| p.dir > 0. && p.entry_i >= 14 && p.entry_i < 19 && !p.open));
     }
     #[test]
     fn yield_curve_reverses_when_the_spread_average_turns() {
