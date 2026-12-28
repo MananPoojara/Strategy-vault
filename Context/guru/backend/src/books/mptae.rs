@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -58,6 +58,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("mptae_smooth_mom", "Smoothed momentum: trade its turns", "Ch.8 · Smoothed momentum (p.289)",
           &["F|Momentum smoothed by a moving average of 20 to 30 days (p.289)", "E|Buy when the smoothed line turns up", "X|Sell when it turns down"],
           "[R4 #1058, 3 choices] oscillator = 10-session ROC (p.roc), simple 25-session average (p.ma, printed 20-30). Daily closes; long or cash (p.short = 1 reverses)."),
+        StrategyDef { needs_series: &["DJ_INDUSTRIAL", "DJ_TRANSPORT"], ..d("mptae_dow_line", "Dow line: both averages close out of a narrow range", "Ch.3 · Dow Theory, lines (p.45)",
+          &["F|A line is \"two to three weeks or longer, during which period, the price variation of both averages moves within a range of approximately 5 percent (of their mean average)\" (Rhea, p.45)",
+            "E|\"An advance above the limits of the 'line' indicates accumulation and predicts higher prices\" (p.45): buy when both averages close above their lines",
+            "X|[Our choice] sell when both averages close below their lines (\"and vice versa\", p.45)"],
+          "[R4 #1058, 4 choices] closes, not highs and lows; line = the previous 15 sessions (p.n, three weeks), highest minus lowest close within 5 % (p.pct) of their mean; both averages must break on the same day; out on the opposite break. The Dow Jones Industrial and Transportation closes (held to 2020-09-04) give the signal; the instrument run is traded at the signal close. Long only by default (p.short = 1 reverses).") },
         StrategyDef { dir: "Short", needs_volume: true, ..d("mptae_vol_break", "Downside breakout on heavy volume", "Ch.4 · Volume (p.121)",
           &["E|A break below support on heavy volume confirms the sell signal (p.121): short at the close that crosses below the moving average on heavy volume", "X|[Our choice] cover when the close is back above the average"],
           "[R4 #1058, 4 choices] support = the 50-session simple average (p.ma, one of the printed levels); heavy = volume at least 1.5 times (p.mult) the average of the previous 50 sessions; cover on a close back above the average. Short only.") },
@@ -93,6 +98,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_roc_ma" => ("mptae_mom", "Pring TA Explained momentum", "ROC crossing its average"),
         "mptae_smooth_mom" => ("mptae_mom", "Pring TA Explained momentum", "Smoothed momentum turns"),
         "mptae_vol_break" => ("mptae_vol", "Pring TA Explained volume", "Heavy-volume breakdown"),
+        "mptae_dow_line" => ("mptae_px", "Pring TA Explained price patterns", "Dow line breakout"),
         "mptae_vol_record" => ("mptae_vol", "Pring TA Explained volume", "Record volume off a low"),
         "mptae_coppock" => ("mptae_mom", "Pring TA Explained momentum", "Coppock buy, standard exits"),
         _ if id.starts_with("mptae_") => ("mptae_nt", "Pring TA Explained (not testable)", "-"),
@@ -115,6 +121,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_smooth_mom" => vec![p("roc", "ROC, sessions", 10., 2., 60., 1.), p("ma", "Smoothing average, sessions (printed 20-30)", 25., 5., 60., 1.), short],
         "mptae_vol_break" => vec![p("ma", "Support average, sessions", 50., 10., 200., 5.), p("mult", "Heavy volume, times the 50-session average", 1.5, 1., 4., 0.1)],
         "mptae_vol_record" => vec![p("look", "Record and major-low window, sessions", 250., 60., 1000., 10.), p("near", "Sessions since the low", 20., 1., 60., 1.)],
+        "mptae_dow_line" => vec![p("n", "Line length, sessions (printed 2-3 weeks or longer)", 15., 10., 60., 1.), p("pct", "Line range, % of the mean close", 5., 2., 10., 0.5), short],
         "mptae_coppock" => vec![p("exit", "Exit: 0 = after hold bars, 1 = 2 x ATR(5) trail, 2 = first up close [0-2 not from the book]; 3 = Middleton: hold N months (S&C V.12:11, 1994)", 0., 0., 3., 1.),
                                 p("hold", "[Not from the book] bars held (3 / 5 / 10)", 10., 3., 10., 1.),
                                 p("months", "Exit 3: months held (Middleton 'about two years' = 24; he also measured 6 / 12 / 18)", 24., 1., 36., 1.),
@@ -220,6 +227,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let st: Vec<Option<i8>> = (0..n).map(|i| if i == 0 { Some(-1) } else if id == "mptae_roc_ma" { sign(r[i], m[i]) } else { sign(m[i], m[i - 1]) }).collect();
             states(x, from, to, &st, long_only, if id == "mptae_roc_ma" { ["ROC above its average", "ROC below its average"] } else { ["smoothed momentum turned up", "smoothed momentum turned down"] })
         }
+        "mptae_dow_line" => {
+            let (a, b) = (x.series("DJ_INDUSTRIAL")?, x.series("DJ_TRANSPORT")?);
+            if a.len() != n || b.len() != n { return None; }
+            states(x, from, to, &dow_line(a, b, u("n"), g("pct") / 100.), long_only, ["both averages closed above their lines", "both averages closed below their lines"])
+        }
         "mptae_vol_break" => vol_break(x, from, to, u("ma"), g("mult")),
         "mptae_vol_record" => vol_record(x, from, to, u("look"), u("near")),
         "mptae_coppock" => coppock(x, from, to, &mo, g("exit").round() as i64, u("hold"), u("months"), g("avg") >= 0.5),
@@ -242,6 +254,24 @@ fn peak_trough(c: &[f64], pct: f64) -> Vec<Option<i8>> {
         let (np, nl) = (peaks.len(), lows.len());
         if nl >= 2 && np >= 1 && lows[nl - 1] > lows[nl - 2] && c[i] > peaks[np - 1] { st[i] = Some(1) }
         else if np >= 2 && nl >= 1 && peaks[np - 1] < peaks[np - 2] && c[i] < lows[nl - 1] { st[i] = Some(-1) }
+    }
+    st
+}
+
+/// p.45: +1 = both averages close above a line (the previous `len` closes within `pct` of their mean), -1 = both below.
+fn dow_line(a: &[f64], b: &[f64], len: usize, pct: f64) -> Vec<Option<i8>> {
+    let side = |c: &[f64], i: usize| -> i8 {
+        let w = &c[i - len..i];
+        if !c[i].is_finite() || !w.iter().all(|v| v.is_finite()) { return 0; }
+        let (hi, lo) = w.iter().fold((f64::MIN, f64::MAX), |(h, l), &v| (h.max(v), l.min(v)));
+        if hi - lo > pct * w.iter().sum::<f64>() / len as f64 { 0 } else if c[i] > hi { 1 } else if c[i] < lo { -1 } else { 0 }
+    };
+    let mut st = vec![None; a.len()];
+    if a.is_empty() { return st; }
+    st[0] = Some(-1); // flat until the first buy
+    for i in len..a.len() {
+        let s = side(a, i);
+        if s != 0 && s == side(b, i) { st[i] = Some(s); }
     }
     st
 }
