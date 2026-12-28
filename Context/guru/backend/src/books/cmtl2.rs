@@ -142,7 +142,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     all.extend(NO_DATA.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "CMT · Level II", session: 0, dir: "Long/Short", status: Status::NeedsData(m.2), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: m.3, notes: "", claim: None }));
     all
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("cmtl2_roc_woodshedder", "Woodshedder ROC method", "short ROC against long ROC")).or_else(|| MORE.iter().find(|m| m.0 == id).map(|m| (m.0, m.1, ""))) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("cmtl2_roc_woodshedder", "Woodshedder ROC method", "short ROC against long ROC")).or_else(|| MORE.iter().find(|m| m.0 == id).map(|m| (m.0, m.1, "")))
+    .or_else(|| NO_DATA.iter().find(|m| m.0 == id).map(|m| (m.0, m.1, ""))) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if MORE.iter().any(|m| m.0 == id) { return Some(vec![]); }
     if id != ID { return None; }

@@ -3331,6 +3331,13 @@ mod tests {
                 other_path += 1;
                 continue;
             }
+            if d.id == "cmtl2_breadth_thrust" {
+                // R4 #1005: NYSE advances / declines are not in the test price file: no run, never a fill.
+                assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
+                assert_ne!(readiness::check(&ctx,d,20,rows.len()-1,&Params::new()).unwrap().status,"ready","{}",d.id);
+                other_path += 1;
+                continue;
+            }
             if d.id == "apta_nhnl" {
                 // This source-specific NYSE breadth method is admitted only on SPX,
                 // not on this Nifty context without count inputs. Its SPX ledger
