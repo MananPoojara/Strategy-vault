@@ -21,7 +21,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: NOTE, claim: None },
         osc("gtlypt_rsi12_ma45", "RSI(12) crossing its 45-day average (Cardwell)", false, &[
             "E|\"plot a 45-day moving average of the RSI, buying when the RSI goes above the moving average and selling when it goes below\" (printed p.68)",
-            "F|12-day RSI, after Andrew Cardwell (p.68)"],
+            "F|12-day RSI, after Andrew Cardwell (p.68)",
+            "X|\"selling when it goes below\": the sell closes the long and opens a short; no stop (printed p.68)"],
             "No printed result. The book warns that the method \"tends to generate a lot of whipsaws during consolidation phases\" (p.68). Declared readings: (1) simple moving average; (2) Wilder's RSI smoothing; (3) 'selling' closes the long and goes short, so the card is always in the market after the first cross; the order is filled at the next open."),
         osc("gtlypt_obv_ma39", "On-balance volume against its 39-day average", true, &[
             "E|\"Buys are initiated when the OBV is above the moving average.\" (printed p.70)",
