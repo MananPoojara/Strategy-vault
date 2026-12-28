@@ -472,7 +472,7 @@ pub fn reviewed_cash_rule(def:&StrategyDef)->bool {
     if options_p2(def) {return true;} // options phase 2
     if cbp_us(def) {return true;} // connors-final block: CBP on US data with the literal $20
     ((def.book=="hbqts" && member(def.id,&["hbqts_ma5_25","hbqts_ma1_36","hbqts_limit_entry","hbqts_fixed_interval","hbqts_profit_target","hbqts_entry_id1","hbqts_bb_breakout","hbqts_cgo","hbqts_stoch_rsi","hbqts_dpo","hbqts_dom","hbqts_macd_daily","hbqts_cmo"])) ||
-    (def.book=="kftsm" && member(def.id,&["kftsm_early_patterns","kftsm_pf" /* lane K75, R4 #277 (1) */,"kftsm_ma","kftsm_exp","kftsm_lrs","kftsm_lr_forecast","kftsm_weekday","kftsm_key_reversal" /* 1987 ed., R4 #1045 */,"kftsm_lr_r2" /* Ch 6, R4 #1001 */,"kftsm_ndb","kftsm_bb_ma","kftsm_momentum_fade","kftsm_two_ma_counter" /* R4 #1060 */,"kftsm_ma_pct_band","kftsm_ma_tr_band","kftsm_triple_smooth","kftsm_vol_breakout","kftsm_keltner","kftsm_hh_ma","kftsm_hh_cross","kftsm_hh_channel","kftsm_mod_3ma","kftsm_4_9_18","kftsm_month_end","kftsm_hirsch"]))) || reviewed_adaptive_rule(def)
+    (def.book=="kftsm" && member(def.id,&["kftsm_cot_jiler","kftsm_early_patterns","kftsm_pf" /* lane K75, R4 #277 (1) */,"kftsm_ma","kftsm_exp","kftsm_lrs","kftsm_lr_forecast","kftsm_weekday","kftsm_key_reversal" /* 1987 ed., R4 #1045 */,"kftsm_lr_r2" /* Ch 6, R4 #1001 */,"kftsm_ndb","kftsm_bb_ma","kftsm_momentum_fade","kftsm_two_ma_counter" /* R4 #1060 */,"kftsm_ma_pct_band","kftsm_ma_tr_band","kftsm_triple_smooth","kftsm_vol_breakout","kftsm_keltner","kftsm_hh_ma","kftsm_hh_cross","kftsm_hh_channel","kftsm_mod_3ma","kftsm_4_9_18","kftsm_month_end","kftsm_hirsch"]))) || reviewed_adaptive_rule(def)
         || (def.book=="spmt" && crate::books::spmt::reviewed_daily(def.id))
         || (def.book=="vixr" && crate::books::vixr::reviewed_daily(def.id))
         || (def.book=="ptjmt" && crate::books::ptjmt::reviewed_daily(def.id))
@@ -1184,6 +1184,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if let Some(p)=pring_policy(def) {return p;} // Pring block
     if crate::books::rotation::is_rotation(def.id) {let mut p=etf(crate::books::rotation::futures_universe(def.id).map_or(ROTATION_BASIS,|u|u.1));p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
     if crate::books::rotation::is_basket(def.id) {let basis=if def.id=="atm10_weak_rotation" {crate::books::rotation::KNAPP_BASIS} else {BASKET_BASIS};let mut p=requirement("index_or_etf",&["index","etf"],basis);p.market_adaptation=true;return p;} // lane K56 EP5 block
+    if def.id=="kftsm_cot_jiler" {let mut p=requirement("etf",&["etf"],"Kaufman pp.351-353: a futures report rule; run on SPY with the S&P 500 futures positions as a declared adaptation.");p.market_adaptation=true;return p;}
     if def.id=="bscot_cot_ma" {let mut p=requirement("etf",&["etf"],"Briese, The Commitments of Traders Bible, Ch.9: the rule was tested on S&P 500 futures; run on SPY at its own open as a declared adaptation (R4 #799).");p.market_adaptation=true;return p;}
     if def.id==crate::books::ecqt::PAIR {return requirement("etf",&["etf"],ECQT_PAIR_BASIS);} // lane P1: Chan's GLD/GDX pair on the GLD context
     if def.id==crate::books::hljei::ID {let mut p=requirement("etf",&["etf"],"Haugen & Lakonishok, The Incredible January Effect ch.5 (pdf pp.117-121): the Clark-Ziemba spread, long a small-cap leg and short the S&P 500, 15 December to 15 January; Value Line futures are not held, so the SPY context with IWM as the small-cap leg (declared adaptation, R4 #340), UNVERIFIED");p.market_adaptation=true;return p;} // lane K4 (hljei)
@@ -1723,6 +1724,7 @@ pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue
 }
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
+    if def.id=="kftsm_cot_jiler" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("This card reads the S&P 500 futures positions report and runs on SPY only; {ticker} is not offered.")});}
     if def.id=="bscot_cot_ma" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("Briese tests the large-speculator COT crossover on S&P 500 futures; this card runs on SPY only (R4 #799); {ticker} is not offered.")});}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}

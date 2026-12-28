@@ -224,6 +224,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"and sold on the last day of April, holding the position for six months.\" (p.375)",
         ], "Fills on the close of the first/last trading day [time of day not given]."),
         // ------------------------------------------------ Needs data
+        StrategyDef { needs_series: JILER_SERIES, ..d("kftsm_cot_jiler", "COT positions against their seasonal normal", "Ch 16 · Commitment of Traders", "Long/Short", Live, &[
+            "F|Each report: net position of large hedgers, large speculators and small traders as % of open interest, against the average of the same calendar month over the previous six years",
+            "E|Buy when hedgers are more net long than normal by the level, large speculators are net long and small traders more net short than normal by the level; sell the mirror",
+            "X|Reverse on the opposite reading; a reading with either deviation above 40 points is distrusted",
+        ], "Kaufman pp.351-353 (W. L. Jiler): \"large hedgers heavily net long more than normal, large speculators clearly net long, small traders heavily net short more than seasonal\"; \"disregard deviations of less than 5%\", be wary of more than 40%; six-year average as in Figure 16-5. [Four open choices: (1) \"heavily\" = the level, default the printed floor of 5; (2) exit, not printed: reverse on the opposite reading; (3) delay: the report is used from its release date and filled at that close; (4) deviation measured in points of % of open interest, the month taken from the release date.] CFTC legacy futures-only data with small-trader positions is held for S&P 500 (138741), T-bonds (020601) and coffee (083731) only; this card is offered on SPY.") },
         d("kftsm_early_patterns", "Fade the open, then join it", "Ch 13 · Time of day", "Long/Short", Live, &[
             "F|The opening direction is the gap: the open against the previous close",
             "E|5 minutes after the open trade against that direction; after 20 minutes (or 30) reverse and trade with it",
@@ -416,9 +421,48 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_month_end" => vec![p("day", "Entry: 0 last trading day, 1 second-to-last", 0., 0., 1., 1.), p("exit_day", "Exit on trading day N of the new month", 4., 1., 10., 1.)],
         "kftsm_hirsch" => vec![p("in_month", "Entry month", 11., 1., 12., 1.), p("out_month", "Exit month", 4., 1., 12., 1.)],
         "kftsm_early_patterns" => vec![p("wait", "Minutes after the open for the second entry (printed: 20 or 30)", 20., 10., 60., 5.)],
+        "kftsm_cot_jiler" => vec![p("level", "Smallest deviation from normal (points of open interest; printed floor 5)", 5., 1., 40., 1.)],
         "kftsm_first_hour" => vec![p("length", "Days in the average daily range (code input 10)", 10., 2., 50., 1.), p("off", "Stop offset beyond the first-hour high/low (S&P points; '20 point' = 0.20)", 0.2, 0., 5., 0.05)], // intraday EP block (K42)
         _ => return None,
     })
+}
+
+const JILER_SERIES: &[&str] = &["COT_138741.CommLong", "COT_138741.CommShort", "COT_138741.NonCommLong", "COT_138741.NonCommShort", "COT_138741.NonReptLong", "COT_138741.NonReptShort", "COT_138741.OpenInterest"];
+
+/// pp.351-353: +1 / -1 state from the last report's deviation from the six-year same-month normal.
+fn jiler(x: &Ctx, to: usize, level: f64) -> Vec<i8> {
+    let code = match crate::futures::ctx_market(x).map(|m| m.sym) {
+        Some("&ZB") => "020601",
+        Some("&KC") => "083731",
+        _ => "138741",
+    };
+    let mut out = vec![0i8; x.r.len()];
+    let col = |f: &str| x.series(&format!("COT_{code}.{f}"));
+    let (Some(cl), Some(cs), Some(sl), Some(ss), Some(nl), Some(ns), Some(oi)) = (col("CommLong"), col("CommShort"), col("NonCommLong"), col("NonCommShort"), col("NonReptLong"), col("NonReptShort"), col("OpenInterest")) else { return out };
+    let mut hist: Vec<(i32, u32, [f64; 3])> = Vec::new(); // (year, month, net % of hedgers, large specs, small)
+    let (mut last, mut state) = (None, 0i8);
+    for i in 0..=to {
+        let row = [cl[i], cs[i], sl[i], ss[i], nl[i], ns[i], oi[i]];
+        if row.iter().all(|v| v.is_finite()) && oi[i] > 0. && last != Some(row) {
+            last = Some(row);
+            let date = &x.r[i].date;
+            let (y, m): (i32, u32) = (date[0..4].parse().unwrap_or(0), date[5..7].parse().unwrap_or(0));
+            let net = [0, 2, 4].map(|k| 100. * (row[k] - row[k + 1]) / oi[i]);
+            let past: Vec<&[f64; 3]> = hist.iter().filter(|h| h.1 == m && h.0 < y && h.0 >= y - 6).map(|h| &h.2).collect();
+            let full = hist.first().is_some_and(|h| h.0 <= y - 6);
+            if full && !past.is_empty() {
+                let dev = |k: usize| net[k] - past.iter().map(|v| v[k]).sum::<f64>() / past.len() as f64;
+                let (h, small) = (dev(0), dev(2));
+                if h.abs() <= 40. && small.abs() <= 40. {
+                    if h >= level && net[1] > 0. && small <= -level { state = 1; }
+                    else if h <= -level && net[1] < 0. && small >= level { state = -1; }
+                }
+            }
+            hist.push((y, m, net));
+        }
+        out[i] = state;
+    }
+    out
 }
 
 // ---------------------------------------------------------------- order book (one position, full equity)
@@ -719,6 +763,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let n = x.r.len();
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     Some(match id {
+        "kftsm_cot_jiler" => run_signal(x, from, to, &jiler(x, to, g("level")), "opposite COT reading"),
         "kftsm_ma" => {
             let pn = u("period").max(1);
             let ma = sma(c, pn);
