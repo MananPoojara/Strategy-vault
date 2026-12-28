@@ -1,0 +1,13 @@
+{
+ "dmutil_ud": {
+  "source": "Stocks & Commodities V13, Meyers, \"The Utility Average Stock Market Indicator\", printed p.322 (UD%) (long and short)",
+  "long": [
+   "E|\"If the utility average rises u % from the weekly lowest low closing price that was recorded while we were short, then we would buy the S&P 500 average on its weekly close.\"",
+   "X|\"If the utility average falls d % from the weekly highest high closing price that was recorded while we were long, then we would short the S&P 500.\""
+  ],
+  "short": [
+   "E|\"If the utility average falls d % from the weekly highest high closing price that was recorded while we were long, then we would short the S&P 500.\"",
+   "X|\"If the utility average rises u % from the weekly lowest low closing price that was recorded while we were short, then we would buy the S&P 500 average on its weekly close.\""
+  ]
+ }
+}

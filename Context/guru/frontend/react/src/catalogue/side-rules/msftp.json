@@ -1,0 +1,25 @@
+{
+ "msftp_plan2_idrb_bollinger": {
+  "source": "McRae, Sure Fire Trading Plans, Trading Plan #2 Inside Day Reversals, p.100-101 (inside day and IDRB), p.103 (time frames) and p.108 (trading rules)",
+  "long": [
+   "F|An inside day is simply a bar that has a lower high and higher low than the previous day",
+   "F|The IDRB must have a lower high and a lower low than the ID bar for a bullish setup.",
+   "F|The trick is to identify the IDRB on a higher time frame and trade it on a lower time frame.",
+   "F|For long trades there must be a bullish IDRB on a higher time frame",
+   "E|On the shorter time frame enter long on the first close above the upper Bollinger band",
+   "X|Place your stop loss below the nearest support level after entry for long trades",
+   "X|The middle band can be used for the initial stop loss if it makes more sense.",
+   "X|If the move is thrusting and you are already in profit close the positions on the first close inside the Bollinger bands. If the market is drifting then the middle band can be used as the stop level."
+  ],
+  "short": [
+   "F|An inside day is simply a bar that has a lower high and higher low than the previous day",
+   "F|The IDRB must have a higher low and a higher high than the ID bar for a bearish setup.",
+   "F|The trick is to identify the IDRB on a higher time frame and trade it on a lower time frame.",
+   "F|for short trades there must be bearish IDRB on a higher time frame",
+   "E|for short trades enter on the first close below the lower Bollinger band.",
+   "X|and the nearest resistance level after entry for short trades.",
+   "X|The middle band can be used for the initial stop loss if it makes more sense.",
+   "X|If the move is thrusting and you are already in profit close the positions on the first close inside the Bollinger bands. If the market is drifting then the middle band can be used as the stop level."
+  ]
+ }
+}

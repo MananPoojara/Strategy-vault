@@ -1,0 +1,17 @@
+{
+ "utts_ma_cross": {
+  "source": "Paul Leo and Peter Temple, The Ultimate Technical Trading Software, Appendix 1 (Using walk-forward testing), PDF p.110 (printed pp.212-213)",
+  "long": [
+   "F|\"Short average length 10 Long average length 16 Trailing stop look-back 25\"",
+   "E|\"A buy signal is generated when the fast-moving average crosses above a slow-moving average\"",
+   "X|\"Exit can either be on the moving averages crossing again,\"",
+   "X|\"or we'll run a simple trailing stop where we exit a long position at the lowest low for the past \"x\" periods,\""
+  ],
+  "short": [
+   "F|\"Short average length 10 Long average length 16 Trailing stop look-back 25\"",
+   "E|\"A buy signal is generated when the fast-moving average crosses above a slow-moving average and vice versa.\" The book does not print the short rule in full.",
+   "X|\"Exit can either be on the moving averages crossing again,\"",
+   "X|\"or exit a short position at the highest high for the past \"x\" periods.\""
+  ]
+ }
+}

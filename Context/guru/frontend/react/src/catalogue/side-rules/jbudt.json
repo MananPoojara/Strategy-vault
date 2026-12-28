@@ -1,0 +1,141 @@
+{
+ "jbudt_gap_fpo": {
+  "source": "Bernstein, The Ultimate Day Trader, ch.5 Gap Day Trading, PDF p.69-71 (long and short, same pages); stop sentence PDF p.77",
+  "long": [
+   "F|\"Buy Set-Up: A gap buy setup occurs when the opening price today is lower than the low price yesterday.\"",
+   "E|\"A gap buy Trigger occurs when the price, after an opening drop, rises above the low of the previous day; that triggers a buy for the stock.\"",
+   "X|\"Another method for exit is to hold the trade overnight and to exit on the first profitable opening (FPO). An FPO is simply an opening that is profitable based on your entry price.\"",
+   "X|\"Stops should be based on market behavior such as indicators, volatility, price ranges, and so on.\""
+  ],
+  "short": [
+   "F|\"Sell Set-Up: A gap sell setup occurs when the opening price today is higher than the high price yesterday.\"",
+   "E|\"you can set a gap sell Trigger when the market price opens above the high of the previous day and then falls below the high of the previous day. When this occurs, it initiates a short position.\"",
+   "X|\"Another method for exit is to hold the trade overnight and to exit on the first profitable opening (FPO). An FPO is simply an opening that is profitable based on your entry price.\"",
+   "X|\"Stops should be based on market behavior such as indicators, volatility, price ranges, and so on.\""
+  ]
+ },
+ "jbudt_gap_split": {
+  "source": "Bernstein, The Ultimate Day Trader, ch.5 Gap Day Trading, PDF p.69-71 (long and short, same pages)",
+  "long": [
+   "F|\"Buy Set-Up: A gap buy setup occurs when the opening price today is lower than the low price yesterday.\"",
+   "E|\"A gap buy Trigger occurs when the price, after an opening drop, rises above the low of the previous day; that triggers a buy for the stock.\"",
+   "X|\"you would exit all shares if the trade is not profitable at the end of the day (EOD). On the other hand, if the trade is profitable you could exit half the position at the end of the day and keep the remainder of the position for an FPO exit.\"",
+   "X|\"An FPO is simply an opening that is profitable based on your entry price.\""
+  ],
+  "short": [
+   "F|\"Sell Set-Up: A gap sell setup occurs when the opening price today is higher than the high price yesterday.\"",
+   "E|\"you can set a gap sell Trigger when the market price opens above the high of the previous day and then falls below the high of the previous day. When this occurs, it initiates a short position.\"",
+   "X|\"you would exit all shares if the trade is not profitable at the end of the day (EOD). On the other hand, if the trade is profitable you could exit half the position at the end of the day and keep the remainder of the position for an FPO exit.\"",
+   "X|\"An FPO is simply an opening that is profitable based on your entry price.\""
+  ]
+ },
+ "jbudt_mac_ad57": {
+  "source": "Bernstein, The Ultimate Day Trader, ch.6 Trading with the Moving Average Channel, PDF p.87-89 (long and short, same pages)",
+  "long": [
+   "F|\"The MAC uses two moving averages, one of the high for each price bar and one of the low. The input values of the moving averages are ten and eight periods respectively. The moving average (MA) is a simple, linear, not an exponential average weighting more recent periods more heavily.\"",
+   "F|\"Some readers may be familiar with my MAC application on daily charts. In such cases I prefer to use a 57 period simple moving average of the MOM or Williams Accumulation/ Distribution (AD) with its 57 period moving average.\"",
+   "F|\"When the channel boundary is exceeded and the confirmation signal is giving or has already given the same signal, the trade is triggered.\"",
+   "E|\"Two complete consecutive price bars above the MA high line is considered a buy pattern. The confirmation signal at the bottom is a trigger.\"",
+   "E|\"The consecutive complete price bars above the MA high constitutes a new bull trend when confirmed with MOM/MA in bullish mode.\"",
+   "X|\"The resulting trade can be closed out at support or resistance (i.e., the opposite signal) or it may be carried with a trailing stop to the end of the session.\""
+  ],
+  "short": [
+   "F|\"The MAC uses two moving averages, one of the high for each price bar and one of the low. The input values of the moving averages are ten and eight periods respectively. The moving average (MA) is a simple, linear, not an exponential average weighting more recent periods more heavily.\"",
+   "F|\"Some readers may be familiar with my MAC application on daily charts. In such cases I prefer to use a 57 period simple moving average of the MOM or Williams Accumulation/ Distribution (AD) with its 57 period moving average.\"",
+   "F|\"When the channel boundary is exceeded and the confirmation signal is giving or has already given the same signal, the trade is triggered.\"",
+   "E|\"Two complete consecutive price bars below the 8 period MA of the low constitutes a sell pattern which, when confirmed by MOM/MA below its MA confirms a sell trigger.\"",
+   "X|\"The resulting trade can be closed out at support or resistance (i.e., the opposite signal) or it may be carried with a trailing stop to the end of the session.\""
+  ]
+ },
+ "jbudt_mac_mom30": {
+  "source": "Bernstein, The Ultimate Day Trader, ch.6 Trading with the Moving Average Channel, PDF p.87-89 (long and short, same pages)",
+  "long": [
+   "F|\"The MAC uses two moving averages, one of the high for each price bar and one of the low. The input values of the moving averages are ten and eight periods respectively. The moving average (MA) is a simple, linear, not an exponential average weighting more recent periods more heavily.\"",
+   "F|\"The trend is confirmed with the use of the 28 period Momentum indicator and its 28 period simple moving average.\"",
+   "F|\"When the channel boundary is exceeded and the confirmation signal is giving or has already given the same signal, the trade is triggered.\"",
+   "E|\"Two complete consecutive price bars above the MA high line is considered a buy pattern. The confirmation signal at the bottom is a trigger.\"",
+   "E|\"The consecutive complete price bars above the MA high constitutes a new bull trend when confirmed with MOM/MA in bullish mode.\"",
+   "X|\"Exit at the end of the day and/ or on a profit target.\"",
+   "X|\"The resulting trade can be closed out at support or resistance (i.e., the opposite signal) or it may be carried with a trailing stop to the end of the session.\""
+  ],
+  "short": [
+   "F|\"The MAC uses two moving averages, one of the high for each price bar and one of the low. The input values of the moving averages are ten and eight periods respectively. The moving average (MA) is a simple, linear, not an exponential average weighting more recent periods more heavily.\"",
+   "F|\"The trend is confirmed with the use of the 28 period Momentum indicator and its 28 period simple moving average.\"",
+   "F|\"When the Momentum indicator crosses its moving average, it gives a sell signal.\"",
+   "F|\"When the channel boundary is exceeded and the confirmation signal is giving or has already given the same signal, the trade is triggered.\"",
+   "E|\"Two complete consecutive price bars below the 8 period MA of the low constitutes a sell pattern which, when confirmed by MOM/MA below its MA confirms a sell trigger.\"",
+   "X|\"Exit at the end of the day and/ or on a profit target.\"",
+   "X|\"The resulting trade can be closed out at support or resistance (i.e., the opposite signal) or it may be carried with a trailing stop to the end of the session.\""
+  ]
+ },
+ "jbudt_pop": {
+  "source": "Bernstein, The Ultimate Day Trader, ch.12 The POP Day Trading Method, PDF p.150 (long, rules) and p.151 (short, exits)",
+  "long": [
+   "F|\"Use a 9-period slow stochastic %K only with 3-bar smoothing.\"",
+   "F|\"Use upper and lower boundaries of 30 percent and 70 percent.\"",
+   "E|\"When %K crosses above 70 percent on the close of any bar, then buy on close of that bar.\"",
+   "X|\"Exit long when %K crosses back below 70 percent.\"",
+   "X|\"Exit trades by the end of the day or on trailing stops or price spikes caused by news or overreactions due to other factors.\""
+  ],
+  "short": [
+   "F|\"Use a 9-period slow stochastic %K only with 3-bar smoothing.\"",
+   "F|\"Use upper and lower boundaries of 30 percent and 70 percent.\"",
+   "E|\"When %K crosses below 30 percent on the close of any bar then sell short on the close of that bar.\"",
+   "X|\"Exit short when %K crosses back above 30 percent.\"",
+   "X|\"Exit trades by the end of the day or on trailing stops or price spikes caused by news or overreactions due to other factors.\""
+  ]
+ },
+ "jbudt_tb16": {
+  "source": "Bernstein, The Ultimate Day Trader, ch.13 The Trend Breakout Method, PDF p.159 and p.162 (long and short, same pages)",
+  "long": [
+   "F|\"Note the higher high and the lowest low of the last sixteen price bars.\"",
+   "E|\"Buy if price makes a new 16-period high.\"",
+   "E|\"Place a buy stop one tick above the highest high.\"",
+   "X|\"Trail a stop loss or reverse your position on an opposite signal.\""
+  ],
+  "short": [
+   "F|\"Note the higher high and the lowest low of the last sixteen price bars.\"",
+   "E|\"Sell if price makes a new 16-period low.\"",
+   "E|\"Please a sell stop below the lowest low of the last sixteen price bars.\"",
+   "X|\"Trail a stop loss or reverse your position on an opposite signal.\""
+  ]
+ },
+ "jbudt_tb16_mom": {
+  "source": "Bernstein, The Ultimate Day Trader, ch.13 The Trend Breakout Method, PDF p.159, p.162-164 (long and short, same pages)",
+  "long": [
+   "F|\"The trend filter I suggest is a 14-period moving average of the 14-period momentum.\"",
+   "F|\"When the 14-period momentum crosses above its 14-period moving average the trend is up and we can buy on new buy triggers.\"",
+   "F|\"Note the higher high and the lowest low of the last sixteen price bars.\"",
+   "E|\"Buy if price makes a new 16-period high.\"",
+   "E|\"Place a buy stop one tick above the highest high.\"",
+   "X|\"Reverse your position on a new signal or if the relationship between momentum and its moving average changes.\""
+  ],
+  "short": [
+   "F|\"The trend filter I suggest is a 14-period moving average of the 14-period momentum.\"",
+   "F|\"When the 14-period momentum crosses below its 14-period moving average the trend is down and we can only take the sell signals.\"",
+   "F|\"When momentum is below its moving average, a down trend is in effect.\"",
+   "F|\"Note the higher high and the lowest low of the last sixteen price bars.\"",
+   "E|\"Sell if price makes a new 16-period low.\"",
+   "E|\"A sell stop is placed to go short in the event that prices make a new 16-bar low.\"",
+   "E|\"Please a sell stop below the lowest low of the last sixteen price bars.\"",
+   "X|\"Reverse your position on a new signal or if the relationship between momentum and its moving average changes.\""
+  ]
+ },
+ "jbudt_volspike": {
+  "source": "Bernstein, The Ultimate Day Trader, ch.8 Volume Spikes, PDF p.104 and p.105 (long and short, same pages)",
+  "long": [
+   "F|\"we will define a VS as an increase of at least fourfold in volume over a period of a maximum of at least four price bars.\"",
+   "F|\"Isolate a volume spike on an intra-day chart. I prefer the ten-minute chart for this purpose. Note the price bar high and low for the period of the spike.\"",
+   "E|\"Buy on a bar close above the price high.\"",
+   "X|\"Use the opposite side of the trade for a stop loss.\"",
+   "X|\"Exit by the end of the session.\""
+  ],
+  "short": [
+   "F|\"we will define a VS as an increase of at least fourfold in volume over a period of a maximum of at least four price bars.\"",
+   "F|\"Isolate a volume spike on an intra-day chart. I prefer the ten-minute chart for this purpose. Note the price bar high and low for the period of the spike.\"",
+   "E|\"Sell on a bar close below the price low.\"",
+   "X|\"Use the opposite side of the trade for a stop loss.\"",
+   "X|\"Exit by the end of the session.\""
+  ]
+ }
+}

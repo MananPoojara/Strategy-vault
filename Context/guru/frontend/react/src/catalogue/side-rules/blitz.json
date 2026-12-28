@@ -1,0 +1,33 @@
+{
+ "blitz_emini": {
+  "source": "The Blitzer (David Wright), The Blitzer and The e-Mini Blitzer, PDF pp.4, 6, 12-14 (long) and pp.4, 6, 12-14 (short)",
+  "long": [
+   "F|\"let's call the last bar of yesterday BarZero and the first bar of today BarOne.\"",
+   "F|\"Use the same 13 minute time period for the miniB trades, just as we would with the Bonds. This will give us a Bar0 of 2 minutes in length, and the full 13 minutes for Bar1\"",
+   "F|\"For an UP-TREND, the Close of Bar1 will be higher than the Close of Bar0.\"",
+   "F|\"On the days, however, when we have Bar1 overlapping Bar0, we still need Bar1 to close Above the close of Bar0 plus, for an UP-TREND, we need to see the LOW of Bar1 higher than the Low of Bar0.\"",
+   "F|\"it becomes a NO TRADE day when Bar1 is an inside bar, or an outside bar.\"",
+   "F|\"on those days when the market opens at extreme levels, don't trade. We use 24 or 25 ticks in the bonds. For the S&P, I use 24.00 or 25.00 points to signal a No-Trade-Day.\"",
+   "E|\"When Buying, we BUY using the CLOSE of Bar1 as our benchmark.\"",
+   "E|\"We will add our second position, on full gap days, at 4.00 pts better. If we bought, we'll add 4.00 pts lower.\"",
+   "E|\"On days when Bar1 overlaps a portion of Bar0's range, then we'll add at 6.00 pts instead of at 4.00 point better.\"",
+   "X|\"Profit Target: 5.00 pts. - and if the benchmark trade gets filled on the two contracts, then we'll still shoot for 5.00 pts profit, but will be calculated from the average entry price.\"",
+   "X|\"Stop Loss: 5.00 pts. – calculated from the Close of Bar1, plus/minus 2.00 pts. Another way of saying this, is 7.00 pts from the Close of Bar1.\"",
+   "X|\"If the trade seems to just drag along going nowhere, then plan to exit the position by 11:30 a.m. ET.\""
+  ],
+  "short": [
+   "F|\"let's call the last bar of yesterday BarZero and the first bar of today BarOne.\"",
+   "F|\"Use the same 13 minute time period for the miniB trades, just as we would with the Bonds. This will give us a Bar0 of 2 minutes in length, and the full 13 minutes for Bar1\"",
+   "F|\"For a DOWN-TREND, the Close of Bar1 will be lower than the Close of Bar0.\"",
+   "F|\"And for a DOWN-TREND day, we need to see the HIGH of Bar1 lower than the High of Bar0 in addition to the close being lower.\"",
+   "F|\"it becomes a NO TRADE day when Bar1 is an inside bar, or an outside bar.\"",
+   "F|\"on those days when the market opens at extreme levels, don't trade. We use 24 or 25 ticks in the bonds. For the S&P, I use 24.00 or 25.00 points to signal a No-Trade-Day.\"",
+   "E|\"When Selling, we SELL using the Close of Bar1 for our benchmark.\"",
+   "E|\"We will add our second position, on full gap days, at 4.00 pts better. If we sold, we'll add 4.00 pts higher.\"",
+   "E|\"On days when Bar1 overlaps a portion of Bar0's range, then we'll add at 6.00 pts instead of at 4.00 point better.\"",
+   "X|\"Profit Target: 5.00 pts. - and if the benchmark trade gets filled on the two contracts, then we'll still shoot for 5.00 pts profit, but will be calculated from the average entry price.\"",
+   "X|\"Stop Loss: 5.00 pts. – calculated from the Close of Bar1, plus/minus 2.00 pts. Another way of saying this, is 7.00 pts from the Close of Bar1.\"",
+   "X|\"If the trade seems to just drag along going nowhere, then plan to exit the position by 11:30 a.m. ET.\""
+  ]
+ }
+}

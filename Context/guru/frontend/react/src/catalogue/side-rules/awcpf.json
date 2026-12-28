@@ -1,0 +1,23 @@
+{
+ "awcpf_pf3": {
+  "source": "Cohen, How to Use the Three-Point Reversal Method of Point & Figure Stock Market Trading, Double Top/Double Bottom, PDF p.17 (long and short); chart rules PDF p.16; stoploss orders, Trading Tactics, PDF p.80 (long and short)",
+  "long": [
+   "F|\"From 20 to 100, each square stands for 1-point or one dollar.\"",
+   "F|\"Over 100, each square should represent 2 points or two dollars.\"",
+   "F|\"In no vertical column are there ever less than 3 squares of Xs or 3 squares of 0s.\"",
+   "F|\"If your last chart entry is an X, then look at the daily high. If the stock has gone up enter the additional X or Xs and forget about the lows. If the stock has not gone up then look at the low for a 3-box reversal.\"",
+   "E|\"A breakout above this double top to 39 registers a buy signal.\"",
+   "X|\"If you are long of a stock, the logical point for a stoploss order would be one square below the previous bottom\"",
+   "X|\"which is in effect, trading from signal to signal.\""
+  ],
+  "short": [
+   "F|\"From 20 to 100, each square stands for 1-point or one dollar.\"",
+   "F|\"Over 100, each square should represent 2 points or two dollars.\"",
+   "F|\"In no vertical column are there ever less than 3 squares of Xs or 3 squares of 0s.\"",
+   "F|\"If your last chart entry is an 0, then look at the daily low. If the stock has gone lower enter the additional 0s and forget about the highs. If the stock has not gone lower then look at the daily high for a 3-box reversal.\"",
+   "E|\"A breakout below this double bottom to 37 registers a sell signal.\"",
+   "X|\"if you are short of a stock, the logical point for a stoploss order would be one square above a previous top.\"",
+   "X|\"which is in effect, trading from signal to signal.\""
+  ]
+ }
+}

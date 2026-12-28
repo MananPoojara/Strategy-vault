@@ -1,0 +1,32 @@
+{
+ "jcrvc_kagi": {
+  "source": "Craciun, The Reversal Charts (research share Word files), Part VI 'How to trade Kagi-style?' (kagi-6.doc) and Part I (kagi-1.doc); no page numbers",
+  "long": [
+   "F|\"The Kagi charts use only the Close and a pre-set reversal amount\"",
+   "F|\"The basic Kagi rule is Buy/Cover when yin becomes yang and Sell/Sell Short when yang becomes yin.\"",
+   "E|\"buy or cover at the Close on the day when a yang segment grows out of a yin line and\"",
+   "X|\"sell or sell short at the Close on the day when a yin segment grows out of a yang line.\""
+  ],
+  "short": [
+   "F|\"The Kagi charts use only the Close and a pre-set reversal amount\"",
+   "F|\"The basic Kagi rule is Buy/Cover when yin becomes yang and Sell/Sell Short when yang becomes yin.\"",
+   "E|\"sell or sell short at the Close on the day when a yin segment grows out of a yang line.\"",
+   "X|\"buy or cover at the Close on the day when a yang segment grows out of a yin line and\""
+  ]
+ },
+ "jcrvc_renko": {
+  "source": "Craciun, The Reversal Charts (research share Word files), Part IV 'How to trade Renko?' (renko-4.doc) and Part I (renko-1.doc); no page numbers",
+  "long": [
+   "F|\"Only the Close values are needed to calculate the Renko bricks.\"",
+   "F|\"There is only one rule for detecting the reversals: the price must move double the brick size amount for a brick of different color to be drawn in the opposite direction.\"",
+   "E|\"buy or cover on the emergence of a white brick\"",
+   "X|\"sell or sell short on the appearance of a black one!\""
+  ],
+  "short": [
+   "F|\"Only the Close values are needed to calculate the Renko bricks.\"",
+   "F|\"There is only one rule for detecting the reversals: the price must move double the brick size amount for a brick of different color to be drawn in the opposite direction.\"",
+   "E|\"sell or sell short on the appearance of a black one!\"",
+   "X|\"buy or cover on the emergence of a white brick\""
+  ]
+ }
+}

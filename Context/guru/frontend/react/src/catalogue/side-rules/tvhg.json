@@ -1,0 +1,15 @@
+{
+ "tvhg_grail": {
+  "source": "Teresa Lo and Victoria Pearson, trendVUE Technical Trader's Handbook (trendVUE.com 2001), The Holy Grail, doc p.71 (Word document, no PDF; page numbers = manual page breaks, as in the audit report authors/catalog-1214/audit-reads/reports/D070770.md; text read from the .doc); long and short are the same page",
+  "long": [
+   "F|\"FOR BUYS: The 14-period ADX must be higher than 30 and rising; Watch for a pullback to the 20-period EMA;\"",
+   "E|\"If the price retraces back to the 20-period EMA and touches it, enter a buy stop above the high of the previous bar;\"",
+   "X|\"If the buy stop is filled, the initial protective stop loss is placed at the low of the pullback; The target is a test of the swing high from whence the retracement began.\""
+  ],
+  "short": [
+   "F|\"The 14-period ADX must be higher than 30 and rising;\" \"except the ADX requirement does not change.\" The book does not print the short setup in full.",
+   "E|\"NOTE: Sell signals are the reverse of buy signals, except the ADX requirement does not change.\" The book does not print the short entry in full.",
+   "X|\"Sell signals are the reverse of buy signals\" The book does not print the short stop and target in full."
+  ]
+ }
+}

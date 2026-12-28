@@ -1,0 +1,73 @@
+{
+ "ajmisc_dual_tf_ma": {
+  "source": "Angus Jackson, various ELA indicators (for TS).rar > Angus Jackson, various ELA indicators (for TS).txt (Omega-list post), SYSTEMS section, Dual time frame moving average (long and short) (no page number)",
+  "long": [
+   "F|\"Inputs: Price(Close), Length(13);\"",
+   "E|\"IF XAverage(Price,Length) > XAverage(Price,Length)[1] and XAverage(Price,Length) of data2 > XAverage(Price,Length)[1] of data2 then Buy this bar on Close;\"",
+   "X|\"IF XAverage(Price,Length) < XAverage(Price,Length)[1] then ExitLong this bar on Close;\""
+  ],
+  "short": [
+   "F|\"Inputs: Price(Close), Length(13);\"",
+   "E|\"IF XAverage(Price,Length) < XAverage(Price,Length)[1] and XAverage(Price,Length) of data2 < XAverage(Price,Length)[1] of data2 then Sell this bar on Close;\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "ajmisc_delayed_cbo": {
+  "source": "Angus Jackson, various ELA indicators (for TS).rar > Angus Jackson, various ELA indicators (for TS).txt (Omega-list post), SYSTEMS section, Delayed Channel Breakout (long and short) (no page number)",
+  "long": [
+   "F|\"This Breakout system will only enter if we have waited \"X_Bars\" after a Breakout and we are still above/below the BO price.\"",
+   "F|\"Input:Len(13),X_Bar(6);\"",
+   "F|\"HighBOPrice = Highest(high,Len)[1]; LowBOPrice = Lowest(low,Len)[1]; HighBO = high > HighBOPrice; LowBO = low < LowBOPrice;\"",
+   "E|\"if HighBO[X_Bar] then Buy at HighBOPrice[X_Bar] + 1 point stop;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"This Breakout system will only enter if we have waited \"X_Bars\" after a Breakout and we are still above/below the BO price.\"",
+   "F|\"Input:Len(13),X_Bar(6);\"",
+   "F|\"HighBOPrice = Highest(high,Len)[1]; LowBOPrice = Lowest(low,Len)[1]; HighBO = high > HighBOPrice; LowBO = low < LowBOPrice;\"",
+   "E|\"if LowBO[X_Bar] then Sell at LowBOPrice[X_Bar] - 1 point stop;\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "ajmisc_tr_breakout": {
+  "source": "Angus Jackson, various ELA indicators (for TS).rar > Angus Jackson, various ELA indicators (for TS).txt (Omega-list post), SYSTEMS section, True Range Breakout (long and short) (no page number)",
+  "long": [
+   "F|\"Input:Period(20);\"",
+   "F|\"Condition1=range < Average(range,Period);\"",
+   "E|\"If Condition1 then Buy at Open of tomorrow + range Stop;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Input:Period(20);\"",
+   "F|\"Condition1=range < Average(range,Period);\"",
+   "E|\"If Condition1 then Sell at Open of tomorrow - range Stop;\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "ajmisc_r_osc": {
+  "source": "Angus Jackson, various ELA indicators (for TS).rar > Angus Jackson, various ELA indicators (for TS).txt (Omega-list post), SYSTEMS section, R OSCILLATOR (long and short) (no page number)",
+  "long": [
+   "F|\"Input: AvgLen(30),PrctRLen(10),BuyLvl(20),SellLvl(80);\"",
+   "E|\"IF CurrentBar > 1 and Average(Close,AvgLen) > Average(Close,AvgLen)[1] and PercentR(PrctRLen) < BuyLvl Then Buy on Close;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Input: AvgLen(30),PrctRLen(10),BuyLvl(20),SellLvl(80);\"",
+   "E|\"IF CurrentBar > 1 and Average(Close,AvgLen) < Average(Close,AvgLen)[1] and PercentR(PrctRLen) > SellLvl Then Sell on Close;\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "ajmisc_turtle": {
+  "source": "Angus Jackson, various ELA indicators (for TS).rar > Angus Jackson, various ELA indicators (for TS).txt (Omega-list post), SYSTEMS section, Turtle (long and short) (no page number)",
+  "long": [
+   "F|\"Inputs:EntryLen(20),ExitLen(10);\"",
+   "E|\"If Close > Highest(Close,EntryLen)[1] then buy( \"LEntry\") on Close;\"",
+   "X|\"If Close < Lowest(Close,EntryLen)[1] then ExitLong from entry(\"LEntry\") on Close;\""
+  ],
+  "short": [
+   "F|\"Inputs:EntryLen(20),ExitLen(10);\"",
+   "E|\"If Close < Lowest(Close,EntryLen)[1] then Sell(\"SEntry\") on Close;\"",
+   "X|\"If Close > Highest(Close,ExitLen)[1] then ExitShort from entry( \"SEntry\") on Close;\""
+  ]
+ }
+}

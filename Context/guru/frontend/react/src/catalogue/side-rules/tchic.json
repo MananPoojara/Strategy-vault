@@ -1,0 +1,15 @@
+{
+ "tchic_test48": {
+  "source": "Neal T. Weintraub, Trading Chicago Style, Ch.9 C.V., \"The Test-48 System\", printed p.99 (PDF p.56, page image read); the book prints one code block for both sides, each side quotes its own order",
+  "long": [
+   "F|\"I tested a 48-day breakout system with a 12-day trailing stop.\"",
+   "E|\"Col3=Max[High,48,1]\" \"Trade entry:Buystop=Col3\"",
+   "X|\"Col1=Min[Low,12,1]\" \"Trade exit:Sellstop=Col1\""
+  ],
+  "short": [
+   "F|\"I tested a 48-day breakout system with a 12-day trailing stop.\"",
+   "E|\"Col4=Min[Low,48,1]\" \"Sellstop=Col4\"",
+   "X|\"Col2=Max[High,12,1]\" \"Buystop=Col2\""
+  ]
+ }
+}

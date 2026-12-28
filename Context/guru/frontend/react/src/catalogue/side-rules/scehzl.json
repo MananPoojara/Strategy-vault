@@ -1,0 +1,17 @@
+{
+ "scehzl_ec": {
+  "source": "Stocks & Commodities Nov 2010 (Ehlers & Way, \"Correcting For Error: Zero Lag (Well, Almost)\"), Easylanguage for the zero-lag trading strategy, PDF p.32 and p.34 (long) and p.32 and p.34 (short)",
+  "long": [
+   "F|\"EC = a * (Price + Gain * (Price - EC[1])) + (1 - a) * EC[1]\"",
+   "F|\"The whipsaw trades can be reduced by setting an additional condition that the least error must be greater than some threshold value at the same time the EC and EMA lines cross.\"",
+   "E|\"If EC Crosses Over EMA and 100*LeastError / Close > Thresh Then Buy Next Bar on Open;\"",
+   "X|\"The line crossovers of the zero-lag indicator suggest that an automatic crossover trading system is feasible using the crossings of the EC and EMA lines as entry and exit signals for both long and short positions.\""
+  ],
+  "short": [
+   "F|\"EC = a * (Price + Gain * (Price - EC[1])) + (1 - a) * EC[1]\"",
+   "F|\"The whipsaw trades can be reduced by setting an additional condition that the least error must be greater than some threshold value at the same time the EC and EMA lines cross.\"",
+   "E|\"If EC Crosses Under EMA and 100*LeastError / Close > Thresh Then Sell Short Next Bar on Open;\"",
+   "X|\"The line crossovers of the zero-lag indicator suggest that an automatic crossover trading system is feasible using the crossings of the EC and EMA lines as entry and exit signals for both long and short positions.\""
+  ]
+ }
+}

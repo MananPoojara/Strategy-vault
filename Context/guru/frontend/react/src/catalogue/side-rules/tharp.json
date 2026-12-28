@@ -1,0 +1,17 @@
+{
+ "tharp_55_21_breakout": {
+  "source": "Tharp, Trade Your Way to Financial Freedom, Ch.12 'The System Used', PDF p.383 (printed 286) and p.384",
+  "long": [
+   "E|\"it enters the market on a stop order if the market makes a new 55-day high (long)\"",
+   "X|\"The stop, for both the initial risk and profit taking, is a 21-day trailing stop on the other side of the market.\"",
+   "X|\"you stay in the position until the market makes a 21-day low.\"",
+   "X|\"This 21-day channel breakout stop is recalculated each day, and it is always moved in your favor so as to reduce risk or increase your profits.\""
+  ],
+  "short": [
+   "E|\"it enters the market on a stop order if the market makes a new 55-day high (long) or a new 55-day low (short).\" \"if the market makes a 55-day low, you would go short.\"",
+   "X|\"The stop, for both the initial risk and profit taking, is a 21-day trailing stop on the other side of the market.\"",
+   "X|\"If you are short and the market makes a new 21-day high, you'd exit your position.\"",
+   "X|\"This 21-day channel breakout stop is recalculated each day, and it is always moved in your favor so as to reduce risk or increase your profits.\""
+  ]
+ }
+}

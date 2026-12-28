@@ -1,0 +1,17 @@
+{
+ "yzzlp_lunar": {
+  "source": "Yuan, Zheng & Zhu, Are Investors Moonstruck? Lunar Phases and Stock Returns, PDF p.13 (period definition) and p.17 (C. Trading Strategy) [PDF page numbers printed in this session]",
+  "long": [
+   "F|We define a new moon period as N days before the new moon day + the new moon day + N days after the new moon day (N = 3 or 7).",
+   "F|The trading strategy generates an annualized return of 4.2 percent using the 15-day full moon window.",
+   "E|We then short this global portfolio during full moon periods and long this portfolio during new moon periods. [\"long this portfolio during new moon periods\" is the long half]",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|We define a full moon period as N days before the full moon day + the full moon day + N days after the full moon day (N = 3 or 7).",
+   "F|The trading strategy generates an annualized return of 4.2 percent using the 15-day full moon window.",
+   "E|We then short this global portfolio during full moon periods and long this portfolio during new moon periods. [\"short this global portfolio during full moon periods\" is the short half]",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

@@ -1,0 +1,78 @@
+{
+ "jcurt_jk20_usb": {
+  "source": "J. Curtis Package of Systems for TS, Codes.rar -> Codes.txt, block JK-20-SC-USBB (code, no page numbers; long and short are in the same block)",
+  "long": [
+   "F|\"Input: VarA(5)\"",
+   "E|\"IF C >C[1] Then Buy Next Bar C + (Range*0.9) Stop;\"",
+   "X|\"IF MarketPosition=1 and BarsSinceEntry>=VarA-1 Then Sell Next Bar at Market;\""
+  ],
+  "short": [
+   "F|\"Input: VarA(5)\"",
+   "E|\"IF C < C[1] Then Sell Short Next Bar C-(Range *1.8) Stop;\"",
+   "X|\"IF MarketPosition=-1 and BarsSinceEntry>=VarA-1 Then Buy to Cover Next Bar at Market;\""
+  ]
+ },
+ "jcurt_jk23_jy": {
+  "source": "J. Curtis Package of Systems for TS, Codes.rar -> Codes.txt, block JK-23-SC-JY-LTBB (code, no page numbers; long and short are in the same block)",
+  "long": [
+   "F|\"Inputs: Input1(65), Input2(50)\"",
+   "E|\"IF L > Average(H,Input2) Then Buy Next Bar at Market;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Inputs: Input1(65), Input2(50)\"",
+   "E|\"IF H<Average(L,Input1) Then Sell Short Next Bar at Market;\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "jcurt_jk24_hl_bands": {
+  "source": "J. Curtis Package of Systems for TS, Codes.rar -> Codes.txt, block the first block headed JK-28-SC-DualBB (prints to C:\\pa\\24, taken as JK-24) (code, no page numbers; long and short are in the same block)",
+  "long": [
+   "F|\"Inputs: Input1(45), Input2(45)\"",
+   "E|\"IF L > Average(H,Input2) Then Buy Next Bar at Market;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Inputs: Input1(45), Input2(45)\"",
+   "E|\"IF H<Average(L,Input1) Then Sell Short Next Bar at Market;\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "jcurt_jk26_bp": {
+  "source": "J. Curtis Package of Systems for TS, Codes.rar -> Codes.txt, block JK-26-SC-BP-LTBB (code, no page numbers; long and short are in the same block)",
+  "long": [
+   "F|\"Inputs: Input1(45), Input2(45)\"",
+   "E|\"IF L > Average(H,Input2) Then Buy Next Bar at Market;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Inputs: Input1(45), Input2(45)\"",
+   "E|\"IF H<Average(L,Input1) Then Sell Short Next Bar at Market;\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "jcurt_jk29_bp_lw19": {
+  "source": "J. Curtis Package of Systems for TS, Codes.rar -> Codes.txt, block JK-29-SC-BP-LW-19BB (code, no page numbers; long and short are in the same block)",
+  "long": [
+   "F|\"Input: PH(((H+L+C)/3*2)-L),PL(((H+L+C)/3*2)-H),Length(28),Length2(28)\"",
+   "E|\"Buy Next Bar Highest(PH,Length)+1 point Stop;\"",
+   "X|\"Sell Next Bar Lowest(L,Length2) Stop;\""
+  ],
+  "short": [
+   "F|\"Input: PH(((H+L+C)/3*2)-L),PL(((H+L+C)/3*2)-H),Length(28),Length2(28)\"",
+   "E|\"Sell Short Next Bar Lowest(PL,Length)- 1 point Stop;\"",
+   "X|\"Buy to Cover Next Bar Highest(H,Length2) Stop;\""
+  ]
+ },
+ "jcurt_jk31_pattern": {
+  "source": "J. Curtis Package of Systems for TS, Codes.rar -> Codes.txt, block JK-31-SC-PatBB (code, no page numbers; long and short are in the same block)",
+  "long": [
+   "E|\"IF H<H[1] and H[1]<H[2] and L<L[1] and L[1]<L[2] Then Buy Next Bar Highest(o,2)+1 point Stop;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|\"IF H>H[1] and H[1]>H[2] and L>L[1] and L[1]>L[2] Then Sell Short Next Bar Lowest(o,2)- 1 point Stop;\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

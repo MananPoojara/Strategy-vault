@@ -1,0 +1,48 @@
+{
+ "masmt_colby_sept_short": {
+  "source": "Masonson, All About Market Timing, ch.7 Calendar-Based Investing (Colby), PDF p.143 (printed 114) and p.144 (printed 115)",
+  "long": [
+   "E|\"For the more venturesome investors follow Colby's September strategy of shorting during September and covering and going long in October.\"",
+   "X|\"instead of going to all cash in September, Colby sold short on the last trading day in August\""
+  ],
+  "short": [
+   "E|\"instead of going to all cash in September, Colby sold short on the last trading day in August\"",
+   "X|\"covered the short on the last trading day in September\""
+  ]
+ },
+ "masmt_colby_oct27_sep5": {
+  "source": "Masonson, All About Market Timing, ch.7 Calendar-Based Investing (Colby), PDF p.143 (printed 114) and p.144 (printed 115)",
+  "long": [
+   "E|\"Colby also tested a slight variation of this strategy which bought on October 27 (or the next closest trading day if on that day the market was closed)\"",
+   "X|\"and sold on the next September 5 (or the next closest trading day if on that day the market was closed).\""
+  ],
+  "short": [
+   "E|\"The same short strategy was used on September 5\"",
+   "X|\"and covered on October 27.\""
+  ]
+ },
+ "masmt_ma25w_sar": {
+  "source": "Masonson, All About Market Timing, ch.9 Using Moving Averages, 25-wma Nasdaq Composite test, PDF p.172 (printed 143)",
+  "long": [
+   "E|\"Buy signal. When the closing weekly price of the Nasdaq Composite Index pierces the 25-wma from below, a buy signal is given.\"",
+   "X|\"Sell signal. When the closing weekly price of the Nasdaq Composite Index drops below the 25-wma, a sell signal is given and a short position is taken.\""
+  ],
+  "short": [
+   "E|\"Sell signal. When the closing weekly price of the Nasdaq Composite Index drops below the 25-wma, a sell signal is given and a short position is taken.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "masmt_six_pct_weekly": {
+  "source": "Masonson, All About Market Timing, ch.11 The Nasdaq Composite 6 Percent Strategy, Test 1 weekly NC6%, PDF p.213 (printed 184); Test 2 NDX6%, PDF p.215 (printed 186)",
+  "long": [
+   "F|\"This is the same approach used in the previous chapter for the VL4% strategy except for the change in the signal parameter to 6 percent instead of 4 percent.\"",
+   "E|\"if the COMPX rises 6 percent from a previous low, then a buy signal is generated on that Friday.\"",
+   "X|\"a 6 percent drop from a previous high generates a sell signal on that Friday.\""
+  ],
+  "short": [
+   "F|\"This is the same approach used in the previous chapter for the VL4% strategy except for the change in the signal parameter to 6 percent instead of 4 percent.\"",
+   "E|\"a 6 percent drop from a previous high generates a sell signal on that Friday. On the sell signal the strategy went short instead of going into cash.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "ks151_three_ma": {
+  "source": "151 Trading Strategies, 3.13 Three moving averages, PDF p.52 (long and short)",
+  "long": [
+   "F|In some cases, using 3 moving averages with lengths T1 < T2 < T3 (e.g., T1 = 3, T2 = 10, T3 = 21) can help filter false signals.",
+   "E|Establish long position if MA(T1) > MA(T2) > MA(T3)",
+   "X|Liquidate long position if MA(T1) ≤ MA(T2)"
+  ],
+  "short": [
+   "F|In some cases, using 3 moving averages with lengths T1 < T2 < T3 (e.g., T1 = 3, T2 = 10, T3 = 21) can help filter false signals.",
+   "E|Establish short position if MA(T1) < MA(T2) < MA(T3)",
+   "X|Liquidate short position if MA(T1) ≥ MA(T2)"
+  ]
+ },
+ "ks151_two_ma": {
+  "source": "151 Trading Strategies, 3.12 Two moving averages, PDF p.51 (long and short)",
+  "long": [
+   "F|This strategy can be run as, e.g., long-only, short-only, or both long and short. The simplest variant of this strategy replaces the stock price P in Eq. (321) by another moving average. That is, we have 2 moving averages with lengths T' and T, where T' < T (e.g., T' = 10 and T = 30).",
+   "E|Establish long/liquidate short position if MA(T') > MA(T)",
+   "X|Establish short/liquidate long position if MA(T') < MA(T)"
+  ],
+  "short": [
+   "F|This strategy can be run as, e.g., long-only, short-only, or both long and short. The simplest variant of this strategy replaces the stock price P in Eq. (321) by another moving average. That is, we have 2 moving averages with lengths T' and T, where T' < T (e.g., T' = 10 and T = 30).",
+   "E|Establish short/liquidate long position if MA(T') < MA(T)",
+   "X|Establish long/liquidate short position if MA(T') > MA(T)"
+  ]
+ }
+}

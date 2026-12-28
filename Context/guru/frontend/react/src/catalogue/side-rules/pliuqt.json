@@ -1,0 +1,19 @@
+{
+ "pliuqt_zscore_pair": {
+  "source": "Liu, Quantitative Trading Strategies Using Python, ch.8 pairs trading, PDF p.256 and p.258-259 (printed p.249, 251-252) (long and short)",
+  "long": [
+   "F|\"we derive the running mean and standard deviation using a window size of ten and apply the transformation to derive the resulting z-scores as the standardized spread.\" \"zscore = (spread - spread_mean) / spread_std\"",
+   "E|\"Long entry: Enter a long position in the first stock when the z-score is below a preset negative threshold value (say –2).\"",
+   "E|\"Long stock 1 and short stock 2 if the z-score is below –2 and stock 1 has no prior position.\"",
+   "X|\"Long exit: Exit the long position in the first stock when the z-score crosses above another preset negative threshold value (say –1).\"",
+   "X|\"Exit the position in both stock 1 and stock 2 if the z-score is between –1 and 1. Maintain the position in both stock 1 and stock 2 for the rest of the cases\""
+  ],
+  "short": [
+   "F|\"we derive the running mean and standard deviation using a window size of ten and apply the transformation to derive the resulting z-scores as the standardized spread.\" \"zscore = (spread - spread_mean) / spread_std\"",
+   "E|\"Short entry: Enter a short position in the second stock when the z-score is above a preset positive threshold value (say 2).\"",
+   "E|\"Short stock 1 and long stock 2 if the z-score is above 2 and stock 2 has no prior position.\"",
+   "X|\"Short exit: Exit the short position in the second stock when the z-score crosses below another preset positive threshold value (say 1).\"",
+   "X|\"Exit the position in both stock 1 and stock 2 if the z-score is between –1 and 1. Maintain the position in both stock 1 and stock 2 for the rest of the cases\""
+  ]
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "scarmx_21_55": {
+  "source": "Stocks & Commodities V.9:5 (Arms, \"Cross Your Arms\"), PDF pp.2-3 (long) and pp.2-3 (short)",
+  "long": [
+   "F|\"It is merely the 21-day moving average of the Arms Index superimposed upon the 55-day moving average of the Arms Index. It is a simple arithmetic moving average in both cases.\"",
+   "E|\"The rule is simple: if the 21-day line is below the 55-day line you should be long\"",
+   "X|\"Consider selling the stock market when the 21-day moving average rises above the 55-day moving average (A,C and E)\""
+  ],
+  "short": [
+   "F|\"It is merely the 21-day moving average of the Arms Index superimposed upon the 55-day moving average of the Arms Index. It is a simple arithmetic moving average in both cases.\"",
+   "E|\"and if it is above the 55-day line you should be short, or at least out of the market if you cannot tolerate the short side of the market.\"",
+   "X|\"Buy the stock market when the 21-day moving average drops below the 55-day moving average (B and D)\""
+  ]
+ },
+ "scarmx_21_55_nse": {
+  "source": "Stocks & Commodities V.9:5 (Arms, \"Cross Your Arms\"), PDF pp.2-3 (long) and pp.2-3 (short)",
+  "long": [
+   "F|\"It is merely the 21-day moving average of the Arms Index superimposed upon the 55-day moving average of the Arms Index. It is a simple arithmetic moving average in both cases.\"",
+   "E|\"The rule is simple: if the 21-day line is below the 55-day line you should be long\"",
+   "X|\"Consider selling the stock market when the 21-day moving average rises above the 55-day moving average (A,C and E)\""
+  ],
+  "short": [
+   "F|\"It is merely the 21-day moving average of the Arms Index superimposed upon the 55-day moving average of the Arms Index. It is a simple arithmetic moving average in both cases.\"",
+   "E|\"and if it is above the 55-day line you should be short, or at least out of the market if you cannot tolerate the short side of the market.\"",
+   "X|\"Buy the stock market when the 21-day moving average drops below the 55-day moving average (B and D)\""
+  ]
+ }
+}

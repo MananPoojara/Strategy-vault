@@ -1,0 +1,35 @@
+{
+ "mpsel_adv_ma": {
+  "source": "Pring CD MetaStock System Tester file (MS70PRFT), system '56 Advanced MA Crossover' (no page number)",
+  "long": [
+   "E|ENTER LONG: Cross(C,Ref(Mov(C,10,S),-5))",
+   "X|CLOSE LONG: Cross(Ref(Mov(C,10,S),-5),C)"
+  ],
+  "short": [
+   "E|ENTER SHORT: Cross(Ref(Mov(C,10,S),-5),C)",
+   "X|CLOSE SHORT: Cross(C,Ref(Mov(C,10,S),-5))"
+  ]
+ },
+ "mpsel_cmo7": {
+  "source": "Pring CD MetaStock System Tester file (MS70PRFT), system '93 ma cross cmo 27/7/38/-38' (no page number)",
+  "long": [
+   "E|ENTER LONG: Cross(C,Mov(C,27,S))",
+   "X|CLOSE LONG: Cross(Mov(C,27,S),C) OR When( CMO(C, 7)>38)"
+  ],
+  "short": [
+   "E|ENTER SHORT: Cross((Mov(C,27,S)),C)",
+   "X|CLOSE SHORT: Cross(C,Mov(C,27,S)) OR When( CMO(C, 7)< -38)"
+  ]
+ },
+ "mpsel_wellinvested": {
+  "source": "Pring CD MetaStock System Tester file (MS70PRFT), system '104 Wellinvested NASDAQ System' (no page number)",
+  "long": [
+   "E|ENTER LONG: Cross(C,(Mov(C,10,S)))",
+   "X|CLOSE LONG: Cross(Mov(C,10,S),C)OR Cross(65,Mov(RSI(9),8,S))"
+  ],
+  "short": [
+   "E|ENTER SHORT: Cross((Mov(C,10,S)),C)",
+   "X|CLOSE SHORT: Cross(C, Mov(C,10,S))OR Cross(35,Mov(RSI(9),8,S) )"
+  ]
+ }
+}

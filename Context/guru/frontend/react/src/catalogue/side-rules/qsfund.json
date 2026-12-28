@@ -1,0 +1,17 @@
+{
+ "qsfund_trendline": {
+  "source": "Quadriga Superfund System for TS7 (superfund.com), Quadriga_Superfund.txt from Quadriga_Superfund.rar, whole listing (long and short) (no page number)",
+  "long": [
+   "F|\"If HIGH [R] > HIGHEST(TrueHigh, R) then begin E = 1; WHILE HIGH [R] = HIGH [R + E] begin E = E + 1; end; If HIGH [R] > HIGHEST(TrueHigh, R)[R + E] then\" \"HP[ 0] = HIGH [R];\"",
+   "F|\"SLOPE = (POINT2 - POINT1) * 1 / (POINT1BAR - POINT2BAR); LINE = POINT1; FOR W = POINT1BAR DOWNTO 0 begin LINE = LINE + SLOPE; end;\"",
+   "E|\"QBUY = 2 * CLOSE - TrueLow < LINE; If QBUY and MARKETPOSITION < 1 and ( CLOSE < LINE OR HIGH < LINE - SLOPE) then BUY\" \"NEXT BAR LINE STOP ;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"If LOW [R] < LOWEST(TrueLow, R) then begin E = 1; WHILE LOW [R] = LOW [R + E] begin E = E + 1; end; If LOW [R] < LOWEST(TrueLow, R)[R + E] then\" \"LP[ 0] = LOW [R];\"",
+   "F|\"USLOPE = (LPOINT2 - LPOINT1) * 1 / (LPOINT1BAR - LPOINT2BAR); ULINE = LPOINT1; FOR W = LPOINT1BAR DOWNTO 0 begin ULINE = ULINE + USLOPE; end;\"",
+   "E|\"QSELL = 2 * CLOSE - TrueHigh > ULINE; If QSELL and MARKETPOSITION > - 1 and ( CLOSE > ULINE OR LOW > ULINE - SLOPE) then SELL SHORT\" \"NEXT BAR ULINE STOP ;\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

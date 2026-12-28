@@ -1,0 +1,37 @@
+{
+ "gghf_ma80": {
+  "source": "Gregoriou, Hubner, Papageorgiou, Rouah (eds.), Hedge Funds: Insights in Performance Measurement, Risk Analysis, and Portfolio Allocation, Ch.10, PDF p.264 (printed p.230), long and short",
+  "long": [
+   "E|\"This strategy goes long when the price rises above the 80-day moving average\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|\"and goes short when the price goes below the average\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "gghf_rb80": {
+  "source": "Gregoriou, Hubner, Papageorgiou, Rouah (eds.), Hedge Funds: Insights in Performance Measurement, Risk Analysis, and Portfolio Allocation, Ch.10, PDF p.264 (printed p.230), long and short",
+  "long": [
+   "E|\"One nondiscretionary strategy, the 80-day range breakout, goes long if the price goes over the 80-day high\"",
+   "X|\"These are the only conditions allowing a change in position.\""
+  ],
+  "short": [
+   "E|\"and goes short if the price drops below the 80-day low.\"",
+   "X|\"These are the only conditions allowing a change in position.\""
+  ]
+ },
+ "gghf_mom15": {
+  "source": "Gregoriou, Hubner, Papageorgiou, Rouah (eds.), Hedge Funds: Insights in Performance Measurement, Risk Analysis, and Portfolio Allocation, Ch.12 (Spurgin, Schneeweis and Georgiev benchmark), PDF p.516 (printed p.482), long and short",
+  "long": [
+   "F|\"The authors create passive momentum strategies based on three different crossover points, 15, 27, and 55 days.\"",
+   "E|\"if a futures price is greater than its price t days ago, where t = 15, 25, and 55 days, a long position in a particular market is adopted.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"The authors create passive momentum strategies based on three different crossover points, 15, 27, and 55 days.\"",
+   "E|\"Otherwise, a short position is adopted.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

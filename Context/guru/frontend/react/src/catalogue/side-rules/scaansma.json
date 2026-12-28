@@ -1,0 +1,17 @@
+{
+ "scaansma_3_10": {
+  "source": "Stocks & Commodities V.7:6 (Aan, \"Simple moving average crossover\"), PDF pp.1 and 3 (long) and pp.1 and 3 (short)",
+  "long": [
+   "F|\"With this system, you might calculate a 3-day and a 10-day MA of the closing prices.\"",
+   "E|\"When the shorter-term (fewer days) average crosses above the longer-term average from below, this is a buy signal for tomorrow's open.\"",
+   "X|\"When the shorter-term average crosses below the longer-term average from above, this is a sell signal for tomorrow's open.\"",
+   "X|\"When the 3-day MA crosses below the 10-day MA, the trend is now down and you would liquidate your long position and establish a new short position on the next day's open.\""
+  ],
+  "short": [
+   "F|\"With this system, you might calculate a 3-day and a 10-day MA of the closing prices.\"",
+   "E|\"When the shorter-term average crosses below the longer-term average from above, this is a sell signal for tomorrow's open.\"",
+   "E|\"When the 3-day MA crosses below the 10-day MA, the trend is now down and you would liquidate your long position and establish a new short position on the next day's open.\"",
+   "X|\"When the shorter-term (fewer days) average crosses above the longer-term average from below, this is a buy signal for tomorrow's open.\""
+  ]
+ }
+}

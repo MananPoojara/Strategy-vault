@@ -1,0 +1,17 @@
+{
+ "bmtgr_dmac30_60": {
+  "source": "The Ten Golden Rules of the Winning Traders (David Bromley), PDF pp.17, 90-91 (long) and pp.17, 90-91 (short)",
+  "long": [
+   "F|\"it uses two moving averages, a short period and long period one. The moving averages normally used are of the closing price.\" (p.90)",
+   "F|\"Here it is, using 30 day and 60 day averages – plucked from the air!\" (p.17)",
+   "E|\"When the short period moving average crosses over the long period one, a signal is generated to enter the market in the direction of the crossover. So, if the short MA crosses the long MA in an upward direction, that is a BUY signal\" (p.90)",
+   "X|\"As will be appreciated, the system is in the market all the time – reversing the direction of the trade every time a crossover takes place. This is known as a reversal system.\" (p.91)"
+  ],
+  "short": [
+   "F|\"it uses two moving averages, a short period and long period one. The moving averages normally used are of the closing price.\" (p.90)",
+   "F|\"Here it is, using 30 day and 60 day averages – plucked from the air!\" (p.17)",
+   "E|\"When the short period moving average crosses over the long period one, a signal is generated to enter the market in the direction of the crossover.\" \"and if the short MA crosses the long MA in a downward direction, it is a SELL signal.\" (p.90)",
+   "X|\"As will be appreciated, the system is in the market all the time – reversing the direction of the trade every time a crossover takes place. This is known as a reversal system.\" (p.91)"
+  ]
+ }
+}

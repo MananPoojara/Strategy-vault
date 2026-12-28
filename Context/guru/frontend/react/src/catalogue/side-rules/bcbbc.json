@@ -1,0 +1,19 @@
+{
+ "bcbbc_squeeze": {
+  "source": "Collette, Bollinger Bands course, Volatility Breakouts \"The Squeeze\", PDF p.45 (printed p.43) (long and short), p.43 (printed p.41, BandWidth), p.46 (printed p.44), stops PDF p.50 (printed p.48)",
+  "long": [
+   "F|\"(Upper Bollinger Band -lower Bollinger Band)/moving avg.\"",
+   "F|\"With typical breakout systems we are looking at daily charts with 20-day simple moving average and the +/- two standard deviation bands.\"",
+   "F|\"The squeeze should be tight, less than 10 and preferably less than 5\"",
+   "E|\"In this method we actually buy when price is at the upper band\"",
+   "X|\"Use Parabolic SAR as a trailing stop\""
+  ],
+  "short": [
+   "F|\"(Upper Bollinger Band -lower Bollinger Band)/moving avg.\"",
+   "F|\"With typical breakout systems we are looking at daily charts with 20-day simple moving average and the +/- two standard deviation bands.\"",
+   "F|\"The squeeze should be tight, less than 10 and preferably less than 5\"",
+   "E|\"and we short when it is at the lower band\"",
+   "X|\"Use Parabolic SAR as a trailing stop\""
+  ]
+ }
+}

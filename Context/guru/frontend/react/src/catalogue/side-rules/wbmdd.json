@@ -1,0 +1,21 @@
+{
+ "wbmdd_erg_ema_s1": {
+  "source": "Blau, Momentum, Direction, and Divergence, Ch.2 True Strength Index, Trading Ergodics with the Trend / with a Slow TSI Trend, printed p.20-24 (PDF p.31-35); only the System 1 description prints a long and a short trade",
+  "long": [
+   "F|\"We take a position when the slope of the trend, the moving average on price, and the slope of the Ergodic oscillator are in the same direction.\"",
+   "F|\"The trend is defined by a moving average on price.\"; \"Referring to Figure 2–15, the EMA of the close is for 32 days; the Ergodic oscillator has a 32-day EMA.\"",
+   "E|System 1: \"1. Enter or hold a position only when the slope of the Ergodic Signal Line has the same direction as the trend. 2. Stand aside when the slope of the Ergodic Signal Line is in the opposite direction of the trend. 3. Enter or exit a position when the Ergodic and its Signal Line cross.\"",
+   "E|\"The next trade starts at point C as the trend turns up. At this point, the Ergodic is already rising. The next trade in the rally is a buy entry at D which is offset at a higher price at D′.\"",
+   "X|\"We exit or stand aside when slopes are of opposite directions.\"",
+   "X|\"The trade is completed at C′ with a down crossover in the Ergodic oscillator.\""
+  ],
+  "short": [
+   "F|\"We take a position when the slope of the trend, the moving average on price, and the slope of the Ergodic oscillator are in the same direction.\"",
+   "F|\"The trend is defined by a moving average on price.\"; \"Referring to Figure 2–15, the EMA of the close is for 32 days; the Ergodic oscillator has a 32-day EMA.\"",
+   "E|System 1: \"1. Enter or hold a position only when the slope of the Ergodic Signal Line has the same direction as the trend. 2. Stand aside when the slope of the Ergodic Signal Line is in the opposite direction of the trend. 3. Enter or exit a position when the Ergodic and its Signal Line cross.\"",
+   "E|\"In early August, the Signal Line is first to slope downward followed by the 32-day moving average, the trend. We enter with a sell order at point A.\"",
+   "X|\"We exit or stand aside when slopes are of opposite directions.\"",
+   "X|\"Prices recede, and then at point A′, the ergodic makes an upward crossover of its Signal Line and we exit the trade with a buy order.\""
+  ]
+ }
+}

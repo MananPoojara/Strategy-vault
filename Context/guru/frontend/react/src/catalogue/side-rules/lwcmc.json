@@ -1,0 +1,28 @@
+{
+ "lwcmc_dennis_50_25": {
+  "source": "Larry Williams, Cracking the Money Code (course manual, Commodity Timing, 2006), Ch.7 Trend Tools, manual p.7.3 (PDF p.104), p.7.4 (PDF p.105) and p.7.5 (PDF p.106) (long and short)",
+  "long": [
+   "E|\"Dennis used a 50-day high to buy\"",
+   "X|\"His stop was ½ the time period, or a 25-day low to exit if long\""
+  ],
+  "short": [
+   "E|\"a 50-day low to sell for his long-term system.\"",
+   "X|\"and a 25-day high to exit if short.\""
+  ]
+ },
+ "lwcmc_turtle_20_10": {
+  "source": "Larry Williams, Cracking the Money Code (course manual, Commodity Timing, 2006), Ch.7 Trend Tools, manual p.7.3 (PDF p.104), p.7.4 (PDF p.105) and p.7.5 (PDF p.106) (long and short)",
+  "long": [
+   "F|\"What he told them was that there were really two systems, a short term one and a long term one.\"",
+   "F|\"That's all there is to it, ball fans.\"",
+   "E|\"BUY LONG RULE Buy at the Highest High of the Last 20 Days\"",
+   "X|\"EXIT LONG RULE Exit at the Lowest Low of the Last 10 Days\""
+  ],
+  "short": [
+   "F|\"What he told them was that there were really two systems, a short term one and a long term one.\"",
+   "F|\"That's all there is to it, ball fans.\"",
+   "E|\"SELL SHORT RULE Go Short at the Lowest Low of the Last 20 Days\"",
+   "X|\"EXIT SHORT RULE Exit at the Highest High of the Last 10 Days\""
+  ]
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "kissich_kumo_breakout": {
+  "source": "Stavropoulou, KISS Forex, Ichimoku signals, Kumo Breakout, PDF p.41-42 (long and short)",
+  "long": [
+   "F|\"When price breaks out of the KUMO in a strong upward move it is a Bullish KUMO Breakout\"",
+   "E|\"We enter on a KUMO Breakout to one direction\"",
+   "E|\"We'll Enter to the direction of the Cross Signal (Long or Short) once a Candlestick has closed after it.\"",
+   "X|\"exit when price crosses KUMO and breaks out to the opposite direction.\"",
+   "X|\"We may exit if our Trailing Stop-Loss is hit or if a KUMO Breakout happens to the opposite side of the leading KUMO signifying a major and definite change in Market's Sentiment.\"",
+   "X|\"SL must be placed 10-20pips below KUMO's lower border on a Bullish Kumo Breakout,\"",
+   "X|\"We should trail our Stop following leading KUMO's opposite border or price action.\""
+  ],
+  "short": [
+   "F|\"when price breaks out of the KUMO in a strong downward move it is a Bearish KUMO Breakout.\"",
+   "E|\"We enter on a KUMO Breakout to one direction\"",
+   "E|\"We'll Enter to the direction of the Cross Signal (Long or Short) once a Candlestick has closed after it.\"",
+   "X|\"exit when price crosses KUMO and breaks out to the opposite direction.\"",
+   "X|\"We may exit if our Trailing Stop-Loss is hit or if a KUMO Breakout happens to the opposite side of the leading KUMO signifying a major and definite change in Market's Sentiment.\"",
+   "X|\"or 10-20pips above KUMO's upper border on a Bearish Kumo Breakout.\"",
+   "X|\"We should trail our Stop following leading KUMO's opposite border or price action.\""
+  ]
+ }
+}

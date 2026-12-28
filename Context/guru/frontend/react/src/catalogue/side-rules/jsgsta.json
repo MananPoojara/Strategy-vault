@@ -1,0 +1,86 @@
+{
+ "jsgsta_bo": {
+  "source": "Schwager, Getting Started in Technical Analysis (Wiley 1999), Ch.14, Breakout Systems and Confirmation Conditions, PDF p.247 and p.253-255; the book prints buy and sell rules together",
+  "long": [
+   "E|\"1. Cover short and go long if today's close exceeds the prior N-day high.\"",
+   "F|Option, confirmation: \"If these conditions are not realized before an opposite direction signal is received, no trade occurs.\"",
+   "F|Penetration: \"A trade signal is accepted only if the market moves a specified minimum amount beyond a given reference level (e.g., the trade signal price).\" Example: \"a close that penetrates the prior N-day high (or low) by at least 2%\"",
+   "F|Time delay: \"a trade signal is taken if the market closes beyond the signal price (higher for a buy, lower for a sell) at any time six or more days beyond the original signal date.\"",
+   "F|Pattern: \"the confirmation rule might require three subsequent thrust days beyond the signal price.\"",
+   "X|\"2. Cover long and go short if today's close is below the prior N-day low.\""
+  ],
+  "short": [
+   "E|\"2. Cover long and go short if today's close is below the prior N-day low.\"",
+   "F|Option, confirmation: \"If these conditions are not realized before an opposite direction signal is received, no trade occurs.\"",
+   "F|Penetration: \"A trade signal is accepted only if the market moves a specified minimum amount beyond a given reference level (e.g., the trade signal price).\" Example: \"a close that penetrates the prior N-day high (or low) by at least 2%\"",
+   "F|Time delay: \"a trade signal is taken if the market closes beyond the signal price (higher for a buy, lower for a sell) at any time six or more days beyond the original signal date.\"",
+   "F|Pattern: \"the confirmation rule might require three subsequent thrust days beyond the signal price.\"",
+   "X|\"1. Cover short and go long if today's close exceeds the prior N-day high.\""
+  ]
+ },
+ "jsgsta_fade": {
+  "source": "Schwager, Getting Started in Technical Analysis (Wiley 1999), Ch.14, Countertrend Systems, Fading Minimum Move, PDF p.261-262 (Figure 14.13); the book prints buy and sell rules together",
+  "long": [
+   "E|\"a buy signal is indicated whenever the market declines by a minimum amount below the high point since the last countertrend sell signal.\" Figure 14.13: \"B = buy signal: 4% decline from prior high\"",
+   "F|\"The magnitude of the price move required to generate a trade signal can be expressed in either nominal or percentage terms.\"",
+   "F|Option: \"a confirmation condition, such as a thrust day in the direction of the countertrend reversal, can be used to avoid false signals.\"",
+   "X|\"A sell signal is indicated each time the market rallies by a certain minimum amount above the low point since the last countertrend buy signal.\"",
+   "X|\"it is essential to include some stop-loss conditions in any countertrend system\" The book names no stop level."
+  ],
+  "short": [
+   "E|\"A sell signal is indicated each time the market rallies by a certain minimum amount above the low point since the last countertrend buy signal.\" Figure 14.13: \"S = sell signal: 4% advance from prior low\"",
+   "F|\"The magnitude of the price move required to generate a trade signal can be expressed in either nominal or percentage terms.\"",
+   "F|Option: \"a confirmation condition, such as a thrust day in the direction of the countertrend reversal, can be used to avoid false signals.\"",
+   "X|\"a buy signal is indicated whenever the market declines by a minimum amount below the high point since the last countertrend sell signal.\"",
+   "X|\"it is essential to include some stop-loss conditions in any countertrend system\" The book names no stop level."
+  ]
+ },
+ "jsgsta_ma6": {
+  "source": "Schwager, Getting Started in Technical Analysis (Wiley 1999), Ch.15 'Testing and Optimizing Trading Systems', the 1983 magazine example, PDF p.267-268; the book quotes this system as a warning and prints buy and sell rules together",
+  "long": [
+   "E|\"1. If the six-day moving average is higher than the previous day's corresponding value, cover short and go long.\"",
+   "X|\"2. If the six-day moving average is lower than the previous day's corresponding value, cover long and go short.\""
+  ],
+  "short": [
+   "E|\"2. If the six-day moving average is lower than the previous day's corresponding value, cover long and go short.\"",
+   "X|\"1. If the six-day moving average is higher than the previous day's corresponding value, cover short and go long.\""
+  ]
+ },
+ "jsgsta_ma_turn": {
+  "source": "Schwager, Getting Started in Technical Analysis (Wiley 1999), Ch.3 'Trends', Moving Averages, PDF p.60-61 (Figures 3.20-3.21); the book prints buy and sell rules together",
+  "long": [
+   "F|\"The reason for using a minimum threshold reversal to define turns in the moving average is to keep trend signals from flipping back and forth, or whipsawing, repeatedly at times when the moving average is near zero.\"",
+   "E|\"buy signals at points at which the moving average reversed to the upside by at least 10 ticks\" Figure 3.20: \"Buy = 10-tick rise in moving average off its low.\"",
+   "X|\"sell signals at points at which the moving average turned down by the same minimum amount\" Figure 3.20: \"Sell = 10-tick decline in moving average off its high.\""
+  ],
+  "short": [
+   "F|\"The reason for using a minimum threshold reversal to define turns in the moving average is to keep trend signals from flipping back and forth, or whipsawing, repeatedly at times when the moving average is near zero.\"",
+   "E|\"sell signals at points at which the moving average turned down by the same minimum amount\" Figure 3.20: \"Sell = 10-tick decline in moving average off its high.\"",
+   "X|\"buy signals at points at which the moving average reversed to the upside by at least 10 ticks\" Figure 3.20: \"Buy = 10-tick rise in moving average off its low.\""
+  ]
+ },
+ "jsgsta_ma_x": {
+  "source": "Schwager, Getting Started in Technical Analysis (Wiley 1999), Ch.14, crossover moving average approach, PDF p.245; the book prints buy and sell rules together",
+  "long": [
+   "E|\"A buy signal is generated when the shorter-term (e.g., 10-day) moving average crosses above the longer-term (e.g., 30-day) moving average\"",
+   "X|\"a sell signal is generated when the shorter-term moving average crosses below the longer-term moving average\""
+  ],
+  "short": [
+   "E|\"a sell signal is generated when the shorter-term moving average crosses below the longer-term moving average\"",
+   "X|\"A buy signal is generated when the shorter-term (e.g., 10-day) moving average crosses above the longer-term (e.g., 30-day) moving average\""
+  ]
+ },
+ "jsgsta_macd": {
+  "source": "Schwager, Getting Started in Technical Analysis (Wiley 1999), Ch.6 'Oscillators', MACD, PDF p.125 (printed p.114, page image read); the book prints buy and sell in one sentence",
+  "long": [
+   "F|\"It takes the difference between two exponential moving averages (see the Appendix for definition) of specific length-12 days and 26 days-and then calculates a 9-day moving average of this difference (see Figure 6.6) called the signal line.\"",
+   "E|\"A basic MACD trading signal is to buy when the primary MACD line moves above the 9-day signal line\"",
+   "X|\"sell when it crosses below the 9-day signal line, in much the same fashion as a moving average crossover.\""
+  ],
+  "short": [
+   "F|\"It takes the difference between two exponential moving averages (see the Appendix for definition) of specific length-12 days and 26 days-and then calculates a 9-day moving average of this difference (see Figure 6.6) called the signal line.\"",
+   "E|\"sell when it crosses below the 9-day signal line, in much the same fashion as a moving average crossover.\"",
+   "X|\"A basic MACD trading signal is to buy when the primary MACD line moves above the 9-day signal line\""
+  ]
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "sckaep_9_50_80": {
+  "source": "Stocks & Commodities V.15:5 (Hartle, \"Searching for Clues with Jay Kaeppel\"), PDF p.7 and sidebar \"A simple futures trading system\" PDF p.8 (long) and PDF p.7 and p.8 (short)",
+  "long": [
+   "F|\"Start with a simple moving average crossover (nine-day and 50-day)\"",
+   "F|\"Refinement 1: Add a third moving average (80-day) as a filter.\"",
+   "E|\"1 Go long when 9d > 50d and close > 80d\"",
+   "X|\"2 Go flat when 9d < 50d and close > 80d\"",
+   "X|\"4 Go flat when 9d > 50d and close < 80d\""
+  ],
+  "short": [
+   "F|\"Start with a simple moving average crossover (nine-day and 50-day)\"",
+   "F|\"Refinement 1: Add a third moving average (80-day) as a filter.\"",
+   "E|\"3 Go short when 9d < 50d and close < 80d\"",
+   "X|\"2 Go flat when 9d < 50d and close > 80d\"",
+   "X|\"4 Go flat when 9d > 50d and close < 80d\""
+  ]
+ }
+}

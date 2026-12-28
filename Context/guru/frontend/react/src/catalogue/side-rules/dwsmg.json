@@ -1,0 +1,15 @@
+{
+ "dwsmg_dev16": {
+  "source": "How to Win the Stock Market Game (Daragan), \"Returns of overbought and oversold stocks\", PDF p.40-43 (trend and deviation, long and short) and p.43-44 (oversold = long; overbought = short; holding time)",
+  "long": [
+   "F|\"L (i) = A + Bi i= 1, 2, ..., N\" \"The N-th day is the day of interest, the day of the analysis.\"; \"T = B/(A + B*N) * 100%\"; \"D = (PN - A - BN)/ σ\"; \"a 16 days time frame\".",
+   "E|\"Oversold stocks: T < -0.5581 and D < -1.185\"; \"If a trader buys oversold stocks\"",
+   "X|\"It is better to close position in three to five days and switch to other stocks with higher potential short-term returns.\""
+  ],
+  "short": [
+   "F|\"L (i) = A + Bi i= 1, 2, ..., N\" \"The N-th day is the day of interest, the day of the analysis.\"; \"T = B/(A + B*N) * 100%\"; \"D = (PN - A - BN)/ σ\"; \"a 16 days time frame\".",
+   "E|\"Overbought stocks: T > 0.5581 and D > 1.185\"; \"If a trader ... sells short overbought stocks\"",
+   "X|\"It is better to close position in three to five days and switch to other stocks with higher potential short-term returns.\""
+  ]
+ }
+}

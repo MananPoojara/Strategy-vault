@@ -1,0 +1,17 @@
+{
+ "zsjml_same_month": {
+  "source": "Januaries, Mays, and Lunar Cycles (Zaremba and Shemer), ch.6, printed p.202 (file PDF p.8) and Table 6.1 note, printed p.204 (file PDF p.10)",
+  "long": [
+   "F|Replicating it, we monthly ranked all the stocks based on their average return in the same calendar month over the previous 20 years. For example, to calculate the strategy's return in February, we sorted the equities on the average February returns over the last 20 years. Next, we formed the usual quintile portfolios.",
+   "F|Top portfolio and bottom portfolio are quintile portfolios including stocks with the highest and lowest average monthly returns, respectively.",
+   "E|For the long-short portfolio, we assumed a long position in the securities with the highest average return [the short half of this sentence is in the short list].",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|Replicating it, we monthly ranked all the stocks based on their average return in the same calendar month over the previous 20 years. For example, to calculate the strategy's return in February, we sorted the equities on the average February returns over the last 20 years. Next, we formed the usual quintile portfolios.",
+   "F|Top portfolio and bottom portfolio are quintile portfolios including stocks with the highest and lowest average monthly returns, respectively.",
+   "E|[For the long-short portfolio, we assumed a long position ... and] the short position in equities of the lowest return.",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

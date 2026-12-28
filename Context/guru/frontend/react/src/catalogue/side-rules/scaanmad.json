@@ -1,0 +1,21 @@
+{
+ "scaanmad_30": {
+  "source": "Stocks & Commodities V.8:5 (Aan, \"A simple variation of the moving average\"), PDF p.1 (long) and p.1 (short)",
+  "long": [
+   "F|\"Uses a simple moving average (MA) of closing prices. To compute a 30-day MA, for instance, total up the closing prices for the most recent 30 days and divide that total by 30.\"",
+   "F|\"Compare today's n-day MA with the n-day MA from yesterday.\"",
+   "E|\"If short, a buy signal is generated when today's MA is greater than yesterday's MA.\"",
+   "E|\"Once a signal is generated, enter the market tomorrow on a one-point penetration of today's range.\" \"For example, in the case of a buy signal, place a stop one point above today's high price and buy when tomorrow's prices surpass the stop.\"",
+   "X|\"A sell signal for the long side is generated when today's MA is less than yesterday's MA.\"",
+   "X|\"Place a liquidation stop to keep losses to a certain dollar amount, for instance $1,500.\""
+  ],
+  "short": [
+   "F|\"Uses a simple moving average (MA) of closing prices. To compute a 30-day MA, for instance, total up the closing prices for the most recent 30 days and divide that total by 30.\"",
+   "F|\"Compare today's n-day MA with the n-day MA from yesterday.\"",
+   "E|\"A sell signal for the long side is generated when today's MA is less than yesterday's MA.\"",
+   "E|\"Once a signal is generated, enter the market tomorrow on a one-point penetration of today's range.\" \"A sell signal reverses on a sell stop placed one point below today's low.\"",
+   "X|\"If short, a buy signal is generated when today's MA is greater than yesterday's MA.\"",
+   "X|\"Place a liquidation stop to keep losses to a certain dollar amount, for instance $1,500.\""
+  ]
+ }
+}

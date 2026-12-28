@@ -1,0 +1,19 @@
+{
+ "aanwr_weekly_rule": {
+  "source": "Aan, The Weekly Rule System (Mystery System), MS1.doc Rules 1 and 2 (Word document, no page numbers; text read from the file)",
+  "long": [
+   "F|\"A calendar week is Monday through Friday regardiess of holidays, when the week may actually contain only 3 or 4 trading days.\"",
+   "F|\"The system is always long or short-never flat.\"",
+   "E|\"If short, cover and go long one tick above the highest high of the last n calendar weeks.\"",
+   "X|\"If long, sell and sell short one tick below the lowest low of the most recent n calendar weeks.\"",
+   "X|\"If you are long there will always be a sell stop below the n week low that will reverse you to the short side.\""
+  ],
+  "short": [
+   "F|\"A calendar week is Monday through Friday regardiess of holidays, when the week may actually contain only 3 or 4 trading days.\"",
+   "F|\"The system is always long or short-never flat.\"",
+   "E|\"If long, sell and sell short one tick below the lowest low of the most recent n calendar weeks.\"",
+   "X|\"If short, cover and go long one tick above the highest high of the last n calendar weeks.\"",
+   "X|\"If you are short there will always be a buy stop above the highest n week high that will take you long again.\""
+  ]
+ }
+}

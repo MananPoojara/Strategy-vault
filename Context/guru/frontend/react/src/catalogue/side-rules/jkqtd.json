@@ -1,0 +1,32 @@
+{
+ "jkqtd_delight": {
+  "source": "Joe Krutsinger, Traders Delight for TS (joekrut.com), TradeStation code file Open Code.txt (one text page; long and short both printed in it)",
+  "long": [
+   "F|\"Inputs:AMOUNT(300),DT(1);\"",
+   "E|\"IF close < close[2] Then Buy Next Bar High Stop;\"",
+   "X|\"If DT=1 then SetExitOnClose;\"",
+   "X|\"SetStopContract; SetStopLoss(Amount);\""
+  ],
+  "short": [
+   "F|\"Inputs:AMOUNT(300),DT(1);\"",
+   "E|\"IF close >=close[2] Then Sell Short Next Bar Low Stop;\"",
+   "X|\"If DT=1 then SetExitOnClose;\"",
+   "X|\"SetStopContract; SetStopLoss(Amount);\""
+  ]
+ },
+ "jkqtd_queen": {
+  "source": "Joe Krutsinger, Queen for TS (joekrut.com), TradeStation code file Open Code.txt (one text page; long and short both printed in it)",
+  "long": [
+   "F|\"Inputs:Amt(300),DT(1);\"",
+   "E|\"IF c<c[1] Then Buy Next Bar c[1] Stop;\"",
+   "X|\"IF MarketPosition=1 Then Sell Next Bar at Market;\"",
+   "X|\"SetStopContract; SetStopLoss(Amt);\" \"If DT=1 then setexitonclose;\""
+  ],
+  "short": [
+   "F|\"Inputs:Amt(300),DT(1);\"",
+   "E|\"IF c>=c[1] Then Sell Short Next Bar c[1] Stop;\"",
+   "X|\"IF MarketPosition=-1 Then Buy to Cover Next Bar at Market;\"",
+   "X|\"SetStopContract; SetStopLoss(Amt);\" \"If DT=1 then setexitonclose;\""
+  ]
+ }
+}

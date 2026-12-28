@@ -1,0 +1,17 @@
+{
+ "jaeg_ed_ma20": {
+  "source": "Jaeger, All About Hedge Funds, ch.16 Systematic Managers (Equity Hedge Funds and Global Asset Allocators), PDF p.254 and p.256 (long) and p.254 and p.256 (short)",
+  "long": [
+   "F|\"For example, we compare today's price with the average price over the past 20 trading days.\"",
+   "F|\"Figure 16–2 shows the cumulative profit that would have been earned by this very simple 1-day versus 20-day moving-average system.\"",
+   "E|\"If the short-term average is greater than the longer-term average, then prices are in an uptrend, and the system recommends a long position.\"",
+   "X|\"These very simple systems are reversal systems. The short-term average price is always either above or below the longer-term average price, so the system will always be either long or short.\""
+  ],
+  "short": [
+   "F|\"For example, we compare today's price with the average price over the past 20 trading days.\"",
+   "F|\"Figure 16–2 shows the cumulative profit that would have been earned by this very simple 1-day versus 20-day moving-average system.\"",
+   "E|\"If the short-term average is below the long-term average, then prices are in a downtrend, and the system recommends a short position.\"",
+   "X|\"These very simple systems are reversal systems. The short-term average price is always either above or below the longer-term average price, so the system will always be either long or short.\""
+  ]
+ }
+}

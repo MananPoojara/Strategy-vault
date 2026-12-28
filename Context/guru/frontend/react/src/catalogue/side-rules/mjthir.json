@@ -1,0 +1,17 @@
+{
+ "mjthir_thirteen": {
+  "source": "Mark G Johnson, Thirteen System, thirteen.go, lines 9-10, 17-18, 27-28 (no page number)",
+  "long": [
+   "F|\"COL1 is a count of the #days since the beginning of the price data\"",
+   "F|\"COL2 is the MACD function of the closes, using 13 and 130 (Fibonacci)\"",
+   "E|\"IF (COL1 > 100) AND (COL2[1] > 0) THEN BUYOPEN\"",
+   "X|\"IF (LONG > 0) AND (COL2[1] < 0) THEN REVERSE = OPEN\""
+  ],
+  "short": [
+   "F|\"COL1 is a count of the #days since the beginning of the price data\"",
+   "F|\"COL2 is the MACD function of the closes, using 13 and 130 (Fibonacci)\"",
+   "E|\"IF (COL1 > 100) AND (COL2[1] < 0) THEN SELLOPEN\"",
+   "X|\"IF (SHORT > 0) AND (COL2[1] > 0) THEN REVERSE = OPEN\""
+  ]
+ }
+}

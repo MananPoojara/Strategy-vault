@@ -1,0 +1,42 @@
+{
+ "cpgap_gap_fill_1": {
+  "source": "Seven Trading Systems for the S&P Futures, Chapter 3 Gap Fill, Chapter 3 PDF p.1 and p.3 (long and short)",
+  "long": [
+   "F|\"If the daily close is above the 100 day moving average then long trades are taken.\"",
+   "F|\"We will use Scenario I and Scenario II in the first trading system we develop to work with Gap patterns that open away from the previous day's close but still within the previous day's range (below the high and above the low).\"",
+   "E|\"If the Scenario Two condition is met then a long position is taken after the first minute of trading if the market is above its 100 day moving average.\"",
+   "X|\"Once a position is taken, there is a $500 stop loss (10 points in the E-mini S&P), a $200 profit target (4 points in the E-mini S&P), or exit at the close of the trading day.\""
+  ],
+  "short": [
+   "F|\"If the daily close is below the 100 day moving average then short trades are taken.\"",
+   "F|\"We will use Scenario I and Scenario II in the first trading system we develop to work with Gap patterns that open away from the previous day's close but still within the previous day's range (below the high and above the low).\"",
+   "E|\"If the Scenario One condition is met then a short position is taken after the first minute of trading if the market is below its 100 day moving average.\"",
+   "X|\"Once a position is taken, there is a $500 stop loss (10 points in the E-mini S&P), a $200 profit target (4 points in the E-mini S&P), or exit at the close of the trading day.\""
+  ]
+ },
+ "cpgap_gap_fill_combo": {
+  "source": "Seven Trading Systems for the S&P Futures, Chapter 7 Gap Fill Combination (Chapter 7 PDF p.1-2) with Chapter 3 PDF p.1 and p.3 and Chapter 4 PDF p.1 and p.3 (long and short)",
+  "long": [
+   "F|\"If the daily close is above the 100 day moving average then long trades are taken.\"",
+   "F|\"We will use Scenario I and Scenario II in the first trading system we develop to work with Gap patterns that open away from the previous day's close but still within the previous day's range (below the high and above the low).\"",
+   "F|\"These setups will focus on the more extreme Gaps where the open is outside of the previous day's range.\"",
+   "E|\"If the Scenario Two condition is met then a long position is taken after the first minute of trading if the market is above its 100 day moving average.\"",
+   "E|\"If the Scenario Four condition occurs then a long position is taken after the first minute of trading.\"",
+   "E|\"We have basically combined the code from both strategies into one strategy.\"",
+   "X|\"Once a position is taken, there is a $500 stop loss (10 points in the E-mini S&P), a $200 profit target (4 points in the E-mini S&P), or exit at the close of the trading day.\"",
+   "X|\"Once a position is taken, there is a $500 stop loss (10 points in the E-mini S&P) or exit at the close of the trading day.\"",
+   "X|\"there is a profit target in the Gap Fill I strategy. Because of this, we write the code so that the profit target only works when we have entries from Gap Fill I\""
+  ],
+  "short": [
+   "F|\"If the daily close is below the 100 day moving average then short trades are taken.\"",
+   "F|\"We will use Scenario I and Scenario II in the first trading system we develop to work with Gap patterns that open away from the previous day's close but still within the previous day's range (below the high and above the low).\"",
+   "F|\"These setups will focus on the more extreme Gaps where the open is outside of the previous day's range.\"",
+   "E|\"If the Scenario One condition is met then a short position is taken after the first minute of trading if the market is below its 100 day moving average.\"",
+   "E|\"If the Scenario Three condition occurs then a short position is taken after the first minute of trading.\"",
+   "E|\"We have basically combined the code from both strategies into one strategy.\"",
+   "X|\"Once a position is taken, there is a $500 stop loss (10 points in the E-mini S&P), a $200 profit target (4 points in the E-mini S&P), or exit at the close of the trading day.\"",
+   "X|\"Once a position is taken, there is a $500 stop loss (10 points in the E-mini S&P) or exit at the close of the trading day.\"",
+   "X|\"there is a profit target in the Gap Fill I strategy. Because of this, we write the code so that the profit target only works when we have entries from Gap Fill I\""
+  ]
+ }
+}

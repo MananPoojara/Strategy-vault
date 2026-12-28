@@ -1,0 +1,16 @@
+{
+ "gwta_plodder": {
+  "source": "Gallacher, Winner Take All, PLODDER (Technical Trading Systems - Operation), PDF p.100 (printed p.81) and p.103 (printed p.84), page images read, long and short",
+  "long": [
+   "F|\"Symmetry Longs and shorts are initiated using identical criteria.\"",
+   "E|\"Assuming an initial short position (we have to begin somewhere), that position will be maintained provided on any subsequent trading day the highest price of the previous ten days is not exceeded. When this condition does occur, the short position will be covered, and a long position will be taken.\"",
+   "X|\"The long position will then be held as long as the low price on any day is not below the lowest price of the previous ten days.\"",
+   "X|\"Each day a stop-sell order is placed one tick (the minimum price change between trades) below the low price of the previous ten days.\""
+  ],
+  "short": [
+   "F|\"Symmetry Longs and shorts are initiated using identical criteria.\"",
+   "E|\"Each day a stop-sell order is placed one tick (the minimum price change between trades) below the low price of the previous ten days.\"",
+   "X|\"Assuming an initial short position (we have to begin somewhere), that position will be maintained provided on any subsequent trading day the highest price of the previous ten days is not exceeded.\""
+  ]
+ }
+}

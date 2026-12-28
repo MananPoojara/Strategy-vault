@@ -1,0 +1,15 @@
+{
+ "dvent_entry1": {
+  "source": "Entry and Exit Confessions of a Champion Trader (Davey), Entry #1 \"Go With The Flow\", PDF p.20 (concept), p.21 (TradeStation code, long and short) and p.22 (plain English)",
+  "long": [
+   "F|\"the entry uses a 1 bar momentum - the close of the current bar minus the close of the previous bar.\" Code variable: \"Var: openloss(1000); //allowable loss per contract\"",
+   "E|\"if close>close[1] and (openpositionprofit<-openloss or marketposition=0) then buy next bar at market;\"",
+   "X|\"A second condition is as soon as a bar closes with a position showing a loss, the position is reversed.\""
+  ],
+  "short": [
+   "F|\"the entry uses a 1 bar momentum - the close of the current bar minus the close of the previous bar.\" Code variable: \"Var: openloss(1000); //allowable loss per contract\"",
+   "E|\"if close<close[1] and (openpositionprofit<-openloss or marketposition=0) then sellshort next bar at market;\"",
+   "X|\"A second condition is as soon as a bar closes with a position showing a loss, the position is reversed.\""
+  ]
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "dtwao_open_retrace": {
+  "source": "At The Open Trade (DayTradeToWin.com 2007), PDF p.14, 18, 21 and 31 (long) and p.21 and 35 (short); exit p.40-42",
+  "long": [
+   "F|\"We are using these 3 10- minute bars as our price action analysis.\" \"The candle Stick Bar opens at 9:20 AM ET. And Closes at 9:30 AM ET.\" \"the next step is to outline the highest high and lowest low of these 3, 10min bars.\"",
+   "F|\"The setup comes when the range of the highest high and lowest low is penetrated and the 10min bar closes above or below that range.\" \"Remember that the setup can be any 10min bar after we have our range determined.\"",
+   "F|\"For a buy setup: On the 4th bar, price penetrates the high of the highest high, and the closing price is above the highest high of the 3, 10-Min bars we are isolating, then we have a setup.\"",
+   "E|\"If we have a long setup, price penetrates the highest high, stays there and closes above it, we will go long at the highest high range which was just penetrated.\" \"Price needs to retrace to that level after closing above it.\"",
+   "X|\"The stops need to be at least 5 to 6 points. I use 6 point stops.\"",
+   "X|\"Enter a 2 Point profit target once you're in a trade.\"",
+   "X|\"If the trade does not trigger or a setup does not occur by 12:00Pm NOON, Lunch Time, we are finished for the day.\""
+  ],
+  "short": [
+   "F|\"We are using these 3 10- minute bars as our price action analysis.\" \"The candle Stick Bar opens at 9:20 AM ET. And Closes at 9:30 AM ET.\" \"the next step is to outline the highest high and lowest low of these 3, 10min bars.\"",
+   "F|\"The setup comes when the range of the highest high and lowest low is penetrated and the 10min bar closes above or below that range.\" \"Remember that the setup can be any 10min bar after we have our range determined.\"",
+   "F|\"A short setup is exactly the opposite: Price needs to penetrate, the lowest low of the 3, 10min bar range and close below it.\"",
+   "E|\"If we have a short setup, price penetrates the lowest low, stays there and closes below it, we will go short at the lowest low range which was just penetrated.\"",
+   "X|\"The stops need to be at least 5 to 6 points. I use 6 point stops.\"",
+   "X|\"Enter a 2 Point profit target once you're in a trade.\"",
+   "X|\"If the trade does not trigger or a setup does not occur by 12:00Pm NOON, Lunch Time, we are finished for the day.\""
+  ]
+ }
+}

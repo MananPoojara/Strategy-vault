@@ -1,0 +1,28 @@
+{
+ "ukalm_day_of_week": {
+  "source": "Stephen Eckett, The UK Stock Market Almanac 2016, Day of the week strategy, PDF p.126 (long and short) and p.128 (result)",
+  "long": [
+   "E|\"This suggests a strategy of going short the market for Monday (i.e. shorting at the close the previous Friday), switching to long on Tuesday,\"",
+   "E|\"and then long on Thursday and Friday\"",
+   "X|\"back to short on Wednesday,\"",
+   "X|\"(and back to short at the close of Friday).\""
+  ],
+  "short": [
+   "E|\"This suggests a strategy of going short the market for Monday (i.e. shorting at the close the previous Friday),\"",
+   "E|\"back to short on Wednesday,\"",
+   "X|\"switching to long on Tuesday,\"",
+   "X|\"and then long on Thursday and Friday\""
+  ]
+ },
+ "ukalm_tue_reverses_mon": {
+  "source": "Stephen Eckett, The UK Stock Market Almanac 2016, Tuesday reverses Monday, PDF p.74 (Portfolio 2 long, Portfolio 3 short) with p.71",
+  "long": [
+   "E|\"Portfolio 2: if the market is down on Monday this portfolio goes long the market at the end of Monday\"",
+   "X|\"and closes the position at the end of Tuesday\""
+  ],
+  "short": [
+   "E|\"Portfolio 3: similar to the above, with the addition that it also goes short the market on Tuesday if Monday was up\"",
+   "X|\"and closes the position at the end of Tuesday\" The book prints this for Portfolio 2; Portfolio 3 is \"similar to the above\"."
+  ]
+ }
+}

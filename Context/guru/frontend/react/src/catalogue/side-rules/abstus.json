@@ -1,0 +1,23 @@
+{
+ "abstus_supertrend": {
+  "source": "ST ALL FOR US MARKET.afl (SuperTrend, AmiBroker formula, author not named; code listing, no page numbers; read in full from the research share root)",
+  "long": [
+   "F|\"satr=Ref(ATR(1),0); for (i=1 ; i<pd1;i++) { satr=satr + Ref(ATR(1),-i); } satr=satr/pd1; Up=(H+L)/2+(Factor1*satr); Dn=(H+L)/2-(Factor1*satr);\"",
+   "F|\"if (Close[i]>Up[i-1]) { trend1[i]=1; } else if (Close[i]<Dn[i-1]) { trend1[i]=-1; }\"",
+   "F|\"if (trend1[i]>0 && Dn[i]<Dn[i-1]){ Dn[i]=Dn[i-1]; }\"",
+   "F|\"if (trend1[i]<0 && Up[i]>Up[i-1]) { Up[i]=Up[i-1]; }\"",
+   "E|\"Buy = trend1==1;\"",
+   "E|\"Buy=ExRem(Buy,Sell);\"",
+   "X|\"Sell= trend1==-1 ;\""
+  ],
+  "short": [
+   "F|\"satr=Ref(ATR(1),0); for (i=1 ; i<pd1;i++) { satr=satr + Ref(ATR(1),-i); } satr=satr/pd1; Up=(H+L)/2+(Factor1*satr); Dn=(H+L)/2-(Factor1*satr);\"",
+   "F|\"if (Close[i]>Up[i-1]) { trend1[i]=1; } else if (Close[i]<Dn[i-1]) { trend1[i]=-1; }\"",
+   "F|\"if (trend1[i]>0 && Dn[i]<Dn[i-1]){ Dn[i]=Dn[i-1]; }\"",
+   "F|\"if (trend1[i]<0 && Up[i]>Up[i-1]) { Up[i]=Up[i-1]; }\"",
+   "E|\"Short= trend1==-1 ;\"",
+   "E|\"short=ExRem(short,cover);\"",
+   "X|\"Cover= trend1==1 ;\""
+  ]
+ }
+}

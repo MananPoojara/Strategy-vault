@@ -426,5 +426,39 @@
    "X|We take another ¼ of the remaining position off the table once we double our initial risk/reward level (and continue to trail stop).",
    "X|After we take the second ¼ off (so half the position is remaining), we simply trail the stop 2 points from the high or low until our stop is hit."
   ]
+ },
+ "ws5_non_vix_market_timing": {
+  "source": "Larry Connors, 5-Week Live Web Seminar workbook, Market Timing, PDF p.130-131 (long) and p.131 (short)",
+  "long": [
+   "E|Today's high of the SPX (NDX, XBD or SOX) must be less than the 10-period MA.",
+   "E|Today's close of the SPX (NDX, XBD or SOX) must close 2.0% (6.0%, 8.0% or 8.0%) below its 10-period MA.",
+   "E|Buy the market on the close.",
+   "X|We use a 3-point stop on all positions.",
+   "X|Look to exit ½ position on the close of the day the price trades (intraday) above yesterday's 10-day moving average (reversion to the mean). Close out the remaining ½ position the following day. Or exit within two to four days."
+  ],
+  "short": [
+   "E|Today's low of the SPX (NDX, XBD or SOX) must be greater than the 10-period MA.",
+   "E|Today's close of the SPX (NDX, XBD or SOX) must close 2.0% (6.0%, 8.0% or 8.0%) above its 10-period MA.",
+   "E|Sell the market on the close.",
+   "X|We use a 3-point stop on all positions.",
+   "X|Look to exit ½ position on the close of the day the price trades (intraday) above yesterday's 10-day moving average (reversion to the mean). Close out the remaining ½ position the following day. Or exit within two to four days."
+  ]
+ },
+ "ws5_vix_iii_reversal": {
+  "source": "Larry Connors, 5-Week Live Web Seminar workbook, Market Timing, PDF p.129-130 (long) and p.129-130 (short)",
+  "long": [
+   "E|Today, the low of the VIX must be above its 10-day moving average.",
+   "E|Today, the VIX must close at least 10% above its 10-day moving average.",
+   "E|Buy the market on the close.",
+   "X|We use a 3-point stop on all positions.",
+   "X|Look to exit ½ position on the close of the day the VIX trades (intraday) above yesterday's 10-day moving average (reversion to the mean). Close out the remaining ½ position the following day. Or exit within two to four days."
+  ],
+  "short": [
+   "E|Today, the high of the VIX must be below its 10-day moving average.",
+   "E|Today, the VIX must close at least 10% below its 10-day moving average.",
+   "E|Sell the market on the close.",
+   "X|We use a 3-point stop on all positions.",
+   "X|Look to exit ½ position on the close of the day the VIX trades (intraday) above yesterday's 10-day moving average (reversion to the mean). Close out the remaining ½ position the following day. Or exit within two to four days."
+  ]
  }
 }

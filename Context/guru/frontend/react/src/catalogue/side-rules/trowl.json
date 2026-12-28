@@ -1,0 +1,15 @@
+{
+ "trowl_3": {
+  "source": "Trend Owl 3 System for TradeStation, Open Code.txt (lines 1-24 of the code listing; no page numbers)",
+  "long": [
+   "F|Condition1= C > Highest(H,15) - 4 * AvgTrueRange(15); Condition2= C < Highest(H,5) - 1.5 * AvgTrueRange(15); Condition3= Average(C,20) >  Average(C,40); Condition4= Adx(14) < 30;",
+   "E|IF MarketPosition<>1 THEN BEGIN IF Condition1 and Condition2 and Condition3 and Condition4 THEN Buy(\"Buy\") Next Bar  Highest(H,2) Stop; END;",
+   "X|IF MarketPosition=1 THEN BEGIN IF MaxTradeClose > EntryPrice + 1.5 * AvgTrueRange(15) THEN Sell(\"LX\") Next Bar  MaxTradeClose - 1.5 * AvgTrueRange(15) Stop; END;"
+  ],
+  "short": [
+   "F|Condition4= Adx(14) < 30; Condition5= C < Lowest(L,15) + 2 * AvgTrueRange(15); Condition6= C > Lowest(L,3)  + 1 * AvgTrueRange(15); Condition7= Average(C,20) <  Average(C,40);",
+   "E|IF MarketPosition<>-1 THEN BEGIN IF Condition4 and Condition5 and Condition6 and Condition7 THEN Sell Short(\"Sell\") Next Bar   Lowest(L,1) Stop; END;",
+   "X|IF MarketPosition=-1 THEN BEGIN IF MinTradeClose < EntryPrice - 2 * AvgTrueRange(15) THEN Buy to Cover(\"SX\") Next Bar  MinTradeClose + 1 * AvgTrueRange(15) Stop; END;"
+  ]
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "ckttm_dual_ma": {
+  "source": "Kirkpatrick, Time the Markets, ch. 9 Stock Market Data / Appendix C code, PDF p.13, 18 and 21 (long) and p.13, 18 and 21 (short)",
+  "long": [
+   "F|I developed through walk-forward optimization a technical system using two separate filtered, moving average crossover systems, one for tops and another for bottoms, both running concurrently.",
+   "F|I use the same basic formula for the filtered, moving averages but differentiate by using one to give only buy signals and the other to give only sell signals.",
+   "F|All entry signals are recorded at the close of the month and hypothetically executed at the opening price of the following month.",
+   "E|If Currentbar > SLen and FMA crosses above SMA*(1+Filter) then Begin Btime=currentbar+delay; Stime=0; End; If Currentbar = Btime then Buy this bar at close;",
+   "X|Protective and trailing stops, however, may signal intra-month whenever their requirements are met.",
+   "X|if LXStopLossPct > 0 and MarketPosition = 1 then Sell ( \"PctProtLX\" ) next bar at entryprice * ( 1 - LXStopLossPct/100 ) stop ;",
+   "X|ATRCalcLX = AvgTrueRange( ATRLengthLX ) * NumATRsLX ; If NumATRslx > 0 then begin if Marketposition = 1 then begin If high>poshigh then poshigh = high; Sell ( \"atrLX\" ) next bar at (poshigh - ATRCalcLX) stop;"
+  ],
+  "short": [
+   "F|I developed through walk-forward optimization a technical system using two separate filtered, moving average crossover systems, one for tops and another for bottoms, both running concurrently.",
+   "F|I use the same basic formula for the filtered, moving averages but differentiate by using one to give only buy signals and the other to give only sell signals.",
+   "F|All entry signals are recorded at the close of the month and hypothetically executed at the opening price of the following month.",
+   "E|If Currentbar > SLen and FMA crosses below SMA*(1- Filter) then Begin Stime=currentbar+delay; Btime=0; End; If Currentbar = Stime then Sellshort this bar at close;",
+   "X|Protective and trailing stops, however, may signal intra-month whenever their requirements are met.",
+   "X|if SXStopLossPct >0 and MarketPosition = -1 then Buy To Cover ( \"PctProtSX\" ) next bar at entryprice * ( 1 + SXStopLossPct/100 ) stop ;",
+   "X|ATRCalc = AvgTrueRange( ATRLength ) * NumATRs ;",
+   "X|Buy To Cover ( \"atrSX\" ) next bar at PosLow + ATRCalc stop;"
+  ]
+ }
+}

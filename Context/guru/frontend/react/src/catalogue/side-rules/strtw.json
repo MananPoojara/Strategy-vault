@@ -1,0 +1,436 @@
+{
+ "strtw_bj1": {
+  "source": "Trading Systems That Work, ch.5 Data Mining (Black Jack I), PDF pp.87-88 and 90-93 (long) and pp.87-88 and 90-93 (short)",
+  "long": [
+   "F|Trigger = Average(C, 200);",
+   "E|If C > Trigger and MarketPosition = 0 and (L < XAverage(L, 6) or L Crosses above XAverage(L, 6)) and C Crosses above XAverage(C, 6) and H < XAverage(H, 6) Then Begin Buy (\"Buy Support\") at C;",
+   "E|BSLevel = C;",
+   "E|If C > Trigger and MarketPosition = 0 and H Crosses above XAverage(H, 6) and C Crosses above XAverage(C, 6) Then Begin Buy (\"Buy Break\") at C;",
+   "X|Therefore, we will change the time-based stop slightly and turn it into a very tight trailing stop that will be triggered if the trade lasts for 11 days or more.",
+   "X|If BarsSinceEntry >= BarNo Then Begin ExitLong (\"Long time\") tomorrow at C Stop;",
+   "X|Therefore, we decide that we will add a profit target of 9.5% to the system.",
+   "X|ExitLong (\"Long profit\") tomorrow at BSLevel * (1 + PT*0.01) Limit;",
+   "X|For this system, we decide to aim for a minimum accepted profit of 1%.",
+   "X|If C > BSLevel * (1 + MP*0.01) Then ExitLong (\"Long stop\") tomorrow at BSLevel * (1 + MP*0.01) Stop;",
+   "X|A good compromise between these two phenomena, therefore, seems to be to place the stop in the middle of the interval, at the 1.5% level."
+  ],
+  "short": [
+   "F|Trigger = Average(C, 200);",
+   "E|If C < Trigger and MarketPosition = 0 and (H > XAverage(H, 6) or H Crosses below XAverage(H, 6)) and C Crosses below XAverage(C, 6) and L > XAverage(L, 6) Then Begin",
+   "E|Sell (\"Sell Resist.\") at C;",
+   "E|BSLevel = C;",
+   "E|If C < Trigger and MarketPosition = 0 and L Crosses below XAverage(L, 6) and C Crosses below XAverage(C, 6) Then Begin",
+   "E|Sell (\"Sell Break\") at C;",
+   "X|Therefore, we will change the time-based stop slightly and turn it into a very tight trailing stop that will be triggered if the trade lasts for 11 days or more.",
+   "X|If BarsSinceEntry >= BarNo Then Begin",
+   "X|ExitShort (\"Short time\") tomorrow at C Stop;",
+   "X|Therefore, we decide that we will add a profit target of 9.5% to the system.",
+   "X|ExitShort (\"Short profit\") tomorrow at BSLevel * (1 - PT*0.01) Limit;",
+   "X|For this system, we decide to aim for a minimum accepted profit of 1%.",
+   "X|If C < BSLevel * (1 - MP*0.01) Then ExitShort (\"Short stop\") tomorrow at BSLevel * (1 - MP*0.01) Stop;",
+   "X|A good compromise between these two phenomena, therefore, seems to be to place the stop in the middle of the interval, at the 1.5% level."
+  ]
+ },
+ "strtw_bj_bj": {
+  "source": "Trading Systems That Work, ch.5 Data Mining (Black Jack I entries, PDF pp.87-88) and ch.11 Working with Random Entries (Black Jack exits, PDF pp.227 and 295), PDF pp.87-88, 227, 295 (long) and pp.87-88, 227, 295 (short)",
+  "long": [
+   "F|Trigger = Average(C, 200);",
+   "E|If C > Trigger and MarketPosition = 0 and (L < XAverage(L, 6) or L Crosses above XAverage(L, 6)) and C Crosses above XAverage(C, 6) and H < XAverage(H, 6) Then Begin Buy (\"Buy Support\") at C;",
+   "E|BSLevel = C;",
+   "E|If C > Trigger and MarketPosition = 0 and H Crosses above XAverage(H, 6) and C Crosses above XAverage(C, 6) Then Begin Buy (\"Buy Break\") at C;",
+   "X|Exit with a loss if the market moves the wrong way by 1.1%",
+   "X|Exit with a profit if the market closes with a 0.6% open profit and then moves below this level.",
+   "X|Exit with a limit order if the open profit exceeds 2.8%.",
+   "X|Always exit at the close at the eighth day of the trade.",
+   "X|ExitLong (\"Long Target\") at EntryPrice * (1 + (2.8 * 0.01)) limit;",
+   "X|If Close > EntryPrice * (1 + (0.6 * 0.01)) Then ExitLong (\"Long Trailing\") at EntryPrice * (1 + (0.6 * 0.01)) stop;",
+   "X|ExitLong (\"Long Loss\") at EntryPrice * (1 - (1.1 * 0.01)) stop;",
+   "X|If BarsSinceEntry >= 8 Then Begin ExitLong (\"Long Time\") at Close;"
+  ],
+  "short": [
+   "F|Trigger = Average(C, 200);",
+   "E|If C < Trigger and MarketPosition = 0 and (H > XAverage(H, 6) or H Crosses below XAverage(H, 6)) and C Crosses below XAverage(C, 6) and L > XAverage(L, 6) Then Begin",
+   "E|Sell (\"Sell Resist.\") at C;",
+   "E|BSLevel = C;",
+   "E|If C < Trigger and MarketPosition = 0 and L Crosses below XAverage(L, 6) and C Crosses below XAverage(C, 6) Then Begin",
+   "E|Sell (\"Sell Break\") at C;",
+   "X|Exit with a loss if the market moves the wrong way by 1.1%",
+   "X|Exit with a profit if the market closes with a 0.6% open profit and then moves below this level.",
+   "X|Exit with a limit order if the open profit exceeds 2.8%.",
+   "X|Always exit at the close at the eighth day of the trade.",
+   "X|ExitShort (\"Short Target\") at EntryPrice * (1 - (2.8 * 0.01)) limit;",
+   "X|If Close < EntryPrice * (1 - (0.6 * 0.01)) Then ExitShort (\"Short Trailing\") at EntryPrice * (1 - (0.6 * 0.01)) stop;",
+   "X|ExitShort (\"Short Loss\") at EntryPrice * (1 + (1.1 * 0.01)) stop;",
+   "X|If BarsSinceEntry >= 8 Then Begin",
+   "X|ExitShort (\"Short Time\") at Close;"
+  ]
+ },
+ "strtw_gd2": {
+  "source": "Trading Systems That Work, ch.5 Data Mining (Gold Digger II), PDF pp.76-77 (long) and pp.76-77 (short)",
+  "long": [
+   "F|Condition1 = CloseW(2) > CloseW(1) and CloseW(1) > C and C[2] > C[1] and C[1] > C;",
+   "F|Condition2 = CloseW(2) < CloseW(1) and CloseW(1) < C and C[2] < C[1] and C[1] < C;",
+   "E|If Condition1 =True and MarketPosition = 0 Then Buy (\"Go long\") at open;",
+   "X|If C[2] < C[1] and C[1] < C Then ExitLong (\"Exit long\") at close;"
+  ],
+  "short": [
+   "F|Condition1 = CloseW(2) > CloseW(1) and CloseW(1) > C and C[2] > C[1] and C[1] > C;",
+   "F|Condition2 = CloseW(2) < CloseW(1) and CloseW(1) < C and C[2] < C[1] and C[1] < C;",
+   "E|If Condition2 = True and MarketPosition = 0 Then Sell (\"Go short\") at open;",
+   "X|If C[1] > C Then ExitShort (\"Exit short\") at close;"
+  ]
+ },
+ "strtw_gd1": {
+  "source": "Trading Systems That Work, ch.5 Data Mining (Gold Digger I), PDF p.74 (long) and p.74 (short)",
+  "long": [
+   "F|Condition1 = CloseM(1) > C and CloseW(1) > C and C[1] > C;",
+   "E|If Condition1 = True and MarketPosition = 0 Then Buy (\"Go long\") at open;",
+   "X|If C[2] < C[1] and C[1] < C Then ExitLong (\"Exit long\") at close;"
+  ],
+  "short": [
+   "F|Condition2 = CloseM(2) < CloseM(1) and CloseM(1) < C and CloseW(2) < CloseW(1) and CloseW(1) < C and C[2] < C[1] and C[1] < C;",
+   "E|If Condition2 = True and MarketPosition = 0 Then Sell (\"Go short\") at open;",
+   "X|If C[1] > C Then ExitShort (\"Exit short\") at close;"
+  ]
+ },
+ "strtw_gd2_5d": {
+  "source": "Trading Systems That Work, ch.11 Working with Random Entries (Gold Digger II, five-day version), PDF pp.202-203 (long) and pp.202-203 (short)",
+  "long": [
+   "F|Condition1 = CloseW(2) > CloseW(1) and CloseW(1) > C and C[2] > C[1] and C[1] > C;",
+   "F|Condition2 = CloseW(2) < CloseW(1) and CloseW(1) < C and C[2] < C[1] and C[1] < C;",
+   "E|If Condition1 = True and MarketPosition = 0 Then Buy (\"Go long\") at open;",
+   "X|Because we want this to continue to be a short-term strategy, we also start out with the assumption that no trade will be allowed to go on for longer than five days.",
+   "X|If BarsSinceEntry ≥ 5 Then Begin ExitLong (\"Exit long\") at close;"
+  ],
+  "short": [
+   "F|Condition1 = CloseW(2) > CloseW(1) and CloseW(1) > C and C[2] > C[1] and C[1] > C;",
+   "F|Condition2 = CloseW(2) < CloseW(1) and CloseW(1) < C and C[2] < C[1] and C[1] < C;",
+   "E|If Condition2 = True and MarketPosition = 0 Then Sell (\"Go short\") at open;",
+   "X|Because we want this to continue to be a short-term strategy, we also start out with the assumption that no trade will be allowed to go on for longer than five days.",
+   "X|If BarsSinceEntry ≥ 5 Then Begin",
+   "X|ExitShort (\"Exit short\") at close;"
+  ]
+ },
+ "strtw_gd": {
+  "source": "Trading Systems That Work, ch.11 Working with Random Entries (Gold Digger II, five-day exit and stops), PDF pp.202-203 and 205-206 (long) and pp.202-203 and 205-206 (short)",
+  "long": [
+   "F|Condition1 = CloseW(2) > CloseW(1) and CloseW(1) > C and C[2] > C[1] and C[1] > C;",
+   "F|Condition2 = CloseW(2) < CloseW(1) and CloseW(1) < C and C[2] < C[1] and C[1] < C;",
+   "E|If Condition1 = True and MarketPosition = 0 Then Buy (\"Go long\") at open;",
+   "X|If BarsSinceEntry ≥ 5 Then Begin ExitLong (\"Exit long\") at close;",
+   "X|ExitLong (\"Long profit\") tomorrow at 1.038 * EntryPrice limit;",
+   "X|ExitLong (\"Long loss\") tomorrow at 0.99 * EntryPrice stop;",
+   "X|If Close > 1.014 * EntryPrice Then ExitLong (\"Long prot.\") tomorrow at 1.014 * EntryPrice stop;"
+  ],
+  "short": [
+   "F|Condition1 = CloseW(2) > CloseW(1) and CloseW(1) > C and C[2] > C[1] and C[1] > C;",
+   "F|Condition2 = CloseW(2) < CloseW(1) and CloseW(1) < C and C[2] < C[1] and C[1] < C;",
+   "E|If Condition2 = True and MarketPosition = 0 Then Sell (\"Go short\") at open;",
+   "X|If BarsSinceEntry ≥ 5 Then Begin",
+   "X|ExitShort (\"Exit short\") at close;",
+   "X|ExitShort (\"Short profit\") tomorrow at 0.962 * EntryPrice limit;",
+   "X|ExitShort (\"Short loss\") tomorrow at 1.01 * EntryPrice stop;",
+   "X|If Close < 0.986 * EntryPrice Then ExitShort (\"Short prot.\") tomorrow at 0.986 * EntryPrice stop;"
+  ]
+ },
+ "strtw_gd_bj": {
+  "source": "Trading Systems That Work, ch.5 Data Mining (Gold Digger II entries, PDF pp.76-77) and ch.11 Working with Random Entries (Black Jack exits, PDF pp.227 and 295), PDF pp.76-77, 227, 295 (long) and pp.76-77, 227, 295 (short)",
+  "long": [
+   "F|Condition1 = CloseW(2) > CloseW(1) and CloseW(1) > C and C[2] > C[1] and C[1] > C;",
+   "F|Condition2 = CloseW(2) < CloseW(1) and CloseW(1) < C and C[2] < C[1] and C[1] < C;",
+   "E|If Condition1 =True and MarketPosition = 0 Then Buy (\"Go long\") at open;",
+   "X|Exit with a loss if the market moves the wrong way by 1.1%",
+   "X|Exit with a profit if the market closes with a 0.6% open profit and then moves below this level.",
+   "X|Exit with a limit order if the open profit exceeds 2.8%.",
+   "X|Always exit at the close at the eighth day of the trade.",
+   "X|ExitLong (\"Long Target\") at EntryPrice * (1 + (2.8 * 0.01)) limit;",
+   "X|If Close > EntryPrice * (1 + (0.6 * 0.01)) Then ExitLong (\"Long Trailing\") at EntryPrice * (1 + (0.6 * 0.01)) stop;",
+   "X|ExitLong (\"Long Loss\") at EntryPrice * (1 - (1.1 * 0.01)) stop;",
+   "X|If BarsSinceEntry >= 8 Then Begin ExitLong (\"Long Time\") at Close;"
+  ],
+  "short": [
+   "F|Condition1 = CloseW(2) > CloseW(1) and CloseW(1) > C and C[2] > C[1] and C[1] > C;",
+   "F|Condition2 = CloseW(2) < CloseW(1) and CloseW(1) < C and C[2] < C[1] and C[1] < C;",
+   "E|If Condition2 = True and MarketPosition = 0 Then Sell (\"Go short\") at open;",
+   "X|Exit with a loss if the market moves the wrong way by 1.1%",
+   "X|Exit with a profit if the market closes with a 0.6% open profit and then moves below this level.",
+   "X|Exit with a limit order if the open profit exceeds 2.8%.",
+   "X|Always exit at the close at the eighth day of the trade.",
+   "X|ExitShort (\"Short Target\") at EntryPrice * (1 - (2.8 * 0.01)) limit;",
+   "X|If Close < EntryPrice * (1 - (0.6 * 0.01)) Then ExitShort (\"Short Trailing\") at EntryPrice * (1 - (0.6 * 0.01)) stop;",
+   "X|ExitShort (\"Short Loss\") at EntryPrice * (1 + (1.1 * 0.01)) stop;",
+   "X|If BarsSinceEntry >= 8 Then Begin",
+   "X|ExitShort (\"Short Time\") at Close;"
+  ]
+ },
+ "strtw_meander_wk": {
+  "source": "Trading Systems That Work, ch.11 Working with Random Entries (Meander, weekly levels), PDF pp.208-210 (long) and pp.208-210 (short)",
+  "long": [
+   "F|Input: VSStd(2);",
+   "F|VSLow = C Data2 * (1 + (AvgVS - StdVS * VSStd));",
+   "E|If MarketPosition = 0 Then Begin Buy (\"Go long\") tomorrow at VSLow limit;",
+   "X|If BarsSinceEntry >= 5 Then Begin ExitLong (\"Long time\") at close;"
+  ],
+  "short": [
+   "F|Input: VSStd(2);",
+   "F|VSHigh = C Data2 * (1 + (AvgVS + StdVS * VSStd));",
+   "E|If MarketPosition = 0 Then Begin",
+   "E|Sell (\"Go short\") tomorrow at VSHigh limit;",
+   "X|If BarsSinceEntry >= 5 Then Begin",
+   "X|ExitShort (\"Short time\") at close;"
+  ]
+ },
+ "strtw_meander_wk_x": {
+  "source": "Trading Systems That Work, ch.11 Working with Random Entries (Meander plus stops), PDF pp.208-210 and 212 (long) and pp.208-210 and 212 (short)",
+  "long": [
+   "F|Input: VSStd(2);",
+   "F|VSLow = C Data2 * (1 + (AvgVS - StdVS * VSStd));",
+   "E|If MarketPosition = 0 Then Begin Buy (\"Go long\") tomorrow at VSLow limit;",
+   "X|If BarsSinceEntry >= 5 Then Begin ExitLong (\"Long time\") at close;",
+   "X|ExitLong (\"Long profit\") tomorrow at 1.032 * EntryPrice limit;",
+   "X|ExitLong (\"Long loss\") tomorrow at 0.982 * EntryPrice stop;",
+   "X|If Close > 1.0064 * EntryPrice Then ExitLong (\"Long prot.\") tomorrow at 1.0064 * EntryPrice stop;"
+  ],
+  "short": [
+   "F|Input: VSStd(2);",
+   "F|VSHigh = C Data2 * (1 + (AvgVS + StdVS * VSStd));",
+   "E|If MarketPosition = 0 Then Begin",
+   "E|Sell (\"Go short\") tomorrow at VSHigh limit;",
+   "X|If BarsSinceEntry >= 5 Then Begin",
+   "X|ExitShort (\"Short time\") at close;",
+   "X|ExitShort (\"Short profit\") tomorrow at 0.968 * EntryPrice limit;",
+   "X|ExitShort (\"Short loss\") tomorrow at 1.018 * EntryPrice stop;",
+   "X|If Close < 0.9936 * EntryPrice Then ExitShort (\"Short prot.\") tomorrow at 0.9936 * EntryPrice stop;"
+  ]
+ },
+ "strtw_meander_bj": {
+  "source": "Trading Systems That Work, ch.11 Working with Random Entries (Meander entries, PDF p.210; Black Jack exits, PDF pp.227 and 295), PDF pp.210, 227, 295 (long) and pp.210, 227, 295 (short)",
+  "long": [
+   "F|Input: VSStd(2);",
+   "F|VSLow = C Data2 * (1 + (AvgVS - StdVS * VSStd));",
+   "E|If MarketPosition = 0 Then Begin Buy (\"Go long\") tomorrow at VSLow limit;",
+   "X|Exit with a loss if the market moves the wrong way by 1.1%",
+   "X|Exit with a profit if the market closes with a 0.6% open profit and then moves below this level.",
+   "X|Exit with a limit order if the open profit exceeds 2.8%.",
+   "X|Always exit at the close at the eighth day of the trade.",
+   "X|ExitLong (\"Long Target\") at EntryPrice * (1 + (2.8 * 0.01)) limit;",
+   "X|If Close > EntryPrice * (1 + (0.6 * 0.01)) Then ExitLong (\"Long Trailing\") at EntryPrice * (1 + (0.6 * 0.01)) stop;",
+   "X|ExitLong (\"Long Loss\") at EntryPrice * (1 - (1.1 * 0.01)) stop;",
+   "X|If BarsSinceEntry >= 8 Then Begin ExitLong (\"Long Time\") at Close;"
+  ],
+  "short": [
+   "F|Input: VSStd(2);",
+   "F|VSHigh = C Data2 * (1 + (AvgVS + StdVS * VSStd));",
+   "E|If MarketPosition = 0 Then Begin",
+   "E|Sell (\"Go short\") tomorrow at VSHigh limit;",
+   "X|Exit with a loss if the market moves the wrong way by 1.1%",
+   "X|Exit with a profit if the market closes with a 0.6% open profit and then moves below this level.",
+   "X|Exit with a limit order if the open profit exceeds 2.8%.",
+   "X|Always exit at the close at the eighth day of the trade.",
+   "X|ExitShort (\"Short Target\") at EntryPrice * (1 - (2.8 * 0.01)) limit;",
+   "X|If Close < EntryPrice * (1 - (0.6 * 0.01)) Then ExitShort (\"Short Trailing\") at EntryPrice * (1 - (0.6 * 0.01)) stop;",
+   "X|ExitShort (\"Short Loss\") at EntryPrice * (1 + (1.1 * 0.01)) stop;",
+   "X|If BarsSinceEntry >= 8 Then Begin",
+   "X|ExitShort (\"Short Time\") at Close;"
+  ]
+ },
+ "strtw_dirslope": {
+  "source": "Trading Systems That Work, ch.7 Following the Trend (directional slope), PDF pp.102-104 (long) and pp.102-104 (short)",
+  "long": [
+   "F|EntryVal = Average(Close, EntryMA);",
+   "F|ExitVal = Average(Close, ExitMA);",
+   "F|Condition1 = EntryVal > EntryVal[1];",
+   "F|Condition2 = ExitVal > ExitVal[1];",
+   "F|Therefore, the two charts in conjunction tell us to go with an 18-bar Entry MA and an 8-bar Exit MA.",
+   "E|If Condition1 = True and Condition2 = True Then Buy at Close;",
+   "X|If Condition2 = False Then ExitLong at Close;"
+  ],
+  "short": [
+   "F|EntryVal = Average(Close, EntryMA);",
+   "F|ExitVal = Average(Close, ExitMA);",
+   "F|Condition1 = EntryVal > EntryVal[1];",
+   "F|Condition2 = ExitVal > ExitVal[1];",
+   "F|Therefore, the two charts in conjunction tell us to go with an 18-bar Entry MA and an 8-bar Exit MA.",
+   "E|If Condition1 = False and Condition2 = False Then Sell at Close;",
+   "X|If Condition2 = True Then ExitShort at Close;"
+  ]
+ },
+ "strtw_dirslope_x": {
+  "source": "Trading Systems That Work, ch.9 Getting Out (directional slope with exits), PDF pp.171-172 (long) and pp.171-172 (short)",
+  "long": [
+   "E|Enter long/short when the 18-bar average turns up/down.",
+   "X|Exit with a loss if the market moves the wrong way by 4%.",
+   "X|Exit with a small loss/breakeven if the market moves into (stays in) negative territory at or after bar 14.",
+   "X|Exit with a trailing stop, after bar 14, if the market moves the wrong way by 4% or more and ends up below the regression line for the original average trade.",
+   "X|Exit with a profit target if the market moves by 60% or more.",
+   "X|Exit with a profit if the trade lasts for 40 bars or more.",
+   "X|Enter into a neutral position if the 12-bar average changes direction.",
+   "X|ExitLong at EntryPrice * 1.60 Limit;",
+   "X|If BarsSinceEntry >= 40 Then ExitLong at Close;",
+   "X|If BarsSinceEntry >= 14 Then Begin If Highest(High, BarsSinceEntry) * 0.96 < EntryPrice * ( 1 + 0.0074 * BarsSinceEntry) Then ExitLong at Highest(High, BarsSinceEntry) * 0.96 Stop;",
+   "X|ExitLong at EntryPrice Stop;",
+   "X|ExitLong at EntryPrice * 0.96 Stop;"
+  ],
+  "short": [
+   "E|Enter long/short when the 18-bar average turns up/down.",
+   "X|Exit with a loss if the market moves the wrong way by 4%.",
+   "X|Exit with a small loss/breakeven if the market moves into (stays in) negative territory at or after bar 14.",
+   "X|Exit with a trailing stop, after bar 14, if the market moves the wrong way by 4% or more and ends up below the regression line for the original average trade.",
+   "X|Exit with a profit target if the market moves by 60% or more.",
+   "X|Exit with a profit if the trade lasts for 40 bars or more.",
+   "X|Enter into a neutral position if the 12-bar average changes direction.",
+   "X|ExitShort at EntryPrice * 0.40 Limit;",
+   "X|If BarsSinceEntry >= 40 Then ExitShort at Close;",
+   "X|If BarsSinceEntry >= 14 Then Begin",
+   "X|If Lowest(Low, BarsSinceEntry) * 1.04 > EntryPrice * ( 1 - 0.0074 * BarsSinceEntry) Then ExitShort at Lowest(Low, BarsSinceEntry) * 1.04 Stop;",
+   "X|ExitShort at EntryPrice Stop;",
+   "X|ExitShort at EntryPrice * 1.04 Stop;"
+  ]
+ },
+ "strtw_dbs1a": {
+  "source": "Trading Systems That Work, ch.7 Following the Trend (Dynamic Breakout System 1a), PDF pp.112-113 (long) and pp.112-113 (short)",
+  "long": [
+   "F|HistVol = StdDev(C, 30);",
+   "F|DeltaHistVol = (HistVol - YestHistVol) / HistVol;",
+   "F|EntryLB = YestEntryLB * (1 + DeltaHistVol);",
+   "F|EntryLB = MaxList(EntryLB, MinLB);",
+   "F|EntryLB = MinList(EntryLB, MaxLB);",
+   "F|ExitLB = EntryLB * 0.5;",
+   "E|Buy Tomorrow at Highest(High, EntryLB) Stop;",
+   "X|ExitLong Tomorrow at Lowest(Low, ExitLB) Stop;"
+  ],
+  "short": [
+   "F|HistVol = StdDev(C, 30);",
+   "F|DeltaHistVol = (HistVol - YestHistVol) / HistVol;",
+   "F|EntryLB = YestEntryLB * (1 + DeltaHistVol);",
+   "F|EntryLB = MaxList(EntryLB, MinLB);",
+   "F|EntryLB = MinList(EntryLB, MaxLB);",
+   "F|ExitLB = EntryLB * 0.5;",
+   "E|Sell Tomorrow at Lowest(Low, EntryLB) Stop;",
+   "X|ExitShort Tomorrow at Highest(High, ExitLB) Stop;"
+  ]
+ },
+ "strtw_dbs1b": {
+  "source": "Trading Systems That Work, ch.7 Following the Trend (Dynamic Breakout System 1b), PDF p.115 (long) and p.115 (short)",
+  "long": [
+   "F|HistVol = StdDev(C, 30);",
+   "F|DeltaHistVol = (HistVol - YestHistVol) / HistVol;",
+   "F|EntryLB = YestEntryLB *(1 + DeltaHistVol);",
+   "F|EntryLB = MaxList(EntryLB, MinEntryLB);",
+   "F|EntryLB = MinList(EntryLB, MaxEntryLB);",
+   "F|ExitLB = YestExitLB * (1 - DeltaHistVol);",
+   "F|ExitLB = MinList(ExitLB, MaxExitLB);",
+   "F|ExitLB = MaxList(ExitLB, MinExitLB);",
+   "E|Buy Tomorrow at Highest(High, EntryLB) Stop;",
+   "X|ExitLong Tomorrow at Lowest(Low, ExitLB) Stop;"
+  ],
+  "short": [
+   "F|HistVol = StdDev(C, 30);",
+   "F|DeltaHistVol = (HistVol - YestHistVol) / HistVol;",
+   "F|EntryLB = YestEntryLB *(1 + DeltaHistVol);",
+   "F|EntryLB = MaxList(EntryLB, MinEntryLB);",
+   "F|EntryLB = MinList(EntryLB, MaxEntryLB);",
+   "F|ExitLB = YestExitLB * (1 - DeltaHistVol);",
+   "F|ExitLB = MinList(ExitLB, MaxExitLB);",
+   "F|ExitLB = MaxList(ExitLB, MinExitLB);",
+   "E|Sell Tomorrow at Lowest(Low, EntryLB) Stop;",
+   "X|ExitShort Tomorrow at Highest(High, ExitLB) Stop;"
+  ]
+ },
+ "strtw_dbs2a": {
+  "source": "Trading Systems That Work, ch.7 Following the Trend (Dynamic Breakout System 2a), PDF p.116 (long) and p.116 (short)",
+  "long": [
+   "F|HistVol = StdDev(C, 30) * VolFactor",
+   "F|HalfHistVol = HistVol * 0.5;",
+   "F|LongEntry = Highest(High, 20) + HistVol;",
+   "F|LongExit = Lowest(Low, 20) - HalfHistVol;",
+   "E|Buy Tomorrow at LongEntry Stop;",
+   "X|ExitLong Tomorrow at LongExit Stop;"
+  ],
+  "short": [
+   "F|HistVol = StdDev(C, 30) * VolFactor",
+   "F|HalfHistVol = HistVol * 0.5;",
+   "F|ShortEntry = Lowest(Low, 20) - HistVol;",
+   "F|ShortExit = Highest(High, 20) + HalfHistVol;",
+   "E|Sell Tomorrow at ShortEntry Stop;",
+   "X|ExitShort Tomorrow at ShortExit Stop;"
+  ]
+ },
+ "strtw_dbs_x": {
+  "source": "Trading Systems That Work, ch.7 Following the Trend (DBS 1b, PDF p.115) and ch.10 Adding Long-term Exits, PDF pp.115 and 183 (long) and pp.115 and 183 (short)",
+  "long": [
+   "F|HistVol = StdDev(C, 30);",
+   "F|DeltaHistVol = (HistVol - YestHistVol) / HistVol;",
+   "F|EntryLB = YestEntryLB *(1 + DeltaHistVol);",
+   "F|EntryLB = MaxList(EntryLB, MinEntryLB);",
+   "F|EntryLB = MinList(EntryLB, MaxEntryLB);",
+   "F|ExitLB = YestExitLB * (1 - DeltaHistVol);",
+   "F|ExitLB = MinList(ExitLB, MaxExitLB);",
+   "F|ExitLB = MaxList(ExitLB, MinExitLB);",
+   "E|Buy Tomorrow at Highest(High, EntryLB) Stop;",
+   "X|ExitLong Tomorrow at Lowest(Low, ExitLB) Stop;",
+   "X|Exit with a loss if the market moves the wrong way by 4%.",
+   "X|Exit with a small loss/breakeven if the market moves into (stays in) negative territory at or after bar 30.",
+   "X|Exit with a trailing stop, after bar 30, if the market moves the wrong way by 4% or more and ends up below the regression line for the original average trade.",
+   "X|Exit with a limit order if the open profit exceeds 70%.",
+   "X|Exit with a profit if the trade lasts for more than 100 bars."
+  ],
+  "short": [
+   "F|HistVol = StdDev(C, 30);",
+   "F|DeltaHistVol = (HistVol - YestHistVol) / HistVol;",
+   "F|EntryLB = YestEntryLB *(1 + DeltaHistVol);",
+   "F|EntryLB = MaxList(EntryLB, MinEntryLB);",
+   "F|EntryLB = MinList(EntryLB, MaxEntryLB);",
+   "F|ExitLB = YestExitLB * (1 - DeltaHistVol);",
+   "F|ExitLB = MinList(ExitLB, MaxExitLB);",
+   "F|ExitLB = MaxList(ExitLB, MinExitLB);",
+   "E|Sell Tomorrow at Lowest(Low, EntryLB) Stop;",
+   "X|ExitShort Tomorrow at Highest(High, ExitLB) Stop;",
+   "X|Exit with a loss if the market moves the wrong way by 4%.",
+   "X|Exit with a small loss/breakeven if the market moves into (stays in) negative territory at or after bar 30.",
+   "X|Exit with a trailing stop, after bar 30, if the market moves the wrong way by 4% or more and ends up below the regression line for the original average trade.",
+   "X|Exit with a limit order if the open profit exceeds 70%.",
+   "X|Exit with a profit if the trade lasts for more than 100 bars."
+  ]
+ },
+ "strtw_sdb": {
+  "source": "Trading Systems That Work, ch.7 Following the Trend (Standard Deviation Breakout), PDF p.126 (long) and p.126 (short)",
+  "long": [
+   "F|Inputs: BandLen(60);",
+   "F|UpBand = XAverage(High, BandLen) + 2 * StdDev(High, BandLen);",
+   "E|Buy tomorrow at UpBand Stop;",
+   "X|ExitLong tomorrow at XAverage(Low, BandLen) Stop;"
+  ],
+  "short": [
+   "F|Inputs: BandLen(60);",
+   "F|LoBand = XAverage(Low, BandLen) - 2 * StdDev(Low, BandLen);",
+   "E|Sell tomorrow at LoBand Stop;",
+   "X|ExitShort tomorrow at XAverage(High, BandLen) Stop;"
+  ]
+ },
+ "strtw_sdb_x": {
+  "source": "Trading Systems That Work, ch.7 Following the Trend (SDB, PDF p.126) and ch.10 Adding Long-term Exits, PDF pp.126 and 192-193 (long) and pp.126 and 192-193 (short)",
+  "long": [
+   "F|Inputs: BandLen(60);",
+   "F|UpBand = XAverage(High, BandLen) + 2 * StdDev(High, BandLen);",
+   "E|Buy tomorrow at UpBand Stop;",
+   "X|ExitLong tomorrow at XAverage(Low, BandLen) Stop;",
+   "X|Exit with a loss if the market moves the wrong way by 5.5%.",
+   "X|Exit with a small loss/breakeven if the market moves into (stays in) negative territory at or after bar 40.",
+   "X|Exit with a trailing stop, after bar 40, if the market moves the wrong way by 5.5% or more and ends up below the regression line for the original average trade.",
+   "X|Exit with a limit order if the open profit exceeds 75%.",
+   "X|Exit with a profit if the trade lasts for more than 105 bars."
+  ],
+  "short": [
+   "F|Inputs: BandLen(60);",
+   "F|LoBand = XAverage(Low, BandLen) - 2 * StdDev(Low, BandLen);",
+   "E|Sell tomorrow at LoBand Stop;",
+   "X|ExitShort tomorrow at XAverage(High, BandLen) Stop;",
+   "X|Exit with a loss if the market moves the wrong way by 5.5%.",
+   "X|Exit with a small loss/breakeven if the market moves into (stays in) negative territory at or after bar 40.",
+   "X|Exit with a trailing stop, after bar 40, if the market moves the wrong way by 5.5% or more and ends up below the regression line for the original average trade.",
+   "X|Exit with a limit order if the open profit exceeds 75%.",
+   "X|Exit with a profit if the trade lasts for more than 105 bars."
+  ]
+ }
+}

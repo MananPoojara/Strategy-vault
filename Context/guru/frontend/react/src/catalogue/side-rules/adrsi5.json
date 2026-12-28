@@ -1,0 +1,22 @@
+{
+ "adrsi5_rsi5": {
+  "source": "Del Aguila, Como invertir en el Mercado de Futuros: Nivel Avanzado, A Corto Plazo, PDF p.69 (printed 69)",
+  "long": [
+   "F|\"Utilice el RSI a cinco días en los cuadros diarios.\"",
+   "F|\"Las bandas para la compra y venta tienen que ser 20 y 80 respectivamente.\"",
+   "E|\"Para la compra espere hasta que el indicador entre en la zona de 20 para abajo.\"",
+   "E|\"La compra se realizará al día siguiente que el indicador entró a la zona de los 20 y si es que los precios siguieron bajando.\"",
+   "X|\"Ganancias se tomaran al segundo día de entrado al mercado.\"",
+   "X|\"El stop inicial debe situarse a $500 dólares del precio de entrada.\"",
+   "X|\"Cuando los precios se muevan a nuestro favor el stop debe moverse al precio de entrada.\""
+  ],
+  "short": [
+   "F|\"Utilice el RSI a cinco días en los cuadros diarios.\"",
+   "F|\"Las bandas para la compra y venta tienen que ser 20 y 80 respectivamente.\"",
+   "E|\"La venta es exactamente lo opuesto.\" The book does not print the short rule in full.",
+   "X|\"Ganancias se tomaran al segundo día de entrado al mercado.\"",
+   "X|\"El stop inicial debe situarse a $500 dólares del precio de entrada.\"",
+   "X|\"Cuando los precios se muevan a nuestro favor el stop debe moverse al precio de entrada.\""
+  ]
+ }
+}

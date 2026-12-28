@@ -1,0 +1,23 @@
+{
+ "sbank_hl": {
+  "source": "S&P BankBook Day Trading System manual, The Opening High-Low Range (HL Signal) and Rules for Trading, PDF p.8 and p.9 (long) and p.8 and p.9 (short)",
+  "long": [
+   "F|\"Use first half hour price bar to determine HIGH-LOW RANGE RULE\" (Rule 1: \"No new trade for the first half hour.\")",
+   "E|\"1. If the opening price is higher than the previous days close, place a buy order for 1 contract at the high of the first 30 minute price bar.\"",
+   "E|\"3. If the opening price is within .20 points of the previous days close, it is recommended that this is not a very good indication of strength one way or the other and should be disregarded. In other words, don't trade this signal this day.\"",
+   "E|\"Rule 5: No new entry trades to be taken during last ¾ hours of trading (3:30 pm E.S.T) before the close.\"",
+   "X|\"When your order is hit, then place a protective sell stop 10 points lower (Eg: 1450 to 1440) than your fill price, along with an M.O.C. (Market on Close) order to sell 1 contract.\"",
+   "X|\"Rule 3: After you have placed your original entry and its stop, place an exit stop M.O.C. (Market On Close) order.\" (\"Just make sure you are flat at the end of the day.\")",
+   "X|\"Rule 4: If your trade goes your way to the tune of a 20 point profit, pull your stop loss order up to your entry price. From there on, carry a 20 point trailing stop till your MOC order is filled.\""
+  ],
+  "short": [
+   "F|\"Use first half hour price bar to determine HIGH-LOW RANGE RULE\" (Rule 1: \"No new trade for the first half hour.\")",
+   "E|\"2. If the opening price is lower than the previous days close, place a sell order for 1 contract at the low of the first 30 minute price bar.\"",
+   "E|\"3. If the opening price is within .20 points of the previous days close, it is recommended that this is not a very good indication of strength one way or the other and should be disregarded. In other words, don't trade this signal this day.\"",
+   "E|\"Rule 5: No new entry trades to be taken during last ¾ hours of trading (3:30 pm E.S.T) before the close.\"",
+   "X|\"When your order is hit, then place a protective buy stop 10 points (Eg: 1450 to 1460) above your fill price, along with an M.O.C order to buy 1 contract.\"",
+   "X|\"Rule 3: After you have placed your original entry and its stop, place an exit stop M.O.C. (Market On Close) order.\" (\"Just make sure you are flat at the end of the day.\")",
+   "X|\"Rule 4: If your trade goes your way to the tune of a 20 point profit, pull your stop loss order up to your entry price. From there on, carry a 20 point trailing stop till your MOC order is filled.\""
+  ]
+ }
+}

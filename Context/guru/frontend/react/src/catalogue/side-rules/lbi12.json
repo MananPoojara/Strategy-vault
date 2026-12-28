@@ -1,0 +1,193 @@
+{
+ "lbi12_chl": {
+  "source": "Lukac, Brorsen, Irwin, A Comparison of Twelve Technical Trading Systems, Appendix A, PDF p.44 (book p.33), long and short",
+  "long": [
+   "F|A price channel is a time interval (present day included) which is L days in length.",
+   "F|The highest high is the highest price in the previous (L-1) days.",
+   "E|Buy long when today's high or open is above the highest high in daily price channel.",
+   "E|Entry or exit of a position occurs if (a) the open is above (below) the daily channel high (low) on a random day then a long (short) position is entered (exited) at the open price, (b) if the daily high (low) is above (below) the channel high (low) then a buy (sell) signal is given, with the entry (exit) price assumed to be just above (below) the channel high (low).",
+   "X|System is always in the market -- never goes neutral.",
+   "X|Offset and reverse (OAR) is a term describing the offsetting of a previous futures position and the initiating of a new position which is opposite of the previous one."
+  ],
+  "short": [
+   "F|A price channel is a time interval (present day included) which is L days in length.",
+   "F|The lowest low is the lowest price in the previous (L-1) days.",
+   "E|Sell short when today's low or open is below the lowest low in the daily price channel.",
+   "E|Entry or exit of a position occurs if (a) the open is above (below) the daily channel high (low) on a random day then a long (short) position is entered (exited) at the open price, (b) if the daily high (low) is above (below) the channel high (low) then a buy (sell) signal is given, with the entry (exit) price assumed to be just above (below) the channel high (low).",
+   "X|System is always in the market -- never goes neutral.",
+   "X|Offset and reverse (OAR) is a term describing the offsetting of a previous futures position and the initiating of a new position which is opposite of the previous one."
+  ]
+ },
+ "lbi12_rnq": {
+  "source": "Lukac, Brorsen, Irwin, A Comparison of Twelve Technical Trading Systems, Appendix A, PDF p.50-51 (book p.39-40), long and short",
+  "long": [
+   "F|The True High (TH) is the higher of today's high or yesterday's close.",
+   "F|The True Low (TL) is the lower of today's low or yesterday's close.",
+   "F|The Daily Price Range (DR) is TH minus TL.",
+   "F|The Average Daily Price Range (ADR) is the arithmetic mean of DR for N days.",
+   "F|N is the number of days, today inclusive, used to calculate the Range Quotient.",
+   "F|HH is the highest high in N days.",
+   "F|LL is the lowest low in N days.",
+   "F|The Total Price Range (TR) equals HH minus LL.",
+   "F|The Range Quotient (RQ) equals (1-ADR/TR) * 100.",
+   "F|Entry Threshold (ET) is the RQ value beyond which buy or sell signals occur.",
+   "F|A (+) sign is assigned to RQ if today's close is above the close of day 1 of the N day interval and a (-) sign if it is below.",
+   "E|Buy long, next day's open, if RQ is greater than +ET.",
+   "X|Sell offset on next day's open when sign of RQ changes from (+) to (-)."
+  ],
+  "short": [
+   "F|The True High (TH) is the higher of today's high or yesterday's close.",
+   "F|The True Low (TL) is the lower of today's low or yesterday's close.",
+   "F|The Daily Price Range (DR) is TH minus TL.",
+   "F|The Average Daily Price Range (ADR) is the arithmetic mean of DR for N days.",
+   "F|N is the number of days, today inclusive, used to calculate the Range Quotient.",
+   "F|HH is the highest high in N days.",
+   "F|LL is the lowest low in N days.",
+   "F|The Total Price Range (TR) equals HH minus LL.",
+   "F|The Range Quotient (RQ) equals (1-ADR/TR) * 100.",
+   "F|Entry Threshold (ET) is the RQ value beyond which buy or sell signals occur.",
+   "F|A (+) sign is assigned to RQ if today's close is above the close of day 1 of the N day interval and a (-) sign if it is below.",
+   "E|Sell short, next day's open, if RQ is less than -ET.",
+   "X|Buy offset on next day's open when sign of RQ changes from (-) to (+)."
+  ]
+ },
+ "lbi12_mii": {
+  "source": "Lukac, Brorsen, Irwin, A Comparison of Twelve Technical Trading Systems, Appendix A, PDF p.46-47 (book p.35-36), long and short",
+  "long": [
+   "F|The Price Channel is N consecutive days of futures prices including today.",
+   "F|The Reference Day (RD) is the first day of the price channel.",
+   "F|Stop Close Only (SCO) is the order used to trigger a reverse in position.",
+   "F|The Reference Day Theoretical High (RDTH) is the high of the RD (lst day) or the previous day's close, whichever is higher.",
+   "E|Buy long if today's close is greater (above) the RDTH. Initiate a SCO order.",
+   "X|After the initial position is taken, the system offsets and reverses (OAR)."
+  ],
+  "short": [
+   "F|The Price Channel is N consecutive days of futures prices including today.",
+   "F|The Reference Day (RD) is the first day of the price channel.",
+   "F|Stop Close Only (SCO) is the order used to trigger a reverse in position.",
+   "F|The Reference Day Theoretical Low (RDTL) is the low of the RD (lst day) or the previous day's close, whichever is lower.",
+   "E|Sell short if today's close is less (below) the RDTL. Initiate a SCO order.",
+   "X|After the initial position is taken, the system offsets and reverses (OAR)."
+  ]
+ },
+ "lbi12_lso": {
+  "source": "Lukac, Brorsen, Irwin, A Comparison of Twelve Technical Trading Systems, Appendix A, PDF p.45-46 (book p.34-35), long and short",
+  "long": [
+   "F|N - number of days in the price channel including today's price.",
+   "F|L - number of consecutive days in the reference interval (defined below).",
+   "F|The Reference Interval (RI) is the group of consecutive days at the opposite end of the price channel from today's price, L days in length.",
+   "F|The highest high in the reference interval is defined as the Reference Interval High (RIH).",
+   "E|Buy long, on the close, if today's close is higher (greater) than the reference interval high within the N-day channel.",
+   "X|The exit point to go neutral, known as a stop, is defined as (RIH + RIL). This applies if the system is long or short.",
+   "X|If long (short), place a sell (buy) stop order halfway between the RIH and RIL. This is an intraday stop calculated everyday.",
+   "X|If the stop is triggered the system is stopped out and the trader has a neutral position."
+  ],
+  "short": [
+   "F|N - number of days in the price channel including today's price.",
+   "F|L - number of consecutive days in the reference interval (defined below).",
+   "F|The Reference Interval (RI) is the group of consecutive days at the opposite end of the price channel from today's price, L days in length.",
+   "F|The lowest low in the reference interval is defined as the Reference Interval Low (RIL).",
+   "E|Sell short, on the close, if today's close is lower (less) than the reference interval low within the N-day channel.",
+   "X|The exit point to go neutral, known as a stop, is defined as (RIH + RIL). This applies if the system is long or short.",
+   "X|If long (short), place a sell (buy) stop order halfway between the RIH and RIL. This is an intraday stop calculated everyday.",
+   "X|If the stop is triggered the system is stopped out and the trader has a neutral position."
+  ]
+ },
+ "lbi12_ref": {
+  "source": "Lukac, Brorsen, Irwin, A Comparison of Twelve Technical Trading Systems, Appendix A, PDF p.51-52 (book p.40-41), long and short",
+  "long": [
+   "F|The Reference Moving Average (RMA) is the simple average of the closing prices over the last N days.",
+   "F|The Daily Reference Deviation (DRD) is the difference between each day's close and the RMA for that day. DRD will be positive (+) when the close is above the RMA and negative (-) when below the RMA.",
+   "F|The Net Deviation Value (NDV) is the sum of the DRD's for the previous N days.",
+   "F|The Total Deviation Value (TDV) is the sum of the absolute values of the DRD's for the previous N days.",
+   "F|The Reference Deviation Value (RDV) for a particular day is the ratio of the NDV/TDV x 100 on the particular day.",
+   "F|The Entry Threshold (ET) is the arbitrary value of the RDV beyond which buy and sell signals are generated.",
+   "E|Buy long on tomorrow's open if RDV is greater than +ET.",
+   "X|Sell offset on tomorrow's open if RDV is less than zero."
+  ],
+  "short": [
+   "F|The Reference Moving Average (RMA) is the simple average of the closing prices over the last N days.",
+   "F|The Daily Reference Deviation (DRD) is the difference between each day's close and the RMA for that day. DRD will be positive (+) when the close is above the RMA and negative (-) when below the RMA.",
+   "F|The Net Deviation Value (NDV) is the sum of the DRD's for the previous N days.",
+   "F|The Total Deviation Value (TDV) is the sum of the absolute values of the DRD's for the previous N days.",
+   "F|The Reference Deviation Value (RDV) for a particular day is the ratio of the NDV/TDV x 100 on the particular day.",
+   "F|The Entry Threshold (ET) is the arbitrary value of the RDV beyond which buy and sell signals are generated.",
+   "E|Sell short on tomorrow's open if RDV is less than -ET.",
+   "X|Buy offset on tomorrow's open if RDV is greater than zero."
+  ]
+ },
+ "lbi12_dmc": {
+  "source": "Lukac, Brorsen, Irwin, A Comparison of Twelve Technical Trading Systems, Appendix A, PDF p.52-53 (book p.41-42), long and short",
+  "long": [
+   "F|Number of days in longer moving average is NL.",
+   "F|Number of days in shorter moving average is NS.",
+   "F|Shorter moving average is SMA.",
+   "F|Longer moving average is LMA.",
+   "F|Offset and reverse is OAR.",
+   "E|Buy long on tomorrow's open when the SMA is greater than (above) the LMA.",
+   "X|System is reversing, always in the market either long or short, thus is OAR when it trades."
+  ],
+  "short": [
+   "F|Number of days in longer moving average is NL.",
+   "F|Number of days in shorter moving average is NS.",
+   "F|Shorter moving average is SMA.",
+   "F|Longer moving average is LMA.",
+   "F|Offset and reverse is OAR.",
+   "E|Sell short on tomorrow's open when the SMA is less than (below) the LMA.",
+   "X|System is reversing, always in the market either long or short, thus is OAR when it trades."
+  ]
+ },
+ "lbi12_dri": {
+  "source": "Lukac, Brorsen, Irwin, A Comparison of Twelve Technical Trading Systems, Appendix A, PDF p.47-48 (book p.36-37), long and short",
+  "long": [
+   "F|The Net Price Change (NPC) is defined as today's close minus the closing price N days ago.",
+   "F|The Total Price Change (TPC) is defined as the sum of the absolute value of all daily price changes (closing price to closing price) over N days.",
+   "F|The Directional Indicator (DI), expressed as a percent, is defined as the (NPC + TPC) x 100 [as printed].",
+   "F|The Entry Threshold (ET) is the percent (positive or negative) which when crossed by the DI generates a buy or sell signal.",
+   "F|Neutral Zone (NZ) is the DI values between the positive and negative ET's.",
+   "E|Buy long on tomorrow's open when today's DI becomes equal to or more positive than the positive entry threshold (+ET).",
+   "X|Sell (offset) on tomorrow's open when today's DI becomes less than or equal to zero."
+  ],
+  "short": [
+   "F|The Net Price Change (NPC) is defined as today's close minus the closing price N days ago.",
+   "F|The Total Price Change (TPC) is defined as the sum of the absolute value of all daily price changes (closing price to closing price) over N days.",
+   "F|The Directional Indicator (DI), expressed as a percent, is defined as the (NPC + TPC) x 100 [as printed].",
+   "F|The Entry Threshold (ET) is the percent (positive or negative) which when crossed by the DI generates a buy or sell signal.",
+   "F|Neutral Zone (NZ) is the DI values between the positive and negative ET's.",
+   "E|Sell short on tomorrow's open when today's DI becomes equal to or more negative than the negative entry threshold (-ET).",
+   "X|Buy (offset) on tomorrow's open, when today's DI becomes greater than or equal to zero."
+  ]
+ },
+ "lbi12_mab": {
+  "source": "Lukac, Brorsen, Irwin, A Comparison of Twelve Technical Trading Systems, Appendix A, PDF p.52 (book p.41), long and short",
+  "long": [
+   "F|The Moving Average with Percent Price Band uses a simple moving average with a price band centered around it based on a percent of futures price.",
+   "F|The upper and lower price bands create a neutral zone in which the system is out of the market.",
+   "E|Buy long on tomorrow's open when today's closing price is higher than the upper band limit.",
+   "X|Sell offset on tomorrow's open when today's closing price drops below the moving average."
+  ],
+  "short": [
+   "F|The Moving Average with Percent Price Band uses a simple moving average with a price band centered around it based on a percent of futures price.",
+   "F|The upper and lower price bands create a neutral zone in which the system is out of the market.",
+   "E|Sell short on tomorrow's open when today's closing price is below the lower band limit.",
+   "X|Buy offset on tomorrow's open when today's closing price rises above the moving average."
+  ]
+ },
+ "lbi12_alx": {
+  "source": "Lukac, Brorsen, Irwin, A Comparison of Twelve Technical Trading Systems, Appendix A, PDF p.56 (book p.45), long and short",
+  "long": [
+   "F|The High Extreme Point (HEP) is the highest high obtained while in a long trade.",
+   "F|The Low Extreme Point (LEP) is the lowest low obtained while in a short trade.",
+   "F|The percent filter (X%) is the percent of an extreme point used to generate trades.",
+   "E|Buy long on the close if the closing price rises X% above an LEP.",
+   "X|System always offsets and reverses."
+  ],
+  "short": [
+   "F|The High Extreme Point (HEP) is the highest high obtained while in a long trade.",
+   "F|The Low Extreme Point (LEP) is the lowest low obtained while in a short trade.",
+   "F|The percent filter (X%) is the percent of an extreme point used to generate trades.",
+   "E|Sell short on the close if the closing price falls X% below an HEP.",
+   "X|System always offsets and reverses."
+  ]
+ }
+}

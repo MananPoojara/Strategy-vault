@@ -1,0 +1,19 @@
+{
+ "scaankr_a": {
+  "source": "Stocks & Commodities V.7:10 (Aan, \"Key reversal days\"), PDF pp.1 and 4 (long) and pp.1 and 4 (short)",
+  "long": [
+   "F|\"I required that the reversal day be the highest high or lowest low for the most recent n number of days.\"",
+   "E|\"Of course, long trades are handled in an inverse manner.\" The book does not print the long entry in full.",
+   "E|\"If a bullish reversal day occurs while in a short position, the position is simply reversed.\"",
+   "X|\"The trade was entered on the open immediately following the pattern and a protective stop placed one point above the highs or below the low of the reversal day.\"",
+   "X|\"I chose a simple high/low trailing stop.\""
+  ],
+  "short": [
+   "F|\"I required that the reversal day be the highest high or lowest low for the most recent n number of days.\"",
+   "F|\"three reversal patterns (Figure 1) that have two things in common: a high that is higher than the previous day's high and a close that is below yesterday's close.\"",
+   "E|\"If the market has made a new high for the most recent 30 trading days and a reversal pattern occurs, sell tomorrow on the opening.\"",
+   "X|\"Use an initial protective stop one point above the high of the day prior to entry (the new 30-day high).\"",
+   "X|\"Liquidate the trade on a stop at the high of the most recent 10 days.\""
+  ]
+ }
+}

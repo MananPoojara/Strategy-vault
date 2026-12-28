@@ -1,0 +1,69 @@
+{
+ "bsspy_breakout": {
+  "source": "Laurent Bernut, Algorithmic Short Selling with Python, Ch.5 Regime Definition, PDF p.83-90 (long) and p.83-90 (short)",
+  "long": [
+   "F|Popular durations are 252 trading days (which works out as 52 weeks), and 100 and 50 trading days.",
+   "E|If the price makes a new high over x number of periods, the regime is bullish.",
+   "E|1. If the high is the highest of x periods, then hl is 1.",
+   "X|2. Otherwise, if the low is the lowest of x periods, then hl is -1.",
+   "X|3. If neither of these conditions is true, hl is N/A."
+  ],
+  "short": [
+   "F|Popular durations are 252 trading days (which works out as 52 weeks), and 100 and 50 trading days.",
+   "E|If the price makes a fresh low over x number of periods, the regime is bearish.",
+   "E|2. Otherwise, if the low is the lowest of x periods, then hl is -1.",
+   "X|1. If the high is the highest of x periods, then hl is 1.",
+   "X|3. If neither of these conditions is true, hl is N/A."
+  ]
+ },
+ "bsspy_sma": {
+  "source": "Laurent Bernut, Algorithmic Short Selling with Python, Ch.5 Regime Definition, PDF p.83-90 (long) and p.83-90 (short)",
+  "long": [
+   "F|st = 50 lt = 200",
+   "E|When the faster moving average is above the slower one, the regime is bullish.",
+   "E|bull +1: sma_st >= sma_lt , bear -1: sma_st <= sma_lt",
+   "X|When it is below the slower one, the regime is bearish."
+  ],
+  "short": [
+   "F|st = 50 lt = 200",
+   "E|When it is below the slower one, the regime is bearish.",
+   "E|bull +1: sma_st >= sma_lt , bear -1: sma_st <= sma_lt",
+   "X|When the faster moving average is above the slower one, the regime is bullish."
+  ]
+ },
+ "bsspy_ema": {
+  "source": "Laurent Bernut, Algorithmic Short Selling with Python, Ch.5 Regime Definition, PDF p.83-90 (long) and p.83-90 (short)",
+  "long": [
+   "F|There may be further refinements as to the type of moving averages from simple to exponential, triangular, adaptive.",
+   "F|st = 50 lt = 200",
+   "E|When the faster moving average is above the slower one, the regime is bullish.",
+   "E|bull +1: ema_st >= ema_lt , bear -1: ema_st <= ema_lt",
+   "X|When it is below the slower one, the regime is bearish."
+  ],
+  "short": [
+   "F|There may be further refinements as to the type of moving averages from simple to exponential, triangular, adaptive.",
+   "F|st = 50 lt = 200",
+   "E|When it is below the slower one, the regime is bearish.",
+   "E|bull +1: ema_st >= ema_lt , bear -1: ema_st <= ema_lt",
+   "X|When the faster moving average is above the slower one, the regime is bullish."
+  ]
+ },
+ "bsspy_turtle": {
+  "source": "Laurent Bernut, Algorithmic Short Selling with Python, Ch.5 Regime Definition, PDF p.83-90 (long) and p.83-90 (short)",
+  "long": [
+   "F|slow = 50 fast = 20",
+   "E|the legendary Chicago Turtle Traders entered on 50-day highs and closed on 20-day lows",
+   "E|np.where(_slow == 1,np.where(_fast == 1,1,0),",
+   "E|\"_slow: Long/Short direction\", \"_fast: trailing stop loss\"",
+   "X|The shorter duration is the stop loss.",
+   "X|The slower duration is used for entries. The faster duration is used for exits."
+  ],
+  "short": [
+   "F|slow = 50 fast = 20",
+   "E|np.where(_slow == -1, np.where(_fast ==-1,-1,0),0)",
+   "E|The longer duration gives the direction; long or short. This is the blue line, based on the 50-day high/low.",
+   "X|The shorter duration is the stop loss.",
+   "X|The slower duration is used for entries. The faster duration is used for exits."
+  ]
+ }
+}

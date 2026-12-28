@@ -1,0 +1,15 @@
+{
+ "kdsfp_inside": {
+  "source": "Karl Dittmann, The Simplest Forex Pips, PDF p.6 (setup), p.9 (long), p.10 (short), p.13 (profit exit), p.14 (stop loss)",
+  "long": [
+   "F|\"Identify the current trend. (For example: use 200SMA or 200EMA to identify the current trend. If the price is below the EMA – the current trend is down. If the price is above the EMA – the current trend is up or opposite)\" \"The 2nd – signal candle must close “inside” the 1st – start candle\"",
+   "E|\"LONG TRADE SETUP: We BUY at the breakout of the high of the 2nd (signal) candle + 1 pip if the current trend is up and the signal candle (2nd candle) is going up.\"",
+   "X|\"Your profit target is 10-30 pips. Use a trailing stop order to maximize your profit.\" \"If you BUY – place a stop 1 pip below the 2nd (signal) candle\""
+  ],
+  "short": [
+   "F|\"Identify the current trend. (For example: use 200SMA or 200EMA to identify the current trend. If the price is below the EMA – the current trend is down. If the price is above the EMA – the current trend is up or opposite)\" \"The 2nd – signal candle must close “inside” the 1st – start candle\"",
+   "E|\"SHORT TRADE SETUP We SELL at the breakout of the low of the 2nd (signal) candle – 1 pip if the current trend is down and the signal candle (the 2nd candle) is going down.\"",
+   "X|\"Your profit target is 10-30 pips. Use a trailing stop order to maximize your profit.\" \"if you SELL – place a stop 1 pip above the 2nd (signal) candle\""
+  ]
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "rpets_gap_fade": {
+  "source": "Rotella, The Elements of Successful Trading, ch. 13, 'Gaps', printed p.270 (PDF p.313, read from page image, long and short)",
+  "long": [
+   "E|Buy if the market gaps open 1% below the previous close",
+   "X|close out the position at the end of the day."
+  ],
+  "short": [
+   "E|Sell if the market gaps open 1% above the previous close",
+   "X|close out the position at the end of the day."
+  ]
+ },
+ "rpets_three_closes": {
+  "source": "Rotella, The Elements of Successful Trading, ch. 13, 'Consecutive Closes', printed p.274 (PDF p.317, read from page image, long and short)",
+  "long": [
+   "E|Buy market on close if the market closes higher three days in a row",
+   "X|close out the position at the close of the fifth day."
+  ],
+  "short": [
+   "E|Sell market on close if the market closes lower three days in a row",
+   "X|close out the position at the close of the fifth day."
+  ]
+ }
+}

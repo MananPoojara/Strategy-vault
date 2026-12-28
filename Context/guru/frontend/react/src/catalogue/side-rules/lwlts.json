@@ -1,0 +1,41 @@
+{
+ "lwlts_gsv_bonds": {
+  "source": "Long-Term Secrets to Short-Term Trading, ch. 8 Greatest Swing Value (Bonds), PDF p.127-128 (long) and p.128 (short)",
+  "long": [
+   "F|\"In this case, the first part of the setup is to have today's close lower than the close 5 days ago\"; \"I also want to limit my buying to only one of 3 days of the week; they are Tuesday, Wednesday, and Friday.\"",
+   "E|\"I will take the difference from open to the high for each of the past 4 days and divide that by 4 to get the average \"buy swing.\"\"; \"I will be a buyer above the opening at an amount equal to 180 percent of the 4-day swing value average.\"",
+   "X|\"Whether long or short, my stop is $1,600. I will take profits on the first profitable opening after being in the trade for 2 days.\""
+  ],
+  "short": [
+   "F|\"The sell setup consists of Bonds closing greater than the close 6 days ago\"",
+   "E|\"The sell signal is a mirror image in that I take the distance from the open to the low for each of the last 4 days and divide by 4 to get the average. This is also multiplied by 180 percent and subtracted from the opening if the sell setup exits.\"",
+   "X|\"Whether long or short, my stop is $1,600. I will take profits on the first profitable opening after being in the trade for 2 days.\""
+  ]
+ },
+ "lwlts_gsv_sp": {
+  "source": "Long-Term Secrets to Short-Term Trading, ch. 8 Greatest Swing Value (S&P 500), PDF p.128 (long and short)",
+  "long": [
+   "F|\"demanding Bonds close higher than 15 days ago for a buy and lower than 15 days ago for a sell\"; \"Our TDW filter will be to buy on Monday, Tuesday, or Wednesday.\"; \"The setup also consists of a close lower than 6 days ago for a buy, higher than six days ago for a sell\"",
+   "E|\"we will take 180 percent of the 4-day average buy swing value (the highs minus the opens)\"",
+   "X|\"using a flat dollar stop of $2,500 and the bailout exit\""
+  ],
+  "short": [
+   "F|\"demanding Bonds close higher than 15 days ago for a buy and lower than 15 days ago for a sell\"; \"Shorts will be taken any day but Monday.\"; \"The setup also consists of a close lower than 6 days ago for a buy, higher than six days ago for a sell\"",
+   "E|\"we will take 180 percent of the 4-day average ... for sell, the 4-day average swing sell value (closes minus the lows)\"",
+   "X|\"using a flat dollar stop of $2,500 and the bailout exit\""
+  ]
+ },
+ "lwlts_talon_sp": {
+  "source": "Long-Term Secrets to Short-Term Trading, ch. 4 Volatility Breakouts (Talon), PDF p.76-77 (long and short)",
+  "long": [
+   "F|\"measure the amount of price movement from the high 3 days ago to today's low. That is Step 1. Step 2 is to take the swing distance from the high 1 day ago minus the low 3 days ago. Finally, we will use the largest of these values as our basic volatility measurement\"",
+   "E|\"The rules are to buy at 80 percent of the swing value above the opening\"",
+   "X|\"Use a dollar stop of $1,750 and my bailout exit.\""
+  ],
+  "short": [
+   "F|\"measure the amount of price movement from the high 3 days ago to today's low. That is Step 1. Step 2 is to take the swing distance from the high 1 day ago minus the low 3 days ago. Finally, we will use the largest of these values as our basic volatility measurement\"",
+   "E|\"sell at 120 percent of the swing value below the opening\"",
+   "X|\"Use a dollar stop of $1,750 and my bailout exit.\""
+  ]
+ }
+}

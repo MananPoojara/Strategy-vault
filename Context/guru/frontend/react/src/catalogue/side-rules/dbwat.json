@@ -1,0 +1,32 @@
+{
+ "dbwat_baseline": {
+  "source": "Kevin Davey, Building Winning Algorithmic Trading Systems, Appendix A, Strategy 1: Baseline Strategy (No Randomness), PDF p.262 (long and short; same code block)",
+  "long": [
+   "E|\"if close<close[1] and close[1]<close[2]  then begin buy ncontracts Contracts next bar at market;\"",
+   "X|\"SetStopContract; setstoploss(minlist(ssl1*BigPointValue*avgtruerange(14),ssl));\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "E|\"if close>close[1] and close[1]>close[2]  then begin SellShort ncontracts Contracts  next bar at market;\"",
+   "X|\"SetStopContract; setstoploss(minlist(ssl1*BigPointValue*avgtruerange(14),ssl));\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "dbwat_wfbo": {
+  "source": "Kevin Davey, Building Winning Algorithmic Trading Systems, ch.13 Walk-Forward Primer, PDF p.131 (prose rules) and p.133 (code, printed p.119)",
+  "long": [
+   "E|\"Enter long if the close is a \"Y\"-day low close\"",
+   "E|\"if close=lowest(close,Y) then buy next bar at market;\"",
+   "X|\"Stop-loss of \"Z\"\"",
+   "X|\"SetStopLoss(Z);\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "E|\"Enter short if the close is an \"X\"-day high close\"",
+   "E|\"if close=highest(close,X) then sellshort next bar at market;\"",
+   "X|\"Stop-loss of \"Z\"\"",
+   "X|\"SetStopLoss(Z);\"",
+   "X|The book does not give an exact exit."
+  ]
+ }
+}

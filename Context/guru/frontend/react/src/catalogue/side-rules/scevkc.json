@@ -1,0 +1,48 @@
+{
+ "scevkc_a": {
+  "source": "Stocks & Commodities V.17:12 (Evens, \"Keltner Channel\"), PDF p.3 and p.4 (long) and p.3 and p.4 (short)",
+  "long": [
+   "F|\"AvPrice=(C+H+L)/3 Middle MA= 10-day SMA(AvPrice) Band MA = 10-day SMA(H-L) Upper band = Middle MA+ Band MA Lower band = Middle MA - Band MA\"",
+   "E|\"Method A Long: Close above upper band\"",
+   "X|\"Methods A and B are stop and reverse (SAR) and always in the market\""
+  ],
+  "short": [
+   "F|\"AvPrice=(C+H+L)/3 Middle MA= 10-day SMA(AvPrice) Band MA = 10-day SMA(H-L) Upper band = Middle MA+ Band MA Lower band = Middle MA - Band MA\"",
+   "E|\"Method A Short: Close below lower band\"",
+   "X|\"Methods A and B are stop and reverse (SAR) and always in the market\""
+  ]
+ },
+ "scevkc_b": {
+  "source": "Stocks & Commodities V.17:12 (Evens, \"Keltner Channel\"), PDF p.3 and p.4 (long) and p.3 and p.4 (short)",
+  "long": [
+   "E|\"Method B Long: Close below lower band\"",
+   "X|\"Methods A and B are stop and reverse (SAR) and always in the market\""
+  ],
+  "short": [
+   "E|\"Method B Short: Close above upper band\"",
+   "X|\"Methods A and B are stop and reverse (SAR) and always in the market\""
+  ]
+ },
+ "scevkc_c": {
+  "source": "Stocks & Commodities V.17:12 (Evens, \"Keltner Channel\"), PDF p.3 and p.4 (long) and p.3 and p.4 (short)",
+  "long": [
+   "E|\"Method C Long: Close above upper band and RSI(14) > 50\"",
+   "X|\"Exit long: Close below lower band or RSI(14) < 50\""
+  ],
+  "short": [
+   "E|\"Short: Close under lower band and RSI(14) < 50\"",
+   "X|\"Exit short: Close above upper band or RSI(14) > 50\""
+  ]
+ },
+ "scevkc_d": {
+  "source": "Stocks & Commodities V.17:12 (Evens, \"Keltner Channel\"), PDF p.3 and p.4 (long) and p.3 and p.4 (short)",
+  "long": [
+   "E|\"Method D Long: Close below lower band and RSI(14) >50\"",
+   "X|\"Exit long: Close above upper band or RSI(14) < 50\""
+  ],
+  "short": [
+   "E|\"Short: Close above upper band and RSI(14) <50\"",
+   "X|\"Exit short: Close below lower band or RSI(14) > 50\""
+  ]
+ }
+}

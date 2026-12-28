@@ -1,0 +1,25 @@
+{
+ "sckzlun_delay": {
+  "source": "Stocks & Commodities V.15:6 (Katz & McCormick, \"Lunar Cycles and Trading\"), PDF p.3 incl. Figure 1 (long) and PDF p.3 incl. Figure 1 (short)",
+  "long": [
+   "F|\"Inputs: L1(0);\"",
+   "F|\"FullMoonDate = SA_MoonPhaseDate (Date[5], 2);\"",
+   "F|\"NewMoonDate = SA_MoonPhaseDate (Date[5], 0);\"",
+   "F|\"If Date < FullMoonDate And Date Tomorrow >= FullMoonDate Then Value1 = 1;\"",
+   "E|\"If there was a full moon L1 days ago, then buy at market\"",
+   "E|\"If Value1[L1] > 0 Then Buy At Market;\"",
+   "X|The book does not give an exact exit.",
+   "X|\"No stops or filters are used to improve the trades.\""
+  ],
+  "short": [
+   "F|\"Inputs: L1(0);\"",
+   "F|\"FullMoonDate = SA_MoonPhaseDate (Date[5], 2);\"",
+   "F|\"NewMoonDate = SA_MoonPhaseDate (Date[5], 0);\"",
+   "F|\"If Date < NewMoonDate And Date Tomorrow >= NewMoonDate Then Value2 = 1;\"",
+   "E|\"if there was a new moon L1 days ago, then sell at market.\"",
+   "E|\"If Value2[L1] > 0 Then Sell At Market;\"",
+   "X|The book does not give an exact exit.",
+   "X|\"No stops or filters are used to improve the trades.\""
+  ]
+ }
+}

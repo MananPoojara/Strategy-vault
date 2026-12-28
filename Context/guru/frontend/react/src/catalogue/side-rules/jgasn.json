@@ -1,0 +1,15 @@
+{
+ "jgasn_js_aspects": {
+  "source": "Gillen, Astro Stats for the New York Stock Exchange, Ch.7 Jupiter-stats, PDF p.44 (printed p.37) long and short",
+  "long": [
+   "E|\"The sextile and square aspect of Jupiter and Saturn fall into the category of the 70 - 100 percent accuracy, and the market will move up 16 days before and 16 days after the aspected date.\"",
+   "E|\"Sixteen B is the starting date 16 days before the aspect is due, and the next column will give you the aspected date.\"",
+   "X|\"Sixteen A, is the date for the 16 days after the aspect.\""
+  ],
+  "short": [
+   "E|\"With the trine and opposition aspect of Jupiter and Saturn the DJIA is subject to be down 16 days before and 16 days after the aspect.\"",
+   "E|\"Sixteen B is the starting date 16 days before the aspect is due, and the next column will give you the aspected date.\"",
+   "X|\"Sixteen A, is the date for the 16 days after the aspect.\""
+  ]
+ }
+}

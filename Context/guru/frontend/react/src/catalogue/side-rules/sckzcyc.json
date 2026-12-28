@@ -1,0 +1,19 @@
+{
+ "sckzcyc_thrust": {
+  "source": "Stocks & Commodities V.17:2 (Katz & McCormick, \"Trading Stocks With A Cyclical System\"), PDF p.3, Figure 1 (long) and PDF p.3, Figure 1 (short)",
+  "long": [
+   "F|\"INPUTS: THRESH(4), K(3), M(63), HLD(10);\"",
+   "F|\"Value1 = StdDev (C[M]-C[M+K], 20);\"",
+   "F|\"Value2 = C[M] - C[M+K];\"",
+   "E|\"If Value2 > Thresh * Value1 Then Buy At Market;\"",
+   "X|\"If BarsSinceEntry(0) > Hld Then Begin If MarketPosition > 0 Then ExitLong At Market;\""
+  ],
+  "short": [
+   "F|\"INPUTS: THRESH(4), K(3), M(63), HLD(10);\"",
+   "F|\"Value1 = StdDev (C[M]-C[M+K], 20);\"",
+   "F|\"Value2 = C[M] - C[M+K];\"",
+   "E|\"If Value2 < -Thresh * Value1 Then Sell At Market;\"",
+   "X|\"If BarsSinceEntry(0) > Hld Then Begin ... If MarketPosition < 0 Then ExitShort At Market; End;\""
+  ]
+ }
+}

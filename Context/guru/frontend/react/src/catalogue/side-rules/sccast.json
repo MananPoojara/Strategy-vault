@@ -1,0 +1,15 @@
+{
+ "sccast_ivvol": {
+  "source": "Stocks & Commodities V.21:6 (Castleman, \"Forecasting Trends With Indexes: Using Implied Volatility And Volume\"), Figure 4 TradeStation code, PDF p.4 (long) and p.4 (short)",
+  "long": [
+   "F|\"Inputs: refLength1(29),refLength2(25),lookBackIV(252),lookBackVolume(50);\" \"currentIV = close of data2;\" \"avgVolume = average(volume,10);\" \"dayLengthLong = intportion(refLength1 - 0.5*refLength2* ((currentIV - lowestIV)/(highestIV - lowestIV) + (avgVolume - lowestVolume)/ (highestVolume-lowestVolume)));\"",
+   "E|\"If high>highest(high[1],dayLengthLong) then buy next bar on open;\"",
+   "X|\"If low<lowest(low[1],dayLengthShort) then sell Short next bar on open;\""
+  ],
+  "short": [
+   "F|\"Inputs: refLength1(29),refLength2(25),lookBackIV(252),lookBackVolume(50);\" \"currentIV = close of data2;\" \"avgVolume = average(volume,10);\" \"dayLengthShort = intportion(refLength1 - 0.5*refLength2* ((highestIV - currentIV)/(highestIV - lowestIV) + (highestVolume - avgVolume)/ (highestVolume-lowestVolume)));\"",
+   "E|\"If low<lowest(low[1],dayLengthShort) then sell Short next bar on open;\"",
+   "X|\"If high>highest(high[1],dayLengthLong) then buy next bar on open;\""
+  ]
+ }
+}

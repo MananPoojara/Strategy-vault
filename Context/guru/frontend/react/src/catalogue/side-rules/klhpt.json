@@ -1,0 +1,28 @@
+{
+ "klhpt_cci_right": {
+  "source": "High Probability Trading Setups for the Currency Market, Part 2 Setup 2 \"Do the Right Thing\" CCI Trade, PDF p.29 (long) and p.29 (short)",
+  "long": [
+   "F|On the daily or the hourly charts place the CCI indicator with standard input of 20.",
+   "E|Note the very last time the CCI registered a reading of greater than +100 before dropping back below the +100 zone. Take a measure of the peak CCI reading and record it. If CCI once again trades above the +100 and if its value exceeds the prior peak reading, go long at market at the close of the candle.",
+   "X|Measure the low of the candle and use it as your stop. If the position moves in your favor by the amount of your original stop, sell half and move stop to breakeven. Take profit on the rest of the trade when position moves to two times your stop."
+  ],
+  "short": [
+   "F|On the daily or the hourly charts place the CCI indicator with standard input of 20.",
+   "E|Note the very last time the CCI registered a reading of less than -100 before poking above the -100 zone. Take a measure of the peak CCI reading and record it. If CCI once again trades below the -100 and if its value exceeds the prior low reading, go short at market at the close of the candle.",
+   "X|Measure the high of the candle and use it as your stop. If the position moves in your favor by the amount of your original stop, sell half and move the stop on the remainder of the position to breakeven. Take profit on the rest of the trade when position moves to two times your stop."
+  ]
+ },
+ "klhpt_rsi_coaster": {
+  "source": "High Probability Trading Setups for the Currency Market, Part 2 Setup 4 RSI Rollercoaster, PDF p.43 (long) and p.43 (short)",
+  "long": [
+   "F|RSI reading must be less than 30. Wait for an up candle to form and close with an RSI reading greater than 30.",
+   "E|Go long at market on the open of the next candle.",
+   "X|Place your stop at the swing low. Exit half of the position at 50% of the risk and immediately move the stop on the rest to breakeven. Exit the rest of the position when one or the other following condition is met: Stopped at breakeven; Trade first moves into overbought territory marked by RSI readings of greater than 70 and then eventually drops from that zone. As soon as RSI declines below 70, sell at market on the close of that candle."
+  ],
+  "short": [
+   "F|RSI reading must be greater than 70. Wait for a down candle to form and close with an RSI reading less than 70.",
+   "E|Go short at market on the open of the next candle.",
+   "X|Place stop at the the swing high. Exit half of the position at 50% of the risk and immediately move the stop on the rest to breakeven. Exit the rest of the position when one or the other following condition is met: Stopped at breakeven; Trade first moves into oversold territory marked by RSI readings of less than 30 and then eventually rises out of that zone. As soon as RSI increases above 30, buy at market on the close of that candle."
+  ]
+ }
+}

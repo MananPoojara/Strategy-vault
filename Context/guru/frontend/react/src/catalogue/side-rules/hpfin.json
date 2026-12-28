@@ -1,0 +1,15 @@
+{
+ "hpfin_sma_42_252": {
+  "source": "Hilpisch, Python for Finance (2nd ed.), ch.15 Trading Strategies, Simple Moving Averages, PDF p.506 (long) and p.506 (short)",
+  "long": [
+   "F|\"SMA1 = 42 SMA2 = 252\"",
+   "E|\"Go long (= +1) when the shorter SMA is above the longer SMA.\"",
+   "X|\"Go short (= -1) when the shorter SMA is below the longer SMA.\""
+  ],
+  "short": [
+   "F|\"SMA1 = 42 SMA2 = 252\"",
+   "E|\"Go short (= -1) when the shorter SMA is below the longer SMA.\"",
+   "X|\"Go long (= +1) when the shorter SMA is above the longer SMA.\""
+  ]
+ }
+}

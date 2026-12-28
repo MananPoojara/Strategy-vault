@@ -1,0 +1,54 @@
+{
+ "rgt_cbo12": {
+  "source": "Ruggiero and Toghraie, Traders' Secrets, ch. 11 (Al Gerebizza analysis), printed p.319 (PDF p.335, long and short)",
+  "long": [
+   "E|Buy at Highest (high,N) stop;",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|Sell at Lowest (Low,N) stop;",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "rgt_cbo_dollar": {
+  "source": "Ruggiero and Toghraie, Traders' Secrets, ch. 7 (Ed Pomeranz analysis), printed p.205 (PDF p.221, long and short)",
+  "long": [
+   "F|DXAve=Average(DX,Len) of Data2;",
+   "F|DXMom=Close of Data2-value1;",
+   "F|This confirmation only allows long trades when the dollar is below a given moving average and short trades when it is above.",
+   "E|If DXMom<0 then Buy Highest(High,EntLen) + 1 point Stop;",
+   "X|Exitlong at Lowest(Low,ExtLen)-1 point stop;"
+  ],
+  "short": [
+   "F|DXAve=Average(DX,Len) of Data2;",
+   "F|DXMom=Close of Data2-value1;",
+   "F|This confirmation only allows long trades when the dollar is below a given moving average and short trades when it is above.",
+   "E|If DXMom>0 then Sell Lowest(Low,EntLen) - 1 point Stop;",
+   "X|Exitshort at Highest(High,ExtLen)+1 point stop"
+  ]
+ },
+ "rgt_ma3": {
+  "source": "Ruggiero and Toghraie, Traders' Secrets, ch. 9 (John Fritz analysis), printed p.269 and p.270 (PDF p.285 and p.286, long and short)",
+  "long": [
+   "E|IF (Average(Close,Length1)[1] < Average(Close,Length2)[1] OR Average(Close,Length2)[1] < Average(Close,Length3)[1]) AND (Average(Close,Length1) > Average(Close,Length2) AND Average(Close,Length2) > Average(Closc,Length3)) Then Buy on Close;",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|IF (Average(Close,Length1)[1] > Average(Close,Length2)[1] OR Average(Close,Length2)[1] > Average(Close,Length3)[1]) AND (Average(Close,Length1) < Average(Close,Length2) AND Average(Close,Length2) < Average(Close,Length3)) Then Sell on Close;",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "trsec_volchan": {
+  "source": "Ruggiero and Toghraie, Traders' Secrets, ch. 4 (Sheldon Knight analysis), 'Volatility Adjusted Channel Breakout', printed p.117-118 (PDF p.134, long and short)",
+  "long": [
+   "F|Sheldon believes that any breakout system can be improved by adding a volatility term.",
+   "E|Buy at Highest(High,N)+VolX*Average(TrueRange,3) + 1 point stop;",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|Sheldon believes that any breakout system can be improved by adding a volatility term.",
+   "E|Sell at Lowest(Low,N)-VolX*Average(TrueRange,3) - 1 point stop;",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

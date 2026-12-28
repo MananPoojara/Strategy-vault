@@ -1,0 +1,21 @@
+{
+ "jraeb_60min": {
+  "source": "Joe Ross / Trading Educators, Andy's E-mini Bar - Day Trading on the Mini S&P (60 minutes), v2.0, jross60min.pdf, Trading Rules PDF p.10-11 (long and short signals)",
+  "long": [
+   "F|We enter the trade only between 9:30 am and 10:30 am U.S. Central Time, and we exit the trade not later than 12:30 pm U.S. Central Time. We do NOT hold any position overnight!",
+   "F|The 60 minute bar we use for the entry and target is called \"Trigger Bar\". This is the bar from 8:30 am till 9:29:59 am U.S. Central Time. The Trigger Bar must show a distance between the high and the low of at least 12 ticks! If the difference is NOT at least 12 ticks, we do NOT enter any trade!",
+   "E|Long Signal: Buy at the low of the Trigger Bar using a Limit Order - but not before 9:30 am and not later then 10:29:59 am, U.S. Central Time.",
+   "E|Do NOT enter any positions after 10:30 am U.S. Central Time. Cancel your orders if not filled!",
+   "X|If you are long: Place a sell limit order 8 ticks below the high of the Trigger Bar.",
+   "X|Time Stop: If not filled by 12:30 pm U.S. Central Time, exit the trade via a market order."
+  ],
+  "short": [
+   "F|We enter the trade only between 9:30 am and 10:30 am U.S. Central Time, and we exit the trade not later than 12:30 pm U.S. Central Time. We do NOT hold any position overnight!",
+   "F|The 60 minute bar we use for the entry and target is called \"Trigger Bar\". This is the bar from 8:30 am till 9:29:59 am U.S. Central Time. The Trigger Bar must show a distance between the high and the low of at least 12 ticks! If the difference is NOT at least 12 ticks, we do NOT enter any trade!",
+   "E|Short Signal: Sell at the high of the Trigger Bar using a Limit Order - but not before 9:30am and not later then 10:29:59am, U.S. Central Time.",
+   "E|Do NOT enter any positions after 10:30 am U.S. Central Time. Cancel your orders if not filled!",
+   "X|If you are short: Place a buy limit order 8 ticks above the low of the Trigger Bar.",
+   "X|Time Stop: If not filled by 12:30 pm U.S. Central Time, exit the trade via a market order."
+  ]
+ }
+}

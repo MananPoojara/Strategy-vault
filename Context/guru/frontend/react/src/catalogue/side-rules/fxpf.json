@@ -1,0 +1,19 @@
+{
+ "fxpf_triple": {
+  "source": "Forex Impact, Forex Point & Figure Trading Formula, Triple Top (PDF p.20 setup, p.21 entry, p.22 stop, p.23 price objective) and Triple Bottom (p.25 setup, p.26 entry, p.27 stop, p.28 price objective); box and reversal size pp.8-9",
+  "long": [
+   "F|\"Using a 5 pip box and a 3 box reversal (5 pip box size * 3 box reversal size = 15 pips).\" \"the best box value to use is a five pip box.\"",
+   "F|\"The setup for the triple top chart formation occurs, when the market creates a new high and then test that high two more times. This forms a resistance line and creates a triple top.\"",
+   "E|\"The Triple Top entry occurs when the price breaks the resistance line by one box size.\"",
+   "X|\"The stop loss would be placed one box below the lowest low of the columns that make up the Triple Top formation. This would be one box below the market support line or area.\"",
+   "X|\"To get the HC Price Objective, count the number of columns within the consolidation area before the breakout.\" \"To obtain the VC Price Objective, count the boxes from the highest box to the lowest box within the consolidation area before the breakout. Then add that number ... to the entry.\""
+  ],
+  "short": [
+   "F|\"Using a 5 pip box and a 3 box reversal (5 pip box size * 3 box reversal size = 15 pips).\" \"the best box value to use is a five pip box.\"",
+   "F|\"The setup for the triple bottom chart formation occurs, when the market creates a new low and then test that low two more times. This forms a support line and creates the triple bottom chart formation.\"",
+   "E|\"The Triple Bottom entry occurs when the price breaks the support line by one box size.\"",
+   "X|\"The stop loss would be placed one box above the highest high of the columns that make up the Triple Bottom formation. This would be one box above the market resistance line or area.\"",
+   "X|\"To obtain the HC Price Objective, count the number of columns within the consolidation area before the breakout.\" \"To obtain the VC Price Objective, count the boxes from the highest box to the lowest box within the consolidation area before the breakout. Then subtract ... boxes, from the entry.\""
+  ]
+ }
+}

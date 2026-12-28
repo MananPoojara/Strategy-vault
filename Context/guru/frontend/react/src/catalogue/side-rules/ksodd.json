@@ -1,0 +1,15 @@
+{
+ "ksodd_ma_screen": {
+  "source": "Trading With the Odds, Introduction Moving Averages PDF p.13 (buy and sell signals) and Ch. 4 Screening Using Trending Filters PDF p.65 (long and short)",
+  "long": [
+   "F|If, in the longer time-frame, the fast (shorter) moving average is above the slow moving average, only long trades are permissioned in the shorter time-frame. Both subgraphs show 10-period and 21-period simple moving averages.",
+   "E|A buy signal is generated when the fast moving average crosses from below to above the slow moving average.",
+   "X|A sell signal is generated when the fast moving average crosses from above to below the slow moving average."
+  ],
+  "short": [
+   "F|If, in the longer time-frame, the fast (shorter) moving average is below the slow moving average, only short trades are permissioned in the shorter time-frame. Both subgraphs show 10-period and 21-period simple moving averages.",
+   "E|A sell signal is generated when the fast moving average crosses from above to below the slow moving average.",
+   "X|A buy signal is generated when the fast moving average crosses from below to above the slow moving average."
+  ]
+ }
+}

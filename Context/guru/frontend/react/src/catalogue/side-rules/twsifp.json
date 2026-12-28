@@ -1,0 +1,21 @@
+{
+ "twsifp_cci": {
+  "source": "Instant Futures Profits (Trade With Success, 2003), PDF p.36 (the system rules, long and short) with p.24, p.27 and p.30 (entry and exit steps) and the vendor code Open Code.txt from Open Code.rar in the same folder",
+  "long": [
+   "F|\"ES, 30 minute bars, using the close of the current bar for price.\"",
+   "F|\"Time must be in the first 2.5 hours of the session\"",
+   "E|\"Price must be above the day's open\" \"CCI(14) > 0\" \"ADX(15) < 25\" \"Price > XMA(14)\"",
+   "E|\"if c>opend(0) and CCI(cci_length) crosses above 0 and c>xaverage(c,xma_length) and adx(15)<25 then Buy size contracts next bar at c limit;\"",
+   "X|\"If CCI(14) < 0 Exit Long trade\"",
+   "X|\"Exit all trades at close of stock market (15 mins. before close of ES session)\""
+  ],
+  "short": [
+   "F|\"ES, 30 minute bars, using the close of the current bar for price.\"",
+   "F|\"Time must be in the first 2.5 hours of the session\"",
+   "E|\"Price must be below the day's open\" \"CCI(14) < 0\" \"ADX(15) < 25\" \"Price < XMA(14)\"",
+   "E|\"if c<opend(0) and CCI(cci_length) crosses below 0 and c<xaverage(c,xma_length) and adx(15)<25 then Sell Short size contracts next bar at c limit;\"",
+   "X|\"If CCI(14) > 0 Exit Short trade\"",
+   "X|\"Exit all trades at close of stock market (15 mins. before close of ES session)\""
+  ]
+ }
+}

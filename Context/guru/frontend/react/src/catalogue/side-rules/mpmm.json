@@ -1,0 +1,15 @@
+{
+ "mpmm_cm_stoch39w": {
+  "source": "Pring, Martin Pring on Market Momentum, Colby and Meyers 39-week stochastic, PDF p.151 (printed 138), page image viewed",
+  "long": [
+   "F|Note that the %D was not used in this particular rule.",
+   "E|called for a buy signal when the 39-week unsmoothed %K line (n = 39 with no moving average) crosses above 50%, and the %K and closing price are both above their previous closing levels.",
+   "X|They decided to both sell and sell short when these conditions are reversed (i.e., when %K moves below 50% and the %K and closing prices are below their previous week's levels)."
+  ],
+  "short": [
+   "F|Note that the %D was not used in this particular rule.",
+   "E|They decided to both sell and sell short when these conditions are reversed (i.e., when %K moves below 50% and the %K and closing prices are below their previous week's levels).",
+   "X|called for a buy signal when the 39-week unsmoothed %K line (n = 39 with no moving average) crosses above 50%, and the %K and closing price are both above their previous closing levels."
+  ]
+ }
+}

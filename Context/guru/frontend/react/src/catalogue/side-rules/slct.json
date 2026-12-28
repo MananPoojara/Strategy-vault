@@ -1,0 +1,34 @@
+{
+ "slct_ct_formula": {
+  "source": "Lakhi, Champion Trader, Section 3 and Section 4 (PDF page = printed page): long PDF p.74, 76, 78-80, 84, 87-88, 91, 105 and 107; short PDF p.74, 76, 78, 91-92, 96, 99-101, 105 and 107",
+  "long": [
+   "F|\"add the two numbers and divide by 2\" (p.74)",
+   "F|\"take the last 14 results, and divide the sum by 14\" (p.76)",
+   "F|\"If today's MA is 'higher' than yesterday's, we define this (for CT-formula purposes) as an 'UPTREND'.\" (p.78)",
+   "F|\"Only use this formula for 'Up' signals, and ONLY when the MA is in an UPTREND.\" (p.91)",
+   "F|\"A 'Low-pivot' occurs simply when a single bar has a 'low', which is below the two bars, which surround it\" (p.79)",
+   "F|\"As you update your chart each day, there will come a point, when a FRESH new low-pivot structure point occurs, whereby the last bar you drew on the chart creates a new, 'LATEST Low-Pivot Structure'\" (p.80)",
+   "F|\"POINT A = THE LOWEST POINT IN THE MIDDLE BAR. POINT B = THE HIGHEST POINT IN THE THIRD BAR.\" (p.80)",
+   "F|\"from point 'B', draw a dotted line, labelled the 'UP-SIGNAL-LINE'. Also, from point 'A', draw a dotted line labelled the 'ABORT-LINE'.\" (p.84)",
+   "F|\"ignore any new pivots which appear within the USL/Abort-line 'boundaries'\" (p.84)",
+   "E|\"If the FTSE index hits the USL first then you enter the trade\" (p.84); \"CHECK TO MAKE SURE THE MA IS IN AN UPTREND FIRST!\" (p.87)",
+   "E|\"If the FTSE index hits the Abort-line first then you would 'discard' that opportunity, and start afresh.\" (p.88)",
+   "X|\"if you have entered the market at USL or DSL, then should the market start moving against you, you should exit if it hits the 'Abort-Line'\" (p.105)",
+   "X|\"As long as the MA keeps moving up, I would hold on to the trade.\" (p.107)"
+  ],
+  "short": [
+   "F|\"add the two numbers and divide by 2\" (p.74)",
+   "F|\"take the last 14 results, and divide the sum by 14\" (p.76)",
+   "F|\"If today's MA is 'lower' than yesterday's, we define this (for CT-formula purposes) as a 'DOWNTREND'.\" (p.78)",
+   "F|\"Only use this formula for 'Down' signals, and ONLY when the MA is in a DOWNTREND.\" (p.101)",
+   "F|\"A 'High-pivot' occurs simply when a single bar has a 'high', which is above the two bars, which surround it\" (p.91)",
+   "F|\"As you update your chart each day, there will come a point, when a FRESH new hi-pivot structure point occurs\" (p.91)",
+   "F|\"POINT A = THE HIGHEST POINT IN THE MIDDLE BAR. POINT B = THE LOWEST POINT IN THE THIRD BAR.\" (p.92)",
+   "F|\"from point 'B', draw a dotted line, labelled the 'DOWN-SIGNAL-LINE'. Also, from point 'A', draw a dotted line labelled the 'ABORT-LINE'.\" (p.96)",
+   "E|\"If the FTSE index hits the DSL first then you enter the trade\" (p.96); \"CHECK TO MAKE SURE THE MA IS IN A DOWNTREND FIRST!\" (p.99)",
+   "E|\"If the FTSE index hits the Abort-line first then you would 'discard' that opportunity, and start afresh.\" (p.100)",
+   "X|\"if you have entered the market at USL or DSL, then should the market start moving against you, you should exit if it hits the 'Abort-Line'\" (p.105)",
+   "X|\"If you are trading a 'Down-Signal' then the same rule applies, ie., as long as the MA keeps moving down once you have entered a trade, you 'hold' on to achieve maximum profitability, until such time as the MA actually changes direction from down to up. At this point, you would exit, and start looking for fresh opportunities.\" (p.107)"
+  ]
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "jctra_intermarket_ma": {
+  "source": "Jurik (ed.), Computerized Trading, Ch.14 (Strasser), 'Intermarket Moving Average', PDF p.249 (printed 230, text) and p.250 (printed 231, Figure 14.7 code), both sides",
+  "long": [
+   "F|{Data1 is the S&P. Data2 is T-Bonds.",
+   "F|Input: N(27);",
+   "E|\"generates a buy signal for the S&P when the closing price of T-bonds crosses over its own moving average\"",
+   "E|If Close Data2 crosses above Average(Close of Data2,N) then Buy {the S&P} on Open;",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|{Data1 is the S&P. Data2 is T-Bonds.",
+   "F|Input: N(27);",
+   "E|\"a sell signal for the S&P is generated when the closing price of T-bonds crosses below its own moving average\"",
+   "E|If Close Data2 crosses below Average(Close of Data2, N) then Sell {the S&P} on Open;",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "jctra_intermarket_three": {
+  "source": "Jurik (ed.), Computerized Trading, Ch.14 (Strasser), 'Intermarket Three', Figure 14.13 PDF p.258 (printed 239) and 'Adding Stops' PDF p.263 (printed 244), both sides",
+  "long": [
+   "F|{Data1 is S&P. Data2 is T-Bonds. This system mathematically transforms T-Bond prices to S&P prices.",
+   "F|Var: Y(0), b(0), begSP(0), begTR(0), g(0), j(0), m(0), n(0);",
+   "F|Input: Len1(3), Len2(10);",
+   "F|If CurrentBar = 1 then begin begSP = Close of Data1; begTR = Close of Data2; End;",
+   "F|If CurrentBar > 1 then begin m = AbsValue(Close of Data1 - begSP); n = AbsValue(Close of Data2 - begTR); If n<>0 then b = m /n; g = b * begTR; j = begSP - g; Y = j + b * Close[1] of Data2; {This is the transformed T-Bond line.} End;",
+   "E|If Y crosses above Close of Data1 and Momentum(Close, Len1) of Data2 > 0 and Momentum(Close, Len2) of Data1 < 0 then Buy {the S&P} on Open;",
+   "X|\"For this example, we will use a trailing stop, to try to keep drawdown low while locking in profits from trades that are going well.\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|{Data1 is S&P. Data2 is T-Bonds. This system mathematically transforms T-Bond prices to S&P prices.",
+   "F|Var: Y(0), b(0), begSP(0), begTR(0), g(0), j(0), m(0), n(0);",
+   "F|Input: Len1(3), Len2(10);",
+   "F|If CurrentBar = 1 then begin begSP = Close of Data1; begTR = Close of Data2; End;",
+   "F|If CurrentBar > 1 then begin m = AbsValue(Close of Data1 - begSP); n = AbsValue(Close of Data2 - begTR); If n<>0 then b = m /n; g = b * begTR; j = begSP - g; Y = j + b * Close[1] of Data2; {This is the transformed T-Bond line.} End;",
+   "E|If Y crosses below Close of Data1 and Momentum(Close, Len1) of Data2 < 0 and Momentum(Close, Len2) of Data1 > 0 then Sell {the S&P}on Open;",
+   "X|\"For this example, we will use a trailing stop, to try to keep drawdown low while locking in profits from trades that are going well.\"",
+   "X|The book does not give an exact exit."
+  ]
+ }
+}

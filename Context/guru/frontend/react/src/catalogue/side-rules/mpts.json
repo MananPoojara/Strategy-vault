@@ -1,0 +1,77 @@
+{
+ "mpts_ma10m_ls": {
+  "source": "Pring, Trading Systems Explained, Ch.12, PDF p.118 (long and short, 2-month example) and p.121 (10-month chart)",
+  "long": [
+   "F|the result is shown in Chart 12-3, of a 10-month average crossover.",
+   "E|buy signals were generated as the S&P Composite crossed above its 2-month MA",
+   "X|and sell signals when it crossed below it."
+  ],
+  "short": [
+   "F|the result is shown in Chart 12-3, of a 10-month average crossover.",
+   "E|Short signals were generated when the Index slipped below its average",
+   "X|and covered when it rallied back above it again. Thus, there was always a position, either long or short."
+  ]
+ },
+ "mpts_posc_28_5": {
+  "source": "Pring, Trading Systems Explained, Ch.14, PDF p.136-138 (long: p.136; short: p.136-138) and p.152-153 (28/5/-5 on the S&P Composite)",
+  "long": [
+   "F|A price oscillator is calculated by dividing a short-term moving average by a longer term one. In this case, I used a one period moving average; that is, the close as the shorter average",
+   "E|Buy when the price crosses above a moving average (as it does in late July at point A).",
+   "X|Then sell either when it crosses below the average, or the price oscillator reaches a specific pre-determined level.",
+   "F|Chart 14-18, for example, shows the system using the 28/5/-5 combination. It certainly makes money, turning $1 into $1.84."
+  ],
+  "short": [
+   "F|A price oscillator is calculated by dividing a short-term moving average by a longer term one. In this case, I used a one period moving average; that is, the close as the shorter average",
+   "E|Then, in early August, the price crosses below the average and this initiates a short signal (C).",
+   "X|The position is covered at the end of the month fairly close to the actual low as the oscillator touches its oversold zone (D).",
+   "X|The next buy signal comes on a MA crossover in early September (E).",
+   "F|Chart 14-18, for example, shows the system using the 28/5/-5 combination. It certainly makes money, turning $1 into $1.84."
+  ]
+ },
+ "mpts_posc_10_10": {
+  "source": "Pring, Trading Systems Explained, Ch.14, PDF p.136-138 (long: p.136; short: p.136-138), p.150 (Russell 2000) and p.153 (NASDAQ)",
+  "long": [
+   "F|A price oscillator is calculated by dividing a short-term moving average by a longer term one. In this case, I used a one period moving average; that is, the close as the shorter average",
+   "E|Buy when the price crosses above a moving average (as it does in late July at point A).",
+   "X|Then sell either when it crosses below the average, or the price oscillator reaches a specific pre-determined level.",
+   "F|The best combination was a 10/10/-10.",
+   "F|One of the best combinations was 10/10/-10."
+  ],
+  "short": [
+   "F|A price oscillator is calculated by dividing a short-term moving average by a longer term one. In this case, I used a one period moving average; that is, the close as the shorter average",
+   "E|Then, in early August, the price crosses below the average and this initiates a short signal (C).",
+   "X|The position is covered at the end of the month fairly close to the actual low as the oscillator touches its oversold zone (D).",
+   "X|The next buy signal comes on a MA crossover in early September (E).",
+   "F|The best combination was a 10/10/-10.",
+   "F|One of the best combinations was 10/10/-10."
+  ]
+ },
+ "mpts_triple": {
+  "source": "Pring, Trading Systems Explained, Ch.15, PDF p.156-157 (long and short rules) and p.159",
+  "long": [
+   "F|These are 10-week simple MAs, a 6-week ROC and a 13-week ROC.",
+   "E|Buy when the price is above the 10-week MA and both ROCs are above zero.",
+   "X|Sell when all three go negative, that is, the ROCs cross below zero and the price crosses its moving average. Signals cannot be generated unless all three agree."
+  ],
+  "short": [
+   "F|These are 10-week simple MAs, a 6-week ROC and a 13-week ROC.",
+   "E|Sell when all three go negative, that is, the ROCs cross below zero and the price crosses its moving average. Signals cannot be generated unless all three agree.",
+   "X|Buy when the price is above the 10-week MA and both ROCs are above zero."
+  ]
+ },
+ "mpts_crb_gold": {
+  "source": "Pring, Trading Systems Explained, Ch.18, PDF p.183 (long, averages), p.185 (long rule), p.188 (short rule) and p.190 (weekly version)",
+  "long": [
+   "F|both series are calculated as 4-week moving averages for the last Friday of the month as opposed to a month-end close.",
+   "F|I chose the 26/45/65 combination.",
+   "E|The rules for this system are buy when both gold is above its 24-month average and the CRB is above its 8-month MA",
+   "X|and sell when either falls below its respective MA."
+  ],
+  "short": [
+   "F|both series are calculated as 4-week moving averages for the last Friday of the month as opposed to a month-end close.",
+   "F|I chose the 26/45/65 combination.",
+   "E|Short positions are initiated when both series are below their averages",
+   "X|and covered when one of them goes positive."
+  ]
+ }
+}

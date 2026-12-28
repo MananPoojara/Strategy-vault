@@ -1,0 +1,17 @@
+{
+ "lewpf_rsi": {
+  "source": "Lewinson, Python for Finance Cookbook 2e, ch.12 Backtesting a long/short strategy based on the RSI, PDF p.566 (both sides printed in full)",
+  "long": [
+   "F|\"We can go long and short. For calculating the RSI, we use 14 periods (trading days).\"",
+   "E|\"Enter a long position if the RSI crosses the lower threshold (standard value of 30) upward;\"",
+   "X|\"exit the position when the RSI becomes larger than the middle level (value of 50).\"",
+   "X|\"Only one position can be open at a time.\""
+  ],
+  "short": [
+   "F|\"We can go long and short. For calculating the RSI, we use 14 periods (trading days).\"",
+   "E|\"Enter a short position if the RSI crosses the upper threshold (standard value of 70) downward;\"",
+   "X|\"exit the position when the RSI becomes smaller than 50.\"",
+   "X|\"Only one position can be open at a time.\""
+  ]
+ }
+}

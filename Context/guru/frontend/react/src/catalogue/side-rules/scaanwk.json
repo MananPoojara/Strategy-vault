@@ -1,0 +1,17 @@
+{
+ "scaanwk_3": {
+  "source": "Stocks & Commodities V.7:12 (Aan, \"Weekly high/low moving average\"), PDF p.1 (long) and p.1 (short)",
+  "long": [
+   "F|\"the weekly variation computes moving averages of the weekly highs and lows, based on the most recently completed calendar week.\"",
+   "F|\"On Friday, recalculate the new moving average high and low and place your new stop and reverse at these levels for the next week.\"",
+   "E|\"If short, reverse your position on an intraday buy stop placed at the n-week average of the highs of the most recent n calendar weeks.\"",
+   "X|\"If long, reverse your position on an intraday sell stop placed at the n-week average of the lows of the most recent n calendar weeks.\""
+  ],
+  "short": [
+   "F|\"the weekly variation computes moving averages of the weekly highs and lows, based on the most recently completed calendar week.\"",
+   "F|\"On Friday, recalculate the new moving average high and low and place your new stop and reverse at these levels for the next week.\"",
+   "E|\"If long, reverse your position on an intraday sell stop placed at the n-week average of the lows of the most recent n calendar weeks.\"",
+   "X|\"If short, reverse your position on an intraday buy stop placed at the n-week average of the highs of the most recent n calendar weeks.\""
+  ]
+ }
+}

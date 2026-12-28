@@ -1,0 +1,60 @@
+{
+ "tscom_aberration_plus": {
+  "source": "Aberration Plus (Keith Fitschen, TradeSystem Inc.), Open Code.txt, system block 'Aberration Plus' (code listing, no page numbers)",
+  "long": [
+   "F|Avg.Out  =  Average (Close, Length) ; Avg.Out2 = Average (Close, Length - int( Length / 8 ) ); Avg.Out3 = Average (Close, Length - int( Length / 8 ) * 2 ); Avg.Out4 = Average (Close, Length - int( Length / 8 ) * 3 ); Avg.Out5 = Average (Close, Length - int( Length / 8 ) * 4 );",
+   "F|Sigma    = ( Abb.stddev  (Close, Length) * 2) ; Vol.av = (Sigma + Sigma[1] + Sigma[2] ) / 3; le.Price = Avg.Out + Sigma ; se.Price = Avg.Out - Sigma ;",
+   "F|if (MarketPosition = +1) and (Close > ps) then begin crit=crit+1; ps = Close + Sigma; end; if (lps = 1) and (Close < Avg.Out) then lps=0;",
+   "E|if (MarketPosition < +1) and (Close  > le.Price) and (Sigma > Vol.av) and ( lps = 0) and (Sigma * BigPointValue < Risk) then begin ps=close + Sigma; crit=1; Buy  (\"le.AberPlus\") Next Bar  at market ; end ;",
+   "X|if (MarketPosition = +1) and (Close < Avg.Out)      and crit=1 then begin Sell  (\"lx.AvgOut\") Next Bar  at market ; lps=0; end;",
+   "X|if (MarketPosition = +1) and (Close < Avg.Out2) and crit=2 then begin Sell  (\"lx.AvgOut2\") Next Bar  at market ; lps=1; end;",
+   "X|if (MarketPosition = +1) and (Close < Avg.Out3) and crit=3 then begin Sell  (\"lx.AvgOut3\") Next Bar  at market ; lps=1; end;",
+   "X|if (MarketPosition = +1) and (Close < Avg.Out4) and crit=4 then begin Sell  (\"lx.AvgOut4\") Next Bar  at market ; lps=1; end;",
+   "X|if (MarketPosition = +1) and (Close < Avg.Out5) and crit=5 then begin Sell  (\"lx.AvgOut5\") Next Bar  at market ; lps=1; end;",
+   "X|if (MarketPosition = +1) and crit=6 then begin Sell  (\"lx.profitstop\") Next Bar  at market ; lps=1; end;"
+  ],
+  "short": [
+   "F|Avg.Out  =  Average (Close, Length) ; Avg.Out2 = Average (Close, Length - int( Length / 8 ) ); Avg.Out3 = Average (Close, Length - int( Length / 8 ) * 2 ); Avg.Out4 = Average (Close, Length - int( Length / 8 ) * 3 ); Avg.Out5 = Average (Close, Length - int( Length / 8 ) * 4 );",
+   "F|Sigma    = ( Abb.stddev  (Close, Length) * 2) ; Vol.av = (Sigma + Sigma[1] + Sigma[2] ) / 3; le.Price = Avg.Out + Sigma ; se.Price = Avg.Out - Sigma ;",
+   "F|if (MarketPosition = -1) and (Close < ps) then begin crit=crit+1; ps = Close - Sigma; end; if (sps = 1) and (Close > Avg.Out) then sps=0;",
+   "E|if (MarketPosition > -1) and (Close  < se.Price) and (Sigma > Vol.av) and (sps= 0 ) and (Sigma * BigPointValue < Risk) then begin Sell Short (\"se.AberPlus\") Next Bar  at market; ps=close - sigma ; crit=1; end ;",
+   "X|if (MarketPosition = -1) and (Close > Avg.Out)  and crit=1 then begin Buy to Cover (\"sx.AvgOut\") Next Bar  at market ; sps=0; end;",
+   "X|if (MarketPosition = -1) and (Close > Avg.Out2) and crit=2 then begin Buy to Cover  (\"sx.AvgOut2\") Next Bar  at market ; sps=1; end;",
+   "X|if (MarketPosition = -1) and (Close > Avg.Out3) and crit=3 then begin Buy to Cover  (\"sx.AvgOut3\") Next Bar  at market ; sps=1; end;",
+   "X|if (MarketPosition = -1) and (Close > Avg.Out4) and crit=4 then begin Buy to Cover  (\"sx.AvgOut4\") Next Bar  at market ; sps=1; end;",
+   "X|if (MarketPosition = -1) and (Close > Avg.Out5) and crit=5 then begin Buy to Cover  (\"sx.AvgOut5\") Next Bar  at market ; sps=1; end;",
+   "X|if (MarketPosition = -1) and crit=6 then begin Buy to Cover (\"sx.profitstop\") Next Bar  at market ; sps=1; end;"
+  ]
+ },
+ "tscom_aztec": {
+  "source": "Aztec (Keith Fitschen), Open Code.txt, Mode 2 branch, the default Mode(2) (code listing, no page numbers)",
+  "long": [
+   "F|Inputs: Mode(2); Inputs: NumBars2(20), SStop2(2.0), NumbarL2(70), Pct2(2.4) ;",
+   "F|IF CurrentBar = 1 THEN BEGIN HighSoFar = C; LowSoFar = C; END; IF Close > HighSoFar THEN HighSoFar = Close; IF Close < LowSoFar THEN LowSoFar = Close;",
+   "F|BuyPoint = Close +  Abb.stddev(Close ,NumBars2) * 1.5; SellPoint = Close -  Abb.stddev(Close , NumBars2) * 1.5; if Abb.stddev(Close,NumBars2) * 1.5 *  BigPointValue < 300 then BuyPoint = Close +  300/BigPointValue; if Abb.stddev(Close,NumBars2) * 1.5 *  BigPointValue < 300 then SellPoint = Close -  300/BigPointValue;",
+   "F|Sigma =  Abb.stddev(Close, NumBars2)[1] * 1.5 * SStop2 ; If Sigma * BigPointValue < 300 then Sigma = 300/BigPointValue;",
+   "F|if pos2=1 then begin pos2=0; end; BuyPointP=BuyPoint; SellPointP=SellPoint;",
+   "F|IF pos1 <  1 AND Close > lowsofar +  abb.stddev(c,NumbarL2)* Pct2  then begin pos1 = 1; pos2 = 1; highsofar = close; lowsofar = close; end;",
+   "F|if MarketPosition = 1 and MP[1] <> 1 then begin LongStop = EntryPrice - Sigma; end;",
+   "E|if MarketPosition = 0  and pos1=1 and pos2 = 1 then begin Buy  (\"Long.Ent2\") Next Bar  at Market ; end ;",
+   "E|if MarketPosition = 0  and pos1=1  and close > BuyPointP then begin Buy  (\"Long.Entr2\") Next Bar  at Market ; end ;",
+   "E|if MarketPosition = -1 and pos1 =  1 then begin Buy  (\"Long.Rev2\") Next Bar  at Market ; end ;",
+   "X|if MarketPosition = 1 and pos1 = 1 and close<SellPointP then begin Sell  (\"Long.Ex2\") Next Bar  at Market ; end ;",
+   "X|if MarketPosition = 1 and barssinceentry>1 and Close < Longstop then Sell  (\"L.StopOut2\") Next Bar  at market ;"
+  ],
+  "short": [
+   "F|Inputs: Mode(2); Inputs: NumBars2(20), SStop2(2.0), NumbarL2(70), Pct2(2.4) ;",
+   "F|IF CurrentBar = 1 THEN BEGIN HighSoFar = C; LowSoFar = C; END; IF Close > HighSoFar THEN HighSoFar = Close; IF Close < LowSoFar THEN LowSoFar = Close;",
+   "F|BuyPoint = Close +  Abb.stddev(Close ,NumBars2) * 1.5; SellPoint = Close -  Abb.stddev(Close , NumBars2) * 1.5; if Abb.stddev(Close,NumBars2) * 1.5 *  BigPointValue < 300 then BuyPoint = Close +  300/BigPointValue; if Abb.stddev(Close,NumBars2) * 1.5 *  BigPointValue < 300 then SellPoint = Close -  300/BigPointValue;",
+   "F|Sigma =  Abb.stddev(Close, NumBars2)[1] * 1.5 * SStop2 ; If Sigma * BigPointValue < 300 then Sigma = 300/BigPointValue;",
+   "F|if pos2=1 then begin pos2=0; end; BuyPointP=BuyPoint; SellPointP=SellPoint;",
+   "F|IF pos1 > -1 AND Close < highsofar -  abb.stddev(c,NumbarL2)* Pct2  then begin pos1 = -1; pos2 = 1; highsofar = close; lowsofar = close; end;",
+   "F|if MarketPosition = -1 and MP[1] <> -1 then begin ShortStop = EntryPrice + Sigma; end;",
+   "E|if MarketPosition = 0  and pos1=-1 and pos2 = 1 then begin Sell Short  (\"Short.Ent2\") Next Bar  at Market ; end ;",
+   "E|if MarketPosition = 0  and pos1=-1 and Close < SellPointP then begin Sell Short  (\"Short.Entr2\") Next Bar  at Market ; end ;",
+   "E|if MarketPosition = 1 and pos1 = - 1 then begin Sell Short  (\"Short.Rev2\") Next Bar  at Market ; end ;",
+   "X|if MarketPosition = -1 and pos1 = -1 and Close > BuyPointP then begin Buy to Cover  (\"Short.Ex2\") Next Bar  at Market; end ;",
+   "X|if MarketPosition = -1 and barssinceentry>1 and close > shortstop then Buy to Cover  (\"S.StopOut2\") Next Bar  at market ;"
+  ]
+ }
+}

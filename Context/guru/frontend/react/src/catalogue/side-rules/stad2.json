@@ -1,0 +1,1335 @@
+{
+ "stad10_eightball": {
+  "source": "Omega Research STAD Club Vol. 10, Chapter 4 Eight Ball, PDF p.34-36 and Appendix A p.116-120 (long) and p.34-36 and p.116-120 (short); entries taken from the printed code (the prose on p.31-32 says both averages point the same way, the code does not)",
+  "long": [
+   "F|SlowAvg = XAverage(Close, Length1);",
+   "F|FastAvg = XAverage(Close, Length2);",
+   "F|ATR = AvgTrueRange(10);",
+   "F|Condition1 = SlowAvg > SlowAvg[1] AND FastAvg < FastAvg[1];",
+   "E|If Condition1 Then Buy (\"Long Entry\") Next Bar at Open Tomorrow + Trigger * ATR Stop;",
+   "X|If MarketPosition = 1 Then ExitLong Next Bar at EntryPrice - ATRVal Stop;",
+   "X|ExitLong Next Bar at PosHigh - ATRVal Stop;",
+   "X|If PosHL > EntryPrice + ATRVal Then ExitLong Next Bar at Lowest(Low, ExitBarLen) Stop;"
+  ],
+  "short": [
+   "F|SlowAvg = XAverage(Close, Length1);",
+   "F|FastAvg = XAverage(Close, Length2);",
+   "F|ATR = AvgTrueRange(10);",
+   "F|Condition2 = SlowAvg < SlowAvg[1] AND FastAvg > FastAvg[1];",
+   "E|If Condition2 Then Sell (\"Short Entry\") Next Bar at Open Tomorrow - Trigger * ATR Stop;",
+   "X|If MarketPosition = -1 Then ExitShort Next Bar at EntryPrice + ATRVal Stop;",
+   "X|ExitShort Next Bar at PosLow + ATRVal Stop;",
+   "X|If PosHL < EntryPrice - ATRVal Then ExitShort Next Bar at Highest(High, ExitBarLen) Stop;"
+  ]
+ },
+ "stad10_goinstyle": {
+  "source": "Omega Research STAD Club Vol. 10, Chapter 6 Going In Style, PDF p.55-60 (long) and p.55-60 (short); entry price from the printed code (the prose says 50% of the ATR, the input table .66)",
+  "long": [
+   "F|ATR = AvgTrueRange(Length);",
+   "F|Condition1 = High > Highest(High,Length)[1];",
+   "F|If a market makes a new 20-bar high, buy at the close plus 50% of the ATR.",
+   "E|If Condition1 Then Buy Next Bar at Close + ATR * Constant Stop;",
+   "X|If long, exit on a decline to the parabolic stop.",
+   "X|StopPrice = Low - Average(TrueRange, 3) * FirstBarMultp;",
+   "X|ExitLong (\"PT\") Next Bar at StopPrice Stop;"
+  ],
+  "short": [
+   "F|ATR = AvgTrueRange(Length);",
+   "F|Condition2 = Low < Lowest(Low,Length)[1];",
+   "F|If a market makes a new 20-bar low, sell short at the close minus 50% of the ATR.",
+   "E|If Condition2 Then Sell Next Bar at Close - ATR * Constant Stop;",
+   "X|If short, exit on a rally to the parabolic stop.",
+   "X|StopPrice = High + Average(TrueRange, 3) * FirstBarMult;",
+   "X|ExitShort (\"PT\") Next Bar at StopPrice Stop;"
+  ]
+ },
+ "stad10_refdev": {
+  "source": "Omega Research STAD Club Vol. 10, Chapter 9 The Reference Deviation System, PDF p.95-98 (long) and p.95-98 (short)",
+  "long": [
+   "F|RMA = Average(Close, RMALen);",
+   "F|DRD = Close - RMA;",
+   "F|NDV = Summation(DRD, RMALen);",
+   "F|TDV = Summation(AbsValue(DRD), RMALen);",
+   "F|If TDV > 0 Then RDV = 100 * NDV / TDV;",
+   "E|If RDV > ETLong Then Buy Next Bar at Market;",
+   "X|If RDV < 0 Then ExitLong Next Bar at Market;"
+  ],
+  "short": [
+   "F|RMA = Average(Close, RMALen);",
+   "F|DRD = Close - RMA;",
+   "F|NDV = Summation(DRD, RMALen);",
+   "F|TDV = Summation(AbsValue(DRD), RMALen);",
+   "F|If TDV > 0 Then RDV = 100 * NDV / TDV;",
+   "E|If RDV < ETShort Then Sell Next Bar at Market;",
+   "X|If RDV > 0 Then ExitShort Next Bar at Market;"
+  ]
+ },
+ "stad10_serendipity": {
+  "source": "Omega Research STAD Club Vol. 10, Chapter 3 Serendipity System, PDF p.21-26 and Appendix A p.116-117 (long) and p.21-26 and p.116-117 (short)",
+  "long": [
+   "E|When RSI is above 70, buy at the open of the setup bar plus n points.",
+   "E|If RSI(Close, RSILength) > OverBought Then Buy (\"LongEntry\") Next Bar at Open + NPtsLE Points Stop;",
+   "X|If MarketPosition = 1 Then ExitLong Next Bar at EntryPrice - ATRVal Stop;",
+   "X|If PosHL > EntryPrice + ATRVal Then ExitLong (\"1L\") Next Bar at EntryPrice Stop;",
+   "X|If MarketPosition = 1 Then ExitLong (\"2L\") Next Bar at EntryPrice + EntryATR Limit;"
+  ],
+  "short": [
+   "E|When RSI is below 30, sell short at the open of the setup bar minus n points.",
+   "E|If RSI(Close, RSILength) < OverSold Then Sell (\"ShortEntry\") Next Bar at Open - NPtsSE Points Stop;",
+   "X|If MarketPosition = -1 Then ExitShort Next Bar at EntryPrice + ATRVal Stop;",
+   "X|If PosHL < EntryPrice - ATRVal Then ExitShort (\"1S\") Next Bar at EntryPrice Stop;",
+   "X|If MarketPosition = -1 Then ExitShort (\"2S\") Next Bar at EntryPrice - EntryATR Limit;"
+  ]
+ },
+ "stad11_highfive": {
+  "source": "Omega Research STAD Club Vol. 11, Chapter 1 High Five, PDF p.11-16 (long) and p.11-16 (short); entry price from the printed code (Multiplier .2; the prose on p.12 says 50% of the range)",
+  "long": [
+   "F|If all five moving averages are rising, we have a setup to buy.",
+   "E|Place a buy stop order to enter a long position.",
+   "E|LEntryValue = Close + (Range * Multiplier);",
+   "E|If MarketPosition <> 1 AND BuySetup Then Buy Next Bar at LEntryValue Stop;",
+   "X|Exit long and short positions at an ATR Protective Stop or an ATR Breakeven Stop",
+   "X|Exit long positions on the next open when at least three of the five simple moving averages turn down",
+   "X|If LongCounter <= 2 Then ExitLong Next Bar at Market;"
+  ],
+  "short": [
+   "F|If all five moving averages are declining, we have a setup to sell short.",
+   "E|Place a sell stop order to enter a short position.",
+   "E|SEntryValue = Close - (Range * Multiplier);",
+   "E|If MarketPosition <> -1 AND SellSetup Then Sell Next Bar at SEntryValue Stop;",
+   "X|Exit long and short positions at an ATR Protective Stop or an ATR Breakeven Stop",
+   "X|Exit short positions on the next open when at least three of the five simple moving averages turn up",
+   "X|If ShortCounter <= 2 Then ExitShort Next Bar at Market;"
+  ]
+ },
+ "stad11_nighttrain": {
+  "source": "Omega Research STAD Club Vol. 11, Chapter 5 JK Night Train, PDF p.65-67 (long) and p.65-67 (short)",
+  "long": [
+   "F|The setup for a long position is a close below the close two bars ago.",
+   "E|Buy at the high of the previous bar.",
+   "E|If Close < Close[2] Then Buy next bar at High Stop;",
+   "X|If the open is greater than the entry price, exit your long position.",
+   "X|If MarketPosition = 1 AND Open of tomorrow > EntryPrice Then ExitLong next bar at market;",
+   "X|The protective stop can be either a Dollar Risk money-management stop or an ATR (Average True Range) Protective Stop."
+  ],
+  "short": [
+   "F|The setup for a short position is a close above (or equal to) the close two bars ago.",
+   "E|Sell short at the low of the previous bar.",
+   "E|If Close >= Close[2] Then Sell next bar at Low Stop;",
+   "X|If the open is less than the entry price, exit your short position.",
+   "X|If MarketPosition = -1 AND Open of tomorrow < EntryPrice Then ExitShort next bar at market;",
+   "X|The protective stop can be either a Dollar Risk money-management stop or an ATR (Average True Range) Protective Stop."
+  ]
+ },
+ "stad11_symtri": {
+  "source": "Omega Research STAD Club Vol. 11, Chapter 6 The Symmetrical Triangle Strategy, PDF p.75-88 (long) and p.75-88 (short)",
+  "long": [
+   "F|A long setup is in effect when the DMI Spread reached 15 or higher at the swing high that formed point 1 of a symmetrical triangle.",
+   "F|DMISpread = DMIPlus(DMILength) - DMIMinus(DMILength);",
+   "F|Condition1 = PivotHigh[2] > PivotHigh[1] AND PivotLow[2] < PivotLow[1];",
+   "F|Condition4 = DMISpread[PivotHighBar[2]] >= 15",
+   "E|The trigger to buy is a breakout above a bullish symmetrical triangle's resistance line.",
+   "E|Enter a long position on a stop order placed one point above the triangle's resistance line.",
+   "E|If BuySetup AND MP <> 1 Then Buy Next Bar at Resistance + 1 Point Stop;",
+   "X|Exit a long position at the protective stop, the breakeven stop, or the profit target.",
+   "X|ProfitStopValue = EntryPrice + ( PivotHigh[2] - PivotLow[2] );",
+   "X|ProtectiveStopValue = PivotLow[1] - AvgTrueRange(ExitATRs) * ExitValueFactor;",
+   "X|If Close >= EntryPrice + Multiplier * (EntryPrice - ProtectiveStopValue) Then ProtectiveStopValue = EntryPrice;",
+   "X|ExitLong next bar at ProtectiveStopValue Stop;",
+   "X|ExitLong next bar at ProfitStopValue Limit;"
+  ],
+  "short": [
+   "F|A short setup is in effect when the DMI Spread reached -15 or lower at the swing low that formed point 1 of a symmetrical triangle.",
+   "F|DMISpread = DMIPlus(DMILength) - DMIMinus(DMILength);",
+   "F|Condition1 = PivotHigh[2] > PivotHigh[1] AND PivotLow[2] < PivotLow[1];",
+   "F|Condition4 = DMISpread[PivotLowBar[2]] <= -15",
+   "E|The trigger to sell is a breakout below a bearish symmetrical triangle's support line.",
+   "E|Enter a short position on a stop order placed one point below the triangle's support line.",
+   "E|If SellSetup AND MP <> -1 Then Sell Next Bar at Support - 1 Point Stop;",
+   "X|Exit a short position at the protective stop, the breakeven stop, or the profit target.",
+   "X|ProfitStopValue = EntryPrice - ( PivotHigh[2] - PivotLow[2] );",
+   "X|ProtectiveStopValue = PivotHigh[1] + AvgTrueRange(ExitATRs) * ExitValueFactor;",
+   "X|If Close >= EntryPrice - Multiplier * (EntryPrice - ProtectiveStopValue) Then ProtectiveStopValue = EntryPrice;",
+   "X|ExitShort next bar at ProtectiveStopValue Stop;",
+   "X|ExitShort next bar at ProfitStopValue Limit;"
+  ]
+ },
+ "stad11_trendscore": {
+  "source": "Omega Research STAD Club Vol. 11, Chapter 8 The TrendScore Strategy, PDF p.103-107 (long) and p.103-107 (short)",
+  "long": [
+   "F|TrendScore = 0;",
+   "F|If Momentum(Close, LookBack + Value1) >= 0 Then TrendScore = TrendScore + 1 Else TrendScore = TrendScore - 1;",
+   "F|TSA = Average(TrendScore, Length);",
+   "F|SMA = Average(Close, Length);",
+   "F|When TrendScore is above its moving average, and the close is above its moving average, you have a setup to buy.",
+   "E|Buy at the market on the open after a long setup has occurred.",
+   "E|If TrendScore > TSA AND Close > SMA Then Buy Next Bar at Market Else If MarketPosition = 1 Then ExitLong Next Bar at Market;",
+   "X|Exit a long position when TrendScore is below its moving average or the close is below its moving average.",
+   "X|Also exit a long position at the ATRProtectiveStop, the ATRBreakevenStop, or the ATRTrailingStop."
+  ],
+  "short": [
+   "F|TrendScore = 0;",
+   "F|If Momentum(Close, LookBack + Value1) >= 0 Then TrendScore = TrendScore + 1 Else TrendScore = TrendScore - 1;",
+   "F|TSA = Average(TrendScore, Length);",
+   "F|SMA = Average(Close, Length);",
+   "F|When TrendScore is below its moving averge, and the close is below its moving average, you have a setup to sell short.",
+   "E|Sell short at the market on the next open after a short setup has occurred.",
+   "E|If TrendScore < TSA AND Close < SMA Then Sell Next Bar at Market Else If MarketPosition = -1 Then ExitShort Next Bar at Market;",
+   "X|Exit a short position when TrendScore is above its moving average or the close is above its moving average.",
+   "X|Also exit a short position at the ATRProtectiveStop, the ATRBreakevenStop, or the ATRTrailingStop."
+  ]
+ },
+ "stad11_gapper": {
+  "source": "Omega Research STAD Club Vol. 11, Chapter 10 Win One for the Gapper, PDF p.138-140 (long) and p.138-140 (short)",
+  "long": [
+   "E|If DMIPlus is greater than DMIMinus, ADX is greater than it was on the previous bar, and the open is less than the previous bar's low, you have a setup to buy",
+   "E|With a setup to buy in effect, place an order to buy at the previous bar's low on a stop.",
+   "E|If DMIPlus(Length) > DMIMinus(Length) AND Open of Next Bar < Low Then Buy Next Bar at Low Stop;",
+   "X|Exit a long position at the protective stop, breakeven stop, trailing stop, or big profit stop."
+  ],
+  "short": [
+   "E|If DMIPlus is less than DMIMinus, ADX is greater than it was on the previous bar, and the open is greater than the previous bar's high, you have a setup to sell short.",
+   "E|With a setup to sell short in effect, place an order to sell at the previous bar's high on a stop.",
+   "E|If DMIPlus(Length) < DMIMinus(Length) AND Open of Next Bar > High Then Sell Next Bar at High Stop;",
+   "X|Exit a short position at the protective stop, breakeven stop, trailing stop, or big profit stop."
+  ]
+ },
+ "stad12_firstprize": {
+  "source": "Omega Research STAD Club Vol. 12, Chapter 1 First Prize, PDF p.11-19 (long) and p.11-19 (short)",
+  "long": [
+   "F|UpTrend = SignalLine > ZeroLine;",
+   "F|A long setup is in place when the MACD line crosses below the Signal line for the first time since the Signal line crossed above zero if the high of the corresponding price bar is greater than the EMA.",
+   "E|Enter a long position at the high of the setup bar plus one point.",
+   "E|If BuySetup AND High > XAvgReq Then Buy Next Bar at High + 1 point Stop;",
+   "X|Exit a long position at the closest of the following stops: the initial protective stop, the breakeven stop, the trailing stop, the volatility stop, the big profit stop, the countertrend stop, or the trend reversal stop.",
+   "X|ExitLong (\"LX1\") at EntryPrice - IPS * ATR Stop;",
+   "X|If MaxTradeClose >= EntryPrice + BES * ATR Then ExitLong (\"LX2\") at EntryPrice Stop;",
+   "X|ExitLong (\"LX3\") at MaxTradeClose - TS * ATR Stop;",
+   "X|ExitLong (\"LX4\") at Close - VS * ATR Stop;",
+   "X|If MaxTradeClose >= EntryPrice + BPS * ATR Then ExitLong (\"LX5\") at Lowest(Low, NB) Stop;",
+   "X|ExitLong (\"LX6\") Next Bar at CTrendLow - ATRpcnt * ATR Stop;",
+   "X|If DownTrend AND BarsSinceEntry >= BarsIn Then ExitLong (\"LX7\") Next Bar at Low Stop;"
+  ],
+  "short": [
+   "F|DownTrend = SignalLine < ZeroLine;",
+   "F|A short setup is in place when the MACD line crosses above the Signal line for the first time since the Signal line crossed below zero if the low of the corresponding price bar is less than the EMA.",
+   "E|Enter a short position at the low of the setup bar minus one point.",
+   "E|If SellSetup AND Low < XAvgReq Then Sell Next Bar at Low - 1 point Stop;",
+   "X|Exit a short position at the closest of the following stops: the initial protective stop, the breakeven stop, the trailing stop, the volatility stop, the big profit stop, the countertrend stop, or the trend reversal stop.",
+   "X|ExitShort (\"SX1\") at EntryPrice + IPS * ATR Stop;",
+   "X|If MinTradeClose <= EntryPrice - BES * ATR Then ExitShort (\"SX2\") at EntryPrice Stop;",
+   "X|ExitShort (\"SX3\") at MinTradeClose + TS * ATR Stop;",
+   "X|ExitShort (\"SX4\") at Close + VS * ATR Stop;",
+   "X|If MinTradeClose <= EntryPrice - BPS * ATR Then ExitShort (\"SX5\") at Highest(High, NB) Stop;",
+   "X|ExitShort (\"SX6\") Next Bar at CTrendHigh + ATRpcnt * ATR Stop;",
+   "X|If UpTrend AND BarsSinceEntry >= BarsIn Then ExitShort (\"SX7\") Next Bar at High Stop;"
+  ]
+ },
+ "stad12_inthezone": {
+  "source": "Omega Research STAD Club Vol. 12, Chapter 2 In The Zone, PDF p.31-38 (long) and p.31-38 (short); the short breakeven line is quoted as printed (\"crosses above\")",
+  "long": [
+   "F|For a long setup, the current bar is bar 1, one bar to the left is bar 2, and the bar to the left of bar 2 is bar 3.",
+   "F|The close of bar 1 is greater than the high of bar 3.",
+   "F|There is a support zone from the high of bar 3 to the lowest low of bars 1, 2, and 3.",
+   "F|The setup is completed by a close that's in the support zone and below the previous bar's close.",
+   "F|The setup is canceled by a close below the support zone.",
+   "F|BuySetup = Close < UpperBuyZone AND Close > LowerBuyZone AND Close < Close[1];",
+   "E|Enter a long position at the high of the setup bar plus one point.",
+   "E|If BuySetup AND MarketPosition <> 1 Then Buy next bar at LEnterPrice Stop;",
+   "X|Exit a long position at n1-ATRs below the low of the setup bar, at breakeven after the trade has earned n2- ATRs of open profit on a closing basis, or at n3-ATRs above the high of the setup bar.",
+   "X|If Close crosses above EntryPrice + BreakevenFactor * (EntryPrice - LIPSValue) Then LIPSValue = EntryPrice + Commission / BigPointValue;",
+   "X|ExitLong next bar at LIPSValue Stop;",
+   "X|ExitLong next bar at LPTExit Limit;"
+  ],
+  "short": [
+   "F|For a short setup, the current bar is bar 1, one bar to the left is bar 2, and the bar to the left of bar 2 is bar 3.",
+   "F|The close of bar 1 is less than the low of bar 3.",
+   "F|There is a resistance zone from the low of bar 3 to the highest high of bars 1, 2, and 3.",
+   "F|The setup is completed by a close that's in the resistance zone and above the previous bar's close.",
+   "F|The setup is canceled by a close above the resistance zone.",
+   "F|SellSetup = Close < UpperSellZone AND Close > LowerSellZone AND Close > Close[1];",
+   "E|Enter a short position at the low of the setup bar minus one point.",
+   "E|If SellSetup AND MarketPosition <> -1 Then Sell next bar at SEnterPrice Stop;",
+   "X|Exit a short position at n1-ATRs above the high of the setup bar, at breakeven after the trade has earned n2- ATRs of open profit on a closing basis, or at n3-ATRs below the low of the setup bar.",
+   "X|If Close crosses above EntryPrice - BreakevenFactor * (SIPSValue - EntryPrice) Then SIPSValue = EntryPrice - Commission / BigPointValue;",
+   "X|ExitShort next bar at SIPSValue Stop;",
+   "X|ExitShort next bar at SPTExit Limit;"
+  ]
+ },
+ "stad12_jailbreak": {
+  "source": "Omega Research STAD Club Vol. 12, Chapter 3 Jailbreak, PDF p.47-51 (long) and p.47-51 (short)",
+  "long": [
+   "E|Buy one point above the highest high of the past Length1-bars.",
+   "E|Buy next bar at Highest(High, Length1) + 1 point Stop;",
+   "X|Exit a long position at one point below the lowest low of the past Length2-bars or at the entry price minus a multiple of the ATR.",
+   "X|ExitLong next bar at EntryPrice - IPS * ATR Stop;",
+   "X|ExitLong next bar at Lowest(Low, L2) - 1 point Stop;"
+  ],
+  "short": [
+   "E|Sell short one point below the lowest low of the past Length1-bars.",
+   "E|Sell next bar at Lowest(Low, Length1) - 1 point Stop;",
+   "X|Exit a short position at one point above the highest high of the past Length2-bars or at the entry price plus a multiple of the ATR.",
+   "X|ExitShort next bar at EntryPrice + IPS * ATR Stop;",
+   "X|ExitShort next bar at Highest(High, L2) + 1 point Stop;"
+  ]
+ },
+ "stad12_lrcross": {
+  "source": "Omega Research STAD Club Vol. 12, Chapter 4 LR Crossing, PDF p.57-62 (long) and p.57-62 (short)",
+  "long": [
+   "F|Fast = LinearRegValue(Price, FastLength, 0);",
+   "F|Slow = LinearRegValue(Price, SlowLength, 0);",
+   "E|Buy when the fast Linear Regression line crosses above the slow Linear Regression line.",
+   "E|If Fast crosses above Slow Then Buy next bar at market;",
+   "X|Exit a long position on either the protective stop, profit target, or at the percent trailing stop",
+   "X|SetProfitTarget(Amount);",
+   "X|SetPercentTrailing(FloorAmnt, Amount);",
+   "X|SetStopLoss(Amount);"
+  ],
+  "short": [
+   "F|Fast = LinearRegValue(Price, FastLength, 0);",
+   "F|Slow = LinearRegValue(Price, SlowLength, 0);",
+   "E|Sell when the fast Linear Regression line crosses below the slow Linear Regression line.",
+   "E|If Fast crosses below Slow Then Sell next bar at market;",
+   "X|Exit a short position on either the protective stop, profit target, or at the percent trailing stop",
+   "X|SetProfitTarget(Amount);",
+   "X|SetPercentTrailing(FloorAmnt, Amount);",
+   "X|SetStopLoss(Amount);"
+  ]
+ },
+ "stad12_musketeers": {
+  "source": "Omega Research STAD Club Vol. 12, Chapter 8 Three Musketeers, PDF p.125-130 (long) and p.126-130 (short)",
+  "long": [
+   "F|ATR = AvgTrueRange(10);",
+   "F|DLine = SlowD(Length);",
+   "F|UpTrend = DLine > UpTrendLevel;",
+   "F|If Slow Stochastics is 50 or greater, and today's low is below the low of three bars ago, we have a setup to buy.",
+   "E|With a buy setup in place, enter a new long position at the high of the setup bar.",
+   "E|If MarketPosition <> 1 AND UpTrend AND Low < Low[2] Then Begin Buy next bar at High Stop; Risk = Low - 1 point; End;",
+   "X|Exit a long position at the initial protective stop, the breakeven stop, or the profit target. The initial protective stop is one point below the low of the setup bar; the stop is raised to breakeven when the close is equal to or greater than the entry price plus a specified multiple of the average true range; the profit target is the entry price plus a multiple of the trade's initial risk.",
+   "X|ExitLong next bar at Risk Stop;",
+   "X|ExitLong next bar at EntryPrice + TargetLX * (EntryPrice - Risk) Limit;",
+   "X|If MaxTradeClose >= EntryPrice + BreakevenLX * ATR Then ExitLong next bar at EntryPrice Stop;"
+  ],
+  "short": [
+   "F|ATR = AvgTrueRange(10);",
+   "F|DLine = SlowD(Length);",
+   "F|DownTrend = DLine < DownTrendLevel;",
+   "F|Slow Stochastics is less than 50, and today's high is above the high of three bars ago, we have a setup to sell short.",
+   "E|With a sell setup in place, enter a new short position at the low of the setup bar.",
+   "E|If MarketPosition <> -1 AND DownTrend AND High > High[2] Then Begin Sell next bar at Low Stop; Risk = High + 1 point; End;",
+   "X|Exit a short position at the initial protective stop, the breakeven stop, or the profit target. The initial protective stop is one point above the high of the setup bar; the stop is lowered to breakeven when the close is less than or equal to the entry price minus a specified multiple of the average true range; the profit target is the entry price minus a multiple of the trade's initial risk.",
+   "X|ExitShort next bar at Risk Stop;",
+   "X|ExitShort next bar at EntryPrice - TargetSX * (Risk - EntryPrice) Limit;",
+   "X|If MinTradeClose <= EntryPrice - BreakevenSX * ATR Then ExitShort next bar at EntryPrice Stop;"
+  ]
+ },
+ "stad12_springs": {
+  "source": "Omega Research STAD Club Vol. 12, Chapter 7 Springs & Upthrusts, PDF p.109-119 (long) and p.109-118 (short)",
+  "long": [
+   "F|A long setup meets the following conditions: the low is less than the most recent occurrence of a swing low (to a specified strength), the close is greater than the swing low, the close is is in the top 25% of the bar's range, and the range is at least 150% of the ATR of the number of bars since the swing low.",
+   "F|Condition0 = SwingLow(1, Low, Strength, Strength + 1) <> -1;",
+   "F|Condition1 = Low < PivotLow;",
+   "F|Condition2 = Close > PivotLow;",
+   "F|Condition3 = Close >= High - (Range * (ClosePercentage / 100));",
+   "F|Condition4 = Range >= AvgTrueRange(MaxList(Length, MinLength)) * RangePercentage / 100;",
+   "E|With a long setup in place, buy at the next open plus 50 % of the range of the setup bar.",
+   "E|If Condition1 AND Condition2 AND Condition3 AND Condition4 Then Begin Spring = True; EnterPrice = Open of tomorrow + (Range * (EntryPercentofRange / 100)); PriceToExit = PivotLow - 1 point; End;",
+   "E|If Spring Then Buy next bar at EnterPrice Stop;",
+   "X|Exit a long position at one point below the swing low or at the Parabolic trailing stop.",
+   "X|If MarketPosition = 1 Then Begin Spring = False; ExitLong (\"Risk\") next bar at PriceToExit Stop; End;"
+  ],
+  "short": [
+   "F|A short setup meets the following conditions: the high is greater than the most recent occurrence of a swing high (to a specified strength), the close is less than the swing high, the close is in the bottom 25% of the bar's range, and the range is at least 150% of the ATR of the number of bars since the swing low.",
+   "F|Condition0 = SwingHigh(1, High, Strength, Strength + 1) <> -1;",
+   "F|Condition1 = High > PivotHigh;",
+   "F|Condition2 = Close < PivotHigh;",
+   "F|Condition3 = Close <= Low + (Range * (ClosePercentage / 100));",
+   "F|Condition4 = Range >= AvgTrueRange(MaxList(Length, MinLength)) * RangePercentage / 100;",
+   "E|With a short setup in place, sell at the next open minus 50% of the range of the setup bar.",
+   "E|If Condition1 AND Condition2 AND Condition3 AND Condition4 Then Begin UpThrust = True; EnterPrice = Open of tomorrow - (Range * (EntryPercentofRange / 100)); PriceToExit = PivotHigh + 1 point; End;",
+   "E|If UpThrust Then Sell next bar at EnterPrice Stop;",
+   "X|Exit a short position at one point above the swing high or at the Parabolic trailing stop.",
+   "X|If MarketPosition = -1 Then Begin UpThrust = False; ExitShort (\"SRisk\") next bar at PriceToExit Stop; End;"
+  ]
+ },
+ "stad13_cbi": {
+  "source": "Omega Research STAD Club Vol. 13, Chapter 8 Currency/Bonds/Dollar Index Strategy, PDF p.87-94 (long) and p.87-94 (short)",
+  "long": [
+   "F|Fast = XAverage(Close, FastLength);",
+   "F|Medium = XAverage(Close, MediumLength);",
+   "F|Slow = XAverage(Close, SlowLength);",
+   "F|Bonds = XAverage(Close, BondsLength) of Data2;",
+   "F|Index = XAverage(Close, IndexLength) of Data3;",
+   "F|ATRs = AvgTrueRange(ATRLength) / 2;",
+   "F|Bullishness = Bonds > Bonds[1] AND Index < Index[1];",
+   "F|If Fast > Fast[1] AND Medium > Slow AND Bullishness Then Begin BuyPoint = High + ATRs; GetInLong = 1; End;",
+   "E|Once the trends of the currency and Bonds are up, and the trend of the Dollar Index is down, add 50% of the 10-bar ATR to the high of the setup bar. That’s our buy point: we’ll go long when the market reaches that price. The buy point will remain active for five bars.",
+   "E|If GetInLong < BarsActive Then Buy next bar at BuyPoint Stop;",
+   "X|We’ll exit a long position on the next open when the 12-bar exponential average crosses below the 23-bar exponential average.",
+   "X|If Medium crosses below Slow Then ExitLong next bar at market;"
+  ],
+  "short": [
+   "F|Fast = XAverage(Close, FastLength);",
+   "F|Medium = XAverage(Close, MediumLength);",
+   "F|Slow = XAverage(Close, SlowLength);",
+   "F|Bonds = XAverage(Close, BondsLength) of Data2;",
+   "F|Index = XAverage(Close, IndexLength) of Data3;",
+   "F|ATRs = AvgTrueRange(ATRLength) / 2;",
+   "F|Bearishness = Bonds < Bonds[1] AND Index > Index[1];",
+   "F|If Fast < Fast[1] AND Medium < Slow AND Bearishness Then Begin SellPoint = Low - ATRs; GetInShort = 1; End;",
+   "E|Once the trends of the currency and Bonds are down, and the trend of the Dollar Index is up, subtract 50% of the 10-bar ATR from the low of the setup bar. That’s our sell point: we’ll go short when the market reaches that price. The sell point will remain active for five bars.",
+   "E|If GetInShort < BarsActive Then Sell next bar at SellPoint Stop;",
+   "X|We’ll exit a short position on the next open when the 12-bar exponential average crosses above the 23-bar exponential average.",
+   "X|If Medium crosses above Slow Then ExitShort next bar at market;"
+  ]
+ },
+ "stad13_dmarl": {
+  "source": "Omega Research STAD Club Vol. 13, Chapter 5 DMA and Range Leaders, PDF p.47-53 (long) and p.47-53 (short)",
+  "long": [
+   "F|Our setup to buy is a bullish Range Leader with a close above the DMA of highs.",
+   "F|UpperBand = Average(High, Length)[Displacement];",
+   "F|BuyRangeLeader = MedianPrice > High[1] AND Range > Range[1];",
+   "E|Our long entry is on the next bar at the Range Leader’s high plus one point.",
+   "E|If BuyRangeLeader AND Close > UpperBand Then Buy Next Bar at High + 1 point Stop;",
+   "X|Exit a long position on a decline to the Stop Loss, the Breakeven Stop, or the Dollar Risk Trailing Stop.",
+   "X|SetBreakeven(FloorAmnt);",
+   "X|SetDollarTrailing(Amount);"
+  ],
+  "short": [
+   "F|Our setup to sell short is a bearish Range Leader with a close below the DMA of lows.",
+   "F|LowerBand = Average(Low, Length)[Displacement];",
+   "F|SellRangeLeader = MedianPrice < Low[1] AND Range > Range[1];",
+   "E|Our short entry is on the next bar at the Range Leader’s low minus one point.",
+   "E|If SellRangeLeader AND Close < LowerBand Then Sell Next Bar at Low - 1 point Stop;",
+   "X|Exit a short position on a rally to the Stop Loss, the Breakeven Stop, or the Dollar Risk Trailing Stop.",
+   "X|SetBreakeven(FloorAmnt);",
+   "X|SetDollarTrailing(Amount);"
+  ]
+ },
+ "stad13_lrm": {
+  "source": "Omega Research STAD Club Vol. 13, Chapter 6 Linear Regression and Momentum, PDF p.59-67 and Appendix A p.173-181 (long) and p.59-67 and p.173-181 (short)",
+  "long": [
+   "F|XLRAverage = XAverage(LinearRegValue(Price, Regression, 0), XMALength);",
+   "F|Moment = Momentum(Price, MomentumLength);",
+   "F|ATR = AvgTrueRange(10);",
+   "F|For a buy setup, we’ll require the smoothed linear regression line to be rising and for the close to be above the linear regression line. Also, momentum must be below zero but rising (greater on this bar than on the previous bar).",
+   "F|BuySetup = XLRAverage > XLRAverage[1] AND Close > XLRAverage AND Moment < 0 AND Moment > Moment[1];",
+   "E|After a buy setup, we’ll add 50% of the ten-bar Average True Range to the high of the setup bar to determine our long entry price. The order will remain active for four bars.",
+   "E|If BuySetup Then Begin BuyPrice = High + ( EntryPercent * ATR ); LongCounter = 1; End;",
+   "E|If LongCounter <= EntryCounter Then Buy next bar at BuyPrice Stop;",
+   "X|Once we’ve entered a position, we’ll implement our series of ATR Stops. Our exit for each bar will be at the closest of the ATR protective stop, breakeven stop, trailing stop, volatility stop, or big profit stop.",
+   "X|ExitLong Next Bar at EntryPrice - ATRVal Stop;",
+   "X|If PosHL > EntryPrice + ATRVal Then ExitLong (\"1L\") Next Bar at EntryPrice Stop;",
+   "X|ExitLong Next Bar at PosHigh - ATRVal Stop;",
+   "X|If PosHL > EntryPrice + ATRVal Then ExitLong Next Bar at Lowest(Low, ExitBarLen) Stop;"
+  ],
+  "short": [
+   "F|XLRAverage = XAverage(LinearRegValue(Price, Regression, 0), XMALength);",
+   "F|Moment = Momentum(Price, MomentumLength);",
+   "F|ATR = AvgTrueRange(10);",
+   "F|For a sell setup, we’ll require the smoothed linear regression line to be falling and for the close to be below the linear regression line. Also, momentum must be greater than zero but falling (less on this bar than on the previous bar).",
+   "F|SellSetup = XLRAverage < XLRAverage[1] AND Close < XLRAverage AND Moment > 0 AND Moment < Moment[1];",
+   "E|After a sell setup, we’ll subtract 50% of the ten-bar Average True Range from the low of the setup bar to determine our short entry price. The order will remain active for four bars.",
+   "E|If SellSetup Then Begin SellPrice = Low - ( EntryPercent * ATR ); ShortCounter = 1; End;",
+   "E|If ShortCounter <= EntryCounter Then Sell next bar at SellPrice Stop;",
+   "X|Once we’ve entered a position, we’ll implement our series of ATR Stops. Our exit for each bar will be at the closest of the ATR protective stop, breakeven stop, trailing stop, volatility stop, or big profit stop.",
+   "X|ExitShort Next Bar at EntryPrice + ATRVal Stop;",
+   "X|If PosHL < EntryPrice - ATRVal Then ExitShort (\"1S\") Next Bar at EntryPrice Stop;",
+   "X|ExitShort Next Bar at PosLow + ATRVal Stop;",
+   "X|If PosHL < EntryPrice - ATRVal Then ExitShort Next Bar at Highest(High, ExitBarLen) Stop;"
+  ]
+ },
+ "stad13_luxor": {
+  "source": "Omega Research STAD Club Vol. 13, Chapter 7 LUXOR, PDF p.75-81 (long) and p.75-81 (short); pyramid entry quoted from the code and p.77, the p.81 prose wording \"greater than the Fast average\" is not used",
+  "long": [
+   "F|MP = MarketPosition;",
+   "F|Fast = TriAverage(Close, FastLength);",
+   "F|Slow = TriAverage(Close, SlowLength);",
+   "F|ADXValue = ADX(ADXLength);",
+   "F|Trending = ADXValue > ADXValue[FastLength];",
+   "F|The setup for a long position is the fast TMA crossing above the slow TMA. The long setup remains in effect while the fast TMA is above the slow TMA.",
+   "F|GoLong = Fast > Slow;",
+   "F|If Fast crosses above Slow Then BuyStop = High + 1 point;",
+   "E|The long entry is one point above the high of the setup bar.",
+   "E|If GoLong AND MP = 0 Then Buy (\"Long\") next bar at BuyStop Stop;",
+   "A|The long setup for a pyramid position is that the high of the current bar is below the fast TMA, and ADX is greater than it was n-bars ago.",
+   "A|The long pyramid entry is one point above the fast TMA. The default value for the maximum number of long pyramid entries is 3.",
+   "A|If High < Fast AND Trending Then Buy (\"Longer\") next bar at Fast + 1 point Stop;",
+   "X|The initial and trailing stops for long positions are one point below the slow TMA.",
+   "X|If MP = 1 Then Begin ExitLong next bar at Slow - 1 point Stop;"
+  ],
+  "short": [
+   "F|MP = MarketPosition;",
+   "F|Fast = TriAverage(Close, FastLength);",
+   "F|Slow = TriAverage(Close, SlowLength);",
+   "F|ADXValue = ADX(ADXLength);",
+   "F|Trending = ADXValue > ADXValue[FastLength];",
+   "F|The setup for a short position is the fast TMA crossing below the slow TMA. The short setup remains in effect while the fast TMA is below the slow TMA.",
+   "F|GoShort = Fast < Slow;",
+   "F|If Fast crosses below Slow Then SellStop = Low - 1 point;",
+   "E|The short entry is one point below the low of the setup bar.",
+   "E|If GoShort AND MP = 0 Then Sell (\"Short\") next bar at SellStop Stop;",
+   "A|The short setup for a pyramid position is that the low of the current bar is above the fast TMA, and ADX is greater than it was n-bars ago.",
+   "A|The short pyramid entry is one point below the fast TMA. The default value for the maximum number of short pyramid entries is 3.",
+   "A|If Low > Fast AND Trending Then Sell (\"Shorter\") next bar at Fast - 1 point Stop;",
+   "X|The initial and trailing stops for short positions are one point above the slow TMA.",
+   "X|If MP = -1 Then Begin ExitShort next bar at Slow + 1 point Stop;"
+  ]
+ },
+ "stad13_mrts": {
+  "source": "Omega Research STAD Club Vol. 13, Chapter 9 Momentum Retracement, PDF p.99-106 and Appendix A p.173-181 (long) and p.99-106 and p.173-181 (short); the entry is quoted from the code (Highest(High, BestEntry)), the p.102 prose says one point above the previous bar’s high",
+  "long": [
+   "F|HighBand = XAverage(High, ChannelLength);",
+   "F|LowBand = XAverage(Low, ChannelLength);",
+   "F|CloseLine = XAverage(Close, CloseLength);",
+   "F|MACDLine = MACD(Close, Fast, Slow);",
+   "F|SignalLine = XAverage(MACDLine, Signal);",
+   "F|RSIValue = RSI(Close, RSILength);",
+   "F|DMISpread = DMIPlus(DMILength) - DMIMinus(DMILength);",
+   "F|MACDUptrend = SignalLine > ZeroLine;",
+   "F|MACDDowntrend = SignalLine < ZeroLine;",
+   "F|Uptrend = ChannelUptrend AND MACDUptrend;",
+   "F|BullishMomentum = RSIValue > OBZone AND DMISpread > 15;",
+   "F|If CloseLine crosses above HighBand Then Begin ChannelUptrend = True; ChannelDowntrend = False; End;",
+   "F|Condition1 = MRO(Low < HighBand, HighCounter, 1) <> -1;",
+   "F|Condition2 = MRO(MACDLine crosses below SignalLine, HighCounter, 1) <> -1;",
+   "F|Condition3 = MRO(RSIValue crosses below 50 OR RSIValue crosses below HighRSIValue - RSIChange, HighCounter, 1) <> -1;",
+   "E|If Condition1 AND Condition2 AND Condition3 Then Begin CounterTrendDecline = True; BuyStop = Highest(High, BestEntry);",
+   "E|If CounterTrendDecline Then Buy next bar at BuyStop Stop;",
+   "X|Exit from a long position on the next open when both the signal line of the MACD and the DMI spread fall below zero.",
+   "X|If MACDDowntrend AND DMISpread < 0 Then ExitLong (\"Below 0\") next bar at market;",
+   "X|ExitLong Next Bar at EntryPrice - ATRVal Stop;",
+   "X|If PosHL > EntryPrice + ATRVal Then ExitLong (\"1L\") Next Bar at EntryPrice Stop;",
+   "X|ExitLong Next Bar at PosHigh - ATRVal Stop;",
+   "X|If PosHL > EntryPrice + ATRVal Then ExitLong Next Bar at Lowest(Low, ExitBarLen) Stop;"
+  ],
+  "short": [
+   "F|HighBand = XAverage(High, ChannelLength);",
+   "F|LowBand = XAverage(Low, ChannelLength);",
+   "F|CloseLine = XAverage(Close, CloseLength);",
+   "F|MACDLine = MACD(Close, Fast, Slow);",
+   "F|SignalLine = XAverage(MACDLine, Signal);",
+   "F|RSIValue = RSI(Close, RSILength);",
+   "F|DMISpread = DMIPlus(DMILength) - DMIMinus(DMILength);",
+   "F|MACDUptrend = SignalLine > ZeroLine;",
+   "F|MACDDowntrend = SignalLine < ZeroLine;",
+   "F|Downtrend = ChannelDowntrend AND MACDDowntrend;",
+   "F|BearishMomentum = RSIValue < OSZone AND DMISpread < -15;",
+   "F|If CloseLine crosses below LowBand Then Begin ChannelDowntrend = True; ChannelUptrend = False; End;",
+   "F|Condition1 = MRO(High > LowBand, LowCounter, 1) <> -1;",
+   "F|Condition2 = MRO(MACDLine crosses above SignalLine, LowCounter, 1) <> -1;",
+   "F|Condition3 = MRO(RSIValue crosses above 50 OR RSIValue crosses above LowRSIValue + RSIChange, LowCounter, 1) <> -1;",
+   "E|If Condition1 AND Condition2 AND Condition3 Then Begin CounterTrendRally = True; SellStop = Lowest(Low, BestEntry);",
+   "E|If CounterTrendRally Then Sell next bar at SellStop Stop;",
+   "X|Exit from a short position on the next open when both the signal line of the MACD and the DMI spread rally above zero.",
+   "X|If MACDUptrend AND DMISpread > 0 Then ExitShort (\"Above 0\") next bar at market;",
+   "X|ExitShort Next Bar at EntryPrice + ATRVal Stop;",
+   "X|If PosHL < EntryPrice - ATRVal Then ExitShort (\"1S\") Next Bar at EntryPrice Stop;",
+   "X|ExitShort Next Bar at PosLow + ATRVal Stop;",
+   "X|If PosHL < EntryPrice - ATRVal Then ExitShort Next Bar at Highest(High, ExitBarLen) Stop;"
+  ]
+ },
+ "stad13_ochist": {
+  "source": "Omega Research STAD Club Vol. 13, Chapter 4 Open-Close Histogram, PDF p.33-38 (long) and p.33-38 (short)",
+  "long": [
+   "F|Histogram = XAverage(Close, Length) - XAverage(Open, Length);",
+   "F|ATR = AvgTrueRange(Length);",
+   "F|If Histogram Crosses Over 0 Then Begin BuyPrice = High + (ATR * EntryFactor); LongExitPrice = Low - (ATR * ExitFactor); End;",
+   "E|When the histogram crosses from below zero to above zero, we will place a buy stop at the high of that bar plus half the 10-bar average true range. The buy stop will remain in effect at that price for 10 bars or until the histogram crosses from above zero to below zero, whichever occurs first.",
+   "E|If MRO(Histogram Crosses Over 0, 10, 1) > -1 AND Histogram > 0 Then Buy (\"LE\") next bar at BuyPrice Stop;",
+   "X|We will exit from the long position whenever the histogram crosses under zero",
+   "X|Also, on the first bar of the long position, we’ll set a protective stop at the low of the bar where the histogram crossed over zero minus half of the 10-bar average true range.",
+   "X|If Histogram crosses under 0 Then ExitLong this bar at Close;",
+   "X|ExitLong from entry (\"LE\") next bar at LongExitPrice Stop;"
+  ],
+  "short": [
+   "F|Histogram = XAverage(Close, Length) - XAverage(Open, Length);",
+   "F|ATR = AvgTrueRange(Length);",
+   "F|If Histogram Crosses Under 0 Then Begin SellPrice = Low - (ATR * EntryFactor); ShortExitPrice = High + (ATR * ExitFactor); End;",
+   "E|When the histogram crosses from above zero to below zero, we’ll place a sell stop at the low of that price bar minus half of the 10-bar average true range. The sell stop will remain in effect at that price for 10 bars or until the histogram crosses from below zero to above zero, whichever occurs first.",
+   "E|If MRO(Histogram Crosses Under 0, 10, 1) > -1 AND Histogram < 0 Then Sell (\"SE\") next bar at SellPrice Stop;",
+   "X|We will exit from the short position when the histogram crosses above zero.",
+   "X|Also, once we enter into a short position, we’ll set a protective stop at the high of the bar on which the histogram crossed under zero plus half of the average true range.",
+   "X|If Histogram Crosses Over 0 Then ExitShort this bar at Close;",
+   "X|ExitShort from entry (\"SE\") next bar at ShortExitPrice Stop;"
+  ]
+ },
+ "stad13_tripleplay": {
+  "source": "Omega Research STAD Club Vol. 13, Chapter 11 Triple Play, PDF p.135-140 (long) and p.135-140 (short); exits quoted from the code, the p.137 prose Target 1 wording (divide by 4) differs from the code (Target1Divisor) and is not used",
+  "long": [
+   "F|The setup to buy requires a price move from a swing low (point 1) to a swing high (point 2) and a retracement to a swing low (point 3).",
+   "F|UpperBand = BollingerBand(Close, Length, Deviations);",
+   "F|LowerBand = BollingerBand(Close, Length, -Deviations);",
+   "F|If SwingHigh(1, High, Strength, Strength + 1) <> -1 AND High[Strength] > UpperBand[Strength] Then Begin StrongHigh = SwingHigh(1, High, Strength, Strength + 1); StrongHighBar = Strength;",
+   "F|If FoundAWeakLow AND Condition1 Then Begin If EntryPriceDivisor <> 0 Then LongEntryPrice = ( (StrongHigh - StrongLow) / EntryPriceDivisor ) + WeakLow; LongExitPrice = WeakLow - 1 point; LongTarget2 = WeakLow + (StrongHigh - StrongLow); If Target1Divisor <> 0 Then LongTarget1 = (WeakLow + LongTarget2) / Target1Divisor;",
+   "E|The entry condition for a long position is a resumption of the up move to the following level: subtract point 1 from point 2, divide the difference by 4, and add the result to point 3.",
+   "E|If MakeLongTrade Then Buy (\"Buy 2\") Trading Contracts Next Bar at LongEntryPrice Stop;",
+   "X|The initial protective stop is at point 3 minus one point.",
+   "X|ExitLong (\"LDump 1\") Next Bar at LongExitPrice Stop;",
+   "X|ExitLong (\"LTarget 1\") (Trading / 2) Contracts Total Next Bar at LongTarget1 Limit;",
+   "X|ExitLong (\"LProtect 2\") Next Bar at EntryPrice Stop;",
+   "X|ExitLong (\"LTrail\") Next Bar at HighClose - TrailStopDrop Stop;",
+   "X|ExitLong (\"LTarget 2\") Next Bar at LongTarget2 Limit;"
+  ],
+  "short": [
+   "F|The setup to sell requires a price move from a swing high (point 1) to a swing low (point 2) and a retracement to a swing high (point 3).",
+   "F|UpperBand = BollingerBand(Close, Length, Deviations);",
+   "F|LowerBand = BollingerBand(Close, Length, -Deviations);",
+   "F|If SwingLow(1, Low, Strength, Strength + 1) <> -1 AND Low[Strength] < LowerBand[Strength] Then Begin StrongLow = SwingLow(1, Low, Strength, Strength + 1); StrongLowBar = Strength;",
+   "F|If FoundAWeakHigh AND Condition2 Then Begin If EntryPriceDivisor <> 0 Then ShortEntryPrice = WeakHigh - ( (StrongHigh - StrongLow) / EntryPriceDivisor ) ; ShortExitPrice = WeakHigh + 1 point; ShortTarget2 = WeakHigh - (StrongHigh - StrongLow); If Target1Divisor <> 0 Then ShortTarget1 = (WeakHigh + ShortTarget2) / Target1Divisor;",
+   "E|The entry condition for a short position is a resumption of the down move to the following level: subtract point 2 from point 1, divide the difference by 4, and subtract the result from point 3.",
+   "E|If MakeShortTrade Then Sell (\"Sell 2\") Trading Contracts Next Bar at ShortEntryPrice Stop;",
+   "X|The calculations for the initial protective stop, the trailing stop, target 1, and target 2 are analogous to the calculations for the long side.",
+   "X|ExitShort (\"SDump 1\") Next Bar at ShortExitPrice Stop;",
+   "X|ExitShort (\"STarget 1\") (Trading / 2) Contracts Total Next Bar at ShortTarget1 Limit;",
+   "X|ExitShort (\"SProtect 2\") Next Bar at EntryPrice Stop;",
+   "X|ExitShort (\"STrail\") Next Bar at LowClose + TrailStopRise Stop;",
+   "X|ExitShort (\"STarget 2\") Next bar at ShortTarget2 Limit;"
+  ]
+ },
+ "stad13_volex": {
+  "source": "Omega Research STAD Club Vol. 13, Chapter 12 VolEx, PDF p.153-158 and Appendix A First Good Open p.182-183 (long) and p.153-158, p.182-183 (short); the book prints a Stop Loss and Last Bar Exit only by reference to the Common Stops Appendix",
+  "long": [
+   "F|NextBarOpen = Open of next bar;",
+   "F|BuyLevel = Average(Range, 4) * LongFactor;",
+   "E|Buy tomorrow at tomorrow’s open plus 1.2 times the four-bar average range.",
+   "E|Buy next bar at NextBarOpen + BuyLevel Stop;",
+   "X|Once in a long position, exit if prices fall to the lowest low of the last four bars.",
+   "X|If MP = 1 Then ExitLong next bar at Lowest(Low, ExitLength) Stop;",
+   "X|If MP = 1 AND NextBarOpen > EntryPrice + (BaseProfit / BigPointValue) Then ExitLong (\"Long Profit\") next bar at Market;",
+   "X|Exit at the first profitable open",
+   "X|If BarsSinceEntry > Delay Then Begin",
+   "X|If four bars have elapsed without any of the exits being triggered, exit on the next open.",
+   "X|Exit on the next open if the StalePosition conditions are true.",
+   "X|If BarsSinceEntry > TimetoDetermine AND OpenPositionProfit < MinimumProfit Then Begin ExitLong (\"Long Too Long\") next bar at Market; ExitShort (\"Short Too Long\") next bar at Market; End;",
+   "X|Exit if prices reach the protective stop loss."
+  ],
+  "short": [
+   "F|NextBarOpen = Open of next bar;",
+   "F|SellLevel = Average(Range, 4) * ShortFactor;",
+   "E|Sell tomorrow at tomorrow’s open minus 1.8 times the four-bar average range.",
+   "E|Sell next bar at NextBarOpen - SellLevel Stop;",
+   "X|Once in a short position, exit if prices rally to the highest high of the last four bars.",
+   "X|If MP = -1 Then ExitShort next bar at Highest(High, ExitLength) Stop;",
+   "X|If MP = -1 AND NextBarOpen < EntryPrice - (BaseProfit / BigPointValue) Then ExitShort (\"Short Profit\") next bar at Market;",
+   "X|Exit at the first profitable open",
+   "X|If BarsSinceEntry > Delay Then Begin",
+   "X|If four bars have elapsed without any of the exits being triggered, exit on the next open.",
+   "X|Exit on the next open if the StalePosition conditions are true.",
+   "X|If BarsSinceEntry > TimetoDetermine AND OpenPositionProfit < MinimumProfit Then Begin ExitLong (\"Long Too Long\") next bar at Market; ExitShort (\"Short Too Long\") next bar at Market; End;",
+   "X|Exit if prices reach the protective stop loss."
+  ]
+ },
+ "stad5_curbond": {
+  "source": "Omega Research STAD Club Vol. 5, Chapter 2 Currency/Bond System, PDF p.15-16 and p.18 (long) and p.15-16, p.18 (short); the code in the text extraction is font-garbled so the prose is quoted; the code exits while the 12-bar EMA is below the 23-bar EMA (state, not only the cross)",
+  "long": [
+   "F|Calculate the 4-, 12-, and 23-bar exponential moving averages (EMAs) of the currency’s closing prices.",
+   "F|Calculate a 50-bar EMA of the bond closes.",
+   "F|Calculate the 10-bar average true range (ATR) of the currency and 50% of the ATR.",
+   "E|Check for the 4-bar EMA to be greater than it was one bar ago, for the 12-bar EMA to be above 23-bar EMA, and for the 50-bar EMA (of bonds) to be greater than it was one bar ago.",
+   "E|Once the trends of the currency and bonds are up, add 50% of the 10-bar ATR to the high of the setup bar. That is our buy point; we’ll go long when the market reaches that price.",
+   "E|The buy point will remain active for five bars.",
+   "X|After we enter a position, we’ll set a money management stop and a trailing stop",
+   "X|We’ll also exit our long position when the 12-bar EMA crosses below the 23-bar EMA"
+  ],
+  "short": [
+   "F|Calculate the 4-, 12-, and 23-bar exponential moving averages (EMAs) of the currency’s closing prices.",
+   "F|Calculate a 50-bar EMA of the bond closes.",
+   "F|Calculate the 10-bar average true range (ATR) of the currency and 50% of the ATR.",
+   "E|Check for the 4-bar EMA to be less than it was one bar ago, for the 12-bar EMA to be below the 23-bar EMA, and for the 50-bar EMA (of bonds) to be less than it was one bar ago.",
+   "E|Once the trends of the currency and bonds are down, subtract 50% of the 10-bar ATR from the low of the setup bar. That is our sell point; we’ll sell short when the market reaches that price.",
+   "E|The sell point will remain active for five bars.",
+   "X|After we enter a position, we’ll set a money management stop and a trailing stop",
+   "X|we’ll exit our short position when the 12-bar EMA crosses above the 23-bar EMA."
+  ]
+ },
+ "stad5_chbopb": {
+  "source": "Omega Research STAD Club Vol. 5, Chapter 4 Channel Breakout with Pullback, PDF p.80-82 (long) and p.80-82 (short); the exit sentence covers both sides and is quoted in both lists; the code in the text extraction is font-garbled so the prose is quoted",
+  "long": [
+   "F|Calculate a 10-bar price channel of highs and lows.",
+   "E|Check for a close above the top line of a 10-bar price channel.",
+   "E|Check for a new four-bar low within 10 bars of the breakout.",
+   "E|Buy on the next open.",
+   "X|We’ll enable a money management stop, a breakeven stop, and a % Risk Trailing stop.",
+   "X|We’ll also exit a long position on a rally to a new eight-bar high and a short position on a decline to a new eight-bar low."
+  ],
+  "short": [
+   "F|Calculate a 10-bar price channel of highs and lows.",
+   "E|Check for a close below the bottom line of a 10-bar price channel.",
+   "E|Check for a new four-bar high within 10 bars of the breakout.",
+   "E|Sell short on the next open.",
+   "X|We’ll enable a money management stop, a breakeven stop, and a % Risk Trailing stop.",
+   "X|We’ll also exit a long position on a rally to a new eight-bar high and a short position on a decline to a new eight-bar low."
+  ]
+ },
+ "stad5_dsdb": {
+  "source": "Omega Research STAD Club Volume 5, Chapter 4 Displaced Standard Deviation Bands System, PDF p.88-91 (long) and p.88-91 (short)",
+  "long": [
+   "F|\"Calculate a 3-bar simple moving average of closes.\"",
+   "F|\"Multiply the standard deviation by two.\"",
+   "F|\"Displace the bands forward in time by 16 bars.\"",
+   "F|\"SDmult = StdDev(Price, SDLen) * SDev;\"",
+   "F|\"DispTop = AvgVal[Disp] + SDmult;\"",
+   "F|\"SDLen  12  Length, expressed in bars, used to calculate the standard deviation.\"",
+   "E|\"Check for a penetration of the top band.\"",
+   "E|\"Buy at the market.\"",
+   "E|\"Buy Next Bar at DispTop Stop;\"",
+   "X|\"This is a stop-and-reverse system. We exit a long position and sell short when the short entry is reached\""
+  ],
+  "short": [
+   "F|\"Calculate a 3-bar simple moving average of closes.\"",
+   "F|\"Multiply the standard deviation by two.\"",
+   "F|\"Displace the bands forward in time by 16 bars.\"",
+   "F|\"SDmult = StdDev(Price, SDLen) * SDev;\"",
+   "F|\"DispBottom = AvgVal[Disp] - SDmult;\"",
+   "F|\"SDLen  12  Length, expressed in bars, used to calculate the standard deviation.\"",
+   "E|\"Check for a penetration of the bottom band.\"",
+   "E|\"Sell short at the market.\"",
+   "E|\"Sell Next Bar at DispBottom Stop;\"",
+   "X|\"we exit a short position and go long when the buy entry is reached.\""
+  ]
+ },
+ "stad5_fib382": {
+  "source": "Omega Research STAD Club Volume 5, Chapter 3 Fibonacci .382 Retracement System, PDF p.37-41 (long) and p.38-41 (short)",
+  "long": [
+   "F|\"Calculate a 15-bar exponential moving average (EMA) of closes.\"",
+   "F|\"Calculate the high-low range of the last 50 bars and .382 retracements from the high and low.\"",
+   "F|\"Retracement = (HiHi - LoLo) * Retrace;\"",
+   "F|\"IF Close <= HiHi - Retracement AND HiHiBar < LoLoBar Then BuySetup = 0;\"",
+   "E|\"Check for a close at or below the .382 retracement level.\"",
+   "E|\"Check for the 15-bar EMA to be greater than it was one bar ago or for a close above the EMA.\"",
+   "E|\"Buy on the next open.\"",
+   "E|\"IF SwingLow(1, XAvg, 1, 2) <> -1 OR Close > XAvg Then Begin\"",
+   "E|\"Buy Next Bar at Market;\"",
+   "X|\"Once we enter a position, we’ll set a money management stop.\"",
+   "X|\"We’ll also set a $ Risk trailing stop to lock in profits while also attempting to let profits run.\"",
+   "X|\"Under the Stops tab, we enabled a $200 money management stop and a $ Risk Trailing stop at $400.\""
+  ],
+  "short": [
+   "F|\"Calculate a 15-bar exponential moving average (EMA) of closes.\"",
+   "F|\"Calculate the high-low range of the last 50 bars and .382 retracements from the high and low.\"",
+   "F|\"Retracement = (HiHi - LoLo) * Retrace;\"",
+   "F|\"IF Close >= LoLo + Retracement AND HiHiBar > LoLoBar ThenSellSetup = 0;\"",
+   "E|\"Check for a close at or above the .382 retracement level.\"",
+   "E|\"Check for 15-bar EMA to be less than it was one bar ago or for a close below the EMA.\"",
+   "E|\"Sell short on the next open.\"",
+   "E|\"IF SwingHigh(1, XAvg, 1, 2) <> -1 OR Close < XAvg Then Begin\"",
+   "E|\"Sell Next Bar at Market;\"",
+   "X|\"Once we enter a position, we’ll set a money management stop.\"",
+   "X|\"We’ll also set a $ Risk trailing stop to lock in profits while also attempting to let profits run.\"",
+   "X|\"Under the Stops tab, we enabled a $200 money management stop and a $ Risk Trailing stop at $400.\""
+  ]
+ },
+ "stad5_stochob": {
+  "source": "Omega Research STAD Club Volume 5, Chapter 3 Stochastic Overbought/Oversold System, PDF p.52-56 (long) and p.52-56 (short)",
+  "long": [
+   "F|\"Calculate a 12-bar slow Stochastic.\"",
+   "F|\"Set an oversold level at 30.\"",
+   "F|\"In the Stochastic Overbought/Oversold System, our setup to buy will be %K crossing above %D in oversold territory.\"",
+   "E|\"Check for %K to cross above %D in oversold territory (below 30).\"",
+   "E|\"Place a buy stop one point above the high of the setup bar. This buy stop will remain in effect for six bars.\"",
+   "X|\"When we enter a long position, we’ll place a protective stop at the low of the setup bar\"",
+   "X|\"The signal to exit a long position will be %K crossing below %D above the oversold level.\""
+  ],
+  "short": [
+   "F|\"Calculate a 12-bar slow Stochastic.\"",
+   "F|\"Set an overbought level at 70.\"",
+   "F|\"Our setup to sell short will be %K crossing below %D in overbought territory.\"",
+   "E|\"Check for %K to cross below %D in overbought territory (above 70).\"",
+   "E|\"Place a sell stop one point below the low of the setup bar. This sell stop will remain active for six bars.\"",
+   "X|\"when we’re short, our protective stop will be set at the high of the setup bar.\"",
+   "X|\"We’ll exit a short position when %K crosses above %D below the overbought level.\""
+  ]
+ },
+ "stad6_adxmac": {
+  "source": "Omega Research STAD Club Volume 6, Chapter 2 ADX & Moving-Average Channel System, PDF p.26-30 (long) and p.26-30 (short)",
+  "long": [
+   "F|\"Calculate a 30-bar EMA of highs and a 30-bar EMA of lows.\"",
+   "F|\"Calculate a 12-bar ADX.\"",
+   "F|\"UpperMA = XAverage(High, AvgLen)[1];\"",
+   "F|\"ChanSpread = (UpperMA - LowerMA) / 2;\"",
+   "F|\"BuySetup = Close > UpperMA AND ADXValue > ADXValue[1];\"",
+   "F|\"IF BuySetup Then BuyTarget = Close + ChanSpread;\"",
+   "E|\"Check for a close above the EMA of highs and a rising ADX.\"",
+   "E|\"If both conditions are true on the same bar, calculate the entry price by adding half the height of the MAC to the close of the setup bar.\"",
+   "E|\"Keep the entry order active for two bars after the setup.\"",
+   "E|\"IF MROBS <> -1 AND MRO(MarketPosition=1, MROBS, 1) = -1 Then Buy Next Bar at BuyTarget Stop;\"",
+   "X|\"ExitLong Next Bar at UpperMA - 1 Point Stop;\"",
+   "X|\"Also enable a money management stop, a breakeven stop, and a $ risk trailing stop.\""
+  ],
+  "short": [
+   "F|\"Calculate a 30-bar EMA of highs and a 30-bar EMA of lows.\"",
+   "F|\"Calculate a 12-bar ADX.\"",
+   "F|\"LowerMA = XAverage(Low, AvgLen)[1];\"",
+   "F|\"ChanSpread = (UpperMA - LowerMA) / 2;\"",
+   "F|\"SellSetup = Close < LowerMA AND ADXValue > ADXValue[1];\"",
+   "F|\"IF SellSetup Then SellTarget = Close - ChanSpread;\"",
+   "E|\"Check for a close below the EMA of lows and a rising ADX.\"",
+   "E|\"If both conditions are true on the same bar, calculate the entry price by subtracting half the height of the MAC from the close of the setup bar.\"",
+   "E|\"Keep the entry order active for two bars after the setup.\"",
+   "E|\"IF MROSS <> -1 AND MRO(MarketPosition=-1, MROSS, 1) = -1 Then Sell Next Bar at SellTarget Stop;\"",
+   "X|\"ExitShort Next Bar at LowerMA + 1 Point Stop;\"",
+   "X|\"Also enable a money management stop, a breakeven stop, and a $ risk trailing stop.\""
+  ]
+ },
+ "stad6_dmachan": {
+  "source": "Omega Research STAD Club Volume 6, Chapter 2 Displaced Moving-Average Channel & Range Leaders System, PDF p.34-38 (long) and p.34-38 (short)",
+  "long": [
+   "F|\"Calculate a 20 x 5 displaced moving average of highs and a 20 x 5 displaced moving average of lows.\"",
+   "F|\"UpperAvg = Average(High, AvgLen)[AbsDisp];\"",
+   "F|\"A bullish Range Leader is a bar with a midpoint above the previous bar's high and a range greater than the previous bar's range\"",
+   "F|\"RangeLeadB = MedianPrice > High[1] AND Range > Range[1];\"",
+   "E|\"Our setup to buy is a bullish Range Leader bar.\"",
+   "E|\"IF RangeLeadB AND Close > UpperAvg Then Buy This Bar on Close;\"",
+   "X|\"IF BarsSinceEntry < ExitBar Then Begin ExitLong Next Bar at ExitAvg Stop;\"",
+   "X|\"Else Begin ExitLong Next Bar at UpperAvg - 1 Point Stop;\"",
+   "X|\"When we're in a long position, we'll trail a stop one point below the DMA channel\"",
+   "X|\"We'll also enable a money-management stop, a breakeven stop, and a $ risk trailing stop.\"",
+   "X|\"The breakeven stop and $ risk trailing stop remained the same (at $100 and $600, respectively).\""
+  ],
+  "short": [
+   "F|\"Calculate a 20 x 5 displaced moving average of highs and a 20 x 5 displaced moving average of lows.\"",
+   "F|\"LowerAvg = Average(Low, AvgLen)[AbsDisp];\"",
+   "F|\"a bearish Range Leader has a midpoint below the previous bar's low and a range greater than the previous bar's range.\"",
+   "F|\"RangeLeadS = MedianPrice < Low[1] AND Range > Range[1];\"",
+   "E|\"Our setup to sell short is a bearish Range Leader bar.\"",
+   "E|\"IF RangeLeadS AND Close < LowerAvg Then Sell This Bar on Close;\"",
+   "X|\"IF BarsSinceEntry < ExitBar Then Begin ExitLong Next Bar at ExitAvg Stop; ExitShort Next Bar at ExitAvg Stop;\"",
+   "X|\"ExitShort Next Bar at LowerAvg + 1 Point Stop;\"",
+   "X|\"when short, we'll trail a stop one point above the channel.\"",
+   "X|\"We'll also enable a money-management stop, a breakeven stop, and a $ risk trailing stop.\"",
+   "X|\"The breakeven stop and $ risk trailing stop remained the same (at $100 and $600, respectively).\""
+  ]
+ },
+ "stad6_mapairs": {
+  "source": "Omega Research STAD Club Volume 6, Chapter 2 Four Sets of Moving Averages Crossover System, PDF p.43-44 (long) and p.43-44 (short)",
+  "long": [
+   "F|\"Inputs: LEFast(5), LESlow(20), LXFast(3), LXSlow(10)\"",
+   "E|\"IF Average(Close, LEFast) > Average(Close, LESlow) Then Buy Next Bar at High + 1 Point Stop;\"",
+   "X|\"IF Average(Close, LXFast) Crosses Below Average(Close, LXSlow) Then ExitLong Next Bar at Market;\"",
+   "X|\"Under the Stops tab, we enabled a money-management stop.\""
+  ],
+  "short": [
+   "F|\"SEFast(5), SESlow(20), SXFast(3), SXSlow(10)\"",
+   "E|\"IF Average(Close, SEFast) < Average(Close, SESlow) Then Sell Next Bar at Low - 1 Point Stop;\"",
+   "X|\"IF Average(Close, SXFast) Crosses Above Average(Close, SXSlow) Then ExitShort Next Bar at Market;\"",
+   "X|\"Under the Stops tab, we enabled a money-management stop.\""
+  ]
+ },
+ "stad6_mrtr": {
+  "source": "Omega Research STAD Club Volume 6, Chapter 3 Minor Reaction/Trend Resumption, PDF p.58-65 (long) and p.58-65 (short; erratum Volume 7 Appendix A, PDF p.87)",
+  "long": [
+   "F|\"Calculate a 40-bar price channel of highs and lows.\"",
+   "F|\"HiChan = Highest(High, ChanLen)[1];\"",
+   "F|\"Determine the trend by locating the most recent breakout above or below the price channel. If the breakout was above the channel, begin monitoring for downward reaction bars. When the reaction count reaches four, begin monitoring for bullish thrust bars. When the thrust count reaches two, the buy setup is complete.\"",
+   "E|\"Buy at the high of the setup bar plus one point. The setup is cancelled if the entry is not triggered within four bars.\"",
+   "E|\"IF MRO(LTR, Setup, 1) <> -1 AND LReaction >= Reaction Then Buy Next Bar at LEntry Stop;\"",
+   "X|\"Place a protective stop one point below the low of the reaction for a long position\"",
+   "X|\"IF LReaction = 0 Then ExitLong Next Bar at LExit Stop;\"",
+   "X|\"We'll also enable a $ risk trailing stop.\""
+  ],
+  "short": [
+   "F|\"Calculate a 40-bar price channel of highs and lows.\"",
+   "F|\"LoChan = Lowest(Low, ChanLen)[1];\"",
+   "F|\"Determine the trend by locating the most recent breakout above or below the price channel. If the breakout was below the channel, begin monitoring for upward reaction bars. When the reaction count reaches four, begin monitoring for bearish thrust bars. When the thrust count reaches two, the sell setup is complete.\"",
+   "F|\"SReachLow should actually be set equal to the High:\"",
+   "E|\"Sell short at the low of the setup bar minus one point. The setup is cancelled if the entry is not triggered within four bars.\"",
+   "E|\"IF MRO(STR, Setup, 1) <> -1 AND SReaction >= Reaction Then Sell Next Bar at SEntry Stop;\"",
+   "X|\"one point above the high of the reaction for a short position.\"",
+   "X|\"IF SReaction = 0 Then ExitShort Next Bar at SExit Stop;\"",
+   "X|\"We'll also enable a $ risk trailing stop.\""
+  ]
+ },
+ "stad6_fps": {
+  "source": "Omega Research STAD Club Volume 6, Chapter 4 First Pullback System, PDF p.70-76 (long) and p.70-76 (short)",
+  "long": [
+   "F|\"Calculate a 4-10-16 MACD indicator.\"",
+   "F|\"Determine the trend. If the Signal line crossed above the zero line more recently than it crossed below the zero line, the trend is up.\"",
+   "F|\"Locate the first downward crossing of the Signal line by the MACD line since the Signal line crossed above zero.\"",
+   "F|\"ATR = AvgTrueRange(ATRLen);\"",
+   "F|\"IF MACDLine Crosses Below SignalLine AND SignalFlag = False Then Begin BuySetup = True; CTrendLow = Low;\"",
+   "E|\"Buy at the close of the previous bar plus a percentage of the Average True Range.\"",
+   "E|\"The buy setup is in effect until either the entry is triggered or the Signal line crosses below zero.\"",
+   "E|\"IF BuySetup Then Buy Next Bar at Close + (EATRPcnt * ATR) Stop;\"",
+   "X|\"Our initial stop when long will be one point below the low of the recent countertrend decline\"",
+   "X|\"Exit from a long position at the close of the previous bar minus a percentage of the Average True Range.\"",
+   "X|\"Alternatively, exit on the next open when the Signal line crosses below zero.\"",
+   "X|\"ExitLong Next Bar at CTrendLow - 1 Point Stop;\"",
+   "X|\"ExitLong Next Bar at Close - (XATRPcnt * ATR) Stop;\"",
+   "X|\"IF DnTrend Then ExitLong This Bar on Close;\"",
+   "X|\"We also enable a money-management stop and a $ risk trailing stop.\""
+  ],
+  "short": [
+   "F|\"Calculate a 4-10-16 MACD indicator.\"",
+   "F|\"Determine the trend. If the Signal line crossed below the zero line more recently than it crossed above the zero line, the trend is down.\"",
+   "F|\"Locate the first upward crossing of the Signal line by the MACD line since the Signal line crossed below zero.\"",
+   "F|\"ATR = AvgTrueRange(ATRLen);\"",
+   "F|\"IF MACDLine Crosses Above SignalLine AND SignalFlag = False Then Begin SellSetup = True; CTrendHigh = High;\"",
+   "E|\"Sell short at the close of the previous bar minus a percentage of the Average True Range.\"",
+   "E|\"The setup to sell short is in effect until either the entry is triggered or the Signal line crosses above zero.\"",
+   "E|\"IF SellSetup Then Sell Next Bar at Close - (EATRPcnt * ATR) Stop;\"",
+   "X|\"when short, our initial stop will be one point above the high of the recent countertrend rally.\"",
+   "X|\"Exit from a short position at the close of the previous bar plus a percentage of the Average True Range.\"",
+   "X|\"Alternatively, exit on the next open when the Signal line crosses above zero.\"",
+   "X|\"ExitShort Next Bar at CTrendHigh + 1 Point Stop;\"",
+   "X|\"ExitShort Next Bar at Close + (XATRPcnt * ATR) Stop;\"",
+   "X|\"IF UpTrend Then ExitShort This Bar on Close;\"",
+   "X|\"We also enable a money-management stop and a $ risk trailing stop.\""
+  ]
+ },
+ "stad6_parvol": {
+  "source": "Omega Research STAD Club Volume 6, Chapter 4 Parabolic & Volume System, PDF p.80-84 (long) and p.80-84 (short)",
+  "long": [
+   "F|\"Calculate the Parabolic.\"",
+   "F|\"Calculate the five-bar simple moving average of volume.\"",
+   "F|\"The setup to buy is a high reaching the Parabolic dot above the market with volume greater than its five-bar simple moving average.\"",
+   "F|\"BuySetup = High Crosses Above P AND Volume > VAvg;\"",
+   "E|\"The long entry is at the close of the setup bar plus 30% of the distance between the \\\"old\\\" Parabolic above the market and the \\\"new\\\" Parabolic below the market.\"",
+   "E|\"If the long entry is not triggered within four bars of the setup bar, the setup is cancelled.\"",
+   "E|\"Buy Next Bar at BSPrice + (PcntDiff * value1) Stop;\"",
+   "X|\"For a long position, the exit is a decline to the Parabolic.\"",
+   "X|\"For a long position, the Parabolic series below the market serves as the trailing stop.\"",
+   "X|\"ExitLong Next Bar at P Stop;\"",
+   "X|\"We'll also enable a money-management stop.\""
+  ],
+  "short": [
+   "F|\"Calculate the Parabolic.\"",
+   "F|\"Calculate the five-bar simple moving average of volume.\"",
+   "F|\"The setup to sell short is the low reaching the Parabolic dot below the market with volume greater than its five-bar simple moving average.\"",
+   "F|\"SellSetup = Low Crosses Below P AND Volume > VAvg;\"",
+   "E|\"The short entry is at the close of the setup bar minus 30% of the distance between the \\\"old\\\" Parabolic below the market and the \\\"new\\\" Parabolic above the market.\"",
+   "E|\"If the short entry is not triggered within four bars of the setup bar, the setup is cancelled.\"",
+   "E|\"Sell Next Bar at SSPrice - (PcntDiff * value1) Stop;\"",
+   "X|\"For a short position, the exit is a rally to the Parabolic.\"",
+   "X|\"For a short position, the Parabolic series above the market serves as the trailing stop.\"",
+   "X|\"ExitShort Next Bar at P Stop;\"",
+   "X|\"We'll also enable a money-management stop.\""
+  ]
+ },
+ "stad6_vwm": {
+  "source": "Omega Research STAD Club Volume 6, Chapter 4 Volume-Weighted Momentum System, PDF p.88-93 (long) and p.88-93 (short); entry/stop correction Volume 7 Appendix A, PDF p.87",
+  "long": [
+   "F|\"Construct the VWMI.\"",
+   "F|\"Calculate ATR:5.\"",
+   "F|\"VWM = XAverage(Volume * Momentum(Price, MomLen), AvgLen);\"",
+   "F|\"The setup is the VWMI crosses above zero.\"",
+   "E|\"The buy setup will remain in effect for four bars after the setup bar.\"",
+   "E|\"Buy Next Bar at LEPrice + (ATRPcnt * ATR) Stop;\"",
+   "X|\"ExitLong Next Bar at Low - (ATRPcnt * ATR) Stop;\"",
+   "X|\"Exit a long position on the next open when VWMI crosses below zero.\"",
+   "X|\"We'll also enable a money-management stop and a $ risk trailing stop.\""
+  ],
+  "short": [
+   "F|\"Construct the VWMI.\"",
+   "F|\"Calculate ATR:5.\"",
+   "F|\"VWM = XAverage(Volume * Momentum(Price, MomLen), AvgLen);\"",
+   "F|\"The setup is the VWMI crosses below zero.\"",
+   "E|\"The sell setup will remain in effect for four bars after the setup bar.\"",
+   "E|\"Sell Next Bar at SEPrice - (ATRPcnt * ATR) Stop;\"",
+   "X|\"ExitShort Next Bar at High + (ATRPcnt * ATR) Stop;\"",
+   "X|\"Exit a short position on the next open when VWMI crosses above zero.\"",
+   "X|\"We'll also enable a money-management stop and a $ risk trailing stop.\""
+  ]
+ },
+ "stad7_dma": {
+  "source": "Omega Research STAD Club Volume 7, Chapter 2 Derivative Moving Average, PDF p.24-27 (long) and p.24-27 (short)",
+  "long": [
+   "F|\"AvgVal = Average(Price, Length);\"",
+   "F|\"DerivMA1 = (AvgVal - AvgVal[Length]) / Length;\"",
+   "F|\"DerivMA2 = (DerivMA1 - DerivMA1[1]) / 1;\"",
+   "F|\"Condition4 = DerivMA2 Crosses Above 0;\"",
+   "F|\"If Condition4 Then BuyFlag = True;\"",
+   "E|\"Condition2 = DerivMA1 Crosses Above 0;\"",
+   "E|\"If Condition2 AND BuyFlag Then Begin Buy Next Bar at Close + 1 Point Stop;\"",
+   "X|The book gives no exit rule.",
+   "X|\"Under the Stops tab, we disabled the money management stop.\""
+  ],
+  "short": [
+   "F|\"AvgVal = Average(Price, Length);\"",
+   "F|\"DerivMA1 = (AvgVal - AvgVal[Length]) / Length;\"",
+   "F|\"DerivMA2 = (DerivMA1 - DerivMA1[1]) / 1;\"",
+   "F|\"Condition3 = DerivMA2 Crosses Below 0;\"",
+   "F|\"If Condition3 Then SellFlag = True;\"",
+   "E|\"Condition1 = DerivMA1 Crosses Below 0;\"",
+   "E|\"If Condition1 AND SellFlag Then Begin Sell Next Bar at Close - 1 Point Stop;\"",
+   "X|The book gives no exit rule.",
+   "X|\"Under the Stops tab, we disabled the money management stop.\""
+  ]
+ },
+ "stad7_stsr": {
+  "source": "Omega Research STAD Club Volume 7, Chapter 3 Short Term Support/Resistance System, PDF p.33-37 (long) and p.33-37 (short)",
+  "long": [
+   "F|\"SROsc = ((TrueHigh - Open) + (Close - TrueLow)) / (2 * TrueRange)\"",
+   "F|\"A valid setup will occur when the SROsc crosses below the BuyLev or above the SellLev.\"",
+   "F|\"If SROsc Crosses Below BuyLev Then LoOsc = SROsc;\"",
+   "E|\"After a buy setup (the indicator has gone below the lower trigger level), a long order at market is placed for the day after the indicator rises above the trigger level.\"",
+   "E|\"If SROsc Crosses Above BuyLev Then Buy Next Bar at Market;\"",
+   "X|\"If SROsc Crosses Below LoOsc Then ExitLong This Bar on Close;\"",
+   "X|\"If the position is long and the indicator moves above the selling trigger level, exit at the lowest Low of the last two bars.\"",
+   "X|\"If SROsc > SellLev Then ExitLong Next Bar at Lowest(Low, ExitLen) Stop;\"",
+   "X|\"For prudence, we’ll also use a money management stop.\""
+  ],
+  "short": [
+   "F|\"SROsc = ((TrueHigh - Open) + (Close - TrueLow)) / (2 * TrueRange)\"",
+   "F|\"A valid setup will occur when the SROsc crosses below the BuyLev or above the SellLev.\"",
+   "F|\"If SROsc Crosses Above SellLev Then HiOsc = SROsc;\"",
+   "E|\"After a sell setup (the indicator has gone above the upper trigger level), a short order at the market is placed for the day after the indicator falls below the trigger level.\"",
+   "E|\"If SROsc Crosses Below SellLev Then Sell Next Bar at Market;\"",
+   "X|\"If SROsc Crosses Above HiOsc Then ExitShort This Bar on Close;\"",
+   "X|\"If the position is short and the indicator moves below the buying trigger level, exit at the highest High of the last two bars.\"",
+   "X|\"If SROsc < BuyLev Then ExitShort Next Bar at Highest(High, ExitLen) Stop;\"",
+   "X|\"For prudence, we’ll also use a money management stop.\""
+  ]
+ },
+ "stad7_masr": {
+  "source": "Omega Research STAD Club Volume 7, Chapter 3 Moving Average Support/Resistance, PDF p.41-45 (long) and p.41-45 (short)",
+  "long": [
+   "F|\"ATRVal = AvgTrueRange(ATRLen);\"",
+   "F|\"AvgVal = Average(Price, Length);\"",
+   "F|\"Condition3 = Close Crosses Below AvgVal;\"",
+   "F|\"If Condition1 AND Condition3 Then Begin If ResFlag Then Begin LOrder = Res; ResFlag = False; End; SuppFlag = True; Supp = Low; End;\"",
+   "F|\"If Close > AvgVal Then Begin If High >= Res Then Res = High; End;\"",
+   "E|\"When the Close crosses above the resistance (tracked as LOrder), an order is placed to buy the next bar at today’s High plus one point on a stop.\"",
+   "E|\"If Close Crosses Above LOrder Then Buy Next Bar at High + 1 Point Stop;\"",
+   "X|\"Protective: Entry price less a multiple of average true range\"",
+   "X|\"Trailing: Position high price less a different multiple of average true range.\"",
+   "X|\"ExitLong Next Bar at EntryPrice - (ATRVal * P_ATRs) Stop;\"",
+   "X|\"ExitLong Next Bar at PosHigh - (ATRVal * T_ATRs) Stop;\""
+  ],
+  "short": [
+   "F|\"ATRVal = AvgTrueRange(ATRLen);\"",
+   "F|\"AvgVal = Average(Price, Length);\"",
+   "F|\"Condition4 = Close Crosses Above AvgVal;\"",
+   "F|\"If Condition2 AND Condition4 Then Begin If SuppFlag Then Begin SOrder = Supp; SuppFlag = False; End; ResFlag = True; Res = High; End;\"",
+   "F|\"If Close < AvgVal Then Begin If Low <= Supp Then Supp = Low; End;\"",
+   "E|\"Once setup is complete, sell when the Close crosses below support (tracked as Sorder). An order is placed to sell tomorrow at today’s Low minus one point on a stop.\"",
+   "E|\"If Close Crosses Below SOrder Then Sell Next Bar at Low - 1 Point Stop;\"",
+   "X|\"To get out, longs and shorts have symmetrical exits.\"",
+   "X|\"ExitShort Next Bar at EntryPrice + (ATRVal * P_ATRs) Stop;\"",
+   "X|\"ExitShort Next Bar at PosLow + (ATRVal * T_ATRs) Stop;\""
+  ]
+ },
+ "stad7_idbo": {
+  "source": "Omega Research STAD Club Volume 7, Chapter 3 Intraday Breakout System, PDF p.48-51 (long) and p.48-51 (short)",
+  "long": [
+   "F|\"Based on the number of minutes specified in the Inputs, the initial trading range is established for that particular trading period.\"",
+   "F|\"This range consists of the highest and lowest prices during the initial period.\"",
+   "F|\"Once the initial period is over, the setup is considered complete.\"",
+   "E|\"After the initial setup period, a long entry will be generated on the Close if the Close crosses above the high of the initial trading range.\"",
+   "E|\"If LongFlag AND Close Crosses Above SetHigh Then Buy This Bar on Close;\"",
+   "X|\"Once a long position has been taken, the long setup is closed for the rest of the session.\"",
+   "X|\"In addition, a protective stop is implemented at the low of the initial trading range.\"",
+   "X|\"ExitLong Next Bar at SetLow Stop;\"",
+   "X|\"We did enable the option to “Close all trades at end of day session”.\""
+  ],
+  "short": [
+   "F|\"Based on the number of minutes specified in the Inputs, the initial trading range is established for that particular trading period.\"",
+   "F|\"This range consists of the highest and lowest prices during the initial period.\"",
+   "F|\"Once the initial period is over, the setup is considered complete.\"",
+   "E|\"After the initial setup period, a short entry will be generated on the Close if the Close crosses below the low of the initial trading range.\"",
+   "E|\"If ShortFlag AND Close Crosses Below SetLow Then Sell This Bar on Close;\"",
+   "X|\"Once a short position has been taken, the short portion of the setup is closed for the rest of the session.\"",
+   "X|\"In addition, a protective stop is implemented at the high of the initial trading range.\"",
+   "X|\"ExitShort Next Bar at SetHigh Stop;\"",
+   "X|\"We did enable the option to “Close all trades at end of day session”.\""
+  ]
+ },
+ "stad7_fibret": {
+  "source": "Omega Research STAD Club Volume 7, Chapter 3 Fibonacci Retracement System, PDF p.61-65 (long) and p.61-65 (short)",
+  "long": [
+   "F|\"The trading range is calculated using the highest and lowest values for the period prior to the StartTme value.\"",
+   "F|\"If the high of the trading range occurred more recently, the system will focus on long-side orders.\"",
+   "F|\"Price66 = NewLow + (NewHigh - NewLow) * .66;\"",
+   "F|\"Price50 = (NewLow + NewHigh) / 2;\"",
+   "F|\"Price33 = NewLow + (NewHigh - NewLow) * .33;\"",
+   "E|\"If the High of the initial trading range occurred more recently than the Low, Buy limit orders are placed at the levels that have been set to True in the Inputs section.\"",
+   "E|\"If NewHighTime > NewLowTime Then Begin If r66 Then Buy (\"L66\") Next Bar at Price66 Limit;\"",
+   "E|\"If r50 Then Buy (\"L50\") Next Bar at Price50 Limit;\"",
+   "E|\"If r33 Then Buy (\"L33\") Next Bar at Price33 Limit;\"",
+   "E|\"The system will establish a maximum of one position per day, in either direction.\"",
+   "X|\"If MP[1] <> 1 Then LExitPrice = EntryPrice - Average(Range, 4) * 2 Else LExitPrice = LExitPrice + (Low - LExitPrice) / 2;\"",
+   "X|\"ExitLong Next Bar at LExitPrice Stop;\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"The trading range is calculated using the highest and lowest values for the period prior to the StartTme value.\"",
+   "F|\"If the low of the trading range occurred more recently, the system will focus on short-side orders.\"",
+   "F|\"Price66 = NewLow + (NewHigh - NewLow) * .66;\"",
+   "F|\"Price50 = (NewLow + NewHigh) / 2;\"",
+   "F|\"Price33 = NewLow + (NewHigh - NewLow) * .33;\"",
+   "E|\"If the Low of the initial trading range occurred more recently than the High, Sell limit orders are placed at the levels that have been set to True in the Inputs section.\"",
+   "E|\"If r66 Then Sell (\"S66\") Next Bar at Price66 Limit;\"",
+   "E|\"If r50 Then Sell (\"S50\") Next Bar at Price50 Limit;\"",
+   "E|\"If r33 Then Sell (\"S33\") Next Bar at Price33 Limit;\"",
+   "E|\"The system will establish a maximum of one position per day, in either direction.\"",
+   "X|\"If MP[1] <> -1 Then SExitPrice = EntryPrice + Average(Range, 4) * 2 Else SExitPrice = SExitPrice - (SExitPrice - High) / 2;\"",
+   "X|\"ExitShort Next Bar at SExitPrice Stop;\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "stad7_trbo": {
+  "source": "Omega Research STAD Club Volume 7, Chapter 4 Trading Range Breakout, PDF p.75-76 (long) and p.75-76 (short)",
+  "long": [
+   "F|\"Condition1 = NoTrades >= TRange * (RngPcnt / 100);\"",
+   "F|\"Condition2 = TrueRange > AvgTrueRange(RangeLen)[1];\"",
+   "F|\"Condition3 = Close > RangeH AND MedianPrice > High[1];\"",
+   "E|\"If the Close of the current bar (which is not included in the range calculation) is greater than the High of the trading range, and if the median price of the current bar is greater than the High of the previous bar (the last bar in the trading range), a Long order is placed.\"",
+   "E|\"If Condition3 AND MarketPosition <> 1 Then Begin Buy This Bar on Close;\"",
+   "X|\"For the long side, a protective stop order is placed at the low of the trading range.\"",
+   "X|\"The long trailing stop is placed at a multiple of the average true range below the highest High of the position.\"",
+   "X|\"ExitLong Next Bar at LongRisk - 1 Point Stop;\"",
+   "X|\"ExitLong Next Bar at LongHigh - (ATRs * ATR) Stop;\""
+  ],
+  "short": [
+   "F|\"Condition1 = NoTrades >= TRange * (RngPcnt / 100);\"",
+   "F|\"Condition2 = TrueRange > AvgTrueRange(RangeLen)[1];\"",
+   "F|\"Condition4 = Close < RangeL AND MedianPrice < Low[1];\"",
+   "E|\"For the short side, assuming a valid setup, the required criteria are that the Close of the current bar (which is not included in the range calculation) is below the low of the trading range, and the median price of the current bar is less than the Low of the previous bar (the last bar in the trading range).\"",
+   "E|\"If Condition4 AND MarketPosition <> -1 Then Begin Sell This Bar on Close;\"",
+   "X|\"For the short side, a protective stop order is placed at the high of the trading range.\"",
+   "X|\"The short trailing stop is placed at a multiple of the average true range above the lowest Low of the position.\"",
+   "X|\"ExitShort Next Bar at ShortRisk + 1 Point Stop;\"",
+   "X|\"ExitShort Next Bar at ShortLow + (ATRs * ATR) Stop;\""
+  ]
+ },
+ "stad6_asi": {
+  "source": "Omega Research STAD Club Volume 6, Chapter 2 Accumulation Swing Index System, PDF p.19-23 (long) and p.19-23 (short)",
+  "long": [
+   "F|\"ASI = AccumSwingIndex;\"",
+   "F|\"SH = SwingHighBar(1, High, Strength, Strength+1);\"",
+   "F|\"SHAgo = SwingHighBar(2, High, Strength, SwingLen);\"",
+   "F|\"SHX = SwingHigh(1, High, 1, 2);\"",
+   "F|\"SLX = SwingLow(1, Low, 1, 2);\"",
+   "F|\"IF SLX <> -1 Then LExit = SLX;\"",
+   "E|\"IF SH <> -1 AND ASI[SH] > ASI[SHAgo] AND MarketPosition <> 1 Then Begin BuySetup = 0; BuyPrice = Highest(High, 2); ILX = Lowest(Low, 2); End;\"",
+   "E|\"IF BuySetup <= SetUpLen Then Begin Buy Next Bar at BuyPrice + 1 Point Stop;\"",
+   "X|\"ExitLong Next Bar at ILX - 1 Point Stop;\"",
+   "X|\"ExitLong Next Bar at LExit - 1 Point Stop;\""
+  ],
+  "short": [
+   "F|\"ASI = AccumSwingIndex;\"",
+   "F|\"SL = SwingLowBar(1, Low, Strength, Strength+1);\"",
+   "F|\"SLAgo = SwingLowBar(2, Low, Strength, Swinglen);\"",
+   "F|\"SHX = SwingHigh(1, High, 1, 2);\"",
+   "F|\"SLX = SwingLow(1, Low, 1, 2);\"",
+   "F|\"IF SHX <> -1 Then SExit = SHX;\"",
+   "E|\"IF SL <> -1 AND ASI[SL] < ASI[SLAgo] AND MarketPosition <> -1 Then Begin SellSetup = 0; SellPrice = Lowest(Low, 2); ISX = Highest(High, 2); End;\"",
+   "E|\"IF SellSetup <= SetUpLen Then Begin Sell Next Bar at SellPrice - 1 Point Stop;\"",
+   "X|\"ExitShort Next bar at ISX + 1 Point Stop;\"",
+   "X|\"ExitShort Next Bar at SExit + 1 Point Stop;\""
+  ]
+ },
+ "stad8_jib": {
+  "source": "Omega Research STAD Club Volume 8, Chapter 4 Jack-in-the-Box System, PDF p.46-53 (long) and p.46-53 (short)",
+  "long": [
+   "F|\"ATR = AvgTrueRange(10);\"",
+   "F|\"If Low > TrendHigh Then Begin CurrentTrend = 1; TrendHigh = High; TrendLow = Low; BuyFlag = True; Counter = 0; End;\"",
+   "F|\"If CurrentTrend = 1 AND High > TrendHigh Then Begin TrendHigh = High; TrendLow = Low; End;\"",
+   "F|\"If MarketPosition = 1 OR Counter >= QBars Then BuyFlag = False;\"",
+   "E|\"After a bar posts a low greater than the high of the lowest bar in a downtrend, buy at the open plus 50% of the ATR.\"",
+   "E|\"The entry must occur within 5 bars of the beginning of the new uptrend.\"",
+   "E|\"If BuyFlag Then Buy (\"B1\") Next Bar at Open Next Bar + (ATRPcnt * ATR) Stop;\"",
+   "X|\"After a long entry, initiate a parabolic trailing stop at the low of the entry bar minus 2 ATRs.\"",
+   "X|\"StopPrice = Low - Average(TrueRange, 3) * FirstBarMultp;\"",
+   "X|\"StopPrice = StopPrice + AF * (HighValue - StopPrice);\"",
+   "X|\"If MP = 1 Then ExitLong (\"PM\") Next Bar at StopPrice Stop;\"",
+   "X|The book prints the Parabolic Trailing LX input as Acceleration(.2) in the code and .02 in its input table."
+  ],
+  "short": [
+   "F|\"ATR = AvgTrueRange(10);\"",
+   "F|\"If High < TrendLow Then Begin CurrentTrend = -1; TrendHigh = High; TrendLow = Low; SellFlag = True; Counter = 0; End;\"",
+   "F|\"If CurrentTrend = -1 AND Low < TrendLow Then Begin TrendHigh = High; TrendLow = Low; End;\"",
+   "F|\"If MarketPosition = -1 OR Counter >= QBars Then SellFlag = False;\"",
+   "E|\"After a bar posts a high less than the low of the highest bar in an uptrend, sell short at the open minus 50% of the ATR.\"",
+   "E|\"The entry must occur within 5 bars of the beginning of the new downtrend.\"",
+   "E|\"If SellFlag Then Sell (\"S1\") Next Bar at Open Next Bar - (ATRPcnt * ATR) Stop;\"",
+   "X|\"After a short entry, initiate a parabolic trailing stop at the high of the entry bar plus 2 ATRs.\"",
+   "X|\"StopPrice = High + Average(TrueRange, 3) * FirstBarMult;\"",
+   "X|\"StopPrice = StopPrice - AF * (StopPrice - LowValue);\"",
+   "X|\"IF MP = -1 Then ExitShort (\"PM\") Next Bar at StopPrice Stop;\"",
+   "X|The book prints the Parabolic Trailing SX inputs as Acceleration .02 and FirstBarMultp 3."
+  ]
+ },
+ "stad8_stampede": {
+  "source": "Omega Research STAD Club Volume 8, Chapter 8 Stampede Trading System, PDF p.91-93 and Chapter 9 Common Exits PDF p.101-107 (long) and p.91-93 and p.101-107 (short)",
+  "long": [
+   "F|\"CC = CurrentContracts;\"",
+   "F|\"MP = MarketPosition;\"",
+   "F|\"If CC > CC[1] AND MP = MP[1] AND Counter < MaximumEntries Then Counter = Counter + 1;\"",
+   "F|\"If MP <> MP[1] Then Counter = 1;\"",
+   "E|\"If Counter < MaximumEntries Then Begin Buy Next Bar at Highest(High, ChanLength) + 1 Point Stop;\"",
+   "E|\"Enter an additional position each time the market makes a new 30 bar high or low until the number of open positions reaches the limit.\"",
+   "X|\"ExitLong Next Bar at EntryPrice - ATRVal Stop;\"",
+   "X|\"ATRVal = AvgTrueRange(ATRLength) * ProtectiveATRs;\"",
+   "X|\"ATRVal = AvgTrueRange(ATRLength) * TrailingATRs;\"",
+   "X|\"ATRVal = AvgTrueRange(ATRLength) * VolatilityATRs;\"",
+   "X|\"ExitLong Next Bar at PosHigh - ATRVal Stop;\"",
+   "X|\"If PosHL > EntryPrice + ATRVal Then ExitLong Next Bar at Lowest(Low, ExitBarLen) Stop;\""
+  ],
+  "short": [
+   "F|\"CC = CurrentContracts;\"",
+   "F|\"MP = MarketPosition;\"",
+   "F|\"If CC > CC[1] AND MP = MP[1] AND Counter < MaximumEntries Then Counter = Counter + 1;\"",
+   "F|\"If MP <> MP[1] Then Counter = 1;\"",
+   "E|\"Sell Next Bar at Lowest(Low, ChanLength) - 1 Point Stop; End;\"",
+   "E|\"Enter an additional position each time the market makes a new 30 bar high or low until the number of open positions reaches the limit.\"",
+   "X|\"ExitShort Next Bar at EntryPrice + ATRVal Stop;\"",
+   "X|\"ATRVal = AvgTrueRange(ATRLength) * ProtectiveATRs;\"",
+   "X|\"ATRVal = AvgTrueRange(ATRLength) * TrailingATRs;\"",
+   "X|\"ATRVal = AvgTrueRange(ATRLength) * VolatilityATRs;\"",
+   "X|\"ExitShort Next Bar at PosLow + ATRVal Stop;\"",
+   "X|\"If PosHL < EntryPrice - ATRVal Then ExitShort Next Bar at Highest(High, ExitBarLen) Stop;\""
+  ]
+ },
+ "stad9_djnikkei": {
+  "source": "Omega Research STAD Club Volume 9, Chapter 7 International Index Composite System (DJ vs. Nikkei), PDF p.82-83 (long) and p.82-83 (short)",
+  "long": [
+   "F|\"Let’s start with a very simple system that would buy the Nikkei when the Dow closed up the previous day and sell it when the Dow closed down.\"",
+   "F|\"Insert in Data1 the Nikkei Index since 1/1/98 and in Data2 the Dow Jones for the same date range.\"",
+   "E|\"If Close[1] of Data2 < Close of Data2 Then Buy Next Bar at Open\"",
+   "E|\"The uptrend is identified when the Close of one bar ago ([1]), is lower than the current Close.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Let’s start with a very simple system that would buy the Nikkei when the Dow closed up the previous day and sell it when the Dow closed down.\"",
+   "F|\"Insert in Data1 the Nikkei Index since 1/1/98 and in Data2 the Dow Jones for the same date range.\"",
+   "E|\"Else Sell Next Bar at Open;\"",
+   "E|\"Conversely, when the Dow (Data2) is in a down trend, that is, when the Close of one bar ago ([1]) is higher than the current Close, the system will short a share of the Nikkei.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "stad9_luxor": {
+  "source": "Omega Research STAD Club Volume 9, Chapter 2 LUXOR, PDF p.31-34 (long) and p.31-34 (short)",
+  "long": [
+   "F|\"FastTAvg = TriAverage(Close, FastLength);\"",
+   "F|\"SlowTAvg = TriAverage(Close, SlowLength);\"",
+   "F|\"ADXVal = ADX(ADXLength);\"",
+   "F|\"LongSetup = FastTAvg > SlowTAvg;\"",
+   "F|\"ADXSetup = ADXVal > ADXVal[FastLength];\"",
+   "F|\"BuySetup = LongSetup AND ADXSetup AND High < FastTAvg;\"",
+   "E|\"If (LongSetup AND MarketPosition <> 1) OR (BuySetup AND CurrentContracts < 3) Then Begin If MarketPosition <> 1 Then Buy Next Bar at High + 1 Point Stop Else Buy Next Bar at FastTAvg + 1 Point Stop; End;\"",
+   "X|\"If MarketPosition = 1 Then ExitLong Next Bar at SlowTAvg - 1 Point Stop;\""
+  ],
+  "short": [
+   "F|\"FastTAvg = TriAverage(Close, FastLength);\"",
+   "F|\"SlowTAvg = TriAverage(Close, SlowLength);\"",
+   "F|\"ADXVal = ADX(ADXLength);\"",
+   "F|\"ShortSetup = FastTAvg < SlowTAvg;\"",
+   "F|\"ADXSetup = ADXVal > ADXVal[FastLength];\"",
+   "F|\"SellSetup = ShortSetup AND ADXSetup AND Low > FastTAvg;\"",
+   "E|\"If (ShortSetup AND MarketPosition <> -1) OR (SellSetup AND CurrentContracts < 3) Then Begin If MarketPosition <> -1 Then Sell Next Bar at Low - 1 Point Stop Else Sell Next Bar at FastTAvg - 1 Point Stop; End;\"",
+   "X|\"If MarketPosition = -1 Then ExitShort Next Bar at SlowTAvg + 1 Point Stop;\""
+  ]
+ },
+ "stad9_nohurry": {
+  "source": "Omega Research STAD Club Volume 9, Chapter 3 No Hurry, PDF p.40-42 and Appendix A Common Exits PDF p.119-124 (long) and p.40-42 and p.119-124 (short)",
+  "long": [
+   "F|\"UpperChan = Highest(High, ChanLength)[ChanDelay];\"",
+   "F|\"If MarketPosition = 1 Then PositionFlag = 1;\"",
+   "E|\"Buy at 1 point above the highest high of the last 20 bars, starting 15 bars ago.\"",
+   "E|\"If PositionFlag <> 1 AND MarketPosition <> 1 Then Buy Next Bar at UpperChan + 1 Point Stop;\"",
+   "X|\"Exit a long position at 1 point below the lowest low of the last 20 bars, starting 15 bars ago.\"",
+   "X|\"ExitLong Next Bar at EntryPrice - ATRVal Stop;\"",
+   "X|\"ExitLong Next Bar at PosHigh - ATRVal Stop;\"",
+   "X|\"If PosHL > EntryPrice + ATRVal Then ExitLong (\"1L\") Next Bar at EntryPrice Stop;\""
+  ],
+  "short": [
+   "F|\"LowerChan = Lowest(Low, ChanLength)[ChanDelay];\"",
+   "F|\"If MarketPosition = -1 Then PositionFlag = -1;\"",
+   "E|\"Sell at 1 point below the lowest low of the last 20 bars, starting 15 bars ago.\"",
+   "E|\"If PositionFlag <> -1 AND MarketPosition <> -1 Then Sell Next Bar at LowerChan - 1 Point Stop;\"",
+   "X|\"Exit a short position at 1 point above the highest high of the last 20 bars, starting 15 bars ago.\"",
+   "X|\"ExitShort Next Bar at EntryPrice + ATRVal Stop;\"",
+   "X|\"ExitShort Next Bar at PosLow + ATRVal Stop;\"",
+   "X|\"If PosHL < EntryPrice - ATRVal Then ExitShort (\"1S\") Next Bar at EntryPrice Stop;\""
+  ]
+ },
+ "stad9_obvrev": {
+  "source": "Omega Research STAD Club Volume 9, Chapter 4 OBV Revisited, PDF p.51-54 and Appendix A Common Exits PDF p.119-124 (long) and p.51-54 and p.119-124 (short)",
+  "long": [
+   "F|\"If Range <> 0 Then WOBV = WOBV + (((Close - Open) / Range) * Volume);\"",
+   "F|\"SMA = Average(WOBV, AvgLength);\"",
+   "F|\"If WOBV Crosses Above SMA Then Begin BuySetup = True; LEPrice = High; SellSetup = False; ExitShort This Bar on Close; End;\"",
+   "F|\"If MarketPosition = 1 Then BuySetup = False;\"",
+   "E|\"If BuySetup Then Buy Next Bar at LEPrice + 1 Point Stop;\"",
+   "X|\"If WOBV Crosses Below SMA Then Begin SellSetup = True; SEPrice = Low; BuySetup = False; ExitLong This Bar on Close; End;\"",
+   "X|\"ExitLong Next Bar at EntryPrice - ATRVal Stop;\"",
+   "X|\"ExitLong Next Bar at PosHigh - ATRVal Stop;\"",
+   "X|\"If PosHL > EntryPrice + ATRVal Then ExitLong (\"1L\") Next Bar at EntryPrice Stop;\""
+  ],
+  "short": [
+   "F|\"If Range <> 0 Then WOBV = WOBV + (((Close - Open) / Range) * Volume);\"",
+   "F|\"SMA = Average(WOBV, AvgLength);\"",
+   "F|\"If WOBV Crosses Below SMA Then Begin SellSetup = True; SEPrice = Low; BuySetup = False; ExitLong This Bar on Close; End;\"",
+   "F|\"If MarketPosition = -1 Then SellSetup = False;\"",
+   "E|\"If SellSetup Then Sell Next Bar at SEPrice - 1 Point Stop;\"",
+   "X|\"If WOBV Crosses Above SMA Then Begin BuySetup = True; LEPrice = High; SellSetup = False; ExitShort This Bar on Close; End;\"",
+   "X|\"ExitShort Next Bar at EntryPrice + ATRVal Stop;\"",
+   "X|\"ExitShort Next Bar at PosLow + ATRVal Stop;\"",
+   "X|\"If PosHL < EntryPrice - ATRVal Then ExitShort (\"1S\") Next Bar at EntryPrice Stop;\""
+  ]
+ },
+ "stad9_redrover": {
+  "source": "Omega Research STAD Club Volume 9, Chapter 5 Red Rover, Red Rover, PDF p.61-64 and Appendix A Common Exits PDF p.125-126 (long) and p.61-64 and p.125-126 (short)",
+  "long": [
+   "F|\"WAvgPrice = (High + Low + (Close * 2)) / 4;\"",
+   "F|\"Resistance = (WAvgPrice * 2) - Low;\"",
+   "E|\"Buy at 1 point above resistance.\"",
+   "E|\"If MarketPosition <> 1 Then Buy Next Bar at Resistance + 1 Point Stop;\"",
+   "X|\"Exit long at support minus 1 point.\"",
+   "X|\"Exit long at entry price plus n times the ATR.\"",
+   "X|\"ExitLong (\"2L\") Next Bar at EntryPrice + EntryATR Limit;\""
+  ],
+  "short": [
+   "F|\"WAvgPrice = (High + Low + (Close * 2)) / 4;\"",
+   "F|\"Support = (WAvgPrice * 2) - High;\"",
+   "E|\"Sell at 1 point below support.\"",
+   "E|\"If MarketPosition <> -1 Then Sell Next Bar at Support - 1 Point Stop;\"",
+   "X|\"Exit short at resistance plus 1 point.\"",
+   "X|\"Exit short at entry price minus n times the ATR.\"",
+   "X|\"ExitShort (\"2S\") Next Bar at EntryPrice - EntryATR Limit;\""
+  ]
+ },
+ "stad9_swinger": {
+  "source": "Omega Research STAD Club Volume 9, Chapter 8 Swinger, PDF p.92-95 and Appendix A Common Exits PDF p.119-120 (long) and p.92-95 and p.119-120 (short)",
+  "long": [
+   "F|\"PriceOsc = PriceOscillator(Close, FastLength, SlowLength);\"",
+   "F|\"PriceOscAgo = PriceOsc[1];\"",
+   "F|\"AvgFilter = Average(Close, AvgLength);\"",
+   "E|\"If PriceOsc > PriceOscAgo AND PriceOsc < 0 AND Close > AvgFilter Then Buy Next Bar at Market;\"",
+   "X|\"If the oscillator is less than it was one bar ago, exit a long position at the lowest low of the last n- bars (default of 3 bars).\"",
+   "X|\"If MarketPosition = 1 Then Begin If PriceOsc < PriceOscAgo Then ExitLong Next Bar at Lowest(Low, NBars) Stop; End;\"",
+   "X|\"ExitLong Next Bar at EntryPrice - ATRVal Stop;\""
+  ],
+  "short": [
+   "F|\"PriceOsc = PriceOscillator(Close, FastLength, SlowLength);\"",
+   "F|\"PriceOscAgo = PriceOsc[1];\"",
+   "F|\"AvgFilter = Average(Close, AvgLength);\"",
+   "E|\"If PriceOsc < PriceOscAgo AND PriceOsc > 0 AND Close < AvgFilter Then Sell Next Bar at Market;\"",
+   "X|\"If the oscillator is greater than it was one bar ago, exit a short position at the highest high of the last n-bars (default of 3 bars).\"",
+   "X|\"If MarketPosition = -1 Then Begin If PriceOsc > PriceOscAgo Then ExitShort Next Bar at Highest(High, NBars) Stop; End;\"",
+   "X|\"ExitShort Next Bar at EntryPrice + ATRVal Stop;\""
+  ]
+ },
+ "stad9_trafficjam": {
+  "source": "Omega Research STAD Club Volume 9, Chapter 9 Traffic Jam, PDF p.103-108 and Appendix A Common Exits PDF p.119-120 (long) and p.103-108 and p.119-120 (short)",
+  "long": [
+   "F|\"ADXVal = ADX(ADXLength);\"",
+   "F|\"Condition1 = ADXVal < ADXLevel AND ADXVal < ADXVal[MaxList(ConsecDnCloses, ConsecUpCloses)];\"",
+   "F|\"Condition2 = CountIf(Close < Close[1], ConsecDnCloses) = ConsecDnCloses;\"",
+   "E|\"If Condition1 Then Begin If Condition2 Then Buy This Bar on Close;\"",
+   "X|\"Exit on the close of the third bar after entry.\"",
+   "X|\"If BarsSinceEntry = Length Then ExitLong (\"FxBr\") This Bar on Close;\"",
+   "X|\"ExitLong Next Bar at EntryPrice - ATRVal Stop;\""
+  ],
+  "short": [
+   "F|\"ADXVal = ADX(ADXLength);\"",
+   "F|\"Condition1 = ADXVal < ADXLevel AND ADXVal < ADXVal[MaxList(ConsecDnCloses, ConsecUpCloses)];\"",
+   "F|\"Condition3 = CountIf(Close > Close[1], ConsecUpCloses) = ConsecUpCloses;\"",
+   "E|\"If Condition3 Then Sell This Bar on Close;\"",
+   "X|\"Exit on the close of the third bar after entry.\"",
+   "X|\"If BarsSinceEntry = Length Then ExitShort (\"FxBr\") This Bar on Close;\"",
+   "X|\"ExitShort Next Bar at EntryPrice + ATRVal Stop;\""
+  ]
+ }
+}

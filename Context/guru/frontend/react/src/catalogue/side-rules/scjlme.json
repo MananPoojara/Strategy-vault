@@ -1,0 +1,42 @@
+{
+ "scjlme_osc": {
+  "source": "Stocks & Commodities V.11:4 (Luisi, \"Monitoring Equity For Market Analysis\"), MONITOR.pdf p.1 and p.2, sidebar SIDELEA.pdf p.1 and p.2 (long) and the same pages (short)",
+  "long": [
+   "F|\"The oscillator system I used is a 13-day least-squares cycle smoothed once with a three-day simple moving average\"",
+   "F|\"the difference between the current closing price and the current value of the least-squares regression line is determined. This value is smoothed with an n period moving average.\"",
+   "F|\"By tracking the equity, a trader can invest more capital into the system whose equity is above the moving average and ignore signals from the system whose equity is below the moving average.\"",
+   "F|\"When both equities are below their moving averages, a trader can then take no signals at all and instead wait for the equity to rise above the moving average.\"",
+   "E|\"Buy signals occur when the indicator goes below the zero line and turns up.\"",
+   "E|\"Signals are taken on the close of the day of the signal.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"The oscillator system I used is a 13-day least-squares cycle smoothed once with a three-day simple moving average\"",
+   "F|\"the difference between the current closing price and the current value of the least-squares regression line is determined. This value is smoothed with an n period moving average.\"",
+   "F|\"By tracking the equity, a trader can invest more capital into the system whose equity is above the moving average and ignore signals from the system whose equity is below the moving average.\"",
+   "F|\"When both equities are below their moving averages, a trader can then take no signals at all and instead wait for the equity to rise above the moving average.\"",
+   "E|\"Sell signals are taken when the oscillator rises above the zero line and then turns down.\"",
+   "E|\"Signals are taken on the close of the day of the signal.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "scjlme_trend": {
+  "source": "Stocks & Commodities V.11:4 (Luisi, \"Monitoring Equity For Market Analysis\"), MONITOR.pdf p.1 and p.2, sidebar SIDELEA.pdf p.1 and p.2 (long) and the same pages (short)",
+  "long": [
+   "F|\"The trend-following system uses the same parameters and consists of a two-moving-average crossover. The first is a 10-day simple moving average and the second is a 10-day time series moving average (see sidebar). Both moving averages are calculated using the daily lows, not the closing prices.\"",
+   "F|\"The time series moving average uses the least-squared method regression line for a trend indicator similar to plotting a moving average.\"",
+   "F|\"By tracking the equity, a trader can invest more capital into the system whose equity is above the moving average and ignore signals from the system whose equity is below the moving average.\"",
+   "F|\"When both equities are below their moving averages, a trader can then take no signals at all and instead wait for the equity to rise above the moving average.\"",
+   "E|\"Buys occur when the time series moving average crosses above the simple moving average\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"The trend-following system uses the same parameters and consists of a two-moving-average crossover. The first is a 10-day simple moving average and the second is a 10-day time series moving average (see sidebar). Both moving averages are calculated using the daily lows, not the closing prices.\"",
+   "F|\"The time series moving average uses the least-squared method regression line for a trend indicator similar to plotting a moving average.\"",
+   "F|\"By tracking the equity, a trader can invest more capital into the system whose equity is above the moving average and ignore signals from the system whose equity is below the moving average.\"",
+   "F|\"When both equities are below their moving averages, a trader can then take no signals at all and instead wait for the equity to rise above the moving average.\"",
+   "E|\"and sells occur when the time series moving average crosses below the simple moving average.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

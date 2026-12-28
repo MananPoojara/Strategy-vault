@@ -1,0 +1,16 @@
+{
+ "hwdti_ma_sar": {
+  "source": "Helweg and Stendahl, Dynamic Trading Indicators, ch.6 Designing Trading Systems with Value Charts, Figure 6.4, PDF p.140-141 (printed pp.130-131) (long) and p.140-141 (short)",
+  "long": [
+   "F|\"Waverage = Weighted Moving Average Average = Simple Moving Average\"",
+   "E|\"(Buy Signal) If waverage (close, 20) crosses above average (close, 56), then buy one contract at the close.\"",
+   "X|\"This trading system is a stop-and-reverse trading system. In other words, if the trading system is long the Treasury bonds market and generates a sell signal, it will exit the long position and initiate a short position.\""
+  ],
+  "short": [
+   "F|\"Waverage = Weighted Moving Average Average = Simple Moving Average\"",
+   "E|\"(Sell Signal) If waverage (close, 20) crosses below average (close, 56), then sell one contract at the close.\"",
+   "X|\"This trading system is a stop-and-reverse trading system.\"",
+   "X|\"(Buy Signal) If waverage (close, 20) crosses above average (close, 56), then buy one contract at the close.\""
+  ]
+ }
+}

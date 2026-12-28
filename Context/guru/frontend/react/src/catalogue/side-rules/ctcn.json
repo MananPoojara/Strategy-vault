@@ -1,0 +1,51 @@
+{
+ "ctcn_dc40": {
+  "source": "Commodity Traders Club News, 'P&L Report on Profitable Donchian Type Breakout Method Above/Below X-Days High/Low' by David Bryant (issue 28; the .doc has no page numbers) (long and short)",
+  "long": [
+   "F|\"X is robust over a fairly wide range of values. The attached table represents the one-contract results I achieved using a value of 40 for x.\"",
+   "E|\"The basic approach is that if today's high exceeds the highest high of the past x days, you buy on tomorrow's open.\"",
+   "X|\"Pure reversal system -- no stops, no exits, no delays, and the same value for x for both buys and sells, and the same value for x for all commodities.\""
+  ],
+  "short": [
+   "F|\"X is robust over a fairly wide range of values. The attached table represents the one-contract results I achieved using a value of 40 for x.\"",
+   "E|\"Likewise, if today's low is less than the lowest low of the past x days, you sell on tomorrow's open.\"",
+   "X|\"Pure reversal system -- no stops, no exits, no delays, and the same value for x for both buys and sells, and the same value for x for all commodities.\""
+  ]
+ },
+ "ctcn_moon": {
+  "source": "Commodity Traders Club News, 'Does the Moon Help?' by Harold Uney (issue 30; the .doc has no page numbers) (long and short)",
+  "long": [
+   "E|\"Buy the open on the day of the full moon ...\"",
+   "X|\"... and sell and reverse on the open on the day of the new moon.\"",
+   "X|\"In the above there are no commissions, slide or stops.\""
+  ],
+  "short": [
+   "E|\"... and sell and reverse on the open on the day of the new moon.\"",
+   "X|\"Buy the open on the day of the full moon ...\"",
+   "X|\"In the above there are no commissions, slide or stops.\""
+  ]
+ },
+ "ctcn_trident": {
+  "source": "Commodity Traders Club News, 'TRIDENT . . . A Trading Strategy' by Brian Radke (issue 04; the .doc has no page numbers) (long and short)",
+  "long": [
+   "F|\"Take nine days of prices, with today being day #1.\"",
+   "F|\"column # 1=call this DP #1 (or whatever you wish).=This is the lowest low of days 3, 4, 5 & 6, (remember today is day #1), minus the highest high of days 6, 7, 8 & 9. Multiply this by 0.685. Then add the highest high of days 1, 2, 3 & 4.\"",
+   "F|\"column #2=TRP #1=Lowest low of days 3, 4, 5 & 6, minus the highest high of days 1, 2, 3 & 4. Multiply this by 0.795 then add the highest high of days 1, 2, 3 & 4.\"",
+   "F|\"column #3=DP #2=highest high of days 3, 4, 5 & 6, minus the lowest low of days 6, 7, 8 & 9. Multiply this by 0.675 then add the lowest low of days 1, 2, 3 & 4.\"",
+   "F|\"column #4=TRP #2=highest high of days 3, 4, 5 & 6, minus the lowest low of days 1, 2, 3 & 4. Multiply this by 0.795 then add the lowest low of days 1, 2, 3 & 4.\"",
+   "E|\"On the days that #1 falls below #2 and #3 below #4 a minor swing bottom should be occurring.\"",
+   "E|\"The opposite is true of course for long trades.\"",
+   "X|\"Use this as a reversal system very short term (even day-trading).\""
+  ],
+  "short": [
+   "F|\"Take nine days of prices, with today being day #1.\"",
+   "F|\"column # 1=call this DP #1 (or whatever you wish).=This is the lowest low of days 3, 4, 5 & 6, (remember today is day #1), minus the highest high of days 6, 7, 8 & 9. Multiply this by 0.685. Then add the highest high of days 1, 2, 3 & 4.\"",
+   "F|\"column #2=TRP #1=Lowest low of days 3, 4, 5 & 6, minus the highest high of days 1, 2, 3 & 4. Multiply this by 0.795 then add the highest high of days 1, 2, 3 & 4.\"",
+   "F|\"column #3=DP #2=highest high of days 3, 4, 5 & 6, minus the lowest low of days 6, 7, 8 & 9. Multiply this by 0.675 then add the lowest low of days 1, 2, 3 & 4.\"",
+   "F|\"column #4=TRP #2=highest high of days 3, 4, 5 & 6, minus the lowest low of days 1, 2, 3 & 4. Multiply this by 0.795 then add the lowest low of days 1, 2, 3 & 4.\"",
+   "E|\"On the day that #1 goes above #2 AND #3 goes above #4, a minor swing top is occurring.\"",
+   "E|\"#1 goes above #2 and #3 above #4 and today's high is a NEW FOUR DAY HIGH, sell the next open.\"",
+   "X|\"Use this as a reversal system very short term (even day-trading).\""
+  ]
+ }
+}

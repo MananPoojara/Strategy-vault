@@ -1,0 +1,56 @@
+{
+ "tselhs_breakout8": {
+  "source": "TradeStation EasyLanguage Home Study Course, Exercise *24 Breakout, printed p.86 (PDF 96), p.87 (PDF 97), p.91 (PDF 101)",
+  "long": [
+   "F|Vars: BuyPx(0), SellPx(0); BuyPx = Highest(High, 8); SellPx = Lowest(Low, 8);",
+   "E|Buy (\"BrkBuy\") next bar at BuyPx + .02 Stop;",
+   "X|\"there are no exits in this strategy since it continually closes and then reverses the open position.\""
+  ],
+  "short": [
+   "F|Vars: BuyPx(0), SellPx(0); BuyPx = Highest(High, 8); SellPx = Lowest(Low, 8);",
+   "E|Sell Short (\"BrkSS\") next bar at SellPx - .02 Stop;",
+   "X|\"there are no exits in this strategy since it continually closes and then reverses the open position.\""
+  ]
+ },
+ "tselhs_ma_cross": {
+  "source": "TradeStation EasyLanguage Home Study Course, Challenge 6 *25 Mov Avg Cross, printed p.210 (PDF 220) and p.211 (PDF 221)",
+  "long": [
+   "F|Input: ShortLen(9), LongLen(18), MinHold(8), MinProf(150); Vars: ShortMA(0), LongMA(0); ShortMA = Average(Close, ShortLen); LongMA = Average(Close, LongLen);",
+   "E|If ShortMA crosses over LongMA then Buy next bar at market;",
+   "X|If BarsSinceEntry > MinHold and OpenPositionProfit < MinProf then begin Sell next bar at market; Buy to Cover next bar at market; end;"
+  ],
+  "short": [
+   "F|Input: ShortLen(9), LongLen(18), MinHold(8), MinProf(150); Vars: ShortMA(0), LongMA(0); ShortMA = Average(Close, ShortLen); LongMA = Average(Close, LongLen);",
+   "E|If ShortMA crosses under LongMA then Sell Short next bar at market;",
+   "X|If BarsSinceEntry > MinHold and OpenPositionProfit < MinProf then begin Sell next bar at market; Buy to Cover next bar at market; end;"
+  ]
+ },
+ "tselhs_rb_avg": {
+  "source": "TradeStation EasyLanguage Home Study Course, Exercise *26 Real Body Avg, printed p.93 (PDF 103), p.94 (PDF 104), p.95 (PDF 105)",
+  "long": [
+   "F|Inputs: Length(10); Vars: RB(0), AvgRB(0); RB = Close - Open; AvgRB = Average(RB, Length);",
+   "F|Condition1 = AvgRB crosses over 0;",
+   "E|If Condition1 then Buy next bar at market;",
+   "X|The book gives no exit rule. [The strategy lists only the two entry orders.]"
+  ],
+  "short": [
+   "F|Inputs: Length(10); Vars: RB(0), AvgRB(0); RB = Close - Open; AvgRB = Average(RB, Length);",
+   "F|Condition2 = AvgRB crosses under 0;",
+   "E|If Condition2 then Sell Short next bar at market;",
+   "X|The book gives no exit rule. [The strategy lists only the two entry orders.]"
+  ]
+ },
+ "tselhs_mom_cross": {
+  "source": "TradeStation EasyLanguage Home Study Course, Exercise *27 Momentum Cross, printed p.96 (PDF 106), p.97 (PDF 107), p.98 (PDF 108)",
+  "long": [
+   "F|Input: BarsAgo(10); Vars: Mom(0), BullCx(false), BearCx(false); Mom = Momentum(Close,BarsAgo); BullCx = Mom crosses over 0; BearCx = Mom crosses under 0;",
+   "E|If BullCx and MRO(BearCx,4,1) = -1 then Buy next bar at Close of this bar limit;",
+   "X|If Mom < Mom[1] and Mom[1] < Mom[2] then Sell this bar on Close;"
+  ],
+  "short": [
+   "F|Input: BarsAgo(10); Vars: Mom(0), BullCx(false), BearCx(false); Mom = Momentum(Close,BarsAgo); BullCx = Mom crosses over 0; BearCx = Mom crosses under 0;",
+   "E|If BearCx and MRO(BullCx,4,1) = -1 then SellShort next bar at Close of this bar limit;",
+   "X|If Mom > Mom[1] and Mom[1] > Mom[2] then BuytoCover this bar on Close;"
+  ]
+ }
+}

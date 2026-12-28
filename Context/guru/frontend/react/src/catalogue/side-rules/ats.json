@@ -171,5 +171,21 @@
    "X|For downtrending markets, my initial protective stop is near the high of the signal day.",
    "X|My recommendation: Exit half your position and tighten your stops on the other half when the 6-day H.V. reading reaches the 100-day reading."
   ]
+ },
+ "ats_two_for_one": {
+  "source": "Connors on Advanced Trading Strategies, chapter 28, PDF p.202-203 (long) and p.202 and p.206 (short)",
+  "long": [
+   "E|We will use one “unit\" as our position size. For our purposes in this chapter, each unit will be worth 1,000 shares for equities and two contracts for futures.",
+   "X|The general idea is to take off half a unit at a profit target equal to the position's original stop loss.",
+   "X|If our sell stop is not triggered we will take profits on 1/2 of our position (500 shares) at a distance off our entry price that is equal to our original stop, (53 + 3/4 = 53 3/4) and leave the stop on the other half at 52 1/4.",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "E|We will use one “unit\" as our position size. For our purposes in this chapter, each unit will be worth 1,000 shares for equities and two contracts for futures.",
+   "X|The general idea is to take off half a unit at a profit target equal to the position's original stop loss.",
+   "X|Sell at 829 1/4 and our protective stop is at 831 1/4 (risking two cents).",
+   "X|Take profits on half at 827 1/4 and reduce the sell stop size by half.",
+   "X|The book does not give an exact exit."
+  ]
  }
 }

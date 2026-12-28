@@ -1,0 +1,19 @@
+{
+ "ch_ntt_vidya_cmo": {
+  "source": "The New Technical Trader (Chande & Kroll), ch. 8 A CMO-Driven VIDYA Trading System, PDF p.100, 101, 102 (long) and p.101, 102 (short)",
+  "long": [
+   "F||CMO| = |(2*RSI9 - 100)/100|, A = t*|CMO| (t <= 0.5), VIDYA(d) = A * Close + (1-A) * VIDYA(d-1).",
+   "F|we decided to use the value t=0.1 as our constant across all markets and time periods.",
+   "E|The rule to open long positions. If the close of today and yesterday are both above the VIDYA of today, then buy tomorrow on a buy stop order. Place the order 1 tick above today's high.",
+   "X|We won't use any specific exit strategy in testing the model, which means a long entry signal will exit a short trade and vice versa.",
+   "X|We'll use a $1,500 initial stop, which can be refined later using the MAE or maximum adverse excursion idea."
+  ],
+  "short": [
+   "F||CMO| = |(2*RSI9 - 100)/100|, A = t*|CMO| (t <= 0.5), VIDYA(d) = A * Close + (1-A) * VIDYA(d-1).",
+   "F|we decided to use the value t=0.1 as our constant across all markets and time periods.",
+   "E|The rule to short positions. If the close of today and the close of yesterday are both below the VIDYA of today, then sell tomorrow on a sell stop order. Place the order 1 tick below today's low.",
+   "X|We won't use any specific exit strategy in testing the model, which means a long entry signal will exit a short trade and vice versa.",
+   "X|We'll use a $1,500 initial stop, which can be refined later using the MAE or maximum adverse excursion idea."
+  ]
+ }
+}

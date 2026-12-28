@@ -1,0 +1,13 @@
+{
+ "tsbull_dmi": {
+  "source": "Bullseye Futures, CODE_SIGNAL.TXT (code listing, lines 1-3; no page numbers)",
+  "long": [
+   "E|Input: Length(12),Length1(2),s(35); IF DMIPlus(LENGTH) > DMIMinus(LENGTH) and Close > XAverage(Close,LENGTH1) Then Buy close + s points Stop;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite signal Sell at Market is the only other order.]"
+  ],
+  "short": [
+   "E|IF DMIPlus(LENGTH) < DMIMinus(LENGTH) and Close < XAverage(Close,LENGTH1) Then Sell at Market;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite signal Buy close + s points Stop is the only other order.]"
+  ]
+ }
+}

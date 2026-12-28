@@ -1,0 +1,54 @@
+{
+ "hkcgdt_bollinger": {
+  "source": "Heitkoetter, The Complete Guide to Day Trading, Step 3: Selecting a Trading Approach, PDF p.165 (long) and p.165 (short)",
+  "long": [
+   "F|\"The most popular setting is a 21-bar moving average (solid dark grey line) and 2 standard deviations for the upper and lower band (dotted grey line).\"",
+   "E|\"A buy signal is generated when prices move below the lower Bollinger Band.\"",
+   "X|\"A sell signal is generated when prices move above the upper Bollinger Band.\""
+  ],
+  "short": [
+   "F|\"The most popular setting is a 21-bar moving average (solid dark grey line) and 2 standard deviations for the upper and lower band (dotted grey line).\"",
+   "E|\"A sell signal is generated when prices move above the upper Bollinger Band.\"",
+   "X|\"A buy signal is generated when prices move below the lower Bollinger Band.\""
+  ]
+ },
+ "hkcgdt_rsi": {
+  "source": "Heitkoetter, The Complete Guide to Day Trading, Step 3: Selecting a Trading Approach, PDF p.164 (long) and p.164 (short)",
+  "long": [
+   "F|\"Wilder recommends using 14 periods.\"",
+   "E|\"A buy signal is generated when the RSI crosses the 30-line (oversold-zone) from below.\"",
+   "X|\"A sell signal is generated when the RSI crosses the 70-line (overbought-zone) from above.\""
+  ],
+  "short": [
+   "F|\"Wilder recommends using 14 periods.\"",
+   "E|\"A sell signal is generated when the RSI crosses the 70-line (overbought-zone) from above.\"",
+   "X|\"A buy signal is generated when the RSI crosses the 30-line (oversold-zone) from below.\""
+  ]
+ },
+ "hkcgdt_turtle20": {
+  "source": "Heitkoetter, The Complete Guide to Day Trading, Step 3: Selecting a Trading Approach, PDF p.159 (long) and p.159 (short)",
+  "long": [
+   "F|\"The turtles look at the high and the low through the past 20 days.\"",
+   "E|\"A buy signal is generated when the current prices move higher than the high of the previous 20 bars.\"",
+   "X|\"A sell signal is generated when the current prices move lower than the low of the previous 20 bars.\""
+  ],
+  "short": [
+   "F|\"The turtles look at the high and the low through the past 20 days.\"",
+   "E|\"A sell signal is generated when the current prices move lower than the low of the previous 20 bars.\"",
+   "X|\"A buy signal is generated when the current prices move higher than the high of the previous 20 bars.\""
+  ]
+ },
+ "hkcgdt_wpr": {
+  "source": "Heitkoetter, The Complete Guide to Day Trading, Step 3: Selecting a Trading Approach, PDF p.162 (long) and p.162 (short)",
+  "long": [
+   "F|\"Most traders use it successfully on intraday bar charts with a parameter of 14 bars.\"",
+   "E|\"A buy signal is generated when the indicator has a value below 20.\"",
+   "X|\"A sell signal is generated when the indicator has a value above 80.\""
+  ],
+  "short": [
+   "F|\"Most traders use it successfully on intraday bar charts with a parameter of 14 bars.\"",
+   "E|\"A sell signal is generated when the indicator has a value above 80.\"",
+   "X|\"A buy signal is generated when the indicator has a value below 20.\""
+  ]
+ }
+}

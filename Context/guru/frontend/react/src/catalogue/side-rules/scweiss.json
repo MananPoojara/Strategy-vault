@@ -1,0 +1,17 @@
+{
+ "scweiss_rsi": {
+  "source": "Stocks & Commodities V.22:1, \"Boosting Rates Of Return With Noncorrelated Systems\" (Weissman), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"Unlike the two–moving average crossover system we examined, J. Welles Wilder's relative strength index (RSI) is merely a technical indicator that generates buy and sell signals and not a comprehensive mechanical trading system.\"",
+   "E|\"it is unrealistic to simply buy whenever RSI closes below 30\" [the book then adds exits to turn this into a mechanical system]",
+   "X|\"exit long positions whenever the RSI closes above 35\"",
+   "X|\"As a result, you need a fail-safe exit strategy in order to limit risk if the market does not revert toward the mean.\"; \"perhaps the simplest is using a stop-loss exit based upon a percentage of the trading instrument's value anywhere from 1% to 30% at the time of entry. I used 7.5% for the Standard & Poor's 500 and 20% for dated Brent\""
+  ],
+  "short": [
+   "F|\"Unlike the two–moving average crossover system we examined, J. Welles Wilder's relative strength index (RSI) is merely a technical indicator that generates buy and sell signals and not a comprehensive mechanical trading system.\"",
+   "E|\"sell when it closes above 70\" [the book then adds exits to turn this into a mechanical system]",
+   "X|\"exit short positions whenever the RSI closes below 65\"",
+   "X|\"As a result, you need a fail-safe exit strategy in order to limit risk if the market does not revert toward the mean.\"; \"perhaps the simplest is using a stop-loss exit based upon a percentage of the trading instrument's value anywhere from 1% to 30% at the time of entry. I used 7.5% for the Standard & Poor's 500 and 20% for dated Brent\""
+  ]
+ }
+}

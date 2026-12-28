@@ -1,0 +1,15 @@
+{
+ "rgc_corn_counterseasonal": {
+  "source": "Murray A. Ruggiero Jr, Cybernetic Trading Strategies, ch.2 Counterseasonal Trading, printed p.57 (PDF p.39, read from the page image)",
+  "long": [
+   "F|\"taking the trade in the opposite direction to the seasonal pattern when the seasonal pattern fails can produce great results.\"",
+   "E|\"We go long corn after July 21 if our trade is not profitable.\"; \"going long the first trading day after July 21 if the short trade is not profitable\"",
+   "X|\"If we take a long position, we will not exit to the first trading day of the following year.\" [as printed]"
+  ],
+  "short": [
+   "F|\"taking the trade in the opposite direction to the seasonal pattern when the seasonal pattern fails can produce great results.\"",
+   "E|\"We will sell corn on the first trading day after June 20\"",
+   "X|\"exit this position on November 1.\""
+  ]
+ }
+}

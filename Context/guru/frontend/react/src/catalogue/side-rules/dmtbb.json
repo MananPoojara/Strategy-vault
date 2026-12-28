@@ -1,0 +1,15 @@
+{
+ "dmtbb_bond": {
+  "source": "Stocks & Commodities V15:11, Meyers, \"The T-Bond Futures & Stock Market Breadth System\", printed p.490 (long) and p.490-491 (short)",
+  "long": [
+   "F|\"buy and sell signals do not have to be mirror images of each other.\"",
+   "E|\"Buy rules If tbDrB is positive for nb days in a row and spx is greater than the lowest spx price found while in last sell by at least pctud percent and adr is greater than or equal to buyr for xbuy days out of nbuy days and adr is greater than or equal to one for all of the nbuy days then buy the S&P 500 on the close. Or If tbDrB is positive for nb days in a row and spx is greater than the lowest spx price found while in last sell by at least pctud percent and advr is greater than or equal to buyvolr then buy the S&P 500 on the close.\"",
+   "X|\"Sell rules If tbDrS is negative for ns days in a row and spx is less than the highest spx price found while in last buy by at least pctud percent and dar is greater than or equal to the number sellr for xsell days out of nsell days then sell the S&P 500 on the close. Or If tbDrS is negative for ns days in a row and spx is less than the highest spx price found while in last\" \"buy by at least pctud percent\" \"and davr is greater than or equal to sellvolr and davr[1] is greater than or equal to sellvolr2 Or If davr[1] is greater than or equal to sellvol and davr is greater than or equal to sellvolr2 then sell the S&P 500 on the close.\""
+  ],
+  "short": [
+   "F|\"buy and sell signals do not have to be mirror images of each other.\"",
+   "E|\"Sell rules If tbDrS is negative for ns days in a row and spx is less than the highest spx price found while in last buy by at least pctud percent and dar is greater than or equal to the number sellr for xsell days out of nsell days then sell the S&P 500 on the close. Or If tbDrS is negative for ns days in a row and spx is less than the highest spx price found while in last\" \"buy by at least pctud percent\" \"and davr is greater than or equal to sellvolr and davr[1] is greater than or equal to sellvolr2 Or If davr[1] is greater than or equal to sellvol and davr is greater than or equal to sellvolr2 then sell the S&P 500 on the close.\"",
+   "X|\"Buy rules If tbDrB is positive for nb days in a row and spx is greater than the lowest spx price found while in last sell by at least pctud percent and adr is greater than or equal to buyr for xbuy days out of nbuy days and adr is greater than or equal to one for all of the nbuy days then buy the S&P 500 on the close. Or If tbDrB is positive for nb days in a row and spx is greater than the lowest spx price found while in last sell by at least pctud percent and advr is greater than or equal to buyvolr then buy the S&P 500 on the close.\""
+  ]
+ }
+}

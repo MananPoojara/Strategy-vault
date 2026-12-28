@@ -1,0 +1,19 @@
+{
+ "stwiz_swing": {
+  "source": "Stock Trading Wizard, Swing Trade Scans, PDF pp.138 and 127 and 23 (long) and pp.137-138 and 127 (short)",
+  "long": [
+   "E|Long Swing 1",
+   "E|Formula: AvgVol20>500K; Vol>AvgVol20%Q X 1.25; NetChange>=5/8; Last>5; Last>=RangeTop10%",
+   "E|RangeTop10% is calculated as so: High-[(high-low)x0.1]",
+   "X|Stocks which meet this criteria and have a good solid chart will be considered as a long position for 2-10 days.",
+   "X|I always set stop loss orders (they vary with volatility etc. but normally at 7/8 loss from my entry point).",
+   "X|Never let a profit turn into a loss!!! If you are in the money (stock price is higher than your entry price by 5/8 or more) set a stop at even (flat) so if the stock turns around and goes south, you will not lose."
+  ],
+  "short": [
+   "E|Short Swing Trade Scan",
+   "E|Formula: AvgVol20>500K; Vol>AvgVol20%Q X 1.25; NetChange<=-5/8; Last>8; Last<=RangeBottom10%",
+   "X|Stocks which meet this criteria and have a good solid chart will be considered as a short position for 2-10 days.",
+   "X|I always set stop loss orders (they vary with volatility etc. but normally at 7/8 loss from my entry point)."
+  ]
+ }
+}

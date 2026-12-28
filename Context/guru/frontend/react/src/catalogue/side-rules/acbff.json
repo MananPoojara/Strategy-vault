@@ -1,0 +1,1190 @@
+{
+ "acbff_1230": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 34 (12:30 entry system, Table 34.1) and Appendix, PDF p.257 and 182 (long) and p.257 and 182 (short)",
+  "long": [
+   "E|if time=930 then hh=highd(0);",
+   "E|if time=1130 then hhh=highd(0);",
+   "E|if time=1230 and opend(0)-lowd(0) < =.25*(highd(0)-lowd(0))and highd(0) > hhh and hhh > hh then buy next bar at market;",
+   "X|if time=(x*100) then sell next bar at market;",
+   "X|Exit all trades at 10 minutes before the close, (3:05 P.M. indexes, 1:50 all others)."
+  ],
+  "short": [
+   "E|if time=930 then ll=lowd(0);",
+   "E|if time=1130 then lll=lowd(0);",
+   "E|if time=1230 and highd(0)-opend(0) < =.25*(highd(0)-lowd(0))and lowd(0) < lll and lll < ll then sell short next bar at market;",
+   "X|if time=(x*100) then buy to cover next bar at market;",
+   "X|Exit all trades at 10 minutes before the close, (3:05 P.M. indexes, 1:50 all others)."
+  ]
+ },
+ "acbff_15_30": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 41 (15-30 day close indicator, Table 41.12), PDF p.264 and 217 (long) and p.264 and 217 (short)",
+  "long": [
+   "E|If the close is higher than both the close 15 days ago and the close 30 days ago, then buy the next day at market.",
+   "E|if c > c[15] and c > c[30] then buy next bar at market;",
+   "X|Exit the trade any time the close settles below either marker.",
+   "X|if c < c[15] or c < c[30] then sell next bar at market;"
+  ],
+  "short": [
+   "E|if c < c[15] and c < c[30] then sell short next bar at market;",
+   "X|if c > c[15] or c > c[30] then buy to cover next bar at market;"
+  ]
+ },
+ "acbff_2bar_open": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 31 (Two bar in row versus open, 60-minute bars, Table 31.3), PDF p.256 and 169 (long) and p.256 and 169 (short)",
+  "long": [
+   "E|Beginning at least two hours into the trading day, if both hourly closes were above the daily open and the last close was also greater than the one before it, then enter at market on the next bar.",
+   "E|if time > =(b*100) and time < (x*100) and c > opend(0) and c[1] > opend(0) and c > c[1] then buy next bar at market;",
+   "X|Initiate through two hours before the beginning of the last hour (1:30 in the indexes and 12:20 in the remaining financials), and exit one hour later (2:30 indexes, 1:20 others).",
+   "X|if time=(x*100) then sell next bar at market;"
+  ],
+  "short": [
+   "E|if time > =(b*100) and time < (x*100)and c < opend(0) and c[1] < opend(0) and c < c[1] then sell short next bar at market;",
+   "X|Initiate through two hours before the beginning of the last hour (1:30 in the indexes and 12:20 in the remaining financials), and exit one hour later (2:30 indexes, 1:20 others).",
+   "X|if time=(x*100) then buy to cover next bar at market;"
+  ]
+ },
+ "acbff_2v5": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 7 (Two-day versus five-day indicator, Table 7.1), PDF p.236 (long) and p.236 (short)",
+  "long": [
+   "E|if average(c,2) < average(c,5) then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if average(c,2) > average(c,5) then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_3v30": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 41 (Three-day 30-day crossover, Table 41.11), PDF p.263 and 216 (long) and p.263 (short)",
+  "long": [
+   "E|If the 3-day closing average is higher than the 30-day closing average for three days in a row, buy the next day on the open.",
+   "E|if average(c,3)[3] < average(c,30)[3] and average(c,3)[2] > average(c,30)[2] and average(c,3)[1] > average(c,30)[1] and average(c,3) > average(c,30) then buy next bar at market;",
+   "X|Exit the day after the 3-day closes under the 30-day.",
+   "X|if average(c,3) < average(c,30) then sell next bar at market;"
+  ],
+  "short": [
+   "E|if average(c,3)[3] > average(c,30)[3] and average(c,3)[2] < average(c,30)[2] and average(c,3)[1] < average(c,30)[1] and average(c,3) < average(c,30)then sell short next bar at market;",
+   "X|if average(c,3) > average(c,30) then buy to cover next bar at market;"
+  ]
+ },
+ "acbff_5c1_day": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 36 (Five one-way closes, one opposite, one irrelevant, Table 36.3), PDF p.260 and 192 (long) and p.260 (short)",
+  "long": [
+   "E|The resulting signal is in the majority or prevailing direction.",
+   "E|if c[1] < c[2] and c[2] > c[3] and c[3] > c[4] and c[4] > c[5] and c[5] > c[6] and c[6] > c[7] then buy next bar at market;",
+   "X|(Type “setexitonclose” at the end for day version.)"
+  ],
+  "short": [
+   "E|if c[1] > c[2] and c[2] < c[3] and c[3] < c[4] and c[4] < c[5] and c[5] < c[6] and c[6] < c[7] then sell short next bar at market;",
+   "X|(Type “setexitonclose” at the end for day version.)"
+  ]
+ },
+ "acbff_5c_day": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 36 (First contrary close after five same directional closes, Table 36.1), PDF p.259 and 189 (long) and p.259 (short)",
+  "long": [
+   "E|If the market closes down five days in a row and then up on the sixth day, buy the next day",
+   "E|if c > c[1] and c[1] < c[2] and c[2] < c[3] and c[3] < c[4] and c[4] < c[5] and c[5] < c[6] then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if c < c[1] and c[1] > c[2] and c[2] > c[3] and c[3] > c[4] and c[4] > c[5] and c[5] > c[6] then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_5d_avg_fade": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 37 (Closes beyond five-day low/high averages, Table 37.2), PDF p.260 and 194 (long) and p.260 and 194 (short)",
+  "long": [
+   "F|if c < average(l,5) then x=1 else x=0;",
+   "E|If the close is less than the previous close for two days in a row and the close is less than the five-day average low for three days in a row then buy the next day on the opening.",
+   "E|if marketposition < 1 and lowest(x,3)=1 and c < c[1] and c[1] < c[2] then buy next bar at market;",
+   "X|Stay in the position over two nights. On the third day, the previous day’s high is the profit target, and the stop loss is that day’s low minus one tick. Failure to hit either means exit on the close.",
+   "X|if marketposition=1 and barssinceentry > 0 then sell next bar at h limit;",
+   "X|if marketposition=1 and barssinceentry > 0 then sell next bar at l-(minmove/pricescale)stop;",
+   "X|if marketposition=1 and barssinceentry > 1 then setexitonclose;"
+  ],
+  "short": [
+   "F|if c > average(h,5) then y=1 else y=0;",
+   "E|if marketposition > -1 and lowest(y,3)=1 and c > c[1] and c[1] > c[2] then sell short next bar at market;",
+   "X|if marketposition=-1 and barssinceentry > 0 then buy to cover next bar at l limit;",
+   "X|if marketposition=-1 and barssinceentry > 0 then buy to cover next bar at h+(minmove/pricescale)stop;",
+   "X|if marketposition=-1 and barssinceentry > 1 then setexitonclose;"
+  ]
+ },
+ "acbff_9oc": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 35 (Majority direction of nine open-closes, five-minute bars, Table 35.1), PDF p.258 and 183 (long) and p.258 and 183 (short)",
+  "long": [
+   "F|if c > o then e=1 else e=0;",
+   "E|if time > =915 and time < =1445 and average(e,9) > 0 then buy next bar at market;",
+   "X|if time=1500 then sell next bar at market;",
+   "X|Exit at 3 P.M."
+  ],
+  "short": [
+   "F|if c < o then e=-1;",
+   "E|if time > =915 and time < =1445 and average(e,9) < 0 then sell short next bar at market;",
+   "X|if time=1500 then buy to cover next bar at market;",
+   "X|Exit at 3 P.M."
+  ]
+ },
+ "acbff_c3_124": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 13 (Three out of five either-or combo 124, Table 13.1) and Appendix Table 12.1, PDF p.237 and 73 (long) and p.237 and 73 (short)",
+  "long": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if c > average(c,e) then q=1;",
+   "F|if average(c,f) < average(c,g) then u=1;",
+   "F|if (range < average(range,m) and c > c[1]) or (range > average(range,m) and c < c[1]) then y=1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if c < average(c,e) then q=-1;",
+   "F|if average(c,f) > average(c,g) then u=-1;",
+   "F|if (range < average(range,m) and c < c[1]) or (range > average(range,m) and c > c[1]) then y=-1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_c3_125": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 13 (Three out of five either-or combo 125, Table 13.1) and Appendix Table 12.1, PDF p.237 and 73 (long) and p.237 and 73 (short)",
+  "long": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if c > average(c,e) then q=1;",
+   "F|if average(c,f) < average(c,g) then u=1;",
+   "F|if c > (average(h,n)+average(l,n))/2 then z=1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if c < average(c,e) then q=-1;",
+   "F|if average(c,f) > average(c,g) then u=-1;",
+   "F|if c < (average(h,n)+average(l,n))/2 then z=-1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_c3_134": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 13 (Three out of five either-or combo 134, Table 13.1) and Appendix Table 12.1, PDF p.237 and 73 (long) and p.237 and 73 (short)",
+  "long": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if c > average(c,e) then q=1;",
+   "F|if highestbar(c,j) > lowestbar(c,j) then x=1;",
+   "F|if (range < average(range,m) and c > c[1]) or (range > average(range,m) and c < c[1]) then y=1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if c < average(c,e) then q=-1;",
+   "F|if highestbar(c,j) < lowestbar(c,j) then x=-1;",
+   "F|if (range < average(range,m) and c < c[1]) or (range > average(range,m) and c > c[1]) then y=-1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_c3_135": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 13 (Three out of five either-or combo 135, Table 13.1) and Appendix Table 12.1, PDF p.237 and 73 (long) and p.237 and 73 (short)",
+  "long": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if c > average(c,e) then q=1;",
+   "F|if highestbar(c,j) > lowestbar(c,j) then x=1;",
+   "F|if c > (average(h,n)+average(l,n))/2 then z=1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if c < average(c,e) then q=-1;",
+   "F|if highestbar(c,j) < lowestbar(c,j) then x=-1;",
+   "F|if c < (average(h,n)+average(l,n))/2 then z=-1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_c3_145": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 13 (Three out of five either-or combo 145, Table 13.1) and Appendix Table 12.1, PDF p.237 and 73 (long) and p.237 and 73 (short)",
+  "long": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if c > average(c,e) then q=1;",
+   "F|if (range < average(range,m) and c > c[1]) or (range > average(range,m) and c < c[1]) then y=1;",
+   "F|if c > (average(h,n)+average(l,n))/2 then z=1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if c < average(c,e) then q=-1;",
+   "F|if (range < average(range,m) and c < c[1]) or (range > average(range,m) and c > c[1]) then y=-1;",
+   "F|if c < (average(h,n)+average(l,n))/2 then z=-1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_c3_234": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 13 (Three out of five either-or combo 234, Table 13.1) and Appendix Table 12.1, PDF p.237 and 73 (long) and p.237 and 73 (short)",
+  "long": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if average(c,f) < average(c,g) then u=1;",
+   "F|if highestbar(c,j) > lowestbar(c,j) then x=1;",
+   "F|if (range < average(range,m) and c > c[1]) or (range > average(range,m) and c < c[1]) then y=1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if average(c,f) > average(c,g) then u=-1;",
+   "F|if highestbar(c,j) < lowestbar(c,j) then x=-1;",
+   "F|if (range < average(range,m) and c < c[1]) or (range > average(range,m) and c > c[1]) then y=-1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_c3_235": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 13 (Three out of five either-or combo 235, Table 13.1) and Appendix Table 12.1, PDF p.237 and 73 (long) and p.237 and 73 (short)",
+  "long": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if average(c,f) < average(c,g) then u=1;",
+   "F|if highestbar(c,j) > lowestbar(c,j) then x=1;",
+   "F|if c > (average(h,n)+average(l,n))/2 then z=1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if average(c,f) > average(c,g) then u=-1;",
+   "F|if highestbar(c,j) < lowestbar(c,j) then x=-1;",
+   "F|if c < (average(h,n)+average(l,n))/2 then z=-1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_c3_245": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 13 (Three out of five either-or combo 245, Table 13.1) and Appendix Table 12.1, PDF p.237 and 73 (long) and p.237 and 73 (short)",
+  "long": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if average(c,f) < average(c,g) then u=1;",
+   "F|if (range < average(range,m) and c > c[1]) or (range > average(range,m) and c < c[1]) then y=1;",
+   "F|if c > (average(h,n)+average(l,n))/2 then z=1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if average(c,f) > average(c,g) then u=-1;",
+   "F|if (range < average(range,m) and c < c[1]) or (range > average(range,m) and c > c[1]) then y=-1;",
+   "F|if c < (average(h,n)+average(l,n))/2 then z=-1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_c3_345": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 13 (Three out of five either-or combo 345, Table 13.1) and Appendix Table 12.1, PDF p.237 and 73 (long) and p.237 and 73 (short)",
+  "long": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if highestbar(c,j) > lowestbar(c,j) then x=1;",
+   "F|if (range < average(range,m) and c > c[1]) or (range > average(range,m) and c < c[1]) then y=1;",
+   "F|if c > (average(h,n)+average(l,n))/2 then z=1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs:e(40),f(2),g(5),j(50),m(10),n(15);",
+   "F|if highestbar(c,j) < lowestbar(c,j) then x=-1;",
+   "F|if (range < average(range,m) and c < c[1]) or (range > average(range,m) and c > c[1]) then y=-1;",
+   "F|if c < (average(h,n)+average(l,n))/2 then z=-1;",
+   "E|To test various three out of ﬁve combos, select appropriate three variables to plug into buy/sell command lines of Table 12.1.",
+   "E|if q+u+x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_c40": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 5 (Close versus 40-day average, Table 5.2), PDF p.235 and 44 (long) and p.235 (short)",
+  "long": [
+   "F|inputs: n(40);",
+   "E|if c > average(c,n) then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs: n(40);",
+   "E|if c < average(c,n) then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_cal2_day": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 28 (Two of three calendar signals, day system, Table 28.6) and Table 28.5 definitions, PDF p.253 and 252 and 153 (long) and p.253 and 252 and 153 (short)",
+  "long": [
+   "F|inputs:n(10),p(4);",
+   "F|if c > o then e=c-o;",
+   "F|if c < o then f=o-c;",
+   "F|if (dayofweek(date)=5 and c > c[1]) or (dayofweek(date)=1 and c < c[1]) or (dayofweek(date)=2 and highest(e,2) < highest(f,2)) or (dayofweek(date)=3 and highest(e,3) < highest(f,3)) or (dayofweek(date)=4 and highest(e,4) < highest(f,4)) then g=1;",
+   "F|if m < > m[1] and m[1]=n then x=1;",
+   "F|if (dayofmonth(date) > =21 or dayofmonth(date) < 6) then u=1;",
+   "E|if o of tomorrow < c and x+u+g > 0 then buy next bar at market;",
+   "X|setexitonclose;",
+   "X|Exit on the close."
+  ],
+  "short": [
+   "F|inputs:n(10),p(4);",
+   "F|if c > o then e=c-o;",
+   "F|if c < o then f=o-c;",
+   "F|if (dayofweek(date)=5 and c < c[1]) or (dayofweek(date)=1 and c > c[1]) or (dayofweek(date)=2 and highest(e,2) > highest(f,2)) or (dayofweek(date)=3 and highest(e,3) > highest(f,3)) or (dayofweek(date)=4 and highest(e,4) > highest(f,4)) then g=-1;",
+   "F|if m < > m[1] and m[1]=p then x=-1;",
+   "F|if (dayofmonth(date) > =6 and dayofmonth(date) < 21) then u=-1;",
+   "E|if o of tomorrow > c and x+u+g < 0 then sell short next bar at market;",
+   "X|setexitonclose;",
+   "X|Exit on the close."
+  ]
+ },
+ "acbff_cal3": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 28 (Three calendar indicators agree, Table 28.5), PDF p.252 (long) and p.252 (short)",
+  "long": [
+   "F|inputs:n(10),p(4);",
+   "F|if c > o then e=c-o;",
+   "F|if c < o then f=o-c;",
+   "F|if (dayofweek(date)=5 and c > c[1]) or (dayofweek(date)=1 and c < c[1]) or (dayofweek(date)=2 and highest(e,2) < highest(f,2)) or (dayofweek(date)=3 and highest(e,3) < highest(f,3)) or (dayofweek(date)=4 and highest(e,4) < highest(f,4)) then g=1;",
+   "F|if m < > m[1] and m[1]=n then x=1;",
+   "F|if (dayofmonth(date) > =21 or dayofmonth(date) < 6) then u=1;",
+   "E|if x+u+g=3 then buy next bar at market;",
+   "X|if x+u+g < 3 then sell next bar at market;"
+  ],
+  "short": [
+   "F|inputs:n(10),p(4);",
+   "F|if c > o then e=c-o;",
+   "F|if c < o then f=o-c;",
+   "F|if (dayofweek(date)=5 and c < c[1]) or (dayofweek(date)=1 and c > c[1]) or (dayofweek(date)=2 and highest(e,2) > highest(f,2)) or (dayofweek(date)=3 and highest(e,3) > highest(f,3)) or (dayofweek(date)=4 and highest(e,4) > highest(f,4)) then g=-1;",
+   "F|if m < > m[1] and m[1]=p then x=-1;",
+   "F|if (dayofmonth(date) > =6 and dayofmonth(date) < 21) then u=-1;",
+   "E|if x+u+g=-3 then sell short next bar at market;",
+   "X|if x+u+g > -3 then buy to cover next bar at market;"
+  ]
+ },
+ "acbff_cal_eight": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 29 (Monthly dates, day of week, eight indicators combined, Table 29.1), PDF p.253 and 154 (long) and p.253 and 154 (short)",
+  "long": [
+   "F|if c > o then e=c-o else e=0;",
+   "F|if c < o then f=o-c else f=0;",
+   "F|if (dayofweek(date)=5 and c > c[1] ) or (dayofweek(date)=1 and c < c[1]) or (dayofweek(date)=2 and highest(e,2) < highest(f,2)) or (dayofweek(date)=3 and highest(e,3) < highest(f,3)) or (dayofweek(date)=4 and highest(e,4) < highest(f,4)) then aaa=1;",
+   "F|if (dayofmonth(date) > =21 or dayofmonth(date) < 6) then bbb=1;",
+   "F|if average(c,2) < average(c,5)then g=1;",
+   "F|if c > average(c,40) then xx=1;",
+   "F|if highestbar(c,50) > lowestbar(c,50) then j=1;",
+   "F|if (range < average(range,10)) and c > c[1] or (range > average(range,10)) and c < c[1] then x=1;",
+   "F|if c > (average(h,15)+average(l,15))/2 then uuu=1;",
+   "F|if g+xx+j+x+uuu > 0 then ccc=1;",
+   "E|We enter on openings in the direction of at least two out of three indicators.",
+   "E|if aaa+bbb+ccc > 0 then buy next bar at market;",
+   "X|Once in the trade, we either stay in the position or flip when the majority reverses direction."
+  ],
+  "short": [
+   "F|if c > o then e=c-o else e=0;",
+   "F|if c < o then f=o-c else f=0;",
+   "F|if (dayofweek(date)=5 and c < c[1] ) or (dayofweek(date)=1 and c > c[1]) or (dayofweek(date)=2 and highest(e,2) > highest(f,2)) or (dayofweek(date)=3 and highest(e,3) > highest(f,3)) or (dayofweek(date)=4 and highest(e,4) > highest(f,4)) then aaa=-1;",
+   "F|if (dayofmonth(date) > =6 and dayofmonth(date) < 21) then bbb=-1;",
+   "F|if average(c,2) > average(c,5)then g=-1;",
+   "F|if c < average(c,40) then xx=-1;",
+   "F|if highestbar(c,50) < lowestbar(c,50) then j=-1;",
+   "F|if (range < average(range,10)) and c < c[1] or (range > average(range,10)) and c > c[1] then x=-1;",
+   "F|if c < (average(h,15)+average(l,15))/2 then uuu=-1;",
+   "F|if g+xx+j+x+uuu < 0 then ccc=-1;",
+   "E|We enter on openings in the direction of at least two out of three indicators.",
+   "E|if aaa+bbb+ccc < 0 then sell short next bar at market;",
+   "X|Once in the trade, we either stay in the position or flip when the majority reverses direction."
+  ]
+ },
+ "acbff_cup_3day": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 15 (Cups-caps, overnight with stops and targets, Table 15.3), PDF p.238 and 79 and 83 (long) and p.238 and 79 and 83 (short)",
+  "long": [
+   "F|In this version of cups, both the lowest low and the lowest close have to occur in the middle bar.",
+   "F|Also, the lowest bar must be lower than the three lows immediately preceding it.",
+   "E|if l > l[1] and l[1] < lowest(l,3)[2] and c > c[1] and c[1] < c[2] then buy this bar on close;",
+   "X|On the day after your entry-on-close, you’re looking to exit at rather traditional profit targets and stop losses.",
+   "X|If you’re long, the objective is the highest three-day high plus a quarter of the three-day average range.",
+   "X|The stop loss is one tick under the three-day lowest low.",
+   "X|If neither side is hit, you exit on the next (Day 3) open.",
+   "X|if marketposition=1 and barssinceentry=1 then sell next bar at market;",
+   "X|sell next bar at highest(h,3)+.25*average(range,3) limit;",
+   "X|sell next bar at lowest(l,3)-(minmove/pricescale) stop;"
+  ],
+  "short": [
+   "F|Caps are the opposite.",
+   "F|Bar 2 must have both a higher high and close than the surrounding two bars and a higher high than the previous three.",
+   "E|if h < h[1] and h[1] > highest(h,3)[2] and c < c[1] and c[1] > c[2] then sell short this bar on close;",
+   "X|if marketposition=-1 and barssinceentry=1 then buy to cover next bar at market;",
+   "X|buy to cover next bar at lowest(l,3)-.25*average(range,3) limit;",
+   "X|buy to cover next bar at highest(h,3)+(minmove/pricescale) stop;"
+  ]
+ },
+ "acbff_cup_day": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 15 (Cups and caps, day, Table 15.1), PDF p.238 and 79 (long) and p.238 and 79 (short)",
+  "long": [
+   "F|In this version of cups, both the lowest low and the lowest close have to occur in the middle bar.",
+   "F|Also, the lowest bar must be lower than the three lows immediately preceding it.",
+   "E|if l > l[1] and l[1] < lowest(l,3)[2] and c > c[1] and c[1] < c[2] then buy next bar at market;",
+   "X|setexitonclose;",
+   "X|Exit on the close."
+  ],
+  "short": [
+   "F|Caps are the opposite.",
+   "F|Bar 2 must have both a higher high and close than the surrounding two bars and a higher high than the previous three.",
+   "E|if h < h[1] and h[1] > highest(h,3)[2] and c < c[1] and c[1] > c[2] then sell short next bar at market;",
+   "X|setexitonclose;",
+   "X|Exit on the close."
+  ]
+ },
+ "acbff_cup_overnight": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 15 (Cups and caps, overnight, Table 15.2), PDF p.238 and 79 (long) and p.238 and 79 (short)",
+  "long": [
+   "F|In this version of cups, both the lowest low and the lowest close have to occur in the middle bar.",
+   "F|Also, the lowest bar must be lower than the three lows immediately preceding it.",
+   "E|if l > l[1] and l[1] < lowest(l,3)[2] and c > c[1] and c[1] < c[2] then buy this bar on close;",
+   "X|sell next bar at market;"
+  ],
+  "short": [
+   "F|Caps are the opposite.",
+   "F|Bar 2 must have both a higher high and close than the surrounding two bars and a higher high than the previous three.",
+   "E|if h < h[1] and h[1] > highest(h,3)[2] and c < c[1] and c[1] > c[2] then sell short this bar on close;",
+   "X|buy to cover next bar at market;"
+  ]
+ },
+ "acbff_dom": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 27 (Day of month stop-and-reverse, Table 27.3), PDF p.251 and 147 (long) and p.251 and 147 (short)",
+  "long": [
+   "F|inputs:n(21),p(6);",
+   "E|If today’s date is the 21st (or as close thereafter as you can get considering weekends and holidays), then buy tomorrow on the opening.",
+   "E|if dayofmonth(date) > =n and dayofmonth(date) < =(n+3) then buy next bar at market;",
+   "X|Hold the long through the month’s end, up through and including the following 6th."
+  ],
+  "short": [
+   "F|inputs:n(21),p(6);",
+   "E|If today is the 6th, (or again, as close thereafter as possible), then reverse and sell short on the next opening.",
+   "E|if dayofmonth(date) > =p and dayofmonth(date) < =(p+3) then sell short next bar at market;",
+   "X|Hold the short through the following 21st."
+  ]
+ },
+ "acbff_dom_day": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 27 (Day of month, daily entry, Table 27.4), PDF p.251 and 148 (long) and p.251 and 148 (short)",
+  "long": [
+   "F|inputs:n(21),p(6);",
+   "E|entering longs every day from the 22d through the following 6th and exiting each day on the close.",
+   "E|if dayofmonth(date) > =n or dayofmonth(date) < p then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|inputs:n(21),p(6);",
+   "E|The corresponding shorts are obviously placed from the 7th through the 21st.",
+   "E|if dayofmonth(date) > =p and dayofmonth(date) < n then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_dow": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 26 (Days of the week, Table 26.5), PDF p.250 and 141-143 (long) and p.250 and 141-143 (short)",
+  "long": [
+   "F|if c > o then e=c-o;",
+   "F|if c < o then f=o-c;",
+   "E|if dayofweek(date)=5 and c > c[1] then buy next bar at market;",
+   "E|if dayofweek(date)=1 and c < c[1] then buy next bar at market;",
+   "E|if dayofweek(date)=2 and highest(e,2) < highest(f,2) then buy next bar at market;",
+   "E|if dayofweek(date)=3 and highest(e,3) < highest(f,3) then buy next bar at market;",
+   "E|if dayofweek(date)=4 and highest(e,4) < highest(f,4) then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|if c > o then e=c-o;",
+   "F|if c < o then f=o-c;",
+   "E|if dayofweek(date)=5 and c < c[1] then sell short next bar at market;",
+   "E|if dayofweek(date)=1 and c > c[1] then sell short next bar at market;",
+   "E|if dayofweek(date)=2 and highest(e,2) > highest(f,2) then sell short next bar at market;",
+   "E|if dayofweek(date)=3 and highest(e,3) > highest(f,3) then sell short next bar at market;",
+   "E|if dayofweek(date)=4 and highest(e,4) > highest(f,4) then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_eight": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 17 (Eight indicators, enter on open, Table 17.1), PDF p.239 and 88 (long) and p.239 and 88 (short)",
+  "long": [
+   "F|if average(c,2) < average(c,5)then aa=1;",
+   "F|if c > average(c,40) then bb=1;",
+   "F|if highestbar(c,50) > lowestbar(c,50) then cc=1;",
+   "F|if (range < average(range,10)) and c > c[1] or (range > average(range,10)) and c < c[1] then dd=1;",
+   "F|if c > (average(h,15)+average(l,15))/2 then ee=1;",
+   "F|if c < o and c[1] < o[1] then ff=1 else ff=0;",
+   "F|if l > l[1] and l[1] < lowest(l,3)[2] and c > c[1] and c[1] < c[2] then gg=1 else gg=0;",
+   "F|if highest(l,3)-lowest(l,3) < =.2*(highest(h,3)-lowest(l,3)) then hh=1 else hh=0;",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|if average(c,2) > average(c,5)then aa=-1;",
+   "F|if c < average(c,40) then bb=-1;",
+   "F|if highestbar(c,50) < lowestbar(c,50) then cc=-1;",
+   "F|if (range < average(range,10)) and c < c[1] or (range > average(range,10)) and c > c[1] then dd=-1;",
+   "F|if c < (average(h,15)+average(l,15))/2 then ee=-1;",
+   "F|if c > o and c[1] > o[1] then ff=-1;",
+   "F|if h < h[1] and h[1] > highest(h,3)[2] and c < c[1] and c[1] > c[2] then gg=-1;",
+   "F|if highest(h,3)-lowest(h,3) < =.2* (highest(h,3)-lowest(l,3)) then hh=-1;",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_eight_3": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 17 (Eight indicators, three or more, Table 17.7), PDF p.239 and 88 (long) and p.239 and 88 (short)",
+  "long": [
+   "F|if average(c,2) < average(c,5)then aa=1;",
+   "F|if c > average(c,40) then bb=1;",
+   "F|if highestbar(c,50) > lowestbar(c,50) then cc=1;",
+   "F|if (range < average(range,10)) and c > c[1] or (range > average(range,10)) and c < c[1] then dd=1;",
+   "F|if c > (average(h,15)+average(l,15))/2 then ee=1;",
+   "F|if c < o and c[1] < o[1] then ff=1 else ff=0;",
+   "F|if l > l[1] and l[1] < lowest(l,3)[2] and c > c[1] and c[1] < c[2] then gg=1 else gg=0;",
+   "F|if highest(l,3)-lowest(l,3) < =.2*(highest(h,3)-lowest(l,3)) then hh=1 else hh=0;",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh > =3 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|if average(c,2) > average(c,5)then aa=-1;",
+   "F|if c < average(c,40) then bb=-1;",
+   "F|if highestbar(c,50) < lowestbar(c,50) then cc=-1;",
+   "F|if (range < average(range,10)) and c < c[1] or (range > average(range,10)) and c > c[1] then dd=-1;",
+   "F|if c < (average(h,15)+average(l,15))/2 then ee=-1;",
+   "F|if c > o and c[1] > o[1] then ff=-1;",
+   "F|if h < h[1] and h[1] > highest(h,3)[2] and c < c[1] and c[1] > c[2] then gg=-1;",
+   "F|if highest(h,3)-lowest(h,3) < =.2* (highest(h,3)-lowest(l,3)) then hh=-1;",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh < =-3 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_eight_lim25": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 19 (Eight indicators, limit entry, Table 19.2), PDF p.240 and 99 (long) and p.240 and 99 (short)",
+  "long": [
+   "F|if average(c,2) < average(c,5)then aa=1;",
+   "F|if c > average(c,40) then bb=1;",
+   "F|if highestbar(c,50) > lowestbar(c,50) then cc=1;",
+   "F|if (range < average(range,10)) and c > c[1] or (range > average(range,10)) and c < c[1] then dd=1;",
+   "F|if c > (average(h,15)+average(l,15))/2 then ee=1;",
+   "F|if c < o and c[1] < o[1] then ff=1 else ff=0;",
+   "F|if l > l[1] and l[1] < lowest(l,3)[2] and c > c[1] and c[1] < c[2] then gg=1 else gg=0;",
+   "F|if highest(l,3)-lowest(l,3) < =.2*(highest(h,3)-lowest(l,3)) then hh=1 else hh=0;",
+   "E|We’re now initiating the opposite of before—subtracting the number from the open for buys and adding it for sells.",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh > 0 then buy next bar at o of tomorrow-.25*average(range,3) limit;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|if average(c,2) > average(c,5)then aa=-1;",
+   "F|if c < average(c,40) then bb=-1;",
+   "F|if highestbar(c,50) < lowestbar(c,50) then cc=-1;",
+   "F|if (range < average(range,10)) and c < c[1] or (range > average(range,10)) and c > c[1] then dd=-1;",
+   "F|if c < (average(h,15)+average(l,15))/2 then ee=-1;",
+   "F|if c > o and c[1] > o[1] then ff=-1;",
+   "F|if h < h[1] and h[1] > highest(h,3)[2] and c < c[1] and c[1] > c[2] then gg=-1;",
+   "F|if highest(h,3)-lowest(h,3) < =.2* (highest(h,3)-lowest(l,3)) then hh=-1;",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh < 0 then sell short next bar at o of tomorrow+.25*average(range,3) limit;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_eight_lim25_3": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 19 (Eight indicators, limit entry, three or more, Table 19.3), PDF p.240 and 99 (long) and p.240 and 99 (short)",
+  "long": [
+   "F|if average(c,2) < average(c,5)then aa=1;",
+   "F|if c > average(c,40) then bb=1;",
+   "F|if highestbar(c,50) > lowestbar(c,50) then cc=1;",
+   "F|if (range < average(range,10)) and c > c[1] or (range > average(range,10)) and c < c[1] then dd=1;",
+   "F|if c > (average(h,15)+average(l,15))/2 then ee=1;",
+   "F|if c < o and c[1] < o[1] then ff=1 else ff=0;",
+   "F|if l > l[1] and l[1] < lowest(l,3)[2] and c > c[1] and c[1] < c[2] then gg=1 else gg=0;",
+   "F|if highest(l,3)-lowest(l,3) < =.2*(highest(h,3)-lowest(l,3)) then hh=1 else hh=0;",
+   "E|We’re now initiating the opposite of before—subtracting the number from the open for buys and adding it for sells.",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh > =3 then buy next bar at o of tomorrow-.25*average(range,3) limit;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|if average(c,2) > average(c,5)then aa=-1;",
+   "F|if c < average(c,40) then bb=-1;",
+   "F|if highestbar(c,50) < lowestbar(c,50) then cc=-1;",
+   "F|if (range < average(range,10)) and c < c[1] or (range > average(range,10)) and c > c[1] then dd=-1;",
+   "F|if c < (average(h,15)+average(l,15))/2 then ee=-1;",
+   "F|if c > o and c[1] > o[1] then ff=-1;",
+   "F|if h < h[1] and h[1] > highest(h,3)[2] and c < c[1] and c[1] > c[2] then gg=-1;",
+   "F|if highest(h,3)-lowest(h,3) < =.2* (highest(h,3)-lowest(l,3)) then hh=-1;",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh < =-3 then sell short next bar at o of tomorrow+.25*average(range,3) limit;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_eight_stop33": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 18 (Eight indicators, stop entry, Table 18.4), PDF p.239 and 96 (long) and p.239 and 96 (short)",
+  "long": [
+   "F|if average(c,2) < average(c,5)then aa=1;",
+   "F|if c > average(c,40) then bb=1;",
+   "F|if highestbar(c,50) > lowestbar(c,50) then cc=1;",
+   "F|if (range < average(range,10)) and c > c[1] or (range > average(range,10)) and c < c[1] then dd=1;",
+   "F|if c > (average(h,15)+average(l,15))/2 then ee=1;",
+   "F|if c < o and c[1] < o[1] then ff=1 else ff=0;",
+   "F|if l > l[1] and l[1] < lowest(l,3)[2] and c > c[1] and c[1] < c[2] then gg=1 else gg=0;",
+   "F|if highest(l,3)-lowest(l,3) < =.2*(highest(h,3)-lowest(l,3)) then hh=1 else hh=0;",
+   "E|On a buy signal, enter at the open plus 33 percent of the previous three-day average range on a stop.",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh > 0 then buy next bar at o of tomorrow+.33*average(range,3) stop;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|if average(c,2) > average(c,5)then aa=-1;",
+   "F|if c < average(c,40) then bb=-1;",
+   "F|if highestbar(c,50) < lowestbar(c,50) then cc=-1;",
+   "F|if (range < average(range,10)) and c < c[1] or (range > average(range,10)) and c > c[1] then dd=-1;",
+   "F|if c < (average(h,15)+average(l,15))/2 then ee=-1;",
+   "F|if c > o and c[1] > o[1] then ff=-1;",
+   "F|if h < h[1] and h[1] > highest(h,3)[2] and c < c[1] and c[1] > c[2] then gg=-1;",
+   "F|if highest(h,3)-lowest(h,3) < =.2* (highest(h,3)-lowest(l,3)) then hh=-1;",
+   "E|On a sell signal, enter at the open minus the same amount.",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh < 0 then sell short next bar at o of tomorrow-.33*average(range,3) stop;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_eight_stop33_3": {
+  "source": "Art Collins, Beating the Financial Futures Market, Chapter 18 (Eight indicators, stop entry, three or more, Table 18.5), PDF p.240 and 96 (long) and p.240 and 96 (short)",
+  "long": [
+   "F|if average(c,2) < average(c,5)then aa=1;",
+   "F|if c > average(c,40) then bb=1;",
+   "F|if highestbar(c,50) > lowestbar(c,50) then cc=1;",
+   "F|if (range < average(range,10)) and c > c[1] or (range > average(range,10)) and c < c[1] then dd=1;",
+   "F|if c > (average(h,15)+average(l,15))/2 then ee=1;",
+   "F|if c < o and c[1] < o[1] then ff=1 else ff=0;",
+   "F|if l > l[1] and l[1] < lowest(l,3)[2] and c > c[1] and c[1] < c[2] then gg=1 else gg=0;",
+   "F|if highest(l,3)-lowest(l,3) < =.2*(highest(h,3)-lowest(l,3)) then hh=1 else hh=0;",
+   "E|On a buy signal, enter at the open plus 33 percent of the previous three-day average range on a stop.",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh > =3 then buy next bar at o of tomorrow+.33*average(range,3) stop;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|if average(c,2) > average(c,5)then aa=-1;",
+   "F|if c < average(c,40) then bb=-1;",
+   "F|if highestbar(c,50) < lowestbar(c,50) then cc=-1;",
+   "F|if (range < average(range,10)) and c < c[1] or (range > average(range,10)) and c > c[1] then dd=-1;",
+   "F|if c < (average(h,15)+average(l,15))/2 then ee=-1;",
+   "F|if c > o and c[1] > o[1] then ff=-1;",
+   "F|if h < h[1] and h[1] > highest(h,3)[2] and c < c[1] and c[1] > c[2] then gg=-1;",
+   "F|if highest(h,3)-lowest(h,3) < =.2* (highest(h,3)-lowest(l,3)) then hh=-1;",
+   "E|On a sell signal, enter at the open minus the same amount.",
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh < =-3 then sell short next bar at o of tomorrow-.33*average(range,3) stop;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_fade_oc": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 14, Appendix Table 14.1, PDF p.237 (long) and p.237 (short)",
+  "long": [
+   "E|if c < o then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if c > o then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_fade2oc": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 14, Appendix Table 14.2, PDF p.238 (long) and p.238 (short)",
+  "long": [
+   "E|if c < o and c[1] < o[1] then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if c > o and c[1] > o[1] then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_fade2c": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 7, Appendix Table 7.4, PDF p.236 (long) and p.236 (short)",
+  "long": [
+   "E|if c < c[1] and c[1] < c[2] then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if c > c[1] and c[1] > c[2] then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_fade23oc": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 42, Appendix Table 42.1, PDF p.264 (long) and p.264 (short)",
+  "long": [
+   "F|variables: e(0);",
+   "F|if c > o then e=1;",
+   "F|if c < o then e=-1;",
+   "E|if average(e,3) < 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|variables: e(0);",
+   "F|if c > o then e=1;",
+   "F|if c < o then e=-1;",
+   "E|if average(e,3) > 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_ext50": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 8, Appendix Table 8.2, PDF p.236 (long) and p.236 (short)",
+  "long": [
+   "E|if highestbar(c,m) > lowestbar(c,m) then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if highestbar(c,m) < lowestbar(c,m) then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_hl15": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 11, Appendix Table 11.1, PDF p.237 (long) and p.237 (short)",
+  "long": [
+   "E|if c > (average(h,15)+average(l,15))/2 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if c < (average(h,15)+average(l,15))/2 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_three": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 9, Appendix Table 9.1, PDF p.236 (long) and p.236 (short)",
+  "long": [
+   "F|if c > average(c,e) then x=1;",
+   "F|if c < average(c,e) then x=-1;",
+   "F|IF average(c,n) < average(c,p)then y=1;",
+   "F|if average(c,n) > average(c,p)then y=-1;",
+   "F|if highestbar(c,q) > lowestbar(c,q) then z=1;",
+   "F|if highestbar(c,q) < lowestbar(c,q) then z=-1;",
+   "E|if x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|if c > average(c,e) then x=1;",
+   "F|if c < average(c,e) then x=-1;",
+   "F|IF average(c,n) < average(c,p)then y=1;",
+   "F|if average(c,n) > average(c,p)then y=-1;",
+   "F|if highestbar(c,q) > lowestbar(c,q) then z=1;",
+   "F|if highestbar(c,q) < lowestbar(c,q) then z=-1;",
+   "E|if x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_five": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 12, Appendix Table 12.1, PDF p.237 (long) and p.237 (short)",
+  "long": [
+   "F|if c > average(c,e) then q=1;",
+   "F|if c < average(c,e) then q=-1;",
+   "F|if average(c,f) < average(c,g) then u=1;",
+   "F|if average(c,f) > average(c,g) then u=-1;",
+   "F|if highestbar(c,j) > lowestbar(c,j) then x=1;",
+   "F|if highestbar(c,j) < lowestbar(c,j) then x=-1;",
+   "F|if (range < average(range,m) and c > c[1]) or (range > average(range,m) and c < c[1]) then y=1;",
+   "F|if (range < average(range,m) and c < c[1]) or (range > average(range,m) and c > c[1])then y=-1;",
+   "F|if c > (average(h,n)+average(l,n))/2 then z=1;",
+   "F|if c < (average(h,n)+average(l,n))/2 then z=-1;",
+   "E|if q+u+x+y+z > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|if c > average(c,e) then q=1;",
+   "F|if c < average(c,e) then q=-1;",
+   "F|if average(c,f) < average(c,g) then u=1;",
+   "F|if average(c,f) > average(c,g) then u=-1;",
+   "F|if highestbar(c,j) > lowestbar(c,j) then x=1;",
+   "F|if highestbar(c,j) < lowestbar(c,j) then x=-1;",
+   "F|if (range < average(range,m) and c > c[1]) or (range > average(range,m) and c < c[1]) then y=1;",
+   "F|if (range < average(range,m) and c < c[1]) or (range > average(range,m) and c > c[1])then y=-1;",
+   "F|if c > (average(h,n)+average(l,n))/2 then z=1;",
+   "F|if c < (average(h,n)+average(l,n))/2 then z=-1;",
+   "E|if q+u+x+y+z < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_five_4of5": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 12, Appendix Table 12.2 (substitute for the last three lines of Table 12.1), PDF p.237 (long) and p.237 (short)",
+  "long": [
+   "E|if q+u+x+y+z > =3 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if q+u+x+y+z < =-3 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_sr20": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 16, Appendix Table 16.1, PDF p.238 (long) and p.238 (short); text PDF p.86",
+  "long": [
+   "E|if highest(l,3)-lowest(l,3) < =n*(highest(h,3)-lowest(l,3)) then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if highest(h,3)-lowest(h,3) < =n* (highest(h,3)-lowest(l,3))then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_six": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 42, Appendix Table 42.2, PDF p.264-265 (long) and p.264-265 (short)",
+  "long": [
+   "F|if c > o then e=1;",
+   "F|if c < o then e=-1;",
+   "F|if average(c,2) < average(c,5)then aa=1;",
+   "F|if average(c,2) > average(c,5)then aa=-1;",
+   "F|if c > average(c,40) then bb=1;",
+   "F|if c < average(c,40) then bb=-1;",
+   "F|if highestbar(c,50) > lowestbar(c,50) then cc=1;",
+   "F|if highestbar(c,50) < lowestbar(c,50) then cc=-1;",
+   "F|if (range < average(range,10)) and c > c[1] or (range > average(range,10)) and c < c[1] then dd=1;",
+   "F|if (range < average(range,10)) and c < c[1] or (range > average(range,10)) and c > c[1] then dd=-1;",
+   "F|if c > (average(h,15)+average(l,15))/2 then ee=1;",
+   "F|if c < (average(h,15)+average(l,15))/2 then ee=-1;",
+   "F|if average(e,3) < 0 then ff=1;",
+   "F|if average(e,3) > 0 then ff=-1;",
+   "E|if aa+bb+cc+dd+ee+ff > 0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|if c > o then e=1;",
+   "F|if c < o then e=-1;",
+   "F|if average(c,2) < average(c,5)then aa=1;",
+   "F|if average(c,2) > average(c,5)then aa=-1;",
+   "F|if c > average(c,40) then bb=1;",
+   "F|if c < average(c,40) then bb=-1;",
+   "F|if highestbar(c,50) > lowestbar(c,50) then cc=1;",
+   "F|if highestbar(c,50) < lowestbar(c,50) then cc=-1;",
+   "F|if (range < average(range,10)) and c > c[1] or (range > average(range,10)) and c < c[1] then dd=1;",
+   "F|if (range < average(range,10)) and c < c[1] or (range > average(range,10)) and c > c[1] then dd=-1;",
+   "F|if c > (average(h,15)+average(l,15))/2 then ee=1;",
+   "F|if c < (average(h,15)+average(l,15))/2 then ee=-1;",
+   "F|if average(e,3) < 0 then ff=1;",
+   "F|if average(e,3) > 0 then ff=-1;",
+   "E|if aa+bb+cc+dd+ee+ff < 0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_six_stop66": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 42, Appendix Table 42.3, PDF p.265 (long) and p.265 (short); text PDF p.222",
+  "long": [
+   "E|if aa+bb+cc+dd+ee+ff > 0 then buy next bar at market;",
+   "X|sell next bar at o of tomorrow-.66*average(range,3) stop;",
+   "X|If we’re not hit, we exit on the close as usual."
+  ],
+  "short": [
+   "E|if aa+bb+cc+dd+ee+ff < 0 then sell short next bar at market;",
+   "X|buy to cover next bar at o of tomorrow+.66*average(range,3) stop;",
+   "X|If we’re not hit, we exit on the close as usual."
+  ]
+ },
+ "acbff_six_q": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 44, Appendix Table 44.1, PDF p.266 (long) and p.266 (short); text PDF p.225",
+  "long": [
+   "E|if aa+bb+cc+dd+ee+ff > 0 and aaa+bbb+ccc+ddd+eee > =0 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if aa+bb+cc+dd+ee+ff < 0 and aaa+bbb+ccc+ddd+eee < =0 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_six_q66": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 44, Appendix Table 44.2, PDF p.267 (long) and p.267 (short)",
+  "long": [
+   "E|if aa+bb+cc+dd+ee+ff > 0 and aaa+bbb+ccc+ddd+eee > =0 then buy next bar at market;",
+   "X|sell next bar at o of tomorrow-.66*average(range,3) stop;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if aa+bb+cc+dd+ee+ff < 0 and aaa+bbb+ccc+ddd+eee < =0 then sell short next bar at market;",
+   "X|buy to cover next bar at o of tomorrow+.66*average(range,3) stop;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_six_q66_v2": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 44, Appendix Table 44.3, PDF p.267 (long) and p.267 (short); text PDF p.227",
+  "long": [
+   "E|if (aa+bb+cc+dd+ee+ff > 0 and aaa+bbb+ccc+ddd+eee > =0) or (aa+bb+cc+dd+ee+ff=0 and aaa+bbb+ccc+ddd+eee > 0) then buy next bar at market;",
+   "X|sell next bar at o of tomorrow-.66*average(range,3) stop;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if (aa+bb+cc+dd+ee+ff < 0 and aaa+bbb+ccc+ddd+eee < =0) or (aa+bb+cc+dd+ee+ff=0 and aaa+bbb+ccc+ddd+eee < 0) then sell short next bar at market;",
+   "X|buy to cover next bar at o of tomorrow+.66*average(range,3) stop;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_eight_stop66": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 20, Appendix Table 20.3, PDF p.240 (long) and p.240 (short)",
+  "long": [
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh > 0 then buy next bar at market;",
+   "X|sell next bar at o of tomorrow-.66*average(range,3) stop;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "E|if aa+bb+cc+dd+ee+ff+gg+hh < 0 then sell short next bar at market;",
+   "X|buy to cover next bar at o of tomorrow+.66*average(range,3) stop;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_monday": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 26, Appendix Table 26.5, PDF p.250 (long) and p.250 (short); text PDF p.141",
+  "long": [
+   "F|(Delete appropriate lines to test individual days of week.)",
+   "E|if dayofweek(date)=5 and c > c[1] then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|(Delete appropriate lines to test individual days of week.)",
+   "E|if dayofweek(date)=5 and c < c[1] then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_tuesday": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 26, Appendix Table 26.5, PDF p.250 (long) and p.250 (short); text PDF p.143",
+  "long": [
+   "F|(Delete appropriate lines to test individual days of week.)",
+   "E|if dayofweek(date)=1 and c < c[1] then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|(Delete appropriate lines to test individual days of week.)",
+   "E|if dayofweek(date)=1 and c > c[1] then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_wed_fri": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 26, Appendix Table 26.5, PDF p.250 (long) and p.250 (short); text PDF p.143",
+  "long": [
+   "F|(Delete appropriate lines to test individual days of week.)",
+   "F|if c > o then e=c-o;",
+   "F|if c < o then f=o-c;",
+   "E|if dayofweek(date)=2 and highest(e,2) < highest(f,2) then buy next bar at market;",
+   "E|if dayofweek(date)=3 and highest(e,3) < highest(f,3) then buy next bar at market;",
+   "E|if dayofweek(date)=4 and highest(e,4) < highest(f,4) then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|(Delete appropriate lines to test individual days of week.)",
+   "F|if c > o then e=c-o;",
+   "F|if c < o then f=o-c;",
+   "E|if dayofweek(date)=2 and highest(e,2) > highest(f,2) then sell short next bar at market;",
+   "E|if dayofweek(date)=3 and highest(e,3) > highest(f,3) then sell short next bar at market;",
+   "E|if dayofweek(date)=4 and highest(e,4) > highest(f,4) then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_moy": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 28, Appendix Table 28.1, PDF p.251 (long) and p.251 (short); text PDF p.150",
+  "long": [
+   "E|m=month(date);",
+   "E|if m < > m[1] and m[1]=n then e=1;",
+   "E|if e=1 then buy next bar at market;",
+   "X|be long from November 2 (or as close to it thereafter as possible) through May 1st and short from May 2 through November 1."
+  ],
+  "short": [
+   "E|m=month(date);",
+   "E|if m < > m[1] and m[1]=p then e=-1;",
+   "E|if e=-1 then sell short next bar at market;",
+   "X|be long from November 2 (or as close to it thereafter as possible) through May 1st and short from May 2 through November 1."
+  ]
+ },
+ "acbff_moy_dom": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 28, Appendix Table 28.3, PDF p.252 (long) and p.252 (short); text PDF p.152",
+  "long": [
+   "F|m=month(date);",
+   "F|if m < > m[1] and m[1]=n then e=1;",
+   "F|if m < > m[1] and m[1]=p then e=-1;",
+   "F|if (dayofmonth(date) > =21 or dayofmonth(date) < 6) then f=1;",
+   "F|if (dayofmonth(date) > =6 and dayofmonth(date) < 21) then f=-1;",
+   "E|if e+f=2 then buy next bar at market;",
+   "X|if e+f < 2 then sell next bar at market;"
+  ],
+  "short": [
+   "F|m=month(date);",
+   "F|if m < > m[1] and m[1]=n then e=1;",
+   "F|if m < > m[1] and m[1]=p then e=-1;",
+   "F|if (dayofmonth(date) > =21 or dayofmonth(date) < 6) then f=1;",
+   "F|if (dayofmonth(date) > =6 and dayofmonth(date) < 21) then f=-1;",
+   "E|if e+f=-2 then sell short next bar at market;",
+   "X|if e+f > -2 then buy to cover next bar at market;"
+  ]
+ },
+ "acbff_moy_dom_day": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 28, Appendix Table 28.4 (substitute for the final command lines in Table 28.3), PDF p.252 (long) and p.252 (short); text PDF p.152",
+  "long": [
+   "F|m=month(date);",
+   "F|if m < > m[1] and m[1]=n then e=1;",
+   "F|if m < > m[1] and m[1]=p then e=-1;",
+   "F|if (dayofmonth(date) > =21 or dayofmonth(date) < 6) then f=1;",
+   "F|if (dayofmonth(date) > =6 and dayofmonth(date) < 21) then f=-1;",
+   "E|if o of tomorrow < c and e+f=2 then buy next bar at market;",
+   "X|setexitonclose;"
+  ],
+  "short": [
+   "F|m=month(date);",
+   "F|if m < > m[1] and m[1]=n then e=1;",
+   "F|if m < > m[1] and m[1]=p then e=-1;",
+   "F|if (dayofmonth(date) > =21 or dayofmonth(date) < 6) then f=1;",
+   "F|if (dayofmonth(date) > =6 and dayofmonth(date) < 21) then f=-1;",
+   "E|if o of tomorrow > c and e+f=-2 then sell short next bar at market;",
+   "X|setexitonclose;"
+  ]
+ },
+ "acbff_wk_rx": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 25, Appendix Table 25.1, PDF p.249 (long) and p.249 (short); text PDF p.134",
+  "long": [
+   "E|Buy at Monday’s opening price plus the previous week’s range on a stop.",
+   "E|buy next bar at o of tomorrow+range stop;",
+   "X|a perpetual system, always long or short"
+  ],
+  "short": [
+   "E|Sell short at Monday’s opening price minus the previous week’s range on a stop.",
+   "E|sell short next bar at o of tomorrow-range stop;",
+   "X|a perpetual system, always long or short"
+  ]
+ },
+ "acbff_rx15": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 25, Appendix Table 25.4, PDF p.250 (long) and p.250 (short); text PDF p.138",
+  "long": [
+   "E|if c > average(c,n) then buy next bar at o of tomorrow+(q*range) stop;",
+   "X|sell next bar at o of tomorrow-(q*range) stop;"
+  ],
+  "short": [
+   "E|if c < average(c,n) then sell short next bar at o of tomorrow-(q*range) stop;",
+   "X|buy to cover next bar at o of tomorrow+(q*range) stop;"
+  ]
+ },
+ "acbff_mega_1min": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 24, Appendix Table 24.1, PDF p.249 (long) and p.249 (short); text PDF p.127",
+  "long": [
+   "F|e=(h-o);",
+   "F|f=(o-l);",
+   "F|g=average(e,5);",
+   "F|j=average(f,5);",
+   "E|if time > =845 and time < 1455 then buy next bar at o of tomorrow-j limit;",
+   "X|if time=1500 then sell next bar at market;"
+  ],
+  "short": [
+   "F|e=(h-o);",
+   "F|f=(o-l);",
+   "F|g=average(e,5);",
+   "F|j=average(f,5);",
+   "E|if time > =845 and time < 1455 then sell short next bar at o of tomorrow+g limit;",
+   "X|if time=1500 then buy to cover next bar at market;"
+  ]
+ },
+ "acbff_midpoint": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 35, Appendix Table 35.2, PDF p.258 (long) and p.258 (short)",
+  "long": [
+   "E|if time > =915 and time < =1445 and c > (highd(0)+lowd(0))/2 then buy next bar at market;",
+   "X|if time=1500 then sell next bar at market;"
+  ],
+  "short": [
+   "E|if time > =915 and time < =1445 and c < (highd(0)+lowd(0))/2 then sell short next bar at market;",
+   "X|if time=1500 then buy to cover next bar at market;"
+  ]
+ },
+ "acbff_open_rel": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 31, Appendix Table 31.2, PDF p.256 (long) and p.256 (short)",
+  "long": [
+   "E|if time=(x*100) and c > opend(0) then buy next bar at market;",
+   "X|if time=(y*100) then sell this bar on close;"
+  ],
+  "short": [
+   "E|if time=(x*100) and c < opend(0) then sell short next bar at market;",
+   "X|if time=(y*100) then buy to cover this bar on close;"
+  ]
+ },
+ "acbff_final_third": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 31, Appendix Table 31.4, PDF p.256 (long) and p.256 (short); text PDF p.171",
+  "long": [
+   "E|if time=(x*100) and c > opend(0) and c[1] > opend(0) then buy next bar at market;",
+   "X|if time=(y*100) then sell this bar on close;"
+  ],
+  "short": [
+   "E|if time=(x*100) and c < opend(0) and c[1] < opend(0) then sell short next bar at market;",
+   "X|if time=(y*100) then buy to cover this bar on close;"
+  ]
+ },
+ "acbff_rsi_5min": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 39, Appendix Table 39.1, PDF p.261 (long) and p.261 (short); text PDF p.202",
+  "long": [
+   "F|e = RSI( Close, Length);",
+   "E|if time > =(b*100) and time < =(x*100) and e > (100-n) then buy next bar at market;",
+   "X|if time=(z*100) then sell next bar at market;",
+   "X|Exit all trades at 5 minutes before the close."
+  ],
+  "short": [
+   "F|e = RSI( Close, Length);",
+   "E|if time > =(b*100) and time < =(x*100) and e < n then sell short next bar at market;",
+   "X|if time=(z*100) then buy to cover next bar at market;",
+   "X|Exit all trades at 5 minutes before the close."
+  ]
+ },
+ "acbff_mom66": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 41, Appendix Table 41.3, PDF p.262 (long) and p.262 (short); text PDF p.208",
+  "long": [
+   "F|hc=highest(h,9)-c;",
+   "F|lc=c-lowest(l,9);",
+   "F|if hc > lc then xx=hc;",
+   "F|if hc < lc then xx=lc;",
+   "F|mp=marketposition;",
+   "E|if mp < 1 and hc > lc then buy next bar at o of tomorrow+(.66*lc) stop;",
+   "X|if mp=1 and barssinceentry > 0 then sell next bar at entryprice-(1.32*xx) stop;"
+  ],
+  "short": [
+   "F|hc=highest(h,9)-c;",
+   "F|lc=c-lowest(l,9);",
+   "F|if hc > lc then xx=hc;",
+   "F|if hc < lc then xx=lc;",
+   "F|mp=marketposition;",
+   "E|if mp > -1 and lc > hc then sell short next bar at o of tomorrow-(.66*hc) stop;",
+   "X|if mp=-1 and barssinceentry > 0 then buy to cover next bar at entryprice+(1.32*xx) stop;"
+  ]
+ },
+ "acbff_nday_10stop": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 38, Appendix Table 38.3, PDF p.261 (long) and p.261 (short); text PDF p.199",
+  "long": [
+   "E|if marketposition < 1 then buy next bar at highest(h,20) stop;",
+   "X|if barssinceentry > =10 and (c[10] > highest(c,10) or h[10] > highest(h,10)) then sell next bar at market;"
+  ],
+  "short": [
+   "E|if marketposition > -1 then sell short next bar at lowest(l,20) stop;",
+   "X|if barssinceentry > =10 and (c[10] < lowest(c,10) or l[10] < lowest(l,10)) then buy to cover next bar at market;"
+  ]
+ },
+ "acbff_rx4day": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 41, Appendix Table 41.1, PDF p.262 (long) and p.262 (short); text PDF p.206",
+  "long": [
+   "E|buy next bar at o of tomorrow+2*average(range,3) stop;",
+   "X|if barssinceentry=2 then sell next bar at h limit;",
+   "X|if barssinceentry=2 then sell next bar at l stop;",
+   "X|if barssinceentry=2 then setexitonclose;"
+  ],
+  "short": [
+   "E|sell short next bar at o of tomorrow-(2*average(range,3))stop;",
+   "X|if barssinceentry=2 then buy to cover next bar at l limit;",
+   "X|if barssinceentry=2 then buy to cover next bar at h stop;",
+   "X|if barssinceentry=2 then setexitonclose;"
+  ]
+ },
+ "acbff_quiz_20ma": {
+  "source": "Collins, Beating the Financial Futures Market, Ch 45 (quiz, item 1), PDF p.228 (long) and p.228 (short)",
+  "long": [
+   "E|If yesterday’s close is above the previous 20-day closing average, then buy the next open plus 75 percent of the previous day’s range on a stop.",
+   "X|No exit stops, no profit targets . . . you’re perpetually in the market."
+  ],
+  "short": [
+   "E|\"Vice versa for sells.\" The book does not print the short rule in full.",
+   "X|No exit stops, no profit targets . . . you’re perpetually in the market."
+  ]
+ }
+}

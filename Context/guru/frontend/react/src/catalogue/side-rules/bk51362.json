@@ -1,0 +1,48 @@
+{
+ "bk51362_m15": {
+  "source": "Booker, 5-13-62 (EMA 5/13/62 forex ebook), PDF p.8, 10, 11, 14 (long and short; the book prints buy and sell sides on p.8 and p.11)",
+  "long": [
+   "F|\"Chart the 5, the 13, and the 62 period Exponential Moving Averages.\"",
+   "F|\"I recommend starting with the 15 minute or the 30 minute, so you will see more opportunities in a shorter period of time.\"",
+   "F|\"It's also best to never, ever, ever, enter a trade past 14:00 GMT on a Friday.\"",
+   "E|\"When the 5 crosses above the 13, and both cross above the 62, it's a buy signal.\"",
+   "E|\"You should be prepared to buy anytime the 5 crosses above the 13.\"",
+   "X|\"Set a stop-loss at 20 pips beyond the 62 EMA.\"",
+   "X|\"Trail the trade by 20 pips (using a trailing stop loss), or:\"",
+   "X|\"Set a profit target at a recent high or low (something that creates a double top or double bottom).\""
+  ],
+  "short": [
+   "F|\"Chart the 5, the 13, and the 62 period Exponential Moving Averages.\"",
+   "F|\"I recommend starting with the 15 minute or the 30 minute, so you will see more opportunities in a shorter period of time.\"",
+   "F|\"It's also best to never, ever, ever, enter a trade past 14:00 GMT on a Friday.\"",
+   "E|\"When the 5 crosses below the 13, and both of them cross below the 62, it's possibly a good sell signal.\"",
+   "E|\"You should also be prepared to sell anytime the 5 crosses below the 13.\"",
+   "X|\"Set a stop-loss at 20 pips beyond the 62 EMA.\"",
+   "X|\"Trail the trade by 20 pips (using a trailing stop loss), or:\"",
+   "X|\"Set a profit target at a recent high or low (something that creates a double top or double bottom).\""
+  ]
+ },
+ "bk51362_m30": {
+  "source": "Booker, 5-13-62 (EMA 5/13/62 forex ebook), PDF p.8, 10, 11, 14 (long and short; the book prints buy and sell sides on p.8 and p.11)",
+  "long": [
+   "F|\"Chart the 5, the 13, and the 62 period Exponential Moving Averages.\"",
+   "F|\"I recommend starting with the 15 minute or the 30 minute, so you will see more opportunities in a shorter period of time.\"",
+   "F|\"It's also best to never, ever, ever, enter a trade past 14:00 GMT on a Friday.\"",
+   "E|\"When the 5 crosses above the 13, and both cross above the 62, it's a buy signal.\"",
+   "E|\"You should be prepared to buy anytime the 5 crosses above the 13.\"",
+   "X|\"Set a stop-loss at 20 pips beyond the 62 EMA.\"",
+   "X|\"Trail the trade by 20 pips (using a trailing stop loss), or:\"",
+   "X|\"Set a profit target at a recent high or low (something that creates a double top or double bottom).\""
+  ],
+  "short": [
+   "F|\"Chart the 5, the 13, and the 62 period Exponential Moving Averages.\"",
+   "F|\"I recommend starting with the 15 minute or the 30 minute, so you will see more opportunities in a shorter period of time.\"",
+   "F|\"It's also best to never, ever, ever, enter a trade past 14:00 GMT on a Friday.\"",
+   "E|\"When the 5 crosses below the 13, and both of them cross below the 62, it's possibly a good sell signal.\"",
+   "E|\"You should also be prepared to sell anytime the 5 crosses below the 13.\"",
+   "X|\"Set a stop-loss at 20 pips beyond the 62 EMA.\"",
+   "X|\"Trail the trade by 20 pips (using a trailing stop loss), or:\"",
+   "X|\"Set a profit target at a recent high or low (something that creates a double top or double bottom).\""
+  ]
+ }
+}

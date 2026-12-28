@@ -1,0 +1,32 @@
+{
+ "dlost_bow_tie": {
+  "source": "Landry, Dave Landry on Swing Trading (printed p = PDF p - 14), Ch.7 Bow Ties, PDF p.98-99 (printed 84-85; long and short reversal), add-on doc p.8; stops and scale-out PDF p.26-27, 220",
+  "long": [
+   "F|\"For Buys (Short Sales are reversed):\" \"Using a 10-period simple, 20-period exponential and a 30-period exponential moving average:\" \"The moving averages should converge and spread out again, shifting from proper downtrend order (10-SMA < 20-EMA < 30-EMA) to proper uptrend order (10-SMA > 20-EMA >30-EMA). Ideally, this should happen over a period of three to four days.\" (p.84)",
+   "E|\"The market must make a lower low. That is, today's low must be less than yesterday's low.\" \"Once qualifications for (2) have been met. Place a buy order 1/16 above today's high good for tomorrow. Continue to work an order above today's high good for the next trading day until filled or the market trades below its 20-period exponential moving average.\" (p.85)",
+   "X|\"If filled, place a protective stop below the lowest bar in the setup. If this is extreme, then place your stop no more than 5% away from your entry.\" (p.85)",
+   "X|\"Take Partial Profits Quickly. On most swing trades, the profits will be small and have the potential to quickly erode. Therefore, as soon as your profits (a) are equal to or greater than your initial risk (b), you should lock in half of your profits and move your protective stop on your remaining shares to breakeven (c) (near your original entry).\" (Rule 7, Ch.2, p.13)",
+   "X|\"One of my favorite techniques is to trail a stop below the lowest low of the prior two bars (for longs). So if on Monday the low is 98 and the low for Tuesday is 100, then going into Wednesday, I'll ratchet my stop up to 97 15/16, right below the lowest of the two prior days.\" (Ch.16, p.206)",
+   "X|\"I look to do two things: continue to scale out and trail stops.\" (Ch.16, p.206)"
+  ],
+  "short": [
+   "F|\"This pattern requires the Moving Averages to shift from downtrend proper order to uptrend proper order (or visa versa), followed by a lower low (higher high). Ideally, the lower low (higher high) should occur soon after the Moving Averages converge and spread out again.\" (add-on doc p.8)",
+   "E|\"For Buys (Short Sales are reversed):\" (p.84) The book does not print the short rule in full.",
+   "X|\"As soon as a position is initiated, you should have a protective stop right below the recent support (for longs), or above recent resistance (for shorts). For purposes of the setups outlined in the manual, this will usually be below the lowest bar of the setup (for longs) or the highest bar of the setup (for shorts). If this is greater than 5% of the stock's value, risk no more than 5%.\" (Rule 5, Ch.2, p.12)",
+   "X|\"Take Partial Profits Quickly. On most swing trades, the profits will be small and have the potential to quickly erode. Therefore, as soon as your profits (a) are equal to or greater than your initial risk (b), you should lock in half of your profits and move your protective stop on your remaining shares to breakeven (c) (near your original entry).\" (Rule 7, Ch.2, p.13)"
+  ]
+ },
+ "dlost_oss": {
+  "source": "Landry, Dave Landry on Swing Trading (printed p = PDF p - 14), Ch.10 Market Timing, Oscillator Swing System, PDF p.143-144 (printed 129-130) (long and short)",
+  "long": [
+   "F|\"This oscillator, popularized by Linda Raschke, co-author of Street Smarts, is simply a three-period simple moving average minus a 10-period moving average.\" \"Here are the rules for the Oscillator Swing System: For Buys 1. The market must not be in a downtrend, as defined by an ADX >= 30 and -DMI > +DMI.\" (p.129)",
+   "E|\"The 3-10 oscillator must have at least five consecutive down days.\" \"If the market closes above the open, go long on the close.\" (p.129)",
+   "X|\"Exit on the close three to seven days later.\" (p.129)"
+  ],
+  "short": [
+   "F|\"This oscillator, popularized by Linda Raschke, co-author of Street Smarts, is simply a three-period simple moving average minus a 10-period moving average.\" \"For Short Sales 1. The market must not be in an uptrend as defined by an ADX >= 30 and +DMI > -DMI.\" (p.129)",
+   "E|\"The 3-10 oscillator must have at least five consecutive up days.\" \"If the market closes below the open, go short on the close.\" (p.129)",
+   "X|\"Exit on the close three to seven days later.\" (p.129)"
+  ]
+ }
+}

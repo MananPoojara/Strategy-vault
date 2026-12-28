@@ -1,0 +1,23 @@
+{
+ "stkch_k39": {
+  "source": "StockCharts.com ChartSchool, The \"Last\" Stochastic Technique (Scott McCormick), K39 - The Last Stochastic Technique, PDF p.1-2 (long) and p.2 (short); the book gives one sentence for sell and sell short and no separate cover rule for the short side",
+  "long": [
+   "F|A study published in \"The Encyclopedia of Technical Market Indicators\" found that some very good signals were given by an unsmoothed 39 period stochastic oscillator (K = 39, no signal line).",
+   "F|K = Lane's Stochastic",
+   "F|C = latest closing price",
+   "F|L = then-period low price",
+   "F|H = the n-period high price",
+   "E|A buy signal is generated when K crosses above 50% and the closing price is above the previous week's high close.",
+   "X|Sell and/or sell short signals are created when the K line crosses below 50% and the closing price is below the previous week's low close."
+  ],
+  "short": [
+   "F|A study published in \"The Encyclopedia of Technical Market Indicators\" found that some very good signals were given by an unsmoothed 39 period stochastic oscillator (K = 39, no signal line).",
+   "F|K = Lane's Stochastic",
+   "F|C = latest closing price",
+   "F|L = then-period low price",
+   "F|H = the n-period high price",
+   "E|Sell and/or sell short signals are created when the K line crosses below 50% and the closing price is below the previous week's low close.",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

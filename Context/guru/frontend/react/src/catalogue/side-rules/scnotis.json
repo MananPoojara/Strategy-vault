@@ -1,0 +1,21 @@
+{
+ "scnotis_75": {
+  "source": "Stocks & Commodities V.7:3 (Notis, \"Testing breakout systems\"), PDF p.1 and p.2 (long) and PDF p.1 and p.2 (short)",
+  "long": [
+   "F|\"you determine the daily range on the S&P 500 futures contract for each of the past five days, you add the ranges together and then divide by five to get the average range of the past five days. Multiply the average range by 0.75 so that you have a number which represents 75% of the average five day range.\"",
+   "F|\"if there has been a gap up on the open and if the market just continued right on up without ... coming back down to fill the gap, you will be left with a situation where the low of the day is higher than yesterday's close. In that case, the distance from today's high to yesterday's close should be considered to be today's true range.\"",
+   "F|\"Similarly, if the market opens on a down gap and never fills it, the true range will be the distance from yesterday's close to today's low.\"",
+   "E|\"This number—the target factor—is added to today's closing price to arrive at tomorrow's long target\"",
+   "E|\"By setting a buy stop at tomorrow's long target ... you will be stopped into the appropriate long ... position if the market hits one of the targets.\"",
+   "X|\"Once you are long you stay long until the day a short target is hit, at which time you cover your long and go short—so you always have a position.\""
+  ],
+  "short": [
+   "F|\"you determine the daily range on the S&P 500 futures contract for each of the past five days, you add the ranges together and then divide by five to get the average range of the past five days. Multiply the average range by 0.75 so that you have a number which represents 75% of the average five day range.\"",
+   "F|\"if there has been a gap up on the open and if the market just continued right on up without ... coming back down to fill the gap, you will be left with a situation where the low of the day is higher than yesterday's close. In that case, the distance from today's high to yesterday's close should be considered to be today's true range.\"",
+   "F|\"Similarly, if the market opens on a down gap and never fills it, the true range will be the distance from yesterday's close to today's low.\"",
+   "E|\"and then subtracted from today's close to arrive at tomorrow's short target.\"",
+   "E|\"By setting ... a sell stop at tomorrow's short target, you will be stopped into the appropriate ... short position if the market hits one of the targets.\"",
+   "X|\"Similarly, you cover your short and go long when the next long target is hit.\""
+  ]
+ }
+}

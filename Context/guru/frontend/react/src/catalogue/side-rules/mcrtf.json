@@ -1,0 +1,19 @@
+{
+ "mcrtf_trend": {
+  "source": "McRae, Trading For Beginners, The Trend Following Method, PDF p.92",
+  "long": [
+   "F|\"When the 9 period moving average crosses the 18 period moving average this is the set up.\"",
+   "E|\"Because we don't know if this is going to develop into a trend I like to see the price first return back to the 9 period moving average and then monitor what happens next.\"",
+   "E|\"Obviously it would need to close back above the 9 period moving average in an up trend.\"",
+   "X|\"My stop loss would be placed ... below the most recent low in an up trend.\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"When the 9 period moving average crosses the 18 period moving average this is the set up.\"",
+   "E|\"Because we don't know if this is going to develop into a trend I like to see the price first return back to the 9 period moving average and then monitor what happens next.\"",
+   "E|\"If the price then closes back below the 9 period moving average then a sell signal is generated.\"",
+   "X|\"My stop loss would be placed above the most recent high in a down trend\"",
+   "X|\"The exit could be when we have a closing above the 18 period moving average.\""
+  ]
+ }
+}

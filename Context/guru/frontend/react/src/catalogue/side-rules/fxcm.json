@@ -1,0 +1,21 @@
+{
+ "fxcm_sf1": {
+  "source": "FXCM GBP/USD Trading Strategy Workshop, Lesson 5.pdf, SF One (FXCM SF 1 Strategy), PDF p.1",
+  "long": [
+   "F|\"The FXCM SF 1 strategy is designed to trade with the trend on the 2 hour chart and the direction of the trade is dictated by the price in relation to the 200 period SMA.\"",
+   "F|\"Chart setup -2 hour chart -15, 5, 5 slow stochastic -200 period SMA\"",
+   "F|\"Currency Pair to trade this strategy with -GBP/USD\"",
+   "F|\"When the price is above the 200 SMA, the strategy calls for long trades\"",
+   "E|\"For buy trades, the price must be above the 200 period SMA. Once the price is above the 200 period SMA, look for the slow stochastic %K line to cross above the %D line while both lines are below the 20 level. The crossover is a buy signal and we should enter a long trade at this point.\"",
+   "X|\"The trade is exited once the slow stochastic %K line crosses back below the %D line.\""
+  ],
+  "short": [
+   "F|\"The FXCM SF 1 strategy is designed to trade with the trend on the 2 hour chart and the direction of the trade is dictated by the price in relation to the 200 period SMA.\"",
+   "F|\"Chart setup -2 hour chart -15, 5, 5 slow stochastic -200 period SMA\"",
+   "F|\"Currency Pair to trade this strategy with -GBP/USD\"",
+   "F|\"when the price is below the 200 period SMA, only short trades are made.\"",
+   "E|\"For sell trades, the price must be below the 200 period SMA. Once the price is below the 200 period SMA, look for the slow stochastic %K line to cross below the %D line while both lines are above the 80 level. The crossover is a sell signal and we should enter a short trade at this point.\"",
+   "X|\"The trade is exited once the slow stochastic %K line crosses back above the %D line.\""
+  ]
+ }
+}

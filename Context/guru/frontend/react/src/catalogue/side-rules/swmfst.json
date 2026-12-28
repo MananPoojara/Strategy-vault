@@ -1,0 +1,21 @@
+{
+ "swmfst_swing": {
+  "source": "Make a Fortune Swing Trading!, Bullish and Bearish Swing Trade Setup, PDF pp.43, 50, 51, 38, 58 (long) and pp.53, 58 (short)",
+  "long": [
+   "F|Wait for the stock to pull back at least two days in a row.",
+   "F|Stock must remain above 40- or 50-day moving average",
+   "E|As a result, wait for the stock to trade above the high of the previous day.",
+   "E|If you want to play it more conservatively wait for the stock to take out the highs of the last 2 or 3 days.",
+   "X|You place a protective stop below the swing low or the previous day’s low.",
+   "X|there’s no reason to cap your upside so use the 20-day moving average as a trailing stop, i.e. if the stock closes below that moving average exit your position.",
+   "X|Use previous areas of resistance or support to exit the trade, i.e., take profits.",
+   "X|Use a trailing stop in the form of a shorter moving average to protect profits while maximizing gain."
+  ],
+  "short": [
+   "E|For bearish candidates wait for the stock to trade below the previous 2 to 3 day lows.",
+   "X|What’s more, you’ll place your protective stop above the swing or the previous day’s high.",
+   "X|Use previous areas of resistance or support to exit the trade, i.e., take profits.",
+   "X|Use a trailing stop in the form of a shorter moving average to protect profits while maximizing gain."
+  ]
+ }
+}

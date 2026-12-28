@@ -1,0 +1,15 @@
+{
+ "nbte_ma18": {
+  "source": "Grant Noble, The Trader's Edge, Chapter Two 'Your Greatest Enemy', pdf pp.19-20 of The Trader's Edge by Grant Noble.pdf (18-day moving average standard system, p.20), read as text",
+  "long": [
+   "F|\"Add up the last 18 days of trading in a specific future. Divide by 18.\"",
+   "E|\"When that specific future closes above the 18-day moving average, buy the next opening.\"",
+   "X|\"When it closes below the 18-day moving average, sell the next opening.\""
+  ],
+  "short": [
+   "F|\"Add up the last 18 days of trading in a specific future. Divide by 18.\"",
+   "E|\"When it closes below the 18-day moving average, sell the next opening.\"",
+   "X|\"When that specific future closes above the 18-day moving average, buy the next opening.\""
+  ]
+ }
+}

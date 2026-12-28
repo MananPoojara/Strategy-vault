@@ -1,0 +1,23 @@
+{
+ "rpeo_eots_ma": {
+  "source": "Pardo, The Evaluation and Optimization of Trading Strategies (2nd ed.), ch. 7 'Formulation and Specification', printed p.151-152 (PDF p.184-185, text layer, long and short)",
+  "long": [
+   "F|MA1 = [C(t) + C(t + 1) + . . . + C(t + X −1)]/X",
+   "F|MA2 = [C(t) + C(t + 1) + . . . + C(t + Y −1)]/Y",
+   "F|Y is never less than 2 times X",
+   "E|Go long when yesterday the fast moving average was below the slow moving average and today the fast moving average is above the slow moving average",
+   "E|If we have no position and MA1 (t) > MA2 (t) and MA1 (t −1) < MA2 (t −1), then go long.",
+   "E|If we are short and MA1(t) > MA2(t) and MA1(t −1) < MA2(t −1), then go long.",
+   "X|Once long, stay long until a sell entry occurs"
+  ],
+  "short": [
+   "F|MA1 = [C(t) + C(t + 1) + . . . + C(t + X −1)]/X",
+   "F|MA2 = [C(t) + C(t + 1) + . . . + C(t + Y −1)]/Y",
+   "F|Y is never less than 2 times X",
+   "E|Go short when yesterday the fast moving average was above the slow moving average and today the fast moving average is below the slow moving average",
+   "E|If we have no position and MA1 (t) < MA2 (t) and MA1 (t −1) > MA2 (t −1), then go short.",
+   "E|If we are long and MA1(t) < MA2(t) and MA1(t −1) > MA2(t −1), then go short.",
+   "X|Once short, stay short until a buy entry occurs"
+  ]
+ }
+}

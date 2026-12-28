@@ -1,0 +1,17 @@
+{
+ "adtfl_orb5": {
+  "source": "Aziz, How to Day Trade for a Living, Strategy 9 Opening Range Breakouts, PDF p.177-178 (long) and p.177-178 (short)",
+  "long": [
+   "F|\"The opening range must be significantly smaller than the stock's ... Average True Range (ATR).\"",
+   "E|\"But, if I see the stock is breaking the opening range, I enter the trade according to the direction of the breakout: long for an upward breakout and short for a downward move.\"",
+   "X|\"My stop loss is a close below VWAP for the long positions and a break above VWAP for the short positions.\"",
+   "X|\"For example, if the price makes a new 5-minute low, that means weakness and I consider selling my position if I am long.\""
+  ],
+  "short": [
+   "F|\"The opening range must be significantly smaller than the stock's ... Average True Range (ATR).\"",
+   "E|\"But, if I see the stock is breaking the opening range, I enter the trade according to the direction of the breakout: long for an upward breakout and short for a downward move.\"",
+   "X|\"My stop loss is a close below VWAP for the long positions and a break above VWAP for the short positions.\"",
+   "X|\"If I am short and the stock makes a new 5-minute high, then it could be a sign of strength and I consider covering my short position.\""
+  ]
+ }
+}

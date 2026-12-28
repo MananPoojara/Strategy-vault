@@ -1,0 +1,21 @@
+{
+ "pwadcs_dcs2": {
+  "source": "DCS II System for TS (pwafutures.com), Open Code.txt from Open Code.rar, whole listing (long and short) (no page number)",
+  "long": [
+   "F|\"AvgCCI = Average(CCI(CCILen), AvgLen);\"",
+   "F|\"BSetup = AvgCCI Crosses Above -100;\"",
+   "E|\"IF AvgCCI > -100 AND MRO(BSetup, EntryBar, 1) <> -1 Then Buy Next Bar at Highest(High, HiLoLen)[1] + 1 Point Stop;\"",
+   "F|\"IF MarketPosition = 1 AND High > Highest(High, HiLoLen)[1] Then Begin IF TrailStop > 1 Then TrailStop = TrailStop - 1;\"",
+   "F|\"IF BarsSinceEntry = 0 Then TrailStop = HiLoLen;\"",
+   "X|\"ExitLong Next Bar at Lowest(Low, TrailStop) - 1 Point Stop;\""
+  ],
+  "short": [
+   "F|\"AvgCCI = Average(CCI(CCILen), AvgLen);\"",
+   "F|\"SSetup = AvgCCI Crosses Below 100;\"",
+   "E|\"IF AvgCCI < 100 AND MRO(SSetup, EntryBar, 1) <> -1 Then Sell Next Bar at Lowest(Low, HiLoLen)[1] - 1 Point Stop;\"",
+   "F|\"IF MarketPosition = -1 AND Low < Lowest(Low, HiLoLen)[1] Then Begin IF TrailStop > 1 Then TrailStop = TrailStop - 1;\"",
+   "F|\"IF BarsSinceEntry = 0 Then TrailStop = HiLoLen;\"",
+   "X|\"ExitShort Next Bar at Highest(High, TrailStop) + 1 Point Stop;\""
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "ncfta_rsi_cross": {
+  "source": "Paul Ciana (ed.), New Frontiers in Technical Analysis, Kase chapter on Kase Bars (Figure 4.27 text), pdf p.223 / printed p.212 (catalog text D080845), read as text",
+  "long": [
+   "F|\"Figure 4.27 is a 30-minute Google (GOOG) bar chart\" \"Also shown are a 14-period RSI (solid line) with its 9-period moving average (dashed line).\"",
+   "E|\"In this simple example, ... when the RSI line crossed above its average the position would be reversed to long.\"",
+   "X|\"when the RSI line crossed below its average a short trade would be taken\""
+  ],
+  "short": [
+   "F|\"Figure 4.27 is a 30-minute Google (GOOG) bar chart\" \"Also shown are a 14-period RSI (solid line) with its 9-period moving average (dashed line).\"",
+   "E|\"when the RSI line crossed below its average a short trade would be taken\"",
+   "X|\"when the RSI line crossed above its average the position would be reversed to long.\""
+  ]
+ }
+}

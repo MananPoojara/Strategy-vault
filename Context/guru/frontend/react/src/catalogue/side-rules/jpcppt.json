@@ -1,0 +1,40 @@
+{
+ "jpcppt_ppma_close": {
+  "source": "John L. Person, Candlestick and Pivot Point Trading Triggers, Ch.6 Pivot Point Moving Average System, printed p.161-162 and p.167-168 (long and short, same trading-trigger box)",
+  "long": [
+   "F|the pivot point calculation provides the mean (average) for the session's trading range, or high, low, and close: (H + L + C)/3.",
+   "F|To calculate the market direction number, add three pivot points from the same session, and divide the sum by three.",
+   "E|After a Downtrend. If the price closes above the moving average (M/A) and above the prior time period's highs, with a sequence of higher highs and higher lows, enter a long position, as the uptrend is now confirmed.",
+   "E|Closing Price > M/A = Go long or exit shorts",
+   "E|A close above the moving average will trigger a long position",
+   "X|Place a stop below the lowest low point.",
+   "X|Closing Price < M/A = Go short or exit longs"
+  ],
+  "short": [
+   "F|the pivot point calculation provides the mean (average) for the session's trading range, or high, low, and close: (H + L + C)/3.",
+   "F|To calculate the market direction number, add three pivot points from the same session, and divide the sum by three.",
+   "E|After an Uptrend. If the price closes below the moving average and below the prior time period's lows, with a sequence of lower highs and lower lows, enter a short position, as the downtrend is now confirmed.",
+   "E|Closing Price < M/A = Go short or exit longs",
+   "E|a close below the moving average will trigger a short position.",
+   "X|Place a stop above the highest high point.",
+   "X|Closing Price > M/A = Go long or exit shorts"
+  ]
+ },
+ "jpcppt_comas": {
+  "source": "John L. Person, Candlestick and Pivot Point Trading Triggers, Ch.6 Conditional Optimized Moving Average System, printed p.168-173 (long) and p.173-175 (short)",
+  "long": [
+   "F|One variation of what I use in my trading library with the Genesis Software and teach in our Trading Triggers University is the one-period pivot point with the three-period moving average of the pivot point.",
+   "E|as the pivot point crosses above the three-period moving averages, it alerts us that the internal market condition is changing to bullish.",
+   "E|The tall white candle closes above both moving average values and above the prior time period's high",
+   "X|A crossover provides both the entry and the exit signals, in addition to a set of rules or conditions.",
+   "X|When a crossover occurs, traders should liquidate the entire position"
+  ],
+  "short": [
+   "F|One variation of what I use in my trading library with the Genesis Software and teach in our Trading Triggers University is the one-period pivot point with the three-period moving average of the pivot point.",
+   "E|This graph illustrates a bearish conditional change in the market once the pivot point crosses beneath the three-period moving average pivot point. Once you have identified that a bearish condition exists, then you can trigger a short position.",
+   "E|From the peak made in December, we see that the market declined, which triggered a sell signal when the pivot point crossed beneath the three-period moving average.",
+   "X|A crossover provides both the entry and the exit signals, in addition to a set of rules or conditions.",
+   "X|When a crossover occurs, traders should liquidate the entire position"
+  ]
+ }
+}

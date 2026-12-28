@@ -1,0 +1,15 @@
+{
+ "tamjc_engulf_ma24": {
+  "source": "Fred Tam, Investing in KLSE Stocks and Futures with Japanese Candlestick Charting Techniques, ch.4 Bullish Engulfing / Bearish Engulfing, PDF p.90 (bullish) and p.91 (bearish, printed in full); moving-average trend filter, PDF p.200; 24-day average, PDF p.223",
+  "long": [
+   "F|\"2. The first day must be a black candle.\" \"3. The second day opens with a gap below the real body of the black candle but rallies upwards to close above the real body of the black candle.\" \"4. The shadows are unimportant but the colour of the second day's real body must be white.\" \"Closing Price > M.A. = Trend Bullish = Buy\" \"In case of Bullish Trend (Close > M.A.) - Look for bullish candlestick patterns to buy or go long.\" \"STEP 1: Check out 24-day Moving Average indicator for the longer-term trend.\"",
+   "E|\"Buy signal.\" \"To confirm a buy, the third candle must close above the highest high of candles 1 and 2.\"",
+   "X|\"Place sell-stop below the lowest low of candles 1 and 2.\" \"If trend remains bullish, maintain longs. Ignore candlestick sell signals.\""
+  ],
+  "short": [
+   "F|\"2. The first day must be a white candle.\" \"3. The second day opens with a gap above the real body of the white candle but declines sharply to close below the real body of the first candle.\" \"4. The shadows of either day are unimportant. But the colour of the second day's real body must be black.\" \"Closing Price < M.A. = Trend Bearish = Sell\" \"In case of Bearish Trend (Close < M.A.) - Look for bearish candlestick patterns to sell or go short.\" \"STEP 1: Check out 24-day Moving Average indicator for the longer-term trend.\"",
+   "E|\"Sell signal.\" \"To confirm a sell, the third candle must close below the lowest low of candles 1 and 2.\"",
+   "X|\"Place buy-stop above the highest high of candles 1 and 2.\" \"If trend remains bearish, maintain shorts. Ignore candlestick buy signals.\""
+  ]
+ }
+}

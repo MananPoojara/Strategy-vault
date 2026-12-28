@@ -1,0 +1,27 @@
+{
+ "scgtdy_reversal": {
+  "source": "Stocks & Commodities V.8:14 (Sweeney, \"No chumps and Mystery Charts\", entry of Erwin Goodman), PDF p.1 and p.2 (long) and PDF p.1 and p.2 (short)",
+  "long": [
+   "F|\"As a buy signal, I look for the lowest low over at least seven days.\"",
+   "E|\"The one-day reversal, which consists of a minimum seven-day high (or low) with a close below (or above) the previous day's close. Entry is then made on the opening of the following day.\"",
+   "E|\"Conditions for a buy would be just the reverse.\" The book does not print the two-day buy rule in full.",
+   "E|\"The half-day range reversal, which consists of a minimum seven-day high (or low) whose closing price is within 40% to 60% of the day's range - in other words, approximately half of the day's range. Purchase or sale is made at the next day's opening.\"",
+   "E|\"The inside-range day reversal, consisting of a minimum seven-day high (or low) followed by the next trading day whose high is lower than the previous day's high and whose low is higher than the previous day's low.\"",
+   "E|\"and more than 25% from the top of the day's range in the case of a buy signal.\"",
+   "E|\"and $1 above the high of the inside-range day in the case of a purchase.\"",
+   "X|\"If we enter and reverse our position at each signal, there will be 14 complete trades\"",
+   "X|\"we do not operate with stop losses\""
+  ],
+  "short": [
+   "F|\"the first thing I looked for is a day whose high is the highest reached in at least seven days of trading. This is a sell signal.\"",
+   "E|\"The one-day reversal, which consists of a minimum seven-day high (or low) with a close below (or above) the previous day's close. Entry is then made on the opening of the following day.\"",
+   "E|\"The two-day reversal, consisting of a minimum seven-day high whose closing price is within 25% of the day's range from the high of the day. The next trading day's high is lower than the previous day's high and the closing price is within 25% of the day's range from the low of the day. A sale is then made at the next day's opening.\"",
+   "E|\"The half-day range reversal, which consists of a minimum seven-day high (or low) whose closing price is within 40% to 60% of the day's range - in other words, approximately half of the day's range. Purchase or sale is made at the next day's opening.\"",
+   "E|\"The inside-range day reversal, consisting of a minimum seven-day high (or low) followed by the next trading day whose high is lower than the previous day's high and whose low is higher than the previous day's low.\"",
+   "E|\"The closing price is more than 25% from the bottom of the day's range in the case of a sell signal\"",
+   "E|\"Entry is made the next day on a stop order $1 below the low of the inside-range day in the case of a sale\"",
+   "X|\"If we enter and reverse our position at each signal, there will be 14 complete trades\"",
+   "X|\"we do not operate with stop losses\""
+  ]
+ }
+}

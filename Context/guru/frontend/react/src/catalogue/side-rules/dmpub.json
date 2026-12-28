@@ -1,0 +1,54 @@
+{
+ "dmpub_epfft5": {
+  "source": "Meyers, \"The End Point Fast Fourier Transform\", The EPFFT System Defined, PDF p.3 (long and short)",
+  "long": [
+   "F|\"To create a system, we will use a simple curve following technique.\"",
+   "E|\"Buy Rule: IF dsumEP has moved up by more than the point amount of pntup from the lowest low recorded in dsumEP while short then buy the SP Mar/00 futures at the market..\"",
+   "X|\"Sell Rule: IF dsumEP has moved down by more than the point amount pntdn from the highest high recorded in dsumEP while long then sell the SP Mar/00 futures at the market.\" \"Exit Rule: Exit on the close.\""
+  ],
+  "short": [
+   "F|\"To create a system, we will use a simple curve following technique.\"",
+   "E|\"Sell Rule: IF dsumEP has moved down by more than the point amount pntdn from the highest high recorded in dsumEP while long then sell the SP Mar/00 futures at the market.\"",
+   "X|\"Buy Rule: IF dsumEP has moved up by more than the point amount of pntup from the lowest low recorded in dsumEP while short then buy the SP Mar/00 futures at the market..\" \"Exit Rule: Exit on the close.\""
+  ]
+ },
+ "dmpub_epfft1": {
+  "source": "Meyers, \"Trading the E-Mini Using The End Point Fast Fourier Transform\", The EPFFT System Defined, PDF p.3-4 (long and short)",
+  "long": [
+   "F|\"To create a system, we will use a simple curve following technique.\"",
+   "E|\"Buy Rule:\" \"IF sumEP has moved up by more than the point amount of pup from the lowest low recorded in sumEP while short then buy the ES Sep/02 futures at the market..\"",
+   "X|\"Sell Rule: IF sumEP has moved down by more than the point amount pdn from the highest high recorded in sumEP while long then sell the ES Sep/02 futures at the market.\" \"Intraday Bars Exit Rule: Close the position 1 minute before the E-Mini close (no trades will be carried overnight).\""
+  ],
+  "short": [
+   "F|\"To create a system, we will use a simple curve following technique.\"",
+   "E|\"Sell Rule: IF sumEP has moved down by more than the point amount pdn from the highest high recorded in sumEP while long then sell the ES Sep/02 futures at the market.\"",
+   "X|\"Buy Rule:\" \"IF sumEP has moved up by more than the point amount of pup from the lowest low recorded in sumEP while short then buy the ES Sep/02 futures at the market..\" \"Intraday Bars Exit Rule: Close the position 1 minute before the E-Mini close (no trades will be carried overnight).\""
+  ]
+ },
+ "dmpub_fm4": {
+  "source": "Meyers, \"The Fading Memory 4th Order Polynomial on S&P 5 Min Bar Futures\", Fading Memory 4th Order Polynomial System Defined, PDF p.3 (long and short)",
+  "long": [
+   "F|\"In general what we will be doing is following the plotted curve of X4est(t+1). When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short.\"",
+   "E|\"Buy Rule: IF X4est(t+1) has moved up by more than the percentage amount of pctup from the lowest low recorded in X4est(t+1) while short then buy one S&P Mar/00 contract at the market.\"",
+   "X|\"Sell Rule: IF X4est(t+1) has moved down by more than the percentage amount pctdn from the highest high recorded in X4est(t+1) while long then sell one S&P Mar/00 contract at the market.\" \"Exit Rule Exit all trades at close of each day with a market on close order.\""
+  ],
+  "short": [
+   "F|\"In general what we will be doing is following the plotted curve of X4est(t+1). When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short.\"",
+   "E|\"Sell Rule: IF X4est(t+1) has moved down by more than the percentage amount pctdn from the highest high recorded in X4est(t+1) while long then sell one S&P Mar/00 contract at the market.\"",
+   "X|\"Buy Rule: IF X4est(t+1) has moved up by more than the percentage amount of pctup from the lowest low recorded in X4est(t+1) while short then buy one S&P Mar/00 contract at the market.\" \"Exit Rule Exit all trades at close of each day with a market on close order.\""
+  ]
+ },
+ "dmpub_poly4": {
+  "source": "Meyers, \"4th Order Polynomial System on SP500 5min Bar Futures\", The 4th Order Polynomial System Defined, PDF p.2 (long and short)",
+  "long": [
+   "F|\"In general what we will be doing is following the plotted curve of Pf. When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short.\"",
+   "E|\"Buy Rule: IF Pf has moved up by more than the percentage amount of pctup from the lowest low recorded in Pf while short then buy one S&P Sep/99 contract at the market.\"",
+   "X|\"Sell Rule: IF Pf has moved down by more than the percentage amount pctdn from the highest high recorded in Pf while long then sell one S&P Sep/99 contract at the market.\" \"Exit Rule Exit all trades at close of each day with a market on close order.\""
+  ],
+  "short": [
+   "F|\"In general what we will be doing is following the plotted curve of Pf. When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short.\"",
+   "E|\"Sell Rule: IF Pf has moved down by more than the percentage amount pctdn from the highest high recorded in Pf while long then sell one S&P Sep/99 contract at the market.\"",
+   "X|\"Buy Rule: IF Pf has moved up by more than the percentage amount of pctup from the lowest low recorded in Pf while short then buy one S&P Sep/99 contract at the market.\" \"Exit Rule Exit all trades at close of each day with a market on close order.\""
+  ]
+ }
+}

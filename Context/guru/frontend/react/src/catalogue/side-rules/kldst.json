@@ -1,0 +1,24 @@
+{
+ "kldst_perfect_order": {
+  "source": "Lien, Day Trading the Currency Market, Ch 8 Technical Trading Strategies, Perfect Order, PDF p.142-144 (printed p.126-128) (long and short)",
+  "long": [
+   "F|\"A perfect order in moving averages is defined as a set of moving averages that are in sequential order.\"",
+   "F|\"For an uptrend, a perfect order would be a situation in which the 10-day simple moving average (SMA) is at a higher price level than the 20-day SMA, which is higher than the 50-day SMA.\"",
+   "F|\"Meanwhile, the 100-day SMA would be below the 50-day SMA, while the 200-day SMA would be below the 100-day SMA.\"",
+   "E|\"1. Look for a currency pair with moving averages in perfect order.\"",
+   "E|\"2. Look for ADX pointing upward, ideally greater than 20.\"",
+   "E|\"3. Buy five candles after the initial formation of the perfect order (if it still holds).\"",
+   "X|\"4. The initial stop is the low on the day of the initial crossover for longs and the high for shorts.\"",
+   "X|\"5. Exit the position when the perfect order no longer holds.\""
+  ],
+  "short": [
+   "F|\"A perfect order in moving averages is defined as a set of moving averages that are in sequential order.\"",
+   "F|\"In a downtrend, the opposite is true, where the 200-day SMA is at the highest level and the 10-day SMA is at the lowest level.\"",
+   "E|\"1. Look for a currency pair with moving averages in perfect order.\"",
+   "E|\"2. Look for ADX pointing upward, ideally greater than 20.\"",
+   "E|The book does not print the short entry in full.",
+   "X|\"4. The initial stop is the low on the day of the initial crossover for longs and the high for shorts.\"",
+   "X|\"5. Exit the position when the perfect order no longer holds.\""
+  ]
+ }
+}

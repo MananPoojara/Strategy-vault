@@ -1,0 +1,21 @@
+{
+ "lpgap_fade_spx": {
+  "source": "Leslie Payne, Opening Gap Strategy for TradeStation 8.x (E-mini futures): Gap_Strategy_with_pictures.doc, Description; Instructions_Table_for_the_Opening_Gap_Strategy_New.doc, TargetMarginByPct1; Gap_Strategy_Notes.doc (no page numbers, Word files; long and short)",
+  "long": [
+   "F|\"Gaps are created when the opening price is greater or lower than yesterday’s closing price.\"",
+   "F|\"Gaps are like doors, and like all doors, at some point they are going to be closed.\"",
+   "E|\"will enter a long position on gaps down\"",
+   "E|\"The program enters a trade at TimeToStart if User Input Conditions are met.\"",
+   "X|\"It will exit the trade either at target, at a specified stop loss or at the end of day.\"",
+   "X|\"Target is Gap Size if both are set to 0.\""
+  ],
+  "short": [
+   "F|\"Gaps are created when the opening price is greater or lower than yesterday’s closing price.\"",
+   "F|\"Gaps are like doors, and like all doors, at some point they are going to be closed.\"",
+   "E|\"a short position on gaps up when user specific conditions are met\"",
+   "E|\"The program enters a trade at TimeToStart if User Input Conditions are met.\"",
+   "X|\"It will exit the trade either at target, at a specified stop loss or at the end of day.\"",
+   "X|\"Target is Gap Size if both are set to 0.\""
+  ]
+ }
+}

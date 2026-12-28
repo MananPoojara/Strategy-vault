@@ -1,0 +1,18 @@
+{
+ "mdstm_signal_trigger": {
+  "source": "Mark Deaton, Swing Trading Money Machine (Renegade Trader 2007), PDF p.3, 8, 9 (long) and p.3, 11, 22, 24 (short)",
+  "long": [
+   "F|\"The signal comes when we get a low, then a lower low, then a higher low. The signal is completed when the following candlestick exceeds the high from the first candlestick in the signal.\"",
+   "E|\"The trigger is just like the signal swing except that the LOWER LOW in the pattern is higher than the lower low from the signal.\"",
+   "E|\"Once that happens you enter as soon as the following candlesticks exceed the high from the first low.\"",
+   "X|\"Our initial stop is set just below the lower low of the trigger signal\"",
+   "X|\"I would add however one of my simplest methods for determining an exit is to do a 3-5 candlestick count from your entry and look to exit.\""
+  ],
+  "short": [
+   "F|\"Remember we need a low, then a lower low, then a higher low for a swing low to establish a long signal. Just the opposite for a swing high short signal.\"",
+   "E|\"Our entry is indicated by the dashed line, when price exceeds the low from the first candlestick from the trigger swing / pattern.\"",
+   "X|\"Our stop is just above the middle trigger candlestick.\"",
+   "X|\"I would add however one of my simplest methods for determining an exit is to do a 3-5 candlestick count from your entry and look to exit.\""
+  ]
+ }
+}

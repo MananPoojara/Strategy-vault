@@ -1,0 +1,35 @@
+{
+ "scmabz_close": {
+  "source": "Stocks & Commodities V.8:2 (Angel, \"Modeling the markets with Bezier curves\"), MODEL.PDF p.9 and p.4, sidebars SIDEBT.pdf p.1 and SIDEBB.pdf p.1 (long) and the same pages (short)",
+  "long": [
+   "F|\"All the article's systems are based on 7 vertices, so LASTPOINT is 6.\"",
+   "F|\"Number of segments. The value used is 30 and the variable is assigned the name SEGMENT.\"",
+   "F|\"Control point 6 is the most recent price value\"",
+   "F|\"Control point 5 was the value 5 periods ago\"",
+   "F|\"Control point 4 was the value 8 periods ago\"",
+   "F|\"Control point 3 was the value 13 periods ago\"",
+   "F|\"Control point 2 was the value 18 periods ago\"",
+   "F|\"Control point 1 was the value 23 periods ago\"",
+   "F|\"Control point 0 was the value 28 periods ago\"",
+   "F|\"Should we choose an intermediate segment, say number 13, the trading system will monitor prices against the 13th point on a 30-point Bezier curve.\"",
+   "F|\"The easiest way to use this Bezier number is to compare it with the current close.\"",
+   "E|\"If the market is now above the Bezier value, the system is long.\"",
+   "X|\"If the close falls below the 13th point on the current Bezier curve, the system is short.\""
+  ],
+  "short": [
+   "F|\"All the article's systems are based on 7 vertices, so LASTPOINT is 6.\"",
+   "F|\"Number of segments. The value used is 30 and the variable is assigned the name SEGMENT.\"",
+   "F|\"Control point 6 is the most recent price value\"",
+   "F|\"Control point 5 was the value 5 periods ago\"",
+   "F|\"Control point 4 was the value 8 periods ago\"",
+   "F|\"Control point 3 was the value 13 periods ago\"",
+   "F|\"Control point 2 was the value 18 periods ago\"",
+   "F|\"Control point 1 was the value 23 periods ago\"",
+   "F|\"Control point 0 was the value 28 periods ago\"",
+   "F|\"Should we choose an intermediate segment, say number 13, the trading system will monitor prices against the 13th point on a 30-point Bezier curve.\"",
+   "F|\"The easiest way to use this Bezier number is to compare it with the current close.\"",
+   "E|\"If the close falls below the 13th point on the current Bezier curve, the system is short.\"",
+   "X|\"If the market is now above the Bezier value, the system is long.\""
+  ]
+ }
+}

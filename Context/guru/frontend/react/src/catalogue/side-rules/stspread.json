@@ -1,0 +1,13 @@
+{
+ "stspread_ma4020": {
+  "source": "Making Money from Financial Spread Trading, My Moving Average Rules, PDF p.72 (long) and p.72 (short)",
+  "long": [
+   "E|Enter long/buy tomorrow when the price goes past (UP) the 40 day SMA.",
+   "X|Exit long/sell tomorrow when the price goes past (BELOW) the 20 day SMA"
+  ],
+  "short": [
+   "E|Enter short/sell tomorrow when the price goes past (BELOW) the 40 day SMA.",
+   "X|Exit short or buy to close when the price moves up past (ABOVE) the 20 day SMA."
+  ]
+ }
+}

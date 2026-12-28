@@ -1,0 +1,21 @@
+{
+ "tcsyn_synergy": {
+  "source": "Synergy System (traderstech.net), \"1999 Open Code.txt\" from _From other source/Open Code.rar (extracted and read in full; code only, no PDF page); the code prints the BUY and the SELL block separately",
+  "long": [
+   "F|\"SYSTEM: Synergy\" \"INPUT:STRENGTH(4);\" \"R=STRENGTH;\"",
+   "F|\"IF H[R]>HIGHEST(TrueHigh,R) THEN BEGIN\" \"E=1;\" \"WHILE H[R]=H[R+E] BEGIN\" \"E=E+1;\" \"IF H[R]>HIGHEST(TrueHigh,R)[R+E] THEN BEGIN\" \"HP[0]=H[R];\" \"HPBAR[0]=R;\"",
+   "F|\"POINT2=HP[0];\" \"POINT2BAR=HPBAR[0];\" \"POINT1=0;\" \"IF HP[Y]>HP[0] THEN BEGIN\" \"POINT1=HP[Y];\" \"POINT1BAR=HPBAR[Y];\"",
+   "F|\"IF POINT1>0 AND POINT1BAR>POINT2BAR THEN BEGIN\" \"SLOPE=(POINT2-POINT1)/(POINT1BAR-POINT2BAR);\" \"LINE=POINT1;\" \"LINE=LINE+SLOPE;\" \"QBUY=2*C-TrueLow<LINE;\"",
+   "E|\"IF QBUY AND MARKETPOSITION<1 AND (C<LINE OR H<LINE-SLOPE)\" \"THEN BUY(\\\" LINE 1 Buy\\\") LINE STOP;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"SYSTEM: Synergy\" \"INPUT:STRENGTH(4);\" \"R=STRENGTH;\"",
+   "F|\"IF L[R]<LOWEST(TrueLow,R) THEN BEGIN\" \"E=1;\" \"WHILE L[R]=L[R+E] BEGIN\" \"E=E+1;\" \"IF L[R]<LOWEST(TrueLow,R)[R+E] THEN BEGIN\" \"LP[0]=L[R];\" \"LPBAR[0]=R;\"",
+   "F|\"LPOINT2=LP[0];\" \"LPOINT2BAR=LPBAR[0];\" \"LPOINT1=0;\" \"IF LP[Y]<LP[0] THEN BEGIN\" \"LPOINT1=LP[Y];\" \"LPOINT1BAR=LPBAR[Y];\"",
+   "F|\"IF LPOINT1>0 AND LPOINT1BAR>LPOINT2BAR THEN BEGIN\" \"USLOPE=(LPOINT2-LPOINT1)/(LPOINT1BAR-LPOINT2BAR);\" \"ULINE=LPOINT1;\" \"ULINE=ULINE+USLOPE;\" \"QSELL=2*C-TrueHigh>ULINE;\"",
+   "E|\"IF QSELL AND MARKETPOSITION>-1 AND (C>ULINE OR L>ULINE-SLOPE)\" \"THEN SELL(\\\" LINE 1 Sell\\\") ULINE STOP;\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

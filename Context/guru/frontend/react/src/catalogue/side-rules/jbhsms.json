@@ -1,0 +1,51 @@
+{
+ "jbhsms_gap_ibm": {
+  "source": "Jake Bernstein, Hot Stock Market Strategies, ch.6 Gap Your Way to Profits, Table 6.1 caption, PDF p.113 (printed p.91); gap method review, PDF p.116-118 (printed p.94-96) (long and short)",
+  "long": [
+   "F|\"Gap open 20 cents above previous daily high or gap open 10 cents below previous daily low; penetration of 35 cents back into high of previous day and penetration of 50 cents into previous daily low.\"",
+   "E|\"The gap method enters a LONG position if a stock has opened below the low of the previous day by more than a given amount and then enters back into the range of the previous day by penetrating back up through the low of the previous day by a given amount.\"",
+   "X|\"Exit on first profitable opening with 3.9 percent stop loss below entry price.\"",
+   "X|\"The trade exists using a stop loss that is a percentage of the entry price or it takes profit on the first profitable opening.\""
+  ],
+  "short": [
+   "F|\"Gap open 20 cents above previous daily high or gap open 10 cents below previous daily low; penetration of 35 cents back into high of previous day and penetration of 50 cents into previous daily low.\"",
+   "E|\"The gap method enters a SHORT position if a stock has opened above the high of the previous day by more than a given amount and then enters back into the range of the previous day by penetrating back down through the high of the previous day by a given amount.\"",
+   "X|\"Exit on first profitable opening with 3.9 percent stop loss below entry price.\"",
+   "X|\"The trade exists using a stop loss that is a percentage of the entry price or it takes profit on the first profitable opening.\""
+  ]
+ },
+ "jbhsms_gap_ibm2": {
+  "source": "Jake Bernstein, Hot Stock Market Strategies, ch.6 Gap Your Way to Profits, Table 6.2 values, PDF p.115-116 (printed p.93-94); gap method review, PDF p.116-118 (printed p.94-96) (long and short)",
+  "long": [
+   "F|\"Size of opening gap down: 90 cents\"",
+   "F|\"Penetration up into previous daily low: 80 cents\"",
+   "F|\"Stop loss: 4.75 percent\"",
+   "E|\"The gap method enters a LONG position if a stock has opened below the low of the previous day by more than a given amount and then enters back into the range of the previous day by penetrating back up through the low of the previous day by a given amount.\"",
+   "X|\"The trade exists using a stop loss that is a percentage of the entry price or it takes profit on the first profitable opening.\""
+  ],
+  "short": [
+   "F|\"Size of opening gap up: 30 cents\"",
+   "F|\"Penetration down into previous daily high: 35 cents\"",
+   "F|\"Stop loss: 4.75 percent\"",
+   "E|\"The gap method enters a SHORT position if a stock has opened above the high of the previous day by more than a given amount and then enters back into the range of the previous day by penetrating back down through the high of the previous day by a given amount.\"",
+   "X|\"The trade exists using a stop loss that is a percentage of the entry price or it takes profit on the first profitable opening.\""
+  ]
+ },
+ "jbhsms_gap_ebay": {
+  "source": "Jake Bernstein, Hot Stock Market Strategies, ch.6 Gap Your Way to Profits, Table 6.3 values, PDF p.116 (printed p.94); gap method review, PDF p.116-118 (printed p.94-96) (long and short)",
+  "long": [
+   "F|\"Size of opening gap down: 48 cents\"",
+   "F|\"Penetration up into previous daily low: 98 cents\"",
+   "F|\"Stop loss: 3.55 percent\"",
+   "E|\"The gap method enters a LONG position if a stock has opened below the low of the previous day by more than a given amount and then enters back into the range of the previous day by penetrating back up through the low of the previous day by a given amount.\"",
+   "X|\"The trade exists using a stop loss that is a percentage of the entry price or it takes profit on the first profitable opening.\""
+  ],
+  "short": [
+   "F|\"Size of opening gap up: 48 cents\"",
+   "F|\"Penetration down into previous daily high: 4 cents\"",
+   "F|\"Stop loss: 3.55 percent\"",
+   "E|\"The gap method enters a SHORT position if a stock has opened above the high of the previous day by more than a given amount and then enters back into the range of the previous day by penetrating back down through the high of the previous day by a given amount.\"",
+   "X|\"The trade exists using a stop loss that is a percentage of the entry price or it takes profit on the first profitable opening.\""
+  ]
+ }
+}

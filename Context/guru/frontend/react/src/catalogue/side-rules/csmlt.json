@@ -1,0 +1,58 @@
+{
+ "csmlt_rrr": {
+  "source": "How to Make a Living Trading Foreign Exchange, Ch.6 Pattern Recognition, Riding the Rejection Rule, PDF p.123 and p.125 (long and short)",
+  "long": [
+   "F|\"I prefer to use RRR on the 55-day breakout used in our channel breakout technique.\"",
+   "E|\"Our entry rule is to sell (or buy) whenever we are stopped out of our entry trades using the channel breakout technique.\"",
+   "E|\"The rejection rule kicks in when the price closes above the breakout level. We get long on the close with a protective stop at the low of the bar.\"",
+   "X|\"Our protective stop is the other end of our entry bar. We exit the trade at the close of trading.\""
+  ],
+  "short": [
+   "F|\"I prefer to use RRR on the 55-day breakout used in our channel breakout technique.\"",
+   "E|\"Our entry rule is to sell (or buy) whenever we are stopped out of our entry trades using the channel breakout technique.\"",
+   "E|\"So, in this first trade, we enter on the close of trading on the bar with the arrow.\"",
+   "X|\"Our protective stop is the high of the bar.\"",
+   "X|\"We exit the trade at the close of trading.\""
+  ]
+ },
+ "csmlt_stoch50": {
+  "source": "How to Make a Living Trading Foreign Exchange, Ch.5 Stochastics, Go With the Trend, PDF p.90-91 and p.103 (long and short)",
+  "long": [
+   "F|\"K = (C - L)/(H - L) * 100\"",
+   "F|\"%K is a three-day MA of K\"",
+   "F|\"Unless otherwise stated, I will use 14 days as the length of the stochastics.\"",
+   "E|\"The basic rule is to buy when the %K stochastic crosses above the 50 line ...\"",
+   "X|\"... and sell when it crosses below the 50 line. You are always in the market.\""
+  ],
+  "short": [
+   "F|\"K = (C - L)/(H - L) * 100\"",
+   "F|\"%K is a three-day MA of K\"",
+   "F|\"Unless otherwise stated, I will use 14 days as the length of the stochastics.\"",
+   "E|\"... and sell when it crosses below the 50 line.\"",
+   "X|\"The basic rule is to buy when the %K stochastic crosses above the 50 line ... You are always in the market.\""
+  ]
+ },
+ "csmlt_trend3": {
+  "source": "How to Make a Living Trading Foreign Exchange, Ch.2 Trend Analysis, PDF p.38-40 and p.43-47 (long and short)",
+  "long": [
+   "F|\"To be defined as a swing high there must be one bar to the right that has a lower high than the day we are looking at and at least one bar to the left of it with a high lower than the high on the day we are looking at. That simple test defines a swing high (reverse everything for a swing low).\"",
+   "F|\"My experience is that three-bar highs and lows are significant and that two- and one-bar highs and lows are not.\"",
+   "F|\"Remember that a bull market is defined as a market that is making higher highs and higher lows. A bear market is a market that is making lower highs and lower lows. A neutral market is defined as any other condition.\"",
+   "E|\"Go long the moment the market moves into a pattern of higher highs and higher lows. Note that all four points don't have to exist to get long but three of them do have to exist and the fourth must be in the process of being formed.\"",
+   "X|\"The protective stop on long positions is always the most recent significant swing low.\"",
+   "X|\"I get to move the stop up whenever I am long and we make a new higher low.\"",
+   "X|\"We must always be long in bull markets, be short in bear markets, and stand aside in all other markets.\""
+  ],
+  "short": [
+   "F|\"To be defined as a swing high there must be one bar to the right that has a lower high than the day we are looking at and at least one bar to the left of it with a high lower than the high on the day we are looking at. That simple test defines a swing high (reverse everything for a swing low).\"",
+   "F|\"My experience is that three-bar highs and lows are significant and that two- and one-bar highs and lows are not.\"",
+   "F|\"Remember that a bull market is defined as a market that is making higher highs and higher lows. A bear market is a market that is making lower highs and lower lows. A neutral market is defined as any other condition.\"",
+   "E|\"Our rule is to go short when the market breaks that horizontal line at the low of the first swing low.\"",
+   "E|\"We go short the moment the market drops below the low of the first swing low.\"",
+   "X|\"The stop on short positions is the most recent three-bar high.\"",
+   "X|\"I get to move the stop down whenever I am short and we make a new lower high.\"",
+   "X|\"That is one of the definitions of a neutral market and our rule is that we must be on the sidelines whenever there is a neutral market. We exit the position on the open the next day for a modest profit.\"",
+   "X|\"We must always be long in bull markets, be short in bear markets, and stand aside in all other markets.\""
+  ]
+ }
+}

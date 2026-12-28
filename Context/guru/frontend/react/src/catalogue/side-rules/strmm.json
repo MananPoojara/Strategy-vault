@@ -1,0 +1,87 @@
+{
+ "strmm_expert": {
+  "source": "Stridsman, Trading Systems and Money Management, Ch 15 Expert Exits, PDF p.198 (printed 174), p.206-207 (printed 182-183) (long and short)",
+  "long": [
+   "E|\"Go long on a break above yesterday's high.\"",
+   "E|\"If AllowLong = True and High < High[2] and Close < Open and Open Next Bar < High Then Buy (\\\"L-June 02\\\") NumCont Contracts Next Bar at High Stop;\"",
+   "F|\"LongStop = 1 - LossExit;\"",
+   "F|\"LongTarget = 1 + ProfitExit;\"",
+   "X|\"Exit with a loss if the market moves against you more than 1 percent. Take profits if the market moves in your favor by more than 4.5 percent. Liquidate any remaining trades after eight days.\"",
+   "X|\"ExitLong (\\\"L-Stop\\\") Next Bar at EntryPrice * LongStop Stop;\"",
+   "X|\"ExitLong (\\\"L-Trgt\\\") Next Bar at EntryPrice * LongTarget Limit;\"",
+   "X|\"If TrailingStop = True Then Begin Top = MaxList(Top, High); ExitLong (\\\"L-Trail\\\") Next Bar at Top * LongStop Stop;\"",
+   "X|\"If BarsSinceEntry = BarsInTrade + 1 Then Begin ExitLong (\\\"L-Time\\\") Next Bar at Market;\""
+  ],
+  "short": [
+   "E|\"If AllowShort = True and Low > Low[2] and Close > Open and Open Next Bar > Low Then Sell (\\\"S-June 02\\\") NumCont Contracts Next Bar at Low Stop;\"",
+   "F|\"ShortStop = 1 + LossExit;\"",
+   "F|\"ShortTarget = 1 - ProfitExit;\"",
+   "X|\"Exit with a loss if the market moves against you more than 1 percent. Take profits if the market moves in your favor by more than 4.5 percent. Liquidate any remaining trades after eight days.\"",
+   "X|\"ExitShort (\\\"S-Stop\\\") Next Bar at EntryPrice * ShortStop Stop;\"",
+   "X|\"ExitShort (\\\"S-Trgt\\\") Next Bar at EntryPrice * ShortTarget Limit;\"",
+   "X|\"Bottom = MinList(Bottom, Low); ExitShort (\\\"S-Trail\\\") Next Bar at Bottom * ShortStop Stop;\"",
+   "X|\"ExitShort (\\\"S-Time\\\") Next Bar at Market;\""
+  ]
+ },
+ "strmm_harris": {
+  "source": "Stridsman, Trading Systems and Money Management, Ch 14 Harris 3L-R, PDF p.195 (printed 171) and p.191 (printed 167) (long and short)",
+  "long": [
+   "F|\"PercentTarget(3)\" and \"PercentLoss(1)\": \"ProfitTarget = PercentTarget * 0.01;\" \"StopLoss = PercentLoss * 0.01;\"",
+   "E|\"If AllowLong = True and Low < Low[2] and Low[1] < Low[2] Then Buy (\\\"L-Nov 01\\\") NumCont Contracts Next Bar on High[2] Stop;\"",
+   "X|\"LongProfit = EntryPrice * (1 + ProfitTarget);\" \"LongStop = EntryPrice * (1 - StopLoss);\"",
+   "X|\"ExitLong (\\\"L-Stop\\\") Next Bar at LongStop Stop;\" \"ExitLong (\\\"L-Trgt\\\") Next Bar at LongProfit Limit;\""
+  ],
+  "short": [
+   "F|\"PercentTarget(3)\" and \"PercentLoss(1)\": \"ProfitTarget = PercentTarget * 0.01;\" \"StopLoss = PercentLoss * 0.01;\"",
+   "E|\"If AllowShort = True and High > High[2] and High[1] > High[2] Then Sell (\\\"S-Nov 01\\\") NumCont Contracts Next Bar on Low[2] Stop;\"",
+   "X|\"ShortProfit = EntryPrice * (1 - ProfitTarget);\" \"ShortStop = EntryPrice * (1 + StopLoss);\"",
+   "X|\"ExitShort (\\\"S-Stop\\\") Next Bar at ShortStop Stop;\" \"ExitShort (\\\"S-Trgt\\\") Next Bar at ShortProfit Limit;\""
+  ]
+ },
+ "strmm_rotation": {
+  "source": "Stridsman, Trading Systems and Money Management, Ch 12 Rotation, PDF p.170-176 (printed 146-152) (long and short)",
+  "long": [
+   "F|\"RelStrength.12 = Close / Close Data2;\"",
+   "F|\"LongAvgRelStren.12 = Average(RelStrength.12, LongRelStrenLookb);\" \"LongAvgSlope.12 = LongAvgRelStren.12 / LongAvgRelStren.12[SlopeLookback];\"",
+   "F|\"LongTotStrength.1 = LongAvgSlope.12 * LongAvgSlope.13 * LongAvgSlope.14 * LongAvgSlope.15;\"",
+   "F|\"MinLongStrength = NthMaxList(NoLongMarkets, LongTotStrength.1, LongTotStrength.2, LongTotStrength.3, LongTotStrength.4, LongTotStrength.5);\"",
+   "F|Book values: \"LongRelStrenLookb(80)\", \"SlopeLookback(10)\", \"NoLongMarkets(4)\"",
+   "F|\"LongTermTrueRange = AvgTrueRange(LongTermTRLookback);\" \"ShortTermTrueRange = AvgTrueRange(ShortTermTRLookback);\"",
+   "E|\"If AllowLong = True and LongTotStrength.1 >= MinLongStrength and LongTermTrueRange > ShortTermTrueRange Then Buy (\\\"L-May 01\\\") NumCont Contracts Next Bar at Market;\"",
+   "X|\"ExitLong (\\\"L-Stop\\\") Next Bar at EntryPrice - (ShortTermTrueRange * LongStopMulti) Stop;\"",
+   "X|\"ExitLong (\\\"L-Trgt\\\") Next Bar at EntryPrice + (ShortTermTrueRange * LongTargetMulti) Limit;\"",
+   "X|Book values: \"LongStopMulti(2)\", \"LongTargetMulti(6)\", \"ShortTermTRLookback(5)\""
+  ],
+  "short": [
+   "F|\"RelStrength.12 = Close / Close Data2;\"",
+   "F|\"ShortAvgRelStren.12 = Average(RelStrength.12, ShortRelStrenLookb);\" \"ShortAvgSlope.12 = ShortAvgRelStren.12 / ShortAvgRelStren.12[SlopeLookback];\"",
+   "F|\"ShortTotStrength.1 = ShortAvgSlope.12 * ShortAvgSlope.13 * ShortAvgSlope.14 * ShortAvgSlope.15;\"",
+   "F|\"MaxShortStrength = NthMinList(NoShortMarkets, ShortTotStrength.1, ShortTotStrength.2, ShortTotStrength.3, ShortTotStrength.4, ShortTotStrength.5);\"",
+   "F|Book values: \"ShortRelStrenLookb(60)\", \"SlopeLookback(10)\", \"NoShortMarkets(2)\"",
+   "F|\"LongTermTrueRange = AvgTrueRange(LongTermTRLookback);\" \"ShortTermTrueRange = AvgTrueRange(ShortTermTRLookback);\"",
+   "E|\"If AllowShort = True and ShortTotStrength.1 <= MaxShortStrength and LongTermTrueRange < ShortTermTrueRange Then Sell (\\\"S-May 01\\\") NumCont Contracts Next Bar at Market;\"",
+   "X|\"ExitShort (\\\"S-Stop\\\") Next Bar at EntryPrice + (ShortTermTrueRange * ShortStopMulti) Stop;\"",
+   "X|\"ExitShort (\\\"S-Trgt\\\") Next Bar at EntryPrice - (ShortTermTrueRange * ShortTargetMulti) Limit;\"",
+   "X|Book values: \"ShortStopMulti(1)\", \"ShortTargetMulti(3)\", \"ShortTermTRLookback(5)\""
+  ]
+ },
+ "strmm_vwa": {
+  "source": "Stridsman, Trading Systems and Money Management, Ch 13 Volume-weighted Average, PDF p.183-185 (printed 159-161) (long and short)",
+  "long": [
+   "F|Book values: \"AverageUpLength(21)\", \"TriggerLength(2)\"",
+   "F|\"AverageUpVolume = Average(Volume, AverageUpLength);\" \"HighAvgUpVolume = Highest(AverageUpVolume, AverageUpLength);\" \"LowAvgUpVolume = Lowest(AverageUpVolume, AverageUpLength);\"",
+   "F|\"RelAvgUpVolume = (AverageUpVolume - LowAvgUpVolume) / (HighAvgUpVolume - LowAvgUpVolume);\" \"InvRelAvgUpVolume = 1 - RelAvgUpVolume;\"",
+   "F|\"VolWeightedUpAvg = RelAvgUpVolume * AvgPrice + InvRelAvgUpVolume * VolWeightedUpAvg;\"",
+   "E|\"If MarketPosition = 0 and Close < VolWeightedUpAvg and VolWeightedUpAvg < VolWeightedUpAvg[1] Then Buy (\\\"L-July01\\\") Next Bar NumCont Contracts at Highest(High, TriggerLength) Stop;\"",
+   "X|\"If MarketPosition = 1 and Close < VolWeightedUpAvg Then ExitLong on Close;\""
+  ],
+  "short": [
+   "F|Book values: \"AverageDownLength(10)\", \"TriggerLength(2)\"",
+   "F|\"AverageDownVolume = Average(Volume, AverageDownLength);\" \"HighAvgDownVolume = Highest(AverageDownVolume, AverageDownLength);\" \"LowAvgDownVolume = Lowest(AverageDownVolume, AverageDownLength);\"",
+   "F|\"RelAvgDownVolume = (AverageDownVolume - LowAvgDownVolume) / (HighAvgDownVolume - LowAvgDownVolume);\" \"InvRelAvgDownVolume = 1 - RelAvgDownVolume;\"",
+   "F|\"VolWeightedDownAvg = RelAvgDownVolume * AvgPrice + InvRelAvgDownVolume * VolWeightedDownAvg;\"",
+   "E|\"If MarketPosition = 0 and Close > VolWeightedDownAvg and VolWeightedDownAvg > VolWeightedDownAvg[1] Then Sell (\\\"S-July01\\\") Next Bar NumCont Contracts at Lowest(Low, TriggerLength) Stop;\"",
+   "X|\"If MarketPosition = -1 and Close > VolWeightedDownAvg Then ExitShort on Close;\""
+  ]
+ }
+}

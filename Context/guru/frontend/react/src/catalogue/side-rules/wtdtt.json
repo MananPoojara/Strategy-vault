@@ -1,0 +1,433 @@
+{
+ "wtdtt_m_cstar1": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.5 Short Term Monthly Patterns, PDF p.26 (long) and p.26 (short)",
+  "long": [
+   "E|\"The close of month 0 must fall within the 14% central envelope.\"",
+   "E|\"This was accomplished by subtracting 43% of the month's range from the high of the month and by adding 43% of the month's range to the low of the month. This produced a central range of 14%.\"",
+   "E|\"When the first condition has been met, a buy-stop order is placed at the high of month 0 ...\"",
+   "X|\"If one of our stops is hit, the position is exited at the end of the month.\""
+  ],
+  "short": [
+   "E|\"The close of month 0 must fall within the 14% central envelope.\"",
+   "E|\"This was accomplished by subtracting 43% of the month's range from the high of the month and by adding 43% of the month's range to the low of the month. This produced a central range of 14%.\"",
+   "E|\"When the first condition has been met, ... a sell-stop order is placed at the low of month 0.\"",
+   "X|\"If one of our stops is hit, the position is exited at the end of the month.\""
+  ]
+ },
+ "wtdtt_m_cstar2": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.5 Short Term Monthly Patterns, PDF p.28 (long) and p.28 (short)",
+  "long": [
+   "E|\"The range of month 0 must be the greatest range of the last three months.\"",
+   "E|\"The close of month 0 must fall within the 44% central envelope.\"",
+   "E|\"The range envelope for variation #2 is determined by subtracting 28% of the month 0 range from the high of month 0 and by adding 28% of the month 0 range to the low of month 0.\"",
+   "E|\"the first two conditions have been met, a buy-stop order is placed at the high of month 0 ...\"",
+   "X|\"If one of our stops is hit, the position is exited at the end of the month.\""
+  ],
+  "short": [
+   "E|\"The range of month 0 must be the greatest range of the last three months.\"",
+   "E|\"The close of month 0 must fall within the 44% central envelope.\"",
+   "E|\"The range envelope for variation #2 is determined by subtracting 28% of the month 0 range from the high of month 0 and by adding 28% of the month 0 range to the low of month 0.\"",
+   "E|\"the first two conditions have been met, ... a sell-stop order is placed at the low of month 0.\"",
+   "X|\"If one of our stops is hit, the position is exited at the end of the month.\""
+  ]
+ },
+ "wtdtt_m_equi_quads": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.5 Short Term Monthly Patterns, PDF p.22 (long) and p.22 (short)",
+  "long": [
+   "E|\"Month 0 must have a range that is inside the range of month 1.\"",
+   "E|\"The high of month 0 must be less than or equal to the month 1 high minus 1% of the month 1 range.\"",
+   "E|\"The Low of month 0 must be greater than or equal to the month 1 low plus 1% of the month 1 range.\"",
+   "E|\"When the first three conditions have been met, a buy-stop order is placed at the high of month 0 ...\"",
+   "X|\"If one of our stops is hit, the position is exited at the end of the month\""
+  ],
+  "short": [
+   "E|\"Month 0 must have a range that is inside the range of month 1.\"",
+   "E|\"The high of month 0 must be less than or equal to the month 1 high minus 1% of the month 1 range.\"",
+   "E|\"The Low of month 0 must be greater than or equal to the month 1 low plus 1% of the month 1 range.\"",
+   "E|\"When the first three conditions have been met, ... a sell-stop order is placed at the low of month 0.\"",
+   "X|\"If one of our stops is hit, the position is exited at the end of the month\""
+  ]
+ },
+ "wtdtt_m_exp_series": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.5 Short Term Monthly Patterns, PDF p.30 (long) and p.30 (short)",
+  "long": [
+   "E|\"Month 0 must be an outside bar.\"",
+   "E|\"The range of month 0 must have a range that is greater than the previous three trading periods.\"",
+   "E|\"When the first two conditions have been met, a buy-stop order is placed at the high of month 0 ...\"",
+   "X|\"If one of our stops is hit, the position is exited at the end of the month.\""
+  ],
+  "short": [
+   "E|\"Month 0 must be an outside bar.\"",
+   "E|\"The range of month 0 must have a range that is greater than the previous three trading periods.\"",
+   "E|\"When the first two conditions have been met, ... a sell-stop order is placed at the low of month 0.\"",
+   "X|\"If one of our stops is hit, the position is exited at the end of the month.\""
+  ]
+ },
+ "wtdtt_m_tr_contraction": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.5 Short Term Monthly Patterns, PDF p.20 (long) and p.20 (short)",
+  "long": [
+   "E|\"The true range of month 1 must be greater than the true range of month 2.\"",
+   "E|\"The true range of month 2 must be greater than the true range of month 3.\"",
+   "E|\"Month 0 must have a range that is inside the range of month 1.\"",
+   "E|\"When the first three conditions have been met, ... a buy-stop order is placed at the high of month 0.\"",
+   "X|\"If our stop is hit, then the position is exited at the end of the month.\""
+  ],
+  "short": [
+   "E|\"The true range of month 1 must be greater than the true range of month 2.\"",
+   "E|\"The true range of month 2 must be greater than the true range of month 3.\"",
+   "E|\"Month 0 must have a range that is inside the range of month 1.\"",
+   "E|\"When the first three conditions have been met, a sell-stop order is placed at the low of month 0, ...\"",
+   "X|\"If our stop is hit, then the position is exited at the end of the month.\""
+  ]
+ },
+ "wtdtt_m_exp_extremes": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.5 Short Term Monthly Patterns, PDF p.30 (long) and p.30 (short)",
+  "long": [
+   "E|\"Month 0 must be an outside bar.\"",
+   "E|\"The closing price of month 0 must be within the top 25% of the month 0 range.\"",
+   "E|\"When the first two conditions are met, a buy-stop order is placed at the high of month 0.\"",
+   "X|\"If our stop is hit, then the position is exited at the end of the month.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"If our stop is hit, then the position is exited at the end of the month.\""
+  ]
+ },
+ "wtdtt_m_gap_spike": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.5 Short Term Monthly Patterns, PDF p.6 (long) and p.6 (short)",
+  "long": [
+   "E|\"Month 0 must open higher than the high of month 1.\"",
+   "E|\"Month 0 must then close in the top 25% of the month 0 range.\"",
+   "E|\"When the first two conditions are met, a buy-stop order is placed at the high of month 0.\"",
+   "X|\"If our stop is hit, the position is exited at the end of the month.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"If our stop is hit, the position is exited at the end of the month.\""
+  ]
+ },
+ "wtdtt_m_tigers_claw": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.5 Short Term Monthly Patterns, PDF p.34 (long) and p.34 (short)",
+  "long": [
+   "E|\"The high of month 2 must be greater than the high of month 1.\"",
+   "E|\"The high of month 0 must be greater than the high of month 2.\"",
+   "E|\"The low of month 1 must be less than or equal to the low of the last five months.\"",
+   "E|\"If the first three conditions have been met, a buy-stop order is placed at the high of month 0.\"",
+   "X|\"If our stop is hit, the position is exited at the end of the month.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"If our stop is hit, the position is exited at the end of the month.\""
+  ]
+ },
+ "wtdtt_m_voi_gap": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.5 Short Term Monthly Patterns, PDF p.18 (long) and p.18 (short)",
+  "long": [
+   "E|\"The same Strategy can be used in stock issues using volume only.\"",
+   "E|\"The month 0 volume ... must be greater than the volume ... of month 1.\"",
+   "E|\"If next month opens higher than the high of month 0, we will buy at the market.\"",
+   "X|\"The position is exited at the end of the month.\""
+  ],
+  "short": [
+   "E|\"The same Strategy can be used in stock issues using volume only.\"",
+   "E|\"The month 0 volume ... must be greater than the volume ... of month 1.\"",
+   "E|\"Sell set-ups for this pattern would use the first two rules, but look for a gap opening below the low of month 0.\"",
+   "X|\"The position is exited at the end of the month.\""
+  ]
+ },
+ "wtdtt_w_gap_rev": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.6 Short Term Weekly Patterns, PDF p.74 (long) and p.74 (short)",
+  "long": [
+   "E|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long rule in full.",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ],
+  "short": [
+   "E|\"The close of week 0 must be within the top 25% of the week 0 range and the open of week 0 must be within the bottom 25% of the week 0 range.\"",
+   "E|\"In the following week, if the market opens higher than the high of week 0 then a sell-stop is placed at the high of week 0.\"",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ]
+ },
+ "wtdtt_w_exp_rev": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.6 Short Term Weekly Patterns, PDF p.76 (long) and p.76 (short)",
+  "long": [
+   "E|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long rule in full.",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ],
+  "short": [
+   "E|\"The range of week 0 must be the largest range of the last three trading periods.\"",
+   "E|\"The open of the next week must be higher than the high of week 0.\"",
+   "E|\"If the first two conditions are met, a sell-stop order is placed at the high of week 0.\"",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ]
+ },
+ "wtdtt_w_manip_exp_rev": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.6 Short Term Weekly Patterns, PDF p.78 (long) and p.78 (short)",
+  "long": [
+   "E|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long rule in full.",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ],
+  "short": [
+   "E|\"The range of week 1 must be greater than the range of week 2\"",
+   "E|\"The open of week 0 must be within +/- 28% of the central point of the week 0 range and the close of week 0 must be within the bottom 25% of the week 0 range.\"",
+   "E|\"If the first two conditions have been met, a sell-stop order is placed at the low of week 0.\"",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ]
+ },
+ "wtdtt_w_manip_gap": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.6 Short Term Weekly Patterns, PDF p.78 (long) and p.78 (short)",
+  "long": [
+   "E|\"The open of week 0 must be within +/- 28% of the central point of the week 0 range and the close of week 0 must be within the top 25% of the week 0 range.\"",
+   "E|\"If the open of the next week is higher than the high of week 0 then we will go long the market\"",
+   "X|\"The position is exited at the end of the week.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"The position is exited at the end of the week.\""
+  ]
+ },
+ "wtdtt_w_manip_expansion": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.6 Short Term Weekly Patterns, PDF p.80 (long) and p.80 (short)",
+  "long": [
+   "E|\"The open of week 0 must be within +/- 28% of the central point of the week 0 range and the close of week 0 must be within the top 25% of the week 0 range.\"",
+   "E|\"The range of week 0 must be greater than the range of week 1.\"",
+   "E|\"When the first two conditions have been met, a buy order is placed at the high of week 0.\"",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ]
+ },
+ "wtdtt_w_voi_gap": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.6 Short Term Weekly Patterns, PDF p.80 (long) and p.80 (short)",
+  "long": [
+   "E|\"For stocks, volume alone can be used for this pattern.\"",
+   "E|\"The open of week 0 must be greater than the high of week 1 and the volume ... of week 0 must be greater than the volume ... of week 1.\"",
+   "E|\"When the first condition is true, a buy-stop order is placed at the high of week 0.\"",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ]
+ },
+ "wtdtt_w_exp_oc_gap": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.6 Short Term Weekly Patterns, PDF p.82 (long) and p.82 (short)",
+  "long": [
+   "E|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long rule in full.",
+   "X|\"If our stop is hit, then the position is exited at the end of the week.\""
+  ],
+  "short": [
+   "E|\"The open of week 1 must be within the top 25% of the week 1 range and the close of week 1 must be within the bottom 25% of the week 1 range, and the open of week 0 must be less than the low of week 1.\"",
+   "E|\"If the first condition is met, a sell-stop order is placed at the low of week 0.\"",
+   "X|\"If our stop is hit, then the position is exited at the end of the week.\""
+  ]
+ },
+ "wtdtt_w_ext_rev_nogap": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.6 Short Term Weekly Patterns, PDF p.82 (long) and p.82 (short)",
+  "long": [
+   "E|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long rule in full.",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ],
+  "short": [
+   "E|\"The close and open of week 0 must be in the bottom 25% of the week 0 range and the week 0 range must be greater than the range of week 1.\"",
+   "E|\"The open of the next week must be higher than the low of week 0.\"",
+   "E|\"If the first two conditions are met, a sell-stop order is placed at the low of week 0.\"",
+   "X|\"If our stop is hit, the position is exited at the end of the week.\""
+  ]
+ },
+ "wtdtt_moc_ext_rev": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.7 Market on Close Patterns, PDF p.106 (long) and p.106 (short)",
+  "long": [
+   "E|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long rule in full.",
+   "X|\"The position is exited at the open of the following bar.\""
+  ],
+  "short": [
+   "E|\"The open of bar 0 must be within the bottom 25% of the bar 0 range and the close of bar 0 must be within the bottom 25% of the bar 0 range.\"",
+   "E|\"When the first condition is met then the market is sold at the close of bar 0.\"",
+   "X|\"The position is exited at the open of the following bar.\""
+  ]
+ },
+ "wtdtt_moc_engulf": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.7 Market on Close Patterns, PDF p.106 (long) and p.106 (short)",
+  "long": [
+   "E|\"The high of bar 0 must be greater than the high of bar 1 and the low of bar 0 must be less than the low of bar 1.\"",
+   "E|\"The close of bar 0 must be in the top 10% of the bar 0 range.\"",
+   "E|\"When the first two conditions have been met then the market is bought at the close of bar 0.\"",
+   "X|\"The position is exited at the open of the following bar.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"The position is exited at the open of the following bar.\""
+  ]
+ },
+ "wtdtt_moc_ext_rev_exp": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.7 Market on Close Patterns, PDF p.107 (long) and p.107 (short)",
+  "long": [
+   "E|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long rule in full.",
+   "X|\"The position is exited at the open of the following bar.\""
+  ],
+  "short": [
+   "E|\"The range of bar 0 must be the largest range of the last two trading periods.\"",
+   "E|\"The open of bar 0 must be within the bottom 25% of the bar 0 range and the close of bar 0 must be within the bottom 25% of the bar 0 range.\"",
+   "E|\"When the first condition is met then the market is sold at the close of bar 0.\"",
+   "X|\"The position is exited at the open of the following bar.\""
+  ]
+ },
+ "wtdtt_moc_range_exp": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.7 Market on Close Patterns, PDF p.108 (long) and p.108 (short)",
+  "long": [
+   "E|\"The range of bar 0 must be the largest range of “n” trading periods.\"",
+   "E|\"The close of bar 0 must be within the top 10% of the bar 0 range.\"",
+   "E|\"When the first two conditions have been met then the market is bought at the close of bar 0.\"",
+   "X|\"The position is exited at the open of the following bar.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"The position is exited at the open of the following bar.\""
+  ]
+ },
+ "wtdtt_moc_contraction": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.7 Market on Close Patterns, PDF p.108 (long) and p.108 (short)",
+  "long": [
+   "E|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long rule in full.",
+   "X|\"The position is exited at the open of the following bar.\""
+  ],
+  "short": [
+   "E|\"The range of bar 0 must be the smallest range of “n” trading periods.\"",
+   "E|\"The close of bar 0 must be within the bottom 10% of the bar 0 range.\"",
+   "E|\"When the first two conditions are met the market is sold at the close of bar 0.\"",
+   "X|\"The position is exited at the open of the following bar.\""
+  ]
+ },
+ "wtdtt_moc_bunny": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.7 Market on Close Patterns, PDF p.109 (long) and p.109 (short)",
+  "long": [
+   "E|\"The close of bar 0 must be greater than the open of bar 0, and the close of bar 1 must be less than the open of bar 1.\"",
+   "E|\"The high of bar 0 must be less than the high of bar 1, and the close of bar 0 must be within the top 25% of the bar 1 range.\"",
+   "E|\"When the first two conditions are met, the market is bought at the close of bar 0.\"",
+   "X|\"The position is exited at the open of the following bar.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"The position is exited at the open of the following bar.\""
+  ]
+ },
+ "wtdtt_moc_manip": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.7 Market on Close Patterns, PDF p.110 (long) and p.110 (short)",
+  "long": [
+   "E|\"The open of bar 0 must be within +/- 22 % of the central point of the bar 0 range, and the close of bar 0 must be within the top 10% of the bar 0 range.\"",
+   "E|\"When the first condition has been met then the market is bought at the close of bar 0.\"",
+   "X|\"The position is exited at the open of the following bar.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"The position is exited at the open of the following bar.\""
+  ]
+ },
+ "wtdtt_moc_manip_hl": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.7 Market on Close Patterns, PDF p.110 (long) and p.110 (short)",
+  "long": [
+   "E|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long rule in full.",
+   "X|\"The position is exited at the open of the following bar.\""
+  ],
+  "short": [
+   "E|\"The open of bar 0 must be within +/- 22 % of the central point of the bar 0 range, and the close of bar 0 must be within the bottom 10% of the bar 0 range.\"",
+   "E|\"The high of bar 0 must be the highest high of the last three trading periods.\"",
+   "E|\"When the first two conditions are met, the market is sold at the close of bar 0.\"",
+   "X|\"The position is exited at the open of the following bar.\""
+  ]
+ },
+ "wtdtt_mist1": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.8 Tigers in the M.I.S.T., PDF p.140 (long) and p.140 (short)",
+  "long": [
+   "E|\"A MIST uptrend must be in effect. (The most recent market occurrence is highest high of three bars and close greater than close of previous bar.)\"",
+   "E|\"The close of day 0 must be greater than or equal to the High of day 1, and the range of day 0 must be less than the range of day 1.\"",
+   "E|\"When the first two conditions are true, a buy-stop order is placed at the high of day 0.\"",
+   "X|\"If our stop is hit, a protective stop is placed under the low of two bars ago.\"",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short protective stop in full.",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ]
+ },
+ "wtdtt_mist2": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.8 Tigers in the M.I.S.T., PDF p.141 (long) and p.141 (short)",
+  "long": [
+   "E|\"A MIST uptrend must be in effect. (The most recent market occurrence is highest high of three bars and close greater than close of previous bar.)\"",
+   "E|\"The open of bar 0 must be greater than the high of bar 1, and the close of bar 0 must be less than the high of bar 1.\"",
+   "E|\"When the first two conditions are true, a buy-stop order is placed at the high of day 0.\"",
+   "X|\"If our stop is hit, a protective stop is placed under the low of two bars ago.\"",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short protective stop in full.",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ]
+ },
+ "wtdtt_mist3": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.8 Tigers in the M.I.S.T., PDF p.142 (long) and p.142 (short)",
+  "long": [
+   "E|\"A MIST uptrend must be in effect. (The most recent market occurrence is highest high of three bars and close greater than close of previous bar.)\"",
+   "E|\"the absolute value of the open of bar 0 minus the close of bar 0 must be less than the bar 0 range multiplied by 7%, and the Range of bar 0 must be smaller than the previous three ranges.\"",
+   "E|\"When the first two conditions are true, a buy-stop order is placed at the high of day 0.\"",
+   "X|\"If our stop is hit, a protective stop is placed under the low of two bars ago.\"",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short protective stop in full.",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ]
+ },
+ "wtdtt_mist4": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.8 Tigers in the M.I.S.T., PDF p.143 (long) and p.143 (short)",
+  "long": [
+   "E|\"Yesterday must have been a MIST downtrend day. (Yesterday was the lowest low of three trading periods, and yesterday’s close was less than the close of the previous bar.)\"",
+   "E|\"The low of bar 0 must be greater than the low made on the previous condition two MIST downtrend day, provided the previous occurrence happened in the last twenty trading days.\"",
+   "E|\"When the first two conditions are true, a buy-stop order is placed at the high of day 0.\"",
+   "X|\"If our stop is hit, a protective stop is placed under the low of two bars ago.\"",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short protective stop in full.",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ]
+ },
+ "wtdtt_mist5": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.8 Tigers in the M.I.S.T., PDF p.144 (long) and p.144 (short)",
+  "long": [
+   "E|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long rule in full.",
+   "X|\"SELL SET-UP (BUY SET-UPS ARE REVERSED)\" The book does not print the long protective stop in full.",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ],
+  "short": [
+   "E|\"The high of bar 0 must be greater than the high of bar 1, and the low of bar 0 must be less than the low of bar 1.\"",
+   "E|\"The close of bar 0 must be less than the close of bar 1, and the low of bar 0 must be less than the low of bar 2.\"",
+   "E|\"The low of bar 1 must be less than the lows of bar 2 and bar 3, and the close of bar 1 must be less than the close of bar 2.\"",
+   "E|\"When the first three conditions are true, a sell-stop order is placed at the low of day 0.\"",
+   "X|\"If our stop is hit, a protective stop is placed above the high of two bars ago.\"",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ]
+ },
+ "wtdtt_mist6": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.8 Tigers in the M.I.S.T., PDF p.145 (long) and p.145 (short)",
+  "long": [
+   "E|\"(BUY SET-UPS OCCUR WHEN A MIST UPTREND IS IN EFFECT)\" The book does not print the long rule in full.",
+   "X|\"(BUY SET-UPS OCCUR WHEN A MIST UPTREND IS IN EFFECT)\" The book does not print the long protective stop in full.",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ],
+  "short": [
+   "E|\"A MIST downtrend must be in effect. (The most recent market occurrence is lowest low of three bars and close less than close of previous bar.)\"",
+   "E|\"The high of bar 0 must be less than or equal to the high of bar 1, and the low of bar 0 must be greater than or equal to the low of bar 1.\"",
+   "E|\"The high of bar 1 must be less than or equal to the high of bar 2, and the low of bar 1 must be greater than or equal to the low of bar 2.\"",
+   "E|\"When the first three conditions are true, a sell-stop order is placed one tick under the low of day 0.\"",
+   "X|\"If our stop is hit, a protective stop is placed above the high of two bars ago.\"",
+   "X|\"After the position is up one hundred dollars or more, we will institute a trailing stop equal to 38% of the total profit.\""
+  ]
+ }
+}

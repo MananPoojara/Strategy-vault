@@ -1,0 +1,57 @@
+{
+ "jfeot_sma_cross": {
+  "source": "Forman, The Essentials of Trading, Ch.7 Test I (USD/JPY trend system), PDF p.199 (printed 178)",
+  "long": [
+   "E|\"Go Long when Close crosses above the 92-day moving average.\"",
+   "X|\"Exit Long when Close crosses below the 50-day moving average.\""
+  ],
+  "short": [
+   "E|\"Go Short when Close crosses below the 92-day moving average.\"",
+   "X|\"Exit Short when Close crosses above the 50-day moving average.\""
+  ]
+ },
+ "jfeot_sar": {
+  "source": "Forman, The Essentials of Trading, Ch.7 Test II (SAR-Only system), PDF p.207 (printed 186)",
+  "long": [
+   "E|\"Exit Shorts and Go Long when the 0.02/0.20 setting SAR line moves below the close\"",
+   "X|\"Exit Longs and Go Short when the 0.02/0.20 setting SAR line moves above the close\""
+  ],
+  "short": [
+   "E|\"Exit Longs and Go Short when the 0.02/0.20 setting SAR line moves above the close\"",
+   "X|\"Exit Shorts and Go Long when the 0.02/0.20 setting SAR line moves below the close\""
+  ]
+ },
+ "jfeot_sma_sar": {
+  "source": "Forman, The Essentials of Trading, Ch.7 Test III (SMA/SAR system), PDF p.213 (printed 192)",
+  "long": [
+   "E|\"Go Long when Close crosses above the 20-day moving average\"",
+   "X|\"Exit Long when the 0.9/0.50 setting SAR line moves above Close\""
+  ],
+  "short": [
+   "E|\"Go Short when Close crosses below the 20-day moving average\"",
+   "X|\"Exit Short when the 0.9/0.50 setting SAR line moves below Close\""
+  ]
+ },
+ "jfeot_sar_sma": {
+  "source": "Forman, The Essentials of Trading, Ch.7 Test IV (SAR/SMA system), PDF p.217 (long) and p.218 (short) (printed 196-197)",
+  "long": [
+   "E|\"Go Long when 0.02/0.20 setting SAR line moves below Close\"",
+   "X|\"Exit Long when Close crosses below the 60-day moving average\""
+  ],
+  "short": [
+   "E|\"Go Short when 0.02/0.20 setting SAR line moves above Close\"",
+   "X|\"Exit Short when Close crosses above the 60-day moving average\""
+  ]
+ },
+ "jfeot_stoch": {
+  "source": "Forman, The Essentials of Trading, Ch.8 GBP/USD system, PDF p.238 (printed 217)",
+  "long": [
+   "E|\"Go Long when 5-period Fast Stochastic %K rises above 40\"",
+   "X|\"Exit Long when 5-period Fast Stochastic %K falls below 40\""
+  ],
+  "short": [
+   "E|\"Go Short when 5-period Fast Stochastic %K falls below 60\"",
+   "X|\"Exit Short when 5-period Fast Stochastic %K rises above 60\""
+  ]
+ }
+}

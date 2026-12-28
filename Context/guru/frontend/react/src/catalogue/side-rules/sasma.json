@@ -1,0 +1,15 @@
+{
+ "sasma_sma_sar": {
+  "source": "Sentiment in the Forex Market, Chapter 6 (The Power of Technical Indicators), PDF p.125 (long) and p.125 (short)",
+  "long": [
+   "F|\"For the daily tests, I ran crossovers for periods 10 to 21 (2 weeks to about a month).\" \"Buying 1 pip above the high and selling 1 pip below the low acts as a filter for false signals.\"",
+   "E|\"1. If the close is greater than the MA, then buy at 1 pip above the high.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"For the daily tests, I ran crossovers for periods 10 to 21 (2 weeks to about a month).\" \"Buying 1 pip above the high and selling 1 pip below the low acts as a filter for false signals.\"",
+   "E|\"2. If the close is less than the MA, then sell at 1 pip below the low.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

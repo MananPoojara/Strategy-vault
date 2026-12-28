@@ -1,0 +1,34 @@
+{
+ "bdses_ses": {
+  "source": "Black Dog Trading System: A Simple Introduction, Standard Entry Signals / Entries / Exits, PDF p.30 (long and short entry), p.25 (MACD zero line), p.44-45 (exit); stop p.43",
+  "long": [
+   "F|\"Rule #2 If you must trade, then always trade in the direction indicated by the last Black Dog. No exceptions.\"",
+   "F|\"This time our settings are 3 for the fast ema and 50 for the slow.\"",
+   "F|\"Now, the Black Dogs simply indicate when the MACD crosses its zero line on the higher timeframe.\"",
+   "F|\"For our purposes we want a 7 ema of the MACD, not of the price.\"",
+   "E|\"Am I trading in the direction of the last Black Dog?\"",
+   "E|\"Is the MACD above/below its' zero line?\"",
+   "E|\"Is price above/below the 50 emas?\"",
+   "E|\"Is the latest SES pointing the same as the last Black Dog?\"",
+   "E|\"it needs to be above its zero line for long entries\"",
+   "E|\"If these conditions are met then I can consider entering 2 or 3 pips above the HIGH of the bar that closes above the 50 emaH for a long entry.\"",
+   "X|\"Shortly after midday price fell a little causing the MACD to cross below its moving average (the 7 ema). The close of that bar is our exit point.\"",
+   "X|\"Exit the trade when the MACD crosses back over its ma.\"",
+   "X|\"mine is called a Disaster Stop (DS) and is usually 50 pips, but not always.\""
+  ],
+  "short": [
+   "F|\"Rule #2 If you must trade, then always trade in the direction indicated by the last Black Dog. No exceptions.\"",
+   "F|\"This time our settings are 3 for the fast ema and 50 for the slow.\"",
+   "F|\"Now, the Black Dogs simply indicate when the MACD crosses its zero line on the higher timeframe.\"",
+   "F|\"For our purposes we want a 7 ema of the MACD, not of the price.\"",
+   "E|\"Am I trading in the direction of the last Black Dog?\"",
+   "E|\"Is the MACD above/below its' zero line?\"",
+   "E|\"Is price above/below the 50 emas?\"",
+   "E|\"Is the latest SES pointing the same as the last Black Dog?\"",
+   "E|\"and below its zero line for short entries\"",
+   "E|\"Or I can consider entering 2 or 3 pips below the LOW of the bar that closes below the 50 emaL for a short entry.\"",
+   "X|\"Exit the trade when the MACD crosses back over its ma.\"",
+   "X|\"mine is called a Disaster Stop (DS) and is usually 50 pips, but not always.\""
+  ]
+ }
+}

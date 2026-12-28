@@ -1,0 +1,17 @@
+{
+ "vvbats_spread": {
+  "source": "Van Vliet, Building Automated Trading Systems, ch.46 Multithreaded, Statistical Arbitrage System, printed p.290-291 (long and short of the spread in the same passage)",
+  "long": [
+   "F|\"Arbitrarily and for simplicity, I will define the price of the ratio spread as follows: Pricespread = −1 × ES Bid + 2 × NQ Ask\"; \"∆norm = (∆ − MA30(∆)) / σ30 (∆)\"; \"MA30 is defined as the 30 spread-price-change moving average.\"",
+   "F|\"A long position in the spread is defined as short 1 ES and long 2 NQs. A short position then is defined as long 1 ES and short 2 NQs.\"",
+   "E|\"Alternatively, when ∆norm is less than −2, we will consider this a bullish signal as we expect to see a reversion up the mean. In this case the system will attempt to sell 1 ES on the offer. If the passive sell order is hit, we will immediately take the market price and buy 2 NQs.\"",
+   "X|\"Arbitrarily again, I have hard coded the stop price at 4 ticks. The target price will be a ∆norm of 0, at which time the positions in each contract will be flattened.\""
+  ],
+  "short": [
+   "F|\"Arbitrarily and for simplicity, I will define the price of the ratio spread as follows: Pricespread = −1 × ES Bid + 2 × NQ Ask\"; \"∆norm = (∆ − MA30(∆)) / σ30 (∆)\"; \"MA30 is defined as the 30 spread-price-change moving average.\"",
+   "F|\"A long position in the spread is defined as short 1 ES and long 2 NQs. A short position then is defined as long 1 ES and short 2 NQs.\"",
+   "E|\"When ∆norm exceeds 2, we will consider this a bearish signal as we expect a reversion down to the mean, 0, and attempt to enter a short position. Rather than simply taking the market price, however, we will enter limit order in ES to buy 1 contract on the bid. Should we get filled, the system will immediately sell 2 NQ at the market.\"",
+   "X|\"Arbitrarily again, I have hard coded the stop price at 4 ticks. The target price will be a ∆norm of 0, at which time the positions in each contract will be flattened.\""
+  ]
+ }
+}

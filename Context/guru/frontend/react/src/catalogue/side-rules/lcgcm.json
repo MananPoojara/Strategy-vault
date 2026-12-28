@@ -1,0 +1,15 @@
+{
+ "lcgcm_hlband": {
+  "source": "Luca, Technical Analysis Applications in the Global Currency Markets, Ch.7 Moving Averages, High-Low Band, PDF p.258 (book p.228) (long and short)",
+  "long": [
+   "F|The high-low band consists of two moving averages of similar duration based on the high and low prices of the period.",
+   "E|A close above the upper band suggests a buying signal.",
+   "X|The lower band acts as your stop out level."
+  ],
+  "short": [
+   "F|The high-low band consists of two moving averages of similar duration based on the high and low prices of the period.",
+   "E|A close below the lower band gives a selling signal.",
+   "X|The upper band should be used to stop yourself out."
+  ]
+ }
+}

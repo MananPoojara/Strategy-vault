@@ -1,0 +1,13 @@
+{
+ "ibbb_donchian": {
+  "source": "Narang, Inside the Black Box, ch.7 Research, Idea Generation (Donchian), PDF p.143 (printed p.127) (long) and p.143 (short)",
+  "long": [
+   "E|\"If a given market's price is above the highest closing price over the past two weeks, buy that market.\"",
+   "X|\"In the meantime, hold whatever position you have in that market.\""
+  ],
+  "short": [
+   "E|\"If its price goes below the lowest closing price over the past two weeks, sell that market short.\"",
+   "X|\"In the meantime, hold whatever position you have in that market.\""
+  ]
+ }
+}

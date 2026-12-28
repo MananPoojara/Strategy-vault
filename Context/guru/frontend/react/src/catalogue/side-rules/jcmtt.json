@@ -1,0 +1,69 @@
+{
+ "jcmtt_holp": {
+  "source": "Carter, Mastering the Trade (3rd ed.), ch.17 HOLP and LOHP, PDF p.349-350 and p.352 (short), PDF p.352-354 (long)",
+  "long": [
+   "F|\"This is a reversal play. I will short tops and buy bottoms only upon confirmation of this setup.\"",
+   "F|\"Trading Rules for Sells (Buys Are Reversed)\"",
+   "F|\"On August 6, 2004, the mini-sized Dow establishes a new low within its current trend, and then starts to rally. This bar marks the low day, so I'm looking to buy a break of the high of this low day.\"",
+   "E|\"I want to buy a close above the high of the low day.\"",
+   "E|\"The next day, we close above this bar, and I enter this trade right after the 4:00 p.m. eastern close of the regular cash session.\"",
+   "X|\"My initial stop is the low of the bar that triggered this trade, near 9770. Once I'm in the trade for two days, I start using a two-bar trailing stop.\"",
+   "X|\"In the bar labeled 3, the S&Ps close below the low of the previous two bars. Once this happens, I exit right after 4:00 p.m.\""
+  ],
+  "short": [
+   "F|\"This is a reversal play. I will short tops and buy bottoms only upon confirmation of this setup.\"",
+   "F|\"Identify a trending market, or an individual stock, that is ideally making new 20-day (or period) highs. This is a rule of thumb; markets that are making only 17- or 18-day (or period) highs are also fine.\"",
+   "F|\"Identify the high bar in the uptrend. This is typically the current bar, but it could be a few bars back. By \"high bar,\" I mean the bar with the highest intraday price prints in the entire move higher.\"",
+   "E|\"Once I identify the high bar, I will then go short once price action closes below the low of this high bar.\"",
+   "E|\"Since the black bar labeled point 2 broke the low of the high day, we enter this position at the close of this day.\"",
+   "X|\"The initial stop is the high of the high bar. If I am still in the trade on the third day, or period, I will start to use a two-bar trailing stop. I will exit this trade when the current bar closes above the price level represented by the two-bar trailing stop.\""
+  ]
+ },
+ "jcmtt_propulsion": {
+  "source": "Carter, Mastering the Trade (3rd ed.), ch.18 Propulsion Plays, PDF p.373-376 (long) and PDF p.374, p.378-379 (short, KLAC example)",
+  "long": [
+   "F|\"For these plays, I am utilizing a daily chart.\"",
+   "F|\"The only indicators I place on the daily chart are an 8- and a 21-period exponential moving average (EMA).\"",
+   "F|\"For longs, I want to see the 8-period EMA trading above the 21-period EMA. Once this upward cross happens, then I can start looking for a setup to occur.\"",
+   "E|\"The specific setup I'm looking for, once the 8-period EMA has crossed above the 21-period EMA, is a pullback to the 8-period EMA.\"",
+   "X|\"The initial stop is the 21-period EMA or 4 percent of the stock price, whichever is greater.\"",
+   "X|\"Once I'm up 4 percent on the position (I call this my watermark level), I will move up my stop to the 21-period EMA. I will then use this 21-period EMA as a trailing stop until my target or trailing stop is hit.\"",
+   "X|\"My target is an 8 percent move in the price of the stock from my entry price.\"",
+   "X|\"On a daily chart, instead of an 8 percent target, I just use a 1 percent target and a 0.5 percent stop to start.\""
+  ],
+  "short": [
+   "F|\"For these plays, I am utilizing a daily chart.\"",
+   "F|\"The only indicators I place on the daily chart are an 8- and a 21-period exponential moving average (EMA).\"",
+   "F|\"When the 8-period EMA crosses below the 21-period EMA and the price action moves below both these levels on KLAC, I start looking for the next shorting opportunity.\"",
+   "E|\"I want to short a rally back to the 8-period EMA, and on July 9, 2004, I am filled at 46.19.\"",
+   "X|\"The initial stop is the 21-period EMA or 4 percent of the stock price, whichever is greater.\"",
+   "X|\"On July 22, the stock is up by 4 percent from my entry, so I move my stop down to the 21-period EMA, which is 42.84.\"",
+   "X|\"My target is an 8 percent move in the price of the stock from my entry price.\"",
+   "X|\"On a daily chart, instead of an 8 percent target, I just use a 1 percent target and a 0.5 percent stop to start.\""
+  ]
+ },
+ "jcmtt_squeeze": {
+  "source": "Carter, Mastering the Trade (3rd ed.), ch.11 The Squeeze, PDF p.249-251 and p.254 (long) and PDF p.249, p.254-255 (short)",
+  "long": [
+   "F|\"The quiet periods I'm looking for are identified when the Bollinger Bands narrow in width to the point where they are actually inside of the Keltner Channels. This marks a period of reduced volatility and signals that the market is taking a significant breather, building up steam for its next move. The trade signal occurs when the Bollinger Bands then move back outside the Keltner Channels. I use a 12-period momentum index oscillator to determine whether to go long or short.\"",
+   "F|\"These readings are 20 and 1.5 for the Keltner Channels and 20 and 2 for the Bollinger Bands.\"",
+   "F|\"The signal on the indicator is the first gray dot after a series of black dots. This indicates that the Bollinger Bands have come back outside of the Keltner Channels.\"",
+   "E|\"Once the first gray dot appears after a series of black dots, I go long if the histogram is above zero. Once the signal fires, I just place a market order.\"",
+   "X|\"As long as it makes higher highs, I stay in the trade. When it makes its first lower high, I will get out.\"",
+   "X|\"My target is based purely on the momentum of the trade. Once the momentum index signal starts to weaken, I get out of the trade at the market.\"",
+   "X|\"if you are unsure of what stop to use, then you can place the 14-period average true range (ATR) on your chart, double the current value, and use that as your stop.\"",
+   "X|\"I don't trail stops.\""
+  ],
+  "short": [
+   "F|\"The quiet periods I'm looking for are identified when the Bollinger Bands narrow in width to the point where they are actually inside of the Keltner Channels. This marks a period of reduced volatility and signals that the market is taking a significant breather, building up steam for its next move. The trade signal occurs when the Bollinger Bands then move back outside the Keltner Channels. I use a 12-period momentum index oscillator to determine whether to go long or short.\"",
+   "F|\"These readings are 20 and 1.5 for the Keltner Channels and 20 and 2 for the Bollinger Bands.\"",
+   "F|\"The signal on the indicator is the first gray dot after a series of black dots. This indicates that the Bollinger Bands have come back outside of the Keltner Channels.\"",
+   "E|\"If the oscillator is above zero when this happens, I go long; if it is below zero, I go short.\"",
+   "E|\"The histogram is below zero, so I take a short at the market.\"",
+   "X|\"The goal is to stay in the trade as long as the histogram is making lower lows (or in the case of a long, higher highs). It makes its first higher low nearly two hours later, and I exit at the market.\"",
+   "X|\"My target is based purely on the momentum of the trade. Once the momentum index signal starts to weaken, I get out of the trade at the market.\"",
+   "X|\"if you are unsure of what stop to use, then you can place the 14-period average true range (ATR) on your chart, double the current value, and use that as your stop.\"",
+   "X|\"I don't trail stops.\""
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "ggth_sma_ls": {
+  "source": "Gregoriou (ed.), The Handbook of Trading, Ch.7 Technical Trading Rules in Emerging Markets, PDF p.135 and p.138 (long and short)",
+  "long": [
+   "F|\"We evaluate the performance of the following moving average rules against the buy and hold strategy: (1,9), (1,15), (1,30), (1,60), (1,90), (1,120), and (1,150). The first number in each pair indicates the days in the short period and the second number shows the days in the long period.\"",
+   "E|\"Moving averages give buy signal when the short-term moving average crossover the long-term one.\" (Table 7.2: \"Buy (Long Strategy)\")",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"We evaluate the performance of the following moving average rules against the buy and hold strategy: (1,9), (1,15), (1,30), (1,60), (1,90), (1,120), and (1,150). The first number in each pair indicates the days in the short period and the second number shows the days in the long period.\"",
+   "E|\"On the other side, we have a sell signal when the long-term moving average crossover the short-term one.\" (Table 7.2: \"Sell (Short Strategy)\")",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

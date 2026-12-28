@@ -1,0 +1,29 @@
+{
+ "cashpf_adx": {
+  "source": "Cashproof Advisors, CASHPROOF system (TradeStation code file, 2003), whole file (long and short) (no page number)",
+  "long": [
+   "F|ADX14=ADX(14); XMA20=XAVERAGE(C,20);",
+   "F|IF ADX14>CUTOFF AND ADX14>ADX14[1] THEN BEGIN IF L>XMA20 THEN SETBUY=TRUE;",
+   "F|IF H<XMA20 THEN BEGIN SETBUY=FALSE; REBUY=99999;",
+   "F|IF MP=1 THEN SETBUY=FALSE;",
+   "E|IF SETBUY AND L<=XMA20 THEN BBUY=H+ENTRYADD;",
+   "E|IF BBUY<99999 THEN BEGIN Buy(\"Cashproof\") Next Bar BBUY STOP; REBUY=BBUY; END;",
+   "E|IF REBUY<99999 THEN Buy(\"HG Re-Buy\") Next Bar REBUY STOP;",
+   "X|IF MP<1 THEN LXSTOP=MINLIST(L,L[1],L[2])-EXITADD;",
+   "X|Sell(\"InitialStop\") Next Bar LXSTOP STOP;",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|ADX14=ADX(14); XMA20=XAVERAGE(C,20);",
+   "F|IF ADX14>CUTOFF AND ADX14>ADX14[1] THEN BEGIN IF L>XMA20 THEN SETBUY=TRUE; IF H<XMA20 THEN SETSELL=TRUE;",
+   "F|IF L>XMA20 THEN BEGIN SETSELL=FALSE; RESELL=0;",
+   "F|IF MP=-1 THEN SETSELL=FALSE;",
+   "E|IF SETSELL AND H>=XMA20 THEN SSELL=L-ENTRYADD;",
+   "E|IF SSELL>0 THEN BEGIN Sell Short(\"Cashproof \") Next Bar SSELL STOP; RESELL=SSELL; END;",
+   "E|IF RESELL>0 THEN Sell Short(\"HG Re-Sell\") Next Bar RESELL STOP;",
+   "X|IF MP>-1 THEN SXSTOP=MAXLIST(H,H[1],H[2])+EXITADD;",
+   "X|Buy to Cover(\"InitialStop \") Next Bar SXSTOP STOP;",
+   "X|The book does not give an exact exit."
+  ]
+ }
+}

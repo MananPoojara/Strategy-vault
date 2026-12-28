@@ -1,0 +1,21 @@
+{
+ "scsteel_seasonal": {
+  "source": "Stocks & Commodities V.24:2, \"Seasonal Patterns In The Markets\" (Steelman), PDF p.2 and p.4 (long: first trading day, expiration-week Monday, Christmas) and p.2 and p.4 (short: ninth calendar day, last trading day of November)",
+  "long": [
+   "F|\"I am going to use just one day, the most profitable one, which is the first trading day of the month.\"",
+   "F|\"It is the Monday preceding the third Friday of the month. Usually, this day has a strong bullish bias.\"",
+   "F|\"In January and February, because of the holidays, this trade could take place on a Tuesday.\"",
+   "F|\"We are even going to break with tradition and be in the market for two days in a row before Christmas.\"",
+   "F|\"All of the featured patterns are independent, so there are no days when one pattern indicates long and the other short.\"",
+   "E|\"The strategy is very simple: enter on the open of the pattern day\"; \"Here are the results of applying this trading system for long positions, entering at the open and exiting at the close.\" [first trading day of the month, expiration-week Monday, and the two days before Christmas]",
+   "X|\"exit at the close of that day. The only exception is Christmas, when you exit at the close of the next day.\""
+  ],
+  "short": [
+   "F|\"The second pattern is based on the ninth calendar day of the month. Note that this is not a trading day but a calendar day, meaning it exhibits itself only when the ninth calendar day happens to be a trading day.\"",
+   "F|\"The fourth pattern involves just one day of the year, the last trading day in November.\"",
+   "F|\"All of the featured patterns are independent, so there are no days when one pattern indicates long and the other short.\"",
+   "E|\"The strategy is very simple: enter on the open of the pattern day\"; \"Figure 2 illustrates the points gained or lost by making a short trade on that day.\"; \"On this trading day, it is advantageous to trade a short position.\" [ninth calendar day, last trading day of November]",
+   "X|\"exit at the close of that day.\""
+  ]
+ }
+}

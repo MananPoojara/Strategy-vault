@@ -1,0 +1,27 @@
+{
+ "lsrema_bands": {
+  "source": "LaSalle Street Trading Group System Pack, RemaBands strategy (LaSalle_RemaBands_Strategy.txt, EasyLanguage) and Readme_Remabands.docx; no page numbers; long and short",
+  "long": [
+   "F|\"Inputs: EmaLength(9), Ceres(9), PctAbove(1), PctBelow(1);\"",
+   "F|\"Variables: Var1(0), Var2(2/(EmaLength+1)), Var3(0);\"",
+   "F|\"If CurrentBar > 3 then Var1 = (Var1[1]*(1+2*Ceres)+Var2*(CLOSE-Var1[1])-Ceres*Var1[2])/(1+Ceres) ELSE Var1 = CLOSE ;\"",
+   "F|\"This system uses a Regularized Exponential Moving Average with trigger bands set a percentage above and below.\"",
+   "F|\"Variables: Var4(0), Var5(1-(PctBelow*0.010000)), Var6(1+(PctAbove*0.010000));\"",
+   "F|\"Var3 = Var1*Var5 ;\"",
+   "E|\"Var7 = LOW 1 BAR AGO CROSS OVER Var3 ;\"",
+   "E|\"if Var7 then BUY (\"Buy\") THIS BAR CLOSE ;\"",
+   "X|\"This is a reversal system and is in the market over 95% of the time.\""
+  ],
+  "short": [
+   "F|\"Inputs: EmaLength(9), Ceres(9), PctAbove(1), PctBelow(1);\"",
+   "F|\"Variables: Var1(0), Var2(2/(EmaLength+1)), Var3(0);\"",
+   "F|\"If CurrentBar > 3 then Var1 = (Var1[1]*(1+2*Ceres)+Var2*(CLOSE-Var1[1])-Ceres*Var1[2])/(1+Ceres) ELSE Var1 = CLOSE ;\"",
+   "F|\"This system uses a Regularized Exponential Moving Average with trigger bands set a percentage above and below.\"",
+   "F|\"Variables: Var4(0), Var5(1-(PctBelow*0.010000)), Var6(1+(PctAbove*0.010000));\"",
+   "F|\"Var4 = Var1*Var6 ;\"",
+   "E|\"Var8 = HIGH 1 BAR AGO CROSS UNDER Var4 ;\"",
+   "E|\"if Var8 then SELLSHORT (\"Sell\") THIS BAR CLOSE ;\"",
+   "X|\"This is a reversal system and is in the market over 95% of the time.\""
+  ]
+ }
+}

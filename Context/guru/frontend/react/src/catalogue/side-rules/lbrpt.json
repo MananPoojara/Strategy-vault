@@ -1,0 +1,21 @@
+{
+ "lbrpt_first_hour": {
+  "source": "Raschke, Professional Trading Techniques, Trading Strategies (breakout of the early-morning trading range), PDF p.129 (long and short); Appendix B, PDF p.102 (long and short)",
+  "long": [
+   "F|The morning range is defined by the high and low made in the first 45-120 minutes. Different time parameters can be used, but the most popular one is the first hour's range.",
+   "F|Wait for this initial range to be established",
+   "E|Place a (1) buy stop above the morning's high.",
+   "E|The best entry signal is to buy if the market starts trading higher than the first hour's trading range.",
+   "X|A protective stop-and-reverse should always be left in place at the opposite end of the range once entry has been established.",
+   "X|One of the easiest and more popular ways to exit a breakout trade is simply to exit \"Market-On-Close.\""
+  ],
+  "short": [
+   "F|The morning range is defined by the high and low made in the first 45-120 minutes. Different time parameters can be used, but the most popular one is the first hour's range.",
+   "F|Wait for this initial range to be established",
+   "E|And a (2) sell stop below the morning's low.",
+   "E|The best entry signal is ... and sell if it breaks below it.",
+   "X|A protective stop-and-reverse should always be left in place at the opposite end of the range once entry has been established.",
+   "X|One of the easiest and more popular ways to exit a breakout trade is simply to exit \"Market-On-Close.\""
+  ]
+ }
+}

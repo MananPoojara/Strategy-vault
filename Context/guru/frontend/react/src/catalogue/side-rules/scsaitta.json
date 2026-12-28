@@ -1,0 +1,15 @@
+{
+ "scsaitta_volma": {
+  "source": "Stocks & Commodities V14:3, \"A Price- and Volume-Based System\" (Saitta), PDF p.4-5 (long) and p.5 (short)",
+  "long": [
+   "F|\"Positions are initiated only when the T-bond closes through the moving average and that day's volume exceeds the identified threshold.\"",
+   "E|\"A long position was initiated when the market crossed and then closed above the 20-day moving average and that day's trading volume was greater than the average daily volume of the last 10 days.\"",
+   "X|\"The long position was liquidated when the market closed below the average.\""
+  ],
+  "short": [
+   "F|\"Positions are initiated only when the T-bond closes through the moving average and that day's volume exceeds the identified threshold.\"",
+   "E|\"A short position was initiated when the market closed below the 20-day moving average and that day's volume was greater than the average volume of the last 10 days.\"",
+   "X|\"The short position was covered when the market closed above the moving average.\""
+  ]
+ }
+}

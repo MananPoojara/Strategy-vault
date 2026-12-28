@@ -1,0 +1,21 @@
+{
+ "cmtl1_pnf_3box": {
+  "source": "CMT Level I (CMT Association), Point-and-Figure Charting, PDF p.266, 272 and 275 (long) and p.266, 272 and 275 (short)",
+  "long": [
+   "F|Preference is given to price movements that continue in the direction of the current trend. Therefore, if the trend is up (represented by a column of Xs), the new high price is tested first; if the trend is down, the low price is given preference.",
+   "F|The traditional point-and-figure method calls for the use of a 3-box reversal, that is, the price must reverse direction by an amount that fills 3 boxes from the most extreme box of the last column before a new column can begin",
+   "F|the box sizes were initialized to a percentage of the price at the beginning of the test. These centered around 1%, so that gold at $1000/oz would have a box size of $10.",
+   "E|Buy when the filled column of Xs, the current upswing, rises above the previous [page break] column of Xs by one box.",
+   "X|Sell when the filled column of Os, the current downswing, falls below the low of the previous column of Os by one box.",
+   "X|Using the basic rules, you are always in the market, reversing from long to short and from short to long, unless you only trade stocks from the long side."
+  ],
+  "short": [
+   "F|Preference is given to price movements that continue in the direction of the current trend. Therefore, if the trend is up (represented by a column of Xs), the new high price is tested first; if the trend is down, the low price is given preference.",
+   "F|The traditional point-and-figure method calls for the use of a 3-box reversal, that is, the price must reverse direction by an amount that fills 3 boxes from the most extreme box of the last column before a new column can begin",
+   "F|the box sizes were initialized to a percentage of the price at the beginning of the test. These centered around 1%, so that gold at $1000/oz would have a box size of $10.",
+   "E|Sell when the filled column of Os, the current downswing, falls below the low of the previous column of Os by one box.",
+   "X|Buy when the filled column of Xs, the current upswing, rises above the previous [page break] column of Xs by one box.",
+   "X|Using the basic rules, you are always in the market, reversing from long to short and from short to long, unless you only trade stocks from the long side."
+  ]
+ }
+}

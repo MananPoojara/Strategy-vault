@@ -1,0 +1,17 @@
+{
+ "ehcat_stoch_anticipation": {
+  "source": "Cycle Analytics for Traders (Ehlers), Ch.17 \"Anticipating the Turning Point\", text p.113 (long and short entry); p.121 (key points); the book is an epub, so the page numbers are those of the extracted text",
+  "long": [
+   "F|\"Invoking the anticipated trading rule using the two-pole Stochastic indicator of Chapter 7\" \"the 10-bar period was selected for demonstration purposes.\"",
+   "E|\"make a long position trade when the oscillator crosses below 20 percent\"",
+   "X|\"Further, no stop-loss values have been used.\"",
+   "X|\"Swing-trade entry signals indicate position reversals for always-in-the-market strategies.\""
+  ],
+  "short": [
+   "F|\"Invoking the anticipated trading rule using the two-pole Stochastic indicator of Chapter 7\" \"the 10-bar period was selected for demonstration purposes.\"",
+   "E|\"reverse to a short position trade when the oscillator crosses above 80 percent\"",
+   "X|\"Further, no stop-loss values have been used.\"",
+   "X|\"Swing-trade entry signals indicate position reversals for always-in-the-market strategies.\""
+  ]
+ }
+}

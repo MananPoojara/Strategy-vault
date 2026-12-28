@@ -1,0 +1,15 @@
+{
+ "kacfc_cfc2": {
+  "source": "Kevin Adams, Cracking The Forex Code, System 2 (CFC2), PDF p.21 (short, printed p.20) and p.25 (long, printed p.24)",
+  "long": [
+   "F|\"Exponential Moving Average 5-period (EMA5\" \"Exponential Moving Average 12-period\" \"Parabolic SAR.\" \"This system is used for 1-hour timeframe. You can also use it for 4-hour and daily timeframes. But in that case, you have to tweak the stop loss, profit target, trailing stop appropriately.\"",
+   "E|\"We enter a long (buy) trade when these two conditions happen: EMA5 crosses above EMA12. Parabolic SAR dot appears below the price candlestick.\"",
+   "X|\"Profit Target: We exit the trade when the Parabolic SAR dot appears above the price candlestick.\""
+  ],
+  "short": [
+   "F|\"Exponential Moving Average 5-period (EMA5\" \"Exponential Moving Average 12-period\" \"Parabolic SAR.\" \"This system is used for 1-hour timeframe. You can also use it for 4-hour and daily timeframes. But in that case, you have to tweak the stop loss, profit target, trailing stop appropriately.\"",
+   "E|\"We enter a short (sell) trade when these two conditions happen: EMA5 crosses below EMA12. Parabolic SAR dot appears above the price candlestick.\"",
+   "X|\"Profit Target: We exit the trade when the Parabolic SAR dot appears below the price candlestick.\""
+  ]
+ }
+}

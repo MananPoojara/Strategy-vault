@@ -1,0 +1,41 @@
+{
+ "sdrbk_rbreaker": {
+  "source": "Saidenberg, R-Breaker (TradeStation open code), Open Code.txt in Open Code.rar (single code file; no page numbers)",
+  "long": [
+   "F|\"ssetup=hitoday[1]+f1*(c[1]-ltoday[1]);\"",
+   "F|\"senter=((1+f2)/2)*(hitoday[1]+c[1])-(f2)*ltoday[1];\"",
+   "F|\"benter=((1+f2)/2)*(ltoday[1]+c[1])-(f2)*hitoday[1];\"",
+   "F|\"bsetup=ltoday[1]-f1*(hitoday[1]-c[1]);\"",
+   "F|\"bbreak=ssetup+f3*(ssetup-bsetup)\"",
+   "F|\"sbreak=bsetup-f3*(ssetup-bsetup)\"",
+   "F|\"rfilter=hitoday[1]-ltoday[1]>=rangemin;\"",
+   "F|\"if h>hitoday then hitoday=h; if l<ltoday then ltoday=l;\"",
+   "F|\"if t>=notbef and t<notaft and startnow>=2 and rfilter and date>entrydate(1) then begin\"",
+   "E|\"if ltoday<=bsetup and marketposition<1 then Buy('Rlev LE') Next Bar benter-(bsetup-ltoday)/div stop;\"",
+   "E|\"if marketposition=-1 then Buy('RbUP LE') Next Bar entryprice+reverse stop;\"",
+   "E|\"if marketposition=0 then Buy('Break LE') Next Bar bbreak stop;\"",
+   "X|\"if marketposition=1 then Sell('RbDN LX') Next Bar entryprice-reverse stop;\" [after the not-after time: \"if t>=notaft and t<>sess1endtime then begin\"]",
+   "X|\"Sell('Late LX') Next Bar l-.05 stop;\"",
+   "X|\"MMStop $1000\"",
+   "X|\"Close End of Day\""
+  ],
+  "short": [
+   "F|\"ssetup=hitoday[1]+f1*(c[1]-ltoday[1]);\"",
+   "F|\"senter=((1+f2)/2)*(hitoday[1]+c[1])-(f2)*ltoday[1];\"",
+   "F|\"benter=((1+f2)/2)*(ltoday[1]+c[1])-(f2)*hitoday[1];\"",
+   "F|\"bsetup=ltoday[1]-f1*(hitoday[1]-c[1]);\"",
+   "F|\"bbreak=ssetup+f3*(ssetup-bsetup)\"",
+   "F|\"sbreak=bsetup-f3*(ssetup-bsetup)\"",
+   "F|\"rfilter=hitoday[1]-ltoday[1]>=rangemin;\"",
+   "F|\"if h>hitoday then hitoday=h; if l<ltoday then ltoday=l;\"",
+   "F|\"if t>=notbef and t<notaft and startnow>=2 and rfilter and date>entrydate(1) then begin\"",
+   "E|\"if hitoday>=ssetup and marketposition>-1 then Sell Short('Rlev SE') Next Bar senter+(hitoday-ssetup)/div stop;\"",
+   "E|\"if marketposition=1 then Sell Short('RbDN SE') Next Bar entryprice-reverse stop;\"",
+   "E|\"if marketposition=0 then Sell Short('Break SE') Next Bar sbreak stop;\"",
+   "X|\"if marketposition=-1 then Buy to Cover('RbUP SX') Next Bar entryprice+reverse stop;\" [after the not-after time: \"if t>=notaft and t<>sess1endtime then begin\"]",
+   "X|\"Buy to Cover('Late SX') Next Bar h+.05 stop;\"",
+   "X|\"MMStop $1000\"",
+   "X|\"Close End of Day\""
+  ]
+ }
+}

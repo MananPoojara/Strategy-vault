@@ -1,0 +1,64 @@
+{
+ "apsmts_cats_dogs": {
+  "source": "Appel & Hitschler, Stock Market Trading Systems, Ch.14, PDF p.195 (printed 182) and PDF p.196 (printed 183), same sell signal for the short side",
+  "long": [
+   "F|\"A relative strength ratio was calculated at the end of each trading week by dividing the closing level of the Over-the-Counter (OTC) Composite Index by the closing level of the NYSE Index.\"",
+   "F|\"A .20 exponential average was maintained of the relative strength ratio secured each week by dividing the closing level of the OTC Composite Index by the closing level of the NYSE Index.\"",
+   "F|\"All figures are rounded to two decimal places. In the event of a tie, the current signal remains in effect.\"",
+   "E|\"A buy signal is rendered when the relative strength ratio secured by dividing the level of the OTC Composite by the NYSE Index crosses from below to above its .20 exponential average.\"",
+   "X|\"A sell (and, if you choose, sell short) signal is rendered when the relative strength ratio secured by dividing the level of the OTC Composite by the NYSE Index crosses from above to below its .20 exponential average.\""
+  ],
+  "short": [
+   "F|\"A relative strength ratio was calculated at the end of each trading week by dividing the closing level of the Over-the-Counter (OTC) Composite Index by the closing level of the NYSE Index.\"",
+   "F|\"A .20 exponential average was maintained of the relative strength ratio secured each week by dividing the closing level of the OTC Composite Index by the closing level of the NYSE Index.\"",
+   "F|\"All figures are rounded to two decimal places. In the event of a tie, the current signal remains in effect.\"",
+   "E|\"A sell (and, if you choose, sell short) signal is rendered when the relative strength ratio secured by dividing the level of the OTC Composite by the NYSE Index crosses from above to below its .20 exponential average.\"",
+   "E|\"Had you sold short, instead of simply selling, on sell signals\"",
+   "X|\"A buy signal is rendered when the relative strength ratio secured by dividing the level of the OTC Composite by the NYSE Index crosses from below to above its .20 exponential average.\""
+  ]
+ },
+ "apsmts_channel": {
+  "source": "Appel & Hitschler, Stock Market Trading Systems, Ch.9 calendar channel reverse system, PDF p.113 (printed 100), long and short sides",
+  "long": [
+   "F|\"Select the time frame for your reversal system. Intermediate term traders will employ a reversal period of four to six weeks.\"",
+   "F|\"In the case of market averages (particularly the Dow Industrial Average), best results will be achieved if you employ closing penetrations of the highest and lowest closing averages for the periods employed.\"",
+   "E|\"A buy signal is rendered whenever the stock (or stock market average) rises above the highest price level attained within the specified reversal period.\"",
+   "E|\"You will purchase IBM and cover short sales only if the issue rises to above its highest level, attained intra-day, over the previous 20-30 trading days\"",
+   "X|\"A sell signal is rendered whenever the stock (stock market) falls below the lowest low point achieved during the specified reversal period.\""
+  ],
+  "short": [
+   "F|\"Select the time frame for your reversal system. Intermediate term traders will employ a reversal period of four to six weeks.\"",
+   "F|\"In the case of market averages (particularly the Dow Industrial Average), best results will be achieved if you employ closing penetrations of the highest and lowest closing averages for the periods employed.\"",
+   "E|\"A sell signal is rendered whenever the stock (stock market) falls below the lowest low point achieved during the specified reversal period.\"",
+   "E|\"You will sell your long positions and put out short sales when IBM falls to below its lowest level of the previous four to six weeks.\"",
+   "X|\"A buy signal is rendered whenever the stock (or stock market average) rises above the highest price level attained within the specified reversal period.\""
+  ]
+ },
+ "apsmts_lead": {
+  "source": "Appel & Hitschler, Stock Market Trading Systems, Ch.6 moving average plotted with a lead time, PDF p.66 (printed 53); the book gives only the buy/sell signals here (short side = sell signal)",
+  "long": [
+   "F|\"The moving average computed with the inclusion of the latest data is plotted on a chart a specified number of days or weeks ahead in time of the most recent data.\"",
+   "F|\"For example, if we are employing an 8-day moving average with a 1-day lead time, the latest price entry will appear on the same time scale as the moving average computed one day previous, and will have to cross above or below that one day old moving average to render an action signal.\"",
+   "E|\"Buy signals are generated when the market average or stock price crosses from below to above the moving average plot that appears on the same time line in the plot as the most recent data.\"",
+   "X|\"Sell signals are rendered via a downside penetration. This means that a past computed moving average becomes the trigger level, not the most recently computed moving average.\""
+  ],
+  "short": [
+   "F|\"The moving average computed with the inclusion of the latest data is plotted on a chart a specified number of days or weeks ahead in time of the most recent data.\"",
+   "F|\"For example, if we are employing an 8-day moving average with a 1-day lead time, the latest price entry will appear on the same time scale as the moving average computed one day previous, and will have to cross above or below that one day old moving average to render an action signal.\"",
+   "E|\"Sell signals are rendered via a downside penetration. This means that a past computed moving average becomes the trigger level, not the most recently computed moving average.\"",
+   "X|\"Buy signals are generated when the market average or stock price crosses from below to above the moving average plot that appears on the same time line in the plot as the most recent data.\""
+  ]
+ },
+ "apsmts_pen": {
+  "source": "Appel & Hitschler, Stock Market Trading Systems, Ch.2 basic moving average system, PDF p.27 (printed 14) and PDF p.29 (printed 16)",
+  "long": [
+   "E|\"A buy signal for the NYSE Index was presumed to have taken place whenever the level of the index rose on a daily closing basis from below to above the moving average employed.\"",
+   "X|\"A sell signal was presumed to have been rendered whenever the NYSE Index fell from above to below the moving average employed.\""
+  ],
+  "short": [
+   "E|\"A sell signal was presumed to have been rendered whenever the NYSE Index fell from above to below the moving average employed.\"",
+   "E|\"sold short whenever a 2-day moving average was penetrated to the downside\"",
+   "X|\"A buy signal for the NYSE Index was presumed to have taken place whenever the level of the index rose on a daily closing basis from below to above the moving average employed.\""
+  ]
+ }
+}

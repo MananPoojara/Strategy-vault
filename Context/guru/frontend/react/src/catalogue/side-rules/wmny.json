@@ -1,0 +1,110 @@
+{
+ "wmny_trend_rsi21": {
+  "source": "Working Money 2003 compilation (PDF), Matt Blackman, In Search Of The Trendilator, PDF p.305 (test setup) and p.306 (formulas)",
+  "long": [
+   "F|I would test a 21-period relative strength index (RSI) using 30-70 crossovers to generate buy and sell signals.",
+   "F|Trades were entered at the open the day after signals were generated.",
+   "E|Enter Long / Close Short Cross(RSI(21), 30)",
+   "E|A buy signal is generated when the RSI line moves up across the 30 line",
+   "X|Enter Short / Close Long Cross(70, RSI(21))"
+  ],
+  "short": [
+   "F|I would test a 21-period relative strength index (RSI) using 30-70 crossovers to generate buy and sell signals.",
+   "F|Trades were entered at the open the day after signals were generated.",
+   "E|Enter Short / Close Long Cross(70, RSI(21))",
+   "E|and a sell when it moves down across the 70 line",
+   "X|Enter Long / Close Short Cross(RSI(21), 30)"
+  ]
+ },
+ "wmny_trend_rsi_ma": {
+  "source": "Working Money 2003 compilation (PDF), Matt Blackman, In Search Of The Trendilator, PDF p.305 (test setup), p.307 (formulas) and p.308 (Figure 4 caption)",
+  "long": [
+   "F|Periods for the RSI indicator line (Opt1) ranged from a low of 3 to a high of 50 in steps of 2. Next, I set the moving average of a second RSI indicator with optimization (Opt2) ranging from 3 to 60 in steps of 2. I took the moving average of this line with a third optimization period (Opt3) of 5 to 20 in steps of 5.",
+   "F|The top optimization period was 15, 5, and 10, with an average annual group return of 31.26%.",
+   "F|Trades were entered at the open the day after signals were generated.",
+   "E|Enter Long / Close Short Cross(RSI(Opt1), Mov(RSI(Opt2),Opt3,S))",
+   "X|Enter Short / Close Long Cross(Mov(RSI(Opt2),Opt3,S), RSI(Opt1))"
+  ],
+  "short": [
+   "F|Periods for the RSI indicator line (Opt1) ranged from a low of 3 to a high of 50 in steps of 2. Next, I set the moving average of a second RSI indicator with optimization (Opt2) ranging from 3 to 60 in steps of 2. I took the moving average of this line with a third optimization period (Opt3) of 5 to 20 in steps of 5.",
+   "F|The top optimization period was 15, 5, and 10, with an average annual group return of 31.26%.",
+   "F|Trades were entered at the open the day after signals were generated.",
+   "E|Enter Short / Close Long Cross(Mov(RSI(Opt2),Opt3,S), RSI(Opt1))",
+   "X|Enter Long / Close Short Cross(RSI(Opt1), Mov(RSI(Opt2),Opt3,S))"
+  ]
+ },
+ "wmny_trend_srsi": {
+  "source": "Working Money 2003 compilation (PDF), Matt Blackman, In Search Of The Trendilator, PDF p.305 (test setup) and p.310 (formulas)",
+  "long": [
+   "F|I would also test a hybrid between the stochastic oscillator and the RSI - called the stochasticRSI - using 10-periods with 20-80 crossovers triggering buys/sells.",
+   "F|Trades were entered at the open the day after signals were generated.",
+   "E|Enter Long / Close Short Cross((Sum(RSI(10)-LLV(RSI(10),10),3)/Sum(HHV(RSI(10),10)-LLV(RSI(10),10),3))*100, 20)",
+   "X|Enter Short / Close Long Cross(80, (Sum(RSI(10)-LLV(RSI(10),10),3)/Sum(HHV(RSI(10),10)-LLV(RSI(10),10),3))*100)"
+  ],
+  "short": [
+   "F|I would also test a hybrid between the stochastic oscillator and the RSI - called the stochasticRSI - using 10-periods with 20-80 crossovers triggering buys/sells.",
+   "F|Trades were entered at the open the day after signals were generated.",
+   "E|Enter Short / Close Long Cross(80, (Sum(RSI(10)-LLV(RSI(10),10),3)/Sum(HHV(RSI(10),10)-LLV(RSI(10),10),3))*100)",
+   "X|Enter Long / Close Short Cross((Sum(RSI(10)-LLV(RSI(10),10),3)/Sum(HHV(RSI(10),10)-LLV(RSI(10),10),3))*100, 20)"
+  ]
+ },
+ "wmny_trend_srsi_ma": {
+  "source": "Working Money 2003 compilation (PDF), Matt Blackman, In Search Of The Trendilator, PDF p.305 (test setup), p.311-312 (formulas and optimization ranges)",
+  "long": [
+   "F|StochRSI:=Sum(RSI(opt1)-LLV(RSI(opt1),opt1),3)/Sum(HHV(RSI(opt1),opt1)-LLV(RSI(opt1),opt1),3)*100;",
+   "F|MASRSI:=Mov(Sum(RSI(opt2)-LLV(RSI(opt2),opt2),3)/Sum(HHV(RSI(opt2),opt2) -LLV(RSI(opt2),opt2),3)*100,opt3, S);",
+   "F|The periods for the stochasticRSI indicator line (Opt1) ranged from a low of 3 to a high of 50 in steps of 2. Next, the moving average of a second stochasticRSI with optimization (Opt2) were set, ranging from 3 to 60 in steps of 2. The moving average of this line was taken with a third optimization period (Opt3) of 5 to 20 in steps of 5.",
+   "F|The highest-scoring group was for the periods of 8, 25, and 5 days.",
+   "F|Trades were entered at the open the day after signals were generated.",
+   "E|Cross(StochRSI, MASRSI) [the \"Enter Long / Close Short\" rule]",
+   "X|Cross(MASRSI, StochRSI) [the \"Enter Short / Close Long\" rule]"
+  ],
+  "short": [
+   "F|StochRSI:=Sum(RSI(opt1)-LLV(RSI(opt1),opt1),3)/Sum(HHV(RSI(opt1),opt1)-LLV(RSI(opt1),opt1),3)*100;",
+   "F|MASRSI:=Mov(Sum(RSI(opt2)-LLV(RSI(opt2),opt2),3)/Sum(HHV(RSI(opt2),opt2) -LLV(RSI(opt2),opt2),3)*100,opt3, S);",
+   "F|The periods for the stochasticRSI indicator line (Opt1) ranged from a low of 3 to a high of 50 in steps of 2. Next, the moving average of a second stochasticRSI with optimization (Opt2) were set, ranging from 3 to 60 in steps of 2. The moving average of this line was taken with a third optimization period (Opt3) of 5 to 20 in steps of 5.",
+   "F|The highest-scoring group was for the periods of 8, 25, and 5 days.",
+   "F|Trades were entered at the open the day after signals were generated.",
+   "E|Cross(MASRSI, StochRSI) [the \"Enter Short / Close Long\" rule]",
+   "X|Cross(StochRSI, MASRSI) [the \"Enter Long / Close Short\" rule]"
+  ]
+ },
+ "wmny_nhnl_ratio": {
+  "source": "Working Money 2002 compilation (PDF), Peterson, Trading Systems Using Multiple Indicators (new-high/new-low ratio MACD), PDF p.73-75",
+  "long": [
+   "F|From looking at the chart, I also knew I would need to pick separate threshold values for entering longs and shorts, as well as exiting.",
+   "F|nh:=Security(\"c:\\test\\x.nasd-h\",C); nl:=Security(\"c:\\test\\x.nasd-l\",C); ratio:=nh/(nh+nl); diff:=Mov(ratio,opt1,E)-Mov(ratio,opt2,E); signal:=Mov(diff,opt3,E);",
+   "F|The optimization values for opt1 through opt 7 were 7, 16, 2, 0.4, 1, 0.3, and 0.6.",
+   "F|It uses a one-day delay on entry but exits on the same day as the day of the close signal.",
+   "E|Enter Long: ratio>opt4 AND signal>diff",
+   "X|Close Long: ratio<opt6 AND signal<diff"
+  ],
+  "short": [
+   "F|From looking at the chart, I also knew I would need to pick separate threshold values for entering longs and shorts, as well as exiting.",
+   "F|nh:=Security(\"c:\\test\\x.nasd-h\",C); nl:=Security(\"c:\\test\\x.nasd-l\",C); ratio:=nh/(nh+nl); diff:=Mov(ratio,opt1,E)-Mov(ratio,opt2,E); signal:=Mov(diff,opt3,E);",
+   "F|The optimization values for opt1 through opt 7 were 7, 16, 2, 0.4, 1, 0.3, and 0.6.",
+   "F|It uses a one-day delay on entry but exits on the same day as the day of the close signal.",
+   "E|Enter Short: ratio<opt5 AND signal<diff",
+   "X|Close Short: ratio>opt7 AND signal<diff"
+  ]
+ },
+ "wmny_nhnl_ratio_nse": {
+  "source": "Working Money 2002 compilation (PDF), Peterson, Trading Systems Using Multiple Indicators (new-high/new-low ratio MACD), PDF p.73-75 (same book rules; NSE counts are the vault's adaptation, not in the book)",
+  "long": [
+   "F|From looking at the chart, I also knew I would need to pick separate threshold values for entering longs and shorts, as well as exiting.",
+   "F|nh:=Security(\"c:\\test\\x.nasd-h\",C); nl:=Security(\"c:\\test\\x.nasd-l\",C); ratio:=nh/(nh+nl); diff:=Mov(ratio,opt1,E)-Mov(ratio,opt2,E); signal:=Mov(diff,opt3,E);",
+   "F|The optimization values for opt1 through opt 7 were 7, 16, 2, 0.4, 1, 0.3, and 0.6.",
+   "F|It uses a one-day delay on entry but exits on the same day as the day of the close signal.",
+   "E|Enter Long: ratio>opt4 AND signal>diff",
+   "X|Close Long: ratio<opt6 AND signal<diff"
+  ],
+  "short": [
+   "F|From looking at the chart, I also knew I would need to pick separate threshold values for entering longs and shorts, as well as exiting.",
+   "F|nh:=Security(\"c:\\test\\x.nasd-h\",C); nl:=Security(\"c:\\test\\x.nasd-l\",C); ratio:=nh/(nh+nl); diff:=Mov(ratio,opt1,E)-Mov(ratio,opt2,E); signal:=Mov(diff,opt3,E);",
+   "F|The optimization values for opt1 through opt 7 were 7, 16, 2, 0.4, 1, 0.3, and 0.6.",
+   "F|It uses a one-day delay on entry but exits on the same day as the day of the close signal.",
+   "E|Enter Short: ratio<opt5 AND signal<diff",
+   "X|Close Short: ratio>opt7 AND signal<diff"
+  ]
+ }
+}

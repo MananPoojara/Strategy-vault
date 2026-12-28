@@ -1,0 +1,21 @@
+{
+ "finv_double_bb": {
+  "source": "Forex Invasion System (Jones), System Setup and Rules, PDF p.11-14 (long), p.11, 13, 15, 19 (short)",
+  "long": [
+   "F|RSI: \"Period = 14 Apply to = close Levels = 40 - 60\"; Bollinger Bands: \"Period = 20 Shift = 0 Deviations = 2 Apply to = close\" (p.11)",
+   "E|\"Price should hit Bollinger band's oversold level in two places, one following the other. (Double bottom).\" \"The double bottom should create a convergence in the RSI indicator. If it didn't, then it's not a valid signal. Ignore it.\" (p.12)",
+   "E|\"Enter the market right after a buy/sell signal.\" (p.14)",
+   "X|Day trading: \"you got a buy signal. Enter the market and open a buy order. exit when: 1 – the price hit the upper level of the Bollinger band, or 2 – the RSI indicator reach the 40 line.\" (p.14)",
+   "X|Swing/Weekly Trading Strategy: \"Your target is an opposite signal. if you opened a buy order, then you should close it when you get a sell signal. And if opened a sell order, then you should close it when you get a buy signal.\" (p.16)",
+   "X|\"The stoploss for a Buy signal is the lowest bottom level + 30 pips.\" (p.18)"
+  ],
+  "short": [
+   "F|RSI: \"Period = 14 Apply to = close Levels = 40 - 60\"; Bollinger Bands: \"Period = 20 Shift = 0 Deviations = 2 Apply to = close\" (p.11)",
+   "E|\"Price should hit Bollinger Band's overbought level in two places, one following the other. (Double top).\" \"The double top should create a divergence in the RSI indicator. If it didn't, then it's not a valid signal. Ignore it.\" (p.13)",
+   "E|\"Enter the market right after a buy/sell signal.\" (p.14)",
+   "X|Day trading: \"you got a sell signal. Enter the market and open a sell order. Exit when: 1 – the price hit the lower level of the Bollinger bands, or 2 – the RSI indictor reaches the 60 line.\" (p.15)",
+   "X|Swing/Weekly Trading Strategy: \"Your target is an opposite signal. if you opened a buy order, then you should close it when you get a sell signal. And if opened a sell order, then you should close it when you get a buy signal.\" (p.16)",
+   "X|\"The stoploss for a Sell signal is the highest top level + 30 pips.\" (p.19)"
+  ]
+ }
+}

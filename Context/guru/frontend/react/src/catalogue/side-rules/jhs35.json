@@ -1,0 +1,27 @@
+{
+ "jhs35_spike35": {
+  "source": "The Spike-35 System (Side1-20.pdf), Sections III-VIII, PDF p.8-9 (HIP/LOP change of trend), p.10 and p.12 (Thirteen Day Rule), p.14-15 (entry), p.16 (exit), p.17-18 (re-entry); OCR text slips corrected",
+  "long": [
+   "E|\"In a down market, when there is a reversal and the market then closes above the two previous HIP's, this is a change of trend (see Figure 14).\"",
+   "E|\"If there is a change of trend, as defined by Change of Trend Rule 1, you will enter the market at the close on the day the trend changes.\"",
+   "E|\"In a down market, when there is a reversal and the market then closes above the previous thirteen closes, this is a change of trend (see Figure 20).\"",
+   "E|\"If there is a change of trend, as defined by Change of Trend Rule 2, you will enter the market at the close on the day the trend changes.\"",
+   "A|\"If the market penetrates the four previous closes, without a change of trend, you re-enter the market in the direction of the trend.\"",
+   "A|\"Note that re-entry occurs at the price level of the highest of the four previous closes.\"",
+   "A|\"If there is a tight congestion, you would then re-enter long only on penetration of the highest high of the previous 4 days.\"",
+   "X|\"Set your stop at the lower (higher if short) of the two previous closes (see Figures 33 and 34).\"",
+   "X|\"If this level is penetrated, close out your position.\""
+  ],
+  "short": [
+   "E|\"In an up market, when there is a reversal and the market closes below the two previous LOP's, this is a change of trend (see Figure 17).\"",
+   "E|\"If there is a change of trend, as defined by Change of Trend Rule 1, you will enter the market at the close on the day the trend changes.\"",
+   "E|\"In an up market, when there is a reversal and the market then closes below the previous 13 closes, this is a change of trend (see Figure 23).\"",
+   "E|\"If there is a change of trend, as defined by Change of Trend Rule 2, you will enter the market at the close on the day the trend changes.\"",
+   "A|\"If the market penetrates the four previous closes, without a change of trend, you re-enter the market in the direction of the trend.\"",
+   "A|\"On the short side, naturally, you would be looking for a penetration below the lowest of the four previous closes.\"",
+   "A|\"Likewise, you would re-enter short only on penetration of the lowest low of the previous 4 days.\"",
+   "X|\"Set your stop at the lower (higher if short) of the two previous closes (see Figures 33 and 34).\"",
+   "X|\"If this level is penetrated, close out your position.\""
+  ]
+ }
+}

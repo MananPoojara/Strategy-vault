@@ -1,0 +1,38 @@
+{
+ "mlhpt_ma3": {
+  "source": "Marcel Link, High Probability Trading, Ch.6 Multiple Moving Averages, PDF p.128-129 (printed 108-109) (long and short)",
+  "long": [
+   "F|\"A simple moving average crossover system a day trader can use involves looking at three moving averages on a 5-minute chart, say, 10, 35, and 50\"",
+   "E|\"Buy when the close is above the 50-period average and the 10-period average is above both the 35- and the 50-period averages.\"",
+   "X|\"If the close is above the 50-period average but the 10-period average is below the 35-period average exit longs but do not go short.\""
+  ],
+  "short": [
+   "F|\"A simple moving average crossover system a day trader can use involves looking at three moving averages on a 5-minute chart, say, 10, 35, and 50\"",
+   "E|\"Sell when the close is below the 50-period average and the 10-period average is below both the 35- and the 50-period averages.\"",
+   "X|\"If the close is below the 50-period average but the 10-period average is above the 35-period average, exit shorts but do not go long.\""
+  ]
+ },
+ "mlhpt_sample": {
+  "source": "Marcel Link, High Probability Trading, Ch.12 System Trading, sample system, PDF p.283-284 (printed 263-264) (long and short)",
+  "long": [
+   "F|\"Input: Length(10), BSE(10), LengthADX(10), SD(.5)Length1(10),Length2(35);\"",
+   "E|\"If Close > Highest(High,Length)[1] + StdDev(Close,10)[1]* SD Then Buy(“Buy1”) On Close;\"",
+   "X|\"ExitLong(“Stop1”) From Entry(“Buy1”) at$ Close - 2*StdDev(Close,10) Stop;\"",
+   "X|\"If ADX(LengthADX)> 30 Then\"",
+   "X|\"If Average(Close,Length1) Crosses Below Average(Close,Length2) Then ExitLong (“ExitL1”);\"",
+   "X|\"Else If ADX(LengthADX) < 20 Then\"",
+   "X|\"If BarsSinceEntry=BSE Then ExitLong(“ExitL2”);\"",
+   "X|\"Else If SlowD(14)> 85 Then ExitLong(“ExitL3”);\""
+  ],
+  "short": [
+   "F|\"Input: Length(10), BSE(10), LengthADX(10), SD(.5)Length1(10),Length2(35);\"",
+   "E|\"If Close < Lowest(Low,Length)[1] - StdDev(Close,10)[1]* SD Then Sell(“Sell1”)On Close;\"",
+   "X|\"ExitShort(“Stop2”) From Entry(“Sell1”) at$ Close + 2*StdDev(Close,10) Stop;\"",
+   "X|\"If ADX(LengthADX)> 30 Then\"",
+   "X|\"If Average(Close,Length1) Crosses Above Average(Close,Length2) Then ExitShort (“ExitS1”);\"",
+   "X|\"Else If ADX(LengthADX) < 20 Then\"",
+   "X|\"If BarsSinceEntry=BSE then ExitShort(“ExitL2”);\"",
+   "X|\"If SlowD(14)< 15 Then ExitShort(“ExitL3”);\""
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "dunci_ma100": {
+  "source": "Commodity Investing: Maximizing Returns through Fundamental Analysis (Dunsby et al.), Ch.20 \"Some Building Blocks of a Commodity Futures Trading System\", Trend Following, PDF p.251 (long and short; printed p.235) and p.252 (results)",
+  "long": [
+   "E|\"Whenever the price is above its n-day moving average, the strategy is long\"",
+   "E|\"To explore the potential of this strategy a simple 100-day moving average strategy is run on a wide selection of commodities.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|\"whenever the price is below its n-day moving average, the strategy is short\"",
+   "E|\"To explore the potential of this strategy a simple 100-day moving average strategy is run on a wide selection of commodities.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

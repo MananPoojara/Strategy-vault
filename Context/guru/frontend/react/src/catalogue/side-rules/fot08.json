@@ -1,0 +1,99 @@
+{
+ "fot08_3bar": {
+  "source": "Futures & Options Trader, August 2008, Trading Strategies: Improving the three-bar pullback pattern, Strategy code (Three-bar short-term strategy), PDF/printed p.10 (long and short; page image viewed)",
+  "long": [
+   "F|\"TrixLine = trix( Price, TrixLength ); SignalLine = xaverage(TrixLine, SignalLineLength);\" and \"if TrixLine > SignalLine then TrendState = UpTrend else TrendState = DownTrend;\" (F&OT Aug 2008 p.10)",
+   "F|\"LongCondition = c < o and c[1] < o[1] and c[2] < o[2];\" (p.10)",
+   "E|\"if TrendState[3] = UpTrend and LongCondition then begin BuyTrigger = true; BuyPrice = h; SellTrigger = false; end;\" and \"if BuyTrigger then buy next bar at BuyPrice stop;\" (p.10)",
+   "E|\"if marketposition = 0 then begin BuyTrigger = false; SellTrigger = false; end;\" (p.10)",
+   "X|\"if marketposition = 1 then begin sell next bar at highest(h, History) limit; sell next bar at lowest(l, History) stop;\" (p.10)"
+  ],
+  "short": [
+   "F|\"TrixLine = trix( Price, TrixLength ); SignalLine = xaverage(TrixLine, SignalLineLength);\" and \"if TrixLine > SignalLine then TrendState = UpTrend else TrendState = DownTrend;\" (F&OT Aug 2008 p.10)",
+   "F|\"ShortCondition = c > o and c[1] > o[1] and c[2] > o[2];\" (p.10)",
+   "E|\"if TrendState[3] = DownTrend and ShortCondition then begin SellTrigger = true; SellPrice = l; BuyTrigger = false; end;\" and \"if SellTrigger then sellshort next bar at SellPrice stop;\" (p.10)",
+   "E|\"if marketposition = 0 then begin BuyTrigger = false; SellTrigger = false; end;\" (p.10)",
+   "X|\"if marketposition = -1 then begin buytocover next bar at lowest(l, History) limit; buytocover next bar at highest(h, History) stop;\" (p.10)"
+  ]
+ },
+ "fot08_bbtrend": {
+  "source": "Futures & Options Trader, November 2008, Two systems are better than one: Bollinger Band breakout system, Trade rules, p.10 (long and short)",
+  "long": [
+   "E|\"1. Go long if price closes above the upper Bollinger Band (using a 20-day SMA and two-standard-deviation bands).\" (p.10)",
+   "X|\"3. Exit all trades with a stop-loss order when price reaches the 20-day SMA.\" (p.10)"
+  ],
+  "short": [
+   "E|\"2. Sell short if price closes below the lower Bollinger Band.\" (p.10)",
+   "X|\"3. Exit all trades with a stop-loss order when price reaches the 20-day SMA.\" (p.10)"
+  ]
+ },
+ "fot08_gapfade": {
+  "source": "Futures & Options Trader, September 2008, Trading Strategies: Fading the opening gap, Trade rules, p.8 (long and short)",
+  "long": [
+   "E|\"1. Go long if price opens below the lowest low of the past 10, 20, 30…100 days.\" (p.8)",
+   "X|\"3. Exit at the close.\" (p.8)"
+  ],
+  "short": [
+   "E|\"2. Sell short if price opens above the highest high of the past 10, 20, 30…100 days.\" (p.8)",
+   "X|\"3. Exit at the close.\" (p.8)"
+  ]
+ },
+ "fot08_keltner_w": {
+  "source": "Futures & Options Trader, February 2010, Weekly Keltner channel system (Kurczek and Knapp), The rules are, p.6 (long and short)",
+  "long": [
+   "F|\"The middle line is a 10-bar simple moving average (SMA) of the bar's \"typical price,\" which is the sum of the high, low, and close divided by three: (close + high + low)/3. The upper band is the middle line plus the 10-day moving average of the high minus low; the lower band is the middle line minus the 10-day moving average of the high minus low.\" (F&OT Feb 2010 p.6)",
+   "F|\"The system was tested on weekly data\" (p.6)",
+   "E|\"1. Enter long and exit short when price crosses above upper Keltner channel.\" (p.6)",
+   "X|\"2. Enter short and exit long when price crosses below lower Keltner channel.\" (p.6)"
+  ],
+  "short": [
+   "F|\"The middle line is a 10-bar simple moving average (SMA) of the bar's \"typical price,\" which is the sum of the high, low, and close divided by three: (close + high + low)/3. The upper band is the middle line plus the 10-day moving average of the high minus low; the lower band is the middle line minus the 10-day moving average of the high minus low.\" (F&OT Feb 2010 p.6)",
+   "F|\"The system was tested on weekly data\" (p.6)",
+   "E|\"2. Enter short and exit long when price crosses below lower Keltner channel.\" (p.6)",
+   "X|\"1. Enter long and exit short when price crosses above upper Keltner channel.\" (p.6)"
+  ]
+ },
+ "fot08_pretrend": {
+  "source": "Futures & Options Trader, July 2008, Trading Strategies: Pre-trend reversal system (Krutsinger), Trade rules, p.8-9 (long and short)",
+  "long": [
+   "E|\"Exit short and enter long if: 1. Today's close is below the close two days ago. 2. Today's range (high-low) is less than the average range of the last three days. 3. Today's close is less than today's open.\" (p.8) \"If all three rules are met, then buy tomorrow at today's closing price with a stop order.\" (p.9)",
+   "X|\"Exit long and enter short if: 1. Today's close is above the close two days ago. 2. Today's range (high-low) is less than the average range of the last three days. 3. Today's close is greater than today's open.\" (p.9) \"If all three rules are met, then sell tomorrow at today's closing price with a stop order.\" (p.9)",
+   "X|\"Additional exit rule (longs and shorts): Exit if the trade's duration is equal to or greater than the optimized length.\" (p.9)"
+  ],
+  "short": [
+   "E|\"Exit long and enter short if: 1. Today's close is above the close two days ago. 2. Today's range (high-low) is less than the average range of the last three days. 3. Today's close is greater than today's open.\" (p.9) \"If all three rules are met, then sell tomorrow at today's closing price with a stop order.\" (p.9)",
+   "X|\"Exit short and enter long if: 1. Today's close is below the close two days ago. 2. Today's range (high-low) is less than the average range of the last three days. 3. Today's close is less than today's open.\" (p.8) \"If all three rules are met, then buy tomorrow at today's closing price with a stop order.\" (p.9)",
+   "X|\"Additional exit rule (longs and shorts): Exit if the trade's duration is equal to or greater than the optimized length.\" (p.9)"
+  ]
+ },
+ "fot08_rsi9": {
+  "source": "Futures & Options Trader, November 2008, Two systems are better than one: RSI countertrend system, Trade rules, p.12 (long and short; page numbers taken from the text footers)",
+  "long": [
+   "E|\"1. Go long if the nine-day RSI is below 35, price closes above its 200-day SMA, and today's volume is less than yesterday's volume.\" (p.12)",
+   "X|\"2. Exit long trade if RSI closes above 65, or with a $7,500 stop-loss.\" (p.12)"
+  ],
+  "short": [
+   "E|\"3. Sell short if the nine-day RSI is above 65, price closes below the 200-day SMA, and today's volume is less than yesterday's volume.\" (p.12)",
+   "X|\"4. Exit short trade if the RSI closes below 35 or with a $7,500 stop-loss.\" (p.12)"
+  ]
+ },
+ "fot08_triple": {
+  "source": "Futures & Options Trader, January 2010, The triple screen futures system, p.8-9 (long exits p.8-9; short rules and exits p.9)",
+  "long": [
+   "F|\"Screen 1: The 200-bar SMA must be above its value 10 bars ago.\" (F&OT Jan 2010 p.8)",
+   "F|\"Screen 2: The low must be below the 15-bar SMA, the 100-bar SMA must be above its value 10 bars ago, and the 14-bar average directional movement index (ADX) must be above its value 10 bars ago.\" (p.8)",
+   "E|\"Screen 3: Buy on a stop at the previous bar's high plus one tick.\" (p.8)",
+   "X|\"1. Stop-loss: Place a stop-loss order 5 percent below the closing price of the bar that generated the entry signal.\" (p.8)",
+   "X|\"2. Profit target: Place a limit order 5 percent above the closing price of the bar that generated the entry signal.\" (p.8)",
+   "X|\"3. Trend reversal: Exit the position if the 100-bar SMA is less than its value 10 bars ago.\" (p.9)"
+  ],
+  "short": [
+   "F|\"Screen 1: The 200-bar SMA must be below its value 10 bars ago.\" (p.9)",
+   "F|\"Screen 2: The high must be above the 15-bar SMA, the 100-bar SMA must be below its value 10 bars ago, and the 14-bar ADX must be above its value 10 bars ago.\" (p.9)",
+   "E|\"Screen 3: Sell short on a stop at the previous bar's low minus one tick.\" (p.9)",
+   "X|\"1. Stop-loss: Place a stop-loss order 5 percent above the closing price of the bar that generated the entry signal\" (p.9)",
+   "X|\"2. Profit target: Place a limit order 5 percent below the closing price of the bar that generated the entry signal.\" (p.9)",
+   "X|\"Trend reversal: Exit the position if the 100-bar SMA is above its value 10 bars ago.\" (p.9)"
+  ]
+ }
+}

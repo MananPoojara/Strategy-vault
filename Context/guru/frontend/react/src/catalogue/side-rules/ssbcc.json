@@ -1,0 +1,19 @@
+{
+ "ssbcc_channel": {
+  "source": "Ford, Systems Trading for Spread Betting, Ch.14 Strategy Development, PDF p.161-163 (printed p.150-152; Tables 14.1 and 14.2) (long and short)",
+  "long": [
+   "F|\"1. Create a channel based on a long duration moving average of the high and low prices.\"",
+   "E|\"2. Go long if the close price breaks out above the channel.\"",
+   "E|Open Long: \"If Close[0] crosses above SMA(High, ChannelPeriod)\"",
+   "X|Close Long: \"If EMA(FastEMA[0]) crosses below EMA(SlowEMA[0])\"",
+   "X|Close Long: \"If Close[0] < SMA(High, ChannelPeriod)\"; \"the price has moved back inside the channel\""
+  ],
+  "short": [
+   "F|\"1. Create a channel based on a long duration moving average of the high and low prices.\"",
+   "E|\"3. Go short if the close price breaks below the channel.\"",
+   "E|Open Short: \"If Close[0] crosses below SMA(Low, ChannelPeriod)\"",
+   "X|Close Short: \"If EMA(FastEMA[0]) crosses above EMA(SlowEMA[0])\"",
+   "X|Close Short: \"If Close[0] > SMA(Low, ChannelPeriod)\"; \"the price has moved back inside the channel\""
+  ]
+ }
+}

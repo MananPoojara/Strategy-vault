@@ -1,0 +1,20 @@
+{
+ "scpanag_2close": {
+  "source": "Stocks & Commodities V.13 (Panagakis, \"Trading T-Bonds and Currencies\"), PDF p.3-4 (long) and PDF p.3 and p.6 (short)",
+  "long": [
+   "F|\"With this system, the only data you have to keep track of is the weekly high, low and closing prices of T-bonds and the yen.\"",
+   "E|\"When two weekly closes occur in a row that are higher than the highest price of the previous week, we get a buy signal\"",
+   "X|\"The rules of the system dictate that this position will normally be closed after eight weeks.\"",
+   "X|\"first, if we are long and there is a weekly close below the lowest price of the two higher weekly closes that gave us our entry signal, we would get flat\"",
+   "X|\"second, if we are long and during the eight weeks we get a sell signal (two consecutive weeks in which the market closes lower than the lowest price of the previous week), we would reverse our long position and go short\"",
+   "X|\"third, if we are long and weeks 7 and 8 both close at higher prices from the highest price from the previous week, (a buy signal), we would remain long, with the eighth week as our new starting point.\""
+  ],
+  "short": [
+   "F|\"With this system, the only data you have to keep track of is the weekly high, low and closing prices of T-bonds and the yen.\"",
+   "E|\"Whenever two weekly closes occur in a row that are lower than the lowest price of the previous week, we get a sell signal\"",
+   "X|\"We would close this position after eight weeks, unless we were to get one of our three signals.\"",
+   "X|\"we should stay short and begin the eight-week count all over again starting with February 12.\"",
+   "X|The book prints the three exceptions to the eight-week rule for a long position only."
+  ]
+ }
+}

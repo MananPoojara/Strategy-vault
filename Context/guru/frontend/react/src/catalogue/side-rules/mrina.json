@@ -1,0 +1,17 @@
+{
+ "mrina_xstoch14": {
+  "source": "Ruggiero, Inside Advantage Oct 1996, 'Trading Stochastics Mechanically', page 5 (scan ~hpa0011.jpg, page image viewed): extreme rule on T-Bonds",
+  "long": [
+   "F|If Slow K >95 then set a flag to buy",
+   "F|We tested these rules using both the standard 14 period Slow K and our adaptive Slow K.",
+   "E|If Buy Flag is True and SlowK has retraced to below 50 then buy when Slow K is higher than 2 days ago",
+   "X|Exit long when SlowK has risen to 85"
+  ],
+  "short": [
+   "F|If Slow K<5 then set a flag to sell",
+   "F|We tested these rules using both the standard 14 period Slow K and our adaptive Slow K.",
+   "E|If Sell Flag is True and SlowK has retraces up to 50 then sell when Slow K is lower than 2 days ago",
+   "X|Exit Short when SlowK has fallen to 15"
+  ]
+ }
+}

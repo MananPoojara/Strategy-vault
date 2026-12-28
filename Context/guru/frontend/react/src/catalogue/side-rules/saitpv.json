@@ -1,0 +1,15 @@
+{
+ "saitpv_cross": {
+  "source": "Stocks & Commodities V14:3, Traders' Tips (Saitta, \"A price- and volume-based system\"), PDF p.1 (long) and p.1 (short)",
+  "long": [
+   "F|\"The first input of length will have a default of 20 to represent the length of the moving average, while the second input is length2 with a default of 10, the average of the volume.\"",
+   "E|\"Long Entry: Close crosses over Average(Close,Length) and Volume > Average(Volume,Length2)\" (\"select the enter or exit on close order\")",
+   "X|\"Long Exit: Close crosses below Average(Close,Length)\""
+  ],
+  "short": [
+   "F|\"The first input of length will have a default of 20 to represent the length of the moving average, while the second input is length2 with a default of 10, the average of the volume.\"",
+   "E|\"Short Entry: Close crosses below Average(Close,Length) and Volume > Average(Volume,Length2)\" (\"select the enter or exit on close order\")",
+   "X|\"Short Exit: Close crosses over Average(Close,Length)\""
+  ]
+ }
+}

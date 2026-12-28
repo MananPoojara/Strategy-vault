@@ -1,0 +1,146 @@
+{
+ "stwds_ma5": {
+  "source": "Sullivan, Timmermann & White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Sec. III, B. Moving Averages, PDF p.14-15 (long and short)",
+  "long": [
+   "F|\"The moving average for a particular day is calculated as the arithmetic average of prices over the previous n days, including the current day\" (footnote 12).",
+   "E|Gartley (1935): \"Thus, when the price trend reaches a bottom, and turns upward, the upside penetration of the moving average is regarded as a buy signal.\"",
+   "X|Gartley (1935): \"In an uptrend, long commitments are retained as long as the price trend remains above the moving average. Thus, when the price trend reaches a top, and turns downward, the downside penetration of the moving average is regarded as a sell signal.\""
+  ],
+  "short": [
+   "F|\"The moving average for a particular day is calculated as the arithmetic average of prices over the previous n days, including the current day\" (footnote 12).",
+   "E|Gartley (1935): \"when the price trend reaches a top, and turns downward, the downside penetration of the moving average is regarded as a sell signal.\"",
+   "X|Gartley (1935): \"Similarly, in a downtrend, short positions are held as long as the price trend remains below the moving average. Thus, when the price trend reaches a bottom, and turns upward, the upside penetration of the moving average is regarded as a buy signal.\""
+  ]
+ },
+ "stwds_ma5_b001": {
+  "source": "Sullivan, Timmermann & White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Sec. III, B. Moving Averages, PDF p.14-15 (long and short)",
+  "long": [
+   "F|\"The moving average for a particular day is calculated as the arithmetic average of prices over the previous n days, including the current day\" (footnote 12).",
+   "F|\"The fixed percentage band filter requires that the buy or sell signal exceed the moving average by a fixed multiplicative amount, b.\"",
+   "E|Gartley (1935): \"Thus, when the price trend reaches a bottom, and turns upward, the upside penetration of the moving average is regarded as a buy signal.\"",
+   "X|Gartley (1935): \"In an uptrend, long commitments are retained as long as the price trend remains above the moving average. Thus, when the price trend reaches a top, and turns downward, the downside penetration of the moving average is regarded as a sell signal.\""
+  ],
+  "short": [
+   "F|\"The moving average for a particular day is calculated as the arithmetic average of prices over the previous n days, including the current day\" (footnote 12).",
+   "F|\"The fixed percentage band filter requires that the buy or sell signal exceed the moving average by a fixed multiplicative amount, b.\"",
+   "E|Gartley (1935): \"when the price trend reaches a top, and turns downward, the downside penetration of the moving average is regarded as a sell signal.\"",
+   "X|Gartley (1935): \"Similarly, in a downtrend, short positions are held as long as the price trend remains below the moving average. Thus, when the price trend reaches a bottom, and turns upward, the upside penetration of the moving average is regarded as a buy signal.\""
+  ]
+ },
+ "stwds_ma2_b001": {
+  "source": "Sullivan, Timmermann & White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Sec. III, B. Moving Averages, PDF p.14-15 (long and short)",
+  "long": [
+   "F|\"The moving average for a particular day is calculated as the arithmetic average of prices over the previous n days, including the current day\" (footnote 12).",
+   "F|\"The fixed percentage band filter requires that the buy or sell signal exceed the moving average by a fixed multiplicative amount, b.\"",
+   "E|Gartley (1935): \"Thus, when the price trend reaches a bottom, and turns upward, the upside penetration of the moving average is regarded as a buy signal.\"",
+   "X|Gartley (1935): \"In an uptrend, long commitments are retained as long as the price trend remains above the moving average. Thus, when the price trend reaches a top, and turns downward, the downside penetration of the moving average is regarded as a sell signal.\""
+  ],
+  "short": [
+   "F|\"The moving average for a particular day is calculated as the arithmetic average of prices over the previous n days, including the current day\" (footnote 12).",
+   "F|\"The fixed percentage band filter requires that the buy or sell signal exceed the moving average by a fixed multiplicative amount, b.\"",
+   "E|Gartley (1935): \"when the price trend reaches a top, and turns downward, the downside penetration of the moving average is regarded as a sell signal.\"",
+   "X|Gartley (1935): \"Similarly, in a downtrend, short positions are held as long as the price trend remains below the moving average. Thus, when the price trend reaches a bottom, and turns upward, the upside penetration of the moving average is regarded as a buy signal.\""
+  ]
+ },
+ "stwds_obv2": {
+  "source": "Sullivan, Timmermann & White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Sec. III, E. On-Balance Volume Averages, PDF p.16 and B. Moving Averages, PDF p.14-15 (long and short)",
+  "long": [
+   "F|\"The on-balance volume (OBV) indicator ... is calculated by keeping a running total of the indicator each day and adding the entire amount of daily volume when the closing price increases, and subtracting the daily volume when the closing price decreases. We then apply a moving average of n days to the OBV indicator, as suggested in Gartley (1935).\"",
+   "F|\"The moving average for a particular day is calculated as the arithmetic average of prices over the previous n days, including the current day\" (footnote 12).",
+   "E|\"The OBV trading rules employed are the same as for the moving average trading rules, except in this case the value of interest is the OBV indicator rather than price.\"",
+   "E|Gartley (1935): \"Thus, when the price trend reaches a bottom, and turns upward, the upside penetration of the moving average is regarded as a buy signal.\"",
+   "X|Gartley (1935): \"In an uptrend, long commitments are retained as long as the price trend remains above the moving average. Thus, when the price trend reaches a top, and turns downward, the downside penetration of the moving average is regarded as a sell signal.\""
+  ],
+  "short": [
+   "F|\"The on-balance volume (OBV) indicator ... is calculated by keeping a running total of the indicator each day and adding the entire amount of daily volume when the closing price increases, and subtracting the daily volume when the closing price decreases. We then apply a moving average of n days to the OBV indicator, as suggested in Gartley (1935).\"",
+   "F|\"The moving average for a particular day is calculated as the arithmetic average of prices over the previous n days, including the current day\" (footnote 12).",
+   "E|\"The OBV trading rules employed are the same as for the moving average trading rules, except in this case the value of interest is the OBV indicator rather than price.\"",
+   "E|Gartley (1935): \"when the price trend reaches a top, and turns downward, the downside penetration of the moving average is regarded as a sell signal.\"",
+   "X|Gartley (1935): \"Similarly, in a downtrend, short positions are held as long as the price trend remains below the moving average. Thus, when the price trend reaches a bottom, and turns upward, the upside penetration of the moving average is regarded as a buy signal.\""
+  ]
+ },
+ "stwds_obv30_75": {
+  "source": "Sullivan, Timmermann & White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Sec. III, E. On-Balance Volume Averages, PDF p.16 and B. Moving Averages, PDF p.14-15 (long and short)",
+  "long": [
+   "F|\"The on-balance volume (OBV) indicator ... is calculated by keeping a running total of the indicator each day and adding the entire amount of daily volume when the closing price increases, and subtracting the daily volume when the closing price decreases. We then apply a moving average of n days to the OBV indicator, as suggested in Gartley (1935).\"",
+   "F|\"The moving average for a particular day is calculated as the arithmetic average of prices over the previous n days, including the current day\" (footnote 12).",
+   "E|\"Buy and sell signals can be generated by cross-overs of a slow moving average by a fast moving average, where a slow MA is calculated over a greater number of days than the fast MA.\"",
+   "E|\"The OBV trading rules employed are the same as for the moving average trading rules, except in this case the value of interest is the OBV indicator rather than price.\"",
+   "E|Gartley (1935): \"Thus, when the price trend reaches a bottom, and turns upward, the upside penetration of the moving average is regarded as a buy signal.\"",
+   "X|Gartley (1935): \"In an uptrend, long commitments are retained as long as the price trend remains above the moving average. Thus, when the price trend reaches a top, and turns downward, the downside penetration of the moving average is regarded as a sell signal.\""
+  ],
+  "short": [
+   "F|\"The on-balance volume (OBV) indicator ... is calculated by keeping a running total of the indicator each day and adding the entire amount of daily volume when the closing price increases, and subtracting the daily volume when the closing price decreases. We then apply a moving average of n days to the OBV indicator, as suggested in Gartley (1935).\"",
+   "F|\"The moving average for a particular day is calculated as the arithmetic average of prices over the previous n days, including the current day\" (footnote 12).",
+   "E|\"Buy and sell signals can be generated by cross-overs of a slow moving average by a fast moving average, where a slow MA is calculated over a greater number of days than the fast MA.\"",
+   "E|\"The OBV trading rules employed are the same as for the moving average trading rules, except in this case the value of interest is the OBV indicator rather than price.\"",
+   "E|Gartley (1935): \"when the price trend reaches a top, and turns downward, the downside penetration of the moving average is regarded as a sell signal.\"",
+   "X|Gartley (1935): \"Similarly, in a downtrend, short positions are held as long as the price trend remains below the moving average. Thus, when the price trend reaches a bottom, and turns upward, the upside penetration of the moving average is regarded as a buy signal.\""
+  ]
+ },
+ "stwds_sr5_b005_c5": {
+  "source": "Sullivan, Timmermann & White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Sec. III, C. Support and Resistance, PDF p.15-16 (long and short)",
+  "long": [
+   "E|\"A simple trading rule based on the notion of support and resistance (S&R) is to buy when the closing price exceeds the maximum price over the previous n days\"",
+   "F|\"As with the moving average rules, a fixed percentage band filter, b, ... can be included.\"",
+   "X|\"positions can be held for a prespecified number of days, c.\""
+  ],
+  "short": [
+   "E|\"A simple trading rule based on the notion of support and resistance (S&R) is to ... sell when the closing price is less than the minimum price over the previous n days.\"",
+   "F|\"As with the moving average rules, a fixed percentage band filter, b, ... can be included.\"",
+   "X|\"positions can be held for a prespecified number of days, c.\""
+  ]
+ },
+ "stwds_ch20_x075_c5": {
+  "source": "Sullivan, Timmermann & White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Sec. III, D. Channel Break-Outs, PDF p.16 (long and short)",
+  "long": [
+   "F|\"A channel (sometimes referred to as a trading range) can be said to occur when the high over the previous n days is within x percent of the low over the previous n days, not including the current price.\"",
+   "E|\"The rules we develop for testing the channel break-out are to buy when the closing price exceeds the channel\"",
+   "X|\"Long and short positions are held for a fixed number of days, c.\""
+  ],
+  "short": [
+   "F|\"A channel (sometimes referred to as a trading range) can be said to occur when the high over the previous n days is within x percent of the low over the previous n days, not including the current price.\"",
+   "E|\"The rules we develop for testing the channel break-out are to ... sell when the price moves below the channel.\"",
+   "X|\"Long and short positions are held for a fixed number of days, c.\""
+  ]
+ },
+ "stwds_ch200_x15_c50": {
+  "source": "Sullivan, Timmermann & White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Sec. III, D. Channel Break-Outs, PDF p.16 (long and short)",
+  "long": [
+   "F|\"A channel (sometimes referred to as a trading range) can be said to occur when the high over the previous n days is within x percent of the low over the previous n days, not including the current price.\"",
+   "E|\"The rules we develop for testing the channel break-out are to buy when the closing price exceeds the channel\"",
+   "X|\"Long and short positions are held for a fixed number of days, c.\""
+  ],
+  "short": [
+   "F|\"A channel (sometimes referred to as a trading range) can be said to occur when the high over the previous n days is within x percent of the low over the previous n days, not including the current price.\"",
+   "E|\"The rules we develop for testing the channel break-out are to ... sell when the price moves below the channel.\"",
+   "X|\"Long and short positions are held for a fixed number of days, c.\""
+  ]
+ },
+ "stwds_ch20_x01_c10": {
+  "source": "Sullivan, Timmermann & White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Sec. III, D. Channel Break-Outs, PDF p.16 (long and short)",
+  "long": [
+   "F|\"A channel (sometimes referred to as a trading range) can be said to occur when the high over the previous n days is within x percent of the low over the previous n days, not including the current price.\"",
+   "E|\"The rules we develop for testing the channel break-out are to buy when the closing price exceeds the channel\"",
+   "X|\"Long and short positions are held for a fixed number of days, c.\""
+  ],
+  "short": [
+   "F|\"A channel (sometimes referred to as a trading range) can be said to occur when the high over the previous n days is within x percent of the low over the previous n days, not including the current price.\"",
+   "E|\"The rules we develop for testing the channel break-out are to ... sell when the price moves below the channel.\"",
+   "X|\"Long and short positions are held for a fixed number of days, c.\""
+  ]
+ },
+ "stwds_filter_12_10": {
+  "source": "Sullivan, Timmermann & White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap, Sec. III, A. Filter Rules, PDF p.13-14 (long and short)",
+  "long": [
+   "F|\"a subsequent high is the highest closing price achieved while holding a particular long position.\"",
+   "E|Fama and Blume (1966): \"If the daily closing price of a particular security moves up at least x per cent, buy and hold the security\"",
+   "X|\"liquidating a long position when the price decreases y percent from the previous high\""
+  ],
+  "short": [
+   "F|\"Likewise, a subsequent low is the lowest closing price achieved while holding a particular short position.\"",
+   "E|Fama and Blume (1966): \"until its price moves down at least x per cent from a subsequent high, at which time simultaneously sell and go short.\"",
+   "X|\"covering a short position when the price increases y percent from the previous low.\""
+  ]
+ }
+}

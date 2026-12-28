@@ -1,0 +1,17 @@
+{
+ "afts_mac_ls": {
+  "source": "Carver, Advanced Futures Trading Strategies, strategy six, PDF p.137-138 (long and short) with the EWMAC(64,256) filter of strategy five, PDF p.128",
+  "long": [
+   "F|\"So instead of an SMA with a 64-day window, we have an EWMA with a 64-day span. Similarly, we can replace the 256-day SMA with a 256-day EWMA.\"",
+   "E|\"Hold a long position when they have been in a long uptrend, ...\"",
+   "E|\"Here, if N > 0 we go long (in an uptrend), ...\"",
+   "X|\"We would keep our position open, making small adjustments each day as price, FX and risk changed, until the trend filter reversed direction. At this point we'd close our position and put on a new trade in the opposite direction for a number of contracts reflecting the current optimal value of N.\""
+  ],
+  "short": [
+   "F|\"So instead of an SMA with a 64-day window, we have an EWMA with a 64-day span. Similarly, we can replace the 256-day SMA with a 256-day EWMA.\"",
+   "E|\"... and a short position in a downtrend.\"",
+   "E|\"... otherwise with N < 0 we would be short (in a downtrend).\"",
+   "X|\"We would keep our position open, making small adjustments each day as price, FX and risk changed, until the trend filter reversed direction. At this point we'd close our position and put on a new trade in the opposite direction for a number of contracts reflecting the current optimal value of N.\""
+  ]
+ }
+}

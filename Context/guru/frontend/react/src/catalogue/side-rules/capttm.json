@@ -1,0 +1,17 @@
+{
+ "capttm_ma_price_both": {
+  "source": "Curtis Arnold, Timing the Market (Technical Analysis), Ch.13 Moving Averages, Two Crossover Model, PDF p.49 (printed p.82-83) (long) and PDF p.49 (short)",
+  "long": [
+   "F|A typical example would be a 14-day moving average combined with a 50-day moving average.",
+   "F|A modified version of this system would take into account the actual prices as well.",
+   "E|(1) Buy when the actual price crosses above both moving averages and exit the market when the price crosses below either moving average.",
+   "X|Exit the market when the price crosses below either moving average."
+  ],
+  "short": [
+   "F|A typical example would be a 14-day moving average combined with a 50-day moving average.",
+   "F|A modified version of this system would take into account the actual prices as well.",
+   "E|(2) Sell short when the actual price crosses below both moving averages and exit the market when the price crosses above either moving average.",
+   "X|Exit the market when the price crosses above either moving average."
+  ]
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "scleibpso_bracket": {
+  "source": "Stocks & Commodities V.26:8 (Leibfarth, \"Premier Stochastic Oscillator\"), PDF p.4 and p.5 sidebar strategy code (long) and the same pages (short)",
+  "long": [
+   "F|\"inputs: StopLoss(800), ProfitTarget(1600), Line1(-.9), Line2(-.2), StochLength(8), Period(25);\"",
+   "F|\"value1 = Stochastic( h, l, c, StochLength, 1, 3, 1, oFastK, oFastD, oSlowK, oSlowD);\"",
+   "F|\"Length = iff(Period < 0, 1, squareroot(Period));\"",
+   "F|\"NormStoch = .1 * (oslowK - 50);\"",
+   "F|\"SmoothStoch = xaverage(xaverage(NormStoch, Length), Length);\"",
+   "F|\"Premier = (expValue(1 * SmoothStoch) - 1) / (expValue(1 * SmoothStoch) + 1);\"",
+   "E|\"if Premier crosses under Line1 * -1 or Premier crosses under Line2 * -1 then buy (\\\"L1 Buy\\\") next bar at market ;\"",
+   "X|\"setstopcontract; setstoploss(StopLoss); setprofittarget(ProfitTarget);\"",
+   "X|\"the profit target is set at $1,600 with a stop-loss risk of $800.\""
+  ],
+  "short": [
+   "F|\"inputs: StopLoss(800), ProfitTarget(1600), Line1(-.9), Line2(-.2), StochLength(8), Period(25);\"",
+   "F|\"value1 = Stochastic( h, l, c, StochLength, 1, 3, 1, oFastK, oFastD, oSlowK, oSlowD);\"",
+   "F|\"Length = iff(Period < 0, 1, squareroot(Period));\"",
+   "F|\"NormStoch = .1 * (oslowK - 50);\"",
+   "F|\"SmoothStoch = xaverage(xaverage(NormStoch, Length), Length);\"",
+   "F|\"Premier = (expValue(1 * SmoothStoch) - 1) / (expValue(1 * SmoothStoch) + 1);\"",
+   "E|\"if Premier crosses over Line1 or Premier crosses over Line2 then sellshort (\\\"S1 Sell\\\") next bar at market ;\"",
+   "X|\"setstopcontract; setstoploss(StopLoss); setprofittarget(ProfitTarget);\"",
+   "X|\"the profit target is set at $1,600 with a stop-loss risk of $800.\""
+  ]
+ }
+}

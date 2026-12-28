@@ -1,0 +1,19 @@
+{
+ "scaancb_8": {
+  "source": "Stocks & Commodities V.7:9 (Aan, \"Channel breakout\"), PDF p.1 (long) and p.1 (short)",
+  "long": [
+   "F|\"if you are using an 8-day channel you will examine the highs and lows for the most recent eight trading days to find the highest high and the lowest low, which are the reversal points\"",
+   "E|\"2. If short, buy and reverse on a stop at the highest high for the most recent n days.\"",
+   "E|\"2. If short, buy and reverse on the close today if today's close is at or above the highest high for the most recent n days.\"",
+   "X|\"1. If long, sell and reverse on a stop at the lowest low for the most recent n days.\"",
+   "X|\"1. If long, sell and reverse on the close today (or use a close-only stop, if allowed) if today's close is at or below the lowest low for the most recent n days.\""
+  ],
+  "short": [
+   "F|\"if you are using an 8-day channel you will examine the highs and lows for the most recent eight trading days to find the highest high and the lowest low, which are the reversal points\"",
+   "E|\"1. If long, sell and reverse on a stop at the lowest low for the most recent n days.\"",
+   "E|\"1. If long, sell and reverse on the close today (or use a close-only stop, if allowed) if today's close is at or below the lowest low for the most recent n days.\"",
+   "X|\"2. If short, buy and reverse on a stop at the highest high for the most recent n days.\"",
+   "X|\"2. If short, buy and reverse on the close today if today's close is at or above the highest high for the most recent n days.\""
+  ]
+ }
+}

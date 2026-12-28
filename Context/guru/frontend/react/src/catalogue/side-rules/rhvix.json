@@ -1,0 +1,13 @@
+{
+ "rhvix_gld_vix": {
+  "source": "Rhoads, Trading VIX Derivatives, ch. 9 (GLD/VIX ratio, text before Table 9.9; EPUB text, no page numbers, long and short)",
+  "long": [
+   "E|A buy signal on the S&P 500 index occurs when the GLD/VIX ratio crosses from under 2.75 to above 2.75.",
+   "X|The system enters on each of these signals and holds a position in the S&P 500 index for 15 days."
+  ],
+  "short": [
+   "E|A sell signal occurs when the ratio crosses from a reading above 6.25 to below 6.25.",
+   "X|The system enters on each of these signals and holds a position in the S&P 500 index for 15 days."
+  ]
+ }
+}

@@ -1,0 +1,34 @@
+{
+ "nmstc_dm": {
+  "source": "DM Trading System (NewMarket Software, author NAVIGATOR), slides DM.pps: Drawing Rules, Trading Signals (long and short) (no page number)",
+  "long": [
+   "F|A TD point on the bar high is higher than the highs of the two bars next to it.",
+   "F|RULE 1. When drawing a TD line always connect two consecutive TD points.",
+   "F|RULE 3. Accordingly, draw only TD resistance lines that are horizontal or have a slope down.",
+   "E|2. ENTER (up trend) BUY when the bar closes above the TD resistance.",
+   "X|3a. EXIT with a protective stop: Place a sell-stop below the lowest price of the entry bar.",
+   "X|3b. EXIT with a profit: on the close of the breakout day."
+  ],
+  "short": [
+   "F|A TD point on the bar low is lower then the lows of two bars next to it.",
+   "F|RULE 1. When drawing a TD line always connect two consecutive TD points.",
+   "F|RULE 2. Draw only TD support lines that are horizontal or have a slope up.",
+   "E|4. ENTER (downtrend) Sell the breakout on the daily close below the TD support.",
+   "X|5a. EXIT with a protective stop: Place a stop above broken support or above the highest price of the entry bar.",
+   "X|5b. EXIT with a profit: on the close of the breakout day."
+  ]
+ },
+ "nmstc_parabs": {
+  "source": "Parabolic System (NewMarket Software, author NAVIGATOR), slides PARABS.pps: Trading Signals that follow the trend; Enter/Exit rules (long and short) (no page number)",
+  "long": [
+   "F|apply a secondary indicator, such as a short-term EMA (5-8 period) to the chart. Every time Parabolic is below the Exponential Moving Average (EMA) is a BUY signal.",
+   "E|buy when the price is in the BUY zone",
+   "X|EXIT RULE 2 We exit the market after the Channel line/Parabolic signal is generated, or if the BUY/SELL zone has changed."
+  ],
+  "short": [
+   "F|apply a secondary indicator, such as a short-term EMA (5-8 period) to the chart. when it's above it is a SELL signal.",
+   "E|sell when the price is in the SELL zone",
+   "X|EXIT RULE 2 We exit the market after the Channel line/Parabolic signal is generated, or if the BUY/SELL zone has changed."
+  ]
+ }
+}

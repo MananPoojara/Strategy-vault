@@ -1,0 +1,15 @@
+{
+ "satac_fx_ar1": {
+  "source": "Advances in Portfolio Construction and Implementation, ch.8 (Acar), s.8.6, PDF p.225 (long) and p.225 (short)",
+  "long": [
+   "F|\"The first forecasting strategy AR1 is based on an autoregressive model of length one.\"",
+   "E|\"This trend-following strategy simply says buy the currency after a monthly appreciation\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"The first forecasting strategy AR1 is based on an autoregressive model of length one.\"",
+   "E|\"This trend-following strategy simply says ... sell it after a depreciation.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

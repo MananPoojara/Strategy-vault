@@ -1,0 +1,23 @@
+{
+ "wcelts_ma3": {
+  "source": "Win Consulting, EasyLanguage e costruzione di Trading Systems (Italian), ch.7 worked example, PDF p.142 (entry listing) and p.150-156 (exit rules 1-5, printed p.153-159); long and short code printed side by side",
+  "long": [
+   "F|\"Inputs: L1(10), L2(40), L3(100);\"",
+   "E|\"Condition1= Average(Close, L1) > Average(Close, L1)[1]; Condition2= Average(Close, L2) > Average(Close, L2)[1]; Condition3= Average(Close, L3) > Average(Close, L3)[1];\"; \"If Condition1 And Condition2 And Condition3 Then Buy Next Bar At Market;\"",
+   "X|\"If Contatorelong <= 1 Then Exitlong Next Bar At Market;\" [1st exit rule: the long closes at the next bar's open when only one of the three averages is still rising]",
+   "X|\"ExitLong next bar at Close - 2 * AvgTrueRange(10) Stop;\" [2nd exit rule, YO-YO exit]",
+   "X|\"ATRVal = AvgTrueRange(10) * 3; If MarketPosition = 1 Then ExitLong Next Bar at EntryPrice - ATRVal Stop;\" [3rd exit rule, ATR protective stop]",
+   "X|\"ATRVal = AvgTrueRange(10) * 4; If BarsSinceEntry = 0 Then PosHL = Close; If MarketPosition = 1 Then Begin If Close > PosHL Then PosHL = Close; If PosHL > EntryPrice + ATRVal Then ExitLong Next Bar at EntryPrice Stop; End;\" [4th exit rule, breakeven]",
+   "X|\"ExitLong next bar at MaxTradeHigh - 4 * AvgTrueRange(10) Stop;\" [5th exit rule, ATR trailing stop; the long form: If MarketPosition = 1 Then Begin If BarsSinceEntry = 0 Then PosHigh = High; If High > PosHigh Then PosHigh = High; ExitLong Next Bar at PosHigh - ATRVal Stop; End;]"
+  ],
+  "short": [
+   "F|\"Inputs: L1(10), L2(40), L3(100);\"",
+   "E|\"Condition4= Average(Close, L1) < Average(Close, L1)[1]; Condition5= Average(Close, L2) < Average(Close, L2)[1]; Condition6= Average(Close, L3) < Average(Close, L3)[1];\"; \"If Condition4 And Condition5 And Condition6 Then Sell Next Bar At Market;\"",
+   "X|\"If Contatoreshort <= 1 Then Exitshort Next Bar At Market;\" [1st exit rule: the short closes at the next bar's open when only one of the three averages is still falling]",
+   "X|\"If MarketPosition = -1 Then ExitShort next bar at Close + 2 * AvgTrueRange(10) Stop;\" [2nd exit rule, YO-YO exit]",
+   "X|\"ATRVal = AvgTrueRange(10) * 3; If MarketPosition = -1 Then ExitShort Next Bar at EntryPrice + ATRVal Stop;\" [3rd exit rule, ATR protective stop]",
+   "X|\"ATRVal = AvgTrueRange(10) * 4; If BarsSinceEntry = 0 Then PosHL = Close; If MarketPosition = -1 Then Begin If Close < PosHL Then PosHL = Close; If PosHL < EntryPrice - ATRVal Then ExitShort Next Bar at EntryPrice Stop; End;\" [4th exit rule, breakeven]",
+   "X|\"ExitShort next bar at MinTradeLow + 4 * AvgTrueRange(10) Stop;\" [5th exit rule, ATR trailing stop; the short form: If MarketPosition = -1 Then Begin If BarsSinceEntry = 0 Then PosLow = Low; If Low < PosLow Then PosLow = Low; ExitShort Next Bar at PosLow + ATRVal Stop; End;]"
+  ]
+ }
+}

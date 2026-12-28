@@ -1,0 +1,24 @@
+{
+ "agdmi_daily": {
+  "source": "Agostino & Dolan, Make the Trend Your Friend in Forex (S&C 2004), PDF p.2 and PDF p.3",
+  "long": [
+   "F|\"The ADX is used to determine whether a market is trending (regardless if it's up or down), with a reading over 25 indicating a trend and a reading below 20 indicating no trend.\"",
+   "E|\"A buy signal is generated when the DI+ line crosses up through the DI- line\"",
+   "E|\"Wilder suggests using the \"extreme point rule\" to govern the DI+/DI- crossover signal.\"",
+   "E|\"The rule states that when the DI+/- lines cross, traders should note the extreme point for that period in the direction of the crossover\"",
+   "E|\"(the high if DI+ crosses up over DI-)\"",
+   "E|\"Only if that extreme point is breached in the subsequent period is a trade signal confirmed.\"",
+   "X|\"When the ADX begins to move lower from its highest level, the trend is either pausing or ending. This signals it is time to exit the current position and wait for a fresh signal from the DI+/DI- crossover.\"",
+   "X|\"This signals a likely end to the uptrend; it's time to exit the long position.\""
+  ],
+  "short": [
+   "F|\"The ADX is used to determine whether a market is trending (regardless if it's up or down), with a reading over 25 indicating a trend and a reading below 20 indicating no trend.\"",
+   "E|\"a sell signal is generated when the DI- line crosses up through the DI+ line.\"",
+   "E|\"Wilder suggests using the \"extreme point rule\" to govern the DI+/DI- crossover signal.\"",
+   "E|\"The rule states that when the DI+/- lines cross, traders should note the extreme point for that period in the direction of the crossover\"",
+   "E|\"(the low if DI- crosses up over DI+)\"",
+   "E|\"Only if that extreme point is breached in the subsequent period is a trade signal confirmed.\"",
+   "X|\"When the ADX begins to move lower from its highest level, the trend is either pausing or ending. This signals it is time to exit the current position and wait for a fresh signal from the DI+/DI- crossover.\""
+  ]
+ }
+}

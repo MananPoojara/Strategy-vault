@@ -1,0 +1,17 @@
+{
+ "prunden_ptp": {
+  "source": "Pruden, The Three Skills of Top Trading, ch.1 Appendix A \"A Primary Trend Projector\", PDF p.42-46 (long and short)",
+  "long": [
+   "F|\"says that a bull market is in force when at least two of the three Dow averages (industrials, transportation, utilities) are above their rising 200-day moving average lines\"",
+   "F|\"Anything in between is a trading range signal.\"",
+   "E|\"First and foremost, of course, trade in sympathy with the primary trend of the market. During a bull market, this means concentrating on buying when intermediate to low junctures offer opportunities\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"A bear market is confirmed by a Dow Theory “sell,” signaled by the S&P 500 and NASDAQ jointly zigzagging downward, plus at least two of\" \"three averages (for example, Industrials) going below their respective declining 200-day moving average line.\"",
+   "F|\"Anything in between is a trading range signal.\"",
+   "E|\"First and foremost, of course, trade in sympathy with the primary trend of the market. ... or selling at intermediate peaks during a primary bear market\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

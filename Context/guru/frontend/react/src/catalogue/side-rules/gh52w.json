@@ -1,0 +1,17 @@
+{
+ "gh52w_52wh_6x6": {
+  "source": "George & Hwang, The 52-Week High and Momentum Investing, Journal of Finance 2004, PDF p.5 (printed p.2149) and p.6 (Table II caption, printed p.2150), long and short",
+  "long": [
+   "F|\"For the 52-week high strategy, stocks are ranked based on P(i,t-1)/high(i,t-1), where P(i,t-1) is the price of stock i at the end of month t - 1 and high(i,t-1) is the highest price of stock i during the 12-month period that ends on the last day of month t - 1.\"",
+   "E|\"The winner (loser) portfolio for the 52-week high strategy is the equally weighted portfolio of the 30% of stocks with the highest (lowest) ratio of current price to the 52-week high.\"",
+   "E|\"The strategy is to hold, for 6 months, a self-financing portfolio that is long the winner\"",
+   "X|\"In any particular month t of a (6, 6) strategy, the return to winners is calculated as the equally weighted average of the month t returns from six separate winner portfolios, each formed in one of the 6 consecutive prior months t – 6 to t – 1.\""
+  ],
+  "short": [
+   "F|\"For the 52-week high strategy, stocks are ranked based on P(i,t-1)/high(i,t-1), where P(i,t-1) is the price of stock i at the end of month t - 1 and high(i,t-1) is the highest price of stock i during the 12-month period that ends on the last day of month t - 1.\"",
+   "E|\"The winner (loser) portfolio for the 52-week high strategy is the equally weighted portfolio of the 30% of stocks with the highest (lowest) ratio of current price to the 52-week high.\"",
+   "E|\"and short the loser portfolios.\"",
+   "X|\"The same is done to compute the month–t return to losers.\""
+  ]
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "jkbwts_fox31": {
+  "source": "Joe Krutsinger, Building Winning Trading Systems (seminar manual, Dec 1997), Fox31, printed p.8-9 (PDF p.9-10); the Quick System sheet on printed p.9 prints both sides",
+  "long": [
+   "F|\"Length 240\"",
+   "E|\"LONG ENTRY If : CurrentBar > 1 and Close > Highest(High,Length)[1] Then Buy on Close\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Length 240\"",
+   "E|\"SHORT ENTRY If : CurrentBar > 1 and Close < Lowest(Low,Length)[1] Then Sell on Close\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "jkbwts_saidenberg30": {
+  "source": "Joe Krutsinger, Building Winning Trading Systems (seminar manual, Dec 1997), Saidenberg30, printed p.26-27 (PDF p.27-28); the code on printed p.27 prints both sides in one block",
+  "long": [
+   "F|\"If TradesToday(Date) < 2 then begin;\"",
+   "E|\"Buy at H + (Range*0.66) stop;\"",
+   "X|\"{ Use Daily S&P 500 Bars, exit market on close, $50 commission, no slippage,use a $1000 Money management stop}\""
+  ],
+  "short": [
+   "F|\"If TradesToday(Date) < 2 then begin;\"",
+   "E|\"Sell at L - (Range*0.66) stop;\"",
+   "X|\"{ Use Daily S&P 500 Bars, exit market on close, $50 commission, no slippage,use a $1000 Money management stop}\""
+  ]
+ },
+ "jkbwts_stuckey19": {
+  "source": "Joe Krutsinger, Building Winning Trading Systems (seminar manual, Dec 1997), Stuckey19, printed p.28-29 (PDF p.29-30); the Quick System sheet on printed p.29 prints both sides",
+  "long": [
+   "F|\"Length 40\"",
+   "E|\"LONG ENTRY If : CurrentBar > 1 and Close > Highest(High,Length)[1] Then Buy on Close\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Length 40\"",
+   "E|\"SHORT ENTRY If : CurrentBar > 1 and Close < Lowest(Low,Length)[1] Then Sell on Close\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "jkbwts_bwilliams19": {
+  "source": "Joe Krutsinger, Building Winning Trading Systems (seminar manual, Dec 1997), B Williams19, printed p.32-33 (PDF p.33-34); the Quick System sheet on printed p.33 prints both sides",
+  "long": [
+   "F|\"Length 20\"",
+   "E|\"LONG ENTRY If : Range/MaxList(1,V )>Average(Range/MaxList(1,V),Length) Then Buy next bar at H Stop\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Length 20\"",
+   "E|\"SHORT ENTRY If : Range/MaxList(1,V)< Average(Range/MaxList(1,V),Length) Then Sell next bar at L Stop\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

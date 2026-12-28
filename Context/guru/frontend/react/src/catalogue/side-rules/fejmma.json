@@ -1,0 +1,21 @@
+{
+ "fejmma_sma7": {
+  "source": "F. E. James Jr., Monthly Moving Averages - An Effective Investment Tool?, Journal of Financial and Quantitative Analysis 3(3) 1968, journal p.322 (long and short; only this page was printed)",
+  "long": [
+   "F|\"the Unweighted Moving Average models (Table 2, Lines 1 and 8) all incorporated MAX values of 1.02 and MIN values of .98\" (p.322)",
+   "F|\"an initial period of time was used to set initial values of Moving Averages (six months were used for exponentially smoothed averages, seven months for unweighted averages)\" (p.322)",
+   "E|\"the monthly closing price for each month after the 7th month was compared to the Moving Average value.\" (p.322)",
+   "E|\"If the closing price ever rose above the Moving Average value by 2 percent or more (if it was 102 percent of the Moving Average value), this was taken as a buy signal, and if this security was not held in a \"long\" condition at the time, a simulated purchase was made at the current price.\" (p.322)",
+   "E|\"Where the price first moved up a sufficient amount to initiate a position (or down, where short positions were allowed), the program simulated a \"buy\" (or \"short sale\") of as many shares as could be purchased at the month-end close price.\" (p.322)",
+   "X|\"This position was held until the price movement reversed itself by an amount sufficient to trigger a reverse indicator, at which time the position was closed out, and the funds thus generated were utilized to initiate a position in the opposite direction (for example, from \"long\" to \"short\").\" (p.322)"
+  ],
+  "short": [
+   "F|\"the Unweighted Moving Average models (Table 2, Lines 1 and 8) all incorporated MAX values of 1.02 and MIN values of .98\" (p.322)",
+   "F|\"an initial period of time was used to set initial values of Moving Averages (six months were used for exponentially smoothed averages, seven months for unweighted averages)\" (p.322)",
+   "E|\"the monthly closing price for each month after the 7th month was compared to the Moving Average value.\" (p.322)",
+   "E|\"On the other hand, if the closing price ever fell below the Moving Average by 2 percent or more (if it was 98 percent of the Moving Average value), this was taken as a sell signal, and if the security was not held in a \"short\" position at the time, a simulated sale was made.\" (p.322)",
+   "E|\"Where the price first moved up a sufficient amount to initiate a position (or down, where short positions were allowed), the program simulated a \"buy\" (or \"short sale\") of as many shares as could be purchased at the month-end close price.\" (p.322)",
+   "X|\"This position was held until the price movement reversed itself by an amount sufficient to trigger a reverse indicator, at which time the position was closed out, and the funds thus generated were utilized to initiate a position in the opposite direction (for example, from \"long\" to \"short\").\" (p.322)"
+  ]
+ }
+}

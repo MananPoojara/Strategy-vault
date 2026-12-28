@@ -1,0 +1,18 @@
+{
+ "scmoy_oex": {
+  "source": "Stocks & Commodities V.13 (Moy, \"OEX Options Expiration Trading Patterns\"), PDF p.1 and p.9 (long) and PDF p.1 and p.9 (short)",
+  "long": [
+   "F|\"These contracts cease trading on the third Friday of each month.\"",
+   "E|\"The simple aggressive weekly trading strategy would be to buy the options expiration week\"",
+   "E|\"the short would be converted into a long position during the nonexpiration weeks.\"",
+   "X|\"All transactions would be at market close the last day of the preceding week.\"",
+   "X|\"There is no risk control discussed here\""
+  ],
+  "short": [
+   "F|\"These contracts cease trading on the third Friday of each month.\"",
+   "E|\"The simple aggressive weekly trading strategy would be to ... sell the post-expiration week\"",
+   "X|\"All transactions would be at market close the last day of the preceding week.\"",
+   "X|\"There is no risk control discussed here\""
+  ]
+ }
+}

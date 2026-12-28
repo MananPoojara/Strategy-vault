@@ -1,0 +1,58 @@
+{
+ "scevst_1": {
+  "source": "Stocks & Commodities V.17:9 (Evens, \"Stochastics\", historical testing sidebar), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "E|\"1 Go long when %K crosses %D to the upside\"",
+   "E|\"OL: Cross(Stoch(5,1),Mov(Stoch(5,1),3,S))\"",
+   "X|\"CL: Cross(Mov(Stoch(5,1),3,S), Stoch(5,1))\""
+  ],
+  "short": [
+   "E|\"and go short when crossing to the downside. No %K slowing.\"",
+   "E|\"OS: Cross(Mov(Stoch(5,1),3,S), Stoch(5,1))\"",
+   "X|\"CS: Cross(Stoch(5,1),Mov(Stoch(5,1),3,S))\""
+  ]
+ },
+ "scevst_2": {
+  "source": "Stocks & Commodities V.17:9 (Evens, \"Stochastics\", historical testing sidebar), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "E|\"2 Same as 1, but to open long, %K must be below 20\"",
+   "E|\"OL: Cross(Stoch(5,1),Mov(Stoch(5,1),3,S)) AND LLV(Stoch(5,1), 2)<20\"",
+   "X|\"Closing position is on crossover at any level.\"",
+   "X|\"CL: Cross(Mov(Stoch(5,1),3,S), Stoch(5,1))\""
+  ],
+  "short": [
+   "E|\"and to open short, %K must be above 80.\"",
+   "E|\"OS: Cross(Mov(Stoch(5,1),3,S), Stoch(5,1)) AND HHV(Stoch(5,1),2)>80\"",
+   "X|\"Closing position is on crossover at any level.\"",
+   "X|\"CS: Cross(Stoch(5,1),Mov(Stoch(5,1),3,S))\""
+  ]
+ },
+ "scevst_3": {
+  "source": "Stocks & Commodities V.17:9 (Evens, \"Stochastics\", historical testing sidebar), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "E|\"2 Same as 1, but to open long, %K must be below 20\"",
+   "E|\"OL: Cross(Stoch(5,1),Mov(Stoch(5,1),3,S)) AND LLV(Stoch(5,1), 2)<20\"",
+   "X|\"3 Same as 2, but close long anytime %K is above 80\"",
+   "X|\"CL: Stoch(5,1)>80\""
+  ],
+  "short": [
+   "E|\"and to open short, %K must be above 80.\"",
+   "E|\"OS: Cross(Mov(Stoch(5,1),3,S), Stoch(5,1)) AND HHV(Stoch(5,1),2)>80\"",
+   "X|\"and close short anytime %K is below 20.\"",
+   "X|\"CS: Stoch(5,1)<20\""
+  ]
+ },
+ "scevst_4": {
+  "source": "Stocks & Commodities V.17:9 (Evens, \"Stochastics\", historical testing sidebar), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "E|\"4 %K or %D beyond respective thresholds at time of crossings for entry and exit of short and long positions. No %K slowing.\"",
+   "E|\"OL: Cross(Stoch(5,1),Mov(Stoch(5,1),3,S)) AND (Stoch(5,1)<20 OR Mov(Stoch(5,1),3,S)<20)\"",
+   "X|\"CL: Cross(Mov(Stoch(5,1),3,S), Stoch(5,1)) AND (Stoch(5,1)>80 OR Mov(Stoch(5,1),3,S)>80)\""
+  ],
+  "short": [
+   "E|\"4 %K or %D beyond respective thresholds at time of crossings for entry and exit of short and long positions. No %K slowing.\"",
+   "E|\"OS: Cross(Mov(Stoch(5,1),3,S), Stoch(5,1)) AND (Stoch(5,1)>80 OR Mov(Stoch(5,1),3,S)>80)\"",
+   "X|\"CS: Cross(Stoch(5,1),Mov(Stoch(5,1),3,S)) AND (Stoch(5,1)<20 OR Mov(Stoch(5,1),3,S)<20)\""
+  ]
+ }
+}

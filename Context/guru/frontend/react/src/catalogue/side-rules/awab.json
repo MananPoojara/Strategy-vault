@@ -1,0 +1,32 @@
+{
+ "awab_ls": {
+  "source": "Warren, Alpha-beta filtering, Stocks & Commodities V3:8 (IMPL.PDF), p.1 (rules, both sides) and p.1 (short); parameters p.3",
+  "long": [
+   "F|\"The author has found that MS=4 and ML= 12 usually provide good trial values for weekly sampled stock and mutual fund data.\"",
+   "E|\"(1) If the trading filter lies below the lower trend channel, an uptrend market is in progress and one should buy or hold long market positions.\"",
+   "X|\"(2) If the trading filter lies between the trend channels, no trend is evident and one should liquidate any current market positions.\""
+  ],
+  "short": [
+   "F|\"The author has found that MS=4 and ML= 12 usually provide good trial values for weekly sampled stock and mutual fund data.\"",
+   "E|\"(3) If the trading filter lies above the upper trend channel, a downtrend market is in progress and one should sell or hold short market positions.\"",
+   "X|\"(2) If the trading filter lies between the trend channels, no trend is evident and one should liquidate any current market positions.\""
+  ]
+ },
+ "awab_v2": {
+  "source": "Warren, Alpha-beta trend following system Version II, Stocks & Commodities V7:4 (ALPHABE.PDF), p.2 (rules, long and short) and p.2 (short); defaults p.3",
+  "long": [
+   "F|\"A good default for weekly stock data is MS=6.\"",
+   "F|\"A default value for weekly stock market data is ML=15, with ML=12 to ML=18 recommended for analysis.\"",
+   "F|\"YS=2.5 is a good default value.\"",
+   "E|\"If the trading filter lies below the lower trend channel, then an uptrend is in progress and you should buy or remain long.\"",
+   "X|\"If the trading filter lies between the trend channels, then no trend is evident and you should be out.\""
+  ],
+  "short": [
+   "F|\"A good default for weekly stock data is MS=6.\"",
+   "F|\"A default value for weekly stock market data is ML=15, with ML=12 to ML=18 recommended for analysis.\"",
+   "F|\"YS=2.5 is a good default value.\"",
+   "E|\"If the trading filter lies above the upper trend channel a downtrend is in progress and you should sell or remain short.\"",
+   "X|\"If the trading filter lies between the trend channels, then no trend is evident and you should be out.\""
+  ]
+ }
+}

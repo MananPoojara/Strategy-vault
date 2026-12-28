@@ -1,0 +1,38 @@
+{
+ "radge_ma220": {
+  "source": "Nick Radges Trading Course (.doc), Trend Breakout Techniques, Moving Average Breakout (setup, entry, initial stop, exit), whole section (long and short) (no page number)",
+  "long": [
+   "F|\"we shall use a 20-day simple moving average\"",
+   "F|\"In an uptrend, prices must move up through the moving average and post 2 lows above the average.\"",
+   "F|\"So, in an uptrend we need prices to move up through the moving average and then post two lows above the average. This is filter 1. We then need the highest high of those two days to be breached by \"n\" ticks. This is filter 2. For the purposes of this text, \"n\" will equal 10 ticks.\"",
+   "E|\"In an uptrend, we would wait for the market to move up through the average and post two lows above that average. Then, taking the highest high of those two day’s, we add on 10 ticks to complete the second filter. This is where we place the order to buy on stop.\"",
+   "X|\"Place the initial stop at the moving average line or 1 tick on the other side.\"",
+   "X|\"So, in an uptrend, place the trailing stop exit 1 tick back below the moving average.\""
+  ],
+  "short": [
+   "F|\"we shall use a 20-day simple moving average\"",
+   "F|\"In a downtrend, prices must down through the moving average and post 2 highs below the average.\"",
+   "F|\"In a downtrend, the reverse is true. The price must decline down through the average and then have two highs that remain below the average. This is filter 1. Filter 2 requires that the lowest low of those two days must be breached by 10 ticks.\"",
+   "E|\"The opposite is true for a downtrend. Wait for the prices to move below the average and have two highs that are below that average. Then, taking the lowest low of those two days, subtract 10 ticks, which would complete the second filter. This is where we place an order to sell on stop.\"",
+   "X|\"Place the initial stop at the moving average line or 1 tick on the other side.\"",
+   "X|\"In a downtrend, place the stop 1 tick above the moving average.\""
+  ]
+ },
+ "radge_smash": {
+  "source": "Nick Radges Trading Course (.doc), Trend Momentum Techniques, Smash Bars (setup, entry, initial stop, exit), whole section (long and short) (no page number)",
+  "long": [
+   "F|\"Define the trend using a shorter moving average, somewhere around 10 to 15 days and again, use an exponential moving average.\" \"If the EMA is pointing up the trend is up.\"",
+   "F|\"In an uptrend, we need a close near the lows or in the lowest quartile of the day.\"",
+   "E|\"The entry is activated when the Smash Bar is broken the very next day in the direction of our trend.\" \"Therefore, in an uptrend the high of the Smash Bar must be breached by 1 tick. By leaving a stop entry at this level we will be automatically stopped long into the trade.\"",
+   "X|\"Place the initial stop 1 tick outside the setup day.\" \"In an uptrend, place the initial stop 1 tick below the low of the Smash Bar.\"",
+   "X|\"In an uptrend, as soon as the first lower low is made, exit the trade.\""
+  ],
+  "short": [
+   "F|\"Define the trend using a shorter moving average, somewhere around 10 to 15 days and again, use an exponential moving average.\" \"If the EMA is pointing down then the trend is down.\"",
+   "F|\"In a downtrend we need a close near the highs, in fact in the highest quartile of the day.\"",
+   "E|\"The entry is activated when the Smash Bar is broken the very next day in the direction of our trend.\" \"In a downtrend the rules are simply reversed. The low of the Smash bar must be breached to activate the short position. Leave a stop entry 1 tick below the low of the Smash bar for the next day.\"",
+   "X|\"Place the initial stop 1 tick outside the setup day.\" \"In a downtrend, place the initial stop 1 tick above the high of the Smash bar.\"",
+   "X|\"That is, in a downtrend, as soon as a new higher high is made over the prior bar, exit the trade.\""
+  ]
+ }
+}

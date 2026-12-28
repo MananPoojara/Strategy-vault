@@ -1,0 +1,50 @@
+{
+ "rcmm_20": {
+  "source": "Raymond Chong, Market Millions: The Logical Trading System, ch.6 Entry Signals (PDF p.24-25), ch.11 Stop-loss (p.40), ch.12 Pyramiding Matrix (p.42-44), ch.13 Exit Strategy (p.46-47)",
+  "long": [
+   "F|\"Absolute dollar risk divided by the dollar value of a 2 ATR move.\" (p.38)",
+   "E|\"Signals are generated anytime the current price “breaks” the highest high or lowest low of that period, thus signaling to go long or short respectively.\" (p.25)",
+   "E|\"You can place a buy stop order at a point above the highest high\" (p.25)",
+   "X|\"For long positions, entry stops are placed ½ ATR below the entry price.\" (p.40)",
+   "X|\"For long positions, trailing stops are placed 2 ATR below the entry price.\" (p.40)",
+   "A|\"In the Market-Millions system, additional units are added at ½ ATR increments.\" (p.42) [Table 2, p.43, long: unit 1 at X, unit 2 at X + ½ ATR, unit 3 at X + 1 ATR, unit 4 at X + 1½ ATR; \"X represents the original entry price\"]",
+   "X|\"we will start using the 10 day stop when it exceeds the 4th unit 2ATR stop.\" (p.46)",
+   "X|\"So on long positions you will exit when the lowest low for the past 10 days is broken.\" (p.46); \"Each day we verify the lowest low for the past 10 days\" (p.47)"
+  ],
+  "short": [
+   "F|\"Absolute dollar risk divided by the dollar value of a 2 ATR move.\" (p.38)",
+   "E|\"Signals are generated anytime the current price “breaks” the highest high or lowest low of that period, thus signaling to go long or short respectively.\" (p.25)",
+   "E|\"a sell stop order at a point below the lowest low\" (p.25)",
+   "X|\"For short positions, entry stops are placed ½ ATR above the entry price.\" (p.40)",
+   "X|\"For short positions, trailing stops are placed 2 ATR above the entry price.\" (p.40)",
+   "A|\"In the Market-Millions system, additional units are added at ½ ATR increments.\" (p.42) \"For a short sell, the chart would look like this:\" (p.44) [Table 3, p.44, short: unit 1 at X, unit 2 at X - ½ ATR, unit 3 at X - 1 ATR, unit 4 at X - 1½ ATR]",
+   "X|\"we will start using the 10 day stop when it exceeds the 4th unit 2ATR stop.\" (p.46)",
+   "X|\"And for short positions you will exit when the highest high for the past 10 days is broken.\" (p.46); \"or the highest high on short positions\" (p.47)"
+  ]
+ },
+ "rcmm_55": {
+  "source": "Raymond Chong, Market Millions: The Logical Trading System, Alternate Entry (PDF p.91), Market-Millions Summary (p.96), with entry, stops, matrix and exit of ch.6-13 (p.25, 40, 42-44, 46)",
+  "long": [
+   "F|\"Absolute dollar risk divided by the dollar value of a 2 ATR move.\" (p.38)",
+   "E|\"Signals are generated anytime the current price “breaks” the highest high or lowest low of that period, thus signaling to go long or short respectively.\" (p.25)",
+   "E|\"You can place a buy stop order at a point above the highest high\" (p.25)",
+   "E|\"you use a 55 day breakout to enter trades\" (p.91)",
+   "E|\"The alternative entry follows the same ideas presented so far.\" (p.91)",
+   "X|\"For long positions, entry stops are placed ½ ATR below the entry price.\" (p.40)",
+   "X|\"For long positions, trailing stops are placed 2 ATR below the entry price.\" (p.40)",
+   "A|\"In the Market-Millions system, additional units are added at ½ ATR increments.\" (p.42) [Table 2, p.43, long: unit 1 at X, unit 2 at X + ½ ATR, unit 3 at X + 1 ATR, unit 4 at X + 1½ ATR; \"X represents the original entry price\"]",
+   "X|\"One important note is that the 55 day entry uses a 20 day range trailing stop as opposed to the 10 day trailing stop that you learned for the 20 day breakout entry.\" (p.91); \"Use a 10 day range stop for a 20 bar breakout. And a 20 day stop for a 55 bar breakout.\" (p.96)"
+  ],
+  "short": [
+   "F|\"Absolute dollar risk divided by the dollar value of a 2 ATR move.\" (p.38)",
+   "E|\"Signals are generated anytime the current price “breaks” the highest high or lowest low of that period, thus signaling to go long or short respectively.\" (p.25)",
+   "E|\"a sell stop order at a point below the lowest low\" (p.25)",
+   "E|\"you use a 55 day breakout to enter trades\" (p.91)",
+   "E|\"The alternative entry follows the same ideas presented so far.\" (p.91)",
+   "X|\"For short positions, entry stops are placed ½ ATR above the entry price.\" (p.40)",
+   "X|\"For short positions, trailing stops are placed 2 ATR above the entry price.\" (p.40)",
+   "A|\"In the Market-Millions system, additional units are added at ½ ATR increments.\" (p.42) \"For a short sell, the chart would look like this:\" (p.44) [Table 3, p.44, short: unit 1 at X, unit 2 at X - ½ ATR, unit 3 at X - 1 ATR, unit 4 at X - 1½ ATR]",
+   "X|\"One important note is that the 55 day entry uses a 20 day range trailing stop as opposed to the 10 day trailing stop that you learned for the 20 day breakout entry.\" (p.91); \"Use a 10 day range stop for a 20 bar breakout. And a 20 day stop for a 55 bar breakout.\" (p.96)"
+  ]
+ }
+}

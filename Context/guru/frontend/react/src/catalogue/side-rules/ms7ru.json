@@ -1,0 +1,61 @@
+{
+ "ms7ru_3ma": {
+  "source": "MetaStock 7.0 course (Russian), ch.7 System Tester, exercise 1 (3MA on 21-, 13-, 5-day averages, no stops); text file ms7ru_ch07_system_tester.txt (no page numbers)",
+  "long": [
+   "E|EL: mov(c,5,e)>mov(c,13,e) and mov(c,13,e)>mov(c,21,e)",
+   "X|CL: mov(c,21,e)>mov(c,13,e) and mov(c,13,e)>mov(c,5,e)"
+  ],
+  "short": [
+   "E|ES: mov(c,21,e)>mov(c,13,e) and mov(c,13,e)>mov(c,5,e)",
+   "X|CS: mov(c,5,e)>mov(c,13,e) and mov(c,13,e)>mov(c,21,e)"
+  ]
+ },
+ "ms7ru_ma21": {
+  "source": "MetaStock 7.0 course (Russian), ch.7 System Tester, first system 'MA Test'; text file ms7ru_ch07_system_tester.txt (no page numbers)",
+  "long": [
+   "E|Enter Long: cross(close, mov(close,21,simple))",
+   "X|Close Long: cross(mov(close,21,simple),close)"
+  ],
+  "short": [
+   "E|Enter Short: cross(mov(close,21,simple),close)",
+   "X|Close Short: cross(close,mov(close,21,simple))"
+  ]
+ },
+ "ms7ru_mo13_wave": {
+  "source": "MetaStock 7.0 course (Russian), ch.9 Momentum, control task 1 (binary wave); text file ms7ru_ch09_momentum.txt (no page numbers)",
+  "long": [
+   "F|If(Mo(13)>100,1,-1) + If(Mov(C,21,S)>C,-1,1)",
+   "E|Enter Long: If(Mo(13)>100,1,-1) + If(Mov(C,21,S)>C,-1,1)=2",
+   "X|Close Long: If(Mo(13)>100,1,-1) + If(Mov(C,21,S)>C,-1,1)=-2"
+  ],
+  "short": [
+   "F|If(Mo(13)>100,1,-1) + If(Mov(C,21,S)>C,-1,1)",
+   "E|Enter Short: If(Mo(13)>100,1,-1) + If(Mov(C,21,S)>C,-1,1)=-2",
+   "X|Close Short: If(Mo(13)>100,1,-1) + If(Mov(C,21,S)>C,-1,1)=2"
+  ]
+ },
+ "ms7ru_rsi_30_70": {
+  "source": "MetaStock 7.0 course (Russian), ch.10 RSI, 'RSI' system for the System Tester; text file ms7ru_ch10_rsi_willr.txt (no page numbers)",
+  "long": [
+   "E|Enter Long: cross( rsi(14), 30 )",
+   "X|Close Long: cross( 70, rsi(14) )"
+  ],
+  "short": [
+   "E|Enter Short cross( 70, rsi(14) )",
+   "X|Close Short cross( rsi(14), 30 )"
+  ]
+ },
+ "ms7ru_willr_wave": {
+  "source": "MetaStock 7.0 course (Russian), ch.10 Williams %R, control task 1 (binary wave); text file ms7ru_ch10_rsi_willr.txt (no page numbers)",
+  "long": [
+   "F|If(WillR(11 )>-10,1,If(WillR(11 )<-90,-1,0))+If(Mov(C,7,E)>C,-1,1)",
+   "E|Enter Long: If(WillR(11 )>-10,1,If(WillR(11 )<-90,-1,0))+If(Mov(C,7,E)>C,-1,1)=2",
+   "X|Close Long: If(WillR(11 )>-10,1,If(WillR(11 )<-90,-1,0))+If(Mov(C,7,E)>C,-1,1)=-2"
+  ],
+  "short": [
+   "F|If(WillR(11 )>-10,1,If(WillR(11 )<-90,-1,0))+If(Mov(C,7,E)>C,-1,1)",
+   "E|Enter Short: If(WillR(11 )>-10,1,If(WillR(11 )<-90,-1,0))+If(Mov(C,7,E)>C,-1,1)=-2",
+   "X|Close short: If(WillR(11 )>-10,1,If(WillR(11 )<-90,-1,0))+If(Mov(C,7,E)>C,-1,1)=2"
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "rinadz_rsi9": {
+  "source": "RINA Systems, Dynamic Zone User's Guide, 'Using the Dynamic Zone Indicator', printed p.11 (PDF p.19, long and short)",
+  "long": [
+   "F|BuyZone=DZBuy(Ind, StartPrB, N);",
+   "F|SellZone=DZSell(Ind, StartPrS, N);",
+   "E|IF CurrentBar > 1 and Ind crosses above BuyZone then Buy at market;",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|BuyZone=DZBuy(Ind, StartPrB, N);",
+   "F|SellZone=DZSell(Ind, StartPrS, N);",
+   "E|IF CurrentBar > 1 and Ind crosses below SellZone then Sell at market;",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "phbttk_accel_bands": {
+  "source": "Headley, Big Trends Toolkit 2.0 User's Manual, BTTK Acceleration Bands, PDF p.20 (long, printed p.16) and p.22 (short, printed p.18)",
+  "long": [
+   "F|\"Usually look at the last 20 bars on the Acceleration Bands\" \"The upper and lower Acceleration Bands are plotted equidistant from the simple 20-period simple moving average\"",
+   "E|\"If this bar's close and the prior bar's close are both greater than the upper 20-bar Acceleration Band, then this in considered a buy signal.\"",
+   "X|\"A 10-bar exponential moving average (EMA) can also serve as a good trailing stop on a closing break under the 10-bar EMA.\""
+  ],
+  "short": [
+   "F|\"Usually look at the last 20 bars on the Acceleration Bands\" \"The upper and lower Acceleration Bands are plotted equidistant from the simple 20-period simple moving average\"",
+   "E|\"If this bar's close and the prior bar's close are both less than the lower 20-bar Acceleration Band, then this in considered a sell signal.\"",
+   "X|\"A 10-bar exponential moving average (EMA) can also serve as a good trailing stop on a closing break over the 10-bar EMA.\""
+  ]
+ },
+ "phbttk_force_st": {
+  "source": "Headley, Big Trends Toolkit 2.0 User's Manual, Using the Headley Force Index (Short-Term Trend), PDF p.32-34 (long p.32-33, short p.33-34)",
+  "long": [
+   "E|\"if the 14-bar Force Index (developed originally by Alexander Elder) crosses over the 28-bar Force Index, and both readings are greater than 0, use that bar's high as the key point that must then be Closed above on a future bar to confirm a new bull trend.\"",
+   "X|\"Traders should look to exit this position (1) if the close is less than the low on the bar when the 14-bar Force Index crosses back under the 28-bar Force Index, ...\""
+  ],
+  "short": [
+   "E|\"if the 14-bar Force Index (developed originally by Alexander Elder)\" \"crosses under the 28-bar Force Index, and both readings are less than 0, use that bar's low as the key point that must then be Closed below on a future bar to confirm a new bear trend.\"",
+   "X|\"Traders should look to exit this position (1) if the close is greater than the high on the bar when the 14-bar Force Index crosses back over the 28-bar Force Index, ...\""
+  ]
+ }
+}

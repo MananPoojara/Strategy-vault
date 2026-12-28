@@ -1,0 +1,17 @@
+{
+ "andgap_fade": {
+  "source": "Andrews, Understanding Gaps: Profiting from the Opening Gap, How to Use & Profit from Gaps and The Promise of Gaps, PDF p.16-17 (long and short)",
+  "long": [
+   "F|\"hypothetically fading more than 2,000 opening gaps (> 1 point), using no stop, in the E-Mini S&P 500 futures\"",
+   "E|\"Many traders fade (i.e. trade in the opposite direction) Common and Exhaustion Gaps by buying down gaps ...\"",
+   "E|\"Generally speaking, day traders will enter a gap fade immediately at the market open or sometime shortly after the open.\"",
+   "X|\"using no stop, targeting the gap fill and closing out at the end of the day if the gap has not filled\""
+  ],
+  "short": [
+   "F|\"hypothetically fading more than 2,000 opening gaps (> 1 point), using no stop, in the E-Mini S&P 500 futures\"",
+   "E|\"... or selling (i.e. shorting) up gaps and targeting the prior day's closing price.\"",
+   "E|\"Generally speaking, day traders will enter a gap fade immediately at the market open or sometime shortly after the open.\"",
+   "X|\"using no stop, targeting the gap fill and closing out at the end of the day if the gap has not filled\""
+  ]
+ }
+}

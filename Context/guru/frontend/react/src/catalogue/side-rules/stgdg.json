@@ -1,0 +1,33 @@
+{
+ "stgdg_swing": {
+  "source": "The Definitive Guide to Swing Trading Stocks (SwingTraderGuide.com, Rev 4.0), Trend, Rate of Change, Profit Objectives and Trailing Stop-losses, PDF p.29-30, p.33, p.39-41, p.49 (long) and p.29-30, p.33, p.39-41, p.49 (short)",
+  "long": [
+   "F|I use a 10 day and 20 day simple moving average to measure trend direction.",
+   "F|For aggressive trading, I look to go Long only when the shorter moving average is above the longer moving average.",
+   "F|Close – Close of 2 days Ago",
+   "E|I place a Buy order above the HIGH of the previous day to go LONG in an uptrend when the indicator is equal to or less than zero.",
+   "X|First calculate the midpoint of the long term range of prices.",
+   "X|Mid-point of 50 day range = (Highest high(50 days) + Lowest low(50days) / 2",
+   "X|Next, calculate the below percentages above and below the mid-point of the range.",
+   "X|+20% +15% +10% +5% Mid-point -5% -10% -15% -20%",
+   "X|I place profit objective exit orders at Swing Trade LevelsTM for all positions.",
+   "X|I ensure these are usually between 2% and 5%.",
+   "X|I always lock in profits by moving my initial stop-loss to 3% of the previous day’s closing price.",
+   "X|(Below for Long trades and above for Short trades)"
+  ],
+  "short": [
+   "F|I use a 10 day and 20 day simple moving average to measure trend direction.",
+   "F|I trade short only when the reverse occurs",
+   "F|Close – Close of 2 days Ago",
+   "E|I place a Sell order below the LOW of the previous day to go Sell SHORT in a downtrend when the indicator is equal to or more than zero.",
+   "X|First calculate the midpoint of the long term range of prices.",
+   "X|Mid-point of 50 day range = (Highest high(50 days) + Lowest low(50days) / 2",
+   "X|Next, calculate the below percentages above and below the mid-point of the range.",
+   "X|+20% +15% +10% +5% Mid-point -5% -10% -15% -20%",
+   "X|I place profit objective exit orders at Swing Trade LevelsTM for all positions.",
+   "X|I ensure these are usually between 2% and 5%.",
+   "X|I always lock in profits by moving my initial stop-loss to 3% of the previous day’s closing price.",
+   "X|(Below for Long trades and above for Short trades)"
+  ]
+ }
+}

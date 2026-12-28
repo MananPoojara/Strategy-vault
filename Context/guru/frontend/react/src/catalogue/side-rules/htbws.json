@@ -1,0 +1,56 @@
+{
+ "htbws_s4_noise_ls": {
+  "source": "Marwood, How to Beat Wall Street, ch.6 Trading systems, System 3 and System 4, PDF p.183 and p.184 (long) and p.184 (short)",
+  "long": [
+   "F|\"In this system, noise in the market is calculated as: N = (Low/Open) + (Close/High) + (Open/High) + (Low/Close) A 5-week moving average is then taken of the noise (N)\"",
+   "F|\"Noise is calculated using the previous week's data and positions are entered on the close.\"",
+   "E|\"a position is entered when N is above 3.8.\"",
+   "X|\"A sell order is initiated when N drops back below 3.64\""
+  ],
+  "short": [
+   "F|\"In this system, noise in the market is calculated as: N = (Low/Open) + (Close/High) + (Open/High) + (Low/Close) A 5-week moving average is then taken of the noise (N)\"",
+   "F|\"Noise is calculated using the previous week's data and positions are entered on the close.\"",
+   "E|\"Short positions are entered when the noise drops below 3.64\"",
+   "X|\"and covered when the noise moves above 3.8\""
+  ]
+ },
+ "htbws_s7_donchian": {
+  "source": "Marwood, How to Beat Wall Street, ch.6 Trading systems, System 7, PDF p.187 (long) and p.187 (short)",
+  "long": [
+   "E|\"The system enters a position on the open after a 55-week high\"",
+   "X|\"and sells on the open after a 20-week low.\""
+  ],
+  "short": [
+   "E|\"Shorts are entered after a 75-week low\"",
+   "X|\"and covered after a 30-week high.\""
+  ]
+ },
+ "htbws_s8_donchian_ema": {
+  "source": "Marwood, How to Beat Wall Street, ch.6 Trading systems, System 7 and System 8, PDF p.187 and p.188 (long) and p.187 and p.188 (short)",
+  "long": [
+   "F|\"This is the same system as trading system 7 but it uses an EMA crossover as a confirmation filter.\"",
+   "E|\"The system enters a position on the open after a 55-week high\"",
+   "E|\"longs are entered on a breakout but only if the 5-week EMA is above the 20-week EMA.\"",
+   "X|\"and sells on the open after a 20-week low.\""
+  ],
+  "short": [
+   "F|\"This is the same system as trading system 7 but it uses an EMA crossover as a confirmation filter.\"",
+   "E|\"Shorts are entered after a 75-week low\"",
+   "E|\"Similarly, shorts are entered only if the 50 week EMA is below the 40 week EMA.\"",
+   "X|\"and covered after a 30-week high.\""
+  ]
+ },
+ "htbws_s11_rsi": {
+  "source": "Marwood, How to Beat Wall Street, ch.6 Trading systems, System 11, PDF p.191 (long) and p.191 (short)",
+  "long": [
+   "F|\"Since RSI is calculated using the closing price, this model trades on the next day's open.\"",
+   "E|\"This system was tested on daily data and buys when the 14-day RSI crosses 70.\"",
+   "X|\"It exits when the RSI crosses under 30\""
+  ],
+  "short": [
+   "F|\"Since RSI is calculated using the closing price, this model trades on the next day's open.\"",
+   "E|\"and the reverse is true for shorts.\" The book does not print the short rule in full.",
+   "X|\"and the reverse is true for shorts.\" The book does not print the short rule in full."
+  ]
+ }
+}

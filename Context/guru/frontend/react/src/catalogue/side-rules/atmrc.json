@@ -1,0 +1,40 @@
+{
+ "atmrc_swing_stop": {
+  "source": "Active Trader, Risk Control and Money Management binder: Stridsman, \"Looking for a target\", May 2002, PDF p.79 (entry criteria), p.80 (code), p.82-83 (chosen stop, target and trade length)",
+  "long": [
+   "F|\"Therefore, it is probably best to stick with the 1-percent stop and the nine-day trade length\"",
+   "F|\"also indicates the 4.5-percent profit target works best\"",
+   "E|\"The strategy goes long today if the following criteria are met (reverse the rules for short trades): 1. the market breaks above yesterday's high; 2. yesterday's close was lower than yesterday's open; and 3. yesterday's high was below the high two days prior to yesterday.\"",
+   "E|\"If High < High[2] and Close < Open and Open Next Bar < High Then Begin Buy Next Bar at High Stop;\"",
+   "X|\"If MarketPosition = 1 Then Begin ExitLong Next Bar at EntryPrice * LongStop Stop; ExitLong Next Bar at EntryPrice * LongTarget Limit;\"",
+   "X|\"If BarsSinceEntry = BarsInTrade+1 Then Begin ExitLong Next Bar at Market;\""
+  ],
+  "short": [
+   "F|\"Therefore, it is probably best to stick with the 1-percent stop and the nine-day trade length\"",
+   "F|\"also indicates the 4.5-percent profit target works best\"",
+   "E|\"(reverse the rules for short trades)\"",
+   "E|\"If Low > Low[2] and Close > Open and Open Next Bar > Low Then Begin Sell Next Bar at Low Stop;\"",
+   "X|\"If MarketPosition = -1 Then Begin ExitShort Next Bar at EntryPrice * ShortStop Stop; ExitShort Next Bar at EntryPrice * ShortTarget Limit;\"",
+   "X|\"ExitShort Next Bar at Market;\""
+  ]
+ },
+ "atmrc_swing_trail": {
+  "source": "Active Trader, Risk Control and Money Management binder: Stridsman, \"Looking for a target\", May 2002, PDF p.79 (entry criteria); \"Happy trails\", Jun 2002, PDF p.85 (trailing stop from the highest high), p.86 (chosen values and code)",
+  "long": [
+   "F|\"the system will work the best with a 1.6-percent trailing stop, a 4-percent profit target and a nine-day time-based stop\"",
+   "F|\"the size of the trailing stop for a long position will be calculated from the highest high\"",
+   "E|\"The strategy goes long today if the following criteria are met (reverse the rules for short trades): 1. the market breaks above yesterday's high; 2. yesterday's close was lower than yesterday's open; and 3. yesterday's high was below the high two days prior to yesterday.\"",
+   "E|\"If High < High[2] and Close < Open and Open Next Bar < High Then Begin Buy Next Bar at High Stop; Top = High;\"",
+   "X|\"If MarketPosition = 1 Then Begin Top = MaxList(Top, High); ExitLong Next Bar at Top * LongStop Stop; ExitLong Next Bar at EntryPrice * LongTarget Limit;\"",
+   "X|\"If BarsSinceEntry = BarsInTrade+1 Then Begin ExitLong Next Bar at Market;\""
+  ],
+  "short": [
+   "F|\"the system will work the best with a 1.6-percent trailing stop, a 4-percent profit target and a nine-day time-based stop\"",
+   "F|\"(reverse for short trades)\"",
+   "E|\"(reverse the rules for short trades)\"",
+   "E|\"If Low > Low[2] and Close > Open and Open Next Bar > Low Then Begin Sell Next Bar at Low Stop; Bottom = Low;\"",
+   "X|\"If MarketPosition = -1 Then Begin Bottom = MinList(Bottom, Low); ExitShort Next Bar at Bottom * ShortStop Stop; ExitShort Next Bar at EntryPrice * ShortTarget Limit;\"",
+   "X|\"ExitShort Next Bar at Market;\""
+  ]
+ }
+}

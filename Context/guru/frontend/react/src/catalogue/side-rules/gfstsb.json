@@ -1,0 +1,15 @@
+{
+ "gfstsb_perfect_order": {
+  "source": "Ford, Systems Trading for Spread Betting, Appendix, Example strategy - perfect order, PDF p.252 (the order of the averages), p.253 (long and short entry) and p.254 (position exit, Table 19.11)",
+  "long": [
+   "F|\"A moving average perfect order strategy is a trend following strategy that requires several moving averages of different bar periods to be in sequential order.\" \"In an uptrend, for a long trade, the order would be reversed.\"",
+   "E|\"Enter a long position when the perfect order occurs for all five moving averages in a bull trend.\" Table 19.11: \"Open Long: SMA1 > SMA2 and SMA2 > SMA3 and SMA3 > SMA4 and SMA4 > SMA5\"",
+   "X|\"Close the position as soon as the perfect order no longer exists. In practice this will be when the two fastest moving averages – SMA(10) and SMA(20) – cross.\" Table 19.11: \"Close Long: SMA1 crosses below SMA2\""
+  ],
+  "short": [
+   "F|\"A moving average perfect order strategy is a trend following strategy that requires several moving averages of different bar periods to be in sequential order.\" \"SMA(10 Period) is less than SMA(20 Period)\"; \"SMA(20 Period) is less than SMA(50 Period)\"; \"SMA(50 Period) is less than SMA(100 Period)\"; \"SMA(100 Period) is less than SMA(200 Period)\"",
+   "E|\"Enter a short position when the perfect order occurs for all five moving averages in a bear trend.\" Table 19.11: \"Open Short: SMA1 < SMA2 and SMA2 < SMA3 and SMA3 < SMA4 and SMA4 < SMA5\"",
+   "X|\"Close the position as soon as the perfect order no longer exists. In practice this will be when the two fastest moving averages – SMA(10) and SMA(20) – cross.\" Table 19.11: \"Close Short: SMA1 crosses above SMA2\""
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "kahn_hlband": {
+  "source": "Kahn, Technical Analysis Plain and Simple, ch.8 Moving Average Envelopes, Figure 8.4, PDF p.95 (printed p.60) (long and short)",
+  "long": [
+   "F|\"Figure 8.4 shows CBT soybeans with 50-day high and 50-day low simple averages.\"",
+   "E|\"Breakouts higher are indicated by prices crossing above the high average.\"",
+   "X|\"Conversely, crosses below the bottom low average indicate new market declines.\""
+  ],
+  "short": [
+   "F|\"Figure 8.4 shows CBT soybeans with 50-day high and 50-day low simple averages.\"",
+   "E|\"Conversely, crosses below the bottom low average indicate new market declines.\"",
+   "X|\"Breakouts higher are indicated by prices crossing above the high average.\" The book gives no separate short exit."
+  ]
+ }
+}

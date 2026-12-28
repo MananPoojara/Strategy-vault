@@ -1,0 +1,27 @@
+{
+ "scmart_alpha": {
+  "source": "Stocks & Commodities V.24:6 (Martinelli, \"Harnessing The (Mis)Behavior Of Markets\"), PDF p.4 and p.5 (long) and PDF p.4 and p.5 (short)",
+  "long": [
+   "F|\"Use the built-in FORECAST function to calculate Pn+1', the estimate of Pn+1, based on the previous three prices: Pn, Pn-1, Pn-2\"",
+   "F|\"Calculate ∆Pn' = Pn+1' - Pn, the estimated price change for day n + 1\"",
+   "F|\"Use the built-in function STDEVP to find σn, the standard deviation of the last seven price changes\"",
+   "F|\"Calculate αn = ∆Pn' / σn\"",
+   "F|\"A crucial parameter in this algorithm is the alpha cutoff, denoted by C\"",
+   "E|\"αn > C signals a long position\"",
+   "E|\"An = +1 if αn > C\"",
+   "X|\"On a buy signal, a position of one investing unit is taken, and after the next close, the position is canceled and a profit/loss taken.\"",
+   "X|\"there is no explicit sell signal\""
+  ],
+  "short": [
+   "F|\"Use the built-in FORECAST function to calculate Pn+1', the estimate of Pn+1, based on the previous three prices: Pn, Pn-1, Pn-2\"",
+   "F|\"Calculate ∆Pn' = Pn+1' - Pn, the estimated price change for day n + 1\"",
+   "F|\"Use the built-in function STDEVP to find σn, the standard deviation of the last seven price changes\"",
+   "F|\"Calculate αn = ∆Pn' / σn\"",
+   "F|\"A crucial parameter in this algorithm is the alpha cutoff, denoted by C\"",
+   "E|\"αn < -C a short position\"",
+   "E|\"An = -1 if αn < -C\"",
+   "X|\"On a buy signal, a position of one investing unit is taken, and after the next close, the position is canceled and a profit/loss taken.\"",
+   "X|\"there is no explicit sell signal\""
+  ]
+ }
+}

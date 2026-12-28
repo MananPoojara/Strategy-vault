@@ -1,0 +1,17 @@
+{
+ "ataa_ma3_5_15_30": {
+  "source": "ATAA Journal Nov 1998 (1998/november98.pdf from the ATAA Journal 1990-1998 RAR set), Moving Averages, \"Three Moving Averages - Use as a Filter\", PDF p.8 (printed Page 8; long and short)",
+  "long": [
+   "F|\"When using the 3 moving average model as a filter, probably the most popular is the 5, 15, 30 period moving average.\"",
+   "F|\"This 3 moving average model says you don't go long until all moving averages are telling you to go long by all moving in the same direction or don't go short until the reverse.\"",
+   "E|\"Using this you would go long after firstly, the 5 line and secondly, the 15 line, have crossed from below to above the 30 line.\"",
+   "X|\"you would close a long position at the first cross down, that is, when the 5 crosses below the 15\""
+  ],
+  "short": [
+   "F|\"When using the 3 moving average model as a filter, probably the most popular is the 5, 15, 30 period moving average.\"",
+   "F|\"This 3 moving average model says you don't go long until all moving averages are telling you to go long by all moving in the same direction or don't go short until the reverse.\"",
+   "E|\"You would go short when the reverse occurred.\" The book does not print the short rule in full.",
+   "X|\"close a short position at the first cross up, that is, when the 5 crosses above the 15\""
+  ]
+ }
+}

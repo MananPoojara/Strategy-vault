@@ -1,0 +1,28 @@
+{
+ "mxswg_demo": {
+  "source": "SwingTrader (MX Capital Trading, mxcapital.com) Code.NewVersion.rar::SwingTrader.Demo.txt, whole file read (one TradeStation code listing, buy/sell/sell short/buy to cover) (no page number)",
+  "long": [
+   "F|\"Input:b(1), e(6), x(3),y(65),shrtma(26),lngma(65);\" \"condition1=((average(c,shrtma)>average(c,lngma)));\" \"condition2=((average(c,shrtma) <average(c,lngma)));\"",
+   "E|\"IF (condition1=true and condition2=false) and ((L<=lowest(L b bar ago,e))AND(C>OPEN)AND(OPEN>L)AND((C-L)>(H-C))AND(L<low e bars ago))OR(((low b bar ago<lowest(L 2 bars ago,e))AND(c b bar ago<=o b bar ago)AND(o b bar ago>l b bar ago)AND((c b bar ago-l b bar ago)>=(h b bar ago-c b bar ago))AND(l b bar ago<l e bars ago)AND(L>l b bar ago)AND(H>h b bar ago)AND(C>OPEN)AND(C>o b bar ago)AND(OPEN>=L)AND(H>=C)AND(OPEN>=c b bar ago))) Then Buy Next Bar 1 share at Market;\"",
+   "X|\"IF condition2=true or ((H>=highest(H of b bar ago,e))AND(C<OPEN)AND(OPEN<=H)AND(H>H of e bars ago))OR(h of b bar ago>highest(H of 2 bars ago,8))AND(c of b bar ago>=o of b bar ago)AND(o of b bar ago<h of b bar ago)AND(h of b bar ago>h of 10 bars ago)AND(H<h of b bar ago)AND(L<l of b bar ago)AND(C<OPEN)AND(C<o of b bar ago)AND(OPEN<=H)AND(L<=C)AND(OPEN<h of b bar ago) Then Sell Next Bar at Market;\""
+  ],
+  "short": [
+   "F|\"Input:b(1), e(6), x(3),y(65),shrtma(26),lngma(65);\" \"condition1=((average(c,shrtma)>average(c,lngma)));\" \"condition2=((average(c,shrtma) <average(c,lngma)));\"",
+   "E|\"IF (condition2=true and condition1=false) and (((H>highest(H of b bar ago,e))AND(C<OPEN)AND(OPEN<=H)AND(H>H of e bars ago))OR(h of b bar ago>highest(H of 2 bars ago,8))AND(c of b bar ago>=o of b bar ago)AND(o of b bar ago<h of b bar ago)AND(h of b bar ago>h of 10 bars ago)AND(H<h of b bar ago)AND(L<l of b bar ago)AND(C<OPEN)AND(C<o of b bar ago)AND(OPEN<=H)AND(L<=C)AND(OPEN<h of b bar ago)) and (SwingLow(1,l,x,y)<SwingLow(2,l,x,y)) and (Swinghigh(1,h,x,y)<Swinghigh(2,h,x,y)) Then Sell Short Next Bar 1 share at Market;\"",
+   "X|\"IF (((L<lowest(L b bar ago,e))AND(C>OPEN)AND(OPEN>L)AND((C-L)>(H-C))AND(L<low e bars ago))OR(((low b bar ago<lowest(L 2 bars ago,e))AND(c b bar ago<=o b bar ago)AND(o b bar ago>l b bar ago)AND((c b bar ago-l b bar ago)>=(h b bar ago-c b bar ago))AND(l b bar ago<l e bars ago)AND(L>l b bar ago)AND(H>h b bar ago)AND(C>OPEN)AND(C>o b bar ago)AND(OPEN>=L)AND(H>=C)AND(OPEN>=c b bar ago)))) or ((SwingLow(1,l,x,y)>SwingLow(2,l,x,y))) or condition1=true Then Buy to Cover Next Bar at Market;\""
+  ]
+ },
+ "mxswg_demo2": {
+  "source": "SwingTrader (MX Capital Trading, mxcapital.com) Code.NewVersion.rar::SwinTrader.Demo2.txt, whole file read (one TradeStation code listing, buy/sell/sell short/buy to cover) (no page number)",
+  "long": [
+   "F|\"Input:b(1),e(5), x(7),y(60),shrtma(18),lngma(100);\" \"condition1=((average(c,shrtma)>average(c,lngma)));\" \"condition2=((average(c,shrtma) <average(c,lngma)));\"",
+   "E|\"IF (condition1=true and condition2=false) and ( ((L<=lowest(L b bar ago,e))AND(C>OPEN)AND(OPEN>L)AND((C-L)>(H-C))AND(L<low e bars ago))OR(((low b bar ago<lowest(L 2 bars ago,e))AND(c b bar ago<=o b bar ago)AND(o b bar ago>l b bar ago)AND((c b bar ago-l b bar ago)>=(h b bar ago-c b bar ago))AND(l b bar ago<l e bars ago)AND(L>l b bar ago)AND(H>h b bar ago)AND(C>OPEN)AND(C>o b bar ago)AND(OPEN>=L)AND(H>=C)AND(OPEN>=c b bar ago)))) Then Buy Next Bar at Market;\"",
+   "X|\"IF condition2=true or (((H>=highest(H of b bar ago,e))AND(C<OPEN)AND(OPEN<=H)AND(H>H of e bars ago))OR(h of b bar ago>highest(H of 2 bars ago,8))AND(c of b bar ago>=o of b bar ago)AND(o of b bar ago<h of b bar ago)AND(h of b bar ago>h of 10 bars ago)AND(H<h of b bar ago)AND(L<l of b bar ago)AND(C<OPEN)AND(C<o of b bar ago)AND(OPEN<=H)AND(L<=C)AND(OPEN<h of b bar ago)) Then Sell Next Bar at Market;\""
+  ],
+  "short": [
+   "F|\"Input:b(1),e(5), x(7),y(60),shrtma(18),lngma(100);\" \"condition1=((average(c,shrtma)>average(c,lngma)));\" \"condition2=((average(c,shrtma) <average(c,lngma)));\"",
+   "E|\"IF (condition2=true and condition1=false) and (((H>highest(H of b bar ago,e))AND(C<OPEN)AND(OPEN<=H)AND(H>H of e bars ago))OR(h of b bar ago>highest(H of 2 bars ago,8))AND(c of b bar ago>=o of b bar ago)AND(o of b bar ago<h of b bar ago)AND(h of b bar ago>h of 10 bars ago)AND(H<h of b bar ago)AND(L<l of b bar ago)AND(C<OPEN)AND(C<o of b bar ago)AND(OPEN<=H)AND(L<=C)AND(OPEN<h of b bar ago)) Then Sell Short Next Bar at Market;\"",
+   "X|\"IF ( ((L<=lowest(L b bar ago,e))AND(C>OPEN)AND(OPEN>L)AND((C-L)>(H-C))AND(L<low e bars ago))OR(((low b bar ago<lowest(L 2 bars ago,e))AND(c b bar ago<=o b bar ago)AND(o b bar ago>l b bar ago)AND((c b bar ago-l b bar ago)>=(h b bar ago-c b bar ago))AND(l b bar ago<l e bars ago)AND(L>l b bar ago)AND(H>h b bar ago)AND(C>OPEN)AND(C>o b bar ago)AND(OPEN>=L)AND(H>=C)AND(OPEN>=c b bar ago)))) or condition1=true Then Buy to Cover Next Bar at Market;\""
+  ]
+ }
+}

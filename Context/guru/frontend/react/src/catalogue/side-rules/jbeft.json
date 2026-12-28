@@ -1,0 +1,50 @@
+{
+ "jbeft_oc_osc": {
+  "source": "Jake Bernstein, Strategies for the Electronic Futures Trader, ch.8 Two Market Pattern Systems, The Open/Close Oscillator System, PDF p.144 (printed p.123) (long and short)",
+  "long": [
+   "F|\"The first step in this process is to construct a moving average of the open and a moving average of the close. The second step is to subtract the moving average of the open from the moving average of the close. And the third step is to construct a moving average of the difference between these two.\"",
+   "F|\"Buy and sell signals are generated when the moving average of the open minus the close and its moving average cross one another.\"",
+   "F|\"Figure 8-4 illustrates this system as back-tested on 15-minute S&P data from March 1 to November 1, 1997.\"",
+   "F|\"Moving average of open: 46\"",
+   "F|\"Moving average of close: 34\"",
+   "F|\"Moving average of difference: 39\"",
+   "E|\"when the MA of the open minus the MA of the close crosses above its moving average, the market tends to move higher.\"",
+   "X|\"Money management stop on long position: $3700\"",
+   "X|\"Floor level: $3900\"",
+   "X|\"Percent trail: 75\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"The first step in this process is to construct a moving average of the open and a moving average of the close. The second step is to subtract the moving average of the open from the moving average of the close. And the third step is to construct a moving average of the difference between these two.\"",
+   "F|\"Buy and sell signals are generated when the moving average of the open minus the close and its moving average cross one another.\"",
+   "F|\"Figure 8-4 illustrates this system as back-tested on 15-minute S&P data from March 1 to November 1, 1997.\"",
+   "F|\"Moving average of open: 46\"",
+   "F|\"Moving average of close: 34\"",
+   "F|\"Moving average of difference: 39\"",
+   "E|\"When the MA of the open minus the MA of the close moves below its moving average, a sell signal develops and the market moves lower.\"",
+   "X|\"Money management stop on short position: $3500\"",
+   "X|\"Floor level: $3900\"",
+   "X|\"Percent trail: 75\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "jbeft_dow_fm97": {
+  "source": "Jake Bernstein, Strategies for the Electronic Futures Trader, ch.8 The S&P Day-of-Week System, Results and Inputs and Variables, PDF p.147-148 (printed p.126-127) and p.152 (printed p.131) (long and short)",
+  "long": [
+   "F|\"If a market closes higher than it opens, then the odds are that the market will trend higher the next day, particularly if it penetrates the previous day's high. If a market closes lower than it opens, then the odds are that the market will trend lower the next day, particularly if it penetrates the previous day's low.\"",
+   "F|\"The third aspect of my S&P day-of-week system is to buy on a stop x ticks above the previous daily high if the close was greater than the open or to go short on a stop x ticks below the previous daily low if the close was less than the open.\"",
+   "F|\"If the close on Friday is greater than the open on Friday, then a buy condition is set for Monday.\"",
+   "E|\"If a buy condition is set, then on Monday buy on stop x ticks above the Friday high.\"",
+   "E|\"The parameters here are a 4-tick penetration of Friday's high on Monday for buy signals and a 2-tick penetration of Friday's low on Monday for sell signals, with a $5500 stop loss.\"",
+   "X|\"Exit either at the indicated stop loss or on the first profitable opening.\""
+  ],
+  "short": [
+   "F|\"If a market closes higher than it opens, then the odds are that the market will trend higher the next day, particularly if it penetrates the previous day's high. If a market closes lower than it opens, then the odds are that the market will trend lower the next day, particularly if it penetrates the previous day's low.\"",
+   "F|\"The third aspect of my S&P day-of-week system is to buy on a stop x ticks above the previous daily high if the close was greater than the open or to go short on a stop x ticks below the previous daily low if the close was less than the open.\"",
+   "F|\"If the close on Friday is less than the open on Friday, then a sell condition is set for Monday.\"",
+   "E|\"If a sell condition is set, then on Monday sell short on stop x ticks below the Friday low.\"",
+   "E|\"The parameters here are a 4-tick penetration of Friday's high on Monday for buy signals and a 2-tick penetration of Friday's low on Monday for sell signals, with a $5500 stop loss.\"",
+   "X|\"Exit either at the indicated stop loss or on the first profitable opening.\""
+  ]
+ }
+}

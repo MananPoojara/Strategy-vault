@@ -1,0 +1,58 @@
+{
+ "acatr_filter_05": {
+  "source": "Acar and Satchell (eds), Advanced Trading Rules (2nd ed.), Ch.9 filter rules, PDF p.282-283 (printed p.265-266) and PDF p.286 (printed p.269)",
+  "long": [
+   "F|\"the trader begins with no position at all, and keeps track of both the maximum and a minimum price observed over time. (On day one, the maximum and minimum are both set to that day's price.)\"",
+   "E|\"As soon as the price is either at least x per cent above the minimum or at least x per cent below the maximum, the trader enters a long or short position respectively\"",
+   "E|\"The filter rule requires taking a long position whenever the spot rate has risen by x per cent (the filter size) above the previous low\"",
+   "X|\"As soon as a trader enters a long position, he or she begins to keep track of the maximum price attained since entry, updating as necessary. As soon as the price has dropped x per cent from that maximum, the long position is closed and a short position entered.\""
+  ],
+  "short": [
+   "F|\"the trader begins with no position at all, and keeps track of both the maximum and a minimum price observed over time. (On day one, the maximum and minimum are both set to that day's price.)\"",
+   "E|\"As soon as the price is either at least x per cent above the minimum or at least x per cent below the maximum, the trader enters a long or short position respectively\"",
+   "E|\"The filter rule requires taking ... a short position whenever the spot rate has fallen by x per cent from the previous high.\"",
+   "X|\"At that point, the trader keeps track of the minimum price attained since entering the short position, and again reverses his/her position as soon as the price has risen x per cent above that minimum.\""
+  ]
+ },
+ "acatr_filter_1": {
+  "source": "Acar and Satchell (eds), Advanced Trading Rules (2nd ed.), Ch.9 filter rules, PDF p.282-283 (printed p.265-266) and PDF p.286 (printed p.269)",
+  "long": [
+   "F|\"the trader begins with no position at all, and keeps track of both the maximum and a minimum price observed over time. (On day one, the maximum and minimum are both set to that day's price.)\"",
+   "E|\"As soon as the price is either at least x per cent above the minimum or at least x per cent below the maximum, the trader enters a long or short position respectively\"",
+   "E|\"The filter rule requires taking a long position whenever the spot rate has risen by x per cent (the filter size) above the previous low\"",
+   "X|\"As soon as a trader enters a long position, he or she begins to keep track of the maximum price attained since entry, updating as necessary. As soon as the price has dropped x per cent from that maximum, the long position is closed and a short position entered.\""
+  ],
+  "short": [
+   "F|\"the trader begins with no position at all, and keeps track of both the maximum and a minimum price observed over time. (On day one, the maximum and minimum are both set to that day's price.)\"",
+   "E|\"As soon as the price is either at least x per cent above the minimum or at least x per cent below the maximum, the trader enters a long or short position respectively\"",
+   "E|\"The filter rule requires taking ... a short position whenever the spot rate has fallen by x per cent from the previous high.\"",
+   "X|\"At that point, the trader keeps track of the minimum price attained since entering the short position, and again reverses his/her position as soon as the price has risen x per cent above that minimum.\""
+  ]
+ },
+ "acatr_filter_2": {
+  "source": "Acar and Satchell (eds), Advanced Trading Rules (2nd ed.), Ch.9 filter rules, PDF p.282-283 (printed p.265-266) and PDF p.286 (printed p.269)",
+  "long": [
+   "F|\"the trader begins with no position at all, and keeps track of both the maximum and a minimum price observed over time. (On day one, the maximum and minimum are both set to that day's price.)\"",
+   "E|\"As soon as the price is either at least x per cent above the minimum or at least x per cent below the maximum, the trader enters a long or short position respectively\"",
+   "E|\"The filter rule requires taking a long position whenever the spot rate has risen by x per cent (the filter size) above the previous low\"",
+   "X|\"As soon as a trader enters a long position, he or she begins to keep track of the maximum price attained since entry, updating as necessary. As soon as the price has dropped x per cent from that maximum, the long position is closed and a short position entered.\""
+  ],
+  "short": [
+   "F|\"the trader begins with no position at all, and keeps track of both the maximum and a minimum price observed over time. (On day one, the maximum and minimum are both set to that day's price.)\"",
+   "E|\"As soon as the price is either at least x per cent above the minimum or at least x per cent below the maximum, the trader enters a long or short position respectively\"",
+   "E|\"The filter rule requires taking ... a short position whenever the spot rate has fallen by x per cent from the previous high.\"",
+   "X|\"At that point, the trader keeps track of the minimum price attained since entering the short position, and again reverses his/her position as soon as the price has risen x per cent above that minimum.\""
+  ]
+ },
+ "acatr_gasser_brk": {
+  "source": "Acar and Satchell (eds), Advanced Trading Rules (2nd ed.), Ch.15 (Gasser), 'Send Average Trade to file' listing, PDF p.447 (printed p.430)",
+  "long": [
+   "E|\"IF Close >= Highest(c,Length)[1] Then Buy on Close\"",
+   "X|\"IF Close <= Lowest(c,Length)[1] Then Sell on Close\" [the only other order in the printed code; no separate exit is printed]"
+  ],
+  "short": [
+   "E|\"IF Close <= Lowest(c,Length)[1] Then Sell on Close\"",
+   "X|\"IF Close >= Highest(c,Length)[1] Then Buy on Close\" [the only other order in the printed code; no separate exit is printed]"
+  ]
+ }
+}

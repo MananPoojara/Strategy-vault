@@ -1,0 +1,63 @@
+{
+ "kzmzn_123_reversal": {
+  "source": "MetaStock Zone, 1-2-3 Reversal System, PDF p.1416 (long and short)",
+  "long": [
+   "E|Enter Long: (Ref(C,-2) < Ref(C,-1)) AND (Ref(C,-1) < C) AND (Ref(Stoch(9,3),-1) < Stoch(9,3)) AND (Mov(Stoch(9,3),3,S) < 50)",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|Enter Short: (Ref(C,-2) > Ref(C,-1)) AND (Ref(C,-1) > C) AND (Ref(Stoch(9,3),-1) > Stoch(9,3)) AND (Mov(Stoch(9,3),3,S) > 50)",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "kzmzn_storsi": {
+  "source": "MetaStock Zone, StoRSI Trading System by Steve Karnish, PDF p.1104 (long and short)",
+  "long": [
+   "E|Enter Long: Cross(17,(Mov((RSI(8)-LLV(RSI(8),8)) / (HHV(RSI(8),8)- (LLV(RSI(8),8))),3,E)*100))",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|Enter Short: Cross((Mov((RSI(8)-LLV(RSI(8),8)) / (HHV(RSI(8),8)- (LLV(RSI(8),8))),3,E)*100),83)",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "kzmzn_simianer": {
+  "source": "MetaStock Zone, Stochastic Simianer System Test, PDF p.1099 (long) and p.1099-1100 (short)",
+  "long": [
+   "E|Enter Long: Alert(Cross(Stoch(5,3),20),10) AND Cross(Stoch(5,3),Mov(Stoch(5,3),3,E))",
+   "X|Close Long: Alert(Cross(80,Stoch(5,3)),10) AND Cross(Mov(Stoch(5,3),3,E),Stoch(5,3))"
+  ],
+  "short": [
+   "E|Enter Short: Alert(Cross(80,Stoch(5,3)),10) AND Cross(Mov(Stoch(5,3),3,E),Stoch(5,3))",
+   "X|Close Short: Alert(Cross(Stoch(5,3),20),10) AND Cross(Stoch(5,3),Mov(Stoch(5,3),3,E))"
+  ]
+ },
+ "kzmzn_psych": {
+  "source": "MetaStock Zone, Psychological Index, PDF p.835-836 (long and short)",
+  "long": [
+   "F|UpDay:= If(CLOSE > Ref(CLOSE,-1), 1, 0); PsychIndex:= Sum(UpDay,LookBack) / LookBack * 100;",
+   "F|The article described the standard lookback period as 12 bars with a level of 75% or higher being an indication of an overbought market and 25% or lower being an oversold market.",
+   "E|Enter Long / Close Short: PsychIndex <= LThreshold",
+   "X|Enter Short / Close Long: PsychIndex >= UThreshold"
+  ],
+  "short": [
+   "F|UpDay:= If(CLOSE > Ref(CLOSE,-1), 1, 0); PsychIndex:= Sum(UpDay,LookBack) / LookBack * 100;",
+   "F|The article described the standard lookback period as 12 bars with a level of 75% or higher being an indication of an overbought market and 25% or lower being an oversold market.",
+   "E|Enter Short / Close Long: PsychIndex >= UThreshold",
+   "X|Enter Long / Close Short: PsychIndex <= LThreshold"
+  ]
+ },
+ "kzmzn_coppock": {
+  "source": "MetaStock Zone, Coppock Curve - Signal Formulas, PDF p.408 (long and short) and p.409 (short)",
+  "long": [
+   "F|Coppock Curve - CCT: ROC( CLOSE,14 ,percent )*10 + ROC(CLOSE,11,percent)*10 + ROC(Ref(CLOSE,-1),14,percent)*9+ROC(Ref(CLOSE,-1),11,percent)*9 + ROC(Ref(CLOSE,-2),14,percent)*8+ROC(Ref(CLOSE,-2),11,percent)*8",
+   "E|Enter Long: Fml(\"Coppock Curve - CCT\") > Ref(Fml(\"Coppock Curve - CCT\"), -1) AND ((Close > Ref(Open,-1) AND Ref(Black(),-1)) OR (Close > Ref(Close,-1) AND Ref(White(),-1)))",
+   "X|Close Long: Fml(\"Coppock Curve - CCT\") < Ref(Fml(\"Coppock Curve - CCT\"),-1) AND ((Close < Ref(Open,-1) AND Ref(White(),-1)) OR (Close < Ref(Close,-1) AND Ref(Black(),-1)))"
+  ],
+  "short": [
+   "F|Coppock Curve - CCT: ROC( CLOSE,14 ,percent )*10 + ROC(CLOSE,11,percent)*10 + ROC(Ref(CLOSE,-1),14,percent)*9+ROC(Ref(CLOSE,-1),11,percent)*9 + ROC(Ref(CLOSE,-2),14,percent)*8+ROC(Ref(CLOSE,-2),11,percent)*8",
+   "E|Enter Short: Fml(\"Coppock Curve - CCT\") < Ref(Fml(\"Coppock Curve - CCT\"),-1) AND ((Close < Ref(Close,-1) AND Ref(Black(),-1)) OR (Close < Ref(Open,-1) AND Ref(White(),-1)))",
+   "X|Close Short: Fml(\"Coppock Curve - CCT\") > Ref(Fml(\"Coppock Curve - CCT\"),-1) AND ((Close > Ref(Close,-1) AND Ref(White(),-1)) OR (Close > Ref(Open,-1) AND Ref(Black(),-1)))"
+  ]
+ }
+}

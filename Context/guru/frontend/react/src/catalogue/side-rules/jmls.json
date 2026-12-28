@@ -1,0 +1,32 @@
+{
+ "jmls_bar_breakout": {
+  "source": "Josh Murakami, Trading System Design: The L/S Model Trading System, ch. The Bottom Line, Bar Breakout System, PDF p.22 (rule), p.23-24 (TradeStation code and logic)",
+  "long": [
+   "F|\"on a 15 minute bar chart\" \"Input: EntryBars(25); If time > Sess1StartTime and time < Sess1EndTime then begin\"",
+   "E|\"buy at the highest high of the last 25 bars\"",
+   "E|\"Buy next bar at Highest(High, EntryBars) Stop;\" \"Buy at the highest high of the last 25 bars on a stop;\"",
+   "X|The book gives no exit rule (\"this is without any exit techniques\", p.24)."
+  ],
+  "short": [
+   "F|\"on a 15 minute bar chart\" \"Input: EntryBars(25); If time > Sess1StartTime and time < Sess1EndTime then begin\"",
+   "E|\"sell at the lowest low of the last 25 bars\"",
+   "E|\"Sell next bar at Lowest(Low, EntryBars) Stop;\" \"Sell at the lowest low of the last 25 bars on a stop;\"",
+   "X|The book gives no exit rule (\"this is without any exit techniques\", p.24)."
+  ]
+ },
+ "jmls_ls_model": {
+  "source": "Josh Murakami, Trading System Design: The L/S Model Trading System, ch. The L/S Model, PDF p.76 (code), p.77 (logic) and p.78 (reversal), same page printed for long and short",
+  "long": [
+   "F|\"The data shown is the pit S&P with hourly bars.\"",
+   "E|\"If time > 1300 and time < sess1endtime - 10 then begin\" \"If close>closeD(1) then buy this bar at close;\"",
+   "E|\"If the time is greater than 1300 EST and less than 1605 EST and the market is greater than yesterday's close at the close of the hourly bar then go long;\"",
+   "X|\"If there is a reversal in the afternoon and the market has gone against yesterday's close then the system will reverse.\""
+  ],
+  "short": [
+   "F|\"The data shown is the pit S&P with hourly bars.\"",
+   "E|\"If time > 1300 and time < sess1endtime - 10 then begin\" \"If close<closeD(1) then sell this bar at close;\"",
+   "E|\"If the time is greater than 1300 EST and less than 1605 EST and the market is less than yesterday's close at the close of the hourly bar then go short;\"",
+   "X|\"If there is a reversal in the afternoon and the market has gone against yesterday's close then the system will reverse.\""
+  ]
+ }
+}

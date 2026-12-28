@@ -1,0 +1,21 @@
+{
+ "mcsb_env21": {
+  "source": "McCall and Whistler, The Swing Trader's Bible, ch.5 Strategy 1: Take the Trends to Pieces (short-term channels/envelopes), PDF p.64-66 (printed 49-51)",
+  "long": [
+   "F|\"protocol for short-term envelopes is a 21-EMA, with envelope percentages usually around 5 to 15 percent\"",
+   "F|\"(FYI: 5 percent is the general protocol for envelopes, though in many cases, the number can be much higher.)\"",
+   "E|\"Using a 21-SMA, we want the stock to actually touch, or pierce, the upper or lower envelope and then confirm a reversal with an open and close (following the last day that pierced the envelope) off the envelope.\"",
+   "E|\"when the stock trades to the bottom on the envelope, we want to go long.\"",
+   "X|\"using the final band-piercing high or low as the stop\"",
+   "X|\"always taking profits when the stock hits the opposite envelope\""
+  ],
+  "short": [
+   "F|\"protocol for short-term envelopes is a 21-EMA, with envelope percentages usually around 5 to 15 percent\"",
+   "F|\"(FYI: 5 percent is the general protocol for envelopes, though in many cases, the number can be much higher.)\"",
+   "E|\"Using a 21-SMA, we want the stock to actually touch, or pierce, the upper or lower envelope and then confirm a reversal with an open and close (following the last day that pierced the envelope) off the envelope.\"",
+   "E|\"When the stock trades toward the top envelope, we want to short it\"",
+   "X|\"using the final band-piercing high or low as the stop\"",
+   "X|\"always taking profits when the stock hits the opposite envelope\""
+  ]
+ }
+}

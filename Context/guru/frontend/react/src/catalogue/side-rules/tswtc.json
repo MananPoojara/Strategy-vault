@@ -1,0 +1,42 @@
+{
+ "tswtc_coffee": {
+  "source": "William Tell Coffee Strategy (Market Analytics), WT Coffe Strategy.txt (TradeStation code listing, no page numbers) and Manual.pdf (Erik Been, Black Box Version) PDF p.3 (system philosophy) and p.4-5 (trading the system)",
+  "long": [
+   "E|\"if marketposition=0 or (marketposition=1 and open of next bar > entryprice) or (marketposition=-1 and open of next bar < entryprice) then begin\"",
+   "E|\"if month(date)=10 and dayofweek(date)=5 then Buy(\"2\") next bar at open;\"",
+   "E|\"if dayofweek(date)<>2 and dayofweek(date)<>5 then begin if l > h[2] and l[1]>=h[3] and open of next bar <((h-l)*.3+h) then Buy(\"3\") next bar at (h+.3*(h-l)) stop; end;\"",
+   "E|\"if dayofweek(date)=5 then begin if o[1]>c[2] and o<c[1] then Buy(\"6\") next bar at (open of next bar + .8*(h-l)) stop; end;\"",
+   "E|\"if dayofweek(date)=1 or dayofweek(date)=2 then begin if c[3]<o[3] and c[2]<o[2] and c[1]<o[1] and c<o then Buy(\"7a\") next bar at (h-(h-l)) limit; end;\"",
+   "E|\"if dayofweek(date)=2 then begin if c[3]>o[3] and c[2]<o[2] and c[1]<o[1] and c<o then Buy(\"7b\") next bar at (h-.9*(h-l)) limit; end;\"",
+   "E|\"if dayofweek(date)=1 then begin if open of next bar<l then Buy(\"9\") next bar at l stop; end;\"",
+   "E|\"holiday=year(date)*10000+1223; if (date=holiday and dayofweek(date)=5) or (date=holiday+1) or (date=holiday-1 and dayofweek(date)=5) or (date=holiday and dayofweek(date)=4) then begin\"",
+   "E|\"if c>o then Buy(\"13a\") next bar at open;\"",
+   "E|\"if month(date)=11 then begin if dayofweek(date)=3 then begin value1=datetojulian(date); value2=value1-20; value3=juliantodate(value2); value4=juliantodate((value2-7)); if month(value3)=month(date+1) and month(date+1)<>month(value4) then begin\"",
+   "E|\"if c>o then Buy(\"13c\") next bar at open;\"",
+   "X|\"if open of next bar > entryprice and marketposition=1 then Sell next bar at open;\"",
+   "X|\"use a large stop and exit a position at the first profitable opening.\" \"By using a large stop ($2750), the odds of having a profitable opening before getting stopped out are very much in our favor.\"",
+   "F|\"Exit at first profitable opening\" \"Ignore all new trades if currently in the market\"",
+   "F|\"Should a situation arise where you have two different signals (conflicting or otherwise) take the signal that gets hit first and ignore the other.\" \"Additionally, please note that these signals are not meant to reverse each other.\"",
+   "F|\"Should the market open below 196.00, you can exit your short position with a profit and are free to enter into a new position on the same date.\" \"This is the only situation where you will trade more than once on the same day.\""
+  ],
+  "short": [
+   "E|\"if marketposition=0 or (marketposition=1 and open of next bar > entryprice) or (marketposition=-1 and open of next bar < entryprice) then begin\"",
+   "E|\"if dayofweek(date)=4 or dayofweek(date)=5 then begin if l>h[1] then Sell Short(\"1\") next bar at h[1] stop; end;\"",
+   "E|\"if dayofweek(date)=1 or dayofweek(date)=3 or dayofweek(date)=4 then begin if l>l[1] and l[1]<l[2] and l[2]>l[3] and l[3]<l[4] then Sell Short(\"4\") next bar at l stop; end;\"",
+   "E|\"if h[1]>h[2] and h[1]>h then Sell Short(\"5\") next bar at (l-1.7*(h-l))stop;\"",
+   "E|\"if dayofweek(date)<>2 and dayofweek(date)<>3 then begin if h>h[1] and l<l[1] and c>c[1] then Sell Short(\"8\") next bar at (open of next bar -.5*(h-l)) stop; end;\"",
+   "E|\"if dayofweek(date)<>1 and dayofweek(date)<>2 then begin value1=(h-l)*.9; if c<l[1] then Sell Short(\"10\") next bar at (open of next bar - value1) stop; end;\"",
+   "E|\"value1=(h-l)*.85; if c>h[1] then Sell Short(\"11\") next bar at (open of next bar-value1) stop;\"",
+   "E|\"if dayofweek(date)=4 or dayofweek(date)=5 then begin if open of next bar>highest(h,4) then Sell Short(\"12\") next bar at (highest(h,4)-1 point) stop; end;\"",
+   "E|\"holiday=year(date)*10000+1223; if (date=holiday and dayofweek(date)=5) or (date=holiday+1) or (date=holiday-1 and dayofweek(date)=5) or (date=holiday and dayofweek(date)=4) then begin\"",
+   "E|\"if c<o then Sell Short(\"13b\") next bar at open;\"",
+   "E|\"if month(date)=11 then begin if dayofweek(date)=3 then begin value1=datetojulian(date); value2=value1-20; value3=juliantodate(value2); value4=juliantodate((value2-7)); if month(value3)=month(date+1) and month(date+1)<>month(value4) then begin\"",
+   "E|\"if c<o then Sell Short(\"13d\") next bar at open;\"",
+   "X|\"if open of next bar < entryprice and marketposition=-1 then Buy to Cover next bar at open;\"",
+   "X|\"use a large stop and exit a position at the first profitable opening.\" \"By using a large stop ($2750), the odds of having a profitable opening before getting stopped out are very much in our favor.\"",
+   "F|\"Exit at first profitable opening\" \"Ignore all new trades if currently in the market\"",
+   "F|\"Should a situation arise where you have two different signals (conflicting or otherwise) take the signal that gets hit first and ignore the other.\" \"Additionally, please note that these signals are not meant to reverse each other.\"",
+   "F|\"Should the market open below 196.00, you can exit your short position with a profit and are free to enter into a new position on the same date.\" \"This is the only situation where you will trade more than once on the same day.\""
+  ]
+ }
+}

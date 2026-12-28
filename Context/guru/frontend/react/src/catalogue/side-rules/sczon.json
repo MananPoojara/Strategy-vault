@@ -1,0 +1,17 @@
+{
+ "sczon_hotzone": {
+  "source": "Scorpio, Developing Hot Zones, Stocks & Commodities V20:12, article PDF p.4 (rules and sample system, magazine pp.30-31); long and short on the same page",
+  "long": [
+   "F|\"IF L<L[1] AND C>C[1] THEN BEGIN\"",
+   "F|\"After a key reversal up day, the market must open above the previous high but lower than the previous high + 30% of the 10- period ATR.\" (PDF p.4)",
+   "E|\"Buy at the previous high + 30% of the 10-period ATR at stop.\" (PDF p.4)",
+   "X|\"Close the position at the close of the day.\" (PDF p.4)"
+  ],
+  "short": [
+   "F|\"IF L<L[1] AND C>C[1] THEN BEGIN\"",
+   "F|\"After a key reversal up day, the market must open above the previous high but lower than the previous high + 30% of the 10- period ATR.\" (PDF p.4)",
+   "E|\"Sell at the previous high at stop.\" (PDF p.4)",
+   "X|\"Close the position at the close of the day.\" (PDF p.4)"
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "skdab_9_18_50": {
+  "source": "Kroll, Dragons and Bulls, Ch.6 That's the Way You Want to Bet, printed p.32 (PDF p.45 of the Kroll scan; long and short on the same page)",
+  "long": [
+   "F|\"we shall use the 50-day simple moving average (SMA) versus the closing price, as our trend indicator. We shall also take our entry and exit signals from the 9-day simple moving average versus the 18-day simple moving average versus the 50-day simple moving average\" (printed p.32)",
+   "E|\"Buy: close > 9-SMA > 18-SMA > 50-SMA.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"we shall use the 50-day simple moving average (SMA) versus the closing price, as our trend indicator. We shall also take our entry and exit signals from the 9-day simple moving average versus the 18-day simple moving average versus the 50-day simple moving average\" (printed p.32)",
+   "E|\"Sell: close < 9-SMA < 18-SMA < 50 SMA.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

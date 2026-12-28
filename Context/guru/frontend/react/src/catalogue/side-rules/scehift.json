@@ -1,0 +1,15 @@
+{
+ "scehift_rsi": {
+  "source": "Stocks & Commodities V.22:5 (Ehlers, \"The Inverse Fisher Transform\"), The inverse Fisher transform and RSI, PDF p.3 (long) and p.3 (short)",
+  "long": [
+   "F|\"Value1 = .1*(RSI(Close, 5) - 50); Value2 = WAverage(Value1, 9); IFish = (ExpValue(2*Value2) - 1) / (ExpValue(2*Value2) + 1);\"",
+   "E|\"The trading rules are simple: Buy when the indicator crosses over -0.5, or crosses over +0.5 (if it has not previously crossed over -0.5).\"",
+   "X|\"The book gives no exit rule.\""
+  ],
+  "short": [
+   "F|\"Value1 = .1*(RSI(Close, 5) - 50); Value2 = WAverage(Value1, 9); IFish = (ExpValue(2*Value2) - 1) / (ExpValue(2*Value2) + 1);\"",
+   "E|\"Sell short when the indicator crosses under +0.5, or crosses under -0.5 (if it has not previously crossed under +0.5).\"",
+   "X|\"The book gives no exit rule.\""
+  ]
+ }
+}

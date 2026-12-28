@@ -1,0 +1,15 @@
+{
+ "polesa_cal_amr": {
+  "source": "Pole, Statistical Arbitrage, ch.2 (Rule 2 reverse bets, spread margins for trade rules), PDF p.39 and p.43-44 (long and short)",
+  "long": [
+   "F|\"limits, maximum −20 percent range and minimum +20 percent range, respectively, calculated with a look back window of three months.\"",
+   "E|\"the lower boundary, ‘‘buy the spread,’’ is min spread +20 percent range.\"",
+   "X|\"rule 1 was quickly replaced with rule 2, which replaced the exit condition, ‘‘unwind the bet when the spread is $0,’’ with a reversal, ‘‘reverse the long and short positions.’’ Now a position was always held, waiting on the spread to increase from a low value or to decline from a high value.\""
+  ],
+  "short": [
+   "F|\"limits, maximum −20 percent range and minimum +20 percent range, respectively, calculated with a look back window of three months.\"",
+   "E|\"In the three-month window the upper boundary, ‘‘short the spread,’’ is max spread −20 percent range\"",
+   "X|\"rule 1 was quickly replaced with rule 2, which replaced the exit condition, ‘‘unwind the bet when the spread is $0,’’ with a reversal, ‘‘reverse the long and short positions.’’ Now a position was always held, waiting on the spread to increase from a low value or to decline from a high value.\""
+  ]
+ }
+}

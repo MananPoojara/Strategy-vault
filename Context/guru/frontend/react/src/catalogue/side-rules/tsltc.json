@@ -1,0 +1,17 @@
+{
+ "tsltc_swing": {
+  "source": "LTC SWING.txt (AATS Swing System for S&P500 Index, accuratetradingsystems.com; code listing, no page numbers)",
+  "long": [
+   "F|Input: Length1(5), Length2(26), AboveBelowPts(0), ConfirmBars(5); ECO = XAverage(XAverage(Close-Open,Length1),Length2)/ XAverage(XAverage(High-Low,Length1),Length2)*100;",
+   "F|If ECO crosses above AboveBelowPts then begin BBar=0; end; BBar=Bbar+1;",
+   "E|If BBar crosses above ConfirmBars and ECO>AboveBelowPts then Buy This bar close;",
+   "X|The book gives no exit rule. [The only other order is the opposite SellShort entry.]"
+  ],
+  "short": [
+   "F|Input: Length1(5), Length2(26), AboveBelowPts(0), ConfirmBars(5); ECO = XAverage(XAverage(Close-Open,Length1),Length2)/ XAverage(XAverage(High-Low,Length1),Length2)*100;",
+   "F|If ECO crosses below -AboveBelowPts then begin SBar=0; end; SBar=Sbar+1;",
+   "E|If SBar crosses above ConfirmBars and ECO<-AboveBelowPts then SellShort This bar close;",
+   "X|The book gives no exit rule. [The only other order is the opposite Buy entry.]"
+  ]
+ }
+}

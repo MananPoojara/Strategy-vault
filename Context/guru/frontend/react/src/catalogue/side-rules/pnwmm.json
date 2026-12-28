@@ -1,0 +1,19 @@
+{
+ "pnwmm_3pb": {
+  "source": "Navarro, When the Market Moves, Will You Be Ready?, ch.8 The 3-Point-Break Method (Table 8-2, QQQ weekly), PDF p.97-98 (printed p.80-81) (long and short)",
+  "long": [
+   "F|\"we mark 0 in column 3 to set our starting point.\"",
+   "F|\"Because we continually advance the threshold for breaking the trend so that it always remains three higher highs away, we call this the 3-point-break method.\"",
+   "E|\"Note that at this point with three higher highs, the up trend is solidly confirmed.\"",
+   "X|\"At this point, according to the 3-point-break method, QQQ would have to close below the starting point of $28.19 three higher highs away to break the up trend!\"",
+   "X|\"the up trend established by that eighth higher high is finally broken on the week of February 8 (2/8) when QQQ closes below $37.73.\""
+  ],
+  "short": [
+   "F|\"we mark 0 in column 3 to set our starting point. At this point, if the price closes lower than $28.19 in the following week, we will have the possible beginning of a down trend.\"",
+   "F|\"Because we continually advance the threshold for breaking the trend so that it always remains three higher highs away, we call this the 3-point-break method.\"",
+   "E|\"suppose you were conservative and had shorted 1000 shares of QQQ on March 29 (3/29), after the confirmation of the down trend at a price of $36.06. That point was after the down trend had reached at least its third lower low.\"",
+   "X|\"not until August 23 (8/23) is the down trend finally broken, when the closing price of $25.15 is higher than the twelfth lower low—our 3-point-break threshold.\"",
+   "X|\"If you then sold those shares, or \\\"covered your short,\\\" on August 23 (8/23) at a price of $25.15, you would have realized another $10,910 profit.\""
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "hmdma_pep_ko": {
+  "source": "Heydt, Mastering pandas for Finance, ch.7 Algorithmic Trading, pairs trade PEP/KO, PDF p.217 and p.219 (long) and p.217 and p.219 (short)",
+  "long": [
+   "F|\"In the algorithm we implement, we will normalize the spread data on a 100-day window and use that to calculate the z-score on each particular day.\"",
+   "E|\"If the z-score is > 2, then we will want to buy PEP and sell KO as the spread increases over our threshold with PEP taking the higher price.\"",
+   "X|\"Additionally, if the absolute value of the z-score < 0.5, then we will sell off any holdings we have in either stock to limit our exposure as we consider the spread to be fairly stable and we can divest.\""
+  ],
+  "short": [
+   "F|\"In the algorithm we implement, we will normalize the spread data on a 100-day window and use that to calculate the z-score on each particular day.\"",
+   "E|\"If the z-score is < -2, then we want to buy KO and sell PEP, as PEP takes the lower price as the spread increases.\"",
+   "X|\"Additionally, if the absolute value of the z-score < 0.5, then we will sell off any holdings we have in either stock to limit our exposure as we consider the spread to be fairly stable and we can divest.\""
+  ]
+ }
+}

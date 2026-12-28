@@ -1,0 +1,19 @@
+{
+ "scjleq_vol": {
+  "source": "Stocks & Commodities V.10:10 (Luisi, \"Trading The Equity Curve\"), PDF p.2 and Figure 1 caption on p.3 (long) and PDF p.2 and p.3 (short)",
+  "long": [
+   "F|\"A volatility system uses an average of the true range over recent days. This particular case uses an eight-day average true range.\"",
+   "F|\"Multiply the average true range by 20% and add it to the close for today's buy signal.\"",
+   "F|\"We can apply a simple crossover technique to the 10-day moving average of the equity line to stop trading the system during those times when the equity is below the moving average. When the equity line crosses above the moving average, we resume trading.\"",
+   "E|\"The volatility system is a stop and reverse system (SAR) that is always in the market.\"",
+   "X|\"During such times, the trader should stop using real money to trade and trade hypothetically, still tracking the trades and updating the equity line to know when to resume trading\""
+  ],
+  "short": [
+   "F|\"A volatility system uses an average of the true range over recent days. This particular case uses an eight-day average true range.\"",
+   "F|\"Subtract the eight-day average true range multiplied by 20% from the close for today's sell signal.\"",
+   "F|\"We can apply a simple crossover technique to the 10-day moving average of the equity line to stop trading the system during those times when the equity is below the moving average. When the equity line crosses above the moving average, we resume trading.\"",
+   "E|\"The volatility system is a stop and reverse system (SAR) that is always in the market.\"",
+   "X|\"During such times, the trader should stop using real money to trade and trade hypothetically, still tracking the trades and updating the equity line to know when to resume trading\""
+  ]
+ }
+}

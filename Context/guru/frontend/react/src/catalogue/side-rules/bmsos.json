@@ -1,0 +1,25 @@
+{
+ "bmsos_dmac": {
+  "source": "Seeds of Success (David Bromley), Introduction and Studies 1, 3, 4, PDF pp.5, 12, 15 (long) and pp.5, 12, 15 (short); exit and protective stop pp.29, 34, 37 (both sides)",
+  "long": [
+   "F|\"the trading system used is a well known simple crossover system which uses two moving averages 'long' and 'short'. It is called the Double Moving Average Crossover System - usually abbreviated to 'DMAC'.\" (p.12)",
+   "F|\"Long Moving Average – 120 days\" \"Short Moving Average – 60 days\" \"Protective Stop – 2.00 ATRs\" (p.12)",
+   "E|\"The rules say that if the Short MA crosses the Long MA when moving in an upward direction (price rising) then BUY.\" (p.5)",
+   "E|\"In practice, the rules allow the market to be bought whenever the Short MA is above the Long MA and sold when the opposite is the case.\" (p.5)",
+   "E|\"whenever the short moving average is above the long moving average, the DMAC will signal BUY – even if it is only 1 day since you exited a long trade.\" (p.15)",
+   "X|\"As the DMAC is essentially a 'reversal system' the rules for exiting a trade are the mirror image of those for trade entry. When the moving averages cross over, an existing trade is exited and a trade in the opposite direction is entered simultaneously.\" (p.29)",
+   "X|\"The protective stop is a point where trades that are not going according to plan are terminated.\" (p.37)",
+   "X|\"Of course, the DMAC re-enters the following day in this case.\" (p.34)"
+  ],
+  "short": [
+   "F|\"the trading system used is a well known simple crossover system which uses two moving averages 'long' and 'short'. It is called the Double Moving Average Crossover System - usually abbreviated to 'DMAC'.\" (p.12)",
+   "F|\"Long Moving Average – 120 days\" \"Short Moving Average – 60 days\" \"Protective Stop – 2.00 ATRs\" (p.12)",
+   "E|\"Conversely, if the Short MA crosses the Long MA when moving downwards, SELL.\" (p.5)",
+   "E|\"In practice, the rules allow the market to be bought whenever the Short MA is above the Long MA and sold when the opposite is the case.\" (p.5)",
+   "E|\"Trades entered on a SELL are called short trades\" (p.15)",
+   "X|\"As the DMAC is essentially a 'reversal system' the rules for exiting a trade are the mirror image of those for trade entry. When the moving averages cross over, an existing trade is exited and a trade in the opposite direction is entered simultaneously.\" (p.29)",
+   "X|\"The protective stop is a point where trades that are not going according to plan are terminated.\" (p.37)",
+   "X|\"Of course, the DMAC re-enters the following day in this case.\" (p.34)"
+  ]
+ }
+}

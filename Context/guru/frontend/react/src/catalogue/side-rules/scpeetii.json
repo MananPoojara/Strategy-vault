@@ -1,0 +1,122 @@
+{
+ "scpee_tii": {
+  "source": "Stocks & Commodities V.20:6, \"Trend Intensity Index\" (M.H. Pee), PDF p.1-2 (long) and p.1-2 (short)",
+  "long": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"To enter long, the TII must be above 80\"",
+   "E|\"you should make a long trade at the open on the following trading day only when the TII value today is above 80\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ],
+  "short": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"to enter short, the index must be below 20\"",
+   "E|\"Similarly, you should open a short trade next day if the value today is below 20.\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ]
+ },
+ "scpee_tii_6b": {
+  "source": "Stocks & Commodities V.20:6, \"Trend Intensity Index\" (M.H. Pee), PDF p.1-2 (long) and p.1-2 (short)",
+  "long": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"To enter long, the TII must be above 80\"",
+   "E|\"you should make a long trade at the open on the following trading day only when the TII value today is above 80\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ],
+  "short": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"to enter short, the index must be below 20\"",
+   "E|\"Similarly, you should open a short trade next day if the value today is below 20.\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ]
+ },
+ "scpee_tii_6j": {
+  "source": "Stocks & Commodities V.20:6, \"Trend Intensity Index\" (M.H. Pee), PDF p.1-2 (long) and p.1-2 (short)",
+  "long": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"To enter long, the TII must be above 80\"",
+   "E|\"you should make a long trade at the open on the following trading day only when the TII value today is above 80\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ],
+  "short": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"to enter short, the index must be below 20\"",
+   "E|\"Similarly, you should open a short trade next day if the value today is below 20.\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ]
+ },
+ "scpee_tii_6s": {
+  "source": "Stocks & Commodities V.20:6, \"Trend Intensity Index\" (M.H. Pee), PDF p.1-2 (long) and p.1-2 (short)",
+  "long": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"To enter long, the TII must be above 80\"",
+   "E|\"you should make a long trade at the open on the following trading day only when the TII value today is above 80\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ],
+  "short": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"to enter short, the index must be below 20\"",
+   "E|\"Similarly, you should open a short trade next day if the value today is below 20.\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ]
+ },
+ "scpee_tii_cl": {
+  "source": "Stocks & Commodities V.20:6, \"Trend Intensity Index\" (M.H. Pee), PDF p.1-2 (long) and p.1-2 (short)",
+  "long": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"To enter long, the TII must be above 80\"",
+   "E|\"you should make a long trade at the open on the following trading day only when the TII value today is above 80\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ],
+  "short": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"to enter short, the index must be below 20\"",
+   "E|\"Similarly, you should open a short trade next day if the value today is below 20.\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ]
+ },
+ "scpee_tii_gc": {
+  "source": "Stocks & Commodities V.20:6, \"Trend Intensity Index\" (M.H. Pee), PDF p.1-2 (long) and p.1-2 (short)",
+  "long": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"To enter long, the TII must be above 80\"",
+   "E|\"you should make a long trade at the open on the following trading day only when the TII value today is above 80\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ],
+  "short": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"to enter short, the index must be below 20\"",
+   "E|\"Similarly, you should open a short trade next day if the value today is below 20.\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ]
+ },
+ "scpee_tii_si": {
+  "source": "Stocks & Commodities V.20:6, \"Trend Intensity Index\" (M.H. Pee), PDF p.1-2 (long) and p.1-2 (short)",
+  "long": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"To enter long, the TII must be above 80\"",
+   "E|\"you should make a long trade at the open on the following trading day only when the TII value today is above 80\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ],
+  "short": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"to enter short, the index must be below 20\"",
+   "E|\"Similarly, you should open a short trade next day if the value today is below 20.\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ]
+ },
+ "scpee_tii_zb": {
+  "source": "Stocks & Commodities V.20:6, \"Trend Intensity Index\" (M.H. Pee), PDF p.1-2 (long) and p.1-2 (short)",
+  "long": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"To enter long, the TII must be above 80\"",
+   "E|\"you should make a long trade at the open on the following trading day only when the TII value today is above 80\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ],
+  "short": [
+   "F|\"30-day TII = (SD+)/((SD+)+(SD-))*100\", with \"the 60-day simple moving average\" and \"the deviation of each of the recent 30 closes from the 60-day moving average\"",
+   "E|\"to enter short, the index must be below 20\"",
+   "E|\"Similarly, you should open a short trade next day if the value today is below 20.\"",
+   "X|\"Then remain with the position until the TII issues a signal to enter in the opposite direction.\""
+  ]
+ }
+}

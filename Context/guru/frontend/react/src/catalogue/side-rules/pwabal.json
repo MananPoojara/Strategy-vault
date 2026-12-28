@@ -1,0 +1,17 @@
+{
+ "pwabal_abalone": {
+  "source": "Waite, Abalone User Manual, Entry and Exit Rules, PDF p.4-6 (long) and p.5-6 (short)",
+  "long": [
+   "F|\"for all computations we use closing prices only.\"",
+   "F|\"There are no hard stops with Abalone.\"",
+   "E|\"If the 25 day average as of today is greater than the 25 day average as of yesterday, and the 25 day average as of yesterday is greater than the 25 day average as of the day before yesterday then this condition has been met.\" \"If the 50 day average as of today is greater than the 50 day average as of yesterday, and the 50 day average as of yesterday is greater than the 50 day average as of the day before yesterday then this condition has also been met.\" \"If both conditions are met then buy long tomorrow at the open.\"",
+   "X|\"If the 25 day average as of today is less than the 25 day average as of yesterday, and the 25 day average as of yesterday is less than the 25 day average as of the day before yesterday then exit tomorrow at the open.\""
+  ],
+  "short": [
+   "F|\"for all computations we use closing prices only.\"",
+   "F|\"There are no hard stops with Abalone.\"",
+   "E|\"If the 25 day average as of today is less than the 25 day average as of yesterday, and the 25 day average as of yesterday is less than the 25 day average as of the day before yesterday then this condition has been met.\" \"If the 50 day average as of today is less than the 50 day average as of yesterday, and the 50 day average as of yesterday is less than the 50 day average as of the day before yesterday then this condition has also been met.\" \"If both conditions are met then sell short tomorrow at the open.\"",
+   "X|\"If the 25 day average as of today is greater than the 25 day average as of yesterday, and the 25 day average as of yesterday is greater than the 25 day average as of the day before yesterday then exit tomorrow at the open.\""
+  ]
+ }
+}

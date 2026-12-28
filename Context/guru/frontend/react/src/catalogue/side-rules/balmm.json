@@ -1,0 +1,17 @@
+{
+ "balmm_dual_ma": {
+  "source": "Balsara, Money Management Strategies for Futures Traders, ch.9 The Moving-Average Crossover System, PDF p.81 (printed p.152) (long and short)",
+  "long": [
+   "F|\"consider a dual moving-average crossover system, where moving averages are calculated over the immediately preceding four days and nine days.\"",
+   "E|\"As soon as the four-day moving average exceeds or crosses above the nine-day moving average, the system generates a buy signal.\"",
+   "X|\"Conversely, should the four-day moving average fall below the nine-day moving average, suggesting a pullback in prices, the system generates a sell signal.\"",
+   "X|\"Therefore, the system always recommends a position, alternating between a buy and a sell.\""
+  ],
+  "short": [
+   "F|\"consider a dual moving-average crossover system, where moving averages are calculated over the immediately preceding four days and nine days.\"",
+   "E|\"Conversely, should the four-day moving average fall below the nine-day moving average, suggesting a pullback in prices, the system generates a sell signal.\"",
+   "X|\"As soon as the four-day moving average exceeds or crosses above the nine-day moving average, the system generates a buy signal.\"",
+   "X|\"Therefore, the system always recommends a position, alternating between a buy and a sell.\""
+  ]
+ }
+}

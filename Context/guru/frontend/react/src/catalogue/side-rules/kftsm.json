@@ -1,0 +1,497 @@
+{
+ "kftsm_ma": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 Comparison of Major Trend Systems, Table 8.2 and Trading Rules, PDF p.278 (long and short)",
+  "long": [
+   "F|\"MA is the average of previous n-day closing prices. MA = Sum(close,n) / n MA = Average(close,n) MAchange = MA - MA[1]\"",
+   "E|\"BUY if MAchange > 0\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ],
+  "short": [
+   "F|\"MA is the average of previous n-day closing prices. MA = Sum(close,n) / n MA = Average(close,n) MAchange = MA - MA[1]\"",
+   "E|\"SELL if MAchange < 0 (the moving average turns up or down)\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ]
+ },
+ "kftsm_exp": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 Comparison of Major Trend Systems, Table 8.2, PDF p.278 (long and short)",
+  "long": [
+   "F|\"EXP is a weighting of the recent closing price by a percentage, s (called the smoothing constant). EXP=EXP[1]+s*(close-EXP[1]) EXPchange = EXP - EXP[1]\"",
+   "E|\"BUY if EXPchange > 0\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ],
+  "short": [
+   "F|\"EXP is a weighting of the recent closing price by a percentage, s (called the smoothing constant). EXP=EXP[1]+s*(close-EXP[1]) EXPchange = EXP - EXP[1]\"",
+   "E|\"SELL if EXPchange < 0 (the trend turns up or down)\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ]
+ },
+ "kftsm_lrs": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 Comparison of Major Trend Systems, Table 8.2, PDF p.278 (long and short)",
+  "long": [
+   "F|\"LRS is the slope (angle) of a straight line found using a least-squares regression. where c is the close, and x are the integers, 1, 2, 3, …, n. representing the time intervals.\"",
+   "E|\"BUY if LRS > 0\" \"Buy when the LRS turns up (slope is positive),\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ],
+  "short": [
+   "F|\"LRS is the slope (angle) of a straight line found using a least-squares regression. where c is the close, and x are the integers, 1, 2, 3, …, n. representing the time intervals.\"",
+   "E|\"SELL if LRS < 0\" \"and sell when the LRS turns down (slope is negative).\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ]
+ },
+ "kftsm_ndb": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 Comparison of Major Trend Systems, Table 8.2, PDF p.278 (long and short)",
+  "long": [
+   "F|\"Signals occur when the current price reaches a new high or low (a \\\"breakout\\\") for either intraday and end of day, based on the previous n-days.\"",
+   "E|\"BUY if high > nhigh and close > close[1] Buy when the current high price is greater than the highest price of the past n days, and the close is higher than the previous close[1].\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ],
+  "short": [
+   "F|\"Signals occur when the current price reaches a new high or low (a \\\"breakout\\\") for either intraday and end of day, based on the previous n-days.\"",
+   "E|\"SELL if low < nlow and close < close[1]\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ]
+ },
+ "kftsm_swg": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 Comparison of Major Trend Systems, Table 8.2, PDF p.278 (long and short)",
+  "long": [
+   "F|\"Signals occur when the current high or low price exceeds the previous swing high or low price. A swing is a price move that begins with a reversal of a minimum percentage value.\"",
+   "F|\"swhigh is the highest price that occurs before a price decline of p*swhigh, where p is a percent. swlow is the lowest price that occurs before a rally of p*swlow, where p is a percent.\"",
+   "E|\"BUY if high > swhigh\" \"Buy when the current high exceeds the previous swing high.\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ],
+  "short": [
+   "F|\"Signals occur when the current high or low price exceeds the previous swing high or low price. A swing is a price move that begins with a reversal of a minimum percentage value.\"",
+   "F|\"swhigh is the highest price that occurs before a price decline of p*swhigh, where p is a percent. swlow is the lowest price that occurs before a rally of p*swlow, where p is a percent.\"",
+   "E|\"SELL if low < swlow\" \"Sell when the current low falls below the previous swing low.\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ]
+ },
+ "kftsm_pf": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 5 Point-and-Figure Box Size/signals, PDF p.158, and Ch 8 Table 8.2 row 6, PDF p.278 (long and short)",
+  "long": [
+   "F|\"A reversal is recorded if a minimum of 3 boxes can be filled, not including the current box.\"",
+   "F|\"Same rules as Swing Breakout, except that new highs and lows are recorded only if they exceed a preset box size.\"",
+   "E|\"a buy signal occurs when an X in the current column is one box above the highest X in the last column of Xs\"",
+   "E|\"BUY if high > PFhigh + 1 box\" \"Buy when the current high exceeds the previous PF swing high by at least one box.\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ],
+  "short": [
+   "F|\"A reversal is recorded if a minimum of 3 boxes can be filled, not including the current box.\"",
+   "F|\"Same rules as Swing Breakout, except that new highs and lows are recorded only if they exceed a preset box size.\"",
+   "E|\"the simple sell signal is an O plotted below the lowest O of the last descending column.\"",
+   "E|\"SELL if low < PFlow - 1 box\" \"Sell when the current low falls below the previous PF swing low by at least 1 box.\"",
+   "X|\"All six systems are always in the market.\" \"That is, once they enter a long or short position, they always reverse on a new signal, going from long to short, or short to long.\""
+  ]
+ },
+ "kftsm_ma_tr_band": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 Bands and Channels, PDF p.267 and p.269; CD Ch 8 file 'TSM(S) MA true range bands' (description)",
+  "long": [
+   "F|\"A volatility function can also be used to create a band.\"",
+   "F|\"The average true range is always calculated over the same period as the moving average (\\\"period\\\") and the multiplier of the band (\\\"band\\\") is less than 1.0 for a fast trending system.\"",
+   "E|\"This system generates a buy signal when prices close above the point that is the sum of the moving average trendline and the average true range times a multiplying factor.\"",
+   "X|\"Sell (close out longs and go short) when the price penetrates (closes below) the lower band.\""
+  ],
+  "short": [
+   "F|\"A volatility function can also be used to create a band.\"",
+   "F|\"The average true range is always calculated over the same period as the moving average (\\\"period\\\") and the multiplier of the band (\\\"band\\\") is less than 1.0 for a fast trending system.\"",
+   "E|\"A sell signal occurs when prices close below the trendline minus the band.\"",
+   "X|\"Buy (close out shorts and go long) when the price penetrates (closes above) the upper band.\""
+  ]
+ },
+ "kftsm_bb_ma": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 Bollinger Bands, PDF p.268, and Rules for Using Bands, PDF p.269 (long and short)",
+  "long": [
+   "F|\"The moving average calculation period and the period over which the standard deviation is calculated are both 20.\"",
+   "E|\"Buy (go long) when prices penetrate the upper band.\"",
+   "X|\"Close out longs when prices reverse and go below the moving average value (the center of the band).\""
+  ],
+  "short": [
+   "F|\"The moving average calculation period and the period over which the standard deviation is calculated are both 20.\"",
+   "E|\"Sell (go short) when prices break below the lower band.\"",
+   "X|\"Cover your shorts when prices penetrate upwards through the moving average value.\""
+  ]
+ },
+ "kftsm_keltner": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 The 10-Day Moving Average Rule, PDF p.273 (long and short)",
+  "long": [
+   "F|\"The system itself is quite simple: a 10-day moving average based on the average of the daily high, low, and closing prices, with a band on each side formed from the 10-day moving average of the high-low range.\"",
+   "E|\"A buy signal occurs on penetration of the upper band\"",
+   "X|\"positions are always reversed.\""
+  ],
+  "short": [
+   "F|\"The system itself is quite simple: a 10-day moving average based on the average of the daily high, low, and closing prices, with a band on each side formed from the 10-day moving average of the high-low range.\"",
+   "E|\"a sell signal when the lower band is broken\"",
+   "X|\"positions are always reversed.\""
+  ]
+ },
+ "kftsm_triple_smooth": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 Triple Exponential Smoothing, PDF p.273; CD Ch 8 file 'TSM(S) Triple smoothing' (code)",
+  "long": [
+   "F|\"Substituting the log of the price to account for growth, he applied an exponential smoothing three times using the same smoothing constant.\"",
+   "F|\"savg1 = savg1[1] + (2 /(length1 + 1)) * (close - savg1[1]); savg2 = savg2[1] + (2 /(length2 + 1)) * (savg1 - savg2[1]); savg3 = savg3[1] + (2 /(length3 + 1)) * (savg2 - savg3[1]);\"",
+   "E|\"if savg3 > savg3[1] then buy on close\"",
+   "X|\"else if savg3 < savg3[1] then sell on close;\""
+  ],
+  "short": [
+   "F|\"Substituting the log of the price to account for growth, he applied an exponential smoothing three times using the same smoothing constant.\"",
+   "F|\"savg1 = savg1[1] + (2 /(length1 + 1)) * (close - savg1[1]); savg2 = savg2[1] + (2 /(length2 + 1)) * (savg1 - savg2[1]); savg3 = savg3[1] + (2 /(length3 + 1)) * (savg2 - savg3[1]);\"",
+   "E|\"else if savg3 < savg3[1] then sell on close;\"",
+   "X|\"if savg3 > savg3[1] then buy on close\""
+  ]
+ },
+ "kftsm_trix": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 Triple Exponential Smoothing, PDF p.273 (long and short)",
+  "long": [
+   "F|\"Substituting the log of the price to account for growth, he applied an exponential smoothing three times using the same smoothing constant.\"",
+   "E|\"A buy signal was generated when the triple-smoothed trendline rose for two consecutive days\"",
+   "X|\"a sell signal followed a two-day decline in the trendline.\""
+  ],
+  "short": [
+   "F|\"Substituting the log of the price to account for growth, he applied an exponential smoothing three times using the same smoothing constant.\"",
+   "E|\"a sell signal followed a two-day decline in the trendline.\"",
+   "X|\"A buy signal was generated when the triple-smoothed trendline rose for two consecutive days\""
+  ]
+ },
+ "kftsm_parabolic": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 The Parabolic Time/Price System, PDF p.274-275 (long and short)",
+  "long": [
+   "F|\"Begin with a smoothing constant increment, SI, suggested by Wilder as .02. When entering a new trade, reset the acceleration factor, AFt = .02.\"",
+   "F|\"Calculate the current SAR value for long positions using the highest price SARt = SARt-1 + AFt × (Highest - SARt-1)\"",
+   "F|\"(for a long position) if hight > highest then AFt = AFt + SI\"",
+   "E|\"The Parabolic Time/Price System is always in the market; whenever a position is closed out, it is also reversed.\"",
+   "X|\"If long, the SAR may never be greater than the low of today or the prior day. If it is greater than this low, set the SAR to that low value. A reversal will occur on a new intraday low that penetrates the SAR.\""
+  ],
+  "short": [
+   "F|\"Begin with a smoothing constant increment, SI, suggested by Wilder as .02. When entering a new trade, reset the acceleration factor, AFt = .02.\"",
+   "F|\"and calculate the new SAR value for short positions using the lowest price SARt = SARt-1 + AFt × (Lowest - SARt-1)\"",
+   "E|\"The Parabolic Time/Price System is always in the market; whenever a position is closed out, it is also reversed.\"",
+   "X|\"If short, the SAR is calculated in the same way based on the highs.\" The book does not print the short reversal trigger in full."
+  ]
+ },
+ "kftsm_vol_breakout": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 The Volatility System, PDF p.273 (long and short)",
+  "long": [
+   "F|\"The value of k is generally about 3.0. Note that the current price change is compared to the previous volatility calculation.\"",
+   "E|\"Buy if the close rises by more than k × V(n)t-1 from the previous close.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"The value of k is generally about 3.0. Note that the current price change is compared to the previous volatility calculation.\"",
+   "E|\"Sell if the close drops by more than k × V(n)t-1 from the previous close.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "kftsm_raschke_first_cross": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 8 Raschke's First Cross, PDF p.276 (long and short)",
+  "long": [
+   "F|\"The oscillator is the difference between the fast- and slow-moving averages osc = fastMA - slowMA\"",
+   "E|\"B1. osct-1 > trendt and osct <= trendt osc crosses trend moving down B2. lowt > lowt-1 low of the current bar is rising B3. buy\"",
+   "X|\"Although Raschke does not discuss exits, a likely exit rule for the First Cross system should maintain its short-term nature. X1. closet-1 > closet-2 close of bar turns up (confirms trend) X2. closet < closet-1 the current close turns down X3. exit long\""
+  ],
+  "short": [
+   "F|\"The oscillator is the difference between the fast- and slow-moving averages osc = fastMA - slowMA\"",
+   "E|\"S1. osct-1 < trendt and osct <= trendt osc crosses trend moving up S2. hight < hight-1 high of the current bar is declining S3. sell\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "kftsm_donchian_4wk": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 5 Donchian's Four-Week Rule, PDF p.177 (long and short)",
+  "long": [
+   "E|\"1. Go long (and cover shorts) when the current price exceeds the highs of the previous four full calendar weeks.\"",
+   "X|\"2. Sell short (and liquidate longs) when the current price falls below the lows of the previous four full calendar weeks.\""
+  ],
+  "short": [
+   "E|\"2. Sell short (and liquidate longs) when the current price falls below the lows of the previous four full calendar weeks.\"",
+   "X|\"1. Go long (and cover shorts) when the current price exceeds the highs of the previous four full calendar weeks.\""
+  ]
+ },
+ "kftsm_weekly_channel": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 5 Weekly Price Channel (Hochheimer), PDF p.178 (long and short)",
+  "long": [
+   "E|\"Buy (and close out shorts) if the closing price on Friday exceeds the highest closing price of the past N weeks.\"",
+   "X|\"Sell short (and close out longs) if the close on Friday is below the lowest closing price of the past N weeks.\"",
+   "X|\"Because this model is always in the market\" \"even if penetrated, the position is not liquidated until the close of Friday.\""
+  ],
+  "short": [
+   "E|\"Sell short (and close out longs) if the close on Friday is below the lowest closing price of the past N weeks.\"",
+   "X|\"Buy (and close out shorts) if the closing price on Friday exceeds the highest closing price of the past N weeks.\"",
+   "X|\"Because this model is always in the market\" \"even if penetrated, the position is not liquidated until the close of Friday.\""
+  ]
+ },
+ "kftsm_hh_ma": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 21 Hochheimer comprehensive studies, single moving average rules, PDF p.747 (long and short)",
+  "long": [
+   "F|\"1. The trend calculation used the closing price only.\"",
+   "E|\"2. A buy signal occurred on an upwards penetration of the moving average by the closing price;\"",
+   "X|\"a sell signal occurred on a downward penetration of the moving average.\"",
+   "X|\"3. The model is always in the market.\"",
+   "F|\"4. A trade cannot be executed when the day's high and low price are the same.\""
+  ],
+  "short": [
+   "F|\"1. The trend calculation used the closing price only.\"",
+   "E|\"a sell signal occurred on a downward penetration of the moving average.\"",
+   "X|\"2. A buy signal occurred on an upwards penetration of the moving average by the closing price;\"",
+   "X|\"3. The model is always in the market.\"",
+   "F|\"4. A trade cannot be executed when the day's high and low price are the same.\""
+  ]
+ },
+ "kftsm_hh_cross": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 21 Hochheimer two moving average crossover, PDF p.749 (long and short)",
+  "long": [
+   "E|\"2. A buy signal occurred when the short-term average moved above the long-term average;\"",
+   "X|\"a sell signal occurred when the short-term average moved below the long term.\"",
+   "X|\"3. The model was always in the market.\"",
+   "F|\"4. If the high and low prices of the day were equal, a locked-limit day was assumed and no trading signals were generated.\""
+  ],
+  "short": [
+   "E|\"a sell signal occurred when the short-term average moved below the long term.\"",
+   "X|\"2. A buy signal occurred when the short-term average moved above the long-term average;\"",
+   "X|\"3. The model was always in the market.\"",
+   "F|\"4. If the high and low prices of the day were equal, a locked-limit day was assumed and no trading signals were generated.\""
+  ]
+ },
+ "kftsm_hh_channel": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 21 Hochheimer interday closing price channel, PDF p.752 (definition); Ch 5 N-Day Breakout, PDF p.176 (close-based buy and sell sentences, always in the market) (long and short)",
+  "long": [
+   "F|\"Originally called a price channel, it is now more familiar as an N-day breakout, the penetration of the high and low of the past N days.\"",
+   "F|\"The penetration, which causes a buy or sell signal, occurs if the daily price closes above or below the high or low, respectively, of the previous N days.\"",
+   "E|\"Buy when today's close is above the high of the past N days.\"",
+   "X|\"Sell when today's close is below the low of the past N days.\"",
+   "X|\"Using these basic rules you would always be holding a long or short position, reversing direction whenever there is a new signal.\""
+  ],
+  "short": [
+   "F|\"Originally called a price channel, it is now more familiar as an N-day breakout, the penetration of the high and low of the past N days.\"",
+   "F|\"The penetration, which causes a buy or sell signal, occurs if the daily price closes above or below the high or low, respectively, of the previous N days.\"",
+   "E|\"Sell when today's close is below the low of the past N days.\"",
+   "X|\"Buy when today's close is above the high of the past N days.\"",
+   "X|\"Using these basic rules you would always be holding a long or short position, reversing direction whenever there is a new signal.\""
+  ]
+ },
+ "kftsm_mod_3ma": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 21 Modified 3-Crossover Model, PDF p.754-755 (long and short); code also in CD Ch21 'TSM(S) Modified 3MA cross'",
+  "long": [
+   "F|\"Do not enter a new long (or short) position unless the slope of the confirming moving average (the change in the moving average value from the prior day to today) was up (or down).\"",
+   "F|\"ma1 = average(close, length1); ma2 = average(close, length2); ma3 = average(close, length3);\"",
+   "E|\"if ma2 > ma1 and ma3 > ma3[1] then buy at close;\"",
+   "X|\"if ma2 < ma1 and ma3 < ma3[1] then sell at close;\""
+  ],
+  "short": [
+   "F|\"Do not enter a new long (or short) position unless the slope of the confirming moving average (the change in the moving average value from the prior day to today) was up (or down).\"",
+   "F|\"ma1 = average(close, length1); ma2 = average(close, length2); ma3 = average(close, length3);\"",
+   "E|\"if ma2 < ma1 and ma3 < ma3[1] then sell at close;\"",
+   "X|\"if ma2 > ma1 and ma3 > ma3[1] then buy at close;\""
+  ]
+ },
+ "kftsm_4_9_18": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 21 4-9-18 Crossover Model, PDF p.755 (long and short); code PDF p.755 and CD Ch21",
+  "long": [
+   "F|\"This model, using the same rules as the Modified 3-Crossover System, was well-known before Hochheimer's studies.\"",
+   "F|\"the selection of 4, 9, and 18 days\"",
+   "F|\"Do not enter a new long (or short) position unless the slope of the confirming moving average (the change in the moving average value from the prior day to today) was up (or down).\"",
+   "F|\"ma1 = average(close, length1); ma2 = average(close, length2); ma3 = average(close, length3);\"",
+   "E|\"if ma2 > ma1 and ma3 > ma3[1] then buy at close;\"",
+   "X|\"if ma2 < ma1 and ma3 < ma3[1] then sell at close;\""
+  ],
+  "short": [
+   "F|\"This model, using the same rules as the Modified 3-Crossover System, was well-known before Hochheimer's studies.\"",
+   "F|\"the selection of 4, 9, and 18 days\"",
+   "F|\"Do not enter a new long (or short) position unless the slope of the confirming moving average (the change in the moving average value from the prior day to today) was up (or down).\"",
+   "F|\"ma1 = average(close, length1); ma2 = average(close, length2); ma3 = average(close, length3);\"",
+   "E|\"if ma2 < ma1 and ma3 < ma3[1] then sell at close;\"",
+   "X|\"if ma2 > ma1 and ma3 > ma3[1] then buy at close;\""
+  ]
+ },
+ "kftsm_outside_day": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 4 Outside Days with an Outside Close (Arnold), PDF p.125 (long and short)",
+  "long": [
+   "F|\"An outside day has the high and low outside the range of the previous day; that is, the high is higher and the low is lower.\"",
+   "F|\"An outside close is one where the closing price is higher or lower than the prior day's high or low, respectively.\"",
+   "E|\"1. Buy on the close of an outside day if the close is above the prior high;\"",
+   "X|\"2. If buying, place a stop-loss just below the low of the outside day;\"",
+   "X|\"3. Close out the position on the close three days after entry.\""
+  ],
+  "short": [
+   "F|\"An outside day has the high and low outside the range of the previous day; that is, the high is higher and the low is lower.\"",
+   "F|\"An outside close is one where the closing price is higher or lower than the prior day's high or low, respectively.\"",
+   "E|\"sell if the close is below the prior low.\"",
+   "X|\"if selling, place the stop just above the high.\"",
+   "X|\"3. Close out the position on the close three days after entry.\""
+  ]
+ },
+ "kftsm_moving_channel": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 4 Moving Channels, PDF p.135 (long and short)",
+  "long": [
+   "F|\"A simple mathematical way of representing a moving channel might use the average of the high, low, and close to designate the center of the channel (a substitute for the straight line); the upper and lower bands are constructed using the average daily range.\"",
+   "F|\"Ut+1 = Mt + (Mt - Mt-1) + wRt\" \"Lt+1 = Mt + (Mt - Mt-1) - wRt\"",
+   "F|\"The bands are created by extrapolating the average midpoint and adding or subtracting the average daily range R multiplied by a scaling factor w.\"",
+   "E|\"A long position is taken when the new price Pt+1 > Ut+1;\"",
+   "X|\"If a channel profit objective is needed, it can be calculated at a point equal in distance to the channel width from the channel breakout as follows Long objective (upper band), UOt+1 = Ut+1 + 2wRt\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"A simple mathematical way of representing a moving channel might use the average of the high, low, and close to designate the center of the channel (a substitute for the straight line); the upper and lower bands are constructed using the average daily range.\"",
+   "F|\"Ut+1 = Mt + (Mt - Mt-1) + wRt\" \"Lt+1 = Mt + (Mt - Mt-1) - wRt\"",
+   "F|\"The bands are created by extrapolating the average midpoint and adding or subtracting the average daily range R multiplied by a scaling factor w.\"",
+   "E|\"a short is taken when Pt+1 < Lt+1.\"",
+   "X|\"Short objective (lower band), LOt+1 = Lt+1 - 2wRt\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "kftsm_first_hour": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 16 First Hour Breakout (McNutt), PDF p.599 (long and short)",
+  "long": [
+   "F|\"you can establish an opening range based on the first 60 minutes of trading.\"",
+   "F|\"avedayrange = average(high of data3 - low of data3, RanLn) of data3;\"",
+   "F|\"Sess1FirstBarHigh = high of data2;\"",
+   "E|\"After this time, a new high or low would be a signal to enter a long or short position.\"",
+   "E|\"if close[1] < Sess1FirstBarHigh then buy at Sess1FirstBarHigh + 20 point stop;\"",
+   "X|\"if high >= Sess1FirstBarLow[1] + avedayrange then exitlong at market;\""
+  ],
+  "short": [
+   "F|\"you can establish an opening range based on the first 60 minutes of trading.\"",
+   "F|\"avedayrange = average(high of data3 - low of data3, RanLn) of data3;\"",
+   "F|\"Sess1FirstBarHigh = high of data2;\"",
+   "E|\"After this time, a new high or low would be a signal to enter a long or short position.\"",
+   "E|\"if close[1] > Sess1FirstBarLow then sell at Sess1FirstBarLow - 20 point stop;\"",
+   "X|\"if low <= Sess1FirstBarHigh - avedayrange then exitshort at market;\""
+  ]
+ },
+ "kftsm_multi_tf": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 19 Multiple Time Frames, Figure 19.1, PDF p.637-638 (long and short)",
+  "long": [
+   "F|\"slope = LinearRegSlope(close of data2,slow);\"",
+   "F|\"stoch = @slowk(fast) of data1;\"",
+   "E|\"Long positions are entered only when the trend is up (the slope is positive) and the stochastic is oversold, that is, below 20;\"",
+   "E|\"if slope > 0 and stoch < oversold then buy on close;\"",
+   "X|\"The trade is exited when the trend changes direction regardless of the value of the stochastic.\"",
+   "X|\"if slope < 0 then exitlong on close;\""
+  ],
+  "short": [
+   "F|\"slope = LinearRegSlope(close of data2,slow);\"",
+   "F|\"stoch = @slowk(fast) of data1;\"",
+   "E|\"shorts are entered when the slope is down and the stochastic is overbought, above 80.\"",
+   "E|\"if slope < 0 and stoch > overbot then sell on close;\"",
+   "X|\"The trade is exited when the trend changes direction regardless of the value of the stochastic.\"",
+   "X|\"if slope > 0 then exitshort on close;\""
+  ]
+ },
+ "kftsm_zones": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 18 Analysis of Zones (Jackson), PDF p.620-621 (long and short)",
+  "long": [
+   "F|\"has used this concept to define 5 short-term zones, based only on yesterday's prices, which can be associated with the strength or weakness of today's move.\"",
+   "F|\"High2 = Average + High1 - Low1\" \"High1 = 2*Average +Low\" \"Average = (High + Low + Close) / 3\" \"Low1 = 2*Average - High\" \"Low2 =Average + Low 1 - High1\"",
+   "F|\"where the High, Low, and Close are yesterday's prices.\"",
+   "E|\"buying near the bottom of Zone 3\"",
+   "X|\"closing out at about the average, could capture the majority of price moves that have no direction.\""
+  ],
+  "short": [
+   "F|\"has used this concept to define 5 short-term zones, based only on yesterday's prices, which can be associated with the strength or weakness of today's move.\"",
+   "F|\"High2 = Average + High1 - Low1\" \"High1 = 2*Average +Low\" \"Average = (High + Low + Close) / 3\" \"Low1 = 2*Average - High\" \"Low2 =Average + Low 1 - High1\"",
+   "F|\"where the High, Low, and Close are yesterday's prices.\"",
+   "E|\"you can sell when prices move into Zone 4 (mildly up) with a stop in Zone 5.\"",
+   "X|\"selling at the top of Zone 4 and closing out that trade at about the average\""
+  ]
+ },
+ "kftsm_kama": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 17 Adaptive Techniques, KAMA, PDF p.603-605 and p.609 (formula, direction rule); entry/exit code from CD Ch17 'TSM(S) Adaptive systems' (system 1) and 'TSM(F) KAMA' (long and short)",
+  "long": [
+   "F|\"KAMAt = KAMAt-1 + sct × (Price - KAMAt-1)\"",
+   "F|\"sct = [ERt × (fastest - slowest) + slowest]2\"",
+   "F|\"When constructing trading rules for any of these methods, the buy and sell signals must be taken from the direction of the trend line and not from a price penetration of the trend line.\"",
+   "F|\"Entry signals use a standard deviation filter, based on the distribution of price changes.\"",
+   "F|\"change = trend - trend[1]; sd = stddev(change[1], 20);\"",
+   "E|\"if currentbar > period+5 and absvalue(change) > sdfilter*SD and absvalue(trend - trend[1]) > mfilter then begin if trend > trend[1] and signal <> 1 then begin buy on close; signal = 1;\"",
+   "X|\"if trend < trend[1] and signal <> -1 then begin sell on close;\""
+  ],
+  "short": [
+   "F|\"KAMAt = KAMAt-1 + sct × (Price - KAMAt-1)\"",
+   "F|\"sct = [ERt × (fastest - slowest) + slowest]2\"",
+   "F|\"When constructing trading rules for any of these methods, the buy and sell signals must be taken from the direction of the trend line and not from a price penetration of the trend line.\"",
+   "F|\"Entry signals use a standard deviation filter, based on the distribution of price changes.\"",
+   "F|\"change = trend - trend[1]; sd = stddev(change[1], 20);\"",
+   "E|\"if trend < trend[1] and signal <> -1 then begin sell on close; signal = -1;\"",
+   "X|\"if trend > trend[1] and signal <> 1 then begin buy on close;\""
+  ]
+ },
+ "kftsm_adapt_exp": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 17 Adaptive Techniques, PDF p.609; driver code from CD Ch17 'TSM(S) Adaptive systems' (system 0) (long and short)",
+  "long": [
+   "F|\"system = 0, exponential smoothing benchmark\"",
+   "F|\"trend = smoothedaverage(close,period)\"",
+   "F|\"When constructing trading rules for any of these methods, the buy and sell signals must be taken from the direction of the trend line and not from a price penetration of the trend line.\"",
+   "F|\"Entry signals use a standard deviation filter, based on the distribution of price changes.\"",
+   "F|\"change = trend - trend[1]; sd = stddev(change[1], 20);\"",
+   "E|\"if currentbar > period+5 and absvalue(change) > sdfilter*SD and absvalue(trend - trend[1]) > mfilter then begin if trend > trend[1] and signal <> 1 then begin buy on close; signal = 1;\"",
+   "X|\"if trend < trend[1] and signal <> -1 then begin sell on close;\""
+  ],
+  "short": [
+   "F|\"system = 0, exponential smoothing benchmark\"",
+   "F|\"trend = smoothedaverage(close,period)\"",
+   "F|\"When constructing trading rules for any of these methods, the buy and sell signals must be taken from the direction of the trend line and not from a price penetration of the trend line.\"",
+   "F|\"Entry signals use a standard deviation filter, based on the distribution of price changes.\"",
+   "F|\"change = trend - trend[1]; sd = stddev(change[1], 20);\"",
+   "E|\"if trend < trend[1] and signal <> -1 then begin sell on close; signal = -1;\"",
+   "X|\"if trend > trend[1] and signal <> 1 then begin buy on close;\""
+  ]
+ },
+ "kftsm_adapt_r2": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 17 Adaptive Techniques, PDF p.608-609; function 'TSM(F) Adaptive R2' and driver (system 2) from CD Ch17 (long and short)",
+  "long": [
+   "F|\"R2 = power(correlation(currentbar,close, period),2); AR2 = AR2[1] + R2*(close - AR2[1]);\"",
+   "F|\"When constructing trading rules for any of these methods, the buy and sell signals must be taken from the direction of the trend line and not from a price penetration of the trend line.\"",
+   "F|\"Entry signals use a standard deviation filter, based on the distribution of price changes.\"",
+   "F|\"change = trend - trend[1]; sd = stddev(change[1], 20);\"",
+   "E|\"if currentbar > period+5 and absvalue(change) > sdfilter*SD and absvalue(trend - trend[1]) > mfilter then begin if trend > trend[1] and signal <> 1 then begin buy on close; signal = 1;\"",
+   "X|\"if trend < trend[1] and signal <> -1 then begin sell on close;\""
+  ],
+  "short": [
+   "F|\"R2 = power(correlation(currentbar,close, period),2); AR2 = AR2[1] + R2*(close - AR2[1]);\"",
+   "F|\"When constructing trading rules for any of these methods, the buy and sell signals must be taken from the direction of the trend line and not from a price penetration of the trend line.\"",
+   "F|\"Entry signals use a standard deviation filter, based on the distribution of price changes.\"",
+   "F|\"change = trend - trend[1]; sd = stddev(change[1], 20);\"",
+   "E|\"if trend < trend[1] and signal <> -1 then begin sell on close; signal = -1;\"",
+   "X|\"if trend > trend[1] and signal <> 1 then begin buy on close;\""
+  ]
+ },
+ "kftsm_vidya": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), Ch 17 Adaptive Techniques, VIDYA, PDF p.606 and p.609; function 'TSM(F) VIDYA' and driver (system 3) from CD Ch17 (long and short)",
+  "long": [
+   "F|\"k = stddev(close, period) / stddev(close,histper);\"",
+   "F|\"sc = 2 / (period + 1);\"",
+   "F|\"TSMVIDYA = k*sc*close + (1 - k*sc)*TSMVIDYA[1];\"",
+   "F|\"When constructing trading rules for any of these methods, the buy and sell signals must be taken from the direction of the trend line and not from a price penetration of the trend line.\"",
+   "F|\"Entry signals use a standard deviation filter, based on the distribution of price changes.\"",
+   "F|\"change = trend - trend[1]; sd = stddev(change[1], 20);\"",
+   "E|\"if currentbar > period+5 and absvalue(change) > sdfilter*SD and absvalue(trend - trend[1]) > mfilter then begin if trend > trend[1] and signal <> 1 then begin buy on close; signal = 1;\"",
+   "X|\"if trend < trend[1] and signal <> -1 then begin sell on close;\""
+  ],
+  "short": [
+   "F|\"k = stddev(close, period) / stddev(close,histper);\"",
+   "F|\"sc = 2 / (period + 1);\"",
+   "F|\"TSMVIDYA = k*sc*close + (1 - k*sc)*TSMVIDYA[1];\"",
+   "F|\"When constructing trading rules for any of these methods, the buy and sell signals must be taken from the direction of the trend line and not from a price penetration of the trend line.\"",
+   "F|\"Entry signals use a standard deviation filter, based on the distribution of price changes.\"",
+   "F|\"change = trend - trend[1]; sd = stddev(change[1], 20);\"",
+   "E|\"if trend < trend[1] and signal <> -1 then begin sell on close; signal = -1;\"",
+   "X|\"if trend > trend[1] and signal <> 1 then begin buy on close;\""
+  ]
+ },
+ "kftsm_fc_bb_abx": {
+  "source": "Kaufman, New Trading Systems and Methods (4th ed.), CD Ch08 'TSM(S) FC Bollinger ABX' (F. Cavasino; code and description exist only on the CD; the book text does not print it) (long and short) (no page number)",
+  "long": [
+   "F|\"This system, written by Francesco Cavasine, trades two contracts using two Bollinger bands.\"",
+   "F|\"outupper = BOLLINGERBAND(close, length, sdext); SMID = sdext / 2; inupper= BOLLINGERBAND(close, length, SMID); mavg = AVERAGE(close, length);\"",
+   "E|\"IF CLOSE CROSSES ABOVE outupper THEN BUY 2 CONTRACTS NEXT BAR AT MARKET;\"",
+   "X|\"The first contract is exited half position within the internal band and the remaining position below or above the average.\"",
+   "X|\"IF CLOSE CROSSES BELOW inupper THEN EXITLONG 1 CONTRACT NEXT BAR AT MARKET;\"",
+   "X|\"IF CLOSE CROSSES BELOW mavg THEN EXITLONG 1 CONTRACT NEXT BAR AT MARKET;\""
+  ],
+  "short": [
+   "F|\"This system, written by Francesco Cavasine, trades two contracts using two Bollinger bands.\"",
+   "F|\"outlower = BOLLINGERBAND(close, length, SM); SM2 = -1 * SMID; inlower= BOLLINGERBAND(close, length, SM2); mavg = AVERAGE(close, length);\"",
+   "E|\"IF CLOSE CROSSES BELOW outlower THEN SELL 2 CONTRACTS NEXT BAR AT MARKET;\"",
+   "X|\"IF CLOSE CROSSES ABOVE inlower THEN EXITSHORT 1 CONTRACT NEXT BAR AT MARKET;\"",
+   "X|\"IF CLOSE CROSSES ABOVE mavg THEN EXITSHORT 1 CONTRACT NEXT BAR AT MARKET;\""
+  ]
+ }
+}

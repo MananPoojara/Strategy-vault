@@ -1,0 +1,15 @@
+{
+ "ggfohf_ma": {
+  "source": "Gregoriou (ed.), Funds of Hedge Funds, ch.4 section 4.3.2, PDF p.92 (printed p.61), long and short (page image read)",
+  "long": [
+   "F|\"the technical trading rule is given by the position of the current futures price relative to its m-day moving average\"; \"The strategy for a given futures market is composed of four moving averages: 224 days, 117 days, 61 days, and 32 days.\"",
+   "E|\"B(t-1) = 1 if P(t-1) > (1/m) sum P(t-i) (long position)\", where \"P(t-1) is the closing price of the futures at day t - 1 and m is the number of days in the moving average\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"the technical trading rule is given by the position of the current futures price relative to its m-day moving average\"; \"The strategy for a given futures market is composed of four moving averages: 224 days, 117 days, 61 days, and 32 days.\"",
+   "E|\"B(t-1) = -1 if P(t-1) < (1/m) sum P(t-i) (short position)\", where \"P(t-1) is the closing price of the futures at day t - 1 and m is the number of days in the moving average\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

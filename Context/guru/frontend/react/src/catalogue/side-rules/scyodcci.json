@@ -1,0 +1,15 @@
+{
+ "scyodcci_20_5": {
+  "source": "Stocks & Commodities V.13:12, \"The Commodity Channel Index Revisited\" (Young), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"For my own OEX trading, I recommend using a 20-day lookback period. Then I smooth the daily values of the CCI with a five-day EMA.\"",
+   "E|\"when the market turned up, the DCCI gave a buy signal.\"; \"the DCCI did not cross again to the positive side until late August\"",
+   "X|\"It is the crossover of the zero line by the five-day EMA that is my trading alert. This will lead to my initiating a position or closing out a position.\""
+  ],
+  "short": [
+   "F|\"For my own OEX trading, I recommend using a 20-day lookback period. Then I smooth the daily values of the CCI with a five-day EMA.\"",
+   "E|\"no sell-short signal given from the end of November 1994 to August 2, 1995, when the five-period EMA crossed below zero.\"",
+   "X|\"It is the crossover of the zero line by the five-day EMA that is my trading alert. This will lead to my initiating a position or closing out a position.\""
+  ]
+ }
+}

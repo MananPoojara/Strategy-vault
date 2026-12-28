@@ -1,0 +1,137 @@
+{
+ "cov_tc_100day_reversal": {
+  "source": "Trend Commandments, Trading Systems, PDF p.73 (long and short)",
+  "long": [
+   "E|\"You can either be long or short at any time. You enter a long position (and exit a short position) if the current price exceeds the highest price in the previous 100 days.\"",
+   "X|\"You enter a short position (and exit a long position) if the current price drops below the lowest price in the previous 100 days.\"",
+   "X|\"It is always in the market. It closes one position by opening a new one in the opposite direction.\""
+  ],
+  "short": [
+   "E|\"You enter a short position (and exit a long position) if the current price drops below the lowest price in the previous 100 days.\"",
+   "X|\"You enter a long position (and exit a short position) if the current price exceeds the highest price in the previous 100 days.\"",
+   "X|\"It is always in the market. It closes one position by opening a new one in the opposite direction.\""
+  ]
+ },
+ "cov_tc_4week_reversal": {
+  "source": "Trend Commandments, Trading Systems, PDF p.73 (long and short)",
+  "long": [
+   "E|\"You buy when a market makes a new four-week high ... If you are short, you go long if it makes a new four-week high.\"",
+   "X|\"If you are long, you go short if it makes a new four-week low.\"",
+   "X|\"It is always in the market. It closes one position by opening a new one in the opposite direction.\""
+  ],
+  "short": [
+   "E|\"... or sell when it makes a new four-week low. If you are long, you go short if it makes a new four-week low.\"",
+   "X|\"If you are short, you go long if it makes a new four-week high.\"",
+   "X|\"It is always in the market. It closes one position by opening a new one in the opposite direction.\""
+  ]
+ },
+ "cov_tfm_bollinger_75": {
+  "source": "Trend Following Manifesto: Alternative Entries, Bollinger Band Entry and Exit, PDF p.5, p.18 and p.22 (long and short)",
+  "long": [
+   "F|\"Bollinger Band - 75 day in length with a +2 upper standard deviation and a -2 standard deviation\"",
+   "F|\"Avoid using one standard deviation length for the upper band and another for the lower band.\"",
+   "E|\"If the market closes above the upper Bollinger Band then you enter a long position.\"",
+   "X|\"Typically traders use a move back to the Midpoint as an exit.\""
+  ],
+  "short": [
+   "F|\"Bollinger Band - 75 day in length with a +2 upper standard deviation and a -2 standard deviation\"",
+   "F|\"Avoid using one standard deviation length for the upper band and another for the lower band.\"",
+   "E|\"If the market closes below the lower Bollinger Band then you enter a short position.\"",
+   "X|\"Typically traders use a move back to the Midpoint as an exit.\""
+  ]
+ },
+ "cov_tfm_hh75_ll25": {
+  "source": "Trend Following Manifesto: Alternative Entries, High Hi/Low Lo Entry, PDF p.13 (long), p.14 (short) and p.15 (75/25 example, long only)",
+  "long": [
+   "F|\"Two potential filters exist. You can wait for a close above the highest high of the last x time frame. The alternative entry is looking for a simple break above the highest high of x period.\"",
+   "E|\"As a market breaks the highest high of the last x timeframe then you enter the market.\"",
+   "E|\"For instance if today's high is greater than the highest high of the last x period then enter the market.\"",
+   "E|\"The blue dots represent a new 75 day high. The first blue dot signals an entry into the market.\"",
+   "X|\"As the trade progressed a 25 day low, the red dot, signaled a trade exit.\""
+  ],
+  "short": [
+   "F|\"Two potential filters exist. ... The alternative entry is looking for a simple break below the lowest low of x period.\" \"Waiting for a close below the lowest low will give you a higher level of confidence.\"",
+   "E|\"As a market breaks the lowest low of the last x timeframe then you enter the market.\"",
+   "X|\"Most of these entries include a signal for exit or reversal.\" The book prints the 25-day exit only for the long example (p.15), not the short exit in full."
+  ]
+ },
+ "cov_tfm_ma_cross_50_75": {
+  "source": "Trend Following Manifesto: Alternative Entries, Moving Average Crossover, PDF p.11 (long), p.12 (short) and p.17 and p.21",
+  "long": [
+   "F|\"Moving Average Crossover - 50 days for the fast moving average and 75 days for the slow moving average\"",
+   "E|\"As the intermediate average crosses above the long term average you will enter the market.\"",
+   "E|\"If the short term average is above the long term average then the direction is up, signaling a long entry.\"",
+   "X|\"Once the ATR stop is equal to your average trade entry you can switch to a counter crossover (the short term average crossing below the long term average).\""
+  ],
+  "short": [
+   "F|\"Moving Average Crossover - 50 days for the fast moving average and 75 days for the slow moving average\"",
+   "E|\"As it crosses below the long term average then enter the market.\"",
+   "E|\"If the short term average is below the long term average then the direction is down, signaling a short entry.\"",
+   "X|\"Most of these entries include a signal for exit or reversal.\" The book prints the counter-crossover exit only for the long entry (p.21), not the short exit in full."
+  ]
+ },
+ "cov_tfm_sma_75": {
+  "source": "Trend Following Manifesto: Alternative Entries, Single Moving Average Entry, PDF p.9 and p.16 (long) and p.10 (short)",
+  "long": [
+   "F|\"Single Moving Average Crossover - 75 days in length\"",
+   "F|\"Stick to one approach. Either the close above or the break of the moving average are acceptable entries.\"",
+   "E|\"You can entry using a simple moving average using two methods, a cross above the moving average or a close above.\"",
+   "E|\"As Soybeans closed above the simple moving average in August 2003 you entered the market.\"",
+   "X|\"When the market broke below the average you exited the trade.\""
+  ],
+  "short": [
+   "F|\"Single Moving Average Crossover - 75 days in length\"",
+   "F|\"Stick to one approach. Either the close above or the break of the moving average are acceptable entries.\"",
+   "E|\"You can enter using one of two filters; a close below the single moving average and a simple break below the moving average.\"",
+   "X|\"Most of these entries include a signal for exit or reversal.\" The book prints the exit only for the long example (p.16), not the short exit in full."
+  ]
+ },
+ "cov_turtle_whipsaw": {
+  "source": "Way of the Turtle, Appendix Original Turtle Trading Rules, Alternative Stop Strategy: The Whipsaw, PDF p.287, p.292-293 and p.295 (long and short)",
+  "long": [
+   "E|\"We entered when the price exceeded by a single tick the high or low of the preceding 55 days. If the price exceeded the 55-day high, the Turtles would buy 1 unit to initiate a long position in the corresponding commodity.\"",
+   "X|\"Instead of taking a 2 percent risk on each trade, the stops were placed at 1/2N for 1/2 percent account risk. If a particular unit was stopped out, the unit would be reentered if the market reached the original entry price.\"",
+   "X|\"The System 2 exit was a 20-day low for long positions and a 20-day high for short positions. All the units in the position would be exited if the price went against the position for a 20-day breakout.\""
+  ],
+  "short": [
+   "E|\"We entered when the price exceeded by a single tick the high or low of the preceding 55 days. ... If the price dropped one tick below the low of the last 55 days, the Turtles would sell 1 unit to initiate a short position.\"",
+   "X|\"Instead of taking a 2 percent risk on each trade, the stops were placed at 1/2N for 1/2 percent account risk. If a particular unit was stopped out, the unit would be reentered if the market reached the original entry price.\"",
+   "X|\"The System 2 exit was a 20-day low for long positions and a 20-day high for short positions. All the units in the position would be exited if the price went against the position for a 20-day breakout.\""
+  ]
+ },
+ "cov_wott_atr_cbo": {
+  "source": "Way of the Turtle, Chapter 10, ATR Channel Breakout, PDF p.163 (long and short)",
+  "long": [
+   "E|\"The channel is formed by adding 7 ATR to a 350-day moving average of the closing prices for the channel top and subtracting 3 ATR from the moving average for the channel bottom. A long trade is entered on the open if the previous day's close exceeded the top of the channel\"",
+   "X|\"Trades are exited when the close crosses back through the moving average price.\""
+  ],
+  "short": [
+   "E|\"The channel is formed by adding 7 ATR to a 350-day moving average of the closing prices for the channel top and subtracting 3 ATR from the moving average for the channel bottom. ... a short trade is entered if the previous day's close fell below the bottom of the channel.\"",
+   "X|\"Trades are exited when the close crosses back through the moving average price.\""
+  ]
+ },
+ "cov_wott_bollinger_cbo": {
+  "source": "Way of the Turtle, Chapter 10, Bollinger Breakout, PDF p.165 (long and short)",
+  "long": [
+   "E|\"The Bollinger band for this system is formed by adding and subtracting 2.5 standard deviations of the close to a 350-day moving average. A long trade is entered on the open if the previous day's close exceeded the top of the channel\"",
+   "X|\"Trades are exited when the close crosses back through the moving average price.\""
+  ],
+  "short": [
+   "E|\"The Bollinger band for this system is formed by adding and subtracting 2.5 standard deviations of the close to a 350-day moving average. ... a short trade is entered if the previous day's close fell below the bottom of the channel.\"",
+   "X|\"Trades are exited when the close crosses back through the moving average price.\""
+  ]
+ },
+ "cov_wott_triple_ma": {
+  "source": "Way of the Turtle, Chapter 10, Triple Moving Average, PDF p.169 (long and short)",
+  "long": [
+   "F|\"The system uses the longer 350-day average as a trend filter. Trades happen only when both moving averages are on the same side as the longer 350-day average. If both are higher, long trades are permitted\"",
+   "E|\"The buys and sells occur when the 150-day moving average crosses over a slower 250-day moving average.\"",
+   "X|\"Trades are exited when the 150-day average crosses the 250-day average.\""
+  ],
+  "short": [
+   "F|\"The system uses the longer 350-day average as a trend filter. Trades happen only when both moving averages are on the same side as the longer 350-day average. ... if both are lower, only short trades are permitted.\"",
+   "E|\"The buys and sells occur when the 150-day moving average crosses over a slower 250-day moving average.\"",
+   "X|\"Trades are exited when the 150-day average crosses the 250-day average.\""
+  ]
+ }
+}

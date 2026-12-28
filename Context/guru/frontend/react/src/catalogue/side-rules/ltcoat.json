@@ -1,0 +1,29 @@
+{
+ "ltcoat_coat_tails": {
+  "source": "longtermtrading.com, Strategy: Coat Tails (tt30), Open Code.txt from Open Code.rar (EasyLanguage; no page numbers; long and short)",
+  "long": [
+   "F|\"Vars: lePrice (0), lxPTarget (0), lxPStop (0), seprice (0), sxPTarget (0), sxPStop (0) ;\"",
+   "F|\"Value2 = Highest (high, 3)[0] - Lowest (close, 3)[0] ;\"",
+   "F|\"Value3 = Highest (close, 3)[0] - Lowest (low , 3)[0] ;\"",
+   "F|\"Value4 = Maxlist (Value2, Value3) ;\"",
+   "F|\"lePrice = Open next bar + (Value4 / 2) ;\"",
+   "E|\"If (MarketPosition <> +1) then Buy (\"le.TT30\") tomorrow at lePrice stop ;\"",
+   "X|\"If (MarketPosition = +1) then begin If (BarsSinceEntry = 0) then begin lxPTarget = High[0] ; lxPStop = Low [1] ; end ;\"",
+   "X|\"If (Open next bar > Entryprice) then Sell (\"Lx.ProfOp\") tomorrow at market;\"",
+   "X|\"Sell (\"lx.pTarget\") Next Bar at lxPTarget Limit ;\"",
+   "X|\"Sell (\"lx.pStop\") Next Bar at lxPStop Stop ;\""
+  ],
+  "short": [
+   "F|\"Vars: lePrice (0), lxPTarget (0), lxPStop (0), seprice (0), sxPTarget (0), sxPStop (0) ;\"",
+   "F|\"Value6 = Highest (high, 3)[0] - Lowest (close, 3)[0] ;\"",
+   "F|\"Value7 = Highest (close, 3)[0] - Lowest (low , 3)[0] ;\"",
+   "F|\"Value8 = Minlist (Value6, Value7) ;\"",
+   "F|\"sePrice = Open next bar - (Value8 / 2) ;\"",
+   "E|\"If (MarketPosition <> -1) then Sell Short (\"se.TT30\") tomorrow at sePrice stop ;\"",
+   "X|\"If (MarketPosition = -1) then begin If (BarsSinceEntry = 0) then begin sxPTarget = Low [0] ; sxPStop = High[1] ; end ;\"",
+   "X|\"If (Open next bar < Entryprice) then Buy to Cover (\"Sx.ProfOp\") tomorrow at market;\"",
+   "X|\"Buy to Cover (\"sx.pTarget\") Next Bar at sxPTarget limit ;\"",
+   "X|\"Buy to Cover (\"sx.pStop\") Next Bar at sxPStop Stop ;\""
+  ]
+ }
+}

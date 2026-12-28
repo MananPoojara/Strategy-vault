@@ -1,0 +1,33 @@
+{
+ "dturbo_ft": {
+  "source": "DayTurbo (George Pruitt, FT Daytrade) DayTurbo_OpenSource.txt, single code listing (EasyLanguage, 5-minute day session) (no page number)",
+  "long": [
+   "F|inputs: atrLen(10),stopAmtPoints(10.00),offSetAmt(.2),profitObj1(5),endTradeTime(1530);",
+   "F|for j = 1 to atrLen begin value1 = value1 + maxList(closeD(j+1),highD(j)) - minList(closeD(j+1),lowD(j)); end; atrAmt = value1/atrLen;",
+   "F|yesTrueRange = maxList(closeD(2),highD(1)) - minList(closeD(2),lowD(1)); smallRange = yesTrueRange < atrAmt;",
+   "F|if(date<>date[1]) then // first bar of the day begin canBuy = false; canSell = false; buysToday = 0; sellsToday = 0; end;",
+   "F|if marketPosition = 1 then buysToday = 1; // if we already bot then no more buys",
+   "F|stb = openD(0) + offSetAmt * atrAmt;",
+   "E|if(closeD(1)>=closeD(2) and smallRange) then canBuy = true;",
+   "E|if(canBuy and buysToday = 0 and time < endTradeTime) then buy(\"SFOBuy\") 2 contracts next bar stb stop;",
+   "X|if currentContracts = 2 and marketPosition = 1 and highD(0) > entryPrice + profitObj1 then sell(\"LongProf1\") 1 contract next bar at highD(0) - 5 stop;",
+   "X|if currentContracts = 1 then sell(\"L-BreakEven\") next bar at entryPrice stop;",
+   "X|if marketPosition = 1 then sell(\"MM-L-Out\") next bar at entryPrice - stopAmtPoints stop;",
+   "X|setExitOnClose;"
+  ],
+  "short": [
+   "F|inputs: atrLen(10),stopAmtPoints(10.00),offSetAmt(.2),profitObj1(5),endTradeTime(1530);",
+   "F|for j = 1 to atrLen begin value1 = value1 + maxList(closeD(j+1),highD(j)) - minList(closeD(j+1),lowD(j)); end; atrAmt = value1/atrLen;",
+   "F|yesTrueRange = maxList(closeD(2),highD(1)) - minList(closeD(2),lowD(1)); smallRange = yesTrueRange < atrAmt;",
+   "F|if(date<>date[1]) then // first bar of the day begin canBuy = false; canSell = false; buysToday = 0; sellsToday = 0; end;",
+   "F|if marketPosition =-1 then sellsToday = 1;",
+   "F|sts = openD(0) - offSetAmt * atrAmt;",
+   "E|if(closeD(1)<closeD(2) and smallRange) then canSell = true;",
+   "E|if(canSell and sellsToday = 0 and time < endTradeTime ) then sellShort(\"SFOSell\") 2 contracts next bar sts stop;",
+   "X|if currentContracts = 2 and marketPosition =-1 and lowD(0) < entryPrice - profitObj1 then buyToCover(\"ShrtProf1\") 1 contract next bar at lowD(0) + 5 stop;",
+   "X|if currentContracts = 1 then buyToCover (\"S-BreakEven\") next bar at entryPrice stop;",
+   "X|if marketPosition =-1 then buyToCover(\"MM-S-Out\") next bar at entryPrice + stopAmtPoints stop;",
+   "X|setExitOnClose;"
+  ]
+ }
+}

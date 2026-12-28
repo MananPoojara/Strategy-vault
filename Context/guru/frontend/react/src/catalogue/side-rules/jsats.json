@@ -1,0 +1,86 @@
+{
+ "jsats_bo": {
+  "source": "Schwager, Guide to Winning with Automated Trading Systems, Lesson 18 'Breakout system', PDF p.16 (long and short code printed together)",
+  "long": [
+   "F|\"Inputs: N(80);\"",
+   "E|\"IF Close > Highest(High, N)[1] Then Buy at Market;\"",
+   "X|\"IF Close < Lowest(Low, N)[1] Then Sell at Market;\""
+  ],
+  "short": [
+   "F|\"Inputs: N(80);\"",
+   "E|\"IF Close < Lowest(Low, N)[1] Then Sell at Market;\"",
+   "X|\"IF Close > Highest(High, N)[1] Then Buy at Market;\""
+  ]
+ },
+ "jsats_consec": {
+  "source": "Schwager, Guide to Winning with Automated Trading Systems, Lesson 19, consecutive closes system ConsecClose2, PDF p.10 (both sides printed together; p.9 shows the buy-count version)",
+  "long": [
+   "F|\"Input:N(3);\"",
+   "E|\"IF MRO(Close <= Close[1], N ,1) = -1 Then Buy at market;\"",
+   "X|\"IF MRO(Close >= Close[1], N, 1) = -1 Then Sell at market;\""
+  ],
+  "short": [
+   "F|\"Input:N(3);\"",
+   "E|\"IF MRO(Close >= Close[1], N, 1) = -1 Then Sell at market;\"",
+   "X|\"IF MRO(Close <= Close[1], N ,1) = -1 Then Buy at market;\""
+  ]
+ },
+ "jsats_wrd1": {
+  "source": "Schwager, Guide to Winning with Automated Trading Systems, Lesson 19, Wide-Ranging Day #1, PDF p.24-25; both sides printed together",
+  "long": [
+   "F|\"inputs: N(30), K(2.0);\"",
+   "F|\"Check if current day is WRD and if it is redefine buy and sell points\" \"If AvgTrueRange(1) > K * AvgTrueRange(N)[1] Then Begin\" \"BuyPoint = TrueHigh;\" \"Check for signals first\"",
+   "E|\"If close > BuyPoint Then Buy at market;\"",
+   "X|\"If close < SellPoint Then Sell at market;\""
+  ],
+  "short": [
+   "F|\"inputs: N(30), K(2.0);\"",
+   "F|\"Check if current day is WRD and if it is redefine buy and sell points\" \"If AvgTrueRange(1) > K * AvgTrueRange(N)[1] Then Begin\" \"SellPoint = TrueLow;\" \"Check for signals first\"",
+   "E|\"If close < SellPoint Then Sell at market;\"",
+   "X|\"If close > BuyPoint Then Buy at market;\""
+  ]
+ },
+ "jsats_wrd2": {
+  "source": "Schwager, Guide to Winning with Automated Trading Systems, Lesson 19, Wide-Ranging Day #2, PDF p.27-28; both sides printed together",
+  "long": [
+   "F|\"inputs: N(25), N2(5), K(2.0);\"",
+   "F|\"Buys on close above highest high of N2-day period ending with most recent wide-ranging day\" \"If AvgTrueRange(1) > K * AvgTrueRange(N)[1] Then Begin\" \"BuyPoint = Highest (high, N2);\"",
+   "E|\"If close > BuyPoint Then Buy at market;\"",
+   "X|\"If close < SellPoint Then Sell at market;\""
+  ],
+  "short": [
+   "F|\"inputs: N(25), N2(5), K(2.0);\"",
+   "F|\"If AvgTrueRange(1) > K * AvgTrueRange(N)[1] Then Begin\" \"SellPoint = Lowest (low,N2);\"",
+   "E|\"If close < SellPoint Then Sell at market;\"",
+   "X|\"If close > BuyPoint Then Buy at market;\""
+  ]
+ },
+ "jsats_wrd3": {
+  "source": "Schwager, Guide to Winning with Automated Trading Systems, Lesson 19, Wide-Ranging Day #3, PDF p.30-32; both sides printed together",
+  "long": [
+   "F|\"inputs: N(30), K(2.0), Num(2);\"",
+   "F|\"Buys on close above highest true high of past 'Num' wide-ranging days.\" \"If AvgTrueRange(1) > K * AvgTrueRange(N)[1] Then Begin\" \"WRDH[0] = TrueHigh;\" \"BuyPoint = WRDH[0]; FOR Counter = 1 TO Num-1 Begin BuyPoint = MaxList(BuyPoint ,WRDH[Counter]);\"",
+   "E|\"If close > BuyPoint Then Buy at market;\"",
+   "X|\"If close < SellPoint Then Sell at market;\""
+  ],
+  "short": [
+   "F|\"inputs: N(30), K(2.0), Num(2);\"",
+   "F|\"If AvgTrueRange(1) > K * AvgTrueRange(N)[1] Then Begin\" \"WRDL[0] = TrueLow;\" \"SellPoint = WRDL[0]; FOR Counter = 1 TO Num-1 Begin SellPoint = MinList(SellPoint, WRDL[Counter]);\"",
+   "E|\"If close < SellPoint Then Sell at market;\"",
+   "X|\"If close > BuyPoint Then Buy at market;\""
+  ]
+ },
+ "jsats_band": {
+  "source": "Schwager, Guide to Winning with Automated Trading Systems, Lesson 19, MovAvgBandCT1 system, PDF p.33-34; both sides printed together",
+  "long": [
+   "F|\"inputs :K(3), N(60);\" \"UB = Average(close, N )+ K * AvgTrueRange(N); LB = Average(close, N) - K * AvgTrueRange(N);\"",
+   "E|\"Buy if low crosses below lower moving average band.\" \"If low crosses below LB Then Buy at market;\"",
+   "X|\"If high crosses above UB Then Sell at market;\""
+  ],
+  "short": [
+   "F|\"inputs :K(3), N(60);\" \"UB = Average(close, N )+ K * AvgTrueRange(N); LB = Average(close, N) - K * AvgTrueRange(N);\"",
+   "E|\"If high crosses above UB Then Sell at market;\"",
+   "X|\"If low crosses below LB Then Buy at market;\""
+  ]
+ }
+}

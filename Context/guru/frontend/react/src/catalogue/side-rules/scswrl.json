@@ -1,0 +1,19 @@
+{
+ "scswrl_underlying": {
+  "source": "Stocks & Commodities V.10:1, \"Testing Trading Rules Over Different Time Periods\" (Sweeney), Figure 1 TRADING RULES, PDF p.2 (long and short); V.10:4, \"Reversing Your Losses\", PDF p.1 (setup)",
+  "long": [
+   "F|\"the underlying bond trading system trades solely off the 35-day simple moving average of closing bond prices in the December contract. The trend is determined by the 17-day average of the day-to-day difference in the moving average.\"",
+   "F|\"The [1] refers to yesterday's values.\"",
+   "E|\"if (diff35 > trend35+.005 and diff35[1] < trend35[1]) then buy today at the close;\"",
+   "X|\"exitlong tomorrow at entryprice - .7 stop;\"",
+   "X|\"if diff35 < trend35-.005 then exitlong today at the close;\""
+  ],
+  "short": [
+   "F|\"the underlying bond trading system trades solely off the 35-day simple moving average of closing bond prices in the December contract. The trend is determined by the 17-day average of the day-to-day difference in the moving average.\"",
+   "F|\"The [1] refers to yesterday's values.\"",
+   "E|\"if (diff35 < trend35-.005 and diff35[1] > trend35[1]) then sell today at the close;\"",
+   "X|\"exitshort tomorrow at entryprice + .7 stop;\"",
+   "X|\"if diff35 > trend35+.005 then exitshort today at the close;\""
+  ]
+ }
+}

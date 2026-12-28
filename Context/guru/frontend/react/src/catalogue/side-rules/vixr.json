@@ -1,0 +1,162 @@
+{
+ "vixr_cvr1": {
+  "source": "Larry Connors and Connie Che, Trading Connors VIX Reversals, Connors VIX Reversal 1, PDF p.21 (printed p.19, buys and sells); stop-and-reverse sentence PDF p.40",
+  "long": [
+   "E|\"Today the VIX must make a five-day high.\"",
+   "E|\"Today, the close of the VIX must be below the open.\"",
+   "E|\"If Rules 1 and 2 are met, buy the S+Ps (or the market) on the close of today.\"",
+   "X|\"Hold the position at least one to three days.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ],
+  "short": [
+   "E|\"Today the VIX must make a five-day low.\"",
+   "E|\"Today, the close of the VIX must be above the open.\"",
+   "E|\"If Rules 1 and 2 are met, sell the S+Ps (or the market) on the close of today.\"",
+   "X|\"Hold the position at least one to three days.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ]
+ },
+ "vixr_cvr2": {
+  "source": "Larry Connors and Connie Che, Trading Connors VIX Reversals, Connors VIX Reversal 2, PDF p.27 (printed p.25, rules for both sides); stop-and-reverse sentence PDF p.40",
+  "long": [
+   "F|\"Take a five-period RSI of the closing VIX\"",
+   "E|\"When the five-period RSI gets to 70 or above, it signifies the VIX is overbought and the market is oversold.\"",
+   "E|\"When a daily RSI reading above 70 is followed by a downtick in RSI, buy the market that day on the close.\"",
+   "X|\"Exit two to three trading days later (or use some type of trailing stop exit).\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ],
+  "short": [
+   "F|\"Take a five-period RSI of the closing VIX\"",
+   "E|\"When the five-period RSI of the VIX gets to 30 or below, it signifies that the VIX is oversold and the market is overbought.\"",
+   "E|\"When an RSI reading below 30 is followed by an uptick in RSI, sell the market that day on the close.\"",
+   "X|\"Exit two to three trading days later (or use some type of trailing stop exit).\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ]
+ },
+ "vixr_cvr3": {
+  "source": "Larry Connors and Connie Che, Trading Connors VIX Reversals, Connors VIX Reversal 3, PDF p.33 (printed p.31, buys and sells); stop-and-reverse sentence PDF p.40",
+  "long": [
+   "E|\"Today, the low of the VIX must be above its 10-day moving average.\"",
+   "E|\"Today, the VIX must close at least 10% above its 10-day moving average.\"",
+   "E|\"If Rules 1 and 2 are met, buy the market on the close.\"",
+   "X|\"Exit (on the close) the day the VIX trades (intraday) below yesterday's 10-day moving average (reversion to the mean).\"",
+   "X|\"Or exit within two to four days.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ],
+  "short": [
+   "E|\"Today, the high of the VIX must be below its 10-day moving average.\"",
+   "E|\"Today, the VIX must close at least 10% below its 10-day moving average.\"",
+   "E|\"If Rules 1 and 2 are met, sell on the close.\"",
+   "X|\"Exit (on the close) the day the VIX trades (intraday) above yesterday's 10-day moving average (reversion to the mean).\"",
+   "X|\"Or exit within two to four days.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ]
+ },
+ "vixr_cvr6": {
+  "source": "Larry Connors and Connie Che, Trading Connors VIX Reversals, Connors VIX Reversal 6, PDF p.42 (printed p.40, buys and sells); stop-and-reverse sentence PDF p.40",
+  "long": [
+   "E|\"The VIX must make a new 20-period high two out of the past three days.\"",
+   "E|\"When this occurs, buy the market on the close.\"",
+   "X|\"Exit in two to three days\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ],
+  "short": [
+   "E|\"The VIX must make a new 20-period low two out of the past three days.\"",
+   "E|\"When this occurs, sell the market on the close.\"",
+   "X|\"Exit in two to three days\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ]
+ },
+ "vixr_cvr7": {
+  "source": "Larry Connors and Connie Che, Trading Connors VIX Reversals, Connors VIX Reversal 7, PDF p.47-49 (printed p.45-47, buys) and p.50-51 (printed p.48-49, sells); stop-and-reverse sentence PDF p.40",
+  "long": [
+   "E|\"The VIX close of two days ago must be above the 10 period MA of the VIX made three days ago.\"",
+   "E|\"Yesterday's VIX close must be above the 10-period MA of the VIX made two days ago.\"",
+   "E|\"Today's VIX close must be above yesterday's 10-period MA.\"",
+   "E|\"The VIX close of two days ago must be less than the VIX open of two days ago.\"",
+   "E|\"Yesterday's VIX close must be greater than yesterday's VIX open.\"",
+   "E|\"Yesterday's VIX high must be greater than the VIX high of the previous day or the VIX high of the day before that.\"",
+   "E|\"Today's VIX close must be below today's VIX open.\"",
+   "E|\"If all conditions are met, then we buy the market on close.\"",
+   "X|\"Exit in two days.\"",
+   "X|\"Because these reversals are often times explosive and the gains substantial, there is little reason to hang around longer than this.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ],
+  "short": [
+   "E|\"The VIX close of two days ago must be below the 10-period MA of the VIX, made three days ago.\"",
+   "E|\"Yesterday's VIX close must be below the 10-period MA of the VIX made two days ago.\"",
+   "E|\"Today's VIX close must be below yesterday's 10-period MA.\"",
+   "E|\"The VIX close of two days ago must be greater than the VIX open of two days ago.\"",
+   "E|\"Yesterday's VIX close must be less than yesterday's VIX open.\"",
+   "E|\"Yesterday's VIX low must be less than the VIX low of\"",
+   "E|\"or the VIX low of the day before\"",
+   "E|\"See Buy Rule 6\"",
+   "E|\"Today's VIX close must be above today's VIX open.\"",
+   "E|\"If all conditions are met, then we sell the market on close.\"",
+   "X|\"Exit in two days.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ]
+ },
+ "vixr_cvr8": {
+  "source": "Larry Connors and Connie Che, Trading Connors VIX Reversals, Connors VIX Reversal 8, PDF p.62 (printed p.59, buys) and p.63 (printed p.60, sell example); stop-and-reverse sentence PDF p.40",
+  "long": [
+   "E|\"We subtract yesterday's 10-period exponential moving average (EMA) of the VIX from today's 10-period EMA of the VIX.\"",
+   "E|\"We then subtract yesterday's 100-period EMA of the VIX from today's 100-period EMA of the VIX.\"",
+   "E|\"We then subtract the 100-period number (found in #2) from the 10-period number (found in #1).\"",
+   "E|\"Today's oscillator reading (found in #3) must be the highest of the past 40 trading days\"",
+   "E|\"The oscillator must be above 0.20.\"",
+   "X|\"Exit in three days.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ],
+  "short": [
+   "E|\"For Buys (Sells are reversed):\" The book does not print the short rule in full.",
+   "E|\"The VIX Price Oscillator on 3/3/00 gives us a reading less than -.20 and is the lowest in the past 40 trading days giving us a sell signal.\"",
+   "E|\"We sell the S&P futures on the close at 1538.20.\"",
+   "X|\"Exit in three days.\"",
+   "X|\"We cover our short three trading days later at 1490.40.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ]
+ },
+ "vixr_cvr9": {
+  "source": "Larry Connors and Connie Che, Trading Connors VIX Reversals, Connors VIX Reversal 9, PDF p.68 (printed p.65, buys) and p.69 (printed p.66, sells); stop-and-reverse sentence PDF p.40",
+  "long": [
+   "E|\"Today's VIX range is the largest range of the past three days.\"",
+   "E|\"Today's VIX high is the highest of the past 10 days.\"",
+   "E|\"Yesterday's VIX close is greater than yesterday's open.\"",
+   "E|\"Today's VIX close is less than the open.\"",
+   "E|\"Buy on the close.\"",
+   "X|\"Exit in two to three days.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ],
+  "short": [
+   "E|\"Today's VIX range is the largest range of the past three days.\"",
+   "E|\"Today's VIX low is the lowest of the past 10 days.\"",
+   "E|\"Yesterday's VIX close is less than yesterday's open.\"",
+   "E|\"Today's VIX close is greater than the open.\"",
+   "E|\"Sell on the close.\"",
+   "X|\"Exit in two to three days.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ]
+ },
+ "vixr_cvr10": {
+  "source": "Larry Connors and Connie Che, Trading Connors VIX Reversals, Connors VIX Reversal 10, PDF p.73 (printed p.70, buys; sells 1-2) and p.74 (printed p.71, sells 3-6); stop-and-reverse sentence PDF p.40",
+  "long": [
+   "E|\"Yesterday's VIX close must be greater than yesterday's VIX open.\"",
+   "E|\"Yesterday's market (S&P) close must be less than yesterday's open.\"",
+   "E|\"Today's VIX close must be less than today's VIX open.\"",
+   "E|\"Today's VIX high must be the highest of eight days.\"",
+   "E|\"If 1-4 exists, buy on the close.\"",
+   "X|\"Exit in two to three days.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ],
+  "short": [
+   "E|\"Yesterday's VIX close must be less than yesterday's VIX open.\"",
+   "E|\"Yesterday's market (S&P) close must be higher than yesterday's open.\"",
+   "E|\"Today's VIX close must be greater than today's VIX open.\"",
+   "E|\"Today's VIX low must be the lowest of eight days.\"",
+   "E|\"If 1-4 exists, sell on close.\"",
+   "X|\"Exit in two to three days.\"",
+   "X|\"When this occurs on any CVR signals, you need to stop and reverse.\""
+  ]
+ }
+}

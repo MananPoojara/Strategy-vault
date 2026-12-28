@@ -1,0 +1,17 @@
+{
+ "scluisigap_fade": {
+  "source": "Stocks & Commodities V.18:9 (Luisi & Gopalakrishnan, \"What You Need To Know About Gaps\"), PDF p.1 and PDF p.4-5 Figure 8 (long) and the same pages (short)",
+  "long": [
+   "F|\"An opening downgap occurs when the market opens lower than the previous day's low.\"",
+   "E|\"2 Buy the downgaps at the open\"",
+   "X|\"3 Exit on the close\"",
+   "X|\"4 Use a five-point stop-loss.\""
+  ],
+  "short": [
+   "F|\"An opening upgap is when the market opens higher than the previous day's high.\"",
+   "E|\"1 Sell the upgaps at the open\"",
+   "X|\"3 Exit on the close\"",
+   "X|\"4 Use a five-point stop-loss.\""
+  ]
+ }
+}

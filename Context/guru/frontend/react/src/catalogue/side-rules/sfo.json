@@ -1,0 +1,15 @@
+{
+ "sfo_bb20_breakout": {
+  "source": "SFO Magazine V2#10 (Oct 2003), Psychology and Trading, issue PDF p.74 (printed p.5 of 6 of the web article); long and short in the same paragraph",
+  "long": [
+   "F|\"One in particular, the 20-day Bollinger bands\" [the Barchart.com system]",
+   "E|\"requires traders to buy the market when the daily close exceeds its moving average by more than two standard deviations.\"",
+   "X|\"Positions are closed out once the market closes within the two standard deviation bands that surround the moving average.\""
+  ],
+  "short": [
+   "F|\"One in particular, the 20-day Bollinger bands\" [the Barchart.com system]",
+   "E|\"It also requires traders to short the market when the daily close falls below its moving average by more than two standard deviations.\"",
+   "X|\"Positions are closed out once the market closes within the two standard deviation bands that surround the moving average.\""
+  ]
+ }
+}

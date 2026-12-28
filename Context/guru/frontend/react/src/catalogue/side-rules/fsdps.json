@@ -1,0 +1,61 @@
+{
+ "fsdps_zweig_2_6": {
+  "source": "Schutzman, Developing Profitable Trading Systems (TAG 1997 workbook), DJ.TrendFollowingSys, PDF p.7",
+  "long": [
+   "F|\"Program initiates trades on a 2% up move or a 6% down move\"",
+   "F|\"Inputs: perOffLo(2.00), perOffHi(6.00), openOrCl (\\\"Open\\\")\"",
+   "F|\"if close < LC then LC = close; if close > HC then HC = close;\"",
+   "E|\"if (close / LC) >= (1 + perOffLo/100) then trend = +1;\"",
+   "E|\"else if trend = -1 and (close / LC) >= (1 + perOffLo/100) then begin trend = +1; HC = close; if openOrCl = \\\"Open\\\" then buy at market else if openOrCl = \\\"Close\\\" then buy on close;\"",
+   "X|\"else if trend = +1 and (HC / close) >= (1 + perOffHi/100) then begin trend = -1; LC = close; if openOrCl = \\\"Open\\\" then sell at market else if openOrCl = \\\"Close\\\" then sell on close;\""
+  ],
+  "short": [
+   "F|\"Program initiates trades on a 2% up move or a 6% down move\"",
+   "F|\"Inputs: perOffLo(2.00), perOffHi(6.00), openOrCl (\\\"Open\\\")\"",
+   "F|\"if close < LC then LC = close; if close > HC then HC = close;\"",
+   "E|\"if (HC / close) >= (1 + perOffHi/100) then trend = -1;\"",
+   "E|\"else if trend = +1 and (HC / close) >= (1 + perOffHi/100) then begin trend = -1; LC = close; if openOrCl = \\\"Open\\\" then sell at market else if openOrCl = \\\"Close\\\" then sell on close;\"",
+   "X|\"else if trend = -1 and (close / LC) >= (1 + perOffLo/100) then begin trend = +1; HC = close; if openOrCl = \\\"Open\\\" then buy at market else if openOrCl = \\\"Close\\\" then buy on close;\""
+  ]
+ },
+ "fsdps_combination": {
+  "source": "Schutzman, Developing Profitable Trading Systems (TAG 1997 workbook), DJ.CombinationSystem, PDF p.15",
+  "long": [
+   "F|\"MACD determines the trend - if it is increasing, the trend is up - if it is decreasing, the trend is down\"",
+   "F|\"Inputs: fastMA(12), slowMA(26), length(5), sDev(1);\"",
+   "F|\"osc = MACD(close, fastMA, slowMA);\"",
+   "E|\"Buy a pullback below the lower BollingerBand if the trend is up\"",
+   "E|\"if osc > osc[1] and close < BollingerBand(close, length, -sDev) then buy at Market;\"",
+   "X|\"Exit on a signal in the opposite direction\""
+  ],
+  "short": [
+   "F|\"MACD determines the trend - if it is increasing, the trend is up - if it is decreasing, the trend is down\"",
+   "F|\"Inputs: fastMA(12), slowMA(26), length(5), sDev(1);\"",
+   "F|\"osc = MACD(close, fastMA, slowMA);\"",
+   "E|\"Sell a rally above the upper BollingerBand if the trend is down\"",
+   "E|\"if osc < osc[1] and close > BollingerBand(close, length, +sDev) then sell at Market;\"",
+   "X|\"Exit on a signal in the opposite direction\""
+  ]
+ },
+ "fsdps_counter_trend": {
+  "source": "Schutzman, Developing Profitable Trading Systems (TAG 1997 workbook), DJ.CounterTrendSys, PDF p.10",
+  "long": [
+   "F|\"Program fades moves that are overbought or oversold for >= 1/2 a time cycle period\"",
+   "F|\"Actual buy or sell signal occurs when osc moves back into neutral territory\"",
+   "F|\"Input: osc(SlowD(10)), OB(70), OS(30), cycPer(20);\"",
+   "F|\"if osc < OS then begin if osc > 10 then daysOS = daysOS + 1; end else begin daysOS = 0; end;\"",
+   "F|\"if (daysOS >= .5 * cycPer) then okToBuy = true;\"",
+   "E|\"if okToBuy = true then begin if osc > OS then begin buy at market; okToBuy = false;\"",
+   "X|\"if marketPosition = +1 then exitLong at lowest(low, cycPer) - 1 point stop;\""
+  ],
+  "short": [
+   "F|\"Program fades moves that are overbought or oversold for >= 1/2 a time cycle period\"",
+   "F|\"Actual buy or sell signal occurs when osc moves back into neutral territory\"",
+   "F|\"Input: osc(SlowD(10)), OB(70), OS(30), cycPer(20);\"",
+   "F|\"if osc > OB then begin if osc < 90 then daysOB = daysOB + 1; end else begin daysOB = 0; end;\"",
+   "F|\"if (daysOB >= .5 * cycPer) then okToSell = true;\"",
+   "E|\"if okToSell = true then begin if osc < OB then begin sell at market; okToSell = false;\"",
+   "X|\"if marketPosition = -1 then exitShort at highest(high, cycPer) + 1 point stop;\""
+  ]
+ }
+}

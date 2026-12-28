@@ -1,0 +1,15 @@
+{
+ "sadak_sysc": {
+  "source": "Amin Sadak, The Affluent Desktop Currency Trader, Module 5, System C, PDF p.62 (crossover and confirmation; long in full, short only as 'the opposite') and p.63 (breakout entry, stop)",
+  "long": [
+   "E|\"When the fast MA (10) crosses the slow MA (40), look for confirmation from the RSI and the MACD in the direction of the crossover. To confirm a long trade, the RSI must be above 50 and the MACD Histogram has to be sloping upwards whether it is above or below the line.\" (PDF p.62)",
+   "E|\"When you see a crossover, wait for the candle to finish and then enter on a breakout of that candle if the indicators have provided confirmation.\" (PDF p.63)",
+   "X|\"Initially, keep your stop loss 20 pips away. When you are 10 pips in profit, either bank it or move your stop to breakeven. After that, keep trailing your stop loss at regular price intervals as the trade progresses in your direction.\" (PDF p.63)"
+  ],
+  "short": [
+   "E|\"When the fast MA (10) crosses the slow MA (40), look for confirmation from the RSI and the MACD in the direction of the crossover.\" \"The opposite applies for short trades.\" [The book does not print the short confirmation in full] (PDF p.62)",
+   "E|\"When you see a crossover, wait for the candle to finish and then enter on a breakout of that candle if the indicators have provided confirmation.\" (PDF p.63)",
+   "X|\"Initially, keep your stop loss 20 pips away. When you are 10 pips in profit, either bank it or move your stop to breakeven. After that, keep trailing your stop loss at regular price intervals as the trade progresses in your direction.\" (PDF p.63)"
+  ]
+ }
+}

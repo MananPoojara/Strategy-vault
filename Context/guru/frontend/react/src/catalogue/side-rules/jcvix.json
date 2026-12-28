@@ -1,0 +1,19 @@
+{
+ "jcvix_sma10": {
+  "source": "Corona, Professional Options Trading College, Week 5 Notes.pdf, 'Rules (buys)' PDF p.12 (long) and 'Rules (sells)' PDF p.18 (short)",
+  "long": [
+   "E|\"VIX / VXN closes 10% above its 10-day SMA\"",
+   "E|\"Buy on the close (or reasonably close)\"",
+   "A|\"Keep some powder dry, scale in\"",
+   "X|\"Exit when VIX / VXN crosses back below its 10-day SMA\"",
+   "X|\"Time stops can be used as well\""
+  ],
+  "short": [
+   "E|\"VIX / VXN closes 10% below its 10-day SMA\"",
+   "E|\"Sell Index on the close (or reasonably close)\"",
+   "A|\"Keep some powder dry, scale in\"",
+   "X|\"Exit when VIX / VXN crosses back above 10-day SMA\"",
+   "X|\"Time stops can be used as well\""
+  ]
+ }
+}

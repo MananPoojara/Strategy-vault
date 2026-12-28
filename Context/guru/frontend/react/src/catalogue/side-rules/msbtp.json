@@ -1,0 +1,23 @@
+{
+ "msbtp_zt": {
+  "source": "Balance Trend Point (MetaStock 'Sistema ZT / BTP-Sistem'), formulas of MS70FORM.DTA and expert EXPT0001.DTA as transcribed in btp.txt (no page numbers)",
+  "long": [
+   "F|FM:=C-Ref(C,-2);",
+   "F|BTPL:=If(Ref(FM,-1)<FM,Ref(C,-1)+Ref(FM,-1),Ref(C,-1)+FM);",
+   "F|BTPC:=If(Ref(FM,-1)>FM,Ref(C,-1)+Ref(FM,-1),Ref(C,-1)+FM);",
+   "F|BTP:=If(C>PREV,BTPL,BTPC);",
+   "F|posicion:=If(btp=btpl,1,-1);",
+   "E|Our position at today's close is Comprado (long) if posicion=1",
+   "X|we would switch if tomorrow's close is below (long) / above (short) <BTP level>"
+  ],
+  "short": [
+   "F|FM:=C-Ref(C,-2);",
+   "F|BTPL:=If(Ref(FM,-1)<FM,Ref(C,-1)+Ref(FM,-1),Ref(C,-1)+FM);",
+   "F|BTPC:=If(Ref(FM,-1)>FM,Ref(C,-1)+Ref(FM,-1),Ref(C,-1)+FM);",
+   "F|BTP:=If(C>PREV,BTPL,BTPC);",
+   "F|posicion:=If(btp=btpl,1,-1);",
+   "E|Our position at today's close is Comprado (long) if posicion=1 else Vendido (short)",
+   "X|we would switch if tomorrow's close is below (long) / above (short) <BTP level>"
+  ]
+ }
+}

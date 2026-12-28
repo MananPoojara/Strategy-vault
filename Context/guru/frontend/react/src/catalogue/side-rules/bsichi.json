@@ -1,0 +1,63 @@
+{
+ "bsichi_kumo": {
+  "source": "Ichimoku Cloud Charts (Sadekar), Ch.2 and Ch.3 Kumo Breakout, PDF pp.17, 22, 33, 37, 63, 67 (long) and pp.17, 22, 33, 37, 63, 67 (short)",
+  "long": [
+   "F|\"Tenkan = (Highest high of 9 periods + Lowest low of 9 periods) ÷ 2\" (p.17)",
+   "F|\"Kijun = (Highest high of 26 periods + Lowest low of 26 periods) ÷ 2\" (p.22)",
+   "F|\"Senkou A = (Tenkan + Kijun) ÷ 2\" (p.33); \"Senkou A ... is projected 26 days in the future on the chart.\" (p.33)",
+   "F|\"Senkou B = (Highest high of prior 52 periods + Lowest low of prior 52 periods) ÷ 2\" (p.37); \"projecting it 26 periods into the future\" (p.37)",
+   "E|\"Long positions are initiated when price breaks and closes above the Kumo.\" (p.63)",
+   "X|\"Close out the position as price closes above / below the Kijun.\" (p.67)"
+  ],
+  "short": [
+   "F|\"Tenkan = (Highest high of 9 periods + Lowest low of 9 periods) ÷ 2\" (p.17)",
+   "F|\"Kijun = (Highest high of 26 periods + Lowest low of 26 periods) ÷ 2\" (p.22)",
+   "F|\"Senkou A = (Tenkan + Kijun) ÷ 2\" (p.33); \"Senkou A ... is projected 26 days in the future on the chart.\" (p.33)",
+   "F|\"Senkou B = (Highest high of prior 52 periods + Lowest low of prior 52 periods) ÷ 2\" (p.37); \"projecting it 26 periods into the future\" (p.37)",
+   "E|\"Short positions are initiated when prices break and close below the Kumo.\" (p.63)",
+   "X|\"Close out the position as price closes above / below the Kijun.\" (p.67)"
+  ]
+ },
+ "bsichi_chikou": {
+  "source": "Ichimoku Cloud Charts (Sadekar), Ch.2 and Ch.3 Chikou Breakout, PDF pp.17, 22, 33, 37, 77, 85 (long) and pp.17, 22, 33, 37, 77, 85 (short)",
+  "long": [
+   "F|\"Tenkan = (Highest high of 9 periods + Lowest low of 9 periods) ÷ 2\" (p.17)",
+   "F|\"Kijun = (Highest high of 26 periods + Lowest low of 26 periods) ÷ 2\" (p.22)",
+   "F|\"Senkou A = (Tenkan + Kijun) ÷ 2\" (p.33); \"Senkou A ... is projected 26 days in the future on the chart.\" (p.33)",
+   "F|\"Senkou B = (Highest high of prior 52 periods + Lowest low of prior 52 periods) ÷ 2\" (p.37); \"projecting it 26 periods into the future\" (p.37)",
+   "E|\"Initiate long position when Chikou crosses and closes above the price of 26 days ago.\" (p.77)",
+   "X|\"Close out the position as the price closes above / below the Kijun, respectively, depending on whether the trade is long or short.\" (p.85)"
+  ],
+  "short": [
+   "F|\"Tenkan = (Highest high of 9 periods + Lowest low of 9 periods) ÷ 2\" (p.17)",
+   "F|\"Kijun = (Highest high of 26 periods + Lowest low of 26 periods) ÷ 2\" (p.22)",
+   "F|\"Senkou A = (Tenkan + Kijun) ÷ 2\" (p.33); \"Senkou A ... is projected 26 days in the future on the chart.\" (p.33)",
+   "F|\"Senkou B = (Highest high of prior 52 periods + Lowest low of prior 52 periods) ÷ 2\" (p.37); \"projecting it 26 periods into the future\" (p.37)",
+   "E|\"Initiate short position when Chikou crosses and closes below the price of 26 days ago.\" (p.77)",
+   "X|\"Close out the position as the price closes above / below the Kijun, respectively, depending on whether the trade is long or short.\" (p.85)"
+  ]
+ },
+ "bsichi_twist": {
+  "source": "Ichimoku Cloud Charts (Sadekar), Ch.2 and Ch.3 Kumo Twist, PDF pp.17, 22, 33, 37, 86, 94 (long) and pp.17, 22, 33, 37, 86, 94 (short)",
+  "long": [
+   "F|\"Tenkan = (Highest high of 9 periods + Lowest low of 9 periods) ÷ 2\" (p.17)",
+   "F|\"Kijun = (Highest high of 26 periods + Lowest low of 26 periods) ÷ 2\" (p.22)",
+   "F|\"Senkou A = (Tenkan + Kijun) ÷ 2\" (p.33); \"Senkou A ... is projected 26 days in the future on the chart.\" (p.33)",
+   "F|\"Senkou B = (Highest high of prior 52 periods + Lowest low of prior 52 periods) ÷ 2\" (p.37); \"projecting it 26 periods into the future\" (p.37)",
+   "E|\"A long position is initiated when the future Kumo turns from bearish to bullish.\" (p.86)",
+   "E|\"This basically implies that to enter a long position Senkou A should cross Senkou B to the upside in the future.\" (p.86)",
+   "X|\"Close out position as price closes above / below the Kijun\" (p.94)",
+   "X|\"Close out position if the future Kumo twists back in the other direction.\" (p.94)"
+  ],
+  "short": [
+   "F|\"Tenkan = (Highest high of 9 periods + Lowest low of 9 periods) ÷ 2\" (p.17)",
+   "F|\"Kijun = (Highest high of 26 periods + Lowest low of 26 periods) ÷ 2\" (p.22)",
+   "F|\"Senkou A = (Tenkan + Kijun) ÷ 2\" (p.33); \"Senkou A ... is projected 26 days in the future on the chart.\" (p.33)",
+   "F|\"Senkou B = (Highest high of prior 52 periods + Lowest low of prior 52 periods) ÷ 2\" (p.37); \"projecting it 26 periods into the future\" (p.37)",
+   "E|\"Conversely, a short position is initiated when the future Kumo turns from bullish to bearish.\" (p.86)",
+   "E|\"On the other hand, in order to enter a short position, Senkou A should cross Senkou B to the downside in the future.\" (p.86)",
+   "X|\"Close out position as price closes above / below the Kijun\" (p.94)",
+   "X|\"Close out position if the future Kumo twists back in the other direction.\" (p.94)"
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "jt_bb_forex": {
+  "source": "Jaekle & Tomasini, Trading Systems, ch.5 (Bollinger Band system, Fig 5.4B), PDF p.129 (long and short)",
+  "long": [
+   "F|\"inputs: LengthUp(18), NumDevsUp(2), LengthDn(20), NumDevsDn(2); vars: UpperBand(0), LowerBand(0), Price(0); Price = (O+H+L+C)/4 ;\" \"UpperBand = BollingerBandFC( Price, LengthUp, NumDevsUp ) ; LowerBand = BollingerBandFC( Price, LengthDn, -NumDevsDn ) ;\"",
+   "E|\"if CurrentBar > 1 and Low crosses over LowerBand then Buy ( “BBandLE” ) next bar at LowerBand stop ;\"",
+   "X|\"Exit Logic: (for both long positions/short positions) 1) Place an initial stop loss x % below entry price (Opt value: x =1.9) 2) Place a profit target z % above entry price (Opt value: x =4.8)\""
+  ],
+  "short": [
+   "F|\"inputs: LengthUp(18), NumDevsUp(2), LengthDn(20), NumDevsDn(2); vars: UpperBand(0), LowerBand(0), Price(0); Price = (O+H+L+C)/4 ;\" \"UpperBand = BollingerBandFC( Price, LengthUp, NumDevsUp ) ; LowerBand = BollingerBandFC( Price, LengthDn, -NumDevsDn ) ;\"",
+   "E|\"if CurrentBar > 1 and High crosses under UpperBand then Sell Short ( “BBandSE” ) next bar at UpperBand stop ;\"",
+   "X|\"Exit Logic: (for both long positions/short positions) 1) Place an initial stop loss x % below entry price (Opt value: x =1.9) 2) Place a profit target z % above entry price (Opt value: x =4.8)\" The book prints the levels in long terms only and does not print them for the short side."
+  ]
+ },
+ "jt_example_20d_breakout": {
+  "source": "Jaekle & Tomasini, Trading Systems, ch.1.1 An easy example of a trading system, PDF p.24 (long and short)",
+  "long": [
+   "E|\"Buy 2 contracts at the highest high in the last 20 days;\"",
+   "X|\"If marketposition = 1 then sell at last close – avgtruerange(14) stop;\""
+  ],
+  "short": [
+   "E|\"Sell short 2 contracts at the lowest low in the last 20 days;\"",
+   "X|\"If marketposition = -1 then buy to cover at last close + avgtruerange(14) stop.\""
+  ]
+ }
+}

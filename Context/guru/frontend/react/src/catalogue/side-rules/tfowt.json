@@ -1,0 +1,17 @@
+{
+ "tfowt_stars": {
+  "source": "Schneider, Trading Futures: Only One Way to Win, STARS, PDF p.66 and p.67 (both sides), p.70 and p.71",
+  "long": [
+   "F|\"depending on the position that the ZF holds in the spread (5 Long ZF and 3 Short ZN is a long spread, for example)\"",
+   "E|\"Arbitrarily, let's start by paper trading 5 Long ZF and 3 Short ZN\"",
+   "E|\"You can enter the market, wait it out until you hit your win threshold, then re-enter in the opposite direction.\"",
+   "X|\"At the next peak, when our position is $2400 positive, we do the same thing in reverse: sell 10 Short ZF and buy 6 Long ZN, giving us a profit and a new net position of 5 Short ZF and 3 Long ZN.\""
+  ],
+  "short": [
+   "F|\"depending on the position that the ZF holds in the spread (5 Long ZF and 3 Short ZN is a long spread, for example)\"",
+   "E|\"As our paper position approaches the peak, we enter the market in the opposite direction by reversing the spread, with 5 Short ZF and 3 Long ZN.\"",
+   "E|\"You can enter the market, wait it out until you hit your win threshold, then re-enter in the opposite direction.\"",
+   "X|\"we take the win by exiting with twice as many contracts in the opposite direction to create the reverse spread again. In this example, we would buy 10 Long ZF and sell 6 Short ZN. This move generates our profit, and creates a new spread consisting of 5 Long ZF and 3 Short ZN.\""
+  ]
+ }
+}

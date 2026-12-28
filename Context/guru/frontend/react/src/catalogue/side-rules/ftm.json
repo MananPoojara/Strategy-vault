@@ -1,0 +1,77 @@
+{
+ "ftm_kf_sd": {
+  "source": "Futures Magazine, January 2002, Keith Fitschen, Logical exclusions, system-development article on curve fitting and drawdown, PDF p.54 (entry and exit) and p.55 (stop, pullback and volatility filter)",
+  "long": [
+   "F|\"The entry idea is simple: When volatility in a commodity starts to increase, perceptions are changing and a price breakout is likely. We'll use the standard deviation of the last 50 closes to measure volatility. When today's standard deviation figure is greater than it was some time ago, volatility is increasing and we should look to enter a position.\"",
+   "E|\"The direction we enter is determined by compar- ing today's close against the close some period ago. If today's close is higher, we'll enter long.\"",
+   "X|\"A logical exit rule is to exit the position when today's standard deviation is less than it was some period ago.\""
+  ],
+  "short": [
+   "F|\"The entry idea is simple: When volatility in a commodity starts to increase, perceptions are changing and a price breakout is likely. We'll use the standard deviation of the last 50 closes to measure volatility. When today's standard deviation figure is greater than it was some time ago, volatility is increasing and we should look to enter a position.\"",
+   "E|\"The direction we enter is determined by compar- ing today's close against the close some period ago. If today's close is lower, we'll go short.\"",
+   "X|\"A logical exit rule is to exit the position when today's standard deviation is less than it was some period ago.\""
+  ]
+ },
+ "ftm_kf_sd_full": {
+  "source": "Futures Magazine, January 2002, Keith Fitschen, Logical exclusions, system-development article on curve fitting and drawdown, PDF p.54 (entry and exit) and p.55 (stop, pullback and volatility filter)",
+  "long": [
+   "F|\"The entry idea is simple: When volatility in a commodity starts to increase, perceptions are changing and a price breakout is likely. We'll use the standard deviation of the last 50 closes to measure volatility. When today's standard deviation figure is greater than it was some time ago, volatility is increasing and we should look to enter a position.\"",
+   "F|\"A volatility filter. When today's standard deviation is greater than the average of the most recent three standard deviation numbers, a trade can be entered, provided all other rules are met.\"",
+   "E|\"If today's close is higher, we'll enter long.\"",
+   "E|\"A pullback pattern to try and enter at a better price. When all conditions are met for a long trade, and price closes below yester- day's close, enter at the next open.\"",
+   "X|\"A stop of 1.5 standard deviations of price from the entry. This is not an intraday stop. The exit in the event of an adverse close will be made on the next open.\"",
+   "X|\"A logical exit rule is to exit the position when today's standard deviation is less than it was some period ago.\""
+  ],
+  "short": [
+   "F|\"The entry idea is simple: When volatility in a commodity starts to increase, perceptions are changing and a price breakout is likely. We'll use the standard deviation of the last 50 closes to measure volatility. When today's standard deviation figure is greater than it was some time ago, volatility is increasing and we should look to enter a position.\"",
+   "F|\"A volatility filter. When today's standard deviation is greater than the average of the most recent three standard deviation numbers, a trade can be entered, provided all other rules are met.\"",
+   "E|\"If today's close is lower, we'll go short.\"",
+   "E|\"When all conditions for a short trade are met and price closes above yesterday's close, enter at the next open.\"",
+   "X|\"A stop of 1.5 standard deviations of price from the entry. This is not an intraday stop. The exit in the event of an adverse close will be made on the next open.\"",
+   "X|\"A logical exit rule is to exit the position when today's standard deviation is less than it was some period ago.\""
+  ]
+ },
+ "ftm_rg_intermarket": {
+  "source": "Futures Magazine, May 2002, Murray A. Ruggiero Jr., What makes a system a winner, PDF p.61 (printed p.59)",
+  "long": [
+   "F|\"Silver is negatively cor- related to the 10-year T-note.\"",
+   "F|\"Here are the TradeStation-compat- ible rules for a simple model to trade the 10-year T-note:\"",
+   "E|\"If Ten Year<Average (Ten Year, 4) and Silver <Average (Silver, 28) then buy at open\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Silver is negatively cor- related to the 10-year T-note.\"",
+   "F|\"Here are the TradeStation-compat- ible rules for a simple model to trade the 10-year T-note:\"",
+   "E|\"If Ten Year>Average (Ten Year, 4) and Silver >Average (Silver, 28) then sell at open\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "ftm_rg_oops": {
+  "source": "Futures Magazine, May 2002, Murray A. Ruggiero Jr., What makes a system a winner, PDF p.60 (OOPS description and code; printed p.58) and p.61 (two-bar hold and 10-day average rule)",
+  "long": [
+   "F|\"If the market gaps lower, we buy at yesterday's low plus one tick.\" \"The gap does not have to be large, but it must be more than a couple of ticks.\"",
+   "F|\"If nextopen20<Low - 0.02 * Average(TrueRange,3) then DnGap=TRUE;\"",
+   "E|\"If DnGap=TRUE and Close < Average(Close,10) then buy at Close + 2 points stop;\"",
+   "X|\"We will exit by closing out the trade after two days.\" \"If BarsSinceEntry > 2 then exitlong at open;\""
+  ],
+  "short": [
+   "F|\"The market gaps higher and fails to follow through.\" (pattern: \"We then sell the market on a stop at yesterday's high minus one tick.\")",
+   "F|\"If nextopen20 >High + 0.02 * Average(TrueRange,3) then UpGap=TRUE;\"",
+   "E|\"If UpGap=TRUE and Close > Average(Close,10) then sell at Close - 2 points stop;\"",
+   "X|\"We will exit by closing out the trade after two days.\" \"If BarsSinceEntry > 2 then exitshort at open;\""
+  ]
+ },
+ "ftm_rg_reportday": {
+  "source": "Futures Magazine, June 2002, Murray A. Ruggiero Jr., Reporting our way to profits, PDF p.52 (concept) and p.53 (code; printed p.53)",
+  "long": [
+   "F|\"it assumes that unemployment is being release the following day\"",
+   "E|\"If Volume>Average(Volume,20) and Close<Close[5] then buy at the next open\"",
+   "X|\"If DaysSinceEntry>3 then Exitlong at yesterdays low - 0.03125 stop;\""
+  ],
+  "short": [
+   "F|\"it assumes that unemployment is being release the following day\"",
+   "E|\"If Volume>Average(Volume,20) and Close>Close[5] then sell at then next open\"",
+   "X|\"If DaysSinceEntry>3 then Exitshort at yesterdays high + 0.03125 stop;\""
+  ]
+ }
+}

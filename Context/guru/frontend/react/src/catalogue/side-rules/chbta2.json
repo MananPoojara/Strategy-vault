@@ -1,0 +1,282 @@
+{
+ "ch_bta2_65sma_ravi": {
+  "source": "Beyond Technical Analysis (Chande), ch. 4 (65sma-3cc system), PDF p.85, 88, 102, 104, 105, 107 (long) and p.85, 88, 102, 104, 105, 107 (short)",
+  "long": [
+   "F|The RAVI is the absolute percentage difference between the 7-day and 65-day simple moving averages of the daily close.",
+   "E|Hence, the 65sma-3cc system will require three consecutive closes (3cc) above or below the 65-day SMA (65sma) to determine that the trend has changed. For example, the trend will be said to have turned up after three consecutive closes above the 65-day SMA.",
+   "E|The filtered model could generate a buy signal only if RAVI was greater than one and there were three consecutive closes above the 65sma.",
+   "E|You should enter the trade on the next day's open, to guarantee that you can execute the signal and get a fill.",
+   "X|You will notice that there are no specific exit signals at this point, which means that the short entry signal is also the long exit signal, and vice versa.",
+   "X|Note that this system still is in the market at all times: either long or short.",
+   "X|We used a \"one-way\" model, which does not allow back-to-back long or short trades."
+  ],
+  "short": [
+   "F|The RAVI is the absolute percentage difference between the 7-day and 65-day simple moving averages of the daily close.",
+   "E|Hence, the 65sma-3cc system will require three consecutive closes (3cc) above or below the 65-day SMA (65sma) to determine that the trend has changed. Similarly, the trend will have turned down after three consecutive closes below the 65sma.",
+   "E|The last sell signal occurred when the RAVI climbed above 1 and there were three consecutive closes below the 65sma.",
+   "E|You should enter the trade on the next day's open, to guarantee that you can execute the signal and get a fill.",
+   "X|You will notice that there are no specific exit signals at this point, which means that the short entry signal is also the long exit signal, and vice versa.",
+   "X|Note that this system still is in the market at all times: either long or short.",
+   "X|We used a \"one-way\" model, which does not allow back-to-back long or short trades."
+  ]
+ },
+ "ch_bta2_65sma_ravi_x14": {
+  "source": "Beyond Technical Analysis (Chande), ch. 4 (65sma-3cc, RAVI filter and 14-day exit), PDF p.85, 104, 106, 107, 108 (long) and p.85, 104, 106, 107, 108 (short)",
+  "long": [
+   "F|Table 4.4 shows the results of calculations for adding a 0.5 percent RAVI filter to the 65sma-3cc model with a $1,000 initial stop",
+   "E|Hence, the 65sma-3cc system will require three consecutive closes (3cc) above or below the 65-day SMA (65sma) to determine that the trend has changed. For example, the trend will be said to have turned up after three consecutive closes above the 65-day SMA.",
+   "E|An example of the effect of adding a 14-day exit to our 65sma-3cc model run with a 0.5 percent RAVI filter and a $1,000 initial money-management stop is shown in Table 4.6.",
+   "X|The trailing exit closes out a trade if prices exceed the previous 14-day range. For example, if long, we would exit a trade tomorrow on the open if today's close is lower than the lowest low of the last 14 days.",
+   "X|We used a \"one-way\" model, which does not allow back-to-back long or short trades."
+  ],
+  "short": [
+   "F|Table 4.4 shows the results of calculations for adding a 0.5 percent RAVI filter to the 65sma-3cc model with a $1,000 initial stop",
+   "E|Hence, the 65sma-3cc system will require three consecutive closes (3cc) above or below the 65-day SMA (65sma) to determine that the trend has changed. Similarly, the trend will have turned down after three consecutive closes below the 65sma.",
+   "E|An example of the effect of adding a 14-day exit to our 65sma-3cc model run with a 0.5 percent RAVI filter and a $1,000 initial money-management stop is shown in Table 4.6.",
+   "X|\"The trailing exit closes out a trade if prices exceed the previous 14-day range.\" The book prints the example only for a long trade, not the short exit in full.",
+   "X|We used a \"one-way\" model, which does not allow back-to-back long or short trades."
+  ]
+ },
+ "ch_bta2_adx30": {
+  "source": "Beyond Technical Analysis (Chande), ch. 5 (Two ADX Variations), PDF p.175 (long) and p.175 (short)",
+  "long": [
+   "F|The first system tested entered long or short when the 14-day ADX value crossed over 30. A crossover occurs when yesterday's value is less than 30 and today's value is more than 30 for the ADX.",
+   "E|If the 3-day SMA of the close is greater than the 20-day exponential moving average, then the system buys on the next days open.",
+   "X|The initial stop is at $1,500",
+   "X|The exit signal was a trailing stop at the highest high or lowest low of the past 20 days."
+  ],
+  "short": [
+   "F|The first system tested entered long or short when the 14-day ADX value crossed over 30. A crossover occurs when yesterday's value is less than 30 and today's value is more than 30 for the ADX.",
+   "E|Conversely, if the 3-day SMA of the close is less than 20-day exponential moving average, then the system sells on the next day's open.",
+   "X|The initial stop is at $1,500",
+   "X|The exit signal was a trailing stop at the highest high or lowest low of the past 20 days."
+  ]
+ },
+ "ch_bta2_adx_rising": {
+  "source": "Beyond Technical Analysis (Chande), ch. 5 (Two ADX Variations), PDF p.175 (long) and p.175 (short)",
+  "long": [
+   "F|The second variation does not rely on the absolute value of the ADX; it requires only that the ADX be rising. The ADX was assumed to be rising if it was higher than its value 28 days ago. Otherwise, the rules of the two variations are identical.",
+   "E|If the 3-day SMA of the close is greater than the 20-day exponential moving average, then the system buys on the next days open.",
+   "X|The initial stop is at $1,500",
+   "X|The exit signal was a trailing stop at the highest high or lowest low of the past 20 days."
+  ],
+  "short": [
+   "F|The second variation does not rely on the absolute value of the ADX; it requires only that the ADX be rising. The ADX was assumed to be rising if it was higher than its value 28 days ago. Otherwise, the rules of the two variations are identical.",
+   "E|Conversely, if the 3-day SMA of the close is less than 20-day exponential moving average, then the system sells on the next day's open.",
+   "X|The initial stop is at $1,500",
+   "X|The exit signal was a trailing stop at the highest high or lowest low of the past 20 days."
+  ]
+ },
+ "ch_bta2_adx_burst": {
+  "source": "Beyond Technical Analysis (Chande), ch. 4 (ADX Burst Trend-Seeking System), PDF p.119, 120, 121, 123 (long) and p.119, 120, 121, 123 (short)",
+  "long": [
+   "F|The indicator under the daily bars is the 18-day average directional index.",
+   "F|As the trend accelerates, the daily ADX changes are more than 1",
+   "E|Notice that the ADX burst is itself triggering the trade, and that the ADX is not acting as a filter. Our goal is to take the trade in the direction of the short-term trend. If the 3-day SMA is greater than the 12-day SMA, then the trend is up, and vice versa.",
+   "X|Table 4.12 shows the results using a simple 20-day exit strategy",
+   "X|Table 4.12 ADX burst system performance with $5,000 initial stop"
+  ],
+  "short": [
+   "F|The indicator under the daily bars is the 18-day average directional index.",
+   "F|As the trend accelerates, the daily ADX changes are more than 1",
+   "E|Notice that the ADX burst is itself triggering the trade, and that the ADX is not acting as a filter. \"If the 3-day SMA is greater than the 12-day SMA, then the trend is up, and vice versa.\" The book does not print the short rule in full.",
+   "X|Table 4.12 shows the results using a simple 20-day exit strategy",
+   "X|Table 4.12 ADX burst system performance with $5,000 initial stop"
+  ]
+ },
+ "ch_bta2_cbo_trail5": {
+  "source": "Beyond Technical Analysis (Chande), ch. 5 (Channel Breakout on Close with Trailing Stops), PDF p.159 (long) and p.159 (short)",
+  "long": [
+   "E|If today's close is higher than the highest high of the last 20 days, then buy on the close.",
+   "X|Exit the long trade at the lowest low of the last 5 days on a stop.",
+   "X|The tests used an initial stop of $1,500"
+  ],
+  "short": [
+   "E|If today's close is lower than the lowest low of the last 20 days, then sell on the close.",
+   "X|Exit the short trade at the highest high of the last 5 days on a stop.",
+   "X|The tests used an initial stop of $1,500"
+  ]
+ },
+ "ch_bta2_cbo_volexit": {
+  "source": "Beyond Technical Analysis (Chande), ch. 5 (Channel Breakout on Close with Volatility Exit), PDF p.162 (long) and p.162 (short)",
+  "long": [
+   "F|You can use a 10-day simple moving average of the daily trading range as your measure of volatility. The daily trading range is the difference between the day's high and low.",
+   "E|If today's close is higher than the highest high of the last 20 days, then buy on the close.",
+   "X|Exit the long trade at the highest 20-day high minus three times the 10-day SMA of the daily trading range on a stop."
+  ],
+  "short": [
+   "F|You can use a 10-day simple moving average of the daily trading range as your measure of volatility. The daily trading range is the difference between the day's high and low.",
+   "E|If today's close is lower than the lowest low of the last 20 days, then sell on the close.",
+   "X|Exit the short trade at the lowest 20-day low plus three times the 10-day SMA of the daily trading range on a stop."
+  ]
+ },
+ "ch_bta2_cbo_20tick": {
+  "source": "Beyond Technical Analysis (Chande), ch. 5 (Channel Breakout with 20-Tick Barrier), PDF p.162, 165, 166 (long) and p.162, 165, 166 (short)",
+  "long": [
+   "E|If today's close is higher than the highest high of the last 20 days, then buy on the close.",
+   "E|So far our channel breakout on the close stipulated that the close be one tick above the high or low of the previous 20 days. The one tick is simply a barrier level beyond the 20-day trading range. Figure 5.6 uses a 20-tick barrier, instead of the 1-tick barrier.",
+   "X|Table 5.4 shows a summary of test results of the system using the volatility exit discussed in the previous section",
+   "X|Exit the long trade at the highest 20-day high minus three times the 10-day SMA of the daily trading range on a stop.",
+   "X|The initial stop was set at $1,500"
+  ],
+  "short": [
+   "E|If today's close is lower than the lowest low of the last 20 days, then sell on the close.",
+   "E|So far our channel breakout on the close stipulated that the close be one tick above the high or low of the previous 20 days. The one tick is simply a barrier level beyond the 20-day trading range. Figure 5.6 uses a 20-tick barrier, instead of the 1-tick barrier.",
+   "X|Table 5.4 shows a summary of test results of the system using the volatility exit discussed in the previous section",
+   "X|Exit the short trade at the lowest 20-day low plus three times the 10-day SMA of the daily trading range on a stop.",
+   "X|The initial stop was set at $1,500"
+  ]
+ },
+ "ch_bta2_cbo_inside": {
+  "source": "Beyond Technical Analysis (Chande), ch. 5 (Channel Breakout System with Inside Volatility Barrier), PDF p.159, 162, 169 (long) and p.159, 162, 169 (short)",
+  "long": [
+   "F|Volatility is defined here as the 10-day SMA of the daily trading range.",
+   "E|Thus, the upper inside barrier is the highest 20-day high minus the volatility.",
+   "E|We will go long on the close if it is above the upper inside barrier, and sell on the close if the market closes below the lower inside barrier.",
+   "X|Exit the long trade at the highest 20-day high minus three times the 10-day SMA of the daily trading range on a stop.",
+   "X|The tests used an initial stop of $1,500"
+  ],
+  "short": [
+   "F|Volatility is defined here as the 10-day SMA of the daily trading range.",
+   "E|Similarly, the lower inside barrier is the lowest 20-day low plus the volatility.",
+   "E|We will go long on the close if it is above the upper inside barrier, and sell on the close if the market closes below the lower inside barrier.",
+   "X|Exit the short trade at the lowest 20-day low plus three times the 10-day SMA of the daily trading range on a stop.",
+   "X|The tests used an initial stop of $1,500"
+  ]
+ },
+ "ch_bta2_cbo_ref": {
+  "source": "Beyond Technical Analysis (Chande), ch. 5 (Statistical Significance of Channel Breakout Variations), PDF p.159, 172 (long) and p.159, 172 (short)",
+  "long": [
+   "E|If today's close is higher than the highest high of the last 20 days, then buy on the close.",
+   "X|Here we use a 20-day channel breakout system without any exits as the reference system. If you do not use any specific exits, you have a system in which long entries are short exits and vice versa.",
+   "X|As usual, there is a $1,500 initial stop"
+  ],
+  "short": [
+   "E|If today's close is lower than the lowest low of the last 20 days, then sell on the close.",
+   "X|Here we use a 20-day channel breakout system without any exits as the reference system. If you do not use any specific exits, you have a system in which long entries are short exits and vice versa.",
+   "X|As usual, there is a $1,500 initial stop"
+  ]
+ },
+ "ch_bta2_goldbond_ma": {
+  "source": "Beyond Technical Analysis (Chande), ch. 4 (Gold-Bond Intermarket System), PDF p.135, 136 (long) and p.135, 136 (short)",
+  "long": [
+   "F|We will use a dual moving-average crossover system, using arbitrary 10-day and 50-day simple moving averages to build the system.",
+   "E|Conversely, if the 10-day SMA gold crosses under the 50-day SMA, then buy the T-bond futures tomorrow on the open.",
+   "X|with an initial $5,000 money management stop",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|We will use a dual moving-average crossover system, using arbitrary 10-day and 50-day simple moving averages to build the system.",
+   "E|If the 10-day SMA of gold crosses above the 50-day SMA, then sell the T-bond futures tomorrow on the open.",
+   "X|with an initial $5,000 money management stop",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "ch_bta2_goldbond_adx": {
+  "source": "Beyond Technical Analysis (Chande), ch. 4 (Gold-Bond Intermarket System), PDF p.135, 136 (long) and p.135, 136 (short)",
+  "long": [
+   "F|simply require that the 14-day ADX be rising, and determine the direction of the short-term trend by comparing the 3-day SMA to the 20-day SMA.",
+   "E|If the 14-day ADX is greater than its value 14 days ago, and if the 3-day SMA is below the 20-day SMA of the daily gold closes, then buy the bond futures on tomorrows open.",
+   "X|with an initial $5,000 money management stop",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|simply require that the 14-day ADX be rising, and determine the direction of the short-term trend by comparing the 3-day SMA to the 20-day SMA.",
+   "E|Similarly, if the 14-day ADX is above its value 14 days ago, and the 3-day SMA is above the 20-day SMA of daily gold closes, then sell the bond futures on tomorrow's open.",
+   "X|with an initial $5,000 money management stop",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "ch_bta2_intermarket_trio": {
+  "source": "Beyond Technical Analysis (Chande), ch. 4 (Gold-Bond Intermarket System, three markets), PDF p.135, 138 (long) and p.135, 138 (short)",
+  "long": [
+   "F|We extended the basic gold-bond system to three markets by specifying that both gold and soybeans must be trending up or trending down at the same time to generate the opposite signal for bonds.",
+   "E|For example, if the 10-day SMA of the daily close was below the 50-day SMA for both gold and soybeans, then that would trigger a buy signal for bonds.",
+   "X|As usual, we used a $5,000 initial stop",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|We extended the basic gold-bond system to three markets by specifying that both gold and soybeans must be trending up or trending down at the same time to generate the opposite signal for bonds.",
+   "E|\"We extended the basic gold-bond system to three markets by specifying that both gold and soybeans must be trending up or trending down at the same time to generate the opposite signal for bonds.\" The book does not print the short rule in full.",
+   "X|As usual, we used a $5,000 initial stop",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "ch_bta2_ma1011_anti": {
+  "source": "Beyond Technical Analysis (Chande), ch. 4 (A Pattern for Bottom-Fishing, S&P-500 anti-trend), PDF p.142 (long) and p.142 (short)",
+  "long": [
+   "E|Buy if the 10-day SMA crosses below the 11-day SMA on the close.",
+   "X|We use a relatively loose $2,000 initial stop, which will absorb random price fluctuations",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "E|Sell if the 10-day SMA crosses above the 11-day SMA on the close.",
+   "X|We use a relatively loose $2,000 initial stop, which will absorb random price fluctuations",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "ch_bta2_ma_stack": {
+  "source": "Beyond Technical Analysis (Chande), ch. 2 (Rule 2: A Small Number of Rules), PDF p.29 (long) and p.29 (short)",
+  "long": [
+   "F|if the 3-, 4-, 5-, 6-, and 7-day moving averages should all be above the 65-day average for the long entry, ten rules would apply.",
+   "E|For example, buy on the close if both the 3-day and the 4-day moving averages are above the 65-day average.",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|if the 3-, 4-, 5-, 6-, and 7-day moving averages should all be above the 65-day average for the long entry, ten rules would apply.",
+   "E|\"Since there are two \"short\" averages, this gives us four rules, two each for long and short trades.\" The book does not print the short rule in full.",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "ch_bta2_pullback": {
+  "source": "Beyond Technical Analysis (Chande), ch. 5 (The Pullback System), PDF p.179 (long) and p.179 (short)",
+  "long": [
+   "F|We will define a pullback as a new 5-day low in an uptrend or a new 5-day high in a downtrend.",
+   "F|Thus, the trend is defined as up when the market makes a new 5-day low but the low remains above the 50-day SMA",
+   "E|The entry was on the open after a new 5-day low above the 50-day SMA and vice versa.",
+   "X|The exit was on the trailing 20-day high or low.",
+   "X|We again used a $1,500 initial stop"
+  ],
+  "short": [
+   "F|We will define a pullback as a new 5-day low in an uptrend or a new 5-day high in a downtrend.",
+   "F|The matching condition for the downtrend is that the new 5-day high remains below the 50-day SMA.",
+   "E|The entry was on the open after a new 5-day low above the 50-day SMA and vice versa.",
+   "X|The exit was on the trailing 20-day high or low.",
+   "X|We again used a $1,500 initial stop"
+  ]
+ },
+ "ch_bta2_tat": {
+  "source": "Beyond Technical Analysis (Chande), ch. 4 (A Trend-Anti-trend Trading System), PDF p.125, 129, 130 (long) and p.125, 129, 130 (short)",
+  "long": [
+   "F|For this system, we will use the 18-day ADX to measure market trendiness, and an 18-day SMA of the ADX as the reference. If the ADX is above its own 18-day SMA, then the market is trending, and we will buy new highs, and sell new lows. Conversely, if the ADX is below its 18-day SMA, we will sell new highs, and buy new lows.",
+   "E|If low < lowest (L,25)[1] and ADX(18) < average (ADX(18),18) then buy tomorrow on the open.",
+   "E|Similarly, a new 25-day high with rising momentum is your signal to switch to a long position if you were short to begin with.",
+   "X|Again, for simplicity, we will test this system without specific exits, so that the entries also serve as the exit for the opposite position.",
+   "X|Since we will be going against the short-term trend, we must use an initial risk control stop",
+   "X|The initial stop had to be rather wide, at $5,000, to allow a cushion for the anti-trend component to work."
+  ],
+  "short": [
+   "F|For this system, we will use the 18-day ADX to measure market trendiness, and an 18-day SMA of the ADX as the reference. If the ADX is above its own 18-day SMA, then the market is trending, and we will buy new highs, and sell new lows. Conversely, if the ADX is below its 18-day SMA, we will sell new highs, and buy new lows.",
+   "E|If high > highest (H,25)[1] and ADX(18) < average (ADX(18),18) then sell tomorrow on the open.",
+   "E|In this situation, you want the system to switch to a short trend-following position only if it is long to begin with.",
+   "X|Again, for simplicity, we will test this system without specific exits, so that the entries also serve as the exit for the opposite position.",
+   "X|Since we will be going against the short-term trend, we must use an initial risk control stop",
+   "X|The initial stop had to be rather wide, at $5,000, to allow a cushion for the anti-trend component to work."
+  ]
+ },
+ "ch_bta2_vol2x": {
+  "source": "Beyond Technical Analysis (Chande), ch. 8 (Testing a Volatility System on Synthetic Data), PDF p.244 (long) and p.244 (short)",
+  "long": [
+   "F|Here we take a simpler approach and use just the difference between today's high and low as the measure of price range.",
+   "E|The buy stop for tomorrow is today's high plus two times today's high-low range.",
+   "X|we will test an arbitrary trend following exit: exiting on the close of the twentieth day in the trade.",
+   "X|using a $3,000 initial stop"
+  ],
+  "short": [
+   "F|Here we take a simpler approach and use just the difference between today's high and low as the measure of price range.",
+   "E|Similarly, the sell stop is today's low minus two times today's high-low range.",
+   "X|we will test an arbitrary trend following exit: exiting on the close of the twentieth day in the trade.",
+   "X|using a $3,000 initial stop"
+  ]
+ }
+}

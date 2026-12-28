@@ -1,0 +1,17 @@
+{
+ "csgts_obv_monthly": {
+  "source": "The Streetsmart Guide to Timing the Stock Market, Chapter 11 On Balance Volume, PDF p.107 and p.108 (long and short)",
+  "long": [
+   "F|\"To create the On Balance Volume indicator (OBV), each day's total trading volume is added to the cumulative sum when the closing price is higher than the close of the previous day. When the closing price is lower, the day's volume is subtracted.\"",
+   "F|\"plotting the OBV line (OBV 1) together with a ten-bar moving average of OBV (OBV 10)\"",
+   "E|\"OBV gives a buy signal when OBV 1 crosses the rising OBV 10.\"",
+   "X|\"A downside crossover constitutes a sell signal when OBV 10 is pointing down.\""
+  ],
+  "short": [
+   "F|\"To create the On Balance Volume indicator (OBV), each day's total trading volume is added to the cumulative sum when the closing price is higher than the close of the previous day. When the closing price is lower, the day's volume is subtracted.\"",
+   "F|\"plotting the OBV line (OBV 1) together with a ten-bar moving average of OBV (OBV 10)\"",
+   "E|\"A downside crossover constitutes a sell signal when OBV 10 is pointing down.\"",
+   "X|\"OBV gives a buy signal when OBV 1 crosses the rising OBV 10.\""
+  ]
+ }
+}

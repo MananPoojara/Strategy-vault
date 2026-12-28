@@ -1,0 +1,56 @@
+{
+ "lebtcb_acb": {
+  "source": "Traders Club Bulletin #4 (Feb 8 1999), Adaptive Channel Breakout Using ADX, TRADERSCLUBBULLETIN.PDF PDF p.32 (long and short)",
+  "long": [
+   "F|\"X represents the number of days of the channel breakout. X = 150/ADX(14 bars)\"",
+   "E|\"BUY HIGHEST(HIGH, X) + 1 POINT STOP;\"",
+   "X|\"This is the most basic version of the system and it is employed as a reversal system without stops.\""
+  ],
+  "short": [
+   "F|\"X represents the number of days of the channel breakout. X = 150/ADX(14 bars)\"",
+   "E|\"SELL LOWEST(LOW,X) - 1 POINT STOP;\"",
+   "X|\"This is the most basic version of the system and it is employed as a reversal system without stops.\""
+  ]
+ },
+ "lebtcb_acb_int": {
+  "source": "Traders Club Bulletin #4 (Feb 8 1999), Adaptive Channel Breakout Using ADX, TRADERSCLUBBULLETIN.PDF PDF p.32 (setup, reversal sentence) and p.33 (orders)",
+  "long": [
+   "F|\"We need to use a more complex version of the system when X is less than 1 or greater than 40. Here is an example: INPUTS: LEVEL(100), LENGTH(14); VALUE1 = INT(LEVEL / ADX(LENGTH)); IF VALUE1 > 30 THEN VALUE1 = 30; IF VALUE1 < 1 THEN VALUE1 = 1;\"",
+   "E|\"BUY AT HIGHEST(HIGH, VALUE1) + 1 POINT STOP;\"",
+   "X|\"This is the most basic version of the system and it is employed as a reversal system without stops.\""
+  ],
+  "short": [
+   "F|\"We need to use a more complex version of the system when X is less than 1 or greater than 40. Here is an example: INPUTS: LEVEL(100), LENGTH(14); VALUE1 = INT(LEVEL / ADX(LENGTH)); IF VALUE1 > 30 THEN VALUE1 = 30; IF VALUE1 < 1 THEN VALUE1 = 1;\"",
+   "E|\"SELL AT LOWEST(LOW, VALUE1) - 1 POINT STOP;\"",
+   "X|\"This is the most basic version of the system and it is employed as a reversal system without stops.\""
+  ]
+ },
+ "lebtcb_tba": {
+  "source": "Traders Club Forum (TRADERCLUBFORUM.PDF), thread T Bond Attack! 1.0 trading system (R. Ronco, Feb 28 1999), PDF p.738 (long and short)",
+  "long": [
+   "F|\"Input: Price(Close), Length(80), Pct(2); Vars: mp(0); value1 = average(Price, Length); value2 = average(Truerange, Length); mp = Marketposition;\"",
+   "E|\"If Price cross above (value1 + Pct * value2) Then Buy (\\\"Trend LE\\\") at Market;\"",
+   "X|\"If mp = 1 and Price cross below value1 Then ExitLong(\\\"Trend LX\\\") at Market;\"",
+   "X|\"There are no stop loss\""
+  ],
+  "short": [
+   "F|\"Input: Price(Close), Length(80), Pct(2); Vars: mp(0); value1 = average(Price, Length); value2 = average(Truerange, Length); mp = Marketposition;\"",
+   "E|\"If Price cross below (value1 - Pct * value2) Then Sell (\\\"Trend SE\\\") at Market;\"",
+   "X|\"If mp = -1 and Price cross above value1 Then ExitShort(\\\"Trend SX\\\") at Market;\"",
+   "X|\"There are no stop loss\""
+  ]
+ },
+ "lebtcb_pgo": {
+  "source": "Traders Club Forum (TRADERCLUBFORUM.PDF), thread Here's 1 system & 1 set of params, trades 20 mkts: M. Johnson Nov 4 1999 PDF p.355 (rules), J. Payne/Burgy Jan 2001 PDF p.372 (formula)",
+  "long": [
+   "F|\"PGO = (C- Average(C,89))/Xaverage(TrueRange,89)\"",
+   "E|\"if indicator > +3.0 then go long\"",
+   "X|\"if indicator crosses 0.0 then exit and go flat\""
+  ],
+  "short": [
+   "F|\"PGO = (C- Average(C,89))/Xaverage(TrueRange,89)\"",
+   "E|\"if indicator < -3.0 then go short\"",
+   "X|\"if indicator crosses 0.0 then exit and go flat\""
+  ]
+ }
+}

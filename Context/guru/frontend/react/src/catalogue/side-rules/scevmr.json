@@ -1,0 +1,26 @@
+{
+ "scevmr_mom": {
+  "source": "Stocks & Commodities V.17:8 (Evens, \"Momentum And Relative Strength Index\"), momentum plan PDF p.2 and p.3 Figure 3 (long) and p.2 and p.3 Figure 3 (short)",
+  "long": [
+   "E|\"The interpretation of the momentum indicator we will use is to go long when its value rises above the zero line\"",
+   "X|Figure 3 (MetaStock): \"Close long Fml( \"Momentum (diff method) (14)\" )<0\""
+  ],
+  "short": [
+   "E|\"and to go short when dropping below the zero line.\"",
+   "X|Figure 3 (MetaStock): \"Close short Fml( \"Momentum (diff method) (14)\" )>0\""
+  ]
+ },
+ "scevmr_both": {
+  "source": "Stocks & Commodities V.17:8 (Evens, \"Momentum And Relative Strength Index\"), combined plan PDF p.3 and Figure 5 on p.5 (long) and p.3 and p.5 (short)",
+  "long": [
+   "E|\"Long: RSI rises above 50 but less than 70, and Momentum rises above zero\"",
+   "X|\"This combined method requires agreement between both indicators to enter a new position. An exit signal, however, requires only one indicator to be at an exit level.\"",
+   "X|\"Close long: RSI falls below 50 or RSI rises to 70 or above or Momentum drops below zero\" [the printed text is split by two figures]"
+  ],
+  "short": [
+   "E|\"Short: RSI falls below 50 but greater than 30, and Momentum falls below zero\"",
+   "X|\"This combined method requires agreement between both indicators to enter a new position. An exit signal, however, requires only one indicator to be at an exit level.\"",
+   "X|\"Close short: RSI rises above 50 or RSI falls to 30 or less or Momentum rises above zero\""
+  ]
+ }
+}

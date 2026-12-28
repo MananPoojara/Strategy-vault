@@ -1,0 +1,21 @@
+{
+ "ravcs_emv13_weekly4": {
+  "source": "Arms, Volume Cycles in the Stock Market, ch.15 Calculating Ease of Movement and ch.17 Ease of Movement on a Weekly Basis, PDF p.70, 75-76 and 87-88 (long and short)",
+  "long": [
+   "F|\"Since the width is depicting volume and the height is depicting price range, our formula is Volume/Range = Box ratio\"",
+   "F|\"The midpoint is merely the sum of the high and the low divided by 2\"",
+   "F|\"We accomplish this by taking the midpoint move and dividing it by the box ratio. MPM/BR = EMV\"",
+   "E|\"a satisfactory solution is arrived at by waiting until the 13-week moving average of the EMV has changed direction and progressed in that direction for four consecutive weeks, and then acting.\"",
+   "E|\"we will now be watching for four up notations in a row to tell us that the stock has again reversed to the upside.\" \"telling us it is time to cover shorts and go long.\"",
+   "X|\"Assuming that we were long the stock from the prior signal, we are now watching for a string of four consecutive down notations, which will be our signal to sell.\""
+  ],
+  "short": [
+   "F|\"Since the width is depicting volume and the height is depicting price range, our formula is Volume/Range = Box ratio\"",
+   "F|\"The midpoint is merely the sum of the high and the low divided by 2\"",
+   "F|\"We accomplish this by taking the midpoint move and dividing it by the box ratio. MPM/BR = EMV\"",
+   "E|\"a satisfactory solution is arrived at by waiting until the 13-week moving average of the EMV has changed direction and progressed in that direction for four consecutive weeks, and then acting.\"",
+   "E|\"Assuming that we were long the stock from the prior signal, we are now watching for a string of four consecutive down notations, which will be our signal to sell.\" \"Since we are short (or out of the stock) on week 20\"",
+   "X|\"we will now be watching for four up notations in a row to tell us that the stock has again reversed to the upside.\" \"telling us it is time to cover shorts and go long.\""
+  ]
+ }
+}

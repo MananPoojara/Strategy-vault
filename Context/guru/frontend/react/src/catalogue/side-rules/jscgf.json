@@ -1,0 +1,111 @@
+{
+ "jscgf_fade": {
+  "source": "Schwager, A Complete Guide to the Futures Market (2nd ed.), Ch.16, Countertrend Systems, fading minimum move, PDF p.272-273 (printed p.254-255) and Figure 16.13 on PDF p.274 (printed p.256); the book prints buy and sell rules together",
+  "long": [
+   "E|\"a buy signal is indicated whenever the market declines by a minimum amount below the high point since the last countertrend sell signal.\" Figure 16.13: \"B = buy signal: 7.5% decline from prior high\"",
+   "F|\"The magnitude of the price move required to generate a trade signal can be expressed in either nominal or percentage terms.\"",
+   "F|Option: \"a one-thrust-day confirmation might be required to validate countertrend signals based on fading a given percent price move.\"",
+   "X|\"A sell signal is indicated each time the market rallies by a certain minimum amount above the low point since the last countertrend buy signal.\"",
+   "X|\"it is essential to include some stop-loss conditions in any countertrend system\" The book names no stop level."
+  ],
+  "short": [
+   "E|\"A sell signal is indicated each time the market rallies by a certain minimum amount above the low point since the last countertrend buy signal.\" Figure 16.13: \"S = sell signal: 7.5% advance from prior low\"",
+   "F|\"The magnitude of the price move required to generate a trade signal can be expressed in either nominal or percentage terms.\"",
+   "F|Option: \"a one-thrust-day confirmation might be required to validate countertrend signals based on fading a given percent price move.\"",
+   "X|\"a buy signal is indicated whenever the market declines by a minimum amount below the high point since the last countertrend sell signal.\"",
+   "X|\"it is essential to include some stop-loss conditions in any countertrend system\" The book names no stop level."
+  ]
+ },
+ "jscgf_ma6": {
+  "source": "Schwager, A Complete Guide to the Futures Market (2nd ed.), Ch.19 'Testing and Optimizing Trading Systems', the 1983 magazine example, PDF p.308 (printed p.290); the book quotes this system as a warning (\"This was truly a bad system\") and prints buy and sell rules together",
+  "long": [
+   "E|\"1. If the six-day moving average is higher than the previous day's corresponding value, cover short and go long.\"",
+   "X|\"2. If the six-day moving average is lower than the previous day's corresponding value, cover long and go short.\""
+  ],
+  "short": [
+   "E|\"2. If the six-day moving average is lower than the previous day's corresponding value, cover long and go short.\"",
+   "X|\"1. If the six-day moving average is higher than the previous day's corresponding value, cover short and go long.\""
+  ]
+ },
+ "jscgf_ma_turn": {
+  "source": "Schwager, A Complete Guide to the Futures Market (2nd ed.), Ch.6 'Trends', Moving Averages, PDF p.96-98 (printed p.78-80), Figure 6.37; the book prints buy and sell rules together",
+  "long": [
+   "F|\"A simple moving average is defined as the average close of the past N days, ending with the current day.\"",
+   "F|\"The reason for using a minimum threshold reversal to define turns in the moving average is to keep trend signals from flipping back and forth-'whipsawing'-repeatedly at times when the moving average is near zero.\"",
+   "E|\"buy signals at points at which the moving average reversed to the upside by at least 10 ticks\" Figure 6.37: \"Buy (B) = 10-tick rise in moving average off its low.\"",
+   "X|\"sell signals at points at which the moving average turned down by the same minimum amount\" Figure 6.37: \"Sell (S) = 10-tick decline in moving average off its high.\""
+  ],
+  "short": [
+   "F|\"A simple moving average is defined as the average close of the past N days, ending with the current day.\"",
+   "F|\"The reason for using a minimum threshold reversal to define turns in the moving average is to keep trend signals from flipping back and forth-'whipsawing'-repeatedly at times when the moving average is near zero.\"",
+   "E|\"sell signals at points at which the moving average turned down by the same minimum amount\" Figure 6.37: \"Sell (S) = 10-tick decline in moving average off its high.\"",
+   "X|\"buy signals at points at which the moving average reversed to the upside by at least 10 ticks\" Figure 6.37: \"Buy (B) = 10-tick rise in moving average off its low.\""
+  ]
+ },
+ "jscgf_ma_x": {
+  "source": "Schwager, A Complete Guide to the Futures Market (2nd ed.), Ch.16, crossover moving average approach, PDF p.259-260 (printed p.241-242); the book prints buy and sell rules together",
+  "long": [
+   "E|\"a buy signal is generated when the shorter moving average crosses above the longer moving average\"",
+   "X|\"a sell signal is generated when the shorter moving average crosses below the longer moving average\""
+  ],
+  "short": [
+   "E|\"a sell signal is generated when the shorter moving average crosses below the longer moving average\"",
+   "X|\"a buy signal is generated when the shorter moving average crosses above the longer moving average\""
+  ]
+ },
+ "jscgf_runday_bo": {
+  "source": "Schwager, A Complete Guide to the Futures Market (2nd ed.), Ch.17, Run-Day Breakout System, PDF p.287 (printed p.269) and p.286 (printed p.268), with the run-day definitions of Ch.9 on PDF p.136 (printed p.118); the book prints buy and sell rules together",
+  "long": [
+   "F|\"Up run day. A day that meets the following two conditions: 1. The true high of the run day is greater than the maximum true high of the past N days (e.g., N = 5). 2. The true low on the run day is less than the minimum true low on the subsequent N days.\"",
+   "F|\"Down run day. A day that meets the following two conditions: 1. The true low of the run day is less than the minimum true low of the past N days. 2. The true high on the run day is greater than the maximum true high on the subsequent N days.\"",
+   "F|\"Days that fulfill both the up and down run day definitions are not considered run days.\"",
+   "F|\"Check whether the trading day N1 days prior to the current day can be defined as an up or a down run day. (Recall that a run day cannot be defined until the close N1 days after the run day.) Keep track of all run days and their true highs and true lows.\"",
+   "E|\"Buy case. Reverse to long whenever both of the following two conditions are met: 1. The close is above the maximum true high of the most recent N2 down run days. (Note: Only the run day true highs are considered, not the true highs on the interim days.) 2. The most recent run day is an up run day.\"",
+   "X|\"Sell case. Reverse to short whenever both of the following two conditions are met: 1. The close is below the minimum true low of the most recent N2 up run days. (Note: Only the run day true lows are considered, not the true lows on the interim days.) 2. The most recent run day is a down run day.\""
+  ],
+  "short": [
+   "F|\"Up run day. A day that meets the following two conditions: 1. The true high of the run day is greater than the maximum true high of the past N days (e.g., N = 5). 2. The true low on the run day is less than the minimum true low on the subsequent N days.\"",
+   "F|\"Down run day. A day that meets the following two conditions: 1. The true low of the run day is less than the minimum true low of the past N days. 2. The true high on the run day is greater than the maximum true high on the subsequent N days.\"",
+   "F|\"Days that fulfill both the up and down run day definitions are not considered run days.\"",
+   "F|\"Check whether the trading day N1 days prior to the current day can be defined as an up or a down run day. (Recall that a run day cannot be defined until the close N1 days after the run day.) Keep track of all run days and their true highs and true lows.\"",
+   "E|\"Sell case. Reverse to short whenever both of the following two conditions are met: 1. The close is below the minimum true low of the most recent N2 up run days. (Note: Only the run day true lows are considered, not the true lows on the interim days.) 2. The most recent run day is a down run day.\"",
+   "X|\"Buy case. Reverse to long whenever both of the following two conditions are met: 1. The close is above the maximum true high of the most recent N2 down run days. (Note: Only the run day true highs are considered, not the true highs on the interim days.) 2. The most recent run day is an up run day.\""
+  ]
+ },
+ "jscgf_runday_cc": {
+  "source": "Schwager, A Complete Guide to the Futures Market (2nd ed.), Ch.17, Run-Day Consecutive Count System, PDF p.291-292 (printed p.273-274), with the run-day definitions of Ch.9 on PDF p.136 (printed p.118); the book prints buy and sell rules together",
+  "long": [
+   "F|\"Buy count. The buy count is activated whenever a sell signal is received. The count starts at zero and increases by one whenever a new up run day is defined. The count is reset to zero whenever there is a down run day. In effect, the buy count represents the number of up run days that occur without any intervening down run days. The buy count is closed when a buy signal is received.\"",
+   "F|\"Sell count. The sell count is activated whenever a buy signal is received. The count starts at zero and increases by one whenever a new down run day is defined. The count is reset to zero whenever there is an up run day. In effect, the sell count represents the number of down run days that occur without any intervening up run days. The sell count is closed when a sell signal is received.\"",
+   "F|\"Check whether the trading day N1 days prior to the current day can be defined as an up or a down run day. (Recall that a run day cannot be defined until the close N1 days after the run day.) If the day is an up run day, increase the buy count by one if the buy count is active (i.e., if the current position is short); otherwise, reset the sell count to zero. (Either the buy or sell count is always active, depending on whether the current position is short or long.) If the day is defined as a down run day, increase the sell count by one if the sell count is active (i.e., if current position is long); otherwise, reset the buy count to zero.\"",
+   "E|\"Buy case. Reverse to long whenever the buy count reaches N2.\" \"2. If the buy count is active, check whether it is equal to N2 after step 1. If it is, cover short, go long, close buy count, and activate sell count.\"",
+   "X|\"Sell case. Reverse to short whenever the sell count reaches N2.\" \"3. If the sell count is active, check whether it is equal to N2 after step 1. If it is, cover long, go short, close sell count, and activate buy count.\""
+  ],
+  "short": [
+   "F|\"Buy count. The buy count is activated whenever a sell signal is received. The count starts at zero and increases by one whenever a new up run day is defined. The count is reset to zero whenever there is a down run day. In effect, the buy count represents the number of up run days that occur without any intervening down run days. The buy count is closed when a buy signal is received.\"",
+   "F|\"Sell count. The sell count is activated whenever a buy signal is received. The count starts at zero and increases by one whenever a new down run day is defined. The count is reset to zero whenever there is an up run day. In effect, the sell count represents the number of down run days that occur without any intervening up run days. The sell count is closed when a sell signal is received.\"",
+   "F|\"Check whether the trading day N1 days prior to the current day can be defined as an up or a down run day. (Recall that a run day cannot be defined until the close N1 days after the run day.) If the day is an up run day, increase the buy count by one if the buy count is active (i.e., if the current position is short); otherwise, reset the sell count to zero. (Either the buy or sell count is always active, depending on whether the current position is short or long.) If the day is defined as a down run day, increase the sell count by one if the sell count is active (i.e., if current position is long); otherwise, reset the buy count to zero.\"",
+   "E|\"Sell case. Reverse to short whenever the sell count reaches N2.\" \"3. If the sell count is active, check whether it is equal to N2 after step 1. If it is, cover long, go short, close sell count, and activate buy count.\"",
+   "X|\"Buy case. Reverse to long whenever the buy count reaches N2.\" \"2. If the buy count is active, check whether it is equal to N2 after step 1. If it is, cover short, go long, close buy count, and activate sell count.\""
+  ]
+ },
+ "jscgf_wrd": {
+  "source": "Schwager, A Complete Guide to the Futures Market (2nd ed.), Ch.17 'Examples of Original Trading Systems', Wide-Ranging-Day System, PDF p.280 (printed p.262), with the same wide-ranging-day definition on PDF p.137 (printed p.119)",
+  "long": [
+   "F|\"Wide-ranging day. A day on which the volatility ratio (VR) is greater than k (e.g., k = 2). The VR is equal to today's true range divided by the average true range of the past N-day period (e.g., N = 10).\"",
+   "F|\"Price trigger range (PTR). The range defined by the highest true high and lowest true low in the interval between N1 days before the most recent wide-ranging day to N2 days after.\"",
+   "F|\"The PTR will be redefined each time there is a new wide-ranging day (i.e., N2 days after such an event).\"",
+   "E|\"Buy case. On a close above the high of the PTR, reverse from short to long.\" \"1. If short and today's close is above the high of the PTR, liquidate short and go long.\"",
+   "E|\"3. Check whether exactly N2 days have elapsed since the most recent wide-ranging day. If this condition is met, redefine the PTR.\" \"The order of these steps is very important.\"",
+   "X|\"Sell case. On a close below the low of the PTR, reverse from long to short.\" \"2. If long and today's close is below the low of the PTR, liquidate long and go short.\""
+  ],
+  "short": [
+   "F|\"Wide-ranging day. A day on which the volatility ratio (VR) is greater than k (e.g., k = 2). The VR is equal to today's true range divided by the average true range of the past N-day period (e.g., N = 10).\"",
+   "F|\"Price trigger range (PTR). The range defined by the highest true high and lowest true low in the interval between N1 days before the most recent wide-ranging day to N2 days after.\"",
+   "F|\"The PTR will be redefined each time there is a new wide-ranging day (i.e., N2 days after such an event).\"",
+   "E|\"Sell case. On a close below the low of the PTR, reverse from long to short.\" \"2. If long and today's close is below the low of the PTR, liquidate long and go short.\"",
+   "E|\"3. Check whether exactly N2 days have elapsed since the most recent wide-ranging day. If this condition is met, redefine the PTR.\" \"The order of these steps is very important.\"",
+   "X|\"Buy case. On a close above the high of the PTR, reverse from short to long.\" \"1. If short and today's close is above the high of the PTR, liquidate short and go long.\""
+  ]
+ }
+}

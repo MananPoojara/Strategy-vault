@@ -1,0 +1,34 @@
+{
+ "ivavpci_ma_cross": {
+  "source": "Dormeier, Investing with Volume Analysis, ch.17 The Volume Price Confirmation Indicator, The Study, PDF p.213 (printed p.194) (long) and p.213 (short)",
+  "long": [
+   "F|\"In the first study, I back tested the 5- and 20-day crossover system.\"",
+   "E|\"A long position is taken when the short-term moving average crosses above the long-term moving average.\"",
+   "X|\"A short position is enacted when the short-term moving average crosses under the long-term moving average.\""
+  ],
+  "short": [
+   "F|\"In the first study, I back tested the 5- and 20-day crossover system.\"",
+   "E|\"A short position is enacted when the short-term moving average crosses under the long-term moving average.\"",
+   "X|\"A long position is taken when the short-term moving average crosses above the long-term moving average.\""
+  ]
+ },
+ "ivavpci_ma_cross_vpci": {
+  "source": "Dormeier, Investing with Volume Analysis, ch.17 The Volume Price Confirmation Indicator, The Study, PDF p.213, p.214 and p.204 (printed pp.194-195 and 185) (long) and p.213, p.214 and p.204 (short)",
+  "long": [
+   "F|\"The VPCI setting will be the same as the moving averages—20 days for the long-term component and 5 days for the short-term component.\"",
+   "F|\"I used a 10-day look-back delay on the VPCI and a 5-day look-back delay on the VPCI smoothed.\"",
+   "F|\"vpc = vwma(c, l) – sma(c, l) vpr = vwma(c, s) / sma(c, s) vm = sma(v, s) / sma(v, l) vpci = vpc × vpr × vm vpcis = vwma(vpci, s)\"",
+   "F|\"In the second (comparative) study, I also tested using the 5- and 20-day crossover, but I only kept the trades when the VPCI also previously crossed over a smoothed VPCI.\"",
+   "E|\"A long position is taken when the short-term moving average crosses above the long-term moving average.\"",
+   "X|\"A short position is enacted when the short-term moving average crosses under the long-term moving average.\""
+  ],
+  "short": [
+   "F|\"The VPCI setting will be the same as the moving averages—20 days for the long-term component and 5 days for the short-term component.\"",
+   "F|\"I used a 10-day look-back delay on the VPCI and a 5-day look-back delay on the VPCI smoothed.\"",
+   "F|\"vpc = vwma(c, l) – sma(c, l) vpr = vwma(c, s) / sma(c, s) vm = sma(v, s) / sma(v, l) vpci = vpc × vpr × vm vpcis = vwma(vpci, s)\"",
+   "F|\"In the second (comparative) study, I also tested using the 5- and 20-day crossover, but I only kept the trades when the VPCI also previously crossed over a smoothed VPCI.\"",
+   "E|\"A short position is enacted when the short-term moving average crosses under the long-term moving average.\"",
+   "X|\"A long position is taken when the short-term moving average crosses above the long-term moving average.\""
+  ]
+ }
+}

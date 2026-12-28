@@ -1,0 +1,15 @@
+{
+ "gsfl_mtorb": {
+  "source": "Futures Truth S&P day trade systems, System #1 Monday/Tuesday Opening Range Breakout, PDF p.219-220 (printed p.210-211), long and short",
+  "long": [
+   "F|\"With this system you trade only on Mondays and Tuesdays.\"",
+   "E|\"You go long (buy) at the opening price plus 30 percent of the average true range of the past 10 trading days in the S&P.\"",
+   "X|\"You use a 300-point stop and exit your position market on close if not stopped out.\""
+  ],
+  "short": [
+   "F|\"With this system you trade only on Mondays and Tuesdays.\"",
+   "E|\"You sell short at the opening price minus 60 percent of the average true range of the past 10 trading days.\"",
+   "X|\"You use a 300-point stop and exit your position market on close if not stopped out.\""
+  ]
+ }
+}

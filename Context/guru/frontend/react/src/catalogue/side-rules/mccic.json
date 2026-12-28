@@ -1,0 +1,31 @@
+{
+ "mccic_2wk": {
+  "source": "Crisp, Cashing in with Commodities, ch.3-5 (two-week break out, ATR stop, weekly bar, 2R and 5R exits): PDF p.18, 21, 30 and 38-39 (long examples); PDF p.20, 40, 42-43 (short examples)",
+  "long": [
+   "F|\"The two-week rule is: \\\"A high or low which is not EXCEEDED for at least two weeks.\\\"\"",
+   "F|\"Keep to the weekly charts. Look for high or lows which have not been exceeded for at least two bars.\"",
+   "E|\"The two-week break out is simply buying or selling on the breakout of a minimum of a two-week high or low.\"",
+   "E|\"A weekly high is not taken out for three weeks. So this becomes a two- week break out buy.\"",
+   "X|\"I set a 30-DAY ATR.\"",
+   "X|\"That figure is 2,5 X ATR\"",
+   "X|\"Keep trailing your stop to exit the trade a fraction below the weekly bar. It is adjusted just once per week.\"",
+   "X|\"When crude oil on a weekly basis closes at or above a price, which gives us a paper profit of $1,260 or more, then protect 50% of those profits.\"",
+   "X|\"So, when your close price shows a profit of 5 X R protects 75% of those profits until you are stopped out.\"",
+   "X|\"The stop can never move up (when going short) or move down (when going long).\""
+  ],
+  "short": [
+   "F|\"The two-week rule is: \\\"A high or low which is not EXCEEDED for at least two weeks.\\\"\"",
+   "F|\"Keep to the weekly charts. Look for high or lows which have not been exceeded for at least two bars.\"",
+   "E|\"The two-week break out is simply buying or selling on the breakout of a minimum of a two-week high or low.\"",
+   "E|\"At point two we have a two-week low. Be ready to go short IF prices take out the line.\"",
+   "E|\"Very clearly this is a two-week low. Sell the break out.\"",
+   "X|\"I set a 30-DAY ATR.\"",
+   "X|\"That figure is 2,5 X ATR\"",
+   "X|\"Using the 30 daily ATR we find our initial stop is to be placed at $8,80.\"",
+   "X|\"As the trade goes our way we trail our stop a fraction above the weekly highs.\"",
+   "X|\"IF the trade on a weekly close shows us a profit of $672 we will protect 50% of those profits.\"",
+   "X|\"IF the trade should give us a profit of 5R or $1,680 we will protect 75% of those profits.\"",
+   "X|\"The stop can never move up (when going short) or move down (when going long).\""
+  ]
+ }
+}

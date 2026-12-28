@@ -1,0 +1,15 @@
+{
+ "scevdmi_di": {
+  "source": "Stocks & Commodities V.17:2 (Evens, directional movement article), To summarize, we are looking for these conditions, PDF p.5 (long) and p.5 (short)",
+  "long": [
+   "F|\"Wilder suggests the ADXR(14) be at least 25 before taking a position, either long or short, based on a trend-following system.\"",
+   "E|\"Long: 1) +DI above -DI 2) ADX is rising 3) ADXR above 25\"",
+   "X|\"Exit: 1) When +DI crosses below -DI\""
+  ],
+  "short": [
+   "F|\"Wilder suggests the ADXR(14) be at least 25 before taking a position, either long or short, based on a trend-following system.\"",
+   "E|\"Short: 1) -DI above +DI 2) ADX rising 3) ADXR above 25\"",
+   "X|\"Exit: 1) When -DI crosses below +DI\""
+  ]
+ }
+}

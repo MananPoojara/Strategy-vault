@@ -1,0 +1,19 @@
+{
+ "phbt_vix_bb": {
+  "source": "Headley, Big Trends in Trading, ch.3 The CBOE Volatility Index, \"A system to trade the VIX\", PDF p.53-55 (printed p.38-40) (long and short)",
+  "long": [
+   "F|\"I use 21-day Bollinger Bands with two standard deviations to identify relative fear and greed, as reflected by high and low VIX readings.\"",
+   "E|\"Buy signals occur when: 1. the VIX closes above the upper Bollinger Band, followed the next day by a close below the upper band. 2. this VIX signal must be confirmed five days later by a close in the OEX above the 10-day simple moving average.\"",
+   "E|\"LONG ENTRY: If Close > Average(Close,10) and Price1[5] < Bollinger-Band(Close of Data2,21,2) [5] and Price[6] > Bollinger-Band(Close of Data2,21,2)[6] Then Buy on Close\"",
+   "X|\"The position is exited: 1. if it is unprofitable exactly five days after entry. 2. if it is reversed by a sell signal.\"",
+   "X|\"LONG EXIT: If BarsSinceEntry=5 and c < c[5] Then ExitLong on Close\""
+  ],
+  "short": [
+   "F|\"I use 21-day Bollinger Bands with two standard deviations to identify relative fear and greed, as reflected by high and low VIX readings.\"",
+   "E|\"After the VIX closes below the lower Bollinger Band, followed by a consecutive close back above the lower band confirmed by a close below the 10-day simple moving average, the sell signal is given 10 trading days thereafter.\"",
+   "E|\"SHORT ENTRY: If c < Average(c,10) and Price1[10] > BollingerBand(Close of Data2,21,-2)[10] and Price1[11] < BollingerBand(Close of Data2,21,-2)[11] Then Sell on Close\"",
+   "X|\"The position is exited if it is either unprofitable exactly five days after entry, or if it is reversed by a buy signal.\"",
+   "X|\"SHORT EXIT: If BarsSinceEntry=5 and c > c[5] Then ExitShort on Close\""
+  ]
+ }
+}

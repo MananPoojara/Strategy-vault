@@ -1,0 +1,18 @@
+{
+ "schmacd_x": {
+  "source": "Sammy Chua's Day Trade Your Way to Financial Freedom, ch. 9 \"Spotting Trends\", MACD crossovers, PDF p.167 and p.168 (long) and PDF p.167 (short)",
+  "long": [
+   "F|\"Calculate a 12-period EMA of the closing prices. Calculate a 26-period EMA of the closing prices Subtract the 26-period EMA from the 12-period EMA. Plot the difference as a solid line. This is called the MACD line. Calculate a 9-period EMA of the MACD line. Plot the result as a dashed line. This is called the signal line.\"",
+   "E|\"A buy signal is generated when the MACD line crosses over the signal line from below to close above the signal line.\"",
+   "E|\"Only when it closes above the line will the entry be triggered.\"",
+   "X|\"While the MACD line continues to stay above the signal line, do not enter or exit a position. Simply continue to hold the position.\"",
+   "X|\"A sell order is triggered only when the MACD line crosses the signal line and closes below it. This indicates a sell-to-close or sell-short-to-open position.\""
+  ],
+  "short": [
+   "F|\"Calculate a 12-period EMA of the closing prices. Calculate a 26-period EMA of the closing prices Subtract the 26-period EMA from the 12-period EMA. Plot the difference as a solid line. This is called the MACD line. Calculate a 9-period EMA of the MACD line. Plot the result as a dashed line. This is called the signal line.\"",
+   "E|\"When the MACD line crosses the signal line to close below it, a sell signal is generated (see Figure 9.5).\"",
+   "E|\"A sell order is triggered only when the MACD line crosses the signal line and closes below it. This indicates a sell-to-close or sell-short-to-open position.\"",
+   "X|The book gives no exit rule for a short position."
+  ]
+ }
+}

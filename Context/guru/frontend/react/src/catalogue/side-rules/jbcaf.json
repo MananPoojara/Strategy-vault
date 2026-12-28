@@ -1,0 +1,23 @@
+{
+ "jbcaf_stoch_2575": {
+  "source": "Jake Bernstein, Cyclic Analysis in Futures Trading, ch.7 The Stochastic Approach to Cycle Timing, PDF p.183 (printed p.177), p.188-189 (p.182-183) and p.192 (p.186) (long and short)",
+  "long": [
+   "F|\"%K raw = ((Close - Low n) / (High n - Low n)) x 100\" (Fig 7.1, PDF p.183)",
+   "F|\"%K = ((%K p-1 x 2) + %K raw p) / 3\"; \"%D = ((%D p-1 x 2) + %K p) / 3\" (Fig 7.1, PDF p.183)",
+   "F|\"1) Use the slow version of stochastics\"; \"2) A 14 period stochastic is best, however, a good general rule is to use one-half the cycle length.\" (PDF p.192)",
+   "F|\"Here are a some of my guidelines for the use of stochastics as a general indicator (i.e. not necessarily in conjunction with cycles or seasonals).\"",
+   "F|\"(3) When % K and % D become oversold, falling to 25% or lower, traders should begin looking for a turn to the upside; however, no buying should yet be done.\"",
+   "E|\"(4) When stochastic has dropped to under 25% and when both indicators have turned back up over 25%, longs can be established.\"",
+   "X|\"(5) When both stochastic indicators have exceeded or touched 75% thereafter falling under 75%, selling can begin, either of long positions\""
+  ],
+  "short": [
+   "F|\"%K raw = ((Close - Low n) / (High n - Low n)) x 100\" (Fig 7.1, PDF p.183)",
+   "F|\"%K = ((%K p-1 x 2) + %K raw p) / 3\"; \"%D = ((%D p-1 x 2) + %K p) / 3\" (Fig 7.1, PDF p.183)",
+   "F|\"1) Use the slow version of stochastics\"; \"2) A 14 period stochastic is best, however, a good general rule is to use one-half the cycle length.\" (PDF p.192)",
+   "F|\"Here are a some of my guidelines for the use of stochastics as a general indicator (i.e. not necessarily in conjunction with cycles or seasonals).\"",
+   "F|\"When both stochastic values equal or exceed 75%, traders should prepare to sell and/or sell short; however, they should do no selling yet.\"",
+   "E|\"(5) When both stochastic indicators have exceeded or touched 75% thereafter falling under 75%, selling can begin, either of long positions or to establish short positions.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

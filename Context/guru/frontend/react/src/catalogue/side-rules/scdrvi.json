@@ -1,0 +1,21 @@
+{
+ "scdrvi_ma1020": {
+  "source": "Stocks & Commodities V.11:6 (Dorsey, \"The Relative Volatility Index\"), Research and combination, PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"As a test we selected a 10-bar simple moving average crossing a 20-bar simple moving average as our trading indicator.\"",
+   "F|\"As a confirming indicator we will use the RVI with the six trading rules as follows:\"",
+   "E|\"1 Only take buy signals from moving average crossover when RVI > 50.\"",
+   "E|\"3 Enter the market long if after an ignored buy signal the RVI rises to 60 or above.\"",
+   "F|\"An ignored buy signal by the moving average crossover will occur if the moving averages crossed but the RVI was below 50.\"",
+   "X|\"5 Exit a long position if the RVI falls to 40 or below.\""
+  ],
+  "short": [
+   "F|\"As a test we selected a 10-bar simple moving average crossing a 20-bar simple moving average as our trading indicator.\"",
+   "F|\"As a confirming indicator we will use the RVI with the six trading rules as follows:\"",
+   "E|\"2 Only take sell signals when RVI < 50.\"",
+   "E|\"4 Enter the market short if after an ignored sell signal the RVI falls to 40 or below.\"",
+   "F|\"An ignored sell signal by the moving average crossover will occur if the moving averages crossed but the RVI was above 50.\"",
+   "X|\"6 Exit a short position if the RVI rises to 60 or above.\""
+  ]
+ }
+}

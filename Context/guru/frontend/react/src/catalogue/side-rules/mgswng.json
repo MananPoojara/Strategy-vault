@@ -1,0 +1,13 @@
+{
+ "mgswng_bb2050": {
+  "source": "Migliorino, Swing Trading: Dalle Bande di Bollinger ai Canali di Migliorino, Cap. Bande di Bollinger, PDF p.23 (long and short)",
+  "long": [
+   "E|\"Definiamo punti di acquisto quelli in cui la banda inferiore del canale costruito con 20 periodi tocca la banda inferiore del canale costruito con 50 periodi\"",
+   "X|\"E' ovvio che dopo un segnale d'acquisto deve esserci un segnale di vendita\""
+  ],
+  "short": [
+   "E|\"viceversa saranno punti di vendita quelli individuati dal contatto\" The book does not print the short rule in full.",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

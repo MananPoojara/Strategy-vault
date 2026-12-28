@@ -1,0 +1,25 @@
+{
+ "zvts_pairs_zscore": {
+  "source": "Zerodha Varsity, Pair Trading module (PDF D000735), p.97 (look back), p.107 (printed 105, rules) and p.110-111 (printed 108-109, std_err trigger)",
+  "long": [
+   "F|The look back period for generating this is 200 trading days.",
+   "F|In a nutshell, we take any two stocks (from the same sector), run a linear regression on it, check the error ratio and identify which stock is X and which is Y. We now run an ADF test on the residual of the pair. A pair is considered worth tracking (and trading) only if the ADF is 0.05 or lower.",
+   "F|The std_err in the report is simply a ratio of - Today's residual / Standard Error of the residual",
+   "E|A pair trade opportunity arises when - The residuals hit -2 standard deviations (-2SD). This is a long signal on the pair, so we buy Y and sell X",
+   "E|Having said so, I generally prefer to initiate the trade when the residuals hit 2.5 SD or thereabouts.",
+   "E|A long position is hit if this number is -2.5 or higher with -3.0 as stop loss.",
+   "X|Once the trade is initiated, the stop loss is -3 SD for long trades ... and the target is -1 SD ... for long ... trades.",
+   "X|In case of long, target is at -1 or lower"
+  ],
+  "short": [
+   "F|The look back period for generating this is 200 trading days.",
+   "F|In a nutshell, we take any two stocks (from the same sector), run a linear regression on it, check the error ratio and identify which stock is X and which is Y. We now run an ADF test on the residual of the pair. A pair is considered worth tracking (and trading) only if the ADF is 0.05 or lower.",
+   "F|The std_err in the report is simply a ratio of - Today's residual / Standard Error of the residual",
+   "E|A pair trade opportunity arises when - The residuals hit +2 standard deviations (+2SD). This is a short signal on the pair, so we sell Y and buy X",
+   "E|Having said so, I generally prefer to initiate the trade when the residuals hit 2.5 SD or thereabouts.",
+   "E|A short position is initiated if this number reads +2.5 or higher with a stop loss at +3.0.",
+   "X|Once the trade is initiated, the stop loss is ... +3SD for short trades and the target is ... +1 SD for ... short trades respectively.",
+   "X|in case of short, the target is +1 or lower."
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "mjspt_3dma": {
+  "source": "Michael Johnson, Amazing Trading Plans, Signpost Trading, PDF p.61, 62, 65, 66 (long) and p.61, 64, 65, 66 (short)",
+  "long": [
+   "F|\"3dma for my intents and purposes is always based on the close and is simple\"",
+   "F|\"Add the \\\"close\\\" for the last three days and divide your total by 3\"",
+   "E|\"my entry point is the changeover from one direction to another on the 3dma.\"",
+   "E|\"Entry Points are change of 3dma direction.\"",
+   "E|\"I Buy at 3500\"",
+   "X|\"Sell at 3525. 2. Sell at 3480 on stop.\"",
+   "X|\"Exit Points are + 24 or – 20 or new changeover of direction.\"",
+   "X|\"you exit one trade and take the opposite one at the same time\""
+  ],
+  "short": [
+   "F|\"3dma for my intents and purposes is always based on the close and is simple\"",
+   "F|\"Add the \\\"close\\\" for the last three days and divide your total by 3\"",
+   "E|\"my entry point is the changeover from one direction to another on the 3dma.\"",
+   "E|\"Entry Points are change of 3dma direction.\"",
+   "E|\"If the market is bearish and the 3dma has suddenly changed to downwards, I would reverse the procedure outlined above. Sell first and Buy later, with the same stop losses as \\\"Buy at \\\", of course.\"",
+   "E|\"Index 3500. I Sell at 3500.\"",
+   "X|\"Buy 3475. Buy 3520 on stop.\"",
+   "X|\"Exit Points are + 24 or – 20 or new changeover of direction.\"",
+   "X|\"you exit one trade and take the opposite one at the same time\""
+  ]
+ }
+}

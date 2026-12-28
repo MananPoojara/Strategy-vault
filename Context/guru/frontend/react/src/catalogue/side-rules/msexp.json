@@ -1,0 +1,70 @@
+{
+ "msexp_bollinger": {
+  "source": "MetaStock 11 (Equis) 'Bollinger Bands - Expert System', stored formulas of the system record in MS11PRFT.DTA, transcribed in expert_bollinger.txt (no page numbers)",
+  "long": [
+   "E|Enter Long: Abs(13-BarsSince(Ref(C<BBandBot(C,20,S,2),-1) AND L>=Ref(L,-1) AND Ref(L,-1)<=Ref(L,-2) AND Ref(RSI(14)<35,-1)))<=7 AND Ref(C<BBandBot(C,20,S,1.25),-1) AND Ref(C>BBandBot(C,20,S,2),-1) AND L>=Ref(L,-1) AND Ref(L,-1)<=Ref(L,-2) AND Ref(RSI(14),-1)>ValueWhen(1,Ref(C<BBandBot(C,20,S,2),-1) AND L>=Ref(L,-1) AND Ref(L,-1)<=Ref(L,-2) AND Ref(RSI(14)<35,-1),Ref(RSI(14),-1)) AND BarsSince(C>BBandBot(C,20,S,1.25))<BarsSince(Ref(C<BBandBot(C,20,S,2),-1) AND L>=Ref(L,-1) AND Ref(L,-1)<=Ref(L,-2) AND Ref(RSI(14)<35,-1) ) AND BarsSince(C<BBandBot(C,20,S,2))>BarsSince(C>BBandBot(C,20,S,1.25))",
+   "X|Close Long: Abs(13-BarsSince(Ref(C>BBandTop(C,20,S,2),-1) AND H<=Ref(H,-1) AND Ref(H,-1)>=Ref(H,-2) AND Ref(RSI(14)>65,-1)))<=7 AND Ref(C>BBandTop(C,20,S,1.25),-1) AND Ref(C<BBandTop(C,20,S,2),-1) AND H<=Ref(H,-1) AND Ref(H,-1)>=Ref(H,-2) AND Ref(RSI(14),-1)<ValueWhen(1,Ref(C>BBandTop(C,20,S,2),-1) AND H<=Ref(H,-1) AND Ref(H,-1)>=Ref(H,-2) AND Ref(RSI(14)>65,-1),Ref(RSI(14),-1)) AND BarsSince(C<BBandTop(C,20,S,1.25))<BarsSince(Ref(C>BBandTop(C,20,S,2),-1) AND H<=Ref(H,-1) AND Ref(H,-1)>=Ref(H,-2) AND Ref(RSI(14)>65,-1)) AND BarsSince(C>BBandTop(C,20,S,2))>BarsSince(C<BBandTop(C,20,S,1.25))"
+  ],
+  "short": [
+   "E|Enter Short: Abs(13-BarsSince(Ref(C>BBandTop(C,20,S,2),-1) AND H<=Ref(H,-1) AND Ref(H,-1)>=Ref(H,-2) AND Ref(RSI(14)>65,-1)))<=7 AND Ref(C>BBandTop(C,20,S,1.25),-1) AND Ref(C<BBandTop(C,20,S,2),-1) AND H<=Ref(H,-1) AND Ref(H,-1)>=Ref(H,-2) AND Ref(RSI(14),-1)<ValueWhen(1,Ref(C>BBandTop(C,20,S,2),-1) AND H<=Ref(H,-1) AND Ref(H,-1)>=Ref(H,-2) AND Ref(RSI(14)>65,-1),Ref(RSI(14),-1)) AND BarsSince(C<BBandTop(C,20,S,1.25))<BarsSince(Ref(C>BBandTop(C,20,S,2),-1) AND H<=Ref(H,-1) AND Ref(H,-1)>=Ref(H,-2) AND Ref(RSI(14)>65,-1)) AND BarsSince(C>BBandTop(C,20,S,2))>BarsSince(C<BBandTop(C,20,S,1.25))",
+   "X|Close Short: Abs(13-BarsSince(Ref(C<BBandBot(C,20,S,2),-1) AND L>=Ref(L,-1) AND Ref(L,-1)<=Ref(L,-2) AND Ref(RSI(14)<35,-1)))<=7 AND Ref(C<BBandBot(C,20,S,1.25),-1) AND Ref(C>BBandBot(C,20,S,2),-1) AND L>=Ref(L,-1) AND Ref(L,-1)<=Ref(L,-2) AND Ref(RSI(14),-1)>ValueWhen(1,Ref(C<BBandBot(C,20,S,2),-1) AND L>=Ref(L,-1) AND Ref(L,-1)<=Ref(L,-2) AND Ref(RSI(14)<35,-1),Ref(RSI(14),-1)) AND BarsSince(C>BBandBot(C,20,S,1.25))<BarsSince(Ref(C<BBandBot(C,20,S,2),-1) AND L>=Ref(L,-1) AND Ref(L,-1)<=Ref(L,-2) AND Ref(RSI(14)<35,-1) ) AND BarsSince(C<BBandBot(C,20,S,2))>BarsSince(C>BBandBot(C,20,S,1.25))"
+  ]
+ },
+ "msexp_cmo": {
+  "source": "MetaStock 11 (Equis) 'Chande Momentum Oscillator - Expert System', stored formulas of the system record in MS11PRFT.DTA, transcribed in expert_cmo.txt (no page numbers)",
+  "long": [
+   "E|Enter Long: bcon:=Cross(CMO(C,20),Mov(CMO(C,20 ),9,S)); scon:=Cross(Mov(CMO(C,20 ),9,S),CMO(C,20)); bset:=Cross(-50,CMO(C,20)); sset:=Cross(CMO(C,20),50); setup:=If(bset,1, If(sset,-1,PREV)); cross(If(setup=1 AND bcon,1,If(setup=-1 AND scon,-1,PREV)),0.5)",
+   "X|Close Long: bcon:=Cross(CMO(C,20),Mov(CMO(C,20 ),9,S)); scon:=Cross(Mov(CMO(C,20 ),9,S),CMO(C,20)); bset:=Cross(-50,CMO(C,20)); sset:=Cross(CMO(C,20),50); setup:=If(bset,1, If(sset,-1,PREV)); cross(-0.5,If(setup=1 AND bcon,1,If(setup=-1 AND scon,-1,PREV)))"
+  ],
+  "short": [
+   "E|Enter Short: bcon:=Cross(CMO(C,20),Mov(CMO(C,20 ),9,S)); scon:=Cross(Mov(CMO(C,20 ),9,S),CMO(C,20)); bset:=Cross(-50,CMO(C,20)); sset:=Cross(CMO(C,20),50); setup:=If(bset,1, If(sset,-1,PREV)); cross(-0.5,If(setup=1 AND bcon,1,If(setup=-1 AND scon,-1,PREV)))",
+   "X|Close Short: bcon:=Cross(CMO(C,20),Mov(CMO(C,20 ),9,S)); scon:=Cross(Mov(CMO(C,20 ),9,S),CMO(C,20)); bset:=Cross(-50,CMO(C,20)); sset:=Cross(CMO(C,20),50); setup:=If(bset,1, If(sset,-1,PREV)); cross(If(setup=1 AND bcon,1,If(setup=-1 AND scon,-1,PREV)),0.5)"
+  ]
+ },
+ "msexp_dirmov": {
+  "source": "MetaStock 11 (Equis) 'Directional Movement - Expert System', stored formulas of the system record in MS11PRFT.DTA, transcribed in expert_dirmov.txt (no page numbers)",
+  "long": [
+   "E|Enter Long: Cross(PDI(14),MDI(14)) AND ADXR(14)>25 AND (ADX(14)>MDI(14) OR ADX(14)> PDI(14))",
+   "X|Close Long: BarsSince(Cross(PDI(14),MDI(14)) AND ADXR(14)>25 AND (ADX(14)>MDI(14) OR ADX(14)> PDI(14)))< BarsSince(Cross(MDI(14),PDI(14)) AND ADXR(14)>25 AND (ADX(14)>MDI(14) OR ADX(14)> PDI(14))) AND Ref(HighestSince(1,Cross(PDI(14),MDI(14)) AND ADXR(14)>25 AND (ADX(14)>MDI(14) OR ADX(14)> PDI(14)), ADX(14)<Ref(ADX(14),-1) AND ADX(14)>MDI(14) AND ADX(14)>PDI(14) AND PDI(14)>MDI(14)),-1)=0 AND HighestSince(1,Cross(PDI(14),MDI(14)) AND ADXR(14)>25 AND (ADX(14)>MDI(14) OR ADX(14)> PDI(14)), ADX(14)<Ref(ADX(14),-1) AND ADX(14)>MDI(14) AND ADX(14)>PDI(14) AND PDI(14)>MDI(14))=1"
+  ],
+  "short": [
+   "E|Enter Short: Cross(MDI(14),PDI(14)) AND ADXR(14)>25 AND (ADX(14)>MDI(14) OR ADX(14)> PDI(14))",
+   "X|Close Short: BarsSince(Cross(PDI(14),MDI(14)) AND ADXR(14)>25 AND (ADX(14)>MDI(14) OR ADX(14)> PDI(14))) > BarsSince(Cross(MDI(14),PDI(14)) AND ADXR(14)>25 AND (ADX(14)>MDI(14) OR ADX(14)> PDI(14))) AND Ref(HighestSince(1,Cross(MDI(14),PDI(14)) AND ADXR(14)>25 AND (ADX(14)>MDI(14) OR ADX(14)> PDI(14)) , ADX(14)<Ref(ADX(14),-1) AND ADX(14)>MDI(14) AND ADX(14)>PDI(14) AND PDI(14)<MDI(14)),-1)=0 AND HighestSince(1,Cross(MDI(14),PDI(14)) AND ADXR(14)>25 AND (ADX(14)>MDI(14) OR ADX(14)> PDI(14)) , ADX(14)<Ref(ADX(14),-1) AND ADX(14)>MDI(14) AND ADX(14)>PDI(14) AND PDI(14)<MDI(14))=1"
+  ]
+ },
+ "msexp_momentum": {
+  "source": "MetaStock 11 (Equis) 'Momentum Indicators - Expert System', stored formulas of the system record in MS11PRFT.DTA, transcribed in expert_momentum.txt (no page numbers)",
+  "long": [
+   "E|Enter Long: ( Cross(MACD(), Mov(MACD(),9,S)) OR Cross(CCI(14),-100) OR Cross(RSI(14),30) OR Cross(Stoch(5,3),20 ) ) OR ( (Stoch(5,3) > 80) AND (RSI(14) > 70) AND (CCI(14) > 100) )",
+   "X|Close Long: ( Cross(Mov(MACD(),9,S),MACD()) OR Cross(100,CCI(14)) OR Cross(70,RSI(14)) OR Cross(80,Stoch(5,3) ) ) OR ( (Stoch(5,3) < 20) AND (RSI(14) < 30) AND (CCI(14) < -100) )"
+  ],
+  "short": [
+   "E|Enter Short: ( Cross(Mov(MACD(),9,S),MACD()) OR Cross(100,CCI(14)) OR Cross(70,RSI(14)) OR Cross(80,Stoch(5,3) ) ) OR ( (Stoch(5,3) < 20) AND (RSI(14) < 30) AND (CCI(14) < -100) )",
+   "X|Close Short: ( Cross(MACD(), Mov(MACD(),9,S)) OR Cross(CCI(14),-100) OR Cross(RSI(14),30) OR Cross(Stoch(5,3),20 ) ) OR ( (Stoch(5,3) > 80) AND (RSI(14) > 70) AND (CCI(14) > 100) )"
+  ]
+ },
+ "msexp_stoch": {
+  "source": "MetaStock 11 (Equis) 'Stochastic Oscillator - Expert System', stored formulas of the system record in MS11PRFT.DTA, transcribed in expert_stochastic.txt (no page numbers)",
+  "long": [
+   "E|Enter Long: Cross(Stoch(5,3),20) AND C>Mov(C,200,E)",
+   "X|Close Long: Cross(80,Stoch(5,3)) AND C<Mov(C,200,E)"
+  ],
+  "short": [
+   "E|Enter Short: Cross(80,Stoch(5,3)) AND C<Mov(C,200,E)",
+   "X|Close Short: Cross(Stoch(5,3),20) AND C>Mov(C,200,E)"
+  ]
+ },
+ "msexp_turtle": {
+  "source": "MetaStock 11 (Equis) 'MS11 - Turtle Trader Hybrid', stored formulas of the system record in MS11PRFT.DTA, transcribed in turtle_trader_hybrid.txt (no page numbers)",
+  "long": [
+   "E|Enter Long: LE:=Cross(H,Ref(HHV(H,20),-1)); LX:=Cross(Ref(LLV(L,10),-1),L); trade:=if(prev<=0, if(LE, Ref(HHV(H,20),-1)-atr(20),0), if(l<=prev, -1, if(LX, -2, prev))); cross(trade>0,0.5)",
+   "X|Close Long: LE:=Cross(H,Ref(HHV(H,20),-1)); LX:=Cross(Ref(LLV(L,10),-1),L); trade:=if(prev<=0, if(LE, Ref(HHV(H,20),-1)-atr(20),0), if(l<=prev, -1, if(LX, -2, prev))); cross(0,trade)",
+   "X|Close Long order price (slot 4): LE:=Cross(H,Ref(HHV(H,20),-1)); LX:=Cross(Ref(LLV(L,10),-1),L); trade:=if(prev<=0, if(LE, Ref(HHV(H,20),-1)-atr(20),0), if(l<=prev, -1, if(LX, -2, prev))); if(trade=-1, ref(trade,-1),ref(llv(l,10),-1))"
+  ],
+  "short": [
+   "E|Enter Short: SE:=Cross(Ref(LLV(L,20),-1),L); SX:=Cross(H,Ref(HHV(H,10),-1)); trade:=if(prev<=0, if(SE, Ref(LLV(L,20),-1)+atr(20),0), if(H>=prev, -1, if(SX, -2, prev))); cross(trade>0,0.5)",
+   "X|Close Short: SE:=Cross(Ref(LLV(L,20),-1),L); SX:=Cross(H,Ref(HHV(H,10),-1)); trade:=if(prev<=0, if(SE, Ref(LLV(L,20),-1)+atr(20),0), if(H>=prev, -1, if(SX, -2, prev))); cross(0,trade)",
+   "X|Close Short order price (slot 9): SE:=Cross(Ref(LLV(L,20),-1),L); SX:=Cross(H,Ref(HHV(H,10),-1)); trade:=if(prev<=0, if(SE, Ref(LLV(L,20),-1)+atr(20),0), if(H>=prev, -1, if(SX, -2, prev))); if(trade=-1,ref(trade,-1),ref(hhv(H,10),-1))"
+  ]
+ }
+}

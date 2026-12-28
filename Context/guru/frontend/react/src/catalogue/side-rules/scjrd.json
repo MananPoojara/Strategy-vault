@@ -1,0 +1,21 @@
+{
+ "scjrd_rwi": {
+  "source": "Stocks & Commodities V.11:11 (Davis, \"Comparing Three Indicators\"), COMPARI.pdf p.2, sidebars SIDEBUI.pdf p.1 and SIDERAN.pdf p.1 (long) and the same pages (short)",
+  "long": [
+   "F|\"The maximum RWI lookback period was set at 65 days. For the RWI, I used the algorithm that if both the RWI down and the RWI up were greater than 1, no signal was given. A signal was generated only when one index was greater than 1, while the other was less than 1. Like the XMA and the swing chart, the RWI proved continuously to be in the market.\"",
+   "F|\"To create a random walk index, find the lowest low for the prior n days (65 days in the example used in \"Comparing three indicators\"). That low occurred k days ago. Then find the average range for the last k days. If the difference between today's high and the lowest low is greater than or equal to the square root of k multiplied by the average range (this quantity is the RWI up), then the market is considered to be trending up.\"",
+   "F|\"The RWI down is found in a similar fashion using the highest high of the last n days and comparing it with today's low.\"",
+   "E|\"If the RWI up was ≥ 1 and the RWI down < 1, then the contract was bought.\"",
+   "X|\"The long position was held until the RWI down ≥ 1, while the RWI up < 1, at which time the system liquidated the long position and went short.\"",
+   "X|\"In all cases, signals generated one day were acted upon the next. If an entry signal was generated one day, then the next day's opening price was used for the entry price. If an exit signal was generated one day, then the next day's open was used for the exit price.\""
+  ],
+  "short": [
+   "F|\"The maximum RWI lookback period was set at 65 days. For the RWI, I used the algorithm that if both the RWI down and the RWI up were greater than 1, no signal was given. A signal was generated only when one index was greater than 1, while the other was less than 1. Like the XMA and the swing chart, the RWI proved continuously to be in the market.\"",
+   "F|\"To create a random walk index, find the lowest low for the prior n days (65 days in the example used in \"Comparing three indicators\"). That low occurred k days ago. Then find the average range for the last k days. If the difference between today's high and the lowest low is greater than or equal to the square root of k multiplied by the average range (this quantity is the RWI up), then the market is considered to be trending up.\"",
+   "F|\"The RWI down is found in a similar fashion using the highest high of the last n days and comparing it with today's low.\"",
+   "E|\"The long position was held until the RWI down ≥ 1, while the RWI up < 1, at which time the system liquidated the long position and went short.\"",
+   "X|The book gives no exit rule for a short position.",
+   "X|\"In all cases, signals generated one day were acted upon the next. If an entry signal was generated one day, then the next day's opening price was used for the entry price. If an exit signal was generated one day, then the next day's open was used for the exit price.\""
+  ]
+ }
+}

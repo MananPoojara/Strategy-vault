@@ -1,0 +1,17 @@
+{
+ "evfv_connoisseur": {
+  "source": "Forex Virtuoso, Forex Connoisseur, PDF p.38 (setup), p.40 (long), p.42 (short) and p.43 (exit)",
+  "long": [
+   "F|Attach Stochastic with setting 5, 3 and 3 on top of AC.",
+   "E|Enter your long trade position when the following conditions satisfied: Green AC is above 0 level; Stochastic is above 0 level",
+   "X|Do Opposite Buy/Sell signal or as per Money Management.",
+   "X|Money Management: 1. Trade with 5 Lots with Stop Loss 100 pips away 2. Take Profit on 1st Lot at 50 pips. Move Stop Loss to Break Even (BE). 3. Take Profit on 2nd Lot at 100 pips. 4. Take Profit on 3rd Lot at 150 pips. 5. Take Profit on 4th Lot at 200 pips. 6. Let the 5th Lot run until you see an opposite entry signal."
+  ],
+  "short": [
+   "F|Attach Stochastic with setting 5, 3 and 3 on top of AC.",
+   "E|Enter your short trade position when the following conditions satisfied: RED AC is below 0 level; Stochastic is below 0 level",
+   "X|Do Opposite Buy/Sell signal or as per Money Management.",
+   "X|Money Management: 1. Trade with 5 Lots with Stop Loss 100 pips away 2. Take Profit on 1st Lot at 50 pips. Move Stop Loss to Break Even (BE). 3. Take Profit on 2nd Lot at 100 pips. 4. Take Profit on 3rd Lot at 150 pips. 5. Take Profit on 4th Lot at 200 pips. 6. Let the 5th Lot run until you see an opposite entry signal."
+  ]
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "fxsail_teeny": {
+  "source": "Forex Sailing (Borowski), Netless Candles and Netless Teeny Days, PDF p.133, 135-137 (long and short)",
+  "long": [
+   "F|\"If you find a 50 pip or smaller day (on EUR/USD; may be different for different pairs) then certainly go for it.\"",
+   "F|\"After the close of a DAY candle (after 5pm EST) then you simply place a “Netless Straddle”\"",
+   "E|\"one trade on the high of the now “yesterday” candle (to buy long)\" \"You simply straddle the candle and hope for the best!\"",
+   "X|\"if the market ends up reversing then the other entry order on the other end of the candle will act as a stop.\"",
+   "X|\"At the very least, if I wanted to restrict myself to a “Roulette” type of trade then I’d at least use the “Average Daily Movement” (learned in the section on ATR) as the limit (say 112 pips).\""
+  ],
+  "short": [
+   "F|\"If you find a 50 pip or smaller day (on EUR/USD; may be different for different pairs) then certainly go for it.\"",
+   "F|\"After the close of a DAY candle (after 5pm EST) then you simply place a “Netless Straddle”\"",
+   "E|\"and the other trade on the low of yesterday’s candle (to sell short)\" \"You simply straddle the candle and hope for the best!\"",
+   "X|\"if the market ends up reversing then the other entry order on the other end of the candle will act as a stop.\"",
+   "X|\"At the very least, if I wanted to restrict myself to a “Roulette” type of trade then I’d at least use the “Average Daily Movement” (learned in the section on ATR) as the limit (say 112 pips).\""
+  ]
+ }
+}

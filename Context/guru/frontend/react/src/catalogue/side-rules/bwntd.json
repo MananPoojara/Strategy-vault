@@ -1,0 +1,17 @@
+{
+ "bwntd_ao_flip": {
+  "source": "Bill Williams, New Trading Dimensions, Ch.5 The Awesome Oscillator, PDF p.46-47 (long) and p.46-47 (short)",
+  "long": [
+   "F|The AO is a 34-bar simple moving average of the bar's midpoints (H - L)/2 that is subtracted from a 5-bar simple moving average of the midpoints (H - L)/2.",
+   "F|We color green any histogram bar that is higher than the previous histogram bar, and we color red any histogram bar that is lower than the previous bar.",
+   "E|You stay short until it turns up, and then call and say, \"Buy at the market.\"",
+   "X|When the oscillator turns down, you simply call your broker and say, \"Sell at the market.\""
+  ],
+  "short": [
+   "F|The AO is a 34-bar simple moving average of the bar's midpoints (H - L)/2 that is subtracted from a 5-bar simple moving average of the midpoints (H - L)/2.",
+   "F|We color green any histogram bar that is higher than the previous histogram bar, and we color red any histogram bar that is lower than the previous bar.",
+   "E|When the oscillator turns down, you simply call your broker and say, \"Sell at the market.\"",
+   "X|You stay short until it turns up, and then call and say, \"Buy at the market.\""
+  ]
+ }
+}

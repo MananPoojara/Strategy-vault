@@ -1,0 +1,30 @@
+{
+ "lwnl_bonds_oct": {
+  "source": "Larry Williams' Commodity Timing, September 1996 (Vol. 33 No. 9), OCTOBER OPPORTUNITIES, newsletter scan p.3 (long and short)",
+  "long": [
+   "E|\"The entry rule is the same for both markets; buy long on the 9th trading (not calendar) day of the month.\"",
+   "X|\"For the S&P exit on the close two days after entry or with a $1,500 stop, for Bonds, three days after entry with a $900 stop.\""
+  ],
+  "short": [
+   "E|\"The sell date is the 17th trading day of the month with the same exit dates and targets.\"",
+   "X|\"For the S&P exit on the close two days after entry or with a $1,500 stop, for Bonds, three days after entry with a $900 stop.\""
+  ]
+ },
+ "lwnl_proj_contra": {
+  "source": "Larry Williams' Commodity Timing, September 1995 (Vol. 29 No. 9), AND NOW A SYSTEM USING THE PROJECTED HIGH/LOW FORMULA, newsletter scan p.2 (formula) and p.3 (rules) (long and short)",
+  "long": [
+   "F|\"PROJECTED HIGH = Todays High+Low+Close /3 x 2 - Todays Low\"",
+   "F|\"PROJECTED LOW= Todays High+Low+Close /3 X 2 -Todays High\"",
+   "F|\"buys the S&P 500 only on Monday, Tuesday and Wednesday\"",
+   "E|\"If the open tomorrow is less than the projected low from the preceding day I will then buy at the projected low figure.\"",
+   "X|\"The exit is my old buddy Bail Out with a $750 stop in the Bonds, $1,750 in the S&P.\""
+  ],
+  "short": [
+   "F|\"PROJECTED HIGH = Todays High+Low+Close /3 x 2 - Todays Low\"",
+   "F|\"PROJECTED LOW= Todays High+Low+Close /3 X 2 -Todays High\"",
+   "F|\"The S&P are to be sold, given the opening requirement only on Monday, Tuesday and Wednesday.\"",
+   "E|\"if the open tomorrow is greater than the projected high from the preceding day I will sell should prices come back to that value.\"",
+   "X|\"The exit is my old buddy Bail Out with a $750 stop in the Bonds, $1,750 in the S&P.\""
+  ]
+ }
+}

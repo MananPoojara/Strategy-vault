@@ -1,0 +1,19 @@
+{
+ "tszlb_pctb": {
+  "source": "ZeroLag.txt, smoothed %b system (TradeStation code in the Pruitt & Hill Building Winning Trading Systems with TradeStation code folder; code listing, no page numbers; read in full from the research share)",
+  "long": [
+   "F|\"Input: Price(Close), Length(5), StdDevUp(1), StdDevDn(-1), MALength( 200 ), LongExit(.9), ShortExit(.1), Smooth(3);\"",
+   "F|\"BBTop = BollingerBand(Price, Length, StdDevUp); BBBot = BollingerBand(Price, Length, StdDevDn); percentb = (Close - BBBot) / (BBTop - BBBot);\"",
+   "F|\"SmoothMA = MAcoef1*Price + MAcoef2*Price[1] + MAcoef3*Price[2];\" \"Smoothb = coef1*percentb + coef2*Smoothb[1] + coef3*Smoothb[2];\"",
+   "E|\"{ Long Rules} If Price > SmoothMA and Smoothb < ShortExit and Smoothb[1] < ShortExit and Smoothb[2] < ShortExit then Buy next bar at Open;\"",
+   "X|\"If Smoothb > LongExit then ExitLong on Close;\""
+  ],
+  "short": [
+   "F|\"Input: Price(Close), Length(5), StdDevUp(1), StdDevDn(-1), MALength( 200 ), LongExit(.9), ShortExit(.1), Smooth(3);\"",
+   "F|\"BBTop = BollingerBand(Price, Length, StdDevUp); BBBot = BollingerBand(Price, Length, StdDevDn); percentb = (Close - BBBot) / (BBTop - BBBot);\"",
+   "F|\"SmoothMA = MAcoef1*Price + MAcoef2*Price[1] + MAcoef3*Price[2];\" \"Smoothb = coef1*percentb + coef2*Smoothb[1] + coef3*Smoothb[2];\"",
+   "E|\"{ Short Rules } If Price < SmoothMA and Smoothb > LongExit and Smoothb[1] > LongExit and Smoothb[2] > LongExit then Sell next bar at Open;\"",
+   "X|\"If Smoothb < ShortExit then ExitShort on Close;\""
+  ]
+ }
+}

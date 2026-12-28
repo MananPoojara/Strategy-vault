@@ -1,0 +1,92 @@
+{
+ "t2w_cts": {
+  "source": "Trade-to-Win, The Crouching Tiger System manual (tradingsystemsthatwork.com, 2008), Crouching Tiger Standard System rules, PDF p.4 (long and short, printed in full)",
+  "long": [
+   "F|\"1. The closing price must be greater than the 200 day simple moving average.\"",
+   "E|\"2. The 2 period RSI of the closing price must be less than 40 for the last 3 days.\" \"If both rules are met then enter a long position at the market open the next day.\"",
+   "A|\"3. If at least one day has passed and the first two rules are still valid then enter a second long position at the market open the next day.\"",
+   "X|\"4. The 2 period RSI of the closing price must be greater than 70.\" \"Any long positions should be exited at the market open the next day when the condition in rule 4 is met.\""
+  ],
+  "short": [
+   "F|\"1. The closing price must be less than the 200 day simple moving average.\"",
+   "E|\"2. The 2 period RSI of the closing price must be greater than 60 for the last 3 days.\" \"If both rules are met then enter a short position at the market open the next day.\"",
+   "A|\"3. If at least one day has passed and the first two rules are still valid then enter a second short position at the market open the next day.\"",
+   "X|\"4. The 2 period RSI of the closing price must be less than 30.\" \"Any short positions should be covered at the market open the next day when the condition in rule 4 is met.\""
+  ]
+ },
+ "t2w_cts_plus": {
+  "source": "Trade-to-Win, The Crouching Tiger System manual (tradingsystemsthatwork.com, 2008), The Crouching Tiger + System rules, PDF p.9 (long and short, printed in full)",
+  "long": [
+   "F|\"1. The closing price must be greater than the 200 day simple moving average.\"",
+   "E|\"2. The 2 period RSI of the closing price must be less than 40 for the last 4 days.\" \"If both rules are met then enter a long position at the market open the next day.\"",
+   "A|\"3. If at least one day has passed and the first two rules are still valid then enter a second long position at the market open the next day.\"",
+   "X|\"4. The 2 period RSI of the closing price must be greater than 70.\" \"Any long positions should be exited at the market open the next day when the condition in rule 4 is met.\""
+  ],
+  "short": [
+   "F|\"1. The closing price must be less than the 200 day simple moving average.\"",
+   "E|\"2. The 2 period RSI of the closing price must be greater than 60 for the last 4 days.\" \"If both rules are met then enter a short position at the market open the next day.\"",
+   "A|\"3. If at least one day has passed and the first two rules are still valid then enter a second short position at the market open the next day.\"",
+   "X|\"4. The 2 period RSI of the closing price must be less than 30.\" \"Any short positions should be covered at the market open the next day when the condition in rule 4 is met.\""
+  ]
+ },
+ "t2w_cts_stock": {
+  "source": "Trade-to-Win, The Crouching Tiger System manual (tradingsystemsthatwork.com, 2008), The Crouching Tiger System for Stocks rules, PDF p.12 (long and short, printed in full)",
+  "long": [
+   "F|\"1. The closing price must be greater than the 200 day simple moving average.\"",
+   "E|\"2. The 2 period RSI of the closing price must be less than 40 for the last 5 days.\" \"If both rules are met then enter a long position at the market open the next day.\"",
+   "A|\"3. If at least one day has passed and the first two rules are still valid then enter a second long position at the market open the next day.\"",
+   "X|\"4. The 2 period RSI of the closing price must be greater than 70.\" \"Any long positions should be exited at the market open the next day when the condition in rule 4 is met.\""
+  ],
+  "short": [
+   "F|\"1. The closing price must be less than the 200 day simple moving average.\"",
+   "E|\"2. The 2 period RSI of the closing price must be greater than 60 for the last 5 days.\" \"If both rules are met then enter a short position at the market open the next day.\"",
+   "A|\"3. If at least one day has passed and the first two rules are still valid then enter a second short position at the market open the next day.\"",
+   "X|\"4. The 2 period RSI of the closing price must be less than 30.\" \"Any short positions should be covered at the market open the next day when the condition in rule 4 is met.\""
+  ]
+ },
+ "t2w_mrx": {
+  "source": "Trade-to-Win, The MRX Swing Trading System manual (TechnicalTradingIndicators.com), MRX Standard System Rules, PDF p.3 (long and short, printed in full)",
+  "long": [
+   "F|\"1. The close must be greater than the 200XMA.\"",
+   "E|\"2. The close 1 bar ago must be below the 5XMA.\" \"3. The close must close lower for at least 1 consecutive bar.\" \"If the first 3 rules above are met then we enter our first long position at the open on the next trading day.\"",
+   "A|\"4. At least 1 bar has passed since the first long position was entered.\" \"5. The close must close lower for at least 2 consecutive bars.\" \"If rules 4 and 5 are met then we enter our second long position at the open of the next trading day.\"",
+   "X|\"6. The close is greater than or equal to the 5XMA.\" \"If rule 6 is met then all long positions should be exited at the open of the next trading day.\""
+  ],
+  "short": [
+   "F|\"1. The close must be less than the 200XMA.\"",
+   "E|\"2. The close 1 bar ago must be above the 5XMA.\" \"3. The close must close higher for at least 1 consecutive bar.\" \"If the first 3 rules above are met then we enter our first short position at the open on the next trading day.\"",
+   "A|\"4. At least 1 bar has passed since the first short position was entered.\" \"5. The close must close higher for at least 2 consecutive bars.\" \"If rules 4 and 5 are met then we enter our second short position at the open of the next trading day.\"",
+   "X|\"6. The close is less than or equal to the 5XMA.\" \"If rule 6 is met then all short positions should be exited at the open of the next trading day.\""
+  ]
+ },
+ "t2w_mrx_plus": {
+  "source": "Trade-to-Win, The MRX Swing Trading System manual (TechnicalTradingIndicators.com), MRX+ System Rules, PDF p.7 (long and short, printed in full)",
+  "long": [
+   "F|\"1. The close must be greater than the 200XMA.\"",
+   "E|\"2. The close 2 bars ago must be below the 5XMA.\" \"3. The close must close lower for at least 2 consecutive bars.\" \"If the first 3 rules above are met then we enter our first long position at the open on the next trading day.\"",
+   "A|\"4. At least 1 bar has passed since the first long position was entered.\" \"5. The close must close lower for at least 3 consecutive bars.\" \"If rules 4 and 5 are met then we enter our second long position at the open of the next trading day.\"",
+   "X|\"6. The close is greater than or equal to the 5XMA.\" \"If rule 6 is met then all long positions should be exited at the open of the next trading day.\""
+  ],
+  "short": [
+   "F|\"1. The close must be less than the 200XMA.\"",
+   "E|\"2. The close 2 bars ago must be above the 5XMA.\" \"3. The close must close higher for at least 2 consecutive bars.\" \"If the first 3 rules above are met then we enter our first short position at the open on the next trading day.\"",
+   "A|\"4. At least 1 bar has passed since the first short position was entered.\" \"5. The close must close higher for at least 3 consecutive bars.\" \"If rules 4 and 5 are met then we enter our second short position at the open of the next trading day.\"",
+   "X|\"6. The close is less than or equal to the 5XMA.\" \"If rule 6 is met then all short positions should be exited at the open of the next trading day.\""
+  ]
+ },
+ "t2w_mrx_stock": {
+  "source": "Trade-to-Win, The MRX Swing Trading System manual (TechnicalTradingIndicators.com), Applying The MRX System Rules To Stocks, PDF p.10 (long and short, printed in full)",
+  "long": [
+   "F|\"1. The close must be greater than the 200XMA.\"",
+   "E|\"2. The close 4 bars ago must be below the 10XMA.\" \"3. The close must close lower for at least 4 consecutive bars.\" \"If the first 3 rules above are met then we enter our first long position at the open on the next trading day.\"",
+   "A|\"4. At least 2 bars have passed since the first long position was entered.\" \"5. The close must close lower for at least 6 consecutive bars.\" \"If rules 4 and 5 are met then we enter our second long position at the open of the next trading day.\"",
+   "X|\"6. The close is greater than or equal to the 5XMA.\" \"If rule 6 is met then all long positions should be exited at the open of the next trading day.\""
+  ],
+  "short": [
+   "F|\"1. The close must be less than the 200XMA.\"",
+   "E|\"2. The close 4 bars ago must be above the 10XMA.\" \"3. The close must close higher for at least 4 consecutive bars.\" \"If the first 3 rules above are met then we enter our first short position at the open on the next trading day.\"",
+   "A|\"4. At least 2 bars have passed since the first short position was entered.\" \"5. The close must close higher for at least 6 consecutive bars.\" \"If rules 4 and 5 are met then we enter our second short position at the open of the next trading day.\"",
+   "X|\"6. The close is less than or equal to the 5XMA.\" \"If rule 6 is met then all short positions should be exited at the open of the next trading day.\""
+  ]
+ }
+}

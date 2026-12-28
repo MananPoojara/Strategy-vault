@@ -1,0 +1,50 @@
+{
+ "pbuel_rev2": {
+  "source": "Putt & Brower, Using EasyLanguage 2000, Ch.4 2% Reversal System (Sidebar 4:5), PDF p.48 (long and short)",
+  "long": [
+   "F|If Close < Close[5] Then Begin UpTrend = 0; DnTrend = 1; LoPrice = Lowest(Low,5); Lo2 = LoPrice * .02; LgEntry = LoPrice + Lo2; End;",
+   "E|If DnTrend = 1 Then Buy(\"2% LE\") at LgEntry Stop:",
+   "X|The position is held until the price action moves 2% below the highest high of the last 5 bars.",
+   "X|With this system, you are always in the market."
+  ],
+  "short": [
+   "F|If Close > Close[5] Then Begin UpTrend = 1; DnTrend = 0; HiPrice = Highest(High,5); Hi2 = HiPrice * .02; ShEntry = HiPrice - Hi2; End;",
+   "E|If UpTrend = 1 Then Sell(\"2% SE\") at ShEntry Stop:",
+   "X|With this system, you are always in the market. The book prints the exit in words only for the long side."
+  ]
+ },
+ "pbuel_trend_daily": {
+  "source": "Putt & Brower, Using EasyLanguage 2000, Ch.4 Trend Daily Trading System (Sidebar 4:4), PDF p.46 (long and short)",
+  "long": [
+   "F|MA = Average(Close,Len);",
+   "E|IF Close > MA and LowestBar(Low,3) = 0 Then Buy(\"Trend LE\") at High + 1 Point Stop;",
+   "X|If MarketPosition = 1 then ExitLong(\"Trend LPO\") at EntryPrice + (PO/BigPointValue) Limit;",
+   "X|If MarketPosition = 1 then ExitLong(\"Trend LX\") at EntryPrice - (MMSTOP/BigPointValue) Stop;"
+  ],
+  "short": [
+   "F|MA = Average(Close,Len);",
+   "E|IF Close < MA and HighestBar(High,3) = 0 Then Sell(\"Trend SE\") at Low - 1 Point Stop;",
+   "X|If MarketPosition = -1 then ExitShort(\"Trend SPO\") at EntryPrice - (PO/BigPointValue) Limit;",
+   "X|If MarketPosition = -1 then ExitShort(\"Trend SX\") at EntryPrice + (MMSTOP/BigPointValue) Stop;"
+  ]
+ },
+ "pbuel_rsi_pr": {
+  "source": "Putt & Brower, Using EasyLanguage 2000, Ch.6 RSI-%R Daily Trading System (Sidebar 6:2), PDF p.69-70 (long and short)",
+  "long": [
+   "F|If PercentR(RLen) < BuyZone then begin SellFlag = False; BuyFlag = True; End;",
+   "F|If MarketPosition <> 0 then begin SellFlag = False; BuyFlag = False; End;",
+   "E|If PercentR(RLen) > BuyZone and BuyFlag and PercentR(RLen) crosses over RSI(C,RSILen) then Buy(\"RSI-%R LE\") at Market;",
+   "X|If PercentR(RLen) crosses under RSI(C,RSILen) then ExitLong(\"LX Cross-over\") at Market;",
+   "X|If PercentR(RLen) > SellZone then ExitLong(\"Zone LPO\") Market;",
+   "X|If MarketPosition = 1 then ExitLong(\"RSI-%R Stop LX\") EntryPrice - (RMMstop/BigPointValue) Stop;"
+  ],
+  "short": [
+   "F|If PercentR(RLen) > SellZone then begin SellFlag = True; BuyFlag = False; End;",
+   "F|If MarketPosition <> 0 then begin SellFlag = False; BuyFlag = False; End;",
+   "E|If PercentR(RLen) < SellZone and SellFlag and PercentR(RLen) crosses under RSI(C,RSILen) then Sell(\"RSI-%R SE\") at Market;",
+   "X|If PercentR(RLen) crosses over RSI(C,RSILen) then ExitShort(\"SX Cross-Over\") at Market;",
+   "X|If PercentR(RLen) < BuyZone then ExitShort(\"Zone SPO\") Market;",
+   "X|If MarketPosition = -1 then ExitShort(\"RSI-%R Stop SX\") EntryPrice + (RMMstop/BigPointValue) Stop;"
+  ]
+ }
+}

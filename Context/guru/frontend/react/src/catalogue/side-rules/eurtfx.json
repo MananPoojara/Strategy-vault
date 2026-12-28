@@ -1,0 +1,23 @@
+{
+ "eurtfx_fx4": {
+  "source": "EuroTrader FX-4 code listing (single text page, authors/batch-j/J1w/eurotrader.txt)",
+  "long": [
+   "F|Inputs: PcntStop(0.014000);",
+   "F|Mav21 = Average (CLOSE, 22) ;",
+   "F|Lstoploss = ENTRYPRICE-(CLOSE*PcntStop) ;",
+   "E|IF CURRENTBAR > 1 AND MACD (CLOSE, 11, 22)[1] CROSS OVER XAverage (MACD (CLOSE, 11, 22), 8)[1] AND MACD (CLOSE, 11, 22) > XAverage (MACD (CLOSE, 11, 22), 8) AND Mav21 > Mav21[1] AND Mav21[1] > Mav21[2] THEN BUY this bar at CLOSE;",
+   "X|IF MARKETPOSITION = 1 THEN BEGIN SELL (\"%Lstop\") next bar at Lstoploss STOP ; END ;",
+   "X|IF Mav21 < Mav21[1] AND Mav21[1] < Mav21[2] THEN SELL this bar at CLOSE ;",
+   "X|IF MACD (CLOSE, 11, 22)[1] CROSS UNDER XAverage (MACD (CLOSE, 11, 22), 8)[1] AND MACD (CLOSE, 11, 22) < XAverage (MACD (CLOSE, 11, 22), 8) THEN SELL this bar at CLOSE ;"
+  ],
+  "short": [
+   "F|Inputs: PcntStop(0.014000);",
+   "F|Mav21 = Average (CLOSE, 22) ;",
+   "F|Sstoploss = ENTRYPRICE+(CLOSE*PcntStop) ;",
+   "E|IF CURRENTBAR > 1 AND MACD (CLOSE, 11, 22)[1] CROSS UNDER XAverage (MACD (CLOSE, 11, 22), 8)[1] AND MACD (CLOSE, 11, 22) < XAverage (MACD (CLOSE, 11, 22), 8) AND Mav21 < Mav21[1] AND Mav21[1] < Mav21[2] THEN SELLSHORT this bar at CLOSE ;",
+   "X|IF MARKETPOSITION =-1 THEN BEGIN BUYTOCOVER (\"%Sstop\") next bar at Sstoploss STOP ; END ;",
+   "X|IF Mav21 > Mav21[1] AND Mav21[1] > Mav21[2] THEN BUYTOCOVER this bar at CLOSE ;",
+   "X|IF CURRENTBAR > 1 AND MACD (CLOSE, 11, 22)[1] CROSS OVER XAverage (MACD (CLOSE, 11, 22), 8)[1] AND MACD (CLOSE, 11, 22) > XAverage (MACD (CLOSE, 11, 22), 8) THEN BUYTOCOVER this bar at CLOSE ;"
+  ]
+ }
+}

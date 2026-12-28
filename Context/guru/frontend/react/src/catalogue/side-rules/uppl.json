@@ -1,0 +1,25 @@
+{
+ "uppl_plunger": {
+  "source": "Floyd Upperman, Commitments of Traders, ch.6 Plunger Patterns, PDF p.103 (criteria, three-day rule), p.104-105 (stops, entry), p.111-112 (18-day moving average two-day rule)",
+  "long": [
+   "F|\"The criteria for the daily plunger are that the market must meet or exceed a new 10-day high or 10-day low and then close in the opposite direction and in the top or bottom 30 percent of that day’s range.\"",
+   "F|\"The entire price range for that day must also be at least one-third of an average day’s range for that market.\"",
+   "E|\"A forward plunger occurs when the market meets or exceeds its 10-day low and then reverses intraday and closes in the upper 30 percent of the day’s range.\"",
+   "E|\"In the case of a forward plunger, the market must exceed the plunger day high within three days following the plunger; otherwise, the plunger expires.\"",
+   "E|\"While trading on plunger patterns, I avoid buying or selling gap-opens or sharp moves immediately following this pattern.\"",
+   "X|\"If the market moves higher following a forward plunger day, the low of that plunger is the logical area to place a protective sell stop as you enter a long (buy) position\"",
+   "X|\"You can take this stop placement a step further and use a stop close only type of protective stop.\"",
+   "X|\"In an uptrend, the stop would be placed below the 18-day moving average and would be activated if the market closed for two consecutive days below that level.\""
+  ],
+  "short": [
+   "F|\"The criteria for the daily plunger are that the market must meet or exceed a new 10-day high or 10-day low and then close in the opposite direction and in the top or bottom 30 percent of that day’s range.\"",
+   "F|\"The entire price range for that day must also be at least one-third of an average day’s range for that market.\"",
+   "E|\"A reverse plunger occurs when a market meets or exceeds its 10-day high and then reverses intraday and closes in the lower 30 percent of the day’s range.\"",
+   "E|\"In the case of a reverse plunger, the market must exceed the plunger day low within three days following the plunger formation, or the plunger expires.\"",
+   "E|\"While trading on plunger patterns, I avoid buying or selling gap-opens or sharp moves immediately following this pattern.\"",
+   "X|\"With a reverse plunger, the high of the plunger should not be penetrated if the market is turning. The high of the plunger is the logical place for a protective buy stop as you enter a short (sell) position\"",
+   "X|\"You can take this stop placement a step further and use a stop close only type of protective stop.\"",
+   "X|\"In a downtrend, the reverse would occur.\""
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "scpass_vix": {
+  "source": "Stocks & Commodities V.22:11 (Passarelli, \"A Simple System\"), 250PASS.pdf p.1 (long) and p.1 (short)",
+  "long": [
+   "F|\"Applying just two moving averages to daily charts of the CBOE Volatility Index (VIX) and Standard & Poor's 500 index (SPX) allows you to construct a simple but robust trend indicator\"",
+   "E|\"Go long when the VIX daily-chart five-period moving average crosses below the 20-period moving average with price action below both.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Applying just two moving averages to daily charts of the CBOE Volatility Index (VIX) and Standard & Poor's 500 index (SPX) allows you to construct a simple but robust trend indicator\"",
+   "E|\"Go short when the VIX daily-chart five-period moving average crosses above the 20-period moving average with price action above both.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

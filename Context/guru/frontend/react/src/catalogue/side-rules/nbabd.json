@@ -1,0 +1,15 @@
+{
+ "nbabd_breakaway": {
+  "source": "Stephen Pierce (ed.), Amazing Trading Plans, NetPicks BreakAway or BreakDown Trading System, Amazing Manual.pdf pp.88-93 (text copy authors/batch-c/C2w/pierce_netpicks.txt; Buy/Long p.89, example p.90, Sell/Short p.91)",
+  "long": [
+   "F|\"Use a daily chart of a stock that fits our criteria.\" \"Put the Average True Range (ATR) on the chart of a 7 period and 14 period duration.\" \"Put the stochastic (Fast) on your chart; we like to use either a 14 or 20 period.\"",
+   "E|\"Buy/Long:\" \"The Stochastic needs to read 20 or less.\" \"If the stock you are trading has a stochastic of 20 or less, then you have the potential for a buy set-up.\" \"Take the greater of the two Average True Range figures for the current trading day.\" \"Add the Average True Range number to the high of the current trading day. This becomes your buy stop price for the next trading day.\" \"That buy stop remains valid until filled.\"",
+   "X|\"Your protective stop will be a break below the set-up bar.\" \"Your profit target can be set several ways.\" \"You can look to take gains at a multiple of the Average True Range such as 1.0x, 1.50x, 2.0x.\" \"Or, you can look at your risk and multiply that by 1.5x to make sure you are looking to gain more than you are risking.\" \"In addition, should a trade set up in the opposite direction, you would exit there.\""
+  ],
+  "short": [
+   "F|\"Use a daily chart of a stock that fits our criteria.\" \"Put the Average True Range (ATR) on the chart of a 7 period and 14 period duration.\" \"Put the stochastic (Fast) on your chart; we like to use either a 14 or 20 period.\"",
+   "E|\"Sell/Short:\" \"The Stochastic needs to read 80 or greater.\" \"If the stock you are trading has a stochastic of 80 or greater, then you have the potential for a buy set-up.\" \"Take the greater of the two Average True Range figures for the current trading day.\" \"Subtract the Average True Range number from the low of the current trading day. This becomes your sell short stop price for the next trading day.\"",
+   "X|\"Your protective stop will be a break above the set-up bar.\" \"Your profit target can be set several ways.\" \"You can look to take gains at a multiple of the Average True Range such as 1.0x, 1.50x, 2.0x.\" \"Or you can look at your risk and multiply that by 1.5x to make sure you are looking to gain more than you are risking.\" \"In addition, should a trade set up in the opposite direction, you would exit there.\""
+  ]
+ }
+}

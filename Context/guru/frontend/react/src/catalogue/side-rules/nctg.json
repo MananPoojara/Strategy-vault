@@ -1,0 +1,17 @@
+{
+ "nctg_vftt_wheat": {
+  "source": "George Kleinman, The New Commodity Trading Guide, Ch. 4 The Voice from the Tomb (Super Seasonal #1), printed pp.47-50 (pdf pp.55-58, catalog text D044736), read as text",
+  "long": [
+   "F|\"Then my friend shared the VFTT dates for the wheat market:\"",
+   "E|\"Buy May wheat on February 22\" \"Buy December wheat on July 1\" \"Buy March wheat on November 28\"",
+   "E|\"The criteria was simple: I would buy or sell at the close of each date\" \"If a date fell on a Saturday, I would take the trade on the Friday close; if the date fell on a Sunday, I would use the Monday close.\"",
+   "X|\"risk 15¢ per bushel, or $750 per contract, to make 15¢, or $750 per contract.\""
+  ],
+  "short": [
+   "F|\"Then my friend shared the VFTT dates for the wheat market:\"",
+   "E|\"Sell March wheat on January 10\" \"Sell July wheat on May 10\" \"Sell December wheat on September 10\"",
+   "E|\"The criteria was simple: I would buy or sell at the close of each date\" \"If a date fell on a Saturday, I would take the trade on the Friday close; if the date fell on a Sunday, I would use the Monday close.\"",
+   "X|\"risk 15¢ per bushel, or $750 per contract, to make 15¢, or $750 per contract.\""
+  ]
+ }
+}

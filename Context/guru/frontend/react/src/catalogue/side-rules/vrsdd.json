@@ -1,0 +1,29 @@
+{
+ "vrsdd_double_doji": {
+  "source": "Vladimir Ribakov, The Secret of the Double Doji Forex Trading Strategy, printed p.5-6 (definition), p.9-12 (orders, stops, methods) and p.13 (summary) [page numbers from the |Page footers in the e-book text]",
+  "long": [
+   "F|The meaning is that the opening and closing price of the candle are the same.",
+   "F|Note: a candle with a body of just a few pips, 2-4 pips, is considered a Doji.",
+   "F|That is why the first condition for this strategy is to identify 2 Dojis one after the other.",
+   "F|You should mark the borders of the two Dojis.",
+   "E|Place 2 pending orders. One in case the market breaks the upper border of the Dojis (1 pip above it is enough) [the buy order].",
+   "E|When one of the orders executed, I'll cancel the other one.",
+   "X|For a Buy (Long) trade, place the Stop Loss 1 pip below the Doji's lower border.",
+   "X|Trade management method 1: Take profit is equal to the Stop Loss.",
+   "X|Trade management method 2: You open 2 identical trades. The first has a Stop Loss equal to the Take Profit. The second has a profit target which is double the Stop Loss. It's a good idea to move the Stop Loss to the opening price of the trade (\"Break Even\") once the first trade exited in profit.",
+   "X|Trade management method 3: Open one trade with a profit target which is half the Stop Loss. This is where I'll close 80% of the trade. The second profit target, for the remaining 0.2 lots, would be x2 of the Stop Loss."
+  ],
+  "short": [
+   "F|The meaning is that the opening and closing price of the candle are the same.",
+   "F|Note: a candle with a body of just a few pips, 2-4 pips, is considered a Doji.",
+   "F|That is why the first condition for this strategy is to identify 2 Dojis one after the other.",
+   "F|You should mark the borders of the two Dojis.",
+   "E|Place 2 pending orders. [the first one, for buys, is in the long list] and one in case the market breaks the lower border (1 pip below) [the sell order].",
+   "E|When one of the orders executed, I'll cancel the other one.",
+   "X|For a Sell (Short) trade, place the Stop Loss 1 pip above the Doji's upper border.",
+   "X|Trade management method 1: Take profit is equal to the Stop Loss.",
+   "X|Trade management method 2: You open 2 identical trades. The first has a Stop Loss equal to the Take Profit. The second has a profit target which is double the Stop Loss. It's a good idea to move the Stop Loss to the opening price of the trade (\"Break Even\") once the first trade exited in profit.",
+   "X|Trade management method 3: Open one trade with a profit target which is half the Stop Loss. This is where I'll close 80% of the trade. The second profit target, for the remaining 0.2 lots, would be x2 of the Stop Loss."
+  ]
+ }
+}

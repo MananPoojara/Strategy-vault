@@ -1,0 +1,104 @@
+{
+ "atm03_bb60": {
+  "source": "ACTIVE TRADER, Jan 2003, Trading System Lab \"Long-term volatility breakout system\", magazine p.50 (long and short rules both printed there)",
+  "long": [
+   "F|\"60-day Bollinger Bands (bands set two standard deviations above and below the moving average)\"",
+   "E|\"1. Go long on the open if yesterday's close is above the upper 60-day Bollinger Band.\"",
+   "X|\"2. Exit and enter a short trade if yesterday's close is below the lower 60-day Bollinger Band.\""
+  ],
+  "short": [
+   "F|\"60-day Bollinger Bands (bands set two standard deviations above and below the moving average)\"",
+   "E|\"2. Exit and enter a short trade if yesterday's close is below the lower 60-day Bollinger Band.\"",
+   "X|\"Reverse the rules for short trades.\" The book does not print the short exit in full."
+  ]
+ },
+ "atm03_tpe_ls": {
+  "source": "ACTIVE TRADER, Apr 2003, Trading System Lab (futures) \"Trend with pattern entry (TPE)\", magazine p.54 (long rules printed; short by inversion)",
+  "long": [
+   "F|\"1. Trend detection rule: The closing price must be above the 100-bar moving average.\"",
+   "E|\"2. Pullback entry rule: When two consecutive bars close below the previous bar's close, enter long on the next bar's open.\"",
+   "X|\"3. Stop rule: The stop-loss level is equal to the closing price minus four times the 10-bar average true range (ATR). Keep this stop-loss order active for the duration of the trade.\"",
+   "X|\"4. Exit rule: Exit at the market open when the trade closes with a 5-percent profit.\""
+  ],
+  "short": [
+   "F|\"Invert the rules to execute short trades.\" The book does not print the short trend rule in full.",
+   "E|\"Unlike the stock version of the system, the futures system goes short as well as long.\" The book does not print the short entry in full.",
+   "X|\"Keep this stop-loss order active for the duration of the trade.\" The book does not print the short stop level in full.",
+   "X|\"4. Exit rule: Exit at the market open when the trade closes with a 5-percent profit.\""
+  ]
+ },
+ "atm03_ch100_20": {
+  "source": "ACTIVE TRADER, Jun 2003, Trading System Lab \"100-20 channel breakout system\", magazine p.46 (stocks) and p.58 (futures column, all four rules and the stop-order sentence)",
+  "long": [
+   "F|\"In this test, one long channel length (100 days) was used for entries, and a short channel length (20 days) was used for exits.\"",
+   "E|\"1. Enter long on the next bar at the highest 100-day high.\"",
+   "X|\"2. Exit long on the next bar at the lowest 20-day low.\"",
+   "X|\"(All trades are executed as stop orders.)\""
+  ],
+  "short": [
+   "F|\"In this test, one long channel length (100 days) was used for entries, and a short channel length (20 days) was used for exits.\"",
+   "E|\"3. Enter short on the next bar at the lowest 100-day low.\"",
+   "X|\"4. Exit short on the next bar at the highest 20-day high.\"",
+   "X|\"(All trades are executed as stop orders.)\""
+  ]
+ },
+ "atm03_triple2": {
+  "source": "ACTIVE TRADER, Aug 2003, Trading System Lab (stocks) \"Triple screen\", magazine p.44",
+  "long": [
+   "F|\"Screen 1: The 200-bar SMA must be greater than its value 10 bars ago.\"",
+   "F|\"Screen 2: The low price must cross below the 15-bar SMA, the 100-bar SMA must be greater than its value 10 bars ago and 14-bar average directional movement index (ADX) must be greater than its value 10 bars ago.\"",
+   "E|\"Screen 3: Buy on a stop order at the previous bar's high plus one cent.\"",
+   "X|\"Stop-loss: Place a stop-loss order 2 percent below the basis price.\"",
+   "X|\"Profit target: Place a limit order 5 percent above the basis price.\"",
+   "X|\"Trend reversal: Exit the position if the 100-bar SMA is less than its value 10 bars ago.\""
+  ],
+  "short": [
+   "E|\"For short trades: Reverse the entry and exit conditions for short trades.\" The book does not print the short screens or the short entry stop in full.",
+   "X|\"The stop-loss level is 2 percent above or below the entry price.\" The book does not print the short profit target or trend-reversal exit in full (see the entry line)."
+  ]
+ },
+ "atm03_triple5": {
+  "source": "ACTIVE TRADER, Aug 2003, Trading System Lab (futures) \"Triple screen\", magazine p.54",
+  "long": [
+   "F|\"Screen 1: The 200-bar SMA must be greater than its value 10 bars ago.\"",
+   "F|\"Screen 2: The low price must cross below the 15-bar SMA, the 100-bar SMA must be greater than its value 10 bars ago and the 14-bar average directional movement index (ADX) must be greater than its value 10 bars ago.\"",
+   "E|\"Screen 3: Buy on a stop at the previous bar's high value plus one tick.\"",
+   "X|\"Stop-loss: Place a stop-loss order 5 percent below the basis price.\"",
+   "X|\"Profit target: Place a limit order 5 percent above the basis price.\"",
+   "X|\"Trend reversal: Exit the position if the 100-bar SMA is less than its value 10 bars ago.\""
+  ],
+  "short": [
+   "E|\"Short trades: Reverse the entry and exit conditions above for short trades.\" The book does not print the short screens or the short entry stop in full.",
+   "X|\"The stop-loss level is 5 percent above or below the entry price.\" The book does not print the short profit target or trend-reversal exit in full (see the entry line)."
+  ]
+ },
+ "atm03_shirley": {
+  "source": "ACTIVE TRADER, Jun 2003, Dan Shirley \"Dynamic position sizing\", Risk Control and Money Management binder PDF p.60 (text) and p.61 (Figure 1 code)",
+  "long": [
+   "F|\"which goes long or short on a breakout to a new high or low, respectively, after the first 30 minutes of trading.\"",
+   "F|\"In this basic system, long trades are forbidden after four consecutive up days\"",
+   "F|\"NotFourUp = (CloseD(1) < CloseD(2)) or (CloseD(2) < CloseD(3)) or (CloseD(3) < CloseD(4)) or CloseD(4) < CloseD(5);\"",
+   "F|\"Condition3 = (Time > Start1 and Time < Stop1) Or (Time > Start2 and Time < Stop2);\"",
+   "F|\"Condition4 = DailyWinners(Date) = 0 and DailyLosers(Date) = 0;\"",
+   "E|\"If Condition3 and condition4 and DoLong and NotFourUp Then begin ... Buy TrueSize Shares Next Bar HighD(0) + .02 Stop;\"",
+   "X|\"If Condition5 and MarketPosition = 1 and PositionProfit <=0 then Begin ... Sell TrueSize shares next bar (High + Low)/2 Limit;\"",
+   "X|\"Condition5 = MaxPositionProfit > FloorAmt;\"",
+   "X|\"Input:BailLimit(350),FloorAmt(350);\"",
+   "X|\"setstopposition; SetstopLoss(TrueRisk);\"",
+   "X|\"Exits occurred either at the end of the trading day or by triggering a stop-loss.\""
+  ],
+  "short": [
+   "F|\"which goes long or short on a breakout to a new high or low, respectively, after the first 30 minutes of trading.\"",
+   "F|\"short trades are forbidden after three consecutive down days\"",
+   "F|\"NotThreedown = (CloseD(1) > CloseD(2)) or (CloseD(2) > CloseD(3)) or (CloseD(3) > CloseD(4));\"",
+   "F|\"Condition3 = (Time > Start1 and Time < Stop1) Or (Time > Start2 and Time < Stop2);\"",
+   "F|\"Condition4 = DailyWinners(Date) = 0 and DailyLosers(Date) = 0;\"",
+   "E|\"If Condition3 and condition4 and DoShort and NotThreeDown Then Begin ... Sell Short TrueSize shares Next Bar LowD(0) - .02 stop;\"",
+   "X|\"If Condition5 and Marketposition = -1 and PositionProfit <=0 Then Begin ... Buy to cover TrueSize shares next bar (High + Low)/2 limit;\"",
+   "X|\"Condition5 = MaxPositionProfit > FloorAmt;\"",
+   "X|\"Input:BailLimit(350),FloorAmt(350);\"",
+   "X|\"setstopposition; SetstopLoss(TrueRisk);\"",
+   "X|\"Exits occurred either at the end of the trading day or by triggering a stop-loss.\""
+  ]
+ }
+}

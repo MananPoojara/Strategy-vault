@@ -1,0 +1,23 @@
+{
+ "lebsp_piranha": {
+  "source": "Piranha S&P Trading System v1.0 manual (LeBeau & Elden, 1999), Trading Rules (no page number)",
+  "long": [
+   "F|The Treasury Bond futures market is used to confirm the direction of the stock market. To go long in the S&P, the bond futures must have closed above their 120 day moving average.",
+   "F|The 14 day ADX must be greater than 15.",
+   "F|The 5 day RSI must be below 65.",
+   "E|If these conditions are satisfied then buy tomorrow on a stop order at today's close plus 0.25 Average True Ranges. (We use 30 days of data to calculate the ATR.)",
+   "X|If the highest close of the trade is 6 points ($1500) or more above our entry we will exit on a stop placed at the highest high of the trade minus 6 points.",
+   "X|If the close today is less than the entry price then we will place a sell stop at today's close minus 12 points ($3,000).",
+   "X|We will exit on a stop when our loss reaches $10,000."
+  ],
+  "short": [
+   "F|The Treasury Bond futures market is used to confirm the direction of the stock market. To go short in the S&P, the bond futures must have closed below their 120 day moving average.",
+   "F|The 14 day ADX must be greater than 15.",
+   "F|The 5 day RSI must be above 45.",
+   "E|If these conditions are satisfied then sell short tomorrow on a stop order at the highest high of the last two days minus 1.8 Average True Ranges. (We use 30 days of data to calculate the ATR.)",
+   "X|If the lowest close of the trade is 10 points ($2500) or more below our entry we will exit on a stop placed at the lowest low of the trade plus 8 points.",
+   "X|If the close today is greater than the entry price then we will place a buy stop at today's close plus 12 points ($3,000).",
+   "X|We will exit on a stop when our loss reaches $10,000."
+  ]
+ }
+}

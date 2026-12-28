@@ -1,0 +1,21 @@
+{
+ "scluisi_nr": {
+  "source": "Stocks & Commodities V.13 (Luisi, \"On Range Trading\"), PDF p.3 (long) and PDF p.3 (short)",
+  "long": [
+   "F|\"whenever the market's range is 3.00 points or lower\"",
+   "F|\"The first method is a simple range, obtained by subtracting the high from the low of the day\"",
+   "F|\"In currencies, such as the Swiss franc or the yen, 0.50 is good. On the other hand, in the S&P 500, 3.00 points is a good average.\"",
+   "E|\"look to buy when the high of the previous day is broken\"",
+   "X|\"what I like to do is place the stop-loss order at half the high/low range. If the high is 500.00 and the low is 497.00, the stop-loss order is placed at half the range, or 1.50 points from the entry (high or low).\"",
+   "X|\"Then liquidate the position at the close of trading for the day, or you could use your own exit method.\""
+  ],
+  "short": [
+   "F|\"whenever the market's range is 3.00 points or lower\"",
+   "F|\"The first method is a simple range, obtained by subtracting the high from the low of the day\"",
+   "F|\"In currencies, such as the Swiss franc or the yen, 0.50 is good. On the other hand, in the S&P 500, 3.00 points is a good average.\"",
+   "E|\"or sell when the low is broken.\"",
+   "X|\"what I like to do is place the stop-loss order at half the high/low range. If the high is 500.00 and the low is 497.00, the stop-loss order is placed at half the range, or 1.50 points from the entry (high or low).\"",
+   "X|\"Then liquidate the position at the close of trading for the day, or you could use your own exit method.\""
+  ]
+ }
+}

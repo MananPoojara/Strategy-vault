@@ -1,0 +1,32 @@
+{
+ "scachobs_200": {
+  "source": "Stocks & Commodities V.5:7 (Achelis, \"Forecasting the market with the overbought/oversold indicator\"), PDF pp.1 and 3 (long) and pp.1 and 3 (short)",
+  "long": [
+   "F|\"The OB/OS indicator is defined as the 10-day exponential moving average of advancing minus declining issues.\" (\"It is calculated by multiplying the value in column 4 by 0.18 and adding the result to the value of the previous day's column 5 multiplied by 0.82.\")",
+   "F|\"Readings above +200 imply an overbought condition and readings below -200 imply an oversold condition.\"",
+   "E|\"\\\"Buy\\\" arrows pointing up were drawn on the chart each time the OB/OS indicator fell below and then rose above the oversold level of -200.\"",
+   "X|\"long positions were closed anytime the OB/OS indicator fell below -200.\""
+  ],
+  "short": [
+   "F|\"The OB/OS indicator is defined as the 10-day exponential moving average of advancing minus declining issues.\" (\"It is calculated by multiplying the value in column 4 by 0.18 and adding the result to the value of the previous day's column 5 multiplied by 0.82.\")",
+   "F|\"Readings above +200 imply an overbought condition and readings below -200 imply an oversold condition.\"",
+   "E|\"Similarly, \\\"sell\\\" arrows pointing down were drawn when the OB/OS indicator rose above and then fell below the overbought level of +200.\"",
+   "X|\"Short positions were closed anytime the OB/OS indicator rose above the +200\""
+  ]
+ },
+ "scachobs_200_nse": {
+  "source": "Stocks & Commodities V.5:7 (Achelis, \"Forecasting the market with the overbought/oversold indicator\"), PDF pp.1 and 3 (long) and pp.1 and 3 (short)",
+  "long": [
+   "F|\"The OB/OS indicator is defined as the 10-day exponential moving average of advancing minus declining issues.\" (\"It is calculated by multiplying the value in column 4 by 0.18 and adding the result to the value of the previous day's column 5 multiplied by 0.82.\")",
+   "F|\"Readings above +200 imply an overbought condition and readings below -200 imply an oversold condition.\"",
+   "E|\"\\\"Buy\\\" arrows pointing up were drawn on the chart each time the OB/OS indicator fell below and then rose above the oversold level of -200.\"",
+   "X|\"long positions were closed anytime the OB/OS indicator fell below -200.\""
+  ],
+  "short": [
+   "F|\"The OB/OS indicator is defined as the 10-day exponential moving average of advancing minus declining issues.\" (\"It is calculated by multiplying the value in column 4 by 0.18 and adding the result to the value of the previous day's column 5 multiplied by 0.82.\")",
+   "F|\"Readings above +200 imply an overbought condition and readings below -200 imply an oversold condition.\"",
+   "E|\"Similarly, \\\"sell\\\" arrows pointing down were drawn when the OB/OS indicator rose above and then fell below the overbought level of +200.\"",
+   "X|\"Short positions were closed anytime the OB/OS indicator rose above the +200\""
+  ]
+ }
+}

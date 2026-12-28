@@ -1,0 +1,33 @@
+{
+ "ltsfut_stingray": {
+  "source": "LTS-Futures (Lapis Trading Systems), System: LTS Stingry (c) 2003, Open Code.txt from Open Code.rar (EasyLanguage; no page numbers; long and short)",
+  "long": [
+   "F|\"input: mark(0),lslen(30),pctup(1.425),pctdn(1.425),pctjup(0.35),pctjdn(0.50),prc(c);\"",
+   "F|\"j=lslen; if j<2 then j=2; jp1=j+1; bot=j*(j-1); a1=2*(2*j+1)/bot; a2=6/bot;\"",
+   "F|\"b1=12/(bot*(j+1)); b2=a2;\"",
+   "F|\"sumt=j*(j+1)/2; sumt2=j*(j+1)*(2*j+1)/6; tave=(j+1)/2;\"",
+   "F|\"for ii=1 to j begin sumx=sumx+prc[ii-1]; sumxt=sumxt+prc[ii-1]*(j-ii+1); end;\"",
+   "F|\"b0=b1*sumxt-b2*sumx; a0=(sumx/j)-b0*tave; xplus=a0+b0*jp1;\"",
+   "F|\"oneplus=1+(pctup/100); oneminus=1-(pctdn/100); h_ep=xplus; l_ep=xplus;\"",
+   "F|\"oneplus2=1+(pctjup/100); oneminus2=1-(pctjdn/100);\"",
+   "F|\"if bopos[1]<=0 then begin if xplus < l_ep then begin l_ep=xplus; buystop=l_ep*oneplus; end; if xplus >=buystop and prc>xplus[1] then begin bopos=1; h_ep=xplus; sellstop=h_ep*oneminus; end; end;\"",
+   "E|\"if marketposition<=0 then begin if bopos>0 and bopos[1]<>bopos then Buy(\"B%LSup\") Next Bar at market;\"",
+   "E|\"if xplus>xplus[2]*oneplus2 then begin bopos=1; h_ep=xplus; sellstop=h_ep*oneminus; Buy (\"Buy\") Next Bar at the market; end;\"",
+   "X|\"The book gives no exit rule.\""
+  ],
+  "short": [
+   "F|\"input: mark(0),lslen(30),pctup(1.425),pctdn(1.425),pctjup(0.35),pctjdn(0.50),prc(c);\"",
+   "F|\"j=lslen; if j<2 then j=2; jp1=j+1; bot=j*(j-1); a1=2*(2*j+1)/bot; a2=6/bot;\"",
+   "F|\"b1=12/(bot*(j+1)); b2=a2;\"",
+   "F|\"sumt=j*(j+1)/2; sumt2=j*(j+1)*(2*j+1)/6; tave=(j+1)/2;\"",
+   "F|\"for ii=1 to j begin sumx=sumx+prc[ii-1]; sumxt=sumxt+prc[ii-1]*(j-ii+1); end;\"",
+   "F|\"b0=b1*sumxt-b2*sumx; a0=(sumx/j)-b0*tave; xplus=a0+b0*jp1;\"",
+   "F|\"oneplus=1+(pctup/100); oneminus=1-(pctdn/100); h_ep=xplus; l_ep=xplus;\"",
+   "F|\"oneplus2=1+(pctjup/100); oneminus2=1-(pctjdn/100);\"",
+   "F|\"if bopos[1] >= 0 then begin if xplus > h_ep then begin h_ep=xplus; sellstop=h_ep*oneminus; end; if xplus <= sellstop and prc<xplus[1] then begin bopos=-1; l_ep=xplus; buystop=l_ep*oneplus; end; end;\"",
+   "E|\"if marketposition>=0 then begin if bopos<0 and bopos[1]<>bopos then Sell Short(\"S%LSdn\") Next Bar at market;\"",
+   "E|\"if xplus<xplus[2]*oneminus2 then begin bopos=-1; l_ep=xplus; buystop=l_ep*oneplus; Sell Short (\"Sell\") Next Bar at market; end;\"",
+   "X|\"The book gives no exit rule.\""
+  ]
+ }
+}

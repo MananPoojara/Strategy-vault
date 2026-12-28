@@ -1,0 +1,21 @@
+{
+ "tflp_turtle55": {
+  "source": "Trend Following Manifesto, LEAPS module (Turtle stock leg): LEAPS_2 PDF p.31 (printed 32) and LEAPS_1 PDF pp.36-44 (long: CVS p.36, Whirlpool p.44; short: Eli Lilly p.40, Sun Trust p.43)",
+  "long": [
+   "F|\"Use all existing Turtle Rules when trading LEAPs. Entry and exit signals should be based on moves of the underlying stock.\"",
+   "E|\"If you enter using a 55-day high or low then look for the 55-day breakout on the price of the underlying stock.\"",
+   "E|\"Signal: 55 Day High\"",
+   "A|\"Add unit at: Each ATR up\"",
+   "X|\"Exit: 20 day low made on April 26, 2016 at 171.20.\"",
+   "X|\"Exit: Stop loss order on May 18, 2016 at 100.28\" [3 ATR Stop: \"100.28 – (3*1.60)\" below the latest add]"
+  ],
+  "short": [
+   "F|\"Use all existing Turtle Rules when trading LEAPs. Entry and exit signals should be based on moves of the underlying stock.\"",
+   "E|\"If you enter using a 55-day high or low then look for the 55-day breakout on the price of the underlying stock.\"",
+   "E|\"Signal: 55 Day Low\"",
+   "A|\"Add unit at: Each ATR up\" [printed on the short examples too; their tables sell again at lower prices: 41.86, 40.91, 39.99, 39.01]",
+   "X|\"Exit: 20 Day high on March 3, 2016 at 36.55.\"",
+   "X|\"Exit: Stop loss order on 75.85 on April 15, 2016\" [3 ATR Stop: 69.91 + (3*1.98) = 75.85 above the latest add]"
+  ]
+ }
+}

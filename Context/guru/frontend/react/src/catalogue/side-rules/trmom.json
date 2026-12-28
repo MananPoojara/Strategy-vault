@@ -1,0 +1,16 @@
+{
+ "trmom_alert": {
+  "source": "Wolff, Trading on Momentum, Ch.14 Momentum Investing, PDF p.266 (printed 251, mid-range), p.267 (printed 252, long example) and p.268 (printed 253, reverse sentence)",
+  "long": [
+   "F|\"Up = ending above mid-range point\" \"Down = ending below mid-range point\"",
+   "E|\"Following a two-day downturn in a climbing market, we had one day where the market ended at the high on 1-8-2001. Let's pretend we bought at the QQQ at the end of the day based on expecting the uptrending market to continue.\"",
+   "X|\"The next day begins with a yellow alert because the market gapped DOWN. So if the market ends below mid-range, we EXIT.\"",
+   "X|\"If the market gaps DOWN, it would be two yellow alerts in a row, so we would exit.\""
+  ],
+  "short": [
+   "F|\"Up = ending above mid-range point\" \"Down = ending below mid-range point\"",
+   "E|\"You can reverse the procedure and do the same thing with negative momentum and follow some nice downtrends.\" The book does not print the short entry in full.",
+   "X|\"You can reverse the procedure and do the same thing with negative momentum and follow some nice downtrends.\" The book does not print the short exit in full."
+  ]
+ }
+}

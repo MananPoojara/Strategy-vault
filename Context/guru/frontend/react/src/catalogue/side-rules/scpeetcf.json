@@ -1,0 +1,106 @@
+{
+ "scpee_tcf": {
+  "source": "Stocks & Commodities V.20:3, \"Trend Continuation Factor\" (M.H. Pee), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"35-day + TCF = Sum of (+change) for the last 35 days – sum of (-CF) for the last 35 days\"",
+   "E|\"initiate your long positions at tomorrow's open if today's +TCF value is positive\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ],
+  "short": [
+   "F|\"35-day – TCF = Sum of (-change) for the last 35 days – sum of (+CF) of the last 35 days\"",
+   "E|\"Enter short positions at tomorrow's open if the -TCF is positive today\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ]
+ },
+ "scpee_tcf_6b": {
+  "source": "Stocks & Commodities V.20:3, \"Trend Continuation Factor\" (M.H. Pee), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"35-day + TCF = Sum of (+change) for the last 35 days – sum of (-CF) for the last 35 days\"",
+   "E|\"initiate your long positions at tomorrow's open if today's +TCF value is positive\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ],
+  "short": [
+   "F|\"35-day – TCF = Sum of (-change) for the last 35 days – sum of (+CF) of the last 35 days\"",
+   "E|\"Enter short positions at tomorrow's open if the -TCF is positive today\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ]
+ },
+ "scpee_tcf_6j": {
+  "source": "Stocks & Commodities V.20:3, \"Trend Continuation Factor\" (M.H. Pee), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"35-day + TCF = Sum of (+change) for the last 35 days – sum of (-CF) for the last 35 days\"",
+   "E|\"initiate your long positions at tomorrow's open if today's +TCF value is positive\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ],
+  "short": [
+   "F|\"35-day – TCF = Sum of (-change) for the last 35 days – sum of (+CF) of the last 35 days\"",
+   "E|\"Enter short positions at tomorrow's open if the -TCF is positive today\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ]
+ },
+ "scpee_tcf_6s": {
+  "source": "Stocks & Commodities V.20:3, \"Trend Continuation Factor\" (M.H. Pee), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"35-day + TCF = Sum of (+change) for the last 35 days – sum of (-CF) for the last 35 days\"",
+   "E|\"initiate your long positions at tomorrow's open if today's +TCF value is positive\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ],
+  "short": [
+   "F|\"35-day – TCF = Sum of (-change) for the last 35 days – sum of (+CF) of the last 35 days\"",
+   "E|\"Enter short positions at tomorrow's open if the -TCF is positive today\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ]
+ },
+ "scpee_tcf_cl": {
+  "source": "Stocks & Commodities V.20:3, \"Trend Continuation Factor\" (M.H. Pee), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"35-day + TCF = Sum of (+change) for the last 35 days – sum of (-CF) for the last 35 days\"",
+   "E|\"initiate your long positions at tomorrow's open if today's +TCF value is positive\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ],
+  "short": [
+   "F|\"35-day – TCF = Sum of (-change) for the last 35 days – sum of (+CF) of the last 35 days\"",
+   "E|\"Enter short positions at tomorrow's open if the -TCF is positive today\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ]
+ },
+ "scpee_tcf_gc": {
+  "source": "Stocks & Commodities V.20:3, \"Trend Continuation Factor\" (M.H. Pee), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"35-day + TCF = Sum of (+change) for the last 35 days – sum of (-CF) for the last 35 days\"",
+   "E|\"initiate your long positions at tomorrow's open if today's +TCF value is positive\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ],
+  "short": [
+   "F|\"35-day – TCF = Sum of (-change) for the last 35 days – sum of (+CF) of the last 35 days\"",
+   "E|\"Enter short positions at tomorrow's open if the -TCF is positive today\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ]
+ },
+ "scpee_tcf_si": {
+  "source": "Stocks & Commodities V.20:3, \"Trend Continuation Factor\" (M.H. Pee), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"35-day + TCF = Sum of (+change) for the last 35 days – sum of (-CF) for the last 35 days\"",
+   "E|\"initiate your long positions at tomorrow's open if today's +TCF value is positive\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ],
+  "short": [
+   "F|\"35-day – TCF = Sum of (-change) for the last 35 days – sum of (+CF) of the last 35 days\"",
+   "E|\"Enter short positions at tomorrow's open if the -TCF is positive today\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ]
+ },
+ "scpee_tcf_zb": {
+  "source": "Stocks & Commodities V.20:3, \"Trend Continuation Factor\" (M.H. Pee), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"35-day + TCF = Sum of (+change) for the last 35 days – sum of (-CF) for the last 35 days\"",
+   "E|\"initiate your long positions at tomorrow's open if today's +TCF value is positive\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ],
+  "short": [
+   "F|\"35-day – TCF = Sum of (-change) for the last 35 days – sum of (+CF) of the last 35 days\"",
+   "E|\"Enter short positions at tomorrow's open if the -TCF is positive today\"",
+   "X|\"the TCF is tested as a reversal system; once a position is initiated, you will stay with it until a signal to enter in the opposite is issued\""
+  ]
+ }
+}

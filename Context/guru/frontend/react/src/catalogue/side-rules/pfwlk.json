@@ -1,0 +1,16 @@
+{
+ "pfwlk_ma50_break": {
+  "source": "Myles Wilson Walker, Profitable Forecasting, Using moving averages as an entry method, PDF p.172-175 (long and short)",
+  "long": [
+   "E|\"1 wait for a daily close above / below the 50 day MA 2 In the case of a buy the market must exceed the high of the day that closed above the MA. The buy order is in the market to enter on a break of new highs.\"",
+   "X|\"To cut the risk down the stop is below the range of the last 2 days (including the close above the MA day)\"",
+   "X|\"as the market closed higher on the entry day the stop was moved under that more recent two day range.\""
+  ],
+  "short": [
+   "E|\"1 wait for a daily close above / below the 50 day MA\" \"Reverse this for a sell signal.\" The book does not print the short entry in full.",
+   "E|\"The first sell was triggered when the market closed under the 50 day MA and then opened the next day under the range of the previous day.\"",
+   "X|\"Reverse this for a sell signal.\" The book does not print the short stop in full.",
+   "X|\"The market eventually moved higher and triggered the stop loss.\""
+  ]
+ }
+}

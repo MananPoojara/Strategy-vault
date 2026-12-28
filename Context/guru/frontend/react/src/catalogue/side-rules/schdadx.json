@@ -1,0 +1,15 @@
+{
+ "schdadx_di14": {
+  "source": "Stocks & Commodities V.9:3 (Hartle, \"The Average Directional Movement Index (ADX)\"), PDF p.4 (long) and PDF p.4 (short)",
+  "long": [
+   "F|\"+Directional Indicator14 = +DM14 / TR14 -Directional Indicator14 = -DM14/ TR14\"",
+   "E|\"The general rule for trading based on ADX is to go long when the +DI14 crosses above -DI14\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"+Directional Indicator14 = +DM14 / TR14 -Directional Indicator14 = -DM14/ TR14\"",
+   "E|\"and go short when the -DI14 crosses over the +DI14 (Figure 7).\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

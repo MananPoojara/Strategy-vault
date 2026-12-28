@@ -1,0 +1,17 @@
+{
+ "fgitc_volex": {
+  "source": "Fontanills & Gentile, The Index Trading Course, ch.9 System Trading, The Volex System Entry / Entry Rules / The Point and Figure Exit, printed p.165-167 (long and short; PDF p.186-188)",
+  "long": [
+   "F|\"Upper band value = Current day high + (ATR × ATR multiple) Lower band value = Current day low – (ATR × ATR multiple)\" (p.165); \"Assuming Volex indicator settings of nine days with an ATR multiple of 1.3, new trade signals are generated when price penetrates one of the bands.\" (p.166)",
+   "E|\"If the security price or index level penetrates either of the two Volex bands, a position is established.\" (p.166)",
+   "E|\"A break to the upside initiates a long position in SPY shares (or calls on $SPX or SPY).\" (p.166)",
+   "X|\"In the traditional Volex system, trades are exited either long or short when the Volex System triggers another signal in the opposite direction.\" (p.167) \"So when a long position is established, price penetration of the lower Volex band signals the trader to close the position.\" (p.167)"
+  ],
+  "short": [
+   "F|\"Upper band value = Current day high + (ATR × ATR multiple) Lower band value = Current day low – (ATR × ATR multiple)\" (p.165); \"Assuming Volex indicator settings of nine days with an ATR multiple of 1.3, new trade signals are generated when price penetrates one of the bands.\" (p.166)",
+   "E|\"If the security price or index level penetrates either of the two Volex bands, a position is established.\" (p.166)",
+   "E|\"A break of the lower band initiates a short sale on the SPY (or long puts on $SPX or SPY).\" (p.166)",
+   "X|\"In the traditional Volex system, trades are exited either long or short when the Volex System triggers another signal in the opposite direction.\" (p.167)"
+  ]
+ }
+}

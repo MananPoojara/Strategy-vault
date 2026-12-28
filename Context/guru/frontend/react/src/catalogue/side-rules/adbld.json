@@ -1,0 +1,61 @@
+{
+ "adbld_aapl_daily": {
+  "source": "Adaptrade Builder bonus strategies, adaptrade systems.doc (EasyLanguage code listing, no page numbers), section AAPL daily",
+  "long": [
+   "F|\"ATRTarg = AvgTrueRange(NATRTarg);\"",
+   "F|\"ATRTrail = AvgTrueRange(NATRTrail);\"",
+   "F|\"EntCondL = (RateOfChange(L, N1) >= X1);\"",
+   "E|\"If MarketPosition = 0 and EntCondL then begin Buy next bar at Highest(H, NBarEn) stop; LTrailOn = false; LStop = 0; end;\"",
+   "X|\"If C - EntryPrice > ATRFrTrail * ATRTrail then LTrailOn = true;\"",
+   "X|\"If LTrailOn then begin NewLStop = EntryPrice + TrailPct * (C - EntryPrice)/100.; LStop = MaxList(LStop, NewLStop); end;\"",
+   "X|\"If BarsSinceEntry >= NBarEx then Sell next bar at market;\"",
+   "X|\"If LTrailOn then Sell next bar at LStop stop;\"",
+   "X|\"Sell next bar at EntryPrice + ATRFrTarg * ATRTarg limit;\""
+  ],
+  "short": [
+   "F|\"ATRTarg = AvgTrueRange(NATRTarg);\"",
+   "F|\"ATRTrail = AvgTrueRange(NATRTrail);\"",
+   "F|\"EntCondS = (RateOfChange(L, N1) <= X1);\"",
+   "E|\"If MarketPosition = 0 and EntCondS then begin Sell short next bar at Lowest(L, NBarEn) stop; STrailOn = false; SStop = Power(10, 10); end;\"",
+   "X|\"If EntryPrice - C > ATRFrTrail * ATRTrail then STrailOn = true;\"",
+   "X|\"If STrailOn then begin NewSStop = EntryPrice - TrailPct * (EntryPrice - C)/100.; SStop = MinList(SStop, NewSStop); end;\"",
+   "X|\"If BarsSinceEntry >= NBarEx then Buy to cover next bar at market;\"",
+   "X|\"If STrailOn then Buy to cover next bar at SStop stop;\"",
+   "X|\"Buy to cover next bar at EntryPrice - ATRFrTarg * ATRTarg limit;\""
+  ]
+ },
+ "adbld_amzn_daily": {
+  "source": "Adaptrade Builder bonus strategies, adaptrade systems.doc (EasyLanguage code listing, no page numbers), section AMZN daily",
+  "long": [
+   "F|\"ATR = AvgTrueRange(NATR);\"",
+   "F|\"EntCondL = ((AvgTrueRange(N1) < AvgTrueRange(N2)) or (DayOfWeek(date) > N3));\"",
+   "E|\"If MarketPosition = 0 and EntCondL then begin Buy next bar at H + ATRFrEn * ATR stop; end;\"",
+   "X|\"If BarsSinceEntry >= NBarEx then Sell next bar at market;\"",
+   "X|\"Sell next bar at EntryPrice + ATRFrTarg * ATR limit;\""
+  ],
+  "short": [
+   "F|\"ATR = AvgTrueRange(NATR);\"",
+   "F|\"EntCondS = ((AvgTrueRange(N1) < AvgTrueRange(N2)) or (DayOfWeek(date) > N3));\"",
+   "E|\"If MarketPosition = 0 and EntCondS then begin Sell short next bar at L - ATRFrEn * ATR stop; end;\"",
+   "X|\"If BarsSinceEntry >= NBarEx then Buy to cover next bar at market;\"",
+   "X|\"Buy to cover next bar at EntryPrice - ATRFrTarg * ATR limit;\""
+  ]
+ },
+ "adbld_es_daily": {
+  "source": "Adaptrade Builder bonus strategies, adaptrade systems.doc (EasyLanguage code listing, no page numbers), section ES daily",
+  "long": [
+   "F|\"ATRTargL = AvgTrueRange(NATRTargL);\"",
+   "F|\"EntCondL = (((C[NL1] <= C[NL2]) and (DayOfWeek(date) < NL3)) or (ADX(NL4) > XL1));\"",
+   "E|\"If MarketPosition = 0 and EntCondL then begin Buy next bar at market; end;\"",
+   "X|\"If BarsSinceEntry >= NBarExL then Sell next bar at market;\"",
+   "X|\"Sell next bar at EntryPrice + ATRFrTargL * ATRTargL limit;\""
+  ],
+  "short": [
+   "F|\"ATRTargS = AvgTrueRange(NATRTargS);\"",
+   "F|\"EntCondS = ((RSI(O, NS1) <= XS1) and (DayOfWeek(date) <= NS2));\"",
+   "E|\"If MarketPosition = 0 and EntCondS then begin Sell short next bar at market; end;\"",
+   "X|\"If BarsSinceEntry >= NBarExS then Buy to cover next bar at market;\"",
+   "X|\"Buy to cover next bar at EntryPrice - ATRFrTargS * ATRTargS limit;\""
+  ]
+ }
+}

@@ -1,0 +1,93 @@
+{
+ "ftm2_ac_vote": {
+  "source": "Futures Magazine, July 2005, system-testing article ('almost-there' system), PDF p.40 (printed p.39)",
+  "long": [
+   "F|\"Each possibility gets assigned a +1 or -1 value: 1. The close can be above (+1) or below (-1) the average 40-day close. 2. The average five-day close can be above (+1) or below (-1) the average two-day close. 3. The highest close of the last 50 days can occur either before (+1) or after (-1) the lowest close of the last 50 days.\"",
+   "F|\"Each day produces a net positive or negative number.\"",
+   "E|\"If it's plus, we buy.\" (\"an 'almost-there' system that would get you long or short on every daily opening\")",
+   "X|\"get you long or short on every daily opening and out on the close\""
+  ],
+  "short": [
+   "F|\"Each possibility gets assigned a +1 or -1 value: 1. The close can be above (+1) or below (-1) the average 40-day close. 2. The average five-day close can be above (+1) or below (-1) the average two-day close. 3. The highest close of the last 50 days can occur either before (+1) or after (-1) the lowest close of the last 50 days.\"",
+   "F|\"Each day produces a net positive or negative number.\"",
+   "E|\"If it's minus, we sell.\" (\"an 'almost-there' system that would get you long or short on every daily opening\")",
+   "X|\"get you long or short on every daily opening and out on the close\""
+  ]
+ },
+ "ftm2_mm_macd_r1": {
+  "source": "Futures Magazine, July 2002, Meissner/Alex/Nolte, Building a better MACD indicator, PDF p.54 (MACD definition and signals), p.55 (MACD-R1 entry and exit; printed p.53) and p.56 (short-selling, MACD-R2)",
+  "long": [
+   "F|\"The first, called the MACD-1 indicator, is the difference between two exponential averages, usually a 26-day and a 12-day average. The second, the signal indicator, is the nine-day moving average of the MACD-1 indicator.\"",
+   "E|\"A buy signal is given when the more volatile MACD-1 crosses the less- volatile signal indicator from beneath.\"",
+   "E|\"Instead, the trading signal is given three days after the actual crossing if the trend is still intact. Thus, the position is opened at the closing price of the third day after the crossing if no crossing has appeared on day two and day three.\"",
+   "X|\"the models give a signal to close an open position when a 3% or 5% target gain has been reached or if another crossing occurs before the target is reached.\"",
+   "X|\"The position is closed when a gain of greater than or equal to 3% is achieved and when a gain of greater than or equal to 5% is achieved.\""
+  ],
+  "short": [
+   "F|\"The first, called the MACD-1 indicator, is the difference between two exponential averages, usually a 26-day and a 12-day average. The second, the signal indicator, is the nine-day moving average of the MACD-1 indicator.\"",
+   "F|\"This study shows that model MACD-R1 is able to find profitable short-selling opportunities even in a strong bull market.\"",
+   "E|\"If the MACD-1 line crosses the signal line from above, a sell signal is given.\"",
+   "E|\"Instead, the trading signal is given three days after the actual crossing if the trend is still intact. Thus, the position is opened at the closing price of the third day after the crossing if no crossing has appeared on day two and day three.\"",
+   "X|\"the models give a signal to close an open position when a 3% or 5% target gain has been reached or if another crossing occurs before the target is reached.\"",
+   "X|\"The position is closed when a gain of greater than or equal to 3% is achieved and when a gain of greater than or equal to 5% is achieved.\""
+  ]
+ },
+ "ftm2_mm_macd_r2": {
+  "source": "Futures Magazine, July 2002, Meissner/Alex/Nolte, Building a better MACD indicator, PDF p.54 (MACD definition and signals), p.55 (MACD-R1 entry and exit; printed p.53) and p.56 (short-selling, MACD-R2)",
+  "long": [
+   "F|\"The first, called the MACD-1 indicator, is the difference between two exponential averages, usually a 26-day and a 12-day average. The second, the signal indicator, is the nine-day moving average of the MACD-1 indicator.\"",
+   "F|\"The concept of MACD-R2 is the same as in model MACD-R1.\"",
+   "F|\"Crossing levels from 0.5% to 3.5% were tested.\"",
+   "E|\"A buy signal is given when the more volatile MACD-1 crosses the less- volatile signal indicator from beneath.\"",
+   "E|\"MACD-R1 attempts to eliminate buy and sell signals when the MACD-1 and signal averages cross each other frequently — that is, when there is no clear trend. Instead, the trading signal is given three days after the actual crossing if the trend is still intact. Thus, the position is opened at the closing price of the third day after the crossing if no crossing has appeared on day two and day three.\"",
+   "E|\"the buy or sell signal is given if the difference between the moving averages is bigger than or equal to a certain percentage of the stock price at the end of the third day after a crossing.\"",
+   "X|\"the models give a signal to close an open position when a 3% or 5% target gain has been reached or if another crossing occurs before the target is reached.\"",
+   "X|\"The position is closed when a gain of greater than or equal to 3% is achieved and when a gain of greater than or equal to 5% is achieved.\""
+  ],
+  "short": [
+   "F|\"The first, called the MACD-1 indicator, is the difference between two exponential averages, usually a 26-day and a 12-day average. The second, the signal indicator, is the nine-day moving average of the MACD-1 indicator.\"",
+   "F|\"The concept of MACD-R2 is the same as in model MACD-R1.\"",
+   "F|\"Crossing levels from 0.5% to 3.5% were tested.\"",
+   "F|\"This study shows that model MACD-R1 is able to find profitable short-selling opportunities even in a strong bull market.\"",
+   "E|\"If the MACD-1 line crosses the signal line from above, a sell signal is given.\"",
+   "E|\"Instead, the trading signal is given three days after the actual crossing if the trend is still intact. Thus, the position is opened at the closing price of the third day after the crossing if no crossing has appeared on day two and day three.\"",
+   "E|\"the buy or sell signal is given if the difference between the moving averages is bigger than or equal to a certain percentage of the stock price at the end of the third day after a crossing.\"",
+   "X|\"the models give a signal to close an open position when a 3% or 5% target gain has been reached or if another crossing occurs before the target is reached.\"",
+   "X|\"The position is closed when a gain of greater than or equal to 3% is achieved and when a gain of greater than or equal to 5% is achieved.\""
+  ]
+ },
+ "ftm2_rg_corn_seas": {
+  "source": "Futures Magazine, February 2002, Murray A. Ruggiero Jr., seasonality article, corn section, PDF p.51 (printed p.52)",
+  "long": [
+   "F|\"Corn normally hits its seasonal low in November, which coincides with the North American harvest.\"",
+   "E|\"On the long side, buying on Feb. 26 and exiting on June 20 pro- duced an average profit of $518 per year for the same time period.\"",
+   "X|\"On the long side, buying on Feb. 26 and exiting on June 20\""
+  ],
+  "short": [
+   "F|\"If we test this pattern, we find the decline in prices from mid-June until November is the most reliable seasonal effect, not the earlier seasonal rally.\"",
+   "E|\"Entering around June 20 and exit- ing the last trading day of November produced a profit averag- ing $675 per contract per year over the past 32 years.\"",
+   "X|\"Entering around June 20 and exit- ing the last trading day of November\""
+  ]
+ },
+ "ftm2_rg_yen_tbill": {
+  "source": "Futures Magazine, November 2001, Murray A. Ruggiero Jr., yen / T-bill intermarket test, PDF p.64 (printed p.62), with the code printed in Futures Magazine, December 2001, PDF p.56 (Coding intelligence)",
+  "long": [
+   "F|\"We would assume that the T-bill futures contract, which increases in price with falling rates, is positively correlated to the direction of the yen.\"",
+   "F|\"In this system, trend is defined as the closing price being above a simple moving average for an uptrend and below the simple moving average for a downtrend.\"",
+   "F|\"we selected a four-day moving average for the yen and a 20-day moving average for T-bills.\"",
+   "F|\"Inputs: ... TrMk(4), IntMk(20);\"",
+   "E|\"If T-bill futures are in an uptrend and the yen is falling, we buy the yen.\"",
+   "E|\"If close < Average(close,TrMk) and close of Data(2) > Average(close,IntMk) of Data(2) then buy at open;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"We would assume that the T-bill futures contract, which increases in price with falling rates, is positively correlated to the direction of the yen.\"",
+   "F|\"In this system, trend is defined as the closing price being above a simple moving average for an uptrend and below the simple moving average for a downtrend.\"",
+   "F|\"we selected a four-day moving average for the yen and a 20-day moving average for T-bills.\"",
+   "F|\"Inputs: ... TrMk(4), IntMk(20);\"",
+   "E|\"If T-bill futures are in a downtrend and the yen is ris- ing, we sell the yen.\"",
+   "E|\"If Close > Average(close,TrMk) and close of Data(2) < Average(close,IntMk) of Data(2) then sell at open;\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

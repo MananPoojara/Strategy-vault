@@ -1,0 +1,15 @@
+{
+ "lbspx_elab60": {
+  "source": "Labunsky, System for SPX 60 mins (System.txt in System.rar), the whole file (long and short) (no page number)",
+  "long": [
+   "F|\"ELAB SPX\" formula in the Indicator Builder: If(((Mov(C-O,31,S)>(-1)*Mov(C-O,3,S)) AND (Mov(C-O,3,S)>(-1)*Mov(C-O,74,S))) OR ((Mov(C-O,25,S)>(-1)*Mov(C-O,3,S)) AND (Mov(C-O,7,S)>(-1)*Mov(C-O,46,S))),1,If(((Mov(C-O,29,S)<(-1)*Mov(C-O,23,S)) AND (Mov(C-O,69,S)<(-1)*Mov(C-O,62,S))) OR ((Mov(C-O,62,S)<(-1)*Mov(C-O,12,S)) AND (Mov(C-O,14,S)<(-1)*Mov(C-O,54,S))),-1,0))",
+   "E|Enter long: Fml( \"ELAB SPX\") > 0",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"ELAB SPX\" formula in the Indicator Builder: If(((Mov(C-O,31,S)>(-1)*Mov(C-O,3,S)) AND (Mov(C-O,3,S)>(-1)*Mov(C-O,74,S))) OR ((Mov(C-O,25,S)>(-1)*Mov(C-O,3,S)) AND (Mov(C-O,7,S)>(-1)*Mov(C-O,46,S))),1,If(((Mov(C-O,29,S)<(-1)*Mov(C-O,23,S)) AND (Mov(C-O,69,S)<(-1)*Mov(C-O,62,S))) OR ((Mov(C-O,62,S)<(-1)*Mov(C-O,12,S)) AND (Mov(C-O,14,S)<(-1)*Mov(C-O,54,S))),-1,0))",
+   "E|Enter short: Fml( \"ELAB SPX\") < 0",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

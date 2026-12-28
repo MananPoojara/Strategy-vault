@@ -1,0 +1,57 @@
+{
+ "bobb_m1_squeeze": {
+  "source": "Bollinger on Bollinger Bands, Chapters 15-16 (Method I), PDF pp.120, 126, 127, 129 (long) and pp.120, 126, 127, 129 (short)",
+  "long": [
+   "F|\"The simplest one—one that will do admirably for our purposes—is that a Squeeze is triggered when BandWidth drops to its lowest level in six months.\" (p.120)",
+   "F|\"The parameters for a volatility breakout system based on The Squeeze can be the standard parameters: 20-day average and 2 standard deviation bands.\" (p.129)",
+   "E|\"In Method I we'll actually buy when the upper band is exceeded\" (p.126)",
+   "E|\"Just wait for a Squeeze and go with the first breakout.\" (p.129)",
+   "X|\"a tag of the opposite band is an excellent exit signal. This allows for corrections along the way and results in longer trades. So, in a buy use a tag of the lower band as an exit\" (p.127)"
+  ],
+  "short": [
+   "F|\"The simplest one—one that will do admirably for our purposes—is that a Squeeze is triggered when BandWidth drops to its lowest level in six months.\" (p.120)",
+   "F|\"The parameters for a volatility breakout system based on The Squeeze can be the standard parameters: 20-day average and 2 standard deviation bands.\" (p.129)",
+   "E|\"and short when the lower band is broken to the downside.\" (p.126)",
+   "E|\"Just wait for a Squeeze and go with the first breakout.\" (p.129)",
+   "X|\"a tag of the opposite band is an excellent exit signal. This allows for corrections along the way and results in longer trades. So, in a buy use a tag of the lower band as an exit, and in a sell use a tag of the upper band as an exit.\" (p.127)"
+  ]
+ },
+ "bobb_m2_band": {
+  "source": "Bollinger on Bollinger Bands, Chapter 19 (Method II) and Chapter 16, PDF pp.127, 155, 157, 159 (long) and pp.127, 155, 157, 159 (short)",
+  "long": [
+   "F|\"We'll use the basic Bollinger Band settings of 20 periods and 2 standard deviations.\" (p.157)",
+   "F|\"Indicator length should be approximately half the length of the calculation period for the bands.\" (p.157)",
+   "E|\"The basic rule is, if %b is greater than 0.8 and MFI(10) is greater than 80, then buy.\" (p.155)",
+   "E|\"Buy when %b is greater than 0.8 and MFI is greater than 80.\" (p.159)",
+   "X|\"We'll use the same exit techniques, a modified version of Parabolic or a tag of the Bollinger Band on the opposite side of the trade.\" (p.155)",
+   "X|\"So, in a buy use a tag of the lower band as an exit\" (p.127)"
+  ],
+  "short": [
+   "F|\"We'll use the basic Bollinger Band settings of 20 periods and 2 standard deviations.\" (p.157)",
+   "F|\"Indicator length should be approximately half the length of the calculation period for the bands.\" (p.157)",
+   "E|\"Of course, the opposite is true as well (Figure 19.2).\" (p.155)",
+   "E|\"Sell when %b is less than 0.2 and MFI is less than 20.\" (p.159)",
+   "X|\"We'll use the same exit techniques, a modified version of Parabolic or a tag of the Bollinger Band on the opposite side of the trade.\" (p.155)",
+   "X|\"and in a sell use a tag of the upper band as an exit.\" (p.127)"
+  ]
+ },
+ "bobb_m2_sar": {
+  "source": "Bollinger on Bollinger Bands, Chapter 19 (Method II) and Chapter 16, PDF pp.127, 155, 157, 159 (long) and pp.127, 155, 157, 159 (short)",
+  "long": [
+   "F|\"We'll use the basic Bollinger Band settings of 20 periods and 2 standard deviations.\" (p.157)",
+   "F|\"Indicator length should be approximately half the length of the calculation period for the bands.\" (p.157)",
+   "E|\"The basic rule is, if %b is greater than 0.8 and MFI(10) is greater than 80, then buy.\" (p.155)",
+   "E|\"Buy when %b is greater than 0.8 and MFI is greater than 80.\" (p.159)",
+   "X|\"Use a Parabolic stop.\" (p.159)",
+   "X|\"In the case of a stop for a buy signal, the initial stop is set just below the range of the breakout formation and then incremented upward each day the trade is open.\" (p.127)"
+  ],
+  "short": [
+   "F|\"We'll use the basic Bollinger Band settings of 20 periods and 2 standard deviations.\" (p.157)",
+   "F|\"Indicator length should be approximately half the length of the calculation period for the bands.\" (p.157)",
+   "E|\"Of course, the opposite is true as well (Figure 19.2).\" (p.155)",
+   "E|\"Sell when %b is less than 0.2 and MFI is less than 20.\" (p.159)",
+   "X|\"Use a Parabolic stop.\" (p.159)",
+   "X|\"Just the opposite is true for a sell.\" (p.127)"
+  ]
+ }
+}

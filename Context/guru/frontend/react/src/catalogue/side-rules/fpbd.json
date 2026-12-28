@@ -1,0 +1,21 @@
+{
+ "fpbd_bsetup": {
+  "source": "Forex Powerband Dominator (Saunders), 'B setup' and Entries, Stops & Exits, PDF p.24, p.29 (long and short), p.34-36",
+  "long": [
+   "F|Bollinger Bands: \"Period - 20 Shift - 0 Deviation - 2 Set to 'close'\"; stochastic: \"%K period - 9 %D period - 3 Slowing - 3\" (p.24)",
+   "E|\"'B setup' rules – buy: 1. Price must touch or pierce the lower BB. 2. Stochastic must be below the 20 line. 3. A valid candle formation preferably touching or piercing the lower BB.\" (p.29)",
+   "E|\"once you have all the conditions of a setup met you enter on the close of the candle formation.\" (p.34)",
+   "X|\"A safe distance to me is about 10-15 pips above the high if you are in a sell setup and 15-20 pips below the low if you are in a buy setup.\" (p.35)",
+   "X|\"once price reaches this line it is a good idea to move your stop to break even.\" (p.35)",
+   "X|\"The first target is the same point at which you would move your stop to break even, this is the centre line between the BB's. At the first target I like to close half of my position, this gives me a guaranteed profit and allows me to remain in the trade for the second target. My second target is the opposite BB and once this is touched by price I will close the remaining part of my trade.\" (p.36)"
+  ],
+  "short": [
+   "F|Bollinger Bands: \"Period - 20 Shift - 0 Deviation - 2 Set to 'close'\"; stochastic: \"%K period - 9 %D period - 3 Slowing - 3\" (p.24)",
+   "E|\"'B setup' rules – sell: 1. Price must touch or pierce the upper BB. 2. Stochastic must be above the 80 line. 3. A valid candle formation preferably touching or piercing the upper BB.\" (p.29)",
+   "E|\"once you have all the conditions of a setup met you enter on the close of the candle formation.\" (p.34)",
+   "X|\"A safe distance to me is about 10-15 pips above the high if you are in a sell setup and 15-20 pips below the low if you are in a buy setup.\" (p.35)",
+   "X|\"once price reaches this line it is a good idea to move your stop to break even.\" (p.35)",
+   "X|\"The first target is the same point at which you would move your stop to break even, this is the centre line between the BB's. At the first target I like to close half of my position, this gives me a guaranteed profit and allows me to remain in the trade for the second target. My second target is the opposite BB and once this is touched by price I will close the remaining part of my trade.\" (p.36)"
+  ]
+ }
+}

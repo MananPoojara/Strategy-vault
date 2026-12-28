@@ -1,0 +1,19 @@
+{
+ "sixpk_masterblaster": {
+  "source": "The Six-Pack Trading System, III-MasterBlaster (FibCMO & SEB), PDF p.5 and Formulae PDF p.13; long and short on the same page",
+  "long": [
+   "F|\"Initiate trades only if the 34 sma confirms the direction of the signal (the trend is your friend).\"",
+   "F|\"FibCMO = CMO3+CMO5+CMO8/3\" (PDF p.13)",
+   "F|\"SEB = lin. reg:8; 2 std. err.; 3sma\" (PDF p.13)",
+   "E|\"Buy the opening after the FibCMO closes below the trigger of '-34'.\"",
+   "X|\"Cover the long position if there is a close above the upper standard error band.\""
+  ],
+  "short": [
+   "F|\"Initiate trades only if the 34 sma confirms the direction of the signal (the trend is your friend).\"",
+   "F|\"FibCMO = CMO3+CMO5+CMO8/3\" (PDF p.13)",
+   "F|\"SEB = lin. reg:8; 2 std. err.; 3sma\" (PDF p.13)",
+   "E|\"Sell short the opening after FibCMO closes above the trigger of '+34'.\"",
+   "X|\"Cover the short position if there is a close below the lower standard error band.\""
+  ]
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "okmm_sitcom": {
+  "source": "Ryan O'Keefe, Making Money in Forex, Ch.6 Bargain Hunting Along the Edge (Sitcom System), PDF p.130 (trend bias), p.131 (bargain day), p.133-134 (entry zone, risk, profit), p.135 (1:3), p.137 (rule list); long and short",
+  "long": [
+   "F|When the market is trading above a 13-period smoothed moving average, the trend bias is to buy the currency pair.",
+   "F|The Sitcom System defines a bargain day as any day that has closed against the prevailing trend.",
+   "E|the Sitcom System enters a trade along a support or resistance zone created by the daily high or daily low price from the bargain day.",
+   "E|if our bias was to buy the USD/CAD, we would be interested in placing an entry order near the top of the buy zone.",
+   "X|Managing risk is done by placing a stop order below the buy zone or above the sell zone. Typically you’ll want to give your trade a few extra pips in case the market tests the support or resistance zone with some strength; usually 10 to 15 pips will give your trade enough room.",
+   "X|Place a limit order at the trend high or low to take a profit",
+   "X|If a profit target doesn’t create at least a 1:3 risk-to-reward ratio, the trade should not be taken."
+  ],
+  "short": [
+   "F|When the market is trading below a 13-period smoothed moving average, the trend bias is to sell the currency pair.",
+   "F|The Sitcom System defines a bargain day as any day that has closed against the prevailing trend.",
+   "E|the Sitcom System enters a trade along a support or resistance zone created by the daily high or daily low price from the bargain day.",
+   "E|Conversely, if our bias was to sell the USD/CAD, our entry orders to sell would be placed at the bottom of the sell zone.",
+   "X|Managing risk is done by placing a stop order below the buy zone or above the sell zone. Typically you’ll want to give your trade a few extra pips in case the market tests the support or resistance zone with some strength; usually 10 to 15 pips will give your trade enough room.",
+   "X|Place a limit order at the trend high or low to take a profit",
+   "X|If a profit target doesn’t create at least a 1:3 risk-to-reward ratio, the trade should not be taken."
+  ]
+ }
+}

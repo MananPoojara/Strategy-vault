@@ -1,0 +1,28 @@
+{
+ "kswb_three_sma": {
+  "source": "Kase on Technical Analysis Workbook, Question 3.2, PDF p.37 (printed p.17; long and short)",
+  "long": [
+   "F|SMAs (10, 21, 50)",
+   "E|Long Entry = FastMA > (MediumMA and SlowMA)",
+   "X|Long Exit = FastMA < MediumMA"
+  ],
+  "short": [
+   "F|SMAs (10, 21, 50)",
+   "E|Short Entry = FastMA < (MediumMA and SlowMA)",
+   "X|Short Exit = FastMA > MediumMA"
+  ]
+ },
+ "kswb_sma_channel": {
+  "source": "Kase on Technical Analysis Workbook, Question 3.3, PDF p.38 (printed p.18; long and short)",
+  "long": [
+   "F|SMA (10), High Low Channel (21)",
+   "E|Long Entry = FastMA > Upper Channel",
+   "X|Long Exit = FastMA < Upper Channel"
+  ],
+  "short": [
+   "F|SMA (10), High Low Channel (21)",
+   "E|Short Entry = FastMA < Lower Channel",
+   "X|Short Exit = FastMA > Lower Channel"
+  ]
+ }
+}

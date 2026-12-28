@@ -1,0 +1,21 @@
+{
+ "jbsmsw_mac_pullback": {
+  "source": "Jake Bernstein, Stock Market Strategies That Work, ch.8 Support and Resistance: The MAC, PDF p.115 (printed p.95), PDF p.117 (printed p.97) and Exiting Positions, PDF p.127 (printed p.107) (long and short)",
+  "long": [
+   "F|\"The chart consists of a 10-day moving average of the daily highs and an 8-day moving average of the daily lows for this stock.\"",
+   "F|\"An uptrend develops once there have been two or more successive price bars completely above the top of the MAC.\"",
+   "E|\"In an uptrend, the trader will place an order to buy at the MAC low.\"",
+   "X|\"Risk will be a predetermined dollar amount. For less risk, use a 10 percent closing basis stop of the price at which you entered the stock.\"",
+   "X|\"For more aggressive traders, a sell signal will get you out of your long position or a buy signal will get you out of your short position.\"",
+   "X|\"If you enter a long position on a decline to the MAC low, then you can exit if there are two consecutive bars outside the MAC high, which would, of course, constitute a sell signal.\""
+  ],
+  "short": [
+   "F|\"The chart consists of a 10-day moving average of the daily highs and an 8-day moving average of the daily lows for this stock.\"",
+   "F|\"A downtrend develops when there have been two or more successive bars below the bottom of the MAC.\"",
+   "E|\"In a downtrend, the trader will place an order to sell short at the MAC high.\"",
+   "X|\"Risk will be a predetermined dollar amount. For less risk, use a 10 percent closing basis stop of the price at which you entered the stock.\"",
+   "X|\"For more aggressive traders, a sell signal will get you out of your long position or a buy signal will get you out of your short position.\"",
+   "X|\"If you enter a short position on a rally to the MAC high, then you can exit if there are two consecutive bars outside the MAC high, which would, of course, constitute a buy signal.\""
+  ]
+ }
+}

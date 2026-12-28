@@ -1,0 +1,22 @@
+{
+ "agtsic_rev6": {
+  "source": "Goodwin, Trading Secrets of the Inner Circle, Ch.6 Short-Term Reversal Systems, buy and sell rules PDF p.77 (printed 86); sell rule 5 PDF p.78 (printed 87); code PDF p.82 (printed 91)",
+  "long": [
+   "E|\"If the S&P 500 contract closes below the lowest price of the preceding six days, then we search for a trade.\"",
+   "E|\"If a close below the lowest low of the preceding six days occurs, then just before the open the following day, we place a buy stop at the highest close of the preceding three days.\"",
+   "E|\"If the market does not hit our stop, then we cancel the stop at the close of the day.\"",
+   "E|\"If the market does not hit our stop, but it closes again below the lowest price of the previous six days, then we place a new stop just before the opening the following day at the current highest close of the three preceding days.\"",
+   "E|\"If close<lowest(low,6)[1] then buy tomorrow at highest(close,3)[1] stop;\"",
+   "X|\"if barssinceentry=4 then exitlong on close;\""
+  ],
+  "short": [
+   "E|\"If the S&P 500 contract closes above the highest price of the preceding six days then we search for a trade.\"",
+   "E|\"If a close above the highest high of the six preceding days occurs, then at the open the following day we place a sell stop at the lowest close of the three preceding days.\"",
+   "E|\"If the market does not hit our stop, then we cancel our stop at the end of the day.\"",
+   "E|\"If the market does not hit our stop, but it closes again above the highest price of the previous six days, then we move our stop at the open the following day to the current lowest close of the three preceding days.\"",
+   "E|\"if close>highest(high,6)[1] then sell tomorrow at lowest(close,3)[1] stop;\"",
+   "X|\"If our stop is hit, we stay short the market for five days including the day of entry and exit on the close of the fifth day.\"",
+   "X|\"if barssinceentry=4 then exitshort on close;\""
+  ]
+ }
+}

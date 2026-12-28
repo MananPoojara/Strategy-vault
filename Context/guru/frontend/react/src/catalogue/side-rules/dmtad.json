@@ -1,0 +1,36 @@
+{
+ "dmtad_turbo": {
+  "source": "Stocks & Commodities V15:7, Meyers, \"The Turbo A/D, NH, NL Market System\", printed p.340 (long) and p.340 (short)",
+  "long": [
+   "E|\"Buy rules: If NLstr is less than or equal to NLbx and NHstr is greater than or equal to NHbx and spx is greater than the lowest spx price found while in last sell by at least pctud percent and adr is greater than or equal to buyr for xbuy days out of nbuy days and adr is greater than or equal to one for all of the nbuy days then Buy the S&P 500 on the close.\"",
+   "E|\"Or If NLstr is less than or equal to NLbx and NHstr is greater than or equal to NHbx and spx is greater than the lowest spx price found while in last sell by at least pctud percent and advr is greater than or equal to buyvolr then Buy the S&P 500 on the close.\"",
+   "X|\"Sell rules: If NLstr is greater than or equal to NLsx and NLstr – NLstr[1] is less than 30 and NHstr is less than or equal to NHsx and spx is less than the highest spx price found while in last buy by at least pctud percent and dar is greater than or equal to the number sellr for xsell days out of nsell days then Sell the S&P 500 on the close.\"",
+   "X|\"Or If NLstr is greater than or equal to NLsx and NHstr is less than or equal to NHsx and spx is less than the highest spx price found while in last buy by at least pctud percent and davr is greater than or equal to sellvolr and davr[1] is greater than or equal to sellvolr2 or davr[1] is greater than or equal to sellvol and davr is greater than or equal to sellvolr2 then Sell the S&P 500 on the close.\"",
+   "X|\"where davr is today’s value of davr and davr[1] is yesterday’s davr value, NLstr is today’s value of NLstr and NLstr[1] is yesterday’s value of NLstr.\""
+  ],
+  "short": [
+   "E|\"Sell rules: If NLstr is greater than or equal to NLsx and NLstr – NLstr[1] is less than 30 and NHstr is less than or equal to NHsx and spx is less than the highest spx price found while in last buy by at least pctud percent and dar is greater than or equal to the number sellr for xsell days out of nsell days then Sell the S&P 500 on the close.\"",
+   "E|\"Or If NLstr is greater than or equal to NLsx and NHstr is less than or equal to NHsx and spx is less than the highest spx price found while in last buy by at least pctud percent and davr is greater than or equal to sellvolr and davr[1] is greater than or equal to sellvolr2 or davr[1] is greater than or equal to sellvol and davr is greater than or equal to sellvolr2 then Sell the S&P 500 on the close.\"",
+   "E|\"where davr is today’s value of davr and davr[1] is yesterday’s davr value, NLstr is today’s value of NLstr and NLstr[1] is yesterday’s value of NLstr.\"",
+   "X|\"Buy rules: If NLstr is less than or equal to NLbx and NHstr is greater than or equal to NHbx and spx is greater than the lowest spx price found while in last sell by at least pctud percent and adr is greater than or equal to buyr for xbuy days out of nbuy days and adr is greater than or equal to one for all of the nbuy days then Buy the S&P 500 on the close.\"",
+   "X|\"Or If NLstr is less than or equal to NLbx and NHstr is greater than or equal to NHbx and spx is greater than the lowest spx price found while in last sell by at least pctud percent and advr is greater than or equal to buyvolr then Buy the S&P 500 on the close.\""
+  ]
+ },
+ "dmtad_turbo_nse": {
+  "source": "Stocks & Commodities V15:7, Meyers, \"The Turbo A/D, NH, NL Market System\", printed p.340 (long) and p.340 (short)",
+  "long": [
+   "E|\"Buy rules: If NLstr is less than or equal to NLbx and NHstr is greater than or equal to NHbx and spx is greater than the lowest spx price found while in last sell by at least pctud percent and adr is greater than or equal to buyr for xbuy days out of nbuy days and adr is greater than or equal to one for all of the nbuy days then Buy the S&P 500 on the close.\"",
+   "E|\"Or If NLstr is less than or equal to NLbx and NHstr is greater than or equal to NHbx and spx is greater than the lowest spx price found while in last sell by at least pctud percent and advr is greater than or equal to buyvolr then Buy the S&P 500 on the close.\"",
+   "X|\"Sell rules: If NLstr is greater than or equal to NLsx and NLstr – NLstr[1] is less than 30 and NHstr is less than or equal to NHsx and spx is less than the highest spx price found while in last buy by at least pctud percent and dar is greater than or equal to the number sellr for xsell days out of nsell days then Sell the S&P 500 on the close.\"",
+   "X|\"Or If NLstr is greater than or equal to NLsx and NHstr is less than or equal to NHsx and spx is less than the highest spx price found while in last buy by at least pctud percent and davr is greater than or equal to sellvolr and davr[1] is greater than or equal to sellvolr2 or davr[1] is greater than or equal to sellvol and davr is greater than or equal to sellvolr2 then Sell the S&P 500 on the close.\"",
+   "X|\"where davr is today’s value of davr and davr[1] is yesterday’s davr value, NLstr is today’s value of NLstr and NLstr[1] is yesterday’s value of NLstr.\""
+  ],
+  "short": [
+   "E|\"Sell rules: If NLstr is greater than or equal to NLsx and NLstr – NLstr[1] is less than 30 and NHstr is less than or equal to NHsx and spx is less than the highest spx price found while in last buy by at least pctud percent and dar is greater than or equal to the number sellr for xsell days out of nsell days then Sell the S&P 500 on the close.\"",
+   "E|\"Or If NLstr is greater than or equal to NLsx and NHstr is less than or equal to NHsx and spx is less than the highest spx price found while in last buy by at least pctud percent and davr is greater than or equal to sellvolr and davr[1] is greater than or equal to sellvolr2 or davr[1] is greater than or equal to sellvol and davr is greater than or equal to sellvolr2 then Sell the S&P 500 on the close.\"",
+   "E|\"where davr is today’s value of davr and davr[1] is yesterday’s davr value, NLstr is today’s value of NLstr and NLstr[1] is yesterday’s value of NLstr.\"",
+   "X|\"Buy rules: If NLstr is less than or equal to NLbx and NHstr is greater than or equal to NHbx and spx is greater than the lowest spx price found while in last sell by at least pctud percent and adr is greater than or equal to buyr for xbuy days out of nbuy days and adr is greater than or equal to one for all of the nbuy days then Buy the S&P 500 on the close.\"",
+   "X|\"Or If NLstr is less than or equal to NLbx and NHstr is greater than or equal to NHbx and spx is greater than the lowest spx price found while in last sell by at least pctud percent and advr is greater than or equal to buyvolr then Buy the S&P 500 on the close.\""
+  ]
+ }
+}

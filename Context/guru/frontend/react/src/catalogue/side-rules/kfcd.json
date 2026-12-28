@@ -1,0 +1,58 @@
+{
+ "kfcd_fc_orson": {
+  "source": "Kaufman, New Trading Systems and Methods 4th ed., companion CD, Chapter20 TSM(S) FC Orson.txt, TradeStation code (whole file; no pages); long and short",
+  "long": [
+   "F|\"This system applies a breakout method only if low volatility exists at the same time.\"",
+   "F|\"condition1=vola< filter;\"",
+   "E|\"if condition1 then begin\" \"buy at highest(high, length) stop;\"",
+   "X|\"if marketposition > 0 then exitlong at lowest(low, length) stop;\""
+  ],
+  "short": [
+   "F|\"This system applies a breakout method only if low volatility exists at the same time.\"",
+   "F|\"condition1=vola< filter;\"",
+   "E|\"if condition1 then begin\" \"sell at lowest(low,length) stop;\"",
+   "X|\"if marketposition < 0 then exitshort at highest(high, length) stop;\""
+  ]
+ },
+ "kfcd_high_volume": {
+  "source": "Kaufman, New Trading Systems and Methods 4th ed., companion CD, Chapter12 TSM(S) High volume.txt, TradeStation code (whole file; no pages); long and short",
+  "long": [
+   "F|\"Do not enter trades on high volume and price in trend direction.\" \"Exit on high volume and price in profitable direction.\"",
+   "E|\"if mavg>mavg[1] and volume<uplimit and position <>1  then begin\" \"buy on close;\"",
+   "X|\"if  mavg<mavg[1] or (close>close[1] and volume>uplimit)  then exitlong on close;\""
+  ],
+  "short": [
+   "F|\"Do not enter trades on high volume and price in trend direction.\" \"Exit on high volume and price in profitable direction.\"",
+   "E|\"if mavg<mavg[1] and volume<uplimit and position <> -1  then begin\" \"sell on close;\"",
+   "X|\"if  mavg>mavg[1] or (close<close[1] and volume>uplimit)  then exitshort on close;\""
+  ]
+ },
+ "kfcd_low_volume": {
+  "source": "Kaufman, New Trading Systems and Methods 4th ed., companion CD, Chapter12 TSM(S) Low volume.txt, TradeStation code (whole file; no pages); long and short",
+  "long": [
+   "F|\"Filter entries and/or exits based on low volume\"",
+   "E|\"if mavg>mavg[1] and vavgn>lowlimit  then buy on close;\"",
+   "X|\"if mavg<mavg[1]  then exitlong on close;\""
+  ],
+  "short": [
+   "F|\"Filter entries and/or exits based on low volume\"",
+   "E|\"if mavg<mavg[1] and vavgn>lowlimit  then sell on close;\"",
+   "X|\"if mavg>mavg[1]  then exitshort on close;\""
+  ]
+ },
+ "kfcd_volume_filters": {
+  "source": "Kaufman, New Trading Systems and Methods 4th ed., companion CD, Chapter12 TSM(S) Volume Filters.txt, TradeStation code (whole file; no pages); long and short",
+  "long": [
+   "F|\"Volume filters are applied to a moving average trend system\" \"Trades are exited and not entered when the volume indicator diverges from the direction of the moving average\"",
+   "E|\"if madiff > 0 and madiff[1] <= 0 then begin\" \"exitshort at market;\" \"if tentry = 0 and (vx >= maxdn and absvalue(dvg) <= maxdvg) then buy at market;\"",
+   "X|\"if madiff < 0 and madiff[1] >= 0 then begin\" \"exitlong at market;\"",
+   "X|\"if vx < maxdn and absvalue(dvg) > maxdvg then begin\" \"exitlong at market;\" \"exitshort at market;\""
+  ],
+  "short": [
+   "F|\"Volume filters are applied to a moving average trend system\" \"Trades are exited and not entered when the volume indicator diverges from the direction of the moving average\"",
+   "E|\"if madiff < 0 and madiff[1] >= 0 then begin\" \"exitlong at market;\" \"if tentry = 0 and (vx >= maxdn and absvalue(dvg) <= maxdvg) then sell at market;\"",
+   "X|\"if madiff > 0 and madiff[1] <= 0 then begin\" \"exitshort at market;\"",
+   "X|\"if vx < maxdn and absvalue(dvg) > maxdvg then begin\" \"exitlong at market;\" \"exitshort at market;\""
+  ]
+ }
+}

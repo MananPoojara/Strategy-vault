@@ -1,0 +1,76 @@
+{
+ "sprfs_nr4ib": {
+  "source": "Pierce, Rapid Fire Swing Trading, The NR4/IB Set Up and The Rules of the Trade, PDF p.9 (printed p.8) and PDF p.12 (printed p.11) (long and short)",
+  "long": [
+   "F|\"(NR4) Narrow Range 4 Bar: A NR4 is a bar with the smallest range of the previous four bars to include the current bar.\"",
+   "F|\"(IB) Inside Bar: An inside bar is a bar where as the high is equal to or lower than the prior days high and the low is equal to or higher than the prior days low. It's important to note here that only the high OR the low can be equal to the prior days high or low – not both.\"",
+   "E|\"RULE #2 - Once a NR4/IB has been identified, for the next trading session ONLY, place a buy stop order one tick above the high of the NR4/IB bar\"",
+   "X|\"RULE #3 - If the entry order on either side is triggered in the next trading session, then IMMEDIATELY place a protective stop ... one tick below the low of the NR4/IB bar if long.\"",
+   "X|\"RULE #5 - If the open position is not profitable within three trading days, or you have no pre-identified profit exit, then exit the position MOC (Market on Close) on the 3rd day.\""
+  ],
+  "short": [
+   "F|\"(NR4) Narrow Range 4 Bar: A NR4 is a bar with the smallest range of the previous four bars to include the current bar.\"",
+   "F|\"(IB) Inside Bar: An inside bar is a bar where as the high is equal to or lower than the prior days high and the low is equal to or higher than the prior days low. It's important to note here that only the high OR the low can be equal to the prior days high or low – not both.\"",
+   "E|\"RULE #2 - ... for the next trading session ONLY, place ... a sell stop order one tick below the low of the same NR4/IB bar\"",
+   "X|\"RULE #3 - If the entry order on either side is triggered in the next trading session, then IMMEDIATELY place a protective stop one tick above the high of the NR4/IB bar if short ...\"",
+   "X|\"RULE #5 - If the open position is not profitable within three trading days, or you have no pre-identified profit exit, then exit the position MOC (Market on Close) on the 3rd day.\""
+  ]
+ },
+ "sprfs_fut_nr4ib": {
+  "source": "Pierce, Rapid Fire Swing Trading, The NR4/IB Set Up and The Rules of the Trade, PDF p.9 (printed p.8) and PDF p.12 (printed p.11) (long and short)",
+  "long": [
+   "F|\"(NR4) Narrow Range 4 Bar: A NR4 is a bar with the smallest range of the previous four bars to include the current bar.\"",
+   "F|\"(IB) Inside Bar: An inside bar is a bar where as the high is equal to or lower than the prior days high and the low is equal to or higher than the prior days low. It's important to note here that only the high OR the low can be equal to the prior days high or low – not both.\"",
+   "E|\"RULE #2 - Once a NR4/IB has been identified, for the next trading session ONLY, place a buy stop order one tick above the high of the NR4/IB bar\"",
+   "X|\"RULE #3 - If the entry order on either side is triggered in the next trading session, then IMMEDIATELY place a protective stop ... one tick below the low of the NR4/IB bar if long.\"",
+   "X|\"RULE #5 - If the open position is not profitable within three trading days, or you have no pre-identified profit exit, then exit the position MOC (Market on Close) on the 3rd day.\""
+  ],
+  "short": [
+   "F|\"(NR4) Narrow Range 4 Bar: A NR4 is a bar with the smallest range of the previous four bars to include the current bar.\"",
+   "F|\"(IB) Inside Bar: An inside bar is a bar where as the high is equal to or lower than the prior days high and the low is equal to or higher than the prior days low. It's important to note here that only the high OR the low can be equal to the prior days high or low – not both.\"",
+   "E|\"RULE #2 - ... for the next trading session ONLY, place ... a sell stop order one tick below the low of the same NR4/IB bar\"",
+   "X|\"RULE #3 - If the entry order on either side is triggered in the next trading session, then IMMEDIATELY place a protective stop one tick above the high of the NR4/IB bar if short ...\"",
+   "X|\"RULE #5 - If the open position is not profitable within three trading days, or you have no pre-identified profit exit, then exit the position MOC (Market on Close) on the 3rd day.\""
+  ]
+ },
+ "sprfs_hvr_nr4ib": {
+  "source": "Pierce, Rapid Fire Swing Trading, Introducing the Potent HVR Element, PDF p.9, 12 and 17 (printed p.8, 11, 16) (long and short)",
+  "long": [
+   "F|\"(NR4) Narrow Range 4 Bar: A NR4 is a bar with the smallest range of the previous four bars to include the current bar.\"",
+   "F|\"(IB) Inside Bar: An inside bar is a bar where as the high is equal to or lower than the prior days high and the low is equal to or higher than the prior days low. It's important to note here that only the high OR the low can be equal to the prior days high or low – not both.\"",
+   "F|\"The standard settings used are both a 10/100 and 6/100 HVR with a 50% ratio. The 50% ratio will be your trigger point. Which means if either or both the 10/100 and 6/100 declines below 50% in any market, that market should be looked at for potential trades as a sharp move could be seen.\"",
+   "F|\"If the located NR4/IB set up has either the 10/100 and/or the 6/100 below 50%, we then have a nice trade set up. At this time we proceed to place the order as described earlier.\"",
+   "E|\"RULE #2 - Once a NR4/IB has been identified, for the next trading session ONLY, place a buy stop order one tick above the high of the NR4/IB bar\"",
+   "X|\"RULE #3 - If the entry order on either side is triggered in the next trading session, then IMMEDIATELY place a protective stop ... one tick below the low of the NR4/IB bar if long.\"",
+   "X|\"RULE #5 - If the open position is not profitable within three trading days, or you have no pre-identified profit exit, then exit the position MOC (Market on Close) on the 3rd day.\""
+  ],
+  "short": [
+   "F|\"(NR4) Narrow Range 4 Bar: A NR4 is a bar with the smallest range of the previous four bars to include the current bar.\"",
+   "F|\"(IB) Inside Bar: An inside bar is a bar where as the high is equal to or lower than the prior days high and the low is equal to or higher than the prior days low. It's important to note here that only the high OR the low can be equal to the prior days high or low – not both.\"",
+   "F|\"The standard settings used are both a 10/100 and 6/100 HVR with a 50% ratio. The 50% ratio will be your trigger point. Which means if either or both the 10/100 and 6/100 declines below 50% in any market, that market should be looked at for potential trades as a sharp move could be seen.\"",
+   "F|\"If the located NR4/IB set up has either the 10/100 and/or the 6/100 below 50%, we then have a nice trade set up. At this time we proceed to place the order as described earlier.\"",
+   "E|\"RULE #2 - ... for the next trading session ONLY, place ... a sell stop order one tick below the low of the same NR4/IB bar\"",
+   "X|\"RULE #3 - If the entry order on either side is triggered in the next trading session, then IMMEDIATELY place a protective stop one tick above the high of the NR4/IB bar if short ...\"",
+   "X|\"RULE #5 - If the open position is not profitable within three trading days, or you have no pre-identified profit exit, then exit the position MOC (Market on Close) on the 3rd day.\""
+  ]
+ },
+ "sprfs_hvr_nr4": {
+  "source": "Pierce, Rapid Fire Swing Trading, Does It Always Have To Be An Inside Bar?, PDF p.9, 12, 17 and 25 (printed p.8, 11, 16, 24) (long and short)",
+  "long": [
+   "F|\"(NR4) Narrow Range 4 Bar: A NR4 is a bar with the smallest range of the previous four bars to include the current bar.\"",
+   "F|\"The standard settings used are both a 10/100 and 6/100 HVR with a 50% ratio. The 50% ratio will be your trigger point. Which means if either or both the 10/100 and 6/100 declines below 50% in any market, that market should be looked at for potential trades as a sharp move could be seen.\"",
+   "F|\"However, we do enter trades that are just the HVR/NR4 setup. This is a variation of the HVR-NR4/IB setup\"",
+   "E|\"RULE #2 - Once a NR4/IB has been identified, for the next trading session ONLY, place a buy stop order one tick above the high of the NR4/IB bar\"",
+   "X|\"RULE #3 - If the entry order on either side is triggered in the next trading session, then IMMEDIATELY place a protective stop ... one tick below the low of the NR4/IB bar if long.\"",
+   "X|\"RULE #5 - If the open position is not profitable within three trading days, or you have no pre-identified profit exit, then exit the position MOC (Market on Close) on the 3rd day.\""
+  ],
+  "short": [
+   "F|\"(NR4) Narrow Range 4 Bar: A NR4 is a bar with the smallest range of the previous four bars to include the current bar.\"",
+   "F|\"The standard settings used are both a 10/100 and 6/100 HVR with a 50% ratio. The 50% ratio will be your trigger point. Which means if either or both the 10/100 and 6/100 declines below 50% in any market, that market should be looked at for potential trades as a sharp move could be seen.\"",
+   "F|\"However, we do enter trades that are just the HVR/NR4 setup. This is a variation of the HVR-NR4/IB setup\"",
+   "E|\"RULE #2 - ... for the next trading session ONLY, place ... a sell stop order one tick below the low of the same NR4/IB bar\"",
+   "X|\"RULE #3 - If the entry order on either side is triggered in the next trading session, then IMMEDIATELY place a protective stop one tick above the high of the NR4/IB bar if short ...\"",
+   "X|\"RULE #5 - If the open position is not profitable within three trading days, or you have no pre-identified profit exit, then exit the position MOC (Market on Close) on the 3rd day.\""
+  ]
+ }
+}

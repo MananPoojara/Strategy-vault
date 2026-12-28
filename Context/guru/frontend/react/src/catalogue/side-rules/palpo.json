@@ -1,0 +1,21 @@
+{
+ "palpo_pairs_zscore": {
+  "source": "Palomar, Portfolio Optimization, Ch.15 Pairs Trading Portfolios, Sec.15.5, PDF p.440-441 (thresholded strategy), p.444 (s0 = 1), p.446 (KO-PEP, rolling least squares, six-month z-score); long and short",
+  "long": [
+   "F|To be realistic, the hedge ratio 𝛾is estimated via a rolling least squares with a lookback period of two years",
+   "F|The 𝑧-score is computed on a rolling-window basis with a lookback period of six months",
+   "F|The 𝑧-score is computed on a rolling-window basis (as in Bollinger Bands) to make sure it adapts to the market changes over time and stays mean reverting.",
+   "E|The simplest implementation is based on comparing the 𝑧-score to a threshold 𝑠0: buy when the 𝑧-score is below −𝑠0",
+   "E|For simplicity, the threshold is simply chosen as 𝑠0 = 1",
+   "X|unwinding the position after reverting to the equilibrium value of zero."
+  ],
+  "short": [
+   "F|To be realistic, the hedge ratio 𝛾is estimated via a rolling least squares with a lookback period of two years",
+   "F|The 𝑧-score is computed on a rolling-window basis with a lookback period of six months",
+   "F|The 𝑧-score is computed on a rolling-window basis (as in Bollinger Bands) to make sure it adapts to the market changes over time and stays mean reverting.",
+   "E|short-sell when it is above 𝑠0",
+   "E|For simplicity, the threshold is simply chosen as 𝑠0 = 1",
+   "X|unwinding the position after reverting to the equilibrium value of zero."
+  ]
+ }
+}

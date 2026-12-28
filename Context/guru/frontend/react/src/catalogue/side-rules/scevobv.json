@@ -1,0 +1,21 @@
+{
+ "scevobv_nft": {
+  "source": "Stocks & Commodities V.17:5 (Evens, \"On-Balance Volume\"), spreadsheet PDF p.3 and net field trend PDF p.5 (long) and PDF p.3 and p.5 (short)",
+  "long": [
+   "F|\"F2: =IF(B1=B2,F1,IF(B1>B2,F1-E2,F1+E2)) G3: =IF(AND(F2<F1,F2<F3),-1,0) H3: =IF(AND(F2>F1,F2>F3),1,0) I4: =IF(G4=-1,F3,I3) J4: =IF(H4=1,F3,J3)\"",
+   "F|\"K3: =IF(AND(OR(I3>0,I3<0),OR(J3>0,J3<0),F3<I2),-1, IF(AND(OR(I3>0,I3<0),OR(J3>0,J3<0),F3>J2),1,0)) L2: =IF(AND(K2=-1,L1=0),1,IF(AND(K2=-1,L1=1),2,L1)) M2: =IF(AND(K2=1,M1=0),1,IF(AND(K2=1,M1=1),2,M1))\"",
+   "F|\"N2: =IF(AND(L2=2,M2=2,I2<I1),-1, IF(AND(L2=2,M2=2,I2>I1),1,N1)) O2: =IF(AND(L2=2,M2=2,J2<J1),-1, IF(AND(L2=2,M2=2,J2>J1),1,O1)) P2: =IF(AND(N2=1,O2=1),1,IF(AND(N2=-1,O2=-1),-1,0))\"",
+   "E|\"According to Granville's method, we will go long and close short positions when column P is a 1\"",
+   "E|\"When the net field trend is rising, you go long.\"",
+   "X|\"We will close all open positions, and go flat when column P is a zero.\""
+  ],
+  "short": [
+   "F|\"F2: =IF(B1=B2,F1,IF(B1>B2,F1-E2,F1+E2)) G3: =IF(AND(F2<F1,F2<F3),-1,0) H3: =IF(AND(F2>F1,F2>F3),1,0) I4: =IF(G4=-1,F3,I3) J4: =IF(H4=1,F3,J3)\"",
+   "F|\"K3: =IF(AND(OR(I3>0,I3<0),OR(J3>0,J3<0),F3<I2),-1, IF(AND(OR(I3>0,I3<0),OR(J3>0,J3<0),F3>J2),1,0)) L2: =IF(AND(K2=-1,L1=0),1,IF(AND(K2=-1,L1=1),2,L1)) M2: =IF(AND(K2=1,M1=0),1,IF(AND(K2=1,M1=1),2,M1))\"",
+   "F|\"N2: =IF(AND(L2=2,M2=2,I2<I1),-1, IF(AND(L2=2,M2=2,I2>I1),1,N1)) O2: =IF(AND(L2=2,M2=2,J2<J1),-1, IF(AND(L2=2,M2=2,J2>J1),1,O1)) P2: =IF(AND(N2=1,O2=1),1,IF(AND(N2=-1,O2=-1),-1,0))\"",
+   "E|\"and go short and close long positions when it is a -1.\"",
+   "E|\"When it is falling, you go short.\"",
+   "X|\"We will close all open positions, and go flat when column P is a zero.\""
+  ]
+ }
+}

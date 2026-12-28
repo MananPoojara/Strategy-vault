@@ -1,0 +1,19 @@
+{
+ "scnbps_cross": {
+  "source": "Stocks & Commodities V.10:5 (Balsara, \"Using Probability Stops In Trading\"), PDF p.2 (long) and PDF p.2 (short)",
+  "long": [
+   "F|\"using four randomly selected pairs of dual moving-average crossover rules.\"",
+   "E|\"A dual moving average crossover system generates a buy signal when the shorter of two moving averages exceeds the longer one\"",
+   "X|\"a sell signal is generated when the shorter moving average falls below the longer moving average.\"",
+   "X|\"The optimal unrealized loss level is set equal to the maximum unrealized loss registered on 90% of all winning trades.\"",
+   "X|\"Once stopped out of a trade, the system stays neutral until a reversal signal is generated.\""
+  ],
+  "short": [
+   "F|\"using four randomly selected pairs of dual moving-average crossover rules.\"",
+   "E|\"a sell signal is generated when the shorter moving average falls below the longer moving average.\"",
+   "X|\"A dual moving average crossover system generates a buy signal when the shorter of two moving averages exceeds the longer one\"",
+   "X|\"The optimal unrealized loss level is set equal to the maximum unrealized loss registered on 90% of all winning trades.\"",
+   "X|\"Once stopped out of a trade, the system stays neutral until a reversal signal is generated.\""
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "fspip_easy_gainer": {
+  "source": "Forex Supreme Course (Ethan Wilson), Chapter 4 The Forex Supreme System #1 Easy Pip Gainer, PDF p.24 (set-up), p.25 (long and short rules) and p.26 (stop and take profit, timeframes)",
+  "long": [
+   "F|\"Insert an MACD indicator using the following parameters: - Fast EMA 40 - Slow EMA 50 - Signal SMA 100 Or insert Moving Average of Oscillator (OsMA) with the following parameters: - Fast EMA: 40 - Slow EMA: 50 - MACD SMA: 100\"",
+   "F|\"You will be closely following the changes in value of the MACD and OSMA in each and every price bar.\"",
+   "E|\"Place a long (buy) trade when the MACD or OSMA value at the current bar is greater than its value at the previous bar.\"",
+   "X|\"Stop loss and take profit are set at 50 pips. (That is for 1-hour timeframe. Adjust accordingly for other timeframes.)\""
+  ],
+  "short": [
+   "F|\"Insert an MACD indicator using the following parameters: - Fast EMA 40 - Slow EMA 50 - Signal SMA 100 Or insert Moving Average of Oscillator (OsMA) with the following parameters: - Fast EMA: 40 - Slow EMA: 50 - MACD SMA: 100\"",
+   "F|\"You will be closely following the changes in value of the MACD and OSMA in each and every price bar.\"",
+   "E|\"Place a short (sell) trade when the MACD or OSMA value at the current bar is less than its value at the previous bar.\"",
+   "X|\"Stop loss and take profit are set at 50 pips. (That is for 1-hour timeframe. Adjust accordingly for other timeframes.)\""
+  ]
+ }
+}

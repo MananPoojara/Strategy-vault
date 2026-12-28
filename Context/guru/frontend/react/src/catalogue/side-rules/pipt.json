@@ -1,0 +1,25 @@
+{
+ "pipt_pivot_macd": {
+  "source": "Elliott (Piptastic), FTSE Evening Trader, PDF p.15-20 (long and short)",
+  "long": [
+   "F|\"5 Minute Chart set using Candlesticks MACD Histogram Settings of 12 26 7 Pivot lines plotted onto chart\"",
+   "F|\"Do not place a trade against the direction of the market.\"",
+   "F|\"If for example the market is heading from R1 to R2 then the general direction & trades we are looking to enter is a \\\"BUY\\\".\"",
+   "E|\"Any time a candle breaks through a support or resistance line then this is a potential signal.\"",
+   "E|\"If the histogram has changed from red to green or vice versa & you have a candle that has crossed & closed by more than 50% of its body, or, has opened & closed above/ behind the line then you can enter on the next candle.\"",
+   "X|\"you are aiming for a profit of 10 pips.\"",
+   "X|\"A Technical stop involves placing a 15pip stop behind the support / resistance area that has just been breached.\"",
+   "X|\"I personally trade with a technical stop of 15pips behind the previous support / resistance line to a maximum of 25pips in total.\""
+  ],
+  "short": [
+   "F|\"5 Minute Chart set using Candlesticks MACD Histogram Settings of 12 26 7 Pivot lines plotted onto chart\"",
+   "F|\"Do not place a trade against the direction of the market.\"",
+   "F|\"If the market was heading Pivot Point down to S1 then the trade to look for is \\\"Sell\\\".\"",
+   "E|\"Any time a candle breaks through a support or resistance line then this is a potential signal.\"",
+   "E|\"If the histogram has changed from red to green or vice versa & you have a candle that has crossed & closed by more than 50% of its body, or, has opened & closed above/ behind the line then you can enter on the next candle.\"",
+   "X|\"you are aiming for a profit of 10 pips.\"",
+   "X|\"A Technical stop involves placing a 15pip stop behind the support / resistance area that has just been breached.\"",
+   "X|\"I personally trade with a technical stop of 15pips behind the previous support / resistance line to a maximum of 25pips in total.\""
+  ]
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "wtdfg_bb_pullback": {
+  "source": "Walter T. Downs, The Forex Gambit, The System / Entering a Trade / Exiting a Trade (e-book text, no printed pages; recorded PDF p.7-9)",
+  "long": [
+   "F|Use Daily time frame. In this system, you should only have one trade open at a time.",
+   "F|Apply a 30 period Bollinger Band to your chart, with bands of 1(one) and 2(two) standard deviations.",
+   "E|BUY PATTERN: 1. A Low lower than the previous Low. 2. A High Lower than the previous High 3. A Close greater than the midpoint of the bar range. 4. A Close greater than the central line of the Bollinger Band. 5. A Low that less than the 1(one) standard deviation upper line of the Bollinger Band. 6. The central line of the Bollinger Band has been level or rising for 10(ten) consecutive days.",
+   "E|Within 5 to 10 minutes of the close of trading for the day, BUY at the market, and place your stop-loss orders 2(two) points below the Low of today's bar.",
+   "E|DO NOT OPEN ANY NEW POSITIONS ON FRIDAY.",
+   "X|Exit Long positions when you get a closing price greater than the 2 standard deviation upper line of the Bollinger Band, followed by a lower close on the following day.",
+   "X|Move your trade to the breakeven point if two days of trading occur, and the currency has moved only slightly in your favor, or after four days.",
+   "X|Exit all positions that have been open for 16 days."
+  ],
+  "short": [
+   "F|Use Daily time frame. In this system, you should only have one trade open at a time.",
+   "F|Apply a 30 period Bollinger Band to your chart, with bands of 1(one) and 2(two) standard deviations.",
+   "E|SELL PATTERN: 1. A High higher than the previous High. 2. A Low higher than the previous Low. 3. A Close less than the midpoint of the bar range. 4. A Close less than the central line of the Bollinger Band. 5. A High greater than the 1(one) standard deviation lower line of the Bollinger Band. 6. The central line of the Bollinger Band has been level or declining for 10(ten) consecutive days.",
+   "E|Within 5 to 10 minutes of the close of trading for the day, SELL at the market, and place a stop-loss order 2(two) points above the High of the Sell Pattern bar.",
+   "E|DO NOT OPEN ANY NEW POSITIONS ON FRIDAY.",
+   "X|Exit Short positions when you get a closing price less than the 2 standard deviation lower line of the Bollinger Band, followed by a higher close on the following day.",
+   "X|Move your trade to the breakeven point if two days of trading occur, and the currency has moved only slightly in your favor, or after four days.",
+   "X|Exit all positions that have been open for 16 days."
+  ]
+ }
+}

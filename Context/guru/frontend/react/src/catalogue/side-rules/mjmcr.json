@@ -1,0 +1,28 @@
+{
+ "mjmcr_ema_xo": {
+  "source": "Mark Johnson, Monte Carlo Resampling of Equity Curves using N-bar Segments (15 Oct 2005), PDF p.3-4 (Figure 1, long and short)",
+  "long": [
+   "F|\"Parameter values are 300 trading days (bars) for the slow EMA and 50 bars for the fast EMA.\"",
+   "E|\"If(Short) and (EMA50 > EMA300) then Exit all short contracts at market tomorrow, and Enter long tomorrow at market, N new contracts\"",
+   "X|\"If(Long) and (EMA50 < EMA300) then Exit all long contracts at market tomorrow, and Enter short tomorrow at market, N new contracts\""
+  ],
+  "short": [
+   "F|\"Parameter values are 300 trading days (bars) for the slow EMA and 50 bars for the fast EMA.\"",
+   "E|\"If(Long) and (EMA50 < EMA300) then Exit all long contracts at market tomorrow, and Enter short tomorrow at market, N new contracts\"",
+   "X|\"If(Short) and (EMA50 > EMA300) then Exit all short contracts at market tomorrow, and Enter long tomorrow at market, N new contracts\""
+  ]
+ },
+ "mjmcr_dcbo": {
+  "source": "Mark Johnson, Monte Carlo Resampling of Equity Curves using N-bar Segments (15 Oct 2005), PDF p.3-4 (Figure 2, long and short)",
+  "long": [
+   "F|\"In the rules below, HH300 means the Highest High price over the most recent 300 bars, LL20 means the Lowest Low over the most recent 20 bars, etc.:\"",
+   "E|\"If(not Long) enter an order to \\\"Buy NL contracts tomorrow at price HH300 on a Stop\\\"\"",
+   "X|\"If(Long) enter an order to \\\"Sell all contracts tomorrow at price SS20 on a Stop\\\"\""
+  ],
+  "short": [
+   "F|\"In the rules below, HH300 means the Highest High price over the most recent 300 bars, LL20 means the Lowest Low over the most recent 20 bars, etc.:\"",
+   "E|\"If(not Short) enter an order to \\\"Sell NS contracts tomorrow at price LL300 on a Stop\\\"\"",
+   "X|\"If(Short) enter an order to \\\"Buy all contracts tomorrow at price HH20 on a Stop\\\"\""
+  ]
+ }
+}

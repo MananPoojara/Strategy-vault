@@ -1,0 +1,19 @@
+{
+ "sclang_protocol": {
+  "source": "Stocks & Commodities V.26:9 (Langford, \"Three Common Tools, One Protocol\"), PDF p.2 (long) and PDF p.2-3 (short)",
+  "long": [
+   "F|\"two EMAs (seven and 27 periods); the MACD (7, 27, 7)\"",
+   "F|\"An uptrend is born when the two EMAs give a buy signal. The signal occurs as the EMA(7) crosses above the EMA(27).\"",
+   "E|\"During a bullish trend, I initially open a long position when the EMA(7) crosses above the EMA(27).\"",
+   "E|\"buy back when the MACD gives a signal to buy (beginning of a wave).\"",
+   "X|\"You would sell when the signal line or EMA(7) of the MACD crosses below the MACD line (beginning of a counterwave)\"",
+   "X|\"Through the MACD you would take only long positions during an uptrend, until the EMA(7) and EMA(27) intersect for a correction or a downtrend.\""
+  ],
+  "short": [
+   "F|\"two EMAs (seven and 27 periods); the MACD (7, 27, 7)\"",
+   "F|\"The birth of a downtrend occurs when the EMA(7) crosses below the EMA(27).\"",
+   "E|\"In case of a bearish trend, you ... would do the opposite: just take short positions.\" The book does not print the short rule in full.",
+   "X|\"In case of a bearish trend, you ... would do the opposite: just take short positions.\" The book does not print the short exit in full."
+  ]
+ }
+}

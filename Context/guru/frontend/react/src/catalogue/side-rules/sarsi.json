@@ -1,0 +1,15 @@
+{
+ "sarsi_cross": {
+  "source": "Stocks & Commodities V.24:2, Traders' Tips (Sepiashvili, \"The Self-Adjusting RSI\"), TradeStation strategy _SelfAdjRSI, PDF pp.1-2 (long) and p.2 (short)",
+  "long": [
+   "F|\"MyRSI = RSI( Close, Length ) ; KSDMyRSI = K * StdDev( MyRSI, Length ) ; OverBought = 50 + KSDMyRSI ; OverSold = 50 - KSDMyRSI ;\" (Strategy _SelfAdjRSI, inputs Length( 14 ), K( 2 ))",
+   "E|\"if MyRSI crosses over OverSold then Buy next bar market ;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"MyRSI = RSI( Close, Length ) ; KSDMyRSI = K * StdDev( MyRSI, Length ) ; OverBought = 50 + KSDMyRSI ; OverSold = 50 - KSDMyRSI ;\" (Strategy _SelfAdjRSI, inputs Length( 14 ), K( 2 ))",
+   "E|\"if MyRSI crosses under OverBought then Sell short next bar at market ;\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

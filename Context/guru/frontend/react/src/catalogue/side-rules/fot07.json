@@ -1,0 +1,61 @@
+{
+ "fot07_adx_bo": {
+  "source": "Futures & Options Trader, May 2007, Futures Trading System Lab: ADX Consolidation Breakout 1, p.28 (long and short)",
+  "long": [
+   "F|\"If the 14-day ADX has remained under 20 for the past 30 trading sessions, then either:\" (F&OT May 2007 p.28)",
+   "E|\"a) enter long the next day with a stop at the highest high of the past 20 days, or\" (p.28)",
+   "X|\"2. Close long position tomorrow with a trailing stop at the lowest low of the past five days.\" (p.28)"
+  ],
+  "short": [
+   "F|\"If the 14-day ADX has remained under 20 for the past 30 trading sessions, then either:\" (F&OT May 2007 p.28)",
+   "E|\"b) enter short the next day with a stop at the lowest low of the past 20 days.\" (p.28)",
+   "X|\"3. Cover short position tomorrow with a trailing stop at the highest high of the past five days.\" (p.28)"
+  ]
+ },
+ "fot07_csi_channel": {
+  "source": "Futures & Options Trader, July 2007, Futures Trading System Lab: Commodity Selection Index, Strategy rules (test 1), p.30 (long and short)",
+  "long": [
+   "E|\"1. Enter long tomorrow at the market if today's close is the highest close of the past 20 days.\" (p.30)",
+   "X|\"3. Exit long position on a stop at the lowest close of the past 10 days.\" (p.30)"
+  ],
+  "short": [
+   "E|\"2. Enter short tomorrow at the market if today's close is the lowest close of the past 20 days.\" (p.30)",
+   "X|\"4. Exit short position on a stop at the highest close of the past 10 days.\" (p.30)"
+  ]
+ },
+ "fot07_gap_closer": {
+  "source": "Futures & Options Trader, October 2007, Futures Trading System Lab: Consecutive gap closer, Strategy rules, p.32 (long and short)",
+  "long": [
+   "E|\"1. Enter long today at the market when: a) today's open is below yesterday's low and yesterday's open is below the previous day's low; b) yesterday's high is below the previous day's low; c) today's gap is smaller than yesterday's gap (in points).\" (p.32)",
+   "X|\"Exit position: a) today with a limit order at yesterday's closing price, or b) today at the close.\" (p.32)"
+  ],
+  "short": [
+   "E|\"2. Enter short today at the market when: a) today's open is above yesterday's high and yesterday's open is above the previous day's high; b) yesterday's low is above the previous day's high; c) today's gap is smaller than yesterday's gap (in points).\" (p.32)",
+   "X|\"Exit position: a) today with a limit order at yesterday's closing price, or b) today at the close.\" (p.32)"
+  ]
+ },
+ "fot07_kama_range": {
+  "source": "Futures & Options Trader, June 2007, Futures Trading System Lab: KAMA range trader, Strategy rules, p.29 (long and short)",
+  "long": [
+   "F|\"If the five-day rate of change (ROC) of the 10-day KAMA is between -0.5 percent and +0.5 percent:\" (F&OT Jun 2007 p.29)",
+   "E|\"1. Enter long tomorrow with a stop at yesterday's high if yesterday's opening price was below the previous day's low.\" (p.29)",
+   "X|\"3. Exit long position with a stop at the lowest low of the past two days.\" (p.29)"
+  ],
+  "short": [
+   "F|\"If the five-day rate of change (ROC) of the 10-day KAMA is between -0.5 percent and +0.5 percent:\" (F&OT Jun 2007 p.29)",
+   "E|\"2. Enter short tomorrow with a stop at yesterday's low if yesterday's opening price was above the previous day's high.\" (p.29)",
+   "X|\"4. Cover short with a stop at the highest high of the past two days.\" (p.29)"
+  ]
+ },
+ "fot07_pmi_basic": {
+  "source": "Futures & Options Trader, August 2007, Futures Trading System Lab: Price Movement Index, Strategy rules, p.33-34 (long and short)",
+  "long": [
+   "E|\"2. Enter long tomorrow at the market when there have been 10 consecutive closes above the trailing close from 20 days ago.\" (p.33-34)",
+   "X|\"4. Exit long position on a stop at the lowest close of the most recent 20 days.\" (p.34)"
+  ],
+  "short": [
+   "E|\"3. Enter short tomorrow at the market when there have been 10 consecutive closes below the trailing close from 20 days ago.\" (p.34)",
+   "X|\"5. Exit short position on a stop at the highest close of the most recent 20 days.\" (p.34)"
+  ]
+ }
+}

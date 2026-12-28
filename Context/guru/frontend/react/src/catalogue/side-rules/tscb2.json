@@ -1,0 +1,57 @@
+{
+ "tscb2_bond": {
+  "source": "The Tradestation Cookbook II (Melzl, 1997), systems listing, JAMES BOND, printed p.101 (PDF 99)",
+  "long": [
+   "E|input: length(100); if FASTK (100) < 2  then buy at market;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite order is the only other order.]"
+  ],
+  "short": [
+   "E|if FASTK (100) > +97 then sell at market;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite order is the only other order.]"
+  ]
+ },
+ "tscb2_bbavg": {
+  "source": "The Tradestation Cookbook II (Melzl, 1997), systems listing, BB AVG, printed p.105 (PDF 103)",
+  "long": [
+   "E|INPUTS:PRICE(AVGPRICE),LENGTH1(40),SDEVUP(2), SDEVDN(-2); CONDITION1= AVGPRICE CROSSES ABOVE BOLLINGERBAND(PRICE,LENGTH1,SDEVDN); IF CONDITION1 THEN BUY AT MARKET;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite order is the only other order.]"
+  ],
+  "short": [
+   "E|CONDITION2=AVGPRICE CROSSES BELOW BOLLINGERBAND(PRICE,LENGTH1,SDEVUP); IF CONDITION2 THEN SELL AT MARKET;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite order is the only other order.]"
+  ]
+ },
+ "tscb2_consec": {
+  "source": "The Tradestation Cookbook II (Melzl, 1997), systems listing, CONSECUTIVE CLOSES, printed p.117 (PDF 115)",
+  "long": [
+   "E|Input: LEConsec(3),SEConsec(3); IF MRO(Close <= Close[1],LEConsec,1) = -1 Then Buy on Close;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite order is the only other order.]"
+  ],
+  "short": [
+   "E|IF MRO(Close >= Close[1],SEConsec,1) = -1 Then Sell on Close;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite order is the only other order.]"
+  ]
+ },
+ "tscb2_cci200": {
+  "source": "The Tradestation Cookbook II (Melzl, 1997), systems listing, CCI 200 SYSTEM, printed p.119 (PDF 117)",
+  "long": [
+   "E|input: length(100); if cci (30) <=-150 then buy at market;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite order is the only other order.]"
+  ],
+  "short": [
+   "E|if cci (30) >=+175 then sell at market;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite order is the only other order.]"
+  ]
+ },
+ "tscb2_avgvol": {
+  "source": "The Tradestation Cookbook II (Melzl, 1997), systems listing, AVERAGE VOLUME SYSTEM, printed p.121 (PDF 119)",
+  "long": [
+   "E|INPUT: LENGTH1(7),LENGTH2(32); VALUE1=AVERAGE(volume,LENGTH1)-AVERAGE(volume,LENGTH2); if value1>0 then buy H + 1 points stop;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite order is the only other order.]"
+  ],
+  "short": [
+   "E|INPUT: LENGTH1(7),LENGTH2(32); VALUE1=AVERAGE(volume,LENGTH1)-AVERAGE(volume,LENGTH2); if value1<0 then sell L - 1 Points stop;",
+   "X|The book gives no exit rule. [The code has no stop or target; the opposite order is the only other order.]"
+  ]
+ }
+}

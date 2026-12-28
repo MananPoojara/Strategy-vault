@@ -1,0 +1,19 @@
+{
+ "dkfer_three_close": {
+  "source": "Ferrera, Keys to Successful Speculation (trading-software.org text), three-consecutive-closes system, PDF p.30 (long) and p.31 (short and common rules), printed p.25-26",
+  "long": [
+   "F|\"The ideal setup for a buy would be this: (1) We have had 3-consecutive down closes in a row, (2) today trades lower than yesterday\"",
+   "E|\"(3) we buy long if the market comes back up to yesterday's low\"",
+   "X|\"(4) we place our stop 1-tick below today's low\"",
+   "X|\"For short term trading, the profit objective can be based on the average trading range (High – Low) for the past 3-days. All we have to do is add this average trading range to today's low to find an anticipated price objective that the market should be able to realistically achieve.\"",
+   "X|\"The maximum allowed duration of the trade is 3 bars (3 days), and there's the maximum risk stop for account protection.\""
+  ],
+  "short": [
+   "F|\"The inverse of these same simple rules would give us an ideal selling setup. (1) We have 3 consecutive up closes, (2) Today trades higher than yesterday's high\"",
+   "E|\"(3) we sell short if the market comes back down to yesterday's high\"",
+   "X|\"(4) we place our stop loss order just above today's new high.\"",
+   "X|\"To determine our target price objective, we simply subtract the average trading range of the past 3-days from the high.\"",
+   "X|\"The maximum allowed duration of the trade is 3 bars (3 days), and there's the maximum risk stop for account protection.\""
+  ]
+ }
+}

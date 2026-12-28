@@ -1,0 +1,19 @@
+{
+ "brooks_gap20": {
+  "source": "Trading Price Action Trends (Al Brooks), List of Terms and Chapter 18 Example of How to Trade a Trend, PDF pp.21, 28, 323 (long) and pp.21, 28, 323 (short)",
+  "long": [
+   "F|\"The charts in this book use a 20-bar exponential moving average, but any moving average can be useful.\" (p.21)",
+   "F|\"Twenty or more consecutive bars that have not touched the moving average. Once the market finally touches the moving average, it usually creates a setup for a test of the trend's extreme.\" (p.28)",
+   "F|\"In a bull trend that has not pulled back to the moving average in 20 or more bars, buy at the moving average on a limit order, and scale in lower.\" (p.323)",
+   "E|\"For example, if there is a strong bull trend in the Emini where the market has been above the moving average for 20 or more bars, buy with a limit order at one tick above the moving average. Buy more one, two, and maybe three points lower.\" (p.323)",
+   "X|\"If scaling in, consider exiting the entire position at the first entry price, but if the bull trend is strong, look to exit on a test of the high.\" (p.323)"
+  ],
+  "short": [
+   "F|\"The charts in this book use a 20-bar exponential moving average, but any moving average can be useful.\" (p.21)",
+   "F|\"Twenty or more consecutive bars that have not touched the moving average. Once the market finally touches the moving average, it usually creates a setup for a test of the trend's extreme.\" (p.28)",
+   "F|\"In a bear trend that has not pulled back to the moving average in 20 or more bars, sell at the moving average on a limit order and scale in higher.\" (p.323)",
+   "E|\"For example, if there is a strong bear trend in the Emini where the market has been below the moving average for 20 or more bars, sell with a limit order at one tick below the moving average. Sell more one, two, and maybe three points higher.\" (p.323)",
+   "X|\"If scaling in, consider exiting the entire position at the first entry price, but if the bear trend is strong, look to exit on a test of the low.\" (p.323)"
+  ]
+ }
+}

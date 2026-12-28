@@ -1,0 +1,44 @@
+{
+ "jbcdt2_dbo_mon": {
+  "source": "Jake Bernstein, The Compleat Day Trader II, ch.5 Day of the Week Patterns, DBO Rules and Parameters, PDF p.91 (printed p.73) and p.92 (p.74) (long and short)",
+  "long": [
+   "F|\"Trade only on the indicated day or week (see historical records shown later in this chapter for day-of-week parameters).\"",
+   "F|\"See Figure 5-8 for an example of the DBO history on Mondays (or the first trading day of the week).\"",
+   "E|\"Buy on a stop x ticks above the previous daily high if previous close was greater than previous open.\"",
+   "E|\"Long entry, three ticks, above Friday's high;\"",
+   "X|\"Exit on a predetermined risk management stop loss.\"",
+   "X|\"Exit on the first profitable opening (FPO).\"",
+   "X|\"Stop loss $3400.\""
+  ],
+  "short": [
+   "F|\"Trade only on the indicated day or week (see historical records shown later in this chapter for day-of-week parameters).\"",
+   "F|\"See Figure 5-8 for an example of the DBO history on Mondays (or the first trading day of the week).\"",
+   "E|\"Sell short on a stop x ticks below the previous daily low if previous close was less than previous open.\"",
+   "E|\"short entry, 26 ticks, below Friday's low.\"",
+   "X|\"Exit on a predetermined risk management stop loss.\"",
+   "X|\"Exit on the first profitable opening (FPO).\"",
+   "X|\"Stop loss $3400.\""
+  ]
+ },
+ "jbcdt2_dbo_thu": {
+  "source": "Jake Bernstein, The Compleat Day Trader II, ch.5 Day of the Week Patterns, DBO Rules and Parameters, Figure 5-9, PDF p.91 (printed p.73) and p.92 (p.74) (long and short)",
+  "long": [
+   "F|\"Trade only on the indicated day or week (see historical records shown later in this chapter for day-of-week parameters).\"",
+   "F|\"Figure 5-9. DBO signals on Thursdays.\"",
+   "E|\"Buy on a stop x ticks above the previous daily high if previous close was greater than previous open.\"",
+   "E|\"Long entry six ticks above Wednesday's high;\"",
+   "X|\"Exit on a predetermined risk management stop loss.\"",
+   "X|\"Exit on the first profitable opening (FPO).\"",
+   "X|\"Stop loss $3500.\""
+  ],
+  "short": [
+   "F|\"Trade only on the indicated day or week (see historical records shown later in this chapter for day-of-week parameters).\"",
+   "F|\"Figure 5-9. DBO signals on Thursdays.\"",
+   "E|\"Sell short on a stop x ticks below the previous daily low if previous close was less than previous open.\"",
+   "E|\"short entry 21 ticks below Wednesday's low.\"",
+   "X|\"Exit on a predetermined risk management stop loss.\"",
+   "X|\"Exit on the first profitable opening (FPO).\"",
+   "X|\"Stop loss $3500.\""
+  ]
+ }
+}

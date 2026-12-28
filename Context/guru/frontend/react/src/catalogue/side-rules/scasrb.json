@@ -1,0 +1,19 @@
+{
+ "scasrb_breakout": {
+  "source": "Stocks & Commodities V13:4 (Saitta, \"Range Breakout Trading in Treasury Bonds\"), PDF pp.2-4 (long) and pp.2-4 (short)",
+  "long": [
+   "F|\"During a period of consecutive days, a tight and narrow trading range occurs when the number of price ticks where the market did not trade is less than 200% of the height of the range.\"",
+   "F|\"I will define a lengthy price range as five consecutive days.\"",
+   "F|\"I will define a drastic change of market psychology as occurring when the size of one day's price range expands to more than 125% of the average daily price range of the last eight days (Figure 2).\"",
+   "E|\"A long position was initiated when the market closed above the highest price of a tight, narrow and lengthy trading range and the size of that day's price range expanded to more than 125% of the average daily price range of the last eight days.\"",
+   "X|\"The long position was then held until the market closed below the eight-day moving average of the lows.\""
+  ],
+  "short": [
+   "F|\"During a period of consecutive days, a tight and narrow trading range occurs when the number of price ticks where the market did not trade is less than 200% of the height of the range.\"",
+   "F|\"I will define a lengthy price range as five consecutive days.\"",
+   "F|\"I will define a drastic change of market psychology as occurring when the size of one day's price range expands to more than 125% of the average daily price range of the last eight days (Figure 2).\"",
+   "E|\"A short position was initiated when the market closed below the lowest price of a tight, narrow and lengthy range and the size of that day's price range expanded to more than 125% of the average daily price range of the last eight days.\"",
+   "X|\"The short position was then held until the market closed above the 10-day moving average of the highs.\""
+  ]
+ }
+}

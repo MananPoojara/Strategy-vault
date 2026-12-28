@@ -1,0 +1,301 @@
+{
+ "lkqts_adjsto": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 Adjusted Stochastic, PDF p.243 (printed 221) (long and short)",
+  "long": [
+   "F|\"I introduce a new adjusted stochastic that adjusts a 14-day Slow %K stochastic using a combination of the high-to-low range of the past 14 days and the high-to-low range of the past 100 days.\"",
+   "F|\"New Stochastic = (14-day Slow %K stochastic – 50) × (highest high of past 14 days – lowest low of past 14 days)/(highest high of past 100 days – lowest low of past 100 days) + 50\"",
+   "E|\"Countertrend long positions are entered when the adjusted stochastic declines below and then rises back above 35.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"I introduce a new adjusted stochastic that adjusts a 14-day Slow %K stochastic using a combination of the high-to-low range of the past 14 days and the high-to-low range of the past 100 days.\"",
+   "F|\"New Stochastic = (14-day Slow %K stochastic – 50) × (highest high of past 14 days – lowest low of past 14 days)/(highest high of past 100 days – lowest low of past 100 days) + 50\"",
+   "E|\"We will take countertrend short positions when the adjusted stochastic rises above 65 and then falls back below 65.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "lkqts_cb4020": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.7 Channel Breakout, PDF p.161 (printed 139) and p.162 (printed 140) (long and short)",
+  "long": [
+   "F|\"Signals are generated at the close of each trading day and executed on the next trading day's opening price.\"",
+   "E|\"enters long when a market's close is the highest close of the past 40 days\"",
+   "X|\"Longs are exited if today's close is the lowest close of the past 20 days.\""
+  ],
+  "short": [
+   "F|\"Signals are generated at the close of each trading day and executed on the next trading day's opening price.\"",
+   "E|\"enters short when a market's close is the lowest close of the past 40 days\"",
+   "X|\"Shorts are exited if today's close is the highest close of the past 20 days.\""
+  ]
+ },
+ "lkqts_cb_afterloss": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.6 Filtering Using Profitability of the Last Trade, PDF p.145 (printed 123); channel breakout from Ch.7, PDF p.161-162 (printed 139-140) (long and short)",
+  "long": [
+   "F|\"Signals are generated at the close of each trading day and executed on the next trading day's opening price.\"",
+   "E|\"Using the 40-day entry/20-day exit channel breakout, we filter signals to only take entries when (1) the last trade was a winner and (2) the last trade was a loser.\" [This card takes only (2): \"taking trades only after losing trades\".]",
+   "E|\"enters long when a market's close is the highest close of the past 40 days\"",
+   "X|\"Longs are exited if today's close is the lowest close of the past 20 days.\""
+  ],
+  "short": [
+   "F|\"Signals are generated at the close of each trading day and executed on the next trading day's opening price.\"",
+   "E|\"Using the 40-day entry/20-day exit channel breakout, we filter signals to only take entries when (1) the last trade was a winner and (2) the last trade was a loser.\" [This card takes only (2): \"taking trades only after losing trades\".]",
+   "E|\"enters short when a market's close is the lowest close of the past 40 days\"",
+   "X|\"Shorts are exited if today's close is the highest close of the past 20 days.\""
+  ]
+ },
+ "lkqts_cb_afterwin": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.6 Filtering Using Profitability of the Last Trade, PDF p.145 (printed 123); channel breakout from Ch.7, PDF p.161-162 (printed 139-140) (long and short)",
+  "long": [
+   "F|\"Signals are generated at the close of each trading day and executed on the next trading day's opening price.\"",
+   "E|\"Using the 40-day entry/20-day exit channel breakout, we filter signals to only take entries when (1) the last trade was a winner and (2) the last trade was a loser.\" [This card takes only (1): \"taking channel breakout trades after a winning trade\".]",
+   "E|\"enters long when a market's close is the highest close of the past 40 days\"",
+   "X|\"Longs are exited if today's close is the lowest close of the past 20 days.\""
+  ],
+  "short": [
+   "F|\"Signals are generated at the close of each trading day and executed on the next trading day's opening price.\"",
+   "E|\"Using the 40-day entry/20-day exit channel breakout, we filter signals to only take entries when (1) the last trade was a winner and (2) the last trade was a loser.\" [This card takes only (1): \"taking channel breakout trades after a winning trade\".]",
+   "E|\"enters short when a market's close is the lowest close of the past 40 days\"",
+   "X|\"Shorts are exited if today's close is the highest close of the past 20 days.\""
+  ]
+ },
+ "lkqts_cb_atrstop": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 stop loss test, PDF p.263 (printed 241) and p.264 (printed 242) (long and short)",
+  "long": [
+   "E|\"Enter long when today's close is the highest of the past 40 closes.\"",
+   "X|\"Exit long if today's close is the lowest close of the past 20 days.\"",
+   "X|\"exits longs if prices fall below two times the 20-day average true range from the entry price.\""
+  ],
+  "short": [
+   "E|\"Enter short when today's close is the lowest close of the past 40 closes.\"",
+   "X|\"Exit short if today's close is the highest close of the past 20 days.\"",
+   "X|\"Short positions are exited if prices rise more than two times the 20-day average true range above the entry point.\""
+  ]
+ },
+ "lkqts_cb_ptake": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 Pyramiding vs. Profit Taking, Strategy 2, PDF p.264 (printed 242) (long and short)",
+  "long": [
+   "E|\"Enter long when today's close is the highest of the past 40 closes.\"",
+   "E|\"No new long entries are allowed unless five days have passed since the last 40-day high.\"",
+   "X|\"Exit long if today's close is the lowest close of the past 20 days.\"",
+   "X|\"In addition to the ordinary channel breakout entry and exit rules, we will also exit if open profit is greater than three times the average true range of the past 20 days.\""
+  ],
+  "short": [
+   "E|\"Enter short when today's close is the lowest close of the past 40 closes.\"",
+   "E|\"No new short entries are allowed unless five days have passed since the last 40-day low.\"",
+   "X|\"Exit short if today's close is the highest close of the past 20 days.\"",
+   "X|\"In addition to the ordinary channel breakout entry and exit rules, we will also exit if open profit is greater than three times the average true range of the past 20 days.\""
+  ]
+ },
+ "lkqts_cb_pyr": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 Pyramiding vs. Profit Taking, Strategy 3, PDF p.264 (printed 242) (long and short)",
+  "long": [
+   "E|\"Enter long when today's close is the highest of the past 40 closes.\"",
+   "A|\"In addition to the ordinary channel breakout entry and exit rules, we add another unit long if today is a 40-day high and there have been no new 40-day highs over the five previous days.\"",
+   "X|\"Exit long if today's close is the lowest close of the past 20 days.\""
+  ],
+  "short": [
+   "E|\"Enter short when today's close is the lowest close of the past 40 closes.\"",
+   "A|\"We add another unit short if today is a 40-day low and there have been no new 40-day lows over the five previous days.\"",
+   "X|\"Exit short if today's close is the highest close of the past 20 days.\""
+  ]
+ },
+ "lkqts_d100": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.9 Difference from 100-day moving average, PDF p.299 (printed 277) (long and short)",
+  "long": [
+   "F|\"100-day Statistic = (Close minus 100-day moving average of closes) / 100-day standard deviation of price changes\"",
+   "E|\"Long entries are entered when the 100-day stat falls below –2.5\"",
+   "X|\"Long entries are exited when the 100-day stat rises above zero\""
+  ],
+  "short": [
+   "F|\"100-day Statistic = (Close minus 100-day moving average of closes) / 100-day standard deviation of price changes\"",
+   "E|\"short positions are established when this statistic rises above 2.5.\"",
+   "X|\"short entries are exited when the 100-day stat falls below zero.\""
+  ]
+ },
+ "lkqts_d1040": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.9 Difference Between 10- and 40-Day Moving Average, PDF p.302 (printed 280) (long and short)",
+  "long": [
+   "F|\"10/40 stat = (10-day moving average – 40-day moving average) / 100-day standard deviation of price changes\"",
+   "E|\"Long entries are established when the 10/40 stat falls below –2\"",
+   "X|\"Long entries ... are exited if the 10/40 stat rises above zero.\""
+  ],
+  "short": [
+   "F|\"10/40 stat = (10-day moving average – 40-day moving average) / 100-day standard deviation of price changes\"",
+   "E|\"Short entries are established when the 10/40 stat rises above 2\"",
+   "X|\"Short entries ... are exited if the 10/40 stat falls below zero.\""
+  ]
+ },
+ "lkqts_kma": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 Kestner's Moving Average System, PDF p.206 (printed 184) (long and short)",
+  "long": [
+   "F|\"I accomplish this by calculating two averages: one using daily highs and another using daily lows.\"",
+   "F|\"I require prices to close above the moving average of highs to generate buy signals\"",
+   "F|\"In addition, I filter these signals by only taking buys when today's moving average is greater than the moving average x days ago\"",
+   "F|\"Typically, the x parameter used in the filtering process is equal to the length of the moving average.\"",
+   "F|\"prices rally above the 20-day moving average of highs, and the 20-day moving average is greater than the prior day's value.\"",
+   "F|\"I generate trading signals by combining two separate systems—using a 20-day moving average and an 80-day moving average.\"",
+   "E|\"if the new moving average strategy using a 20-day moving average is long and the new strategy using an 80-day moving average is also long, we will enter a long position in the market tested.\"",
+   "X|\"Long positions are exited if today's close falls below the 80-day simple moving average of lows.\""
+  ],
+  "short": [
+   "F|\"I accomplish this by calculating two averages: one using daily highs and another using daily lows.\"",
+   "F|\"prices must close below the moving average of lows to generate sell signals\"",
+   "F|\"only taking sell signals when today's moving average is less than the moving average x days ago.\"",
+   "F|\"Typically, the x parameter used in the filtering process is equal to the length of the moving average.\"",
+   "F|\"prices begin to fall leading to a decline below the 20-day moving average of lows and a falling 20-day moving average of closes.\"",
+   "F|\"I generate trading signals by combining two separate systems—using a 20-day moving average and an 80-day moving average.\"",
+   "E|\"If the new moving average strategy using a 20-day moving average is short and the new strategy using an 80-day moving average is also short, we will enter a short position in the market tested.\"",
+   "X|\"Short positions are exited if today's close rises above the 80-day simple moving average of highs.\""
+  ]
+ },
+ "lkqts_macd": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.3 Moving Averages, PDF p.79 (printed 57) (alpha rule); Ch.7 MACD, PDF p.192 (printed 170) and PDF p.197 (printed 175) (long and short)",
+  "long": [
+   "F|\"Exponential moving average = xt = (α) closet + (1 – α) xt-1 where α of moving average in days = 2 / (1 + days)\"",
+   "F|\"The MACD is constructed by calculating the difference between a 12-day and 26-day exponential moving average. The signal line is generated by calculating a nine-day exponential moving average of the MACD.\"",
+   "E|\"Long entries are established when the MACD rises above the signal line.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Exponential moving average = xt = (α) closet + (1 – α) xt-1 where α of moving average in days = 2 / (1 + days)\"",
+   "F|\"The MACD is constructed by calculating the difference between a 12-day and 26-day exponential moving average. The signal line is generated by calculating a nine-day exponential moving average of the MACD.\"",
+   "E|\"Short entries are established when the MACD falls below the signal line.\"",
+   "X|\"This rally causes the MACD to rally and cross above its signal line. At this point, our short positions are exited and a long position is established.\""
+  ]
+ },
+ "lkqts_macd_literal_alpha": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.3 Moving Average Convergence/Divergence, PDF p.90 (printed 68); Ch.7 MACD, PDF p.192 (printed 170) and PDF p.197 (printed 175) (long and short)",
+  "long": [
+   "F|\"The Moving Average Convergence/Divergence (Figure 3.9), developed by Gerald Appel during the 1980s, is an oscillator created by taking the difference between two exponential averages (a 12-day exponentially weighted average with α = 0.15, and a 26-day exponential moving average with α = 0.075).\"",
+   "F|\"MACD Signal = 9-day EMA of MACD\"",
+   "E|\"Long entries are established when the MACD rises above the signal line.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"The Moving Average Convergence/Divergence (Figure 3.9), developed by Gerald Appel during the 1980s, is an oscillator created by taking the difference between two exponential averages (a 12-day exponentially weighted average with α = 0.15, and a 26-day exponential moving average with α = 0.075).\"",
+   "F|\"MACD Signal = 9-day EMA of MACD\"",
+   "E|\"Short entries are established when the MACD falls below the signal line.\"",
+   "X|\"This rally causes the MACD to rally and cross above its signal line. At this point, our short positions are exited and a long position is established.\""
+  ]
+ },
+ "lkqts_macs": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 Moving Average Confluence Method, PDF p.229 (printed 207) and p.230 (printed 208) (long and short)",
+  "long": [
+   "F|\"I look at moving average crossovers between one and 20 days, where the longer average is always four times the length of the shorter average.\"",
+   "F|\"Any single parameter set generates a long signal if the shorter length average is greater than the longer length average\"",
+   "F|\"Each day, I calculate the percentage of the 20 pairs that are signaling long positions in the market.\"",
+   "F|\"If the one day average is greater than the four-day average, then we add +5 to the MACS statistic.\"",
+   "F|\"This process is continued for the 20 pairs of moving averages and results in an indicator that oscillates between zero and 100.\"",
+   "E|\"Long signals are generated when the MACS is 60 or above\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"I look at moving average crossovers between one and 20 days, where the longer average is always four times the length of the shorter average.\"",
+   "F|\"generates a short signal if the shorter length moving average is less than the longer length moving average.\"",
+   "F|\"Each day, I calculate the percentage of the 20 pairs that are signaling long positions in the market.\"",
+   "F|\"If the one day average is greater than the four-day average, then we add +5 to the MACS statistic.\"",
+   "F|\"This process is continued for the 20 pairs of moving averages and results in an indicator that oscillates between zero and 100.\"",
+   "E|\"shorts are initiated when the MACS is 40 or below.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "lkqts_nei": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 Normalized Envelope Indicator, PDF p.235 (printed 213) (long and short)",
+  "long": [
+   "F|\"NEI = (Close – Average of Past 50 Closes)/Standard Deviation of Past 50 Price Changes\"",
+   "F|\"Again, we divide this difference by today's standard deviation of past 50 price changes to arrive at yesterday's NEI value.\"",
+   "F|\"Once we have the 50 NEI values, we sort these in order, where the first value is the greatest value and the 50th-ranked value is the smallest value.\"",
+   "F|\"Lower NEI band = Today's 50-day moving average + value of 40th-ranked NEI\"",
+   "E|\"Long entries are initiated when prices fall below and then rise above the lower NEI band.\"",
+   "X|\"Profits are taken and shorts entered when prices fall below the upper NEI band just one week later.\""
+  ],
+  "short": [
+   "F|\"NEI = (Close – Average of Past 50 Closes)/Standard Deviation of Past 50 Price Changes\"",
+   "F|\"Again, we divide this difference by today's standard deviation of past 50 price changes to arrive at yesterday's NEI value.\"",
+   "F|\"Once we have the 50 NEI values, we sort these in order, where the first value is the greatest value and the 50th-ranked value is the smallest value.\"",
+   "F|\"Upper NEI band = Today's 50-day moving average + value of 10th-ranked NEI\"",
+   "E|\"I enter short when prices rise above and then fall below the upper NEI band.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "lkqts_nvb_entry": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.12 New Volatility Breakout, PDF p.344 (printed 322), p.345 (printed 323) and p.346 (printed 324) (long and short)",
+  "long": [
+   "F|\"Each day, evaluate for all values of x from 5 to 20:\"",
+   "F|\"In these cases, the longer term signal always overrides the shorter term signal.\"",
+   "F|\"The signals utilize the new entry mechanism for the parameter num = 1.0.\"",
+   "E|\"Buy if close – close of x days ago > num · SQRT(x) · standard deviation of price changes over the past 100 days\"",
+   "X|The book gives no exit rule. \"Version #1 includes only the entry mechanism.\""
+  ],
+  "short": [
+   "F|\"Each day, evaluate for all values of x from 5 to 20:\"",
+   "F|\"In these cases, the longer term signal always overrides the shorter term signal.\"",
+   "F|\"The signals utilize the new entry mechanism for the parameter num = 1.0.\"",
+   "E|\"Sell if close – close of x days ago < –1 · num · SQRT(x) · standard deviation of price changes over the past 100 days\"",
+   "X|The book gives no exit rule. \"Version #1 includes only the entry mechanism.\""
+  ]
+ },
+ "lkqts_saitta": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 Saitta's Support and Resistance Strategy, PDF p.255 (printed 233) (long and short)",
+  "long": [
+   "F|\"Saitta begins with a 20-day simple moving average of highs and lows.\"",
+   "F|\"When prices rise above the average of highs, the market has ended a negative phase and entered into a positive phase.\"",
+   "F|\"At the time a new downtrend has started, the highest close of the previous uptrend denotes a market top.\"",
+   "E|\"Long positions for the Saitta support and resistance strategy are entered when prices rise above a previous market top\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Saitta begins with a 20-day simple moving average of highs and lows.\"",
+   "F|\"When the market falls below the average of lows, a positive trend has ended and a negative trend has started.\"",
+   "F|\"At the time a new uptrend has started, Saitta looks for the lowest closing price (or low) over the prior downtrend. This point defines a market bottom.\"",
+   "E|\"short positions are entered when prices fall below a previous market bottom.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "lkqts_sob": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 Second Order Breakout, PDF p.207 (printed 185) and p.212 (printed 190) (long and short)",
+  "long": [
+   "F|\"Each day, we determine the significance of that day's close compared to the close of the past 80 days.\"",
+   "F|\"We search up to 80 days prior to determine the extent of today's breakout.\"",
+   "F|\"The number of days high or low is recorded as the Second Order Breakout statistic.\"",
+   "F|\"we create signals based on channel breakouts of the Second Order Breakout statistic.\"",
+   "F|\"Highs are recorded as positive values\"",
+   "F|\"if today were the highest close of the past 40 days, then today's Second Order Breakout statistic would have a value of 40.\"",
+   "E|\"If today's Second Order Breakout statistic is both the highest value over the past 40 days and greater than 20, then long positions are established.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Each day, we determine the significance of that day's close compared to the close of the past 80 days.\"",
+   "F|\"We search up to 80 days prior to determine the extent of today's breakout.\"",
+   "F|\"The number of days high or low is recorded as the Second Order Breakout statistic.\"",
+   "F|\"we create signals based on channel breakouts of the Second Order Breakout statistic.\"",
+   "F|\"lows are recorded as negative values.\"",
+   "F|\"If today were the lowest close of the past 35 days, then today's Second Order Breakout statistic would have a value of –35.\"",
+   "E|\"If today's Second Order Breakout statistic is both the lowest value over the past 40 days and less than –20, then short positions are established.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "lkqts_tiar": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 Three in a Row, PDF p.244 (printed 222) and p.249 (printed 227) (long and short)",
+  "long": [
+   "E|\"We buy when three conditions are met: 1. Today's close is greater than the close five days ago. 2. The close 5 days ago is greater than the close 10 days ago. 3. The close 10 days ago is greater than the close 15 days ago.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|\"Short entries are similar, also requiring three conditions: 1. Today's close is less than the close five days ago. 2. The close 5 days ago is less than the close 10 days ago. 3. The close 10 days ago is less than the close 15 days ago.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "lkqts_volrev": {
+  "source": "Lars N. Kestner, Quantitative Trading Strategies (McGraw-Hill, 2003), Ch.8 Volume Reversal Strategy, PDF p.254 (printed 232) (long and short)",
+  "long": [
+   "F|\"For entries, we require that the five-day absolute price change be greater than the 100-day standard deviation of price changes and the five-day average volume be less than 75 percent of the five-day average volume beginning 10 days prior.\"",
+   "E|\"We enter long if the most recent five-day price change is negative\"",
+   "X|\"All entries are exited on the fifth day of the trade.\""
+  ],
+  "short": [
+   "F|\"For entries, we require that the five-day absolute price change be greater than the 100-day standard deviation of price changes and the five-day average volume be less than 75 percent of the five-day average volume beginning 10 days prior.\"",
+   "E|\"we enter short if the five-day price change is positive.\"",
+   "X|\"All entries are exited on the fifth day of the trade.\""
+  ]
+ }
+}

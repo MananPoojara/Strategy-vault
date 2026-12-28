@@ -1,0 +1,19 @@
+{
+ "jkbk_focal_point": {
+  "source": "Joe Krutsinger, Focal Point vendor sheet (FocalPoint.pdf), PDF p.1 (code, buy checklist and sell checklist on the same page)",
+  "long": [
+   "F|\"Input: B1(1),S1(5),B2(0),S2(4),Walk(35); Condition1=B1<>S1 and B1<>S2; Condition2=B2<>S1 and B2<>S2; Condition3=S1<>B1 and S1<>S2; Condition4=S2<>B1 and S2<>B2;\"",
+   "E|\"IF (DayOfWeek(date)=B1 and C >= C[2]) and MarketPosition<>1 and TradesToday(date)<1 and Condition1 and Condition2 and Condition3 and Condition4 Then Buy(\"B1\") tomorrow at market;\"",
+   "E|\"IF (DayOfWeek(date)=B2 and C < C[2]) and MarketPosition<>1 and TradesToday(date)<1 and Condition1 and Condition2 and Condition3 and Condition4 Then Buy (\"B2\") tomorrow at market;\"",
+   "E|Buy Checklist: \"1. Today is Monday (B1=1) and Close of today is higher than or equal to close of 2 days. 2. We have not had a long trade today ( if trd=1) and we have no position in the market. 3. None of the variables ( days of week) are used more than once. If 1, 2, and 3 are true, then buy next bar at the market.\"",
+   "X|\"if (BarsSinceEntry>=Walk) and MarketPosition=1 Then Sell(\"LXW\") Next Bar at market;\""
+  ],
+  "short": [
+   "F|\"Input: B1(1),S1(5),B2(0),S2(4),Walk(35); Condition1=B1<>S1 and B1<>S2; Condition2=B2<>S1 and B2<>S2; Condition3=S1<>B1 and S1<>S2; Condition4=S2<>B1 and S2<>B2;\"",
+   "E|\"IF (DayOfWeek(date)=S1 and C < C[2]) and MarketPosition<>-1 and TradesToday(date)<1 and Condition1 and Condition2 and Condition3 and Condition4 Then Sell Short (\"S1\")tomorrow at market;\"",
+   "E|\"IF (DayOfWeek(date)=S2 and C >= C[2]) and MarketPosition<>-1 and TradesToday(date)<1 and Condition1 and Condition2 and Condition3 and Condition4 Then Sell Short(\"S2\") tomorrow at market;\"",
+   "E|Sell Checklist: \"5. Today is Monday (S1=1) and Close of today is lower than close of 2 days. 5. We have not had a short trade today ( if trd=1) and we have no position in the market. 6. None of the variables (days of week) are used more than once. If 4, 5, and 6 are true, then Sell short next bar at the market.\"",
+   "X|\"if (BarsSinceEntry>=Walk)and MarketPosition=-1 Then Buy to Cover(\"SXW\") Next Bar at market;\""
+  ]
+ }
+}

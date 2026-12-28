@@ -1,0 +1,13 @@
+{
+ "mabrn_ema10_30": {
+  "source": "Burns, Moving Averages 101, ch.9 Moving Average Crossover Systems, PDF p.60 (long and short; one sentence for both sides)",
+  "long": [
+   "E|\"The 10 day EMA / 30 day EMA crossover signal in both directions. You go long when the 10 day EMA crosses over the 30 day\"",
+   "X|\"exit the long and go short when the 10 day goes back under the 30 day.\""
+  ],
+  "short": [
+   "E|\"The 10 day EMA / 30 day EMA crossover signal in both directions. ... exit the long and go short when the 10 day goes back under the 30 day.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

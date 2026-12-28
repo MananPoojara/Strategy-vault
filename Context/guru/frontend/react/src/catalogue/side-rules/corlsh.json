@@ -1,0 +1,19 @@
+{
+ "corlsh_gmf_pair": {
+  "source": "Corcoran, Long/Short Market Dynamics, ch. 8 Correlation and Convergence (GM/Ford), PDF p.198 (long) and p.198 (short)",
+  "long": [
+   "F|The vertical axis on the chart represents the numerical value of the price ratio, in other words the value of dividing the weekly closing price of GM by that of Ford.",
+   "F|simple moving average (SMA) and the two volatility bands (Bollinger bands) which are set at ±2 STDs from the moving average.",
+   "F|the lower boundary that is situated at twice the 50 week standard deviation subtracted from the 50 week moving average",
+   "E|when the ratio falls below the –2 STD band it suggests that the cheaper of the pair, in this case GM, should be purchased as a long holding and the more expensive of the pair, Ford, should be taken as a short position.",
+   "X|One variation might be to enter a trade at the point where the pair have fallen below the −2 STD level and exit at the crossover point of the moving averages and then remain on the sidelines until the same situation unfolds again."
+  ],
+  "short": [
+   "F|The vertical axis on the chart represents the numerical value of the price ratio, in other words the value of dividing the weekly closing price of GM by that of Ford.",
+   "F|simple moving average (SMA) and the two volatility bands (Bollinger bands) which are set at ±2 STDs from the moving average.",
+   "F|the lower boundary that is situated at twice the 50 week standard deviation subtracted from the 50 week moving average",
+   "E|Alternatively one could go short GM and buy Ford at the point where the pairs ratio goes above the +2 STD band",
+   "X|and exit the position again where the ratio crosses the moving average of the ratio."
+  ]
+ }
+}

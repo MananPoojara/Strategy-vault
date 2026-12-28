@@ -1,0 +1,43 @@
+{
+ "scvet_base": {
+  "source": "Stocks & Commodities V.23:11, \"Improve Your Trading System With Speed\" (Vetrivel), Base System, article PDF p.1 and sidebar \"EasyLanguage for Vetrivel systems\" PDF p.1 (long) and p.1 (short)",
+  "long": [
+   "E|\"if c>average(c,10) and c[1]<average(c,10)[1] then buy at c;\"",
+   "X|\"if marketposition=1 and c<average(c,5) then exitlong at c;\""
+  ],
+  "short": [
+   "E|\"if c<average(c,10) and c[1]>average(c,10)[1] then sell at c;\"",
+   "X|\"if marketposition=-1 and c>average(c,5) then exitshort at c;\""
+  ]
+ },
+ "scvet_h1": {
+  "source": "Stocks & Commodities V.23:11, \"Improve Your Trading System With Speed\" (Vetrivel), Hypothesis 1, article PDF p.1 and sidebar \"EasyLanguage for Vetrivel systems\" PDF p.1 (long) and p.1 (short)",
+  "long": [
+   "F|\"A system can take a long signal when price is going up and speed increases.\"",
+   "F|\"x=absvalue(c-c[1]);\"",
+   "E|\"if x>x[1] and c>average(c,10) and c[1]<average(c,10)[1] then buy at c;\"",
+   "X|\"if marketposition=1 and c<average(c,5) then exitlong at c;\""
+  ],
+  "short": [
+   "F|\"It can take a short signal when price is going down and speed increases.\"",
+   "F|\"x=absvalue(c-c[1]);\"",
+   "E|\"if x>x[1] and c<average(c,10) and c[1]>average(c,10)[1] then sell at c;\"",
+   "X|\"if marketposition=-1 and c>average(c,5) then exitshort at c;\""
+  ]
+ },
+ "scvet_h2": {
+  "source": "Stocks & Commodities V.23:11, \"Improve Your Trading System With Speed\" (Vetrivel), Hypothesis 2, article PDF p.1 and sidebar \"EasyLanguage for Vetrivel systems\" PDF p.1 (long) and p.1 (short)",
+  "long": [
+   "F|\"A system can take a long signal when price is going up and speed decreases.\"",
+   "F|\"x=absvalue(c-c[1]);\"",
+   "E|\"if x<x[1] and c>average(c,10) and c[1]<average(c,10)[1] then buy at c;\"",
+   "X|\"if marketposition=1 and c<average(c,5) then exitlong at c;\""
+  ],
+  "short": [
+   "F|\"It can take a short signal when price is going down and speed decreases.\"",
+   "F|\"x=absvalue(c-c[1]);\"",
+   "E|\"if x<x[1] and c<average(c,10) and c[1]>average(c,10)[1] then sell at c;\"",
+   "X|\"if marketposition=-1 and c>average(c,5) then exitshort at c;\""
+  ]
+ }
+}

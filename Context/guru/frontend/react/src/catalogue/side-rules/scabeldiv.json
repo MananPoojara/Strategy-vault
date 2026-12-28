@@ -1,0 +1,18 @@
+{
+ "scabeldiv_sma": {
+  "source": "Stocks & Commodities V.21:10 (Abel, \"Diversification And Your Portfolio\"), Futures trading system, PDF pp.4-5 (long) and p.5 (short)",
+  "long": [
+   "F|\"For these futures markets, the following trading system was simulated over continuous futures prices from 1995 to 2002:\"",
+   "F|\"Positions are sized so that 1% of total equity is lost if the market retraces to the hard stop price.\"",
+   "E|\"Enter long when close > SMA(25) and SMA(25) > SMA(50) and SMA(50) > SMA(100) [SMA = simple moving average]\"",
+   "X|\"Exit long (trailing stop) when SMA(25) < SMA(100)\"",
+   "X|\"Exit long (hard stop) four standard deviations (10 days) below the entry price.\""
+  ],
+  "short": [
+   "F|\"For these futures markets, the following trading system was simulated over continuous futures prices from 1995 to 2002:\"",
+   "F|\"Positions are sized so that 1% of total equity is lost if the market retraces to the hard stop price.\"",
+   "E|\"The system will trade both long and short positions.\" The book does not print the short rule in full.",
+   "X|The book does not print the short exit in full."
+  ]
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "hcsc_green_cross": {
+  "source": "Doctrader, Harmonic Stock Clock, PDF p.47, 64, 71, 72, long and short",
+  "long": [
+   "F|\"The daily charting colors are 9 periods moving average line is green, the 45 periods moving average line is yellow, and the 189 periods moving average is red.\"",
+   "F|\"Whether trading intra day or daily charts, the same concept is true, the trend will be defined by 2 out of the 3 signal lines moving in the same direction until hitting resistance or support by the 3rd signal line.\"",
+   "E|\"Using the same colors as a stoplight, buy long when prices are higher than the green line. The green line is the trigger for all buying or selling short.\"",
+   "E|\"There should be 2-3 trending candles movement toward the green signal line before prices cross the signal line.\"",
+   "X|\"Exit and entry signals occur when prices cross the green signal line.\"",
+   "X|\"let the other contracts stay in place until you have a closing price below the green signal line.\""
+  ],
+  "short": [
+   "F|\"The daily charting colors are 9 periods moving average line is green, the 45 periods moving average line is yellow, and the 189 periods moving average is red.\"",
+   "F|\"Whether trading intra day or daily charts, the same concept is true, the trend will be defined by 2 out of the 3 signal lines moving in the same direction until hitting resistance or support by the 3rd signal line.\"",
+   "E|\"The green line is the trigger for all buying or selling short.\"",
+   "E|\"There should be 2-3 trending candles movement toward the green signal line before prices cross the signal line.\"",
+   "X|\"Exit and entry signals occur when prices cross the green signal line.\""
+  ]
+ }
+}

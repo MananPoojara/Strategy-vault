@@ -1,0 +1,17 @@
+{
+ "tekm_sma40w": {
+  "source": "Greg Shrader, The Encrypted Key to the Markets, ch.1, PDF p.9 (page image read) and PDF p.11 (text layer); the book states the rule once for both sides, each list quotes its own half",
+  "long": [
+   "F|\"I type n 40 there, and then press \\\"SMA\\\" to get the 40 week moving average indicator to show up on the chart.\"",
+   "F|\"If the 40 week Moving Average is below the trading bards, you are in a bull market\"",
+   "E|\"if the market is above the moving average line, you should be trading long\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"I type n 40 there, and then press \\\"SMA\\\" to get the 40 week moving average indicator to show up on the chart.\"",
+   "F|\"if the 40 week moving average is above the trading bars, you are in a bear market at least temporarily.\"",
+   "E|\"if the market is below the moving average line, then you should be selling the market short.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

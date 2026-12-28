@@ -1,0 +1,13 @@
+{
+ "tpl301_three_closes": {
+  "source": "Thompson (ed.), Trading Plans 301, 'Enhancing Risk/Reward Through Understanding Mean Reversion', PDF p.105 (printed 104)",
+  "long": [
+   "E|\"Reverse these rules for a buy.\" The book does not print the long entry in full.",
+   "X|\"Reverse these rules for a buy.\" The book does not print the long exit in full."
+  ],
+  "short": [
+   "E|\"three up days that close successively higher followed by a higher opening on the fourth day.\" \"One sells on the higher opening\"",
+   "X|\"A stop is placed at the 10-day average range away from the opening.\" \"then holds until stopped out or until the next day's open, whichever comes first.\""
+  ]
+ }
+}

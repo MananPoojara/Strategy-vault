@@ -1,0 +1,17 @@
+{
+ "mwpm_daily": {
+  "source": "Profit Maximiser System.pdf (mostwantedforexrobot.com), pdf pp.1, 4, 5 and 7 read as text (Trading rules page 4-5, trade examples page 7)",
+  "long": [
+   "F|\"This system is simple but very effective. It only uses two built-in indicators of Meta Trader 4 platform.\" \"SMA 21\" \"Awesome Oscillator\"",
+   "E|\"BUYING RULES\" \"The price closes above the SMA 21\" \"The Awesome Oscillator is GREEN (up or down doesn’t matter)\" \"Enter at the next candle\"",
+   "X|\"EXIT RULES\" \"Exit your LONG trade when price retraces and touch back SMA 21\"",
+   "X|\"STOP LOSS\" \"The previous lowest price of the candle - 50 pips\""
+  ],
+  "short": [
+   "F|\"This system is simple but very effective. It only uses two built-in indicators of Meta Trader 4 platform.\" \"SMA 21\" \"Awesome Oscillator\"",
+   "E|\"SELLING RULES\" \"The price closes below the SMA 21\" \"The Awesome Oscillator is RED (up or down doesn’t matter)\" \"Enter at the next candle\"",
+   "X|\"EXIT RULES\" \"Exit your SHORT trade when price retraces and touch back SMA 21\"",
+   "X|\"STOP LOSS\" \"The previous highest price of the candle + 50 pips\""
+  ]
+ }
+}

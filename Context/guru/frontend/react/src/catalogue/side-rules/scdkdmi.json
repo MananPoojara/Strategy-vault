@@ -1,0 +1,19 @@
+{
+ "scdkdmi_adx": {
+  "source": "Stocks & Commodities V.3:6 (Drinka & Kille, \"A modification of Wilder's directional movement system\"), Modifications / Research Results, PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"Secondly, we use the relationship among +DI14, –DI14 and ADX, rather than among +DI14, –DI14 and ADXR. Finally, we allow the system to be analyzed for an ADX of any value.\"",
+   "F|\"Trades were executed at the opening price on the business day following a trading signal.\"",
+   "E|\"Our trading rule is 1) to take a long position when +DI exceeds -DI ...\"",
+   "E|\"trades are made only if ADX is greater than or equal to a specified scalar value.\"",
+   "X|\"The book gives no exit rule.\""
+  ],
+  "short": [
+   "F|\"Secondly, we use the relationship among +DI14, –DI14 and ADX, rather than among +DI14, –DI14 and ADXR. Finally, we allow the system to be analyzed for an ADX of any value.\"",
+   "F|\"Trades were executed at the opening price on the business day following a trading signal.\"",
+   "E|\"Our trading rule is ... to take a short position when –DI exceeds +DI\"",
+   "E|\"trades are made only if ADX is greater than or equal to a specified scalar value.\"",
+   "X|\"The book gives no exit rule.\""
+  ]
+ }
+}

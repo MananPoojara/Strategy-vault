@@ -1,0 +1,28 @@
+{
+ "ehmd_lms_stoch": {
+  "source": "Ehlers, MESA Misc Articles, LINEAR PREDICTION (7p .doc, text only; the file has no page numbers), Real World Example and Sidebar 1",
+  "long": [
+   "F|Value1 = .2*(2*(SlowK(Length) / 100 - .5)) + .8*Value1[1]; To be used as a cycle mode indicator. Length(10); Mu = .25 / (SigPower*Length); Value2 = SigPredict[Length + 2].",
+   "E|The signal to buy is when the 2 day prediction crosses over the Stochastic",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|Value1 = .2*(2*(SlowK(Length) / 100 - .5)) + .8*Value1[1]; To be used as a cycle mode indicator. Length(10); Mu = .25 / (SigPower*Length); Value2 = SigPredict[Length + 2].",
+   "E|the signal to sell is when the 2 day prediction crosses under the Stochastic.",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "ehmd_lms_zerolag": {
+  "source": "Ehlers, MESA Misc Articles, LINEAR PREDICTION (7p .doc, text only; the file has no page numbers), Real World Example and Sidebar 1",
+  "long": [
+   "F|Value1 = .25*(Price + .5*(Price - Price[4])) + .75*Value1[1]; To be used as counter trend indicator. Price((H+L)/2), Length(10); Mu = .25 / (SigPower*Length); Value2 = SigPredict[Length + 2].",
+   "E|the signal to buy is when the zero lag moving average crosses over the 2 day prediction of the moving average",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|Value1 = .25*(Price + .5*(Price - Price[4])) + .75*Value1[1]; To be used as counter trend indicator. Price((H+L)/2), Length(10); Mu = .25 / (SigPower*Length); Value2 = SigPredict[Length + 2].",
+   "E|the signal to sell is when the zero lag moving average crosses under the 2 day prediction.",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

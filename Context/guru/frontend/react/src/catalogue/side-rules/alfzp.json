@@ -1,0 +1,23 @@
+{
+ "alfzp_zeeport": {
+  "source": "Alfanet Zeeport system open code (Open Code.txt, read via authors/batch-j/J1w/zeeport.txt; code listing, no page numbers)",
+  "long": [
+   "F|\"HighOsc = High - XAverage(High, Len1);\"",
+   "F|\"LowOsc = Low - XAverage(Low, Len1);\"",
+   "F|\"CloseAvg = XAverage(Close, Len2);\"",
+   "F|\"BuySetup = CloseAvg > CloseAvg[1] AND Close > CloseAvg AND LowOsc < 0;\"",
+   "E|\"If BuySetup AND LowOsc > LowOsc[1] then Buy next bar at Market;\"",
+   "X|\"Sell (\"LTrailStop\") next bar at Close-(TrailStp/BigPointValue) Stop;\"",
+   "X|\"If HighOsc Crosses Under 0 then Sell (\"LX\") next bar at Market;\""
+  ],
+  "short": [
+   "F|\"HighOsc = High - XAverage(High, Len1);\"",
+   "F|\"LowOsc = Low - XAverage(Low, Len1);\"",
+   "F|\"CloseAvg = XAverage(Close, Len2);\"",
+   "F|\"SellSetup = CloseAvg < CloseAvg[1] AND Close < CloseAvg AND HighOsc > 0;\"",
+   "E|\"If SellSetup AND HighOsc < HighOsc[1] then Sell Short next bar at Market;\"",
+   "X|\"Buy to Cover (\"STrailStop\")next bar at Close+(TrailStp/BigPointValue) Stop;\"",
+   "X|\"If LowOsc crosses Over 0 then Buy to Cover(\"SX\") next bar at Market;\""
+  ]
+ }
+}

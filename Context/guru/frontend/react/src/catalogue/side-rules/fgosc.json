@@ -1,0 +1,17 @@
+{
+ "fgosc_crossover": {
+  "source": "Optionetics System Center Vol. I (Fontanills & Gentile), System One: George Fontanills' Crossover Buy/Sell System, printed p.1 and p.19 (long and short; PDF p.8 and p.26)",
+  "long": [
+   "E|\"1030 Buy: Buy whenever a 10-day moving average crosses above a 30-day moving average at the close of the day the signal occurred.\" (p.1)",
+   "E|\"For the Long Entry Setup, select 1030 Buy\"; \"Enter on Signal Day, Enter at Close of the signal day.\" (p.19, Figure 1.28)",
+   "X|\"For the Long Exit, select 1030 Sell\"; \"Exit on Signal Day, Exit at Close of the signal day.\" (p.19, Figure 1.28); \"1030 Sell: Sell whenever a 10-day moving average crosses below a 30-day moving average at the close of the day the signal occurred.\" (p.1)",
+   "X|\"This system is in the market 100% of the time—either on the long side or the short side. Once it starts, it is never in cash.\" (p.19)"
+  ],
+  "short": [
+   "E|\"Since this system works on falling stocks, we will reverse the rules. For the Short Entry Setup, select 1030 Sell\" (p.19); \"1030 Sell: Sell whenever a 10-day moving average crosses below a 30-day moving average at the close of the day the signal occurred.\" (p.1)",
+   "E|\"Enter on Signal Day, Enter at Close of the signal day.\" (p.19, Figure 1.28)",
+   "X|\"For a Short Exit, select 1030 Buy\"; \"Exit on Signal Day, Exit at Close of the signal day.\" (p.19, Figure 1.28); \"1030 Buy: Buy whenever a 10-day moving average crosses above a 30-day moving average at the close of the day the signal occurred.\" (p.1)",
+   "X|\"This system is in the market 100% of the time—either on the long side or the short side. Once it starts, it is never in cash.\" (p.19)"
+  ]
+ }
+}

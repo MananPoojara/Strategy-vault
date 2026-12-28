@@ -1,0 +1,21 @@
+{
+ "arebta_tt": {
+  "source": "Evidence-Based Technical Analysis (Aronson), ch.8 Case Study: Signal Rules for the S&P 500 Index, PDF p.413 (printed p.397), p.436 (printed p.420), p.465 (printed p.449) (long and short)",
+  "long": [
+   "F|\"The lower boundary is defined by the minimum value of the time series over the past n-periods, not including the current period. The upper boundary is defined by the time series' maximum value over the past n-periods, not including the current period.\" (printed p.397)",
+   "F|\"A set of 11 values were tested as look-back spans. They were 3, 5, 8, 12, 18, 27, 41, 61, 91, 137, and 205 days.\" (printed p.420)",
+   "F|Table 8.2 input 1 = \"S&P 500 Close\" (printed p.418)",
+   "E|\"As conventionally interpreted, the channel breakout operator signals long positions if the analyzed series exceeds its maximum value established over the past n-periods.\" (printed p.397)",
+   "E|\"A traditional version of a trend rule produced an output value of +1 (long position in the S&P 500) when the input time series was determined to be in an upward trend by CBO operator\" (printed p.420)",
+   "X|\"The case study avoided look-ahead bias by assuming entries and exits on the open price of the day following a position-reversal signal.\" (printed p.449)"
+  ],
+  "short": [
+   "F|\"The lower boundary is defined by the minimum value of the time series over the past n-periods, not including the current period. The upper boundary is defined by the time series' maximum value over the past n-periods, not including the current period.\" (printed p.397)",
+   "F|\"A set of 11 values were tested as look-back spans. They were 3, 5, 8, 12, 18, 27, 41, 61, 91, 137, and 205 days.\" (printed p.420)",
+   "F|Table 8.2 input 1 = \"S&P 500 Close\" (printed p.418)",
+   "E|\"Conversely, short positions are signaled when the time series falls below its n-period minimum.\" (printed p.397)",
+   "E|\"and an output value of -1 (short position in the S&P 500) when the time series was in downtrend according to CBO operator.\" (printed p.420)",
+   "X|\"The case study avoided look-ahead bias by assuming entries and exits on the open price of the day following a position-reversal signal.\" (printed p.449)"
+  ]
+ }
+}

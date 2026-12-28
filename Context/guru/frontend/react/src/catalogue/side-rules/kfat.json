@@ -1,0 +1,41 @@
+{
+ "kaaep_cl_ng": {
+  "source": "Kaufman, Alpha Trading, Ch 3 pair rules and Ch 4 energy pairs (crude/natural gas), PDF p.53 (exit), p.79-80 (buying/shorting the pair), p.123 (futures rule); long = buying the pair, short = shorting the pair",
+  "long": [
+   "F|\"The stochastic difference is the stochastic of the first minus the stochastic of the second.\" \"We calculate the stochastic momentum values of the two futures markets separately over the same time period, subtract the two values, and test that difference against an entry threshold.\"",
+   "E|\"A new trade is entered when the difference exceeds our entry threshold\" \"–40 to –60 for buying the pair\" \"buying the pair means buying the first leg and selling short the second leg\"",
+   "X|\"our nominal exit should always be at a stochastic difference of zero\""
+  ],
+  "short": [
+   "F|\"The stochastic difference is the stochastic of the first minus the stochastic of the second.\" \"We calculate the stochastic momentum values of the two futures markets separately over the same time period, subtract the two values, and test that difference against an entry threshold.\"",
+   "E|\"A new trade is entered when the difference exceeds our entry threshold\" \"60 and 40 for shorting the pair\" \"Shorting the pair means entering a short sale in the first leg of the pair and buying the second leg\"",
+   "X|\"our nominal exit should always be at a stochastic difference of zero\""
+  ]
+ },
+ "kaaep_ng_ho": {
+  "source": "Kaufman, Alpha Trading, Ch 3 pair rules and Ch 4 energy pairs (natural gas/heating oil), PDF p.53 (exit), p.79-80 (buying/shorting the pair), p.123 (futures rule); long = buying the pair, short = shorting the pair",
+  "long": [
+   "F|\"The stochastic difference is the stochastic of the first minus the stochastic of the second.\" \"We calculate the stochastic momentum values of the two futures markets separately over the same time period, subtract the two values, and test that difference against an entry threshold.\"",
+   "E|\"A new trade is entered when the difference exceeds our entry threshold\" \"–40 to –60 for buying the pair\" \"buying the pair means buying the first leg and selling short the second leg\"",
+   "X|\"our nominal exit should always be at a stochastic difference of zero\""
+  ],
+  "short": [
+   "F|\"The stochastic difference is the stochastic of the first minus the stochastic of the second.\" \"We calculate the stochastic momentum values of the two futures markets separately over the same time period, subtract the two values, and test that difference against an entry threshold.\"",
+   "E|\"A new trade is entered when the difference exceeds our entry threshold\" \"60 and 40 for shorting the pair\" \"Shorting the pair means entering a short sale in the first leg of the pair and buying the second leg\"",
+   "X|\"our nominal exit should always be at a stochastic difference of zero\""
+  ]
+ },
+ "kaaep_rb_ng": {
+  "source": "Kaufman, Alpha Trading, Ch 3 pair rules and Ch 4 energy pairs (unleaded gasoline/natural gas), PDF p.53 (exit), p.79-80 (buying/shorting the pair), p.123 (futures rule); long = buying the pair, short = shorting the pair",
+  "long": [
+   "F|\"The stochastic difference is the stochastic of the first minus the stochastic of the second.\" \"We calculate the stochastic momentum values of the two futures markets separately over the same time period, subtract the two values, and test that difference against an entry threshold.\"",
+   "E|\"A new trade is entered when the difference exceeds our entry threshold\" \"–40 to –60 for buying the pair\" \"buying the pair means buying the first leg and selling short the second leg\"",
+   "X|\"our nominal exit should always be at a stochastic difference of zero\""
+  ],
+  "short": [
+   "F|\"The stochastic difference is the stochastic of the first minus the stochastic of the second.\" \"We calculate the stochastic momentum values of the two futures markets separately over the same time period, subtract the two values, and test that difference against an entry threshold.\"",
+   "E|\"A new trade is entered when the difference exceeds our entry threshold\" \"60 and 40 for shorting the pair\" \"Shorting the pair means entering a short sale in the first leg of the pair and buying the second leg\"",
+   "X|\"our nominal exit should always be at a stochastic difference of zero\""
+  ]
+ }
+}

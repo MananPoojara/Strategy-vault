@@ -1,0 +1,408 @@
+{
+ "stad1_maco": {
+  "source": "Omega Research STAD Club Vol. 1, Chapter 2 Moving Average Crossover, PDF p.15-21 (long) and p.15-21 (short); entries and re-entry taken from the printed code (ChLen 12; the prose list on p.17 says 8 bars)",
+  "long": [
+   "F|Input FastLen(9), SlowLen(18), ChLen(12), TrailBar(8), Initial(300), ReBars(15), Reentry(100);",
+   "F|FastMA = Average(Close,FastLen); SlowMA = Average(Close,SlowLen);",
+   "E|If FastMA crosses over SlowMA and BarNumber > 1 then Begin LEntryPrice = Highest(High,ChLen) * 1.03; LCount = BarNumber; End;",
+   "E|If MarketPosition <> 1 and BarNumber < LCount + ChLen then Buy (\"Cross Over Buy\") Initial Shares next bar at LEntryPrice Stop;",
+   "A|c) If the system is in a long position and exited by any of the exit rules, place a buy stop order at the highest high price of the last 10 bars and keep the order active for 15 bars after the exit.",
+   "A|If MarketPosition = 0 and MarketPosition(1) = 1 and ReEntryCount < ReBars then Begin ReEntryCount = ReEntryCount + 1; Buy (\"Long ReEntry\") ReEntry Shares next bar at Highest(High,10) Stop; End;",
+   "X|g) Exit from any long position if the lowest low price of the last 8 bars is reached.",
+   "X|If MarketPosition = 1 then Begin LCount = -999; ExitLong (\"LongTStop\") next bar at Lowest(Low,TrailBar) Stop; End;"
+  ],
+  "short": [
+   "F|Input FastLen(9), SlowLen(18), ChLen(12), TrailBar(8), Initial(300), ReBars(15), Reentry(100);",
+   "F|FastMA = Average(Close,FastLen); SlowMA = Average(Close,SlowLen);",
+   "E|If FastMA crosses under SlowMA and BarNumber > 1 then Begin SEntryPrice = Lowest(Low,ChLen) *.97; SCount = BarNumber; End;",
+   "E|If MarketPosition <> -1 and BarNumber < SCount + ChLen then Sell (\"Cross Under Buy\") Initial Shares next bar at SEntryPrice Stop;",
+   "A|f) If the system is in a short position and this position was covered (exited), place a sell stop order at the lowest low price of the last 10 bars and keep the order active for 15 bars after the exit.",
+   "A|If MarketPosition = 0 and MarketPosition(1) = -1 and ReEntryCount < ReBars then Begin ReEntryCount = ReEntryCount + 1; Sell (\"Short ReEntry\") ReEntry Shares next bar at Lowest(Low,10) Stop; End;",
+   "X|h) Exit from any short position if the highest high price of the last 8 bars is reached.",
+   "X|If MarketPosition = -1 then Begin SCount = -999; ExitShort (\"ShortTStop\") next bar at Highest(High,TrailBar) Stop; End;"
+  ]
+ },
+ "stad1_macdbo": {
+  "source": "Omega Research STAD Club Vol. 1, Chapter 2 MACD Breakout, PDF p.24-28 (long) and p.24-28 (short); inputs from the printed code (NBars 50, MacdMA 9; the inputs table prints 15 and 12); the rule list (f) says 'plus' for the sell level, the code and the text on p.24 subtract",
+  "long": [
+   "F|Input FastMA(12),SlowMA(26),MacdMA(9), NCOs(4), NBars(50), Trailbar(6);",
+   "F|MVal = MACD(Close,FastMA,SlowMA); MAvg = XAverage(MACD(Close,FastMA,SlowMA),MacdMA); MDif = MVal - MAvg;",
+   "F|d) Find the last 4 instances where the MACD differential crossed under or over zero (0).",
+   "E|e) If the last 4 crosses found in Step d) occurred in the last 50 bars, place a buy stop order at the highest high of the cross over/under bars plus half the average true range of the last 4 bars.",
+   "E|Totalbars = BarNumber - CO[ 0 , NCOs - 1]; If TotalBars < NBars then Begin Buy at HighestHi + Average(TrueRange,4)*.5 Stop; End;",
+   "X|g) Exit from any long position if the price drops to the lowest low of the last 6 bars.",
+   "X|ExitLong next bar at Lowest( Low , TrailBar ) Stop;"
+  ],
+  "short": [
+   "F|Input FastMA(12),SlowMA(26),MacdMA(9), NCOs(4), NBars(50), Trailbar(6);",
+   "F|MVal = MACD(Close,FastMA,SlowMA); MAvg = XAverage(MACD(Close,FastMA,SlowMA),MacdMA); MDif = MVal - MAvg;",
+   "F|d) Find the last 4 instances where the MACD differential crossed under or over zero (0).",
+   "E|The lower band, or sell level, is determined in a similar way, finding the lowest low of the same 4 bars, and subtracting one half the 4-bar average of the true range.",
+   "E|Sell at LowestLo - Average(TrueRange,4)*.5 Stop;",
+   "X|h) Exit from any short position if the price reaches the highest high of the last 6 bars.",
+   "X|ExitShort next bar at Highest( High , TrailBar ) Stop;"
+  ]
+ },
+ "stad1_pivot": {
+  "source": "Omega Research STAD Club Vol. 1, Chapter 4 Pivot Points, PDF p.63-66 (long) and p.63-66 (short); pivot formula from the printed rules and code (Low + High + Close; the prose on p.63 says Open + High + Low)",
+  "long": [
+   "F|a) Calculate the pivot points and the support and resistance lines as follows: Pivot = ( Low + High + Close ) / 3; Resistance1 = ( Pivot * 2 ) - Low; Resistance2 = Pivot + Range; Resistance3 = Resistance1 + Range; Support1 = ( Pivot * 2 ) - High; Support2 = Pivot - Range; Support3 = Support1 - Range;",
+   "F|b) We will consider the market to be in a bull trend if the fast moving average is greater than the medium moving average, and the medium moving average is greater than the slow moving average.",
+   "F|BullMarket = Average( Close , 4 ) > Average( Close , 9 ) AND Average( Close , 9 ) > Average( Close , 18 );",
+   "E|d) If the market is considered to be in a bull trend, then buy when either the resistance 2 or resistance 3 level is reached.",
+   "E|If BullMarket then Begin Buy (\"Bull R2\") next bar at Resistance2 Stop; Buy (\"Bull R3\") next bar at Resistance3 Stop; End;",
+   "X|f) Exit at the first profitable open of any long or short trade (factoring in commissions).",
+   "X|g) When in a long position, exit if the price retraces to the lowest low of the last 4 bars.",
+   "X|ExitLong next bar Lowest( Low , TrailBar ) Stop;"
+  ],
+  "short": [
+   "F|a) Calculate the pivot points and the support and resistance lines as follows: Pivot = ( Low + High + Close ) / 3; Resistance1 = ( Pivot * 2 ) - Low; Resistance2 = Pivot + Range; Resistance3 = Resistance1 + Range; Support1 = ( Pivot * 2 ) - High; Support2 = Pivot - Range; Support3 = Support1 - Range;",
+   "F|c) We will consider the market to be in a bear trend if the fast moving average is less than the medium moving average, and the medium moving average is less than the slow moving average.",
+   "F|BearMarket = Average( Close , 4 ) < Average( Close , 9 ) AND Average( Close , 9 ) < Average( Close , 18 );",
+   "E|e) If the market is considered to be in a bear trend, then sell when either support 2 or support 3 level is penetrated.",
+   "E|If BearMarket then Begin Sell (\"Bear S2\") next bar at Support2 Stop; Sell (\"Bear S3\") next bar at Support3 Stop; End;",
+   "X|f) Exit at the first profitable open of any long or short trade (factoring in commissions).",
+   "X|h) When in a short position, exit if the price breaks the highest high of the last 4 bars.",
+   "X|ExitShort next bar Highest( High , TrailBar ) Stop;"
+  ]
+ },
+ "stad1_pivot_id": {
+  "source": "Omega Research STAD Club Vol. 1, Chapter 4 Pivot Points Intra-Day, PDF p.68-71 (long) and p.68-71 (short)",
+  "long": [
+   "F|a) Calculate the pivot points and the support and resistance lines using the prices available in the first intra-day period of the trading session: Pivot = ( Low + High + Close ) / 3; Resistance1 = ( Pivot * 2 ) - Low; Resistance2 = Pivot + Range; Resistance3 = Resistance1 + Range; Support1 = ( Pivot * 2 ) - High; Support2 = Pivot - Range; Support3 = Support1 - Range;",
+   "F|If ( Date <> Date[1] ) then Begin Pivot = ( Low + High + Close ) / 3; End;",
+   "E|b) Unless it is the last trading period, buy at the resistance 2 or resistance 3 level or anything higher.",
+   "E|If High < Resistance3 then Begin Buy next bar at Resistance2 Stop; Buy next bar at Resistance3 Stop; End;",
+   "X|d) Exit out of any long positions if the price retraces to the lowest low of the last 4 bars.",
+   "X|ExitLong next bar at Lowest( Low , TrailBar ) Stop;"
+  ],
+  "short": [
+   "F|a) Calculate the pivot points and the support and resistance lines using the prices available in the first intra-day period of the trading session: Pivot = ( Low + High + Close ) / 3; Resistance1 = ( Pivot * 2 ) - Low; Resistance2 = Pivot + Range; Resistance3 = Resistance1 + Range; Support1 = ( Pivot * 2 ) - High; Support2 = Pivot - Range; Support3 = Support1 - Range;",
+   "F|If ( Date <> Date[1] ) then Begin Pivot = ( Low + High + Close ) / 3; End;",
+   "E|c) Unless it is the last trading period, sell at the support 2 or support 3 level or anything lower.",
+   "E|If Low > Support3 then Begin Sell next bar at Support3 Stop; Sell next bar at Support2 Stop; End;",
+   "X|e) Exit out of any short positions if the price breaks the highest high of the last 4 bars.",
+   "X|ExitShort next bar at Highest( High , Trailbar ) Stop;"
+  ]
+ },
+ "stad1_chbo": {
+  "source": "Omega Research STAD Club Vol. 1, Chapter 4 Channel Breakout, PDF p.73-76 (long) and p.73-76 (short); channel length 10 from the printed rules and code (the prose on p.73 says 14 bars)",
+  "long": [
+   "F|a) Calculate the top and bottom values for the trailing channel. For the top value, use the highest high of the last 10 bars. For the bottom value, use the lowest low of the last 10 bars.",
+   "F|HighChannel = Highest( High , Length )[1]; LowChannel = Lowest( Low , Length )[1];",
+   "E|b) Buy at the second break out of th 10-bar high trailing channel. These breakouts do not have to be consecutive, but there should be no breakout of the low trailing channel (short entry signal) between the two.",
+   "E|If High > HighChannel then Begin BreakOutCounter = BreakOutCounter+ 1; BreakUnderCounter = 0; End; If BreakOutCounter >= BrkOuts then Begin Buy this bar on Close; BreakOutCounter = 1; End;",
+   "X|d) Exit out of any long positions if the market retraces to the lowest low of the last 6 bars.",
+   "X|ExitLong next bar at Lowest( Low , TrailStp ) Stop;"
+  ],
+  "short": [
+   "F|a) Calculate the top and bottom values for the trailing channel. For the top value, use the highest high of the last 10 bars. For the bottom value, use the lowest low of the last 10 bars.",
+   "F|HighChannel = Highest( High , Length )[1]; LowChannel = Lowest( Low , Length )[1];",
+   "E|c) Sell at the second break under of the 10-bar low trailing channel. These breakouts do not have to be consecutive, but there should no breakout of a high trailing channel (long entry signal) between the two.",
+   "E|If Low < LowChannel then Begin BreakUnderCounter = BreakUnderCounter + 1; BreakOutCounter= 0; End; If BreakUnderCounter >= BrkOuts then Begin Sell this bar on Close; BreakUnderCounter = 1; End;",
+   "X|e) Exit out of any short positions if the market breaks the highest high of the last 6 bars",
+   "X|ExitShort next bar at Highest( High , TrailStp ) Stop;"
+  ]
+ },
+ "stad2_bullbeater": {
+  "source": "Omega Research STAD Club Vol. 2, Chapter 4 Bull Beater, PDF p.66-70 (long) and p.66-70 (short); printed code p.68 used (OS = RSI(C,4) < OBought buys, OB = RSI(C,4) > OSold sells); the p.66 prose swaps the RSI sides, and the p.67 exit rules (divide by 4, 8-bar high) are not in the code",
+  "long": [
+   "F|Input Length(9), SDev(2), OSold(55), OBought(45), StartTme(930), EndTme(1630);",
+   "F|TBB = BollingerBand(C,Length, SDev); BBB = BollingerBand(C, Length, -SDev);",
+   "F|TradeTime =  Time > StartTme and time < EndTme;",
+   "F|If (TBB-BBB) < 1.5*Average(Range,4) then Value1 = BarNumber;",
+   "F|MP = MarketPosition;",
+   "F|OS = RSI(C,4) < OBought;",
+   "E|If BarNumber < Value1 +  5 and TradeTime then Begin",
+   "E|If OS then Buy next bar at Highest(High,5) stop;",
+   "X|if MP = 1 and MP[1] <> 1 then StopPrice = Low - Average(range,4);",
+   "X|If MP = 1 then Begin Exitlong (\"paralong\") next bar at StopPrice stop;",
+   "X|StopPrice = stopprice + (Low - StopPrice)/3;"
+  ],
+  "short": [
+   "F|Input Length(9), SDev(2), OSold(55), OBought(45), StartTme(930), EndTme(1630);",
+   "F|TBB = BollingerBand(C,Length, SDev); BBB = BollingerBand(C, Length, -SDev);",
+   "F|TradeTime =  Time > StartTme and time < EndTme;",
+   "F|If (TBB-BBB) < 1.5*Average(Range,4) then Value1 = BarNumber;",
+   "F|MP = MarketPosition;",
+   "F|OB = RSI(C,4) > OSold;",
+   "E|If BarNumber < Value1 +  5 and TradeTime then Begin",
+   "E|If OB then Sell next bar at Lowest(Low,5) stop;",
+   "X|If MP = -1 and MP[1] <> -1 then StopPrice = High + Average(range,4);",
+   "X|If MP = -1 then Begin Exitshort (\"parashort\") next bar at StopPrice stop;",
+   "X|StopPrice = StopPrice - (StopPrice- High)/3;"
+  ]
+ },
+ "stad2_opengap": {
+  "source": "Omega Research STAD Club Vol. 2, Chapter 4 Opening Gap, PDF p.71-77 (long) and p.71-77 (short); printed code p.74 used (Data2 = daily bars; the stop-loss 2 points from entry on p.72 is not in the code)",
+  "long": [
+   "F|ShortDayAvg = XAverage(Close, 3) of Data2; LongDayAvg = XAverage(Close, 6) of Data2;",
+   "F|BullTrend = ShortDayAvg >= LongDayAvg;",
+   "F|MP = MarketPosition;",
+   "E|If Date <> Date[1] then Begin",
+   "E|BuyOnSwingLow = False;",
+   "E|If BullTrend then Begin If Close < Low of Data2 then Begin Buy this bar at the close; BuyOnSwingLow = True;",
+   "E|If BearTrend then Begin",
+   "E|If Close < Low of Data2 then BuyOnSwingLow = True;",
+   "E|If Date = Date[1] Then Begin",
+   "E|If BuyOnSwingLow then Buy next bar at High[1] stop;",
+   "E|If MarketPosition = 1 then BuyOnSwingLow = False;",
+   "X|If MP = 1 and MP[1] <> 1 then StopPrice = Low - Average(Range,4);",
+   "X|If MP = 1 then begin Exitlong (\"ExitLong\") next bar at StopPrice stop;",
+   "X|StopPrice = StopPrice + (Low - StopPrice)/3;"
+  ],
+  "short": [
+   "F|ShortDayAvg = XAverage(Close, 3) of Data2; LongDayAvg = XAverage(Close, 6) of Data2;",
+   "F|BearTrend = ShortDayAvg < LongDayAvg;",
+   "F|MP = MarketPosition;",
+   "E|If Date <> Date[1] then Begin",
+   "E|SellOnSwingHigh = False;",
+   "E|If BullTrend then Begin",
+   "E|If Close > High of Data2 then SellOnSwingHigh = True;",
+   "E|If BearTrend then Begin If Close > High of Data2 then Begin Sell this bar at the close; SellOnSwingHigh = True;",
+   "E|If Date = Date[1] Then Begin",
+   "E|If SellOnSwingHigh then Sell next bar at Low[1] stop;",
+   "E|If MarketPosition = -1 then SellOnSwingHigh = False;",
+   "X|If MP = -1 and MP[1] <> -1 then StopPrice = High + Average(Range,4);",
+   "X|If MP = -1 then Begin Exitshort (\"ExitShort\") next bar at StopPrice stop;",
+   "X|StopPrice = StopPrice - (StopPrice - High)/3;"
+  ]
+ },
+ "stad3_bdsr": {
+  "source": "Omega Research STAD Club Vol. 3, Chapter 2 Buy Dips/Sell Rallies, PDF p.19-22 (long) and p.19-22 (short); printed code p.19-20 used (stop at the first bar's High/Low while the setup lasts; the p.19 prose says the DMI spread crosses zero, and its first stop is the 4-bar range average without a divide)",
+  "long": [
+   "F|Input Price(Close), RSILen(20), RSILevel(50), DMILen(5);",
+   "F|UpTrend = RSI(Price, RSILen) >= RSILevel;",
+   "F|DMISpread = DMIPlus(DMILen) - DMIMinus(DMILen);",
+   "F|MP = MarketPosition;",
+   "E|If UpTrend and DMISpread < 0 then Begin BuySetup = True; SellSetup = False;",
+   "E|If BuySetup then Begin If BuySetup[1] = False then LongEntryprice = High; Buy next bar at LongEntryPrice Stop;",
+   "X|If MP = 1 and MP[1] <> 1 thenStopPrice = Low - Average(Range,4);",
+   "X|If MP = 1 then Begin Exitlong next bar at StopPrice Stop;",
+   "X|StopPrice = StopPrice + (Low - StopPrice)/3;"
+  ],
+  "short": [
+   "F|Input Price(Close), RSILen(20), RSILevel(50), DMILen(5);",
+   "F|DnTrend = RSI(Price, RSILEn) < RSILevel;",
+   "F|DMISpread = DMIPlus(DMILen) - DMIMinus(DMILen);",
+   "F|MP = MarketPosition;",
+   "E|If DNTrend and DMISpread > 0 then Begin SellSetup = True; BuySetup = False;",
+   "E|If SellSetup = True then Begin If SellSetup[1] = False then ShortEntryPrice = Low; Sell next bar at ShortEntryprice Stop;",
+   "X|If MP = -1 and MP[1] <> -1 thenStopPrice = High + Average(Range,4);",
+   "X|If MP = -1 then Begin Exitshort next bar at StopPrice Stop;",
+   "X|StopPrice = StopPrice - (StopPrice - High)/3;"
+  ]
+ },
+ "stad3_idbf": {
+  "source": "Omega Research STAD Club Vol. 3, Chapter 4 Inside Day Breakout Failure, PDF p.72-74 (long) and p.72-74 (short); printed code has no one-tick offsets that the prose mentions (code quoted)",
+  "long": [
+   "F|Input RngAvg(3);",
+   "F|InsideDay = High of Data2 < High[1] of Data2 AND Low of Data2 > Low[1] of Data2;",
+   "F|DayRangeAvg = Average( TrueRange of Data2 , RngAvg ) of Data2;",
+   "F|If Date <> Date[1] then Begin PlacedOrder = False; LongEntryPrice = -1; ShortEntryPrice = -1;",
+   "E|If InsideDay then Begin If PlacedOrder = False AND Low < Low of Data2 then Begin LongEntryPrice = High of Data2; PlacedOrder = True;",
+   "E|If PlacedOrder AND LongEntryPrice <> -1 then Buy next bar at LongEntryPrice Stop;",
+   "X|ExitLong at Low of Data2 - DayRangeAvg / 2 Stop;",
+   "X|We'll also exit from either a long or a short position at the end of the day of entry."
+  ],
+  "short": [
+   "F|Input RngAvg(3);",
+   "F|InsideDay = High of Data2 < High[1] of Data2 AND Low of Data2 > Low[1] of Data2;",
+   "F|DayRangeAvg = Average( TrueRange of Data2 , RngAvg ) of Data2;",
+   "F|If Date <> Date[1] then Begin PlacedOrder = False; LongEntryPrice = -1; ShortEntryPrice = -1;",
+   "E|If PlacedOrder = False AND High > High of Data2 then Begin ShortEntryPrice = Low of Data2; PlacedOrder = True;",
+   "E|If PlacedOrder AND ShortEntryPrice <> -1 then Sell next bar at ShortEntryPrice Stop;",
+   "X|ExitShort at High of Data2 + DayRangeAvg / 2 Stop;",
+   "X|We'll also exit from either a long or a short position at the end of the day of entry."
+  ]
+ },
+ "stad3_volclus": {
+  "source": "Omega Research STAD Club Vol. 3, Chapter 4 Volatility Clusters, PDF p.81-83 (long) and p.81-83 (short); the book's short-entry code on p.83 repeats the same two-line block",
+  "long": [
+   "F|CloseToClose = AbsValue(Close - Close[1]);",
+   "F|CTCStdDev = Average(CloseToClose, Length) + StdDev(CloseToClose, Length) * Stdev;",
+   "F|RangeStdv = Average(Range, Length) + StdDev( Range, Length ) * Stdev;",
+   "F|BigVolatility = CloseToClose > CTCStdDev[1] OR Range > RangeStdv[1];",
+   "E|If BigVolatility then Begin",
+   "E|Buy next bar at Close + Average(Range,3)[1] Stop;",
+   "X|If MarketPosition = 1 and Open next bar > EntryPrice + ProfitPt + Commission * CurrentContracts / BigPointValue then ExitLong (\"Long Profit\") next bar at Open;"
+  ],
+  "short": [
+   "F|CloseToClose = AbsValue(Close - Close[1]);",
+   "F|CTCStdDev = Average(CloseToClose, Length) + StdDev(CloseToClose, Length) * Stdev;",
+   "F|RangeStdv = Average(Range, Length) + StdDev( Range, Length ) * Stdev;",
+   "F|BigVolatility = CloseToClose > CTCStdDev[1] OR Range > RangeStdv[1];",
+   "E|If BigVolatility then Begin",
+   "E|Sell next bar at Close - Average(Range,3)[1] Stop;",
+   "X|If MarketPosition = -1 and Open next bar < EntryPrice - ProfitPt - Commission * CurrentContracts / BigPointValue then ExitShort (\"Short Profit\") next bar at Open;"
+  ]
+ },
+ "stad4_dmiadx": {
+  "source": "Omega Research STAD Club Vol. 4, Chapter 2 Directional Movement Index System, PDF p.15-19 (long) and p.15-19 (short); the printed code line 'If MarketPosition = -1 then Begin SellSetup = True;' (p.17) is an evident typo and is left out (the setup ends once short, as the prose says)",
+  "long": [
+   "F|Input DMILen(7), ADXLen(7), ADXExit(30), Trade(10000), Lot(100);",
+   "F|DPlus = DMIPlus(DMILen);",
+   "F|DMin = DMIMinus(DMILen);",
+   "F|ADXVal = ADX(ADXLen);",
+   "E|If DPlus > DMin AND ADXVal Crosses Over DMin and MarketPosition <> 1 then Begin",
+   "E|BuyPrice = High + 1 Point;",
+   "E|BuySetup = True;",
+   "E|ExitLPrc = Low - 1 Point;",
+   "E|If ADXVal < DMin OR MarketPosition = 1 then BuySetup = False;",
+   "E|If BuySetup then Buy NumUnits(Trade,Lot) Shares next bar at BuyPrice Stop;",
+   "X|If MarketPosition = 1 then Begin",
+   "X|BuySetup = False;",
+   "X|ExitLong at ExitLPrc Stop;",
+   "X|If ( ADXVal[1] >= ADXExit AND ADXVal < ADXVal[1] ) then Begin If MarketPosition = 1 and BarsSinceEntry > 1 then ExitLong this bar at Close;",
+   "X|If DPlus < DMin and BarsSinceEntry > 1 then ExitLong this bar at Close;"
+  ],
+  "short": [
+   "F|Input DMILen(7), ADXLen(7), ADXExit(30), Trade(10000), Lot(100);",
+   "F|DPlus = DMIPlus(DMILen);",
+   "F|DMin = DMIMinus(DMILen);",
+   "F|ADXVal = ADX(ADXLen);",
+   "E|If DPlus < DMin AND ADXVal Crosses Over DPlus and MarketPosition <> -1 then Begin",
+   "E|SellPrice = Low - 1 Point;",
+   "E|SellSetup = True;",
+   "E|ExitSPrc = High + 1 Point;",
+   "E|If ADXVal < DPlus or MarketPosition = -1 then SellSetup = False;",
+   "E|If SellSetup then Sell NumUnits(Trade, Lot) Shares next bar at SellPrice Stop;",
+   "X|If MarketPosition = -1 then Begin",
+   "X|ExitShort next bar at ExitSPrc Stop;",
+   "X|If ( ADXVal[1] >= ADXExit AND ADXVal < ADXVal[1] ) then Begin",
+   "X|If MarketPosition = -1 and BarsSinceEntry > 1 then ExitShort this bar at Close;",
+   "X|If DPlus > Dmin and BarsSinceEntry > 1 then ExitShort this bar at Close;"
+  ]
+ },
+ "stad4_keltner": {
+  "source": "Omega Research STAD Club Vol. 4, Chapter 2 Keltner Channel System, PDF p.23-26 (long) and p.23-26 (short); printed code quoted for the trailing stop (stop at the 4-bar extreme; the prose says the close penetrates it)",
+  "long": [
+   "F|Inputs Price(Close), Length(10), Const(1.2), ChanPcnt(.5), Trade(10000), Lot(100);",
+   "F|AvgVal = Average(Price, Length);",
+   "F|AvgRange = Average(TrueRange, Length);",
+   "F|KCU = AvgVal + AvgRange * Const;",
+   "F|KCL = AvgVal - AvgRange * Const;",
+   "F|ChanRng = (KCU - KCL) / 2;",
+   "F|CountL = CountL + 1;",
+   "E|If Price Crosses Above KCU then Begin",
+   "E|SetBar = High;",
+   "E|CountL = 1;",
+   "E|If Price > KCU AND CountL <= 5 then Buy NumUnits(Trade, Lot) Shares Next Bar at SetBar + (ChanRng * ChanPcnt) Stop;",
+   "X|If Close Crosses Below AvgVal thenExitLong this Bar on Close;",
+   "X|ExitLong Next Bar at Lowest(Low, 4) Stop;"
+  ],
+  "short": [
+   "F|Inputs Price(Close), Length(10), Const(1.2), ChanPcnt(.5), Trade(10000), Lot(100);",
+   "F|AvgVal = Average(Price, Length);",
+   "F|AvgRange = Average(TrueRange, Length);",
+   "F|KCU = AvgVal + AvgRange * Const;",
+   "F|KCL = AvgVal - AvgRange * Const;",
+   "F|ChanRng = (KCU - KCL) / 2;",
+   "F|CountS = CountS + 1;",
+   "E|If Price Crosses Below KCL then Begin",
+   "E|SetBar = Low;",
+   "E|CountS = 1;",
+   "E|If Price < KCL AND CountS <= 5 then Sell NumUnits(Trade, Lot) Shares Next Bar at SetBar - (ChanRng * ChanPcnt) Stop;",
+   "X|If Close Crosses Above AvgVal thenExitShort this Bar on Close;",
+   "X|ExitShort Next Bar at Highest(High, 4) Stop;"
+  ]
+ },
+ "stad4_linreg": {
+  "source": "Omega Research STAD Club Vol. 4, Chapter 2 Linear Regression & Momentum System, PDF p.30-34 (long) and p.30-34 (short); printed code quoted (the inputs table on p.32 prints AvgLen default 1, the code and prose use 15)",
+  "long": [
+   "F|Inputs Price(Close), LRLen(20), AvgLen(15), MomLen(10), Pcnt(.5), Trade(10000), Lot(100);",
+   "F|XLinReg = XAverage(LinearRegValue(Price, LRLen, 0), AvgLen);",
+   "F|Mom = Momentum(Price, MomLen);",
+   "F|CountL = CountL + 1;",
+   "F|Condition1 = XLinReg > XLinReg[1];",
+   "F|Condition2 = Mom < 0 AND Mom > Mom[1];",
+   "E|If Condition1 AND Condition2 then Begin",
+   "E|If CountL = 1 OR CountL > 4 then Begin",
+   "E|SetBarL = High;",
+   "E|CountL = 1;",
+   "E|If CountL <= 4 then Begin",
+   "E|Value1 = Pcnt * (SetBarL - XLinReg);",
+   "E|Buy (\"Long\") NumUnits(Trade,Lot) Shares Next Bar at SetBarL + Value1 Stop;",
+   "X|ExitLong (\"X\")Next Bar from entry (\"Long\") AT$ Low - (Pcnt * AvgTrueRange(10)) Stop;",
+   "X|If Condition3 AND Low < Lowest(Low, 4)[1] then ExitLong Next Bar at Market;"
+  ],
+  "short": [
+   "F|Inputs Price(Close), LRLen(20), AvgLen(15), MomLen(10), Pcnt(.5), Trade(10000), Lot(100);",
+   "F|XLinReg = XAverage(LinearRegValue(Price, LRLen, 0), AvgLen);",
+   "F|Mom = Momentum(Price, MomLen);",
+   "F|CountS = CountS + 1;",
+   "F|Condition3 = XLinReg < XLinReg[1];",
+   "F|Condition4 = Mom > 0 AND Mom < Mom[1];",
+   "E|If Condition3 AND Condition4 then Begin",
+   "E|If CountS = 1 OR CountS > 4 then Begin",
+   "E|SetBarS = Low;",
+   "E|CountS = 1;",
+   "E|If CountS <= 4 then Begin",
+   "E|Value1 = Pcnt * (SetBarS - XLinReg);",
+   "E|Sell (\"Short\") NumUnits(Trade,Lot) Shares Next Bar at SetBarS - Value1 Stop;",
+   "X|ExitShort (\"Y\")Next Bar from entry (\"Short\") AT$ High + (Pcnt * AvgTrueRange(10)) Stop;",
+   "X|If Condition1 AND High > Highest(High, 4)[1] then ExitShort Next Bar at Market;"
+  ]
+ },
+ "stad4_dmacv": {
+  "source": "Omega Research STAD Club Vol. 4, Chapter 4 Displaced Moving Average & Volume System, PDF p.79-82 (long) and p.79-82 (short); printed code and the 'Defining your Trading Rules' list quoted (the p.79 intro says volume 'greater than' the volume DMA for the sell setup, the code and rules say less than)",
+  "long": [
+   "F|Inputs Price(Close), PLen(7), PDisp(5), VLen(7), VDisp(5), ATRPcnt(.20), Trade(10000), Lot(100);",
+   "F|DMA = Average(Price, PLen)[PDisp];",
+   "F|DMAV = Average(Volume, VLen)[VDisp];",
+   "E|IF Close Crosses Above DMA AND Volume > DMAV Then Buy NumUnits(Trade,Lot) Shares Next Bar at Open Next Bar + (ATRPcnt * AvgTrueRange(10)) Points Stop;",
+   "X|ExitLong Next Bar at Lowest(Low, 5) Stop;",
+   "X|IF Close Crosses Below DMA Then ExitLong Next Bar at Market;"
+  ],
+  "short": [
+   "F|Inputs Price(Close), PLen(7), PDisp(5), VLen(7), VDisp(5), ATRPcnt(.20), Trade(10000), Lot(100);",
+   "F|DMA = Average(Price, PLen)[PDisp];",
+   "F|DMAV = Average(Volume, VLen)[VDisp];",
+   "E|IF Close Crosses Below DMA AND Volume < DMAV Then Sell NumUnits(Trade,Lot) Shares Next Bar at Open Next Bar - (ATRPcnt * AvgTrueRange(10)) Points Stop;",
+   "X|ExitShort Next Bar at Highest(High, 5) Stop;",
+   "X|IF Close Crosses Above DMA Then ExitShort Next Bar at Market;"
+  ]
+ },
+ "stad4_pricedist": {
+  "source": "Omega Research STAD Club Vol. 4, Chapter 4 Price Distribution System, PDF p.86-89 (long) and p.86-89 (short)",
+  "long": [
+   "F|Inputs KurtLen(40), SkewLen(15);",
+   "F|Kurt = Kurtosis(Close,KurtLen);",
+   "F|Skewv = Skew(Close,SkewLen);",
+   "F|MP = MarketPosition;",
+   "E|If Kurt crosses under 0 then Begin",
+   "E|If Skewv > 0 then Buy this bar at close;",
+   "X|If MP = 1 and MP[1] <> 1 then StopPrice = Low - Average(Range,4);",
+   "X|If MP = 1 then Begin",
+   "X|Exitlong next bar at StopPrice Stop;",
+   "X|StopPrice = StopPrice + (Low - StopPrice)/3;"
+  ],
+  "short": [
+   "F|Inputs KurtLen(40), SkewLen(15);",
+   "F|Kurt = Kurtosis(Close,KurtLen);",
+   "F|Skewv = Skew(Close,SkewLen);",
+   "F|MP = MarketPosition;",
+   "E|If Kurt crosses under 0 then Begin",
+   "E|If Skewv < 0 then Sell this bar at close;",
+   "X|If MP = -1 and MP[1] <> -1 then StopPrice = High + Average(Range,4);",
+   "X|If MP = -1 then Begin",
+   "X|Exitshort next bar at StopPrice Stop;",
+   "X|StopPrice = StopPrice - (StopPrice - High)/3;"
+  ]
+ },
+ "stad7_vix": {
+  "source": "Omega Research STAD Club Vol. 7, Chapter 4 S&P 500 Implied Volatility System (Michael Burke), PDF p.70-72 (long) and p.70-72 (short); the book's VIX is the CBOE index added as Data2",
+  "long": [
+   "F|Inputs: LowestL(12), HighestH(1);",
+   "F|BuySetup = High of Data2 >= Highest(High of Data2, HighestH)[1] AND Close of Data2 < Close[1] of Data2;",
+   "E|If BuySetup Then Buy Next Bar on Open;",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|Inputs: LowestL(12), HighestH(1);",
+   "F|SellSetup = Low of Data2 <= Lowest(Low of Data2 , LowestL)[1] AND Close of Data2 > Close[1] of Data2;",
+   "E|If SellSetup Then Sell Next Bar on Open;",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

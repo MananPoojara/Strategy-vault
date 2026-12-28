@@ -1,0 +1,21 @@
+{
+ "djhta_dunn7w": {
+  "source": "Darrell Jobman, The Handbook of Technical Analysis, ch.8 Following the trend (moving average applications; Dunn & Hargitt seven-week technique), PDF p.161 (printed p.126), long and short in the same sentence",
+  "long": [
+   "F|\"The seven-week moving average line was NOT plotted in coincidence with the close but was plotted two weeks in advance to make a market decision earlier.\"",
+   "E|\"Buy on a Thursday close over the moving average line\"",
+   "E|\"If the market is closed on Thursday, use Wednesday's close.\"",
+   "E|\"After a Thursday close, all you had to do was enter your order for the coming Thursday (or Friday morning).\"",
+   "X|\"sell on a Thursday close below the moving average\"",
+   "X|\"You were always in the market.\""
+  ],
+  "short": [
+   "F|\"The seven-week moving average line was NOT plotted in coincidence with the close but was plotted two weeks in advance to make a market decision earlier.\"",
+   "E|\"sell on a Thursday close below the moving average\"",
+   "E|\"If the market is closed on Thursday, use Wednesday's close.\"",
+   "E|\"After a Thursday close, all you had to do was enter your order for the coming Thursday (or Friday morning).\"",
+   "X|\"Buy on a Thursday close over the moving average line\"",
+   "X|\"You were always in the market.\""
+  ]
+ }
+}

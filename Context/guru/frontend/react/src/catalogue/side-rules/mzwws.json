@@ -1,0 +1,18 @@
+{
+ "mzwws_holiday_optimal": {
+  "source": "Martin Zweig, Winning on Wall Street (Updated & Revised Ed.), Ch. 9 Seasonal Indicators, printed pp.155-163 read as text (holiday section, tables 27-28; trading strategy pp.161-162)",
+  "long": [
+   "F|\"There are seven major holidays during the year in which the stock market is closed.\"",
+   "E|\"We’ve seen that there’s an overwhelming tendency for stock prices to rise the day prior to a holiday.\" \"If you are going to buy stock anyhow, it would not be a bad idea to buy it a day before the holiday in order to increase your odds of getting off to a good start.\"",
+   "E|\"Obviously, the strategy would be somewhat different around Thanksgiving and Christmas, because we want to be long on the market on the day after those two holidays.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"There are seven major holidays during the year in which the stock market is closed.\"",
+   "E|\"Thus, the general trading strategy is to observe prices during the pre-holiday period, and if, at the close of the day, the market is unchanged or down—defying the normal tendency—then one should sell short the market for the day after the holiday. This rule would apply to Easter, Memorial Day, July 4th, Labor Day, and New Year’s.\"",
+   "E|\"For Christmas,\" \"though, we’ll adopt a rule similar to the other holidays. Namely, if the market is flat or down on the day following Christmas, then at the close of that day we would short the market for one day following—that is, the second day after the Christmas holiday.\"",
+   "E|\"If the Zweig Unweighted Price Index rises by less than .50% during the Wednesday and Friday around Thanksgiving combined, then we’ll short the market at the Friday close and hold that short position for one more day.\"",
+   "X|\"you would have shorted the market just at the close prior to the Good Friday holiday and held through the close of Monday following the Easter holiday.\""
+  ]
+ }
+}

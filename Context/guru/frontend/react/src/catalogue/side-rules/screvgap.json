@@ -1,0 +1,15 @@
+{
+ "screvgap_3": {
+  "source": "Stocks & Commodities V17:12, \"Trade Against The Gap\" (Reverre), PDF p.4 (long) and p.4 (short)",
+  "long": [
+   "F|\"inputs: gaplong(3), gapshort(3), holdlong(1), holdshort(2); variable: gap(0); gap = 100*(close - close[1])/close[1];\"",
+   "E|\"if gap <= -gaplong and MarketPosition = 0 then buy this bar at close;\"",
+   "X|\"if BarsSinceEntry = holdlong and MarketPosition = 1 then exitlong at close;\""
+  ],
+  "short": [
+   "F|\"inputs: gaplong(3), gapshort(3), holdlong(1), holdshort(2); variable: gap(0); gap = 100*(close - close[1])/close[1];\"",
+   "E|\"if gap >= gapshort and MarketPosition = 0 then sell this bar at close;\"",
+   "X|\"if BarsSinceEntry = holdshort and MarketPosition = -1 then exitshort at close;\""
+  ]
+ }
+}

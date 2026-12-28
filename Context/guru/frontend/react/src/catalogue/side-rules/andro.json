@@ -1,0 +1,27 @@
+{
+ "andro_andromeda": {
+  "source": "Andromeda (andromedafutures.com), Andromeda Tradestation Systems + Manual, Open Code.rar > Open Code.txt (one listing for long and short); Andromeda Trading Manual.pdf p.1-4 read, it only describes setup and orders at the next open",
+  "long": [
+   "F|\"Inputs: Initial_Risk_Limit(4000); Vars: Donchian_Entry(50), Upper_Band(0), Lower_Band(0), Flag(0);\"",
+   "F|\"Value1=Average(Close,100); Value2=Highest(Close,Donchian_Entry)[1]; Value3=Lowest(Close,Donchian_Entry)[1]; Value4=Average(Close,25); Value5=Average(Close,50); Value6=Average(Close,75); Value7=(Close - Value1) * BigPointValue; Value8=(Value1 - Close) * BigPointValue;\"",
+   "F|\"Upper_Band = Value1 + stddev(Close,100); Lower_Band = Value1 - stddev(Close,100);\"",
+   "E|\"If (MarketPosition = 0) and Close > Value2 and Close > Upper_Band and Value7 < Initial_Risk_Limit then begin Buy (\"LE\") Next Bar at Market; Flag = +1; End;\"",
+   "X|\"If (MarketPosition = +1) and ((Close - EntryPrice) * BigPointValue) > 10000 then Sell (\"LX 10K\") Next Bar at Market;\"",
+   "X|\"If (MarketPosition = +1) and BarsSinceEntry(0) > 99 and Close < Value4 then Sell (\"LX 25MA\") Next Bar at Market;\"",
+   "X|\"If (MarketPosition = +1) and BarsSinceEntry(0) > 74 and Close < Value5 then Sell (\"LX 50MA\") Next Bar at Market;\"",
+   "X|\"If (MarketPosition = +1) and BarsSinceEntry(0) > 49 and Close < Value6 then Sell (\"LX 75MA\") Next Bar at Market;\"",
+   "X|\"If (MarketPosition = +1) and Close < Value1 then Sell (\"LX 100MA\") Next Bar at Market;\""
+  ],
+  "short": [
+   "F|\"Inputs: Initial_Risk_Limit(4000); Vars: Donchian_Entry(50), Upper_Band(0), Lower_Band(0), Flag(0);\"",
+   "F|\"Value1=Average(Close,100); Value2=Highest(Close,Donchian_Entry)[1]; Value3=Lowest(Close,Donchian_Entry)[1]; Value4=Average(Close,25); Value5=Average(Close,50); Value6=Average(Close,75); Value7=(Close - Value1) * BigPointValue; Value8=(Value1 - Close) * BigPointValue;\"",
+   "F|\"Upper_Band = Value1 + stddev(Close,100); Lower_Band = Value1 - stddev(Close,100);\"",
+   "E|\"If (MarketPosition = 0) and Close < Value3 and Close < Lower_Band and Value8 < Initial_Risk_Limit then begin Sell Short (\"SE\") Next Bar at Market; Flag = -1; End;\"",
+   "X|\"If (MarketPosition = -1) and ((EntryPrice - Close) * BigPointValue) > 10000 then Buy to Cover (\"SX 10K\") Next Bar at Market;\"",
+   "X|\"If (MarketPosition = -1) and BarsSinceEntry(0) > 99 and Close > Value4 then Buy to Cover (\"SX 25MA\") Next Bar at Market;\"",
+   "X|\"If (MarketPosition = -1) and BarsSinceEntry(0) > 74 and Close > Value5 then Buy to Cover (\"SX 50MA\") Next Bar at Market;\"",
+   "X|\"If (MarketPosition = -1) and BarsSinceEntry(0) > 49 and Close > Value6 then Buy to Cover (\"SX 75MA\") Next Bar at Market;\"",
+   "X|\"If (MarketPosition = -1) and Close > Value1 then Buy to Cover (\"SX 100MA\") Next Bar at Market;\""
+  ]
+ }
+}

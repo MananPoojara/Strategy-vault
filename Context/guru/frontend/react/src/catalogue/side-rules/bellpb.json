@@ -1,0 +1,22 @@
+{
+ "bellafiore_gman_pullback": {
+  "source": "Bellafiore, The PlayBook, ch.10 (GMan pullback trade), PDF p.400 (long) and p.400-401 (short)",
+  "long": [
+   "F|\"You need a powerful opening drive with above-average volume for the time frame important to you.\"",
+   "F|\"So if you are looking at a 15-minute chart, you make sure that the opening drive is in direction of the trend of, say, your hourly chart.\"",
+   "F|\"The next point is that it should be a lower-volume pullback with at least four candlestick bars in the pullback leg.\"",
+   "E|\"The next thing is the bar has to close outside of the trend line to enter the trade.\"",
+   "E|\"And if the momentum returns in the direction of the trend, you are going to enter where I have circled Entry Area in orange.\"",
+   "X|\"You are going to have the stop loss just below the swing low, which I indicate with the red line and \\\"Stop right below swing low.\\\"\"",
+   "X|\"The first target is near the previous swing high. The second target is the break of the trend line.\""
+  ],
+  "short": [
+   "F|\"You need a powerful opening drive with above-average volume for the time frame important to you.\"",
+   "F|\"So if you are looking at a 15-minute chart, you make sure that the opening drive is in direction of the trend of, say, your hourly chart.\"",
+   "F|\"The next point is that it should be a lower-volume pullback with at least four candlestick bars in the pullback leg.\"",
+   "E|\"The next thing is the bar has to close outside of the trend line to enter the trade.\"",
+   "E|\"When the momentum gets back to the downside, you enter to get short.\"",
+   "X|\"Place a stop just above the swing high. Your first target is the previous swing low, and the second target is the break of the trend line.\""
+  ]
+ }
+}

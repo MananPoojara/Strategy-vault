@@ -1,0 +1,17 @@
+{
+ "jkppnt_code": {
+  "source": "Joe Krutsinger, Position Point for TS (joekrut.com), TradeStation code file Open Code.txt (one text page; long and short both printed in it)",
+  "long": [
+   "F|\"Input: BuyBO(2),SellBO(6),Walk(10),Amount(740);\"",
+   "E|\"IF MarketPosition<>1 and TradesToday(date)<1 and C <= C[2] and C > Average(C,40) Then Buy next bar at C + (Range * 0.10*BuyBO) Stop;\"",
+   "X|\"IF MarketPosition=1 and (BarsSinceEntry >=Walk) OR (C <= C[2]) Then Sell next bar at C - (Range * 0.10*SellBO) Stop;\"",
+   "X|\"SetStopContract; SetStopLoss(Amount);\""
+  ],
+  "short": [
+   "F|\"Input: BuyBO(2),SellBO(6),Walk(10),Amount(740);\"",
+   "E|\"IF MarketPosition<>-1 and TradesToday(date)<1 and C > C[2] and C <= Average(C,40) Then Sell Short next bar at C - (Range * 0.10*SellBO) Stop;\"",
+   "X|\"IF MarketPosition=-1 and (BarsSinceEntry >=Walk) OR (C > C[2]) Then Buy to Cover next bar at C + (Range * 0.10*BuyBO) Stop;\"",
+   "X|\"SetStopContract; SetStopLoss(Amount);\""
+  ]
+ }
+}

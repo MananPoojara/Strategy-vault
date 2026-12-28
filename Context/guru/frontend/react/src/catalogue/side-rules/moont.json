@@ -1,0 +1,19 @@
+{
+ "moont_kurt_skew": {
+  "source": "MoonTide S&P system, Open Code.txt (TradeStation code, read in full): long side and short side printed in the same code (no page number)",
+  "long": [
+   "F|Inputs: KurtLen(40), SkewLen(15);",
+   "F|Kurt = Kurtosis(Close,KurtLen); Skewv = Skew(Close,SkewLen);",
+   "E|If Kurt crosses under 0 then Begin If Skewv > 0 then Buy this bar at close;",
+   "X|If MP = 1 and MP[1] <> 1 then StopPrice = Low - Average(Range,4);",
+   "X|If MP = 1 then Begin Sell next bar at StopPrice Stop; StopPrice = StopPrice + (Low - StopPrice)/3; End;"
+  ],
+  "short": [
+   "F|Inputs: KurtLen(40), SkewLen(15);",
+   "F|Kurt = Kurtosis(Close,KurtLen); Skewv = Skew(Close,SkewLen);",
+   "E|If Kurt crosses under 0 then Begin ... If Skewv < 0 then Sell Short this bar at close;",
+   "X|If MP = -1 and MP[1] <> -1 then StopPrice = High + Average(Range,4);",
+   "X|If MP = -1 then Begin Buy to Cover next bar at StopPrice Stop; StopPrice = StopPrice - (StopPrice - High)/3; End;"
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "rgc_mom_first": {
+  "source": "Ruggiero, Cybernetic Trading Strategies, ch. 4 'Momentum Precedes Price', Table 4.13, printed p.84 (PDF p.53, long and short)",
+  "long": [
+   "F|Osc = Average(Close,3)-Average(Close,10);",
+   "E|If Osc = Highest(Osc,LookBack) and Osc > 0 then buy at open;",
+   "X|ExitLong at Lowest(Low,StopLen) Stop;"
+  ],
+  "short": [
+   "F|Osc = Average(Close,3)-Average(Close,10);",
+   "E|If Osc = Lowest(Osc,LookBack) and Osc < 0 then sell at open;",
+   "X|ExitShort at Highest(High,StopLen) Stop;"
+  ]
+ },
+ "rgc_runaway_gap": {
+  "source": "Ruggiero, Cybernetic Trading Strategies, ch. 4 'Gap analysis', Table 4.2, printed p.74 (PDF p.48, long and short)",
+  "long": [
+   "E|If NextOpen>High then buy at NextOpen+Brakeout*Average(TrueRange,3) stop;",
+   "X|ExitLong at close;"
+  ],
+  "short": [
+   "E|If NextOpen<Low then sell at NextOpen+Brakeout*Average(TrueRange,3) stop;",
+   "X|ExitShort at close;"
+  ]
+ }
+}

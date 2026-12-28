@@ -1,0 +1,27 @@
+{
+ "outsider_ema9": {
+  "source": "X-Trader, The Outsider Method, PDF p.1 (The pattern; entry rules; long and short) and p.2 (Stop loss and exit rules; long and short)",
+  "long": [
+   "F|Place a 9-period EMA on a 15 minutes GBP/USD chart.",
+   "F|Body and shadows can't touch the EMA.",
+   "F|Ideally, candle high/low should be at least 1 pip away from the EMA.",
+   "F|Close should be above the previous high (bullish case) or below the previous low (bearish case).",
+   "E|Bullish case: long at the opening of the next candle.",
+   "X|Once the trade is open, immediately place two orders (stop loss and profit target) (One-Cancels-All condition).",
+   "X|Stop loss is set at the low (bullish case) or high (bearish case) of the candle pattern",
+   "X|Profit target should be set to n times the size of the pattern candle body. That is, take the difference between the open and the close of the candle which has met the pattern conditions, and add (bullish)/ substract (bearish) that value, multiplied by n, to your entry point; of course, n can be a fixed or a volatility- adjusted number. My tests suggest that n = 2 is a good starting point.",
+   "X|If we have a profit of 20 points or more, move your stop loss to breakeven+spread."
+  ],
+  "short": [
+   "F|Place a 9-period EMA on a 15 minutes GBP/USD chart.",
+   "F|Body and shadows can't touch the EMA.",
+   "F|Ideally, candle high/low should be at least 1 pip away from the EMA.",
+   "F|Close should be above the previous high (bullish case) or below the previous low (bearish case).",
+   "E|Bearish case: short at the opening of the next candle.",
+   "X|Once the trade is open, immediately place two orders (stop loss and profit target) (One-Cancels-All condition).",
+   "X|Stop loss is set at the low (bullish case) or high (bearish case) of the candle pattern",
+   "X|Profit target should be set to n times the size of the pattern candle body. That is, take the difference between the open and the close of the candle which has met the pattern conditions, and add (bullish)/ substract (bearish) that value, multiplied by n, to your entry point; of course, n can be a fixed or a volatility- adjusted number. My tests suggest that n = 2 is a good starting point.",
+   "X|If we have a profit of 20 points or more, move your stop loss to breakeven+spread."
+  ]
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "atm02_bandwagon": {
+  "source": "Active Trader, The Trading System Lab \"The bandwagon trade\", March 2002, p.76 (long and short)",
+  "long": [
+   "E|\"1. Go long tomorrow if the market crosses above yesterday's close plus two times the five-day average true range.\"",
+   "X|\"3. Exit with a loss if the market trades below the entry price by an amount equal to the five-day average true range.\" \"4. Exit with a profit if the market trades two times the five-day average true range above the entry price.\""
+  ],
+  "short": [
+   "E|\"Reverse rules for shorts.\" The book does not print the short entry in full.",
+   "X|\"(Reverse the rules for short trades.)\" The book does not print the short exits in full."
+  ]
+ },
+ "atm02_rev_bandwagon": {
+  "source": "Active Trader, The Trading System Lab \"Reverse Bandwagon\", August 2002 (Binder Vol.2 PDF p.3 = magazine p.3) (long and short)",
+  "long": [
+   "F|\"Instead of buying or selling when a stock has made a substantial move over the last several days, we decided to fade those moves by placing limit orders in the opposite direction.\"",
+   "E|\"1. Go long tomorrow with a limit order if the market touches yesterday's close minus two times the five-day ATR.\"",
+   "X|\"3. Exit with a loss if the market trades below the entry price by an amount equal to the five-day ATR.\" \"4. Exit with a profit if the market trades above the entry price by an amount equal to two times the five-day ATR.\""
+  ],
+  "short": [
+   "F|\"Instead of buying or selling when a stock has made a substantial move over the last several days, we decided to fade those moves by placing limit orders in the opposite direction.\"",
+   "E|\"Reverse rules for short trades.\" The book does not print the short entry in full.",
+   "X|\"taking a profit as soon as the market trades two times the ATR above the entry price and a taking a loss when the market trades one ATR below the entry price (reverse the rules for short trades).\" The book does not print the short exits in full."
+  ]
+ },
+ "atm02_idnr4": {
+  "source": "Active Trader, The Trading System Lab \"Low-volatility breakout\" (IDNR4), September 2002, p.78 (long and short)",
+  "long": [
+   "F|\"1. Prepare to go long tomorrow if today's range is the smallest of the last four days, and if today's high and low are below and above yesterday's high and low, respectively.\"",
+   "E|\"2. Go long tomorrow if the market trades above today's high.\"",
+   "X|\"3. Exit with a loss if the market trades below the entry price by an amount equal to the range of the day preceding the entry.\" \"4. Exit with a profit if the market trades above the entry price by three times the range of the day preceding entry.\""
+  ],
+  "short": [
+   "F|\"This is a short-term volatility breakout system that goes long or short after a market moves above the high or below the low of the most recent day, if that day has the narrowest range of the last four days and is also an inside day.\"",
+   "E|\"(reverse the rules for short trades).\" The book does not print the short entry in full.",
+   "X|\"exiting with a profit when the market trades three times the previous day's range above the entry price and by exiting with a loss when the market trades an amount equal to the previous day's range below the entry price (reverse the rules for short trades).\" The book does not print the short exits in full."
+  ]
+ },
+ "atm02_counterpunch_fut": {
+  "source": "Active Trader, Trading System Lab & Futures Options \"Counterpunch stock index futures system\", November 2002, p.74 (long and short)",
+  "long": [
+   "E|\"1. Go long tomorrow on the open if a) today's close is below both yesterday's close and the close of the previous week, b) yesterday's close is below the previous day's close and c) the close of the previous week is below the close of the week before that.\"",
+   "X|\"2. Exit one-third of the position with a loss if the trade goes against you by 1 percent.\" \"3. Exit one-third of the position with a profit if the trade goes your way by 4 percent.\" \"4. Exit two-thirds of the position with a profit or loss if the trade moves 1.6 percent away from your maximum open profit (i.e., use a trailing stop 1.6 percent away from the high of the trade).\" \"5. Exit two-thirds of the position with a profit if the trade goes your way by 4.5 percent.\" \"6. Exit the entire position after eight days in the trade.\""
+  ],
+  "short": [
+   "E|\"Reverse the rules for short trades.\" The book does not print the short entry in full.",
+   "X|\"6. Exit the entire position after eight days in the trade.\" The book does not print the short exits 2 to 5 in full beyond \"Reverse the rules for short trades.\""
+  ]
+ }
+}

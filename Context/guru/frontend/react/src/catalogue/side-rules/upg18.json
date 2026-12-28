@@ -1,0 +1,47 @@
+{
+ "upg18_prince": {
+  "source": "Joe Krutsinger, Prince 2002, Open Code.rar -> Open Code.txt (code only, no PDF page)",
+  "long": [
+   "E|\"If MarketPosition<>1 and C< C[2] then Buy (\"LE1\")next bar at c[2] stop;\"",
+   "X|\"If MarketPosition=1 and o of tomorrow > Entryprice then Sell ( \"prolx\" )next bar at market;\""
+  ],
+  "short": [
+   "E|\"If MarketPosition<>-1 and C>= C[2] then Sell Short (\"SE1\") next bar at c[2] stop;\"",
+   "X|\"If MarketPosition=-1 and o of tomorrow < Entryprice then Buy to Cover ( \"prosx\" )next bar at market;\""
+  ]
+ },
+ "upg18_safer2005": {
+  "source": "Joe Krutsinger, Safer 2005, Safer2005.pdf (1 page, PDF p.1; code and buy/sell checklists)",
+  "long": [
+   "E|\"If C < c[2] and date>date[1] then Buy (\"BuyL1\") next bar at c+ JKBuyer stop;\"",
+   "E|\"1. The close of today is lower than the close of 2 days ago and no trades yet today\"",
+   "E|\"If 1 is true, then buy next bar at Close of today plus today's RANGE times 38.2% on a buy stop entry.\"",
+   "X|\"If MarketPosition = 1 then sell(\"LXBail21\") this bar at close;\"",
+   "X|\"Exit all trades on close of entry day\""
+  ],
+  "short": [
+   "E|\"If C > c[2] and date>date[1] then Sell Short(\"SellS1\") next bar at c- JKSeller stop;\"",
+   "E|\"1. The close of today is higher than the close of 2 days ago and no trades yet today\"",
+   "E|\"If 1 is true, then sell short next bar at Close of today minus today's RANGE times 61.8% on a sell short stop entry.\"",
+   "X|\"If MarketPosition = -1 then buy to cover(\"SXBail21\")this bar at close;\"",
+   "X|\"Exit all trades on close of entry day\""
+  ]
+ },
+ "upg18_trend_walker": {
+  "source": "Joe Krutsinger, Trend Walker System, TrendWalker.pdf (1 page, PDF p.1; code and buy/sell checklists)",
+  "long": [
+   "F|\"Input: BuyBo(2),SellBo(7),Walk(6),Trn(10);\"",
+   "E|\"IF C <= C[2] and C > Average(c,trn)[1] Then Buy (\"LE1\") Next Bar at C + (Range * 0.10*BuyBo) Stop;\"",
+   "E|\"If 1 is true, then buy next bar at Close of today plus today's RANGE times 20% (if BuyBo is 2) on a buy stop entry.\"",
+   "X|\"IF MarketPosition=1 and BarsSinceEntry >=Walk Then sell(\"LX\") Next Bar at Market;\"",
+   "X|\"Exit all trades with on the open after being in the trade 6 days (If Walk = 6)\""
+  ],
+  "short": [
+   "F|\"Input: BuyBo(2),SellBo(7),Walk(6),Trn(10);\"",
+   "E|\"IF C > C[2] and C < Average(c,trn)[1] Then Sell Short(\"SE1\")Next Bar C - (Range * 0.10*SellBo) Stop;\"",
+   "E|\"If 1 is true, then sell short next bar at Close of today minus today's RANGE times 70% (if SellBO is 7) on a sell stop entry.\"",
+   "X|\"IF MarketPosition=-1 and BarsSinceEntry >=Walk Then Buy to Cover(\"SX\") Next Bar at Market;\"",
+   "X|\"Exit all trades with on the open after being in the trade 6 days (If Walk = 6)\""
+  ]
+ }
+}

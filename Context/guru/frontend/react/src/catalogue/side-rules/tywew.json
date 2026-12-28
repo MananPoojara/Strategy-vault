@@ -1,0 +1,13 @@
+{
+ "tywew_ema15_30": {
+  "source": "Bill Kraft, Trade Your Way to Wealth, Ch.8 Getting an Edge with Exchange-Traded Funds, PDF p.131 (printed p.114; long and short on the same page)",
+  "long": [
+   "E|\"One relatively simple strategy I have employed with QQQQ is to enter the ETF when the 15-day exponential moving average crosses above the 30-day exponential moving average.\"",
+   "X|\"I remain in the position as long as the 15-day average stays above the 30. When the 15 crosses below the 30, I sell the stock I own\""
+  ],
+  "short": [
+   "E|\"When the 15 crosses below the 30, I sell the stock I own and can then short the stock.\"",
+   "X|\"If I am short the stock, I wait until the 15-day moving average crosses back above the 30-day, and then I buy to cover my short position.\""
+  ]
+ }
+}

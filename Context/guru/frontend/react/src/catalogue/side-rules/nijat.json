@@ -1,0 +1,15 @@
+{
+ "nijat_bands": {
+  "source": "Nija Turtle (Glenn Schultz, 10 Sep 1997), TradeStation code, code.txt p.1 (long and short)",
+  "long": [
+   "F|Value1 = Average(Close,35); Value2 = StdDev(Close,35); Value3 = Value1 + (2 * Value2);",
+   "E|If Close > Value3 Then Buy Next Bar at Open;",
+   "X|If marketposition(0) = 1 then begin If Close < Average(Close,35) then ExitLong Next Bar at Open;"
+  ],
+  "short": [
+   "F|Value1 = Average(Close,35); Value2 = StdDev(Close,35); Value4 = Value1 - (2 * Value2);",
+   "E|If Close < Value4 Then Sell Next Bar at Open;",
+   "X|If marketposition(0) = -1 then begin If Close > Average(Close,35) then ExitShort Next Bar at Open;"
+  ]
+ }
+}

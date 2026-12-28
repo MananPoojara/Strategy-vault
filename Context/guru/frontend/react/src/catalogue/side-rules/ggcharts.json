@@ -1,0 +1,17 @@
+{
+ "ggcharts_mhist": {
+  "source": "Gujral, How to Make Money Trading with Charts, Ch.10 MACD summary, PDF p.260 (long and short) and p.221",
+  "long": [
+   "F|\"MACD is created by first calculating a 12-day EMA and a 26-day EMA of closing prices. The 26-day EMA is then subtracted from the 12-day EMA\"; \"A slow \\\"signal\\\" line is then plotted as a dashed line by calculating a 9-day EMA of the fast line.\" (p.221)",
+   "F|\"If you use MACD in a trading market:\" (p.260)",
+   "E|\"Go long when the MACD Histogram turns up from below zero.\"",
+   "X|\"Exit when there is a signal to go short.\""
+  ],
+  "short": [
+   "F|\"MACD is created by first calculating a 12-day EMA and a 26-day EMA of closing prices. The 26-day EMA is then subtracted from the 12-day EMA\"; \"A slow \\\"signal\\\" line is then plotted as a dashed line by calculating a 9-day EMA of the fast line.\" (p.221)",
+   "F|\"If you use MACD in a trading market:\" (p.260)",
+   "E|\"Go short when MACD Histogram turns down above zero.\"",
+   "X|\"Exit the position when there is a signal to go long.\""
+  ]
+ }
+}

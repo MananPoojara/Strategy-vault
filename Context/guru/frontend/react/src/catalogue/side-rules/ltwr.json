@@ -1,0 +1,47 @@
+{
+ "ltwr_waverider": {
+  "source": "Alan Pryor (longtermtrading.com), WaveRider System Manual v1.02a (Word file, no page numbers): Sec. IV.1 Overview, Sec. V Steps 1-4 (table and example), Appendix D parameter list (long and short)",
+  "long": [
+   "F|\"Step 1 - Calculate the 13 Bar ADX\"",
+   "F|\"The different ADX ranges used for determining the WaveRider Stop and Reverse points are based on the Fibonacci number 13.\"",
+   "F|\"The lowest ADX range is 0-13 and the range is incrementally increased by 13 up to the highest range which is greater than 52.\"",
+   "F|\"The WaveRider trading system is a reversal system in that a trader continually reverses from long to short and vice-versa.\"",
+   "F|\"L1(13) {Bars in ADX Calculation},\"",
+   "E|\"Highest High within Last No. of Bars Used for Buy Stop\"",
+   "E|\"L8(13) {Most Bars for Buy Stop},\"",
+   "E|\"L9(8) {2nd Most Bars for Buy Stop},\"",
+   "E|\"L10(5) {3rd Most Bars for Buy Stop},\"",
+   "E|\"L11(2) {Fewest Bars for Buy Stop}.\"",
+   "E|\"We will enter a new long position at the new Buy Stop and Reverse point.\"",
+   "X|\"Lowest Low within Last No. of Bars Used for Sell Stop\"",
+   "X|\"L4(8) {Most Bars for Sell Stop},\"",
+   "X|\"L5(5) {2nd Most Bars for Sell Stop},\"",
+   "X|\"L6(3) {3rd Most Bars for Sell Stop},\"",
+   "X|\"L7(1) {Fewest Bars for Sell Stop},\"",
+   "X|\"For example, if long with and ADX of 40 (i.e. within the ADX range of 39 - 52), a sell stop is placed one tick below the lowest low of the 3 bars.\"",
+   "X|\"Whenever an entry price is determined, a stop-loss exit price is also determined that is exactly $2,100 away in the opposite direction from the entry price.\"",
+   "X|\"Once $5,000 in open profits is achieved, a trailing stop is calculated based on protecting 50% of all profits.\""
+  ],
+  "short": [
+   "F|\"Step 1 - Calculate the 13 Bar ADX\"",
+   "F|\"The different ADX ranges used for determining the WaveRider Stop and Reverse points are based on the Fibonacci number 13.\"",
+   "F|\"The lowest ADX range is 0-13 and the range is incrementally increased by 13 up to the highest range which is greater than 52.\"",
+   "F|\"The WaveRider trading system is a reversal system in that a trader continually reverses from long to short and vice-versa.\"",
+   "F|\"L1(13) {Bars in ADX Calculation},\"",
+   "E|\"Lowest Low within Last No. of Bars Used for Sell Stop\"",
+   "E|\"L4(8) {Most Bars for Sell Stop},\"",
+   "E|\"L5(5) {2nd Most Bars for Sell Stop},\"",
+   "E|\"L6(3) {3rd Most Bars for Sell Stop},\"",
+   "E|\"L7(1) {Fewest Bars for Sell Stop},\"",
+   "E|\"We go short (with a money management stop) whenever the price drops below our Sell Stop and Reverse point.\"",
+   "X|\"Highest High within Last No. of Bars Used for Buy Stop\"",
+   "X|\"L8(13) {Most Bars for Buy Stop},\"",
+   "X|\"L9(8) {2nd Most Bars for Buy Stop},\"",
+   "X|\"L10(5) {3rd Most Bars for Buy Stop},\"",
+   "X|\"L11(2) {Fewest Bars for Buy Stop}.\"",
+   "X|\"If short with an ADX of 40, a buy stop is placed one tick above the highest high of the last 5 bars.\"",
+   "X|\"Whenever an entry price is determined, a stop-loss exit price is also determined that is exactly $2,100 away in the opposite direction from the entry price.\"",
+   "X|\"Once $5,000 in open profits is achieved, a trailing stop is calculated based on protecting 50% of all profits.\""
+  ]
+ }
+}

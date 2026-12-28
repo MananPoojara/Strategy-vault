@@ -1,0 +1,19 @@
+{
+ "ptsys_macd_stoch": {
+  "source": "Christian & Prow, The Power Trade System manual, PDF p.6-7, 11-13, 17-18 (long and short)",
+  "long": [
+   "F|\"Set the parameters to 2 (Fast Length), 10 (Slow Length.) and 5 (MACD Length).\" Slow Stochastic: \"Set the parameters to 5 (Len = Stochlength), 2 (KAv = SmoothingLength1), and 2 (DAv = SmoothingLength2), 30 (OS = Over Sold), and 70 (OB = Over Bought).\"",
+   "F|\"If the SlowK is above the 70% Over Bought line, we are looking to go short (sell), and when it is below the 30% Over Sold line we are looking to go long (buy). Under no circumstance do you ever want to go long (buy) when the SlowK is above the 70% line or go short (sell) when the SlowK is below the 30% line.\"",
+   "F|\"If the MACD crosses more than two bars later than the Slow Stochastic, do not take the trade.\"",
+   "E|\"When the GREEN line of the MACD crosses above the RED line, and the GREEN line of the Slow Stochastic is either below or near the 30% line and has either crossed or is crossing the RED line, place a market order to enter the market.\"",
+   "X|\"Place a trailing stop two (2) to three (3) ticks below the tail of the previous candlestick of your entry point.\" \"Once in a trade, stay in until taken out by your trailing stop.\" \"Continue to move your stop bar by bar until you're taken out of the market.\""
+  ],
+  "short": [
+   "F|\"Set the parameters to 2 (Fast Length), 10 (Slow Length.) and 5 (MACD Length).\" Slow Stochastic: \"Set the parameters to 5 (Len = Stochlength), 2 (KAv = SmoothingLength1), and 2 (DAv = SmoothingLength2), 30 (OS = Over Sold), and 70 (OB = Over Bought).\"",
+   "F|\"If the SlowK is above the 70% Over Bought line, we are looking to go short (sell), and when it is below the 30% Over Sold line we are looking to go long (buy). Under no circumstance do you ever want to go long (buy) when the SlowK is above the 70% line or go short (sell) when the SlowK is below the 30% line.\"",
+   "F|\"If the MACD crosses more than two bars later than the Slow Stochastic, do not take the trade.\"",
+   "E|\"When the GREEN line of the MACD crosses below the RED line, and the RED line of the Slow Stochastic is either above or near the 70% line and has either crossed or is crossing the GREEN line, place a market order to enter the market.\"",
+   "X|\"Place a trailing stop two (2) to three (3) ticks above the tail of the previous candlestick of your entry point.\" \"Once in a trade, stay in until taken out by your trailing stop.\" \"Continue to move your stop bar by bar until you're taken out of the market.\""
+  ]
+ }
+}

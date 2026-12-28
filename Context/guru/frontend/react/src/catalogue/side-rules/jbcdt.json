@@ -1,0 +1,61 @@
+{
+ "jbcdt_ctod": {
+  "source": "Jake Bernstein, The Compleat Day Trader (Vol I), ch.20 Critical Time of Day (CTOD), Basic CTOD Signals and Parameters, PDF p.199 and p.201 (printed p.186 and p.188) (long and short)",
+  "long": [
+   "F|\"Plot the 5-minute closing prices for the first 2 hours of trading regardless of market (see exceptions later on). By 5-minute closing prices, I mean the price at the end of every 5 minutes. The price used is the last price, not the intraday high or low price.\"",
+   "F|\"Once the first 2 hours of 5-minute closing price data have been gathered, the highest price will be used as a buying breakout point, whereas the lowest price will be used as a selling breakout point.\"",
+   "E|\"An upper breakout and buy signal will occur when prices have had a 5-minute \"close\" (i.e., plot) above the highest 5-minute closing plot established during the first 2 hours. You will then buy at the market using a 5-minute closing stop loss below the lowest closing 5-minute plot of the first 2 hours.\"",
+   "X|\"You will use a trailing stop loss which consists of a 5-minute close below the lowest 5-minute close of each previous hour for longs and above the highest 5-minute close of the previous hour for short positions.\"",
+   "X|\"You will exit positions either by the end of the day or by being stopped out either at a loss or at your trailing stop loss.\""
+  ],
+  "short": [
+   "F|\"Plot the 5-minute closing prices for the first 2 hours of trading regardless of market (see exceptions later on). By 5-minute closing prices, I mean the price at the end of every 5 minutes. The price used is the last price, not the intraday high or low price.\"",
+   "F|\"Once the first 2 hours of 5-minute closing price data have been gathered, the highest price will be used as a buying breakout point, whereas the lowest price will be used as a selling breakout point.\"",
+   "E|\"A lower breakout and sell signal will occur when prices have had a 5-minute \"close\" (i.e., plot) below the lowest 5-minute closing plot established during the first 2 hours. You will then sell at the market using a 5-minute closing stop loss above the highest closing 5-minute plot of the first 2 hours.\"",
+   "X|\"You will use a trailing stop loss which consists of a 5-minute close below the lowest 5-minute close of each previous hour for longs and above the highest 5-minute close of the previous hour for short positions.\"",
+   "X|\"You will exit positions either by the end of the day or by being stopped out either at a loss or at your trailing stop loss.\""
+  ]
+ },
+ "jbcdt_gap_go": {
+  "source": "Jake Bernstein, The Compleat Day Trader (Vol I), ch.6 Gaps, Gaps, Gaps, Gap Open Signals (GO), PDF p.67 (printed p.56), p.69-73 (p.58-62) (long and short)",
+  "long": [
+   "F|\"An opening gap occurs when today's opening price is either greater than yesterday's high price or less than yesterday's low price.\"",
+   "F|\"In the event of an opening price gap down, the first condition for a possible buy signal will be established.\"",
+   "E|\"If a lower opening price gap occurs, then you will place an order to buy once the market has come back up and penetrated the previous day's low by a given number of ticks.\"",
+   "E|\"Such an order must be given as a buy-stop-order or a buy-stop-limit order.\"",
+   "E|\"Due to the gap lower opening you would now enter a buy order by placing a buy stop or a buy-stop-limit, two ticks above the low of the previous day which would be 408.10 (408.00 + 0.10).\"",
+   "X|\"You will use a stop loss either at a predetermined dollar amount or several ticks below the day's low once your order has been filled.\"",
+   "X|\"Of the two stop methods, I prefer the money management dollar stop loss because, in many cases, the day's price range will have been too narrow to permit a reasonable stop loss to be placed.\"",
+   "X|\"I have found, for example, that a stop loss of as much as $2500 in S&P futures (500 points) is preferable to a stop loss of $500 or 100 points.\"",
+   "X|\"Naturally, both the gap lower buy trade and gap higher sell trade are closed out by the end of the trading session if the rules are being followed.\""
+  ],
+  "short": [
+   "F|\"An opening gap occurs when today's opening price is either greater than yesterday's high price or less than yesterday's low price.\"",
+   "F|\"In the event of an opening price gap up, the first condition for a possible sell signal will be established.\"",
+   "E|\"If a higher opening price gap occurs, then you will place an order to sell once the market has come back down and penetrated the previous day's high by a given number of ticks.\"",
+   "E|\"Such an order must be given as a sell stop order or a sell stop limit order.\"",
+   "E|\"A sell stop would be placed two ticks below the high of the previous day at 10212.\"",
+   "X|\"You will use a stop loss either at a predetermined dollar amount or several ticks above the day's low once your order has been filled.\"",
+   "X|\"Of the two stop methods, I prefer the money management dollar stop loss because, in many cases, the day's price range will have been too narrow to permit a reasonable stop loss to be placed.\"",
+   "X|\"I have found, for example, that a stop loss of as much as $2500 in S&P futures (500 points) is preferable to a stop loss of $500 or 100 points.\"",
+   "X|\"Naturally, both the gap lower buy trade and gap higher sell trade are closed out by the end of the trading session if the rules are being followed.\""
+  ]
+ },
+ "jbcdt_pop": {
+  "source": "Jake Bernstein, The Compleat Day Trader (Vol I), ch.5 Intraday Application of Stochastics, SP Parameters, PDF p.59-62 (printed p.48-51) (long and short)",
+  "long": [
+   "F|\"Here are the rules of application for SP. Using a 14-period slow stochastic indicator, a buy signal will be triggered when percent K is at 75 percent or higher at the end of the period you are using. For the purpose of day trading with the SP, I prefer either 5- or 10-minute data.\"",
+   "E|\"Consequently, once the SI has closed at 75 percent or higher on percent K using 5- or 10-minute data, you will be buying immediately upon that 5- or 10-minute posting. Your buy will always be at the market.\"",
+   "E|\"Simply enter a long position again and trade by the rules.\"",
+   "X|\"Once you have established your position, use either a risk management stop loss or exit your position at the market as soon as percent K and percent D have crossed one another at the end of your 5- or 10-minute segment.\"",
+   "X|\"You must be out of your SP trade by the end of the day in order for it to qualify as a true day trade.\""
+  ],
+  "short": [
+   "F|\"For the purpose of day trading with the SP, I prefer either 5- or 10-minute data.\"",
+   "F|\"As you can see from the illustrations, the SP sell condition on an intraday basis also uses 5- or 10-minute data;\"",
+   "E|\"however, it sells once percent K falls below 25 percent after first having been above it. Price execution is at the market in all cases\"",
+   "X|\"Exit of the SP sell will be at the market once percent K and percent D have crossed.\"",
+   "X|\"You must be out of your SP trade by the end of the day in order for it to qualify as a true day trade.\""
+  ]
+ }
+}

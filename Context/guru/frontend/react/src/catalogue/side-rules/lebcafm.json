@@ -1,0 +1,205 @@
+{
+ "lebcafm_vol_breakout": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.2 Volatility, PDF p.149-150 (book p.141-142), long and short",
+  "long": [
+   "F|To make it meaningful, we must take a number of past days and find the mean, giving us an average true range (ATR).",
+   "F|The two variables of the system are: (1) the number of days used to find the ATR; (2) the percent move from the prior day's close that constitutes a valid breakout.",
+   "E|Each day after the close, calculate the ATR, and then multiply it by the percent move necessary to trigger a trade. Add the result to the close, and you will get the point at which a buy will be triggered the next day.",
+   "E|Enter both orders the next day and you are in business.",
+   "X|The basic volatility breakout system is a reversal system always in the market."
+  ],
+  "short": [
+   "F|To make it meaningful, we must take a number of past days and find the mean, giving us an average true range (ATR).",
+   "F|The two variables of the system are: (1) the number of days used to find the ATR; (2) the percent move from the prior day's close that constitutes a valid breakout.",
+   "E|Each day after the close, calculate the ATR, and then multiply it by the percent move necessary to trigger a trade. Subtract the result from the close, and you will get the point at which a sell will be triggered.",
+   "E|Enter both orders the next day and you are in business.",
+   "X|The basic volatility breakout system is a reversal system always in the market."
+  ]
+ },
+ "lebcafm_babcock_dmi28": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.2 DMI/ADX, Testing DMI Performance, PDF p.47 (book p.39), long and short",
+  "long": [
+   "F|The results of Babcock's testing showed that, over a five-year period, the 28-day DMI was profitable in a wide range of markets.",
+   "E|The DMI method that Babcock tested goes long on the close, when net directional movement is positive.",
+   "X|Interim losses were substantial because no stops were employed.",
+   "X|In Babcock's testing, profit taking was strictly on crossovers, with no attempt to take earlier profits."
+  ],
+  "short": [
+   "F|The results of Babcock's testing showed that, over a five-year period, the 28-day DMI was profitable in a wide range of markets.",
+   "E|When net directional movement is negative, the system reverses to go short.",
+   "X|Interim losses were substantial because no stops were employed.",
+   "X|In Babcock's testing, profit taking was strictly on crossovers, with no attempt to take earlier profits."
+  ]
+ },
+ "lebcafm_cci_lambert": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.2 CCI, PDF p.69 and p.71 (book p.61 and p.63), long and short",
+  "long": [
+   "F|The CCI formula calculates a simple moving average of average daily prices [(high + low + close) / 3], and then calculates the mean deviation.",
+   "F|The mean deviation is then multiplied by a constant (0.015, supplied by Lambert) and divided into the difference between the simple moving average and today's average price.",
+   "F|He tested a number of different period lengths, ending up with 20 as a standard, but suggested that this number be tailored to fit each commodity.",
+   "E|He suggested that long positions be established only when the CCI exceeds +100.",
+   "X|A subsequent drop below +100 becomes a signal to close out the long positions."
+  ],
+  "short": [
+   "F|The CCI formula calculates a simple moving average of average daily prices [(high + low + close) / 3], and then calculates the mean deviation.",
+   "F|The mean deviation is then multiplied by a constant (0.015, supplied by Lambert) and divided into the difference between the simple moving average and today's average price.",
+   "F|He tested a number of different period lengths, ending up with 20 as a standard, but suggested that this number be tailored to fit each commodity.",
+   "E|The rules on the short side are the same: sell below -100",
+   "X|Buy back above -100."
+  ]
+ },
+ "lebcafm_et_ma918": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.3 Testing Entries, PDF p.181 (book p.173), long and short",
+  "long": [
+   "F|We've chosen to test one of the standard moving average studies: the 9-18 crossover.",
+   "F|Entries were intraday in the case of channel breakout and volatility entries, the next day's open in the case of the others. No stops were used.",
+   "E|As with most moving average studies, a long entry is generated when the 9 crosses above the 18.",
+   "X|Exits were on the close of days 5, 10, 15, and 20 after entry."
+  ],
+  "short": [
+   "F|We've chosen to test one of the standard moving average studies: the 9-18 crossover.",
+   "F|Entries were intraday in the case of channel breakout and volatility entries, the next day's open in the case of the others. No stops were used.",
+   "E|A short entry occurs when the 9 crosses below the 18.",
+   "X|Exits were on the close of days 5, 10, 15, and 20 after entry."
+  ]
+ },
+ "lebcafm_et_rsi14": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.3 Testing Entries, PDF p.181 and p.183 (book p.173 and p.175), long and short",
+  "long": [
+   "F|Wilder's relative strength index is another popular countertrend method. We've used the common 14-bar RSI.",
+   "F|Entries were intraday in the case of channel breakout and volatility entries, the next day's open in the case of the others. No stops were used.",
+   "E|Buying when it is oversold (below 25).",
+   "X|Exits were on the close of days 5, 10, 15, and 20 after entry."
+  ],
+  "short": [
+   "F|Wilder's relative strength index is another popular countertrend method. We've used the common 14-bar RSI.",
+   "F|Entries were intraday in the case of channel breakout and volatility entries, the next day's open in the case of the others. No stops were used.",
+   "E|Selling when it is overbought (above 75).",
+   "X|Exits were on the close of days 5, 10, 15, and 20 after entry."
+  ]
+ },
+ "lebcafm_et_vol": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.3 Testing Entries, PDF p.184 (book p.176); Ch.2 Volatility, PDF p.149-150 (book p.141-142), long and short",
+  "long": [
+   "F|A market is entered intraday on a breakout in either direction of p% of n day's average true range (ATR).",
+   "F|The second table shows the results of a 100 percent breakout of the last 10 days. The third table shows the results of a 100 percent breakout of the last five days.",
+   "E|Add the result to the close, and you will get the point at which a buy will be triggered the next day.",
+   "X|Exits were on the close of days 5, 10, 15, and 20 after entry."
+  ],
+  "short": [
+   "F|A market is entered intraday on a breakout in either direction of p% of n day's average true range (ATR).",
+   "F|The second table shows the results of a 100 percent breakout of the last 10 days. The third table shows the results of a 100 percent breakout of the last five days.",
+   "E|Subtract the result from the close, and you will get the point at which a sell will be triggered.",
+   "X|Exits were on the close of days 5, 10, 15, and 20 after entry."
+  ]
+ },
+ "lebcafm_xt_benchmark": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.3 Testing Exits, PDF p.187 (book p.179), long and short",
+  "long": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "E|A long entry will be signaled when the shorter-term moving average crosses over the longer-term moving average",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|The exits for the initial benchmark test will be the moving average reversals."
+  ],
+  "short": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "E|a short entry will be generated by the opposite crossover.",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|The exits for the initial benchmark test will be the moving average reversals."
+  ]
+ },
+ "lebcafm_xt_rsi_trail": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.3 Testing Exits, PDF p.187 and p.189 (book p.179 and p.181), long and short",
+  "long": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "F|We've used Wilder's RSI here to indicate when the market becomes overbought or oversold.",
+   "E|A long entry will be signaled when the shorter-term moving average crosses over the longer-term moving average",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|When a 9-day RSI gets above 75 or below 25 and the market closes against the direction of the trade, we exit on the opening the next day. The idea is to exit the market on strength, rather than wait for a serious correction."
+  ],
+  "short": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "F|We've used Wilder's RSI here to indicate when the market becomes overbought or oversold.",
+   "E|a short entry will be generated by the opposite crossover.",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|When a 9-day RSI gets above 75 or below 25 and the market closes against the direction of the trade, we exit on the opening the next day. The idea is to exit the market on strength, rather than wait for a serious correction."
+  ]
+ },
+ "lebcafm_xt_key_reversal": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.3 Testing Exits, PDF p.187 and p.189 (book p.179 and p.181), long and short",
+  "long": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "E|A long entry will be signaled when the shorter-term moving average crosses over the longer-term moving average",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|The general definition of a key reversal (to exit a long position) is a new market high followed by a close lower than the prior day's close. For our test we've defined our key reversal as a new high for the last 10 days, followed by a close lower than the previous day."
+  ],
+  "short": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "E|a short entry will be generated by the opposite crossover.",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|A key reversal to exit a short position is a new low for the last 10 days, followed by a close higher than the previous day."
+  ]
+ },
+ "lebcafm_xt_hl": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.3 Testing Exits, PDF p.187 and p.189 (book p.179 and p.181), long and short",
+  "long": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "E|A long entry will be signaled when the shorter-term moving average crosses over the longer-term moving average",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|One of the most common exits we've come across is a stop that trails at the high or low of the last n days. The stop is triggered when the market corrects to the stop point. We did two tests, one using a high or low of the last 3 days, the other a high or low of the last 10 days."
+  ],
+  "short": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "E|a short entry will be generated by the opposite crossover.",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|One of the most common exits we've come across is a stop that trails at the high or low of the last n days. The stop is triggered when the market corrects to the stop point. We did two tests, one using a high or low of the last 3 days, the other a high or low of the last 10 days."
+  ]
+ },
+ "lebcafm_xt_volatility": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.3 Testing Exits, PDF p.187 and p.192 (book p.179 and p.184), long and short",
+  "long": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "E|A long entry will be signaled when the shorter-term moving average crosses over the longer-term moving average",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|The market is exited on a volatility breakout against the direction of the trend. We used 100 percent of five day's average true range to define our volatility exit signal."
+  ],
+  "short": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "E|a short entry will be generated by the opposite crossover.",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|The market is exited on a volatility breakout against the direction of the trend. We used 100 percent of five day's average true range to define our volatility exit signal."
+  ]
+ },
+ "lebcafm_xt_stochastic": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.3 Testing Exits, PDF p.187 and p.192 (book p.179 and p.184), long and short",
+  "long": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "F|We used a 14-day slow stochastic.",
+   "E|A long entry will be signaled when the shorter-term moving average crosses over the longer-term moving average",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|We exit a long when %K crosses below %D."
+  ],
+  "short": [
+   "F|We've chosen to use a simple dual moving average crossover system (5 days/10 days, 5/20, 5/30, and 5/40) as the static entry timer.",
+   "F|We used a 14-day slow stochastic.",
+   "E|a short entry will be generated by the opposite crossover.",
+   "E|On the opening of the day after the moving averages cross, we will close out one trade and immediately initiate another in the opposite direction.",
+   "X|And exit a short when %K crosses above %D."
+  ]
+ },
+ "lebcafm_st_noprofit": {
+  "source": "LeBeau & Lucas, Technical Traders Guide to Computer Analysis of the Futures Market, Ch.3 Testing Stops, PDF p.187, p.194 and p.195 (book p.179, p.186 and p.187), long and short",
+  "long": [
+   "F|For our benchmark system, we've used the same dual moving average crossover method (5/10, 5/20, 5/30, 5/40). Entries and exits are on crossovers only.",
+   "E|A long entry will be signaled when the shorter-term moving average crosses over the longer-term moving average",
+   "E|This is a reversal system; on the opening following a moving average crossover, we will close out the existing trade and immediately initiate another in the opposite direction.",
+   "X|Test each trade a given number of days after its entry and see if the trade is profitable. We used 1, 5, and 10 days in our testing. If there is no profit after the specified number of days, the trade will be closed out on the opening the following day. If the trade is profitable, it will be allowed to continue to its normal conclusion."
+  ],
+  "short": [
+   "F|For our benchmark system, we've used the same dual moving average crossover method (5/10, 5/20, 5/30, 5/40). Entries and exits are on crossovers only.",
+   "E|a short entry will be generated by the opposite crossover.",
+   "E|This is a reversal system; on the opening following a moving average crossover, we will close out the existing trade and immediately initiate another in the opposite direction.",
+   "X|Test each trade a given number of days after its entry and see if the trade is profitable. We used 1, 5, and 10 days in our testing. If there is no profit after the specified number of days, the trade will be closed out on the opening the following day. If the trade is profitable, it will be allowed to continue to its normal conclusion."
+  ]
+ }
+}

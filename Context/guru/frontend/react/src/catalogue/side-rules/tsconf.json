@@ -1,0 +1,23 @@
+{
+ "tsconf_legan": {
+  "source": "Gary Fritz's post of Dale Legan's Confluence function and the Confluence system, conflu.txt (code listing 'System: Confluence'; no page numbers)",
+  "long": [
+   "F|{Function: Confluence Returns a value from -9 to +9. -9 to -1:  bearish -0.9 to +0.9:  \"yellow\" 1 to 9:  bullish",
+   "F|value42= ErrNum + MomNum+TCNum; Confluence = 0; IF value42 >0 and TC >0 THEN Confluence = Value42;  { Bullish } IF value42<0 and TC < 0 THEN Confluence = Value42;  { Bearish } If (value42 > 0 and tc <0) or (value42 <0 and tc>0) then Confluence = Value42 / 10;",
+   "F|inputs: Price(Close), Harmonic(4), Trigger(5), AggStops(False); Vars: Conf(0), Signal(0), Lstop(99999), Lexit(0), Sstop(0), Sexit(99999); Conf = Confluence(Price, Harmonic); Signal = 0; if (Conf >= 1)  then Signal = 1;   {bull} if (Conf <= -1) then Signal = -1;  {bear}",
+   "E|if (Signal = 1) and (Signal[1] <> 1) then begin Lstop = High + Trigger; Lexit = 0; end;",
+   "E|if (H > Lstop) then Lstop = 99999; if (Lstop <> 99999) then buy at Lstop stop;",
+   "X|if (Signal <> 1) and (Signal[1] = 1) then begin Lexit = Low - Trigger; Lstop = 99999; end;",
+   "X|if (L < Lexit) then Lexit = 0; if (Lexit <> 0) then exitlong at Lexit stop;"
+  ],
+  "short": [
+   "F|{Function: Confluence Returns a value from -9 to +9. -9 to -1:  bearish -0.9 to +0.9:  \"yellow\" 1 to 9:  bullish",
+   "F|value42= ErrNum + MomNum+TCNum; Confluence = 0; IF value42 >0 and TC >0 THEN Confluence = Value42;  { Bullish } IF value42<0 and TC < 0 THEN Confluence = Value42;  { Bearish } If (value42 > 0 and tc <0) or (value42 <0 and tc>0) then Confluence = Value42 / 10;",
+   "F|inputs: Price(Close), Harmonic(4), Trigger(5), AggStops(False); Vars: Conf(0), Signal(0), Lstop(99999), Lexit(0), Sstop(0), Sexit(99999); Conf = Confluence(Price, Harmonic); Signal = 0; if (Conf >= 1)  then Signal = 1;   {bull} if (Conf <= -1) then Signal = -1;  {bear}",
+   "E|if (Signal = -1) and (Signal[1] <> -1) then begin Sstop = Low - Trigger; Sexit = 99999; end;",
+   "E|if (L < Sstop) then Sstop = 0; if (Sstop <> 0) then sell at Sstop stop;",
+   "X|if (Signal <> -1) and (Signal[1] = -1) then begin Sexit = High + Trigger; Sstop = 0; end;",
+   "X|if (H > Sexit) then Sexit = 99999; if (Sexit <> 99999) then exitshort at Sexit stop;"
+  ]
+ }
+}

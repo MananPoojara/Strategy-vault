@@ -1,0 +1,13 @@
+{
+ "atm00_gold_digger": {
+  "source": "Active Trader, The Trading System Lab \"Gold Digger system\", April 2000, p.54 (long and short)",
+  "long": [
+   "E|\"Go long if the market closes down two days in a row in the same week (following a down week), except if this coincides with the market setting a new 60-day low (which suggests a possible downside breakout).\"",
+   "X|\"Exits: Stop out immediately if the market moves against you 1.1 percent; lock in a profit after a move of 0.6 percent or more in your favor; exit immediately if market moves 2.8 percent in your favor. Exit any open positions after eight days.\""
+  ],
+  "short": [
+   "E|\"Reverse the rules for the short side.\" The book does not print the short entry in full.",
+   "X|\"Exits: Stop out immediately if the market moves against you 1.1 percent; lock in a profit after a move of 0.6 percent or more in your favor; exit immediately if market moves 2.8 percent in your favor. Exit any open positions after eight days.\""
+  ]
+ }
+}

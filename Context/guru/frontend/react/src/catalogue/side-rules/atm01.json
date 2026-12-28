@@ -1,0 +1,69 @@
+{
+ "atm01_old_faithful": {
+  "source": "Active Trader, The Trading System Lab \"Old faithful\", June 2001, p.66 (long and short)",
+  "long": [
+   "F|\"The MAS indicator is the difference between today's 80-day moving average value and its value 11 days ago.\"",
+   "F|\"When today's moving average value is higher than it was 11 days ago, the trend is considered to be up, and the system will look for long entry signals only.\"",
+   "E|\"1. Go long if the MAS indicator signals an uptrend and the price crosses below the one standard deviation boundary of the Meander indicator (an oversold signal).\"",
+   "X|\"3. Exit all trades on the close after two days, counting the day for the entry as the first day in the trade, no matter how late in the day the entry took place.\""
+  ],
+  "short": [
+   "F|\"The MAS indicator is the difference between today's 80-day moving average value and its value 11 days ago.\"",
+   "F|\"Reverse the reasoning for short trades.\"",
+   "E|\"2. Go short if the MAS indicator signals a downtrend and the price crosses above the one standard deviation boundary of the Meander indicator (an overbought signal).\"",
+   "X|\"3. Exit all trades on the close after two days, counting the day for the entry as the first day in the trade, no matter how late in the day the entry took place.\""
+  ]
+ },
+ "atm01_vwa": {
+  "source": "Active Trader, The Trading System Lab \"Volume weighted average\", July 2001, p.72 (long and short)",
+  "long": [
+   "F|\"RV=(AV--LAV)/(HAV--LAV)\" \"VWA=(1-RV)*C+RV*PVWA\"",
+   "E|\"Prepare to go long if today's closing price is below VWA and if VWA is lower today than yesterday.\" \"Enter long tomorrow if the market trades above the highest high of the previous two days.\"",
+   "X|\"Exit all trades: 1) on the close, if the market does not follow through on its move that triggered the trade by also closing above (below for short trades) the VWA; 2) if the market moves against you more than 4 percent.\""
+  ],
+  "short": [
+   "F|\"RV=(AV--LAV)/(HAV--LAV)\" \"VWA=(1-RV)*C+RV*PVWA\"",
+   "E|\"Prepare to go short if today's closing price is above VWA and if VWA is greater today than yesterday.\" \"Enter short tomorrow if the market trades below the lowest low of the previous two days.\"",
+   "X|\"Exit all trades: 1) on the close, if the market does not follow through on its move that triggered the trade by also closing above (below for short trades) the VWA; 2) if the market moves against you more than 4 percent.\""
+  ]
+ },
+ "atm01_bad_compromise": {
+  "source": "Active Trader, The Trading System Lab \"A bad compromise\", August 2001, p.62 (long and short)",
+  "long": [
+   "F|\"1. Prepare to go long if today's high and low are inside the average high and low prices of the last five days and average price of the last five days is above the average price of the preceding five days.\"",
+   "E|\"2. Enter long tomorrow if the market opens above today's closing price.\"",
+   "X|\"3. Exit long trades if the market trades below the average low of the last five days.\" \"4. Exit all trades if the market moves against the position more than 4 percent.\""
+  ],
+  "short": [
+   "F|\"1a. Prepare to go short if today's high and low are inside the average high and low prices of the last five days and average price of the last five days is below the average price of the preceding five days.\"",
+   "E|\"2a. Enter short tomorrow if the market opens below today's closing price.\"",
+   "X|\"3a. Exit short trades if the market trades above the average high of the last five days.\" \"4. Exit all trades if the market moves against the position more than 4 percent.\""
+  ]
+ },
+ "atm01_td_carrie": {
+  "source": "Active Trader, The Trading System Lab \"DeMark variation\" (TD Carrie), September 2001, p.100 (long and short)",
+  "long": [
+   "F|\"It trades a move above or below the true high (the highest of one bar's high and the previous bar's close) or the true low (the lowest of one bar's low and the previous bar's close) of the bar four days prior to the current (active) bar.\"",
+   "E|\"1. Prepare to go long today if a. the true high from four days ago is higher than the high from either two, three or five days ago, and b. yesterday's close is lower than the close two days ago, and c. today's open is lower than the high four days ago.\" \"3. Go long today with a stop order at the true high of four days ago, plus 0.1 percent.\"",
+   "X|\"6. Exit all trades with a loss if the market moves against the position by 4 percent or more.\" \"7. Exit all trades with a profit if the market moves in favor of the position by 12 percent or more.\" \"8. Exit all trades after five days, counting the day for the entry as day one, and no matter how late in the day the trade was made\""
+  ],
+  "short": [
+   "F|\"It trades a move above or below the true high (the highest of one bar's high and the previous bar's close) or the true low (the lowest of one bar's low and the previous bar's close) of the bar four days prior to the current (active) bar.\"",
+   "E|\"2. Prepare to go short today if a. the true low from four days ago is lower than the low from either two, three or five days ago, and b. yesterday's close is higher than the close two days ago, and c. today's open is higher than the low four days ago\" \"4. Go short today with a stop order at the true low of four days ago, minus 0.1 percent.\"",
+   "X|\"6. Exit all trades with a loss if the market moves against the position by 4 percent or more.\" \"7. Exit all trades with a profit if the market moves in favor of the position by 12 percent or more.\" \"8. Exit all trades after five days, counting the day for the entry as day one, and no matter how late in the day the trade was made\""
+  ]
+ },
+ "atm01_beta": {
+  "source": "Active Trader, The Trading System Lab \"Beta value\", October 2001, p.82 (long and short)",
+  "long": [
+   "F|\"1. Prepare to go long today if the broader market is in an uptrend, as indicated by the appropriate index trading above its 63-day (three-month) moving average, and the stock has a beta greater than 1.\"",
+   "E|\"3. Go long today with a limit order at the lowest low of the previous five days.\"",
+   "X|\"5. Exit all trades with a loss if the market moves against the position four percent or more.\" \"6. Exit all trades with a profit if the market moves in favor of the position 12 percent or more.\""
+  ],
+  "short": [
+   "F|\"2. Prepare to go short today if the overall market is in a downtrend, as indicated by the appropriate index trading below its 63-day (three-month) moving average, and the stock has a beta below 1.\"",
+   "E|\"4. Go short today with a limit order at the highest high of the previous five days.\"",
+   "X|\"5. Exit all trades with a loss if the market moves against the position four percent or more.\" \"6. Exit all trades with a profit if the market moves in favor of the position 12 percent or more.\""
+  ]
+ }
+}

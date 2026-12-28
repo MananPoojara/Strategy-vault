@@ -1,0 +1,19 @@
+{
+ "lrmb_ad_buster": {
+  "source": "Linda Bradford Raschke, Special Report: The Advance/Decline Market Buster, rules 1-5, PDF p.1",
+  "long": [
+   "F|\"Take a three-day average of the advances minus declines on the NYSE.\"",
+   "F|\"Plot the three-period RSI (Welles Wilder's Relative Strength Index)\"",
+   "F|\"the RSI is above 70, it is overbought and when the RSI is 30, it is over-sold.\"",
+   "E|\"Buy the market when the RSI upticks from the below 30 level and the uptick is less than 40 and the market is trading above its 100-day exponential moving average.\"",
+   "X|\"Exit in three days or on a 2 percent stop.\""
+  ],
+  "short": [
+   "F|\"Take a three-day average of the advances minus declines on the NYSE.\"",
+   "F|\"Plot the three-period RSI (Welles Wilder's Relative Strength Index)\"",
+   "F|\"the RSI is above 70, it is overbought and when the RSI is 30, it is over-sold.\"",
+   "E|\"Sell the market when the RSI downticks from the above 70 level and the following rules are met: a.The RSI change (thrust) is less than 40 and b.The market today is under its 100-day exponential moving average.\"",
+   "X|\"Exit in three days or on a 2 percent stop.\""
+  ]
+ }
+}

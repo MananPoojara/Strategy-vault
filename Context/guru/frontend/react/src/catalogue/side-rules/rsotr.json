@@ -1,0 +1,17 @@
+{
+ "rsotr_simple_breakout": {
+  "source": "Sands, The Original Turtle Trading Rules, 'The Simple Turtle Breakout System', PDF p.2 (text layer, long and short)",
+  "long": [
+   "E|If a market goes higher than the highest high of the past 20 bars, you want to buy it.",
+   "X|If the market goes below the lowest low of the past 10 bars, exit your longs.",
+   "X|Place a stop at 2% of your account size to protect from the market going against you.",
+   "X|Do not set a profit target. The only way you get out of the market is if your stop or exit rule is met."
+  ],
+  "short": [
+   "E|If a market goes lower than the lowest low of the past 20 bars, you want to sell it.",
+   "X|If the market goes above the highest high of the past 10 bars, exit your shorts.",
+   "X|Place a stop at 2% of your account size to protect from the market going against you.",
+   "X|Do not set a profit target. The only way you get out of the market is if your stop or exit rule is met."
+  ]
+ }
+}

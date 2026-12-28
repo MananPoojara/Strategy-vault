@@ -1,0 +1,33 @@
+{
+ "sgbic_breakout": {
+  "source": "Gandhi, Breakout Intraday Calculator (Intraday using Breakout method), PDF p.2-3 and p.6; long and short on the same pages",
+  "long": [
+   "F|\"Step 4: Find the range of previous day. (Previous day high – Previous day low)\" (PDF p.2)",
+   "F|\"Step 5: Multiply the range for previous day with the two fractions from step 3. (0.45 and 0.75). Mark this result as MF1 and MF2.\" (PDF p.2)",
+   "F|\"Step 6: Now find current day's range (Today's high – Today's low)\" (PDF p.2)",
+   "F|\"Step 10: If current day's range is above MF2, then DO NOT TRADE.\" (PDF p.3)",
+   "F|\"This system should be used till 2 pm (or 1 and half hour before market closes.\" (PDF p.3)",
+   "F|\"The only constraint is to use it after 20 min of market opening and before 90 min of market closing.\" (PDF p.6)",
+   "F|\"Step 8: If current day's range is below MF1, then breakout levels are\" (PDF p.3)",
+   "E|\"Upside Breakout = Today's low + MF1.\" (PDF p.3)",
+   "E|\"Step 9: If current day's range is between MF1 and MF2, then breakout levels are Upside Breakout = Today's low + MF2.\" (PDF p.3)",
+   "E|\"What this line means to us is, if price moves above upside breakout, we will buy the underlying (long)\" (PDF p.2); \"Step 11: Once we know the breakout levels, we can buy above Upside Breakout\" (PDF p.3)",
+   "X|\"Step 12: Target should be 0.7%.\" (PDF p.3)",
+   "X|\"Step 13: Stop loss should be 0.8% or if the underlying is trading below our buy price ... for more than 10 min, then square off the position.\" (PDF p.3)"
+  ],
+  "short": [
+   "F|\"Step 4: Find the range of previous day. (Previous day high – Previous day low)\" (PDF p.2)",
+   "F|\"Step 5: Multiply the range for previous day with the two fractions from step 3. (0.45 and 0.75). Mark this result as MF1 and MF2.\" (PDF p.2)",
+   "F|\"Step 6: Now find current day's range (Today's high – Today's low)\" (PDF p.2)",
+   "F|\"Step 10: If current day's range is above MF2, then DO NOT TRADE.\" (PDF p.3)",
+   "F|\"This system should be used till 2 pm (or 1 and half hour before market closes.\" (PDF p.3)",
+   "F|\"The only constraint is to use it after 20 min of market opening and before 90 min of market closing.\" (PDF p.6)",
+   "F|\"Step 8: If current day's range is below MF1, then breakout levels are\" (PDF p.3)",
+   "E|\"Downside Breakout = Today's high – MF1.\" (PDF p.3)",
+   "E|\"Step 9: If current day's range is between MF1 and MF2, then breakout levels are ... Downside Breakout = Today's high – MF2.\" (PDF p.3)",
+   "E|\"if the price moves below downside breakout, we will sell the underlying (short)\" (PDF p.2); \"sell below Downside breakout\" (PDF p.3)",
+   "X|\"Step 12: Target should be 0.7%.\" (PDF p.3)",
+   "X|\"Step 13: Stop loss should be 0.8% or if the underlying is trading ... above our sell price for more than 10 min, then square off the position.\" (PDF p.3)"
+  ]
+ }
+}

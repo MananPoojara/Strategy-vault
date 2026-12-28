@@ -1,0 +1,32 @@
+{
+ "dfwma_wma5_20": {
+  "source": "DebtFreedomFx, Secret of DebtFreedom Forex, ch.6 Weighted Moving Average (6.2 How to use), PDF p.26 (F), p.29 (short) and p.30 (long)",
+  "long": [
+   "F|\"At n-day WMA on recent n weight and the value of the 2nd weight is n-1 and so on until it reaches zero value.\"",
+   "E|\"Make sure you open BUY position after WMA5 (red) crosses with WMA20 (yellow) as shown in the graph above.\"",
+   "X|\"However if you entered BUY position when WMA5 (red) crosses with WMA20 (yellow) you can close your position after the next crossing takes place.\"",
+   "X|\"It means that when WMA20 (yellow) crosses with WMA5 (red) you need to CLOSE your BUY position.\""
+  ],
+  "short": [
+   "F|\"At n-day WMA on recent n weight and the value of the 2nd weight is n-1 and so on until it reaches zero value.\"",
+   "E|\"Make sure you open SELL position after WMA20 (yellow) crosses with WMA5 (red) as shown on the graph above.\"",
+   "X|\"However if you have entered SELL position when WMA20 (yellow) cross with WMA5 (red) you can close your position after the next crossing happens.\"",
+   "X|\"It means that when WMA 5 (red) crosses with WMA20 (yellow) you must choose CLOSED position SELL.\""
+  ]
+ },
+ "dfxsec_rsi": {
+  "source": "DebtFreedomFx, Secret of DebtFreedom Forex, ch.4 RSI, PDF p.19 (long and short, same page)",
+  "long": [
+   "E|\"Make sure RSI14 touch or go beyond line 30 or below (the best is point 30 – 25) and RSI3 must get passed line 20 and below (the best is point 10-5).\"",
+   "E|\"RSI14 and RSI3 must be parallel with each other at the minimum level as mentioned above.\"",
+   "X|\"In order to maximize profit after you opened LONG position you need to wait until one of he RSI whether RSI3 or RSI14 to touch its destination first.\"",
+   "X|\"I strongly recommend that you take profit when RSI3 nearing overbought because RSI3 time factor is much faster than RSI14.\""
+  ],
+  "short": [
+   "E|\"Make sure RSI14 touches or goes above line 70 (the best point is 70 – 75) and RSI3 goes above line 80 (the best point is 90 – 95)\"",
+   "E|\"RSI14 and RSI3 position must be parallel with each other at maximum stage as mentioned above.\"",
+   "X|\"In order to maximize profit after you open SELL position you can wait until one of the RSI whether RSI3 or RSI14 to touch its destination first.\"",
+   "X|\"I would strongly recommend that you take profit when RSI3 nearing oversold because RSI3 time factor is faster compared to RSI14.\""
+  ]
+ }
+}

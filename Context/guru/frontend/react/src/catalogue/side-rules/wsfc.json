@@ -1,0 +1,25 @@
+{
+ "wsfc_sao": {
+  "source": "The 'Secret Forex Code', System 2 SAO, PDF p.28 (daily chart), p.34-35 (stops, take profit, summary) and p.37 (long example); short example on p.34",
+  "long": [
+   "F|The system will use Daily chart. Similar to the first system 1, we will be checking the chart every evening (at the end of the day, let say 8-10pm).",
+   "F|Open Daily Chart (timeframe D1). Set up the Awesome Oscillator (AO) with default value. Set up the Stochastic with setting 5,3,3 (on top of the AO-in the same window). Set up the 200 SMA",
+   "E|Enter long (buy) order when: The current price is above the 200 SMA AND The AO has changed to green AND The Stochastic 's main line goes up above the 50 line",
+   "E|The same for this. The red vertical line is the entry. The AO now turned green. The Stochastic was above 50. And the price was above 200SMA.",
+   "E|Enter with 2 trades ( 2lots or 2 mini-lots, up to you).",
+   "X|Set the S/L to 100 pips (to both 2 trades).",
+   "X|Set a take profit at +100 pips for trade 1. Allow trade 2 to run until the Awesome Oscillator is showing a reverse signal. (change from green to red or vice versa)",
+   "X|For both Trades, when you reach +50 pips, set the stop loss for both trades to 0. (Break even)"
+  ],
+  "short": [
+   "F|The system will use Daily chart. Similar to the first system 1, we will be checking the chart every evening (at the end of the day, let say 8-10pm).",
+   "F|Open Daily Chart (timeframe D1). Set up the Awesome Oscillator (AO) with default value. Set up the Stochastic with setting 5,3,3 (on top of the AO-in the same window). Set up the 200 SMA",
+   "E|Enter short order when: The current price is below the 200 SMA AND The AO has changed to red AND The Stochastic 's main line goes down over the 50 line",
+   "E|The red vertical line in the above figure marked the entry for a short order. As you can see, the current price was below the 200SMA line (orange line). Meanwhile, the AO turned red and the Stochastic went down below 50.",
+   "E|Enter with 2 trades ( 2lots or 2 mini-lots, up to you).",
+   "X|Set the S/L to 100 pips (to both 2 trades).",
+   "X|Set a take profit at +100 pips for trade 1. Allow trade 2 to run until the Awesome Oscillator is showing a reverse signal. (change from green to red or vice versa)",
+   "X|For both Trades, when you reach +50 pips, set the stop loss for both trades to 0. (Break even)"
+  ]
+ }
+}

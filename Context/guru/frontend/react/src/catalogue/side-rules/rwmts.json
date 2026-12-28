@@ -1,0 +1,272 @@
+{
+ "rwmts_sma200_sar": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.28-29 (printed p.4-5)",
+  "long": [
+   "E|The theory behind using a moving average is that if the market is in a significant uptrend, prices should not be weak enough to fall below the 200-day moving average.",
+   "X|market becomes weak enough to close below the moving average line, we not only exit all existing long positions but also initiate new short positions.",
+   "X|it is known as a stop-and-reverse trading system"
+  ],
+  "short": [
+   "E|market becomes weak enough to close below the moving average line, we not only exit all existing long positions but also initiate new short positions.",
+   "X|it is known as a stop-and-reverse trading system."
+  ]
+ },
+ "rwmts_dmi_sar": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.52 (printed p.28)",
+  "long": [
+   "E|If the +DI is greater than the –DI, then the market is said to be trending higher",
+   "X|it is another stop and reverse trend-following system"
+  ],
+  "short": [
+   "E|if –DI is greater than the +DI, then the indicator suggests a bearish trend",
+   "X|it is another stop and reverse trend-following system"
+  ]
+ },
+ "rwmts_stoch_ext": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.57 (printed p.33)",
+  "long": [
+   "E|buy signals whenever SD closes below 15",
+   "X|For profitable exits, we will use SD closes above 30 and below 70",
+   "X|designated as 2.5 percent of the asset's value at time of entry"
+  ],
+  "short": [
+   "E|sell signals when SD closes above 85",
+   "X|For profitable exits, we will use SD closes above 30 and below 70",
+   "X|designated as 2.5 percent of the asset's value at time of entry"
+  ]
+ },
+ "rwmts_cci_trend": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.61-62 (printed p.37-38)",
+  "long": [
+   "E|a buy signal generated on an initial reading greater than +100",
+   "X|exits at 0 or better"
+  ],
+  "short": [
+   "E|a sell signal generated on an initial reading of –100",
+   "X|exits at 0 or better"
+  ]
+ },
+ "rwmts_cb20": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.83 (printed p.59)",
+  "long": [
+   "E|For Long Entry and Short Exit, set “Price” field to: HiLevel(@,20)[–1]",
+   "E|entry and exits at the prior 20-day high or low instead of the traditional greater than or less than 20-day high or low",
+   "X|For Short Entry and Long Exit, set “Price” field to: LoLevel(@,20)[–1]"
+  ],
+  "short": [
+   "E|For Short Entry and Long Exit, set “Price” field to: LoLevel(@,20)[–1]",
+   "E|entry and exits at the prior 20-day high or low instead of the traditional greater than or less than 20-day high or low",
+   "X|For Long Entry and Short Exit, set “Price” field to: HiLevel(@,20)[–1]"
+  ]
+ },
+ "rwmts_cb20_stop3": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.83 and p.89 (printed p.59 and p.65)",
+  "long": [
+   "E|For Long Entry and Short Exit, set “Price” field to: HiLevel(@,20)[–1]",
+   "E|entry and exits at the prior 20-day high or low instead of the traditional greater than or less than 20-day high or low",
+   "X|For Short Entry and Long Exit, set “Price” field to: LoLevel(@,20)[–1]",
+   "X|Figure 3.4 shows the same system with a stop-loss filter of 3 percent of asset value at entry"
+  ],
+  "short": [
+   "E|For Short Entry and Long Exit, set “Price” field to: LoLevel(@,20)[–1]",
+   "E|entry and exits at the prior 20-day high or low instead of the traditional greater than or less than 20-day high or low",
+   "X|For Long Entry and Short Exit, set “Price” field to: HiLevel(@,20)[–1]",
+   "X|Figure 3.4 shows the same system with a stop-loss filter of 3 percent of asset value at entry"
+  ]
+ },
+ "rwmts_bb_break": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.84 (printed p.60)",
+  "long": [
+   "E|Long Entry: Close(@)[–1] > BHI(@,Sim,20,2.00)[–1]",
+   "X|Long Exit and Short Exit set “Price” field to: BMA(@,Sim,20)[–1]",
+   "X|The system exits open positions when markets revert to the mean (e.g., the 20-day simple moving average)"
+  ],
+  "short": [
+   "E|Short Entry: Close(@)[–1] < BLO(@,Sim,20,2.00)[–1]",
+   "X|Long Exit and Short Exit set “Price” field to: BMA(@,Sim,20)[–1]",
+   "X|The system exits open positions when markets revert to the mean (e.g., the 20-day simple moving average)"
+  ]
+ },
+ "rwmts_macd_pt": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.79 and p.90 (printed p.55 and p.66)",
+  "long": [
+   "E|Long Entry and Short Exit: MACD(@,13.000,26.000)[–1] XABOVE MACDA(@,13.000,26.000,9.000)[–1] AND MACDA(@,13.000,26.000,9.000)[–1] > 0",
+   "X|Short Entry and Long Exit: MACD(@,13.000,26.000)[-1] XBELOW MACDA(@,13.000,26.000,9.000) [-1] AND MACDA(@,13.000,26.000,9.000)[-1] < 0",
+   "X|profit exit set to $2,500, as shown in Table 3.12"
+  ],
+  "short": [
+   "E|Short Entry and Long Exit: MACD(@,13.000,26.000)[-1] XBELOW MACDA(@,13.000,26.000,9.000) [-1] AND MACDA(@,13.000,26.000,9.000)[-1] < 0",
+   "X|Long Entry and Short Exit: MACD(@,13.000,26.000)[–1] XABOVE MACDA(@,13.000,26.000,9.000)[–1] AND MACDA(@,13.000,26.000,9.000)[–1] > 0",
+   "X|profit exit set to $2,500, as shown in Table 3.12"
+  ]
+ },
+ "rwmts_rsi200_usd": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.99-100 (printed p.75-76)",
+  "long": [
+   "E|Long Entry: RSI(@,9)[–1] < 35 AND Close(@)[–1] > MA(@,Sim,200)[–1]",
+   "X|Long Exit—Condition #1: RSI(@,14)[-1] XABOVE 60",
+   "X|Here is the long and short exit programming code for a fixed $2,500 stop loss: Set “Price” field to: OpenPositionAverageEntryPrice(@,ThisTradeOnly) – Dollar2Price(@,2500) / OpenPositionSize(@,ThisTradeOnly)"
+  ],
+  "short": [
+   "E|Short Entry: RSI(@,9)[–1] > 65 AND Close(@)[–1] < MA(@,Sim,200)[–1]",
+   "X|Short Exit—Condition #1: RSI(@,14)[–1] XBELOW 40",
+   "X|Here is the long and short exit programming code for a fixed $2,500 stop loss"
+  ]
+ },
+ "rwmts_stoch_cci_time": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.107-108 (printed p.83-84)",
+  "long": [
+   "E|Long Entry: SSD(@,14,Smo,3,Smo,3)[–1] XBELOW 15 AND CCI(@,10) [–1] < –100",
+   "X|Long Exit—Condition #1: SSD(@,14,Smo,3,Smo,3)[–1] XABOVE 30",
+   "X|Long Exit—Condition #2 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)–(.015*EntryPrice(@,0,All, ThisTradeOnly))",
+   "X|Add This Third Condition to Both Long and Short Exits: BarsSinceEntry(@,0,All,ThisTradeOnly) > 14"
+  ],
+  "short": [
+   "E|Short Entry: SSD(@,14,Smo,3,Smo,3)[-1] XABOVE 85 AND CCI(@,10)[–1] > 100",
+   "X|Short Exit—Condition #1: SSD(@,14,Smo,3,Smo,3)[–1] XBELOW 70",
+   "X|Short Exit—Condition #2 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)+(.015* EntryPrice(@,0,All, ThisTradeOnly))",
+   "X|Add This Third Condition to Both Long and Short Exits: BarsSinceEntry(@,0,All,ThisTradeOnly) > 14"
+  ]
+ },
+ "rwmts_2h_cb15_8": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.83 and p.116 (printed p.59 and p.92)",
+  "long": [
+   "E|we will modify the channel breakout system used in Chapter 3 by changing the entry criteria from 20- to 15-day highs or lows and reducing the exit condition to the violation of 8-day highs or lows",
+   "E|For Long Entry and Short Exit, set “Price” field to: HiLevel(@,20)[–1] [n is 15 here]",
+   "X|For Short Entry and Long Exit, set “Price” field to: LoLevel(@,20)[–1] [n is 8 here]",
+   "X|we have added a time-driven exit criteria that will be triggered on trades held beyond 7.5 days"
+  ],
+  "short": [
+   "E|For Short Entry and Long Exit, set “Price” field to: LoLevel(@,20)[–1] [n is 15 here]",
+   "X|For Long Entry and Short Exit, set “Price” field to: HiLevel(@,20)[–1] [n is 8 here]",
+   "X|we have added a time-driven exit criteria that will be triggered on trades held beyond 7.5 days"
+  ]
+ },
+ "rwmts_2h_rsi400": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.99 and p.118 (printed p.75 and p.94)",
+  "long": [
+   "F|Both systems will use 120-minute bar charts on the Nasdaq 100 index.",
+   "E|Long Entry: RSI(@,9)[–1] < 35 AND Close(@)[–1] > MA(@,Sim,200)[–1]",
+   "E|Relative strength index (RSI) extremes with 400-hour moving average filter is the same trend-following mean reversion system that generated the best performance of those used throughout Chapter 4 and uses the same CQG code.",
+   "X|Long Exit—Condition #1: RSI(@,14)[-1] XABOVE 60",
+   "X|Long Exit—Condition #2: EntryPrice(@,0,All,ThisTradeOnly)–(.025* EntryPrice(@,0,All,ThisTradeOnly))"
+  ],
+  "short": [
+   "F|Both systems will use 120-minute bar charts on the Nasdaq 100 index.",
+   "E|Short Entry: RSI(@,9)[–1] > 65 AND Close(@)[–1] < MA(@,Sim,200)[–1]",
+   "E|Relative strength index (RSI) extremes with 400-hour moving average filter is the same trend-following mean reversion system that generated the best performance of those used throughout Chapter 4 and uses the same CQG code.",
+   "X|Short Exit—Condition #1: RSI(@,14)[–1] XBELOW 40",
+   "X|Short Exit—Condition #2 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)+(.025* EntryPrice(@,0,All, ThisTradeOnly))"
+  ]
+ },
+ "rwmts_60m_rsi200h": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.99 and p.119 (printed p.75 and p.95)",
+  "long": [
+   "F|Here we will showcase three trading systems using 60-minute bar charts on the Nasdaq 100 index.",
+   "E|Long Entry: RSI(@,9)[–1] < 35 AND Close(@)[–1] > MA(@,Sim,200)[–1]",
+   "E|Table 5.7 presents the results of this same trend-following mean reversion system for the 60-minute time frame.",
+   "X|Long Exit—Condition #1: RSI(@,14)[-1] XABOVE 60",
+   "X|Long Exit—Condition #2: EntryPrice(@,0,All,ThisTradeOnly)–(.025* EntryPrice(@,0,All,ThisTradeOnly))"
+  ],
+  "short": [
+   "F|Here we will showcase three trading systems using 60-minute bar charts on the Nasdaq 100 index.",
+   "E|Short Entry: RSI(@,9)[–1] > 65 AND Close(@)[–1] < MA(@,Sim,200)[–1]",
+   "E|Table 5.7 presents the results of this same trend-following mean reversion system for the 60-minute time frame.",
+   "X|Short Exit—Condition #1: RSI(@,14)[–1] XBELOW 40",
+   "X|Short Exit—Condition #2 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)+(.025* EntryPrice(@,0,All, ThisTradeOnly))"
+  ]
+ },
+ "rwmts_30m_rsi100h": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.99, p.122-123 (printed p.75, p.98-99)",
+  "long": [
+   "F|The data displayed for the 30-minute bar time frame include history from February 14, 2000, to January 30, 2004.",
+   "E|Long Entry: RSI(@,9)[–1] < 35 AND Close(@)[–1] > MA(@,Sim,200)[–1]",
+   "X|Long Exit—Condition #1: RSI(@,14)[-1] XABOVE 60",
+   "X|Table 5.11 shows the results of employing the same RSI extremes systems with a smaller, 1.5 percent fail-safe stop."
+  ],
+  "short": [
+   "F|The data displayed for the 30-minute bar time frame include history from February 14, 2000, to January 30, 2004.",
+   "E|Short Entry: RSI(@,9)[–1] > 65 AND Close(@)[–1] < MA(@,Sim,200)[–1]",
+   "X|Short Exit—Condition #1: RSI(@,14)[–1] XBELOW 40",
+   "X|Table 5.11 shows the results of employing the same RSI extremes systems with a smaller, 1.5 percent fail-safe stop."
+  ]
+ },
+ "rwmts_15m_5m_rsi": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.99 and p.125 (printed p.75 and p.101)",
+  "long": [
+   "F|15-MINUTE BAR SYSTEMS: RSI EXTREMES WITH 50-HOUR MOVING AVERAGE FILTER",
+   "F|5-MINUTE BAR SYSTEMS: RSI EXTREMES WITH 16.67-HOUR MOVING AVERAGE FILTER",
+   "E|Long Entry: RSI(@,9)[–1] < 35 AND Close(@)[–1] > MA(@,Sim,200)[–1]",
+   "X|Long Exit—Condition #1: RSI(@,14)[-1] XABOVE 60",
+   "X|we reduced our fail-safe stop-loss level to 1 percent of entry price for ND. In addition, because SP is less volatile than ND, we reduced its fail-safe stop loss to 0.5 percent of entry price."
+  ],
+  "short": [
+   "F|15-MINUTE BAR SYSTEMS: RSI EXTREMES WITH 50-HOUR MOVING AVERAGE FILTER",
+   "F|5-MINUTE BAR SYSTEMS: RSI EXTREMES WITH 16.67-HOUR MOVING AVERAGE FILTER",
+   "E|Short Entry: RSI(@,9)[–1] > 65 AND Close(@)[–1] < MA(@,Sim,200)[–1]",
+   "X|Short Exit—Condition #1: RSI(@,14)[–1] XBELOW 40",
+   "X|we reduced our fail-safe stop-loss level to 1 percent of entry price for ND. In addition, because SP is less volatile than ND, we reduced its fail-safe stop loss to 0.5 percent of entry price."
+  ]
+ },
+ "rwmts_2h_stoch_cci": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.107-108 and p.118-119 (printed p.83-84 and p.94-95)",
+  "long": [
+   "E|Here again we revisit a mean reversion system that was originally introduced in Chapter 4.",
+   "E|Long Entry: SSD(@,14,Smo,3,Smo,3)[–1] XBELOW 15 AND CCI(@,10) [–1] < –100",
+   "X|Long Exit—Condition #1: SSD(@,14,Smo,3,Smo,3)[–1] XABOVE 30",
+   "X|Long Exit—Condition #2 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)–(.015*EntryPrice(@,0,All, ThisTradeOnly))",
+   "X|Slow stochastics extremes with CCI filter and 30-hour time exit"
+  ],
+  "short": [
+   "E|Short Entry: SSD(@,14,Smo,3,Smo,3)[-1] XABOVE 85 AND CCI(@,10)[–1] > 100",
+   "X|Short Exit—Condition #1: SSD(@,14,Smo,3,Smo,3)[–1] XBELOW 70",
+   "X|Short Exit—Condition #2 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)+(.015* EntryPrice(@,0,All, ThisTradeOnly))",
+   "X|Slow stochastics extremes with CCI filter and 30-hour time exit"
+  ]
+ },
+ "rwmts_60m_seven": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.120-121 (printed p.96-97)",
+  "long": [
+   "E|Long Entry: Close(@)[–8] > Close(@)[–7] AND Close(@)[–7] > Close(@)[–6] AND Close(@)[–6] > Close(@)[–5] AND Close(@)[–5] > Close(@)[–4] AND Close(@)[–4] > Close(@)[–3] AND Close(@)[–3] > Close(@)[–2] AND Close(@)[–2] < Close(@)[–1]",
+   "X|I will employ a seven-period reversal criteria along with profit targets and fail-safe stop loss exits set to 1 percent of entry price.",
+   "X|Long Exit—Condition #1: Close(@)[–7] < Close(@)[–6] AND Close(@)[–6] < Close(@)[–5] AND Close(@)[–5] < Close(@)[–4] AND Close(@)[–4] < Close(@)[–3] AND Close(@)[–3] < Close(@)[–2] AND Close(@)[–2] < Close(@)[–1]",
+   "X|Long Exit—Condition #2 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)+(.01* EntryPrice(@,0,All,ThisTradeOnly))",
+   "X|Long Exit—Condition #3 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)–(.01* EntryPrice(@,0,All,ThisTradeOnly))"
+  ],
+  "short": [
+   "E|For example, sell signals are initiated only when markets can move consistently higher for seven consecutive bars and then reverse direction on the most recent bar.",
+   "E|For short entry, along with short exit codes for condition #1, simply reverse all greater than and less than signs.",
+   "X|I will employ a seven-period reversal criteria along with profit targets and fail-safe stop loss exits set to 1 percent of entry price.",
+   "X|For short exit conditions #2 and #3, just reverse the plus and minus signs."
+  ]
+ },
+ "rwmts_60m_rsi_cross": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.121-122 (printed p.97-98)",
+  "long": [
+   "E|This system generates long entry signals whenever the 14-period RSI was less than 25 two bars ago and then crosses above 25 on the prior bar.",
+   "E|Long Entry: RSI(@,14)[–2] < 25 AND RSI(@,14)[–1] XABOVE 25",
+   "X|Long Exit—Condition #1 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)+(.03* EntryPrice(@,0,All,ThisTradeOnly))",
+   "X|Long Exit—Condition #2 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)–(.01* EntryPrice(@,0,All,ThisTradeOnly))"
+  ],
+  "short": [
+   "E|Short entries are generated whenever RSI was above 75 two bars ago and then crossed below 75 on the prior bar.",
+   "E|Short Entry: RSI(@,14)[–2] > 75 AND RSI(@,14)[–1] XBELOW 75",
+   "X|For short exits, simply reverse the plus and minus signs used for long exits."
+  ]
+ },
+ "rwmts_30m_rsi_cross": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.121-122 and p.124 (printed p.97-98 and p.100)",
+  "long": [
+   "E|This system generates long entry signals whenever the 14-period RSI was less than 25 two bars ago and then crosses above 25 on the prior bar.",
+   "E|Long Entry: RSI(@,14)[–2] < 25 AND RSI(@,14)[–1] XABOVE 25",
+   "X|All programming code for this system is the same as shown in the 60-minute time frame with the exception of long and short exit conditions #1, which have been reduced from 3 percent to 1 percent beyond entry price, thereby equalizing profit and stop-loss levels.",
+   "X|Long Exit—Condition #2 set “Price” field to: EntryPrice(@,0,All,ThisTradeOnly)–(.01* EntryPrice(@,0,All,ThisTradeOnly))"
+  ],
+  "short": [
+   "E|Short entries are generated whenever RSI was above 75 two bars ago and then crossed below 75 on the prior bar.",
+   "E|Short Entry: RSI(@,14)[–2] > 75 AND RSI(@,14)[–1] XBELOW 75",
+   "X|All programming code for this system is the same as shown in the 60-minute time frame with the exception of long and short exit conditions #1, which have been reduced from 3 percent to 1 percent beyond entry price, thereby equalizing profit and stop-loss levels.",
+   "X|For short exits, simply reverse the plus and minus signs used for long exits."
+  ]
+ }
+}

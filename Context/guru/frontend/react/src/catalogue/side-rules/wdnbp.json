@@ -1,0 +1,15 @@
+{
+ "wdnbp_ndb_rule2": {
+  "source": "New Blueprints for Gains in Stocks and Grains (Dunnigan), New Dow Barometer, PDF p.41 (printed p.62-63) and p.42 (printed p.64)",
+  "long": [
+   "F|A downswing is a decline of 4% or more. The low price in a Downswing is a bottom. An upswing is a rally of 4% or more. The high price in an Upswing is a top. (Using closing prices, we chart each movement amounting to 4% or more.)",
+   "E|Rule 2: ... buy if closing prices rise 2% above the last Top.",
+   "X|A signal remains in force until reversed. The assumption has been made that a trade would be held until a reversal signal is given. In other words, no stops have been used to limit losses or protect profits."
+  ],
+  "short": [
+   "F|A downswing is a decline of 4% or more. The low price in a Downswing is a bottom. An upswing is a rally of 4% or more. The high price in an Upswing is a top. (Using closing prices, we chart each movement amounting to 4% or more.)",
+   "E|Rule 2: ... sell if closing prices decline 2% below the last Bottom.",
+   "X|A signal remains in force until reversed. The assumption has been made that a trade would be held until a reversal signal is given. In other words, no stops have been used to limit losses or protect profits."
+  ]
+ }
+}

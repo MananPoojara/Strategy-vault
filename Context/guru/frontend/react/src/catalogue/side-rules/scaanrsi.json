@@ -1,0 +1,41 @@
+{
+ "scaanrsi_cod": {
+  "source": "Stocks & Commodities V.7:8 (Aan, \"Relative Strength Index\"), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"I tested RSI lengths of 9, 14 and 19 days in three ways:\"",
+   "E|\"When using any overbought/oversold indicator, the trader typically is taking a counter-trend position.\" The book does not print the long rule in full.",
+   "X|\"with an n-day high/low channel trailing stop.\" The book does not print the long exit in full."
+  ],
+  "short": [
+   "F|\"I tested RSI lengths of 9, 14 and 19 days in three ways:\"",
+   "E|\"The change of direction method requires (for a short signal) that the RSI trade into overbought territory (above 70, for instance), then turn down for just one day. The short is initiated on the next day's opening\"",
+   "X|\"with an n-day high/low channel trailing stop. In other words, once a short is initiated, a stop at the highest high of the most recent n days trails behind the market to limit losses and protect profits.\""
+  ]
+ },
+ "scaanrsi_back": {
+  "source": "Stocks & Commodities V.7:8 (Aan, \"Relative Strength Index\"), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"I tested RSI lengths of 9, 14 and 19 days in three ways:\"",
+   "E|\"When using any overbought/oversold indicator, the trader typically is taking a counter-trend position.\" The book does not print the long rule in full.",
+   "X|\"Again, an n-day high/low channel trailing stop is used.\""
+  ],
+  "short": [
+   "F|\"I tested RSI lengths of 9, 14 and 19 days in three ways:\"",
+   "E|\"The \\\"back-through\\\" parameter method forces the RSI to trade above the overbought parameter (70, for instance) and penetrate 70 from above signaling a sell on tomorrow's opening.\"",
+   "X|\"Again, an n-day high/low channel trailing stop is used.\""
+  ]
+ },
+ "scaanrsi_bsw": {
+  "source": "Stocks & Commodities V.7:8 (Aan, \"Relative Strength Index\"), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"I tested RSI lengths of 9, 14 and 19 days in three ways:\"",
+   "E|\"The buy strength/sell weakness method takes a completely different approach. It buys when the market reaches an overbought indication\"",
+   "X|\"No stops are used in this method, and you are constantly in the market.\""
+  ],
+  "short": [
+   "F|\"I tested RSI lengths of 9, 14 and 19 days in three ways:\"",
+   "E|\"The buy strength/sell weakness method takes a completely different approach. ... sells on an oversold indication.\"",
+   "X|\"No stops are used in this method, and you are constantly in the market.\""
+  ]
+ }
+}

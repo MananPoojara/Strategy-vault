@@ -1,0 +1,17 @@
+{
+ "scchem_stoch": {
+  "source": "Stocks & Commodities V.21:8 (Chan, \"Daytrading The E-Mini\"), A simple stochastic daytrading system, PDF p.3 (long) and p.3 (short)",
+  "long": [
+   "F|\"S = 10-period simple moving average of stochastic SlowD (45-period and five-period smoothing) SMA = 100-period simple moving average of the close\" (five-minute S&P e-mini data)",
+   "F|\"I removed the first and last 15 minutes of trading data from the chart.\"",
+   "E|\"Long entry signal = S cross above 50 and close > SMA\"",
+   "X|\"This system exits at the end of each day, and no stops are used.\""
+  ],
+  "short": [
+   "F|\"S = 10-period simple moving average of stochastic SlowD (45-period and five-period smoothing) SMA = 100-period simple moving average of the close\" (five-minute S&P e-mini data)",
+   "F|\"I removed the first and last 15 minutes of trading data from the chart.\"",
+   "E|\"Short entry signal = S cross below 50 and close < SMA\"",
+   "X|\"This system exits at the end of each day, and no stops are used.\""
+  ]
+ }
+}

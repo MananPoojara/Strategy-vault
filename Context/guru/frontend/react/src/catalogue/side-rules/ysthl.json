@@ -1,0 +1,15 @@
+{
+ "ysthl_hilo": {
+  "source": "Trading Forecasts Manual (Shramenko), Entry and Exit Examples, 3. Hi-Lo Bands, PDF p.19 (text layer; same page for long and short)",
+  "long": [
+   "F|These are two simple moving averages, the first an 8-period of the High, the second an 8-period of the Low. You never optimize the period of 8.",
+   "E|Using going long as an example for this entire paragraph, you enter when the market penetrates the High moving average",
+   "X|the Low moving average immediately becomes your stop-loss. It also becomes your trailing-stop. To help lock in more profit, the first day that you have an entire bar above the High moving-average then you switch to using the High moving average as a trailing-stop. You exit the market when you have a Close below the High moving-average."
+  ],
+  "short": [
+   "F|These are two simple moving averages, the first an 8-period of the High, the second an 8-period of the Low. You never optimize the period of 8.",
+   "E|\"Using going long as an example for this entire paragraph\" [the book writes the paragraph for the long side and does not print the short rule in full].",
+   "X|\"Using going long as an example for this entire paragraph\" [the exit is written for the long side; the book does not print the short exit in full]."
+  ]
+ }
+}

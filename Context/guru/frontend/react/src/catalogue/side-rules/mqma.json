@@ -1,0 +1,21 @@
+{
+ "mqma_moving_average": {
+  "source": "MetaQuotes, Moving Average.mq4 sample expert advisor (MQL4 code read in full): CheckForOpen() and CheckForClose() (no page number)",
+  "long": [
+   "F|extern double MovingPeriod = 12;",
+   "F|extern double MovingShift = 6;",
+   "F|ma=iMA(NULL,0,MovingPeriod,MovingShift,MODE_SMA,PRICE_CLOSE,0);",
+   "F|if(Volume[0]>1) return;",
+   "E|if(Open[1]<ma && Close[1]>ma) ... res=OrderSend(Symbol(),OP_BUY,LotsOptimized(),Ask,3,0,0,\"\",MAGICMA,0,Blue);",
+   "X|if(OrderType()==OP_BUY) ... if(Open[1]>ma && Close[1]<ma) OrderClose(OrderTicket(),OrderLots(),Bid,3,White);"
+  ],
+  "short": [
+   "F|extern double MovingPeriod = 12;",
+   "F|extern double MovingShift = 6;",
+   "F|ma=iMA(NULL,0,MovingPeriod,MovingShift,MODE_SMA,PRICE_CLOSE,0);",
+   "F|if(Volume[0]>1) return;",
+   "E|if(Open[1]>ma && Close[1]<ma) ... res=OrderSend(Symbol(),OP_SELL,LotsOptimized(),Bid,3,0,0,\"\",MAGICMA,0,Red);",
+   "X|if(OrderType()==OP_SELL) ... if(Open[1]<ma && Close[1]>ma) OrderClose(OrderTicket(),OrderLots(),Ask,3,White);"
+  ]
+ }
+}

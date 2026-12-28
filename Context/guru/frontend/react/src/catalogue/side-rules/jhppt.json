@@ -1,0 +1,15 @@
+{
+ "jhppt_swing_reversal": {
+  "source": "Hyerczyk, Pattern, Price & Time (2nd ed.), Ch.5 'Common Characteristics' PDF p.112-113 (printed 94-95), Ch.6 'Basic Trading Instructions' PDF p.113 and p.115 (printed 95, 97), 'Reversal Stops' PDF p.115-116 (printed 97-98)",
+  "long": [
+   "E|\"For instance, the trader enters the market on the long side when the market crosses the last swing top.\"",
+   "E|\"She continues to maintain her long position as long as the market continues to make higher tops and higher bottoms, with a protective and reversal stop under the last swing bottom.\"",
+   "X|\"The trade is liquidated, and the position reversed when the last swing bottom is crossed and the sell stop is hit.\""
+  ],
+  "short": [
+   "E|\"She does the opposite for a short position, for example, entering the market on the short side when the market crosses the last swing bottom.\"",
+   "X|\"Once the market forms a swing bottom and breaks the last main top, the position is stopped out, and the trader is flat.\"",
+   "X|The book does not print the short-side reversal stop in full."
+  ]
+ }
+}

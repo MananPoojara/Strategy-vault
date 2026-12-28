@@ -1,0 +1,17 @@
+{
+ "engsw_swing_chart": {
+  "source": "Eng, Swing Charting (Ch.12), PDF p.332 (printed 315, set-up rules) and p.334 (317, glossary)",
+  "long": [
+   "F|Reversal-The point at which the swing chart's trend line swings from following price bottoms to following price tops. This reversal point is determined only after there have been two subsequent days of higher highs with no lower lows (in the case of a bottom reversal) or lower lows with no higher highs (in the case of a top reversal).",
+   "E|Wait till the swing line has broken previous buy-order point to enter long position",
+   "E|Stop-Buy Point-A price entry point put on a price chart by a technician at the previous local top reversal's price level. If price exceeds the current stop-buy point, then the technician should consider buying if short or going long.",
+   "X|Get out of market if stop-sell point is penetrated",
+   "X|Stop-Sell Point-A price entry point put on a price chart by a technician at the previous local bottom reversal's price level. If price goes below the current stop-sell point, then the technician should consider selling if long or going short if not already short."
+  ],
+  "short": [
+   "F|Reversal-The point at which the swing chart's trend line swings from following price bottoms to following price tops. This reversal point is determined only after there have been two subsequent days of higher highs with no lower lows (in the case of a bottom reversal) or lower lows with no higher highs (in the case of a top reversal).",
+   "E|Stop-Sell Point-A price entry point put on a price chart by a technician at the previous local bottom reversal's price level. If price goes below the current stop-sell point, then the technician should consider selling if long or going short if not already short.",
+   "X|Stop-Buy Point-A price entry point put on a price chart by a technician at the previous local top reversal's price level. If price exceeds the current stop-buy point, then the technician should consider buying if short or going long."
+  ]
+ }
+}

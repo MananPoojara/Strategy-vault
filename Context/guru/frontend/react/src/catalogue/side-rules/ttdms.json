@@ -1,0 +1,21 @@
+{
+ "ttdms_dmi_adx": {
+  "source": "TraderTalk Technical Tutorial (tradertalk.com, 2001 print), 'Directional Movement System' PDF p.98-99 (entry crossover, long and short) and 'Using The Directional Movement System' PDF p.160-162 (filter, exit, protective stop)",
+  "long": [
+   "F|\"Consequently the ADX should be pointed up at all times when entry is being considered.\"",
+   "F|\"My studies suggest a high probability of success if one has three consecutive up reading of the ADX above 15, after all trends emerge from non trends.\"",
+   "E|\"if the DI+ crosses above the DI- then the market forces have changed indicating an up move as buyers dominate the scene\"",
+   "E|\"Therefore, DI crossovers are indications to buy or sell as appropriate.\"",
+   "X|\"Welles Wilder recommended that the price bar of the period that the DI+/DI-\" \"crossovers occur (day bar if day chart, that hourly bar if an hourly chart) the extreme low of the price bar is the stop if you are going long\"",
+   "X|\"Turning points in markets are often heralded by turns in the DI+/DI- at upper and lower extremes shortly followed by a down turn in the ADX which is above both DI lines.\" \"So this reversal of the ADX at these lofty levels is a good place to take profits and STAND ASIDE.\""
+  ],
+  "short": [
+   "F|\"Consequently the ADX should be pointed up at all times when entry is being considered.\"",
+   "F|\"My studies suggest a high probability of success if one has three consecutive up reading of the ADX above 15, after all trends emerge from non trends.\"",
+   "E|\"and if DI+ crosses below DI-\" \"sellers are in ascendancy and market forces will be for lower prices.\"",
+   "E|\"Therefore, DI crossovers are indications to buy or sell as appropriate.\"",
+   "X|\"Welles Wilder recommended that the price bar of the period that the DI+/DI-\" \"crossovers occur (day bar if day chart, that hourly bar if an hourly chart)\" \"the extreme high is the stop if you are going short\"",
+   "X|\"Turning points in markets are often heralded by turns in the DI+/DI- at upper and lower extremes shortly followed by a down turn in the ADX which is above both DI lines.\" \"So this reversal of the ADX at these lofty levels is a good place to take profits and STAND ASIDE.\""
+  ]
+ }
+}

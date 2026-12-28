@@ -1,0 +1,15 @@
+{
+ "dmibm_cubed": {
+  "source": "Meyers, \"IBM Cubed\", The Least Squares Quadratic-Cubic System Defined, PDF p.3 (long and short)",
+  "long": [
+   "F|\"The least squares forecast is constructed by solving for the least squares coefficients each day using the last T days of “average prices. The average daily price is constructed by taking the average of the daily high and low.\" \"In general what we will be doing is following the plotted curve of Pf. When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short.\"",
+   "E|\"Buy Rule: IF Pf has moved up by more than the percentage amount of pctup from the lowest low recorded in Pf while short and today’s average price is greater than yesterday’s Pf, then buy IBM at tomorrows open.\"",
+   "X|\"Sell Rule: IF Pf has moved down by more than the percentage amount pctdn from the highest high recorded in Pf while long and today’s average price is less than yesterday’s Pf, then sell IBM at tomorrows open.\""
+  ],
+  "short": [
+   "F|\"The least squares forecast is constructed by solving for the least squares coefficients each day using the last T days of “average prices. The average daily price is constructed by taking the average of the daily high and low.\" \"In general what we will be doing is following the plotted curve of Pf. When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short.\"",
+   "E|\"Sell Rule: IF Pf has moved down by more than the percentage amount pctdn from the highest high recorded in Pf while long and today’s average price is less than yesterday’s Pf, then sell IBM at tomorrows open.\"",
+   "X|\"Buy Rule: IF Pf has moved up by more than the percentage amount of pctup from the lowest low recorded in Pf while short and today’s average price is greater than yesterday’s Pf, then buy IBM at tomorrows open.\""
+  ]
+ }
+}

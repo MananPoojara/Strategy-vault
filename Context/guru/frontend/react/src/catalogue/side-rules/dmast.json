@@ -1,0 +1,28 @@
+{
+ "dmast_fixmempoly": {
+  "source": "ASTMAN10, Meyers, Advanced Short Term Systems & Indicators, Ch.III Fixed Memory Polynomial, PDF p.13 (III-2) (long and short)",
+  "long": [
+   "F|\"In general what we will be doing is following the plotted curve of PF. When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short.\" \"In addition we want to be able to jump aboard fast moving major changes in price direction. Thus if PF is greater than PF two days ago by the percentage amount pctjpup we will go long. If PF is less than PF two days ago by the percentage amount pctjdn we will go short.\"",
+   "E|\"Buy Rule: IF PF has moved up by more than the percentage amount of pctup from the lowest low recorded in PF while short then buy the BP futures at tomorrows open. OR IF PF is greater than PF two days ago by the percentage amount of pctjup then buy the BP futures at tomorrows open.\"",
+   "X|\"Sell Rule: IF PF has moved down by more than the percentage amount pctdn from the highest high recorded in PF while long then sell the BP futures at tomorrows open. OR IF PF is less than PF two days ago by the percentage amount of pctjdn then sell the BP futures at tomorrows open.\""
+  ],
+  "short": [
+   "F|\"In general what we will be doing is following the plotted curve of PF. When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short.\" \"In addition we want to be able to jump aboard fast moving major changes in price direction. Thus if PF is greater than PF two days ago by the percentage amount pctjpup we will go long. If PF is less than PF two days ago by the percentage amount pctjdn we will go short.\"",
+   "E|\"Sell Rule: IF PF has moved down by more than the percentage amount pctdn from the highest high recorded in PF while long then sell the BP futures at tomorrows open. OR IF PF is less than PF two days ago by the percentage amount of pctjdn then sell the BP futures at tomorrows open.\"",
+   "X|\"Buy Rule: IF PF has moved up by more than the percentage amount of pctup from the lowest low recorded in PF while short then buy the BP futures at tomorrows open. OR IF PF is greater than PF two days ago by the percentage amount of pctjup then buy the BP futures at tomorrows open.\""
+  ]
+ },
+ "dmast_kalman_fmem": {
+  "source": "ASTMAN10, Meyers, Advanced Short Term Systems & Indicators, Ch.VIII Kalman Fading Memory Filter System, PDF p.64-65 (VIII-1/VIII-2) (long and short)",
+  "long": [
+   "F|\"In general what we will be doing is following the plotted curve of PF. When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short.\" \"In addition we want to be able to jump aboard fast moving major changes in price direction. Thus if PF is greater than PF two days ago by the percentage amount pctjpup we will go long. If PF is less than PF two days ago by the percentage amount pctjdn we will go short.\"",
+   "E|\"Buy Rule: IF PF has moved up by more than the percentage amount of pctup from the lowest low recorded in PF while short then buy the Bond futures at tomorrows open. OR IF PF is greater than PF two days ago by the percentage amount of pctjup then buy the Bond futures at tomorrows open.\"",
+   "X|\"Sell Rule: IF PF has moved down by more than the percentage amount pctdn from the highest high recorded in PF while long then sell the Bond futures at tomorrows open. OR IF PF is less than PF two days ago by the percentage amount of pctjdn then sell the Bond futures at tomorrows open.\""
+  ],
+  "short": [
+   "F|\"In general what we will be doing is following the plotted curve of PF. When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short.\" \"In addition we want to be able to jump aboard fast moving major changes in price direction. Thus if PF is greater than PF two days ago by the percentage amount pctjpup we will go long. If PF is less than PF two days ago by the percentage amount pctjdn we will go short.\"",
+   "E|\"Sell Rule: IF PF has moved down by more than the percentage amount pctdn from the highest high recorded in PF while long then sell the Bond futures at tomorrows open. OR IF PF is less than PF two days ago by the percentage amount of pctjdn then sell the Bond futures at tomorrows open.\"",
+   "X|\"Buy Rule: IF PF has moved up by more than the percentage amount of pctup from the lowest low recorded in PF while short then buy the Bond futures at tomorrows open. OR IF PF is greater than PF two days ago by the percentage amount of pctjup then buy the Bond futures at tomorrows open.\""
+  ]
+ }
+}

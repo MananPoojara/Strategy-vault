@@ -1,0 +1,15 @@
+{
+ "dmadr_daily": {
+  "source": "Stocks & Commodities V15:1, Meyers, \"A Daily A-D New High-New Low Market System\", printed p.13 (long) and p.13 (short)",
+  "long": [
+   "F|\"For buy signals, the system is looking for the ADRrs to be strong and above a certain number, for the NLstr to be weak (with fewer new lows generated than before) and for the NHstr to be strong (with more new highs to be generated than before). Sell signals are constructed using the opposite logic.\"",
+   "E|\"Buy rule: If ADRrs is greater than or equal to the value Brs and NLstr is less than or equal to the value NLbx and NHstr is greater than or equal to the value NHbx, then Buy the S&P 500 on the close.\"",
+   "X|\"Sell rule: If ADRrs is less than or equal to the value Srs and NLstr is greater than or equal to the value NLsx and NHstr is less than or equal to the value NHsx, then Sell the S&P 500 on the close.\""
+  ],
+  "short": [
+   "F|\"For buy signals, the system is looking for the ADRrs to be strong and above a certain number, for the NLstr to be weak (with fewer new lows generated than before) and for the NHstr to be strong (with more new highs to be generated than before). Sell signals are constructed using the opposite logic.\"",
+   "E|\"Sell rule: If ADRrs is less than or equal to the value Srs and NLstr is greater than or equal to the value NLsx and NHstr is less than or equal to the value NHsx, then Sell the S&P 500 on the close.\"",
+   "X|\"Buy rule: If ADRrs is greater than or equal to the value Brs and NLstr is less than or equal to the value NLbx and NHstr is greater than or equal to the value NHbx, then Buy the S&P 500 on the close.\""
+  ]
+ }
+}

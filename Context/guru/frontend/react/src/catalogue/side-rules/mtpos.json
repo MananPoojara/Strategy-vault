@@ -1,0 +1,19 @@
+{
+ "mtpos_swing3": {
+  "source": "Michael C. Thomsett, Put Option Strategies for Smarter Trading, Ch. 4 Swing Trading with Puts, printed pp.65-67 and 69 (pdf pp.78-80 and 82) read as text",
+  "long": [
+   "F|\"Swing traders define an uptrend as three or more consecutive days (or shorter time increments) in which two things occur. First, the closing price is higher than the previous day’s closing price; and second, the day’s lowest price is higher than the previous day’s closing price.\" \"A downtrend is the opposite, with progressively lower prices.\"",
+   "F|\"A reversal day. The reversal day is the day when an established trend ends. The uptrend stops as soon as a downward-loving day occurs. This simply means that the stock’s closing price is lower than its open, or vice versa.\"",
+   "F|\"you would wait for a buy set-up (consisting of three or more days setting up the trend, a narrow range day, and/or a reversal day).\"",
+   "E|\"Under the system using stock, you would enter a long position at the bottom of a downtrend or enter a short position at the end of an uptrend.\"",
+   "X|\"The swing trader who uses a traditional approach will buy shares of stock at the bottom of the downtrend and then sell at the top.\" \"Once a position is exited, the swing trader waits for a new set-up.\""
+  ],
+  "short": [
+   "F|\"Swing traders define an uptrend as three or more consecutive days (or shorter time increments) in which two things occur. First, the closing price is higher than the previous day’s closing price; and second, the day’s lowest price is higher than the previous day’s closing price.\" \"A downtrend is the opposite, with progressively lower prices.\"",
+   "F|\"A reversal day. The reversal day is the day when an established trend ends. The uptrend stops as soon as a downward-loving day occurs. This simply means that the stock’s closing price is lower than its open, or vice versa.\"",
+   "F|\"you would wait for a buy set-up (consisting of three or more days setting up the trend, a narrow range day, and/or a reversal day).\"",
+   "E|\"Under the system using stock, you would enter a long position at the bottom of a downtrend or enter a short position at the end of an uptrend.\"",
+   "X|\"The swing trader will short stock at the top and buy to close at the bottom.\" \"Once a position is exited, the swing trader waits for a new set-up.\""
+  ]
+ }
+}

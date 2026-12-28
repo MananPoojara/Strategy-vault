@@ -1,0 +1,13 @@
+{
+ "scsbqs_tuesday": {
+  "source": "Stocks & Commodities V.14:1, \"Quasi-Seasonal Tendencies in Bond Futures\" (Barrie), Figure 4, PDF p.3 (long) and p.3 (short)",
+  "long": [
+   "E|\"The reverse was tested for long trades, with the trigger being a lower settlement on Monday.\" [The book does not print the long rule in full.]",
+   "X|\"No stops were used, and neither slippage nor commissions were applied.\" [The book does not print the long exit in full.]"
+  ],
+  "short": [
+   "E|\"If Monday's close were greater than the previous Friday's settlement, a sell order was executed as market on close (MOC) on Monday\"",
+   "X|\"the short was covered MOC on Tuesday's close. No stops were used, and neither slippage nor commissions were applied.\""
+  ]
+ }
+}

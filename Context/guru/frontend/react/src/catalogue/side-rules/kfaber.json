@@ -1,0 +1,15 @@
+{
+ "kfaber_ts34": {
+  "source": "Keith Fitschen, Aberration, third-party copy ABBERATION.TXT (TradeStation code, whole file; no pages), long and short",
+  "long": [
+   "F|\"value1=bollingerband(c,rlen,2); value4=average(c,rlen); value3=fctr*average(range,rlen); condition2=absvalue(c-o)<value3;\"",
+   "E|\"if condition2 and c>=value1 then Buy Next Bar  at open;\"",
+   "X|\"if marketposition=1 then begin if c<value4/mult then Sell at tomorrow open;\""
+  ],
+  "short": [
+   "F|\"value2=bollingerband(c,rlen,-2); value4=average(c,rlen); value3=fctr*average(range,rlen); condition2=absvalue(c-o)<value3;\"",
+   "E|\"if condition2 and c<=value2 then Sell Short Next Bar  at open;\"",
+   "X|\"if marketposition=-1 then begin if c>value4*mult then Buy to Cover at tomorrow open;\""
+  ]
+ }
+}

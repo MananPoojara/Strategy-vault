@@ -1,0 +1,19 @@
+{
+ "elcim_ts_fi": {
+  "source": "Come Into My Trading Room (Elder, 2002), Ch.6 Trading, Triple Screen, PDF p.143 (printed 132), p.146 (135), p.147 (136) and p.148 (137)",
+  "long": [
+   "F|I now prefer to use the slope of a weekly exponential moving average as my main trend-following indicator on long-term charts. When the weekly EMA rises, it confirms a bull move and tells us to go long or stand aside. I use a 26-week EMA, which represents half a year of trading.",
+   "F|For active traders, use the two-day EMA of Force Index. When the weekly trend is up and daily Force Index falls below zero, it flags a buying opportunity.",
+   "E|When the first two screens give you a buy signal (the weekly is up, but the daily is down), place a buy order at the high of the previous day or a tick higher. Place a buy order, good for one day only. If prices break out above the previous day's high, you will be stopped in automatically.",
+   "X|If you buy in an uptrend when the two-day EMA of Force Index turns negative, sell when it turns positive.",
+   "X|You need to place stops where they are not likely to be hit, outside of the range of market noise (see SafeZone on page 173)."
+  ],
+  "short": [
+   "F|I now prefer to use the slope of a weekly exponential moving average as my main trend-following indicator on long-term charts. When it falls, it identifies a bear move and tells us to go short or stand aside. I use a 26-week EMA, which represents half a year of trading.",
+   "F|Reverse these rules for shorting in bear markets. When the weekly trend is down and the two-day EMA of Force Index rallies above zero, it points to shorting opportunities.",
+   "E|When the first two screens tell you to sell short (the weekly is down, but the daily is up), place a sell order at the previous day's low or a tick lower. If prices break below the previous day's low, they will trigger your entry.",
+   "X|If you go short in a downtrend after the two-day EMA of Force Index turns positive, cover when it turns negative.",
+   "X|You need to place stops where they are not likely to be hit, outside of the range of market noise (see SafeZone on page 173)."
+  ]
+ }
+}

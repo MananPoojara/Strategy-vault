@@ -1,0 +1,31 @@
+{
+ "wwnc_tbp": {
+  "source": "Nuevos Conceptos sobre Sistemas Técnicos de Operación en Bolsa (Wilder, Spanish edition), Sistema de Punto de Equilibrio de la Tendencia, Reglas and Definiciones, printed p.59 (PDF p.31 of the scan)",
+  "long": [
+   "F|FACTOR MOMENTO: Cierre de hoy menos el cierre de antesdeayer.",
+   "F|X BARRA: Máximo, mínimo y cierre de hoy sumados y divididos por tres.",
+   "F|PUNTO DE EQUILIBRIO DE LA TENDENCIA: (1) Si nos encontramos Al Alza, la cotización en la que el cierre se encuentra por debajo para cambiar A la Baja.",
+   "E|ENTRADA INICIAL: (1) Entrar Al Alza al cierre cuando esté por encima del Punto de Equilibrio de la Tendencia.",
+   "E|ENTRADA EN CAMBIO (si no se ha alcanzado el Objetivo o el Stop): (1) Cambiar al cierre de posición A la Baja por posición Al Alza cuando éste se encuentre por encima del Punto de Equilibrio de la Tendencia.",
+   "E|DETERMINACION DEL PUNTO DE EQUILIBRIO DE LA TENDENCIA DE MAÑANA: (1) Si se encuentra Al Alza seleccione el más bajo de los dos factores momento anteriores y súmelo al cierre de ayer.",
+   "X|STOP (No cambia): (1) Si estamos Al Alza el stop será X menos la Auténtica Amplitud de Oscilación.",
+   "X|OBJETIVO (Salida sólo, no cambio): (1) Si estamos Al Alza, el objetivo es 2X - L.",
+   "X|SALIDA: (1) Salir de la posición en Objetivo. No cambiarla.",
+   "X|(2) Salir de la posición en el Stop. No cambiarla.",
+   "A|REENTRADA: (1) Vuelva a entrar al cierre según indique el Punto de Equilibrio de la Tendencia después de haber salido en el Stop o en el Objetivo."
+  ],
+  "short": [
+   "F|FACTOR MOMENTO: Cierre de hoy menos el cierre de antesdeayer.",
+   "F|X BARRA: Máximo, mínimo y cierre de hoy sumados y divididos por tres.",
+   "F|PUNTO DE EQUILIBRIO DE LA TENDENCIA: (2) Si nos encontramos A la Baja, la cotización en la que el cierre se encuentra por encima para cambiar Al Alza.",
+   "E|ENTRADA INICIAL: (2) Entrar A la Baja al cierre cuando esté por debajo del Punto de Equilibrio de la Tendencia.",
+   "E|ENTRADA EN CAMBIO (si no se ha alcanzado el Objetivo o el Stop): (2) Cambiar al cierre de posición Al Alza por posición A la Baja cuando éste se encuentre por debajo del Punto de Equilibrio de la Tendencia.",
+   "E|DETERMINACION DEL PUNTO DE EQUILIBRIO DE LA TENDENCIA DE MAÑANA: (2) Si se encuentra A la Baja seleccione el más alto de los dos factores momento anteriores y súmelo al cierre de ayer.",
+   "X|STOP (No cambia): (2) Si estamos A la Baja el stop será X más la Auténtica Amplitud de Oscilación.",
+   "X|OBJETIVO (Salida sólo, no cambio): (2) Si estamos A la Baja, 2X - H.",
+   "X|SALIDA: (1) Salir de la posición en Objetivo. No cambiarla.",
+   "X|(2) Salir de la posición en el Stop. No cambiarla.",
+   "A|REENTRADA: (1) Vuelva a entrar al cierre según indique el Punto de Equilibrio de la Tendencia después de haber salido en el Stop o en el Objetivo."
+  ]
+ }
+}

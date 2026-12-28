@@ -1,0 +1,23 @@
+{
+ "currn_3lb_alwaysin": {
+  "source": "Chris Curran, Trading the Curran 3-Line Break Method (TradingMarkets course, text/maindoc.htm; no PDF pages), Part III \"3-Line Break Entry Rules\" and \"Stop Placement\", Part IV \"Strategy #1: Always in\" (long and short)",
+  "long": [
+   "F|\"First of all, I trade on the 1-minute time frame.\"",
+   "F|\"the market has to break below the prior 3 high lines or above the previous 3 low lines for a new opposite colored line to be drawn and to indicate a trend reversal\"",
+   "E|\"For Longs: Count back 3 lines starting from the top left corner of the 1st line. Identify the Break Price at the high of the 3rd line. Watch as the ES reverses and closes above the Break Price and place a limit order for a long entry at 0.25 above the Break Price.\"",
+   "X|\"Place your initial stop either at the new Break Price or at 2 points below the entry whichever is less.\"",
+   "X|\"With each new bar that forms continue counting back 3 lines to get the Break Price. That becomes your trailing stop. If the Break Price is farther away than 2 points, use a 2 point stop.\"",
+   "X|\"VERY IMPORTANT: Remember that the price has to CLOSE above or below the Break Price for a new trade to be entered, or a stop to be taken.\"",
+   "X|\"If you are in the market long and the 3-Line Break chart reverses short, you close your long position by selling double the number of contracts to become short.\""
+  ],
+  "short": [
+   "F|\"First of all, I trade on the 1-minute time frame.\"",
+   "F|\"the market has to break below the prior 3 high lines or above the previous 3 low lines for a new opposite colored line to be drawn and to indicate a trend reversal\"",
+   "E|\"For Shorts: Count back 3 lines starting at the bottom right corner of the 1st line. Identify the Break Price as the low of the 3rd line. Watch as the ES reverses and closes below the Break Price and place a limit order for a short entry at 0.25 below the Break Price.\"",
+   "X|\"Place your initial stop either at the new Break Price or at 2 points above the entry whichever is less.\"",
+   "X|\"With each new bar that forms continue counting back 3 lines to get the Break Price. That becomes your trailing stop. If the Break Price is farther away than 2 points, use a 2 point stop.\"",
+   "X|\"VERY IMPORTANT: Remember that the price has to CLOSE above or below the Break Price for a new trade to be entered, or a stop to be taken.\"",
+   "X|\"If you’re short and 3-Line Break reverses long, you close your short position by covering double the number of contracts to become long.\""
+  ]
+ }
+}

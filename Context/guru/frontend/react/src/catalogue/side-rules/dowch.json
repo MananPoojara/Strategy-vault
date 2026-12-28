@@ -1,0 +1,13 @@
+{
+ "dowch_colby": {
+  "source": "Edwards & Magee, Technical Analysis of Stock Trends (9th ed.), Ch.5 Dow Theory, quoting Colby's algorithm, PDF p.100 (long and short, printed p.54)",
+  "long": [
+   "E|Enter Long (Buy) when INDU rises to a new 9-trading day high and TRAN rises to a new 39-trading day high.",
+   "X|Close Long (Sell) when INDU falls to a new 22-trading day low and TRAN falls to a new 166-trading day low."
+  ],
+  "short": [
+   "E|Enter Short (Sell Short) when INDU falls to a new 22-trading day low and TRAN falls to a new 166-trading day low.",
+   "X|Close Short (Cover) when INDU rises to a new 36-trading day high and TRAN rises to a new 32-trading day high."
+  ]
+ }
+}

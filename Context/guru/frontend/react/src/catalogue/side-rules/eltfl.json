@@ -1,0 +1,34 @@
+{
+ "eltfl_fi2": {
+  "source": "Trading for a Living (Elder, 1993), Ch.42 Force Index, PDF p.247 (printed 230) and p.248 (231)",
+  "long": [
+   "F|When the trend, identified by the slope of the 13-day EMA, is up and Force Index declines below zero, it gives a buy signal.",
+   "E|When a 2-day EMA of Force Index turns negative during an uptrend, place a buy order above the high price of that day. If the uptrend resumes and prices rally, you will be stopped in on the long side. If prices continue to decline, your order will not be executed. Then lower your buy order to within one tick of the high of the latest bar.",
+   "X|Once your buy stop is triggered, place a protective stop below the low of the trade day or the previous day, whichever is lower.",
+   "X|A short-term trader who buys when this indicator is negative should sell when it turns positive."
+  ],
+  "short": [
+   "F|When the trend is down and Force Index rallies above zero, it gives a signal to sell short.",
+   "E|When trend-following indicators identify a downtrend, wait until the 2-day EMA of Force Index turns positive. Place an order to sell short below the low of the latest price bar. If the 2-day EMA of Force Index continues to rally after you place your sell order, raise it daily to within a tick of the latest bar's low.",
+   "X|Once prices slide and you go short, place a protective stop above the high of the latest price bar or the previous bar, whichever is higher.",
+   "X|A short-term trader who goes short when this indicator is positive should cover when it turns negative."
+  ]
+ },
+ "eltfl_ts_elderray": {
+  "source": "Trading for a Living (Elder, 1993), Ch.43 Triple Screen, PDF p.254 (printed 237), p.256-257 (239-240), p.258 (241) and p.260 (243)",
+  "long": [
+   "F|The original system uses the slope of weekly MACD-Histogram (see Section 26) to identify the market tide. The slope is defined as the relationship between the two latest bars. When the slope is up, it shows that bulls are in control-it is time to trade from the long side.",
+   "F|When the weekly trend is up, daily Elder-ray gives a buy signal when Bear Power declines below zero and then ticks back up toward the centerline.",
+   "E|When the weekly trend is up and a daily oscillator declines, it activates a trailing buy-stop technique. Place a buy order one tick above the high of the previous day. If prices rally, you will be stopped in long automatically when the rally takes out the previous day's high. If prices continue to decline, your buy-stop will not be touched. Lower your buy order the next day to the level one tick above the latest price bar. Keep lowering your buy-stop each day until stopped in or until the weekly indicator reverses and cancels its buy signal.",
+   "X|As soon as you buy, place a stop-loss order one tick below the low of the trade day or the previous day, whichever is lower.",
+   "X|Conservative traders should go long or short on the first signal of the Triple Screen trading system and stay with that position until the major trend reverses or until stopped out."
+  ],
+  "short": [
+   "F|The original system uses the slope of weekly MACD-Histogram (see Section 26) to identify the market tide. The slope is defined as the relationship between the two latest bars. When the slope is down, it shows that bears are in control and tells you to trade only from the short side.",
+   "F|When the weekly trend is down, daily Elder-ray signals to go short when Bull Power rallies above zero and then ticks back down.",
+   "E|When the weekly trend is down, wait for a rally in a daily oscillator to activate a trailing sell-stop technique. Place an order to sell short one tick below the latest bar's low. As soon as the market turns down, you will be stopped in on the short side. If the rally continues, keep raising your sell order daily.",
+   "X|Once you sell short, place a protective stop-loss one tick above the high of the trade day or the previous day, whichever is higher.",
+   "X|Conservative traders should go long or short on the first signal of the Triple Screen trading system and stay with that position until the major trend reverses or until stopped out."
+  ]
+ }
+}

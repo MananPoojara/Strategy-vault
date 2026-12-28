@@ -1,0 +1,13 @@
+{
+ "dmadw_weekly": {
+  "source": "Stocks & Commodities V14:2, Meyers, \"The Advance-Decline, New-High, New-Low Market System\", printed p.71 (long) and p.71 (short)",
+  "long": [
+   "E|\"Buy rule: If ADLrs is greater than or equal to Brs and NLstr is less than or equal to NLbx and NHstr is greater than or equal to NHbx, then buy the S&P 500 on the close.\"",
+   "X|\"Sell rule: If ADLrs is less than or equal to Srs and NLstr is greater than or equal to NLsx and NHstr is less than or equal to NHsx, then sell the S&P 500 on the close.\""
+  ],
+  "short": [
+   "E|\"Sell rule: If ADLrs is less than or equal to Srs and NLstr is greater than or equal to NLsx and NHstr is less than or equal to NHsx, then sell the S&P 500 on the close.\"",
+   "X|\"Buy rule: If ADLrs is greater than or equal to Brs and NLstr is less than or equal to NLbx and NHstr is greater than or equal to NHbx, then buy the S&P 500 on the close.\""
+  ]
+ }
+}

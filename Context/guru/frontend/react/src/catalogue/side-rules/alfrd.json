@@ -1,0 +1,49 @@
+{
+ "alfrd_magnet": {
+  "source": "Alfaranda CTA, Magnet System 2003 (alfaranda.com), Open Code.rar > Open Code.txt (one listing for long and short) (no page number)",
+  "long": [
+   "F|\"input: Mark(0),xbot(0.9), date6(971231),slen6(8),llen6(21),xoh6(0.650),xol6(0.850),alf6(0.75), date5(961231),slen5(8),llen5(21),xoh5(0.650),xol5(0.850),alf5(0.75), date4(951231),slen4(8),llen4(21),xoh4(0.650),xol4(0.850),alf4(0.75), date3(941231),slen3(6),llen3(21),xoh3(1.000),xol3(0.950),alf3(0.75), date2(931231),slen2(6),llen2(21),xoh2(0.950),xol2(0.950),alf2(0.75), slen1(6),llen1(21),xoh1(0.950),xol1(0.950),alf1(0.75);\"",
+   "F|\"if date > date2 and flag2=0 then begin flag2=1; slen=slen2; llen=llen2; xoh=xoh2; xol=xol2; alf=alf2; end; if date > date3 and flag3=0 then begin flag3=1; slen=slen3; llen=llen3; xoh=xoh3; xol=xol3; alf=alf3; end; if date > date4 and flag4=0 then begin flag4=1; slen=slen4; llen=llen4; xoh=xoh4; xol=xol4; alf=alf4; end; if date > date5 and flag5=0 then begin flag5=1; slen=slen5; llen=llen5; xoh=xoh5; xol=xol5; alf=alf5; end; if date > date6 and flag6=0 then begin flag6=1; slen=slen6; llen=llen6; xoh=xoh6; xol=xol6; alf=alf6; end;\"",
+   "F|\"rgehmax=0; rgelmax=0; sumrgn=0; for value2 = 1 to slen-1 begin sumrgn=sumrgn+truerange[value2]; end; for value1=slen to llen begin sumrgn=sumrgn+truerange[value1]; if sumrgn > 0 then begin avergn=sumrgn/value1; mult=1/(avergn*nalf[value1]); rgeh=(h-l[value1])*mult; rgel=(h[value1]-l)*mult; if rgeh > rgehmax then rgehmax=rgeh; if rgel > rgelmax then rgelmax=rgel; end; {if sumrgn} end;{for loop}\"",
+   "E|\"If rgehmax >= xoh and rgelmax < xbot Then Buy Next Bar at market;\"",
+   "X|[only when the input Mark is 1, default Mark(0)] \"if date=lastcalcdate and mark=1 then begin if marketposition=-1 then Buy to Cover(\"SMrkToMkt\") This Bar on close; if marketposition=1 then Sell(\"LMrkToMrt\") This Bar on close;\""
+  ],
+  "short": [
+   "F|\"input: Mark(0),xbot(0.9), date6(971231),slen6(8),llen6(21),xoh6(0.650),xol6(0.850),alf6(0.75), date5(961231),slen5(8),llen5(21),xoh5(0.650),xol5(0.850),alf5(0.75), date4(951231),slen4(8),llen4(21),xoh4(0.650),xol4(0.850),alf4(0.75), date3(941231),slen3(6),llen3(21),xoh3(1.000),xol3(0.950),alf3(0.75), date2(931231),slen2(6),llen2(21),xoh2(0.950),xol2(0.950),alf2(0.75), slen1(6),llen1(21),xoh1(0.950),xol1(0.950),alf1(0.75);\"",
+   "F|\"if date > date2 and flag2=0 then begin flag2=1; slen=slen2; llen=llen2; xoh=xoh2; xol=xol2; alf=alf2; end; if date > date3 and flag3=0 then begin flag3=1; slen=slen3; llen=llen3; xoh=xoh3; xol=xol3; alf=alf3; end; if date > date4 and flag4=0 then begin flag4=1; slen=slen4; llen=llen4; xoh=xoh4; xol=xol4; alf=alf4; end; if date > date5 and flag5=0 then begin flag5=1; slen=slen5; llen=llen5; xoh=xoh5; xol=xol5; alf=alf5; end; if date > date6 and flag6=0 then begin flag6=1; slen=slen6; llen=llen6; xoh=xoh6; xol=xol6; alf=alf6; end;\"",
+   "F|\"rgehmax=0; rgelmax=0; sumrgn=0; for value2 = 1 to slen-1 begin sumrgn=sumrgn+truerange[value2]; end; for value1=slen to llen begin sumrgn=sumrgn+truerange[value1]; if sumrgn > 0 then begin avergn=sumrgn/value1; mult=1/(avergn*nalf[value1]); rgeh=(h-l[value1])*mult; rgel=(h[value1]-l)*mult; if rgeh > rgehmax then rgehmax=rgeh; if rgel > rgelmax then rgelmax=rgel; end; {if sumrgn} end;{for loop}\"",
+   "E|\"If rgelmax >= xol and rgehmax < xbot Then Sell Short Next Bar at market;\"",
+   "X|[only when the input Mark is 1, default Mark(0)] \"if date=lastcalcdate and mark=1 then begin if marketposition=-1 then Buy to Cover(\"SMrkToMkt\") This Bar on close; if marketposition=1 then Sell(\"LMrkToMrt\") This Bar on close;\""
+  ]
+ },
+ "alfrd_onyx_daily": {
+  "source": "Alfaranda CTA, Onyx System for TS (alfaranda.com), Open_Code.rar > Open_Code.txt, branch IF DATACOMPRESSION=2 (long and short) (no page number)",
+  "long": [
+   "F|\"IF DATACOMPRESSION=2 THEN BEGIN MIDP=(H+L)/2\"",
+   "E|\"IF OPEN<L[1] AND C>OPEN AND C>MIDP THEN Buy(\"Buy\") This Bar ;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"IF DATACOMPRESSION=2 THEN BEGIN MIDP=(H+L)/2\"",
+   "E|\"IF OPEN>H[1] AND C<OPEN AND C<MIDP THEN Sell Short(\"Sell \") This Bar ;\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "alfrd_onyx_intraday": {
+  "source": "Alfaranda CTA, Onyx System for TS (alfaranda.com), Open_Code.rar > Open_Code.txt, branch IF DATACOMPRESSION=1 (long and short) (no page number)",
+  "long": [
+   "F|\"INPUT:ORDTIME(1600);\"",
+   "F|\"IF DATACOMPRESSION=1 THEN BEGIN IF D>D[1] THEN BEGIN OPENDAY=OPEN; PREVHI=IDHIGH[1]; PREVLO=IDLOW[1];\"",
+   "E|\"IF T>=ORDTIME AND T[1]<ORDTIME THEN BEGIN MIDP=(IDHIGH+IDLOW)/2;\"",
+   "E|\"IF OPENDAY<PREVLO AND C>OPENDAY AND C>MIDP THEN Buy(\"Buy2\") This Bar ;\"",
+   "X|\"IF MP=1 AND OPEN<ENTRYPRICE THEN Sell(\"LX\") This Bar ;\""
+  ],
+  "short": [
+   "F|\"INPUT:ORDTIME(1600);\"",
+   "F|\"IF DATACOMPRESSION=1 THEN BEGIN IF D>D[1] THEN BEGIN OPENDAY=OPEN; PREVHI=IDHIGH[1]; PREVLO=IDLOW[1];\"",
+   "E|\"IF T>=ORDTIME AND T[1]<ORDTIME THEN BEGIN MIDP=(IDHIGH+IDLOW)/2;\"",
+   "E|\"IF OPENDAY>PREVHI AND C<OPENDAY AND C<MIDP THEN Sell Short(\"Sell2 \") This Bar ;\"",
+   "X|\"IF MP=-1 AND OPEN>ENTRYPRICE THEN Buy to Cover(\"SX \") This Bar ;\""
+  ]
+ }
+}

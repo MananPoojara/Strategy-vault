@@ -1,0 +1,31 @@
+{
+ "kpss_jusb": {
+  "source": "Seasonal Stock Market Trends, Ch. 9 Model 3: Jay's Ultimate Seasonal Barometer, PDF p.300 (long) and p.300 (short)",
+  "long": [
+   "F|When the KTI is at 2, we will simply hold cash, earning a nominal interest rate of 1 percent per year.",
+   "E|When the KTI is at 5 or more, we will hold the Dow using two-to-one leverage.",
+   "E|When the KTI is at 3 or 4, we will hold the Dow using no leverage.",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|When the KTI is at 2, we will simply hold cash, earning a nominal interest rate of 1 percent per year.",
+   "E|When the KTI is at any level below 2 (i.e., –1, 0, or 1), we will hold a short position in the Dow.",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "kpss_ujbs": {
+  "source": "Seasonal Stock Market Trends, Ch. 2 The Ultimate January Barometer System, PDF p.57 (long) and p.57 (short)",
+  "long": [
+   "F|If the JayNewary barometer registers a reading of 1 and the month of January as a whole registers a loss, we will sit out the stock market and hold cash until the end of the year.",
+   "E|We will hold a long position in the Dow each year during the month of January.",
+   "E|If the JayNewary barometer registers a reading of 3, we will go long the Dow using two-to-one leverage.",
+   "E|If the JayNewary barometer registers a reading of 2 and/or if the month of January as a whole registers a gain, we will buy the Dow (without leverage).",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|If the JayNewary barometer registers a reading of 1 and the month of January as a whole registers a loss, we will sit out the stock market and hold cash until the end of the year.",
+   "E|If the JayNewary barometer registers a reading of 0, we will sell short the Dow",
+   "X|and hold that short position until the end of the year."
+  ]
+ }
+}

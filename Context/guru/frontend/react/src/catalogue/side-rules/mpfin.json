@@ -1,0 +1,23 @@
+{
+ "mpfin_zrev": {
+  "source": "Mastering Python for Finance, MeanRevertingStrategy (Ch. on backtesting), PDF p.488-490 (text-file page markers)",
+  "long": [
+   "F|lookback_intervals=20, buy_threshold=-1.5, sell_threshold=1.5",
+   "F|z_score = ((returns - returns.mean()) / returns.std())[-1]",
+   "E|if self.buy_threshold > signal_value and not self.is_long:",
+   "E|As soon as the z-score exceeds our buying threshold value, a buy signal is generated. We can either close a short position or enter into a long position by sending a buy market order to our broker.",
+   "E|In our backtest system, orders are executed at the opening of the next day.",
+   "X|elif self.sell_threshold < signal_value and not self.is_short:",
+   "X|Conversely, when the z-score exceeds our selling threshold value, a sell signal is generated. We can either close a long position or enter into a short position by sending a sell market order to our broker."
+  ],
+  "short": [
+   "F|lookback_intervals=20, buy_threshold=-1.5, sell_threshold=1.5",
+   "F|z_score = ((returns - returns.mean()) / returns.std())[-1]",
+   "E|elif self.sell_threshold < signal_value and not self.is_short:",
+   "E|Conversely, when the z-score exceeds our selling threshold value, a sell signal is generated. We can either close a long position or enter into a short position by sending a sell market order to our broker.",
+   "E|In our backtest system, orders are executed at the opening of the next day.",
+   "X|if self.buy_threshold > signal_value and not self.is_long:",
+   "X|As soon as the z-score exceeds our buying threshold value, a buy signal is generated. We can either close a short position or enter into a long position by sending a buy market order to our broker."
+  ]
+ }
+}

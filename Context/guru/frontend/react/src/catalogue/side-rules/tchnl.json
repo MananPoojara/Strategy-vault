@@ -1,0 +1,34 @@
+{
+ "tchnl_bands": {
+  "source": "TrendChannel Pro System (trendchannel.com), CODE.rar file \"TrendChannel System.txt\" (extracted and read in full; no PDF page) and Operating Manual PDF p.1 (next-open fills, no intraday stops)",
+  "long": [
+   "F|\"Inputs: len(67),PB(4);\" \"Value1=XAverage(close,len);\" \"Value2=Average(AbsValue(c-c[1]),len)*PB;\" \"Value3=Value1+Value2;\" \"Value4=Value1-Value2;\"",
+   "E|\"If MarketPosition<1 and close>Value3 then Buy(\\\"LE\\\") tomorrow at the market;\"",
+   "X|\"If MarketPosition>0 and close<Value1 then Sell(\\\"LX\\\") tomorrow at the market;\""
+  ],
+  "short": [
+   "F|\"Inputs: len(67),PB(4);\" \"Value1=XAverage(close,len);\" \"Value2=Average(AbsValue(c-c[1]),len)*PB;\" \"Value3=Value1+Value2;\" \"Value4=Value1-Value2;\"",
+   "E|\"If MarketPosition>-1 and close<Value4 then Sell Short(\\\"SE\\\") tomorrow at the market;\"",
+   "X|\"If MarketPosition<0 and close>Value1 then Buy to Cover(\\\"SX\\\") tomorrow at the market;\""
+  ]
+ },
+ "tchnl_rsi34": {
+  "source": "TrendChannel Operating Manual PDF p.3 (text layer; PDF p.1 for the trend definitions): signals in prose and the TradeStation6 EasyLanguage formula",
+  "long": [
+   "F|\"Set the daily bar RSI Parameter at 34.\"",
+   "F|\"If currentbar > 1 then begin\"",
+   "E|\"Long signal: If RSI > 55, Then, buy at-the-market on the next day's open.\"",
+   "E|\"If MarketPosition<1 and Rsi(close,34)> 55 then Buy (\\\"LE\\\") tomorrow at the market;\"",
+   "X|\"Long liquidation signal: If Long and if RSI <  50, Then, sell at-the-market on the next day's open.\"",
+   "X|\"If MarketPosition>0 and Rsi(close,34) < 50 then Sell(\\\"LX\\\") tomorrow at the market;\""
+  ],
+  "short": [
+   "F|\"Set the daily bar RSI Parameter at 34.\"",
+   "F|\"If currentbar > 1 then begin\"",
+   "E|\"Short Signal: If RSI < 45, Then, sell at-the-market on the next day's open.\"",
+   "E|\"If MarketPosition>-1 and Rsi(close,34) < 45 then Sell Short (\\\"SE\\\") tomorrow at the market;\"",
+   "X|\"Short liquidation signal: If Short and if RSI > 50, Then, buy at-the-market on the next day's open.\"",
+   "X|\"If MarketPosition<0 and Rsi(close,34) crosses above 50 then Buy to Cover(\\\"SX\\\") tomorrow at the market;\""
+  ]
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "elliottichi_tk": {
+  "source": "Ichimoku Charts (Nicole Elliott), Ch.2, PDF p.27 (printed 14) and p.28 (15)",
+  "long": [
+   "F|Ichimoku charts differ from Western ones in that they are not drawn using daily closing prices. Instead, 'mid-prices' are used. This method takes the average of the high and low price of the day (simply adding the high and low price and dividing by two).",
+   "F|For Ichimoku charts we use two specific moving averages which are: 1. Tenkan-sen (\"Conversion Line\"): is a nine-day moving average, and 2. Kijun-sen (\"Base Line\"): is a twenty six-day moving average.",
+   "E|When the short term average is above the longer term one, the trend is to higher prices;",
+   "E|As usual, the shorter moving average whips around the longer one, giving points at which positions should be switched from long to short and vice-versa.",
+   "X|A position is held until these reverse."
+  ],
+  "short": [
+   "F|Ichimoku charts differ from Western ones in that they are not drawn using daily closing prices. Instead, 'mid-prices' are used. This method takes the average of the high and low price of the day (simply adding the high and low price and dividing by two).",
+   "F|For Ichimoku charts we use two specific moving averages which are: 1. Tenkan-sen (\"Conversion Line\"): is a nine-day moving average, and 2. Kijun-sen (\"Base Line\"): is a twenty six-day moving average.",
+   "E|when the short term average drops below the longer one, that is a sell signal.",
+   "E|As usual, the shorter moving average whips around the longer one, giving points at which positions should be switched from long to short and vice-versa.",
+   "X|A position is held until these reverse."
+  ]
+ }
+}

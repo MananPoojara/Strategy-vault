@@ -1,0 +1,17 @@
+{
+ "scsrcc_ma_z": {
+  "source": "Stocks & Commodities V.18:1, \"Are Two Channels Better Than One?\" (Reverre), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"We can visualize the same information by taking the algebraic difference between GE and its moving average, expressed as a multiple of its standard deviation (that is, volatility).\"",
+   "F|\"Suppose you are playing a trend. Figure 3 carries all the trading signals for a trigger set at 1.5 standard deviations.\"",
+   "E|\"you take a long position every time that difference goes above the trigger, typically between one and 1.5 standard deviations.\"",
+   "X|\"If you keep the position one single day and trade on a single share from close to close\""
+  ],
+  "short": [
+   "F|\"We can visualize the same information by taking the algebraic difference between GE and its moving average, expressed as a multiple of its standard deviation (that is, volatility).\"",
+   "F|\"Suppose you are playing a trend. Figure 3 carries all the trading signals for a trigger set at 1.5 standard deviations.\"",
+   "E|\"Alternatively, you go short whenever it goes below between -1.5 and -1 standard deviations.\"",
+   "X|\"If you keep the position one single day and trade on a single share from close to close\""
+  ]
+ }
+}

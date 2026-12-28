@@ -1,0 +1,86 @@
+{
+ "ctm_euro_mom": {
+  "source": "Currency Trader, April 2009, \"Revisiting the Euro momentum system\", PDF p.24-26 (long and short)",
+  "long": [
+   "F|\"Momentum indicator = current price/(highn – lown) where: n is the look-back period\"",
+   "F|\"The calculations are modified to range between -1.00 and +1.00 rather than zero and 1.00.\"",
+   "E|\"Go long on the next day's open when the 30-day momentum is above 0.60 and the five-day momentum is below -0.80 (-80 percent).\"",
+   "X|\"Exit any remaining trades after nine days.\""
+  ],
+  "short": [
+   "F|\"Momentum indicator = current price/(highn – lown) where: n is the look-back period\"",
+   "F|\"The calculations are modified to range between -1.00 and +1.00 rather than zero and 1.00.\"",
+   "E|\"Go short on the next day's open when the 60-day momentum is below -0.60 and the 10-day momentum is above +0.80 (+80 percent).\"",
+   "X|\"Exit any remaining trades after nine days.\""
+  ]
+ },
+ "ctm_hh2": {
+  "source": "Currency Trader, January 2006, \"Narrowing breakout channels\" (Currency System Analysis), PDF p.36-37 (long and short)",
+  "long": [
+   "E|\"Go long at stop at the second highest high of the last 20 days.\"",
+   "X|\"Exit long and go short at stop at the second lowest low of the last 20 days.\""
+  ],
+  "short": [
+   "E|\"Exit long and go short at stop at the second lowest low of the last 20 days.\"",
+   "X|\"Go long at stop at the second highest high of the last 20 days.\""
+  ]
+ },
+ "ctm_hlr40": {
+  "source": "Currency Trader, August 2006, \"HLR breakout\" (Currency System Analysis), PDF p.28-29 (long and short)",
+  "long": [
+   "F|\"HighestLowestRange (HLR) indicator, which shows price’s relative location within the high-low range of the past x bars.\"",
+   "F|\"The test will apply these parameters to an HLR based on a 40-day breakout system.\"",
+   "E|\"Go long the next day at the market when the HLR indicator rises above 0.8.\"",
+   "X|\"Exit long and go short the next day at the market when the HLR indicator drops below 0.2.\""
+  ],
+  "short": [
+   "F|\"HighestLowestRange (HLR) indicator, which shows price’s relative location within the high-low range of the past x bars.\"",
+   "F|\"The test will apply these parameters to an HLR based on a 40-day breakout system.\"",
+   "E|\"Exit long and go short the next day at the market when the HLR indicator drops below 0.2.\"",
+   "X|\"Go long the next day at the market when the HLR indicator rises above 0.8.\""
+  ]
+ },
+ "ctm_ichimoku_tk": {
+  "source": "Currency Trader, March 2006, \"Ichimoku\", PDF p.21-22 (long and short)",
+  "long": [
+   "F|\"they use the midpoint of the range (highest high minus lowest low) over the past nine and 26 bars, respectively\"",
+   "E|\"going long when the tenkan sen line crossed above the kijun sen line\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"they use the midpoint of the range (highest high minus lowest low) over the past nine and 26 bars, respectively\"",
+   "E|\"going short when the tenkan sen line crossed below the kijun sen line\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "ctm_invmart": {
+  "source": "Currency Trader, February 2006, \"Inverse Martingale rule\" (Currency System Analysis), PDF p.38-39 (long and short)",
+  "long": [
+   "E|\"a) Go long with a stop order at three times the 10-day ATR above the close\"",
+   "X|\"Set a profit target and a stop order at three times the 10-day ATR from the entry price. Exit if the stop is reached, reverse direction, and start again with one position.\"",
+   "E|\"Double the position if profit target is reached. Set both profit targets at three times the 10-day ATR below (or above) the most recent entry price.\"",
+   "E|\"Double the position a maximum of three times. After that, exit all positions either at limit (profit target) or at stop (stop loss) at twice the 10-day ATR from the last entry.\""
+  ],
+  "short": [
+   "E|\"b) sell short at stop at three times the 10-day ATR below the close.\"",
+   "X|\"Set a profit target and a stop order at three times the 10-day ATR from the entry price. Exit if the stop is reached, reverse direction, and start again with one position.\"",
+   "E|\"Double the position if profit target is reached. Set both profit targets at three times the 10-day ATR below (or above) the most recent entry price.\"",
+   "E|\"Double the position a maximum of three times. After that, exit all positions either at limit (profit target) or at stop (stop loss) at twice the 10-day ATR from the last entry.\""
+  ]
+ },
+ "ctm_trend_str": {
+  "source": "Currency Trader, March 2006, \"Trend Strength indicator\" (Currency System Analysis), PDF p.28-29 (long and short)",
+  "long": [
+   "F|\"The system tested here uses a Trend Strength indicator based on six SMAs with look-back periods ranging from 10 to 60 days (in steps of 10).\"",
+   "E|\"Enter long next day at market when the Trend Strength indicator reaches +100.\"",
+   "X|\"Exit long next day at market when the Trend Strength indicator crosses below zero.\"",
+   "X|\"Stop-loss: Exit with a loss on a move above the highest SMA value at the time of entry.\""
+  ],
+  "short": [
+   "F|\"The system tested here uses a Trend Strength indicator based on six SMAs with look-back periods ranging from 10 to 60 days (in steps of 10).\"",
+   "E|\"Enter short next day at market when the Trend Strength indicator reaches -100.\"",
+   "X|\"Exit short next day at market when the Trend Strength indicator crosses above zero.\"",
+   "X|\"Stop-loss: Exit with a loss on a move above the highest SMA value at the time of entry.\""
+  ]
+ }
+}

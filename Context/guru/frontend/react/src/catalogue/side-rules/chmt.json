@@ -1,0 +1,15 @@
+{
+ "chmt_tree": {
+  "source": "Machine Trading (Chan), ch. 4 (regression tree), PDF p.106, 107 (long) and p.106, 107 (short)",
+  "long": [
+   "F|We can try our hands at the regression tree algorithm on the same set of data, predictors, and response variable (future one-day return of SPY)",
+   "E|the sequence is x2 < 0.015314, x1 < −0.00244162, x1 < −0.0139236, which we can paraphrase as ret2 < 1.53% and ret1 < −1.39%. This can be used as a ready-made trading rule for buying SPY.",
+   "X|If we buy SPY at the close and hold it one day according to the long rule"
+  ],
+  "short": [
+   "F|We can try our hands at the regression tree algorithm on the same set of data, predictors, and response variable (future one-day return of SPY)",
+   "E|The single inequality that leads to that can be paraphrased as ret2 >= 1.53%. This can be used as a trading rule for shorting SPY.",
+   "X|short SPY and hold it one day according to the short rule"
+  ]
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "tlpro_ma50": {
+  "source": "DraKoln, Trade Like a Pro, PDF p.113 (both), p.153 and pp.182-183 (long), p.114 and p.155 (short)",
+  "long": [
+   "F|\"the 50-day moving average (MA) is a key way to be able to see whether the market is a bullish or bearish market\"",
+   "E|\"In Figure 10.7 a trader has entered the S&P 500 on a 50-day MA crossover.\"",
+   "X|\"If the long futures contract is exited when the market crosses back below the 50-day MA\"",
+   "X|\"In Figure 10.8 we see the S&P 500 drop in value and come back to the 50-day MA. At that time the long position and the sold call should be exited.\""
+  ],
+  "short": [
+   "F|\"the 50-day moving average (MA) is a key way to be able to see whether the market is a bullish or bearish market\"",
+   "E|\"Swing or position traders would have most likely attempted to simply short the market once it crossed the 50-day MA.\"",
+   "X|\"Eventually it hits the 50-day MA on the way up. This is definitely the cue to exit the spot euro position.\""
+  ]
+ }
+}

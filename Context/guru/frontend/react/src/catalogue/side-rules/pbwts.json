@@ -1,0 +1,342 @@
+{
+ "pbwts_adx_ma": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.4 ADX and Moving Average based Strategy, PDF p.88 (long and short)",
+  "long": [
+   "F|adxVal = Adx(adxLength);",
+   "E|if(adxVal>=15) then {we are in trending mode} begin if(Average(Close,mavLength1) crosses above Average(Close,mavLength2)) then buy tomorrow at High stop;",
+   "X|if(adxVal<15) then {we are not in trending mode) begin if(MarketPosition = 1) then Sell next bar at Lowest(Low,4) stop;"
+  ],
+  "short": [
+   "F|adxVal = Adx(adxLength);",
+   "E|if(Average(Close,mavLength1) crosses below Average(Close,mavLength2)) then sellshort tomorrow at Low stop;",
+   "X|if(adxVal<15) then {we are not in trending mode) begin if(MarketPosition = 1) then Sell next bar at Lowest(Low,4) stop; if(MarketPosition = -1) then BuyToCover next bar at Highest(High,4) stop;"
+  ]
+ },
+ "pbwts_ma_channel": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.4 Embedded Functions, PDF p.89 (long and short)",
+  "long": [
+   "F|value1 = Highest(Average(Close,movAvgLength1),channelLength);",
+   "E|Buy tomorrow at value1 stop;",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|value2 = Lowest (Average(Close,movAvgLength1),channelLength);",
+   "E|Sellshort tomorrow at value2 stop;",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "pbwts_king_keltner": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.6 King Keltner Pseudocode, PDF p.129-130 (long and short)",
+  "long": [
+   "F|movAvg = Average(((High + Low + Close)/3),40)",
+   "F|upBand = movAvg + Average(TrueRange,40)",
+   "E|A long position will be initiated when today's movAvg is greater than yesterday's and market action >= upBand",
+   "X|A long position will be liquidated when today's market action <= liquidPoint",
+   "F|liquidPoint = Average(((High + Low + Close)/3),40)"
+  ],
+  "short": [
+   "F|movAvg = Average(((High + Low + Close)/3),40)",
+   "F|dnBand = movAvg - Average(TrueRange,40)",
+   "E|A short position will be initiated when today's movAvg is less than yesterday's and market action <= dnBand",
+   "X|A short position will be liquidated when today's market action >= liquidPoint",
+   "F|liquidPoint = Average(((High + Low + Close)/3),40)"
+  ]
+ },
+ "pbwts_bollinger_bandit": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.6 Bollinger Bandit Program, PDF p.133-134 (long and short)",
+  "long": [
+   "F|upBand = BollingerBand(Close,bollingerLengths,1.25);",
+   "F|rocCalc = Close - Close[rocCalcLength-1];",
+   "E|if(MarketPosition <> 1 and rocCalc > 0) then Buy(\"BanditBuy\")tomorrow upBand stop;",
+   "F|if(MarketPosition = 0) then liqDays = liqLength;",
+   "F|if(MarketPosition <> 0) then begin liqDays = liqDays - 1; liqDays = MaxList(liqDays,10); end;",
+   "X|if(MarketPosition = 1 and Average(Close,liqDays) < upBand) then Sell(\"Long Liq\") tomorrow Average(Close,liqDays) stop;"
+  ],
+  "short": [
+   "F|dnBand = BollingerBand(Close,bollingerLengths,-1.25);",
+   "F|rocCalc = Close - Close[rocCalcLength-1];",
+   "E|if(MarketPosition <>-1 and rocCalc < 0) then SellShort(\"BanditSell\") tomorrow dnBand stop;",
+   "F|if(MarketPosition = 0) then liqDays = liqLength;",
+   "F|if(MarketPosition <> 0) then begin liqDays = liqDays - 1; liqDays = MaxList(liqDays,10); end;",
+   "X|if(MarketPosition = -1 and Average(Close,liqDays) > dnBand) then BuyToCover(\"Short Liq\") tomorrow Average(Close,liqDays) stop;"
+  ]
+ },
+ "pbwts_dbs2": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.6 Dynamic Break Out II Program, PDF p.145-146 (long and short)",
+  "long": [
+   "F|todayVolatility = StandardDev(Close,30,1);",
+   "F|yesterDayVolatility = StandardDev(Close[1],30,1);",
+   "F|deltaVolatility = (todayVolatility - yesterDayVolatility)/todayVolatility;",
+   "F|lookBackDays = lookBackDays * (1 + deltaVolatility);",
+   "F|lookBackDays = Round(lookBackDays,0);",
+   "F|lookBackDays = MinList(lookBackDays,ceilingAmt);",
+   "F|lookBackDays = MaxList(lookBackDays,floorAmt);",
+   "F|upBand = BollingerBand(Close,lookBackDays,+bolBandTrig);",
+   "F|buyPoint = Highest(High,lookBackDays);",
+   "F|longLiqPoint = Average(Close,lookBackDays);",
+   "E|if(Close > upBand) then Buy(\"DBS-2 Buy\") tomorrow at buyPoint stop;",
+   "X|if(MarketPosition = 1) then Sell(\"LongLiq\") tomorrow at longLiqPoint stop;"
+  ],
+  "short": [
+   "F|todayVolatility = StandardDev(Close,30,1);",
+   "F|yesterDayVolatility = StandardDev(Close[1],30,1);",
+   "F|deltaVolatility = (todayVolatility - yesterDayVolatility)/todayVolatility;",
+   "F|lookBackDays = lookBackDays * (1 + deltaVolatility);",
+   "F|lookBackDays = Round(lookBackDays,0);",
+   "F|lookBackDays = MinList(lookBackDays,ceilingAmt);",
+   "F|lookBackDays = MaxList(lookBackDays,floorAmt);",
+   "F|dnBand = BollingerBand(Close,lookBackDays,-bolBandTrig);",
+   "F|sellPoint = Lowest(Low,lookBackDays);",
+   "F|shortLiqPoint = Average(Close,lookBackDays);",
+   "E|if(Close < dnBand) then SellShort(\"DBS-2 Sell\") tomorrow at sellPoint stop;",
+   "X|if(MarketPosition = -1) then BuyToCover(\"ShortLiq\") tomorrow at shortLiqPoint stop;"
+  ]
+ },
+ "pbwts_dbs2_fade": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, App. B DBS II Fade, PDF p.328 (long and short)",
+  "long": [
+   "F|This version of the DBS buys when the original DBS sold and sells when the original DBS bought.",
+   "F|todayVolatility = StdDev(Close,30);",
+   "F|yesterDayVolatility = StdDev(Close[1],30);",
+   "F|deltaVolatility = (todayVolatility - yesterDayVolatility)/todayVolatility;",
+   "F|lookBackDays = lookBackDays * (1 + deltaVolatility);",
+   "F|lookBackDays = Round(lookBackDays,0);",
+   "F|lookBackDays = MinList(lookBackDays,ceilingAmt);",
+   "F|lookBackDays = MaxList(lookBackDays,floorAmt);",
+   "F|dnBand = BollingerBand(Close,lookBackDays,-bolBandTrig);",
+   "F|sellPoint = Lowest(Low,lookBackDays);",
+   "F|longLiqPoint = Average(Close,lookBackDays);",
+   "E|if(Close < dnBand) then Buy(\"DBS-2 Sell\") tomorrow at sellPoint limit;",
+   "X|if(MarketPosition = 1) then ExitLong(\"LongLiq\") tomorrow at longLiqPoint limit;"
+  ],
+  "short": [
+   "F|This version of the DBS buys when the original DBS sold and sells when the original DBS bought.",
+   "F|todayVolatility = StdDev(Close,30);",
+   "F|yesterDayVolatility = StdDev(Close[1],30);",
+   "F|deltaVolatility = (todayVolatility - yesterDayVolatility)/todayVolatility;",
+   "F|lookBackDays = lookBackDays * (1 + deltaVolatility);",
+   "F|lookBackDays = Round(lookBackDays,0);",
+   "F|lookBackDays = MinList(lookBackDays,ceilingAmt);",
+   "F|lookBackDays = MaxList(lookBackDays,floorAmt);",
+   "F|upBand = BollingerBand(Close,lookBackDays,+bolBandTrig);",
+   "F|buyPoint = Highest(High,lookBackDays);",
+   "F|shortLiqPoint = Average(Close,lookBackDays);",
+   "E|if(Close > upBand) then Sell(\"DBS-2 Buy\") tomorrow at buyPoint limit;",
+   "X|if(MarketPosition = -1) then ExitShort(\"ShortLiq\") tomorrow at shortLiqPoint limit;"
+  ]
+ },
+ "pbwts_seasonal": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.6 Seasonal Soybean System, PDF p.148-150 (long and short)",
+  "long": [
+   "F|monthAndDay = Mod(Date of tomorrow,10000);",
+   "F|This system will trade the soybeans and will only take long signals from March 1 to July 1",
+   "E|if(monthAndDay >= goLongStart and monthAndDay <= goLongEnd) then begin buy(\"Seasonal Buy\") tomorrow at Open;",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|monthAndDay = Mod(Date of tomorrow,10000);",
+   "F|short signals from July 2 to February 28.",
+   "E|if(monthAndDay >= goShortStart or monthAndDay <= goShortEnd) then {Notice that we had to use \"or\" instead of \"and\"—this is due to the goShortEnd date is less than the goShortStart date} begin sellShort(\"Seasonal Sell\") tomorrow at Open;",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "pbwts_thermostat": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.6 Thermostat Program, PDF p.139-140 (long and short)",
+  "long": [
+   "F|cmiVal = ChoppyMarketIndex(30);",
+   "F|trendLokBuy = Average(Low,3);",
+   "F|keyOfDay = (High + Low + Close)/3;",
+   "F|if(Close > keyOfDay) then sellEasierDay = 1;",
+   "F|if(Close <= keyOfDay) then buyEasierDay = 1;",
+   "F|if(buyEasierDay = 1) then begin swingBuyPt = Open of tomorrow + swingPrcnt1*AvgTrueRange(atrLength);",
+   "F|if(sellEasierDay = 1) then begin swingBuyPt = Open of tomorrow + swingPrcnt2*AvgTrueRange(atrLength);",
+   "F|swingBuyPt = MaxList(swingBuyPt,trendLokBuy);",
+   "F|trendBuyPt = BollingerBand(Close,bollingerLengths,numStdDevs);",
+   "E|if(cmiVal < swingTrendSwitch)then begin if (MarketPosition <> 1) then Buy(\"SwingBuy\") next bar at swingBuyPt stop;",
+   "E|[else] Buy(\"TrendBuy\") next bar at trendBuyPt stop;",
+   "F|swingProtStop = 3*AvgTrueRange(atrLength);",
+   "X|Sell from Entry(\"TrendBuy\") next bar at Average(Close,trendLiqLength) stop;",
+   "X|Sell from Entry(\"SwingBuy\") next bar at EntryPrice - swingProtStop stop;"
+  ],
+  "short": [
+   "F|cmiVal = ChoppyMarketIndex(30);",
+   "F|trendLokSell= Average(High,3);",
+   "F|keyOfDay = (High + Low + Close)/3;",
+   "F|if(Close > keyOfDay) then sellEasierDay = 1;",
+   "F|if(Close <= keyOfDay) then buyEasierDay = 1;",
+   "F|[when buyEasierDay = 1] swingSellPt = Open of tomorrow - swingPrcnt2*AvgTrueRange(atrLength);",
+   "F|[when sellEasierDay = 1] swingSellPt = Open of tomorrow - swingPrcnt1*AvgTrueRange(atrLength);",
+   "F|swingSellPt = MinList(swingSellPt,trendLokSell);",
+   "F|trendSellPt = BollingerBand(Close,bollingerLengths,- numStdDevs);",
+   "E|if(MarketPosition <> -1) then SellShort(\"SwingSell\") next bar at swingSellPt stop;",
+   "E|[else] SellShort(\"TrendSell\") next bar at trendSellPt stop;",
+   "F|swingProtStop = 3*AvgTrueRange(atrLength);",
+   "X|BuyToCover from Entry(\"TrendSell\") next bar at Average(Close,trendLiqLength) stop;",
+   "X|BuyToCover from Entry(\"SwingSell\") next bar at EntryPrice + swingProtStop stop;"
+  ]
+ },
+ "pbwts_super_combo": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.6 Super Combo Code, PDF p.152-153 and p.160-163 (long and short)",
+  "long": [
+   "F|averageRange = Average(Range,10) of Data2;",
+   "F|yesterdayOCRRange = AbsValue(Open of Data2-Close of Data2);",
+   "F|averageOCRange = Average(AbsValue(Open of Data2-Close of Data2),10);",
+   "F|if(yesterdayOCRRange< 0.85*averageOCRange) then canTrade = 1;",
+   "F|if(Close of Data2 <= Close[1] of Data2) then buyEasierDay = TRUE;",
+   "F|if(Close of Data2 > Close[1] of Data2) then sellEasierDay = TRUE;",
+   "F|no trade can be taken within 30 minutes of the open time.",
+   "F|[buy easier day] buyBOPoint = Open of data1 + thrustPrcnt1*averageRange;",
+   "F|[sell easier day] buyBOPoint = Open of data1 + thrustPrcnt2*averageRange;",
+   "F|shortBreakPt = Low of Data2 - breakOutPrcnt*averageRange;",
+   "F|longFBOPoint = Low of Data2 + failedBreakOutPrcnt*averageRange;",
+   "F|if(Low < intraLow ) then intraLow = Low;",
+   "F|intraTradeHigh = MaxList(intraTradeHigh,High);",
+   "F|buysToday = 1;",
+   "E|if(buysToday = 0 and Time < initTradesEndTime) then Buy(\"LBreakOut\") next bar at buyBOPoint stop;",
+   "E|if(intraLow < shortBreakPt and buysToday = 0 and Time < initTradesEndTime) then Buy(\"BfailedBO\") next bar at longFBOPoint stop;",
+   "E|if(Time < liqRevEndTime and buysToday = 0 and shortLiqPoint <> EntryPrice and BarsSinceEntry ≥4) then begin Buy(\"ShortLiqRev\") next bar at shortLiqPoint stop;",
+   "X|longLiqPoint = EntryPrice - protStopPrcnt1*averageRange;",
+   "X|longLiqPoint = MinList(longLiqPoint,EntryPrice - protStopAmt);",
+   "X|if(MarketPosition(1) = -1 and BarsSinceEntry = 1 and High[1] >= shortLiqPoint and shortLiqPoint < shortFBOPoint) then currTrdType = -2;",
+   "X|if(currTrdType = -2) then begin longLiqPoint = EntryPrice - protStopPrcnt2*averageRange;",
+   "X|if(intraTradeHigh >= EntryPrice + breakEvenPrcnt*averageRange) then longLiqPoint = EntryPrice;",
+   "X|if(Time >= initTradesEndTime) then longLiqPoint = MaxList(longLiqPoint,Lowest(Low,3));",
+   "X|[otherwise] Sell(\"LongLiq\") next bar at longLiqPoint stop;",
+   "X|SetExitOnClose;"
+  ],
+  "short": [
+   "F|averageRange = Average(Range,10) of Data2;",
+   "F|yesterdayOCRRange = AbsValue(Open of Data2-Close of Data2);",
+   "F|averageOCRange = Average(AbsValue(Open of Data2-Close of Data2),10);",
+   "F|if(yesterdayOCRRange< 0.85*averageOCRange) then canTrade = 1;",
+   "F|if(Close of Data2 <= Close[1] of Data2) then buyEasierDay = TRUE;",
+   "F|if(Close of Data2 > Close[1] of Data2) then sellEasierDay = TRUE;",
+   "F|no trade can be taken within 30 minutes of the open time.",
+   "F|[buy easier day] sellBOPoint = Open of data1 - thrustPrcnt2*averageRange;",
+   "F|[sell easier day] sellBOPoint = Open of data1 - thrustPrcnt1*averageRange;",
+   "F|longBreakPt = High of Data2 + breakOutPrcnt*averageRange;",
+   "F|shortFBOPoint = High of Data2 - failedBreakOutPrcnt*averageRange;",
+   "F|if(High > intraHigh) then intraHigh = High;",
+   "F|intraTradeLow = MinList(intraTradeLow,Low);",
+   "F|sellsToday = 1;",
+   "E|if(sellsToday = 0 and Time < initTradesEndTime) then SellShort(\"SBreakout\") next bar at sellBOPoint stop;",
+   "E|if(intraHigh > longBreakPt and sellsToday = 0 and Time < initTradesEndTime) then SellShort(\"SfailedBO\") next bar at shortFBOPoint stop;",
+   "E|if(Time < liqRevEndTime and sellsToday = 0 and longLiqPoint <> EntryPrice and BarsSinceEntry ≥4) then begin SellShort(\"LongLiqRev\") next bar at longLiqPoint stop;",
+   "X|shortLiqPoint = EntryPrice+protStopPrcnt1*averageRange;",
+   "X|shortLiqPoint = MaxList(shortLiqPoint,EntryPrice + protStopAmt);",
+   "X|if(MarketPosition(1) = 1 and BarsSinceEntry(0) = 1 and Low [1] <= longLiqPoint and longLiqPoint > longFBOPoint) then currTrdType = +2;",
+   "X|if(currTrdType = +2) then begin shortLiqPoint = EntryPrice + protStopPrcnt2*averageRange;",
+   "X|if(intraTradeLow <= EntryPrice - breakEvenPrcnt*averageRange) then shortLiqPoint = EntryPrice;",
+   "X|if(Time >= initTradesEndTime) then shortLiqPoint = MinList(shortLiqPoint,Highest(High,3));",
+   "X|[otherwise] BuyToCover(\"ShortLiq\") next bar at shortLiqPoint stop;",
+   "X|SetExitOnClose;"
+  ]
+ },
+ "pbwts_ghost_trader": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.6 Ghost Trader (Ghost System Code and Real System Code), PDF p.166-169 (long and short)",
+  "long": [
+   "F|if(myPosition = 0 and Xaverage(Close[1],9) > Xaverage(High[1],19) and RSI(Close[1],9) crosses below 70 and High >= High[1]) then begin myEntryPrice = MaxList(Open,High[1]); {Check for a gap open} myPosition = 1; end;",
+   "F|if(myPosition = 1 and Low < Lowest(Low[1],20) )then begin value1 = MinList((Lowest(low[1],20)),Open); {Check for a gap open} myProfit = value1 - myEntryPrice {Calculate our trade profit/loss} myPosition = 0; end;",
+   "F|Only enter a new position if the last simulated or real trade was a loser.",
+   "E|if(marketPosition = 0 and myProfit < 0 and Xaverage(Close,9) > Xaverage(High,19) and RSI(Close,9) crosses below 70) then begin buy next bar at High stop;",
+   "X|if(marketPosition = 1) then sell next bar at Lowest(Low,20) stop;"
+  ],
+  "short": [
+   "F|if(myPosition = 0 and Xaverage(Close[1],9) < Xaverage(Low[1],19) and RSI(Close[1],9) crosses above 30 and Low <= Low[1]) then begin myEntryPrice = MinList(Open,Low[1]); myPosition =-1; end;",
+   "F|if(myPosition =-1 and High > Highest(High[1],20)) then begin value1 = MaxList((Highest(High[1],20)),Open);{Check again for a gap open} myProfit = myEntryPrice - value1; {Calculate our trade profit/loss} myPosition = 0; end;",
+   "F|Only enter a new position if the last simulated or real trade was a loser.",
+   "E|if(marketPosition = 0 and myProfit < 0 and Xaverage(Close,9) < Xaverage(Low,19) and RSI(Close,9) crosses above 30) then begin sellShort next bar at Low stop;",
+   "X|if(marketPosition =-1) then buytocover next bar at Highest(High,20) stop;"
+  ]
+ },
+ "pbwts_money_manager": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.6 The Money Manager Code, PDF p.170-171 (long and short)",
+  "long": [
+   "F|marketRisk = StdDev(Close,30) * BigPointValue;",
+   "F|numContracts = (initialCapital * rskAmt) / marketRisk;",
+   "E|Buy(\"MMBuy\") numContracts shares tomorrow at Highest(High,40) stop;",
+   "X|if(MarketPosition = 1) then Sell(\"LongLiq\") next bar at Lowest(Low,20) stop;"
+  ],
+  "short": [
+   "F|marketRisk = StdDev(Close,30) * BigPointValue;",
+   "F|numContracts = (initialCapital * rskAmt) / marketRisk;",
+   "E|SellShort(\"MMSell\") numContracts shares tomorrow at Lowest(Low,40) stop;",
+   "X|if(MarketPosition =-1) then BuyToCover(\"ShortLiq\") next bar at Highest(High,20) stop;"
+  ]
+ },
+ "pbwts_percent_r": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.7 Debugging and Output (Percent R code), PDF p.175-177 (long and short)",
+  "long": [
+   "F|System uses William's Percent R indicator to determine OB/OS situations",
+   "E|if(percentR(14) crosses above 20) then buy next bar at Highest(High,3) stop;",
+   "F|longLiqPoint = EntryPrice + 1.5 * Range;",
+   "F|We intended this stop to be a protective stop and not a profit objective.",
+   "F|This problem can be fixed simply by changing the “+” to a “–” in the line of code that sets the longLiqPoint.",
+   "X|if(MarketPosition = 1) then sell next bar at longLiqPoint stop;"
+  ],
+  "short": [
+   "F|System uses William's Percent R indicator to determine OB/OS situations",
+   "E|if(percentR(14) crosses below 80) then sellShort next bar at Lowest(Low,3) stop;",
+   "F|shortLiqPoint = EntryPrice + 1.5 * Range;",
+   "X|if(MarketPosition = -1) then buyToCover next bar at shortLiqPoint stop;"
+  ]
+ },
+ "pbwts_dow_oc": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.8 Day of Week Analysis, PDF p.194 (long and short)",
+  "long": [
+   "E|if(DayOfWeek(Date of Tomorrow) = whichDay) then begin if(buyOrSell = 1) then buy(\"Buy On Open\") at next bar at Open;",
+   "X|SetExitOnClose;"
+  ],
+  "short": [
+   "E|if(DayOfWeek(Date of Tomorrow) = whichDay) then begin if(buyOrSell = 1) then buy(\"Buy On Open\") at next bar at Open; if(buyOrSell = 2) then sellShort(\"Sell On Open\") at next bar at Open;",
+   "X|SetExitOnClose;"
+  ]
+ },
+ "pbwts_dow_oo": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.8 Day of Week Analysis (Tables 8.6 and 8.7), PDF p.194 (long and short)",
+  "long": [
+   "E|if(DayOfWeek(Date of Tomorrow) = whichDay) then begin if(buyOrSell = 1) then buy(\"Buy On Open\") at next bar at Open;",
+   "X|The only thing different in this test is the positions were held overnight and liquidated on the next morning's open."
+  ],
+  "short": [
+   "E|if(DayOfWeek(Date of Tomorrow) = whichDay) then begin if(buyOrSell = 1) then buy(\"Buy On Open\") at next bar at Open; if(buyOrSell = 2) then sellShort(\"Sell On Open\") at next bar at Open;",
+   "X|The only thing different in this test is the positions were held overnight and liquidated on the next morning's open."
+  ]
+ },
+ "pbwts_intermarket": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.8 Intermarket Analysis, PDF p.209-210 (long and short)",
+  "long": [
+   "F|System buys the S&P when the eight day moving average of the U.S. Bonds crosses below the 24 day moving average of the U.S. Bonds.",
+   "E|if(Average(Close of data2,8) crosses below Average(Close of data2,24)) then buy(\"SPbuyUSdn\") next bar at High stop;",
+   "X|Long positions are liquidated when the system enters a short position or the market penetrates a ten-day low.",
+   "X|if(MarketPosition = 1) then sell next bar at Lowest(Low,10) stop;"
+  ],
+  "short": [
+   "F|The opposite is true for the sell side.",
+   "E|if(Average(Close of data2,8) crosses above Average(Close of data2,24)) then sellShort(\"SPsellUSdn\") next bar at Low stop;",
+   "X|Short positions are liquidated when the system enters a long position or the market penetrates a ten-day high.",
+   "X|if(MarketPosition = -1) then buyToCover next bar at Highest(High,10) stop;"
+  ]
+ },
+ "pbwts_my_rsi": {
+  "source": "Pruitt & Hill, Building Winning Trading Systems with TradeStation, Ch.2 MyRsiSystem (modular listing), PDF p.51-52 (long and short)",
+  "long": [
+   "F|myRsiVal = RSI(close,rsiLength);",
+   "F|if(myRsiVal < overSold and myRsiVal[1] > overSold) then begin osCount = osCount + 1; obCount = 0; {Rest the OB counter since we are OS} end;",
+   "F|longProtStop = entryprice – (moneyManStop/PointValue/PriceScale);",
+   "F|longProfitStop = entryprice + (takeProfitStop/PointValue/PriceScale);",
+   "E|if(osCount = 2) then Buy tomorrow at open; {We have entered OS twice}",
+   "X|if(marketPosition = 1) then begin Sell (\"longLoss\")next bar at longProtStop on a stop;",
+   "X|Sell (\"longProfit\")next bar at longProfitStop on a limit;"
+  ],
+  "short": [
+   "F|myRsiVal = RSI(close,rsiLength);",
+   "F|if(myRsiVal > overBought and myRsiVal[1] < overBought) then begin obCount = obCount + 1; osCount = 0; {Reset the OS counter since we are OB} end;",
+   "F|shortProtStop = entryprice + (moneyManStop/PointValue/PriceScale);",
+   "F|shortProfitStop = entryprice – (takeProfitStop/PointValue/PriceScale);",
+   "E|if(obCount = 2) then Sell Short tomorrow at open; {We have entered OB twice}",
+   "X|if(marketPosition = –1) then begin BuyToCover (\"shortLoss\")next bar at shortProtStop on a stop;",
+   "X|BuyToCover (\"shortProfit\")next bar at shortProfitStop on a limit;"
+  ]
+ }
+}

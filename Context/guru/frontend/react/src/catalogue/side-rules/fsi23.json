@@ -1,0 +1,43 @@
+{
+ "fsi23_rsi23": {
+  "source": "RSI 2.3 Strategy for TS (forexsuperinvestor.com), TradeStation code Code.rar / Code/Ebay RSI 2.3.txt (long and short; the book is the code, no prose rules) (no page number)",
+  "long": [
+   "F|\"Variable11 = AVERAGE (CLOSE, MovAvgLength) ; Variable12 = RSI (CLOSE, RSI.Length) ;\"",
+   "F|\"Inputs: NumOfContracts(1), MAFilterSwitch(0), MovAvgLength(200), RSI.Length(4);\"",
+   "F|\"Inputs: LongCushion(0.2), ShortCushion(0.2), ATRLength(15);\"",
+   "F|\"Variable19 = AVERAGE (PENNANT, ATRLength) ;\"",
+   "F|\"Inputs: LongTrade(1), RSI.BuyValue(25), RSI.BuyAddValue(15), RSI.LongExitValue(55);\"",
+   "F|\"IF MAFilterSwitch = 1 THEN Variable15 = CLOSE > Variable11 AND Variable13 ELSE Variable15 = (MAFilterSwitch = 0 AND Variable13) ;\"",
+   "E|\"Variable13 = (Variable13 AND Variable12[Variable9] < RSI.BuyValue) ;\"",
+   "E|\"IF Variable15 AND Variable21 AND Variable10 = 0 THEN\"",
+   "E|\"Variable17 = CLOSE-Variable19*LongCushion ;\"",
+   "E|\"IF EntryOrderType = 1 THEN BUY (\\\"LE1L\\\") NumOfContracts CONTRACT NEXT BAR Variable17 LIMIT ELSE BUY (\\\"LE1M\\\") NumOfContracts CONTRACT NEXT BAR MARKET ;\"",
+   "A|\"IF AggressiveAddOn = 1 AND Variable10 = 1 AND Variable12 < RSI.BuyAddValue AND (CLOSE > Variable11) AND Variable21 AND CURRENTBAR >= Variable1 AND CURRENTBAR <= Variable2 THEN\"",
+   "A|\"IF EntryOrderType = 1 THEN BUY (\\\"LE2L\\\") NumOfContracts CONTRACT NEXT BAR Variable17 LIMIT ELSE BUY (\\\"LE2M\\\") NumOfContracts CONTRACT NEXT BAR MARKET ;\"",
+   "X|\"Variable22 = Variable12 > RSI.LongExitValue ;\"",
+   "X|\"IF Variable10 = 1 AND Variable24 THEN\"",
+   "X|\"SELL (\\\"LX\\\") ALL CONTRACT THIS BAR CLOSE ;\"",
+   "X|\"SETSTOPCONTRACT ; IF StopNumATRs > 0 THEN SETSTOPLOSS (Variable7) ; IF TargetNumATRs > 0 THEN SETPROFITTARGET (Variable8) ;\"",
+   "X|\"Variable7 = StopNumATRs*Variable19*BIGPOINTVALUE ; Variable8 = TargetNumATRs*Variable19*BIGPOINTVALUE ;\""
+  ],
+  "short": [
+   "F|\"Variable11 = AVERAGE (CLOSE, MovAvgLength) ; Variable12 = RSI (CLOSE, RSI.Length) ;\"",
+   "F|\"Inputs: NumOfContracts(1), MAFilterSwitch(0), MovAvgLength(200), RSI.Length(4);\"",
+   "F|\"Inputs: LongCushion(0.2), ShortCushion(0.2), ATRLength(15);\"",
+   "F|\"Variable19 = AVERAGE (PENNANT, ATRLength) ;\"",
+   "F|\"Inputs: ShortTrade(1), RSI.ShortValue(75), RSI.ShortAddValue(85), RSI.ShortExitValue(45);\"",
+   "F|\"IF MAFilterSwitch = 1 THEN Variable16 = (CLOSE < Variable11 AND Variable14) ELSE Variable16 = (MAFilterSwitch = 0 AND Variable14) ;\"",
+   "E|\"Variable14 = (Variable14 AND Variable12[Variable9] > RSI.ShortValue) ;\"",
+   "E|\"IF Variable16 AND Variable21 AND Variable10 = 0 THEN\"",
+   "E|\"Variable18 = CLOSE+Variable19*ShortCushion ;\"",
+   "E|\"IF EntryOrderType = 1 THEN SELLSHORT (\\\"SE1L\\\") NumOfContracts CONTRACT NEXT BAR Variable18 LIMIT ELSE SELLSHORT (\\\"SE1M\\\") NumOfContracts CONTRACT NEXT BAR MARKET ;\"",
+   "A|\"IF AggressiveAddOn = 1 AND Variable10 =-1 AND Variable12 > RSI.ShortAddValue AND (CLOSE < Variable11) AND Variable21 AND CURRENTBAR >= Variable3 AND CURRENTBAR <= Variable4 THEN\"",
+   "A|\"IF EntryOrderType = 1 THEN SELLSHORT (\\\"SE2L\\\") NumOfContracts CONTRACT NEXT BAR Variable18 LIMIT ELSE SELLSHORT (\\\"SE2M\\\") NumOfContracts CONTRACT NEXT BAR MARKET ;\"",
+   "X|\"Variable23 = Variable12 < RSI.ShortExitValue ;\"",
+   "X|\"IF Variable10 =-1 AND Variable25 THEN\"",
+   "X|\"BUYTOCOVER (\\\"SX\\\") ALL CONTRACT THIS BAR CLOSE ;\"",
+   "X|\"SETSTOPCONTRACT ; IF StopNumATRs > 0 THEN SETSTOPLOSS (Variable7) ; IF TargetNumATRs > 0 THEN SETPROFITTARGET (Variable8) ;\"",
+   "X|\"Variable7 = StopNumATRs*Variable19*BIGPOINTVALUE ; Variable8 = TargetNumATRs*Variable19*BIGPOINTVALUE ;\""
+  ]
+ }
+}

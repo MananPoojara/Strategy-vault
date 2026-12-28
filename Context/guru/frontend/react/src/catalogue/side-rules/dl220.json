@@ -1,0 +1,15 @@
+{
+ "dl220_ema_breakout": {
+  "source": "David S. Landry, The 2/20-Day EMA Breakout System, Technical Analysis of Stocks & Commodities V14:12 (Dec 1996) pp.526-529, sidebar \"2/20-Day EMA Breakout System Defined\" (SIDE220.pdf p.1 and THE220D.pdf p.3; long and short, same sidebar)",
+  "long": [
+   "E|\"Buy alert: If today's low and yesterday's low is greater than the 20-day EMA. This signal remains valid until the low touches or falls below the 20-day EMA.\"",
+   "E|\"Buy entry: Place a stop order 10 ticks above the two-day high. This will help ensure buying with the new trend and help to avoid false signals. Keep order until filled or as long as the buy alert is still valid.\"",
+   "X|\"Long exit: Place a stop equal to the 20-day EMA. Continue to update this stop daily to form a trailing stop.\""
+  ],
+  "short": [
+   "E|\"Sell alert: If today's high and yesterday's high is less than the 20-day EMA. This signal remains valid until the high touches or rises above the 20-day EMA.\"",
+   "E|\"Sell entry: Place a stop order 10 ticks below the two-day low. This will help ensure that you will sell with the new trend and help to avoid false signals. Keep order until filled or as long as the sell alert is still valid.\"",
+   "X|\"Short exit: Place a stop equal to the 20-day EMA. Continue to update this stop daily to form a trailing stop.\""
+  ]
+ }
+}

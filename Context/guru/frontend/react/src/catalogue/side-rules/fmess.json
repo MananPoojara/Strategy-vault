@@ -1,0 +1,17 @@
+{
+ "fmess_sar_sma": {
+  "source": "John Forman, The Essentials of Trading, ch.7 Test IV - SAR Enter/SMA Exit, printed p.183-184, 194-196 (long and short), PDF p.204-205, 215-218",
+  "long": [
+   "F|\"SAR(i) = SAR(i–1) + ACCELERATION * (EPRICE(i–1) – SAR(i–1))\" (p.184); \"The common default is to start the Acceleration step at 0.02 and have it capped at 0.20.\" (p.183)",
+   "E|\"Go Long when 0.02/0.20 setting SAR line moves below Close\" (p.196)",
+   "X|\"Exit Long when Close crosses below the 60-day moving average\" (p.197)",
+   "X|\"in all cases of the systems we have tested, the Long/Short entry rules supersede the Exit ones. By that we mean if there is a long trade on and a short entry signal occurs, the long is exited regardless of whether or not the exit long rule indicated to do so.\" (p.195)"
+  ],
+  "short": [
+   "F|\"SAR(i) = SAR(i–1) + ACCELERATION * (EPRICE(i–1) – SAR(i–1))\" (p.184); \"The common default is to start the Acceleration step at 0.02 and have it capped at 0.20.\" (p.183)",
+   "E|\"Go Short when 0.02/0.20 setting SAR line moves above Close\" (p.197)",
+   "X|\"Exit Short when Close crosses above the 60-day moving average\" (p.197)",
+   "X|\"in all cases of the systems we have tested, the Long/Short entry rules supersede the Exit ones. By that we mean if there is a long trade on and a short entry signal occurs, the long is exited regardless of whether or not the exit long rule indicated to do so.\" (p.195)"
+  ]
+ }
+}

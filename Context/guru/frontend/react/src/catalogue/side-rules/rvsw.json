@@ -1,0 +1,25 @@
+{
+ "rvsw_swing_chart": {
+  "source": "Marc Rivalland on Swing Trading, ch.4 Modified Swing Charts and ch.5 Swing Charting Tactics, App.2; PDF p.43, 46, 47, 56, 59 (short entry printed in full; long by 'vice versa'), p.78-79 and p.208 (exits, both sides)",
+  "long": [
+   "F|\"an 'up day' I mean a day with a higher high and a higher low than the previous day. The closing price is not relevant to this definition ... Likewise a 'down day' is a day with a lower high and a lower low. Inside days (lower high, higher low) are generally ignored.\" (PDF p.43)",
+   "F|\"I look for a 3+ day movement to identify a countertrend swing, but I trade with the trend on the first day after the countertrend swing appears to end. In short, I use a 3 day swing chart to set up the trade and a 1 day swing chart to activate the trade.\" (PDF p.46)",
+   "F|\"Effectively I am assuming that after the market has a 3+ day rally in a bear market (or a 3 day decline in a bull market), the first day that the market reverts to trend means that a swing high (low) has been established.\" (PDF p.46)",
+   "E|\"Vice versa for uptrends.\" [The book prints the sell order in full and gives the buy side only as this sentence, PDF p.59]; \"Naturally the same principles hold true in an uptrend\" (PDF p.48)",
+   "E|\"A change to a new uptrend occurs whenever a market, which has been in a downtrend, rallies above a previous swing high.\" [change of trend signal, PDF p.56]",
+   "X|\"With a continuation of trend signal, the place to put one's stop loss is obvious - just above the putative swing high if selling short or just below the putative swing low if going long.\" (PDF p.78)",
+   "X|\"Place an arbitrary stop loss, consonant with the risk you're prepared to take e.g. a stop loss say 2.5% away even though there is no relevant chart point at that level.\" [PDF p.79, change of trend signals]",
+   "X|\"Move stop loss to entry point after swing has moved 6% in your favour.\" \"Take profits when market has moved 11%.\" [Rio Tinto rules, PDF p.208]"
+  ],
+  "short": [
+   "F|\"an 'up day' I mean a day with a higher high and a higher low than the previous day. The closing price is not relevant to this definition ... Likewise a 'down day' is a day with a lower high and a lower low. Inside days (lower high, higher low) are generally ignored.\" (PDF p.43)",
+   "F|\"I look for a 3+ day movement to identify a countertrend swing, but I trade with the trend on the first day after the countertrend swing appears to end. In short, I use a 3 day swing chart to set up the trade and a 1 day swing chart to activate the trade.\" (PDF p.46)",
+   "F|\"Effectively I am assuming that after the market has a 3+ day rally in a bear market (or a 3 day decline in a bull market), the first day that the market reverts to trend means that a swing high (low) has been established.\" (PDF p.46)",
+   "E|\"So as soon as there has been a 3 day rally in a downtrend, I place a stop sell order below the low of the previous day.\" \"Each day that the rally fails to break down, I move my stop sell order up to just below the low of the previous day.\" [continuation of trend signal, PDF p.59]",
+   "E|\"Whenever a security which has been in an uptrend, falls and breaches a previous swing low, there is a deemed change of trend. A new downtrend is established.\" [change of trend signal, PDF p.56]",
+   "X|\"With a continuation of trend signal, the place to put one's stop loss is obvious - just above the putative swing high if selling short or just below the putative swing low if going long.\" (PDF p.78)",
+   "X|\"Place an arbitrary stop loss, consonant with the risk you're prepared to take e.g. a stop loss say 2.5% away even though there is no relevant chart point at that level.\" [PDF p.79, change of trend signals]",
+   "X|\"Move stop loss to entry point after swing has moved 6% in your favour.\" \"Take profits when market has moved 11%.\" [Rio Tinto rules, PDF p.208]"
+  ]
+ }
+}

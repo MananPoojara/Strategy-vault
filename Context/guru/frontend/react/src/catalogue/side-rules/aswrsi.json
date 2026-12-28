@@ -1,0 +1,15 @@
+{
+ "aswrsi_trend": {
+  "source": "Swanson, Relative Strength Index (2014), Chapter 4 Trend Trading, \"How to Use RSI for Trend Trading Step-by-Step\" (text pp.14-15, epub; no PDF page numbers) (long and short)",
+  "long": [
+   "F|\"Specifically, there is no point in using 70 and 30 ... Instead, weaker trigger points are used, with the most common ones being 60 and 40.\" \"60 is used as a trigger point to take a long position, whereas 40 is used as a trigger for taking a short position.\"",
+   "E|\"1. Wait until a day closes and the RSI is above 60.\" \"2. Take a long position at the start of the next day.\"",
+   "X|\"3. Put a stop loss in place. A good place to do this is at the low price for the last 10 days.\" \"4. Continue to trail the stop loss at the 10 day low, adjusting it each day.\" \"5. If you are stopped out subsequently, take your profits or losses at this point.\" \"6. If the RSI falls below 40, then use this as a signal to exit your position.\""
+  ],
+  "short": [
+   "F|\"Specifically, there is no point in using 70 and 30 ... Instead, weaker trigger points are used, with the most common ones being 60 and 40.\" \"60 is used as a trigger point to take a long position, whereas 40 is used as a trigger for taking a short position.\"",
+   "E|\"In fact, if the RSI does fall below 40, you may want to take a short position. This is the other trading signal.\"",
+   "X|\"The process here is exactly the reverse of the steps given above - take a short position, place your trailing stops at the 10 day high and exit manually if RSI goes above 60.\" The book does not print the short rule in full."
+  ]
+ }
+}

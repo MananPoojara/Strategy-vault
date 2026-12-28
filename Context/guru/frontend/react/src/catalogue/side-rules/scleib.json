@@ -1,0 +1,31 @@
+{
+ "scleib_apz": {
+  "source": "Stocks & Commodities V.24:9 (Leibfarth, \"Trading With An Adaptive Price Zone\"), PDF p.2 sidebar \"Adaptive Price Zone Strategy\" and PDF p.3 (long) and the same pages (short)",
+  "long": [
+   "F|\"Period = iff(Length < 0, 1, squareroot(Length));\"",
+   "F|\"X = Xaverage( Xaverage(Price, Period), Period);\"",
+   "F|\"inputs: Price(close), Period(20), BandPct(1.4), ADXTheshold(30);\"",
+   "F|\"DsEMA = Double_Smooth_Ema(price, period);\"",
+   "F|\"RangeDsEMA = Double_Smooth_Ema((H - L), period);\"",
+   "F|\"UpperBand = BandPct * RangeDsEMA + DsEMA;\"",
+   "F|\"LowerBand = DsEMA - BandPct * RangeDsEMA;\"",
+   "F|\"AdxValue = ADX(14);\"",
+   "E|\"if AdxValue <= ADXTheshold then begin if l <= LowerBand then buy next bar at market;\"",
+   "E|\"price that penetrates the lower APZ band signifies a buying (or long) opportunity.\"",
+   "X|\"if AdxValue > ADXTheshold then begin sell next bar at market;\""
+  ],
+  "short": [
+   "F|\"Period = iff(Length < 0, 1, squareroot(Length));\"",
+   "F|\"X = Xaverage( Xaverage(Price, Period), Period);\"",
+   "F|\"inputs: Price(close), Period(20), BandPct(1.4), ADXTheshold(30);\"",
+   "F|\"DsEMA = Double_Smooth_Ema(price, period);\"",
+   "F|\"RangeDsEMA = Double_Smooth_Ema((H - L), period);\"",
+   "F|\"UpperBand = BandPct * RangeDsEMA + DsEMA;\"",
+   "F|\"LowerBand = DsEMA - BandPct * RangeDsEMA;\"",
+   "F|\"AdxValue = ADX(14);\"",
+   "E|\"if AdxValue <= ADXTheshold then begin ... if h >= UpperBand then sell short next bar at market;\"",
+   "E|\"price moving above the upper band signals a selling (or shorting) opportunity.\"",
+   "X|\"if AdxValue > ADXTheshold then begin ... buy to cover next bar at market;\""
+  ]
+ }
+}

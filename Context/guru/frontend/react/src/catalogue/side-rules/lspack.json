@@ -1,0 +1,33 @@
+{
+ "lspack_rsi": {
+  "source": "LaSalle Street Trading Group System Pack, LaSalle RSI Strategy (EasyLanguage strategy file LASALLE RSI STRATEGY.ELD, text copy authors/batch-j/J1w/lasalle_rsi.txt; no page numbers; long and short)",
+  "long": [
+   "F|\"Inputs: Ceres(0.550000), Lowerband(0.180000), Upperband(0.750000);\"",
+   "F|\"Var1 = (1-Ceres)*CLOSE+Ceres*Var1[1] ;\"",
+   "F|\"Var2 =-Ceres*Var1+Var1[1]+Ceres*Var2[1] ;\"",
+   "F|\"Var3 =-Ceres*Var2+Var2[1]+Ceres*Var3[1] ;\"",
+   "F|\"Var4 =-Ceres*Var3+Var3[1]+Ceres*Var4[1] ;\"",
+   "F|\"if Var1 >= Var2 then Var5 = Var1-Var2 ELSE Var6 = Var2-Var1 ;\"",
+   "F|\"if Var2 >= Var3 then Var5 = Var5+Var2-Var3 ELSE Var6 = Var6+Var3-Var2 ;\"",
+   "F|\"if Var3 >= Var4 then Var5 = Var5+Var3-Var4 ELSE Var6 = Var6+Var4-Var3 ;\"",
+   "F|\"if Var5+Var6 <> 0 then Var7 = Var5/(Var5+Var6) ;\"",
+   "E|\"Var8 = Var7 CROSS OVER Lowerband ;\"",
+   "E|\"if Var8 then BUY (\"Buy\") THIS BAR CLOSE ;\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Inputs: Ceres(0.550000), Lowerband(0.180000), Upperband(0.750000);\"",
+   "F|\"Var1 = (1-Ceres)*CLOSE+Ceres*Var1[1] ;\"",
+   "F|\"Var2 =-Ceres*Var1+Var1[1]+Ceres*Var2[1] ;\"",
+   "F|\"Var3 =-Ceres*Var2+Var2[1]+Ceres*Var3[1] ;\"",
+   "F|\"Var4 =-Ceres*Var3+Var3[1]+Ceres*Var4[1] ;\"",
+   "F|\"if Var1 >= Var2 then Var5 = Var1-Var2 ELSE Var6 = Var2-Var1 ;\"",
+   "F|\"if Var2 >= Var3 then Var5 = Var5+Var2-Var3 ELSE Var6 = Var6+Var3-Var2 ;\"",
+   "F|\"if Var3 >= Var4 then Var5 = Var5+Var3-Var4 ELSE Var6 = Var6+Var4-Var3 ;\"",
+   "F|\"if Var5+Var6 <> 0 then Var7 = Var5/(Var5+Var6) ;\"",
+   "E|\"Var9 = Var7 CROSS UNDER Upperband ;\"",
+   "E|\"if Var9 then SELLSHORT (\"Sell\") THIS BAR CLOSE ;\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

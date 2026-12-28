@@ -1,0 +1,27 @@
+{
+ "bnstc_dow_spx_pair": {
+  "source": "Benning, Trading Strategies for Capital Markets, Chapter 20 Pairs Trading, PDF pp.392-396 and 402 (long: long the S&P, short the Dow) and pp.392-396 and 402 (short: short the S&P, long the Dow)",
+  "long": [
+   "F|\"ln (S&P) = –4.573449 + 1.257573 * (ln Dow Jones) + ε\" (p.392)",
+   "F|\"The model's residual—the difference between the actual price of the S&P and the model's prediction—is represented by the error term ε.\" (p.392)",
+   "F|\"Statistically speaking, the areas below the 10th and above the 90th percentiles can be thought of as those opportunity or arbitrage zones.\" (p.394)",
+   "E|\"Conversely, when the S&P sells at a significant discount to its expected value, the trade is to buy the S&P and sell the Dow Jones Industrials short.\" (p.393)",
+   "E|\"it would take $1,257,573 worth of the Dow Jones Index to equal $1,000,000 worth of the S&P 500 Index.\" (p.394)",
+   "X|\"When white noise reaches an extreme, pairs traders will look to sell one stock or stock index and buy the other, waiting for the spread to revert to the mean.\" (p.402)",
+   "X|\"Have a stop-loss point in mind.\" (p.398)",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"ln (S&P) = –4.573449 + 1.257573 * (ln Dow Jones) + ε\" (p.392)",
+   "F|\"The model's residual—the difference between the actual price of the S&P and the model's prediction—is represented by the error term ε.\" (p.392)",
+   "F|\"Statistically speaking, the areas below the 10th and above the 90th percentiles can be thought of as those opportunity or arbitrage zones.\" (p.394)",
+   "E|\"Therefore, the arbitrage strategy is to sell the S&P short and buy the Dow when the S&P sells at a significant premium to its predicted value.\" (p.393)",
+   "E|\"Trade initiation (long the Dow/short the S&P) takes place on January 14, 2002, when the spread first hits the 95th percentile of the distribution.\" (p.396)",
+   "E|\"But the Dow position is weighted by the cointegration parameter of 1.2576\" (p.396)",
+   "X|\"And a few weeks after that, the spread has reverted to its mean of 0, so the trade is ahead by 4.15%.\" (p.396)",
+   "X|\"When white noise reaches an extreme, pairs traders will look to sell one stock or stock index and buy the other, waiting for the spread to revert to the mean.\" (p.402)",
+   "X|\"Have a stop-loss point in mind.\" (p.398)",
+   "X|The book does not give an exact exit."
+  ]
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "tcvdb_breakout": {
+  "source": "Tushar S. Chande, \"Identifying Powerful Breakouts Early\", Technical Analysis of Stocks & Commodities V13:10 (pp.418-424), IDENTIF.pdf PDF p.2 (text layer); the article gives both sides in the same sentences, each list quotes its own half",
+  "long": [
+   "F|\"Here, VIDYA is set up to be equivalent to a 12-day exponential moving average (Ema) driven by a nine-day CMO.\"",
+   "F|\"Further, we will use 1% bands around VIDYA to indicate that a price breakout has occurred in a given direction.\"",
+   "F|\"On the 14-period DMI, we will allow the length to vary from as few as five days to as many as 30, and we will compare it to the 14-period RSI.\"",
+   "E|\"Whenever the market closes above the upper band\" \"we can assume that prices have broken out in that direction.\" \"A close above the upper band implies that prices will move higher\"",
+   "E|\"We can use the DMI to measure momentum, averring that the DMI rise above 70\" \"to confirm the presence of a powerful breakout.\"",
+   "E|\"A breakout may gather momentum several days after actually closing below or above the 1% band.\" \"In this case, the trade will be entered after the DMI criterion is satisfied.\"",
+   "X|\"If a breakout does occur with momentum, a reversal will be defined when prices close beyond the 1% band in the opposite direction.\"",
+   "X|\"As a result, an upside breakout will be reversed when prices close below the 1% band.\""
+  ],
+  "short": [
+   "F|\"Here, VIDYA is set up to be equivalent to a 12-day exponential moving average (Ema) driven by a nine-day CMO.\"",
+   "F|\"Further, we will use 1% bands around VIDYA to indicate that a price breakout has occurred in a given direction.\"",
+   "F|\"On the 14-period DMI, we will allow the length to vary from as few as five days to as many as 30, and we will compare it to the 14-period RSI.\"",
+   "E|\"Whenever the market closes\" \"below the lower band, we can assume that prices have broken out in that direction.\" \"while a close below the lower band implies prices will move lower.\"",
+   "E|\"We can use the DMI to measure momentum, averring that the DMI\" \"fall below 30 to confirm the presence of a powerful breakout.\"",
+   "E|\"A breakout may gather momentum several days after actually closing below or above the 1% band.\" \"In this case, the trade will be entered after the DMI criterion is satisfied.\"",
+   "X|\"If a breakout does occur with momentum, a reversal will be defined when prices close beyond the 1% band in the opposite direction.\""
+  ]
+ }
+}

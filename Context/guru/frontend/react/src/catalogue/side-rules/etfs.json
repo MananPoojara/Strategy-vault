@@ -1,0 +1,21 @@
+{
+ "etfs_1234": {
+  "source": "Easy Trade Forex System (Louizos), PDF p.22-23 and p.35 (both sides); long example p.33, short example p.28",
+  "long": [
+   "F|1 and 2 should point to the direction of the trend. Prices should reverse at 2 point. Point 3 should be a retracement of 1 to 2 points. Moreover, prices should reverse again in 3 point to the direction of the original trend. The retracement of 3 should be in 38% or 50% or 62% of the distance in pips from 1 to 2.",
+   "F|Identify your 4 point. This point should be in the direction of the original trend and at the same distance as 1 to 2 distance (in pips) from 3.",
+   "E|The concept is to sell at 4 point in an uptrend and buy at 4 point in a downtrend. That is, you expect prices to reverse at 4 points.",
+   "E|We are in a downtrend so we expect prices to reverse in 4 point that is we will buy at 4 point (get long).",
+   "X|You stop loss should be 10% in pips of the distance between 3 to 4 (which is also the distance in pips of 1 to 2).",
+   "X|Your take profit orders should be placed at the level of 2 points."
+  ],
+  "short": [
+   "F|1 and 2 should point to the direction of the trend. Prices should reverse at 2 point. Point 3 should be a retracement of 1 to 2 points. Moreover, prices should reverse again in 3 point to the direction of the original trend. The retracement of 3 should be in 38% or 50% or 62% of the distance in pips from 1 to 2.",
+   "F|Identify your 4 point. This point should be in the direction of the original trend and at the same distance as 1 to 2 distance (in pips) from 3.",
+   "E|The concept is to sell at 4 point in an uptrend and buy at 4 point in a downtrend. That is, you expect prices to reverse at 4 points.",
+   "E|Because we are in an uptrend we will enter the market by selling (short).",
+   "X|You stop loss should be 10% in pips of the distance between 3 to 4 (which is also the distance in pips of 1 to 2).",
+   "X|Your take profit orders should be placed at the level of 2 points."
+  ]
+ }
+}

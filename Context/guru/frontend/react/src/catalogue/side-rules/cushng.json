@@ -1,0 +1,16 @@
+{
+ "cushng_trend_bars": {
+  "source": "Neall Concord-Cushing, Secrets of Trading and Making Money, ch.12 (trend defined by two bars), PDF p.123-124 (long and short)",
+  "long": [
+   "E|\"we will enter at the opening of the bar in the direction of trend determined by the preceding two bars (trend will be ... higher hi and higher low). If it is not a trend, we will wait until it is.\"",
+   "E|\"On bars 3 and 4 we have an up trend and go long on the next bar's open (5) with a stop below the previous bars low.\"",
+   "X|\"Our stop will be the previous bars high or low, depending if we are long or short. We will take profit by moving a trailing stop to just above or below the previous candles high or low.\"",
+   "X|\"Our stop is under the low of the previous bar and we move our stop with each bar, locking in profit.\""
+  ],
+  "short": [
+   "E|\"we will enter at the opening of the bar in the direction of trend determined by the preceding two bars (trend will be a lower low and a lower hi ...). If it is not a trend, we will wait until it is.\"",
+   "E|\"Bars 5 and 6 are a down trend pattern and we go short on bar 7 at the open and our stop is above the previous bars high.\"",
+   "X|\"Our stop will be the previous bars high or low, depending if we are long or short. We will take profit by moving a trailing stop to just above or below the previous candles high or low.\""
+  ]
+ }
+}

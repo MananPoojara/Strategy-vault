@@ -1,0 +1,220 @@
+{
+ "hbqts_tbond_overnight": {
+  "source": "Bandy, Quantitative Trading Systems, TBondOvernight.afl, Figure 9.12, PDF p.134-135, long and short",
+  "long": [
+   "F|\"Buy the Close if Close is higher than Open\"",
+   "F|\"BuyPrice = Close;\"",
+   "F|\"SellPrice = Open;\"",
+   "E|\"Buy = C>O;\"",
+   "X|\"Exit next morning\"",
+   "X|\"Sell = Ref(Buy,-1)==1;\""
+  ],
+  "short": [
+   "F|\"Short the Close if Close is lower than Open\"",
+   "F|\"ShortPrice = Close;\"",
+   "F|\"CoverPrice = Open;\"",
+   "E|\"Short = C<O;\"",
+   "X|\"Exit next morning\"",
+   "X|\"Cover = Ref(Short,-1)==1;\""
+  ]
+ },
+ "hbqts_bb_breakout": {
+  "source": "Bandy, Quantitative Trading Systems, BBandBreakout.afl, Figure 9.13, PDF p.135, long and short",
+  "long": [
+   "F|\"BBLookback = Optimize(\"BBLookback\",12,2,30,2);\"",
+   "F|\"BBWidth = Optimize(\"BBWidth\",2.8,1,3,0.1);\"",
+   "F|\"BBT = BBandTop(C,BBLookback,BBWidth);\"",
+   "F|\"BBB = BBandBot(C,BBLookback,BBWidth);\"",
+   "E|\"Buy when the closing price rises through the upper Bollinger Band\"",
+   "E|\"Buy = Cross(C,BBT);\"",
+   "X|\"Sell when the price drops back into the Bollinger Bands.\"",
+   "X|\"Sell = Cross(BBT,C);\""
+  ],
+  "short": [
+   "F|\"BBLookback = Optimize(\"BBLookback\",12,2,30,2);\"",
+   "F|\"BBWidth = Optimize(\"BBWidth\",2.8,1,3,0.1);\"",
+   "F|\"BBT = BBandTop(C,BBLookback,BBWidth);\"",
+   "F|\"BBB = BBandBot(C,BBLookback,BBWidth);\"",
+   "E|\"Short = Cross(BBB,C);\"",
+   "X|\"Cover = Cross(C,BBB);\""
+  ]
+ },
+ "hbqts_donchian": {
+  "source": "Bandy, Quantitative Trading Systems, DonchianBreakout.afl, Figure 9.14, PDF p.136, long and short",
+  "long": [
+   "F|\"StopPoints = 2*ATR(20);\"",
+   "E|\"Buy an upside breakout of 20 day highs,\"",
+   "E|\"Buy = H > Ref(HHV(H,20),-1);\"",
+   "E|\"BuyPrice = Ref(HHV(H,20),-1);\"",
+   "X|\"sell a downside breakout of 10 days lows.\"",
+   "X|\"Sell = L < Ref(LLV(L,10),-1);\"",
+   "X|\"SellPrice = Ref(LLV(L,10),-1);\"",
+   "X|\"set a maximum loss stop based on volatility,\"",
+   "X|\"ApplyStop(stopTypeLoss,stopModePoint,StopPoints,1,False);\""
+  ],
+  "short": [
+   "F|\"StopPoints = 2*ATR(20);\"",
+   "E|\"Short a downside breakout of 20 day lows,\"",
+   "E|\"Short = L < Ref(LLV(L,20),-1);\"",
+   "E|\"ShortPrice = Ref(LLV(L,20),-1);\"",
+   "X|\"cover an upside breakout of 10 day highs.\"",
+   "X|\"Cover = H > Ref(HHV(H,10),-1);\"",
+   "X|\"CoverPrice = Ref(HHV(H,10),-1);\"",
+   "X|\"set a maximum loss stop based on volatility,\"",
+   "X|\"ApplyStop(stopTypeLoss,stopModePoint,StopPoints,1,False);\""
+  ]
+ },
+ "hbqts_dom": {
+  "source": "Bandy, Quantitative Trading Systems, SeasonalityDayOfMonth_System.afl, Figure 11.3, PDF p.150-151, long and short",
+  "long": [
+   "F|\"SetTradeDelays(0,0,0,0);\"",
+   "F|\"BuyPrice = Close;\"",
+   "F|\"SellPrice = Close;\"",
+   "E|\"Cover = Buy = (Day() >= 1 AND Day() <=5) OR (Day() >=10 AND Day() <=16) OR (Day() >=21 AND Day() <= 31);\"",
+   "X|\"Short = Sell = (Day() >=6 AND Day() <=9) OR (Day() >= 17 AND Day() <=20);\""
+  ],
+  "short": [
+   "F|\"SetTradeDelays(0,0,0,0);\"",
+   "F|\"BuyPrice = Close;\"",
+   "F|\"SellPrice = Close;\"",
+   "E|\"Short = Sell = (Day() >=6 AND Day() <=9) OR (Day() >= 17 AND Day() <=20);\"",
+   "X|\"Cover = Buy = (Day() >= 1 AND Day() <=5) OR (Day() >=10 AND Day() <=16) OR (Day() >=21 AND Day() <= 31);\""
+  ]
+ },
+ "hbqts_opex": {
+  "source": "Bandy, Quantitative Trading Systems, SeasonalityOptionsExpiration.afl, Figure 11.11, PDF p.156, long and short",
+  "long": [
+   "F|\"SetTradeDelays(0,0,0,0);\"",
+   "F|\"BuyPrice = Close;\"",
+   "F|\"SellPrice = Close;\"",
+   "F|\"DOI = (DayOfWeek() == 5) AND ((Day() >= 15) AND (Day() <= 21));\"",
+   "F|\"Minus8 = Ref(DOI,8);\"",
+   "F|\"Daynumber = -8 + BarsSince(Minus8);\"",
+   "E|\"Buy = ((Daynumber >= -6) AND (Daynumber <=-2)) OR ((Daynumber >= 2) AND (Daynumber <= 4));\"",
+   "X|\"Sell = ((Daynumber >= -1) AND (Daynumber <= 1)) OR (Daynumber >= 5);\""
+  ],
+  "short": [
+   "F|\"SetTradeDelays(0,0,0,0);\"",
+   "F|\"BuyPrice = Close;\"",
+   "F|\"SellPrice = Close;\"",
+   "F|\"DOI = (DayOfWeek() == 5) AND ((Day() >= 15) AND (Day() <= 21));\"",
+   "F|\"Minus8 = Ref(DOI,8);\"",
+   "F|\"Daynumber = -8 + BarsSince(Minus8);\"",
+   "E|\"Short = ((Daynumber >= -1) AND (Daynumber <= 1));\"",
+   "X|\"Cover = (Daynumber >= 2);\""
+  ]
+ },
+ "hbqts_moon": {
+  "source": "Bandy, Quantitative Trading Systems, Seasonality of the moon, Figure 11.15, PDF p.160-161, long and short",
+  "long": [
+   "F|\"IP = normalize( (( JD - 2451550.1 ) / 29.530588853)-0.00407 );\"",
+   "F|\"Pct = int(100.0 * IP1);\"",
+   "E|\"Cover = Buy = (pct>=1 AND pct <=59) OR (pct >=79 AND pct <=99);\"",
+   "X|\"Short = Sell = (pct >=60 AND pct <=78);\""
+  ],
+  "short": [
+   "F|\"IP = normalize( (( JD - 2451550.1 ) / 29.530588853)-0.00407 );\"",
+   "F|\"Pct = int(100.0 * IP1);\"",
+   "E|\"Short = Sell = (pct >=60 AND pct <=78);\"",
+   "X|\"Cover = Buy = (pct>=1 AND pct <=59) OR (pct >=79 AND pct <=99);\""
+  ]
+ },
+ "hbqts_dual_bb": {
+  "source": "Bandy, Quantitative Trading Systems, DualTimeFrameBollingerBand.afl, Figure 17.8, PDF p.228-229, long and short",
+  "long": [
+   "F|\"SetTradeDelays(0,0,0,0);\"",
+   "F|\"BuyPrice = C;\"",
+   "F|\"SellPrice = C;\"",
+   "F|\"WeeklyLookBack = Optimize(\"WkLB\",8,2,10,2);\"",
+   "F|\"WeeklyBandWidth = Optimize(\"WkBW\",1.1,1,2.5,.1);\"",
+   "F|\"BBPctWeekly = (C - BBandBot(C,WeeklyLookBack,WeeklyBandWidth)) / (BBandTop(C,WeeklyLookBack,WeeklyBandWidth) - BBandBot(C,WeeklyLookBack,WeeklyBandWidth));\"",
+   "F|\"BBPctWeekly = TimeFrameExpand(BBPctWeekly,inWeekly);\"",
+   "F|\"DailyLookBack = Optimize(\"DyLB\",5,5,30,5);\"",
+   "F|\"DailyBandWidth = Optimize(\"DyBW\",1.1,1,2.5,.1);\"",
+   "F|\"BBPctDaily = (C - BBandBot(C,DailyLookBack,DailyBandWidth)) / (BBandTop(C,DailyLookBack,DailyBandWidth) - BBandBot(C,DailyLookBack,DailyBandWidth));\"",
+   "E|\"Buy breakouts\"",
+   "E|\"Buy = (BBPctWeekly >= 0.90) AND (BBPctDaily >= 0.90);\"",
+   "X|\"Sell = BBPctDaily <= 0.10;\""
+  ],
+  "short": [
+   "F|\"SetTradeDelays(0,0,0,0);\"",
+   "F|\"BuyPrice = C;\"",
+   "F|\"SellPrice = C;\"",
+   "F|\"WeeklyLookBack = Optimize(\"WkLB\",8,2,10,2);\"",
+   "F|\"WeeklyBandWidth = Optimize(\"WkBW\",1.1,1,2.5,.1);\"",
+   "F|\"BBPctWeekly = (C - BBandBot(C,WeeklyLookBack,WeeklyBandWidth)) / (BBandTop(C,WeeklyLookBack,WeeklyBandWidth) - BBandBot(C,WeeklyLookBack,WeeklyBandWidth));\"",
+   "F|\"BBPctWeekly = TimeFrameExpand(BBPctWeekly,inWeekly);\"",
+   "F|\"DailyLookBack = Optimize(\"DyLB\",5,5,30,5);\"",
+   "F|\"DailyBandWidth = Optimize(\"DyBW\",1.1,1,2.5,.1);\"",
+   "F|\"BBPctDaily = (C - BBandBot(C,DailyLookBack,DailyBandWidth)) / (BBandTop(C,DailyLookBack,DailyBandWidth) - BBandBot(C,DailyLookBack,DailyBandWidth));\"",
+   "E|\"Short = (BBPctWeekly <= 0.10) AND (BBPctDaily < 0.10);\"",
+   "X|\"Cover = BBPctDaily >= 0.90;\""
+  ]
+ },
+ "hbqts_pattern33": {
+  "source": "Bandy, Quantitative Trading Systems, PatternDailyClose.afl, Figure 12.1, PDF p.166-168, long and short",
+  "long": [
+   "F|\"SetTradeDelays(0,0,0,0);\"",
+   "F|\"BuyPrice = Close;\"",
+   "F|\"SellPrice = Close;\"",
+   "F|\"PctC = (C-Ref(C,-1))/C;\"",
+   "F|\"Cutoff = 33;\"",
+   "F|\"TopGroup = PctC >= Percentile(PctC,60,100-Cutoff);\"",
+   "F|\"BottomGroup = PctC <= Percentile(PctC,60,Cutoff);\"",
+   "F|\"MiddleGroup = (NOT TopGroup) AND (NOT BottomGroup);\"",
+   "F|\"Position = IIf(TopGroup,3,IIf(middleGroup,2,1));\"",
+   "F|\"Sequence = 100 * Ref(Position,-2) + 10 * Ref(Position,-1) + Position;\"",
+   "E|\"Buy the strong patterns,\"",
+   "E|\"Buy = (Sequence == 111) OR (Sequence == 223) OR (Sequence == 323) OR (Sequence == 311) OR (Sequence == 313) OR (Sequence == 213) OR (Sequence == 131) OR (Sequence == 331) OR (Sequence == 113);\"",
+   "X|\"Sell = BarsSince(Buy) >= 1;\""
+  ],
+  "short": [
+   "F|\"SetTradeDelays(0,0,0,0);\"",
+   "F|\"BuyPrice = Close;\"",
+   "F|\"SellPrice = Close;\"",
+   "F|\"PctC = (C-Ref(C,-1))/C;\"",
+   "F|\"Cutoff = 33;\"",
+   "F|\"TopGroup = PctC >= Percentile(PctC,60,100-Cutoff);\"",
+   "F|\"BottomGroup = PctC <= Percentile(PctC,60,Cutoff);\"",
+   "F|\"MiddleGroup = (NOT TopGroup) AND (NOT BottomGroup);\"",
+   "F|\"Position = IIf(TopGroup,3,IIf(middleGroup,2,1));\"",
+   "F|\"Sequence = 100 * Ref(Position,-2) + 10 * Ref(Position,-1) + Position;\"",
+   "E|\"short the weak patterns.\"",
+   "E|\"Short = (Sequence == 132) OR (Sequence == 332) OR (Sequence == 232) OR (Sequence == 231) OR (Sequence == 221) OR (Sequence == 322) OR (Sequence == 333) OR (Sequence == 133) OR (Sequence == 122);\"",
+   "X|\"Cover = BarsSince(Short) >= 1;\""
+  ]
+ },
+ "hbqts_pattern15": {
+  "source": "Bandy, Quantitative Trading Systems, PatternDailyClose.afl, Figure 12.1, PDF p.166-168, long and short",
+  "long": [
+   "F|\"SetTradeDelays(0,0,0,0);\"",
+   "F|\"BuyPrice = Close;\"",
+   "F|\"SellPrice = Close;\"",
+   "F|\"PctC = (C-Ref(C,-1))/C;\"",
+   "F|\"Cutoff = 15 will make it more difficult to qualify for the top and bottom groups.\"",
+   "F|\"TopGroup = PctC >= Percentile(PctC,60,100-Cutoff);\"",
+   "F|\"BottomGroup = PctC <= Percentile(PctC,60,Cutoff);\"",
+   "F|\"MiddleGroup = (NOT TopGroup) AND (NOT BottomGroup);\"",
+   "F|\"Position = IIf(TopGroup,3,IIf(middleGroup,2,1));\"",
+   "F|\"Sequence = 100 * Ref(Position,-2) + 10 * Ref(Position,-1) + Position;\"",
+   "E|\"Buy the strong patterns,\"",
+   "E|\"Buy = (Sequence == 111) OR (Sequence == 211) OR (Sequence == 311) OR (Sequence == 121) OR (Sequence == 112) OR (Sequence == 223) OR (Sequence == 131) OR (Sequence == 113) OR (Sequence == 221);\"",
+   "X|\"Sell = BarsSince(Buy) >= 1;\""
+  ],
+  "short": [
+   "F|\"SetTradeDelays(0,0,0,0);\"",
+   "F|\"BuyPrice = Close;\"",
+   "F|\"SellPrice = Close;\"",
+   "F|\"PctC = (C-Ref(C,-1))/C;\"",
+   "F|\"Cutoff = 15 will make it more difficult to qualify for the top and bottom groups.\"",
+   "F|\"TopGroup = PctC >= Percentile(PctC,60,100-Cutoff);\"",
+   "F|\"BottomGroup = PctC <= Percentile(PctC,60,Cutoff);\"",
+   "F|\"MiddleGroup = (NOT TopGroup) AND (NOT BottomGroup);\"",
+   "F|\"Position = IIf(TopGroup,3,IIf(middleGroup,2,1));\"",
+   "F|\"Sequence = 100 * Ref(Position,-2) + 10 * Ref(Position,-1) + Position;\"",
+   "E|\"short the weak patterns.\"",
+   "E|\"Short = (Sequence == 333) OR (Sequence == 331) OR (Sequence == 332) OR (Sequence == 132) OR (Sequence == 232) OR (Sequence == 133) OR (Sequence == 233) OR (Sequence == 123) OR (Sequence == 313);\"",
+   "X|\"Cover = BarsSince(Short) >= 1;\""
+  ]
+ }
+}

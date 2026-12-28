@@ -1,0 +1,19 @@
+{
+ "jbcop_dema": {
+  "source": "Jake Bernstein, Cycles of Profit, ch.11 Stochastics and the Dual Exponential Moving Average, Calculations and Using the Dual Exponential Moving Average, PDF p.185-186 (printed p.150-151) (long and short)",
+  "long": [
+   "F|\"I use the following values on my quote graphics system: .213 exponential MA, .108 exponential MA, and a .199 exponential MA of the difference of the first two MAs. The result is a two-line indicator that generates buy and sell signals on closing crossovers.\"",
+   "F|\"Subtract the smaller from the larger. This gives you the oscillator value.\"",
+   "F|\"Calculate an exponential MA of the oscillator. This gives you the average value.\"",
+   "E|\"A buy signal occurs when the average value rises above the oscillator value.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"I use the following values on my quote graphics system: .213 exponential MA, .108 exponential MA, and a .199 exponential MA of the difference of the first two MAs. The result is a two-line indicator that generates buy and sell signals on closing crossovers.\"",
+   "F|\"Subtract the smaller from the larger. This gives you the oscillator value.\"",
+   "F|\"Calculate an exponential MA of the oscillator. This gives you the average value.\"",
+   "E|\"When the average value falls below the oscillator value a sell signal occurs.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

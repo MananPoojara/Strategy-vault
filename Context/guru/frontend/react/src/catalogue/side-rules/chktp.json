@@ -1,0 +1,29 @@
+{
+ "chktp_ema50_100": {
+  "source": "The Key to Profits in Tough Times (Chuck Hughes), 50/100-Day EMA System, PDF p.8, 52, 53 (long) and p.8, 52, 53 (short)",
+  "long": [
+   "E|A price up trend exists when a stock's 50-Day Exponential Moving Average (EMA) line is above the 100-Day Exponential Moving Average line and the stock should be bought.",
+   "X|A price down trend exists when the 50-Day EMA is below the 100-Day EMA and a stock should be sold.",
+   "X|In May the Coach 50-Day EMA line crossed below the 100-Day EMA resulting in an EMA System 'sell' signal for short term investors who own Coach stock."
+  ],
+  "short": [
+   "F|I normally will not short a stock using the 50/100-Day EMA trend following system unless the major price trend is also down. This helps prevent 'whipsaw' trades that occur when you are short a stock and the stock experiences a counter trend rally.",
+   "E|A price down trend exists when the 50-Day EMA is below the 100-Day EMA and a stock should be sold.",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "chktp_major_trend": {
+  "source": "The Key to Profits in Tough Times (Chuck Hughes), Major Trend System, PDF p.5, 6 (long) and p.5, 6 (short)",
+  "long": [
+   "F|the 1-Month Price of a stock in relation to its 20-Month Exponential Moving Average (EMA) is an excellent way to identify the major or long term price trend of a stock.",
+   "E|My Major Trend System is a simple trend following system that buys when a stock's one month price is above its 20-Month Exponential Moving Average and sells short when a stock's one month price drops below its 20-Month Exponential Moving Average.",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|the 1-Month Price of a stock in relation to its 20-Month Exponential Moving Average (EMA) is an excellent way to identify the major or long term price trend of a stock.",
+   "E|My Major Trend System is a simple trend following system that buys when a stock's one month price is above its 20-Month Exponential Moving Average and sells short when a stock's one month price drops below its 20-Month Exponential Moving Average.",
+   "E|Major Trend System 'Short' Signal 1-Month Price is Below 20-Month EMA",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

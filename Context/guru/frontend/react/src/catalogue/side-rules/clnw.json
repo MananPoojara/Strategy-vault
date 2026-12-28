@@ -1,0 +1,31 @@
+{
+ "clnw_breakout": {
+  "source": "Clenow, Following the Trend, ch. 4 (Standard breakout strategy), PDF p.56 (long) and p.56 (short)",
+  "long": [
+   "F|Analytics is done on daily closing prices and trades are always taken one day after the signal.",
+   "E|if today's close is higher or equal to the highest close in the past 50 days, we buy tomorrow",
+   "X|A similar logic is used to get out of positions, where a long trade is sold when the close reaches the lowest point in 25 days"
+  ],
+  "short": [
+   "F|Analytics is done on daily closing prices and trades are always taken one day after the signal.",
+   "E|if the close is below or equal to the lowest close for the past 50 days, we sell open tomorrow and go short",
+   "X|and a short trade is covered when the price makes a 25-day high"
+  ]
+ },
+ "clnw_ma_cross": {
+  "source": "Clenow, Following the Trend, ch. 4 (Standard moving average crossover strategy), PDF p.55, 56 (long) and p.55, 56 (short)",
+  "long": [
+   "F|In this variant of the strategy two moving averages are used with a different number of days used for the look-back period, so that we have one fast-moving average and one slow-moving average. To start off with, let's use the fairly arbitrary values 10 for the fast-moving average and 100 for the slow-moving average",
+   "F|The strategy is being run on daily data and always trades the day after a signal.",
+   "E|If the faster-moving average is above the slower-moving average that means that the trend of the instrument is up. Since the trend is up, we buy",
+   "X|As soon as we get a stop from the long strategy, we immediately open a short position and vice versa."
+  ],
+  "short": [
+   "F|In this variant of the strategy two moving averages are used with a different number of days used for the look-back period, so that we have one fast-moving average and one slow-moving average. To start off with, let's use the fairly arbitrary values 10 for the fast-moving average and 100 for the slow-moving average",
+   "F|The strategy is being run on daily data and always trades the day after a signal.",
+   "E|This strategy trades both on the long and short side of all instruments and it will always be in the market",
+   "E|The book does not print the short rule in full.",
+   "X|As soon as we get a stop from the long strategy, we immediately open a short position and vice versa."
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "scaandc_8_20": {
+  "source": "Stocks & Commodities V.8:9 (Aan, \"Delayed Channel Breakout System\"), PDF p.1 (long) and p.1 (short)",
+  "long": [
+   "F|\"For example, let's say you are using an eight-day channel with a 20-day delay. To find the buy or sell points for tomorrow, first count back 20 market days from today and examine the highs and lows of that day and the previous seven days.\"",
+   "E|\"Exit shorts and buy long on an intraday stop one point above the highest high of x days, with the most recent day being y days ago.\"",
+   "X|\"Exit longs and sell short on an intraday stop one point below the lowest low of x days, with the most recent day being y days ago.\""
+  ],
+  "short": [
+   "F|\"For example, let's say you are using an eight-day channel with a 20-day delay. To find the buy or sell points for tomorrow, first count back 20 market days from today and examine the highs and lows of that day and the previous seven days.\"",
+   "E|\"Exit longs and sell short on an intraday stop one point below the lowest low of x days, with the most recent day being y days ago.\"",
+   "X|\"Exit shorts and buy long on an intraday stop one point above the highest high of x days, with the most recent day being y days ago.\""
+  ]
+ }
+}

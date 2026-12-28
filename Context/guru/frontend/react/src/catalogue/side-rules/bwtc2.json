@@ -1,0 +1,33 @@
+{
+ "bwtc2_fractal_sao": {
+  "source": "Bill Williams and Justine Gregory-Williams, Trading Chaos 2nd ed., Ch.10-12 (second and third wise men), PDF p.161, 170-172, 177, 180-184, 188-189 (long) and p.170-172, 177, 182-184, 189 (short)",
+  "long": [
+   "F|The technical definition of a Fractal is a series of a minimum of five consecutive bars where the highest high is preceded by two lower highs and is followed by two lower highs.",
+   "F|A Fractal must have two preceding and two following bars with lower highs (higher lows in a down move).",
+   "E|If the buy signal is above the Red Balance Line (the Alligator’s teeth), we would place a buy stop one tick above the high of the up Fractal buy signal.",
+   "E|It is essential to understand that we would not take a Fractal buy signal if, at the time it is hit, the price is below the Red Balance Line.",
+   "E|Once a Fractal signal is formed and is valid in relation to its position outside the Alligator’s mouth, it remains a signal until it is hit or until a more recent Fractal signal is formed.",
+   "E|We normally add on after three consecutive green bars. We place a buy stop just above the high of the price bar that corresponds with the third green bar on the AO.",
+   "E|A Super AO buy signal is hit before there is either a bullish reversal bar or a Fractal buy signal. We buy just above the top of the price bar corresponding to the third green bar on the Super AO and protect our entry with the closest reasonable stop, which would be the lowest of the last three to five bars.",
+   "A|Once a signal is hit, we continue to take other Fractal signals that are triggered in the same direction.",
+   "A|We would then add on to our long position on any other buy signals.",
+   "X|If the market still continues up, trail a profit-protecting stop just under the lowest low of the last three to five price bars depending upon how much room you feel comfortable with.",
+   "X|We place our stop either at a reversal Fractal sell signal or just below the lowest low of the past three to five price bars.",
+   "X|Assume we are long; the most common exit hit is the market going below the lowest low of the last three to five price bars.",
+   "X|The next circled bar on October 13 is an exit bar based on the price dropping below the lowest low of the five preceding bars."
+  ],
+  "short": [
+   "F|The technical definition of a Fractal is a series of a minimum of five consecutive bars where the highest high is preceded by two lower highs and is followed by two lower highs. (The opposite configuration would be applicable for a sell Fractal.)",
+   "F|A Fractal must have two preceding and two following bars with lower highs (higher lows in a down move).",
+   "E|If the sell signal is below the Red Balance Line, we would place a sell stop one tick below the low of the Fractal sell signal.",
+   "E|Likewise, we would not take a Fractal sell signal if, at the time it is hit, the price is above the Red Balance Line.",
+   "E|Once a Fractal signal is formed and is valid in relation to its position outside the Alligator’s mouth, it remains a signal until it is hit or until a more recent Fractal signal is formed.",
+   "E|A Super AO sell signal is hit before there is either a bearish reversal bar or a Fractal sell signal. We sell just below the bottom of the price bar corresponding to the third red bar on the Super AO.",
+   "A|Once a signal is hit, we continue to take other Fractal signals that are triggered in the same direction.",
+   "A|We would then add on to our short position on any other sell signals.",
+   "X|If the market still continues down, you will trail a profit-protecting stop just above the highest high of the last three to five price bars.",
+   "X|We would then place our stop either at a reversal Fractal buy signal or the just above the highest high of the past three to five bars.",
+   "X|After Fractal 2 was added, the market moved back up, stopping us out based on trailing an exit stop just over the high of the last three to five bars. In this case, we were using a three-bar stop."
+  ]
+ }
+}

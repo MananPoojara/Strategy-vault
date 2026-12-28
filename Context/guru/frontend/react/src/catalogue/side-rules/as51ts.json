@@ -1,0 +1,95 @@
+{
+ "as51_ichimoku": {
+  "source": "51 Trading Strategies (Singhal), ch.1.7 Ichimoku Cloud, PDF p.38-40 (long) and p.39-40 (short)",
+  "long": [
+   "F|Ichimoku (9, 26, 52, 26): \"The Kijun-Sen Line or the Base Line is the midpoint of the last 26 periods.\" \"The Tenkan-Sen Line or the Conversion Line is the midpoint of the last 9 periods.\"",
+   "F|\"The Senkou Span A or the Leading Span A is the average of the addition of the Conversion Line and the Base line. It is plotted 26 periods ahead on the price chart.\" \"The Senkou Span B or the Leading Span B is calculated by adding the highest high and the lowest low of the last 52 periods. It is also plotted 26 periods ahead on the price chart.\"",
+   "E|\"Look for buying opportunities when the Conversion Line (Blue line) is above the Base Line (Red line) and vice versa for selling.\"",
+   "E|\"Only buy when the price has closed above the cloud and only sell when the price has closed below the cloud.\" \"The strategy used in the following image is a swing strategy and you can implement this by using a 1-hour or a daily trading timeframe.\"",
+   "E|\"After a few candles, the nifty closed above the cloud. This is where we are going to take a bullish entry while keeping the stoploss at the same level as Leading Span A.\"",
+   "X|\"keeping the stoploss at the same level as Leading Span A. As the market goes in your favor, you can trail your stoploss. As this is a swing trading strategy, you can easily watch out for targets with a 1:3 ratio.\""
+  ],
+  "short": [
+   "F|Ichimoku (9, 26, 52, 26): \"The Kijun-Sen Line or the Base Line is the midpoint of the last 26 periods.\" \"The Tenkan-Sen Line or the Conversion Line is the midpoint of the last 9 periods.\"",
+   "F|\"The Senkou Span A or the Leading Span A is the average of the addition of the Conversion Line and the Base line. It is plotted 26 periods ahead on the price chart.\" \"The Senkou Span B or the Leading Span B is calculated by adding the highest high and the lowest low of the last 52 periods. It is also plotted 26 periods ahead on the price chart.\"",
+   "E|\"Look for buying opportunities when the Conversion Line (Blue line) is above the Base Line (Red line) and vice versa for selling.\"",
+   "E|\"Only buy when the price has closed above the cloud and only sell when the price has closed below the cloud.\" \"The strategy used in the following image is a swing strategy and you can implement this by using a 1-hour or a daily trading timeframe.\"",
+   "E|\"If you reverse all the things we talked about for buying, you get all the ground rules for selling with Ichimoku Cloud. Notice the Conversion Line going below the Base Line. This is where you must be alert as a trader. We take a short position when a candle closes below the cloud.\"",
+   "X|\"Keep the stoploss as same level as the Leading Span A.\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "as51_double_rsi": {
+  "source": "51 Trading Strategies (Singhal), ch.2.6 Double RSI, PDF p.65-67 (long) and p.66 and 68 (short)",
+  "long": [
+   "F|\"The double RSI method involves two RSI, one with its default settings, and one with an hourly timeframe on a 5-minute chart.\" \"The RSI with hourly chart timeframe gives buy signal when it is above the 50 level and gives sell signal when it is below the 50 level.\"",
+   "F|\"The combination of both RSI gives a buy signal when the first RSI is below 30 level and the second RSI is above 50 level.\"",
+   "E|\"Look for the second RSI to be above the 50 level. Meanwhile, look for the first RSI to enter the oversold zone and for the price to form a bullish candle. BUY at the high of the green candle.\"",
+   "X|\"STOPLOSS is below the low of the green candle. TARGET is booked when the first RSI crosses the 70 level from above after entering the overbought zone.\""
+  ],
+  "short": [
+   "F|\"The double RSI method involves two RSI, one with its default settings, and one with an hourly timeframe on a 5-minute chart.\" \"The RSI with hourly chart timeframe gives buy signal when it is above the 50 level and gives sell signal when it is below the 50 level.\"",
+   "F|\"The sell signal is generated when the first RSI is above the 70 level and the second RSI is below the 50 level.\"",
+   "E|\"Look for the second RSI to be below the 50 level. Meanwhile, look for the first RSI to enter the overbought zone and the price to form a bearish candle. SELL at the low of the red candle.\"",
+   "X|\"STOPLOSS is above the high of the red candle. TARGET is booked when the first RSI crosses the 30 level from below after entering into the oversold zone.\""
+  ]
+ },
+ "as51_ha_psar": {
+  "source": "51 Trading Strategies (Singhal), ch.5.1 3-minute scalping with Parabolic SAR, RSI and Heikin Ashi, PDF p.129-131 (long) and p.129-130 and 132 (short)",
+  "long": [
+   "F|\"Along with Heiken Ashi candlestick pattern, I used a combination of Parabolic SAR and RSI.\" \"We will use the 50 level of RSI as our main trade signal generator.\" \"Set the chart of any security on a 3-minute timeframe. Apply RSI, Parabolic SAR, and Heiken Ashi candlestick pattern.\"",
+   "F|\"A Heiken Ashi candlestick with no lower body is a bullish candle.\" \"When the price is in uptrend, it will form dots below the candles.\"",
+   "F|\"When the price is above the 50 level, it is a buy signal from the RSI. Also, at the same time the Heiken Ashi candles should turn bullish and the Parabolic SAR must be below the candle.\"",
+   "E|\"Wait for the candles to turn bullish and Parabolic SAR below the candlestick. With the above two confluences, wait for the RSI to move above the 50 level. Once all these confirmations hold true, the buy signal is triggered. BUY above the high of the bullish candle.\"",
+   "X|\"Place STOPLOSS at the Parabolic SAR. TARGET is 1:2. If trading in multiple quantities, close half the position at 1:1.\""
+  ],
+  "short": [
+   "F|\"Along with Heiken Ashi candlestick pattern, I used a combination of Parabolic SAR and RSI.\" \"We will use the 50 level of RSI as our main trade signal generator.\" \"Set the chart of any security on a 3-minute timeframe. Apply RSI, Parabolic SAR, and Heiken Ashi candlestick pattern.\"",
+   "F|\"Whereas, a candle with no upper body is considered as bearish candles.\" \"When the price is in downtrend, it will form dots above the candles.\"",
+   "F|\"Similarly, when the RSI is below the 50 level, Heiken Ashi candles are bearish, and Parabolic SAR is above the candles.\"",
+   "E|\"Wait for the candles to turn bearish and Parabolic SAR above the candlestick. With the above two confluences, wait for the RSI to move below the 50 level. Once all these confirmations hold true, the sell signal is triggered. SELL below the low of the bearish candle.\"",
+   "X|\"Place STOPLOSS at the Parabolic SAR. TARGET is 1:2. If trading in multiple quantities, close half the position at 1:1.\""
+  ]
+ },
+ "as51_rsi_mw": {
+  "source": "51 Trading Strategies (Singhal), ch.4.4 M & W positional trading with RSI, PDF p.125-127 (long and short)",
+  "long": [
+   "F|\"The very core of this strategy is to look for M and W formations on the RSI indicator.\" \"I am using the 14-period RSI and looking for RSI to give overbought (above 70) or oversold levels (below 30).\"",
+   "E|\"I am going to buy the stock when the RSI goes below the 30 levels and bounce back (above the 30) while forming a W type structure.\" \"I will buy the stock when the RSI makes the W like structure and re-enters above the 30 level.\"",
+   "X|\"The stoploss will be close to the nearest price swing near the entry point.\" \"I am going to book profits when the RSI reaches the opposite overbought/oversold levels. 30 in the case of a bearish trade and 70 in the case of a bullish trade.\""
+  ],
+  "short": [
+   "F|\"The very core of this strategy is to look for M and W formations on the RSI indicator.\" \"I am using the 14-period RSI and looking for RSI to give overbought (above 70) or oversold levels (below 30).\"",
+   "E|\"I am going to sell the stock when the RSI goes above the 70 levels and comes back (below the 70) while forming an M type structure.\" \"This setup generates a bearish trading signal when the RSI comes below the 70 levels by making a M like structure.\"",
+   "X|\"The stoploss will be close to the nearest price swing near the entry point.\" \"I am going to book profits when the RSI reaches the opposite overbought/oversold levels. 30 in the case of a bearish trade and 70 in the case of a bullish trade.\""
+  ]
+ },
+ "as51_repo_rate": {
+  "source": "51 Trading Strategies (Singhal), ch.7.5 Trading based on repo rates, PDF p.207-208 (long and short)",
+  "long": [
+   "F|\"Follow the latest Repo Rate update after every RBI monetary policy review that happens every 2 months.\" \"Whenever the RBI decides to keep the Repo Rate unchanged, we will not be trading.\"",
+   "E|\"Buy the Nifty 50 index whenever the RBI cuts the Repo Rate and go short when it hikes rates.\"",
+   "E|\"If the RBI has lowered the Repo Rate compared to previous monetary policy, buy the Nifty 50 index at closing price on the day of announcement.\"",
+   "X|\"Hold your trade till one month. Book your profits/loss at the end of one month.\" \"I do not keep a specific target or stoploss levels as far as this setup is concerned.\""
+  ],
+  "short": [
+   "F|\"Follow the latest Repo Rate update after every RBI monetary policy review that happens every 2 months.\" \"Whenever the RBI decides to keep the Repo Rate unchanged, we will not be trading.\"",
+   "E|\"Buy the Nifty 50 index whenever the RBI cuts the Repo Rate and go short when it hikes rates.\"",
+   "E|\"If the RBI has hiked the Repo Rate compared to previous monetary policy, sell the Nifty 50 index at closing price on the day of announcement.\"",
+   "X|\"Hold your trade till one month. Book your profits/loss at the end of one month.\" \"I do not keep a specific target or stoploss levels as far as this setup is concerned.\""
+  ]
+ },
+ "as51_opt_st_sell": {
+  "source": "51 Trading Strategies (Singhal), ch.6.4 Supertrend options strategy, PDF p.167-168 (long) and p.167-168 (short)",
+  "long": [
+   "F|\"This intraday strategy applies the Supertrend indicator on a 5-minute Bank Nifty chart for selling the ATM call and puts options of Bank Nifty based on the directional signals generated by the Supertrend indicator.\"",
+   "E|\"Traders take a bullish trade when the price closes above the Supertrend line and the indicator turns green indicating an emerging uptrend.\" \"At the 9:20 a.m. the price is above the Supertrend indicator and it is also green ... we will sell an at the money put option of the weekly expiry.\"",
+   "X|\"We will cover our the option whenever the Supertrend changes its color into red.\" \"We will stop trading after 3:15 p.m.\""
+  ],
+  "short": [
+   "F|\"This intraday strategy applies the Supertrend indicator on a 5-minute Bank Nifty chart for selling the ATM call and puts options of Bank Nifty based on the directional signals generated by the Supertrend indicator.\"",
+   "E|\"Traders take a bearish trade when the price closes below the Supertrend line and the indicator turns red indicating an emerging downtrend.\" \"Supertrend changes its color into red. ... we can sell an at the money call at this level.\"",
+   "X|\"We will continue to sell ATM calls and puts whenever the Supertrend indicator changes its colors.\" \"The dynamic bands of the Supertrend indicator acts as the exit trigger instead of rigid stoplosses.\" \"We will stop trading after 3:15 p.m.\""
+  ]
+ }
+}

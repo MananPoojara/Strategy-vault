@@ -1,0 +1,15 @@
+{
+ "ecalg_opgap": {
+  "source": "Algorithmic Trading: Winning Strategies and Their Rationale (Chan), Ch.7 \"Opening Gap Strategy\", Example 7.1, PDF p.174 (long and short) and p.175",
+  "long": [
+   "F|Code: \"entryZscore=0.1;\" \"stdretC2C90d=backshift(1, smartMovingStd(calculateReturns (cl, 1), 90));\"",
+   "E|\"buying when the instrument gaps up\"; code: \"longs=op > backshift(1, hi).*(1+entryZscore*stdretC2C90d);\" \"positions(longs)=1;\"",
+   "X|Code: \"ret=positions.*(op-cl)./op;\""
+  ],
+  "short": [
+   "F|Code: \"entryZscore=0.1;\" \"stdretC2C90d=backshift(1, smartMovingStd(calculateReturns (cl, 1), 90));\"",
+   "E|\"shorting when it gaps down\"; code: \"shorts=op < backshift(1, lo).*(1-entryZscore*stdretC2C90d);\" \"positions(shorts)=-1;\"",
+   "X|Code: \"ret=positions.*(op-cl)./op;\""
+  ]
+ }
+}

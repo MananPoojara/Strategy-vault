@@ -1,0 +1,73 @@
+{
+ "rwtlc_adx_lowvol_bb": {
+  "source": "Weissman, Trade Like a Casino (Wiley 2011), PDF p.110 (printed p.90)",
+  "long": [
+   "F|We will also deﬁne low volatility as times during which the 10-period ADX gives a reading below 20.",
+   "E|I deﬁne it as a close above the 20-period upper Bollinger Band or below the 20-period lower Bollinger Band.",
+   "E|Long Entry: Close(@)[-1] > BHI(@,Sim,20,2.00)[-1] AND ADX(@,10)[-2] < 20",
+   "X|Long Exit, set \"Price\" field to: LoLevel(@,3)[-1]",
+   "X|after entry we will set a trailing stop for long positions at the lowest low of the previous three trading days and for short positions at the highest high of the previous three trading days"
+  ],
+  "short": [
+   "F|We will also deﬁne low volatility as times during which the 10-period ADX gives a reading below 20.",
+   "E|I deﬁne it as a close above the 20-period upper Bollinger Band or below the 20-period lower Bollinger Band.",
+   "E|Short Entry: Close(@)[-1]< BLO(@,Sim,20,2.00)[-1] AND ADX(@,10)[-2] < 20",
+   "X|Short Exit, set \"Price\" field to: HiLevel(@,3)[-1]",
+   "X|after entry we will set a trailing stop for long positions at the lowest low of the previous three trading days and for short positions at the highest high of the previous three trading days"
+  ]
+ },
+ "rwtlc_rsi_trend1": {
+  "source": "Weissman, Trade Like a Casino (Wiley 2011), PDF p.79 (printed p.59)",
+  "long": [
+   "E|Long Entry: RSI(@,9)[-1] > 65",
+   "X|Long Exit: LoLevel(@,1)[-1]",
+   "X|by using the same RSI Trend model and simply tightening the exit criterion from stops at the previous three-bar low (or high) to the previous bars’ low (or high)"
+  ],
+  "short": [
+   "E|Short Entry: RSI(@,9)[-1] < 35",
+   "X|Short Exit: HiLevel(@,1)[-1]",
+   "X|by using the same RSI Trend model and simply tightening the exit criterion from stops at the previous three-bar low (or high) to the previous bars’ low (or high)"
+  ]
+ },
+ "rwtlc_rsi_trend10": {
+  "source": "Weissman, Trade Like a Casino (Wiley 2011), PDF p.168 (printed p.148)",
+  "long": [
+   "E|Long Entry: RSI(@,9)[-1] > 65",
+   "X|Long Exit: LoLevel(@,10)[-1]",
+   "X|by lengthening the trailing stop from a 3-day to 10-day high and low, performance improves dramatically"
+  ],
+  "short": [
+   "E|Short Entry: RSI(@,9)[-1] < 35",
+   "X|Short Exit: HiLevel(@,10)[-1]",
+   "X|by lengthening the trailing stop from a 3-day to 10-day high and low, performance improves dramatically"
+  ]
+ },
+ "rwtlc_rsi_trend3": {
+  "source": "Weissman, Trade Like a Casino (Wiley 2011), PDF p.77-78 and p.167 (printed p.57-58 and p.147)",
+  "long": [
+   "E|by entering long positions when the nine-bar RSI signals a slightly overbought reading of greater than 65 (or short positions when it gives a slightly oversold reading of less than 35)",
+   "E|Long Entry: RSI(@,9)[-1] > 65",
+   "X|Long Exit: LoLevel(@,3)[-1]",
+   "X|stops at previous three-bar low for long positions and previous three-bar high for short positions"
+  ],
+  "short": [
+   "E|by entering long positions when the nine-bar RSI signals a slightly overbought reading of greater than 65 (or short positions when it gives a slightly oversold reading of less than 35)",
+   "E|Short Entry: RSI(@,9)[-1] < 35",
+   "X|Short Exit: HiLevel(@,3)[-1]",
+   "X|stops at previous three-bar low for long positions and previous three-bar high for short positions"
+  ]
+ },
+ "rwtlc_rsi_trend3_time": {
+  "source": "Weissman, Trade Like a Casino (Wiley 2011), PDF p.78 and p.123 (printed p.58 and p.103)",
+  "long": [
+   "E|Long Entry: RSI(@,9)[-1] > 65",
+   "X|Long Exit: BarsSinceEntry(@,0,All,ThisTradeOnly) > 1 OR Price field set to: \"LoLevel(@,3)[-1]\"",
+   "X|that forces an exit after the position has been held for more than one trading day"
+  ],
+  "short": [
+   "E|Short Entry: RSI(@,9)[-1] < 35",
+   "X|Short Exit: BarsSinceEntry(@,0,All,ThisTradeOnly) > 1 OR Price field set to: \"HiLevel(@,3)[-1]\"",
+   "X|that forces an exit after the position has been held for more than one trading day"
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "scraj_red": {
+  "source": "Stocks & Commodities V.23:12, \"A Simple Range-Trading System\" (Raj), PDF p.1-3 (long) and p.1-3 (short)",
+  "long": [
+   "F|\"This pattern is confirmed when the current bar's range (High – low) is greater than the previous bar's range. Today's Range (High – Low)> Previous Day's Range\"",
+   "F|\"on the day of the upward direction in prices — when the close is greater than the open — take only long signals for the next trading day.\"",
+   "E|\"Long Entry : On a Range Expansion Day with Close greater than Open (D1) - Place Stop Loss Buy Order for the Next Day (D2) at High (H1) Plus One Tick\"",
+   "X|\"Exit the position at Close.\""
+  ],
+  "short": [
+   "F|\"This pattern is confirmed when the current bar's range (High – low) is greater than the previous bar's range. Today's Range (High – Low)> Previous Day's Range\"",
+   "F|\"If prices move in a downward direction, take only short signals for the next trading day.\"",
+   "E|\"Short Entry : On a Range Expansion Day with Close lower than Open (D1) - Place Sell Stop Loss Order for the Next Day (D2) at Low (L1) Minus One Tick\"",
+   "X|\"Exit the position at Close.\""
+  ]
+ }
+}

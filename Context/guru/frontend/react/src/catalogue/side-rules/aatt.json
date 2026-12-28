@@ -1,0 +1,23 @@
+{
+ "aatt_vstop_sar": {
+  "source": "Abraham, Trading the Trend (S&C V16:9, 425-427), PDF p.11 (printed 425) and PDF p.12-13 (printed 426-427)",
+  "long": [
+   "F|\"The calculation uses a 21-period weighted average of the true range, giving higher weight to the true range of the most recent bar. The final value is then multiplied by 3.\"",
+   "F|\"The volatility indicator is used as a stop-and-reverse method.\"",
+   "F|\"Let's say the market has been rising, then the volatility indicator is calculated each day and subtracted from the highest close during the rising market. The highest close is always used, even if there has been a series of lower closes since the highest close.\"",
+   "F|\"If the market closes below the volatility indicator, then for the next day, the current reading of the volatility indicator is added to the lowest close.\"",
+   "E|\"This step is followed each day until the market closes above the trailing volatility indicator.\"",
+   "E|\"we want to only trade with the trend and buy upwaves in an uptrend\"",
+   "X|\"If the market closes below the volatility indicator\""
+  ],
+  "short": [
+   "F|\"The calculation uses a 21-period weighted average of the true range, giving higher weight to the true range of the most recent bar. The final value is then multiplied by 3.\"",
+   "F|\"The volatility indicator is used as a stop-and-reverse method.\"",
+   "F|\"Let's say the market has been rising, then the volatility indicator is calculated each day and subtracted from the highest close during the rising market. The highest close is always used, even if there has been a series of lower closes since the highest close.\"",
+   "E|\"If the market closes below the volatility indicator, then for the next day, the current reading of the volatility indicator is added to the lowest close.\"",
+   "E|\"... and sell short during a downtrend.\"",
+   "X|\"This step is followed each day until the market closes above the trailing volatility indicator.\"",
+   "X|\"Our exit signal will be the volatility indicator turning positive.\""
+  ]
+ }
+}

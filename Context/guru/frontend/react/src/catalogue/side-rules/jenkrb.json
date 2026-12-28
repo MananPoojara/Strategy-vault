@@ -1,0 +1,15 @@
+{
+ "jenkrb_reversal_bar": {
+  "source": "Jenkins, The Geometry of Stock Market Profits, Ch.14 Trading Tip No.2 'Buy and Sell Reversal Bar Signals', PDF p.123 (trend definition) and p.124 (long and short rules); OCR slips corrected",
+  "long": [
+   "E|\"If the market has been declining and each day's bar on your chart gives you a lower low reading and a lower high between the vertical bars and you get to an extreme low, (a new low for the move one day and the next day you do not go to a new lower low) and the high for the next day is higher than the high was on the day when the final low was made, when you go higher than the high on the lowest bar day, the buy signal is generated.\"",
+   "X|\"This is when you go long the market using the extreme low as your stop out point if the market should reverse and go back down.\"",
+   "X|\"That is the point you sell out your longs, go short the market and put a stop loss in at the highest reading on the high bar, but usually it is safe enough to use 50% of the range of the highest bar or in many cases you can probably get away with using the low of the high bar which is where the sell signal was generated.\""
+  ],
+  "short": [
+   "F|\"A trend, such as a uptrend, is usually defined by each of our bars where each day the high of today's bar is higher than the preceding day's high, and the low on today's bar is higher than the preceding day's low.\"",
+   "E|\"The sell signal occurs when that bar or the subsequent bar goes lower than the low of the highest bar recorded in the move so far.\"",
+   "X|\"That is the point you sell out your longs, go short the market and put a stop loss in at the highest reading on the high bar, but usually it is safe enough to use 50% of the range of the highest bar or in many cases you can probably get away with using the low of the high bar which is where the sell signal was generated.\""
+  ]
+ }
+}

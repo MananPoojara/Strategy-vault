@@ -1,0 +1,13 @@
+{
+ "dlccs_cloud_reversal": {
+  "source": "David Linton, Cloud Charts: Trading Success with the Ichimoku Technique, ch.14 Back-testing and Trading Strategies, Signal Delay, PDF p.101 (long and short, same two sentences)",
+  "long": [
+   "E|\"A buy signal (long entry, short exit) is a close above the cloud, where the last 'price outside cloud position' was below the cloud.\"",
+   "X|\"A sell signal (long exit, short entry) is where the price crosses below the cloud, with the last 'price outside cloud condition' below the cloud.\""
+  ],
+  "short": [
+   "E|\"A sell signal (long exit, short entry) is where the price crosses below the cloud, with the last 'price outside cloud condition' below the cloud.\"",
+   "X|\"A buy signal (long entry, short exit) is a close above the cloud, where the last 'price outside cloud position' was below the cloud.\""
+  ]
+ }
+}

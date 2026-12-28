@@ -1,0 +1,30 @@
+{
+ "hkmmts_bb_fade": {
+  "source": "Heitkoetter, How to Make Money with Trading Systems (2005), A Sample Trading System, Steps 1-4, PDF p.9, 10, 11, 12 (long) and p.9, 10, 11, 12 (short)",
+  "long": [
+   "F|\"We decide to trade the market intraday, i.e. we will enter and exit a trade on the same day\"",
+   "F|\"Originally we tested the system with a setting of 34 for the Moving Average and 2.5 for the Standard Deviation.\"",
+   "E|\"Buy when prices move below the Bollinger Bands.\"",
+   "X|\"Exit the trade at the close of the same day.\""
+  ],
+  "short": [
+   "F|\"We decide to trade the market intraday, i.e. we will enter and exit a trade on the same day\"",
+   "F|\"Originally we tested the system with a setting of 34 for the Moving Average and 2.5 for the Standard Deviation.\"",
+   "E|\"Sell when prices move above the Bollinger Bands.\"",
+   "X|\"Exit the trade at the close of the same day.\""
+  ]
+ },
+ "hkmmts_bb_fade_2day": {
+  "source": "Heitkoetter, How to Make Money with Trading Systems (2005), A Sample Trading System, Step 5, PDF p.10, 12, 14 (long) and p.10, 12, 14 (short)",
+  "long": [
+   "F|\"Originally we tested the system with a setting of 34 for the Moving Average and 2.5 for the Standard Deviation.\"",
+   "E|\"Buy when prices move below the Bollinger Bands.\"",
+   "X|\"If we exit on at the end of the 2nd day after entering the market, we increase the net profit and decrease the Max Drawdown.\""
+  ],
+  "short": [
+   "F|\"Originally we tested the system with a setting of 34 for the Moving Average and 2.5 for the Standard Deviation.\"",
+   "E|\"Sell when prices move above the Bollinger Bands.\"",
+   "X|\"If we exit on at the end of the 2nd day after entering the market, we increase the net profit and decrease the Max Drawdown.\""
+  ]
+ }
+}

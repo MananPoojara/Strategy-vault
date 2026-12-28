@@ -1,0 +1,17 @@
+{
+ "gsorb_open_break": {
+  "source": "Graifer and Schumacher, Techniques of Tape Reading, open-high and open-low-break setups PDF p.150, Example 9 PDF p.202, long and short",
+  "long": [
+   "F|\"For these setups we want the stock to move within the range, not more than 25 cents. These are setups for the first 15-20 minutes of the trading day.\"",
+   "E|\"If the stock breaks the high of the range, we go long with the stop at the low of the range.\"",
+   "X|\"If the stock breaks high, go long with a stop at bottom of the range.\"",
+   "X|\"Scalpers look for a 1:1 or 2:1 ratio of reward to risk. Holders scale out into a 2:1 reward/risk ratio and look for a trend.\""
+  ],
+  "short": [
+   "F|\"For these setups we want the stock to move within the range, not more than 25 cents. These are setups for the first 15-20 minutes of the trading day.\"",
+   "E|\"If the stock breaks the low of the range, we go short with a stop at the high of the range.\"",
+   "X|\"If the stock breaks low, look for a short with a stop at the high end of the range.\"",
+   "X|\"Scalpers look for a 1:1 or 2:1 ratio of reward to risk. Holders scale out into a 2:1 reward/risk ratio and look for a trend.\""
+  ]
+ }
+}

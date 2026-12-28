@@ -1,0 +1,102 @@
+{
+ "dgmf_gap3": {
+  "source": "Daryl Guppy, MetaStock Formula Index (guppytraders.com, guppymsformulas.pdf), Formula 9, Gap 3 System, PDF p.158 (long and short)",
+  "long": [
+   "E|\"{Enter Long} N1:=5; L>Ref(HHV(H,N1),-1)\"",
+   "X|\"{Exit Long} N2:=3; C<Ref(LLV(L,N2),-1)\""
+  ],
+  "short": [
+   "E|\"{Enter Short} N1:=5; H<Ref(LLV(L,N1),-1)\"",
+   "X|\"{Exit Short} N2:=3; C>Ref(HHV(H,N2),-1)\""
+  ]
+ },
+ "dgmf_karnish_bbh": {
+  "source": "Daryl Guppy, MetaStock Formula Index (guppytraders.com, guppymsformulas.pdf), Formula 11, Karnish Bollinger Band Histogram Trading System, PDF p.194 and p.195 (long and short)",
+  "long": [
+   "F|\"BBHistogram:= (CLOSE + 2*Std(CLOSE,20) - Mov(CLOSE,20,SIMPLE)) / (4*(Std(CLOSE,20))) * 100;\"",
+   "E|\"{EnterLong and Close Short} BBHistogram:= (CLOSE + 2*Std(CLOSE,20) - Mov(CLOSE,20,SIMPLE)) / (4*(Std(CLOSE,20))) * 100; Cross(0,BBHistogram)\"",
+   "E|\"Buy, when the BB Histo dips below zero (the following morning).\"",
+   "X|\"{Enter Short and Close Long} BBHistogram:= (CLOSE + 2*Std(CLOSE,20) - Mov(CLOSE,20,SIMPLE)) / (4*(Std(CLOSE,20))) * 100; Cross(BBHistogram,100)\"",
+   "X|\"Sell the opening the day after the BB Histo closes above 100.\""
+  ],
+  "short": [
+   "F|\"BBHistogram:= (CLOSE + 2*Std(CLOSE,20) - Mov(CLOSE,20,SIMPLE)) / (4*(Std(CLOSE,20))) * 100;\"",
+   "E|\"{Enter Short and Close Long} BBHistogram:= (CLOSE + 2*Std(CLOSE,20) - Mov(CLOSE,20,SIMPLE)) / (4*(Std(CLOSE,20))) * 100; Cross(BBHistogram,100)\"",
+   "E|\"Sell the opening the day after the BB Histo closes above 100.\"",
+   "X|\"{EnterLong and Close Short} BBHistogram:= (CLOSE + 2*Std(CLOSE,20) - Mov(CLOSE,20,SIMPLE)) / (4*(Std(CLOSE,20))) * 100; Cross(0,BBHistogram)\"",
+   "X|\"Buy, when the BB Histo dips below zero (the following morning).\""
+  ]
+ },
+ "dgmf_katz_cyclical": {
+  "source": "Daryl Guppy, MetaStock Formula Index (guppytraders.com, guppymsformulas.pdf), Formula 9, Cyclical System by J. O. Katz (TASC Feb 1999, MetaStock by Ton Maas), PDF p.160-161 (long and short)",
+  "long": [
+   "F|\"thresh:= {omit whipsaw} 4;\"",
+   "F|\"k:= {roc comparison period} 3;\"",
+   "F|\"m:= {cycle period} 63;\"",
+   "F|\"hld:= {maximum period holding position} 10;\"",
+   "F|\"Value1:= {volatility} Stdev(Mov(C,m,S)-Mov(C,m+k,S),20);\"",
+   "F|\"Value2:= {roc, relative comparison ratio} Mov(C,m,S)-Mov(C,m+k,S);\"",
+   "F|\"tv1:= thresh*Value1;\"",
+   "E|\"{Enter Long} Value2>tv1\"",
+   "X|\"{Close Long} Ref(Cross(Value2,tv1),-hld)\""
+  ],
+  "short": [
+   "F|\"thresh:= {omit whipsaw} 4;\"",
+   "F|\"k:= {roc comparison period} 3;\"",
+   "F|\"m:= {cycle period} 63;\"",
+   "F|\"hld:= {maximum period holding position} 10;\"",
+   "F|\"Value1:= {volatility} Stdev(Mov(C,m,S)-Mov(C,m+k,S),20);\"",
+   "F|\"Value2:= {roc, relative comparison ratio} Mov(C,m,S)-Mov(C,m+k,S);\"",
+   "F|\"tv1:= thresh*Value1;\"",
+   "E|\"{Enter Short} Value2<tv1\"",
+   "X|\"{Close Short} Ref(Cross(tv1,Value2),-hld)\""
+  ]
+ },
+ "dgmf_roc_ma": {
+  "source": "Daryl Guppy, MetaStock Formula Index (guppytraders.com, guppymsformulas.pdf), Formula 8, ROC Moving Average System Test (A. J. Maas), PDF p.131 (long and short)",
+  "long": [
+   "E|\"ENTER LONG: ROC(Mov(C,12,E),1,%)>0 AND ROC(Mov(C,60,E),1,%)>0\"",
+   "X|\"EXIT LONG: (ROC(Mov(C,12,E),1,%)<0 AND ROC(Mov(C,60,E),1,%)>0) OR (ROC(Mov(C,12,E),1,%)>0 AND ROC(Mov(C,60,E),1,%)<0)\""
+  ],
+  "short": [
+   "E|\"SHORT: ROC(Mov(C,12,E),1,%)<0 AND ROC(Mov(C,60,E),1,%)<0\"",
+   "X|\"EXIT SHORT: (ROC(Mov(C,12,E),1,%)<0 AND ROC(Mov(C,60,E),1,%)>0) OR (ROC(Mov(C,12,E),1,%)>0 AND ROC(Mov(C,60,E),1,%)<0)\""
+  ]
+ },
+ "dgmf_stoch_ma": {
+  "source": "Daryl Guppy, MetaStock Formula Index (guppytraders.com, guppymsformulas.pdf), Formula 14, Stochastic MA System, PDF p.30 (long and short)",
+  "long": [
+   "E|\"enter long mov(stoch(55,21),5,w)>ref(mov(stoch(55,21),5,w),-1) and mov(stoch(55,21),5,w)<75 and mov(stoch(55,21),5,w)>20\"",
+   "X|\"exit long (mov(stoch(55,21),5,w)<75 and ref(mov(stoch(55,21),5,w),-1)>75)\""
+  ],
+  "short": [
+   "E|\"enter short (mov(stoch(55,21),5,w)<70 and ref(mov(stoch(55,21),5,w),-1)>70) and mov(stoch(55,21),5,w)<ref(mov(stoch(55,21),5,w),-1)\"",
+   "X|\"exit short mov(stoch(55,21),5,w)>ref(mov(stoch(55,21),5,w),-1) and mov(stoch(55,21),5,w)<75 and mov(stoch(55,21),5,w)>20\""
+  ]
+ },
+ "dgmf_triple_ma": {
+  "source": "Daryl Guppy, MetaStock Formula Index (guppytraders.com, guppymsformulas.pdf), Formula 21, Triple MA Crossovers / Positions, PDF p.320-322 (long and short)",
+  "long": [
+   "F|\"ShortTime := 25;\"",
+   "F|\"MediumTime := 75;\"",
+   "F|\"LongTime := 200;\"",
+   "F|\"ShortMA := Mov(CLOSE, ShortTime, S);\"",
+   "F|\"MediumMA := Mov(CLOSE, MediumTime, S);\"",
+   "F|\"LongMA := Mov(CLOSE, LongTime, S);\"",
+   "E|\"LongSignal := Cross(Sma, Mma) AND Lma > Mma;\"",
+   "E|\"If( BarsSince(Ref(BuyLong,-1)) <= BarsSince(Ref(SellShort,-1)), +1, If( BarsSince(Ref(SellShort,-1)) <= BarsSince(Ref(BuyLong,-1)), -1,0) );\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"ShortTime := 25;\"",
+   "F|\"MediumTime := 75;\"",
+   "F|\"LongTime := 200;\"",
+   "F|\"ShortMA := Mov(CLOSE, ShortTime, S);\"",
+   "F|\"MediumMA := Mov(CLOSE, MediumTime, S);\"",
+   "F|\"LongMA := Mov(CLOSE, LongTime, S);\"",
+   "E|\"ShortSignal := Cross(Mma, Sma) AND Lma < Mma;\"",
+   "E|\"If( BarsSince(Ref(BuyLong,-1)) <= BarsSince(Ref(SellShort,-1)), +1, If( BarsSince(Ref(SellShort,-1)) <= BarsSince(Ref(BuyLong,-1)), -1,0) );\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

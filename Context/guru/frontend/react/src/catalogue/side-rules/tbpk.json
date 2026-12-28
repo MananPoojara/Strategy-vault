@@ -1,0 +1,19 @@
+{
+ "tbpk_first_prize": {
+  "source": "Tom Bierovic, Playing for Keeps in Stocks & Futures, ch.4 First Prize: The Rules, Trading the Long Side, PDF p.42 (printed pp.68-69) and Trading the Short Side, PDF p.43 (printed pp.70-71); both sides printed in full",
+  "long": [
+   "F|\"To trade the First Prize strategy, you'll need the following technical tools: a Japanese candlestick chart (or a bar chart), 13-day and 34-day EMAs, a 13-day DMI spread, a 3-8-13 MACD, and a 21-day ATR.\"",
+   "F|\"1. EMA:13 is greater than EMA:34.\" \"2. The market makes a new 21-day high, suggesting that the current price swing is an impulse wave.\" \"3. The DMI spread is greater than 15 on the day the market makes its most recent 21-day high, thereby confirming the impulse wave.\" \"4. Today's close is between a 38.2% and a 61.8% retracement of the impulse wave.\" \"5. The MACD line crosses below the signal line for the first time since the signal line crossed above zero, and the signal line remains above zero.\" \"6. The MACD histogram is rising (i.e., it's greater than it was yesterday).\"",
+   "E|\"Buy tomorrow above today's high.\" \"In my First Prize strategies, above the high means any small amount above the high (e.g., 12 cents for a stock or one tick for a commodity)\"",
+   "X|\"1. When your buy order is filled, place an initial protective stop below the low of the corrective wave.\" \"2. As prices rise, trail a stop (raise the stop) to lock in some profits while still giving the market some room to run.\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"To trade the First Prize strategy, you'll need the following technical tools: a Japanese candlestick chart (or a bar chart), 13-day and 34-day EMAs, a 13-day DMI spread, a 3-8-13 MACD, and a 21-day ATR.\"",
+   "F|\"1. EMA:13 is less than EMA:34.\" \"2. The market makes a new 21-day low, suggesting that the current price swing is an impulse wave.\" \"3. The DMI spread is less than -15 on the day the market makes its most recent 21-day low, thereby confirming the impulse wave.\" \"4. Today's close is between a 38.2% and a 61.8% retracement of the impulse wave.\" \"5. The MACD line crosses above the signal line for the first time since the signal line crossed below zero, and the signal line remains below zero.\" \"6. The MACD histogram is declining (i.e., it's less than it was yesterday).\"",
+   "E|\"Sell short tomorrow below today's low.\" \"below the low means any small amount below the low\"",
+   "X|\"1. When your sell order is filled, place an initial protective stop above the high of the corrective wave.\" \"2. As prices fall, trail a stop (lower the stop) to lock in some profits while still giving the market some room to run.\"",
+   "X|The book does not give an exact exit."
+  ]
+ }
+}

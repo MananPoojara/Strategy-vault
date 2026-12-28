@@ -1,0 +1,13 @@
+{
+ "dmvrs_daily": {
+  "source": "Stocks & Commodities V14:7, Meyers, \"A/D Volume, New-High, New-Low System\", printed p.305 (long) and p.305 (short)",
+  "long": [
+   "E|\"Buy rule: If Vrs is greater than or equal to the value Vbuy and NLstr is less than or equal to the value NLbuy and NHstr is greater than or equal to the value NHbuy, then buy the S&P 500 on the close.\"",
+   "X|\"Sell rule: If Vrs is less than or equal to the value Vsell and NLstr is greater than or equal to the value NLsell and NHstr is less than or equal to the value NHsell, then sell the S&P 500 on the close.\""
+  ],
+  "short": [
+   "E|\"Sell rule: If Vrs is less than or equal to the value Vsell and NLstr is greater than or equal to the value NLsell and NHstr is less than or equal to the value NHsell, then sell the S&P 500 on the close.\"",
+   "X|\"Buy rule: If Vrs is greater than or equal to the value Vbuy and NLstr is less than or equal to the value NLbuy and NHstr is greater than or equal to the value NHbuy, then buy the S&P 500 on the close.\""
+  ]
+ }
+}

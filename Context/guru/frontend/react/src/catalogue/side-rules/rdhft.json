@@ -1,0 +1,20 @@
+{
+ "rdhft_ema3_turn": {
+  "source": "Robert Dorfman, Hedge Fund Trading Secrets Revealed, ch.22 Is That All There Is?, \"Remember the Importance of the Number 3?\", printed p.252-254 (PDF p.253-255, printed page = PDF page - 1)",
+  "long": [
+   "F|\"Conversely, you can enter a long position when the price closes above the 3-period EMA, and where at least the previous three bars have made lower highs and lower lows (or completing one of my favorite candlestick patterns).\" (p.253)",
+   "E|\"You can then enter the trade when the price crosses above the previous candle's high which completed the pattern\" (p.253)",
+   "X|\"looking for the 10- or 20-day moving average line to serve as the first resistance/target profit area where you would sell a portion (usually half) of your position, and hold the rest for further gains (using the next moving average as the next target/resistance profit area)\" (p.253)",
+   "X|\"if there isn't a moving average serving as resistance/target above your entry point, then it sounds like there's tremendous upside to be had (especially in a dip to a rising moving average); so let the trade run (using the previous candle's low as a stop loss point, and the upper Bollinger band to serve as your first profit target area)\" (p.254)",
+   "X|\"For taking profits, use a 5-10% price target; then when that's hit, set another 5% target and move your stop to the break-even point.\" (p.254)",
+   "X|\"Use the prior bar's highs or lows as stop loss points from your entry price candle (depending, of course, which direction you're trading)\" (p.254)"
+  ],
+  "short": [
+   "F|\"when a stock or currency pair closes below its 3-day EMA after at least three consecutive higher highs and higher lows (or after completing one of my favorite candlestick patterns described earlier)\" (p.252)",
+   "E|\"and the current candle's price drops below the current candle's low and crossed the 3-day EMA, then you will sell short\" (p.252)",
+   "X|\"using the 10- or 20-day moving average line (whichever is closer) as the profit/support target area to close all (or a portion) of your position. You can then move your stop to breakeven until the price moves down to the next moving average, where you can take additional profits.\" (p.252-253)",
+   "X|\"For taking profits, use a 5-10% price target; then when that's hit, set another 5% target and move your stop to the break-even point.\" (p.254)",
+   "X|\"Use the prior bar's highs or lows as stop loss points from your entry price candle (depending, of course, which direction you're trading)\" (p.254)"
+  ]
+ }
+}

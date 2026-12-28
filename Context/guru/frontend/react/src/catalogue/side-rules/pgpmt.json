@@ -1,0 +1,17 @@
+{
+ "pgpmt_ma30": {
+  "source": "Gotthelf, Precious Metals Trading, ch.5 Price Action (silver, 30-day moving average), PDF p.122-124 (long and short)",
+  "long": [
+   "F|\"A penetration factor is simply an adjustment made to the moving average to confirm the validity of any crossing by the price.\"",
+   "E|\"In early November, the price broke out above the 30-day moving average and challenged the 58000 channel line.\"",
+   "X|\"until the average was violated to the downside.\"",
+   "X|\"All we were following was a simple 30-day moving average coupled with widely known charting rules.\""
+  ],
+  "short": [
+   "F|\"A penetration factor is simply an adjustment made to the moving average to confirm the validity of any crossing by the price.\"",
+   "E|\"Thereafter, there is an assumption that you would have sold short for the decline labeled by arrow #4 that extended from 75000 down to 61000.\"",
+   "X|\"Undoubtedly, there were a few interim stop-outs as prices briefly touched the moving average line.\"",
+   "X|\"All we were following was a simple 30-day moving average coupled with widely known charting rules.\" The book does not print an exact short exit."
+  ]
+ }
+}

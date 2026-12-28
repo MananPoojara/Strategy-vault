@@ -1,0 +1,21 @@
+{
+ "fxmeb_ema1025": {
+  "source": "Dicks, FOREX Made Easy: 6 Ways to Trade the Dollar, ch.9 Entering a Position Using Moving Averages, Figure 9-9, PDF p.145 (text) and p.147 (figure labels)",
+  "long": [
+   "F|\"Figure 9-9 shows how to use 10- and 25-day exponential moving averages for buy and sell signals with an 89-day moving average for long-term confirmation.\"",
+   "F|\"It is important to enter these trends at the cross only when the long-term moving average confirms the trend.\"",
+   "E|\"In this case, we are using an 89-day moving average as our confirmation line by only entering a long trade (buy) when the cross occurs above the line\"",
+   "E|Figure 9-9 label: BUY \"LONG\" SIGNAL. \"The captions in Figure 9-9 point out the crosses between the 10- and 25-day moving averages and point out entry points.\"",
+   "X|Figure 9-9 label: CLOSE \"LONG\" SIGNAL.",
+   "X|\"always use stops and limits.\" The book gives no number for them."
+  ],
+  "short": [
+   "F|\"Figure 9-9 shows how to use 10- and 25-day exponential moving averages for buy and sell signals with an 89-day moving average for long-term confirmation.\"",
+   "F|\"It is important to enter these trends at the cross only when the long-term moving average confirms the trend.\"",
+   "E|\"In this case, we are using an 89-day moving average as our confirmation line by only entering ... a short trade (sell) below the confirmation line.\"",
+   "E|Figure 9-9 label: SELL \"SHORT\" SIGNAL. \"The captions in Figure 9-9 point out the crosses between the 10- and 25-day moving averages and point out entry points.\"",
+   "X|Figure 9-9 label: CLOSE \"SHORT\" SIGNAL.",
+   "X|\"always use stops and limits.\" The book gives no number for them."
+  ]
+ }
+}

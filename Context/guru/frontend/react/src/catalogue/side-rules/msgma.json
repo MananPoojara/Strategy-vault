@@ -1,0 +1,23 @@
+{
+ "msgma_good_morning_asia": {
+  "source": "Singh, Strategies to Win the Game (forex), Ch.10 Strategy 17 Good Morning Asia, PDF p.251-252 and p.253 (long) and PDF p.253-254 (short) (printed 229-232)",
+  "long": [
+   "F|The good morning Asia strategy works with the daily candle (D1).",
+   "F|This strategy applies only to the USD/JPY.",
+   "F|For this strategy, the opening and closing of the daily candle corresponds to 5 P.M. New York time, which is the closing time of the U.S. market.",
+   "E|Ensure that the previous day's candle is a bull candle (i.e., the closing price of the candle is higher than the opening price).",
+   "E|Enter at the opening of the next candle. This is the entry price.",
+   "X|Set the stop loss at the low of the previous day's candle.",
+   "X|Measure the number of pips between the entry price and stop loss. If the number of pips is less than 30, shift the stop loss lower to make sure it is at least 30 pips from the entry price. The profit target is half that number of pips."
+  ],
+  "short": [
+   "F|The good morning Asia strategy works with the daily candle (D1).",
+   "F|This strategy applies only to the USD/JPY.",
+   "F|For this strategy, the opening and closing of the daily candle corresponds to 5 P.M. New York time, which is the closing time of the U.S. market.",
+   "E|Ensure that the previous day's candle is a bear candle (i.e., the closing price of the candle is lower than the opening price).",
+   "E|Enter at the opening of the next candle. This is the entry price.",
+   "X|Set the stop loss at the high of the previous day's candle.",
+   "X|Measure the number of pips between the entry price and stop loss. If the number of pips is less than 30, shift the stop loss higher to make sure it is at least 30 pips from the entry price. The profit target is half of that number of pips."
+  ]
+ }
+}

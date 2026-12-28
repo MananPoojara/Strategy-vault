@@ -1,0 +1,45 @@
+{
+ "kfbpm_2sys_trct": {
+  "source": "Kaufman, New Trading Systems and Methods 4th ed., companion CD Chapter21, TSM(S) 2 Systems Trend & CT.txt (TradeStation code, whole file; no pages); long and short",
+  "long": [
+   "F|\"the first system is treated as a trend signal and the second system is treated as a countertrend signal. Typically, the first system serves as the underlying trend while the entry comes from the second system, e.g., buying when a faster trend gives a sell signal.\"",
+   "F|\"SYSTEM 2, reverse signals that come from functions\"",
+   "E|\"if signal[1] <> 1 and signal1=1 and signal2=1 then begin\" \"buy on close;\"",
+   "X|\"if signal[1] <> 0 and signal1 <> signal2 then begin\" \"exitlong on close;\" \"exitshort on close;\""
+  ],
+  "short": [
+   "F|\"the first system is treated as a trend signal and the second system is treated as a countertrend signal. Typically, the first system serves as the underlying trend while the entry comes from the second system, e.g., buying when a faster trend gives a sell signal.\"",
+   "F|\"SYSTEM 2, reverse signals that come from functions\"",
+   "E|\"if signal[1] <> -1 and signal1=-1 and signal2=-1 then begin\" \"sell on close;\"",
+   "X|\"if signal[1] <> 0 and signal1 <> signal2 then begin\" \"exitlong on close;\" \"exitshort on close;\""
+  ]
+ },
+ "kfbpm_ma_ct": {
+  "source": "Kaufman, The Best (Public) Systems I Have Known, TAG 1999 workshop, S&P 500 Countertrend only, PDF p.34 (slide 31) and p.36 (slide 33); long and short",
+  "long": [
+   "F|\"Use a simple moving average system\"",
+   "E|\"Buy when the moving average turns down\"",
+   "X|\"Sell when the moving average turns up\""
+  ],
+  "short": [
+   "F|\"Use a simple moving average system\"",
+   "E|\"Sell when the moving average turns up\"",
+   "X|\"Buy when the moving average turns down\""
+  ]
+ },
+ "kfbpm_divergence": {
+  "source": "Kaufman, The Best (Public) Systems I Have Known, TAG 1999 workshop, TSM Divergence code, PDF p.60-62 (slides 56-58); sell on p.61, buy on p.62; long and short",
+  "long": [
+   "F|\"if xlow < curhigh - curhigh*pcswing then begin\" \"last = 1;\" \"if xhigh > curlow + curlow*pcswing then begin\" \"last = -1;\"",
+   "E|\"If (((type = 0 and last = 1) or (type <> 0 and last = -1)) and exittype <> 1 and close < lowclose and low = clowprice and STslowk < 100-fastx and (STtoday[1] < 50-exit or STtoday > STtoday[1]) and STtoday > STlow + strength) then begin\" \"buy on close;\"",
+   "X|\"if (STtoday < STlow or STtoday = 0) and signal = 1 then begin\" \"exitlong on close;\"",
+   "X|\"if STslowk >= 100-fastx or (STtoday[1] > 50 - exit and STtoday < STtoday[1]) and signal = 1 then begin\" \"exitlong on close;\""
+  ],
+  "short": [
+   "F|\"if xlow < curhigh - curhigh*pcswing then begin\" \"last = 1;\" \"if xhigh > curlow + curlow*pcswing then begin\" \"last = -1;\"",
+   "E|\"If (((type = 0 and last = -1) or (type <> 0 and last = 1)) and exittype <> -1 and close > highclose and high = chighprice and STslowk > fastx and (STtoday[1] > 50+exit or STtoday < STtoday[1]) and STtoday < SThigh - strength) then begin\" \"sell on close;\"",
+   "X|\"if (STtoday > SThigh or STtoday = 100) and signal = -1 then begin\" \"exitshort on close;\"",
+   "X|\"if STslowk <= fastx or (STtoday[1] < 50 + exit and STtoday > STtoday[1]) and signal = -1 then begin\" \"exitshort on close;\""
+  ]
+ }
+}

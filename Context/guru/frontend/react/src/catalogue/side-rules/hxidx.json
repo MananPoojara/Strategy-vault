@@ -1,0 +1,19 @@
+{
+ "hxidx_3ma_delay": {
+  "source": "Hexton, Technical Analysis in the Options Market, ch.6 The INDEXIA II Plus System, Using three moving averages and Imposing a signal delay, PDF p.105-106 (printed pp.104-105) (long) and p.105 (short)",
+  "long": [
+   "F|\"For consistency, the 13, 21 and 34 average periods will be used throughout this chapter.\"",
+   "F|\"Generally, a signal delay of two days on daily charts and one week on weekly charts gives the best results.\"",
+   "E|\"A buy alert is given when the short-term moving average crosses above both the medium- and long-term averages.\"",
+   "E|\"For the buy alert to be confirmed and converted into a buy signal, the short must remain above the medium and long for the period of the delay.\"",
+   "X|\"The buy alert becomes a buy signal which can then only be reversed into a sell signal by the short going below the medium and the long for two days.\"",
+   "X|\"If however, the short then continues down and crosses back through the long-term average as well, the buy alert is cancelled and the previous sell signal remains in force.\""
+  ],
+  "short": [
+   "F|\"For consistency, the 13, 21 and 34 average periods will be used throughout this chapter.\"",
+   "F|\"Generally, a signal delay of two days on daily charts and one week on weekly charts gives the best results.\"",
+   "E|\"reversed into a sell signal by the short going below the medium and the long for two days.\" The book does not print the short rule in full.",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

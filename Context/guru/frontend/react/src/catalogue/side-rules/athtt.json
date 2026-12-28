@@ -1,0 +1,19 @@
+{
+ "athtt_control": {
+  "source": "Horton, Trapline Trading Strategy, Chapter 2 Who's in control?, PDF p.13-16 and p.18-19, p.22 (long and short)",
+  "long": [
+   "F|\"Successful trading comes from knowing who's in control - the buyers or the sellers.\" \"If the price is above one and below the other, no one is in control.\"",
+   "E|\"If the price is above both the previous and current days' midpoints the buyers are in control.\" \"The buyers are in control so you go long at the trap lines.\"",
+   "E|\"Remember, go long ONLY on GREEN candles and go short ONLY on RED candles.\" \"Never be short above the previous day's midpoint and never be long below the previous day's midpoint.\"",
+   "X|\"You enter the trade with whoever is in control and you exit when they lose control.\"",
+   "X|\"If I am long and I see the candles making HORIZONTAL HIGHS or LOWER LOWS, I exit the trade.\""
+  ],
+  "short": [
+   "F|\"Successful trading comes from knowing who's in control - the buyers or the sellers.\" \"If the price is above one and below the other, no one is in control.\"",
+   "E|\"If the price is below both the previous and current days' midpoints the sellers are in control.\"",
+   "E|\"Remember, go long ONLY on GREEN candles and go short ONLY on RED candles.\" \"Never be short above the previous day's midpoint and never be long below the previous day's midpoint.\"",
+   "X|\"You enter the trade with whoever is in control and you exit when they lose control.\"",
+   "X|\"If I am short and I see the candles making HORIZONTAL LOWS or HIGHER HIGHS, I exit the trade.\""
+  ]
+ }
+}

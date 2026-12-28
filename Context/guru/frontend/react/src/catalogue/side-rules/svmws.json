@@ -1,0 +1,13 @@
+{
+ "svmws_200d_gordon": {
+  "source": "Methods of a Wall Street Master, ch.8 200-day moving average, PDF p.48 (long) and p.48 (short)",
+  "long": [
+   "E|If the 200-day moving average line flattens out following a previous decline or is advancing, and prices penetrate the moving average line on the upside, this comprises a major buying signal",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|If the 200-day moving average line flattens out following a previous rise or is declining, and prices penetrate the moving average line on the downside, this comprises a major selling signal",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

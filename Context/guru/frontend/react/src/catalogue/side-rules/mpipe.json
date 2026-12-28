@@ -1,0 +1,13 @@
+{
+ "mpipe_pound_system": {
+  "source": "Pring, Investment Psychology Explained, Ch.6 Table 6-2 Rules for Buying and Selling the Pound Sterling, PDF p.51 (printed 52)",
+  "long": [
+   "E|Go long when the pound is above its 10-week moving average and 13-week rate of change is above 0 and 6-week rate of change is above 0.",
+   "X|Go short when all conditions in Rule 1 are reversed, i.e., price below 10-week moving average and both [the scan breaks off here]"
+  ],
+  "short": [
+   "E|Go short when all conditions in Rule 1 are reversed, i.e., price below 10-week moving average and both [the scan breaks off here]",
+   "X|Go long when the pound is above its 10-week moving average and 13-week rate of change is above 0 and 6-week rate of change is above 0."
+  ]
+ }
+}

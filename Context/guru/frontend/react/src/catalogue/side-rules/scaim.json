@@ -1,0 +1,17 @@
+{
+ "scaim_dow30": {
+  "source": "Stocks & Commodities V.22:8 (Chan & Lin, \"Boosting Profitability: Advance Issues Momentum\"), PDF pp.2-4 (long) and pp.3-4 (short)",
+  "long": [
+   "F|\"n-days momentum = today's close – close of n trading days ago If the n-days momentum of a stock is positive, it is identified as an advancing issue. AIM is defined as the total number of advancing issues on any single day.\"",
+   "F|\"In this article, I will use the components of the Dow Jones Industrial Average (DJIA) as the basket.\"",
+   "E|\"buysignal := data2 (3) > data2 (2) and data2 (2) > data2 (1) and data2 (1) < data2 and data2 - data2 (1) < 5 and data2 < 20; longatmarket (buysignal, 1);\"",
+   "X|\"I did not use stops, since I am testing the mechanical bias of AIM and not the full trading system.\" \"Since there are only long and short entries, the system will be in the market all the time with a single contract only.\""
+  ],
+  "short": [
+   "F|\"n-days momentum = today's close – close of n trading days ago If the n-days momentum of a stock is positive, it is identified as an advancing issue. AIM is defined as the total number of advancing issues on any single day.\"",
+   "F|\"In this article, I will use the components of the Dow Jones Industrial Average (DJIA) as the basket.\"",
+   "E|\"sellsignal := data2 (3) < data2 (2) and data2 (2) < data2 (1) and data2 (1) > data2 and data2 (1) - data2 < 5 and data2 > 10; shortatmarket (sellsignal, 1);\"",
+   "X|\"I did not use stops, since I am testing the mechanical bias of AIM and not the full trading system.\" \"Since there are only long and short entries, the system will be in the market all the time with a single contract only.\""
+  ]
+ }
+}

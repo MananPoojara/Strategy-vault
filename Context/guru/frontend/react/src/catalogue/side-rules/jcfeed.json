@@ -1,0 +1,21 @@
+{
+ "jcfeed_feeder_trader": {
+  "source": "Clayburg, Feeder Trader (Code.rar -> Code.txt and Feeder_Trader_setup.txt; code and setup file, no page numbers)",
+  "long": [
+   "F|\"The program is designed to End-of-Day trading and takes trades at the Open of Tomorrow signaled today.\"",
+   "F|\"Inputs B and S are the lookback bar period for the calculations of the buys and sells (set to 3 and 1 by default). Inputs B1 and S1 are the lookback bar range for the entry price generation (set to 6 and 7 respectively).\"",
+   "F|\"HHB = Highest(H, B); LCB = Lowest((h+l+ClFctr*c)/(ClFctr+2),B); HCB = Highest((h+l+ClFctr*c)/(ClFctr+2),B); LLB = Lowest(L,B);\"",
+   "F|\"XB = MaxList((HHB-LCB),(HCB-LLB))*(B1*0.100);\"",
+   "E|\"If MarketPosition < 1 ... then Buy Next Bar Round((Open of Tomorrow + XB), Prec) stop;\"",
+   "X|\"Purpose: Reversal System based solely on Entry Points\""
+  ],
+  "short": [
+   "F|\"The program is designed to End-of-Day trading and takes trades at the Open of Tomorrow signaled today.\"",
+   "F|\"Inputs B and S are the lookback bar period for the calculations of the buys and sells (set to 3 and 1 by default). Inputs B1 and S1 are the lookback bar range for the entry price generation (set to 6 and 7 respectively).\"",
+   "F|\"HHS = Highest(H,S); LCS = Lowest((h+l+ClFctr*c)/(ClFctr+2),S); HCS = Highest((h+l+ClFctr*c)/(ClFctr+2),S); LLS = Lowest(L,S);\"",
+   "F|\"XS = MaxList((HHS-LCS),(HCS-LLS))*(S1*0.100);\"",
+   "E|\"If MarketPosition > -1 ... then Sell Short Next Bar Round((Open of Tomorrow - XS), Prec) stop;\"",
+   "X|\"Purpose: Reversal System based solely on Entry Points\""
+  ]
+ }
+}

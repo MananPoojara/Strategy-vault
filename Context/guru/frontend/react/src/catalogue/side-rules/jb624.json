@@ -1,0 +1,172 @@
+{
+ "jb624_mac2_sar": {
+  "source": "Jake Bernstein's 6-2-4 Winning Strategies and Systems Report, Method #1 Moving Average Channel (MAC) as a trend and trend change indicator, PDF p.33-34 and p.40 (long and short; the same two-sided rules)",
+  "long": [
+   "F|\"Calculate an 8 period simple MA of the low price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"Calculate a 10 period simple MA of the high price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"A BUY setup occurs when ONE complete bar occurs ABOVE the MA of the high (MAH).\"",
+   "F|\"VERY IMPORTANT! THE PRICE BARS MUST BE COMPLETELY ABOVE OR BELOW THE MA LINE TO BE VALID. PLEASE NOTE THIS CAREFULLY - THE ENTIRE BAR MUST BE OUTSIDE THE CHANNEL.\"",
+   "E|\"A BUY trigger occurs when a 2nd consecutive complete bar occurs ABOVE the MA of the high (MAH).\"",
+   "E|\"Two consecutive price bars above the MAH constitutes a new uptrend and a change from an existing downtrend.\"",
+   "E|\"You can buy or sell or reverse positions accordingly, however, I strongly suggest using another trend change indicator to confirm trend change signals based on the MAC in order to increase accuracy.\"",
+   "X|\"The suggested stop loss trade is twice the width of the channel as measured on the day that the trade is entered OR a reversing MAC signal.\""
+  ],
+  "short": [
+   "F|\"Calculate an 8 period simple MA of the low price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"Calculate a 10 period simple MA of the high price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"A SELL setup occurs when ONE complete bar occurs BELOW the MA of the low (MAH).\"",
+   "F|\"VERY IMPORTANT! THE PRICE BARS MUST BE COMPLETELY ABOVE OR BELOW THE MA LINE TO BE VALID. PLEASE NOTE THIS CAREFULLY - THE ENTIRE BAR MUST BE OUTSIDE THE CHANNEL.\"",
+   "E|\"A SELL trigger occurs when a 2nd consecutive complete bar occurs BELOW the MA of the low (MAL).\"",
+   "E|\"Two consecutive price bars below the MAL constitutes a new downtrend and a change from an existing uptrend.\"",
+   "E|\"You can buy or sell or reverse positions accordingly, however, I strongly suggest using another trend change indicator to confirm trend change signals based on the MAC in order to increase accuracy.\"",
+   "X|\"The suggested stop loss trade is twice the width of the channel as measured on the day that the trade is entered OR a reversing MAC signal.\""
+  ]
+ },
+ "jb624_mac2_stop": {
+  "source": "Jake Bernstein's 6-2-4 Winning Strategies and Systems Report, Method #1 Moving Average Channel (MAC) as a trend and trend change indicator, PDF p.33-34 and p.40 (long and short; the same two-sided rules)",
+  "long": [
+   "F|\"Calculate an 8 period simple MA of the low price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"Calculate a 10 period simple MA of the high price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"A BUY setup occurs when ONE complete bar occurs ABOVE the MA of the high (MAH).\"",
+   "F|\"VERY IMPORTANT! THE PRICE BARS MUST BE COMPLETELY ABOVE OR BELOW THE MA LINE TO BE VALID. PLEASE NOTE THIS CAREFULLY - THE ENTIRE BAR MUST BE OUTSIDE THE CHANNEL.\"",
+   "E|\"A BUY trigger occurs when a 2nd consecutive complete bar occurs ABOVE the MA of the high (MAH).\"",
+   "E|\"Two consecutive price bars above the MAH constitutes a new uptrend and a change from an existing downtrend.\"",
+   "E|\"You can buy or sell or reverse positions accordingly, however, I strongly suggest using another trend change indicator to confirm trend change signals based on the MAC in order to increase accuracy.\"",
+   "X|\"The suggested stop loss trade is twice the width of the channel as measured on the day that the trade is entered OR a reversing MAC signal.\""
+  ],
+  "short": [
+   "F|\"Calculate an 8 period simple MA of the low price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"Calculate a 10 period simple MA of the high price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"A SELL setup occurs when ONE complete bar occurs BELOW the MA of the low (MAH).\"",
+   "F|\"VERY IMPORTANT! THE PRICE BARS MUST BE COMPLETELY ABOVE OR BELOW THE MA LINE TO BE VALID. PLEASE NOTE THIS CAREFULLY - THE ENTIRE BAR MUST BE OUTSIDE THE CHANNEL.\"",
+   "E|\"A SELL trigger occurs when a 2nd consecutive complete bar occurs BELOW the MA of the low (MAL).\"",
+   "E|\"Two consecutive price bars below the MAL constitutes a new downtrend and a change from an existing uptrend.\"",
+   "E|\"You can buy or sell or reverse positions accordingly, however, I strongly suggest using another trend change indicator to confirm trend change signals based on the MAC in order to increase accuracy.\"",
+   "X|\"The suggested stop loss trade is twice the width of the channel as measured on the day that the trade is entered OR a reversing MAC signal.\""
+  ]
+ },
+ "jb624_mac5": {
+  "source": "Jake Bernstein's 6-2-4 Winning Strategies and Systems Report, Method #2 The 5 Bar MAC Pattern, PDF p.33-34 and p.41-42 (long and short)",
+  "long": [
+   "F|\"Calculate an 8 period simple MA of the low price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"Calculate a 10 period simple MA of the high price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"A BUY setup occurs when ONE complete bar occurs ABOVE the MA of the high (MAH).\"",
+   "F|\"VERY IMPORTANT! THE PRICE BARS MUST BE COMPLETELY ABOVE OR BELOW THE MA LINE TO BE VALID. PLEASE NOTE THIS CAREFULLY - THE ENTIRE BAR MUST BE OUTSIDE THE CHANNEL.\"",
+   "F|\"This pattern occurs when there have been five consecutive price bars entirely above or entirely below the moving average channel high or channel low, respectively.\"",
+   "E|\"When a new MAC buy signal occurs with 5 consecutive bars above the MAH then buy on the open of trading the 6th bar.\"",
+   "X|\"The profit target is the range of the 5 bars. Take profit at the profit target or take partial profit and trail a stop.\"",
+   "X|\"Initial stop loss is in the range of the 5 bars or a reversing signal.\""
+  ],
+  "short": [
+   "F|\"Calculate an 8 period simple MA of the low price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"Calculate a 10 period simple MA of the high price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"A SELL setup occurs when ONE complete bar occurs BELOW the MA of the low (MAH).\"",
+   "F|\"VERY IMPORTANT! THE PRICE BARS MUST BE COMPLETELY ABOVE OR BELOW THE MA LINE TO BE VALID. PLEASE NOTE THIS CAREFULLY - THE ENTIRE BAR MUST BE OUTSIDE THE CHANNEL.\"",
+   "F|\"This pattern occurs when there have been five consecutive price bars entirely above or entirely below the moving average channel high or channel low, respectively.\"",
+   "E|\"When a new MAC sell signal occurs with 5 consecutive bars below the MAL then sell on the open of trading the 6th bar.\"",
+   "X|\"The profit target is the range of the 5 bars. Take profit at the profit target or take partial profit and trail a stop.\"",
+   "X|\"Initial stop loss is in the range of the 5 bars or a reversing signal.\""
+  ]
+ },
+ "jb624_mac_adma": {
+  "source": "Jake Bernstein's 6-2-4 Winning Strategies and Systems Report, Method #1 MAC Application Using the Accumulation-Distribution MA, PDF p.33-34 and p.44-45 (long and short)",
+  "long": [
+   "F|\"Calculate an 8 period simple MA of the low price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"Calculate a 10 period simple MA of the high price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"A BUY setup occurs when ONE complete bar occurs ABOVE the MA of the high (MAH).\"",
+   "F|\"VERY IMPORTANT! THE PRICE BARS MUST BE COMPLETELY ABOVE OR BELOW THE MA LINE TO BE VALID. PLEASE NOTE THIS CAREFULLY - THE ENTIRE BAR MUST BE OUTSIDE THE CHANNEL.\"",
+   "F|\"Use the Williams Accumulation-Distribution Indicator (note that you will NOT be using the volume based Accumulation-Distribution indicator) and a 28 period moving average of the AD.\"",
+   "F|\"When AD moves above its MA for 2 consecutive postings a buy is triggered.\"",
+   "E|\"Use the basic 2 bar MAC buy and sell signals with the AD/MA.\"",
+   "E|\"A BUY trigger occurs when a 2nd consecutive complete bar occurs ABOVE the MA of the high (MAH).\"",
+   "E|\"Confirm the MAC signals with the AD/MA signals and vice versa.\"",
+   "X|\"The stop loss is the reverse of the current signal.\""
+  ],
+  "short": [
+   "F|\"Calculate an 8 period simple MA of the low price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"Calculate a 10 period simple MA of the high price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"A SELL setup occurs when ONE complete bar occurs BELOW the MA of the low (MAH).\"",
+   "F|\"VERY IMPORTANT! THE PRICE BARS MUST BE COMPLETELY ABOVE OR BELOW THE MA LINE TO BE VALID. PLEASE NOTE THIS CAREFULLY - THE ENTIRE BAR MUST BE OUTSIDE THE CHANNEL.\"",
+   "F|\"Use the Williams Accumulation-Distribution Indicator (note that you will NOT be using the volume based Accumulation-Distribution indicator) and a 28 period moving average of the AD.\"",
+   "F|\"When AD moves below its MA for 2 consecutive postings a sell is triggered.\"",
+   "E|\"Use the basic 2 bar MAC buy and sell signals with the AD/MA.\"",
+   "E|\"A SELL trigger occurs when a 2nd consecutive complete bar occurs BELOW the MA of the low (MAL).\"",
+   "E|\"Confirm the MAC signals with the AD/MA signals and vice versa.\"",
+   "X|\"The stop loss is the reverse of the current signal.\""
+  ]
+ },
+ "jb624_mac_sr": {
+  "source": "Jake Bernstein's 6-2-4 Winning Strategies and Systems Report, Method #1 MAC Application as a Support and Resistance Method in Swing Trading, PDF p.33-34, p.38 and p.40 (long and short)",
+  "long": [
+   "F|\"Calculate an 8 period simple MA of the low price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"Calculate a 10 period simple MA of the high price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"A BUY setup occurs when ONE complete bar occurs ABOVE the MA of the high (MAH).\"",
+   "F|\"VERY IMPORTANT! THE PRICE BARS MUST BE COMPLETELY ABOVE OR BELOW THE MA LINE TO BE VALID. PLEASE NOTE THIS CAREFULLY - THE ENTIRE BAR MUST BE OUTSIDE THE CHANNEL.\"",
+   "E|\"Two consecutive price bars above the MAH constitutes a new uptrend and a change from an existing downtrend.\"",
+   "E|\"If the MAC trend is up, then buy at the MAL\"",
+   "X|\"and take profit at the MAH or implement a trailing stop once you have achieved your initial profit target (the MAH).\""
+  ],
+  "short": [
+   "F|\"Calculate an 8 period simple MA of the low price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"Calculate a 10 period simple MA of the high price for each bar (i.e. daily or weekly or intraday).\"",
+   "F|\"A SELL setup occurs when ONE complete bar occurs BELOW the MA of the low (MAH).\"",
+   "F|\"VERY IMPORTANT! THE PRICE BARS MUST BE COMPLETELY ABOVE OR BELOW THE MA LINE TO BE VALID. PLEASE NOTE THIS CAREFULLY - THE ENTIRE BAR MUST BE OUTSIDE THE CHANNEL.\"",
+   "E|\"Two consecutive price bars below the MAL constitutes a new downtrend and a change from an existing uptrend.\"",
+   "E|\"If the MAC trend is down, then sell at the MAH\"",
+   "X|\"and take profit at the MAL or implement a trailing stop once the profit target has been achieved.\""
+  ]
+ },
+ "jb624_3hl": {
+  "source": "Jake Bernstein's 6-2-4 Winning Strategies and Systems Report, Method #3 The Three High Low Moving Average Channel Method, PDF p.50 (long) and p.50-51 (short)",
+  "long": [
+   "F|\"Use a three-day simple moving average of highs and a three-day simple moving average of lows.\"",
+   "F|\"In an uptrend the three bar moving average of the lows serves as support.\"",
+   "F|\"The trend is determined by running a nine and 18 period MACD of closing prices and an eight bar moving average all of the nine and 18 MACD.\"",
+   "F|\"When the MACD crosses above its moving average the trend is up.\"",
+   "E|\"When the trend is up buy the three period moving average of the low\"",
+   "X|\"and exit at the three period moving average of the high.\""
+  ],
+  "short": [
+   "F|\"Use a three-day simple moving average of highs and a three-day simple moving average of lows.\"",
+   "F|\"In a downtrend the three bar moving average of the highs serves as resistance.\"",
+   "F|\"The trend is determined by running a nine and 18 period MACD of closing prices and an eight bar moving average all of the nine and 18 MACD.\"",
+   "F|\"When the MACD crosses below its moving average the trend is down.\"",
+   "E|\"When the trend is down sell the three period moving average of the high end\"",
+   "X|\"and exit at the three period moving average of the low.\""
+  ]
+ },
+ "jb624_pop": {
+  "source": "Jake Bernstein's 6-2-4 Winning Strategies and Systems Report, Method #5 Stochastic Pop, PDF p.77 (long and short)",
+  "long": [
+   "F|\"Use a 14 period slow stochastic 5 bar smoothing %K. Do not use %D.\"",
+   "E|\"When stochastic K goes above 75, BUY.\"",
+   "X|\"Exit on tailing stop or when stochastic K goes below 75.\""
+  ],
+  "short": [
+   "F|\"Use a 14 period slow stochastic 5 bar smoothing %K. Do not use %D.\"",
+   "E|\"When stochastic K goes below 25, sell short.\"",
+   "X|\"Exit with a trailing stop when K goes back above 25.\""
+  ]
+ },
+ "jb624_gap2": {
+  "source": "Jake Bernstein's 6-2-4 Winning Strategies and Systems Report, Method 7 The 2 Day Breakaway Gap, PDF p.80-82 (long and short)",
+  "long": [
+   "F|\"A GAP UP occurs when a market opens above the high of the previous day and does not trade into the range of the previous day.\"",
+   "F|\"Setup for a BUY is a one day gap up.\"",
+   "E|\"Trigger: if the low of day two and the low of day three are higher than the high of day one, then a two day gap up has triggered on the close of day three.\"",
+   "E|\"Entry for a long position on the 2 day gap up is on the close of trading on the 2nd day.\"",
+   "X|\"The profit target is the RANGE of the 2 days that constitute the gap at which point you take profit on part of your position. Then you trail a stop at 75% on the balance of your position (i.e. locking in 75% of the profit).\"",
+   "X|\"The initial stop loss is a CLOSE ABOVE the highest high of the two days of a sell gap or a CLOSE BELOW the lowest low of the two days of the buy gap.\"",
+   "X|\"Do not add to your position in the event of another signal in the same direction.\""
+  ],
+  "short": [
+   "F|\"A GAP DOWN occurs when a market opens below the low of the previous day and does not trade into the range of the previous day.\"",
+   "F|\"Setup for a SELL is a one day gap down.\"",
+   "E|\"Trigger: if the high of day two and the high of day three are lower than the low of day one, then a two day gap down has triggered on the close of day three.\"",
+   "E|\"Entry for a short position on the 2 day gap down is on the close of trading on the 2nd day.\"",
+   "X|\"The profit target is the RANGE of the 2 days that constitute the gap at which point you take profit on part of your position. Then you trail a stop at 75% on the balance of your position (i.e. locking in 75% of the profit).\"",
+   "X|\"The initial stop loss is a CLOSE ABOVE the highest high of the two days of a sell gap or a CLOSE BELOW the lowest low of the two days of the buy gap.\"",
+   "X|\"Do not add to your position in the event of another signal in the same direction.\""
+  ]
+ }
+}

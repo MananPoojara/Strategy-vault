@@ -1,0 +1,61 @@
+{
+ "kdta_apple_sar": {
+  "source": "Kirkpatrick & Dahlquist, Technical Analysis, Ch 22 Box 22.1 Apple-a-Day System, PDF p.558-559 (long and short)",
+  "long": [
+   "F|\"a simple Donchian channel breakout system on weekly highs and lows data\"",
+   "E|\"The Donchian channel breakout system gives a buy signal when the closing price breaks above the highest price over the past x weeks.\"",
+   "X|\"The sell signal occurs when the closing price breaks below the lowest price over the past x weeks.\" \"There will initially be no stops or any other exit criteria other than the opposite signal. This is called a \\\"Stop and Reverse\\\" (SAR) system, and funds are invested at all times, either long or short.\""
+  ],
+  "short": [
+   "F|\"a simple Donchian channel breakout system on weekly highs and lows data\"",
+   "E|\"The sell signal occurs when the closing price breaks below the lowest price over the past x weeks.\"",
+   "X|\"The Donchian channel breakout system gives a buy signal when the closing price breaks above the highest price over the past x weeks.\" \"There will initially be no stops or any other exit criteria other than the opposite signal. This is called a \\\"Stop and Reverse\\\" (SAR) system, and funds are invested at all times, either long or short.\""
+  ]
+ },
+ "kdta_crabel_inside": {
+  "source": "Kirkpatrick & Dahlquist, Technical Analysis, Ch 17 Inside Bar, PDF p.394 (definition), p.395 (entries), p.397 (exit); long and short",
+  "long": [
+   "F|\"An inside bar is a bar with a range that is smaller than and within the previous bar's range\"",
+   "E|\"Crabel tested buying at the next opening, if it occurred above the inside bar close\"",
+   "X|\"His exit criterion was to close the position on the close of the day the trade was entered.\""
+  ],
+  "short": [
+   "F|\"An inside bar is a bar with a range that is smaller than and within the previous bar's range\"",
+   "E|\"selling at the next opening, if it occurred below the inside bar close\"",
+   "X|\"His exit criterion was to close the position on the close of the day the trade was entered.\""
+  ]
+ },
+ "kdta_may_oct": {
+  "source": "Kirkpatrick & Dahlquist, Technical Analysis, Ch 9 seasonal, May-October System, PDF p.184 (long and short)",
+  "long": [
+   "E|\"buying on October 1\"",
+   "X|\"selling short on May 15\""
+  ],
+  "short": [
+   "E|\"selling short on May 15\"",
+   "X|\"buying on October 1\""
+  ]
+ },
+ "kdta_nh_nl": {
+  "source": "Kirkpatrick & Dahlquist, Technical Analysis, Ch 8 New Highs Versus New Lows, PDF p.166 (long and short)",
+  "long": [
+   "E|\"buy when the number of new highs exceeds the number of new lows on a daily basis\"",
+   "X|\"and to sell when the opposite occurs\""
+  ],
+  "short": [
+   "E|\"and to sell when the opposite occurs\"",
+   "X|\"buy when the number of new highs exceeds the number of new lows on a daily basis\""
+  ]
+ },
+ "kdta_nh_nl_nse": {
+  "source": "Kirkpatrick & Dahlquist, Technical Analysis, Ch 8 New Highs Versus New Lows, PDF p.166 (long and short)",
+  "long": [
+   "E|\"buy when the number of new highs exceeds the number of new lows on a daily basis\"",
+   "X|\"and to sell when the opposite occurs\""
+  ],
+  "short": [
+   "E|\"and to sell when the opposite occurs\"",
+   "X|\"buy when the number of new highs exceeds the number of new lows on a daily basis\""
+  ]
+ }
+}

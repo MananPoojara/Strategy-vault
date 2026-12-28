@@ -1,0 +1,15 @@
+{
+ "scchan_bbz": {
+  "source": "Stocks & Commodities V.24:3 (Chan, \"Trading Trends With The Bollinger Bands Z-Test\"), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"For the purpose of this article, I use 20 days and one standard deviation.\"",
+   "E|\"Buy (enter long) when prices are higher than +1 standard deviation. (P>upper band)\"",
+   "X|\"Sell (exit long) when prices are lower than +1 standard deviation. (P<upper band)\""
+  ],
+  "short": [
+   "F|\"For the purpose of this article, I use 20 days and one standard deviation.\"",
+   "E|\"Sell (enter short) when prices are lower than –1 standard deviation. (P<lower band)\"",
+   "X|\"Buy (exit short) when prices are higher than –1 standard deviation. (P>lower band)\""
+  ]
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "cdtag_phase": {
+  "source": "Chuck Dukas, The TRENDadvisor Guide to Breakthrough Profits, Ch.5 The Bullish Phase, PDF p.108-109 (printed p.97-98) (long) and Ch.8 The Bearish Phase, PDF p.174-175 (printed p.163-164) (short)",
+  "long": [
+   "F|Price closes are above the 50 period moving average.",
+   "F|Price closes are above the 200 period moving average.",
+   "F|50 period moving average is above the 200 period moving average.",
+   "F|Price is breaking out to new 60 period highs.",
+   "F|The 50 and 200 moving averages are sloping up, or the last period is greater than the previous period.",
+   "F|The Rate of Change indicator is above the zero line and accelerating to the upside (this tells us we have positive momentum).",
+   "F|The stochastics indicator is above the 50 zone and rising (this tells us we are closing in the upper 50 percent of our deﬁned range).",
+   "F|Volume is increasing as our volume oscillator moves above the zero line (this tells us our short term moving average of volume is expanding above the longer term moving average).",
+   "E|To open a position on the long side: buy when the stock price trades 1/8 to 3/8 above yesterday’s high (the 1/8 to 3/8 range should be based on price and volatility of the stock).",
+   "X|Initial stop: Your stop should be a logical place on the chart where the trade is clearly failing. For long positions, this could include a close below the 50 PMA, which would constitute a phase failure.",
+   "X|Sell half of the position at a target price objective, based on your trading plan, then manage the remaining half of the position.",
+   "X|As price moves higher, place a trailing stop at the entry price and let the price move continue up (or down) until the price stops at the last target.",
+   "X|Sell remaining position when the phase changes."
+  ],
+  "short": [
+   "F|Price closes are below the 50 period moving average.",
+   "F|Price closes are below the 200 period moving average.",
+   "F|50 period moving average is below the 200 period moving average.",
+   "F|Price is breaking down to new 60 period lows.",
+   "F|The 50 and 200 moving averages are sloping down or the last period is less than the previous period.",
+   "F|The Rate of Change indicator is below the zero line and accelerating to the downside (this tells us we have negative momentum).",
+   "F|The stochastics indicator is below the 50 zone and declining (this tells us we are closing in the bottom 50 percent of our deﬁned range).",
+   "F|Volume is increasing as the volume oscillator moves above the zero line (this tells us the short term moving average of volume is expanding above the longer term moving average).",
+   "E|Open a position on the short side: Short when the stock price trades one-eighth to three-eighths below yesterday’s low (the 1/8 to 3/8 range should be based on price and volatility of the stock).",
+   "X|Initial stop: Your stop should be a logical place on the chart where the trade is clearly failing. For short positions, this could include a close above the 50 PMA, which would constitute a phase failure.",
+   "X|Buy in, or cover, half of the short position at a target price objective, based on your trading plan, and then manage the remaining half of the position.",
+   "X|As price moves lower, place a trailing buy stop at the entry price and let the price move continue down (or up) until the price stops at last target.",
+   "X|Buy to cover the remaining position when the phase changes."
+  ]
+ }
+}

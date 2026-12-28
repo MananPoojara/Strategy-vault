@@ -1,0 +1,19 @@
+{
+ "gmsmc_overnight": {
+  "source": "Gann, The W.D. Gann Master Stock Market Course, Method for trading with the Overnight Chart, PDF p.72 and p.75 (long and short), p.74 (Rule 7)",
+  "long": [
+   "F|\"As long as a stock makes higher bottoms each day, you move the Overnight Chart up, but the first day it makes ¼ point or more under a previous day's bottom you move the Overnight Chart down to this level, but always recording the highest top reached before the Overnight Chart turns.\"",
+   "F|\"Then as long as the Overnight Chart makes lower bottoms, you continue to move it down. Should it make a higher bottom and a lower top the same day, you would move it up to the top of that day because the Overnight Chart is based on bottoms.\"",
+   "F|\"The Overnight Chart is taken from the daily high and low chart\"",
+   "E|\"When you cover shorts on a stop loss order, you buy and go with the trend.\"",
+   "X|\"You use no judgement but simply follow rules and reverse your position when the Overnight Chart indicates it.\""
+  ],
+  "short": [
+   "F|\"As long as a stock makes higher bottoms each day, you move the Overnight Chart up, but the first day it makes ¼ point or more under a previous day's bottom you move the Overnight Chart down to this level, but always recording the highest top reached before the Overnight Chart turns.\"",
+   "F|\"Then as long as the Overnight Chart makes lower bottoms, you continue to move it down. Should it make a higher bottom and a lower top the same day, you would move it up to the top of that day because the Overnight Chart is based on bottoms.\"",
+   "F|\"The Overnight Chart is taken from the daily high and low chart\"",
+   "E|\"In the same way when you sell out longs on a stop loss order, you reverse position and go short the same amount which keeps you with the trend.\"",
+   "X|\"You use no judgement but simply follow rules and reverse your position when the Overnight Chart indicates it.\""
+  ]
+ }
+}

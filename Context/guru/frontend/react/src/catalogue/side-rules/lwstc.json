@@ -1,0 +1,13 @@
+{
+ "lwstc_ma18_two_bar": {
+  "source": "Williams, Sure Thing Commodity Trading, ch.2 Hard and fast rules for the 18 day average, PDF p.64 (printed 62) and p.65 (printed 63)",
+  "long": [
+   "E|\"A buy signal will require that we have two consecutive days with lows that are above (greater than) the 18 day moving average of closing prices. Neither of these days can be an inside day (that's a day with a lower high than the previous day as well as a higher low). Given this condition we will go long at the highest high of these two bars.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|\"A sell signal will require that we have two consecutive days with highs that are below (less than) the 18-day average of closing prices. Neither of these can be an inside day. Given this condition we will go short at the lowest low of these two bars.\"",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

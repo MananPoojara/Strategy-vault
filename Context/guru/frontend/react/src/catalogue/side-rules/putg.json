@@ -1,0 +1,130 @@
+{
+ "putg_donchian_mod": {
+  "source": "Hill & Pruitt, The Ultimate Trading Guide, ch.9 \"Donchian Channel\", PDF p.198 (printed 188)",
+  "long": [
+   "F|\"Place a protective stop at the mid point between the highest high of 30 days and the lowest low of 30 days.\"",
+   "F|\"For every 5 days that you are in a trade, decrement the number of days that you look back to calculate your trailing stop by two. Never let this number go below six.\"",
+   "E|\"Go long when the highest high of the past 30 days has been penetrated.\"",
+   "X|\"Initialize your trailing stop to be the lowest low of 30 days back if you are long and the highest high of 30 days back if you are short.\"",
+   "X|\"Always use the stop that is currently closer to the market by comparing the protective stop and the trailing stop.\""
+  ],
+  "short": [
+   "F|\"Place a protective stop at the mid point between the highest high of 30 days and the lowest low of 30 days.\"",
+   "F|\"For every 5 days that you are in a trade, decrement the number of days that you look back to calculate your trailing stop by two. Never let this number go below six.\"",
+   "E|\"Go short when the lowest low of the past 30 days has been penetrated.\"",
+   "X|\"Initialize your trailing stop to be the lowest low of 30 days back if you are long and the highest high of 30 days back if you are short.\"",
+   "X|\"Always use the stop that is currently closer to the market by comparing the protective stop and the trailing stop.\""
+  ]
+ },
+ "putg_four_close": {
+  "source": "Hill & Pruitt, The Ultimate Trading Guide, ch.3 \"Four-close system\", PDF p.54 (printed 44), Figure 3.12 and rules",
+  "long": [
+   "F|\"Range. The range of four doses is less than the 30-day average bar range.\"",
+   "F|\"Trend. The closing price of the prior day is greater than the closing price 50 days ago.\"",
+   "E|\"Breakout. The market must move 62% of the prior days range from the opening. This point must also be above the highest close of the prior four days.\"",
+   "X|\"Liquidation. Position is liquidated by a stop below any four prior closes but must trade 62% below the opening.\" \"Stop = maximum of open - 62% of prior day's range on any day after entry and four prior day's closes.\""
+  ],
+  "short": [
+   "F|\"Range. The range of four doses is less than the 30-day average bar range.\"",
+   "F|\"use the following rules for the buy side (sell side is exactly opposite I):\" The book does not print the short trend rule in full.",
+   "E|\"YY = Open of day minus 62% of prior day's range;\" \"(sell side is exactly opposite I)\" The book does not print the short breakout rule in full.",
+   "X|\"(sell side is exactly opposite I)\" The book does not print the short exit in full."
+  ]
+ },
+ "putg_hook": {
+  "source": "Hill & Pruitt, The Ultimate Trading Guide, ch.3 \"Hook Closing\", PDF p.72-73 (printed 62-63)",
+  "long": [
+   "F|\"The market has two consecutive up closes.\"",
+   "F|\"A down close follows that is below the close of the prior day but above the close of the second day back.\"",
+   "E|\"A purchase is made on the opening the following day\"",
+   "X|\"and liquidated on the close.\""
+  ],
+  "short": [
+   "F|\"The reverse is true on sell orders (futures only).\" The book does not print the short setup in full.",
+   "E|\"BUY/SELL ON OPENING OF DAY FOLLOWING PATTERN COMPLETION\" \"The reverse is true on sell orders (futures only).\" The book does not print the short entry in full.",
+   "X|\"and liquidated on the close.\""
+  ]
+ },
+ "putg_ma_cross": {
+  "source": "Hill & Pruitt, The Ultimate Trading Guide, ch.9 \"Moving Average Cross Over\", PDF p.201-202 (printed 191-192)",
+  "long": [
+   "E|\"Buy on the open when the 13-day moving average of closes crosses from below the 39-day moving average and yesterday's close is greater than the close of 40 days back.\"",
+   "X|\"Calculate the average true range for the past twenty days.\"",
+   "X|\"Use five times the average true range as our initial protective stop.\"",
+   "X|\"Every time we move five ATRs in the profit place a trailing stop five ATRs from the high of the day that penetrated that point.\"",
+   "X|\"Always use the stop that is currently closer to the market by comparing the protective stop and the trailing stop to the reversal stop.\""
+  ],
+  "short": [
+   "E|\"Sell on the open when the 13-day moving average of closes crosses from above the 39-day moving average and yesterday's close is less than the close of 40 days back.\"",
+   "X|\"Calculate the average true range for the past twenty days.\"",
+   "X|\"Use five times the average true range as our initial protective stop.\"",
+   "X|\"Every time we move five ATRs in the profit place a trailing stop five ATRs from the high of the day that penetrated that point.\"",
+   "X|\"Always use the stop that is currently closer to the market by comparing the protective stop and the trailing stop to the reversal stop.\"",
+   "X|The book does not print the short trailing stop separately."
+  ]
+ },
+ "putg_narrow_range": {
+  "source": "Hill & Pruitt, The Ultimate Trading Guide, ch.3 \"Narrow Range Bars\", PDF p.75-76 (printed 65-66)",
+  "long": [
+   "F|\"The range of the previous day is less than the range of any of the five prior days.\"",
+   "F|\"Trend: The close of the prior day is greater than the close of 50 days ago.\"",
+   "E|\"Entry. Buy at the maximum of an opening range breakout of 0.5 range of prior day and the high of the prior day.\"",
+   "X|\"Exit the trade on any day at the market that has a 0.5 opening range breakout.\""
+  ],
+  "short": [
+   "F|\"The range of the previous day is less than the range of any of the five prior days.\"",
+   "F|\"The rules for the tests were as follows (long side only, sell side exact opposite):\" The book does not print the short trend rule in full.",
+   "E|\"BUY/SELL ON OPENING BO OF DAY FOLLOWING PATTERN COMPLETION\" \"(long side only, sell side exact opposite)\" The book does not print the short entry in full.",
+   "X|\"Exit the trade on any day at the market that has a 0.5 opening range breakout.\""
+  ]
+ },
+ "putg_pattern_vbo": {
+  "source": "Hill & Pruitt, The Ultimate Trading Guide, ch.9 \"Pattern Recognition\", PDF p.213-216 (printed 203-206)",
+  "long": [
+   "F|\"Determine if a trade can take place tomorrow. The distance from the highest close to the lowest close for the past 4 days must be less than the 30-day average true range.\"",
+   "E|\"If a trade is possible, calculate the buy and sell stop. The buy stop is calculated by adding 62% of yesterday's true range to the opening\"",
+   "X|\"If a long position is initiated then place a protective stop. The protective stop for a long position is calculated by subtracting 62% of yesterday's true range from the open and is recalculated on a daily basis. This protective stop is either a reversal stop or a liquidation stop based on the ability to initiate new trades.\""
+  ],
+  "short": [
+   "F|\"Determine if a trade can take place tomorrow. The distance from the highest close to the lowest close for the past 4 days must be less than the 30-day average true range.\"",
+   "E|\"the sell stop is calculated by subtracting 62% of yesterday's true range from the opening.\"",
+   "X|\"If a short position is initiated then place a protective stop. The protective stop for a short position is calculated by adding 62% of yesterday's true range to the open and is recalculated on a daily basis. This protective stop is either a reversal stop or a liquidation stop based on the ability to initiate new trades.\""
+  ]
+ },
+ "putg_reversal_day": {
+  "source": "Hill & Pruitt, The Ultimate Trading Guide, ch.3 \"Reversal Day\", PDF p.62 and p.65 (printed 52 and 55)",
+  "long": [
+   "F|\"A reversal day is one where the price trades below (above) the previous day's range and then closes above (below) the previous day's low/high and opening\"",
+   "F|\"A buy entry is made only if the close of the prior day was greater than the close 50 days ago\"",
+   "E|\"Buy/sell on close of day of basic reversal day pattern setup.\"",
+   "X|\"After entry, exit is made on any day that the market had a 60% opening range breakout of the previous day's range.\""
+  ],
+  "short": [
+   "F|\"A reversal day is one where the price trades below (above) the previous day's range and then closes above (below) the previous day's low/high and opening\"",
+   "F|\"(and vice versa)\" The book does not print the short trend rule in full.",
+   "E|\"Buy/sell on close of day of basic reversal day pattern setup.\"",
+   "X|\"After entry, exit is made on any day that the market had a 60% opening range breakout of the previous day's range.\""
+  ]
+ },
+ "putg_stvorbo": {
+  "source": "Hill & Pruitt, The Ultimate Trading Guide, ch.9 \"Short-Term Volatility Based Open Range Breakout\", PDF p.203-205 (printed 193-195)",
+  "long": [
+   "F|\"Calculate the highest high and lowest low for the past three days and define the difference between the two as our volatility measure.\"",
+   "F|\"Determine if tomorrow is a buy easier or sell easier day. If today's close is greater than or equal to yesterday's close, then tomorrow is a sell easier day. If today's close is less than yesterday's close, then tomorrow is a buy easier day.\"",
+   "E|\"If today is a buy easier day, the buy stop is calculated by dividing the volatility measure by two and adding the quotient to the open\" \"price.\" \"The buy stop on a sell easier day is calculated by adding our volatility measure to the open price.\"",
+   "X|\"Calculate the average true range for the past 10 days.\"",
+   "X|\"Use three times the average true range as our initial protective stop.\"",
+   "X|\"Once we move three ATRs in the profit pull our protective stop to the break even point.\"",
+   "X|\"Always use the stop that is currently closer to the market by comparing the protective stop or break even stop to the reversal stop.\""
+  ],
+  "short": [
+   "F|\"Calculate the highest high and lowest low for the past three days and define the difference between the two as our volatility measure.\"",
+   "F|\"Determine if tomorrow is a buy easier or sell easier day. If today's close is greater than or equal to yesterday's close, then tomorrow is a sell easier day. If today's close is less than yesterday's close, then tomorrow is a buy easier day.\"",
+   "E|\"The sell stop on a buy easier day is calculated by simply subtracting our volatility measure from the open price.\" \"If today in a sell easier, the sell stop is calculated by dividing the volatility measure by two and subtracting the quotient from the open price\"",
+   "X|\"Calculate the average true range for the past 10 days.\"",
+   "X|\"Use three times the average true range as our initial protective stop.\"",
+   "X|\"Once we move three ATRs in the profit pull our protective stop to the break even point.\"",
+   "X|\"Always use the stop that is currently closer to the market by comparing the protective stop or break even stop to the reversal stop.\""
+  ]
+ }
+}

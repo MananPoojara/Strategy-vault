@@ -1,0 +1,21 @@
+{
+ "lkmme_pdh_breakout": {
+  "source": "The Market Maker's Edge (Josh Lukeman), ch.3 Profit by Managing Loss, ch.6 trend signals, ch.11 Entry, ch.12 Exit, PDF p.28-31, 62, 121, 125-126 (long) and p.28, 121 (short)",
+  "long": [
+   "E|The sweet spot for a long entry is right above the previous day's high.",
+   "X|There are various technical levels to place a stop, but a general guideline for long positions is that the initial stop-loss should be placed 1/8 point beneath the previous day's low.",
+   "X|The 1 1/2 percent move suggests that you should adjust your stop-loss to break-even after your position has moved at least 1 1/2 percent above your entry point.",
+   "X|It is recommended that for lower-priced stocks, the minimum move before raising your stop-loss to break-even should be at least 1/2 point.",
+   "X|In this case, the new stop-loss would be moved up to 49 1/8, or 1/8 below the current day's low.",
+   "X|Your objective is to move your break-even stop to 1/2 point below the 1 1/2 percent profit-taking barrier.",
+   "X|One scaled-exit criterion is to sell part of your position after it has moved at least 2 1/2 percent in your favor.",
+   "X|If the stock continues to move higher, you can scale out of half of your remaining long, or 6,250 shares, and keep the other 6,250 until the daily uptrend is broken.",
+   "X|The short-term uptrend will been broken once the price opens and closes beneath the 8-period moving average."
+  ],
+  "short": [
+   "E|The sweet spot for shorts is right below the previous day's low.",
+   "X|For short positions, the initial stop-loss should be placed 1/8 point above the previous day's high.",
+   "X|The book does not print the break-even stop, the trailing stop, the profit-taking stop, the scaled exit or the trend-break exit for short positions in full (its examples are long)."
+  ]
+ }
+}

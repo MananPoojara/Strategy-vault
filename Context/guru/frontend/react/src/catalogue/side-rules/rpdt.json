@@ -1,0 +1,26 @@
+{
+ "rpdt_5dh_ma_asym": {
+  "source": "Pardo, Design, Testing and Optimization of Trading Systems (1992), ch. 2 'Step 1: Formulate the Trading Strategy', printed p.9 (PDF p.10, read from page image, long and short)",
+  "long": [
+   "E|a buy signal occurs when a 5-day high is broken",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "E|a sell signal occurs when a 5-day moving average falls below a 20-day moving average",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "rpdt_ma_xover": {
+  "source": "Pardo, Design, Testing and Optimization of Trading Systems (1992), ch. 2 'Step 2: Write the rules in a definitive form', printed p.13-14 (PDF p.12-13, rules read from page image, long and short)",
+  "long": [
+   "F|Rule 1: y is never less than 2 times x.",
+   "E|Rule 2: If MA1(t) > MA2(t) and MA1(t − 1) < MA2(t − 1), then go long.",
+   "X|Once long, stay long until a sell entry occurs."
+  ],
+  "short": [
+   "F|Rule 1: y is never less than 2 times x.",
+   "E|Rule 4: If MA1(t) < MA2(t) and MA1(t − 1) > MA2(t − 1), then go short.",
+   "X|Once short, stay short until a buy entry occurs."
+  ]
+ }
+}

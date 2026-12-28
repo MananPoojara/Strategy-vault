@@ -1,0 +1,46 @@
+{
+ "jcsis_rsi_mom": {
+  "source": "Cava, Sistemas de Especulación en Bolsa, Cap. IX, IX.1.4.1 Reglas del sistema, PDF p.189 (printed 197), long and short",
+  "long": [
+   "E|\"Adoptaremos posiciones largas cuando el RSI supere el nivel 50 pero no haya llegado a 70 y el indicador de momento se encuentre por encima de cero.\"",
+   "X|\"Cancelaremos las posiciones largas cuando el RSI caiga por debajo de 50, o supere el nivel 70, o el indicador de momento se sitúe por debajo de cero.\""
+  ],
+  "short": [
+   "E|\"Adoptaremos posiciones cortas cuando el RSI caiga por debajo de 50, pero sin llegar a 30 y el indicador de momento se sitúe por debajo de cero.\"",
+   "X|\"Cancelaremos las posiciones cortas cuando el RSI suba por encima de 50 o el RSI caiga por debajo de 30 o el indicador de momento se sitúe por encima de cero.\""
+  ]
+ },
+ "jcsis_tres": {
+  "source": "Cava, Sistemas de Especulación en Bolsa, Cap. IX, IX.1.3.4 Tercer indicador, PDF p.187 (printed 195), long and short",
+  "long": [
+   "F|\"La fórmula para Metastock es la siguiente: Mov(C,25,S)-Mov(C,200,S).\"",
+   "F|\"Antes de adoptar una posición, el indicador MBO debe tener un valor mayor que el del día anterior.\"",
+   "E|\"Se adoptarán posiciones largas cuando el precio de cierre del período elegido se coloque por encima de la primera línea, el indicador de volumen presente pendiente positiva y el MBO está cortado al alza y presente pendiente positiva.\"",
+   "X|\"En tanto en cuanto el precio se mantenga por encima de la primera línea, las posiciones largas se mantendrán, cuando el precio se coloque por debajo deberían ser canceladas automáticamente.\""
+  ],
+  "short": [
+   "F|\"La fórmula para Metastock es la siguiente: Mov(C,25,S)-Mov(C,200,S).\"",
+   "E|\"Se adoptarán posiciones cortas cuando el precio de cierre del período elegido se coloque por debajo de la línea, el indicador de volumen presente pendiente negativa y el MBO esté cortado a la baja y presente una pendiente negativa.\"",
+   "X|\"En tanto en cuanto el precio se mantenga por debajo de la primera línea, las posiciones cortas se mantendrán, cuando el precio se coloque por encima deberían ser canceladas automáticamente.\""
+  ]
+ },
+ "jcsis_tres_barras": {
+  "source": "Cava, Sistemas de Especulación en Bolsa, Cap. VII 'Regla de las Tres Barras', VII.2.2-VII.2.4, PDF p.149 (printed 155, setup), p.151 (printed 156, long entry; short setup/confirmation) and p.152 (printed 157, short entry; stops)",
+  "long": [
+   "F|\"El mercado debería marcar un mínimo claro justo en el día intermedio.\"",
+   "F|\"El precio no deberá alcanzar un nivel equivalente al mínimo logrado en el día intermedio, ni durante el día anterior ni durante el día posterior.\"",
+   "F|\"Para que se confirme la figura, el precio de cierre del tercer día debería situarse por encima del máximo alcanzado en el día intermedio (fig. 151).\"",
+   "E|\"Si el precio finalmente cerrase por encima del máximo anterior, se deberían adoptar posiciones largas con el correspondiente stop (fig. 154).\"",
+   "X|\"No olvide el stop (fig. 155).\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"El mercado debería marcar un máximo claro justo en el día intermedio.\"",
+   "F|\"El precio no deberá alcanzar un nivel de precio equivalente al máximo logrado en el día intermedio, ni durante el día anterior ni durante el día posterior.\"",
+   "F|\"Para que se confirmara la figura, el precio de cierre del tercer día debería situarse por debajo del mínimo marcado el día intermedio (fig. 153).\"",
+   "E|\"Si el precio finalmente cerrara por debajo del mínimo anterior, se deberían adoptar posiciones cortas con el correspondiente stop (fig. 156).\"",
+   "X|\"No olvide el stop (fig. 157).\"",
+   "X|The book does not give an exact exit."
+  ]
+ }
+}

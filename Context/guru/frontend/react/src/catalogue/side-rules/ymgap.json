@@ -1,0 +1,35 @@
+{
+ "ymgap_fade": {
+  "source": "YM Fade The Gap Strategy (based on John Carter YM gap strategy), Alternate.rar::Alternate.txt, TradeStation code (no page numbers)",
+  "long": [
+   "F|vGAPSize = absvalue(closed(1) - opend(0));",
+   "F|if(vGAPSize > iGAPSizeMin and vGAPSize < iGAPSizeMax) then begin vIsGAPDay = true; end;",
+   "F|if(vGAPSize > iGAPSizeMax and iGAPBuyMax) then begin vIsGAPDay = true; end;",
+   "F|if(closed(1) < opend(0)) then vIsGAPUp = true else vIsGAPUp = false;",
+   "E|if (MarketPosition(0) = 0 and EntriesToday(Date) = 0 and vIsGAPDay) then [only one entry per day when gap day]",
+   "E|if(vGAPSize > iGAPSizeMax and iGAPBuyMax) then buy (\"LEGB\") iContracts contracts this bar on close [gap up, not faded]",
+   "E|buy (\"LE\") iContracts contracts this bar on close; [gap down, faded]",
+   "X|if(vGAPSize < 40) then vStopLoss = opend(0) - (vGAPSize * 1.5) else vStopLoss = opend(0) - vGAPSize;",
+   "X|vProfitTarget = opend(0) + vGAPSize; [gap down, \"LE\"]",
+   "X|vStopLossGB = opend(0) - vGAPSize / 2;",
+   "X|vProfitTargetGB = opend(0) + vGAPSize / 2; [gap up beyond the maximum, \"LEGB\"]",
+   "X|if(MarketPosition(0) = 1) then begin sell (\"LXSL\") from entry (\"LE\") next bar at vStopLoss stop; sell (\"LXPT\") from entry (\"LE\") next bar at vProfitTarget limit; sell (\"LXGBSL\") from entry (\"LEGB\") next bar at vStopLossGB stop; sell (\"LXGBPT\") from entry (\"LEGB\") next bar at vProfitTargetGB limit; end;",
+   "X|if (iExitEODOn) then begin setexitonclose; end;"
+  ],
+  "short": [
+   "F|vGAPSize = absvalue(closed(1) - opend(0));",
+   "F|if(vGAPSize > iGAPSizeMin and vGAPSize < iGAPSizeMax) then begin vIsGAPDay = true; end;",
+   "F|if(vGAPSize > iGAPSizeMax and iGAPBuyMax) then begin vIsGAPDay = true; end;",
+   "F|if(closed(1) < opend(0)) then vIsGAPUp = true else vIsGAPUp = false;",
+   "E|if (MarketPosition(0) = 0 and EntriesToday(Date) = 0 and vIsGAPDay) then [only one entry per day when gap day]",
+   "E|sellshort (\"SE\") iContracts contracts this bar on close; [gap up, faded]",
+   "E|if(vGAPSize > iGAPSizeMax and iGAPBuyMax) then sellshort (\"SEGB\") iContracts contracts this bar on close [gap down, not faded]",
+   "X|if(vGAPSize < 40) then vStopLoss = opend(0) + (vGAPSize * 1.5) else vStopLoss = opend(0) + vGAPSize;",
+   "X|vProfitTarget = opend(0) - vGAPSize; [gap up, \"SE\"]",
+   "X|vStopLossGB = opend(0) + vGAPSize / 2;",
+   "X|vProfitTargetGB = opend(0) - vGAPSize / 2; [gap down beyond the maximum, \"SEGB\"]",
+   "X|if(MarketPosition(0) = -1) then begin buytocover (\"SXSL\") from entry (\"SE\") next bar at vStopLoss stop; buytocover (\"SXPT\") from entry (\"SE\") next bar at vProfitTarget limit; buytocover (\"SXGBSL\") from entry (\"SEGB\") next bar at vStopLossGB stop; buytocover (\"SXGBPT\") from entry (\"SEGB\") next bar at vProfitTargetGB limit; end;",
+   "X|if (iExitEODOn) then begin setexitonclose; end;"
+  ]
+ }
+}

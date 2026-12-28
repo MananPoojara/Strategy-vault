@@ -1,0 +1,364 @@
+{
+ "msws_3_crows_soldiers_mfi": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.14, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - 3 White Soldiers: If(Ref((C-OPEN),-2)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((C-OPEN),-1)>Mov(Abs(OPEN-C),10,S), {long white} If((C-OPEN)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((Abs(OPEN+C)/2),-1)>Ref((Abs(OPEN+C)/2),-2), {higher midpoint} If((Abs(OPEN+C)/2)>Ref((Abs(OPEN+C)/2),-1), {higher midpoint} 1,0),0),0),0),0)",
+   "F|Candle - Money Flow Index: Mov(100 - (100/(1+(( Mov((If(C - Ref(C,-1)>0,(C-Ref(C,-1)*V),0)),14,E) / Mov((If(C - Ref(C,-1)<0,(C-Ref(C,-1)*V),0)),14,E))))),3,E)",
+   "E|Enter Long: (Fml(\"Candle - 3 White Soldiers\")=1) AND (Fml(\"Candle - Money Flow Index\")<40)",
+   "X|Close Long: ((Fml(\"Candle - Money Flow Index\")>70) AND (Ref(Fml(\"Candle - Money Flow Index\"),-1)>70)) OR ((Fml(\"Candle - Money Flow Index\")<30) AND (Ref(Fml(\"Candle - Money Flow Index\")>30,-1)))"
+  ],
+  "short": [
+   "F|Candle - 3 Black Crows: If(Ref((OPEN-C),-2)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((OPEN-C),-1)>Mov(Abs(OPEN-C),10,S), {long black} If((OPEN-C)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((Abs(OPEN+C)/2),-1)<Ref((Abs(OPEN+C)/2),-2), {lower midpoint} If((Abs(OPEN+C)/2)<Ref((Abs(OPEN+C)/2),-1), {lower midpoint} -1,0),0),0),0),0)",
+   "F|Candle - Money Flow Index: Mov(100 - (100/(1+(( Mov((If(C - Ref(C,-1)>0,(C-Ref(C,-1)*V),0)),14,E) / Mov((If(C - Ref(C,-1)<0,(C-Ref(C,-1)*V),0)),14,E))))),3,E)",
+   "E|Enter Short: (Fml(\"Candle - 3 Black Crows\")=-1) AND (Fml(\"Candle - Money Flow Index\")>60)",
+   "X|Close Short: ((Fml(\"Candle - Money Flow Index\")>30) AND (Ref(Fml(\"Candle - Money Flow Index\"),-1)<30)) OR ((Fml(\"Candle - Money Flow Index\")>70) AND (Ref(Fml(\"Candle - Money Flow Index\")<70,-1)))"
+  ]
+ },
+ "msws_3_crows_soldiers_pctd": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.13, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - 3 White Soldiers: If(Ref((C-OPEN),-2)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((C-OPEN),-1)>Mov(Abs(OPEN-C),10,S), {long white} If((C-OPEN)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((Abs(OPEN+C)/2),-1)>Ref((Abs(OPEN+C)/2),-2), {higher midpoint} If((Abs(OPEN+C)/2)>Ref((Abs(OPEN+C)/2),-1), {higher midpoint} 1,0),0),0),0),0)",
+   "F|Candle - Stochastics %D: Mov((((CLOSE - LLV(L,14))/ (HHV(H,14)-LLV(L,14)))*100),3,S)",
+   "E|Enter Long: (Fml(\"Candle - 3 White Soldiers\")=1) AND (Fml(\"Candle - Stochastics %D\")<30)",
+   "X|Close Long: ((Fml(\"Candle - Stochastics %D\")<80) AND (Ref(Fml(\"Candle - Stochastics %D\"),-1)>80)) OR ((Fml(\"Candle - Stochastics %D\")<20) AND Ref((Fml(\"Candle - Stochastics %D\")>20),-1))"
+  ],
+  "short": [
+   "F|Candle - 3 Black Crows: If(Ref((OPEN-C),-2)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((OPEN-C),-1)>Mov(Abs(OPEN-C),10,S), {long black} If((OPEN-C)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((Abs(OPEN+C)/2),-1)<Ref((Abs(OPEN+C)/2),-2), {lower midpoint} If((Abs(OPEN+C)/2)<Ref((Abs(OPEN+C)/2),-1), {lower midpoint} -1,0),0),0),0),0)",
+   "F|Candle - Stochastics %D: Mov((((CLOSE - LLV(L,14))/ (HHV(H,14)-LLV(L,14)))*100),3,S)",
+   "E|Enter Short: (Fml(\"Candle - 3 Black Crows\")=-1) AND (Fml(\"Candle - Stochastics %D\")>70)",
+   "X|Close Short: ((Fml(\"Candle - Stochastics %D\")>20) AND (Ref(Fml(\"Candle - Stochastics %D\"),-1)<20)) OR ((Fml(\"Candle - Stochastics %D\")>80) AND Ref((Fml(\"Candle - Stochastics %D\")<80),-1))"
+  ]
+ },
+ "msws_3_crows_soldiers_rsi": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.14, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - 3 White Soldiers: If(Ref((C-OPEN),-2)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((C-OPEN),-1)>Mov(Abs(OPEN-C),10,S), {long white} If((C-OPEN)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((Abs(OPEN+C)/2),-1)>Ref((Abs(OPEN+C)/2),-2), {higher midpoint} If((Abs(OPEN+C)/2)>Ref((Abs(OPEN+C)/2),-1), {higher midpoint} 1,0),0),0),0),0)",
+   "E|Enter Long: (Fml(\"Candle - 3 White Soldiers\")=1) AND (RSI(14)<40)",
+   "X|Close Long: ((RSI(14)<70) AND (Ref(RSI(14),-1)>70)) OR ((RSI(14)<30) AND (Ref(RSI(14)>30,-1)))"
+  ],
+  "short": [
+   "F|Candle - 3 Black Crows: If(Ref((OPEN-C),-2)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((OPEN-C),-1)>Mov(Abs(OPEN-C),10,S), {long black} If((OPEN-C)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((Abs(OPEN+C)/2),-1)<Ref((Abs(OPEN+C)/2),-2), {lower midpoint} If((Abs(OPEN+C)/2)<Ref((Abs(OPEN+C)/2),-1), {lower midpoint} -1,0),0),0),0),0)",
+   "E|Enter Short: (Fml(\"Candle - 3 Black Crows\")=-1) AND (RSI(14)>60)",
+   "X|Close Short: ((RSI(14)>30) AND (Ref(RSI(14),-1)<30)) OR ((RSI(14)>70) AND (Ref(RSI(14)<70,-1)))"
+  ]
+ },
+ "msws_all_cci": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.15, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - All Bullish: Fml(\"Candle - 3 White Soldiers\")+ Fml(\"Candle - Piercing Line\")+ Fml(\"Candle - Morning Doji\")+ Fml(\"Candle - Engulfing - Bullish\")+ Fml(\"Candle - Harami - Bullish\")+ Fml(\"Candle - Morning Star\")+ Fml(\"Candle - Meeting Lines - Bullish\")",
+   "F|Candle - 3 White Soldiers: If(Ref((C-OPEN),-2)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((C-OPEN),-1)>Mov(Abs(OPEN-C),10,S), {long white} If((C-OPEN)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((Abs(OPEN+C)/2),-1)>Ref((Abs(OPEN+C)/2),-2), {higher midpoint} If((Abs(OPEN+C)/2)>Ref((Abs(OPEN+C)/2),-1), {higher midpoint} 1,0),0),0),0),0)",
+   "F|Candle - Piercing Line: If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C>Ref(C,-1),If(C<Ref(OPEN,-1), {close inside previous body} If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} If(OPEN<Ref(L,-1),1,0),0),0),0),0),0)",
+   "F|Candle - Morning Doji: If(Ref(OPEN-C,-2)>(Mov(Abs(OPEN-C),10,S)),If(Ref(Abs(C-OPEN),-1)<((Mov(Abs(OPEN-C),10,S))/10),If(Ref(C,-1)<Ref(C,-2),If(Ref(OPEN,-1)<Ref(OPEN,-2), If(OPEN>Ref(C,-1),If(C>Ref(C,-1),1,0),0),0),0),0),0)",
+   "F|Candle - Engulfing - Bullish: If(Ref(OPEN,-1)>Ref(C,-1),If(C-OPEN>(Mov(Abs(OPEN-C),10,S)) ,If(C>Ref(OPEN,-1),If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), If(OPEN<Ref(C,-1),1,0),0),0),0),0)",
+   "F|Candle - Harami - Bullish: If(C>OPEN, {white day} If(Ref(OPEN-C,-1)>Mov(Abs(OPEN-C),10,S), {long black} If(C<Ref(OPEN,-1),If(OPEN>Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} 1,0),0),0),0),0)",
+   "F|Candle - Morning Star: If(Ref(OPEN-C,-2)>(Mov(Abs(OPEN-C),10,S)), If(Ref(Abs(C-OPEN),-1)<(Mov(Abs(OPEN-C),10,S))/2, If(Ref(C,-1)<Ref(C,-2), If(Ref(OPEN,-1)<Ref(OPEN,-2), If(C>Ref((OPEN+C)/2,-2),1,0),0),0),0),0)",
+   "F|Candle - Meeting Lines - Bullish: If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Abs(C-Ref(C,-1))<((Mov(Abs(OPEN-C),10,S))/10), {doji close} 1,0),0),0)",
+   "E|Enter Long: (Fml(\"Candle - All Bullish\")>0) AND (CCI(11)<-50)",
+   "X|Close Long: ((CCI(11)<80) AND (Ref(CCI(11),-1)>80)) OR ((CCI(11)<-80) AND Ref(CCI(11)>-80,-1))"
+  ],
+  "short": [
+   "F|Candle - All Bearish: Fml(\"Candle - 3 Black Crows\")+ Fml(\"Candle - Dark Cloud Cover\")+ Fml(\"Candle - Evening Doji\")+ Fml(\"Candle - Engulfing - Bearish\")+ Fml(\"Candle - Harami - Bearish\")+ Fml(\"Candle - Evening Star\")+ Fml(\"Candle - Meeting Lines - Bearish\")",
+   "F|Candle - 3 Black Crows: If(Ref((OPEN-C),-2)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((OPEN-C),-1)>Mov(Abs(OPEN-C),10,S), {long black} If((OPEN-C)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((Abs(OPEN+C)/2),-1)<Ref((Abs(OPEN+C)/2),-2), {lower midpoint} If((Abs(OPEN+C)/2)<Ref((Abs(OPEN+C)/2),-1), {lower midpoint} -1,0),0),0),0),0)",
+   "F|Candle - Dark Cloud Cover: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), {long white} If(C<Ref(C,-1),If(C>Ref(OPEN,-1), {close within previous body} If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), {uptrend} If(OPEN>Ref(H,-1), {open at new high} -1,0),0),0),0),0)",
+   "F|Candle - Evening Doji: If(Ref(C-OPEN,-2)>(Mov(Abs(OPEN-C),10,S)),If(Ref(Abs(C-OPEN),-1)<((Mov(Abs(OPEN-C),10,S))/10),If(Ref(C,-1)>Ref(C,-2),If(Ref(OPEN,-1)>Ref(OPEN,-2), If(OPEN<Ref(C,-1),If(C<Ref(C,-1),-1,0),0),0),0),0),0)",
+   "F|Candle - Engulfing - Bearish: If(Ref(OPEN,-1)<Ref(C,-1),If(OPEN-C>(Mov(Abs(OPEN-C),10,S)) ,If(C<Ref(OPEN,-1),If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), If(OPEN>Ref(C,-1),-1,0),0),0),0),0)",
+   "F|Candle - Harami - Bearish: If(C<(OPEN), {black day} If(Ref(C-OPEN,-1)>Mov(Abs(OPEN-C),10,S), {long white} If(C>Ref(OPEN,-1),If(OPEN<Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)>Ref(Mov(C,10,E),-1), {up trend} -1,0),0),0),0),0)",
+   "F|Candle - Evening Star: If(Ref(C-OPEN,-2)>(Mov(Abs(OPEN-C),10,S)), If(Ref(Abs(C-OPEN),-1)<(Mov(Abs(OPEN-C),10,S))/2, If(Ref(C,-1)>Ref(C,-2), If(Ref(OPEN,-1)>Ref(OPEN,-2), If(C<Ref((OPEN+C)/2,-2),-1,0),0),0),0),0)",
+   "F|Candle - Meeting Lines - Bearish: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), If(OPEN-C>(Mov(Abs(OPEN-C),10,S)),If(Abs(C-Ref(C,-1)) <((Mov(Abs(OPEN-C),10,S))/10),-1,0),0),0)",
+   "E|Enter Short: (Fml(\"Candle - All Bearish\")<0) AND (CCI(11)>50)",
+   "X|Close Short: ((CCI(11)>-80) AND (Ref(CCI(11),-1)<-80)) OR ((CCI(11)<80) AND Ref(CCI(11)>80,-1))"
+  ]
+ },
+ "msws_all_mfi": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.15, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - All Bullish: Fml(\"Candle - 3 White Soldiers\")+ Fml(\"Candle - Piercing Line\")+ Fml(\"Candle - Morning Doji\")+ Fml(\"Candle - Engulfing - Bullish\")+ Fml(\"Candle - Harami - Bullish\")+ Fml(\"Candle - Morning Star\")+ Fml(\"Candle - Meeting Lines - Bullish\")",
+   "F|Candle - 3 White Soldiers: If(Ref((C-OPEN),-2)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((C-OPEN),-1)>Mov(Abs(OPEN-C),10,S), {long white} If((C-OPEN)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((Abs(OPEN+C)/2),-1)>Ref((Abs(OPEN+C)/2),-2), {higher midpoint} If((Abs(OPEN+C)/2)>Ref((Abs(OPEN+C)/2),-1), {higher midpoint} 1,0),0),0),0),0)",
+   "F|Candle - Piercing Line: If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C>Ref(C,-1),If(C<Ref(OPEN,-1), {close inside previous body} If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} If(OPEN<Ref(L,-1),1,0),0),0),0),0),0)",
+   "F|Candle - Morning Doji: If(Ref(OPEN-C,-2)>(Mov(Abs(OPEN-C),10,S)),If(Ref(Abs(C-OPEN),-1)<((Mov(Abs(OPEN-C),10,S))/10),If(Ref(C,-1)<Ref(C,-2),If(Ref(OPEN,-1)<Ref(OPEN,-2), If(OPEN>Ref(C,-1),If(C>Ref(C,-1),1,0),0),0),0),0),0)",
+   "F|Candle - Engulfing - Bullish: If(Ref(OPEN,-1)>Ref(C,-1),If(C-OPEN>(Mov(Abs(OPEN-C),10,S)) ,If(C>Ref(OPEN,-1),If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), If(OPEN<Ref(C,-1),1,0),0),0),0),0)",
+   "F|Candle - Harami - Bullish: If(C>OPEN, {white day} If(Ref(OPEN-C,-1)>Mov(Abs(OPEN-C),10,S), {long black} If(C<Ref(OPEN,-1),If(OPEN>Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} 1,0),0),0),0),0)",
+   "F|Candle - Morning Star: If(Ref(OPEN-C,-2)>(Mov(Abs(OPEN-C),10,S)), If(Ref(Abs(C-OPEN),-1)<(Mov(Abs(OPEN-C),10,S))/2, If(Ref(C,-1)<Ref(C,-2), If(Ref(OPEN,-1)<Ref(OPEN,-2), If(C>Ref((OPEN+C)/2,-2),1,0),0),0),0),0)",
+   "F|Candle - Meeting Lines - Bullish: If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Abs(C-Ref(C,-1))<((Mov(Abs(OPEN-C),10,S))/10), {doji close} 1,0),0),0)",
+   "F|Candle - Money Flow Index: Mov(100 - (100/(1+(( Mov((If(C - Ref(C,-1)>0,(C-Ref(C,-1)*V),0)),14,E) / Mov((If(C - Ref(C,-1)<0,(C-Ref(C,-1)*V),0)),14,E))))),3,E)",
+   "E|Enter Long: (Fml(\"Candle - All Bullish\")>0) AND (Fml(\"Candle - Money Flow Index\")<40)",
+   "X|Close Long: ((Fml(\"Candle - Money Flow Index\")<70) AND (Ref(Fml(\"Candle - Money Flow Index\"),-1)>70)) OR ((Fml(\"Candle - Money Flow Index\")<30) AND (Ref(Fml(\"Candle - Money Flow Index\")>30,-1)))"
+  ],
+  "short": [
+   "F|Candle - All Bearish: Fml(\"Candle - 3 Black Crows\")+ Fml(\"Candle - Dark Cloud Cover\")+ Fml(\"Candle - Evening Doji\")+ Fml(\"Candle - Engulfing - Bearish\")+ Fml(\"Candle - Harami - Bearish\")+ Fml(\"Candle - Evening Star\")+ Fml(\"Candle - Meeting Lines - Bearish\")",
+   "F|Candle - 3 Black Crows: If(Ref((OPEN-C),-2)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((OPEN-C),-1)>Mov(Abs(OPEN-C),10,S), {long black} If((OPEN-C)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((Abs(OPEN+C)/2),-1)<Ref((Abs(OPEN+C)/2),-2), {lower midpoint} If((Abs(OPEN+C)/2)<Ref((Abs(OPEN+C)/2),-1), {lower midpoint} -1,0),0),0),0),0)",
+   "F|Candle - Dark Cloud Cover: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), {long white} If(C<Ref(C,-1),If(C>Ref(OPEN,-1), {close within previous body} If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), {uptrend} If(OPEN>Ref(H,-1), {open at new high} -1,0),0),0),0),0)",
+   "F|Candle - Evening Doji: If(Ref(C-OPEN,-2)>(Mov(Abs(OPEN-C),10,S)),If(Ref(Abs(C-OPEN),-1)<((Mov(Abs(OPEN-C),10,S))/10),If(Ref(C,-1)>Ref(C,-2),If(Ref(OPEN,-1)>Ref(OPEN,-2), If(OPEN<Ref(C,-1),If(C<Ref(C,-1),-1,0),0),0),0),0),0)",
+   "F|Candle - Engulfing - Bearish: If(Ref(OPEN,-1)<Ref(C,-1),If(OPEN-C>(Mov(Abs(OPEN-C),10,S)) ,If(C<Ref(OPEN,-1),If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), If(OPEN>Ref(C,-1),-1,0),0),0),0),0)",
+   "F|Candle - Harami - Bearish: If(C<(OPEN), {black day} If(Ref(C-OPEN,-1)>Mov(Abs(OPEN-C),10,S), {long white} If(C>Ref(OPEN,-1),If(OPEN<Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)>Ref(Mov(C,10,E),-1), {up trend} -1,0),0),0),0),0)",
+   "F|Candle - Evening Star: If(Ref(C-OPEN,-2)>(Mov(Abs(OPEN-C),10,S)), If(Ref(Abs(C-OPEN),-1)<(Mov(Abs(OPEN-C),10,S))/2, If(Ref(C,-1)>Ref(C,-2), If(Ref(OPEN,-1)>Ref(OPEN,-2), If(C<Ref((OPEN+C)/2,-2),-1,0),0),0),0),0)",
+   "F|Candle - Meeting Lines - Bearish: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), If(OPEN-C>(Mov(Abs(OPEN-C),10,S)),If(Abs(C-Ref(C,-1)) <((Mov(Abs(OPEN-C),10,S))/10),-1,0),0),0)",
+   "F|Candle - Money Flow Index: Mov(100 - (100/(1+(( Mov((If(C - Ref(C,-1)>0,(C-Ref(C,-1)*V),0)),14,E) / Mov((If(C - Ref(C,-1)<0,(C-Ref(C,-1)*V),0)),14,E))))),3,E)",
+   "E|Enter Short: (Fml(\"Candle - All Bearish\")<0) AND (Fml(\"Candle - Money Flow Index\")>60)",
+   "X|Close Short: ((Fml(\"Candle - Money Flow Index\")>30) AND (Ref(Fml(\"Candle - Money Flow Index\"),-1)<30)) OR ((Fml(\"Candle - Money Flow Index\")>70) AND (Ref(Fml(\"Candle - Money Flow Index\")<70,-1)))"
+  ]
+ },
+ "msws_all_pctd": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.14, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - All Bullish: Fml(\"Candle - 3 White Soldiers\")+ Fml(\"Candle - Piercing Line\")+ Fml(\"Candle - Morning Doji\")+ Fml(\"Candle - Engulfing - Bullish\")+ Fml(\"Candle - Harami - Bullish\")+ Fml(\"Candle - Morning Star\")+ Fml(\"Candle - Meeting Lines - Bullish\")",
+   "F|Candle - 3 White Soldiers: If(Ref((C-OPEN),-2)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((C-OPEN),-1)>Mov(Abs(OPEN-C),10,S), {long white} If((C-OPEN)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((Abs(OPEN+C)/2),-1)>Ref((Abs(OPEN+C)/2),-2), {higher midpoint} If((Abs(OPEN+C)/2)>Ref((Abs(OPEN+C)/2),-1), {higher midpoint} 1,0),0),0),0),0)",
+   "F|Candle - Piercing Line: If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C>Ref(C,-1),If(C<Ref(OPEN,-1), {close inside previous body} If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} If(OPEN<Ref(L,-1),1,0),0),0),0),0),0)",
+   "F|Candle - Morning Doji: If(Ref(OPEN-C,-2)>(Mov(Abs(OPEN-C),10,S)),If(Ref(Abs(C-OPEN),-1)<((Mov(Abs(OPEN-C),10,S))/10),If(Ref(C,-1)<Ref(C,-2),If(Ref(OPEN,-1)<Ref(OPEN,-2), If(OPEN>Ref(C,-1),If(C>Ref(C,-1),1,0),0),0),0),0),0)",
+   "F|Candle - Engulfing - Bullish: If(Ref(OPEN,-1)>Ref(C,-1),If(C-OPEN>(Mov(Abs(OPEN-C),10,S)) ,If(C>Ref(OPEN,-1),If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), If(OPEN<Ref(C,-1),1,0),0),0),0),0)",
+   "F|Candle - Harami - Bullish: If(C>OPEN, {white day} If(Ref(OPEN-C,-1)>Mov(Abs(OPEN-C),10,S), {long black} If(C<Ref(OPEN,-1),If(OPEN>Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} 1,0),0),0),0),0)",
+   "F|Candle - Morning Star: If(Ref(OPEN-C,-2)>(Mov(Abs(OPEN-C),10,S)), If(Ref(Abs(C-OPEN),-1)<(Mov(Abs(OPEN-C),10,S))/2, If(Ref(C,-1)<Ref(C,-2), If(Ref(OPEN,-1)<Ref(OPEN,-2), If(C>Ref((OPEN+C)/2,-2),1,0),0),0),0),0)",
+   "F|Candle - Meeting Lines - Bullish: If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Abs(C-Ref(C,-1))<((Mov(Abs(OPEN-C),10,S))/10), {doji close} 1,0),0),0)",
+   "F|Candle - Stochastics %D: Mov((((CLOSE - LLV(L,14))/ (HHV(H,14)-LLV(L,14)))*100),3,S)",
+   "E|Enter Long: (Fml(\"Candle - All Bullish\")>0) AND (Fml(\"Candle - Stochastics %D\")<30)",
+   "X|Close Long: ((Fml(\"Candle - Stochastics %D\")<80) AND (Ref(Fml(\"Candle - Stochastics %D\"),-1)>80)) OR ((Fml(\"Candle - Stochastics %D\")<20) AND Ref((Fml(\"Candle - Stochastics %D\")>20),-1))"
+  ],
+  "short": [
+   "F|Candle - All Bearish: Fml(\"Candle - 3 Black Crows\")+ Fml(\"Candle - Dark Cloud Cover\")+ Fml(\"Candle - Evening Doji\")+ Fml(\"Candle - Engulfing - Bearish\")+ Fml(\"Candle - Harami - Bearish\")+ Fml(\"Candle - Evening Star\")+ Fml(\"Candle - Meeting Lines - Bearish\")",
+   "F|Candle - 3 Black Crows: If(Ref((OPEN-C),-2)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((OPEN-C),-1)>Mov(Abs(OPEN-C),10,S), {long black} If((OPEN-C)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((Abs(OPEN+C)/2),-1)<Ref((Abs(OPEN+C)/2),-2), {lower midpoint} If((Abs(OPEN+C)/2)<Ref((Abs(OPEN+C)/2),-1), {lower midpoint} -1,0),0),0),0),0)",
+   "F|Candle - Dark Cloud Cover: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), {long white} If(C<Ref(C,-1),If(C>Ref(OPEN,-1), {close within previous body} If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), {uptrend} If(OPEN>Ref(H,-1), {open at new high} -1,0),0),0),0),0)",
+   "F|Candle - Evening Doji: If(Ref(C-OPEN,-2)>(Mov(Abs(OPEN-C),10,S)),If(Ref(Abs(C-OPEN),-1)<((Mov(Abs(OPEN-C),10,S))/10),If(Ref(C,-1)>Ref(C,-2),If(Ref(OPEN,-1)>Ref(OPEN,-2), If(OPEN<Ref(C,-1),If(C<Ref(C,-1),-1,0),0),0),0),0),0)",
+   "F|Candle - Engulfing - Bearish: If(Ref(OPEN,-1)<Ref(C,-1),If(OPEN-C>(Mov(Abs(OPEN-C),10,S)) ,If(C<Ref(OPEN,-1),If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), If(OPEN>Ref(C,-1),-1,0),0),0),0),0)",
+   "F|Candle - Harami - Bearish: If(C<(OPEN), {black day} If(Ref(C-OPEN,-1)>Mov(Abs(OPEN-C),10,S), {long white} If(C>Ref(OPEN,-1),If(OPEN<Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)>Ref(Mov(C,10,E),-1), {up trend} -1,0),0),0),0),0)",
+   "F|Candle - Evening Star: If(Ref(C-OPEN,-2)>(Mov(Abs(OPEN-C),10,S)), If(Ref(Abs(C-OPEN),-1)<(Mov(Abs(OPEN-C),10,S))/2, If(Ref(C,-1)>Ref(C,-2), If(Ref(OPEN,-1)>Ref(OPEN,-2), If(C<Ref((OPEN+C)/2,-2),-1,0),0),0),0),0)",
+   "F|Candle - Meeting Lines - Bearish: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), If(OPEN-C>(Mov(Abs(OPEN-C),10,S)),If(Abs(C-Ref(C,-1)) <((Mov(Abs(OPEN-C),10,S))/10),-1,0),0),0)",
+   "F|Candle - Stochastics %D: Mov((((CLOSE - LLV(L,14))/ (HHV(H,14)-LLV(L,14)))*100),3,S)",
+   "E|Enter Short: (Fml(\"Candle - All Bearish\")<0) AND (Fml(\"Candle - Stochastics %D\")>70)",
+   "X|Close Short: ((Fml(\"Candle - Stochastics %D\")>20) AND (Ref(Fml(\"Candle - Stochastics %D\"),-1)<20)) OR ((Fml(\"Candle - Stochastics %D\")>80) AND Ref((Fml(\"Candle - Stochastics %D\")<80),-1))"
+  ]
+ },
+ "msws_all_rsi": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.16, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - All Bullish: Fml(\"Candle - 3 White Soldiers\")+ Fml(\"Candle - Piercing Line\")+ Fml(\"Candle - Morning Doji\")+ Fml(\"Candle - Engulfing - Bullish\")+ Fml(\"Candle - Harami - Bullish\")+ Fml(\"Candle - Morning Star\")+ Fml(\"Candle - Meeting Lines - Bullish\")",
+   "F|Candle - 3 White Soldiers: If(Ref((C-OPEN),-2)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((C-OPEN),-1)>Mov(Abs(OPEN-C),10,S), {long white} If((C-OPEN)>Mov(Abs(OPEN-C),10,S), {long white} If(Ref((Abs(OPEN+C)/2),-1)>Ref((Abs(OPEN+C)/2),-2), {higher midpoint} If((Abs(OPEN+C)/2)>Ref((Abs(OPEN+C)/2),-1), {higher midpoint} 1,0),0),0),0),0)",
+   "F|Candle - Piercing Line: If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C>Ref(C,-1),If(C<Ref(OPEN,-1), {close inside previous body} If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} If(OPEN<Ref(L,-1),1,0),0),0),0),0),0)",
+   "F|Candle - Morning Doji: If(Ref(OPEN-C,-2)>(Mov(Abs(OPEN-C),10,S)),If(Ref(Abs(C-OPEN),-1)<((Mov(Abs(OPEN-C),10,S))/10),If(Ref(C,-1)<Ref(C,-2),If(Ref(OPEN,-1)<Ref(OPEN,-2), If(OPEN>Ref(C,-1),If(C>Ref(C,-1),1,0),0),0),0),0),0)",
+   "F|Candle - Engulfing - Bullish: If(Ref(OPEN,-1)>Ref(C,-1),If(C-OPEN>(Mov(Abs(OPEN-C),10,S)) ,If(C>Ref(OPEN,-1),If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), If(OPEN<Ref(C,-1),1,0),0),0),0),0)",
+   "F|Candle - Harami - Bullish: If(C>OPEN, {white day} If(Ref(OPEN-C,-1)>Mov(Abs(OPEN-C),10,S), {long black} If(C<Ref(OPEN,-1),If(OPEN>Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} 1,0),0),0),0),0)",
+   "F|Candle - Morning Star: If(Ref(OPEN-C,-2)>(Mov(Abs(OPEN-C),10,S)), If(Ref(Abs(C-OPEN),-1)<(Mov(Abs(OPEN-C),10,S))/2, If(Ref(C,-1)<Ref(C,-2), If(Ref(OPEN,-1)<Ref(OPEN,-2), If(C>Ref((OPEN+C)/2,-2),1,0),0),0),0),0)",
+   "F|Candle - Meeting Lines - Bullish: If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Abs(C-Ref(C,-1))<((Mov(Abs(OPEN-C),10,S))/10), {doji close} 1,0),0),0)",
+   "E|Enter Long: (Fml(\"Candle - All Bullish\")>0) AND (RSI(14)<40)",
+   "X|Close Long: ((RSI(14)<70) AND (Ref(RSI(14),-1)>70)) OR ((RSI(14)<30) AND (Ref(RSI(14)>30,-1)))"
+  ],
+  "short": [
+   "F|Candle - All Bearish: Fml(\"Candle - 3 Black Crows\")+ Fml(\"Candle - Dark Cloud Cover\")+ Fml(\"Candle - Evening Doji\")+ Fml(\"Candle - Engulfing - Bearish\")+ Fml(\"Candle - Harami - Bearish\")+ Fml(\"Candle - Evening Star\")+ Fml(\"Candle - Meeting Lines - Bearish\")",
+   "F|Candle - 3 Black Crows: If(Ref((OPEN-C),-2)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((OPEN-C),-1)>Mov(Abs(OPEN-C),10,S), {long black} If((OPEN-C)>Mov(Abs(OPEN-C),10,S), {long black} If(Ref((Abs(OPEN+C)/2),-1)<Ref((Abs(OPEN+C)/2),-2), {lower midpoint} If((Abs(OPEN+C)/2)<Ref((Abs(OPEN+C)/2),-1), {lower midpoint} -1,0),0),0),0),0)",
+   "F|Candle - Dark Cloud Cover: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), {long white} If(C<Ref(C,-1),If(C>Ref(OPEN,-1), {close within previous body} If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), {uptrend} If(OPEN>Ref(H,-1), {open at new high} -1,0),0),0),0),0)",
+   "F|Candle - Evening Doji: If(Ref(C-OPEN,-2)>(Mov(Abs(OPEN-C),10,S)),If(Ref(Abs(C-OPEN),-1)<((Mov(Abs(OPEN-C),10,S))/10),If(Ref(C,-1)>Ref(C,-2),If(Ref(OPEN,-1)>Ref(OPEN,-2), If(OPEN<Ref(C,-1),If(C<Ref(C,-1),-1,0),0),0),0),0),0)",
+   "F|Candle - Engulfing - Bearish: If(Ref(OPEN,-1)<Ref(C,-1),If(OPEN-C>(Mov(Abs(OPEN-C),10,S)) ,If(C<Ref(OPEN,-1),If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), If(OPEN>Ref(C,-1),-1,0),0),0),0),0)",
+   "F|Candle - Harami - Bearish: If(C<(OPEN), {black day} If(Ref(C-OPEN,-1)>Mov(Abs(OPEN-C),10,S), {long white} If(C>Ref(OPEN,-1),If(OPEN<Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)>Ref(Mov(C,10,E),-1), {up trend} -1,0),0),0),0),0)",
+   "F|Candle - Evening Star: If(Ref(C-OPEN,-2)>(Mov(Abs(OPEN-C),10,S)), If(Ref(Abs(C-OPEN),-1)<(Mov(Abs(OPEN-C),10,S))/2, If(Ref(C,-1)>Ref(C,-2), If(Ref(OPEN,-1)>Ref(OPEN,-2), If(C<Ref((OPEN+C)/2,-2),-1,0),0),0),0),0)",
+   "F|Candle - Meeting Lines - Bearish: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), If(OPEN-C>(Mov(Abs(OPEN-C),10,S)),If(Abs(C-Ref(C,-1)) <((Mov(Abs(OPEN-C),10,S))/10),-1,0),0),0)",
+   "E|Enter Short: (Fml(\"Candle - All Bearish\")<0) AND (RSI(14)>60)",
+   "X|Close Short: ((RSI(14)>30) AND (Ref(RSI(14),-1)<30)) OR ((RSI(14)>70) AND (Ref(RSI(14)<70,-1)))"
+  ]
+ },
+ "msws_dark_cloud_piercing_line_cci": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.17, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Piercing Line: If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C>Ref(C,-1),If(C<Ref(OPEN,-1), {close inside previous body} If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} If(OPEN<Ref(L,-1),1,0),0),0),0),0),0)",
+   "E|Enter Long: (Fml(\"Candle - Piercing Line\")=1) AND (CCI(11)<-50)",
+   "X|Close Long: ((CCI(11)<80) AND (Ref(CCI(11),-1)>80)) OR ((CCI(11)<-80) AND Ref(CCI(11)>-80,-1))"
+  ],
+  "short": [
+   "F|Candle - Dark Cloud Cover: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), {long white} If(C<Ref(C,-1),If(C>Ref(OPEN,-1), {close within previous body} If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), {uptrend} If(OPEN>Ref(H,-1), {open at new high} -1,0),0),0),0),0)",
+   "E|Enter Short: (Fml(\"Candle - Dark Cloud Cover\")=-1) AND (CCI(11)>50)",
+   "X|Close Short: ((CCI(11)-80) AND (Ref(CCI(11),-1)<-80)) OR ((CCI(11)<80) AND Ref(CCI(11)>80,-1))"
+  ]
+ },
+ "msws_dark_cloud_piercing_line_mfi": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.17, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Piercing Line: If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C>Ref(C,-1),If(C<Ref(OPEN,-1), {close inside previous body} If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} If(OPEN<Ref(L,-1),1,0),0),0),0),0),0)",
+   "F|Candle - Money Flow Index: Mov(100 - (100/(1+(( Mov((If(C - Ref(C,-1)>0,(C-Ref(C,-1)*V),0)),14,E) / Mov((If(C - Ref(C,-1)<0,(C-Ref(C,-1)*V),0)),14,E))))),3,E)",
+   "E|Enter Long: (Fml(\"Candle - Piercing Line\")=1) AND (Fml(\"Candle - Money Flow Index\")<40)",
+   "X|Close Long: ((Fml(\"Candle - Money Flow Index\")<70) AND (Ref(Fml(\"Candle - Money Flow Index\"),-1)>70)) OR ((Fml(\"Candle - Money Flow Index\")<30) AND (Ref(Fml(\"Candle - Money Flow Index\")>30,-1)))"
+  ],
+  "short": [
+   "F|Candle - Dark Cloud Cover: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), {long white} If(C<Ref(C,-1),If(C>Ref(OPEN,-1), {close within previous body} If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), {uptrend} If(OPEN>Ref(H,-1), {open at new high} -1,0),0),0),0),0)",
+   "F|Candle - Money Flow Index: Mov(100 - (100/(1+(( Mov((If(C - Ref(C,-1)>0,(C-Ref(C,-1)*V),0)),14,E) / Mov((If(C - Ref(C,-1)<0,(C-Ref(C,-1)*V),0)),14,E))))),3,E)",
+   "E|Enter Short: (Fml(\"Candle - Dark Cloud Cover\")=-1) AND (Fml(\"Candle - Money Flow Index\")>60)",
+   "X|Close Short: ((Fml(\"Candle - Money Flow Index\")>30) AND (Ref(Fml(\"Candle - Money Flow Index\"),-1)<30)) OR ((Fml(\"Candle - Money Flow Index\")>70) AND (Ref(Fml(\"Candle - Money Flow Index\")<70,-1)))"
+  ]
+ },
+ "msws_dark_cloud_piercing_line_pctd": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.16, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Piercing Line: If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C>Ref(C,-1),If(C<Ref(OPEN,-1), {close inside previous body} If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} If(OPEN<Ref(L,-1),1,0),0),0),0),0),0)",
+   "F|Candle - Stochastics %D: Mov((((CLOSE - LLV(L,14))/ (HHV(H,14)-LLV(L,14)))*100),3,S)",
+   "E|Enter Long: (Fml(\"Candle - Piercing Line\")=1) AND (Fml(\"Candle - Stochastics %D\")<30)",
+   "X|Close Long: ((Fml(\"Candle - Stochastics %D\")<80) AND (Ref(Fml(\"Candle - Stochastics %D\"),-1)>80)) OR ((Fml(\"Candle - Stochastics %D\")<20) AND Ref((Fml(\"Candle - Stochastics %D\")>20),-1))"
+  ],
+  "short": [
+   "F|Candle - Dark Cloud Cover: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), {long white} If(C<Ref(C,-1),If(C>Ref(OPEN,-1), {close within previous body} If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), {uptrend} If(OPEN>Ref(H,-1), {open at new high} -1,0),0),0),0),0)",
+   "F|Candle - Stochastics %D: Mov((((CLOSE - LLV(L,14))/ (HHV(H,14)-LLV(L,14)))*100),3,S)",
+   "E|Enter Short: (Fml(\"Candle - Dark Cloud Cover\")=-1) AND (Fml(\"Candle - Stochastics %D\")>70)",
+   "X|Close Short: ((Fml(\"Candle - Stochastics %D\")>20) AND (Ref(Fml(\"Candle - Stochastics %D\"),-1)<20)) OR ((Fml(\"Candle - Stochastics %D\")>80) AND Ref((Fml(\"Candle - Stochastics %D\")<80),-1))"
+  ]
+ },
+ "msws_dark_cloud_piercing_line_rsi": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.17, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Piercing Line: If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C>Ref(C,-1),If(C<Ref(OPEN,-1), {close inside previous body} If(Ref(Abs((OPEN+C)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} If(OPEN<Ref(L,-1),1,0),0),0),0),0),0)",
+   "E|Enter Long: (Fml(\"Candle - Piercing Line\")=1) AND (RSI(14)<40)",
+   "X|Close Long: ((RSI(14)<70) AND (Ref(RSI(14),-1)>70)) OR ((RSI(14)<30) AND (Ref(RSI(14)>30,-1)))"
+  ],
+  "short": [
+   "F|Candle - Dark Cloud Cover: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), {long white} If(C<Ref(C,-1),If(C>Ref(OPEN,-1), {close within previous body} If(Ref(Abs((OPEN+C)/2),-1)>Ref(Mov(C,10,E),-1), {uptrend} If(OPEN>Ref(H,-1), {open at new high} -1,0),0),0),0),0)",
+   "E|Enter Short: (Fml(\"Candle - Dark Cloud Cover\")=-1) AND (RSI(14)>60)",
+   "X|Close Short: ((RSI(14)>30) AND (Ref(RSI(14),-1)<30)) OR ((RSI(14)>70) AND (Ref(RSI(14)<70,-1)))"
+  ]
+ },
+ "msws_harami_cci": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.23, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Harami - Bullish: If(C>OPEN, {white day} If(Ref(OPEN-C,-1)>Mov(Abs(OPEN-C),10,S), {long black} If(C<Ref(OPEN,-1),If(OPEN>Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} 1,0),0),0),0),0)",
+   "E|Enter Long: (Fml(\"Candle - Harami - Bullish\")=1) AND (CCI(11)<-50)",
+   "X|Close Long: ((CCI(11)<80) AND (Ref(CCI(11),-1)>80)) OR ((CCI(11)<-80) AND Ref(CCI(11)>-80,-1))"
+  ],
+  "short": [
+   "F|Candle - Harami - Bearish: If(C<(OPEN), {black day} If(Ref(C-OPEN,-1)>Mov(Abs(OPEN-C),10,S), {long white} If(C>Ref(OPEN,-1),If(OPEN<Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)>Ref(Mov(C,10,E),-1), {up trend} -1,0),0),0),0),0)",
+   "E|Enter Short: (Fml(\"Candle - Harami - Bearish\")=-1) AND (CCI(11)>50)",
+   "X|Close Short: ((CCI(11)>-80) AND (Ref(CCI(11),-1)<-80)) OR ((CCI(11)<80) AND Ref(CCI(11)>80,-1))"
+  ]
+ },
+ "msws_harami_mfi": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.23, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Harami - Bullish: If(C>OPEN, {white day} If(Ref(OPEN-C,-1)>Mov(Abs(OPEN-C),10,S), {long black} If(C<Ref(OPEN,-1),If(OPEN>Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} 1,0),0),0),0),0)",
+   "F|Candle - Money Flow Index: Mov(100 - (100/(1+(( Mov((If(C - Ref(C,-1)>0,(C-Ref(C,-1)*V),0)),14,E) / Mov((If(C - Ref(C,-1)<0,(C-Ref(C,-1)*V),0)),14,E))))),3,E)",
+   "E|Enter Long: (Fml(\"Candle - Harami - Bullish\")=1) AND (Fml(\"Candle - Money Flow Index\")<40)",
+   "X|Close Long: ((Fml(\"Candle - Money Flow Index\")<70) AND (Ref(Fml(\"Candle - Money Flow Index\"),-1)>70)) OR ((Fml(\"Candle - Money Flow Index\")<30) AND (Ref(Fml(\"Candle - Money Flow Index\")>30,-1)))"
+  ],
+  "short": [
+   "F|Candle - Harami - Bearish: If(C<(OPEN), {black day} If(Ref(C-OPEN,-1)>Mov(Abs(OPEN-C),10,S), {long white} If(C>Ref(OPEN,-1),If(OPEN<Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)>Ref(Mov(C,10,E),-1), {up trend} -1,0),0),0),0),0)",
+   "F|Candle - Money Flow Index: Mov(100 - (100/(1+(( Mov((If(C - Ref(C,-1)>0,(C-Ref(C,-1)*V),0)),14,E) / Mov((If(C - Ref(C,-1)<0,(C-Ref(C,-1)*V),0)),14,E))))),3,E)",
+   "E|Enter Short: (Fml(\"Candle - Harami - Bearish\")=-1) AND (Fml(\"Candle - Money Flow Index\")>60)",
+   "X|Close Short: ((Fml(\"Candle - Money Flow Index\")>30) AND (Ref(Fml(\"Candle - Money Flow Index\"),-1)<30)) OR ((Fml(\"Candle - Money Flow Index\")>70) AND (Ref(Fml(\"Candle - Money Flow Index\")<70,-1)))"
+  ]
+ },
+ "msws_harami_pctd": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.23, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Harami - Bullish: If(C>OPEN, {white day} If(Ref(OPEN-C,-1)>Mov(Abs(OPEN-C),10,S), {long black} If(C<Ref(OPEN,-1),If(OPEN>Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} 1,0),0),0),0),0)",
+   "F|Candle - Stochastics %D: Mov((((CLOSE - LLV(L,14))/ (HHV(H,14)-LLV(L,14)))*100),3,S)",
+   "E|Enter Long: (Fml(\"Candle - Harami - Bullish\")=1) AND (Fml(\"Candle - Stochastics %D\")<30)",
+   "X|Close Long: ((Fml(\"Candle - Stochastics %D\")<80) AND (Ref(Fml(\"Candle - Stochastics %D\"),-1)>80)) OR ((Fml(\"Candle - Stochastics %D\")<20) AND Ref((Fml(\"Candle - Stochastics %D\")>20),-1))"
+  ],
+  "short": [
+   "F|Candle - Harami - Bearish: If(C<(OPEN), {black day} If(Ref(C-OPEN,-1)>Mov(Abs(OPEN-C),10,S), {long white} If(C>Ref(OPEN,-1),If(OPEN<Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)>Ref(Mov(C,10,E),-1), {up trend} -1,0),0),0),0),0)",
+   "F|Candle - Stochastics %D: Mov((((CLOSE - LLV(L,14))/ (HHV(H,14)-LLV(L,14)))*100),3,S)",
+   "E|Enter Short: (Fml(\"Candle - Harami - Bearish\")=-1) AND (Fml(\"Candle - Stochastics %D\")>70)",
+   "X|Close Short: ((Fml(\"Candle - Stochastics %D\")>20) AND (Ref(Fml(\"Candle - Stochastics %D\"),-1)<20)) OR ((Fml(\"Candle - Stochastics %D\")>80) AND Ref((Fml(\"Candle - Stochastics %D\")<80),-1))"
+  ]
+ },
+ "msws_harami_rsi": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.24, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Harami - Bullish: If(C>OPEN, {white day} If(Ref(OPEN-C,-1)>Mov(Abs(OPEN-C),10,S), {long black} If(C<Ref(OPEN,-1),If(OPEN>Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)<Ref(Mov(C,10,E),-1), {down trend} 1,0),0),0),0),0)",
+   "E|Enter Long: (Fml(\"Candle - Harami - Bullish\")=1) AND (RSI(14)<40)",
+   "X|Close Long: ((RSI(14)<70) AND (Ref(RSI(14),-1)>70)) OR ((RSI(14)<30) AND (Ref(RSI(14)>30,-1)))"
+  ],
+  "short": [
+   "F|Candle - Harami - Bearish: If(C<(OPEN), {black day} If(Ref(C-OPEN,-1)>Mov(Abs(OPEN-C),10,S), {long white} If(C>Ref(OPEN,-1),If(OPEN<Ref(C,-1), {engulfment} If(Ref(Abs((H+L)/2),-1)>Ref(Mov(C,10,E),-1), {up trend} -1,0),0),0),0),0)",
+   "E|Enter Short: (Fml(\"Candle - Harami - Bearish\")=-1) AND (RSI(14)>60)",
+   "X|Close Short: ((RSI(14)>30) AND (Ref(RSI(14),-1)<30)) OR ((RSI(14)>70) AND (Ref(RSI(14)<70,-1)))"
+  ]
+ },
+ "msws_meeting_lines_cci": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.24, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Meeting Lines - Bullish: If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Abs(C-Ref(C,-1))<((Mov(Abs(OPEN-C),10,S))/10), {doji close} 1,0),0),0)",
+   "E|Enter Long: (Fml(\"Candle - Meeting Lines - Bullish\")=1) AND (CCI(11)<-50)",
+   "X|Close Long: ((CCI(11)<80) AND (Ref(CCI(11),-1)>80)) OR ((CCI(11)<-80) AND Ref(CCI(11)>-80,-1))"
+  ],
+  "short": [
+   "F|Candle - Meeting Lines - Bearish: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), If(OPEN-C>(Mov(Abs(OPEN-C),10,S)),If(Abs(C-Ref(C,-1)) <((Mov(Abs(OPEN-C),10,S))/10),-1,0),0),0)",
+   "E|Enter Short: (Fml(\"Candle - Meeting Lines - Bearish\")=-1) AND (CCI(11)>50)",
+   "X|Close Short: ((CCI(11)>-80) AND (Ref(CCI(11),-1)<-80)) OR ((CCI(11)<80) AND Ref(CCI(11)>80,-1))"
+  ]
+ },
+ "msws_meeting_lines_mfi": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.25, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Meeting Lines - Bullish: If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Abs(C-Ref(C,-1))<((Mov(Abs(OPEN-C),10,S))/10), {doji close} 1,0),0),0)",
+   "F|Candle - Money Flow Index: Mov(100 - (100/(1+(( Mov((If(C - Ref(C,-1)>0,(C-Ref(C,-1)*V),0)),14,E) / Mov((If(C - Ref(C,-1)<0,(C-Ref(C,-1)*V),0)),14,E))))),3,E)",
+   "E|Enter Long: (Fml(\"Candle - Meeting Lines - Bullish\")=1) AND (Fml(\"Candle - Money Flow Index\")<40)",
+   "X|Close Long: ((Fml(\"Candle - Money Flow Index\")<70) AND (Ref(Fml(\"Candle - Money Flow Index\"),-1)>70)) OR ((Fml(\"Candle - Money Flow Index\")<30) AND (Ref(Fml(\"Candle - Money Flow Index\")>30,-1)))"
+  ],
+  "short": [
+   "F|Candle - Meeting Lines - Bearish: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), If(OPEN-C>(Mov(Abs(OPEN-C),10,S)),If(Abs(C-Ref(C,-1)) <((Mov(Abs(OPEN-C),10,S))/10),-1,0),0),0)",
+   "F|Candle - Money Flow Index: Mov(100 - (100/(1+(( Mov((If(C - Ref(C,-1)>0,(C-Ref(C,-1)*V),0)),14,E) / Mov((If(C - Ref(C,-1)<0,(C-Ref(C,-1)*V),0)),14,E))))),3,E)",
+   "E|Enter Short: Fml(\"Candle - Meeting Lines - Bearish\")=-1 AND (Fml(\"Candle - Money Flow Index\")>60)",
+   "X|Close Short: ((Fml(\"Candle - Money Flow Index\")>30) AND (Ref(Fml(\"Candle - Money Flow Index\"),-1)<30)) OR ((Fml(\"Candle - Money Flow Index\")>70) AND (Ref(Fml(\"Candle - Money Flow Index\")<70,-1)))"
+  ]
+ },
+ "msws_meeting_lines_pctd": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.24, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Meeting Lines - Bullish: If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Abs(C-Ref(C,-1))<((Mov(Abs(OPEN-C),10,S))/10), {doji close} 1,0),0),0)",
+   "F|Candle - Stochastics %D: Mov((((CLOSE - LLV(L,14))/ (HHV(H,14)-LLV(L,14)))*100),3,S)",
+   "E|Enter Long: (Fml(\"Candle - Meeting Lines - Bullish\")=1) AND (Fml(\"Candle - Stochastics %D\")<30)",
+   "X|Close Long: ((Fml(\"Candle - Stochastics %D\")<80) AND (Ref(Fml(\"Candle - Stochastics %D\"),-1)>80)) OR ((Fml(\"Candle - Stochastics %D\")<20) AND Ref((Fml(\"Candle - Stochastics %D\")>20),-1))"
+  ],
+  "short": [
+   "F|Candle - Meeting Lines - Bearish: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), If(OPEN-C>(Mov(Abs(OPEN-C),10,S)),If(Abs(C-Ref(C,-1)) <((Mov(Abs(OPEN-C),10,S))/10),-1,0),0),0)",
+   "F|Candle - Stochastics %D: Mov((((CLOSE - LLV(L,14))/ (HHV(H,14)-LLV(L,14)))*100),3,S)",
+   "E|Enter Short: (Fml(\"Candle - Meeting Lines - Bearish\")=-1) AND (Fml(\"Candle - Stochastics %D\")>70)",
+   "X|Close Short: ((Fml(\"Candle - Stochastics %D\")>20) AND (Ref(Fml(\"Candle - Stochastics %D\"),-1)<20)) OR ((Fml(\"Candle - Stochastics %D\")>80) AND Ref((Fml(\"Candle - Stochastics %D\")<80),-1))"
+  ]
+ },
+ "msws_meeting_lines_rsi": {
+  "source": "Gregory L. Morris GM3 Candlestick systems, in Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.25, long and short on the same page) and the Fml() definitions in DBZ_Wallstreet formulas.doc (GM3 Indicators)",
+  "long": [
+   "F|Candle - Meeting Lines - Bullish: If(Ref(OPEN-C,-1)>(Mov(Abs(OPEN-C),10,S)), {long black} If(C-OPEN>(Mov(Abs(OPEN-C),10,S)), {long white} If(Abs(C-Ref(C,-1))<((Mov(Abs(OPEN-C),10,S))/10), {doji close} 1,0),0),0)",
+   "E|Enter Long: (Fml(\"Candle - Meeting Lines - Bullish\")=1) AND (RSI(14)<40)",
+   "X|Close Long: ((RSI(14)<70) AND (Ref(RSI(14),-1)>70)) OR ((RSI(14)<30) AND (Ref(RSI(14)>30,-1)))"
+  ],
+  "short": [
+   "F|Candle - Meeting Lines - Bearish: If(Ref(C-OPEN,-1)>(Mov(Abs(OPEN-C),10,S)), If(OPEN-C>(Mov(Abs(OPEN-C),10,S)),If(Abs(C-Ref(C,-1)) <((Mov(Abs(OPEN-C),10,S))/10),-1,0),0),0)",
+   "E|Enter Short: Fml(\"Candle - Meeting Lines - Bearish\")=-1 AND (RSI(14)>60)",
+   "X|Close Short: ((RSI(14)>30) AND (Ref(RSI(14),-1)<30)) OR ((RSI(14)>70) AND (Ref(RSI(14)<70,-1)))"
+  ]
+ },
+ "msws_pring_s_kst_w_moving_average": {
+  "source": "Gregory L. Morris, GM4 'New and different', Pring's KST system, Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.30) and Pring's Short KST - Daily in DBZ_Wallstreet formulas.doc",
+  "long": [
+   "F|Pring's Short KST - Daily: (Mov(ROC(C,10,%),10,S))+(2*(Mov(ROC(C,15,%),10,S)))+(3*(Mov(ROC(C,20,%),10,S)))+(4*(Mov(ROC(C,30,%),15,S)))/10",
+   "E|Enter Long: Fml(\"New - Pring's Short KST - Daily\") > Mov(Fml(\"New - Pring's Short KST - Daily\"),7,S)",
+   "X|Close Long: Fml(\"New - Pring's Short KST - Daily\") < Mov(Fml(\"New - Pring's Short KST - Daily\"),7,S)"
+  ],
+  "short": [
+   "F|Pring's Short KST - Daily: (Mov(ROC(C,10,%),10,S))+(2*(Mov(ROC(C,15,%),10,S)))+(3*(Mov(ROC(C,20,%),10,S)))+(4*(Mov(ROC(C,30,%),15,S)))/10",
+   "E|Enter Short: Fml(\"New - Pring's Short KST - Daily\") < Mov(Fml(\"New - Pring's Short KST - Daily\"),7,S)",
+   "X|Close Short: Fml(\"New - Pring's Short KST - Daily\") > Mov(Fml(\"New - Pring's Short KST - Daily\"),7,S)"
+  ]
+ },
+ "msws_pring_s_kst_w_threshold_and_ma": {
+  "source": "Gregory L. Morris, GM4 'New and different', Pring's KST system, Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.31) and Pring's Short KST - Daily in DBZ_Wallstreet formulas.doc",
+  "long": [
+   "F|Pring's Short KST - Daily: (Mov(ROC(C,10,%),10,S))+(2*(Mov(ROC(C,15,%),10,S)))+(3*(Mov(ROC(C,20,%),10,S)))+(4*(Mov(ROC(C,30,%),15,S)))/10",
+   "E|Enter Long: (Fml(\"New - Pring's Short KST - Daily\") > Mov(Fml(\"New - Pring's Short KST - Daily\"),5,S)) AND (Fml(\"New - Pring's Short KST - Daily\") < -0)",
+   "X|Close Long: Fml(\"New - Pring's Short KST - Daily\") < Mov(Fml(\"New - Pring's Short KST - Daily\"),5,S) AND (Fml(\"New - Pring's Short KST - Daily\") > 0)"
+  ],
+  "short": [
+   "F|Pring's Short KST - Daily: (Mov(ROC(C,10,%),10,S))+(2*(Mov(ROC(C,15,%),10,S)))+(3*(Mov(ROC(C,20,%),10,S)))+(4*(Mov(ROC(C,30,%),15,S)))/10",
+   "E|Enter Short: Fml(\"New - Pring's Short KST - Daily\") < Mov(Fml(\"New - Pring's Short KST - Daily\"),5,S) AND (Fml(\"New - Pring's Short KST - Daily\") > 0)",
+   "X|Close Short: Fml(\"New - Pring's Short KST - Daily\") > Mov(Fml(\"New - Pring's Short KST - Daily\"),5,S) AND (Fml(\"New - Pring's Short KST - Daily\") < -0)"
+  ]
+ },
+ "msws_gm8_pring_s_kst_crossover": {
+  "source": "Gregory L. Morris, GM8(92) series (Stocks & Commodities Feb. 1992 p.32), Wallstreet Trade Systems & Indicators for MetaStock (DBZ_Wallstreet TradSys Meta.doc, text read; recorded printed p.41) and GM8(92) - Pring's Short KST in DBZ_Wallstreet formulas.doc",
+  "long": [
+   "F|GM8(92) - Pring's Short KST: (Mov(ROC(C,10,%),10,S))+(2*(Mov(ROC(C,15,%),10,S)))+(3*(Mov(ROC(C,20,%),10,S)))+(4*(Mov(ROC(C,30,%),15,S)))/10",
+   "E|Enter Long: (Fml(\"GM8(92) - Pring's Short KST\") > Mov((Fml(\"GM8(92) - Pring's Short KST\")),15,S))",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|GM8(92) - Pring's Short KST: (Mov(ROC(C,10,%),10,S))+(2*(Mov(ROC(C,15,%),10,S)))+(3*(Mov(ROC(C,20,%),10,S)))+(4*(Mov(ROC(C,30,%),15,S)))/10",
+   "E|Enter Short: (Fml(\"GM8(92) - Pring's Short KST\") < Mov((Fml(\"GM8(92) - Pring's Short KST\")),15,S))",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

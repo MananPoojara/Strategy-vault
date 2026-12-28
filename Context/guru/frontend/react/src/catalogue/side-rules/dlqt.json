@@ -1,0 +1,15 @@
+{
+ "dlqt_macd3": {
+  "source": "Zhang & Zohren, Deep Learning in Quantitative Trading, Ch.5 \"Trend-following\" (eq. 72-74), PDF p.87-88 (printed p.81-82) (long and short)",
+  "long": [
+   "F|\"Yt(S,L) = MACD(t,S,L)\" with \"MACD(t,S,L) = EWMA(t,S) −EWMA(t,L)\" and \"EWMA(t,S) = αpt + (1 −α)EWMA(t −1,S)\", \"α in terms of a span S via α = 2/(S+1)\". \"We can further improve the signal by combining multiple MACD signals together.\" \"A final position could be decided according to\" [equation 74: the sum over k = 1 to 3 of] Yt(Sk,Lk) \"where, for example, Sk ∈{8,16,32} and Lk ∈{24,48,96} days.\"",
+   "E|\"In practice, there are various ways to decide the direction of our positions and we use Yt to indicate trading directions in a more general case.\" \"Yt = SMA(t,K1) −SMA(t,K2)\" ... \"and we long if Yt > 0\".",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Yt(S,L) = MACD(t,S,L)\" with \"MACD(t,S,L) = EWMA(t,S) −EWMA(t,L)\" and \"EWMA(t,S) = αpt + (1 −α)EWMA(t −1,S)\", \"α in terms of a span S via α = 2/(S+1)\". \"We can further improve the signal by combining multiple MACD signals together.\" \"A final position could be decided according to\" [equation 74: the sum over k = 1 to 3 of] Yt(Sk,Lk) \"where, for example, Sk ∈{8,16,32} and Lk ∈{24,48,96} days.\"",
+   "E|\"In practice, there are various ways to decide the direction of our positions and we use Yt to indicate trading directions in a more general case.\" \"Yt = SMA(t,K1) −SMA(t,K2)\" ... \"and short if Yt < 0\".",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "tttt1_tradetimer": {
+  "source": "TradeTimer TT1 for TS (tradetimer.com), Open Code.txt from Open Code.rar (TradeStation code listing, no page numbers; read in full from the research share)",
+  "long": [
+   "F|\"Input: Lng(7), VV(.75),BTH(0),STH(0),STP(.75), trlng(10),ma(20)\"",
+   "F|\"Value3=RateOfChange(c,Lng); Value22=Highest(truerange,trlng); Condition1=Value3<BTH; Condition2=Value3>STH; Value4=TrueRange*VV; Value5=( stp* Value22);\"",
+   "E|\"If condition1=true and Average(c,ma)>average(c,ma)[1] then Buy (\"LE#1\") at OPEN of tomorrow + Value4 stop;\"",
+   "E|\"If Average(c,ma)>average(c,ma)[1] then Buy (\"LE#2\") Next Bar at HIGH + value5 Stop;\"",
+   "X|\"If Average(c,ma)<average(c,ma)[1] then Sell Next Bar FROM ENTRY (\"LE#1\") at LOW - ( stp* Value22) Stop;\" \"If Average(c,ma)<average(c,ma)[1] then Sell Next Bar FROM ENTRY (\"LE#2\") at LOW - ( stp* Value22) Stop;\"",
+   "X|\"IF CONDITION2=TRUE and Average(c,ma)>average(c,ma)[1] THEN Sell FROM ENTRY (\"LE#1\") at OPEN of tomorrow - Value4 Stop;\" \"IF CONDITION2=TRUE and Average(c,ma)>average(c,ma)[1] THEN Sell FROM ENTRY (\"LE#2\") at OPEN of tomorrow - Value4 Stop;\""
+  ],
+  "short": [
+   "F|\"Input: Lng(7), VV(.75),BTH(0),STH(0),STP(.75), trlng(10),ma(20)\"",
+   "F|\"Value3=RateOfChange(c,Lng); Value22=Highest(truerange,trlng); Condition1=Value3<BTH; Condition2=Value3>STH; Value4=TrueRange*VV; Value5=( stp* Value22);\"",
+   "E|\"IF CONDITION2=TRUE and Average(c,ma)<average(c,ma)[1] THEN Sell Short (\"SE#1\") at OPEN of tomorrow - Value4 Stop;\"",
+   "E|\"If Average(c,ma)<average(c,ma)[1] then Sell Short (\"SE#2\") Next Bar at LOW - value5 Stop;\"",
+   "X|\"If Average(c,ma)>average(c,ma)[1] then Buy to Cover Next Bar FROM ENTRY (\"SE#1\") at HIGH + ( stp* Value22) Stop;\" \"If Average(c,ma)>average(c,ma)[1] then Buy to Cover Next Bar FROM ENTRY (\"SE#2\") at HIGH + ( stp* Value22) Stop;\"",
+   "X|\"If condition1=true and Average(c,ma)<average(c,ma)[1] then Buy to Cover FROM ENTRY (\"SE#1\") at OPEN of tomorrow + Value4 stop;\" \"If condition1=true and Average(c,ma)<average(c,ma)[1] then Buy to Cover FROM ENTRY (\"SE#2\") at OPEN of tomorrow + Value4 stop;\""
+  ]
+ }
+}

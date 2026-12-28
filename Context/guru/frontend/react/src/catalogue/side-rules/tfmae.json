@@ -1,0 +1,54 @@
+{
+ "tfmae_bb75": {
+  "source": "Trend Following Manifesto, Alternative Entries (trendfollowing.com / Trading University), PDF p.7 and p.18 (long), p.8 and p.18 (short), p.22 and p.27 (lengths)",
+  "long": [
+   "F|\"Bollinger Band – 75 day in length with a +2 upper standard deviation and a -2 standard deviation\"",
+   "E|\"If the market closes above the upper Bollinger Band then you enter a long position.\"",
+   "X|\"Typically traders use a move back to the Midpoint as an exit.\""
+  ],
+  "short": [
+   "F|\"Bollinger Band – 75 day in length with a +2 upper standard deviation and a -2 standard deviation\"",
+   "E|\"If the market closes below the lower Bollinger Band then you enter a short position.\"",
+   "X|\"Typically traders use a move back to the Midpoint as an exit.\""
+  ]
+ },
+ "tfmae_sma75": {
+  "source": "Trend Following Manifesto, Alternative Entries (trendfollowing.com / Trading University), PDF p.9 and p.16 (long), p.10 (short), p.22 and p.27 (length)",
+  "long": [
+   "F|\"Single Moving Average Crossover – 75 days in length\"",
+   "E|\"You can entry using a simple moving average using two methods, a cross above the moving average or a close above. Waiting until you have a close above the moving average offers another level of confidence.\"",
+   "X|\"When the market broke below the average you exited the trade.\""
+  ],
+  "short": [
+   "F|\"Single Moving Average Crossover – 75 days in length\"",
+   "E|\"If the market is below the simple moving average then the trend is down. You can enter using one of two filters; a close below the single moving average and a simple break below the moving average.\"",
+   "X|\"Most of these entries include a signal for exit or reversal.\" The book does not print the short exit in full."
+  ]
+ },
+ "tfmae_cross50_75": {
+  "source": "Trend Following Manifesto, Alternative Entries (trendfollowing.com / Trading University), PDF p.11 and p.21 (long), p.12 and p.17 (short), p.22 and p.27 (lengths)",
+  "long": [
+   "F|\"Moving Average Crossover – 50 days for the fast moving average and 75 days for the slow moving average\"",
+   "E|\"As the intermediate average crosses above the long term average you will enter the market.\"",
+   "X|\"Once the ATR stop is equal to your average trade entry you can switch to a counter crossover (the short term average crossing below the long term average).\""
+  ],
+  "short": [
+   "F|\"Moving Average Crossover – 50 days for the fast moving average and 75 days for the slow moving average\"",
+   "E|\"As with long entries, take trading direction from the short term average. As it crosses below the long term average then enter the market.\"",
+   "X|\"Most of these entries include a signal for exit or reversal.\" The book does not print the short exit in full."
+  ]
+ },
+ "tfmae_hh75_ll25": {
+  "source": "Trend Following Manifesto, Alternative Entries (trendfollowing.com / Trading University), PDF p.13 and p.15 (long), p.14 and p.27 (short), p.22 (long lengths)",
+  "long": [
+   "F|\"Highest High Entry – 75 day highest highs are illuminated\"",
+   "E|\"As a market breaks the highest high of the last x timeframe then you enter the market.\" \"Waiting for a close above the highest high will give you a higher level of confidence.\"",
+   "X|\"As the trade progressed a 25 day low, the red dot, signaled a trade exit.\""
+  ],
+  "short": [
+   "F|\"Lowest Low Entry – 75 day lowest lows are illuminated\"",
+   "E|\"As a market breaks the lowest low of the last x timeframe then you enter the market.\" \"Waiting for a close below the lowest low will give you a higher level of confidence.\"",
+   "X|\"Most of these entries include a signal for exit or reversal.\" The book does not print the short exit in full."
+  ]
+ }
+}

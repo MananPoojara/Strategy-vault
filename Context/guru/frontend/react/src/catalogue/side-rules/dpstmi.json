@@ -1,0 +1,15 @@
+{
+ "dpstmi_kleinman_trio": {
+  "source": "Penn, The Three Secrets to Trading Momentum Indicators, Ch.9 \"Moving Average Trios\" (text extract; recorded PDF p.55, no page image read)",
+  "long": [
+   "F|Kleinman uses a 2-, 9-, and 30-period trio of exponential moving averages in order to get trading signals. He uses the longest EMA, the 30-period, exclusively as a trend-tracking indicator. He will only buy markets trading above the 30-period EMA, and will only short markets that are trading below the 30-period EMA.",
+   "E|When the 2-period EMA crosses above the 9-period EMA and both moving averages are above the 30-period EMA, then a buy signal has been generated.",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|Kleinman uses a 2-, 9-, and 30-period trio of exponential moving averages in order to get trading signals. He uses the longest EMA, the 30-period, exclusively as a trend-tracking indicator. He will only buy markets trading above the 30-period EMA, and will only short markets that are trading below the 30-period EMA.",
+   "E|When the 2-period EMA crosses below the 9-period EMA and both moving averages are below the 30-period EMA, then a short signal has been generated.",
+   "X|The book gives no exit rule."
+  ]
+ }
+}

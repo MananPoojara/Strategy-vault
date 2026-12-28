@@ -1,0 +1,20 @@
+{
+ "hdnrsi_mdrp": {
+  "source": "Hayden, RSI: The Complete Guide, Momentum Discrepancy Reversal Points, PDF p.85, 87, 89, 91, 93, long and short",
+  "long": [
+   "F|\"A Momentum Discrepancy Reversal Up (MDRP UP) occurs when the RSI value is lower than a prior RSI trough, and the price is higher. Until the RSI \\\"hooks up,\\\" the formation is a \\\"tentative\\\" MDRP UP. Once the RSI has hooked to the upside, the formation is a \\\"locked in\\\" MDRP UP.\"",
+   "E|\"For the shorter intra-day timeframe, market orders must be used when trading with Momentum Discrepancy Reversal Points. As the timeframe expands to 30 minutes and daily bars, limit orders should be used for market entry.\"",
+   "E|\"Because of this, we should enter a \\\"buy at market\\\" order, which will get us long at approximately 956.00 with a stop placed at 954.75.\"",
+   "X|\"To determine an upside target, obtain the price that coincides with the two RSI troughs and add it to the highest close between these two troughs.\"",
+   "X|\"If the target price is NOT exceeded on a closing basis, then the market is telling us that the current trend is finished.\""
+  ],
+  "short": [
+   "F|\"A Momentum Discrepancy Reversal Down (MDRP DOWN) is the exact inverse of an MDRP UP.\"",
+   "F|\"As the RSI rallies, the RSI value exceeds one of these previous RSI peaks and should the price that created the previous RSI peak be lower than the current price, we are seeing a \\\"tentative\\\" MDRP DOWN. Once the price drops and hooks the RSI down forming a peak in the RSI indicator, we have a \\\"locked in\\\" MDRP DOWN.\"",
+   "E|\"For the shorter intra-day timeframe, market orders must be used when trading with Momentum Discrepancy Reversal Points. As the timeframe expands to 30 minutes and daily bars, limit orders should be used for market entry.\"",
+   "E|\"A trader who held overnight positions could have gone short on the close as prices made a MDRP DOWN with a downside target of 101A02.\"",
+   "X|\"To determine the downside target, obtain the closing price that coincides with the two RSI peaks and subtract this difference from the lowest close between these two peaks.\"",
+   "X|\"If the target price is NOT exceeded on a closing basis, then the market is telling us that the current trend is finished.\""
+  ]
+ }
+}

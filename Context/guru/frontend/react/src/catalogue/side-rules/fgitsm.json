@@ -1,0 +1,32 @@
+{
+ "fgitsm_revvolex": {
+  "source": "Optionetics Interactive Technical Trading Seminar manual (Fontanills & Gentile), ch.12 Reverse VolEx Trading System, p.12-2 to 12-5, 12-9 to 12-11 (long and short; PDF p.419-428)",
+  "long": [
+   "F|\"Top Line Value = current intervals High + (ATR x ATR Multiple) Bottom Line Value = current interval's Low – (ATR x ATR Multiple)\"; \"we will be using a 1.3 multiple\" (p.12-2); chart setting \"Volex (9, 1.300)\" (p.12-3)",
+   "E|\"Bullish VolEx Entry: Daily Low < VolEx Low\" (p.12-4)",
+   "E|\"Enter on Signal Day, Enter at Close of the signal day.\" (p.12-9)",
+   "X|\"if a bullish entry is signaled, the corresponding exit will be signaled when the stock breaks below the upper VolEx band – otherwise known as the bearish VolEx entry.\" \"this system will always have a trade in play, constantly switching between bullish and bearish trades.\" (p.12-4)",
+   "X|\"If the trade moves against us by more than 10%, we will exit the trade and forgo waiting until the necessary VolEx exit/entry signal occurs.\" \"Current Price <= Entry Price – (Entry Price * 10%)\" (p.12-5)"
+  ],
+  "short": [
+   "F|\"Top Line Value = current intervals High + (ATR x ATR Multiple) Bottom Line Value = current interval's Low – (ATR x ATR Multiple)\"; \"we will be using a 1.3 multiple\" (p.12-2); chart setting \"Volex (9, 1.300)\" (p.12-3)",
+   "E|\"Bearish VolEx Entry: Daily High > VolEx High\" (p.12-4)",
+   "E|\"Enter on Signal Day, Enter at Close of the signal day.\" (p.12-11)",
+   "X|\"The Reverse VolEx System will use these very entry signals as exit signals.\" \"this system will always have a trade in play, constantly switching between bullish and bearish trades.\" (p.12-4)",
+   "X|\"If the trade moves against us by more than 10%, we will exit the trade and forgo waiting until the necessary VolEx exit/entry signal occurs.\" (p.12-5); \"This stop will exit the trade should the stock move against us (down for bullish trades and up for bearish trades) by 10%\" (p.12-10)"
+  ]
+ },
+ "fgitsm_volspike": {
+  "source": "Optionetics Interactive Technical Trading Seminar manual (Fontanills & Gentile), ch.10 Volume Spikes, Volume Spike Entry Rules, p.10-1 (long and short) and scan p.10-18, 10-19 (PDF p.330, 347-348)",
+  "long": [
+   "F|\"1. 300%+ volume spike.\" (p.10-1); scan: \"Volume of the current day Is Greater Than Moving Average of the current day * 3\"; \"MA Periods: Period used to calculate average volume (30 days)\" (p.10-18, 10-19)",
+   "E|\"Bullish Entry a. Close above high of day.\" (p.10-1)",
+   "X|\"Exit at break below low of day.\" (p.10-1)"
+  ],
+  "short": [
+   "F|\"1. 300%+ volume spike.\" (p.10-1); scan: \"Volume of the current day Is Greater Than Moving Average of the current day * 3\"; \"MA Periods: Period used to calculate average volume (30 days)\" (p.10-18, 10-19)",
+   "E|\"Bearish Entry a. Close below low of day.\" (p.10-1)",
+   "X|\"Exit at break above high of day\" (p.10-1)"
+  ]
+ }
+}

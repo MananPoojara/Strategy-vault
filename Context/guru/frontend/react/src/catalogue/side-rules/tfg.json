@@ -1,0 +1,57 @@
+{
+ "tfg_alexander_5": {
+  "source": "Teweles/Jones/Warwick, The Futures Game (3rd ed.), Ch.4 Basics of the Game, PDF p.152 (printed 118) and p.153 (printed 119)",
+  "long": [
+   "E|\"As soon as the closing price moves up x percent from some initial point, the security is bought\"",
+   "X|\"held until its price moves down x percent from a high subsequent to the first purchase, at which time the long position is abandoned and a short position instituted\""
+  ],
+  "short": [
+   "E|\"at which time the long position is abandoned and a short position instituted\"",
+   "X|\"the short position is maintained until the closing price again rises x percent above a low subsequent to the previous sell, at which time the short position is covered and a long position is entered\""
+  ]
+ },
+ "tfg_alexander_10": {
+  "source": "Teweles/Jones/Warwick, The Futures Game (3rd ed.), Ch.4 Basics of the Game, PDF p.152 (printed 118) and p.153 (printed 119)",
+  "long": [
+   "E|\"As soon as the closing price moves up x percent from some initial point, the security is bought\"",
+   "X|\"held until its price moves down x percent from a high subsequent to the first purchase, at which time the long position is abandoned and a short position instituted\""
+  ],
+  "short": [
+   "E|\"at which time the long position is abandoned and a short position instituted\"",
+   "X|\"the short position is maintained until the closing price again rises x percent above a low subsequent to the previous sell, at which time the short position is covered and a long position is entered\""
+  ]
+ },
+ "tfg_alexander_20": {
+  "source": "Teweles/Jones/Warwick, The Futures Game (3rd ed.), Ch.4 Basics of the Game, PDF p.152 (printed 118) and p.153 (printed 119)",
+  "long": [
+   "E|\"As soon as the closing price moves up x percent from some initial point, the security is bought\"",
+   "X|\"held until its price moves down x percent from a high subsequent to the first purchase, at which time the long position is abandoned and a short position instituted\""
+  ],
+  "short": [
+   "E|\"at which time the long position is abandoned and a short position instituted\"",
+   "X|\"the short position is maintained until the closing price again rises x percent above a low subsequent to the previous sell, at which time the short position is covered and a long position is entered\""
+  ]
+ },
+ "tfg_alexander_30": {
+  "source": "Teweles/Jones/Warwick, The Futures Game (3rd ed.), Ch.4 Basics of the Game, PDF p.152 (printed 118) and p.153 (printed 119)",
+  "long": [
+   "E|\"As soon as the closing price moves up x percent from some initial point, the security is bought\"",
+   "X|\"held until its price moves down x percent from a high subsequent to the first purchase, at which time the long position is abandoned and a short position instituted\""
+  ],
+  "short": [
+   "E|\"at which time the long position is abandoned and a short position instituted\"",
+   "X|\"the short position is maintained until the closing price again rises x percent above a low subsequent to the previous sell, at which time the short position is covered and a long position is entered\""
+  ]
+ },
+ "tfg_cootner_5": {
+  "source": "Teweles/Jones/Warwick, The Futures Game (3rd ed.), Ch.4 Basics of the Game, PDF p.152 (printed 118) and p.153 (printed 119)",
+  "long": [
+   "E|\"Buy the stock when the price exceeds a 40-week moving average by more than a given percentage (threshold amount)\"",
+   "X|\"sell the stock whenever the price dips below the moving average by any amount\""
+  ],
+  "short": [
+   "E|\"sell the stock short whenever it falls below the moving average by more than the threshold amount\"",
+   "X|\"cover the short sale whenever the price rises above the moving average by any amount\""
+  ]
+ }
+}

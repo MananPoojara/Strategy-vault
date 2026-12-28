@@ -1,0 +1,39 @@
+{
+ "ttelru_keyrev": {
+  "source": "Omega Research TradeStation EasyLanguage course, Russian translation (TELETRADE), EasyLanguage.doc (Word document, no page numbers; text read from the converted file), practice #10 'KeyReversal System' (task text and answer code, long and short)",
+  "long": [
+   "E|\"Напишите торговую систему, которая покупала бы на закрытии реверсивного ключа сверху\" \"Condition1 = Low < Low [1]; Condition2 = Close > Close [1]; If Condition1 and Condition2 Then Buy this bar on close;\"",
+   "X|\"Данная система не будет определять критерии выхода из открытых позиций, а закрытием будет являться открытие в противоположном направлении.\""
+  ],
+  "short": [
+   "E|\"и продавала бы на закрытии реверсивного ключа снизу.\" \"Condition3 = High > High [1]; Condition4 = Close < Close [1]; If Condition3 and Condition4 Then Sell this bar on close;\"",
+   "X|\"Данная система не будет определять критерии выхода из открытых позиций, а закрытием будет являться открытие в противоположном направлении.\""
+  ]
+ },
+ "ttelru_momentum": {
+  "source": "Omega Research TradeStation EasyLanguage course, Russian translation (TELETRADE), EasyLanguage.doc (Word document, no page numbers; text read from the converted file), 'Momentum System' (system code printed in the text, long and short)",
+  "long": [
+   "F|\"Input: MomLen (5), Xbars (8);\" \"Value1 = Close – Close [MomLen];\"",
+   "E|\"Когда импульс положительный – система будет покупать\" \"If Value1 crosses over 0 Then Buy (\"BullSig\") Next Bar at Close – 2 points Limit;\"",
+   "X|\"If BarsSinceEntry = Xbars Then Begin ExitLong (\"LiqLong\") This Bar on Close; ExitShort (\"CoverShort\") This Bar on Close; End;\""
+  ],
+  "short": [
+   "F|\"Input: MomLen (5), Xbars (8);\" \"Value1 = Close – Close [MomLen];\"",
+   "E|\"а когда отрицателен – продавать.\" \"If Value1 crosses under 0 Then Sell (\"BearSig\") Next Bar at Low + 2 points Limit;\"",
+   "X|\"If BarsSinceEntry = Xbars Then Begin ExitLong (\"LiqLong\") This Bar on Close; ExitShort (\"CoverShort\") This Bar on Close; End;\""
+  ]
+ },
+ "ttelru_xbar_hl": {
+  "source": "Omega Research TradeStation EasyLanguage course, Russian translation (TELETRADE), EasyLanguage.doc (Word document, no page numbers; text read from the converted file), 'XBarHighLow' (system code printed in the text, long and short)",
+  "long": [
+   "F|\"Input: Len1 (8), StopLen (6);\"",
+   "E|\"Condition1 = High > Highest (High, Len1) [1]; Condition2 = Close > Close [1];\" \"If Condition1 and Condition2 Then Buy next bar at market;\"",
+   "X|\"ExitLong at Lowest (Low, StopLen) Stop;\""
+  ],
+  "short": [
+   "F|\"Input: Len1 (8), StopLen (6);\"",
+   "E|\"Condition3 = Low < Lowest (Low, Len1) [1]; Condition4 = Close < Close [1];\" \"If Condition3 and Condition4 Then Sell next bar at market;\"",
+   "X|\"ExitShort at Highest (High, StopLen) Stop;\""
+  ]
+ }
+}

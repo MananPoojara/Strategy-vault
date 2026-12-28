@@ -1,0 +1,27 @@
+{
+ "lebtc_crossbow": {
+  "source": "Crossbow Swiss Franc System v1.0 manual (LeBeau & Elden, 1999), Trading Rules (no page number)",
+  "long": [
+   "F|The 20 day moving average must be above the 40 day moving average.",
+   "F|The close must be within 4 Average True Ranges of the highest high in the last 15 days.",
+   "F|The close must be at least 1.5 Average True Ranges below the highest high of the last five days.",
+   "F|The 14 day ADX must be less than 30.",
+   "F|Note: the length of the Average True Range used in all of the calculations is 15 bars.",
+   "E|If these four conditions are met we will buy tomorrow on a stop at the highest high of the last two days.",
+   "X|If the highest close since entry is greater than the entry price plus 1.5 Average True Ranges then we will exit on a stop at the highest close minus 1.5 ATRs.",
+   "X|Use a $2,500 money management stop for both long and short trades.",
+   "X|In addition to the exits listed, the system will also exit if there is a trade signaled in the opposite direction."
+  ],
+  "short": [
+   "F|The 20 day moving average must be below the 40 day moving average.",
+   "F|The close must be within 2 Average True Ranges of the lowest low in the last 15 days.",
+   "F|The close must be at least 1 Average True Ranges above the lowest low of the last three days.",
+   "F|The 14 day ADX must be less than 30.",
+   "F|Note: the length of the Average True Range used in all of the calculations is 15 bars.",
+   "E|If these four conditions are met we will sell tomorrow on a stop at today's low.",
+   "X|If the lowest close since entry is less than the entry price minus 2 Average True Ranges then we will exit on a stop at 1 ATR above the lowest close.",
+   "X|Use a $2,500 money management stop for both long and short trades.",
+   "X|In addition to the exits listed, the system will also exit if there is a trade signaled in the opposite direction."
+  ]
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "mpcse_3lb": {
+  "source": "Pring, Candlesticks Explained, Ch.8 Three-Line Break, PDF p.139, 141, 143, 145 and 146 (printed 129-136)",
+  "long": [
+   "F|\"the three-line break method only deals with closing prices\"",
+   "F|The next white line is drawn only when the closing high of this particular session is exceeded.",
+   "F|Then, when the closing price makes a high for the move, a series of white lines is begun",
+   "F|a series of new white lines will begin only when the closing price exceeds the closing price of the three previous black lines.",
+   "E|Under the three-line break system, buy and sell signals are triggered when the line changes color, as indicated in Chart 8-2, that is, at the close of the turnaround day.",
+   "X|A new series of black lines (Fig. 8-2) only begins when the closing price makes a new low for the move. In this case, it means the closing price must develop under the first white line.",
+   "X|When the price closes below the third white line, a black line is plotted."
+  ],
+  "short": [
+   "F|\"the three-line break method only deals with closing prices\"",
+   "F|A new series of black lines (Fig. 8-2) only begins when the closing price makes a new low for the move. In this case, it means the closing price must develop under the first white line.",
+   "F|the low for the move is no longer below the first white line but is defined as a closing price which occurs below the previous three white lines.",
+   "E|Under the three-line break system, buy and sell signals are triggered when the line changes color, as indicated in Chart 8-2, that is, at the close of the turnaround day.",
+   "X|a series of new white lines will begin only when the closing price exceeds the closing price of the three previous black lines.",
+   "X|Then, when the closing price makes a high for the move, a series of white lines is begun"
+  ]
+ }
+}
