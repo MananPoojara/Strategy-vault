@@ -166,6 +166,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Act only in the direction of the trend: buy when the MFI comes back up through 20 in an uptrend; short when it comes back down through 80 in a downtrend",
               "X|Long closed when the MFI crosses above 80, short when it crosses below 20",
               "A|[3 choices] trend = close against its 200-day average; the trigger and the exit as above. Needs volume."], close_note!()),
+        d("kdta_rsi_swing", "RSI failure swing", "Ch 18 · Confirmation, RSI (p.440)", "Long/Short", Live, false, &[],
+            &["E|\"A failure swing occurs when the oscillator exceeds a previous extreme, top or bottom, corrects, and then heads for the old top or bottom but fails to exceed it\" (p.440); enter on the break of the retracement point",
+              "A|[3 choices] a swing turns after 5 RSI points; the first extreme must be below 30 (above 70 for sales); stop and reverse on the opposite failure swing. RSI 14."], close_note!()),
+        d("kdta_popsteckle2", "Popsteckle (Steckler): quiet ADX, strong stochastics, high-volume breakout", "Ch 18 · ADX (p.448-450)", "Long", Live, false, &[],
+            &["F|14-day ADX below 20; 8-day %K rising above 70; 8-week %K rising above 50; bullish market",
+              "E|\"Stock breaks upward out of congestion on volume 50% above its 50-day simple moving average\"",
+              "A|[3 choices] breakout = close above the prior 20 days' high; bull market = close above its 200-day average; exit when the 8-day %K falls below 50 (no exit is printed). The 8-week %K uses completed weeks. Single stocks; needs volume."], close_note!()),
         nt("kdta_connors_wr", "Connors wide-range bar reversal", "Ch 17 · Wide-range bar (p.391)", "Long/Short",
            "duplicate: Connors's Wide Range Exhaustion Gap Reversal is already in the vault (ats_wide_range_gap, also btp2_wide_range_exhaustion_gap_long and _short); K&D only cites it",
            &["E|\"place a buy entry stop at the first day's close with a protection stop at the first day's low\" (p.391)", "X|\"sell on the close, or if the close on the action day is within 10-15% of the high sell on the next day opening\""]),
@@ -218,7 +225,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "futures open interest; also needs a judged trading range",
            &["F|\"a 30% change in open interest is necessary before action is contemplated\" (p.431)"]),
     ]);
-    for d in v.iter_mut() { d.needs_volume |= matches!(d.id, "kdta_force7" | "kdta_mfi7"); }
+    for d in v.iter_mut() { d.needs_volume |= matches!(d.id, "kdta_force7" | "kdta_mfi7" | "kdta_popsteckle2"); }
     v
 }
 
@@ -240,6 +247,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_rsi_drop10" => ("kdta_osc", "K&D oscillator rules", "RSI 10-point dip"),
         "kdta_force7" => ("kdta_osc", "K&D oscillator rules", "Force Index"),
         "kdta_mfi7" => ("kdta_osc", "K&D oscillator rules", "Money Flow Index"),
+        "kdta_rsi_swing" => ("kdta_osc", "K&D oscillator rules", "RSI failure swing"),
+        "kdta_popsteckle2" => ("kdta_osc", "K&D oscillator rules", "Popsteckle"),
         "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" => ("kdta_breadth", "K&D breadth systems", mkt),
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
         _ if id.starts_with("kdta_") => ("kdta_other", "K&D cited rules (not testable)", ""),
@@ -279,6 +288,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kdta_rsi_drop10" => vec![p("drop", "RSI points below the peak", 10.0, 3.0, 25.0, 1.0), p("hold", "Days held after entry", 1.0, 0.0, 5.0, 1.0)],
         "kdta_force7" => vec![p("look", "Divergence window (days)", 20.0, 8.0, 60.0, 2.0)],
         "kdta_mfi7" => vec![p("days", "MFI length", 7.0, 3.0, 30.0, 1.0), p("trend", "Trend average (days)", 200.0, 20.0, 300.0, 10.0)],
+        "kdta_rsi_swing" => vec![p("turn", "RSI points that turn a swing", 5.0, 2.0, 15.0, 1.0), p("level", "Oversold level (overbought = 100 minus it)", 30.0, 15.0, 45.0, 1.0)],
+        "kdta_popsteckle2" => vec![p("out", "Breakout: days of prior highs", 20.0, 5.0, 60.0, 1.0), p("vol", "Volume times its 50-day average", 1.5, 1.0, 3.0, 0.1)],
         _ if id.starts_with("kdta_") => vec![],
         _ => return None,
     })
@@ -295,6 +306,24 @@ fn ema(v: &[f64], n: usize) -> Vec<f64> {
         prev = if prev.is_nan() { x } else { prev + a * (x - prev) };
         prev
     }).collect()
+}
+
+/// Bottom failure swing on an oscillator: a low below `level`, a rebound, a higher low, then a cross above the rebound
+/// peak (true on that bar). A swing turns after `turn` points.
+fn failure_swings(r: &[f64], turn: f64, level: f64) -> Vec<bool> {
+    let mut out = vec![false; r.len()];
+    let (mut phase, mut low, mut peak) = (0u8, 0.0, 0.0);
+    for (i, &v) in r.iter().enumerate() {
+        if !v.is_finite() { continue; }
+        if phase > 0 && v < low { phase = 1; low = v; continue; }
+        match phase {
+            0 => if v < level { phase = 1; low = v; },
+            1 => if v >= low + turn { phase = 2; peak = v; },
+            2 => if v > peak { peak = v; } else if v <= peak - turn { phase = 3; },
+            _ => if v > peak { out[i] = true; phase = 0; },
+        }
+    }
+    out
 }
 
 fn new_trade(dir: f64, i: usize, px: f64, kind: &'static str) -> Trade {
@@ -570,6 +599,39 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 None
             })
         }
+        "kdta_rsi_swing" => {
+            let r = rsi(&x.c, 14);
+            let (turn, level) = (g("turn"), g("level"));
+            let buy = failure_swings(&r, turn, level);
+            let sell = failure_swings(&r.iter().map(|v| 100.0 - v).collect::<Vec<_>>(), turn, level);
+            drive(x, from, to, |i, _, _| if buy[i] { Some((1, "RSI bottom failure swing".into())) } else if sell[i] { Some((-1, "RSI top failure swing".into())) } else { None })
+        }
+        "kdta_popsteckle2" => {
+            let adx = crate::connors::dmi(x.r, 14).1;
+            let t = sma(&x.c, 200);
+            let v: Vec<f64> = x.r.iter().map(|r| r.volume.map_or(f64::NAN, |v| v as f64)).collect();
+            let va = sma(&v, 50);
+            let k: Vec<f64> = (0..n).map(|i| if i < 7 { f64::NAN } else {
+                let h = x.h[i - 7..=i].iter().copied().fold(f64::MIN, f64::max);
+                let l = x.l[i - 7..=i].iter().copied().fold(f64::MAX, f64::min);
+                100.0 * (x.c[i] - l) / (h - l)
+            }).collect();
+            let w = Weeks::new(x);
+            let wk = |j: usize| (j >= 7).then(|| {
+                let h = w.wh[j - 7..=j].iter().copied().fold(f64::MIN, f64::max);
+                let l = w.wl[j - 7..=j].iter().copied().fold(f64::MAX, f64::min);
+                100.0 * (w.wc[j] - l) / (h - l)
+            });
+            let (out_n, mult) = (g("out") as usize, g("vol"));
+            drive(x, from, to, |i, d, _| {
+                if d == 1 { return (k[i] < 50.0).then(|| (0, "8-day %K below 50".into())); }
+                if i < 200 || i < out_n || w.k[i] < 2 { return None; }
+                let prior = x.h[i - out_n..i].iter().copied().fold(f64::MIN, f64::max);
+                let (Some(a), Some(b)) = (wk(w.k[i] - 1), wk(w.k[i] - 2)) else { return None };
+                let ok = adx[i] < 20.0 && k[i] > 70.0 && k[i] > k[i - 1] && a > 50.0 && a > b && x.c[i] > t[i] && x.c[i] > prior && v[i] > mult * va[i];
+                ok.then(|| (1, "breakout on volume".into()))
+            })
+        }
         "kdta_crabel_inside" => {
             // lane I2 (Q386 re-open): inside bar yesterday, trade the open against its close, out at the close of the same day
             let mut out: Vec<Trade> = vec![];
@@ -802,6 +864,12 @@ mod tests {
         let t = run("kdta_ma10_20", &x, 0, 299, &Params::new()).unwrap();
         assert!(t.windows(2).all(|w| w[0].dir == -w[1].dir) && t.len() > 2);
         assert!(run("kdta_macd_above0", &x, 0, 299, &Params::new()).unwrap().iter().all(|t| t.dir == 1.0));
+    }
+
+    #[test]
+    fn failure_swing_fires_on_the_break_of_the_rebound_peak() {
+        let r = [50.0, 25.0, 40.0, 30.0, 35.0, 41.0, 45.0];
+        assert_eq!(failure_swings(&r, 5.0, 30.0), [false, false, false, false, false, true, false]);
     }
 
     #[test]
