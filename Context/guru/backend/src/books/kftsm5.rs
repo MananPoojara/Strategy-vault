@@ -171,19 +171,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { needs_series: &["DTB3", "CPIAUCNS_yoy_release"], ..d("kftsm5_rates_inflation", "Kaufman / Ruggiero T-bond from the inflation-yield ratio", "Both", false, &[
             "F|\"Ratio = 1 - Rate of Inflation / Yield\", \"IYO = R - R-bar\", Yield = 3-month Treasury bill, R-bar = 20-day average of the ratio (5th ed., PDF p.97)",
             "E|\"If (R < 0.2 or IYO < 0) and Yield(t) > Yield(t-3mo) then rates will rise\"; \"If (R > 0.3 or IYO > 0.5) and Yield(t) < Yield(t-3mo) then rates will fall\" (5th ed., PDF p.97)",
-            "X|The opposite forecast (our choice): short the bond future when rates will rise, long when they will fall."],
+            "X|Out when neither rule holds, or reverse on the opposite one (R4 #1034): short the bond future when rates will rise, long when they will fall."],
           "[Declared readings] The page forecasts the direction of yields and prints no trade: we trade the T-bond future against it. Inflation is the 12-month change of CPI-U from its release date; the bill yield is the print of the bar before; 3 months = 63 bars. Orders at the close.") },
         StrategyDef { needs_series: &["DTB3", "BOU_UMCSENT"], ..d("kftsm5_rates_sentiment", "Kaufman / Ruggiero T-bond from Michigan consumer sentiment", "Both", false, &[
             "E|\"If CS(m) > CS(m-12) and CS(m) > CS(m-11) and Yield(t) > Yield(t-4mo) then rates will rise\" (5th ed., PDF p.97)",
             "E|\"If CS(m) < CS(m-12) and CS(m) < CS(m-11) and Yield(t) < Yield(t-4mo) then rates will fall\" (5th ed., PDF p.97)",
-            "X|The opposite forecast (our choice): short the bond future when rates will rise, long when they will fall."],
-          "[Declared readings] The page forecasts the direction of yields and prints no trade: we trade the T-bond future against it. Read at each month end from the sentiment value then published; 4 months = the month end 4 months before. Yield = 3-month Treasury bill, the print of the bar before.") },
+            "X|Out when neither rule holds, or reverse on the opposite one (R4 #1034): short the bond future when rates will rise, long when they will fall."],
+          "[Declared readings] The page forecasts the direction of yields and prints no trade: we trade the T-bond future against it. Read at each month end from the sentiment value then published; 4 months = the month end 4 months before. Yield = 3-month Treasury bill, the print of the bar before. The sentiment file dates each release the 1st of the following month, so a month end reads the month before.") },
         d("kftsm5_meyers", "Kaufman / Meyers adaptive intraday breakout", "Both", false, &[
             "F|\"HR = H(t) - L(t-n)\", \"LR = L(t) - H(t-n)\", each divided by n^a and by ATR(n); HRmax = highest(NHR, n), LRmax = highest(NLR, n) (5th ed., PDF p.816)",
             "E|\"Buy when HRmax > threshold high and LRmax < threshold low\"; \"Sell when LRmax > threshold low and HRmax < threshold high\" (5th ed., PDF p.817)",
             "X|\"Close out all trades 5 minutes before the close of trading\" (5th ed., PDF p.817); the opposite signal reverses.",
             "A|QQQ values printed: n = 6, a = 0.75, threshold high 0.50, threshold low 1.05 (PDF p.817)."],
-          "[Declared adaptation] Minute bars of SPY and the indices, not QQQ. [Default as printed, R4 #1038] With LR = L(t) - H(t-n), LR never exceeds HR, so the printed sell cannot fire at the printed thresholds: the card only buys. [Labelled option] fall = 1 takes the low range as H(t-n) - L(t), the fall, and sells too. [Declared readings] One-minute bars; ATR = simple average true range of n bars; each day starts afresh."),
+          "[Declared adaptation] Minute bars of SPY, and NIFTY / BANKNIFTY futures, not QQQ. [Default as printed, R4 #1038] With LR = L(t) - H(t-n), LR never exceeds HR, so the printed sell cannot fire at the printed thresholds: the card only buys. [Labelled option] fall = 1 takes the low range as H(t-n) - L(t), the fall, and sells too. [Declared readings] One-minute bars; ATR = simple average true range of n bars; each day starts afresh."),
         d("kftsm5_mcginley5", "Kaufman / McGinley January indicator: first five days up, hold the year", "Long", false, &[
             "E|\"if each of the first five trading days of January are up, buy the S&P and hold for the entire year\" (5th ed., PDF p.502)",
             "X|The last close of the year."],
@@ -317,7 +317,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
     let len = |k: &str| g(k).round().max(1.) as usize;
     if INTRA.contains(&id) { return Some(intraday(id, x, from, to, &g)); }
-    if FUT.contains(&id) { return Some(corn(id == "kftsm5_corn_bear", x, from, to)); }
+    if id.starts_with("kftsm5_corn_") { return Some(corn(id == "kftsm5_corn_bear", x, from, to)); }
     let n = x.r.len();
     let vol = |t: usize| x.r[t].volume.unwrap_or(f64::NAN);
     Some(match id {
@@ -473,7 +473,8 @@ fn divindex(x: &Ctx, from: usize, to: usize, fast: usize, slow: usize, f: f64) -
         let (side, v) = (pos.side(), di[t]);
         if side * v > 0.0 || (side != 0.0 && v == 0.0) { pos.exit(t, c[t], "index crossed zero"); }
         let band = f * mean_sd(&di, t, slow).1;
-        let trend = ma(t, slow) - ma(t - 1, slow);
+        // SMA_t - SMA_t-1 has the sign of C[t] - C[t-n]; subtracting the two means turns a flat average into float noise
+        let trend = if t >= slow { c[t] - c[t - slow] } else { f64::NAN };
         if t < to && v < -band && trend > 0.0 { pos.enter(1.0, t, c[t], "close"); }
         if t < to && v > band && trend < 0.0 { pos.enter(-1.0, t, c[t], "close"); }
     }
@@ -568,7 +569,9 @@ fn maxwell3(x: &Ctx, from: usize, to: usize, fast: usize, slow: usize) -> Vec<Tr
             if s != state.0 { *state = (s, t); }
         }
         if t < from { continue; }
-        if pos.side() * (off[t] - wma(t)) < -1e-9 * c[t].abs() { pos.exit(t, c[t], "averages crossed back"); }
+        let tol = 1e-9 * c[t].abs();
+        // a cross against the position, not merely the wrong side (the entry requires the 5-day to lag)
+        if t > 0 && pos.side() * (off[t - 1] - wma(t - 1)) >= -tol && pos.side() * (off[t] - wma(t)) < -tol { pos.exit(t, c[t], "averages crossed back"); }
         if t < to && a.0 != 0.0 && a.0 == b.0 && b.1 < a.1 && a.1 == t { pos.enter(a.0, t, c[t], "close"); }
     }
     pos.done(to, c[to])
@@ -654,10 +657,15 @@ fn bond_weekday(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     pos.done(to, x.c[to])
 }
 
-fn rates_trade(x: &Ctx, from: usize, to: usize, rise: impl Fn(usize) -> Option<bool>) -> Vec<Trade> {
+/// `decide`: None = no decision on this bar; Some(None) = neither forecast holds, so out (R4 #1034).
+fn rates_trade(x: &Ctx, from: usize, to: usize, decide: impl Fn(usize) -> Option<Option<bool>>) -> Vec<Trade> {
     let mut pos = Book::new();
     for t in from..to {
-        if let Some(up) = rise(t) { pos.enter(if up { -1.0 } else { 1.0 }, t, x.c[t], "close"); }
+        match decide(t) {
+            Some(Some(up)) => pos.enter(if up { -1.0 } else { 1.0 }, t, x.c[t], "close"),
+            Some(None) => pos.exit(t, x.c[t], "neither forecast holds"),
+            None => {}
+        }
     }
     pos.done(to, x.c[to])
 }
@@ -680,9 +688,10 @@ fn rates_inflation(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     rates_trade(x, from, to, |t| {
         if t < 63 { return None; }
         let iyo = r[t] - mean_sd(&r, t, 20).0;
-        if (r[t] < 0.2 || iyo < 0.0) && bill[t] > bill[t - 63] { Some(true) }
-        else if (r[t] > 0.3 || iyo > 0.5) && bill[t] < bill[t - 63] { Some(false) }
-        else { None }
+        if !r[t].is_finite() { None }
+        else if (r[t] < 0.2 || iyo < 0.0) && bill[t] > bill[t - 63] { Some(Some(true)) }
+        else if (r[t] > 0.3 || iyo > 0.5) && bill[t] < bill[t - 63] { Some(Some(false)) }
+        else { Some(None) }
     })
 }
 
@@ -695,9 +704,9 @@ fn rates_sentiment(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         let m = ends.binary_search(&t).ok()?;
         if m < 12 { return None; }
         let (now, a, b, y) = (cs[t], cs[ends[m - 12]], cs[ends[m - 11]], bill[ends[m - 4]]);
-        if now > a && now > b && bill[t] > y { Some(true) }
-        else if now < a && now < b && bill[t] < y { Some(false) }
-        else { None }
+        if now > a && now > b && bill[t] > y { Some(Some(true)) }
+        else if now < a && now < b && bill[t] < y { Some(Some(false)) }
+        else { Some(None) }
     })
 }
 
@@ -1090,14 +1099,21 @@ mod tests {
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].exit_i), (1, -1.0, 4, 6));
     }
     #[test]
+    fn bond_weekday_is_not_the_corn_rule() {
+        let r = super::super::sctraub::tests::bars(3000);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kftsm5_bond_weekday", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(t.iter().all(|z| z.dir == -1.0));
+    }
+    #[test]
     fn kaufman5_first_four() {
         let mut r = super::super::sctraub::tests::bars(3000);
         for (i, b) in r.iter_mut().enumerate() { b.volume = Some(1000. + (i % 7) as f64 * 100.); }
         let x = Ctx::new(&r, &r, &[]);
         for id in REVIEWED.iter().filter(|id| !INTRA.contains(id) && !FUT.contains(id)) {
             let t = run(id, &x, 100, r.len() - 1, &Params::new()).unwrap();
-            // The smooth test bars give the last three no signal (wide range, inside days, gaps).
-            let quiet = ["kftsm5_stokes_rsi2d", "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall"];
+            // The smooth test bars give some cards no signal (squeeze, wide range, inside days, gaps).
+            let quiet = ["kftsm5_rattlesnake", "kftsm5_stokes_rsi2d", "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall"];
             assert!(!t.is_empty() || quiet.contains(id), "{id}");
             assert!(t.iter().all(|z| z.legs[0].i >= 100 && z.exit_i >= z.legs[0].i), "{id}");
             if *id == "kftsm5_stokes_rsi2d" { assert!(t.iter().all(|z| z.open || z.exit_i == z.legs[0].i + 1)); }

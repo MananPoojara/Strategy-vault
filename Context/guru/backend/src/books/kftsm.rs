@@ -462,7 +462,12 @@ fn vol_filtered(x: &Ctx, from: usize, to: usize, sig: &[i8], high: f64, low: f64
         if i < from || n < 20.0 { continue; }
         let too_high = high > 0.0 && v > mean + high * sd;
         if too_high { let px = x.c[i]; b.exit(i, px, "volatility above the high threshold"); continue; }
-        if (low > 0.0 && v < mean - low * sd) || sig[i] == 0 { continue; }
+        if sig[i] == 0 { continue; }
+        // the filter withholds the entry only; the trend's exit still happens (p.883)
+        if low > 0.0 && v < mean - low * sd {
+            if b.pos() != sig[i] { let px = x.c[i]; b.exit(i, px, "trendline turned"); }
+            continue;
+        }
         b.at_close(i, sig[i], "trendline turned");
     }
     b.done()
