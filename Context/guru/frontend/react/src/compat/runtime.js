@@ -1407,6 +1407,8 @@ const kpiTriplet = r => {
   const s = r.s;
   return `<div class="kpis"><div title="Net return with a fixed position size (closed-trade returns added, not compounded), same as Net Profit on the strategy page; B&amp;H = buy and hold of the same instrument and period"><span>Net Return</span><b class="${cls(s.net_profit)}">${pct(s.net_profit, 1, true)}</b><i>B&amp;H ${pct(s.bh_total, 1, true)}</i></div><div><span>Max DD</span><b class="neg">${pct(s.max_dd, 1)}</b><i>CAGR ${pct(s.cagr, 1, true)}</i></div><div><span>Win</span><b class="p">${pct(s.win_rate, 0)}</b><i>${fx(s.trades, 0)} trades</i></div></div>`;
 };
+// The words a long name carries after its short title, so two strategies with the same short title stay apart.
+const shortSteps = v => { const {steps} = titleParts(familyDisplayName(v)); return steps.length ? `<p class="st-what" title="${esc(steps.join('; '))}">${esc(steps.join('; '))}</p>` : ''; };
 const byline = v => `${esc(GURU[v.guru].name)} · ${esc(BOOK[v.book].title)} (${bookYear(BOOK[v.book])}) · ${srcOf(v)}`;
 
 // ---------------------------------------------------------------- MODES
@@ -1444,7 +1446,7 @@ function viewStrategies(rs, perVariant, missing = []) {
   let list = rs;
   if (!perVariant) { const seen = new Map(); for (const r of rs) { const k = r.v.family; if (!seen.has(k)) seen.set(k, { ...r, all: [] }); seen.get(k).all.push(r); } list = [...seen.values()]; }
   const nVar = r => r.all ? new Set(r.all.map(x => x.v.id)).size : 1, nIdx = r => r.all ? new Set(r.all.map(x => x.tk)).size : 1;
-  const title = r => esc(familyDisplayName(r.v)) + gateBadge(r.v);
+  const title = r => { const name = familyDisplayName(r.v); return `<span title="${esc(name)}">${esc(titleParts(name).title)}</span>` + gateBadge(r.v); };
   const sub = r => perVariant && r.v.variant ? `<b style="font-weight:600">${esc(r.v.variant)}</b> · ` : '';
   if (S.tab === 'awaiting') return S.book&&missing.length?`<div class="grid">${missing.map(unavailableBookCard).join('')}</div>`:awaiting(rs);
   const what = perVariant ? 'rule sets' : 'strategies', shown = listPage(list), first = shown.start;
@@ -1452,9 +1454,9 @@ function viewStrategies(rs, perVariant, missing = []) {
   const counted = listTotal(shown, what, missing.length ? ` · ${missing.length} unavailable listed ${shown.last ? 'below' : 'on the last page'}` : ''), pager = listPager(shown, what);
   if (S.view === 'list') {
     const M = TABS[S.tab].metric, ruleLine = v => { const e = (v.rules || []).find(x => x.startsWith('E|')), x = (v.rules || []).find(x => x.startsWith('X|')); return [e && 'Entry: ' + e.slice(2), x && 'Exit: ' + x.slice(2)].filter(Boolean).map(esc).join(' · '); };
-    return `${counted}<div class="list">${shown.rows.map((r, i) => { const vd = verdictOf(r.s); return `<div class="lr"><span class="ln">${first + i + 1}</span><div class="sp">${spark(r, 110, 40)}</div>
+    return `${counted}<div class="list"><div class="lr lr-head" aria-hidden="true"><span>#</span><span>Equity</span><span>Strategy</span><div class="lk"><span>${esc(M.label)}</span><span>CAGR</span><span>Max DD</span><span>Trades</span></div><span></span></div>${shown.rows.map((r, i) => { const vd = verdictOf(r.s); return `<div class="lr"><span class="ln">${first + i + 1}</span><div class="sp">${spark(r, 110, 40)}</div>
       <div class="lt"><b>${title(r)}</b><small>${sub(r)}${byline(r.v)}${S.tk === 'ALL' ? ' · ' + esc(LABEL[r.tk]) : ''}</small><span class="rl">${ruleLine(r.v)}</span>
-        <span class="ltags"><span class="tag">⏱ ${HOLD[holdOf(r.s)]}</span><span class="tag">${esc(r.v.style)}</span><span class="tag">${r.v.dir}</span>${!perVariant && nVar(r) > 1 ? `<span class="tag link" data-fam="${esc(r.v.family)}">${nVar(r)} variants</span>` : ''}</span></div>
+        <span class="ltags"><span class="tag">${HOLD[holdOf(r.s)]}</span><span class="tag">${esc(r.v.style)}</span><span class="tag">${r.v.dir}</span>${!perVariant && nVar(r) > 1 ? `<span class="tag link" data-fam="${esc(r.v.family)}">${nVar(r)} variants</span>` : ''}</span></div>
       <div class="lk"><span>${esc(M.label)}<b class="p">${M.fmt(M.get(r))}</b></span><span>CAGR<b class="${cls(r.s.cagr)}">${pct(r.s.cagr, 1, true)}</b></span><span>Max DD<b class="neg">${pct(r.s.max_dd, 1)}</b></span><span>Trades<b>${fx(r.s.trades, 0)}</b>${r.ruinDate ? `<i class="ruinmk" data-ruin-mark>stopped at account ruin on ${esc(r.ruinDate)}</i>` : ''}</span></div>
       <div class="la"><span class="stamp" style="color:${vd.c}">${vd.t}</span><a class="go" href="${appLink(r)}">Full backtest</a></div></div>`; }).join('')}</div>${pager}${missingGrid}`;
   }
@@ -1467,9 +1469,9 @@ function viewStrategies(rs, perVariant, missing = []) {
   }
   return `${counted}<div class="grid">${shown.rows.map((r, i) => { const vd = verdictOf(r.s); return `<article class="card">
       <div class="rank"><span>#${first + i + 1}${S.tk === 'ALL' ? ' · ' + esc(LABEL[r.tk]) : ''}</span><span class="stamp" style="color:${vd.c}">${vd.t}</span></div>
-      <h3>${title(r)}</h3><div class="by">${sub(r)}${byline(r.v)}</div>
-      ${spark(r)}${kpiTriplet(r)}${r.auto ? `<p class="rnote" data-auto-start>${esc(r.auto)}</p>` : ''}${r.autoEnd ? `<p class="rnote" data-auto-end>${esc(r.autoEnd)}</p>` : ''}${r.priceScale ? `<p class="rnote" data-price-scale>${esc(r.priceScale)}</p>` : ''}${r.leverage ? `<p class="rnote" data-leverage>${esc(r.leverage)}</p>` : ''}${r.ruin ? `<p class="rnote gate ruin" data-ruin><b>${esc(r.ruin)}</b></p>` : ''}
-      <div class="tags"><span class="tag">⏱ ${HOLD[holdOf(r.s)]}</span><span class="tag">${esc(r.v.style)}</span><span class="tag">${r.v.dir}</span>${!perVariant && nVar(r) > 1 ? `<span class="tag link" data-fam="${esc(r.v.family)}">${nVar(r)} variants</span>` : ''}${!perVariant && S.tk === 'ALL' && nIdx(r) > 1 ? `<span class="tag">best of ${nIdx(r)} indices</span>` : ''}</div>
+      <div class="card-top"><h3>${title(r)}</h3><div class="by">${sub(r)}${byline(r.v)}</div>${shortSteps(r.v)}</div>
+      ${spark(r)}${kpiTriplet(r)}<div class="card-notes">${r.auto ? `<p class="rnote" data-auto-start>${esc(r.auto)}</p>` : ''}${r.autoEnd ? `<p class="rnote" data-auto-end>${esc(r.autoEnd)}</p>` : ''}${r.priceScale ? `<p class="rnote" data-price-scale>${esc(r.priceScale)}</p>` : ''}${r.leverage ? `<p class="rnote" data-leverage>${esc(r.leverage)}</p>` : ''}${r.ruin ? `<p class="rnote gate ruin" data-ruin><b>${esc(r.ruin)}</b></p>` : ''}</div>
+      <div class="tags"><span class="tag">${HOLD[holdOf(r.s)]}</span><span class="tag">${esc(r.v.style)}</span><span class="tag">${r.v.dir}</span>${!perVariant && nVar(r) > 1 ? `<span class="tag link" data-fam="${esc(r.v.family)}">${nVar(r)} variants</span>` : ''}${!perVariant && S.tk === 'ALL' && nIdx(r) > 1 ? `<span class="tag">best of ${nIdx(r)} indices</span>` : ''}</div>
       ${rulesList(r.v)}
       <div class="btns"><a class="btn solid" href="${appLink(r)}">Full backtest</a><button class="btn" data-book="${r.v.book}">Book</button></div>
     </article>`; }).join('')}${shown.last ? missing.map(unavailableBookCard).join('') : ''}</div>${pager}`;
@@ -1810,7 +1812,7 @@ function pendingCards() {
   if (!list.length) return `<div class="empty" role="status"><b>Checking availability…</b>The reasons appear here once the engine has answered.</div>`;
   const what = S.mode === 'variants' ? 'rule sets' : 'strategies', shown = listPage(list);
   return `${listTotal(shown, `${what} listed`, ' · results loading')}<div class="grid">${shown.rows.map(r => `<article class="card" data-result-pending><div class="rank"><span>${esc(LABEL[r.tk] || r.tk)}</span><span class="stamp">CALCULATING</span></div>
-      <h3>${esc(familyDisplayName(r.v))}${gateBadge(r.v)}</h3><div class="by">${byline(r.v)}</div>${rulesList(r.v)}
+      <h3 title="${esc(familyDisplayName(r.v))}">${esc(titleParts(familyDisplayName(r.v)).title)}${gateBadge(r.v)}</h3><div class="by">${byline(r.v)}</div>${shortSteps(r.v)}${rulesList(r.v)}
       <div class="btns"><a class="btn solid" href="${stratLink(r.v.id, r.tk, r.region)}">Full backtest</a><button class="btn" data-book="${r.v.book}">Book</button></div></article>`).join('')}</div>${listPager(shown, what)}`;
 }
 const pendingNote = rs => PAINT.waiting() ? `<p class="rnote" role="status" data-results-pending>${rs.length ? 'More results are still calculating. This ranking can change until they arrive.' : 'Backtests are calculating. Each result fills in here when it arrives; filters on results apply then.'}</p>` : '';
@@ -1844,7 +1846,8 @@ async function viewList() {
   if(R.name==='guru'&&S.book&&!BOOK[S.book]?.live)return readingBookPage(GURU[R.id],BOOK[S.book]);
   if (R.name === 'guru' && !S.book) return `<div class="dz gpg">${head}${summaryNoticeHTML(listSummaryIssues())}${R.id==='ross'?rossResearchNotice():R.id==='chande'?experimentNotice({guru:'chande'},null):''}${await bookShelf(GURU[R.id])}</div>`; // design colours (user 16 Dec)
   const missing=await unavailableForSelectedBook();
-  return `${head}${await filterBar()}${summaryNoticeHTML(listSummaryIssues())}${resultsBar(rs)}${pendingNote(rs)}<div id="results">${resultsHtml(rs,missing)}</div>`;
+  const filters=await filterBar(),body=`${summaryNoticeHTML(listSummaryIssues())}${resultsBar(rs)}${pendingNote(rs)}<div id="results">${resultsHtml(rs,missing)}</div>`;
+  return R.name==='all'?`${head}<div class="st-body">${filters}<div class="st-main">${body}</div></div>`:`${head}${filters}${body}`;
 }
 // A guru's books as covers; opening one shows its strategies.
 function rossResearchNotice() {

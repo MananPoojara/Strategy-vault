@@ -1,0 +1,66 @@
+/* All strategies page (user, 28 Dec 2026): the backtest page's colours, dividers and type; no plum, no heavy frames.
+   PREVIEW: three arrangements, chosen by html[data-slook]; the two not picked go before release. */
+.st-what {margin:0;font-size:13px;line-height:1.45;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.lr.lr-head {display:none;}
+:root:root:root:root:root [data-react-page="strategies"] {
+  .ahero {padding:10px 0 0;} .ahero h1 {font-size:30px;font-weight:700;font-stretch:normal;letter-spacing:-.02em;line-height:1.15;margin:0 0 6px;}
+  .ahero .lede {font-size:14.5px;font-stretch:normal;line-height:1.5;max-width:none;}
+  .fbar {margin:18px 0 0;padding:10px 12px;border:0;border-radius:14px;background:var(--card);backdrop-filter:none;box-shadow:0 1px 2px rgb(30 27 36/.05),0 8px 24px -14px rgb(30 27 36/.18);}
+  .dd-btn {border-color:transparent;border-radius:8px;background:none;font-size:13.5px;} .dd-btn:hover, .dd[open] .dd-btn {border-color:transparent;background:var(--hover);}
+  .dd-btn .dd-l {color:var(--ink2);} .dd.set .dd-btn {border-color:transparent;background:var(--blue-soft);}
+  .menu {border-radius:12px;box-shadow:0 2px 6px rgb(30 27 36/.06),0 18px 44px -12px rgb(30 27 36/.28);} .menu a.active {background:var(--blue);} 
+  .dsearch input {border-color:transparent;border-radius:9px;background-color:var(--bg);font-size:14px;} .dsearch input:focus {border-color:var(--blue);background-color:var(--card);outline:0;}
+  .chip {border:0;background:var(--blue-soft);color:var(--blue);} .chip button {background:none;color:inherit;font-size:14px;}
+  .join, .dselect select {border-color:var(--steel);border-radius:9px;} .join-item {color:var(--ink2);border-color:var(--rule);} .join-item.active {color:#fff;}
+  .rbar {margin:16px 0 12px;}
+  .rnote {margin:0;padding:0;border:0;background:none;font-size:12.5px;line-height:1.5;} .rnote.gate.ruin {color:var(--red);}
+  [data-list-total] {margin:0 0 14px;font-size:14px;} [data-list-total] b {color:var(--ink);}
+  .ahero .lede, .by, .rnote, .lt .rl, .st-what {font-weight:400;} .card-top h3 {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;} .card-top .by {margin-top:4px;} .card-top .st-what {margin-top:6px;}
+  .tbl .nm b {color:var(--ink);} .tbl td:nth-child(4) {white-space:nowrap;}
+  .stamp {border:0;padding:0;font:600 12px var(--font);letter-spacing:0;text-transform:lowercase;} .stamp::first-letter {text-transform:uppercase;} .rank .stamp {display:inline-block;}
+  .tag {border:0;padding:3px 9px;border-radius:7px;background:var(--bg);color:var(--ink2);font-size:12px;} .tag.link {background:var(--blue-soft);color:var(--blue);font-weight:600;}
+  .kpis span, .lk span {font:400 13px var(--font);text-transform:none;letter-spacing:0;color:var(--ink2);} .kpis b.p, .lk b.p {color:var(--ink);} .kpis b {font-size:19px;} .kpis b.p {font-size:19px;} .kpis i {font-size:12px;color:var(--ink3);}
+  .btn {border-radius:9px;} .btn.solid {background:var(--blue-soft);border-color:transparent;color:var(--blue);} .btn.solid:hover {background:var(--blue);color:#fff;filter:none;} .btn:not(.solid) {flex:0 1 auto;padding-inline:18px;border-color:var(--steel);color:var(--ink2);} .btn:not(.solid):hover {border-color:var(--blue);color:var(--blue);background:none;}
+  .rules summary {font-size:13px;color:var(--ink2);}
+  /* cards: white sheet, one shadow, no frame and no lift; two-line titles keep the charts of a row level */
+  .grid {gap:18px;}
+  .card {gap:12px;padding:20px 22px;border:0;border-radius:16px;box-shadow:0 1px 2px rgb(30 27 36/.05),0 8px 24px -14px rgb(30 27 36/.18);transition:box-shadow .15s;} .card:hover {transform:none;box-shadow:0 1px 2px rgb(30 27 36/.06),0 14px 30px -14px rgb(30 27 36/.3);}
+  .card h3 {font-size:17px;line-height:1.3;} .card .by {font-size:12.5px;line-height:1.45;}
+  .kpis {padding-top:12px;}
+  /* table: the Signals page text style */
+  .tblwrap {border-radius:16px;background:var(--card);box-shadow:0 1px 2px rgb(30 27 36/.05),0 8px 24px -14px rgb(30 27 36/.18);} .tbl {border:0;}
+  .tbl th {padding:13px 12px;font:700 13px var(--font);letter-spacing:0;text-transform:none;color:var(--ink2);background:none;} .tbl th.on {color:var(--blue);}
+  .tbl td {padding:11px 12px;font-size:14px;font-weight:400;} .tbl td.n {font:500 14.5px var(--font);} .tbl td.p {color:var(--ink);font-weight:700;} .tbl .nm b {font-size:14.5px;}
+  .tbl .go, .la .go {border:0;padding:6px 12px;border-radius:8px;background:var(--blue-soft);color:var(--blue);} .tbl .go:hover, .la .go:hover {background:var(--blue);color:#fff;filter:none;}
+  .list {border:0;border-radius:16px;box-shadow:0 1px 2px rgb(30 27 36/.05),0 8px 24px -14px rgb(30 27 36/.18);}
+  .lt b {font-size:15.5px;} .lt .rl {color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+}
+/* Cards of one row share their lines, so charts, figures and buttons sit level whatever the text length. */
+@media (min-width:761px) {
+  [data-react-page="strategies"] .grid > .card:has(> .card-top) {
+    display:grid;grid-row:span 8;grid-template-rows:subgrid;row-gap:0;align-items:start;
+    > .rank {grid-row:1;margin-bottom:8px;} > .card-top {grid-row:2;} > .strip {grid-row:3;margin-top:14px;} > .kpis {grid-row:4;margin-top:12px;}
+    > .tags {grid-row:5;margin-top:14px;} > .rules {grid-row:6;margin-top:12px;} > .card-notes {grid-row:7;margin-top:10px;} > .btns {grid-row:8;margin-top:14px;align-self:end;}
+  }
+}
+@media (min-width:1101px) {:root:root:root:root:root [data-react-page="strategies"] [data-list-total] {margin:-40px 0 24px;max-width:46%;}}
+/* B. Rows: one strategy per line under one header, dividers only. */
+@media (min-width:1101px) {
+  :root[data-slook="b"]:root:root:root:root:root [data-react-page="strategies"] {
+    .lr {grid-template-columns:26px 150px minmax(0,1fr) 400px 124px;gap:22px;padding:18px 24px;} .lr .sp {width:150px;}
+    .lr.lr-head {display:grid;padding-block:12px;border-bottom:1px solid var(--steel);font:700 13px var(--font);color:var(--ink2);} .lr.lr-head:hover {background:none;}
+    .lr-head .lk span {font-weight:700;} .lk {gap:14px;} .lk span, .lk b {text-align:right;} .lk b {font-size:16px;font-weight:600;}
+    .lr:not(.lr-head) .lk span {font-size:0;} .lr:not(.lr-head) .lk .ruinmk {font-size:11px;white-space:normal;}
+  }
+}
+/* C. Filters on the left, two wide cards per row on the right. */
+@media (min-width:1101px) {
+  :root[data-slook="c"]:root:root:root:root:root [data-react-page="strategies"] {
+    .st-body {display:grid;grid-template-columns:248px minmax(0,1fr);gap:26px;align-items:start;margin-top:18px;} .st-main {min-width:0;} .rbar {margin-top:0;}
+    .fbar {margin:0;padding:12px;top:calc(var(--hdr-h,58px) + 12px);} .fbar-in {flex-direction:column;align-items:stretch;gap:2px;} .dsearch {order:-1;flex:none;margin:0 0 8px;}
+    .dd-btn {display:flex;padding:9px 10px;} .dd-btn b {margin-left:auto;max-width:130px;overflow:hidden;text-overflow:ellipsis;} .dd-btn .chev {flex:none;} .dd-btn:not(:has(b)) .chev {margin-left:auto;}
+    .dd:nth-child(3) {padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--rule);}
+    .menu {min-width:100%;} .chips {padding:10px 4px 2px;border-top:1px solid var(--rule);margin:8px 0 0;}
+    .grid {grid-template-columns:repeat(2,minmax(0,1fr));} .card .strip text {font-size:9px;}
+  }
+}

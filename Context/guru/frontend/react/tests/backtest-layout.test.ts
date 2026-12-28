@@ -59,6 +59,7 @@ it("our notes leave the rules; book words, page quotes and the only exit line st
 });
 it("a long name becomes a short title and steps; a short name or an open bracket stays", () => {
   expect(titleParts("6.2 Multi-time option selling: sell the call and put nearest Rs 40 at 9:16 and 10:16; stop 100% of premium; out 3:15 pm")).toEqual({title: "6.2 Multi-time option selling", steps: ["Sell the call and put nearest Rs 40 at 9:16 and 10:16", "Stop 100% of premium", "Out 3:15 pm"]});
+  expect(titleParts("6.11 The 3:00 PM NIFTY strategy: at 3 pm sell the ATM call / put; 9% stop; out 3:29 pm")).toEqual({title: "6.11 The 3:00 PM NIFTY strategy", steps: ["At 3 pm sell the ATM call / put", "9% stop", "Out 3:29 pm"]});
   expect(titleParts("Gold: LRS divergence (DXY)")).toEqual({title: "Gold: LRS divergence (DXY)", steps: []});
   expect(titleParts("Monday reversal (long: buy the open; short: sell the open) on the index, all years").steps).toEqual([]);
 });
