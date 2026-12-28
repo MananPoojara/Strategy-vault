@@ -563,10 +563,10 @@ const R1038: &[Card] = &[
         "Each month's first published figure, from the session after its release date (the hour of publication is not held), against the 12-month average in the same release.",
         &["E|long while M2 is above its 12-month moving average (PDF p.194)", "X|out when it is below"]),
     ("kdta_bank_loans", "Bank loan growth: below 5.5% a year in, above 13% out", "Long", KDTA_LOANS, "Ch 10 · Flow of funds",
-        "Loans and leases in bank credit, first published figure against the year-earlier figure of the same release, from the session after the release date (hour not held). Between the two levels the state is held.",
+        "Loans and leases in bank credit, first published figure against the year-earlier figure of the same release, from the session after the release date (hour not held; releases before the first bar were all usable by then and only set the starting state). Between the two levels the state is held.",
         &["E|long when loans grow 5.5% a year or less (PDF p.195)", "X|out when they grow more than 13%"]),
     ("kdta_misery", "American Misery Index: buy a 0.3 point fall, sell a 3.2 point rise", "Long", KDTA_MISERY, "Ch 10 · Flow of funds",
-        "[2 unstated] the fall is measured from the highest reading since the sale, the rise from the lowest since the purchase; the interest rate is the 3-month bill. Read once a month from released figures, each from the session after its release date (hour not held).",
+        "[2 unstated] the fall is measured from the highest reading since the sale, the rise from the lowest since the purchase; the interest rate is the 3-month bill. Read once a month from released figures, each from the session after its release date (hour not held; releases before the first bar were all usable by then and only set the starting state).",
         &["F|index = inflation + unemployment + interest rate (PDF p.196)", "E|buy when the index falls 0.3 points", "X|sell when it rises 3.2 points"]),
     ("kdta_zweig_fed", "Zweig Fed indicator on the federal funds target: +2 buy, -3 sell", "Long", KDTA_TARGET, "Ch 10 · Flow of funds",
         "Federal funds target from September 1982 (not announced before 1994). Unlike mzwws_fed_indicator, which uses the discount rate and reserve requirements.",
@@ -718,6 +718,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
     let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], "kdta_pcr_ratio" => &["CBOE_EQ_PCR"], "kdta_cot_bond" => KDTA_COT, "kdta_m2" => KDTA_M2, "kdta_bank_loans" => KDTA_LOANS, "kdta_misery" => KDTA_MISERY, "kdta_zweig_fed" => KDTA_TARGET, "kdta_dow_theory" => KDTA_DOW, "kdta_kaeppel" => KDTA_PCVXO, "kdta_three_steps" => KDTA_DISC, _ => NYSE_AD };
     let (past, mut v) = super::history(x, series)?;
     // R4 #1155 (4): the hour of publication is not held, so these three read a release from the next session on
+    // history rows need no shift: each is a release dated before the first bar, so it is usable by that bar, and history only sets the standing state (never enters)
     if matches!(id, "kdta_m2" | "kdta_bank_loans" | "kdta_misery") {
         for (c, name) in v.iter_mut().zip(series) {
             if let Some(m) = super::full_series(name) { c[past..].copy_from_slice(&crate::release::column_after(x.r.iter().map(|r| r.date.as_str()), m)); }
