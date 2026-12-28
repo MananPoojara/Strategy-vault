@@ -171,7 +171,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Trading Manual ch.30: \"any time interval\"; daily index/ETF/stock runs are a declared application. Cash-index exposure is hypothetical. [Unstated choices, honest count 4 (R4 #1101)] (1) the trend test; (2) the share taken; (3) natural resistance = the latest swing high; (4) how the stop is tightened at a band."),
         def!("jr_rhythm_std_l", "Rhythm trading · Long", "Electronic Trading TNT IV · ch.13 Rhythm Trading", "Long", MANUAL,
             &["F|In sideways prices, start from a 1-2-3 low of 5-10 bars from point 1 to point 3 (Trading Manual ch.13 pp.105-106)",
-              "F|Count the same number of bars again, then take the next low before a bar with a higher low and a higher high; the bars from point 1 to that low are the rhythm cycle (p.106-107)",
+              "F|Count the same number of bars again, then, from the first bar after that count, take the next low before a bar with a higher low and a higher high; the bars from point 1 to that low are the rhythm cycle (p.106-107). The printed \"16 beat\" counts both end bars, so the low is 15 steps after point 1",
               "E|\"Buy a breakout of the high of the bar that falls on the next expected rhythm cycle low\"; one bar early or late is allowed (p.107): a buy stop one tick above the high of the bar before, during the three bars that follow those",
               "F|[Declared] sideways = the 20-bar average moved no more than p.flat_sd (1) standard deviations over 20 bars",
               "F|[Declared] the first such 1-2-3 starts the rhythm; a window with no fill, or a trending average, loses it",
@@ -825,6 +825,17 @@ fn bb123(x: &Ctx, from: usize, to: usize, d: f64, avg_break: bool, trend_bars: u
     out
 }
 
+/// The rhythm cycle low as known at bar k (p.106-107): count as many bars again from point 3, then, from the first bar after
+/// that count and after its top, the next low before a bar with a higher low and a higher high.
+fn cycle_low(h: &[f64], l: &[f64], one: usize, three: usize, k: usize) -> Option<usize> {
+    let end = three + (three - one + 1); // last bar of the second count
+    if k <= end { return None; }
+    let top = (three + 1..=end).fold(three + 1, |b, i| if h[i] > h[b] { i } else { b });
+    let from = end.max(top) + 1;
+    let i = (from..k).find(|&i| h[i + 1] > h[i] && l[i + 1] > l[i])?;
+    Some((from..=i).fold(from, |b, j| if l[j] < l[b] { j } else { b }))
+}
+
 /// Rhythm trading (Trading Manual ch.13 pp.105-109): the order working during each bar. Price-only, independent of trades.
 fn rhythm_levels(x: &Ctx, to: usize, flat_sd: f64, tick: &dyn Fn(usize) -> f64) -> Vec<f64> {
     let (o, h, l) = (&x.o, &x.h, &x.l);
@@ -851,17 +862,11 @@ fn rhythm_levels(x: &Ctx, to: usize, flat_sd: f64, tick: &dyn Fn(usize) -> f64) 
             }
         }
         if let Some((one, three)) = start {
-            // the next low after the top of the second count, before a bar with a higher low and a higher high
-            let end = three + (three - one + 1);
             if l[k] <= l[one] {
                 start = None;
-            } else if k >= end {
-                let top = (three + 1..=end).fold(three + 1, |b, i| if h[i] > h[b] { i } else { b });
-                if let Some(i) = (top + 1..k).find(|&i| h[i + 1] > h[i] && l[i + 1] > l[i]) {
-                    let low = (top + 1..=i).fold(top + 1, |b, j| if l[j] < l[b] { j } else { b });
-                    if sideways(k) { beat = Some((low, low - one)); }
-                    start = None;
-                }
+            } else if let Some(low) = cycle_low(h, l, one, three, k) {
+                if sideways(k) { beat = Some((low, low - one)); }
+                start = None;
             }
         }
         if start.is_none() && beat.is_none() {
@@ -1235,6 +1240,18 @@ mod tests {
         let last = t.last().unwrap();
         assert_eq!((last.legs[0].i, last.exit_i, last.dir, last.reason.as_str()), (13, 13, 1.0, "stop (both sides traded on the entry bar)"));
     }
+    #[test]
+    fn rhythm_cycle_low_matches_the_printed_example_and_ignores_a_dip_in_the_second_count() {
+        // p.106-107: point 1 at bar 1, point 3 at bar 7, counted on to bar 14, low at 16, confirmed by bar 17
+        let (mut h, mut l) = (vec![20.0; 18], vec![15.0; 18]);
+        h[9] = 25.0; // top of the second count
+        (h[11], l[11]) = (19.0, 11.0); // a dip inside the second count, turned up by bar 12
+        (h[15], l[15], h[16], l[16]) = (19.0, 13.0, 18.0, 12.0);
+        (h[17], l[17]) = (21.0, 14.0);
+        assert_eq!(cycle_low(&h, &l, 1, 7, 17), None); // not confirmed before bar 17 has closed
+        assert_eq!(cycle_low(&h, &l, 1, 7, 18), Some(16)); // 16 - 1 = 15 steps
+    }
+
     #[test]
     fn gimmee_buys_the_reversal_at_the_lower_band_and_exits_at_the_average() {
         // flat market swinging 99/101, then a dip through the lower band that closes up
