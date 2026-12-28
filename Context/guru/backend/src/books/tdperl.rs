@@ -12,7 +12,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "tdperl";
 /// Admitted ids (authors/perl/admission/SOURCE-CONTRACT.md).
 pub const REVIEWED: &[&str] = &["tdperl_seq13_long", "tdperl_seq13_short", "tdperl_agg13_long", "tdperl_agg13_short", "tdperl_9139_long", "tdperl_9139_short",
-    "tdperl_combo1_long", "tdperl_combo1_short", "tdperl_combo2_long", "tdperl_combo2_short", // R4 #1136
+    "tdperl_combo1_long", "tdperl_combo1_short", "tdperl_combo2_long", "tdperl_combo2_short", "tdperl_dwave", // R4 #1136
     "tdperl_tdline_long", "tdperl_clop_long", "tdperl_clop_short" /* intraday wave 2b: daily bars decide every trade */,
     /* lanes R2B/R2E (13 Nov 2026, R4 #297, #309 (3)): Perl's TD Setup trade; rule 3 read as within 0.5 x ATR(10) of TDST, open-through target first (2 labelled readings) */
     "tdperl_setup_long", "tdperl_setup_short"];
@@ -149,6 +149,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|p.38: open and close inside the previous bar's open-close range; close below the prior close. Sell at the close.",
             "X|Exit at the next close (forecast test)."],
           "Forecast test."),
+        d("tdperl_dwave", "TD D-Wave: buy or sell the break of wave 1 or wave 3 at its 1.618 target", "Ch 3 · TD D-Wave", "Long/Short", Live,
+          &["F|Up wave 1: \"a twenty-one–bar–low close\", then \"a thirteen-bar–high close\"; wave 2 an 8-bar-low close, wave 3 a 21-bar-high close, wave 4 a 13-bar-low close, wave 5 a 34-bar-high close, then A (13-bar low), B (8-bar high), C (21-bar low); a down sequence is the mirror (p.107-110).",
+            "E|A close beyond the wave 1 extreme close while wave 2 or 3 is running, or beyond the wave 3 extreme close in wave 5 (p.119-121); filled at the next open.",
+            "X|Target 1.618 x wave 1 from the wave origin, or 1.618 x wave 3 from the wave 2 close (p.111-116); stop at the wave 2 or wave 4 close. Both on the close, filled at the next open."],
+          "[2 counted choices] (1) fills at the next open (the signal is known only at the close); (2) the stop is the wave 2 (for a wave 1 break) or wave 4 (for a wave 3 break) extreme close. The count is made bar by bar with what is known then; the book's labels can move later (p.83). Long and short, one position at a time; a signal the open has already passed (beyond target or stop) is not taken. No costs."),
         // ---- seen, not testable
         d("tdperl_tdma1", "TD Moving Average I", "Ch 8 · TD Moving Averages", "Long/Short", NotTestable("entry is \"following dips to the moving average of the lows\" (p.149) with no trigger price or bar; only the exit (close below the 5-bar MA of lows, next open below it, p.146) is exact"),
           &["F|5-bar MA of lows plotted for 4 bars after a low above all twelve prior lows (p.146).", "E|\"initiate either long positions, following dips to the moving average of the lows\" (p.149) [no exact trigger]", "X|\"remain [long] unless the market closes beneath the five-bar moving average of the lows and then the next bar opens below it\" (p.146)"], opt_note),
@@ -159,7 +164,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("tdperl_demarker2", "TD DeMarker II", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("formula only, no signal or exit rule (p.136-137)"), &["F|8-bar buying vs selling pressure ratio (p.136-137)."], opt_note),
         d("tdperl_pressure", "TD Pressure", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("volume oscillator with arrows but no trade rule (p.137-139); index volume is also missing for most NSE indices"), &["F|(close-open)/range x volume, 5-bar ratio (p.139)."], opt_note),
         d("tdperl_roc", "TD ROC / TD Alignment", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("overbought/oversold readings (97.5/102.5) and a composite score with no trade rule (p.140-142)"), &["F|close / close 12 bars earlier; Alignment = +1/-1 votes of five oscillators (p.140-142)."], opt_note),
-        d("tdperl_dwave", "TD D-Wave", "Ch 3 · TD D-Wave", "Long/Short", NotTestable("wave labels shift retroactively and \"two alternate TD D-Wave counts are evident\" (p.83), resolved with RSI judgement; trading advice has no exact trigger/exit (p.86-87)"), &["F|21-bar low close starts wave 1, 13-bar high close confirms, 8-bar low close starts wave 2, ... (p.74-76)."], opt_note),
         d("tdperl_retrace", "TD Relative / Absolute Retracement and Arc", "Ch 5 · TD Retracements", "Long/Short", NotTestable("the reference high/low is chosen by the trader (\"your chosen reference low\", \"if you believe the market is basing\", p.103, 111)"), &["F|0.382/0.618/Magnet levels from a reference high/low; qualified breaks use the TD Line qualifiers (p.103-108)."], opt_note),
         d("tdperl_trendfactor", "TD Trend Factor / TD Propulsion", "Ch 6", "Long/Short", NotTestable("projection levels without trade rules; the Propulsion points X, Y, Z are not defined exactly (p.115-123)"), &["F|5.556% steps from a qualified high/low (p.116-118)."], opt_note),
         d("tdperl_rangeproj", "TD Range Projection / TD Channels", "Ch 9", "Long/Short", NotTestable("forecast levels and 'often' observations without entry/exit rules (p.153-163)"), &["F|Projected high/low from O/H/L/C; Channel I 3-bar MA of lows x 1.03 / highs x 0.97; Channel II highs x 0.995 (p.154-162)."], opt_note),
@@ -180,6 +184,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "tdperl_diff" => ("tdperl_short_term", "TD short-term patterns", if side == "Buy" { "Differential up" } else { "Differential down" }),
         "tdperl_clop" => ("tdperl_short_term", "TD short-term patterns", if side == "Buy" { "Clop buy" } else { "Clop sell" }),
         "tdperl_clopwin" => ("tdperl_short_term", "TD short-term patterns", if side == "Buy" { "Clopwin buy" } else { "Clopwin sell" }),
+        _ if id == "tdperl_dwave" => ("tdperl_dwave", "TD D-Wave (Perl)", "Wave breaks"),
         _ if id == "tdperl_rebo" => ("tdperl_rebo", "TD REBO", "Daily, open base"),
         _ if id.starts_with("tdperl_") => ("tdperl_other", "DeMark indicators (not testable)", "Seen"),
         _ => return None,
@@ -187,6 +192,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "tdperl_dwave" { return Some(vec![]); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let setup = || vec![p("setup_n", "TD Setup bars", 9., 7., 11., 1.), p("look", "Setup: close vs close N bars earlier", 4., 3., 5., 1.)];
     let cd = |entry: bool| {
@@ -709,6 +715,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if from > to || to >= x.c.len() || !catalogue().iter().any(|d| d.id == id && d.status == Status::Live) { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
     let u = |k: &str| g(k).round().max(0.) as usize;
+    if id == "tdperl_dwave" { return Some(run_dwave(x, from, to)); }
     let short = id.ends_with("_short") || id.ends_with("_down");
     let b = Bars::new(x, to, short);
     let m = Bars::new(x, to, !short);
@@ -753,12 +760,125 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     })
 }
 
+// ---------------------------------------------------------------- D-Wave (p.107-121)
+
+/// Per bar, the (target, stop) of a wave break on closes `c` (negated closes give the down sequence).
+fn dwave(c: &[f64]) -> Vec<Option<(f64, f64)>> {
+    let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, a.abs().max(b.abs()));
+    let hi = |i: usize, n: usize| i + 1 >= n && c[i + 1 - n..i].iter().all(|&v| gt(c[i], v));
+    let lo = |i: usize, n: usize| i + 1 >= n && c[i + 1 - n..i].iter().all(|&v| gt(v, c[i]));
+    // waves: 0 = origin found, 1..5, then A, B, C
+    const A: u8 = 6;
+    const B: u8 = 7;
+    const C: u8 = 8;
+    let mut out = vec![None; c.len()];
+    let mut w: Option<u8> = None;
+    let (mut o, mut oi) = (0.0, 0);
+    let (mut p1, mut l2, mut p3, mut l4, mut p5, mut la) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let (mut done1, mut done3) = (false, false);
+    for i in 0..c.len() {
+        let v = c[i];
+        if w.is_some_and(|w| w != 0) && gt(o, v) { w = None; } // below the origin: start again
+        // the wave 1 break, shared by waves 2 and 3
+        if matches!(w, Some(2) | Some(3)) {
+            if w == Some(2) { l2 = f64::min(l2, v); } else { p3 = f64::max(p3, v); }
+            if gt(v, p1) && !done1 { out[i] = Some((o + 1.618 * (p1 - o), l2)); done1 = true; }
+        }
+        match w {
+            None => {}
+            Some(0) => {
+                if !gt(v, o) { o = v; oi = i; }
+                else if hi(i, 13) { w = Some(1); p1 = c[oi..=i].iter().copied().fold(f64::MIN, f64::max); }
+            }
+            Some(1) => {
+                p1 = f64::max(p1, v);
+                if lo(i, 8) { w = Some(2); l2 = v; done1 = false; }
+            }
+            Some(2) => { if hi(i, 21) { w = Some(3); p3 = v; done3 = false; } }
+            Some(3) => { if lo(i, 13) && gt(p3, p1) { w = Some(4); l4 = v; } }
+            Some(4) => {
+                if gt(l2, v) { w = Some(2); l2 = v; } // rule 6: wave 2 moves here
+                else {
+                    l4 = f64::min(l4, v);
+                    if hi(i, 34) {
+                        w = Some(5); p5 = v;
+                        if gt(v, p3) && !done3 { out[i] = Some((l2 + 1.618 * (p3 - l2), l4)); done3 = true; }
+                    }
+                }
+            }
+            Some(5) => {
+                p5 = f64::max(p5, v);
+                if gt(v, p3) && !done3 { out[i] = Some((l2 + 1.618 * (p3 - l2), l4)); done3 = true; }
+                if lo(i, 13) && gt(p5, p3) { w = Some(A); la = v; }
+            }
+            Some(A) => {
+                if gt(v, p5) { w = Some(5); p5 = v; }
+                else { la = f64::min(la, v); if hi(i, 8) { w = Some(B); } }
+            }
+            Some(B) => {
+                if gt(v, p5) { w = Some(5); p5 = v; }
+                else if lo(i, 21) { w = if gt(la, v) { None } else { Some(C) }; }
+            }
+            _ => {
+                if gt(la, v) { w = None; }
+                else if gt(v, p5) { w = Some(5); p5 = v; }
+            }
+        }
+        if w.is_none() && lo(i, 21) { w = Some(0); o = v; oi = i; }
+    }
+    out
+}
+
+/// One position, long or short; signals, targets and stops are read on the close and filled at the next open.
+fn run_dwave(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let c: Vec<f64> = x.c[..=to].to_vec();
+    let up = dwave(&c);
+    let down = dwave(&c.iter().map(|v| -v).collect::<Vec<_>>());
+    let mut out = vec![];
+    let mut pos: Option<(Trade, f64, f64)> = None; // trade, target and stop in its own direction's sign
+    let mut pend: Option<(f64, f64, f64)> = None;
+    let mut leave = false;
+    for i in from..=to {
+        let o = x.o[i];
+        if leave { if let Some((mut t, _, _)) = pos.take() { t.exit_i = i; t.exit_px = o; t.signal_i = i - 1; t.reason = "target or stop on the close".into(); out.push(t); } }
+        leave = false;
+        if let Some((d, target, stop)) = pend.take() {
+            if pos.is_none() && d * o > stop && d * o < target {
+                pos = Some((Trade { dir: d, legs: vec![Leg { i, px: o, w: 1. }], exit_i: i, exit_px: o, reason: String::new(),
+                    entry_kind: "open", signal_i: i, open: false, exits: vec![] }, target, stop));
+            }
+        }
+        if let Some((t, target, stop)) = &pos { leave = t.dir * x.c[i] >= *target || t.dir * x.c[i] < *stop; }
+        if pos.is_none() || leave {
+            for (d, sig) in [(1., up[i]), (-1., down[i])] {
+                if let Some((target, stop)) = sig {
+                    if pos.as_ref().is_some_and(|p| p.0.dir == d) { continue; }
+                    pend = Some((d, target, stop)); break;
+                }
+            }
+        }
+    }
+    finish(pos.map(|p| p.0), x, to, &mut out);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Row;
     fn rows(c: &[f64]) -> Vec<Row> {
         c.iter().enumerate().map(|(i, &v)| Row { ticker: "T".into(), date: format!("{:04}-01-01", 1900 + i), open: v, high: v + 1., low: v - 1., close: v, volume: None }).collect()
+    }
+    #[test]
+    fn dwave_break_of_wave_one() {
+        // low, rally (wave 1), pullback (wave 2), breakout: one signal, stop at the wave 2 close 89
+        let mut c: Vec<f64> = (0..30).map(|i| 100. - i as f64).collect();
+        c.extend((1..16).map(|i| 71. + 2. * i as f64));
+        c.extend((1..7).map(|i| 101. - 2. * i as f64));
+        c.extend((1..12).map(|i| 89. + 3. * i as f64));
+        let s: Vec<_> = dwave(&c).into_iter().flatten().collect();
+        assert_eq!(s.len(), 1);
+        assert!((s[0].0 - (71. + 1.618 * 30.)).abs() < 1e-9 && s[0].1 == 89.);
     }
     #[test]
     fn setup_needs_a_price_flip_and_counts_nine() {
