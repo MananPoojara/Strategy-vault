@@ -34,7 +34,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("brooks_breakout_mode", "Brooks breakout mode: ii / ioi stop entry, reverse at double size", &[
             "E|after ii or ioi, stops one cent beyond the last bar, good for the next bar (PDF p.379 breakout mode on opening-range spikes; D033596 p.15 ii as a breakout mode setup)",
             "X|the other side is the stop; stopped once, reverse with double size; out at the close",
-            "F|[Choice] applying the p.379 stops and reversal to ii / ioi is our combination"]),
+            "F|[Choice] applying the p.379 stops and reversal to ii / ioi is our combination",
+            "F|[Choice] a minute bar that spans both levels is read stop first, which also stops the double-size reversal inside that minute; minute data cannot order the two"]),
         d("brooks_small_pullback", "Brooks small-pullback trend day: limit buy about one pullback below the high", &[
             "E|limit below the trend high by about the day's pullback size; mirror short; once a day per side (PDF pp.322, 416-420)",
             "X|stop one pullback below the fill, else the close",
@@ -74,6 +75,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 /// One session: the minutes of 09:30-15:59 and the 5-minute bars as (open, high, low, close, first minute index, one past last).
 struct Day { m: Vec<Bar1>, b: Vec<(f64, f64, f64, f64, usize, usize)>, ema: Vec<f64> }
 
+/// Levels are built as price +/- cents: an exact touch must not fail on float rounding.
+const EPS: f64 = 1e-9;
+/// Price `p` reached `level` coming from below (s > 0) or from above.
+fn touch(s: f64, p: f64, level: f64) -> bool { (p - level) * s >= -EPS }
+
 impl Day {
     fn new(mut m: Vec<Bar1>) -> Option<Day> {
         m.retain(|z| (570..960).contains(&z.m));
@@ -100,11 +106,11 @@ impl Day {
     fn exit(&self, n: usize, inside: bool, s: f64, stop: f64, tgt: Option<f64>) -> (f64, usize, &'static str) {
         for (j, z) in self.m.iter().enumerate().skip(n) {
             let first = inside && j == n;
-            if if s > 0.0 { z.l <= stop } else { z.h >= stop } {
+            if touch(-s, if s > 0.0 { z.l } else { z.h }, stop) {
                 return (if first { stop } else if s > 0.0 { z.o.min(stop) } else { z.o.max(stop) }, j, "stop");
             }
             if let Some(t) = tgt.filter(|_| !first) {
-                if if s > 0.0 { z.h >= t } else { z.l <= t } { return (if s > 0.0 { z.o.max(t) } else { z.o.min(t) }, j, "target"); }
+                if touch(s, if s > 0.0 { z.h } else { z.l }, t) { return (if s > 0.0 { z.o.max(t) } else { z.o.min(t) }, j, "target"); }
             }
         }
         (self.m[self.m.len() - 1].c, self.m.len() - 1, "square-off")
@@ -113,7 +119,7 @@ impl Day {
     fn hit(&self, a: usize, b: usize, s: f64, px: f64) -> Option<(usize, f64)> {
         (a..b.min(self.m.len())).find_map(|n| {
             let z = self.m[n];
-            (if s > 0.0 { z.h >= px } else { z.l <= px }).then(|| (n, if s > 0.0 { z.o.max(px) } else { z.o.min(px) }))
+            touch(s, if s > 0.0 { z.h } else { z.l }, px).then(|| (n, if s > 0.0 { z.o.max(px) } else { z.o.min(px) }))
         })
     }
     fn trend(&self, i: usize, s: f64) -> bool {
@@ -178,14 +184,14 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
                 if !ii || k < free { continue; }
                 let (up, dn) = (c.1 + 0.01, c.2 - 0.01);
                 let next = d.b[k + 1];
-                let Some(n) = (c.5..d.m.len()).find(|&n| d.m[n].h >= up || d.m[n].l <= dn) else { continue };
+                let Some(n) = (c.5..d.m.len()).find(|&n| touch(1.0, d.m[n].h, up) || touch(-1.0, d.m[n].l, dn)) else { continue };
                 if n >= next.5 { continue; }
                 let z = d.m[n];
-                let mut s: f64 = if z.l <= dn { -1.0 } else { 1.0 };
-                if z.h >= up && z.l <= dn { s = if z.o >= up { 1.0 } else { -1.0 }; }
+                let mut s: f64 = if touch(-1.0, z.l, dn) { -1.0 } else { 1.0 };
+                if touch(1.0, z.h, up) && touch(-1.0, z.l, dn) { s = if touch(1.0, z.o, up) { 1.0 } else { -1.0 }; }
                 let mut fill = if s > 0.0 { z.o.max(up) } else { z.o.min(dn) };
                 let stop = if s > 0.0 { dn } else { up };
-                let stopped = (n..d.m.len()).find(|&j| if s > 0.0 { d.m[j].l <= stop } else { d.m[j].h >= stop });
+                let stopped = (n..d.m.len()).find(|&j| touch(-s, if s > 0.0 { d.m[j].l } else { d.m[j].h }, stop));
                 let mut last = d.m.len() - 1;
                 match stopped {
                     None => out.push(day_trade(s, i, fill, i, d.m[last].c, "square-off", "stop", false)),
@@ -194,7 +200,7 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
                         out.push(day_trade(s, i, fill, i, px, "stop", "stop", false));
                         (s, fill) = (-s, px);
                         let back = if s > 0.0 { dn } else { up };
-                        let (xp, why) = match (j..d.m.len()).find(|&q| if s > 0.0 { d.m[q].l <= back } else { d.m[q].h >= back }) {
+                        let (xp, why) = match (j..d.m.len()).find(|&q| touch(-s, if s > 0.0 { d.m[q].l } else { d.m[q].h }, back)) {
                             Some(q) => { last = q; (if q == j { back } else if s > 0.0 { d.m[q].o.min(back) } else { d.m[q].o.max(back) }, "stop") }
                             None => (d.m[last].c, "square-off"),
                         };
@@ -217,9 +223,9 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
             if !(min * adr..=max * adr).contains(&(hi - lo)) { return; }
             for n in n0..d.m.len() {
                 let z = d.m[n];
-                let (up, dn) = (z.h >= hi + 0.01, z.l <= lo - 0.01);
+                let (up, dn) = (touch(1.0, z.h, hi + 0.01), touch(-1.0, z.l, lo - 0.01));
                 if !(up || dn) { continue; }
-                let s: f64 = if up && (!dn || z.o >= hi + 0.01) { 1.0 } else { -1.0 };
+                let s: f64 = if up && (!dn || touch(1.0, z.o, hi + 0.01)) { 1.0 } else { -1.0 };
                 let fill = if s > 0.0 { z.o.max(hi + 0.01) } else { z.o.min(lo - 0.01) };
                 take!(n, n, true, s, fill, if s > 0.0 { lo - 0.01 } else { hi + 0.01 }, first.then(|| fill + s * (hi - lo)), "stop");
                 break;
@@ -237,7 +243,7 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
                     let (hi, lo) = if s > 0.0 { (h, l) } else { (l, h) };
                     if id == "brooks_small_pullback" && k >= 12 && !done[side] && d.trend(k, s) && pull[side] > 0.0 && pull[side] <= 0.3 * adr {
                         let px = ext[side] - s * 0.75 * pull[side];
-                        if let Some(n) = (a..z).find(|&n| if s > 0.0 { d.m[n].l <= px } else { d.m[n].h >= px }) {
+                        if let Some(n) = (a..z).find(|&n| touch(-s, if s > 0.0 { d.m[n].l } else { d.m[n].h }, px)) {
                             let fill = if s > 0.0 { d.m[n].o.min(px) } else { d.m[n].o.max(px) };
                             done[side] = true;
                             take!(n, n, true, s, fill, fill - s * pull[side], None, "limit");
@@ -250,12 +256,12 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
                     if let (Some((e, at)), Some(end)) = (level[side], next_end) {
                         if k <= at { continue; }
                         let miss = (lo - e) * s;
-                        if (ext[side] - e) * s >= 0.15 * adr && (0.0..=0.05).contains(&miss) && (c - o) * s > 0.0 {
+                        if (ext[side] - e) * s >= 0.15 * adr && (-EPS..=0.05 + EPS).contains(&miss) && (c - o) * s > 0.0 {
                             if let Some((n, fill)) = d.hit(z, end, s, hi + s * 0.01) {
                                 take!(n, n, true, s, fill, lo - s * 0.01, None, "stop");
                                 level[side] = None;
                             }
-                        } else if miss < 0.0 {
+                        } else if miss < -EPS {
                             level[side] = None;
                         }
                     }
@@ -313,6 +319,13 @@ mod tests {
     use super::*;
 
     fn flat(n: usize, p: f64) -> Vec<Bar1> { (0..n).map(|k| Bar1 { m: 570 + k as u16, o: p, h: p, l: p, c: p }).collect() }
+
+    /// 100.29 - 0.01 is not exactly 100.28 in floating point: an exact touch still counts, a cent short does not.
+    #[test]
+    fn one_cent_levels_survive_float_rounding() {
+        assert!(touch(1.0, 100.28, 100.29 - 0.01) && touch(-1.0, 100.3, 100.29 + 0.01));
+        assert!(!touch(1.0, 100.27, 100.29 - 0.01));
+    }
 
     /// A $1 first hour against a $2.50 average day: the break of the range buys one cent above it and takes one range as profit.
     #[test]
