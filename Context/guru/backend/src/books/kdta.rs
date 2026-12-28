@@ -12,7 +12,7 @@ use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, 
 
 pub const BOOK: &str = "kdta";
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_ma10_20", "kdta_macd_above0", "kdta_roc14", "kdta_rsi_drop10", "kdta_force7", "kdta_mfi7", "kdta_rsi_swing", "kdta_popsteckle2" /* lane K2, review REV-1228-K1-k2kirkpatrick */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
+pub const REVIEWED: &[&str] = &["kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_macd_above0", "kdta_roc14", "kdta_rsi_drop10", "kdta_force7", "kdta_mfi7", "kdta_rsi_swing", "kdta_popsteckle2" /* lane K2, review REV-1228-K1-k2kirkpatrick */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -144,9 +144,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"His exit criterion was to close the position on the close of the day the trade was entered.\" (p.385)",
               "A|Declared readings (lane I2, Q386 re-open, R4 #339/#343/#348): the original hold said 'no exit is stated'; the exit is printed on p.385, after Figures 17.10-17.11. (1) an inside bar = a high below the previous bar's high and a low above the previous bar's low (strict); (2) an open equal to the inside bar's close takes no trade; (3) only the base test of Figure 17.10 is run: the 74% (higher inside close and higher open), 80% and 90% four-day variants add conditions the book describes only in prose and are not applied; (4) the book's market is S&P futures 1982-1986, run here on daily index bars as a declared adaptation (R4 #340). Entry at the open and exit at the close of the same day, no stop, so no same-bar order ambiguity (#240 n/a). UNVERIFIED."],
             "Crabel inside-bar open breakout, Kirkpatrick and Dahlquist ch.17 p.384-385; the book prints only the winning percentage (68%), no trade count."),
-        d("kdta_ma10_20", "Donchian 10-day / 20-day moving average crossover", "Ch 3 · History of technical analysis (PDF p.49)", "Long/Short", Live, false, &[],
-            &["E|The history chapter names Donchian's crossing of the 10-day and 20-day moving averages as buy and sell signals (PDF p.49)",
-              "A|[2 choices] simple averages (the type is not given); stop and reverse on each cross. Fill at the close of the signal day. Own card, not an option of sbma_x_10e20e: that one is exponential, long only, with its book's locked rules."], close_note!()),
         d("kdta_gold_djia", "Gold / DJIA ratio against its 48-month EMA", "Ch 21 · Selection of markets (p.526)", "Long", Live, false, &[],
             &["E|\"The broad signal as to when to switch from one asset class to another is given when the ratio crosses its 48-month EMA\" (p.526): hold gold above, stocks below",
               "A|Ratio of the unadjusted gold future (&GC) to the DJIA close at each month's last common day. Run it on gold (GLD or &GC) for the hard-asset side, on SPX/SPY/DJI for the stock side; other instruments give no trades. Signals start after 48 months (1982). Printed switch June 2002 comes out May 2002 here."], close_note!()),
@@ -162,11 +159,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kdta_rsi_drop10", "RSI falls 10 points from a peak above 70: buy stop above the day's high", "Ch 18 · Confirmation, RSI (p.440)", "Long", Live, false, &[],
             &["E|\"place a buy stop above the daily high when the RSI declines 10 points from a recent peak above 70. The buy stop can be adjusted each day until either it is triggered for a day or two trade or the RSI continues to decline\"",
               "A|[3 choices] uptrend = close above its 200-day average; out at the close one day after entry (hold); the order is cancelled when RSI drops below 50 (our reading of 'until ... the RSI continues to decline'). One tick above the high. RSI 14. The book's bar on buying when a downward failure swing develops is not applied."], close_note!()),
-        d("kdta_force7", "Elder Force Index (7) crosses zero after a divergence", "Ch 18 · Confirmation, Force Index (p.426-427)", "Long", Live, false, &[],
+        d("kdta_force7", "Elder Force Index (7) crosses zero after a divergence", "Ch 18 · Confirmation, Force Index (p.426-427)", "Long/Short", Live, false, &[],
             &["F|Force Index = (close - previous close) x volume, 7-day EMA (p.426)",
               "E|After a positive divergence the upward break of the index through zero is the buy signal",
               "X|\"placing a sell stop at the low of the signal point and moving it upward to the low of each successive day until finally triggered\" (p.427)",
-              "A|[3 choices] divergence = over the last 20 days the later half has a lower price low and a higher index low; entry by buy stop at the signal day's high, next day only. Option shorts = 1: the mirror (higher price high, lower index high, break down through zero)."], close_note!()),
+              "A|[3 choices] divergence = over the last 20 days the later half has a lower price low and a higher index low; entry by buy stop at the signal day's high, next day only. Sales are the mirror (higher price high, lower index high, break down through zero)."], close_note!()),
         d("kdta_mfi7", "Money Flow Index (7) 80/20 in the trend direction", "Ch 18 · Confirmation, Money Flow Index (p.425)", "Long/Short", Live, false, &[],
             &["F|MFI = 100 - 100 / (1 + positive money flow / negative money flow), 7 days, 80 / 20 lines (p.425)",
               "E|Act only in the direction of the trend: buy when the MFI comes back up through 20 in an uptrend; short when it comes back down through 80 in a downtrend",
@@ -174,7 +171,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "A|[3 choices] trend = close against its 200-day average; the trigger and the exit as above. Needs volume."], close_note!()),
         d("kdta_rsi_swing", "RSI failure swing", "Ch 18 · Confirmation, RSI (p.440)", "Long/Short", Live, false, &[],
             &["E|\"A failure swing occurs when the oscillator exceeds a previous extreme, top or bottom, corrects, and then heads for the old top or bottom but fails to exceed it\" (p.440); enter on the break of the retracement point",
-              "A|[3 choices] a swing turns after 5 RSI points; the first extreme must be below 30 (above 70 for sales); stop and reverse on the opposite failure swing. RSI 14."], close_note!()),
+              "A|[3 choices] a swing turns after 5 RSI points; the first extreme must be below 30 (above 70 for sales) and the setup ends if RSI reaches the other zone before the breakout; stop and reverse on the opposite failure swing. RSI 14."], close_note!()),
         d("kdta_popsteckle2", "Popsteckle (Steckler): quiet ADX, strong stochastics, high-volume breakout", "Ch 18 · ADX (p.448-450)", "Long", Live, false, &[],
             &["F|14-day ADX below 20; 8-day %K rising above 70; 8-week %K rising above 50; bullish market",
               "E|\"Stock breaks upward out of congestion on volume 50% above its 50-day simple moving average\"",
@@ -247,7 +244,6 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_may_oct" => ("kdta_calendar", "K&D seasonal", "May-October"),
         "kdta_pullback6" => ("kdta_short_term", "K&D short-term patterns", "6% pullback"),
         "kdta_two_bar" => ("kdta_short_term", "K&D short-term patterns", "Two-bar breakout"),
-        "kdta_ma10_20" => ("kdta_trend", "K&D trend rules", "10/20-day averages"),
         "kdta_gold_djia" => ("kdta_trend", "K&D trend rules", "Gold / DJIA switch"),
         "kdta_note_spx" => ("kdta_trend", "K&D trend rules", "Note / S&P switch"),
         "kdta_macd_above0" => ("kdta_osc", "K&D oscillator rules", "MACD above zero"),
@@ -291,12 +287,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kdta_arms265" => vec![p("level", "Arms Index above", 2.65, 1.5, 4.0, 0.05), p("hold", "Bars held (book 252; authors' 40)", 252.0, 10.0, 504.0, 1.0)],
         "kdta_arms_ext" => vec![p("low", "Arms Index below", 0.523, 0.3, 0.8, 0.001), p("high", "Arms Index above", 1.444, 1.1, 2.5, 0.001), p("hold", "Bars held after the last signal (a year = 252)", 252.0, 10.0, 504.0, 1.0)],
         "kdta_arms10ma" => vec![p("ma", "SMA length of the Arms Index", 10.0, 3.0, 30.0, 1.0), p("level", "SMA breaks above", 1.266, 1.0, 2.0, 0.001), p("hold", "Bars held (a year = 252)", 252.0, 10.0, 504.0, 1.0)],
-        "kdta_ma10_20" => vec![p("fast", "Short average (days)", 10.0, 3.0, 30.0, 1.0), p("slow", "Long average (days)", 20.0, 10.0, 60.0, 1.0)],
         "kdta_gold_djia" => vec![p("len", "EMA length in months", 48.0, 12.0, 96.0, 6.0)],
         "kdta_note_spx" => vec![p("len", "EMA length in weeks", 52.0, 13.0, 104.0, 13.0)],
         "kdta_roc14" => vec![p("roc", "ROC length", 14.0, 5.0, 50.0, 1.0), p("trend", "Trend average (days)", 200.0, 20.0, 300.0, 10.0)],
         "kdta_rsi_drop10" => vec![p("drop", "RSI points below the peak", 10.0, 3.0, 25.0, 1.0), p("hold", "Days held after entry", 1.0, 0.0, 5.0, 1.0)],
-        "kdta_force7" => vec![p("look", "Divergence window (days)", 20.0, 8.0, 60.0, 2.0), p("shorts", "1 = also sell short after a bearish divergence (p.427)", 0.0, 0.0, 1.0, 1.0)],
+        "kdta_force7" => vec![p("look", "Divergence window (days)", 20.0, 8.0, 60.0, 2.0), p("shorts", "1 = both printed sides (p.427), 0 = long only", 1.0, 0.0, 1.0, 1.0)],
         "kdta_mfi7" => vec![p("days", "MFI length", 7.0, 3.0, 30.0, 1.0), p("trend", "Trend average (days)", 200.0, 20.0, 300.0, 10.0)],
         "kdta_rsi_swing" => vec![p("turn", "RSI points that turn a swing", 5.0, 2.0, 15.0, 1.0), p("level", "Oversold level (overbought = 100 minus it)", 30.0, 15.0, 45.0, 1.0)],
         "kdta_popsteckle2" => vec![p("out", "Breakout: days of prior highs", 20.0, 5.0, 60.0, 1.0), p("vol", "Volume times its 50-day average", 1.5, 1.0, 3.0, 0.1)],
@@ -325,7 +320,7 @@ fn failure_swings(r: &[f64], turn: f64, level: f64) -> Vec<bool> {
     let (mut phase, mut low, mut peak) = (0u8, 0.0, 0.0);
     for (i, &v) in r.iter().enumerate() {
         if !v.is_finite() { continue; }
-        if v > 100.0 - level { if phase < 3 { phase = 0; } } // past the other zone before the retracement: the old extreme is stale
+        if phase > 0 && v >= 100.0 - level && !(phase == 3 && v > peak) { phase = 0; } // R4 #1042: the other zone before the breakout ends the setup
         if phase > 0 && v < low { phase = 1; low = v; continue; }
         match phase {
             0 => if v < level { phase = 1; low = v; },
@@ -539,14 +534,6 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             drive(x, from, to, |i, _, _| {
                 let (day, &up) = side.range(..=x.r[i].date.clone()).next_back()?;
                 Some((i8::from(up == hard), format!("ratio of {above} to stocks {} its EMA at {day}", if up { "above" } else { "below" })))
-            })
-        }
-        "kdta_ma10_20" => {
-            let (f, s) = (sma(&x.c, g("fast") as usize), sma(&x.c, g("slow") as usize));
-            drive(x, from, to, |i, _, _| {
-                if i == 0 || !(f[i - 1].is_finite() && s[i - 1].is_finite()) { return None; }
-                if f[i] > s[i] && f[i - 1] <= s[i - 1] { Some((1, "short average crosses above".into())) }
-                else if f[i] < s[i] && f[i - 1] >= s[i - 1] { Some((-1, "short average crosses below".into())) } else { None }
             })
         }
         "kdta_macd_above0" => {
@@ -918,12 +905,10 @@ mod tests {
     }
 
     #[test]
-    fn ma10_20_reverses_and_macd_stays_long_only() {
+    fn macd_above0_stays_long_only() {
         let px: Vec<_> = (0..300).map(|i| { let c = 100.0 + 10.0 * (i as f64 / 15.0).sin(); (c, c + 1.0, c - 1.0, c) }).collect();
         let r = ctx_rows(&px, 19000);
         let x = Ctx::new(&r, &[], &[]);
-        let t = run("kdta_ma10_20", &x, 0, 299, &Params::new()).unwrap();
-        assert!(t.windows(2).all(|w| w[0].dir == -w[1].dir) && t.len() > 2);
         assert!(run("kdta_macd_above0", &x, 0, 299, &Params::new()).unwrap().iter().all(|t| t.dir == 1.0));
     }
 
