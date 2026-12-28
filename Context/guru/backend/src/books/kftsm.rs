@@ -226,6 +226,11 @@ d("kftsm_moving_channel", "Moving channel (midpoint + range)", "Ch 4 · Moving c
         d("kftsm_holiday", "Pre-holiday strategy (Fosback)", "Ch 10 · Seasonality", "Long", NotTestable("same trade as the card mzwws_preholiday when 'major holiday' is read as Merrill's seven (R4 #797): run that card"), &["E|\"bought two days prior to a major holiday and exited on the day prior to the holiday\" (p.374)"], ""),
         d("kftsm_january_barometer", "January barometer", "Ch 10 · Seasonality", "Long/Short", NotTestable("Table 10.15 gives an expectation (bullish/bearish), not entry and exit orders"), &["F|First 5 days and January direction -> expectation for Feb-Dec (p.375-376)"], ""),
         d("kftsm_directional_parabolic", "Directional Parabolic System", "Ch 9 · Directional parabolic", "Long/Short", NotTestable("book: 'The revised rules are unclear'"), &["E|If ADX is up take only long Parabolic trades (p.341)"], ""),
+        // ------------------------------------------------ R4 #1040 (lane K4): D016759 (the 593-page edition)
+        d("kftsm_weekday_reversal", "Weekday reversal: two days one way, trade the other", "Weekday patterns (D016759)", "Long/Short", Live, &[
+            "E|\"if soybeans move higher on Monday and Tuesday, we set a short on Tuesday's close with a 58% chance of a profit on Wednesday\" (D016759 pdf p.324); mirrored long after two down days (p.325)",
+            "X|\"If that does not occur, we can hold that short with a 59% chance of recovering at least some of that loss on Thursday. If Wednesday proved profitable ... we would close out the trade.\" (p.324)",
+        ], "The book prints odds only, no profit or loss. Choices of this card: a day is up when its close is above the close before it; a week without both a Monday and a Tuesday session gives no trade, and the exit days are the next one or two sessions whatever their weekday. The open-of-Wednesday entry the page suggests for longs is not coded."),
     ]
 }
 
@@ -305,11 +310,29 @@ fn s_static(s: &str) -> &'static str {
     catalogue().into_iter().find(|d| d.id == s).map_or("kftsm_other", |d| d.id)
 }
 
+/// D016759 p.324: after Monday and Tuesday close the same way, take the other side at Tuesday's close; out at the next
+/// close if it shows a profit, else at the one after.
+fn weekday_reversal(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (c, day) = (&x.c, |i: usize| crate::day_number(&x.r[i].date));
+    let mut out = Vec::new();
+    for i in from.max(2)..=to {
+        if (day(i) + 3).rem_euclid(7) != 1 || day(i) - day(i - 1) != 1 { continue; }
+        let (a, b) = (c[i - 1] - c[i - 2], c[i] - c[i - 1]);
+        let dir = if a > 0. && b > 0. { -1.0 } else if a < 0. && b < 0. { 1.0 } else { continue };
+        let exit = if i < to && dir * (c[i + 1] - c[i]) > 0. { Some(i + 1) } else if i + 2 <= to { Some(i + 2) } else { None };
+        let e = exit.unwrap_or(to);
+        out.push(Trade { dir, legs: vec![Leg { i, px: c[i], w: 1. }], exit_i: e, exit_px: c[e], entry_kind: "close", signal_i: i, open: exit.is_none(), exits: vec![],
+            reason: match exit { None => "still open".into(), Some(e) if e == i + 1 => "first day in profit".into(), _ => "second day's close".into() } });
+    }
+    out
+}
+
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let fl = |n: f64| vec![p("period", "Calculation period (days)", n, 2., 250., 1.), p("filter", "Trend change filter (whole %, 0 = none)", 0., 0., 2., 0.05), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)];
     let adapt = |extra: Vec<ParamDef>| { let mut v = vec![p("period", "Calculation period", 10., 2., 50., 1.), p("sdfilter", "Std-dev filter on trend change", 0.1, 0., 2., 0.05), p("mfilter", "Minimum trend change (points)", 0., 0., 50., 0.5)]; v.extend(extra); v };
     Some(match id {
+        "kftsm_weekday_reversal" => vec![],
         "kftsm_ma" => fl(20.),
         "kftsm_exp" => { let mut v = fl(20.); v.push(p("kind", "Smoothing: 0 SmoothedAverage (book code), 1 = 2/(n+1), 2 = 1/(n+1) spreadsheet", 0., 0., 2., 1.)); v }
         "kftsm_lrs" => vec![p("period", "Regression period", 20., 2., 250., 1.), p("filter", "Slope filter", 0., 0., 10., 0.1), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)],
@@ -576,6 +599,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let n = x.r.len();
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     Some(match id {
+        "kftsm_weekday_reversal" => weekday_reversal(x, from, to),
         "kftsm_ma" => {
             let pn = u("period").max(1);
             let ma = sma(c, pn);
@@ -1254,6 +1278,16 @@ fn first_hour(x: &Ctx, from: usize, to: usize, len: usize, off: f64) -> Vec<Trad
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn weekday_reversal_exits_on_the_first_profitable_close_else_the_next() {
+        // Fri 100, Mon 101, Tue 102 (short), Wed 103 (loss), Thu 101
+        let days = ["2023-12-29", "2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"];
+        let r: Vec<crate::Row> = days.iter().zip([100., 101., 102., 103., 101.]).map(|(d, p)| crate::Row { ticker: "T".into(), date: (*d).into(), open: p, high: p, low: p, close: p, volume: None }).collect();
+        let x = crate::connors::Ctx::new(&r, &r, &[]);
+        let t = run("kftsm_weekday_reversal", &x, 0, 4, &Params::new()).unwrap();
+        assert!(t.len() == 1 && t[0].dir < 0. && t[0].exit_i == 4 && !t[0].open);
+        assert!(run("kftsm_weekday_reversal", &x, 0, 3, &Params::new()).unwrap()[0].open);
+    }
     #[test]
     fn pct_band_printed_lower_band_is_an_option() {
         // close 97.92 after nineteen 100s: under MA / 1.02 = 97.937, above MA - 2% = 97.898 (p.267)
