@@ -107,7 +107,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"A reversal day is one where the price trades below (above) the previous day's range and then closes above (below) the previous day's low/high and opening\" (p.52): Low < Low[1], Close > Low[1] and Close > Open (sells mirrored). [Declared reading, lead decision 199] \"opening\" = today's open; p.open_ref = 1 reads it as the previous day's open [labelled option]",
               "F|\"A buy entry is made only if the close of the prior day was greater than the close 50 days ago\" (p.55)",
               "E|\"Buy/sell on close of day of basic reversal day pattern setup\" (p.55)",
-              "X|\"exit is made on any day that the market had a 60% opening range breakout of the previous day's range\" (p.55); Read: an adverse breakout = sell stop at Open - 0.60*(High[1]-Low[1]) on each day after entry (the book's stop method 3, p.70). Table 3.8 header says 0.5: param orb"],
+              "X|\"exit is made on any day that the market had a 50% opening range breakout of the previous day's range\" (p.55); Read: an adverse breakout = sell stop at Open - 0.50*(High[1]-Low[1]) on each day after entry (the book's stop method 3, p.70). Table 3.8 (p.54) also shows 0.5: param orb"],
             "The exit direction is not stated; the book's own list of stop methods calls the '50% opening range breakout after the date of entry' a stop (p.70), so the adverse reading is used. An opposite reversal day while in a trade reverses at that close. Table 3.8 (p.54): 21 futures 1/1/83-6/30/99, no costs, 23-31 trades/yr (no S&P row).", None),
         live!("putg_hook", "Hook closing", CH3, "Long/Short",
             &["F|\"The market has two consecutive up closes. A down close follows that is below the close of the prior day but above the close of the second day back\" (p.63)",
@@ -196,7 +196,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "putg_inside_day" => vec![p("ticks", "Ticks beyond the inside bar", 3., 0., 10., 1.), p("tick", "Tick size (0 = the traded instrument's tick: US 0.01, NSE 0.05, decisions 57 / 199; 0.05 = the old S&P-tick reading)", 0., 0., 1., 0.01),
             p("dir_filter", "Trade in the direction of the preceding bar (item 3)", 1., 0., 1., 1.),
             p("path", "1 = real 1-minute bars (default; days without minute data make no trade), 0 = [Not from the book] daily bar path", 1., 0., 1., 1.)], // intraday wave 2b
-        "putg_reversal_day" => vec![p("trend", "Trend: close N days ago", 50., 10., 100., 5.), p("orb", "Exit opening range breakout (0.6 text, 0.5 table)", 0.6, 0.3, 1., 0.05),
+        "putg_reversal_day" => vec![p("trend", "Trend: close N days ago", 50., 10., 100., 5.), p("orb", "Exit opening range breakout", 0.5, 0.3, 1., 0.05),
             p("open_ref", "'opening' (p.52): 0 = today's open (declared reading), 1 = the previous day's open [labelled option]", 0., 0., 1., 1.)],
         "putg_narrow_range" => vec![p("lookback", "Narrower than N prior days", 5., 2., 10., 1.), p("trend", "Trend: close N days ago", 50., 10., 100., 5.),
             p("pct", "Opening range fraction", 0.5, 0.2, 1., 0.05)],

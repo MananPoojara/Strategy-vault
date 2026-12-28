@@ -36,6 +36,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|TSMLRslope + TSMLRSsignal (CD Ch08; printed KLRS/KLRSignal p.287-288): buy/sell at close when slope[lag] > filter / < -filter. TSM LinReg slope inputs period(20), filter(0), lag(0)",
             "X|Always in the market, no stops (p.278)",
         ], "Defaults = CD inputs. x = 1..n, newest bar = n."),
+        d("kftsm_lr_forecast", "Regression forecast breakout", "Ch 6 · Linear regression model", "Long/Short", Live, &[
+            "E|\"Buy when tomorrow's closing price (Ct+1) moves above the forecasted value of tomorrow's close (Ft+1) + (2.0 x Rt).\" (pdf p.217)",
+            "E|\"Sell when tomorrow's closing price (Ct+1) moves below the forecasted value of tomorrow's close (Ft+1) - (2.0 x Rt).\" (pdf p.217)",
+            "F|Ft+1 = a + b(n+1), the least-squares line of the last n closes carried one day on; Rt = standard deviation of the residuals, square root of (sum of e squared / N) (formula, pdf p.194)",
+            "X|Long until the sell level is closed below, short until the buy level is closed above: each signal reverses the other; no stop or target is given",
+        ], "Rules A and B of pdf p.217 as one method: band = the multiple of Rt, 2.0 = rule B (default; \"most people use 2.0\"), 0 = rule A (no band, Hochheimer and Vaughn), 1.65 = the 90% band. The page prints \".196\" for the 95% multiplier, a slip for 1.96. Labelled choices (the book leaves them open): (1) n = 60: the only figure given is Hochheimer's best 60 to 70 days, from a study without bands (pdf p.218); (2) the signal is taken and filled on the close of day t+1; (3) between the two levels the position is kept; (4) a close equal to a level is not a signal. Instrument swap only."),
+        d("kftsm_lr_r2", "Regression slope with R2 filter", "Ch 6 · Linear regression model", "Long/Short", Live, &[
+            "E|\"Buy when the slope is rising and R2 is above .13. Close out the trade when either the slope declines below zero or R2 falls below .13.\" (pdf p.219)",
+            "E|\"Sell short when the slope is falling and R2 is above .13. Close out the trade when either the slope rises above zero or R2 falls below .13.\" (pdf p.219)",
+            "F|Slope and R2 (squared correlation of close with time) of the last n closes; the book: rising = positive slope, falling = negative (pdf p.218)",
+            "X|Flat while R2 is below the threshold",
+        ], "Defaults n = 30 and R2 = 0.13, the pair of Figure 6.14 and of Table 6.9 (95% confidence). For another n set the threshold by Table 6.9: 5: 0.77, 10: 0.40, 14: 0.27, 20: 0.20, 25: 0.16, 30: 0.13, 50: 0.08, 60: 0.06, 120: 0.03; it does not follow n by itself. Labelled choices: (1) orders on the close of the signal day; (2) a slope of exactly zero or an R2 exactly on the threshold changes nothing. Instrument swap only."),
         d("kftsm_ndb", "N-day breakout (high/low with close confirmation)", "Ch 5/8 · N-day breakout", "Long/Short", Live, &[
             "E|\"BUY when high is above N-day high and close > prior close; SELL when low is below N-day low and close < prior close\" (TSMNDBsignal, CD Ch05/Ch08; Table 8.2 p.278)",
             "E|CD code: nhigh = highest(high,period)[1], nlow = lowest(low,period)[1]; \"if signal = 1 then buy at close\" (TSM N-Day Breakout / TSM N-Day Breakout 2, period(20))",
@@ -237,6 +249,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_ma" => Some(("kftsm_ma", "Moving average trendline direction", "")),
         "kftsm_exp" => Some(("kftsm_exp", "Exponential smoothing trendline direction", "")),
         "kftsm_lrs" => Some(("kftsm_lrs", "Linear regression slope", "")),
+        "kftsm_lr_forecast" => Some(("kftsm_lr_forecast", "Regression forecast breakout", "")),
+        "kftsm_lr_r2" => Some(("kftsm_lr_r2", "Regression slope with R2 filter", "")),
         "kftsm_ndb" => Some(("kftsm_ndb", "N-day breakout with close confirmation", "")),
         "kftsm_bb_ma" => Some(("kftsm_bb_ma", "Moving average with Bollinger bands", "")),
         "kftsm_ma_pct_band" => Some(("kftsm_ma_pct_band", "Moving average with percent bands", "")),
@@ -313,6 +327,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_ma" => fl(20.),
         "kftsm_exp" => { let mut v = fl(20.); v.push(p("kind", "Smoothing: 0 SmoothedAverage (book code), 1 = 2/(n+1), 2 = 1/(n+1) spreadsheet", 0., 0., 2., 1.)); v }
         "kftsm_lrs" => vec![p("period", "Regression period", 20., 2., 250., 1.), p("filter", "Slope filter", 0., 0., 10., 0.1), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)],
+        "kftsm_lr_forecast" => vec![p("period", "Regression days n", 60., 3., 250., 1.), p("band", "Band (x Rt): 2 = rule B, 0 = rule A, 1.65 = 90%", 2., 0., 4., 0.05)],
+        "kftsm_lr_r2" => vec![p("period", "Regression days n", 30., 3., 250., 1.), p("r2", "R2 threshold (Table 6.9 value for n)", 0.13, 0., 1., 0.01)],
         "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.)],
         "kftsm_swg" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25)],
         "kftsm_swing" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("active", "Rule (p.149): 0 = conservative, break of the previous swing high / low; 1 = active, on the new swing, next open (SPX, NDX and DJI then start where opens are real: 2014, 2001, 2016)", 0., 0., 1., 1.)],
@@ -424,6 +440,16 @@ fn lr_slope(v: &[f64], n: usize, i: usize) -> f64 {
     for k in 0..n { let y = v[i - k]; sumy += y; sumxy += (nf - k as f64) * y; }
     let bot = nf * sumx2 - sumx * sumx;
     if bot != 0. { (nf * sumxy - sumx * sumy) / bot } else { 0. }
+}
+/// Least squares through the n closes ending at i (x = 1..n): the line carried to x = n+1, and the book's
+/// Rt = sqrt(sum e^2 / N) of the residuals (pdf p.194).
+fn lr_forecast(v: &[f64], n: usize, i: usize) -> (f64, f64) {
+    let b = lr_slope(v, n, i);
+    let nf = n as f64;
+    let w = &v[i + 1 - n..=i];
+    let a = w.iter().sum::<f64>() / nf - b * (nf + 1.) / 2.;
+    let sse: f64 = w.iter().enumerate().map(|(k, y)| (y - a - b * (k + 1) as f64).powi(2)).sum();
+    (a + b * (nf + 1.), (sse / nf).sqrt())
 }
 fn crosses_above(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && a[i] > b[i] && a[i - 1] <= b[i - 1] }
 fn crosses_below(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && a[i] < b[i] && a[i - 1] >= b[i - 1] }
@@ -592,6 +618,32 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let pn = u("period").max(2);
             let s: Vec<f64> = (0..n).map(|i| lr_slope(c, pn, i)).collect();
             run_signal(x, from, to, &latch_change(c, &s, g("filter"), u("lag"), false), "slope turned")
+        }
+        "kftsm_lr_forecast" => {
+            let (pn, k) = (u("period").max(3), g("band"));
+            let mut s = vec![0i8; n];
+            let mut cur = 0;
+            for i in pn..n {
+                let (f, rt) = lr_forecast(c, pn, i - 1);
+                let eps = 1e-9 * f.abs().max(1.); // a close on the level to rounding is not a break
+                if c[i] > f + k * rt + eps { cur = 1 } else if c[i] < f - k * rt - eps { cur = -1 }
+                s[i] = cur;
+            }
+            run_signal(x, from, to, &s, "close beyond the opposite forecast level")
+        }
+        "kftsm_lr_r2" => {
+            let (pn, th) = (u("period").max(3), g("r2"));
+            let r2 = crate::books::scbat3::rsquared(c, pn);
+            let mut b = Bk::new(x, from, to);
+            let mut s = 0i8;
+            for i in pn - 1..=to {
+                // a flat window has no correlation: counted as R2 = 0
+                let (sl, q) = (lr_slope(c, pn, i), if r2[i].is_finite() { r2[i] } else { 0. });
+                if (s == 1 && sl < 0.) || (s == -1 && sl > 0.) || q < th { s = 0; }
+                if q > th && sl > 0. { s = 1 } else if q > th && sl < 0. { s = -1 }
+                if i >= from { b.at_close(i, s, if q < th { "R2 fell below the threshold" } else { "slope changed sign" }); }
+            }
+            b.done()
         }
         "kftsm_ndb" => {
             let pn = u("period").max(1);
@@ -1254,6 +1306,41 @@ fn first_hour(x: &Ctx, from: usize, to: usize, len: usize, off: f64) -> Vec<Trad
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn closes(c: &[f64]) -> Vec<crate::Row> {
+        c.iter().enumerate().map(|(i, &p)| crate::Row { ticker: "T".into(), date: format!("d{i:03}"), open: p, high: p, low: p, close: p, volume: Some(1.) }).collect()
+    }
+    const WMT: [f64; 10] = [44.66, 47.28, 48.40, 49.48, 49.39, 49.50, 49.76, 51.60, 52.73, 51.50];
+    /// Table 6.1 (pdf p.186): b = .70703, a = 45.5413, n = 10.
+    #[test]
+    fn regression_forecast_table_6_1() {
+        assert!((lr_slope(&WMT, 10, 9) - 0.70703).abs() < 5e-6);
+        let (f, rt) = lr_forecast(&WMT, 10, 9);
+        assert!((f - (45.5413 + 0.70703 * 11.)).abs() < 1e-4);
+        assert!((rt - 0.848).abs() < 5e-4);
+    }
+    /// Bar 10 closes above forecast + 2 Rt (long), bar 11 sits under the forecast but inside the band (B holds, A turns),
+    /// bar 12 closes under the lower level (B reverses).
+    #[test]
+    fn regression_forecast_band_hold_and_reversal() {
+        let mut c = WMT.to_vec();
+        c.extend([56., 54., 40., 40.]);
+        let r = closes(&c);
+        let x = crate::connors::Ctx::new(&r, &r, &[]);
+        let t = |band: f64| run("kftsm_lr_forecast", &x, 0, 13, &Params::from([("period".to_string(), 10.), ("band".to_string(), band)])).unwrap();
+        let b = t(2.);
+        assert_eq!(b.iter().map(|z| (z.dir as i8, z.legs[0].i, z.open)).collect::<Vec<_>>(), vec![(1, 10, false), (-1, 12, true)]);
+        assert_eq!(t(0.)[0].exit_i, 11);
+    }
+    /// A ramp, then a flat line: the slope stays positive but R2 drops under 0.13 and the card goes flat.
+    #[test]
+    fn regression_r2_goes_flat() {
+        let c: Vec<f64> = (0..80).map(|i| 100. + i.min(29) as f64).collect();
+        let r = closes(&c);
+        let x = crate::connors::Ctx::new(&r, &r, &[]);
+        let t = run("kftsm_lr_r2", &x, 0, 79, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1);
+        assert!(t[0].dir > 0. && t[0].legs[0].i == 29 && !t[0].open && t[0].reason.starts_with("R2"));
+    }
     #[test]
     fn pct_band_printed_lower_band_is_an_option() {
         // close 97.92 after nineteen 100s: under MA / 1.02 = 97.937, above MA - 2% = 97.898 (p.267)
