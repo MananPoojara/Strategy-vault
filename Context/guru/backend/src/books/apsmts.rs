@@ -1,7 +1,7 @@
 //! Gerald Appel & Martin E. Hitschler, Stock Market Trading Systems (Dow Jones-Irwin, 1980).
 //! Moving-average, channel and breadth systems with complete buy/sell rules are Live; the
 //! Time-Trend-Momentum system ("signals may prove open to some subjectivity", p.138),
-//! cycles and zero balance are NotTestable. Printed page = PDF page - 13.
+//! cycles are NotTestable. Printed page = PDF page - 13.
 //! Sources, transcription and checks: library/apsmts/.
 use super::apta::bars;
 use super::apwms::{ema_a, moving_total, run_ls, sma, wma, NSE_AD, NYSE_AD};
@@ -121,7 +121,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ),
         nt("apsmts_roc", "5-, 12- and 25-day rate-of-change oscillators", "Ch 10 · Market momentum", "\"too sensitive to generate valid buy and sell signals on its own\" (p.114); 12-day rules are expectations (\"expect only ...\", p.120)"),
         nt("apsmts_cycles", "Time cycles and phases", "Ch 11 · Time cycles", "cycle lows and phases are judged on charts (p.125-136)"),
-        nt("apsmts_zero_balance", "Zero balance major trend trading system", "Ch 14 · Zero balance", "discretionary: reversal points are located by eye on a chart (p.186-191); Table 14-2 S&P 500 1971-79"),
+        d("apsmts_zero_balance", "Zero balance major trend trading system", "Ch 14 · Zero balance", "Long/Short", Live, &[],
+            &["F|Reversal points are the market's successive lows and highs on a 10-12 week cycle, 5-6 weeks apart (p.199). Each projected level = level of point N-2 + level of N-3 - level of N-5, placed ahead in time; the points joined by straight lines are the zero balance line (p.199-200).",
+              "E|Bullish while the market is above the zero balance line (p.201): buy and cover when the weekly close is above it.",
+              "X|Sell, and sell short, immediately when the line is violated downward (p.201-203): weekly close below it.",
+              "F|p.sched = 1 (p.201, printed for buying stock): buy only in a week that is a projected 10-week low.",
+              "F|Declared choices, 4: (1) a reversal point is the extreme weekly close 4-7 weeks after the previous point, used only after week 7 has closed; (2) spacing 5 weeks (book 5-6; p.spacing = 6), 5 being closer to the months printed in Table 14-2; (3) the first week of the data is the first bottom (on the S&P 500 1971-79 it gives the same months as starting at the May 1970 low); (4) the book's override for trends running parallel to the line (p.205) is left out: it gives no definition."],
+            "Own reading, NOT verified against the book's trades: on the S&P 500, 22 of the 25 months printed in Table 14-2 (1971-79) have a signal of ours within one month (months rebuilt from the text layer; no days or full trade list). Long and short as printed; p.side=1 long only.",
+        ),
         nt("apsmts_market_logic", "Market Logic daily composite", "Ch 15 · One final trading system", "probabilities of a rise next day, no trade rule (\"will probably not suffice for in and out trading\", p.204)"),
         nt("apsmts_options_funds", "Option scale trading, discount brokers, switch funds", "Ch 15 · Portfolio management", "not market-timing rules (p.194-202)"),
     ]
@@ -138,6 +145,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "apsmts_channel" => ("apsmts_channel", "Channel reversal", "Closing levels"),
         "apsmts_filter5" => ("apsmts_channel", "Channel reversal", "Five percent filter"),
         "apsmts_swing10wk" => ("apsmts_swing", "10-week swing system", "NYSE Index"),
+        "apsmts_zero_balance" => ("apsmts_zero", "Zero balance", "S&P 500"),
         "apsmts_excess" => ("apsmts_excess", "Excess bands around a moving average", "150-day"),
         s if s.starts_with("apsmts_") => ("apsmts_other", "Other Stock Market Trading Systems material", ""),
         _ => return None,
@@ -166,6 +174,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "apsmts_filter5" => vec![p("pct", "Filter (% from the most recent low / high)", 5., 1., 20., 0.5),
             p("pts", "Filter in price points instead of % (0 = use %; p.100: 0.35 book NYSE points = 3.70 on the Norgate NYSE Composite)", 0., 0., 20., 0.01), side(0.)],
         "apsmts_swing10wk" => vec![p("unit", "Price units per printed point (0 = 10.5737 on the NYSE Composite, else 2% of the average)", 0., 0., 100., 0.5), side(0.)],
+        "apsmts_zero_balance" => vec![p("spacing", "Weeks between projected points (book 5-6)", 5., 5., 6., 1.),
+            p("sched", "1 = buy only in a projected low week", 0., 0., 1., 1.), side(0.)],
         "apsmts_excess" => vec![p("n", "Moving average days", 150., 10., 200., 10.), p("pct", "Band (% of the average)", 13.5, 1., 40., 0.5),
             p("points", "Band in price points (0 = use the percent band)", 0., 0., 50., 0.5), side(1.)],
         "apsmts_cats_dogs" => vec![p("a", "Exponential constant", 0.2, 0.05, 0.5, 0.01), p("round", "Round ratio and average to two decimals (p.182, on the book's NYSE Index scale): 1 yes, 0 no", 0., 0., 1., 1.), side(1.)],
@@ -600,6 +610,45 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                     (pen2, hit3, no_uptick) = (0, high >= 3.0 * u, true);
                     (armed4, rebuy) = (false, false);
                     Some((1, format!("buy code {code}")))
+                }
+            })
+        }
+        "apsmts_zero_balance" => {
+            let (step, sched) = (u("spacing"), g("sched") > 0.5);
+            let wk = bars(x, 1);
+            let wc: Vec<f64> = wk.iter().map(|&i| c[i]).collect();
+            let mut pts: Vec<(usize, f64)> = vec![]; // (week, close) of the reversal points; even = lows
+            let mut proj: std::collections::BTreeMap<usize, (usize, f64)> = Default::default(); // point number -> (week, level)
+            let mut pos = 0i8;
+            run_ls(x, &wk, from, to, lo, |w, _| {
+                if w == 0 {
+                    pts.push((0, wc[0]));
+                    return None;
+                }
+                let t = pts.last()?.0;
+                if w == t + 7 {
+                    let top = pts.len() % 2 == 1;
+                    let j = (t + 4..=w).fold(t + 4, |j, i| if (top && wc[i] > wc[j]) || (!top && wc[i] < wc[j]) { i } else { j });
+                    pts.push((j, wc[j]));
+                }
+                let n = pts.len();
+                for m in [n, n + 1] {
+                    if m >= 5 && !proj.contains_key(&m) {
+                        proj.insert(m, (pts[n - 1].0 + step * (m - n + 1), pts[m - 2].1 + pts[m - 3].1 - pts[m - 5].1));
+                    }
+                }
+                let by = |a: &&(usize, f64), b: &&(usize, f64)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1));
+                let (wa, va) = *proj.values().filter(|p| p.0 <= w).max_by(by)?;
+                let v = proj.values().filter(|p| p.0 > w).min_by(by).map_or(va, |&(wb, vb)| va + (vb - va) * (w - wa) as f64 / (wb - wa) as f64);
+                let low_week = proj.iter().any(|(m, p)| m % 2 == 0 && p.0 == w);
+                if pos != 1 && wc[w] > v && (!sched || low_week) {
+                    pos = 1;
+                    Some((1, "weekly close above the zero balance line".into()))
+                } else if pos != -1 && wc[w] < v {
+                    pos = -1;
+                    Some((-1, "weekly close below the zero balance line".into()))
+                } else {
+                    None
                 }
             })
         }
