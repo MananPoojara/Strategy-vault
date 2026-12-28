@@ -15,7 +15,8 @@ pub const MODEL_MIX: &str = "jfm_model_portfolios";
 pub const AGE: &str = "bkmess_age_mix";
 pub const SAFETY: &str = "bkmess_safety_first";
 pub const SMALL_VALUE: &str = "hpifd_small_value";
-pub fn has(id: &str) -> bool { [SEASONS, TWELVE, MODEL_MIX, AGE, SAFETY, SMALL_VALUE].contains(&id) }
+pub const ABROAD: &str = "bkmess_70_20_10";
+pub fn has(id: &str) -> bool { [SEASONS, TWELVE, MODEL_MIX, AGE, SAFETY, SMALL_VALUE, ABROAD].contains(&id) }
 /// pdf p.610: stocks "65-75%" in the 20s-40s (midpoint), 50% in the 50s, 40% once retired.
 const AGE_STOCKS: [f64; 3] = [0.70, 0.50, 0.40];
 fn age_weights(stage: usize, bills: f64) -> Vec<f64> { let s = AGE_STOCKS[stage.min(2)]; vec![s, (1. - s) * (1. - bills), (1. - s) * bills] }
@@ -54,6 +55,7 @@ pub fn weights(id: &str, p: &Params) -> Vec<f64> {
     let get = |key, def: f64| p.get(key).copied().unwrap_or(def);
     if id == AGE { return age_weights(get("stage", 0.) as usize, get("bills", 0.5)); }
     if id == SMALL_VALUE { let v = get("value", 0.70); return vec![v, 1. - v]; }
+    if id == ABROAD { return vec![0.7, 0.2, 0.1]; }
     if id == MODEL_MIX { merrill(p).into_iter().map(|x| x.1).collect() }
     else if id == TWELVE { twelve_weights(p.get("stage").copied().unwrap_or(0.) as usize) } else { WEIGHTS.to_vec() }
 }
@@ -65,6 +67,7 @@ pub fn funds(id: &str, p: &Params) -> Vec<&'static str> {
     if id == MODEL_MIX { return merrill(p).into_iter().map(|x| x.0).collect(); }
     if id == AGE { return vec!["SPY", "AGG", "TBILL"]; }
     if id == SAFETY { return vec!["SPY", "TBILL"]; }
+    if id == ABROAD { return vec!["SPY", "EFA", "EEM"]; }
     if id == SMALL_VALUE { return vec![["VBR", "IJS", "IWN"][(p.get("smallcap").copied().unwrap_or(0.) as usize).min(2)], "IJT"]; }
     let on = |key| p.get(key).copied().unwrap_or(0.) >= 0.5;
     let commodity = if on("commodity") { "GSG" } else { "DBC" };
@@ -80,8 +83,10 @@ const AGE_BASIS: &str = "Rotation account over SPY and AGG from the vault's US p
 const SMALL_BASIS: &str = "Rotation account over a small-cap value fund (VBR, IJS or IWN) and the small-cap growth fund IJT from the vault's US ETF series; split-adjusted, price only (dividends excluded).";
 const AGE_NOTE: &str = "[Unverified] Bodie, Kane and Marcus, Essentials of Investments, the life-cycle box quoted from Vanguard (pdf p.610): 65-75% stocks in the 20s to 40s, about 50% in the 50s, 40% once retired, the rest in bonds and money market funds. Choices of this card: 70% in the first stage; the rest split half bonds, half bills (the page gives no split); brought back to the weights at each year end; the age stage is a setting, the run does not age. SPY and AGG stand for the stock and bond funds.";
 const SAFETY_NOTE: &str = "[Unverified] Bodie, Kane and Marcus, Essentials of Investments, safety-first target (pdf p.626): if the portfolio approaches a minimum acceptable goal, shift progressively into risk-free bonds. The page gives no numbers. Choices of this card: start 60% stocks (SPY) and 40% bills; the floor is 80% of the starting value and grows with the bill rate; the full stock share holds while the account is 25% or more above the floor and falls in a straight line to none at the floor; checked at each month end; stocks are never bought back (the page says shifting out gives up the hope of recovery). Bills stand for risk-free bonds. The result depends on the start date.";
+const ABROAD_BASIS: &str = "Rotation account over SPY, EFA and EEM from the vault's US price file; split-adjusted, price only (dividends excluded).";
+const ABROAD_NOTE: &str = "[Unverified] Bodie, Kane and Marcus, Essentials of Investments, a money manager quoted in a press box (pdf p.743): 70% of stock money in US stocks, 20% in developed foreign markets, 10% in emerging markets. Choices of this card: SPY, EFA and EEM stand for the three; brought back to the weights at each year end (the page gives no rebalancing).";
 const SMALL_NOTE: &str = "[Unverified] High-Powered Investing All-in-One For Dummies (pdf p.133): put 60 to 75 percent of the domestic small-cap allocation in small value. The card holds only that small-cap allocation. Choices of this card: 70% small value; the other 30% in small growth (IJT, one of the funds the chapter lists); brought back to the weights at each year end.";
-pub fn basis(id: &str) -> &'static str { match id { AGE | SAFETY => AGE_BASIS, SMALL_VALUE => SMALL_BASIS, TWELVE => TWELVE_BASIS, MODEL_MIX => MERRILL_BASIS, _ => BASIS } }
+pub fn basis(id: &str) -> &'static str { match id { AGE | SAFETY => AGE_BASIS, SMALL_VALUE => SMALL_BASIS, ABROAD => ABROAD_BASIS, TWELVE => TWELVE_BASIS, MODEL_MIX => MERRILL_BASIS, _ => BASIS } }
 const MERRILL_BASIS: &str = "Rotation account over up to seven ETFs: SPY, EFA, VNQ and IEI from the vault's US price file, IJH or IJR, IWC and BIL from the vault's US ETF series; all split-adjusted, price only (dividends and interest excluded). Positions are valued at each close; the whole account is brought back to the weights at each calendar year's last close; costs are the vault's fee and slippage setting.";
 const MERRILL_NOTE: &str = "[Unverified] Merrill, Outperforming the Market, the model portfolios of chapter 10: eight fixed mixes (conservative, moderate, aggressive, all stocks; each US-only or global), rebalanced at the end of each calendar year (pdf pp.138-153; global mixes p.151, US-only mixes the annual-rebalancing table of p.151, and p.262). The book prints 9.1 / 10.2 / 11.2 / 12.7% a year for the US-only mixes (1960-1997) and 10.3 / 11.5 / 12.6 / 14.1% for the global ones (1972-1997), on indexes with income. None is reproduced: all of those years are before our funds, a mix with cash starts 30 May 2007 (BIL is its last fund), the all-stock mixes 16 August 2005 (IWC); every run ends 4 September 2020. Price only: dividends and interest are not included, which understates the bond and cash part most. The book names its own funds for these mixes (Chart 14-2, p.195): Vanguard S&P 500, Extended Market (mid/small and micro together), Total International, REIT Index, Intermediate-Term Treasury and Money Market. We do not hold those; one declared adaptation replaces them with ETFs: SPY for the S&P 500; IJH plus IWC at the pie's mid/small and micro weights for Extended Market; EFA (the pie's EAFE, without the emerging markets of Total International); VNQ for the REIT fund; IEI (3-7 years) for the intermediate Treasury fund; BIL for money market. IJH holds mid caps only, while the book's mid/small class is wider (CRSP deciles 3-8, pdf pp.42-43). Four choices are ours: (1) the mix run first is the global moderate one (the other seven are options); (2) IJH for mid/small stocks (option IJR); (3) the yearly rebalance is filled at the year's last close (option: the next session's open); (4) the account starts on the first day all the funds of the mix have a price. Without interest the cash part earns about nothing and the bonds only their price change, which is a large part of why the mixes end below SPY. Costs are not deducted unless set. Own run of the default, 30 May 2007 to 4 September 2020: +54.2%, largest fall -27.7%, BELOW SPY buy and hold over the same dates (+123.2%, -56.5%). All eight mixes end below SPY over their own dates.";
 
@@ -125,11 +130,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
         rules: &[
             "E|\"Whatever your total allocation to domestic small cap stocks, I recommend that 60 to 75 percent of that amount be allocated to small value.\" (pdf p.133)",
             "X|no exit stated: the split is held (yearly rebalance is this card's choice)"],
-        notes: SMALL_NOTE, claim: None }]
+        notes: SMALL_NOTE, claim: None },
+    StrategyDef { id: ABROAD, name: "70/20/10 world stock mix: US, developed foreign and emerging markets, rebalanced yearly",
+        group: "Bodie Kane Marcus Essentials of Investments · world stock mix", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "bkmess",
+        rules: &[
+            "E|\"we think an optimal portfolio is 70% in the U.S., 20% in developed foreign markets, and 10% in emerging markets\" (pdf p.743)",
+            "X|no exit stated: the split is held (yearly rebalance is this card's choice)"],
+        notes: ABROAD_NOTE, claim: None }]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    match id { AGE => Some((AGE, "Age-based asset mix", "fixed weights, yearly rebalance")), SAFETY => Some((SAFETY, "Safety-first shifting", "floor-based shift to bills")), SMALL_VALUE => Some((SMALL_VALUE, "Small value tilt", "fixed weights, yearly rebalance")), SEASONS => Some((SEASONS, "Robbins All Seasons mix", "fixed weights, yearly rebalance")), TWELVE => Some((TWELVE, "Israelsen 7Twelve mix", "fixed weights, yearly rebalance")), MODEL_MIX => Some((MODEL_MIX, "Merrill model portfolios", "fixed weights, yearly rebalance")), _ => None }
+    match id { ABROAD => Some((ABROAD, "70/20/10 world stock mix", "fixed weights, yearly rebalance")), AGE => Some((AGE, "Age-based asset mix", "fixed weights, yearly rebalance")), SAFETY => Some((SAFETY, "Safety-first shifting", "floor-based shift to bills")), SMALL_VALUE => Some((SMALL_VALUE, "Small value tilt", "fixed weights, yearly rebalance")), SEASONS => Some((SEASONS, "Robbins All Seasons mix", "fixed weights, yearly rebalance")), TWELVE => Some((TWELVE, "Israelsen 7Twelve mix", "fixed weights, yearly rebalance")), MODEL_MIX => Some((MODEL_MIX, "Merrill model portfolios", "fixed weights, yearly rebalance")), _ => None }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
