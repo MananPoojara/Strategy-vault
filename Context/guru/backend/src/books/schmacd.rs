@@ -184,9 +184,13 @@ fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>],
     let white = |i: usize| c[i] > o[i];
     let black = |i: usize| c[i] < o[i];
     let range = |i: usize| h[i] - l[i];
-    let wm = |i: usize| white(i) && o[i] <= l[i] + 0.2 * range(i) && c[i] >= h[i] - 0.2 * range(i);
-    let bm = |i: usize| black(i) && o[i] >= h[i] - 0.2 * range(i) && c[i] <= l[i] + 0.2 * range(i);
-    let inside = |i: usize, j: usize| o[j].max(c[j]) <= o[i].max(c[i]) && o[j].min(c[j]) >= o[i].min(c[i]) && body(j) < body(i);
+    // R4 #923: within 1e-9 relative of a limit is that limit
+    let e = |i: usize| 1e-9 * o[i].abs();
+    let le = |i: usize, a: f64, b: f64| a <= b + e(i);
+    let large = |i: usize| le(i, avg(i), body(i));
+    let wm = |i: usize| white(i) && le(i, o[i], l[i] + 0.2 * range(i)) && le(i, h[i] - 0.2 * range(i), c[i]);
+    let bm = |i: usize| black(i) && le(i, h[i] - 0.2 * range(i), o[i]) && le(i, c[i], l[i] + 0.2 * range(i));
+    let inside = |i: usize, j: usize| o[j].max(c[j]) <= o[i].max(c[i]) && o[j].min(c[j]) >= o[i].min(c[i]) && !le(i, body(i), body(j));
     let engulfs = |i: usize| black(i - 1) && white(i) && o[i] < c[i - 1] && c[i] > o[i - 1];
     let upper = |i: usize| h[i] - o[i].max(c[i]);
     let lower = |i: usize| o[i].min(c[i]) - l[i];
@@ -199,18 +203,18 @@ fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>],
         // the first bar of the pattern ending on p
         let start = match pat {
             0 => engulfs(p).then_some(p - 1),
-            1 => (bm(p - 1) && body(p - 1) >= avg(p - 1) && wm(p) && o[p] < c[p - 1] && c[p] > (o[p - 1] + c[p - 1]) / 2.0 && c[p] < o[p - 1]).then_some(p - 1),
-            2 => (body(p - 1) >= avg(p - 1) && inside(p - 1, p)).then_some(p - 1),
+            1 => (bm(p - 1) && large(p - 1) && wm(p) && o[p] < c[p - 1] && !le(p, c[p], (o[p - 1] + c[p - 1]) / 2.0) && c[p] < o[p - 1]).then_some(p - 1),
+            2 => (large(p - 1) && inside(p - 1, p)).then_some(p - 1),
             3 => (wm(p - 2) && wm(p - 1) && wm(p) && c[p - 1] > c[p - 2] && c[p] > c[p - 1]).then_some(p - 2),
             // surge, two or three days of consolidation (the first inside it), engulfing marubozu
-            4 => [3, 4].into_iter().map(|d| p - d).find(|&s| wm(s) && body(s) >= avg(s) && inside(s, s + 1) && wm(p) && engulfs(p)),
-            5 => (black(p - 2) && body(p - 2) >= avg(p - 2) && body(p - 1) < avg(p - 1) && o[p - 1] < c[p - 2] && white(p) && body(p) >= avg(p)).then_some(p - 2),
+            4 => [3, 4].into_iter().map(|d| p - d).find(|&s| wm(s) && large(s) && inside(s, s + 1) && wm(p) && engulfs(p)),
+            5 => (black(p - 2) && large(p - 2) && !large(p - 1) && o[p - 1] < c[p - 2] && white(p) && large(p)).then_some(p - 2),
             // hammer (short: shooting star) and inverted hammer (short: hanging man)
-            6 => (body(p) < avg(p) && lower(p) >= 2.0 * body(p) && upper(p) <= body(p) && range(p) > 0.0).then_some(p),
-            7 => (body(p) < avg(p) && upper(p) >= 2.0 * body(p) && lower(p) <= body(p) && range(p) > 0.0).then_some(p),
+            6 => (!large(p) && le(p, 2.0 * body(p), lower(p)) && le(p, upper(p), body(p)) && range(p) > 0.0).then_some(p),
+            7 => (!large(p) && le(p, 2.0 * body(p), upper(p)) && le(p, lower(p), body(p)) && range(p) > 0.0).then_some(p),
             // dragonfly / gravestone doji (short: the two change places)
-            8 => (range(p) > 0.0 && body(p) <= 0.1 * range(p) && upper(p) <= 0.1 * range(p)).then_some(p),
-            9 => (range(p) > 0.0 && body(p) <= 0.1 * range(p) && lower(p) <= 0.1 * range(p)).then_some(p),
+            8 => (range(p) > 0.0 && le(p, body(p), 0.1 * range(p)) && le(p, upper(p), 0.1 * range(p))).then_some(p),
+            9 => (range(p) > 0.0 && le(p, body(p), 0.1 * range(p)) && le(p, lower(p), 0.1 * range(p))).then_some(p),
             _ => None,
         };
         let Some(s) = start else { continue };
