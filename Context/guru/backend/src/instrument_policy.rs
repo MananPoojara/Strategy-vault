@@ -272,7 +272,7 @@ pub const INTRADAY_W1:&[&str]=&["ats_10pct_oops","ats_wide_range_gap","btp2_10pc
 pub const INTRADAY_W1_SPX:&[&str]=&["hfm_vix","baboops_oops","lwlts_mon_vb","jb30d_gap_tick"];
 pub fn intraday_w1_id(id:&str)->bool {INTRADAY_W1.contains(&id) || intraday_w1_spx_id(id)}
 pub fn intraday_w1_spx_id(id:&str)->bool {INTRADAY_W1_SPX.contains(&id) || crate::books::tcdt::same_day_orb(id) || crate::intraday_w2b::spx_id(id) || crate::intraday_w3::k38_spx(id) || crate::intraday_ep::spx_id(id)} // + intraday wave 2b, lane K38, lane K42
-pub fn intraday_tickers(id:&str)->&'static [&'static str] {if crate::intraday_ep::k5_us(id) {&["SPY","NIFTY 50","NIFTYBANK"]} else if crate::intraday_w3::p175_only(id) {&["NIFTYBANK"]} else if crate::intraday_ep::m1(id) || crate::intraday_w2b::india_only(id) {&["NIFTY 50","NIFTYBANK"]} else if crate::intraday_w3::india_held(id,"NIFTYBANK") && !crate::intraday_w3::india_held(id,"NIFTY 50") {&["SPY","SPX","NIFTY 50"]} else if crate::intraday_w3::india_held(id,"NIFTY 50") && !crate::intraday_w3::india_held(id,"NIFTYBANK") {&["SPY","SPX","NIFTYBANK"]} else if crate::intraday_w3::india_held(id,"NIFTY 50") {&["SPY","SPX"]} else if crate::intraday_w3::spx_held(id) {&[]} else if crate::intraday_w3::spy_id(id) || crate::intraday_ep::spy_only(id) {&["SPY"]} else if intraday_w1_spx_id(id) {&["SPX"]} else if crate::intraday_ep::us_id(id) || crate::intraday_w3::k38_us(id) {&["SPY","SPX"]} else {INTRADAY_P1_TICKERS}} // #177: SPY-only / SPX withheld; EP US-clock rules; lane K38: US minute series only
+pub fn intraday_tickers(id:&str)->&'static [&'static str] {if id=="hgrail_bracket" {&["SPY"]} else if crate::intraday_ep::k5_us(id) {&["SPY","NIFTY 50","NIFTYBANK"]} else if crate::intraday_w3::p175_only(id) {&["NIFTYBANK"]} else if crate::intraday_ep::m1(id) || crate::intraday_w2b::india_only(id) {&["NIFTY 50","NIFTYBANK"]} else if crate::intraday_w3::india_held(id,"NIFTYBANK") && !crate::intraday_w3::india_held(id,"NIFTY 50") {&["SPY","SPX","NIFTY 50"]} else if crate::intraday_w3::india_held(id,"NIFTY 50") && !crate::intraday_w3::india_held(id,"NIFTYBANK") {&["SPY","SPX","NIFTYBANK"]} else if crate::intraday_w3::india_held(id,"NIFTY 50") {&["SPY","SPX"]} else if crate::intraday_w3::spx_held(id) {&[]} else if crate::intraday_w3::spy_id(id) || crate::intraday_ep::spy_only(id) {&["SPY"]} else if intraday_w1_spx_id(id) {&["SPX"]} else if crate::intraday_ep::us_id(id) || crate::intraday_w3::k38_us(id) {&["SPY","SPX"]} else {INTRADAY_P1_TICKERS}} // #177: SPY-only / SPX withheld; EP US-clock rules; lane K38: US minute series only
 const INTRADAY_W1_SPX_BASIS:&str="Intraday wave 1 (2026-10-24): the book's same-day rule is run on real SPX 1-minute bars (cash index, 2008-01..2026-08; rules that read the open start 2014-01, where the daily SPX open is real), cleaned by library/intraday/m1_normalise.py: padded, no-open and stale-open minutes are removed and never fill; excluded days make no trade. The book's levels are fixed S&P 500 points, so the rule runs only on SPX, at those printed points; on today's index levels they are much smaller relative to price than in the book's years. The book traded S&P 500 futures, so SPX runs are a declared application; cash-index shorts are hypothetical exposure. Stops and entries fill at the level, or at the minute's open when the minute opens through it; conventions for a minute that reaches two levels are stated in the notes. Independent Python ledgers matched the engine with zero mismatches. No book performance is reproduced. Minutes are read through the daily bar (R4 #361 (2), #362): a minute bar outside the day's daily low..high is dropped, and a day with more than a tenth of its bars outside is rejected: the rule skips it (no trade).";
 // ---- end intraday wave 1
 const INTRADAY_P1_BASIS:&str="Intraday phase 1 (2026-10-24): the book's same-day rule is run on real 1-minute bars (SPY 2000-01..2025-10, SPX cash index 2008-01..2026-08, NIFTY 50 2008-01..2026-10, NIFTYBANK 2010-03..2026-04), cleaned by library/intraday/m1_normalise.py: padded, no-open and stale-open minutes are removed and never fill; outage, late-start and truncated days are excluded and make no trade. Stops fill at the level, or at the minute's open when the minute opens through it. The book traded S&P and other futures (and stocks for some setups), so SPY, SPX, NIFTY 50 and NIFTYBANK runs are a declared application, not the author's test; cash-index shorts are hypothetical exposure. Conventions for a minute that reaches two levels are stated in the notes. Licence: the SPY 1-minute and NIFTY 2008-2014 sources state no licence (internal research). Independent Python ledgers matched the engine with zero mismatches. No book performance is reproduced. Minutes are read through the daily bar (R4 #361 (2), #362): a minute bar outside the day's daily low..high is dropped, and a day with more than a tenth of its bars outside is rejected: the rule skips it (no trade).";
@@ -369,6 +369,15 @@ pub fn m3_withdrawn(id:&str,ticker:&str)->bool {
 }
 fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if !intraday_p1(def) || (!native_stock && (intraday_tickers(def.id).contains(&ticker) || crate::fut1::applies(def.id,ticker))) {return None;} // R4 #416: FUT1 re-opening
+    if def.id=="hgrail_bracket" { // R4 #986
+        let why=match ticker {
+            "SPX" => "On SPX 6.1 percent of the trades change when the two extremes inside one minute are taken in the other order (SPY 2.7, limit 5), and the first-minute open of the cash index is stale.",
+            "NIFTY 50" => "On NIFTY 50 5.6 percent of the trades change when the two extremes inside one minute are taken in the other order (SPY 2.7, limit 5).",
+            "NIFTYBANK" => "On NIFTYBANK 8.1 percent of the trades change when the two extremes inside one minute are taken in the other order (SPY 2.7, limit 5).",
+            _ => "The rule needs prices inside the day, and it has been published on SPY 1-minute bars only.",
+        };
+        return Some(Issue{status:"needs_data",note:format!("Not published on {ticker}: this card runs only on SPY. {why}")});
+    }
     if crate::intraday_ep::k5_us(def.id) { // lane K5 (REV-1217a, R4 #476): SPY and the NIFTY futures run, the SPX cash-index minutes are a comparison only
         return Some(Issue{status:"needs_data",note:format!("The tradable run of this rule is SPY (US minutes) and the NIFTY 50 / NIFTYBANK futures 1-minute series; the {ticker} cash-index minutes are a comparison only (R4 #476, #177a), so no {ticker} result is published.")});
     }
@@ -1390,6 +1399,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.book==crate::books::hpfin::BOOK {return stock("Hilpisch, Python for Finance, Chapter 15 pp.485-488: the SMA(42) / SMA(252) crossover is shown on Apple stock; run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets; the India run is a declared application); UNVERIFIED");} // lane K4 D000739
     if def.book==crate::books::bdarv::BOOK {return stock("Burns, How I Made Money Using the Nicolas Darvas System, Chapter 9 Rules: a stock method (the 52-week and all-time high, the two-times-the-low screen and the volume test need the stock's own series), run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets; the India run is a declared application); UNVERIFIED");} // lane K4 D080666
     if def.book==crate::books::csgts::BOOK && def.id!=crate::books::csgts6::ID {return stock("Alexander, Streetsmart Guide to Timing the Stock Market, pp.92-94: OBV is a stock volume indicator (the book applies it to stocks such as General Electric), run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets; the India run is a declared application); UNVERIFIED");} // lane K4 D039296
+    // R4 #984 ADD 2 / #962: single stocks refused, the order inside the day decides over 5 % of their trades
+    if def.id=="kzmzn_key_rev" {return requirement("index_or_etf",&["index","etf"],"Not published for single stocks: the stop and the sell limit are both reached within one day in 5.7 % of US stock trades and 7.2 % of India stock trades (limit 5 %), and daily prices do not show which came first. Indices and ETFs only.");}
     if let (Some(a),"ovmig")=(admission(def),def.book) {let mut p=requirement("etf_or_stock",&["etf","individual_stock"],a.basis);p.preferred_basket=Some("nifty50");p.market_adaptation=true;return p;} // REV-1219l: no cash indices, their volume column has no instrument behind it
     if let Some(a)=admission(def) {let mut p=requirement("index_etf_or_stock",&["index","etf","individual_stock"],a.basis);p.preferred_basket=Some("nifty50");p.market_adaptation=true;return p;} // per-book ADMISSION table
     if let Some(p)=schaap_policy(def) {return p;} // Schaap block
@@ -2203,6 +2214,19 @@ mod tests {
                     assert_eq!(policy(d).requirement,"individual_stock");
                     for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
                     assert!(check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none());
+                    continue;
+                }
+                if d.id=="kzmzn_key_rev" { // R4 #984 ADD 2: order-dependent on over 5 % of single-stock trades, so indices and ETFs only
+                    assert_eq!(policy(d).requirement,"index_or_etf");
+                    for t in ["AAPL","RELIANCE"] {assert!(check(d,t,true).is_some(),"{t}");}
+                    for t in ["SPY","QQQ","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none(),"{t}");}
+                    continue;
+                }
+                if d.id=="hgrail_bracket" { // R4 #986: SPY only
+                    assert_eq!(policy(d).requirement,"declared_index_timing");
+                    assert!(check(d,"SPY",false).is_none());
+                    for t in ["SPX","NIFTY 50","NIFTYBANK","QQQ","NDX","DJI","NIFTYMIDCAP100"] {assert!(check(d,t,false).is_some(),"{t}");}
+                    assert!(check(d,"AAPL",true).is_some());
                     continue;
                 }
                 if d.id.starts_with("capttm_haurlan") { // market breadth times an index or index ETF, never one stock

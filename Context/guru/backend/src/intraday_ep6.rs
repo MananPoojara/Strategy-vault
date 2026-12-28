@@ -255,7 +255,9 @@ pub const IDS: &[&str] = &[
     // lane R2E (R4 #311): Nguyen's Impact system (books::jnits St::walk: the entry stop, the stop and the 1R/2R targets)
     "jnits_impact",
     // lane PE (R4 #319): Pezzutti (books::scpezz walk: entry stop, exit limit, reversing stop), Mitchell (books::scmitch walk: close stop, exit stop)
-    "scpezz_vbo", "scmitch_lowstop", "scmitch_lrexit", "scmitch_atr"];
+    "scpezz_vbo", "scmitch_lowstop", "scmitch_lrexit", "scmitch_atr",
+    // R4 #991: two opposite stops; SPY and SPX in effect (India is withdrawn under #179)
+    "lwdtfo_vb_open"];
 
 /// #243 (c): ids whose convention result fails the pre-set #177 tests against the resolved result on the minute window:
 /// only the minute window is published (resolved), the earlier years are withdrawn.
@@ -281,7 +283,9 @@ pub const WINDOW_ONLY: &[&str] = &["btp2_8day_hl_reversal_long", "btp2_8day_hl_r
     "jnits_impact",
     // lane PE (R4 #319): Pezzutti (#243 (a) sign flip on SPY) and Mitchell (lead decision R4 #325: #240 (3) + the 15-25% same-day share,
     // not a #177 failure; scmitch_atr held), published on the SPY/SPX minute window only (gate allowed SPY, SPX)
-    "scpezz_vbo", "scmitch_lowstop", "scmitch_lrexit", "scmitch_atr"];
+    "scpezz_vbo", "scmitch_lowstop", "scmitch_lrexit", "scmitch_atr",
+    // R4 #991: two opposite stops; SPY and SPX in effect (India is withdrawn under #179)
+    "lwdtfo_vb_open"];
 
 /// Decisions #231/#234 (lane K63, R4 #255): EP6 minute-window results on NSE cash-index minutes that are India-better than
 /// tradable SPY over the same dates on both magnitude tests (average trade > 3x and > 0.003 pp above; compounded > 10x, or
@@ -314,6 +318,8 @@ const AMB: &str = "Held (decision #243, lane K59): on SPX's real 1-minute bars o
 const THIN: &str = "Held (decision #243, lane K59): more than 5% of its trades enter at a stop or limit level and reach an exit level the same day, so the daily bar cannot say which came first (#240), and fewer than 10 of its trades fall inside the 1-minute window, so the order cannot be resolved on real minutes. No results are published.";
 const WINDOW_NOTE: &str = "Not published on this ticker (decision #243 (c), lane K59): the daily-bar convention changes this rule's result materially against the real 1-minute order, so only the minute-resolved window of the 1-minute tickers (SPY, SPX, NIFTY 50, NIFTYBANK) is published.";
 
+const VB_OPEN_NOTE: &str = "Not published on this market: this card runs only on SPY and SPX. Its two opposite stops can both fill on one day, and only the 1-minute bars held for those two show which came first. On daily bars that order decides 26.5-43.0% of the trades and, counting knock-on, changes 23.9-41.5% of them (measured on 56 markets, R4 #991).";
+
 /// R4 #175/#240/#308 (lanes R2D, X2): a daily-convention rule whose share of order-dependent same-day trades exceeds the 5%
 /// limit on some tickers is published ONLY on the tickers in its measured list: indices/ETFs with at most 5% such trades over the
 /// default window (authors/titles-1030/X2w/tbpk_share.tsv, every index/ETF in the vault; the 1-minute tickers count their
@@ -326,7 +332,7 @@ pub const TICKER308_OK: &[(&str, &[&str])] = &[("tbpk_first_prize",
     "GLD", "IEI", "SPX", "SPY", "TLT", "VNQ", "XLB", "XLF", "XLP", "XLU", "XLV", "NIFTY 50", "NIFTYBANK", "NIFTY BANK", "NIFTYIT", "NIFTYMIDCAP100", "NIFTYMIDCAPSELECT",
     "NIFTY MIDCAP 100", "NIFTY MIDCAP SELECT", "NIFTY IT"])];
 const RSIC308_NOTE: &str = "Not published on this ticker (decisions #175, #240, #308, lane I2): the half target and the stop can both trade on the entry or a held day, which a daily bar cannot order. It is published only on the indices and ETFs where at most 5% of its trades are left to the daily convention (the order-dependent days that real 1-minute files do not settle, measured over the default history; DJI over its published window, 2016 on: 5 of 78 trades, 6.41%). On this ticker more than 5% are (DIA, DJI, EPP, EWD, EWG, EWN, EWS, EWT, EWY, EWZ, EZU, IEF, IWM, LQD, MDY, NDX, QQQ, SHY, SMH, TLH, XLE, XLI, XLK, XLY), or it is a single stock: no stock has 1-minute files and the share is not measured per stock, so stocks are refused.";
-const TICKER308_NOTE: &str = "Not published on this ticker (decisions #175, #240, #308, lane X2): this rule enters at a stop and its initial stop can trade the same day, which a daily bar cannot order. It is published only on the indices and ETFs where at most 5% of its trades depend on that order (measured over the default history) or where 1-minute files settle it. On this ticker more than 5% do (AGG 2 of 20, EFA 2 of 22, EWA 2 of 26, EWQ 3 of 33, EWS 1 of 19, EWY 2 of 25, IEF 2 of 19, IEI 1 of 16, IWM 2 of 25, LQD 2 of 16, NDX 2 of 16, NIFTYMIDCAP100 1 of 17, QQQ 2 of 16, VNQ 3 of 28, XLE 2 of 29, XLF 4 of 29, XLP 2 of 24, XLY 2 of 22), or it is a single stock: no stock has 1-minute files and the share is not measured per stock, so stocks are refused.";
+const TICKER308_NOTE: &str = "Not published on this ticker (decisions #175, #240, #308, lane X2): this rule enters at a stop and its initial stop can trade the same day, which a daily bar cannot order. It is published only on the indices and ETFs where at most 5% of its trades depend on that order (measured over the default history) or where 1-minute files settle it. On this ticker more than 5% do (AGG 2 of 20, EFA 2 of 22, EWA 2 of 26, EWQ 3 of 34, EWS 1 of 19, EWY 2 of 25, IEF 2 of 19, IEI 1 of 16, IWM 2 of 25, LQD 2 of 16, NDX 2 of 16, NIFTYMIDCAP100 1 of 17, QQQ 2 of 16, VNQ 3 of 28, XLE 2 of 29, XLF 4 of 29, XLP 2 of 24, XLY 2 of 22), or it is a single stock: no stock has 1-minute files and the share is not measured per stock, so stocks are refused.";
 
 /// The hold or minute-window refusal for (id, ticker), if any (instrument_policy::tradable_check_issue).
 pub fn held_note(id: &str, ticker: &str) -> Option<&'static str> {
@@ -338,6 +344,7 @@ pub fn held_note(id: &str, ticker: &str) -> Option<&'static str> {
         if ticker == "SPX" { return Some(SPX179_NOTE); }
         if matches!(ticker, "NIFTY 50" | "NIFTYBANK" | "NIFTY BANK") { return Some(SPX179_INDIA); }
     }
+    if id == "lwdtfo_vb_open" && !matches!(ticker, "SPY" | "SPX" | "NIFTY 50" | "NIFTYBANK" | "NIFTY BANK") { return Some(VB_OPEN_NOTE); }
     (WINDOW_ONLY.contains(&id) && !matches!(ticker, "SPY" | "SPX" | "NIFTY 50" | "NIFTYBANK" | "NIFTY BANK")).then_some(WINDOW_NOTE)
 }
 
@@ -351,14 +358,20 @@ pub fn add_param(id: &str, v: &mut Vec<ParamDef>) {
     }
 }
 
+/// Rows [a, b) a minute file first..last holds for a WINDOW_ONLY run; NIFTY 50 stops before the rejected cash minutes.
+/// One copy for window() and readiness::minute_window (R4 #995).
+pub fn held(r: &[crate::Row], first: &str, last: &str) -> (usize, usize) {
+    let bad = |r: &crate::Row| r.ticker == "NIFTY 50" && r.date.as_str() >= crate::intraday_w2b::NIFTY_BAD_FROM && !crate::fut1::active();
+    (r.partition_point(|r| r.date.as_str() < first), r.partition_point(|r| r.date.as_str() <= last && !bad(r)))
+}
+
 /// #243 (c): the run window clamped to the ticker's minute file for WINDOW_ONLY ids with the resolver on (None: the window
 /// and the minute file do not overlap); otherwise the window unchanged.
 pub fn window(id: &str, x: &crate::connors::Ctx, from: usize, to: usize, p: &Params) -> Option<(usize, usize)> {
     if !(WINDOW_ONLY.contains(&id) && on(id, p)) { return Some((from, to)); }
     // no minutes loaded (a unit-test context, or a ticker without minute files, which held_note already refuses): unchanged
     let Some(m) = x.minutes else { return Some((from, to)) };
-    let bad = |r: &crate::Row| r.ticker == "NIFTY 50" && r.date.as_str() >= crate::intraday_w2b::NIFTY_BAD_FROM && !crate::fut1::active(); // rejected minutes
-    let (a, b) = (x.r.partition_point(|r| r.date.as_str() < m.first()), x.r.partition_point(|r| r.date.as_str() <= m.last() && !bad(r)));
+    let (a, b) = held(x.r, m.first(), m.last());
     let (f, t) = (from.max(a), to.min(b.checked_sub(1)?));
     (f <= t).then_some((f, t))
 }

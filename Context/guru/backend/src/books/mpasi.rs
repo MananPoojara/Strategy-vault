@@ -51,14 +51,14 @@ fn catalogue_raw() -> Vec<StrategyDef> {
 /// Lane D2 (16 Nov 2026, R4 #340, #339): the printed two-leg rule (p.101), with the 3-month commercial-paper yield replaced by the
 /// Norgate 3-month Eurodollar rate, on the Norgate S&P 500 continuous contract (futures::CARDS_D2).
 pub const CP_ID: &str = "mpasi_cp_sp_ma12";
-const CP_NOTE: &str = "[Declared adaptation, R4 #340; UNVERIFIED, 2 declared substitutions and 4 unstated details, R4 #339/#343] The book's rule needs the 3-month commercial-paper yield and the S&P Composite. The vault holds neither series as such. Substitutions: (1) the commercial-paper yield is replaced by the 3-month Eurodollar rate = 100 minus the Norgate Eurodollar (&GE) continuous-contract close, the nearest real money-market rate we hold (book: commercial paper; 1982-02 onward only); 100 minus the futures close is a FORWARD 3-month rate (the rate for a quarter starting at the contract's expiry, not the spot rate), and it is taken from the back-adjusted continuous series, so its level is shifted at each roll and only its change against its own 12-month average is meaningful; (2) the S&P Composite is replaced by the Norgate S&P 500 (&SP) continuous contract, back-adjusted daily bars, roll method not stated by the vendor, ends 2020-09-11. Unstated card-specific choices (R4 #343, 4): (a) the month end is the last trading day of the month (the last bar of the data never counts); (b) the S&P 12-month average includes the signal month; (c) the rate's 12-month average includes the signal month; (d) both averages are simple averages of month-end values. Printed, so not choices: the S&P leg counts at-or-above (p.105) and the rate leg strictly below (p.101). Engine conventions, labelled not counted: the fill is the month-end close, one position, the 12-month warm-up. Long when both legs are favorable at a month end, otherwise cash. The book prints no results for this rule. Close-only rule: no same-day order question (#240: 0 trades), clamp_open false.";
+const CP_NOTE: &str = "[Declared adaptation, R4 #340; UNVERIFIED, 2 declared substitutions and 4 unstated details, R4 #339/#343] The book's rule needs the 3-month commercial-paper yield and the S&P Composite. The vault holds neither series as such. Substitutions: (1) the commercial-paper yield is replaced by the 3-month Eurodollar rate = 100 minus the Norgate Eurodollar (&GE) continuous-contract close, the nearest real money-market rate we hold (book: commercial paper; 1982-02 onward only). The close is read UNADJUSTED, the quoted price (R4 #985: 100 minus a back-adjusted price is not a yield); 100 minus the futures close is a FORWARD 3-month rate (the rate for a quarter starting at the contract's expiry, not the spot rate), and at a contract roll the quoted level steps to the next contract's rate; (2) the S&P Composite is replaced by the Norgate S&P 500 (&SP) continuous contract, back-adjusted daily bars, roll method not stated by the vendor, ends 2020-09-11. Unstated card-specific choices (R4 #343, 4): (a) the month end is the last trading day of the month (the last bar of the data never counts); (b) the S&P 12-month average includes the signal month; (c) the rate's 12-month average includes the signal month; (d) both averages are simple averages of month-end values. Printed, so not choices: the S&P leg counts at-or-above (p.105) and the rate leg strictly below (p.101). Engine conventions, labelled not counted: the fill is the month-end close, one position, the 12-month warm-up. Long when both legs are favorable at a month end, otherwise cash. The book prints no results for this rule. Close-only rule: no same-day order question (#240: 0 trades), clamp_open false.";
 fn catalogue_all() -> Vec<StrategyDef> {
     let mut v = catalogue_raw();
     v.push(StrategyDef { id: CP_ID, name: "S&P 12-month MA and 3-month rate below its 12-month average (Pring p.101), long or cash", group: "Ch.5 (p.101)",
         session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &["E|\"Favorable periods for equity ownership under this approach require the yield on three-month commercial paper to be below its 12-month average and for the S&P Composite to be above its 12-month moving average.\" (p.101): buy at the month-end close when both hold",
                  "X|\"All other conditions are regarded as unfavorable\" (p.101): sell to cash at the month-end close",
-                 "F|[Labelled reading, R4 #340] rate = 100 - Norgate Eurodollar close (&GE) in place of commercial paper; S&P = Norgate &SP continuous contract; monthly closes, simple 12-month averages"],
+                 "F|[Labelled reading, R4 #340] rate = 100 - Norgate Eurodollar close (&GE, unadjusted) in place of commercial paper; S&P = Norgate &SP continuous contract; monthly closes, simple 12-month averages"],
         notes: CP_NOTE, claim: None });
     v
 }
@@ -81,7 +81,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     // lane D2: the rate leg. rate = 100 - Eurodollar close on each month-end bar (the Eurodollar bar of that date, else its last earlier bar)
     let rate_ok: Vec<bool> = if id == CP_ID {
         let Some(ge) = crate::futures::rows("&GE") else { return Some(vec![]) }; // no Eurodollar loaded: futures::data2_issue refuses the card before any run is shown
-        let rate = crate::second::align("&GE", x.r, ge).carried(crate::second::Field::C).into_iter().map(|c| 100. - c).collect::<Vec<f64>>();
+        // R4 #985: 100 minus a back-adjusted price is not a yield, so the quoted price (same dates as the adjusted rows)
+        let Some(raw) = crate::futures::quoted_close("&GE") else { return Some(vec![]) };
+        let s = crate::second::align("&GE", x.r, ge);
+        let rate: Vec<f64> = s.at.iter().map(|a| a.and_then(|k| raw.get(&ge[k].date)).map_or(f64::NAN, |c| 100. - c)).collect();
         let rv: Vec<f64> = idx.iter().map(|&i| rate[i]).collect();
         let rma = sma(&rv, n);
         (0..idx.len()).map(|k| rv[k].is_finite() && rma[k].is_finite() && rv[k] < rma[k]).collect()
@@ -99,4 +102,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Row;
+    #[test]
+    fn the_rate_leg_reads_the_quoted_eurodollar_price() { // R4 #985
+        let row = |k: usize, c: f64| Row { ticker: "t".into(), date: format!("{}-{:02}-28", 2000 + k / 12, k % 12 + 1), open: c, high: c, low: c, close: c, volume: None };
+        let r: Vec<Row> = (0..40).map(|k| row(k, 100. + k as f64)).collect();
+        // quoted price falls then rises (rate rises, then falls below its average); the back-adjusted one is flat, so it never signals
+        let ge: &'static [Row] = Box::leak((0..40).map(|k| row(k, 50.)).collect::<Vec<_>>().into_boxed_slice());
+        let raw: &'static _ = Box::leak(Box::new(r.iter().enumerate().map(|(k, b)| (b.date.clone(), 90. + (k as f64 - 20.).abs() * 0.1)).collect()));
+        crate::futures::TEST_ROWS.with(|t| t.borrow_mut().insert("&GE", ge));
+        crate::futures::TEST_RAW.with(|t| t.borrow_mut().insert("&GE", raw));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(CP_ID, &x, 0, 39, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1, "one buy once the quoted rate turns down");
+        assert!(t[0].open && t[0].legs[0].i > 20);
+    }
 }

@@ -252,7 +252,7 @@ pub fn carried_issue(x: &Ctx, names: &[&str], from: usize, to: usize) -> Option<
     let data = crate::books::rotation::PRELOADED.get()?;
     if to < from { return None; }
     let n = to - from + 1;
-    legacy(x).into_iter().filter(|(name, _, kind)| !matches!(kind, Kind::Exact) && names.contains(&name.as_str())).find_map(|(name, sym, _)| {
+    legacy(x).into_iter().filter(|(name, _, kind)| !matches!(kind, Kind::Exact) && (names.contains(&name.as_str()) || (name == "DX_CLOSE" && names.contains(&"DX_RAW")))).find_map(|(name, sym, _)| {
         let k = align(sym, x.r, data.get(sym)?).carried_bars(from, to);
         (k * 20 > n).then(|| Issue { status: "needs_data", note: format!(
             "{name} ({sym}) has no bar of its own on {k} of the {n} trading days in this period, so its last value is carried on more than 5% of the bars (decision #223); the result is withheld. Choose a period in which {sym} trades on the same days.") })

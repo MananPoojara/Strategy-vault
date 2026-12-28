@@ -110,6 +110,29 @@ fn fut_vol_of<'a>(ctx:&'a Ctx,def:&StrategyDef)->Option<&'a [f64]> {
 fn minute_path(ctx:&Ctx,def:&StrategyDef,p:&Params)->bool {crate::instrument_policy::intraday_p1(def) && p.get("path").map_or(true,|v| *v>=0.5)
     && !(crate::books::tcdt::same_day_orb(def.id) && crate::futures::ctx_market(ctx).is_some())} // R4 #921: daily bars decide a one-sided ORB
 
+/// R4 #989: cards that decide on the FUT1 minutes in their own code (the #416 wrapper cards are fut1::applies).
+const FUT_READERS:&[&str]=&[
+    "aanto_trend_one", "acbff_fut_2hl_2", "acbff_fut_2hl_3", "acbff_fut_5c1_perp", "acbff_fut_5c_perp",
+    "acbff_fut_rx_filter", "adtfl_orb5", "aktorb_orb5", "atm03_fut_or_rev", "atm04_fut_vomund",
+    "atm10_fut_one_pct", "bbttw_fast_dance", "bellafiore_gman_pullback", "bk51362_m15", "bk51362_m30",
+    "bytob_ten_oclock_bulls", "dmpub_epfft1", "dmpub_epfft5", "dmpub_fm4", "dmpub_poly4",
+    "dturbo_ft", "jbudt_volspike", "kho5_sd_scalp", "ncfta_rsi_cross", "ndt1_neural_dt1",
+    "ndt60_neural_dt60", "pvbs_cam_h4", "sdrbk_rbreaker", "sedt_open_trend_run", "sprfs_fut_hvr_nr4",
+    "sprfs_fut_hvr_nr4ib", "sprfs_fut_nr4ib", "tdscal_scalper", "tmem_bounce", "tmem_escalator",
+    "tmem_modesc", "tmem_opening", "tmem_wider", "ymgap_fade"];
+/// R4 #989 (7): (first day, last day, " futures" or "") of the 1-minute series a run of `def` reads here; check, auto_start and auto_end all use it.
+fn minute_window<'a>(ctx:&Ctx<'a>,def:&StrategyDef,p:&Params)->Option<(&'a str,&'a str,&'static str)> {
+    let fut=ctx.fut.filter(|_|FUT_READERS.contains(&def.id) || ctx.r.first().is_some_and(|r|crate::fut1::applies(def.id,&r.ticker)));
+    if let Some(f)=fut {return Some((f.first(),f.last()," futures"));}
+    let m=ctx.minutes?;
+    // R4 #995: a WINDOW_ONLY card trades only the held minutes, so its yearly figures cover only those
+    if crate::intraday_ep6::WINDOW_ONLY.contains(&def.id) && crate::intraday_ep6::on(def.id,p) {
+        let (a,b)=crate::intraday_ep6::held(ctx.r,m.first(),m.last());
+        return (a<b).then(||(ctx.r[a].date.as_str(),ctx.r[b-1].date.as_str(),""));
+    }
+    minute_path(ctx,def,p).then(||(m.first(),m.last(),""))
+}
+
 /// The END_SERIES entry of `def`, or the series the chosen setting makes the rule read instead.
 fn end_series(ctx:&Ctx,def:&StrategyDef,p:&Params)->Vec<String> {
     let set=|k:&str|p.get(k).copied().unwrap_or(0.);
@@ -151,7 +174,7 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
     // first, so its wording wins over the plain VIX.Open series end on the same day
     if let (end,Some(_))=vix_open_end(ctx,def,to) {ends.push((Some(end),"real India VIX opens (from 1-minute India VIX)".into()));}
     let minutes=minute_path(ctx,def,p);
-    if let Some(m)=ctx.minutes.filter(|_|minutes) {ends.push((upto(m.last()),format!("1-minute bars for {ticker}")));}
+    if let Some((_,last,kind))=minute_window(ctx,def,p) {ends.push((upto(last),format!("1-minute{kind} bars for {ticker}")));}
     if let Some((_,last))=crate::options::coverage(def.id,ctx).filter(|_|crate::instrument_policy::options_p2(def)) {ends.push((upto(&last),format!("option prices for {ticker}")));}
     // R4 #781 round 2: the super model scores Value Line but does not require it (that would move the start to 1961); the run still ends with the series.
     for name in india_vxo_close(def,ctx,required_series(def,p,minutes)).into_iter().filter(|n|!event_column(n)).chain((def.id=="mzwws_super_model").then_some("VALUE_LINE_GEOM")) {
@@ -882,10 +905,12 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     }
     // ---- intraday phase 1: minute-path rules need this ticker's 1-minute bars over the whole window
     let minute_path=minute_path(ctx,def,p);
-    if minute_path {
-        let Some(m)=ctx.minutes else { return issue("needs_data","This day-trade rule needs real 1-minute bars to know which price came first during the day; none are loaded for this instrument. No daily-bar substitute is used.") };
-        if ctx.r[from].date.as_str()<m.first() { return issue("needs_data",format!("Required 1-minute bars begin on {}. The selected period includes earlier days with no minute data; choose a fully covered period.",m.first())); }
-        if ctx.r[to].date.as_str()>m.last() { return issue("needs_data",format!("Required 1-minute bars end on {}. The selected period runs past them; choose a period that ends by then (no later prices are estimated).",m.last())); }
+    if minute_path && ctx.minutes.is_none() { return issue("needs_data","This day-trade rule needs real 1-minute bars to know which price came first during the day; none are loaded for this instrument. No daily-bar substitute is used."); }
+    if let Some((first,last,kind))=minute_window(ctx,def,p) {
+        let ticker=ctx.r[0].ticker.as_str();
+        if ctx.r[from].date.as_str()<first { return issue("needs_data",if kind.is_empty() {format!("Required 1-minute bars begin on {first}. The selected period includes earlier days with no minute data; choose a fully covered period.")}
+            else {format!("1-minute futures bars for {ticker} begin on {first}. The selected period includes earlier days with no futures minute data; choose a fully covered period.")}); }
+        if ctx.r[to].date.as_str()>last { return issue("needs_data",format!("Required 1-minute{kind} bars end on {last}. The selected period runs past them; choose a period that ends by then (no later prices are estimated).")); }
     }
     // ---- end intraday phase 1
     // ---- options phase 2: option rules need this underlying's real option prices over the whole window
@@ -1587,6 +1612,24 @@ mod auto_end_tests { // auto-end (24 Oct 2026): data that ends before the reques
         assert!(check(&ctx,&d,start,end,&p).is_none());
         assert_eq!(auto_end(&ctx,&d,0,399,&Params::from([("path".into(),0.)])),(399,None),"the daily path reads no minutes");
     }
+    /// R4 #989: a run ends with the minutes it reads: futures readers with FUT1 (longer or shorter than cash), others with cash.
+    #[test]
+    fn futures_minute_cards_end_with_the_futures_file() {
+        let r=bars("NIFTY 50",400);let p=Params::new();
+        let load=|d:String|&*Box::leak(Box::new(crate::intraday::Minutes::load(&d,"NIFTY 50").unwrap()));
+        for (cash,fut) in [(300,379),(379,300)] {
+            let mut ctx=Ctx::new(&r,&r,&[]);
+            ctx.minutes=Some(load(dir(&format!("c989-{cash}"),&r,0,cash,&["NIFTY_50.m1idx.csv"])));
+            ctx.fut=Some(load(dir(&format!("f989-{fut}"),&r,100,fut,&["NIFTY_50.m1idx.csv"])));
+            for id in ["adtfl_orb5","slct_ct_formula"] { // own reader, #416 wrapper
+                let (end,note)=auto_end(&ctx,&def(id),0,399,&p);
+                assert_eq!(end,fut,"{id}");assert!(note.unwrap().contains("1-minute futures bars for NIFTY 50 end then"));
+                let (start,note)=auto_start(&ctx,0,end,&r[0].date,|f|check(&ctx,&def(id),f,end,&p)).unwrap();
+                assert_eq!(start,100,"{id}");assert!(note.unwrap().contains("1-minute futures bars for NIFTY 50 begin on"),"{id}");
+            }
+            assert_eq!(auto_end(&ctx,&def("ss_momentum_pinball"),0,399,&p).0,cash);
+        }
+    }
     #[test]
     fn volume_end_moves_the_end_for_volume_rules_only() {
         let mut r=bars("SPX",400);for x in &mut r[380..] {x.volume=None;}
@@ -1625,5 +1668,24 @@ mod star_candidate_readiness_tests {
         assert_eq!(check(&x,&d,35,44,&Params::new()).unwrap().status,"needs_data");
         let mut r=rows("SPY");r[5].close=f64::NAN;let x=Ctx::new(&r,&r,&[]);
         assert_eq!(check(&x,&d,35,44,&Params::new()).unwrap().status,"needs_data");
+    }
+}
+
+#[cfg(test)]
+mod window_only_dates_tests {
+    use super::*;
+    #[test]
+    fn window_only_run_starts_and_ends_with_the_held_minutes() {
+        let dir=std::env::temp_dir().join(format!("r4995{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("SPY.m1idx.csv"),"Date,offset,bytes\n2000-01-05,0,0\n2000-01-06,0,0\n").unwrap();
+        let m:&'static crate::intraday::Minutes=Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(),"SPY").unwrap()));
+        let rows:Vec<crate::Row>=(3..=7).map(|d|crate::Row{ticker:"SPY".into(),date:format!("2000-01-{d:02}"),open:100.,high:101.,low:99.,close:100.,volume:None}).collect();
+        let mut ctx=Ctx::new(&rows,&rows,&[]);ctx.minutes=Some(m);
+        let def=crate::connors::catalogue().into_iter().find(|d|d.id=="cov_turtle_s1").unwrap();
+        let mut p=Params::new();
+        assert_eq!(minute_window(&ctx,&def,&p),Some(("2000-01-05","2000-01-06","")));
+        assert_eq!(auto_end(&ctx,&def,2,4,&p).0,3);
+        p.insert("order".into(),0.);
+        assert_eq!(minute_window(&ctx,&def,&p),None);
     }
 }
