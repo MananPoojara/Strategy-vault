@@ -6,10 +6,13 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "svtv2";
 const ID_2B: &str = "svtv2_2b_stop";
+const ID_4D: &str = "svtv2_four_day";
+const ID_4C: &str = "svtv2_four_day_corollary";
+const NOTE_4: &str = "Three counted choices (R4 #1136): (1) an 'intermediate move' is a move of at least 10 percent (the book gives no size; it calls the intermediate trend weeks to months, pdf p.54) (2) measured over the last 63 days (parameter) (3) the profit exit is the opposite signal of the same rule (none is printed; the stop is). The signal is known at a close and fills at the next open. Long and short.";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && def.id == ID_2B,
-    label: "The book shows the 2B rule on NASDAQ and futures charts (p.78); here the printed stop-order rule runs on daily bars of actual indices, ETFs and stocks (US and NSE), long and short as printed (R4 #340).",
-    basis: "Victor Sperandeo, Trader Vic II pp.76-78; independent check authors/needs-data-1224/k1-973/svtv2b_cmp.py.",
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && (def.id == ID_2B || def.id == ID_4D || def.id == ID_4C),
+    label: "The book shows these rules on index and futures charts (p.78, 160-162); here they run on daily bars of actual indices, ETFs and stocks (US and NSE), long and short as printed (R4 #340).",
+    basis: "Victor Sperandeo, Trader Vic II pp.76-78, 160-162 (R4 #1136); independent check authors/needs-data-1224/k1-973/svtv2b_cmp.py.",
 };
 const NOTE_2B: &str = "[8 counted unstated readings, one per item; more than four, so the card stays withheld (R4 #400, #403)] Page numbers are the pdf pages of the extracted file. (1) the previous high (low) = the highest high (lowest low) of the previous 20 days (the book: a short-term, intermediate or major swing, pdf p.76; n is a parameter); (2) 'in an uptrend' (downtrend) = the close before the penetration is above (below) its 50-day average; (3) 'immediately drop below' = within the next 2 days (the printed 1 to 2 days short-term window; 7 to 10 days is the intermediate one); (4) 'fail to carry through' = no close beyond the penetration extreme before the drop; (5) the sell stop fills at the previous high, or at the open if it gaps lower (buy stop above the previous low for the mirror); (6) the profit exit is not printed (only the buy stop at the 2B high, the highest high since the penetration day): the position is closed at the close of the 10th bar after entry (parameter); (7) the stop is tested from the bar after the entry bar, because the order of the entry and the stop inside the entry bar is unknown (R4 #175: the entry bar reaches the stop in 41.5 percent of the SPY and 44.4 percent of the QQQ trades). Long and short as printed. (8) while the sell (buy) stop order works, a new 2B setup is skipped, also after the order is cancelled or runs out; the next one is read from the close of that bar (R4 #973). The book shows one worked NASDAQ trade (sell 640, stop 644) and no result table.";
 
@@ -32,14 +35,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|\"Draw horizontal lines corresponding to the highest and lowest points of the trading range\" (p. 151)",
             "E|\"If the market breaks out above the top horizontal line on heavy volume, buy the market with a sell stop at the point of the breakout\" (p. 151)"],
           "Not coded."),
-        d("svtv2_four_day", "Four-day rule", g10,
-          NotTestable("needs an 'intermediate move' top/bottom chosen after the fact; the only exit given is a stop at the low ('should never trade below the low of 10/9/92 for many months', p. 160)"),
-          &["E|\"When the market has a reversal, in the form of a 4-day up or down sequence from a high or a low, after an intermediate move has taken place, the odds of the trend having changed is very high\" (p. 160)"],
-          "Table 10.1 (DJIA 1926-1985): 25% of intermediate highs/lows immediately followed by a 4-day sequence, 41% within 6 days, 75% within 24 days, 10% none (p. 160). A frequency study, not a trade result. Not coded."),
-        d("svtv2_four_day_corollary", "Four-day corollary", g10,
-          NotTestable("'after a long move of intermediate proportions' is judgement; stop only ('use the high of the 5-day sequence as your stop', p. 162), no exit"),
-          &["E|\"After a long move of intermediate proportions, when you have a 4day (or longer) sequence in the direction of the trend, the first day in the opposite direction often signifies the top or bottom\" (p. 161)"],
-          "Not coded."),
+        d(ID_4D, "Four-day rule", g10, Live,
+          &["E|\"When the market has a reversal, in the form of a 4-day up or down sequence from a high or a low, after an intermediate move has taken place, the odds of the trend having changed is very high\" (p. 160): four higher closes right after the low (lower closes after the high) [choices 1-2: the move is at least 10 percent within 63 days]; next open",
+            "X|Stop at that low (high for a short): \"it should never trade below the low\" (p. 160)",
+            "X|[choice 3] Exit at the next open after the opposite four-day signal"],
+          NOTE_4),
+        d(ID_4C, "Four-day corollary", g10, Live,
+          &["E|\"After a long move of intermediate proportions, when you have a 4day (or longer) sequence in the direction of the trend, the first day in the opposite direction often signifies the top or bottom\" (p. 161) [choices 1-2: a move of at least 10 percent within 63 days]; next open",
+            "X|\"use the high of the 5-day sequence as your stop\" (p. 162; the low for a long)",
+            "X|[choice 3] Exit at the next open after the opposite corollary signal"],
+          NOTE_4),
         d("svtv2_gap_rule", "Gap rule", "Ch. 11 The Principles of Technical Analysis Applied",
           NotTestable("needs the hand-drawn trend line; no entry order or exit"),
           &["E|\"when you have a gap above or below a trend line, it indicates an important change ... The gap must break the trend line\" (p. 168)"], "Not coded."),
@@ -61,18 +66,26 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id.starts_with("svtv2_") && catalogue().iter().any(|s| s.id == id) {
-        return Some(("svtv2_rules", "Trader Vic II chart rules", "not testable"));
+        return Some(("svtv2_rules", "Trader Vic II chart rules", "chart rules"));
     }
     None
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == ID_4D || id == ID_4C {
+        return Some(vec![p("move", "[choice] Intermediate move, percent", 10., 5., 30., 1.), p("days", "[choice] Days the move is measured over", 63., 21., 252., 21.)]);
+    }
     (id == ID_2B).then(|| vec![p("n", "Days of the previous high (low)", 20., 5., 60., 5.), p("trend", "Days of the uptrend average", 50., 20., 200., 10.), p("win", "Days to drop back (printed 1-2; 7-10 intermediate)", 2., 1., 10., 1.), p("hold", "Profit exit: close of the nth bar after entry", 10., 2., 40., 2.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     use crate::connors::Leg;
+    if id == ID_4D || id == ID_4C {
+        if from > to || to >= x.r.len() { return None; }
+        let q = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+        return Some(four_day(x, id == ID_4C, q("move", 10.) / 100., q("days", 63.).round().max(2.) as usize, from, to));
+    }
     if id != ID_2B || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.) as usize;
     let (n, tr, win, hold) = (g("n", 20.), g("trend", 50.), g("win", 2.), g("hold", 10.));
@@ -112,6 +125,70 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
     }
     Some(out)
+}
+
+/// The four-day rule's signal at the close of bar i: side (+1 long, -1 short) and the printed stop level.
+fn four_signal(x: &Ctx, i: usize, corollary: bool, mv: f64, n: usize) -> Option<(f64, f64)> {
+    let (h, l, c) = (&x.h, &x.l, &x.c);
+    if i < n + 4 { return None; }
+    let max = |a: usize, b: usize| h[a..=b].iter().cloned().fold(f64::MIN, f64::max);
+    let min = |a: usize, b: usize| l[a..=b].iter().cloned().fold(f64::MAX, f64::min);
+    for side in [1., -1.] {
+        // `up(j)`: bar j closed in the direction `side`
+        let up = |j: usize| side * (c[j] - c[j - 1]) > 0.;
+        if !corollary {
+            let e = i - 4; // the low (high) the sequence starts from
+            if !(e + 1..=i).all(up) { continue; }
+            let a = e + 1 - n;
+            let ok = if side > 0. { l[e] <= min(a, e) && min(e + 1, i) > l[e] && 1. - l[e] / max(a, e) >= mv }
+                     else { h[e] >= max(a, e) && max(e + 1, i) < h[e] && h[e] / min(a, e) - 1. >= mv };
+            if ok { return Some((side, if side > 0. { l[e] } else { h[e] })); }
+        } else {
+            // the run of closes against `side` that ends at i-1, then the first close with `side` at i
+            if !up(i) { continue; }
+            let mut s = i - 1;
+            while s > n && side * (c[s] - c[s - 1]) < 0. { s -= 1; }
+            if i - 1 - s < 4 { continue; }
+            let a = i + 1 - n;
+            let (ok, stop) = if side < 0. { let top = max(s + 1, i); (top >= max(a, i) && top / min(a, i) - 1. >= mv, top) }
+                             else { let bot = min(s + 1, i); (bot <= min(a, i) && 1. - bot / max(a, i) >= mv, bot) };
+            if ok { return Some((side, stop)); }
+        }
+    }
+    None
+}
+
+fn four_day(x: &Ctx, corollary: bool, mv: f64, n: usize, from: usize, to: usize) -> Vec<Trade> {
+    use crate::connors::Leg;
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut out = Vec::new();
+    let mut cur: Option<(Trade, f64)> = None;
+    let mut sig: Option<(f64, f64)> = None; // signal of the previous close
+    for i in from..=to {
+        if let Some((mut t, stop)) = cur.take() {
+            let gone = sig.is_some_and(|s| s.0 != t.dir);
+            let through = if t.dir > 0. { l[i] <= stop } else { h[i] >= stop };
+            let gap = t.dir * (o[i] - stop) <= 0.;
+            if gap || gone || through {
+                (t.exit_i, t.signal_i) = (i, i);
+                t.exit_px = if gap || gone { o[i] } else { stop };
+                t.reason = if gap || (!gone && through) { "stop".into() } else { "opposite signal".into() };
+                out.push(t);
+            } else { cur = Some((t, stop)); }
+        }
+        if cur.is_none() {
+            if let Some((d, stop)) = sig {
+                if d * (o[i] - stop) > 0. {
+                    let mut t = Trade { dir: d, legs: vec![Leg { i, px: o[i], w: 1. }], exit_i: i, exit_px: o[i], reason: String::new(), entry_kind: "open", signal_i: i - 1, open: false, exits: vec![] };
+                    if if d > 0. { l[i] <= stop } else { h[i] >= stop } { t.exit_px = stop; t.reason = "stop".into(); t.signal_i = i; out.push(t); }
+                    else { cur = Some((t, stop)); }
+                }
+            }
+        }
+        sig = four_signal(x, i, corollary, mv, n);
+    }
+    if let Some((mut t, _)) = cur { (t.exit_i, t.exit_px, t.signal_i, t.open, t.reason) = (to, c[to], to, true, "open".into()); out.push(t); }
+    out
 }
 
 #[cfg(test)]
