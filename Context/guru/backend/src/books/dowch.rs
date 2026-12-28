@@ -732,6 +732,16 @@ mod tests {
         let t = run(ID, &x, 0, n - 1, &Params::new()).unwrap();
         assert!(t.iter().any(|t| t.dir == 1.0) && t.iter().any(|t| t.dir == -1.0), "{t:?}");
     }
+    #[test]
+    fn dow_runs_on_the_dow_only() {
+        let def = crate::connors::catalogue().into_iter().find(|d| d.id == "dowch_dow").unwrap();
+        for t in ["SPX", "NIFTY 50", "SPY"] {
+            let r: Vec<Row> = (0..400).map(|i| Row { ticker: t.into(), date: format!("{}-{:02}-{:02}", 2000 + i / 250, i % 12 + 1, i % 28 + 1), open: 100., high: 101., low: 99., close: 100., volume: None }).collect();
+            let mut x = Ctx::new(&r, &r, &[]);
+            x.extra.insert("DJ_TRANSPORT".into(), vec![100.; 400]);
+            assert_eq!(crate::readiness::check(&x, &def, 10, 399, &Params::new()).map(|i| i.status), Some("not_testable"), "{t}");
+        }
+    }
     fn ctx(bars: &[(f64, f64, f64)]) -> Vec<Row> {
         bars.iter().enumerate().map(|(i, &(h, l, c))| Row { ticker: "X".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: c, high: h, low: l, close: c, volume: None }).collect()
     }
