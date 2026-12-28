@@ -6,11 +6,11 @@ use crate::intraday::Bar1;
 use crate::intraday_ep::{nbars, session_close, Book as Minute, Fill};
 
 pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stokes_rsi2d", "kftsm5_fade_fast",
-    "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_kurt_fade"];
+    "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_kurt_fade", "kftsm5_shock_fade"];
 /// Corn future only (registered in futures.rs, not by ADMISSION below).
 pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear"];
 /// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
-pub const INTRA: &[&str] = &["kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar"];
+pub const INTRA: &[&str] = &["kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_shock_fade"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const GROUP: &str = "Kaufman, Trading Systems and Methods 5th ed.";
@@ -73,6 +73,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy when the excess kurtosis crosses above 0, skew < 0, and volatility > minimum level. Sell when excess kurtosis crosses below 0, skew > 0, and volatility > minimum level\" (5th ed., PDF p.841)",
             "X|\"(For longs) 5 points below the lowest low of the past 10 bars (For shorts) 5 points above the highest high of the past 10 bars\" (5th ed., PDF p.841)"],
           "[Declared readings] Kurtosis of closes by the formula of PDF p.62, less 3. Four unstated choices: daily bars (the page shows 30-minute S&P futures and suggests daily data may help); no minimum volatility (10-day average true range, default 0%); one tick beyond the 10-day low or high in place of the 5 futures points; the opposite signal reverses. The stop level is the past 10 days as of each day. Entry at the close."),
+        d("kftsm5_shock_fade", "Kaufman: fade an intraday price shock (20-minute bars, 3x the opening bar, 2x later)", "Both", false, &[
+            "E|\"If the bar is the open of the day, and today's true range is greater than the average of the previous bar (the last bar of previous day) by a factor of 3\": sell short on the next open if the close is in the upper 20% of the range, buy if in the lower 20% (5th ed., PDF p.796)",
+            "E|\"If the bar is not the open of the day\": the same if the bar's volatility \"is 2 times the size of the average volatility of that bar and the close is in the top or bottom 20% of the bar range\" (5th ed., PDF p.796)",
+            "X|\"Do not place a stop for the next 2 bars\", then \"a sell stop below the low of the entry bar or following two bars, whichever is lower\" (mirrored); \"Exit on the close if not stopped out\" (5th ed., PDF p.796)",
+            "A|PDF p.796: \"does show profits for gold from 2000 using 20-minute bars, and for U.S. 30-year bonds using a volatility factor of 2.5\"; no figures."],
+          "[Declared adaptation] SPY and NIFTY minute bars; the book shows gold and bond futures, whose minute bars this page does not serve. [Declared readings] The average is the same time-of-day bar over the previous 100 days. The stop is one tick beyond. A signal while a trade is open, or on the day's last bar, is ignored."),
     ]
 }
 
@@ -86,6 +92,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm5_midday_sr" => ("kftsm5_midday_sr", "Kaufman TSM Midday Support/Resistance", "30-minute"),
         "kftsm5_gap_hl" => ("kftsm5_gap_hl", "Kaufman TSM Intraday High-Low gap fade", "0.50% gap"),
         "kftsm5_first_bar" => ("kftsm5_first_bar", "Kaufman first-30-minutes direction", "30-minute"),
+        "kftsm5_shock_fade" => ("kftsm5_shock_fade", "Kaufman intraday price shock fade", "20-minute"),
         "kftsm5_corn_seasonal" => ("kftsm5_corn_seasonal", "Kaufman corn seasonal", "April / July"),
         "kftsm5_corn_bear" => ("kftsm5_corn_bear", "Kaufman corn non-seasonal short", "January"),
         "kftsm5_kurt_fade" => ("kftsm5_kurt_fade", "Kaufman kurtosis / skew fade", "40 / 15"),
@@ -104,6 +111,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_midday_sr" => vec![p("bar", "Bar minutes (30; 15 = the page's other choice)", 30., 15., 30., 15.), p("zone", "Zone, % of the morning range", 25., 1., 49., 1.)],
         "kftsm5_gap_hl" => vec![p("gap", "Minimum opening gap, %", 0.50, 0.05, 5., 0.05), p("bar", "Designated first bar, minutes", 30., 5., 120., 5.)],
         "kftsm5_first_bar" => vec![p("bar", "First bar, minutes", 30., 5., 120., 5.)],
+        "kftsm5_shock_fade" => vec![p("bar", "Bar minutes", 20., 5., 60., 5.), p("open", "Factor, opening bar", 3., 1., 10., 0.5), p("later", "Factor, later bars (2.5 for bonds in the book)", 2., 1., 10., 0.5), p("days", "Days in the average", 100., 10., 250., 10.)],
         "kftsm5_corn_seasonal" | "kftsm5_corn_bear" => vec![],
         "kftsm5_kurt_fade" => vec![p("k", "Kurtosis days", 40., 10., 100., 1.), p("s", "Skew days", 15., 5., 100., 1.), p("stop", "Stop: low / high of the past days", 10., 2., 100., 1.), p("vol", "Minimum 10-day average true range, % of close", 0., 0., 10., 0.1)],
         _ => return None,
@@ -266,6 +274,7 @@ fn corn(bear: bool, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 
 /// The three day rules, walked on the day's 1-minute bars.
 fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    if id == "kftsm5_shock_fade" { return shock(x, from, to, g); }
     let mut pos = Minute::default();
     let bar = g("bar").round().clamp(5., 120.) as u16;
     for i in from..=to {
@@ -314,6 +323,76 @@ fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) 
         }
         pos.at(t, last.m, Fill::Close);
         pos.exit(i, last.c, "day's close");
+    }
+    pos.finish(to, x.c[to])
+}
+
+/// PDF p.796: fade a bar whose true range is a multiple of the average for that time of day.
+fn shock(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let mut pos = Minute::default();
+    let bar = g("bar").round().clamp(5., 120.) as u16;
+    let days = g("days").round().max(1.) as usize;
+    let tick = super::elcim::tick(x);
+    // True ranges of the previous `days` days, by bar start minute.
+    let mut hist: std::collections::HashMap<u16, std::collections::VecDeque<f64>> = Default::default();
+    let (mut prev_close, mut prev_slot) = (f64::NAN, 0u16);
+    for i in from.saturating_sub(days + days / 2)..=to {
+        let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
+        let t = x.r[i].ticker.as_str();
+        let (open, close) = (crate::intraday::session_open(t, &x.r[i].date), session_close(t));
+        let day: Vec<Bar1> = m.iter().filter(|z| z.m >= open && z.m < close).copied().collect();
+        let bars = nbars(&day, open, bar, close);
+        if bars.is_empty() { continue; }
+        let mean = |s: u16| hist.get(&s).filter(|q| q.len() >= days).map(|q| q.iter().sum::<f64>() / q.len() as f64);
+        let mut today: Vec<(u16, f64)> = vec![];
+        // (side, stop level) of the day's trade; `held` counts its bars from the entry bar.
+        let (mut pending, mut held, mut extreme) = (0.0, 0usize, 0.0f64);
+        let mut last_c = prev_close;
+        for (k, b) in bars.iter().enumerate() {
+            let tr = if last_c.is_nan() { b.h - b.l } else { b.h.max(last_c) - b.l.min(last_c) };
+            last_c = b.c;
+            today.push((b.s, tr));
+            if i < from { continue; }
+            if pending != 0.0 {
+                let z = &day[b.a];
+                pos.at(t, z.m, Fill::Open);
+                pos.enter(pending, i, b.o, "open", "price shock");
+                (held, extreme) = (0, if pending > 0.0 { f64::MAX } else { f64::MIN });
+                pending = 0.0;
+            }
+            let d = pos.dir();
+            if d != 0.0 {
+                if held < 3 {
+                    extreme = if d > 0.0 { extreme.min(b.l) } else { extreme.max(b.h) };
+                } else {
+                    let stop = extreme - d * tick;
+                    if let Some(z) = day[b.a..b.b].iter().find(|z| if d > 0.0 { z.l <= stop } else { z.h >= stop }) {
+                        let px = if d > 0.0 { z.o.min(stop) } else { z.o.max(stop) };
+                        pos.at_touch(t, z, px);
+                        pos.exit(i, px, "stop");
+                    }
+                }
+                held += 1;
+            }
+            let (avg, factor) = if k == 0 { (mean(prev_slot), g("open")) } else { (mean(b.s), g("later")) };
+            let Some(avg) = avg else { continue };
+            let big = if k == 0 { tr > factor * avg } else { tr >= factor * avg };
+            if pos.dir() == 0.0 && big && b.h > b.l && k + 1 < bars.len() {
+                let at = (b.c - b.l) / (b.h - b.l);
+                pending = if at >= 0.8 { -1.0 } else if at <= 0.2 { 1.0 } else { 0.0 };
+            }
+        }
+        if pos.dir() != 0.0 {
+            let last = day[day.len() - 1];
+            pos.at(t, last.m, Fill::Close);
+            pos.exit(i, last.c, "day's close");
+        }
+        for (s, tr) in today {
+            let q = hist.entry(s).or_default();
+            q.push_back(tr);
+            if q.len() > days { q.pop_front(); }
+        }
+        (prev_close, prev_slot) = (bars[bars.len() - 1].c, bars[bars.len() - 1].s);
     }
     pos.finish(to, x.c[to])
 }
