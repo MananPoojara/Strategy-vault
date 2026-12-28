@@ -20,7 +20,7 @@ use crate::connors::{Claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 
 pub const BOOK: &str = "acbff";
 /// Admitted ids (authors/collins/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["acbff_cup_overnight", "acbff_cup_3day", "acbff_eight_lim25", "acbff_eight_lim25_3", "acbff_2hl", "acbff_2hl_tick", "acbff_2hl_4", "acbff_rx15", "acbff_short_dom", "acbff_dom", "acbff_moy", "acbff_moy_dom", "acbff_moy_dom_day", "acbff_cal3", "acbff_cal2_day", "acbff_cal_eight", "acbff_3rd_fade", "acbff_5v15", "acbff_3v30", "acbff_5d_avg_fade", "acbff_nday_10stop", "acbff_fade_rev", "acbff_rx4day", "acbff_mom66", "acbff_contract", "acbff_15_30", "acbff_wk_rx", "acbff_2v5", "acbff_5c_day", "acbff_c3_124", "acbff_c3_125", "acbff_c3_134", "acbff_c3_135", "acbff_c3_145", "acbff_c3_234", "acbff_c3_235", "acbff_c3_245", "acbff_c3_345", "acbff_c40", "acbff_cup_day", "acbff_dom_day", "acbff_dom_day_cc", "acbff_dow", "acbff_eight", "acbff_eight_3", "acbff_eight_stop33", "acbff_eight_stop33_3", "acbff_eight_stop66", "acbff_ext50", "acbff_fade23oc", "acbff_fade2c", "acbff_fade2oc", "acbff_fade_oc", "acbff_five", "acbff_five_4of5", "acbff_hl15", "acbff_monday", "acbff_nee5", "acbff_range10", "acbff_six", "acbff_six_q", "acbff_six_q66", "acbff_six_q66_v2", "acbff_six_stop66", "acbff_sr20", "acbff_three", "acbff_tuesday", "acbff_wed_fri" /* intraday wave 2b: daily bars decide every trade */, "acbff_5c1_day" /* D1-16: sides fixed, book table reproduced */, "acbff_quiz_20ma"];
+pub const REVIEWED: &[&str] = &["acbff_ch4_sp_range", "acbff_cup_overnight", "acbff_cup_3day", "acbff_eight_lim25", "acbff_eight_lim25_3", "acbff_2hl", "acbff_2hl_tick", "acbff_2hl_4", "acbff_rx15", "acbff_short_dom", "acbff_dom", "acbff_moy", "acbff_moy_dom", "acbff_moy_dom_day", "acbff_cal3", "acbff_cal2_day", "acbff_cal_eight", "acbff_3rd_fade", "acbff_5v15", "acbff_3v30", "acbff_5d_avg_fade", "acbff_nday_10stop", "acbff_fade_rev", "acbff_rx4day", "acbff_mom66", "acbff_contract", "acbff_15_30", "acbff_wk_rx", "acbff_2v5", "acbff_5c_day", "acbff_c3_124", "acbff_c3_125", "acbff_c3_134", "acbff_c3_135", "acbff_c3_145", "acbff_c3_234", "acbff_c3_235", "acbff_c3_245", "acbff_c3_345", "acbff_c40", "acbff_cup_day", "acbff_dom_day", "acbff_dom_day_cc", "acbff_dow", "acbff_eight", "acbff_eight_3", "acbff_eight_stop33", "acbff_eight_stop33_3", "acbff_eight_stop66", "acbff_ext50", "acbff_fade23oc", "acbff_fade2c", "acbff_fade2oc", "acbff_fade_oc", "acbff_five", "acbff_five_4of5", "acbff_hl15", "acbff_monday", "acbff_nee5", "acbff_range10", "acbff_six", "acbff_six_q", "acbff_six_q66", "acbff_six_q66_v2", "acbff_six_stop66", "acbff_sr20", "acbff_three", "acbff_tuesday", "acbff_wed_fri" /* intraday wave 2b: daily bars decide every trade */, "acbff_5c1_day" /* D1-16: sides fixed, book table reproduced */, "acbff_quiz_20ma"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const NAN: f64 = f64::NAN;
 
@@ -133,7 +133,11 @@ impl<'a, 'b> Eng<'a, 'b> {
                 T::Lim(p) => if buy_side(od.a) { crate::intraday::px_le(op, p) } else { crate::intraday::px_ge(op, p) },
                 T::Close => false,
             };
-            if hit && self.act(&od, op, j, sig) {
+            let px = if hit && matches!(od.a, A::Buy | A::Short) { let p = crate::intraday::open_entry(x, j, op).0;
+                match od.t { T::Lim(lv) => crate::intraday::limit_fill(x, j, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p),
+                T::Stop(lv) => crate::intraday::stop_fill(x, j, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p), _ => Some(p) } } else { Some(op) };
+            let Some(px) = px else { pend.remove(k); tried.remove(k); continue }; // ADDENDUM 4 (b): the limit is not reached after the late entry
+            if hit && self.act(&od, px, j, sig) {
                 pend.remove(k); tried.remove(k);
                 self.after_fill(&od, op, &mut pend, &mut tried);
                 continue;
@@ -627,7 +631,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Book-literal code (p.233): it sells on the second July day, while p.185 says \"the first trading day of July\". Declared adaptation: the book traded November soybeans; this runs on the Norgate front-month continuous series, back-adjusted, with contract rolls inside 28 of 43 trades. The author says he optimised the entry and exit dates and asks for \"a grain of salt\" (p.183): 1965-2005 is in sample, only 2006-2020 is out of sample. No costs. After the book (2006-2020): 15 trades, net +$12,338, but the gain is fragile: +$1,538 on unadjusted prices and -$1,650 with entry on the first July day (the text's wording).",
             cl("40", "60.0%", "$792 per contract", "55 bars", "1965-2005")),
         // ---- not testable
-        sd!("acbff_ch4_sp_range", "S&P range sell stop (Black Monday, Ch 4)", g4, "Short", NotTestable("Entry only (low minus previous range sell stop, p.12); the book gives no exit."), &["E|subtract the previous daily range from the low for a sell stop (p.12)"], "", None),
+        sd!("acbff_ch4_sp_range", "S&P range sell stop, held one night (Black Monday, Ch 4)", g4, "Short", Live, &["E|sell stop for the next day at the low minus that day's range (printed p.12: subtract the previous daily range from the low)", "X|hold one night; day 2 cover at the entry day's low (target) or one tick above its high (stop), otherwise at the day-2 close", "A|One trade at a time: no new sell stop until the open trade is closed. The book prints the entry only for this trade. The exit is our choice (R4 #1073): the chapter's own overnight rule, printed p.11 for the T-bond basis-point system"], "", None),
         sd!("acbff_walkforward", "Annual re-optimisation (Ch 23)", g4, "Long/Short", NotTestable("A parameter-selection procedure (best ROA over 600 (e,n,p,q) combinations per 5-year block), not a trading rule; the fixed-parameter rows (Tables 23.2/23.3) are acbff_three with those params."), &["F|optimise e 5-50, n 2-4, p 5/10, q 5-50 on the prior five years, trade the next year (p.88)"], "", None),
         sd!("acbff_quiz_20ma", "Quiz example: 20-day average + 75% range stop (Ch 45)", g4, "Long/Short", Live, &["E|close above the previous 20-day average: buy next open + 75% of the previous day's range on a stop; vice versa; perpetual", "X|the system is perpetual: the opposite signal's entry stop closes the position and reverses it (Ch 45 quiz, p.198)", "A|Declared readings (lane I2, 3; R4 #340/#348/#382): (1) 'the previous 20-day closing average' = the simple average of the 20 closes ending the day before the signal close (the book does not say whether the signal close is in it); (2) the stop order is placed at every close while the condition holds and the position is not already on that side, and lapses after one bar; (3) the opposite signal reverses at the stop ('perpetual' is the book's own word for an always-in reversal system), the stop being at the next open plus or minus 75% of the signal bar's range, so it never lies behind the open (no same-bar order ambiguity). Quiz illustration without a results table; run on the vault's index series, declared adaptation, UNVERIFIED."], "Collins quiz example (Ch 45, p.198): 20-day average with a 75% range entry stop, stop and reverse.", None),
     ]
@@ -680,7 +684,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "acbff_moy" | "acbff_moy_dom" | "acbff_moy_dom_day" | "acbff_cal3" | "acbff_cal2_day" => vec![p("n", "Month ending the short (long from next)", 10., 1., 12., 1.), p("p", "Month ending the long", 4., 1., 12., 1.)],
         "acbff_quiz_20ma" => vec![p("k", "Entry stop x previous day's range (book 0.75)", 0.75, 0.1, 2., 0.05)],
         "acbff_rx_filter" => vec![p("u", "Filter threshold (0 = no filter)", 0.6, 0., 1., 0.05), p("n", "Filter days", 20., 5., 50., 1.), p("k", "Stop x 3-day avg range", 0.5, 0.1, 2., 0.05)],
-        "acbff_cup_3day" | "acbff_3rd_fade" => vec![tick()],
+        "acbff_cup_3day" | "acbff_3rd_fade" | "acbff_ch4_sp_range" => vec![tick()],
         "acbff_5d_avg_fade" => vec![tick(), p("exit_late", "1 = exit one day later (code under next-bar timing)", 0., 0., 1., 1.)],
         "acbff_fade_rev" => vec![tick(), p("stop_ref", "0 text (entry-day low/high), 1 code's swapped variables", 0., 0., 1., 1.)],
         "acbff_nday_10stop" => vec![p("n", "Breakout days", 20., 5., 60., 1.), p("m", "Failure lookback", 10., 3., 30., 1.)],
@@ -901,6 +905,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
             t
         }
+        "acbff_ch4_sp_range" => engine_ep6(x, from, to, on, |i, ps, nx, tc| {
+            if ps.mp == 0 || ps.bse(i) == 1 { put(nx, Short, T::Stop(l[i] - (h[i] - l[i])), "range sell stop"); } // not on the entry day: its day-2 orders would cover the new short
+            if ps.mp == -1 && ps.bse(i) == 0 {
+                put(nx, Cover, T::Lim(l[i]), "target");
+                put(nx, Cover, T::Stop(h[i] + tick), "stop");
+            }
+            if ps.mp == -1 && ps.bse(i) == 1 { put(tc, Cover, T::Close, "day 2 close"); }
+        }),
         "acbff_sr20" => { let (b, s) = sr(x, g("n")); day(&|i| (b[i], s[i])) }
         "acbff_eight" | "acbff_eight_3" | "acbff_eight_stop33" | "acbff_eight_stop33_3" | "acbff_eight_lim25" | "acbff_eight_lim25_3" | "acbff_eight_stop66" => {
             let f = five(x, 40, 2, 5, 50, 10, 15, lr);

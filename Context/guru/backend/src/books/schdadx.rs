@@ -21,7 +21,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { reviewed(id).then_some(("schdadx", "Hartle ADX / DI crossover (S&C)", "DI(14)")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    reviewed(id).then(|| vec![ParamDef { key: "n", label: "DI length, days (article: 14)", def: 14., min: 5., max: 40., step: 1. }])
+    reviewed(id).then(|| vec![ParamDef { key: "n", label: "DI length, days (article: 14)", def: 14., min: 5., max: 40., step: 1. },
+        ParamDef { key: "long", label: "1 = long only (Kelly, Trade Your Way to Wealth, Fig 3.4)", def: 0., min: 0., max: 1., step: 1. }])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -49,7 +50,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
         }
     }
-    Some(pos.done(to, x.c[to]))
+    let mut v = pos.done(to, x.c[to]);
+    if p.get("long").copied().unwrap_or(0.) >= 0.5 { v.retain(|t| t.dir > 0.); }
+    Some(v)
 }
 
 #[cfg(test)]

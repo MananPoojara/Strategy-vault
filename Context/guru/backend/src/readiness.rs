@@ -94,6 +94,7 @@ fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static st
     if def.id=="mpts_sp_cp_yield" {let drop=if p.get("disc").is_some_and(|v|*v>=0.5) {"BOU_CP3M"} else {"BOU_DISCOUNT"}; required.retain(|n|*n!=drop);} // row 1249
     crate::second::param_series(def.id,p,&mut required); // EP4 (K51): the XMKT column a parameter picks
     if crate::books::fixmix::has(def.id) {let held=crate::books::fixmix::funds(def.id,p);required.retain(|n|n.strip_prefix("ETF_").is_none_or(|t|held.iter().any(|h|t.split('.').next()==Some(h))));} // K4: only the funds of the chosen mix set the dates
+    if def.id==books::ddiv::MIXES||def.id==books::bkmei_mix::ID {let held=if def.id==books::bkmei_mix::ID {books::bkmei_mix::funds(p)} else {books::ddiv::funds(p)};required.retain(|n|n.strip_prefix("ETF_").is_none_or(|t|held.iter().any(|h|t.split('.').next()==Some(h))));} // K5: the same for the chosen table
     if p.get("src").is_some_and(|v| v.round()==1.0) && (def.id.starts_with("otvt_cvr1") || def.id.starts_with("ptjmt_cvr")) {
         required.extend(["VXO_OHLC.Open","VXO_OHLC.High","VXO_OHLC.Low","VXO_OHLC.Close"]);
     }
@@ -102,6 +103,7 @@ fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static st
     if def.id=="fidmm_ema04" && p.get("cash").is_some_and(|v| *v<0.5) {required.retain(|n|*n!="DTB3");} // K2: cash=0 (no T-bill leg) needs no US rate, so the Indian indices can run it
     if def.id=="fgsmc_vix" && p.get("src").is_some_and(|v| v.round()==1.0) {required.retain(|n|*n!="VXO_OHLC.Close");required.push("VIX.Close");} // lane K75: today's VIX option
     if def.id=="rgc_fund_djia" {required.retain(|n|*n!="DGS30");} // K4: the yield-low buy is skipped where DGS30 has no value (card text), so its gaps do not move the start
+    if def.id==crate::books::gibson::ID && p.get("ten_year").is_some_and(|v| *v>=0.5) {required.retain(|n|*n!="BOU_TB3M");required.push("DGS10");} // the option reads the 10-year yield instead of the bill
     required
 }
 /// Lane CV6 (R4 #340 / #365): on Indian instruments `fgsmc_vix` reads the India VIX close (VIX.Close) where the book's VXO close is not held; it never reads the open.
@@ -882,7 +884,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id==books::dnbb::DEC {
                     return issue("not_testable", format!("Not published on {}. The rule switches the S&P 500, so it runs only on SPX, SPY and S&P 500 Index (Norgate $SPX).", row.ticker));
                 }
-                if matches!(def.id,books::brussee::ID|books::gibson::ID|books::sdytm::DIV|"mbsot_nhnl_tbill"|"mbsot_renshaw_divcon"|"mbsot_trim_yield") { // R4 #730: the S&P 500 price over S&P 500 dividends or earnings
+                if matches!(def.id,books::brussee::ID|books::gibson::ID|books::sdytm::DIV|books::ddiv::EPS|"mbsot_nhnl_tbill"|"mbsot_renshaw_divcon"|"mbsot_trim_yield") { // R4 #730: the S&P 500 price over S&P 500 dividends or earnings
                     return issue("not_testable", format!("Not published on {}. The rule divides the S&P 500's price by its dividends or earnings, so on any other price the figure means nothing: it runs only on SPX and on S&P 500 Index (Norgate $SPX).", row.ticker));
                 }
                 if def.id=="ndbrm_prime_reversal" { // lane K1

@@ -91,8 +91,12 @@ pub fn resolve<S: Clone>(x: &crate::connors::Ctx, i: usize, on: bool, high_first
 pub fn resolve_conv<S: Clone>(x: &crate::connors::Ctx, i: usize, on: bool, st: &mut S, conv: impl Fn(&mut S),
     probe: impl Fn(&mut S, bool) -> Vec<Ev>, walk: impl Fn(&mut S, &[Seg]) -> Vec<Ev>) -> Day {
     if !on { conv(st); return Day::Plain; }
+    if let Some((amb, s)) = walk_late(x, i, st, &walk) { *st = s; return if amb { Day::Ambiguous } else { Day::Minutes }; }
     let (mut a, mut b) = (st.clone(), st.clone());
-    if probe(&mut a, true) == probe(&mut b, false) { conv(st); return Day::Plain; }
+    let same = probe(&mut a, true) == probe(&mut b, false);
+    // the probe may be what made the late entry: that day is walked from the late minute
+    if let Some((amb, s)) = walk_late(x, i, st, &walk) { *st = s; return if amb { Day::Ambiguous } else { Day::Minutes }; }
+    if same { conv(st); return Day::Plain; }
     let Some(m) = crate::intraday_w2b::day(x, i).filter(|m| !m.is_empty()) else { conv(st); return Day::Convention };
     let (amb, s) = walk_minutes_from(&m, x.o[i], !opening_dropped(x, i), st.clone(), &walk);
     *st = s;
@@ -106,12 +110,24 @@ pub fn resolve_conv<S: Clone>(x: &crate::connors::Ctx, i: usize, on: bool, st: &
 pub fn resolve_path<S: Clone>(x: &crate::connors::Ctx, i: usize, on: bool, st: &mut S, conv: impl Fn(&mut S),
     probe: impl Fn(&mut S, bool) -> Vec<Ev>, walk: impl Fn(&mut S, &[Seg]) -> Vec<Ev>) -> (Day, bool) {
     if !on { conv(st); return (Day::Plain, false); }
+    if let Some((amb, s)) = walk_late(x, i, st, &walk) { *st = s; return (if amb { Day::Ambiguous } else { Day::Minutes }, true); }
     let (mut a, mut b) = (st.clone(), st.clone());
-    if probe(&mut a, true) == probe(&mut b, false) { *st = a; return (Day::Plain, true); }
+    let same = probe(&mut a, true) == probe(&mut b, false);
+    if let Some((amb, s)) = walk_late(x, i, st, &walk) { *st = s; return (if amb { Day::Ambiguous } else { Day::Minutes }, true); }
+    if same { *st = a; return (Day::Plain, true); }
     let Some(m) = crate::intraday_w2b::day(x, i).filter(|m| !m.is_empty()) else { conv(st); return (Day::Convention, false) };
     let (amb, s) = walk_minutes_from(&m, x.o[i], !opening_dropped(x, i), st.clone(), &walk);
     *st = s;
     (if amb { Day::Ambiguous } else { Day::Minutes }, true)
+}
+
+/// R4 #988 (a): a day entered at the late open is walked on its minutes from that minute only, whatever the daily bar says.
+fn walk_late<S: Clone>(x: &crate::connors::Ctx, i: usize, st: &S, walk: &impl Fn(&mut S, &[Seg]) -> Vec<Ev>) -> Option<(bool, S)> {
+    let at = crate::intraday::late_bar(i)?;
+    let m = crate::intraday_w2b::day(x, i)?;
+    let m = crate::intraday::from_entry(&m, Some(at));
+    let open = if crate::intraday::forced(i) { x.o[i] } else { m.first()?.o }; // R4 #1096: a gap to the late open
+    Some(walk_minutes_from(m, open, true, st.clone(), walk))
 }
 
 /// One fill of a bar walk: what happened (module code), at which price, and whether the path was moving up (the level is
@@ -384,7 +400,8 @@ pub fn window(id: &str, x: &crate::connors::Ctx, from: usize, to: usize, p: &Par
 /// the module's own daily rule `conv` (e.g. the stop first). Returns the exit (price, reason) and how the day was decided.
 pub fn stop_target(x: &crate::connors::Ctx, t: usize, dir: f64, stop: f64, tgt: f64, on: bool, why: (&'static str, &'static str),
     conv: impl Fn() -> Option<(f64, &'static str)>) -> (Option<(f64, &'static str)>, Day) {
-    let gap = |lv: f64, with: bool| lv.is_finite() && if (dir > 0.0) == with { x.o[t] >= lv } else { x.o[t] <= lv };
+    let (o, h, l) = crate::intraday::entry_bar(x, t);
+    let gap = |lv: f64, with: bool| lv.is_finite() && if (dir > 0.0) == with { o >= lv } else { o <= lv };
     if !on || !stop.is_finite() || !tgt.is_finite() || gap(stop, false) || gap(tgt, true) { return (conv(), Day::Plain); }
     let walk = |s: &mut Option<(f64, &'static str)>, segs: &[Seg]| -> Vec<Ev> {
         for g in segs {
@@ -395,7 +412,7 @@ pub fn stop_target(x: &crate::connors::Ctx, t: usize, dir: f64, stop: f64, tgt: 
         vec![]
     };
     let mut st = None;
-    let day = resolve_conv(x, t, true, &mut st, |z| *z = conv(), |z, hf| walk(z, &bar_segs(x.o[t], x.h[t], x.l[t], x.c[t], hf)), walk);
+    let day = resolve_conv(x, t, true, &mut st, |z| *z = conv(), |z, hf| walk(z, &bar_segs(o, h, l, x.c[t], hf)), walk);
     (st, day)
 }
 

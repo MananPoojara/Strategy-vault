@@ -1,5 +1,5 @@
 //! Bodie, Kane & Marcus, Essentials of Investments (5th ed., 2003; D053741), ch.19 technical analysis. Lane K2, 28 Dec 2026, R4 #1021.
-//! One card: Barron's confidence index, with Moody's Aaa and Baa monthly yields as the two bond yields (extra_data AAA_M, BAA_M).
+//! The age-mix card of the same book is in bkmei_mix.rs. One card here: Barron's confidence index, with Moody's Aaa and Baa monthly yields as the two bond yields (extra_data AAA_M, BAA_M).
 use super::jb624::{finish, mark_open, new_trade};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -44,7 +44,7 @@ fn trades(ratio: &[(&str, f64)], x: &Ctx, from: usize, to: usize) -> Vec<Trade> 
 }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK,
+    reviewed: |def: &crate::connors::StrategyDef| def.id == ID,
     label: "Bodie, Kane and Marcus describe Barron's confidence index for the US stock market. Indices, ETFs and stocks, US and India, are a declared application of the US bond yields.",
     basis: "Bodie, Kane & Marcus, Essentials of Investments, 5th ed., ch.19, pdf p.666 (lane K2, R4 #1021)",
 };

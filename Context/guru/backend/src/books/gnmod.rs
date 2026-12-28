@@ -29,7 +29,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == "gnmod_hilo_trend").then(|| vec![ParamDef { key: "hold", label: "Neutral bars: 0 = flat (default), 1 = hold until the opposite state", def: 0., min: 0., max: 1., step: 1. }])
+    (id == "gnmod_hilo_trend").then(|| vec![ParamDef { key: "hold", label: "Neutral bars: 0 = flat (default), 1 = hold until the opposite state", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "trend", label: "Gann swing trend filter: 1 = on (default), 0 = HiLo activator alone (p.271 of the MetaStock formula pack)", def: 1., min: 0., max: 1., step: 1. }])
 }
 
 /// HighestSince(1, cond, v) (hi) or LowestSince(1, cond, v): extreme of v since the latest bar where cond holds, inclusive.
@@ -88,7 +89,9 @@ pub fn gann(x: &Ctx) -> (Vec<f64>, Vec<f64>) {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let hold = p.get("hold").copied().unwrap_or(0.).round() >= 1.;
-    let (hilo, tr) = gann(x);
+    let (hilo, mut tr) = gann(x);
+    let alone = p.get("trend").copied().unwrap_or(1.).round() == 0.;
+    if alone { for i in 0..tr.len() { tr[i] = if x.c[i] > hilo[i] { 1. } else { -1. }; } }
     let mut tgt = vec![0i8; x.c.len()];
     for i in 0..x.c.len() {
         let s = if x.c[i] > hilo[i] && tr[i] == 1. { 1 } else if x.c[i] < hilo[i] && tr[i] == -1. { -1 } else { 0 };

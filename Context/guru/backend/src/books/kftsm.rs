@@ -14,6 +14,29 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 pub const BOOK: &str = "kftsm";
 
 
+/// Weekday trees of Kaufman 1987 (chance in % that the next day repeats Monday's direction), heap order: node k, same direction 2k, else 2k+1.
+const WEEKDAY_TREES: [[u8; 15]; 17] = [
+    [42, 42, 47, 53, 54, 50, 50, 49, 47, 54, 60, 57, 50, 64, 50], // 1 23 commodities 1976 (Fig 13-5)
+    [50, 52, 46, 53, 48, 64, 49, 68, 47, 68, 58, 67, 33, 62, 61], // 2 cattle 1970-75 (Fig 13-6a)
+    [45, 43, 50, 63, 62, 57, 55, 55, 39, 51, 52, 41, 57, 68, 39], // 3 cattle 1977-84 (Fig 13-6b)
+    [43, 43, 47, 44, 62, 52, 45, 57, 67, 50, 56, 42, 23, 52, 46], // 4 metals 1976 (Fig A6-1)
+    [40, 34, 44, 46, 54, 45, 48, 39, 29, 56, 60, 56, 67, 69, 54], // 5 grains and soybean complex 1976 (Fig A6-2)
+    [51, 49, 46, 64, 45, 68, 47, 46, 48, 70, 31, 44, 50, 61, 46], // 6 cotton 1970-75 (Fig A6-3)
+    [50, 38, 40, 42, 51, 54, 52, 55, 63, 52, 64, 53, 31, 43, 44], // 7 copper 1970-75 (Fig A6-4)
+    [40, 46, 51, 42, 65, 52, 49, 42, 50, 59, 55, 58, 57, 56, 61], // 8 cocoa 1970-75 (Fig A6-5)
+    [44, 40, 60, 58, 51, 49, 42, 62, 42, 69, 42, 49, 44, 54, 48], // 9 soybeans 1977-84 (Fig A6-6)
+    [48, 56, 57, 55, 59, 51, 45, 75, 50, 50, 38, 59, 36, 60, 45], // 10 sugar 1977-84 (Fig A6-7)
+    [49, 51, 52, 61, 46, 60, 38, 54, 54, 48, 41, 54, 38, 39, 34], // 11 coffee 1977-84 (Fig A6-8)
+    [51, 44, 52, 63, 57, 52, 53, 50, 48, 66, 58, 56, 55, 59, 46], // 12 pork bellies 1977-84 (Fig A6-9)
+    [48, 48, 75, 50, 52, 44, 58, 52, 55, 55, 57, 44, 60, 42, 57], // 13 gold 1977-84 (Fig A6-10)
+    [49, 54, 53, 61, 61, 59, 39, 61, 42, 53, 55, 53, 57, 50, 41], // 14 silver 1977-84 (Fig A6-11)
+    [46, 49, 59, 70, 53, 63, 39, 65, 65, 53, 50, 55, 53, 64, 35], // 15 Swiss franc 1977-84 (Fig A6-12)
+    [56, 52, 54, 69, 43, 52, 45, 63, 57, 41, 59, 53, 62, 48, 43], // 16 Treasury bills 1977-84 (Fig A6-13)
+    [41, 43, 56, 50, 63, 30, 28, 50, 67, 40, 33, 43, 50, 20, 62], // 17 S&P 500 1982-84 (Fig A6-14)
+];
+
+const HELD: &str = "Held: coded from the book, not yet checked against an independent reference.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef {
         id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None,
@@ -42,6 +65,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Ft+1 = a + b(n+1), the least-squares line of the last n closes carried one day on; Rt = standard deviation of the residuals, square root of (sum of e squared / N) (formula, pdf p.194)",
             "X|Long until the sell level is closed below, short until the buy level is closed above: each signal reverses the other; no stop or target is given",
         ], "Rules A and B of pdf p.217 as one method: band = the multiple of Rt, 2.0 = rule B (default; \"most people use 2.0\"), 0 = rule A (no band, Hochheimer and Vaughn), 1.65 = the 90% band. The page prints \".196\" for the 95% multiplier, a slip for 1.96. Labelled choices (the book leaves them open): (1) n = 60: the only figure given is Hochheimer's best 60 to 70 days, from a study without bands (pdf p.218); (2) the signal is taken and filled on the close of day t+1; (3) between the two levels the position is kept; (4) a close equal to a level is not a signal. Instrument swap only."),
+        d("kftsm_weekday", "Weekday pattern (sugar)", "1987 Ch 13 · Weekday patterns", "Long/Short", NotTestable(HELD), &[
+            "E|\"to take advantage of the sugar trends (R T CT C*), an order should be placed on Tuesday's close to buy if Monday was up or sell if Monday was down\" (1987 ed. p.292, scan p.327)",
+            "X|\"A continuation of the trend is expected through Friday, when the position is liquidated on-the-close\"; \"If prices move opposite to the trend on Thursday (O), the trade is reversed and carried into Friday\" (same page)",
+            "A|Sequence 1-17 = the figures of the book (13-5, 13-6a/b, A6-1 to A6-14): at each close Monday to Thursday, hold in Monday's direction if the next box repeating it is above 50%, against it if below, flat at 50%; out at Friday's close",
+        ], "The sequences are the book's own fit (1970-84 samples; its p.323 shows patterns differ between 1970-75 and 1977-84). [Choice] A trade from a figure follows the whole tree, not only the printed high-probability list under some figures. [Choice] An unchanged Monday gives no trade; a later unchanged day counts as not repeating Monday and does not reverse the sugar rule. [Choice] A missing weekday (holiday) ends the week at the next close. The optional favourable-move exit on Friday is not used."),
         d("kftsm_lr_r2", "Regression slope with R2 filter", "Ch 6 · Linear regression model", "Long/Short", Live, &[
             "E|\"Buy when the slope is rising and R2 is above .13. Close out the trade when either the slope declines below zero or R2 falls below .13.\" (pdf p.219)",
             "E|\"Sell short when the slope is falling and R2 is above .13. Close out the trade when either the slope rises above zero or R2 falls below .13.\" (pdf p.219)",
@@ -83,7 +111,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kftsm_runs_trend", "Buy a down day in an uptrend", "Ch 22 · Runs (daily sequences)", "Long", Live, &[
             "E|\"Assuming that the trend is up, as determined from a chart or moving average, enter a long position on the close of a day in which the price moves lower.\" (pdf p.789)",
             "X|\"A single day in which prices move up should recoup all losses and net a reasonable profit\": closed on the first higher close (pdf p.789)",
-        ], "No results are printed. The Martingale doubling and the two-day variations on the same page are not coded. Labelled choices: (1) trend up = close above its 200-day simple average (no length is printed); (2) the exit is the first higher close. Only the printed long side."),
+        ], "No results are printed. Options (D038147, 1987 ed., pdf p.406): Martingale doubling, anti-Martingale doubling with profit after a run of 3, and holding for 2 up days (run = 2); the delayed entry is not coded. Labelled choices: (1) trend up = close above its 200-day simple average (no length is printed); (2) at most 3 doublings, the first position 1/8 of the allocation; (3) anti-Martingale: a down day after a doubling closes the position and does not buy again on that close, although it is itself a down day. Only the printed long side."),
         d("kftsm_drf_ad", "Waters-Williams A/D oscillator", "Ch 9 · Momentum (Williams)", "Long/Short", Live, &[
             "F|BP = high - open, SP = close - low, DRF = (BP + SP) / (2 (high - low)), smoothed exponentially with constant .30 (pdf p.326-327)",
             "E|\"Sell when the DRF (or smoothed DRF) penetrates into the overbought zone. Close out all accumulated long positions (if any) and go short on the open of the next trading day.\" (pdf p.328)",
@@ -99,7 +127,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"When prices cross the long-term moving average moving higher, a long position becomes eligible. A long position is entered when the short-term moving average turns down, normally signaling a short signal.\" (pdf p.741)",
             "X|\"Long positions may be closed out when prices cross below the long-term trendline\" (pdf p.742)",
             "E|\"Entering and exiting short positions are the opposite\" (pdf p.742)",
-        ], "No lengths and no results for the rule are printed: the two averages are to be the best and the worst of the reader's own test. Labelled choices: (1) long average 40 days; (2) short average 5 days; (3) the position is closed when the close crosses the long average (the book says 'may'), orders on the close, no 1-day delay. Simple averages."),
+            "A|lag = 1 enters one day after the signal; exit = 1 closes only when the opposite position is entered (the same rule printed again on p.367: \"Positions may be entered on a 1-day delay\")",
+        ], "No lengths and no results for the rule are printed: the two averages are to be the best and the worst of the reader's own test. Labelled choices: (1) long average 40 days; (2) short average 5 days; (3) the position is closed when the close crosses the long average (the book says 'may'; p.367 says positions must be closed when the opposite position is entered, option exit = 1), orders on the close, no 1-day delay (option lag = 1: entered at the next close if it is still on the eligible side). Simple averages."),
         d("kftsm_rvi", "Ehlers Relative Vigor Index signal cross", "Ch 9 · Momentum (Ehlers)", "Long/Short", Live, &[
             "E|\"The RVI signal line is used in the same manner as the MACD signal line.\" (pdf p.330)",
             "E|\"After a peak in the RVI value, showing an overbought situation, the sell signal occurs the first time that the RVI crosses the RVI signal line moving lower.\" (pdf p.330)",
@@ -155,7 +184,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Boxes = intportion(price/box); reversal = revboxes (3) boxes (CD code; p.155-175)",
             "F|Box size: Table 5.2 (p.160) 'Point-and-Figure Box Sizes—Futures 2003': e-mini SP 5, e-mini NQ 5, 3-box reversal",
             "X|Always in the market: a position is closed only by the opposite signal, which reverses it (the code's only exit; no stop or target is given)",
-        ], "Lane K75 (R4 #277 (1)): the box defines the signal, so the default is its percent equivalent at the book's own period, on a log scale (box k = prices from (1+p)^k up to (1+p)^(k+1)): Table 5.2's 5 points were 0.518% of the 2003 S&P average (965.23, vault SPX closes) and 0.410% of the 2003 Nasdaq-100 average (1,220.37; used on NDX and QQQ); every other index, ETF and stock (US and India) uses the S&P figure (declared application). p.mode = 1 (labelled option): the literal 5 points, meaningful on SPX and NDX only. The CD code's quirks are kept literally (initial column from close >= (high-low)/2; 'if mod(xlow,box)=0 then boxlow = boxlow - 1')."),
+        ], "Lane K75 (R4 #277 (1)): the box defines the signal, so the default is its percent equivalent at the book's own period, on a log scale (box k = prices from (1+p)^k up to (1+p)^(k+1)): Table 5.2's 5 points were 0.518% of the 2003 S&P average (965.23, vault SPX closes) and 0.410% of the 2003 Nasdaq-100 average (1,220.37; used on NDX and QQQ); every other index, ETF and stock (US and India) uses the S&P figure (declared application). p.mode = 1 (labelled option): the literal 5 points, meaningful on SPX and NDX only. The CD code's quirks are kept literally (initial column from close >= (high-low)/2; 'if mod(xlow,box)=0 then boxlow = boxlow - 1'). Labelled options, all off by default: entry on a pullback or a second reversal (p.entry, p.risk), profit exit on a long column (p.trail), reversal plotted first (p.revfirst), triple top / bottom only (p.triple)."),
         // ------------------------------------------------ Ch 8: bands and other single-trend systems (CD Ch08)
         d("kftsm_bb_ma", "Moving average with Bollinger bands", "Ch 8 · Bands and channels", "Long/Short", Live, &[
             "E|\"if close crosses above bandup then buy next bar market; if close crosses below banddn then sell next bar market\" bandup = BollingerBand(close,20,2) (TSM MA BBands, CD Ch08; rules p.269)",
@@ -170,6 +199,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"if close > ma + band then buy on close; if close < ma - band then sell on close\" band = ma*pcband/100 (TSM MA percent bands, CD Ch08, period(20), pcband(2.0)); p.267-268",
             "X|Reversal: always in once started",
             "F|The book prints the lower band differently: \"BL = MAt/p where p = a percentage, expressed as 1.05 for 5%\" (p.267). The disc program's ma - ma*pcband/100 runs by default (R4 #937); option lower = 1 runs the printed band MA / (1 + pcband/100).",
+            "F|Options, off by default (1987 edition): leave at the average instead of reversing (p.77); use the day's high and low, with yesterday's band and average as resting orders (p.78); enter only on volume 20% above its 10-day average (Waxenberg, p.179)",
         ], "Defaults = CD inputs."),
         d("kftsm_ma_tr_band", "Moving average with true-range bands", "Ch 8 · Bands and channels", "Long/Short", Live, &[
             "E|\"ma = average(close[1],period); avgtr = average(trange[1],period); if close > ma + avgtr*band then buy on close; if close < ma - avgtr*band then sell on close\" (TSM MA TR bands, CD Ch08, period(20), band(5))",
@@ -284,7 +314,27 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"He simply bought on the first day of November\" (p.375)",
             "X|\"and sold on the last day of April, holding the position for six months.\" (p.375)",
         ], "Fills on the close of the first/last trading day [time of day not given]."),
+        d("kftsm_seasonal_calendar", "Weekly seasonal calendar", "Ch 7 · Seasonality", "Long/Short", NotTestable(HELD), &[
+            "F|Table 7-8: for each futures delivery month and week of the year, the % of years that week closed up (J. Bernstein); only the printed weeks are listed",
+            "E|Buy at the last close before a week printed 64% or higher, sell short before a week of 36% or lower, if the last listed week moved as the calendar said",
+            "X|Close at the last close of that week, or hold if the next week has the same signal",
+        ], "Kaufman p.163: \"Weeks of 64% and higher represent upwards moves; weeks of 36% and lower display downward trends\", combined with logic which asks \"Is the market acting in a seasonal manner?\" [Choices, none printed: (1) that test = the last listed week moved in its calendar direction; (2) the continuous contract takes the column of the nearest delivery month after the week; (3) week number = Thursday's day of year / 7, capped at 52.] Printed cells of 37 to 63% are kept in the table and not traded. Silver, currencies and financial markets are left out (advised against on p.163); pork bellies are not held. The signal at a week's last close is known only once the calendar week is over; live, one trades on the last session by the exchange calendar. The table was compiled from history up to Bernstein's book (Seasonal Concepts in Futures Trading, 1986), so results before 1987 are not a test of it, only later years are."),
         // ------------------------------------------------ Needs data
+        StrategyDef { needs_series: JILER_SERIES, ..d("kftsm_cot_jiler", "COT positions against their seasonal normal", "Ch 16 · Commitment of Traders", "Long/Short", NotTestable(HELD), &[
+            "F|Each report: net position of large hedgers, large speculators and small traders as % of open interest, against the average of the same calendar month over the previous six years",
+            "E|Buy when hedgers are more net long than normal by the level, large speculators are net long and small traders more net short than normal by the level; sell the mirror",
+            "X|Reverse on the opposite reading; a reading with either deviation above 40 points is distrusted",
+        ], "Kaufman pp.351-353 (W. L. Jiler): \"large hedgers heavily net long more than normal, large speculators clearly net long, small traders heavily net short more than seasonal\"; \"disregard deviations of less than 5%\", be wary of more than 40%; six-year average as in Figure 16-5. [Four open choices: (1) \"heavily\" = the level, default the printed floor of 5; (2) exit, not printed: reverse on the opposite reading; (3) delay: the report is used from its release date and filled at that close; (4) deviation measured in points of % of open interest, the month taken from the release date.] CFTC legacy futures-only data with small-trader positions is held for S&P 500 (138741), T-bonds (020601) and coffee (083731) only; this card is offered on SPY.") },
+        d("kftsm_early_patterns", "Fade the open, then join it", "Ch 13 · Time of day", "Long/Short", NotTestable(HELD), &[
+            "F|The opening direction is the move of the first 5 minutes (p.317, opening momentum)",
+            "E|5 minutes after the open trade against that direction; after 20 minutes (or 30) reverse and trade with it",
+            "X|Close at the end of the session",
+        ], "Kaufman p.282: \"The best opportunity for trading against the trend would be 5 minutes after the open ... After 20 or 30 minutes, the opening reversal should have occurred and a trade may be entered in the same direction as the opening\". [Two open choices: (1) the second entry at 20 or at 30 minutes, both printed; (2) exit, not printed: the fade is reversed by the second entry and that position closes with the session. ] The book measured 76 days of cattle and judged the move too small there; here it runs on SPY and the NIFTY futures minutes."),
+        d("kftsm_orb_day", "Opening-range breakout with the 11:00 look", "Ch 13 · Time of day", "Long/Short", NotTestable(HELD), &[
+            "F|Opening range = the first 15 minutes; support and resistance for the day",
+            "E|Buy the upside breakout with the stop below the range (mirror for a downside breakout). If the day's high is tested at 11:00, liquidate; on another upside breakout buy again for the close",
+            "X|No test at 11:00: hold to the close. Support broken: close out (option: reverse) and expect the low at the close",
+        ], "Kaufman 1987 pp.283-284, after the opening-range breakout. [Four open choices: (1) range length, 15 minutes as the chapter's opening interval; (2) '11:00' = 120 minutes after the open, on every market; (3) test = the bar of one range length from 11:00 reaches the earlier session high, sold at its close; (4) buy again by stop above the high reached by then.] Close out or reverse are both printed (option, default close out). A break is one beyond the level; both sides in one minute: the side nearer the minute's open first; the stop works from the minute after the entry."),
         d("kftsm_first_hour", "First-hour breakout", "Ch 16/19 · Day trading", "Long/Short", Live, &[
             "F|First hour = the first 60-minute bar (DATA2) of the session; avedayrange = average(high - low of DATA3 daily, 10) (TSM 1stHour Breakout, CD Ch16/19)",
             "E|After the first hour, while time of data2 < Sess1EndTime: \"if close[1] < Sess1FirstBarHigh then buy at Sess1FirstBarHigh + 20 point stop; if close[1] > Sess1FirstBarLow then sell at Sess1FirstBarLow - 20 point stop\" on 10-minute bars (CD); do not allow multiple entries in the same direction (stop and reverse)",
@@ -325,7 +375,11 @@ d("kftsm_moving_channel", "Moving channel (midpoint + range)", "Ch 4 · Moving c
             "E|\"A long position is taken when the new price P(t+1) > U(t+1); a short is taken when P(t+1) < L(t+1).\" (p.135)",
             "X|The profit objective is optional (\"If a channel profit objective is needed\", 2wR beyond the band): not coded; the position is held until the opposite band is broken",
         ], "[R1-1116, R4 #297/#339: adapted, 5 unstated details (honest count, R4 #400/#408), UNVERIFIED] Unstated in the book: (1) n, the number of days: vault reading n = 20 (p.n); (2) the scaling factor w: vault reading w = 1.0 (p.w); (3) how a band break is traded: vault reading = a stop order at the band computed on the prior day's data, filled at the band, or at the open when the open is already beyond it, and when one bar breaks both bands the band nearer the open is taken (upper on a tie; the order within the bar is unknown, counted for #240 in the gate text); (4) the exit: vault reading = stop-and-reverse at the opposite band (always in the market after the first break; the optional profit objective is not coded). Stated and read literally: M = n-day average of (high + low + close)/3, R = n-day average of (high - low). Declared application on index, ETF and stock daily bars. [Unstated choices, honest count 5 (R4 #400/#408)] (1) n = 20; (2) w = 1.0; (3) a band-break stop fills at the band or at the open; (4) when both bands break in one bar the nearer to the open is taken; (5) the exit is stop-and-reverse, the profit objective not being coded."),
-        d("kftsm_momentum_fade", "Momentum extremes fade", "Ch 9 · Momentum", "Long/Short", NotTestable("bands 'selected visually'; no span or threshold given"), &["E|Aggressive / minor / major confirmation entries; exit when momentum reaches zero (p.315-316)"], ""),
+        d("kftsm_momentum_fade", "Momentum extremes fade (bounds at two standard deviations)", "Ch 9 · Momentum", "Long/Short", NotTestable(HELD), &[
+            "F|\"the band is formed by the zero line, plus or minus two standard deviations\" (p.120)",
+            "E|\"Enter a new long position when the momentum value penetrates the lower bound and a new short position when the value penetrates the upper bound\"; also on the first turn after it, on the recross, or after t days outside (pp.120-121)",
+            "X|\"Close-out long positions or cover shorts when the momentum value satisfies the entry condition for a reverse position\"; also at the zero line, at one standard deviation beyond it, or on a recross of zero (p.121)"],
+            "[Unstated: (1) momentum = close minus the close span days ago, span 10; (2) the standard deviation is measured on the last window (100) momentum values; (3) t = 3 days for entry form 4.] The book gives the two-standard-deviation band as one of three ways to set the bounds; the other two (by eye, share of the maximum) are not coded. Entry form and exit are printed alternatives. The protective stops on p.121 are optional and not coded."),
         d("kftsm_macd_threshold", "MACD crossover with thresholds", "Ch 9 · MACD", "Long/Short", NotTestable("thresholds 'based on observing the MACD movement for less than one year' on one chart"), &["E|Sell only after MACD above +2.00, buy only below -2.00 (p.318-319)"], ""),
         d("kftsm_holiday", "Pre-holiday strategy (Fosback)", "Ch 10 · Seasonality", "Long", NotTestable("same trade as the card mzwws_preholiday when 'major holiday' is read as Merrill's seven (R4 #797): run that card"), &["E|\"bought two days prior to a major holiday and exited on the day prior to the holiday\" (p.374)"], ""),
         d("kftsm_january_barometer", "January barometer", "Ch 10 · Seasonality", "Long/Short", NotTestable("Table 10.15 gives an expectation (bullish/bearish), not entry and exit orders"), &["F|First 5 days and January direction -> expectation for Feb-Dec (p.375-376)"], ""),
@@ -342,6 +396,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_exp" => Some(("kftsm_exp", "Exponential smoothing trendline direction", "")),
         "kftsm_lrs" => Some(("kftsm_lrs", "Linear regression slope", "")),
         "kftsm_lr_forecast" => Some(("kftsm_lr_forecast", "Regression forecast breakout", "")),
+        "kftsm_weekday" => Some(("kftsm_weekday", "Weekday pattern (sugar)", "")),
         "kftsm_lr_r2" => Some(("kftsm_lr_r2", "Regression slope with R2 filter", "")),
         "kftsm_gustafson" => Some(("kftsm_gustafson", "Four lower closes, price persistency", "")),
         "kftsm_dmi2_colby" => Some(("kftsm_dmi2_colby", "Colby 2-day directional movement", "")),
@@ -360,6 +415,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_yield_curve" => Some(("kftsm_yield_curve", "30y - 10y T-bond spread trend", "")),
         "kftsm_cap_fisher" => Some(("kftsm_cap_fisher", "Fisher of the S&P / small-cap ratio", "")),
         "kftsm_ndb" => Some(("kftsm_ndb", "N-day breakout with close confirmation", "")),
+        "kftsm_momentum_fade" => Some(("kftsm_momentum_fade", "Momentum extremes fade", "")),
         "kftsm_keyrev_day" => Some(("kftsm_keyrev_day", "Key reversal one-day trade", "")),
         "kftsm_bb_ma" => Some(("kftsm_bb_ma", "Moving average with Bollinger bands", "")),
         "kftsm_ma_pct_band" => Some(("kftsm_ma_pct_band", "Moving average with percent bands", "")),
@@ -433,9 +489,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let fl = |n: f64| vec![p("period", "Calculation period (days)", n, 2., 250., 1.), p("filter", "Trend change filter (whole %, 0 = none)", 0., 0., 2., 0.05), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)];
     let adapt = |extra: Vec<ParamDef>| { let mut v = vec![p("period", "Calculation period", 10., 2., 50., 1.), p("sdfilter", "Std-dev filter on trend change", 0.1, 0., 2., 0.05), p("mfilter", "Minimum trend change (points)", 0., 0., 50., 0.5)]; v.extend(extra); v };
     Some(match id {
-        "kftsm_ma" => fl(20.),
+        "kftsm_ma" => { let mut v = fl(20.); v.extend([p("vol_high", "No entry, and exit, above mean + k sd of 20-day volatility (0 = off; Kaufman p.882)", 0., 0., 6., 0.5), p("vol_low", "No entry below mean - k sd of 20-day volatility (0 = off)", 0., 0., 3., 0.5)]); v }
         "kftsm_exp" => { let mut v = fl(20.); v.push(p("kind", "Smoothing: 0 SmoothedAverage (book code), 1 = 2/(n+1), 2 = 1/(n+1) spreadsheet", 0., 0., 2., 1.)); v }
         "kftsm_lrs" => vec![p("period", "Regression period", 20., 2., 250., 1.), p("filter", "Slope filter", 0., 0., 10., 0.1), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)],
+        "kftsm_weekday" => vec![p("sequence", "0 = sugar rule p.327; 1 = 23 commodities 1976, 2/3 = cattle 70-75/77-84, 4 = metals, 5 = grains, 6 = cotton, 7 = copper, 8 = cocoa, 9 = soybeans, 10 = sugar, 11 = coffee, 12 = pork bellies, 13 = gold, 14 = silver, 15 = Swiss franc, 16 = T-bills, 17 = S&P", 0., 0., 17., 1.)],
         "kftsm_lr_forecast" => vec![p("period", "Regression days n", 60., 3., 250., 1.), p("band", "Band (x Rt): 2 = rule B, 0 = rule A, 1.65 = 90%", 2., 0., 4., 0.05)],
         "kftsm_lr_r2" => vec![p("period", "Regression days n", 30., 3., 250., 1.), p("r2", "R2 threshold (Table 6.9 value for n)", 0.13, 0., 1., 0.01)],
         "kftsm_gustafson" => vec![p("down", "Lower closes to buy", 4., 1., 10., 1.), p("up", "Higher closes to exit", 5., 1., 10., 1.), p("hold", "Exit after bars", 8., 1., 30., 1.)],
@@ -445,24 +502,35 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_reversal_day_buy" | "kftsm_monday_fade" => vec![],
         "kftsm_cap_fisher" => vec![p("n", "Fisher period (weeks)", 4., 2., 52., 1.), p("level", "Overbought / oversold level", 0.8, 0.1, 3., 0.1)],
         "kftsm_yield_curve" => vec![p("n", "Moving average of the spread (days)", 10., 2., 100., 1.)],
-        "kftsm_runs_trend" => vec![p("trend", "Trend average (days)", 200., 2., 250., 1.)],
+        "kftsm_runs_trend" => vec![p("trend", "Trend average (days)", 200., 2., 250., 1.),
+                                   p("add", "Sizing: 0 = one position, 1 = Martingale (double after each further down day), 2 = anti-Martingale (double after each up day)", 0., 0., 2., 1.),
+                                   p("run", "Take profit after this many up days in a row (0 = printed: 1, or 3 with anti-Martingale)", 0., 0., 4., 1.),
+                                   p("cap", "Most doublings; the first position is 1/2^cap of the allocation", 3., 1., 7., 1.)],
         "kftsm_drf_ad" => vec![p("alpha", "Smoothing constant (1 = raw DRF)", 0.3, 0.05, 1., 0.05), p("ob", "Overbought zone", 0.65, 0.5, 0.95, 0.05), p("os", "Oversold zone", 0.4, 0.05, 0.5, 0.05)],
         "kftsm_hurst_phase" => vec![p("full", "Full-span average (days); half-span is half of it", 40., 8., 250., 2.)],
-        "kftsm_counter_2ma" => vec![p("slow", "Long-term average", 40., 3., 250., 1.), p("fast", "Short-term average", 5., 2., 100., 1.)],
+        "kftsm_counter_2ma" => vec![p("slow", "Long-term average", 40., 3., 250., 1.), p("fast", "Short-term average", 5., 2., 100., 1.), p("lag", "Entry delay (days)", 0., 0., 1., 1.), p("exit", "Exit: 0 = long-average cross, 1 = only on the opposite entry", 0., 0., 1., 1.)],
         "kftsm_rvi" => vec![p("n", "Calculation period", 10., 2., 60., 1.)],
         "kftsm_cambridge_hook" => vec![p("rsi", "RSI period", 14., 2., 30., 1.), p("level", "Overbought level (buy side: 100 - level)", 60., 50., 90., 5.)],
         "kftsm_two_ma_price" | "kftsm_two_trend" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.)],
         "kftsm_keyrev_day" => vec![p("filter", "1-day filter: yesterday moved against the reversal (0 = none)", 1., 0., 1., 1.),
             p("exit", "Exit on the next day's: 0 open, 1 close", 0., 0., 1., 1.), p("long", "Also buy upward key reversals (mirror, not printed)", 0., 0., 1., 1.)],
-        "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.)],
+        "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.), p("minor", "1 = Keltner minor-trend rule: break of the previous bar's high or low, no close test, always reverse (pp.246-247); N is not used", 0., 0., 1., 1.)],
         "kftsm_swg" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25)],
         "kftsm_swing" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("active", "Rule (p.149): 0 = conservative, break of the previous swing high / low; 1 = active, on the new swing, next open (SPX, NDX and DJI then start where opens are real: 2014, 2001, 2016)", 0., 0., 1., 1.)],
         "kftsm_pf" => vec![p("mode", "Box: 0 = percent of price (default, R4 #277 (1)); 1 = the book's literal index points (literal 5 points: meaningful on SPX/NDX only)", 0., 0., 1., 1.),
             p("pct", "Percent box (0 = auto: 0.518% = 5 S&P points at the 2003 average 965; 0.410% on NDX/QQQ = 5 NQ points at 1,220)", 0., 0., 5., 0.01),
-            p("box", "Literal box size (points, mode 1; Table 5.2: 5)", 5., 0.05, 500., 0.05), p("rev", "Reversal boxes", 3., 1., 5., 1.)],
+            p("box", "Literal box size (points, mode 1; Table 5.2: 5)", 5., 0.05, 500., 0.05), p("rev", "Reversal boxes", 3., 1., 5., 1.),
+            p("entry", "Entry: 0 = on the signal; 1 = pullback to a set risk (p.224); 2 = second reversal after the signal (p.225). 1 and 2 close on the opposite signal", 0., 0., 2., 1.),
+            p("risk", "Pullback entry: boxes of risk from the entry to the stop box", 5., 1., 20., 1.),
+            p("trail", "Profit exit: after a column of this many boxes, leave on its reversal and re-enter on the reversal back (p.226: 10; 0 = off)", 0., 0., 50., 1.),
+            p("revfirst", "A day with continuation and reversal: plot the reversal (pp.226-227; 0/1)", 0., 0., 1., 1.),
+            p("triple", "Davis: buy only an ascending triple top, sell only a triple bottom breakout; a simple opposite signal closes (p.218; 0/1)", 0., 0., 1., 1.)],
+        "kftsm_momentum_fade" => vec![p("period", "Momentum span (days)", 10., 1., 100., 1.), p("length", "Days in the standard deviation", 100., 20., 250., 1.),
+            p("kind", "Entry: 1 penetration, 2 first turn after it, 3 recross, 4 after hold days outside", 1., 1., 4., 1.), p("hold", "Days outside (entry 4)", 3., 1., 20., 1.),
+            p("exit", "Exit: 0 reverse signal, 1 zero line, 2 one std dev beyond zero, 3 recross of zero", 0., 0., 3., 1.)],
         "kftsm_bb_ma" => vec![p("period", "MA / std-dev period", 20., 5., 100., 1.), p("nsd", "Band std devs", 2., 0.5, 4., 0.1)],
         "kftsm_fc_bb_abx" => vec![p("period", "MA / std-dev period", 21., 5., 100., 1.), p("nsd", "Outer band std devs (inner = half)", 2., 0.5, 4., 0.1)],
-        "kftsm_ma_pct_band" => vec![p("period", "MA period", 20., 2., 250., 1.), p("pcband", "Band (% of MA)", 2., 0.1, 10., 0.1), p("lower", "Lower band: 0 = disc program MA - MA x %, 1 = printed MA / (1 + %) (p.267)", 0., 0., 1., 1.)],
+        "kftsm_ma_pct_band" => vec![p("period", "MA period", 20., 2., 250., 1.), p("pcband", "Band (% of MA)", 2., 0.1, 10., 0.1), p("lower", "Lower band: 0 = disc program MA - MA x %, 1 = printed MA / (1 + %) (p.267)", 0., 0., 1., 1.), p("neutral", "Exit at the average, stay out until the next band (p.77; 0/1)", 0., 0., 1., 1.), p("intraday", "Day high/low through the band enters, through the average exits (p.78; 0/1)", 0., 0., 1., 1.), p("volf", "Enter only on volume 20% above its 10-day average (p.179; 0/1)", 0., 0., 1., 1.)],
         "kftsm_ma_tr_band" => vec![p("period", "MA / ATR period", 20., 2., 250., 1.), p("band", "Band (x average true range)", 5., 0.1, 10., 0.1)],
         "kftsm_triple_smooth" => vec![p("len1", "First smoothing period", 20., 2., 100., 1.), p("len2", "Second smoothing period", 10., 2., 100., 1.), p("len3", "Third smoothing period", 5., 2., 100., 1.)],
         "kftsm_vol_breakout" => vec![p("length", "ATR period", 20., 2., 100., 1.), p("factor", "Volatility factor k", 3., 0.5, 5., 0.1), p("vlag", "1 = previous bar's ATR (text), 0 = include today (CD Ch08)", 1., 0., 1., 1.)],
@@ -486,9 +554,54 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_multi_tf" => vec![p("fast", "Daily slow-K period", 5., 3., 30., 1.), p("slow", "Weekly regression period", 50., 5., 100., 1.), p("overbot", "Overbought", 80., 50., 95., 1.), p("oversold", "Oversold", 20., 5., 50., 1.)],
         "kftsm_month_end" => vec![p("day", "Entry: 0 last trading day, 1 second-to-last", 0., 0., 1., 1.), p("exit_day", "Exit on trading day N of the new month", 4., 1., 10., 1.)],
         "kftsm_hirsch" => vec![p("in_month", "Entry month", 11., 1., 12., 1.), p("out_month", "Exit month", 4., 1., 12., 1.)],
+        "kftsm_early_patterns" => vec![p("wait", "Minutes after the open for the second entry (printed: 20 or 30)", 20., 10., 60., 5.),
+            p("dir", "Opening direction: 0 = move of the first 5 minutes (p.317), 1 = the gap from the previous close", 0., 0., 1., 1.)],
+        "kftsm_orb_day" => vec![p("range", "Opening range in minutes", 15., 5., 60., 5.), p("look", "Minutes after the open for the look at the high / low (11:00 = 120)", 120., 60., 240., 15.),
+            p("reverse", "Support broken: 0 = close out, 1 = reverse to the close (both printed)", 0., 0., 1., 1.)],
+        "kftsm_seasonal_calendar" => vec![p("month", "Table column: 0 = nearest delivery month after the week, 1-12 = that delivery month", 0., 0., 12., 1.),
+                                          p("filter", "Enter only if the last listed week moved as the calendar said (0 = off)", 1., 0., 1., 1.)],
+        "kftsm_cot_jiler" => vec![p("level", "Smallest deviation from normal (points of open interest; printed floor 5)", 5., 1., 40., 1.)],
         "kftsm_first_hour" => vec![p("length", "Days in the average daily range (code input 10)", 10., 2., 50., 1.), p("off", "Stop offset beyond the first-hour high/low (S&P points; '20 point' = 0.20)", 0.2, 0., 5., 0.05)], // intraday EP block (K42)
         _ => return None,
     })
+}
+
+const JILER_SERIES: &[&str] = &["COT_138741.CommLong", "COT_138741.CommShort", "COT_138741.NonCommLong", "COT_138741.NonCommShort", "COT_138741.NonReptLong", "COT_138741.NonReptShort", "COT_138741.OpenInterest"];
+
+/// pp.351-353: +1 / -1 state from the last report's deviation from the six-year same-month normal.
+fn jiler(x: &Ctx, to: usize, level: f64) -> Vec<i8> {
+    let code = match crate::futures::ctx_market(x).map(|m| m.sym) {
+        Some("&ZB") => "020601",
+        Some("&KC") => "083731",
+        _ => "138741",
+    };
+    let mut out = vec![0i8; x.r.len()];
+    let col = |f: &str| x.series(&format!("COT_{code}.{f}"));
+    let (Some(cl), Some(cs), Some(sl), Some(ss), Some(nl), Some(ns), Some(oi)) = (col("CommLong"), col("CommShort"), col("NonCommLong"), col("NonCommShort"), col("NonReptLong"), col("NonReptShort"), col("OpenInterest")) else { return out };
+    let mut hist: Vec<(i32, u32, [f64; 3])> = Vec::new(); // (year, month, net % of hedgers, large specs, small)
+    let (mut last, mut state) = (None, 0i8);
+    for i in 0..=to {
+        let row = [cl[i], cs[i], sl[i], ss[i], nl[i], ns[i], oi[i]];
+        if row.iter().all(|v| v.is_finite()) && oi[i] > 0. && last != Some(row) {
+            last = Some(row);
+            let date = &x.r[i].date;
+            let (y, m): (i32, u32) = (date[0..4].parse().unwrap_or(0), date[5..7].parse().unwrap_or(0));
+            let net = [0, 2, 4].map(|k| 100. * (row[k] - row[k + 1]) / oi[i]);
+            let past: Vec<&[f64; 3]> = hist.iter().filter(|h| h.1 == m && h.0 < y && h.0 >= y - 6).map(|h| &h.2).collect();
+            let full = hist.first().is_some_and(|h| h.0 <= y - 6);
+            if full && !past.is_empty() {
+                let dev = |k: usize| net[k] - past.iter().map(|v| v[k]).sum::<f64>() / past.len() as f64;
+                let (h, small) = (dev(0), dev(2));
+                if h.abs() <= 40. && small.abs() <= 40. {
+                    if h >= level && net[1] > 0. && small <= -level { state = 1; }
+                    else if h <= -level && net[1] < 0. && small >= level { state = -1; }
+                }
+            }
+            hist.push((y, m, net));
+        }
+        out[i] = state;
+    }
+    out
 }
 
 // ---------------------------------------------------------------- order book (one position, full equity)
@@ -652,10 +765,221 @@ fn ymd(d: &str) -> (i64, i64, i64) { (d[0..4].parse().unwrap_or(0), d[5..7].pars
 fn week(d: &str) -> i64 { (days(d) + 3).div_euclid(7) } // Monday-start weeks
 fn weekday(d: &str) -> i64 { (days(d) + 3).rem_euclid(7) } // 0 = Monday
 
+/// Table 7-8 (pp.134-137, J. Bernstein's weekly seasonal calendar), read from the page images: (symbol, delivery month, [(week, % of years up)]).
+#[rustfmt::skip]
+const T78: &[(&str, u32, &[(u32, u8)])] = &[
+    ("&ZC", 3, &[(3,66),(7,35),(8,35),(9,66),(19,35),(20,70),(23,33),(24,76),(25,33),(26,66),(29,22),(38,29),(49,18)]),
+    ("&ZC", 5, &[(6,27),(8,29),(14,77),(28,35),(29,22),(30,27)]),
+    ("&ZC", 7, &[(13,66),(17,27),(23,33),(26,70),(27,66),(37,31),(44,27),(47,64),(49,35)]),
+    ("&ZC", 9, &[(1,76),(11,72),(13,66),(22,37),(23,35),(24,76),(25,27),(26,66),(30,23),(35,35)]),
+    ("&ZC", 12, &[(20,66),(25,36),(26,63),(29,21),(30,36),(31,35),(38,31),(42,63),(44,66)]),
+    ("&ZW", 3, &[(5,31),(6,64),(8,22),(11,35),(21,37),(23,76),(24,33),(31,33),(41,66),(44,37)]),
+    ("&ZW", 5, &[(1,29),(4,27),(8,27),(9,35),(13,72),(15,37),(16,33),(18,37),(30,27),(34,83),(35,72),(43,27),(44,33),(48,29),(52,66)]),
+    ("&ZW", 7, &[(3,22),(5,35),(10,27),(11,35),(17,22),(20,33),(21,33),(28,64),(41,72),(43,33)]),
+    ("&ZW", 9, &[(3,23),(5,37),(9,31),(10,37),(11,23),(13,79),(15,33),(18,29),(22,31),(23,35),(24,64),(25,37),(27,64),(34,64),(35,70),(36,64),(44,26),(47,64),(48,35)]),
+    ("&ZW", 12, &[(3,37),(4,33),(5,31),(6,75),(9,25),(10,31),(11,29),(18,18),(22,29),(23,28),(24,82),(25,29),(35,64),(41,64),(45,35)]),
+    ("&ZO", 3, &[(1,66),(2,66),(4,37),(6,66),(8,27),(32,70),(33,66),(37,70),(40,64),(43,70),(49,33)]),
+    ("&ZO", 5, &[(1,66),(7,31),(9,23),(13,76),(14,66),(17,22),(18,83),(19,82),(34,64),(35,66),(42,66),(44,72),(50,35),(51,64)]),
+    ("&ZO", 7, &[(7,37),(9,37),(13,64),(14,64),(16,25),(19,76),(23,37),(26,64),(27,29)]),
+    ("&ZO", 9, &[(2,66),(7,33),(9,37),(13,81),(16,37),(22,37),(23,37),(27,26),(28,35),(29,31),(32,66),(33,66),(34,66),(35,37)]),
+    ("&ZO", 12, &[(34,66),(38,35),(40,64),(45,79),(48,66),(51,35)]),
+    ("&ZS", 1, &[(22,64),(25,76),(28,13),(29,25),(34,37),(37,29),(40,76),(41,25),(44,31),(45,64),(46,29),(48,64),(49,66),(50,29),(51,35)]),
+    ("&ZS", 3, &[(1,29),(3,66),(4,37),(8,70),(9,35),(21,66),(22,35),(24,70),(29,17),(38,33),(44,33),(46,33),(50,66),(51,27)]),
+    ("&ZS", 5, &[(5,66),(12,37),(13,78),(14,70),(15,35),(16,26),(18,76),(25,64),(28,23),(29,29),(36,66),(37,29),(40,64),(41,35),(46,35),(50,25),(51,37)]),
+    ("&ZS", 7, &[(1,37),(2,64),(7,64),(12,37),(14,64),(16,23),(19,75),(20,70),(22,23),(23,64),(24,37),(26,75),(36,64),(37,29),(40,64),(41,35),(44,64),(50,33),(51,37)]),
+    ("&ZS", 8, &[(2,64),(4,37),(5,64),(7,64),(13,64),(20,64),(22,33),(25,70),(27,64),(29,33),(50,29),(51,35)]),
+    ("&ZS", 9, &[(5,70),(9,35),(15,25),(20,66),(22,37),(29,25),(35,37),(36,35),(45,76),(47,37),(51,31)]),
+    ("&ZS", 11, &[(14,63),(18,36),(26,66),(28,63),(29,15),(31,28),(37,66),(40,36),(41,73),(42,35),(44,77)]),
+    ("&ZM", 1, &[(22,66),(24,64),(25,72),(27,66),(29,33),(40,72),(44,66),(45,75),(48,66),(50,35)]),
+    ("&ZM", 3, &[(5,28),(6,37),(10,66),(24,81),(28,66),(29,20),(33,37),(35,37),(41,66),(46,66),(50,31)]),
+    ("&ZM", 5, &[(4,33),(9,66),(10,64),(11,37),(13,70),(16,29),(20,64),(22,66),(24,66),(27,76),(28,29),(29,35),(36,64),(37,29),(44,70),(45,64),(47,35),(48,66)]),
+    ("&ZM", 7, &[(1,33),(8,35),(9,35),(11,35),(13,70),(16,17),(22,31),(26,64),(41,36),(48,72)]),
+    ("&ZM", 9, &[(3,29),(5,37),(9,23),(10,70),(14,70),(18,29),(21,64),(24,66),(29,29),(31,35),(32,35),(34,70),(35,29),(37,76)]),
+    ("&ZM", 12, &[(4,66),(5,37),(9,23),(14,66),(15,37),(18,29),(20,70),(21,75),(22,31),(23,76),(24,66),(26,66),(27,64),(28,64),(29,25),(31,35),(32,35),(33,37),(34,75),(35,35),(37,66),(38,37),(41,76),(43,64),(47,37),(49,70)]),
+    ("&ZL", 3, &[(1,35),(2,66),(4,66),(5,70),(9,35),(10,70),(21,27),(24,70),(26,70),(35,27),(41,64),(42,23),(47,29),(48,66),(50,66),(51,11)]),
+    ("&ZL", 5, &[(3,77),(5,64),(8,33),(10,66),(12,33),(13,72),(16,33),(18,70),(19,27),(24,33),(25,72),(29,29),(34,33),(35,64),(36,64),(37,27),(46,16),(47,66),(48,33),(50,29),(51,27)]),
+    ("&ZL", 7, &[(3,66),(5,62),(21,33),(22,27),(26,72),(51,22)]),
+    ("&ZL", 9, &[(7,66),(16,66),(22,33),(23,33),(24,66),(31,64),(35,29)]),
+    ("&ZL", 12, &[(22,22),(23,66),(24,66),(26,72),(35,10),(36,64),(40,35),(41,72),(47,27),(49,33)]),
+    ("&LE", 2, &[(4,66),(5,64),(6,66),(7,76),(14,64),(18,64),(20,70),(23,66),(26,66),(28,33),(36,66),(37,37),(38,66),(40,33),(43,33),(44,70),(46,66),(50,66),(51,64)]),
+    ("&LE", 4, &[(2,64),(9,77),(11,66),(13,72),(14,66),(22,64),(26,77),(27,37),(36,35),(39,37),(42,27),(44,72),(45,64),(46,70),(50,66)]),
+    ("&LE", 6, &[(3,64),(5,76),(7,64),(9,76),(11,70),(12,37),(13,76),(14,76),(15,64),(19,64),(21,70),(43,35),(44,13),(45,70),(46,76),(47,66)]),
+    ("&LE", 8, &[(4,66),(6,75),(8,37),(9,66),(10,66),(13,71),(15,75),(18,66),(21,75),(22,64),(25,66),(26,73),(32,66),(42,31),(44,64),(45,75),(51,66)]),
+    ("&LE", 10, &[(10,66),(15,66),(19,33),(20,66),(21,66),(24,33),(27,77),(35,37),(36,70)]),
+    ("&LE", 12, &[(6,66),(9,80),(12,37),(14,72),(23,33),(24,70),(26,66),(35,70),(39,27),(40,33),(42,35),(43,22),(45,70),(49,33)]),
+    ("&GF", 3, &[(5,70),(8,20),(9,80),(46,70)]),
+    ("&GF", 4, &[(3,66),(9,70),(14,90),(15,80),(49,66)]),
+    ("&GF", 9, &[(11,35),(14,80),(15,81),(18,30),(20,70),(21,63),(23,36),(25,72),(27,36),(28,36),(30,27),(32,72),(34,63),(35,63),(36,63)]),
+    ("&GF", 10, &[(8,36),(9,63),(10,63),(12,63),(14,63),(15,72),(16,81),(18,33),(19,27),(21,81),(24,36),(25,63),(26,72),(27,80),(28,27),(31,36),(32,63),(33,36),(36,72),(40,70),(42,36)]),
+    ("&GF", 11, &[(10,70),(14,90),(15,66),(18,30),(21,80),(22,77),(23,30),(26,66),(34,30),(35,80),(36,70),(37,70),(38,30)]),
+    ("&HE", 2, &[(2,70),(6,64),(44,82),(46,84),(48,64)]),
+    ("&HE", 4, &[(2,77),(8,35),(9,66),(14,77),(44,83)]),
+    ("&HE", 6, &[(1,66),(3,66),(4,73),(8,66),(11,33),(13,66),(14,78),(18,66),(19,80),(44,71),(51,64)]),
+    ("&HE", 7, &[(3,80),(4,64),(5,64),(14,87),(17,64),(18,73),(20,29),(23,31),(24,70)]),
+    ("&HE", 8, &[(2,76),(3,76),(5,66),(13,70),(17,64),(20,31),(22,35),(25,64),(26,35),(29,35),(32,76),(33,70)]),
+    ("&HE", 10, &[(12,73),(13,64),(14,71),(15,33),(22,26),(31,66),(32,66),(34,37),(35,73),(40,31)]),
+    ("&HE", 12, &[(22,27),(25,66),(32,72),(34,38),(35,66),(36,66),(41,27),(44,72),(45,77),(46,77),(49,66),(50,76)]),
+    ("&CC", 3, &[(3,35),(6,64),(7,35),(9,75),(11,35),(19,37),(20,64),(23,37),(25,76),(27,64),(31,64),(32,64),(34,64),(35,70),(41,29),(42,70),(44,70),(45,25),(48,64)]),
+    ("&CC", 5, &[(7,33),(8,66),(11,27),(15,66),(16,22),(19,29),(25,77),(27,77),(31,66),(33,33),(34,83),(36,33),(39,33),(41,33),(43,72),(44,29),(45,33),(48,66)]),
+    ("&CC", 7, &[(2,33),(9,66),(11,27),(12,68),(14,38),(16,38),(19,27),(20,66),(24,66),(27,66),(28,77),(32,36),(43,64),(45,33)]),
+    ("&CC", 12, &[(21,33),(23,33),(26,72),(27,72),(28,64),(35,77),(36,66),(46,27),(48,72)]),
+    ("&OJ", 1, &[(1,31),(3,37),(10,25),(11,26),(13,31),(14,31),(15,75),(16,75),(20,68),(21,68),(22,33),(23,35),(25,66),(27,73),(33,37),(34,73),(35,73),(38,75),(40,81),(43,75),(44,80),(51,26)]),
+    ("&OJ", 5, &[(1,35),(4,35),(8,35),(11,29),(13,64),(16,64),(40,82),(42,76),(43,64),(51,18)]),
+    ("&OJ", 9, &[(1,29),(2,35),(7,35),(8,29),(10,31),(11,12),(14,37),(16,76),(20,35),(25,35),(28,64),(32,70),(35,82),(36,70)]),
+    ("&OJ", 11, &[(8,33),(11,16),(13,70),(14,37),(16,76),(18,77),(22,64),(23,33),(24,35),(25,27),(27,66),(29,64),(35,66),(36,66),(40,64),(41,64),(43,66),(44,72),(46,70)]),
+    ("&SB", 3, &[(8,62),(10,64),(12,22),(23,33),(34,66),(40,11),(42,72),(43,72),(47,66),(48,64),(50,66),(51,33)]),
+    ("&SB", 5, &[(2,77),(4,35),(8,72),(10,29),(11,27),(15,33),(18,33),(35,76),(38,27),(42,66),(43,64),(46,72),(49,64),(50,33)]),
+    ("&SB", 7, &[(2,70),(5,35),(6,70),(8,35),(10,37),(11,37),(15,37),(19,35),(25,29),(26,35),(28,29),(38,37),(40,35),(42,70),(43,75),(46,70),(47,64),(49,70),(51,35)]),
+    ("&SB", 10, &[(10,36),(11,36),(14,36),(18,36),(22,64),(23,36),(24,33),(29,36),(31,36),(34,66),(37,36),(38,36),(42,68)]),
+    ("&KC", 3, &[(2,63),(3,27),(5,63),(7,72),(8,36),(9,70),(10,36),(11,80),(16,63),(18,72),(19,72),(20,36),(23,36),(24,36),(25,36),(29,63),(32,63),(33,72),(34,27),(35,36),(36,72),(38,63),(42,36),(43,66),(44,90),(46,63),(48,72),(50,72)]),
+    ("&KC", 5, &[(3,18),(4,66),(6,66),(8,25),(9,66),(10,33),(11,75),(12,66),(14,66),(16,66),(35,75),(38,66),(40,36),(43,75),(44,66),(45,63),(48,75),(49,72),(50,83)]),
+    ("&KC", 7, &[(1,63),(2,66),(3,27),(4,75),(5,63),(6,91),(7,33),(12,33),(13,75),(14,66),(16,75),(20,75),(21,66),(23,33),(37,63),(40,33),(43,83),(44,75),(45,63),(46,63),(48,75),(49,66),(50,83)]),
+    ("&KC", 9, &[(5,72),(6,75),(8,66),(10,33),(11,83),(13,36),(14,66),(15,63),(18,72),(19,66),(20,72),(25,33),(29,66),(32,66),(33,66),(36,66),(37,33),(42,63),(44,83),(46,66),(48,66),(50,75),(51,63)]),
+    ("&KC", 12, &[(5,81),(6,63),(7,70),(9,72),(11,72),(13,36),(14,72),(15,63),(16,27),(18,80),(19,63),(20,72),(21,36),(24,27),(26,36),(27,36),(32,80),(33,63),(34,36),(35,36),(36,36),(37,63),(38,63),(39,63),(40,81),(42,27),(44,63),(47,63),(49,63),(50,63)]),
+    ("&CT", 3, &[(7,35),(8,64),(21,35),(22,29),(24,70),(26,64),(28,70),(31,64),(33,37),(34,64),(37,35),(38,23),(42,70),(44,64),(46,35),(50,64)]),
+    ("&CT", 5, &[(1,75),(7,37),(8,64),(10,37),(12,70),(14,66),(16,29),(18,75),(19,76),(23,70),(27,68),(29,76),(34,64),(36,35),(37,35),(38,37),(42,68),(44,64),(46,35),(47,64),(48,35)]),
+    ("&CT", 7, &[(1,87),(3,64),(4,35),(7,18),(8,70),(10,35),(11,35),(16,26),(20,70),(21,37),(28,35),(36,35),(38,29),(42,68),(43,37),(46,35),(47,66),(50,35)]),
+    ("&CT", 10, &[(1,86),(2,75),(4,33),(7,37),(8,68),(10,31),(12,75),(18,68),(21,31),(23,37),(33,37),(34,37),(35,66),(37,37),(38,12),(41,81),(46,37),(48,37)]),
+    ("&CT", 12, &[(19,70),(20,66),(21,35),(22,29),(24,75),(27,37),(28,72),(39,23),(41,66),(42,76),(44,66),(46,35)]),
+    ("&LBS", 1, &[(2,66),(3,30),(17,30),(18,27),(20,23),(21,69),(23,66),(24,69),(27,30),(36,30),(37,25),(40,33),(41,75),(44,66),(46,84),(49,33)]),
+    ("&LBS", 3, &[(1,66),(5,71),(6,15),(8,21),(9,30),(11,35),(28,15),(37,7),(38,35),(44,71),(46,69),(47,64),(50,69)]),
+    ("&LBS", 5, &[(3,69),(4,69),(5,69),(8,7),(11,69),(12,15),(15,70),(18,30),(38,23),(43,69),(44,76),(46,69),(50,76),(51,76)]),
+    ("&LBS", 7, &[(2,28),(4,64),(5,69),(6,64),(8,28),(9,35),(18,7),(19,35),(21,28),(22,78),(28,35),(44,71),(49,30),(50,85)]),
+    ("&LBS", 9, &[(5,66),(6,63),(8,72),(9,16),(10,33),(12,25),(13,36),(14,33),(18,25),(19,33),(20,25),(21,83),(22,33),(24,75),(29,66),(34,66),(37,25),(50,83),(51,66)]),
+    ("&LBS", 11, &[(7,76),(8,28),(11,30),(12,35),(13,7),(18,23),(19,35),(21,14),(22,83),(23,35),(24,64),(27,35),(28,28),(29,71),(32,28),(33,71),(36,69),(37,28),(38,28),(40,28),(43,28),(45,71),(46,64)]),
+];
+
+/// +1 / -1 / 0 for one week of one market. month 0 = the nearest listed delivery month after `m`, else that month's column.
+fn t78_side(sym: &str, m: u32, week: u32, month: u32) -> i8 {
+    let cols = || T78.iter().filter(|c| c.0 == sym);
+    let col = if month == 0 { cols().min_by_key(|c| (c.1 + 11 - m) % 12) } else { cols().find(|c| c.1 == month) };
+    match col.and_then(|c| c.2.iter().find(|x| x.0 == week)) {
+        Some(&(_, p)) if p >= 64 => 1,
+        Some(&(_, p)) if p <= 36 => -1,
+        _ => 0,
+    }
+}
+
+/// p.163: hold the calendar side for one week, from the previous week's last close to this week's last close.
+fn t78(x: &Ctx, from: usize, to: usize, month: u32, filter: bool) -> Vec<Trade> {
+    let mut b = Bk::new(x, from, to);
+    let Some(sym) = crate::futures::ctx_market(x).map(|m| m.sym) else { return b.done() };
+    // Some(true/false): did the last listed week move as the calendar said
+    let (mut acting, mut side, mut start) = (None, 0i8, f64::NAN);
+    for i in 0..=to {
+        if i + 1 >= x.r.len() || week(&x.r[i + 1].date) == week(&x.r[i].date) { continue; }
+        if side != 0 && start.is_finite() { acting = Some((x.c[i] - start) * side as f64 > 0.); }
+        // the Thursday of the coming week gives its number (1..52) and month
+        let d = &x.r[i + 1].date;
+        let thu = days(d) - weekday(d) + 3;
+        let jan1 = |y: i64| days(&format!("{y}-01-01"));
+        let mut y: i64 = d[0..4].parse().unwrap_or(1970);
+        if thu >= jan1(y + 1) { y += 1 } else if thu < jan1(y) { y -= 1 }
+        let doy = thu - jan1(y);
+        let wk = ((doy / 7) + 1).clamp(1, 52) as u32;
+        let m = (1..=12).rev().find(|m| days(&format!("{y}-{m:02}-01")) <= thu).unwrap_or(1);
+        side = t78_side(sym, m, wk, month);
+        start = x.c[i];
+        b.at_close(i, if filter && acting != Some(true) { 0 } else { side }, "calendar week");
+    }
+    b.done()
+}
+
+/// pp.369 (pdf p.406): buy a down day in an uptrend. add 1 = double after each further down day, 2 = after each up day;
+/// cap = most doublings, the first position is 1/2^cap of the allocation. run = up closes in a row that take profit.
+fn runs_trend(x: &Ctx, from: usize, to: usize, ma: &[f64], add: usize, run: usize, cap: usize) -> Vec<Trade> {
+    let run = if run > 0 { run } else if add == 2 { 3 } else { 1 };
+    let c = &x.c;
+    let mut b = Bk::new(x, from, to);
+    let mut ups = 0;
+    for i in from.max(1)..=to {
+        let (up, down) = (c[i] > c[i - 1], c[i] < c[i - 1]);
+        if b.pos() != 0 {
+            ups = if up { ups + 1 } else { 0 };
+            if ups >= run { b.at_close(i, 0, if run == 1 { "up day" } else { "up run" }); continue; }
+            let Some(t) = b.cur.as_mut() else { continue };
+            if add == 2 && down && t.legs.len() > 1 { b.at_close(i, 0, "run broken"); continue; }
+            let size = t.deployed();
+            if i < to && ((add == 1 && down) || (add == 2 && up)) && size * 2. <= 1. + 1e-9 { t.legs.push(Leg { i, px: c[i], w: size }); }
+        } else if ma[i].is_finite() && c[i] > ma[i] && down {
+            b.at_close(i, 1, "");
+            ups = 0;
+            if let Some(t) = b.cur.as_mut() { if add > 0 { t.legs[0].w = 0.5f64.powi(cap as i32); } }
+        }
+    }
+    b.done()
+}
+
 /// Signal-state systems (TSMxxsignal): sig[i] = 1/-1 latched, 0 before the first signal. Orders at the close.
+/// R4 #1034 (p.882-884): enter only inside the volatility thresholds, leave above the high one; a blocked entry waits.
+/// Volatility = deviation of the 20 returns before today; thresholds from all earlier values (the page does not say over what history).
+fn vol_filtered(x: &Ctx, from: usize, to: usize, sig: &[i8], high: f64, low: f64) -> Vec<Trade> {
+    let mut b = Bk::new(x, from, to);
+    let (mut n, mut sum, mut sq) = (0.0, 0.0, 0.0);
+    for i in 21..=to {
+        let r: Vec<f64> = (i - 20..i).map(|k| x.c[k] / x.c[k - 1] - 1.0).collect();
+        let m = r.iter().sum::<f64>() / 20.0;
+        let v = (r.iter().map(|a| (a - m) * (a - m)).sum::<f64>() / 20.0).sqrt();
+        n += 1.0;
+        sum += v;
+        sq += v * v;
+        let mean = sum / n;
+        let sd = (sq / n - mean * mean).max(0.0).sqrt();
+        if i < from || n < 20.0 { continue; }
+        let too_high = high > 0.0 && v > mean + high * sd;
+        if too_high { let px = x.c[i]; b.exit(i, px, "volatility above the high threshold"); continue; }
+        if sig[i] == 0 { continue; }
+        // the filter withholds the entry only; the trend's exit still happens (p.883)
+        if low > 0.0 && v < mean - low * sd {
+            if b.pos() != sig[i] { let px = x.c[i]; b.exit(i, px, "trendline turned"); }
+            continue;
+        }
+        b.at_close(i, sig[i], "trendline turned");
+    }
+    b.done()
+}
 fn run_signal(x: &Ctx, from: usize, to: usize, sig: &[i8], why: &str) -> Vec<Trade> {
     let mut b = Bk::new(x, from, to);
     for i in from..=to { if sig[i] != 0 { b.at_close(i, sig[i], why); } }
+    b.done()
+}
+/// kftsm p.120-121: fade momentum at +/- ub. Fills at the close.
+fn momentum_fade(x: &Ctx, from: usize, to: usize, m: &[f64], ub: &[f64], kind: usize, hold: usize, exit: usize) -> Vec<Trade> {
+    let mut b = Bk::new(x, from, to);
+    // [short side, long side]: days outside, turn still awaited
+    let (mut days, mut armed) = ([0usize; 2], [false; 2]);
+    let mut crossed_zero = false;
+    for i in from.max(1)..=to {
+        if !(ub[i].is_finite() && ub[i - 1].is_finite() && ub[i] > 0.) { continue; }
+        let mut sig = 0i8;
+        for (k, side) in [(0usize, -1i8), (1, 1)] {
+            // mirrored so that "outside" is always above +ub
+            let f = -(side as f64);
+            let (v, prev) = (m[i] * f, m[i - 1] * f);
+            let out = v > ub[i];
+            let pen = out && prev <= ub[i - 1];
+            days[k] = if out { days[k] + 1 } else { 0 };
+            if pen { armed[k] = true; }
+            let fire = match kind {
+                2 => { let t = armed[k] && v < prev; if t { armed[k] = false; } t }
+                3 => !out && prev > ub[i - 1],
+                4 => days[k] == hold,
+                _ => pen,
+            };
+            if fire { sig = side; }
+        }
+        let pos = b.pos();
+        if sig != 0 && sig != pos { b.at_close(i, sig, "momentum at the bound"); crossed_zero = false; continue; }
+        if pos == 0 || exit == 0 { continue; }
+        // for the open trade, v < 0 means momentum has come through zero in its favour
+        let v = m[i] * -(pos as f64);
+        let done = match exit {
+            1 => v <= 0.,
+            2 => v <= -ub[i] / 2.,
+            _ => { if v < 0. { crossed_zero = true; } crossed_zero && v > 0. }
+        };
+        if done { b.at_close(i, 0, "momentum exit"); crossed_zero = false; }
+    }
     b.done()
 }
 /// change = (trend - trend[1])*100/close[1], latched by filter and lag (TSMMAsignal / TSMExpSignal).
@@ -747,10 +1071,10 @@ pub fn validate(id: &str, p: &Params) -> Option<String> {
         let Some(def) = schema.iter().find(|d| d.key == key) else {
             return Some(format!("Unknown Kaufman TSM parameter: {key}"));
         };
-        let integer = matches!(key.as_str(), "period" | "lag" | "kind" | "printed" | "rev" |
+        let integer = matches!(key.as_str(), "period" | "lag" | "kind" | "printed" | "rev" | "minor" |
             "len1" | "len2" | "len3" | "length" | "n" | "vlag" | "osc1" | "osc2" | "ntrend" |
             "length1" | "length2" | "length3" | "hold" | "stop_ref" | "weeks" | "per2" |
-            "fast" | "slow" | "fstoch" | "holddays" | "day" | "exit_day" | "in_month" | "out_month");
+            "fast" | "slow" | "fstoch" | "holddays" | "day" | "exit_day" | "in_month" | "out_month" | "sequence" | "long" | "exit");
         if !value.is_finite() || value < def.min || value > def.max || (integer && value.fract() != 0.) {
             return Some(format!("Kaufman TSM parameter {key} must be {}from {} to {}",
                 if integer { "an integer " } else { "finite " }, def.min, def.max));
@@ -773,6 +1097,14 @@ pub fn validate(id: &str, p: &Params) -> Option<String> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "kftsm_early_patterns" {
+        let wait = p.get("wait").copied().unwrap_or(20.).round().clamp(10., 60.) as usize;
+        return (from <= to && to < x.r.len()).then(|| early_patterns(x, from, to, wait / 5, p.get("dir").copied().unwrap_or(0.) >= 0.5));
+    }
+    if id == "kftsm_orb_day" {
+        let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+        return (from <= to && to < x.r.len()).then(|| orb_day(x, from, to, g("range", 15.).clamp(5., 60.) as u16, g("look", 120.).clamp(60., 240.) as u16, g("reverse", 0.) >= 0.5));
+    }
     if id == "kftsm_first_hour" { // intraday EP block (K42)
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
         return (from <= to && to < x.r.len()).then(|| first_hour(x, from, to, g("length", 10.).max(1.).round() as usize, g("off", 0.2)));
@@ -784,12 +1116,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let n = x.r.len();
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     Some(match id {
+        "kftsm_seasonal_calendar" => t78(x, from, to, u("month").min(12) as u32, g("filter") >= 0.5),
+        "kftsm_cot_jiler" => run_signal(x, from, to, &jiler(x, to, g("level")), "opposite COT reading"),
         "kftsm_ma" => {
             let pn = u("period").max(1);
             let ma = sma(c, pn);
             // R4 #253: SMA_t - SMA_t-1 = (C[t] - C[t-n]) / n, exact in sign (the filter compares the same value in %)
             let ch: Vec<f64> = (0..n).map(|i| if i >= pn && ma[i].is_finite() && ma[i - 1].is_finite() { (c[i] - c[i - pn]) / pn as f64 * 100. / c[i - 1] } else { f64::NAN }).collect();
-            run_signal(x, from, to, &latch(&ch, g("filter"), u("lag")), "trendline turned")
+            let sig = latch(&ch, g("filter"), u("lag"));
+            if g("vol_high") > 0.0 || g("vol_low") > 0.0 { vol_filtered(x, from, to, &sig, g("vol_high"), g("vol_low")) } else { run_signal(x, from, to, &sig, "trendline turned") }
         }
         "kftsm_exp" => {
             let pn = u("period").max(1);
@@ -800,6 +1135,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let pn = u("period").max(2);
             let s: Vec<f64> = (0..n).map(|i| lr_slope(c, pn, i)).collect();
             run_signal(x, from, to, &latch_change(c, &s, g("filter"), u("lag"), false), "slope turned")
+        }
+        "kftsm_weekday" => {
+            let seq = u("sequence").min(WEEKDAY_TREES.len());
+            let mut b = Bk::new(x, from, to);
+            let mut wk: Option<(i8, usize)> = None; // (Monday's direction, tree node)
+            for i in 1..=to {
+                let (date, wd) = (&x.r[i].date, weekday(&x.r[i].date));
+                let mv: i8 = if c[i] > c[i - 1] { 1 } else if c[i] < c[i - 1] { -1 } else { 0 };
+                if wd == 0 {
+                    wk = (mv != 0).then_some((mv, 1));
+                } else {
+                    wk = wk.filter(|_| days(date) - days(&x.r[i - 1].date) == 1);
+                    if let Some((md, k)) = wk.as_mut() { *k = 2 * *k + (mv != *md) as usize; }
+                }
+                if i < from { continue; }
+                let dir = match wk {
+                    None => 0,
+                    Some(_) if wd >= 4 => 0,
+                    Some((md, k)) if seq > 0 => md * (WEEKDAY_TREES[seq - 1][k - 1] as i8 - 50).signum(),
+                    Some((md, _)) => match wd { 0 => 0, 1 => md, 3 if mv == -md => -md, _ => b.pos() },
+                };
+                b.at_close(i, dir, if dir == 0 { "Friday close or week broken" } else { "weekday pattern" });
+            }
+            b.done()
         }
         "kftsm_lr_forecast" => {
             let (pn, k) = (u("period").max(3), g("band"));
@@ -920,13 +1279,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "kftsm_runs_trend" => {
             let m = u("trend").max(2);
-            let ma = sma(c, m);
-            let mut b = Bk::new(x, from, to);
-            for i in from.max(1)..=to {
-                if b.pos() != 0 { if c[i] > c[i - 1] { b.at_close(i, 0, "up day"); } }
-                else if ma[i].is_finite() && c[i] > ma[i] && c[i] < c[i - 1] { b.at_close(i, 1, ""); }
-            }
-            b.done()
+            runs_trend(x, from, to, &sma(c, m), u("add"), u("run"), u("cap"))
         }
         "kftsm_drf_ad" => {
             let (alpha, ob, os) = (g("alpha"), g("ob"), g("os"));
@@ -952,13 +1305,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm_hurst_phase" => hurst(x, from, to, u("full").max(4)),
         "kftsm_counter_2ma" => {
             let (slow, fast) = (sma(c, u("slow").max(2)), sma(c, u("fast").max(2)));
+            let (lag, hold) = (u("lag") == 1, u("exit") == 1);
             let mut b = Bk::new(x, from, to);
+            let mut pend = 0i8;
             for i in 2..=to {
                 if !(slow[i].is_finite() && fast[i - 2].is_finite()) { continue; }
-                if (b.pos() > 0 && c[i] < slow[i]) || (b.pos() < 0 && c[i] > slow[i]) { b.at_close(i, 0, "crossed the long average"); }
+                if !hold && ((b.pos() > 0 && c[i] < slow[i]) || (b.pos() < 0 && c[i] > slow[i])) { b.at_close(i, 0, "crossed the long average"); }
                 let (now, was) = (fast[i] - fast[i - 1], fast[i - 1] - fast[i - 2]);
-                if c[i] > slow[i] && now < 0. && was >= 0. { b.at_close(i, 1, ""); }
-                else if c[i] < slow[i] && now > 0. && was <= 0. { b.at_close(i, -1, ""); }
+                let sig = if c[i] > slow[i] && now < 0. && was >= 0. { 1 } else if c[i] < slow[i] && now > 0. && was <= 0. { -1 } else { 0 };
+                let mut go = sig;
+                if lag { go = if f64::from(pend) * (c[i] - slow[i]) > 0. { pend } else { 0 }; pend = sig; }
+                if go != 0 { b.at_close(i, go, ""); }
             }
             b.done()
         }
@@ -1030,13 +1387,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "kftsm_ndb" => {
             let pn = u("period").max(1);
-            let w = if u("printed") == 1 { pn.saturating_sub(1).max(1) } else { pn };
+            let minor = u("minor") == 1;
+            let w = if minor { 1 } else if u("printed") == 1 { pn.saturating_sub(1).max(1) } else { pn };
             let mut s = vec![0i8; n];
             let mut cur = 0;
             for i in 0..n {
                 if i >= w && i >= 1 {
-                    if h[i] > hi(h, i - w, i) && c[i] > c[i - 1] { cur = 1; }
-                    if l[i] < lo(l, i - w, i) && c[i] < c[i - 1] { cur = -1; }
+                    let (up, down) = (h[i] > hi(h, i - w, i), l[i] < lo(l, i - w, i));
+                    if minor {
+                        // an outside bar breaks both: daily bars do not say which came first, so the position is kept
+                        if up != down { cur = if up { 1 } else { -1 }; }
+                    } else {
+                        if up && c[i] > c[i - 1] { cur = 1; }
+                        if down && c[i] < c[i - 1] { cur = -1; }
+                    }
                 }
                 s[i] = cur;
             }
@@ -1097,35 +1461,79 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if md0(c[0]) { bl -= 1.; }
             let mut last: i8 = if c[0] >= (h[0] - l[0]) / 2. { 1 } else { -1 };
             let (mut trend, mut lasth, mut lastl) = (0i8, 0f64, 0f64);
+            let (entry, risk, trail) = (g("entry") as u8, g("risk").max(1.), g("trail"));
+            let (rf, triple) = (g("revfirst") >= 0.5, g("triple") >= 0.5);
+            let price = |box_: f64| if lit { box_ * bx } else { (box_ * k).exp() };
+            let (mut lasth2, mut lastl2) = (0f64, 0f64); // the column tops / bottoms before lasth / lastl
+            let (mut pend, mut armed) = (0i8, false); // direction waiting for its entry; the trailing stop is on
             for i in 0..=to {
+                // pullback entry: a limit at the box that leaves `risk` boxes to the stop box, at least a reversal back
+                if entry == 1 && pend != 0 {
+                    let (d, target) = (f64::from(pend), if pend > 0 { lastl - 1. + risk } else { lasth + 1. - risk });
+                    let level = price(target);
+                    let back = if pend > 0 { l[i] <= level && target <= bh - rev } else { h[i] >= level && target >= bl + rev };
+                    if back && i >= from { b.go(i, pend, if (o[i] - level) * d < 0. { o[i] } else { level }, "limit", "P&F pullback"); pend = 0; }
+                }
+                let (was_trend, was_last, was_bh, was_bl) = (trend, last, bh, bl);
                 let nh = ip(h[i]);
                 let nl = ip(l[i]) + 1.;
                 if md0(l[i]) { bl -= 1.; }
                 if last == 1 {
-                    if nh > bh {
+                    if nh > bh && !(rf && bh - nl >= rev) {
                         bh = nh; bl = bh + 1.;
-                        if trend < 1 && nh > lasth { trend = 1; b.at_close(i, 1, "P&F buy"); }
+                        if trend < 1 && nh > lasth { trend = 1; }
                     } else if nl < bl {
                         bl = nl;
                         if bh - bl >= rev {
-                            last = -1; lasth = bh; bh = bl - 1.;
-                            if trend > -1 && bl < lastl { trend = -1; b.at_close(i, -1, "P&F sell"); }
+                            last = -1; lasth2 = lasth; lasth = bh; bh = bl - 1.;
+                            if trend > -1 && bl < lastl { trend = -1; }
                         }
                     }
                 } else if last == -1 {
-                    if nl < bl {
+                    if nl < bl && !(rf && nh - bl >= rev) {
                         bl = nl; bh = bl - 1.;
-                        if trend > -1 && nl < lastl { trend = -1; b.at_close(i, -1, "P&F sell"); }
+                        if trend > -1 && nl < lastl { trend = -1; }
                     } else if nh > bh {
                         bh = nh;
                         if bh - bl >= rev {
-                            last = 1; lastl = bl; bl = bh + 1.;
-                            if trend < 1 && bh > lasth { trend = 1; b.at_close(i, 1, "P&F buy"); }
+                            last = 1; lastl2 = lastl; lastl = bl; bl = bh + 1.;
+                            if trend < 1 && bh > lasth { trend = 1; }
                         }
                     }
                 }
+                let sig = if trend != was_trend { trend } else { 0 }; // the simple buy / sell signal
+                let turn = if last != was_last { last } else { 0 }; // a new column
+                // the first day this column passes the previous one of its kind
+                let brk: i8 = if last == 1 && bh > lasth && (turn != 0 || was_bh <= lasth) { 1 }
+                    else if last == -1 && bl < lastl && (turn != 0 || was_bl >= lastl) { -1 }
+                    else { 0 };
+                let (s, out) = if !triple { (sig, 0) }
+                    else if brk == 1 && lasth2 > 0. && lasth > lasth2 { (1, 0) }
+                    else if brk == -1 && lastl2 > 0. && lastl == lastl2 { (-1, 0) }
+                    else { (0, brk) };
+                if out != 0 && b.pos() == -out { b.at_close(i, 0, "P&F opposite signal"); }
+                if out != 0 && pend == -out { pend = 0; }
+                if s != 0 {
+                    let why = if s > 0 { "P&F buy" } else { "P&F sell" };
+                    if b.pos() != s { armed = false; } // a reversed or closed position arms its own trail
+                    if entry == 0 { b.at_close(i, s, why); pend = 0; }
+                    else if b.pos() != s { if b.pos() != 0 { b.at_close(i, 0, why); } pend = s; }
+                } else if pend != 0 && turn == pend && (entry != 1 || trail > 0. && armed) {
+                    b.at_close(i, pend, "P&F reversal back"); pend = 0; armed = false;
+                } else if trail > 0. {
+                    let p = b.pos();
+                    if p == 0 { if pend == 0 { armed = false; } }
+                    else if armed && turn == -p { b.at_close(i, 0, "P&F trailing reversal"); pend = p; }
+                    else if (p > 0 && last == 1 && bh - lastl >= trail) || (p < 0 && last == -1 && lasth - bl >= trail) { armed = true; }
+                }
             }
             b.done()
+        }
+        "kftsm_momentum_fade" => {
+            let (span, w) = (u("period").max(1), u("length").max(2));
+            let m: Vec<f64> = (0..n).map(|i| if i >= span { c[i] - c[i - span] } else { 0. }).collect();
+            let ub: Vec<f64> = (0..n).map(|i| if i + 1 >= w + span { 2. * sd_at(&m, w, i) } else { f64::NAN }).collect();
+            momentum_fade(x, from, to, &m, &ub, u("kind"), u("hold"), u("exit"))
         }
         "kftsm_bb_ma" => {
             let (pn, k) = (u("period").max(2), g("nsd"));
@@ -1149,11 +1557,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ma = sma(c, u("period").max(1));
             let k = g("pcband") / 100.;
             let printed = g("lower") >= 0.5;
+            let (hl, volf) = (g("intraday") >= 0.5, g("volf") >= 0.5);
+            let neutral = hl || g("neutral") >= 0.5; // p.78: the high/low rules exit at the average
+            let up: Vec<f64> = ma.iter().map(|m| m + m * k).collect();
+            let dn: Vec<f64> = ma.iter().map(|m| if printed { m / (1. + k) } else { m - m * k }).collect();
+            // p.179: volume 20% above its 10-day average confirms
+            let ok = |i: usize| !volf || (i >= 9 && x.r[i].volume.is_some_and(|v| v >= 1.2 * (i - 9..=i).map(|j| x.r[j].volume.unwrap_or(f64::NAN)).sum::<f64>() / 10.));
             let mut b = Bk::new(x, from, to);
             for i in from..=to {
-                if c[i] > ma[i] + ma[i] * k { b.at_close(i, 1, "close above upper band"); }
-                let lower = if printed { ma[i] / (1. + k) } else { ma[i] - ma[i] * k };
-                if c[i] < lower { b.at_close(i, -1, "close below lower band"); }
+                if hl {
+                    // yesterday's levels are the resting orders; today's volume is not known at an intraday fill
+                    if i == 0 { continue; }
+                    let j = i - 1;
+                    if b.pos() > 0 && l[i] <= ma[j] { b.exit(i, o[i].min(ma[j]), "low through the average"); }
+                    if b.pos() < 0 && h[i] >= ma[j] { b.exit(i, o[i].max(ma[j]), "high through the average"); }
+                    if ok(j) && h[i] >= up[j] { b.go(i, 1, o[i].max(up[j]), "stop", "high through upper band"); }
+                    else if ok(j) && l[i] <= dn[j] { b.go(i, -1, o[i].min(dn[j]), "stop", "low through lower band"); }
+                } else {
+                    if neutral && ((b.pos() > 0 && c[i] < ma[i]) || (b.pos() < 0 && c[i] > ma[i])) { b.exit(i, c[i], "back through the average"); }
+                    if ok(i) && c[i] > up[i] { b.at_close(i, 1, "close above upper band"); }
+                    if ok(i) && c[i] < dn[i] { b.at_close(i, -1, "close below lower band"); }
+                }
             }
             b.done()
         }
@@ -1698,6 +2122,85 @@ fn first_hour(x: &Ctx, from: usize, to: usize, len: usize, off: f64) -> Vec<Trad
 }
 // ---- end intraday EP block
 
+/// p.282: fade the first 5 minutes' move at the 6th minute, reverse into it at 5 x `k` minutes, flat at the close.
+fn early_patterns(x: &Ctx, from: usize, to: usize, k: usize, gap: bool) -> Vec<Trade> {
+    let mut bk = crate::intraday_ep::Book::default();
+    for i in from.max(1)..=to {
+        let Some((_, _, _, b)) = crate::intraday_ep::day_bars(x, i, 5) else { continue };
+        if b.len() <= k { continue; }
+        let first = if gap { x.r[i].open - x.r[i - 1].close } else { b[0].c - b[0].o };
+        if first == 0. || !first.is_finite() { continue; }
+        let d = first.signum();
+        bk.enter(-d, i, b[1].o, "open", "fade");
+        bk.enter(d, i, b[k].o, "open", "with the opening");
+        bk.exit(i, b[b.len() - 1].c, "session close");
+    }
+    bk.out
+}
+
+/// 1987 pp.283-284: opening-range breakout, taken off on a test of the day's high / low at 11:00 and re-entered on a new break.
+fn orb_day(x: &Ctx, from: usize, to: usize, len: u16, look: u16, reverse: bool) -> Vec<Trade> {
+    let mut bk = crate::intraday_ep::Book::default();
+    for i in from..=to {
+        let Some((open, _, m, _)) = crate::intraday_ep::day_bars(x, i, 1) else { continue };
+        orb_session(&mut bk, &x.r[i].ticker, i, open, &m, len, look, reverse);
+    }
+    bk.out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn orb_session(bk: &mut crate::intraday_ep::Book, ticker: &str, i: usize, open: u16, m: &[crate::intraday::Bar1], len: u16, look: u16, reverse: bool) {
+    use crate::intraday_ep::Fill;
+    let Some(first) = m.iter().position(|b| b.m >= open + len).filter(|&k| k > 0) else { return };
+    let hi = m[..first].iter().fold(f64::MIN, |a, b| a.max(b.h));
+    let lo = m[..first].iter().fold(f64::MAX, |a, b| a.min(b.l));
+    let (mut day_hi, mut day_lo) = (hi, lo);
+    // side of the day; level to buy (sell) again after the test; is the range stop still working
+    let (mut d, mut again, mut stopped_by_range) = (0f64, None::<f64>, true);
+    let (mut tested, mut looked, mut done) = (false, false, false);
+    let (from11, till) = (open + look, open + look + len);
+    let mut before = (hi, lo); // session high / low before the 11:00 bar
+    for (k, b) in m.iter().enumerate().skip(first) {
+        if b.m < from11 { before = (before.0.max(b.h), before.1.min(b.l)); }
+        let held = bk.dir() != 0.;
+        if done {
+        } else if d == 0. {
+            let (up, dn) = (b.h > hi, b.l < lo);
+            if up || dn {
+                d = if up && (!dn || (b.o - hi).abs() <= (b.o - lo).abs()) { 1. } else { -1. };
+                let px = if d > 0. { b.o.max(hi) } else { b.o.min(lo) };
+                bk.at_touch(ticker, b, px);
+                bk.enter(d, i, px, "stop", "range breakout");
+            }
+        } else if stopped_by_range && (if d > 0. { b.l < lo } else { b.h > hi }) {
+            let px = if d > 0. { b.o.min(lo) } else { b.o.max(hi) };
+            bk.at_touch(ticker, b, px);
+            if reverse { bk.enter(-d, i, px, "stop", "support / resistance broken"); stopped_by_range = false; again = None; tested = false; looked = true; }
+            else { bk.exit(i, px, "support / resistance broken"); done = true; }
+        } else if let Some(level) = again {
+            if d * ((if d > 0. { b.h } else { b.l }) - level) > 0. {
+                let px = if d > 0. { b.o.max(level) } else { b.o.min(level) };
+                bk.at_touch(ticker, b, px);
+                bk.enter(d, i, px, "stop", "new breakout");
+                again = None;
+            }
+        }
+        // the 11:00 bar: a test counts only for a position held before this minute
+        if !looked && held && b.m >= from11 && b.m < till && (if d > 0. { b.h >= before.0 } else { b.l <= before.1 }) { tested = true; }
+        day_hi = day_hi.max(b.h);
+        day_lo = day_lo.min(b.l);
+        if !looked && b.m >= from11 && (b.m + 1 >= till || k + 1 == m.len() || m[k + 1].m >= till) {
+            looked = true;
+            if tested && bk.dir() != 0. {
+                bk.at(ticker, b.m, Fill::Close);
+                bk.exit(i, b.c, "test at 11:00");
+                again = Some(if d > 0. { day_hi } else { day_lo });
+            }
+        }
+    }
+    if let Some(b) = m.last() { bk.at(ticker, b.m, Fill::Close); bk.exit(i, b.c, "session close"); }
+}
+
 /// Two-leg rules (crate::spread); they return no single-instrument trades.
 pub fn is_spread(id: &str) -> bool { id == "kftsm_yield_curve" || id == "kftsm_cap_fisher" }
 pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
@@ -1781,11 +2284,43 @@ fn cap_fisher(x: &Ctx, from: usize, to: usize, n: usize, level: f64) -> Result<V
 
 #[cfg(test)]
 mod tests {
+    #[test] fn orb_day_sells_the_test_and_buys_the_new_break() {
+        let bar = |m: u16, o: f64, h: f64, l: f64, c: f64| crate::intraday::Bar1 { m, o, h, l, c };
+        let day = [bar(0, 10., 11., 9., 10.), bar(20, 10., 12., 10., 12.), bar(120, 12., 12.5, 11., 11.5), bar(200, 11.5, 13., 11.5, 13.), bar(300, 13., 14., 13., 14.)];
+        let mut bk = crate::intraday_ep::Book::default();
+        super::orb_session(&mut bk, "SPY", 0, 0, &day, 15, 120, false);
+        let t: Vec<(f64, f64, f64)> = bk.out.iter().map(|t| (t.dir, t.legs[0].px, t.exit_px)).collect();
+        assert_eq!(t, vec![(1., 11., 11.5), (1., 12.5, 14.)]);
+    }
+    #[test] fn seasonal_calendar_lookup() {
+        assert!(super::T78.iter().all(|c| c.2.windows(2).all(|w| w[0].0 < w[1].0) && c.2.iter().all(|x| (1..=52).contains(&x.0) && x.1 <= 100)));
+        assert_eq!(super::t78_side("&ZC", 1, 6, 0), super::t78_side("&ZC", 1, 6, 3)); // nearest after January = March
+        assert_eq!(super::t78_side("&ZC", 12, 6, 0), super::t78_side("&ZC", 12, 6, 3)); // wraps the year
+    }
     use super::*;
     fn closes(c: &[f64]) -> Vec<crate::Row> {
         c.iter().enumerate().map(|(i, &p)| crate::Row { ticker: "T".into(), date: format!("d{i:03}"), open: p, high: p, low: p, close: p, volume: Some(1.) }).collect()
     }
     const WMT: [f64; 10] = [44.66, 47.28, 48.40, 49.48, 49.39, 49.50, 49.76, 51.60, 52.73, 51.50];
+    #[test]
+    fn pf_second_reversal_enters_after_the_pullback() {
+        // literal 1-point boxes: buy signal on bar 1, column of Os on bar 2, back to Xs on bar 3
+        let r = closes(&[100.5, 104.5, 100.5, 104.5, 104.5]); // 104 -> 101: a full 3-box column
+        let x = Ctx::new(&r, &r, &[]);
+        let first = |e: f64| run("kftsm_pf", &x, 0, 4, &Params::from([("mode".to_string(), 1.), ("box".to_string(), 1.), ("entry".to_string(), e)])).unwrap()[0].legs[0].i;
+        assert_eq!((first(0.), first(2.)), (1, 3));
+    }
+    #[test]
+    fn momentum_fade_shorts_the_upper_bound_and_covers_at_zero() {
+        let mut c = vec![10.0; 30];
+        for i in 0..30 { c[i] += (i % 2) as f64 * 0.1; }
+        c.extend([14., 14., 14.]);
+        let r = closes(&c);
+        let x = Ctx::new(&r, &r, &[]);
+        let p: Params = [("period", 1.), ("length", 20.), ("exit", 1.)].iter().map(|(k, v)| (k.to_string(), *v)).collect();
+        let t = run("kftsm_momentum_fade", &x, 0, r.len() - 1, &p).unwrap();
+        assert!(t.len() == 1 && t[0].dir == -1. && t[0].exit_i == 31);
+    }
     /// Table 6.1 (pdf p.186): b = .70703, a = 45.5413, n = 10.
     #[test]
     fn read2_batch3() {
@@ -1801,6 +2336,10 @@ mod tests {
         let y = Ctx::new(&r, &r, &[]);
         let t = run("kftsm_counter_2ma", &y, 0, 6, &Params::from([("slow".to_string(), 3.), ("fast".to_string(), 2.)])).unwrap();
         assert_eq!(t.first().map(|z| (z.dir as i8, z.legs[0].i, z.exit_i)), Some((1, 5, 6)));
+        // p.367 options on the same bars: entry a day later (close 9 is below the slow average: dropped); no long-average exit
+        let opt = |k: &str| run("kftsm_counter_2ma", &y, 0, 6, &Params::from([("slow".to_string(), 3.), ("fast".to_string(), 2.), (k.to_string(), 1.)])).unwrap().iter().map(|z| (z.legs[0].i, z.exit_i, z.open)).collect::<Vec<_>>();
+        assert_eq!(opt("lag"), vec![]);
+        assert_eq!(opt("exit"), vec![(5, 6, true)]);
         // raw DRF: .5, then 1 (open on the low, close on the high): short at the next open
         let r = vec![row("2024-03-01", 10., 11., 9., 10.), row("2024-03-04", 10., 12., 10., 12.), row("2024-03-05", 12., 13., 11., 12.), row("2024-03-06", 12., 13., 11., 12.)];
         let x = Ctx::new(&r, &r, &[]);

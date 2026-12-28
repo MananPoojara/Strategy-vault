@@ -240,7 +240,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let short = p("short", "Also go short on sell signals (1)", 0., 0., 1., 1.);
     Some(match id {
         "mptae_ma40w" => vec![p("n", "MA (weeks)", 40., 2., 60., 1.), short, p("band", "Signal only outside a band this % around the average (p.228: 3; p.226: a 3% filter)", 0., 0., 10., 0.5),
-            p("slope", "1 = buy only while the average is flat or rising (p.449)", 0., 0., 1., 1.)],
+            p("slope", "1 = buy only while the average is flat or rising (p.449)", 0., 0., 1., 1.), p("only_short", "Only the short side (1), e.g. on the dollar index = hold foreign currency", 0., 0., 1., 1.)],
         "mptae_1030w" => vec![p("fast", "Fast MA (weeks)", 10., 2., 26., 1.), p("slow", "Slow MA (weeks)", 30., 5., 60., 1.), short],
         "mptae_russell" => vec![p("fast", "Fast MA (weeks)", 13., 2., 26., 1.), p("slow", "Slow MA (weeks)", 50., 10., 80., 1.), short],
         "mptae_tw9m" => vec![p("ma", "MA (months)", 9., 2., 24., 1.), p("roc", "ROC (months)", 12., 3., 24., 1.), short],
@@ -336,6 +336,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(match id {
         "mptae_ma40w" => {
             let m = on_ends(&wk, c, |v| sma(v, u("n")));
+            let only = g("only_short") >= 0.5;
             let (band, slope) = (g("band") / 100., g("slope") >= 0.5);
             // a week's average against the week before's
             let prev = on_ends(&wk, c, |v| { let a = sma(v, u("n")); (0..a.len()).map(|i| if i == 0 { f64::NAN } else { a[i - 1] }).collect() });
@@ -343,7 +344,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let s = if c[i] > m[i] * (1. + band) { Some(1) } else if c[i] < m[i] * (1. - band) { Some(-1) } else { None };
                 if slope && s == Some(1) && !(m[i] >= prev[i]) { None } else { s }
             }).collect();
-            states(x, from, to, &st, long_only, ["weekly close crossed above the average", "weekly close crossed below the average"])
+            let mut t = states(x, from, to, &st, long_only && !only, ["weekly close crossed above the average", "weekly close crossed below the average"]);
+            if only { t.retain(|t| t.dir < 0.); }
+            t
         }
         "mptae_russell" => {
             let (f, s) = (on_ends(&wk, c, |v| sma(v, u("fast"))), on_ends(&wk, c, |v| sma(v, u("slow"))));

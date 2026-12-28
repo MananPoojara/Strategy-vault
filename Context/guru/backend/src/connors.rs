@@ -956,6 +956,7 @@ fn build_catalogue() -> Vec<StrategyDef> {
     crate::nse_firing::apply(&mut v);
     crate::us_distribution_notes::apply(&mut v);
     crate::us_filler_notes::apply(&mut v);
+    crate::intraday::late_open_notes(&mut v);
     v
 }
 
@@ -1259,7 +1260,7 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("sdytm_real_15y_ma", true, false),
 ];
 /// Cards with stops or targets priced off the entry: the module itself fills at the next open (R4 #866).
-const OPEN_IN_MODULE: &[&str] = &["csgts_rule6", "fmirs_reverse_scale", "lkmme_pdh_breakout", "mcripple_dip", "ntrt_ma10_trend", "oneils_short_50dma", "rubpi_floor0", "tamjc_engulf_ma24", "trmom_alert", "ttdms_dmi_adx"];
+const OPEN_IN_MODULE: &[&str] = &["bnstc_fed_stance_2y", "bnstc_rolldown_2y", "bnstc_fedfunds_bias", "csgts_rule6", "fmirs_reverse_scale", "lkmme_pdh_breakout", "mcripple_dip", "ntrt_ma10_trend", "oneils_short_50dma", "rubpi_floor0", "tamjc_engulf_ma24", "trmom_alert", "ttdms_dmi_adx"];
 /// R4 #866 (5): choices counted one per item, where the card's own text counts them in bundles (authors/conv-1123/K7/838d/RECOUNT-25.tsv).
 const RECOUNT: &[(&str, &str)] = &[
     ("csgts_obv_monthly", "5: cross definition; rising/falling definition; OBV start; stop-and-reverse; fill"),
@@ -1363,12 +1364,30 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
     let mut own;
     let (mut p, mut at_close) = (p, true);
     if shift.is_some() { own = p.clone(); at_close = own.remove("fill").is_some_and(|v| v >= 0.5); p = &own; }
-    let mut t = if RATIO_CARDS.contains(&id) && p.contains_key(RAW_SIGNALS) {
-        let mut q = p.clone(); // the books reject keys they do not define (dmast)
-        if q.remove(RAW_SIGNALS).is_some_and(|v| v >= 0.5) { run_raw_signals(id, ctx, from, to, &q)? } else { run_card(id, ctx, from, to, &q)? }
-    } else { run_card(id, ctx, from, to, p)? };
-    mark_close_exits(id, ctx, &mut t);
-    if let Some(&(_, entry, exit)) = shift { if !at_close { next_open(ctx, &mut t, to, entry, exit); } }
+    let card = |p: &Params| -> Option<Vec<Trade>> {
+        crate::intraday::take_minutes_read();
+        crate::intraday::start_card(id);
+        let mut t = if RATIO_CARDS.contains(&id) && p.contains_key(RAW_SIGNALS) {
+            let mut q = p.clone(); // the books reject keys they do not define (dmast)
+            if q.remove(RAW_SIGNALS).is_some_and(|v| v >= 0.5) { run_raw_signals(id, ctx, from, to, &q)? } else { run_card(id, ctx, from, to, &q)? }
+        } else { run_card(id, ctx, from, to, p)? };
+        mark_close_exits(id, ctx, &mut t);
+        if let Some(&(_, entry, exit)) = shift { if !at_close { next_open(ctx, &mut t, to, entry, exit); } }
+        // R4 #988 (d): only the listed minute-bar cards; a daily-history card that reads minutes stays under #996
+        if crate::intraday::take_minutes_read() && crate::intraday::FIRST_OPEN_CARDS.contains(&id) { crate::intraday::late_open_fill(ctx, &mut t, crate::intraday::ENTRY_LEVEL_CARDS.contains(&id)); }
+        Some(t)
+    };
+    // R4 #1096: a day whose stop or limit level an excluded minute reached is run again from the late minute, until none is new
+    let mut late = crate::intraday::Forced::new();
+    let outer = crate::intraday::force_late(late.clone());
+    let t = loop {
+        let Some(t) = card(p) else { crate::intraday::force_late(outer); return None };
+        let n = late.len();
+        if crate::intraday::FIRST_OPEN_CARDS.contains(&id) { late.extend(crate::intraday::excluded_fills(ctx, &t)); }
+        if late.len() == n { break t; }
+        crate::intraday::force_late(late.clone());
+    };
+    crate::intraday::force_late(outer);
     if let Some(r) = ctx.r.first() { crate::intraday::note_reversals(&r.ticker, &t); }
     Some(t)
 }

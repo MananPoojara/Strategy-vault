@@ -67,6 +67,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
         "tdnsta_seq_long" | "tdnsta_seq_short" => Some(vec![
             p("setup_n", "Setup: consecutive closes", 9., 7., 11., 1.), p("look", "Setup: vs close N days earlier", 4., 3., 5., 1.),
+            p("cnt", "Countdown compares the close with: 1 = low/high N days earlier (book); 2 = close N days earlier (MetaStock expert, formula pack p.334-351)", 1., 1., 2., 1.),
             p("cd_n", "Countdown closes", 13., 11., 15., 1.), p("cd_look", "Countdown: vs low/high N days earlier", 2., 1., 3., 1.),
             p("entry", "Entry: 1 close of 13, 2 price flip, 3 two-day range flip", 1., 1., 3., 1.),
             p("stop", "Stop: 1 true range of the lowest day, 2 close-to-low of that day", 1., 1., 2., 1.),
@@ -82,7 +83,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let defs = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| defs.iter().find(|d| d.key == k).unwrap().def).round() as usize;
     let cfg = Cfg { ver: Ver::Nsta, setup_n: g("setup_n").max(5), look: g("look").max(1), cd_n: g("cd_n").max(8), cd_look: g("cd_look").max(1),
-        mult: 0., q13: 0, term_open: false };
+        mult: 0., q13: 0, term_open: false, cnt_close: g("cnt") == 2 };
     let ex = ExitCfg { nsta: true, entry: g("entry") as u8, stop_kind: g("stop") as u8, stop_closes: 1, e3_true: false };
     Some(run_countdown(x, from, to, short, &cfg, &ex))
 }
@@ -125,7 +126,9 @@ pub(crate) struct Cfg { pub ver: Ver, pub setup_n: usize, pub look: usize, pub c
     /// recycle multiplier (1997 rules): a new setup replaces the active one only if 1 <= range ratio < mult
     pub mult: f64,
     /// 1997 Sequential 13th-day qualifier: 0 off, 1 close13 <= close8, 2 low13 <= close8
-    pub q13: u8, pub term_open: bool }
+    pub q13: u8, pub term_open: bool,
+    /// Nsta only: countdown compares with the close `cd_look` bars earlier instead of its low
+    pub cnt_close: bool }
 
 /// A completed countdown (mirrored coordinates for sells): bar of the 13 and setup day 1 of the active setup.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -154,7 +157,7 @@ pub(crate) fn countdowns(b: &Bars, own: &[u32], opp: &[u32], cfg: &Cfg) -> Vec<S
         let last13 = k + 1 == cfg.cd_n;
         let below = b.c[j] <= b.l[j - cfg.cd_look] || (cfg.term_open && last13 && b.o[j] <= b.l[j - cfg.cd_look]);
         match cfg.ver {
-            Ver::Nsta => b.c[j] < b.l[j - cfg.cd_look],
+            Ver::Nsta => b.c[j] < if cfg.cnt_close { b.c[j - cfg.cd_look] } else { b.l[j - cfg.cd_look] },
             Ver::Nmtt => {
                 if !below { return false; }
                 if last13 && cfg.cd_n >= 8 {
@@ -372,7 +375,7 @@ mod tests {
         let r = rows(&c); let x = Ctx::new(&r, &r, &[]);
         let b = Bars::new(&x, r.len() - 1, false); let m = Bars::new(&x, r.len() - 1, true);
         let (own, opp) = (setups(&b, 4), setups(&m, 4));
-        let cfg = Cfg { ver: Ver::Nsta, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, mult: 0., q13: 0, term_open: false };
+        let cfg = Cfg { ver: Ver::Nsta, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, mult: 0., q13: 0, term_open: false, cnt_close: false };
         let s = countdowns(&b, &own, &opp, &cfg);
         // setup day 1 = bar 6, day 9 = bar 14; intersection fails in a steep fall (high = c+1 < lows of days 3+ earlier),
         // so countdown cannot start until intersection: none here.
