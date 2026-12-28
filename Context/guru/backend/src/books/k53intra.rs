@@ -53,7 +53,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(match id {
         "jb30d_or30" => match g("after_losses").round() as usize {
             0 => or30(x, from, to, g("last").round() as u16),
-            // losses are counted on the unfiltered method from the start of the data (p.169)
+            // losses are counted on the unfiltered method from the start of the data (p.154)
             n => after_losses(or30(x, 0, to, g("last").round() as u16), n, from),
         },
         "stad7_idbo" => idbo(x, from, to, g("init").round() as u16),

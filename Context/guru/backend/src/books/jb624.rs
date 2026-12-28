@@ -120,12 +120,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"When the stochastic reads above 50%, and then falls below 45%, sell short. Your stop loss is a crossing of the stochastic lines or a move back over the 50% line, which would cause you to reverse to a long position ... When SI has been below 50% and the raise above 55%, you buy\" (p.76)"],
             "The reverse level (back over 50) contradicts the buy level (above 55)."),
         def!("jb624_pmf", "Power Momentum Formula (momentum divergence)", "Power Momentum Formula", "Long/Short", Live,
-            &["F|\"Look at the last 60 price bars; Find the highest intraday price high; Look at the 28 MOM; Was the highest intraday high accompanied by a new high in MOM +/- 5 days on either side of the date of the price high?\" (p.106); if yes, no setup",
-              "F|\"A= the new intraday price high, B= the MOM for the same date as A, C= the highest MOM previous to B, D= the intraday price high for the same date as point C\" (p.106-107); at least six bars from A to D (p.105); A above D with B below C; buy mirrored",
-              "E|\"find the LOWEST MOM between points B and C inclusive ... E. If MOM penetrates E at the end of any bar then you have a SELL trigger\" (p.107): short on that close; buy mirrored (p.108-109)",
-              "X|PT1 = half and PT2 = all of the range between A and D, from the trigger price (p.85); stop: \"If MOM closes below point C then you exit the trade\" (above C for a short, p.81)",
-              "X|One unit, the best choice (p.79): break-even stop once PT1 is hit, trailing stop once PT2 is hit; `exit`=1 takes profit at PT1 instead; `units` 2 and 3 are the moderate and aggressive follow-through (p.79-80)",
-              "X|[Unstated choices, honest count 4 (R4 #1075)] (1) C is searched inside the same 60 bars; (2) a setup lives until a new 60-bar extreme on the same side; (3) \"new high in MOM\" is measured over those 60 bars, so a setup is known only five bars after A; (4) the one-unit trail keeps `trail` (default 75%) of the best open profit. Break-even and trailing stops are read on closes."],
+            &["F|\"Look at the last 60 price bars; Find the highest intraday price high; Look at the 28 MOM; Was the highest intraday high accompanied by a new high in MOM +/- 5 days on either side of the date of the price high?\" (p.61-62); if yes, no setup",
+              "F|\"A= the new intraday price high, B= the MOM for the same date as A, C= the highest MOM previous to B, D= the intraday price high for the same date as point C\" (p.62); at least six bars from A to D (p.56); A above D with B below C; buy mirrored",
+              "E|\"find the LOWEST MOM between points B and C inclusive ... E. If MOM penetrates E at the end of any bar then you have a SELL trigger\" (p.62): short on that close; buy mirrored (p.63-64)",
+              "X|PT1 = half and PT2 = all of the range between A and D, from the trigger price (p.70); stop: \"If MOM closes below point C then you exit the trade\" (above C for a short, p.81)",
+              "X|One unit, the best choice (p.79): break-even stop once PT1 is hit, the trailing stop procedure once PT2 is hit: 50% of the best open profit, 75% once it has reached twice PT2 (p.79-80); `exit`=1 takes profit at PT1 instead; `units` 2 and 3 are the moderate and aggressive follow-through (p.79-80)",
+              "X|[Unstated choices, honest count 3 (R4 #1075, #1130)] (1) C is searched inside the same 60 bars; (2) a setup lives until a new 60-bar extreme on the same side; (3) \"new high in MOM\" is measured over those 60 bars, so a setup is known only five bars after A. Break-even and trailing stops are read on closes."],
             "Rules and page numbers: Bernstein, 30 Days to Market Mastery (2007), Lessons 6-9. The same method is in the Power Momentum Formula manuals (2004) and The Ultimate Day Trader ch.9-11, where the author says divergence \"is not a trading system ... it does require some degree of judgment\"."),
         StrategyDef { needs_series: &["COT_COMMNET.CommNet", "COT_COMMNET.Seq"], ..def!("jb624_cot", "COT Commercials dual moving average (19 / 9 of 19)", "COT Report", "Long/Short", Live,
             &["F|\"Plot a 19 period simple moving average of the Commercials COT. Plot a 9 period simple moving average of the 19 period moving average\" (weekly, p.95-96)",
@@ -173,8 +173,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let mac = || vec![p("mah", "MA of highs (bars)", 10., 5., 20., 1.), p("mal", "MA of lows (bars)", 8., 4., 20., 1.), p("bars", "Consecutive complete bars for a trigger", 2., 1., 4., 1.)];
     Some(match id {
-        "jb624_pmf" => vec![p("exit", "0 = break-even at PT1 then trail after PT2, 1 = take profit at PT1", 0., 0., 1., 1.), p("units", "Position units (1, 2 or 3)", 1., 1., 3., 1.),
-            p("trail", "Share of the best open profit the one-unit trail keeps", 0.75, 0.25, 0.95, 0.05)],
+        "jb624_pmf" => vec![p("exit", "0 = break-even at PT1 then trail after PT2, 1 = take profit at PT1", 0., 0., 1., 1.), p("units", "Position units (1, 2 or 3)", 1., 1., 3., 1.)],
         "jb624_cot" => vec![p("long", "Average of commercial net (reports)", 19., 5., 40., 1.), p("short", "Average of that average (reports)", 9., 3., 20., 1.)],
         "jb624_mac2_sar" => mac(),
         "jb624_mac2_stop" => { let mut v = mac(); v.push(p("stop_w", "Stop = this many channel widths", 2., 0.5, 4., 0.5)); v }
@@ -375,7 +374,7 @@ fn pmf_setup(x: &Ctx, mom: &[f64], j: usize, d: f64) -> Option<(usize, usize, f6
     Some((a, c, e))
 }
 
-fn pmf(x: &Ctx, from: usize, to: usize, at_pt1: bool, units: usize, trail: f64) -> Vec<Trade> {
+fn pmf(x: &Ctx, from: usize, to: usize, at_pt1: bool, units: usize) -> Vec<Trade> {
     let n = x.c.len();
     let mom: Vec<f64> = (0..n).map(|i| if i >= 28 { x.c[i] - x.c[i - 28] } else { 0.0 }).collect();
     let mut out = vec![];
@@ -403,7 +402,7 @@ fn pmf(x: &Ctx, from: usize, to: usize, at_pt1: bool, units: usize, trail: f64) 
             let close = x.c[i];
             if done.is_none() {
                 // share of the best open profit that the trail keeps
-                let keep = if units == 1 { if hit2 { trail } else { 0.0 } } else if best >= 2.0 * range { 0.75 } else if hit2 { 0.5 } else { 0.0 };
+                let keep = if best >= 2.0 * range { 0.75 } else if hit2 { 0.5 } else { 0.0 };
                 if d * (mom[i] - stop_mom) < 0.0 { done = Some((close, "Momentum closed beyond point C")); }
                 else if keep > 0.0 && gain(close) <= keep * best { done = Some((close, "Trailing stop (close)")); }
                 else if hit1 && gain(close) <= 0.0 { done = Some((close, "Break-even stop (close)")); }
@@ -451,7 +450,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = Vec::new();
     let mut cur: Option<Trade> = None;
     match id {
-        "jb624_pmf" => out = pmf(x, from, to, g("exit") >= 0.5, u("units"), g("trail")),
+        "jb624_pmf" => out = pmf(x, from, to, g("exit") >= 0.5, u("units")),
         "jb624_cot" => {
             let (Some(net), Some(seq)) = (x.series("COT_COMMNET.CommNet"), x.series("COT_COMMNET.Seq")) else { return Some(out) };
             let want = cot_dual_ma(net, seq, to, u("long"), u("short"));
@@ -876,7 +875,7 @@ mod tests {
             r.push(row(&format!("2006-{:02}-{:02}", 1 + i / 28, 1 + i % 28), c, c + 1., c - 1., c));
         }
         let x = Ctx::new(&r, &r, &[]);
-        let t = pmf(&x, 0, 106, false, 1, 0.75);
+        let t = pmf(&x, 0, 106, false, 1);
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].open), (1, -1.0, 104, true));
     }
 

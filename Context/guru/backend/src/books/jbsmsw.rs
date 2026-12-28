@@ -44,7 +44,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("jbsmsw_dca_biq", "Biquarterly dollar-cost averaging benchmark: buy every six months, never sell", "Ch.10 · Implementing Market Strategies", "Long", Live,
             &["E|\"Every half-year we invest $250, whether the price seems high or low\" (p.136)",
               "X|never sold"],
-            "Accumulation plan: first purchase on the first bar of the run, then on each six-month anniversary (the trading day before when closed, as 12 Feb 1999 in the book). Shown as ONE open position of equal-money purchases, valued at the last close: the return is value over money invested. The entry price shown is the plain mean of the purchase prices; the return is value / money invested - 1, so it is not exit / entry - 1; the trade count is 1 because all purchases are one position."),
+            "Accumulation plan: first purchase on the first bar of the run, then on each six-month anniversary (the nearest trading day when closed, which gives all six dates of Table 10-1, p.136). [Unstated choice, honest count 1] two trading days equally near: the later one. Shown as ONE open position of equal-money purchases, valued at the last close: the return is value over money invested. The entry price shown is the plain mean of the purchase prices; the return is value / money invested - 1, so it is not exit / entry - 1; the trade count is 1 because all purchases are one position."),
     ]
 }
 
@@ -83,7 +83,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
         "jbsmsw_mom_ma" => vec![p("mom", "Momentum length", 28., 5., 60., 1.), p("ma", "MA of momentum (bars)", 28., 5., 60., 1.),
-            p("confirm", "[Book, p.133] buy only after the signal holds this many further bars (0 = at the cross)", 0., 0., 10., 1.), p("target_pct", "[Book, p.136-137] profit target, % above entry (0 = off; book example 20)", 0., 0., 50., 1.)],
+            p("confirm", "[Book, p.130] buy only after the signal holds this many further bars (0 = at the cross)", 0., 0., 10., 1.), p("target_pct", "[Book, p.133-134] profit target, % above entry (0 = off; book example 20)", 0., 0., 50., 1.)],
         "jbsmsw_mac_pullback" => vec![p("mah", "MA of highs (bars)", 10., 5., 20., 1.), p("mal", "MA of lows (bars)", 8., 4., 20., 1.), p("bars", "Successive complete bars for a trend", 2., 1., 4., 1.),
             p("stop_pct", "Closing-basis stop, % from entry (0 = off; book alternative 10)", 0., 0., 20., 1.),
             p("trail_after", "[Book, p.107] after this % profit trail a stop under the lows of the last 3 bars (0 = off; size not printed)", 0., 0., 30., 1.)],
@@ -237,17 +237,26 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let months = u("months");
             let first = &x.r[from].date;
             let (y, m, day): (usize, usize, &str) = (first[..4].parse().ok()?, first[5..7].parse().ok()?, &first[8..10]);
-            let due = |n: usize| { let t = y * 12 + m - 1 + n * months; format!("{:04}-{:02}-{day}", t / 12, t % 12 + 1) };
+            let day: usize = day.parse().ok()?;
+            // a day past the month's end (31 Aug + 6 months) is its last day
+            let due = |n: usize| {
+                let t = y * 12 + m - 1 + n * months;
+                let (y, m) = (t / 12, t % 12 + 1);
+                let end = match m { 2 if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29, 2 => 28, 4 | 6 | 9 | 11 => 30, _ => 31 };
+                crate::books::cbpst::day_number(&format!("{y:04}-{m:02}-{:02}", day.min(end)))
+            };
             let mut n = 1;
             let mut buys = vec![from];
-            for i in from + 1..to {
-                // the last bar on or before the anniversary, known once the next bar is past it
+            let at = |i: usize| crate::books::cbpst::day_number(&x.r[i].date[..10]);
+            for i in from + 1..=to {
+                // nearest bar to the anniversary, a tie to the later one (trading calendars are known ahead)
                 let d = due(n);
-                if x.r[i].date[..10] <= d[..] && x.r[i + 1].date[..10] > d[..] {
-                    buys.push(i);
+                if at(i) >= d {
+                    buys.push(if d - at(i - 1) < at(i) - d { i - 1 } else { i });
                     n += 1;
                 }
             }
+            buys.dedup();
             cur = accumulate(x, &buys);
         }
         _ => return Some(vec![]),
@@ -264,14 +273,14 @@ mod hand_tests {
         Row { ticker: "T".into(), date, open: o, high: o.max(c), low: o.min(c), close: c, volume: None }
     }
     #[test]
-    fn biq_buys_first_bar_then_last_bar_on_or_before_each_anniversary() {
+    fn biq_buys_first_bar_then_the_bar_nearest_each_anniversary() {
         let r: Vec<Row> = [("2000-01-03", 10.), ("2000-06-30", 20.), ("2000-07-05", 10.), ("2000-12-29", 40.), ("2001-01-05", 20.)]
             .iter().map(|&(d, c)| row(d.to_string(), c, c)).collect();
         let x = Ctx::new(&r, &r, &[]);
         let t = run("jbsmsw_dca_biq", &x, 0, 4, &Params::new()).unwrap();
-        assert_eq!((t.len(), t[0].legs.iter().map(|l| l.i).collect::<Vec<_>>()), (1, vec![0, 1, 3]));
+        assert_eq!((t.len(), t[0].legs.iter().map(|l| l.i).collect::<Vec<_>>()), (1, vec![0, 2, 4]));
         assert!(t[0].open && crate::trade_validation::check(&t, 0, 4, 0.).is_ok());
-        assert!((t[0].ret(0.) - (1.0 + 0.0 - 0.5) / 3.0).abs() < 1e-12); // value over money invested: (20/10 + 20/20 + 20/40)/3 - 1
+        assert!((t[0].ret(0.) - 2.0 / 3.0).abs() < 1e-12); // value over money invested: (20/10 + 20/10 + 20/20)/3 - 1
     }
     #[test]
     fn three_six_ten_buys_the_open_after_the_cross_and_trails_after_the_goal() {

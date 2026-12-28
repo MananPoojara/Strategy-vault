@@ -58,7 +58,13 @@ fn cot_mac(x: &Ctx, net: &[f64], from: usize, to: usize, at_support: bool, ad: b
             let lvl = m.mal[k - 1];
             if !(net[j0] > 0.0) || m.trend[k - 1] != 1 || !lvl.is_finite() { continue; }
             let Some(j) = (j0 + 1..=i).find(|&j| j >= from && x.l[j] <= lvl) else { continue };
-            if j < to { let px = x.o[j].min(lvl); cur = Some(new_trade(1.0, j, px, "limit", j0)); (peak, won) = (px, false); }
+            if j < to {
+                let px = x.o[j].min(lvl);
+                let t = new_trade(1.0, j, px, "limit", j0);
+                // the entry week's close counts too
+                if net[i] < 0.0 && wx.c[k] <= px { out.push(finish(t, i, x.c[i], i, "Commercials net short before a profit")); }
+                else { cur = Some(t); (peak, won) = (px.max(wx.c[k]), wx.c[k] > px); }
+            }
         } else {
             let signal = if ad { adma[k - 1].is_finite() && above(k) && !above(k - 1) } else { m.trig[k] == 1 };
             if signal && net[i] > 0.0 && i < to { cur = Some(new_trade(1.0, i, x.c[i], "close", i)); (peak, won) = (x.c[i], false); }
@@ -113,20 +119,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("jb30d_sp_seasonal_trig", "S&P key-date seasonal with stochastic trigger and follow-through", "Lessons 3-5 · Seasonality", "Long", Live,
             &["E|\"A buy trigger occurs when SI %K has been below 25 percent and has gone back above it\" (14-period slow %K, 5-bar smoothing) (p.31-32); entry on that close",
               "E|\"If it does not trigger on the entry date, or on the close of trading the next business day, then allow the trade 15 percent more time\" (p.33): 15% of the trade's calendar length, rounded up, in trading days",
-              "X|Exit date and close-only stop as for the plain seasonal; follow-through (p.43-44) as options. [Unstated choices, honest count 2 (R4 #1075)] (1) %K must have been below 25 within the last `back` bars (default 10); (2) the 15% extra days are trading days, rounded up as in the p.33 example."],
+              "X|Exit date and close-only stop as for the plain seasonal; once the average profit per trade (14.9068 S&P points, Table 5.1) is reached the close-only stop moves to the entry price (p.43, one contract). Holding past the exit date with a 75% trailing stop (p.44) and units 2 or 3 are options. The target is in S&P index points, not rescaled: on SPY it is rarely reached, on NIFTY much sooner. [Unstated choices, honest count 2 (R4 #1075)] (1) %K must have been below 25 within the last `back` bars (default 10); (2) the 15% extra days are trading days, rounded up as in the p.33 example."],
             "Example (p.44-45): 2004 long on the close 10/27/04 at 1128.80, exit 11/1/04 at 1130.80, +6.00 points. A close still below 25 on every allowed day means no trade that year."),
         def!("jb30d_kd_crude_0127", "Crude oil key date · long Jan 27 to Feb 2, 4% close-only stop", "Lessons 3-5 · Seasonality", "Long", Live,
-            &["E|Buy May crude oil on the close of January 27 (the next trading day when closed) (p.19)",
-              "X|Exit on the close of February 2 (the next trading day when closed); stop: a close 4% below the entry price (p.19)",
+            &["E|Buy May crude oil on the close of January 27 (the next trading day when closed) (p.4)",
+              "X|Exit on the close of February 2 (the next trading day when closed); stop: a close 4% below the entry price (p.4)",
               "X|[Unstated choice, honest count 1 (R4 #1074)] the record is the May contract; the card runs the Norgate crude oil continuous contract (back-adjusted), the stop % on the unadjusted entry close."],
-            "TABLE 1.1 (p.19): 21 trades 1984-2004, 19 winners (90.48%). The book calls it a setup only, before the trigger of step 2. A key-date card like jb624_kd_*."),
+            "TABLE 1.1 (p.4): 21 trades 1984-2004, 19 winners (90.48%). The book calls it a setup only, before the trigger of step 2. A key-date card like jb624_kd_*."),
         def!("jb30d_seasonal_futures", "Commodity key-date seasonals (hogs, heating oil, soybeans, Canadian dollar)", "Lessons 3-5 · Seasonality", "Long/Short", NotTestable("duplicate of the 6-2-4 report's four setups: the setup records run as jb624_kd_*, and the stochastic-triggered version leaves the trigger's validity undefined (jb624_seasonal)"),
             &["E|Same four setups and stochastic trigger as the 6-2-4 report (Tables 3.1-3.4, 4.1-4.2, p.24-36)"], "Duplicate of jb624_seasonal."),
         StrategyDef { needs_series: &["COT_COMMNET.CommNet", "COT_COMMNET.Seq"], ..def!("jb30d_cot_mac", "COT commercials above zero with a weekly MAC trigger", "Lesson 17 · COT Triggers", "Long", Live,
-            &["E|\"When the COT commercials net positions rises above the zero level, begin monitoring the weekly MAC\"; buy on the MAC buy signal (p.141); with entry=1 buy a decline to MAC support, the average of lows (p.142); with trigger=1 the Williams A/D crossing above its 28-week average instead (p.142)",
+            &["E|\"When the COT commercials net positions rises above the zero level, begin monitoring the weekly MAC\"; buy on the MAC buy signal (p.141); with entry=1 buy a decline to MAC support, the average of lows (p.142); with trigger=1 the Williams A/D crossing above its 28-week average instead (p.143)",
               "X|\"Exit the position if COT commercials go negative before you have achieved a profit\"; \"Use a trailing stop-loss procedure once you have achieved a profit\" (p.142)",
               "X|[Unstated choices, honest count 2 (R4 #1075)] (1) the trail keeps `trail` (default 75%, as elsewhere in the book) of the highest open profit, on weekly closes; (2) a profit is reached on the first weekly close above the entry."],
-            "Commodities only (the author: not financials, p.141). The book calls this a methodology that needs some judgement, not an automatic system (p.141). No short side and no initial stop are printed for it. Weekly bars; COT by release date.") },
+            "Markets other than the financials (the author: it 'works best on all markets other than the financials', p.141). The book calls this a methodology that needs some judgement, not an automatic system (p.141). A sell trigger is printed as 'vice versa' (p.143) but no short exits, so the card is long only; no initial stop is printed. Weekly bars; COT by release date.") },
         def!("jb30d_gap_tick", "Gap trade · futures rule (2-tick gap and penetration)", "Lesson 12 · Gap Trade", "Long/Short", Live,
             &["F|\"Use day-session daily-price data only\"; \"If a market opens below the low of the previous day, the market has set up a gap buy trade\" (p.100)",
               "F|\"In futures markets, the GS should be at least two ticks\"; \"In futures the PA should be at least two ticks\" (p.102)",
@@ -138,12 +144,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"In stocks the GS should be at least 5 percent of the previous daily trading range ... if a stock had a high of 35 and a low of 33 ... the size of the opening of the next day should be at least 35.10 for a gap up open or a 32.90 for a gap down open\" (p.102)",
               "E|\"In stocks the PA should be at least 5 percent of the previous daily range\" (p.102): buy stop at yesterday's low + 5% of yesterday's range",
               "X|Stop 25% of yesterday's range from the entry; exit at the end of the day (p.102)"],
-            "Cash indices are run with the stock rule here; jb30d_gap_tick is the futures rule. Intraday wave 1: run on real 1-minute bars by default (p.path=1): the entry fills on the first minute that reaches it, at the level or at that minute's open when it opened through it; out on the official daily close. Instruments: SPY, SPX (from 2014, real daily opens), NIFTY 50 and NIFTYBANK, the only ones with cleaned minute data (declared application); days without minute data make no trade. p.path=0 = the old daily-bar reading [Not from the book]. A minute that fills and also reaches the protective stop counts as filled then stopped, unless it opened beyond the stop: then only if it closed beyond it [convention]. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the 1-minute path is the default (p.path=1) instead of the daily bars; (2) the entry fills at the level, or at the minute's open when it opened through it; (3) a minute that fills and also reaches the stop counts as filled then stopped, unless it opened beyond the stop; (4) the exit is the official daily close, and days without minute data make no trade ."),
+            "Cash indices are run with the stock rule here; jb30d_gap_tick is the futures rule. Intraday wave 1: run on real 1-minute bars by default (p.path=1): the entry fills on the first minute that reaches it, at the level or at that minute's open when it opened through it; out on the official daily close. Instruments: SPY, SPX (from 2014, real daily opens), NIFTY 50 and NIFTYBANK, the only ones with cleaned minute data (declared application); days without minute data make no trade. p.path=0 = the old daily-bar reading [Not from the book]. Shared minute conventions (R4 #1130, not counted as this card's choices): the entry fills at the level or at a later minute's open; a minute that fills and also reaches the stop counts as filled then stopped, unless it opened beyond the stop: then only if it closed beyond it; days without minute data make no trade. [Unstated choices, honest count 0]."),
         def!("jb30d_gap_thirds", "Gap trade · three-unit follow-through", "Lesson 12 · Gap Trade", "Long/Short", Live,
             &["E|Entry as jb30d_gap_pct: gap beyond yesterday's high or low by 5% of yesterday's range, stop order 5% back through that level (p.102)",
               "X|\"When the trade has made a profit equal to the range of the previous day take profit on one-third of your position and place a follow-up stop-loss at breakeven. Exit another third of your position at the end of the day. Exit the remaining third of your position either at the breakeven stop-loss or on the first profitable opening\" (p.102)",
               "X|Stop 25% of yesterday's range from the entry until the target or a profitable close (p.102)"],
-            "Run on real 1-minute bars; days without minute data make no trade. The target is looked for from the minute after the entry. When the target is not reached, two thirds leave at the close; the last third then has the breakeven stop if the close is in profit, else keeps the first stop, and leaves on the first profitable opening. One position at a time. [Unstated choices, honest count 1] the fate of the last third when the target is not reached."),
+            "Run on real 1-minute bars. When the target is not reached, two thirds leave at the close; the last third then has the breakeven stop if the close is in profit, else keeps the first stop, and leaves on the first profitable opening. One position at a time. Shared minute conventions (R4 #1130, not counted as this card's choices): the entry fills at the level or at a later minute's open; a minute that fills and also reaches the stop counts as filled then stopped, unless it opened beyond the stop: then only if it closed beyond it; the target is looked for from the minute after the entry; days without minute data make no trade. [Unstated choices, honest count 1] the fate of the last third when the target is not reached."),
         def!("jb30d_cmc", "CMC (Cuban Missile Crisis) pattern", "Lesson 14 · CMC", "Long/Short", Live,
             &["F|MAC: 10-period simple MA of highs, 8-period simple MA of lows; two complete bars outside the channel set the trend (p.86, 118)",
               "E|\"Buy trigger. After an MAC buy signal has occurred and the market is in an uptrend, buy on the close of trading of a bar that is completely below the moving average channel low\" (p.119); sell mirrored",
@@ -201,14 +207,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jb30d_rev_buy_3pc" => vec![p("stop", "Stop loss (points; $4,900 / $250)", 19.6, 2., 40., 0.2), p("closes", "Exit on this profitable close", 3., 1., 6., 1.)],
         "jb30d_sp_seasonal" => vec![p("entry_m", "Entry month", 10., 1., 12., 1.), p("entry_d", "Entry day", 27., 1., 31., 1.), p("exit_m", "Exit month", 11., 1., 12., 1.),
             p("exit_d", "Exit day", 1., 1., 31., 1.), p("stop_pct", "Close-only stop (% below entry)", 1.5, 0.5, 10., 0.5),
-            p("units", "[Book, p.44] equal parts: 1; 2 = half at the average profit, half trails after the exit date; 3 = a third more sold on the exit date", 1., 1., 3., 1.),
+            p("units", "[Book, p.44] equal parts: 1; 2 = half at the average profit, half trails after the exit date; 3 = a third at the average profit, a third on a 75% trailing stop from then, a third out on the exit date", 1., 1., 3., 1.),
             p("be", "[Book, p.43] 1 = after the average profit, close-only stop moves to the entry price", 0., 0., 1., 1.),
             p("trail", "[Book, p.44] after the exit date keep a winner with a close-only stop locking this % of the best profit (0 = off; book 75)", 0., 0., 90., 5.),
             p("avg", "Printed average profit per trade, S&P points (Table 5.1; same years as the setup)", 14.9068, 1., 50., 0.0001)],
         "jb30d_sp_seasonal_trig" => vec![p("back", "Bars in which %K must have been below 25 (not stated)", 10., 1., 40., 1.), p("entry_m", "Entry month", 10., 1., 12., 1.), p("entry_d", "Entry day", 27., 1., 31., 1.), p("exit_m", "Exit month", 11., 1., 12., 1.),
             p("exit_d", "Exit day", 1., 1., 31., 1.), p("stop_pct", "Close-only stop (% below entry)", 1.5, 0.5, 10., 0.5),
-            p("units", "[Book, p.44] equal parts: 1; 2 = half at the average profit, half trails after the exit date; 3 = a third more sold on the exit date", 1., 1., 3., 1.),
-            p("be", "[Book, p.43] 1 = after the average profit, close-only stop moves to the entry price", 0., 0., 1., 1.),
+            p("units", "[Book, p.44] equal parts: 1; 2 = half at the average profit, half trails after the exit date; 3 = a third at the average profit, a third on a 75% trailing stop from then, a third out on the exit date", 1., 1., 3., 1.),
+            p("be", "[Book, p.43] 1 = after the average profit, close-only stop moves to the entry price", 1., 0., 1., 1.),
             p("trail", "[Book, p.44] after the exit date keep a winner with a close-only stop locking this % of the best profit (0 = off; book 75)", 0., 0., 90., 5.),
             p("avg", "Printed average profit per trade, S&P points (Table 5.1; same years as the setup)", 14.9068, 1., 50., 0.0001)],
         "jb30d_cot_mac" => vec![p("entry", "0 = close of the trigger week, 1 = limit at MAC support", 0., 0., 1., 1.), p("trigger", "0 = MAC buy signal, 1 = Williams A/D above its average", 0., 0., 1., 1.),
@@ -306,9 +312,11 @@ fn follow(x: &Ctx, i0: usize, to: usize, ext_md: (f64, f64), stop: f64, units: u
     // units 2 and 3 always keep a trailing runner
     let trail = if trail > 0.0 { trail } else if units > 1 { 0.75 } else { 0.0 };
     let (mut peak, mut hit, mut past) = (e, false, false);
+    // three units (p.44): the last third trails from the bar after the target, not only after the exit date
+    let (mut hit_at, mut gone) = (usize::MAX, false);
     for i in i0 + 1..=to {
         if !hit && x.h[i] >= e + avg {
-            hit = true;
+            (hit, hit_at) = (true, i);
             // after the exit date only the runner is left: nothing more to sell at the target
             if units > 1 && !past {
                 t.exits.push((i, x.o[i].max(e + avg), runner));
@@ -323,9 +331,13 @@ fn follow(x: &Ctx, i0: usize, to: usize, ext_md: (f64, f64), stop: f64, units: u
         if past && x.c[i] <= e + trail * (peak - e) {
             return out_all(t, i, x.c[i], "Trailing stop (close)");
         }
+        if units == 3 && !past && !gone && i > hit_at && x.c[i] <= e + trail * (peak - e) {
+            t.exits.push((i, x.c[i], runner));
+            gone = true;
+        }
         peak = peak.max(x.h[i]);
         if !past && x.r[i].date.as_str() >= due.as_str() {
-            if trail <= 0.0 || x.c[i] <= e {
+            if gone || trail <= 0.0 || x.c[i] <= e {
                 return out_all(t, i, x.c[i], "Exit date (close)");
             }
             past = true;
@@ -678,6 +690,15 @@ mod tests {
         let t = run("jb30d_sp_seasonal", &x, 0, 4, &p).unwrap();
         // half at 100 + 14.9068; after Nov 3 the stop is 100 + 75% of 20 = 115, the close of 111 is below it
         assert_eq!((t[0].exit_i, t[0].exits.len(), t[0].exits[1]), (4, 2, (4, 111., 0.5)));
+    }
+    #[test]
+    fn third_unit_trails_from_the_target_not_only_after_the_exit_date() {
+        let r = vec![row("2000-10-27", 100., 100., 100., 100.), row("2000-10-30", 110., 120., 110., 118.),
+            row("2000-10-31", 118., 118., 110., 110.), row("2000-11-01", 110., 112., 109., 111.)];
+        let x = Ctx::new(&r, &r, &[]);
+        let t = follow(&x, 0, 3, (11., 1.), 0.015, 3, false, 0., 14.9068);
+        // third at 114.9068; 110 is under 100 + 75% of 20; the last third leaves on the exit date
+        assert_eq!(t.exits.iter().map(|z| (z.0, z.1)).collect::<Vec<_>>(), vec![(1, 100. + 14.9068), (2, 110.), (3, 111.)]);
     }
     #[test]
     fn target_hit_after_the_exit_date_sells_nothing_more() {
