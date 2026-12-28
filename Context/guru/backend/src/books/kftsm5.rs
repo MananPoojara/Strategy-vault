@@ -12,24 +12,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, needs_volume, rules, notes| StrategyDef { id, name, group: GROUP, session: 0, dir, status: Status::Live, needs_volume, needs_vix: false, needs_series: &[], book: "kftsm", rules, notes, claim: None };
     vec![
         d("kftsm5_force13", "Kaufman / Elder Force Index, 13-day average: long above zero, short below", "Both", true, &[
-            "F|\"Force Index = (Close_t - Close_t-1) x Volume_t\"; \"for longer-term analysis, a 13-day EMA (smoothing constant 0.1428) should be used\" (PDF p.556)",
-            "E|\"the 13-day value is treated as a trend, giving a buy signal when it crosses above zero and a sell when it crosses below zero\" (PDF p.556)",
-            "X|\"Signals remain in effect until the smoothed Force Index crosses the zero line in the other direction\" (PDF p.556)"],
-          "[Declared readings] The order is filled at the close of the crossing day. The average starts at the first day's value with the printed constant 0.1428. No position before the first crossing inside the window."),
+            "F|\"Force Index = (Close_t - Close_t-1) x Volume_t\"; \"for longer-term analysis, a 13-day EMA (smoothing constant 0.1428) should be used\" (5th ed., PDF p.556)",
+            "E|\"the 13-day value is treated as a trend, giving a buy signal when it crosses above zero and a sell when it crosses below zero\" (5th ed., PDF p.556)",
+            "X|\"Signals remain in effect until the smoothed Force Index crosses the zero line in the other direction\" (5th ed., PDF p.556)"],
+          "[Declared readings] The order is filled at the close of the crossing day. The average starts at the first day's value with the printed constant 0.1428. No position before the first crossing inside the window. NDX has no volume before 1998-10-07 and from 2026-09-25 (data of 28 Dec 2026): on those days the card gives no new signal and keeps the side it holds."),
         d("kftsm5_vwmacd", "Kaufman volume-weighted MACD (12, 26) crossing its signal line", "Both", true, &[
-            "F|\"the closing prices for each day are multiplied by the corresponding volume, and each moving average is normalized by the average volume over the same period. The recommended calculation periods are 12 and 26 days\" (PDF p.563)",
-            "F|The signal line is \"the exponentially smoothed VWMACD line using a 0.20 smoothing constant\" (PDF p.563-564)",
-            "E|\"enter a new long position when the VWMACD crosses above the signal line, and the opposite for shorts\" (PDF p.564)",
-            "X|\"and the opposite for shorts\" (PDF p.564): the opposite crossing closes the trade and reverses it"],
-          "[Declared readings] Each average is sum(close x volume) / sum(volume), as in the printed formula. The order is filled at the close of the crossing day. The signal line starts at the first VWMACD value. No position before the first crossing inside the window."),
+            "F|\"the closing prices for each day are multiplied by the corresponding volume, and each moving average is normalized by the average volume over the same period. The recommended calculation periods are 12 and 26 days\" (5th ed., PDF p.563)",
+            "F|The signal line is \"the exponentially smoothed VWMACD line using a 0.20 smoothing constant\" (5th ed., PDF p.563-564)",
+            "E|\"enter a new long position when the VWMACD crosses above the signal line, and the opposite for shorts\" (5th ed., PDF p.564)",
+            "X|\"and the opposite for shorts\" (5th ed., PDF p.564): the opposite crossing closes the trade and reverses it"],
+          "[Declared readings] Each average is sum(close x volume) / sum(volume), as in the printed formula. The order is filled at the close of the crossing day. The signal line starts at the first VWMACD value. No position before the first crossing inside the window. NDX has no volume before 1998-10-07 and from 2026-09-25 (data of 28 Dec 2026): on those days the card gives no new signal and keeps the side it holds."),
         d("kftsm5_stokes_rsi2d", "Kaufman / Stokes RSI of 2-day changes: fade 10 and 90, one day", "Both", false, &[
-            "F|The 2-day RSI \"replaces each 1-day closing price change with a 2-day change; otherwise, the calculations and the number of data points are the same\" (PDF p.409)",
-            "E|\"Buy on the next close when the 2-day RSI penetrates the threshold of 10 moving lower. Sell short on the next close when the 2-day RSI penetrates the threshold of 90 moving higher\" (PDF p.409)",
-            "X|\"Exit one day later on the close\" (PDF p.409)"],
-          "[Declared readings] One unstated choice: the RSI length, 14 (Wilder), read from \"otherwise the same\"; \"2-day\" is the span of each price change, not the RSI length. A signal while a trade is open or waiting is ignored. The page's scaling-in table is not coded."),
+            "F|The 2-day RSI \"replaces each 1-day closing price change with a 2-day change; otherwise, the calculations and the number of data points are the same\" (5th ed., PDF p.409)",
+            "E|\"Buy on the next close when the 2-day RSI penetrates the threshold of 10 moving lower. Sell short on the next close when the 2-day RSI penetrates the threshold of 90 moving higher\" (5th ed., PDF p.409)",
+            "X|\"Exit one day later on the close\" (5th ed., PDF p.409)"],
+          "[Declared readings] One unstated choice: the RSI length, 14 (Wilder), read from \"otherwise the same\"; \"2-day\" is the span of each price change, not the RSI length. A signal while a trade is open or waiting is ignored. The page's scaling-in table is not coded. Very few trades at 14: 5 on SPY, 3 on QQQ, 7 on NDX over the full daily history (data of 28 Dec 2026); no conclusion follows from so few. Text and figure differ: Figure 9.12a (5th ed., PDF p.410) is labelled RSI(2)<10 / RSI(2)>90 for this rule; set the RSI length to 2 to run it as labelled (2-day changes kept; the figure does not say)."),
         d("kftsm5_fade_fast", "Kaufman: fade the fast average inside the slow average's trend", "Both", false, &[
-            "E|\"Buy when the slow average is up and the fast average turns down. Sell short when the slow average is down and the fast average turns up\" (PDF p.970)",
-            "X|\"Exit the long position when the slow average turns down. Cover the short position when the slow average turns up\" (PDF p.970)",
+            "E|\"Buy when the slow average is up and the fast average turns down. Sell short when the slow average is down and the fast average turns up\" (5th ed., PDF p.970)",
+            "X|\"Exit the long position when the slow average turns down. Cover the short position when the slow average turns up\" (5th ed., PDF p.970)",
             "A|PDF p.971 prints for NASDAQ futures: 72 trades, 47% profitable, profit factor 2.26 (moving average alone: 212 trades, 35%, 1.51), with no lengths stated."],
           "[Declared readings] Two unstated choices: fast length 5 and slow length 40 (the pairing the book uses on PDF p.438); they were not fitted to the printed table. Simple averages; an average is up or down by its last one-day change (no change keeps the direction). Orders at the close."),
     ]
@@ -50,7 +50,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "kftsm5_force13" => vec![p("n", "Average days", 13., 2., 100., 1.)],
         "kftsm5_vwmacd" => vec![p("fast", "Fast days", 12., 2., 100., 1.), p("slow", "Slow days", 26., 3., 300., 1.), p("k", "Signal smoothing constant", 0.20, 0.01, 1., 0.01)],
-        "kftsm5_stokes_rsi2d" => vec![p("n", "RSI length", 14., 2., 100., 1.), p("low", "Buy below", 10., 1., 49., 1.), p("high", "Sell above", 90., 51., 99., 1.)],
+        "kftsm5_stokes_rsi2d" => vec![p("n", "RSI length (14; 2 = RSI(2) as labelled in Figure 9.12a, 5th ed. PDF p.410)", 14., 2., 100., 1.), p("low", "Buy below", 10., 1., 49., 1.), p("high", "Sell above", 90., 51., 99., 1.)],
         "kftsm5_fade_fast" => vec![p("fast", "Fast average days", 5., 2., 100., 1.), p("slow", "Slow average days", 40., 3., 300., 1.)],
         _ => return None,
     })
@@ -68,7 +68,7 @@ fn sign_cross(x: &Ctx, v: &[f64], from: usize, to: usize) -> Vec<Trade> {
     let mut side = 0.0;
     for t in 0..=to {
         let s = if v[t] > 0.0 { 1.0 } else if v[t] < 0.0 { -1.0 } else { side };
-        if s != side && side != 0.0 && t >= from && t < to { pos.enter(s, t, x.c[t], "close"); }
+        if s != side && side != 0.0 && t >= from { pos.enter(s, t, x.c[t], "close"); }
         side = s;
     }
     pos.done(to, x.c[to])
@@ -125,7 +125,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let was = df;
                 df = dir(&fast, t, df);
                 ds = dir(&slow, t, ds);
-                if t < from || t == to { continue; }
+                if t < from { continue; }
                 if pos.side() != 0.0 && ds == -pos.side() { pos.exit(t, x.c[t], "slow average turned"); }
                 if ds != 0.0 && was == ds && df == -ds { pos.enter(ds, t, x.c[t], "close"); }
             }
