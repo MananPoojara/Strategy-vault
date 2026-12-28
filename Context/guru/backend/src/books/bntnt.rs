@@ -65,8 +65,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
         let e = if before { first - 1 } else { first };
         if e < from || e >= to { continue; }
         let after = first_from(&format!("{:04}-{xin}", y + xyear), e);
-        if after >= n { continue; }
-        let xi = if xbefore { after - 1 } else { after };
+        // exit date not in the file yet: the trade is still on
+        let xi = if after >= n { n } else if xbefore { after - 1 } else { after };
         let (xi, open) = if xi <= to { (xi, false) } else { (to, true) };
         out.push(Trade { dir, legs: vec![Leg { i: e, px: x.c[e], w: 1. }], exit_i: xi, exit_px: x.c[xi], reason: if open { "open".into() } else { label.into() },
             entry_kind: "close", signal_i: e, open, exits: vec![] });
@@ -109,6 +109,10 @@ mod tests {
             assert!(t.len() > 5, "{id}");
             assert!(t.iter().all(|z| z.dir == sign && month(z.legs[0].i) == m_in && (z.open || month(z.exit_i) == m_out)), "{id}");
         }
+        // the file ends inside the holding period: the trade shows as open
+        let cut = rows.iter().position(|r| r.date == "2002-04-10").unwrap();
+        let c = run(APRIL, &Ctx::new(&rows[..=cut], &rows[..=cut], &[]), 0, cut, &Params::new()).unwrap();
+        assert!(c.last().is_some_and(|z| z.open && z.exit_i == cut && x.r[z.legs[0].i].date.starts_with("2002-03")));
         // rising rows: one breakout, never stopped
         let b = run(BREAKOUT, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert!(b.len() == 1 && b[0].open && b[0].legs[0].i == 252);
