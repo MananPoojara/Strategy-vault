@@ -88,7 +88,7 @@ fn days(d: &str) -> i64 {
 }
 
 /// Weekly bars (Monday-Friday weeks) and, for each, the index of its last daily bar.
-fn weekly(r: &[Row]) -> (Vec<Row>, Vec<usize>) {
+pub(crate) fn weekly(r: &[Row]) -> (Vec<Row>, Vec<usize>) {
     let (mut w, mut last): (Vec<Row>, Vec<usize>) = (vec![], vec![]);
     let mut key = i64::MIN;
     for (i, x) in r.iter().enumerate() {

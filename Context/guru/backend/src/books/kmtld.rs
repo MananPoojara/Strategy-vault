@@ -4,10 +4,15 @@
 //! bought only above the 50-day average. Exit by the Seven-Week Rule (printed p.173-174): a stock that holds its 10-day average for at least seven weeks is sold when it
 //! "violates" the 10-day line, otherwise the 50-day line; violation = the first close below the average, then a trade below that day's intraday low.
 //! The held catalogue entries kmtld_pocket_pivot / kmitc_seven_week (kmoneil.rs) stay: they describe the judgement-based full method; this card codes the printed volume signature and the printed Seven-Week Rule exit. Lane K3 (14 Dec 2026). Independent reference authors/conv-1123/K3/kmtld_ref.py.
-use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{at_close, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::Row;
 
 pub const BOOK: &str = "kmtld";
 const ID: &str = "kmtldpp_sevenweek";
+// not "kmtld_": kmoneil.rs claims that prefix for its held entries
+const BASE: &str = "kmtldpp_base_breakout";
+
+const NOTE_BASE: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed: the base count starts with the first down week (p.97); a base is at least 6 weeks long, read on the weekly chart (pp.97-98; 5 weeks is allowed for a second-stage base, but the stage is not judged here, so 6 for all); 4 to 5 down weeks on the left side (p.309); a new-high breakout wants volume 50 percent above average or more (pp.154-155); a 7 to 8 percent automatic stop (p.25), 8 percent on p.298. Read as: the base high is the high of a week that no later week has passed, the base runs from the first week after it that closes below the week before, the left side runs from there to the week of the lowest low, and the breakout is the first daily close above that high. Choices: (1) a base may be at most 35 percent deep (option `depth`); (2) average volume = the 50 sessions before (option `avg`); (3) no fill is printed for this rule, so the signal at the close is bought at the next open (option fill = 1: at the close, not tradable); (4) the exit above the stop is the authors' Seven-Week Rule as read by the card kmtldpp_sevenweek (10-day line after 35 sessions above it, else 50-day; a violation is a later trade below the low of the first close under the line). Chart judgement (tight closes, quiet volume, market direction) is not applied. Long only, one position per stock.";
 
 const NOTE: &str = "[Counted unstated choices, 4 (R4 #339/#373/#400)] (1) The pocket pivot is judged at the close (the intraday volume is not known when it happens) and bought at the next open; an up day = close above the previous close, a down-volume day = close below the previous close, 'prior 10 days' = the 10 sessions before the signal day (the choppy-volume 11-15 day variant is not used). \
 (2) The Seven-Week Rule is read as: the guide is the 50-day average until the close has stayed above the 10-day average for 35 sessions in a row since the entry, from then on the 10-day average (the book says 'tendency' without a count; 35 = seven weeks; the 10-week average the text names is not the one its own examples test). \
@@ -21,10 +26,38 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"On the pocket pivot you want to see up-volume equal to or greater than the largest down-volume day over the prior 10 days. We call this the proper 'volume signature.'\" and \"pocket pivots should only be bought when they occur above the 50-day moving average\" (printed p.131-132)",
             "X|\"any stock that shows a tendency to hold above its [10-day] moving average for intervals of at least seven weeks should always be sold when it violates the 10-day moving average. Conversely, stocks that do not show this tendency should be sold when they violate their 50-day moving average\" (Seven-Week Rule, printed p.173)",
             "X|\"after the first day the price closed below the 10-day moving average, the stock must move below the intraday low of that first day to meet the definition of a moving average 'violation'\" (printed p.174)"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+    StrategyDef { id: BASE, name: "Weekly base breakout: 6 weeks or more, 4 down weeks on the left, volume 50 % above average, 8 % stop", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"it is only on the first week down that we begin counting weeks in a base\" (p.97)",
+            "F|\"make sure I was buying a stock that has built a proper base of at least six weeks in length\" (p.98)",
+            "F|\"You need to see four to five down weeks on the left side\" (p.309)",
+            "E|\"when you would normally want to see volume come in at 50 percent above average or more\" (p.154)",
+            "X|\"a 7 to 8 percent automatic stop-loss policy on all stock purchases\" (p.25)"],
+        notes: NOTE_BASE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("kmtld", "Trade Like an O'Neil Disciple", "pocket pivot, Seven-Week Rule")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == BASE { return Some(("kmtld_base", "O'Neil disciple base breakout", "weekly base, volume breakout")); }
+    (id == ID).then_some(("kmtld", "Trade Like an O'Neil Disciple", "pocket pivot, Seven-Week Rule")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    let opt = |key, label| ParamDef { key, label, def: 0., min: 0., max: 1., step: 1. };
+    if id == BASE { return Some(vec![
+        ParamDef { key: "depth", label: "Deepest base allowed, percent (not stated)", def: 35., min: 15., max: 60., step: 5. },
+        ParamDef { key: "avg", label: "Sessions of the average volume (not stated)", def: 50., min: 20., max: 100., step: 10. },
+        ParamDef { key: "vol", label: "Breakout volume, multiple of the average (printed 1.5)", def: 1.5, min: 1., max: 3., step: 0.1 },
+        ParamDef { key: "min_weeks", label: "Weeks in the base (printed 6; 5 for a second-stage base)", def: 6., min: 5., max: 30., step: 1. },
+        ParamDef { key: "down", label: "Down weeks needed on the left side (printed 4-5)", def: 4., min: 2., max: 5., step: 1. },
+        ParamDef { key: "stop", label: "Stop below the entry, percent (printed 7-8)", def: 8., min: 7., max: 8., step: 0.5 },
+        ParamDef { key: "weeks", label: "Sessions the 10-day line must hold to be the guide (seven weeks = 35)", def: 35., min: 10., max: 60., step: 5. },
+        opt("hold8", "1 = a rise of 20 % over the base high within 3 weeks: hold 8 weeks unless back through the buy point (p.79)"),
+        ParamDef { key: "min_vol", label: "Least average daily volume, shares; 0 = no floor (printed 350,000-500,000; 300,000 in 1996, p.98)", def: 0., min: 0., max: 500000., step: 50000. },
+        opt("pocket", "1 = a pocket-pivot volume (at least the largest down day of the prior 10) also qualifies (pp.154-155)"),
+        opt("fail_exit", "1 = sell when price falls back through the base high (p.201)"),
+        opt("hold6", "1 = only the stop for the first six weeks (p.298)"),
+        opt("third", "1 = only the third breakout after two that failed (p.304-306); failed = a close back under its base high before a 20 % rise"),
+        opt("wedge", "1 = no breakout after three rising weeks on less than average volume (p.309; 10-week average, not stated)"),
+        opt("target", "1 = sell at the previous base-to-base rise repeated, unless reached within 5 weeks (p.310-311)"),
+        crate::connors::fill_param()]); }
     if id != ID { return None; }
     Some(vec![
         ParamDef { key: "vol_days", label: "Prior days for the largest down-volume day (printed 10)", def: 10., min: 5., max: 15., step: 1. },
@@ -38,7 +71,91 @@ fn sma(v: &[f64], n: usize) -> Vec<f64> {
     out
 }
 
+/// The highest base high that a close at `close` (previous close `prev`) breaks, with completed weeks `w`: (high, down weeks on the left, depth).
+fn base(w: &[Row], prev: f64, close: f64, min_weeks: usize) -> Option<(f64, usize, f64)> {
+    let n = w.len();
+    let (mut after, mut found) = (f64::MIN, None);
+    for p in (0..n).rev() {
+        let h = w[p].high;
+        if h > after && h >= prev && h < close {
+            if let Some(s) = (p + 1..n).find(|&k| w[k].close < w[k - 1].close).filter(|&s| n - s >= min_weeks) {
+                let q = (s..n).min_by(|&a, &b| w[a].low.total_cmp(&w[b].low)).unwrap_or(s);
+                found = Some((h, (s..=q).filter(|&k| w[k].close < w[k - 1].close).count(), 1. - w[q].low / h));
+            }
+        }
+        after = after.max(h);
+        if after >= close { break; }
+    }
+    found
+}
+
+struct Held { e: usize, px: f64, pivot: f64, trig: f64, run: usize, target: f64, eight: bool }
+
+fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let on = |k: &str| g(k, 0.) >= 0.5;
+    let (depth, avg, mult) = (g("depth", 35.) / 100., g("avg", 50.).max(10.) as usize, g("vol", 1.5));
+    let (min_weeks, down, stop_pct, hold) = (g("min_weeks", 6.) as usize, g("down", 4.) as usize, g("stop", 8.) / 100., g("weeks", 35.).max(1.) as usize);
+    let (min_vol, close_fill) = (g("min_vol", 0.), at_close(p));
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let (a10, a50) = (sma(c, 10), sma(c, 50));
+    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+    let (w, last) = super::btp::weekly(x.r);
+    let wv: Vec<f64> = (0..w.len()).map(|k| vol[if k == 0 { 0 } else { last[k - 1] + 1 }..=last[k]].iter().sum()).collect();
+    let mut out = Vec::new();
+    let mut pos: Option<Held> = None;
+    let mut pend: Option<(f64, f64)> = None; // base high, target
+    let (mut open_bo, mut fails, mut prior) = (None::<f64>, 0, None::<f64>); // the last breakout not yet failed or succeeded; failures in a row; the last base high
+    let sell = |out: &mut Vec<Trade>, q: &Held, t: usize, px: f64, why: &str, open: bool| {
+        out.push(Trade { dir: 1., legs: vec![Leg { i: q.e, px: q.px, w: 1.0 }], exit_i: t, exit_px: px, reason: why.into(), entry_kind: if close_fill { "close" } else { "open" }, signal_i: t, open, exits: vec![] });
+    };
+    for t in 1..=to {
+        if let (None, Some((pivot, target))) = (&pos, pend.take()) { pos = Some(Held { e: t, px: o[t], pivot, trig: f64::NAN, run: 0, target, eight: false }); }
+        if let Some(q) = pos.as_mut() {
+            let held = t - q.e;
+            if on("hold8") && held < 15 && h[t] >= 1.2 * q.pivot { q.eight = true; }
+            let eight = q.eight && held < 40;
+            let quiet = eight || (on("hold6") && held < 30);
+            // a close fill holds from the next bar
+            if !(close_fill && held == 0) {
+                let mut stop = q.px * (1. - stop_pct);
+                if on("fail_exit") || eight { stop = stop.max(q.pivot); }
+                let level = if !quiet && q.trig.is_finite() { stop.max(q.trig) } else { stop };
+                if l[t] <= level {
+                    sell(&mut out, q, t, o[t].min(level), if level == stop { "stop" } else { "violation of the guide average" }, false);
+                    pos = None;
+                } else if h[t] >= q.target {
+                    if held < 25 { q.target = f64::NAN; } else { sell(&mut out, q, t, o[t].max(q.target), "previous run repeated", false); pos = None; }
+                }
+            }
+        }
+        if let Some(q) = pos.as_mut() {
+            let guide = if q.run >= hold { a10[t] } else { a50[t] };
+            q.run = if a10[t].is_finite() && c[t] > a10[t] { q.run + 1 } else { 0 };
+            if (q.eight && t - q.e < 40) || (on("hold6") && t - q.e < 30) || !(c[t] < guide) { q.trig = f64::NAN; } else if q.trig.is_nan() { q.trig = l[t]; }
+        }
+        if let Some(b) = open_bo {
+            if h[t] >= 1.2 * b { (open_bo, fails) = (None, 0); } else if c[t] < b { (open_bo, fails) = (None, fails + 1); }
+        }
+        if t < avg || !vol[t].is_finite() { continue; }
+        let n = last.partition_point(|&k| k < t); // completed weeks before the week of bar t
+        let Some((pivot, downs, deep)) = base(&w[..n], c[t - 1], c[t], min_weeks) else { continue };
+        let mean = vol[t - avg..t].iter().sum::<f64>() / avg as f64;
+        let pocket = on("pocket") && t >= 11 && vol[t] >= (t - 10..t).filter(|&k| c[k] < c[k - 1]).fold(0., |m, k| vol[k].max(m));
+        if downs < down || deep > depth || !(vol[t] >= mult * mean || pocket) || mean < min_vol { continue; }
+        if on("wedge") && n >= 13 && (n - 3..n).all(|k| w[k].close > w[k - 1].close && wv[k] < wv[n - 13..n - 3].iter().sum::<f64>() / 10.) { continue; }
+        let third = fails == 2;
+        let target = match prior { Some(b) if on("target") && pivot > b => pivot * pivot / b, _ => f64::NAN };
+        (open_bo, prior) = (Some(pivot), Some(pivot));
+        if pos.is_some() || t < from || (on("third") && !third) { continue; }
+        if close_fill { pos = Some(Held { e: t, px: c[t], pivot, trig: f64::NAN, run: 0, target, eight: false }); } else if t < to { pend = Some((pivot, target)); }
+    }
+    if let Some(q) = pos { sell(&mut out, &q, to, c[to], "open", true); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == BASE { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p)); }
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (nv, hold) = (g("vol_days", 10.).max(1.) as usize, g("weeks", 35.).max(1.) as usize);
@@ -82,6 +199,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Invented bars, five a week from Monday 1 Jan 2001: six rising weeks, the peak week (high 100), four down weeks, three up weeks,
+    /// then a close of 102 on twice the volume, bought at the next open and stopped 8 % lower.
+    #[test]
+    fn a_base_breakout_is_bought_and_stopped() {
+        let closes = [70., 75., 80., 85., 90., 95., 99., 95., 92., 89., 86., 88., 90., 93.];
+        let mut b: Vec<(f64, f64, f64, f64, f64)> = closes.iter().enumerate().flat_map(|(k, &c)| vec![(c, if k == 6 { 100. } else { c + 0.5 }, c - 0.5, c, 1000.); 5]).collect();
+        b.extend([(95., 102.5, 94., 102., 2000.), (102., 103., 101., 102., 1000.), (101., 101., 90., 91., 1000.)]);
+        let month = [31, 28, 31, 30, 31, 30];
+        let rows: Vec<Row> = b.iter().enumerate().map(|(i, &(o, h, l, c, v))| {
+            let (mut d, mut m) = (i / 5 * 7 + i % 5, 0);
+            while d >= month[m] { d -= month[m]; m += 1; }
+            Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", m + 1, d + 1), open: o, high: h, low: l, close: c, volume: Some(v) }
+        }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(BASE, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 71, 72));
+        assert!((t[0].exit_px - 102. * 0.92).abs() < 1e-9);
+    }
     #[test]
     fn kmtld_runs() {
         let r = super::super::sctraub::tests::bars(3000);
