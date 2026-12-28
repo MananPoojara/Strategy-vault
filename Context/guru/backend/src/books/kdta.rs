@@ -293,7 +293,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let base = id.trim_end_matches("_nse");
     Some(match base {
-        "kdta_crabel_inside" => vec![],
+        "kdta_crabel_inside" => vec![p("confirm", "1 = the inside day must also close above (below) the prior close to buy (sell) (Kirkpatrick p.317)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_pcr_ratio" => vec![p("hi", "Extreme ratio that buys", 1.1, 1.02, 1.5, 0.02)],
         "kdta_kaeppel" => vec![p("short", "1 = the sell signal also goes short", 0.0, 0.0, 1.0, 1.0)],
         "kdta_mcclellan" => vec![p("level", "Oscillator extreme (book 100 or 150)", 100.0, 50.0, 200.0, 10.0)],
@@ -1154,12 +1154,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             })
         }
         "kdta_crabel_inside" => {
+            let confirm = p.get("confirm").copied().unwrap_or(0.0) >= 0.5;
             // lane I2 (Q386 re-open): inside bar yesterday, trade the open against its close, out at the close of the same day
             let mut out: Vec<Trade> = vec![];
             for i in from.max(2)..=to {
                 let s = i - 1;
                 if !(x.h[s] < x.h[s - 1] && x.l[s] > x.l[s - 1]) { continue; }
                 let dir = if x.o[i] > x.c[s] { 1.0 } else if x.o[i] < x.c[s] { -1.0 } else { continue };
+                if confirm && dir * (x.c[s] - x.c[s - 1]) <= 0.0 { continue; }
                 out.push(Trade { dir, legs: vec![Leg { i, px: x.o[i], w: 1.0 }], exit_i: i, exit_px: x.c[i], reason: "close of the entry day".into(), entry_kind: "open", signal_i: s, open: false, exits: Vec::new() });
             }
             out
