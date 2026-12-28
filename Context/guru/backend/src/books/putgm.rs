@@ -1,13 +1,14 @@
 //! Lane K6 (28 Dec 2026, R4 #1026 and its addendum): eighteen more rules from Hill, Pruitt & Hill, "The Ultimate Trading Guide"
 //! (book id `putg`). Sixteen run on daily bars, two on SPY minutes. A signal is decided at a close; one position per rule.
 //! Entry at that close, or a stop/limit order with a short life; stop and target work from the bar after entry, stop first.
+//! `lotso_ma_20_200` (same engine) is Tony Loton, "Stop Orders" (D043146).
 //! Independent references: authors/conv-1123/k6-hill/ref.py and ref_min.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{day_trade, Bar1};
 
 pub const DAILY: &[&str] = &["putg_spring", "putg_trend_confirmed", "putg_tl4c", "putg_keltner_modified", "putg_three_bar_thrust", "putg_narrow_after_demand",
     "putg_pattern_gap", "putg_l_formation", "putg_yum_yum", "putg_two_day_flip", "putg_counter_rally", "putg_bollinger_a", "putg_stochastic", "putg_rsi_test",
-    "putg_macd_test", "putg_ma_20_200"];
+    "putg_macd_test", "lotso_ma_20_200"];
 pub const MINUTE: &[&str] = &["putg_morning_tails", "putg_clear_out"];
 
 const NOTE: &str = "The book prints this as a chart pattern or a table of futures results, not as this exact test; the choices listed above are ours. Index, one unit, percent returns, no costs.";
@@ -15,7 +16,7 @@ const NOTE: &str = "The book prints this as a chart pattern or a table of future
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id: &'static str, name: &'static str, rules: &'static [&'static str]| StrategyDef { id, name, group: "Patterns, indicators and channel tests", session: 0, dir: "Long/Short",
         status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "putg", rules, notes: NOTE, claim: None };
-    vec![
+    let mut v = vec![
         d("putg_spring", "Spring / upthrust reversal", &[
             "E|new low under a pivot low after a rally; within 4 days a wide up bar closing above two prior closes: buy stop at its high (pp.105-106)",
             "X|stop half an entry-bar range under the entry bar, target the prior pivot high",
@@ -77,8 +78,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|buy when MACD crosses its signal line from below, sell from above (pp.173, 175; printed losing)",
             "X|the opposite signal",
             "F|[Choice] 12 / 26 / 9 (the book prints no lengths); at the close"]),
-        d("putg_ma_20_200", "20 / 200-day moving average cross", &[
-            "E|long when the 20-day average crosses above the 200-day, short on the cross below (p.70, \"moving average stops\")",
+        d("lotso_ma_20_200", "20 / 200-day moving average cross", &[
+            "E|long when the 20-day average crosses above the 200-day, short on the cross below (p.82, \"Moving Average Stops\"; no result printed)",
             "X|the opposite cross",
             "F|[Choice] simple averages; at the close"]),
         d("putg_morning_tails", "Small morning tails (SPY minutes)", &[
@@ -89,12 +90,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|open above the prior day's low, a dip under it by less than half a range, then a cross of the open: buy (p.114)",
             "X|the book gives none: stop at the day's low, else the close",
             "F|[Choice] the open, not the high; stop; exit at the close"]),
-    ]
+    ];
+    // the 20/200 cross is Loton's (Stop Orders, D043146), not Hill's
+    v.iter_mut().filter(|d| d.id.starts_with("lotso_")).for_each(|d| d.book = "lotso");
+    v
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let d = catalogue().into_iter().find(|d| d.id == id)?;
-    Some((d.id, d.name, "The Ultimate Trading Guide"))
+    Some((d.id, d.name, if d.book == "lotso" { "Stop Orders" } else { "The Ultimate Trading Guide" }))
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -223,7 +227,7 @@ fn signal(id: &str, s: &S, i: usize) -> Option<Sig> {
             if s.rsi[i - 1] <= 30. && s.rsi[i] > 30. { return at_close(-1., St::None, None); }
         }
         "putg_macd_test" => return cross(&s.md, &s.sg),
-        "putg_ma_20_200" => return cross(&s.a20, &s.a200),
+        "lotso_ma_20_200" => return cross(&s.a20, &s.a200),
         "putg_three_bar_thrust" => {
             if s.h[i] <= s.h[i - 1] && s.l[i] >= s.l[i - 1] { return None; }
             let b2 = prev_outside(s, i);
@@ -367,7 +371,7 @@ fn trade(p: &Pos, j: usize, px: f64, why: &str, open: bool) -> Trade {
 
 fn daily(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let s = S::new(&x.o, &x.h, &x.l, &x.c);
-    let reverse = matches!(id, "putg_stochastic" | "putg_rsi_test" | "putg_macd_test" | "putg_ma_20_200");
+    let reverse = matches!(id, "putg_stochastic" | "putg_rsi_test" | "putg_macd_test" | "lotso_ma_20_200");
     let mut out = vec![];
     let mut pos: Option<Pos> = None;
     let mut pend: Option<(Sig, usize)> = None; // order and its last bar
