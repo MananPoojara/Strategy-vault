@@ -89,6 +89,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy and exit the long position when the opposite conditions occurs.\" (pdf p.328)",
             "X|\"Exit the short sale if the raw or smoothed DRF makes a new high for this move.\" (pdf p.328)",
         ], "The book says these rules were not defined by the authors ('some simple rules could be') and that the zones were drawn after the fact (pdf p.327-328). No trade results. Labelled choices: (1) the smoothed series is used (alpha = 1 gives the raw DRF); (2) zones 0.65 and 0.40, read off the broken lines of Figure 9.13; (3) 'new high for this move' = beyond the value on the signal day, filled at the next open; (4) one position: the added units on a re-entry are not taken. A day with high = low has no DRF and keeps the last value."),
+        d("kftsm_counter_2ma", "Fade the fast average inside the slow trend", "Ch 21 · Dual use of the test map", "Long/Short", Live, &[
+            "E|\"When prices cross the long-term moving average moving higher, a long position becomes eligible. A long position is entered when the short-term moving average turns down, normally signaling a short signal.\" (pdf p.741)",
+            "X|\"Long positions may be closed out when prices cross below the long-term trendline\" (pdf p.742)",
+            "E|\"Entering and exiting short positions are the opposite\" (pdf p.742)",
+        ], "No lengths and no results for the rule are printed: the two averages are to be the best and the worst of the reader's own test. Labelled choices: (1) long average 40 days; (2) short average 5 days; (3) the position is closed when the close crosses the long average (the book says 'may'), orders on the close, no 1-day delay. Simple averages."),
         d("kftsm_rvi", "Ehlers Relative Vigor Index signal cross", "Ch 9 · Momentum (Ehlers)", "Long/Short", Live, &[
             "E|\"The RVI signal line is used in the same manner as the MACD signal line.\" (pdf p.330)",
             "E|\"After a peak in the RVI value, showing an overbought situation, the sell signal occurs the first time that the RVI crosses the RVI signal line moving lower.\" (pdf p.330)",
@@ -320,6 +325,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_monday_fade" => Some(("kftsm_monday_fade", "Monday against the previous week", "")),
         "kftsm_runs_trend" => Some(("kftsm_runs_trend", "Buy a down day in an uptrend", "")),
         "kftsm_drf_ad" => Some(("kftsm_drf_ad", "Waters-Williams A/D oscillator", "")),
+        "kftsm_counter_2ma" => Some(("kftsm_counter_2ma", "Fade the fast average inside the slow trend", "")),
         "kftsm_rvi" => Some(("kftsm_rvi", "Ehlers Relative Vigor Index", "")),
         "kftsm_cambridge_hook" => Some(("kftsm_cambridge_hook", "Cambridge Hook", "")),
         "kftsm_two_ma_price" => Some(("kftsm_two_ma_price", "Price above both averages", "")),
@@ -409,6 +415,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_reversal_day_buy" | "kftsm_monday_fade" => vec![],
         "kftsm_runs_trend" => vec![p("trend", "Trend average (days)", 200., 2., 250., 1.)],
         "kftsm_drf_ad" => vec![p("alpha", "Smoothing constant (1 = raw DRF)", 0.3, 0.05, 1., 0.05), p("ob", "Overbought zone", 0.65, 0.5, 0.95, 0.05), p("os", "Oversold zone", 0.4, 0.05, 0.5, 0.05)],
+        "kftsm_counter_2ma" => vec![p("slow", "Long-term average", 40., 3., 250., 1.), p("fast", "Short-term average", 5., 2., 100., 1.)],
         "kftsm_rvi" => vec![p("n", "Calculation period", 10., 2., 60., 1.)],
         "kftsm_cambridge_hook" => vec![p("rsi", "RSI period", 14., 2., 30., 1.), p("level", "Overbought level (buy side: 100 - level)", 60., 50., 90., 5.)],
         "kftsm_two_ma_price" | "kftsm_two_trend" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.)],
@@ -847,6 +854,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let dir = if s[i] > ob && s[i - 1] <= ob { -1 } else if s[i] < os && s[i - 1] >= os { 1 } else { 0 };
                 if dir != 0 && dir != b.pos() { b.go(j, dir, o[j], "open", "opposite zone"); mark = s[i]; }
                 else if (b.pos() < 0 && s[i] > mark) || (b.pos() > 0 && s[i] < mark) { b.go(j, 0, o[j], "open", "new extreme"); }
+            }
+            b.done()
+        }
+        "kftsm_counter_2ma" => {
+            let (slow, fast) = (sma(c, u("slow").max(2)), sma(c, u("fast").max(2)));
+            let mut b = Bk::new(x, from, to);
+            for i in 2..=to {
+                if !(slow[i].is_finite() && fast[i - 2].is_finite()) { continue; }
+                if (b.pos() > 0 && c[i] < slow[i]) || (b.pos() < 0 && c[i] > slow[i]) { b.at_close(i, 0, "crossed the long average"); }
+                let (now, was) = (fast[i] - fast[i - 1], fast[i - 1] - fast[i - 2]);
+                if c[i] > slow[i] && now < 0. && was >= 0. { b.at_close(i, 1, ""); }
+                else if c[i] < slow[i] && now > 0. && was <= 0. { b.at_close(i, -1, ""); }
             }
             b.done()
         }
@@ -1591,6 +1610,11 @@ mod tests {
         let t = |id: &str| run(id, &x, 0, 4, &Params::new()).unwrap().iter().map(|z| (z.dir as i8, z.legs[0].i, z.legs[0].px, z.exit_i, z.exit_px)).collect::<Vec<_>>();
         assert_eq!(t("kftsm_monday_fade"), vec![(-1, 2, 13., 2, 13.)]);
         assert_eq!(t("kftsm_reversal_day_buy"), vec![(1, 3, 12., 4, 12.5)]);
+        // 3-day slow, 2-day fast: the fast average turns down on bar 4 while the close stays above the slow one
+        let r: Vec<Row> = [10., 11., 12., 15., 14., 14.6, 9.].iter().enumerate().map(|(j, &c)| row(&format!("2024-04-0{}", j + 1), c, c, c, c)).collect();
+        let y = Ctx::new(&r, &r, &[]);
+        let t = run("kftsm_counter_2ma", &y, 0, 6, &Params::from([("slow".to_string(), 3.), ("fast".to_string(), 2.)])).unwrap();
+        assert_eq!(t.first().map(|z| (z.dir as i8, z.legs[0].i, z.exit_i)), Some((1, 5, 6)));
         // raw DRF: .5, then 1 (open on the low, close on the high): short at the next open
         let r = vec![row("2024-03-01", 10., 11., 9., 10.), row("2024-03-04", 10., 12., 10., 12.), row("2024-03-05", 12., 13., 11., 12.), row("2024-03-06", 12., 13., 11., 12.)];
         let x = Ctx::new(&r, &r, &[]);
