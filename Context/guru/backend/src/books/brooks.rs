@@ -16,10 +16,10 @@ const FIRST_NOTE: &str = "[Declared readings] Brooks gives no results. Choices c
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let day = |id, name, group, rules, notes| StrategyDef { id, name, group, session: 0, dir: "Both", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None };
-    vec![day("brooks_narrow_or", "Brooks narrow opening range breakout: first bars span under 30% of an average daily range, trade the breakout, reverse on the other side", "Brooks Trading Price Action Trends · Narrow opening range", &[
+    vec![day("brooks_narrow_or", "Brooks narrow opening range breakout: first bars span under 30% of an average daily range, trade the breakout", "Brooks Trading Price Action Trends · Narrow opening range", &[
             "F|\"Whenever the opening range (the first five to 10 bars or so) is under 30 percent of an average daily range, the day is in breakout mode\" (PDF p.387)",
-            "E|\"traders will buy a breakout above and short a breakout below\": stops 1 tick beyond the range (PDF p.387)",
-            "X|reverse once at the other side of the range; closed at the session's last bar"], NOR_NOTE),
+            "E|\"traders will buy a breakout above and short a breakout below\": stops beyond the range (PDF p.387); 1 tick, the book's general stop-entry convention (PDF p.85, said for countertrend entries; p.387 prints no tick)",
+            "X|not printed in the book: the order at the other side of the range closes the position and reverses it once (option reverse=0: only closes); closed at the session's last bar"], NOR_NOTE),
         day("brooks_gap_first_bar", "Brooks first bar on a gap open: trade the breakout of a strong first 5-minute bar in either direction", "Brooks Trading Price Action Trends · First bar on a gap open", &[
             "F|\"If there is a gap open that is more than just a few ticks and the first bar is a strong trend bar (small tail, good-sized bar)\" (PDF p.421)",
             "E|\"trading its breakout in either direction is usually a good trade\": stops 1 tick beyond the bar (PDF p.421)",
@@ -44,7 +44,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
         "brooks_gap20" => Some(vec![pd("gap_bars", "Consecutive bars off the EMA that arm the setup (20, the book)", 20., 5., 40., 1.), bar]),
         "brooks_narrow_or" => Some(vec![pd("or_bars", "Bars in the opening range (the book: 5 to 10)", 10., 3., 20., 1.), pd("adr_pct", "Range below this % of the average daily range", 30., 5., 100., 5.),
-            pd("adr_days", "Days in the average daily range", 20., 5., 100., 5.), bar]),
+            pd("adr_days", "Days in the average daily range", 20., 5., 100., 5.), bar,
+            pd("reverse", "1: the order at the other side also reverses once; 0: it only closes (the book prints neither)", 1., 0., 1., 1.)]),
         "brooks_gap_first_bar" => Some(vec![pd("gap_pct", "Smallest gap from the prior close, %", 0.1, 0.0, 3.0, 0.05), pd("tail_pct", "Largest tail, % of the first bar's range", 25., 0., 50., 5.), bar]),
         _ => None,
     }
@@ -118,7 +119,7 @@ fn breakout(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade>
             if amb { if let Some(q) = s.pos.as_mut() { q.3 = true; } for q in s.done.iter_mut() { q.4 = true; } }
             // the reversal window opens with the entry bar
             if ei.is_none() && s.entered { ei = Some(k); }
-            if k == arm { s.buy = buy; s.sell = sell; s.rev_by = if id == "brooks_narrow_or" { usize::MAX } else { 0 }; }
+            if k == arm { s.buy = buy; s.sell = sell; s.rev_by = if id == "brooks_narrow_or" && g("reverse") > 0.5 { usize::MAX } else { 0 }; }
             if id != "brooks_narrow_or" && ei.is_none() { s.rev_by = k + 2; }
             for (d, ep, px, why, amb) in std::mem::take(&mut s.done) { let mut z = day_trade(d, i, ep, i, px, why, "stop", false); if amb { z.reason.push_str(super::as51ts::AMB); } out.push(z); }
         }
@@ -308,6 +309,9 @@ mod tests {
         assert_eq!(t.len(), 2, "{t:?}");
         is(&t[0], 1.0, 100.3, 99.7, "reversal");
         is(&t[1], -1.0, 99.7, 100.3, "stop");
+        let t = run("brooks_narrow_or", &two(&v), 6, 6, &Params::from([("or_bars".into(), 1.0), ("adr_days".into(), 5.0), ("reverse".into(), 0.0)])).unwrap();
+        assert_eq!(t.len(), 1, "{t:?}");
+        is(&t[0], 1.0, 100.3, 99.7, "stop");
     }
 
     #[test]
