@@ -6,7 +6,7 @@ use crate::connors::{pct_b, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 
 pub const BOOK: &str = "bobb";
 /// Admitted ids (authors/bollinger/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["bobb_m2_band", "bobb_m2_sar", "bobb_m3_long", "bobb_m1_squeeze"];
+pub const REVIEWED: &[&str] = &["bobb_m2_band", "bobb_m2_sar", "bobb_m3_long", "bobb_m1_squeeze", "bobb_m1_straddle"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -38,6 +38,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"we'll actually buy when the upper band is exceeded and short when the lower band is broken to the downside\" (p.126); \"Just wait for a Squeeze and go with the first breakout\" (p.129)",
             "X|\"a tag of the opposite band is an excellent exit signal ... in a buy use a tag of the lower band as an exit, and in a sell use a tag of the upper band as an exit\" (p.127)",
         ], "Readings [labelled]: (1) six months = 125 trading days, the look-back of the book's own six-month Squeeze definition (Endnote 2 to Ch 15: '125-day ... Bollinger Bands of the standard deviation'); a Squeeze day is one whose BandWidth is the lowest of the last 125 days. (2) Breakout window: the first close beyond a band after the latest Squeeze, however long it takes (the book's 'go with the first breakout', p.129); that breakout uses up the setup whether or not a trade is open (one position at a time, so a breakout during a trade is skipped), and the next Squeeze arms it again. p.win = N keeps a setup for N days only (option, not from the book). (3) 'Exceeded' / 'broken' = the close beyond the band (the bands are known only at the close); entry at the next open. Method I 'straight up' (p.129): the head-fake half-position tactics, volume confirmation and the Parabolic exit (whose start, 'just below the range of the breakout formation', is not defined) are not modelled. Exit at the close of the day whose low (long) or high (short) reaches the opposite band. Bands SMA(20) +/- 2 population SD (p.129: 'the standard parameters'). No stop in the book."),
+        d("bobb_m1_straddle", "Method I · straddle bought at The Squeeze", "Ch 15-16 · Method I", "Long", Live, false, &[
+            "E|\"when BW is at its lowest level in six months, a squeeze candidate is identified ... straddle strategies (see Chapter 14) can provide a way to play this situation\" (Fontanills, Trading Options For Dummies, p.117)",
+            "X|No exit is printed: [choice] both options are held to expiry",
+        ], "Choices: (1) six months = 125 trading days, as bobb_m1_squeeze; (2) at-the-money strike; (3) the first expiry at least 30 days out; (4) held to expiry. One straddle at a time, real option prices."),
         d("bobb_ch8_examples", "Ch 8 · example system statements (%b with II / %b of an indicator)", "Ch 8 · %b and BandWidth", "Long/Short", NotTestable("Illustrations of how to program a rule, with no exit: \"If %b is greater than one and 21-day II is less than zero, sell\" (p.61); \"If %b(price) is greater than 0.9 and %b(indicator) is less than 0.3, sell\" (p.63); the W-bottom statement needs a judged 'first low' (p.61)."), true, &[
             "E|\"If %b is greater than one and 21-day II is less than zero, sell\" (p.61)",
         ], "Not testable: no exit."),
@@ -57,6 +61,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "bobb_m3_long" => ("bobb_m3", "Bollinger Method III", "Buy · upper-band target"),
         "bobb_m3_short" => ("bobb_m3", "Bollinger Method III", "Sell · no exit"),
         "bobb_m1_squeeze" => ("bobb_m1", "Bollinger Method I", "Squeeze breakout · opposite-band exit"),
+        "bobb_m1_straddle" => ("bobb_m1", "Bollinger Method I", "Squeeze straddle · real options"),
         "bobb_ch8_examples" | "bobb_ch20_breadth" | "bobb_patterns" => ("bobb_other", "Bollinger examples", "Not testable"),
         _ => return None,
     })
@@ -74,6 +79,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             v
         }
         "bobb_m3_long" => { let mut v = bands(); v.extend([p("pb", "%b below", 0.05, -0.2, 0.3, 0.05), p("ii_n", "II% days", 21., 5., 40., 1.)]); v }
+        "bobb_m1_straddle" => bands(),
         "bobb_m1_squeeze" => { let mut v = bands(); v.extend([p("look", "Squeeze look-back (days; six months = 125)", 125., 60., 250., 5.), p("win", "Breakout window after the Squeeze (days; 0 = the first breakout, however late)", 0., 0., 60., 1.)]); v }
         _ => return None,
     })
@@ -138,11 +144,47 @@ fn m1_signals(c: &[f64], up: &[f64], lo: &[f64], look: usize, win: usize) -> Vec
     out
 }
 
+/// The Squeeze straddle on the instrument's own chain (R4 #1056, lane K4).
+pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+    use crate::options::{self as opt, Contract};
+    if id != "bobb_m1_straddle" { return None; }
+    let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (up, lo) = bands(&x.c, g("n", 20.).round().max(2.) as usize, g("k", 2.));
+    let bw: Vec<f64> = (0..x.c.len()).map(|i| (up[i] - lo[i]) / ((up[i] + lo[i]) / 2.)).collect();
+    let mut w = opt::Window::new(chain, x, 64);
+    let mut out = Vec::new();
+    let mut i = from.max(125);
+    while i <= to {
+        if !bw[i - 124..=i].iter().all(|&v| v >= bw[i]) { i += 1; continue; }
+        let today = opt::ymd(&x.r[i].date);
+        let day = w.at(i).to_vec();
+        let Some(e) = opt::expiries(&day).into_iter().find(|&e| opt::day_no(e) - opt::day_no(today) >= 30) else { i += 1; continue };
+        let puts = opt::strikes(&day, e, true);
+        let both: Vec<f64> = opt::strikes(&day, e, false).into_iter().filter(|k| puts.contains(k)).collect();
+        let Some(k) = opt::nearest(&both, x.c[i]) else { i += 1; continue };
+        let legs = [Contract { expiry: e, put: true, strike: k }, Contract { expiry: e, put: false, strike: k }];
+        let px0: Vec<f64> = legs.iter().filter_map(|&l| opt::find(&day, l).and_then(|q| q.fill_close())).collect();
+        if px0.len() != 2 { i += 1; continue; }
+        let res: Vec<_> = legs.iter().zip(&px0).map(|(&l, &p0)| opt::follow(&mut w, x, l, 1.0, i, p0, to, &mut |_| None)).collect();
+        let j = res.iter().map(|r| r.0).max().unwrap_or(i);
+        let pnl: Vec<f64> = (i..=j).map(|b| res.iter().map(|r| r.1[(b - i).min(r.1.len() - 1)]).sum()).collect();
+        let traded = opt::traded(&px0.iter().zip(&res).map(|(&p0, r)| (p0, 1.0, &r.1[..])).collect::<Vec<_>>());
+        let open = res.iter().any(|r| r.3);
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded,
+            reason: format!("{} · bought {k} straddle exp {e} on {} for {:.2} · {}", res[0].2, x.r[i].date, px0[0] + px0[1], res[0].4.text()) });
+        if open { break; }
+        i = j.max(i + 1);
+    }
+    Some(Ok(out))
+}
+
 fn open_t(dir: f64, i: usize, px: f64, sig: usize) -> Trade {
     Trade { dir, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "open", signal_i: sig, open: false, exits: vec![] }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if let Some(r) = option_positions(id, x, from, to, p) { return Some(crate::options::account(r.unwrap_or_default(), from, to, 0.0).trades); }
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
