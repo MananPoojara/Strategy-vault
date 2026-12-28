@@ -6,7 +6,9 @@ use crate::intraday::Bar1;
 use crate::intraday_ep::{nbars, session_close, Book as Minute, Fill};
 
 pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stokes_rsi2d", "kftsm5_fade_fast",
-    "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar"];
+    "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear"];
+/// Corn future only (registered in futures.rs, not by ADMISSION below).
+pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear"];
 /// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
 pub const INTRA: &[&str] = &["kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
@@ -58,6 +60,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"a small profit ... can be extracted by taking a position at the end of the first bar in the direction of the previous close\" (5th ed., PDF p.714)",
             "X|The position is held for the rest of the day (5th ed., PDF p.714 prints \"end of first bar\", where the figures of p.712 show the move to the day's close)"],
           "[Declared readings] The direction is the first 30-minute close against the previous day's last minute (p.712). Page 714 misprints the exit as the end of the first bar; the exit used is the day's close. No trade when the two prices are equal."),
+        d("kftsm5_corn_seasonal", "Kaufman corn seasonal: buy April-end when low in its 5-year range, sell July-end when high", "Both", false, &[
+            "E|\"If this year's price at the end of April is in the lower 50% of the high-low price range of the previous 5 years ... Buy on the last day of April, then exit on the last day of July\"; \"If ... at the end of July is in the upper 35% ... Sell on the last day of July and exit on the last day of October\" (5th ed., PDF p.481)",
+            "X|\"exit on the last day of July\"; \"exit on the last day of October\" (5th ed., PDF p.481)",
+            "A|PDF p.482 Table 10.9 (cash corn) shows 2005-2010 positions; its 2005 long is priced out in October, not in July as the rule and the text say."],
+          "[Declared adaptation] The book uses cash corn; here the unadjusted close of the continuous corn future gives the 5-year position, so years differ from the table (July 2005: 74% on the future, 44.7% in the book). [Declared readings] The 5-year range is this year and the four before for the same month (Table 10.8). Month-end means the last trading day; orders at that close."),
+        d("kftsm5_corn_bear", "Kaufman corn non-seasonal year: sell January-end when high in its 5-year range, cover October-end", "Short", false, &[
+            "E|\"If this year's price at the end of January is in the upper 35% of the high-low range for the past 5 years, then Sell on the last day of January\" (5th ed., PDF p.481)",
+            "X|\"and exit on the last day of October\" (5th ed., PDF p.481)"],
+          "[Declared adaptation] Unadjusted close of the continuous corn future in place of cash corn. [Declared readings] The 5-year range is this year and the four before for January (Table 10.8). Orders at the month's last close."),
     ]
 }
 
@@ -71,6 +82,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm5_midday_sr" => ("kftsm5_midday_sr", "Kaufman TSM Midday Support/Resistance", "30-minute"),
         "kftsm5_gap_hl" => ("kftsm5_gap_hl", "Kaufman TSM Intraday High-Low gap fade", "0.50% gap"),
         "kftsm5_first_bar" => ("kftsm5_first_bar", "Kaufman first-30-minutes direction", "30-minute"),
+        "kftsm5_corn_seasonal" => ("kftsm5_corn_seasonal", "Kaufman corn seasonal", "April / July"),
+        "kftsm5_corn_bear" => ("kftsm5_corn_bear", "Kaufman corn non-seasonal short", "January"),
         _ => return None,
     })
 }
@@ -86,6 +99,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_midday_sr" => vec![p("bar", "Bar minutes (30; 15 = the page's other choice)", 30., 15., 30., 15.), p("zone", "Zone, % of the morning range", 25., 1., 49., 1.)],
         "kftsm5_gap_hl" => vec![p("gap", "Minimum opening gap, %", 0.50, 0.05, 5., 0.05), p("bar", "Designated first bar, minutes", 30., 5., 120., 5.)],
         "kftsm5_first_bar" => vec![p("bar", "First bar, minutes", 30., 5., 120., 5.)],
+        "kftsm5_corn_seasonal" | "kftsm5_corn_bear" => vec![],
         _ => return None,
     })
 }
@@ -114,6 +128,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
     let len = |k: &str| g(k).round().max(1.) as usize;
     if INTRA.contains(&id) { return Some(intraday(id, x, from, to, &g)); }
+    if FUT.contains(&id) { return Some(corn(id == "kftsm5_corn_bear", x, from, to)); }
     let n = x.r.len();
     let vol = |t: usize| x.r[t].volume.unwrap_or(f64::NAN);
     Some(match id {
@@ -184,6 +199,37 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     })
 }
 
+/// Month-end rules on the position of the unadjusted close in the same month's 5-year range. No trades without RAW.Close.
+fn corn(bear: bool, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let Some(raw) = crate::futures::raw_close(x) else { return Vec::new() };
+    let n = x.r.len();
+    let ym = |i: usize| (x.r[i].date[..4].parse::<i32>().unwrap_or(0), x.r[i].date[5..7].parse::<u8>().unwrap_or(0));
+    // A month's last bar is known only once a bar of the next month exists.
+    let ends: std::collections::BTreeMap<(i32, u8), usize> = (0..n.saturating_sub(1)).filter(|&i| ym(i) != ym(i + 1)).map(|i| (ym(i), i)).collect();
+    let level = |y: i32, m: u8| -> Option<f64> {
+        let v: Vec<f64> = (y - 4..=y).map(|k| ends.get(&(k, m)).map(|&i| raw[i])).collect::<Option<_>>()?;
+        let (lo, hi) = v.iter().fold((f64::MAX, f64::MIN), |(a, b), &c| (a.min(c), b.max(c)));
+        (hi > lo).then(|| 100.0 * (v[4] - lo) / (hi - lo))
+    };
+    let mut pos = Book::new();
+    let mut until = None; // (year, month) whose last close ends the trade
+    for t in 0..=to {
+        let (y, m) = ym(t);
+        if ends.get(&(y, m)) != Some(&t) { continue; }
+        if until == Some((y, m)) { pos.exit(t, x.c[t], "month-end exit"); until = None; }
+        if t < from || pos.side() != 0.0 { continue; }
+        let Some(l) = level(y, m) else { continue };
+        let go = match (bear, m) {
+            (false, 4) if l < 50.0 => Some((1.0, 7)),
+            (false, 7) if l > 65.0 => Some((-1.0, 10)),
+            (true, 1) if l > 65.0 => Some((-1.0, 10)),
+            _ => None,
+        };
+        if let Some((side, out)) = go { pos.enter(side, t, x.c[t], "close"); until = Some((y, out)); }
+    }
+    pos.done(to, x.c[to])
+}
+
 /// The three day rules, walked on the day's 1-minute bars.
 fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let mut pos = Minute::default();
@@ -246,7 +292,7 @@ mod tests {
         let mut r = super::super::sctraub::tests::bars(3000);
         for (i, b) in r.iter_mut().enumerate() { b.volume = Some(1000. + (i % 7) as f64 * 100.); }
         let x = Ctx::new(&r, &r, &[]);
-        for id in REVIEWED.iter().filter(|id| !INTRA.contains(id)) {
+        for id in REVIEWED.iter().filter(|id| !INTRA.contains(id) && !FUT.contains(id)) {
             let t = run(id, &x, 100, r.len() - 1, &Params::new()).unwrap();
             assert!(!t.is_empty() || *id == "kftsm5_stokes_rsi2d", "{id}");
             assert!(t.iter().all(|z| z.legs[0].i >= 100 && z.exit_i >= z.legs[0].i), "{id}");
@@ -274,7 +320,7 @@ mod tests {
         let csv = std::fs::read_to_string(std::env::var("KF5_CSV").unwrap()).unwrap();
         let r: Vec<crate::Row> = csv.lines().map(|l| { let f: Vec<&str> = l.split(',').collect(); let c = f[1].parse().unwrap(); crate::Row { ticker: "T".into(), date: f[0].into(), open: c, high: c, low: c, close: c, volume: f[2].parse().ok() } }).collect();
         let x = Ctx::new(&r, &r, &[]);
-        for id in REVIEWED.iter().filter(|id| !INTRA.contains(id)) {
+        for id in REVIEWED.iter().filter(|id| !INTRA.contains(id) && !FUT.contains(id)) {
             let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
             let s: String = t.iter().map(|z| format!("{},{},{},{}\n", z.dir as i8, r[z.legs[0].i].date, r[z.exit_i].date, z.open as u8)).collect();
             std::fs::write(format!("{}/{id}.csv", std::env::var("KF5_OUT").unwrap()), s).unwrap();
@@ -284,7 +330,7 @@ mod tests {
 
 // Instrument admission: Kaufman 5th ed. (R4 #1008, lane K1).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "kftsm" && reviewed(def.id) && !INTRA.contains(&def.id),
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "kftsm" && reviewed(def.id) && !INTRA.contains(&def.id) && !FUT.contains(&def.id),
     label: "Kaufman states these rules for price series in general (NASDAQ futures for the printed fade table). Runs on indices, ETFs and stocks, US and India, are a declared application.",
     basis: "Perry J. Kaufman, Trading Systems and Methods, 5th ed., PDF pp.409, 438, 556, 563-564, 970-971, read from the page images (R4 #1008, lane K1)",
 };
