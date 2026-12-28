@@ -21,6 +21,12 @@ pub struct Market { pub sym: &'static str, pub name: &'static str, pub tick: f64
 /// Contract multipliers (#293 (3)): exchange contract specifications (reference data, not market data). Norgate quotes
 /// currencies in US$ per unit (yen per 100 yen), metals/energy in the exchange's quote unit, T-bonds in points of par.
 pub const MARKETS: &[Market] = &[
+    Market { sym: "&ZQ", name: "30-Day Fed Funds", tick: 0.0025, usd: &[("1988-10-03", 4_167.)],
+        source: "CBOT 30-day federal funds futures: US$41.67 per basis point (US$5,000,000 for 30 days); quoted as 100 minus the rate" },
+    Market { sym: "&YM", name: "E-mini Dow ($5)", tick: 1., usd: &[("2002-04-05", 5.)],
+        source: "CBOT E-mini Dow futures: US$5 x the Dow Jones Industrial Average, tick 1 point" },
+    Market { sym: "&VX", name: "CBOE VIX", tick: 0.05, usd: &[("2004-03-26", 1_000.)],
+        source: "CFE VIX futures: US$1,000 per VIX point (before March 2007 US$100 on a contract quoted at ten times the index, the same money per point as Norgate quotes it)" },
     Market { sym: "&6J", name: "Japanese Yen", tick: 0.0001, usd: &[("1972-05-16", 125_000.)],
         source: "CME Japanese yen futures: 12,500,000 yen per contract; Norgate quotes US$ per 100 yen, so 1.00 = US$125,000 (0.0001 = US$12.50, the tick of the book era)" },
     Market { sym: "&6A", name: "Australian Dollar", tick: 0.0001, usd: &[("1987-01-13", 100_000.)],
@@ -1495,8 +1501,12 @@ const CARDS_F1D: &[(&str, &str, &str)] = &[
 const CARDS_P1: &[(&str, &str, &str)] = &[("vvbats_spread", "&ES", "Benjamin Van Vliet, Building Automated Trading Systems (Academic Press 2007) ch.46 p.290-301 (Spreader_Example: spread = -1 x ES + 2 x NQ, z of the last 30 spread prices, |z| > 2 entry, target z = 0, stop 4 ES ticks): run on the Norgate E-mini S&P 500 continuous contract with the Norgate E-mini Nasdaq-100 contract as the second leg, joined by exact date, daily closes instead of bid/ask quotes (R4 #293 (1), #297), lane P1.")];
 /// (traded contract, second leg): the second leg's back-adjusted and unadjusted closes are attached to the traded contract's
 /// context as `<sym>.Close` / `<sym>.RAW.Close` (extra series: exact date, NaN where it has no bar).
-pub const LEG2: &[(&str, &str)] = &[("&ZF", "&ZN"), ("&ZT", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC"), ("&ZW", "&ZC"), ("&SI", "&GC"), ("&6C", "&CL"), ("&6A", "&GC"), ("&6J", "&DX"), ("&CL", "&DX"), ("&ZB", "&GE"), ("&ZB", "&HG")];
+pub const LEG2: &[(&str, &str)] = &[("&ES", "&VX"), ("&ZF", "&ZN"), ("&ZT", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC"), ("&ZW", "&ZC"), ("&SI", "&GC"), ("&6C", "&CL"), ("&6A", "&GC"), ("&6J", "&DX"), ("&CL", "&DX"), ("&ZB", "&GE"), ("&ZB", "&HG")];
 pub fn leg2_series(data: &BTreeMap<String, Vec<Row>>, extra: &mut BTreeMap<(String, String), BTreeMap<String, f64>>) {
+    // lane K3 (R4 #1060): the Diamonds ETF as the second leg of the mini-Dow context
+    if let (Some(ym), Some(rows)) = (MARKETS.iter().find(|m| m.sym == "&YM"), data.get("DIA")) {
+        extra.insert((ticker(ym), "DIA.Close".to_string()), rows.iter().map(|r| (r.date.clone(), r.close)).collect());
+    }
     for (a, b) in LEG2 {
         let (Some(ma), Some(mb)) = (MARKETS.iter().find(|m| m.sym == *a), MARKETS.iter().find(|m| m.sym == *b)) else { continue };
         let (ta, tb) = (ticker(ma), ticker(mb));
@@ -2426,7 +2436,8 @@ const WINDOW_Q463: &[(&str, &str, &str, &str, &str)] = &[("ptjmt_cvr4", "&SP", "
 const TFOWT: &str = "Thomas Kinsey Schneider, Trading Futures: Only One Way to Win (2004), STARS spread pp.52-73 and p.70 (enter, wait until the win threshold is hit, re-enter the other way): 5 ZF : 3 ZN on the Norgate back-adjusted continuous 5-year (&ZF, traded) and 10-year (&ZN, second leg) T-note contracts (R4 #340). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 const CARDS_K4TS: &[(&str, &str, &str)] = &[("tfowt_stars", "&ZF", TFOWT)];
 const BNSTC_FED: &str = "Benning, Trading Strategies for Capital Markets (2007) pp.109-111, 203-204, 238-245: Fed funds target moves traded on the Norgate back-adjusted 2-year note future (&ZT), the curve trade with the 10-year (&ZN) as second leg; the book uses cash notes and yields (declared adaptation, R4 #340, #1060).";
-const CARDS_K3FED: &[(&str, &str, &str)] = &[("bnstc_fed_stance_2y", "&ZT", BNSTC_FED), ("bnstc_fed_curve", "&ZT", BNSTC_FED), ("bnstc_rolldown_2y", "&ZT", BNSTC_FED)];
+const BNSTC_EQ: &str = "Benning, Trading Strategies for Capital Markets (2007) pp.400-402, 453: the E-mini S&P 500 with a long VIX future, and the $5 mini-Dow future against the DIA ETF (lane K3, R4 #1060).";
+const CARDS_K3FED: &[(&str, &str, &str)] = &[("bnstc_fed_stance_2y", "&ZT", BNSTC_FED), ("bnstc_fed_curve", "&ZT", BNSTC_FED), ("bnstc_rolldown_2y", "&ZT", BNSTC_FED), ("bnstc_fedfunds_bias", "&ZQ", BNSTC_FED), ("bnstc_vix_hedge", "&ES", BNSTC_EQ), ("bnstc_ym_dia_basis", "&YM", BNSTC_EQ)];
 
 #[cfg(test)]
 mod nthex_load_tests {

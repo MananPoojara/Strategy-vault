@@ -27,7 +27,14 @@ fn roll_down(month: &[&str], short: &[f64], long: &[f64], t: &[f64]) -> Vec<f64>
         held
     }).collect()
 }
-pub fn is_spread(id: &str) -> bool { id == ID || id == CURVE }
+pub const FFR: &str = "bnstc_fedfunds_bias";
+pub const HEDGE_VIX: &str = "bnstc_vix_hedge";
+pub const BASIS_YM: &str = "bnstc_ym_dia_basis";
+pub fn is_spread(id: &str) -> bool { id == ID || id == CURVE || id == HEDGE_VIX || id == BASIS_YM }
+
+const FFR_NOTE: &str = "[4 choices: (1) contract month = the Norgate continuous series, the nearest contract (the research the book cites is about back months, which are not held as a series); (2) entry = next open after the target change; (3) exit = when the period ends; (4) period = the book's own two-moves rule of p.109.] The book only cites research here (p.178); it prints no test.";
+const VIX_NOTE: &str = "[Choices: (1) size = VIX-future money equal to a set share of the index-future money (default 10%), set on the first day of each calendar year; (2) roll = the Norgate continuous series.] The book recommends a long volatility position as a hedge and prints no test (p.453).";
+const YM_NOTE: &str = "[4 choices: (1) entry band (default 20 Dow points); (2) exit band (default 0); (3) rate = 3-month Treasury bill, read one bar late; (4) dividend yield (default 2%).] The fair-value premium uses 100 x DIA as the cash index and the third Friday of the next quarter month as expiry. The two closes are not taken at the same minute (futures settle later), so a signal at one close is traded at the next joint close. The book shows a chart, not a test (pp.400-402).";
 
 const STANCE_NOTE: &str = "[Book readings: the target file, not the prime rate, gives the moves; meetings without a change are not held, so 'the last two decisions' are the last two changes; before February 1994 the target was not announced. Choices: (1) a move read at a close is filled at the next open; (2) the instrument is the 2-year note future (the book reads constant-maturity yields). Option mode 1 (pp.203-204, 210, 464): hold from the first move to the end of the cycle; its long side alone is the carry trade entered at the first cut (a futures price already carries the financing cost, which is often negative at the start, p.205).] The book presents this as tilting the odds, not as a tested trading system (p.109-111).";
 const CURVE_NOTE: &str = "[Printed (pp.238-245): after the first policy reversal to easing buy 2-year and sell 10-year notes at the close one and a half days after the announcement, about $24.375M of 10-years per $100M of 2-years; p.249-250 implies the mirror flattener on the first reversal to tightening. Choices: (1) exit: hold until the next reversal; (2) rebalancing: none by default; option: reset the 10-year leg each time the target has moved 1 point, with the printed scenario ratios (23.9 after -100bp, 24.8 after +100bp) scaled linearly; (3) policy turn = first target change opposite to the one before. 2-year and 10-year note futures stand for the cash notes and their repo financing. From 16 Dec 2008 the series dates a change the day after its announcement, so entry is at that close.] One worked example in the book (2001), no track record.";
@@ -55,12 +62,12 @@ fn stance(t: &[f64], first_move: bool) -> Vec<f64> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if (id != STANCE && id != ROLL) || from > to || to >= x.r.len() { return None; }
-    let want = if id == STANCE { stance(x.series(FED)?, p.get("mode").is_some_and(|v| *v >= 0.5)) } else {
+    if (id != STANCE && id != ROLL && id != FFR) || from > to || to >= x.r.len() { return None; }
+    let want = if id != ROLL { stance(x.series(FED)?, p.get("mode").is_some_and(|v| *v >= 0.5)) } else {
         let month: Vec<&str> = x.r.iter().map(|r| &r.date[..7]).collect();
         roll_down(&month, x.series("DGS1")?, x.series("DGS3")?, x.series(FED)?)
     };
-    let changed = if id == STANCE { "Fed stance changed" } else { "monthly check: curve or rate filter no longer met" };
+    let changed = if id != ROLL { "Fed stance changed" } else { "monthly check: curve or rate filter no longer met" };
     let fill = |i: usize| if crate::connors::at_close(p) { Some((i, x.c[i])) } else { crate::connors::next_real(x, i, to).map(|j| (j, x.o[j])) };
     let kind = if crate::connors::at_close(p) { "close" } else { "open" };
     let mut out = Vec::new();
@@ -103,6 +110,27 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Buy the 2-year note when the curve slopes up and short rates are not expected to rise (pp.207-208)",
             "X|Held for about a month (the book's 29-day example, pp.207-208)"],
         notes: ROLL_NOTE, claim: None },
+    StrategyDef { id: FFR, name: "Fed funds futures: long while the Fed is easing, short while it is tightening", group: "Benning · Fed policy and the curve", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[FED], book: BOOK,
+        rules: &[
+            "F|Back-month fed funds futures \"systematically overestimate the likely future funds rate during periods of policy ease, and they underestimate the likely future rate during periods of rising rates\" (p.178, cited research)",
+            "E|Long the future while policy is easy, short while it is tight (the direction that follows from p.178; periods as on p.109)",
+            "X|Closed when the period ends (our choice)"],
+        notes: FFR_NOTE, claim: None },
+    StrategyDef { id: HEDGE_VIX, name: "Long VIX future held beside the E-mini S&P 500 as a hedge", group: "Benning · Hedging and pairs", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"A long position in volatility can sometimes help offset damage to stock positions held on the long side of the market\" (p.453)",
+            "E|Hold the index long and a long VIX future beside it",
+            "X|Held throughout; the hedge size is reset each year (our choice)"],
+        notes: VIX_NOTE, claim: None },
+    StrategyDef { id: BASIS_YM, name: "Mini-Dow future against the DIA ETF: trade the spread after the fair-value premium", group: "Benning · Hedging and pairs", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["DTB3"], book: BOOK,
+        rules: &[
+            "F|\"Spread = Futures ± Fair Value Premium (Discount) - ETF\"; \"That spread should oscillate around zero\" (p.401)",
+            "E|Sell the future and buy DIA when the spread is above the band, the reverse when below (pp.401-402)",
+            "X|Closed when the spread returns to the exit band (pp.401-402)"],
+        notes: YM_NOTE, claim: None },
     StrategyDef { id: CURVE, name: "Follow the Fed: 2-year against 10-year note futures from the first policy reversal", group: "Benning · Fed policy and the curve", session: 0,
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[FED], book: BOOK,
         rules: &[
@@ -112,12 +140,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: CURVE_NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    match id { ID => Some(("bnstc_dow_spx_pair", "Dow / S&P pair", "cointegration residual")), STANCE => Some(("bnstc_fed", "Fed policy", "2-year stance")), CURVE => Some(("bnstc_fed", "Fed policy", "2s10s on the first reversal")), ROLL => Some(("bnstc_carry", "Carry", "2-year roll-down")), _ => None }
+    match id { ID => Some(("bnstc_dow_spx_pair", "Dow / S&P pair", "cointegration residual")), STANCE => Some(("bnstc_fed", "Fed policy", "2-year stance")), CURVE => Some(("bnstc_fed", "Fed policy", "2s10s on the first reversal")), ROLL => Some(("bnstc_carry", "Carry", "2-year roll-down")), FFR => Some(("bnstc_fed", "Fed policy", "fed funds futures")), HEDGE_VIX => Some(("bnstc_vix", "Volatility hedge", "long VIX future")), BASIS_YM => Some(("bnstc_basis", "Index basis", "mini-Dow / DIA")), _ => None }
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if id == STANCE { return Some(vec![p("mode", "0 = last two moves; 1 = from the first move to the end of the cycle (pp.203-204, 464)", 0., 0., 1., 1.), crate::connors::fill_param()]); }
-    if id == ROLL { return Some(vec![crate::connors::fill_param()]); }
+    if id == ROLL || id == FFR { return Some(vec![crate::connors::fill_param()]); }
+    if id == HEDGE_VIX { return Some(vec![p("size", "VIX-future money as percent of index-future money (our choice)", 10., 1., 50., 1.)]); }
+    if id == BASIS_YM { return Some(vec![p("enter", "Enter when the spread is beyond this many Dow points", 20., 5., 100., 5.), p("exit", "Close when the spread is back inside this many points", 0., 0., 50., 5.), p("yield", "Dividend yield, percent", 2., 0., 5., 0.25)]); }
     if id == CURVE { return Some(vec![p("rehedge", "1 = reset the 10-year leg after each 1-point target move (p.245)", 0., 0., 1., 1.)]); }
     if id != ID { return None; }
     Some(vec![p("hi", "Upper percentile (printed 95; 90 is the aggressive reading)", 95., 80., 99., 1.), p("insample", "1 = percentiles over the whole run window (the book's in-sample Figure 20.2, look-ahead)", 0., 0., 1., 1.), p("min_hist", "Residuals needed before trading (expanding window)", 252., 30., 1000., 1.)])
@@ -125,7 +155,87 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
     if id == CURVE { return Some(curve(x, from, to, p)); }
+    if id == HEDGE_VIX { return Some(vix_hedge(x, from, to, p)); }
+    if id == BASIS_YM { return Some(ym_basis(x, from, to, p)); }
     (id == ID).then(|| pair(x, from, to, p))
+}
+
+fn market(sym: &str) -> Result<&'static crate::futures::Market, String> { crate::futures::MARKETS.iter().find(|m| m.sym == sym).ok_or_else(|| format!("needs_data: the {sym} contract is not defined")) }
+fn point_value(m: &crate::futures::Market, date: &str) -> Result<f64, String> { crate::futures::usd_per_point(m, date).ok_or_else(|| format!("needs_data: no contract multiplier on {date}")) }
+
+/// One E-mini S&P and a long VIX future worth `size` percent of it, both re-sized at the first joint bar of each year.
+fn vix_hedge(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
+    crate::futures::ctx_market(x).filter(|m| m.sym == "&ES").ok_or("not_testable: this rule runs only in the Norgate &ES context, with &VX as the second leg")?;
+    let (ma, mb) = (market("&ES")?, market("&VX")?);
+    let miss = "needs_data: the &VX leg (back-adjusted and unadjusted close) is not loaded";
+    let (c1, raw1) = (&x.c[..], x.series("RAW.Close").ok_or(miss)?);
+    let (c2, raw2) = (x.series("&VX.Close").ok_or(miss)?, x.series("&VX.RAW.Close").ok_or(miss)?);
+    let size = p.get("size").copied().unwrap_or(10.) / 100.;
+    let j: Vec<usize> = crate::spread::joint(&[c1, raw1, c2, raw2]).into_iter().filter(|&i| i >= from && i <= to).collect();
+    let mut out = Vec::new();
+    let mut s = 0;
+    for k in 1..j.len() {
+        let last = k + 1 == j.len();
+        // the new year's size is set at the first joint close of the year
+        if !(last || x.r[j[k]].date[..4] != x.r[j[k - 1]].date[..4]) { continue; }
+        let e = j[s];
+        let (ua, ub) = (point_value(ma, &x.r[e].date)?, point_value(mb, &x.r[e].date)?);
+        let q = size * raw1[e] * ua / (raw2[e] * ub);
+        let legs = [crate::spread::Leg { qty: 1., px: c1, base: raw1, mult: ua }, crate::spread::Leg { qty: q, px: c2, base: raw2, mult: ub }];
+        let why = if last { "still held at the last bar" } else { "hedge re-sized for the new year" };
+        out.push(crate::spread::position(&legs, 1., e, j[k], format!("long 1 E-mini S&P and {q:.3} VIX futures; {why}"), last).ok_or_else(|| format!("calculation_unavailable: no price on {}", x.r[e].date))?);
+        s = k;
+    }
+    Ok(out)
+}
+
+/// Calendar days from `date` to the third Friday of this or the next March, June, September or December.
+fn days_to_expiry(date: &str) -> i64 {
+    let today = crate::release::days(date);
+    let (mut y, mut m): (i64, i64) = (date[..4].parse().unwrap_or(1970), date[5..7].parse().unwrap_or(1));
+    loop {
+        if m % 3 == 0 {
+            let d15 = crate::release::days(&format!("{y:04}-{m:02}-15"));
+            let friday = d15 + (5 - (d15 + 4) % 7).rem_euclid(7);
+            if friday >= today { return friday - today; }
+        }
+        m += 1;
+        if m > 12 { m = 1; y += 1; }
+    }
+}
+
+/// Spread = future - fair-value premium - 100 x DIA, in Dow points; signal at one joint close, traded at the next.
+fn ym_basis(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
+    crate::futures::ctx_market(x).filter(|m| m.sym == "&YM").ok_or("not_testable: this rule runs only in the Norgate &YM context, with DIA as the second leg")?;
+    let ym = market("&YM")?;
+    let (c, raw) = (&x.c[..], x.series("RAW.Close").ok_or("needs_data: the unadjusted &YM close is not loaded")?);
+    let dia = x.series("DIA.Close").ok_or("needs_data: the DIA close is not loaded")?;
+    let rate = x.series("DTB3").ok_or("needs_data: DTB3 is not loaded")?;
+    let g = |k: &str, d: f64| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or(d);
+    let (enter, exit, q) = (g("enter", 20.), g("exit", 0.), g("yield", 2.));
+    let j: Vec<usize> = crate::spread::joint(&[c, raw, dia]).into_iter().filter(|&i| i >= from.max(1) && i <= to).collect();
+    let spread = |i: usize| { let cash = 100. * dia[i]; raw[i] - cash * (1. + (rate[i - 1] - q) / 100. * days_to_expiry(&x.r[i].date) as f64 / 360.) };
+    let make = |ke: usize, kx: usize, dir: f64, open: bool| {
+        let e = j[ke];
+        let legs = [crate::spread::Leg { qty: 1., px: c, base: raw, mult: point_value(ym, &x.r[e].date)? }, crate::spread::Leg { qty: -500., px: dia, base: dia, mult: 1. }];
+        let side = if dir > 0. { "buy the mini-Dow, sell 500 DIA" } else { "sell the mini-Dow, buy 500 DIA" };
+        let why = if open { "still open at the last bar" } else { "exit: the spread is back" };
+        crate::spread::position(&legs, dir, e, j[kx], format!("{side}; {why}"), open).ok_or_else(|| format!("calculation_unavailable: no price on {}", x.r[e].date))
+    };
+    let mut out = Vec::new();
+    let mut pos: Option<(usize, f64)> = None;
+    for k in 0..j.len().saturating_sub(1) {
+        let s = spread(j[k]);
+        if !s.is_finite() { continue; }
+        match pos {
+            Some((ke, dir)) if (dir < 0. && s <= exit) || (dir > 0. && s >= -exit) => { if k + 1 > ke { out.push(make(ke, k + 1, dir, false)?); pos = None; } }
+            None if s >= enter => pos = Some((k + 1, -1.)),
+            None if s <= -enter => pos = Some((k + 1, 1.)),
+            _ => {}
+        }
+    }
+    if let Some((ke, dir)) = pos { out.push(make(ke, j.len() - 1, dir, true)?); }
+    Ok(out)
 }
 
 /// 500 two-year contracts ($100M) against 243.75 ten-year contracts ($24.375M), turned at each policy reversal.
@@ -232,6 +342,12 @@ mod tests {
         let month = ["01", "01", "02", "02", "03"];
         let (short, long, t) = ([1.; 5], [2., 2., 0.5, 0.5, 0.5], [3.; 5]);
         assert_eq!(roll_down(&month, &short, &long, &t), [0., 1., 1., 0., 0.]);
+    }
+    #[test]
+    fn expiry_is_the_third_friday_of_the_quarter_month() {
+        assert_eq!(days_to_expiry("2006-03-16"), 1); // 17 March 2006
+        assert_eq!(days_to_expiry("2006-03-17"), 0);
+        assert_eq!(days_to_expiry("2005-11-15"), 31); // 16 December 2005
     }
     #[test]
     fn refused_outside_the_spx_context() {
