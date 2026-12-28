@@ -12,6 +12,8 @@ const ID: &str = "kmtldpp_sevenweek";
 // not "kmtld_": kmoneil.rs claims that prefix for its held entries
 const BASE: &str = "kmtldpp_base_breakout";
 
+/// SPY closes on the stock's dates, read by the pocket-pivot option `tight`.
+pub const SPYC: &str = "KMTLD_SPYC";
 const MDM: &str = "kmtldpp_mdm";
 /// Series of the market card (on SPY, default settings): 1 on a buy signal, -1 on a sell signal, 0 between them.
 pub const MDM_STATE: &str = "KMTLD_MDM";
@@ -59,7 +61,7 @@ const NOTE: &str = "[Counted unstated choices, 4 (R4 #339/#373/#400)] (1) The po
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Pocket pivot buy above the 50-day average, Seven-Week Rule sell guide (10-day or 50-day violation)", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
-        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[SPYC], book: BOOK,
         rules: &[
             "E|\"On the pocket pivot you want to see up-volume equal to or greater than the largest down-volume day over the prior 10 days. We call this the proper 'volume signature.'\" and \"pocket pivots should only be bought when they occur above the 50-day moving average\" (printed p.131-132)",
             "X|\"any stock that shows a tendency to hold above its [10-day] moving average for intervals of at least seven weeks should always be sold when it violates the 10-day moving average. Conversely, stocks that do not show this tendency should be sold when they violate their 50-day moving average\" (Seven-Week Rule, printed p.173)",
@@ -245,6 +247,26 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(vec![
         ParamDef { key: "vol_days", label: "Prior days for the largest down-volume day (printed 10)", def: 10., min: 5., max: 15., step: 1. },
         ParamDef { key: "weeks", label: "Sessions the 10-day line must hold to be the guide (printed seven weeks = 35)", def: 35., min: 10., max: 60., step: 5. },
+        ParamDef { key: "stop", label: "Stop under the cost, percent (0 = off; printed 7-8, 10 for volatile stocks; rows 1491, 1524)", def: 0., min: 0., max: 10., step: 1. },
+        ParamDef { key: "half", label: "1 = sell half on the 10-day violation, the rest on the 50-day (row 1521)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "heavy", label: "1 = sell at once on a heavy-volume break of the 50-day (row 1522)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "restart", label: "1 = restart the seven weeks after a touch of the 50-day (row 1523)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "ma20", label: "1 = use the 20-day line (row 1500)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "longest", label: "1 = sell when a pullback lasts longer than any before (row 1561)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "twoupdown", label: "1 = sell after a new high, two weeks down, two straight up (row 1564)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "pull_add", label: "1 = add on a pullback to the 50-day (row 1497)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "up12", label: "1 = add after 12 up days of 15, on clearing the pause (row 1498)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "star", label: "1 = add on a morning star above the 20-day (row 1499)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "pivot_add", label: "1 = add on a second, higher pocket pivot (row 1508)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "tight", label: "1 = only after three tight weeks and beating SPY over 63 days (row 1503)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "two_loss", label: "1 = no more buys after two losses in a row (row 1504)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "deep", label: "Only bases at least this deep, percent (0 = off; printed 30; row 1509)", def: 0., min: 0., max: 60., step: 5. },
+        ParamDef { key: "bounce10", label: "1 = only a bounce off the 10-day line (row 1510)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "ipo", label: "1 = also new listings in their first 50 rows (row 1511)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "ext", label: "1 = not extended: low at or just above the 10-day (rows 1512, 1526)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "wedge", label: "1 = not after a wedge up on falling volume (row 1513)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "vee", label: "1 = not out of a V that never touched the 50-day (row 1514)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "cup", label: "1 = no downtrend and not in the lower third of the year's range (row 1515)", def: 0., min: 0., max: 1., step: 1. },
     ])
 }
 
@@ -685,6 +707,139 @@ fn punchbowl(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+/// The pocket pivot card. Every option is off by default and is one catalogue VARIANT row.
+fn sevenweek(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let on = |k: &str| g(k, 0.) >= 0.5;
+    let (nv, hold) = (g("vol_days", 10.).max(1.) as usize, g("weeks", 35.).max(1.) as usize);
+    let (stop, deep) = (g("stop", 0.) / 100., g("deep", 0.) / 100.);
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let (a10, a20, a50, a200) = (sma(c, 10), sma(c, 20), sma(c, 50), sma(c, 200));
+    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+    let (w, last) = super::btp::weekly(x.r);
+    let adds = on("pull_add") || on("up12") || on("star") || on("pivot_add");
+    struct Pos { e: usize, legs: Vec<Leg>, trig: f64, run: usize, exits: Vec<(usize, f64, f64)>, left: f64, added: bool, armed: bool, consol: bool, peak: f64, top: f64, broke10: bool, since: usize, longest: usize }
+    let close = |q: Pos, t: usize, px: f64, why: &str, open: bool| {
+        let mut exits = q.exits;
+        let (px, exits) = if exits.is_empty() { (px, exits) } else {
+            exits.push((t, px, q.left));
+            (exits.iter().map(|e| e.1 * e.2).sum(), exits)
+        };
+        Trade { dir: 1., legs: q.legs, exit_i: t, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: if open { q.e } else { t }, open, exits }
+    };
+    let mut out: Vec<Trade> = Vec::new();
+    let mut pos: Option<Pos> = None;
+    let (mut pend, mut pend_add, mut pend_exit, mut losses) = (false, false, None::<&str>, 0);
+    for t in 1..=to {
+        let done = |out: &mut Vec<Trade>, losses: &mut i32, q: Pos, px: f64, why: &str| {
+            let z = close(q, t, px, why, false);
+            *losses = if z.ret(0.) < 0. { *losses + 1 } else { 0 };
+            out.push(z);
+        };
+        if let Some(why) = pend_exit.take() { if let Some(q) = pos.take() { done(&mut out, &mut losses, q, o[t], why); } }
+        if pend_add { if let Some(q) = pos.as_mut() { q.legs.push(Leg { i: t, px: o[t], w: 0.5 }); q.added = true; } }
+        pend_add = false;
+        if let Some(mut q) = pos.take() {
+            let floor = if stop > 0. { q.legs[0].px * (1. - stop) } else { f64::NAN };
+            if t > q.e && l[t] <= floor && !(q.trig > floor) {
+                done(&mut out, &mut losses, q, o[t].min(floor), "stop under the cost");
+            } else if t > q.e && q.trig.is_finite() && l[t] <= q.trig {
+                let fill = if o[t] <= q.trig { o[t] } else { q.trig };
+                if on("half") && q.run >= hold && q.left == 1.0 {
+                    q.exits.push((t, fill, 0.5));
+                    (q.left, q.trig) = (0.5, f64::NAN);
+                    pos = Some(q);
+                } else {
+                    done(&mut out, &mut losses, q, fill, "violation of the guide average");
+                }
+            } else {
+                pos = Some(q);
+            }
+        }
+        if pos.is_none() && pend && t > from {
+            let w0 = if adds { 0.5 } else { 1.0 };
+            pos = Some(Pos { e: t, legs: vec![Leg { i: t, px: o[t], w: w0 }], trig: f64::NAN, run: 0, exits: vec![], left: 1.0, added: false, armed: false, consol: false, peak: o[t], top: o[t], broke10: false, since: 0, longest: 0 });
+        }
+        pend = false;
+        // pocket pivot on bar t
+        let pivot = |t: usize| -> bool {
+            if t < 2 || !vol[t].is_finite() || c[t] <= c[t - 1] { return false; }
+            let ipo = on("ipo") && t < 50; // shortcut: the first row of the data is taken as the listing day
+            if !ipo && !(t >= 50 && c[t] > a50[t]) { return false; }
+            let mut mx = f64::NEG_INFINITY;
+            for k in t.saturating_sub(nv).max(1)..t {
+                if !vol[k].is_finite() { return false; }
+                if c[k] < c[k - 1] { mx = mx.max(vol[k]); }
+            }
+            vol[t] >= mx
+        };
+        if let Some(mut q) = pos.take() {
+            let guide = if on("ma20") { a20[t] } else if q.run >= hold && q.left == 1.0 { a10[t] } else { a50[t] };
+            q.run = if a10[t].is_finite() && c[t] > a10[t] { q.run + 1 } else { 0 };
+            if on("restart") && l[t] <= a50[t] { q.run = 0; }
+            if guide.is_finite() {
+                if c[t] < guide { if q.trig.is_nan() { q.trig = l[t]; } } else { q.trig = f64::NAN; }
+            }
+            if adds && !q.added && t > q.e {
+                let up12 = t >= 15 && t - 15 >= q.e && (t - 14..=t).filter(|&k| c[k] > c[k - 1]).count() >= 12;
+                if up12 { (q.armed, q.consol) = (true, false); q.peak = q.peak.max(c[t]); }
+                if q.armed && !up12 && c[t] < c[t - 1] { q.consol = true; }
+                if a10[t] > c[t] && c[t] > a20[t] { q.broke10 = true; }
+                let star = t >= 2 && c[t - 2] < o[t - 2] && (c[t - 1] - o[t - 1]).abs() < 0.5 * (o[t - 2] - c[t - 2]) && c[t] > o[t] && c[t] > (o[t - 2] + c[t - 2]) / 2. && l[t - 1] > a20[t - 1];
+                if (on("pull_add") && l[t] <= a50[t] && c[t] >= a50[t])
+                    || (on("up12") && !up12 && q.consol && c[t] > q.peak)
+                    || (on("star") && q.broke10 && star)
+                    || (on("pivot_add") && c[t] > q.legs[0].px && t > q.e + 1 && pivot(t))
+                {
+                    pend_add = true;
+                }
+            }
+            if on("heavy") && t >= 50 && c[t] < a50[t] && c[t - 1] >= a50[t - 1] && vol[t] > 1.5 * vol[t - 50..t].iter().sum::<f64>() / 50. {
+                pend_exit = Some("heavy-volume break of the 50-day average");
+            }
+            if on("longest") && t > q.e {
+                if c[t] > q.top { q.longest = q.longest.max(q.since); (q.top, q.since) = (c[t], 0); }
+                else { q.since += 1; if q.longest > 0 && q.since > q.longest { pend_exit = Some("pullback longer than any before"); } }
+            }
+            if on("twoupdown") {
+                if let Ok(k) = last.binary_search(&t) {
+                    if k >= 5 && last[k - 4] > q.e {
+                        let down = |j: usize| w[j].close < w[j - 1].close;
+                        let high = (0..k - 4).filter(|&j| last[j] >= q.e).all(|j| w[j].close < w[k - 4].close);
+                        if high && down(k - 3) && down(k - 2) && !down(k - 1) && !down(k) { pend_exit = Some("two weeks down, two straight back up"); }
+                    }
+                }
+            }
+            pos = Some(q);
+        } else if t >= from && pivot(t) && !(on("two_loss") && losses >= 2) {
+            let ipo = t < 50;
+            let span = t.saturating_sub(249)..=t;
+            let hi = span.clone().map(|k| h[k]).fold(f64::MIN, f64::max);
+            let lo = span.clone().map(|k| l[k]).fold(f64::MAX, f64::min);
+            let mut ok = true;
+            if on("ext") { ok &= t < 10 || l[t] <= a10[t] * 1.01; }
+            if on("bounce10") { ok &= t >= 10 && l[t] <= a10[t] && c[t] > a10[t]; }
+            if on("wedge") && t >= 11 { ok &= !(c[t - 1] > c[t - 11] && vol[t - 5..t].iter().sum::<f64>() < vol[t - 10..t - 5].iter().sum::<f64>()); }
+            if on("vee") && !ipo {
+                let m = (t - 20..t).rev().max_by(|&a, &b| h[a].total_cmp(&h[b])).unwrap_or(t - 1);
+                let low = (m..t).map(|k| l[k]).fold(f64::MAX, f64::min);
+                ok &= !(low <= 0.9 * h[m] && (m..t).all(|k| !(l[k] <= a50[k])));
+            }
+            if on("cup") { ok &= t >= 220 && c[t] >= a200[t] && a50[t] >= a50[t - 20] && c[t] >= lo + (hi - lo) / 3.; }
+            if deep > 0. { ok &= t >= 250 && c[t - 1] <= a50[t - 1] * 1.02 && (t - 60..t).any(|k| l[k] <= (1. - deep) * hi); }
+            if on("tight") {
+                let n = last.partition_point(|&k| k < t);
+                let three = || w[n - 3..n].iter().map(|x| x.close);
+                ok &= n >= 3 && three().fold(f64::MIN, f64::max) <= three().fold(f64::MAX, f64::min) * 1.02;
+                ok &= t >= 63 && x.series(SPYC).is_some_and(|s| c[t] / c[t - 63] > s[t] / s[t - 63]);
+            }
+            pend = ok;
+        }
+    }
+    if let Some(q) = pos { out.push(close(q, to, c[to], "open", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == BASE { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p, false)); }
     let mode = match id { PULL => Some("pull"), TIGHT4 => Some("tight4"), WEEK6 => Some("week6"), _ => None };
@@ -700,44 +855,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let date: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
         return Some(market(&x.o, &x.h, &x.l, &x.c, &vol, &date, from, to, p).0);
     }
-    if id != ID || from >= to || to >= x.r.len() { return None; }
-    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
-    let (nv, hold) = (g("vol_days", 10.).max(1.) as usize, g("weeks", 35.).max(1.) as usize);
-    let (o, l, c) = (&x.o, &x.l, &x.c);
-    let (a10, a50) = (sma(c, 10), sma(c, 50));
-    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
-    let mut out: Vec<Trade> = Vec::new();
-    // open position: entry bar, entry px, trigger (violation low, NaN = none), closes in a row above the 10-day line
-    let mut pos: Option<(usize, f64, f64, usize)> = None;
-    let mut pend = false;
-    for t in 1..=to {
-        if let Some((e, px, trig, run)) = pos {
-            if t > e && trig.is_finite() && l[t] <= trig {
-                let fill = if o[t] <= trig { o[t] } else { trig };
-                out.push(Trade { dir: 1., legs: vec![Leg { i: e, px, w: 1.0 }], exit_i: t, exit_px: fill, reason: "violation of the guide average".into(), entry_kind: "open", signal_i: t, open: false, exits: vec![] });
-                pos = None;
-            }
-            let _ = run;
-        }
-        if pos.is_none() && pend && t > from { pos = Some((t, o[t], f64::NAN, 0)); }
-        pend = false;
-        if let Some((e, px, trig, run)) = pos {
-            let guide = if run >= hold { a10[t] } else { a50[t] };
-            let run2 = if a10[t].is_finite() && c[t] > a10[t] { run + 1 } else { 0 };
-            let mut trig2 = trig;
-            if guide.is_finite() {
-                if c[t] < guide { if trig.is_nan() { trig2 = l[t]; } } else { trig2 = f64::NAN; }
-            }
-            pos = Some((e, px, trig2, run2));
-        } else if t >= from && t >= 50 && c[t] > c[t - 1] && c[t] > a50[t] && vol[t].is_finite() {
-            let mut mx = f64::NEG_INFINITY;
-            let mut ok = true;
-            for k in t - nv..t { if !vol[k].is_finite() { ok = false; break; } if c[k] < c[k - 1] { mx = mx.max(vol[k]); } }
-            if ok && vol[t] >= mx { pend = true; }
-        }
-    }
-    if let Some((e, px, _, _)) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px, w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "open", signal_i: e, open: true, exits: vec![] }); }
-    Some(out)
+    (id == ID && from < to && to < x.r.len()).then(|| sevenweek(x, from, to, p))
 }
 
 #[cfg(test)]
@@ -822,6 +940,17 @@ mod tests {
         let t = first(WEEK6, &b);
         assert_eq!(t.legs[0].i, 325);
         assert!((t.legs[0].px - 104.5 * 1.02).abs() < 1e-9);
+    }
+    /// A pocket pivot bought at 101, then a fall: the default waits for the 50-day violation, `stop` = 8 sells at 92.92.
+    #[test]
+    fn the_pocket_pivot_stop_option_sells_earlier() {
+        let mut b = bars(&[100.; 60]);
+        b.extend([(100., 101., 99.5, 101., 2000.), (101., 102., 100.5, 101., 1000.), (99., 99., 92., 93., 1000.), (92., 93., 90., 91., 1000.)]);
+        let rows = daily(&b);
+        let x = Ctx::new(&rows, &rows, &[]);
+        let go = |p: &Params| run(ID, &x, 0, rows.len() - 1, p).unwrap()[0].exit_px;
+        assert_eq!(go(&Params::new()), 92.);
+        assert_eq!(go(&Params::from([("stop".to_string(), 8.)])), 101. * 0.92);
     }
     /// Rise 40 to 100, fall to 45, 60 flat bars, 30 bars back to 95, a heavy down bar, sold at the next open, covered at the 200-day average.
     #[test]

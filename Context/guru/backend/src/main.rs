@@ -2576,6 +2576,7 @@ fn main() {
         let (_, ftd) = books::oneils::market(&col(|r| r.low), &col(|r| r.close), &col(|r| r.volume.unwrap_or(f64::NAN)), 4, 20, 0.001);
         extra.entry(("*".into(), books::oneils::FTD.into())).or_insert_with(|| spy.iter().zip(ftd).map(|(r, f)| (r.date.clone(), f64::from(u8::from(f)))).collect());
         // kmtld row 1496: the market card on SPY
+        extra.entry(("*".into(), books::kmtld::SPYC.into())).or_insert_with(|| spy.iter().map(|r| (r.date.clone(), r.close)).collect()); // row 1503
         extra.entry(("*".into(), books::kmtld::MDM_STATE.into())).or_insert_with(|| spy.iter().zip(books::kmtld::state_series(spy)).map(|(r, f)| (r.date.clone(), f)).collect());
     }
     for (k, m) in books::mptae::breadth(data) { extra.entry(("*".into(), k.into())).or_insert(m); } // Pring p.592-595, p.714-715
