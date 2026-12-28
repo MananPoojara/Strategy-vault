@@ -12,7 +12,7 @@ use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, 
 
 pub const BOOK: &str = "kdta";
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
+pub const REVIEWED: &[&str] = &["kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -215,6 +215,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" => ("kdta_breadth", "K&D breadth systems", mkt),
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
         "kdta_decennial" | "kdta_thanksgiving" | "kdta_mon_fri" | "kdta_oj_june" => ("kdta_calendar", "K&D seasonal", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_yield_ratio" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_ad_sma30" | "kdta_mcclellan" | "kdta_summation" | "kdta_zweig_reversal" | "kdta_ad21" | "kdta_pullback200" | "kdta_ndr_nhnl" | "kdta_hl_logic" =>
             ("kdta_breadth2", "K&D breadth signals", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         _ if id.starts_with("kdta_") => ("kdta_other", "K&D cited rules (not testable)", ""),
@@ -262,6 +263,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 /// (id, name, direction, series, chapter, notes, rules)
 type Card = (&'static str, &'static str, &'static str, &'static [&'static str], &'static str, &'static str, &'static [&'static str]);
 const CAL: &str = "Ch 9 · Temporal patterns";
+const KDTA_YC: &[&str] = &["DGS10", "DTB3"];
 const BR: &str = "Ch 8 · Measuring market strength";
 const KDTA_HL: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS", "NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.Unchanged"];
 const R1038: &[Card] = &[
@@ -301,6 +303,9 @@ const R1038: &[Card] = &[
     ("kdta_hl_logic", "High low logic index (Fosback)", "Long", KDTA_HL, BR,
         "[Adaptation] computed from daily new highs and lows; 10 weeks = 50 days. Held from the low signal to the high signal (the book prints horizons of 1 to 12 months, not an exit).",
         &["F|the lesser of new highs and new lows divided by total issues (p.167)", "E|buy below 0.002 raw, or below 0.005 on the 10-week average (p.smooth = 1)", "X|sell above 0.020 raw, 0.058 smoothed (p.167)"]),
+    ("kdta_yield_ratio", "Yield curve steepness: 10-year yield / 3-month bill", "Long", KDTA_YC, "Ch 10 · Flow of funds",
+        "[2 unstated] between 102.3 and 149.7 the previous state is held; the long bond is the 10-year. Read once a month, from the last day of the month before. Printed: +12.7% a year above 149.7, -8.4% at 102.3 and below.",
+        &["F|steepness = 100 x 10-year yield / 3-month yield, monthly (Figure 10.10, p.205)", "E|long while the ratio is above 149.7", "X|out at 102.3 and below"]),
 ];
 
 fn close_trade(x: &Ctx, dir: f64, e: usize, i: usize, open: bool, why: &str) -> Trade {
@@ -360,7 +365,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             s => s,
         })));
     }
-    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, _ => NYSE_AD };
+    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, _ => NYSE_AD };
     let (past, v) = super::history(x, series)?;
     let n = past + x.c.len();
     Some((past, match id {
@@ -408,6 +413,16 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             let m = if smooth { avg(&r, 50) } else { r };
             let (lo, hi) = if smooth { (0.005, 0.058) } else { (0.002, 0.020) };
             states(n, |k, s| if m[k] < lo { 1 } else if m[k] > hi { 0 } else { s })
+        }
+        "kdta_yield_ratio" => {
+            let d = super::history_dates(x, series[0]);
+            states(n, |k, s| {
+                if d[k][0..7] == d[k - 1][0..7] { return s; }
+                let (long, short) = (v[0][k - 1], v[1][k - 1]);
+                // a bill at or below zero is the steepest curve, not a negative ratio
+                let r = if short <= 0.0 && long > 0.0 { f64::INFINITY } else { 100.0 * long / short };
+                if r > 149.7 { 1 } else if r <= 102.3 { 0 } else { s }
+            })
         }
         _ => return None,
     }))
