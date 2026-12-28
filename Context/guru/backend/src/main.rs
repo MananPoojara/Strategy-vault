@@ -2573,8 +2573,9 @@ fn main() {
     if let Some(m)=books::scaim::aim_series(&baskets) {extra.entry(("*".into(),books::scaim::SERIES.into())).or_insert(m);}
     if let Some(spy) = data.get("SPY") { // oneils row 956: SPY follow-through days, the market card's defaults
         let col = |f: fn(&Row) -> f64| spy.iter().map(f).collect::<Vec<_>>();
-        let (_, ftd) = books::oneils::market(&col(|r| r.low), &col(|r| r.close), &col(|r| r.volume.unwrap_or(f64::NAN)), 4, 20, 0.001);
+        let (state, ftd) = books::oneils::market(&col(|r| r.low), &col(|r| r.close), &col(|r| r.volume.unwrap_or(f64::NAN)), 4, 20, 0.001);
         extra.entry(("*".into(), books::oneils::FTD.into())).or_insert_with(|| spy.iter().zip(ftd).map(|(r, f)| (r.date.clone(), f64::from(u8::from(f)))).collect());
+        extra.entry(("*".into(), books::oneils::BEAR.into())).or_insert_with(|| spy.iter().zip(state).map(|(r, s)| (r.date.clone(), f64::from(u8::from(s == 0)))).collect()); // row 1529
         // kmtld row 1496: the market card on SPY
         extra.entry(("*".into(), books::kmtld::SPYC.into())).or_insert_with(|| spy.iter().map(|r| (r.date.clone(), r.close)).collect()); // row 1503
         extra.entry(("*".into(), books::kmtld::MDM_STATE.into())).or_insert_with(|| spy.iter().zip(books::kmtld::state_series(spy)).map(|(r, f)| (r.date.clone(), f)).collect());

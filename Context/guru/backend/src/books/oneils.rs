@@ -9,6 +9,8 @@ const ID: &str = "oneils_short_50dma";
 pub const MARKET: &str = "oneils_market";
 /// Row 956: follow-through days of SPY (1.0, else 0.0), built once by main.rs with the market card's defaults.
 pub const FTD: &str = "ONEILS_FTD";
+/// Row 1529: 1.0 while the SPY market card is in cash, built the same way.
+pub const BEAR: &str = "ONEILS_BEAR";
 
 const MARKET_NOTE: &str = "UNVERIFIED (R4 #1059, D037876 pp.61-84). Printed: three, four or five distribution days (volume up on the day before, very little or no price progress) in two to four weeks: raise cash; turn bullish again on a follow-through day, the 4th to 10th day of an attempted rally, the index up 1.7 % or more on volume above the day before. Printed ranges, set as options: 4 days (3-5) in 20 sessions (10-20). Labelled choices, not in the book: (1) the index is the instrument the card runs on (one, not 'at least one of the major indexes'); (2) 'very little progress' = a close up 0.1 % or less; (3) a rally attempt starts at the first close above the day before (that day is day 1), is cancelled by a low under the lowest low since the sell signal, and lapses after day 10, the next up close starting a new one; (4) the count of distribution days starts again from zero after each signal. The test starts in the market. Long or cash, no costs, no interest on cash. No result is compared.";
 
@@ -43,7 +45,7 @@ const NOTE: &str = "[Stated rule, audit read D037876 rules_found; 4 counted unst
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "O'Neil short sale: former leader breaks the 50-day average on volume after 3-4 rallies above it", group: "O'Neil · How to Make Money Selling Stocks Short", session: 0, dir: "Short", status: Status::Live,
-        needs_volume: true, needs_vix: false, needs_series: &[FTD], book: BOOK, notes: NOTE, claim: None, rules: &[
+        needs_volume: true, needs_vix: false, needs_series: &[FTD, BEAR], book: BOOK, notes: NOTE, claim: None, rules: &[
             "E|\"After the stock rallies two to four times back above its 50-day moving average, the proper time and price point to execute the short sale will present itself ... the first high-volume turn to the downside is your signal to sell short.\" (p.239-240); at least 5-7 months after the absolute peak (p.163, 222); \"stick to those short sale candidates that have put in three to four rallies or more\" (p.246-247).",
             "X|Loss limit \"a little less than the normal eight percent\" (p.194-195, read as 7 percent); \"Set 20-30% profit objectives\" (p.223, read as 20 percent).",
         ] },
@@ -66,11 +68,18 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("rallies", "Rallies back above the 50-day average before the short (printed 3-4)", 3., 2., 5., 1.),
         p("stop", "Stop, percent above entry (printed a little under 8)", 7., 3., 8., 1.),
         p("target", "Profit objective, percent (printed 20-30)", 20., 15., 30., 1.),
-        p("months", "Minimum sessions after the peak (printed 5-7 months, 21 per month)", 105., 63., 147., 1.),
+        p("months", "Minimum sessions after the peak (printed 5-7 months, 21 per month)", 105., 40., 147., 1.),
         p("leader", "Former leader: minimum rise to the peak, percent", 100., 50., 300., 10.),
         p("undercut", "Cover as price reaches the lowest low of this many sessions before the break (pp.264-266; the look-back is our choice; 0 = off)", 0., 0., 120., 5.),
         p("vix", "Cover when the VIX closes above this level (printed 40 for the CBOE VIX, pp.198-200; 0 = off)", 0., 0., 60., 5.),
         p("ftd", "1 = cover all shorts on a follow-through day of SPY (p.83, 196-197; US stocks only; rally start and index are our choices)", 0., 0., 1., 1.),
+        p("late", "Latest short, sessions after the peak (row 1529: 8-12 weeks = 60; 0 = off)", 0., 0., 250., 5.),
+        p("bear", "1 = short only while the SPY market card is in cash (row 1529; US stocks)", 0., 0., 1., 1.),
+        p("minvol", "Minimum 50-day average volume, million shares (row 1530: printed 1-2; 0 = off)", 0., 0., 5., 0.5),
+        p("thirds", "1 = cover thirds 3, 5 and 7 percent above entry instead of the one stop (row 1531)", 0., 0., 1., 1.),
+        p("pivot", "1 = cover on an upside pocket pivot (row 1532)", 0., 0., 1., 1.),
+        p("trail", "1 = trail with the nearest average overhead of 20, 50, 200 (row 1534)", 0., 0., 1., 1.),
+        p("rally", "1 = short a light-volume rally into the 20- or 50-day average after a heavy-volume break, no rally count (row 1539)", 0., 0., 1., 1.),
         crate::connors::fill_param(),
     ])
 }
@@ -86,50 +95,86 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let ftd = x.extra.get(FTD).filter(|_| g("ftd", 0.) > 0.5 && x.native_market != Some(crate::baskets::Market::India));
     let (need, stop, tgt, minb, lead) = (g("rallies", 3.).round() as usize, g("stop", 7.) / 100., g("target", 20.) / 100., g("months", 105.).round() as usize, g("leader", 100.) / 100.);
     let (back, panic) = (g("undercut", 0.).round() as usize, g("vix", 0.));
+    let on = |k: &str| g(k, 0.) > 0.5;
+    let (late, minvol, rally, thirds) = (g("late", 0.).round() as usize, g("minvol", 0.) * 1e6, on("rally"), on("thirds"));
+    let bear = on("bear").then(|| x.extra.get(BEAR));
     let n = to + 1;
     let sma = |v: &[f64], k: usize, w: usize| -> f64 { if k + 1 < w { return f64::NAN; } let s = &v[k + 1 - w..=k]; if s.iter().any(|a| !a.is_finite()) { f64::NAN } else { s.iter().sum::<f64>() / w as f64 } };
     let mut out = Vec::new();
     let (mut peak, mut peak_i) = (f64::MIN, 0usize);
-    let mut rallies = 0usize; let mut broke = false;
+    let mut rallies = 0usize; let mut broke = false; let mut armed = false;
     let mut i = 1;
     while i < n {
-        if x.c[i] > peak { peak = x.c[i]; peak_i = i; rallies = 0; broke = false; }
+        if x.c[i] > peak { peak = x.c[i]; peak_i = i; rallies = 0; broke = false; armed = false; }
         let (m, m0) = (sma(&x.c, i, 50), sma(&x.c, i - 1, 50));
         if m.is_finite() && m0.is_finite() && peak_i < i {
             let up = x.c[i] > m && x.c[i - 1] <= m0; // close crosses above the 50-day average
             let dn = x.c[i] < m && x.c[i - 1] >= m0; // close crosses below it
             if up && broke { rallies += 1; }
-            if dn {
-                let vavg = sma(&vol, i, 50);
-                let hv = vavg.is_finite() && vol[i] > vavg;
-                if broke && rallies >= need && hv && i - peak_i >= minb && i >= from {
+            let vavg = sma(&vol, i, 50);
+            let hv = vavg.is_finite() && vol[i] > vavg;
+            if dn && hv { armed = true; }
+            let signal = if rally {
+                armed && x.c[i] > x.c[i - 1] && vol[i] < vavg && [sma(&x.c, i, 20), m].iter().any(|&a| x.h[i] >= a && x.c[i] < a)
+            } else {
+                dn && broke && rallies >= need && hv
+            };
+            let allowed = (late == 0 || i - peak_i <= late) && (minvol == 0. || vavg >= minvol)
+                && bear.is_none_or(|s| s.is_some_and(|s| s[i] == 1.));
+            if signal && allowed && i - peak_i >= minb && i >= from {
                     let lo = (peak_i.saturating_sub(252)..=peak_i).map(|k| x.c[k]).fold(f64::MAX, f64::min);
                     if peak / lo - 1. >= lead {
                         let (ei, e) = if crate::connors::at_close(p) { (i, x.c[i]) } else { match crate::connors::next_real(x, i, to) { Some(j) => (j, x.o[j]), None => break } };
-                        let (sp, tp) = (e * (1. + stop), e * (1. - tgt));
+                        let stops: Vec<f64> = if thirds { vec![e * 1.03, e * 1.05, e * 1.07] } else { vec![e * (1. + stop)] };
+                        let tp = e * (1. - tgt);
+                        let part = 1. / stops.len() as f64;
+                        let (mut done, mut exits) = (0usize, Vec::new());
+                        // the average trailed: the lowest of 20 / 50 / 200 above the signal close, else the 20-day
+                        let len = [20, 50, 200].into_iter().map(|w| (sma(&x.c, i, w), w)).filter(|a| a.0 > x.c[i]).min_by(|a, b| a.0.total_cmp(&b.0)).map_or(20, |a| a.1);
+                        let mut trig = f64::NAN;
                         // prior low: a second cover level, only when it still lies below the entry
                         let low = if back > 0 { (i.saturating_sub(back)..i).map(|k| x.l[k]).fold(f64::MAX, f64::min) } else { f64::MAX };
                         let (cover, what) = if low < e && low > tp { (low, "prior low") } else { (tp, "target") };
                         let mut ex: Option<(usize, f64, &str)> = None;
                         for j in (if ei == i { i + 1 } else { ei })..n {
-                            if x.o[j] >= sp { ex = Some((j, x.o[j], "stop")); break; }
+                            // stops first, at the open and then inside the bar; each takes one part, the last one ends the trade
+                            let mut hit = |px_of: &dyn Fn(f64) -> Option<f64>, done: &mut usize| {
+                                while *done < stops.len() {
+                                    let Some(px) = px_of(stops[*done]) else { break };
+                                    *done += 1;
+                                    if *done == stops.len() { return Some(px); }
+                                    exits.push((j, px, part));
+                                }
+                                None
+                            };
+                            if let Some(q) = hit(&|s| (x.o[j] >= s).then_some(x.o[j]), &mut done) { ex = Some((j, q, "stop")); break; }
                             if x.o[j] <= cover { ex = Some((j, x.o[j], what)); break; }
-                            if x.h[j] >= sp { ex = Some((j, sp, "stop")); break; }
+                            if let Some(q) = hit(&|s| (x.h[j] >= s).then_some(s), &mut done) { ex = Some((j, q, "stop")); break; }
+                            if x.o[j] > trig { ex = Some((j, x.o[j], "average trail")); break; }
+                            if x.h[j] > trig { ex = Some((j, trig, "average trail")); break; }
                             if x.l[j] <= cover { ex = Some((j, cover, what)); break; }
-                            let why = if panic > 0. && x.vix.close.get(j).is_some_and(|v| *v > panic) { Some("VIX panic") } else if ftd.is_some_and(|f| f[j] == 1.) { Some("follow-through day") } else { None };
+                            if on("trail") {
+                                let a = sma(&x.c, j, len);
+                                if x.c[j] > a { if trig.is_nan() { trig = x.h[j]; } } else { trig = f64::NAN; }
+                            }
+                            let pocket = on("pivot") && j >= 10 && x.c[j] > x.c[j - 1] && vol[j] >= (j - 10..j).filter(|&k| k > 0 && x.c[k] < x.c[k - 1]).map(|k| vol[k]).fold(0., f64::max);
+                            let why = if panic > 0. && x.vix.close.get(j).is_some_and(|v| *v > panic) { Some("VIX panic") } else if ftd.is_some_and(|f| f[j] == 1.) { Some("follow-through day") } else if pocket { Some("pocket pivot") } else { None };
                             if let Some(why) = why {
                                 // R4 #838: read on the close, filled at the next open unless the at-close fill is chosen; no next bar = stays open
                                 if crate::connors::at_close(p) { ex = Some((j, x.c[j], why)); } else if let Some(k) = crate::connors::next_real(x, j, to) { ex = Some((k, x.o[k], why)); }
                                 break;
                             }
                         }
-                        let (xi, xp, why, open) = match ex { Some((j, q, w)) => (j, q, w, false), None => (to, x.c[to], "open", true) };
-                        if xi > i { out.push(Trade { dir: -1., legs: vec![Leg { i: ei, px: e, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: if ei == i { "close" } else { "open" }, signal_i: i, open, exits: vec![] }); }
+                        let (xi, mut xp, why, open) = match ex { Some((j, q, w)) => (j, q, w, false), None => (to, x.c[to], "open", true) };
+                        if !exits.is_empty() {
+                            exits.push((xi, xp, 1. - part * exits.len() as f64));
+                            xp = exits.iter().map(|q| q.1 * q.2).sum();
+                        }
+                        if xi > i { out.push(Trade { dir: -1., legs: vec![Leg { i: ei, px: e, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: if ei == i { "close" } else { "open" }, signal_i: i, open, exits }); }
                         i = xi + 1; continue; // R4 #893 (2), pp.267-268: the stock stays a candidate, the count starts again only at a new high
                     }
-                }
-                broke = true; // the first (or a later) break below the 50-day average
             }
+            if dn { broke = true; } // the first (or a later) break below the 50-day average
         }
         i += 1;
     }
@@ -168,6 +213,19 @@ mod tests {
             let t = run(ID, &x, 0, r.len() - 1, &Params::from([(k.into(), 40.)])).unwrap();
             assert!(t[0].exit_i <= base[0].exit_i && (k != "vix" || t[0].exit_i == base[0].signal_i + 2), "{k}");
         }
+    }
+    /// Row 1531: the thirds are covered in three pieces whose fractions add to one; the other options run.
+    #[test]
+    fn short_variants_run_and_thirds_add_to_one() {
+        let c: Vec<f64> = (0..700).map(|i| if i <= 260 { 100. + i as f64 } else { let t = (i - 260) as f64; (360. - 0.35 * t) * (1. + 0.06 * (t * std::f64::consts::TAU / 40.).sin()) }).map(|v: f64| v.min(360.)).collect();
+        let r: Vec<crate::Row> = c.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("20{:02}-{:02}-{:02}", 10 + i / 336, (i / 28) % 12 + 1, i % 28 + 1), open: c, high: c * 1.04, low: c * 0.999, close: c, volume: Some(if i % 40 > 20 { 2000. } else { 500. } + (i % 7) as f64) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let go = |k: &str| run(ID, &x, 0, r.len() - 1, &Params::from([(k.to_string(), 1.)])).unwrap();
+        let third = go("thirds");
+        assert!(third.iter().any(|t| !t.exits.is_empty()));
+        assert!(third.iter().filter(|t| !t.exits.is_empty()).all(|t| (t.exits.iter().map(|e| e.2).sum::<f64>() - 1.).abs() < 1e-9));
+        assert!(!go("rally").is_empty());
+        for k in ["pivot", "trail"] { go(k); }
     }
     /// REV-1216l: the former-leader rule is admitted on actual stocks only, never on an index or ETF.
     #[test]

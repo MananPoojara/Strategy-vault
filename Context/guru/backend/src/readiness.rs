@@ -82,6 +82,7 @@ const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static str> {
     let mut required=if minute_path {vec![]} else {def.needs_series.to_vec()};
     if def.id=="oneils_short_50dma"&&p.get("ftd").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::oneils::FTD);} // row 956: read only with the option
+    if def.id=="oneils_short_50dma"&&p.get("bear").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::oneils::BEAR);} // row 1529
     if def.id=="kmtldpp_sevenweek"&&p.get("tight").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::kmtld::SPYC);} // row 1503
     if matches!(def.id,"kmtldpp_base_breakout"|"kmtldpp_50day_pullback")&&p.get("ftd").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::kmtld::MDM_STATE);} // row 1496: read only with the option
     if def.id=="kmitc_buyable_gap_up"&&p.get("market").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::kmtld::MDM_STATE);} // row 1528
