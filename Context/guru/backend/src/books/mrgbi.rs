@@ -20,9 +20,9 @@ const BREADTH_SERIES: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Decline
 const NOTE_VOL: &str = "[Declared adaptation (R4 #340) + 2 counted unstated choices (R4 #339)] (1) \"a sell signal is when the eight-day ratio of the sums is equal to 0.8\" is read as 0.8 or lower; (2) long / flat: the sell signal closes the long, no short (option). The book says Merriman used Nasdaq volume and that New York data \"seems to work just as well\"; NYSE up and down volume is used, 1965-03-01 to 2020-02-10, and the run ends there. The signal is read after the close and filled at the next close (R4 #374); a signal standing before the window is not entered. Run on actual US indices; no costs. No printed result. UNVERIFIED.";
 const NOTE_BREADTH: &str = "[Declared adaptation (R4 #340) + 4 counted unstated choices (R4 #339)] Morris: \"I'm not sure how he measures the percentages because the numerical values of the advance decline line can get quite large, depending on where the calculation was started.\" The start value changes the results; it is an option. (1) The advance-decline line starts at 0 on the first day of the breadth series (1965-03-01); (2) percent = (line - average) / |average|, so a negative average keeps the sign; (3) simple 150-day averages; (4) long / flat: the sell signal closes the long, no short (option). NYSE advances, declines and Composite; the run ends 2020-02-10. Signals are read after the close and filled at the next close (R4 #374); a signal standing before the window is not entered. Run on actual US indices; no costs. No printed result. UNVERIFIED.";
 
-fn merriman_def(id: &'static str, name: &'static str, series: &'static [&'static str], rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
+fn merriman_def(id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
     StrategyDef { id, name, group: "Morris · Market Breadth Indicators (Merriman models)", session: 0, dir: "Long", status: Status::Live,
-        needs_volume: false, needs_vix: false, needs_series: series, book: BOOK, rules, notes, claim: None }
+        needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None } // history() skips blank days; needs_series would cut the run at the first one
 }
 
 /// Signals Some(true) = buy, Some(false) = sell on breadth row j; repeats are ignored; fills at the next bar's close.
@@ -36,7 +36,7 @@ fn signals(x: &Ctx, from: usize, to: usize, past: usize, reverse: bool, sig: imp
         if let Some(buy) = pend.take() {
             let d = if buy { 1. } else { -1. };
             if let Some((cd, e)) = cur { if cd != d { out.push(trade(cd, e, i, false)); cur = None; } }
-            if cur.is_none() && (buy || reverse) && i < to { cur = Some((d, i)); }
+            if cur.is_none() && (buy || reverse) { cur = Some((d, i)); }
         }
         let s = sig(j);
         if s.is_some() && s != state { state = s; if !early { pend = s; } }
@@ -75,12 +75,12 @@ fn merriman_breadth(x: &Ctx, from: usize, to: usize, start: f64, band: f64, len:
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![
-    merriman_def(ID_VOL, "Merriman Volume Model: 8-day up / down volume above 1.5 buys, 0.8 sells", VOL_SERIES, &[
+    merriman_def(ID_VOL, "Merriman Volume Model: 8-day up / down volume above 1.5 buys, 0.8 sells", &[
         "F|\"8 day sum of UV/ 8 day sum of DV\" (Morris, pdf p.189)",
         "E|\"When the sum of the up volume over the last eight trading days divided by the sum of the down volume over the last eight days is greater than 1.5, a buy signal is generated\" (pdf p.188)",
         "X|\"A sell signal is when the eight-day ratio of the sums is equal to 0.8\"; \"Ignore repetitive signals in the chart\" (pdf p.188)",
     ], NOTE_VOL),
-    merriman_def(ID_BREADTH, "Merriman Breadth Model: A-D line and NYSE Composite against their 150-day averages", BREADTH_SERIES, &[
+    merriman_def(ID_BREADTH, "Merriman Breadth Model: A-D line and NYSE Composite against their 150-day averages", &[
         "F|\"This indicator uses the advance decline line and the New York Composite Index\" (Morris, pdf pp.100-101)",
         "E|\"A buy signal is given when the advance decline line is 2 percent or more above its 150-day moving average and when the index is 2 percent or more above its 150-day moving average\"",
         "X|\"A sell signal is given when the advance decline line is 2 percent or more below its 150-day moving average or the index is 2 percent or more below its 150-day moving average\"; \"Multiple signals should be ignored\"",

@@ -21,7 +21,7 @@ export const plainRule = (rule: string) => {
 export const addLine = (text: string) => `${/\b(?:add(?:s|ed|ing)?|additional|another|again|more|scale|sizing|units?|contracts?|positions?|re-?ent\w+|reentrada|second (?:long|short|entry)|buy|short \d+)\b/i.test(text) ? "Scale-in" : "Note"}: ${text}`;
 /** A long catalogue name as a short title and its remaining words as steps: "6.2 Multi-time selling: sell …; stop …; out …". */
 export function titleParts(name: string): {title: string; steps: string[]} {
-  const m = name.length > 60 ? /^([^:]{6,70}): (.+)$/s.exec(name) : null;
+  const m = name.length > 60 ? /^((?:[^:]|:(?! )){6,70}): (.+)$/s.exec(name) : null;
   if (!m || m[1].split("(").length !== m[1].split(")").length) return {title: name, steps: []};
   return {title: m[1], steps: splitTop(m[2], CLAUSE).map(s => s[0].toUpperCase() + s.slice(1))};
 }

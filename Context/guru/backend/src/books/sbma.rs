@@ -145,6 +145,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if let Some((f, _, s, _, ai)) = pair(id) {
         let mut v = vec![p("fast", "Fast average length", f, 2., 100., 1.), p("slow", "Slow average length", s, 10., 300., 5.)];
         if !id.ends_with("_sar") { let label=if next_reviewed_stock_rule(id) || four_reviewed_stock_rule(id) {"Reviewed long/cash = 0; short reversal is a separate unreviewed variant"} else {"1 = always in, reverse short on the cross under (p.59)"}; v.push(p("always_in", label, ai, 0., 1., 1.)); }
+        if id == "sbma_x_50s200s" { v.push(p("slopes", "Tvede p.81-82: 1 = act on a cross only if both averages slope its way; a cross that fails this is dropped for good, exits too (another book's option)", 0., 0., 1., 1.)); }
+        if id == "sbma_x_10e20e" { v.push(p("sma", "1 = simple 10/20 averages, long and short (Donchian, Kirkpatrick and Dahlquist p.49)", 0., 0., 1., 1.)); }
         v.push(fill);
         return Some(v);
     }
@@ -206,14 +208,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let len = |k: &str| g(k).round().max(1.) as usize;
     let c = &x.c;
     Some(if let Some((_, fe, _, se, _)) = pair(id) {
+        let simple = g("sma") >= 0.5; // only sbma_x_10e20e has the knob
+        let (fe, se) = (fe && !simple, se && !simple);
         let avg = |n: usize, e: bool| if e { ema(c, n) } else { sma(c, n) };
         let (f, s) = (avg(len("fast"), fe), avg(len("slow"), se));
-        let both = id.ends_with("_sar") || g("always_in") >= 0.5;
+        let both = simple || id.ends_with("_sar") || g("always_in") >= 0.5;
         let ok = |i: usize| i > 0 && [f[i], s[i], f[i - 1], s[i - 1]].iter().all(|v| v.is_finite());
+        let slopes = g("slopes") >= 0.5;
         positions(x, from, to, next_open, |i, _| {
             if !ok(i) { return None; }
-            if f[i] > s[i] && f[i - 1] <= s[i - 1] { Some(1.) }
-            else if f[i] < s[i] && f[i - 1] >= s[i - 1] { Some(if both { -1. } else { 0. }) }
+            // Tvede, The Psychology of Finance p.81-82 (R4 #1018 item 7): "provided that both slope in the trend direction"
+            let toward = |d: f64| !slopes || (d * (f[i] - f[i - 1]) > 0. && d * (s[i] - s[i - 1]) > 0.);
+            if f[i] > s[i] && f[i - 1] <= s[i - 1] && toward(1.) { Some(1.) }
+            else if f[i] < s[i] && f[i - 1] >= s[i - 1] && toward(-1.) { Some(if both { -1. } else { 0. }) }
             else { None }
         })
     } else if id == "sbma_sma50_long" {
@@ -326,6 +333,16 @@ mod tests {
     }
 }
 
+#[cfg(test)]
+#[test]
+fn simple_option_of_10_20_goes_long_and_short() {
+    let r: Vec<crate::Row> = (0..300).map(|i| { let c = 100. + 10. * (i as f64 / 15.).sin(); crate::Row { ticker: "AAPL".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: c, high: c + 1., low: c - 1., close: c, volume: None } }).collect();
+    let x = Ctx::new(&r, &[], &[]);
+    let p = Params::from([("sma".into(), 1.)]);
+    let t = run("sbma_x_10e20e", &x, 0, 299, &p).unwrap();
+    assert!(t.len() > 2 && t.windows(2).all(|w| w[0].dir == -w[1].dir));
+    assert!(validate_next_reviewed("sbma_x_10e20e", &p).is_none() && validate_next_reviewed("sbma_x_5e50s", &p).is_some());
+}
 
 /// Exact defaults independently checked in the next Burns source/ledger batch.
 /// Only three long/cash configurations are proposed for admission; the independently
@@ -342,7 +359,8 @@ pub fn validate_next_reviewed(id: &str, p: &Params) -> Option<&'static str> {
         "sbma_x_10e50e" => &[("fast",10.),("slow",50.),("always_in",0.)],
         _ => unreachable!(),
     };
-    if p.iter().any(|(key,value)| key.as_str()!="fill" && !expected.iter().any(|(name,default)| key.as_str()==*name && value.is_finite() && *value==*default)) {
+    let simple = id == "sbma_x_10e20e" && p.get("sma") == Some(&1.); // R4 #1042: the ruled Kirkpatrick option, with its own two directions
+    if p.iter().any(|(key,value)| key.as_str()!="fill" && !(simple && matches!(key.as_str(), "sma" | "always_in")) && !(id == "sbma_x_10e20e" && key.as_str() == "sma" && *value == 0.) && !expected.iter().any(|(name,default)| key.as_str()==*name && value.is_finite() && *value==*default)) {
         return Some("This independent review covers only the stated source-default periods and direction. Changed periods, short reversals and unknown settings require their own explicit research validation.");
     }
     if p.get("fill").is_some_and(|value| !value.is_finite() || ![0.,1.].contains(value)) {
@@ -363,7 +381,7 @@ pub fn validate_four_reviewed(id: &str, p: &Params) -> Option<&'static str> {
         "sbma_x_10s200s" => (10.,200.), "sbma_x_50s200s" => (50.,200.), _ => unreachable!(),
     };
     if p.iter().any(|(key,value)| !value.is_finite() || !match key.as_str() {
-        "fast"=>*value==fast, "slow"=>*value==slow, "always_in"=>*value==0.,
+        "fast"=>*value==fast, "slow"=>*value==slow, "always_in"=>*value==0., "slopes"=>[0.,1.].contains(value),
         "fill"=>[0.,1.].contains(value), _=>false,
     }) {
         return Some("This four-version Burns review covers only the exact source-default periods, long/cash and fill 0 (idealized signal close) or 1 (next actual observed open). Altered periods, short reversal, unknown or nonfinite settings require separate research validation.");
