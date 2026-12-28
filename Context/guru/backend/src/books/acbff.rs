@@ -682,7 +682,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "acbff_rx_filter" => vec![p("u", "Filter threshold (0 = no filter)", 0.6, 0., 1., 0.05), p("n", "Filter days", 20., 5., 50., 1.), p("k", "Stop x 3-day avg range", 0.5, 0.1, 2., 0.05)],
         "acbff_cup_3day" | "acbff_3rd_fade" => vec![tick()],
         "acbff_5d_avg_fade" => vec![tick(), p("exit_late", "1 = exit one day later (code under next-bar timing)", 0., 0., 1., 1.)],
-        "acbff_fade_rev" => vec![tick(), p("stop_ref", "0 text (entry-day low/high), 1 code's swapped variables", 0., 0., 1., 1.), p("exit_close", "1 = out at the close of the day after the signal, no target or stop (Kaufman D016759 p.335; the book warns its 80% may be a program error)", 0., 0., 1., 1.)],
+        "acbff_fade_rev" => vec![tick(), p("stop_ref", "0 text (entry-day low/high), 1 code's swapped variables", 0., 0., 1., 1.), p("exit_close", "1 = shorts only: sell the next open, cover at that day's close, no target or stop (Kaufman D016759 p.335 measures close to close; it warns its 80% may be a program error)", 0., 0., 1., 1.)],
         "acbff_nday_10stop" => vec![p("n", "Breakout days", 20., 5., 60., 1.), p("m", "Failure lookback", 10., 3., 30., 1.)],
         "acbff_rx4day" => vec![p("k", "Range multiple", 2., 0.5, 4., 0.25)],
         "acbff_mom66" => vec![p("n", "Lookback", 9., 3., 30., 1.), p("k", "Entry fraction", 0.66, 0.1, 1.5, 0.01), p("s", "Stop multiple", 1.32, 0.5, 3., 0.01)],
@@ -1121,9 +1121,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if ps.mp == 1 && ps.bse(i) == 0 { hh = h[i]; lo_e = l[i]; }
                 if ps.mp == -1 && ps.bse(i) == 0 { ll = l[i]; hi_e = h[i]; }
                 let (h1, l1) = (at(h, i, 1), at(l, i, 1));
-                if ps.mp < 1 && h[i] > h1 && c[i] < c1(i) { put(nx, Buy, T::Mkt, "buy"); }
-                if next_close { if ps.mp < 1 && h[i] > h1 && c[i] < c1(i) { put(nx, Sell, T::Close, "exit on the next close"); } }
-                else if h[i] <= h1 || c[i] >= c1(i) { put(nx, Sell, T::Lim(hh), "target: entry-day high"); }
+                // R4 #1040: p.335 states the short only, so exit_close takes no long
+                if !next_close && ps.mp < 1 && h[i] > h1 && c[i] < c1(i) { put(nx, Buy, T::Mkt, "buy"); }
+                if !next_close && (h[i] <= h1 || c[i] >= c1(i)) { put(nx, Sell, T::Lim(hh), "target: entry-day high"); }
                 if !next_close && ps.mp == 1 && ps.bse(i) > 0 { put(nx, Sell, T::Stop((if code { ll } else { lo_e }) - tick), "stop"); }
                 if ps.mp > -1 && l[i] < l1 && c[i] > c1(i) { put(nx, Short, T::Mkt, "sell short"); }
                 if next_close { if ps.mp > -1 && l[i] < l1 && c[i] > c1(i) { put(nx, Cover, T::Close, "exit on the next close"); } }
