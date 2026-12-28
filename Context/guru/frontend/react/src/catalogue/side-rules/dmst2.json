@@ -3,11 +3,17 @@
   "source": "STMANUAL, Meyers, Short Term Systems & Indicators 2.0, Ch.VII Least Squares t+1, PDF p.49-50 (VII-1/VII-2) (long and short)",
   "long": [
    "F|\"In general what we will be doing is following the plotted curve of pf. When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short. In addition we want to be able to jump aboard fast moving major changes in price direction. Thus if pf is greater than pf two days ago by the percentage amount %jmpup we will go long. If pf is less than pf two days ago by the percentage amount %jmpdn we will go short.\"",
+   "F|\"pf = [2/T(T-1)]*Σ(3t-T-2)p(t) for t=1 to T\" [T = days; p(T) is today's price, p(1) the price T days ago]",
+   "F|\"lslen = 30, The number of days in the least squares calculation. This is equal to T.\"",
+   "F|\"pctup = 1.425\" \"pctdn = 1.425\" \"pctjup = 0.35\" \"pctjdn = 0.50\" [printed input values; pctjup / pctjdn are the %jmpup / %jmpdn of the rules]",
    "E|\"Buy Rule: IF pf has moved up by more than the percentage amount of pctup from the lowest low recorded in pf while short then buy prc at tomorrows open. OR IF pf is greater than pf two days ago by the percentage amount of %jmpup then buy prc at tomorrows open.\"",
    "X|\"Sell Rule: IF pf has moved down by more than the percentage amount pctdn from the highest high recorded in pf while long then sell the US bond futures at tomorrows open. OR IF pf is less than pf two days ago by the percentage amount of %jmpdn then sell the US bond futures at tomorrows open.\""
   ],
   "short": [
    "F|\"In general what we will be doing is following the plotted curve of pf. When the curve increases by a percentage amount pctup from the previous prior low of the curve we will go long. When the curve falls by the percentage amount pctdn from the previous prior high of the curve we will go short. In addition we want to be able to jump aboard fast moving major changes in price direction. Thus if pf is greater than pf two days ago by the percentage amount %jmpup we will go long. If pf is less than pf two days ago by the percentage amount %jmpdn we will go short.\"",
+   "F|\"pf = [2/T(T-1)]*Σ(3t-T-2)p(t) for t=1 to T\" [T = days; p(T) is today's price, p(1) the price T days ago]",
+   "F|\"lslen = 30, The number of days in the least squares calculation. This is equal to T.\"",
+   "F|\"pctup = 1.425\" \"pctdn = 1.425\" \"pctjup = 0.35\" \"pctjdn = 0.50\" [printed input values; pctjup / pctjdn are the %jmpup / %jmpdn of the rules]",
    "E|\"Sell Rule: IF pf has moved down by more than the percentage amount pctdn from the highest high recorded in pf while long then sell the US bond futures at tomorrows open. OR IF pf is less than pf two days ago by the percentage amount of %jmpdn then sell the US bond futures at tomorrows open.\"",
    "X|\"Buy Rule: IF pf has moved up by more than the percentage amount of pctup from the lowest low recorded in pf while short then buy prc at tomorrows open. OR IF pf is greater than pf two days ago by the percentage amount of %jmpup then buy prc at tomorrows open.\""
   ]

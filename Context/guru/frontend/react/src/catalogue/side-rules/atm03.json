@@ -8,10 +8,8 @@
    "X|\"4. Exit rule: Exit at the market open when the trade closes with a 5-percent profit.\""
   ],
   "short": [
-   "F|\"Invert the rules to execute short trades.\" The book does not print the short trend rule in full.",
-   "E|\"Unlike the stock version of the system, the futures system goes short as well as long.\" The book does not print the short entry in full.",
-   "X|\"Keep this stop-loss order active for the duration of the trade.\" The book does not print the short stop level in full.",
-   "X|\"4. Exit rule: Exit at the market open when the trade closes with a 5-percent profit.\""
+   "E|\"Invert the rules to execute short trades.\" [the short entry rules are not printed in full]",
+   "X|\"[The magazine prints no separate short stop or exit rule; it only says to invert the rules.]\""
   ]
  },
  "atm03_fut_or_rev": {

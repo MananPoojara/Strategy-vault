@@ -2,21 +2,27 @@
  "cgtdd_status": {
   "source": "F.H. Chick Goslin, Trading Day by Day, The Second Law of Trading and Taking Losses, PDF p.58-59 (printed p.61-62) and p.111 (printed p.114) (long and short)",
   "long": [
+   "F|\"The intermediate-term momentum line (ML) is an approximately three-week moving average of the short-term momentum line (SL).\"",
+   "F|\"The short-term momentum line (SL) is an oscillator constructed by subtracting a roughly two-week moving average of the closing price from about a half-week moving average of the closing price.\"",
    "F|The trend line is a ten-week; or 50-day, moving average of the price. Award one (+1) point if the line is currently pointing up, zero (0) points if sideways, and minus one (-1) point if down.",
    "F|Award one half point based on direction (+1/2 if up, -1/2 if down). Award the other half point based on whether it is above or below the zero line (+1/2 if above zero, -1/2 if below).",
    "F|Only the direction of this line is counted for point system purposes (+1 if up, -1 if down, 0 if sideways).",
    "F|As a confirmation of current intermediate-term momentum, you should have at least one half (1/2) point from the intermediate-term momentum line (ML) in the direction you wish to trade.",
    "E|If the trend is up and the point total is plus two (+2) or more, then the trend/momentum \"Status\" is \"Bullish.\"",
    "E|Therefore, when the Status of a market is Bullish, long positions are justified.",
+   "F|\"If the trend is up and the point total is plus one and a half points or less, or if the trend is down and the point total is minus one and a half points or less (i.e., anytime the points total is between plus one and a half and minus one and a half points], then the \"Status\" of the market is \"Neutral.\"\"",
    "X|If you are long or short with the Status and it changes (or you anticipate it is on the verge of changing) from Bullish or Bearish back to Neutral, then, even if you have a loss, simply get out of the trade at the market.",
    "X|Therefore, when Status is Neutral, then \"sidelines\" is the indicated position."
   ],
   "short": [
+   "F|\"The intermediate-term momentum line (ML) is an approximately three-week moving average of the short-term momentum line (SL).\"",
+   "F|\"The short-term momentum line (SL) is an oscillator constructed by subtracting a roughly two-week moving average of the closing price from about a half-week moving average of the closing price.\"",
    "F|The trend line is a ten-week; or 50-day, moving average of the price. Award one (+1) point if the line is currently pointing up, zero (0) points if sideways, and minus one (-1) point if down.",
    "F|Award one half point based on direction (+1/2 if up, -1/2 if down). Award the other half point based on whether it is above or below the zero line (+1/2 if above zero, -1/2 if below).",
    "F|Only the direction of this line is counted for point system purposes (+1 if up, -1 if down, 0 if sideways).",
    "F|As a confirmation of current intermediate-term momentum, you should have at least one half (1/2) point from the intermediate-term momentum line (ML) in the direction you wish to trade.",
    "E|If the trend is down and the point total is minus two (-2) points or more (down to minus three), then the \"Status\" of the market is \"Bearish\" and short positions are justified.",
+   "F|\"If the trend is up and the point total is plus one and a half points or less, or if the trend is down and the point total is minus one and a half points or less (i.e., anytime the points total is between plus one and a half and minus one and a half points], then the \"Status\" of the market is \"Neutral.\"\"",
    "X|If you are long or short with the Status and it changes (or you anticipate it is on the verge of changing) from Bullish or Bearish back to Neutral, then, even if you have a loss, simply get out of the trade at the market.",
    "X|Therefore, when Status is Neutral, then \"sidelines\" is the indicated position."
   ]

@@ -3,11 +3,17 @@
   "source": "Pardo, Design, Testing and Optimization of Trading Systems (1992), ch. 2 'Step 2: Write the rules in a definitive form', printed p.13-14 (PDF p.12-13, rules read from page image, long and short)",
   "long": [
    "F|Rule 1: y is never less than 2 times x.",
+   "F|\"Definition 2: x is the length of moving average one (MA1).\" \"Definition 3: y is the length of moving average two (MA2).\" (p.13)",
+   "F|\"Formula 1: MA1 = [C(t) + C(t + 1) + . . . + C(t + x − 1)]/x\" \"Formula 2: MA2 = [C(t) + C(t + 1) + . . . + C(t + y − 1)]/y\" (p.13-14)",
+   "F|The Script defines \"Period_1\" as the number \"5\" and \"Period_2\" as 20. (p.15, read from the page image)",
    "E|Rule 2: If MA1(t) > MA2(t) and MA1(t − 1) < MA2(t − 1), then go long.",
    "X|Once long, stay long until a sell entry occurs."
   ],
   "short": [
    "F|Rule 1: y is never less than 2 times x.",
+   "F|\"Definition 2: x is the length of moving average one (MA1).\" \"Definition 3: y is the length of moving average two (MA2).\" (p.13)",
+   "F|\"Formula 1: MA1 = [C(t) + C(t + 1) + . . . + C(t + x − 1)]/x\" \"Formula 2: MA2 = [C(t) + C(t + 1) + . . . + C(t + y − 1)]/y\" (p.13-14)",
+   "F|The Script defines \"Period_1\" as the number \"5\" and \"Period_2\" as 20. (p.15, read from the page image)",
    "E|Rule 4: If MA1(t) < MA2(t) and MA1(t − 1) > MA2(t − 1), then go short.",
    "X|Once short, stay short until a buy entry occurs."
   ]
