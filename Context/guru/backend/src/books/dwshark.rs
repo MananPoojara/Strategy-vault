@@ -29,7 +29,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
-        "dwshark_32" => Some(vec![p("sym", "Symmetry (printed 0.28)", 0.28, 0.05, 0.5, 0.01), p("days", "Days a pattern stays valid (printed 25)", 25., 5., 60., 1.)]),
+        "dwshark_32" => Some(vec![p("sym", "Symmetry (printed 0.28)", 0.28, 0.05, 0.5, 0.01), p("days", "Days a pattern stays valid (printed 25)", 25., 5., 60., 1.),
+            p("delay", "Buy: 0 = at the close that crosses (package formula); 1 = at the next close (Downs as told by Kirkpatrick p.390)", 0., 0., 1., 1.)]),
         _ => None,
     }
 }
@@ -39,6 +40,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let (sym, days) = (g("sym"), g("days").round().max(2.) as usize);
+    let delay = g("delay") >= 0.5; // R4 #1035: Kirkpatrick p.390, "buy on the close of the first day after"
     let (h, l, c) = (&x.h, &x.l, &x.c);
     let shark = |t: usize| -> bool {
         if t < from + 2 { return false; }
@@ -48,7 +50,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     // the printed formulas: levels = ValueWhen(1, Shark=1, Ref(H,-2)) / Ref(L,-2); Buyok = Cross(C, levelH); Sellok = Cross(levelL, C);
     // Chk = Cum(ok) - ValueWhen(1, Shark=1, Cum(ok)) (crosses since the latest pattern); signal = ok AND Ref(Chk,-1)=0 AND Alert(Shark=1,25)
     let (mut lvl, mut cb, mut cs) = (None::<(usize, f64, f64)>, 0usize, 0usize);
-    let (mut out, mut cur) = (vec![], None::<(usize, f64)>);
+    let (mut out, mut cur, mut pend) = (vec![], None::<(usize, f64)>, None::<usize>);
     for t in from + 2..=to {
         let prev = lvl;
         if shark(t) { lvl = Some((t, h[t - 2], l[t - 2])); cb = 0; cs = 0; }
@@ -65,8 +67,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             cs += 1;
         }
+        if pend == Some(t) && !sellok && cur.is_none() { cur = Some((t, c[t])); } // a sell on the entry day cancels the buy
         if buyok {
-            if cb == 0 && valid && cur.is_none() { cur = Some((t, c[t])); }
+            if cb == 0 && valid && cur.is_none() { if delay { pend = Some(t + 1); } else { cur = Some((t, c[t])); } }
             cb += 1;
         }
     }
@@ -89,6 +92,10 @@ mod tests {
         let t = run("dwshark_32", &x, 0, 4, &Params::default()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (3, 21., 4, 9.));
+        let d = Params::from([("delay".to_string(), 1.0)]);
+        assert!(run("dwshark_32", &x, 0, 4, &d).unwrap().is_empty()); // the next day is the sell day: no buy
+        let t = run("dwshark_32", &x, 0, 3, &Params::default()).unwrap();
+        assert_eq!(t[0].legs[0].i, 3);
         assert!(run("dwshark_x", &x, 0, 4, &Params::default()).is_none());
     }
 }
