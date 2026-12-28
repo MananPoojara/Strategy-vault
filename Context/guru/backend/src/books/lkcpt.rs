@@ -414,6 +414,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some((fam.0, fam.1, d.1))
 }
 
+/// R4 #1029: the four systems the author suggests trading the other way round (p.224); default = as tested.
+const REV: &str = "Rules reversed (p.224): 1 = buy and sell swapped, 0 = as tested";
+
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
@@ -421,7 +424,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lkcpt_stoch2575" => vec![p("n", "Stochastic length", 14., 5., 30., 1.), p("thres", "Threshold (buy above, sell below 100 - it)", 25., 10., 40., 5.)],
         "lkcpt_box10" => vec![p("ch", "Box (channel) days", 10., 5., 60., 5.)],
         "lkcpt_box40" => vec![p("ch", "Box (channel) days", 40., 5., 60., 5.)],
-        "lkcpt_drv" => vec![p("n", "DRV smoothing", 10., 3., 30., 1.), p("lvl", "Cross level", 0.4, 0.1, 0.8, 0.1)],
+        "lkcpt_drv" => vec![p("n", "DRV smoothing", 10., 3., 30., 1.), p("lvl", "Cross level", 0.4, 0.1, 0.8, 0.1), p("rev", REV, 0., 0., 1., 1.)],
         "lkcpt_osc" => vec![p("s", "Short MA", 10., 3., 30., 1.), p("l", "Long MA", 40., 20., 100., 5.)],
         "lkcpt_osc_adx" => vec![p("s", "Short MA", 10., 3., 30., 1.), p("l", "Long MA", 40., 20., 100., 5.), p("adx", "ADX below", 30., 15., 50., 5.)],
         "lkcpt_spop" | "lkcpt_spop_rev" => vec![p("n", "Stochastic length", 14., 5., 30., 1.), p("thres", "Pop threshold (75/25)", 25., 10., 40., 5.)],
@@ -429,7 +432,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lkcpt_dema" => vec![p("s", "Short EMA", 8., 3., 20., 1.), p("l", "Long EMA", 18., 10., 50., 1.), p("d", "Trigger EMA", 9., 3., 20., 1.)],
         "lkcpt_pctf" => vec![p("reg", "Regression bars", 5., 3., 30., 1.), p("ma", "Trigger average", 3., 2., 20., 1.)],
         "lkcpt_vidya" => vec![p("a_s", "Short alpha", 0.2, 0.05, 0.5, 0.05), p("a_l", "Long alpha", 0.1, 0.02, 0.3, 0.02)],
-        "lkcpt_qstick8" => vec![p("q", "QStick length", 8., 3., 30., 1.), p("a", "Average length", 8., 3., 30., 1.)],
+        "lkcpt_qstick8" => vec![p("q", "QStick length", 8., 3., 30., 1.), p("a", "Average length", 8., 3., 30., 1.), p("rev", REV, 0., 0., 1., 1.)],
         "lkcpt_qstick20" => vec![p("q", "QStick length", 20., 3., 30., 1.), p("a", "Average length", 20., 3., 30., 1.)],
         "lkcpt_cmo" => vec![p("n", "CMO length", 10., 5., 30., 1.), p("a", "Average length", 10., 3., 30., 1.)],
         "lkcpt_tdline1" => vec![p("str", "TD line strength", 1., 1., 5., 1.)],
@@ -439,7 +442,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lkcpt_obos" => vec![],
         "lkcpt_kurt03" => vec![p("alpha", "Kurtosis alpha", 0.03, 0.01, 0.3, 0.01), p("mo", "Momentum length", 3., 1., 10., 1.)],
         "lkcpt_kurt10" => vec![p("alpha", "Kurtosis alpha", 0.10, 0.01, 0.3, 0.01), p("mo", "Momentum length", 3., 1., 10., 1.)],
-        "lkcpt_fsrs" | "lkcpt_123" | "lkcpt_ons" | "lkcpt_qp" | "lkcpt_gap" => vec![],
+        "lkcpt_123" => vec![p("rev", REV, 0., 0., 1., 1.)],
+        "lkcpt_fsrs" | "lkcpt_ons" | "lkcpt_qp" | "lkcpt_gap" => vec![],
         "lkcpt_tts3" => vec![p("rsi", "RSI length", 14., 5., 30., 1.), p("avg", "RSI average", 3., 2., 20., 1.)],
         "lkcpt_tts10" => vec![p("rsi", "RSI length", 14., 5., 30., 1.), p("avg", "RSI average", 10., 2., 20., 1.)],
         "lkcpt_fib" => vec![p("set", "Extreme days", 14., 5., 30., 1.), p("opp", "Opposite trigger days", 4., 2., 10., 1.)],
@@ -542,7 +546,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let lv = g("lvl");
             let up: Vec<bool> = (0..n).map(|i| i > 0 && r[i] > -lv && r[i - 1] < -lv).collect();
             let dn: Vec<bool> = (0..n).map(|i| i > 0 && r[i] < lv && r[i - 1] > lv).collect();
-            sar_lvl(up, dn, "DRV crossed above -0.4", "DRV crossed below 0.4")
+            let (lw, sw) = ("DRV crossed above -0.4", "DRV crossed below 0.4");
+            if g("rev") >= 0.5 { sar_lvl(dn, up, sw, lw) } else { sar_lvl(up, dn, lw, sw) }
         }
         "lkcpt_osc" | "lkcpt_osc_adx" => {
             let (a, b) = (sma(c, u("s")), sma(c, u("l")));
@@ -645,7 +650,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let co: Vec<f64> = (0..n).map(|i| c[i] - op[i]).collect();
             let q = sma(&co, u("q"));
             let qa = sma(&q, u("a"));
-            sar_lvl((0..n).map(|i| crate::connors::dm_gt(q[i], qa[i], c[i])).collect(), (0..n).map(|i| crate::connors::dm_gt(qa[i], q[i], c[i])).collect(), "QStick above its average", "QStick below its average")
+            let up: Vec<bool> = (0..n).map(|i| crate::connors::dm_gt(q[i], qa[i], c[i])).collect();
+            let dn: Vec<bool> = (0..n).map(|i| crate::connors::dm_gt(qa[i], q[i], c[i])).collect();
+            let (lw, sw) = ("QStick above its average", "QStick below its average");
+            // qstick20 has no "rev" (g gives NaN): it stays as tested
+            if g("rev") >= 0.5 { sar_lvl(dn, up, sw, lw) } else { sar_lvl(up, dn, lw, sw) }
         }
         "lkcpt_cmo" => {
             let m = u("n");
@@ -807,11 +816,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "lkcpt_123" => {
             let (_, sk, sdd) = stoch(x, 9);
+            let (bottom, top) = if g("rev") >= 0.5 { (A::Sell, A::Buy) } else { (A::Buy, A::Sell) };
             el(x, from, to, |i, st, ord| {
                 exit1(st, i, c, &sd30, ord);
                 if i < 4 { return None }
-                if c[i] > c[i - 1] && c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3] && gt100(sk[i], sk[i - 1]) && gt100(50.0, sdd[i]) { ord.push(mkt(A::Buy, "1-2-3 bottom")) }
-                if c[i] < c[i - 1] && c[i - 1] > c[i - 2] && c[i - 2] > c[i - 3] && gt100(sk[i - 1], sk[i]) && gt100(sdd[i], 50.0) { ord.push(mkt(A::Sell, "1-2-3 top")) }
+                if c[i] > c[i - 1] && c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3] && gt100(sk[i], sk[i - 1]) && gt100(50.0, sdd[i]) { ord.push(mkt(bottom, "1-2-3 bottom")) }
+                if c[i] < c[i - 1] && c[i - 1] > c[i - 2] && c[i - 2] > c[i - 3] && gt100(sk[i - 1], sk[i]) && gt100(sdd[i], 50.0) { ord.push(mkt(top, "1-2-3 top")) }
                 None
             })
         }
@@ -937,5 +947,16 @@ mod tests {
     fn day_of_week() {
         assert_eq!(dow("2024-01-01"), 1); // Monday
         assert_eq!(dow("1998-12-31"), 4); // Thursday
+    }
+    #[test]
+    fn r4_1029_rules_reversed_flips_every_side() {
+        let rows: Vec<crate::Row> = (0..200).map(|i| { let c = 100. + 10. * (i as f64 / 7.).sin(); crate::Row { ticker: "T".into(), date: format!("2000-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: c - 0.5 * (i as f64 / 3.).cos(), high: c + 1., low: c - 1., close: c, volume: None } }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        for id in ["lkcpt_drv", "lkcpt_qstick8"] {
+            let a = run(id, &x, 0, 199, &Params::new()).unwrap();
+            let b = run(id, &x, 0, 199, &Params::from([("rev".into(), 1.)])).unwrap();
+            assert!(!a.is_empty() && a.len() == b.len(), "{id}");
+            assert!(a.iter().zip(&b).all(|(p, q)| p.dir == -q.dir && p.legs[0].i == q.legs[0].i), "{id}");
+        }
     }
 }
