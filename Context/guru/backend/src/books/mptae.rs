@@ -70,7 +70,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|\"it should be preceded by at least an intermediate decline\"; \"the gap day should be accompanied by exceptionally heavy volume\" (p.190)",
             "E|\"an attempt to close the gap should be made within 2 to 4 days, and the price should take out the high of the day of the gap\" (p.190): buy stop at the gap day's high after the attempt",
             "X|[Our choice] sell after a close below the high of the day before the gap (the gap is filled)"],
-          "[R4 #1064, 4 choices] intermediate decline = the close before the gap at least p.decline % (10) under the highest close of the previous p.look sessions (63); exceptionally heavy = p.mult (2) times the average volume of the previous 50 sessions; an attempt = a low under the gap day's low on day 2, 3 or 4 after it, by at least p.depth % of the gap (0 = any); exit as above. The book sets no life for the order: it stands until a newer such gap replaces it; p.lapse = 1 cancels it after the 4th day. Long only.") },
+          "[R4 #1064, 4 choices] intermediate decline = the close before the gap at least p.decline % (10) under the highest close of the previous p.look sessions (63); exceptionally heavy = p.mult (2) times the average volume of the previous 50 sessions; an attempt = a low under the gap day's low on day 2, 3 or 4 after it, by at least p.depth % of the gap (0 = any); exit as above. The book sets no life for the order: it stands until a newer such gap replaces it or a position is open; p.lapse = 1 cancels it after the 4th day. Long only.") },
         d("mptae_tasuki", "Tasuki gap continuation", "Ch.16 · Candlesticks (p.365-367)",
           &["F|After an advance, a white line gaps up (window); a black line opens in its body, closes below it and does not close the gap (Figure 16.34)",
             "E|\"usually followed by higher prices\" (p.367): [Our choice] buy at the black line's close. The downside gap is the exact opposite",
@@ -924,6 +924,7 @@ fn break_gap(x: &Ctx, from: usize, to: usize, decline: f64, look: usize, mult: f
             && x.c[i - 1] <= x.c[i - look..i].iter().copied().fold(f64::MIN, f64::max) * (1. - decline) {
             (gap, tried) = (Some(i), None);
         }
+        if cur.is_some() { (gap, tried) = (None, None); } // no order waits behind an open position
     }
     if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
     out
