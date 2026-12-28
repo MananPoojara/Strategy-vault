@@ -3674,7 +3674,7 @@ mod tests {
         use crate::books::{jbeft,jbhsms,jbsmsw,jbtifm,jbtywr};
         let cat:Vec<StrategyDef>=jbsmsw::catalogue().into_iter().chain(jbhsms::catalogue()).chain(jbeft::catalogue()).chain(jbtywr::catalogue()).chain(jbtifm::catalogue()).chain(crate::books::jbhpp::catalogue()).collect();
         let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
-        assert_eq!(admitted.len(),2+22+3+2+3+2+1+1+1,"{admitted:?}"); // + jbeft_oc_osc, admitted by the intraday EP block (lane K45); + jbhsms_stk_nem (lane K58, D1-33)
+        assert_eq!(admitted.len(),2+23+3+2+3+2+1+1+1,"{admitted:?}"); // + jbeft_oc_osc, admitted by the intraday EP block (lane K45); + jbhsms_stk_nem (lane K58, D1-33)
         assert!(cat.iter().filter(|d|reviewed_cash_rule(d)).all(|d|d.status==Status::Live));
         let us=NativeEvidence::us_test_fixture();let ind=NativeEvidence::india_test_fixture();
         for d in cat.iter().filter(|d|reviewed_cash_rule(d) && !intraday_p1(d)) { // the EP minute rule: intraday_ep::ep_admission_and_tickers
