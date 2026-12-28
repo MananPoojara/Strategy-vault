@@ -447,7 +447,7 @@ fn gaps(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> 
             let day_of_month: u32 = d[8..10].parse().unwrap_or(0);
             if weekday == 0 || (weekday == 4 && (15..=21).contains(&day_of_month)) || d[..7] != prev[..7] { continue; }
         }
-        let (Some(m), Some(pm)) = (crate::intraday_w2b::day(x, i), crate::intraday_w2b::day(x, i - 1)) else { continue };
+        let (Some(m), Some(pm)) = (crate::intraday_w2b::day(x, i), crate::intraday_w2b::full_day(x, i - 1)) else { continue };
         let Some(c) = pm.last().map(|z| z.c) else { continue };
         let ms: Vec<crate::intraday::Bar1> = m.iter().copied().collect();
         let Some((d, e, parts, why)) = gap_day(&ms, c, half, side) else { continue };
@@ -497,7 +497,7 @@ fn squeeze5_day(bars: &[&[crate::intraday::Bar1]], inside: &[bool], mom: &[f64],
 
 /// Adds one regular session to the continuous 5-minute chart and returns its minutes.
 fn five_push(x: &Ctx, i: usize, h: &mut Vec<f64>, l: &mut Vec<f64>, c: &mut Vec<f64>) -> Option<Vec<crate::intraday::Bar1>> {
-    let ms: Vec<crate::intraday::Bar1> = crate::intraday_w2b::day(x, i)?.iter().copied().filter(|z| (570..960).contains(&z.m)).collect();
+    let ms: Vec<crate::intraday::Bar1> = crate::intraday_w2b::full_day(x, i)?.iter().copied().filter(|z| (570..960).contains(&z.m)).collect();
     for b in chunk(&ms, 5) {
         h.push(b.iter().fold(f64::MIN, |a, z| a.max(z.h)));
         l.push(b.iter().fold(f64::MAX, |a, z| a.min(z.l)));
@@ -811,7 +811,7 @@ fn pivots(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade
             }
             _ => vec![],
         };
-        let (Some(m), Some(pm)) = (crate::intraday_w2b::day(x, i), crate::intraday_w2b::day(x, i - 1)) else { continue };
+        let (Some(m), Some(pm)) = (crate::intraday_w2b::day(x, i), crate::intraday_w2b::full_day(x, i - 1)) else { continue };
         let Some(c) = pm.last().map(|z| z.c) else { continue };
         let daily = floor(pm.iter().map(|z| z.h).fold(f64::MIN, f64::max), pm.iter().map(|z| z.l).fold(f64::MAX, f64::min), c);
         let higher: Vec<f64> = [higher_pivots(x, i, &week), higher_pivots(x, i, &month)].into_iter().flatten().flatten().collect();
@@ -857,8 +857,9 @@ fn squeeze(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
             }
         }
         if let Some((d, sig)) = pend_entry.take() {
-            let mut t = new_trade(d, i, x.o[i], "open"); t.signal_i = sig;
-            let st = if sa > 0. && atr14[sig].is_finite() { x.o[i] - d * sa * atr14[sig] } else { f64::NAN };
+            let e = crate::intraday::open_entry(x, i, x.o[i]).0; // R4 #988 (a)
+            let mut t = new_trade(d, i, e, "open"); t.signal_i = sig;
+            let st = if sa > 0. && atr14[sig].is_finite() { e - d * sa * atr14[sig] } else { f64::NAN };
             cur = Some((t, st)); // the stop rests from the bar after entry
         }
         if let Some((t, st)) = cur.as_ref() {
@@ -962,9 +963,12 @@ fn propulsion(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
         let d = if f[k] > s[k] && x.c[k] > f[k] { 1. } else if f[k] < s[k] && x.c[k] < f[k] { -1. } else { 0. };
         if d == 0. || !(side == 0. || side == d) { continue; }
         let bid = f[k];
-        let fill = if d > 0. { if x.o[i] <= bid { Some(x.o[i]) } else if x.l[i] <= bid { Some(bid) } else { None } }
-                   else if x.o[i] >= bid { Some(x.o[i]) } else if x.h[i] >= bid { Some(bid) } else { None };
+        let (eo, eh, el) = crate::intraday::entry_bar(x, i); // R4 #1096
+        let fill = if d > 0. { if eo <= bid { Some(eo) } else if el <= bid { Some(bid) } else { None } }
+                   else if eo >= bid { Some(eo) } else if eh >= bid { Some(bid) } else { None };
         let Some(px) = fill else { continue };
+        let px = crate::intraday::open_entry(x, i, px).0; // R4 #988 (a)
+        let Some(px) = crate::intraday::limit_fill(x, i, d, bid, px) else { continue };
         let pct = px * (1. - d * sp);
         let st = if d > 0. { s[k].min(pct) } else { s[k].max(pct) };
         let mut t = new_trade(d, i, px, "limit"); t.signal_i = k;

@@ -190,7 +190,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let Some(mut b) = crate::intraday_w2b::day(x, i) else { continue };
             // R4 #897: a level equal to the minute's high or low is touched (float levels): relative tolerance 1e-9
             for z in &mut b { z.h += z.h * 1e-9; z.l -= z.l * 1e-9; }
-            let Some((_, px, st, at, xat)) = stop_entry_day_at(&b, 0, &[Level { up: d > 0.0, px: lvl }], &|_, f| Some(Level { up: d < 0.0, px: f - d * sl })) else { continue };
+            let (b, lvl) = crate::intraday::gapped_entry(x, i, &b, d, lvl);
+            let b = crate::intraday::from_entry(b, crate::intraday::late_bar(i)); // R4 #1077 (2)
+            let Some((_, px, st, at, xat)) = stop_entry_day_at(b, 0, &[Level { up: d > 0.0, px: lvl }], &|_, f| Some(Level { up: d < 0.0, px: f - d * sl })) else { continue };
             let t = new_trade(d, i, px, "stop", i - 1);
             let t = match st { Some(xp) => finish(t, i, xp, i, "Stop loss ($2,500)"), None => finish(t, i, x.c[i], i, "End of day") };
             out.push(crate::intraday::filled(&x.r[i].ticker, t, at, xat)); // R4 #725
