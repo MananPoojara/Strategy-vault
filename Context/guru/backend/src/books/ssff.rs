@@ -270,18 +270,21 @@ fn max_yield(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let (Some(mine), Some(usd)) = (x.series(own), x.series("FX3M_USD_release")) else { return vec![] };
     let others: Vec<&[f64]> = CURRENCIES.iter().filter(|c| c.1 != own).filter_map(|c| x.series(c.1)).collect();
     if others.len() != 4 { return vec![]; }
-    let mut hc = 0.0_f64;
+    // the 25% is of the quoted price; the fall itself is measured on the back-adjusted closes
+    let raw = sym.and_then(crate::futures::quoted_close);
+    let quoted = |i: usize| raw.and_then(|m| m.get(&x.r[i].date)).copied().unwrap_or(x.c[i]);
+    let (mut hc, mut room) = (0.0_f64, 0.0_f64);
     let mut stopped = false;
     targets(x, from, to, |i, t| {
         if i > 0 && x.r[i].date[0..4] != x.r[i - 1].date[0..4] {
             let top = mine[i] > usd[i] && others.iter().all(|o| mine[i] > o[i]); // a missing rate blocks the buy
-            if t.is_none() || stopped { hc = x.c[i]; }
+            if t.is_none() || stopped { hc = x.c[i]; room = 0.25 * quoted(i); }
             stopped = false;
             return Some(f64::from(u8::from(top)));
         }
         if t.is_some() {
-            hc = hc.max(x.c[i]);
-            if x.c[i] <= 0.75 * hc { stopped = true; return Some(0.); }
+            if x.c[i] > hc { hc = x.c[i]; room = 0.25 * quoted(i); }
+            if hc - x.c[i] >= room { stopped = true; return Some(0.); }
         }
         None
     })
@@ -294,14 +297,15 @@ fn fed_direction(x: &Ctx, from: usize, to: usize, short: bool) -> Vec<Trade> {
         if t.is_finite() { if prev.is_finite() && t != prev { up = Some(t > prev); } prev = t; }
         up
     }).collect();
-    let (mut low, mut stopped) = (f64::INFINITY, false);
+    let raw = crate::futures::ctx_market(x).and_then(|m| crate::futures::quoted_close(m.sym));
+    let quoted = |i: usize| raw.and_then(|m| m.get(&x.r[i].date)).copied().unwrap_or(x.c[i]);
+    let (mut low, mut room, mut stopped) = (f64::INFINITY, 0.0_f64, false);
     targets(x, from, to, |i, t| {
         let r = raising[past + i]?;
         if !short { return Some(f64::from(u8::from(!r))); }
         if !r { stopped = false; return Some(0.); }
-        if t.is_none() { low = x.c[i]; }
-        low = low.min(x.c[i]);
-        if x.c[i] >= 1.2 * low && t.is_some() { stopped = true; }
+        if t.is_none() || x.c[i] < low { low = x.c[i]; room = 0.2 * quoted(i); }
+        if x.c[i] - low >= room && t.is_some() { stopped = true; }
         Some(if stopped { 0. } else { -1. })
     })
 }
