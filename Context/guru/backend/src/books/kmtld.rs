@@ -24,6 +24,10 @@ const ASC: &str = "kmtldpp_ascending_base";
 
 const NOTE_ASC: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed (pdf pp.313-314): an ascending base is 9 to 18 weeks long with three sharp pullbacks, each pullback ending just above the low of the previous one; buy the breakout. Stop 7 to 8 percent (p.25), 8 used. Read on weekly bars, the breakout being the first daily close above the highest high of the completed weeks of the formation. Choices: (1) a pullback = a run of weeks closing below the week before, and there are exactly three; (2) no least depth is asked for 'sharp' (option `sharp`); (3) no fill is printed, so the close signal is bought at the next open (option fill = 1: at the close, not tradable); (4) the exit above the stop is the authors' Seven-Week Rule as on the card kmtldpp_sevenweek. No volume test (the passage states none). Long only, one position per stock.";
 
+const LSFB: &str = "kmtldpp_failed_base_short";
+
+const NOTE_LSFB: &str = "[4 counted unstated choices (R4 #1059, #1066); UNVERIFIED] Printed: short a late-stage base, usually the third or later formed on the way up (pdf p.221), on the immediate breach of the 50-day average on very heavy volume (p.222); stop 3 to 5 percent, the tighter 3 percent when the stock rallies on above-average volume (p.209); target 20 to 30 percent (p.210), 25 to 30 for this set-up (p.222). Used: stop 5 percent, 3 percent from the day after a rise on above-average volume; cover 25 percent under the entry. A breakout = the base of the card kmtldpp_base_breakout (6 weeks, 4 down weeks, volume 1.5 times the 50-day average); it has failed when the 50-day line breaks before the stock gained 20 percent. Choices: (1) bases are counted when each breakout level is above the last one, and a base deeper than the limit restarts the count; (2) a base may be at most 35 percent deep (option `depth`); (3) 'very heavy' = 1.5 times the 50-day average (option `heavy`); (4) no fill is printed, so the close signal is sold at the next open (option fill = 1: at the close, not tradable). Option add = 1 (p.222): while short, a rise on volume 35 percent under average adds a second short at the next open (listed as its own trade), stopped at that day's high and covered 25 percent lower. Not applied: a stock falling out of a late base without a breakout, and the bear-market timing the authors advise. Borrowing is not modelled. Short only, no costs.";
+
 const ROCKET: &str = "kmtldpp_rocket_short";
 
 const NOTE_ROCKET: &str = "[3 counted unstated choices (R4 #1059); UNVERIFIED] Printed (pdf pp.241-244): a stock that rises 4.5 times or more from its launch point, usually in four weeks or less, where the launch is a breakout from a consolidation on more than twice average volume and a later consolidation of more than two weeks resets it; short when it trades below the low of the first down day off the peak; stop at the peak; cover 50 percent below the peak. Choices: (1) a consolidation = the highest high of the last 50 sessions (option `look`) is at least 11 sessions old, and that high is the launch point; (2) the breakout is a close above it (volume against the 50 sessions before, the average the book prints for gap-ups, p.187); (3) a down day = a close under the previous close. Four weeks = 20 sessions. Borrowing the shares is not modelled; the authors could borrow only half of these stocks. Short only, one position per stock, no costs.";
@@ -69,15 +73,32 @@ pub fn catalogue() -> Vec<StrategyDef> {
         rules: &[
             "E|\"three sharp pull-backs in an overall ascending formation of 9 to 18 weeks long with each pullback ending just above the low of the previous pullback\" (pdf p.313); buy the breakout (p.314)",
             "X|\"Use an automatic 7-8% stop-loss on every purchase\" (p.25); the Seven-Week Rule"],
-        notes: NOTE_ASC, claim: None }]
+        notes: NOTE_ASC, claim: None },
+    StrategyDef { id: LSFB, name: "Late-stage failed-base short: third base or later breaks the 50-day average on heavy volume", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
+        dir: "Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"usually the third or later base formed on the way up\" (pdf p.221); \"shorting the immediate breach of the 50-day moving average would have been the proper entry point\", on very heavy volume (p.222)",
+            "X|\"Set stop-losses at an average of 3-5 percent, using the tighter 3 percent stop if the stock begins to rally against you on strong, above-average volume\" (p.209)",
+            "X|\"set a downside profit target objective of 20-30 percent\" (p.212)"],
+        notes: NOTE_LSFB, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == BASE { return Some(("kmtld_base", "O'Neil disciple base breakout", "weekly base, volume breakout")); }
+    if id == LSFB { return Some(("kmtld_lsfb", "O'Neil disciple failed-base short", "late-stage base, 50-day break")); }
     if id == ASC { return Some(("kmtld_ascending", "O'Neil disciple ascending base", "three rising pullbacks, breakout")); }
     if id == ROCKET { return Some(("kmtld_rocket", "O'Neil disciple rocket-stock short", "4.5-fold run, first down day")); }
     if id == MDM { return Some(("kmtld_mdm", "O'Neil disciple market direction", "follow-through buys, distribution-day sells")); }
     (id == ID).then_some(("kmtld", "Trade Like an O'Neil Disciple", "pocket pivot, Seven-Week Rule")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let opt = |key, label| ParamDef { key, label, def: 0., min: 0., max: 1., step: 1. };
+    if id == LSFB { return Some(vec![
+        ParamDef { key: "stage", label: "Least base number (printed: third or later)", def: 3., min: 2., max: 5., step: 1. },
+        ParamDef { key: "heavy", label: "'Very heavy' volume, multiple of the 50-day average (not stated)", def: 1.5, min: 1., max: 3., step: 0.25 },
+        ParamDef { key: "depth", label: "Deepest base that keeps the count, percent (not stated)", def: 35., min: 15., max: 60., step: 5. },
+        ParamDef { key: "stop", label: "Stop above the entry, percent (printed 3-5)", def: 5., min: 3., max: 8., step: 1. },
+        ParamDef { key: "cover", label: "Profit target, percent (printed 20-30)", def: 25., min: 15., max: 35., step: 5. },
+        ParamDef { key: "add", label: "1 = add a short on a dry rally day (p.222)", def: 0., min: 0., max: 1., step: 1. },
+        crate::connors::fill_param(),
+    ]); }
     if id == ASC { return Some(vec![
         ParamDef { key: "sharp", label: "Least depth of each pullback, percent (not stated)", def: 0., min: 0., max: 20., step: 1. },
         ParamDef { key: "stop", label: "Automatic stop, percent below the entry (printed 7-8)", def: 8., min: 4., max: 12., step: 1. },
@@ -389,8 +410,74 @@ fn rocket(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+/// Late-stage failed-base short (pp.209-222). `add` units are separate trades with their own stop.
+fn failed_base(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (depth, heavy, third) = (g("depth", 35.) / 100., g("heavy", 1.5), g("stage", 3.) as usize);
+    let (stop_pct, cover, close_fill, add) = (g("stop", 5.) / 100., g("cover", 25.) / 100., at_close(p), g("add", 0.) >= 0.5);
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let a50 = sma(c, 50);
+    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+    let (w, last) = super::btp::weekly(x.r);
+    let kind = if close_fill { "close" } else { "open" };
+    let trade = |e: usize, px: f64, t: usize, fill: f64, why: &str, open: bool| Trade { dir: -1., legs: vec![Leg { i: e, px, w: 1.0 }], exit_i: t, exit_px: fill, reason: why.into(), entry_kind: kind, signal_i: t, open, exits: vec![] };
+    let mut out: Vec<Trade> = Vec::new();
+    let (mut stage, mut top, mut armed) = (0usize, 0.0f64, None::<f64>);
+    // main short: (entry bar, price, stop percent); added unit: (entry bar, price, stop price)
+    let (mut pos, mut extra): (Option<(usize, f64, f64)>, Option<(usize, f64, f64)>) = (None, None);
+    let (mut pend, mut pend_add) = (false, None::<f64>);
+    for t in 1..=to {
+        if pend { pos = Some((t, o[t], stop_pct)); pend = false; }
+        if let Some(stop) = pend_add.take() { if pos.is_some() { extra = Some((t, o[t], stop)); } }
+        // resting stop first, then the target; a close fill holds from the next bar
+        if let Some((e, px, pct)) = pos {
+            if !(close_fill && e == t) {
+                let (stop, target) = (px * (1. + pct), px * (1. - cover));
+                if h[t] >= stop { out.push(trade(e, px, t, o[t].max(stop), "stop above the entry", false)); pos = None; }
+                else if l[t] <= target { out.push(trade(e, px, t, o[t].min(target), "profit target", false)); pos = None; }
+            }
+        }
+        if let Some((e, px, stop)) = extra {
+            if !(close_fill && e == t) {
+                if h[t] > stop { out.push(trade(e, px, t, o[t].max(stop), "added unit: over the dry day's high", false)); extra = None; }
+                else if l[t] <= px * (1. - cover) { out.push(trade(e, px, t, o[t].min(px * (1. - cover)), "added unit: profit target", false)); extra = None; }
+            }
+        }
+        if t < 50 || !vol[t].is_finite() { continue; }
+        let mean = vol[t - 50..t].iter().sum::<f64>() / 50.;
+        if let Some((e, px, _)) = pos {
+            if t > e && c[t] > c[t - 1] {
+                if vol[t] > mean { pos = Some((e, px, stop_pct.min(0.03))); }
+                if add && extra.is_none() && vol[t] <= 0.65 * mean && t < to {
+                    if close_fill { extra = Some((t, c[t], h[t])); } else { pend_add = Some(h[t]); }
+                }
+            }
+        }
+        let n = last.partition_point(|&k| k < t);
+        if let Some((pivot, downs, deep)) = base(&w[..n], c[t - 1], c[t], 6) {
+            if deep > depth { (stage, top, armed) = (0, 0., None); }
+            else if downs >= 4 && vol[t] >= 1.5 * mean && pivot > top {
+                (stage, top) = (stage + 1, pivot);
+                armed = (stage >= third).then_some(pivot);
+            }
+        }
+        if armed.is_some_and(|b| h[t] >= 1.2 * b) { armed = None; }
+        if armed.is_some() && c[t] < a50[t] && c[t - 1] >= a50[t - 1] && vol[t] >= heavy * mean {
+            armed = None;
+            if pos.is_none() && t >= from && t < to {
+                if close_fill { pos = Some((t, c[t], stop_pct)); } else { pend = true; }
+            }
+        }
+    }
+    if let Some((e, px, _)) = pos { out.push(trade(e, px, to, c[to], "open", true)); }
+    if let Some((e, px, _)) = extra { out.push(trade(e, px, to, c[to], "open", true)); }
+    out.sort_by_key(|t| t.legs[0].i);
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == BASE { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p, false)); }
+    if id == LSFB { return (from < to && to < x.r.len()).then(|| failed_base(x, from, to, p)); }
     if id == ASC { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p, true)); }
     if id == ROCKET { return (from < to && to < x.r.len()).then(|| rocket(x, from, to, p)); }
     if id == MDM && from < to && to < x.r.len() {
@@ -474,6 +561,23 @@ mod tests {
         let t = run(BASE, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 71, 72));
         assert!((t[0].exit_px - 102. * 0.92).abs() < 1e-9);
+    }
+    /// The base-breakout bars above, then a break of the 50-day line on three times the volume: sold at the next open, covered 25 % lower.
+    #[test]
+    fn a_failed_base_is_shorted_on_the_50_day_break() {
+        let closes = [70., 75., 80., 85., 90., 95., 99., 95., 92., 89., 86., 88., 90., 93.];
+        let mut b: Vec<(f64, f64, f64, f64, f64)> = closes.iter().enumerate().flat_map(|(k, &c)| vec![(c, if k == 6 { 100. } else { c + 0.5 }, c - 0.5, c, 1000.); 5]).collect();
+        b.extend([(95., 102.5, 94., 102., 2000.), (101., 101., 80., 81., 3000.), (80., 80.5, 79., 80., 1000.), (80., 80., 58., 59., 1000.)]);
+        let month = [31, 28, 31, 30, 31, 30];
+        let rows: Vec<Row> = b.iter().enumerate().map(|(i, &(o, h, l, c, v))| {
+            let (mut d, mut m) = (i / 5 * 7 + i % 5, 0);
+            while d >= month[m] { d -= month[m]; m += 1; }
+            Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", m + 1, d + 1), open: o, high: h, low: l, close: c, volume: Some(v) }
+        }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let p = Params::from([("stage".to_string(), 1.)]);
+        let t = run(LSFB, &x, 0, rows.len() - 1, &p).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1, 72, 80., 73, 60.));
     }
     /// Invented bars: 20 falling bars, a low closing at its high, three quiet days, a 2 % day on more volume (day 5), bought next open and cancelled under that day's low.
     #[test]
