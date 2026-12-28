@@ -12,7 +12,7 @@ pub const PCT: &str = "SP500_PCT_ABOVE_10W";
 const PCT_SERIES: &[&str] = &[PCT];
 pub const BULL: &str = "SP500_BULLISH_PCT";
 const BULL_SERIES: &[&str] = &[BULL];
-const IDS: [&str; 19] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "pnf_pct10", "pnf_sector_bp", "pnf_trend_filter", "pnf_bullish_pct", "pnf_stock_rs", "pnf_market_lows", "pnf_pullback"];
+const IDS: [&str; 21] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "pnf_pct10", "pnf_sector_bp", "pnf_trend_filter", "pnf_bullish_pct", "pnf_stock_rs", "pnf_market_lows", "pnf_pullback", "pnf_selling_climax", "pnf_short_rally"];
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#364) + declared readings] Point-and-figure chart of daily highs and lows, standard box scale, 3-box reversal (an X column extends on the high first, else reverses on the low; O columns mirror). A high fills an X box at or above its price; a low fills an O box only at or below it (Dorsey D051140 pdf pp.44, 46; R4 #1051). A signal fills at its box price, or at the open if that is already past it. A position open at the last bar is marked at its close. The fixed dollar box scale is meant for real share prices. Printed success rates have not been compared.";
 
@@ -94,6 +94,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "E|Dorsey's Trading Tips pdf p.119: a stock making higher bottoms while the market makes lower lows shows demand, hold or add. Buy when the index's lowest close of the last N days is below that of the N days before, and the stock's is above",
         "X|p.119: the market makes a new high and the stock does not: index closes above its highest close of the previous N days, stock does not",
         "F|[2 unstated] (1) N = 63 trading days (a quarter); (2) judged on each day's close and filled there (no waiting day). The book names the Dow; the served benchmark is used, as it allows the S&P 500"]) });
+    v.push(StrategyDef { notes: "Weekly, not point and figure: judged at each week's last close. Long or cash. Printed results have not been compared.",
+        ..d(IDS[19], "Selling climax: a new 52-week low in the week and a higher weekly close", "dotip", "Long", &[
+        "E|Dorsey's Trading Tips pdf pp.155-156: the stock makes a new 52-week low during the week and closes the week above the prior week's close (an aggressive, intermediate-term bottom)",
+        "X|no exit is printed: sold after N weeks",
+        "F|[2 unstated] (1) N = 13 weeks (a quarter, for the printed 'intermediate-term'); (2) bought at the close of the climax week"]) });
+    v.push(StrategyDef { notes: "Single stocks against the market benchmark (S&P 500 for US stocks, NIFTY 50 for Indian ones). Short or cash. Entry fills at that day's close. Printed results have not been compared.", needs_series: &["BENCH.C"],
+        ..d(IDS[20], "P&F short: after a triple bottom break in a weak downtrend, short the rally", "dotip", "Short", &[
+        "E|Dorsey's Trading Tips pdf pp.160-162: stock below its trend line, weak relative strength, a triple bottom broken: short the rally to resistance, the middle of the ten-week band (the 50-day average)",
+        "X|buy stop: cover on the next double top buy signal",
+        "F|[2 unstated] (1) the buy stop is that double top (the book says set one, not where); (2) the setup stays open until a double top buy or a new uptrend. The book says not all its listed conditions are needed; sector conditions are not run"]) });
     v.push(StrategyDef { status: Status::NeedsData("point-in-time sector member lists (the book wants 100 or more stocks per sector, p.268)"), dir: "Long",
         ..b(IDS[13], "Sector Bullish Percent reversal", &[], &["E|Dorsey p.266-275: buy a sector on a reversal up from below 30 percent bullish", "X|defense on a reversal down from above 70"]) });
     v.push(d(IDS[14], "P&F signals with the 45-degree trend line: longs above the bullish support line only, shorts below the bearish resistance line only", "dotip", "Long/Short", &[
@@ -149,7 +159,7 @@ pub fn bullish_series(cat: &crate::baskets::Catalogue) -> Option<std::collection
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let i = IDS.iter().position(|x| *x == id)?;
-    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix", "Percent above 10 weeks", "Sector Bullish Percent", "Trend-line filter", "Market Bullish Percent", "Stock relative strength", "Strength in a falling market", "Pullback to support"][i];
+    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days", "RS pair switch", "RS column rotation", "Country ETF matrix", "Percent above 10 weeks", "Sector Bullish Percent", "Trend-line filter", "Market Bullish Percent", "Stock relative strength", "Strength in a falling market", "Pullback to support", "Weekly selling climax", "Short the rally"][i];
     Some(("pnf", "Point-and-figure patterns", v))
 }
 
@@ -164,7 +174,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_signal_reversed" | "pnf_trend_filter" => vec![short],
         "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_pct10" | "pnf_bullish_pct" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
-        "pnf_sector_bp" | "pnf_pullback" => vec![],
+        "pnf_sector_bp" | "pnf_short_rally" => vec![],
+        "pnf_pullback" => vec![p("within", "Instead of the line itself: buy within this percent above it, with positive relative strength in X's (Dorsey p.193-194 prints 10; 0 = off)", 0., 0., 25., 1.)],
+        "pnf_selling_climax" => vec![p("weeks", "Weeks held", 13., 1., 52., 1.)],
         "pnf_market_lows" => vec![p("days", "Window in trading days", 63., 5., 252., 1.)],
         "pnf_stock_rs" => vec![p("box", "Relative-strength box, percent", 6.5, 1., 10., 0.5), p("columns", "Enter only while the RS chart is also in a column of X's (1 = yes)", 0., 0., 1., 1.)],
         "pnf_ad10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
@@ -249,6 +261,26 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         return Some(timing(x, from, to, &want, false, "relative strength sell signal"));
     }
+    if id == "pnf_selling_climax" {
+        let day: Vec<i64> = x.r.iter().map(|r| crate::day_number(&r.date)).collect();
+        let week = |k: usize| (day[k] + 3).div_euclid(7);
+        let hold = g("weeks", 13.) as usize;
+        let mut want = vec![0i8; x.r.len()];
+        let (mut s, mut held) = (0, None::<usize>); // first bar of this week, weeks held so far
+        for i in 0..=to {
+            if i > 0 && week(i) != week(i - 1) { s = i; }
+            if !(if i + 1 < day.len() { week(i + 1) != week(i) } else { (day[i] + 3).rem_euclid(7) == 4 }) || i < from { continue; }
+            if let Some(n) = held {
+                if n + 1 >= hold { want[i] = -1; held = None; } else { held = Some(n + 1); }
+                continue;
+            }
+            if s == 0 || week(0) > week(i) - 52 { continue; }
+            let a = (0..s).rev().take_while(|&k| week(k) >= week(i) - 52).last().unwrap_or(s);
+            let low = |r: std::ops::Range<usize>| x.l[r].iter().copied().fold(f64::INFINITY, f64::min);
+            if a < s && low(s..i + 1) < low(a..s) && x.c[i] > x.c[s - 1] { want[i] = 1; held = Some(0); }
+        }
+        return Some(timing(x, from, to, &want, false, "holding period ended"));
+    }
     if id == "pnf_pct10" || id == "pnf_bullish_pct" {
         let Some(v) = x.extra.get(if id == "pnf_pct10" { PCT } else { BULL }) else { return Some(vec![]) };
         return Some(timing(x, from, to, &chart30_70(&v[..=to], false), g("short", 0.) >= 0.5, "breadth turned"));
@@ -262,6 +294,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let short = g("short", 1.) >= 0.5;
     let (pattern, half, entry) = (g("pattern", 2.).round() as i64, g("half", 0.) >= 0.5, g("entry", 0.).round() as i64);
     let hold = id == "pnf_trendline" && g("hold", 0.) >= 0.5;
+    let within = if id == "pnf_pullback" { g("within", 0.) } else { 0. };
+    // relative strength against the market as of the latest Tuesday
+    let mut rs = Vec::new();
+    if within > 0. || id == "pnf_short_rally" {
+        let Some(m) = x.series("BENCH.C") else { return Some(vec![]) };
+        let days = super::rotation::tuesdays(&x.r.iter().map(|r| crate::day_number(&r.date)).collect::<Vec<_>>());
+        let pick = |c: &[f64]| days.iter().map(|&k| c[k]).collect::<Vec<f64>>();
+        rs = vec![(0i8, 0i8); x.r.len()];
+        for (&k, s) in days.iter().zip(rs_states(&pick(&x.c), &pick(m), 6.5)) { rs[k..].fill(s); }
+    }
+    let mut used = 0; // the O column already bought (`within`)
     // lane K2 (R4 #1046): back-adjusted futures can be negative or any size, so their box is in the contract's own points
     let bx = (id == "pnf_trend_filter" && crate::futures::ctx_market(x).is_some() && x.r.len() > 100)
         .then(|| (0..100).map(|i| x.h[i] - x.l[i]).sum::<f64>() / 100.).filter(|&b| b > 0.);
@@ -336,6 +379,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if let Some(lv) = davis_level(&cols, pattern, d).filter(|&lv| passed(lv)) { buy = Some((d, fill(lv), 1., None)); }
             },
             "pnf_trendline" => if flat && line_break != 0 { buy = Some((line_break, line_px, 1., None)); },
+            "pnf_short_rally" => {
+                if bull || (signal && d > 0) { setup[1] = None; }
+                else if !seed && signal && davis_level(&cols, 2, d).is_some_and(|lv| passed(lv)) && rs[i].1 < 0 { setup[1] = Some((n, 0)); }
+                if flat && setup[1].is_some() && cur.up && i >= 49 && x.c[i] >= x.c[i - 49..=i].iter().sum::<f64>() / 50. { buy = Some((-1, x.c[i], 1., None)); }
+            }
+            "pnf_pullback" if within > 0. => if flat && bull && !seed && !cur.up && used != n && !signal && rs[i] == (1, 1) {
+                let line = price_of(v0 + (n - 1 - k0) as i64);
+                if x.c[i] > line && x.c[i] <= line * (1. + within / 100.) { buy = Some((1, x.c[i], 1., None)); used = n; }
+            },
             "pnf_pullback" => if flat && bull && !seed && !cur.up {
                 let at = v0 + (n - 1 - k0) as i64 + 1; // one box above the line
                 if cur.lo < at + 1 && cur.lo >= at - 1 && (created || before.lo > at) { buy = Some((1, x.c[i], 1., None)); }
@@ -399,7 +451,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
     }
     if let Some((d, legs, _)) = pos { out.push(mk(d, legs, to, x.c[to], "open", true)); }
-    if id == "pnf_pullback" { out.iter_mut().for_each(|t| t.entry_kind = "close"); }
+    if id == "pnf_pullback" || id == "pnf_short_rally" { out.iter_mut().for_each(|t| t.entry_kind = "close"); }
     Some(out)
 }
 
@@ -540,6 +592,29 @@ mod tests {
         // up, down through the old low (first line), back up through the resistance line, then down to the new support and through it
         let t = go("pnf_pullback", &[(50., 50.), (55., 55.), (51., 51.), (47., 47.), (60., 60.), (48., 48.), (45., 45.)]);
         assert_eq!(t.iter().map(|t| (t.0, t.1, t.3, t.4)).collect::<Vec<_>>(), vec![(1, 5, 6, false)]);
+    }
+    #[test]
+    fn selling_climax_needs_a_new_52_week_low_and_a_higher_week() {
+        let r: Vec<Row> = (0..70).map(|i| {
+            let (low, close) = if i == 60 { (40., 55.) } else { (50., 50.) };
+            Row { ticker: "T".into(), date: format!("{}-{:02}-{:02}", 2000 + i / 48, 1 + i / 4 % 12, 7 + 7 * (i % 4)), open: 50., high: 56., low, close, volume: None }
+        }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("pnf_selling_climax", &x, 0, r.len() - 1, &Params::from([("weeks".into(), 3.0)])).unwrap();
+        assert_eq!(t.iter().map(|t| (t.dir as i8, t.legs[0].i, t.exit_i, t.open)).collect::<Vec<_>>(), vec![(1, 60, 63, false)]);
+    }
+    #[test]
+    fn short_rally_waits_for_the_triple_bottom_then_the_average() {
+        let mut c = vec![60.; 50];
+        c.extend([50., 55., 50., 55.]);
+        c.extend([49.; 51]);
+        c.extend([53., 56.]);
+        let r: Vec<Row> = c.iter().enumerate().map(|(i, &c)| Row { ticker: "T".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: c, high: c, low: c, close: c, volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        // relative strength in 6.5 % boxes: 5, 1, 5, then 0 = a sell
+        x.extra.insert("BENCH.C".into(), c.iter().enumerate().map(|(i, &c)| c / 1.065f64.powf(match i { 0..=13 => 5.5, 14..=20 => 1.5, 21..=27 => 5.5, _ => 0.5 })).collect());
+        let t = run("pnf_short_rally", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| (t.dir as i8, t.legs[0].i, t.exit_i, t.open)).collect::<Vec<_>>(), vec![(-1, 105, 106, false)]);
     }
     #[test]
     fn trend_filter_waits_for_a_real_line() {
