@@ -24,7 +24,10 @@ const DI: &str = "cmtl2_divergence_index";
 const ADR: &str = "cmtl2_ad_ratio_fade";
 const TIME: &str = "cmtl2_80day_rsi_timing";
 const VOL: &str = "cmtl2_volume_confirmed_trend";
-pub const RULES_1027: [&str; 4] = [DI, ADR, TIME, VOL];
+// R4 #1032: two more entries on the 80-day trend of TIME (p.1359-1362)
+const AVG: &str = "cmtl2_80day_average_in";
+const WAIT: &str = "cmtl2_80day_better_price";
+pub const RULES_1027: [&str; 6] = [DI, ADR, TIME, VOL, AVG, WAIT];
 const NYSE_ISSUES: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
 
 fn sd(w: &[f64]) -> f64 {
@@ -67,6 +70,56 @@ fn ad_fade(adv: &[f64], dec: &[f64], hi: f64, lo: f64, days: usize) -> Vec<i8> {
         if days > 0 && age >= days { pos = 0; }
         if r > hi { pos = -1; age = 0; } else if r < lo { pos = 1; age = 0; }
         pos
+    }).collect()
+}
+
+/// R4 #1032: the shared 80-day trend: +1 close above its n-day simple average, -1 below; equal keeps the last side.
+fn side(c: &[f64], n: usize) -> Vec<i8> {
+    let m = crate::connors::sma(c, n);
+    let mut d = 0i8;
+    (0..c.len()).map(|i| {
+        if c[i] > m[i] { d = 1; } else if c[i] < m[i] { d = -1; }
+        d
+    }).collect()
+}
+
+/// The first bar after `s` (up to `to`) on whose close the trend is no longer that of `s`.
+fn turn(dir: &[i8], s: usize, to: usize) -> Option<usize> { (s + 1..=to).find(|&i| dir[i] != dir[s]) }
+
+/// Close a position of signal `s`: at the open after the turn, else marked at the last close.
+fn leave(x: &Ctx, dir: &[i8], s: usize, to: usize, legs: Vec<Leg>, kind: &'static str, why: &str) -> Trade {
+    let t = turn(dir, s, to).filter(|&t| t < to);
+    let (exit_i, exit_px, signal_i) = t.map_or((to, x.c[to], to), |t| (t + 1, x.o[t + 1], t));
+    let reason = if t.is_some() { why.into() } else { "open".into() };
+    Trade { dir: dir[s] as f64, legs, exit_i, exit_px, reason, entry_kind: kind, signal_i, open: t.is_none(), exits: vec![] }
+}
+
+/// p.1359: five fifths, the first after the signal, then every `every` days; no further part once the trend has turned.
+fn average_in(x: &Ctx, dir: &[i8], from: usize, to: usize, every: usize) -> Vec<Trade> {
+    (from.max(1)..to).filter(|&s| dir[s] != 0 && dir[s] != dir[s - 1]).map(|s| {
+        let last = turn(dir, s, to).unwrap_or(to);
+        let legs = (0..5).map(|k| s + 1 + k * every).filter(|&f| f <= last && f <= to).map(|f| Leg { i: f, px: x.o[f], w: 0.2 }).collect();
+        leave(x, dir, s, to, legs, "open", "80-day trend turned (position averaged in)")
+    }).collect()
+}
+
+/// p.1361-1362: within five days of the signal, in at a price better than the signal close by `by`, else at the fifth
+/// day's close; no trade if the trend turns before either.
+fn better_price(x: &Ctx, dir: &[i8], from: usize, to: usize, by: f64) -> Vec<Trade> {
+    (from.max(1)..to).filter(|&s| dir[s] != 0 && dir[s] != dir[s - 1]).filter_map(|s| {
+        let d = dir[s] as f64;
+        let level = x.c[s] - d * by;
+        for f in s + 1..=(s + 5).min(to) {
+            let reached = if d > 0. { x.l[f] <= level + 1e-9 } else { x.h[f] >= level - 1e-9 };
+            if reached {
+                let px = if d > 0. { x.o[f].min(level) } else { x.o[f].max(level) };
+                // the fill day's own close may already have turned the trend: leave at the next open
+                return Some(leave(x, dir, s, to, vec![Leg { i: f, px, w: 1. }], "limit", "80-day trend turned"));
+            }
+            if dir[f] != dir[s] { return None; }
+            if f == s + 5 { return Some(leave(x, dir, s, to, vec![Leg { i: f, px: x.c[f], w: 1. }], "close", "80-day trend turned")); }
+        }
+        None
     }).collect()
 }
 
@@ -241,7 +294,7 @@ fn targets(id: &str, x: &Ctx, to: usize, p: &Params) -> Option<(Vec<i8>, &'stati
         }
         TIME => {
             let rsi = crate::connors::rsi(&x.c, len("rsi", 8.));
-            (timed(&direction(&x.c, len("trend", 80.)), &rsi, g("low", 30.), g("window", 5.).round().max(0.) as usize), "80-day trend, entry timed by RSI")
+            (timed(&side(&x.c, len("trend", 80.)), &rsi, g("low", 30.), g("window", 5.).round().max(0.) as usize), "80-day trend, entry timed by RSI")
         }
         VOL => {
             let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(0.)).collect();
@@ -306,7 +359,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
     out.push(t(TIME, "80-day trend entry timed with an 8-day RSI (CMT Level II)", false, &[], &[
         "E|At a new 80-day moving-average trend, buy at the signal or later once the 8-day RSI is below 30 (sell short once above 70); without one, enter at the end of a 5-day window (p.1361-1363).",
         "X|Out when the trend turns."],
-        "UNVERIFIED; the book's 20-year table (p.1363: bonds 90 trades, S&P 124, gold 105) is on futures and point values, not comparable. Choices: (1) the trend is the direction of the average; (2) the position is closed at the turn and the new side waits for its own timing; (3) Wilder RSI; (4) orders fill at the next open, the window counts 5 sessions after the signal."));
+        "UNVERIFIED; the book's 20-year table (p.1363: bonds 90 trades, S&P 124, gold 105) is on futures and point values, not comparable. Choices: (1) the trend is the close above or below its 80-day simple average (R4 #1032); (2) the position is closed at the turn and the new side waits for its own timing; (3) Wilder RSI; (4) orders fill at the next open, the window counts 5 sessions after the signal."));
+    out.push(t(AVG, "80-day trend, position averaged in over five parts (CMT Level II)", false, &[], &[
+        "E|Five equal parts, the first on the signal, the others every 2 days (p.1359-1361, Table 46.9).",
+        "X|Out and reversed when the trend turns, also before the position is full (p.1359)."],
+        "UNVERIFIED; the book's table (bonds, e-mini S&P, gold, 1990 to mid-2011) is not compared. Choices: (1) the trend is the close above or below its 80-day simple average; (2) always in the market, reversal as exit; (3) orders fill at the next open."));
+    out.push(t(WAIT, "80-day trend entered at a better price within five days (CMT Level II)", false, &[], &[
+        "E|Enter at a price better than the signal price by the threshold, otherwise at the close of the fifth day (p.1361); no trade if the trend turns first (p.1362).",
+        "X|Out when the trend turns."],
+        "UNVERIFIED; bonds, e-mini S&P and gold futures only, the markets with printed thresholds (Table 46.10, which leaves out the open last trade). Choices: (1) the trend is the close above or below its 80-day simple average; (2) signal price = that day's close, exit at the next open; (3) default threshold = one tick (the Min row)."));
     out.push(t(VOL, "20-day trend confirmed by volume (CMT Level II)", true, &[], &[
         "E|Take the side of the 20-day trend only on a day whose volume is greater than the average of the past 10 days (p.476-477).",
         "X|Held until the opposite trend is confirmed the same way. Option above = 20 is Waxenberg's 20% volume margin (p.477)."],
@@ -332,6 +393,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         DI => return Some(vec![p("fast", "Fast average days (printed 10)", 10., 3., 30., 1.), p("slow", "Slow average days (printed 40)", 40., 20., 100., 1.), p("factor", "Band deviations (printed 1)", 1., 0.2, 3., 0.1)]),
         ADR => return Some(vec![p("upper", "Sell above ratio (printed 2)", 2., 1.2, 5., 0.1), p("lower", "Buy below ratio (printed 0.5)", 0.5, 0.2, 0.9, 0.05), p("days", "Exit after days; 0 = opposite signal (printed 5)", 0., 0., 20., 1.)]),
         TIME => return Some(vec![p("trend", "Trend average days (printed 80)", 80., 20., 200., 5.), p("rsi", "RSI days (printed 8)", 8., 2., 14., 1.), p("low", "RSI level; short at 100 minus this (printed 30)", 30., 10., 50., 5.), p("window", "Longest wait, days (printed 5)", 5., 0., 20., 1.)]),
+        AVG => return Some(vec![p("trend", "Trend average days (printed 80)", 80., 20., 200., 5.), p("every", "Days between the five parts (printed 1-5; 2 improved all three markets)", 2., 1., 5., 1.)]),
+        WAIT => return Some(vec![p("trend", "Trend average days (printed 80)", 80., 20., 200., 5.), p("by", "Better by, points; 0 = one tick, the Min row (printed bonds 1/32-16/32, e-mini 0.5-10, gold 1-20)", 0., 0., 20., 0.03125)]),
         VOL => return Some(vec![p("trend", "Trend average days (printed 20)", 20., 5., 100., 5.), p("days", "Volume average days (printed 10)", 10., 3., 50., 1.), p("above", "Volume above average, % (option 20)", 0., 0., 100., 5.)]),
         _ => {}
     }
@@ -341,6 +404,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
+    if id == AVG || id == WAIT {
+        let dir = side(&x.c, p.get("trend").copied().unwrap_or(80.).round().max(2.) as usize);
+        if id == AVG { return Some(average_in(x, &dir, from, to, p.get("every").copied().unwrap_or(2.).round().max(1.) as usize)); }
+        // thresholds are printed for bonds, e-mini S&P and gold only (Table 46.10): no result elsewhere
+        let Some(m) = crate::futures::ctx_market(x).filter(|m| matches!(m.sym, "&ZB" | "&ES" | "&GC")) else { return Some(vec![]) };
+        let by = p.get("by").copied().filter(|v| *v > 0.).unwrap_or(m.tick);
+        return Some(better_price(x, &dir, from, to, by));
+    }
     if CARDS.contains(&id) || RULES_1027.contains(&id) {
         return Some(targets(id, x, to, p).map_or(vec![], |(tgt, why)| crate::books::rbtie::target_trades(x, &tgt, from, to, RULES_1027.contains(&id), why)));
     }
@@ -397,7 +468,19 @@ mod tests {
         assert_eq!(direction(&[1., 2., 2., 1.], 1), [0, 1, 1, -1]);
         let r = super::super::sctraub::tests::bars(700);
         let x = Ctx::new(&r, &r, &[]);
-        for id in [DI, TIME, VOL] { assert!(run(id, &x, 0, r.len() - 1, &Params::new()).unwrap().iter().all(|t| t.exit_i >= t.legs[0].i)); }
+        assert_eq!(side(&[1., 3., 2., 1.], 2), [0, 1, -1, -1]);
+        let mut b = super::super::sctraub::tests::bars(12);
+        for (i, r) in b.iter_mut().enumerate() { (r.open, r.high, r.low, r.close) = (100., 101., 99., 100. + i as f64 * 0.01); }
+        b[3].low = 90.;
+        let y = Ctx::new(&b, &b, &[]);
+        let dir = [0, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1];
+        let a = average_in(&y, &dir, 0, 11, 2);
+        assert_eq!(a[0].legs.iter().map(|l| l.i).collect::<Vec<_>>(), [2, 4, 6]); // turn at bar 6: no part after it
+        assert_eq!((a[0].exit_i, a[0].signal_i, a[1].legs.len()), (7, 6, 3));
+        let w = better_price(&y, &dir, 0, 11, 5.);
+        assert_eq!((w[0].legs[0].i, w[0].exit_i), (3, 7)); // bar 3 reaches the level
+        assert_eq!((w[1].legs[0].i, w[1].entry_kind, w[1].open), (11, "close", true)); // never reached: fifth day's close
+        for id in [DI, TIME, VOL, AVG] { assert!(run(id, &x, 0, r.len() - 1, &Params::new()).unwrap().iter().all(|t| t.exit_i >= t.legs[0].i)); }
     }
     #[test]
     fn cmtl2_is_long_only_and_alternates() {
