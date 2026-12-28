@@ -17,7 +17,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Close Long (Sell) when INDU falls to a new 22-trading day low and TRAN falls to a new 166-trading day low\"; \"Close Short (Cover) when INDU rises to a new 36-trading day high and TRAN rises to a new 32-trading day high\" (pdf p.100)",
         ] }];
     v.extend(MORE.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "Trend and oscillator rules", dir: m.2, status: Status::Live,
-        needs_volume: m.0 == "dowch_double", needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: m.3, claim: None, rules: m.4 }));
+        needs_volume: m.0 == "dowch_double", needs_vix: false, needs_series: if m.0 == "dowch_dow" { &["DJ_TRANSPORT"] } else { &[] }, book: BOOK, session: 0, notes: m.3, claim: None, rules: m.4 }));
     v
 }
 
@@ -54,10 +54,17 @@ const MORE: &[More] = &[
         concat!("Swings by the three-days-away rule, not by eye. Tops within 3%, over a month (21 days) apart. 4 unstated or approximate: the swing rule's use for peaks, valley depth 15% (the book gives about 15 to 20), less volume on the second = the extreme day's volume, stop at the outer extreme (objective as printed: the valley depth again beyond the valley).", common!()),
         &["E|\"If prices, on their recession from the second peak, drop through the Bottom level of the valley, a Reversal of Trend from up to down is signaled\" (pdf p.190); two Tops within 3% and \"more than a month apart\" (pdf p.186-190)",
           "X|\"the decline will continue at least as far below the valley level as the distance from peak to valley\" (pdf p.190)"]),
+    ("dowch_dow", "Dow Theory: both averages beyond their last secondary swing", "Long",
+        concat!("Long the Industrials from the day both averages have closed above their last secondary high until both have closed below their last secondary low; closes only, next-open fills. A secondary is a counter move of at least 15 trading days that takes back at least one third of the swing before it. 4 unstated: that mechanical swing definition, the swing the third is measured on, Lines are not used, the first leg is the direction of the first 15 days. The book calls Dow Theory partly judgment; its 1897-1956 record is not compared here.", common!()),
+        &["E|\"Any price movement contrary in direction to the Primary Trend that lasts for at least 3 weeks and retraces at least one third of the preceding net move\" (pdf p.61); closing prices only, both averages must confirm (pdf p.59-71)"]),
+    ("dowch_broad", "Broadening Top: short the 40% rally after the break under point 4", "Short",
+        concat!("Five alternating swings by the three-days-away rule: tops 1, 3, 5 each higher, bottom 4 under bottom 2. Armed by a close 3% under point 4; short when a rally takes back 40% of the fall from point 5; stop above point 5. 4 unstated or mechanical: the swing rule, no spacing test, the breakout low is the lowest low until the rally, and the cover: the pattern's height below point 4 (the book only compares its measure with a Head-and-Shoulders).", common!()),
+        &["E|\"After downside penetration and close below the fourth point of Reversal in the pattern, you are justified in selling short on a rally of about 40% of the distance covered from the extreme top\" (pdf p.529)",
+          "X|\"The stop, of course, would be placed at the proper distance above the fifth Reversal\" (pdf p.529)"]),
 ];
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &StrategyDef| def.book == BOOK && def.id != ID,
+    reviewed: |def: &StrategyDef| def.book == BOOK && def.id != ID && def.id != "dowch_dow",
     label: "The book states these rules for stocks, indices and commodities and prints no result; daily bars of stocks, ETFs and indices are a declared application (the Appel levels are S&P 500 points).",
     basis: "Edwards, Magee and Bassetti, Technical Analysis of Stock Trends, 9th ed., pdf p.229, p.555, p.693-697",
 };
@@ -72,7 +79,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dowch_ema50" => return Some(vec![p("n", "EMA length in days (printed 50)", 50., 5., 200., 1.)]),
         "dowch_appel" => return Some(vec![p("level", "MACD level (S&P 2.5, NYSE 1.2)", 2.5, 0.1, 100., 0.1)]),
         "dowch_keyrev" => return Some(vec![p("look", "Days for a new high or low", 20., 2., 250., 1.)]),
-        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" => return Some(vec![]),
+        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" => return Some(vec![]),
         "dowch_basing" => return Some(vec![p("stop", "Stop distance from the Basing Point, per cent (Figure 210 example 6)", 6., 1., 25., 0.5)]),
         _ => {}
     }
@@ -288,9 +295,92 @@ fn double(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     out
 }
 
+/// Per bar, the side of the last break of one average's closes: +1 above the last secondary high, -1 below the last
+/// secondary low, 0 before either. A counter move is secondary after 15 bars and one third of the swing before it.
+fn secondary_breaks(c: &[f64]) -> Vec<i8> {
+    let n = c.len();
+    let mut out = vec![0i8; n];
+    if n < 16 { return out; }
+    let mut up = c[14] >= c[0];
+    // start of the current swing, its extreme and the extreme's bar
+    let (mut start, mut ext, mut at) = (c[0], c[0], 0usize);
+    let (mut high, mut low, mut side) = (None::<f64>, None::<f64>, 0i8);
+    for i in 1..n {
+        let further = if up { c[i] >= ext } else { c[i] <= ext };
+        if further { (ext, at) = (c[i], i); }
+        // the deepest close against the swing since its extreme, once it is 15 bars old
+        else if i - at >= 15 {
+            let counter = c[at + 1..=i].iter().copied().fold(c[i], |m, v| if up { m.min(v) } else { m.max(v) });
+            if (ext - counter).abs() >= (ext - start).abs() / 3. {
+                if up { high = Some(ext) } else { low = Some(ext) }
+                start = ext;
+                up = !up;
+                (ext, at) = (c[i], i);
+                for k in (0..=i).rev().take_while(|&k| c[k] != start) {
+                    if (up && c[k] > ext) || (!up && c[k] < ext) { (ext, at) = (c[k], k); }
+                }
+            }
+        }
+        if high.is_some_and(|h| c[i] > h) { side = 1; }
+        if low.is_some_and(|l| c[i] < l) { side = -1; }
+        out[i] = side;
+    }
+    out
+}
+
+/// Short-only Broadening Top (p.201-205, tactics p.529).
+fn broadening(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let sw = swings(&x.h, &x.l);
+    let mut out = vec![];
+    let mut armed = None::<(f64, f64)>; // point 4, point 5
+    let mut broke = None::<(f64, f64)>; // lowest low since the break, point 5
+    let mut pos = None::<(usize, f64, f64, f64)>; // entry bar, price, stop, objective
+    let mut k = 0;
+    for i in 0..=to {
+        if let Some((e, ep, stop, goal)) = pos {
+            let exit = if x.h[i] >= stop { Some((x.o[i].max(stop), "stop above point 5")) }
+                else if goal > 0. && x.l[i] <= goal { Some((x.o[i].min(goal), "measuring objective")) }
+                else { None };
+            if let Some((px, why)) = exit { out.push(mk(-1., e, ep, "limit", i, px, why, false, e)); pos = None; }
+        }
+        if let Some((lo, five)) = broke {
+            let level = lo + 0.4 * (five - lo);
+            if x.h[i] > five { broke = None; }
+            else if x.h[i] >= level {
+                broke = None;
+                let four_five = armed.map_or(0., |a| a.0);
+                if pos.is_none() && i >= from && i < to { pos = Some((i, x.o[i].max(level), five, four_five - (five - four_five))); }
+                armed = None;
+            } else { broke = Some((lo.min(x.l[i]), five)); }
+        }
+        while k < sw.len() && sw[k].0 == i {
+            k += 1;
+            if k < 5 || !sw[k - 1].2 { continue; }
+            let p: Vec<usize> = sw[k - 5..k].iter().map(|s| s.1).collect();
+            if x.h[p[2]] > x.h[p[0]] && x.h[p[4]] > x.h[p[2]] && x.l[p[3]] < x.l[p[1]] {
+                (armed, broke) = (Some((x.l[p[3]], x.h[p[4]])), None);
+            }
+        }
+        if let (None, Some((four, five))) = (broke, armed) {
+            if x.h[i] > five { armed = None; }
+            else if x.c[i] < four * 0.97 { broke = Some((x.l[i], five)); }
+        }
+    }
+    if let Some((e, ep, _, _)) = pos { out.push(mk(-1., e, ep, "limit", to, x.c[to], "open", true, e)); }
+    out
+}
+
 fn more(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == "dowch_basing" { return Some(basing(x, from, to, p.get("stop").copied().unwrap_or(6.) / 100.)); }
     if id == "dowch_double" { return Some(double(x, from, to)); }
+    if id == "dowch_broad" { return Some(broadening(x, from, to)); }
+    if id == "dowch_dow" {
+        let Some(tr) = x.series("DJ_TRANSPORT").filter(|t| t.len() == x.c.len()) else { return Some(vec![]) };
+        let (a, b) = (secondary_breaks(&x.c), secondary_breaks(tr));
+        let mut pos = 0i8;
+        let tgt: Vec<i8> = a.iter().zip(&b).map(|(a, b)| { if *a == 1 && *b == 1 { pos = 1; } else if *a == -1 && *b == -1 { pos = 0; } pos }).collect();
+        return Some(target_trades(x, &tgt, from, to, true, "both averages below their secondary lows"));
+    }
     if id != "dowch_keyrev" { return targets(id, &x.c, p).map(|t| target_trades(x, &t, from, to, true, "opposite signal")); }
     let look = (p.get("look").copied().unwrap_or(20.).round() as usize).max(2);
     let top = |i: usize| i >= look && x.c[i] < x.c[i - 1] && x.h[i - look..i].iter().all(|v| x.h[i] > *v);
@@ -370,6 +460,26 @@ mod tests {
         let t = double(&x, 0, c.len() - 1);
         assert_eq!((t.len(), t[0].reason.as_str()), (1, "measuring objective"));
         assert!(t[0].legs[0].px < 79.8 && t[0].exit_px < 60.);
+    }
+    #[test]
+    fn a_secondary_needs_three_weeks_and_a_third() {
+        // up 40, back 20 over 20 days (secondary), then a new high: side +1 only there
+        let mut c: Vec<f64> = (0..41).map(|i| 100. + i as f64).collect();
+        c.extend((1..=20).map(|i| 140. - i as f64));
+        c.extend((1..=30).map(|i| 120. + i as f64));
+        let s = secondary_breaks(&c);
+        assert_eq!((s[60], s[80], s[81]), (0, 0, 1));
+    }
+    #[test]
+    fn a_broadening_top_is_sold_on_the_rally() {
+        let legs = [80., 100., 90., 104., 84., 108., 70., 88., 40.];
+        let mut c = vec![legs[0]];
+        for w in legs.windows(2) { c.extend((1..=8).map(|i| w[0] + (w[1] - w[0]) * i as f64 / 8.)); }
+        let r = ctx(&c.iter().map(|&v| (v + 0.2, v - 0.2, v)).collect::<Vec<_>>());
+        let x = Ctx::new(&r, &r, &[]);
+        let t = broadening(&x, 0, c.len() - 1);
+        assert_eq!((t.len(), t[0].reason.as_str()), (1, "measuring objective"));
+        assert!(t[0].legs[0].px > 84. && t[0].legs[0].px < 88.);
     }
     /// K4_DJI=<DJI csv> K4_DJT=<DJT csv> K4_DUMP=<out>: Norgate files, trades for authors/catalog-1214/k4/dowch_ref.py.
     #[test]
