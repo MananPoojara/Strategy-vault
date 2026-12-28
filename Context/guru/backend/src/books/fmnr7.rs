@@ -13,6 +13,10 @@ pub const FADE: &str = "fmnr7_band_fade";
 
 pub const SECOND: &str = "fmnr7_second_rise";
 pub const ALARM: &str = "fmnr7_silent_alarm";
+pub const BEAR: &str = "fmnr7_bear_rally";
+pub const ROLL: &str = "fmnr7_rsi_rollover";
+const NOTE_BEAR: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.120): in a sustained downtrend let the price reach overbought on a 14-day RSI, and as it tops out sell the reversal. Choices: (1) downtrend is a close below the 200-day average (parameter; the page also names the 50-day); (2) overbought is 80, from the 20-80 setting of p.174; (3) the reversal is the first close under the previous bar's low within 5 bars of the reading, filled at the next open (the page wants a double top on a lower time frame, which daily bars cannot show); (4) exit: cover at the lowest low of the last 20 bars, or above the highest high since the reading; both inside one bar count as the stop, and a signal with the next open already past either level is skipped. Left out: the 62 % limit of a squeeze and the major support and resistance test (p.120), so the card trades more often than the book. No result is compared.";
+const NOTE_ROLL: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.174): a 14-day RSI with a 7-day average; follow the signal when it reaches extreme territory and rolls over; 20-80 works for RSI. Choices: (1) the extremes are those 80 and 20; (2) rolling over is the first downturn (upturn) of the average while it was at the extreme, one signal per visit, filled at the next open; (3) the trade is held until the opposite signal, with no stop. Left out: the printed precondition \"after rapid price change\", which has no amounts, so the card trades more often than the book. No result is compared.";
 
 const NOTE_SECOND: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.82): swing traders can sell short into the second rise of a double top if they exit immediately when price violates the old high; the execution target stands at or just below the old high. Read as a resting sell limit just below a swing high, covered just above it. Choices: (1) the old high is a bar with a higher high than the N bars on each side (N = 5, parameter `n`); (2) 'just below' and 'violates' are one tick of 0.01 (option `tk`); (3) the page names no profit exit: the lowest low between the two tops. Only the second rise counts (p.83: the third should rarely be sold); an open above the old high gives no trade. A fill and a touch of the stop inside one bar count as stopped; the low of the entry bar may precede the fill, so the profit exit starts on the next bar; stop and profit exit inside one bar count as the stop. Left out: p.82 sells only \"When both conditions support a double top failure\" (a violent first reversal and a long time before the retest); the condition is printed without amounts, so the card trades more often than the book. Daily bars of an index, ETF or stock; no costs. No result is compared.";
 
@@ -96,10 +100,28 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"take positions in whatever direction that price finally ejects out of that bar\u{2019}s range\" (p.103)",
             "X|No exit is printed: a stop past the other side of the alarm bar, then trailing the previous bar, as on the Coiled Spring card (p.241)",
         ],
-        notes: NOTE_ALARM, claim: None }]
+        notes: NOTE_ALARM, claim: None },
+    StrategyDef { id: BEAR, name: "Bear rally short: overbought 14-day RSI under the 200-day average, sold on the first reversal", group: "Short sales", session: 0,
+        dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"Allow the stock to reach overbought levels on a 14-day RSI\" in a sustained downtrend (pdf p.120)",
+            "E|\"As it tops out, watch for a reversal pattern\" and use it as \"the trigger for execution\" (p.120)",
+            "X|\"immediate profit taking\" from one support or resistance level to the next (p.120): the low before the rally; stop above its high",
+        ],
+        notes: NOTE_BEAR, claim: None },
+    StrategyDef { id: ROLL, name: "Long-term RSI rollover: RSI 14 averaged over 7 turns back from 80 or 20", group: "Oscillators", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"a 14-day period with a 7-day smoothing average\" (pdf p.174)",
+            "E|\"Follow the signals when RSI penetrates extreme territory after rapid price change and then rolls over\" (p.174)",
+            "X|No exit is printed: held until the opposite signal",
+        ],
+        notes: NOTE_ROLL, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == SECOND { return Some((SECOND, "Farley second rise", "short the second rise into a double top")); }
+    if id == BEAR { return Some((BEAR, "Farley bear rally short", "overbought rally in a downtrend, sold on reversal")); }
+    if id == ROLL { return Some((ROLL, "Farley RSI rollover", "smoothed RSI turns back from an extreme")); }
     if id == ALARM { return Some((ALARM, "Farley silent alarm", "quiet high-volume bar, trade the way out")); }
     if id == NR72 { return Some((NR72, "Farley NR7-2", "second NR7 in a row, range breakout")); }
     if id == FADE { return Some((FADE, "Farley Bollinger extreme fade", "bar more than half outside the band")); }
@@ -131,6 +153,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "vn", label: "Bars of the volume average", def: 50., min: 50., max: 60., step: 10. },
         ParamDef { key: "m", label: "Bars of the congestion the alarm bar stays inside", def: 20., min: 5., max: 60., step: 5. },
         ParamDef { key: "tk", label: "Entry and stop offset beyond the alarm bar, price units", def: 0.01, min: 0., max: 0.1, step: 0.01 }]); }
+    if id == BEAR { return Some(vec![
+        ParamDef { key: "level", label: "RSI 14 reading that counts as overbought", def: 80., min: 60., max: 90., step: 5. },
+        ParamDef { key: "ma", label: "Downtrend: close below this simple average", def: 200., min: 50., max: 200., step: 50. },
+        ParamDef { key: "w", label: "Bars after the reading in which the reversal may print", def: 5., min: 1., max: 20., step: 1. },
+        ParamDef { key: "m", label: "Bars of the low before the rally (profit target)", def: 20., min: 5., max: 60., step: 5. }]); }
+    if id == ROLL { return Some(vec![ParamDef { key: "level", label: "Upper extreme of the averaged RSI (the lower one is 100 minus it)", def: 80., min: 60., max: 90., step: 5. }]); }
     if id != ID && id != NR72 { return None; }
     Some(vec![ParamDef { key: "tk", label: "Entry and stop offset beyond the NR7 extremes, price units (one tick, 0.01)", def: 0.01, min: 0., max: 0.1, step: 0.01 }])
 }
@@ -361,8 +389,63 @@ fn silent_alarm(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+fn bear_rally(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let level = p.get("level").copied().unwrap_or(80.).clamp(60., 90.);
+    let ma = p.get("ma").copied().unwrap_or(200.).clamp(50., 200.) as usize;
+    let w = p.get("w").copied().unwrap_or(5.).clamp(1., 20.) as usize;
+    let m = p.get("m").copied().unwrap_or(20.).clamp(5., 60.) as usize;
+    let rsi = crate::connors::rsi(&x.c, 14);
+    let avg = crate::connors::sma(&x.c, ma);
+    let mut out = Vec::new();
+    let mut pos: Option<(usize, f64, f64, f64)> = None; // entry bar, entry price, stop, target
+    let mut used = 0; // the RSI reading already traded or skipped
+    for i in 0..=to {
+        if let Some((e, ep, stop, target)) = pos {
+            if reaches(x.h[i], stop) { out.push(day_trade(-1., e, ep, i, x.o[i].max(stop), "rally high violated", "limit", false)); pos = None; }
+            else if reaches(target, x.l[i]) { out.push(day_trade(-1., e, ep, i, x.o[i].min(target), "low before the rally", "limit", false)); pos = None; }
+        }
+        if pos.is_some() || i < from.max(ma.max(m).max(w).max(15)) || i >= to { continue; }
+        // the latest overbought bar before this one, inside the window
+        let Some(k) = (i - w..i).rev().find(|&k| rsi[k] >= level) else { continue };
+        if k < used || !crate::connors::dm_gt(avg[i], x.c[i], x.c[i]) || !crate::connors::dm_gt(x.l[i - 1], x.c[i], x.c[i]) { continue; }
+        used = i;
+        let stop = x.h[k..=i].iter().fold(f64::MIN, |a, &b| a.max(b));
+        let target = x.l[i + 1 - m..=i].iter().fold(f64::MAX, |a, &b| a.min(b));
+        let ep = x.o[i + 1];
+        if reaches(ep, stop) || reaches(target, ep) { continue; }
+        pos = Some((i + 1, ep, stop, target));
+    }
+    if let Some((e, ep, ..)) = pos { out.push(day_trade(-1., e, ep, to, x.c[to], "open", "limit", true)); }
+    out
+}
+
+fn rsi_rollover(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let level = p.get("level").copied().unwrap_or(80.).clamp(60., 90.);
+    let rsi = crate::connors::rsi(&x.c, 14);
+    let s: Vec<f64> = (0..x.c.len()).map(|i| if i < 6 { f64::NAN } else { rsi[i - 6..=i].iter().sum::<f64>() / 7. }).collect();
+    let mut out = Vec::new();
+    let mut pos: Option<(f64, usize, f64)> = None; // direction, entry bar, entry price
+    let (mut sold, mut bought) = (false, false); // this visit to the extreme has given its signal
+    for i in 21..to {
+        let (a, b) = (s[i - 1], s[i]);
+        let mut side = 0.;
+        if a >= level && b < a - 1e-9 && !sold { sold = true; side = -1.; }
+        if a <= 100. - level && b > a + 1e-9 && !bought { bought = true; side = 1.; }
+        if b < level { sold = false; }
+        if b > 100. - level { bought = false; }
+        if i < from || side == 0. || pos.is_some_and(|(d, ..)| d == side) { continue; }
+        let ep = x.o[i + 1];
+        if let Some((d, e, was)) = pos { out.push(day_trade(d, e, was, i + 1, ep, "opposite signal", "limit", false)); }
+        pos = Some((side, i + 1, ep));
+    }
+    if let Some((d, e, ep)) = pos { out.push(day_trade(d, e, ep, to, x.c[to], "open", "limit", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == SECOND { return (from < to && to < x.r.len()).then(|| second_rise(x, from, to, p)); }
+    if id == BEAR { return (from < to && to < x.r.len()).then(|| bear_rally(x, from, to, p)); }
+    if id == ROLL { return (from < to && to < x.r.len()).then(|| rsi_rollover(x, from, to, p)); }
     if id == ALARM { return (from < to && to < x.r.len()).then(|| silent_alarm(x, from, to, p)); }
     if id == FADE { return (from < to && to < x.r.len()).then(|| fade(x, from, to, p)); }
     if id == FOLLOW { return (from < to && to < x.r.len()).then(|| follow(x, from, to, p)); }
@@ -479,6 +562,15 @@ mod tests {
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(FADE, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].px, t[0].exit_i, t[0].reason.as_str()), (1, -1., 108., 22, "middle average"));
+    }
+    #[test]
+    fn bear_rally_and_rollover_keep_their_sides() {
+        let rows = super::super::sctraub::tests::bars(1500);
+        let x = Ctx::new(&rows, &rows, &[]);
+        let p: Params = [("level".to_string(), 60.), ("ma".to_string(), 50.)].into_iter().collect();
+        assert!(run(BEAR, &x, 0, rows.len() - 1, &p).unwrap().iter().all(|t| t.dir == -1. && t.exit_i >= t.legs[0].i));
+        let t = run(ROLL, &x, 0, rows.len() - 1, &p).unwrap();
+        assert!(t.windows(2).all(|w| w[0].dir != w[1].dir && w[0].exit_i == w[1].legs[0].i));
     }
     #[test]
     fn fmnr7_runs() {
