@@ -209,7 +209,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
 
 /// Book dollar amounts (R4 #1026) apply to US data only.
 pub(crate) fn us_data(x: &Ctx) -> bool {
-    x.r.first().map_or(false, |r| crate::preloaded_market(&r.ticker) != Some(crate::Market::India) && !r.ticker.starts_with("NIFTY"))
+    !crate::nse_holidays::is_india(x) && x.r.first().is_some_and(|r| crate::preloaded_market(&r.ticker) != Some(crate::Market::India))
 }
 
 /// System #4 (Appendix listing, pdf pp.298-300): 5-minute data1 over the previous day's daily bar (data2). Times are the listing's Central times + 1 h.

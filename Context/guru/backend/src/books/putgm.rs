@@ -20,6 +20,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("putg_spring", "Spring / upthrust reversal", &[
             "E|new low under a pivot low after a rally; within 4 days a wide up bar closing above two prior closes: buy stop at its high (pp.105-106)",
             "X|stop half an entry-bar range under the entry bar, target the prior pivot high",
+            "F|Where the prior pivot high is already behind the entry (29 of 124 SPY trades) the target fills on the next bar",
             "F|[Choice] rally = 2 average ranges; order lives 3 bars; stop at 0.5 (book: 0.5-1.0); newest pivot below which price broke"]),
         d("putg_trend_confirmed", "Trend up confirmed (four steps)", &[
             "E|low under the prior bar, strength above its high, a test, then a close above the last reaction bar's high (p.104)",
@@ -28,15 +29,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("putg_tl4c", "Trendline and four closes (TL4C)", &[
             "E|close up through the line of the last two pivot highs, above the four prior closes, range above average (p.80)",
             "X|stop at the last pivot low; to under the entry day after a half-range gain; out on a wide reversal bar",
+            "F|The book's three profit-taking suggestions are not coded",
             "F|[Choice] trend = close above 50 days ago; average = 10 days; reversal = wide down bar with a lower close"]),
         d("putg_keltner_modified", "Modified Keltner channel: buy the lower channel in an up trend", &[
-            "E|10-bar average of closes rising (displaced 1): limit buy at the 3-bar average of lows while it is under that average (pp.116-117)",
-            "X|stop one entry-bar range under the entry, target the 3-bar average of highs, or the trend turns",
+            "E|10-bar average of closes rising (displaced 1): limit buy at the 3-bar average of lows while it is under that average (pp.118-119)",
+            "X|stop one entry-bar range under the entry, moved to the entry bar's low once its high is passed; target the 3-bar average of highs, or the trend turns",
+            "X|after a stop no new entry on that side until a close back above the 3- or 10-bar average",
             "F|[Choice] third of the three printed entries; trend = slope of the 10 average"]),
         d("putg_three_bar_thrust", "Three bars up: fade the third thrust", &[
-            "E|third up thrust closing below its open: sell the close; or a limit half a first-bar range above bar one's high on the third day (p.126)",
-            "X|stop one first-bar range beyond the entry, target the middle of the first bar",
-            "F|[Choice] strong = higher high, higher close, up body; 0.5 (book: 0.5-1.0); inside days ignored"]),
+            "E|third up thrust closing below its open: sell the close; or a limit half a first-bar range above bar one's high on the third day (p.124)",
+            "X|stop one first-bar range beyond the entry, moved to the third day's far end once its near end is broken; target the middle of the first bar",
+            "F|[Choice] strong = higher high, higher close, up body; 0.5 (book: 0.5-1.0); range = bar one's; inside days ignored"]),
         d("putg_narrow_after_demand", "Narrow range after strong demand", &[
             "E|rising 10-day average, 1-3 bar correction, a bar below the 10-day average range: buy stop at its high (p.66)",
             "X|stop under the narrow bar, trailed to the 3-bar low",
@@ -46,7 +49,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|stop at the prior close (the book gives none), out at the close two days later",
             "F|[Choice] strongest form of the pattern; stop; two-day exit"]),
         d("putg_l_formation", "L formation continuation", &[
-            "E|thrust, three smaller bars holding the gain: buy the third close if above its open (pp.108-109)",
+            "E|thrust, three smaller bars holding the gain: buy the third close if above its open (pp.109-110)",
             "X|stop one entry-bar range under its low, target half the thrust above its high",
             "F|[Choice] thrust = 1.5 average ranges; smaller = below the thrust bar and the third below the first; hold = above the thrust's middle"]),
         d("putg_yum_yum", "Yum-yum: wide break of a pivot high, confirmed", &[
@@ -63,12 +66,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|[Choice] down trend = below 50 days ago; rally = higher high and close; stop; exit"]),
         d("putg_bollinger_a", "Bollinger test A: buy the lower band", &[
             "E|20 days, 2 deviations: limit buy at the lower band, sell at the upper (p.178; the book's table is losing)",
-            "X|$1500 stop; out when price goes through the average and comes back through it (p.217)",
+            "X|$1500 stop; out when price goes through the average and comes back through it (p.178)",
             "F|[Choice] the nearer band's order rests; $1500 = 0.6% of price ($250,000 contract)"]),
         d("putg_stochastic", "Stochastic test: 14-day slow, 30 / 70", &[
             "E|buy when the slow stochastic comes back above 30, sell when it comes back below 70 (p.172; printed losing)",
             "X|the opposite signal (always in the market)",
-            "F|[Choice] slow = 3-day average of raw %K; retrace = crossing back over the level"]),
+            "F|[Choice] slow = raw %K averaged over 3 days twice; retrace = crossing back over the level"]),
         d("putg_rsi_test", "RSI test as printed: buy after 70, sell after 30", &[
             "E|BUY when the 14-day RSI reaches 70 and comes back, SELL when it reaches 30 and comes back (pp.172, 174; printed losing)",
             "X|the opposite signal",
@@ -84,8 +87,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|[Choice] simple averages; at the close"]),
         d("putg_morning_tails", "Small morning tails (SPY minutes)", &[
             "E|up trend, small dip in the morning: buy stop above the morning high after noon (p.111)",
-            "X|stop 5 ticks under the day's low, else the close",
-            "F|[Choice] noon; trend = above 50 days ago; 5 ticks (book: 3-8); exit at the close"]),
+            "X|stop 5 cents under the day's low, else the close",
+            "F|[Choice] noon; trend = above 50 days ago; 5 cents (book: 3-8 ticks); exit at the close"]),
         d("putg_clear_out", "Clear out: one-day spring (SPY minutes)", &[
             "E|open above the prior day's low, a dip under it by less than half a range, then a cross of the open: buy (p.114)",
             "X|the book gives none: stop at the day's low, else the close",
@@ -146,7 +149,9 @@ impl S {
             let hi = h[i - 13..=i].iter().fold(f64::MIN, |a, &q| a.max(q));
             raw[i] = if hi > lo { 100. * (c[i] - lo) / (hi - lo) } else { 50. };
         }
-        let k = (0..n).map(|i| if i >= 15 { avg(&raw, i, 3) } else { 50. }).collect();
+        // slow stochastics: the raw value smoothed twice (p.172)
+        let k1: Vec<f64> = (0..n).map(|i| if i >= 15 { avg(&raw, i, 3) } else { 50. }).collect();
+        let k = (0..n).map(|i| if i >= 17 { avg(&k1, i, 3) } else { 50. }).collect();
         let (mut rsi, mut up, mut dn) = (vec![50.; n], 0., 0.);
         for i in 1..n {
             let (g, q) = ((c[i] - c[i - 1]).max(0.), (c[i - 1] - c[i]).max(0.));
@@ -207,8 +212,8 @@ fn signal(id: &str, s: &S, i: usize) -> Option<Sig> {
         "putg_keltner_modified" => for v in &s.x {
             let d = v.d;
             let low = avg(&v.l, i, 3); // in this side's coordinates
-            let m = d * s.m10[i - 1];
-            if m > d * s.m10[i - 2] && low < m && v.c[i] > low {
+            let m = d * s.m10[i]; // displaced one bar: this is the value plotted on the order's bar
+            if m > d * s.m10[i - 1] && low < m && v.c[i] > low {
                 return Some(Sig { d, kind: Kind::Limit, px: d * low, win: 1, st: St::EntryRange, tg: Some(d * avg(&v.h, i, 3)) });
             }
         },
@@ -337,6 +342,8 @@ enum Out { Stay, Leave(&'static str), Move(f64) }
 /// The rule's own exit at the close of bar i.
 fn leave(id: &str, s: &S, i: usize, p: &mut Pos) -> Out {
     let v = &s.x[if p.d > 0. { 0 } else { 1 }];
+    // the entry bar's high taken out: stop to the entry bar's low (this side's coordinates)
+    let to_entry_bar = |under: f64| if max_of(&v.h[p.ei + 1..=i]) > v.h[p.ei] && p.st.is_some_and(|st| p.d * st < under) { Out::Move(p.d * under) } else { Out::Stay };
     let after = |n: usize| if i - p.ei >= n { Out::Leave("time") } else { Out::Stay };
     match id {
         "putg_pattern_gap" => after(2),
@@ -351,7 +358,9 @@ fn leave(id: &str, s: &S, i: usize, p: &mut Pos) -> Out {
             let under = v.l[p.ei]; // this side's coordinates
             if max_of(&v.h[p.ei + 1..=i]) > v.h[p.ei] + 0.5 * s.r[p.ei] && p.st.is_some_and(|st| p.d * st < under) { Out::Move(p.d * under) } else { Out::Stay }
         }
-        "putg_keltner_modified" => if p.d * (s.m10[i - 1] - s.m10[i - 2]) < 0. { Out::Leave("trend turned") } else { Out::Stay },
+        "putg_keltner_modified" => if p.d * (s.m10[i - 1] - s.m10[i - 2]) < 0. { Out::Leave("trend turned") } else { to_entry_bar(v.l[p.ei]) },
+        // p.124: the stop moves to the third day's high (for a short) once that bar's low is penetrated
+        "putg_three_bar_thrust" => to_entry_bar(v.l[p.ei]),
         "putg_narrow_after_demand" => {
             let q = if p.d > 0. { s.l[i - 2..=i].iter().fold(f64::MAX, |m, &x| m.min(x)) } else { max_of(&s.h[i - 2..=i]) };
             if p.st.map_or(true, |st| p.d * (q - st) > 0.) { Out::Move(q) } else { Out::Stay }
@@ -375,6 +384,7 @@ fn daily(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let mut out = vec![];
     let mut pos: Option<Pos> = None;
     let mut pend: Option<(Sig, usize)> = None; // order and its last bar
+    let mut stopped = [false; 2]; // Keltner (p.119): no re-entry on a stopped side until price is back over an average
     for i in from.max(200)..=to {
         let o = x.o[i];
         if let Some(mut p) = pos.take() {
@@ -391,6 +401,7 @@ fn daily(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                     Out::Stay => {}
                 }
             }
+            if id == "putg_keltner_modified" && done.is_some_and(|q| q.1 == "stop") { stopped[usize::from(p.d < 0.)] = true; }
             match done { Some((px, why)) => out.push(trade(&p, i, px, why, false)), None => pos = Some(p) }
         }
         if pos.is_none() {
@@ -403,7 +414,10 @@ fn daily(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                 } else if i >= last { pend = None; }
             }
         }
-        if let Some(g) = signal(id, &s, i) {
+        for (k, v) in s.x.iter().enumerate() {
+            if stopped[k] && (v.c[i] > avg(&v.c, i, 3) || v.c[i] > v.d * s.m10[i]) { stopped[k] = false; }
+        }
+        if let Some(g) = signal(id, &s, i).filter(|g| !stopped[usize::from(g.d < 0.)]) {
             if reverse && pos.as_ref().is_some_and(|p| p.d != g.d) {
                 if let Some(p) = pos.take() { out.push(trade(&p, i, x.c[i], "reverse", false)); }
             }

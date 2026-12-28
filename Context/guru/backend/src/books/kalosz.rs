@@ -124,6 +124,8 @@ fn stop_out(q: &mut Trade, x: &Ctx, pct: f64) {
     let Some(leg) = q.legs.first() else { return };
     let (i, d, st) = (leg.i, q.dir, leg.px * (1. - q.dir * pct));
     if let Some(j) = (i + 1..=q.exit_i).find(|&j| d * ((if d > 0. { x.l[j] } else { x.h[j] }) - st) <= 0.) {
+        // on the system's own exit bar its level, if nearer, fills before the percentage stop
+        if j == q.exit_i && !q.open && d * (q.exit_px - st) >= 0. { return; }
         q.exit_px = if d * (x.o[j] - st) <= 0. { x.o[j] } else { st };
         (q.exit_i, q.signal_i, q.open, q.reason) = (j, j, false, "$1500 stop".into());
     }
