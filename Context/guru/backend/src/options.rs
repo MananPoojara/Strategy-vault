@@ -301,7 +301,7 @@ pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_thr
     "otvt_sector_options_overpriced", // + lane I1 (R4 #303 (3)): NIFTY BANK, real BANKNIFTY options
     "as51_opt_st_sell", "as51_opt_vwap", "as51_opt_mom_buy", "as51_opt_expiry",
     "elm98_full", "elm98_six", "elm98_four", "elm98_two", "optecp_protective_put", "leglien_itm_covered_call", "javivol_skew_trade",
-    "rubpi_box_spread", "rubpi_smile_spread"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute
+    "rubpi_box_spread", "rubpi_smile_spread", "rubpi_price_bounds"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute
 
 /// Overlapping positions on one account. Each position is sized at the account equity on its entry close (one option
 /// per unit of the underlying, notional = that equity); its value moves with its own daily P&L / s0. Costs: `cost`
