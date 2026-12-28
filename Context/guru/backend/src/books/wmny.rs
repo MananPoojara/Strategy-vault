@@ -152,7 +152,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let id = id.trim_end_matches("_nse");
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
-        "wmny_belt_hold" | "wmny_lazy_year" | "wmny_engulf" | "wmny_not_testable" => vec![],
+        "wmny_lazy_year" | "wmny_engulf" | "wmny_not_testable" => vec![],
+        "wmny_belt_hold" => vec![p("short", "1 = also short the bearish belt hold, open = high and close below it (Pring p.357)", 0., 0., 1., 1.),
+            p("hold", "Sell after this many days instead (0 = the card's rule; Pring p.358: 5-10)", 0., 0., 20., 1.)],
         "wmny_zscore" => vec![p("n", "Z-score length", 20., 5., 60., 1.), p("a", "Fast SMA of z", 3., 1., 10., 1.), p("b", "SMA of the fast SMA", 5., 2., 20., 1.), p("short", "1 = also short on the cross below (option)", 0., 0., 1., 1.)],
         "wmny_candle_short" => vec![p("opt1", "Regression slope length", 7., 4., 24., 1.), p("opt2", "Slope below", 0., -0.5, 0., 0.1), p("opt3", "Prior body > x of prior range", 0.3, 0.2, 0.7, 0.1), p("opt4", "Exit bars after the signal", 2., 1., 5., 1.)],
         "wmny_trend_rsi21" => vec![p("n", "RSI length", 21., 5., 50., 1.), p("lo", "Buy cross above", 30., 10., 50., 1.), p("hi", "Sell cross below", 70., 50., 90., 1.)],
@@ -257,7 +259,15 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     Some(match id {
         "wmny_belt_hold" => {
             let belt = |i: usize| o[i] <= l[i] && c[i] > o[i];
-            by_open(x, from, to, |i, pos, _| if pos == 0 { if belt(i) { Some(1) } else { None } } else if !belt(i) { Some(0) } else { None })
+            let bear = |i: usize| o[i] >= h[i] && c[i] < o[i];
+            let (short, hold) = (g("short") >= 0.5, g("hold").round() as usize);
+            by_open(x, from, to, |i, pos, t| {
+                if pos == 0 { return if belt(i) { Some(1) } else if short && bear(i) { Some(-1) } else { None }; }
+                // closes since the signal bar (the one before the entry)
+                let held = t.map_or(0, |t| i + 1 - t.legs[0].i);
+                let out = if hold > 0 { held >= hold } else if pos > 0 { !belt(i) } else { !bear(i) };
+                if out { Some(0) } else { None }
+            })
         }
         "wmny_lazy_year" => {
             // per year: (first index, last index, high, low, index of first high, index of first low, complete?)

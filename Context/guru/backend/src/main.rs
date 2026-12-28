@@ -2572,6 +2572,16 @@ fn main() {
     let baskets=std::env::var("VAULT_BASKET_DATA_DIR").ok().map_or_else(baskets::Catalogue::default,|directory|baskets::Catalogue::load(std::path::Path::new(&directory)).unwrap_or_else(|error|{eprintln!("warning: basket admission unavailable: {error}");baskets::Catalogue::default()}));
     // lane K40 (scaim): Chan & Lin's Advance Issues Momentum, counted once from the US Dow basket's own closes; absent elsewhere
     if let Some(m)=books::scaim::aim_series(&baskets) {extra.entry(("*".into(),books::scaim::SERIES.into())).or_insert(m);}
+    if let Some(spy) = data.get("SPY") { // oneils row 956: SPY follow-through days, the market card's defaults
+        let col = |f: fn(&Row) -> f64| spy.iter().map(f).collect::<Vec<_>>();
+        let (state, ftd) = books::oneils::market(&col(|r| r.low), &col(|r| r.close), &col(|r| r.volume.unwrap_or(f64::NAN)), 4, 20, 0.001);
+        extra.entry(("*".into(), books::oneils::FTD.into())).or_insert_with(|| spy.iter().zip(ftd).map(|(r, f)| (r.date.clone(), f64::from(u8::from(f)))).collect());
+        extra.entry(("*".into(), books::oneils::BEAR.into())).or_insert_with(|| spy.iter().zip(state).map(|(r, s)| (r.date.clone(), f64::from(u8::from(s == 0)))).collect()); // row 1529
+        // kmtld row 1496: the market card on SPY
+        extra.entry(("*".into(), books::kmtld::SPYC.into())).or_insert_with(|| spy.iter().map(|r| (r.date.clone(), r.close)).collect()); // row 1503
+        extra.entry(("*".into(), books::kmtld::MDM_STATE.into())).or_insert_with(|| spy.iter().zip(books::kmtld::state_series(spy)).map(|(r, f)| (r.date.clone(), f)).collect());
+    }
+    for (k, m) in books::mptae::breadth(data) { extra.entry(("*".into(), k.into())).or_insert(m); } // Pring p.592-595, p.714-715
     for (k,m) in books::kdta::stock_series(&baskets) {extra.entry(("*".into(),k.into())).or_insert(m);} // lane K5: Kirkpatrick p.164-169, S&P 500 stock-group breadth
     if let Some(m)=books::pnf::pct_above_series(&baskets) {extra.entry(("*".into(),books::pnf::PCT.into())).or_insert(m);} // lane K2: percent of S&P 500 members above 10 weeks
     for (k,m) in books::pnf::bullish_series(&baskets) {extra.entry(("*".into(),k)).or_insert(m);}
@@ -3402,7 +3412,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id,"ch_cbpb_dollar"|"ch_cbpb_target"|"ch_cbpb_trail"|"cmtl1_ad_3day"|"jsdow_capitulation"|"tdwrb_1x"|"tdwrb_15x"|"tdwrb_2x"|"putg_sp_daytrade"|"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"lwrsr_fund_timing"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar"|"gurnf_chimp"|"gtpsm_ma_sar"|"bscot_cot_ma"|"fidmm_ema04"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"pbwts_my_rsi"|"pbwts_mom_rsi"|"pbwts_trail_pct") { // the three pbwts $-stop cards: futures contracts only // lwpro_bond_opens: needs the &ZB series, absent here; fidmm_ema04: needs DTB3 (K2 83e6aa20), absent here
+            if matches!(d.id,"ch_cbpb_dollar"|"mptae_kst_rel"|"mptae_discount_low"|"mptae_yield_ema"|"mptae_yield_pt"|"mptae_secular_dev"|"mptae_udvol_line"|"mptae_udvol_kst"|"mptae_arms150"|"mptae_nnh_line"|"mptae_staples"|"mptae_govt_baa"|"mptae_comm_nnh"|"mptae_comm_diff"|"mptae_ctry_diff"|"mptae_dow_line"|"ch_cbpb_target"|"ch_cbpb_trail"|"cmtl1_ad_3day"|"jsdow_capitulation"|"tdwrb_1x"|"tdwrb_15x"|"tdwrb_2x"|"putg_sp_daytrade"|"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"lwrsr_fund_timing"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar"|"gurnf_chimp"|"gtpsm_ma_sar"|"bscot_cot_ma"|"fidmm_ema04"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"pbwts_my_rsi"|"pbwts_mom_rsi"|"pbwts_trail_pct") { // the three pbwts $-stop cards: futures contracts only // lwpro_bond_opens: needs the &ZB series, absent here; fidmm_ema04: needs DTB3 (K2 83e6aa20), absent here
                 // lane K2: these cards cannot run on this context and must REFUSE, never return an empty trade list (a "0 trades" result would be false):
                 // rbifx_mom needs the unadjusted futures close, schdt_official the SPX and DJI rows, ticbt_ma_sar the SPY minute bars, stdow_primary the Norgate Dow series (books::rbifx / schdt / ticbt / stdow)
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);

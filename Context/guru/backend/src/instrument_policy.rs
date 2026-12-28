@@ -432,7 +432,7 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
 /// Option rules run on the real monthly-option chain of the underlying (src/options.rs): NSE index options from the
 /// F&O bhavcopy (NIFTY 2001-2026, BANKNIFTY 2005-2026) and SPY/QQQ/IWM options (2008/2011-2025). Each id runs only where
 /// its rule can be priced. Evidence: data-survey/PHASE2-REPORT.md.
-pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
+pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"rubpi"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
 pub fn options_tickers(id:&str)->&'static [&'static str] {
     match id {
         "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"gmsmc_put_call"|"sdwcs_put_spread"|"sdwcs_call_spread"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
@@ -569,7 +569,7 @@ pub fn jb_g3_reviewed(def:&StrategyDef)->bool {
         || (def.book==crate::books::jbhpp::BOOK && crate::books::jbhpp::reviewed_daily(def.id))
 }
 fn t2w_money_flow(def:&StrategyDef)->bool {def.book=="t2w" && matches!(def.id,"t2w_ste"|"t2w_ste_aggr"|"t2w_rvt")}
-fn jb_g3_gap(def:&StrategyDef)->bool {def.book==crate::books::jbhsms::BOOK && crate::books::jbhsms::gap_rule(def.id)}
+fn jb_g3_gap(def:&StrategyDef)->bool {def.book==crate::books::jbhsms::BOOK && (crate::books::jbhsms::gap_rule(def.id) || def.id=="jbhsms_fri_mon")} // US dollars per share
 macro_rules! JBSMSW_LABEL {()=>{"The book applies these methods to individual stocks; index and ETF runs (US and India) are a declared application, not the authors' test."}}
 macro_rules! JBHSMS_KD_LABEL {()=>{"Calendar trade printed for one market (S&P futures, the Dow or one US stock); the same dates on any other index, ETF or stock (US and India) are a declared application, not the author's test."}}
 const JBSMSW_BASIS:&str="Stock Market Strategies That Work (Jake & Elliott Bernstein, 2002): MOM/MA 28 (ch.10, pp.129-133) and the MAC pullback (ch.8, pp.95-112), reviewed against the book with independent chronological ledgers (authors/bernstein, bernstein-g3). Actual stocks are the book's instrument; actual index/ETF runs are a declared application. Close fills for MOM/MA; the MAC buy (sell) limit at yesterday's channel line fills at the open when price gaps through it; the 10% closing stop is the labelled alternative (off by default). The authors' discretionary overrides in the narrated trades are not modelled. No book performance is reproduced (none is printed).";
@@ -732,6 +732,7 @@ pub fn policy(def:&StrategyDef)->Policy {
         ("ats","ats_cbp")=>Some("Advanced Trading Strategies Chapter 11 filters US momentum stocks above USD 20. The executable min_price parameter is compared directly with INR stock prices; a local currency specification is missing."),
         ("ats","ats_15min_adx_breakout_equities")=>Some("Advanced Trading Strategies p.164 requires a US equity price above USD 40 and stock execution ticks. Comparing a literal min_price with INR prices or substituting a generic tick does not preserve this source rule."),
         ("p_tools_tactics","pvtt_key_buy")=>Some("Tools & Tactics Ch.14-15 use US stocks at $20-$40 with a 1/8 USD buy offset, 1/16 USD stop offsets and a $1 break-even rule. The runner's literal USD amounts do not establish an INR offset or the NSE tick."),
+        ("jbhsms","jbhsms_fri_mon")=>Some("Friday-Monday (Bernstein, Hot Stock Market Strategies ch.8): the entry penetration and the dollar stop are US amounts per share; no INR version is given."),
         _ if jb_g3_gap(def)=>Some("Hot Stock Market Strategies Tables 6.1-6.3 give the gap sizes and penetrations in US cents per share (IBM, EBAY). Cents cannot become rupees; no INR version is given."),
         _=>None,
     };
@@ -1406,6 +1407,18 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="clnw_ma_cross" || def.id=="clnw_breakout" {return index("Clenow, Following the Trend, Chapter 4 (p.53-54): the book runs the 10/100-day average cross and the 50/25-day breakout on about 60 futures markets with ATR sizing; run on index price series only (SPX, NSE NIFTY 50 / NIFTYBANK) at one fixed unit, a declared adaptation (R4 #340/#364); UNVERIFIED (the printed futures statistics are not reproducible on the vault data)");} // lane K3 15 Dec 2026 D000957
     if def.id=="gtpt_trendpoint" {return stock("Grennan, TrendPoint!: the percentage filter is for individual stocks (the book works Nortel and the DJIA); run on actual stocks only (NSE Nifty 50 basket), percentages only, no fixed dollar amount is read; UNVERIFIED (the book prints no results for a fixed percentage)");} // lane K3 14 Dec 2026 D050828
     if def.id=="dvycc_darcard" {return stock("Darvas, You Can Still Make It in the Market: the DAR-CARD is drawn for individual stocks (Darvas traded rapidly rising stocks); run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets), percentages only, no fixed dollar amount is read; UNVERIFIED (the book prints no results for the card)");} // lane K3 14 Dec 2026 D054721
+    if def.id=="kmtldpp_50day_pullback" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: pullback to the 50-day line in a leading stock (pdf pp.203, 338).");}
+    if def.id=="kmtldpp_handle_tight" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: four tight weeks in a leading stock (pdf p.295).");}
+    if def.id=="kmtldpp_sixth_week" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: sixth-week pullback in a leading stock base (pdf p.308).");}
+    if def.id=="kmtldpp_punchbowl_short" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: punchbowl-of-death short in a former leading stock (pdf pp.228-241).");}
+    if def.id=="kmtldpp_shakeout_three" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: shakeout plus three in a leading stock's base (pdf pp.94, 339-340).");}
+    if def.id=="kmtldpp_stair_step" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: three small stair-step bases in leading stocks (pdf pp.315-316).");}
+    if def.id=="kmtldpp_failed_base_short" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: failed late-stage bases are shorted in former leading stocks (pdf pp.212, 221-222).");}
+    if def.id=="kmtldpp_ascending_base" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: ascending bases are bought in individual growth stocks (pdf pp.313-314).");}
+    if def.id=="kmtldpp_rocket_short" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: rocket stocks are individual hot stocks shorted after a climax run (pdf pp.241-244).");}
+    if def.id=="kmtldpp_base_breakout" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: weekly base breakouts are bought in individual growth stocks (pp.97-98, 154-155, 309).");}
+    if def.id=="kmtldpp_mdm" {return requirement("index_or_etf",&["index","etf"],"Morales & Kacher, Trade Like an O'Neil Disciple: the market direction model reads a market index or its ETF (pp.248-256).");}
+    if def.id=="kmitc_buyable_gap_up" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: buyable gap-ups are bought in leading individual stocks (pdf pp.186-188).");}
     if def.id=="kmtldpp_sevenweek" {return stock("Morales & Kacher, Trade Like an O'Neil Disciple: pocket pivots are bought in individual growth stocks (book examples are single stocks with volume); run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets), percentages and volume only, no fixed dollar amount is read; UNVERIFIED (the book prints no results for the rule)");} // lane K3 14 Dec 2026 D013513
     if def.id=="ecalg_opgap" {return index("Chan, Algorithmic Trading (2013), Example 7.1 opening gap strategy: the book trades the STOXX 50 index future (and GBPUSD); run on actual indices only (NIFTY 50, NIFTYBANK and other index series on daily open and close), a declared adaptation (R4 #340); index shorts are hypothetical exposure; UNVERIFIED");} // lane K3 14 Dec 2026 D012928
     if def.id=="jslcm_pivot" {return index("Jerry Stewart, The Laws of Charts and Men (registered section): a market-agnostic daily 3-bar pivot reversal with limit entries (the book shows a stock, an FX pair and says every chart works the same); run on the Nifty 50 and Bank Nifty daily index series as a declared adaptation (R4 #340/#381), prices are used as given (no point amounts are printed); UNVERIFIED (the book prints no results)");} // lane K2 18 Dec 2026 D044780
@@ -1476,6 +1489,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if let Some(p)=joe_ross_policy(def) {return p;}
     // ---- end Joe Ross block ----
     if jb_g3_reviewed(def) {
+        if def.id=="jbhsms_fri_mon" {let mut p=requirement("etf_or_stock", &["etf","individual_stock"], "Hot Stock Market Strategies ch.8 pp.142-150: the Friday-Monday pattern on stocks, SPY, QQQ and DIA; penetration and stop are our labelled choices.");p.preferred_basket=Some("us_sp500");p.market_adaptation=true;return p;}
         if jb_g3_gap(def) {let mut p=stock(JBHSMS_GAP_BASIS);p.preferred_basket=Some("us_sp500");p.market_adaptation=true;return p;}
         if def.book==crate::books::jbeft::BOOK {let mut p=index(JBEFT_BASIS);p.market_adaptation=true;return p;}
         let mut p=requirement("index_etf_or_stock", &["index","etf","individual_stock"], if def.book==crate::books::jbsmsw::BOOK {JBSMSW_BASIS} else if def.book==crate::books::jbtywr::BOOK || def.book==crate::books::jbhpp::BOOK {JBTYWR_BASIS} else if def.book==crate::books::jbtifm::BOOK {JBTIFM_BASIS} else {JBHSMS_KD_BASIS});
@@ -1708,6 +1722,7 @@ fn base_policy(def:&StrategyDef)->Policy {
         "lwrsr" if id=="lwrsr_stock_selection" => portfolio("The Right Stock at the Right Time Chapters 8-11 selects Dow/Utilities members using point-in-time fundamentals and portfolio rules. Present cash constituents do not supply these historical inputs."),
         "tfcyu" if id=="tfcyu_gartley" => stock("Yu, Trading Full Circle, Appendix A (Duddella, pdf p.239, 245-247): the daily Gartley pattern is shown on single US stocks (GE, AMZN, HPQ, GOOG); runs one US stock at a time on daily bars; ETFs and indices are not the book's market (R4 #474, lead 05:56 order)."),
         "fmi5" if id=="fmi5_reverse_scale_highs" => stock("Glett, The Five Minute Investor, Ch.7 pp.53-55 and Ch.9 pp.67-72: the Reverse Scale Strategy buys individual stocks on the 52-week highs list and reads the S&P 500 for the re-entry gate. Runs one US stock at a time on daily bars; ETFs and indices are not the author's market."),
+        "oneils" if id=="oneils_market" => requirement("index_or_etf", &["index","etf"], "O'Neil, How to Make Money Selling Stocks Short pp.61-84 counts distribution days and follow-through days on the major indexes; the card runs on one index or index ETF with volume."),
         "oneils" if id=="oneils_short_50dma" => stock("O'Neil, How to Make Money Selling Stocks Short pp.161-247 shorts former leaders: a stock that rose at least 100 percent to its peak and then broke the 50-day average on volume after rallies above it. The rule is about individual stocks (R4 lane K6 REV-1216l, REVIEWED); it is not run on an index or ETF, where there is no former-leader screen or stock volume."),
         "mbsot" if matches!(id,"mbsot_yield_curve"|"mbsot_simple_prime") => index("Boucher, The Science of Trading workbook, Timing Models pp.2-3 times the S&P with interest rates; runs on the S&P index (SPX) only (R4 #364 (2)); ETFs and single stocks are not tested by the book."),
         "mbsot" if id=="mbsot_nhnl_tbill" => index("Boucher, The Science of Trading workbook, Timing Models p.20 times the stock market with NYSE new highs / lows and the S&P dividend yield; S&P 500 only"),
@@ -3747,12 +3762,13 @@ mod tests {
         use crate::books::{jbeft,jbhsms,jbsmsw,jbtifm,jbtywr};
         let cat:Vec<StrategyDef>=jbsmsw::catalogue().into_iter().chain(jbhsms::catalogue()).chain(jbeft::catalogue()).chain(jbtywr::catalogue()).chain(jbtifm::catalogue()).chain(crate::books::jbhpp::catalogue()).collect();
         let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
-        assert_eq!(admitted.len(),4+2+22+3+2+3+2+1+1+1,"{admitted:?}"); // R4 #1074: + jbsmsw add/3610/two dca; + jbeft_oc_osc, admitted by the intraday EP block (lane K45); + jbhsms_stk_nem (lane K58, D1-33)
+        assert_eq!(admitted.len(),4+2+23+3+2+3+2+1+1+1+1,"{admitted:?}"); // R4 #1074: + jbsmsw add/3610/two dca; + jbeft_oc_osc, admitted by the intraday EP block (lane K45); + jbhsms_stk_nem (lane K58, D1-33); + jbhsms_fri_mon (D038961)
         assert!(cat.iter().filter(|d|reviewed_cash_rule(d)).all(|d|d.status==Status::Live));
         let us=NativeEvidence::us_test_fixture();let ind=NativeEvidence::india_test_fixture();
         for d in cat.iter().filter(|d|reviewed_cash_rule(d) && !intraday_p1(d)) { // the EP minute rule: intraday_ep::ep_admission_and_tickers
             let any=!jb_g3_gap(d) && d.book!=jbeft::BOOK;
-            for t in ["SPY","QQQ","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert_eq!(check(d,t,false).is_none(),any,"{} {t}",d.id);}
+            // fri_mon: US per-share amounts, so no index or INR, but the book prints it on SPY and QQQ (pp.142-150)
+            for t in ["SPY","QQQ","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert_eq!(check(d,t,false).is_none(),any || (d.id=="jbhsms_fri_mon" && matches!(t,"SPY"|"QQQ")),"{} {t}",d.id);}
             assert_eq!(check(d,"SPX",false).is_none(),!jb_g3_gap(d) && crate::intraday_ep6::held_note(d.id,"SPX").is_none(),"{} SPX",d.id); // K62 #246: jbeft_dow held
             assert_eq!(check_native(d,"AAPL",&us).is_none(),d.book!=jbeft::BOOK,"{} AAPL",d.id);
             assert_eq!(check_native(d,"RELIANCE",&ind).is_none(),any,"{} RELIANCE",d.id);
@@ -3760,7 +3776,7 @@ mod tests {
             assert!(!reviewed_cash_rule(&def(d.id,"jb624")));
         }
         // Held: not a complete rule, needs data we do not have, or a duplicate of another module.
-        for id in ["jbhsms_sp_1027",/* jbhsms_stk_nem: admitted by K58 (D1-33, short as printed) */"jbhsms_fri_mon","jbhsms_mac","jbhsms_ma200",
+        for id in ["jbhsms_sp_1027",/* jbhsms_stk_nem: admitted by K58 (D1-33, short as printed) */"jbhsms_mac","jbhsms_ma200",
             "jbtywr_lumber","jbtifm_jb_gap","jbtifm_dual_orbit","jbtifm_add","jbeft_dow_fm82","jbeft_parabolic","jbeft_mom_ma","jbeft_mom_rise_fall","jbeft_channel_break","jbeft_range_breakout","jbeft_3_3_channel","jbeft_dsi","jbeft_add"] {
             let d=cat.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id}"));
             assert!(!reviewed_cash_rule(d),"{id}");assert!(d.status!=Status::Live,"{id}");
@@ -3768,7 +3784,7 @@ mod tests {
     }
     #[test]
     fn options_p2_admits_option_tickers_only() {
-        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","sdwc"=>"sdwcs","tywe"=>"tywew","rvsw"=>"rvsw","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
+        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","sdwc"=>"sdwcs","tywe"=>"tywew","rvsw"=>"rvsw","rubp"=>"rubpi","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
         for &id in crate::options::RULES {
             let d=def(id,book(id));
             assert!(options_p2(&d)&&reviewed_cash_rule(&d)&&held_reason(id).is_none(),"{id}");

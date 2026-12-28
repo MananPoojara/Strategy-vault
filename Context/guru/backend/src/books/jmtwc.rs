@@ -220,7 +220,19 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    is_card(id).then(|| vec![ParamDef { key: "hold", label: "Days held (book prints 1, 3, 5, 10)", def: 10., min: 1., max: 20., step: 1. }])
+    let k = CARDS.iter().position(|c| c.id == id)?;
+    let p = |key, label, max: f64| ParamDef { key, label, def: 0., min: 0., max, step: 1. };
+    let mut v = vec![ParamDef { key: "hold", label: "Days held (book prints 1, 3, 5, 10)", def: 10., min: 1., max: 20., step: 1. }];
+    // Pring's versions of the same patterns (D012176 p.357-377), all off by default.
+    if (0..=3).contains(&k) { v.push(p("confirm", "1 = only after the next close confirms, entered at that close (Pring p.359, p.368)", 1.)); }
+    if k <= 1 { v.push(p("shadow", "1 = the lower shadow at least twice the body, instead of the range test (Pring p.359)", 1.)); }
+    if k == 4 || k == 5 { v.push(p("doji", "1 = only with a doji star in the middle (Pring p.364-367)", 1.));
+        v.push(p("stop", "1 = out at a close beyond the star (Pring p.364-367)", 1.)); }
+    if k == 10 || k == 11 { v.push(p("move", "Only after a prolonged move: close beyond the close this many days before (0 = off; Pring p.362, length ours)", 60.)); }
+    if k == 12 || k == 13 { v.push(p("cross", "1 = harami cross only: the second body at most 10% of its range (Pring p.375)", 1.)); }
+    if k == 22 || k == 23 { v.push(p("gap", "1 = the open beyond the whole prior bar, not only its close (Pring p.360-362)", 1.)); }
+    if k == 24 || k == 25 { v.push(p("loose", "1 = matching highs (lows) after a move, no body conditions (Pring p.370)", 1.)); }
+    Some(v)
 }
 
 /// A new 10-day high / low at bar i.
@@ -274,14 +286,32 @@ fn signal(k: usize, x: &Ctx, i: usize) -> bool {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let k = CARDS.iter().position(|c| c.id == id)?;
     if from >= to || to >= x.r.len() { return None; }
+    let g = |key: &str| p.get(key).copied().unwrap_or(0.).round().max(0.);
     let hold = p.get("hold").copied().unwrap_or(10.).round().max(1.) as usize;
+    let (dir, on, mv) = (CARDS[k].dir, |key: &str| g(key) >= 1., g("move") as usize);
+    let small = |i: usize| (x.o[i] - x.c[i]).abs() <= 0.1 * (x.h[i] - x.l[i]);
+    let found = |i: usize| {
+        let base = if on("loose") {
+            if dir < 0. { x.h[i] == x.h[i - 1] && up(x, i - 1) } else { x.l[i] == x.l[i - 1] && down(x, i - 1) }
+        } else if on("shadow") {
+            x.o[i].min(x.c[i]) - x.l[i] >= 2. * (x.c[i] - x.o[i]).abs() && x.h[i] > x.l[i] && if k == 0 { up(x, i) } else { down(x, i) }
+        } else { signal(k, x, i) };
+        base && (mv == 0 || i > mv && dir * (x.c[i - mv] - x.c[i - 1]) > 0.)
+            && (!on("doji") || small(i - 1)) && (!on("cross") || small(i))
+            && (!on("gap") || if dir < 0. { x.o[i] > x.h[i - 1] } else { x.o[i] < x.l[i - 1] })
+    };
+    let lag = on("confirm") as usize;
     let mut out: Vec<Trade> = Vec::new();
     let mut free = from.max(3);
     for i in from.max(3)..=to {
-        if i < free || !signal(k, x, i) { continue; }
-        let exit_i = (i + hold).min(to);
-        let open = i + hold > to;
-        out.push(Trade { dir: CARDS[k].dir, legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i, exit_px: x.c[exit_i], reason: if open { "open" } else { "held days" }.into(), entry_kind: "close", signal_i: i, open, exits: vec![] });
+        let Some(sig) = i.checked_sub(lag).filter(|&s| s >= 3) else { continue };
+        if i < free || !found(sig) || lag == 1 && !(dir * (x.c[i] - x.c[sig]) > 0.) { continue; }
+        let star = if dir > 0. { x.l[sig - 1] } else { x.h[sig - 1] };
+        let hit = if on("stop") { (i + 1..=(i + hold).min(to)).find(|&t| dir * (x.c[t] - star) < 0.) } else { None };
+        let exit_i = hit.unwrap_or((i + hold).min(to));
+        let open = hit.is_none() && i + hold > to;
+        let reason = if hit.is_some() { "star taken out" } else if open { "open" } else { "held days" };
+        out.push(Trade { dir, legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i, exit_px: x.c[exit_i], reason: reason.into(), entry_kind: "close", signal_i: i, open, exits: vec![] });
         free = exit_i + 1;
     }
     Some(out)
@@ -302,6 +332,18 @@ mod tests {
         // bar 13 is a hammer too but falls inside the open position
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].open), (12, 91., 22, false));
+    }
+    #[test]
+    fn confirmation_enters_one_close_later_and_only_when_it_agrees() {
+        let bar = |i: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "T".into(), date: format!("2024-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None };
+        let mut rows: Vec<Row> = (0..30).map(|i| bar(i, 100., 101., 99., 100.)).collect();
+        rows[12] = bar(12, 91., 100., 90., 91.);
+        rows[13] = bar(13, 92., 93., 91.5, 93.);
+        let p: Params = [("confirm".to_string(), 1.)].into_iter().collect();
+        let t = run("jmtwc_inverted_hammer", &Ctx::new(&rows, &rows, &[]), 0, 29, &p).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px), (13, 93.));
+        rows[13] = bar(13, 92., 93., 89.5, 90.);
+        assert!(run("jmtwc_inverted_hammer", &Ctx::new(&rows, &rows, &[]), 0, 29, &p).unwrap().iter().all(|t| t.signal_i != 13));
     }
     #[test]
     fn a_close_exactly_at_the_midpoint_is_not_above_it() {
