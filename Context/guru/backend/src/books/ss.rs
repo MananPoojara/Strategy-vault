@@ -284,7 +284,7 @@ fn taylor_days(x: &Ctx, from: usize, to: usize, morning: u16, near: f64, lo_ok: 
 }
 
 /// Momentum Pinball (Ch 7) on real 1-minute bars; see the catalogue note. One position at a time.
-fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64, lo_ok: bool, sh_ok: bool, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
+fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64, lo_ok: bool, sh_ok: bool, reentry: bool, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
     use crate::intraday::{first_touch, session_open, touched, Level, Touch};
     if x.minutes.is_none() { return vec![]; }
     let (h, l, c) = (&x.h, &x.l, &x.c);
@@ -302,6 +302,15 @@ fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64
         let t = tick(d);
         let (entry, stop) = if dir > 0.0 { (Level { up: true, px: fh + t }, Level { up: false, px: fl }) } else { (Level { up: false, px: fl - t }, Level { up: true, px: fh }) };
         let Touch::Hit { bar: kf, px, .. } = first_touch(&b, k0, &[entry]) else { j += 1; continue };
+        // p.54 rule 5 (option): one re-entry the same day at the original price; `again` replaces the first fill for the rest of the day.
+        let (mut kf, mut px) = (kf, px);
+        let first_stop = if touched(&b[kf], stop) { Some((kf, stop.px)) } else { match first_touch(&b, kf + 1, &[stop]) { Touch::Hit { bar, px, .. } => Some((bar, px)), _ => None } };
+        if let (true, Some((ks, xp))) = (reentry, first_stop) {
+            if let Touch::Hit { bar, px: again, .. } = first_touch(&b, ks + 1, &[entry]) {
+                out.push(mtrade(dir, j, px, j, xp, "protective stop (re-entered later)", false));
+                (kf, px) = (bar, again);
+            }
+        }
         let tr = |xi: usize, xp: f64, why: &str, open: bool| mtrade(dir, j, px, xi, xp, why, open);
         if touched(&b[kf], stop) {
             out.push(tr(j, stop.px, "protective stop (same minute as the fill: fill taken first)", false));
@@ -334,7 +343,12 @@ fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64
 /// yesterday's low, live from the break minute if it opened beyond the break level, else from the next minute
 /// [convention: a minute that breaks after its open and trades back cannot show the order]; stop at today's low before
 /// the fill (earlier minutes and the fill minute's open); out on the close. Sells mirrored. Day trade only.
-fn e8020_minutes(x: &Ctx, from: usize, to: usize, op: f64, cp: f64, pen: f64, lo_ok: bool, sh_ok: bool, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
+/// p.52 option: the setup bar's range is larger than the average range of the n bars before it (n = 0: no filter; "normal" is not defined in the book).
+fn wide_bar(h: &[f64], l: &[f64], d: usize, n: usize) -> bool {
+    n == 0 || (d >= n && (h[d] - l[d]) * n as f64 > (d - n..d).map(|m| h[m] - l[m]).sum::<f64>())
+}
+
+fn e8020_minutes(x: &Ctx, from: usize, to: usize, op: f64, cp: f64, pen: f64, range_n: usize, lo_ok: bool, sh_ok: bool, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
     use crate::intraday::{first_touch, touched, Level, Touch};
     if x.minutes.is_none() { return vec![]; }
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
@@ -342,7 +356,7 @@ fn e8020_minutes(x: &Ctx, from: usize, to: usize, op: f64, cp: f64, pen: f64, lo
     for j in from.max(1)..=to {
         let d = j - 1;
         let r = h[d] - l[d];
-        if r <= 0.0 { continue; }
+        if r <= 0.0 || !wide_bar(h, l, d, range_n) { continue; }
         let (ol, cl) = ((o[d] - l[d]) / r, (c[d] - l[d]) / r);
         let dir = if lo_ok && ol >= 1.0 - op && cl <= cp { 1.0 } else if sh_ok && ol <= op && cl >= 1.0 - cp { -1.0 } else { 0.0 };
         let Some(b) = (dir != 0.0).then(|| crate::intraday_w2b::day(x, j)).flatten() else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
@@ -1154,9 +1168,12 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("stop_ticks", "Stop: ticks beyond the day-1/day-2 extreme", 1.0, 0.0, 5.0, 1.0),
             p("entry_stop", "Entry-day stop: 0 = under the lower of the day-1/day-2 lows (book rule 3), 1 = [Not from the book] previous reading: under the day-1 low on day two", 0.0, 0.0, 1.0, 1.0), p("half_bar", "Half off on the close of bar N (book 2-6; 0 = off)", 6.0, 0.0, 10.0, 1.0), trail(), side(), tick()],
         "ss_80_20" => vec![p("open_pct", "Opened in the top/bottom % of range", 20.0, 5.0, 40.0, 5.0), p("close_pct", "Closed in the bottom/top % of range", 20.0, 5.0, 40.0, 5.0),
-            p("pen_ticks", "Today trades N ticks beyond yesterday's extreme", 10.0, 0.0, 30.0, 5.0), path(), p("fill_rule", "[Not from the book] bar that opened beyond the level: 0 skip (unbiased), 1 fill (pessimistic), 2 fill if it closed back (biased)", 0.0, 0.0, 2.0, 1.0), side(), tick()],
-        "ss_momentum_pinball" => vec![p("rsi_len", "LBR/RSI period", 3.0, 2.0, 6.0, 1.0), p("buy_level", "Buy setup: LBR/RSI below", 30.0, 10.0, 40.0, 5.0), p("sell_level", "Sell setup: LBR/RSI above", 70.0, 60.0, 90.0, 5.0), side(), tick(), path()],
-        "ss_2_period_roc" => vec![p("roc_len", "ROC period", 2.0, 1.0, 5.0, 1.0), p("hold", "Exit on the close N days later", 1.0, 1.0, 5.0, 1.0), side()],
+            p("pen_ticks", "Today trades N ticks beyond yesterday's extreme", 10.0, 0.0, 30.0, 5.0), path(), p("fill_rule", "[Not from the book] bar that opened beyond the level: 0 skip (unbiased), 1 fill (pessimistic), 2 fill if it closed back (biased)", 0.0, 0.0, 2.0, 1.0), side(), tick(),
+            p("range_n", "Only if the setup bar's range is above the average of the previous N bars (p.52; 0 = off; N not stated)", 0.0, 0.0, 50.0, 5.0)],
+        "ss_momentum_pinball" => vec![p("rsi_len", "LBR/RSI period", 3.0, 2.0, 6.0, 1.0), p("buy_level", "Buy setup: LBR/RSI below", 30.0, 10.0, 40.0, 5.0), p("sell_level", "Sell setup: LBR/RSI above", 70.0, 60.0, 90.0, 5.0), side(), tick(), path(),
+            p("reentry", "p.54 rule 5: after a stop-out on the entry day, one new stop at the original entry price (minute path only; 0 = off)", 0.0, 0.0, 1.0, 1.0)],
+        "ss_2_period_roc" => vec![p("roc_len", "ROC period", 2.0, 1.0, 5.0, 1.0), p("hold", "Exit on the close N days later", 1.0, 1.0, 5.0, 1.0), side(),
+            p("adx_filter", "1 = skip signals when ADX(14) is under 16, or over 30 and rising (p.67; 14 not printed)", 0.0, 0.0, 1.0, 1.0)],
         "ss_anti" => vec![p("k_len", "Fast line: %K period", 7.0, 5.0, 14.0, 1.0), p("k_smooth", "Fast line: smoothing", 4.0, 1.0, 5.0, 1.0), p("d_len", "Slow line: %D period", 10.0, 5.0, 20.0, 1.0), p("d_mode", "Slow line: 0 = 10-bar SMA of the fast line (book), 1 = [Not from the book] previous reading: TradeStation SlowD (10-bar %K, SMA3 twice)", 0.0, 0.0, 1.0, 1.0),
             p("trend_bars", "Slow line rising N bars", 2.0, 1.0, 5.0, 1.0), p("hold", "Out on the close of day N", 4.0, 2.0, 8.0, 1.0), side(), tick()],
         "ss_anti_3_10" => vec![p("fast_ma", "Oscillator fast SMA", 3.0, 2.0, 5.0, 1.0), p("slow_ma", "Oscillator slow SMA", 10.0, 6.0, 20.0, 1.0), p("signal_ma", "Signal SMA of the oscillator", 16.0, 8.0, 25.0, 1.0),
@@ -1178,7 +1195,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("time_days", "Out MOC if not profitable N days after the setup (book p.155: 2; ELA S0014: 3)", 2.0, 1.0, 5.0, 1.0), trail(), side(), tick()],
         "ss_hist_vol_crabel" => vec![p("hv_short", "Short HV days", 6.0, 3.0, 10.0, 1.0), p("hv_long", "Long HV days", 100.0, 50.0, 150.0, 10.0), p("hv_ratio", "HV ratio below", 0.5, 0.3, 0.8, 0.05),
             p("nr", "NR days", 4.0, 3.0, 8.0, 1.0), p("entry_ticks", "Entry: ticks beyond day one", 1.0, 0.0, 5.0, 1.0), p("max_days", "Out on the close of day N (Larry: 1-4)", 4.0, 1.0, 8.0, 1.0), trail(), side(), tick()],
-        "ss_morning_news_reversal" => vec![p("pen_ticks", "Open N ticks beyond yesterday's extreme", 4.0, 1.0, 20.0, 1.0), p("entry_ticks", "Entry stop N ticks back inside", 2.0, 1.0, 5.0, 1.0), side(), tick()],
+        "ss_morning_news_reversal" => vec![p("pen_ticks", "Open N ticks beyond yesterday's extreme", 4.0, 1.0, 20.0, 1.0), p("entry_ticks", "Entry stop N ticks back inside (bonds p.131; currencies 5-10, push 10-20)", 2.0, 1.0, 10.0, 1.0), side(), tick()],
         "ss_wolfe_wave" => vec![p("swing", "Bars on each side that make a swing point", 3.0, 1.0, 10.0, 1.0), p("wait", "Reversal within n bars of meeting the 1-3 line", 5.0, 1.0, 20.0, 1.0), side(), tick()],
         "ss_taylor_days" => vec![p("morning", "Morning window, minutes from the open", 60.0, 15.0, 180.0, 15.0), p("near_pct", "Test: within this % of the prior extreme", 0.25, 0.0, 1.0, 0.05), side(), tick()],
         "ss_smart_money_index" => vec![p("threshold_pct", "Day's reading beyond ± % (20 Dow pts ≈ 0.4%)", 0.4, 0.1, 1.0, 0.1), side()],
@@ -1242,7 +1259,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                     v.push(Ord { stop: h[j] + st * tick(j), ..ord(-1.0, Fill::StopAfter(hi - et * tick(j), fr), j, j, j) });
                 }
             }
-            go(v, u0("trail"), u0("half_bar"), &none)
+            // p.26 rule 6 (option): stopped out on day one or two -> buy stop again at the original entry price, those two days only.
+            // setup = entry day. Daily bars: a second entry on the same day as the stop-out is not modelled.
+            let live = |r: &Ord, j: usize| j <= r.setup + 1;
+            let reentry: Option<&dyn Fn(&Ord, usize) -> bool> = if g("reentry") >= 0.5 { Some(&live) } else { None };
+            sim(x, v, &Ex { trail: u0("trail"), half_bar: u0("half_bar"), rule: &none, gate: None, reentry, ep6 }, from, to)
         }
         "ss_turtle_soup_plus_one" => {
             let (nb, prev, st, old_stop) = (u("lookback"), u("prev"), g("stop_ticks"), g("entry_stop") >= 0.5);
@@ -1267,15 +1288,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
             go(v, u0("trail"), u0("half_bar"), &rule)
         }
         // ---- intraday phase 1: minute-path versions (default path = 1)
-        "ss_80_20" if g("path") >= 0.5 => e8020_minutes(x, from, to, g("open_pct") / 100.0, g("close_pct") / 100.0, g("pen_ticks"), lo_ok(), sh_ok(), &tick),
-        "ss_momentum_pinball" if g("path") >= 0.5 => pinball_minutes(x, from, to, &lbr_rsi(c, u("rsi_len")), g("buy_level"), g("sell_level"), lo_ok(), sh_ok(), &tick),
+        "ss_80_20" if g("path") >= 0.5 => e8020_minutes(x, from, to, g("open_pct") / 100.0, g("close_pct") / 100.0, g("pen_ticks"), u0("range_n"), lo_ok(), sh_ok(), &tick),
+        "ss_momentum_pinball" if g("path") >= 0.5 => pinball_minutes(x, from, to, &lbr_rsi(c, u("rsi_len")), g("buy_level"), g("sell_level"), lo_ok(), sh_ok(), g("reentry") >= 0.5, &tick),
         // ---- end intraday phase 1
         "ss_80_20" => {
             let (op, cp, pen, fr) = (g("open_pct") / 100.0, g("close_pct") / 100.0, g("pen_ticks"), u0("fill_rule") as u8);
             for j in 1..=to {
                 let d = j - 1;
                 let r = h[d] - l[d];
-                if r <= 0.0 { continue; }
+                if r <= 0.0 || !wide_bar(h, l, d, u0("range_n")) { continue; }
                 let (ol, cl) = ((o[d] - l[d]) / r, (c[d] - l[d]) / r);
                 if lo_ok() && ol >= 1.0 - op && cl <= cp && l[j] <= l[d] - pen * tick(j) {
                     v.push(Ord { stop: l[j], ..ord(1.0, Fill::StopAfter(l[d], fr), d, j, j) });
@@ -1312,7 +1333,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
         }
         "ss_2_period_roc" => {
             let (st, hold) = (roc_state(c, u("roc_len")), u("hold"));
+            // p.67 option: no signal when ADX < 16, or above 30 and rising (ADX period not printed there: 14).
+            let adx = (g("adx_filter") >= 0.5).then(|| dmi3(x.r, 14).2);
             for i in 1..=to {
+                if adx.as_ref().is_some_and(|a| !(a[i] >= 16.0 && !(a[i] > 30.0 && a[i] > a[i - 1]))) { continue; }
                 if st[i] != 0.0 && st[i - 1] != 0.0 && st[i] != st[i - 1] && (if st[i] > 0.0 { lo_ok() } else { sh_ok() }) {
                     v.push(ord(st[i], Fill::Close, i, i, i));
                 }
