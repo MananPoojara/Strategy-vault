@@ -13,7 +13,7 @@ pub const BOOK: &str = "mpmm";
 
 /// Admitted after the 2026-10-23 full reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
 pub const REVIEWED: &[&str] = &["mpmm_cm_rsi50_21w", "mpmm_cm_wma69w", "mpmm_cm_ema42w", "mpmm_cm_sma45w", "mpmm_gartley_25a3", "mpmm_cm_15_36w",
-    "mpmm_cm_stoch39w", "mpmm_roc12_dir", "mpmm_dev26_40w", "mpmm_dev26_40w_adv10", "mpmm_summation35", "mpmm_summation35_nse"];
+    "mpmm_cm_stoch39w", "mpmm_roc12_dir", "mpmm_dev26_40w", "mpmm_dev26_40w_adv10", "mpmm_summation35", "mpmm_summation35_nse", "mpmm_kst_wk"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! nt {
@@ -103,12 +103,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Buy when the oscillator crosses above its 10-week moving average (p.119)",
             "X|Sell when the oscillator crosses below its 10-week moving average (p.119)"],
           LONG, None),
-        StrategyDef { status: NotTestable(KST_HELD), ..d("mpmm_kst_wk", "Weekly KST market-cycle model: KST crossing its EMA (long-term 26 weeks by default)", "Ch.7 · The KST Market Cycle Model (p.157-164)", "Long", &[],
+        d("mpmm_kst_wk", "Weekly KST market-cycle model: KST crossing its EMA (long-term 26 weeks by default)", "Ch.7 · The KST Market Cycle Model (p.157-164)", "Long", &[],
           &["F|Table 7.1 (p.159) weekly KSTs, weights 1-4: short-term ROC 3/4/6/10 smoothed by 3/4/6/8-week EMAs; intermediate ROC 10/13/15/20 smoothed by 10/13/15/20-week EMAs; long-term ROC 39/52/78/104 smoothed by 26/26/26/39-week EMAs; \"These indicators differ from those presented earlier because they are smoothed by exponential rather than simple moving averages\" (p.161)",
             "E|\"The best signals are given when the KST crosses above or below its exponential moving average (EMA)\" (p.161); \"The short-term KST uses an 8-week exponential moving average for the crossover, the intermediate-term uses a 10-week moving average and the long-term a 26-week moving average\" (Chart 7.10, p.162): buy when the weekly KST crosses above its EMA",
             "X|Sell when the KST crosses below its EMA. p.kst = 1 short-term (8-week EMA), 2 intermediate (10-week EMA), 3 long-term (26-week EMA, default)",
             "F|EMA as the book computes it (Tables 5.4-5.5): exponent 2 / span, started from the simple average"],
-          "Weekly bar = last trading day of each Monday-based week. Combining the three KSTs into market-cycle stages is judgement (p.163) and is not run; each KST runs on its own. The p.157 sentence that KST signals must be 'confirmed by some kind of trend reversal in the price series' is not put into numbers and is not applied [open]. Long/flat by default (p.short = 1 adds shorts). Fill at the signal week's close.", None) },
+          "Weekly bar = last trading day of each Monday-based week. Combining the three KSTs into market-cycle stages is judgement (p.163) and is not run; each KST runs on its own. The p.157 sentence that KST signals must be 'confirmed by some kind of trend reversal in the price series' is put into numbers from Pring, Technical Analysis Explained (mptae, Ch.15, p.331-336), which shows the price crossing its 65-week EMA beside the KST [R4 #1058, 3 choices: which KST trades, the 65-week EMA as a required confirmation, exit when both turn down]: buy when the KST is above its EMA and the weekly close above its 65-week EMA, sell when both are below; in between the position is kept. p.confirm = 0 trades the KST crossover alone. Long/flat by default (p.short = 1 adds shorts). Fill at the signal week's close.", None),
         d("mpmm_roc12_dir", "12-month MA of the 12-month ROC: trade its changes of direction", "Ch.3 · Rate of Change (p.74)", "Long", &[],
           &["E|\"In chart 3.17, changes in direction of the 12-month moving average of a 12-month ROC are used as the signaling points. These are indicated by the arrows.\" (p.74): buy when the average turns up",
             "X|Sell when the average turns down (an unchanged month keeps the position)",
@@ -179,7 +179,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mpmm_cm_15_36w" => vec![p("fast", "Fast SMA (weeks)", 15., 2., 40., 1.), p("slow", "Slow SMA (weeks)", 36., 10., 80., 1.), short],
         "mpmm_cm_stoch39w" => vec![p("n", "%K span (weeks)", 39., 5., 75., 1.), p("lvl", "Cross level", 50., 30., 70., 5.)],
         "mpmm_kst_lt" => vec![p("sig", "Signal MA (months)", 9., 3., 15., 1.), short],
-        "mpmm_kst_wk" => vec![p("kst", "KST: 1 short-term, 2 intermediate, 3 long-term", 3., 1., 3., 1.), short],
+        "mpmm_kst_wk" => vec![p("kst", "KST: 1 short-term, 2 intermediate, 3 long-term", 3., 1., 3., 1.), p("confirm", "Price confirmation: weekly EMA, weeks (0 = none)", 65., 0., 104., 1.), short],
         "mpmm_roc12_dir" => vec![p("roc", "ROC span (months)", 12., 3., 24., 1.), p("ma", "MA of the ROC (months)", 12., 2., 24., 1.), short],
         "mpmm_summation35" | "mpmm_summation35_nse" => vec![p("ma", "Summation MA (days)", 35., 5., 100., 1.), p("a1", "Fast EMA constant", 0.1, 0.02, 0.3, 0.01), p("a2", "Slow EMA constant", 0.05, 0.01, 0.2, 0.01), short],
         "mpmm_dev26_40w" => vec![p("fast", "Fast SMA (weeks)", 26., 2., 52., 1.), p("slow", "Slow SMA (weeks)", 40., 10., 80., 1.), p("sig", "Signal MA (weeks)", 10., 2., 26., 1.), short],
@@ -361,7 +361,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 (0..v.len()).map(|i| parts.iter().zip(&sm).map(|(&(_, _, w), s)| w * s[i]).sum()).collect()
             });
             let sg = on_mask(&wk, &kst, |v| ema_pring(v, sig));
-            run_states(x, from, to, &st_cross(&kst, &sg), long_only, ["KST crossed above its EMA", "KST crossed below its EMA"])
+            let mut st = st_cross(&kst, &sg);
+            if g("confirm") >= 1. {
+                let e = on_mask(&wk, c, |v| ema_pring(v, u("confirm")));
+                for i in 0..n { if st[i] != sign(c[i], e[i]) { st[i] = None; } }
+            }
+            run_states(x, from, to, &st, long_only, ["KST and price above their EMAs", "KST and price below their EMAs"])
         }
         "mpmm_roc12_dir" => {
             let me = period_ends(x, true);
