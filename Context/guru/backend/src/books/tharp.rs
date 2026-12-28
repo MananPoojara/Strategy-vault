@@ -35,7 +35,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "p.exits=1 (TYW p.298): adds a one-day exit at 2 x volatility against from yesterday's close, and after a 4R close the trail moves to 1.6 x volatility and is the only exit; volatility = this card's EMA. TYW p.199-202, 257-258. The supplied source's 10-day exponential average has ordinary EMA alpha 2/11; the former Wilder-10 implementation was not equivalent. Workbook EMA-19 and Super Trader's 20-day ATR are distinct sources and are not silently selected by changing this EMA period. The reported 10-futures, $100-cost, multi-run and 1%-account-risk experiments are not reproduced by one price series and a chosen RNG seed. Admitted 2026-10-24 as a declared application on indices, ETFs and stocks (US and India): one price series per run, the 1% risk weight as printed, no costs; the book's futures portfolio results are not claimed."),
         make("tharp_allen_4_9_18", "R.C. Allen 4/9/18 averages with a neutral zone", "TYW ch. 9 · Moving averages", "Long/Short", Status::Live,
             &["E|\"When the 4-day and 9-day averages have both crossed the 18-day average, you would enter the market\" (TYW p.255): the first close with both SMA(4) and SMA(9) above SMA(18) is a buy, both below a sell; fill at that close.",
-              "X|\"When the 4-day signal crosses back across the 9, you get an exit signal.\" (TYW p.255): long ends at the close where SMA(4) < SMA(9), short where SMA(4) > SMA(9).",
+              "X|\"When the 4-day signal crosses back across the 9, you get an exit signal.\" (TYW p.255): long ends at the close where SMA(4) crosses below SMA(9) (yesterday at or above), short where it crosses above; a trade opened with the 4 already across the 9 waits for the next cross.",
               "X|\"you don't get a new entry signal until both the 4 and the 9 are on the same side of the 18-day average\" (TYW p.255). Read as: a new entry needs the pair to arrive on one side of the 18 again (not to have stayed there since the exit). [Declared choice]"],
             "TYW p.255-256. Close fills are a declared convention."),
         make("tharp_atr_breakout", "0.7 x ATR breakout, 0.4 stop, 0.6 target", "TYW ch. 13 · Trader 3", "Long/Short", Status::Live,
@@ -52,7 +52,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"Her entry is a channel breakout.\" (TYW p.308)",
               "X|\"Her initial stop is right below the low of the last 20 days or three times the weekly volatility, whichever is bigger.\" (p.308) Bigger = the farther stop.",
               "X|\"She also keeps a trailing stop equal to three times the weekly volatility. And when her trailing stop is closer than her initial stop, then the trailing stop becomes her primary exit.\" (p.308) Trailed from each close after entry."],
-            "Labelled choices: 55-day breakout; weekly volatility = 10-day average of the 5-day high-low range; resting intraday stop; short side mirrored. The stop is not tested on the entry day. The page's remark that the initial stop can be tighter than the trailing one does not follow from the farther reading."),
+            "Labelled choices: 55-day breakout; weekly volatility = 10-day average of the 5-day high-low range; resting intraday stop; short side mirrored. The stop is not tested on the entry day. A day that breaks both 55-day extremes is skipped (daily bars do not say which came first): 0 such days on SPY, DIA and IWM. The page's remark that the initial stop can be tighter than the trailing one does not follow from the farther reading."),
         make("tharp_adx_rise", "ADX rise entry, direction from DI+ / DI-", "TYW ch. 9 · Directional movement", "Long/Short", Status::Live,
             &["E|\"Enter in the direction of the market movement when the ADX increases more than 4 points in two days.\" (TYW p.254). p.trigger = 1: \"when the ADX reaches the highest value of the last 10 days\" (p.254).",
               "X|3 x volatility trailing stop from the close (TYW p.200)."],
@@ -289,8 +289,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut cur: Option<Trade> = None;
         for i in from.max(warm)..=to {
             if let Some(t) = cur.as_ref() {
-                let (f, m) = (avg(i, nf), avg(i, nm));
-                if (t.dir > 0. && crate::connors::dm_gt(m, f, x.c[i])) || (t.dir < 0. && crate::connors::dm_gt(f, m, x.c[i])) {
+                // R4 #1088: exit on the cross, not on the state: yesterday on the trade's side or equal, today beyond
+                let long = t.dir > 0.;
+                let against = |k: usize| { let (f, m) = (avg(k, nf), avg(k, nm)); crate::connors::dm_gt(if long { m } else { f }, if long { f } else { m }, x.c[k]) };
+                if against(i) && !against(i - 1) {
                     out.push(close_trade(cur.take().unwrap(), i, x.c[i], "fast average crossed back over the middle one"));
                 }
             }
