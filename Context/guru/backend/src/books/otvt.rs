@@ -395,7 +395,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
             if lo[k] <= c.strike { Some((Exit::Close, "stop: SPY reached the strike (bought back at that day's 16:00 mid)".into())) }
             else if k >= start + hold { Some((Exit::Close, format!("{hold} days held"))) } else { None }
         });
-        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, traded: opt::traded(&[(px0, -1.0, &pnl)]), pnl, open,
             reason: format!("{why} · sold {} put exp {} on {} at {px0:.2} · {}", c.strike, c.expiry, x.r[i].date, marks.text()) });
         i = j + 1;
     }
@@ -449,6 +449,7 @@ fn sector_strangles(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<c
         let pnl: Vec<f64> = (e..=j).map(|k| res.iter().map(|r| r.1[(k - e).min(r.1.len() - 1)]).sum()).collect();
         let what: Vec<String> = legs.iter().zip(&px0).zip(&res).map(|((l, p0), r)| format!("{} {} at {p0:.2}: {} ({})", if l.put { "put" } else { "call" }, l.strike, r.2, r.4.text())).collect();
         out.push(opt::Pos { dir: if side == 1 { -1.0 } else { 1.0 }, s0, entry_i: e, exit_i: j, pnl, open: res.iter().any(|r| r.3),
+            traded: opt::traded(&px0.iter().zip(&res).map(|(&p0, r)| (p0, -1.0, &r.1[..])).collect::<Vec<_>>()),
             reason: format!("IV30 {:.2} vs HV{} {:.2} · sold exp {ex} on {} (credit {credit:.2}) · {}", iv[e], g("hv_n"), hvn[e], x.r[e].date, what.join(" · ")) });
         e = j + 1;
     }
@@ -488,7 +489,7 @@ fn diz_strangles(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crat
         let (jc, pcl, wc, oc, mc) = opt::follow(&mut w, x, cc, -1.0, e, c0, to, &mut rule);
         let j = jp.max(jc);
         let pnl: Vec<f64> = (e..=j).map(|k| pp[(k - e).min(pp.len() - 1)] + pcl[(k - e).min(pcl.len() - 1)]).collect();
-        out.push(opt::Pos { dir: 1.0, s0, entry_i: e, exit_i: j, pnl, open: op || oc,
+        out.push(opt::Pos { dir: 1.0, s0, entry_i: e, exit_i: j, pnl, open: op || oc, traded: opt::traded(&[(p0, -1.0, &pp), (c0, -1.0, &pcl)]),
             reason: format!("sold the {} put at {p0:.2} and the {} call at {c0:.2} exp {} on {} (credit {:.2}) · put: {wp} · call: {wc} · put {} · call {}",
                 pc.strike, cc.strike, pc.expiry, x.r[e].date, p0 + c0, mp.text(), mc.text()) });
         e = j + 1;

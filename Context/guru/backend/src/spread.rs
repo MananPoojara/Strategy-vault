@@ -42,7 +42,7 @@ pub fn position(legs: &[Leg], dir: f64, e: usize, x: usize, reason: String, open
         if legs.iter().all(|l| l.px[k].is_finite()) { last = legs.iter().map(|l| dir * l.qty * l.mult * (l.px[k] - l.px[e])).sum(); }
         last
     }).collect();
-    Some(Pos { dir, s0, entry_i: e, exit_i: x, pnl, reason, open })
+    Some(Pos { dir, s0, entry_i: e, exit_i: x, pnl, traded: [s0, s0], reason, open })
 }
 
 /// A spread position whose legs are reset to fixed money amounts at every joint close (daily rebalanced, as Chan's
@@ -59,7 +59,7 @@ pub fn rebalanced(legs: &[(&[f64], f64)], dir: f64, e: usize, x: usize, reason: 
         if k > e && ok(k) { cum += legs.iter().map(|l| dir * l.1 * (l.0[k] / l.0[prev] - 1.)).sum::<f64>(); prev = k; }
         cum
     }).collect();
-    Some(Pos { dir, s0, entry_i: e, exit_i: x, pnl, reason, open })
+    Some(Pos { dir, s0, entry_i: e, exit_i: x, pnl, traded: [s0, s0], reason, open })
 }
 
 pub const MODEL: &str = "spread_two_leg_v1";

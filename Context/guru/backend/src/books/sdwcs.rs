@@ -85,7 +85,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) 
         let j = rs.0.max(rl.0);
         let pnl: Vec<f64> = (i..=j).map(|b| rs.1[(b - i).min(rs.1.len() - 1)] + rl.1[(b - i).min(rl.1.len() - 1)]).collect();
         let open = rs.3 || rl.3;
-        out.push(opt::Pos { dir: if put { 1.0 } else { -1.0 }, s0: x.c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: if put { 1.0 } else { -1.0 }, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded: opt::traded(&[(sp, -1.0, &rs.1), (lp, 1.0, &rl.1)]),
             reason: format!("sold {} {} {k} at {sp:.2}, bought {} at {lp:.2} on {} (net credit {:.2}, previous month-end close {refc:.2}) · short leg: {} ({}) · long leg: {} ({})",
                 if put { "put" } else { "call" }, e, lc.strike, x.r[i].date, sp - lp, rs.2, rs.4.text(), rl.2, rl.4.text()) });
         if open { break; }

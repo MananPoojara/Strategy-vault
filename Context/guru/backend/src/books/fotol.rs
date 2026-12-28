@@ -135,7 +135,7 @@ fn monthend_call(w: &mut opt::Window, x: &Ctx, from: usize, to: usize) -> Vec<op
         let Some((c, px0)) = pick.and_then(|c| w.quote(i, c).and_then(|q| q.fill_close()).map(|v| (c, v))) else { i += 1; continue };
         let exit = i + 4;
         let (j, pnl, why, open, marks) = opt::follow(w, x, c, 1.0, i, px0, to, &mut |k| (k == exit).then(|| (Exit::Close, "4th trading day of the month: sold at the close".to_string())));
-        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, traded: opt::traded(&[(px0, 1.0, &pnl)]), pnl, open,
             reason: format!("{why} · bought {} on {} at {px0:.2} · {}", label(c), x.r[i].date, marks.text()) });
         if open { break; }
         i = j + 1;
@@ -174,7 +174,7 @@ fn bb_breakout(w: &mut opt::Window, x: &Ctx, from: usize, to: usize) -> Vec<opt:
         let Some((k, px0)) = pick.and_then(|k| w.quote(i, k).and_then(|q| q.fill_close()).map(|v| (k, v))) else { i += 1; continue };
         let exit = i + 2;
         let (j, pnl, why, open, marks) = opt::follow(w, x, k, 1.0, i, px0, to, &mut |b| (b == exit).then(|| (Exit::Close, "two days later at the close".to_string())));
-        out.push(opt::Pos { dir: if put { -1.0 } else { 1.0 }, s0: c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: if put { -1.0 } else { 1.0 }, s0: c[i], entry_i: i, exit_i: j, traded: opt::traded(&[(px0, 1.0, &pnl)]), pnl, open,
             reason: format!("{why} · bought {} on {} at {px0:.2} ({} band close) · {}", label(k), x.r[i].date, if put { "lower" } else { "upper" }, marks.text()) });
         if open { break; }
         i = j + 1;
@@ -190,8 +190,9 @@ fn covered_call(w: &mut opt::Window, x: &Ctx, from: usize, to: usize) -> Vec<opt
         let Some((c, px0)) = front(day, x, opt::ymd(&x.r[i].date)).and_then(|e| most_time_premium(day, e, x.c[i])) else { i += 1; continue };
         let last = opt::last_day(x, c.expiry);
         let (j, mut pnl, why, open, marks) = opt::follow(w, x, c, -1.0, i, px0, to, &mut |k| (Some(k) == last).then(|| (Exit::Close, "expiration day: bought back at the close".to_string())));
+        let [a, b] = opt::traded(&[(px0, -1.0, &pnl)]);
         for (k, v) in pnl.iter_mut().enumerate() { *v += x.c[i + k] - x.c[i]; }
-        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded: [a + x.c[i], b + x.c[j]],
             reason: format!("{why} · long the underlying at {:.2}, sold {} at {px0:.2} on {} · {}", x.c[i], label(c), x.r[i].date, marks.text()) });
         if open || j == i { break; }
         i = j;
@@ -230,8 +231,9 @@ fn adjusted_cc(w: &mut opt::Window, chain: &opt::Chain, x: &Ctx, from: usize, to
             w2.quote(k, c).and_then(|q| q.fill_close()).filter(|&p| crate::intraday::px_le(p - (x.c[k] - c.strike).max(0.0), 0.20))
                 .map(|_| (Exit::Close, "time premium <= 0.20: bought back at the close".to_string()))
         });
+        let [a, b] = opt::traded(&[(px0, -1.0, &pnl)]);
         for (k, v) in pnl.iter_mut().enumerate() { *v += x.c[i + k] - x.c[i]; }
-        out.push(opt::Pos { dir: 1.0, s0: s, entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: 1.0, s0: s, entry_i: i, exit_i: j, pnl, open, traded: [a + x.c[i], b + x.c[j]],
             reason: format!("{why} · long the underlying at {s:.2}, sold {} at {px0:.2} on {} ({}) · {}", label(c), x.r[i].date,
                 ["5% ITM, below both SMAs", "ATM", "5% OTM, above both SMAs"][(trend + 1) as usize], marks.text()) });
         if open || j == i { break; }
@@ -276,7 +278,7 @@ fn calendar_spread(w: &mut opt::Window, x: &Ctx, from: usize, to: usize) -> Vec<
         let j = rs.0.max(rl.0);
         let pnl: Vec<f64> = (i..=j).map(|b| rs.1[(b - i).min(rs.1.len() - 1)] + rl.1[(b - i).min(rl.1.len() - 1)]).collect();
         let open = rs.3 || rl.3;
-        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open,
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded: opt::traded(&[(sp, -1.0, &rs.1), (lp, 1.0, &rl.1)]),
             reason: format!("sold {} at {sp:.2}, bought {} at {lp:.2} on {} · short leg: {} ({}) · long leg: {} ({})", label(sc), label(lc), x.r[i].date, rs.2, rs.4.text(), rl.2, rl.4.text()) });
         if open { break; }
         // the next calendar opens on the roll day that closed this one (or the first roll day after a delayed exit)
@@ -324,7 +326,7 @@ fn pullback_calls(w: &mut opt::Window, x: &Ctx, from: usize, to: usize) -> Vec<o
             let fin = |p: Held, v: f64, why: String, open: bool, out: &mut Vec<opt::Pos>| {
                 let mut pnl = p.pnl;
                 pnl.push(v - p.px0);
-                out.push(opt::Pos { dir: 1.0, s0: c[p.e], entry_i: p.e, exit_i: t, pnl, open,
+                out.push(opt::Pos { dir: 1.0, s0: c[p.e], entry_i: p.e, exit_i: t, pnl, open, traded: [p.px0, v],
                     reason: format!("{why} · bought {} on {} at the open {:.2} · {}", label(p.c), x.r[p.e].date, p.px0, p.marks.text()) });
             };
             match done {

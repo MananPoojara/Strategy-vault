@@ -296,7 +296,7 @@ pub fn margin_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
         out.push(t);
         allocs.push(a);
     }
-    Some(Ok((start, to, crate::options::Account { trades: out, alloc: allocs, equity, gross, ruin, model: MARGIN_MODEL, basis: if cash { CASH_BASIS } else { MARGIN_BASIS }, leverage: None })))
+    Some(Ok((start, to, crate::options::Account { trades: out, alloc: allocs, equity, gross, ruin, model: MARGIN_MODEL, basis: if cash { CASH_BASIS } else { MARGIN_BASIS }, leverage: None, turnover: Vec::new() })))
 }
 
 // ------------------------------------------------------------------ catalogue

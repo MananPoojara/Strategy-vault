@@ -195,7 +195,7 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
         trades.push(t);
         allocs.push(alloc[j]);
     }
-    crate::options::Account { trades, alloc: allocs, equity, gross, ruin, model: MODEL, basis: BASIS, leverage }
+    crate::options::Account { trades, alloc: allocs, equity, gross, ruin, model: MODEL, basis: BASIS, leverage, turnover: Vec::new() }
 }
 
 /// The run note of a leveraged run (R4 #992 (2)), sent as `leverage_note`.
