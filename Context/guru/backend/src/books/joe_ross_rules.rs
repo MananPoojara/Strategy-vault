@@ -22,11 +22,12 @@ pub const TNT1: &str = "jr_tnt1";
 pub const TNT3: &str = "jr_tnt3";
 pub const LOC: &str = "jr_loc";
 pub const DTDE: &str = "jr_dtde";
+pub const CAMEL: &str = "jr_camel";
 
 /// Every id here is reviewed and admitted (index, ETF and stock, US and India, declared application).
 pub const REVIEWED: &[&str] = &[
     "jr_zulu", "jr_ambush", "jr_ledge_tbtb", "jr_sne_l", "jr_sne_s", "jr_sne_vol_l", "jr_sne_vol_s", "jr_bb2_l", "jr_bb2_s",
-    "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s",
+    "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_camelback",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 /// All of them read the open (gap tests, stops filled at a gapped open, day-4 open exit).
@@ -43,6 +44,11 @@ const STD_X: &str = "X|[Not from the book] the book gives no complete exit (cost
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![
+        def!("jr_camelback", "Camelback: break of the local low's high above the 40-bar high average (mirror below), trailed stop", "Trend following · Camelback", "Long/Short", CAMEL,
+            &["F|SMA(40) of highs and SMA(40) of lows form the channel; the whole bar lies above it (long) or below it (short); EMA(15) of closes moves in the trade direction (Aktien-Trading IV, ch.23, pp.152-153).",
+              "E|Buy one tick above the high of the bar that made the local low (short: one tick below the low of the local-high bar); no entry when the open gaps past the level (p.153).",
+              "X|A trailing stop moved under the low of each following bar (above the high for a short), the example of p.154."],
+            "[Declared adaptation + 4 counted unstated choices (R4 #1056); UNVERIFIED, chart examples only] Source: Joe Ross, Aktien-Trading Vol. IV, ch.23 (catalogue row D001042), PDF pp.152-156. Choices: (1) local low = a bar with a higher low on both sides, so it is known one bar later (mirror for a local high); (2) flat average = the EMA(15) is not rising (falling) from the bar before last to the last bar; (3) the exit is the trailed stop of p.154, not the three thirds of p.156 (cover costs, short objective, runner), which state no levels; (4) the order works until a newer local low, a bar back inside the channel, or a gap past it. Replaces the held source references jr_camelback_l / jr_camelback_s; same family. One unit, no costs."),
         def!("jr_zulu", "ZULU gap reversal", "Course package · Zulu Trading Method (soybeans)", "Long/Short", ZULU,
             &["E|\"Buy one tick above the low of the last trading day using a Stop Order, but only when the market opens with a gap down (this is when the market opens below the low of the last trading day)\" (Zulu Method p.11)",
               "E|\"Sell one tick below the high of the last trading day using a Stop Order, but only when the market opens with a gap up\" (p.11)",
@@ -155,6 +161,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jr_123_std_s" => ("jr_123", "1-2-3 reversal", "Short · standard exits"),
         "jr_hook_std_l" => ("jr_hook", "Ross Hook breakout", "Long · standard exits"),
         "jr_hook_std_s" => ("jr_hook", "Ross Hook breakout", "Short · standard exits"),
+        "jr_camelback" => ("jr_camelback", "Camelback", "Long/Short"),
         _ => return None,
     })
 }
@@ -178,6 +185,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jr_ambush" => vec![p("target_ticks", "Profit target, ticks (book 30)", 30.0, 8.0, 64.0, 2.0), p("stop_ticks", "Protective stop, ticks (book 40)", 40.0, 8.0, 80.0, 4.0),
             p("days", "Time stop: exit on the close of this day, entry day = 1 (book 8)", 8.0, 2.0, 15.0, 1.0),
             book_tick(0.1, "1 tick = % of the previous close: 0.1 = the book's grains (1/4 cent at wheat 370 1/2: 0.07%, corn 219 and 216 3/4: 0.11%; Ambush pp.12-17, rounded mean); -1 = auto (0.01% on an index/ETF, the real tick on a stock) [declared]")],
+        "jr_camelback" => vec![tick()],
         "jr_ledge_tbtb" => vec![p("match_ticks", "Matching highs/lows within ticks (book 1-2)", 2.0, 0.0, 3.0, 1.0), p("with_ticks", "Entry ticks beyond the ledge with the current leg (book 1)", 1.0, 1.0, 3.0, 1.0),
             p("against_ticks", "Entry ticks beyond the ledge against the current leg (book at least 3)", 3.0, 1.0, 5.0, 1.0),
             p("match_pct", "[Not from the book] wider match: highs/lows within this % of price instead of match_ticks (0 = off, book)", 0.0, 0.0, 0.5, 0.05),
@@ -241,6 +249,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
             zulu(x, from, to, g("target_ticks"), g("stop_ticks"), &tick, crate::intraday_ep6::on(id, p)) // EP6 (#243, lane K63)
         }
+        "jr_camelback" => camelback(x, from, to, &tick),
         "jr_ambush" => ambush(x, from, to, g("target_ticks"), g("stop_ticks"), g("days").round().max(1.0) as usize, &tick),
         "jr_ledge_tbtb" => ledge(x, from, to, g("match_ticks"), g("match_pct"), g("with_ticks"), g("against_ticks"), &tick),
         "jr_sne_l" | "jr_sne_s" => {
@@ -266,6 +275,45 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             std_trades(x, from, to, d, &lv, id.starts_with("jr_hook"), g("exit").round() as i64, g("hold").round().max(1.0) as usize, &atr5, &tick)
         }
     })
+}
+
+/// Camelback (ch.23): orders for bar k come from the bars up to k-1; the stop trails the previous bars' extremes from the bar after entry.
+fn camelback(x: &Ctx, from: usize, to: usize, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let (top, bot) = (crate::connors::sma(h, 40), crate::connors::sma(l, 40));
+    let mut ema = c.to_vec();
+    for i in 1..ema.len() { ema[i] = ema[i - 1] + (c[i] - ema[i - 1]) * 2.0 / 16.0; }
+    let mk = |d: f64, e: usize, px: f64, k: usize, xp: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px, w: 1.0 }], exit_i: k, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: e - 1, open, exits: vec![] };
+    let mut out = Vec::new();
+    let mut pos: Option<(f64, usize, f64, f64)> = None; // direction, entry bar, price, stop
+    let mut order: Option<(f64, f64)> = None; // direction, level
+    for k in from.max(2)..=to {
+        let t = tick(k);
+        // the local extreme at k-2 is known at the close of k-1; a bar back inside the channel drops the order
+        let s = k - 2;
+        if s >= 1 {
+            if l[s - 1] > l[s] && l[k - 1] > l[s] && l[s] > top[s] { order = Some((1.0, h[s] + t)); }
+            if h[s - 1] < h[s] && h[k - 1] < h[s] && h[s] < bot[s] { order = Some((-1.0, l[s] - t)); }
+        }
+        if let Some((d, _)) = order { if (d > 0.0 && !(l[k - 1] > top[k - 1])) || (d < 0.0 && !(h[k - 1] < bot[k - 1])) { order = None; } }
+        let flat_before = pos.is_none();
+        if let Some((d, e, px, stop)) = pos {
+            let stop = if d > 0.0 { stop.max(l[k - 1] - t) } else { stop.min(h[k - 1] + t) };
+            pos = Some((d, e, px, stop));
+            if (d > 0.0 && l[k] <= stop) || (d < 0.0 && h[k] >= stop) {
+                out.push(mk(d, e, px, k, if d > 0.0 { o[k].min(stop) } else { o[k].max(stop) }, "trailed stop", false));
+                pos = None;
+            }
+        }
+        let Some((d, lvl)) = order else { continue };
+        if d * (o[k] - lvl) > 0.0 { order = None; continue; } // gap past the level: no entry
+        if (d > 0.0 && h[k] >= lvl) || (d < 0.0 && l[k] <= lvl) {
+            order = None;
+            if flat_before && d * (ema[k - 1] - ema[k - 2]) > 0.0 { pos = Some((d, k, lvl, if d > 0.0 { f64::MIN } else { f64::MAX })); }
+        }
+    }
+    if let Some((d, e, px, _)) = pos { out.push(mk(d, e, px, to, c[to], "open", true)); }
+    out
 }
 
 // ---------------------------------------------------------------- course packages
@@ -746,6 +794,18 @@ mod tests {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "SPY".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect()
     }
     fn tp(t: f64) -> Params { Params::from([("tick_pct".to_string(), t)]) }
+
+    #[test]
+    fn camelback_buys_the_break_of_the_local_low_and_trails_the_stop() {
+        // 45 rising bars lift the channel and the EMA; bar 45 dips (local low), 47 breaks its high, 49 falls through the trailed low
+        let mut v: Vec<(f64, f64, f64, f64)> = (0..45).map(|i| { let b = 100.0 + 3.0 * i as f64; (b, b + 1.0, b - 1.0, b + 0.5) }).collect();
+        v.extend([(232.0, 233.0, 228.0, 232.0), (232.0, 232.5, 230.0, 232.0), (232.0, 236.0, 231.0, 235.0), (235.0, 238.0, 234.0, 237.0), (237.0, 237.5, 229.0, 230.0)]);
+        let r = rows(&v);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jr_camelback", &x, 0, r.len() - 1, &tp(0.0)).unwrap();
+        let q = t.last().unwrap();
+        assert_eq!((q.dir, q.legs[0].i, q.legs[0].px, q.exit_i, q.exit_px), (1.0, 47, 233.0, 49, 234.0));
+    }
 
     #[test]
     fn catalogue_ids_are_reviewed_live_and_have_params() {
