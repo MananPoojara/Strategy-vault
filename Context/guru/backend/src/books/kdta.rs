@@ -261,6 +261,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kdta_arms265" => vec![p("level", "Arms Index above", 2.65, 1.5, 4.0, 0.05), p("hold", "Bars held (book 252; authors' 40)", 252.0, 10.0, 504.0, 1.0)],
         "kdta_arms_ext" => vec![p("low", "Arms Index below", 0.523, 0.3, 0.8, 0.001), p("high", "Arms Index above", 1.444, 1.1, 2.5, 0.001), p("hold", "Bars held after the last signal (a year = 252)", 252.0, 10.0, 504.0, 1.0)],
         "kdta_arms10ma" => vec![p("ma", "SMA length of the Arms Index", 10.0, 3.0, 30.0, 1.0), p("level", "SMA breaks above", 1.266, 1.0, 2.0, 0.001), p("hold", "Bars held (a year = 252)", 252.0, 10.0, 504.0, 1.0)],
+        "kdta_bullish_pct" => vec![p("rev", "0 = buy below 30, sell above 70; 1 = 3-box column reversal from below 30 / above 70", 0.0, 0.0, 1.0, 1.0)],
         _ if id.starts_with("kdta_") => vec![],
         _ => return None,
     })
@@ -377,7 +378,8 @@ const R1038: &[Card] = &[
     ("kdta_above30w", "Percent of stocks above their 30-week average: below 30 buy, above 70 sell", "Long", &[KDTA_ABOVE], BR, STOCK_NOTE,
         &["F|share of S&P 500 stocks above their 150-day (30-week) average (p.167-168)", "E|buy below 30%", "X|sell above 70%"]),
     ("kdta_bullish_pct", "Bullish percent index (point and figure): below 30 buy, above 70 sell", "Long", &[KDTA_PF], BR, STOCK_NOTE,
-        &["F|share of S&P 500 stocks whose last point-and-figure double top / bottom signal is a buy; 1% box, 3-box reversal on closes (p.168-169)", "E|buy below 30%", "X|sell above 70%"]),
+        &["F|share of S&P 500 stocks whose last point-and-figure double top / bottom signal is a buy; 1% box, 3-box reversal on closes (p.168-169)", "E|buy below 30%", "X|sell above 70%",
+          "F|p.rev = 1 (option, second book: Dorsey, Point and Figure Charting p.204-224): chart the percentage itself with 2-point boxes and 3-box reversal; buy when it reverses up from below 30, sell when it reverses down from above 70. Both books' member universe differs from ours (S&P 500 stocks held, not the NYSE)."]),
     ("kdta_90day", "90% downside day, then a 90% upside day or two 80% days", "Long", &[KDTA_90], BR,
         "[2 unstated] no time limit between the two days; held to the next 90% downside day. Volume and points are from the S&P 500 stocks held (delisted price files missing in part, split-adjusted points), not the whole NYSE.",
         &["F|a 90% day has both volume and points on one side at 90% or more of the total (p.164)", "E|after a 90% downside day buy a 90% upside day, or two upside days of 80% back to back (p.165)", "X|the next 90% downside day"]),
@@ -448,6 +450,28 @@ fn avg(v: &[f64], n: usize) -> Vec<f64> {
 }
 
 /// Walk a standing state: `f(k, state)` gives the state at the close of row k.
+/// Dorsey p.204-224: the Bullish Percent's own P&F chart (2-point box, 3-box reversal); long after a turn up from below 30.
+fn bp_column_states(v: &[f64]) -> Vec<i8> {
+    let (mut s, mut up, mut ext) = (0i8, true, v.first().map_or(0.0, |a| (a / 2.0).floor()));
+    v.iter().map(|a| {
+        let (rise, fall) = ((a / 2.0).floor(), (a / 2.0).ceil());
+        if up {
+            ext = ext.max(rise);
+            if fall <= ext - 3.0 {
+                if ext * 2.0 > 70.0 { s = 0; }
+                (up, ext) = (false, fall);
+            }
+        } else {
+            ext = ext.min(fall);
+            if rise >= ext + 3.0 {
+                if ext * 2.0 < 30.0 { s = 1; }
+                (up, ext) = (true, rise);
+            }
+        }
+        s
+    }).collect()
+}
+
 fn states(n: usize, mut f: impl FnMut(usize, i8) -> i8) -> Vec<i8> {
     let mut s = 0;
     (0..n).map(|k| { if k > 0 { s = f(k, s); } s }).collect()
@@ -594,6 +618,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
                 if r > 149.7 { 1 } else if r <= 102.3 { 0 } else { s }
             })
         }
+        "kdta_bullish_pct" if g("rev") > 0.5 => bp_column_states(&v[0]),
         "kdta_above30w" | "kdta_bullish_pct" => states(n, |k, s| if v[0][k] < 30.0 { 1 } else if v[0][k] > 70.0 { 0 } else { s }),
         "kdta_90day" => {
             let mut armed = false;
@@ -1077,6 +1102,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn bullish_percent_column_reversal() {
+        let v = [50., 40., 26., 30., 32., 40., 80., 74., 70.];
+        assert_eq!(bp_column_states(&v), [0, 0, 0, 0, 1, 1, 1, 0, 0]);
+    }
     fn ctx_rows(px: &[(f64, f64, f64, f64)], start: i64) -> Vec<Row> {
         px.iter().enumerate().map(|(k, &(o, h, l, c))| {
             let z = start + k as i64; // consecutive calendar days (weekends included: fine for the tests)
