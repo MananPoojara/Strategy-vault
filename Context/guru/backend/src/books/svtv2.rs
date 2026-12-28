@@ -189,6 +189,7 @@ fn with_stop(x: &Ctx, from: usize, to: usize, signal: impl Fn(usize) -> Option<(
     let mut cur: Option<(Trade, f64)> = None;
     let mut sig: Option<(f64, f64)> = None; // signal of the previous close
     for i in from..=to {
+        let mut inside = false; // R4 #1164: stopped inside bar i, so no new entry at bar i's open
         if let Some((mut t, stop)) = cur.take() {
             let gone = sig.is_some_and(|s| s.0 != t.dir);
             let through = if t.dir > 0. { l[i] <= stop } else { h[i] >= stop };
@@ -197,10 +198,11 @@ fn with_stop(x: &Ctx, from: usize, to: usize, signal: impl Fn(usize) -> Option<(
                 (t.exit_i, t.signal_i) = (i, i);
                 t.exit_px = if gap || gone { o[i] } else { stop };
                 t.reason = if gap || (!gone && through) { "stop".into() } else { "opposite signal".into() };
+                inside = !gap && !gone;
                 out.push(t);
             } else { cur = Some((t, stop)); }
         }
-        if cur.is_none() {
+        if cur.is_none() && !inside {
             if let Some((d, stop)) = sig {
                 if d * (o[i] - stop) > 0. {
                     let mut t = Trade { dir: d, legs: vec![Leg { i, px: o[i], w: 1. }], exit_i: i, exit_px: o[i], reason: String::new(), entry_kind: "open", signal_i: i - 1, open: false, exits: vec![] };
@@ -218,6 +220,14 @@ fn with_stop(x: &Ctx, from: usize, to: usize, signal: impl Fn(usize) -> Option<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_stop_inside_the_bar_allows_no_entry_at_that_bars_open() {
+        let r = super::super::sctraub::tests::bars(1200);
+        let x = Ctx::new(&r, &r, &[]);
+        // a long signal every day with a stop just under the close: stops inside bars are frequent
+        let t = with_stop(&x, 1, r.len() - 1, |i| Some((1., x.c[i] * 0.995)));
+        for w in t.windows(2) { assert!(w[1].legs[0].i >= w[0].exit_i && (w[1].legs[0].i > w[0].exit_i || w[0].exit_px == x.o[w[0].exit_i])); }
+    }
     #[test]
     fn two_b_trades_in_order_with_a_stop_above_the_short_entry() {
         let r = super::super::sctraub::tests::bars(1200);
