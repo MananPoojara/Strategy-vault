@@ -20,6 +20,10 @@ const NOTE_MDM: &str = "[3 counted unstated choices (R4 #1059); UNVERIFIED] Buil
 
 const NOTE_BASE: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed: the base count starts with the first down week (p.97); a base is at least 6 weeks long, read on the weekly chart (pp.97-98; 5 weeks is allowed for a second-stage base, but the stage is not judged here, so 6 for all); 4 to 5 down weeks on the left side (p.309); a new-high breakout wants volume 50 percent above average or more (pp.154-155); a 7 to 8 percent automatic stop (p.25), 8 percent on p.298. Read as: the base high is the high of a week that no later week has passed, the base runs from the first week after it that closes below the week before, the left side runs from there to the week of the lowest low, and the breakout is the first daily close above that high. Choices: (1) a base may be at most 35 percent deep (option `depth`); (2) average volume = the 50 sessions before (option `avg`); (3) no fill is printed for this rule, so the signal at the close is bought at the next open (option fill = 1: at the close, not tradable); (4) the exit above the stop is the authors' Seven-Week Rule as read by the card kmtldpp_sevenweek (10-day line after 35 sessions above it, else 50-day; a violation is a later trade below the low of the first close under the line). Chart judgement (tight closes, quiet volume, market direction) is not applied. Long only, one position per stock.";
 
+const ASC: &str = "kmtldpp_ascending_base";
+
+const NOTE_ASC: &str = "[4 counted unstated choices (R4 #1059); UNVERIFIED] Printed (pdf pp.313-314): an ascending base is 9 to 18 weeks long with three sharp pullbacks, each pullback ending just above the low of the previous one; buy the breakout. Stop 7 to 8 percent (p.25), 8 used. Read on weekly bars, the breakout being the first daily close above the highest high of the completed weeks of the formation. Choices: (1) a pullback = a run of weeks closing below the week before, and there are exactly three; (2) no least depth is asked for 'sharp' (option `sharp`); (3) no fill is printed, so the close signal is bought at the next open (option fill = 1: at the close, not tradable); (4) the exit above the stop is the authors' Seven-Week Rule as on the card kmtldpp_sevenweek. No volume test (the passage states none). Long only, one position per stock.";
+
 const ROCKET: &str = "kmtldpp_rocket_short";
 
 const NOTE_ROCKET: &str = "[3 counted unstated choices (R4 #1059); UNVERIFIED] Printed (pdf pp.241-244): a stock that rises 4.5 times or more from its launch point, usually in four weeks or less, where the launch is a breakout from a consolidation on more than twice average volume and a later consolidation of more than two weeks resets it; short when it trades below the low of the first down day off the peak; stop at the peak; cover 50 percent below the peak. Choices: (1) a consolidation = the highest high of the last 50 sessions (option `look`) is at least 11 sessions old, and that high is the launch point; (2) the breakout is a close above it (volume against the 50 sessions before, the average the book prints for gap-ups, p.187); (3) a down day = a close under the previous close. Four weeks = 20 sessions. Borrowing the shares is not modelled; the authors could borrow only half of these stocks. Short only, one position per stock, no costs.";
@@ -59,14 +63,27 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"'hot' stocks that move at least 4.5 times from their high-volume launch point\" \"in four weeks or less\"; the breakout volume \"is greater than twice the normal average daily volume\" (pdf p.241)",
             "E|\"the first day down off the peak is your reference day, using the low of that day's trading range as your trigger for the short sale\" (p.243)",
             "X|\"sell stops, which we place at the absolute high of the pattern\"; \"cover your position once the stock has fallen 50 percent from its peak\" (p.242)"],
-        notes: NOTE_ROCKET, claim: None }]
+        notes: NOTE_ROCKET, claim: None },
+    StrategyDef { id: ASC, name: "Ascending base: three rising pullbacks in 9-18 weeks, buy the breakout, 8 % stop", group: "Morales & Kacher · Trade like an O'Neil disciple", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"three sharp pull-backs in an overall ascending formation of 9 to 18 weeks long with each pullback ending just above the low of the previous pullback\" (pdf p.313); buy the breakout (p.314)",
+            "X|\"Use an automatic 7-8% stop-loss on every purchase\" (p.25); the Seven-Week Rule"],
+        notes: NOTE_ASC, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == BASE { return Some(("kmtld_base", "O'Neil disciple base breakout", "weekly base, volume breakout")); }
+    if id == ASC { return Some(("kmtld_ascending", "O'Neil disciple ascending base", "three rising pullbacks, breakout")); }
     if id == ROCKET { return Some(("kmtld_rocket", "O'Neil disciple rocket-stock short", "4.5-fold run, first down day")); }
     if id == MDM { return Some(("kmtld_mdm", "O'Neil disciple market direction", "follow-through buys, distribution-day sells")); }
     (id == ID).then_some(("kmtld", "Trade Like an O'Neil Disciple", "pocket pivot, Seven-Week Rule")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let opt = |key, label| ParamDef { key, label, def: 0., min: 0., max: 1., step: 1. };
+    if id == ASC { return Some(vec![
+        ParamDef { key: "sharp", label: "Least depth of each pullback, percent (not stated)", def: 0., min: 0., max: 20., step: 1. },
+        ParamDef { key: "stop", label: "Automatic stop, percent below the entry (printed 7-8)", def: 8., min: 4., max: 12., step: 1. },
+        ParamDef { key: "weeks", label: "Sessions the 10-day line must hold to be the guide (printed seven weeks = 35)", def: 35., min: 10., max: 60., step: 5. },
+        crate::connors::fill_param(),
+    ]); }
     if id == ROCKET { return Some(vec![
         ParamDef { key: "gain", label: "Peak as a multiple of the launch point (printed 4.5)", def: 4.5, min: 3., max: 8., step: 0.5 },
         ParamDef { key: "within", label: "Sessions from the breakout to reach it (printed four weeks = 20)", def: 20., min: 10., max: 40., step: 5. },
@@ -227,9 +244,32 @@ pub(crate) fn base(w: &[Row], prev: f64, close: f64, min_weeks: usize) -> Option
     found
 }
 
+/// Highest high of an ascending base of 9-18 completed weeks ending `w` that a close `close` (previous `prev`) breaks:
+/// exactly three runs of lower weekly closes, each at least `sharp` deep, each low above the one before.
+fn ascending(w: &[Row], prev: f64, close: f64, sharp: f64) -> Option<f64> {
+    let n = w.len();
+    for len in 9..=18 {
+        if len >= n { break; }
+        let start = n - len;
+        let top = w[start..].iter().fold(f64::MIN, |m, b| m.max(b.high));
+        if !(prev <= top && close > top) { continue; }
+        let (mut lows, mut run, mut peak, mut ok) = (Vec::new(), None::<(f64, f64)>, w[start].high, true);
+        for k in start..n {
+            peak = peak.max(w[k].high);
+            if w[k].close < w[k - 1].close {
+                let (low, from) = run.unwrap_or((f64::MAX, peak));
+                run = Some((low.min(w[k].low), from));
+            } else if let Some((low, from)) = run.take() { ok &= 1. - low / from >= sharp; lows.push(low); }
+        }
+        if let Some((low, from)) = run { ok &= 1. - low / from >= sharp; lows.push(low); }
+        if ok && lows.len() == 3 && lows.windows(2).all(|p| p[1] > p[0]) { return Some(top); }
+    }
+    None
+}
+
 struct Held { e: usize, px: f64, pivot: f64, trig: f64, run: usize, target: f64, eight: bool }
 
-fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<Trade> {
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let on = |k: &str| g(k, 0.) >= 0.5;
     let (depth, avg, mult) = (g("depth", 35.) / 100., g("avg", 50.).max(10.) as usize, g("vol", 1.5));
@@ -274,6 +314,15 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         }
         if let Some(b) = open_bo {
             if h[t] >= 1.2 * b { (open_bo, fails) = (None, 0); } else if c[t] < b { (open_bo, fails) = (None, fails + 1); }
+        }
+        if asc {
+            let n = last.partition_point(|&k| k < t);
+            if pos.is_none() && t >= from {
+                if let Some(pivot) = ascending(&w[..n], c[t - 1], c[t], g("sharp", 0.) / 100.) {
+                    if close_fill { pos = Some(Held { e: t, px: c[t], pivot, trig: f64::NAN, run: 0, target: f64::NAN, eight: false }); } else if t < to { pend = Some((pivot, f64::NAN)); }
+                }
+            }
+            continue;
         }
         if t < avg || !vol[t].is_finite() { continue; }
         let n = last.partition_point(|&k| k < t); // completed weeks before the week of bar t
@@ -341,7 +390,8 @@ fn rocket(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id == BASE { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p)); }
+    if id == BASE { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p, false)); }
+    if id == ASC { return (from < to && to < x.r.len()).then(|| base_breakout(x, from, to, p, true)); }
     if id == ROCKET { return (from < to && to < x.r.len()).then(|| rocket(x, from, to, p)); }
     if id == MDM && from < to && to < x.r.len() {
         let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
@@ -391,6 +441,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn three_rising_pullbacks_make_an_ascending_base() {
+        let w: Vec<crate::Row> = [50., 55., 52., 57., 59., 56., 61., 63., 60., 64., 65.].iter().map(|&c| crate::Row { ticker: "T".into(), date: "2001-01-01".into(), open: c, high: c + 1., low: c - 1., close: c, volume: None }).collect();
+        assert_eq!(ascending(&w, 64., 67., 0.), Some(66.));
+        assert_eq!(ascending(&w, 64., 67., 0.2), None);
+    }
     /// Invented bars: a flat base, a breakout on five times the volume, a five-fold run, the first down day, the short under its low, the cover at half the peak.
     #[test]
     fn a_rocket_stock_is_shorted_under_the_first_down_day() {
