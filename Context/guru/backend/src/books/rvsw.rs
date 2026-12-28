@@ -1,11 +1,10 @@
 //! Marc Rivalland, "Marc Rivalland on Swing Trading" (modified Gann 3-bar/1-bar swing chart; pdf pp.43-59, 66, 73, 78-84, 208; catalogue row D044396). Book id `rvsw`.
 //! LIVE (R4 #489b, K3 17 Dec 2026): the equity-percent daily version of Appendix 2 (stop to entry at +6 percent, profit at +11 percent). The NASDAQ 100 point rules (a-e, RSI, blackout) are not coded.
-use crate::connors::{claim, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
-use super::rbtie::mk;
+use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "rvsw";
 const ID: &str = "rvsw_swing_chart";
-const NOTE: &str = "[Declared version (R4 #340/#380), 4 counted unstated readings (#339/#489b); the equity-percent version of Appendix 2 only] Printed (pp.43-59, 78-79, 208): an up day has a higher high and a higher low than the previous day, a down day a lower high and a lower low, inside days are ignored (p.43); a countertrend swing is 3 or more days (Mod 1, p.46-47: a 3-bar chart sets the trade up and a 1-bar chart activates it): after a rally of at least 3 up days in a downtrend a stop order to sell sits below the previous day's low and is moved up each day, the stop loss goes just above the assumed swing high (the rally's highest high); a third day that is an outside day with a higher high is part of the rally and the sell stop below the second day's low is hit on that day (Mod 2, p.47-48); the trend turns down when the last swing low is breached by about 0.5 percent for equities (turns up when the last swing high is) and the trade is taken on the breach (p.40-41, 56-57); with no nearby swing point the stop is 2.5 percent (p.79); Appendix 2 rules for a stock (Rio Tinto): stop and entry orders 6p (about 0.5 percent) beyond the level, stop moved to entry after the trade is 6 percent in profit, profits taken at 11 percent (p.208). Not coded: the doubling up in linear phases, the half position at 11 percent and the rest at 25 percent or an extreme RSI, the NASDAQ 100 point rules, the false-start and failed-signal pages (pp.62-73), and the author's discretion in the Rio Tinto trade list (the printed list is not matched: it kills and avoids trades by judgement). Counted readings (the complex swing is the first): (1) complex swings are not coded: a swing is 3 or more up (down) days, inside days skipped, where one single day against a run that is still under 3 days is an interruption that does not break it (Mod 3, p.49-51, coded as printed), while a swing with two or more interrupting days is not coded (in the code the first interrupting day is skipped and the second starts the opposite run at 1 instead of 2, one day short for a genuine two-day opposite move) (the book says to back off when unclear, p.55); (2) nearby swing point: the change-of-trend stop is the last opposite swing point beyond the 0.5 percent order offset when that is within 2.5 percent of the entry, else 2.5 percent from the entry; (3) when a continuation order and a change-of-trend breach both fall on one day the change of trend is taken and the continuation order is dropped; (4) the start state: there is no trend until the first breach of a confirmed swing point, swing points are confirmed from the first run of 3 or more days. Conventions: orders fill at their level or at the open when it gaps through; the stop is tested first, then the 11 percent target; the stop moves to entry once the day's high (low) has touched 6 percent in profit (App.2 says after the swing has moved 6 percent in your favour), effective from the next day; management starts the day after entry; one position at a time, a change-of-trend breach against an open position closes it at the breach level; an open trade at the end is marked at the last close. Nothing is compared with the printed NASDAQ 100 or Rio Tinto lists. No costs.";
+const NOTE: &str = "[Declared version (R4 #340/#380), 4 counted unstated readings (#339/#489b); the equity-percent version of Appendix 2 only] Printed (pp.43-59, 78-79, 208): an up day has a higher high and a higher low than the previous day, a down day a lower high and a lower low, inside days are ignored (p.43); a countertrend swing is 3 or more days (Mod 1, p.46-47: a 3-bar chart sets the trade up and a 1-bar chart activates it): after a rally of at least 3 up days in a downtrend a stop order to sell sits below the previous day's low and is moved up each day, the stop loss goes just above the assumed swing high (the rally's highest high); a third day that is an outside day with a higher high is part of the rally and the sell stop below the second day's low is hit on that day (Mod 2, p.47-48); the trend turns down when the last swing low is breached by about 0.5 percent for equities (turns up when the last swing high is) and the trade is taken on the breach (p.40-41, 56-57); with no nearby swing point the stop is 2.5 percent (p.79); Appendix 2 rules for a stock (Rio Tinto): stop and entry orders 6p (about 0.5 percent) beyond the level, stop moved to entry after the trade is 6 percent in profit, profits taken at 11 percent (p.208). Not coded: the doubling up in linear phases, the half position at 11 percent and the rest at 25 percent or an extreme RSI, the NASDAQ 100 point rules, the false-start and failed-signal pages (pp.62-73), and the author's discretion in the Rio Tinto trade list (the printed list is not matched: it kills and avoids trades by judgement). Counted readings (the complex swing is the first): (1) complex swings are not coded: a swing is 3 or more up (down) days, inside days skipped, where one single day against a run that is still under 3 days is an interruption that does not break it (Mod 3, p.49-51, coded as printed), while a swing with two or more interrupting days is not coded (in the code the first interrupting day is skipped and the second starts the opposite run at 1 instead of 2, one day short for a genuine two-day opposite move) (the book says to back off when unclear, p.55); (2) nearby swing point: the change-of-trend stop is the last opposite swing point beyond the 0.5 percent order offset when that is within 2.5 percent of the entry, else 2.5 percent from the entry; (3) when a continuation order and a change-of-trend breach both fall on one day the change of trend is taken and the continuation order is dropped; (4) the start state: there is no trend until the first breach of a confirmed swing point, swing points are confirmed from the first run of 3 or more days. Conventions: orders fill at their level or at the open when it gaps through; the stop is tested first, then the 11 percent target; the stop moves to entry once the day's high (low) has touched 6 percent in profit (App.2 says after the swing has moved 6 percent in your favour), effective from the next day; management starts the day after entry; one position at a time, a change-of-trend breach against an open position closes it at the breach level; an open trade at the end is marked at the last close. Nothing is compared with the printed NASDAQ 100 or Rio Tinto lists. No costs. OPTIONS (R4 #1055, all off by default, NOT COMPILED): plain 3-day chart stop-and-reverse (p.39-45); index point rules with 1999-2002 FTSE, Dow and NASDAQ 100 point levels (p.80-82, 92-96; the Dow targets are not printed, so percent targets stay); linear-phase add-on and Bollinger exit (p.83-88, 91); December and 5-week RSI entry filters (p.75, 181-182); 5-day RSI profit taking (p.175-178; readings within 3 bars of entry ignored is our reading of 'soon after'); half at target, rest at 25 percent (p.208); exit on a small-box point-and-figure reversal signal (p.163-165); false breakout exit or reverse when the breach is closed back the same or next day (p.67-73, 'may be ignored'); 2-bar trigger for slow shares (p.98, the author says 'might work. I don't know.').";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Rivalland modified Gann swing chart (3-bar set-up, 1-bar trigger), equity-percent stops and targets", group: "Swing charting", session: 0,
@@ -25,43 +24,163 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "tgt", label: "Profit target, percent (11)", def: 11., min: 3., max: 40., step: 1. },
         ParamDef { key: "cap", label: "Stop when no swing point is near, percent (2.5)", def: 2.5, min: 1., max: 10., step: 0.5 },
         ParamDef { key: "run", label: "Days of a countertrend swing (3)", def: 3., min: 2., max: 6., step: 1. },
+        ParamDef { key: "trig", label: "Trigger bars (1; 2 for slow shares, author unsure)", def: 1., min: 1., max: 2., step: 1. },
+        ParamDef { key: "sar", label: "1 = plain swing chart, stop and reverse on change of trend only", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "pts", label: "Point rules: 0 off, 1 FTSE, 2 Dow, 3 NASDAQ 100 (1999-2002 levels)", def: 0., min: 0., max: 3., step: 1. },
+        ParamDef { key: "add", label: "1 = double up in linear phases", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "bb", label: "1 = close the added unit on the third 21-day Bollinger band cross", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "filt", label: "1 = no entries after 7 December or against an extreme 5-week RSI", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "rsix", label: "1 = take profits on extreme 5-day RSI", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "half", label: "1 = half off at the target, rest at 25 percent or extreme RSI", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "pfx", label: "Exit on point-and-figure signal, box size in points (0 off)", def: 0., min: 0., max: 25., step: 5. },
+        ParamDef { key: "rev", label: "False breakout: 0 hold, 1 exit, 2 reverse", def: 0., min: 0., max: 2., step: 1. },
     ])
 }
 
-struct Pos { d: f64, e: usize, ep: f64, stop: f64, tgt: f64, be: f64, arm: bool, cot: bool }
+struct Pos { d: f64, e: usize, ep: f64, stop: f64, tgt: f64, tgt2: f64, be: f64, arm: bool, cot: bool, add: bool, level: f64, left: f64, exits: Vec<(usize, f64, f64)>, crosses: usize }
+
+fn close_out(q: &Pos, i: usize, px: f64, why: &str, open: bool) -> Trade {
+    let mut exits = q.exits.clone();
+    let mut exit_px = px;
+    if !exits.is_empty() { exits.push((i, px, q.left)); exit_px = exits.iter().map(|e| e.1 * e.2).sum(); }
+    Trade { dir: q.d, legs: vec![Leg { i: q.e, px: q.ep, w: 1. }], exit_i: i, exit_px, reason: why.into(), entry_kind: "stop", signal_i: i, open, exits }
+}
+
+/// Wilder RSI of a close series.
+fn rsi(c: &[f64], n: usize) -> Vec<f64> {
+    let (mut u, mut d) = (0.0, 0.0);
+    let mut out = vec![f64::NAN; c.len()];
+    for i in 1..c.len() {
+        let k = i.min(n) as f64;
+        u += ((c[i] - c[i - 1]).max(0.) - u) / k;
+        d += ((c[i - 1] - c[i]).max(0.) - d) / k;
+        if i >= n { out[i] = if u + d > 0. { 100. * u / (u + d) } else { 50. }; }
+    }
+    out
+}
+
+/// 5-week RSI known at each daily close: finished weeks plus the week in progress.
+fn weekly_rsi(x: &Ctx) -> Vec<f64> {
+    let mut weeks: Vec<f64> = vec![];
+    let mut last = i64::MIN;
+    (0..x.r.len()).map(|i| {
+        let w = (crate::day_number(&x.r[i].date) + 3).div_euclid(7); // day 0 = Thursday 1970-01-01
+        if w != last { weeks.push(x.c[i]); last = w; } else { *weeks.last_mut().unwrap() = x.c[i]; }
+        rsi(&weeks[weeks.len().saturating_sub(60)..], 5).last().copied().unwrap_or(f64::NAN)
+    }).collect()
+}
+
+/// +1 / -1 on the day a 3-box point-and-figure chart of highs and lows (box in points) makes a double top buy / double bottom sell.
+fn pnf_signals(h: &[f64], l: &[f64], boxp: f64) -> Vec<i8> {
+    let mut cols: Vec<(bool, i64, i64)> = vec![]; // up, low box, high box
+    let mut last = 0i8;
+    h.iter().zip(l).map(|(&h, &l)| {
+        let (hb, lb) = ((h / boxp).floor() as i64, (l / boxp).ceil() as i64);
+        let Some(cur) = cols.last_mut() else { cols.push((true, lb, hb)); return 0 };
+        if cur.0 { if hb > cur.2 { cur.2 = hb; } else if lb <= cur.2 - 3 { let c = (false, lb, cur.2 - 1); cols.push(c); } }
+        else if lb < cur.1 { cur.1 = lb; } else if hb >= cur.1 + 3 { let c = (true, cur.1 + 1, hb); cols.push(c); }
+        let n = cols.len();
+        if n < 3 { return 0; }
+        let (now, prev) = (cols[n - 1], cols[n - 3]);
+        let s = if now.0 && now.2 > prev.2 { 1 } else if !now.0 && now.1 < prev.1 { -1 } else { 0 };
+        if s != 0 && s != last { last = s; s } else { 0 }
+    }).collect()
+}
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str| super::jb624::getp(id, p, k);
     let (b, bep, tp, cap, nrun) = (g("buf") / 100., g("be") / 100., g("tgt") / 100., g("cap") / 100., g("run").round() as usize);
+    let on = |k: &str| g(k).round() >= 1.;
+    let (sar, add, bbx, filt, rsix, half) = (on("sar"), on("add"), on("bb"), on("filt"), on("rsix"), on("half"));
+    let (pts, rev, trig, pfx) = (g("pts").round() as i64, g("rev").round() as i64, g("trig").round() as usize, g("pfx"));
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let r5 = rsi(c, 5);
+    let w5 = if filt || pts == 3 { weekly_rsi(x) } else { vec![] };
+    let pnf = if pfx > 0. { pnf_signals(h, l, pfx) } else { vec![] };
+    let sma = |i: usize, n: usize| c[i + 1 - n..=i].iter().sum::<f64>() / n as f64;
+    // 21-day linearly weighted mean plus / minus 2 standard deviations
+    let band = |i: usize, d: f64| { let w = &c[i - 20..=i]; let m = w.iter().enumerate().map(|(k, v)| (k + 1) as f64 * v).sum::<f64>() / 231.; let sd = (w.iter().map(|v| (v - m).powi(2)).sum::<f64>() / 21.).sqrt(); m + d * 2. * sd };
+    let allowed = |i: usize, d: f64| {
+        let md = &x.r[i].date[5..10];
+        if filt && &md[..2] == "12" && md > "12-07" { return false; }
+        if (filt || pts == 3) && i > 0 && ((d > 0. && w5[i - 1] > 82.) || (d < 0. && w5[i - 1] < 18.)) { return false; }
+        true
+    };
+    // a new unit: stop given, targets and the breakeven level from the percent rules or the printed points
+    let unit = |d: f64, i: usize, ep: f64, stop: f64, cot: bool| {
+        let (be, t1, t2) = match pts { 1 => (100., 150., 300.), 2 => (180., tp * ep, 0.25 * ep), 3 => (100., 100., 140.), _ => (bep * ep, tp * ep, 0.25 * ep) };
+        Pos { d, e: i, ep, stop, tgt: ep + d * t1, tgt2: ep + d * t2, be: ep + d * be, arm: false, cot, add: false, level: f64::NAN, left: 1., exits: vec![], crosses: 0 }
+    };
+    let capd = |ep: f64| if pts == 3 { 80. } else { cap * ep };
     let mut out: Vec<Trade> = vec![];
     let (mut pi, mut t) = (from, 0.0f64);
     let (mut up, mut uh, mut dn, mut dl) = (0usize, f64::NAN, 0usize, f64::NAN);
     let (mut sh, mut sl) = (f64::NAN, f64::NAN);
     let (mut iu, mut id) = (false, false); // Mod 3: one opposite day inside a run that is still under 3 days does not break it
     let mut pos: Option<Pos> = None;
+    let mut extra: Option<Pos> = None; // linear-phase unit
     let mut pend: Option<(f64, f64, f64)> = None; // (dir, order level, assumed swing point)
+    let (mut flip_px, mut first_cont) = (f64::NAN, false); // change-of-trend price; first countertrend swing since it still unused
     for i in from + 1..=to {
-        let mut closed_today = false;
-        // 1. manage the open position (from the day after its entry)
-        if let Some(q) = pos.as_mut() {
-            if i > q.e {
-                let long = q.d > 0.;
-                let (os, ot) = if long { (o[i] <= q.stop, o[i] >= q.tgt) } else { (o[i] >= q.stop, o[i] <= q.tgt) };
-                let (hs, ht) = if long { (l[i] <= q.stop, h[i] >= q.tgt) } else { (h[i] >= q.stop, l[i] <= q.tgt) };
-                let ex = if os { Some((o[i], "stop")) } else if ot { Some((o[i], "profit target 11 percent")) } else if hs { Some((q.stop, if q.arm { "stop at entry" } else { "stop" })) } else if ht { Some((q.tgt, "profit target 11 percent")) } else { None };
-                if let Some((xp, why)) = ex { out.push(mk(q.d, q.e, q.ep, "stop", i, xp, why, false, i)); pos = None; closed_today = true; }
-                else if (long && h[i] >= q.be) || (!long && l[i] <= q.be) { q.arm = true; q.stop = q.ep; }
+        // 1. manage the open units (from the day after their entry)
+        for slot in [&mut pos, &mut extra] {
+            let Some(q) = slot.as_mut() else { continue };
+            if i <= q.e || sar { continue; }
+            let long = q.d > 0.;
+            let beyond = |px: f64, lv: f64| if long { px >= lv } else { px <= lv };
+            let against = |px: f64, lv: f64| if long { px <= lv } else { px >= lv };
+            let adverse = if long { l[i] } else { h[i] };
+            let favour = if long { h[i] } else { l[i] };
+            let tname = if q.left < 1. { "second target" } else { "profit target" };
+            let goal = if q.left < 1. { q.tgt2 } else { q.tgt };
+            // the added unit has one 200-point target in point mode, none when the Bollinger rule runs it
+            let has_target = !(q.add && (bbx || pts == 0));
+            let ex = if against(o[i], q.stop) { Some((o[i], "stop")) }
+                else if has_target && !half && pts != 1 && pts != 3 && beyond(o[i], goal) { Some((o[i], tname)) }
+                else if against(adverse, q.stop) { Some((q.stop, if q.arm { "stop at entry" } else { "stop" })) }
+                else { None };
+            if let Some((xp, why)) = ex { out.push(close_out(q, i, xp, why, false)); *slot = None; continue; }
+            if has_target && beyond(favour, goal) {
+                let px = if beyond(o[i], goal) { o[i] } else { goal };
+                if q.left == 1. && (half || pts == 1 || pts == 3) && !q.add { q.exits.push((i, px, 0.5)); q.left = 0.5; }
+                else { out.push(close_out(q, i, px, tname, false)); *slot = None; continue; }
+            }
+            // breakeven: none on the added unit; point mode waits 3 clear days on a change of trend, 4 days on the NASDAQ
+            let wait = match pts { 1 | 2 if q.cot => 4, 3 => 4, _ => 0 };
+            if !q.add && i > q.e + wait && beyond(favour, q.be) { q.arm = true; q.stop = q.ep; }
+            // 5-day RSI: above 88 all out, 84.1-88 half (mirror)
+            if (rsix || half) && i >= q.e + 3 {
+                let v = if long { r5[i] } else { 100. - r5[i] };
+                if v > 88. && (rsix || q.left < 1.) { out.push(close_out(q, i, c[i], "5-day RSI", false)); *slot = None; continue; }
+                if rsix && v > 84. && q.left == 1. { q.exits.push((i, c[i], 0.5)); q.left = 0.5; }
+            }
+            if q.add && bbx && i >= 21 {
+                let gain = q.d * (favour - q.ep);
+                let far = if pts == 1 { 200. } else { bep * q.ep };
+                if gain >= far { q.arm = true; }
+                if q.arm && q.d * (c[i] - band(i, q.d)) > 0. && q.d * (c[i - 1] - band(i - 1, q.d)) <= 0. { q.crosses += 1; }
+                if q.crosses >= 3 { out.push(close_out(q, i, c[i], "third Bollinger band cross", false)); *slot = None; continue; }
             }
         }
-        let _ = closed_today;
+        // 1b. exits decided at the close
+        if pfx > 0. && pnf[i] != 0 {
+            for slot in [&mut pos, &mut extra] {
+                if let Some(q) = slot.as_ref() { if q.e < i && q.d != pnf[i] as f64 { out.push(close_out(q, i, c[i], "point-and-figure signal", false)); *slot = None; } }
+            }
+        }
+        if rev > 0 {
+            let failed = pos.as_ref().filter(|q| q.cot && i <= q.e + 1 && q.level.is_finite() && q.d * (c[i] - q.level) < 0.).map(|q| q.d);
+            if let Some(d) = failed {
+                if let Some(q) = pos.take() { out.push(close_out(&q, i, c[i], "false breakout", false)); }
+                extra = None;
+                if rev == 2 { t = -d; pos = Some(unit(-d, i, c[i], c[i] + d * capd(c[i]), false)); }
+            }
+        }
         // 2. classify the day against the last non-inside day, update the runs
         let (ph, pl) = (h[pi], l[pi]);
         let cls = if h[i] > ph && l[i] > pl { 1 } else if h[i] < ph && l[i] < pl { -1 } else if h[i] > ph && l[i] < pl { 2 } else { 0 };
         let third_out = cls == 2 && (up + 1 == nrun || dn + 1 == nrun);
-        let prev_low = l[i - 1];
-        let prev_high = h[i - 1];
         let mut cont_entry: Option<(f64, f64, f64)> = None; // outside third day: (dir, level, swing)
         let one_day_break = (cls == -1 && up >= 1 && up < nrun && !iu) || (cls == 1 && dn >= 1 && dn < nrun && !id);
         if one_day_break { if cls == -1 { iu = true; } else { id = true; } } else if cls != 0 { iu = false; id = false; }
@@ -79,21 +198,29 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         } else if cls == 2 { /* an outside day that is not the third day: ignored */ }
         if cls != 0 { pi = i; }
         // 3. change of trend on a breach of the last swing point
-        let mut flip: Option<(f64, f64)> = None;
-        if sh.is_finite() && t <= 0. && h[i] >= sh * (1. + b) { let lv = sh * (1. + b); flip = Some((1., if o[i] >= lv { o[i] } else { lv })); }
-        else if sl.is_finite() && t >= 0. && l[i] <= sl * (1. - b) { let lv = sl * (1. - b); flip = Some((-1., if o[i] <= lv { o[i] } else { lv })); }
+        let mut flip: Option<(f64, f64, f64)> = None; // (dir, price, breached level)
+        if sh.is_finite() && t <= 0. && h[i] >= sh * (1. + b) { let lv = sh * (1. + b); flip = Some((1., if o[i] >= lv { o[i] } else { lv }, sh)); }
+        else if sl.is_finite() && t >= 0. && l[i] <= sl * (1. - b) { let lv = sl * (1. - b); flip = Some((-1., if o[i] <= lv { o[i] } else { lv }, sl)); }
         // 4. entries
-        if let Some((d, ep)) = flip {
-            t = d;
-            if let Some(q) = pos.take() { if q.d != d { out.push(mk(q.d, q.e, q.ep, "stop", i, ep, "change of trend", false, i)); } else { pos = Some(q); } }
-            if pos.is_none() {
+        if let Some((d, ep, level)) = flip {
+            t = d; flip_px = ep; first_cont = true;
+            for slot in [&mut pos, &mut extra] {
+                if let Some(q) = slot.as_ref() { if q.d != d { out.push(close_out(q, i, ep, "change of trend", false)); *slot = None; } }
+            }
+            if pos.is_none() && allowed(i, d) {
                 let sp = if d > 0. { sl } else { sh };
                 let near = if sp.is_finite() { if d > 0. { sp * (1. - b) } else { sp * (1. + b) } } else { f64::NAN };
-                let stop = if near.is_finite() && (ep - near).abs() / ep <= cap { near } else { ep * (1. - d * cap) };
-                pos = Some(Pos { d, e: i, ep, stop, tgt: ep * (1. + d * tp), be: ep * (1. + d * bep), arm: false, cot: true });
+                let stop = if near.is_finite() && (ep - near).abs() <= capd(ep) { near } else { ep - d * capd(ep) };
+                let mut q = unit(d, i, ep, stop, true);
+                q.level = level;
+                // rev: the breach day itself closing back through the level
+                if rev > 0 && d * (c[i] - level) < 0. {
+                    out.push(close_out(&q, i, c[i], "false breakout", false));
+                    if rev == 2 { t = -d; pos = Some(unit(-d, i, c[i], c[i] + d * capd(c[i]), false)); }
+                } else { pos = Some(q); }
             }
             pend = None;
-        } else if pos.is_none() {
+        } else if !sar && (pos.is_none() || (add && extra.is_none())) {
             let mut fill: Option<(f64, f64, f64)> = None; // (dir, price, swing)
             if let Some((d, lv, sw)) = pend {
                 if (d < 0. && t < 0.) || (d > 0. && t > 0.) {
@@ -105,20 +232,35 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if fill.is_none() { fill = cont_entry.filter(|&(d, lv, _)| if d < 0. { l[i] <= lv } else { h[i] >= lv }).map(|(d, lv, sw)| (d, if d < 0. { o[i].min(lv) } else { o[i].max(lv) }, sw)); }
             if let Some((d, ep, sw)) = fill {
                 let stop = if d < 0. { sw * (1. + b) } else { sw * (1. - b) };
-                pos = Some(Pos { d, e: i, ep, stop, tgt: ep * (1. + d * tp), be: ep * (1. + d * bep), arm: false, cot: false });
+                let first = std::mem::take(&mut first_cont);
+                if let Some(q) = pos.as_ref() {
+                    // linear phase: first countertrend swing, 14-day average (to yesterday) still with the trend,
+                    // not 8-31 December, not more than 3 percent worse than the change-of-trend price
+                    let md = &x.r[i].date[5..10];
+                    let ok = first && q.d == d && i >= 15 && d * (sma(i - 1, 14) - sma(i - 2, 14)) > 0. && !(&md[..2] == "12" && md > "12-07")
+                        && d * (ep - flip_px) <= 0.03 * flip_px && (!half || q.arm) && allowed(i, d);
+                    if ok {
+                        let mut u = unit(d, i, ep, stop, false);
+                        u.add = true;
+                        if pts == 1 { u.tgt = ep + d * 200.; }
+                        extra = Some(u);
+                    }
+                } else if allowed(i, d) {
+                    pos = Some(unit(d, i, ep, stop, false));
+                }
                 if d < 0. { up = 0; uh = f64::NAN; } else { dn = 0; dl = f64::NAN; }
             }
         }
-        let _ = (prev_low, prev_high);
         // 5. the order for the next day: a countertrend swing of 3 or more days is under way
         pend = None;
-        if pos.is_none() {
-            if t < 0. && up >= nrun { pend = Some((-1., l[i] * (1. - b), uh)); }
-            else if t > 0. && dn >= nrun { pend = Some((1., h[i] * (1. + b), dl)); }
+        if pos.is_none() || (add && extra.is_none()) {
+            let lo = if trig == 2 { l[i].min(l[i - 1]) } else { l[i] };
+            let hi = if trig == 2 { h[i].max(h[i - 1]) } else { h[i] };
+            if t < 0. && up >= nrun { pend = Some((-1., lo * (1. - b), uh)); }
+            else if t > 0. && dn >= nrun { pend = Some((1., hi * (1. + b), dl)); }
         }
     }
-    if let Some(q) = pos { out.push(mk(q.d, q.e, q.ep, "stop", to, c[to], "open", true, to)); }
-    let _ = (|q: &Pos| q.cot);
+    for q in [pos, extra].into_iter().flatten() { out.push(close_out(&q, to, c[to], "open", true)); }
     Some(out)
 }
 
