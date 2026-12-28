@@ -26,7 +26,7 @@ import { ReadingPage } from "../pages/ReadingPage";
 import { resolveRoute } from "./routes";
 import { landingData, oldLanding } from "../services/landing-data";
 import { customPages } from "./custom-pages";
-import { APP_THEME } from "./theme";
+import { savedPalette } from "./theme";
 import "../compat/runtime.js";
 let initialization: Promise<Account> | undefined;
 function initialize() {
@@ -88,7 +88,7 @@ export function App() {
       .then(async (account) => {
         if (!mounted) return;
         setAccount(account);
-        window.VaultRuntime.changeTheme?.(APP_THEME); // one theme for everyone (user 16 Dec); the saved account setting is ignored
+        window.VaultRuntime.changeTheme?.(savedPalette());
       })
       .catch((error) => {
         if (!mounted) return;

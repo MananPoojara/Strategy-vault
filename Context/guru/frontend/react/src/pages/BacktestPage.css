@@ -64,10 +64,9 @@ a.vbtn:hover {border-color:var(--blue);color:var(--blue);}
 body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:table-row;} body:is(.pdf-capture,.report-print) .trade-nav {display:none;}
 @media print {[data-tradesheet-table] tr[hidden] {display:table-row;} .trade-nav {display:none!important;}}
 
-/* Look A "Dividers" (user, 23 Dec 2026): the home and author pages' colours on the backtest page, whatever the account theme.
+/* Look A "Dividers" (user, 23 Dec 2026): the home and author pages' colours on the backtest page; its colours are the palette picked in the header.
    Charts read these variables when drawn. */
 @media screen {
-:root:root:has([data-settings-box]) {color-scheme:light;--bg:#F2F1F5;--top-grad:#F2F1F5;--topbar:#F2F1F5;--panel:#fff;--card:#fff;--ink:#1E1B24;--ink2:#575264;--ink3:#6f6a7b;--steel:#DEDAE4;--rule:#ECE9F0;--blue:#24406B;--blue-soft:#E6ECF5;--chart:#2F5F9E;--bh:#C79A45;--green:#1B7F5C;--red:#C23B4E;--thead:#F7F5F9;--hover:#F3F1F6;--guil:rgb(30 27 36/.07);}
 :root:root:has([data-settings-box]) body {background:var(--bg);}
 :root:root:has([data-settings-box]) .topbar {background:var(--topbar);}
 :root:root:has([data-settings-box]) .page .box {border:0;border-radius:16px;box-shadow:0 1px 2px rgb(30 27 36/.05),0 8px 24px -14px rgb(30 27 36/.18);padding:22px 26px;}

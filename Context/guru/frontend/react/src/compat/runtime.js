@@ -2721,7 +2721,7 @@ async function showRoute(){
 }
 async function initializeRuntime(account) {
   try {
-    setTheme('plum', false); // one theme for everyone (user 16 Dec 2026); account.settings.theme is kept but not applied
+    setTheme(document.documentElement.dataset.theme || 'plum', false); // index.html already set the palette picked in this browser
     const get = async u => { const response = await fetch(API + u); if (!response.ok) throw new Error(await response.text()); return response.json(); };
     if(routeNeeds(location.hash).library)void libraryFiles();
     const [connorsCat, rossCat, chandeCat, tk, gurus, baskets] = await Promise.all([get('/guru/connors/strategies'), get('/guru/ross/strategies'), get('/guru/chande/strategies'), get('/tickers'), get('/gurus'), dataFile('baskets.json')]);
