@@ -830,7 +830,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["hbqts_portfolio_rank", "t2w_ste_portfolio", "r3r4_portfolio", "prap1_portfolio", "prap2_portfolio", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["hsta_free_lunch", "hbqts_portfolio_rank", "t2w_ste_portfolio", "r3r4_portfolio", "prap1_portfolio", "prap2_portfolio", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -1689,6 +1689,35 @@ fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
     plans
 }
 
+/// Stock Trader's Almanac "free lunch" (Book of Investing Rules p.214): at the close of the last trading day up to 15 December buy the n stocks at a 252-day
+/// closing low that stand furthest below their 252-day high; sell at the first close from 15 February. Ties: ticker.
+fn free_lunch(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+    let (n, u) = (x.r.len(), &m.u);
+    let want = pint(p, "n", 10., 5., 50.);
+    let md = |k: usize| &x.r[k].date[5..10];
+    let mut plans = vec![];
+    for s in from.max(251)..=to {
+        if !(&md(s)[..2] == "12" && md(s) <= "12-15" && s + 1 < n && (&md(s + 1)[..2] != "12" || md(s + 1) > "12-15")) { continue; }
+        let sc: Vec<f64> = (0..m.len()).map(|a| {
+            if !m.live(a, s) || !(s - 251..=s).all(|k| m.has(a, k)) { return f64::NAN; }
+            let w = &u.c[a][s - 251..=s];
+            let (lo, hi) = w.iter().fold((f64::INFINITY, 0.0f64), |(l, h), &v| (l.min(v), h.max(v)));
+            if u.c[a][s] <= lo { 1. - u.c[a][s] / hi } else { f64::NAN }
+        }).collect();
+        let elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
+        if elig.is_empty() { continue; }
+        let e = (s + 1..n).find(|&k| x.r[k].date[..4] != x.r[s].date[..4] && md(k) >= "02-15").unwrap_or(n);
+        let chosen = &elig[..want.min(elig.len())];
+        for (r, &a) in chosen.iter().enumerate() {
+            let (xi, gone) = m.exit_at(a, e);
+            plans.push(P5 { px: 0., a, dir: 1., i: s, io: false, x: xi, xo: false, sleeve: 0, size: 0., legs: chosen.len(),
+                why: format!("bought: mid-December low, {} below its 252-day high (rank {} of {})", pct(sc[a]), r + 1, elig.len()),
+                xwhy: if gone { "the stock's price file ends".into() } else { "15 February".into() } });
+        }
+    }
+    plans
+}
+
 /// Elton, Gruber, Brown, Goetzmann, Modern Portfolio Theory and Investment Analysis (6th ed.) ch.17 pdf p.216, Levy's relative strength rule: RS = price / the average
 /// price of the last 27 weeks; buy the top X% (5) by RS in equal dollars; when a held stock's RS falls below the RS of K% (70) of the stocks, sell it and put the
 /// proceeds into the top X%. Weekly bars (last close of each week); the average is of the last 27 week-end closes including this one; X% = floor(X x ranked), at
@@ -2364,6 +2393,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "kotok_rs10" => (kotok(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "elgr_levy_rs27" => (levy(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "hsta_free_lunch" => (free_lunch(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "rothbb_dow_losers5" => (rothbb(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "falkfa_beta_arb" => (falk(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: true }),
             "qmgv_fip_mom" => (qmgv(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
