@@ -117,6 +117,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("path", "1 = real 1-minute bars (days without minutes make no trade), 0 = [Not from the book] daily bars", 1., 0., 1., 1.),
             p("ladder", "SPY minutes only: 1 = Cooper II ladder (break-even at +3/4, stop +11/16 at +1 3/8)", 0., 0., 1., 1.),
             p("reenter", "SPY minutes only: 1 = re-enter once the same day at the same trigger after a stop", 0., 0., 1., 1.)];
+        if id == "jchr2_boomerangs" { v.push(p("ledge", "Ledge length in days (book 5 to 20; breakout against the whole ledge)", 5., 5., 20., 1.)); }
         if id == "jchr1_180" { v.push(p("carry60", "1 = hold the first night when the setup day is a 60-day new high/low (p.91)", 0., 0., 1., 1.)); }
         if id.starts_with("jchr1_") && !matches!(id, "jchr1_expansion_breakout" | "jchr1_confluence") { v.push(p("ms", "1 = the Guppy MetaStock formula wording", 0., 0., 1., 1.)); }
         return Some(v);
@@ -178,7 +179,7 @@ pub(crate) struct Plan { dir: f64, level: f64, stop: Stop, arm: Option<f64>, can
     trail: Option<[(f64, f64); 2]>, // steps: (favourable move from the fill, new stop as fill + dir x offset)
     days: usize, max_hold: usize, loser_out: bool }
 
-pub(crate) struct Ind { s10: Vec<f64>, s50: Vec<f64>, atr: Vec<f64>, pdi: Vec<f64>, mdi: Vec<f64>, adx: Vec<f64> }
+pub(crate) struct Ind { s10: Vec<f64>, s50: Vec<f64>, atr: Vec<f64>, pdi: Vec<f64>, mdi: Vec<f64>, adx: Vec<f64>, ledge: usize }
 
 /// The plan of one setup and direction on day s, if its rules hold there.
 fn plan(id: &str, x: &Ctx, ind: &Ind, s: usize, dir: f64, k: f64, tick: f64, ms: bool) -> Option<Plan> {
@@ -275,8 +276,9 @@ fn plan2(id: &str, x: &Ctx, ind: &Ind, s: usize, dir: f64, k: f64, t: f64, base:
             // dir is the trade: fade a breakout against it. b = breakout day, entry days b+1..b+3
             let b = s;
             let trend = ind.adx[b] > 30. && if up { c[b] < ind.s50[b] } else { c[b] > ind.s50[b] };
-            let ledge = width(b - 5, b - 1) <= 0.10;
-            let broke = if up { l[b] < lo(b - 5, b - 1) } else { h[b] > hi(b - 5, b - 1) };
+            let n = ind.ledge;
+            let ledge = width(b - n, b - 1) <= 0.10;
+            let broke = if up { l[b] < lo(b - n, b - 1) } else { h[b] > hi(b - n, b - 1) };
             (trend && ledge && broke).then(|| Plan { days: 3, ..base })
         }
         "jchr2_turtle_soup_expansion" => {
@@ -386,7 +388,7 @@ pub(crate) fn setups(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> V
     let cl: Vec<f64> = x.r.iter().map(|r| r.close).collect();
     let (ladder, again) = (path && g("ladder") >= 0.5, path && g("reenter") >= 0.5);
     let (pdi, mdi, adx) = crate::books::ats::dmi3(x.r, 14);
-    let ind = Ind { s10: crate::connors::sma(&cl, 10), s50: crate::connors::sma(&cl, 50), atr: crate::connors::atr(x.r, 9), pdi, mdi, adx };
+    let ind = Ind { s10: crate::connors::sma(&cl, 10), s50: crate::connors::sma(&cl, 50), atr: crate::connors::atr(x.r, 9), pdi, mdi, adx, ledge: (g("ledge") as usize).clamp(5, 20) };
     // the chapter's example price (median of the printed entries), for the scale off SPY (R4 #380)
     let reference = match id { "jchr1_expansion_breakout" => 60.06, "jchr1_expansion_pivot" => 68.75, "jchr1_180" => 60., "jchr1_gilligan" => 43.625,
         "jchr1_boomers" => 53.56, "jchr1_slingshots" => 43.75, "jchr1_whoops" => 47.625,
@@ -509,6 +511,12 @@ mod tests {
         r[71] = Row { high: 55.1, close: 55., ..r[71].clone() }; // strong close but a loser: never held overnight
         let t = crate::books::jchr2::run("jchr2_jack_in_the_box", &Ctx::new(&r, &r, &[]), 0, 79, &daily).unwrap();
         assert_eq!((t[0].exit_i, t[0].exit_px), (71, 55.));
+    }
+    #[test]
+    fn boomerang_ledge_is_the_printed_range_and_defaults_to_five() {
+        let d = crate::books::jchr2::params("jchr2_boomerangs").unwrap().into_iter().find(|d| d.key == "ledge").unwrap();
+        assert_eq!((d.def, d.min, d.max), (5., 5., 20.));
+        assert!(!crate::books::jchr2::params("jchr2_erds").unwrap().iter().any(|d| d.key == "ledge"));
     }
     #[test]
     fn hand_checked_lizard_long_and_short() {
