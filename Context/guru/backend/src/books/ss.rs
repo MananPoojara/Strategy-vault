@@ -548,6 +548,8 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
         if ex.ep6 && cands.iter().all(|c| matches!(c.0.fill, Fill::Stop(_))) {
             let walk = |s: &mut Eb, g: &[Seg]| entry_walk(x, j, &cands, s, g);
             let mut st = Eb::default();
+            // R4 #988 (a): an entry stop already through at the open works from the late minute
+            if cands.iter().any(|c| matches!(c.0.fill, Fill::Stop(lv) if c.0.dir * (o[j] - lv) >= 0.0)) { crate::intraday::open_entry(x, j, o[j]); }
             day = crate::intraday_ep6::resolve_conv(x, j, true, &mut st, |_| {},
                 |z, hf| { let mut e = walk(z, &[]); e.extend(walk(z, &bar_segs(o[j], h[j], l[j], c[j], hf))); e }, &walk);
             if matches!(day, Day::Minutes | Day::Ambiguous) {
@@ -556,6 +558,7 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
                 ep = Some(st);
             }
         }
+        if !matches!(od.fill, Fill::Close) { px = crate::intraday::open_entry(x, j, px).0; } // R4 #988 (a)
         re = None;
         tmpl = Some(if from_re { od } else { Ord { fill: Fill::Stop(px), ..od } });
         let kind = if from_re { "re-entry" } else { match od.fill { Fill::Close => "close", Fill::Open => "open", _ => "stop" } };

@@ -530,7 +530,11 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                     if let Kind::Stop { px, .. } = ord.kind {
                         let fill = if ord.dir > 0.0 { (h[i] >= px).then(|| o[i].max(px)) } else { (l[i] <= px).then(|| o[i].min(px)) };
                         match fill {
-                            Some(f) => pos = Some(Pos { lvl: if f == o[i] { f64::NAN } else { px }, ..Pos::new(ord.dir, i, f, ord.stop, f == o[i], "stop") }),
+                            Some(f) => {
+                                let gap = f == o[i];
+                                let f = if gap { crate::intraday::open_entry(x, i, f).0 } else { f }; // R4 #988 (a)
+                                pos = Some(Pos { lvl: if gap { f64::NAN } else { px }, ..Pos::new(ord.dir, i, f, ord.stop, gap, "stop") })
+                            }
                             None => pend = Some((ord, until)),
                         }
                     }
@@ -538,7 +542,8 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
             }
             if pos.is_none() {
                 if let Some((dir, px, stop, at_open)) = r.touch.and_then(|t| t(i)) {
-                    pos = Some(Pos { lvl: if at_open { f64::NAN } else { px }, ..Pos::new(dir, i, px, stop, at_open, "stop") });
+                    let fpx = if at_open { crate::intraday::open_entry(x, i, px).0 } else { px };
+                    pos = Some(Pos { lvl: if at_open { f64::NAN } else { px }, ..Pos::new(dir, i, fpx, stop, at_open, "stop") });
                     pend = None;
                 }
             }
@@ -583,7 +588,7 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                 };
                 let o_i = o[i];
                 let walk = |z: &mut Ab, g: &[crate::intraday_ep6::Seg]| ats_walk(o_i, d, entry_bar, lv, s, &tgf, z, g);
-                let mut z = Ab { filled: (!entry_bar).then_some(p.px), ..Ab::default() };
+                let mut z = Ab { filled: (!entry_bar || !lv.is_finite()).then_some(p.px), ..Ab::default() }; // an open fill keeps the price really paid
                 let day = crate::intraday_ep6::resolve_conv(x, i, true, &mut z, |_| {},
                     |q, hf| { let mut e = walk(q, &[]); e.extend(walk(q, &crate::intraday_ep6::bar_segs(o[i], h[i], l[i], c[i], hf))); e }, &walk);
                 p.od = if entry_bar { day } else { p.od.worst(day) };
