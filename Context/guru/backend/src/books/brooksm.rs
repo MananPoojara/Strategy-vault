@@ -1,4 +1,4 @@
-//! Lane K6 (28 Dec 2026, R4 #1021): eleven more Brooks day trades from "Trading Price Action Trends" (D016319, book id `brooks`) and
+//! Lane K6 (28 Dec 2026, R4 #1021): ten more Brooks day trades from "Trading Price Action Trends" (D016319, book id `brooks`) and
 //! "Trading Price Action Reversals" (D033596, book id `brooksh2`). SPY only: the printed distances are read as SPY cents.
 //! 5-minute bars 09:30-16:00 from the minute file. Entry minute: only the protective stop can fill; target from the next minute;
 //! out at the session's last close; one position per rule at a time.
@@ -7,7 +7,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{day_trade, Bar1};
 
 pub const IDS: &[&str] = &["brooks_first_bear_bar", "brooks_exhaustion", "brooks_large_bear_bar", "brooks_breakout_mode", "brooks_small_pullback",
-    "brooks_trending_range", "brooks_late_breakout", "brooks_failed_swing", "brooks_breakout_test", "brooks_ema90_1m", "brooks_round_number"];
+    "brooks_trending_range", "brooks_late_breakout", "brooks_failed_swing", "brooks_breakout_test", "brooks_ema90_1m"];
 
 const NOTE: &str = "Brooks gives price-action guidance and prints no results for this setup; nothing here is a reported figure. The tests of trend, bar size and the other choices are ours and are listed above. SPY 1-minute bars; no costs.";
 
@@ -15,53 +15,50 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id: &'static str, name: &'static str, rules: &'static [&'static str]| {
         let book = if matches!(id, "brooks_first_bear_bar" | "brooks_exhaustion" | "brooks_small_pullback" | "brooks_trending_range" | "brooks_late_breakout") { "brooks" } else { "brooksh2" };
         let group = if book == "brooks" { "Brooks Trading Price Action Trends · day trades" } else { "Brooks Trading Price Action Reversals · day trades" };
-        StrategyDef { id, name, group, session: 0, dir: if id == "brooks_round_number" { "Long" } else { "Both" },
+        StrategyDef { id, name, group, session: 0, dir: "Both",
             status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book, rules, notes: NOTE, claim: None }
     };
     vec![
         d("brooks_first_bear_bar", "Brooks: in a strong trend buy the close of the first bear bar below the average", &[
             "E|buy the close of the first bear trend bar closing below the 20 EMA, once a day; mirror short (PDF p.323)",
             "X|stop one bar height away, target the trend's extreme, else the close",
-            "F|[Choice] trend = 7 of the last 10 closes beyond the EMA; trend bar = body at least half the range"]),
+            "F|[Choice] stop and target are ours (the page prints neither); trend = 7 of the last 10 closes beyond the EMA; trend bar = body at least half the range; no entry before 11:10 (20-bar warm-up)"]),
         d("brooks_exhaustion", "Brooks: fade two large trend bars late on a small-pullback day", &[
             "E|14:00-15:00 New York, two large trend bars to a new high on a small-pullback day: short the close; mirror long (PDF pp.417-418)",
             "X|35 cent stop, 40 cent target, else the close",
-            "F|[Choice] small pullback = at most 0.3 average daily range; large = 1.5 x the last 20 bars; 3-4 points read as 35 cents"]),
+            "F|[Choice] small pullback = at most 0.3 average daily range; large = 1.5 x the last 20 bars; 3-4 points read as 35 cents; target 40 cents = middle of the printed 3-5 point pullback"]),
         d("brooks_large_bear_bar", "Brooks: buy the close of a large bear bar in a bull trend", &[
             "E|buy the close of a large bear trend bar closing on its low; mirror short (PDF pp.76, 92)",
             "X|stop one bar height away, target the bar's other end, else the close",
             "F|[Choice] trend = 7 of 10 closes beyond the EMA; large = 1.5 x the last 20 bars; on its low = within a tenth"]),
         d("brooks_breakout_mode", "Brooks breakout mode: ii / ioi stop entry, reverse at double size", &[
-            "E|after ii or ioi, stops one cent beyond the last bar, good for the next bar (PDF p.379)",
-            "X|the other side is the stop; stopped once, reverse with double size; out at the close"]),
+            "E|after ii or ioi, stops one cent beyond the last bar, good for the next bar (PDF p.379 breakout mode on opening-range spikes; D033596 p.15 ii as a breakout mode setup)",
+            "X|the other side is the stop; stopped once, reverse with double size; out at the close",
+            "F|[Choice] applying the p.379 stops and reversal to ii / ioi is our combination"]),
         d("brooks_small_pullback", "Brooks small-pullback trend day: limit buy about one pullback below the high", &[
-            "E|limit below the trend high by about the day's pullback size; mirror short; once a day per side (PDF pp.322, 416-418)",
+            "E|limit below the trend high by about the day's pullback size; mirror short; once a day per side (PDF pp.322, 416-420)",
             "X|stop one pullback below the fill, else the close",
-            "F|[Choice] after one hour; largest pullback at most 0.3 average daily range; offset 0.75 of it (printed 5-7 ticks when 8)"]),
+            "F|[Choice] after one hour; largest pullback at most 0.3 average daily range; offset 0.75 of it (printed 5-7 ticks when 8, PDF p.420); the stop one pullback below the fill is ours"]),
         d("brooks_trending_range", "Brooks trending trading range day: opening range breakout to a measured move", &[
             "E|first hour's range a third to half of the average daily range: stop entry one cent beyond it (PDF pp.391-395)",
             "X|stop at the other side, target one range beyond the fill, else the close",
-            "F|[Choice] opening range = 12 bars; average of 20 days; first breakout only"]),
+            "F|[Choice] opening range = 12 bars; average of 20 days; first breakout only; the stop at the other side is ours"]),
         d("brooks_late_breakout", "Brooks: range still very small at the final hour, trade the breakout", &[
             "E|day range at 15:00 New York at most 5/12 of the average: stop entry one cent beyond it (PDF p.395)",
             "X|stop at the other side, else the close",
-            "F|[Choice] 5/12 from the printed example (5 points against 12); average of 20 days"]),
+            "F|[Choice] 5/12 from the printed example (5 points against 12); average of 20 days; the entry stops and protective stop are ours"]),
         d("brooks_failed_swing", "Brooks failed swing: in a range day sell the new high on a trailed stop", &[
-            "E|new day high on a day without a trend: sell stop one cent under the last bar, moved up each bar; mirror long (PDF p.242)",
+            "E|new day high (the page: above a prior swing high) on a day without a trend: sell stop one cent under the last bar, moved up each bar; mirror long (PDF p.242)",
             "X|stop one cent above the extreme, target the 20 EMA, else the close",
-            "F|[Choice] after 20 bars; no trend = neither side has 7 of 10 closes; the order lives 5 bars"]),
+            "F|[Choice] after 20 bars; no trend = neither side has 7 of 10 closes; the order lives 5 bars; the 20 EMA target is ours and is dropped when the fill is already past it"]),
         d("brooks_breakout_test", "Brooks breakout test: the pullback misses the entry by cents and turns", &[
             "E|price returns to the breakout entry, misses it by a few cents and turns: buy above that bar; mirror short (PDF p.242)",
             "X|stop under the turning bar, else the close",
-            "F|[Choice] entry = one cent over the old day high; earlier move at least 0.15 average daily range; miss 0-5 cents"]),
+            "F|[Choice] entry = one cent over the old day high; earlier move at least 0.15 average daily range; miss 0-5 cents; the first such level is kept until used or broken"]),
         d("brooks_ema90_1m", "Brooks 1-minute chart: pullback to the 90-bar EMA with the trend", &[
             "E|1-minute bar touches the 90 EMA in a trend: stop entry beyond the bar with the trend (PDF pp.281-285)",
             "X|risk the bar's height, target the day's extreme, else the close",
-            "F|[Choice] trend = 72 of the last 90 closes beyond the EMA; order good for one minute"]),
-        d("brooks_round_number", "Brooks round-number magnet: buy just under a $10 level, sell just above it", &[
-            "E|price rallies to within 1% under a $10 level: buy (PDF pp.404-405)",
-            "X|take profit 10 cents above the level, stop as far below the entry as the level is above it, else the close",
-            "F|[Choice] $10 steps and 1%; once per level per day; the book's example of a stock already up 20% is not required"]),
+            "F|[Choice] trend = 72 of the last 90 closes beyond the EMA; order good for one minute; every touch is taken; the day-extreme target is ours and is dropped when the fill is already past it"]),
     ]
 }
 
@@ -188,17 +185,17 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
                 if z.h >= up && z.l <= dn { s = if z.o >= up { 1.0 } else { -1.0 }; }
                 let mut fill = if s > 0.0 { z.o.max(up) } else { z.o.min(dn) };
                 let stop = if s > 0.0 { dn } else { up };
-                let stopped = (n + 1..d.m.len()).find(|&j| if s > 0.0 { d.m[j].l <= stop } else { d.m[j].h >= stop });
+                let stopped = (n..d.m.len()).find(|&j| if s > 0.0 { d.m[j].l <= stop } else { d.m[j].h >= stop });
                 let mut last = d.m.len() - 1;
                 match stopped {
                     None => out.push(day_trade(s, i, fill, i, d.m[last].c, "square-off", "stop", false)),
                     Some(j) => {
-                        let px = if s > 0.0 { d.m[j].o.min(stop) } else { d.m[j].o.max(stop) };
+                        let px = if j == n { stop } else if s > 0.0 { d.m[j].o.min(stop) } else { d.m[j].o.max(stop) };
                         out.push(day_trade(s, i, fill, i, px, "stop", "stop", false));
                         (s, fill) = (-s, px);
                         let back = if s > 0.0 { dn } else { up };
-                        let (xp, why) = match (j + 1..d.m.len()).find(|&q| if s > 0.0 { d.m[q].l <= back } else { d.m[q].h >= back }) {
-                            Some(q) => { last = q; (if s > 0.0 { d.m[q].o.min(back) } else { d.m[q].o.max(back) }, "stop") }
+                        let (xp, why) = match (j..d.m.len()).find(|&q| if s > 0.0 { d.m[q].l <= back } else { d.m[q].h >= back }) {
+                            Some(q) => { last = q; (if q == j { back } else if s > 0.0 { d.m[q].o.min(back) } else { d.m[q].o.max(back) }, "stop") }
                             None => (d.m[last].c, "square-off"),
                         };
                         let mut t = day_trade(s, i, fill, i, xp, why, "stop", false);
@@ -248,7 +245,7 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
                     }
                     let new = (hi - ext[side]) * s > 0.0;
                     if id == "brooks_failed_swing" && new && k > 20 && !d.trend(k, 1.0) && !d.trend(k, -1.0) { order = Some((side, k)); }
-                    if id == "brooks_breakout_test" && new && d.trend(k, s) { level[side] = Some((ext[side] + s * 0.01, k)); }
+                    if id == "brooks_breakout_test" && new && level[side].is_none() && d.trend(k, s) { level[side] = Some((ext[side] + s * 0.01, k)); }
                     if new { ext[side] = hi; } else if k >= 6 { pull[side] = pull[side].max((ext[side] - lo) * s); }
                     if let (Some((e, at)), Some(end)) = (level[side], next_end) {
                         if k <= at { continue; }
@@ -267,7 +264,7 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
                     if (at..at + 5).contains(&k) {
                         let s = if side == 0 { 1.0 } else { -1.0 }; // new high: sell
                         if let Some((n, fill)) = d.hit(z, end, -s, if s > 0.0 { l } else { h } - s * 0.01) {
-                            take!(n, n, true, -s, fill, ext[side] + s * 0.01, Some(d.ema[k]), "stop");
+                            take!(n, n, true, -s, fill, ext[side] + s * 0.01, Some(d.ema[k]).filter(|t| (fill - t) * s > 0.0), "stop");
                             order = None;
                         }
                     }
@@ -283,7 +280,7 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
                     for s in [1.0f64, -1.0] {
                         if side[side.len() - 90..].iter().filter(|&&v| f64::from(v) == s).count() >= 72 && z.l <= e && e <= z.h {
                             if let Some((q, fill)) = d.hit(n + 1, n + 2, s, if s > 0.0 { z.h } else { z.l } + s * 0.01) {
-                                take!(q, q, true, s, fill, if s > 0.0 { z.l } else { z.h }, Some(if s > 0.0 { top } else { bot }), "stop");
+                                take!(q, q, true, s, fill, if s > 0.0 { z.l } else { z.h }, Some(if s > 0.0 { top } else { bot }).filter(|t| (t - fill) * s > 0.0), "stop");
                             }
                         }
                     }
@@ -292,18 +289,6 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
                 e = Some(v);
                 side.push(if z.c > v { 1 } else if z.c < v { -1 } else { 0 });
                 (top, bot) = (top.max(z.h), bot.min(z.l));
-            }
-        }
-        "brooks_round_number" => {
-            let mut seen: Vec<i64> = vec![];
-            for (n, z) in d.m.iter().enumerate().skip(1) {
-                let num = (z.o / 10.0).floor() as i64 * 10 + 10;
-                let level = num as f64;
-                let px = level * 0.99;
-                if z.o < px && px <= z.h && !seen.contains(&num) {
-                    seen.push(num);
-                    take!(n, n, true, 1.0, px, px - (level - px), Some(level + 0.10), "limit");
-                }
             }
         }
         _ => {}
