@@ -390,7 +390,7 @@ const R1038: &[Card] = &[
         "Discount rate only; the margin and reserve requirements the book also names are not held. Exit = the opposite signal.",
         &["E|buy after two falls of the rate in a row (p.201, Fosback)", "X|out after three rises in a row (p.201, Gould)"]),
     ("kdta_dow_theory", "Dow Theory: both averages close beyond their last secondary reaction", "Long", KDTA_DOW, "Ch 6 · Dow Theory",
-        "[4 labelled choices] a secondary reaction retraces 33% or more of the move since the one before and lasts 15 trading days or more; its low (high) is fixed once a third of it is recovered; the 66% the book mentions is not a ceiling; long only. $DJI and $DJT to 4 September 2020: flat after that. Unlike stdow_primary, which uses 3% swings.",
+        "[4 labelled choices] a secondary reaction retraces 33% or more of the move since the one before and lasts 15 trading days or more; its low (high) is fixed once a third of it is recovered; the 66% the book mentions is not a ceiling; long only. $DJI and $DJT to 4 September 2020: flat after that. Read this way the trend changes rarely (the Industrials stay bearish from 1930 to 1945). Unlike stdow_primary, which uses 3% swings.",
         &["F|\"usually lasting from three weeks to as many months\", retracing \"from 33 percent to 66 percent of the primary price change\" (Rhea, p.98-99)", "E|long once both averages have closed above their last secondary rally high (p.100-101)", "X|out once both have closed below their last secondary reaction low"]),
 ];
 
