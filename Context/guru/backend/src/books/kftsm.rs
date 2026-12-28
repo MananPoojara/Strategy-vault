@@ -78,6 +78,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kftsm_monday_fade", "Monday against the previous week", "Ch 15 · Weekend patterns", "Long/Short", Live, &[
             "E|\"If the USD/euro Friday-to-Friday trend is up, and the euro opens on Monday morning higher, or trades higher during the morning, then selling the euro has a good chance of being a successful trade by Monday's close.\" (pdf p.571)",
             "F|Table 15.20: the previous week's Friday-to-Friday direction (pdf p.570-571)",
+            "X|\"has a good chance of being a successful trade by Monday's close\": closed at Monday's close (pdf p.571)",
         ], "No trade results are printed, only how often Monday traded and closed in the week's direction (June 1998 - May 2003, pdf p.571). Labelled choices: (1) the trade is taken at Monday's open when it is already beyond Friday's close (the 'during the morning' entry is not tried); (2) the down week is the mirror, bought; a week's last session stands for Friday, and a Monday holiday means no trade."),
         d("kftsm_runs_trend", "Buy a down day in an uptrend", "Ch 22 · Runs (daily sequences)", "Long", Live, &[
             "E|\"Assuming that the trend is up, as determined from a chart or moving average, enter a long position on the close of a day in which the price moves lower.\" (pdf p.789)",
