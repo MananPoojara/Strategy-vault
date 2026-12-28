@@ -25,7 +25,7 @@ const STOP: &str = "X|TD risk level (p.26-27, 39): \"identify the lowest true lo
 const ENTRY_OPTS: &str = "E|Entry options (entry=1..6, not default) are the book's conservative and alternative entries (p.24-26, 35-38): 1 first close beyond the close four bars earlier after the 13 (TD Price Flip), 2 TD Camouflage, 3 TD Clop, 4 TD Clopwin, 5 TD Open, 6 TD Trap. [Book silent] a pending alternative entry is void once price reaches the TD risk level or an opposite 13 prints.";
 const SETUP: &str = "F|TD Buy Setup (p.2-3): \"A Bearish TD Price Flip occurs when the market records a close greater than the close four bars earlier, immediately followed by a close less than the close four bars earlier\"; \"after a bearish TD Price Flip, there must be nine consecutive closes, each one less than the corresponding close four bars earlier\" (flip bar = bar one). Sell Setup mirrored (bullish flip, closes greater than the close four bars earlier).";
 const CANCEL: &str = "F|Cancellation (p.21, 34): \"either of the following conditions erases an incomplete TD Buy Countdown: 1. if the price action rallies and generates a TD Sell Setup, or 2. if the market ... posts a true low above the true high of the prior TD Buy Setup—that is, TDST resistance\" (true high of setup bars 1-9; Bloomberg 'Include Prior Four Bars' off, p.57).";
-const RECYCLE: &str = "F|Recycle (p.21-22, settings p.57-58): a new same-direction setup completing while a countdown is incomplete: if its true range is >= 1.000 and < 1.618 x the prior setup's (maximum-extent) true range, the larger setup becomes active and countdown restarts; if its closing range and extreme lie within the prior setup's true range, the prior setup stays active. [Book silent] any other case keeps the prior countdown (recycle_other=1 restarts instead). R (p.22): a later same-direction setup that extends to 18 bars while the countdown is incomplete negates it; counting restarts from that setup's bar 9.";
+const RECYCLE: &str = "F|Recycle (p.21-22, settings p.57-58): a new same-direction setup completing while a countdown is incomplete: if its true range is >= 1.000 and < 1.618 x the prior setup's (maximum-extent) true range, the larger setup becomes active and countdown restarts; if its closing range and extreme lie within the prior setup's true range, the prior setup stays active. [1 counted choice, book silent] any other case keeps the prior countdown (recycle_other=1 restarts instead). Qualifier I is checked at setup bar nine and on each later bar of that setup. R (p.22): a later same-direction setup that extends to 18 bars while the countdown is incomplete negates it; counting restarts from that setup's bar 9, and a 13th that falls inside the recount ends the count without an entry. The countdown's own setup running to 18 does not negate it (p.59: Sequential needs a minimum of 22 bars); recycle_own=1 takes the p.22 wording literally.";
 
 fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static str, status: Status,
      rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
@@ -34,6 +34,8 @@ fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static st
 }
 
 macro_rules! seq_rules { ($x:expr; $($r:expr),* $(,)?) => { &[SETUP, $($r,)* CANCEL, RECYCLE, ENTRY_OPTS, STOP, $x] } }
+/// 9-13-9: one stop (its own risk level) and no alternative entries (R4 #1162)
+macro_rules! rules_9139 { ($x:expr; $($r:expr),* $(,)?) => { &[SETUP, $($r,)* CANCEL, RECYCLE, $x] } }
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
@@ -58,13 +60,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Sell on the close of countdown bar thirteen."],
           cd_note),
         d("tdperl_9139_long", "TD Sequential 9-13-9 Buy", "Ch 1 · TD Sequential", "Long", Live,
-          seq_rules![EXIT_9139; "F|After a TD Buy Countdown 13 (rules as tdperl_seq13_long).",
-            "F|Validation (p.29): \"1. The TD Buy Setup must not begin before or on the same price bar as the completed TD Buy Countdown, 2. The ensuing bullish TD Buy Setup must be preceded by a TD Price Flip [bullish flip after the 13], and 3. No completed TD Sell Setup should occur prior to the appearance of the TD Buy Setup.\"",
+          rules_9139![EXIT_9139; "F|After a TD Buy Countdown 13 (rules as tdperl_seq13_long).",
+            "F|Validation (p.29): \"1. The TD Buy Setup must not begin before or on the same price bar as the completed TD Buy Countdown, 2. The ensuing bullish TD Buy Setup must be preceded by a TD Price Flip [bullish flip after the 13], and 3. No completed TD Sell Setup should occur prior to the appearance of the TD Buy Setup.\" A first 13 is dropped if a second 13 completes before its setup does (p.29) [1 counted choice].",
             "E|\"a fresh long position can be established on the close of the completed TD Sequential 9-13-9\" (setup bar nine).",
             "X|Risk (p.31, Perl's own method): \"Subtract the true range of the price bar with the lowest true low in the TD Buy Countdown and ensuing TD Buy Setup from the true low of that bar\" (all bars from countdown bar 1 to setup bar 9)."],
           cd_note),
         d("tdperl_9139_short", "TD Sequential 9-13-9 Sell", "Ch 1 · TD Sequential", "Short", Live,
-          seq_rules![EXIT_9139; "F|Mirror of the buy 9-13-9 (p.41): sell setup not beginning before/on the sell 13, preceded by a bearish TD Price Flip, no completed TD Buy Setup in between.",
+          rules_9139![EXIT_9139; "F|Mirror of the buy 9-13-9 (p.41): sell setup not beginning before/on the sell 13, preceded by a bearish TD Price Flip, no completed TD Buy Setup in between. A first 13 is dropped if a second 13 completes before its setup does (p.29) [1 counted choice].",
             "E|Sell on the close of the completed 9-13-9 sell setup bar nine.",
             "X|Risk (p.41): add the true range of the bar with the highest true high in the sell countdown and ensuing sell setup to that true high."],
           cd_note),
@@ -200,6 +202,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         v.extend([p("cd_n", "Countdown bars", 13., 11., 15., 1.), p("cd_look", "Countdown: vs N bars earlier", 2., 1., 3., 1.),
             p("mult", "Recycle multiplier upper bound", 1.618, 1.382, 2.618, 0.236), p("recycle_n", "Recycle: setup length (R)", 18., 14., 22., 1.),
             p("recycle_other", "Recycle when neither qualifier applies (0 keep [book silent], 1 restart)", 0., 0., 1., 1.),
+            p("recycle_own", "The countdown's own setup reaching R negates it (literal p.22; p.59's 22-bar minimum then cannot occur)", 0., 0., 1., 1.),
             p("max_bars", "Time exit after N bars (0 off) [not from the book]", 0., 0., 24., 6.)]);
         if entry { v.push(p("entry", "Entry: 0 close of 13, 1 flip, 2 Camouflage, 3 Clop, 4 Clopwin, 5 Open, 6 Trap", 0., 0., 6., 1.)); }
         v
@@ -282,7 +285,7 @@ fn setup_count(b: &Bars, look: usize, up: bool) -> Vec<u32> {
 enum Kind { Seq, Agg, Combo1, Combo2 }
 
 struct Opts { kind: Kind, setup_n: u32, look: usize, cd_n: usize, cd_look: usize, term_qual: bool, q85: bool, term_open: bool,
-    mult: f64, recycle_n: u32, recycle_other: bool, combo_eq: bool }
+    mult: f64, recycle_n: u32, recycle_other: bool, combo_eq: bool, recycle_own: bool }
 
 /// A completed countdown 13 (in mirrored-bar coordinates for sells).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -320,6 +323,8 @@ fn countdowns(b: &Bars, o: &Opts) -> Vec<Sig> {
         hi: (s1..=s9).map(|j| b.th[j]).fold(f64::MIN, f64::max),
         counted: vec![],
     };
+    // a setup taken over after its bar nine: TDST stays bars 1-9, the range is its whole length so far (p.22)
+    let grown = |s1: usize, i: usize| Cd { end: i, lo: (s1..=i).map(|j| b.tl[j]).fold(f64::MAX, f64::min), hi: (s1..=i).map(|j| b.th[j]).fold(f64::MIN, f64::max), ..start(s1, s1 + sn - 1) };
     let combo = matches!(o.kind, Kind::Combo1 | Kind::Combo2);
     let mut out = vec![];
     let mut st: Option<Cd> = None;
@@ -332,8 +337,10 @@ fn countdowns(b: &Bars, o: &Opts) -> Vec<Sig> {
         }
         if st.as_ref().is_some_and(|cd| ss[i] == o.setup_n || b.tl[i] > cd.tdst) { st = None; }
         let mut retro: Option<usize> = None; // recount from this bar up to i-1
+        // R4 #1162 (1): the countdown's own setup reaching R negates it only as an option; literal p.22 would break p.59's 22-bar minimum
+        if o.recycle_own && bs[i] == o.recycle_n && cur.is_some_and(|s| st.as_ref().is_some_and(|cd| cd.s1 == s)) { st = None; }
         if let Some(s) = cur.filter(|&s| bs[i] == o.recycle_n && st.as_ref().is_some_and(|cd| cd.s1 != s)) {
-            st = Some(start(s, s + sn - 1));
+            st = Some(grown(s, i));
             retro = Some(if combo { s } else { s + sn - 1 });
         }
         if bs[i] == o.setup_n && sn > 0 {
@@ -353,11 +360,21 @@ fn countdowns(b: &Bars, o: &Opts) -> Vec<Sig> {
                 retro = if combo { Some(s1) } else { None };
             }
         }
-        if let (Some(cd), Some(r)) = (st.as_mut(), retro) {
-            for j in r..i {
-                if qualifies(cd, j) { cd.counted.push(j); }
+        // qualifier I again on each bar a later setup runs past nine (p.22)
+        if let (Some(s), Some(cd)) = (cur, st.as_ref()) {
+            if bs[i] > o.setup_n && s > cd.s1 {
+                let n = grown(s, i);
+                let r = (n.hi - n.lo) / (cd.hi - cd.lo);
+                if r >= 1.0 && r < o.mult { st = Some(n); retro = Some(if combo { s } else { s + sn - 1 }); }
             }
         }
+        if let (Some(cd), Some(r)) = (st.as_mut(), retro) {
+            for j in r..i {
+                if cd.counted.len() < o.cd_n && qualifies(cd, j) { cd.counted.push(j); }
+            }
+        }
+        // R4 #1162 (3): a 13th inside the recount lies in the past: that count is over, no entry
+        if st.as_ref().is_some_and(|cd| cd.counted.len() >= o.cd_n) { st = None; }
         if let Some(cd) = st.as_mut() {
             if qualifies(cd, i) {
                 cd.counted.push(i);
@@ -721,7 +738,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let m = Bars::new(x, to, !short);
     let opts = |kind| Opts { kind, setup_n: u("setup_n").max(2) as u32, look: u("look").max(1), cd_n: u("cd_n").max(8), cd_look: u("cd_look").max(1),
         term_qual: g("term_qual") >= 0.5, q85: g("q85") >= 0.5, term_open: g("term_open") >= 0.5, mult: g("mult"),
-        recycle_n: u("recycle_n") as u32, recycle_other: g("recycle_other") >= 0.5, combo_eq: g("combo_eq") >= 0.5 };
+        recycle_n: u("recycle_n") as u32, recycle_other: g("recycle_other") >= 0.5, combo_eq: g("combo_eq") >= 0.5, recycle_own: g("recycle_own") >= 0.5 };
     let base = id.rsplit_once('_').map_or(id, |s| s.0);
     let kind = match base { "tdperl_seq13" | "tdperl_9139" => Some(Kind::Seq), "tdperl_agg13" => Some(Kind::Agg),
         "tdperl_combo1" => Some(Kind::Combo1), "tdperl_combo2" => Some(Kind::Combo2), _ => None };
@@ -909,7 +926,7 @@ mod tests {
         let r = rows(&c);
         let x = Ctx::new(&r, &r, &[]);
         let b = Bars::new(&x, r.len() - 1, false);
-        let o = Opts { kind: Kind::Seq, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, term_qual: true, q85: false, term_open: false, mult: 1.618, recycle_n: 18, recycle_other: false, combo_eq: false };
+        let o = Opts { kind: Kind::Seq, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, term_qual: true, q85: false, term_open: false, mult: 1.618, recycle_n: 18, recycle_other: false, combo_eq: false, recycle_own: false, recycle_own: false };
         let s = countdowns(&b, &o);
         // the setup reaches 18 at bar 23 but it is the countdown's own setup, so no recycle
         assert_eq!(s[0].first, 15);
