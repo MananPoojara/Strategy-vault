@@ -8,7 +8,7 @@ use super::rbtie::target_trades;
 pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123",
     "schmacd_line_pullback", "schmacd_breakaway_gap", "schmacd_cont_gap", "schmacd_exhaust_gap",
     "schmacd_triangle", "schmacd_cup", "schmacd_climax",
-    "schmacd_common_gap"];
+    "schmacd_common_gap", "schmacd_candle_long", "schmacd_candle_short", "schmacd_engulf_harami_short"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Exponential averages use a = 2/(n+1) and are seeded with the first close (EMA 12 and 26) and the first MACD value (EMA 9 of the MACD line); the book gives no seed. (2) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (3) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (4) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
@@ -172,6 +172,73 @@ fn pattern_signals(id: &str, x: &Ctx, g_: &dyn Fn(&str) -> f64) -> Vec<Option<(S
         }
     }
     sig
+}
+
+const NOTE_CA: &str = "[Declared readings; at most 4 card-specific unstated choices per pattern, numbered one per item] (1) Prior trend: the close before the pattern is beyond the close 20 days earlier. (2) Body and tail limits: long (small) body = at least (under) the average body of the 20 days before; a short upper tail of a hammer is no longer than the body; the same price of a doji = within 10 % of the range. (3) Heavy volume, where printed (hanging man, shooting star, inverted hammer) = above the 20-day average. (4) Swing strength k = 2 of the stop level; where the last swing level is not beyond the close, the extreme of pattern and confirmation. Marubozu = open and close in the outer 20 % (p.116). Confirmation = a gap or a marubozu within 1 to 3 days (p.130, p.140), for a doji a follow-through close; the two stars need none. Three soldiers / crows close one beyond the other; the preference for equal ranges (p.136) is not coded. No price target.";
+
+/// Candle cards, long side only: the short cards run it on negated prices. `break_low` = the engulfing harami short of p.159.
+fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>], sup: &[f64], pat: i64, short: bool, break_low: bool) -> Vec<Option<(Sig, f64)>> {
+    let n = c.len();
+    let body = |i: usize| (c[i] - o[i]).abs();
+    let avg = |i: usize| (i - 20..i).map(body).sum::<f64>() / 20.0;
+    let white = |i: usize| c[i] > o[i];
+    let black = |i: usize| c[i] < o[i];
+    let range = |i: usize| h[i] - l[i];
+    let wm = |i: usize| white(i) && o[i] <= l[i] + 0.2 * range(i) && c[i] >= h[i] - 0.2 * range(i);
+    let bm = |i: usize| black(i) && o[i] >= h[i] - 0.2 * range(i) && c[i] <= l[i] + 0.2 * range(i);
+    let inside = |i: usize, j: usize| o[j].max(c[j]) <= o[i].max(c[i]) && o[j].min(c[j]) >= o[i].min(c[i]) && body(j) < body(i);
+    let engulfs = |i: usize| black(i - 1) && white(i) && o[i] < c[i - 1] && c[i] > o[i - 1];
+    let upper = |i: usize| h[i] - o[i].max(c[i]);
+    let lower = |i: usize| o[i].min(c[i]) - l[i];
+    let heavy = |i: usize| {
+        let pos = |j: usize| v[j].filter(|&q| q > 0.0);
+        (i - 20..i).map(pos).sum::<Option<f64>>().is_some_and(|s| pos(i).is_some_and(|q| q > s / 20.0))
+    };
+    let mut sig = vec![None; n];
+    for p in 23..n {
+        // the first bar of the pattern ending on p
+        let start = match pat {
+            0 => engulfs(p).then_some(p - 1),
+            1 => (bm(p - 1) && body(p - 1) >= avg(p - 1) && wm(p) && o[p] < c[p - 1] && c[p] > (o[p - 1] + c[p - 1]) / 2.0 && c[p] < o[p - 1]).then_some(p - 1),
+            2 => (body(p - 1) >= avg(p - 1) && inside(p - 1, p)).then_some(p - 1),
+            3 => (wm(p - 2) && wm(p - 1) && wm(p) && c[p - 1] > c[p - 2] && c[p] > c[p - 1]).then_some(p - 2),
+            // surge, two or three days of consolidation (the first inside it), engulfing marubozu
+            4 => [3, 4].into_iter().map(|d| p - d).find(|&s| wm(s) && body(s) >= avg(s) && inside(s, s + 1) && wm(p) && engulfs(p)),
+            5 => (black(p - 2) && body(p - 2) >= avg(p - 2) && body(p - 1) < avg(p - 1) && o[p - 1] < c[p - 2] && white(p) && body(p) >= avg(p)).then_some(p - 2),
+            // hammer (short: shooting star) and inverted hammer (short: hanging man)
+            6 => (body(p) < avg(p) && lower(p) >= 2.0 * body(p) && upper(p) <= body(p) && range(p) > 0.0).then_some(p),
+            7 => (body(p) < avg(p) && upper(p) >= 2.0 * body(p) && lower(p) <= body(p) && range(p) > 0.0).then_some(p),
+            // dragonfly / gravestone doji (short: the two change places)
+            8 => (range(p) > 0.0 && body(p) <= 0.1 * range(p) && upper(p) <= 0.1 * range(p)).then_some(p),
+            9 => (range(p) > 0.0 && body(p) <= 0.1 * range(p) && lower(p) <= 0.1 * range(p)).then_some(p),
+            _ => None,
+        };
+        let Some(s) = start else { continue };
+        if c[s - 1] >= c[s - 21] { continue; }
+        let needs_vol = if short { pat == 6 || pat == 7 } else { pat == 7 };
+        let confirmed = |t: usize| if break_low { c[t] > h[s] }
+            else if pat == 5 { true }
+            else if pat >= 8 { c[t] > c[p] }
+            else { (o[t] > h[t - 1] || wm(t)) && (!needs_vol || heavy(t)) };
+        let (first, last) = if pat == 5 { (p, p) } else if pat >= 8 { (p + 1, p + 1) } else { (p + usize::from(!break_low), p + 3) };
+        let Some(t) = (first..=last.min(n - 1)).find(|&t| confirmed(t)) else { continue };
+        let stop = if sup[t] < c[t] { sup[t] } else { l[s..=t].iter().copied().fold(f64::MAX, f64::min) };
+        if stop < c[t] { sig[t] = Some((sig_open(1.0, stop), 0.0)); }
+    }
+    sig
+}
+
+fn candle_trades(x: &Ctx, from: usize, to: usize, pat: i64, k: usize, short: bool, break_low: bool) -> Vec<Trade> {
+    let (sup, res) = swing_levels(x, k);
+    let v: Vec<Option<f64>> = x.r.iter().map(|r| r.volume).collect();
+    let neg = |a: &[f64]| a.iter().map(|q| -q).collect::<Vec<f64>>();
+    let sig = if short {
+        candle_signals(&neg(&x.o), &neg(&x.l), &neg(&x.h), &neg(&x.c), &v, &neg(&res), pat, true, break_low).into_iter()
+            .map(|s| s.map(|(s, a)| (sig_open(-1.0, -s.stop), a))).collect()
+    } else {
+        candle_signals(&x.o, &x.h, &x.l, &x.c, &v, &sup, pat, false, break_low)
+    };
+    sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0, false)
 }
 
 const NOTE_CM: &str = "[Declared readings; 2 card-specific unstated choices, numbered one per item (R4 #1099)] (1) Volume reference = the average of the 20 days before; default allows no increase (shrank or stayed the same, p.99). (2) Swing strength k = 2 of the level and of the stop. Default confirmation = break of support / resistance, the other printed one (1-2-3) is an option. The setup ends when the gap has closed; the closed gap is the profit. Entry next open, daily bars. No entry is made when the next open is already at or past the target (our reading).";
@@ -361,7 +428,22 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"On all the common gaps, volume either shrank or stayed the same\" (p.99); \"wait for confirmation of the directional change ... Use the 1-2-3- reversal method or the break of support or resistance levels\"; \"If the gap is up, then your trade should be to go short\" (p.98)",
             "X|\"Because prices tend to return and close the gap, a nice profit can be made\" (p.98): sold (covered) at the gap rim",
             "X|Stop at the last resistance (support), moved as each further level breaks (p.87)"],
-        notes: NOTE_CM, claim: None }]
+        notes: NOTE_CM, claim: None },
+    StrategyDef { id: "schmacd_candle_long", name: "Chua bullish candle patterns after a decline, bought on confirmation", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            "E|\"With all bullish patterns, a bullish confirmation has to occur ... within one to three days\" (p.130); patterns p.124-127 and p.130-139",
+            "X|Stop at the last support, moved up as each resistance breaks (p.87)"],
+        notes: NOTE_CA, claim: None },
+    StrategyDef { id: "schmacd_candle_short", name: "Chua bearish candle patterns after an advance, sold short on confirmation", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            "E|\"Bearish confirmation has to occur within one to three days\" (p.140); patterns p.124-127 and p.139-150",
+            "X|Stop at the last resistance, moved down as each support breaks (p.87)"],
+        notes: NOTE_CA, claim: None },
+    StrategyDef { id: "schmacd_engulf_harami_short", name: "Chua bearish engulfing harami: short when the low of its first candle breaks", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            "E|\"a short position after it breaks the low of the first candle\"; \"No confirmation is necessary after this pattern is completed\" (p.150)",
+            "X|Stop at the last resistance, moved down as each support breaks (p.87)"],
+        notes: NOTE_CA, claim: None }]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -376,6 +458,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "schmacd_triangle" => Some(("schmacd_triangle", "Chua triangles", "triangle break")),
         "schmacd_cup" => Some(("schmacd_cup", "Chua cup with handle", "breakout, measured target")),
         "schmacd_climax" => Some(("schmacd_climax", "Chua climactic volume", "volume reversal")),
+        "schmacd_candle_long" => Some(("schmacd_candle_long", "Chua bullish candle patterns", "candle pattern, confirmed")),
+        "schmacd_candle_short" => Some(("schmacd_candle_short", "Chua bearish candle patterns", "candle pattern, confirmed")),
+        "schmacd_engulf_harami_short" => Some(("schmacd_engulf_harami_short", "Chua bearish engulfing harami", "break of the first low")),
         "schmacd_common_gap" => Some(("schmacd_common_gap", "Chua common gap fade", "gap with volume")),
         _ => None,
     }
@@ -394,6 +479,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let k = || p("k", "Swing strength: bars on each side of a swing low / high", 2., 1., 10., 1.);
     let vol = |d| p("vol", "Volume above the 20-day average, percent", d, 0., 500., 10.);
     match id {
+        "schmacd_candle_long" => return Some(vec![p("pattern", "0 = engulfing, 1 = piercing, 2 = harami, 3 = three white soldiers, 4 = engulfing harami, 5 = morning star / abandoned baby, 6 = hammer, 7 = inverted hammer, 8 = dragonfly doji, 9 = gravestone doji", 0., 0., 9., 1.), k()]),
+        "schmacd_candle_short" => return Some(vec![p("pattern", "0 = engulfing, 1 = dark cloud cover, 2 = harami, 3 = three black crows, 4 = engulfing harami, 5 = evening star / abandoned baby, 6 = shooting star, 7 = hanging man, 8 = gravestone doji, 9 = dragonfly doji", 0., 0., 9., 1.), k()]),
+        "schmacd_engulf_harami_short" => return Some(vec![k()]),
         "schmacd_line_pullback" => return Some(vec![k(), p("n", "Bars in which the trend and its extremes are looked for", 100., 20., 500., 10.), p("tol", "Close to the line: percent", 0.5, 0., 5., 0.1)]),
         "schmacd_breakaway_gap" => return Some(vec![k(), vol(100.), p("days", "Days of congestion before the gap", 10., 2., 60., 1.), p("range", "Widest congestion, percent", 10., 1., 50., 1.)]),
         "schmacd_cont_gap" => return Some(vec![k(), vol(50.), p("days", "Confirming days of new extremes", 2., 1., 10., 1.), p("at_target", "1 = no sale at the projected point, the trail decides (p.103)", 0., 0., 1., 1.)]),
@@ -447,6 +535,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let hold = id == "schmacd_cont_gap" && g("at_target") >= 0.5;
         return Some(sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0, hold));
     }
+    if ["schmacd_candle_long", "schmacd_candle_short", "schmacd_engulf_harami_short"].contains(&id) {
+        let brk = id == "schmacd_engulf_harami_short";
+        let pat = if brk { 4 } else { g("pattern").round() as i64 };
+        return Some(candle_trades(x, from, to, pat, g("k").round().max(1.) as usize, id != "schmacd_candle_long", brk));
+    }
     if ["schmacd_triangle", "schmacd_cup", "schmacd_climax"].contains(&id) {
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
         return Some(sr_trades(x, from, to, &pattern_signals(id, x, &g), &sup, &res, 0.0, 0.0, false));
@@ -483,6 +576,17 @@ mod tests {
         assert!(t.len() > 10);
         for w in t.windows(2) { assert!(w[1].dir == -w[0].dir); }
         assert!(run("schmacd_y", &x, 0, 5, &Params::new()).is_none());
+    }
+    #[test]
+    fn bullish_engulfing_confirmed_by_a_gap() {
+        // falling closes, black 70 -> 69, white engulfing it, then a gap above its high
+        let mut q: Vec<(f64, f64, f64, f64)> = (0..30).map(|i| { let c = 100. - i as f64; (c + 0.5, c + 1., c - 0.5, c) }).collect();
+        q.extend([(68.5, 71., 68., 70.5), (72., 73., 71.5, 72.5), (73., 74., 72., 73.5)]);
+        let r: Vec<Row> = q.iter().enumerate().map(|(i, q)| Row { ticker: "T".into(), date: format!("{i:05}"), open: q.0, high: q.1, low: q.2, close: q.3, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("schmacd_candle_long", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1, 1.0, 32, 73.));
+        assert!(run("schmacd_candle_short", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
     }
     #[test]
     fn breakout_stop_and_trail() {
