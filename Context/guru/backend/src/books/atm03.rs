@@ -285,7 +285,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("atm03_ob_cont_stops", "Outside bar continuation with stop and 3% profit exit", "Trading Strategies Sep 2003", "Long/Short",
           Live, false,
           &["E|Entry as in the signals-only version: the next open after a bullish (short: bearish) outside bar; an opposite bar reverses",
-            "X|\"exits (win or lose) long trades if the first two bars after the entry bar dropped below both the previous bar's low and the outside bar's low by more than .05 percent. For the next three bars, long trades are exited simply if price moves below the previous day's low by more than .05 percent ... All these trades are executed on the close. To close trades that are still open (and thus, profitable) after this initial period, we will exit when the position has built a 3-percent profit\"",
+            "X|\"exits (win or lose) long trades if the first two bars after the entry bar (the first three bars after the outside bar) dropped below both the previous bar's low and the outside bar's low by more than .05 percent. For the next three bars, long trades are exited simply if price moves below the previous day's low by more than .05 percent ... All these trades are executed on the close. To close trades that are still open (and thus, profitable) after this initial period, we will exit when the position has built a 3-percent profit\"",
             "A|The article leaves three points open. Our choices (R4 #1073): 'dropped below' is read on the low (p.by_close=1 = the close); the 3% exit starts after the five bars (p.tp_early=1 = from the first); a trade that never reaches 3% stays until the opposite bar (p.late_stop=1 = the previous-low stop goes on)"],
           "Not completed (Table 2: net $12,649, long -$301, short +$12,950).", None),
         d("atm03_spike", "Spike-reversal bars · S&P E-Mini · long 3 days, short 5 days", "Futures Trading Strategies Nov 2003", "Long/Short", Live, false,
@@ -622,9 +622,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
                 let exit = cur.as_ref().and_then(|(t, ob)| {
                     let (n, d, ob) = (i - t.legs[0].i, t.dir, *ob);
-                    if n == 0 { return None; }
                     let edge = |k: usize| if d > 0.0 { l[k] } else { h[k] };
                     let mut lvl = edge(i - 1);
+                    // the entry bar is the first of the "first three bars after the outside bar" (R4 #1102)
                     if n <= 2 { lvl = if d > 0.0 { lvl.min(edge(ob)) } else { lvl.max(edge(ob)) }; }
                     let probe = if byc { c[i] } else { edge(i) };
                     if (n <= 5 || late) && d * (lvl * (1.0 - d * 0.0005) - probe) > 0.0 { return Some("stop (exit on close)"); }

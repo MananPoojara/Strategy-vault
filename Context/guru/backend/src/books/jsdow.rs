@@ -25,7 +25,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { needs_series: &["DJ_INDUSTRIAL", "NYSE_COMP"], ..d("jsdow_capitulation", "Capitulation Indicator · DJIA, NYSE Composite and S&P all 10% under their 10-week average", "Part III · Ch 8 Capitulation", Live, &[
             "E|\"Market bottoms are identified when the divergence between the three major stock market indices is 10% below their respective ten-week, exponentially time-weighted moving averages ... The date used is the first day the level was attained\" (p.90)",
             "X|Our exit, not the book's: sell at the close 252 trading days after the buy (p.hold); the book sells on its Dow Theory and undisclosed timing signals",
-        ], "Run it on SPY or the S&P 500: the run market's close is the S&P leg. Buy at the next open after the first day all three closes are at least 10% under their average. Two choices: (1) the average is the 50-day exponential average the page names as similar (p.avg 1 = 10-week exponential average of weekly closes); (2) the exit is OURS, after 252 days (p.hold): the book sells on its Dow Theory and undisclosed timing signals, and Table 8.3 gives 3, 6, 9 and 12-month results (p.93: +11.0%, +18.5%, +24.7%, +25.4%, S&P 500, 11 buys 1962-2002). A new buy needs the condition to have cleared first.") },
+        ], "Run it on SPY or the S&P 500: the run market's close is the S&P leg. Buy at the next open after the first day all three closes are at least 10% under their average. The average is the printed 10-week exponential average of weekly closes, with the running week at the day's close (p.avg 0 = the 50-day exponential average the page names as similar). One choice: the exit is OURS, after 252 days (p.hold): the book sells on its Dow Theory and undisclosed timing signals, and Table 8.3 gives 3, 6, 9 and 12-month results (p.93: +11.0%, +18.5%, +24.7%, +25.4%, S&P 500, 11 buys 1962-2002). A new buy needs the condition to have cleared first.") },
         d("jsdow_sti", "Schannep Timing Indicator", "Part IV · Ch 10",
           NotTestable("construction not disclosed ('My CPA is privy to my indicator's very specific construction', p.125); uses Fed Funds and free-reserve data"), &[
             "F|\"When the positive or negative momentum trend reaches a 1 percent threshold of change\" plus a favorable/neutral/unfavorable monetary atmosphere (p.124)"], "Signal dates in tables 10.1-10.2 and Appendix D."),
@@ -54,7 +54,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    (id == "jsdow_capitulation").then(|| vec![p("pct", "Each index this far below its average, % (10)", 10., 3., 20., 0.5), p("avg", "0 = 50-day exponential average, 1 = 10-week (weekly closes)", 0., 0., 1., 1.),
+    (id == "jsdow_capitulation").then(|| vec![p("pct", "Each index this far below its average, % (10)", 10., 3., 20., 0.5), p("avg", "0 = 50-day exponential average, 1 = 10-week (weekly closes)", 1., 0., 1., 1.),
         p("hold", "Sell after trading days (our exit)", 252., 20., 756., 1.)])
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
