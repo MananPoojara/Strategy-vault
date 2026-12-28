@@ -238,7 +238,8 @@ fn minute_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) -
                 let (up, dn) = (ph + over, pl - over);
                 // the author's trend-change sign: yesterday closed beyond the far side of the extreme bar of the 4 days before
                 let w = i - 5..i - 1;
-                let lo_bar = w.clone().min_by(|a, b| x.l[*a].total_cmp(&x.l[*b])).unwrap();
+                // equal extremes: the later bar on both sides (rev: min_by keeps the first it sees)
+                let lo_bar = w.clone().rev().min_by(|a, b| x.l[*a].total_cmp(&x.l[*b])).unwrap();
                 let hi_bar = w.clone().max_by(|a, b| x.h[*a].total_cmp(&x.h[*b])).unwrap();
                 let no_short = x.o[i - 1] > x.h[i - 2] || pc > x.h[lo_bar];
                 let no_long = x.o[i - 1] < x.l[i - 2] || pc < x.l[hi_bar];
