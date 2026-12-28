@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel", "mptae_kst_12m", "mptae_kst_trend", "mptae_kst_dip", "mptae_discount_low", "mptae_yield_ema", "mptae_yield_pt", "mptae_secular_dev", "mptae_udvol_line", "mptae_udvol_kst", "mptae_arms150", "mptae_nnh_line", "mptae_staples", "mptae_govt_baa", "mptae_comm_nnh", "mptae_comm_diff", "mptae_ctry_diff"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel", "mptae_kst_12m", "mptae_kst_trend", "mptae_kst_dip", "mptae_discount_low", "mptae_yield_ema", "mptae_yield_pt", "mptae_secular_dev", "mptae_udvol_line", "mptae_udvol_kst", "mptae_arms150", "mptae_nnh_line", "mptae_staples", "mptae_govt_baa", "mptae_comm_nnh", "mptae_comm_diff", "mptae_ctry_diff", "mptae_break_gap"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -66,6 +66,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|A strong white line to a new closing high, on higher volume: buy that close. Falling three methods is the opposite, with no volume condition on the last day (p.365)",
             "X|[Our choice] out on a close below the low of the first line (short: above its high)"],
           "[R4 #1058, 4 choices] strong = body at least the average body of the previous 10 sessions (p.long); small = body at most half the first body (p.small), inside the first line's high-low range; volume: the small days average less than the first day, and the last day more than the small days; exit beyond the first line. Long only by default (p.short = 1 adds falling three methods).") },
+        StrategyDef { needs_volume: true, ..d("mptae_break_gap", "Breakaway gap: heavy volume, a closing attempt, then a new high", "Ch.9 · Gaps (p.188-191)",
+          &["E|\"it should be preceded by at least an intermediate decline\"; \"the gap day should be accompanied by exceptionally heavy volume\" (p.190)",
+            "E|\"an attempt to close the gap should be made within 2 to 4 days, and the price should take out the high of the day of the gap\" (p.190): buy stop at the gap day's high after the attempt",
+            "X|[Our choice] sell after a close below the high of the day before the gap (the gap is filled)"],
+          "[R4 #1064, 4 choices] intermediate decline = the close before the gap at least p.decline % (10) under the highest close of the previous p.look sessions (63); exceptionally heavy = p.mult (2) times the average volume of the previous 50 sessions; an attempt = a low under the gap day's low on day 2, 3 or 4 after it, by at least p.depth % of the gap (0 = any); exit as above. The book sets no life for the order: it stands until a newer such gap replaces it; p.lapse = 1 cancels it after the 4th day. Long only.") },
         d("mptae_tasuki", "Tasuki gap continuation", "Ch.16 · Candlesticks (p.365-367)",
           &["F|After an advance, a white line gaps up (window); a black line opens in its body, closes below it and does not close the gap (Figure 16.34)",
             "E|\"usually followed by higher prices\" (p.367): [Our choice] buy at the black line's close. The downside gap is the exact opposite",
@@ -205,6 +210,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_vol_record" => ("mptae_vol", "Pring TA Explained volume", "Record volume off a low"),
         "mptae_two_crows" => ("mptae_candle", "Pring TA Explained candlesticks", "Upside gap two crows"),
         "mptae_three_methods" => ("mptae_candle", "Pring TA Explained candlesticks", "Three methods"),
+        "mptae_break_gap" => ("mptae_gap", "Pring TA Explained gaps", "Buying a breakaway gap"),
         "mptae_tasuki" => ("mptae_candle", "Pring TA Explained candlesticks", "Tasuki gap"),
         "mptae_kst_rel" => ("mptae_mom", "Pring TA Explained momentum", "Relative KST buy below zero"),
         "mptae_kst_12m" => ("mptae_mom", "Pring TA Explained momentum", "KST + 12-month MA out state"),
@@ -250,6 +256,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_spk_10d" => vec![p("ma", "Average of the Special K, sessions", 10., 2., 60., 1.)],
         "mptae_two_crows" => vec![p("long", "Long body, times the 10-session average body", 1., 0.5, 3., 0.1), p("trend", "Sessions of the prior rise", 10., 2., 60., 1.)],
         "mptae_three_methods" => vec![p("long", "Strong body, times the 10-session average body", 1., 0.5, 3., 0.1), p("small", "Small body, at most this share of the first body", 0.5, 0.1, 1., 0.1), short],
+        "mptae_break_gap" => vec![p("decline", "Prior decline from the highest close, % (our choice)", 10., 3., 40., 1.), p("look", "Sessions the high is taken from", 63., 10., 252., 1.),
+            p("mult", "Gap-day volume, times the 50-session average (our choice)", 2., 1., 6., 0.25), p("depth", "Closing attempt: least part of the gap filled, % (0 = any)", 0., 0., 100., 10.),
+            p("lapse", "1 = the order lapses after the 4th day (not in the book)", 0., 0., 1., 1.), crate::connors::fill_param()],
         "mptae_tasuki" => vec![p("body", "Gap line body, at most times the 10-session average body", 1., 0.5, 3., 0.1), p("trend", "Sessions of the prior move", 10., 2., 60., 1.), short],
         "mptae_kst_rel" => vec![p("ema", "Signal EMA of the KST, weeks", 26., 5., 60., 1.)],
         "mptae_kst_12m" => vec![p("ma", "Price average, months", 12., 3., 24., 1.), short],
@@ -401,6 +410,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "mptae_two_crows" => two_crows(x, from, to, g("long"), u("trend")),
         "mptae_three_methods" => three_methods(x, from, to, g("long"), g("small"), !long_only),
+        "mptae_break_gap" => break_gap(x, from, to, g("decline") / 100., u("look"), g("mult"), g("depth") / 100., g("lapse") > 0.5, crate::connors::at_close(p)),
         "mptae_tasuki" => tasuki(x, from, to, g("body"), u("trend"), !long_only),
         "mptae_kst_rel" => {
             let b = x.series("SPX_CLOSE")?;
@@ -875,6 +885,42 @@ fn kst_rel(wk: &[bool], rel: &[f64], sig: usize) -> (Vec<bool>, Vec<bool>) {
     (up, down)
 }
 
+/// p.188-191: a gap up on heavy volume after a decline, a fill attempt on day 2-4, then a buy stop at the gap day's high.
+#[allow(clippy::too_many_arguments)]
+fn break_gap(x: &Ctx, from: usize, to: usize, decline: f64, look: usize, mult: f64, depth: f64, lapse: bool, at_close: bool) -> Vec<Trade> {
+    let v = volumes(x);
+    let av = sma(&v, 50);
+    let (mut out, mut cur, mut floor, mut free) = (vec![], None::<Trade>, 0.0, from);
+    let (mut gap, mut tried) = (None::<usize>, None::<usize>); // newest qualifying gap, its closing attempt
+    for i in 1..=to {
+        if cur.is_some() {
+            let fill = (x.c[i] < floor).then(|| if at_close { Some((i, x.c[i])) } else { crate::connors::next_real(x, i, to).map(|k| (k, x.o[k])) }).flatten();
+            if let Some((k, px)) = fill {
+                let mut t = cur.take().unwrap();
+                t.exit_i = k; t.exit_px = px; t.signal_i = i; t.reason = "the gap was filled".into(); out.push(t);
+                free = k + 1;
+            }
+        } else if let (Some(g), Some(a)) = (gap, tried) {
+            if i > a && i >= free && x.h[i] > x.h[g] && (!lapse || i - g <= 4) {
+                let mut t = open(1., i, x.o[i].max(x.h[g]));
+                t.entry_kind = "stop"; t.signal_i = a;
+                (cur, floor, gap, tried) = (Some(t), x.h[g - 1], None, None);
+            }
+        }
+        if let (Some(g), None) = (gap, tried) {
+            let d = i - g;
+            if (2..=4).contains(&d) && x.l[i] < x.l[g] - depth * (x.l[g] - x.h[g - 1]) { tried = Some(i); }
+            else if d >= 4 { gap = None; } // no attempt in time
+        }
+        if i >= look && x.l[i] > x.h[i - 1] && v[i] >= mult * av[i - 1]
+            && x.c[i - 1] <= x.c[i - look..i].iter().copied().fold(f64::MIN, f64::max) * (1. - decline) {
+            (gap, tried) = (Some(i), None);
+        }
+    }
+    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+
 fn volumes(x: &Ctx) -> Vec<f64> { x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect() }
 
 fn vol_break(x: &Ctx, from: usize, to: usize, n: usize, mult: f64) -> Vec<Trade> {
@@ -953,6 +999,19 @@ fn coppock(x: &Ctx, from: usize, to: usize, mo: &[bool], exit: i64, hold: usize,
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Invented bars: a 15 % fall, a gap up on triple volume, a dip on day 2, a new high on day 3, then the gap filled.
+    #[test]
+    fn breakaway_gap_attempt_then_new_high() {
+        let bar = |n: usize, o: f64, h: f64, l: f64, c: f64, v: f64| crate::Row { ticker: "T".into(), date: format!("2004-{:02}-{:02}", 1 + n / 28, 1 + n % 28), open: o, high: h, low: l, close: c, volume: Some(v) };
+        let mut r: Vec<_> = (0..60).map(|n| bar(n, 100., 100., 100., 100., 10.)).collect();
+        for (o, h, l, c, v) in [(85., 85., 85., 85., 10.), (90., 92., 88., 91., 30.), (91., 91.5, 89., 90., 10.), (90., 90., 86., 89., 10.), (89., 93., 89., 92.5, 10.), (92., 92., 84., 84., 10.), (84., 84., 83., 83., 10.)] {
+            r.push(bar(r.len(), o, h, l, c, v));
+        }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = break_gap(&x, 0, r.len() - 1, 0.10, 63.min(60), 2., 0., false, false);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (64, 92., 66, 84.));
+    }
     #[test]
     fn coppock_weights_and_zero_line() {
         let m: Vec<f64> = (0..40).map(|i| 100. + i as f64).collect();
