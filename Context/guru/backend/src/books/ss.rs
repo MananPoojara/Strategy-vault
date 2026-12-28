@@ -1407,11 +1407,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
         }
         "ss_arms_index_5ma" | "ss_arms_index_5ma_nse" | "ss_ad_market_buster" | "ss_ad_market_buster_nse" => {
             let pre = if id.ends_with("_nse") { "NSE_ADV_DEC" } else { "NYSE_ADV_DEC" };
-            let get = |k: &str| x.series(&format!("{pre}.{k}")).map(ffill_inner);
-            let (Some(a), Some(dc)) = (get("Advances"), get("Declines")) else { return Some(vec![]) };
+            let raw = |k: &str| x.series(&format!("{pre}.{k}"));
+            if raw("Advances").is_none() || raw("Declines").is_none() { return Some(vec![]) }
             let hold = u("hold");
             if id.starts_with("ss_arms") {
-                let (Some(av), Some(dv)) = (get("AdvVolume"), get("DecVolume")) else { return Some(vec![]) };
+                // no missing breadth day is filled: it blanks the average, so no order; the open trade still exits on its day count
+                let (Some(a), Some(dc), Some(av), Some(dv)) = (raw("Advances"), raw("Declines"), raw("AdvVolume"), raw("DecVolume")) else { return Some(vec![]) };
                 let trin: Vec<f64> = (0..n).map(|i| (a[i] / dc[i]) / (av[i] / dv[i])).collect();
                 let ma = sma_w(&trin, u("avg_len"));
                 let (b, s) = (g("buy_level"), g("sell_level"));
@@ -1664,6 +1665,23 @@ mod tests {
 #[cfg(test)]
 mod intraday_p1_tests {
     use super::*;
+    #[test]
+    fn arms_missing_breadth_day_gives_no_order_and_keeps_the_exit_day() {
+        let r: Vec<Row> = (0..20).map(|i| Row { ticker: "NIFTY 50".into(), date: format!("2020-01-{:02}", i + 1), open: 100., high: 101., low: 99., close: 100., volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        // TRIN = Advances here: 1.0, then 3.0 from bar 6 (average 1.4 -> buy at bar 6)
+        let adv: Vec<f64> = (0..20).map(|i| if i < 6 { 1.0 } else { 3.0 }).collect();
+        for k in ["Declines", "AdvVolume", "DecVolume"] { x.extra.insert(format!("NSE_ADV_DEC.{k}"), vec![1.0; 20]); }
+        x.extra.insert("NSE_ADV_DEC.Advances".into(), adv.clone());
+        let trades = |x: &Ctx| run("ss_arms_index_5ma_nse", x, 0, 19, &Params::new()).unwrap().iter().map(|z| (z.legs[0].i, z.exit_i)).collect::<Vec<_>>();
+        assert_eq!(trades(&x), vec![(6, 9)]);
+        // a missing day inside the open trade does not move its exit
+        let mut gap = adv.clone(); gap[8] = f64::NAN; x.extra.insert("NSE_ADV_DEC.Advances".into(), gap);
+        assert_eq!(trades(&x), vec![(6, 9)]);
+        // a missing day just before the crossing blanks the window: no order, nothing filled forward
+        let mut gap = adv; gap[5] = f64::NAN; x.extra.insert("NSE_ADV_DEC.Advances".into(), gap);
+        assert_eq!(trades(&x), vec![]);
+    }
     #[test]
     fn smart_money_index_k75_next_open_to_close() {
         // book p.174 example: yesterday 4980, 10:30 at 4985 (first hour +5 -> -5), 3:00 at 4990, close 4984 (-6): -11
