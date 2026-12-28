@@ -36,11 +36,25 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"When the 4-day signal crosses back across the 9, you get an exit signal.\" (TYW p.255): long ends at the close where SMA(4) < SMA(9), short where SMA(4) > SMA(9).",
               "X|\"you don't get a new entry signal until both the 4 and the 9 are on the same side of the 18-day average\" (TYW p.255). Read as: a new entry needs the pair to arrive on one side of the 18 again (not to have stayed there since the exit). [Declared choice]"],
             "TYW p.255-256. Close fills are a declared convention."),
-        make("tharp_atr_breakout", "0.7 x ATR breakout, 0.4 stop, 0.6 target", "TYW ch. 13 · Trader 3", "Long/Short",
-            Status::NeedsData("intraday bars: on daily bars the order of entry, stop and target is unknown on the entry day for 3280 of 4326 SPY trades (76%, authors/k2-1054/ref.py; limit 5%, R4 #175)"),
-            &["E|\"when the market moves either up or down by 0.7 times the average true range of the last five days, you'll enter\" (TYW p.360), measured from the prior close (p.250).",
-              "X|Stop 0.4 x ATR and profit objective 0.6 x ATR (TYW p.360)."],
-            "Worked example with illustrative statistics (TYW p.360); not run on daily bars."),
+        make("tharp_atr_breakout", "0.7 x ATR breakout, 0.4 stop, 0.6 target", "TYW ch. 13 · Trader 3", "Long/Short", Status::Live,
+            &["E|\"when the market moves either up or down by 0.7 times the average true range of the last five days, you'll enter\" (TYW p.360), measured from the prior close (p.250). Stop orders both sides; the first one reached is taken and the other cancelled. p.k = 0.8 is the p.250 version.",
+              "X|Stop 0.4 x ATR and profit objective 0.6 x ATR from the fill (TYW p.360)."],
+            "Worked example with illustrative statistics (TYW p.360). The order of entry, stop and target inside one day is unknown on daily bars for 76% of SPY trades, so the card is published only on the 1-minute window (R4 #175, #240). Labelled choices: average of the last 5 true ranges; one order cancels the other."),
+        make("tharp_retrace_80", "80-day breakout, enter after the retracement, 10R then give back 20%", "TYW ch. 13 · Trader 1", "Long/Short", Status::Live,
+            &["F|\"You decide to use an 80-day channel breakout as a setup.\" (TYW p.359)",
+              "E|\"You then enter after a retracement, putting your stop just below the retracement.\" (p.359) Read as: after the breakout, the first close against it starts the retracement; the first close back in its direction is the entry, at that close.",
+              "X|Stop at the extreme of the retracement, no offset.",
+              "X|\"Once your 10R profit is attained, you then have a 20 percent retracement stop\" (p.359): from then on give back 20% of the best open profit."],
+            "Labelled choices: retracement definition; no stop offset; 20% of the best open profit; both sides."),
+        make("tharp_mary", "Channel breakout, 20-day-low or 3 x weekly volatility stop", "TYW ch. 11 · Mary", "Long/Short", Status::Live,
+            &["E|\"Her entry is a channel breakout.\" (TYW p.308)",
+              "X|\"Her initial stop is right below the low of the last 20 days or three times the weekly volatility, whichever is bigger.\" (p.308) Bigger = the farther stop.",
+              "X|\"She also keeps a trailing stop equal to three times the weekly volatility. And when her trailing stop is closer than her initial stop, then the trailing stop becomes her primary exit.\" (p.308) Trailed from each close after entry."],
+            "Labelled choices: 55-day breakout; weekly volatility = 10-day average of the 5-day high-low range; resting intraday stop; short side mirrored. The page's remark that the initial stop can be tighter than the trailing one does not follow from the farther reading."),
+        make("tharp_adx_rise", "ADX rise entry, direction from DI+ / DI-", "TYW ch. 9 · Directional movement", "Long/Short", Status::Live,
+            &["E|\"Enter in the direction of the market movement when the ADX increases more than 4 points in two days.\" (TYW p.254). p.trigger = 1: \"when the ADX reaches the highest value of the last 10 days\" (p.254).",
+              "X|3 x volatility trailing stop from the close (TYW p.200)."],
+            "The page leaves direction and exit open. Labelled choices: direction = the larger of DI+ and DI-; DMI period 14; exit = the book's 3 x volatility trail. Fill at the close."),
         make("tharp_55_21_breakout", "55/21-day channel breakout", "TYW ch. 12 · The system used for position sizing", "Long/Short", Status::Live,
             &["E|\"it enters the market on a stop order if the market makes a new 55-day high (long) or a new 55-day low (short).\" (TYW p.286; Special Report p.15). Long trigger: high > highest high of the previous 55 bars, fill at that level or the open if gapped above; short symmetric.",
               "X|\"The stop, for both the initial risk and profit taking, is a 21-day trailing stop on the other side of the market. ... if you go long and the market hits a 21-day low, you exit. If you are short and the market makes a new 21-day high, you exit.\" (TYW p.286)",
@@ -83,6 +97,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "tharp_allen_4_9_18" => ("tharp_averages", "Moving averages", "4/9/18 with neutral zone"),
         "tharp_kaufman_ama" => ("tharp_averages", "Moving averages", "Kaufman adaptive"),
         "tharp_atr_breakout" => ("tharp_breakout", "Channel breakout", "0.7 ATR volatility breakout"),
+        "tharp_retrace_80" => ("tharp_breakout", "Channel breakout", "80-day, after retracement"),
+        "tharp_mary" => ("tharp_breakout", "Channel breakout", "weekly-volatility stop"),
+        "tharp_adx_rise" => ("tharp_averages", "Moving averages", "ADX rise entry"),
         "tharp_110day_breakout" => ("tharp_breakout", "Channel breakout", "110-day (stop multiple missing)"),
         "tharp_foolish_four" | "tharp_oneil_canslim" | "tharp_roberts_123" | "tharp_false_breakout" =>
             ("tharp_common", "Common systems reviewed", ""),
@@ -116,6 +133,20 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("sizing", "Sizing: 0 full equity, 1 percent risk, 2 percent volatility", 0., 0., 2., 1.),
             p("pct", "Percent of equity for sizing 1/2", 1., 0.25, 5., 0.25),
         ]),
+        "tharp_atr_breakout" => {
+            let mut v = vec![p("k", "Entry distance, x ATR(5): 0.7 (p.360) or 0.8 (p.250)", 0.7, 0.5, 1.5, 0.1)];
+            crate::intraday_ep6::add_param(id, &mut v);
+            Some(v)
+        }
+        "tharp_retrace_80" => Some(vec![
+            p("n", "Channel days", 80., 20., 120., 5.),
+            p("give", "Percent of open profit given back after 10R", 20., 10., 50., 5.),
+        ]),
+        "tharp_mary" => Some(vec![
+            p("n", "Entry breakout days", 55., 20., 120., 5.),
+            p("mult", "Stop = multiple of weekly volatility", 3., 2., 4., 0.5),
+        ]),
+        "tharp_adx_rise" => Some(vec![p("trigger", "0 = ADX up more than 4 in two days, 1 = ADX at a 10-day high", 0., 0., 1., 1.)]),
         _ => None,
     }
 }
@@ -279,6 +310,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let v = true_range_ema(x.r, 10);
         let mut cur: Option<(Trade, f64)> = None;
         for i in from..=to {
+            let mut left = 0.; // side closed by the efficiency exit on this bar: not re-entered
             if let Some((t, stop)) = cur.as_mut() {
                 let d = t.dir;
                 let hit = vstop && if d > 0. { x.l[i] <= *stop } else { x.h[i] >= *stop };
@@ -290,14 +322,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     *stop = if d > 0. { stop.max(s) } else { stop.min(s) };
                     if eff > 0. && er[i] >= eff {
                         out.push(close_trade(cur.take().unwrap().0, i, x.c[i], "efficiency ratio reached the exit level"));
-                        continue;
-                    }
-                    if !vstop && sig[i] == -d {
+                        left = d;
+                    } else if !vstop && sig[i] == -d {
                         out.push(close_trade(cur.take().unwrap().0, i, x.c[i], "opposite filtered turn"));
                     }
                 }
             }
-            if cur.is_none() && i < to && sig[i] != 0. && (!vstop || v[i] > 0.) {
+            if cur.is_none() && i < to && sig[i] != 0. && sig[i] != left && (!vstop || v[i] > 0.) {
                 let stop = x.c[i] - sig[i] * 3. * v[i];
                 cur = Some((open_trade(sig[i], i, x.c[i], 1., "close"), stop));
             }
@@ -348,10 +379,189 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             t.open = true;
             out.push(t);
         }
+    } else if id == "tharp_atr_breakout" {
+        let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // #243 (c)
+        let (k, on) = (g("k"), crate::intraday_ep6::on(id, p));
+        let tr = true_range(x.r);
+        let mut s = Bracket { up: 0., dn: 0., stp: 0., tgt: 0., pos: None, done: None };
+        let mut cur: Option<(Trade, crate::intraday_ep6::Day)> = None;
+        for i in from.max(6)..=to {
+            if cur.is_none() {
+                let a = tr[i - 5..i].iter().sum::<f64>() / 5.;
+                if !(a > 0.) { continue; }
+                s = Bracket { up: x.c[i - 1] + k * a, dn: x.c[i - 1] - k * a, stp: 0.4 * a, tgt: 0.6 * a, pos: None, done: None };
+                if x.o[i] >= s.up { s.pos = Some((1., x.o[i])); } else if x.o[i] <= s.dn { s.pos = Some((-1., x.o[i])); }
+                if let Some((d, px)) = s.pos { cur = Some((open_trade(d, i, px, 1., "stop"), crate::intraday_ep6::Day::Plain)); }
+            } else if let Some((d, e)) = s.pos {
+                // the open against a standing stop or target
+                if d * (x.o[i] - e) <= -s.stp { s.done = Some((x.o[i], false)); } else if d * (x.o[i] - e) >= s.tgt { s.done = Some((x.o[i], true)); }
+            }
+            let day = crate::intraday_ep6::resolve(x, i, on, crate::intraday_ep6::ts_high_first(x.o[i], x.h[i], x.l[i]), &mut s,
+                |z, hf| z.walk(&crate::intraday_ep6::bar_segs(x.o[i], x.h[i], x.l[i], x.c[i], hf)), |z, segs| z.walk(segs));
+            if cur.is_none() {
+                if let Some((d, px)) = s.pos { cur = Some((open_trade(d, i, px, 1., "stop"), day)); }
+            }
+            if let Some((_, od)) = cur.as_mut() { *od = od.worst(day); }
+            if let Some((px, hit_target)) = s.done {
+                let (t, od) = cur.take().unwrap();
+                let mut t = close_trade(t, i, px, if hit_target { "0.6 x ATR profit objective" } else { "0.4 x ATR stop" });
+                crate::intraday_ep6::mark(&mut t, od);
+                out.push(t);
+                s.done = None;
+                s.pos = None;
+            }
+        }
+        if let Some((t, _)) = cur {
+            let mut t = close_trade(t, to, x.c[to], "open");
+            t.open = true;
+            out.push(t);
+        }
+    } else if id == "tharp_retrace_80" {
+        let (n, give) = (g("n").round().max(2.) as usize, g("give") / 100.);
+        let hh = |i: usize| x.h[i - n..i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let ll = |i: usize| x.l[i - n..i].iter().copied().fold(f64::INFINITY, f64::min);
+        // setup: (side, extreme of the retracement once it has started)
+        let mut setup: Option<(f64, Option<f64>)> = None;
+        // position: trade, stop, initial risk, best price
+        let mut cur: Option<(Trade, f64, f64, f64)> = None;
+        for i in from.max(n)..=to {
+            if let Some((t, stop, risk, best)) = cur.as_mut() {
+                let d = t.dir;
+                if if d > 0. { x.l[i] <= *stop } else { x.h[i] >= *stop } {
+                    let px = if d > 0. { x.o[i].min(*stop) } else { x.o[i].max(*stop) };
+                    out.push(close_trade(cur.take().unwrap().0, i, px, "stop"));
+                } else {
+                    *best = if d > 0. { best.max(x.h[i]) } else { best.min(x.l[i]) };
+                    let gain = d * (*best - t.legs[0].px);
+                    if gain >= 10. * *risk {
+                        let s = t.legs[0].px + d * (1. - give) * gain;
+                        *stop = if d > 0. { stop.max(s) } else { stop.min(s) };
+                    }
+                    continue;
+                }
+            }
+            let (up, dn) = (x.h[i] > hh(i), x.l[i] < ll(i));
+            if up != dn {
+                let d = if up { 1. } else { -1. };
+                if !matches!(setup, Some((s, _)) if s == d) { setup = Some((d, None)); }
+            }
+            if let Some((d, pull)) = setup {
+                let far = if d > 0. { x.l[i] } else { x.h[i] };
+                let move_ = d * (x.c[i] - x.c[i - 1]);
+                match pull {
+                    None if move_ < 0. => setup = Some((d, Some(far))),
+                    None => {}
+                    Some(e) => {
+                        let e = if d > 0. { e.min(far) } else { e.max(far) };
+                        setup = Some((d, Some(e)));
+                        let risk = d * (x.c[i] - e);
+                        if move_ > 0. && risk > 0. && i < to {
+                            cur = Some((open_trade(d, i, x.c[i], 1., "close"), e, risk, x.c[i]));
+                            setup = None;
+                        }
+                    }
+                }
+            }
+        }
+        if let Some((t, ..)) = cur {
+            let mut t = close_trade(t, to, x.c[to], "open");
+            t.open = true;
+            out.push(t);
+        }
+    } else if id == "tharp_mary" {
+        let (n, mult) = (g("n").round().max(20.) as usize, g("mult"));
+        let hh = |i: usize, k: usize| x.h[i - k..i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let ll = |i: usize, k: usize| x.l[i - k..i].iter().copied().fold(f64::INFINITY, f64::min);
+        let weekly = |i: usize| (i - 9..=i).map(|k| hh(k + 1, 5) - ll(k + 1, 5)).sum::<f64>() / 10.;
+        let mut cur: Option<(Trade, f64)> = None;
+        for i in from.max(n.max(20))..=to {
+            let mut exited = 0.;
+            if let Some((t, stop)) = cur.as_mut() {
+                let d = t.dir;
+                if if d > 0. { x.l[i] <= *stop } else { x.h[i] >= *stop } {
+                    let px = if d > 0. { x.o[i].min(*stop) } else { x.o[i].max(*stop) };
+                    exited = d;
+                    out.push(close_trade(cur.take().unwrap().0, i, px, "stop (20-day extreme or weekly-volatility trail)"));
+                } else {
+                    let s = x.c[i] - d * mult * weekly(i);
+                    *stop = if d > 0. { stop.max(s) } else { stop.min(s) };
+                    continue;
+                }
+            }
+            let (up_hit, dn_hit) = (x.h[i] > hh(i, n), x.l[i] < ll(i, n));
+            let (up, dn) = if exited > 0. { (false, dn_hit) } else if exited < 0. { (up_hit, false) } else { (up_hit && !dn_hit, dn_hit && !up_hit) };
+            if !(up || dn) || i == to { continue; }
+            let (d, px) = if up { (1., x.o[i].max(hh(i, n))) } else { (-1., x.o[i].min(ll(i, n))) };
+            let wide = mult * weekly(i - 1);
+            let init = if up { ll(i, 20).min(px - wide) } else { hh(i, 20).max(px + wide) };
+            // the trail starts with the entry day's close
+            let s = x.c[i] - d * mult * weekly(i);
+            let stop = if up { init.max(s) } else { init.min(s) };
+            cur = Some((open_trade(d, i, px, 1., "stop"), stop));
+        }
+        if let Some((t, _)) = cur {
+            let mut t = close_trade(t, to, x.c[to], "open");
+            t.open = true;
+            out.push(t);
+        }
+    } else if id == "tharp_adx_rise" {
+        let high10 = g("trigger") >= 0.5;
+        let (pdi, mdi) = crate::books::rwmts::di(x, 14);
+        let adx = crate::connors::dmi(x.r, 14).1;
+        let v = true_range_ema(x.r, 10);
+        let mut cur: Option<(Trade, f64)> = None;
+        for i in from.max(40)..=to {
+            if let Some((t, stop)) = cur.as_mut() {
+                let d = t.dir;
+                if if d > 0. { x.l[i] <= *stop } else { x.h[i] >= *stop } {
+                    let px = if d > 0. { x.o[i].min(*stop) } else { x.o[i].max(*stop) };
+                    out.push(close_trade(cur.take().unwrap().0, i, px, "3x volatility trailing stop"));
+                } else {
+                    let s = x.c[i] - d * 3. * v[i];
+                    *stop = if d > 0. { stop.max(s) } else { stop.min(s) };
+                    continue;
+                }
+            }
+            let fire = if high10 { (i - 9..i).all(|k| adx[i] > adx[k]) } else { adx[i] - adx[i - 2] > 4. };
+            let d = if pdi[i] > mdi[i] { 1. } else if pdi[i] < mdi[i] { -1. } else { 0. };
+            if fire && d != 0. && i < to && v[i] > 0. {
+                cur = Some((open_trade(d, i, x.c[i], 1., "close"), x.c[i] - d * 3. * v[i]));
+            }
+        }
+        if let Some((t, _)) = cur {
+            let mut t = close_trade(t, to, x.c[to], "open");
+            t.open = true;
+            out.push(t);
+        }
     } else {
         return None;
     }
     Some(out)
+}
+
+/// Stop entries on both sides (one cancels the other), then a stop and a target from the fill.
+#[derive(Clone)]
+struct Bracket { up: f64, dn: f64, stp: f64, tgt: f64, pos: Option<(f64, f64)>, done: Option<(f64, bool)> }
+
+impl Bracket {
+    fn walk(&mut self, segs: &[crate::intraday_ep6::Seg]) -> Vec<crate::intraday_ep6::Ev> {
+        let mut ev = vec![];
+        for g in segs {
+            let mut g = *g;
+            while self.done.is_none() {
+                let (lv, k) = match self.pos {
+                    None => if g.up() { (self.up, 0u8) } else { (self.dn, 1) },
+                    Some((d, e)) => if g.up() == (d > 0.) { (e + d * self.tgt, 3) } else { (e - d * self.stp, 2) },
+                };
+                if !g.inside(lv) { break; }
+                let px = g.fill(lv);
+                match k { 0 => self.pos = Some((1., px)), 1 => self.pos = Some((-1., px)), _ => self.done = Some((px, k == 3)) }
+                ev.push(crate::intraday_ep6::Ev { k, px, up: g.up() });
+                g.a = g.restart(px);
+            }
+        }
+        ev
+    }
 }
 
 #[cfg(test)]
