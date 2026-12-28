@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50", "mptae_two_crows", "mptae_three_methods", "mptae_tasuki", "mptae_kst_rel"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -56,6 +56,26 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|[Our choice] buy when the 18-month ROC crosses back above zero",
             "X|\"downside penetrations of the +50 percent level offer reasonably consistent signals\" of a primary-trend sell (p.720, German DAX, 18-month ROC): sell"],
           "[R4 #1058, 1 choice] re-entry on the next upward cross of zero (p.720 gives the sell only); flat until the first such cross. Month-end closes; long or cash. The book shows it on the DAX; other instruments are a declared application."),
+        StrategyDef { dir: "Short", ..d("mptae_two_crows", "Upside gap two crows", "Ch.16 · Candlesticks (p.357)",
+          &["F|A long white line, a black line gapping up, then a black line whose body engulfs the second and closes below it (Figure 16.22)",
+            "E|Bearish: [Our choice] short at the third day's close after a rise",
+            "X|[Our choice] cover on a close above the highest high of the three days"],
+          "[R4 #1058, 4 choices] long = body at least the average body of the previous 10 sessions (p.long); rise = the close before the pattern above the close 10 sessions earlier (p.trend); entry at the third close; exit above the pattern high. Short only.") },
+        StrategyDef { needs_volume: true, ..d("mptae_three_methods", "Rising or falling three methods", "Ch.16 · Candlesticks (p.363-365)",
+          &["F|A strong white line, three or four declining small black lines bounded by it, on contracting volume (p.364)",
+            "E|A strong white line to a new closing high, on higher volume: buy that close. Falling three methods is the opposite, with no volume condition on the last day (p.365)",
+            "X|[Our choice] out on a close below the low of the first line (short: above its high)"],
+          "[R4 #1058, 4 choices] strong = body at least the average body of the previous 10 sessions (p.long); small = body at most half the first body (p.small), inside the first line's high-low range; volume: the small days average less than the first day, and the last day more than the small days; exit beyond the first line. Long only by default (p.short = 1 adds falling three methods).") },
+        d("mptae_tasuki", "Tasuki gap continuation", "Ch.16 · Candlesticks (p.365-367)",
+          &["F|After an advance, a white line gaps up (window); a black line opens in its body, closes below it and does not close the gap (Figure 16.34)",
+            "E|\"usually followed by higher prices\" (p.367): [Our choice] buy at the black line's close. The downside gap is the exact opposite",
+            "X|\"if the gap is filled, the formation ... loses its bullish portent\" (p.367): sell at the close of the day the range fills the gap"],
+          "[R4 #1058, 3 choices] advance = the close before the gap above the close 10 sessions earlier (p.trend); small white line = body at most the average body of the previous 10 sessions (p.body); entry at the pattern close. No profit exit, the book prints none. Long only by default (p.short = 1 adds the downside gap)."),
+        StrategyDef { needs_series: &["SPX_CLOSE"], ..d("mptae_kst_rel", "Relative long-term KST below zero crossing its 26-week EMA", "Ch.19 · Relative strength (p.416)",
+          &["F|Long-term KST of the relative-strength line: weekly ROC/EMA 39/26, 52/26, 78/26, 104/39, weights 1-4 (Table 15.2)",
+            "E|Select a security when its long-term relative KST is below zero and starting to cross above its 26-week EMA (p.416)",
+            "X|[Our choice] sell when it crosses back below the 26-week EMA"],
+          "[R4 #1058, 2 choices] benchmark = S&P 500 (relative line = close / S&P close); exit on the cross back below. Weekly closes; long only. US instruments only (no S&P series on other markets); needs about 170 weeks before the first signal.") },
         d("mptae_roc_ma", "Rate of change crossing its moving average", "Ch.8 · Rate of Change (p.288)",
           &["E|Buy when the rate of change crosses above its moving average (p.288)", "X|Sell when it crosses below"],
           "[R4 #1058, 3 choices] 12-session ROC, 10-session simple average (p.roc, p.ma); the book's short-against-long average of ROC is the other printed form, not coded. Daily closes; long or cash (p.short = 1 reverses)."),
@@ -117,6 +137,10 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_spk_joint" => ("mptae_mom", "Pring TA Explained momentum", "Special K joint crossover"),
         "mptae_spk_10d" => ("mptae_mom", "Pring TA Explained momentum", "Special K 10-day cross"),
         "mptae_vol_record" => ("mptae_vol", "Pring TA Explained volume", "Record volume off a low"),
+        "mptae_two_crows" => ("mptae_candle", "Pring TA Explained candlesticks", "Upside gap two crows"),
+        "mptae_three_methods" => ("mptae_candle", "Pring TA Explained candlesticks", "Three methods"),
+        "mptae_tasuki" => ("mptae_candle", "Pring TA Explained candlesticks", "Tasuki gap"),
+        "mptae_kst_rel" => ("mptae_mom", "Pring TA Explained momentum", "Relative KST buy below zero"),
         "mptae_coppock" => ("mptae_mom", "Pring TA Explained momentum", "Coppock buy, standard exits"),
         _ if id.starts_with("mptae_") => ("mptae_nt", "Pring TA Explained (not testable)", "-"),
         _ => return None,
@@ -142,6 +166,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_dow_line" => vec![p("n", "Line length, sessions (printed 2-3 weeks or longer)", 15., 10., 60., 1.), p("pct", "Line range, % of the mean close", 5., 2., 10., 0.5), short],
         "mptae_spk_joint" => vec![p("near", "Sessions between the two crossovers", 20., 1., 60., 1.), short],
         "mptae_spk_10d" => vec![p("ma", "Average of the Special K, sessions", 10., 2., 60., 1.)],
+        "mptae_two_crows" => vec![p("long", "Long body, times the 10-session average body", 1., 0.5, 3., 0.1), p("trend", "Sessions of the prior rise", 10., 2., 60., 1.)],
+        "mptae_three_methods" => vec![p("long", "Strong body, times the 10-session average body", 1., 0.5, 3., 0.1), p("small", "Small body, at most this share of the first body", 0.5, 0.1, 1., 0.1), short],
+        "mptae_tasuki" => vec![p("body", "Gap line body, at most times the 10-session average body", 1., 0.5, 3., 0.1), p("trend", "Sessions of the prior move", 10., 2., 60., 1.), short],
+        "mptae_kst_rel" => vec![p("ema", "Signal EMA of the KST, weeks", 26., 5., 60., 1.)],
         "mptae_coppock" => vec![p("exit", "Exit: 0 = after hold bars, 1 = 2 x ATR(5) trail, 2 = first up close [0-2 not from the book]; 3 = Middleton: hold N months (S&C V.12:11, 1994)", 0., 0., 3., 1.),
                                 p("hold", "[Not from the book] bars held (3 / 5 / 10)", 10., 3., 10., 1.),
                                 p("months", "Exit 3: months held (Middleton 'about two years' = 24; he also measured 6 / 12 / 18)", 24., 1., 36., 1.),
@@ -273,6 +301,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (slow, fast) = (sma(&sma(&k, 100), 100), sma(&k, u("ma")));
             one_at_a_time(x, from, to, 1., |i| (i > 0 && k[i] > fast[i] && k[i - 1] <= fast[i - 1] && k[i] > slow[i]).then_some(0.), |i, _| k[i] < fast[i], "Special K below its average")
         }
+        "mptae_two_crows" => two_crows(x, from, to, g("long"), u("trend")),
+        "mptae_three_methods" => three_methods(x, from, to, g("long"), g("small"), !long_only),
+        "mptae_tasuki" => tasuki(x, from, to, g("body"), u("trend"), !long_only),
+        "mptae_kst_rel" => {
+            let b = x.series("SPX_CLOSE")?;
+            if b.len() != n { return None; }
+            let rel: Vec<f64> = (0..n).map(|i| c[i] / b[i]).collect();
+            let (up, down) = kst_rel(&wk, &rel, u("ema"));
+            one_at_a_time(x, from, to, 1., |i| up[i].then_some(0.), |i, _| down[i], "relative KST crossed below its EMA")
+        }
         "mptae_vol_break" => vol_break(x, from, to, u("ma"), g("mult")),
         "mptae_vol_record" => vol_record(x, from, to, u("look"), u("near")),
         "mptae_coppock" => coppock(x, from, to, &mo, g("exit").round() as i64, u("hold"), u("months"), g("avg") >= 0.5),
@@ -376,6 +414,91 @@ fn one_at_a_time(x: &Ctx, from: usize, to: usize, dir: f64, entry: impl Fn(usize
     }
     if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
     out
+}
+
+/// (open, close) of bar i.
+fn oc(x: &Ctx, i: usize) -> (f64, f64) { (x.o[i], x.c[i]) }
+/// Signed body: positive = white.
+fn body(x: &Ctx, i: usize) -> f64 { let (o, c) = oc(x, i); c - o }
+/// Average body of the 10 sessions before bar i.
+fn avg_body(x: &Ctx, i: usize) -> f64 { if i < 10 { f64::NAN } else { (i - 10..i).map(|k| body(x, k).abs()).sum::<f64>() / 10. } }
+
+/// One pattern position at a time: `entry(i)` gives (direction, level) at the close; `exit(i, direction, level)` closes it.
+fn patterns(x: &Ctx, from: usize, to: usize, entry: impl Fn(usize) -> Option<(f64, f64)>, exit: impl Fn(usize, f64, f64) -> bool, why: &str) -> Vec<Trade> {
+    let (mut out, mut cur, mut keep) = (vec![], None::<Trade>, 0.0);
+    for i in from..=to {
+        if let Some(d) = cur.as_ref().map(|t| t.dir) {
+            if exit(i, d, keep) { let mut t = cur.take().unwrap(); t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = why.into(); out.push(t); }
+        } else if let Some((d, level)) = entry(i) { keep = level; cur = Some(open(d, i, x.c[i])); }
+    }
+    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+
+/// p.357, Figure 16.22.
+fn two_crows(x: &Ctx, from: usize, to: usize, long: f64, trend: usize) -> Vec<Trade> {
+    patterns(x, from, to, |i| {
+        if i < 3 + trend.max(10) { return None; }
+        let (a, b) = (i - 2, i - 1);
+        let ((ob, cb), (oi, ci)) = (oc(x, b), oc(x, i));
+        let hit = x.c[a - 1] > x.c[a - 1 - trend] && body(x, a) > 0. && body(x, a) >= long * avg_body(x, a)
+            && cb < ob && cb > x.c[a] && ci < oi && oi >= ob && ci < cb;
+        hit.then(|| (-1., x.h[a].max(x.h[b]).max(x.h[i])))
+    }, |i, _, high| x.c[i] > high, "close above the pattern high")
+}
+
+/// p.363-365, Figures 16.31-16.32: s = +1 rising, -1 falling.
+fn three_methods(x: &Ctx, from: usize, to: usize, long: f64, small: f64, shorts: bool) -> Vec<Trade> {
+    let v = volumes(x);
+    patterns(x, from, to, |i| {
+        [1.0, -1.0].into_iter().filter(|&s| s > 0. || shorts).find_map(|s| [3usize, 4].into_iter().find_map(|k| {
+            if i < k + 11 { return None; }
+            let a = i - k - 1;
+            let strong = |j: usize| s * body(x, j) > 0. && s * body(x, j) >= long * avg_body(x, j);
+            if !strong(a) || !strong(i) || s * (x.c[i] - x.c[a]) <= 0. { return None; }
+            let pause = (a + 1..i).all(|j| {
+                let (o, c) = oc(x, j);
+                s * body(x, j) < 0. && body(x, j).abs() <= small * body(x, a).abs() && o.max(c) <= x.h[a] && o.min(c) >= x.l[a]
+                    && (j == a + 1 || s * (c - x.c[j - 1]) < 0.)
+            });
+            let calm = v[a + 1..i].iter().sum::<f64>() / k as f64;
+            (pause && calm < v[a] && (s < 0. || v[i] > calm)).then(|| (s, if s > 0. { x.l[a] } else { x.h[a] }))
+        }))
+    }, |i, s, level| s * (x.c[i] - level) < 0., "close beyond the first line")
+}
+
+/// p.365-367, Figures 16.34-16.35: s = +1 upside gap, -1 downside gap; the level is the far side of the gap.
+fn tasuki(x: &Ctx, from: usize, to: usize, size: f64, trend: usize, shorts: bool) -> Vec<Trade> {
+    patterns(x, from, to, |i| {
+        if i < 3 + trend.max(10) { return None; }
+        let (a, b) = (i - 2, i - 1);
+        [1.0, -1.0].into_iter().filter(|&s| s > 0. || shorts).find_map(|s| {
+            let ((ob, cb), (oi, ci)) = (oc(x, b), oc(x, i));
+            let gap = if s > 0. { x.l[b] > x.h[a] && x.l[i] > x.h[a] } else { x.h[b] < x.l[a] && x.h[i] < x.l[a] };
+            let hit = gap && s * (x.c[a] - x.c[a - trend]) > 0. && s * (cb - ob) > 0. && s * (cb - ob) <= size * avg_body(x, b)
+                && s * (ci - oi) < 0. && oi >= ob.min(cb) && oi <= ob.max(cb) && s * (ci - ob) < 0.;
+            hit.then(|| (s, if s > 0. { x.h[a] } else { x.l[a] }))
+        })
+    }, |i, s, edge| if s > 0. { x.l[i] <= edge } else { x.h[i] >= edge }, "the gap was filled")
+}
+
+/// p.416 with Table 15.2: weekly long-term KST of the relative line; (buy bars, sell bars).
+fn kst_rel(wk: &[bool], rel: &[f64], sig: usize) -> (Vec<bool>, Vec<bool>) {
+    let ema = crate::books::mpmm::ema_pring;
+    let idx: Vec<usize> = (0..wk.len()).filter(|&i| wk[i]).collect();
+    let w: Vec<f64> = idx.iter().map(|&i| rel[i]).collect();
+    let mut k = vec![0.; w.len()];
+    for (r, s, m) in [(39usize, 26usize, 1.0), (52, 26, 2.), (78, 26, 3.), (104, 39, 4.)] {
+        let roc: Vec<f64> = (0..w.len()).map(|i| if i >= r { 100. * (w[i] / w[i - r] - 1.) } else { f64::NAN }).collect();
+        for (o, v) in k.iter_mut().zip(ema(&roc, s)) { *o += m * v; }
+    }
+    let e = ema(&k, sig);
+    let (mut up, mut down) = (vec![false; wk.len()], vec![false; wk.len()]);
+    for j in 1..w.len() {
+        up[idx[j]] = k[j] < 0. && k[j] > e[j] && k[j - 1] <= e[j - 1];
+        down[idx[j]] = k[j] < e[j] && k[j - 1] >= e[j - 1];
+    }
+    (up, down)
 }
 
 fn volumes(x: &Ctx) -> Vec<f64> { x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect() }
