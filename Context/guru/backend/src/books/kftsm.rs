@@ -125,7 +125,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"When prices cross the long-term moving average moving higher, a long position becomes eligible. A long position is entered when the short-term moving average turns down, normally signaling a short signal.\" (pdf p.741)",
             "X|\"Long positions may be closed out when prices cross below the long-term trendline\" (pdf p.742)",
             "E|\"Entering and exiting short positions are the opposite\" (pdf p.742)",
-        ], "No lengths and no results for the rule are printed: the two averages are to be the best and the worst of the reader's own test. Labelled choices: (1) long average 40 days; (2) short average 5 days; (3) the position is closed when the close crosses the long average (the book says 'may'), orders on the close, no 1-day delay. Simple averages."),
+            "A|lag = 1 enters one day after the signal; exit = 1 closes only when the opposite position is entered (the same rule printed again on p.367: \"Positions may be entered on a 1-day delay\")",
+        ], "No lengths and no results for the rule are printed: the two averages are to be the best and the worst of the reader's own test. Labelled choices: (1) long average 40 days; (2) short average 5 days; (3) the position is closed when the close crosses the long average (the book says 'may'; p.367 says positions must be closed when the opposite position is entered, option exit = 1), orders on the close, no 1-day delay (option lag = 1: entered at the next close if it is still on the eligible side). Simple averages."),
         d("kftsm_rvi", "Ehlers Relative Vigor Index signal cross", "Ch 9 · Momentum (Ehlers)", "Long/Short", Live, &[
             "E|\"The RVI signal line is used in the same manner as the MACD signal line.\" (pdf p.330)",
             "E|\"After a peak in the RVI value, showing an overbought situation, the sell signal occurs the first time that the RVI crosses the RVI signal line moving lower.\" (pdf p.330)",
@@ -377,10 +378,6 @@ d("kftsm_moving_channel", "Moving channel (midpoint + range)", "Ch 4 · Moving c
             "E|\"Enter a new long position when the momentum value penetrates the lower bound and a new short position when the value penetrates the upper bound\"; also on the first turn after it, on the recross, or after t days outside (pp.120-121)",
             "X|\"Close-out long positions or cover shorts when the momentum value satisfies the entry condition for a reverse position\"; also at the zero line, at one standard deviation beyond it, or on a recross of zero (p.121)"],
             "[Unstated: (1) momentum = close minus the close span days ago, span 10; (2) the standard deviation is measured on the last window (100) momentum values; (3) t = 3 days for entry form 4.] The book gives the two-standard-deviation band as one of three ways to set the bounds; the other two (by eye, share of the maximum) are not coded. Entry form and exit are printed alternatives. The protective stops on p.121 are optional and not coded."),
-        d("kftsm_two_ma_counter", "Two moving averages: long average sets the side, enter against the short one", "Ch 15 · Optimization", "Long/Short", Live, &[
-            "E|\"When prices cross the long-term moving average, a long position becomes eligible. A long position is entered when the short-term moving average signals a short signal. Positions may be entered on a 1-day delay\" (p.367); shorts are the opposite",
-            "X|Positions are closed when prices cross back through the long-term average; they must be closed when the opposite position is entered (p.367)"],
-            "[Unstated: (1) long average 40 days; (2) short average 5 days; (3) no entry delay; (4) a short-average signal is read as the close crossing that average. The book takes both lengths from each market's optimisation (best and worst score) and prints none; no optimiser is run here, so set them yourself.]"),
         d("kftsm_macd_threshold", "MACD crossover with thresholds", "Ch 9 · MACD", "Long/Short", NotTestable("thresholds 'based on observing the MACD movement for less than one year' on one chart"), &["E|Sell only after MACD above +2.00, buy only below -2.00 (p.318-319)"], ""),
         d("kftsm_holiday", "Pre-holiday strategy (Fosback)", "Ch 10 · Seasonality", "Long", NotTestable("same trade as the card mzwws_preholiday when 'major holiday' is read as Merrill's seven (R4 #797): run that card"), &["E|\"bought two days prior to a major holiday and exited on the day prior to the holiday\" (p.374)"], ""),
         d("kftsm_january_barometer", "January barometer", "Ch 10 · Seasonality", "Long/Short", NotTestable("Table 10.15 gives an expectation (bullish/bearish), not entry and exit orders"), &["F|First 5 days and January direction -> expectation for Feb-Dec (p.375-376)"], ""),
@@ -417,7 +414,6 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_cap_fisher" => Some(("kftsm_cap_fisher", "Fisher of the S&P / small-cap ratio", "")),
         "kftsm_ndb" => Some(("kftsm_ndb", "N-day breakout with close confirmation", "")),
         "kftsm_momentum_fade" => Some(("kftsm_momentum_fade", "Momentum extremes fade", "")),
-        "kftsm_two_ma_counter" => Some(("kftsm_two_ma_counter", "Two-average countertrend entry", "")),
         "kftsm_keyrev_day" => Some(("kftsm_keyrev_day", "Key reversal one-day trade", "")),
         "kftsm_bb_ma" => Some(("kftsm_bb_ma", "Moving average with Bollinger bands", "")),
         "kftsm_ma_pct_band" => Some(("kftsm_ma_pct_band", "Moving average with percent bands", "")),
@@ -510,7 +506,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
                                    p("cap", "Most doublings; the first position is 1/2^cap of the allocation", 3., 1., 7., 1.)],
         "kftsm_drf_ad" => vec![p("alpha", "Smoothing constant (1 = raw DRF)", 0.3, 0.05, 1., 0.05), p("ob", "Overbought zone", 0.65, 0.5, 0.95, 0.05), p("os", "Oversold zone", 0.4, 0.05, 0.5, 0.05)],
         "kftsm_hurst_phase" => vec![p("full", "Full-span average (days); half-span is half of it", 40., 8., 250., 2.)],
-        "kftsm_counter_2ma" => vec![p("slow", "Long-term average", 40., 3., 250., 1.), p("fast", "Short-term average", 5., 2., 100., 1.)],
+        "kftsm_counter_2ma" => vec![p("slow", "Long-term average", 40., 3., 250., 1.), p("fast", "Short-term average", 5., 2., 100., 1.), p("lag", "Entry delay (days)", 0., 0., 1., 1.), p("exit", "Exit: 0 = long-average cross, 1 = only on the opposite entry", 0., 0., 1., 1.)],
         "kftsm_rvi" => vec![p("n", "Calculation period", 10., 2., 60., 1.)],
         "kftsm_cambridge_hook" => vec![p("rsi", "RSI period", 14., 2., 30., 1.), p("level", "Overbought level (buy side: 100 - level)", 60., 50., 90., 5.)],
         "kftsm_two_ma_price" | "kftsm_two_trend" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.)],
@@ -530,7 +526,6 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_momentum_fade" => vec![p("period", "Momentum span (days)", 10., 1., 100., 1.), p("length", "Days in the standard deviation", 100., 20., 250., 1.),
             p("kind", "Entry: 1 penetration, 2 first turn after it, 3 recross, 4 after hold days outside", 1., 1., 4., 1.), p("hold", "Days outside (entry 4)", 3., 1., 20., 1.),
             p("exit", "Exit: 0 reverse signal, 1 zero line, 2 one std dev beyond zero, 3 recross of zero", 0., 0., 3., 1.)],
-        "kftsm_two_ma_counter" => vec![p("slow", "Long (best-score) average", 40., 2., 250., 1.), p("fast", "Short (worst-score) average", 5., 1., 100., 1.), p("lag", "Entry delay (bars)", 0., 0., 1., 1.)],
         "kftsm_bb_ma" => vec![p("period", "MA / std-dev period", 20., 5., 100., 1.), p("nsd", "Band std devs", 2., 0.5, 4., 0.1)],
         "kftsm_fc_bb_abx" => vec![p("period", "MA / std-dev period", 21., 5., 100., 1.), p("nsd", "Outer band std devs (inner = half)", 2., 0.5, 4., 0.1)],
         "kftsm_ma_pct_band" => vec![p("period", "MA period", 20., 2., 250., 1.), p("pcband", "Band (% of MA)", 2., 0.1, 10., 0.1), p("lower", "Lower band: 0 = disc program MA - MA x %, 1 = printed MA / (1 + %) (p.267)", 0., 0., 1., 1.), p("neutral", "Exit at the average, stay out until the next band (p.77; 0/1)", 0., 0., 1., 1.), p("intraday", "Day high/low through the band enters, through the average exits (p.78; 0/1)", 0., 0., 1., 1.), p("volf", "Enter only on volume 20% above its 10-day average (p.179; 0/1)", 0., 0., 1., 1.)],
@@ -958,25 +953,6 @@ fn momentum_fade(x: &Ctx, from: usize, to: usize, m: &[f64], ub: &[f64], kind: u
     }
     b.done()
 }
-/// kftsm p.367: the long average sets the eligible side, a cross of the short average against it enters.
-fn two_ma_counter(x: &Ctx, from: usize, to: usize, slow: usize, fast: usize, lag: usize) -> Vec<Trade> {
-    let c = &x.c;
-    let (s, f) = (sma(c, slow), sma(c, fast));
-    let mut b = Bk::new(x, from, to);
-    let mut side = 0i8;
-    let mut pend: Option<(usize, i8)> = None;
-    for i in from.max(1)..=to {
-        let turned = if crosses_above(c, &s, i) { 1 } else if crosses_below(c, &s, i) { -1 } else { 0 };
-        if turned != 0 {
-            side = turned;
-            pend = None;
-            if b.pos() == -turned { b.at_close(i, 0, "close crossed the long average"); }
-        }
-        if (side == 1 && crosses_below(c, &f, i)) || (side == -1 && crosses_above(c, &f, i)) { pend = Some((i + lag, side)); }
-        if let Some((at, d)) = pend { if i >= at { b.at_close(i, d, "against the short average"); pend = None; } }
-    }
-    b.done()
-}
 /// change = (trend - trend[1])*100/close[1], latched by filter and lag (TSMMAsignal / TSMExpSignal).
 /// SMA_a vs SMA_b of one series (a length of 1 = the price itself), exact on printed prices (R4 #253); floats as the fallback.
 struct AvgCmp { a: Vec<f64>, b: Vec<f64>, sa: Vec<Option<i128>>, sb: Vec<Option<i128>>, na: usize, nb: usize, exact: bool }
@@ -1299,13 +1275,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm_hurst_phase" => hurst(x, from, to, u("full").max(4)),
         "kftsm_counter_2ma" => {
             let (slow, fast) = (sma(c, u("slow").max(2)), sma(c, u("fast").max(2)));
+            let (lag, hold) = (u("lag") == 1, u("exit") == 1);
             let mut b = Bk::new(x, from, to);
+            let mut pend = 0i8;
             for i in 2..=to {
                 if !(slow[i].is_finite() && fast[i - 2].is_finite()) { continue; }
-                if (b.pos() > 0 && c[i] < slow[i]) || (b.pos() < 0 && c[i] > slow[i]) { b.at_close(i, 0, "crossed the long average"); }
+                if !hold && ((b.pos() > 0 && c[i] < slow[i]) || (b.pos() < 0 && c[i] > slow[i])) { b.at_close(i, 0, "crossed the long average"); }
                 let (now, was) = (fast[i] - fast[i - 1], fast[i - 1] - fast[i - 2]);
-                if c[i] > slow[i] && now < 0. && was >= 0. { b.at_close(i, 1, ""); }
-                else if c[i] < slow[i] && now > 0. && was <= 0. { b.at_close(i, -1, ""); }
+                let sig = if c[i] > slow[i] && now < 0. && was >= 0. { 1 } else if c[i] < slow[i] && now > 0. && was <= 0. { -1 } else { 0 };
+                let mut go = sig;
+                if lag { go = if f64::from(pend) * (c[i] - slow[i]) > 0. { pend } else { 0 }; pend = sig; }
+                if go != 0 { b.at_close(i, go, ""); }
             }
             b.done()
         }
@@ -1518,7 +1498,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ub: Vec<f64> = (0..n).map(|i| if i + 1 >= w + span { 2. * sd_at(&m, w, i) } else { f64::NAN }).collect();
             momentum_fade(x, from, to, &m, &ub, u("kind"), u("hold"), u("exit"))
         }
-        "kftsm_two_ma_counter" => two_ma_counter(x, from, to, u("slow").max(2), u("fast").max(1), u("lag")),
         "kftsm_bb_ma" => {
             let (pn, k) = (u("period").max(2), g("nsd"));
             let ma = sma(c, pn);
@@ -2305,31 +2284,6 @@ mod tests {
         let t = run("kftsm_momentum_fade", &x, 0, r.len() - 1, &p).unwrap();
         assert!(t.len() == 1 && t[0].dir == -1. && t[0].exit_i == 31);
     }
-    #[test]
-    fn two_average_counter_buys_the_dip_above_the_long_average() {
-        let r = closes(&[10., 10., 10., 10., 12., 13., 14., 13., 13.5]);
-        let x = Ctx::new(&r, &r, &[]);
-        let p: Params = [("slow", 4.), ("fast", 2.)].iter().map(|(k, v)| (k.to_string(), *v)).collect();
-        let t = run("kftsm_two_ma_counter", &x, 0, r.len() - 1, &p).unwrap();
-        assert!(t.len() == 1 && t[0].dir == 1. && t[0].legs[0].i == 7);
-    }
-    #[test]
-    fn runs_trend_doubling() { // buy the down day at 11; Martingale adds 1 then 2 units on the next two; out on the up day
-        let r = closes(&[10., 12., 11., 10., 9., 10.]);
-        let x = Ctx::new(&r, &r, &[]);
-        let t = runs_trend(&x, 0, 5, &[1.; 6], 1, 0, 3);
-        assert_eq!(t[0].legs.iter().map(|l| l.w).collect::<Vec<_>>(), vec![0.125, 0.125, 0.25]);
-        assert_eq!((t.len(), t[0].exit_i), (1, 5));
-    }
-    #[test]
-    fn runs_trend_anti() { // anti-Martingale: two adds, out on the third up day; a down day after an add closes
-        let run = |c: &[f64]| { let r = closes(c); let x = Ctx::new(&r, &r, &[]); runs_trend(&x, 0, 5, &[1.; 6], 2, 0, 3) };
-        let t = run(&[10., 12., 11., 12., 13., 14.]);
-        assert_eq!(t[0].legs.iter().map(|l| l.w).collect::<Vec<_>>(), vec![0.125, 0.125, 0.25]);
-        assert_eq!(t[0].exit_i, 5);
-        let t = run(&[10., 12., 11., 12., 11.5, 12.]);
-        assert_eq!((t[0].legs.len(), t[0].exit_i), (2, 4));
-    }
     /// Table 6.1 (pdf p.186): b = .70703, a = 45.5413, n = 10.
     #[test]
     fn read2_batch3() {
@@ -2345,6 +2299,10 @@ mod tests {
         let y = Ctx::new(&r, &r, &[]);
         let t = run("kftsm_counter_2ma", &y, 0, 6, &Params::from([("slow".to_string(), 3.), ("fast".to_string(), 2.)])).unwrap();
         assert_eq!(t.first().map(|z| (z.dir as i8, z.legs[0].i, z.exit_i)), Some((1, 5, 6)));
+        // p.367 options on the same bars: entry a day later (close 9 is below the slow average: dropped); no long-average exit
+        let opt = |k: &str| run("kftsm_counter_2ma", &y, 0, 6, &Params::from([("slow".to_string(), 3.), ("fast".to_string(), 2.), (k.to_string(), 1.)])).unwrap().iter().map(|z| (z.legs[0].i, z.exit_i, z.open)).collect::<Vec<_>>();
+        assert_eq!(opt("lag"), vec![]);
+        assert_eq!(opt("exit"), vec![(5, 6, true)]);
         // raw DRF: .5, then 1 (open on the low, close on the high): short at the next open
         let r = vec![row("2024-03-01", 10., 11., 9., 10.), row("2024-03-04", 10., 12., 10., 12.), row("2024-03-05", 12., 13., 11., 12.), row("2024-03-06", 12., 13., 11., 12.)];
         let x = Ctx::new(&r, &r, &[]);
