@@ -1259,7 +1259,7 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("sdytm_real_15y_ma", true, false),
 ];
 /// Cards with stops or targets priced off the entry: the module itself fills at the next open (R4 #866).
-const OPEN_IN_MODULE: &[&str] = &["csgts_rule6", "fmirs_reverse_scale", "lkmme_pdh_breakout", "mcripple_dip", "ntrt_ma10_trend", "oneils_short_50dma", "rubpi_floor0", "tamjc_engulf_ma24", "trmom_alert", "ttdms_dmi_adx"];
+const OPEN_IN_MODULE: &[&str] = &["bnstc_fed_stance_2y", "csgts_rule6", "fmirs_reverse_scale", "lkmme_pdh_breakout", "mcripple_dip", "ntrt_ma10_trend", "oneils_short_50dma", "rubpi_floor0", "tamjc_engulf_ma24", "trmom_alert", "ttdms_dmi_adx"];
 /// R4 #866 (5): choices counted one per item, where the card's own text counts them in bundles (authors/conv-1123/K7/838d/RECOUNT-25.tsv).
 const RECOUNT: &[(&str, &str)] = &[
     ("csgts_obv_monthly", "5: cross definition; rising/falling definition; OBV start; stop-and-reverse; fill"),
