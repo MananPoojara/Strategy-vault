@@ -292,13 +292,13 @@ fn force_spike(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 }
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    let mut outall = vec![StrategyDef { id: ID, name: "Woodshedder long-term indicator (CMT Level II): long while the 5-day ROC sits below the 252-day ROC", group: "CMT · Level II Trading Systems", session: 0,
+    let mut out = vec![StrategyDef { id: ID, name: "Woodshedder long-term indicator (CMT Level II): long while the 5-day ROC sits below the 252-day ROC", group: "CMT · Level II Trading Systems", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "E|\"Buy when the 5-day ROC (rate-of-change) is below the 252-day ROC for two consecutive days.\" (p.333)",
             "X|\"Exit the long when the 5-day ROC is above the 252-day ROC for two consecutive days.\""],
         notes: NOTE, claim: None }];
-    let c = |id, name, dir, status, needs_vix, needs_series: &'static [&'static str], rules: &'static [&'static str], notesall.extend(MORE.iter().map(|m| StrategyDef { id, name: m.0, name: m.1, group: "CMT · Level II Fab Five indicators", session: 0, dir, status: if m.0 == "cmtl2_above50" { "Long/Short" } else { "Long" }, status: Status::Live, needs_volume: false, needs_vix, needs_seriesm.2, needs_vix: false, needs_series: m.3, book: BOOK, rules, notes: m.5, notes: m.4, claim: None }));
+    let c = |id, name, dir, status, needs_vix, needs_series: &'static [&'static str], rules: &'static [&'static str], notes| StrategyDef { id, name, group: "CMT · Level II Fab Five indicators", session: 0, dir, status, needs_volume: false, needs_vix, needs_series, book: BOOK, rules, notes, claim: None };
     use Status::{Live, NeedsData};
     out.push(c(SD, "Supply and demand volume (CMT Level II): long while summed advancing volume is above declining volume", "Long", Live, false, NYSE_VOL, &[
         "E|Long while the advancing volume summed over the last days is above the summed declining volume (p.547-548: \"+1 when demand is above supply and -1 otherwise\").",
@@ -332,18 +332,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "F|Parts (p.598-608): Dow Jones 20 Bond Average reversals of 0.6% and 1.8%, the discount rate / fed funds target, and AAA yield minus 90-day commercial paper (0.6 and -0.2); signals at +1 and -1.",
         "F|Option (p.603): the Dow Jones 20 Bond Average against its 50-day average with a 1% band."],
         "No bond fund is used in place of the bond average (R4 #1022)."));
+    out.extend(MORE.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "CMT · Level II", session: 0, dir: if m.0 == "cmtl2_above50" { "Long/Short" } else { "Long" }, status: Status::Live, needs_volume: m.2, needs_vix: false, needs_series: m.3, book: BOOK, rules: m.5, notes: m.4, claim: None }));
+    out.extend(NO_DATA.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "CMT · Level II", session: 0, dir: "Long/Short", status: Status::NeedsData(m.2), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: m.3, notes: "", claim: None }));
     out
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if let Some(c) = CARDS.iter().find(|c| **c == id) { return Some((c, "Fab Five indicators", "single indicator")); }
-    (id == ID).then_some(("cmtl2_roc_woodshedder", "Woodshedder ROC method", "short ROC against long ROC"))all.extend(NO_DATA.iter().map(|m| StrategyDef { id: m.0, name: m.1, group: "CMT · Level II", session: 0, dir: "Long/Short", status: Status::NeedsData(m.2), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: m.3, notes: "", claim: None }));
-    all
+    (id == ID).then_some(("cmtl2_roc_woodshedder", "Woodshedder ROC method", "short ROC against long ROC"))
+    .or_else(|| MORE.iter().find(|m| m.0 == id).map(|m| (m.0, m.1, "")))
+        .or_else(|| NO_DATA.iter().find(|m| m.0 == id).map(|m| (m.0, m.1, "")))
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("cmtl2_roc_woodshedder", "Woodshedder ROC method", "short ROC against long ROC")).or_else(|| MORE.iter().find(|m| m.0 == id).map(|m| (m.0, m.1, "")))
-    .or_else(|| NO_DATA.iter().find(|m| m.0 == id).map(|m| (m.0, m.1, ""))) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if MORE.iter().any(|m| m.0 == id) { return Some(vec![]); }
-    if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
         SD => return Some(vec![p("days", "Days summed (not printed)", 30., 5., 250., 5.)]),
@@ -356,19 +355,23 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ZW => return Some(vec![]),
         _ => {}
     }
+    if MORE.iter().any(|m| m.0 == id) { return Some(vec![]); }
     if id != ID { return None; }
     Some(vec![p("fast", "Short ROC days (printed 5)", 5., 2., 30., 1.), p("slow", "Long ROC days (printed 252)", 252., 60., 400., 1.), p("days", "Consecutive days (printed 2)", 2., 1., 5., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
-    if CARDS.contains(&id)match id {
-        "cmtl2_stoch85" => return Some(targets(id, x, to, p).map_or(vec![], |(tgt, why)| crate::books::rbtie::target_trades(x, &tgtstoch85(&x.c, from, to)),
+    if CARDS.contains(&id) {
+        return Some(targets(id, x, to, p).map_or(vec![], |(tgt, why)| crate::books::rbtie::target_trades(x, &tgt, from, to, false, why)));
+    }
+    match id {
+        "cmtl2_stoch85" => return Some(stoch85(&x.c, from, to)),
         "cmtl2_breadth_thrust" => return breadth_thrust(x, from, to),
-        "cmtl2_force_spike" => return Some(force_spike(x, from, to, false, why)));)),
+        "cmtl2_force_spike" => return Some(force_spike(x, from, to)),
         "cmtl2_above50" => return Some(above50(x, from, to)),
         ID => {}
-    if id != ID {    _ => return None;,
+        _ => return None,
     }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.0) as usize;
     let (nf, ns, k) = (g("fast", 5.), g("slow", 252.), g("days", 2.));
