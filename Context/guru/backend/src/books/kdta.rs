@@ -12,7 +12,7 @@ use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, 
 
 pub const BOOK: &str = "kdta";
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
+pub const REVIEWED: &[&str] = &["kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -196,6 +196,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "futures open interest; also needs a judged trading range",
            &["F|\"a 30% change in open interest is necessary before action is contemplated\" (p.431)"]),
     ]);
+    v.extend(R1038.iter().map(|c| d(c.0, c.1, c.4, c.2, Live, false, c.3, c.6, c.5)));
     v
 }
 
@@ -213,6 +214,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_two_bar" => ("kdta_short_term", "K&D short-term patterns", "Two-bar breakout"),
         "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" => ("kdta_breadth", "K&D breadth systems", mkt),
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
+        "kdta_decennial" | "kdta_thanksgiving" | "kdta_mon_fri" | "kdta_oj_june" => ("kdta_calendar", "K&D seasonal", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         _ if id.starts_with("kdta_") => ("kdta_other", "K&D cited rules (not testable)", ""),
         _ => return None,
     })
@@ -248,6 +250,79 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         _ if id.starts_with("kdta_") => vec![],
         _ => return None,
     })
+}
+
+// ------------------------------------------------------------------ R4 #1038 cards (p.115-205)
+
+/// (id, name, direction, series, chapter, notes, rules)
+type Card = (&'static str, &'static str, &'static str, &'static [&'static str], &'static str, &'static str, &'static [&'static str]);
+const CAL: &str = "Ch 9 · Temporal patterns";
+const R1038: &[Card] = &[
+    ("kdta_decennial", "Decennial pattern: long years ending 5, 8, 9; out years ending 3, 7, 0", "Long", &[], CAL,
+        "[2 unstated] years not named (1, 2, 4, 6) keep the previous state; the 'year' starts 1 October of the calendar year before.",
+        &["E|\"Years ending in 5, 8, and most of 9 are advancing years\" (p.180)", "X|\"years ending in 3,7, and 10 (and sometimes 6) are often down years\"; the year starts in October (p.180)"]),
+    ("kdta_thanksgiving", "Pre-Thanksgiving: long the two weeks before the holiday", "Long", &[], CAL,
+        "Two weeks = 14 calendar days: bought at the first close on or after that day, sold at the Wednesday close. US holiday calendar.",
+        &["E|\"the two weeks before Thanksgiving seem always to be positive\" (p.185)", "X|the close before the holiday"]),
+    ("kdta_mon_fri", "Buy Monday, sell Friday", "Long", &[], CAL,
+        "Fills at the closes of the first and last trading day of each week (the book names no price). The book calls such day effects inconsistent.",
+        &["E|\"Buy stocks on Monday and sell stocks on Friday\" (p.185)", "X|the last close of the week"]),
+    ("kdta_oj_june", "Orange juice seasonal: short 4 June, cover 1 July", "Short", &[], CAL,
+        "Momsen's entry and exit dates as quoted (74% profitable over 35 years); fills at the close of the first trading day on or after each date.",
+        &["E|\"short trades initiated on June 4 and closed on July 1\" (p.183)", "X|the close on 1 July"]),
+];
+
+fn close_trade(x: &Ctx, dir: f64, e: usize, i: usize, open: bool, why: &str) -> Trade {
+    let mut t = new_trade(dir, e, x.c[e], "close");
+    t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = if open { "open" } else { why }.into(); t.open = open;
+    t
+}
+
+/// Calendar windows: one position, entered when `enter(i)` and left when `leave(i)`, both at the close.
+fn window_trades(x: &Ctx, from: usize, to: usize, dir: f64, why: &str, enter: impl Fn(usize) -> bool, leave: impl Fn(usize) -> bool) -> Vec<Trade> {
+    let (mut out, mut cur) = (vec![], None);
+    for i in from..=to {
+        match cur {
+            Some(e) if leave(i) => { out.push(close_trade(x, dir, e, i, false, why)); cur = None; }
+            None if i < to && enter(i) => cur = Some(i),
+            _ => {}
+        }
+    }
+    if let Some(e) = cur { out.push(close_trade(x, dir, e, to, true, why)); }
+    out
+}
+
+/// Day number of US Thanksgiving (fourth Thursday of November).
+fn thanksgiving(year: &str) -> i64 {
+    let first = dnum(&format!("{year}-11-01"));
+    first + (3 - (first + 3).rem_euclid(7)).rem_euclid(7) + 21
+}
+
+/// Some(true) = long, Some(false) = out, None = the year is not named. Years start on 1 October.
+fn decennial(date: &str) -> Option<bool> {
+    let y: i32 = date[0..4].parse().ok()?;
+    match (y + (date[5..7] >= *"10") as i32) % 10 { 5 | 8 | 9 => Some(true), 3 | 7 | 0 => Some(false), _ => None }
+}
+
+fn r1038_trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let day = |i: usize| dnum(&x.r[i].date);
+    let week = |i: usize| (day(i) + 3).div_euclid(7);
+    match id {
+        "kdta_decennial" => drive(x, from, to, |i, _, _| decennial(&x.r[i].date).map(|long| (long as i8, "decennial year".into()))),
+        "kdta_thanksgiving" => {
+            let days = |i: usize| thanksgiving(&x.r[i].date[0..4]) - day(i);
+            window_trades(x, from, to, 1.0, "Thanksgiving", |i| (2..=14).contains(&days(i)), |i| days(i) <= 1)
+        }
+        "kdta_mon_fri" => {
+            let last = |i: usize| i + 1 < x.r.len() && week(i + 1) != week(i);
+            window_trades(x, from, to, 1.0, "end of week", |i| i > 0 && week(i - 1) != week(i) && !last(i), last)
+        }
+        "kdta_oj_june" => {
+            let inside = |i: usize| (&x.r[i].date[5..] >= "06-04") && (&x.r[i].date[5..] < "07-01");
+            window_trades(x, from, to, -1.0, "July 1", |i| first_on_after(x, i, 6, 4) && inside(i), |i| !inside(i))
+        }
+        _ => vec![],
+    }
 }
 
 // ------------------------------------------------------------------ helpers
@@ -634,7 +709,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let sig: Vec<bool> = (0..n).map(|i| cross(past + i) && end.map_or(true, |e| past + i > e)).collect();
             hold_bars(x, from, to, &sig, hold, false, "10-day Arms average breaks above 1.266")
         }
-        _ => return Some(vec![]),
+        _ => r1038_trades(id, x, from, to),
     };
     Some(out)
 }
@@ -655,6 +730,12 @@ mod tests {
         let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
         let mp = (5 * doy + 2) / 153; let d = (doy - (153 * mp + 2) / 5 + 1) as u32; let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
         (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
+    }
+    #[test]
+    fn calendar_dates() {
+        assert_eq!(thanksgiving("2019"), dnum("2019-11-28"));
+        assert_eq!(thanksgiving("2018"), dnum("2018-11-22"));
+        assert_eq!((decennial("1994-10-03"), decennial("1995-09-29"), decennial("1996-10-01"), decennial("1996-01-02")), (Some(true), Some(true), Some(false), None));
     }
     #[test]
     fn pullback_limit_and_next_open() {
