@@ -22,7 +22,7 @@ const REV_NOTE: &str = "Book: S&P 500 futures, Genesis SP-067 back-adjusted cont
 /// chronological Python ledger check (authors/bernstein/g2-admission). Held: the gap trades (same-day stop order
 /// unknown on daily bars), the sell reversal (no stop: a short stays open for decades), the simple reversal, the triggered seasonal, the 3-unit gap, the 8-bar target exits,
 /// the commodity seasonals and the 30-minute breakout.
-pub const REVIEWED_DAILY: &[&str] = &["jb30d_rev_buy_fpo", "jb30d_rev_buy_stop", "jb30d_rev_buy_3pc", "jb30d_sp_seasonal", "jb30d_cmc", "jb30d_oc8", "jb30d_rev_simple", "jb30d_sp_seasonal_trig"];
+pub const REVIEWED_DAILY: &[&str] = &["jb30d_rev_buy_fpo", "jb30d_rev_buy_stop", "jb30d_rev_buy_3pc", "jb30d_sp_seasonal", "jb30d_cmc", "jb30d_oc8", "jb30d_rev_simple", "jb30d_sp_seasonal_trig", "jb30d_oc8_target"];
 pub fn reviewed_daily(id: &str) -> bool { REVIEWED_DAILY.contains(&id) }
 /// Stops in S&P points (book: dollars on one S&P contract at $250 a point, p.16 and p.44): actual SPX only.
 pub const SPX_POINTS: &[&str] = &["jb30d_rev_buy_stop", "jb30d_rev_buy_3pc"];

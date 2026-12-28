@@ -2,7 +2,7 @@
 //! Source copy: Books/Jake Bernstein/Stock Market Strategies That Work.pdf (printed page = PDF page - 20).
 //! Transcription and checks: library/jbsmsw/. Helpers come from `jb624`.
 use super::jb624::{finish, getp, limit_fill, mac, mark_open, new_trade, stop_fill, williams_ad};
-use crate::connors::{sma, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jbsmsw";
 
@@ -40,16 +40,25 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("jbsmsw_dca_mom42", "MOM/MA 42 dollar-cost averaging: buy when the signal holds ten periods, never sell", "Ch.10 · Implementing Market Strategies", "Long", Live,
             &["E|\"consider a buy signal valid only if it remains bullish for ten periods in a row\" (p.136); buy at that close",
               "X|\"We hold our shares as momentum falls below its moving average\" (p.137): never sold"],
-            "Accumulation plan: every purchase is a separate position that stays open and is valued at the last close, so compounded and closed-trade statistics do not describe it."),
+            "Accumulation plan shown as ONE open position: each purchase is an equal-money leg, valued at the last close, so the return is value over money invested. Closed-trade statistics do not describe it."),
         def!("jbsmsw_dca_biq", "Biquarterly dollar-cost averaging benchmark: buy every six months, never sell", "Ch.10 · Implementing Market Strategies", "Long", Live,
             &["E|\"Every half-year we invest $250, whether the price seems high or low\" (p.136)",
               "X|never sold"],
-            "Accumulation plan: first purchase on the first bar of the run, then on each six-month anniversary (the trading day before when closed, as 12 Feb 1999 in the book). Purchases stay open and are valued at the last close."),
+            "Accumulation plan: first purchase on the first bar of the run, then on each six-month anniversary (the trading day before when closed, as 12 Feb 1999 in the book). Shown as ONE open position of equal-money purchases, valued at the last close: the return is value over money invested."),
     ]
 }
 
+/// Equal-money purchases never sold. The engine carries one open position, so N purchases are N legs of weight 1/N:
+/// its return is value / money invested - 1.
+fn accumulate(x: &Ctx, buys: &[usize]) -> Option<Trade> {
+    let &first = buys.first()?;
+    let mut t = new_trade(1.0, first, x.c[first], "close", first);
+    t.legs = buys.iter().map(|&i| Leg { i, px: x.c[i], w: 1.0 / buys.len() as f64 }).collect();
+    Some(t)
+}
+
 /// Admission (bernstein-g3, 2026-10-22): rules reviewed against the book with independent chronological ledgers.
-pub const REVIEWED: &[&str] = &["jbsmsw_mom_ma", "jbsmsw_mac_pullback"];
+pub const REVIEWED: &[&str] = &["jbsmsw_mom_ma", "jbsmsw_mac_pullback", "jbsmsw_add", "jbsmsw_3610_parabolic", "jbsmsw_dca_mom42", "jbsmsw_dca_biq"];
 pub fn reviewed_daily(id: &str) -> bool {
     REVIEWED.contains(&id)
 }
@@ -221,11 +230,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mom: Vec<f64> = (0..x.c.len()).map(|i| if i >= k { x.c[i] - x.c[i - k] } else { f64::NAN }).collect();
             let ma = sma(&mom, u("ma"));
             let bull = |i: usize| mom[i] - ma[i] > 1e-9 * x.c[i].abs();
-            for i in from.max(wait + 1)..=to {
-                if ma[i - wait - 1].is_finite() && !bull(i - wait - 1) && (i - wait..=i).all(bull) {
-                    mark_open(&mut out, Some(new_trade(1.0, i, x.c[i], "close", i)), x, to);
-                }
-            }
+            let buys: Vec<usize> = (from.max(wait + 1)..=to).filter(|&i| ma[i - wait - 1].is_finite() && !bull(i - wait - 1) && (i - wait..=i).all(bull)).collect();
+            cur = accumulate(x, &buys);
         }
         "jbsmsw_dca_biq" => {
             let months = u("months");
@@ -233,15 +239,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (y, m, day): (usize, usize, &str) = (first[..4].parse().ok()?, first[5..7].parse().ok()?, &first[8..10]);
             let due = |n: usize| { let t = y * 12 + m - 1 + n * months; format!("{:04}-{:02}-{day}", t / 12, t % 12 + 1) };
             let mut n = 1;
-            mark_open(&mut out, Some(new_trade(1.0, from, x.c[from], "close", from)), x, to);
+            let mut buys = vec![from];
             for i in from + 1..to {
                 // the last bar on or before the anniversary, known once the next bar is past it
                 let d = due(n);
                 if x.r[i].date[..10] <= d[..] && x.r[i + 1].date[..10] > d[..] {
-                    mark_open(&mut out, Some(new_trade(1.0, i, x.c[i], "close", i)), x, to);
+                    buys.push(i);
                     n += 1;
                 }
             }
+            cur = accumulate(x, &buys);
         }
         _ => return Some(vec![]),
     }
@@ -258,11 +265,13 @@ mod hand_tests {
     }
     #[test]
     fn biq_buys_first_bar_then_last_bar_on_or_before_each_anniversary() {
-        let r: Vec<Row> = ["2000-01-03", "2000-06-30", "2000-07-05", "2000-12-29", "2001-01-05"]
-            .iter().map(|d| row(d.to_string(), 10., 10.)).collect();
+        let r: Vec<Row> = [("2000-01-03", 10.), ("2000-06-30", 20.), ("2000-07-05", 10.), ("2000-12-29", 40.), ("2001-01-05", 20.)]
+            .iter().map(|&(d, c)| row(d.to_string(), c, c)).collect();
         let x = Ctx::new(&r, &r, &[]);
         let t = run("jbsmsw_dca_biq", &x, 0, 4, &Params::new()).unwrap();
-        assert_eq!(t.iter().map(|t| t.legs[0].i).collect::<Vec<_>>(), [0, 1, 3]);
+        assert_eq!((t.len(), t[0].legs.iter().map(|l| l.i).collect::<Vec<_>>()), (1, vec![0, 1, 3]));
+        assert!(t[0].open && crate::trade_validation::check(&t, 0, 4, 0.).is_ok());
+        assert!((t[0].ret(0.) - (1.0 + 0.0 - 0.5) / 3.0).abs() < 1e-12); // value over money invested: (20/10 + 20/20 + 20/40)/3 - 1
     }
     #[test]
     fn three_six_ten_buys_the_open_after_the_cross_and_trails_after_the_goal() {
