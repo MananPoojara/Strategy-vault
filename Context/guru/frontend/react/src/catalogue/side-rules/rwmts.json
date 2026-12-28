@@ -1,0 +1,15 @@
+{
+ "rwmts_bb_break": {
+  "source": "Weissman, Mechanical Trading Systems, PDF p.84 (printed p.60)",
+  "long": [
+   "E|Long Entry: Close(@)[–1] > BHI(@,Sim,20,2.00)[–1]",
+   "X|Long Exit and Short Exit set “Price” field to: BMA(@,Sim,20)[–1]",
+   "X|The system exits open positions when markets revert to the mean (e.g., the 20-day simple moving average)"
+  ],
+  "short": [
+   "E|Short Entry: Close(@)[–1] < BLO(@,Sim,20,2.00)[–1]",
+   "X|Long Exit and Short Exit set “Price” field to: BMA(@,Sim,20)[–1]",
+   "X|The system exits open positions when markets revert to the mean (e.g., the 20-day simple moving average)"
+  ]
+ }
+}

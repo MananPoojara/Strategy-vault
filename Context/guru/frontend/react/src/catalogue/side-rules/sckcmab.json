@@ -1,0 +1,17 @@
+{
+ "sckcmab_band": {
+  "source": "Stocks & Commodities V.7:11 (Calhoun, \"Optimal parameter selection\"), PDF p.5 and p.8 (long) and PDF p.5 and p.8 (short)",
+  "long": [
+   "F|\"This price band is a channel that encloses the moving average (Figure 4).\"",
+   "F|\"the T- bond optimal parameters in the moving average percentage price band system will be a 25- day moving average with a 3.3% price band.\"",
+   "E|\"When price closes above the upper band, the system is giving a buy signal.\"",
+   "X|\"The moving average serves only as a stop at which the trade is closed.\""
+  ],
+  "short": [
+   "F|\"This price band is a channel that encloses the moving average (Figure 4).\"",
+   "F|\"the T- bond optimal parameters in the moving average percentage price band system will be a 25- day moving average with a 3.3% price band.\"",
+   "E|\"Sell signals are closes below the lower band.\"",
+   "X|\"The moving average serves only as a stop at which the trade is closed.\""
+  ]
+ }
+}

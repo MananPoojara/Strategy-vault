@@ -1,0 +1,21 @@
+{
+ "bbttw_fast_dance": {
+  "source": "Busby, Trade to Win, ch.6 \"The Fast Dance\", PDF p.101 (long and short) and p.105 (breakout, liquidation)",
+  "long": [
+   "F|\"Measure this mood by looking at the 12:30 PM prices and compare those prices to the 1:00 PM prices.\"",
+   "F|\"If they are higher, I look to buy the mini Dow futures or the S&P futures.\"",
+   "E|\"With indicator and market support, if prices break above or below that 30-minute range, I join the move and buy or sell as indicated.\"",
+   "X|\"with a 3.5 point profit target\"",
+   "X|\"With this trade on the S&P, we use a 3.5 point initial stop.\"",
+   "X|\"This is a quick trade, and I generally liquidate my positions by 1:30 PM.\""
+  ],
+  "short": [
+   "F|\"Measure this mood by looking at the 12:30 PM prices and compare those prices to the 1:00 PM prices.\"",
+   "F|\"If they are lower, I will sell.\"",
+   "E|\"With indicator and market support, if prices break above or below that 30-minute range, I join the move and buy or sell as indicated.\"",
+   "X|\"with a 3.5 point profit target\"",
+   "X|\"With this trade on the S&P, we use a 3.5 point initial stop.\"",
+   "X|\"This is a quick trade, and I generally liquidate my positions by 1:30 PM.\""
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "scfavw_swing": {
+  "source": "Stocks & Commodities V.10:9 (Favors, \"Gann Weekly Swing Chart\"), PDF p.2, p.4 and p.5 (long) and PDF p.2, p.4 and p.5 (short)",
+  "long": [
+   "F|\"The weekly swing chart will turn up from any extreme low price when the stock in question rises above the highest price seen in the prior week. The chart will then continue higher to the highest price reached before the stock falls below the lowest price seen in any prior week, which then turns the chart down.\"",
+   "E|\"The first signal to take action on this chart was at point A, when the prior swing high of 25-1/8 on July 17 was exceeded on August 6, 1991. We would then go long with a stop place just below the prior low of 22-7/8.\"",
+   "X|\"you will remain long in the stock in question and keep raising your stop to each higher swing-chart bottom\"",
+   "X|\"the rules state to reverse position anytime we are stopped out\""
+  ],
+  "short": [
+   "F|\"The weekly swing chart will turn up from any extreme low price when the stock in question rises above the highest price seen in the prior week. The chart will then continue higher to the highest price reached before the stock falls below the lowest price seen in any prior week, which then turns the chart down.\"",
+   "E|\"The first time the stock falls below a prior swing chart bottom, you will sell long positions and go short, with a stop then placed just above the prior swing chart top.\"",
+   "X|\"If the trend continues down, you will keep lowering your stop to just above each successively lower top.\"",
+   "X|\"the rules state to reverse position anytime we are stopped out\""
+  ]
+ }
+}

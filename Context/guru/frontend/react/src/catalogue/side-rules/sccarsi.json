@@ -1,0 +1,17 @@
+{
+ "sccarsi_rsi6": {
+  "source": "Stocks & Commodities V13:5 (Carey, \"Trading Multiple Time Frames\"), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"I designed a simple trading system that makes use of J. Welles Wilder's relative strength indicator (RSI), using a period of six bars and based on the close.\"",
+   "F|\"the trader's position is either long or short, never flat\"",
+   "E|\"a long entry is given when: A. The RSI crosses above the buy zone limit (25) from an oversold condition, or B. The price rises while in a short position and closes above the highest high achieved during the previous long position, resulting in a position reversal.\"",
+   "X|\"a sell signal is generated when: A. The RSI rises and then crosses below the sell zone limit (75) from an overbought condition, or B. The price falls while in a long position and closes below the lowest low achieved during the previous short position, resulting in a position reversal.\""
+  ],
+  "short": [
+   "F|\"I designed a simple trading system that makes use of J. Welles Wilder's relative strength indicator (RSI), using a period of six bars and based on the close.\"",
+   "F|\"the trader's position is either long or short, never flat\"",
+   "E|\"In the system's logistics, a sell signal is generated when: A. The RSI rises and then crosses below the sell zone limit (75) from an overbought condition, or B. The price falls while in a long position and closes below the lowest low achieved during the previous short position, resulting in a position reversal.\"",
+   "X|\"a long entry is given when: A. The RSI crosses above the buy zone limit (25) from an oversold condition, or B. The price rises while in a short position and closes above the highest high achieved during the previous long position, resulting in a position reversal.\""
+  ]
+ }
+}

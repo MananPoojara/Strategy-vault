@@ -913,6 +913,10 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
         if ctx.r[to].date.as_str()>last { return issue("needs_data",format!("Required 1-minute{kind} bars end on {last}. The selected period runs past them; choose a period that ends by then (no later prices are estimated).")); }
     }
     // ---- end intraday phase 1
+    // R4 #995 addendum: cards that take no entry before the index's opens are real show only that period
+    if let Some(first)=books::bab80::shown_from(def.id,&ctx.r[0].ticker).or_else(||books::chbta2::shown_from(def.id,&ctx.r[0].ticker)) {
+        if ctx.r[from].date.as_str()<first { return issue("needs_data",format!("{} opening prices are usable only from {first}, and this rule enters at the open or intraday, so earlier days are not traded. Choose a later start.",ctx.r[0].ticker)); }
+    }
     // ---- options phase 2: option rules need this underlying's real option prices over the whole window
     if crate::instrument_policy::options_p2(def) {
         let Some((first,last))=crate::options::coverage(def.id,ctx) else { return issue("needs_data","This rule trades real option contracts, and no traded option prices are loaded for this instrument. The underlying's own price cannot stand in for an option's, so no result is published.") };
@@ -1687,5 +1691,19 @@ mod window_only_dates_tests {
         assert_eq!(auto_end(&ctx,&def,2,4,&p).0,3);
         p.insert("order".into(),0.);
         assert_eq!(minute_window(&ctx,&def,&p),None);
+    }
+    #[test]
+    fn late_start_cards_show_only_the_traded_period() {
+        let mk=|t:&str|["2010-12-30","2010-12-31","2011-01-03","2011-01-04","2011-01-05"].map(|d|crate::Row {ticker:t.into(),date:d.into(),open:100.,high:101.,low:99.,close:100.,volume:None});
+        let (nse,spx)=(mk("NIFTY 50"),mk("SPX"));
+        for (id,book) in [("bab80_shortterm",books::bab80::catalogue()),("bab80_novapr_stop5k",books::bab80::catalogue()),("ch_bta2_65sma_ravi_x14",books::chbta2::catalogue())] {
+            let d=book.into_iter().find(|d|d.id==id).unwrap();
+            let p=Params::new();
+            let ctx=Ctx::new(&nse,&nse,&[]);
+            let (start,note)=auto_start(&ctx,0,4,&nse[0].date,|f|check(&ctx,&d,f,4,&p)).unwrap();
+            assert_eq!(start,2,"{id}");assert!(note.unwrap().contains("usable only from 2011-01-01"),"{id}");
+            let ctx=Ctx::new(&spx,&spx,&[]);
+            assert!(check(&ctx,&d,0,4,&p).is_none_or(|i|!i.note.contains("usable only from")),"{id}");
+        }
     }
 }

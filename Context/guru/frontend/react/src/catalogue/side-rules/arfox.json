@@ -1,0 +1,17 @@
+{
+ "arfox_wave": {
+  "source": "Surfing the Market Waves with Jan Arps' Swing Trader's Toolkit (Arps), TT Zig-Zag and TT Arps “Fox” Wave Pattern, PDF p.9 (printed p.7), p.11 and p.12 (printed p.9 and p.10) (long: up-wave, short: down-wave)",
+  "long": [
+   "F|\"If TICKCHG is set to 0 and PCTCHG is set to 2, on the other hand, a reversal in price of at least 2 percent from a potential pivot high or low is required to define it as a new swing high or low.\" (printed p.7)",
+   "F|For an up-wave: \"P2 > P1; P4 > P3; P4 < P2; P3 < P1; P4 > P1;\" \"The horizontal distance from P1 to P2 must be greater than the horizontal distance from P3 to P4.\" (printed p.9)",
+   "E|\"If the price pulls back from P4 through the extension of the P1-P3 entry line, a P5 entry point is created, with a target at the extension of the P1-P4 target line.\" (printed p.10) [the book does not use the words buy or sell; the side is the wave]",
+   "X|\"The position is exited when the price reaches the 1-4 “target” line.\" (printed p.9)"
+  ],
+  "short": [
+   "F|\"If TICKCHG is set to 0 and PCTCHG is set to 2, on the other hand, a reversal in price of at least 2 percent from a potential pivot high or low is required to define it as a new swing high or low.\" (printed p.7)",
+   "F|For a down-wave: \"P2 < P1; P4 < P3; P4 > P2; P3 > P1; P4 < P1.\" \"The horizontal distance from P1 to P2 must be greater than the horizontal distance from P3 to P4.\" (printed p.10)",
+   "E|\"If the price pulls back from P4 through the extension of the P1-P3 entry line, a P5 entry point is created, with a target at the extension of the P1-P4 target line.\" (printed p.10) [the book does not use the words buy or sell; the side is the wave]",
+   "X|\"The position is exited when the price reaches the 1-4 “target” line.\" (printed p.9)"
+  ]
+ }
+}

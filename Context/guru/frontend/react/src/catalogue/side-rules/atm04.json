@@ -1,0 +1,19 @@
+{
+ "atm04_60min": {
+  "source": "ACTIVE TRADER, Jan 2004, Trading System Lab (stocks) \"60-minute breakout\", magazine p.50, and the futures column (SPY/QQQ), p.70",
+  "long": [
+   "E|\"Long trades: Buy if the closing price of the third 30-minute bar is above the high of the first 60 minutes of the day.\"",
+   "E|\"After the first 60 minutes have ended, if the closing price of the current 30-minute bar is above the high of the range, we will go long on the next open.\"",
+   "E|\"There will be only one trade per day.\"",
+   "X|\"Exit: Exit all positions on signals in the opposite direction or at the end of the day.\"",
+   "X|\"A signal in the opposite direction is used to exit the current position. All open positions are exited at the close of the day.\""
+  ],
+  "short": [
+   "E|\"Short trades: Sell short if the closing price of the third 30-minute bar is below the low of the first 60 minutes of the day.\"",
+   "E|\"A short position is established if the closing price is below the range.\"",
+   "E|\"There will be only one trade per day.\"",
+   "X|\"Exit: Exit all positions on signals in the opposite direction or at the end of the day.\"",
+   "X|\"A signal in the opposite direction is used to exit the current position. All open positions are exited at the close of the day.\""
+  ]
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "atm03_tpe_ls": {
+  "source": "ACTIVE TRADER, Apr 2003, Trading System Lab (futures) \"Trend with pattern entry (TPE)\", magazine p.54 (long rules printed; short by inversion)",
+  "long": [
+   "F|\"1. Trend detection rule: The closing price must be above the 100-bar moving average.\"",
+   "E|\"2. Pullback entry rule: When two consecutive bars close below the previous bar's close, enter long on the next bar's open.\"",
+   "X|\"3. Stop rule: The stop-loss level is equal to the closing price minus four times the 10-bar average true range (ATR). Keep this stop-loss order active for the duration of the trade.\"",
+   "X|\"4. Exit rule: Exit at the market open when the trade closes with a 5-percent profit.\""
+  ],
+  "short": [
+   "F|\"Invert the rules to execute short trades.\" The book does not print the short trend rule in full.",
+   "E|\"Unlike the stock version of the system, the futures system goes short as well as long.\" The book does not print the short entry in full.",
+   "X|\"Keep this stop-loss order active for the duration of the trade.\" The book does not print the short stop level in full.",
+   "X|\"4. Exit rule: Exit at the market open when the trade closes with a 5-percent profit.\""
+  ]
+ },
+ "atm03_fut_or_rev": {
+  "source": "ACTIVE TRADER, Apr 2003 p.42 and May 2003 p.42-44 (Timothy Andrews, \"Outside bars\", Trading Strategies), outside reversal day",
+  "long": [
+   "F|\"high > high[1] and low < low[1] and (high - close)/(high - low) < .50 and close > open and close > close[2] and 10-day EMA < 10-day EMA[1] and low < 10-day EMA\"",
+   "E|\"Trades were entered on the open the day after the outside day.\"",
+   "X|\"a three-day exit for long trades\""
+  ],
+  "short": [
+   "F|\"The definition is reversed (i.e., low replacing high, high replacing low, \"greater than\" replacing \"less than\" and \"less than\" replacing \"greater than\") for bearish outside reversal bars.\"",
+   "E|\"Trades were entered on the open the day after the outside day.\"",
+   "X|\"a 47-day exit for short trades\""
+  ]
+ }
+}

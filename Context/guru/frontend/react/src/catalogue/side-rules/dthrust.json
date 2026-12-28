@@ -1,0 +1,35 @@
+{
+ "dthrust_pb": {
+  "source": "Butler, The Double Thrust Trading System, printed p.17-24 (setup), p.29-30 and p.54-55 (reversal, entry), p.40-44 (stop), p.55 (exit); PDF page = printed + 3 (long and short)",
+  "long": [
+   "F|Locate an initial thrust move, either up or down, which is followed by a pull back.",
+   "F|Pull back retraces 25% - 50% of the distance of the initial thrust (normal pull back).",
+   "F|The average volume of the pull back must be noticeably lower than the average volume of the thrust.",
+   "E|The pull back reversal pattern occurs when either of the following two conditions are met: 1. Two consecutive days of movement opposite the pull back where the final closing price exceeds the opening price of the last pull back day Or 2. A single day of movement opposite the pull back where the distance is equal to or greater than twice the distance of the last pull back day.",
+   "E|The volume on the reversal should indicate either existing strength (higher volume than the pull back) or growing strength (increasing volume over multiple days).",
+   "E|If the Setup and Pull Back Reversal meets the criteria, enter a position at market open the next day (or the next bar if a time frame shorter than a daily chart is being used).",
+   "X|The placement of the stop loss should be based upon the average daily distance.",
+   "X|So let’s determine the average distance covered in a day for the past five days.",
+   "X|To determine the distance covered by each day, the high price is subtracted from the low price. The result is then averaged.",
+   "X|Since our example is a thrust up move, the stop would ONLY be adjusted upwards.",
+   "X|NEVER adjust a stop against the direction of the thrust.",
+   "X|For long positions, the stop loss will be the average daily distance below the highest close.",
+   "X|Allow the price action to close the trade by hitting the stop loss in most cases. However, technical factors which indicate an imminent reversal would take precedence and justify an exit before the stop loss is hit."
+  ],
+  "short": [
+   "F|Locate an initial thrust move, either up or down, which is followed by a pull back.",
+   "F|Pull back retraces 25% - 50% of the distance of the initial thrust (normal pull back).",
+   "F|The average volume of the pull back must be noticeably lower than the average volume of the thrust.",
+   "E|The pull back reversal pattern occurs when either of the following two conditions are met: 1. Two consecutive days of movement opposite the pull back where the final closing price exceeds the opening price of the last pull back day Or 2. A single day of movement opposite the pull back where the distance is equal to or greater than twice the distance of the last pull back day.",
+   "E|The volume on the reversal should indicate either existing strength (higher volume than the pull back) or growing strength (increasing volume over multiple days).",
+   "E|If the Setup and Pull Back Reversal meets the criteria, enter a position at market open the next day (or the next bar if a time frame shorter than a daily chart is being used).",
+   "X|The placement of the stop loss should be based upon the average daily distance.",
+   "X|So let’s determine the average distance covered in a day for the past five days.",
+   "X|To determine the distance covered by each day, the high price is subtracted from the low price. The result is then averaged.",
+   "X|If the move being traded is a down move, where a down thrust is being shorted, the stop loss placement method would be calculated in exactly the same fashion. The only difference is that the stop would be a buy stop, as opposed to a sell stop used on long trades, and the placement would be above the most recent close rather than below it.",
+   "X|A thrust down move which is being traded should only have the stop adjusted downwards. NEVER adjust a stop against the direction of the thrust.",
+   "X|For short positions, the stop loss will be the average daily distance above the lowest close.",
+   "X|Allow the price action to close the trade by hitting the stop loss in most cases. However, technical factors which indicate an imminent reversal would take precedence and justify an exit before the stop loss is hit."
+  ]
+ }
+}

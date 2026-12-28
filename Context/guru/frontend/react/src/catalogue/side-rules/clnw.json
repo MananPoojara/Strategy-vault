@@ -1,0 +1,15 @@
+{
+ "clnw_breakout": {
+  "source": "Clenow, Following the Trend, ch. 4 (Standard breakout strategy), PDF p.56 (long) and p.56 (short)",
+  "long": [
+   "F|Analytics is done on daily closing prices and trades are always taken one day after the signal.",
+   "E|if today's close is higher or equal to the highest close in the past 50 days, we buy tomorrow",
+   "X|A similar logic is used to get out of positions, where a long trade is sold when the close reaches the lowest point in 25 days"
+  ],
+  "short": [
+   "F|Analytics is done on daily closing prices and trades are always taken one day after the signal.",
+   "E|if the close is below or equal to the lowest close for the past 50 days, we sell open tomorrow and go short",
+   "X|and a short trade is covered when the price makes a 25-day high"
+  ]
+ }
+}

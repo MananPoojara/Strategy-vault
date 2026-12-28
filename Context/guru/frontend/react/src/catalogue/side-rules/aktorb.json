@@ -1,0 +1,27 @@
+{
+ "aktorb_orb5": {
+  "source": "Ross and Cherlin, Aktien-Trading Band 1 (Elektronisches Day-Trading), Bild 69 rules 1-4, PDF p.96; no overnight PDF p.48; gap entry PDF p.54 (long and short)",
+  "long": [
+   "F|\"Regel 1: Falls der zweite 5-Minuten-Stab nach der Handelseröffnung kein Innenstab ist, dann steigen Sie bei einem Ausbruch durch das Extrem (Hoch oder Tief) des zweiten 5-Minuten-Stabes ein.\"",
+   "F|\"Regel 2: Falls der zweite 5-Minuten Stab ein Innenstab ist, dann steigen Sie bei einem Ausbruch durch das Extrem (Hoch oder Tief) des ersten 5-Minuten-Stabes ein.\"",
+   "E|\"Wir werden keinen Trade machen, falls die Kurse unseren Einstiegskurs mit einer Kurslücke durchbrechen.\"",
+   "E|\"Wir werden nur dann einsteigen, wenn die Aktie durch unseren Einstiegspunkt hindurch gehandelt wird.\"",
+   "X|\"Regel 3: Der Ausstieg erfolgt dann, wenn Sie in einer Serie von Stäben, die sich in die Richtung des Trades bewegen, zwei Umkehrstäbe sehen. Die Umkehrstäbe müssen nicht aufeinander folgen.\"",
+   "X|\"Ein Umkehrstab ist definiert als ein Stab, der in einer Aufwärtsbewegung höher eröffnet als er schließt\"",
+   "X|\"Regel 4: Der Ausstieg erfolgt dann, wenn Sie einen Durchbruchs-Stab sehen.\"",
+   "X|\"Ein Durchbruchs-Stab ist als ein Stab definiert, der in einer Aufwärtsbewegung ein niedrigeres Tief als der vorangegangene Stab macht\"",
+   "X|\"Sofern wir nicht eine Umwandlung des Day-Trades in ein Positionsgeschäft erwägen, werden wir niemals ein Tagesgeschäft über Nacht halten! Wir werden immer spätestens zum Handelsschluß aussteigen.\""
+  ],
+  "short": [
+   "F|\"Regel 1: Falls der zweite 5-Minuten-Stab nach der Handelseröffnung kein Innenstab ist, dann steigen Sie bei einem Ausbruch durch das Extrem (Hoch oder Tief) des zweiten 5-Minuten-Stabes ein.\"",
+   "F|\"Regel 2: Falls der zweite 5-Minuten Stab ein Innenstab ist, dann steigen Sie bei einem Ausbruch durch das Extrem (Hoch oder Tief) des ersten 5-Minuten-Stabes ein.\"",
+   "E|\"Wir werden keinen Trade machen, falls die Kurse unseren Einstiegskurs mit einer Kurslücke durchbrechen.\"",
+   "E|\"Wir werden nur dann einsteigen, wenn die Aktie durch unseren Einstiegspunkt hindurch gehandelt wird.\"",
+   "X|\"Regel 3: Der Ausstieg erfolgt dann, wenn Sie in einer Serie von Stäben, die sich in die Richtung des Trades bewegen, zwei Umkehrstäbe sehen. Die Umkehrstäbe müssen nicht aufeinander folgen.\"",
+   "X|\"oder als ein Stab, der in einer Abwärtsbewegung niedriger eröffnet als er schließt\"",
+   "X|\"Regel 4: Der Ausstieg erfolgt dann, wenn Sie einen Durchbruchs-Stab sehen.\"",
+   "X|\"oder als ein Stab, der in einer Abwärtsbewegung ein höheres Hoch als der vorangegangene Stab macht\"",
+   "X|\"Sofern wir nicht eine Umwandlung des Day-Trades in ein Positionsgeschäft erwägen, werden wir niemals ein Tagesgeschäft über Nacht halten! Wir werden immer spätestens zum Handelsschluß aussteigen.\""
+  ]
+ }
+}

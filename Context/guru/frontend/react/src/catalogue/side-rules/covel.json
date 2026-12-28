@@ -1,0 +1,43 @@
+{
+ "cov_wott_triple_ma": {
+  "source": "Way of the Turtle, Chapter 10, Triple Moving Average, PDF p.169 (long and short)",
+  "long": [
+   "F|\"The system uses the longer 350-day average as a trend filter. Trades happen only when both moving averages are on the same side as the longer 350-day average. If both are higher, long trades are permitted\"",
+   "E|\"The buys and sells occur when the 150-day moving average crosses over a slower 250-day moving average.\"",
+   "X|\"Trades are exited when the 150-day average crosses the 250-day average.\""
+  ],
+  "short": [
+   "F|\"The system uses the longer 350-day average as a trend filter. Trades happen only when both moving averages are on the same side as the longer 350-day average. ... if both are lower, only short trades are permitted.\"",
+   "E|\"The buys and sells occur when the 150-day moving average crosses over a slower 250-day moving average.\"",
+   "X|\"Trades are exited when the 150-day average crosses the 250-day average.\""
+  ]
+ },
+ "cov_wott_donchian_time": {
+  "source": "Way of the Turtle, Chapter 10, Donchian Trend and Donchian Trend with Time Exit, PDF p.166-167 (long and short)",
+  "long": [
+   "F|\"includes a 350-day/25-day exponential moving average trend filter. Trades are taken only in the direction indicated by the faster moving average. If the 25-day moving average is above the 350-day average, only longs may be taken\"",
+   "E|\"It uses a 20-day breakout for entry\"",
+   "X|\"A variation on the Donchian Trend system, the Donchian Trend with Time Exit system, uses a time-based exit instead of a breakout exit. It exits the trade after 80 days and does not use any stops whatsoever.\""
+  ],
+  "short": [
+   "F|\"includes a 350-day/25-day exponential moving average trend filter. Trades are taken only in the direction indicated by the faster moving average. ... if the 25-day moving average is below the 350-day average, only shorts may be taken.\"",
+   "E|\"It uses a 20-day breakout for entry\"",
+   "X|\"A variation on the Donchian Trend system, the Donchian Trend with Time Exit system, uses a time-based exit instead of a breakout exit. It exits the trade after 80 days and does not use any stops whatsoever.\""
+  ]
+ },
+ "cov_wott_donchian_trend": {
+  "source": "Way of the Turtle, Chapter 10, Donchian Trend, PDF p.166 (long and short)",
+  "long": [
+   "F|\"includes a 350-day/25-day exponential moving average trend filter. Trades are taken only in the direction indicated by the faster moving average. If the 25-day moving average is above the 350-day average, only longs may be taken\"",
+   "E|\"It uses a 20-day breakout for entry\"",
+   "X|\"a 10-day breakout for exits\"",
+   "X|\"The system also uses a 2-ATR stop just as the original Turtle system did.\""
+  ],
+  "short": [
+   "F|\"includes a 350-day/25-day exponential moving average trend filter. Trades are taken only in the direction indicated by the faster moving average. ... if the 25-day moving average is below the 350-day average, only shorts may be taken.\"",
+   "E|\"It uses a 20-day breakout for entry\"",
+   "X|\"a 10-day breakout for exits\"",
+   "X|\"The system also uses a 2-ATR stop just as the original Turtle system did.\""
+  ]
+ }
+}

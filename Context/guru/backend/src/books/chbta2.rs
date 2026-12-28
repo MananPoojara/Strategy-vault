@@ -508,6 +508,8 @@ pub fn validate_reviewed(id: &str, p: &Params) -> Option<String> {
 /// First date from which the series' opens are real (before it the file's open is about the previous close); measured on the vault index files, see kzsea.rs.
 fn real_open_from(ticker: &str) -> Option<&'static str> { match ticker { "NIFTY 50" => Some("2011-01-01"), "NIFTYMIDCAP100" => Some("2013-04-01"), _ => None } }
 pub fn nse_x14(id: &str) -> bool { id == "ch_bta2_65sma_ravi_x14" }
+/// R4 #995 addendum: the run shown on this card starts here (no trade before it).
+pub fn shown_from(id: &str, ticker: &str) -> Option<&'static str> { nse_x14(id).then(|| real_open_from(ticker)).flatten() }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;

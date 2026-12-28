@@ -1,0 +1,27 @@
+{
+ "estrd_round_level": {
+  "source": "Elite Swing Trader, \"How to Trade\", PDF p.9, 13, 17 (entry), p.20 (stop) and p.21 (exit); both sides printed",
+  "long": [
+   "F|The first step to trading it is to find a round level that price is close to. We will only consider levels with two 'zeroes' at the end to be round (1.3550 is NOT round).",
+   "F|After price touches a round level we will anticipate price to reverse. However an entry here would be risky as in most cases the momentum is high. We wait for momentum to calm down before entering the trade.",
+   "F|To measure momentum we will use the 20-period Simple Moving Average. We would require that the slope of the Moving Average would be in the direction of the bounce OR to be flat.",
+   "F|After the SMA indicator confirms the trade, we wait for the final signal from Candlesticks.",
+   "E|For Long Trades: wait for candle to exceed the high of the previous candle.",
+   "X|Stop Loss (long trade): Lowest Low of last 3 candles - ATR(5)",
+   "X|We exit the positions as soon as the trade loses momentum. We will generally look for price to touch the next round level and see how it is acting near it. In cases of strong trend, price will break this level quickly and we will have no problem - we continue riding the trend and increasing the profits.",
+   "X|In some cases the trend won't be strong enough and price will stop at the next round level. In this case, we will wait for 1 candle. If through this one candle price did not manage to break the level, we will exit the trade.",
+   "X|Each time, we move the stop loss to the level that was broken so in this example we will put the stop loss at 1.1200 when price breaks it."
+  ],
+  "short": [
+   "F|The first step to trading it is to find a round level that price is close to. We will only consider levels with two 'zeroes' at the end to be round (1.3550 is NOT round).",
+   "F|After price touches a round level we will anticipate price to reverse. However an entry here would be risky as in most cases the momentum is high. We wait for momentum to calm down before entering the trade.",
+   "F|To measure momentum we will use the 20-period Simple Moving Average. We would require that the slope of the Moving Average would be in the direction of the bounce OR to be flat.",
+   "F|After the SMA indicator confirms the trade, we wait for the final signal from Candlesticks.",
+   "E|For Short trades: wait for a candle to exceed the low of the previous candlestick.",
+   "X|Stop Loss (short trade): Highest High of last 3 candles + ATR(5)",
+   "X|We exit the positions as soon as the trade loses momentum. We will generally look for price to touch the next round level and see how it is acting near it. In cases of strong trend, price will break this level quickly and we will have no problem - we continue riding the trend and increasing the profits.",
+   "X|In some cases the trend won't be strong enough and price will stop at the next round level. In this case, we will wait for 1 candle. If through this one candle price did not manage to break the level, we will exit the trade.",
+   "X|Each time, we move the stop loss to the level that was broken so in this example we will put the stop loss at 1.1200 when price breaks it."
+  ]
+ }
+}

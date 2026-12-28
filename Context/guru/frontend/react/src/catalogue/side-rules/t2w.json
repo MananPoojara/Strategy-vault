@@ -1,0 +1,17 @@
+{
+ "t2w_cts_stock": {
+  "source": "Trade-to-Win, The Crouching Tiger System manual (tradingsystemsthatwork.com, 2008), The Crouching Tiger System for Stocks rules, PDF p.12 (long and short, printed in full)",
+  "long": [
+   "F|\"1. The closing price must be greater than the 200 day simple moving average.\"",
+   "E|\"2. The 2 period RSI of the closing price must be less than 40 for the last 5 days.\" \"If both rules are met then enter a long position at the market open the next day.\"",
+   "A|\"3. If at least one day has passed and the first two rules are still valid then enter a second long position at the market open the next day.\"",
+   "X|\"4. The 2 period RSI of the closing price must be greater than 70.\" \"Any long positions should be exited at the market open the next day when the condition in rule 4 is met.\""
+  ],
+  "short": [
+   "F|\"1. The closing price must be less than the 200 day simple moving average.\"",
+   "E|\"2. The 2 period RSI of the closing price must be greater than 60 for the last 5 days.\" \"If both rules are met then enter a short position at the market open the next day.\"",
+   "A|\"3. If at least one day has passed and the first two rules are still valid then enter a second short position at the market open the next day.\"",
+   "X|\"4. The 2 period RSI of the closing price must be less than 30.\" \"Any short positions should be covered at the market open the next day when the condition in rule 4 is met.\""
+  ]
+ }
+}

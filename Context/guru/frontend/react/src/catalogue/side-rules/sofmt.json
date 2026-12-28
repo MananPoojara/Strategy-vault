@@ -1,0 +1,15 @@
+{
+ "sofmt_mlm": {
+  "source": "Schwager, Schwager on Futures: Managed Trading, Appendix: The BARRA/MLM Index, PDF p.55 (printed p.83) (long and short)",
+  "long": [
+   "F|\"This index is calculated each month using the closing price on the next-to-last day of the month.\"",
+   "E|\"If the current index value is greater than the 12-month moving average, a long position is indicated for the following month\"",
+   "X|\"This system is always in the market, with the position being reversed whenever the rule just described indicates a position opposite to the one currently held.\""
+  ],
+  "short": [
+   "F|\"This index is calculated each month using the closing price on the next-to-last day of the month.\"",
+   "E|\"... if it is less than the moving average, a short position is indicated.\"",
+   "X|\"This system is always in the market, with the position being reversed whenever the rule just described indicates a position opposite to the one currently held.\""
+  ]
+ }
+}
