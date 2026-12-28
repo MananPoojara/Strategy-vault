@@ -1,0 +1,17 @@
+{
+ "eltfl_fi2": {
+  "source": "Trading for a Living (Elder, 1993), Ch.42 Force Index, PDF p.247 (printed 230) and p.248 (231)",
+  "long": [
+   "F|When the trend, identified by the slope of the 13-day EMA, is up and Force Index declines below zero, it gives a buy signal.",
+   "E|When a 2-day EMA of Force Index turns negative during an uptrend, place a buy order above the high price of that day. If the uptrend resumes and prices rally, you will be stopped in on the long side. If prices continue to decline, your order will not be executed. Then lower your buy order to within one tick of the high of the latest bar.",
+   "X|Once your buy stop is triggered, place a protective stop below the low of the trade day or the previous day, whichever is lower.",
+   "X|A short-term trader who buys when this indicator is negative should sell when it turns positive."
+  ],
+  "short": [
+   "F|When the trend is down and Force Index rallies above zero, it gives a signal to sell short.",
+   "E|When trend-following indicators identify a downtrend, wait until the 2-day EMA of Force Index turns positive. Place an order to sell short below the low of the latest price bar. If the 2-day EMA of Force Index continues to rally after you place your sell order, raise it daily to within a tick of the latest bar's low.",
+   "X|Once prices slide and you go short, place a protective stop above the high of the latest price bar or the previous bar, whichever is higher.",
+   "X|A short-term trader who goes short when this indicator is positive should cover when it turns negative."
+  ]
+ }
+}

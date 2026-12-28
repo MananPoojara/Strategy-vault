@@ -1,0 +1,15 @@
+{
+ "scabel_sma3": {
+  "source": "Stocks & Commodities V.21:4 (Abel, \"Aftermath Of The Bubble\"), PDF p.2 (long) and p.2 (short)",
+  "long": [
+   "F|\"I applied a simple moving average (SMA) crossover system to each stock within the index.\" (\"Moving average calculations were based on closing prices.\")",
+   "E|\"Buy when SMA(21) > SMA(34) and SMA(34) > SMA(55)\"",
+   "X|\"Exit long when SMA(21) < SMA(34) and SMA(21) < SMA(55)\""
+  ],
+  "short": [
+   "F|\"I applied a simple moving average (SMA) crossover system to each stock within the index.\" (\"Moving average calculations were based on closing prices.\")",
+   "E|\"Sell short when SMA(21) < SMA(34) and SMA(34) < SMA(55)\"",
+   "X|\"Exit short when SMA(21) > SMA(34) and SMA(21) > SMA(55)\""
+  ]
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "dmlut_daily": {
+  "source": "Stocks & Commodities V15:3, Meyers, \"A New Utility Market System\" (log utility), printed p.105-106 (long) and p.105-106 (short)",
+  "long": [
+   "E|\"Buy rules: If UtRsB is greater than or equal to the value Brs and UtDrB is positive for Bcons days in a row or UtRsB is greater than or equal to the value BrsOnly Then Buy SP on the close.\"",
+   "X|\"Sell rules: If UtRsS is less than or equal to the value Srs and UtDrS is negative for Scons days in a row or UtRsS is less than or equal to the value SrsOnly Then Sell SP on the close.\""
+  ],
+  "short": [
+   "E|\"Sell rules: If UtRsS is less than or equal to the value Srs and UtDrS is negative for Scons days in a row or UtRsS is less than or equal to the value SrsOnly Then Sell SP on the close.\"",
+   "X|\"Buy rules: If UtRsB is greater than or equal to the value Brs and UtDrB is positive for Bcons days in a row or UtRsB is greater than or equal to the value BrsOnly Then Buy SP on the close.\""
+  ]
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "scpee_ttf": {
+  "source": "Stocks & Commodities V.22:12 (Pee, \"Trend Trigger Factor\"), PDF p.1 and p.4 (long) and PDF p.1 and p.4 (short)",
+  "long": [
+   "F|\"15-day buy power = Highest high of (day 1 to day 15 inclusive) – Lowest low of (day 16 to day 30 inclusive)\"",
+   "F|\"15-day sell power = Highest high of (day 16 to day 30) – Lowest low of (day 1 to day 15)\"",
+   "F|\"15-day TTF = ((Buy power – sell power)/(0.5*(Buy power + sell power))) * 100\"",
+   "E|\"If the 15-day TTF is above 100 (indicating an uptrend), you will want to be in long positions.\"",
+   "E|\"if you are currently short and the value of the TTF goes above 100, reverse your position by entering long the next day at the open.\"",
+   "X|\"if you are holding long positions as of the close today and the value of the TTF happens to be below -100, then revert to short positions at the open the following trading day.\"",
+   "X|\"if it is between -100 and 100, you should remain with the current position.\"",
+   "X|\"I tested the TTF as a reversal system, meaning that at any particular time, I was either long or short but never flat.\""
+  ],
+  "short": [
+   "F|\"15-day buy power = Highest high of (day 1 to day 15 inclusive) – Lowest low of (day 16 to day 30 inclusive)\"",
+   "F|\"15-day sell power = Highest high of (day 16 to day 30) – Lowest low of (day 1 to day 15)\"",
+   "F|\"15-day TTF = ((Buy power – sell power)/(0.5*(Buy power + sell power))) * 100\"",
+   "E|\"If the 15-day TTF is below -100, you will want to be short.\"",
+   "E|\"if you are holding long positions as of the close today and the value of the TTF happens to be below -100, then revert to short positions at the open the following trading day.\"",
+   "X|\"if you are currently short and the value of the TTF goes above 100, reverse your position by entering long the next day at the open.\"",
+   "X|\"if it is between -100 and 100, you should remain with the current position.\"",
+   "X|\"I tested the TTF as a reversal system, meaning that at any particular time, I was either long or short but never flat.\""
+  ]
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "scpezz_vbo": {
+  "source": "Stocks & Commodities V.20:10, \"Designing Volatility Breakout Systems\" (Pezzutti), PDF p.3 (long) and p.3 (short); no stop: PDF p.4",
+  "long": [
+   "F|\"Input: p(13),s(13),f(0.5);\"",
+   "E|\"a Trend indicator: close>average(close, 13)\"; \"b Setup: close<previous day's close; this setup spots a pause in the uptrend\"; \"c Trigger: buy-stop next day at close+0.5(high – low) if the entry point is higher than the open.\"",
+   "E|Code: \"IF c<c[1] and c>average(c,p) Then Buy c+f*(h-l) Stop;\"",
+   "X|\"d Exit limit at previous day's high; exit at the previous day's high retest.\"",
+   "X|Code: \"ExitLong at high limit;\"",
+   "X|\"The parameters are not optimized, and stop-losses have not been applied.\""
+  ],
+  "short": [
+   "F|\"Input: p(13),s(13),f(0.5);\"",
+   "E|\"Similar rules can also be applied to the sell strategy.\" [The book prints the sell side only as code.]",
+   "E|Code: \"IF c>c[1] and c<average(c,s) Then Sell c-f*(h-l) Stop;\"",
+   "X|Code: \"ExitShort at low limit;\"",
+   "X|\"The parameters are not optimized, and stop-losses have not been applied.\""
+  ]
+ }
+}

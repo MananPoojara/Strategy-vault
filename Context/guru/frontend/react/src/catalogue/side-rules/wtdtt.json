@@ -1,0 +1,15 @@
+{
+ "wtdtt_m_gap_spike": {
+  "source": "Walter T. Downs, Trading for Tigers, Ch.5 Short Term Monthly Patterns, PDF p.6 (long) and p.6 (short)",
+  "long": [
+   "E|\"Month 0 must open higher than the high of month 1.\"",
+   "E|\"Month 0 must then close in the top 25% of the month 0 range.\"",
+   "E|\"When the first two conditions are met, a buy-stop order is placed at the high of month 0.\"",
+   "X|\"If our stop is hit, the position is exited at the end of the month.\""
+  ],
+  "short": [
+   "E|\"(SELL SET-UPS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"If our stop is hit, the position is exited at the end of the month.\""
+  ]
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "bbyo_yearly_open": {
+  "source": "Busby, Winning the Day Trading Game, ch.9 Trading Mutual Funds / Index Funds, PDF p.136 (printed p.120) (long and short) and p.137 (printed p.121)",
+  "long": [
+   "F|\"I begin each year by recording the opening price of the S&P 500 and Nasdaq 100 Futures.\"",
+   "F|\"I calculate a 2.5 percent deviation up and down from the opens.\"",
+   "F|\"I record the open of the second quarter and again calculate a 2.5 percent deviation above and below the open.\"",
+   "E|\"If either of these levels is achieved, I trade the index funds either long or short, as indicated.\" The book does not print the long rule in full.",
+   "X|\"If the market moves 2.5 percent against me, I get out.\"",
+   "X|\"I do not reverse the position and re-enter the market.\"",
+   "X|\"I wait until the beginning of the next quarter and begin the deviation process again.\""
+  ],
+  "short": [
+   "F|\"I begin each year by recording the opening price of the S&P 500 and Nasdaq 100 Futures.\"",
+   "F|\"I calculate a 2.5 percent deviation up and down from the opens.\"",
+   "F|\"I record the open of the second quarter and again calculate a 2.5 percent deviation above and below the open.\"",
+   "E|\"If either of these levels is achieved, I trade the index funds either long or short, as indicated.\"",
+   "E|\"For example, if the Nasdaq is leading the market lower, and it is 2.5 percent down from its yearly open, I allocate two-third to three-quarter of my money into the short Nasdaq fund.\"",
+   "X|\"If the market goes against me, using the previous example, I exit the position when the market goes 2.5 percent above the yearly open.\"",
+   "X|\"I do not reverse the position and re-enter the market.\"",
+   "X|\"I wait until the beginning of the next quarter and begin the deviation process again.\""
+  ]
+ }
+}

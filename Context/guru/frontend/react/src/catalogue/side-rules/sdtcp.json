@@ -1,0 +1,17 @@
+{
+ "sdtcp_nbar": {
+  "source": "Duddella, Trade Chart Patterns Like The Pros, n-Bar Rallies/Declines, PDF p.47 (printed p.28) (long and short)",
+  "long": [
+   "F|\"Prices must make at least a 21-bar new high and new-low, and at least 3 new highs or 3 new lows successively-the higher the number, the better the pattern result.\"",
+   "E|\"After an exhaustion move, enter a long one tick or 5 cents above the last falling bar's high\"",
+   "X|\"Stop: Place a \\\"stop\\\" order one tick below the low of the falling bar in a long setup\"",
+   "X|\"Place a target 62% to 100% of the entire range of n-bar Rally/Declines for long or short setups.\""
+  ],
+  "short": [
+   "F|\"Prices must make at least a 21-bar new high and new-low, and at least 3 new highs or 3 new lows successively-the higher the number, the better the pattern result.\"",
+   "E|\"After an exhaustion move, ... enter a short one tick below the last rising bar's low.\"",
+   "X|\"Stop: ... place a \\\"stop\\\" order one tick above the high of the rising bar in a short setup.\"",
+   "X|\"Place a target 62% to 100% of the entire range of n-bar Rally/Declines for long or short setups.\""
+  ]
+ }
+}

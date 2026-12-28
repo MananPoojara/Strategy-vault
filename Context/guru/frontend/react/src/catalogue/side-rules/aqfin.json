@@ -1,0 +1,17 @@
+{
+ "aqfin_voting_pair": {
+  "source": "Applied Quantitative Finance (Härdle, Kleinow, Stahl), ch.14 Long Memory Effects Trading Strategy, section 14.5 Trading the Negative Persistence, PDF p.338 (definition of Xt), p.341 (long and short)",
+  "long": [
+   "F|\"the log–difference Xt of the pairs of voting (Sv t) and non–voting stocks (Snv t), Xt = log Sv t −log Snv t\" (p.338); \"we calculate the maximum and minimum difference of the preceding M trading days (for example M = 50, 100, 150)\" (p.341)",
+   "E|\"If the current difference is more negative than the minimum over the last M trading days, we proceed from the assumption that a reverse is to come and that the difference is going to be positive, thereby triggering a long voting and short non–voting position.\"",
+   "E|\"When initiating a trade we take a cash neutral position. That is, we go long one share of the voting and sell short m shares of the non–voting stock to obtain a zero cash flow from this action.\"",
+   "X|\"When we take a new position, we compute the cash flow from closing the old one.\""
+  ],
+  "short": [
+   "F|\"the log–difference Xt of the pairs of voting (Sv t) and non–voting stocks (Snv t), Xt = log Sv t −log Snv t\" (p.338); \"we calculate the maximum and minimum difference of the preceding M trading days (for example M = 50, 100, 150)\" (p.341)",
+   "E|\"A difference greater than the M day maximum releases the opposite position.\"",
+   "E|\"In case of the inverse situation, we carry out the inverse trade (short voting and long non–voting).\" \"When initiating a trade we take a cash neutral position.\"",
+   "X|\"When we take a new position, we compute the cash flow from closing the old one.\""
+  ]
+ }
+}

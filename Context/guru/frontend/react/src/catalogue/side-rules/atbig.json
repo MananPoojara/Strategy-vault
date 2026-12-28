@@ -1,0 +1,13 @@
+{
+ "atbig_stop": {
+  "source": "Active Trader, \"Probability vs. profitability\" (Bigfoot), June 2000, p.33 (long) and p.33-34 (short)",
+  "long": [
+   "E|\"If today's open is lower than yesterday's close, buy when today's price crosses above yesterday's close.\"",
+   "X|\"The second and third approaches combine the bail-out strategy with fixed-dollar stops of $1,000 and $2,000, respectively.\" \"The first risk-management approach, referred to as a \"bail-out\" strategy, exits the market on the next profitable open or reverses if a signal is generated in the opposite direction of the current position (\"stop and reverse\").\""
+  ],
+  "short": [
+   "E|\"The rules are reversed for sell signals.\"",
+   "X|\"The second and third approaches combine the bail-out strategy with fixed-dollar stops of $1,000 and $2,000, respectively.\" \"The first risk-management approach, referred to as a \"bail-out\" strategy, exits the market on the next profitable open or reverses if a signal is generated in the opposite direction of the current position (\"stop and reverse\").\""
+  ]
+ }
+}

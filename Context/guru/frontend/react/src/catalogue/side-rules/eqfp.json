@@ -1,0 +1,15 @@
+{
+ "eqfp_ma200_21_40": {
+  "source": "MetaStock Formula Primer (Equis International, 2002), \"The System Tester\", PDF p.77-79 (printed p.73)",
+  "long": [
+   "F|The system tester is designed to gauge how profitable a trading system is by applying its buy and sell conditions to historical data. Each system test has one to four formulas. Each formula specifies the condition for either entering or exiting a long or short position.",
+   "E|Enter Long: C > Mov( C, 200, S ) AND Cross( Mov( C, 21, S ), Mov( C, 40, S ) )",
+   "X|Exit Long: Cross( Mov( C, 40, S ), Mov( C, 21, S ) )"
+  ],
+  "short": [
+   "F|The system tester is designed to gauge how profitable a trading system is by applying its buy and sell conditions to historical data. Each system test has one to four formulas. Each formula specifies the condition for either entering or exiting a long or short position.",
+   "E|Enter Short: C < Mov( C, 200, S ) AND Cross( Mov( C, 40, S ), Mov( C, 21, S ) )",
+   "X|Exit Short: Cross( Mov( C, 21, S ), Mov( C, 40, S ) )"
+  ]
+ }
+}

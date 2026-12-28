@@ -1,0 +1,21 @@
+{
+ "pifh_first_hour": {
+  "source": "Piper, The Fortune Strategy, ch.20 \"1. First hour breakout\", PDF p.139-140 and p.143 (long and short)",
+  "long": [
+   "F|\"The initial range is that seen in the first hour of trading bounded by the high and low within that time.\"",
+   "F|\"Initial range - 45 minutes X = 0.30\"",
+   "E|\"A breakout of this range is seen when the market moves X points above or X points below the range.\"",
+   "E|\"and buy an upside breakout (i.e. when the market hits 1285.20 or 5937 + X)\"",
+   "X|\"Initial stop - 50% of range - minimum 2.5 points from entry Stop to 50% of profit when 6 points up Reverse if before 1:00 pm - 2 points stop\"",
+   "X|\"I will place the stop at the middle of the range and exit at the close of the day.\""
+  ],
+  "short": [
+   "F|\"The initial range is that seen in the first hour of trading bounded by the high and low within that time.\"",
+   "F|\"Initial range - 45 minutes X = 0.30\"",
+   "E|\"A breakout of this range is seen when the market moves X points above or X points below the range.\"",
+   "E|\"we would sell on a downside breakout (i.e. when the market hits 1281.00 or 5895 - X)\"",
+   "X|\"Initial stop - 50% of range - minimum 2.5 points from entry Stop to 50% of profit when 6 points up Reverse if before 1:00 pm - 2 points stop\"",
+   "X|\"I will place the stop at the middle of the range and exit at the close of the day.\""
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "eesst_signal_bars": {
+  "source": "Explosive Stock Trading Strategies (Elias), Ch.6 \"Signal price bars\", PDF p.136 (primary and secondary bullish bar, i.e. long entry / short exit) and p.137 (primary and secondary bearish bar, i.e. short entry / long exit)",
+  "long": [
+   "E|\"Primary bullish price signal bar: This is a signal bar indicating a long position entry the next day after exiting any current short position.\" \"(1) The stock trades below the prior day's low but closes above it's close.\" \"(2) The signal bar is either totally or partially below the lower Moving Average Envelope ENV(10, 5) boundary.\" \"(3) The Williams %R reading corresponding to the signal day is below -50.\"",
+   "X|\"A stop is set below the reference day's low. The reference day being the day prior to the price signal bar day.\"",
+   "X|\"Secondary bearish price signal bar: This is a signal bar indicating a next day exit from a long position without entering a short position.\" \"(1) The stock trades above the prior day's high but closes below its close.\" \"(2) The signal bar appears after the stock trades above the upper boundary of the ENV (10, 5) and re-enters it without a primary signal bar appearing on the chart.\" \"(3) On the signal bar day, the stock closes between the upper boundary and the middle curve of the ENV (10, 5).\"",
+   "X|\"In effect the long position is reversed to a short position.\""
+  ],
+  "short": [
+   "E|\"Primary bearish price signal bar: This is a signal bar indicating a short position entry the next day after exiting any current long position.\" \"(1) The stock trades above the prior day's high but closes below its prior day's close.\" \"(2) The signal bar is either totally or partially above the upper Moving Average Envelope ENV(10, 5) boundary.\" \"(3) The Williams %R reading corresponding to the signal day is above -50.\"",
+   "X|\"A stop is set above the reference day's high. The reference day being the day prior to the price signal bar day.\"",
+   "X|\"Secondary bullish price signal bar: This is a signal bar indicating a next day exit from a short position without entering a long position.\" \"(1) The stock trades below the prior day's low but closes above its close.\" \"(2) The signal bar appears after the stock trades below the lower boundary of the ENV (10, 5) and re-enters it without a primary signal bar appearing on the chart.\" \"(3) On the signal bar day, the stock closes between the lower boundary and the middle curve of the ENV(10, 5).\"",
+   "X|\"In effect the short position is reversed to a long position.\""
+  ]
+ }
+}

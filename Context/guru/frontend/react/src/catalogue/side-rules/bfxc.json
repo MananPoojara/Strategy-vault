@@ -1,0 +1,25 @@
+{
+ "bfxc_charlie1_2r": {
+  "source": "Tony Wong, Blazing Forex Trading System, System Charlie-1, PDF p.4-5 (long, printed p.3-4) and p.13 (short, printed p.12)",
+  "long": [
+   "F|\"a. The EMA7 line is above EMA21 line\"",
+   "F|\"b. The EMA21 line is either rising or flat (that means, the slope of EMA21 line is up).\"",
+   "F|\"c. Price must be trading above both EMA7 and EMA21.\"",
+   "F|\"Secondly, once we're sure that we have an uptrend, we wait for price to pull-back (retrace).\"",
+   "E|\"Then, one or more bars touch EMA21 (or decline slightly below EMA21).\"",
+   "E|\"Thirdly, once one or more bars touch EMA21 (or decline slightly below EMA21), we place a Buy order 1 pip above the High of the last bar. When price breaks above the High of the last bar by 1 pip, we enter a Buy (Long) trade.\"",
+   "X|\"Stop Loss: We place a protective stop loss 1 pip below the Lowest Price of the Pull-Back (Retracement).\"",
+   "X|\"Exit Strategy 1: We set our target objective such that our potential profit is two times our potential loss.\""
+  ],
+  "short": [
+   "F|\"d. The EMA7 line is below EMA21 line\"",
+   "F|\"e. The EMA21 line is either falling or flat (that means the slope of EMA21 line is down or flat).\"",
+   "F|\"f. Price must be trading below both EMA7 and EMA21.\"",
+   "F|\"Secondly, once we're sure that we have a downtrend, we wait for price to pull-back (retrace).\"",
+   "E|\"Then, one or more bars touch EMA21 (or rise slightly above EMA21).\"",
+   "E|\"Thirdly, once one or more bars touch EMA21 (or rise slightly below EMA21), we place a Sell order 1 pip below the Low of the preceding bar. When price breaks below the Low of the preceding bar by 1 pip, we enter a Sell (Short) trade.\"",
+   "X|\"Stop Loss: We place a protective stop loss 1 pip above the Highest Price of the Pull-Back (Retracement).\"",
+   "X|\"Exit Strategy 1: We set our target objective such as our potential profit is two times our potential loss.\""
+  ]
+ }
+}

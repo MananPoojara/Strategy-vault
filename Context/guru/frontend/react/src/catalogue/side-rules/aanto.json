@@ -1,0 +1,17 @@
+{
+ "aanto_trend_one": {
+  "source": "Peter W. Aan, Trend One (PWA Futures), Code.rar > Code.txt (TradeStation code, one listing for long and short); TrendOne.pdf p.1-3 is a brochure without rules",
+  "long": [
+   "F|\"Inputs: BuyRetPcnt(80), BuyThrust(1.300000), SellRetPcnt(71), SellThrust(0.800000);\"",
+   "F|\"IF DATE <> DATE[1] THEN BEGIN lb =-1 ; hb =-1 ; ll = 1000000 ; hh =-1000000 ; fb = CURRENTBAR ; END ; IF HIGH > hh THEN BEGIN hh = HIGH ; hb = CURRENTBAR ; END ; IF LOW < ll THEN BEGIN ll = LOW ; lb = CURRENTBAR ; END ; Norm = AVERAGE (RANGE, 20) ;\"",
+   "E|\"IF MARKETPOSITION <= 0 AND DATE TOMORROW = DATE THEN BEGIN IF lb >= fb AND hb > lb AND hb < CURRENTBAR THEN BEGIN IF hh-ll > BuyThrust*Norm*SQUAREROOT (hb-lb) THEN BEGIN BuyRetLevel = ll+(hh-ll)*BuyRetPcnt*1/100 ; IF LOW > BuyRetLevel AND LOW[1] > BuyRetLevel THEN BEGIN BUY (\"LE\") NEXT BAR BuyRetLevel LIMIT ;\"",
+   "X|\"IF MARKETPOSITION > 0 THEN BEGIN SELL (\"LX2\") NEXT BAR ENTRYPRICE (0)+(hh-ll)*0.500000 LIMIT ; IF BARSSINCEENTRY > 16 THEN SELLSHORT (\"LX3\") NEXT BAR MARKET ;\""
+  ],
+  "short": [
+   "F|\"Inputs: BuyRetPcnt(80), BuyThrust(1.300000), SellRetPcnt(71), SellThrust(0.800000);\"",
+   "F|\"IF DATE <> DATE[1] THEN BEGIN lb =-1 ; hb =-1 ; ll = 1000000 ; hh =-1000000 ; fb = CURRENTBAR ; END ; IF HIGH > hh THEN BEGIN hh = HIGH ; hb = CURRENTBAR ; END ; IF LOW < ll THEN BEGIN ll = LOW ; lb = CURRENTBAR ; END ; Norm = AVERAGE (RANGE, 20) ;\"",
+   "E|\"IF MARKETPOSITION >= 0 AND DATE TOMORROW = DATE THEN BEGIN IF hb >= fb AND lb > hb AND lb < CURRENTBAR THEN BEGIN IF hh-ll > SellThrust*Norm*SQUAREROOT (lb-hb) THEN BEGIN SellRetLevel = hh-(hh-ll)*SellRetPcnt*1/100 ; IF HIGH < SellRetLevel AND HIGH[1] < SellRetLevel THEN BEGIN SELLSHORT (\"SE\") NEXT BAR SellRetLevel LIMIT ;\"",
+   "X|\"IF MARKETPOSITION < 0 THEN BEGIN BUYTOCOVER (\"SX1\") NEXT BAR ENTRYPRICE (0)-(hh-ll)*0.500000 LIMIT ; IF BARSSINCEENTRY > 16 THEN BUYTOCOVER (\"SX2\") NEXT BAR MARKET ;\""
+  ]
+ }
+}

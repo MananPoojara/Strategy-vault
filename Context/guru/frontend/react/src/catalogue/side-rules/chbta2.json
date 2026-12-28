@@ -1,0 +1,36 @@
+{
+ "ch_bta2_cbo_20tick": {
+  "source": "Beyond Technical Analysis (Chande), ch. 5 (Channel Breakout with 20-Tick Barrier), PDF p.162, 165, 166 (long) and p.162, 165, 166 (short)",
+  "long": [
+   "E|If today's close is higher than the highest high of the last 20 days, then buy on the close.",
+   "E|So far our channel breakout on the close stipulated that the close be one tick above the high or low of the previous 20 days. The one tick is simply a barrier level beyond the 20-day trading range. Figure 5.6 uses a 20-tick barrier, instead of the 1-tick barrier.",
+   "X|Table 5.4 shows a summary of test results of the system using the volatility exit discussed in the previous section",
+   "X|Exit the long trade at the highest 20-day high minus three times the 10-day SMA of the daily trading range on a stop.",
+   "X|The initial stop was set at $1,500"
+  ],
+  "short": [
+   "E|If today's close is lower than the lowest low of the last 20 days, then sell on the close.",
+   "E|So far our channel breakout on the close stipulated that the close be one tick above the high or low of the previous 20 days. The one tick is simply a barrier level beyond the 20-day trading range. Figure 5.6 uses a 20-tick barrier, instead of the 1-tick barrier.",
+   "X|Table 5.4 shows a summary of test results of the system using the volatility exit discussed in the previous section",
+   "X|Exit the short trade at the lowest 20-day low plus three times the 10-day SMA of the daily trading range on a stop.",
+   "X|The initial stop was set at $1,500"
+  ]
+ },
+ "ch_bta2_pullback": {
+  "source": "Beyond Technical Analysis (Chande), ch. 5 (The Pullback System), PDF p.179 (long) and p.179 (short)",
+  "long": [
+   "F|We will define a pullback as a new 5-day low in an uptrend or a new 5-day high in a downtrend.",
+   "F|Thus, the trend is defined as up when the market makes a new 5-day low but the low remains above the 50-day SMA",
+   "E|The entry was on the open after a new 5-day low above the 50-day SMA and vice versa.",
+   "X|The exit was on the trailing 20-day high or low.",
+   "X|We again used a $1,500 initial stop"
+  ],
+  "short": [
+   "F|We will define a pullback as a new 5-day low in an uptrend or a new 5-day high in a downtrend.",
+   "F|The matching condition for the downtrend is that the new 5-day high remains below the 50-day SMA.",
+   "E|The entry was on the open after a new 5-day low above the 50-day SMA and vice versa.",
+   "X|The exit was on the trailing 20-day high or low.",
+   "X|We again used a $1,500 initial stop"
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "scnsema_ema40": {
+  "source": "Stocks & Commodities V.18 product review (NeuroShell Trader), PR/V18/140PR.pdf p.3 (long) and p.3 (short)",
+  "long": [
+   "F|\"The slope is defined as yesterday's EMA value subtracted from today's EMA value.\"",
+   "E|\"We used a very simple system, which enters long when the close is above the 40-day exponential moving average (EMA) of closing prices and the slope of the EMA is positive.\"",
+   "X|\"The system is a stop-and-reverse (SAR) system, closing the old position simultaneously with the opening of the new position.\"",
+   "X|The book does not give an exact exit other than the reversal."
+  ],
+  "short": [
+   "F|\"The slope is defined as yesterday's EMA value subtracted from today's EMA value.\"",
+   "E|\"The system enters short when the close is below the 40-day EMA and the EMA slope is below zero.\"",
+   "X|\"The system is a stop-and-reverse (SAR) system, closing the old position simultaneously with the opening of the new position.\"",
+   "X|The book does not give an exact exit other than the reversal."
+  ]
+ }
+}

@@ -1,0 +1,34 @@
+{
+ "strtw_dirslope_x": {
+  "source": "Trading Systems That Work, ch.9 Getting Out (directional slope with exits), PDF pp.171-172 (long) and pp.171-172 (short)",
+  "long": [
+   "E|Enter long/short when the 18-bar average turns up/down.",
+   "X|Exit with a loss if the market moves the wrong way by 4%.",
+   "X|Exit with a small loss/breakeven if the market moves into (stays in) negative territory at or after bar 14.",
+   "X|Exit with a trailing stop, after bar 14, if the market moves the wrong way by 4% or more and ends up below the regression line for the original average trade.",
+   "X|Exit with a profit target if the market moves by 60% or more.",
+   "X|Exit with a profit if the trade lasts for 40 bars or more.",
+   "X|Enter into a neutral position if the 12-bar average changes direction.",
+   "X|ExitLong at EntryPrice * 1.60 Limit;",
+   "X|If BarsSinceEntry >= 40 Then ExitLong at Close;",
+   "X|If BarsSinceEntry >= 14 Then Begin If Highest(High, BarsSinceEntry) * 0.96 < EntryPrice * ( 1 + 0.0074 * BarsSinceEntry) Then ExitLong at Highest(High, BarsSinceEntry) * 0.96 Stop;",
+   "X|ExitLong at EntryPrice Stop;",
+   "X|ExitLong at EntryPrice * 0.96 Stop;"
+  ],
+  "short": [
+   "E|Enter long/short when the 18-bar average turns up/down.",
+   "X|Exit with a loss if the market moves the wrong way by 4%.",
+   "X|Exit with a small loss/breakeven if the market moves into (stays in) negative territory at or after bar 14.",
+   "X|Exit with a trailing stop, after bar 14, if the market moves the wrong way by 4% or more and ends up below the regression line for the original average trade.",
+   "X|Exit with a profit target if the market moves by 60% or more.",
+   "X|Exit with a profit if the trade lasts for 40 bars or more.",
+   "X|Enter into a neutral position if the 12-bar average changes direction.",
+   "X|ExitShort at EntryPrice * 0.40 Limit;",
+   "X|If BarsSinceEntry >= 40 Then ExitShort at Close;",
+   "X|If BarsSinceEntry >= 14 Then Begin",
+   "X|If Lowest(Low, BarsSinceEntry) * 1.04 > EntryPrice * ( 1 - 0.0074 * BarsSinceEntry) Then ExitShort at Lowest(Low, BarsSinceEntry) * 1.04 Stop;",
+   "X|ExitShort at EntryPrice Stop;",
+   "X|ExitShort at EntryPrice * 1.04 Stop;"
+  ]
+ }
+}

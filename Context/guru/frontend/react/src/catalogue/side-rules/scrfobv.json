@@ -1,0 +1,15 @@
+{
+ "scrfobv_3ema": {
+  "source": "Stocks & Commodities V.11:2, \"Time And Indicator Design\" (Raff), PDF p.3 and p.8 (long) and p.3 and p.8 (short)",
+  "long": [
+   "F|\"traded both long and short positions on the close of the following day of the signal.\" \"The maximum stop-loss is 10%.\"",
+   "E|\"If the two-week moving average of OBV is above the 20-week and the 20-week is above the 50-week, buy.\"",
+   "X|\"If the two-week moving average of OBV is below the 20-week or the 20-week is below the 50-week, close long.\""
+  ],
+  "short": [
+   "F|\"traded both long and short positions on the close of the following day of the signal.\" \"The maximum stop-loss is 10%.\"",
+   "E|\"If the two-week moving average of OBV is below the 20-week and the 20-week is below the 50-week, short.\"",
+   "X|\"If the two-week moving average of OBV is above the 20-week or the 20-week is above the 50-week, close short.\""
+  ]
+ }
+}
