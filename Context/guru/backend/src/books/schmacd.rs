@@ -581,11 +581,11 @@ mod tests {
     fn bullish_engulfing_confirmed_by_a_gap() {
         // falling closes, black 70 -> 69, white engulfing it, then a gap above its high
         let mut q: Vec<(f64, f64, f64, f64)> = (0..30).map(|i| { let c = 100. - i as f64; (c + 0.5, c + 1., c - 0.5, c) }).collect();
-        q.extend([(68.5, 71., 68., 70.5), (72., 73., 71.5, 72.5), (73., 74., 72., 73.5)]);
+        q.extend([(70., 70.5, 68.5, 69.), (68.5, 71., 68., 70.5), (72., 73., 71.5, 72.5), (73., 74., 72., 73.5)]);
         let r: Vec<Row> = q.iter().enumerate().map(|(i, q)| Row { ticker: "T".into(), date: format!("{i:05}"), open: q.0, high: q.1, low: q.2, close: q.3, volume: None }).collect();
         let x = Ctx::new(&r, &r, &[]);
         let t = run("schmacd_candle_long", &x, 0, r.len() - 1, &Params::new()).unwrap();
-        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1, 1.0, 32, 73.));
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1, 1.0, 33, 73.));
         assert!(run("schmacd_candle_short", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
     }
     #[test]
