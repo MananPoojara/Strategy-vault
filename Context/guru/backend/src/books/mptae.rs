@@ -898,7 +898,7 @@ fn kst_rel(wk: &[bool], rel: &[f64], sig: usize) -> (Vec<bool>, Vec<bool>) {
 fn break_gap(x: &Ctx, from: usize, to: usize, decline: f64, look: usize, mult: f64, depth: f64, lapse: bool, at_close: bool) -> Vec<Trade> {
     let v = volumes(x);
     let av = sma(&v, 50);
-    let (mut out, mut cur, mut floor, mut free) = (vec![], None::<Trade>, 0.0, from);
+    let (mut out, mut cur, mut floor, mut free) = (vec![], None::<Trade>, 0.0, 0);
     let (mut gap, mut tried) = (None::<usize>, None::<usize>); // newest qualifying gap, its closing attempt
     for i in 1..=to {
         if cur.is_some() {
@@ -910,9 +910,13 @@ fn break_gap(x: &Ctx, from: usize, to: usize, decline: f64, look: usize, mult: f
             }
         } else if let (Some(g), Some(a)) = (gap, tried) {
             if i > a && i >= free && x.h[i] > x.h[g] && (!lapse || i - g <= 4) {
-                let mut t = open(1., i, x.o[i].max(x.h[g]));
-                t.entry_kind = "stop"; t.signal_i = a;
-                (cur, floor, gap, tried) = (Some(t), x.h[g - 1], None, None);
+                // an order that filled before the window is spent, it does not fire again inside it
+                if i >= from {
+                    let mut t = open(1., i, x.o[i].max(x.h[g]));
+                    t.entry_kind = "stop"; t.signal_i = a;
+                    (cur, floor) = (Some(t), x.h[g - 1]);
+                }
+                (gap, tried) = (None, None);
             }
         }
         if let (Some(g), None) = (gap, tried) {
@@ -1020,6 +1024,8 @@ mod tests {
         let t = break_gap(&x, 0, r.len() - 1, 0.10, 63.min(60), 2., 0., false, false);
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (64, 92., 66, 84.));
+        // window opens after the order filled: it is spent, not filled again on the first day
+        assert!(break_gap(&x, 65, r.len() - 1, 0.10, 60, 2., 0., false, false).is_empty());
     }
     #[test]
     fn coppock_weights_and_zero_line() {

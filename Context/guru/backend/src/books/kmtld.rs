@@ -458,7 +458,7 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
         if let Some(q) = pos.as_mut() {
             let guide = if q.run >= hold { a10[t] } else { a50[t] };
             q.run = if a10[t].is_finite() && c[t] > a10[t] { q.run + 1 } else { 0 };
-            let below = (on("shake") || on("week6")) && !(q.e..t).any(|k| c[k] > a50[k]); // never above it yet: nothing to violate
+            let below = (on("shake") || on("week6")) && !(q.e..t).any(|k| c[k] > a50[k] * (1. + 1e-12)); // never above it yet (a tie is not above): nothing to violate
             if below || (q.eight && t - q.e < 40) || (on("hold6") && t - q.e < 30) || !(c[t] < guide) { q.trig = f64::NAN; } else if q.trig.is_nan() { q.trig = l[t]; }
         }
         if let Some(b) = open_bo {
@@ -508,7 +508,7 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
         }
         if on("week6") {
             let n = last.partition_point(|&k| k < t);
-            if pos.is_some() || left_today || t < from || n < 53 { continue; }
+            if pos.is_some() || left_today || n < 53 { continue; }
             let m = (n - 52..n).max_by(|&a, &b| w[a].high.total_cmp(&w[b].high)).unwrap_or(n - 1);
             let Some(start) = (m + 1..n).find(|&k| w[k].close < w[k - 1].close) else { continue };
             if n - start < 5 || used == Some(m) { continue; }
@@ -516,6 +516,7 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
             let level = low * (1. + g("near", 2.) / 100.);
             if 1. - low / w[m].high <= depth && l[t] <= level && l[t - 1] > level {
                 used = Some(m);
+                if t < from { continue; } // bought before the window: that base is used up
                 let px = o[t].min(level);
                 pos = Some(Held { e: t, px, pivot: low, trig: f64::NAN, run: 0, target: f64::NAN, eight: false });
                 if l[t] <= px * (1. - stop_pct) { if let Some(q) = pos.take() { sell(&mut out, &q, t, px * (1. - stop_pct), "stop", false); } }
@@ -531,12 +532,12 @@ fn base_breakout(x: &Ctx, from: usize, to: usize, p: &Params, asc: bool) -> Vec<
             }
             continue;
         }
-        if t < avg || !vol[t].is_finite() { continue; }
+        if t < avg || (mult > 0. && !vol[t].is_finite()) { continue; }
         let n = last.partition_point(|&k| k < t); // completed weeks before the week of bar t
         let Some((pivot, downs, deep, start)) = base(&w[..n], c[t - 1], c[t], min_weeks) else { continue };
         let mean = vol[t - avg..t].iter().sum::<f64>() / avg as f64;
         let pocket = on("pocket") && t >= 11 && vol[t] >= (t - 10..t).filter(|&k| c[k] < c[k - 1]).fold(0., |m, k| vol[k].max(m));
-        if downs < down || deep > depth || !(vol[t] >= mult * mean || pocket) || mean < min_vol { continue; }
+        if downs < down || deep > depth || !(mult <= 0. || vol[t] >= mult * mean || pocket) || mean < min_vol { continue; }
         if on("wedge") && n >= 13 && (n - 3..n).all(|k| w[k].close > w[k - 1].close && wv[k] < wv[n - 13..n - 3].iter().sum::<f64>() / 10.) { continue; }
         if on("stair") {
             if n - start > 4 { (steps, prior) = (0, None); continue; }
@@ -950,6 +951,9 @@ mod tests {
         let t = first(WEEK6, &b);
         assert_eq!(t.legs[0].i, 325);
         assert!((t.legs[0].px - 104.5 * 1.02).abs() < 1e-9);
+        b.extend([(108., 108., 105., 107., 1000.)]); // a second dip after the window opens: that base is already used
+        let rows = daily(&b);
+        assert!(run(WEEK6, &Ctx::new(&rows, &rows, &[]), 326, rows.len() - 1, &Params::new()).unwrap().is_empty());
     }
     /// A pocket pivot bought at 101, then a fall: the default waits for the 50-day violation, `stop` = 8 sells at 92.92.
     #[test]
@@ -1013,6 +1017,8 @@ mod tests {
             while d >= month[m] { d -= month[m]; m += 1; }
             Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", m + 1, d + 1), open: o, high: h, low: l, close: c, volume: Some(v) }
         }).collect();
+        let mut rows = rows;
+        rows[buy - 20].volume = None; // the card asks no volume
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(STAIR, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px), (1, buy, 122.));
