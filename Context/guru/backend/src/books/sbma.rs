@@ -145,6 +145,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if let Some((f, _, s, _, ai)) = pair(id) {
         let mut v = vec![p("fast", "Fast average length", f, 2., 100., 1.), p("slow", "Slow average length", s, 10., 300., 5.)];
         if !id.ends_with("_sar") { let label=if next_reviewed_stock_rule(id) || four_reviewed_stock_rule(id) {"Reviewed long/cash = 0; short reversal is a separate unreviewed variant"} else {"1 = always in, reverse short on the cross under (p.59)"}; v.push(p("always_in", label, ai, 0., 1., 1.)); }
+        if id == "sbma_x_50s200s" { v.push(p("slopes", "Tvede p.81-82: 1 = act on a cross only if both averages slope its way; a cross that fails this is dropped for good, exits too (another book's option)", 0., 0., 1., 1.)); }
         v.push(fill);
         return Some(v);
     }
@@ -210,10 +211,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (f, s) = (avg(len("fast"), fe), avg(len("slow"), se));
         let both = id.ends_with("_sar") || g("always_in") >= 0.5;
         let ok = |i: usize| i > 0 && [f[i], s[i], f[i - 1], s[i - 1]].iter().all(|v| v.is_finite());
+        let slopes = g("slopes") >= 0.5;
         positions(x, from, to, next_open, |i, _| {
             if !ok(i) { return None; }
-            if f[i] > s[i] && f[i - 1] <= s[i - 1] { Some(1.) }
-            else if f[i] < s[i] && f[i - 1] >= s[i - 1] { Some(if both { -1. } else { 0. }) }
+            // Tvede, The Psychology of Finance p.81-82 (R4 #1018 item 7): "provided that both slope in the trend direction"
+            let toward = |d: f64| !slopes || (d * (f[i] - f[i - 1]) > 0. && d * (s[i] - s[i - 1]) > 0.);
+            if f[i] > s[i] && f[i - 1] <= s[i - 1] && toward(1.) { Some(1.) }
+            else if f[i] < s[i] && f[i - 1] >= s[i - 1] && toward(-1.) { Some(if both { -1. } else { 0. }) }
             else { None }
         })
     } else if id == "sbma_sma50_long" {
@@ -363,7 +367,7 @@ pub fn validate_four_reviewed(id: &str, p: &Params) -> Option<&'static str> {
         "sbma_x_10s200s" => (10.,200.), "sbma_x_50s200s" => (50.,200.), _ => unreachable!(),
     };
     if p.iter().any(|(key,value)| !value.is_finite() || !match key.as_str() {
-        "fast"=>*value==fast, "slow"=>*value==slow, "always_in"=>*value==0.,
+        "fast"=>*value==fast, "slow"=>*value==slow, "always_in"=>*value==0., "slopes"=>[0.,1.].contains(value),
         "fill"=>[0.,1.].contains(value), _=>false,
     }) {
         return Some("This four-version Burns review covers only the exact source-default periods, long/cash and fill 0 (idealized signal close) or 1 (next actual observed open). Altered periods, short reversal, unknown or nonfinite settings require separate research validation.");
