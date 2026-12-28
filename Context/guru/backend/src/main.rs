@@ -2573,6 +2573,7 @@ fn main() {
     if let Some(m)=books::scaim::aim_series(&baskets) {extra.entry(("*".into(),books::scaim::SERIES.into())).or_insert(m);}
     for (k,m) in books::kdta::stock_series(&baskets) {extra.entry(("*".into(),k.into())).or_insert(m);} // lane K5: Kirkpatrick p.164-169, S&P 500 stock-group breadth
     if let Some(m)=books::pnf::pct_above_series(&baskets) {extra.entry(("*".into(),books::pnf::PCT.into())).or_insert(m);} // lane K2: percent of S&P 500 members above 10 weeks
+    if let Some(m)=books::cmtl2::above50_series(&baskets) {extra.entry(("*".into(),books::cmtl2::ABOVE50.into())).or_insert(m);}
     for (k,m) in books::vanvliet::pair_series(&baskets) {extra.entry(k).or_insert(m);}
     for (k,m) in books::aqfin::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K5: the voting / non-voting share classes of the aqfin pairs rule // lane P1: the declared pairs' stock closes on the SPY / NIFTY 50 calendar
     for (k,m) in books::revdk::dow_series(&baskets) {extra.entry(k).or_insert(m);} // lane K4: the eight stocks of Reverre's five Dow pairs
@@ -3329,6 +3330,13 @@ mod tests {
                 // with no series there is no run, and the instrument policy admits SPX/SPY/DJI/DIA only, so readiness refuses NIFTY (not_testable).
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
                 assert_eq!(readiness::check(&ctx,d,20,rows.len()-1,&Params::new()).unwrap().status,"not_testable","{}",d.id);
+                other_path += 1;
+                continue;
+            }
+            if d.id == "cmtl2_breadth_thrust" {
+                // R4 #1005: NYSE advances / declines are not in the test price file: no run, never a fill.
+                assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
+                assert_ne!(readiness::check(&ctx,d,20,rows.len()-1,&Params::new()).unwrap().status,"ready","{}",d.id);
                 other_path += 1;
                 continue;
             }
