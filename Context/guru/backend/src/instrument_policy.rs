@@ -266,7 +266,7 @@ pub fn intraday_p1(def:&StrategyDef)->bool {intraday_p1_id(def.id) && !crate::in
 // ---- intraday wave 1 (claude/intraday-w1, 2026-10-24): same block, more day-trade rules on the minute path
 /// No fixed amount: run on all four minute tickers (declared application).
 pub const INTRADAY_W1:&[&str]=&["ats_10pct_oops","ats_wide_range_gap","btp2_10pct_oops","btp2_10pct_oops_long","btp2_10pct_oops_short",
-    "btp2_wide_range_exhaustion_gap_short","tdnmtt_trap_long","tdnmtt_trap_short","lwdg2_0105","jb30d_gap_pct"];
+    "btp2_wide_range_exhaustion_gap_short","tdnmtt_trap_long","tdnmtt_trap_short","lwdg2_0105","jb30d_gap_pct","jb30d_gap_thirds"];
 /// Book levels in fixed S&P points (.50/2.00 points, 15 ticks of 0.05, $3,000 = 12 points, Crabel's 80-600 "points"):
 /// SPX only, the market those points belong to. No conversion to SPY or NSE prices is invented.
 pub const INTRADAY_W1_SPX:&[&str]=&["hfm_vix","baboops_oops","lwlts_mon_vb","jb30d_gap_tick"];
@@ -1982,6 +1982,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "ftm2_rg_tnote_seas"=>"Held: T-note futures. Ruggiero's dates come from US Treasury seasonality (Futures Magazine Feb 2002 p.54); the card runs on the 10-year T-note futures contract only.",
         "atm10_sma30_soy"=>"Held: soybean futures. Davey tests the 30-day average crossover with a $1,000 per contract loss exit on soybean continuous futures (Active Trader, April 2010, p.26-31).",
         "atm10_soy_extended"=>"Held: soybean futures. Davey tests the extended 30-day average crossover (target, added contract, 20-day exit) on soybean continuous futures (Active Trader, April 2010, p.28-31).",
+        "jb30d_cot_mac"=>"Held: commodity futures. Bernstein says the COT method works best on markets other than the financials (30 Days to Market Mastery p.141); the card runs on commodity futures contracts only.",
         "jb624_cot"=>"Held: commodity futures. Bernstein says the COT commercials method works best on markets other than the financials (p.91); the card runs on commodity futures contracts only.",
         "dmst2_noisechannel2"=>"Held: bond futures points. Meyers prints a 0.625 point filter and a 1/32 tick for US Treasury Bond futures (ch. XIII); the card runs on the T-bond contract only.",
         "ptjmt_cvr4"|"ptjmt_cvr4_friday"=>"Held: S&P futures open. Connors CVR IV exits at the next day-session open and was tested on S&P 500 futures (p.17-19); the card runs on the S&P 500 futures contract only.",
@@ -3745,7 +3746,7 @@ mod tests {
         use crate::books::{jbeft,jbhsms,jbsmsw,jbtifm,jbtywr};
         let cat:Vec<StrategyDef>=jbsmsw::catalogue().into_iter().chain(jbhsms::catalogue()).chain(jbeft::catalogue()).chain(jbtywr::catalogue()).chain(jbtifm::catalogue()).chain(crate::books::jbhpp::catalogue()).collect();
         let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
-        assert_eq!(admitted.len(),2+22+3+2+3+2+1+1+1,"{admitted:?}"); // + jbeft_oc_osc, admitted by the intraday EP block (lane K45); + jbhsms_stk_nem (lane K58, D1-33)
+        assert_eq!(admitted.len(),4+2+22+3+2+3+2+1+1+1,"{admitted:?}"); // R4 #1074: + jbsmsw add/3610/two dca; + jbeft_oc_osc, admitted by the intraday EP block (lane K45); + jbhsms_stk_nem (lane K58, D1-33)
         assert!(cat.iter().filter(|d|reviewed_cash_rule(d)).all(|d|d.status==Status::Live));
         let us=NativeEvidence::us_test_fixture();let ind=NativeEvidence::india_test_fixture();
         for d in cat.iter().filter(|d|reviewed_cash_rule(d) && !intraday_p1(d)) { // the EP minute rule: intraday_ep::ep_admission_and_tickers
@@ -3758,7 +3759,7 @@ mod tests {
             assert!(!reviewed_cash_rule(&def(d.id,"jb624")));
         }
         // Held: not a complete rule, needs data we do not have, or a duplicate of another module.
-        for id in ["jbsmsw_add","jbsmsw_3610_parabolic","jbsmsw_dca_mom42","jbsmsw_dca_biq","jbhsms_sp_1027",/* jbhsms_stk_nem: admitted by K58 (D1-33, short as printed) */"jbhsms_fri_mon","jbhsms_mac","jbhsms_ma200",
+        for id in ["jbhsms_sp_1027",/* jbhsms_stk_nem: admitted by K58 (D1-33, short as printed) */"jbhsms_fri_mon","jbhsms_mac","jbhsms_ma200",
             "jbtywr_lumber","jbtifm_jb_gap","jbtifm_dual_orbit","jbtifm_add","jbeft_dow_fm82","jbeft_parabolic","jbeft_mom_ma","jbeft_mom_rise_fall","jbeft_channel_break","jbeft_range_breakout","jbeft_3_3_channel","jbeft_dsi","jbeft_add"] {
             let d=cat.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id}"));
             assert!(!reviewed_cash_rule(d),"{id}");assert!(d.status!=Status::Live,"{id}");
@@ -3814,7 +3815,7 @@ mod tests {
             assert!(intraday_p1(d)&&reviewed_cash_rule(d)&&held_reason(d.id).is_none(),"{}",d.id);
             assert_eq!(policy(d).requirement,"declared_index_timing");
             let spx=intraday_w1_spx_id(d.id);
-            for t in INTRADAY_P1_TICKERS {assert_eq!(check(d,t,false).is_none(),(!spx||*t=="SPX")&&intraday_tickers(d.id).contains(t),"{} {t}",d.id);} // #177: SPY-only / SPX withheld ids
+            for t in INTRADAY_P1_TICKERS { if crate::fut1::applies(d.id,t) { continue; } /* R4 #416 */ assert_eq!(check(d,t,false).is_none(),(!spx||*t=="SPX")&&intraday_tickers(d.id).contains(t),"{} {t}",d.id);} // #177: SPY-only / SPX withheld ids
             for t in ["NDX","QQQ"] {assert_eq!(check(d,t,false).unwrap().status,"needs_data","{} {t}",d.id);}
             assert!(check(d,"AAPL",true).is_some());
         }
@@ -4534,7 +4535,7 @@ mod bernstein_g2_tests {
         use crate::books::{jb30d,jbudt,jbcdt2};
         let cat:Vec<_>=jb30d::catalogue().into_iter().chain(jbudt::catalogue()).chain(jbcdt2::catalogue()).collect();
         let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)).map(|d|d.id).collect(); // jb30d_gap_pct: intraday wave 1
-        assert_eq!(admitted.len(),16); // lane R2D (R4 #297): + jbudt_gap_fpo, jbudt_gap_split (labelled stop reading)
+        assert_eq!(admitted.len(),19); // + jb30d_oc8_target; lane R2D (R4 #297): + jbudt_gap_fpo, jbudt_gap_split (labelled stop reading); R4 #1075: + jb30d_rev_simple, jb30d_sp_seasonal_trig
         let (us,india)=(NativeEvidence::us_test_fixture(),NativeEvidence::india_test_fixture());
         for d in cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)) {
             assert!(matches!(d.status,crate::connors::Status::Live),"{}",d.id);
@@ -4552,8 +4553,11 @@ mod bernstein_g2_tests {
                 assert!(check_native(d,"AAPL",&us).is_none()&&check_native(d,"RELIANCE",&india).is_none(),"{}",d.id);
             }
         }
+        // R4 #1075: listed on the S&P futures series only; SPY and SPX stay refused
+        let sell=cat.iter().find(|d|d.id=="jb30d_rev_sell_fpo").unwrap();
+        for t in ["SPY","SPX"] {assert!(check(sell,t,false).is_some(),"{t}");}
         // Held: same-day gap stops, intraday, missing numbers, chart judgement.
-        for d in cat.iter().filter(|d|matches!(d.id,"jb30d_rev_sell_fpo"/* jbudt_gap_fpo, jbudt_gap_split: lane R2D, R4 #297 *//* jb30d_gap_tick, jb30d_gap_pct: intraday wave 1 */|"jb30d_rev_simple"|"jbudt_dow"/* jbudt_pop: 5-minute bars, intraday_ep lane K55 */|"jbcdt2_inside_day"|"jbcdt2_or30")) {
+        for d in cat.iter().filter(|d|matches!(d.id,/* jbudt_gap_fpo, jbudt_gap_split: lane R2D, R4 #297 *//* jb30d_gap_tick, jb30d_gap_pct: intraday wave 1 */"jbudt_dow"/* jbudt_pop: 5-minute bars, intraday_ep lane K55 */|"jbcdt2_inside_day"|"jbcdt2_or30")) {
             assert!(!reviewed_cash_rule(d),"{}",d.id);
             assert_eq!(policy(d).requirement,"source_review_required");
         }

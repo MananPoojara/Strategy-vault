@@ -119,6 +119,12 @@ pub const INDIA_HELD_NOTE: &str = "NSE cash-index minutes are dominated by stale
 #[cfg(test)]
 mod tests {
     #[test]
+    fn jb30d_gap_tick_stays_refused_on_spx_and_spy() { // R4 #1089 (2)
+        let d = crate::books::jb30d::catalogue().into_iter().find(|d| d.id == "jb30d_gap_tick").unwrap();
+        for t in ["SPX", "SPY"] { assert!(crate::instrument_policy::check(&d, t, false).is_some(), "{t}"); }
+        assert!(crate::instrument_policy::check(&d, "NIFTY 50", false).is_none());
+    }
+    #[test]
     fn decision_231_india_withdrawals() {
         use crate::instrument_policy as ip;
         let cat = crate::connors::catalogue();
@@ -242,7 +248,7 @@ mod tests {
         assert!(!ip::intraday_p1(long) && ip::reviewed_cash_rule(long));
         for id in ["ats_10pct_oops", "baboops_oops", "btp2_10pct_oops", "btp2_10pct_oops_long", "btp2_10pct_oops_short",
             "jb30d_gap_pct", "jb30d_gap_tick", "tdnmtt_trap_long", "tdnmtt_trap_short"] {
-            assert_eq!(crate::gate::get(id).unwrap().verdict, if spx_held(id) { "withheld" } else { "unverified" }, "{id}"); // #177b
+            assert_eq!(crate::gate::get(id).unwrap().verdict, if spx_held(id) && !crate::fut1::REOPEN.contains(&id) { "withheld" } else { "unverified" }, "{id}"); // #177b; #1089: reopened on NIFTY futures
         }
     }
     #[test]
@@ -271,9 +277,11 @@ mod tests {
             let d = find(&cat, id);
             assert!(ip::intraday_p1(d) && ip::intraday_w1_spx_id(id) && ip::intraday_tickers(id).is_empty(), "{id}");
             assert!(ip::check(d, "SPX", false).unwrap().note.contains("on tradable SPY with the points scaled, the result fails"), "{id}");
-            for t in ip::INTRADAY_P1_TICKERS { assert!(ip::check(d, t, false).is_some(), "{id} {t}"); }
+            for t in ip::INTRADAY_P1_TICKERS { if crate::fut1::applies(id, t) { continue; } /* R4 #1075: NIFTY futures only */ assert!(ip::check(d, t, false).is_some(), "{id} {t}"); }
             let g = crate::gate::get(id).unwrap();
-            assert!(g.verdict == "withheld" && g.reason.contains("#177b") && g.ours.starts_with("scaled-SPY check"), "{id}");
+            // R4 #1089: the one exception is a card reopened on NIFTY futures (fut1::REOPEN); its S&P result stays refused and withheld in words
+            let want = if crate::fut1::REOPEN.contains(id) { assert!(g.reason.starts_with("The S&P result stays withheld (#177b"), "{id}"); "unverified" } else { "withheld" };
+            assert!(g.verdict == want && g.reason.contains("#177b") && g.ours.starts_with("scaled-SPY check"), "{id}");
         }
         // #177c: unflagged rules keep every minute ticker, India with the note; the near misses carry both numbers (#177d)
         for id in ["ats_10pct_oops", "ss_momentum_pinball", "btp2_10pct_oops", "btp2_10pct_oops_long", "btp2_10pct_oops_short",
