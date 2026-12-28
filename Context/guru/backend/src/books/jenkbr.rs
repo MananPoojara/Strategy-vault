@@ -106,16 +106,17 @@ const CARDS: &[Card] = &[
     Card { id: BASE, name: "Jenkins five-year base: buy the break of a narrow five-year range, target a double", dir: "Long",
         rules: &["E|Pick a stock that held a narrow range in all five past years (like $22 to $26) and this year trades above it (p.38).",
             "X|\"Those types of patterns were an easy double\" (p.39; the author adds they often did more, and then used trend angles and stops, with no numbers)."],
-        notes: concat!(pre!(), "(1) narrow = the five-year range is at most 18.2% of its low, read from the printed example 22 to 26; (2) stop, not printed: a close below the base low. Printed: five calendar years, the break in the current year, the double (entry x 2). 'The length of the base is equal to the height of the move' equates the base's duration with the move and is not used as a price target. Bought by stop order at the base high (or the open above it), first break of the year. Prices are back-adjusted; split adjustment keeps the ratio, dividend adjustment can widen it.") },
+        notes: concat!(pre!(), "(1) narrow = the five-year range is at most 18.2% of its low, read from the printed example 22 to 26; (2) stop, not printed: a close below the base low. Printed: five calendar years, the break in the current year, the double (entry x 2). 'The length of the base is equal to the height of the move' equates the base's duration with the move and is not used as a price target. Bought by stop order at the base high (or the open above it), first break of the year. Prices are back-adjusted; split adjustment keeps the ratio, dividend adjustment can widen it. Full count (27 Dec data): 42 of 11,298 US tickers ever have such a base, 31 trades; India 0.") },
     Card { id: SLING, name: "Jenkins slingshot scalp: buy stop above an obvious intraday base, sell a fixed small step higher", dir: "Long",
         rules: &["E|Buy stop just above the breakout of an obvious base; rest the sell 0.50-0.75 S&P points (15-20 cents on stocks) higher; out within one or two bars (pp.39-40)."],
         notes: concat!(pre!(), "(1) base = four 15-minute bars no wider than twice the average 15-minute range of the 20 bars before; (2) stop at the base low; (3) out at the close of the second 15-minute bar. Step: 0.06 on SPY, 0.15 otherwise. US only.") },
     Card { id: EXPIRY, name: "Jenkins expiration week: follow a straight move that starts after the Thursday a week before quarterly expiry", dir: "Long/Short",
         rules: &["E|If a straight-line move starts the day after the Thursday the week before quarterly expiration, go with it into expiration and the next week (p.30)."],
         notes: concat!(pre!(), "(1) straight line = the next two sessions both close the same way; entry at the second close; (2) exit at the close of the Friday after expiration; (3) stop at the Thursday close. US only.") },
-    Card { id: DIP, name: "Jenkins dip after a new high: buy a three-day dip, target the high again", dir: "Long",
-        rules: &["E|After a new high wait for a 3-day dip (institutions bid $3 under), expect a test of the high, stop at or below the entry (p.43)."],
-        notes: concat!(pre!(), "(1) dip = three lower closes in a row within 10 bars of the new high, bought at the third close; (2) stop at that bar's low; (3) new high = above the previous 252 bars.") },
+    Card { id: DIP, name: "Jenkins dip after a new high: buy a three-day dip, stop to entry at the test of the high, then trail", dir: "Long",
+        rules: &["E|After a new high wait for a 3-day dip (institutions bid $3 under) and expect a test of the high (p.43).",
+            "X|After the test the stop goes to the entry; exit 4% under the highest high (option 2%). Option: sell at the test."],
+        notes: concat!(pre!(), "(1) dip = three lower closes in a row within 10 bars of the new high, bought at the third close; (2) stop before the test at that bar's low; (3) new high = above the previous 252 bars. The trailing exit after the test follows lead ruling R4 #1069; the raised stop works from the bar after the one that sets it.") },
     Card { id: LINE2, name: "Jenkins 2% line bounce: buy a bounce from 2% under a standing high, stop at the 4% line", dir: "Long",
         rules: &["E|Draw lines 2% and 4% under a high established for several days; buy when the market bounces up from the 2% line, with a stop (p.44)."],
         notes: concat!(pre!(), "(1) bounce = the low reaches the line and the close is back above it; (2) stop at the 4% line; (3) exit at the old high. The high is the highest of 20 bars, at least 3 bars old.") },
@@ -144,7 +145,8 @@ fn more_params(id: &str) -> Option<Vec<ParamDef>> {
         BASE => vec![p("years", "Calendar years in the base (printed: 5)", 5., 1., 10., 1.), p("width", "Widest base, share of its low (printed example 22-26 = 0.182)", 0.182, 0.05, 1.0, 0.001), p("target", "Target as a multiple of the entry (printed: an easy double; 0 = none)", 2., 0., 5., 0.5)],
         SLING => vec![p("step", "Profit step in price units (0 = 0.06 on SPY, else 0.15)", 0., 0., 2., 0.01)],
         EXPIRY => vec![],
-        DIP => vec![p("bid", "Institutional version: bid this many dollars under the high, US stocks (0 = three-day dip)", 0., 0., 10., 0.5)],
+        DIP => vec![p("bid", "Institutional version: bid this many dollars under the high, US stocks (0 = three-day dip)", 0., 0., 10., 0.5),
+            p("target", "After the test: 0 = stop to entry and trail, 1 = sell at the test", 0., 0., 1., 1.), p("trail", "Exit this percent under the highest high", 4., 1., 10., 0.5)],
         LINE2 => vec![p("line", "Entry line, percent under the high", 2., 0.5, 10., 0.5), p("stop", "Stop line, percent under the high", 4., 1., 20., 0.5)],
         SQRT => vec![p("len", "Bars for the anchor high and low", 20., 5., 260., 1.)],
         WEEK => vec![],
@@ -166,6 +168,20 @@ fn ride(x: &Ctx, to: usize, d: f64, e: usize, px: f64, kind: &'static str, stop:
         if (d > 0. && x.h[i] >= tgt) || (d < 0. && x.l[i] <= tgt) { return tr(d, e, px, i, tgt, "target", kind, false); }
     }
     tr(d, e, px, to, x.c[to], "open", kind, true)
+}
+
+/// Long from the bar after entry: `stop` until the high `top` is tested, then the higher of the entry and `trail` under the highest high, from the next bar.
+fn dip_ride(x: &Ctx, to: usize, e: usize, px: f64, stop: f64, top: f64, trail: f64) -> Trade {
+    let (mut level, mut hh, mut tested) = (stop, top, false);
+    for i in e + 1..=to {
+        let why = if tested { "trailing stop" } else { "stop" };
+        if x.o[i] <= level { return tr(1., e, px, i, x.o[i], why, "close", false); }
+        if x.l[i] <= level { return tr(1., e, px, i, level, why, "close", false); }
+        hh = hh.max(x.h[i]);
+        tested |= x.h[i] >= top;
+        if tested { level = px.max(hh * (1. - trail)); }
+    }
+    tr(1., e, px, to, x.c[to], "open", "close", true)
 }
 
 /// Long held until a close below `floor` (the entry bar included) or a limit at `mult` times the entry (0 = none).
@@ -331,10 +347,14 @@ fn daily_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) ->
             }
             DIP => new_high.and_then(|(k, top)| {
                 let bid = if us { g("bid", 0.) } else { 0. };
+                let (sell, trail) = (g("target", 0.) >= 0.5, g("trail", 4.) / 100.);
+                let take = |e: usize, px: f64, stop: f64, kind: &'static str| {
+                    if sell { ride(x, to, 1., e, px, kind, stop, top) } else { Trade { entry_kind: kind, ..dip_ride(x, to, e, px, stop, top, trail) } }
+                };
                 if bid > 0. {
-                    (i > k && l[i] <= top - bid).then(|| { let px = o[i].min(top - bid); ride(x, to, 1., i, px, "limit", px - bid, top) })
+                    (i > k && l[i] <= top - bid).then(|| { let px = o[i].min(top - bid); take(i, px, px - bid, "limit") })
                 } else {
-                    (i >= k + 3 && i <= k + 10 && c[i] < c[i - 1] && c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3]).then(|| ride(x, to, 1., i, c[i], "close", l[i], top))
+                    (i >= k + 3 && i <= k + 10 && c[i] < c[i - 1] && c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3]).then(|| take(i, c[i], l[i], "close"))
                 }
             }),
             LINE2 if i >= 23 => {

@@ -240,6 +240,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|5 minutes after the open trade against that direction; after 20 minutes (or 30) reverse and trade with it",
             "X|Close at the end of the session",
         ], "Kaufman p.282: \"The best opportunity for trading against the trend would be 5 minutes after the open ... After 20 or 30 minutes, the opening reversal should have occurred and a trade may be entered in the same direction as the opening\". [Two open choices: (1) the second entry at 20 or at 30 minutes, both printed; (2) exit, not printed: the fade is reversed by the second entry and that position closes with the session. ] The book measured 76 days of cattle and judged the move too small there; here it runs on SPY and the NIFTY futures minutes."),
+        d("kftsm_orb_day", "Opening-range breakout with the 11:00 look", "Ch 13 · Time of day", "Long/Short", Live, &[
+            "F|Opening range = the first 15 minutes; support and resistance for the day",
+            "E|Buy the upside breakout with the stop below the range (mirror for a downside breakout). If the day's high is tested at 11:00, liquidate; on another upside breakout buy again for the close",
+            "X|No test at 11:00: hold to the close. Support broken: close out (option: reverse) and expect the low at the close",
+        ], "Kaufman 1987 pp.283-284, after the opening-range breakout. [Four open choices: (1) range length, 15 minutes as the chapter's opening interval; (2) '11:00' = 120 minutes after the open, on every market; (3) test = the bar of one range length from 11:00 reaches the earlier session high, sold at its close; (4) buy again by stop above the high reached by then.] Close out or reverse are both printed (option, default close out). A break is one beyond the level; both sides in one minute: the side nearer the minute's open first; the stop works from the minute after the entry."),
         d("kftsm_first_hour", "First-hour breakout", "Ch 16/19 · Day trading", "Long/Short", Live, &[
             "F|First hour = the first 60-minute bar (DATA2) of the session; avedayrange = average(high - low of DATA3 daily, 10) (TSM 1stHour Breakout, CD Ch16/19)",
             "E|After the first hour, while time of data2 < Sess1EndTime: \"if close[1] < Sess1FirstBarHigh then buy at Sess1FirstBarHigh + 20 point stop; if close[1] > Sess1FirstBarLow then sell at Sess1FirstBarLow - 20 point stop\" on 10-minute bars (CD); do not allow multiple entries in the same direction (stop and reverse)",
@@ -433,6 +438,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_hirsch" => vec![p("in_month", "Entry month", 11., 1., 12., 1.), p("out_month", "Exit month", 4., 1., 12., 1.)],
         "kftsm_early_patterns" => vec![p("wait", "Minutes after the open for the second entry (printed: 20 or 30)", 20., 10., 60., 5.),
             p("dir", "Opening direction: 0 = move of the first 5 minutes (p.317), 1 = the gap from the previous close", 0., 0., 1., 1.)],
+        "kftsm_orb_day" => vec![p("range", "Opening range in minutes", 15., 5., 60., 5.), p("look", "Minutes after the open for the look at the high / low (11:00 = 120)", 120., 60., 240., 15.),
+            p("reverse", "Support broken: 0 = close out, 1 = reverse to the close (both printed)", 0., 0., 1., 1.)],
         "kftsm_seasonal_calendar" => vec![p("month", "Table column: 0 = nearest delivery month after the week, 1-12 = that delivery month", 0., 0., 12., 1.),
                                           p("filter", "Enter only if the last listed week moved as the calendar said (0 = off)", 1., 0., 1., 1.)],
         "kftsm_cot_jiler" => vec![p("level", "Smallest deviation from normal (points of open interest; printed floor 5)", 5., 1., 40., 1.)],
@@ -885,6 +892,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id == "kftsm_early_patterns" {
         let wait = p.get("wait").copied().unwrap_or(20.).round().clamp(10., 60.) as usize;
         return (from <= to && to < x.r.len()).then(|| early_patterns(x, from, to, wait / 5, p.get("dir").copied().unwrap_or(0.) >= 0.5));
+    }
+    if id == "kftsm_orb_day" {
+        let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+        return (from <= to && to < x.r.len()).then(|| orb_day(x, from, to, g("range", 15.).clamp(5., 60.) as u16, g("look", 120.).clamp(60., 240.) as u16, g("reverse", 0.) >= 0.5));
     }
     if id == "kftsm_first_hour" { // intraday EP block (K42)
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
@@ -1715,8 +1726,79 @@ fn early_patterns(x: &Ctx, from: usize, to: usize, k: usize, gap: bool) -> Vec<T
     bk.out
 }
 
+/// 1987 pp.283-284: opening-range breakout, taken off on a test of the day's high / low at 11:00 and re-entered on a new break.
+fn orb_day(x: &Ctx, from: usize, to: usize, len: u16, look: u16, reverse: bool) -> Vec<Trade> {
+    let mut bk = crate::intraday_ep::Book::default();
+    for i in from..=to {
+        let Some((open, _, m, _)) = crate::intraday_ep::day_bars(x, i, 1) else { continue };
+        orb_session(&mut bk, &x.r[i].ticker, i, open, &m, len, look, reverse);
+    }
+    bk.out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn orb_session(bk: &mut crate::intraday_ep::Book, ticker: &str, i: usize, open: u16, m: &[crate::intraday::Bar1], len: u16, look: u16, reverse: bool) {
+    use crate::intraday_ep::Fill;
+    let Some(first) = m.iter().position(|b| b.m >= open + len).filter(|&k| k > 0) else { return };
+    let hi = m[..first].iter().fold(f64::MIN, |a, b| a.max(b.h));
+    let lo = m[..first].iter().fold(f64::MAX, |a, b| a.min(b.l));
+    let (mut day_hi, mut day_lo) = (hi, lo);
+    // side of the day; level to buy (sell) again after the test; is the range stop still working
+    let (mut d, mut again, mut stopped_by_range) = (0f64, None::<f64>, true);
+    let (mut tested, mut looked, mut done) = (false, false, false);
+    let (from11, till) = (open + look, open + look + len);
+    let mut before = (hi, lo); // session high / low before the 11:00 bar
+    for (k, b) in m.iter().enumerate().skip(first) {
+        if b.m < from11 { before = (before.0.max(b.h), before.1.min(b.l)); }
+        let held = bk.dir() != 0.;
+        if done {
+        } else if d == 0. {
+            let (up, dn) = (b.h > hi, b.l < lo);
+            if up || dn {
+                d = if up && (!dn || (b.o - hi).abs() <= (b.o - lo).abs()) { 1. } else { -1. };
+                let px = if d > 0. { b.o.max(hi) } else { b.o.min(lo) };
+                bk.at_touch(ticker, b, px);
+                bk.enter(d, i, px, "stop", "range breakout");
+            }
+        } else if stopped_by_range && (if d > 0. { b.l < lo } else { b.h > hi }) {
+            let px = if d > 0. { b.o.min(lo) } else { b.o.max(hi) };
+            bk.at_touch(ticker, b, px);
+            if reverse { bk.enter(-d, i, px, "stop", "support / resistance broken"); stopped_by_range = false; again = None; tested = false; looked = true; }
+            else { bk.exit(i, px, "support / resistance broken"); done = true; }
+        } else if let Some(level) = again {
+            if d * ((if d > 0. { b.h } else { b.l }) - level) > 0. {
+                let px = if d > 0. { b.o.max(level) } else { b.o.min(level) };
+                bk.at_touch(ticker, b, px);
+                bk.enter(d, i, px, "stop", "new breakout");
+                again = None;
+            }
+        }
+        // the 11:00 bar: a test counts only for a position held before this minute
+        if !looked && held && b.m >= from11 && b.m < till && (if d > 0. { b.h >= before.0 } else { b.l <= before.1 }) { tested = true; }
+        day_hi = day_hi.max(b.h);
+        day_lo = day_lo.min(b.l);
+        if !looked && b.m >= from11 && (b.m + 1 >= till || k + 1 == m.len() || m[k + 1].m >= till) {
+            looked = true;
+            if tested && bk.dir() != 0. {
+                bk.at(ticker, b.m, Fill::Close);
+                bk.exit(i, b.c, "test at 11:00");
+                again = Some(if d > 0. { day_hi } else { day_lo });
+            }
+        }
+    }
+    if let Some(b) = m.last() { bk.at(ticker, b.m, Fill::Close); bk.exit(i, b.c, "session close"); }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test] fn orb_day_sells_the_test_and_buys_the_new_break() {
+        let bar = |m: u16, o: f64, h: f64, l: f64, c: f64| crate::intraday::Bar1 { m, o, h, l, c };
+        let day = [bar(0, 10., 11., 9., 10.), bar(20, 10., 12., 10., 12.), bar(120, 12., 12.5, 11., 11.5), bar(200, 11.5, 13., 11.5, 13.), bar(300, 13., 14., 13., 14.)];
+        let mut bk = crate::intraday_ep::Book::default();
+        super::orb_session(&mut bk, "SPY", 0, 0, &day, 15, 120, false);
+        let t: Vec<(f64, f64, f64)> = bk.out.iter().map(|t| (t.dir, t.legs[0].px, t.exit_px)).collect();
+        assert_eq!(t, vec![(1., 11., 11.5), (1., 12.5, 14.)]);
+    }
     #[test] fn seasonal_calendar_lookup() {
         assert!(super::T78.iter().all(|c| c.2.windows(2).all(|w| w[0].0 < w[1].0) && c.2.iter().all(|x| (1..=52).contains(&x.0) && x.1 <= 100)));
         assert_eq!(super::t78_side("&ZC", 1, 6, 0), super::t78_side("&ZC", 1, 6, 3)); // nearest after January = March
