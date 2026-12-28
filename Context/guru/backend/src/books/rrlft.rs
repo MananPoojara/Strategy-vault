@@ -159,7 +159,7 @@ fn commando(x: &Ctx, from: usize, to: usize, bpv: f64) -> Vec<Trade> {
             }
             let bp = s.bp[i];
             if bp != 0.0 && c[i] <= bp {
-                let level = if d == 0 { r2f(bp) } else { -r2f(-bp) };
+                let level = r2f(sign as f64 * bp); // the short side holds negated prices
                 let guard = r2f(level - sign as f64 * mms);
                 next.push(o(if d == 0 { A::Buy } else { A::Sell }, P::Stop(level), if d == 0 { "LE" } else { "SE" }));
                 next.push(o(if d == 0 { A::Xl } else { A::Xs }, P::Stop(guard), if d == 0 { "LX mms" } else { "SX mms" }));
