@@ -55,10 +55,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut e = a; while e < to && wk[e + 1] == wk[a] { e += 1; }
         let wkd: Vec<Option<Vec<crate::intraday::Bar1>>> = (a..=e).map(|d| crate::intraday_w2b::day(x, d)).collect();
         if wkd.iter().all(|d| d.as_ref().is_some_and(|v| !v.is_empty())) {
-            let base = wkd[0].as_ref().unwrap()[0].o;
+            let Some(base) = crate::intraday_w2b::full_day(x, a).and_then(|m| m.first().map(|z| z.o)) else { a = e + 1; continue };
             let (up, dn) = (base * (1.0 + ent), base * (1.0 - ent));
             let mut pos: Option<(f64, f64, f64, usize)> = None; // dir, fill, stop, entry day
             let mut res: Option<(usize, f64, &'static str)> = None;
+            let mut late: Option<(usize, u16)> = None;
             'w: for (k, day) in wkd.iter().enumerate() {
                 let d = a + k;
                 for (j, b) in day.as_ref().unwrap().iter().enumerate() {
@@ -67,10 +68,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         let dir = if tu && td { if (up - b.o).abs() <= (b.o - dn).abs() { 1.0 } else { -1.0 } } else if tu { 1.0 } else if td { -1.0 } else { 0.0 };
                         if dir != 0.0 {
                             let fill = if dir > 0.0 { b.o.max(up) } else { b.o.min(dn) };
+                            // R4 #988 (a): a gapped stop at the first open fills at the late open, stop from there
+                            let fill = if j == 0 { let (px, at) = crate::intraday::open_entry(x, d, fill); late = at.map(|a| (d, a)); px } else { fill };
                             pos = Some((dir, fill, fill * (1.0 - dir * stp), d));
                         }
                     }
-                    if let Some((dir, _, st, _)) = pos {
+                    if let Some((dir, _, st, ed)) = pos {
+                        if late.is_some_and(|(l, a)| l == d && ed == d && b.m < a) { continue; }
                         if (dir > 0.0 && b.l <= st) || (dir < 0.0 && b.h >= st) {
                             res = Some((d, if dir > 0.0 { b.o.min(st) } else { b.o.max(st) }, "60-pip stop")); break 'w;
                         }

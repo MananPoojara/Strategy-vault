@@ -61,11 +61,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let inside = h[t] < h[t - 1] && l[t] > l[t - 1] && h[t] - l[t] <= ratio * (h[t - 1] - l[t - 1]);
         if !inside { t += 1; continue; }
         let (bu, se, rg, e) = (h[t] + tk, l[t] - tk, h[t] - l[t], t + 1);
-        let long_ok = side != 2 && (o[e] >= bu || h[e] >= bu);
-        let short_ok = side != 1 && (o[e] <= se || l[e] <= se);
+        let (oe, he, le) = crate::intraday::entry_bar(x, e); // R4 #1096
+        let long_ok = side != 2 && (oe >= bu || he >= bu);
+        let short_ok = side != 1 && (oe <= se || le <= se);
         let mut od = Day::Plain;
-        let (d, ep, kind) = if long_ok && o[e] >= bu { (1., o[e], "open") } else if short_ok && o[e] <= se { (-1., o[e], "open") }
-            else if long_ok && !(l[e] <= se) { (1., bu, "stop") } else if short_ok && !(h[e] >= bu) { (-1., se, "stop") }
+        let (d, ep, kind) = if long_ok && oe >= bu { match crate::intraday::stop_fill(x, e, 1., bu, crate::intraday::open_entry(x, e, oe).0) { Some(p) => (1., p, "open"), None => { t += 1; continue; } } }
+            else if short_ok && oe <= se { match crate::intraday::stop_fill(x, e, -1., se, crate::intraday::open_entry(x, e, oe).0) { Some(p) => (-1., p, "open"), None => { t += 1; continue; } } }
+            else if long_ok && !(le <= se) { (1., bu, "stop") } else if short_ok && !(he >= bu) { (-1., se, "stop") }
             else if on && side == 0 {
                 // EP6: day 2 reached both levels without opening beyond either: the daily bar cannot order them (no trade, the
                 // convention); the real minutes say which stop filled first (the other is then the protective stop, not checked
@@ -79,7 +81,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     vec![]
                 };
                 let mut st = None;
-                od = resolve_conv(x, e, true, &mut st, |z| *z = None, |z, hf| walk(z, &bar_segs(o[e], h[e], l[e], c[e], hf)), walk);
+                od = resolve_conv(x, e, true, &mut st, |z| *z = None, |z, hf| walk(z, &bar_segs(oe, he, le, c[e], hf)), walk);
                 match st { Some((d, px)) => (d, px, "stop"), None => { t += 1; continue; } }
             } else { t += 1; continue; };
         let (stop, tgt) = if d > 0. { (se, ep + rg) } else { (bu, ep - rg) };

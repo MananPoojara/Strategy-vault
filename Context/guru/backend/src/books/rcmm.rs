@@ -102,6 +102,12 @@ pub(crate) fn ts_path(x: &Ctx, i: usize) -> [f64; 4] {
 }
 
 /// First stop-entry trigger reached along the path: (dir, fill, segment). Open through a trigger = open fill.
+/// R4 #1096 (A): the price of a stop entry the stale open `o` is through: the late price when not short of `lv`, else the
+/// next touch, else no entry.
+pub(crate) fn gap_stop(x: &Ctx, i: usize, d: f64, lv: f64, o: f64) -> Option<f64> {
+    crate::intraday::stop_fill(x, i, d, lv, crate::intraday::open_entry(x, i, o).0)
+}
+
 pub(crate) fn path_entry(pts: &[f64; 4], up: f64, dn: f64) -> Option<(f64, f64, usize)> {
     if pts[0] >= up { return Some((1.0, pts[0], 0)); }
     if pts[0] <= dn { return Some((-1.0, pts[0], 0)); }
@@ -131,12 +137,13 @@ impl Pos {
         self.out.push(None);
     }
     /// Open beyond the shared stop = every held unit out at the open; open beyond unit prices = those units at the open.
-    fn open_gap(&mut self, c: &Cfg, i: usize, o: f64) {
+    /// `late`: the price an add due at this open really fills at (R4 #988 (a)).
+    fn open_gap(&mut self, c: &Cfg, i: usize, o: f64, late: &dyn Fn() -> f64) {
         if self.dir * (o - self.stop) <= 0.0 {
             for x in self.out.iter_mut().filter(|x| x.is_none()) { *x = Some((i, o, self.why)); }
             return;
         }
-        while self.adding && self.legs.len() < c.units && self.dir * (o - self.price(self.legs.len(), c.add)) >= 0.0 { self.fill(c, i, o); }
+        while self.adding && self.legs.len() < c.units && self.dir * (o - self.price(self.legs.len(), c.add)) >= 0.0 { let px = late(); self.fill(c, i, px); }
     }
     /// Walk the rest of bar i's path from `start` on segment s: units fill at their matrix price on favourable legs,
     /// stops (1/2 ATR entry stop for units filled today, the shared stop otherwise) fill at their level on adverse legs.
@@ -229,15 +236,17 @@ struct Bar6 { cur: Option<Pos>, may_enter: bool }
 fn day_conv(x: &Ctx, c: &Cfg, i: usize, av: f64, up: f64, dn: f64, b: &mut Bar6) {
     let pts = ts_path(x, i);
     if let Some(p) = b.cur.as_mut() {
-        p.open_gap(c, i, pts[0]);
+        p.open_gap(c, i, pts[0], &|| crate::intraday::open_entry(x, i, pts[0]).0);
         p.walk(c, i, &pts, 0, pts[0]);
         return;
     }
     if !b.may_enter { return; }
     let Some((dir, fill, s)) = path_entry(&pts, up, dn) else { return };
     let mut p = Pos { dir, a: av, x0: if dir > 0.0 { up } else { dn }, legs: vec![], out: vec![], stop: f64::NAN, why: "", adding: true };
-    p.fill(c, i, fill);
-    p.open_gap(c, i, pts[0]);
+    let through = if pts[0] >= up || pts[0] <= dn { gap_stop(x, i, dir, p.x0, fill) } else { Some(crate::intraday::open_entry(x, i, fill).0) }; // R4 #988 (a)
+    let Some(px) = through else { return };
+    p.fill(c, i, px);
+    p.open_gap(c, i, pts[0], &|| crate::intraday::open_entry(x, i, pts[0]).0);
     p.walk(c, i, &pts, s, fill);
     b.cur = Some(p);
 }
@@ -253,13 +262,14 @@ fn day_walk(x: &Ctx, c: &Cfg, i: usize, av: f64, up: f64, dn: f64, b: &mut Bar6,
     if segs.is_empty() {
         if let Some(p) = b.cur.as_mut() {
             let (n, live) = (p.legs.len(), p.live());
-            p.open_gap(c, i, o);
+            p.open_gap(c, i, o, &|| crate::intraday::open_entry(x, i, o).0);
             if p.legs.len() != n || p.live() != live { ev.push(Ev { k: 30, px: o, up: true }); }
         } else if b.may_enter && (o >= up || o <= dn) {
             let dir = if o >= up { 1.0 } else { -1.0 };
             let mut p = new(dir);
-            p.fill(c, i, o);
-            p.open_gap(c, i, o);
+            let Some(px) = gap_stop(x, i, dir, if dir > 0.0 { up } else { dn }, o) else { return ev };
+            p.fill(c, i, px);
+            p.open_gap(c, i, o, &|| crate::intraday::open_entry(x, i, o).0);
             ev.push(Ev { k: if dir > 0.0 { 0 } else { 1 }, px: o, up: dir > 0.0 });
             b.cur = Some(p);
         }
