@@ -97,7 +97,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "A|[Second source, text only, lane K2 22 Dec 2026] The same 5% filter is printed in Reilly and Brown, Investment Analysis and Portfolio Management 7th ed. p.176: a positive breakout is a 5 percent rise from some base, a 5 percent decline from some peak is the breakout on the downside (sell, and possibly sell short); filters of 0.5 to 50 percent were simulated and small filters were quoted as yielding above-buy-and-hold results before costs (quoted from those studies, not book results). The textbook leaves the base and peak definition (here: lowest and highest close since the previous signal), fill bar, instrument and long-only vs reverse unstated. No reproduction claim."],
             "The authors quote Merrill's five percent filter and do not test it (p.99). Declared readings listed on the card. Not source-reproduced: no printed trade table.",
         ),
-        nt("apsmts_excess", "Stock excess bands (+-6 points from the 150-day average), % of stocks above 30-week average, specialist short sales", "Ch 7 · Market excesses", "per-stock levels chosen by eye; % above 30-week: \"simple and effective buy and sell signals could [not] be developed\" (p.69-71)"),
+        d("apsmts_excess", "Excess bands around the 150-day average (stocks in a trading range)", "Ch 7 · Market excesses", "Long", Live, &[],
+            &["E|\"International Paper has been a good buy when its price falls by six points below its 30-week moving average\" (Figure 7-5, p.77); ITT \"purchases and/or sales made at the appropriate ±4.00 point deviations from the 150-day moving average\" (p.79)",
+              "X|\"and a good sale when its price rises by six points above its 30-week moving average\" (p.77)",
+              "F|Simple 150-day average (p.77-79; a 50- or 10-day average may be used instead, p.79: p.n).",
+              "F|Declared reading, 1: the band for other stocks is a percent of the average, default 13.5, taken from the two printed examples (6 points on a stock near 42, 4 points on one near 30); \"back-check the history of your portfolio candidates\" (p.79). p.points > 0 uses a fixed point band instead."],
+            "The book names trading-range stocks only: \"Strongly trended stocks are ... poor candidates for oscillator traders\" (p.79). Long only by default (buy low, sale high); p.side=0 also sells short. No printed trade table. The other readings of Ch 7 are not rules here: percent of issues above the 30-week average (no simple signals found, p.69-71; data not held) and the specialist short sale ratio (data not held).",
+        ),
         nt("apsmts_roc", "5-, 12- and 25-day rate-of-change oscillators", "Ch 10 · Market momentum", "\"too sensitive to generate valid buy and sell signals on its own\" (p.114); 12-day rules are expectations (\"expect only ...\", p.120)"),
         nt("apsmts_cycles", "Time cycles and phases", "Ch 11 · Time cycles", "cycle lows and phases are judged on charts (p.125-136)"),
         nt("apsmts_zero_balance", "Zero balance major trend trading system", "Ch 14 · Zero balance", "discretionary: reversal points are located by eye on a chart (p.186-191); Table 14-2 S&P 500 1971-79"),
@@ -115,6 +121,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "apsmts_ad_obos_nse" => ("apsmts_ad", "A-D overbought-oversold", "NSE"),
         "apsmts_channel" => ("apsmts_channel", "Channel reversal", "Closing levels"),
         "apsmts_filter5" => ("apsmts_channel", "Channel reversal", "Five percent filter"),
+        "apsmts_excess" => ("apsmts_excess", "Excess bands around a moving average", "150-day"),
         s if s.starts_with("apsmts_") => ("apsmts_other", "Other Stock Market Trading Systems material", ""),
         _ => return None,
     })
@@ -135,6 +142,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "apsmts_ad_obos" | "apsmts_ad_obos_nse" => vec![p("n", "Moving total days", 10., 5., 20., 1.), p("level", "Overbought/oversold line", 2000., 500., 5000., 100.)],
         "apsmts_channel" => vec![p("n", "Reversal period (trading days)", 25., 2., 60., 1.), side(0.)],
         "apsmts_filter5" => vec![p("pct", "Filter (% from the most recent low / high)", 5., 1., 20., 0.5), side(0.)],
+        "apsmts_excess" => vec![p("n", "Moving average days", 150., 10., 200., 10.), p("pct", "Band (% of the average)", 13.5, 1., 40., 0.5),
+            p("points", "Band in price points (0 = use the percent band)", 0., 0., 50., 0.5), side(1.)],
         "apsmts_cats_dogs" => vec![p("a", "Exponential constant", 0.2, 0.05, 0.5, 0.01), p("round", "Round ratio and average to two decimals (p.182, on the book's NYSE Index scale): 1 yes, 0 no", 0., 0., 1., 1.), side(1.)],
         _ => return None,
     })
@@ -390,6 +399,23 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                 } else {
                     lo_c = lo_c.min(c[i]);
                     hi_c = hi_c.max(c[i]);
+                    None
+                }
+            })
+        }
+        "apsmts_excess" => {
+            let ma = sma(c, u("n"));
+            let (pts, pct) = (g("points"), g("pct") / 100.0);
+            run_ls(x, &daily, from, to, lo, |_, i| {
+                if !fin(ma[i]) {
+                    return None;
+                }
+                let band = if pts > 0.0 { pts } else { ma[i] * pct };
+                if c[i] <= ma[i] - band {
+                    Some((1, "close a full band below the moving average".into()))
+                } else if c[i] >= ma[i] + band {
+                    Some((-1, "close a full band above the moving average".into()))
+                } else {
                     None
                 }
             })
