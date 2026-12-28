@@ -271,7 +271,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ftm_rg_intermarket" => vec![p("a", "10-year note average (days)", 4., 2., 20., 1.), p("b", "Silver average (days)", 28., 5., 60., 1.)],
         "ftm_rg_feedback" => vec![p("n", "Channel length (bars)", 20., 5., 60., 1.), p("lb", "Feedback look-back LB (bars)", 20., 10., 100., 5.),
                                   p("tick", "MinMove added beyond the channel (on a futures contract: the contract tick unless changed from 0.05)", 0.05, 0., 1., 0.01), p("vcost", "Virtual cost per trade (points)", 0., 0., 10., 0.5),
-                                  p("eqma", "Instead of the look-back test: enter only while the virtual equity is above its N-bar average (Kaufman 1987 p.411; 0 = off)", 0., 0., 250., 1.)],
+                                  p("eqma", "Instead of the look-back test: hold the virtual position while its equity is above its N-bar average, cash otherwise (Kaufman 1987 p.411; 0 = off)", 0., 0., 250., 1.)],
         "ftm_cvr9" => vec![p("n", "VIX high/low look-back", 10., 5., 20., 1.), p("rng", "Range largest of last N days", 3., 2., 5., 1.), p("hold", "Exit on the close after N days", 3., 1., 10., 1.)],
         "ftm_zg_weak2r" => vec![p("k", "Multiple of the 5-day average range below the open (1.5 = main study)", 2., 0.5, 3., 0.25), p("n", "Range average days", 5., 2., 20., 1.),
                                 p("hold", "Exit at the Nth open after entry", 5., 1., 20., 1.)],
@@ -507,6 +507,7 @@ fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vco
     for t in n..=to {
         let (bs, ss) = (hh[t - 1] + tick, ll[t - 1] - tick);
         let (hb, hs) = (x.h[t] >= bs, x.l[t] <= ss);
+        let held = vdir; // the virtual position at the open
         // virtual always-in system
         let vfill = match vdir {
             1 if hs => Some(-1i8), -1 if hb => Some(1), 0 if hb && hs => Some(both(t, bs, ss)), 0 if hb => Some(1), 0 if hs => Some(-1), _ => None };
@@ -520,6 +521,11 @@ fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vco
         let f = t >= from && if eqma > 0 {
             t - 1 >= n + eqma && np[t - 1] > np[t - eqma..t].iter().sum::<f64>() / eqma as f64
         } else { t - 1 >= lb + n && np[t - 1] < np[t - 1 - lb] };
+        // p.448: equity above its average = hold what the system holds, else hold cash
+        if eqma > 0 {
+            if !f { if let Some(tr) = cur.take() { out.push(fin(tr, t, x.o[t], t - 1, "equity below its average")); } }
+            else if cur.is_none() && ((held == 1 && x.o[t] > ss) || (held == -1 && x.o[t] < bs)) { cur = Some(mk(f64::from(held), t, x.o[t], t - 1, "open")); }
+        }
         match cur.take() {
             Some(tr) if tr.dir > 0. && hs => {
                 let px = x.o[t].min(ss);

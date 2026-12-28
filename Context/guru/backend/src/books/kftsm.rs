@@ -100,7 +100,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Boxes = intportion(price/box); reversal = revboxes (3) boxes (CD code; p.155-175)",
             "F|Box size: Table 5.2 (p.160) 'Point-and-Figure Box Sizes—Futures 2003': e-mini SP 5, e-mini NQ 5, 3-box reversal",
             "X|Always in the market: a position is closed only by the opposite signal, which reverses it (the code's only exit; no stop or target is given)",
-        ], "Lane K75 (R4 #277 (1)): the box defines the signal, so the default is its percent equivalent at the book's own period, on a log scale (box k = prices from (1+p)^k up to (1+p)^(k+1)): Table 5.2's 5 points were 0.518% of the 2003 S&P average (965.23, vault SPX closes) and 0.410% of the 2003 Nasdaq-100 average (1,220.37; used on NDX and QQQ); every other index, ETF and stock (US and India) uses the S&P figure (declared application). p.mode = 1 (labelled option): the literal 5 points, meaningful on SPX and NDX only. The CD code's quirks are kept literally (initial column from close >= (high-low)/2; 'if mod(xlow,box)=0 then boxlow = boxlow - 1')."),
+        ], "Lane K75 (R4 #277 (1)): the box defines the signal, so the default is its percent equivalent at the book's own period, on a log scale (box k = prices from (1+p)^k up to (1+p)^(k+1)): Table 5.2's 5 points were 0.518% of the 2003 S&P average (965.23, vault SPX closes) and 0.410% of the 2003 Nasdaq-100 average (1,220.37; used on NDX and QQQ); every other index, ETF and stock (US and India) uses the S&P figure (declared application). p.mode = 1 (labelled option): the literal 5 points, meaningful on SPX and NDX only. The CD code's quirks are kept literally (initial column from close >= (high-low)/2; 'if mod(xlow,box)=0 then boxlow = boxlow - 1'). Labelled options, all off by default: entry on a pullback or a second reversal (p.entry, p.risk), profit exit on a long column (p.trail), reversal plotted first (p.revfirst), triple top / bottom only (p.triple)."),
         // ------------------------------------------------ Ch 8: bands and other single-trend systems (CD Ch08)
         d("kftsm_bb_ma", "Moving average with Bollinger bands", "Ch 8 · Bands and channels", "Long/Short", Live, &[
             "E|\"if close crosses above bandup then buy next bar market; if close crosses below banddn then sell next bar market\" bandup = BollingerBand(close,20,2) (TSM MA BBands, CD Ch08; rules p.269)",
@@ -231,10 +231,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Reverse on the opposite reading; a reading with either deviation above 40 points is distrusted",
         ], "Kaufman pp.351-353 (W. L. Jiler): \"large hedgers heavily net long more than normal, large speculators clearly net long, small traders heavily net short more than seasonal\"; \"disregard deviations of less than 5%\", be wary of more than 40%; six-year average as in Figure 16-5. [Four open choices: (1) \"heavily\" = the level, default the printed floor of 5; (2) exit, not printed: reverse on the opposite reading; (3) delay: the report is used from its release date and filled at that close; (4) deviation measured in points of % of open interest, the month taken from the release date.] CFTC legacy futures-only data with small-trader positions is held for S&P 500 (138741), T-bonds (020601) and coffee (083731) only; this card is offered on SPY.") },
         d("kftsm_early_patterns", "Fade the open, then join it", "Ch 13 · Time of day", "Long/Short", Live, &[
-            "F|The opening direction is the gap: the open against the previous close",
+            "F|The opening direction is the move of the first 5 minutes (p.317, opening momentum)",
             "E|5 minutes after the open trade against that direction; after 20 minutes (or 30) reverse and trade with it",
             "X|Close at the end of the session",
-        ], "Kaufman p.282: \"The best opportunity for trading against the trend would be 5 minutes after the open ... After 20 or 30 minutes, the opening reversal should have occurred and a trade may be entered in the same direction as the opening\". [Two open choices: (1) the second entry at 20 or at 30 minutes, both printed; (2) exit, not printed: the fade is reversed by the second entry and that position closes with the session. The opening direction is read as the gap, the sense of Table 13-4.] The book measured 76 days of cattle and judged the move too small there; here it runs on SPY and the NIFTY futures minutes."),
+        ], "Kaufman p.282: \"The best opportunity for trading against the trend would be 5 minutes after the open ... After 20 or 30 minutes, the opening reversal should have occurred and a trade may be entered in the same direction as the opening\". [Two open choices: (1) the second entry at 20 or at 30 minutes, both printed; (2) exit, not printed: the fade is reversed by the second entry and that position closes with the session. ] The book measured 76 days of cattle and judged the move too small there; here it runs on SPY and the NIFTY futures minutes."),
         d("kftsm_first_hour", "First-hour breakout", "Ch 16/19 · Day trading", "Long/Short", Live, &[
             "F|First hour = the first 60-minute bar (DATA2) of the session; avedayrange = average(high - low of DATA3 daily, 10) (TSM 1stHour Breakout, CD Ch16/19)",
             "E|After the first hour, while time of data2 < Sess1EndTime: \"if close[1] < Sess1FirstBarHigh then buy at Sess1FirstBarHigh + 20 point stop; if close[1] > Sess1FirstBarLow then sell at Sess1FirstBarLow - 20 point stop\" on 10-minute bars (CD); do not allow multiple entries in the same direction (stop and reverse)",
@@ -283,7 +283,7 @@ d("kftsm_moving_channel", "Moving channel (midpoint + range)", "Ch 4 · Moving c
         d("kftsm_two_ma_counter", "Two moving averages: long average sets the side, enter against the short one", "Ch 15 · Optimization", "Long/Short", Live, &[
             "E|\"When prices cross the long-term moving average, a long position becomes eligible. A long position is entered when the short-term moving average signals a short signal. Positions may be entered on a 1-day delay\" (p.367); shorts are the opposite",
             "X|Positions are closed when prices cross back through the long-term average; they must be closed when the opposite position is entered (p.367)"],
-            "[Unstated: (1) long average 40 days; (2) short average 5 days; (3) no entry delay. The book takes both lengths from each market's optimisation (best and worst score) and prints none; no optimiser is run here, so set them yourself.] A short-average signal is read as the close crossing that average."),
+            "[Unstated: (1) long average 40 days; (2) short average 5 days; (3) no entry delay; (4) a short-average signal is read as the close crossing that average. The book takes both lengths from each market's optimisation (best and worst score) and prints none; no optimiser is run here, so set them yourself.]"),
         d("kftsm_macd_threshold", "MACD crossover with thresholds", "Ch 9 · MACD", "Long/Short", NotTestable("thresholds 'based on observing the MACD movement for less than one year' on one chart"), &["E|Sell only after MACD above +2.00, buy only below -2.00 (p.318-319)"], ""),
         d("kftsm_holiday", "Pre-holiday strategy (Fosback)", "Ch 10 · Seasonality", "Long", NotTestable("same trade as the card mzwws_preholiday when 'major holiday' is read as Merrill's seven (R4 #797): run that card"), &["E|\"bought two days prior to a major holiday and exited on the day prior to the holiday\" (p.374)"], ""),
         d("kftsm_january_barometer", "January barometer", "Ch 10 · Seasonality", "Long/Short", NotTestable("Table 10.15 gives an expectation (bullish/bearish), not entry and exit orders"), &["F|First 5 days and January direction -> expectation for Feb-Dec (p.375-376)"], ""),
@@ -974,6 +974,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if out != 0 && pend == -out { pend = 0; }
                 if s != 0 {
                     let why = if s > 0 { "P&F buy" } else { "P&F sell" };
+                    if b.pos() != s { armed = false; } // a reversed or closed position arms its own trail
                     if entry == 0 { b.at_close(i, s, why); pend = 0; }
                     else if b.pos() != s { if b.pos() != 0 { b.at_close(i, 0, why); } pend = s; }
                 } else if pend != 0 && turn == pend && (entry != 1 || trail > 0. && armed) {
@@ -1569,14 +1570,15 @@ fn first_hour(x: &Ctx, from: usize, to: usize, len: usize, off: f64) -> Vec<Trad
 }
 // ---- end intraday EP block
 
-/// p.282: fade the gap direction at the 6th minute, reverse into it at 5 x `k` minutes, flat at the close.
+/// p.282: fade the first 5 minutes' move at the 6th minute, reverse into it at 5 x `k` minutes, flat at the close.
 fn early_patterns(x: &Ctx, from: usize, to: usize, k: usize) -> Vec<Trade> {
     let mut bk = crate::intraday_ep::Book::default();
     for i in from.max(1)..=to {
         let Some((_, _, _, b)) = crate::intraday_ep::day_bars(x, i, 5) else { continue };
-        let gap = x.r[i].open - x.r[i - 1].close;
-        if b.len() <= k || gap == 0. || !gap.is_finite() { continue; }
-        let d = gap.signum();
+        if b.len() <= k { continue; }
+        let first = b[0].c - b[0].o;
+        if first == 0. || !first.is_finite() { continue; }
+        let d = first.signum();
         bk.enter(-d, i, b[1].o, "open", "fade");
         bk.enter(d, i, b[k].o, "open", "with the opening");
         bk.exit(i, b[b.len() - 1].c, "session close");
