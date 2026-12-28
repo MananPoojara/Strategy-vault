@@ -24,6 +24,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "window", label: "Volatility look-back, trading days (two years)", def: 504., min: 63., max: 1260., step: 21. },
         ParamDef { key: "move", label: "Relative move that triggers a trade, %", def: 4., min: 1., max: 15., step: 0.5 },
         ParamDef { key: "days", label: "Maximum trading days between trades", def: 32., min: 5., max: 128., step: 1. },
+        ParamDef { key: "floor_steps", label: "1 = ask for a +0.6% floor and lower it to 0.4, 0.2, 0% on each stop-out (pp.375-376)", def: 0., min: 0., max: 1., step: 1. },
         crate::connors::fill_param(),
     ])
 }
@@ -61,15 +62,23 @@ pub fn events(x: &Ctx, s: &[f64], o: Option<(&[f64], &[f64])>, bill: &[f64], tb:
         (r.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (n - 1) as f64 * 252.).sqrt()
     };
     // share for insured value v (the floor is 1) at bar k, with the day count to 31 December of the payoff year
-    let target = |k: usize, v: f64, end: i64| -> Option<(f64, bool, f64)> {
+    let steps: &[f64] = if g("floor_steps", 0.) > 0.5 { &[1.006, 1.004, 1.002, 1.] } else { &[1.] };
+    let target = |k: usize, v: f64, end: i64, floor: f64| -> Option<(f64, bool, f64)> {
         let rate = (k.saturating_sub(9)..k.saturating_sub(1)).rev().map(|i| tb[i]).find(|r| r.is_finite())? / 100.; // same print as rotation::bills(): k-1's is not out by the close of k
         let days = (end - crate::day_number(&x.r[k].date)).max(0) as f64;
-        let pv = (1. + rate / 360.).powf(-days);
+        let pv = floor * (1. + rate / 360.).powf(-days);
         let sd = vol(k);
         if !sd.is_finite() { return None; }
         Some((mix(v, pv, sd * (days / 365.).sqrt()), v <= pv, sd))
     };
     let mut out = Vec::new();
+    let mut step = 0;
+    // a stop-out above the last floor lowers the floor instead of leaving the index
+    let lowering = |k: usize, v: f64, end: i64, step: &mut usize| {
+        let mut t = target(k, v, end, steps[*step]);
+        while t.is_some_and(|t| t.1) && *step + 1 < steps.len() { *step += 1; t = target(k, v, end, steps[*step]); }
+        t
+    };
     // R4 #893 (3), p.371: the account really held. v = its value when the holdings (share w) were last traded, at prices sr / br;
     // an order decided at one close is filled at the next real open (at the close itself when `o` is None).
     let (mut v, mut w, mut sr, mut br, mut last, mut end, mut live, mut held) = (1.0, 0.0, 1.0, 1.0, 0usize, 0i64, false, false);
@@ -85,14 +94,16 @@ pub fn events(x: &Ctx, s: &[f64], o: Option<(&[f64], &[f64])>, bill: &[f64], tb:
             end = crate::day_number(&format!("{}-12-31", &x.r[k + 1].date[..4]));
             v /= now;
             live = false;
-            let Some((share, _, sd)) = target(k, 1., end) else { continue };
+            step = 0;
+            let Some((share, _, sd)) = lowering(k, 1., end, &mut step) else { continue };
             live = true;
             (share, format!("new one-year policy, volatility {:.1}%, {:.1}% in the index", sd * 100., share * 100.))
         } else {
             if !live { continue; }
             let ratio = (s[k] / sr) / (bill[k] / br);
-            let Some((share, stop, sd)) = target(k, now, end) else { continue };
-            if !(stop || ratio >= 1. + mv || ratio <= 1. - mv || k - last >= maxd) { continue; }
+            let was = step;
+            let Some((share, stop, sd)) = lowering(k, now, end, &mut step) else { continue };
+            if !(stop || step > was || ratio >= 1. + mv || ratio <= 1. - mv || k - last >= maxd) { continue; }
             live = !stop;
             if stop { (0., "stop-out: all cash until the payoff date".into()) } else { (share, format!("revision, volatility {:.1}%, {:.1}% in the index", sd * 100., share * 100.)) }
         };

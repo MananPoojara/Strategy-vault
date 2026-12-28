@@ -26,6 +26,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("target", "Profit objective, percent (printed 20-30)", 20., 15., 30., 1.),
         p("months", "Minimum sessions after the peak (printed 5-7 months, 21 per month)", 105., 63., 147., 1.),
         p("leader", "Former leader: minimum rise to the peak, percent", 100., 50., 300., 10.),
+        p("undercut", "Cover as price reaches the lowest low of this many sessions before the break (pp.264-266; the look-back is our choice; 0 = off)", 0., 0., 120., 5.),
+        p("vix", "Cover at the close when the VIX closes above this level (printed 40, pp.198-200; 0 = off)", 0., 0., 60., 5.),
         crate::connors::fill_param(),
     ])
 }
@@ -34,6 +36,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (need, stop, tgt, minb, lead) = (g("rallies", 3.).round() as usize, g("stop", 7.) / 100., g("target", 20.) / 100., g("months", 105.).round() as usize, g("leader", 100.) / 100.);
+    let (back, panic) = (g("undercut", 0.).round() as usize, g("vix", 0.));
     let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
     let n = to + 1;
     let sma = |v: &[f64], k: usize, w: usize| -> f64 { if k + 1 < w { return f64::NAN; } let s = &v[k + 1 - w..=k]; if s.iter().any(|a| !a.is_finite()) { f64::NAN } else { s.iter().sum::<f64>() / w as f64 } };
@@ -56,12 +59,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if peak / lo - 1. >= lead {
                         let (ei, e) = if crate::connors::at_close(p) { (i, x.c[i]) } else { match crate::connors::next_real(x, i, to) { Some(j) => (j, x.o[j]), None => break } };
                         let (sp, tp) = (e * (1. + stop), e * (1. - tgt));
+                        // prior low: a second cover level, only when it still lies below the entry
+                        let low = if back > 0 { (i.saturating_sub(back)..i).map(|k| x.l[k]).fold(f64::MAX, f64::min) } else { f64::MAX };
+                        let (cover, what) = if low < e && low > tp { (low, "prior low") } else { (tp, "target") };
                         let mut ex: Option<(usize, f64, &str)> = None;
                         for j in (if ei == i { i + 1 } else { ei })..n {
                             if x.o[j] >= sp { ex = Some((j, x.o[j], "stop")); break; }
-                            if x.o[j] <= tp { ex = Some((j, x.o[j], "target")); break; }
+                            if x.o[j] <= cover { ex = Some((j, x.o[j], what)); break; }
                             if x.h[j] >= sp { ex = Some((j, sp, "stop")); break; }
-                            if x.l[j] <= tp { ex = Some((j, tp, "target")); break; }
+                            if x.l[j] <= cover { ex = Some((j, cover, what)); break; }
+                            if panic > 0. && x.vix.close.get(j).is_some_and(|v| *v > panic) { ex = Some((j, x.c[j], "VIX panic")); break; }
                         }
                         let (xi, xp, why, open) = match ex { Some((j, q, w)) => (j, q, w, false), None => (to, x.c[to], "open", true) };
                         if xi > i { out.push(Trade { dir: -1., legs: vec![Leg { i: ei, px: e, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: if ei == i { "close" } else { "open" }, signal_i: i, open, exits: vec![] }); }
@@ -87,6 +94,18 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(t.len() >= 2 && t[1].signal_i - t[0].exit_i <= 40, "{:?}", t.iter().map(|t| (t.signal_i, t.exit_i)).collect::<Vec<_>>());
+    }
+    #[test]
+    fn panic_and_prior_low_covers_end_the_trade_earlier() {
+        let c: Vec<f64> = (0..700).map(|i| if i <= 260 { 100. + i as f64 } else { let t = (i - 260) as f64; (360. - 0.35 * t) * (1. + 0.06 * (t * std::f64::consts::TAU / 40.).sin()) }).map(|v: f64| v.min(360.)).collect();
+        let r: Vec<crate::Row> = c.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("20{:02}-{:02}-{:02}", 10 + i / 336, (i / 28) % 12 + 1, i % 28 + 1), open: c, high: c * 1.001, low: c * 0.999, close: c, volume: Some(1000. + i as f64) }).collect();
+        let vix: Vec<crate::Row> = r.iter().map(|b| crate::Row { close: 41., ..b.clone() }).collect();
+        let x = Ctx::new(&r, &r, &vix);
+        let base = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        for k in ["vix", "undercut"] {
+            let t = run(ID, &x, 0, r.len() - 1, &Params::from([(k.into(), 40.)])).unwrap();
+            assert!(t[0].exit_i <= base[0].exit_i && (k != "vix" || t[0].exit_i == base[0].signal_i + 1), "{k}");
+        }
     }
     /// REV-1216l: the former-leader rule is admitted on actual stocks only, never on an index or ETF.
     #[test]
