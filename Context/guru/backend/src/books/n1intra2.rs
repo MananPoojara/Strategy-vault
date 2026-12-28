@@ -178,7 +178,8 @@ fn fib(x: &Ctx, from: usize, to: usize, f1: f64, f2: f64) -> Vec<Trade> {
                     3 => vec![ord(false, pv, 12)], _ => vec![ord(true, pv, 12)] });
             }
         }
-        st.flush_fm(x, &mut out); // R4 #988: registered minutes, a later level equal to the open stays
+        // R4 #988: registered minutes keep a later level equal to the late open; SPX only (accounting reads them on any series)
+        if x.r[0].ticker == "SPX" { st.flush_fm(x, &mut out) } else { st.flush(&mut out) }
     }
     out
 }

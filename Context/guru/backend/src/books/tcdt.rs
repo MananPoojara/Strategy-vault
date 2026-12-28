@@ -582,11 +582,16 @@ pub fn same_day_orb(id: &str) -> bool { ORBS.iter().any(|o| o.id == id && o.hold
 /// ORB fill on real 1-minute bars: the level = today's (daily) open + the signed offset; the first minute that reaches it
 /// fills, at the level or at that minute's open when it opened beyond it (buy stops and sell limits above the open alike).
 /// None: no minute data that day, or never reached.
-fn orb_fill_m(x: &Ctx, i: usize, lvl: f64, mode: f64, mult: f64, sn: usize) -> Option<f64> {
+fn orb_fill_m(x: &Ctx, i: usize, lvl: f64, mode: f64, mult: f64, sn: usize, side: f64) -> Option<f64> {
     let off = if mode >= 0.5 { let s = stretch(x, i, sn); if !s.is_finite() { return None; } lvl.signum() * mult * s } else { lvl };
     let b = x.minutes?.day(&x.r[i].date)?;
     let lv = crate::intraday::Level { up: off >= 0.0, px: x.o[i] + off };
-    crate::intraday::stop_entry_day(&b, 0, &[lv], &|_, _| None).map(|(_, px, _)| px)
+    let (_, px, _) = crate::intraday::stop_entry_day(&b, 0, &[lv], &|_, _| None)?;
+    // R4 #988 (4 (b)): a limit filled at a stale open beyond it takes the late price only when that is no worse, else keeps resting
+    let stale = crate::intraday::same_px(px, x.o[i]) || b.first().is_some_and(|q| crate::intraday::same_px(px, q.o));
+    if off * side >= 0.0 || !stale || crate::intraday::same_px(px, lv.px) { return Some(px); }
+    let p = crate::intraday::open_entry(x, i, px).0;
+    crate::intraday::limit_fill(x, i, side, lv.px, p)
 }
 // ---- end intraday wave 1
 
@@ -613,7 +618,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if cut.is_some_and(|c| x.r[i].date.as_str() < c) { continue; }
             if !pat_ok(x, o.pat, i - 1, doji, r1, look, tol) { continue; }
             let lvl = if nse_scaled { lvl * x.o[i] / sref } else { lvl };
-            if let Some(px) = if minute { orb_fill_m(x, i, lvl, mode, mult, sn) } else { orb_fill(x, i, lvl, mode, mult, sn) } {
+            if let Some(px) = if minute { orb_fill_m(x, i, lvl, mode, mult, sn, side) } else { orb_fill(x, i, lvl, mode, mult, sn) } {
                 let kind = if (lvl >= 0.0) == (side > 0.0) { "stop" } else { "limit" };
                 out.push(trade(x, side, i, px, hold, to, kind, o.name));
             }
@@ -627,7 +632,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     // intraday wave 1: the gap / segment ORB tables fill on real 1-minute bars by default
     let minute = matches!(id, "tcdt_gap_orb" | "tcdt_triseg_orb" | "tcdt_quad_orb") && g("path") >= 0.5 && !on_futures(x);
     if minute && x.minutes.is_none() { return Some(out); }
-    let orb_fill = |x: &Ctx, i: usize, lvl: f64, mode: f64, mult: f64, sn: usize| if minute { orb_fill_m(x, i, lvl, mode, mult, sn) } else { orb_fill(x, i, lvl, mode, mult, sn) };
+    // every minute-filled table below sends buy and sell stops (side follows the level's sign)
+    let orb_fill = |x: &Ctx, i: usize, lvl: f64, mode: f64, mult: f64, sn: usize| if minute { orb_fill_m(x, i, lvl, mode, mult, sn, lvl.signum()) } else { orb_fill(x, i, lvl, mode, mult, sn) };
     match id {
         "tcdt_oc_pattern" | "tcdt_oc_rangeexp" => {
             let t = if id == "tcdt_oc_pattern" { TABLE_A } else { TABLE_B };

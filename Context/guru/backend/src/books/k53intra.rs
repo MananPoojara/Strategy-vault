@@ -75,6 +75,15 @@ struct St { ne: usize, pos: Option<(f64, f64, usize, &'static str, At)>, done: V
 impl St {
     /// R4 #988 (a): on a session's first bar, the stale open and the late minute an order due at it fills at.
     fn bar(&mut self, z: &B) { self.late = z.late; self.print = z.m.first().map_or(f64::NAN, |q| q.o); }
+    /// R4 #988 ADDENDUM 4 (b): a limit entry (`limits` = its tags) the stale open is through and the late price is not keeps
+    /// resting: walk this bar from the late minute (returned; 0 = the whole bar) with no price moved.
+    fn rest_limits(&mut self, limits: &[u8]) -> u16 {
+        let Some((stale, p, q)) = self.late else { return 0 };
+        let worse = self.live.iter().any(|o| limits.contains(&o.tag) && if o.up { stale >= o.lv && p < o.lv } else { stale <= o.lv && p > o.lv });
+        if !worse { return 0; }
+        self.late = None;
+        q.m
+    }
     fn dir(&self) -> f64 { self.pos.map_or(0.0, |p| p.0) }
     fn enter(&mut self, d: f64, px: f64, kind: &'static str) {
         if self.dir() == d { return; }
@@ -210,7 +219,8 @@ fn fibret(x: &Ctx, from: usize, to: usize, start: u16, on: [bool; 3]) -> Vec<Tra
         st.i = z.i;
         st.bar(z);
         st.live = std::mem::take(&mut next);
-        for q in &z.m { st.walk(q, &orders, &fill); }
+        let rest = st.rest_limits(&[1, 2, 3, 4, 5, 6]);
+        for q in z.m.iter().filter(|q| q.m >= rest) { st.walk(q, &orders, &fill); }
         st.flush(&x.r[0].ticker, &mut out);
         if z.first { nh = z.h; nl = z.l; nht = z.e; nlt = z.e; ntt = true; }
         let mp = st.dir();

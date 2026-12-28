@@ -202,12 +202,14 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
     // R4 #464 (Q586): the same rule for the protective stop on a daily-path or daily-bar day (Q591, R4 #465). The first minute from the entry minute `from_min` that reaches the stop decides: a LATER
     // minute that opens beyond it fills at its open; the entry minute itself (order inside it unknown) and the session's first minute keep the level.
     let exit_fill = |j: usize, lv: f64, long: bool, from_min: usize| -> f64 {
-        crate::intraday_w2b::day(x, j).and_then(|m| m.into_iter().enumerate().skip(from_min).find(|(_, b)| if long { b.l <= lv } else { b.h >= lv }))
+        let late = crate::intraday::late_bar(j);
+        crate::intraday_w2b::day(x, j).and_then(|m| m.into_iter().enumerate().skip(from_min).find(|(_, b)| late.is_none_or(|a| b.m >= a) && if long { b.l <= lv } else { b.h >= lv }))
             .map_or(lv, |(k, b)| if k <= from_min { lv } else if long { b.o.min(lv) } else { b.o.max(lv) })
     };
     // Manage an open position on bar j; Some((price, reason)) = closed on this bar. `from_min` = the entry minute on the entry bar, else 0.
     let manage = |j: usize, p: &mut Pos, entry_bar: bool, setup_bar: bool, from_min: usize, exit_open: &mut Option<String>| -> Option<(f64, String)> {
         let long = p.dir > 0.0;
+        let (oj, hj, lj) = crate::intraday::entry_bar(x, j); // the bar from a late entry on
         if !entry_bar {
             if let Some(n) = ex.trail.filter(|&n| n > 0 && j >= n && (!ex.trail_after_half || p.half.is_some())) {
                 let lv = if long { l[j - n..j].iter().cloned().fold(f64::INFINITY, f64::min) } else { h[j - n..j].iter().cloned().fold(f64::NEG_INFINITY, f64::max) };
@@ -215,8 +217,8 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
             }
         }
         if p.stop.is_finite() {
-            let mut hit = if long { l[j] <= p.stop } else { h[j] >= p.stop };
-            let gapped = if long { o[j] <= p.stop } else { o[j] >= p.stop };
+            let mut hit = if long { lj <= p.stop } else { hj >= p.stop };
+            let gapped = if long { oj <= p.stop } else { oj >= p.stop };
             if entry_bar {
                 // exempt entry bar (opened beyond the stop / 8-Day condition-3 bar): the extreme may have come
                 // before the fill, but a close beyond the stop after a fill on the safe side means the stop was
@@ -226,12 +228,12 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
                 hit &= (!gapped && !setup_bar) || (safe_fill && closed_beyond);
             }
             if hit {
-                let px = if gapped && !entry_bar { o[j] } else if ex.book_check { p.stop } else { exit_fill(j, p.stop, long, from_min) };
+                let px = if gapped && !entry_bar { oj } else if ex.book_check { p.stop } else { exit_fill(j, p.stop, long, from_min) };
                 return Some((px, "stop".into()));
             }
         }
-        let reach = |tg: f64| if long { h[j] >= tg } else { l[j] <= tg };
-        let at = |tg: f64| if entry_bar { tg } else if long { o[j].max(tg) } else { o[j].min(tg) };
+        let reach = |tg: f64| if long { hj >= tg } else { lj <= tg };
+        let at = |tg: f64| if entry_bar { tg } else if long { oj.max(tg) } else { oj.min(tg) };
         if let Some(t) = ex.target_pct {
             let tg = p.px * (1.0 + p.dir * t);
             if reach(tg) {
@@ -273,7 +275,8 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
     // that minute's open when the minute opens beyond the level (the daily gap rule applied to minutes; NIFTYBANK 05-10-2012: the 09:51 minute opens 10246 through 11321).
     let stop_fill = |j: usize, lv: f64, long: bool| -> f64 {
         // R4 #351 (2): when that minute is the session's FIRST, the daily open stands in for the minute file's first open (they differ on some days)
-        crate::intraday_w2b::day(x, j).and_then(|m| m.into_iter().enumerate().find(|(_, b)| if long { b.h >= lv } else { b.l <= lv }))
+        let late = crate::intraday::late_bar(j);
+        crate::intraday_w2b::day(x, j).and_then(|m| m.into_iter().enumerate().find(|(_, b)| late.is_none_or(|a| b.m >= a) && if long { b.h >= lv } else { b.l <= lv }))
             .map_or(lv, |(k, b)| { let op = if k == 0 { o[j] } else { b.o }; if long { op.max(lv) } else { op.min(lv) } })
     };
     let bar_old = |j: usize, st: &mut Bst| {
@@ -398,9 +401,10 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
         if let Some(od) = pick {
             enter(st, od, j, o[j]);
             ev.push(crate::intraday_ep6::Ev { k: 0, px: o[j], up: false });
-            if entry_open_beyond_stop(od, o[j]) {
+            let px = st.pos.as_ref().map_or(o[j], |p| p.px); // the late price, when the entry moved
+            if entry_open_beyond_stop(od, px) {
                 // Q440 (R4 #427): the entry open is already beyond the initial stop: stopped at that open (zero length, no half or trail credit)
-                if let Some(p) = st.pos.take() { done(p, j, j, o[j], "stop".into(), &mut st.today, false); st.done_bar = true; ev.push(crate::intraday_ep6::Ev { k: 2, px: o[j], up: false }); }
+                if let Some(p) = st.pos.take() { done(p, j, j, px, "stop".into(), &mut st.today, false); st.done_bar = true; ev.push(crate::intraday_ep6::Ev { k: 2, px, up: false }); }
             }
         }
     };

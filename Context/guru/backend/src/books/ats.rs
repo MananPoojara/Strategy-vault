@@ -588,7 +588,8 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                 };
                 let o_i = o[i];
                 let walk = |z: &mut Ab, g: &[crate::intraday_ep6::Seg]| ats_walk(o_i, d, entry_bar, lv, s, &tgf, z, g);
-                let mut z = Ab { filled: (!entry_bar || !lv.is_finite()).then_some(p.px), ..Ab::default() }; // an open fill keeps the price really paid
+                let paid = !lv.is_finite() && crate::intraday::late_bar(i).is_some(); // a late open fill keeps the price really paid (SPX only)
+                let mut z = Ab { filled: (!entry_bar || paid).then_some(p.px), ..Ab::default() };
                 let day = crate::intraday_ep6::resolve_conv(x, i, true, &mut z, |_| {},
                     |q, hf| { let mut e = walk(q, &[]); e.extend(walk(q, &crate::intraday_ep6::bar_segs(o[i], h[i], l[i], c[i], hf))); e }, &walk);
                 p.od = if entry_bar { day } else { p.od.worst(day) };

@@ -1190,8 +1190,9 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(usize
                 };
                 // R4 #988 (a): an order the first minute print is already through, where the daily open is not
                 let late = match od { E::Stop(lv) => crate::intraday::late_through(x, i, dir, lv), E::Limit(lv) => crate::intraday::late_through(x, i, -dir, lv), _ => None };
-                if let (false, Some((p, _))) = (at_open, late) { pos = Some(mk(dir, i, p, "stop")); break; }
-                if at_open { pos = Some(mk(dir, i, crate::intraday::open_entry(x, i, o).0, if matches!(od, E::Open) { "open" } else { "stop" })); break; }
+                let fill = |p: f64| match od { E::Limit(lv) => crate::intraday::limit_fill(x, i, dir, lv, p), _ => Some(p) };
+                if let (false, Some((p, _))) = (at_open, late) { let Some(p) = fill(p) else { continue }; pos = Some(mk(dir, i, p, "stop")); break; }
+                if at_open { let Some(p) = fill(crate::intraday::open_entry(x, i, o).0) else { continue }; pos = Some(mk(dir, i, p, if matches!(od, E::Open) { "open" } else { "stop" })); break; }
             }
         }
         // 3. intrabar path; EP6: an order-dependent day of an EP6 id is walked on the real 1-minute path (intraday_ep6::resolve)

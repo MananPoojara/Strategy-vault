@@ -397,7 +397,8 @@ pub fn window(id: &str, x: &crate::connors::Ctx, from: usize, to: usize, p: &Par
 /// the module's own daily rule `conv` (e.g. the stop first). Returns the exit (price, reason) and how the day was decided.
 pub fn stop_target(x: &crate::connors::Ctx, t: usize, dir: f64, stop: f64, tgt: f64, on: bool, why: (&'static str, &'static str),
     conv: impl Fn() -> Option<(f64, &'static str)>) -> (Option<(f64, &'static str)>, Day) {
-    let gap = |lv: f64, with: bool| lv.is_finite() && if (dir > 0.0) == with { x.o[t] >= lv } else { x.o[t] <= lv };
+    let (o, h, l) = crate::intraday::entry_bar(x, t);
+    let gap = |lv: f64, with: bool| lv.is_finite() && if (dir > 0.0) == with { o >= lv } else { o <= lv };
     if !on || !stop.is_finite() || !tgt.is_finite() || gap(stop, false) || gap(tgt, true) { return (conv(), Day::Plain); }
     let walk = |s: &mut Option<(f64, &'static str)>, segs: &[Seg]| -> Vec<Ev> {
         for g in segs {
@@ -408,7 +409,7 @@ pub fn stop_target(x: &crate::connors::Ctx, t: usize, dir: f64, stop: f64, tgt: 
         vec![]
     };
     let mut st = None;
-    let day = resolve_conv(x, t, true, &mut st, |z| *z = conv(), |z, hf| walk(z, &bar_segs(x.o[t], x.h[t], x.l[t], x.c[t], hf)), walk);
+    let day = resolve_conv(x, t, true, &mut st, |z| *z = conv(), |z, hf| walk(z, &bar_segs(o, h, l, x.c[t], hf)), walk);
     (st, day)
 }
 

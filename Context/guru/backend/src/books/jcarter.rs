@@ -249,6 +249,7 @@ fn propulsion(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
                    else if x.o[i] >= bid { Some(x.o[i]) } else if x.h[i] >= bid { Some(bid) } else { None };
         let Some(px) = fill else { continue };
         let px = crate::intraday::open_entry(x, i, px).0; // R4 #988 (a)
+        let Some(px) = crate::intraday::limit_fill(x, i, d, bid, px) else { continue };
         let pct = px * (1. - d * sp);
         let st = if d > 0. { s[k].min(pct) } else { s[k].max(pct) };
         let mut t = new_trade(d, i, px, "limit"); t.signal_i = k;

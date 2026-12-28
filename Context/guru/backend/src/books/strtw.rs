@@ -688,7 +688,9 @@ fn run_gated(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, ok: &[bool])
                 let (lv_in, lv_out) = if long { (vlo, vhi) } else { (vhi, vlo) };
                 // R4 #988 (a): an entry order already through at the open fills at the late price
                 let late = crate::intraday::late_through(x, i, -d, lv_in);
-                let gapped = late.is_some() || if long { o < vlo } else { o > vhi };
+                // a limit: never filled worse than the level (ADDENDUM 4 (b))
+                let limit = match late { Some(l) => match crate::intraday::limit_fill(x, i, d, lv_in, l.0) { Some(f) => Some(f), None => continue }, None => None };
+                let gapped = limit.map_or(if long { o < vlo } else { o > vhi }, |f| late.is_some_and(|l| f == l.0));
                 let oe = late.map_or(o, |l| l.0);
                 let walk = |z: &mut Mw, g: &[crate::intraday_ep6::Seg]| meander_walk(oe, cl, d, lv_in, lv_out, risk, z, g);
                 let mut z = Mw::default();

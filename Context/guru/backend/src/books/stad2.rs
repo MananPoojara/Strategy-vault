@@ -313,7 +313,9 @@ impl<'a> Eng<'a> {
         let mut done = vec![false; ords.len()];
         macro_rules! fire { ($k:expr, $px:expr) => {{
             done[$k] = true; let od = ords[$k]; let was = self.pos;
-            let px = if matches!(od.a, A::Buy | A::Sell) { crate::intraday::open_entry(self.x, i, $px).0 } else { $px }; // R4 #988 (a)
+            let px = if matches!(od.a, A::Buy | A::Sell) { let p = crate::intraday::open_entry(self.x, i, $px).0;
+                match od.p { P::Lim(lv) => crate::intraday::limit_fill(self.x, i, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p), _ => Some(p) } } else { Some($px) }; // R4 #988 (a), ADDENDUM 4 (b)
+            if let Some(px) = px {
             self.exec(&od, i, px, kind_of(&od), i - 1);
             if matches!(od.a, A::Buy | A::Sell) && self.pos != was {
                 if od.prot.is_finite() {
@@ -322,6 +324,7 @@ impl<'a> Eng<'a> {
                 }
                 for so in self.set_orders(i) { ords.push(so); done.push(false); }
             }
+        }
         }}; }
         for pass in 0..2 {
             for k in 0..ords.len() {

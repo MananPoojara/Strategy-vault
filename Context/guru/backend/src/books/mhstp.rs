@@ -368,7 +368,7 @@ fn signal(b: &Bars, dnf: &[Conj], i: usize) -> bool {
 /// Fixed target/stop around the fill. Same bar: a gap through a level fills at the open; if the bar's range
 /// holds both levels the stop is assumed first (book silent; conservative).
 fn exit_on(x: &Ctx, i: usize, dir: f64, tp: f64, sp: f64) -> Option<(f64, &'static str)> {
-    let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
+    let (o, h, l) = crate::intraday::entry_bar(x, i);
     if dir > 0. {
         if o <= sp { Some((o, "stop (opened through)")) } else if o >= tp { Some((o, "target (opened through)")) }
         else if l <= sp { Some((sp, "stop")) } else if h >= tp { Some((tp, "target")) } else { None }

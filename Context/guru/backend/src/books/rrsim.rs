@@ -115,7 +115,7 @@ impl<'a> Eng<'a> {
         for pass in 0..2 {
             for (k, od) in ords.iter().enumerate() {
                 let is_exit = matches!(od.a, A::Xl | A::Xs);
-                if matches!(od.p, P::Mkt) && (pass == 0) == is_exit && !done[k] && self.s.valid(od) { done[k] = true; let px = if is_exit { op } else { crate::intraday::open_entry(x, i, op).0 }; self.s.exec(od, i, px, "open", i - 1); }
+                if matches!(od.p, P::Mkt) && (pass == 0) == is_exit && !done[k] && self.s.valid(od) { done[k] = true; let px = if is_exit { op } else { crate::intraday::open_entry(x, i, op).0 }; self.s.exec(od, i, px, "open", i - 1); } // market orders: no limit
             }
         }
         // the entry price is known once the open orders have filled
@@ -132,7 +132,9 @@ impl<'a> Eng<'a> {
                 P::Lim(s) => if rising(od.a) { crate::intraday::px_le(op, s) } else { crate::intraday::px_ge(op, s) },
                 P::Mkt | P::FillStop(_) => false,
             }).map(|(k, _)| k);
-            match hit { Some(k) => { done[k] = true; let od = ords[k]; let px = if matches!(od.a, A::Buy | A::Sell) { crate::intraday::open_entry(x, i, op).0 } else { op }; self.s.exec(&od, i, px, kind(&od), i - 1); } None => break }
+            match hit { Some(k) => { done[k] = true; let od = ords[k]; let px = if matches!(od.a, A::Buy | A::Sell) { let p = crate::intraday::open_entry(x, i, op).0;
+                match od.p { P::Lim(lv) => crate::intraday::limit_fill(x, i, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p), _ => Some(p) } } else { Some(op) };
+                if let Some(px) = px { self.s.exec(&od, i, px, kind(&od), i - 1); } } None => break }
         }
         self.drain(crate::intraday_ep6::Day::Plain);
         if self.ep6 {

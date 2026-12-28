@@ -82,9 +82,11 @@ impl St<'_> {
     fn fill(&mut self, i: usize, o: &Ord, px: f64) -> bool {
         let kind = match o.ty { Ty::Mkt => "open", Ty::Stop => "stop", Ty::Limit => "limit" };
         if o.entry {
-            match &self.pos { Some(p) if p.dir == o.dir => return false, Some(_) => self.close(i, px, &format!("Reversed by {}", o.tag), i), None => {} }
-            let px = crate::intraday::open_entry(self.x, i, px).0; // R4 #988 (a)
-            self.open(i, o.dir, px, kind);
+            if self.pos.as_ref().is_some_and(|p| p.dir == o.dir) { return false; }
+            let late = crate::intraday::open_entry(self.x, i, px).0; // R4 #988 (a)
+            let Some(late) = (if o.ty == Ty::Limit { crate::intraday::limit_fill(self.x, i, o.dir as f64, o.px, late) } else { Some(late) }) else { return false };
+            if self.pos.is_some() { self.close(i, px, &format!("Reversed by {}", o.tag), i); }
+            self.open(i, o.dir, late, kind);
             true
         } else {
             match &self.pos { Some(p) if p.dir == o.dir && p.id == o.pid => {} _ => return false }
