@@ -8,7 +8,8 @@ use crate::intraday_ep::{nbars, session_close, Book as Minute, Fill};
 pub const REVIEWED: &[&str] = &["kftsm5_force13", "kftsm5_vwmacd", "kftsm5_stokes_rsi2d", "kftsm5_fade_fast",
     "kftsm5_ma40_stoch5", "kftsm5_midday_sr", "kftsm5_gap_hl", "kftsm5_first_bar", "kftsm5_corn_seasonal", "kftsm5_corn_bear", "kftsm5_kurt_fade", "kftsm5_shock_fade",
     "kftsm5_key_reversal", "kftsm5_inside3", "kftsm5_star",
-    "kftsm5_jackson", "kftsm5_lorca", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall"];
+    "kftsm5_jackson", "kftsm5_lorca", "kftsm5_kst", "kftsm5_williams_r", "kftsm5_putcall",
+    "kftsm5_divindex", "kftsm5_dmi2", "kftsm5_donchian520", "kftsm5_ewo", "kftsm5_rattlesnake"];
 /// Corn future only (registered in futures.rs, not by ADMISSION below).
 pub const FUT: &[&str] = &["kftsm5_corn_seasonal", "kftsm5_corn_bear"];
 /// Rules on 1-minute bars (admitted through intraday_ep, not by ADMISSION below).
@@ -126,6 +127,29 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Do not place a stop for the next 2 bars\", then \"a sell stop below the low of the entry bar or following two bars, whichever is lower\" (mirrored); \"Exit on the close if not stopped out\" (5th ed., PDF p.796)",
             "A|PDF p.796: \"does show profits for gold from 2000 using 20-minute bars, and for U.S. 30-year bonds using a volatility factor of 2.5\"; no figures."],
           "[Declared adaptation] SPY and NIFTY minute bars; the book shows gold and bond futures, whose minute bars this page does not serve. [Declared readings] The average is the same time-of-day bar over the previous 100 days. The stop is one tick beyond. A signal while a trade is open, or on the day's last bar, is ignored."),
+        d("kftsm5_divindex", "Kaufman divergence index: buy under the lower band in an uptrend, out at zero", "Both", false, &[
+            "F|DI is the 10-day average minus the 40-day average, divided by the squared standard deviation of 1-day price changes over 40 days; \"Bandt = stdev(DIt, slow period) Upper bandt = factor x Bandt\", factor 1.0 (5th ed., PDF p.404)",
+            "E|\"Buy when the DI moves below the lower band while in an uptrend Sell when the DI moves above the upper band while in a downtrend\" (5th ed., PDF p.405)",
+            "X|\"Exit longs and shorts when the DI crosses zero\" (5th ed., PDF p.405)"],
+          "[Declared readings] The trend is up or down by the last one-day change of the 40-day average. A move below or above a band is a close beyond it. Orders at the close."),
+        d("kftsm5_dmi2", "Kaufman / Colby 2-day directional movement", "Both", false, &[
+            "E|\"Enter a new long position when the 2-day PDI > the 2-day MDI or the 2-day ADX > the 2-day smoothing of the ADX\"; shorts are the opposite rules (5th ed., PDF p.1088)",
+            "X|\"Close out a long position when the 2-day PDI < the 2-day MDI or the 2-day ADX < the 2-day smoothing of the ADX\"; all orders on the close (5th ed., PDF p.1088)"],
+          "[Declared readings] The printed entry and exit can both be true on one day; the exit wins, so a long is held only while both conditions hold, a short only while both are reversed. The smoothing of the ADX is its 2-day simple average. Wilder smoothing for the 2-day DI and ADX. The page tests the Dow industrials."),
+        d("kftsm5_donchian520", "Kaufman / Donchian 5- and 20-day averages with an ATR penetration", "Both", false, &[
+            "E|\"If position is not long and Close > MA5 (t-1) + 1 ATR (t-1) and close > MA20 (t-1) + 1 ATR (t-1) then buy\"; mirrored for short sales (5th ed., PDF p.372)",
+            "X|\"If position is long and (Close < MA5 - 1 ATR or close < MA20 - 1 ATR) then exit long position\", on the previous day's values; mirrored for shorts (5th ed., PDF p.372)"],
+          "[Declared reading] The average true range is 20 days (\"based on the longer moving average\"), smoothed by Wilder. Orders at the close of the signal day."),
+        d("kftsm5_ewo", "Kaufman / Ruggiero Elliott wave oscillator trend (5- and 35-day averages)", "Both", false, &[
+            "F|\"EWO = average(mean,5) - average(mean,35)\", mean = (high + low) / 2 (5th ed., PDF p.678)",
+            "E|A new up trend begins at a new n-period EWO high, or with EWO < 0 and the trend down when \"EWO > trigger*lowest(EWO,n)\"; down trends mirrored (5th ed., PDF p.678)",
+            "X|The opposite trend closes the trade and reverses it"],
+          "[Declared readings] Two unstated choices: n = 35 days; trigger = 0.7. The position follows the trend state."),
+        d("kftsm5_rattlesnake", "Kaufman / Williams rattlesnake: band squeeze, then the Chaikin money flow crosses zero", "Both", true, &[
+            "F|A 20-day, 2 standard deviation Bollinger band, a 20-day Keltner channel and a 21-day Chaikin oscillator (5th ed., PDF p.350)",
+            "E|\"The Bollinger bands constrict to inside the Keltner Channel while the Chaikin Oscillator is below zero. The Chaikin Oscillator crosses above the zero line\"; shorts mirrored (5th ed., PDF p.350)",
+            "X|The opposite signal (our choice; the page gives no exit)."],
+          "[Declared readings] Three unstated choices: Keltner channel = 20-day average of (H+L+C)/3 plus and minus 1 x the 20-day average range; the 21-day oscillator is Chaikin money flow (sum of close-location x volume over sum of volume); the squeeze is read on the day before the cross."),
     ]
 }
 
@@ -136,6 +160,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm5_kst" => ("kftsm5_kst", "Kaufman / Pring KST with ROC line", "weekly"),
         "kftsm5_williams_r" => ("kftsm5_williams_r", "Kaufman / Williams %R set-up", "20%"),
         "kftsm5_putcall" => ("kftsm5_putcall", "Kaufman put/call 65%", "10-day"),
+        "kftsm5_divindex" => ("kftsm5_divindex", "Kaufman divergence index", "10 / 40"),
+        "kftsm5_dmi2" => ("kftsm5_dmi2", "Kaufman / Colby 2-day DMI", "2-day"),
+        "kftsm5_donchian520" => ("kftsm5_donchian520", "Kaufman / Donchian 5 and 20 with ATR", "5 / 20"),
+        "kftsm5_ewo" => ("kftsm5_ewo", "Kaufman / Elliott wave oscillator trend", "5 / 35"),
+        "kftsm5_rattlesnake" => ("kftsm5_rattlesnake", "Kaufman / Williams rattlesnake", "20 / 21"),
         "kftsm5_vix_ema" => ("kftsm5_vix_ema", "Kaufman / MarketSci VIX averages", "10-day"),
         "kftsm5_force13" => ("kftsm5_force13", "Kaufman / Elder Force Index trend", "13-day"),
         "kftsm5_key_reversal" => ("kftsm5_key_reversal", "Kaufman key reversal day", "1.5x true range"),
@@ -173,6 +202,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_inside3" => vec![p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.)],
         "kftsm5_star" => vec![p("avg", "Average body days (printed 20)", 20., 5., 100., 1.)],
         "kftsm5_jackson" => vec![],
+        "kftsm5_divindex" => vec![p("fast", "Fast average days", 10., 2., 100., 1.), p("slow", "Slow average and deviation days", 40., 3., 300., 1.), p("f", "Band factor", 1.0, 0.1, 4., 0.1)],
+        "kftsm5_dmi2" => vec![p("n", "DMI days", 2., 2., 30., 1.)],
+        "kftsm5_donchian520" => vec![p("fast", "Fast average days", 5., 2., 100., 1.), p("slow", "Slow average and ATR days", 20., 3., 300., 1.), p("k", "ATR multiple", 1.0, 0., 4., 0.25)],
+        "kftsm5_ewo" => vec![p("n", "Extreme days (not printed)", 35., 5., 200., 1.), p("trigger", "Trigger fraction of the extreme (not printed)", 0.7, 0., 1., 0.05)],
+        "kftsm5_rattlesnake" => vec![],
         "kftsm5_lorca" => vec![p("bar", "Bar minutes (30; the figure also shows 60)", 30., 30., 60., 30.)],
         "kftsm5_kst" => vec![p("line", "ROC line: 0 = 18 weeks smoothed 9, 1 = 9-period ROC", 0., 0., 1., 1.), p("fourth", "Fourth term ROC length (formula 6, list 9)", 6., 6., 9., 3.), p("scale", "KST divided by (10; 1 = as printed)", 10., 1., 10., 9.)],
         "kftsm5_williams_r" => vec![p("two", "Close above: 0 = the previous close, 1 = both previous closes", 0., 0., 1., 1.)],
@@ -289,6 +323,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let Some(v) = x.series(super::phbt::CBOE_PCR) else { return Some(vec![]) };
             putcall(x, v, from, to, len("n"), g("level"), g("buy") >= 0.5)
         }
+        "kftsm5_divindex" => divindex(x, from, to, len("fast"), len("slow"), g("f")),
+        "kftsm5_dmi2" => dmi2(x, from, to, len("n")),
+        "kftsm5_donchian520" => donchian520(x, from, to, len("fast"), len("slow"), g("k")),
+        "kftsm5_ewo" => ewo(x, from, to, len("n"), g("trigger")),
+        "kftsm5_rattlesnake" => rattlesnake(x, from, to),
         "kftsm5_star" => {
             let k = len("avg");
             let body: Vec<f64> = (0..n).map(|i| x.c[i] - x.o[i]).collect();
@@ -353,6 +392,100 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             pos.done(to, x.c[to])
         }
     })
+}
+
+/// Simple average and population deviation of v[t+1-n..=t]; NaN before n values.
+fn mean_sd(v: &[f64], t: usize, n: usize) -> (f64, f64) {
+    if t + 1 < n { return (f64::NAN, f64::NAN); }
+    let w = &v[t + 1 - n..=t];
+    let m = w.iter().sum::<f64>() / n as f64;
+    (m, (w.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / n as f64).sqrt())
+}
+
+fn divindex(x: &Ctx, from: usize, to: usize, fast: usize, slow: usize, f: f64) -> Vec<Trade> {
+    let c = &x.c;
+    let diff: Vec<f64> = (0..c.len()).map(|t| if t == 0 { f64::NAN } else { c[t] - c[t - 1] }).collect();
+    let ma = |t: usize, n: usize| mean_sd(c, t, n).0;
+    let di: Vec<f64> = (0..c.len()).map(|t| { let s = mean_sd(&diff, t, slow).1; (ma(t, fast) - ma(t, slow)) / (s * s) }).collect();
+    let mut pos = Book::new();
+    for t in from.max(1)..=to {
+        let (side, v) = (pos.side(), di[t]);
+        if side * v > 0.0 || (side != 0.0 && v == 0.0) { pos.exit(t, c[t], "index crossed zero"); }
+        let band = f * mean_sd(&di, t, slow).1;
+        let trend = ma(t, slow) - ma(t - 1, slow);
+        if t < to && v < -band && trend > 0.0 { pos.enter(1.0, t, c[t], "close"); }
+        if t < to && v > band && trend < 0.0 { pos.enter(-1.0, t, c[t], "close"); }
+    }
+    pos.done(to, c[to])
+}
+
+fn dmi2(x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
+    let mirror: Vec<_> = x.r.iter().map(|r| { let mut m = r.clone(); (m.high, m.low, m.close) = (-r.low, -r.high, -r.close); m }).collect();
+    let (pdi, adx) = crate::connors::dmi(&x.r, n);
+    let mdi = crate::connors::dmi(&mirror, n).0;
+    let mut pos = Book::new();
+    for t in from.max(1)..=to {
+        let sm = (adx[t] + adx[t - 1]) / 2.0;
+        let up = crate::connors::di_gt(pdi[t], mdi[t]);
+        let down = crate::connors::di_gt(mdi[t], pdi[t]);
+        let (rise, fall) = (adx[t] > sm + 1e-9, adx[t] < sm - 1e-9);
+        let want = if up && rise { 1.0 } else if down && fall { -1.0 } else { 0.0 };
+        if pos.side() != 0.0 && pos.side() != want { pos.exit(t, x.c[t], "a condition turned"); }
+        if want != 0.0 && t < to { pos.enter(want, t, x.c[t], "close"); }
+    }
+    pos.done(to, x.c[to])
+}
+
+fn donchian520(x: &Ctx, from: usize, to: usize, fast: usize, slow: usize, k: f64) -> Vec<Trade> {
+    let atr = crate::connors::atr(&x.r, slow);
+    let mut pos = Book::new();
+    for t in from.max(1)..=to {
+        let (a, b) = (mean_sd(&x.c, t - 1, fast).0, mean_sd(&x.c, t - 1, slow).0);
+        let band = k * atr[t - 1];
+        if !(a.is_finite() && b.is_finite() && band.is_finite()) { continue; }
+        let c = x.c[t];
+        let (above, below) = (c > a.max(b) + band, c < a.min(b) - band);
+        let out_long = c < a.max(b) - band;
+        let out_short = c > a.min(b) + band;
+        if (pos.side() > 0.0 && out_long) || (pos.side() < 0.0 && out_short) { pos.exit(t, c, "back through an average"); }
+        if t < to && above { pos.enter(1.0, t, c, "close"); }
+        if t < to && below { pos.enter(-1.0, t, c, "close"); }
+    }
+    pos.done(to, x.c[to])
+}
+
+fn ewo(x: &Ctx, from: usize, to: usize, n: usize, trigger: f64) -> Vec<Trade> {
+    let mean: Vec<f64> = x.r.iter().map(|r| (r.high + r.low) / 2.0).collect();
+    let e: Vec<f64> = (0..mean.len()).map(|t| mean_sd(&mean, t, 5).0 - mean_sd(&mean, t, 35).0).collect();
+    let mut pos = Book::new();
+    let mut trend = 0.0;
+    for t in (34 + n)..=to {
+        let w = &e[t + 1 - n..=t];
+        let (hi, lo) = (w.iter().copied().fold(f64::MIN, f64::max), w.iter().copied().fold(f64::MAX, f64::min));
+        if e[t] >= hi || (trend < 0.0 && e[t] < 0.0 && e[t] > trigger * lo) { trend = 1.0; }
+        else if e[t] <= lo || (trend > 0.0 && e[t] > 0.0 && e[t] < trigger * hi) { trend = -1.0; }
+        if t >= from && t < to && trend != 0.0 { pos.enter(trend, t, x.c[t], "close"); }
+    }
+    pos.done(to, x.c[to])
+}
+
+fn rattlesnake(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let typ: Vec<f64> = x.r.iter().map(|r| (r.high + r.low + r.close) / 3.0).collect();
+    let range: Vec<f64> = x.r.iter().map(|r| r.high - r.low).collect();
+    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+    let flow: Vec<f64> = x.r.iter().zip(&vol).map(|(r, v)| if r.high > r.low { (2.0 * r.close - r.high - r.low) / (r.high - r.low) * v } else { 0.0 * v }).collect();
+    let cmf = |t: usize| mean_sd(&flow, t, 21).0 / mean_sd(&vol, t, 21).0;
+    let squeeze = |t: usize| {
+        let ((m, sd), k, w) = (mean_sd(&x.c, t, 20), mean_sd(&typ, t, 20).0, mean_sd(&range, t, 20).0);
+        m + 2.0 * sd < k + w && m - 2.0 * sd > k - w
+    };
+    let mut pos = Book::new();
+    for t in from.max(1)..to {
+        let (was, now) = (cmf(t - 1), cmf(t));
+        if was < 0.0 && now > 0.0 && squeeze(t - 1) { pos.enter(1.0, t, x.c[t], "close"); }
+        if was > 0.0 && now < 0.0 && squeeze(t - 1) { pos.enter(-1.0, t, x.c[t], "close"); }
+    }
+    pos.done(to, x.c[to])
 }
 
 /// Month-end rules on the position of the unadjusted close in the same month's 5-year range. No trades without RAW.Close.
