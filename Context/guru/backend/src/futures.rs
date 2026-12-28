@@ -1240,7 +1240,7 @@ const CARDS_K1CB: &[(&str, &str, &str)] = &[
 ];
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    LATE.get_or_init(|| [CARDS_K1CB, CARDS_K1LW, CARDS_K1ENG, CARDS_K1PR, CARDS_K2FX, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K6MR, CARDS_K4JG, CARDS_K4JC, CARDS_K4SC, CARDS_K2LW, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
+    LATE.get_or_init(|| [CARDS_K1CB, CARDS_K1LW, CARDS_K1ENG, CARDS_K1PR, CARDS_K2FX, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K6MR, CARDS_K4JG, CARDS_K4JC, CARDS_K4SC, CARDS_K6CMD, CARDS_K2LW, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
 }
 const SFOTN: &str = "Jerry Toepke (MRCI), SFO Magazine V2#6 p.64 and V3#3 PDF p.128: printed seasonal windows run on the Norgate back-adjusted continuous contract of the market (#340); UNVERIFIED"; // lane K4
 const ILMER: &str = "Antti Ilmanen, Expected Returns (Wiley 2011), section 14.2 and Table 14.1 (pdf p.119): the monthly 12-month moving-average trend rule on nine commodity futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's nearby contract).";
@@ -2452,5 +2452,6 @@ mod evening_open_tests {
         for id in super::EVENING_OPEN_IDS { assert!(cat.iter().any(|d| d.id == *id), "{id}"); }
     }
 }
+const CARDS_K6CMD: &[(&str, &str, &str)] = &[("rrlft_commando2", "&SP", "Commando II build 5.225 (commandotrader.com), written for the E-mini S&P 500, run on the Norgate S&P 500 continuous future.")];
 const SCGSP: &str = "Keith Schap, The Complete Guide to Spread Trading (2005) ch.8: the Kansas City wheat / Chicago corn protein-indifference spread on the Norgate continuous contracts.";
 const CARDS_K4SC: &[(&str, &str, &str)] = &[("scgsp_kc_wheat_corn", "&KE", SCGSP)];

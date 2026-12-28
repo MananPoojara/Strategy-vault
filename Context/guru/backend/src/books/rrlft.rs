@@ -21,6 +21,10 @@ const SCHAFF_NOTE: &str = "Source: USB HDD 1/MetaStock/@Systems & Indicators/Sch
 Two labelled choices: (1) an expert symbol names no fill, so it fills at the next bar's open (R4 #469 (a)); (2) State going straight from long to short (or back) reverses the position, although only the Enter symbol of the new side shows. \
 Wilders() is MetaStock's smoothing, seeded with the plain average of its first n values; a bar with HHV = LLV keeps the previous ST. Daily indices, ETFs and stocks, US and India, are a declared application.";
 
+const COMMANDO_NOTE: &str = "Source: USB HDD 1/TradeStation Systems & Indicators/Commando II Software Suite Build 50225 + Manual (commandotrader.com)/Code.rar -> C-II BUILD 5.225.txt, CommandoBUYfilterA.txt. \
+The program is written for the E-mini S&P ('CME MINI S&P'); it runs here on the Norgate S&P 500 continuous future (back-adjusted daily bars, from 1982) with the E-mini's figures: 50 dollars a point, so the money stop is 20 points, the range filter 60 points, and a tick of 0.25. \
+Three choices: (1) ADXClassic (not in the archive) read as Wilder's ADX; (2) the E-mini point value on the S&P 500 series; (3) the long and the short code run on one chart and share one position. The licence gate (LockFlag) is not a trading rule. Only the daily branch is run.";
+
 pub const BOOK: &str = "rrlft";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -49,20 +53,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"EL:=(C>tr AND Ref(C,-1)< tr AND bb<bs) OR (Cross(C,tr) AND bb<bs); ES:=(C<tr AND Ref(C,-1)> tr AND bb>bs) OR (Cross(tr,C) AND bb>bs); State:=If(Cum(1)=1,0,If(EL,1,If(ES,-1,If((CL AND PREV=1) OR (CS AND PREV=-1),0,PREV))))\"; Enter Long / Enter Short when State turns 1 / -1",
               "X|\"CL:=Cross(75,stc) OR Cross(tr,C); CS:=Cross(stc,25) OR Cross(C,tr)\"; Close Long / Close Short when State turns 0; no stop loss"],
             SCHAFF_NOTE),
-        sdef(BOOK, "rrlft_commando2", "Commando II build 5.225 (commandotrader.com), daily branch", "RAR leftovers (not runnable)", "Long/Short",
-            Status::NotTestable("the entry filter calls ADXClassic(Length) whose body is not in the archive (TradeStation built-in, formula not on the drive), and the whole signal block runs only 'IF LockFlag' where LockFlag = LTInitializeFromIni from CTS1LOCK32.DLL; the risk filters are dollars per contract (RANGE_TOL 3000 / BigPointValue, MMS_Exit 1000) of the E-mini S&P ('CME MINI S&P')"),
-            &["E|\"IF Filter and pos[1]<>1 AND OK2TRADE_2 AND RangeOK AND MA_UP then ... fall_line=true; bp=(h+dif)\" ... \"Buy (\\\"LE\\\") Multiplier contracts next bar at Round2Fraction(bp) stop\" (datacompression>1 uses ma1 = xaverage(c,10), ma2 = xaverage(c,20))",
-              "F|OK2TRADE_2 = _CommandoBUYfilterA(true,10,20,11): 'ADX=ADXClassic(Length)' ... 'If MRO(ADX[0]<ADX[1] and ... ADX[3]<ADX[4], 5, 1)[1] > -1 Then ADX_UP=false'"],
-            "Source: USB HDD 1/TradeStation Systems & Indicators/Commando II Software Suite Build 50225 + Manual (commandotrader.com)/Code.rar -> C-II BUILD 5.225.txt (1,105 lines), CommandoBUYfilterA.txt, CommandoSELLfilterA.txt, Sl_Tck.txt."),
+        sdef(BOOK, "rrlft_commando2", "Commando II build 5.225 (commandotrader.com), daily branch, on the S&P 500 future", "Commando II (commandotrader.com, TradeStation code)", "Long/Short",
+            Status::Live,
+            &["E|\"IF Filter and pos[1]<>1 AND OK2TRADE_2 AND RangeOK AND MA_UP then ... bp=(h+dif)\" two bars after a new 36-bar high made in a rising trend; \"Buy (\\\"LE\\\") Multiplier contracts next bar at Round2Fraction(bp) stop\" (daily bars: ma1=xaverage(c,10), ma2=xaverage(c,20))",
+              "F|OK2TRADE_2 = _CommandoBUYfilterA(true,10,20,11): 'ADX=ADXClassic(Length)' ... 'If MRO(ADX[0]<ADX[1] and ... ADX[3]<ADX[4], 5, 1)[1] > -1 Then ADX_UP=false'; short entries mirror without the ADX filter (OK2TRADE_3=true)",
+              "X|MMS stop 1,000 dollars from the entry, held or raised for 54 bars, then raised to break-even when the close is at or above the entry; at break-even the long side sends a LIMIT sell there; when the 18-bar regression line turns down or crosses under the 28-bar one and the close is in profit, a limit one quarter point above the open (shorts mirror)"],
+            COMMANDO_NOTE),
     ]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == "rrlft_trendywendy" { return Some(("rrlft_trendywendy", "TrendyWendy (impressivetrading.com)", "MACD 7/10/4 + ATR parabolic trail")); }
+    if id == "rrlft_commando2" { return Some(("rrlft_commando2", "Commando II (commandotrader.com)", "36-bar breakout with ADX filter")); }
     if id == "rrlft_schaff" { return Some(("rrlft_schaff", "MetaStock expert: Schaff Trend Cycle", "Schaff cycle 10/23/50 + trigger line")); }
     id.starts_with("rrlft_").then_some(("rrlft", "RAR leftovers (not runnable)", "catalogue only"))
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "rrlft_commando2" { return Some(vec![pd("bpv", "Dollars per index point (E-mini 50)", 50., 50., 500., 50.)]); }
     if id == "rrlft_schaff" {
         return Some(vec![pd("cycle", "Schaff cycle length", 10., 2., 100., 1.), pd("sh", "Short period", 23., 5., 50., 1.), pd("lg", "Long period", 50., 20., 200., 1.)]);
     }
@@ -74,12 +81,118 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     ])
 }
 
-pub fn reviewed(id: &str) -> bool { id == "rrlft_trendywendy" || id == "rrlft_schaff" }
+pub fn reviewed(id: &str) -> bool { matches!(id, "rrlft_trendywendy" | "rrlft_schaff" | "rrlft_commando2") }
+
+/// Value of the n-bar least-squares line at bar i (EasyLanguage LinearRegValue(c, n, 0)).
+fn linreg(v: &[f64], n: usize, i: usize) -> f64 {
+    if i + 1 < n { return f64::NAN; }
+    let (w, mx) = (&v[i + 1 - n..=i], (n - 1) as f64 / 2.0);
+    let my = w.iter().sum::<f64>() / n as f64;
+    let (mut sxy, mut sxx) = (0.0, 0.0);
+    for (k, y) in w.iter().enumerate() { sxy += (k as f64 - mx) * (y - my); sxx += (k as f64 - mx).powi(2); }
+    my + sxy / sxx * mx
+}
+
+/// One side of the Commando II entry logic; the short side runs on negated prices.
+#[derive(Default, Clone)]
+struct Side { hibar: usize, hibar_hi: f64, trigger: f64, armed: bool, bp: Vec<f64>, stop: f64 }
+
+/// Commando II build 5.225, daily branch. `bpv` = dollars per point; MinMove 25 / PriceScale 100 (E-mini tick 0.25).
+fn commando(x: &Ctx, from: usize, to: usize, bpv: f64) -> Vec<Trade> {
+    const TICK: f64 = 0.25;
+    let len = x.c.len();
+    let (mms, rmax, be_step) = (1000. / bpv, 3000. / bpv, 5. * 25. / bpv);
+    let r2f = |v: f64| (v / TICK).round() * TICK;
+    let (ma1, ma2) = (xavg(&x.c, 10), xavg(&x.c, 20));
+    let adx = crate::books::sctraub::dmi(x, 11).2;
+    let (fast, slow) = (sma(&x.c, 10), sma(&x.c, 20));
+    let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
+    // long side on the prices, short side on the negated prices (high and low swap)
+    let (h, l): ([Vec<f64>; 2], [Vec<f64>; 2]) = ([x.h.to_vec(), neg(&x.l)], [x.l.to_vec(), neg(&x.h)]);
+    let m1 = [ma1.clone(), neg(&ma1)];
+    let m2 = [ma2.clone(), neg(&ma2)];
+    let c = [x.c.to_vec(), neg(&x.c)];
+    let mut sd: [Side; 2] = [Side { bp: vec![0.0; len], ..Default::default() }, Side { bp: vec![0.0; len], ..Default::default() }];
+    for s in &mut sd { s.hibar_hi = f64::NEG_INFINITY; }
+    let (mut ok, mut prev_pos) = (false, 0);
+    run_ts(x, from, to, |i, st, _now, next| {
+        if i == 0 { return; }
+        for s in &mut sd { s.bp[i] = s.bp[i - 1]; }
+        // ADXClassic filter of the long side
+        if fast[i] - slow[i] != 0.0 && adx[i] != 0.0 && i >= 10 {
+            ok = !(i - 5..i).any(|j| (0..4).all(|k| adx[j - k] < adx[j - k - 1]));
+        }
+        let (pos, pos1) = (st.pos, prev_pos);
+        prev_pos = pos;
+        if i < 50 { return; } // TradeStation MaxBarsBack default
+        for d in 0..2 {
+            let sign: i8 = if d == 0 { 1 } else { -1 };
+            if pos == -sign { continue; }
+            let (h, l, m1, m2, c) = (&h[d], &l[d], &m1[d], &m2[d], &c[d]);
+            let s = &mut sd[d];
+            let falls = |m: &[f64]| m[i] < m[i - 1] && m[i - 1] < m[i - 2] && m[i - 2] < m[i - 3];
+            let rises = |m: &[f64]| m[i] > m[i - 1] && m[i - 1] > m[i - 2] && m[i - 2] > m[i - 3];
+            let up = rises(m1)
+                || (m1[i] > m1[i - 2] && m1[i - 2] > m1[i - 3] && m1[i - 3] > m1[i - 4])
+                || ((m1[i] > m1[i - 2] && m1[i] > m1[i - 3] && m1[i] > m1[i - 4])
+                    && ((m2[i] > m2[i - 1] && m2[i - 1] > m2[i - 2]) || (m2[i] > m2[i - 2] && m2[i - 2] > m2[i - 3]) || (m2[i] > m2[i - 2] && m2[i] > m2[i - 3]))
+                    && (0..4).all(|k| m1[i - k] > m2[i - k]));
+            let reversed = falls(m1) || falls(m2);
+            let span = |a: usize, b: usize| h[a..=b].iter().cloned().fold(f64::MIN, f64::max) - l[a..=b].iter().cloned().fold(f64::MAX, f64::min);
+            let range_ok = span(i - 35, i) < 3. * rmax && (0..5).all(|k| span(i - k - 1, i - k) < rmax);
+            let bp1 = s.bp[i - 1];
+            if (h[i] >= bp1 || h[i] > s.hibar_hi) && bp1 != 0.0 { s.bp[i] = 0.0; }
+            if up && h[i] > h[i - 36..i].iter().cloned().fold(f64::MIN, f64::max) { s.hibar = i; s.hibar_hi = h[i]; }
+            let since = i - s.hibar;
+            if since == 2 {
+                if h[i] <= h[i - 2] && h[i - 1] <= h[i - 2] {
+                    if pos1 != sign && (d == 1 || ok) && range_ok && up { s.armed = true; s.bp[i] = h[i] + TICK; s.trigger = s.hibar_hi; } else { s.bp[i] = 0.0; }
+                }
+            } else if s.armed {
+                // printed asymmetry: with no order on the bar before, "h<bp[1]" fails for the long side and "l>sp[1]" holds for the short side
+                let under = if s.bp[i - 1] == 0.0 { d == 1 } else { h[i] < s.bp[i - 1] };
+                if h[i] <= s.trigger && under {
+                    if s.bp[i - 9] != 0.0 && since > 9 { s.armed = false; s.bp[i] = 0.0; }
+                    if reversed && s.bp[i - 1] != 0.0 { s.armed = false; s.bp[i] = 0.0; }
+                    if up && s.bp[i - 9] == 0.0 { s.bp[i] = h[i] + TICK; }
+                } else { s.armed = false; }
+            }
+            let bp = s.bp[i];
+            if bp != 0.0 && c[i] <= bp {
+                let level = if d == 0 { r2f(bp) } else { -r2f(-bp) };
+                let guard = r2f(level - sign as f64 * mms);
+                next.push(o(if d == 0 { A::Buy } else { A::Sell }, P::Stop(level), if d == 0 { "LE" } else { "SE" }));
+                next.push(o(if d == 0 { A::Xl } else { A::Xs }, P::Stop(guard), if d == 0 { "LX mms" } else { "SX mms" }));
+            }
+        }
+        if pos == 0 { return; }
+        let d = if pos > 0 { 0 } else { 1 };
+        let sign = pos as f64;
+        let (entry, held) = (st.entry_px, i - st.entry_i);
+        let guard = r2f(entry - sign * mms);
+        let even = r2f(entry) + sign * r2f(be_step);
+        let tighter = |a: f64, b: f64| if sign > 0.0 { a.max(b) } else { a.min(b) };
+        let s = &mut sd[d];
+        s.stop = if held == 0 { guard } else if held < 54 || sign * (x.c[i] - entry) < 0.0 { tighter(s.stop, guard) } else { tighter(tighter(s.stop, guard), even) };
+        let (a, exit) = if pos > 0 { (A::Xl, "LX") } else { (A::Xs, "SX") };
+        next.push(o(a, P::Stop(s.stop), if pos > 0 { "LX mms" } else { "SX mms" }));
+        let c = &c[d];
+        let lr = |n: usize, j: usize| linreg(c, n, j);
+        let (v, v1, v2) = (lr(18, i), lr(18, i - 1), lr(18, i - 2));
+        // long: close under a falling line, or the 18-bar line crosses under the 28-bar one (shorts mirror)
+        if (c[i] < v && v < v1 && v1 >= v2) || (v < lr(28, i) && v1 >= lr(28, i - 1)) {
+            if sign * (x.c[i] - entry) >= 0.0 { next.push(o(a, P::Lim(r2f(x.o[i] + sign * TICK)), if exit == "LX" { "LX a" } else { "SX a" })); }
+        } else if pos > 0 && s.stop == even {
+            next.push(o(a, P::Lim(s.stop), "LX c"));
+        }
+    })
+}
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let (h, l, c) = (&x.h, &x.l, &x.c);
     let n = |k: &str, d: f64| g(p, k, d).round().max(1.) as usize;
+    if id == "rrlft_commando2" { return Some(commando(x, from, to, n("bpv", 50.))); }
     if id == "rrlft_schaff" { return Some(schaff(x, from, to, n("cycle", 10.), n("sh", 23.), n("lg", 50.))); }
     let (fe, se) = (xavg(c, n("fast", 7.)), xavg(c, n("slow", 10.)));
     let macd: Vec<f64> = fe.iter().zip(&se).map(|(a, b)| a - b).collect();
