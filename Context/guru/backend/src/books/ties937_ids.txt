@@ -65,6 +65,7 @@ kets_stoch_div_limit
 kets_stoch_div_open
 kets_stoch_sig_limit
 kets_stoch_sig_open
+kets_stoch_hook
 kfcd_high_volume
 kfcd_low_volume
 lbi12_drp

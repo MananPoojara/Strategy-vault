@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 
 pub const BOOK: &str = "kets";
 /// Admitted ids (authors/katz/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kets_solar_open", "kets_solar_limit", "kets_solar_stop" /* lane H3c */, "kets_macd_sig_limit", "kets_macd_sig_stop", "kets_rsi_div_limit", "kets_rsi_div_stop", "kets_macd_div_limit", "kets_macd_div_stop", "kets_ma_xo_open", "kets_ma_xo_limit", "kets_ma_xo_stop", "kets_ma_slope_open", "kets_ma_slope_limit", "kets_ma_xo_ema_open", "kets_ma_xo_ema_limit", "kets_ma_xo_ema_stop", "kets_ma_xo_fwt_open", "kets_ma_xo_fwt_limit", "kets_ma_xo_fwt_stop", "kets_ma_xo_vid_open", "kets_ma_xo_vid_limit", "kets_ma_xo_vid_stop", "kets_ma_slope_ema_open", "kets_ma_slope_ema_limit", "kets_ma_slope_ema_stop", "kets_ma_slope_fwt_open", "kets_ma_slope_fwt_limit", "kets_ma_slope_fwt_stop", "kets_ma_slope_vid_open", "kets_ma_slope_vid_limit", "kets_ma_slope_vid_stop", "kets_ma_ct_ema_open", "kets_ma_ct_ema_limit", "kets_ma_ct_ema_stop", "kets_ma_ct_fwt_open", "kets_ma_ct_fwt_limit", "kets_ma_ct_fwt_stop", "kets_ma_ct_vid_open", "kets_ma_ct_vid_limit", "kets_ma_ct_vid_stop", "kets_ma_sr_ema_open", "kets_ma_sr_ema_limit", "kets_ma_sr_ema_stop", "kets_ma_sr_fwt_open", "kets_ma_sr_fwt_limit", "kets_ma_sr_fwt_stop", "kets_ma_sr_vid_open", "kets_ma_sr_vid_limit", "kets_ma_sr_vid_stop", "kets_ma_ct_open", "kets_ma_ct_limit", "kets_ma_ct_stop", "kets_ma_sr_open", "kets_ma_sr_limit", "kets_ma_sr_stop" /* lane H2b, R4 #340/#343 */, "kets_ma_slope_stop" /* lane H3, R4 #340/#343 */, "kets_macd_sig_open", "kets_rsi_div_open", "kets_macd_div_open" /* lane D2, R4 #340/#343 */, "kets_cb_open", "kets_cb_limit", "kets_hhll_open", "kets_hhll_limit", "kets_hhll_stop", "kets_vb_open", "kets_vb_limit", "kets_vb_limit_long", "kets_vb_limit_adx", "kets_stoch_obos_open", "kets_stoch_obos_limit", "kets_stoch_obos_stop", "kets_rsi_obos_open", "kets_rsi_obos_limit", "kets_rsi_obos_stop", "kets_stoch_sig_open", "kets_stoch_sig_limit", "kets_stoch_sig_stop", "kets_stoch_div_open", "kets_stoch_div_limit", "kets_stoch_div_stop", "kets_cycle_open", "kets_cycle_limit", "kets_cycle_stop", "kets_rand_ses_open", "kets_rand_ses_limit", "kets_rand_ses_stop", "kets_rand_mses", "kets_rand_fixed_opt", "kets_rand_hhll_stop", "kets_rand_atr_stop", "kets_rand_mema_stop", "kets_rand_mema_shrink", "kets_rand_mema_shrink30", "kets_seas_xo_open", "kets_seas_xo_limit", "kets_seas_xo_stop", "kets_seas_mom_open", "kets_seas_mom_limit", "kets_seas_mom_stop", "kets_seas_conf_open", "kets_seas_conf_limit", "kets_seas_conf_stop", "kets_seas_inv_open", "kets_seas_inv_limit", "kets_seas_inv_stop", "kets_lunar_xo_open", "kets_lunar_xo_limit", "kets_lunar_xo_stop", "kets_lunar_mom_open", "kets_lunar_mom_limit", "kets_lunar_mom_stop", "kets_lunar_conf_open", "kets_lunar_conf_limit", "kets_lunar_conf_stop", "kets_lunar_inv_open", "kets_lunar_inv_limit", "kets_lunar_inv_stop", "kets_neural", "kets_neural_exit" /* lane K47, decision 217 */];
+pub const REVIEWED: &[&str] = &["kets_solar_open", "kets_solar_limit", "kets_solar_stop" /* lane H3c */, "kets_macd_sig_limit", "kets_macd_sig_stop", "kets_rsi_div_limit", "kets_rsi_div_stop", "kets_macd_div_limit", "kets_macd_div_stop", "kets_ma_xo_open", "kets_ma_xo_limit", "kets_ma_xo_stop", "kets_ma_slope_open", "kets_ma_slope_limit", "kets_ma_xo_ema_open", "kets_ma_xo_ema_limit", "kets_ma_xo_ema_stop", "kets_ma_xo_fwt_open", "kets_ma_xo_fwt_limit", "kets_ma_xo_fwt_stop", "kets_ma_xo_vid_open", "kets_ma_xo_vid_limit", "kets_ma_xo_vid_stop", "kets_ma_slope_ema_open", "kets_ma_slope_ema_limit", "kets_ma_slope_ema_stop", "kets_ma_slope_fwt_open", "kets_ma_slope_fwt_limit", "kets_ma_slope_fwt_stop", "kets_ma_slope_vid_open", "kets_ma_slope_vid_limit", "kets_ma_slope_vid_stop", "kets_ma_ct_ema_open", "kets_ma_ct_ema_limit", "kets_ma_ct_ema_stop", "kets_ma_ct_fwt_open", "kets_ma_ct_fwt_limit", "kets_ma_ct_fwt_stop", "kets_ma_ct_vid_open", "kets_ma_ct_vid_limit", "kets_ma_ct_vid_stop", "kets_ma_sr_ema_open", "kets_ma_sr_ema_limit", "kets_ma_sr_ema_stop", "kets_ma_sr_fwt_open", "kets_ma_sr_fwt_limit", "kets_ma_sr_fwt_stop", "kets_ma_sr_vid_open", "kets_ma_sr_vid_limit", "kets_ma_sr_vid_stop", "kets_ma_ct_open", "kets_ma_ct_limit", "kets_ma_ct_stop", "kets_ma_sr_open", "kets_ma_sr_limit", "kets_ma_sr_stop" /* lane H2b, R4 #340/#343 */, "kets_ma_slope_stop" /* lane H3, R4 #340/#343 */, "kets_macd_sig_open", "kets_rsi_div_open", "kets_macd_div_open" /* lane D2, R4 #340/#343 */, "kets_cb_open", "kets_cb_limit", "kets_hhll_open", "kets_hhll_limit", "kets_hhll_stop", "kets_vb_open", "kets_vb_limit", "kets_vb_limit_long", "kets_vb_limit_adx", "kets_stoch_obos_open", "kets_stoch_obos_limit", "kets_stoch_obos_stop", "kets_rsi_obos_open", "kets_rsi_obos_limit", "kets_rsi_obos_stop", "kets_stoch_sig_open", "kets_stoch_sig_limit", "kets_stoch_sig_stop", "kets_stoch_hook" /* lane K3, R4 #1091 */, "kets_stoch_div_open", "kets_stoch_div_limit", "kets_stoch_div_stop", "kets_cycle_open", "kets_cycle_limit", "kets_cycle_stop", "kets_rand_ses_open", "kets_rand_ses_limit", "kets_rand_ses_stop", "kets_rand_mses", "kets_rand_fixed_opt", "kets_rand_hhll_stop", "kets_rand_atr_stop", "kets_rand_mema_stop", "kets_rand_mema_shrink", "kets_rand_mema_shrink30", "kets_seas_xo_open", "kets_seas_xo_limit", "kets_seas_xo_stop", "kets_seas_mom_open", "kets_seas_mom_limit", "kets_seas_mom_stop", "kets_seas_conf_open", "kets_seas_conf_limit", "kets_seas_conf_stop", "kets_seas_inv_open", "kets_seas_inv_limit", "kets_seas_inv_stop", "kets_lunar_xo_open", "kets_lunar_xo_limit", "kets_lunar_xo_stop", "kets_lunar_mom_open", "kets_lunar_mom_limit", "kets_lunar_mom_stop", "kets_lunar_conf_open", "kets_lunar_conf_limit", "kets_lunar_conf_stop", "kets_lunar_inv_open", "kets_lunar_inv_limit", "kets_lunar_inv_stop", "kets_neural", "kets_neural_exit" /* lane K47, decision 217 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 /// No orders before this bar: the book's price files began ~6 months (about 120 bars) before its first trade
@@ -36,6 +36,7 @@ enum M {
     Vb { long_only: bool, adx: bool }, // ch5 T7, T8, T10, T12
     VbCcy,                  // ch5 T11 (x09mod11.c: the Test 8 rule on the currency markets only; lane H2c)
     StochObos, RsiObos, StochSig, StochDiv, // ch7
+    StochHook,              // ch7 p.138 (R4 #1091)
     MaT(u8, u8),            // ch6 Tests 4-12, 16-24, 28-36, 40-48: model 1-4 x EMA/FWTMA/VIAverageS (lane H2b)
     MaCt, MaSr,             // ch6 Tests 25-27 / 37-39 (simple MA; lane H2b, R4 #340/#343, x10mod01.c models 3 and 4)
     MaXo, MaSlope,          // ch6 Tests 1-3 / 13-15 (simple MA; lane H3, R4 #340/#343: lengths not printed, labelled)
@@ -129,6 +130,8 @@ static TESTS: &[T] = &[
         [("len", "Slow %K length", 14., 5., 25., 1.)], Some(("", "", "IS $-1,813 / OOS $-1,330", "", "36-futures portfolio; ROA IS -10.3% / OOS -23.3% (Table 7-3)"))),
     t!("kets_stoch_sig_stop", "Slow %K signal-line cross · stop (Test 9)", G7, M::StochSig, Stop, "Long/Short", "p.147 (PDF 160)",
         [("len", "Slow %K length", 11., 5., 25., 1.)], Some(("", "", "IS $-2,026 / OOS $-1,968", "", "36-futures portfolio; ROA IS -10.2% / OOS -23.5% (Table 7-3)"))),
+    t!("kets_stoch_hook", "Stochastic hook: higher second low buys, lower second high sells · next open", G7, M::StochHook, Open, "Long/Short", "p.138 (PDF 152); exits p.139",
+        [("len", "Slow %K length (15, borrowed from the signal-line Test 7)", 15., 5., 25., 1.)], None),
     t!("kets_stoch_div_open", "Fast %K / price divergence · next open (Test 13)", G7, M::StochDiv, Open, "Long/Short", "pp.149-150 (PDF 162-163)",
         [("len", "Fast %K length", 20., 5., 25., 1.), ("lb", "Divergence look-back", 15., 15., 25., 5.)], Some(("", "", "IS $-3,245 / OOS $-3,259", "", "36-futures portfolio; ROA IS -10.1% / OOS -21.7% (Table 7-3)"))),
     t!("kets_stoch_div_limit", "Fast %K / price divergence · limit (Test 14)", G7, M::StochDiv, Limit, "Long/Short", "pp.149-150 (PDF 162-163)",
@@ -382,6 +385,8 @@ fn model_rules(m: M) -> &'static [&'static str] {
         M::StochObos => &["E|Lane's original Fast %K (x11mod01.c osctype 1). Buy when %K crosses above 20 (%K[t] >= 20 and %K[t-1] < 20); sell when %K crosses below 80 (%K[t] < 80, %K[t-1] >= 80) (pp.141-146)"],
         M::RsiObos => &["E|Classic RSI (RsiOsc type 1). Buy when RSI crosses above 30; sell when RSI crosses below 70 (p.147)"],
         M::StochSig => &["E|Lane's Slow %K (osctype 2) and a 3-bar simple moving average of it as signal line; buy when Slow %K crosses above the signal line, sell when it crosses below (p.147)"],
+        M::StochHook => &["E|\"the Stochastic reaches a first low, moves up a little, and then reaches a second low at a higher level than the first. A buy signal is generated as soon as the second low becomes defined\" (p.138); a low is defined on the bar where Slow %K turns up (%K[t] >= %K[t-1] < %K[t-2])",
+            "E|\"A sell is generated with the exact same pattern flipped over; i.e., a lower high follows a higher high.\" (p.138)"],
         M::MacdSig => &["E|Classic MACD = EMA(close, fast) - EMA(close, slow) crosses above its 9-bar EMA signal line: buy; crosses below: sell short (x11mod01.c model 2, osctype 4; p.148)",
             "A|[Declared choices, R4 #340/#343; UNVERIFIED, 2 card-specific details] The book optimised fast 3-15 and slow 10-40 and does not print the winners: (1) fast EMA 12 and (2) slow EMA 26, borrowed standard MACD lengths that are not the CD's (X11MOD01.C reads the lengths from its parameter list and the CD's X11SCR01.DAT holds only the optimisation grids) and are off the book's grid (fast 3-15 step 2, slow 10-40 step 5), each counted. Printed, not choices: the 9-bar EMA signal line, the entry order (open Test 10, limit 11, stop 12) and the Standard Exit Strategy."],
         M::RsiDiv => &["E|Over the look-back lb: lowest close at bar i and lowest classic RSI (RsiOsc type 1) at bar j. Buy if i < today and i > today-6, j > today-lb+1, i-j > 4 and RSI turns up (RSI[t] >= RSI[t-1] < RSI[t-2]); otherwise sell short on the mirror (highest close / highest RSI, RSI turns down) (p.149, x11mod01.c model 3, osctype 3)",
@@ -468,9 +473,10 @@ const SES_RULES: [&str; 2] = [
 ];
 
 const SEAS_XO_NOTE: &str = "Defaults = the book's printed best in-sample parameters. Seasonal averages use only earlier years (the book's out-of-sample method, p.158); the book's in-sample jackknife also used LATER years and is not reproduced. Like the book, the signal reads the seasonal value of a future bar (today+disp), which is built from prior-year prices only; no orders in the last 30 bars of the loaded data (x12mod01.c). Book: 36-futures portfolio with dollar-volatility sizing; here the selected index (instrument swap only). [Unstated choices, honest count 3 (R4 #400/#408)] (1) the book's in-sample jackknife seasonal average is replaced by the earlier-years-only seasonal average (its out-of-sample method); (2) the running-sum integration of the seasonal series starts at zero on the first loaded bar; (3) a calendar date with no earlier-year match takes the seasonal value as unavailable and gives no signal.";
+const HOOK_NOTE: &str = "The hook is described in the chapter introduction (p.138) and is not one of the book's numbered tests, so there is no printed result. The exit is the chapter's own: the standard exit or the opposite entry, whichever comes first (p.139). No 20/80 level is printed for the hook and none is applied. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the Slow %K of the chapter's tests (not Fast %K); (2) length 15, the printed best of the Slow %K signal-line Test 7; (3) a low or high is defined by the next bar that turns, and it is compared with the previous one so defined; (4) entry at the next open (the book allows open, limit or stop).";
 const RSI_LIMIT_NOTE: &str = "Defaults = the book's printed best in-sample parameters (optimised on the 36-futures portfolio, 8/1985-12/1994). Book: dollar-volatility sizing of futures, 3 ticks slippage + $15 commission; here one unit of the selected index (instrument swap only); costs come from the vault's cost settings. [Unstated choices, honest count 2 (R4 #400/#408)] (1) the RSI length default (25) is the card's reading of the printed test and is not otherwise stated for the limit variant; (2) an unfilled limit order lapses after the next bar (it is not carried over).";
 fn notes_for(t: &T) -> &'static str {
-    match t.id { "kets_seas_xo_open" | "kets_seas_xo_limit" | "kets_seas_xo_stop" => return SEAS_XO_NOTE, "kets_rsi_obos_limit" => return RSI_LIMIT_NOTE, _ => {} }
+    match t.id { "kets_seas_xo_open" | "kets_seas_xo_limit" | "kets_seas_xo_stop" => return SEAS_XO_NOTE, "kets_rsi_obos_limit" => return RSI_LIMIT_NOTE, "kets_stoch_hook" => return HOOK_NOTE, _ => {} }
     match t.m {
         M::Seas(_) => "Defaults = the book's printed best in-sample parameters. Seasonal averages use only earlier years (the book's out-of-sample method, p.158); the book's in-sample jackknife also used LATER years and is not reproduced. Like the book, the signal reads the seasonal value of a future bar (today+disp), which is built from prior-year prices only; no orders in the last 30 bars of the loaded data (x12mod01.c). Book: 36-futures portfolio with dollar-volatility sizing; here the selected index (instrument swap only).",
         M::Lunar(_) => "Defaults = the book's printed best parameters. Lunar averages use up to 60 earlier cycles only; the CD code fills from LATER cycles when fewer than 60 earlier ones exist, which contradicts the book text ('determined only by events about 27 or more days ago', p.180-181) and is not reproduced. Moon phases: Numerical Recipes flmoon, US Eastern time as in the code. No orders in the last 30 bars of the loaded data. Momentum smoothing: the CD script uses type 5 (centered simple); the prose calls it centered triangular (type 7, labelled option).",
@@ -609,6 +615,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
             M::RsiObos => ("kets_rsi_obos", "RSI overbought/oversold"),
             M::StochSig => ("kets_stoch_sig", "Stochastic signal line"),
             M::StochDiv => ("kets_stoch_div", "Stochastic divergence"),
+            M::StochHook => ("kets_stoch_hook", "Stochastic hook"),
             M::MaXo | M::MaSlope | M::MaCt | M::MaSr | M::MaT(..) => ("kets_ma", "Moving-average entries (Ch.6)"),
             M::MacdSig => ("kets_macd_sig", "MACD signal-line cross"),
             M::RsiDiv => ("kets_rsi_div", "RSI divergence"),
@@ -1143,6 +1150,21 @@ fn cross_up(a: &[f64], b: &[f64], c: usize, px: f64) -> bool { crate::connors::d
 fn cross_dn(a: &[f64], b: &[f64], c: usize, px: f64) -> bool { crate::connors::dm_gt(b[c], a[c], px) && crate::connors::dm_ge(a[c - 1], b[c - 1], px) }
 // R4 #932/#932: a line flat except for rounding is flat (own level: price averages, or a bounded oscillator)
 fn turns_up(a: &[f64], c: usize) -> bool { crate::connors::dm_ge(a[c], a[c - 1], a[c]) && crate::connors::dm_gt(a[c - 2], a[c - 1], a[c]) }
+/// Stochastic hook (p.138): +1 where a low just defined is above the previous low, -1 where a high is below the previous high.
+fn hooks(o: &[f64]) -> Vec<i8> {
+    let (mut lo, mut hi) = (None::<f64>, None::<f64>);
+    let mut s = vec![0i8; o.len()];
+    for c in 2..o.len() {
+        if turns_up(o, c) {
+            if lo.is_some_and(|p| crate::connors::dm_gt(o[c - 1], p, 100.)) { s[c] = 1; }
+            lo = Some(o[c - 1]);
+        } else if turns_dn(o, c) {
+            if hi.is_some_and(|p| crate::connors::dm_gt(p, o[c - 1], 100.)) { s[c] = -1; }
+            hi = Some(o[c - 1]);
+        }
+    }
+    s
+}
 fn turns_dn(a: &[f64], c: usize) -> bool { crate::connors::dm_gt(a[c - 1], a[c], a[c]) && crate::connors::dm_ge(a[c - 1], a[c - 2], a[c]) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -1276,6 +1298,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 (s, std_stop(cb, s))
             })
+        }
+        M::StochHook => {
+            let sig = hooks(&stoch(x, u("len"), true));
+            drive(x, from, to, WARM, false, t.ord, false, ses, &atr50, |cb, _| (sig[cb], std_stop(cb, sig[cb])))
         }
         M::StochDiv => {
             let osc = stoch(x, u("len"), false); let lb = u("lb").max(2);
@@ -1440,6 +1466,12 @@ mod tests {
         assert!(fm.contains(&jdn(1999, 1, 1)) || fm.contains(&jdn(1999, 1, 2)));
         let nm: Vec<i64> = (1230..1245).map(|n| lunar_event(4 * n)).collect();
         assert!(nm.contains(&jdn(2000, 1, 6)));
+    }
+    #[test]
+    fn stochastic_hook_compares_consecutive_turns() {
+        // lows 10 then 20 (buy when the 20 is defined), highs 60 then 50 (sell when the 50 is defined); the lower low 5 gives nothing
+        let o = [30., 10., 60., 20., 50., 5., 8.];
+        assert_eq!(hooks(&o), vec![0, 0, 0, 0, 1, -1, 0]);
     }
     #[test]
     fn ran2_is_deterministic_and_uniform() {
