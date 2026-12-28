@@ -1,6 +1,5 @@
 //! William Blau, *Momentum, Direction, and Divergence* (Wiley, 1995).
-//! Only the Chapter 2 "Trading Ergodics" systems state complete entry AND exit rules with every
-//! parameter printed; everything else is a filter, an incomplete demo ("CAUTION: This is not intended
+//! The Chapter 2 "Trading Ergodics" systems and the Ch.5 Ergodic MDI T-bond example (pp.49-51, K6, R4 #1018) state entry AND exit; everything else is a filter, an incomplete demo ("CAUTION: This is not intended
 //! to be a complete trading system"), intraday tick data, or has an unprinted SMI(q,r,s).
 //! Source, transcription and independent checks: library/wbmdd/.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
@@ -25,6 +24,13 @@ const S3: &str = "E|System 3: \"1. Enter or hold a position only when the slope 
 const X1: &str = "X|Long held while Signal-Line slope up, trend slope up and Ergodic above its Signal Line; any one failing exits (an opposite alignment reverses). Short mirror. Orders: next open after the signal close [book silent; TradeStation market order]";
 const X2: &str = "X|Entry only on the bar the Ergodic crosses its Signal Line in the trend direction while both slopes agree; exit when the Ergodic turns against the position (Ergodic today vs yesterday) or the slopes stop agreeing. Orders: next open [book silent]";
 const X3: &str = "X|Long while Signal-Line slope and trend slope are both up, short while both down, flat otherwise. Orders: next open [book silent]";
+
+const R_MDI: &[&str] = &[
+    "F|\"A 32-day EMA of the close, EMA(close,32), defines the trend\"; Ergodic_MDI(32) = MDI(close,32,5) with \"a Signal Line assigned as a 12-day EMA of the Ergodic MDI\" (p.50); daily T-bonds (Figure 5-2)",
+    "E|\"When the Signal Line is going in the same direction as the trend ... prices are trending and we should be alert for trading opportunities. For example, using a crossover philosophy\": short when the Ergodic MDI crosses below its Signal Line, long above (p.51)",
+    "X|The long \"exits at the beginning of a slope divergence (trading range)\" (p.51): \"The slopes are in opposition\" (p.50)",
+];
+const NOTE_MDI: &str = "Book example: daily Treasury bonds (Fig 5-2) with lettered turns only; no printed result, unverified. MDI(close,r,s) = EMA(close - EMA(close,r), s). Declared choices (4): (1) a slope is today's value minus yesterday's; (2) the slopes diverge when they point opposite ways, or when both have turned against the position; a flat slope holds; (3) a cross counts only on its own bar with both slopes already agreeing, longs and shorts mirrored; (4) orders at the next open (book silent). Run on the Norgate T-bond continuous contract (&ZB).";
 
 const EMA_1: &[&str] = &[R_ERG_EMA[0], R_ERG_EMA[1], R_ERG_EMA[2], S1, X1];
 const TSI_1: &[&str] = &[R_ERG_TSI[0], R_ERG_TSI[1], S1, X1];
@@ -55,6 +61,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           TSI_2, NOTE_TSI),
         d("wbmdd_erg_tsi_s3", "Ergodic with slow TSI trend · System 3", "Ch 2 · Trading Ergodics with a Slow TSI Trend", Live,
           TSI_3, NOTE_TSI),
+        d("wbmdd_erg_mdi_bonds", "Ergodic MDI with EMA trend on daily T-bonds", "Ch 5 · Mean Deviation Index", Live, R_MDI, NOTE_MDI),
         // ---------------------------------------------------------------- not testable
         d("wbmdd_dti_smi", "DTI_Trade with SMI (rudimentary trading vehicle)", "Ch 7 · Directional Trending",
           NotTestable("the SMI(q,r,s) oscillator that times entries and exits is never given numbers (p.68-69, p.71: 'filtered by a smoothed SMI(q,r,s), where the filtering is identical in all cases'); the tests ran on DM and T-bond futures"),
@@ -77,11 +84,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|\"Enter long when TVI_Trade rises above zero and the slopes of TVI_Trade and the TVI oscillator are both positive.\" (p.89)",
             "X|\"Exit long when the TVI oscillator slope turns negative or when TVI_Trade reverts back to zero, whichever comes first.\" (p.89)"],
           "S&P 500 60-minute bars, TVI(32,32,5). Ergodic_TVI crossovers (p.45) are intraday illustrations without an exit rule."),
-        d("wbmdd_filters_only", "Ergodic MDI/MACD/CSI, 2-day stochastic, SMI_Trade, DTI and ATF filters", "Ch 3, 5, 6, 7, 9, 11",
+        d("wbmdd_filters_only", "Ergodic MACD/CSI, 2-day stochastic, SMI_Trade, DTI and ATF filters", "Ch 3, 5, 6, 7, 9, 11",
           NotTestable("filters and oscillators without a complete entry/exit rule set; the book only says trading 'could be' a signal-line crossover 'subject to other trading system constraints' (p.41)"),
           &["F|2-day stochastic: \"The simplest policy, for example, could be to buy when the oscillator crosses above its signal line and to sell when the oscillator crosses below its signal line, subject to other trading system constraints.\" (p.41)",
             "F|ATF: \"Trends are deemed to exist only for positive slopes\" of EMA(|TSI(close,32,1)|,32) or EMA(|SMI(32,1,1)|,32); direction is not indicated (p.92-95)",
-            "F|DTI_Trade / SMI_Trade / Ergodic_MDI / Ergodic_CSI: regions and crossovers are described, no exit rule (p.48-58, 67, 83-86)"],
+            "F|DTI_Trade / SMI_Trade / Ergodic_CSI: regions and crossovers are described, no exit rule (p.67, 83-86). The Ergodic MDI example does state an exit (p.49-51): see the T-bond card wbmdd_erg_mdi_bonds."],
           "Seen and transcribed in library/wbmdd/extract-wbmdd.md; no exit rule is added."),
         d("wbmdd_wilder_di", "Wilder +DI/-DI crossover (Appendix A review)", "App. A · Wilder's ADX",
           NotTestable("a summary of Wilder (1978), not Blau's system; 'You only trade those markets that are high on a (positive only) ADX scale' gives no threshold (p.107)"),
@@ -99,6 +106,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "wbmdd_erg_tsi_s1" => (f.0, f.1, "Slow TSI trend · System 1"),
         "wbmdd_erg_tsi_s2" => (f.0, f.1, "Slow TSI trend · System 2"),
         "wbmdd_erg_tsi_s3" => (f.0, f.1, "Slow TSI trend · System 3"),
+        "wbmdd_erg_mdi_bonds" => (f.0, f.1, "EMA trend · Ergodic MDI, T-bonds"),
         "wbmdd_dti_smi" | "wbmdd_tsi_trade_smi" | "wbmdd_sd_tsi" | "wbmdd_tvi_trade" | "wbmdd_filters_only" | "wbmdd_wilder_di" =>
             ("wbmdd_other", "Blau filters and demo systems", "Not testable"),
         _ => return None,
@@ -109,7 +117,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let fill = p("fill", "Fill: 0 = next open (default), 1 = signal close", 0., 0., 1., 1.);
     let sig = p("sig", "Signal Line EMA (and Ergodic 2nd smoothing)", 5., 3., 12., 1.);
-    if id.starts_with("wbmdd_erg_ema_") {
+    if id == "wbmdd_erg_mdi_bonds" {
+        Some(vec![p("r", "MDI EMA of close r", 32., 10., 64., 1.), p("s", "MDI smoothing s", 5., 1., 12., 1.),
+                  p("sig", "Signal Line EMA", 12., 3., 20., 1.), p("trend", "Trend EMA of close", 32., 10., 100., 1.)])
+    } else if id.starts_with("wbmdd_erg_ema_") {
         Some(vec![p("r", "Ergodic first smoothing r", 32., 10., 64., 1.), sig, p("trend", "Trend EMA of close", 32., 10., 100., 1.), fill])
     } else if id.starts_with("wbmdd_erg_tsi_") {
         Some(vec![p("r", "Ergodic first smoothing r", 64., 10., 100., 1.), sig, p("tr", "Slow TSI first smoothing", 64., 20., 100., 1.),
@@ -146,10 +157,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if !v.is_finite() || v.fract() != 0.0 || *v < d.min || *v > d.max { return None; }
     }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def) as usize;
-    let (r, sig, at_close) = (g("r"), g("sig"), g("fill") == 1);
-    let erg = tsi(&x.c, r, sig, 1);
+    let mdi = id == "wbmdd_erg_mdi_bonds";
+    let (r, sig, at_close) = (g("r"), g("sig"), !mdi && g("fill") == 1);
+    let erg = if mdi {
+        let base = xavg(&x.c, r);
+        xavg(&x.c.iter().zip(&base).map(|(c, b)| c - b).collect::<Vec<_>>(), g("s"))
+    } else { tsi(&x.c, r, sig, 1) };
     let sl = xavg(&erg, sig);
-    let (trend, warm) = if id.starts_with("wbmdd_erg_ema_") {
+    let (trend, warm) = if mdi {
+        (xavg(&x.c, g("trend")), (r + g("s") + sig).max(g("trend")))
+    } else if id.starts_with("wbmdd_erg_ema_") {
         (xavg(&x.c, g("trend")), (r + 2 * sig).max(g("trend")))
     } else {
         (tsi(&x.c, g("tr"), g("ts"), 1), (r + 2 * sig).max(g("tr") + g("ts")))
@@ -167,6 +184,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let side = sgn(erg[i] - sl[i]);
         let pos = cur.as_ref().map(|t| t.dir as i8).unwrap_or(0);
         let target: i8 = match sys {
+            _ if mdi => {
+                let cross = side != 0 && sgn(erg[i - 1] - sl[i - 1]) != side;
+                let diverged = (ss != 0 && ts != 0 && ss != ts) || (pos != 0 && agree == -pos);
+                let kept = if diverged { 0 } else { pos };
+                if agree != 0 && cross && side == agree { agree } else { kept }
+            }
             b'1' => if agree != 0 && side == agree { agree } else { 0 },
             b'3' => agree,
             _ => {
