@@ -8,11 +8,12 @@
 //! that read NSE breadth (extra_data/india, 1999-) - India = instrument swap only, thresholds unchanged.
 //! Every signal is evaluated on the close and filled at that close unless the rule names another order (the book
 //! never states the fill for its close-based rules; close-of-signal is the neutral reading, documented per strategy).
-use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use std::collections::BTreeMap;
+use crate::connors::{dm_ge, dm_gt, rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "kdta";
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_macd_above0", "kdta_roc14", "kdta_rsi_drop10", "kdta_force7", "kdta_mfi7", "kdta_rsi_swing", "kdta_popsteckle2" /* lane K2, review REV-1228-K1-k2kirkpatrick */, "kdta_rs_alpha", "kdta_rs_slope", "kdta_gold_djia", "kdta_note_spx" /* lane K2, review REV-1228-K1-k2kirkpatrick2 */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
+pub const REVIEWED: &[&str] = &["kdta_m2", "kdta_bank_loans", "kdta_misery", "kdta_zweig_fed", "kdta_dow_theory", "kdta_pcr_ratio", "kdta_kaeppel", "kdta_three_steps", "kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_macd_above0", "kdta_roc14", "kdta_rsi_drop10", "kdta_force7", "kdta_mfi7", "kdta_rsi_swing", "kdta_popsteckle2" /* lane K2, review REV-1228-K1-k2kirkpatrick */, "kdta_rs_alpha", "kdta_rs_slope", "kdta_gold_djia", "kdta_note_spx" /* lane K2, review REV-1228-K1-k2kirkpatrick2 */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -146,26 +147,33 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Crabel inside-bar open breakout, Kirkpatrick and Dahlquist ch.17 p.384-385; the book prints only the winning percentage (68%), no trade count."),
         d("kdta_rs_alpha", "Relative strength by alpha against the S&P 500", "Ch 21 · Selection of issues (pp.538-539)", "Long", Live, false, &[],
             &["E|Weekly percentage changes of the stock plotted against those of the S&P 500 over a year, regression line; the intercept (alpha) measures strength relative to the index (p.538)",
-              "A|52 weeks. Kirkpatrick and Dahlquist name the method but print no basket size, rebalance or exit; ours: top 10, month-end, a name is sold when it leaves the top 10, equal money, fill at the formation close, no costs. Universe: every stock ever in the S&P 500 (the book names none). SPY stands for the S&P 500."], ""),
+              "A|52 weeks. Kirkpatrick and Dahlquist name the method but print no basket size, rebalance or exit; ours: top 10, month-end, a name is sold when it leaves the top 10, equal money, fill at the formation close, no costs. Universe: every stock ever in the S&P 500 (the book names none). SPY stands for the S&P 500.",
+              "X|A name is sold at a month-end close when it has left the top 10 (ours: the book names no exit)."], ""),
         d("kdta_rs_slope", "Relative strength by the slope of the price curve", "Ch 21 · Selection of issues (p.539)", "Long", Live, false, &[],
             &["E|\"calculate the slope of the price curve in percentage terms over a specified period through a linear regression formula for each stock. The stocks can then be ranked by the slopes\" (p.539)",
-              "A|26 weekly closes (the six months p.539 gives for relative strength), in percent of the first close. Kirkpatrick and Dahlquist name the method but print no basket size, rebalance or exit; ours: top 10, month-end, a name is sold when it leaves the top 10, equal money, fill at the formation close, no costs. Universe: every stock ever in the S&P 500 (the book names none)."], ""),
+              "A|26 weekly closes (the six months p.539 gives for relative strength), in percent of the first close. Kirkpatrick and Dahlquist name the method but print no basket size, rebalance or exit; ours: top 10, month-end, a name is sold when it leaves the top 10, equal money, fill at the formation close, no costs. Universe: every stock ever in the S&P 500 (the book names none).",
+              "X|A name is sold at a month-end close when it has left the top 10 (ours: the book names no exit)."], ""),
         d("kdta_gold_djia", "Gold / DJIA ratio against its 48-month EMA", "Ch 21 · Selection of markets (p.526)", "Long", Live, false, &[],
             &["E|\"The broad signal as to when to switch from one asset class to another is given when the ratio crosses its 48-month EMA\" (p.526): hold gold above, stocks below",
-              "A|Ratio of the unadjusted gold future (&GC) to the DJIA close at each month's last common day. Run it on gold (GLD or &GC) for the hard-asset side, on SPX/SPY/DJI for the stock side; other instruments give no trades. Signals start after 48 months (1982). Printed switch June 2002 comes out May 2002 here."], close_note!()),
+              "A|Ratio of the unadjusted gold future (&GC) to the DJIA close at each month's last common day. Run it on gold (GLD or &GC) for the hard-asset side, on SPX/SPY/DJI for the stock side; other instruments give no trades. Signals start after 48 months (1982). Printed switch June 2002 comes out May 2002 here.",
+              "X|Switched back when the ratio crosses its 48-month EMA the other way: the gold side ends below it, the stock side ends above it (p.526)."], close_note!()),
         d("kdta_note_spx", "Ten-year note / S&P 500 ratio against its 52-week EMA", "Ch 21 · Selection of markets (pp.530-531)", "Long", Live, false, &[],
             &["E|\"a plot of the ratio of bonds to stocks, as shown in Figure 21.6, shows very definite times when one or the other has the advantage\" (p.530)",
               "A|hold bonds when the note/S&P ratio is above its weekly EMA, stocks when below (no rule is printed with Figure 21.6, pp.530-531)",
-              "A|52 weeks (the business-cycle signal line of p.528); unadjusted &ZN close over S&P 500 close at each week's last common day. Run it on &ZN for the bond side, on SPX/SPY for the stock side."], close_note!()),
+              "A|52 weeks (the business-cycle signal line of p.528); unadjusted &ZN close over S&P 500 close at each week's last common day. Run it on &ZN for the bond side, on SPX/SPY for the stock side.",
+              "X|Switched back when the ratio crosses its weekly EMA the other way (ours: no rule is printed)."], close_note!()),
         d("kdta_macd_above0", "MACD signal-line buy while MACD is above zero", "Ch 18 · Confirmation, MACD (p.436)", "Long", Live, false, &[],
             &["E|\"when the MACD is above zero, suggesting an upward trend, buy signals occur when the MACD crosses from below to above the signal line\" (p.436)",
-              "A|[2 choices] exit when the MACD falls below zero (downward signal-line crosses are not traded while the trend is up); no short side. MACD 12/26, signal 9."], close_note!()),
+              "A|[2 choices] exit when the MACD falls below zero (downward signal-line crosses are not traded while the trend is up); no short side. MACD 12/26, signal 9.",
+              "X|Sold when the MACD falls below zero (ours: no exit is printed)."], close_note!()),
         d("kdta_roc14", "14-day ROC zero cross in an upward trend", "Ch 18 · Confirmation, ROC (p.439)", "Long", Live, false, &[],
             &["E|\"With an upward trend, one way to use the ROC is for the crossover of the ROC upward through the zero line to trigger a buy signal\" (p.439)",
-              "A|[2 choices] upward trend = close above its 200-day average; exit when the ROC crosses back below zero. The book says the signal is not reliable alone."], close_note!()),
+              "A|[2 choices] upward trend = close above its 200-day average; exit when the ROC crosses back below zero. The book says the signal is not reliable alone.",
+              "X|Sold when the ROC crosses back below zero (ours: no exit is printed)."], close_note!()),
         d("kdta_rsi_drop10", "RSI falls 10 points from a peak above 70: buy stop above the day's high", "Ch 18 · Confirmation, RSI (p.440)", "Long", Live, false, &[],
             &["E|\"place a buy stop above the daily high when the RSI declines 10 points from a recent peak above 70. The buy stop can be adjusted each day until either it is triggered for a day or two trade or the RSI continues to decline\"",
-              "A|[3 choices] uptrend = close above its 200-day average; out at the close one day after entry (hold); the order is cancelled when RSI drops below 50 (our reading of 'until ... the RSI continues to decline'). One tick above the high. RSI 14. The book's bar on buying when a downward failure swing develops is not applied."], close_note!()),
+              "A|[3 choices] uptrend = close above its 200-day average; out at the close one day after entry (hold); the order is cancelled when RSI drops below 50 (our reading of 'until ... the RSI continues to decline'). One tick above the high. RSI 14. The book's bar on buying when a downward failure swing develops is not applied.",
+              "X|Out at the close one day after entry (\"for a day or two trade\", p.440)."], close_note!()),
         d("kdta_force7", "Elder Force Index (7) crosses zero after a divergence", "Ch 18 · Confirmation, Force Index (p.426-427)", "Long/Short", Live, false, &[],
             &["F|Force Index = (close - previous close) x volume, 7-day EMA (p.426)",
               "E|After a positive divergence the upward break of the index through zero is the buy signal",
@@ -178,11 +186,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "A|[3 choices] trend = close against its 200-day average; the trigger and the exit as above. Needs volume."], close_note!()),
         d("kdta_rsi_swing", "RSI failure swing", "Ch 18 · Confirmation, RSI (p.440)", "Long/Short", Live, false, &[],
             &["E|\"A failure swing occurs when the oscillator exceeds a previous extreme, top or bottom, corrects, and then heads for the old top or bottom but fails to exceed it\" (p.440); enter on the break of the retracement point",
-              "A|[3 choices] a swing turns after 5 RSI points; the first extreme must be below 30 (above 70 for sales) and the setup ends if RSI reaches the other zone before the breakout; stop and reverse on the opposite failure swing. RSI 14."], close_note!()),
+              "A|[3 choices] a swing turns after 5 RSI points; the first extreme must be below 30 (above 70 for sales) and the setup ends if RSI reaches the other zone before the breakout; stop and reverse on the opposite failure swing. RSI 14.",
+              "X|Stop and reverse on the opposite failure swing (ours: no exit is printed)."], close_note!()),
         d("kdta_popsteckle2", "Popsteckle (Steckler): quiet ADX, strong stochastics, high-volume breakout", "Ch 18 · ADX (p.448-450)", "Long", Live, false, &[],
             &["F|14-day ADX below 20; 8-day %K rising above 70; 8-week %K rising above 50; bullish market",
               "E|\"Stock breaks upward out of congestion on volume 50% above its 50-day simple moving average\"",
-              "A|[3 choices] breakout = close above the prior 20 days' high; bull market = close above its 200-day average; exit when the 8-day %K falls below 50 (no exit is printed). The 8-week %K uses completed weeks. Single stocks; needs volume."], close_note!()),
+              "A|[3 choices] breakout = close above the prior 20 days' high; bull market = close above its 200-day average; exit when the 8-day %K falls below 50 (no exit is printed). The 8-week %K uses completed weeks. Single stocks; needs volume.",
+              "X|Sold when the 8-day %K falls below 50 (ours: no exit is printed)."], close_note!()),
         nt("kdta_connors_wr", "Connors wide-range bar reversal", "Ch 17 · Wide-range bar (p.391)", "Long/Short",
            "duplicate: Connors's Wide Range Exhaustion Gap Reversal is already in the vault (ats_wide_range_gap, also btp2_wide_range_exhaustion_gap_long and _short); K&D only cites it",
            &["E|\"place a buy entry stop at the first day's close with a protection stop at the first day's low\" (p.391)", "X|\"sell on the close, or if the close on the action day is within 10-15% of the high sell on the next day opening\""]),
@@ -235,6 +245,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "futures open interest; also needs a judged trading range",
            &["F|\"a 30% change in open interest is necessary before action is contemplated\" (p.431)"]),
     ]);
+    v.extend(R1038.iter().map(|c| d(c.0, c.1, c.4, c.2, Live, false, c.3, c.6, c.5)));
     for d in v.iter_mut() { d.needs_volume |= matches!(d.id, "kdta_force7" | "kdta_mfi7" | "kdta_popsteckle2"); }
     v
 }
@@ -264,6 +275,15 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_popsteckle2" => ("kdta_osc", "K&D oscillator rules", "Popsteckle"),
         "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" => ("kdta_breadth", "K&D breadth systems", mkt),
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
+        "kdta_decennial" | "kdta_thanksgiving" | "kdta_mon_fri" | "kdta_oj_june" => ("kdta_calendar", "K&D seasonal", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_yield_ratio" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_pcr_ratio" | "kdta_kaeppel" | "kdta_cot_bond" => ("kdta_sentiment2", "K&D sentiment", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_three_steps" | "kdta_m2" | "kdta_bank_loans" | "kdta_misery" | "kdta_zweig_fed" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_dow_theory" => ("kdta_dowtheory", "K&D Dow Theory", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_climax" => ("kdta_climax", "K&D weekly climax", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_above30w" | "kdta_bullish_pct" | "kdta_90day" => ("kdta_stockgroup", "K&D stock-group breadth", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
+        "kdta_ad_sma30" | "kdta_mcclellan" | "kdta_summation" | "kdta_zweig_reversal" | "kdta_ad21" | "kdta_pullback200" | "kdta_ndr_nhnl" | "kdta_hl_logic" =>
+            ("kdta_breadth2", "K&D breadth signals", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         _ if id.starts_with("kdta_") => ("kdta_other", "K&D cited rules (not testable)", ""),
         _ => return None,
     })
@@ -274,6 +294,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let base = id.trim_end_matches("_nse");
     Some(match base {
         "kdta_crabel_inside" => vec![],
+        "kdta_pcr_ratio" => vec![p("hi", "Extreme ratio that buys", 1.1, 1.02, 1.5, 0.02)],
+        "kdta_kaeppel" => vec![p("short", "1 = the sell signal also goes short", 0.0, 0.0, 1.0, 1.0)],
+        "kdta_mcclellan" => vec![p("level", "Oscillator extreme (book 100 or 150)", 100.0, 50.0, 200.0, 10.0)],
+        "kdta_ad21" => vec![p("ratio", "Advance / decline ratio (book 2 or 3)", 2.0, 1.5, 4.0, 0.5)],
+        "kdta_hl_logic" => vec![p("smooth", "0 = raw index; 1 = 10-week average", 0.0, 0.0, 1.0, 1.0)],
         "kdta_vix_ema" => vec![p("ema", "VIX EMA length", 10.0, 3.0, 30.0, 1.0)],
         "kdta_rsi_wrong_long" | "kdta_rsi_wrong_short" => vec![
             p("rsi", "RSI length", 14.0, 5.0, 30.0, 1.0), p("hi", "Upper RSI level", 75.0, 55.0, 90.0, 1.0),
@@ -296,6 +321,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kdta_arms265" => vec![p("level", "Arms Index above", 2.65, 1.5, 4.0, 0.05), p("hold", "Bars held (book 252; authors' 40)", 252.0, 10.0, 504.0, 1.0)],
         "kdta_arms_ext" => vec![p("low", "Arms Index below", 0.523, 0.3, 0.8, 0.001), p("high", "Arms Index above", 1.444, 1.1, 2.5, 0.001), p("hold", "Bars held after the last signal (a year = 252)", 252.0, 10.0, 504.0, 1.0)],
         "kdta_arms10ma" => vec![p("ma", "SMA length of the Arms Index", 10.0, 3.0, 30.0, 1.0), p("level", "SMA breaks above", 1.266, 1.0, 2.0, 0.001), p("hold", "Bars held (a year = 252)", 252.0, 10.0, 504.0, 1.0)],
+        "kdta_bullish_pct" => vec![p("rev", "0 = buy below 30, sell above 70; 1 = 3-box column reversal from below 30 / above 70", 0.0, 0.0, 1.0, 1.0)],
         "kdta_rs_alpha" | "kdta_rs_slope" => vec![p("top", "Stocks held", 10.0, 1.0, 50.0, 1.0),
             if id == "kdta_rs_alpha" { p("weeks", "Weekly returns in the regression", 52.0, 26.0, 104.0, 13.0) } else { p("weeks", "Weekly closes in the regression", 26.0, 13.0, 104.0, 13.0) },
             p("members", "Universe: 0 = every stock ever in the S&P 500, 1 = today's members only (survivorship bias)", 0.0, 0.0, 1.0, 1.0)],
@@ -310,6 +336,450 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         _ if id.starts_with("kdta_") => vec![],
         _ => return None,
     })
+}
+
+// ------------------------------------------------------------------ R4 #1038 cards (p.115-205)
+
+/// (id, name, direction, series, chapter, notes, rules)
+type Card = (&'static str, &'static str, &'static str, &'static [&'static str], &'static str, &'static str, &'static [&'static str]);
+const CAL: &str = "Ch 9 · Temporal patterns";
+const KDTA_YC: &[&str] = &["DGS10", "DTB3"];
+pub const KDTA_ABOVE: &str = "SP500_PCT_ABOVE150";
+pub const KDTA_PF: &str = "SP500_PF_BULLISH_PCT";
+pub const KDTA_90: &str = "SP500_90PCT_DAY";
+const STOCK_NOTE: &str = "Counted from the S&P 500 stocks held (some delisted members have no price file), days with 100 or more stocks; the book means the whole exchange. Membership is not point-in-time: a stock is counted before it joined the index.";
+
+/// Per date: [stocks, above their 150-day average], [stocks with a P&F signal, bullish], [volume up, down, points up, down].
+type Tally = BTreeMap<String, [f64; 8]>;
+
+fn add_stock(t: &mut Tally, r: &[crate::Row]) {
+    let c: Vec<f64> = r.iter().map(|r| r.close).collect();
+    let sig = super::psntd::pf_dtb(&c, 1.0, 3).0;
+    let (mut sum, mut pf) = (0.0, 0i8);
+    for i in 0..r.len() {
+        sum += c[i];
+        if i >= 150 { sum -= c[i - 150]; }
+        if sig[i] != 0 { pf = sig[i]; }
+        let e = t.entry(r[i].date.clone()).or_default();
+        if i >= 149 { e[0] += 1.0; e[1] += dm_gt(c[i], sum / 150.0, c[i]) as u8 as f64; }
+        if pf != 0 { e[2] += 1.0; e[3] += (pf > 0) as u8 as f64; }
+        if i > 0 {
+            let d = c[i] - c[i - 1];
+            if d > 0.0 { e[4] += r[i].volume.unwrap_or(0.0); e[6] += d; } else if d < 0.0 { e[5] += r[i].volume.unwrap_or(0.0); e[7] -= d; }
+        }
+    }
+}
+
+/// +-1 = a 90% day, +0.8 = an 80% upside day, 0 = neither.
+fn day90(e: &[f64; 8]) -> f64 {
+    let (vol, pts) = (e[4] + e[5], e[6] + e[7]);
+    let (up, down) = ((e[4] / vol).min(e[6] / pts), (e[5] / vol).min(e[7] / pts));
+    if up >= 0.9 { 1.0 } else if down >= 0.9 { -1.0 } else if up >= 0.8 { 0.8 } else { 0.0 }
+}
+
+/// The three S&P 500 stock-group series, counted once at start.
+// shortcut: reads every member file at start-up; cache the result if start-up gets slow
+pub fn stock_series(cat: &crate::baskets::Catalogue) -> Vec<(&'static str, BTreeMap<String, f64>)> {
+    let mut t = Tally::new();
+    for m in cat.members("us_sp500_past") {
+        if let Ok(r) = cat.ranking_rows(&m.key) { add_stock(&mut t, &r); }
+    }
+    let pick = |f: &dyn Fn(&[f64; 8]) -> Option<f64>| t.iter().filter_map(|(d, e)| f(e).map(|v| (d.clone(), v))).collect::<BTreeMap<_, _>>();
+    let all = [
+        (KDTA_ABOVE, pick(&|e| (e[0] >= 100.0).then(|| 100.0 * e[1] / e[0]))),
+        (KDTA_PF, pick(&|e| (e[2] >= 100.0).then(|| 100.0 * e[3] / e[2]))),
+        (KDTA_90, pick(&|e| (e[0] >= 100.0 && e[4] + e[5] > 0.0).then(|| day90(e)))),
+    ];
+    all.into_iter().filter(|(_, m)| !m.is_empty()).collect()
+}
+
+const KDTA_PCVXO: &[&str] = &["CBOE_EQ_PCR", "VXO_OHLC.Close"];
+const KDTA_DOW: &[&str] = &["DJ_INDUSTRIAL", "DJ_TRANSPORT"];
+const KDTA_M2: &[&str] = &["M2SL.Value", "M2SL.Mean12"];
+const KDTA_LOANS: &[&str] = &["LOANS.Value", "LOANS.YearAgo"];
+const KDTA_MISERY: &[&str] = &["CPIAUCNS_yoy_release", "UNRATE.Value", "BOU_TB3M"];
+const KDTA_TARGET: &[&str] = &["FEDTARGET"];
+const KDTA_COT: &[&str] = &["COT_020601.NonCommLong", "COT_020601.NonCommShort"];
+const KDTA_DISC: &[&str] = &["BOU_DISCOUNT"];
+const BR: &str = "Ch 8 · Measuring market strength";
+const KDTA_HL: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS", "NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.Unchanged"];
+// Page numbers from here to the end of this table (marked PDF p.) are PDF pages; printed = about 17-19 lower.
+const R1038: &[Card] = &[
+    ("kdta_decennial", "Decennial pattern: long years ending 5, 8, 9; out years ending 3, 7, 0", "Long", &[], CAL,
+        "[2 unstated] years not named (1, 2, 4, 6) keep the previous state; the 'year' starts 1 October of the calendar year before.",
+        &["E|\"Years ending in 5, 8, and most of 9 are advancing years\" (PDF p.180)", "X|\"years ending in 3,7, and 10 (and sometimes 6) are often down years\"; the year starts in October (PDF p.180)"]),
+    ("kdta_thanksgiving", "Pre-Thanksgiving: long the two weeks before the holiday", "Long", &[], CAL,
+        "Two weeks = 14 calendar days: bought at the first close on or after that day, sold at the Wednesday close. US holiday calendar.",
+        &["E|\"the two weeks before Thanksgiving seem always to be positive\" (PDF p.185)", "X|the close before the holiday"]),
+    ("kdta_mon_fri", "Buy Monday, sell Friday", "Long", &[], CAL,
+        "Fills at the closes of the first and last trading day of each week (the book names no price). The book calls such day effects inconsistent.",
+        &["E|\"Buy stocks on Monday and sell stocks on Friday\" (PDF p.185)", "X|the last close of the week"]),
+    ("kdta_oj_june", "Orange juice seasonal: short 4 June, cover 1 July", "Short", &[], CAL,
+        "Momsen's entry and exit dates as quoted (74% profitable over 35 years); fills at the close of the first trading day on or after each date.",
+        &["E|\"short trades initiated on June 4 and closed on July 1\" (PDF p.183)", "X|the close on 1 July"]),
+    ("kdta_ad_sma30", "Index and A/D line both above / below their 30-day averages", "Long/Short", NYSE_AD, BR,
+        "A/D line = running total of NYSE advances minus declines. Book test on the S&P 500, April 2000 - February 2005: -13.6% against -18.2% buy and hold.",
+        &["E|buy when both the index and the breadth line are above their 30-day simple averages (PDF p.151)", "X|reverse when both are below (PDF p.151)"]),
+    ("kdta_mcclellan", "McClellan oscillator leaving the -100 / +100 extremes", "Long/Short", NYSE_AD, BR,
+        "[1 unstated] exit = the opposite signal. p.level = 150 is the book's other level. The authors found the +/-100 crossing unprofitable.",
+        &["F|19-day and 39-day exponential averages of advances minus declines, subtracted (PDF p.155)", "E|buy on leaving the -100 extreme (PDF p.155)", "X|reverse on leaving the +100 extreme"]),
+    ("kdta_summation", "McClellan summation index direction, long side", "Long", NYSE_AD, BR,
+        "The summation index rises exactly when the oscillator is above zero. Colby's average holding of 172 days is not reproduced by the daily turn.",
+        &["E|buy when the summation index turns up (PDF p.156)", "X|sell when it turns down (PDF p.156)"]),
+    ("kdta_zweig_reversal", "Zweig 10-day breadth ratio direction reversal", "Long", NYSE_AD, BR,
+        "Long side, as for Zweig's levels on the same page.",
+        &["E|the 10-day average of advances / (advances + declines) turns up (PDF p.161)", "X|it turns down"]),
+    ("kdta_ad21", "2:1 advance / decline day is contrary for a week", "Long/Short", NYSE_AD, BR,
+        "A week = 5 trading days; a newer signal restarts the week. p.ratio = 3 is the book's other ratio.",
+        &["E|sell short after a day with advances at least 2 x declines, buy after declines at least 2 x advances (PDF p.169)", "X|after the next week (PDF p.169)"]),
+    ("kdta_pullback200", "New 10-day low above the 200-day average, new 10-day high below it", "Long/Short", &[], BR,
+        "[1 unstated] exit = the opposite 10-day extreme on the close.",
+        &["E|above the 200-day average buy a new 10-day low of closes; below it short a new 10-day high (PDF p.170)", "X|a long leaves on a new 10-day high, a short on a new 10-day low"]),
+    ("kdta_ndr_nhnl", "New highs minus new lows / issues, 5-day average below -13.8%", "Long", KDTA_HL, BR,
+        "[1 unstated] exit = the average back above zero. Issues = advances + declines + unchanged.",
+        &["E|buy when the five-day smoothed (new highs - new lows) / issues falls below -13.8% (PDF p.166)", "X|the average rises above zero"]),
+    ("kdta_hl_logic", "High low logic index (Fosback)", "Long", KDTA_HL, BR,
+        "[Adaptation] computed from daily new highs and lows; 10 weeks = 50 days. Held from the low signal to the high signal (the book prints horizons of 1 to 12 months, not an exit).",
+        &["F|the lesser of new highs and new lows divided by total issues (PDF p.167)", "E|buy below 0.002 raw, or below 0.005 on the 10-week average (p.smooth = 1)", "X|sell above 0.020 raw, 0.058 smoothed (PDF p.167)"]),
+    ("kdta_yield_ratio", "Yield curve steepness: 10-year yield / 3-month bill", "Long", KDTA_YC, "Ch 10 · Flow of funds",
+        "[2 unstated] between 102.3 and 149.7 the previous state is held; the long bond is the 10-year. Read once a month, from the last day of the month before. Printed: +12.7% a year above 149.7, -8.4% at 102.3 and below.",
+        &["F|steepness = 100 x 10-year yield / 3-month yield, monthly (Figure 10.10, PDF p.205)", "E|long while the ratio is above 149.7", "X|out at 102.3 and below"]),
+    ("kdta_climax", "Weekly buying / selling climax, held four months", "Long/Short", &[], "Ch 7 · Sentiment",
+        "Four months = 84 trading days; a newer climax restarts them. 52 weeks = the 52 weeks before the signal week.",
+        &["E|sell short when a new 52-week high closes below the previous week's close (PDF p.123)", "E|buy when a new 52-week low closes above the previous week's close", "X|after four months"]),
+    ("kdta_above30w", "Percent of stocks above their 30-week average: below 30 buy, above 70 sell", "Long", &[KDTA_ABOVE], BR, STOCK_NOTE,
+        &["F|share of S&P 500 stocks above their 150-day (30-week) average (PDF p.167-168)", "E|buy below 30%", "X|sell above 70%"]),
+    ("kdta_bullish_pct", "Bullish percent index (point and figure): below 30 buy, above 70 sell", "Long", &[KDTA_PF], BR, STOCK_NOTE,
+        &["F|share of S&P 500 stocks whose last point-and-figure double top / bottom signal is a buy; 1% box, 3-box reversal on closes (PDF p.168-169)", "E|buy below 30%", "X|sell above 70%",
+          "F|p.rev = 1 (option, second book: Dorsey, Point and Figure Charting p.204-224): chart the percentage itself with 2-point boxes and 3-box reversal; buy when it reverses up from below 30, sell when it reverses down from above 70. Both books' member universe differs from ours (S&P 500 stocks held, not the NYSE)."]),
+    ("kdta_90day", "90% downside day, then a 90% upside day or two 80% days", "Long", &[KDTA_90], BR,
+        "[2 unstated] no time limit between the two days; held to the next 90% downside day. Volume and points are from the S&P 500 stocks held (delisted price files missing in part, split-adjusted points), not the whole NYSE.",
+        &["F|a 90% day has both volume and points on one side at 90% or more of the total (PDF p.164)", "E|after a 90% downside day buy a 90% upside day, or two upside days of 80% back to back (PDF p.165)", "X|the next 90% downside day"]),
+    ("kdta_pcr_ratio", "Equity put/call volume: 10-day average against 126-day (Tower)", "Long", &["CBOE_EQ_PCR"], "Ch 7 · Sentiment",
+        "[3 unstated] extreme = ratio of 1.10 or more; out when it is back to 1.00 or less; long side only. CBOE equity ratio from October 2003.",
+        &["F|10-day average of the put/call volume ratio / its 126-day average (PDF p.115)", "E|contrary: buy a high ratio (PDF p.115)", "X|the ratio back at its average"]),
+    ("kdta_kaeppel", "Kaeppel option sentiment (PCVXO): put/call and VXO", "Long", KDTA_PCVXO, "Ch 7 · Sentiment",
+        "[1 unstated] long only; p.short = 1 also sells short on the sell signal. Levels from Kaeppel, Active Trader, August 2004, the article the book cites. VXO held to 23 September 2021: flat after that.",
+        &["F|PCVXO = 100 x the average of (10-day / 65-day average) of the equity put/call ratio and of the VXO (PDF p.118)", "E|buy when PCVXO falls below 110 after rising to 110 or above", "X|sell when it rises above 90 after falling to 90 or below"]),
+    ("kdta_cot_bond", "Treasury bond: long while large speculators are net long", "Long", KDTA_COT, "Ch 7 · Sentiment",
+        "COT report used from its release date. Printed: +13.8% a year while net long, -3.3% otherwise (August 1992 - December 2004).",
+        &["E|long while large speculators are net long (PDF p.140)", "X|out when they are not"]),
+    ("kdta_three_steps", "Three steps and a stumble / two tumbles and a jump (discount rate)", "Long", KDTA_DISC, "Ch 10 · Flow of funds",
+        "The book names the fed funds target, margin and reserve requirements; using the discount rate instead (Gould's original rule) is our choice. Exit = the opposite signal.",
+        &["E|buy after two falls of the rate in a row (PDF p.201, Fosback)", "X|out after three rises in a row (PDF p.201, Gould)"]),
+    ("kdta_dow_theory", "Dow Theory: both averages close beyond their last secondary reaction", "Long", KDTA_DOW, "Ch 6 · Dow Theory",
+        "[4 labelled choices] a secondary reaction retraces 33% or more of the move since the one before and lasts 15 trading days or more; its low (high) is fixed once a third of it is recovered; the 66% the book mentions is not a ceiling; long only. $DJI and $DJT to 4 September 2020: flat after that. Read this way the trend changes rarely (the Industrials stay bearish from 1930 to 1945). Unlike stdow_primary, which uses 3% swings.",
+        &["F|\"usually lasting from three weeks to as many months\", retracing \"from 33 percent to 66 percent of the primary price change\" (Rhea, PDF p.98-99)", "E|long once both averages have closed above their last secondary rally high (PDF p.100-101)", "X|out once both have closed below their last secondary reaction low"]),
+    ("kdta_m2", "M2 above its 12-month average", "Long", KDTA_M2, "Ch 10 · Flow of funds",
+        "Each month's first published figure, from its release date, against the 12-month average in the same release.",
+        &["E|long while M2 is above its 12-month moving average (PDF p.194)", "X|out when it is below"]),
+    ("kdta_bank_loans", "Bank loan growth: below 5.5% a year in, above 13% out", "Long", KDTA_LOANS, "Ch 10 · Flow of funds",
+        "Loans and leases in bank credit, first published figure against the year-earlier figure of the same release. Between the two levels the state is held.",
+        &["E|long when loans grow 5.5% a year or less (PDF p.195)", "X|out when they grow more than 13%"]),
+    ("kdta_misery", "American Misery Index: buy a 0.3 point fall, sell a 3.2 point rise", "Long", KDTA_MISERY, "Ch 10 · Flow of funds",
+        "[2 unstated] the fall is measured from the highest reading since the sale, the rise from the lowest since the purchase; the interest rate is the 3-month bill. Read once a month from released figures.",
+        &["F|index = inflation + unemployment + interest rate (PDF p.196)", "E|buy when the index falls 0.3 points", "X|sell when it rises 3.2 points"]),
+    ("kdta_zweig_fed", "Zweig Fed indicator on the federal funds target: +2 buy, -3 sell", "Long", KDTA_TARGET, "Ch 10 · Flow of funds",
+        "Federal funds target from September 1982 (not announced before 1994). Unlike mzwws_fed_indicator, which uses the discount rate and reserve requirements.",
+        &["F|each hike: -1 for six months, plus points wiped. A first cut (after a hike, or after two years): +2, minus points wiped, one point gone after six months and one after a year; each further cut +1 for six months (PDF p.200)", "E|buy at +2 or more", "X|sell at -3 or less"]),
+];
+
+fn close_trade(x: &Ctx, dir: f64, e: usize, i: usize, open: bool, why: &str) -> Trade {
+    let mut t = new_trade(dir, e, x.c[e], "close");
+    t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = if open { "open" } else { why }.into(); t.open = open;
+    t
+}
+
+/// Calendar windows: one position, entered when `enter(i)` and left when `leave(i)`, both at the close.
+fn window_trades(x: &Ctx, from: usize, to: usize, dir: f64, why: &str, enter: impl Fn(usize) -> bool, leave: impl Fn(usize) -> bool) -> Vec<Trade> {
+    let (mut out, mut cur) = (vec![], None);
+    for i in from..=to {
+        match cur {
+            Some(e) if leave(i) => { out.push(close_trade(x, dir, e, i, false, why)); cur = None; }
+            None if i < to && enter(i) => cur = Some(i),
+            _ => {}
+        }
+    }
+    if let Some(e) = cur { out.push(close_trade(x, dir, e, to, true, why)); }
+    out
+}
+
+/// Day number of US Thanksgiving (fourth Thursday of November).
+fn thanksgiving(year: &str) -> i64 {
+    let first = dnum(&format!("{year}-11-01"));
+    first + (3 - (first + 3).rem_euclid(7)).rem_euclid(7) + 21
+}
+
+/// Some(true) = long, Some(false) = out, None = the year is not named. Years start on 1 October.
+fn decennial(date: &str) -> Option<bool> {
+    let y: i32 = date[0..4].parse().ok()?;
+    match (y + (date[5..7] >= *"10") as i32) % 10 { 5 | 8 | 9 => Some(true), 3 | 7 | 0 => Some(false), _ => None }
+}
+
+/// Simple average of the last n values (NaN until n finite values).
+fn avg(v: &[f64], n: usize) -> Vec<f64> {
+    (0..v.len()).map(|i| if i + 1 < n { f64::NAN } else { v[i + 1 - n..=i].iter().sum::<f64>() / n as f64 }).collect()
+}
+
+/// Walk a standing state: `f(k, state)` gives the state at the close of row k.
+/// Dorsey p.204-224: the Bullish Percent's own P&F chart (2-point box, 3-box reversal); long after a turn up from below 30.
+fn bp_column_states(v: &[f64]) -> Vec<i8> {
+    let (mut s, mut up, mut ext) = (0i8, true, v.first().map_or(0.0, |a| (a / 2.0).floor()));
+    v.iter().map(|a| {
+        let (rise, fall) = ((a / 2.0).floor(), (a / 2.0).ceil());
+        if up {
+            ext = ext.max(rise);
+            if fall <= ext - 3.0 {
+                if ext * 2.0 > 70.0 { s = 0; }
+                (up, ext) = (false, fall);
+            }
+        } else {
+            ext = ext.min(fall);
+            if rise >= ext + 3.0 {
+                if ext * 2.0 < 30.0 { s = 1; }
+                (up, ext) = (true, rise);
+            }
+        }
+        s
+    }).collect()
+}
+
+fn states(n: usize, mut f: impl FnMut(usize, i8) -> i8) -> Vec<i8> {
+    let mut s = 0;
+    (0..n).map(|k| { if k > 0 { s = f(k, s); } s }).collect()
+}
+
+/// Zweig's points at each row, from the changes of the target rate (`d` = the rows' ISO dates).
+fn fed_points(d: &[&String], rate: &[f64]) -> Vec<i32> {
+    // the same day of the month, `m` months later (string compare, so a day past the month's end still works)
+    let later = |a: &str, m: i32| {
+        let t = a[0..4].parse::<i32>().unwrap_or(0) * 12 + a[5..7].parse::<i32>().unwrap_or(1) - 1 + m;
+        format!("{:04}-{:02}{}", t / 12, t % 12 + 1, &a[7..])
+    };
+    let (mut live, mut last) = (Vec::<(i32, String)>::new(), None::<(bool, String)>);
+    (0..rate.len()).map(|k| {
+        let now = d[k].as_str();
+        live.retain(|p| now < p.1.as_str());
+        if k > 0 && rate[k] != rate[k - 1] {
+            let cut = rate[k] < rate[k - 1];
+            live.retain(|p| (p.0 > 0) == cut);
+            let initial = last.as_ref().is_none_or(|(was_cut, at)| !was_cut || now >= later(at, 24).as_str());
+            live.push((if cut { 1 } else { -1 }, later(now, 6)));
+            if cut && initial { live.push((1, later(now, 12))); }
+            last = Some((cut, now.to_string()));
+        }
+        live.iter().map(|p| p.0).sum()
+    }).collect()
+}
+
+/// Primary direction of one average per close: +1 / -1, 0 until the first secondary reaction has been answered.
+fn dow_dirs(c: &[f64]) -> Vec<i8> {
+    if c.is_empty() { return vec![]; }
+    // `base`: where the current primary leg began; `ext`: its furthest close (at `ei`); `ct`: furthest close against it since (at `ci`)
+    let (mut d, mut base, mut ext, mut ei, mut ct, mut ci) = (1.0f64, c[0], c[0], 0, c[0], 0);
+    let (mut react, mut known) = (None::<f64>, false);
+    let mut out = vec![0i8; c.len()];
+    for i in 1..c.len() {
+        let p = c[i];
+        if react.is_some_and(|r| d * (p - r) < 0.0) {
+            (d, base, ext, ei, ct, ci, react, known) = (-d, ext, p, i, p, i, None, true);
+        } else if d * (p - ext) > 0.0 {
+            if let Some(r) = react { base = r; known = true; }
+            (ext, ei, ct, ci) = (p, i, p, i);
+        } else {
+            if d * (p - ct) < 0.0 { ct = p; ci = i; }
+            let size = d * (ext - ct);
+            if size > 0.0 && size >= d * (ext - base) / 3.0 && ci - ei >= 15 && d * (p - ct) >= size / 3.0 { react = Some(ct); }
+        }
+        if known { out[i] = d as i8; }
+    }
+    out
+}
+
+/// Standing target of the breadth cards over `past` history rows plus the bars (R4 #926 / #933).
+fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Vec<i8>)> {
+    if id == "kdta_climax" {
+        let w = Weeks::new(x);
+        let mut tgt = vec![0i8; x.c.len()];
+        let (mut s, mut left) = (0i8, 0);
+        for i in 0..x.c.len() {
+            if left > 0 { left -= 1; if left == 0 { s = 0; } }
+            let k = w.k[i];
+            if w.end[i] && k >= 52 {
+                let hi = w.wh[k] > w.wh[k - 52..k].iter().copied().fold(f64::MIN, f64::max);
+                let lo = w.wl[k] < w.wl[k - 52..k].iter().copied().fold(f64::MAX, f64::min);
+                if hi && w.wc[k] < w.wc[k - 1] { s = -1; left = 84; } else if lo && w.wc[k] > w.wc[k - 1] { s = 1; left = 84; }
+            }
+            tgt[i] = s;
+        }
+        return Some((0, tgt));
+    }
+    if id == "kdta_pullback200" {
+        let c = &x.c;
+        let m = avg(c, 200);
+        let new = |i: usize, low: bool| i >= 10 && c[i - 10..i].iter().all(|&v| if low { c[i] < v } else { c[i] > v });
+        return Some((0, states(c.len(), |i, s| match s {
+            1 if new(i, false) => 0,
+            -1 if new(i, true) => 0,
+            0 if dm_gt(c[i], m[i], c[i]) && new(i, true) => 1,
+            0 if dm_gt(m[i], c[i], c[i]) && new(i, false) => -1,
+            s => s,
+        })));
+    }
+    let series: &[&str] = match id { "kdta_ndr_nhnl" | "kdta_hl_logic" => KDTA_HL, "kdta_yield_ratio" => KDTA_YC, "kdta_above30w" => &[KDTA_ABOVE], "kdta_bullish_pct" => &[KDTA_PF], "kdta_90day" => &[KDTA_90], "kdta_pcr_ratio" => &["CBOE_EQ_PCR"], "kdta_cot_bond" => KDTA_COT, "kdta_m2" => KDTA_M2, "kdta_bank_loans" => KDTA_LOANS, "kdta_misery" => KDTA_MISERY, "kdta_zweig_fed" => KDTA_TARGET, "kdta_dow_theory" => KDTA_DOW, "kdta_kaeppel" => KDTA_PCVXO, "kdta_three_steps" => KDTA_DISC, _ => NYSE_AD };
+    let (past, mut v) = super::history(x, series)?;
+    let total = past + x.c.len();
+    // R4 #933: the rule runs over the series' own rows; a blank day keeps the state. The A/D line card also needs the price rows.
+    let at: Vec<usize> = (0..total).filter(|&k| id == "kdta_ad_sma30" || v.iter().all(|c| c[k].is_finite())).collect();
+    for c in &mut v { *c = at.iter().map(|&k| c[k]).collect(); }
+    let n = at.len();
+    let own = match id {
+        "kdta_ad_sma30" => {
+            let mut sum = 0.;
+            let line: Vec<f64> = (0..n).map(|k| { let d = v[0][k] - v[1][k]; if d.is_finite() { sum += d; } sum }).collect();
+            // the index has no rows before the first bar
+            let (lm, pm) = (avg(&line, 30), avg(&x.c, 30));
+            states(n, |k, s| {
+                if k < past { return 0; }
+                let i = k - past;
+                // R4 #928: sides within 1e-9 are equal
+                if dm_gt(x.c[i], pm[i], x.c[i]) && dm_gt(line[k], lm[k], lm[k]) { 1 } else if dm_gt(pm[i], x.c[i], x.c[i]) && dm_gt(lm[k], line[k], lm[k]) { -1 } else { s }
+            })
+        }
+        "kdta_mcclellan" | "kdta_summation" => {
+            let net: Vec<f64> = (0..n).map(|k| v[0][k] - v[1][k]).collect();
+            let (a, b) = (ema(&net, 19), ema(&net, 39));
+            let o: Vec<f64> = (0..n).map(|k| a[k] - b[k]).collect();
+            if id == "kdta_summation" { states(n, |k, s| if dm_gt(a[k], b[k], b[k]) { 1 } else if dm_gt(b[k], a[k], b[k]) { 0 } else { s }) } else {
+                let l = g("level");
+                states(n, |k, s| if o[k - 1] <= -l && o[k] > -l { 1 } else if o[k - 1] >= l && o[k] < l { -1 } else { s })
+            }
+        }
+        "kdta_zweig_reversal" => {
+            let r: Vec<f64> = (0..n).map(|k| v[0][k] / (v[0][k] + v[1][k])).collect();
+            let m = avg(&r, 10);
+            states(n, |k, s| if dm_gt(m[k], m[k - 1], m[k]) { 1 } else if dm_gt(m[k - 1], m[k], m[k]) { 0 } else { s })
+        }
+        "kdta_ad21" => {
+            let (ratio, mut left) = (g("ratio"), 0);
+            states(n, |k, s| {
+                let (a, d) = (v[0][k], v[1][k]);
+                if a >= ratio * d { left = 5; -1 } else if d >= ratio * a { left = 5; 1 }
+                else if left > 1 { left -= 1; s } else { 0 }
+            })
+        }
+        "kdta_ndr_nhnl" => {
+            let r: Vec<f64> = (0..n).map(|k| (v[0][k] - v[1][k]) / (v[2][k] + v[3][k] + v[4][k])).collect();
+            let m = avg(&r, 5);
+            states(n, |k, s| if m[k] < -0.138 { 1 } else if m[k] > 0. { 0 } else { s })
+        }
+        "kdta_hl_logic" => {
+            let r: Vec<f64> = (0..n).map(|k| v[0][k].min(v[1][k]) / (v[2][k] + v[3][k] + v[4][k])).collect();
+            let smooth = g("smooth") >= 0.5;
+            let m = if smooth { avg(&r, 50) } else { r };
+            let (lo, hi) = if smooth { (0.005, 0.058) } else { (0.002, 0.020) };
+            states(n, |k, s| if m[k] < lo { 1 } else if m[k] > hi { 0 } else { s })
+        }
+        "kdta_yield_ratio" => {
+            let all = super::history_dates(x, series[0]);
+            let d: Vec<&String> = at.iter().map(|&k| &all[k]).collect();
+            states(n, |k, s| {
+                if d[k][0..7] == d[k - 1][0..7] { return s; }
+                let (long, short) = (v[0][k - 1], v[1][k - 1]);
+                // a bill at or below zero is the steepest curve, not a negative ratio
+                let r = if short <= 0.0 && long > 0.0 { f64::INFINITY } else { 100.0 * long / short };
+                if r > 149.7 { 1 } else if r <= 102.3 { 0 } else { s }
+            })
+        }
+        "kdta_bullish_pct" if g("rev") > 0.5 => bp_column_states(&v[0]),
+        "kdta_above30w" | "kdta_bullish_pct" => states(n, |k, s| if v[0][k] < 30.0 { 1 } else if v[0][k] > 70.0 { 0 } else { s }),
+        "kdta_90day" => {
+            let mut armed = false;
+            states(n, |k, s| {
+                let d = v[0][k];
+                if d == -1.0 { armed = true; 0 }
+                else if armed && (d == 1.0 || (d >= 0.8 && v[0][k - 1] >= 0.8)) { armed = false; 1 }
+                else { s }
+            })
+        }
+        "kdta_pcr_ratio" => {
+            let (short, long, hi) = (avg(&v[0], 10), avg(&v[0], 126), g("hi"));
+            states(n, |k, s| { let r = short[k] / long[k]; if r >= hi { 1 } else if dm_ge(1.0, r, 1.0) { 0 } else { s } })
+        }
+        "kdta_kaeppel" => {
+            let rel = |v: &[f64]| avg(v, 10).into_iter().zip(avg(v, 65)).map(|(a, b)| a / b).collect::<Vec<_>>();
+            let p: Vec<f64> = rel(&v[0]).into_iter().zip(rel(&v[1])).map(|(a, b)| 50.0 * (a + b)).collect();
+            let out = if g("short") >= 0.5 { -1 } else { 0 };
+            states(n, |k, s| if p[k - 1] >= 110.0 && p[k] < 110.0 { 1 } else if p[k - 1] <= 90.0 && p[k] > 90.0 { out } else { s })
+        }
+        "kdta_dow_theory" => {
+            let (a, b) = (dow_dirs(&v[0]), dow_dirs(&v[1]));
+            states(n, |k, s| if a[k] == 1 && b[k] == 1 { 1 } else if a[k] == -1 && b[k] == -1 { 0 } else { s })
+        }
+        "kdta_m2" => (0..n).map(|k| dm_gt(v[0][k], v[1][k], v[1][k]) as i8).collect(),
+        "kdta_bank_loans" => states(n, |k, s| { let g = v[0][k] / v[1][k] - 1.0; if g > 0.13 { 0 } else if g <= 0.055 { 1 } else { s } }),
+        "kdta_misery" => {
+            let all = super::history_dates(x, series[0]);
+            let d: Vec<&String> = at.iter().map(|&k| &all[k]).collect();
+            let index: Vec<f64> = (0..n).map(|k| v[0][k] + v[1][k] + v[2][k]).collect();
+            // `turn`: highest reading since the sale while out, lowest since the purchase while long
+            let mut turn = index.first().copied().unwrap_or(0.0);
+            states(n, |k, s| {
+                if d[k][0..7] == d[k - 1][0..7] { return s; }
+                let m = index[k - 1];
+                turn = if s == 1 { turn.min(m) } else { turn.max(m) };
+                // a hair of slack: these are sums of one-decimal figures
+                if s == 0 && m <= turn - 0.3 + 1e-9 { turn = m; 1 } else if s == 1 && m >= turn + 3.2 - 1e-9 { turn = m; 0 } else { s }
+            })
+        }
+        "kdta_zweig_fed" => {
+            let all = super::history_dates(x, series[0]);
+            let p = fed_points(&at.iter().map(|&k| &all[k]).collect::<Vec<_>>(), &v[0]);
+            states(n, |k, s| if p[k] >= 2 { 1 } else if p[k] <= -3 { 0 } else { s })
+        }
+        "kdta_cot_bond" => (0..n).map(|k| (v[0][k] > v[1][k]) as i8).collect(),
+        "kdta_three_steps" => {
+            let (mut up, mut down) = (0, 0);
+            states(n, |k, s| {
+                if v[0][k] > v[0][k - 1] { up += 1; down = 0; } else if v[0][k] < v[0][k - 1] { down += 1; up = 0; } else { return s; }
+                if up >= 3 { 0 } else if down >= 2 { 1 } else { s }
+            })
+        }
+        _ => return None,
+    };
+    let (mut tgt, mut j) = (vec![0; total], 0);
+    for k in 0..total {
+        if j < n && at[j] == k { j += 1; }
+        if j > 0 { tgt[k] = own[j - 1]; }
+    }
+    // the VXO (September 2021) and the Dow averages (September 2020) stop: no position is carried on after them
+    if id == "kdta_kaeppel" || id == "kdta_dow_theory" { if let Some(&last) = at.last() { tgt[last + 1..].fill(0); } }
+    Some((past, tgt))
+}
+
+fn r1038_trades(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let day = |i: usize| dnum(&x.r[i].date);
+    let week = |i: usize| (day(i) + 3).div_euclid(7);
+    match id {
+        "kdta_decennial" => drive(x, from, to, |i, _, _| decennial(&x.r[i].date).map(|long| (long as i8, "decennial year".into()))),
+        "kdta_thanksgiving" => {
+            let days = |i: usize| thanksgiving(&x.r[i].date[0..4]) - day(i);
+            window_trades(x, from, to, 1.0, "Thanksgiving", |i| (2..=14).contains(&days(i)), |i| days(i) <= 1)
+        }
+        "kdta_mon_fri" => {
+            let last = |i: usize| i + 1 < x.r.len() && week(i + 1) != week(i);
+            window_trades(x, from, to, 1.0, "end of week", |i| i > 0 && week(i - 1) != week(i) && !last(i), last)
+        }
+        "kdta_oj_june" => {
+            let inside = |i: usize| (&x.r[i].date[5..] >= "06-04") && (&x.r[i].date[5..] < "07-01");
+            window_trades(x, from, to, -1.0, "July 1", |i| first_on_after(x, i, 6, 4) && inside(i), |i| !inside(i))
+        }
+        _ => {
+            let Some((past, tgt)) = r1038_target(id, x, g) else { return vec![] };
+            let t = super::past_targets(tgt, past, from);
+            drive(x, from, to, |i, _, _| Some((t[i], "rule state".into())))
+        }
+    }
 }
 
 // ------------------------------------------------------------------ helpers
@@ -885,7 +1355,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let sig: Vec<bool> = (0..n).map(|i| cross(past + i) && end.map_or(true, |e| past + i > e)).collect();
             hold_bars(x, from, to, &sig, hold, false, "10-day Arms average breaks above 1.266")
         }
-        _ => return Some(vec![]),
+        _ => r1038_trades(id, x, from, to, &g),
     };
     Some(out)
 }
@@ -894,6 +1364,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn bullish_percent_column_reversal() {
+        let v = [50., 40., 26., 30., 32., 40., 80., 74., 70.];
+        assert_eq!(bp_column_states(&v), [0, 0, 0, 0, 1, 1, 1, 0, 0]);
+    }
     fn ctx_rows(px: &[(f64, f64, f64, f64)], start: i64) -> Vec<Row> {
         px.iter().enumerate().map(|(k, &(o, h, l, c))| {
             let z = start + k as i64; // consecutive calendar days (weekends included: fine for the tests)
@@ -907,6 +1382,54 @@ mod tests {
         let mp = (5 * doy + 2) / 153; let d = (doy - (153 * mp + 2) / 5 + 1) as u32; let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
         (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
     }
+    #[test]
+    fn two_to_one_day_is_faded_for_five_days() {
+        let r = ctx_rows(&[(100.0, 101.0, 99.0, 100.0); 12], dnum("2020-01-06"));
+        let mut x = Ctx::new(&r, &[], &[]);
+        x.extra.insert("NYSE_ADV_DEC.Advances".into(), (0..12).map(|i| if i == 3 { 3.0 } else { 1.0 }).collect());
+        x.extra.insert("NYSE_ADV_DEC.Declines".into(), vec![1.0; 12]);
+        let t = run("kdta_ad21", &x, 0, 11, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i)).collect::<Vec<_>>(), vec![(-1.0, 3, 8)]);
+    }
+    #[test]
+    fn ninety_percent_days_and_stock_tally() {
+        assert_eq!(day90(&[0., 0., 0., 0., 95., 5., 9., 1.]), 1.0);
+        assert_eq!(day90(&[0., 0., 0., 0., 5., 95., 1., 9.]), -1.0);
+        assert_eq!(day90(&[0., 0., 0., 0., 85., 15., 9., 1.]), 0.8);
+        let mut r = ctx_rows(&[(10.0, 11.0, 9.0, 10.0), (11.0, 12.0, 10.0, 11.0)], dnum("2020-01-06"));
+        r[1].volume = Some(500.0);
+        let mut t = Tally::new();
+        add_stock(&mut t, &r);
+        let last = t[&r[1].date];
+        assert_eq!((last[4], last[6], last[0]), (500.0, 1.0, 0.0));
+    }
+    #[test]
+    fn dow_reversal_needs_a_long_enough_reaction() {
+        // up to 130, 20 days down to 115 (half the advance), recovery to 122, then below 115
+        let mut c: Vec<f64> = (0..31).map(|i| 100.0 + i as f64).collect();
+        c.extend((1..=20).map(|i| 130.0 - 0.75 * i as f64));
+        c.extend([118.0, 122.0, 114.0]);
+        assert_eq!(*dow_dirs(&c).last().unwrap(), -1);
+        // the same fall in 3 days is no secondary reaction
+        let mut q: Vec<f64> = (0..31).map(|i| 100.0 + i as f64).collect();
+        q.extend([125.0, 120.0, 115.0, 118.0, 122.0, 114.0]);
+        assert_eq!(*dow_dirs(&q).last().unwrap(), 0);
+    }
+    #[test]
+    fn zweig_points_add_wipe_and_expire() {
+        let d: Vec<String> = ["2000-01-03", "2000-02-01", "2000-03-01", "2000-08-02", "2000-09-02", "2001-03-01", "2001-04-02"].iter().map(|s| s.to_string()).collect();
+        // hike, first cut (+2), further cut (+1), then expiries only
+        let r = [5.0, 5.5, 5.25, 5.0, 5.0, 5.0, 5.0];
+        assert_eq!(fed_points(&d.iter().collect::<Vec<_>>(), &r), vec![0, -1, 2, 3, 2, 0, 0]);
+    }
+    #[test]
+    fn calendar_dates() {
+        assert_eq!(thanksgiving("2019"), dnum("2019-11-28"));
+        assert_eq!(thanksgiving("2018"), dnum("2018-11-22"));
+        assert_eq!((decennial("1994-10-03"), decennial("1995-09-29"), decennial("1996-10-01"), decennial("1996-01-02")), (Some(true), Some(true), Some(false), None));
+    }
+    #[test]
+
     #[test]
     fn ratio_side_reads_period_ends_and_drops_the_open_one() {
         let m = |v: &[(&str, f64)]| v.iter().map(|(d, c)| (d.to_string(), *c)).collect::<std::collections::BTreeMap<_, _>>();
@@ -986,7 +1509,7 @@ mod tests {
 // Admission only for the module REVIEWED lists (authors/kirkpatrick/admission/SOURCE-CONTRACT.md); kept in one block to merge.
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"kdta") && (crate::books::kdta::reviewed(def.id)),
+    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"kdta") && (crate::books::kdta::reviewed(def.id)) && !crate::books::rotation::is_basket(def.id),
     label: "Kirkpatrick and Dahlquist cite or test these rules on the DJIA, S&P 500, NYSE breadth, 18 or 19 futures/stocks and AAPL; runs on indices, ETFs and stocks, US and India, are a declared application, not the authors' test. Breadth rules read NYSE breadth on US instruments and NSE breadth on Indian ones (thresholds unchanged).",
     basis: "Kirkpatrick and Dahlquist, Technical Analysis (FT Press 2006): VIX 10-day EMA (Box 7.3 p.98), RSI is wrong (p.440), Apple-a-Day systems (Box 22.1-22.2 p.551-564), May-October (p.165), 6% pullback (p.387), two-bar breakout (ch.17 p.382, lane D3 PASS 3), one-day A/D line (p.133), 10-day A/D ratio 1.91 (p.138), Zweig breadth thrust (p.142), Haurlan 200-day (p.136), Arms Index rules (p.143-145), plurality index Bollinger breakout (p.137, lane R2A R4 #297). Reviewed in authors/kirkpatrick/admission/SOURCE-CONTRACT.md with independent chronological ledgers; no costs.",
 };

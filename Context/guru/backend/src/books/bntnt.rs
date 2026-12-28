@@ -113,10 +113,12 @@ mod tests {
         let cut = rows.iter().position(|r| r.date == "2002-04-10").unwrap();
         let c = run(APRIL, &Ctx::new(&rows[..=cut], &rows[..=cut], &[]), 0, cut, &Params::new()).unwrap();
         assert!(c.last().is_some_and(|z| z.open && z.exit_i == cut && x.r[z.legs[0].i].date.starts_with("2002-03")));
-        // rising rows: one breakout, never stopped
-        let b = run(BREAKOUT, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        // rising rows with each close above all earlier highs: one breakout, never stopped
+        let mut up = rows.clone();
+        up.iter_mut().for_each(|r| r.high = r.close + 0.5);
+        let b = run(BREAKOUT, &Ctx::new(&up, &up, &[]), 0, up.len() - 1, &Params::new()).unwrap();
         assert!(b.len() == 1 && b[0].open && b[0].legs[0].i == 252);
-        let mut fall = rows.clone();
+        let mut fall = up.clone();
         fall[260].low = 1.0; fall[260].open = 2.0; // gap under the stop: out at the open
         let f = run(BREAKOUT, &Ctx::new(&fall, &fall, &[]), 0, rows.len() - 1, &Params::new()).unwrap();
         assert!(!f[0].open && f[0].exit_i == 260 && f[0].exit_px == 2.0);

@@ -2,6 +2,7 @@ import {PristineStrategyReport} from '../components/PristineStrategyReport';
 import "./design-palette.css";
 import "./GuruPage.css";
 import "./BacktestPage.css";
+import "./StrategiesPage.css";
 import type { ViewSnapshot } from "../state/store";
 import { ResearchMarkup } from "../components/ResearchMarkup";
 import { StrategySettings } from "../components/StrategySettings";
