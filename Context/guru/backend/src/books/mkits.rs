@@ -479,14 +479,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("sell_reg", "Sell: regression bars", 50., 25., 100., 5.),
             p("sell_ref", "Sell: regression line read this many bars ago", 6., 3., 12., 1.),
             p("band", "RS must be this % beyond the line", 3., 1., 5., 1.),
-            p("time_exit", "Time exit bars (0 = off)", 150., 0., 250., 10.),
+            p("raw_turn", "1 = raw level and turn, at the Ch.9 figure's lengths and levels (opposite signal exits; other settings unused)", 0., 0., 1., 1.), p("time_exit", "Time exit bars (0 = off)", 150., 0., 250., 10.),
         ]),
         "mkits_gold_dis_dxy" => Some(vec![
             p("d1", "Gold disparity MA bars", 20., 10., 30., 5.), p("d2", "Dollar disparity MA bars", 15., 10., 30., 5.),
             p("d3", "Dollar sign (-1 = inverse)", -1., -1., 1., 2.), p("im_n", "Momentum oscillator bars", 200., 100., 300., 50.),
             p("im_buy", "IMO buy (CROSS(level, IM))", 85., 70., 95., 5.), p("im_short", "IMO short (CROSS(IM, level))", 25., 5., 35., 5.),
             p("im_sell", "IMO sell (LLV(IM,4) < level)", 25., 15., 40., 5.), p("im_cover", "IMO cover (HHV(IM,3) > level)", 50., 40., 70., 5.),
-            p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.),
+            p("raw_turn", "1 = raw level and turn, at the Ch.9 figure's lengths and levels (opposite signal exits; other settings unused)", 0., 0., 1., 1.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.),
         ]),
         "mkits_gold_lrs_dxy" => Some(vec![
             p("d1", "Gold LRS bars", 30., 20., 50., 5.), p("d2", "Dollar LRS bars", 40., 20., 60., 5.), p("im_n", "Momentum oscillator bars", 200., 100., 300., 50.),
@@ -494,15 +494,15 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("im_sell", "IMO sell (LLV(IM,4) < level)", 25., 15., 40., 5.), p("im_cover", "IMO cover (HHV(IM,3) > level)", 60., 40., 70., 5.),
             p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.),
         ]),
-        "mkits_gold_regdiv" => Some(vec![p("d1", "Length D1", 400., 200., 600., 50.), p("d2", "Length D2", 12., 5., 20., 1.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 60., 50., 95., 5.), p("im_short", "IMO short level", 8., 1., 35., 1.), p("im_sell", "IMO sell level", 15., 1., 60., 1.), p("im_cover", "IMO cover level", 80., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
-        "mkits_gold_bb_xau" => Some(vec![p("d1", "Length D1", 100., 50., 200., 10.), p("d2", "Length D2", 100., 50., 200., 10.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 5., 1., 35., 1.), p("im_sell", "IMO sell level", 30., 1., 60., 1.), p("im_cover", "IMO cover level", 50., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
-        "mkits_gold_mreg" => Some(vec![p("d2", "Length D2", 11., 5., 20., 1.), p("im_n", "Momentum oscillator bars", 300., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 7., 1., 35., 1.), p("im_sell", "IMO sell level", 14., 1., 60., 1.), p("im_cover", "IMO cover level", 60., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
-        "mkits_gold_lrs2_slv" => Some(vec![p("d1", "Length D1", 20., 10., 40., 5.), p("d2", "Length D2", 30., 10., 60., 5.), p("d3", "Gold LRS bars", 20., 10., 40., 5.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 5., 1., 35., 1.), p("im_sell", "IMO sell level", 7., 1., 60., 1.), p("im_cover", "IMO cover level", 55., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
+        "mkits_gold_regdiv" => Some(vec![p("d1", "Length D1", 400., 200., 600., 50.), p("d2", "Length D2", 12., 5., 20., 1.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 60., 50., 95., 5.), p("im_short", "IMO short level", 8., 1., 35., 1.), p("im_sell", "IMO sell level", 15., 1., 60., 1.), p("im_cover", "IMO cover level", 80., 30., 90., 5.), p("raw_turn", "1 = raw level and turn, at the Ch.9 figure's lengths and levels (opposite signal exits; other settings unused)", 0., 0., 1., 1.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
+        "mkits_gold_bb_xau" => Some(vec![p("d1", "Length D1", 100., 50., 200., 10.), p("d2", "Length D2", 100., 50., 200., 10.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 5., 1., 35., 1.), p("im_sell", "IMO sell level", 30., 1., 60., 1.), p("im_cover", "IMO cover level", 50., 30., 90., 5.), p("raw_turn", "1 = raw level and turn, at the Ch.9 figure's lengths and levels (opposite signal exits; other settings unused)", 0., 0., 1., 1.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
+        "mkits_gold_mreg" => Some(vec![p("d2", "Length D2", 11., 5., 20., 1.), p("im_n", "Momentum oscillator bars", 300., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 7., 1., 35., 1.), p("im_sell", "IMO sell level", 14., 1., 60., 1.), p("im_cover", "IMO cover level", 60., 30., 90., 5.), p("raw_turn", "1 = raw level and turn, at the Ch.9 figure's lengths and levels (opposite signal exits; other settings unused)", 0., 0., 1., 1.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
+        "mkits_gold_lrs2_slv" => Some(vec![p("d1", "Length D1", 20., 10., 40., 5.), p("d2", "Length D2", 30., 10., 60., 5.), p("d3", "Gold LRS bars", 20., 10., 40., 5.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 5., 1., 35., 1.), p("im_sell", "IMO sell level", 7., 1., 60., 1.), p("im_cover", "IMO cover level", 55., 30., 90., 5.), p("raw_turn", "1 = raw level and turn, at the Ch.9 figure's lengths and levels (opposite signal exits; other settings unused)", 0., 0., 1., 1.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
         "mkits_gold_lrs2_xau" => Some(vec![p("d1", "Length D1", 20., 10., 40., 5.), p("d2", "Length D2", 30., 10., 60., 5.), p("d3", "Gold LRS bars", 20., 10., 40., 5.), p("im_n", "Momentum oscillator bars", 300., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 15., 1., 35., 1.), p("im_sell", "IMO sell level", 10., 1., 60., 1.), p("im_cover", "IMO cover level", 70., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
         "mkits_gold_reg2" => Some(vec![p("d1", "Length D1", 500., 200., 600., 50.), p("d2", "Length D2", 11., 5., 20., 1.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 80., 50., 95., 5.), p("im_short", "IMO short level", 5., 1., 35., 1.), p("im_sell", "IMO sell level", 15., 1., 60., 1.), p("im_cover", "IMO cover level", 55., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
         "mkits_gold_rsdiv" => Some(vec![p("im_n", "Momentum oscillator bars", 300., 100., 400., 50.), p("band", "Oscillator must be this % off its extreme", 10., 0., 30., 5.), p("im_buy", "Buy: LLV(IM,4) below", 20., 5., 40., 5.), p("im_sell", "Sell: HHV(IM,4) above", 35., 10., 60., 5.), p("im_short", "Short: HHV(IM,4) above", 85., 60., 95., 5.), p("im_cover", "Cover: LLV(IM,4) below", 20., 5., 40., 5.), p("time_exit", "Time exit bars (0 = off)", 40., 0., 120., 10.)]),
         "mkits_gold_dis_xau" => Some(vec![p("d1", "Gold disparity MA bars", 15., 10., 30., 5.), p("d2", "XAU disparity MA bars", 15., 10., 30., 5.), p("d3", "XAU sign (1 = same direction)", 1., -1., 1., 2.), p("im_n", "Momentum oscillator bars", 200., 100., 300., 50.), p("im_buy", "IMO buy level", 80., 50., 95., 5.), p("im_short", "IMO short level", 25., 5., 35., 5.), p("im_sell", "IMO sell level", 30., 15., 50., 5.), p("im_cover", "IMO cover level", 60., 40., 70., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
-        "mkits_gold_lrs_xau" => Some(vec![p("d1", "Gold LRS bars", 40., 20., 50., 5.), p("d2", "XAU LRS bars", 50., 20., 60., 5.), p("im_n", "Momentum oscillator bars", 200., 100., 300., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 5., 5., 35., 5.), p("im_sell", "IMO sell level", 15., 5., 40., 5.), p("im_cover", "IMO cover level", 50., 40., 70., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
+        "mkits_gold_lrs_xau" => Some(vec![p("d1", "Gold LRS bars", 40., 20., 50., 5.), p("d2", "XAU LRS bars", 50., 20., 60., 5.), p("im_n", "Momentum oscillator bars", 200., 100., 300., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 5., 5., 35., 5.), p("im_sell", "IMO sell level", 15., 5., 40., 5.), p("im_cover", "IMO cover level", 50., 40., 70., 5.), p("raw_turn", "1 = raw level and turn, at the Ch.9 figure's lengths and levels (opposite signal exits; other settings unused)", 0., 0., 1., 1.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
         "mkits_gold_z_xau" => Some(vec![p("d1", "Z-score and correlation bars", 100., 50., 500., 50.), p("im_n", "Momentum oscillator bars", 200., 100., 300., 50.), p("im_buy", "IMO buy level", 80., 50., 95., 5.), p("im_short", "IMO short level", 10., 5., 35., 5.), p("im_sell", "IMO sell level", 50., 30., 60., 5.), p("im_cover", "IMO cover level", 40., 30., 70., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
         "mkits_gold_z_dxy" => Some(vec![
             p("d1", "Z-score and correlation bars", 500., 100., 600., 50.), p("im_n", "Momentum oscillator bars", 200., 100., 300., 50.),
@@ -900,11 +900,19 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         id if GOLD_XAU_DEFS.iter().any(|d| d.0 == id) => {
             let need = GOLD_XAU_DEFS.iter().find(|d| d.0 == id)?.4;
-            let Some(s) = need.iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() else { return Some(vec![]) };
+            let Some(mut s) = need.iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() else { return Some(vec![]) };
+            let fig = if g("raw_turn") == 1.0 { raw_fig(id) } else { None };
+            if fig.is_some() {
+                let other = match id { "mkits_gold_bb_xau" => Some("SI_RAW"), "mkits_gold_lrs_xau" => Some("CRB_CARRIED"), _ => None };
+                if let Some(k) = other { let Some(v) = x.series(k) else { return Some(vec![]) }; s[0] = v; }
+            }
+            let u = |k: &str| fig.and_then(|f| f.0.iter().find(|l| l.0 == k)).map_or_else(|| u(k), |l| l.1);
             Some(gold_xau(id, x, &s, from, to, &g, &u))
         }
         id if GOLD_DXY.contains(&id) => {
             let Some(s2) = x.series("DX_RAW") else { return Some(vec![]) };
+            let fig = if g("raw_turn") == 1.0 { raw_fig(id) } else { None };
+            let u = |k: &str| fig.and_then(|f| f.0.iter().find(|l| l.0 == k)).map_or_else(|| u(k), |l| l.1);
             Some(gold_dxy(id, x, s2, from, to, &g, &u))
         }
         "mkits_rect" => Some(rect(x, from, to, g("zz") / 100.0, u("hold"))),
@@ -924,6 +932,28 @@ fn imo(dv: &[f64], n: usize) -> Vec<f64> {
     let (ll, hh) = (llv(dv, n), hhv(dv, n));
     let (a, b): (Vec<f64>, Vec<f64>) = (0..dv.len()).map(|i| (dv[i] - ll[i], hh[i] - ll[i])).unzip();
     msma(&a, 3).iter().zip(msma(&b, 3)).map(|(a, b)| a / b * 100.0).collect() // ratio first: exactly 100 at a window high, so IM<REF(IM,-1) is not decided by rounding
+}
+/// Ruling #1045, D010655 Ch.9 figures: (lengths by param key, buy level, sell level) of the "raw level, turn" option.
+/// The figures print SLV (read as Norgate &SI, as in the other cards) for bb_xau and the CRB index for lrs_xau.
+fn raw_fig(id: &str) -> Option<(&'static [(&'static str, usize)], f64, f64)> {
+    Some(match id {
+        "mkits_gold_bb_xau" => (&[("d1", 20), ("d2", 20)], 15.0, -15.0),           // p.143
+        "mkits_gold_dis_dxy" => (&[("d1", 30), ("d2", 30)], 3.0, -3.0),            // p.144
+        "mkits_gold_lrs_xau" => (&[("d1", 15), ("d2", 15)], 15.0, -30.0),          // p.145
+        "mkits_gold_regdiv" => (&[("d1", 300), ("d2", 15)], 3.0, -4.0),            // p.147
+        "mkits_gold_lrs2_slv" => (&[("d1", 20), ("d2", 20), ("d3", 20)], 15.0, -20.0), // p.150
+        "mkits_gold_mreg" => (&[("d2", 9)], 20.0, -20.0),                          // p.155-156, eq. 9.15
+        _ => return None,
+    })
+}
+/// +1 buy / -1 sell at the close of t: a top at or above `hi` that turns down / a bottom at or below `lo` that turns up.
+/// `back`: the p.156 wording, the line comes back through the level itself.
+fn turn_sig(dv: &[f64], t: usize, hi: f64, lo: f64, back: bool) -> f64 {
+    if t < 2 { return 0.0; }
+    let (a, b, c) = (dv[t - 2], dv[t - 1], dv[t]);
+    if b >= hi && (if back { c < hi } else { b > a && c < b }) { 1.0 }
+    else if b <= lo && (if back { c > lo } else { b < a && c > b }) { -1.0 }
+    else { 0.0 }
 }
 /// Cover: ALERT(DIVERG>0,3) except Z-score, whose printed cover has no divergence term.
 fn z_cover_ok(z: bool, dpos: &[bool], t: usize) -> bool { z || alert(dpos, t, 3) }
@@ -953,6 +983,14 @@ fn gold_dxy(id: &str, x: &Ctx, s2: &[f64], from: usize, to: usize, g: &dyn Fn(&s
     }
     if id == "mkits_gold_rs_dxy" {
         let rs = ema(&(0..n).map(|i| x.c[i] / s2[i]).collect::<Vec<_>>(), 3);
+        if g("raw_turn") == 1.0 {
+            // p.142: the 200-bar momentum oscillator of the ratio against its 4-day average, below 50 buys, above 80 sells
+            let im = imo(&rs, 200);
+            let m = sma(&im, 4);
+            let entry = |t: usize| if im[t] < 50.0 && cross(&im, &m, t) { 1.0 } else { 0.0 };
+            let exit = |t: usize, _d: f64| (im[t] > 80.0 && cross(&m, &im, t)).then_some("oscillator crossed below its 4-day average above 80");
+            return next_open(x, from, to, 0, entry, exit);
+        }
         let line = |reg: usize, rf: usize| { let l = linreg_end(&rs, reg + rf); (0..n).map(|i| back(&l, i, rf)).collect::<Vec<_>>() };
         let (lb, ls) = (line(u("buy_reg"), u("buy_ref")), line(u("sell_reg"), u("sell_ref")));
         let band = g("band") / 100.0;
@@ -979,6 +1017,9 @@ fn gold_dxy(id: &str, x: &Ctx, s2: &[f64], from: usize, to: usize, g: &dyn Fn(&s
             ema(&(0..n).map(|i| ((s2[i] - m2[i]) / sd2[i] * r[i] / r[i].abs() - (x.c[i] - m1[i]) / s1[i]) * r[i].abs()).collect::<Vec<_>>(), 3)
         }
     };
+    if g("raw_turn") == 1.0 {
+        if let Some((_, hi, lo)) = raw_fig(id) { return next_open_reverse(x, from, to, 0, |t| turn_sig(&dv, t, hi, lo, false), |_, _| None); }
+    }
     let im = imo(&dv, u("im_n"));
     let (hh3, ll4) = (hhv(&im, 3), llv(&im, 4));
     let z = id.starts_with("mkits_gold_z_");
@@ -1026,7 +1067,8 @@ fn gold_xau(id: &str, x: &Ctx, s: &[&[f64]], from: usize, to: usize, g: &dyn Fn(
         "mkits_gold_mreg" => {
             let d = u("d2");
             let (y, a, b, c) = (roc(&x.c, d), roc(s[0], d), roc(s[1], d), roc(s[2], d));
-            ema(&map(&|i| (0.16 + 0.2 * a[i] + 0.175 * b[i] - 0.5 * c[i] - y[i]) * 10.0), 3)
+            let k = if g("raw_turn") == 1.0 { [0.07, 0.216, 0.166, 0.43] } else { [0.16, 0.2, 0.175, 0.5] };
+            ema(&map(&|i| (k[0] + k[1] * a[i] + k[2] * b[i] - k[3] * c[i] - y[i]) * 10.0), 3)
         }
         "mkits_gold_lrs2_slv" | "mkits_gold_lrs2_xau" => {
             let (d1, d2, d3) = (u("d1"), u("d2"), u("d3"));
@@ -1059,6 +1101,11 @@ fn gold_xau(id: &str, x: &Ctx, s: &[&[f64]], from: usize, to: usize, g: &dyn Fn(
         }
         (ema(&d, 3), q)
     } else { (dv, vec![]) };
+    if g("raw_turn") == 1.0 {
+        if let Some((_, hi, lo)) = raw_fig(id) {
+            return next_open_reverse(x, from, to, 0, |t| turn_sig(&dv, t, hi, lo, id == "mkits_gold_mreg"), |_, _| None);
+        }
+    }
     let im = imo(&dv, u("im_n"));
     let (hh3, hh4, ll4) = (hhv(&im, 3), hhv(&im, 4), llv(&im, 4));
     let (buy, short, sell, cover) = (g("im_buy"), g("im_short"), g("im_sell"), g("im_cover"));
@@ -1272,6 +1319,15 @@ mod tests {
         let r = rows(&(0..30).map(|i| 100. + i as f64).collect::<Vec<_>>());
         let x = Ctx::new(&r, &r, &[]);
         assert_eq!(run("mkits_gold_lrs_dxy", &x, 0, 29, &Params::new()).map(|t| t.len()), Some(0));
+    }
+    #[test]
+    fn raw_level_turn_signals() { // #1045
+        assert_eq!(turn_sig(&[10., 16., 14.], 2, 15., -15., false), 1.0);
+        assert_eq!(turn_sig(&[-10., -16., -12.], 2, 15., -15., false), -1.0);
+        assert_eq!(turn_sig(&[10., 14., 12.], 2, 15., -15., false), 0.0); // top below the level
+        assert_eq!(turn_sig(&[25., 24., 22.], 2, 20., -20., true), 0.0); // p.156: still above +20
+        assert_eq!(turn_sig(&[25., 22., 19.], 2, 20., -20., true), 1.0);
+        for id in GOLD_DXY { assert!(raw_fig(id).is_none() || params(id).unwrap().iter().any(|d| d.key == "raw_turn" && d.def == 0.0), "{id}"); }
     }
     #[test]
     fn gold_dxy_cards_read_the_unadjusted_dollar_index() { // R4 #985
