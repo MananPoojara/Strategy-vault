@@ -104,7 +104,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"KST = (4 x Average(ROC(price,24),9) + (3 x Average(ROC(price,18),9) + (2 x Average(ROC(price,12),6) + (1 x Average(ROC(price,6),6)\" (4th ed., PDF p.646)",
             "E|\"Trading signals are taken in the direction of the moving average trendline in the upper panel, but timed when the KST indicator crosses the ROC line after the first turn in the trendline\"; 12-period average, weekly data (PDF p.646)",
             "X|\"the trade could be exited when the KST crosses the ROC in the other direction\" (PDF p.646)."],
-          "UNVERIFIED. Weekly closes. Choices: (1) the ROC line is the 18-week change smoothed over 9 (Figure 19.4; option: the 9-period change); (2) fourth term 6 as in the formula (the list says 9); (3) KST is divided by its weight sum 10 so that both lines have the same units (option: as printed); (4) every crossing after a turn of the trendline counts."),
+          "UNVERIFIED. Weekly closes. Choices: (1) the ROC line is the 18-week change smoothed over 9 (Figure 19.4; option: the 9-period change); (2) fourth term 6 as in the formula (the list says 9); (3) KST is divided by its weight sum 10 so that both lines have the same units (option: as printed); (4) the first crossing with the slope after each turn of the trendline is taken."),
         d("kftsm5_williams_r", "Kaufman / Larry Williams %R set-up with a 20% opening-range purchase", "Long", false, &[
             "F|%R Index = (Close - Low10) / (High10 - Low10) (4th ed., PDF p.601, page image)",
             "E|\"%R Index must be below 20% and today's close must be lower than the close 7 days ago\"; \"Today's close must be higher than the previous close or the previous two closes\"; \"Today must not be an inside day\" (PDF p.601)",
@@ -115,7 +115,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"When the ratio moves over 65% and turns down it is time to sell\" (4th ed., PDF p.496)",
             "E|The sentence before it says that before 1986 \"the market was considered ready for an upturn when the total put volume exceeded 65% of the total call volume\" (PDF p.496): the two point opposite ways. Default = sell as printed; p.buy = 1 buys instead.",
             "X|Cover when the smoothed ratio is back at or below 65% (our choice)."],
-          "UNVERIFIED. US only: the CBOE equity put/call ratio (2003-2019) stands for the total ratio. Choices: (1) 10-day simple average; (2) the exit; (3) the equity ratio. Signals act at the next open.") },
+          "UNVERIFIED. US only: the CBOE equity put/call ratio (2003-2019) stands for the total ratio. Choices: (1) 10-day simple average; (2) the exit; (3) the equity ratio. Signals act at the next open. A missing day is skipped in the average; after five days without a value the trade is closed.") },
         StrategyDef { status: Status::NeedsData("VIX futures"), ..d("kftsm5_vix_ema", "Kaufman / MarketSci: VIX 10-day exponential against simple average", "Both", false, &[
             "E|\"buys the VIX when the EMA falls below the SMA, then sells short when the EMA moves above the SMA\", both 10-day (5th ed., PDF p.879)",
             "A|\"this study was done using the VIX cash index, which is not tradable. There is a futures contract for VIX, but not enough data for a valid study.\" (PDF p.879)"],
@@ -555,7 +555,7 @@ fn kst(x: &Ctx, from: usize, to: usize, short_line: bool, fourth: usize, scale: 
         dir = now;
         if t < from { continue; }
         if pos.side() * diff[k] < 0.0 { pos.exit(t, x.c[t], "crossed back"); }
-        if pos.side() == 0.0 && turned && t < to && dir * diff[k] > 0.0 && dir * diff[k - 1] <= 0.0 { pos.enter(dir, t, x.c[t], "close"); }
+        if pos.side() == 0.0 && turned && t < to && dir * diff[k] > 0.0 && dir * diff[k - 1] <= 0.0 { pos.enter(dir, t, x.c[t], "close"); turned = false; }
     }
     pos.done(to, x.c[to])
 }
@@ -580,11 +580,19 @@ fn williams_r(x: &Ctx, from: usize, to: usize, two: bool) -> Vec<Trade> {
 }
 
 fn putcall(x: &Ctx, v: &[f64], from: usize, to: usize, n: usize, level: f64, buy: bool) -> Vec<Trade> {
-    let s: Vec<f64> = (0..v.len()).map(|t| if t + 1 < n { f64::NAN } else { v[t + 1 - n..=t].iter().sum::<f64>() / n as f64 }).collect();
+    // Mean of the values present: one missing day must not blank the window.
+    let s: Vec<f64> = (0..v.len()).map(|t| {
+        if t + 1 < n { return f64::NAN; }
+        let w: Vec<f64> = v[t + 1 - n..=t].iter().copied().filter(|z| z.is_finite()).collect();
+        w.iter().sum::<f64>() / w.len() as f64
+    }).collect();
     let mut pos = Book::new();
     for t in from.max(3)..=to {
         let k = t - 1; // the ratio of day k is published after its close
-        if pos.side() != 0.0 && s[k] <= level { pos.exit(t, x.o[t], "ratio back at the level"); }
+        // Five days without a value: the series has stopped.
+        let stale = v[k.saturating_sub(4)..=k].iter().all(|z| !z.is_finite());
+        if stale { if pos.side() != 0.0 { pos.exit(t, x.o[t], "series stopped"); } }
+        else if pos.side() != 0.0 && s[k] <= level { pos.exit(t, x.o[t], "ratio back at the level"); }
         else if pos.side() == 0.0 && s[k] > level && s[k] < s[k - 1] && s[k - 1] >= s[k - 2] { pos.enter(if buy { 1.0 } else { -1.0 }, t, x.o[t], "open"); }
     }
     pos.done(to, x.c[to])
