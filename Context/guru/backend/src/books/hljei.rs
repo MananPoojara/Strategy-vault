@@ -49,7 +49,8 @@ fn trade(x: &Ctx, from: usize, to: usize, window: u8) -> Result<Vec<crate::optio
             }
             3 => (first(format!("{y}-11-15")), first(format!("{y}-12-10")), -1.0),
             1 => (first(format!("{y}-12-19")), first(format!("{}-01-05", y + 1)), 1.0),
-            _ => (first(format!("{y}-12-15")), first(format!("{}-01-15", y + 1)), 1.0),
+            // default: the first joint day from 15 December inside the run, as before the window option
+            _ => (j.iter().position(|&i| x.r[i].date >= format!("{y}-12-15") && i >= from), first(format!("{}-01-15", y + 1)), 1.0),
         };
         let Some(ke) = ke.filter(|&k| k < j.len() && j[k] >= from && x.r[j[k]].date[..4] == y.to_string()) else { continue };
         let (xi, open) = match kx { Some(k) => (k, false), None => (j.len() - 1, true) };

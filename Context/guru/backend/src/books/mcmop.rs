@@ -360,5 +360,5 @@ mod tests {
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && !is_spread(def.id),
     label: "McMillan states these rules for the S&P 500 and the OEX (cash index, futures, options). SPY and the other US and India indices, ETFs and stocks are a declared application of the same rule or calendar dates, not the author's test.",
-    basis: "McMillan on Options (2nd ed., 2004), Ch.5 Other Seasonal Tendencies, Tables 5.7-5.9, reviewed in authors/rev/REV-1220i.md with an independent plain-Python reference (K1/mcmop/mcmop_ref.py)",
+    basis: "McMillan on Options (2nd ed., 2004), Ch.5 Other Seasonal Tendencies, Tables 5.7-5.9, reviewed in authors/rev/REV-1220i.md with an independent plain-Python reference (K1/mcmop/mcmop_ref.py). The later timing cards (R4 #1021, lane K2) are not part of that review; their own reference is conv-1123/k2-1021/ref.py",
 };
