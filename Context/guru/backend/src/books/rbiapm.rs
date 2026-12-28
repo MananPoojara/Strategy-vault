@@ -18,7 +18,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|Upside-downside volume ratio of the NYSE 0.75 or less = oversold, buy (pdf p.559)", "X|1.75 or more = overbought, sell (pdf p.559)",
             "F|[Choice] The book speaks of a moving average of the ratio without giving its length; the day's value is used. The other edition (pdf p.635) prints 1.50 for the sell level: set sell to 1.50."], NOTE),
         d("rbiapm_above200", "Share of stocks above their 200-day average: sell above 80%, buy below 20%",
-          Status::NeedsData("needs a daily series of the share of stocks above their own 200-day average, counted over the members of each date; no such series is held"), &[],
+          Status::NeedsData("needs the daily percentage of NYSE-listed stocks closing above their own 200-day average (NYSE symbol MMTH-type breadth series), or dated NYSE membership with prices of delisted members to count it; neither is held"), &[],
           &["E|Under 20% of stocks above the 200-day average = oversold, buy (pdf p.558)", "X|Over 80% = overbought, sell (pdf p.558)"], ""),
     ]
 }
