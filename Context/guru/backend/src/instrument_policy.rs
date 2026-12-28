@@ -259,7 +259,7 @@ fn bernstein_g1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Op
 /// Day-trade rules whose same-day order is resolved minute by minute (src/intraday.rs). Admitted on the instruments
 /// that have cleaned 1-minute bars: SPY (2000-2025), SPX (2008-2026), NIFTY 50 (2008-2026), NIFTYBANK (2010-2026).
 /// No stock or other ETF has minute data, so those stay held. Evidence: data-survey/PHASE1-REPORT.md.
-pub const INTRADAY_P1:&[&str]=&["ss_momentum_pinball","ss_taylor_days","ss_80_20","ats_15min_adx_breakout","ptjdt_adx15_breakout"];
+pub const INTRADAY_P1:&[&str]=&["ss_momentum_pinball","ss_taylor_days","ss_turtle_soup_intraday","ss_anti_intraday","ss_holy_grail_intraday","ss_80_20","ats_15min_adx_breakout","ptjdt_adx15_breakout"];
 pub const INTRADAY_P1_TICKERS:&[&str]=&["SPY","SPX","NIFTY 50","NIFTYBANK"];
 pub fn intraday_p1_id(id:&str)->bool {INTRADAY_P1.contains(&id) || intraday_w1_id(id) || crate::intraday_w2b::id(id) || crate::intraday_w3::id(id) || crate::intraday_ep::id(id)} // + intraday wave 2b, wave 3, EP (K39)
 pub fn intraday_p1(def:&StrategyDef)->bool {intraday_p1_id(def.id) && !crate::intraday_w3::held(def.id) && (matches!(def.book,"ss"|"ats"|"ptjdt"|"btp"|"hfm"|"tdnmtt"|"baboops"|"tcdt"|"lwdg2"|"lwlts"|"jb30d") || crate::intraday_w2b::book(def.book) || crate::intraday_w3::book(def.book) || crate::intraday_ep::book(def.book) || crate::intraday_ep::m1(def.id))} // + intraday wave 2b, wave 3, EP (K39)

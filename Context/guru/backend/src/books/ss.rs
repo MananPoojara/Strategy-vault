@@ -27,7 +27,7 @@ pub const BOOK: &str = "ss";
 /// Fresh ADX (withheld by R4 #303) is admitted by R4 #889: unverified, not reproduced.
 pub const REVIEWED_DAILY: &[&str] = &[
     "ss_turtle_soup_plus_one", "ss_2_period_roc", "ss_anti", "ss_anti_3_10", "ss_anti_trigger", "ss_holy_grail",
-    "ss_wolfe_wave", "ss_taylor_days",
+    "ss_wolfe_wave", "ss_taylor_days", "ss_turtle_soup_intraday", "ss_anti_intraday", "ss_holy_grail_intraday",
     "ss_adx_gapper", "ss_whiplash", "ss_three_day_unfilled_gap", "ss_id_nr4", "ss_hist_vol_crabel",
     "ss_ad_market_buster", "ss_ad_market_buster_nse",
     "ss_study_close_upper_90", "ss_study_close_upper_80", "ss_study_close_lower_10", "ss_study_close_lower_20",
@@ -343,6 +343,170 @@ fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64
 /// yesterday's low, live from the break minute if it opened beyond the break level, else from the next minute
 /// [convention: a minute that breaks after its open and trades back cannot show the order]; stop at today's low before
 /// the fill (earlier minutes and the fill minute's open); out on the close. Sells mirrored. Day trade only.
+/// Turtle Soup / Anti / Holy Grail on N-minute bars (pp.43-44, p.75, pp.79-84): one continuous series over the sessions, fills
+/// walked on the 1-minute bars, one position at a time. Stops before targets inside a minute.
+#[derive(Clone, Copy)]
+enum Intra { Turtle { lookback: usize, apart: usize }, Anti { k: usize, smooth: usize, d: usize, trend: usize, hold: usize }, Grail { adx_min: f64, swing: usize } }
+
+fn intraday_cards(x: &Ctx, from: usize, to: usize, n: u16, kind: Intra, lo_ok: bool, sh_ok: bool, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
+    if x.minutes.is_none() { return vec![]; }
+    // the continuous bar series (40 sessions of warm-up before `from`); meta = (daily row, last bar of its session)
+    let (mut rows, mut meta, mut days) = (Vec::<Row>::new(), Vec::new(), Vec::new());
+    for i in from.saturating_sub(40)..=to {
+        let Some((_, _, m, b)) = crate::intraday_ep::day_bars(x, i, n) else { continue };
+        for (k, z) in b.iter().enumerate() {
+            rows.push(Row { ticker: x.r[i].ticker.clone(), date: x.r[i].date.clone(), open: z.o, high: z.h, low: z.l, close: z.c, volume: None });
+            meta.push((i, k + 1 == b.len(), days.len(), z.a, z.b));
+        }
+        days.push(m);
+    }
+    let len = rows.len();
+    let h: Vec<f64> = rows.iter().map(|r| r.high).collect();
+    let l: Vec<f64> = rows.iter().map(|r| r.low).collect();
+    let c: Vec<f64> = rows.iter().map(|r| r.close).collect();
+    let (mut fast, mut slow, mut adx, mut avg) = (vec![], vec![], vec![], vec![]);
+    match kind {
+        Intra::Anti { k, smooth, d, .. } => {
+            let raw: Vec<f64> = (0..len).map(|i| {
+                if i + 1 < k { return f64::NAN; }
+                let hi = h[i + 1 - k..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                let lo = l[i + 1 - k..=i].iter().copied().fold(f64::INFINITY, f64::min);
+                if hi > lo { (c[i] - lo) / (hi - lo) * 100.0 } else { 50.0 }
+            }).collect();
+            fast = sma_w(&raw, smooth);
+            slow = sma_w(&fast, d);
+        }
+        Intra::Grail { .. } => { adx = dmi3(&rows, 14).2; avg = ema(&c, 20); }
+        Intra::Turtle { .. } => {}
+    }
+
+    struct P { dir: f64, day: usize, px: f64, stop: f64, target: f64, bars: usize, overnight: bool }
+    let mut out = vec![];
+    let mut pos: Option<P> = None;
+    let mut armed: Option<(f64, f64, usize)> = None; // turtle: (dir, prior extreme, last bar it is live)
+    let (mut touch, mut run_lo, mut run_hi) = ([false; 2], f64::INFINITY, f64::NEG_INFINITY); // grail: retracement so far
+    let (mut cur, mut ext_lo, mut ext_hi) = (usize::MAX, f64::INFINITY, f64::NEG_INFINITY);
+    for g in 0..len {
+        let (day, last, di, a, b) = meta[g];
+        let live = day >= from;
+        if di != cur { cur = di; ext_lo = f64::INFINITY; ext_hi = f64::NEG_INFINITY; armed = None; }
+        let t = tick(day.saturating_sub(1));
+        // orders for this bar, from completed bars only: (dir, entry level (NaN = market), stop, target)
+        let mut orders: Vec<(f64, f64, f64, f64)> = vec![];
+        let mut fresh: [Option<(f64, usize)>; 2] = [None, None]; // turtle: prior extreme this bar may break
+        for (q, dir) in [1.0, -1.0].into_iter().enumerate() {
+            if !live || g == 0 || !(if dir > 0.0 { lo_ok } else { sh_ok }) { continue; }
+            match kind {
+                Intra::Turtle { lookback, apart } => {
+                    if g < lookback { continue; }
+                    let (mut ext, mut at) = (f64::INFINITY, 0);
+                    for m in g - lookback..g { let v = if dir > 0.0 { l[m] } else { -h[m] }; if v <= ext { ext = v; at = m; } }
+                    if g - at >= apart { fresh[q] = Some((dir * ext, g + 1)); }
+                }
+                Intra::Anti { trend, .. } => {
+                    let i = g - 1;
+                    if i < trend + 2 { continue; }
+                    let hook = dir * (fast[i] - fast[i - 1]) > 0.0 && dir * (fast[i - 2] - fast[i - 1]) >= 0.0;
+                    if !(hook && (0..trend).all(|k| dir * (slow[i - k] - slow[i - k - 1]) > 0.0)) { continue; }
+                    let mut s = i - 1; // back over the pull-back of the fast line
+                    while s > 0 && dir * (fast[s - 1] - fast[s]) >= 0.0 { s -= 1; }
+                    let swing = if dir > 0.0 { l[s..=i].iter().copied().fold(f64::INFINITY, f64::min) } else { h[s..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max) };
+                    orders.push((dir, f64::NAN, swing - dir * t, f64::NAN));
+                }
+                Intra::Grail { adx_min, swing } => {
+                    let i = g - 1;
+                    if !(touch[q] && i >= swing && adx[i] > adx_min) { continue; }
+                    let level = if dir > 0.0 { h[i] + t } else { l[i] - t };
+                    let stop = if dir > 0.0 { run_lo - t } else { run_hi + t };
+                    let target = if dir > 0.0 { h[g - swing..g].iter().copied().fold(f64::NEG_INFINITY, f64::max) } else { l[g - swing..g].iter().copied().fold(f64::INFINITY, f64::min) };
+                    orders.push((dir, level, stop, if dir * (target - level) > 0.0 { target } else { f64::NAN }));
+                }
+            }
+        }
+        for (k, z) in days[di][a..b].iter().enumerate() {
+            // a position carried overnight leaves on the next session's open
+            if let Some(p) = pos.as_ref().filter(|p| p.overnight && p.day != day) {
+                out.push(mtrade(p.dir, p.day, p.px, day, z.o, "next morning: out on the open", false));
+                pos = None;
+            }
+            ext_lo = ext_lo.min(z.l);
+            ext_hi = ext_hi.max(z.h);
+            let mut new = false;
+            if pos.is_none() {
+                if let Some((dir, lv, until)) = armed.filter(|a| a.2 >= g) {
+                    let level = lv + dir * t; // p.43: the previous 20-bar low plus one tick
+                    if dir * ((if dir > 0.0 { z.h } else { z.l }) - level) >= 0.0 {
+                        let px = if dir * (z.o - level) > 0.0 { z.o } else { level };
+                        let stop = if dir > 0.0 { ext_lo - t } else { ext_hi + t };
+                        pos = Some(P { dir, day, px, stop, target: f64::NAN, bars: 0, overnight: false });
+                        armed = None;
+                        new = true;
+                    } else {
+                        armed = Some((dir, lv, until));
+                    }
+                }
+            }
+            if pos.is_none() {
+                // a break of the prior extreme arms the stop from the next minute on
+                for (q, dir) in [1.0, -1.0].into_iter().enumerate() {
+                    if let Some((lv, until)) = fresh[q] {
+                        if dir * (lv - if dir > 0.0 { z.l } else { z.h }) > 0.0 { armed = Some((dir, lv, until)); fresh[q] = None; }
+                    }
+                }
+                for &(dir, level, stop, target) in &orders {
+                    let px = if level.is_nan() { (k == 0).then_some(z.o) }
+                        else { (dir * ((if dir > 0.0 { z.h } else { z.l }) - level) >= 0.0).then(|| if dir * (z.o - level) > 0.0 { z.o } else { level }) };
+                    let Some(px) = px.filter(|px| dir * (px - stop) > 0.0) else { continue };
+                    pos = Some(P { dir, day, px, stop, target, bars: 0, overnight: false });
+                    new = true;
+                    break;
+                }
+                if new { orders.clear(); } // one fill per order
+            }
+            if let Some(p) = pos.as_ref() {
+                let adverse = if p.dir > 0.0 { z.l } else { z.h };
+                let good = if p.dir > 0.0 { z.h } else { z.l };
+                let hit = if p.dir * (p.stop - adverse) >= 0.0 {
+                    Some((if !new && p.dir * (p.stop - z.o) > 0.0 { z.o } else { p.stop }, "protective stop"))
+                } else if !new && !p.target.is_nan() && p.dir * (good - p.target) >= 0.0 {
+                    Some((if p.dir * (z.o - p.target) > 0.0 { z.o } else { p.target }, "target: the recent swing extreme"))
+                } else {
+                    None
+                };
+                if let Some((xp, why)) = hit {
+                    out.push(mtrade(p.dir, p.day, p.px, day, xp, why, false));
+                    pos = None;
+                }
+            }
+        }
+        // bar close
+        if let Some(p) = pos.as_mut() {
+            p.bars += 1;
+            let timed = matches!(kind, Intra::Anti { hold, .. } if p.bars >= hold);
+            if last && matches!(kind, Intra::Grail { .. }) && p.dir * (c[g] - p.px) > 0.0 && !p.overnight {
+                p.overnight = true;
+            } else if timed || last {
+                let why = if timed { "time exit: bars after entry" } else { "out at the close" };
+                out.push(mtrade(p.dir, p.day, p.px, day, c[g], why, false));
+                pos = None;
+            }
+        }
+        if let Intra::Grail { adx_min, .. } = kind {
+            // p.79 rules 1-2: ADX above the level and rising, then a touch of the 20 EMA; the retracement lasts while bars keep touching
+            let trend = g >= 1 && adx[g] > adx_min;
+            let up = trend && l[g] <= avg[g] && (touch[0] || adx[g - 1] <= adx[g]) && c[g.saturating_sub(5)] > avg[g.saturating_sub(5)];
+            let dn = trend && h[g] >= avg[g] && (touch[1] || adx[g - 1] <= adx[g]) && c[g.saturating_sub(5)] < avg[g.saturating_sub(5)];
+            run_lo = if up { if touch[0] { run_lo.min(l[g]) } else { l[g] } } else { run_lo };
+            run_hi = if dn { if touch[1] { run_hi.max(h[g]) } else { h[g] } } else { run_hi };
+            touch = [up, dn];
+        }
+    }
+    if let Some(p) = pos {
+        out.push(mtrade(p.dir, p.day, p.px, to, x.c[to], "open", true));
+    }
+    out
+}
+
 /// p.52 option: the setup bar's range is larger than the average range of the n bars before it (n = 0: no filter; "normal" is not defined in the book).
 fn wide_bar(h: &[f64], l: &[f64], d: usize, n: usize) -> bool {
     n == 0 || (d >= n && (h[d] - l[d]) * n as f64 > (d - n..d).map(|m| h[m] - l[m]).sum::<f64>())
@@ -946,6 +1110,9 @@ fn profile(what: &'static str, side: &'static str) -> Vec<&'static str> {
 }
 
 const WOLFE_NOTE: &str = "Points 1-5 as printed (p.117): buy where the 1-3 line is met and price reverses, stop just beyond point 5, target the 1-4 line; sell mirrored. Run on daily bars (the book shows 5- to 60-minute S&P charts). [Declared readings, not from the book] A swing is a high (low) beyond the 3 bars on each side; reversal = the first close above the prior close within 5 bars of meeting the line; the stop goes to breakeven once a close is one initial risk in profit; point 4 must be beyond point 1 (p.117 says the best waves).";
+const TSI_NOTE: &str = "The Turtle Soup rules on 10-minute bars (pp.43-44), fills on 1-minute bars. Unstated, chosen here: the prior 20-bar extreme is at least 4 bars old (the daily rule's four sessions read as bars); the entry stop lives through the breaking bar and the next; out at the session close (the book's trailing stop has no formula).";
+const ANTI5_NOTE: &str = "The Anti on 5-minute bars (p.75): %K(7) smoothed 4, %D(10). Unstated: %D rising over 2 bars; swing point = extreme of the %K pull-back; out on the close of bar 4 or the session close. Not modelled: moving the stop after four bars, the range-expansion exit.";
+const GRAIL60_NOTE: &str = "The Holy Grail on 60-minute bars (pp.79-84). A profitable position at the close is carried and sold on the next open (p.83 example). Unstated: a retracement starts from a close on the trend side of the EMA five bars earlier; swing target = extreme of the last 20 bars. Not modelled: re-entry, partial exit.";
 const TAYLOR_NOTE: &str = "Raschke's statement of Taylor's days (pp.61-62), on 1-minute bars: a morning test of the prior day's low that reverses is bought, stop one tick beyond the test; a profit at the close is carried and sold the next day above the entry day's high, else at that close. Sell-short day mirrored. [Declared readings, not from the book] Sold off = the prior day closed down; morning = the first 60 minutes; a test = within 0.25% of the prior low or through it, reversed by the first minute close back above that band.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -994,6 +1161,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"In the morning, a buy day should find support at the previous day's low\"; \"If the market makes a morning test of the previous day's high and reverses, we will go short at the market and put a stop just above this test point.\" (pp.61-62)",
             "X|\"If the trade closes with a profit, we carry the trade home overnight and look to exit the following day.\" \"The ideal spot to exit is above the high of our entry day.\" (p.62)"],
           TAYLOR_NOTE, None),
+        d("ss_turtle_soup_intraday", "Turtle Soup · intraday", "Ch 4 · Turtle Soup", "Long/Short", Live, &[],
+          &["p.43: intraday, enter at the previous 20-bar low (high) plus (minus) one tick; stop one tick beyond the day's extreme."], TSI_NOTE, None),
+        d("ss_anti_intraday", "The Anti · 5-minute", "Ch 9 · Anti", "Long/Short", Live, &[],
+          &["p.75: %K hooks while %D trends; enter at the market, stop beyond the swing point, out within two to four bars."], ANTI5_NOTE, None),
+        d("ss_holy_grail_intraday", "Holy Grail · 60-minute", "Ch 10 · The Holy Grail", "Long/Short", Live, &[],
+          &["pp.79-84: ADX(14) above 30 and rising, retracement to the 20 EMA, stop entry beyond the previous bar; stop at the retracement extreme, target the recent swing."], GRAIL60_NOTE, None),
         d("ss_morning_news_reversal", "Morning News Reversals", "Ch 17 · Morning News Reversals", "Long/Short", Live, &["NEWS_DAY"], NEWS,
           "Needs series NEWS_DAY (market-wide, 1 = a major scheduled release before the open: US 8:30 ET employment, CPI, PPI, GDP, retail sales; India: RBI policy, CPI). Book traded bonds/currencies; daily-bar approximation on index ETFs.", None),
         d("ss_big_picture_news_reversal", "Big Picture News Reversals", "Ch 18 · Big Picture News Reversals", "Long", NotTestable("rules not fully defined: the trade needs 'an extraordinary event ... which causes a market to move dramatically', chosen by the trader (Ch 18, Big Picture News Reversals, p.141-147)"), &[],
@@ -1115,6 +1288,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ss_three_day_unfilled_gap" => ("ss_gap3", "Three-Day Unfilled Gap Reversal", ""),
         "ss_wolfe_wave" => ("ss_wolfe", "Wolfe Waves", ""),
         "ss_taylor_days" => ("ss_taylor", "Taylor days", ""),
+        "ss_turtle_soup_intraday" => ("ss_turtle", "Turtle Soup (Street Smarts)", "Intraday"),
+        "ss_anti_intraday" => ("ss_anti5", "The Anti, 5-minute", ""),
+        "ss_holy_grail_intraday" => ("ss_grail60", "The Holy Grail, 60-minute", ""),
         "ss_id_nr4" => ("ss_idnr4", "ID/NR4", ""),
         "ss_hist_vol_crabel" => ("ss_hvc", "Historical Volatility Meets Toby Crabel", ""),
         "ss_smart_money_index" => ("ss_smi", "Smart Money Index", ""),
@@ -1198,6 +1374,10 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "ss_morning_news_reversal" => vec![p("pen_ticks", "Open N ticks beyond yesterday's extreme", 4.0, 1.0, 20.0, 1.0), p("entry_ticks", "Entry stop N ticks back inside (bonds p.131; currencies 5-10, push 10-20)", 2.0, 1.0, 10.0, 1.0), side(), tick()],
         "ss_wolfe_wave" => vec![p("swing", "Bars on each side that make a swing point", 3.0, 1.0, 10.0, 1.0), p("wait", "Reversal within n bars of meeting the 1-3 line", 5.0, 1.0, 20.0, 1.0), side(), tick()],
         "ss_taylor_days" => vec![p("morning", "Morning window, minutes from the open", 60.0, 15.0, 180.0, 15.0), p("near_pct", "Test: within this % of the prior extreme", 0.25, 0.0, 1.0, 0.05), side(), tick()],
+        "ss_turtle_soup_intraday" => vec![p("tf", "Bar length, minutes", 10.0, 1.0, 60.0, 1.0), p("lookback", "New N-bar low/high", 20.0, 10.0, 40.0, 5.0), p("prev", "Prior extreme at least N bars earlier", 4.0, 2.0, 8.0, 1.0), side(), tick()],
+        "ss_anti_intraday" => vec![p("tf", "Bar length, minutes", 5.0, 1.0, 60.0, 1.0), p("k_len", "%K period", 7.0, 5.0, 14.0, 1.0), p("k_smooth", "%K smoothing", 4.0, 1.0, 5.0, 1.0), p("d_len", "%D period", 10.0, 5.0, 20.0, 1.0),
+            p("trend_bars", "%D rising N bars", 2.0, 1.0, 5.0, 1.0), p("hold", "Out on the close of bar N", 4.0, 2.0, 8.0, 1.0), side(), tick()],
+        "ss_holy_grail_intraday" => vec![p("tf", "Bar length, minutes", 60.0, 15.0, 60.0, 15.0), p("adx_min", "ADX(14) above", 30.0, 20.0, 40.0, 5.0), p("swing_n", "Swing target = extreme of N bars", 20.0, 5.0, 40.0, 5.0), side(), tick()],
         "ss_smart_money_index" => vec![p("threshold_pct", "Day's reading beyond ± % (20 Dow pts ≈ 0.4%)", 0.4, 0.1, 1.0, 0.1), side()],
         "ss_tick_extreme_next_day" => vec![p("level", "TICK beyond ±", 400.0, 300.0, 1000.0, 50.0), side()],
         "ss_arms_index_5ma" | "ss_arms_index_5ma_nse" => vec![p("avg_len", "TRIN moving average days", 5.0, 3.0, 10.0, 1.0), p("buy_level", "Buy: average above", 1.2, 1.0, 1.6, 0.05),
@@ -1655,6 +1835,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
             }
         }
         "ss_wolfe_wave" => wolfe(x, from, to, u("swing"), u("wait"), lo_ok(), sh_ok(), &tick),
+        "ss_turtle_soup_intraday" => intraday_cards(x, from, to, u("tf") as u16, Intra::Turtle { lookback: u("lookback"), apart: u("prev") }, lo_ok(), sh_ok(), &tick),
+        "ss_anti_intraday" => intraday_cards(x, from, to, u("tf") as u16, Intra::Anti { k: u("k_len"), smooth: u("k_smooth"), d: u("d_len"), trend: u("trend_bars"), hold: u("hold") }, lo_ok(), sh_ok(), &tick),
+        "ss_holy_grail_intraday" => intraday_cards(x, from, to, u("tf") as u16, Intra::Grail { adx_min: g("adx_min"), swing: u("swing_n") }, lo_ok(), sh_ok(), &tick),
         "ss_taylor_days" => taylor_days(x, from, to, u("morning") as u16, g("near_pct") / 100.0, lo_ok(), sh_ok(), &tick),
         _ => Vec::new(), // listed but not testable
     };
