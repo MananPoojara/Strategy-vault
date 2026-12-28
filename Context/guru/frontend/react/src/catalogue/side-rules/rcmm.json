@@ -1,0 +1,33 @@
+{
+ "rcmm_20": {
+  "source": "Raymond Chong, Market Millions: The Logical Trading System, ch.6 Entry Signals (PDF p.24-25), ch.9 Average True Range (p.33), ch.11 Stop-loss (p.40), ch.12 Pyramiding Matrix (p.42-44), ch.13 Exit Strategy (p.46-47)",
+  "long": [
+   "F|\"Average true range is calculated with: The “true range” which is simply the biggest price range of the day.\" \"This range is then averaged over a given period, usually 14 days.\" (p.33, the ATR used by the stops below)",
+   "F|\"So given a price channel of twenty days, a range would be set at the highest high and lowest low of the last twenty days.\" (p.24)",
+   "E|\"Signals are generated anytime the current price “breaks” the highest high or lowest low of that period, thus signaling to go long or short respectively.\" (p.25)",
+   "E|\"You can place a buy stop order at a point above the highest high\" (p.25)",
+   "X|\"For long positions, entry stops are placed ½ ATR below the entry price.\" (p.40)",
+   "X|\"Entry stops are only in effect the day the trade goes on.\" (p.40)",
+   "X|\"Trailing stops are set at the close of the entry day, and are calculated at 2 ATR.\" (p.40)",
+   "X|\"For long positions, trailing stops are placed 2 ATR below the entry price.\" (p.40)",
+   "A|\"In the Market-Millions system, additional units are added at ½ ATR increments.\" (p.42) [Table 2, p.43, long: unit 1 at X, unit 2 at X + ½ ATR, unit 3 at X + 1 ATR, unit 4 at X + 1½ ATR; \"X represents the original entry price\"]",
+   "X|\"Trailing stops move up every time you time you pyramid, at ½ ATR, until the forth unit.\" (p.44)",
+   "X|\"we will start using the 10 day stop when it exceeds the 4th unit 2ATR stop.\" (p.46)",
+   "X|\"So on long positions you will exit when the lowest low for the past 10 days is broken.\" (p.46); \"Each day we verify the lowest low for the past 10 days\" (p.47)"
+  ],
+  "short": [
+   "F|\"Average true range is calculated with: The “true range” which is simply the biggest price range of the day.\" \"This range is then averaged over a given period, usually 14 days.\" (p.33, the ATR used by the stops below)",
+   "F|\"So given a price channel of twenty days, a range would be set at the highest high and lowest low of the last twenty days.\" (p.24)",
+   "E|\"Signals are generated anytime the current price “breaks” the highest high or lowest low of that period, thus signaling to go long or short respectively.\" (p.25)",
+   "E|\"a sell stop order at a point below the lowest low\" (p.25)",
+   "X|\"For short positions, entry stops are placed ½ ATR above the entry price.\" (p.40)",
+   "X|\"Entry stops are only in effect the day the trade goes on.\" (p.40)",
+   "X|\"Trailing stops are set at the close of the entry day, and are calculated at 2 ATR.\" (p.40)",
+   "X|\"For short positions, trailing stops are placed 2 ATR above the entry price.\" (p.40)",
+   "A|\"In the Market-Millions system, additional units are added at ½ ATR increments.\" (p.42) \"For a short sell, the chart would look like this:\" (p.44) [Table 3, p.44, short: unit 1 at X, unit 2 at X - ½ ATR, unit 3 at X - 1 ATR, unit 4 at X - 1½ ATR]",
+   "X|\"Trailing stops move up every time you time you pyramid, at ½ ATR, until the forth unit.\" (p.44)",
+   "X|\"we will start using the 10 day stop when it exceeds the 4th unit 2ATR stop.\" (p.46)",
+   "X|\"And for short positions you will exit when the highest high for the past 10 days is broken.\" (p.46); \"or the highest high on short positions\" (p.47)"
+  ]
+ }
+}

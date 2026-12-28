@@ -1,6 +1,6 @@
 {
  "pliuqt_zscore_pair": {
-  "source": "Liu, Quantitative Trading Strategies Using Python, ch.8 pairs trading, PDF p.256 and p.258-259 (printed p.249, 251-252) (long and short)",
+  "source": "Liu, Quantitative Trading Strategies Using Python, ch.8 pairs trading, PDF p.252 (printed p.245, the spread), p.256 and p.258-259 (printed p.249, 251-252) (long and short)",
   "long": [
    "F|\"we derive the running mean and standard deviation using a window size of ten and apply the transformation to derive the resulting z-scores as the standardized spread.\" \"zscore = (spread - spread_mean) / spread_std\"",
    "F|\"we define the spread as the residuals from the linear regression model between the two stocks.\" (p.245, PDF p.252)",

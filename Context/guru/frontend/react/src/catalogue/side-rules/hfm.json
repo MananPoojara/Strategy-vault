@@ -26,7 +26,7 @@
    "E|If the following week does not trade above the high of the buy reversal week, there is no signal.",
    "E|If we have a buy reversal, we will take the low price of the reversal bar, round it off to its nearest strike price, and sell the puts.",
    "X|Stops on buys are one tick below the reversal week low.",
-   "X|Unless we are stopped out of the position, we will hold our puts for the week and three additional weeks."
+   "X|Unless we are stopped out of the position, we will hold our puts for the week and three additional weeks. (example, chapter 4)"
   ],
   "short": [
    "F|Take the weekly chart of a stock index group.",
@@ -36,8 +36,8 @@
    "E|If the following week does not trade below the low of the sell reversal week, there is no signal.",
    "E|If we have a sell reversal, we will take the high price of the reversal bar, round it off to its nearest strike price, and sell the calls (less aggressive investors will want to sell a bear call spread).",
    "X|Stops on sells are one tick above the reversal week high.",
-   "X|\"Four weeks later, the index is trading in the 250 range, and our calls are covered for a profit.\" The book prints the four-week hold as a rule only for puts.",
-   "X|We need to cover our short call position (for a small profit) and sell the March 220 puts."
+   "X|\"Four weeks later, the index is trading in the 250 range, and our calls are covered for a profit.\" The book prints the four-week hold as a rule only for puts. (example, chapter 4)",
+   "X|We need to cover our short call position (for a small profit) and sell the March 220 puts. (example, chapter 4)"
   ]
  },
  "hfm_chadtp": {
@@ -45,13 +45,13 @@
   "long": [
    "F|Add the past five day's advancing issues from the New York Stock Exchange. Add the past five day's declining issues from the NYSE. Subtract #2 from #1. Divide by five.",
    "E|On the buy side, if today's CHADTP number is -400 or less, we will buy only after tomorrow's S&P trades .10 points above today's high, and so on.",
-   "X|We used the same rules and exited on the close of the sixth trading day."
+   "X|We used the same rules and exited on the close of the sixth trading day. (how the book tested it, January 1988 to November 1994, PDF p.14)"
   ],
   "short": [
    "F|Add the past five day's advancing issues from the New York Stock Exchange. Add the past five day's declining issues from the NYSE. Subtract #2 from #1. Divide by five.",
    "E|When the CHADTP number is +400 or more, we will sell the market only after the S&P 500 futures trade .10 points below the previous days low.",
-   "E|If tomorrow the market low is 454.60, and the CHADTP is above 400, we will only sell if the market trades at 454.50 or below the next day, and so on.",
-   "X|We used the same rules and exited on the close of the sixth trading day."
+   "E|If tomorrow the market low is 454.60, and the CHADTP is above 400, we will only sell if the market trades at 454.50 or below the next day, and so on. (example, chapter 5, PDF p.3)",
+   "X|We used the same rules and exited on the close of the sixth trading day. (how the book tested it, January 1988 to November 1994, PDF p.14)"
   ]
  },
  "hfm_chadtp_nse": {
@@ -59,13 +59,13 @@
   "long": [
    "F|Add the past five day's advancing issues from the New York Stock Exchange. Add the past five day's declining issues from the NYSE. Subtract #2 from #1. Divide by five.",
    "E|On the buy side, if today's CHADTP number is -400 or less, we will buy only after tomorrow's S&P trades .10 points above today's high, and so on.",
-   "X|We used the same rules and exited on the close of the sixth trading day."
+   "X|We used the same rules and exited on the close of the sixth trading day. (how the book tested it, January 1988 to November 1994, PDF p.14)"
   ],
   "short": [
    "F|Add the past five day's advancing issues from the New York Stock Exchange. Add the past five day's declining issues from the NYSE. Subtract #2 from #1. Divide by five.",
    "E|When the CHADTP number is +400 or more, we will sell the market only after the S&P 500 futures trade .10 points below the previous days low.",
-   "E|If tomorrow the market low is 454.60, and the CHADTP is above 400, we will only sell if the market trades at 454.50 or below the next day, and so on.",
-   "X|We used the same rules and exited on the close of the sixth trading day."
+   "E|If tomorrow the market low is 454.60, and the CHADTP is above 400, we will only sell if the market trades at 454.50 or below the next day, and so on. (example, chapter 5, PDF p.3)",
+   "X|We used the same rules and exited on the close of the sixth trading day. (how the book tested it, January 1988 to November 1994, PDF p.14)"
   ]
  },
  "hfm_ndxspx": {
