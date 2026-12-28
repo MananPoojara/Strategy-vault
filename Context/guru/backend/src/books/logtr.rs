@@ -98,7 +98,8 @@ fn reversal(bars: &dyn Fn(usize) -> Option<Vec<Bar1>>, last: f64, from: usize, t
         let Some((d, ka, lvl)) = a else { idle += 1; if idle > gap { n = 0; } continue };
         if let Some((pd, pi, px)) = pos { if d != pd { out.push(trade(pd, pi, px, i, m[ka].c, "opposite A", false)); pos = None; } }
         if pos.is_none() && n == 2 && d != run && d * (lvl - ext) > 0.0 { pos = Some((d, i, m[ka].c)); }
-        if n > 0 && d == run { n += 1; ext = if d > 0.0 { ext.min(lvl) } else { ext.max(lvl) }; } // p.76: above the higher A down, below the lower A up else { (run, n, ext) = (d, 1, lvl); }
+        // p.76: above the higher A down, below the lower A up
+        if n > 0 && d == run { n += 1; ext = if d > 0.0 { ext.min(lvl) } else { ext.max(lvl) }; } else { (run, n, ext) = (d, 1, lvl); }
         idle = 0;
         if let Some(k) = kc {
             n = 0;
@@ -224,6 +225,10 @@ mod tests {
     fn an_a_up_between_the_two_a_down_levels_is_no_reversal() {
         assert!(run_days(&[(100.0, -1), (101.0, -1), (95.5, 1)]).is_empty()); // A downs at 98 and 99, A up at 98.5
         assert!(run_days(&[(100.0, 1), (101.0, 1), (105.5, -1)]).is_empty()); // A ups at 103 and 104, A down at 103.5
+        let long = run_days(&[(100.0, -1), (101.0, -1), (97.0, 1)]); // A up at 100, above 99
+        assert_eq!((long.len(), long[0].dir, long[0].legs[0].px), (1, 1.0, 100.0));
+        let short = run_days(&[(100.0, 1), (101.0, 1), (104.0, -1)]); // A down at 102, below 103
+        assert_eq!((short.len(), short[0].dir, short[0].legs[0].px), (1, -1.0, 102.0));
     }
     #[test]
     fn day_values_of_figures_4_1_to_4_24() {
