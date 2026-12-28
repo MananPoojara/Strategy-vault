@@ -1,6 +1,6 @@
 //! Alan S. Farley, "The Master Swing Trader" (McGraw-Hill 2001; catalogue row D001545). Book id `fmnr7`. The Coiled Spring tactic as the bilateral NR7 breakout (pdf pp.238, 240, 241): "trades NR7s off the 60-minute chart or longer" (p.240), a buy stop above the NR7 high and a sell-short stop below its low, the stop at the opposite extreme,
 //! "a trailing stop to lock in profit" (p.241) or a quick exit on the first expansion bar (p.240); the book calls the bilateral version "the most effective strategy" (p.238). Lane K3 (16 Dec 2026).
-use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{at_close, next_open, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::day_trade;
 
 pub const BOOK: &str = "fmnr7";
@@ -11,15 +11,15 @@ pub const FOLLOW: &str = "fmnr7_followthrough";
 pub const MACD_PB: &str = "fmnr7_macd_pullback";
 pub const FADE: &str = "fmnr7_band_fade";
 
-const NOTE_FADE: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.111-112): fade price when a long bar thrusts out of a Bollinger band extreme by more than 50% of its entire length (above the top band: short; below the bottom band: long), with a tight stop; bands of 20 bars and 2 standard deviations (p.51; 13 bars intraday, p.170, option `n`). Choices: (1) more than 50% out = over half of the bar's high-to-low range lies beyond the band of that bar, and the entry is its close (not if the close is already at or past the middle average); (2) the stop is just past the bar's far extreme; (3) the exit is the middle average, the central axis of p.169, as it stood on the bar before; (4) a long bar is one whose range is above the average range of the 20 bars before it. A stop and the average inside one bar count as the stop. Not coded: the flat band and other support or resistance that improve the odds, the lower time frame entry and candle patterns (p.170). The book calls it dangerous and says some blowoffs print a series of such bars. No result is compared.";
+const NOTE_FADE: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.111-112): fade price when a long bar thrusts out of a Bollinger band extreme by more than 50% of its entire length (above the top band: short; below the bottom band: long), with a tight stop; bands of 20 bars and 2 standard deviations (p.51; 13 bars intraday, p.170, option `n`). Choices: (1) more than 50% out = over half of the bar's high-to-low range lies beyond the band of that bar (no trade if its close is already at or past the middle average); (2) the stop is just past the bar's far extreme; (3) the exit is the middle average, the central axis of p.169, as it stood on the bar before; (4) a long bar is one whose range is above the average range of the 20 bars before it. The page prints no fill (R4 #838, #1064): the entry is at the next open; option fill = 1: at the signal close, not tradable. A stop and the average inside one bar count as the stop. Not coded: the flat band and other support or resistance that improve the odds, the lower time frame entry and candle patterns (p.170). The book calls it dangerous and says some blowoffs print a series of such bars. No result is compared.";
 
 const NOTE_FOLLOW: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.64, 195-196): a trending stock that prints a wide range bar, moves to a new high or low and ends the day near it is bought (sold short) at the close and closed quickly the next morning. Choices: (1) near the high or low = the close within the outer quarter of the bar's range (option `near`); (2) wide range = at least 1.5 times the average range of the 20 bars before (option `wide`); (3) trending at a new extreme = the bar's high (low) passes that of the 20 bars before (option `n`); (4) on daily bars the quick exit is the next open. The book warns (p.196) that this carries greater risk than intraday or longer position trades: use it in runaway markets and avoid it the rest of the time; that judgement is not coded. Printed only as an estimate (p.195): 80-90% continuation bias. Daily bars of an index, ETF or stock; no costs.";
 
-const NOTE_MACD_PB: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.77): on stocks at new highs, enter long when price pulls back but the MACD histogram slope begins to rise; conservative traders wait for the histogram to cross zero from below; use the descending histogram slope to exit. Choices: (1) a pull back from new highs = a highest close of 20 bars stands within the last 20 bars (option `n`) and the close is below it; (2) the slope begins to rise = the histogram rises after a bar on which it did not; it descends when it is lower than on the bar before; (3) the aggressive version is the default, the conservative zero cross is the option `zero` (it needs the recent high but not a close still below it); (4) a stop under the lowest low since that high. MACD 12/26/9, exponential. Long only, as printed. Entry and slope exit at the close. Not coded: trendline entries and the book's judgement of the chart. No result is compared.";
+const NOTE_MACD_PB: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.77): on stocks at new highs, enter long when price pulls back but the MACD histogram slope begins to rise; conservative traders wait for the histogram to cross zero from below; use the descending histogram slope to exit. Choices: (1) a pull back from new highs = a highest close of 20 bars stands within the last 20 bars (option `n`) and the close is below it; (2) the slope begins to rise = the histogram rises after a bar on which it did not; it descends when it is lower than on the bar before; (3) the aggressive version is the default, the conservative zero cross is the option `zero` (it needs the recent high but not a close still below it); (4) a stop under the lowest low since that high. The page prints no fill (R4 #838, #1064): entry and histogram exit are filled at the next open, the stop when touched; option fill = 1 fills both at the signal close, not tradable. MACD 12/26/9, exponential. Long only, as printed. Not coded: trendline entries and the book's judgement of the chart. No result is compared.";
 
 const NOTE_NR72: &str = "[3 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.242): after a second NR7 in a row, buy as price rises above the 5-day congestion range, with the stop below the first NR7 bar. Choices: (1) the short side mirrors the long one; (2) the orders are live on the next bar only; (3) the exit is the trailing stop of the Coiled Spring card (the previous bar's low or high once held a bar). 'Just beyond' is one tick of 0.01 (option `tk`). The triangle around the printed example and its profit targets are not coded. Daily bars of an index, ETF or stock; one position at a time; no costs. No result is compared.";
 
-const NOTE_2B: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.111, 212): price breaks a prior high or low and comes back; enter against the break and ride the pullback to the first natural swing level; fade the first test only; the second test should take more bars than the decline before it. Mirror for bottoms. Choices: (1) a prior high is a bar with a higher high than the N bars on each side (N = 5, parameter), and \"reverses immediately\" means within N bars of the break; (2) entry at the close of the first bar that closes back inside; (3) stop just past the extreme of the break; (4) the first natural swing level is the lowest low (highest high) between the prior extreme and the break. Both a stop and a target inside one bar count as the stop. Options from the book: the oscillator filter (p.212-213: RSI 14 reached 70, or 30 for a bottom, within the last N bars and has turned back) and the 2B finger (pp.257-261: the break bar itself reaches through the 20-bar, 2 standard deviation Bollinger band and its open and close stay inside the old level). Not coded: the trend of the larger frame, volume, candle names, and the first-leg bar count of p.212, which has no stated start. No result is compared.";
+const NOTE_2B: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf pp.111, 212): price breaks a prior high or low and comes back; enter against the break and ride the pullback to the first natural swing level; fade the first test only; the second test should take more bars than the decline before it. Mirror for bottoms. Choices: (1) a prior high is a bar with a higher high than the N bars on each side (N = 5, parameter), and \"reverses immediately\" means within N bars of the break; (2) the signal is the first bar that closes back inside, filled at the next open (printed p.212: \"as early as the first bar after price falls below a prior high\"; option fill = 1: at the signal close, not tradable); (3) stop just past the extreme of the break; (4) the first natural swing level is the lowest low (highest high) between the prior extreme and the break. Both a stop and a target inside one bar count as the stop. Printed p.111 and used by default: \"The subsequent test should then print more price bars than the decline that precedes it.\" Options from the book: timing = 1 uses the p.212 version instead, \"The rally into the second high should take more bars than the rally into the first high\" (the page does not say where the first rally starts: taken as the lowest low since the swing high before it); the oscillator filter (p.212-213: RSI 14 reached 70, or 30 for a bottom, within the last N bars and has turned back) and the 2B finger (pp.257-261: the break bar itself reaches through the 20-bar, 2 standard deviation Bollinger band and its open and close stay inside the old level). Not coded: the trend of the larger frame, volume, candle names, and the first-leg bar count of p.212, which has no stated start. No result is compared.";
 
 const NOTE: &str = "[4 counted unstated choices (#339/#400)] Printed (pdf pp.238-241): an NR7 bar (the narrowest range of the last 7 bars); the next bar a buy stop just above its high and a sell-short stop just below its low, the first one filled sets the direction and the other is cancelled; the stop is just beyond the opposite extreme; the exit is a trailing stop that locks in profit or a quick exit on the first expansion bar; the book reports 6 profitable signals out of 7 on AMCC. Chosen: (1) the trailing stop follows the previous bar's low (long) or high (short) once the trade has been held a bar, and it only moves toward the price; the other printed exit, the first expansion bar, is not used; (2) the bracket is live on the next bar only (the book mentions up to 3 bars); (3) when both orders can trade on the entry bar, a gap through a level takes that side, otherwise the level nearer the open is taken first, and the opposite extreme then stops the trade the same bar; (4) 'just beyond' is one tick of 0.01 (option `tk`), with the stop at the cancelled order's price. Declared application to daily bars of an index, ETF or stock (the book trades 60-minute and longer charts of liquid US stocks, R4 #340); one position at a time; no costs.";
 
@@ -36,6 +36,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "E|\"Let the price action break through key levels but don't execute in the opposite direction until it pops back across support or resistance\" (pdf p.111)",
+            "F|\"The subsequent test should then print more price bars than the decline that precedes it\" (p.111)",
             "F|\"fade the first test after a significant pullback but trade in the direction of the extreme on subsequent tests\" (p.111): only the first break of a level counts",
             "X|\"Ride the subsequent pullback to the first natural swing level and then exit\" (p.111)",
         ],
@@ -84,15 +85,17 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == TWO_B { return Some(vec![
         ParamDef { key: "n", label: "Bars on each side of a prior high or low, and the bars allowed for the close back inside", def: 5., min: 2., max: 20., step: 1. },
-        ParamDef { key: "filter", label: "0 = none; 1 = RSI 14 rolled over from 70/30; 2 = 2B finger (shadow through the Bollinger band, body inside)", def: 0., min: 0., max: 2., step: 1. }]); }
-    if id == FADE { return Some(vec![ParamDef { key: "n", label: "Bars of the Bollinger bands and their middle average (13 = the book's intraday setting)", def: 20., min: 10., max: 50., step: 1. }]); }
+        ParamDef { key: "filter", label: "0 = none; 1 = RSI 14 rolled over from 70/30; 2 = 2B finger (shadow through the Bollinger band, body inside)", def: 0., min: 0., max: 2., step: 1. },
+        ParamDef { key: "timing", label: "0 = the second test takes more bars than the decline before it (p.111); 1 = more than the rally into the first high (p.212; first rally taken from the lowest low since the swing before)", def: 0., min: 0., max: 1., step: 1. },
+        crate::connors::fill_param()]); }
+    if id == FADE { return Some(vec![ParamDef { key: "n", label: "Bars of the Bollinger bands and their middle average (13 = the book's intraday setting)", def: 20., min: 10., max: 50., step: 1. }, crate::connors::fill_param()]); }
     if id == FOLLOW { return Some(vec![
         ParamDef { key: "near", label: "Close within this share of the bar's range from its high (low)", def: 0.25, min: 0.05, max: 0.5, step: 0.05 },
         ParamDef { key: "wide", label: "Range at least this many times the average of the 20 bars before", def: 1.5, min: 1., max: 3., step: 0.1 },
         ParamDef { key: "n", label: "Bars whose high (low) the bar must pass", def: 20., min: 5., max: 250., step: 1. }]); }
     if id == MACD_PB { return Some(vec![
         ParamDef { key: "n", label: "Bars of the highest close, and the bars it stays recent", def: 20., min: 5., max: 100., step: 1. },
-        ParamDef { key: "zero", label: "1 = wait for the histogram to cross zero from below (conservative)", def: 0., min: 0., max: 1., step: 1. }]); }
+        ParamDef { key: "zero", label: "1 = wait for the histogram to cross zero from below (conservative)", def: 0., min: 0., max: 1., step: 1. }, crate::connors::fill_param()]); }
     if id != ID && id != NR72 { return None; }
     Some(vec![ParamDef { key: "tk", label: "Entry and stop offset beyond the NR7 extremes, price units (one tick, 0.01)", def: 0.01, min: 0., max: 0.1, step: 0.01 }])
 }
@@ -105,17 +108,18 @@ fn bands(c: &[f64], i: usize, n: usize) -> (f64, f64) {
 }
 
 /// 2B tops on one price series: (stop, target) on each bar that closes back under a just-broken swing high. Bottoms are the tops of the mirrored series.
-fn tops(o: &[f64], h: &[f64], l: &[f64], c: &[f64], n: usize, filter: i64) -> Vec<Option<(f64, f64)>> {
+fn tops(o: &[f64], h: &[f64], l: &[f64], c: &[f64], n: usize, filter: i64, first_rally: bool) -> Vec<Option<(f64, f64)>> {
     let rsi = crate::connors::rsi(c, 14);
     let upper = |i: usize| if i < 19 { f64::INFINITY } else { let (m, w) = bands(c, i, 20); m + w };
     let mut out = vec![None; c.len()];
-    let mut level: Option<(usize, f64)> = None; // the latest confirmed swing high not yet broken
+    let mut level: Option<(usize, f64, usize)> = None; // the latest confirmed swing high not yet broken, and where the rally into it started
+    let mut last = 0; // the swing high before
     let mut broke: Option<(f64, usize, f64, f64)> = None; // level, break bar, extreme since, target
     for i in 0..c.len() {
-        if let Some((p, lv)) = level.filter(|&(_, lv)| h[i] > lv) {
+        if let Some((p, lv, q0)) = level.filter(|&(_, lv, _)| h[i] > lv) {
             let q = (p + 1..i).min_by(|&a, &b| l[a].total_cmp(&l[b]));
-            // p.111: the test takes more bars than the decline before it
-            if let Some(q) = q.filter(|&q| i - q > q - p) { broke = Some((lv, i, h[i], l[q])); }
+            // p.111: the test takes more bars than the decline before it; p.212 (option): than the rally into the first high
+            if let Some(q) = q.filter(|&q| i - q > if first_rally { p - q0 } else { q - p }) { broke = Some((lv, i, h[i], l[q])); }
             level = None;
         }
         if let Some((lv, v, ext, target)) = broke {
@@ -134,7 +138,10 @@ fn tops(o: &[f64], h: &[f64], l: &[f64], c: &[f64], n: usize, filter: i64) -> Ve
         }
         if i >= 2 * n {
             let p = i - n;
-            if (p - n..=i).all(|k| k == p || h[k] < h[p]) { level = Some((p, h[p])); }
+            if (p - n..=i).all(|k| k == p || h[k] < h[p]) {
+                let q0 = (last..p).min_by(|&a, &b| l[a].total_cmp(&l[b])).unwrap_or(p);
+                (level, last) = (Some((p, h[p], q0)), p);
+            }
         }
     }
     out
@@ -143,9 +150,10 @@ fn tops(o: &[f64], h: &[f64], l: &[f64], c: &[f64], n: usize, filter: i64) -> Ve
 fn two_b(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let n = p.get("n").copied().unwrap_or(5.).clamp(2., 20.) as usize;
     let filter = p.get("filter").copied().unwrap_or(0.) as i64;
+    let first = p.get("timing").copied().unwrap_or(0.) == 1.;
     let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<_>>();
-    let short = tops(&x.o, &x.h, &x.l, &x.c, n, filter);
-    let long = tops(&neg(&x.o), &neg(&x.l), &neg(&x.h), &neg(&x.c), n, filter);
+    let short = tops(&x.o, &x.h, &x.l, &x.c, n, filter, first);
+    let long = tops(&neg(&x.o), &neg(&x.l), &neg(&x.h), &neg(&x.c), n, filter, first);
     let mut out = Vec::new();
     let mut pos: Option<(f64, usize, f64, f64)> = None; // direction, entry bar, stop, target
     let trade = |dir: f64, e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir, legs: vec![Leg { i: e, px: x.c[e], w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: i, open, exits: vec![] };
@@ -165,6 +173,8 @@ fn two_b(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         }
     }
     if let Some((d, e, ..)) = pos { out.push(trade(d, e, to, x.c[to], "open", true)); }
+    // the module's exits run from the bar after the signal, which is the entry bar at the next open
+    if !at_close(p) { next_open(x, &mut out, to, true, false); }
     out
 }
 
@@ -206,6 +216,14 @@ fn macd_pullback(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         if turn { pos = Some((i, x.l[k + 1..=i].iter().fold(f64::MAX, |a, &b| a.min(b)))); }
     }
     if let Some((e, _)) = pos { out.push(day_trade(1., e, x.c[e], to, x.c[to], "open", "close", true)); }
+    if at_close(p) { return out; }
+    // the histogram exit moves to the next open with the entry; the stop stays where it was touched
+    let (mut slope, mut rest): (Vec<_>, Vec<_>) = out.into_iter().partition(|t| t.reason == "histogram turns down");
+    next_open(x, &mut slope, to, true, true);
+    next_open(x, &mut rest, to, true, false);
+    slope.append(&mut rest);
+    slope.sort_by_key(|t| t.legs[0].i);
+    out = slope;
     out
 }
 
@@ -229,6 +247,7 @@ fn fade(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         }
     }
     if let Some((d, e, _)) = pos { out.push(day_trade(d, e, x.c[e], to, x.c[to], "open", "close", true)); }
+    if !at_close(p) { next_open(x, &mut out, to, true, false); }
     out
 }
 
@@ -290,7 +309,9 @@ mod tests {
         let rows: Vec<crate::Row> = hl.iter().zip(close).enumerate().map(|(i, (&(h, l), c))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: c, high: h, low: l, close: c, volume: None }).collect();
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(TWO_B, &x, 0, rows.len() - 1, &Params::from([("n".to_string(), 2.)])).unwrap();
-        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1, -1., 10, 12, 100.));
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1, -1., 11, 12, 100.));
+        let t = run(TWO_B, &x, 0, rows.len() - 1, &Params::from([("n".to_string(), 2.), ("fill".to_string(), 1.)])).unwrap();
+        assert_eq!(t[0].legs[0].i, 10);
     }
     /// Invented bars: ranges shrink so bars 6 and 7 are both NR7; bar 8 breaks the 5-bar high 108 and holds above the first NR7 low.
     #[test]
@@ -316,7 +337,7 @@ mod tests {
         let rows = super::super::sctraub::tests::bars(1500);
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(MACD_PB, &x, 0, rows.len() - 1, &Params::new()).unwrap();
-        assert!(t.iter().all(|t| t.dir == 1. && t.exit_i >= t.legs[0].i && (t.open || t.exit_i > t.legs[0].i)));
+        assert!(t.iter().all(|t| t.dir == 1. && t.exit_i >= t.legs[0].i));
     }
     /// Invented bars: 20 closes near 100, then a bar 104-112 that lies wholly above the top band; the average is reached next bar but one.
     #[test]
@@ -326,7 +347,7 @@ mod tests {
         let rows: Vec<crate::Row> = b.iter().enumerate().map(|(i, &(o, h, l, c))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(FADE, &x, 0, rows.len() - 1, &Params::new()).unwrap();
-        assert_eq!((t.len(), t[0].dir, t[0].legs[0].px, t[0].exit_i, t[0].reason.as_str()), (1, -1., 110., 22, "middle average"));
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].px, t[0].exit_i, t[0].reason.as_str()), (1, -1., 108., 22, "middle average"));
     }
     #[test]
     fn fmnr7_runs() {
