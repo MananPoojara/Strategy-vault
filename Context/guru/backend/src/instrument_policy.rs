@@ -398,6 +398,9 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if crate::intraday_ep::K1_SPY.contains(&def.id) {
         return Some(Issue{status:"needs_data",note:format!("This day-trade system was written for S&P futures on a US clock; it runs on SPY 5-minute bars only (its point stop scaled to a percent); {ticker} would need invented times, so no result is published.")});
     }
+    if crate::intraday_ep::K5_SPY.contains(&def.id) { // lane K5
+        return Some(Issue{status:"needs_data",note:format!("This Farley day trade runs on SPY 1-minute bars only; other markets have not been compared, so no result is published for {ticker}.")});
+    }
     if crate::intraday_ep::K6_SPY.contains(&def.id) { // lane K6
         return Some(Issue{status:"needs_data",note:format!("This Carter day trade uses offsets, stops or a minimum gap in US cents; it runs on SPY 1-minute bars only, so no result is published for {ticker}.")});
     }
@@ -1294,6 +1297,9 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="fmnr7_band_fade" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Farley, The Master Swing Trader, Bollinger extreme fade (pdf pp.111-112): the book trades liquid US stocks; indices and ETFs are a declared application.");} // lane K5
     if def.id=="fmnr7_second_rise" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Farley, The Master Swing Trader, second rise into a double top (pdf p.82): the book trades liquid US stocks; indices and ETFs are a declared application.");} // lane K5
     if def.id=="fmnr7_silent_alarm" {return requirement("etf_or_stock",&["etf","individual_stock"],"Farley, The Master Swing Trader, silent alarm (pdf p.103): a signal from the volume of one stock; ETFs are a declared application.");} // lane K5
+    if def.id=="fmnr7_bear_rally" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Farley, The Master Swing Trader, bear rally short (pdf p.120): the book trades liquid US stocks; indices and ETFs are a declared application.");} // lane K5
+    if def.id=="fmnr7_rsi_rollover" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Farley, The Master Swing Trader, long-term RSI rollover (pdf p.174): the book trades liquid US stocks; indices and ETFs are a declared application.");} // lane K5
+    if def.id=="fmnr7_third_watch" {return requirement("etf_or_stock",&["etf","individual_stock"],"Farley, The Master Swing Trader, 3rd watch breakout (pdf pp.306-308): needs the volume of the breakout bar; the book trades US stocks, ETFs are a declared application.");} // lane K5
     if def.id=="fmnr7_nr72" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Farley, The Master Swing Trader, NR7-2 (pdf pp.238, 242): the book trades liquid US stocks; indices and ETFs are a declared application.");} // lane K5
     if def.id=="fmnr7_2b" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Farley, The Master Swing Trader, 2B reversal (pdf pp.111, 212-216, 257-261): the book trades liquid US stocks; indices and ETFs are a declared application.");} // lane K5
     if def.id=="fmnr7_coil" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Farley, The Master Swing Trader, Coiled Spring bilateral NR7 breakout (pdf pp.238-241): the book trades 60-minute and longer charts of liquid US stocks; run on daily bars of an index, ETF or stock as a declared application (R4 #340); UNVERIFIED");} // lane K3 16 Dec 2026 D001545
