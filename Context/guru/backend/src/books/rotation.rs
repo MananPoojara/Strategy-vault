@@ -16,8 +16,8 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "tywew_sector_sma50", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios", "tywew_sector_sma50", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix"]; // + lane K2 (R4 #1046, D051140): point-and-figure relative-strength switches; + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -569,6 +569,53 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             }
             (ev, false)
         }
+        "pnf_rs_pair" | "pnf_rs_columns" | "pnf_rs_matrix" => {
+            // Lane K2 (R4 #1046): relative strength = 100 * close A / close B charted in percentage boxes, 3-box reversal,
+            // read at each week's last close (books/pnf.rs rs_states). Filled at that close.
+            let pct_box = p.get("box").copied().unwrap_or(6.5);
+            let funds = if id == "pnf_rs_columns" { SECTORS.len() } else { u.names.len() };
+            let states: Vec<Vec<Vec<(i8, i8)>>> = (0..funds).map(|a| {
+                let against: Vec<usize> = match id { "pnf_rs_pair" => vec![1], "pnf_rs_columns" => vec![funds], _ => (0..funds).collect() };
+                against.iter().map(|&b| super::pnf::rs_states(&u.c[a], &u.c[b], pct_box)).collect()
+            }).collect();
+            let mut held: Vec<usize> = Vec::new();
+            for k in (0..n).filter(|&k| week_end(x, k) && k >= from) {
+                let (hold, why): (Vec<usize>, String) = match id {
+                    "pnf_rs_pair" => {
+                        let (column, signal) = states[0][0][k];
+                        let s = if p.get("read").copied().unwrap_or(0.) >= 0.5 { column } else { signal };
+                        if s == 0 { continue; }
+                        (vec![usize::from(s < 0)], format!("RS chart {}/{} on {}", name(0), name(1), if s > 0 { "a buy / X" } else { "a sell / O" }))
+                    }
+                    "pnf_rs_columns" => {
+                        let v: Vec<usize> = (0..funds).filter(|&a| states[a][0][k].0 > 0).collect();
+                        let why = format!("RS column in X against {}: {}", name(funds), v.iter().map(|&a| name(a)).collect::<Vec<_>>().join(", "));
+                        (v, why)
+                    }
+                    _ => {
+                        // wins = RS charts on a buy signal; ties go to the charts in a column of X's
+                        let score: Vec<f64> = (0..funds).map(|a| states[a].iter().enumerate().filter(|(b, _)| *b != a).map(|(_, v)| if v[k].1 > 0 { 100. } else { 0. } + if v[k].0 > 0 { 1. } else { 0. }).sum()).collect();
+                        if score.iter().all(|&s| s < 100.) { continue; }
+                        let mut order: Vec<usize> = (0..funds).collect();
+                        order.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
+                        // declared reading of "loses significant RS": the fund drops out of the top half of the matrix
+                        let mut v: Vec<usize> = held.iter().copied().filter(|a| order[..funds / 2].contains(a)).collect();
+                        for &a in &order { if v.len() < 5 && !v.contains(&a) { v.push(a); } }
+                        let why = format!("matrix of relative strength: {}", v.iter().map(|&a| name(a)).collect::<Vec<_>>().join(", "));
+                        (v, why)
+                    }
+                };
+                let mut sorted = hold.clone();
+                sorted.sort();
+                let mut before = held.clone();
+                before.sort();
+                if sorted == before { continue; }
+                let w = 1. / if id == "pnf_rs_matrix" { 5. } else { hold.len().max(1) as f64 };
+                held = hold.clone();
+                ev.push(Ev { k, open: false, hold: hold.into_iter().map(|a| (a, w)).collect(), why });
+            }
+            (ev, id == "pnf_rs_matrix")
+        }
         "fgitc_rotation" => {
             // Table 11.8 country ETFs (lane K54): after the month's last close rank the 20 by their 240-trading-day gain; equal
             // fifths in the five with the largest gain, a fifth in cash for each of those five without a positive gain (p.251-252)
@@ -809,7 +856,9 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "maetf_ultimate" => vec!["AGG", "ICF", "EFA", "SPY", BILLS, "IWM", "IWF", "IWD", "IWO", "IWN"],
             "alpha_rising_assets" => RISING.to_vec(),
             "alpha_dyn_treasuries" => TREASURY.to_vec(),
-            "fgitc_rotation" => COUNTRIES.to_vec(),
+            "fgitc_rotation" | "pnf_rs_matrix" => COUNTRIES.to_vec(),
+            "pnf_rs_pair" => vec![if p.get("pair").copied().unwrap_or(1.) >= 1.5 { "EFA" } else { "AGG" }, "SPY"],
+            "pnf_rs_columns" => SECTORS.iter().copied().chain(["SPY"]).collect(),
             s if s.starts_with("kfgei_alloc_") => GEI.to_vec(),
             s if super::dvetf::funds(s).is_some() => super::dvetf::funds(s).unwrap().to_vec(),
             _ => SECTORS.to_vec(),
@@ -838,7 +887,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["hbqts_portfolio_rank", "t2w_ste_portfolio", "r3r4_portfolio", "prap1_portfolio", "prap2_portfolio", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["kdta_rs_alpha", "kdta_rs_slope", "hbqts_portfolio_rank", "t2w_ste_portfolio", "r3r4_portfolio", "prap1_portfolio", "prap2_portfolio", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -1701,20 +1750,75 @@ fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
 /// price of the last 27 weeks; buy the top X% (5) by RS in equal dollars; when a held stock's RS falls below the RS of K% (70) of the stocks, sell it and put the
 /// proceeds into the top X%. Weekly bars (last close of each week); the average is of the last 27 week-end closes including this one; X% = floor(X x ranked), at
 /// least 1; a held stock stays while its RS rank is within the top (100 - K)% (ceil); freed cash buys the best-ranked stocks not held, in equal parts. Ties: ticker.
-fn levy(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+/// Intercept of the least-squares line of y on x.
+fn intercept_slope(xs: &[f64], ys: &[f64]) -> (f64, f64) {
+    let n = xs.len() as f64;
+    let (mx, my) = (xs.iter().sum::<f64>() / n, ys.iter().sum::<f64>() / n);
+    let cov: f64 = xs.iter().zip(ys).map(|(x, y)| (x - mx) * (y - my)).sum();
+    let var: f64 = xs.iter().map(|x| (x - mx).powi(2)).sum();
+    let b = cov / var;
+    (my - b * mx, b)
+}
+
+/// Kirkpatrick & Dahlquist pp.538-539: at each month end rank by the alpha of weekly returns on the calendar's (SPY) weekly
+/// returns, or by the slope of the weekly closes in percent of the first one; hold the top `top`, sell a name that leaves them.
+fn kdta_rs(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params, alpha: bool) -> Vec<P5> {
     let (n, u) = (x.r.len(), &m.u);
-    let (tp, kp) = (pint(p, "top", 5., 1., 20.), pint(p, "k", 70., 50., 95.)); // whole percents: counts by integer arithmetic, no float rounding
+    let (top, w) = (pint(p, "top", 10., 1., 50.), if alpha { pint(p, "weeks", 52., 26., 104.) } else { pint(p, "weeks", 26., 13., 104.) });
     let we: Vec<usize> = (0..n).filter(|&k| week_end(x, k)).collect();
     let mut plans: Vec<P5> = vec![];
     let mut held: Vec<(usize, usize)> = vec![]; // (stock, index into plans)
-    for q in 26..we.len() {
+    for s in (0..n).filter(|&k| month_end(x, k) && k >= from && k <= to) {
+        // w completed weekly returns need w + 1 closes; the formation close stands for the current week
+        let past: Vec<usize> = we.iter().copied().filter(|&k| week(x, k) < week(x, s)).collect();
+        if past.len() < w { continue; }
+        let wk: Vec<usize> = past[past.len() - w..].iter().copied().chain([s]).collect();
+        let rets = |c: &[f64]| wk.windows(2).map(|d| (c[d[1]] / c[d[0]] - 1.) * 100.).collect::<Vec<f64>>();
+        let spy = rets(&x.c);
+        let weeks: Vec<f64> = (0..wk.len()).map(|i| i as f64).collect();
+        let sc: Vec<f64> = (0..m.len()).map(|a| {
+            if !(m.live(a, s) || (m.has(a, s) && held.iter().any(|h| h.0 == a))) || !wk.iter().all(|&k| m.has(a, k)) { return f64::NAN; }
+            if alpha { intercept_slope(&spy, &rets(&u.c[a])).0 } else { intercept_slope(&weeks, &wk.iter().map(|&k| u.c[a][k] / u.c[a][wk[0]] * 100.).collect::<Vec<_>>()).1 }
+        }).collect();
+        let elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
+        if elig.len() < 2 * top { continue; }
+        let what = if alpha { "alpha (percent a week)" } else { "slope (percent a week)" };
+        let rank = |a: usize| elig.iter().position(|&v| v == a);
+        let mut still = vec![];
+        for (a, j) in std::mem::take(&mut held) {
+            if rank(a).is_some_and(|r| r < top) { still.push((a, j)); continue; }
+            let (xi, gone) = m.exit_at(a, s);
+            plans[j].x = xi;
+            plans[j].xwhy = if gone { "the stock's price file ends".into() } else { format!("sold: no longer in the top {top} by {what} at {}", x.r[s].date) };
+        }
+        held = still;
+        let fresh: Vec<usize> = elig[..top].iter().copied().filter(|&a| !held.iter().any(|h| h.0 == a) && m.can_buy(a, s)).collect();
+        for &a in &fresh {
+            plans.push(P5 { px: 0., a, dir: 1., i: s, io: false, x: usize::MAX, xo: false, sleeve: 0, size: 0., legs: fresh.len(),
+                why: format!("bought: rank {} of {} by {what} {:.3} at {}", rank(a).unwrap() + 1, elig.len(), sc[a], x.r[s].date),
+                xwhy: "still held at the end of the data".into() });
+            held.push((a, plans.len() - 1));
+        }
+    }
+    plans
+}
+
+fn levy(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+    let (n, u) = (x.r.len(), &m.u);
+    let (tp, kp) = (pint(p, "top", 5., 1., 20.), pint(p, "k", 70., 50., 95.));
+    // R4 #1039 (Kirkpatrick p.539 options): `weeks` closes in the average (27 = Elton, 26 = Levy's 131 days); `market` = 1 buys only while the calendar (SPY) is above its own average
+    let (w, filter) = (pint(p, "weeks", 27., 26., 27.), p.get("market").copied().unwrap_or(0.) >= 0.5); // whole percents: counts by integer arithmetic, no float rounding
+    let we: Vec<usize> = (0..n).filter(|&k| week_end(x, k)).collect();
+    let mut plans: Vec<P5> = vec![];
+    let mut held: Vec<(usize, usize)> = vec![]; // (stock, index into plans)
+    for q in w - 1..we.len() {
         let s = we[q];
         if s < from || s > to { continue; }
-        let wk = &we[q - 26..=q];
+        let wk = &we[q + 1 - w..=q];
         let mut sc = vec![f64::NAN; m.len()];
         for a in 0..m.len() {
             if !(m.live(a, s) || (m.has(a, s) && held.iter().any(|h| h.0 == a))) || !wk.iter().all(|&k| m.has(a, k)) { continue; }
-            sc[a] = u.c[a][s] / (wk.iter().map(|&k| u.c[a][k]).sum::<f64>() / 27.);
+            sc[a] = u.c[a][s] / (wk.iter().map(|&k| u.c[a][k]).sum::<f64>() / w as f64);
         }
         let elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
         if elig.is_empty() { continue; }
@@ -1734,10 +1838,10 @@ fn levy(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
             }
         }
         held = still;
-        let fresh: Vec<usize> = elig.iter().copied().filter(|a| !held.iter().any(|h| h.0 == *a)).take(nsel.saturating_sub(held.len())).collect();
+        let fresh: Vec<usize> = elig.iter().copied().filter(|a| !held.iter().any(|h| h.0 == *a)).take(if filter && x.r[s].close <= wk.iter().map(|&k| x.r[k].close).sum::<f64>() / w as f64 { 0 } else { nsel.saturating_sub(held.len()) }).collect();
         for &a in &fresh {
             plans.push(P5 { px: 0., a, dir: 1., i: s, io: false, x: usize::MAX, xo: false, sleeve: 0, size: 0., legs: fresh.len(),
-                why: format!("bought: RS rank {} of {} (price / 27-week average {:.3}) at {}", rank(a).unwrap() + 1, elig.len(), sc[a], x.r[s].date),
+                why: format!("bought: RS rank {} of {} (price / {w}-week average {:.3}) at {}", rank(a).unwrap() + 1, elig.len(), sc[a], x.r[s].date),
                 xwhy: "still held at the end of the data".into() });
             held.push((a, plans.len() - 1));
         }
@@ -2371,6 +2475,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "dgstt_basic" | "dgstt_low_risk" => (dgstt(x, &m, from, to, p, id == "dgstt_basic"), Book5 { sleeves: 3, prev_equity: false, cash_px: None, pro_rata: false }),
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "kotok_rs10" => (kotok(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "kdta_rs_alpha" | "kdta_rs_slope" => (kdta_rs(x, &m, from, to, p, id == "kdta_rs_alpha"), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "elgr_levy_rs27" => (levy(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "rothbb_dow_losers5" => (rothbb(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "falkfa_beta_arb" => (falk(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: true }),
@@ -2400,6 +2505,11 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn intercept_and_slope_of_a_straight_line() {
+        let (a, b) = super::intercept_slope(&[0., 1., 2., 3.], &[1., 3., 5., 7.]);
+        assert!((a - 1.).abs() < 1e-12 && (b - 2.).abs() < 1e-12);
+    }
     #[test]
     fn brbthl_forms_only_every_third_december() {
         let f = |d: &str, j| super::annual_formation(d, j);

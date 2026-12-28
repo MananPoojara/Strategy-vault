@@ -284,7 +284,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let side = || p("side", "1 = long only (sell = flat); 0 = long and short (book)", 0., 0., 1., 1.);
     Some(match id {
-        "apwms_trin5" | "apwms_trin5_nse" => vec![p("n", "TRIN average days", 5., 2., 20., 1.), p("level", "Signal level", 1., 0.7, 1.3, 0.05), side()],
+        "apwms_trin5" | "apwms_trin5_nse" => vec![p("n", "TRIN average days", 5., 2., 20., 1.), p("level", "Signal level", 1., 0.7, 1.3, 0.05), side(),
+            p("tyw", "Rule: 0 = the book's crossing of the level; 1 = Tharp TYW p.222: buy above 1.2, sell short below 0.8, once the close has moved that way", 0., 0., 1., 1.),
+            p("hold", "Days held under rule 1 (TYW: one to three)", 3., 1., 3., 1.)],
         "apwms_updown_vol" | "apwms_updown_vol_nse" => vec![p("n", "Volume average days", 10., 3., 30., 1.), side()],
         "apwms_shadow" => vec![p("n", "Moving average weeks", 10., 3., 40., 1.), p("lead", "Shadow lead weeks", 1., 1., 8., 1.), side()],
         "apwms_ad10" | "apwms_ad10_nse" => vec![p("n", "Moving total days", 10., 3., 30., 1.), side()],
@@ -339,6 +341,25 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
             }).collect();
             let m = super::own_rows(&[&t], f64::NAN, |c| sma(&c[0], u("n")));
             let lv = g("level");
+            if g("tyw") > 0.5 {
+                // TYW p.222: a high TRIN average marks a possible bottom, a low one a top; price has to confirm
+                let mut t = vec![];
+                let mut cur: Option<(usize, f64)> = None;
+                let trade = |e: usize, d: f64, i: usize, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: x.c[e], w: 1.0 }], exit_i: i, exit_px: x.c[i],
+                    reason: if open { "open".into() } else { "time exit (Tharp p.222)".into() }, entry_kind: "close", signal_i: i, open, exits: vec![] };
+                for i in from.max(1)..=to {
+                    if let Some((e, d)) = cur {
+                        if i - e < u("hold") { continue; }
+                        t.push(trade(e, d, i, false));
+                        cur = None;
+                    }
+                    let v = m[past + i];
+                    let d = if v > 1.2 { 1.0 } else if v < 0.8 { -1.0 } else { 0.0 };
+                    if i < to && d * (x.c[i] - x.c[i - 1]) > 0.0 && (d > 0.0 || !lo) { cur = Some((i, d)); }
+                }
+                if let Some((e, d)) = cur { t.push(trade(e, d, to, true)); }
+                return Some(t);
+            }
             // below the level = buy, above = sell
             standing_run(past, &|j| sgn(lv, m[j]).filter(|_| m[j].is_finite()).unwrap_or(0), "TRIN average below 1.00", "TRIN average above 1.00")
         }
