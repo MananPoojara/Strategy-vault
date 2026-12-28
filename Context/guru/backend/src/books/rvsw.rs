@@ -132,7 +132,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let against = |px: f64, lv: f64| if long { px <= lv } else { px >= lv };
             let adverse = if long { l[i] } else { h[i] };
             let favour = if long { h[i] } else { l[i] };
-            let tname = if q.left < 1. { "second target" } else { "profit target" };
+            let tname = if q.left < 1. { "second target" } else if pts > 0 { "profit target" } else { "profit target 11 percent" };
             let goal = if q.left < 1. { q.tgt2 } else { q.tgt };
             // the added unit has one 200-point target in point mode, none when the Bollinger rule runs it
             let has_target = !(q.add && (bbx || pts == 0));
@@ -273,6 +273,18 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(!t.is_empty() && t.iter().all(|t| t.exit_i >= t.legs[0].i));
+    }
+    #[test]
+    fn every_option_runs_with_pieces_summing_to_one() {
+        let r = super::super::sctraub::tests::bars(3000);
+        let x = Ctx::new(&r, &r, &[]);
+        for (k, v) in [("sar", 1.), ("pts", 1.), ("pts", 2.), ("pts", 3.), ("add", 1.), ("bb", 1.), ("filt", 1.), ("rsix", 1.), ("half", 1.), ("pfx", 10.), ("rev", 1.), ("rev", 2.), ("trig", 2.)] {
+            let mut p = Params::new();
+            p.insert(k.into(), v);
+            p.insert("add".into(), 1.);
+            let t = run(ID, &x, 0, r.len() - 1, &p).unwrap();
+            assert!(t.iter().all(|t| t.exit_i >= t.legs[0].i && (t.exits.is_empty() || (t.exits.iter().map(|e| e.2).sum::<f64>() - 1.).abs() < 1e-9)), "{k}={v}");
+        }
     }
     #[test]
     fn every_entry_is_a_price_the_day_traded() {
