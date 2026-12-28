@@ -30,7 +30,12 @@ fn brackets(v: &[f64], n: usize, k: f64) -> Vec<i8> {
     }).collect()
 }
 
-/// Each value minus the end point of the straight line fitted to the last `n` values.
+/// Contrary reading of two printed z-score lines: -1 above the upper bracket (`up` SD), +1 below the lower one (`down` SD), else 0.
+fn contrary(v: &[f64], n: usize, up: f64, down: f64) -> Vec<i8> {
+    brackets(v, n, up).into_iter().zip(brackets(v, n, down)).map(|(a, b)| if a == 1 { -1 } else if b == -1 { 1 } else { 0 }).collect()
+}
+
+/// Percent difference of each value from the end point of the straight line fitted to the last `n` values (Figure 14.23).
 fn off_line(v: &[f64], n: usize) -> Vec<f64> {
     let (xm, nf) = ((n as f64 - 1.0) / 2.0, n as f64);
     let sxx: f64 = (0..n).map(|j| (j as f64 - xm) * (j as f64 - xm)).sum();
@@ -39,7 +44,7 @@ fn off_line(v: &[f64], n: usize) -> Vec<f64> {
         let w = &v[i + 1 - n..=i];
         let ym = w.iter().sum::<f64>() / nf;
         let b = w.iter().enumerate().map(|(j, y)| (j as f64 - xm) * (y - ym)).sum::<f64>() / sxx;
-        v[i] - (ym + b * (n as f64 - 1.0 - xm))
+        100.0 * (v[i] / (ym + b * (n as f64 - 1.0 - xm)) - 1.0)
     }).collect()
 }
 
@@ -98,16 +103,22 @@ fn targets(id: &str, x: &Ctx, to: usize, p: &Params) -> Option<(Vec<i8>, &'stati
             }).collect()), "advancing volume summed above declining volume")
         }
         ADV => {
-            let (n, k) = (len("days", 200.), g("width", 1.));
+            let (n, hi, lo) = (len("days", 200.), g("upper", 0.8), g("lower", 1.));
             let (up, down) = (x.series(NYSE_VOL[0])?, x.series(NYSE_VOL[1])?);
             (daily(&[up, down], |c| {
                 let pct: Vec<f64> = c[0].iter().zip(&c[1]).map(|(u, d)| 100.0 * u / (u + d)).collect();
-                brackets(&pct, n, k).into_iter().map(|s| -s).collect()
+                contrary(&pct, n, hi, lo)
             }), "advancing volume percent outside its bracket")
         }
         VIX => {
-            let (n, k) = (len("days", 200.), g("width", 1.));
-            (daily(&[x.series("VIX.Close")?], |c| brackets(&c[0], n, k)), "VIX outside its bracket")
+            let (n, hi, lo) = (len("days", 200.), g("upper", 1.3), g("lower", 1.));
+            (daily(&[x.series("VIX.Close")?], |c| {
+                // Figure 14.19: 1 / VIX, 3-day smoothing; the first two rows have no average
+                let s: Vec<f64> = c[0].windows(3).map(|w| w.iter().map(|a| 1.0 / a).sum::<f64>() / 3.0).collect();
+                let mut out = vec![0i8; c[0].len() - s.len()];
+                out.extend(contrary(&s, n, hi, lo));
+                out
+            }), "inverted VIX outside its bracket")
         }
         EY => {
             let (n, k) = (len("weeks", 60.), g("width", 1.3));
@@ -181,19 +192,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
     out.push(c(T10, "10-year yield against its 70-week regression line (CMT Level II)", "Long/Short", Live, false, &["DGS10"], &[
         "E|Long when the 10-year yield minus its 70-week linear-regression value is below the 156-week average of that difference minus 0.4 standard deviations; short above the average plus 0.4 (p.577-578).",
         "X|Flat between the two brackets."],
-        "UNVERIFIED. Weekly; the yield is lagged one day. Choice: 0 is flat. The book plots the difference; a difference in yield points is used, not a percent of the line."));
+        "UNVERIFIED. Weekly; the yield is lagged one day. Choice: 0 is flat. The difference is taken in percent of the line, as Figure 14.23 prints it."));
     out.push(c(RES, "Free reserves against their trend (CMT Level II): long above +$200m, short below -$180m", "Long/Short", Live, false, &[], &[
         "E|Long when free reserves (excess less borrowed), short average minus 52-week average, exceed +$200 million; short when below -$180 million (p.582-583).",
         "X|Flat between -$180 million and +$200 million."],
-        "UNVERIFIED; the series ends in May 2013. Choices: (1) monthly data: the latest month stands for the 3-week average and 12 months for 52 weeks; (2) each month is used from the month after; (3) 0 is flat."));
+        "UNVERIFIED; the series ends in May 2013. Choices: (1) monthly data: the latest month stands for the 3-week average and 12 months for 52 weeks; (2) each month is used from the month after; (3) 0 is flat. Figure 14.26 excludes extended credit; the held borrowings series is not adjusted for it."));
     out.push(c(ADV, "Advancing volume percent in 200-day brackets (CMT Level II), contrary", "Long/Short", Live, false, NYSE_VOL, &[
-        "E|Short when advancing volume as a percentage of advancing plus declining volume is above its upper standard-deviation bracket (p.571: \"typically negative for the market\"); long below the lower bracket.",
+        "E|Short when advancing volume as a percentage of advancing plus declining volume is above its upper standard-deviation bracket (p.571: \"typically negative for the market\"); long below the lower bracket. Figure 14.18 prints the brackets at +0.8 and -1 standard deviations.",
         "X|Flat between the brackets."],
-        "UNVERIFIED. Choices: (1) 200 days and (2) one standard deviation, borrowed from the chapter's broker/dealer index (p.581); (3) no smoothing; (4) NYSE volume (1965 to February 2020) for the NDR Multi-Cap universe; (5) flat between the brackets, and the long side is the mirror of the printed short side (\"overbought-oversold\")."));
-    out.push(c(VIX, "VIX in 200-day brackets (CMT Level II): long when high, short when low", "Long/Short", Live, true, &[], &[
-        "E|Long when the VIX is above its upper standard-deviation bracket, short when below the lower one (p.571: \"bearish during low volatility periods and bullish during high volatility periods\").",
+        "UNVERIFIED. No smoothing is printed, so none is used. Choices: (1) 200-day mean and deviation window, borrowed from the chapter's broker/dealer index (p.581); (2) NYSE volume (1965 to February 2020) for the NDR Multi-Cap universe; (3) flat between the brackets."));
+    out.push(c(VIX, "Inverted VIX in 200-day brackets (CMT Level II): long when volatility is high, short when low", "Long/Short", Live, true, &[], &[
+        "E|1 / VIX, 3-day average, as a z-score: short above +1.3 standard deviations (low volatility), long below -1 (high volatility) (Figure 14.19; p.571: \"bearish during low volatility periods and bullish during high volatility periods\").",
         "X|Flat between the brackets."],
-        "UNVERIFIED. Choices: (1) 200 days and (2) one standard deviation, borrowed from the chapter's broker/dealer index (p.581); (3) no smoothing; (4) flat between the brackets."));
+        "UNVERIFIED. Choices: (1) 200-day mean and deviation window, borrowed from the chapter's broker/dealer index (p.581); (2) the printed 3-day smoothing is a simple average; (3) flat between the brackets."));
     out.push(c(ZW, "Zweig bond model with the 50-day option (CMT Level II)", "Long", NeedsData("the Dow Jones 20 Bond Average, which two of the model's parts read, is not held"), false, &[], &[
         "F|Parts (p.598-608): Dow Jones 20 Bond Average reversals of 0.6% and 1.8%, the discount rate / fed funds target, and AAA yield minus 90-day commercial paper (0.6 and -0.2); signals at +1 and -1.",
         "F|Option (p.603): the Dow Jones 20 Bond Average against its 50-day average with a 1% band."],
@@ -212,7 +223,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         BAA => return Some(vec![p("weeks", "Change weeks (printed 26)", 26., 4., 104., 1.), p("buy", "Long below % (printed -3)", -3., -15., 0., 0.5), p("sell", "Short above % (printed 6)", 6., 0., 25., 0.5)]),
         T10 => return Some(vec![p("line", "Regression weeks (printed 70)", 70., 20., 156., 1.), p("weeks", "Bracket weeks (printed 156)", 156., 52., 260., 1.), p("width", "Standard deviations (printed 0.4)", 0.4, 0.1, 2., 0.1)]),
         RES => return Some(vec![p("months", "Long average, months (printed 52 weeks)", 12., 3., 36., 1.), p("buy", "Long above $m (printed 200)", 200., 0., 2000., 10.), p("sell", "Short below minus $m (printed 180)", 180., 0., 2000., 10.)]),
-        ADV | VIX => return Some(vec![p("days", "Bracket days (chapter's daily pair 200)", 200., 20., 500., 10.), p("width", "Standard deviations (chapter's 1)", 1., 0.2, 3., 0.1)]),
+        ADV => return Some(vec![p("days", "Bracket days (not printed)", 200., 20., 500., 10.), p("upper", "Upper deviations (printed 0.8)", 0.8, 0.2, 3., 0.1), p("lower", "Lower deviations (printed 1)", 1., 0.2, 3., 0.1)]),
+        VIX => return Some(vec![p("days", "Bracket days (not printed)", 200., 20., 500., 10.), p("upper", "Upper deviations (printed 1.3)", 1.3, 0.2, 3., 0.1), p("lower", "Lower deviations (printed 1)", 1., 0.2, 3., 0.1)]),
         ZW => return Some(vec![]),
         _ => {}
     }
@@ -258,6 +270,8 @@ mod tests {
     fn brackets_line_and_month_lookup() {
         assert_eq!(brackets(&[1., 1., 1., 5., 5., -3.], 4, 1.), [0, 0, 0, 1, 0, -1]);
         assert!(off_line(&[2., 4., 6., 8.], 3)[3].abs() < 1e-9);
+        assert!((off_line(&[1., 1., 4.], 3)[2] - 100.0 * (4.0 / 3.5 - 1.0)).abs() < 1e-9);
+        assert_eq!(contrary(&[1., 1., 1., 5., 5., -3.], 4, 1., 1.), [0, 0, 0, -1, 0, 1]);
         let m: std::collections::BTreeMap<String, f64> = [("2000-01-31".to_string(), 1.0), ("2000-02-29".to_string(), 2.0)].into();
         assert_eq!(months(&m, "2000-02-29", 1), Some(vec![1.0]));
         assert_eq!(months(&m, "2000-03-01", 2), Some(vec![1.0, 2.0]));
