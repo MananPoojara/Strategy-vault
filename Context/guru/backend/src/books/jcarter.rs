@@ -97,7 +97,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"Once the first gray dot appears after a series of black dots, I go long if the histogram is above zero. Once the signal fires, I just place a market order.\" (p.250; sales reversed)",
               "X|\"Once the momentum index signal starts to weaken, I get out of the trade at the market.\" (p.251); \"ES: 2 points\" stop (p.250); no trailing stop"],
             SQUEEZE5_NOTE),
-        StrategyDef { needs_series: &["VIX"], ..live("jcmtt_vix", "VIX at its upper Bollinger Band: buy, sell when the VIX is back at its average", "Mastering the Trade · Ch.5 (p.143-144)",
+        StrategyDef { needs_series: &["VIX.Close"], ..live("jcmtt_vix", "VIX at its upper Bollinger Band: buy, sell when the VIX is back at its average", "Mastering the Trade · Ch.5 (p.143-144)",
             &["E|\"anytime the $VIX rallies up to the top of the Bollinger Bands, and especially when it closes above the Bollinger Bands, not only is a market bottom in the making, but a potentially violent rally is as well.\" (p.143)",
               "X|No exit stated: see the declared choice"],
             VIX_NOTE) },
@@ -382,7 +382,7 @@ fn pivot_day(m: &[crate::intraday::Bar1], daily: &[f64; 7], higher: &[f64], pc: 
 /// p.143: VIX close at or above its upper band -> long at that close, out at the first close with the VIX at or below its average.
 fn vix_band(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let (n, k) = (g("n") as usize, g("k"));
-    let Some(v) = x.series("VIX") else { return vec![] };
+    let Some(v) = x.series("VIX.Close") else { return vec![] };
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
     for i in from.max(n - 1)..=to {
@@ -565,11 +565,11 @@ fn scalper(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
             let day_end = tf == 15 && j + 1 == bars.len();
             if let Some((s, ei, e)) = cur {
                 if d == -s || day_end {
-                    out.push(crate::intraday::day_trade(s, ei, e, i, c[k], if d == -s { "reverse signal" } else { "close" }, "close", false));
+                    out.push(crate::intraday::day_trade(s, ei, e, i, c[c.len() - 1], if d == -s { "reverse signal" } else { "close" }, "close", false));
                     cur = None;
                 }
             }
-            if d != 0. && !day_end && (side == 0. || side == d) { cur = Some((d, i, c[k])); }
+            if d != 0. && !day_end && (side == 0. || side == d) { cur = Some((d, i, c[c.len() - 1])); }
         }
     }
     if let Some((s, ei, e)) = cur { out.push(crate::intraday::day_trade(s, ei, e, to, x.c[to], "open", "close", true)); }
@@ -1095,7 +1095,7 @@ mod pivot_tests {
         let mut x = Ctx::new(&r, &r, &[]);
         let mut v = vec![20.; 25];
         (v[21], v[22], v[23]) = (40., 30., 19.);
-        x.extra.insert("VIX".into(), v);
+        x.extra.insert("VIX.Close".into(), v);
         let t = vix_band(&x, 0, 24, &|k| if k == "n" { 20. } else { 2. });
         assert_eq!(t.iter().map(|t| (t.legs[0].i, t.exit_i)).collect::<Vec<_>>(), vec![(21, 23)]);
     }
