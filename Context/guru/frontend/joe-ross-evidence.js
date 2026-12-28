@@ -920,6 +920,12 @@ window.JoeRossEvidence = {
       "blurb": "Futures day-trading handbook. The successive-new-extremes method (three higher highs, a correction, buy the break; stop one average volatility, breakeven and a 50% trail) is a complete rule, run on daily bars as a declared application."
     },
     {
+      "id": "jr_at4",
+      "title": "Aktien-Trading Vol. IV",
+      "year": null,
+      "blurb": "Stock-trading volume, daily and intraday chart examples. Fourteen rules (Bollinger, Keltner, CCI, trap, gap and seasonal set-ups) are coded and held until each has been checked against an independent reference; its Camelback rule runs as the Camelback long and short cards of the Manual."
+    },
+    {
       "id": "jr_tbtm",
       "title": "Trading by the Minute",
       "year": 1999,

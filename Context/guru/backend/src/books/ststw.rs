@@ -174,7 +174,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ststw_double7" => vec![p("trend", "Trend SMA", 200.0, 50.0, 300.0, 10.0), p("n", "N-day closing low (entry)", 7.0, 5.0, 10.0, 1.0),
             p("x", "N-day closing high (exit)", 7.0, 5.0, 10.0, 1.0)],
         "ststw_vix_stretch" => vec![p("trend", "Trend SMA", 200.0, 50.0, 300.0, 10.0), p("pct", "VIX % above its 10-day SMA", 5.0, 3.0, 15.0, 1.0),
-            p("days", "for at least N days", 3.0, 1.0, 6.0, 1.0), p("exit", "Exit when RSI(2) closes above", 65.0, 50.0, 80.0, 5.0),
+            p("days", "for at least N days (1 = the Kirkpatrick p.404 VIX 5% rule; that book prints no exit, so this exit is a choice there)", 3.0, 1.0, 6.0, 1.0), p("exit", "Exit when RSI(2) closes above", 65.0, 50.0, 80.0, 5.0),
             p("rsi_max", "[Not from the book] also RSI(2) below this on the trigger day (course filter; 100 = off)", 100.0, 5.0, 100.0, 5.0)],
         "ststw_vix_rsi" => vec![p("trend", "Trend SMA", 200.0, 50.0, 300.0, 10.0), p("vix_rsi", "VIX RSI(2) above", 90.0, 70.0, 98.0, 2.0),
             p("entry", "RSI(2) below", 30.0, 10.0, 40.0, 5.0), p("exit", "Exit when RSI(2) closes above", 65.0, 50.0, 80.0, 5.0)],

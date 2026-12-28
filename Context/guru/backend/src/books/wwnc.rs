@@ -90,7 +90,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "wwnc_vol" => vec![p("atr_n", "ATR days", 7., 3., 30., 1.), p("c", "Constant C (ARC = ATR x C)", 3.0, 2.8, 3.1, 0.05),
             p("init", "Start-up virtual trade (-1 short as the book's worksheet, 1 long)", -1., -1., 1., 2.)],
-        "wwnc_dmi" => vec![p("n", "DI days", 14., 5., 40., 1.), p("int_di", "Drop DI decimals as the book (1) or not (0)", 1., 0., 1., 1.)],
+        "wwnc_dmi" => vec![p("n", "DI days", 14., 5., 40., 1.), p("int_di", "Drop DI decimals as the book (1) or not (0)", 1., 0., 1., 1.),
+            p("di_exit", "Exit at the close when the DI of the position's side is above this (0 = off; Kirkpatrick p.301: 35)", 0., 0., 60., 1.)],
         "wwnc_tbp" => vec![p("mf_lag", "Momentum factor: close minus close N days ago", 2., 1., 10., 1.)],
         "wwnc_rt" => vec![p("trail_n", "Trend-mode trailing stop: extreme of the previous N days", 2., 1., 10., 1.),
             p("margin", "Points added beyond HBOP/LBOP and the trailing stop (book p.82: 'varias centésimas'; 0 = exact)", 0., 0., 5., 0.05),
@@ -108,7 +109,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let u = |k: &str| g(k).round().max(1.) as usize;
     Some(match id {
         "wwnc_vol" => vol_system(x, from, to, u("atr_n"), g("c"), if g("init") > 0. { 1. } else { -1. }),
-        "wwnc_dmi" => dmi_system(x, from, to, u("n"), g("int_di") >= 0.5),
+        "wwnc_dmi" => dmi_system(x, from, to, u("n"), g("int_di") >= 0.5, g("di_exit")),
         "wwnc_tbp" => tbp_system_ep6(x, from, to, u("mf_lag"), on),
         "wwnc_rt" => rt_system_ep6(x, from, to, u("trail_n"), g("margin"), g("trail_day0") >= 0.5, None, on),
         _ => return None,
@@ -169,7 +170,7 @@ fn vol_system(x: &Ctx, from: usize, to: usize, n: usize, k: f64, init: f64) -> V
 
 // ---------------------------------------------------------------- Sec IV Directional Movement System
 
-fn dmi_system(x: &Ctx, from: usize, to: usize, n: usize, int_di: bool) -> Vec<Trade> {
+fn dmi_system(x: &Ctx, from: usize, to: usize, n: usize, int_di: bool, di_exit: f64) -> Vec<Trade> {
     let (pdi, mdi, _) = super::lebtc::dmi3(x, n);
     let f = |v: f64| if int_di { v.trunc() } else { v };
     let (mut out, mut cur) = (vec![], None);
@@ -186,6 +187,11 @@ fn dmi_system(x: &Ctx, from: usize, to: usize, n: usize, int_di: bool) -> Vec<Tr
             }
         }
         if !(pdi[i].is_finite() && mdi[i].is_finite()) { continue; }
+        // R4 #1040: flat after the exit; a waiting reverse order stays
+        if di_exit > 0. && pos != 0. && f(if pos > 0. { pdi[i] } else { mdi[i] }) > di_exit {
+            close_t(&mut cur, &mut out, i, x.c[i], "DI above the exit level");
+            pos = 0.;
+        }
         let s = (f(pdi[i]) - f(mdi[i])).signum() * ((f(pdi[i]) != f(mdi[i])) as i32 as f64);
         if s != 0. {
             if last != 0. && s != last {
@@ -375,8 +381,19 @@ fn rt_system_ep6(x: &Ctx, from: usize, to: usize, trail_n: usize, margin: f64, d
                         ords.iter().filter(|q| ((!q.1 && !q.2) || (q.1 && q.2)) && crate::intraday::px_gt(q.0, a) && crate::intraday::px_le(q.0, b)).min_by(|p, q| p.0.total_cmp(&q.0))
                     };
                     let (q, px, na) = match (now, next) { (Some(q), _) => (*q, if gap { b } else { a }, a), (None, Some(q)) => (*q, if gap { b } else { q.0 }, q.0), _ => break };
-                    ev.push(Ev { k: q.3 as u8, px, up: q.1 == q.2 });
-                    fire(s, q.3, px, done, cur, out);
+                    // R4 #988 (4 (b)): a limit entry the stale open is through fills late, never worse than its level
+                    let limit = matches!(q.3, Act::ReactLong | Act::ReactShort | Act::LongRev | Act::ShortRev);
+                    let px = if limit && crate::intraday::same_px(px, o) && !crate::intraday::same_px(px, q.0) {
+                        let p = crate::intraday::open_entry(x, i, px).0;
+                        crate::intraday::limit_fill(x, i, if q.1 { 1. } else { -1. }, q.0, p)
+                    } else if q.2 && matches!(q.3, Act::TrendLong | Act::TrendShort) && crate::intraday::same_px(px, o) && !crate::intraday::same_px(px, q.0) {
+                        let p = crate::intraday::open_entry(x, i, px).0; // R4 #1096 (A): a stop entry, never short of its level
+                        crate::intraday::stop_fill(x, i, if q.1 { 1. } else { -1. }, q.0, p)
+                    } else { Some(px) };
+                    if let Some(px) = px {
+                        ev.push(Ev { k: q.3 as u8, px, up: q.1 == q.2 });
+                        fire(s, q.3, px, done, cur, out);
+                    }
                     filled_level = Some(q.0);
                     a = na;
                 }

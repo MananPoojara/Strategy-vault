@@ -22,7 +22,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("dgstt_very_low_risk", "Very low risk strategy (two-day drop)", "STTA ch.6.3", "Long", Status::NeedsData("same cross-sectional universe; K1/K2 choice only tabulated"),
           &["E|Buy at CLO2 if CLO1 < K1*CLO0 and CLO2 < K2*CLO1 (p.39)", "X|Sell on the morning of day 5 (p.40)"],
           "Returns tabulated by K1, K2 (Tables 6.5-6.6)."),
-        d("dgstt_short", "Selling short overbought stocks", "STTA ch.10", "Short", Status::NotTestable("universe-relative T/D thresholds and no single exit (close of day 3 or 4) are given; event study tables only"),
+        d("dgstt_short", "Selling short overbought stocks", "STTA ch.10", "Short", Status::NeedsData("not published: the same block as the basic strategy (R4 #745.1) - stocks must close over $10 with volume over 200,000 (p.50), we hold no unadjusted closes and share volume with index membership dates, and applying the floor to split-adjusted prices looks ahead. The exit (close of day 3 or 4, p.52) and the gap factor K1 would be options"),
           &["E|Overbought in 16 and 32 day frames, rose the previous day, OPE1 > K1*CLO0; short at the open (p.51-53)", "X|\"The optimal time to close your short position is the market closing on day #3 or #4\" (p.53)"],
           ""),
         d("dgstt_oversold16", "Oversold 16-day (T < -0.5581, D < -1.185) event study", "How to Win part 4", "Long", Status::NotTestable("an event study: the holding period N = 1..9 days is the study variable, no exit rule is fixed (p.44); the same entry with the p.45 holding time of three to five days is already the card dwsmg_dev16"),

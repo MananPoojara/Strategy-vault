@@ -270,7 +270,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ftm_rg_monster" => vec![p("febmar", "1 = no entries in February and March (p.58)", 0., 0., 1., 1.)],
         "ftm_rg_intermarket" => vec![p("a", "10-year note average (days)", 4., 2., 20., 1.), p("b", "Silver average (days)", 28., 5., 60., 1.)],
         "ftm_rg_feedback" => vec![p("n", "Channel length (bars)", 20., 5., 60., 1.), p("lb", "Feedback look-back LB (bars)", 20., 10., 100., 5.),
-                                  p("tick", "MinMove added beyond the channel (on a futures contract: the contract tick unless changed from 0.05)", 0.05, 0., 1., 0.01), p("vcost", "Virtual cost per trade (points)", 0., 0., 10., 0.5)],
+                                  p("tick", "MinMove added beyond the channel (on a futures contract: the contract tick unless changed from 0.05)", 0.05, 0., 1., 0.01), p("vcost", "Virtual cost per trade (points)", 0., 0., 10., 0.5),
+                                  p("eqma", "Instead of the look-back test: hold the virtual position while its equity is above its N-bar average, cash otherwise (Kaufman 1987 p.411; 0 = off)", 0., 0., 250., 1.),
+                                  p("eqgate", "With eqma: 0 = hold all positions above the average, cash below; 1 = the average only gates new entries", 0., 0., 1., 1.)],
         "ftm_cvr9" => vec![p("n", "VIX high/low look-back", 10., 5., 20., 1.), p("rng", "Range largest of last N days", 3., 2., 5., 1.), p("hold", "Exit on the close after N days", 3., 1., 10., 1.)],
         "ftm_zg_weak2r" => vec![p("k", "Multiple of the 5-day average range below the open (1.5 = main study)", 2., 0.5, 3., 0.25), p("n", "Range average days", 5., 2., 20., 1.),
                                 p("hold", "Exit at the Nth open after entry", 5., 1., 20., 1.)],
@@ -279,7 +281,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
                                  p("stop", "Close-only stop, SD units", 1.5, 0.5, 4., 0.25), p("skipwed", "Skip Wednesday signals (1 = book's tweak)", 0., 0., 1., 1.)],
         "ftm_mt_macd" | "ftm_mt_macd_rsi" | "ftm_mt_macd_stoch" => vec![p("s1", "Higher smoothing factor", 0.95, 0.05, 1., 0.05), p("s2", "Lower smoothing factor", 0.90, 0.05, 1., 0.05),
                                  p("osc", "Oscillator length (sized variants)", 10., 2., 30., 1.)],
-        "ftm_carr_macd" => vec![p("fast", "MACD fast EMA", 12., 2., 50., 1.), p("slow", "MACD slow EMA", 26., 5., 100., 1.), p("signal", "MACD signal EMA", 9., 2., 30., 1.)],
+        "ftm_carr_macd" => vec![p("fast", "MACD fast EMA", 12., 2., 50., 1.), p("slow", "MACD slow EMA", 26., 5., 100., 1.), p("signal", "MACD signal EMA", 9., 2., 30., 1.), p("long", "1 = long only (Kelly, Trade Your Way to Wealth, Fig 3.3)", 0., 0., 1., 1.)],
         "ftm_carr_mom" | "ftm_carr_roc" => vec![p("n", if id == "ftm_carr_mom" { "Momentum length" } else { "ROC length" }, 10., 1., 50., 1.)],
         "ftm_carr_rsi" => vec![p("rsi", "RSI length", 14., 2., 50., 1.), p("lo", "RSI buy level (cross above)", 30., 5., 50., 1.), p("hi", "RSI sell level (cross below)", 70., 50., 95., 1.),
                                p("rsi_simple", "RSI: 0 = Wilder, 1 = plain averages", 0., 0., 1., 1.)],
@@ -322,7 +324,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "ftm_rg_feedback" => {
             // R4 #428: MinMove = the instrument's own tick (the card text); on a Norgate futures context the market's tick replaces the NSE default 0.05 unless the user changed it
             let tick = match crate::futures::ctx_market(x) { Some(m) if (g("tick") - 0.05).abs() < 1e-12 => m.tick, _ => g("tick") };
-            feedback(x, from, to, u("n").max(2), u("lb").max(1), tick, g("vcost"))
+            feedback(x, from, to, u("n").max(2), u("lb").max(1), tick, g("vcost"), u("eqma"), g("eqgate") >= 0.5)
         }
         "ftm_cvr9" => cvr9(x, from, to, u("n").max(2), u("rng").max(2), u("hold").max(1))?,
         "ftm_zg_weak2r" => zg(x, from, to, g("k"), u("n").max(1), u("hold").max(1)),
@@ -331,7 +333,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "ftm_mt_macd" => matoba(x, from, to, g("s1"), g("s2"), 0, u("osc").max(2)),
         "ftm_mt_macd_rsi" => matoba(x, from, to, g("s1"), g("s2"), 1, u("osc").max(2)),
         "ftm_mt_macd_stoch" => matoba(x, from, to, g("s1"), g("s2"), 2, u("osc").max(2)),
-        "ftm_carr_macd" => carr(x, from, to, 1, &|k| g(k), &|k| u(k).max(1)),
+        "ftm_carr_macd" => { let mut v = carr(x, from, to, 1, &|k| g(k), &|k| u(k).max(1)); if g("long") >= 0.5 { v.retain(|t| t.dir > 0.); } v }
         "ftm_carr_mom" => carr(x, from, to, 2, &|k| g(k), &|k| u(k).max(1)),
         "ftm_carr_rsi" => carr(x, from, to, 3, &|k| g(k), &|k| u(k).max(1)),
         "ftm_carr_roc" => carr(x, from, to, 4, &|k| g(k), &|k| u(k).max(1)),
@@ -493,7 +495,7 @@ fn dip(x: &Ctx, from: usize, to: usize, lb: usize, ent: f64, ext: f64, rl: usize
 }
 
 /// 20-bar stop breakout filtered by the virtual system's net-profit change (Aug 2003).
-fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vcost: f64) -> Vec<Trade> {
+fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vcost: f64, eqma: usize, gate: bool) -> Vec<Trade> {
     let len = x.r.len();
     let hh: Vec<f64> = (0..len).map(|i| if i + 1 < n { f64::NAN } else { hi(&x.h[i + 1 - n..=i]) }).collect();
     let ll: Vec<f64> = (0..len).map(|i| if i + 1 < n { f64::NAN } else { lo(&x.l[i + 1 - n..=i]) }).collect();
@@ -506,6 +508,7 @@ fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vco
     for t in n..=to {
         let (bs, ss) = (hh[t - 1] + tick, ll[t - 1] - tick);
         let (hb, hs) = (x.h[t] >= bs, x.l[t] <= ss);
+        let held = vdir; // the virtual position at the open
         // virtual always-in system
         let vfill = match vdir {
             1 if hs => Some(-1i8), -1 if hb => Some(1), 0 if hb && hs => Some(both(t, bs, ss)), 0 if hb => Some(1), 0 if hs => Some(-1), _ => None };
@@ -516,7 +519,14 @@ fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vco
         }
         np[t] = vnp;
         // real system: filter from the previous bar's close
-        let f = t >= from && t - 1 >= lb + n && np[t - 1] < np[t - 1 - lb];
+        let f = t >= from && if eqma > 0 {
+            t - 1 >= n + eqma && np[t - 1] > np[t - eqma..t].iter().sum::<f64>() / eqma as f64
+        } else { t - 1 >= lb + n && np[t - 1] < np[t - 1 - lb] };
+        // p.448: equity above its average = hold what the system holds, else hold cash
+        if eqma > 0 && !gate {
+            if !f { if let Some(tr) = cur.take() { out.push(fin(tr, t, x.o[t], t - 1, "equity below its average")); } }
+            else if cur.is_none() && ((held == 1 && x.o[t] > ss) || (held == -1 && x.o[t] < bs)) { cur = Some(mk(f64::from(held), t, x.o[t], t - 1, "open")); }
+        }
         match cur.take() {
             Some(tr) if tr.dir > 0. && hs => {
                 let px = x.o[t].min(ss);

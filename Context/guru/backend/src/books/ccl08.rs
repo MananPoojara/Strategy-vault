@@ -160,8 +160,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "Options phase 2: real option prices, no pricing model. Expiry is not on the slide: the closest monthly expiry more than one week away is sold [convention, as ccl08_weekly_rsi_options and Connors' OISS]. Fill only if the call traded that day: US SPY/QQQ/IWM at the 16:00 mid (bid+ask)/2 with volume > 0 [labelled: no bid/ask edge]; India NIFTY 50 / NIFTY BANK at the traded close. The strike must be listed and traded that day, otherwise no trade. An untraded exit day exits on the next traded close; a call held to its last trading day settles at intrinsic value. One position at a time; a new signal is looked for from the day after the exit. The open call is valued daily at its own price (traded close / mid; India settlement price on untraded days, labelled). Return = call points / underlying close at entry. The slides show the IYR, IWM, SPY, EWH, FXI and XLI charts of June-July 2008 with no trade list (S2 s44-49). Card-specific unstated choices (R4 #400/#404/#408): (1) the expiry: the closest monthly expiry more than one week away; (2) 'higher strike' = the first listed strike above the close; (3) the strike must be listed and traded that day, otherwise no trade; (4) 'first down close' = the first close below the previous close; (5) an untraded exit day exits on the next traded close; (6) a call held to its last trading day settles at intrinsic value; (7) return = call points / underlying close at entry; (8) the more conservative spread and ratio-spread variant (rule 4) is not coded. Honest total: 8 card-specific choices. Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): fill at the traded close (India) or the 16:00 mid (US), where the source prints a close fill [labelled: no bid/ask edge], one position at a time (a new signal from the day after the exit), Wilder RSI(2), no costs, the data window, NIFTY index options as a declared application. Book: ETFs (SPY/QQQ/IWM = ETFs with option prices in the vault, 2008/2011-2025); NIFTY 50 / NIFTY BANK index options are a declared application.",
           None),
         d("ccl08_adx_quiet", "Monthly Options Income III · ADX Quiet Money (iron condors)", "Session 2 · Options", "Long/Short",
-          NotTestable("rules not fully defined: for the iron condors the strikes, wing width, expiry, entry and exit price and market are not stated (CC 2008 Session 2, s51-s56)"),
-          &["E|\"1. The 10 period ADX of a security drops under 20 ... selling spreads on each side of the stock with Iron Condors.\" (S2 s51)", "X|\"3. The exit is when the ADX rises 10 points from its low or 15 trading days, whichever comes first.\" (s56)"], "", None),
+          Live,
+          &["E|\"1. The 10 period ADX of a security drops under 20 ... selling spreads on each side of the stock with Iron Condors.\" (S2 s51)", "X|\"3. The exit is when the ADX rises 10 points from its low or 15 trading days, whichever comes first.\" (s56)"],
+          "Real option prices, four legs, each filled only on a traded day. Four choices: (1) each short strike is the first listed strike at least 3% from the close (p.dist); (2) the long strikes are 5 dollars further out (p.width); (3) the closest monthly expiry more than 30 days away (p.dte); (4) the ADX low is the lowest ADX since entry (p.from 1 = the ADX at entry). Entry at the close of the day ADX(10) crosses under 20, one position at a time; an untraded exit day exits on the next traded close. The slides show no results.", None),
         d("ccl08_busted_options", "Monthly Options Income IV · Busted Options", "Session 2 · Options", "Short",
           NotTestable("sells next-month calls after an earnings gap; needs earnings dates and option chains"),
           &["F|\"1. The stock market (SPX) is under the 200 day MA. 2. A stock misses its earnings and opens at least 15% below yesterday's close.\" (S2 s60)",
@@ -186,7 +187,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ccl08_tps_research" => ("ccl08_tps", "TPS preview (Chairman's Club 2008)", "Research start 2-4-6-8"),
         "ccl08_weekly_rsi_options" => ("ccl08_options", "Chairman's Club 2008 · options income", "Weekly RSI program (short ATM call)"),
         "ccl08_quick_scalp" => ("ccl08_options", "Chairman's Club 2008 · options income", "ETF Quick Scalp (short OTM call)"),
-        "ccl08_adx_quiet" | "ccl08_busted_options" =>
+        "ccl08_adx_quiet" => ("ccl08_options", "Chairman's Club 2008 · options income", "ADX Quiet Money (iron condor)"),
+        "ccl08_busted_options" =>
             ("ccl08_options", "Chairman's Club 2008 · options income", "Options (not testable)"),
         _ => return None,
     })
@@ -220,6 +222,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("exit_rsi", "Exit: daily RSI(2) under (book menu 80/70/60, 60 preferred)", 60., 50., 80., 10.),
             p("otm", "Call strike: 0 = ATM, N = N-th listed strike above the close (book menu)", 0., 0., 2., 1.),
             p("min_dte", "Closest month more than N calendar days from expiry [convention]", 7., 0., 21., 1.)],
+        "ccl08_adx_quiet" => vec![p("dist", "Short strikes: at least this % from the close", 3., 0., 10., 0.5), p("width", "Wing width, dollars", 5., 1., 20., 1.),
+            p("dte", "Closest month more than N calendar days from expiry", 30., 0., 60., 1.), p("from", "ADX rise measured from: 0 = its low since entry, 1 = its entry value", 0., 0., 1., 1.)],
         "ccl08_quick_scalp" => vec![p("rsi_gt", "Daily RSI(2) closes above", 97., 90., 99., 1.),
             p("otm", "Call strike: N-th listed strike above the close ('the higher strike')", 1., 1., 3., 1.),
             p("min_dte", "Closest month more than N calendar days from expiry [convention]", 7., 0., 21., 1.)],
@@ -286,10 +290,63 @@ fn scale_sim(x: &Ctx, from: usize, to: usize, dir: f64, entry: &dyn Fn(usize) ->
     out
 }
 
+/// Exit bar of the condor entered at `i`: ADX 10 points above its low (or entry value), or 15 bars later.
+fn adx_exit(adx: &[f64], i: usize, from_entry: bool) -> usize {
+    let mut low = adx[i];
+    for b in i + 1..adx.len().min(i + 15) {
+        if !from_entry { low = low.min(adx[b]); }
+        if adx[b] >= low + 10. { return b; }
+    }
+    i + 15
+}
+
+fn adx_quiet(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
+    use crate::options::{self as opt, Contract, Exit};
+    let schema = params("ccl08_adx_quiet").unwrap_or_default();
+    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
+    let Some(chain) = x.options else { return Err(crate::books::oiss::NO_CHAIN.into()) };
+    let adx = dmi(x.r, 10).1;
+    let mut w = opt::Window::new(chain, x, 8);
+    let mut out = Vec::new();
+    let mut i = from.max(1);
+    while i <= to {
+        if !(adx[i] < 20. && adx[i - 1] >= 20.) { i += 1; continue; }
+        let today = opt::ymd(&x.r[i].date);
+        let day = w.at(i).to_vec();
+        let c = x.c[i];
+        let Some(e) = opt::expiries(&day).into_iter().find(|&e| (opt::day_no(opt::ltd(x, e)) - opt::day_no(today)) as f64 > g("dte")) else { i += 1; continue };
+        let (calls, puts) = (opt::strikes(&day, e, false), opt::strikes(&day, e, true));
+        let (d, wd) = (g("dist") / 100., g("width"));
+        let sc = calls.iter().copied().filter(|&k| k >= c * (1. + d)).fold(f64::NAN, f64::min);
+        let sp = puts.iter().copied().filter(|&k| k <= c * (1. - d)).fold(f64::NAN, f64::max);
+        let lc = calls.iter().copied().filter(|&k| k >= sc + wd - 1e-9).fold(f64::NAN, f64::min);
+        let lp = puts.iter().copied().filter(|&k| k <= sp - wd + 1e-9).fold(f64::NAN, f64::max);
+        if lc.is_nan() || lp.is_nan() { i += 1; continue; }
+        // (strike, put, quantity)
+        let legs = [(sc, false, -1.), (lc, false, 1.), (sp, true, -1.), (lp, true, 1.)].map(|(strike, put, q)| (Contract { expiry: e, put, strike }, q));
+        let px: Vec<f64> = legs.iter().filter_map(|l| w.quote(i, l.0).and_then(|q| q.fill_close())).collect();
+        if px.len() < 4 { i += 1; continue; }
+        let xb = adx_exit(&adx, i, g("from") >= 0.5);
+        let mut rule = |b: usize| (b >= xb).then(|| (Exit::Close, if b >= i + 15 { "15 trading days".to_string() } else { "ADX up 10 points".to_string() }));
+        let r: Vec<_> = legs.iter().zip(&px).map(|(l, &p0)| opt::follow(&mut w, x, l.0, l.1, i, p0, to, &mut rule)).collect();
+        let j = r.iter().map(|z| z.0).max().unwrap_or(i);
+        let pnl: Vec<f64> = (i..=j).map(|b| r.iter().map(|z| z.1[(b - i).min(z.1.len() - 1)]).sum()).collect();
+        let open = r.iter().any(|z| z.3);
+        let traded: Vec<(f64, f64, &[f64])> = (0..4).map(|k| (px[k], legs[k].1, r[k].1.as_slice())).collect();
+        let credit = px[0] + px[2] - px[1] - px[3];
+        out.push(opt::Pos { dir: 1., s0: c, entry_i: i, exit_i: j, pnl, open, traded: opt::traded(&traded),
+            reason: format!("{} · iron condor exp {e} on {}: calls {sc}/{lc}, puts {sp}/{lp}, net credit {credit:.2}", r[0].2, x.r[i].date) });
+        if open { break; }
+        i = j + 1;
+    }
+    Ok(out)
+}
+
 /// Options phase 2: Weekly RSI Program (S2 s32-33) with real option prices; see the card note.
 pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
     use crate::options::{self as opt, Contract, Exit};
     if id == "ccl08_quick_scalp" { return Some(quick_scalp(x, from, to, p)); }
+    if id == "ccl08_adx_quiet" { return Some(adx_quiet(x, from, to, p)); }
     if id != "ccl08_weekly_rsi_options" { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
@@ -418,6 +475,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn adx_condor_exit_bar() {
+        let adx = [19., 17., 18., 27., 40.];
+        assert_eq!(super::adx_exit(&adx, 0, false), 3); // low 17 -> 27
+        assert_eq!(super::adx_exit(&adx, 0, true), 4); // entry 19 -> 29
+        assert_eq!(super::adx_exit(&[19.; 40], 0, false), 15);
+    }
     use super::*;
     use crate::Row;
     #[test]

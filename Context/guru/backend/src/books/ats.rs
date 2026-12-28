@@ -317,7 +317,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "ats_hv_thrust" => vec![p("short1", "Short HV period A", 6.0, 3.0, 10.0, 1.0), p("short2", "Short HV period B", 10.0, 5.0, 20.0, 1.0),
             p("long", "Long HV period", 100.0, 50.0, 150.0, 10.0), p("ratio", "Short/long HV below", 0.5, 0.3, 0.7, 0.05),
             p("range_n", "Range larger than previous N days", 9.0, 5.0, 20.0, 1.0), p("when", "Ratio on the range day (0, book) or [Not from the book] previous reading: the prior day (1)", 0.0, 0.0, 1.0, 1.0), hold(5.0), hvr(), side(), exitp()],
-        "ats_1234" => vec![p("adx_n", "ADX/DI period", 14.0, 7.0, 21.0, 1.0), p("adx", "ADX above", 30.0, 20.0, 45.0, 5.0), tick(), hold(10.0), side(), t41(0.0), exitp()],
+        "ats_1234" => vec![p("trend", "1 = [Cooper II p.36-37] trend = close above/below its 50-day average instead of ADX and DI", 0.0, 0.0, 1.0, 1.0), p("ms", "1 = MetaStock wording: entry and stop at the 3-day high and low", 0.0, 0.0, 1.0, 1.0), p("adx_n", "ADX/DI period", 14.0, 7.0, 21.0, 1.0), p("adx", "ADX above", 30.0, 20.0, 45.0, 5.0), tick(), hold(10.0), side(), t41(0.0), exitp()],
         "ats_8day_hl_reversal" => vec![p("n", "Day one N-day low/high", 8.0, 5.0, 15.0, 1.0), p("c3_days", "Condition-3 window (days 3..)", 4.0, 2.0, 6.0, 1.0),
             p("window", "Breakout within N days of condition 3", 4.0, 1.0, 8.0, 1.0), tick(), hold(10.0), side(), t41(0.0), exitp()],
         "ats_two_for_one" => vec![p("base", "Entry pattern: 1 = 1-2-3-4, 2 = 8-day high/low reversal", 1.0, 1.0, 2.0, 1.0),
@@ -372,7 +372,7 @@ pub fn book_hv(c: &[f64], n: usize, n_minus_1: bool) -> Vec<f64> {
 }
 
 /// Wilder (+DI, -DI, ADX).
-fn dmi3(r: &[Row], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+pub(crate) fn dmi3(r: &[Row], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let (pdi, adx) = dmi(r, n);
     let mir: Vec<Row> = r.iter().map(|x| Row { ticker: String::new(), date: String::new(), open: -x.open, high: -x.low, low: -x.high, close: -x.close, volume: None }).collect();
     (pdi, dmi(&mir, n).0, adx)
@@ -530,7 +530,14 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                     if let Kind::Stop { px, .. } = ord.kind {
                         let fill = if ord.dir > 0.0 { (h[i] >= px).then(|| o[i].max(px)) } else { (l[i] <= px).then(|| o[i].min(px)) };
                         match fill {
-                            Some(f) => pos = Some(Pos { lvl: if f == o[i] { f64::NAN } else { px }, ..Pos::new(ord.dir, i, f, ord.stop, f == o[i], "stop") }),
+                            Some(f) => {
+                                let gap = f == o[i];
+                                let f = if gap { crate::intraday::stop_fill(x, i, ord.dir, px, crate::intraday::open_entry(x, i, f).0) } else { Some(f) }; // R4 #988 (a), #1096 (A)
+                                match f {
+                                    Some(f) => pos = Some(Pos { lvl: if gap { f64::NAN } else { px }, ..Pos::new(ord.dir, i, f, ord.stop, gap, "stop") }),
+                                    None => pend = Some((ord, until)),
+                                }
+                            }
                             None => pend = Some((ord, until)),
                         }
                     }
@@ -538,7 +545,8 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
             }
             if pos.is_none() {
                 if let Some((dir, px, stop, at_open)) = r.touch.and_then(|t| t(i)) {
-                    pos = Some(Pos { lvl: if at_open { f64::NAN } else { px }, ..Pos::new(dir, i, px, stop, at_open, "stop") });
+                    let fpx = if at_open { crate::intraday::open_entry(x, i, px).0 } else { px };
+                    pos = Some(Pos { lvl: if at_open { f64::NAN } else { px }, ..Pos::new(dir, i, fpx, stop, at_open, "stop") });
                     pend = None;
                 }
             }
@@ -581,11 +589,12 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                     let rk = if entry_bar { if s.is_finite() { (f - s).abs() } else { 0.0 } } else { risk0 };
                     if has_half { None } else if mm.half_r && rk > 0.0 { Some(f + d * rk) } else if mm.half_pct > 0.0 { Some(f * (1.0 + d * mm.half_pct / 100.0)) } else { None }
                 };
-                let o_i = o[i];
+                let (o_i, h_i, l_i) = crate::intraday::entry_bar(x, i); // R4 #1096: the bar from a late entry on
                 let walk = |z: &mut Ab, g: &[crate::intraday_ep6::Seg]| ats_walk(o_i, d, entry_bar, lv, s, &tgf, z, g);
-                let mut z = Ab { filled: (!entry_bar).then_some(p.px), ..Ab::default() };
+                let paid = !lv.is_finite() && crate::intraday::late_bar(i).is_some(); // a late open fill keeps the price really paid (SPX only)
+                let mut z = Ab { filled: (!entry_bar || paid).then_some(p.px), ..Ab::default() };
                 let day = crate::intraday_ep6::resolve_conv(x, i, true, &mut z, |_| {},
-                    |q, hf| { let mut e = walk(q, &[]); e.extend(walk(q, &crate::intraday_ep6::bar_segs(o[i], h[i], l[i], c[i], hf))); e }, &walk);
+                    |q, hf| { let mut e = walk(q, &[]); e.extend(walk(q, &crate::intraday_ep6::bar_segs(o_i, h_i, l_i, c[i], hf))); e }, &walk);
                 p.od = if entry_bar { day } else { p.od.worst(day) };
                 if matches!(day, crate::intraday_ep6::Day::Minutes | crate::intraday_ep6::Day::Ambiguous) { minute = Some(z); }
             }
@@ -925,19 +934,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ats_1234" => {
             let (pdi, mdi, adx) = dmi3(x.r, u("adx_n"));
             let (lim, t) = (g("adx"), tick());
+            let (ma50, ms) = (g("trend") >= 0.5, g("ms") >= 0.5);
+            let s50 = crate::connors::sma(&x.r.iter().map(|r| r.close).collect::<Vec<_>>(), 50);
             let sig = |i: usize| {
-                if i < 3 || !(adx[i] > lim) {
+                if i < 3 || !(if ma50 { s50[i].is_finite() } else { adx[i] > lim }) {
                     return None;
                 }
                 let ins = |k: usize| h[k] <= h[k - 1] && l[k] >= l[k - 1];
                 let ll = |k: usize| l[k] < l[k - 1];
                 let hh = |k: usize| h[k] > h[k - 1];
                 let days = i - 2..=i;
-                if ok(1.0) && pdi[i] > mdi[i] && days.clone().all(|k| ll(k) || ins(k)) && days.clone().filter(|&k| ll(k)).count() >= 2 {
-                    return Some(Ord { dir: 1.0, kind: Kind::Stop { px: h[i] + t, bars: 1 }, stop: l[i] - t });
+                let (upt, dnt) = if ma50 { (x.c[i] > s50[i], x.c[i] < s50[i]) } else { (pdi[i] > mdi[i], mdi[i] > pdi[i]) };
+                let (hi3, lo3) = (h[i - 2].max(h[i - 1]).max(h[i]), l[i - 2].min(l[i - 1]).min(l[i]));
+                if ok(1.0) && upt && days.clone().all(|k| ll(k) || ins(k)) && days.clone().filter(|&k| ll(k)).count() >= 2 {
+                    return Some(Ord { dir: 1.0, kind: Kind::Stop { px: if ms { hi3 } else { h[i] } + t, bars: 1 }, stop: if ms { lo3 } else { l[i] - t } });
                 }
-                if ok(-1.0) && mdi[i] > pdi[i] && days.clone().all(|k| hh(k) || ins(k)) && days.filter(|&k| hh(k)).count() >= 2 {
-                    return Some(Ord { dir: -1.0, kind: Kind::Stop { px: l[i] - t, bars: 1 }, stop: h[i] + t });
+                if ok(-1.0) && dnt && days.clone().all(|k| hh(k) || ins(k)) && days.filter(|&k| hh(k)).count() >= 2 {
+                    return Some(Ord { dir: -1.0, kind: Kind::Stop { px: if ms { lo3 } else { l[i] } - t, bars: 1 }, stop: if ms { hi3 } else { h[i] + t } });
                 }
                 None
             };
@@ -972,9 +985,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         continue;
                     }
                     if let Some((lvl, stop, k)) = setup(i, d) {
-                        if if d > 0.0 { h[i] >= lvl } else { l[i] <= lvl } {
-                            let gap = i > k && if d > 0.0 { o[i] > lvl } else { o[i] < lvl };
-                            return Some((d, if gap { o[i] } else { lvl }, stop, gap));
+                        let (eo, eh, el) = crate::intraday::entry_bar(x, i); // R4 #1096
+                        if if d > 0.0 { eh >= lvl } else { el <= lvl } {
+                            let gap = i > k && if d > 0.0 { eo > lvl } else { eo < lvl };
+                            return Some((d, if gap { eo } else { lvl }, stop, gap));
                         }
                     }
                 }

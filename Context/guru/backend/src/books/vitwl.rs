@@ -5,10 +5,11 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "vitwl";
 const ID: &str = "vitwl_sma9";
+const RIDE: &str = "vitwl_ride"; // R4 #1044, lane K2; reference authors/k2-1044/ref.py
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK,
-    label: "The book's sample strategy runs on 159 unnamed US stocks, 2001-2006 (pdf p.240); here the same daily price rule runs on daily bars of actual stocks, one per run (US and NSE); indices and ETFs are a labelled application, and the checks used SPY, QQQ and eight US stocks of the held Norgate S&P 500 basket (R4 #340).",
-    basis: "Pascal Willain, Value in Time ch.5 pdf pp.242, 251-262; independent check authors/catalog-1214/k4/vitwl_ref.py.",
+    label: "vitwl_sma9: the book's sample strategy runs on 159 unnamed US stocks, 2001-2006 (pdf p.240); here the same daily price rule runs on daily bars of actual stocks, one per run (US and NSE); indices and ETFs are a labelled application, and the checks used SPY, QQQ and eight US stocks of the held Norgate S&P 500 basket (R4 #340). vitwl_ride: a one-line price-trend tool (pdf p.333) with no printed result, run on daily bars.",
+    basis: "Pascal Willain, Value in Time: vitwl_sma9 ch.5 pdf pp.242, 251-262 (check authors/catalog-1214/k4/vitwl_ref.py); vitwl_ride pdf p.333 (check authors/k2-1044/ref.py).",
 };
 
 const NOTE: &str = "[4 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The book prints (pdf pp.242, 252, 258, 262): 'buying a stock whenever the price is higher than its nine-day average, and keeping it unless obliged to sell due to one of the tuning parameters'; 'as soon as we take our profit, the trading strategy will quickly indicate that the stock price is above the nine-day average and force us to buy'; the headline tuning parameters are a 20 percent profit target and a -10 percent stop loss (the author's own balance is -12.5 percent, p.258; a 30-day time limit variant, p.276); costs of 0.25 percent per side (p.248). The author calls it 'not a very good strategy' and 'not much different from a buy-and-hold strategy' (pp.248, 252): it is a vehicle for studying the exits. The book prints distributions and yearly expected returns of 159 stocks, not trade lists. Unstated: (1) the average is the 9-day simple average of closes and the card is long whenever it is flat and the close is above it (so it re-enters on the day after any exit); (2) the signal is read at the close and the fill is the next open, for the buy and for the sell ('evaluate the signals at the close, but use the next day's opening price', p.292); (3) the profit target and the stop are tested on each close against the entry fill price, so a gap through the stop fills at the next open beyond it (the book's RHT trade of 24-26 Oct 2006 lost 23.64 percent against a -10 percent stop, Table 5.3); (4) no time limit (Fig. 5.19 names only the target and the stop); the parameter 'limit' adds the 30-day variant. Costs are the engine's cost setting, not built in. Adaptation: one stock per run (US and NSE), instead of the book's 159-stock sample; indices and ETFs are a labelled application. This is the author's illustrative test vehicle, not his Effective Volume method.";
@@ -19,17 +20,31 @@ pub fn catalogue() -> Vec<StrategyDef> {
         rules: &[
             "E|\"The sample strategy ... consists of buying a stock whenever the price is higher than its nine-day average, and keeping it unless obliged to sell due to one of the tuning parameters\" (pdf p.242); signals at the close, next day's opening price as the buying price (pdf p.292)",
             "X|profit target 20 percent and stop loss -10 percent (the sample strategy of Fig. 5.19, pdf p.262); \"as soon as we take our profit, the trading strategy will quickly indicate that the stock price is above the nine-day average and force us to buy\" (pdf p.252)"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+    StrategyDef { id: RIDE, name: "Price riding between the 5-day and 10-day averages, out below the 20-day", group: "Willain · Value in Time", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"Price must ride between the 5-day moving average and the 10-day moving average to be a good play\" (pdf p.333)",
+            "X|\"the 10-day moving average is the first stop level in case of pullback. The 20-day moving average is the 'always' exit point\" (pdf p.333)"],
+        notes: RIDE_NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("vitwl_sma9", "Sample strategy: 9-day average with target and stop", "20 / -10")) }
+const RIDE_NOTE: &str = "A one-line price-trend tool in the book (pdf p.333), with no printed result and no worked trades. Our labelled choices: (1) simple averages of closes; (2) uptrend means the 5-day average is above the 10-day; (3) enter when the close is below the 5-day and above the 10-day average, and not already below the exit average. Signals are read at the close and filled at the next open (p.292). The exit is a close below the 20-day average; the parameter 'stop10' exits on a close below the 10-day average instead (the book's first stop). Costs are the engine's cost setting.";
+
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id {
+    ID => Some(("vitwl_sma9", "Sample strategy: 9-day average with target and stop", "20 / -10")),
+    RIDE => Some(("vitwl_ride", "Price riding the 5- and 10-day averages", "5 / 10 / 20")),
+    _ => None,
+} }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == RIDE { return Some(vec![p("stop10", "Exit below the 10-day average instead of the 20-day (1 = yes)", 0., 0., 1., 1.)]); }
+    if id != ID { return None; }
     Some(vec![p("sma", "Average length, days (printed nine)", 9., 2., 100., 1.), p("target", "Profit target, percent (printed 20)", 20., 1., 100., 1.),
         p("stop", "Stop loss, percent (printed 10; the author's balance 12.5)", 10., 1., 50., 0.5), p("limit", "Time limit, days (0 = none; the book's variant 30)", 0., 0., 250., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == RIDE { return Some(ride(x, from, to, p)); }
     if id != ID { return None; }
     if from >= to || to >= x.r.len() { return Some(Vec::new()); }
     let g = |k: &str, d: f64| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or(d);
@@ -52,6 +67,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     if let Some((e, ep, sg)) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "open", signal_i: sg, open: true, exits: vec![] }); }
     Some(out)
+}
+
+fn ride(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    if from >= to || to >= x.r.len() { return Vec::new(); }
+    let out_n = if p.get("stop10").copied().unwrap_or(0.) >= 0.5 { 10 } else { 20 };
+    let (o, c) = (&x.o, &x.c);
+    let avg = |t: usize, n: usize| c[t + 1 - n..=t].iter().sum::<f64>() / n as f64;
+    let mut out = Vec::new();
+    let mut pos: Option<(usize, f64, usize)> = None; // entry bar, entry fill, signal bar
+    let (mut sell, mut buy) = (false, None);
+    let done = |(e, ep, sg): (usize, f64, usize), i: usize, px: f64, why: &str, open: bool|
+        Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: sg, open, exits: vec![] };
+    for t in from.max(19)..=to {
+        if !(o[t].is_finite() && c[t].is_finite()) { continue; }
+        if let Some(sg) = buy.take() { pos = Some((t, o[t], sg)); }
+        if std::mem::take(&mut sell) { if let Some(q) = pos.take() { out.push(done(q, t, o[t], "close below the average", false)); } }
+        if pos.is_some() { sell = c[t] < avg(t, out_n) - 1e-9; }
+        else if t < to && c[t] < avg(t, 5) - 1e-9 && c[t] > avg(t, 10) + 1e-9 && c[t] >= avg(t, out_n) - 1e-9 { buy = Some(t); } // close between implies SMA5 > SMA10
+    }
+    if let Some(q) = pos { out.push(done(q, to, c[to], "open", true)); }
+    out
 }
 
 #[cfg(test)]
@@ -86,6 +122,22 @@ mod tests {
         assert_eq!(t.len(), 2);
         assert!((t[0].exit_px - 123.).abs() < 1e-9 && t[0].reason == "profit target");
         assert!(t[1].open && (t[1].legs[0].px - 124.5).abs() < 1e-9);
+    }
+    #[test]
+    fn ride_buys_between_the_averages_and_sells_below_the_twenty_day() {
+        let mut v: Vec<f64> = (0..20).map(|i| 100. + i as f64).collect();
+        v.extend([117.2, 118., 90., 89.]); // close between SMA10 and SMA5, fill, close below SMA20, sell
+        let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: c, high: c, low: c, close: c, volume: None }).collect();
+        let t = run(RIDE, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &BTreeMap::new()).unwrap();
+        assert_eq!((t.len(), t[0].signal_i, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1, 20, 21, 23, 89.));
+    }
+    #[test]
+    fn ride_does_not_buy_below_the_exit_average() {
+        let mut v = vec![200.; 10];
+        v.extend((0..10).map(|i| 100. + i as f64));
+        v.extend([107.2, 108.]); // between SMA10 and SMA5 but below SMA20
+        let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: c, high: c, low: c, close: c, volume: None }).collect();
+        assert!(run(RIDE, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &BTreeMap::new()).unwrap().is_empty());
     }
     /// Dumps the card's trades on one ticker of us_data.csv (VITWL_CSV, VITWL_T, VITWL_DUMP) for authors/catalog-1214/k4/vitwl_ref.py.
     #[test]

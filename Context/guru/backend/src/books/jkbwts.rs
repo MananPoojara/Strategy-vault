@@ -82,8 +82,11 @@ impl St<'_> {
     fn fill(&mut self, i: usize, o: &Ord, px: f64) -> bool {
         let kind = match o.ty { Ty::Mkt => "open", Ty::Stop => "stop", Ty::Limit => "limit" };
         if o.entry {
-            match &self.pos { Some(p) if p.dir == o.dir => return false, Some(_) => self.close(i, px, &format!("Reversed by {}", o.tag), i), None => {} }
-            self.open(i, o.dir, px, kind);
+            if self.pos.as_ref().is_some_and(|p| p.dir == o.dir) { return false; }
+            let late = crate::intraday::open_entry(self.x, i, px).0; // R4 #988 (a)
+            let Some(late) = (match o.ty { Ty::Limit => crate::intraday::limit_fill(self.x, i, o.dir as f64, o.px, late), Ty::Stop => crate::intraday::stop_fill(self.x, i, o.dir as f64, o.px, late), Ty::Mkt => Some(late) }) else { return false };
+            if self.pos.is_some() { self.close(i, px, &format!("Reversed by {}", o.tag), i); }
+            self.open(i, o.dir, late, kind);
             true
         } else {
             match &self.pos { Some(p) if p.dir == o.dir && p.id == o.pid => {} _ => return false }
@@ -678,7 +681,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 /// Friday close -> buy the next bar at market, MM stop `stop` points, exit at that bar's close.
 pub(crate) fn buy_monday(x: &Ctx, from: usize, to: usize, stop: f64) -> Vec<Trade> {
-    sim(x, from, to, stop, true, |i, _, _| if dow(&x.r[i].date) == 5 { vec![entry(1, Ty::Mkt, 0.0, "Buy Monday")] } else { vec![] })
+    buy_monday_if(x, from, to, stop, false)
+}
+
+/// gap_up (D037780 p.110, an option of jk36k_jk1_buy_monday): only when the entry day opens above Friday's close.
+pub(crate) fn buy_monday_if(x: &Ctx, from: usize, to: usize, stop: f64, gap_up: bool) -> Vec<Trade> {
+    sim(x, from, to, stop, true, |i, _, _| if dow(&x.r[i].date) == 5 && (!gap_up || x.o.get(i + 1).is_some_and(|o| *o > x.c[i])) { vec![entry(1, Ty::Mkt, 0.0, "Buy Monday")] } else { vec![] })
 }
 
 #[cfg(test)]
@@ -753,6 +761,7 @@ mod tests {
         assert_eq!(t.len(), 2);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i), (1, 100., 1)); assert!((t[0].exit_px - 97.2).abs() < 1e-9);
         assert_eq!((t[1].legs[0].i, t[1].exit_px), (4, 102.));
+        assert!(buy_monday_if(&x, 0, 4, 2.8, true).is_empty()); // neither Monday opens above Friday's close
     }
     #[test]
     fn stop_between_second_extreme_and_close() {

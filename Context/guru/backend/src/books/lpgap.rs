@@ -88,16 +88,18 @@ fn fade_minutes(x: &Ctx, from: usize, to: usize, gmin: f64, gmax: f64, spct: f64
         let (gap, size) = (o - pc, (o - pc).abs());
         if gap == 0.0 || size < gmin || size > gmax { continue; }
         let d = if gap < 0.0 { 1.0 } else { -1.0 };
-        let (tgt, stp) = (o + d * size, o - d * size * spct / 100.0);
+        // R4 #988 (a): entry and stop from the price really paid; the target stays the prior close
+        let (e, at) = crate::intraday::open_entry(x, i, o);
+        let (tgt, stp) = (o + d * size, e - d * size * spct / 100.0);
         let orders = |s: &S| -> Vec<Ord> { if s.x.is_some() { vec![] } else { vec![Ord { up: d > 0.0, lv: tgt, tag: 1 }, Ord { up: d < 0.0, lv: stp, tag: 2 }] } };
         let fill = |s: &mut S, t: u8, px: f64| { s.x = Some((px, if t == 1 { "target" } else { "stop" })); };
-        let mut st = S { pos: Some(o), x: None };
-        for q in &m {
+        let mut st = S { pos: Some(e), x: None };
+        for q in crate::intraday::from_entry(&m, at) {
             minute(q, &mut st, &orders, &fill, d < 0.0);
             if st.x.is_some() { break; }
         }
         let (xp, why) = st.x.unwrap_or((m[m.len() - 1].c, "end of day"));
-        out.push(crate::intraday::day_trade(d, i, o, i, xp, why, "open", false));
+        out.push(crate::intraday::day_trade(d, i, e, i, xp, why, "open", false));
     }
     out
 }

@@ -9,6 +9,13 @@ pub const NIFTY_BAD_FROM: &str = "2026-08-11";
 
 /// The day's 1-minute bars for bar i, or None (no minutes loaded, day excluded by the cleaner, or a rejected NIFTY 50 day).
 pub fn day(x: &Ctx, i: usize) -> Option<Vec<Bar1>> {
+    let m = full_day(x, i)?;
+    // R4 #1096: on an excluded-minute day orders are walked from the late minute only
+    Some(if crate::intraday::forced(i) { crate::intraday::from_entry(&m, crate::intraday::late_bar(i)).to_vec() } else { m })
+}
+
+/// Every minute of the day, for levels, ranges, bars and indicators (R4 #1111 (1)); a walk over these skips the minutes before `late_bar`.
+pub fn full_day(x: &Ctx, i: usize) -> Option<Vec<Bar1>> {
     let r = x.r.get(i)?;
     if r.ticker == "NIFTY 50" && r.date.as_str() >= NIFTY_BAD_FROM && !crate::fut1::active() { return None; } // Q536: the rejection is of the cash-index minutes, not of the futures
     x.minutes?.day(&r.date)
