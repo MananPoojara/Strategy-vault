@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20", "mptae_roc_ma", "mptae_smooth_mom", "mptae_vol_break", "mptae_vol_record", "mptae_dow_line", "mptae_spk_joint", "mptae_spk_10d", "mptae_roc18m50"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -52,6 +52,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|Buy when the 9-month ROC recrosses above -20% (or touches it and turns up) (p.451-453)",
             "X|Sell when it recrosses below +20%"],
           "[R4 #1058, 2 choices] month-end closes; long or cash (p.short = 1 reverses). The book applies it to the S&P Composite; other instruments are a declared application."),
+        d("mptae_roc18m50", "DAX 18-month rate of change: sell when it falls back below +50%", "Ch.33 · Country selection (p.720)",
+          &["E|[Our choice] buy when the 18-month ROC crosses back above zero",
+            "X|\"downside penetrations of the +50 percent level offer reasonably consistent signals\" of a primary-trend sell (p.720, German DAX, 18-month ROC): sell"],
+          "[R4 #1058, 1 choice] re-entry on the next upward cross of zero (p.720 gives the sell only); flat until the first such cross. Month-end closes; long or cash. The book shows it on the DAX; other instruments are a declared application."),
         d("mptae_roc_ma", "Rate of change crossing its moving average", "Ch.8 · Rate of Change (p.288)",
           &["E|Buy when the rate of change crosses above its moving average (p.288)", "X|Sell when it crosses below"],
           "[R4 #1058, 3 choices] 12-session ROC, 10-session simple average (p.roc, p.ma); the book's short-against-long average of ROC is the other printed form, not coded. Daily closes; long or cash (p.short = 1 reverses)."),
@@ -105,6 +109,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_peak_trough" => ("mptae_px", "Pring TA Explained price patterns", "Peak-and-trough reversal"),
         "mptae_island" => ("mptae_px", "Pring TA Explained price patterns", "One-bar island"),
         "mptae_roc9m20" => ("mptae_mom", "Pring TA Explained momentum", "9-month ROC +/-20%"),
+        "mptae_roc18m50" => ("mptae_mom", "Pring TA Explained momentum", "18-month ROC sell at +50%"),
         "mptae_roc_ma" => ("mptae_mom", "Pring TA Explained momentum", "ROC crossing its average"),
         "mptae_smooth_mom" => ("mptae_mom", "Pring TA Explained momentum", "Smoothed momentum turns"),
         "mptae_vol_break" => ("mptae_vol", "Pring TA Explained volume", "Heavy-volume breakdown"),
@@ -129,6 +134,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_peak_trough" => vec![p("pct", "Swing size, % reversal of the close", 5., 1., 20., 0.5), short],
         "mptae_island" => vec![p("move", "Prior move into the island, %", 5., 0., 40., 1.), p("look", "Sessions for the prior move", 20., 5., 60., 1.), short],
         "mptae_roc9m20" => vec![p("roc", "ROC, months", 9., 3., 24., 1.), p("level", "Level, % (buy at minus, sell at plus)", 20., 5., 50., 1.), short],
+        "mptae_roc18m50" => vec![p("roc", "ROC, months", 18., 3., 36., 1.), p("level", "Sell level, %", 50., 10., 150., 5.)],
         "mptae_roc_ma" => vec![p("roc", "ROC, sessions", 12., 2., 60., 1.), p("ma", "Average of the ROC, sessions", 10., 2., 60., 1.), short],
         "mptae_smooth_mom" => vec![p("roc", "ROC, sessions", 10., 2., 60., 1.), p("ma", "Smoothing average, sessions (printed 20-30)", 25., 5., 60., 1.), short],
         "mptae_vol_break" => vec![p("ma", "Support average, sessions", 50., 10., 200., 5.), p("mult", "Heavy volume, times the 50-session average", 1.5, 1., 4., 0.1)],
@@ -233,6 +239,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 prev = r[i];
             }
             states(x, from, to, &st, long_only, ["ROC back above the lower level", "ROC back below the upper level"])
+        }
+        "mptae_roc18m50" => {
+            let (rn, lv) = (u("roc"), g("level"));
+            let r = on_ends(&mo, c, |v| (0..v.len()).map(|i| if i >= rn { 100. * (v[i] / v[i - rn] - 1.) } else { f64::NAN }).collect());
+            let mut st = vec![None; n];
+            if n > 0 { st[0] = Some(-1); }
+            let mut prev = f64::NAN;
+            for i in (0..n).filter(|&i| mo[i]) {
+                if prev <= 0. && r[i] > 0. { st[i] = Some(1) } else if prev >= lv && r[i] < lv { st[i] = Some(-1) }
+                prev = r[i];
+            }
+            states(x, from, to, &st, true, ["ROC back above zero", "ROC back below the sell level"])
         }
         "mptae_roc_ma" | "mptae_smooth_mom" => {
             let rn = u("roc");
