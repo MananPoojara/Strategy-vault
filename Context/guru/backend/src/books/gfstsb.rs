@@ -48,9 +48,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         make("gfstsb_macd_example", "MACD entry illustration", "Ch.8 Trade Entry (p.72-73)", "Long/Short",
             Status::NotTestable("entry example only: no exit is given, and 'above its 9 day EMA or the centreline' leaves the trigger open"),
             &["E|\"A bullish signal occurs when MACD ... moves above its 9 day EMA or the centreline\" (12, 26, 9) (p.72)"], "No exit; never add one."),
-        make("gfstsb_inside_day_example", "Inside day entry illustration", "Ch.8 Trade Entry (p.73)", "Long",
-            Status::NotTestable("'just above the close' is not quantified and there is no profit exit"),
-            &["E|\"enter a long order just above the close price of the inside day, with a stop-loss just below the open price of the inside day\" (p.73)"], ""),
+        make("gfstsb_inside_day_example", "Inside day: buy just above its close, stop just below its open, out at the close", "Ch.8 Trade Entry (p.73)", "Long",
+            Status::Live,
+            &["E|\"enter a long order just above the close price of the inside day, with a stop-loss just below the open price of the inside day\" (p.73)", "X|End of day, the first exit of ch.9 (p.75)."],
+            "Daily bars. Four choices: (1) the buy stop is 0.1% above the close (p.buy); (2) the stop is 0.1% below the open (p.sl); (3) the order lives for the next bar only (p.life); (4) the exit is the close of the entry day, ch.9's first exit. A bar that reaches both the buy level and the stop counts as stopped (order inside the bar unknown)."),
         make("gfstsb_exit_menu", "Exit and filter toolbox (ch.9-10)", "Ch.9-10 Exits / Filters (p.75-96)", "Long/Short",
             Status::NotTestable("menu of generic exits and filters (end of day, ATR, Donchian, pivots, Fibonacci, trailing stops, ADX/DMI) with no complete system or numbers"),
             &["X|End of day, time of day, static stops, X-bar high/low, ATR, moving average, Donchian, pivot, Fibonacci, trailing stop, profit target, direction reversal (ch.9)"], ""),
@@ -74,16 +75,39 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "gfstsb_ema_cross" => vec![p("fast", "FastEMA (Fig 11.4 default)", 9., 2., 50., 1.), p("slow", "SlowEMA (Fig 11.4 default)", 45., 5., 200., 1.)],
         "gfstsb_channel" => vec![p("chan", "ChannelPeriod (SMA of highs / lows)", 200., 20., 400., 10.),
             p("fast", "FastEMA (Table 14.3 default 5; the Fig 14.23 run shows 4)", 5., 2., 30., 1.), p("slow", "SlowEMA (Table 14.3 default 10; the Fig 14.23 run shows 9)", 10., 3., 60., 1.)],
+        "gfstsb_inside_day_example" => vec![p("buy", "Buy stop above the close, %", 0.1, 0., 2., 0.05), p("sl", "Stop below the open, %", 0.1, 0., 2., 0.05), p("life", "Order lives for this many bars", 1., 1., 5., 1.)],
         "gfstsb_perfect_order" => vec![p("s1", "SMA1", 10., 2., 50., 1.), p("s2", "SMA2", 20., 3., 100., 1.), p("s3", "SMA3", 50., 5., 200., 1.),
             p("s4", "SMA4", 100., 10., 300., 5.), p("s5", "SMA5", 200., 20., 500., 10.)],
         _ => return None,
     })
 }
 
+fn inside_day(x: &Ctx, from: usize, to: usize, buy: f64, sl: f64, life: usize) -> Vec<Trade> {
+    use crate::books::atm03::{done, new_trade, stop_dn, stop_up};
+    let mut out = vec![];
+    let mut order: Option<(f64, f64, usize)> = None; // (buy level, stop level, last bar)
+    for j in from.max(1)..=to {
+        if let Some((lvl, stop, last)) = order {
+            if let Some(px) = stop_up(x, j, lvl) {
+                let t = new_trade(1., j, px, "stop");
+                out.push(match stop_dn(x, j, stop) { Some(_) => done(t, j, stop, j, "stop below the inside day's open"), None => done(t, j, x.c[j], j, "end of day") });
+                order = None;
+            } else if j >= last { order = None; }
+        }
+        if x.h[j] < x.h[j - 1] && x.l[j] > x.l[j - 1] { order = Some((x.c[j] * (1. + buy), x.o[j] * (1. - sl), j + life)); }
+    }
+    out
+}
+
 // ---- intraday EP block (lane K42, 4 Nov 2026, decision #211): the three 60-minute NinjaTrader systems on 60-minute bars
 // built from the 1-minute file (intraday_ep::day_bars, session-aligned), one continuous series across days (EP2).
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
+    if id == "gfstsb_inside_day_example" {
+        if from > to || to >= x.r.len() { return None; }
+        let v = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
+        return Some(inside_day(x, from, to, v("buy") / 100., v("sl") / 100., v("life").max(1.) as usize));
+    }
     if !crate::intraday_ep::id(id) || from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(1.0, |d| d.def)).max(1.0).round() as usize;
     // (daily row, open, high, low, close) of every 60-minute bar, in time order
