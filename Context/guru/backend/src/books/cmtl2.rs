@@ -57,6 +57,12 @@ fn months(m: &std::collections::BTreeMap<String, f64>, date: &str, n: usize) -> 
     (v.len() == n).then(|| v.into_iter().rev().collect())
 }
 
+/// R4 #1077: cut date for month m-2 (the publication day of the reserves is not proven).
+fn two_back(date: &str) -> String {
+    let (y, m): (i32, u32) = (date[..4].parse().unwrap_or(0), date[5..7].parse().unwrap_or(1));
+    if m == 1 { format!("{}-12-01", y - 1) } else { format!("{y}-{:02}-01", m - 1) }
+}
+
 /// R4 #372: month m-1 is known from the 2nd trading day of month m, so the first one looks up as of the bar before.
 fn cut<'a>(prev: &'a str, date: &'a str) -> &'a str { if prev.get(..7) == date.get(..7) { date } else { prev } }
 
@@ -154,7 +160,7 @@ fn targets(id: &str, x: &Ctx, to: usize, p: &Params) -> Option<(Vec<i8>, &'stati
             let (n, buy, sell) = (len("months", 12.), g("buy", 200.), g("sell", 180.));
             let (ex, bor) = (super::full_series("EXCRESNS_M")?, super::full_series("BORROW_M")?);
             // in $ million: excess reserves are held in $ billion, borrowings in $ million
-            (weekly(x, to, |i| match (months(ex, cut(&x.r[i.saturating_sub(1)].date, &x.r[i].date), n), months(bor, cut(&x.r[i.saturating_sub(1)].date, &x.r[i].date), n)) {
+            (weekly(x, to, |i| match (months(ex, &two_back(&x.r[i].date), n), months(bor, &two_back(&x.r[i].date), n)) {
                 (Some(e), Some(b)) => {
                     let free: Vec<f64> = e.iter().zip(&b).map(|(e, b)| 1000.0 * e - b).collect();
                     free[n - 1] - free.iter().sum::<f64>() / n as f64
@@ -196,7 +202,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     out.push(c(RES, "Free reserves against their trend (CMT Level II): long above +$200m, short below -$180m", "Long/Short", Live, false, &[], &[
         "E|Long when free reserves (excess less borrowed), short average minus 52-week average, exceed +$200 million; short when below -$180 million (p.582-583).",
         "X|Flat between -$180 million and +$200 million."],
-        "UNVERIFIED; the series ends in May 2013. Choices: (1) monthly data: the latest month stands for the 3-week average and 12 months for 52 weeks; (2) each month is used from the month after; (3) 0 is flat. Figure 14.26 excludes extended credit; the held borrowings series is not adjusted for it."));
+        "UNVERIFIED; the series ends in May 2013. Choices: (1) monthly data: the latest month stands for the 3-week average and 12 months for 52 weeks; (2) a month is used from the second month after it (month m-2), because its publication day is not proven (R4 #1077); (3) 0 is flat. Figure 14.26 excludes extended credit; the held borrowings series is not adjusted for it."));
     out.push(c(ADV, "Advancing volume percent in 200-day brackets (CMT Level II), contrary", "Long/Short", Live, false, NYSE_VOL, &[
         "E|Short when advancing volume as a percentage of advancing plus declining volume is above its upper standard-deviation bracket (p.571: \"typically negative for the market\"); long below the lower bracket. Figure 14.18 prints the brackets at +0.8 and -1 standard deviations.",
         "X|Flat between the brackets."],
@@ -287,5 +293,14 @@ mod tests {
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(t.iter().all(|q| q.dir > 0.0));
         for w in t.windows(2) { assert!(w[1].legs[0].i > w[0].exit_i); }
+    }
+}
+
+#[cfg(test)]
+mod reserve_lag_tests {
+    #[test]
+    fn reserves_read_two_months_back() {
+        assert_eq!(super::two_back("2008-01-02"), "2007-12-01");
+        assert_eq!(super::two_back("2008-03-31"), "2008-02-01");
     }
 }
