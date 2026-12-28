@@ -6,7 +6,7 @@ use super::atm03::cci_of;
 use super::msws::sma;
 use super::tselhs::Book;
 
-const NOTE: &str = "[Declared readings, shared by all Tam pattern cards] (1) A long candle has a range above, a short one below, the average range of the 10 candles before it (p.29-30). (2) 'Same price', 'no shadow' and 'mid-range' allow 10 percent of the candle's range. (3) The 'trend in progress' rule is the 24-day average of closes, as in tamjc_engulf_ma24 (p.200, p.223): buy only above it, sell only below it. (4) Exit: the printed stop, or the close back across the average (p.200). Each card enters where its rule says (on the pattern's last candle or the close that confirms it); a later confirmation is not taken. (5) Breakout: three small candles before the long one; spike: 'exceptionally long' = over twice the average range, 'next few days' = 3, sold without the average rule. (6) Stops the book does not print (tri-star, breakout) go beyond the pattern. (7) Filters of chapter 7 are one option, off by default: CCI length 20 (not printed); volume spike = over twice the 20-day average within 5 candles, price up or down over 5; Bollinger = a close outside within 5 candles and back inside; the oversold/overbought filters (3, 5, 7, 8, 9) drop the average rule at entry; MACD is read the standard way (MACD above signal = bullish), p.202 prints it the other way round. One position at a time. The book shows charts only and trades the KLSE (not held).";
+const NOTE: &str = "[Declared readings, shared by all Tam pattern cards] (1) A long candle has a range above, a short one below, the average range of the 10 candles before it (p.29-30). (2) 'Same price', 'no shadow' and 'mid-range' allow 10 percent of the candle's range. (3) The 'trend in progress' rule is the 24-day average of closes, as in tamjc_engulf_ma24 (p.200, p.223): buy only above it, sell only below it. (4) Exit: the printed stop, or the close back across the average (p.200). Each card enters where its rule says (on the pattern's last candle or the close that confirms it); a later confirmation is not taken. (5) Breakout: three small candles before the long one; spike: 'exceptionally long' = over twice the average range, 'next few days' = 3, sold without the average rule. (6) Stops the book does not print (tri-star, breakout) go beyond the pattern. (7) Filters of chapter 7 are one option, off by default: CCI length 20 (not printed); volume spike = over twice the 20-day average within 5 candles, price up or down over 5; Bollinger = a close outside within 5 candles and back inside; the oversold/overbought filters (3, 5, 7, 8, 9) drop the average rule at entry; MACD is two options: 1 as p.202 prints it (buy when the signal line is above the MACD line), 10 the usual reading (book prints the reverse). One position at a time. The book shows charts only and trades the KLSE (not held).";
 
 /// (id, name, family name, entry rule, stop rule)
 const CARDS: &[(&str, &str, &str, &str, &str)] = &[
@@ -155,12 +155,25 @@ pub fn has(id: &str) -> bool { CARDS.iter().any(|c| c.0 == id) }
 pub fn catalogue() -> Vec<StrategyDef> {
     CARDS.iter().map(|&(id, name, _, entry, stop)| StrategyDef { id, name, group: "Candlestick patterns (ch.3-5)", session: 0, dir: if LONG.contains(&id) { "Long" } else if SHORT.contains(&id) { "Short" } else { "Long/Short" },
         status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "tamjc", claim: None, notes: NOTE,
-        rules: Box::leak(Box::new([entry, stop, "F|Trend: close above / below the 24-day average (p.200, p.223)"])) }).collect()
+        rules: Box::leak(match own(id) {
+            Some((trend, choices)) => Box::new([entry, stop, trend, choices]) as Box<[&'static str]>,
+            None => Box::new([entry, stop, "F|Trend: close above / below the 24-day average (p.200, p.223)"]),
+        }) }).collect()
+}
+/// Trend line and the card's own counted choices, where they differ from the shared note (R4 #1055).
+fn own(id: &str) -> Option<(&'static str, &'static str)> {
+    match id {
+        "tamjc_breakout" => Some(("F|Trend: close above / below the 24-day average (p.200, p.223)",
+            "F|Own readings (4): long body by the 10-candle average; three small candles before the long one; breakout level = their highest high / lowest low; exit = the stop and the close back across the average.")),
+        "tamjc_spike" => Some(("F|Sold without the 24-day average rule: a reversal reading (p.40)",
+            "F|Own readings (4): long candle measured against the 10-candle average; 'exceptionally long' = over twice it; 'next few days' = 3; exit = the stop and the close back above the average.")),
+        _ => None,
+    }
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { CARDS.iter().find(|c| c.0 == id).map(|c| ("tamjc", "Tam candlestick patterns", c.2)) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     has(id).then(|| vec![ParamDef { key: "n", label: "Trend average (days; 24, p.223)", def: 24., min: 5., max: 100., step: 1. },
-        ParamDef { key: "filter", label: "0 none (default); 1 MACD 5/34/5; 2 RSI 50; 3 RSI 30/70; 4 stochastic 21; 5 %R 9; 6 CCI 0; 7 CCI 100; 8 volume spike; 9 Bollinger 20,2", def: 0., min: 0., max: 9., step: 1. }, crate::connors::fill_param()])
+        ParamDef { key: "filter", label: "0 none (default); 1 MACD 5/34/5 as printed (signal above MACD = buy); 2 RSI 50; 3 RSI 30/70; 4 stochastic 21; 5 %R 9; 6 CCI 0; 7 CCI 100; 8 volume spike; 9 Bollinger 20,2; 10 MACD usual reading, book prints the reverse", def: 0., min: 0., max: 10., step: 1. }, crate::connors::fill_param()])
 }
 
 /// One candle's measures against the average range of the 10 candles before it.
@@ -427,11 +440,11 @@ fn filtered(x: &Ctx, f: u8) -> Box<dyn Fn(usize, bool) -> bool> {
     // any of the signal candle and the four before it
     let recent = |i: usize, p: &dyn Fn(usize) -> bool| (i.saturating_sub(4)..=i).any(p);
     match f {
-        1 => {
+        1 | 10 => {
             let (a, b) = (ema(&c, 5), ema(&c, 34));
             let macd: Vec<f64> = (0..n).map(|i| a[i] - b[i]).collect();
             let signal = ema(&macd, 5);
-            Box::new(move |i, long| if long { macd[i] > signal[i] } else { macd[i] < signal[i] })
+            Box::new(move |i, long| if long == (f == 10) { macd[i] > signal[i] } else { macd[i] < signal[i] })
         }
         2 | 3 => {
             let r = rsi(&c, 14);
@@ -535,7 +548,7 @@ mod tests {
     fn filters_default_off_and_run() {
         let r: Vec<Row> = (0..200).map(|i| { let c = 100. + 8. * (i as f64 / 7.).sin() + (i % 5) as f64; bar(i, c - 1., c + 1.5, c - 2., c) }).collect();
         let x = Ctx::new(&r, &r, &[]);
-        for f in 0..=9 {
+        for f in 0..=10 {
             let p = Params::from([("filter".to_string(), f as f64)]);
             for c in CARDS { assert!(run(c.0, &x, 0, r.len() - 1, &p).is_some(), "{} {f}", c.0); }
         }
