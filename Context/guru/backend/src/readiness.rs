@@ -132,7 +132,8 @@ const FUT_READERS:&[&str]=&[
     "dturbo_ft", "jbudt_volspike", "kho5_sd_scalp", "ncfta_rsi_cross", "ndt1_neural_dt1",
     "ndt60_neural_dt60", "pvbs_cam_h4", "sdrbk_rbreaker", "sedt_open_trend_run", "sprfs_fut_hvr_nr4",
     "sprfs_fut_hvr_nr4ib", "sprfs_fut_nr4ib", "tdscal_scalper", "tmem_bounce", "tmem_escalator",
-    "tmem_modesc", "tmem_opening", "tmem_wider", "ymgap_fade"];
+    "tmem_modesc", "tmem_opening", "tmem_wider", "ymgap_fade",
+    "kftsm_early_patterns", "kftsm_orb_day"];
 /// R4 #989 (7): (first day, last day, " futures" or "") of the 1-minute series a run of `def` reads here; check, auto_start and auto_end all use it.
 fn minute_window<'a>(ctx:&Ctx<'a>,def:&StrategyDef,p:&Params)->Option<(&'a str,&'a str,&'static str)> {
     let fut=ctx.fut.filter(|_|FUT_READERS.contains(&def.id) || ctx.r.first().is_some_and(|r|crate::fut1::applies(def.id,&r.ticker)));

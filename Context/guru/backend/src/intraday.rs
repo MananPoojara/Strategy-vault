@@ -467,6 +467,8 @@ pub fn emit_on(ticker: &str, t: crate::connors::Trade, em: &[Bar1], ec: bool, xm
     let x = bar_at(&xm[from..], t.exits.last().map_or(t.exit_px, |p| p.1), xc);
     filled_on(true, ticker, t, e, x)
 }
+/// For a book whose fill minutes are already noted: they belong to the futures series.
+pub fn mark_fut(ticker: &str, t: &crate::connors::Trade) { FUT_FILLS.with(|f| f.borrow_mut().insert(fill_key(ticker, t))); }
 pub fn on_fut(ticker: &str, t: &crate::connors::Trade) -> bool { FUT_FILLS.with(|f| f.borrow().contains(&fill_key(ticker, t))) }
 /// Where a fill at `px` sits inside the minutes `m` of the bar (or day) it was made on; `close` = at the close of the last one.
 /// shortcut: a level fill takes the first minute that reaches px; pass `m` from the entry minute on for an exit in the entry bar.

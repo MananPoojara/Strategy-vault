@@ -17,8 +17,8 @@ macro_rules! common { () => { " Fills at the signal day's close (the MetaStock S
 
 const KEY: &str = concat!("[Declared readings] Massimiliano Scorpio's key reversal (S&C V19:12, Dec 2001): buy at the close of a day with a lower low, a higher close and a close below its high. Exit (default, the author's): a sell limit at the previous day's high, placed each day from the day after entry ('The long position is exited if, on the following day, the market reaches the previous high or you are stopped out'; 'Exitlong at High Limit'); an open at or above it fills at the open. Parameter exit = 0 is the Equis Traders' Tips code: sell at the close of the first later day whose high is at or above the previous high. Maximum Loss stop 2% below the entry price (the Equis figure; the author used $250 on the S&P contract), filled at the stop or at a lower open; when one bar reaches both the stop and the limit after the open, the stop is taken. With the author's $250 stop on S&P futures (21 Apr 1982 - 25 Jul 2001, back-adjusted, $250 a point, the price nearer the open taken first inside a day) the rule gives 687 trades and 392 winners (57.1 %) against the article's printed 685 and 392 (57.23 %), net $47,607 against $51,907. In 209 of those trades (30 %) one day holds both the stop and the limit, so this checks the reading only and the card stays unverified. The card's own stop is 2 %. As in the author's code, a new buy is allowed at the close of an exit day (exit = 0: not). Long only. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the stop fills at the stop level or at the gap open (stated); (2) exits are tested from the day after entry (stated); (3) long only (stated); (4) the entry fills at the signal close (stated).", common!());
 const SRSI: &str = concat!("[Declared readings] StochRSI(n, s) = 100 x Sum(RSI(n) - LLV(RSI(n), n), s) / Sum(HHV(RSI(n), n) - LLV(RSI(n), n), s) for (14,3), (70,15), (252,54). Buy at the close when StochRSI-14 crosses from below 20 to 20 or above, and either StochRSI-70 or StochRSI-252 is at least 70 (rule #1), or StochRSI-70 is at least 50 and its largest one-day rise in the last 21 days is more than 3 points (rule #2, as coded: HHV(ROC(..,1,Points),21) > 3); the English rules require the StochRSI-14 cross in both (the MSW code's operator grouping drops it from rule #2). Sell: the poster's example 'CLOSE > Ref(CLOSE,-3)' under 'Sell Rule: Whatever you decide upon', labelled the author's example exit, tested from the day after entry. Long only. [Unstated choices, honest count 5 (R4 #400/#408)] (1) rule #2 operator grouping (stated); (2) the sell rule is the author's example exit (stated); (3) the exit is tested from the day after entry (stated); (4) long only (stated); (5) the fill is at the signal close (stated).", common!());
-const STO: &str = concat!("[Declared readings] StoRSI = Mov((RSI(8) - LLV(RSI(8),8)) / (HHV(RSI(8),8) - LLV(RSI(8),8)), 3, E) x 100, the exponential average starting from the simple average of its first 3 values. Enter long on Cross(17, StoRSI) (falls below 17), enter short on Cross(StoRSI, 83); each entry reverses the other side (no close rules printed). Karnish's suggested 13-day average trend filter is advice, not coded; he says the 'skeleton system' will not trade distant history well.", common!());
-const BIN: &str = concat!("[Declared readings] The binary wave from the list reply: +1 after RSI(14) < 30 or Mo(12) < 90, -1 after RSI(14) > 70 or Mo(12) > 110, otherwise it keeps its value (the nested If favours the buy when both fire); the position follows the wave (stop-and-reverse). The last reply's system test (PDF p.774) has the signs swapped (enter long at -1) and prints no numbers; this card follows the question's ENTER LONG rule and both printed indicator formulas (+1 = buy).", common!());
+const STO: &str = "[Declared readings] StoRSI = Mov((RSI(8) - LLV(RSI(8),8)) / (HHV(RSI(8),8) - LLV(RSI(8),8)), 3, E) x 100, the exponential average starting from the simple average of its first 3 values. Enter long on Cross(17, StoRSI) (falls below 17), enter short on Cross(StoRSI, 83); each entry reverses the other side (no close rules printed). Karnish's suggested 13-day average trend filter is advice, not coded; he says the 'skeleton system' will not trade distant history well. Fills at the next open (PDF p.1076); option fill=1 fills at the signal close, not tradable. MetaStock built-ins as documented: RSI = Wilder's, Mo(n) = 100 x C / C n bars ago, Mov(..,E) = exponential average. A forum/vendor sample with no printed results; ETFs, US/India indices and stocks are a declared application.";
+const BIN: &str = concat!("[Declared readings] The binary wave from the list reply: +1 after RSI(14) < 30 or Mo(12) < 90, -1 after RSI(14) > 70 or Mo(12) > 110, otherwise it keeps its value (the nested If favours the buy when both fire); the position follows the wave (stop-and-reverse). The last reply's system test (PDF p.774) has the signs swapped (enter long at -1) and prints no numbers; this card follows the question's ENTER LONG rule and both printed indicator formulas (+1 = buy); option reverse=1 trades the signs of p.774. A short held while the price doubles loses the whole account; the run then ends there.", common!());
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules, notes| StrategyDef { id, name, group: "Metastock Zone systems", session: 0, dir, status: Status::Live,
@@ -32,7 +32,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Sell Rule: Whatever you decide upon. CLOSE > Ref(CLOSE,-3)\""], SRSI),
         d("kzmzn_storsi", "StoRSI (Karnish): long when StoRSI falls below 17, short when it rises above 83, always in", "Long/Short", &[
             "E|\"Enter Long: Cross(17,(Mov((RSI(8)-LLV(RSI(8),8)) / (HHV(RSI(8),8)- (LLV(RSI(8),8))),3,E)*100))\"",
-            "X|\"Enter Short: Cross((Mov((RSI(8)-LLV(RSI(8),8)) / (HHV(RSI(8),8)- (LLV(RSI(8),8))),3,E)*100),83)\""], STO),
+            "X|\"Enter Short: Cross((Mov((RSI(8)-LLV(RSI(8),8)) / (HHV(RSI(8),8)- (LLV(RSI(8),8))),3,E)*100),83)\"",
+            "F|\"All trades are initiated on the opening, the day following the signal\" (PDF p.1076)"], STO),
         d("kzmzn_binary_wave", "Onno's Binary Wave: long after RSI(14) < 30 or Mo(12) < 90, short after RSI(14) > 70 or Mo(12) > 110", "Long/Short", &[
             "E|\"ENTER LONG: RSI(14)<30 OR Mo(12)<90\"", "X|\"ENTER SHORT: RSI(14)>70 OR Mo(12)>110\"; \"ValueWhen(1,signal<>0,signal)\""], BIN),
     ];
@@ -56,8 +57,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
         "kzmzn_key_rev" => Some(vec![p("stop", "Maximum loss, % (2)", 2., 0.5, 10., 0.5), p("exit", "Exit: 1 = the author's sell limit at yesterday's high (default); 0 = Equis close", 1., 0., 1., 1.)]),
-        "kzmzn_storsi" => Some(vec![p("lo", "Buy below (17)", 17., 1., 50., 1.), p("hi", "Sell above (83)", 83., 50., 99., 1.)]),
-        "kzmzn_stochrsi" | "kzmzn_binary_wave" | "kzmzn_rs_system1" => Some(vec![]),
+        "kzmzn_storsi" => Some(vec![p("lo", "Buy below (17)", 17., 1., 50., 1.), p("hi", "Sell above (83)", 83., 50., 99., 1.), p("fill", "0 = next day's open (p.1076), 1 = signal close", 0., 0., 1., 1.)]),
+        "kzmzn_binary_wave" => Some(vec![p("reverse", "1 = the signs of the system test (p.774): long at -1, short at +1", 0., 0., 1., 1.)]),
+        "kzmzn_stochrsi" | "kzmzn_rs_system1" => Some(vec![]),
         _ => k9_params(id),
     }
 }
@@ -91,7 +93,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let k: Vec<f64> = ema(&raw, 3).iter().map(|v| v * 100.).collect();
             let (lo, hi) = (g("lo"), g("hi"));
             for i in 1..n_ { w[i] = if k[i] < lo && k[i - 1] >= lo { 1 } else if k[i] > hi && k[i - 1] <= hi { -1 } else { w[i - 1] }; }
-            return Some(target_trades(x, &w, from, to, false, "StoRSI crossed"));
+            return Some(target_trades(x, &w, from, to, g("fill") < 0.5, "StoRSI crossed"));
         }
         "kzmzn_binary_wave" => {
             let r = rsi(c, 14);
@@ -99,6 +101,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let mo = if i >= 12 { 100. * c[i] / c[i - 12] } else { f64::NAN };
                 w[i] = if r[i] < 30. || mo < 90. { 1 } else if r[i] > 70. || mo > 110. { -1 } else { w[i - 1] };
             }
+            if g("reverse") >= 0.5 { w.iter_mut().for_each(|v| *v = -*v); }
             return Some(target_trades(x, &w, from, to, false, "binary wave flipped"));
         }
         _ => {}
@@ -398,3 +401,20 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     label: "MetaStock list and Traders' Tips systems with no printed results; ETFs, US/India indices and stocks are a declared application.",
     basis: "Metastock Zone.pdf (K.A.L.O.S.Z archive folder) PDF p.665-666, 772-774, 1101-1105; independent check authors/titles-1030/K8w/k8_ref.py. Lane K9 systems: pages e-st-Psychological_Index, Coppock_Curve-Signal_Formulas, Simple_Fut_WIG_20_System, Stochastic_Simianer_System_Test, SeqSETUP_SeqINTERSECTION, 08_Momentum_Time_S_C, 1-2-3_Reversal_System; independent check authors/titles-1030/K9w/k9_ref.py",
 };
+
+#[cfg(test)]
+mod fill_tests {
+    use super::*;
+    use crate::Row;
+    #[test]
+    fn storsi_fills_next_open_and_wave_reverses() {
+        let r: Vec<Row> = (0..300).map(|i| { let f = i as f64; let c = 100. + 9. * (f / 7.).sin() + 4. * (f / 2.1).cos();
+            Row { ticker: "T".into(), date: format!("{i:05}"), open: c + 0.3, high: c + 1.5, low: c - 1.5, close: c, volume: None } }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let go = |id, k: &str, v| run(id, &x, 0, 299, &Params::from([(k.to_string(), v)])).unwrap();
+        let (open, close) = (go("kzmzn_storsi", "fill", 0.), go("kzmzn_storsi", "fill", 1.));
+        assert_eq!((open[0].legs[0].i, open[0].legs[0].px), (close[0].legs[0].i + 1, x.o[close[0].legs[0].i + 1]));
+        let (a, b) = (go("kzmzn_binary_wave", "reverse", 0.), go("kzmzn_binary_wave", "reverse", 1.));
+        assert!(!a.is_empty() && a.len() == b.len() && a.iter().zip(&b).all(|(a, b)| a.dir == -b.dir));
+    }
+}
