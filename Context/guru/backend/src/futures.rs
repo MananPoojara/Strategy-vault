@@ -1238,7 +1238,7 @@ const CARDS_K1LW: &[(&str, &str, &str)] = &[("kftsm5_vix_ema", "&VX", "Kaufman, 
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD, CARDS_K5FX, CARDS_K5UP, CARDS_K5FM, CARDS_K5FK, CARDS_K5TS, CARDS_K5WB, CARDS_K5DU, CARDS_K5BP].iter().flat_map(|l| l.iter().copied()).collect())
+    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD, CARDS_K5FX, CARDS_K4KL, CARDS_K5UP, CARDS_K5FM, CARDS_K5FK, CARDS_K5TS, CARDS_K5WB, CARDS_K5DU, CARDS_K5BP].iter().flat_map(|l| l.iter().copied()).collect())
 }
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
 /// R4 #793 (25 Dec 2026): Chande's CB-PB with its 1500 USD stop, on the seven markets of Tables 4.8-4.11.
@@ -1956,6 +1956,8 @@ const TDEXO: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.291-294, 345
 const TDEXO_DAY: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.288-311: day-trade indicators applied to the underlying (S&P 500 futures figures), on the Norgate continuous E-mini S&P 500 standing in for the full-size S&P future (lane K6, 28 Dec 2026)";
 const CARDS_K5TD: &[(&str, &str, &str)] = &[("tdexo_exit_one", "&ES", TDEXO), ("tdexo_camouflage", "&ES", TDEXO_DAY), ("tdexo_range_projection_fade", "&ES", TDEXO_DAY), ("tdexo_fib_range", "&ES", TDEXO_DAY)];
 const FXMIR: &str = "The Forex Miracle (Kaplan) System 2, pdf pp.46-49 and examples pp.50-60: daily Heiken Ashi bars with a 14-day EMA, run on the Norgate continuous euro FX, British pound and Australian dollar futures standing in for EUR/USD, GBP/USD and AUD/USD of the examples (pip = 0.0001 of the futures price). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
+const KLDST: &str = "Day Trading and Swing Trading the Currency Market (Lien, 2008) Ch.9 channel strategy, pdf pp.140-141: daily bars (Rule 1 allows them), run on the Norgate continuous euro FX, British pound and Australian dollar futures (R4 #471/#603, #1235)";
+const CARDS_K4KL: &[(&str, &str, &str)] = &[("kldst_channel", "&6E", KLDST), ("kldst_channel", "&6B", KLDST), ("kldst_channel", "&6A", KLDST)];
 const CARDS_K5FX: &[(&str, &str, &str)] = &[("fxmir_ha_ema14", "&6E", FXMIR), ("fxmir_ha_ema14", "&6B", FXMIR), ("fxmir_ha_ema14", "&6A", FXMIR)];
 const UPTAG: &str = "The Ultimate Price Action Trading Guide (Matov) Ch.4 pin bar, pdf pp.31-32: daily bars, run on the Norgate continuous Canadian dollar, euro FX, British pound and Australian dollar futures (the book chart is USDCAD daily). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 const CARDS_K5UP: &[(&str, &str, &str)] = &[("uptag_pinbar", "&6C", UPTAG), ("uptag_pinbar", "&6E", UPTAG), ("uptag_pinbar", "&6B", UPTAG), ("uptag_pinbar", "&6A", UPTAG)];

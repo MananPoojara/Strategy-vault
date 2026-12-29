@@ -42,7 +42,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         nt("klhpt_turn_trend", "Turn to trend and turn to the carry", "Part 2 Setup 8 (p.76-85)", "klhpt", "hourly Bollinger entries with a 'swing low minus five points' stop; the carry version trades only in the direction of the positive interest-rate differential of a currency pair", &["E|\"Once the price breaks through and closes above the lower 3SD-2SD Bollinger band channel\" (hourly)"]),
         nt("kldst_pip_strategies", "Double zeros, waiting for the real deal, inside day breakout, the fader, 20-100 momentum, seven-day turn", "Ch.9 Technical Trading Strategies", "kldst", pips, &["E|e.g. inside day: \"Buy 10 pips above the high of the previous inside day\"; fader: \"Place an entry order to buy 15 pips above the previous day's high\""]),
         nt("kldst_false_breakouts", "Filtering false breakouts", "Ch.9 (p.132-134)", "kldst", "the stop is 'a few pips below' the two-day low and the exit is a choice between a trailing stop and a 2R target", &["E|\"Buy the pair if it takes out the 20-day high within three days of making the two-day low\""]),
-        nt("kldst_channel", "Channel strategy", "Ch.9 (p.135-137)", "kldst", "the channel lines are drawn by hand", &["E|\"Enter long as the price breaks above the upper channel line\""]),
+        d("kldst_channel", "Channel breakout from a narrow range (daily bars)", "Ch.9 (p.135-137)", "kldst", Live,
+          &["F|\"identify a channel on either an intraday or a daily chart. The price should be contained within a narrow range\" (Rule 1)",
+            "E|\"Enter long as the price breaks above the upper channel line\" (Rule 2); the example places entry orders 10 pips above and below the channel",
+            "X|\"Place a stop just under the upper channel line\" (Rule 3); the example uses 10 pips",
+            "X|\"Trail your stop higher as the price moves in your favor\" (Rule 4); the example takes profit at double the range; short side mirrored"],
+          "3 unstated details, vault readings: (1) the channel = the highest high and lowest low of the last 10 days (flat parallel lines); (2) narrow = that height is at most 2.5 times the 14-day average true range; (3) the trail = the lowest low (highest high) of the last 2 days. The 10-pip offsets and the double-range target are the book's examples. Daily bars on the Norgate euro, pound and Australian dollar futures only; the book's examples are 15 and 30 minute charts, which wait for forex data. On daily bars the stop 20 pips behind the entry is often inside the entry day's range: that day then counts as stopped, because the order of prices inside it is unknown."),
         nt("kldst_news_fundamental", "News trading, carry trades and fundamental strategies", "Ch.9-11", "kldst", "needs economic release times and consensus forecasts, interest rates and bond spreads", &[]),
         nt("kldtc_same_rules", "Technical strategies of the 2005 edition", "Day Trading the Currency Market Ch.8", "kldtc", "the same strategies as the 2008 edition (perfect order is run under kldst_perfect_order); the rest use pips", &[]),
     ]
@@ -52,6 +57,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "klhpt_cci_right" => ("klhpt_cci_right", "Lien & Schlossberg CCI trade", "daily"),
         "kldst_perfect_order" => ("kldst_perfect_order", "Lien perfect order", "10/20/50/100/200"),
+        "kldst_channel" => ("kldst_channel", "Lien channel breakout", "daily"),
         _ if id.starts_with("klhpt_") || id.starts_with("kldst_") || id.starts_with("kldtc_") => ("kllien_nt", "Lien (held)", "-"),
         _ => return None,
     })
@@ -68,6 +74,9 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "klhpt_cci_right" => vec![p("len", "CCI length", 20., 5., 50., 1.), p("level", "CCI zone level", 100., 50., 200., 10.)],
         "klhpt_rsi_coaster" => vec![p("len", "RSI length", 14., 2., 50., 1.), p("level", "Overbought level (oversold = 100 minus this)", 70., 55., 90., 1.), p("target", "First target as a fraction of the entry-to-stop risk", 0.5, 0.25, 2., 0.25)],
+        "kldst_channel" => vec![p("len", "Channel = high and low of the last N days", 10., 3., 50., 1.), p("width", "Narrow: channel height at most this many 14-day ATRs", 2.5, 1., 6., 0.5),
+            p("pips", "Entry and stop offset from the line, pips of 0.0001 (printed 10)", 10., 0., 50., 5.), p("target", "Target in channel heights from the entry (printed 2; 0 = none)", 2., 0., 5., 0.5),
+            p("trail", "Trail: extreme of the last N days", 2., 1., 10., 1.)],
         "kldst_perfect_order" => vec![p("wait", "Candles after the formation before entry", 5., 1., 20., 1.)],
         _ if id.starts_with("klhpt_") || id.starts_with("kldst_") || id.starts_with("kldtc_") => vec![],
         _ => return None,
@@ -304,8 +313,55 @@ fn run_po(x: &Ctx, from: usize, to: usize, wait: usize) -> Vec<Trade> {
     out
 }
 
+/// Lien's channel breakout on daily bars: both stop orders are placed for the next day while flat; one position.
+fn run_channel(x: &Ctx, from: usize, to: usize, len: usize, width: f64, off: f64, tgt: f64, trail: usize) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let tr = crate::connors::true_range(x.r);
+    let atr = crate::connors::wilder(&tr, 14);
+    let mut out = vec![];
+    let mut cur: Option<(Trade, f64, f64)> = None; // trade, stop, target
+    let top = |i: usize| h[i + 1 - len..=i].iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    let bot = |i: usize| l[i + 1 - len..=i].iter().cloned().fold(f64::INFINITY, f64::min);
+    for i in len.max(trail).max(from)..=to {
+        if cur.is_none() && atr[i - 1].is_finite() {
+            let (u, d_) = (top(i - 1), bot(i - 1));
+            if u - d_ <= width * atr[i - 1] {
+                // the side nearer the open is taken first when a day reaches both
+                let (buy, sell) = (u + off, d_ - off);
+                let (long, short) = (h[i] >= buy, l[i] <= sell);
+                let d = if long && (!short || buy - o[i] <= o[i] - sell) { 1. } else if short { -1. } else { 0. };
+                if d != 0. {
+                    let px = if d > 0. { o[i].max(buy) } else { o[i].min(sell) };
+                    let stop = if d > 0. { u - off } else { d_ + off };
+                    let target = if tgt > 0. { px + d * tgt * (u - d_) } else { f64::NAN };
+                    let mut t = Trade { dir: d, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "stop", signal_i: i - 1, open: false, exits: vec![] };
+                    // entry day: the order of prices is unknown, so a range that reaches the stop counts as stopped
+                    if d * (if d > 0. { l[i] } else { h[i] } - stop) <= 0. { t.exit_px = stop; t.signal_i = i; t.reason = "stop".into(); out.push(t); }
+                    else { cur = Some((t, stop, target)); }
+                }
+            }
+        } else if let Some((mut t, stop, target)) = cur.take() {
+            let d = t.dir;
+            let hit = if d * (o[i] - stop) <= 0. { Some((o[i], "stop")) }
+                else if d * (o[i] - target) >= 0. { Some((o[i], "target")) }
+                else if d * (if d > 0. { l[i] } else { h[i] } - stop) <= 0. { Some((stop, "stop")) }
+                else if d * (if d > 0. { h[i] } else { l[i] } - target) >= 0. { Some((target, "target")) } else { None };
+            match hit {
+                Some((px, why)) => { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = why.into(); out.push(t); }
+                None => cur = Some((t, stop, target)),
+            }
+        }
+        if let Some((t, stop, _)) = cur.as_mut() {
+            let ex = if t.dir > 0. { l[i + 1 - trail..=i].iter().cloned().fold(f64::INFINITY, f64::min) } else { h[i + 1 - trail..=i].iter().cloned().fold(f64::NEG_INFINITY, f64::max) };
+            *stop = if t.dir > 0. { stop.max(ex) } else { stop.min(ex) };
+        }
+    }
+    if let Some((mut t, _, _)) = cur { t.exit_i = to; t.exit_px = c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
+    if !(reviewed(id) || id == "kldst_channel") || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     Some(match id {
@@ -317,6 +373,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) };
             run_rsic(x, from, to, g("len").round().max(2.) as usize, g("level"), g("target"), crate::intraday_ep6::on(id, p))
         }
+        "kldst_channel" => run_channel(x, from, to, g("len").round().max(2.) as usize, g("width"), g("pips") * 0.0001, g("target"), g("trail").round().max(1.) as usize),
         "kldst_perfect_order" => run_po(x, from, to, g("wait").round().max(1.) as usize),
         _ => return None,
     })
@@ -393,4 +450,18 @@ mod be_tests {
         let t = run1(&r).into_iter().find(|t| t.legs[0].i == i).unwrap();
         assert_eq!(t.exits.iter().map(|v| (v.0, v.1, v.2)).collect::<Vec<_>>(), vec![(i + 1, o, 0.5), (i + 1, e, 0.5)]);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn channel_breakout_buys_above_the_range_and_takes_the_target() {
+    let mut b: Vec<(f64, f64, f64)> = (0..30).map(|_| (1.1010, 1.0990, 1.1000)).collect();
+    b.push((1.1040, 1.1005, 1.1030)); // breaks the 1.1010 line + 10 pips; the low stays above 1.1000
+    b.push((1.1080, 1.1025, 1.1070)); // target 1.1020 + 2 x 0.0020
+    let r: Vec<crate::Row> = b.iter().enumerate().map(|(i, &(h, l, c))| crate::Row { ticker: "&6E".into(), date: format!("{:05}", i), open: if i == 31 { 1.1030 } else { 1.1008 }, high: h, low: l, close: c, volume: None }).collect();
+    let x = Ctx::new(&r, &[], &[]);
+    let t = run("kldst_channel", &x, 0, 31, &Params::new()).unwrap();
+    assert_eq!(t.len(), 1);
+    assert_eq!((t[0].legs[0].i, t[0].reason.as_str()), (30, "target"));
+    assert!((t[0].legs[0].px - 1.1020).abs() < 1e-9 && (t[0].exit_px - 1.1060).abs() < 1e-9);
 }
