@@ -723,7 +723,7 @@ pub(crate) fn ttm_of(h: &[f64], l: &[f64], c: &[f64], i: usize) -> f64 {
     let avg = c[i - 6..i].iter().sum::<f64>() / 6.;
     let h = h[i - 6..i].iter().copied().fold(f64::MIN, f64::max);
     let l = l[i - 6..i].iter().copied().fold(f64::MAX, f64::min);
-    if avg > (h + l) / 2. { 1. } else { -1. }
+    if crate::connors::dm_gt(avg, (h + l) / 2., c[i - 1]) { 1. } else { -1. } // R4 #924: on the midpoint is not above it
 }
 
 /// p.401-402: weekly closes, 10-week SMA over 34-week EMA.
@@ -1138,6 +1138,8 @@ mod pivot_tests {
             ttm(&Ctx::new(&r, &r, &[]), 6)
         };
         assert_eq!((colour([10., 10., 10., 10., 10., 12., 9.]), colour([10., 12., 12., 12., 12., 12., 9.])), (-1., 1.));
+        // an exact tie that float addition puts a hair above the midpoint
+        assert_eq!(colour([100., 100., 100., 100.07, 100.07, 100.07, 100.]), -1.);
     }
 
     #[test]
