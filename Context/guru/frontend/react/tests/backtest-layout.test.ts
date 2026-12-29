@@ -1,5 +1,5 @@
 import {expect, it} from "vitest";
-import {bookedAccount, bracketPct, compareTable, grossClosedReturn, plainRule, ruleColumns, ruleSteps, ruleSummary, titleParts, underwater} from "../src/services/backtest-layout";
+import {bookedAccount, bracketPct, compareTable, grossClosedReturn, plainRule, ruleColumns, ruleSteps, titleParts, underwater} from "../src/services/backtest-layout";
 import {splitSides, type SideRules} from "../src/services/side-rules";
 import {bookRules, splitBookText} from "../src/services/book-rules";
 import {returnDisplay} from "../src/services/return-display";
@@ -28,7 +28,6 @@ it("rules stay in their recorded group: a volatility or ADX rule is not moved ou
   expect(plainRule('"Buy = Ref(Setup, -1) ... BuyPrice = O" (s97) = buy at the next open')).toBe("buy at the next open");
   expect(plainRule('"exit the position on the 3rd day." p.11')).toBe('"exit the position on the 3rd day."');
   expect(plainRule("Buy when RSI(2) is below 10 (lowest close of 7)")).toBe("Buy when RSI(2) is below 10 (lowest close of 7)");
-  expect(ruleSummary(["E|Buy on the close", "X|Sell at a high"])).toBe("Entry: Buy on the close · Exit: Sell at a high");
 });
 it("every book-read split has its source page and an entry and exit on both sides", () => {
   const SIDE_RULES: Record<string, SideRules> = Object.assign({}, ...Object.values(import.meta.glob("../src/catalogue/side-rules/*.json", {eager: true, import: "default"})));

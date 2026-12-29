@@ -59,12 +59,6 @@ export function ruleColumns(rules: string[] = []): RuleColumn[] {
   }
   return (["Setup", "Entry", "Exit"] as const).map(title => ({title, items: out[title]}));
 }
-/** One or two lines from the recorded first entry and exit rules. */
-export function ruleSummary(rules: string[] = []): string {
-  const clip = (s: string) => s.length > 150 ? s.slice(0, 147).replace(/\s+\S*$/, "") + "…" : s, [, entry, exit] = ruleColumns(rules);
-  return [["Entry", entry.items[0]], ["Exit", exit.items[0]]].filter(([, x]) => x).map(([k, x]) => `${k}: ${clip(ruleSteps(plainRule(x!))[0].replace(/^["“'](.*?)["”']\.?$/, "$1"))}`).join(" · ");
-}
-
 /** Closed-trade return before costs, on the same sizing as the Net P&L tile; null when a trade has no gross return. */
 export function grossClosedReturn(trades: Trade[] = [], mode: Mode, weight: number): number | null {
   let v = mode === "compound" ? 1 : 0;

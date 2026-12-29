@@ -42,7 +42,7 @@ import {futuresChoices,futuresLabel,futuresNote,futuresOnly,isFutures,noFuturesH
 import {catalogueMethodLabel,kestnerSourceAssessment} from '../services/kestner-presentation';
 import {makeRuleVisualModel} from '../services/rule-evidence';
 import {strategyMetricRows,extendedRisk,worstDrawdowns} from '../services/desk-stats';
-import {plainRule,titleParts,ruleSteps,niceTicks,drawPoints,ruleColumns,ruleSummary,grossClosedReturn,bookedAccount,underwater,monthExtremes,bracketPct,compareTable} from '../services/backtest-layout';
+import {plainRule,titleParts,ruleSteps,niceTicks,drawPoints,ruleColumns,grossClosedReturn,bookedAccount,underwater,monthExtremes,bracketPct,compareTable} from '../services/backtest-layout';
 import {entryReading,plotDecimals} from '../services/run-plots';
 import {paramView,paramText} from '../services/param-labels';
 import {sideRules,loadSideRules} from '../services/side-rules';
@@ -2105,8 +2105,7 @@ function rulesPanel(v) {
   const split = sideRules(v), shown = S.side === 'short' ? 'short' : 'long';
   const {steps} = titleParts(familyDisplayName(v)), inShort = steps.length ? `<ol class="rule-steps" aria-label="The strategy in short">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '';
   if (split) return inShort + ['long', 'short'].map(k => `<div data-rules-of="${k}" ${split.source ? `title="${esc(split.source)}"` : ''} ${k === shown ? '' : 'hidden'}><h3 class="side-name">${k === 'long' ? 'Long' : 'Short'}</h3>${cards(split[k])}</div>`).join('') + flag;
-  const summary = steps.length ? '' : ruleSummary(v.rules || []);
-  return `${inShort}${summary?`<p class="rule-summary"><b>${esc(familyDisplayName(v))}</b> ${esc(summary)}</p>`:''}${cards(v.rules || [])}${flag}`;
+  return `${inShort}${cards(v.rules || [])}${flag}`;
 }
 // ---- Full backtest page sections (user sheet "Full Backtest Page Changes", 23 Dec 2026); single runs and baskets share them.
 const futureTwin = v => {const tag=' · NIFTY futures',fut=(v.variant||'').endsWith(tag),want=fut?v.variant.slice(0,-tag.length):(v.variant||'')+tag;return {fut,other:CAT.find(x=>x.family===v.family&&x.variant===want&&x.status==='live')};};
