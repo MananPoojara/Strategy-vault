@@ -811,6 +811,15 @@ pub fn first_nonpositive(id: &str, x: &Ctx) -> Option<usize> {
 
 /// Cards that run on one named continuous contract (#293 (1)): (strategy id, market symbol, instrument_policy basis).
 pub const CARDS: &[(&str, &str, &str)] = &[
+    ("jpfxc_equal_opposite", "&6E", "R4 #1233: John L. Person, Forex Conquered (2007), equal-and-opposite candles, printed p.119-121, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
+    ("jpfxc_equal_opposite", "&6B", "R4 #1233: John L. Person, Forex Conquered (2007), equal-and-opposite candles, printed p.119-121, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
+    ("jpfxc_equal_opposite", "&6A", "R4 #1233: John L. Person, Forex Conquered (2007), equal-and-opposite candles, printed p.119-121, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
+    ("jpfxc_line_div", "&6E", "R4 #1233: John L. Person, Forex Conquered (2007), trend-line break after divergence, printed p.163-166, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
+    ("jpfxc_line_div", "&6B", "R4 #1233: John L. Person, Forex Conquered (2007), trend-line break after divergence, printed p.163-166, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
+    ("jpfxc_line_div", "&6A", "R4 #1233: John L. Person, Forex Conquered (2007), trend-line break after divergence, printed p.163-166, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
+    ("jpfxc_fib_reject", "&6E", "R4 #1233: John L. Person, Forex Conquered (2007), 38% rejection, printed p.174-175, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
+    ("jpfxc_fib_reject", "&6B", "R4 #1233: John L. Person, Forex Conquered (2007), 38% rejection, printed p.174-175, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
+    ("jpfxc_fib_reject", "&6A", "R4 #1233: John L. Person, Forex Conquered (2007), 38% rejection, printed p.174-175, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
     ("wbmdd_erg_mdi_bonds", "&ZB", "William Blau, Momentum, Direction, and Divergence (1995) pp.49-51, the Ergodic MDI on daily Treasury bonds (Figure 5-2): run on the Norgate US T-Bond continuous contract (&ZB, back-adjusted); lane K6, R4 #1018."),
     ("lwdtfo_vb_close_cattle", "&LE", "Larry Williams, Day Trade Futures Online (2000) Table 4.1 p.76-77, Live cattle row: the always-in volatility breakout run on the Norgate live cattle continuous contract (&LE, back-adjusted daily bars; R4 #293 (1), #414); stops fill at the stop or at a gapped open, no costs, no amounts."),
     ("lwdtfo_vb_hilo_cattle", "&LE", "Larry Williams, Day Trade Futures Online (2000) Table 4.2 p.76-77, Live cattle row: the always-in volatility breakout run on the Norgate live cattle continuous contract (&LE, back-adjusted daily bars; R4 #293 (1), #414); stops fill at the stop or at a gapped open, no costs, no amounts."),
