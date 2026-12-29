@@ -9,8 +9,9 @@ use crate::connors::{rsi, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade
 use crate::books::apta::ema;
 
 pub const BOOK: &str = "metwo";
-pub const REVIEWED: &[&str] = &["metwo_macd_sar", "metwo_rsi50_sar", "metwo_roc_sar", "mewwot_spike_rev", TBOND_OCT];
+pub const REVIEWED: &[&str] = &["metwo_macd_sar", "metwo_rsi50_sar", "metwo_roc_sar", "mewwot_spike_rev", TBOND_OCT, BALANCE];
 pub const TBOND_OCT: &str = "mewwot_tbond_oct";
+pub const BALANCE: &str = "mewwot_balance_step";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const TEST: &str = "F|Test method (p.62-63): \"Trades were executed on the close\"; \"No stops were used\"; stop and reverse; nine futures markets, 10 years of daily continuous data from April 2, 1984, to March 31, 1994";
@@ -50,6 +51,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
                      "E|Buy at the close of October 23 (no session: the next one)", "X|Sell at the close of October 31 (no session: the last one before)", "X|No stop is printed; none is used"],
             notes: "[3 unstated choices] close-to-close fills; a closed entry day moves forward and a closed exit day back; the back-adjusted continuous contract stands for the December contract. \
 The printed 15-year record holds on the continuous contract for 1985-1999 (15 of 15 up) but not after publication: 9 of 20 up in 2000-2019.", claim: None },
+        StrategyDef { id: BALANCE, name: "Daily balance step turn with ECO filter, 78-minute HiLo Activator", group: "What Works in Online Trading · A matter of timing, Robert Krausz (pdf p.158-164)",
+            session: 0, dir: "Long/Short", status: Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "mewwot",
+            rules: &["F|78-minute bars (one fifth of the session). Daily balance step = 5-day average of the daily closes. ECO(26,5) = EMA26(EMA5(C-O)) / EMA26(EMA5(H-L)) x 100 on the 78-minute bars. HiLo Activator of 21 bars (pdf p.161-163)",
+                     "E|Short at the close of the day the daily balance step turns down, with the close below it, the ECO below zero and the HiLo Activator above price (\"a short sell signal ... occurred on the close\", p.163); long as the mirror",
+                     "X|Out at a 78-minute close that is beyond BOTH the HiLo Activator and the balance step by more than a point (\"take profits when price penetrates the balance step and the HiLo Activator by more than a point\", p.163-164)",
+                     "F|Re-entry is the same entry rule again (p.164); no other stop is printed"],
+            notes: "[4 unstated choices] the long side is the mirror; one point of the book's 80-dollar stock = 1.25% of price; a turn = the average falls (rises) today and did not the day before; the exit is taken at the 78-minute close. \
+The HiLo Activator compares each close with the previous bar's average, as the other Gann cards do. The book shows one stock (America Online, 1999-2000); this runs on SPX and SPY 1-minute data, a declared adaptation.", claim: None },
         nt("metwo_stoch_obos", "Stochastic overbought/oversold, initial penetration or retracement", "Ch.5 · Simple tests (p.63-65, Table 5.1)",
            "only averages over a grid of lengths (4-64) and zones (5/95-45/55) are printed; no single setting is given",
            &["E|\"Buy when the indicator became oversold, sell when the indicator became overbought\" (p.62)"]),
@@ -64,6 +73,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "metwo_rsi50_sar" => ("metwo_sar", "Etzkorn oscillator stop-and-reverse tests", "RSI 50"),
         "metwo_roc_sar" => ("metwo_sar", "Etzkorn oscillator stop-and-reverse tests", "ROC"),
         "mewwot_spike_rev" => ("mewwot_spike_rev", "Etzkorn spike-reversal day", "3% / 8 days"),
+        BALANCE => (BALANCE, "Krausz balance step", "78-minute"),
         TBOND_OCT => (TBOND_OCT, "T-bond late-October seasonal", "Oct 23-31"),
         _ if id.starts_with("metwo_") || id.starts_with("mewwot_") => ("metwo_nt", "Etzkorn (held)", "-"),
         _ => return None,
@@ -78,6 +88,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "metwo_rsi50_sar" => vec![p("n", "RSI days (S&P 64; average 41)", 64., 4., 100., 1.)],
         "metwo_roc_sar" => vec![p("n", "ROC days (S&P 32; average 36)", 32., 4., 100., 1.)],
         TBOND_OCT => vec![],
+        BALANCE => vec![p("point", "\"More than a point\" as % of price (book: 1 point on an 80-dollar stock = 1.25)", 1.25, 0., 5., 0.25)],
         "mewwot_spike_rev" => vec![p("spike", "Spike: high above (low below) yesterday's by % (Fig 5.15: 3; test 0.1-0.4)", 3., 0.1, 10., 0.1),
             p("rev", "Close beyond yesterday's close by % (Fig 5.15: 0; test 0.1-0.4)", 0., 0., 2., 0.1), p("hold", "Trading days held after the entry day (book 8)", 8., 1., 20., 1.),
             p("exit", "Exit: 0 = after the days held (book test); 1 = volatility trailing stop, half the 8-day average true range plus 0.5% of the last close from that close (p.225-229)", 0., 0., 1., 1.)],
@@ -89,6 +100,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !REVIEWED.contains(&id) || from > to || to >= x.r.len() { return None; }
     if id == "mewwot_spike_rev" { return Some(spike_rev(x, from, to, p)); }
+    if id == BALANCE {
+        let m = x.minutes?;
+        let days: Vec<Vec<(f64, f64, f64, f64)>> = (0..=to).map(|i| m.day(&x.r[i].date).map_or(vec![], |d| bars78(&d))).collect();
+        return Some(balance(x, &days, from, to, p.get("point").copied().unwrap_or(1.25) / 100.));
+    }
     if id == TBOND_OCT { return Some(tbond_oct(x, from, to)); }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.) as usize;
     let n = x.c.len();
@@ -175,6 +191,63 @@ fn atr_stop(x: &Ctx, entry: usize, to: usize, d: f64) -> (usize, f64, String, bo
     (to, x.c[to], "open".into(), true)
 }
 
+/// The session's 1-minute bars (from 09:30) as 78-minute bars (open, high, low, close).
+fn bars78(m: &[crate::intraday::Bar1]) -> Vec<(f64, f64, f64, f64)> {
+    let mut out: Vec<(f64, f64, f64, f64)> = vec![];
+    let mut slot = None;
+    for b in m {
+        let s = b.m.saturating_sub(570) / 78;
+        match out.last_mut() {
+            Some(o) if slot == Some(s) => { o.1 = o.1.max(b.h); o.2 = o.2.min(b.l); o.3 = b.c; }
+            _ => { out.push((b.o, b.h, b.l, b.c)); slot = Some(s); }
+        }
+    }
+    out
+}
+
+/// Krausz (p.158-164): entry at the close of the day the 5-day balance step turns, exit on a 78-minute close through step and HiLo.
+fn balance(x: &Ctx, days: &[Vec<(f64, f64, f64, f64)>], from: usize, to: usize, pt: f64) -> Vec<Trade> {
+    let step: Vec<f64> = (0..=to).map(|i| if i >= 4 { x.c[i - 4..=i].iter().sum::<f64>() / 5. } else { f64::NAN }).collect();
+    let (mut hs, mut ls) = (std::collections::VecDeque::new(), std::collections::VecDeque::new());
+    let avg = |q: &std::collections::VecDeque<f64>| if q.len() == 21 { q.iter().sum::<f64>() / 21. } else { f64::NAN };
+    let a = |n: f64| 2. / (n + 1.);
+    let (mut e5n, mut e5d, mut e26n, mut e26d, mut n, mut state) = (0., 0., 0., 0., 0usize, 0i8);
+    let (mut out, mut cur) = (vec![], None::<Trade>);
+    for i in 0..=to {
+        for &(o, h, l, c) in &days[i] {
+            let (up, dn) = (avg(&hs), avg(&ls));
+            if up.is_finite() {
+                if c > up { state = 1; } else if c < dn { state = -1; }
+            }
+            let line = if state == 1 { dn } else { up };
+            if let Some(t) = cur.as_ref() {
+                let (d, x_pt) = (t.dir, pt * c);
+                if i > t.legs[0].i && state != 0 && d * (line - c) > x_pt && d * (step[i - 1] - c) > x_pt {
+                    let mut t = cur.take().unwrap();
+                    t.exit_i = i; t.exit_px = c; t.signal_i = i; t.reason = "through the HiLo Activator and the balance step".into(); out.push(t);
+                }
+            }
+            hs.push_back(h); ls.push_back(l);
+            if hs.len() > 21 { hs.pop_front(); ls.pop_front(); }
+            let (co, hl) = (c - o, h - l);
+            if n == 0 { e5n = co; e5d = hl; e26n = co; e26d = hl; } else {
+                e5n += a(5.) * (co - e5n); e5d += a(5.) * (hl - e5d);
+                e26n += a(26.) * (e5n - e26n); e26d += a(26.) * (e5d - e26d);
+            }
+            n += 1;
+        }
+        if cur.is_some() || i < from.max(6) || i >= to || days[i].is_empty() || n < 100 || e26d <= 0. { continue; }
+        for d in [1., -1.] {
+            let turned = d * (step[i] - step[i - 1]) > 0. && d * (step[i - 1] - step[i - 2]) <= 0.;
+            if turned && d * (x.c[i] - step[i]) > 0. && d * e26n > 0. && f64::from(state) == d {
+                cur = Some(Trade { dir: d, legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: i, exit_px: x.c[i], reason: String::new(), entry_kind: "close", signal_i: i, open: false, exits: vec![] });
+            }
+        }
+    }
+    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+
 // Instrument admission: Etzkorn 2026-10-24 block, moved from instrument_policy.rs on 31 Oct 2026 (lane ST).
 // Admission only for the module REVIEWED lists (authors/etzkorn/admission/SOURCE-CONTRACT.md); kept in one block to merge.
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
@@ -188,6 +261,11 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn minutes_group_into_78_minute_bars() {
+        let m = |m, c| crate::intraday::Bar1 { m, o: c, h: c + 1., l: c - 1., c };
+        assert_eq!(bars78(&[m(570, 10.), m(647, 12.), m(648, 11.)]), vec![(10., 13., 9., 12.), (11., 12., 10., 11.)]);
+    }
     #[test]
     fn tbond_october_takes_the_next_day_in_and_the_last_day_out() {
         // 2004: 23 and 31 October fall on a weekend
