@@ -11,7 +11,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "tdnmtt";
 // Admitted 2026-10-24 (authors/demark/admission/SOURCE-CONTRACT.md): complete rules with independent US/India ledgers.
 pub const REVIEWED: &[&str] = &["tdnmtt_seq_long", "tdnmtt_seq_short", "tdnmtt_combo1_long", "tdnmtt_combo1_short", "tdnmtt_combo2_long", "tdnmtt_combo2_short",
-    "tdnmtt_plurality", "tdnmtt_tdst", "tdnmtt_tdma1", "tdnmtt_tdma2", "tdnmtt_tj", "tdnmtt_carrie", "tdnmtt_meghan", "tdnmtt_rocke",
+    "tdnmtt_plurality", "tdnmtt_tdst", "tdnmtt_tdt", "tdnmtt_pivot", "tdnmtt_pressure", "tdnmtt_tdma1", "tdnmtt_tdma2", "tdnmtt_tj", "tdnmtt_carrie", "tdnmtt_meghan", "tdnmtt_rocke",
     "tdnmtt_spring_lv_pr", "tdnmtt_lv", "tdnmtt_point_reversal"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -109,7 +109,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Close of the entry day [not printed]. A day filling both directions is skipped."], TUDOR),
         d("tdnmtt_triangulation", "TD Triangulation and TD Propulsion", "Ch 9", "Long/Short",
           NotTestable("the reference price low/high and the \"reaction bottom in an uptrend\" are not mechanically defined; \"apply ... only to the futures contracts with the largest open interest\" (p.257-268)"), &[], nt),
-        d("tdnmtt_tdt_pivot_pressure", "TDT, TD Pivot, TD Pressure", "Ch 10", "Long/Short", NotTestable("no exit; reference choices open (p.269-283)"), &[], nt),
+        d("tdnmtt_tdt", "TD Trend (TDT) exhaustion", "Ch 10 · Additional indicators", "Long/Short", Live, &[
+            "F|Sell side: the last three days that closed down, each true high higher the further back; level = their highest close. Buy side mirrored on up closes and true lows (pp.269-270).",
+            "E|A close above the sell level: short (exhaustion). A close below the buy level: long.",
+            "X|Held until the opposite signal, which reverses; fills on the close [not printed]."], "Reading, 3 unstated choices: the level, fill, exit. No result printed."),
+        d("tdnmtt_pivot", "TD Pivot (buy back at the last TD Point)", "Ch 10 · Additional indicators", "Long/Short", Live, &[
+            "F|TD Point low: a low below the lows of the day before and after; high mirrored. Nearest one within 10 days (pp.270-272).",
+            "E|Open below that point low: buy at it when price gets back there. Open above the point high: sell at it.",
+            "X|Close of the entry day [not printed]."], "Reading (first printed example), 3 unstated choices: days looked back, this variant, exit. No result printed."),
+        StrategyDef { needs_volume: true, ..d("tdnmtt_pressure", "TD Pressure", "Ch 10 · Additional indicators", "Long/Short", Live, &[
+            "F|(close-open)/(high-low) x volume; share of buying pressure over 55 days; its 13-day rate of change (pp.279-281). Opening gap above 8%: the book's substitute, netted the same way [netting not printed].",
+            "E|Rate of change falls below 80: long. Rises above 120: short. Band read off Fig 10.8 [no level printed in the text].",
+            "X|Held until the opposite signal, which reverses; fills on the close [not printed]."], "Reading, 4 unstated choices: band, trigger, exit, volume series. Real volume only. No result printed.") },
         d("tdnmtt_channels", "TD Trend Factors, TD Channels I-III", "Ch 11", "Long/Short", NotTestable("levels only, no trade rules (p.284-296)"), &[], nt),
     ]
 }
@@ -129,6 +140,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "tdnmtt_spring_lv_pr" => ("tdnmtt_breakouts", "TD price breakouts", "TD Spring"),
         "tdnmtt_lv" => ("tdnmtt_breakouts", "TD price breakouts", "TD LV"),
         "tdnmtt_point_reversal" => ("tdnmtt_breakouts", "TD price breakouts", "TD Point Reversal"),
+        "tdnmtt_tdt" => ("tdnmtt_ch10", "TD additional indicators", "TDT"),
+        "tdnmtt_pivot" => ("tdnmtt_ch10", "TD additional indicators", "Pivot"),
+        "tdnmtt_pressure" => ("tdnmtt_ch10", "TD additional indicators", "Pressure"),
         "tdnmtt_tdma1" => ("tdnmtt_tdma", "TD Moving Average", "I"),
         "tdnmtt_tdma2" => ("tdnmtt_tdma", "TD Moving Average", "II"),
         "tdnmtt_tj" => ("tdnmtt_systems", "TD Tudor systems", "TJ"),
@@ -168,6 +182,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "tdnmtt_spring_lv_pr" => vec![p("pct", "Multiple of yesterday's true range", 0.28, 0.2, 0.5, 0.001), p("base", "Added to: 0 yesterday's close, 1 today's open", 0., 0., 1., 1.)],
         "tdnmtt_lv" => vec![p("highs", "Prior highs or lows to close beyond", 11., 7., 20., 1.)],
         "tdnmtt_point_reversal" => vec![p("days", "Days after the point", 4., 1., 8., 1.)],
+        "tdnmtt_pivot" => vec![p("days", "Days looked back for the point", 10., 3., 40., 1.)],
+        "tdnmtt_pressure" => vec![p("len", "Days of pressure", 55., 34., 89., 1.), p("roc", "Rate-of-change days", 13., 8., 21., 1.), p("band", "Band each side of 100", 20., 10., 50., 5.)],
         "tdnmtt_tdma1" => vec![p("look", "Low above all of the N prior lows", 12., 8., 20., 1.), p("len", "Average length", 5., 3., 10., 1.), p("days", "Days the average is shown", 4., 2., 8., 1.)],
         "tdnmtt_tdma2" => vec![p("fast", "Short average", 3., 2., 8., 1.), p("slow", "Long average", 34., 20., 60., 1.)],
         "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => vec![p("tick", "Ticks beyond the level", 1., 1., 10., 1.)],
@@ -189,6 +205,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "tdnmtt_spring_lv_pr" => return Some(spring(x, from, to, g("pct"), g("base") >= 0.5)),
         "tdnmtt_lv" => return Some(lv(x, from, to, n("highs"))),
         "tdnmtt_point_reversal" => return Some(point_reversal(x, from, to, n("days"))),
+        "tdnmtt_tdt" => return Some(tdt(x, from, to)),
+        "tdnmtt_pivot" => return Some(pivot(x, from, to, n("days"))),
+        "tdnmtt_pressure" => return Some(pressure(x, from, to, n("len"), n("roc"), g("band"))),
         "tdnmtt_tdma1" => return Some(tdma1(x, from, to, n("look"), n("len"), n("days"))),
         "tdnmtt_tdma2" => return Some(tdma2(x, from, to, n("fast"), n("slow"))),
         "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => return Some(tudor(x, from, to, id, g("tick") * x.market_tick())),
@@ -372,6 +391,79 @@ fn point_reversal(x: &Ctx, from: usize, to: usize, days: usize) -> Vec<Trade> {
 }
 
 pub(crate) fn mean(v: &[f64], i: usize, n: usize) -> f64 { v[i + 1 - n..=i].iter().fold(0., |s, a| s + a) / n as f64 }
+
+/// Close-filled signals that reverse the position.
+fn reversing(x: &Ctx, from: usize, to: usize, mut signal: impl FnMut(usize) -> Option<f64>) -> Vec<Trade> {
+    let (mut pos, mut out): (Option<Trade>, _) = (None, vec![]);
+    for i in from..=to {
+        let Some(d) = signal(i) else { continue };
+        if pos.as_ref().is_some_and(|t| t.dir == d) { continue; }
+        if let Some(t) = pos.take() { out.push(exit(t, i, x.c[i], "opposite signal")); }
+        if i < to { pos = Some(entry(d, i, x.c[i], "close")); }
+    }
+    if let Some(t) = pos { out.push(still_open(t, x, to)); }
+    out
+}
+
+fn tdt(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (h, l, c) = (&x.h, &x.l, &x.c);
+    // d = 1: down closes and true highs (a close above the level sells); d = -1 is the mirror
+    let level = |i: usize, d: f64| -> Option<f64> {
+        let (mut n, mut reach, mut top) = (0, f64::NEG_INFINITY, f64::NEG_INFINITY);
+        for k in (1..i).rev() {
+            if (c[k] - c[k - 1]) * d >= 0. { continue; }
+            let true_end = if d > 0. { h[k].max(c[k - 1]) } else { -l[k].min(c[k - 1]) };
+            if true_end <= reach { continue; }
+            reach = true_end;
+            top = top.max(c[k] * d);
+            n += 1;
+            if n == 3 { return Some(top * d); }
+        }
+        None
+    };
+    reversing(x, from.max(2), to, |i| {
+        let hit = |d: f64| level(i, d).is_some_and(|v| (c[i] - v) * d > 0. && (c[i - 1] - v) * d <= 0.);
+        match (hit(1.0), hit(-1.0)) { (true, false) => Some(-1.0), (false, true) => Some(1.0), _ => None }
+    })
+}
+
+fn pivot(x: &Ctx, from: usize, to: usize, days: usize) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut out = vec![];
+    for i in from.max(3)..=to {
+        let near = |a: &[f64], d: f64| (i.saturating_sub(days).max(1)..i - 1).rev()
+            .find(|&p| (a[p - 1] - a[p]) * d > 0. && (a[p + 1] - a[p]) * d > 0.).map(|p| a[p]);
+        let buy = near(l, 1.0).filter(|&v| o[i] < v && h[i] >= v);
+        let sell = near(h, -1.0).filter(|&v| o[i] > v && l[i] <= v);
+        let (d, px) = match (buy, sell) { (Some(v), None) => (1.0, v), (None, Some(v)) => (-1.0, v), _ => continue };
+        out.push(exit(entry(d, i, px, "stop"), i, c[i], "close of the entry day"));
+    }
+    out
+}
+
+fn pressure(x: &Ctx, from: usize, to: usize, len: usize, roc: usize, band: f64) -> Vec<Trade> {
+    if !x.has_volume { return vec![]; }
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let v: Vec<f64> = (0..=to).map(|i| {
+        let vol = x.r[i].volume.unwrap_or(0.);
+        if i > 0 && (o[i] / c[i - 1] - 1.).abs() > 0.08 {
+            let p = c[i - 1];
+            let (buy, sell) = ((h[i] - p).max(0.) + (c[i] - l[i]).max(0.), (h[i] - c[i]).max(0.) + (p - l[i]).max(0.));
+            if buy + sell > 0. { (buy - sell) / (buy + sell) * vol } else { 0. }
+        } else if h[i] > l[i] { (c[i] - o[i]) / (h[i] - l[i]) * vol } else { 0. }
+    }).collect();
+    let share: Vec<f64> = (0..=to).map(|i| {
+        if i + 1 < len { return f64::NAN; }
+        let w = &v[i + 1 - len..=i];
+        let total: f64 = w.iter().map(|a| a.abs()).sum();
+        if total > 0. { w.iter().filter(|a| **a > 0.).sum::<f64>() / total * 100. } else { f64::NAN }
+    }).collect();
+    let rate = |i: usize| share[i] / share[i - roc] * 100.;
+    reversing(x, from.max(len + roc), to, |i| {
+        let (now, before) = (rate(i), rate(i - 1));
+        if now < 100. - band && before >= 100. - band { Some(1.0) } else if now > 100. + band && before <= 100. + band { Some(-1.0) } else { None }
+    })
+}
 
 fn tdma1(x: &Ctx, from: usize, to: usize, look: usize, size: usize, days: usize) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
