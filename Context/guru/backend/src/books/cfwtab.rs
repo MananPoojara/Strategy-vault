@@ -79,6 +79,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
+        "cfwtab_ma918" => Some(vec![p("slope", "1 = a cross counts only when both averages move with the trade (Dow Theory & charting course p.693)", 0., 0., 1., 1.)]),
         "cfwtab_chan" => Some(vec![p("len", "Channel bars (SPF 4: 50; weekly test: 10)", 50., 2., 200., 1.), p("weekly", "Weekly bars (1) - the book's second test", 0., 0., 1., 1.)]),
         "cfwtab_se4" => Some(vec![p("weekly", "Weekly bars (1 = book) / daily (0)", 1., 0., 1., 1.)]),
         "cfwtab_ukr" => Some(vec![p("bsi", "Bars held after entry (book optimum 8)", 8., 1., 30., 1.), p("ll", "Low look-back (book 10)", 10., 1., 50., 1.)]),
@@ -308,7 +309,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let c = &x.c;
     Some(match id {
-        "cfwtab_ma918" => { let (f, s) = (sma(c, 9), sma(c, 18)); close_sar(x, from, to, &|i| if cross_up(&f, &s, i, c[i]) { 1. } else if cross_dn(&f, &s, i, c[i]) { -1. } else { 0. }) }
+        "cfwtab_ma918" => { let (f, s, slope) = (sma(c, 9), sma(c, 18), g("slope") >= 0.5); let both = |i: usize, d: f64| !slope || (i > 0 && (f[i] - f[i - 1]) * d > 0. && (s[i] - s[i - 1]) * d > 0.); close_sar(x, from, to, &|i| if cross_up(&f, &s, i, c[i]) && both(i, 1.) { 1. } else if cross_dn(&f, &s, i, c[i]) && both(i, -1.) { -1. } else { 0. }) }
         "cfwtab_stoch" => {
             let (k, dd) = if g("smooth") > 0.5 { let k = sma(&pct_r(&x.h, &x.l, c, 10), 3); let dd = sma(&k, 3); (k, dd) } else { super::kfbpm::slow_kd(x, 10, false) };
             close_sar(x, from, to, &|i| if dd[i] < 35. && cross_up(&k, &dd, i, 100.) { 1. } else if dd[i] > 65. && cross_dn(&k, &dd, i, 100.) { -1. } else { 0. })
@@ -325,6 +326,15 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ma918_slope_option_only_drops_entries() {
+        let r: Vec<crate::Row> = (0..400).map(|i| { let v = 100. + 8. * (i as f64 / 9.).sin() + 3. * (i as f64 / 2.7).sin(); crate::Row { ticker: "T".into(), date: format!("{:04}-01-01", 1500 + i), open: v, high: v + 1., low: v - 1., close: v, volume: None } }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let e = |p: &Params| run("cfwtab_ma918", &x, 0, 399, p).unwrap().iter().map(|t| (t.legs[0].i, t.dir > 0.)).collect::<Vec<_>>();
+        let (all, some) = (e(&Params::new()), e(&Params::from([("slope".to_string(), 1.)])));
+        assert!(!some.is_empty() && some != all && some.iter().all(|t| all.contains(t)), "{all:?} {some:?}");
+    }
 
     #[test]
     fn rangeleader_minute_path_fills_stops_targets_and_flags_order_dependent_minutes() {
