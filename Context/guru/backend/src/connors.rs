@@ -1376,6 +1376,9 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
         let mut t = if RATIO_CARDS.contains(&id) && p.contains_key(RAW_SIGNALS) {
             let mut q = p.clone(); // the books reject keys they do not define (dmast)
             if q.remove(RAW_SIGNALS).is_some_and(|v| v >= 0.5) { run_raw_signals(id, ctx, from, to, &q)? } else { run_card(id, ctx, from, to, &q)? }
+        } else if id == "wdgig_db_rise" {
+            // wheat rule in percent: back-adjusted wheat stands up to 7x the traded price, so signals are always unadjusted
+            run_raw_signals(id, ctx, from, to, p)?
         } else { run_card(id, ctx, from, to, p)? };
         mark_close_exits(id, ctx, &mut t);
         if let Some(&(_, entry, exit)) = shift { if !at_close {

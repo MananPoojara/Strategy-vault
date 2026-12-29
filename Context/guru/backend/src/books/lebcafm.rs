@@ -39,7 +39,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"the basic volatility breakout system is a reversal system always in the market. Each day after the close, calculate the ATR, and then multiply it by the percent move necessary to trigger a trade. Add the result to the close, and you will get the point at which a buy will be triggered the next day. Subtract the result from the close, and you will get the point at which a sell will be triggered. Enter both orders the next day\" (p.142)",
               "E|Values: the book's worked example \"the ATR for the last five days ... 150 percent\" (p.141); the two variables are otherwise left to the user (p.142).",
               "X|Stop-and-reverse only. A bar that hits both levels while flat is skipped; at most one reversal per bar. [Book silent: \"If both are triggered ... a whipsaw is the obvious result\", p.142]"],
-            "Defaults = the book's example (5 days, 150%). The book's suggestions (neutral-zone risk stop, 18-day ADX filter, CCI filter, quick exits; p.144-146) are not given as fixed rules and are not coded. Futures in the book; index here."),
+            "Options, off by default (Cardwell in Computerized Trading pp.124-131, book D012809): p.equity=1 takes no new trade while the system's daily equity is below its 10-day average (printed on the OEX, 8 days, 20 %: 68 trades to 37, $20,616 to $23,217); p.equity=2 takes the opposite signal while below the 25-day time-series average; p.size=1 trades full size while 57 % or more of closed trades won, else half. p.n=7 p.pct=65 is the Swiss franc example (Table 7.2: 49 trades, 32 % winners, $6,015, 200 days to 13 Mar 1995): not reproduced on the held continuous contract, which gives 62 trades, 31 % and a loss with stop entries (19 trades with closes); days touching both levels (4) do not explain it. None of these figures is claimed. Defaults = the book's example (5 days, 150%). The book's suggestions (neutral-zone risk stop, 18-day ADX filter, CCI filter, quick exits; p.144-146) are not given as fixed rules and are not coded. Futures in the book; index here."),
         make("lebcafm_babcock_dmi28", "Babcock 28-day DMI reversal", "Ch. 2 · DMI/ADX p.39", "Long/Short", Status::Live,
             &["E|\"The DMI method that Babcock tested goes long on the close, when net directional movement is positive. When net directional movement is negative, the system reverses to go short.\" (p.39) Net directional movement positive = +DI(28) > -DI(28).",
               "X|\"no stops were employed\"; \"profit taking was strictly on crossovers\" (p.39). Always in the market after the first signal."],
@@ -190,7 +190,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "lebcafm_adx_parabolic" => vec![p("adx_n", "ADX/DMI days", 18., 5., 40., 1.), p("af0", "Parabolic starting AF", 0.02, 0.005, 0.1, 0.005), p("afstep", "AF step", 0.02, 0.005, 0.1, 0.005), p("afmax", "AF maximum", 0.2, 0.05, 0.5, 0.01)],
         "lebcafm_envelope" => vec![],
-        "lebcafm_vol_breakout" => vec![p("n", "ATR days (mean true range)", 5., 2., 30., 1.), p("pct", "Percent of ATR", 150., 50., 300., 5.)],
+        "lebcafm_vol_breakout" => vec![p("n", "ATR days (mean true range)", 5., 2., 30., 1.), p("pct", "Percent of ATR", 150., 25., 300., 5.), p("equity", "Cardwell pp.124-130, on this system's equity: 0 off, 1 no new trades while below its 10-day average, 2 opposite signal while below its 25-day time-series average", 0., 0., 2., 1.), p("size", "Cardwell p.131: 1 = full size while 57 % or more of closed trades won, else half", 0., 0., 1., 1.)],
         "lebcafm_babcock_dmi28" => vec![p("n", "DMI days", 28., 5., 60., 1.)],
         "lebcafm_cci_lambert" => vec![p("n", "CCI days", 20., 5., 60., 1.), p("level", "Entry/exit level", 100., 50., 200., 5.)],
         "lebcafm_et_ma918" => vec![p("fast", "Fast SMA", 9., 2., 30., 1.), p("slow", "Slow SMA", 18., 5., 60., 1.), hold],
@@ -499,7 +499,35 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         t.open = true;
         out.push(t);
     }
+    if id == "lebcafm_vol_breakout" && (g("equity") > 0.5 || g("size") > 0.5) { out = equity_overlay(x, out, g("equity").round() as u8, g("size") > 0.5); }
     Some(out)
+}
+/// Cardwell, Computerized Trading pp.124-131: filter, reverse or size the system's trades by its own record up to the close before the entry.
+fn equity_overlay(x: &Ctx, trades: Vec<Trade>, mode: u8, size: bool) -> Vec<Trade> {
+    // daily marked-to-market equity of the unchanged system, in price points
+    let eq: Vec<f64> = (0..x.c.len()).map(|i| trades.iter().filter(|t| t.legs[0].i <= i).map(|t| t.dir * (if t.exit_i <= i { t.exit_px } else { x.c[i] } - t.legs[0].px)).sum()).collect();
+    let n = if mode == 2 { 25 } else { 10 };
+    let below = |k: usize| {
+        if k + 1 < n { return false; }
+        let w = &eq[k + 1 - n..=k];
+        let mean = w.iter().sum::<f64>() / n as f64;
+        if mode != 2 { return eq[k] < mean; }
+        let mx = (n - 1) as f64 / 2.;
+        let (sxy, sxx) = w.iter().enumerate().fold((0., 0.), |a, (j, v)| (a.0 + (j as f64 - mx) * (v - mean), a.1 + (j as f64 - mx) * (j as f64 - mx)));
+        eq[k] < mean + sxy / sxx * mx
+    };
+    let (mut out, mut won, mut done) = (Vec::new(), 0usize, 0usize);
+    for (j, t) in trades.iter().enumerate() {
+        let (e, mut u) = (t.legs[0].i, t.clone());
+        if j > 0 { let p = &trades[j - 1]; done += 1; won += (p.dir * (p.exit_px - p.legs[0].px) > 0.) as usize; }
+        if size { u.legs[0].w = if done > 0 && won * 100 >= done * 57 { 1. } else { 0.5 }; }
+        if mode > 0 && e > 0 && below(e - 1) {
+            if mode == 1 { continue; }
+            u.dir = -u.dir;
+        }
+        out.push(u);
+    }
+    out
 }
 
 // ---- intraday EP block (lane K57, 5 Nov 2026, decision #236; authors/titles-1030/K57.tsv)
@@ -620,6 +648,15 @@ mod tests {
     use crate::Row;
     fn rows(c: &[f64]) -> Vec<Row> {
         c.iter().enumerate().map(|(i, &c)| Row { ticker: "T".into(), date: format!("{i:05}"), open: c, high: c + 1., low: c - 1., close: c, volume: None }).collect()
+    }
+    #[test]
+    fn equity_options_reverse_or_skip_after_losses() {
+        let r = rows(&(0..60).map(|i| 100. + if (i / 3) % 2 == 0 { 0. } else { 8. + 0.5 * i as f64 }).collect::<Vec<_>>());
+        let x = Ctx::new(&r, &r, &[]);
+        let go = |k: &str, v: f64| run("lebcafm_vol_breakout", &x, 0, 59, &Params::from([("pct".to_string(), 50.), (k.to_string(), v)])).unwrap();
+        let (base, skip, rev) = (go("equity", 0.), go("equity", 1.), go("equity", 2.));
+        assert!(skip.len() < base.len() && rev.len() == base.len() && base.iter().zip(&rev).any(|(a, b)| a.dir != b.dir));
+        assert!(go("size", 1.).iter().all(|t| t.legs[0].w == 0.5 || t.legs[0].w == 1.));
     }
     #[test]
     fn entry_test_exits_on_close_of_day_n() {

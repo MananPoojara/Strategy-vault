@@ -515,6 +515,7 @@ pub fn reviewed_cash_rule(def:&StrategyDef)->bool {
         || (def.book=="btp" && crate::books::btp::reviewed_daily(def.id))
         || (def.book==crate::books::cwin::BOOK && crate::books::cwin::reviewed_daily(def.id))
         || (def.book==crate::books::ws5::BOOK && crate::books::ws5::reviewed_daily(def.id))
+        || (def.book==crate::books::jctra::BOOK && def.id=="jctra_joint_high") // R4 #1210: DJI and DIA
         || (def.book==crate::books::ats::BOOK && crate::books::ats::reviewed_daily(def.id))
         || (def.book==crate::books::ccl08::BOOK && crate::books::ccl08::reviewed_daily(def.id))
         || (def.book==crate::books::alpha::BOOK && def.id=="alpha_trend_6m")
@@ -697,7 +698,7 @@ fn chntt_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Is
     (native_stock || !allowed.contains(&ticker)).then(||Issue{status:"not_testable",note:format!("Not published on {ticker}. Chande & Kroll's thrust-oscillator buy reads NYSE breadth and runs only on the US indices and ETFs {} (R4 #306); not on Indian instruments or single stocks.",allowed.join(", "))})
 }
 fn reviewed_adaptive_rule(def:&StrategyDef)->bool {
-    def.book=="kftsm" && member(def.id,&["kftsm_kama","kftsm_adapt_exp","kftsm_vidya","kftsm_adapt_r2","kftsm_adapt_rsi","kftsm_swg","kftsm_swing","kftsm_raschke_first_cross","kftsm_outside_day","kftsm_fc_bb_abx"])
+    def.book=="kftsm" && member(def.id,&["kftsm_kama","kftsm_adapt_exp","kftsm_vidya","kftsm_adapt_r2","kftsm_adapt_rsi","kftsm_swg","kftsm_swing","kftsm_raschke_first_cross","kftsm_outside_day","kftsm_fc_bb_abx","kftsm_nofri","kftsm_directional_parabolic","kftsm_regression_channel"])
 }
 
 #[cfg(test)]
@@ -1433,7 +1434,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.book==crate::books::jenkbr::BOOK && def.id!="jenkbr_reversal_bars" {return requirement("index_etf_or_stock", &["index","etf","individual_stock"], "Jenkins, Basic Day Trading Techniques (stocks and S&P / Dow futures): indices, ETFs and stocks are a declared application; the minute rules run only where 1-minute bars are stored; UNVERIFIED (no printed result).");}
     if def.id=="jenkbr_reversal_bars" {return requirement("index", &["index","etf"], "Jenkins, Basic Day Trading Techniques, p.10-12 and the worked trades p.58-59: the reversal-bar signals and the two-bars-back stop are stated for stocks and futures on any time frame; run on index price series only at one fixed unit, daily bars, a declared application (R4 #340/#364); UNVERIFIED (chart examples only, the 70 percent figure is the author's own estimate)");} // lane K6 16 Dec 2026 D042496
     if def.id=="rfcfcp_fib618" {return index("Fischer, The New Fibonacci Trader Workbook Ch.3 (S&P 500 daily 61.8% correction system): runs on the S&P 500 index daily bars with the book's 80 points scaled to a percent of price (R4 #380); HELD with 7 labelled readings (R4 #339, #484), no result published");}
-    if def.id=="donch_5_20" {return future("Trend Following Manifesto, Donchian 5 & 20 system sheet pp.2-4 (stated for commodity futures): runs on the Norgate commodity continuous contracts (corn, soybeans, wheat, coffee, sugar, copper, gold) only, the price-unit table applied to the held back-adjusted prices (R4 #293 (1), #414); HELD with 7 labelled readings (R4 #468(a), lead ruling R4 #483); UNVERIFIED (the sheet prints no results)");} // lane K6 17 Dec 2026 D072696
+    if def.id=="donch_5_20" {return future("Trend Following Manifesto, Donchian 5 & 20 system sheet pp.2-4 (stated for commodity futures): runs on the Norgate commodity continuous contracts (corn, soybeans, wheat, coffee, sugar, copper, gold) only, the price-unit table applied to the held back-adjusted prices (R4 #293 (1), #414); 2 labelled choices (R4 #1207); UNVERIFIED (the sheet prints no results)");} // lane K6 17 Dec 2026 D072696
     if def.id=="balmm_dual_ma" {return future("Balsara, Money Management Strategies for Futures Traders (1992) ch.9 p.152, 157: the always-in 4 and 9 day moving-average crossover, studied on gold, Japanese yen, Treasury bonds and soybeans futures: runs on the Norgate continuous contracts of those four markets only; UNVERIFIED (the book's contracts, roll and data are not printed, the printed optima are hindsight bests)");} // lane K6 20 Dec 2026 D012668 D056509
     if def.id=="dmast_fadmem1" {return future("Meyers, Advanced Short-Term Systems & Indicators ch. IV: the printed program and its thresholds are stated for Japanese yen futures (price points), so it runs on the Norgate yen continuous contract (&6J) only, with the price unit converted");}
     if def.id=="lwmil_momentum" {return future("Larry Williams, How I Made One Million Dollars (1973) pp.66-67: the momentum index crossing its own 10-day average, stated for commodities; run on the Norgate back-adjusted continuous contracts of thirteen commodities, a declared adaptation: pp.66-67 name only pork bellies (not held), so the list is our choice (it includes cotton pp.33/41, orange juice pp.37/42 and soybean meal pp.29/49, discussed elsewhere in the book) (R4 #293 (1), #340, #414); no printed result, no costs; UNVERIFIED");} // lane K1 25 Dec 2026
@@ -4237,7 +4238,7 @@ mod tests {
     }
     #[test]
     fn adaptive_batch_review_is_exact_id_and_keeps_intraday_and_other_source_holds() {
-        for id in ["kftsm_kama","kftsm_adapt_exp","kftsm_vidya","kftsm_adapt_r2","kftsm_adapt_rsi","kftsm_swg","kftsm_swing","kftsm_raschke_first_cross","kftsm_outside_day","kftsm_fc_bb_abx"] {
+        for id in ["kftsm_kama","kftsm_adapt_exp","kftsm_vidya","kftsm_adapt_r2","kftsm_adapt_rsi","kftsm_swg","kftsm_swing","kftsm_raschke_first_cross","kftsm_outside_day","kftsm_fc_bb_abx","kftsm_nofri","kftsm_directional_parabolic","kftsm_regression_channel"] {
             let d=def(id,"kftsm");
             for (symbol,native) in [("NIFTY 50",false),("SPY",false),("RELIANCE",true)] {
                 assert!(check(&d,symbol,native).is_none());

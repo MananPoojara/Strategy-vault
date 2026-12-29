@@ -19,6 +19,9 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
 };
 /// The T-bond series of the second market (futures::LEG2 pair (&SP, &ZB)).
 const TB: &str = "&ZB.Close";
+const JOINT: &str = "jctra_joint_high";
+/// The confirming indices whose printed counts the data meets (pdf p.208): the rest of the 16 are left out.
+const CONFIRM: &[&str] = &["SPX_INDEX", "NYSE_COMP", "DJ_TRANSPORT", "DJ_UTILITY", "VALUE_LINE_GEOM"];
 /// US-only (the $17,000 trailing stop is a US dollar amount on the S&P 500 contract).
 pub const US_ONLY: &[&str] = &[THREE];
 
@@ -34,6 +37,10 @@ const NOTE_MO: &str = "Mel Widner, ch.4 'Forecasting with Mobility Oscillators' 
 pub fn catalogue() -> Vec<StrategyDef> {
     let own = |id, name, group, rules, notes| StrategyDef { id, name, group, session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None };
     let d = |id, name, rules, notes| StrategyDef { id, name, group: "Jurik · Computerized Trading ch.14", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[TB], book: BOOK, rules, notes, claim: None };
+    let joint = StrategyDef { group: "Jurik · Computerized Trading", dir: "Long", needs_series: &["DJ_INDUSTRIAL", "SPX_INDEX"], ..d(JOINT, "Joint 52-week high: the Dow and a second index confirm, held 52 weeks", &[
+        "E|The Dow Industrials and a second index both reach a 52-week high, \"the first such joint occurrence in at least a year\" (pdf p.208), on weekly closes",
+        "X|Sell after 52 weeks (Figure 11.8 measures 26, 39 and 52 weeks: p.hold)"],
+        "[2 unstated choices, R4 #1210] (1) a 52-week high is a weekly close at or above the 52 before it; (2) bought at the close of the signal week. p.index picks the confirming index: 0 S&P 500, 1 NYSE Composite, 2 Dow Transports, 3 Dow Utilities, 4 Value Line. The book lists 16 indices; the others are not held or do not meet the printed count. Printed for the S&P 500: 22 cases, 82 % higher after 52 weeks.") };
     vec![
         own(VS, "Vomund stochastic: buy when the 21-day stochastic rises back above 20, sell when it falls below 80", "Jurik · Computerized Trading ch.3", &[
             "E|\"A stochastic buy signal is registered when the indicator moves out of oversold territory by rising above the lower horizontal line (corresponding to a value of 20)\" (pdf p.45)",
@@ -47,6 +54,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         own(DAY, "Close above the 10-day average: buy the next open, out at that day's close", "Jurik · Computerized Trading ch.14", &[
             "E|\"IF the close today is above today's 10-day moving average of the close, THEN buy tomorrow at the open.\" (pdf p.252)",
             "X|\"IF there is an open long position, THEN exit at the close.\" (pdf p.252)"], NOTE_DAY),
+        joint,
         d(MA, "Intermarket Moving Average: trade the S&P 500 when the T-bond close crosses its 27-day average", &[
             "E|\"If Close Data2 crosses above Average(Close of Data2, N) then Buy {the S&P} on Open\" (Data2 = T-bonds, N = 27) (pdf p.250)",
             "X|\"If Close Data2 crosses below Average(Close of Data2, N) then Sell {the S&P} on Open\": reverses to short (pdf p.250)"], NOTE_MA),
@@ -57,12 +65,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    match id { VS | VU => return Some(("jctra_vomund", "Vomund stochastic", "stochastic by trend state")), MO => return Some(("jctra_mobility", "Mobility Oscillator", "price-distribution oscillator")), DAY => return Some(("jctra_day", "Ten-day average, one day", "one-day trade")), _ => {} }
+    match id { VS | VU => return Some(("jctra_vomund", "Vomund stochastic", "stochastic by trend state")), MO => return Some(("jctra_mobility", "Mobility Oscillator", "price-distribution oscillator")), DAY => return Some(("jctra_day", "Ten-day average, one day", "one-day trade")), JOINT => return Some((JOINT, "Joint 52-week high", "")), _ => {} }
     matches!(id, MA | THREE).then_some(("jctra_intermarket", "T-bond to S&P intermarket", "bond leads the S&P"))
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
+        JOINT => Some(vec![p("index", "Confirming index: 0 S&P 500, 1 NYSE, 2 Transports, 3 Utilities, 4 Value Line", 0., 0., 4., 1.), p("hold", "Weeks held (printed 26, 39, 52)", 52., 1., 104., 1.)]),
         MA => Some(vec![p("n", "T-bond average days (printed 27)", 27., 5., 60., 1.)]),
         VS => Some(vec![p("len", "Stochastic days (printed 21)", 21., 5., 60., 1.), p("low", "Buy level (printed 20)", 20., 5., 45., 1.), p("high", "Sell level (printed 80)", 80., 55., 95., 1.)]),
         VU => Some(vec![p("len", "Stochastic days (21)", 21., 5., 60., 1.), p("level", "Re-entry level (printed 50)", 50., 30., 70., 1.), p("ma", "Trend average days (printed 28)", 28., 5., 100., 1.)]),
@@ -87,8 +96,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if from >= to || to >= x.r.len() { return Some(Vec::new()); }
         return Some(if id == DAY { ten_day(x, from, to, g("n", 10.).round().max(2.) as usize) } else { vomund(x, from, to, id == VU, &g) });
     }
-    if id != MA && id != THREE { return None; }
+    if id != MA && id != THREE && id != JOINT { return None; }
     if from >= to || to >= x.r.len() { return Some(Vec::new()); }
+    if id == JOINT { return joint_high(x, from, to, p); }
     let Some(raw) = x.series(TB) else { return Some(Vec::new()) };
     // R4 #813: on an S&P day without a bond bar the bond's last close stands (data handling, as stad11_miser)
     let tb: Vec<f64> = raw.iter().scan(f64::NAN, |last, &v| { if v.is_finite() { *last = v; } Some(*last) }).collect();
@@ -229,6 +239,32 @@ fn vomund(x: &Ctx, from: usize, to: usize, up: bool, g: &dyn Fn(&str, f64) -> f6
     out
 }
 
+/// pdf p.208: buy at the first joint 52-week weekly-close high in a year; sell `hold` weeks later.
+fn joint_high(x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let other = CONFIRM[(g("index", 0.) as usize).min(CONFIRM.len() - 1)];
+    let hold = g("hold", 52.).round().max(1.) as usize;
+    let (Some(dow), Some(b)) = (x.series("DJ_INDUSTRIAL"), x.series(other)) else { return Some(Vec::new()) };
+    // last bar of every finished week (the running week has no close yet)
+    let week = |i: usize| crate::books::atm00::week_of(&x.r[i].date);
+    let ends: Vec<usize> = (0..x.r.len() - 1).filter(|&i| week(i) != week(i + 1)).collect();
+    // a week-end missing from the file (NYSE composite, 1984-11-23) is skipped; at least 50 of the 52 must be there
+    let high = |s: &[f64], w: usize| w >= 52 && s[ends[w]].is_finite() && ends[w - 52..w].iter().all(|&i| !(s[i] > s[ends[w]])) && ends[w - 52..w].iter().filter(|&&i| s[i].is_finite()).count() >= 50;
+    let (mut out, mut last, mut pos) = (Vec::new(), None::<usize>, None::<(usize, usize)>); // pos = entry bar, entry week
+    for (w, &i) in ends.iter().enumerate() {
+        if i > to { break; }
+        if let Some((e, we)) = pos {
+            if w >= we + hold { out.push(mk(1., e, x.c[e], i, x.c[i], "held the set weeks", e, false)); pos = None; }
+        }
+        if !(high(dow, w) && high(b, w)) { continue; }
+        let first = w >= 104 && last.is_none_or(|l| w - l >= 52);
+        last = Some(w);
+        if first && pos.is_none() && i >= from && i < to { pos = Some((i, w)); }
+    }
+    if let Some((e, _)) = pos { out.push(mk(1., e, x.c[e], to, x.c[to], "open", e, true)); }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -256,6 +292,23 @@ mod tests {
         for d in catalogue().iter().filter(|d| matches!(d.id, VS | VU | DAY | MO)) {
             assert!(crate::instrument_policy::check(d, "SPY", false).is_none(), "{}", d.id);
         }
+    }
+    #[test]
+    fn joint_high_is_admitted_on_the_dow() {
+        let d = catalogue().into_iter().find(|d| d.id == JOINT).unwrap();
+        assert!(crate::instrument_policy::reviewed_cash_rule(&d));
+    }
+    #[test]
+    fn a_joint_high_after_a_quiet_year_is_bought_and_held() {
+        // 200 weeks of one bar each (Mondays 7 days apart): flat, then both indices make a new high in week 120
+        let dates: Vec<crate::Row> = (0..200).map(|w| { let c = if w < 120 { 100. - w as f64 * 0.01 } else { 100. + w as f64 };
+            crate::Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + w / 48, 1 + (w % 48) / 4, 1 + (w % 4) * 7), open: c, high: c, low: c, close: c, volume: None } }).collect();
+        let r: &'static [crate::Row] = Box::leak(dates.into_boxed_slice());
+        let mut x = Ctx::new(r, r, &[]);
+        let c: Vec<f64> = r.iter().map(|r| r.close).collect();
+        x.extra.insert("DJ_INDUSTRIAL".into(), c.clone()); x.extra.insert("SPX_INDEX".into(), c);
+        let t = run(JOINT, &x, 0, 199, &BTreeMap::from([("hold".to_string(), 10.)])).unwrap();
+        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.exit_i)).collect::<Vec<_>>(), vec![(120, 130)]);
     }
     #[test]
     fn a_day_without_a_bond_bar_takes_the_last_bond_close() {

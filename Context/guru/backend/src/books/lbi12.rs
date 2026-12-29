@@ -192,7 +192,7 @@ fn sma_local(v: &[f64], w0: usize, e: usize, n: usize) -> Vec<f64> {
     (w0..=e).map(|i| if i + 1 >= w0 + n { v[i + 1 - n..=i].iter().sum::<f64>() / n as f64 } else { f64::NAN }).collect()
 }
 /// Lukac DM: N-day sums of PDM/NDM/TR; returns (PDI, NDI) over the local window.
-fn dm_local(x: &Ctx, w0: usize, e: usize, n: usize) -> (Vec<f64>, Vec<f64>) {
+pub(crate) fn dm_local(x: &Ctx, w0: usize, e: usize, n: usize) -> (Vec<f64>, Vec<f64>) {
     let len = e + 1 - w0;
     let (mut p, mut m, mut tr) = (vec![0.; len], vec![0.; len], vec![0.; len]);
     for i in w0.max(1)..=e {
