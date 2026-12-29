@@ -367,6 +367,11 @@ d("kftsm_trix", "Hutson triple smoothing (TRIX)", "Ch 8/9 · Triple smoothing", 
         ], "Q391 re-open (lane K3, 24 Nov 2026): the book leaves N open (Hochheimer tested several); labelled readings (3): (1) N = 4 weeks by default (the book's four-week rule of the same section; p.weeks changes it); (2) 'Friday' = the last session of each calendar week in the data (the book: 'a number of weeks end on Thursday due to holidays'), the 'closing price of the past N weeks' = the closes of the last sessions of the N weeks before the current one; (3) the signal is taken at that close, a fill at the close of the week-ending session. Book-printed results are for Hochheimer's 1982 futures study (no figure given)."),
         d("kftsm_4wk_final3m", "Four-Week Rule, final three months", "Ch 5 · N-day breakout", "Long/Short", NeedsData("individual futures contracts with delivery months"), &["E|Plot the four-week high/low from 3 months before delivery, 2.5% stop, exit the last day of the month before delivery (p.177)"], ""),
         d("kftsm_dunnigan", "Dunnigan thrust / one-way formula", "Ch 4 · Dunnigan", "Long/Short", NotTestable("'predetermined percentage' and thrust size per market not given"), &["E|Two of four patterns followed by a thrust (p.121-122)"], ""),
+        d("kftsm_percentage_wheat", "Dunnigan Percentage Wheat Method", "Ch 4 · Dunnigan", "Long/Short", Live, &[
+            "F|A swing is a move of at least 2.5 % that takes at least three trading days, or 6 % in fewer (Dunnigan, New Blueprints for Gains in Stocks and Grains, pp.112-113)",
+            "E|\"BUY if prices rise 3 or more days and 2½% or more above the Low Price\" when that low is within 2% of either of the two preceding Bottoms; sell short the same way from the Tops (pp.118-119; Kaufman 5th ed. p.152)",
+            "X|The opposite signal closes and reverses, as the author's test of the same swings holds until the next signal (p.114). No stop",
+        ], "[2 unstated choices, R4 #1207] (1) 'rise 3 or more days' = the signal bar is at least p.days = 3 trading days after the Low; (2) the double-bottom rule is closed only by its opposite signal: no exit of its own is printed. Options: raw_signals = 1 reads the unadjusted contract prices. The book prints no result for this rule."),
         d("kftsm_nofri", "Nofri congestion-phase system", "Ch 4 · Nofri", "Long/Short", Live, &[
             "F|\"The top of the congestion area is defined as a high, which is immediately followed by two consecutive days of lower closing prices; the bottom of the congestion area is a low price followed by two higher days.\" (5th ed. p.156)",
             "E|\"If prices are within a congestion range and have closed in the same direction for two consecutive days, take the opposite position on the close of day two\" (p.155)",
@@ -453,6 +458,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_outside_day" => Some(("kftsm_outside_day", "Outside day with outside close", "")),
         "kftsm_directional_parabolic" => Some(("kftsm_directional_parabolic", "Directional Parabolic", "")),
         "kftsm_regression_channel" => Some(("kftsm_regression_channel", "Regression channel", "")),
+        "kftsm_percentage_wheat" => Some(("kftsm_percentage_wheat", "Percentage Wheat", "")),
         "kftsm_nofri" => Some(("kftsm_nofri", "Nofri congestion phase", "")),
         "kftsm_fc_bb_abx" => Some(("kftsm_fc_bb_abx", "Two-band half-position profit taking", "")),
         "kftsm_trix" => Some(("kftsm_trix", "Hutson log triple smoothing (two-day rule)", "")),
@@ -624,6 +630,29 @@ fn regression_channel(x: &Ctx, from: usize, to: usize, pc: f64, reverse: bool) -
     }
     b.done()
 }
+/// Dunnigan's Percentage Wheat (New Blueprints pp.112-119): 2.5 %/3-day swings; reverse on a 2.5 % turn from a double bottom or top.
+fn percentage_wheat(x: &Ctx, from: usize, to: usize, pc: f64, near: f64, days: usize) -> Vec<Trade> {
+    let mut b = Bk::new(x, from, to);
+    // d: +1 in a downswing (waiting for the rise), -1 in an upswing; `past` = confirmed extremes of each side
+    let (mut d, mut ext, mut past) = (1.0f64, 0usize, [Vec::<f64>::new(), Vec::new()]);
+    for i in 1..=to {
+        let px = |k: usize, lo: bool| if lo { x.l[k] } else { x.h[k] };
+        let base = px(ext, d > 0.);
+        let lvl = base * (1. + d * if i - ext >= days { pc } else { 0.06 });
+        if (px(i, d < 0.) - lvl) * d >= 0. {
+            let side = &mut past[(d < 0.) as usize];
+            if side.iter().rev().take(2).any(|&v| (base / v - 1.).abs() <= near) {
+                let fill = if (x.o[i] - lvl) * d > 0. { x.o[i] } else { lvl };
+                b.go(i, d as i8, fill, "stop", if d > 0. { "2.5 % rise from a double bottom" } else { "2.5 % fall from a double top" });
+            }
+            side.push(base);
+            (d, ext) = (-d, i);
+        } else if (px(i, d > 0.) - base) * d < 0. {
+            ext = i;
+        }
+    }
+    b.done()
+}
 fn s_static(s: &str) -> &'static str {
     catalogue().into_iter().find(|d| d.id == s).map_or("kftsm_other", |d| d.id)
 }
@@ -685,6 +714,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_parabolic" => vec![p("afmin", "Starting AF", 0.02, 0.01, 0.1, 0.01), p("afinc", "AF increment", 0.02, 0.01, 0.1, 0.01), p("afmax", "Maximum AF", 0.2, 0.05, 0.5, 0.01)],
         "kftsm_directional_parabolic" => vec![p("level", "1 = equilibrium point is only a level (enter on the close)", 0., 0., 1., 1.), p("revision", "1 = 1980 ADX exit", 0., 0., 1., 1.)],
         "kftsm_regression_channel" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("reverse", "1 = a break also opens the opposite position", 0., 0., 1., 1.)],
+        "kftsm_percentage_wheat" => vec![p("swing", "Minimum swing and rise from the low (%)", 2.5, 0.5, 10., 0.5), p("near", "Double bottom or top: within (%)", 2., 0., 10., 0.5), p("days", "Fewest trading days from the low or high", 3., 1., 10., 1.)],
         "kftsm_nofri" => vec![p("ticks", "Almost unchanged close (ticks)", 2., 0., 20., 1.), p("cancel", "A break drops: 0 that side, 1 the whole area", 0., 0., 1., 1.), p("nowait", "1 = no waiting periods", 0., 0., 1., 1.), p("stop", "1 = stop at the range edge", 0., 0., 1., 1.)],
         "kftsm_outside_day" => vec![p("length", "Prior range (days)", 1., 1., 5., 1.), p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.), p("stop_ref", "Stop: 0 outside day's extreme (text), 1 prior range (CD code)", 0., 0., 1., 1.)],
         "kftsm_donchian_4wk" => vec![p("weeks", "Calendar weeks", 4., 1., 12., 1.)],
@@ -1776,6 +1806,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm_keyrev_day" => key_reversal_day(x, from, to, g("filter") >= 0.5, g("exit") >= 0.5, g("long") >= 0.5),
         "kftsm_directional_parabolic" => directional_parabolic(x, from, to, u("level") == 1, u("revision") == 1),
         "kftsm_regression_channel" => regression_channel(x, from, to, g("swing") / 100., u("reverse") == 1),
+        "kftsm_percentage_wheat" => percentage_wheat(x, from, to, g("swing") / 100., g("near") / 100., u("days") as usize),
         "kftsm_nofri" => nofri(x, from, to, g("ticks") * x.market_tick(), u("cancel") == 1, u("nowait") == 0, u("stop") == 1),
         "kftsm_outside_day" => outside_day(x, from, to, u("length").max(1), u("hold").max(1), u("stop_ref") == 1),
         "kftsm_donchian_4wk" => donchian_weeks(x, from, to, u("weeks").max(1) as i64),
@@ -2708,6 +2739,16 @@ mod tests {
         let t = run("kftsm_regression_channel", &x, 0, 39, &Params::new()).unwrap();
         assert!(t.iter().any(|t| t.dir < 0.), "no short in a falling channel");
         assert!(t.iter().all(|t| t.dir < 0. || t.legs[0].i < 8));
+    }
+    #[test]
+    fn percentage_wheat_buys_the_rise_from_a_double_bottom() {
+        let mut r = rows(16);
+        for (b, v) in r.iter_mut().zip([103., 102., 101., 100., 101., 102., 104., 105., 104., 103., 101., 100.5, 101., 102., 103.5, 104.]) {
+            (b.open, b.high, b.low, b.close) = (v, v, v, v);
+        }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kftsm_percentage_wheat", &x, 0, 15, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i), (1, 1., 14));
     }
     #[test]
     fn outside_day_follows_arnold_rules() {
