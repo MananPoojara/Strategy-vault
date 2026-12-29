@@ -724,7 +724,8 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
 struct Pos { a: usize, i: usize, px: f64, alloc: f64, open_fill: bool, why: String, dir: f64 }
 
 /// Daily account from the rebalances: (trades, allocation at entry, equity per bar from..=to).
-fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade>, Vec<f64>, Vec<f64>), String> {
+/// net (R4 #1239 (2), ggeai_cppi only): a side's cost is paid on the change in each holding, not on a full sell and rebuy.
+fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: usize, cost: f64, net: bool) -> Result<(Vec<Trade>, Vec<f64>, Vec<f64>), String> {
     let mut ev = ev.iter().filter(|e| e.k >= from && e.k <= to).peekable();
     let (mut cash, mut pos, mut trades, mut alloc, mut eq) = (1.0f64, Vec::<Pos>::new(), vec![], vec![], vec![]);
     let gap = |a: usize, k: usize| format!("needs_data: {} has no price on {} while held; no price is carried or filled in", u.names[a], x.r[k].date);
@@ -733,7 +734,7 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: u
         trades.push(Trade { dir: p.dir, legs: vec![Leg { i: p.i, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: format!("{}: {}; {}", u.names[p.a], p.why, why),
             entry_kind: if p.open_fill && u.names[p.a] != BILLS { "open" } else { "close" }, signal_i: if at_open { k.saturating_sub(1).max(p.i) } else { k }, open, exits: vec![] });
         alloc.push(p.alloc);
-        p.alloc * (1. + p.dir * (px / p.px - 1.) - 2. * cost)
+        p.alloc * (1. + p.dir * (px / p.px - 1.) - if net { 0. } else { 2. * cost })
     };
     for k in from..=to {
         // a year-end rebalance is two events on one bar: sell all (empty hold), then buy the holdings again
@@ -742,12 +743,19 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: u
             let wanted: Vec<usize> = e.hold.iter().map(|h| h.0).collect();
             let (go, stay): (Vec<Pos>, Vec<Pos>) = pos.into_iter().partition(|p| !keep || !wanted.contains(&p.a));
             pos = stay;
+            let held: Vec<(usize, f64)> = if net { go.iter().map(|p| (p.a, p.alloc * (1. + p.dir * (px(p.a) / p.px - 1.)))).collect() } else { vec![] };
             for p in go {
                 let a = p.a;
                 if !ok(px(a)) { return Err(gap(a, k)); }
                 cash += close(p, k, px(a), e.open, false, if e.hold.is_empty() && e.why == "rebalance" { "closed for the year-end rebalance" } else if keep { "sold: left the selection" } else { "closed at the rebalance" }, &mut trades, &mut alloc);
             }
             let new: Vec<(usize, f64)> = e.hold.iter().copied().filter(|h| !pos.iter().any(|p| p.a == h.0)).collect();
+            if net {
+                let was = |a: usize| held.iter().filter(|h| h.0 == a).map(|h| h.1).sum::<f64>();
+                let traded: f64 = new.iter().map(|&(a, w)| (cash * w.abs() - was(a)).abs()).sum::<f64>()
+                    + held.iter().filter(|h| !new.iter().any(|n| n.0 == h.0)).map(|h| h.1).sum::<f64>();
+                cash -= cost * traded;
+            }
             let (pool, count) = (cash, new.len() as f64);
             // slot > 0: each buy is that fraction of account equity, capped by free cash (no rebalancing)
             let equity = cash + pos.iter().map(|p| p.alloc * (1. + p.dir * (px(p.a) / p.px - 1.))).sum::<f64>();
@@ -763,7 +771,7 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: u
         let mut v = cash;
         for p in &pos {
             if !ok(u.c[p.a][k]) { return Err(gap(p.a, k)); }
-            v += p.alloc * (1. + p.dir * (u.c[p.a][k] / p.px - 1.) - cost);
+            v += p.alloc * (1. + p.dir * (u.c[p.a][k] / p.px - 1.) - if net { 0. } else { cost });
         }
         if v <= 0. { return Err(format!("not_testable: the account's equity reached zero on {} (short losses beyond the reserved principal)", x.r[k].date)); }
         eq.push(v);
@@ -925,7 +933,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             }
         }
         let plan = (id != "hbiab_sector_portfolio").then(|| events(id, x, &u, from, to, p)); // the same plan for net and gross
-        let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, match id { "hbqts_rotation" => 0.5, "tywew_sector_sma50" => 1. / 9., _ => 0. }, from, to, cost), None => slots(x, &u, from, to, cost) };
+        let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, match id { "hbqts_rotation" => 0.5, "tywew_sector_sma50" => 1. / 9., _ => 0. }, from, to, cost, id == "ggeai_cppi"), None => slots(x, &u, from, to, cost) };
         let (mut trades, alloc, equity) = sim(cost)?;
         if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
         if matches!(id, "rubpi_floor0" | "ggeai_cppi") { for t in trades.iter_mut().filter(|t| !t.open) { while t.signal_i > t.legs[0].i && crate::connors::filler(x, t.signal_i) { t.signal_i -= 1; } } }
@@ -2607,6 +2615,19 @@ mod tests {
         assert!(f("1999-12-31", 12));
     }
     use super::*;
+    #[test]
+    fn net_costs_are_paid_only_on_what_a_revision_trades() {
+        let spy: Vec<Row> = (1..=2).map(|d| Row { ticker: "SPY".into(), date: format!("2001-01-{d:02}"), open: 10., high: 10., low: 10., close: 10., volume: None }).collect();
+        let x = Ctx::new(&spy, &spy, &[]);
+        let u = U { names: vec!["A", "B"], o: vec![vec![10.; 2]; 2], c: vec![vec![10.; 2]; 2] };
+        let ev = |k, w: f64| Ev { k, open: false, hold: vec![(0, w), (1, 1. - w)], why: String::new() };
+        let plan = [ev(0, 0.5), ev(1, 0.7)];
+        let run = |cost, net| simulate(&x, &u, &plan, false, 0., 0, 1, cost, net).unwrap().2;
+        // buys 1.0 on bar 0 (equity 0.99), moves 0.198 from B to A on bar 1: fee 0.01 x 0.396
+        let eq = run(0.01, true);
+        assert!((eq[0] - 0.99).abs() < 1e-12 && (eq[1] - 0.98604).abs() < 1e-12, "{eq:?}");
+        assert_eq!(run(0., true), run(0., false));
+    }
     #[test]
     fn a_new_vintage_is_funded_after_an_older_one_lost_more_than_its_share() {
         let dates: Vec<String> = (1..=5).map(|d| format!("2001-01-{d:02}")).collect();
