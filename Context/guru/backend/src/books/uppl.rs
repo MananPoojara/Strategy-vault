@@ -33,7 +33,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Two closes back across the 18-day average, or a close beyond the recent correction low / high (pdf p.111-112)"],
             "[3 unstated choices, R4 #1057] (1) a limit order at the average known at the prior close (a gap beyond it fills at the open); (2) the correction low / high is the 10-day extreme before the fill, checked on closes, exit at the next open; (3) one entry per trend, the order stays until the two-day rule turns the trend."),
         more(WDAY, "Day-of-week bias: weekday strong (weak) in both the last 161 days and 5 years", &[
-            "F|\"tracking the percentage of up closes over a short-term 161-day period and over a longer-term five-year period. Anytime a bias is identified and confirmed in both periods, it can be a useful tool for short-term swing trading\" (pdf p.71-72)"],
+            "F|\"tracking the percentage of up closes over a short-term 161-day period and over a longer-term five-year period. Anytime a bias is identified and confirmed in both periods, it can be a useful tool for short-term swing trading\" (pdf p.71-72)",
+            "E|with a confirmed bias, trade that side at the day's open (pdf p.71-72)", "X|out at the same day's close (not printed)."],
             "[4 unstated choices, R4 #1057] (1) bias = at least 55 % up closes of that weekday in both windows (five years = 1260 sessions); (2) enter at that day's open; (3) exit at its close; (4) 45 % or less is the mirrored short. Only closes before the day are counted."),
     ]
 }
