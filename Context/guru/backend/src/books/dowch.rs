@@ -845,7 +845,7 @@ mod tests {
         let on = |k: &str| chart_trades("dowch_rect", &x, 0, c.len() - 1, &Params::from([(k.to_string(), 1.)]));
         assert_eq!(on("weeks").len(), 1); // 2 weeks to 6 months
         let trapped = &on("trap")[0]; // the throwback day closes at 110, back under the 110.2 line
-        assert_eq!((trapped.reason.as_str(), trapped.exit_i == trapped.entry_i), ("back through the broken border", true));
+        assert_eq!((trapped.reason.as_str(), trapped.exit_i == trapped.legs[0].i), ("back through the broken border", true));
         for (id, n) in [("dowch_flag", 2), ("dowch_rect", 2), ("dowch_hs", 1)] { assert_eq!(params(id).unwrap().len(), n, "{id}"); }
         assert_eq!(on("onbreak")[0].entry_kind, "close");
     }
