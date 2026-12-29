@@ -7,23 +7,23 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "alxtt";
 const ID: &str = "alxtt_presidential";
 const PR: [(&str, &str, &[&str]); 5] = [
-    ("alxtt_wm_close", "Alexander W/M on the closing line: buy the close above point 3 of a W (short: M)", &["E|\"A close above the close at 3 confirms the W\" after a low at 4 no lower than 2; sell the mirrored M (pp.32-33). X|stop just beyond the turn used to enter (p.35); out on a new close beyond the previous zigzag turn"]),
-    ("alxtt_price_rules", "Alexander price rules 1-4: three-bar close, reversal, gap and island", &["E|three closes in the upper half, the last in the top 25% (two with a reversal bar or a gap, one with an island); sell mirrored (pp.51-53). X|stop just beyond the price rule (pp.213, 258); opposite signal (p.258)"]),
-    ("alxtt_lindahl", "Alexander price rule 5: Lindahl buy and sell", &["E|within 9 bars of the low bar: take out its high, then a prior bar's low, then a prior bar's high closing above the prior close and the open; sell mirrored within 8 (pp.53-55). X|stop beyond the formation; opposite signal"]),
-    ("alxtt_double_reversal", "Alexander price rule 6: double reversal", &["E|second reversal bar in the same direction within six bars, both closing in the top (bottom) 25% (p.55). X|stop beyond the pattern; opposite signal"]),
-    ("alxtt_three_bars_open", "Alexander three-bars-open: enter with a gap still unfilled on the third day", &["E|\"enter a new trade on a strong close of the third day in the direction of the gapping\" (p.110). X|close beyond the close of the gap (pp.112, 258); opposite signal"]),
+    ("alxtt_wm_close", "Alexander W/M on the closing line: buy the close above point 3 of a W (short: M)", &["E|\"A close above the close at 3 confirms the W\" after a low at 4 no lower than 2; sell the mirrored M (pp.32-33).", "X|stop just beyond the turn used to enter (p.35); out on a new close beyond the previous zigzag turn"]),
+    ("alxtt_price_rules", "Alexander price rules 1-4: three-bar close, reversal, gap and island", &["E|three closes in the upper half, the last in the top 25% (two with a reversal bar or a gap, one with an island); sell mirrored (pp.51-53).", "X|stop just beyond the price rule (pp.213, 258); opposite signal (p.258)"]),
+    ("alxtt_lindahl", "Alexander price rule 5: Lindahl buy and sell", &["E|within 9 bars of the low bar: take out its high, then a prior bar's low, then a prior bar's high closing above the prior close and the open; sell mirrored within 8 (pp.53-55).", "X|stop beyond the formation; opposite signal"]),
+    ("alxtt_double_reversal", "Alexander price rule 6: double reversal", &["E|second reversal bar in the same direction within six bars, both closing in the top (bottom) 25% (p.55).", "X|stop beyond the pattern; opposite signal"]),
+    ("alxtt_three_bars_open", "Alexander three-bars-open: enter with a gap still unfilled on the third day", &["E|\"enter a new trade on a strong close of the third day in the direction of the gapping\" (p.110).", "X|close beyond the close of the gap (pp.112, 258); opposite signal"]),
 ];
 /// R4 #1049 day-trade and band cards (rows 733, 736-739): (id, name, rules, note).
 const TA: [(&str, &str, &[&str], &str); 5] = [
-    ("alxtt_bollinger", "Alexander Bollinger setup, daily", &["E|in the major trend: a second hold at the outer band (20, 2) after a first one, then a turn, with MACD and stochastics turning (pp.140-144). X|opposite band; stop beyond the hold (p.213)."],
+    ("alxtt_bollinger", "Alexander Bollinger setup, daily", &["E|in the major trend: a second hold at the outer band (20, 2) after a first one, then a turn, with MACD and stochastics turning (pp.140-144).", "X|opposite band; stop beyond the hold (p.213)."],
      "Unstated, chosen here: trend = 25-bar average above the 40-bar and price above the 40 (p.57; weekly and monthly not checked); 'sideways' = the two touches within 20 bars; turn = close above the prior close; MACD(12,26) line rising and %K above %D (stochastics 9, 3, 3, p.93). Entry at the next open."),
-    ("alxtt_bollinger_15m", "Alexander Bollinger setup, 15-minute", &["E|the same setup on 15-minute bars (pp.256-260). X|opposite band; stop beyond the hold; Friday close."],
+    ("alxtt_bollinger_15m", "Alexander Bollinger setup, 15-minute", &["E|the same setup on 15-minute bars (pp.256-260).", "X|opposite band; stop beyond the hold; Friday close."],
      "The daily card's readings on 15-minute bars (tick bars are not held). Positions carry overnight, out on Friday's last bar (p.258 item 6)."),
     ("alxtt_pivot_fade", "Alexander forecast high / low fade", &["E|x = (2C+H+L)/4; buy at the predicted low 2x-H, sell at the predicted high 2x-L (pp.254-255)."],
      "Day trade on 1-minute bars. The first level reached is faded; target the other level, else out at the close. No stop is printed for the fade (param stop_frac, 0 = none). Weekly trend filter off by default. The breakout of these levels is the live card stad9_redrover."),
-    ("alxtt_day_gap", "Alexander day-trader gap", &["E|stochastics at 20/80 recently; the open gaps in the direction of the weekly trend (p.255). X|a close back beyond the gap's close (p.258); else the day's close."],
+    ("alxtt_day_gap", "Alexander day-trader gap", &["E|stochastics at 20/80 recently; the open gaps in the direction of the weekly trend (p.255).", "X|a close back beyond the gap's close (p.258); else the day's close."],
      "Entry at the open. Unstated: 'recently' = the last 5 days; weekly trend = 25-week average above the 40-week (p.57); stochastics 9, 3, 3 are printed (p.93). Not modelled: the support / resistance condition (read by eye), so more days qualify than the author would take."),
-    ("alxtt_ma_60", "Alexander 60-minute 25/40 average entry", &["E|25- and 40-bar averages inclined, price returns to them and turns with a strong bar (pp.264-269). X|stop beyond the turn; opposite signal; Friday close."],
+    ("alxtt_ma_60", "Alexander 60-minute 25/40 average entry", &["E|25- and 40-bar averages inclined, price returns to them and turns with a strong bar (pp.264-269).", "X|stop beyond the turn; opposite signal; Friday close."],
      "Simple averages (type unstated), inclined = above the previous bar; touch = a low at or under the 25-bar average in the last 3 bars; strong bar = close in the top 25% and above the prior close (p.265 item 5). Sells mirrored."),
 ];
 

@@ -451,7 +451,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: NOTE, claim: None },
     StrategyDef { id: FOSBACK, name: "Fosback high-low logic index (CMT Level II)", group: "CMT · Level II Trading Systems", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: FOSBACK_SERIES, book: BOOK,
-        rules: &["E|the 10-week average of min(new highs, new lows) / issues falls below 2.5% (pp.551-552). X|rises above 4.05%."],
+        rules: &["E|the 10-week average of min(new highs, new lows) / issues falls below 2.5% (pp.551-552).", "X|rises above 4.05%."],
         notes: FOSBACK_NOTE, claim: None },
     StrategyDef { id: ELDER, name: "Elder weekly new highs - new lows spike (CMT Level II)", group: "CMT · Level II Trading Systems", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: ELDER_SERIES, book: BOOK,
