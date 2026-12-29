@@ -15,7 +15,8 @@ pub const REVIEWED: &[&str] = &["tdnmtt_seq_long", "tdnmtt_seq_short", "tdnmtt_c
     "tdnmtt_plurality", "tdnmtt_tdst", "tdnmtt_tdt", "tdnmtt_pivot", "tdnmtt_tdma1", "tdnmtt_tdma2", "tdnmtt_tj", "tdnmtt_carrie", "tdnmtt_meghan", "tdnmtt_rocke",
     "tdnmtt_spring_lv_pr", "tdnmtt_lv", "tdnmtt_point_reversal",
     "tdnmtt_roc", "tdnmtt_rei", "tdnmtt_demarker",
-    "tdnmtt_fib_intraday", "tdnmtt_double_point", "tdnmtt_channels", "tdnmtt_double_range", "tdnmtt_range_break", "tdnmtt_level10"];
+    "tdnmtt_fib_intraday", "tdnmtt_double_point", "tdnmtt_channels", "tdnmtt_double_range", "tdnmtt_range_break", "tdnmtt_level10",
+    "tdnmtt_rel_retrace", "tdnmtt_abs_retrace"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static str, status: Status,
@@ -125,6 +126,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Single stocks against their market index (SPX for US stocks, NIFTY 50 for NSE). A new high or low = a close beyond every close of the prior 252 days, for the stock and the index [252 and closes: not printed].",
             "E|\"if a stock is recording a new high at the time the overall market is at a new low, the stock will likely be a leader on the upside\" (pdf 163-164): bought at the next open. A new low while the market makes a new high: \"should be a leader in the decline\", sold short.",
             "X|Held until the opposite signal (not printed)."], "3 unstated choices: the yearly window on closes, next-open fill, exit. Delisted stocks are partly missing from the data, which flatters the buy side (DeMark notes many new-low stocks were delisted). No result printed."),
+        d("tdnmtt_rel_retrace", "TD Relative Retracement: qualified breakout of 0.382", "Ch 5 · TD Retracements", "Long/Short", Live, &[
+            "F|Buy side (pdf 104-105): a recent low = the latest low below the days before and after it; go back to the last day with a still lower low (200 days, pdf 114); the highest high between is the Critical Price; levels = low + 0.382 / 0.618 of the difference, and the Magnet Price (that day's close). Sell side mirrored.",
+            "E|Break of the 0.382 level by 2 ticks, qualified by any one of: a down close the day before; an open beyond the level with 2 ticks of follow-through; the level lying beyond yesterday's buying pressure (pdf 105-106, 113). Filled where the last condition is met.",
+            "X|Target the next level (0.618 or the Magnet, whichever is nearer); else out at the first close back through 0.382. All three printed cancellations on the next day (pdf 113-114): open back through the level; open against and a close through the other side's level broken yesterday; no new extreme beyond the entry day's (out at that close)."],
+          "3 unstated choices: what a recent low is, trading the 0.382 level first, the close-back exit. One position at a time; a day that triggers both sides is skipped. No result printed."),
+        d("tdnmtt_abs_retrace", "TD Absolute Retracement: 0.618 x high to 0.382 x high", "Ch 5 · TD Retracements", "Long/Short", Live, &[
+            "F|Levels from the highest high so far: x 0.618 and x 0.382; from the lowest low: x 1.382 and x 1.618. If the next day gaps away from the extreme, that day's close is used instead (pdf 114-119).",
+            "E|A close through 0.618 x high (sold short) or 1.382 x low (bought), with the line qualifiers, at that close.",
+            "X|Target 0.382 x high (1.618 x low); else out at the first close back through the entry level."],
+          "2 unstated choices: the high and low count from the first bar of our data, the close-back exit. Signals are few. No result printed."),
         d("tdnmtt_tdma1", "TD Moving Average I", "Ch 7 · TD moving averages", "Long/Short", Live, &[
             "F|A low above all 12 prior lows shows the 5-day average of lows for 4 days, that day included; a high below all 12 prior highs shows the average of highs (scan pp.136-137).",
             "E|A close through the shown average, confirmed by the next open beyond that level (Fig 7.1): down through the average of lows = short, up through the average of highs = long; filled at the confirming open [not printed].",
@@ -188,6 +199,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "tdnmtt_double_point" => ("tdnmtt_levels", "TD levels and ranges (1997)", "Double TD Point"),
         "tdnmtt_channels" => ("tdnmtt_levels", "TD levels and ranges (1997)", "Channel II"),
         "tdnmtt_double_range" => ("tdnmtt_levels", "TD levels and ranges (1997)", "Double Price Range"),
+        "tdnmtt_rel_retrace" => ("tdnmtt_levels", "TD levels and ranges (1997)", "Relative Retracement"),
+        "tdnmtt_abs_retrace" => ("tdnmtt_levels", "TD levels and ranges (1997)", "Absolute Retracement"),
         "tdnmtt_leader" => ("tdnmtt_levels", "TD levels and ranges (1997)", "New highs, new lows"),
         "tdnmtt_range_break" => ("tdnmtt_levels", "TD levels and ranges (1997)", "Range Projection breakout"),
         "tdnmtt_level10" => ("tdnmtt_levels", "TD levels and ranges (1997)", "Level-10 exhaustion"),
@@ -238,7 +251,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("method", "0 = standard, 1 = alternate", 0., 0., 1., 1.), p("adjust", "Adjusted intersection for periods under eight", 0., 0., 1., 1.), p("alt", "TD Alternative Oscillator entry after a severe reading", 0., 0., 1., 1.)],
         "tdnmtt_demarker" => vec![p("len", "Days summed", 8., 5., 21., 1.), p("band", "Band each side of 50 (29 = 79/21, 10 = 60/40)", 29., 10., 29., 1.), p("dur", "Days beyond the band that make the reading severe", 16., 2., 30., 1.),
             p("ver", "1 = DeMarker I, 2 = DeMarker II", 1., 1., 2., 1.), p("alt", "TD Alternative Oscillator entry after a severe reading", 0., 0., 1., 1.)],
-        "tdnmtt_fib_intraday" | "tdnmtt_range_break" | "tdnmtt_leader" => vec![],
+        "tdnmtt_fib_intraday" | "tdnmtt_range_break" | "tdnmtt_leader" | "tdnmtt_rel_retrace" | "tdnmtt_abs_retrace" => vec![],
         "tdnmtt_double_point" => vec![p("entry", "0 = close of the set's third day, 1 = stop beyond the second point", 0., 0., 1., 1.)],
         "tdnmtt_channels" => vec![p("channel", "TD Channel I, II or III", 2., 1., 3., 1.), p("stock", "The book's stock settings (I and II)", 0., 0., 1., 1.)],
         "tdnmtt_double_range" => vec![p("mult", "Multiple of yesterday's true range", 2., 1.5, 3., 0.1)],
@@ -276,6 +289,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "tdnmtt_double_range" => return Some(double_range(x, from, to, g("mult"))),
         "tdnmtt_range_break" => return Some(range_break(x, from, to)),
         "tdnmtt_leader" => return Some(leader(x, from, to)),
+        "tdnmtt_rel_retrace" => return Some(rel_retrace(x, from, to)),
+        "tdnmtt_abs_retrace" => return Some(abs_retrace(x, from, to)),
         "tdnmtt_level10" => return Some(level10(x, from, to, n("level"), g("fill") >= 0.5)),
         "tdnmtt_plurality" => return Some(plurality(x, from, to, n("len"), g("band"), n("look"))),
         "tdnmtt_tdst" => return Some(tdst(x, from, to, n("setup_n"), n("look"), n("fail_days"))),
@@ -581,6 +596,131 @@ fn range_break(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         let d = if o[i] > half - l[j] { 1.0 } else if o[i] < half - h[j] { -1.0 } else { return None };
         Some(exit(entry(d, i, o[i], "open"), i, c[i], "close of the entry day"))
     }).collect()
+}
+
+/// Prices seen from one side: `s` = -1 negates them, so every downside rule is the upside rule.
+struct Side { s: f64, t: f64, o: Vec<f64>, h: Vec<f64>, l: Vec<f64>, c: Vec<f64> }
+impl Side {
+    fn new(x: &Ctx, to: usize, s: f64) -> Side {
+        let m = |v: &[f64]| v[..=to].iter().map(|a| s * a).collect::<Vec<f64>>();
+        let (h, l) = if s > 0. { (m(&x.h), m(&x.l)) } else { (m(&x.l), m(&x.h)) };
+        Side { s, t: 2. * x.market_tick(), o: m(&x.o), h, l, c: m(&x.c) }
+    }
+    /// TD Line qualifiers (pdf 105-106): where an upside break of `level` on day i is first qualified.
+    fn qualified(&self, i: usize, level: f64) -> Option<f64> {
+        let (o, h, c, t) = (self.o[i], self.h[i], &self.c, self.t);
+        let brk = o.max(level + t);
+        let demand = c[i - 1] + (c[i - 1] - self.l[i - 1].min(c[i - 2]));
+        let at = if c[i - 1] < c[i - 2] { brk }
+            else if o > level { o + t }
+            else if level > demand { brk.max(demand + t) }
+            else { return None };
+        (h >= at).then_some(at)
+    }
+}
+
+/// Per day: (low day, 0.382 level, target) of the latest recent low, seen from side `b`.
+fn retrace_levels(b: &Side) -> Vec<Option<(usize, f64, f64)>> {
+    let mut out = vec![None; b.c.len()];
+    let mut cur: Option<(usize, f64, f64)> = None;
+    for i in 3..b.c.len() {
+        let k = i - 2;
+        if b.l[k] < b.l[k - 1] && b.l[k] < b.l[k + 1] {
+            let low = b.l[k];
+            cur = (k.saturating_sub(200)..k).rev().find(|&j| b.l[j] < low).map(|j| {
+                let m = (j + 1..k).max_by(|&p, &q| b.h[p].total_cmp(&b.h[q])).unwrap_or(k - 1);
+                let r = b.h[m] - low;
+                let first = low + 0.382 * r;
+                let second = low + 0.618 * r;
+                (k, first, if b.c[m] > first && b.c[m] < second { b.c[m] } else { second })
+            });
+        }
+        // the low is broken: its levels are void
+        if cur.is_some_and(|(k, ..)| b.l[i - 1] < b.l[k]) { cur = None; }
+        out[i] = cur;
+    }
+    out
+}
+
+fn rel_retrace(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let sides = [Side::new(x, to, 1.), Side::new(x, to, -1.)];
+    let lv = [retrace_levels(&sides[0]), retrace_levels(&sides[1])];
+    let mut out = vec![];
+    let mut used = [usize::MAX; 2];
+    let mut pos: Option<(usize, f64, usize, Trade)> = None; // side, target, entry day, trade
+    let mut free = from.max(3);
+    for i in from.max(3)..=to {
+        if let Some((n, target, e, t)) = pos.take() {
+            let (b, level) = (&sides[n], lv[n][e].unwrap().1);
+            let other = lv[1 - n][e].map(|v| v.1).filter(|&v| sides[1 - n].h[e] >= v);
+            let next = i == e + 1;
+            let done = if next && b.o[i] < level { Some((b.o[i], "cancelled at the open")) }
+                else if b.h[i] >= target { Some((b.o[i].max(target), "target")) }
+                else if next && other.is_some_and(|v| b.o[i] < b.c[e] && b.c[i] < -v) { Some((b.c[i], "cancelled: other side broke")) }
+                else if next && b.h[i] <= b.h[e] { Some((b.c[i], "cancelled: no follow-through")) }
+                else if b.c[i] < level { Some((b.c[i], "closed back through the level")) }
+                else { None };
+            match done {
+                Some((px, why)) => { out.push(exit(t, i, b.s * px, why)); free = i + 1; }
+                None => pos = Some((n, target, e, t)),
+            }
+        }
+        if pos.is_some() || i < free { continue; }
+        let hits: Vec<(usize, f64, f64)> = (0..2).filter_map(|n| {
+            let (k, level, target) = lv[n][i]?;
+            if used[n] == k { return None; }
+            let at = sides[n].qualified(i, level)?;
+            (at < target).then_some((n, at, target))
+        }).collect();
+        let [(n, at, target)] = hits[..] else { continue };
+        let b = &sides[n];
+        let (level, k) = (lv[n][i].unwrap().1, lv[n][i].unwrap().0);
+        used[n] = k;
+        let t = entry(b.s, i, b.s * at, "stop");
+        if b.h[i] >= target { out.push(exit(t, i, b.s * target, "target")); free = i + 1; }
+        else if b.c[i] < level { out.push(exit(t, i, b.s * b.c[i], "closed back through the level")); free = i + 1; }
+        else { pos = Some((n, target, i, t)); }
+    }
+    if let Some((.., t)) = pos { out.push(still_open(t, x, to)); }
+    out
+}
+
+fn abs_retrace(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    // side 0 buys above 1.382 x the lowest low, side 1 sells below 0.618 x the highest high
+    let sides = [Side::new(x, to, 1.), Side::new(x, to, -1.)];
+    let mut ext = [0usize, 0];
+    let mut out = vec![];
+    let mut pos: Option<(usize, f64, f64, Trade)> = None; // side, level, target (both mirrored), trade
+    for i in 1..=to {
+        let mut levels = [(0., 0.); 2];
+        for n in 0..2 {
+            let k = ext[n];
+            let price = if n == 0 { x.l[k] } else { x.h[k] };
+            let gap = k + 1 < i && if n == 0 { x.l[k + 1] > x.h[k] } else { x.h[k + 1] < x.l[k] };
+            let v = if gap { x.c[k] } else { price };
+            let (a, b) = if n == 0 { (1.382, 1.618) } else { (0.618, 0.382) };
+            levels[n] = (sides[n].s * a * v, sides[n].s * b * v);
+        }
+        if x.l[i] < x.l[ext[0]] { ext[0] = i; }
+        if x.h[i] > x.h[ext[1]] { ext[1] = i; }
+        if i < from.max(2) { continue; }
+        if let Some((n, level, target, t)) = pos.take() {
+            let b = &sides[n];
+            if b.h[i] >= target { out.push(exit(t, i, b.s * b.o[i].max(target), "target")); }
+            else if b.c[i] < level { out.push(exit(t, i, x.c[i], "closed back through the level")); }
+            else { pos = Some((n, level, target, t)); }
+            continue;
+        }
+        let hits: Vec<usize> = (0..2).filter(|&n| {
+            let (b, (level, target)) = (&sides[n], levels[n]);
+            b.c[i] > level && b.c[i - 1] <= level && b.c[i] < target && b.qualified(i, level).is_some()
+        }).collect();
+        if let [n] = hits[..] {
+            if i < to { pos = Some((n, levels[n].0, levels[n].1, entry(sides[n].s, i, x.c[i], "close"))); }
+        }
+    }
+    if let Some((.., t)) = pos { out.push(still_open(t, x, to)); }
+    out
 }
 
 fn leader(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
