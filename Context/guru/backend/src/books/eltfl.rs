@@ -6,12 +6,16 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123"];
 
 const BREAKOUT: &[&str] = &[
     "E|\"More cautious traders buy after an upside breakout and place a stop in the middle of a congestion area ... Reverse this procedure in downtrends.\" (p.79)",
     "X|\"A true upside breakout should not be followed by a pullback into the range\" (p.79): stop in the middle of the area",
     "X|[Book silent] No profit target: the stop moves to the middle of each newer congestion area that forms in the trade's favour.",
+];
+const SPERANDEO: &[&str] = &[
+    "E|\"Sperandeo draws an uptrendline from the lowest low of the move to the highest minor low prior to the highest high ... When that trendline is broken, it gives the first signal of a trend change. The second signal is given when prices retest the recent high and back away from it. The third signal occurs when prices break through the previous minor low. It confirms that the uptrend has reversed.\" (p.88-89)",
+    "X|[Book silent] No exit and no stop are printed: the trade is held until the opposite 1-2-3 is complete.",
 ];
 const TAIL: &[&str] = &[
     "E|\"As soon as you recognize a tail, trade against it.\" (p.88)",
@@ -111,6 +115,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "p.79-80. Four unstated choices: the same congestion area as the breakout card; 'stops reaching new highs (lows)' = the first day without a new extreme; the order is filled at the next open, stop one tick beyond the extreme, no trade if the open is already past the stop or the target; the target is the middle of the zone."),
         d("eltfl_tail", "Trade against a tail sticking out of a congestion area", "Sec 21 · Trendlines", "Long/Short", Live, false, TAIL,
           "p.88-89, Fig 21-1. Four unstated choices: a tail is a day at least twice the average range of the congestion area (the same area as the breakout card), sticking out of one side and closing in the half of the bar nearer the area; the order is filled at the next open and dropped if the open is already past the stop or the target; the target is the far side of the area."),
+        d("eltfl_sperandeo_123", "Sperandeo 1-2-3 trend reversal", "Sec 21 · Trendlines", "Long/Short", Live, false, SPERANDEO,
+          "p.88-90, Fig 21-2. Four unstated choices: a minor high or low is beyond the 3 bars on each side; 'the move' is the last 100 days (the line runs from its highest high to the highest minor high before the lowest low that clears the prices between, mirrored for the other side; breaks and retests are judged on daily closes and minor lows); entry at the next open after the third signal; the trade is reversed by the opposite 1-2-3 (no exit is printed, no stop is added), so trades can last years."),
         d("eltfl_fi2", "Force Index 2-day EMA · 13-day EMA trend, trailing stop entry", "Sec 42 · Force Index", "Long/Short", Live, true, FI2,
           "pp.227-232. Book prints no test results. 'Turns negative' = 2-day EMA of Force Index crosses from >= 0 to < 0 on the close while the 13-day EMA rose that day. Buy stop fills at the open on a gap, else at the stop; protective stop is active from the day after entry. Needs volume (NIFTY 50 from 2000). India = instrument swap only."),
         d("eltfl_ts_elderray", "Triple Screen (1993) · weekly MACD-Histogram + daily Elder-ray", "Sec 43 · Triple Screen", "Long/Short", Live, false, TS_ER,
@@ -142,6 +148,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "eltfl_congestion_break" => ("el_breakout", "Elder support and resistance", "Buy the breakout"),
         "eltfl_false_break" => ("el_breakout", "Elder support and resistance", "Fade the false breakout"),
         "eltfl_tail" => ("el_tail", "Elder tails", "Trade against the tail"),
+        "eltfl_sperandeo_123" => ("el_trendline", "Elder trendlines", "Sperandeo 1-2-3 reversal"),
         "eltfl_fi2" => ("el_force_index", "Elder Force Index", "13-day EMA trend, trailing stop (1993)"),
         "eltfl_ts_elderray" => ("el_triple_screen", "Elder Triple Screen", "1993 · Elder-ray"),
         "eltfl_ts_fi" => ("el_triple_screen", "Elder Triple Screen", "1993 · Force Index (not testable)"),
@@ -179,6 +186,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("n", "Congestion area, days", 10., 5., 60., 1.),
             p("tol", "Days within this percent of the top or bottom count as a touch", 0.5, 0.1, 3., 0.1),
             p("long", "Tail: day's range at least this many times the area's average range", 2., 1., 5., 0.25),
+        ]),
+        "eltfl_sperandeo_123" => Some(vec![
+            p("move", "Days that make up the move", 100., 40., 300., 10.),
+            p("k", "Bars on each side of a minor high or low", 3., 2., 10., 1.),
         ]),
         "eltfl_fi2" => Some(vec![
             p("ema", "Trend EMA length", 13., 5., 30., 1.),
@@ -306,6 +317,43 @@ fn tail(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, long: f64) -> Vec<T
     pos.done(to, x.c[to])
 }
 
+/// True when the third signal of a downtrend reversal is first given by the close of day `t`.
+fn three_signals(h: &[f64], l: &[f64], c: &[f64], t: usize, n: usize, k: usize) -> bool {
+    let w = (t + 1).saturating_sub(n);
+    let low = (w..=t).rev().min_by(|&i, &j| l[i].total_cmp(&l[j])).unwrap(); // lowest low of the move, latest of ties
+    if low == w { return false; }
+    let a = (w..low).max_by(|&i, &j| h[i].total_cmp(&h[j]).then(std::cmp::Ordering::Greater)).unwrap();
+    let line = |b: usize, i: usize| h[a] + (h[b] - h[a]) / (b - a) as f64 * (i - a) as f64;
+    let mut b: Option<usize> = None;
+    for i in a + 1..low.saturating_sub(k) {
+        let minor = i >= k && (i - k..=i + k).all(|j| j == i || h[i] > h[j]);
+        if minor && b.map_or(true, |b| h[i] > h[b]) && (a + 1..i).all(|j| h[j] <= line(i, j) + 1e-9) { b = Some(i); }
+    }
+    let Some(b) = b else { return false };
+    let Some(one) = (low + 1..=t).find(|&i| c[i] > line(b, i)) else { return false };
+    for s in one + 1..(t + 1).saturating_sub(k) {
+        if l[s] > l[low] && (s - k..=s + k).all(|j| j == s || l[s] < l[j]) {
+            let level = h[one..=s].iter().copied().fold(f64::MIN, f64::max);
+            return (s + 1..=t).find(|&i| c[i] > level) == Some(t);
+        }
+    }
+    false
+}
+
+/// p.88-90: stop-and-reverse on the completed 1-2-3, both directions.
+fn sperandeo(x: &Ctx, from: usize, to: usize, n: usize, k: usize) -> Vec<Trade> {
+    let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
+    let (mh, ml, mc) = (neg(&x.l), neg(&x.h), neg(&x.c));
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut order = 0.0;
+    for t in from.max(1)..=to {
+        if order != 0.0 { pos.enter(order, t, x.o[t], "open"); }
+        let (up, down) = (three_signals(&x.h, &x.l, &x.c, t, n, k), three_signals(&mh, &ml, &mc, t, n, k));
+        order = if up && !down { 1.0 } else if down && !up { -1.0 } else { 0.0 };
+    }
+    pos.done(to, x.c[to])
+}
+
 /// p.79-80: fade a breakout on the first day without a new extreme.
 fn false_break(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, off: f64) -> Vec<Trade> {
     let mut pos = crate::books::tselhs::Book::new();
@@ -391,6 +439,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "eltfl_congestion_break" => Some(congestion_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x), g("far_stop") > 0.0)),
         "eltfl_false_break" => Some(false_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x))),
         "eltfl_tail" => Some(tail(x, from, to, u("n"), g("tol"), g("long"))),
+        "eltfl_sperandeo_123" => Some(sperandeo(x, from, to, u("move"), u("k"))),
         "eltfl_adx_wake" => Some(adx_wake(x, from, to, u("n"), g("rise"))),
         "eltfl_fi2" => {
             let e = ema(&x.c, u("ema"));
@@ -480,6 +529,16 @@ mod tests {
         let f = run("eltfl_false_break", &x, 10, 14, &Params::new()).unwrap();
         assert_eq!((f[0].dir, f[0].legs[0].i, f[0].exit_i), (-1.0, 14, 14));
         assert!((f[0].legs[0].px - 102.0).abs() < 1e-9 && (f[0].exit_px - 100.0).abs() < 1e-9);
+    }
+    #[test]
+    fn sperandeo_buys_after_the_third_signal() {
+        // fall from 120, rally to 112 (minor high), new low 90, break of the line, higher low, break of the rally high
+        let path = [110., 115., 120., 114., 108., 104., 108., 112., 106., 100., 96., 92., 90., 94., 98., 103., 108., 104., 100., 97., 100., 103., 106., 109., 110., 111.];
+        let r: Vec<Row> = path.iter().enumerate().map(|(i, &c)| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: c, high: c + 0.5, low: c - 0.5, close: c, volume: Some(1.0) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("eltfl_sperandeo_123", &x, 1, path.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir), (1, 1.0));
+        assert!(x.c[t[0].legs[0].i - 1] > 108.5);
     }
     #[test]
     fn tail_is_faded_with_the_stop_halfway() {
