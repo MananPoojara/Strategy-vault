@@ -900,6 +900,8 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "maetf_ultimate" => vec!["AGG", "ICF", "EFA", "SPY", BILLS, "IWM", "IWF", "IWD", "IWO", "IWN"],
             "alpha_rising_assets" => RISING.to_vec(),
             "alpha_dyn_treasuries" => TREASURY.to_vec(),
+            // universe=1: sector ETFs in place of the Fidelity Select funds of pdf 270-271 (not held; declared adaptation)
+            "fgitc_rotation" if p.get("universe").copied().unwrap_or(0.) >= 0.5 => SECTORS.to_vec(),
             "fgitc_rotation" | "pnf_rs_matrix" => COUNTRIES.to_vec(),
             "pnf_rs_pair" => vec![if p.get("pair").copied().unwrap_or(1.) >= 1.5 { "EFA" } else { "AGG" }, "SPY"],
             "pnf_rs_columns" => SECTORS.iter().copied().chain(["SPY"]).collect(),

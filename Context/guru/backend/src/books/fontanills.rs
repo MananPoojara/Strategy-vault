@@ -143,7 +143,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fgtofd_putvol" => vec![p("mode", "0 = put volume indicator 1.80 / 0.60 (p.96-97), 1 = 5-day put:call above +1SD (p.96)", 0., 0., 1., 1.), p("hi", "Buy: put volume indicator above", 1.8, 1.2, 3., 0.1), p("lo", "Sell: put volume indicator below", 0.6, 0.2, 1., 0.1)],
         "fgtofd_butterfly" => vec![], // option account
         "fgtofd_roc34" => vec![p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
-        "fgitc_rotation" => vec![p("fill", "Rebalance fill: 0 = the month's last close (default), 1 = the next session's open", 0., 0., 1., 1.)], // lane K54: books::rotation
+        "fgitc_rotation" => vec![p("fill", "Rebalance fill: 0 = the month's last close (default), 1 = the next session's open", 0., 0., 1., 1.),
+            p("universe", "0 = the Table 11.8 country ETFs, 1 = US sector ETFs, for the Fidelity Select funds of pdf 270-271 (not held)", 0., 0., 1., 1.)], // lane K54: books::rotation
         _ => return None,
     })
 }
