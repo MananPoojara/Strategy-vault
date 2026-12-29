@@ -771,7 +771,7 @@ fn ema(v: &[f64], n: usize) -> Vec<f64> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
+    if (!reviewed(id) && id != "schmacd_rank") || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     if id == "schmacd_sr_break" {
