@@ -41,6 +41,27 @@ pub fn validate_reviewed(id: &str, p: &Params) -> Option<&'static str> {
     None
 }
 
+pub const DOW_SERIES: &[&str] = &["DJ_INDUSTRIAL", "DJ_TRANSPORT", "DJ_UTILITY"];
+
+/// One average by day: +1 after a close above the last rally high, -1 after a close below the last decline low, 0 before either.
+/// A high or low is fixed once the close turns `pct` percent from it.
+fn dow_trend(c: &[f64], pct: f64) -> Vec<i8> {
+    let f = pct / 100.;
+    let (mut top, mut bot, mut dir, mut state) = (f64::NAN, f64::NAN, 0i8, 0i8);
+    let (mut high, mut low): (Option<f64>, Option<f64>) = (None, None);
+    c.iter().map(|&v| {
+        if v.is_finite() {
+            top = if top.is_nan() { v } else { top.max(v) };
+            bot = if bot.is_nan() { v } else { bot.min(v) };
+            if dir >= 0 && v <= top * (1. - f) { high = Some(top); dir = -1; bot = v; }
+            else if dir <= 0 && v >= bot * (1. + f) { low = Some(bot); dir = 1; top = v; }
+            if high.is_some_and(|h| v > h) { state = 1; }
+            if low.is_some_and(|l| v < l) { state = -1; }
+        }
+        state
+    }).collect()
+}
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef {
         id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None,
@@ -128,9 +149,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kfsc_high_momentum", "High-momentum threshold trading", "Ch 14 · Momentum", "Long/Short", NotTestable("rules not defined: the ±15 threshold is fitted to one AOL chart and the exit is vague (from part of a day to 'two or three days', p.210-211)"), &[
             "E|\"trading in the direction of the trend only when momentum exceeds a high threshold level (for example, +15)\" (p.211)",
         ], ""),
-        d("kfsc_dow_theory", "Dow Theory bull/bear signals", "Ch 18 · Dow Theory", "Long/Short", NotTestable("held on unstated details, not on data (lane U2, 19 Nov 2026: Dow Transports and Utilities, Norgate $DJT/$DJU, are held): at least 5 - (1) swing size ('perhaps 10 percent'), (2) rally/decline measured on closes or intraday extremes, (3) how many days may separate the confirming averages, (4) which two of DJIA/DJT/DJU confirm, (5) how far a break of the previous low/high must go; more than the 4 R4 #339/#343 allow (p.262-273)"), &[
-            "E|\"The bull market signal is at the point where prices confirm the uptrend by moving above the high of the previous rally. The bear market signal occurs on a break below the low of the previous decline\" (p.264-265)",
-        ], ""),
+        StrategyDef { needs_series: DOW_SERIES, ..d("kfsc_dow_theory", "Dow Theory: two of the three Dow averages confirm (10% swings, closes)", "Ch 18 · Dow Theory", "Long", Live, &[
+            "F|\"For a bull or bear market to exist, two of the three major averages (DJIA, DJT, DJU) must confirm the direction.\" (p.269); \"Only Closing Prices Are Used\" (p.269); \"A trend should be assumed to continue in effect until its reversal has been definitely signaled.\" (p.269)",
+            "E|\"The bull market signal is at the point where prices confirm the uptrend by moving above the high of the previous rally.\" (p.264-265)",
+            "X|\"The bear market signal occurs on a break below the low of the previous decline\" (p.265)",
+        ], "The card trades the chosen index or ETF close; the signals come from the Dow Jones Industrial, Transportation and Utility closes (Norgate, to 2020-09). A rally high or decline low is a close from which the average then turned by the swing size (p.265: support and resistance levels about 10 percent apart). Each average stays bullish or bearish until its own opposite signal; the market is bullish while at least two are bullish and bearish while at least two are bearish. Long or flat. Option p.averages=1: the traded series' own closes alone, without confirmation. [Unstated choices, honest count 3] (1) 10% as the swing size (printed as \"perhaps 10 percent\"); (2) no time limit between confirmations: a signal stands until reversed; (3) fill at the signal-day close, long or flat.") },
     ]
 }
 
@@ -153,6 +176,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kfsc_regression_band" => vec![p("n", "Regression days (60)", 60., 10., 250., 5.), p("nsd", "Deviations of the price changes (2)", 2., 0.5, 4., 0.5),
             p("fill", "Fill: 0 = the signal close, 1 = next open", 0., 0., 1., 1.), p("reverse", "1 = reverse at the far band, 0 = close only", 1., 0., 1., 1.)],
         "kfsc_trendline" => vec![p("swing", "Minimum swing, % of the close (5)", 5., 1., 30., 0.5), p("aggressive", "1 = buy/sell at the intraday penetration", 0., 0., 1., 1.), p("room", "Room past the line, share of the last swing (book: about 0.10)", 0., 0., 0.5, 0.05)],
+        "kfsc_dow_theory" => vec![p("swing", "Swing size, percent of the average (about 10)", 10., 1., 30., 0.5), p("averages", "3 = two of the three Dow averages, 1 = the traded series alone", 3., 1., 3., 2.)],
         "kfsc_pct_band" => vec![p("period", "Selected source MA period", 20., 20., 20., 1.), p("pct", "Selected band (%): upper MA×1.05, lower MA/1.05", 5., 5., 5., 1.)],
         "kfsc_bollinger" => vec![p("period", "Selected source MA / sample-SD period", 20., 20., 20., 1.), p("nsd", "Selected price-level sample SDs (literal Excel formula)", 2., 2., 2., 1.)],
         "kfsc_two_ma" => vec![p("slow", "Selected example slow SMA", 80., 80., 80., 1.), p("fast", "Selected example fast SMA", 10., 10., 10., 1.)],
@@ -480,6 +504,28 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             b.done()
         }
+        "kfsc_dow_theory" => {
+            let sw = g("swing");
+            let trends: Vec<Vec<i8>> = if g("averages") < 2. {
+                vec![dow_trend(c, sw)]
+            } else {
+                let mut v = vec![];
+                for name in DOW_SERIES {
+                    let s = x.series(name)?;
+                    if s.len() != n { return None; }
+                    v.push(dow_trend(s, sw));
+                }
+                v
+            };
+            let need = trends.len() / 2 + 1;
+            let mut st = 0i8;
+            let tgt: Vec<i8> = (0..n).map(|i| {
+                if trends.iter().filter(|t| t[i] == 1).count() >= need { st = 1; }
+                else if trends.iter().filter(|t| t[i] == -1).count() >= need { st = 0; }
+                st
+            }).collect();
+            super::rbtie::target_trades(x, &tgt, from, to, false, "two averages turned bearish")
+        }
         "kfsc_pct_band" => {
             let ma = avg_n(c, u("period").max(1));
             let f = 1. + g("pct") / 100.;
@@ -576,6 +622,11 @@ mod tests {
         assert_eq!(t[0].legs[0].i, 8);
         // rising line (6,95)-(10,100): 103.75 at bar 13 (close 110), 105 at bar 14 (close 104, under)
         assert_eq!((t[0].exit_i, t[0].exit_px), (14, 104.));
+    }
+    #[test]
+    fn dow_average_turns_on_closes_beyond_the_last_swing() {
+        // 100 -> 120, 10% fall fixes the high at 120, rise fixes the low at 105; above 120 = bull, below 105 = bear
+        assert_eq!(dow_trend(&[100., 120., 105., 119., 121., 108., 104.], 10.), vec![0, 0, 0, 0, 1, 1, -1]);
     }
     fn mk(hlc: &[(f64, f64, f64)]) -> Vec<Row> {
         hlc.iter().enumerate().map(|(i, &(h, l, c))| Row { ticker: "T".into(), date: format!("1996-01-{:02}", i + 1), open: c, high: h, low: l, close: c, volume: None }).collect()
@@ -825,4 +876,10 @@ pub const ADMISSION_TRENDLINE: crate::instrument_policy::Admission = crate::inst
     reviewed: |def: &crate::connors::StrategyDef| def.book == "kfsc" && def.id == "kfsc_trendline",
     label: "Kaufman's trendline penetration (p.28-32) on daily bars of indices, ETFs and stocks, US and India, with lines through automatic 5% swing points; which points carry a line is our reading.",
     basis: "A Short Course in Technical Trading p.28-32; R4 #1201 row 4326",
+};
+
+pub const ADMISSION_DOW: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "kfsc" && def.id == "kfsc_dow_theory",
+    label: "Kaufman's Dow Theory confirmation (p.264-269): signals from the Dow Industrial, Transportation and Utility closes (to 2020-09), traded on the chosen index or ETF; 10% swings.",
+    basis: "A Short Course in Technical Trading p.264-269; R4 #1201 row 4415, reopened R4 #1210",
 };
