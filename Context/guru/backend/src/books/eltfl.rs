@@ -6,7 +6,18 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break"];
+
+const BREAKOUT: &[&str] = &[
+    "E|\"More cautious traders buy after an upside breakout and place a stop in the middle of a congestion area ... Reverse this procedure in downtrends.\" (p.79)",
+    "X|\"A true upside breakout should not be followed by a pullback into the range\" (p.79): stop in the middle of the area",
+    "X|[Book silent] No profit target: the stop moves to the middle of each newer congestion area that forms in the trade's favour.",
+];
+const FALSE_BREAK: &[&str] = &[
+    "E|\"They wait until an upside breakout stops reaching new highs or a downside breakout stops making new lows. Then they pounce - they fade the breakout (trade against it)\" (p.79-80)",
+    "X|\"place a protective stop at the latest extreme point\" (p.80)",
+    "X|\"a big profit potential from a pullback into the congestion zone\" (p.80): target in the middle of the zone",
+];
 
 const EMA_DIP: &[&str] = &[
     "F|\"When an EMA rises, trade that market from the long side.\" \"When the EMA falls ... trade that market from the short side.\" \"When the EMA goes flat ... Do not trade using a trend-following method.\" (13-day EMA, Fig 25-2; p.125-126, PDF p.140-141)",
@@ -89,6 +100,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "[Declared readings] The source is the Spanish edition (Vivir del trading, PDF p.172-173). Four unstated choices: the stop is the lowest low (highest high) of the days the ADX was below both lines; one day below both lines is enough; besides the stop, the trade is closed when the two Directional lines cross against it (rule 1); daily bars. DI and ADX use Wilder smoothing (p.169 says any moving average). The stop can come from an earlier spell below the lines if no 4-point rise came in between. Entry at the close of the signal day. The book prints no result."),
         d("eltfl_ema_dip", "13-day EMA: buy the dip to a rising average, sell the rally to a falling one", "Sec 25 · Moving Averages", "Long/Short", Live, false, EMA_DIP,
           "p.125-126. Four unstated choices: the order is a limit at the previous close's 13-day EMA ('near' = option near, percent beyond the average); it fills at that price, or at the open if the day opens beyond it; a minor low (high) is a bar with a higher low (lower high) on each side, and the stop is one tick beyond the latest one beyond the fill price; the trade is also closed at the next open after the EMA turns against it. Rising = above the previous day's value; an unchanged value is flat (no new order). Break-even: from the bar after a close beyond both the EMA and the entry price. Book prints no result."),
+        d("eltfl_congestion_break", "Buy the breakout of a congestion area, stop in its middle", "Sec 19 · Support and Resistance", "Long/Short", Live, false, BREAKOUT,
+          "p.77-79. Three unstated choices: a congestion area is the last 10 days (the book's 2-week minimum) in which two separate days came within 0.5% of the highest high and two of the lowest low; the entry is a stop order one tick beyond the area (open if it gaps past; if both sides are reached, the one nearer the open); no exit is printed, so the stop moves to the middle of each newer area in the trade's favour. Stop below the whole area = printed alternative (option)."),
+        d("eltfl_false_break", "Fade the false breakout of a congestion area", "Sec 19 · Support and Resistance", "Long/Short", Live, false, FALSE_BREAK,
+          "p.79-80. Four unstated choices: the same congestion area as the breakout card; 'stops reaching new highs (lows)' = the first day without a new extreme; the order is filled at the next open, stop one tick beyond the extreme, no trade if the open is already past the stop or the target; the target is the middle of the zone."),
         d("eltfl_fi2", "Force Index 2-day EMA · 13-day EMA trend, trailing stop entry", "Sec 42 · Force Index", "Long/Short", Live, true, FI2,
           "pp.227-232. Book prints no test results. 'Turns negative' = 2-day EMA of Force Index crosses from >= 0 to < 0 on the close while the 13-day EMA rose that day. Buy stop fills at the open on a gap, else at the stop; protective stop is active from the day after entry. Needs volume (NIFTY 50 from 2000). India = instrument swap only."),
         d("eltfl_ts_elderray", "Triple Screen (1993) · weekly MACD-Histogram + daily Elder-ray", "Sec 43 · Triple Screen", "Long/Short", Live, false, TS_ER,
@@ -117,6 +132,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "eltfl_adx_wake" => ("el_directional", "Elder Directional System", "ADX wake-up, 4 points"),
         "eltfl_ema_dip" => ("el_ema_dip", "Elder 13-day EMA", "Buy the dip / sell the rally"),
+        "eltfl_congestion_break" => ("el_breakout", "Elder support and resistance", "Buy the breakout"),
+        "eltfl_false_break" => ("el_breakout", "Elder support and resistance", "Fade the false breakout"),
         "eltfl_fi2" => ("el_force_index", "Elder Force Index", "13-day EMA trend, trailing stop (1993)"),
         "eltfl_ts_elderray" => ("el_triple_screen", "Elder Triple Screen", "1993 · Elder-ray"),
         "eltfl_ts_fi" => ("el_triple_screen", "Elder Triple Screen", "1993 · Force Index (not testable)"),
@@ -138,6 +155,17 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("ema", "Trend EMA length", 13., 5., 30., 1.),
             p("near", "Order this many percent before the EMA (0 = at it, negative = beyond it)", 0., -2., 2., 0.25),
             p("ticks", "Ticks beyond the minor low or high for the stop", 1., 0., 2., 1.),
+        ]),
+        "eltfl_congestion_break" => Some(vec![
+            p("n", "Congestion area, days", 10., 5., 60., 1.),
+            p("tol", "Days within this percent of the top or bottom count as a touch", 0.5, 0.1, 3., 0.1),
+            p("ticks", "Ticks beyond the area for the orders", 1., 0., 2., 1.),
+            p("far_stop", "Stop: 0 = middle of the area, 1 = beyond its far side", 0., 0., 1., 1.),
+        ]),
+        "eltfl_false_break" => Some(vec![
+            p("n", "Congestion area, days", 10., 5., 60., 1.),
+            p("tol", "Days within this percent of the top or bottom count as a touch", 0.5, 0.1, 3., 0.1),
+            p("ticks", "Ticks beyond the extreme for the stop", 1., 0., 2., 1.),
         ]),
         "eltfl_fi2" => Some(vec![
             p("ema", "Trend EMA length", 13., 5., 30., 1.),
@@ -187,6 +215,81 @@ fn adx_wake(x: &Ctx, from: usize, to: usize, n: usize, rise: f64) -> Vec<Trade> 
         if t < from || side == 0.0 || side == pos.side() { continue; }
         stop = if side > 0.0 { lo } else { hi };
         pos.enter(side, t, x.c[t], "close");
+    }
+    pos.done(to, x.c[to])
+}
+
+/// (top, bottom) of the n days before `t`, if two separate days came within `tol` percent of each side.
+fn congestion(x: &Ctx, t: usize, n: usize, tol: f64) -> Option<(f64, f64)> {
+    if t < n { return None; }
+    let top = x.h[t - n..t].iter().copied().fold(f64::MIN, f64::max);
+    let bot = x.l[t - n..t].iter().copied().fold(f64::MAX, f64::min);
+    let twice = |hit: &dyn Fn(usize) -> bool| {
+        let first = (t - n..t).find(|&i| hit(i));
+        let last = (t - n..t).rev().find(|&i| hit(i));
+        matches!((first, last), (Some(a), Some(b)) if b >= a + 2)
+    };
+    (twice(&|i| x.h[i] >= top * (1.0 - tol / 100.0)) && twice(&|i| x.l[i] <= bot * (1.0 + tol / 100.0))).then_some((top, bot))
+}
+
+/// p.79: stop order beyond the congestion area, stop in its middle, moved to the middle of newer areas.
+fn congestion_break(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, off: f64, far_stop: bool) -> Vec<Trade> {
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut stop = f64::NAN;
+    for t in from.max(1)..=to {
+        let area = congestion(x, t, n, tol);
+        let d = pos.side();
+        if d == 0.0 {
+            let Some((top, bot)) = area else { continue };
+            let (buy, sell) = (top + off, bot - off);
+            let (mut up, mut down) = (x.h[t] >= buy, x.l[t] <= sell);
+            if up && down {
+                up = x.o[t] >= buy || (x.o[t] > sell && buy - x.o[t] <= x.o[t] - sell);
+                down = !up;
+            }
+            if !up && !down { continue; }
+            let side = if up { 1.0 } else { -1.0 };
+            stop = if far_stop { if up { sell } else { buy } } else { (top + bot) / 2.0 };
+            pos.enter(side, t, if up { x.o[t].max(buy) } else { x.o[t].min(sell) }, "stop");
+        } else if let Some((top, bot)) = area {
+            let new = if far_stop { if d > 0.0 { bot - off } else { top + off } } else { (top + bot) / 2.0 };
+            if d * (new - stop) > 0.0 && d * (x.c[t - 1] - new) > 0.0 { stop = new; }
+        }
+        let d = pos.side();
+        if if d > 0.0 { x.l[t] <= stop } else { x.h[t] >= stop } {
+            let gap = pos.entry_bar() != Some(t) && d * (x.o[t] - stop) < 0.0;
+            pos.exit(t, if gap { x.o[t] } else { stop }, "stop in the congestion area");
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// p.79-80: fade a breakout on the first day without a new extreme.
+fn false_break(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, off: f64) -> Vec<Trade> {
+    let mut pos = crate::books::tselhs::Book::new();
+    let (mut stop, mut target) = (f64::NAN, f64::NAN);
+    let mut broke: Option<(f64, f64, f64)> = None; // breakout side, latest extreme, middle of the area
+    let mut order = 0.0; // side to take at this open
+    for t in from.max(1)..=to {
+        if order != 0.0 && order * (x.o[t] - stop) > 0.0 && order * (target - x.o[t]) > 0.0 { pos.enter(order, t, x.o[t], "open"); }
+        order = 0.0;
+        let d = pos.side();
+        if d != 0.0 {
+            let later = pos.entry_bar() != Some(t);
+            if if d > 0.0 { x.l[t] <= stop } else { x.h[t] >= stop } {
+                pos.exit(t, if later && d * (x.o[t] - stop) < 0.0 { x.o[t] } else { stop }, "stop at the latest extreme");
+            } else if if d > 0.0 { x.h[t] >= target } else { x.l[t] <= target } {
+                pos.exit(t, if later && d * (x.o[t] - target) > 0.0 { x.o[t] } else { target }, "back into the zone");
+            }
+            continue;
+        }
+        if let Some((s, peak, mid)) = broke {
+            let ext = if s > 0.0 { x.h[t] } else { x.l[t] };
+            if s * (ext - peak) > 0.0 { broke = Some((s, ext, mid)); } else { order = -s; stop = peak + s * off; target = mid; broke = None; }
+        } else if let Some((top, bot)) = congestion(x, t, n, tol) {
+            let (up, down) = (x.h[t] > top, x.l[t] < bot);
+            if up != down { broke = Some(if up { (1.0, x.h[t], (top + bot) / 2.0) } else { (-1.0, x.l[t], (top + bot) / 2.0) }); }
+        }
     }
     pos.done(to, x.c[to])
 }
@@ -243,6 +346,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let never = |_: usize, _: f64| false;
     match id {
         "eltfl_ema_dip" => Some(ema_dip(x, from, to, u("ema"), g("near"), g("ticks") * tick(x))),
+        "eltfl_congestion_break" => Some(congestion_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x), g("far_stop") > 0.0)),
+        "eltfl_false_break" => Some(false_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x))),
         "eltfl_adx_wake" => Some(adx_wake(x, from, to, u("n"), g("rise"))),
         "eltfl_fi2" => {
             let e = ema(&x.c, u("ema"));
@@ -316,6 +421,22 @@ mod tests {
         let h = macd_hist(&v, 12, 26, 9);
         let want = if h[k] > h[k - 1] { 1 } else if h[k] < h[k - 1] { -1 } else { 0 };
         assert_eq!(live[i], want);
+    }
+    #[test]
+    fn congestion_break_and_fade() {
+        // 12 days swinging between 99 and 101, a breakout day to 103, one day without a new high, then back inside
+        let day = |i: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(1.0) };
+        let mut r: Vec<Row> = (0..12).map(|i| day(i, 100.0, 101.0, 99.0, 100.0)).collect();
+        r.push(day(12, 100.5, 103.0, 100.5, 102.5));
+        r.push(day(13, 102.0, 102.5, 101.5, 102.0));
+        r.push(day(14, 102.0, 102.2, 99.5, 99.8));
+        let x = Ctx::new(&r, &r, &[]);
+        let b = run("eltfl_congestion_break", &x, 10, 14, &Params::new()).unwrap();
+        assert_eq!((b[0].legs[0].i, b[0].exit_i), (12, 14));
+        assert!((b[0].legs[0].px - 101.01).abs() < 1e-9 && (b[0].exit_px - 100.0).abs() < 1e-9);
+        let f = run("eltfl_false_break", &x, 10, 14, &Params::new()).unwrap();
+        assert_eq!((f[0].dir, f[0].legs[0].i, f[0].exit_i), (-1.0, 14, 14));
+        assert!((f[0].legs[0].px - 102.0).abs() < 1e-9 && (f[0].exit_px - 100.0).abs() < 1e-9);
     }
     #[test]
     fn ema_dip_limit_stop_and_breakeven() {
