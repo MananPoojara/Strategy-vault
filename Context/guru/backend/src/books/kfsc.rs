@@ -529,6 +529,8 @@ fn band_ct(x: &Ctx, from: usize, to: usize, lo: &[f64], mid: &[f64], up: &[f64])
 
 // ---------------------------------------------------------------- run
 
+const TIE: f64 = 1e-9;
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if validate_reviewed(id,p).is_some() {return None;}
@@ -578,18 +580,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         if i >= from && dir != 0 { b.at_close(i, -dir, "Fibonacci time target"); }
                     }
                 } else if id == "kfsc_channel" {
+                    // a close exactly on a line or zone edge must not be decided by float rounding
                     if let (true, Some(y), Some(&(a, pa))) = (i >= from.max(2), line(&lo, false, i), lo.last()) {
                         // parallel line through the highest high since the older trendline point
                         let q = lo[..lo.len() - 1].iter().rev().find(|q| q.1 < pa).map_or(a, |q| q.0);
                         let slope = y - line(&lo, false, i - 1).unwrap_or(y);
                         let width = (q..i).map(|j| x.h[j] - (y - slope * (i - j) as f64)).fold(0.0f64, f64::max);
                         if b.pos() == 0 {
-                            if c[i] >= y && c[i] <= y + zone * width && c[i] > c[i - 1] && c[i - 1] <= c[i - 2] {
+                            if c[i] >= y - TIE && c[i] <= y + zone * width + TIE && c[i] > c[i - 1] && c[i - 1] <= c[i - 2] {
                                 b.at_close(i, 1, "turn up in the lower zone of the channel");
                             }
-                        } else if c[i] >= y + (1. - zone) * width {
+                        } else if c[i] >= y + (1. - zone) * width - TIE {
                             b.at_close(i, 0, "upper zone of the channel");
-                        } else if c[i] < y {
+                        } else if c[i] < y - TIE {
                             b.at_close(i, 0, "close below the channel trendline");
                         }
                     }
@@ -598,18 +601,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if b.pos() == 0 {
                         if let (Some(y), Some(y1)) = (line(&hi, true, i), line(&hi, true, i - 1)) {
                             let (y, y1) = (y + slack, y1 + slack);
-                            if agg && c[i - 1] <= y1 && x.h[i] > y && y > 0. {
+                            if agg && c[i - 1] <= y1 + TIE && x.h[i] > y + TIE && y > 0. {
                                 b.go(i, 1, x.o[i].max(y), "stop", "penetrated the downtrend line");
-                            } else if !agg && c[i - 1] <= y1 && c[i] > y {
+                            } else if !agg && c[i - 1] <= y1 + TIE && c[i] > y + TIE {
                                 b.at_close(i, 1, "close above the downtrend line");
                             }
                         }
                     } else if let (Some(y), Some(y1)) = (line(&lo, false, i), line(&lo, false, i - 1)) {
                         let (y, y1) = (y - slack, y1 - slack);
-                        if agg && c[i - 1] >= y1 && x.l[i] < y {
+                        if agg && c[i - 1] >= y1 - TIE && x.l[i] < y - TIE {
                             let px = x.o[i].min(y);
                             b.exit(i, px, "penetrated the uptrend line");
-                        } else if !agg && c[i - 1] >= y1 && c[i] < y {
+                        } else if !agg && c[i - 1] >= y1 - TIE && c[i] < y - TIE {
                             b.at_close(i, 0, "close below the uptrend line");
                         }
                     }
