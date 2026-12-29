@@ -15,6 +15,12 @@ const NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] 
 const BW: &str = "cpab_big_w";
 const BWE: &str = "cpab_big_w_early";
 const BWE_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF p.61): draw a down-sloping line from the launch price so that it touches the peak between the two bottoms, and buy when price touches it, before the pattern is confirmed. The order rests at the line from the bar after the second bottom is known (five bars), and fills at the open if the open is already above the line. Choices: (1) the two bottoms within 5 percent; (2) the launch price is the highest high of the 60 bars before the first bottom; (3) the exit is the one of the confirmed big W (stop a penny below the lower bottom, sell at the launch price, pp.50, 53), the page of this entry prints none; (4) the steep fall and the W shape are not coded, only the height test. A bar that reaches both the line and the stop counts the stop. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const W: usize = 5; // bars each side of a minor high: about a week (PDF p.543)
+const BACK: usize = 60;
+const TOL: f64 = 0.05;
+const PENNY: f64 = 0.01;
+const BBM: &str = "cpab_busted_big_m";
+const BBM_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.25-26): a big M that confirms (close below the valley), drops less than 10 percent below the valley and then closes above the taller peak has busted; buy at the open the next day, stop a penny below the bottom of the pattern. Choices: (1) the two peaks within 5 percent; (2) the launch price is the lowest low of the 60 bars before the first peak; (3) the steep rise and M shape are not coded, only the height test; (4) no exit is printed: sell at the close 252 sessions after the entry. The bottom of the pattern is read as the valley between the peaks (not the low reached after the breakout). A later confirmed big M replaces the one being watched. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const BW_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.47-48, 50, 53, 63): a big W is a steep fall from the launch price to two bottoms near the same price; buy at the open the day after a close above the peak between them (p.50 step 7, the book also allows an order a penny above the peak), stop a penny below the lower bottom, sell at the launch price (p.53 step 5). Bottoms are minor lows at least about a week apart. Choices: (1) the two bottoms within 5 percent (the book gives under 2 percent on average and allows variation); (2) the launch price is the highest high of the 60 bars before the first bottom; (3) the steep fall and the W shape are not objective and are not coded, only the height test (launch price above the middle peak by at least the peak's height above the higher bottom; the book says often twice); (4) the stop stays where it was placed (p.53 also suggests trailing it, with no rule). The trend filters of steps 2-5 are not coded. An open already past the stop or the launch price closes the new trade at that open. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -42,6 +48,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"The stock must confirm the big W by closing above the price of the peak between the two valleys\"; \"buy at the open the next day\" (PDF p.50)",
             "X|\"Place a stop-loss order a penny below the bottom of the big W\"; \"the stock will rise to the launch price before the trend reverses. Close out your position then\" (PDF pp.50, 53)"],
         notes: BW_NOTE, claim: None },
+        StrategyDef { id: BBM, name: "Bulkowski busted big M: buy after a failed breakdown closes above the taller peak", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|A big M confirmed by a close below the valley, where \"price drops less than 10% below the valley before reversing\" (PDF p.26)",
+            "E|\"Price rises and closes above the taller of the two peaks of the big M\"; \"Buy at the open the next day\" (PDF p.26)",
+            "X|\"Place a stop-loss order a penny below the bottom of the chart pattern or at a location of your choice\"; no target is printed (PDF p.26)"],
+        notes: BBM_NOTE, claim: None },
         StrategyDef { id: BWE, name: "Bulkowski big W early entry: buy at the trendline from the launch price, before the breakout", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
@@ -55,6 +68,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         ID => Some(("cpab_big_m", "Bulkowski big M short", "peaks within 5 percent, launch price 60 bars back, cover at the launch price")),
         BW => Some(("cpab_big_w", "Bulkowski big W", "bottoms within 5 percent, launch price 60 bars back, sell at the launch price")),
         BWE => Some(("cpab_big_w", "Bulkowski big W", "early entry at the trendline from the launch price")),
+        BBM => Some(("cpab_big_m", "Bulkowski big M", "busted: buy the close above the taller peak, hold 252 sessions")),
         CT => Some(("cpab_countertrend", "Bulkowski countertrend stock", "buy at the next open, hold 252 sessions")),
         CTN => Some(("cpab_countertrend", "Bulkowski countertrend stock", "two or more countertrend days in the month before")),
         _ => None,
@@ -94,15 +108,58 @@ fn countertrend(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option
     Some(out)
 }
 
+/// A minor high at bar m: above the w bars before it, not below the w bars after it.
+fn peak_at(h: &[f64], m: usize, w: usize) -> bool { (m - w..m).all(|k| h[k] < h[m]) && (m + 1..=m + w).all(|k| h[k] <= h[m]) }
+
+/// Big M test on peaks a and m at bar t: Some((valley, top, launch)) when the first close below the valley is this one.
+fn m_break(h: &[f64], l: &[f64], c: &[f64], a: usize, m: usize, t: usize) -> Option<(f64, f64, f64)> {
+    let (ha, hb) = (h[a], h[m]);
+    let valley = (a + 1..m).map(|k| l[k]).fold(f64::MAX, f64::min);
+    let top = ha.max(hb);
+    let launch = (a - BACK..a).map(|k| l[k]).fold(f64::MAX, f64::min);
+    let fresh = (m + 1..t).all(|k| c[k] >= valley && c[k] <= top);
+    (m - a >= 2 && (ha - hb).abs() / ha.abs().min(hb.abs()) <= TOL && valley - launch >= ha.min(hb) - valley && fresh && c[t] < valley).then_some((valley, top, launch))
+}
+
+/// The big M that breaks down, falls less than 10% under the valley and then closes above its taller peak.
+fn busted_big_m(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (w, hold) = (W, 252usize);
+    let mk = |e: usize, a: usize, t: usize, px: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: a, open, exits: vec![] };
+    let mut peaks: Vec<usize> = Vec::new();
+    let mut watch: Option<(f64, f64)> = None; // valley, top of the broken M
+    let mut order: Option<(usize, f64)> = None; // busting bar, stop
+    let mut pos: Option<(usize, f64, usize)> = None; // entry bar, stop, signal bar
+    let mut out = Vec::new();
+    for t in from..=to {
+        if let Some((a, stop)) = order.take() { pos = Some((t, stop, a)); }
+        if let Some((e, stop, a)) = pos {
+            if x.l[t] <= stop { out.push(mk(e, a, t, x.o[t].min(stop), "stop", false)); pos = None; }
+            else if t == e + hold { out.push(mk(e, a, t, x.c[t], "one year", false)); pos = None; }
+        }
+        if t >= from + 2 * w && peak_at(&x.h, t - w, w) { peaks.push(t - w); }
+        if let Some((valley, top)) = watch {
+            if x.l[t] <= valley * 0.9 { watch = None; }
+            else if x.c[t] > top { watch = None; if pos.is_none() && t < to { order = Some((t, valley - PENNY)); } }
+        }
+        if t > from && peaks.len() >= 2 {
+            let (a, m) = (peaks[peaks.len() - 2], peaks[peaks.len() - 1]);
+            if t > m + w && a > BACK { if let Some((valley, top, _)) = m_break(&x.h, &x.l, &x.c, a, m, t) { watch = (x.l[t] > valley * 0.9).then_some((valley, top)); } }
+        }
+    }
+    if let Some((e, _, a)) = pos { out.push(mk(e, a, to, x.c[to], "open", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if (id == CT || id == CTN) && from < to && to < x.r.len() { return countertrend(id, x, from, to, p); }
+    if id == BBM && from < to && to < x.r.len() { return Some(busted_big_m(x, from, to)); }
     if (id != ID && id != BW && id != BWE) || from >= to || to >= x.r.len() { return None; }
     // the big W is the big M upside down: the same steps on negated prices
     let s: f64 = if id == ID { 1. } else { -1. };
     let flip = |v: &[f64]| v.iter().map(|p| s * p).collect::<Vec<f64>>();
     let (xo, xc) = (flip(&x.o), flip(&x.c));
     let (xh, xl) = if s > 0. { (flip(&x.h), flip(&x.l)) } else { (flip(&x.l), flip(&x.h)) };
-    let (w, back, tol, penny) = (5usize, 60usize, 0.05, 0.01);
+    let (w, back, tol, penny) = (W, BACK, TOL, PENNY);
     let mut peaks: Vec<usize> = Vec::new();
     let mut order: Option<(usize, f64, f64)> = None; // confirming bar, stop price, launch price
     let mut pos: Option<(usize, f64, f64, f64, usize)> = None; // entry bar, fill, stop, target, signal bar
@@ -134,24 +191,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if let Some((px, why)) = hit { out.push(mk(e, fill, a, t, px, why, false)); pos = None; }
         }
         // a peak w bars back becomes known now
-        if t >= from + 2 * w && t >= w {
-            let m = t - w;
-            if m >= w && (m - w..m).all(|k| xh[k] < xh[m]) && (m + 1..=t).all(|k| xh[k] <= xh[m]) {
-                peaks.push(m);
-            }
+        if t >= from + 2 * w {
+            if peak_at(&xh, t - w, w) { peaks.push(t - w); }
         }
         // the confirming close is looked for on every bar after the second peak is known (a close below the valley inside the five confirming bars skips the pattern: no look-ahead)
         if id != BWE && pos.is_none() && order.is_none() && t > from && peaks.len() >= 2 {
             let (a, m) = (peaks[peaks.len() - 2], peaks[peaks.len() - 1]);
             if t > m + w && a > back {
-                let (ha, hb) = (xh[a], xh[m]);
-                let valley = (a + 1..m).map(|k| xl[k]).fold(f64::MAX, f64::min);
-                let top = ha.max(hb);
-                let launch = (a - back..a).map(|k| xl[k]).fold(f64::MAX, f64::min);
-                let fresh = (m + 1..t).all(|k| xc[k] >= valley && xc[k] <= top);
-                if m - a >= 2 && (ha - hb).abs() / ha.abs().min(hb.abs()) <= tol && valley - launch >= ha.min(hb) - valley && fresh && xc[t] < valley {
-                    order = Some((t, top + penny, launch));
-                }
+                if let Some((_, top, launch)) = m_break(&xh, &xl, &xc, a, m, t) { order = Some((t, top + penny, launch)); }
             }
         }
     }
@@ -195,6 +242,21 @@ mod tests {
         // the early entry fills on the line, below the middle peak
         let e = run(BWE, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(e.len() == 1 && e[0].dir > 0. && e[0].legs[0].px < t[0].legs[0].px && e[0].reason == "target");
+    }
+
+    #[test]
+    fn a_busted_big_m_is_bought_after_the_close_above_the_taller_peak() {
+        let mut c: Vec<f64> = vec![10.; 61];
+        for i in 1..=10 { c.push(10. + 2. * i as f64); }
+        for i in 1..=8 { c.push(30. - 0.75 * i as f64); }
+        for i in 1..=8 { c.push(24. + 0.775 * i as f64); }
+        for _ in 1..=6 { c.push(30.); }
+        c.extend([27., 25., 23., 26., 29., 31., 32., 33.]);                       // breaks 24, stays above 21.5, closes above 30.3
+        let r: Vec<Row> = c.iter().enumerate().map(|(i, v)| Row { ticker: "basket:us_sp500:XYZ".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: *v, high: *v + 0.1, low: *v - 0.1, close: *v, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(BBM, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1);
+        assert!(t[0].open && t[0].dir > 0. && t[0].legs[0].px == 32.0);
     }
 
     #[test]
