@@ -216,7 +216,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             OPTNOTE),
         def!("as51_opt_mom_sell", "6.12 Momentum option selling: at 10 am watch the NIFTY weekly ATM call and put; sell each one that falls 10%; 40% stop; one stop hit moves the other to its sale price; out at 3:15 pm", "Long/Short", Status::Live,
             &["E|\"At 10:00 a.m., the Nifty At-The-Money call and put options are analyzed each day ... a 10% downward movement in the price of the option ... entry can be in both the legs ... Each option trade has an individual stoploss set at 40%. If the stoploss for one option is hit, the stoploss for the other option is adjusted back to the entry price.\" (p.371-373 [PDF 187-188])",
-              "X|Variations, off by default (p.375 [PDF 189]): start 9:30 or 9:45; stop 25%; Bank Nifty (bank = 1, run on NIFTY BANK). In- or out-of-the-money strikes are named without a distance: not modelled.",
+              "X|Variations, off by default (p.375 [PDF 189]): start 9:30 or 9:45; stop 25%; Bank Nifty (run on NIFTY BANK: its own options are used). In- or out-of-the-money strikes are named without a distance: not modelled.",
               "A|Read (R4 #1228): the strike is the listed one nearest the index at the start time; each leg is sold when its price falls to 0.90 x its price then. When one stop is hit, an open other leg's stop moves to its sale price; if that leg already trades at or above its sale price it is bought back at its next traded minute; a leg not yet sold keeps its own 40% stop. Choices, labelled: (1) out at 3:15 pm, as the other intraday option chapters of this book (p.355, p.359); (2) the nearest strike; (3) the nearest weekly expiry. Engine-wide conventions: a level order fills at its level, or at a minute's open on a jump; a price at a clock time = the open of that minute's bar; no costs; one option per unit of the index.", OPTMIN],
             OPTNOTE),
         def!("as51_opt_straddle", "6.13 Swing buying: buy the NIFTY weekly ATM straddle at 3:30 pm Thursday; 50% stop per leg, trail the survivor at half its premium; out on the 2nd trading day", "Long/Short", Status::Live,
@@ -290,8 +290,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "as51_opt_straddle" => vec![pd("sl", "Stop, % below entry (50)", 50., 5., 95., 5.), pd("trail", "Survivor's trailing stop, % of its price (50)", 50., 5., 95., 5.),
             pd("hold", "Exit on this trading day after entry (2; the book: 2-3 days, its table exits on the 2nd)", 2., 1., 5., 1.)],
         "as51_opt_comb_sl" => vec![pd("pts", "Combined stop, points above the premium received (40)", 40., 5., 500., 5.), pd("otm", "Listed strikes out of the money, each leg (0 = the printed example)", 0., 0., 2., 1.)],
-        "as51_opt_mom_sell" => vec![pd("start", "Start, minutes after 9:15 (45 = 10:00; the book's variations 15 = 9:30, 30 = 9:45)", 45., 15., 45., 15.), pd("sl", "Stop, % above the sale price (40; variation 25)", 40., 5., 200., 5.),
-            pd("bank", "1 = Bank Nifty, the book's variation (run on NIFTY BANK)", 0., 0., 1., 1.)],
+        "as51_opt_mom_sell" => vec![pd("start", "Start, minutes after 9:15 (45 = 10:00; the book's variations 15 = 9:30, 30 = 9:45)", 45., 15., 45., 15.), pd("sl", "Stop, % above the sale price (40; variation 25)", 40., 5., 200., 5.)],
         // lane F4 (R4 #300 (6)): BANKNIFTY option rules on weekly 1-minute prices
         "as51_opt_st_sell" => vec![pd("atr", "Supertrend ATR length (7, the book's chart)", 7., 2., 50., 1.), pd("fac", "Supertrend factor (3)", 3., 0.5, 10., 0.5),
             pd("last", "Last new position, minutes after 9:15 (360 = 15:15)", 360., 5., 370., 5.)],
@@ -989,11 +988,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
     if !OPT_IDS.contains(&id) { return None; }
     let ticker = x.r.first().map_or("", |r| r.ticker.as_str());
     let bnf = BNF_IDS.contains(&id);
-    let bank = id == "as51_opt_mom_sell" && ticker == "NIFTYBANK";
-    if bank && super::jb624::getp(id, p, "bank") < 0.5 {
-        return Some(Err("needs_data: the rule trades NIFTY weekly options; Bank Nifty is the book's variation (set bank = 1)".into()));
-    }
-    let Some(st) = (if bank { crate::optw1::store(ticker) } else { rule_store(id, ticker) }) else {
+    let Some(st) = rule_store(id, ticker) else {
         return Some(Err(if bnf { "needs_data: no BANKNIFTY weekly 1-minute option prices are loaded for this instrument (the rule trades BANKNIFTY weekly options)" }
             else { "needs_data: no NIFTY weekly 1-minute option prices are loaded for this instrument" }.into()));
     };
@@ -1001,9 +996,9 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
 }
 
 /// The weekly 1-minute store a rule may read on `ticker`: each rule trades its own market's options, the NIFTY rules on NIFTY 50,
-/// the BANKNIFTY rules (lane F4) on NIFTYBANK (None: another market, or no store).
+/// the BANKNIFTY rules (lane F4) on NIFTYBANK; as51_opt_mom_sell on either, each on its own options (None: another market, or no store).
 pub fn rule_store(id: &str, ticker: &str) -> Option<&'static crate::optw1::Store> {
-    (ticker == if BNF_IDS.contains(&id) { "NIFTYBANK" } else { "NIFTY 50" }).then(|| crate::optw1::store(ticker)).flatten()
+    (ticker == if BNF_IDS.contains(&id) { "NIFTYBANK" } else { "NIFTY 50" } || (id == "as51_opt_mom_sell" && ticker == "NIFTYBANK")).then(|| crate::optw1::store(ticker)).flatten()
 }
 
 fn positions_in(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, st: &crate::optw1::Store, next_store: Option<&crate::optw1::Store>) -> Result<Vec<crate::options::Pos>, String> {

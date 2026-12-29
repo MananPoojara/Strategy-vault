@@ -459,7 +459,7 @@ pub fn options_tickers(id:&str)->&'static [&'static str] {
         "fotol_bb_breakout"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // needs the underlying's volume (NSE index files have none): lane IN2 (R4 #340) reads the NIFTY / BANKNIFTY futures volume as a labelled adaptation; lane K29
         "fotol_adjusted_cc"=>&["QQQ"], // $0.20 / $0.40 time-premium amounts on the book's own QQQ options; lane K29
         "as51_opt_multi_sell"|"as51_opt_oi_buy"|"as51_opt_theta"|"as51_opt_btst"|"as51_opt_3pm"|"as51_opt_straddle"|"as51_opt_comb_sl"=>&["NIFTY 50"],
-        "as51_opt_mom_sell"=>&["NIFTY 50","NIFTYBANK"], // R4 #1228: Bank Nifty is the book's variation (param bank) // lane F2 (R4 #293): NIFTY weekly options, the contract the book names
+        "as51_opt_mom_sell"=>&["NIFTY 50","NIFTYBANK"], // R4 #1228: Bank Nifty is the book's variation (run on NIFTYBANK, its own options) // lane F2 (R4 #293): NIFTY weekly options, the contract the book names
         "as51_opt_st_sell"|"as51_opt_vwap"|"as51_opt_mom_buy"|"as51_opt_expiry"=>&["NIFTYBANK"], // lane F4 (R4 #300 (6)): BANKNIFTY weekly options, the book's contract
         _=>&["NIFTY 50","NIFTYBANK"], // OISS, spmt_eom_puts, fotol_pullback_calls: need the option's own open/high (India only)
     }
