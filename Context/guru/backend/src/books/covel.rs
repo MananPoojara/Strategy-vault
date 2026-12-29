@@ -27,7 +27,7 @@ const ATH_NOTE: &str = "Rule source: Cole Wilcox & Eric Crittenden (Blackstar Fu
 
 const TFM_NOTE: &str = "Trend Following Manifesto course, Alternative Trend Following Entries guide (stocks/futures/forex chart examples, no published results). Run on one index (instrument swap). Signal from the day's bar, executed at the next open (the course's Trade Walk Through p.2: \"The trading signal was given on 1/2/2013 ... The shares were bought on the open of the next trading day\"). Full position, one unit: the course's 2-ATR initial stop and pyramiding overlay is not coded (see cov_tfm_atr_pyramid). Moving averages are simple (the guide: \"simple moving average\").";
 const WEEKLY_BAR_GAP: &str = "The sheet gives no exact numbers for the rules it describes: channel = \"6-month\" (no day count), initial stop at \"various multiples (but no less than 4)\" of the daily range, ATR lookback not given, and the opposite-direction channel used as trailing stop has no length. Its \"More variations\" (100-day and four-week reversals) are already in the vault as cov_tc_100day_reversal / cov_tc_4week_reversal.";
-const DONCHIAN_GAP: &str = "The source text is incomplete: Rule F's exception test ends mid-sentence (\"any 5 DMA penetration (in either direction) of the last\" - the lookback is missing, p.3), and the unit table's top row (\"400.00 and above 0.002\") breaks the table's own progression (0.20 for 120-400), so one full unit on an index (> 400) is unreliable. Rules A/B/C/F/G form one decision tree; coding part of it would invent the rest.";
+const DONCHIAN_GAP: &str = "Same rule as card donch_5_20 (R4 #1207): see that card.";
 const PYRAMID_GAP: &str = "The course states a 2% risk per trade, a 2-ATR stop moved with each pyramid, and a switch to the entry's exit once the stop reaches breakeven (Alt. Entries p.18, p.21), but its own examples disagree on the numbers a program needs: ATR = 15-day average of TR blended 1/15 with the prior day (MM Guide p.3-5) vs a 20-day ATR (Walk Through p.2); add every 1 ATR (MM p.15, Walk Through) vs every 0.50 ATR (MM p.22); 4 pyramids (Alt. Entries p.21) vs 6 units (MM p.15-29) vs 3 (Walk Through p.3); and the last add is placed (MM p.20) or skipped (Walk Through p.3) when the 2-ATR stop passes breakeven.";
 const MM_PORTFOLIO_GAP: &str = "Total unit risk = largest side's units - smallest side's units / 2, excluding positions whose stop is at breakeven (MM Guide p.95-97): needs several markets held together; the vault runs one index at a time.";
 
@@ -171,7 +171,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "cov_tfm_ma_cross_50_75" => ("cov_tfm", "Trend Following Manifesto entries", "50/75 MA cross"),
         "cov_tfm_hh75_ll25" => ("cov_tfm", "Trend Following Manifesto entries", "75-day high / 25-day low"),
         "cov_tfm_weekly_bar" => ("cov_tfm", "Trend Following Manifesto entries", "Weekly Bar · not testable"),
-        "cov_tfm_donchian_5_20" => ("cov_tfm", "Trend Following Manifesto entries", "Donchian 5&20 · not testable"),
+        "cov_tfm_donchian_5_20" => ("cov_tfm", "Trend Following Manifesto entries", "Donchian 5&20 · see donch_5_20"),
         "cov_tfm_atr_pyramid" => ("cov_tfm", "Trend Following Manifesto entries", "ATR stop & pyramids · not testable"),
         "cov_tfm_portfolio_risk" => ("cov_tfm", "Trend Following Manifesto entries", "Portfolio unit risk · data missing"),
         _ => return None,

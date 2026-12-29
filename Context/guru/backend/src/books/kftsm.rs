@@ -367,7 +367,12 @@ d("kftsm_trix", "Hutson triple smoothing (TRIX)", "Ch 8/9 · Triple smoothing", 
         ], "Q391 re-open (lane K3, 24 Nov 2026): the book leaves N open (Hochheimer tested several); labelled readings (3): (1) N = 4 weeks by default (the book's four-week rule of the same section; p.weeks changes it); (2) 'Friday' = the last session of each calendar week in the data (the book: 'a number of weeks end on Thursday due to holidays'), the 'closing price of the past N weeks' = the closes of the last sessions of the N weeks before the current one; (3) the signal is taken at that close, a fill at the close of the week-ending session. Book-printed results are for Hochheimer's 1982 futures study (no figure given)."),
         d("kftsm_4wk_final3m", "Four-Week Rule, final three months", "Ch 5 · N-day breakout", "Long/Short", NeedsData("individual futures contracts with delivery months"), &["E|Plot the four-week high/low from 3 months before delivery, 2.5% stop, exit the last day of the month before delivery (p.177)"], ""),
         d("kftsm_dunnigan", "Dunnigan thrust / one-way formula", "Ch 4 · Dunnigan", "Long/Short", NotTestable("'predetermined percentage' and thrust size per market not given"), &["E|Two of four patterns followed by a thrust (p.121-122)"], ""),
-        d("kftsm_nofri", "Nofri congestion-phase system", "Ch 4 · Nofri", "Long/Short", NotTestable("congestion area needs judgement ('almost unchanged', 'adequate time has elapsed')"), &["E|In a congestion range after two closes in the same direction take the opposite position on the close; exit the next close (p.124)"], ""),
+        d("kftsm_nofri", "Nofri congestion-phase system", "Ch 4 · Nofri", "Long/Short", Live, &[
+            "F|\"The top of the congestion area is defined as a high, which is immediately followed by two consecutive days of lower closing prices; the bottom of the congestion area is a low price followed by two higher days.\" (5th ed. p.156)",
+            "E|\"If prices are within a congestion range and have closed in the same direction for two consecutive days, take the opposite position on the close of day two\" (p.155)",
+            "X|Profit on the close of the first day that shows one; while the two-day rule still applies a losing trade is closed and entered again; out when the close leaves the range (p.156). No stop",
+            "F|No new signal for 10 days after a 10-day net change at least twice its average over all past data, or for 7 days after a break that returns within two days (p.156, as the author programmed it)",
+        ], "[4 unstated choices, R4 #1207] (1) 'almost unchanged' = p.ticks ticks (2 printed 'for example') of the instrument's tick, also on an index or ETF; (2) a broken top or bottom is dropped and the other side stays (the page also says a new high or low cancels the area: p.cancel=1); (3) a break, and leaving the range, are judged on closes, not on the day's high or low; (4) the top is the day's High and the bottom the day's Low, not the close. Options, off by default: p.nowait=1 removes both waits (the 4th ed. only suggests them), p.stop=1 adds a stop at the range edge. The book prints a wheat chart and no figures."),
         d("kftsm_regression_channel", "Regression channel breakout", "Ch 4 · Channel breakout", "Long/Short", NotTestable("minimum swing value (MSV) and 'within 15%' entries not fixed"), &["E|Trend turns when the close breaks the projected regression channel (p.132-133)"], ""),
 d("kftsm_moving_channel", "Moving channel (midpoint + range)", "Ch 4 · Moving channels", "Long/Short", Live, &[
             "F|\"the average of the high, low, and close to designate the center of the channel ... the upper and lower bands are constructed using the average daily range. The midpoint of the price move M and range R can be calculated over the past n days\" (p.135); the bands forecast for the next day: U(t+1) = M(t) + (M(t) - M(t-1)) + w R(t), L(t+1) = M(t) + (M(t) - M(t-1)) - w R(t)",
@@ -438,6 +443,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_swing" => Some(("kftsm_swing", "Extremum-scaled percent swing", "")),
         "kftsm_raschke_first_cross" => Some(("kftsm_raschke_first_cross", "First Cross with Kaufman exit", "")),
         "kftsm_outside_day" => Some(("kftsm_outside_day", "Outside day with outside close", "")),
+        "kftsm_nofri" => Some(("kftsm_nofri", "Nofri congestion phase", "")),
         "kftsm_fc_bb_abx" => Some(("kftsm_fc_bb_abx", "Two-band half-position profit taking", "")),
         "kftsm_trix" => Some(("kftsm_trix", "Hutson log triple smoothing (two-day rule)", "")),
         "kftsm_moving_channel" => Some(("kftsm_moving_channel", "Moving channel breakout", "")),
@@ -476,6 +482,67 @@ fn moving_channel(x: &Ctx, from: usize, to: usize, n: usize, w: f64) -> Vec<Trad
         let (up, dn) = (h[i] > ub + eps, l[i] < lb - eps);
         let go_long = match (up, dn) { (true, false) => true, (false, true) => false, (true, true) => (o[i] - ub).abs() <= (o[i] - lb).abs(), _ => continue };
         if go_long { b.go(i, 1, o[i].max(ub), "stop", "upper channel band broken"); } else { b.go(i, -1, o[i].min(lb), "stop", "lower channel band broken"); }
+    }
+    b.done()
+}
+/// Nofri congestion phase (Kaufman 5th ed. pp.155-156). All fills on the close; `tol` merges "almost unchanged" days.
+fn nofri(x: &Ctx, from: usize, to: usize, tol: f64, cancel: bool, waits: bool, stop: bool) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut b = Bk::new(x, from, to);
+    let mut days: Vec<(usize, i8)> = vec![]; // counted bar, direction from the counted bar before it
+    let (mut top, mut bot) = (None::<f64>, None::<f64>);
+    let (mut up_out, mut dn_out) = (None::<usize>, None::<usize>);
+    let (mut sum, mut wait) = (0f64, 0usize);
+    for i in 0..=to {
+        if stop {
+            match (b.pos(), top, bot) {
+                (1, _, Some(v)) if l[i] <= v => b.go(i, 0, o[i].min(v), "stop", "stop at the range bottom"),
+                (-1, Some(v), _) if h[i] >= v => b.go(i, 0, o[i].max(v), "stop", "stop at the range top"),
+                _ => {}
+            }
+        }
+        if i >= 10 {
+            let m = (c[i] - c[i - 10]).abs();
+            sum += m;
+            if waits && m > 0. && m >= 2. * sum / (i - 9) as f64 { wait = wait.max(i + 10); }
+        }
+        let outside = top.map_or(false, |v| c[i] > v) || bot.map_or(false, |v| c[i] < v);
+        // a break back inside within two days was false (wait 7 days); still outside on the second day after = the level is gone
+        let mut broke = false;
+        for (level, out, sign) in [(&mut top, &mut up_out, 1.), (&mut bot, &mut dn_out, -1.)] {
+            let Some(v) = *level else { *out = None; continue };
+            if sign * (c[i] - v) > 0. {
+                if i - *out.get_or_insert(i) >= 2 { *level = None; *out = None; broke = true; }
+            } else if out.take().is_some() && waits { wait = wait.max(i + 7); }
+        }
+        if broke && cancel { (top, bot) = (None, None); }
+        let dir = match days.last() {
+            None => 0,
+            Some(&(k, _)) if (c[i] - c[k]).abs() <= tol + 1e-9 => 2,
+            Some(&(k, _)) => if c[i] > c[k] { 1 } else { -1 },
+        };
+        let counted = dir != 2;
+        if counted {
+            days.push((i, dir));
+            let n = days.len();
+            if n >= 3 {
+                let ((p, _), (a, d1), (_, d2)) = (days[n - 3], days[n - 2], days[n - 1]);
+                let before = if n >= 4 { days[n - 4].0 } else { p };
+                if top.is_none() && d1 < 0 && d2 < 0 && h[p] >= h[before].max(h[a]).max(h[i]) { top = Some(h[p]); }
+                if bot.is_none() && d1 > 0 && d2 > 0 && l[p] <= l[before].min(l[a]).min(l[i]) { bot = Some(l[p]); }
+            }
+        }
+        let held = b.cur.as_ref().map(|t| (t.dir, t.legs[0].px));
+        if let Some((d, px)) = held {
+            if d * (c[i] - px) > 0. { b.at_close(i, 0, "profit on the close"); }
+            else if outside { b.at_close(i, 0, "close outside the range"); }
+        }
+        let inside = matches!((top, bot), (Some(t), Some(v)) if v < t && c[i] <= t && c[i] >= v);
+        let n = days.len();
+        if counted && inside && i >= wait && n >= 2 && days[n - 1].1 != 0 && days[n - 1].1 == days[n - 2].1 {
+            if b.pos() == -days[n - 1].1 && i >= from { b.exit(i, c[i], "closed and entered again"); }
+            b.at_close(i, -days[n - 1].1, "two closes in one direction inside the range");
+        }
     }
     b.done()
 }
@@ -538,6 +605,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_trix" => vec![p("period", "Smoothing period n (alpha = 2/(n+1); book: under 20)", 10., 2., 19., 1.)],
         "kftsm_moving_channel" => vec![p("n", "Midpoint / range days n", 20., 10., 250., 1.), p("w", "Range scaling factor w", 1., 1., 5., 0.1)],
         "kftsm_parabolic" => vec![p("afmin", "Starting AF", 0.02, 0.01, 0.1, 0.01), p("afinc", "AF increment", 0.02, 0.01, 0.1, 0.01), p("afmax", "Maximum AF", 0.2, 0.05, 0.5, 0.01)],
+        "kftsm_nofri" => vec![p("ticks", "Almost unchanged close (ticks)", 2., 0., 20., 1.), p("cancel", "A break drops: 0 that side, 1 the whole area", 0., 0., 1., 1.), p("nowait", "1 = no waiting periods", 0., 0., 1., 1.), p("stop", "1 = stop at the range edge", 0., 0., 1., 1.)],
         "kftsm_outside_day" => vec![p("length", "Prior range (days)", 1., 1., 5., 1.), p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.), p("stop_ref", "Stop: 0 outside day's extreme (text), 1 prior range (CD code)", 0., 0., 1., 1.)],
         "kftsm_donchian_4wk" => vec![p("weeks", "Calendar weeks", 4., 1., 12., 1.)],
         "kftsm_weekly_channel" => vec![p("weeks", "Weeks in the channel (book: N, not given; labelled 4)", 4., 1., 26., 1.)],
@@ -1626,6 +1694,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "kftsm_parabolic" => parabolic(x, from, to, g("afmin"), g("afinc"), g("afmax")),
         "kftsm_keyrev_day" => key_reversal_day(x, from, to, g("filter") >= 0.5, g("exit") >= 0.5, g("long") >= 0.5),
+        "kftsm_nofri" => nofri(x, from, to, g("ticks") * x.market_tick(), u("cancel") == 1, u("nowait") == 0, u("stop") == 1),
         "kftsm_outside_day" => outside_day(x, from, to, u("length").max(1), u("hold").max(1), u("stop_ref") == 1),
         "kftsm_donchian_4wk" => donchian_weeks(x, from, to, u("weeks").max(1) as i64),
         "kftsm_weekly_channel" => weekly_channel(x, from, to, u("weeks").max(1)),
@@ -2520,6 +2589,18 @@ mod tests {
         // k = 0: new moon of 6 January 2000 (book p.526)
         let (y, m, d) = jde_to_date(moon_jde(0.));
         assert_eq!((y, m, d.floor() as i64), (2000, 1, 6));
+    }
+    #[test]
+    fn nofri_fades_two_closes_inside_the_range() {
+        let mut r = rows(30);
+        // top 110 (bar 1) then two lower closes, bottom 90 (bar 3) then two higher closes, then two lower closes
+        for (i, hi, lo, cl) in [(1, 110., 99., 108.), (2, 106., 99., 104.), (3, 105., 90., 95.), (4, 101., 94., 99.), (5, 104., 98., 102.), (6, 103., 99., 101.), (7, 102., 98., 99.), (8, 104., 99., 103.)] {
+            (r[i].open, r[i].high, r[i].low, r[i].close) = (cl, hi, lo, cl);
+        }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kftsm_nofri", &x, 0, 9, &Params::new()).unwrap();
+        let got: Vec<_> = t.iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect();
+        assert_eq!(got[..2], [(-1., 5, 102., 6, 101.), (1., 7, 99., 8, 103.)]);
     }
     #[test]
     fn outside_day_follows_arnold_rules() {
