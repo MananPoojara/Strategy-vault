@@ -91,7 +91,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Filled at the confirming open [not printed].",
             "X|Held until the opposite signal [not printed]."], "Printed setup, 2 unstated choices: fill, exit. No result printed."),
         d("tdnmtt_roc", "TD ROC with price qualifier", "Ch 1 · Oscillators", "Long/Short", Live, ROC_RULES,
-            "3 unstated choices: fill at the true high/low, exit on the opposite signal, the 102.5/97.5 futures bands applied to every market. No result printed."),
+            "2 unstated choices: fill at the true high/low, exit on the opposite signal. Bands as printed: 89/111 on single stocks, 97.5/102.5 elsewhere. No result printed."),
         d("tdnmtt_rei", "TD REI with price qualifier", "Ch 1 · Oscillators", "Long/Short", Live, REI_RULES,
             "3 unstated choices: fill at the true high/low, exit on the opposite signal, five days and band 45 among the printed settings. No result printed."),
         d("tdnmtt_demarker", "TD DeMarker with price qualifier", "Ch 1 · Oscillators", "Long/Short", Live, DEM_RULES,
@@ -139,7 +139,7 @@ const POQ_CANCEL: &str = "F|The qualifier stays open until the oscillator \"exce
 const POQ_DUR: &str = "F|TD Duration: a reading that stays beyond the band for the severe number of days or longer gives no entry; the oscillator has to be neutral and extreme again (pdf 19, 21).";
 const POQ_ALT: &str = "F|Option alt=1, off by default (TD Alternative Oscillator, pdf 21): after a severe oversold reading, on the first day back in neutral, a close below the close two days earlier or a low below the low two days earlier permits the price qualifier (sell mirrored).";
 const POQ_EXIT: &str = "X|No exit or stop is printed for this entry: the position is held until the opposite signal, filled at that signal's level (choice).";
-const ROC_RULES: &[&str] = &["F|TD ROC I (pdf 21, 22): \"merely divide the market's closing price by the closing price 12 trading days earlier\"; bands \"102.5 for the upper band and 97.5 for the lower band for most high-priced futures markets\"; severe at 16 days (default 16). The author also prints 89 and 111 \"for most actively traded equities\" (option band=11, not switched on by the ticker) and 99.75/100.25 for low-priced or short-interval markets (band=0.25). Option ver=2 (TD ROC II, pdf 22-23): high over the high 12 days earlier when ROC I is above 100, low over the low when below.", POQ, POQ_DUR, POQ_CANCEL, POQ_ALT, POQ_EXIT];
+const ROC_RULES: &[&str] = &["F|TD ROC I (pdf 21, 22): \"merely divide the market's closing price by the closing price 12 trading days earlier\"; bands \"102.5 for the upper band and 97.5 for the lower band for most high-priced futures markets\"; severe at 16 days (default 16). The author prints 89 and 111 \"for most actively traded equities\": that is the default on single stocks (R4 #1235), and 99.75/100.25 for low-priced or short-interval markets (band=0.25). Option ver=2 (TD ROC II, pdf 22-23): high over the high 12 days earlier when ROC I is above 100, low over the low when below.", POQ, POQ_DUR, POQ_CANCEL, POQ_ALT, POQ_EXIT];
 const REI_RULES: &[&str] = &["F|TD REI, five days, \"unadjusted\" (pdf 24-25): day value = (high - high two days earlier) + (low - low two days earlier), counted only if (a) high >= low 5 or 6 days earlier and low <= high 5 or 6 days earlier, or (b) high two days ago >= close 7 or 8 days ago and low two days ago <= close 7 or 8 days ago; 100 x sum of day values / sum of the absolute movements. Bands +45/-45; default duration 6 is the first severe day. method=1 zeroes the failed day and the day before; adjust=1 shortens the intersection lags for periods under eight; 8 days and bands 40 or 35 are printed options (pdf 26-27).", POQ, POQ_DUR, POQ_CANCEL, POQ_ALT, POQ_EXIT];
 const DEM_RULES: &[&str] = &["F|TD DeMarker I, eight days (pdf 27-28): 100 x sum of the rises of the high / (that sum + sum of the falls of the low); bands 79/21 (the settings list prints 60/40: band=10), severe at 16 days; with 13 days or more the duration is 5 (set len=13, dur=6). ver=2 is TD DeMarker II: buying pressure (high - previous close) + (close - low), selling pressure (previous close - low) + (high - close), negatives as zero.", POQ, POQ_DUR, POQ_CANCEL, POQ_ALT, POQ_EXIT];
 
@@ -197,7 +197,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("ref_true", "Reference: 1 true high/low, 0 high/low", 1., 0., 1., 1.), p("skip_both", "Path 0 only: skip days breaking both sides", 1., 0., 1., 1.),
             // intraday wave 1
             p("path", "1 = real 1-minute bars: whichever side breaks out first is the trade (book Fig 6.19); 0 = [Not from the book] daily bars (skip_both)", 1., 0., 1., 1.)],
-        "tdnmtt_roc" => vec![p("len", "Close compared with N days earlier", 12., 5., 30., 1.), p("band", "Band each side of 100 (11 = the author's equity bands)", 2.5, 0.25, 11., 0.25),
+        "tdnmtt_roc" => vec![p("len", "Close compared with N days earlier", 12., 5., 30., 1.), p("band", "Band each side of 100 (0 = the printed default: 11 on single stocks, 2.5 elsewhere)", 0., 0., 11., 0.25),
             p("dur", "Days beyond the band that make the reading severe", 16., 2., 30., 1.), p("ver", "1 = TD ROC I, 2 = TD ROC II (highs/lows)", 1., 1., 2., 1.), p("alt", "TD Alternative Oscillator entry after a severe reading", 0., 0., 1., 1.)],
         "tdnmtt_rei" => vec![p("len", "Days summed", 5., 4., 8., 1.), p("band", "Band each side of zero", 45., 35., 45., 5.), p("dur", "Days beyond the band that make the reading severe", 6., 2., 30., 1.),
             p("method", "0 = standard, 1 = alternate", 0., 0., 1., 1.), p("adjust", "Adjusted intersection for periods under eight", 0., 0., 1., 1.), p("alt", "TD Alternative Oscillator entry after a severe reading", 0., 0., 1., 1.)],
@@ -227,7 +227,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let short = id.ends_with("_short");
     let n = |k: &str| g(k).round().max(1.) as usize;
     match id {
-        "tdnmtt_roc" => { let band = g("band"); return Some(poq(x, from, to, &roc(x, n("len"), g("ver") >= 1.5), band, if band < 1. { 0.1 } else { 1.0 }, n("dur"), g("alt") >= 0.5)) }
+        "tdnmtt_roc" => { let band = if g("band") > 0. { g("band") } else if x.stock_tick().is_some() { 11. } else { 2.5 }; return Some(poq(x, from, to, &roc(x, n("len"), g("ver") >= 1.5), band, if band < 1. { 0.1 } else { 1.0 }, n("dur"), g("alt") >= 0.5)) }
         "tdnmtt_rei" => return Some(poq(x, from, to, &rei(x, n("len"), g("method") >= 0.5, g("adjust") >= 0.5), g("band"), 10., n("dur"), g("alt") >= 0.5)),
         "tdnmtt_demarker" => return Some(poq(x, from, to, &demarker(x, n("len"), g("ver") >= 1.5), g("band"), 0., n("dur"), g("alt") >= 0.5)),
         "tdnmtt_plurality" => return Some(plurality(x, from, to, n("len"), g("band"), n("look"))),
