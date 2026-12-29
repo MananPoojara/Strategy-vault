@@ -945,6 +945,11 @@ impl Book {
             }
             if both { v.push(REVERSE_PARAM); }
             if s.id == FILL_ID { v.push(FILL_PARAM); }
+            if s.id == PFE_ID {
+                v.push(ParamDef { key: "entry", label: "0 = turn back through -80 / 80 (as printed), 1 = hook of the PFE at an extreme, stop beyond it (D050224 PDF pp.365-366)", def: 0., min: 0., max: 1., step: 1. });
+                v.push(ParamDef { key: "hook_level", label: "Hook entry: an extreme is a PFE beyond +/- this (page: indexes tend to top out near 43)", def: 43., min: 10., max: 90., step: 1. });
+                v.push(ParamDef { key: "hook_exit", label: "Hook entry, exit: 0 = the other extreme, 1 = the zero line", def: 0., min: 0., max: 1., step: 1. });
+            }
             if s.id == LEVEL_ID { v.push(ParamDef { key: "level_entry", label: "0 = turn back through the level (as printed), 1 = enter as soon as %K is beyond the level (Benning p.412)", def: 0., min: 0., max: 1., step: 1. }); }
             (s.id, v)
         }).collect());
@@ -959,6 +964,11 @@ impl Book {
         let lk = |n: &str| self.fml_lookup(n);
         let fl: &dyn Fn(&str) -> Option<String> = &lk;
         let mut eng = Eng::new(x, fl);
+        if s.id == PFE_ID && p.get("entry").is_some_and(|v| *v >= 0.5) {
+            let v = eng.eval_src("Fml(\"GM9(94) - Polarized Fractal Efficiency\")").ok()?;
+            let level = p.get("hook_level").copied().unwrap_or(43.);
+            return Some(hook_trades(x, &v, from, to, level, p.get("hook_exit").is_some_and(|v| *v >= 0.5), side));
+        }
         let f = if s.id == LEVEL_ID && p.get("level_entry").is_some_and(|v| *v >= 0.5) { LEVEL_F } else { s.f };
         let sig = signals(&mut eng, f, &map, side).ok()?;
         let e = exec.unwrap_or(s.exec);
@@ -982,6 +992,51 @@ pub const BOOK: &str = "msws";
 /// The one MetaStock card with the fill option (R4 #1241).
 const FILL_ID: &str = "kalosz_bb_histogram";
 const LEVEL_ID: &str = "msws_stochastics_pctk_20_80_crossover";
+/// R4 #1236 row 5064, default off.
+const PFE_ID: &str = "msws_gm9_pfe_system";
+
+/// The hook: a PFE peak beyond `level`, a turn toward zero, one more attempt that does not pass the peak, and the turn down
+/// (mirrored at the bottom). Fill at that close against the extreme, stop one tick beyond the price extreme since the first
+/// peak, out at the other extreme (or zero) on the close.
+fn hook_trades(x: &Ctx, v: &[f64], from: usize, to: usize, level: f64, at_zero: bool, side: i32) -> Vec<Trade> {
+    // per direction (short = +1.0 on the PFE, long = -1.0): the peak (value, bar) and whether the dip has happened
+    let mut top: [(Option<(f64, usize)>, bool); 2] = [(None, false); 2];
+    let mut pos: Option<(f64, usize, f64)> = None; // direction, entry bar, stop
+    let mut out = Vec::new();
+    let mk = |d: f64, e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: x.c[e], w: 1.0 }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
+    for i in 1..=to {
+        if let Some((d, e, stop)) = pos {
+            let worst = if d > 0. { x.l[i] } else { x.h[i] };
+            let goal = if at_zero { 0. } else { level };
+            let hit = if d * (x.o[i] - stop) <= 0. { Some((x.o[i], "stop")) } else if d * (worst - stop) <= 0. { Some((stop, "stop")) }
+                else if d * v[i] >= goal { Some((x.c[i], "PFE target")) } else { None };
+            if let Some((px, why)) = hit { out.push(mk(d, e, i, px, why, false)); pos = None; }
+        }
+        for (k, s) in [1.0f64, -1.0].into_iter().enumerate() {
+            let (now, before) = (s * v[i], s * v[i - 1]);
+            if !now.is_finite() || !before.is_finite() { continue; }
+            let (peak, dipped) = &mut top[k];
+            match *peak {
+                Some((p, first)) if now <= p => {
+                    if now <= 0. { *peak = None; *dipped = false; }
+                    else if !*dipped { if now > before { *dipped = true; } }
+                    else if now < before {
+                        // the second attempt has failed
+                        let d = -s;
+                        if i >= from && i < to && pos.is_none() && (side == 0 || d * side as f64 > 0.) {
+                            let extreme = (first..=i).map(|j| if s > 0. { x.h[j] } else { -x.l[j] }).fold(f64::MIN, f64::max);
+                            pos = Some((d, i, s * extreme + s * 0.01));
+                        }
+                        *peak = None; *dipped = false;
+                    }
+                }
+                _ => { *peak = (now >= level).then_some((now, i)); *dipped = false; }
+            }
+        }
+    }
+    if let Some((d, e, _)) = pos { out.push(mk(d, e, to, x.c[to], "open", true)); }
+    out
+}
 /// Enter long, exit long, enter short, exit short: the level itself instead of the turn back through it.
 const LEVEL_F: [Option<&str>; 4] = [Some("Stoch(14,3)<20"), Some("Stoch(14,3)>80"), Some("Stoch(14,3)>80"), Some("Stoch(14,3)<20")];
 /// Admitted ids (authors/morris/admission/SOURCE-CONTRACT.md): every Live system of the GM1-GM9 series except the 3 the accuracy gate withholds (fixed point / volume units).
@@ -1222,6 +1277,16 @@ const SYS: &[Sys] = &[
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pfe_hook_sells_the_failed_second_peak() {
+        let c = vec![100.; 8];
+        let r: Vec<crate::Row> = c.iter().enumerate().map(|(i, &v)| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: v, high: v + 1., low: v - 1., close: v, volume: None }).collect();
+        let x = crate::connors::Ctx::new(&r, &r, &[]);
+        // peak 50, dip, second peak 45, turn down on bar 4 -> short; PFE -50 on bar 6 -> out
+        let v = [10., 50., 30., 45., 20., 0., -50., -50.];
+        let t = super::hook_trades(&x, &v, 0, 7, 43., false, 0);
+        assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(-1., 4, 6)]);
+    }
     use super::*;
     #[test]
     fn parser_precedence_and_chains() {

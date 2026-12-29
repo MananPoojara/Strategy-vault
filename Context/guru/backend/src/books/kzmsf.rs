@@ -9,7 +9,8 @@ use super::rbtie::{mk, target_trades};
 use super::svtvc::sma_exact as sma;
 
 /// Admitted ids (authors/titles-1030/K6w/k6_ref.py (header)).
-pub const REVIEWED: &[&str] = &["kzmsf_macd_hist", "kzmsf_no_name_1", "kzmsf_ema13_55", "kzmsf_bb34", "kzmsf_ama_bands", "kzmsf_vidya_band", "kzmsf_coppock_lt"];
+pub const REVIEWED: &[&str] = &["kzmsf_macd_hist", "kzmsf_no_name_1", "kzmsf_ema13_55", "kzmsf_bb34", "kzmsf_ama_bands", "kzmsf_vidya_band", "kzmsf_coppock_lt", "kzmsf_updown_ratio", "kzmsf_abraham"];
+const NYSE_VOL: &[&str] = &["NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE_M: &str = "[Declared readings] MetaStock MACD() = exponential averages of the close at 15% and 7.5% (12/26 bars); the histogram = MACD() - Mov(MACD(),9,E), the averages seeded with the simple average of their first values. Stoch(5,3) = MetaStock's 5-day %K slowed over 3 days. The printed system options (Entry and Exit price = Open, Delay 0, Positions Both) mean: the conditions use yesterday's values (Ref(...,-1)) and fill at today's open. There are no close rules, so each opposite entry reverses the position; when neither condition holds the position is kept. Not coded: the 'KAMELEON' variant that switches on the system's own equity curve. Daily bars; indices, ETFs and US/India stocks are a declared application; no results printed.";
@@ -20,7 +21,7 @@ const NOTE_N: &str = "[Declared readings] Code read as printed: Mov(C-1,5,S) is 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules, notes| StrategyDef { id, name, group: "K.A.L.O.S.Z. MetaStock formula archive", session: 0, dir, status: Status::Live,
         needs_volume: false, needs_vix: false, needs_series: &[], book: "kzmsf", rules, notes, claim: None };
-    vec![
+    let mut v = vec![
         d("kzmsf_macd_hist", "MACDhistogram system (Lewandowski): MACD histogram sign with a Stoch(5,3) filter, reverse at the open", "Long/Short", &[
             "F|\"MACDhistogram: MACD()-Mov(MACD(),9,E)\"",
             "E|\"Enter Long: Ref(MACDhistogram,-1)>0 AND Ref(Stoch(5,3),-1)<80\"",
@@ -50,7 +51,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"Mov((CLOSE-Ref(C,-300))/(Ref(C,-300)*0.01)+(CLOSE-Ref(C,-240))/(Ref(C,-240)*0.01),15,W)\"",
             "E|\"Overlay for trigger with a 14-day SMA\"",
             "X|No exit is printed; our reading: the opposite cross closes the position"], "Declared choices (3): the 300, 240 and 15 of the formula are daily bars; buy when the curve crosses above the trigger, sell when it crosses below; the opposite cross is the exit."),
-    ]
+        d("kzmsf_updown_ratio", "Upside / downside volume ratio, 10-day average: above 4 bullish, below 0.75 bearish · NYSE", "Long/Short", &[
+            "F|\"Mov( Security(X.NYSE-A,V) / Security(X.NYSE-D,V), 10, S)\" (p.273)",
+            "E|\"Very high readings above 4 are considered bullish signals, and very low readings below .75 are considered bearish signals\" (p.272)",
+            "X|No exit is printed; our reading: the opposite reading closes the position"], "Declared choices (2): the reading as a state (not only the day it crosses), and the opposite reading as the exit. Between the two levels the position is kept. The averages run over the whole volume history. The page's 9 to 1 days are not this card. NYSE up and down volume; no results printed; indices, ETFs and US/India stocks are a declared application."),
+        d("kzmsf_abraham", "Abraham Trading the Trend: close against the 21-day high less 3 weighted average true ranges, reverse", "Long/Short", &[
+            "F|\"TruRan:=Mov(ATR(1),21,W)*3; HiLimit:=HHV(H,21)-TruRan; LoLimit:=LLV(L,21)+TruRan; If(C>HiLimit,HiLimit,LoLimit)\" (p.286)",
+            "E|Uptrend: \"C>FmlVar(Trading the Trend,HiLimit)\"; downtrend: \"C<=\" the same (p.286)",
+            "X|No separate exit is printed; our reading: the other trend reverses the position"], "Declared choices (1): the two printed highlight conditions are the trade signal. The page itself says: \"This is too rudimentary to be traded as a system - the whipsaws would chop you to pieces\" (p.287). Not the card aatt_vstop_sar, which ratchets the highest and lowest close since the last flip."),
+    ];
+    for s in v.iter_mut().filter(|s| s.id == "kzmsf_updown_ratio") { s.needs_series = NYSE_VOL; }
+    v
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -62,6 +73,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kzmsf_ama_bands" => Some(("kzmsf_ama_bands", "Kaufman AMA bands", "AMA 10, bands 20 / 2")),
         "kzmsf_vidya_band" => Some(("kzmsf_vidya_band", "VIDYA 21,5 band", "1% either side")),
         "kzmsf_coppock_lt" => Some(("kzmsf_coppock_lt", "Ton Maas Coppock LT", "300 + 240 ROC, WMA 15, SMA 14")),
+        "kzmsf_updown_ratio" => Some(("kzmsf_updown_ratio", "Upside / downside volume ratio", "10-day average, 4 / 0.75")),
+        "kzmsf_abraham" => Some(("kzmsf_abraham", "Abraham Trading the Trend", "HHV / LLV 21, 3 x weighted true range")),
         _ => None,
     }
 }
@@ -77,6 +90,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kzmsf_ama_bands" => Some(vec![p("n", "Band days", 20., 5., 60., 1.), p("k", "Standard deviations", 2., 1., 4., 0.25)]),
         "kzmsf_vidya_band" => Some(vec![p("band", "Band, percent", 1., 0., 5., 0.25)]),
         "kzmsf_coppock_lt" => Some(vec![p("trigger", "Trigger average days", 14., 2., 50., 1.)]),
+        "kzmsf_updown_ratio" => Some(vec![p("len", "Average days", 10., 1., 60., 1.), p("hi", "Bullish above", 4., 1., 10., 0.25), p("lo", "Bearish below", 0.75, 0.1, 1., 0.05)]),
+        "kzmsf_abraham" => Some(vec![p("len", "Days of the high, the low and the weighted true range", 21., 5., 60., 1.), p("mult", "Multiplier", 3., 1., 5., 0.25)]),
         _ => None,
     }
 }
@@ -86,6 +101,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let (c, n) = (&x.c, x.c.len());
+    if id == "kzmsf_updown_ratio" {
+        let (up, down) = (x.series(NYSE_VOL[0])?, x.series(NYSE_VOL[1])?);
+        let ratio: Vec<f64> = up.iter().zip(down.iter()).map(|(u, d)| if *d > 0. { u / d } else { f64::NAN }).collect();
+        let a = sma(&ratio, g("len").round().max(1.) as usize);
+        let mut pos = 0i8;
+        let tgt: Vec<i8> = a.iter().map(|&v| { if v > g("hi") { pos = 1 } else if v < g("lo") { pos = -1 } pos }).collect();
+        return Some(target_trades(x, &tgt, from, to, false, "reverse"));
+    }
+    if id == "kzmsf_abraham" {
+        let (len, mult) = (g("len").round().max(1.) as usize, g("mult"));
+        let tr = crate::connors::true_range(x.r);
+        let den = (len * (len + 1) / 2) as f64;
+        let tgt: Vec<i8> = (0..n).map(|i| {
+            if i + 1 < len { return 0; }
+            let w = (0..len).map(|k| (len - k) as f64 * tr[i - k]).sum::<f64>() / den;
+            if !w.is_finite() { return 0; }
+            let high = x.h[i + 1 - len..=i].iter().fold(f64::MIN, |a, &v| a.max(v));
+            if c[i] > high - mult * w { 1 } else { -1 }
+        }).collect();
+        return Some(target_trades(x, &tgt, from, to, false, "reverse"));
+    }
     if !matches!(id, "kzmsf_macd_hist" | "kzmsf_no_name_1") {
         return Some(target_trades(x, &reversals(id, x, &g), from, to, false, "reverse"));
     }
@@ -218,6 +254,15 @@ mod tests {
             let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
             assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(1., 60, 65), (-1., 65, 69)], "{id}");
         }
+    }
+    #[test]
+    fn abraham_reverses_on_the_close_against_the_21_day_high() {
+        // 30 flat days, then a fall beyond 3 ranges, then a rise beyond them
+        let close: Vec<f64> = (0..60).map(|i| if i < 30 { 100. } else if i < 45 { 80. } else { 120. }).collect();
+        let r: Vec<Row> = close.iter().enumerate().map(|(i, &c)| Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: c, high: c + 1., low: c - 1., close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kzmsf_abraham", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i)).collect::<Vec<_>>(), vec![(1., 20), (-1., 30), (1., 45)]);
     }
 }
 
