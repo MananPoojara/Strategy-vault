@@ -9,7 +9,7 @@ use super::msws::{sma, stoch, Exec, Sig};
 use super::cbpst::weekday;
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 /// Admitted ids (authors/rrotella/admission/ets_ref.py (header)).
-pub const REVIEWED: &[&str] = &["rpets_gap_fade", "rpets_three_closes", "rpets_weekly_pattern", "rpets_open_pattern", "rpets_ma_4_9_18", "rpets_oscillator", "rpets_stochastic", "rpets_volatility_break", "rpets_price_volume"];
+pub const REVIEWED: &[&str] = &["rpets_gap_fade", "rpets_three_closes", "rpets_weekly_pattern", "rpets_open_pattern", "rpets_ma_4_9_18", "rpets_oscillator", "rpets_stochastic", "rpets_volatility_break", "rpets_price_volume", "rpets_vol_oi"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE_G: &str = "[Declared readings] A gap of '1% above the previous close' is read as an open at least 1% above yesterday's close (open >= close x 1.01), and '1% below' as an open at most 99% of it. The fade sells short (gap up) or buys (gap down) at that open and closes the position at the same day's close; no stop is given, so daily bars fully decide every trade (the open always comes before the close). Mode 1 = the trend version the book names (buy the gap up, sell the gap down, p.270). Gaps are measured from the bar before the test window when the window starts.";
@@ -17,7 +17,8 @@ const NOTE_C: &str = "[Declared readings] 'Closes higher three days in a row' = 
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str| StrategyDef { id, name, group: "Rotella Elements of Successful Trading", session: 0,
-        dir: "Long/Short", status: Status::Live, needs_volume: id == "rpets_price_volume", needs_vix: false, needs_series: &[], book: "rpets", rules, notes, claim: None };
+        dir: "Long/Short", status: Status::Live, needs_volume: id == "rpets_price_volume" || id == "rpets_vol_oi", needs_vix: false,
+        needs_series: if id == "rpets_vol_oi" { &[super::mhnats::FUT_OI] } else { &[] }, book: "rpets", rules, notes, claim: None };
     vec![
         d("rpets_gap_fade", "1% opening gap faded from the open to the same day's close", &[
             "E|\"1. Sell if the market gaps open 1% above the previous close, and close out the position at the end of the day. 2. Buy if the market gaps open 1% below the previous close, and close out the position at the end of the day.\" (p.270)",
@@ -49,6 +50,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("rpets_price_volume", "Price and volume: up close on rising volume buys, down close on rising volume sells", &[
             "E|\"buying the market if the price and volume increase, or selling the market if price decreases and volume increases\" (PDF p.304)", "X|The opposite signal"],
             "[3 unstated choices, unverified] One-day changes; exit on the opposite signal; fill on the signal close."),
+        d("rpets_vol_oi", "Price, volume and open interest confirmation", &[
+            "E|Price, volume and open interest all up is bullish; price up with volume and open interest down is bearish; price down with volume and open interest up is bearish; all three down is bullish (PDF p.265-266)",
+            "X|The opposite state"],
+            "[3 unstated choices, unverified] One-day changes; combinations the book does not print keep the position; fill on the signal close. Open interest = the NSE futures on the index, all expiries summed (NIFTY 50 and NIFTYBANK only). Option confirm=1: On Balance Volume instead of the table (PDF p.268), price and OBV over 10 days, both up or both down."),
     ]
 }
 
@@ -63,6 +68,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "rpets_stochastic" => Some(("rpets_stochastic", "Rotella stochastic", "70/30 cross")),
         "rpets_volatility_break" => Some(("rpets_volatility_break", "Rotella volatility breakout", "5% band")),
         "rpets_price_volume" => Some(("rpets_price_volume", "Rotella price and volume", "one-day change")),
+        "rpets_vol_oi" => Some(("rpets_vol_oi", "Rotella volume and open interest", "one-day change")),
         _ => None,
     }
 }
@@ -84,6 +90,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "rpets_stochastic" => Some(vec![p("k", "%K days (choice 14)", 14., 3., 50., 1.), p("d", "%D days (choice 3)", 3., 2., 20., 1.)]),
         "rpets_volatility_break" => Some(vec![p("pct", "Band, % of the previous close (book 5)", 5., 0.5, 20., 0.5)]),
         "rpets_price_volume" => Some(vec![]),
+        "rpets_vol_oi" => Some(vec![p("confirm", "0 = volume and open interest table (PDF p.265-266), 1 = On Balance Volume (PDF p.268)", 0., 0., 1., 1.),
+            p("obv_n", "OBV only: days over which price and OBV must rise or fall (our choice)", 10., 2., 100., 1.)]),
         _ => None,
     }
 }
@@ -205,6 +213,31 @@ fn run2(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64, p: &
                 }
             }
             if let Some((d, ei, ep)) = pos { out.push(mk(d, ei, ep, "stop", to, c[to], "open", true)); }
+        }
+        "rpets_vol_oi" => {
+            let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+            // +1 bullish, -1 bearish, 0 not printed (NaN compares false on both sides)
+            let state: Vec<i8> = if u("confirm") == 1 {
+                let m = u("obv_n").max(2);
+                (0..n).map(|i| {
+                    if i < m { return 0; }
+                    let obv: f64 = (i + 1 - m..=i).map(|j| if c[j] > c[j - 1] { v[j] } else if c[j] < c[j - 1] { -v[j] } else { 0. }).sum();
+                    if c[i] > c[i - m] && obv > 0. { 1 } else if c[i] < c[i - m] && obv < 0. { -1 } else { 0 }
+                }).collect()
+            } else {
+                let Some(oi) = x.series(super::mhnats::FUT_OI) else { return out };
+                (0..n).map(|i| {
+                    if i < 1 { return 0; }
+                    let up = v[i] > v[i - 1] && oi[i] > oi[i - 1];
+                    let down = v[i] < v[i - 1] && oi[i] < oi[i - 1];
+                    if c[i] > c[i - 1] { if up { 1 } else if down { -1 } else { 0 } }
+                    else if c[i] < c[i - 1] { if up { -1 } else if down { 1 } else { 0 } }
+                    else { 0 }
+                }).collect()
+            };
+            let el = state.iter().map(|&s| s == 1).collect();
+            let es = state.iter().map(|&s| s == -1).collect();
+            return sim(rev(el, es));
         }
         _ => {
             let v: Vec<f64> = x.r.iter().map(|r| r.volume.map_or(f64::NAN, |v| v as f64)).collect();
