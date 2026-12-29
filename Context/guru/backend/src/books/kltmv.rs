@@ -89,8 +89,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let level = pos.entry_px() - d * crate::futures::usd_points(x, pos.entry_bar()?, stop)?;
                 if if d > 0. { l[t] <= level } else { h[t] >= level } { pos.exit(t, if d > 0. { x.o[t].min(level) } else { x.o[t].max(level) }, "protection stop"); }
             }
+            if side != 0. && pend == -side { pend = 2.0; } // the side not held only liquidates
             if t >= from { apply(&mut pos, &mut pend, t); }
-            if side != 0. && pos.side() == -side { pos.exit(t, c[t], "other side not held"); }
             if t < start { continue; }
             if t >= from && t < to {
                 if let Some((s, ex)) = setup {
