@@ -243,6 +243,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "tdnmtt_combo1_long" | "tdnmtt_combo1_short" | "tdnmtt_combo2_long" | "tdnmtt_combo2_short" => common(2.),
         "tdnmtt_trap_long" | "tdnmtt_trap_short" => vec![p("tick", "One tick (price units; −1 = auto: the market's tick on the minute path, 0.05 on path 0 as before)", -1., -1., 1., 0.01),
             p("ref_true", "Reference: 1 true high/low, 0 high/low", 1., 0., 1., 1.), p("skip_both", "Path 0 only: skip days breaking both sides", 1., 0., 1., 1.),
+            p("exit", "0 entry-day close (default). pdf 169, on daily bars: 1 third close in a row in the trade's favour, 2 first profitable open, 3 twice the prior day's range beyond the prior close", 0., 0., 3., 1.),
             // intraday wave 1
             p("path", "1 = real 1-minute bars: whichever side breaks out first is the trade (book Fig 6.19); 0 = [Not from the book] daily bars (skip_both)", 1., 0., 1., 1.)],
         "tdnmtt_roc" => vec![p("len", "Close compared with N days earlier", 12., 5., 30., 1.), p("band", "Band each side of 100 (11 = the author's equity bands)", 2.5, 0.25, 11., 0.25),
@@ -266,7 +267,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "tdnmtt_pressure" => vec![p("len", "Days of pressure", 55., 34., 89., 1.), p("roc", "Rate-of-change days", 13., 8., 21., 1.), p("band", "Band each side of 100", 20., 10., 50., 5.)],
         "tdnmtt_tdma1" => vec![p("look", "Low above all of the N prior lows", 12., 8., 20., 1.), p("len", "Average length", 5., 3., 10., 1.), p("days", "Days the average is shown", 4., 2., 8., 1.), p("form", "0 = this book (default); 1994 = New Science p.132: 3-day average, filled when touched, shown 4 days", 0., 0., 1994., 1994.)],
         "tdnmtt_tdma2" => vec![p("fast", "Short average", 3., 2., 8., 1.), p("slow", "Long average", 34., 20., 60., 1.)],
-        "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => vec![p("tick", "Ticks beyond the level", 1., 1., 10., 1.)],
+        "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => vec![p("tick", "Ticks beyond the level", 1., 1., 10., 1.), p("partial", "TJ only: 1 = half bought at the 38.2 percent level when the open is beyond it, half at the usual level (pdf 140)", 0., 0., 1., 1.)],
         _ if id.starts_with("tdnmtt_") && catalogue().iter().any(|s| s.id == id) => vec![],
         _ => return None,
     })
@@ -303,8 +304,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "tdnmtt_tdma1" if g("form") > 1000. => return Some(tdma1_1994(x, from, to, n("look"), 3, 4)),
         "tdnmtt_tdma1" => return Some(tdma1(x, from, to, n("look"), n("len"), n("days"))),
         "tdnmtt_tdma2" => return Some(tdma2(x, from, to, n("fast"), n("slow"))),
-        "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => return Some(tudor(x, from, to, id, g("tick") * x.market_tick())),
+        "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => return Some(if id == "tdnmtt_tj" && g("partial") >= 0.5 { tj_partial(x, from, to, g("tick") * x.market_tick()) } else { tudor(x, from, to, id, g("tick") * x.market_tick()) }),
         _ => {}
+    }
+    if id.starts_with("tdnmtt_trap") && g("exit") >= 0.5 {
+        let t = trap(x, from, to, short, if g("tick") < 0. { 0.05 } else { g("tick") }, g("ref_true") >= 0.5, g("skip_both") >= 0.5);
+        return Some(trap_hold(x, to, t, g("exit").round() as u8));
     }
     // intraday wave 1: minute path (default); tick −1 = the market's tick there, the old 0.05 on path 0
     if id.starts_with("tdnmtt_trap") && g("path") >= 0.5 { return Some(trap_minutes(x, from, to, short, if g("tick") < 0. { x.market_tick() } else { g("tick") }, g("ref_true") >= 0.5)); }
@@ -356,6 +361,29 @@ fn trap(x: &Ctx, from: usize, to: usize, short: bool, tick: f64, true_ref: bool,
         let (px, ex) = (b.px(stop), b.px(b.c[i]));
         out.push(Trade { dir: b.s, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: ex, reason: "Close of the entry day".into(),
             entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
+    }
+    out
+}
+
+/// pdf 169 generic exits for the trap entries; one position at a time, no stop is printed.
+fn trap_hold(x: &Ctx, to: usize, trades: Vec<Trade>, kind: u8) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let (mut out, mut busy) = (vec![], None::<usize>);
+    for t in trades {
+        let (i, d, e) = (t.signal_i, t.dir, t.legs[0].px);
+        if busy.is_some_and(|b| i <= b) { continue; }
+        let hit = (i..=to).find_map(|j| match kind {
+            1 => (j >= i + 2 && j >= 3 && (j - 2..=j).all(|k| (c[k] - c[k - 1]) * d > 0.)).then(|| (j, c[j])),
+            2 => (j > i && (o[j] - e) * d > 0.).then(|| (j, o[j])),
+            _ => {
+                let level = c[j - 1] + d * 2. * (h[j - 1] - l[j - 1]);
+                let from = if j == i { e } else { o[j] };
+                ((if d > 0. { h[j] } else { l[j] } - level) * d >= 0.).then(|| (j, if (from - level) * d > 0. { from } else { level }))
+            }
+        });
+        let t = match hit { Some((j, px)) => exit(t, j, px, "exit signal"), None => still_open(t, x, to) };
+        busy = Some(t.exit_i);
+        out.push(t);
     }
     out
 }
@@ -1060,6 +1088,28 @@ fn tudor(x: &Ctx, from: usize, to: usize, id: &str, tick: f64) -> Vec<Trade> {
             (reach >= lv - 1e-9).then(|| (d, (x.o[i] * d).max(lv) * d))
         }).collect();
         if let [(d, px)] = fills[..] { out.push(exit(entry(d, i, px, "stop"), i, x.c[i], "Close of the entry day")); }
+    }
+    out
+}
+
+/// pdf 140 TJ variation: an extra half at yesterday's low less 0.382 of its range, when the open is below it (mirror).
+fn tj_partial(x: &Ctx, from: usize, to: usize, tick: f64) -> Vec<Trade> {
+    let mut out = vec![];
+    for i in from.max(6)..=to {
+        let fills: Vec<(f64, Vec<Leg>)> = [1.0f64, -1.0].into_iter().filter_map(|d| {
+            let usual = tudor_level(x, "tdnmtt_tj", i, d, tick)?;
+            let (o, reach) = (x.o[i] * d, if d > 0. { x.h[i] } else { -x.l[i] });
+            let prior = if d > 0. { x.l[i - 1] } else { -x.h[i - 1] };
+            let early = prior - 0.382 * (x.h[i - 1] - x.l[i - 1]) + tick;
+            let levels = if o < early - tick { vec![(early, 0.5), (usual, 0.5)] } else { vec![(usual, 1.)] };
+            let legs: Vec<Leg> = levels.into_iter().filter(|&(lv, _)| reach >= lv - 1e-9).map(|(lv, w)| Leg { i, px: o.max(lv) * d, w }).collect();
+            (!legs.is_empty()).then_some((d, legs))
+        }).collect();
+        if let [(d, legs)] = &fills[..] {
+            let mut t = entry(*d, i, legs[0].px, "stop");
+            t.legs = legs.clone();
+            out.push(exit(t, i, x.c[i], "Close of the entry day"));
+        }
     }
     out
 }

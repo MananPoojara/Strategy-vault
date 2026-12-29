@@ -241,7 +241,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "tdperl_tdline_short" => vec![p("level", "TD Point level", 1., 1., 5., 1.), // + intraday wave 3: path
             p("path", "1 = real 1-minute bars (default; days without minute data make no trade), 0 = [Not from the book] daily bar path (adverse break first)", 1., 0., 1., 1.)],
         "tdperl_rebo" => vec![p("k", "Breakout fraction of prior true range", 0.382, 0.236, 0.618, 0.118), // + K25: path
-            p("path", "1 = real 1-minute bars (default; days without minute data open no position), 0 = [Not from the book] daily bar path", 1., 0., 1., 1.)],
+            p("path", "1 = real 1-minute bars (default; days without minute data open no position), 0 = [Not from the book] daily bar path", 1., 0., 1., 1.),
+            // DeMark 1997 pdf 122-124; any of these runs on daily bars
+            p("base", "0 = today's open (default), 1 = yesterday's close (no fill when the day does not trade the level)", 0., 0., 1., 1.),
+            p("range", "0 = prior true range (default), 1 = smallest true range of 4 days, 2 = three-day true high less true low", 0., 0., 2., 1.),
+            p("qualifier", "1 = upside only after a down close, downside only after an up close", 0., 0., 1., 1.),
+            p("fade", "1 = sell the upper level and buy the lower", 0., 0., 1., 1.)],
         "tdperl_diff_up" | "tdperl_diff_down" => vec![
             p("rule", "0 = Perl 2008 (buying and selling pressure), 1 = DeMark 1997 (close-low / high-close only)", 0., 0., 1., 1.),
             p("side", "With rule 1: 0 reversal after two closes against, 1 continuation after two closes with the trade and a smaller difference (1997)", 0., 0., 1., 1.),
@@ -673,6 +678,39 @@ fn run_rebo(x: &Ctx, b: &Bars, k: f64, from: usize, to: usize) -> Vec<Trade> {
     out
 }
 
+/// DeMark 1997 REBO settings (pdf 122-124) on daily bars, stop-and-reverse.
+#[allow(clippy::too_many_arguments)]
+fn run_rebo_1997(x: &Ctx, b: &Bars, k: f64, prev: bool, range: u8, qualifier: bool, fade: bool, from: usize, to: usize) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut cur: Option<Trade> = None;
+    for i in from.max(4)..=to {
+        let tr = |j: usize| b.th[j] - b.tl[j];
+        let r = match range {
+            1 => (i - 4..i).map(tr).fold(f64::INFINITY, f64::min),
+            2 => b.th[i - 3..i].iter().copied().fold(f64::NEG_INFINITY, f64::max) - b.tl[i - 3..i].iter().copied().fold(f64::INFINITY, f64::min),
+            _ => tr(i - 1),
+        };
+        let base = if prev { b.c[i - 1] } else { b.o[i] };
+        let hits: Vec<(f64, f64)> = [1.0f64, -1.0].into_iter().filter_map(|side| {
+            let level = base + side * k * r;
+            let touched = (if side > 0. { b.h[i] >= level } else { b.l[i] <= level }) && (!prev || (b.l[i] <= level && b.h[i] >= level));
+            let ok = !qualifier || (b.c[i - 2] - b.c[i - 1]) * side > 0.;
+            (touched && ok).then_some((if fade { -side } else { side }, level))
+        }).collect();
+        let new = match &cur {
+            Some(t) => hits.iter().find(|h| h.0 != t.dir).copied(),
+            None => (hits.len() == 1).then(|| hits[0]),
+        };
+        if let Some((dir, px)) = new {
+            if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = "Opposite REBO level".into(); out.push(t); }
+            let kind = if fade { "limit" } else { "stop" };
+            cur = Some(Trade { dir, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: kind, signal_i: i, open: false, exits: vec![] });
+        }
+    }
+    finish(cur, x, to, &mut out);
+    out
+}
+
 /// The REBO level touches inside one minute, in order: (direction, fill), and whether the order is a convention.
 /// One level: filled at it, or at the minute's open when it opened through it. Both: the one it opened through first, else
 /// the one nearer the open [convention, ambiguous]; then the other at its level; then the first again if the minute closed
@@ -772,6 +810,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             "tdperl_setup" => run_setup(x, &b, u("look").max(1), u("setup_n") as u32, g("rr"), g("c9_lt_c8") >= 0.5, g("prox"), from, to),
             "tdperl_tdline" if id == "tdperl_tdline_short" && g("path") >= 0.5 => run_lines_minutes(x, &b, &m, u("level").max(1), from, to), // intraday wave 3
             "tdperl_tdline" => run_lines(x, &b, &m, u("level").max(1), from, to),
+            _ if id == "tdperl_rebo" && ["base", "range", "qualifier", "fade"].iter().any(|k| g(k) >= 0.5) =>
+                run_rebo_1997(x, &b, g("k"), g("base") >= 0.5, g("range").round() as u8, g("qualifier") >= 0.5, g("fade") >= 0.5, from, to),
             _ if id == "tdperl_rebo" && g("path") >= 0.5 => run_rebo_minutes(x, &b, g("k"), from, to), // K25: minute path
             _ if id == "tdperl_rebo" => run_rebo(x, &b, g("k"), from, to),
             "tdperl_diff" => run_pattern(x, &b, u("hold").max(1), from, to, &|i| {
