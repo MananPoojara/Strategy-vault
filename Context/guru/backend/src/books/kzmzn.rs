@@ -57,6 +57,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kzmzn_fibfo" => Some(("kzmzn_fibfo", "Metastock Zone FibFO II", "average Forecast Oscillator 3/5/8")),
         "kzmzn_inertia" => Some(("kzmzn_inertia", "Metastock Zone Inertia and its average", "Inertia 9/17, EMA 13")),
         "kzmzn_karnish_fosc" => Some(("kzmzn_karnish_fosc", "Metastock Zone Karnish Forecast Oscillator", "13 bars, -3.4 / +3.4")),
+        "kzmzn_hv_nr4_or_ib" => Some(("kzmzn_hv_nr4_or_ib", "Metastock Zone HV 5/99 with NR4 or inside day", "ratio under 0.5")),
         _ => k9_family_of(id),
     }
 }
