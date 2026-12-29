@@ -9,7 +9,7 @@ use crate::connors::{rsi, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade
 use crate::books::apta::ema;
 
 pub const BOOK: &str = "metwo";
-pub const REVIEWED: &[&str] = &["metwo_macd_sar", "metwo_rsi50_sar", "metwo_roc_sar", "mewwot_spike_rev", TBOND_OCT, BALANCE];
+pub const REVIEWED: &[&str] = &["metwo_macd_sar", "metwo_rsi50_sar", "metwo_roc_sar", "mewwot_spike_rev"];
 pub const TBOND_OCT: &str = "mewwot_tbond_oct";
 pub const BALANCE: &str = "mewwot_balance_step";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
@@ -98,10 +98,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !REVIEWED.contains(&id) || from > to || to >= x.r.len() { return None; }
+    if !(reviewed(id) || id == TBOND_OCT || id == BALANCE) || from > to || to >= x.r.len() { return None; }
     if id == "mewwot_spike_rev" { return Some(spike_rev(x, from, to, p)); }
     if id == BALANCE {
-        let m = x.minutes?;
+        let Some(m) = x.minutes else { return Some(vec![]) };
         let days: Vec<Vec<(f64, f64, f64, f64)>> = (0..=to).map(|i| m.day(&x.r[i].date).map_or(vec![], |d| bars78(&d))).collect();
         return Some(balance(x, &days, from, to, p.get("point").copied().unwrap_or(1.25) / 100.));
     }
