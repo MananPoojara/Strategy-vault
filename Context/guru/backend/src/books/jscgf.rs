@@ -7,10 +7,11 @@ pub const BOOK: &str = "jscgf";
 
 /// Rules admitted after the 2026-10-23 full reading (authors/schwager/admission/SOURCE-CONTRACT.md) and independent
 /// chronological Python ledgers (0 mismatches, US and India). Indices, ETFs and stocks are a declared application.
-pub const REVIEWED: &[&str] = &["jscgf_wrd", "jscgf_runday_bo", "jscgf_runday_cc", "jscgf_ma", "jscgf_ma_x", "jscgf_bo", "jscgf_fade", "jscgf_ma_turn", "jscgf_ma6", "jscgf_wk4"];
+pub const REVIEWED: &[&str] = &["jscgf_wrd", "jscgf_runday_bo", "jscgf_runday_cc", "jscgf_ma", "jscgf_ma_x", "jscgf_bo", "jscgf_fade", "jscgf_ma_turn", "jscgf_ma6", "jscgf_wk4",
+    "jscgf_pyr", "jscgf_td", "jscgf_spike", "jscgf_midtrend", "jscgf_trap", "jscgf_range"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
-/// R4 #1048 (lane K6) cards from the second reading: live, gate unverified, NOT in REVIEWED (no independent ledger yet).
-pub const PENDING: &[&str] = &["jscgf_pyr", "jscgf_td", "jscgf_spike", "jscgf_midtrend", "jscgf_trap", "jscgf_range"];
+/// R4 #1048 (lane K6) cards from the second reading: live, gate unverified: none pending, all compared with k6-wait/ref.py.
+pub const PENDING: &[&str] = &[];
 
 const NOTE: &str = "Futures systems run on the daily index (instrument swap; the book's examples are copper, WTI crude and soybean continuous futures, which the vault does not have). Stop-and-reverse, always in after the first signal. Signals are taken at the signal day's close (the daily checklist acts on \"today's close\"; the testing chapter assumes \"order entry on the close\", p.294); p.fill = 1 fills at the next open [Not from the book]. True high = max(high, previous close), true low = min(low, previous close) (p.261 note 1). Each run starts flat at the selected start date; earlier bars only warm the definitions. Full position, one unit.";
 const GENERIC_GAP: &str = "Ch.16 (p.247-256) also describes market-characteristic adjustments (volatility classes with no class boundaries or N per class), different buy/sell conditions (no values), a pyramiding plan (p.252-253: up to two added units after a 10-day reaction, separate pyramid stops) and trade-exit/re-entry rules (none specified). They are illustrations without a complete rule set, or (pyramiding) need per-unit position accounting this runner does not publish; they are not run. The complete Ch.16 rules run as jscgf_ma, jscgf_ma_x, jscgf_bo and jscgf_fade.";

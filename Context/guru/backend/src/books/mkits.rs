@@ -6,7 +6,7 @@ use crate::connors::{sma, Claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef
 
 pub const BOOK: &str = "mkits";
 /// Admitted ids (authors/katsanos/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mkits_dax_ma", "mkits_euro_ma", "mkits_rect"];
+pub const REVIEWED: &[&str] = &["mkits_dax_ma", "mkits_euro_ma", "mkits_rect", "mkits_ci", "mkits_vix_imo"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 /// Ch.16 relative-strength systems, admitted once the engine feeds SPX_CLOSE (lane K51, EP4, decision #223).
 pub const REVIEWED_RS: &[&str] = &["mkits_rs_fut", "mkits_rs_etf"];
