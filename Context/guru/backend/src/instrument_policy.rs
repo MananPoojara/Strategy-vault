@@ -419,6 +419,9 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if crate::books::brooksm::IDS.contains(&def.id) { // lane K6, R4 #1021
         return Some(Issue{status:"needs_data",note:format!("Brooks prints these day-trade distances for US futures and shares; they are read here as SPY cents and run on SPY 1-minute bars only. {ticker} would need another scale and session clock, so no result is published.")});
     }
+    if crate::intraday_ep::K6_PUTG.contains(&def.id) { // lane K6, R4 #1026
+        return Some(Issue{status:"needs_data",note:format!("Hill shows this day trade on US futures; it needs 1-minute bars and has been run on SPY only (its 5-tick stop as 5 cents). {ticker} would need its own run and session clock, so no result is published.")});
+    }
     if crate::intraday_ep::spy_only(def.id) { // lane K53 (decision #229 (1))
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule's 1-point risk and 1/8 entry offset are literal US-dollar amounts for a share price, and it needs real 1-minute bars. It runs on SPY only, an ETF that has never split (decision #229); {ticker} would need an invented conversion, so no result is published.")});
     }
@@ -1788,6 +1791,8 @@ fn one_stock_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
 }
 /// R4 #814 (4): a signal from a New York close cannot fill at the same day's close of a market that closed earlier.
 pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue> {
+    // lane K6, R4 #1026: the book's $1500 stop is a US-dollar amount
+    if def.id=="putg_bollinger_a" && !us {return Some(Issue{status:"needs_data",note:format!("The book's $1500 stop is a US-dollar amount on the S&P future, so this card runs on US markets only; {ticker} is not offered.")});}
     // R4 #1082: the same for cmtl2's two US breadth cards
     let signal=match def.id {"apwms_ma10_nyse"=>"the NYSE Composite","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
     (!us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is {signal}, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})

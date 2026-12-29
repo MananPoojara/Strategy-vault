@@ -187,7 +187,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("atr_len", "ATR length", 20., 10., 40., 5.), p("mult", "ATR multiple", 5., 2., 8., 0.5), p("reset", "Reset trailing on position change only (labelled reading)", 0., 0., 1., 1.)],
         "putg_sp_daytrade" => vec![p("stop", "Stop, percent of entry (0.25 = 3 S&P points at 1200)", 0.25, 0.05, 2., 0.05)],
         "putg_stvorbo" => vec![p("vol_len", "High-low range days", 3., 2., 10., 1.), p("near", "Easier side fraction", 0.5, 0.25, 1., 0.05), p("far", "Harder side fraction", 1., 0.5, 2., 0.05),
-            p("atr_len", "ATR length", 10., 5., 30., 1.), p("mult", "ATR multiple", 3., 1., 5., 0.5), p("easier", "0 = buy/sell easier, 1 = Test A 50/50, 2 = Test B 100/100", 0., 0., 2., 1.)],
+            p("atr_len", "ATR length", 10., 5., 30., 1.), p("mult", "ATR multiple", 3., 1., 5., 0.5), p("easier", "0 = buy/sell easier, 1 = Test A 50/50, 2 = Test B 100/100", 0., 0., 2., 1.),
+            p("target", "Profit target: 0 = none, 1 = 5 x ATR, 2 = $1750 (0.7% of price, US only) (p.241 on)", 0., 0., 2., 1.)],
         "putg_pattern_vbo" => vec![p("atr_len", "ATR length", 30., 10., 60., 5.), p("closes", "Closes in pattern", 4., 2., 10., 1.), p("pct", "True-range fraction", 0.62, 0.3, 1.5, 0.02),
             p("pattern", "Four-close filter (0 = Table 9.19)", 1., 0., 1., 1.)],
         "putg_four_close" => vec![p("closes", "Closes in pattern", 4., 2., 10., 1.), p("rng_len", "Average range days", 30., 10., 60., 5.),
@@ -199,10 +200,16 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "putg_reversal_day" => vec![p("trend", "Trend: close N days ago", 50., 10., 100., 5.), p("orb", "Exit opening range breakout", 0.5, 0.3, 1., 0.05),
             p("open_ref", "'opening' (p.52): 0 = today's open (declared reading), 1 = the previous day's open [labelled option]", 0., 0., 1., 1.)],
         "putg_narrow_range" => vec![p("lookback", "Narrower than N prior days", 5., 2., 10., 1.), p("trend", "Trend: close N days ago", 50., 10., 100., 5.),
-            p("pct", "Opening range fraction", 0.5, 0.2, 1., 0.05)],
+            p("pct", "Opening range fraction", 0.5, 0.2, 1., 0.05),
+            p("entry", "0 = opening range breakout; 1 = close of the wide bar after the narrow bar, stop beyond the narrow bar (p.127)", 0., 0., 1., 1.)],
         "putg_gap" => vec![],
         _ => return None,
     })
+}
+
+/// Book dollar amounts (R4 #1026) apply to US data only.
+pub(crate) fn us_data(x: &Ctx) -> bool {
+    !crate::nse_holidays::is_india(x) && x.r.first().is_some_and(|r| crate::preloaded_market(&r.ticker) != Some(crate::Market::India))
 }
 
 /// System #4 (Appendix listing, pdf pp.298-300): 5-minute data1 over the previous day's daily bar (data2). Times are the listing's Central times + 1 h.
@@ -299,6 +306,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let vl = if ma { 1 } else { u("vol_len") };
             let (hv, lv) = (highest(h, vl), lowest(l, vl));
             let (near, far, mode) = (g("near"), g("far"), g("easier").round() as i32);
+            let target = if ma { 0 } else { g("target").round() as i32 };
+            if target == 2 && !us_data(x) { return Some(vec![]); }
             let (mut pm, mut lliq, mut sliq, mut pls, mut pss) = (1.0, 0.0, 999999.0, 0.0, 0.0);
             let mut prev_bar = 0.0;
             sim(x, from, to, move |i, st| {
@@ -319,6 +328,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if mp == S && i >= 1 && l[i - 1] < ep - k * a1 { sliq = ep; }
                 }
                 let mut v = vec![];
+                if target > 0 && mp != 0.0 {
+                    // the ATR at entry is read back from the protective stop
+                    let dist = match target { 1 => 5.0 * (ep - if mp == B { pls } else { pss }).abs() / k, _ => ep * 1750.0 / 250000.0 };
+                    v.push(exit(-mp, Limit, ep + mp * dist, "profit target"));
+                }
                 if mp == B { v.push(exit(S, Stop, lliq, if ma { "long exit (trail)" } else { "long exit (break-even)" })); v.push(exit(S, Stop, pls, "lprot exit")); }
                 if mp == S { v.push(exit(B, Stop, sliq, if ma { "short exit (trail)" } else { "short exit (break-even)" })); v.push(exit(B, Stop, pss, "sprot exit")); }
                 if ma {
@@ -398,6 +412,22 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "putg_narrow_range" => {
             let (tb, orb, lb) = (u("trend"), g("pct"), u("lookback"));
+            if g("entry") >= 0.5 {
+                // wide = above the average range of the N days before the narrow bar; no exit is printed: stop or reverse
+                return Some(sim(x, from, to, |i, st| {
+                    let (j, mp) = (i + 1, st.mp());
+                    let mut v = vec![];
+                    if mp != 0.0 {
+                        let Some(k) = i.checked_sub(st.bars_since_entry(i) + 1) else { return v };
+                        v.push(exit(-mp, Stop, if mp == B { l[k] } else { h[k] }, "narrow bar stop"));
+                    }
+                    if j < n && i >= lb && (1..=lb).all(|k| crate::connors::dm_gt(rng[i - k], rng[i], h[i])) && rng[j] > rng[i - lb..i].iter().sum::<f64>() / lb as f64 {
+                        if c[j] > o[j] && mp != B { v.push(entry(B, Close, f64::NAN, "wide bar buy")); }
+                        if c[j] < o[j] && mp != S { v.push(entry(S, Close, f64::NAN, "wide bar sell")); }
+                    }
+                    v
+                }));
+            }
             relabel(sim(x, from, to, |i, st| {
                 let j = i + 1;
                 if j >= n { return vec![]; }
