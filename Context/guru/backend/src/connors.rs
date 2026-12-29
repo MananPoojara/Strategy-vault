@@ -1696,7 +1696,7 @@ fn run_card(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
                 "short_strong" => {
                     let (rs, rise, gt) = (rsi(), pct("rise"), g("rsi_gt"));
-                    Box::new(move |i| i >= 2 && c[i] / c[i - 2] - 1.0 > rise && rs[i] > gt)
+                    Box::new(move |i| i >= 2 && dm_gt(c[i], c[i - 2] * (1.0 + rise), c[i - 2]) && rs[i] > gt) // R4 #1241, #924: exactly 3 % is not "greater than"
                 }
                 _ => {
                     let (rs, s, d, gt) = (rsi(), x.vix.stretched(-g("stretch")), u("days"), g("rsi_gt"));
