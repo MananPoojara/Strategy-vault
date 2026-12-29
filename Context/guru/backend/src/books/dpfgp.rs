@@ -6,6 +6,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "dpfgp";
 const ID: &str = "dpfgp_ch7_sp100";
+const OBV: &str = "dpfgp_obv";
 
 /// Table 7-4 rows (PDF p.400) for the stocks that are the same company in the vault's current S&P 500 list since 1998: (symbol, box %, high/low chart, trailing stop %, 0 = double-bottom exit)
 const TAB: &[(&str, f64, bool, f64)] = &[
@@ -26,10 +27,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"3-box reversal charts only. Log scale charts only. Box size range from 0.5% to 5% ... Test using close only and the high/low construction methods.\" The box size, construction and stop per stock are Table 7-4 (PDF p.394, 400)",
             "E|\"Buy on first occurrence of a double-top buy signal. Ignore any subsequent double-top buys.\" (PDF p.394)",
             "X|\"Sell on first occurrence of a double-bottom sell\" or the percentage trailing stop where Table 7-4 gives one; \"1.5% commission on the price is applied on entry and exit. Prices dealt are always the middle price of the period.\" (PDF pp.394, 398-400)"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+    StrategyDef { id: OBV, name: "du Plessis: point and figure of on-balance volume, buy the double-top buy, sell the first double-bottom sell", group: "du Plessis · Point and Figure", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"use an arithmetic box size which is 1 % of the range of OBV values\"; 3-box reversal (p.382 of the file)",
+            "E|The buy signal on the OBV chart, \"analysed and interpreted in exactly the same way as any other Point and Figure chart\" (p.382); here the double-top buy (an X column passes the previous X column)",
+            "X|\"take profits or sell on the first OBV sell signal\" (R4 #1190, p.382): the double-bottom sell"],
+        notes: "Readings the book does not state: the 1 % box is taken from the OBV range of the last 250 days (option span) and the chart is redrawn from that window each day; the buy signal is the double top (the page also shows a broken down trend line and a triple top); fills at the next open. Long only; the adding on later double tops is not run.", claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("dpfgp_ch7_sp100", "P&F log-scale double top buy, Table 7-4 parameters", "per-stock box size, chart type and stop")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some(("dpfgp_ch7_sp100", "P&F log-scale double top buy, Table 7-4 parameters", "per-stock box size, chart type and stop")), OBV => Some(("dpfgp_obv", "P&F of on-balance volume", "1 % of the 250-day range, 3-box")), _ => None } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == OBV { return Some(vec![ParamDef { key: "span", label: "Days whose OBV range sets the 1 % box", def: 250., min: 20., max: 750., step: 10. }]); }
     if id != ID { return None; }
     Some(vec![ParamDef { key: "cost", label: "Commission per side, percent of price (printed 1.5)", def: 1.5, min: 0., max: 3., step: 0.5 },
         ParamDef { key: "mid", label: "Deal at the signal day's middle price (book wording, look-ahead) instead of the next open or box level (0/1)", def: 0., min: 0., max: 1., step: 1. }])
@@ -37,6 +46,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 /// Run one stock. Fills (default, R4 0j): a close-only chart signals on the close and fills at the next open; a high/low chart fills in the bar at the box level, buy at max(open, level), sell at min(open, level).
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == OBV && from < to && to < x.r.len() { return Some(run_obv(x, from, to, p.get("span").copied().unwrap_or(250.).round().max(2.) as usize)); }
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let sym = x.r[from].ticker.rsplit(':').next().unwrap_or("");
     let Some(&(_, box_pct, hl, stop)) = TAB.iter().find(|t| t.0 == sym) else { return Some(vec![]) };
@@ -99,11 +109,68 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// The signal the last value of `v` makes on a 3-box chart of `v` with boxes of 1 % of its range: 1 = a new double-top buy,
+/// -1 = a new double-bottom sell, 0 = neither.
+fn obv_signal(v: &[f64]) -> i8 {
+    let (lo, hi) = v.iter().fold((f64::MAX, f64::MIN), |(a, b), &y| (a.min(y), b.max(y)));
+    let size = (hi - lo) / 100.;
+    if !(size > 0.) { return 0; }
+    let mut cols: Vec<(bool, i64, i64)> = vec![(true, 0, 0)];
+    let mut signal = 0;
+    for &y in &v[1..] {
+        let b = (y - v[0]) / size;
+        let (hb, lb) = ((b + 1e-9).floor() as i64, (b - 1e-9).ceil() as i64);
+        let n0 = cols.len();
+        let (old_hi, old_lo) = (cols[n0 - 1].2, cols[n0 - 1].1);
+        let mut created = false;
+        let cur = &mut cols[n0 - 1];
+        if cur.0 {
+            if hb > cur.2 { cur.2 = hb; } else if lb <= cur.2 - 3 { let c = (false, lb, cur.2 - 1); cols.push(c); created = true; }
+        } else if lb < cur.1 { cur.1 = lb; } else if hb >= cur.1 + 3 { let c = (true, cur.1 + 1, hb); cols.push(c); created = true; }
+        let n = cols.len();
+        let cur = cols[n - 1];
+        signal = match (0..n - 1).rev().find(|&k| cols[k].0 == cur.0) {
+            Some(ps) if cur.0 && cur.2 > cols[ps].2 && (created || old_hi <= cols[ps].2) => 1,
+            Some(ps) if !cur.0 && cur.1 < cols[ps].1 && (created || old_lo >= cols[ps].1) => -1,
+            _ => 0,
+        };
+    }
+    signal
+}
+
+/// R4 #1190, row 2669. OBV from the first bar of the file; the chart needs a full `span` of days.
+fn run_obv(x: &Ctx, from: usize, to: usize, span: usize) -> Vec<Trade> {
+    let mut obv = vec![0.0f64; to + 1];
+    for i in 1..=to {
+        let v = x.r[i].volume.unwrap_or(0.);
+        obv[i] = obv[i - 1] + if x.c[i] > x.c[i - 1] { v } else if x.c[i] < x.c[i - 1] { -v } else { 0. };
+    }
+    let mut out = Vec::new();
+    let mut pos: Option<(usize, usize)> = None; // entry bar, signal bar
+    let mk = |(e, s): (usize, usize), t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: s, open, exits: vec![] };
+    for i in from.max(span - 1)..to {
+        match (obv_signal(&obv[i + 1 - span..=i]), pos) {
+            (1, None) => pos = Some((i + 1, i)),
+            (-1, Some(t)) => { out.push(mk(t, i + 1, x.o[i + 1], "double bottom sell on the OBV chart", false)); pos = None; }
+            _ => {}
+        }
+    }
+    if let Some(t) = pos { out.push(mk(t, to, x.c[to], "open", true)); }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Row;
     // MSFT row of Table 7-4: 0.8% box, close-only, 7.5% stop. Closes sit on box n = 100 * 1.008^n.
+    #[test]
+    fn obv_chart_double_top_and_double_bottom() {
+        assert_eq!(obv_signal(&[0., 100., 50., 150.]), 1);
+        assert_eq!(obv_signal(&[0., 100., 50., 150., 160.]), 0, "a signal counts only on the day the column first passes");
+        assert_eq!(obv_signal(&[0., 100., 50., 150., 160., 20.]), -1);
+        assert_eq!(obv_signal(&[5., 5., 5.]), 0);
+    }
     fn row(i: usize, v: f64) -> Row { Row { ticker: "basket:us_sp500:MSFT".into(), date: format!("2000-01-{:02}", i + 3), open: v, high: v, low: v, close: v, volume: None } }
     #[test]
     fn hand_built_column_gives_the_double_top_buy_at_the_next_open_and_the_stop_exit_at_the_next_open() {
