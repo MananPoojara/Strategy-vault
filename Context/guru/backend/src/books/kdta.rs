@@ -378,10 +378,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match base {
         "kdta_crabel_inside" => vec![p("confirm", "1 = the inside day must also close above (below) the prior close to buy (sell) (Kirkpatrick p.317)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_crabel_4day" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" => vec![],
-        "kdta_double" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005), p("stop", "1 = stop at the second bottom (top), no target, trailed under the swings (Chua)", 0.0, 0.0, 1.0, 1.0)],
+        "kdta_double" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005), p("stop", "1 = stop at the second bottom (top), no target, trailed under the swings (Chua)", 0.0, 0.0, 1.0, 1.0), p("p123", "1 = 1-2-3 form: point 3 holds the 0.618 retracement of leg 1-2, entry on two closes beyond point 2 (Person, Forex Conquered p.140-141)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_rectangle" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005), p("entry", "1 = wait for the pullback to the broken line (Chua)", 0.0, 0.0, 1.0, 1.0), p("range", "1 = trade inside the rectangle with the earlier trend (Chua)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_hns" => vec![p("stop", "1 = neckline order only, stop at the right shoulder (Chua)", 0.0, 0.0, 1.0, 1.0), p("entry", "1 = wait for the pullback to the broken line (Chua)", 0.0, 0.0, 1.0, 1.0)],
-        "kdta_wedge" => vec![],
+        "kdta_wedge" => vec![p("closes", "Closes beyond the line needed (2 = Person, Forex Conquered p.142)", 1.0, 1.0, 2.0, 1.0)],
         "kdta_hook" => vec![p("second", "1 = the second hook on p.397 (break back above the previous close)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_three_crows" => vec![p("bar", "Entry inside pattern bar 1 or 2", 2.0, 1.0, 2.0, 1.0), p("long", "1 = long bodies only ('preferably long')", 0.0, 0.0, 1.0, 1.0)],
         "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_crabel_stretch" | "kdta_gap_3bar" => vec![],
@@ -1267,8 +1267,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             out
         }
         "kdta_crabel_4day" | "kdta_crabel_nr" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" | "kdta_starc" => patterns::trades(base, x, from, to, g("nr") as usize, g("k")),
-        "kdta_double" | "kdta_rectangle" => charts::trades(base, x, from, to, g("tol"), g("stop") >= 0.5, g("entry") >= 0.5, g("range") >= 0.5),
-        "kdta_hns" | "kdta_wedge" => charts::trades(base, x, from, to, 0.0, g("stop") >= 0.5, g("entry") >= 0.5, false),
+        "kdta_double" | "kdta_rectangle" => charts::trades(base, x, from, to, g("tol"), g("stop") >= 0.5, g("entry") >= 0.5, g("range") >= 0.5, g("p123") >= 0.5),
+        "kdta_hns" | "kdta_wedge" => charts::trades(base, x, from, to, 0.0, g("stop") >= 0.5, g("entry") >= 0.5, false, g("closes") >= 1.5),
         "kdta_three_crows" | "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_hook" | "kdta_crabel_stretch" => reversals::trades(base, x, from, to, match base { "kdta_hook" => g("second") == 1.0, "kdta_three_crows" => g("bar") == 1.0, _ => false }, base == "kdta_three_crows" && g("long") == 1.0),
         "kdta_gap_3bar" => gap::trades(x, from, to),
         "kdta_two_bar" => {
@@ -1489,6 +1489,18 @@ mod tests {
         let mp = (5 * doy + 2) / 153; let d = (doy - (153 * mp + 2) / 5 + 1) as u32; let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
         (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
     }
+    #[test]
+    fn person_123_wants_higher_low_within_618_and_two_closes() {
+        // prior high 20, point 1 = 10, point 2 = 15, point 3 = 12 (retraces 0.6), then closes above 15 on the last two bars
+        let px = [18., 19., 20., 19., 17., 14., 12., 10., 12., 13., 15., 14., 13., 12., 13., 14., 15.5, 16., 16.5];
+        let rows: Vec<(f64, f64, f64, f64)> = px.iter().map(|&v| (v, v + 0.1, v - 0.1, v)).collect();
+        let r = ctx_rows(&rows, dnum("2020-01-06"));
+        let x = Ctx::new(&r, &[], &[]);
+        let t = charts::trades("kdta_double", &x, 0, px.len() - 1, 0.03, false, false, false, true);
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i)).collect::<Vec<_>>(), vec![(1.0, 17)]);
+        assert!(charts::trades("kdta_double", &x, 0, px.len() - 1, 0.03, false, false, false, false).is_empty());
+    }
+
     #[test]
     fn two_to_one_day_is_faded_for_five_days() {
         let r = ctx_rows(&[(100.0, 101.0, 99.0, 100.0); 12], dnum("2020-01-06"));
