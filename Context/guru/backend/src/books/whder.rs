@@ -79,6 +79,10 @@ fn trade(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::optio
 mod tests {
     use super::*;
     #[test]
+    fn the_crush_is_wired_as_a_spread() {
+        assert!(crate::spread::is_rule(ID));
+    }
+    #[test]
     fn crush_matches_the_book_example() {
         assert!((crush(515.25, 154.90, 19.43) - 0.3926).abs() < 1e-4); // pdf p.788, March 2005
     }

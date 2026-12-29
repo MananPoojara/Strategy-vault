@@ -1011,7 +1011,6 @@ fn high_fade(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Tr
         if let Some((sig, stop)) = pend_entry.take() {
             if x.o[i] < stop { let mut t = new_trade(-1., i, x.o[i], "open"); t.signal_i = sig; cur = Some((t, stop, i)); }
         }
-        let held = cur.is_some();
         if let Some((_, stop, low)) = cur.as_mut() {
             if x.h[i] >= *stop { let px = x.o[i].max(*stop); let (t, ..) = cur.take().unwrap(); out.push(close_out(t, i, px, i, "stop above the all-time high")); }
             else if i < to && *low < i && x.c[i] > x.h[*low] { pend_exit = true; }
@@ -1029,7 +1028,7 @@ fn high_fade(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Tr
             if i - a > days { armed = None; }
             else if x.c[i] < level {
                 armed = None;
-                if !held && i >= from && i < to { pend_entry = Some((i, ath + 0.25)); }
+                if cur.is_none() && i >= from && i < to { pend_entry = Some((i, ath + 0.25)); }
             }
         }
     }
