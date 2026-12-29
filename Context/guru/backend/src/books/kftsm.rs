@@ -348,6 +348,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Read: session-aligned 10-minute bars from the 1-minute file, one continuous series across days; DATA2 = the vault's daily bar of the previous trading day. The printed code builds the zones from avg[1]/top[1]/bot[1], variables held on the 10-minute DATA1 series, so at the day's first 10-minute bar TradeStation uses the values set at the previous session's first bar, i.e. the daily bar two sessions back. Decision 221 (code over prose, the platform's literal behaviour): that is the default (lag=1); option lag=0 builds them from yesterday's daily bar, as the CD text says ('based entirely on yesterday's prices') [labelled option]. Orders placed at a 10-minute close work in the next bar (the first bar of a day still uses the previous day's zones, as placed). No fixed amounts: SPY, SPX, NIFTY 50, NIFTYBANK as a declared application (Kaufman: futures). Decision #177a re-run on the lag=1 default (lane K50, 2014-01-02..2025-10-21): not flagged (average trade SPY -0.0257% vs SPX -0.0275%, compounded -42.5% vs -42.8%), so the minute result is published on all four tickers; NIFTY cash-index minutes; the same rule passed the tradable-vs-cash check on SPY/SPX.",
             crate::books::n1intra2::MIN,
         ], "No published results for the code (Kaufman: 'Readers are encouraged to study this technique'). No costs in the vault's run. Cash-index shorts are hypothetical. [Unstated choices, honest count 5 (R4 #400/#408)] (1) lag = 1 is the default (code over prose); (2) session-aligned 10-minute bars form one continuous series; (3) DATA2 is the previous trading day's daily bar; (4) orders at a 10-minute close work in the next bar; (5) the minute path ordering and its ambiguity convention."),
+        d("kftsm_nbar_breakout", "Intraday 10-bar breakout", "Ch 16 · Intraday breakout systems", "Long/Short", Live, &[ // run in books/n1intra2.rs
+            "E|\"Entry and exit signals could occur during the trading session based on the highs and lows of the previous 10 bars, rather than a new daily high or low.\" (p.598)",
+            "X|\"Trades were held overnight and the N-bar calculations continued across days.\" (p.598) The opposite break closes and reverses.",
+            crate::books::n1intra2::MIN,
+        ], "[2 unstated choices, R4 #1218] 30-minute bars as elsewhere in the chapter; a stop order at the 10-bar high or low, stop and reverse. The page warns that wide swings give several signals a day; all are taken. No printed result."),
         d("kftsm_event_trading", "Economic event trading (Warwick)", "Ch 14 · Event trading", "Long/Short", NeedsData("dated economic releases with expectations: CPI release dates are held, but durable goods, PPI, NAPM, GDP and employment dates and the consensus expectations are not; the holding period and stop are also left to the trader (p.483)"), &[
             "E|\"Buy on the close if the market closes in the upper 20% of the trading range on an event day, and if prices have shown an historic continuation pattern\" (p.483)",
             "X|\"Hold for a predetermined number of days\" \"Use a stop-loss\" (p.483)",
@@ -457,6 +462,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_outside_day" => Some(("kftsm_outside_day", "Outside day with outside close", "")),
         "kftsm_directional_parabolic" => Some(("kftsm_directional_parabolic", "Directional Parabolic", "")),
         "kftsm_regression_channel" => Some(("kftsm_regression_channel", "Regression channel", "")),
+        "kftsm_nbar_breakout" => Some(("kftsm_nbar_breakout", "Intraday 10-bar breakout", "30-minute")),
         "kftsm_nofri" => Some(("kftsm_nofri", "Nofri congestion phase", "")),
         "kftsm_season_windows" => Some(("kftsm_season_windows", "Seasonal windows", "")),
         "kftsm_fc_bb_abx" => Some(("kftsm_fc_bb_abx", "Two-band half-position profit taking", "")),
