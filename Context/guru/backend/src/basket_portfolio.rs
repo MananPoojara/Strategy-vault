@@ -141,7 +141,7 @@ impl<'a> Request<'a> {
             .get("basket")
             .filter(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'))
             .ok_or("A source-qualified basket is required")?;
-        let max_positions = q.get("max_positions").map_or(Ok(10), |s| {
+        let max_positions = q.get("max_positions").map_or(Ok(if crate::books::schmacd::basket_only(id) { 40 } else { 10 }), |s| {
             s.parse::<usize>()
                 .map_err(|_| "max_positions must be an integer from 1 to 100")
         })?;
@@ -860,6 +860,7 @@ fn member_outcome(
     started: Instant,
     limit: Duration,
     stop: &AtomicBool,
+    ranked: Option<&BTreeSet<String>>,
 ) -> MemberOutcome {
     if stop.load(Ordering::Relaxed) {
         return MemberOutcome::Cancelled;
@@ -884,7 +885,14 @@ fn member_outcome(
         Ok(value) => value,
         Err(note) => return MemberOutcome::Failed(note.to_string()),
     };
-    let trades = match member_trades(ctx, req.id, start, end, cost, params) {
+    let run = match ranked {
+        Some(days) => {
+            let trades = crate::books::schmacd::run_ranked(ctx, start, end, params, &|t| days.contains(&ctx.r[t].date));
+            crate::trade_validation::check_structure(&trades, start, end).map(|_| trades).map_err(Into::into)
+        }
+        None => member_trades(ctx, req.id, start, end, cost, params),
+    };
+    let trades = match run {
         Ok(trades) => trades,
         Err(note) => {
             return MemberOutcome::Held(format!("Full basket withheld by rule calculation for {key}: {note}"))
@@ -912,6 +920,43 @@ fn member_outcome(
     MemberOutcome::Done(found)
 }
 
+/// p.187: per signal day the `n` highest positive and `n` lowest negative scores; one set of days per member.
+/// Ties take the lower member index (members are in symbol order), the book gives no tie rule.
+fn ranked_days(members: &[Vec<(String, f64)>], n: usize) -> Vec<BTreeSet<String>> {
+    let mut by_day: BTreeMap<&str, Vec<(f64, usize)>> = BTreeMap::new();
+    for (m, scores) in members.iter().enumerate() {
+        for (date, score) in scores {
+            by_day.entry(date).or_default().push((*score, m));
+        }
+    }
+    let mut days = vec![BTreeSet::new(); members.len()];
+    for (date, mut list) in by_day {
+        for side in [1., -1.] {
+            list.sort_by(|a, b| (b.0 * side).total_cmp(&(a.0 * side)).then(a.1.cmp(&b.1)));
+            for &(_, m) in list.iter().filter(|x| x.0 * side > 0.).take(n) {
+                days[m].insert(date.to_string());
+            }
+        }
+    }
+    days
+}
+
+/// First pass for a ranked card: every member's (signal date, score) inside its admitted window.
+fn member_scores(st: &State, admitted: &AdmittedMember, params: &crate::connors::Params) -> Result<Vec<(String, f64)>, String> {
+    let (key, single, used_from, used_to) = admitted;
+    let mut single = single.clone();
+    single.insert("from".into(), used_from.clone());
+    single.insert("to".into(), used_to.clone());
+    let rows = st.baskets.basket_rows(key).map_err(|note| note.to_string())?;
+    let selected = crate::SelectedContext::Native { rows, evidence: st.baskets.native_evidence(key).unwrap() };
+    let held = selected.context(st);
+    let (ctx, start, end, _) = crate::resolve_context(&held, &single)?;
+    Ok(crate::books::schmacd::rank_scores(ctx, params).into_iter()
+        .filter(|&(t, _)| t >= start && t < end)
+        .map(|(t, s)| (ctx.r[t].date.clone(), s))
+        .collect())
+}
+
 fn member_outcomes(
     st: &State,
     req: &Request<'_>,
@@ -931,6 +976,15 @@ fn member_outcomes(
         .max(1);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let first_problem = std::sync::atomic::AtomicUsize::new(usize::MAX);
+    let ranked = if crate::books::schmacd::basket_only(req.id) {
+        let scores = parallel_map(admitted, |m| member_scores(st, m, params));
+        match scores.into_iter().collect::<Result<Vec<_>, _>>() {
+            Ok(scores) => Some(ranked_days(&scores, 20)),
+            Err(note) => return vec![MemberOutcome::Failed(note)],
+        }
+    } else {
+        None
+    };
     let work = || {
         let mut mine = Vec::new();
         loop {
@@ -942,7 +996,7 @@ fn member_outcomes(
                 mine.push((i, MemberOutcome::Skipped));
                 continue;
             }
-            let outcome = member_outcome(st, req, &admitted[i], contract, params, calendar_last, started, limit, stop);
+            let outcome = member_outcome(st, req, &admitted[i], contract, params, calendar_last, started, limit, stop, ranked.as_ref().map(|r| &r[i]));
             if let Some(p) = progress {
                 p.done.fetch_add(1, Ordering::Relaxed);
             }
@@ -1096,7 +1150,7 @@ fn admit_member(
         single.insert("from".into(), ctx.r[start].date.clone());
         single.insert("to".into(), ctx.r[end].date.clone());
         let admission = crate::readiness::auto_start(ctx, start, end, &single["from"], |f| {
-            crate::readiness::check(ctx, def, f, end, &params)
+            crate::readiness::check_basket(ctx, def, f, end, &params)
                 .or_else(|| crate::native_admission(ctx, def, f, end, &selected, st, &single))
         });
         let (start, auto) = match admission {
@@ -1485,6 +1539,13 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ranked_days_takes_each_extreme_and_breaks_ties_by_member_order() {
+        let day = |s: f64| vec![("d".to_string(), s)];
+        let got = ranked_days(&[day(1.), day(3.), day(-1.), day(1.), day(-5.), day(0.)], 2);
+        let picked: Vec<bool> = got.iter().map(|d| d.contains("d")).collect();
+        assert_eq!(picked, [true, true, true, false, true, false]);
+    }
     fn dates() -> Vec<String> {
         (1..=5).map(|i| format!("2020-01-0{i}")).collect()
     }

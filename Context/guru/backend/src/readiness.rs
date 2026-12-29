@@ -456,6 +456,11 @@ mod chaikin_candidate_readiness_tests {
 pub fn bad_bar(r: &crate::Row) -> bool { ![r.open,r.high,r.low,r.close].iter().all(|n| n.is_finite() && *n > 0.0) || r.low > r.high || r.open < r.low || r.open > r.high || r.close < r.low || r.close > r.high }
 
 pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -> Option<Issue> {
+    if crate::books::schmacd::basket_only(def.id) { return issue("not_testable", crate::books::schmacd::BASKET_ONLY); }
+    check_basket(ctx, def, from, to, p)
+}
+/// Every check of `check` except "basket only": the ranked basket admits its members through this.
+pub fn check_basket(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -> Option<Issue> {
     // R4 #814 (4): say why before the missing-series message (NYSE_COMP is not loaded for Indian data).
     if crate::nse_holidays::is_india(ctx) { if let Some(issue)=crate::instrument_policy::us_signal_only(def,ctx.r.first().map_or("this instrument",|r|r.ticker.as_str()),false){return Some(issue);} }
     if matches!(def.id,"lbdt_swing_stoch") && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only

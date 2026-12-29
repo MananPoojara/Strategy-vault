@@ -11,7 +11,27 @@ pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123",
     "schmacd_common_gap", "schmacd_candle_long", "schmacd_candle_short", "schmacd_engulf_harami_short",
     "schmacd_ma_pullback", "schmacd_macd_div", "schmacd_mhist_div", "schmacd_rsi_levels", "schmacd_rsi_div", "schmacd_stoch_x", "schmacd_stoch_div",
     "schmacd_obv_break", "schmacd_obv_div", "schmacd_ad_break", "schmacd_ad_div"];
-// schmacd_rank stays off REVIEWED: the ranking is the rule (p.187, R4 #1193); one instrument on its own score is not it.
+// schmacd_rank stays off REVIEWED: the ranking is the rule (p.187, R4 #1193); it runs on a ranked basket only.
+pub fn basket_only(id: &str) -> bool { id == "schmacd_rank" }
+pub const BASKET_ONLY: &str = "Runs on a stock basket only: the rule ranks the stocks against each other every day and trades the 20 most bullish and 20 most bearish (p.187). One instrument on its own score is not that rule.";
+/// (signal bar, net score) of every bar that gives an order for the next day.
+pub fn rank_scores(x: &Ctx, p: &Params) -> Vec<(usize, f64)> {
+    let g = rank_params(p);
+    let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
+    rank_signals(x, &sup, &res, &g).iter().enumerate().filter_map(|(t, s)| s.map(|s| (t, s.1))).collect()
+}
+/// The card for one basket member: orders only after the signal bars `allow` accepts (the days it made the ranked list).
+pub fn run_ranked(x: &Ctx, from: usize, to: usize, p: &Params, allow: &dyn Fn(usize) -> bool) -> Vec<Trade> {
+    let g = rank_params(p);
+    let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
+    let mut sig = rank_signals(x, &sup, &res, &g);
+    for (t, s) in sig.iter_mut().enumerate() { if !allow(t) { *s = None; } }
+    sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0, false)
+}
+fn rank_params<'a>(p: &'a Params) -> impl Fn(&str) -> f64 + 'a {
+    let schema = params("schmacd_rank").unwrap();
+    move |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def)
+}
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] Exponential averages use a = 2/(n+1) and start from the simple average of their first n values, as p.154 prints (EMA 12 and 26 from closes, EMA 9 from the first MACD values). (1) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (2) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (3) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
@@ -414,7 +434,7 @@ fn rank_signals(x: &Ctx, sup: &[f64], res: &[f64], g_: &dyn Fn(&str) -> f64) -> 
         let trend = if c[t] > avg { 1. } else if c[t] < avg { -1. } else { 0. };
         let score = trend + events[(t + 1).saturating_sub(days)..=t].iter().sum::<f64>();
         let (d, stop, at) = if score > 0. { (1., sup[t], h[t]) } else if score < 0. { (-1., res[t], l[t]) } else { continue };
-        if d * (c[t] - stop) > 0. { sig[t] = Some((Sig { at, ..sig_open(d, stop) }, 0.0)); }
+        if d * (c[t] - stop) > 0. { sig[t] = Some((Sig { at, ..sig_open(d, stop) }, score)); // .1 = score (sr_trades reads it only when chasing) }
     }
     sig
 }
@@ -771,7 +791,7 @@ fn ema(v: &[f64], n: usize) -> Vec<f64> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if (!reviewed(id) && id != "schmacd_rank") || from >= to || to >= x.r.len() { return None; }
+    if (!reviewed(id) && !basket_only(id)) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     if id == "schmacd_sr_break" {
@@ -1001,7 +1021,7 @@ mod tests {
 
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "schmacd" && reviewed(def.id),
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "schmacd" && (reviewed(def.id) || basket_only(def.id)),
     label: "Chua shows these rules on US stocks (the MACD crossover on daily KLAC); they run on stocks, indices and ETFs, US and India.",
     basis: "Sammy Chua, Day Trade Your Way to Financial Freedom, ch.7 pp.66-67, 83-88, ch.9 pp.158-159 and Fig. 6.1; independent check authors/catalog-1214/K2w/schmacd_ref.py",
 };
