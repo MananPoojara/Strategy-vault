@@ -2,10 +2,15 @@
 //! 'Intermarket analysis' (pdf pp.244-266): the TradeStation systems 'Intermarket Moving Average' (pdf p.249-250) and 'Intermarket Three' with a trailing stop (pdf pp.256-264). Book id `jctra`.
 //! Lane K4 (catalogue-1214, D012809; lead audit 16 Dec 2026 found the rules; the pages have no text layer and were read with the OCR). Independent reference authors/catalog-1214/k4/jctra_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::intraday::day_trade;
 
 pub const BOOK: &str = "jctra";
 const MA: &str = "jctra_intermarket_ma";
 const THREE: &str = "jctra_intermarket_three";
+const VS: &str = "jctra_vomund_stoch";
+const VU: &str = "jctra_vomund_uptrend";
+const DAY: &str = "jctra_ma10_day";
+const MO: &str = "jctra_mobility";
 /// The T-bond series of the second market (futures::LEG2 pair (&SP, &ZB)).
 const TB: &str = "&ZB.Close";
 /// US-only (the $17,000 trailing stop is a US dollar amount on the S&P 500 contract).
@@ -14,9 +19,28 @@ pub const US_ONLY: &[&str] = &[THREE];
 const NOTE_MA: &str = "[3 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The book prints (pdf p.249-250, TradeStation code): 'If Close Data2 crosses above Average(Close of Data2, N) then Buy {the S&P} on Open; If Close Data2 crosses below Average(Close of Data2, N) then Sell {the S&P} on Open' with Data1 = the S&P 500 and Data2 = T-bonds, daily continuous contracts, N = 27 (optimisation 27-36 all profitable). Reported (4/21/82-12/19/96, $25 commission and $50 slippage per trade): N = 27 net $139,200, profit factor 1.31, max drawdown -$75,425, 320 trades, 44 percent winners (not compared in dollars: the card has no dollar sizing or costs; the trade count is). Unstated: (1) 'Sell' is a reversal to short (TradeStation 4: always in the market after the first signal); (2) a cross is the T-bond close above the average with the previous close at or below the previous average (TradeStation 'crosses above'); (3) the average is a simple average of the aligned T-bond closes; the fill is the next bar's open. The four S&P days without a T-bond bar in the window (1982-11-02, 1982-12-31, 1992-04-14, 1995-01-16, days the bond exchange has no bar) take the bond's last close (R4 #813). Adaptation: Norgate back-adjusted continuous S&P 500 and T-bond contracts (the Genesis series of the book differ).";
 const NOTE_THREE: &str = "[4 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The book prints (pdf p.256-264): the transformed T-bond line (begSP and begTR are the first bar's closes; m = |S&P close - begSP|, n = |T-bond close - begTR|, b = m / n when n is not zero, g = b x begTR, j = begSP - g, Y = j + b x the T-bond close of the previous bar); 'If Y crosses above Close of Data1 and Momentum(Close, Len1) of Data2 > 0 and Momentum(Close, Len2) of Data1 < 0 then Buy {the S&P} on Open; If Y crosses below Close of Data1 and Momentum(Close, Len1) of Data2 < 0 and Momentum(Close, Len2) of Data1 > 0 then Sell on Open', Len1 = 3, Len2 = 9, with a trailing stop of $17,000 (Figure 14.17: $2,000 to $20,000 tried). Reported (from 4/21/82, $25 commission and $50 slippage): without the stop net $404,025, profit factor 2.79, 190 trades, 71 percent winners; with the $17,000 trailing stop net $408,675, max drawdown -$37,600, 195 trades, 70.77 percent (trade counts compared; dollars not). Unstated: (1) 'Sell' reverses to short; (2) the trailing stop is $17,000 of open profit given back from the best price since entry (highs for a long, lows for a short, the entry bar counted after its first test), executed at the stop price or at the open if the bar gaps through it, converted to points with the S&P multiplier in force ($500 to November 1997, then $250); after a stop-out the card stays flat until the next signal; (3) begSP and begTR are the first bar the two series share, so the line depends on the series start (the book's was 4/21/82); (4) the signals use the aligned closes. The four S&P days without a T-bond bar in the window (1982-11-02, 1982-12-31, 1992-04-14, 1995-01-16, days the bond exchange has no bar) take the bond's last close (R4 #813). Dollar rule, US only (the user's mandate). Adaptation: Norgate back-adjusted continuous contracts.";
 
+const NOTE_VS: &str = "David Vomund, ch.3 of the book (pdf pp.45-46). [2 card-specific unstated choices (R4 #339)] (1) the raw 21-day stochastic, not smoothed: it is the version that gives the buy and sell dates of Table 3.2 (Louisiana Pacific, 1995-96); smoothing over 3 or 5 days does not. (2) Fill at the close of the signal day: the printed buy prices are that day's closes. One printed sale differs: the signal is on 6 May 1996, the table sells on 7 May. Long only: the page speaks of buy and sell signals on a stock held in a trading range.";
+const NOTE_VU: &str = "David Vomund, ch.3 (pdf pp.49-50): the stochastic on a strongly advancing security. [3 card-specific unstated choices (R4 #339)] (1) 21-day raw stochastic, the length of pdf p.45; (2) the trend holds while the close is above its 28-day simple average: a buy needs it; (3) exit when the close falls below that average (the page says only that the exit must not be a nontrending indicator). Fills at the close. The page names early March, twice in May and July 1995 for the Dow.";
+const NOTE_DAY: &str = "Ch.14 (pdf p.252), an example the chapter gives to show how many terms a simple system already has; no result is printed. 'Buy tomorrow at the open' and 'IF there is an open long position, THEN exit at the close', so every trade lasts one day. [1 unstated choice] the book's context is the S&P 500; the card runs on index and ETF daily bars (R4 #340). A simple average.";
+
+const NOTE_MO: &str = "Mel Widner, ch.4 'Forecasting with Mobility Oscillators' (pdf pp.57-61, 68-74). The oscillator is computed as printed: each bar spread evenly from low to high over M intervals, MO = 100 x (1 - PDF at the close / PDF maximum), plus above the price mode and minus below; MOS is its exponential average. [3 card-specific unstated choices (R4 #339)] (1) 14 bars, smoothing 7, 40 intervals: the text's days and the settings printed under Figures 4.9 and 4.11 (Figures 4.12-4.13 use smoothing 10). (2) Trade the crossing of MO and MOS both ways: the page calls it 'quite often a sign of changing direction, but not always'. (3) Fill at the close of the crossing day.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
+    let own = |id, name, group, rules, notes| StrategyDef { id, name, group, session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None };
     let d = |id, name, rules, notes| StrategyDef { id, name, group: "Jurik · Computerized Trading ch.14", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[TB], book: BOOK, rules, notes, claim: None };
     vec![
+        own(VS, "Vomund stochastic: buy when the 21-day stochastic rises back above 20, sell when it falls below 80", "Jurik · Computerized Trading ch.3", &[
+            "E|\"A stochastic buy signal is registered when the indicator moves out of oversold territory by rising above the lower horizontal line (corresponding to a value of 20)\" (pdf p.45)",
+            "X|\"A sell is registered when the indicator falls below the upper horizontal line (corresponding to a value of 80)\" (pdf p.45)"], NOTE_VS),
+        own(VU, "Vomund uptrend stochastic: above the 28-day average, buy when the stochastic dips below 50 and rises back above it", "Jurik · Computerized Trading ch.3", &[
+            "E|\"the oversold level should be raised to 50 for a strongly advancing security. Then a stochastic buy is registered anytime the indicator falls below and then rises above a value of 50\"; the uptrend is one whose \"28-day moving average is not broken\" (pdf p.49)",
+            "X|\"the exit system should not involve the use of nontrending indicators\" (pdf p.49): out when the close falls below the 28-day average"], NOTE_VU),
+        StrategyDef { dir: "Long/Short", ..own(MO, "Mobility Oscillator crossing its average: long on a cross up, short on a cross down", "Jurik · Computerized Trading ch.4", &[
+            "E|\"Crossings of the MO with the MOS is quite often a sign of changing direction\" (pdf p.74); MO from the price distribution of the last 14 bars (pdf pp.58-59, 68)",
+            "X|The opposite crossing reverses the position"], NOTE_MO) },
+        own(DAY, "Close above the 10-day average: buy the next open, out at that day's close", "Jurik · Computerized Trading ch.14", &[
+            "E|\"IF the close today is above today's 10-day moving average of the close, THEN buy tomorrow at the open.\" (pdf p.252)",
+            "X|\"IF there is an open long position, THEN exit at the close.\" (pdf p.252)"], NOTE_DAY),
         d(MA, "Intermarket Moving Average: trade the S&P 500 when the T-bond close crosses its 27-day average", &[
             "E|\"If Close Data2 crosses above Average(Close of Data2, N) then Buy {the S&P} on Open\" (Data2 = T-bonds, N = 27) (pdf p.250)",
             "X|\"If Close Data2 crosses below Average(Close of Data2, N) then Sell {the S&P} on Open\": reverses to short (pdf p.250)"], NOTE_MA),
@@ -26,12 +50,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"trailing stop\" of $17,000 (Figure 14.17, pdf pp.263-264); the opposite signal reverses"], NOTE_THREE),
     ]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { matches!(id, MA | THREE).then_some(("jctra_intermarket", "T-bond to S&P intermarket", "bond leads the S&P")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    match id { VS | VU => return Some(("jctra_vomund", "Vomund stochastic", "stochastic by trend state")), MO => return Some(("jctra_mobility", "Mobility Oscillator", "price-distribution oscillator")), DAY => return Some(("jctra_day", "Ten-day average, one day", "one-day trade")), _ => {} }
+    matches!(id, MA | THREE).then_some(("jctra_intermarket", "T-bond to S&P intermarket", "bond leads the S&P"))
+}
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
         MA => Some(vec![p("n", "T-bond average days (printed 27)", 27., 5., 60., 1.)]),
-        THREE => Some(vec![p("len1", "T-bond momentum bars (printed 3)", 3., 1., 20., 1.), p("len2", "S&P momentum bars (printed 9)", 9., 1., 30., 1.), p("stop_usd", "Trailing stop in US$ (printed 17000; 0 = none)", 17000., 0., 30000., 1000.)]),
+        VS => Some(vec![p("len", "Stochastic days (printed 21)", 21., 5., 60., 1.), p("low", "Buy level (printed 20)", 20., 5., 45., 1.), p("high", "Sell level (printed 80)", 80., 55., 95., 1.)]),
+        VU => Some(vec![p("len", "Stochastic days (21)", 21., 5., 60., 1.), p("level", "Re-entry level (printed 50)", 50., 30., 70., 1.), p("ma", "Trend average days (printed 28)", 28., 5., 100., 1.)]),
+        MO => Some(vec![p("len", "Look-back bars (printed 14)", 14., 5., 100., 1.), p("smooth", "MOS average bars (printed 7; Figures 4.12-4.13 use 10)", 7., 2., 30., 1.), p("bins", "Price intervals (printed 40)", 40., 5., 80., 1.)]),
+        DAY => Some(vec![p("n", "Average days (printed 10)", 10., 2., 60., 1.)]),
+        THREE => Some(vec![p("model", "0 = Intermarket Three; 1 = Intermarket One, the transformed line alone (p.254); 2 = Intermarket Two, plus the bond momentum (p.256). 1 and 2 use no stop", 0., 0., 2., 1.), p("len1", "T-bond momentum bars (printed 3)", 3., 1., 20., 1.), p("len2", "S&P momentum bars (printed 9)", 9., 1., 30., 1.), p("stop_usd", "Trailing stop in US$ (printed 17000; 0 = none)", 17000., 0., 30000., 1000.)]),
         _ => None,
     }
 }
@@ -41,13 +72,21 @@ fn mk(dir: f64, e: usize, ep: f64, t: usize, xp: f64, why: &str, sig: usize, ope
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    if id == MO {
+        if from >= to || to >= x.r.len() { return Some(Vec::new()); }
+        return Some(mobility_trades(x, from, to, g("len", 14.).round().max(2.) as usize, g("smooth", 7.).round().max(1.) as usize, g("bins", 40.).round().max(2.) as usize));
+    }
+    if matches!(id, VS | VU | DAY) {
+        if from >= to || to >= x.r.len() { return Some(Vec::new()); }
+        return Some(if id == DAY { ten_day(x, from, to, g("n", 10.).round().max(2.) as usize) } else { vomund(x, from, to, id == VU, &g) });
+    }
     if id != MA && id != THREE { return None; }
     if from >= to || to >= x.r.len() { return Some(Vec::new()); }
     let Some(raw) = x.series(TB) else { return Some(Vec::new()) };
     // R4 #813: on an S&P day without a bond bar the bond's last close stands (data handling, as stad11_miser)
     let tb: Vec<f64> = raw.iter().scan(f64::NAN, |last, &v| { if v.is_finite() { *last = v; } Some(*last) }).collect();
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
-    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let n_all = c.len();
     let ok = |i: usize| c[i].is_finite() && tb[i].is_finite();
     // signal on the close of bar t (+1 buy, -1 sell, 0 none)
@@ -60,6 +99,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if tb[t - 1] <= a1 && tb[t] > a0 { sig[t] = 1; } else if tb[t - 1] >= a1 && tb[t] < a0 { sig[t] = -1; }
         }
     } else {
+        let model = g("model", 0.).round() as u8;
         let (l1, l2) = (g("len1", 3.).round().max(1.) as usize, g("len2", 9.).round().max(1.) as usize);
         let Some(first) = (0..n_all).find(|&i| ok(i)) else { return Some(Vec::new()) };
         let (bsp, btr) = (c[first], tb[first]);
@@ -75,11 +115,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if !(y[t].is_finite() && y[t - 1].is_finite() && ok(t) && ok(t - 1) && t >= l1.max(l2)) { continue; }
             if !(tb[t - l1].is_finite() && c[t - l2].is_finite()) { continue; }
             let (mt, ms) = (tb[t] - tb[t - l1], c[t] - c[t - l2]);
-            if y[t - 1] <= c[t - 1] && y[t] > c[t] && mt > 0. && ms < 0. { sig[t] = 1; }
-            else if y[t - 1] >= c[t - 1] && y[t] < c[t] && mt < 0. && ms > 0. { sig[t] = -1; }
+            // models 1 and 2 (pdf pp.254, 256) drop the S&P momentum, model 1 the bond momentum too
+            let (up, dn) = (model == 1 || mt > 0., model == 1 || mt < 0.);
+            if y[t - 1] <= c[t - 1] && y[t] > c[t] && up && (model != 0 || ms < 0.) { sig[t] = 1; }
+            else if y[t - 1] >= c[t - 1] && y[t] < c[t] && dn && (model != 0 || ms > 0.) { sig[t] = -1; }
         }
     }
-    let stop_usd = if id == THREE { g("stop_usd", 17000.) } else { 0. };
+    let stop_usd = if id == THREE && g("model", 0.) == 0. { g("stop_usd", 17000.) } else { 0. };
     let mut out = Vec::new();
     let mut pos: Option<(f64, usize, f64, f64, usize)> = None; // dir, entry bar, entry px, best price, signal bar
     for b in from + 1..=to {
@@ -112,6 +154,75 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// pdf pp.58-59 and 68: the price distribution of these bars and the signed mobility of the last close.
+fn mobility(h: &[f64], l: &[f64], close: f64, m: usize) -> f64 {
+    let (hi, lo) = (h.iter().copied().fold(f64::MIN, f64::max), l.iter().copied().fold(f64::MAX, f64::min));
+    if hi <= lo { return 0.; }
+    let db = (hi - lo) / m as f64;
+    // share of all bars below the boundary b
+    let cpdf = |b: f64| h.iter().zip(l).map(|(&h, &l)| if b >= h { 1. } else if b <= l { 0. } else { (b - l) / (h - l) }).sum::<f64>() / h.len() as f64;
+    let c: Vec<f64> = (0..=m).map(|i| if i == m { 1. } else { cpdf(lo + i as f64 * db) }).collect();
+    let (mut mode, mut top) = (0, f64::MIN);
+    for i in 0..m { if c[i + 1] - c[i] > top { (mode, top) = (i, c[i + 1] - c[i]); } }
+    let at = (((close - lo) / db) as usize).min(m - 1);
+    let mo = 100. * (1. - (c[at + 1] - c[at]) / top);
+    let pm = lo + (mode as f64 + 0.5) * db;
+    if close > pm { mo } else if close < pm { -mo } else { 0. }
+}
+
+/// Reverses on each crossing of MO and its EMA, at the close.
+fn mobility_trades(x: &Ctx, from: usize, to: usize, n: usize, smooth: usize, m: usize) -> Vec<Trade> {
+    let a = 2. / (smooth as f64 + 1.);
+    let (mut out, mut pos, mut prev): (Vec<Trade>, Option<(f64, usize)>, Option<(f64, f64)>) = (Vec::new(), None, None);
+    for t in n - 1..=to {
+        let mo = mobility(&x.h[t + 1 - n..=t], &x.l[t + 1 - n..=t], x.c[t], m);
+        let mos = prev.map_or(mo, |(_, s)| s + a * (mo - s));
+        if let Some((p, s)) = prev {
+            let dir = if p <= s && mo > mos { 1. } else if p >= s && mo < mos { -1. } else { 0. };
+            if t >= from && dir != 0. && pos.map_or(true, |(d, _)| d != dir) {
+                if let Some((d, e)) = pos { out.push(day_trade(d, e, x.c[e], t, x.c[t], "opposite crossing", "close", false)); }
+                pos = Some((dir, t));
+            }
+        }
+        prev = Some((mo, mos));
+    }
+    if let Some((d, e)) = pos { out.push(day_trade(d, e, x.c[e], to, x.c[to], "open", "close", true)); }
+    out
+}
+
+/// pdf p.252: close above its n-day average, long from the next open to that day's close.
+fn ten_day(x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
+    (from.max(n - 1)..to).filter(|&t| x.c[t] > x.c[t + 1 - n..=t].iter().sum::<f64>() / n as f64)
+        .map(|t| day_trade(1., t + 1, x.o[t + 1], t + 1, x.c[t + 1], "close of the entry day", "open", false)).collect()
+}
+
+/// pdf pp.45-50: the raw stochastic, long only, fills at the close. `up`: the strong-uptrend reading.
+fn vomund(x: &Ctx, from: usize, to: usize, up: bool, g: &dyn Fn(&str, f64) -> f64) -> Vec<Trade> {
+    let len = g("len", 21.).round().max(2.) as usize;
+    let (lo_lv, hi_lv) = if up { (g("level", 50.), 0.) } else { (g("low", 20.), g("high", 80.)) };
+    let ma = g("ma", 28.).round().max(2.) as usize;
+    let mut k = vec![f64::NAN; to + 1];
+    for i in len - 1..=to {
+        let (hi, lo) = (x.h[i + 1 - len..=i].iter().copied().fold(f64::MIN, f64::max), x.l[i + 1 - len..=i].iter().copied().fold(f64::MAX, f64::min));
+        if hi > lo { k[i] = 100. * (x.c[i] - lo) / (hi - lo); }
+    }
+    let mut out = Vec::new();
+    let mut pos: Option<usize> = None;
+    let first = if up { from.max(len).max(ma - 1) } else { from.max(len) };
+    for t in first..=to {
+        let avg = if up { x.c[t + 1 - ma..=t].iter().sum::<f64>() / ma as f64 } else { 0. };
+        match pos {
+            Some(e) => {
+                let sell = if up { x.c[t] < avg } else { k[t - 1] >= hi_lv && k[t] < hi_lv };
+                if sell { out.push(day_trade(1., e, x.c[e], t, x.c[t], if up { "close below the average" } else { "stochastic fell below the upper line" }, "close", false)); pos = None; }
+            }
+            None => if k[t - 1] <= lo_lv && k[t] > lo_lv && (!up || x.c[t] > avg) { pos = Some(t); }
+        }
+    }
+    if let Some(e) = pos { out.push(day_trade(1., e, x.c[e], to, x.c[to], "open", "close", true)); }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +232,18 @@ mod tests {
         let mut x = Ctx::new(r, r, &[]);
         x.extra.insert(TB.into(), bond.to_vec());
         x
+    }
+    #[test]
+    fn the_ten_day_card_holds_from_the_next_open_to_that_close() {
+        let t = run(DAY, &ctx(&[1., 2., 3., 4., 5.], &[1.; 5]), 0, 4, &[("n".to_string(), 3.)].into_iter().collect()).unwrap();
+        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.exit_i)).collect::<Vec<_>>(), [(3, 3), (4, 4)]);
+    }
+    #[test]
+    fn mobility_of_the_printed_table_4_1() {
+        let h = [656.55, 651.97, 651.43, 651.06, 646.06, 649.82, 654.21, 656.24, 650.01, 650.55, 653.77, 650.98, 647.90, 645.24];
+        let l = [648.92, 643.84, 642.33, 644.25, 642.19, 645.11, 648.60, 648.37, 637.75, 647.00, 646.42, 645.73, 642.24, 640.80];
+        // printed PDF: 0.0862 at the close's interval, 0.2017 maximum, close below the mode
+        assert!((mobility(&h, &l, 642.32, 10) + 100. * (1. - 0.0862 / 0.2017)).abs() < 0.1);
     }
     #[test]
     fn a_day_without_a_bond_bar_takes_the_last_bond_close() {
