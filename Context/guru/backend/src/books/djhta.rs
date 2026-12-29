@@ -60,7 +60,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         mk(COT, "COT commercial net position levels (S&P 500)", "Long/Short", COT_SERIES, &[
             "E|\"When commercials have held 25,000 more long than short S&P 500 Index futures contracts, it signals a buying opportunity\" (p.330)",
             "X|\"Sell signals were generated when the net position dropped below +7,500 contracts\" (p.331)"],
-            "[Printed levels; unverified] 2 unstated choices (R4 #339): (1) a report is used from its release date and the order fills at the next day's open; (2) a sell signal closes the long and opens a short. The levels are contract counts of the early 1990s. No result is printed."),
+            "[Printed levels; unverified] 2 unstated choices (R4 #339): (1) a report is used from its release date and the order fills at the next day's open; (2) a sell signal closes the long and opens a short. The levels are contract counts of the early 1990s. The reports are dated by release from October 1992 to September 2021. No result is printed."),
         mk(WEEK, "Weekly seasonal index (Bernstein)", "Long/Short", &[], &[
             "E|\"Generally, I prefer to use readings above 65 percent (plus or minus) for trading purposes\": buy (sell) a week in which the market rose (fell) from the previous week in at least 65% of past years (p.370)",
             "X|The reading is for one week: the trade ends with that week"],
