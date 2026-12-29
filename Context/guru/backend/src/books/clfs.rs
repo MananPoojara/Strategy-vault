@@ -56,7 +56,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         nt("clfs_directional_day_filter", "Directional Day Filter (trend of the day)", "Ch. 10 · Directional Day Filter", Status::NotTestable(DDF),
             &["F|After five minutes record the day's high and low; their average is the critical line for the rest of the session (pp. 139-; DDF manual).",
               "F|One hour into the session: if there is 'substantially greater activity' above the line than below, the trend of the day is up (take only buy signals); more activity below = down day; no observable difference = sideways day.",
-              "F|Also note whether the close of the 60-minute bar is 'significantly' above or below the line; observation may be delayed up to 2.5 hours."],
+              "F|Also note whether the close of the 60-minute bar is 'significantly' above or below the line; observation may be delayed up to 2.5 hours.", "E|Buy when the slow oscillator is in its low zone and the fast one turns up from its extreme on a close; sell the mirror (pdf p.36-39)"],
             "A filter, not a trading system: it has no entry or exit of its own. Judgement words ('substantially', 'significantly', 'observation') have no numeric definition in the book. Intraday (needs the first 5 and 60 minutes of each session). The same method is coded with our stated choices in clfs_ddf (R4 #1235)."),
         nt("clfs_four_step_method", "Four-step day-trading method (dual oscillators + support/resistance)", "Ch. 5-9, 11-12 · Four steps", Status::NotTestable(FOUR),
             &["F|Step 1: define the major trend of the day with the Directional Day Filter.",
