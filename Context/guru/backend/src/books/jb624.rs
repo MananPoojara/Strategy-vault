@@ -185,7 +185,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jb624_3hl" => vec![p("hl", "MA of highs/lows (bars)", 3., 2., 10., 1.), p("fast", "MACD fast EMA", 9., 5., 15., 1.), p("slow", "MACD slow EMA", 18., 12., 30., 1.),
             p("sig", "MACD average (bars)", 8., 3., 15., 1.), p("exit_on_flip", "Also exit when the trend flips (0 = book)", 0., 0., 1., 1.)],
         "jb624_pop" => vec![p("k", "Stochastic length", 14., 5., 30., 1.), p("smooth", "%K smoothing (bars)", 5., 1., 10., 1.), p("upper", "Buy above", 75., 55., 90., 5.), p("lower", "Sell below", 25., 10., 45., 5.),
-            p("k_method", "Slowing: 1 = Lane original (TradeStation default), 2 = average of fast %K", 1., 1., 2., 1.)],
+            p("k_method", "Slowing: 1 = Lane original (TradeStation default), 2 = average of fast %K", 1., 1., 2., 1.), p("exit_cross", "0 = the book's exit at the level; 1 = exit when %K crosses its 3-bar average (Farley, Fig. 5.24)", 0., 0., 1., 1.)],
         "jb624_gap2" => vec![p("part", "Fraction taken at the target (book: \"part\")", 0.5, 0.25, 1., 0.25), p("trail", "Trailing stop locks this % of the open profit", 75., 50., 90., 5.)],
         "jb624_fri_mon" => vec![p("buy_off", "Buy stop above Friday's high (points)", 5.4, 0., 10., 0.1), p("sell_off", "Sell stop below Friday's low (points)", 0.1, 0., 10., 0.1),
             p("stop_long", "Long stop loss (points; $5,000 / $250)", 20., 5., 40., 0.5), p("stop_short", "Short stop loss (points; $2,550 / $250)", 10.2, 5., 40., 0.2),
@@ -639,11 +639,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (up, lo) = (g("upper"), g("lower"));
             // a reading within float noise of a level is on the level (neither above nor below it)
             let gt = |a: f64, b: f64| a - b > 1e-9 * b.abs();
+            let cross = g("exit_cross") >= 0.5;
+            let d = sma(&k, 3);
             for i in from.max(1)..=to {
                 if let Some(t) = cur.as_ref() {
                     let long = t.dir > 0.0;
-                    if (long && gt(up, k[i])) || (!long && gt(k[i], lo)) {
-                        out.push(finish(cur.take().unwrap(), i, x.c[i], i, if long { "%K back below the upper level" } else { "%K back above the lower level" }));
+                    let hit = if cross { if long { gt(d[i], k[i]) } else { gt(k[i], d[i]) } } else if long { gt(up, k[i]) } else { gt(k[i], lo) };
+                    if hit {
+                        out.push(finish(cur.take().unwrap(), i, x.c[i], i, if cross { "%K crossed its 3-bar average" } else if long { "%K back below the upper level" } else { "%K back above the lower level" }));
                     }
                     continue;
                 }
@@ -865,6 +868,16 @@ mod tests {
         assert!((ts[0].legs[0].px - 107.4).abs() < 1e-9);
         assert_eq!(ts[0].exit_i, 3);
         assert!((ts[0].exit_px - 107.9).abs() < 1e-9);
+    }
+    /// %K still above 75 but under its 3-bar average: only exit_cross closes the long there.
+    #[test]
+    fn pop_exit_cross_leaves_before_the_level_exit() {
+        let c = [100., 100., 100., 100., 100., 100., 100., 100., 100., 100., 100., 100., 100., 100., 102., 104., 106., 108., 110., 109.5];
+        let r: Vec<Row> = c.iter().enumerate().map(|(i, &c)| row(&format!("2006-01-{:02}", i + 1), c, c + 1., c - 1., c)).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let q = Params::from([("smooth".to_string(), 1.), ("exit_cross".to_string(), 1.)]);
+        let t = run("jb624_pop", &x, 0, r.len() - 1, &q).unwrap();
+        assert_eq!((t[0].exit_i, t[0].exit_px), (19, 109.5));
     }
     /// A sharp rally, a pullback and a weaker new high: short on the first close five bars after A with momentum under E.
     #[test]
