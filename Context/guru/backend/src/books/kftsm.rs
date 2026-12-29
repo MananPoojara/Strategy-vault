@@ -535,7 +535,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_cambridge_hook" => vec![p("rsi", "RSI period", 14., 2., 30., 1.), p("level", "Overbought level (buy side: 100 - level)", 60., 50., 90., 5.)],
         "kftsm_two_ma_price" | "kftsm_two_trend" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.)],
         "kftsm_keyrev_day" => vec![p("filter", "1-day filter: yesterday moved against the reversal (0 = none)", 1., 0., 1., 1.),
-            p("exit", "Exit on the next day's: 0 open, 1 close", 0., 0., 1., 1.), p("long", "Also buy upward key reversals (mirror, not printed)", 0., 0., 1., 1.)],
+            p("exit", "Exit on the next day's: 0 open, 1 close", 0., 0., 1., 1.), p("long", "Also buy upward key reversals (mirror, not printed)", 0., 0., 1., 1.),
+            p("strong", "Strong form (Drummond p.549): range beyond both ends of yesterday and close beyond its low (high for the buy)", 0., 0., 1., 1.),
+            p("heavy", "Heavy volume only: above the 20-day average (our reading; Drummond names no multiple; no volume = no trade)", 0., 0., 1., 1.)],
         "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.), p("minor", "1 = Keltner minor-trend rule: break of the previous bar's high or low, no close test, always reverse (pp.246-247); N is not used", 0., 0., 1., 1.)],
         "kftsm_swg" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25)],
         "kftsm_swing" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("active", "Rule (p.149): 0 = conservative, break of the previous swing high / low; 1 = active, on the new swing, next open (SPX, NDX and DJI then start where opens are real: 2014, 2001, 2016)", 0., 0., 1., 1.)],
@@ -1650,7 +1652,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             b.done()
         }
         "kftsm_parabolic" => parabolic(x, from, to, g("afmin"), g("afinc"), g("afmax")),
-        "kftsm_keyrev_day" => key_reversal_day(x, from, to, g("filter") >= 0.5, g("exit") >= 0.5, g("long") >= 0.5),
+        "kftsm_keyrev_day" => key_reversal_day(x, from, to, g("filter") >= 0.5, g("exit") >= 0.5, g("long") >= 0.5, g("strong") >= 0.5, g("heavy") >= 0.5),
         "kftsm_outside_day" => outside_day(x, from, to, u("length").max(1), u("hold").max(1), u("stop_ref") == 1),
         "kftsm_donchian_4wk" => donchian_weeks(x, from, to, u("weeks").max(1) as i64),
         "kftsm_weekly_channel" => weekly_channel(x, from, to, u("weeks").max(1)),
@@ -1895,13 +1897,17 @@ fn outside_day(x: &Ctx, from: usize, to: usize, len: usize, hold: usize, code_st
     b.done()
 }
 
-fn key_reversal_day(x: &Ctx, from: usize, to: usize, filter: bool, exit_close: bool, long: bool) -> Vec<Trade> {
+#[allow(clippy::too_many_arguments)]
+fn key_reversal_day(x: &Ctx, from: usize, to: usize, filter: bool, exit_close: bool, long: bool, strong: bool, heavy: bool) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut b = Bk::new(x, from, to);
     for i in from.max(2)..=to {
         if b.pos() != 0 { b.exit(i, if exit_close { c[i] } else { o[i] }, "next day"); }
-        if h[i] > h[i - 1] && c[i] < c[i - 1] && (!filter || c[i - 1] > c[i - 2]) { b.at_close(i, -1, "downward key reversal"); }
-        else if long && l[i] < l[i - 1] && c[i] > c[i - 1] && (!filter || c[i - 1] < c[i - 2]) { b.at_close(i, 1, "upward key reversal"); }
+        let vol = |k: usize| x.r[k].volume.unwrap_or(f64::NAN);
+        if heavy && !(i >= 20 && vol(i) * 20. > (i - 20..i).map(vol).sum::<f64>()) { continue; }
+        let (down, up) = if strong { (l[i] < l[i - 1] && c[i] < l[i - 1], h[i] > h[i - 1] && c[i] > h[i - 1]) } else { (c[i] < c[i - 1], c[i] > c[i - 1]) };
+        if h[i] > h[i - 1] && down && (!filter || c[i - 1] > c[i - 2]) { b.at_close(i, -1, "downward key reversal"); }
+        else if long && l[i] < l[i - 1] && up && (!filter || c[i - 1] < c[i - 2]) { b.at_close(i, 1, "upward key reversal"); }
     }
     b.done()
 }
