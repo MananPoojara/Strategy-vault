@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect, it, vi} from 'vitest';
+import {basketPositions} from '../src/services/stock-selection';
 
 // Exercise the production basket renderer with a supplied engine response.
 const runtime = readFileSync('src/compat/runtime.js', 'utf8');
@@ -8,6 +9,7 @@ const esc = (value: unknown) => String(value ?? '').replaceAll('&', '&amp;').rep
 async function render(disclosure: string | null, extra: Record<string, unknown> = {}) {
  const data = {status:'ready', stats:{trades:1}, dates:['2020-01-01','2020-01-02'], equity:[1,1.1], portfolio:{timing_disclosure:disclosure}, notices:[], coverage:[], ...extra};
  const deps = {
+  basketPositions,
   R:{optim:false}, moneyTile:(l:string,x:unknown)=>[l,x,()=>'','',''],tilesHTML:()=>'',variantRow:()=>'',costRow:()=>'',sideRules:()=>null,bookLine:()=>'',equityBox:()=>'',monthBox:()=>'',underwaterParts:()=>['',''],reportSections:()=>'',moneyOf:()=>'', instrumentControls:()=>({basket:true}), BASKETS:[{id:'nifty50',name:'NIFTY 50',symbols:['A'],source_counts:{expected:500}}], modeToggle:()=>'', stripDeclaredReadings:(x:string)=>x||'', VaultUI:{costState:()=>({}),toolbar:()=>'',benchmarkHTML:()=>'',detailHTML:()=>'',riskHTML:()=>'',worstHTML:()=>'',tradeHTML:()=>''},
   decodeP:()=>({}), enginePath:()=>'/basket-run', busy:1, fetch:vi.fn(async()=>({ok:true,json:async()=>data})), optSchema:async()=>({}),
   cls:()=>'',pct:()=>'',fx:()=>'',makeRuleVisualModel:()=>null,TICK_ALL_US:[],TICK_ALL_IN:[],ohlc:async()=>[],benchmarkOhlc:async()=>[],esc,
