@@ -44,6 +44,7 @@ pub const SPY: &[&str] = &["ats_15min_adx_breakout", "ptjdt_adx15_breakout", "hf
     "jb30d_gap_pct", "tdnmtt_trap_short", "tdperl_tdline_short", "putg_inside_day", "mhp_ftse_3_20040804",
     "jmls_bar_breakout" /* lane K39 (EP2 15-minute bars): SPX compounded > 10x SPY's (test c) */,
     "gfstsb_ema_cross" /* lane K42 (EP2 60-minute bars): average trade SPY +0.0122% vs SPX -0.0215% (test a) */,
+    "mlhpt_day_reversal" /* lane K3 (1-minute, 2014-2025): SPX avg -0.0174% vs SPY -0.0618% (test b, both losing) */,
     "vdso_supreme_order" /* lane K48 (daily bars on the minute path, 2014-2025): SPX avg +0.163% vs SPY +0.009% (test b) */,
     "alfrd_onyx_intraday" /* lane Q15 (30-minute bars, 2008-01..2025-10): average trade SPY +0.0549% vs SPX -0.1151% (test a; SPY the better series) */,
     "jbcdt_mac" /* lane K55 (5-minute, 2014-2025): average trade SPY +0.0161% vs SPX -0.0111% (test a; SPY the better series, as gfstsb_ema_cross) */,
@@ -100,6 +101,8 @@ pub fn spx_held(id: &str) -> bool { SPX_HELD.contains(&id) || K38_SPX_HELD.conta
 /// dates both minute files cover on BOTH tests (average trade > 3x SPY's and > 0.003 pp above it, #234; compounded > 10x SPY's, or
 /// > +100% when SPY's <= 0). Those (rule, India ticker) results are withdrawn; the SPY/SPX results stay.
 pub const INDIA_HELD: &[(&str, &str)] = &[
+    ("mlhpt_day_reversal", "NIFTY 50") /* lane K3: avg +0.0620% vs SPY -0.0507%, compounded +177.0% vs -60.9% (2008-2025) */,
+    ("mlhpt_day_reversal", "NIFTYBANK") /* lane K3: avg +0.1323% vs SPY -0.0564%, compounded +751.8% vs -58.3% (2010-2025) */,
     ("jb30d_or30", "NIFTY 50") /* avg +0.0622% vs SPY +0.0041%, compounded +1184.1% vs +8.6% */,
     ("jmls_ma_cross_30m", "NIFTY 50") /* avg +0.1091% vs SPY +0.0302%, compounded +2526.7% vs +128.4% */,
     ("stad7_idbo", "NIFTY 50") /* avg +0.0772% vs SPY +0.0095%, compounded +2501.5% vs +36.1% */,
@@ -259,7 +262,7 @@ mod tests {
         use crate::instrument_policy as ip;
         let cat = crate::connors::catalogue();
         fn find<'a>(cat: &'a [crate::connors::StrategyDef], id: &str) -> &'a crate::connors::StrategyDef { cat.iter().find(|d| d.id == id).unwrap_or_else(|| panic!("{id}")) }
-        assert_eq!((SPY.len(), SPX_HELD.len()), (48, 38)); // + baat_open_2_4 (K3; lwksd_system_one withheld R4 #491); lgap_gap_fade, pipt_pivot_macd, pifh_first_hour, cal5_hh_breakout, opprice_618, brooks_gap20, anglss_dow, gutgap_open_gap, rudorb_45, gsorb_open_break, nasspiv_pivot (K1); + alfrd_onyx_intraday (Q15); + jr_tbtm_shrl, jr_tbtm_3day (K80); + as51_double_rsi, as51_ha_psar, as51_ema_scalp (K70); // + tdperl_rebo, rwmts_60m_rsi200h, rwmts_60m_seven, rwmts_30m_rsi_cross, rwmts_15m_5m_rsi (K53); + jbcdt_mac, stad2_bullbeater, stad2_opengap (K55); // + jmls_bar_breakout (K39); + gfstsb_ema_cross, kftsm_first_hour (K42); + vdso_supreme_order, rsrl_rlevels (K48); - kftsm_zones (K50: lag=1 default passes #177a)
+        assert_eq!((SPY.len(), SPX_HELD.len()), (49, 38)); // + mlhpt_day_reversal (K3) // + baat_open_2_4 (K3; lwksd_system_one withheld R4 #491); lgap_gap_fade, pipt_pivot_macd, pifh_first_hour, cal5_hh_breakout, opprice_618, brooks_gap20, anglss_dow, gutgap_open_gap, rudorb_45, gsorb_open_break, nasspiv_pivot (K1); + alfrd_onyx_intraday (Q15); + jr_tbtm_shrl, jr_tbtm_3day (K80); + as51_double_rsi, as51_ha_psar, as51_ema_scalp (K70); // + tdperl_rebo, rwmts_60m_rsi200h, rwmts_60m_seven, rwmts_30m_rsi_cross, rwmts_15m_5m_rsi (K53); + jbcdt_mac, stad2_bullbeater, stad2_opengap (K55); // + jmls_bar_breakout (K39); + gfstsb_ema_cross, kftsm_first_hour (K42); + vdso_supreme_order, rsrl_rlevels (K48); - kftsm_zones (K50: lag=1 default passes #177a)
         assert!(SPY_BETTER.iter().all(|id| SPY.contains(id))); // #232 (1)
         for id in SPY { // #177a: SPY only; the cash-index minute results are withdrawn with the card reason
             let d = find(&cat, id);
