@@ -161,7 +161,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::connors::Row;
+    use crate::Row;
     #[test]
     fn rule_a_measures_against_the_previous_crossing_only() {
         // above the 20-day average: a big run, a small run, then a close beating only the small one
