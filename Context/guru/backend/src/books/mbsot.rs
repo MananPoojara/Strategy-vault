@@ -377,7 +377,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mbsot_renshaw_divcon" => vec![p("peak", "Peak: highest smoothed yield of the last N weeks (0 = since the last sale)", 52.0, 0.0, 156.0, 1.0)],
         "mbsot_trim_yield" => vec![p("below", "1 = buy when the 21-day average crosses below the 55-day (0 = above)", 0.0, 0.0, 1.0, 1.0),
             p("diff", "1 = filter on T-bill yield minus dividend yield, as p.21 words it (0 = the ratio)", 0.0, 0.0, 1.0, 1.0)],
-        "mbsot_zweig4" => vec![p("pct", "Reversal % from the weekly trough / peak close", 4.0, 1.0, 10.0, 0.5), p("short", "Also sell short on sell signals (1 = yes; not the book)", 0.0, 0.0, 1.0, 1.0),
+        "mbsot_zweig4" => vec![p("pct", "Reversal % from the weekly trough / peak close", 4.0, 1.0, 20.0, 0.5),
+            p("daily", "1 = daily chart bars instead of weekly closes (D050225 p.1390 and the 3-20 % ZigZag form p.1365)", 0.0, 0.0, 1.0, 1.0), p("short", "Also sell short on sell signals (1 = yes; not the book)", 0.0, 0.0, 1.0, 1.0),
             p("prev", "1 = 4% from the previous week's close (S&C 2010 bonus issue, 'The 4% Indicator Revisited', IWM long/short); 0 = from the trough/peak weekly close (book)", 0.0, 0.0, 1.0, 1.0)],
         "mbsot_renshaw_thrust" | "mbsot_renshaw_thrust_nse" => vec![
             p("rise", "Index one-day rise, %", 2.75, 1.0, 5.0, 0.25), p("adv", "Advancing issues % of issues traded", 70.0, 55.0, 85.0, 1.0),
@@ -809,10 +810,10 @@ pub(crate) fn week_ends(x: &Ctx) -> Vec<usize> {
     (0..wk.len()).filter(|&i| i + 1 == wk.len() || wk[i + 1] != wk[i]).collect()
 }
 
-fn zweig4(x: &Ctx, from: usize, to: usize, pct: f64, short: bool, prev: bool) -> Vec<Trade> {
+fn zweig4(x: &Ctx, from: usize, to: usize, pct: f64, short: bool, prev: bool, daily: bool) -> Vec<Trade> {
     let c = &x.c;
     let k = pct / 100.0;
-    let w: Vec<usize> = week_ends(x).into_iter().filter(|&i| i >= from && i <= to).collect();
+    let w: Vec<usize> = if daily { (0..c.len()).collect() } else { week_ends(x) }.into_iter().filter(|&i| i >= from && i <= to).collect();
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
     let Some(&w0) = w.first() else { return out };
     let (mut state, mut ext) = (0i8, c[w0]); // 0 flat-after-sell (tracking trough), 1 long (tracking peak)
@@ -1115,7 +1116,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let tgt = trim_targets(&x.c, &trim, t, dv, g("below") >= 0.5, g("diff") >= 0.5);
             crate::books::rbtie::target_trades(x, &tgt, from, to, false, "the opposite Arms Index crossover with the yield filter above 2")
         }
-        "mbsot_zweig4" => zweig4(x, from, to, g("pct"), g("short") >= 0.5, g("prev") >= 0.5),
+        "mbsot_zweig4" => zweig4(x, from, to, g("pct"), g("short") >= 0.5, g("prev") >= 0.5, g("daily") >= 0.5),
         "mbsot_renshaw_thrust" | "mbsot_renshaw_thrust_nse" => renshaw(x, nse, from, to, g("rise"), g("adv"), g("stop"), g("trail_hi") >= 0.5),
         "mbsot_mcclellan" | "mbsot_mcclellan_nse" => breadth(x, nse, 0, from, to, &g),
         "mbsot_appel_impulse" | "mbsot_appel_impulse_nse" => breadth(x, nse, 1, from, to, &g),

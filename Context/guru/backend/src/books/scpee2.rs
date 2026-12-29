@@ -62,7 +62,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match base(id)? {
         "scpee_tcf" => Some(vec![p("n", "TCF days (article 35)", 35., 5., 100., 1.)]),
-        "scpee_tii" => Some(vec![p("n", "TII days (article 30)", 30., 5., 100., 1.), p("ma", "Moving average days (article 60)", 60., 10., 200., 1.)]),
+        "scpee_tii" => Some(vec![p("n", "TII days (article 30)", 30., 5., 100., 1.), p("ma", "Moving average days (article 60)", 60., 10., 200., 1.), p("flat", "1 = the Equis MetaStock trade position: each day's own average, long from 80, short to 20, flat between (D050225 p.1165)", 0., 0., 1., 1.)]),
         "scpee_pci" => Some(vec![p("n", "PCI days (article 35; Figure 9 also 21-56)", 35., 5., 100., 1.)]),
         _ => None,
     }
@@ -95,10 +95,12 @@ fn signals(id: &str, x: &Ctx, p: &Params) -> Vec<f64> {
             for i in (n.max(man) - 1)..m {
                 if !ma[i].is_finite() { continue; }
                 let (mut gs, mut hs) = (0., 0.);
-                for k in i + 1 - n..=i { gs += (c[k] - ma[i]).abs(); hs += c[k] - ma[i]; }
+                let flat = g("flat", 0.) >= 0.5;
+                for k in i + 1 - n..=i { let d = c[k] - if flat { ma[k] } else { ma[i] }; gs += d.abs(); hs += d; }
                 if gs == 0. { continue; }
                 let tii = (gs + hs) / 2. / gs * 100.;
-                if tii > 80. { out[i] = 1.; } else if tii < 20. { out[i] = -1.; }
+                if flat { out[i] = if tii >= 80. { 1. } else if tii <= 20. { -1. } else { 0. }; }
+                else if tii > 80. { out[i] = 1.; } else if tii < 20. { out[i] = -1.; }
             }
         }
         _ => {
@@ -122,7 +124,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let s = signals(id, x, p);
     let mut pos = Book::new();
-    for t in from..to { if s[t] != 0. { pos.enter(s[t], t + 1, x.o[t + 1], "next open"); } }
+    let flat = id.starts_with("scpee_tii") && p.get("flat").copied().unwrap_or(0.) >= 0.5;
+    for t in from..to { if s[t] != 0. { pos.enter(s[t], t + 1, x.o[t + 1], "next open"); } else if flat { pos.exit(t + 1, x.o[t + 1], "TII between the levels"); } }
     Some(pos.done(to, x.c[to]))
 }
 
