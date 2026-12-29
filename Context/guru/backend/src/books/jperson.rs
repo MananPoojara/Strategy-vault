@@ -2,11 +2,17 @@
 //!   `jpcppt` Candlestick and Pivot Point Trading Triggers (Wiley 2007; printed page = pdf page - 16): the three-period
 //!            pivot-point moving average close rule (p.167-168) and the pivot / pivot-average crossover, COMAS (p.168-174).
 //!   `jpfxc`  Forex Conquered (Wiley 2007): the same two rules (p.94-95); 15-minute forex pivot systems (Ch.8, held).
-//!   `jpcgt`  A Complete Guide to Technical Trading Tactics (Wiley 2004): generic moving-average rules, P3T, tactics (held).
+//!   `jpcgt`  A Complete Guide to Technical Trading Tactics (Wiley 2004): P3T, Friday 10:30, MA-cross test, two candle plans (R4 #1232).
 //! Reading: claude-continuation-20261020/authors/person/agents/. The Commodity Trader's Almanac (with Hirsch) is `hcta`.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
-pub const REVIEWED: &[&str] = &["jpcppt_ppma_close", "jpcppt_comas", "jpfxc_equal_opposite", "jpfxc_line_div", "jpfxc_fib_reject"];
+pub const REVIEWED: &[&str] = &["jpcppt_ppma_close", "jpcppt_comas", "jpfxc_equal_opposite", "jpfxc_line_div", "jpfxc_fib_reject", "jpcgt_p3t", "jpcgt_fri1030", "jpcgt_ma_test", "jpcgt_star_engulf", "jpcgt_pillar"];
+/// R4 #1232: the three daily rules of the Complete Guide (the two minute rules are admitted by the intraday block).
+pub const ADMISSION_CGT: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |d| d.book == "jpcgt" && reviewed(d.id) && !crate::intraday_ep::K6_SPY.contains(&d.id),
+    label: "John L. Person shows these set-ups on futures charts; a run on any other instrument is a declared application",
+    basis: "John L. Person, A Complete Guide to Technical Trading Tactics (2004) p.74-78 and p.159-164 (PDF pages), page text read; lane K6, R4 #1232",
+};
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, " [Declared conventions, not from the book; each card also lists its own honest count of unstated choices above] A run starts flat and the first cross opens the first trade; history before the window builds the averages; an open trade is marked at the window's last close; one unit, no commissions. Index, ETF and stock runs (US and India) on daily bars are a declared application: the book shows forex, futures and stocks on 5-minute to daily charts. Cash-index shorts are hypothetical.") }; }
@@ -49,8 +55,30 @@ pub fn catalogue() -> Vec<StrategyDef> {
             NeedsData("re-checked under R4 #471, #486-#495 (K1, 17 Dec 2026): the system runs on 15-minute euro FX bars over a 24-hour day from the 5:05 P.M. (EST) open, with pivots calculated at the 5 P.M. (EST) Bank of New York settlement, pip stops and targets (100-pip stop, 40-pip target, signals within 10 pips of R1-R3 / S1-S3); spot EURUSD 1-minute bars are held but no FX run has been started, and the only euro futures bars held (&6E, &6E_CCB) are daily, so the printed timeframe and pivot time cannot be run, and a daily or index-minute substitute would change the rule itself"), &["E|Sell when %K/%D cross back below 72 within 10 pips of R1-R3 (code p.206-208)"]),
         held("jpfxc_defcon3", "Defcon III multidimensional system", "Forex Conquered Ch.8 (p.216-220)", "jpfxc",
             NotTestable("proprietary Genesis library; rules not disclosed"), &["E|Proprietary"]),
-        held("jpcgt_tactics", "Moving-average rules, P3T pivot technique, Friday 10:30 rule, scale trading", "Complete Guide Ch.6-8, 12", "jpcgt",
-            NotTestable("generic rules without periods ('favorites are 3, 9 and 18'), judgement targets and a 'casual observation' intraday rule with 'trending up' undefined"), &["E|Judgement"]),
+        held("jpcgt_tactics", "Scale trading and pyramiding", "Complete Guide Ch.12", "jpcgt",
+            NotTestable("what is left of the tactics chapters: scale trading and pyramiding, position management with no printed entry; P3T, the Friday 10:30 rule, the moving-average cross test and the candle plans have their own cards"), &["E|Judgement"]),
+        live("jpcgt_p3t", "P3T: candle reversal at the first test of the daily pivot support or resistance, day trade", "Ch.6-7 · Pivot point analysis (p.103-112, 144-149)", "jpcgt",
+            &["E|\"by watching the hourly closing time period to see if a bullish candle pattern appears at an important level of support or a bearish candle pattern at an area of resistance\" (PDF p.147); \"Enter an order to buy at the next time frame's open with a stop below the established low\" (p.144)",
+              "F|\"I usually will only take a trade based off the first test of the S1 or R1 pivot number\" (p.125)",
+              "X|\"with a stop below the established low\" (p.144); the target at R1 (S1) and the exit at the close are our readings"],
+            "[Readings, not from the book; 4 choices] (1) Patterns: bullish engulfing, harami (black candle, smaller body inside), tweezers (two lows within 0.02%, black then white), morning star; mirrors at R1. (2) The test: a 60-minute bar reaching S1 within 0.1%; the pattern completes on that bar or the next. (3) Exit at R1 (S1 for shorts), else at the close. (4) Stop 1 cent beyond the low of the pattern. Levels from yesterday's daily high, low, close. One position at a time. Options: 15-minute bars, weekly levels, a stochastic confirmation (all printed). SPY 1-minute bars; the stop is taken first when one minute reaches stop and target. The book shows S&P, Dow and bond futures."),
+        live("jpcgt_fri1030", "Friday 10:30 rule: trade the 10:30-to-noon direction from noon into the close", "Ch.12 · Other tactics (p.234-235)", "jpcgt",
+            &["E|\"The trend from 10:30 a.m. until 12 noon will be the trend going into the close of business on Fridays.\" (PDF p.234)",
+              "X|the position is held \"into the close of business on Fridays\" (PDF p.234)"],
+            "[Readings, not from the book; 3 choices] (1) Trend = the sign of the price change over the window. (2) Times are Central, as the book states its times (p.110): 11:30 to 13:00 New York, entry at 13:00, exit at the close. (3) No stop (none printed). SPY 1-minute bars; the book shows S&P 500 futures."),
+        live("jpcgt_ma_test", "Test of the moving-average cross: sell (buy) the first return to the price of a dead (golden) cross", "Ch.8 · Moving averages (p.159-164)", "jpcgt",
+            &["E|\"a market does not rally to test the old highs but, instead, goes up to test the point of the moving average crossover\" (PDF p.159); \"sell near $31, using $31.49 as a stop\" (p.161)",
+              "X|\"move stops down to the level above the 3-day moving average ... get out of half of your positions as the market touched the 18-day moving average\" (p.161)"],
+            "[Readings, not from the book; 4 choices] (1) The 9-day average crossing the 18-day (options: 3/9, 3/18). The cross price is where the two plotted lines meet. (2) It stays good for 60 trading days or until the next cross. (3) First stop 1 cent beyond the highest high (lowest low) of the 9 days ending on the cross day, or beyond the cross price if that is further. (4) Order at the cross price once the market has closed away from it (option: enter at that day's close). The stop follows the 3-day average; half comes off at the 18-day average when that is beyond the entry. Option: only where the cross price is within 0.5% of the weekly pivot R1 (S1)."),
+        live("jpcgt_star_engulf", "Candle top: shooting star, bearish engulfing retest, sell below the engulfing candle", "Ch.4 · Candle charts (p.74-75)", "jpcgt",
+            &["E|\"the retest of the high that forms a secondary bearish pattern, a bearish engulfing candle\" (PDF p.74); \"sell below the low of the bearish engulfing candle\" (p.75)",
+              "X|\"place a stop above the high of the shooting star candle and then trail the stop lower according to your comfort level\" (p.75)"],
+            "[Readings, not from the book; 3 choices] (1) Candles: star body above the prior white body, upper shadow at least twice the body, lower shadow no longer than the body, prior close above the close 10 days earlier; engulfing candle black over white (p.70), its high inside the star's upper shadow. (2) The stop trails the highest high of the last 3 days. (3) At most 10 days from star to engulfing candle and from there to the fill. The mirror (hammer, bullish engulfing) is not printed: option, off."),
+        live("jpcgt_pillar", "Pillar of strength: buy the pull-back to the middle of a candle that engulfs earlier ones", "Ch.4 · Candle charts (p.76-78)", "jpcgt",
+            &["F|\"it takes only one candle to reverse the price action from the three previous periods\" (PDF p.76)",
+              "E|\"the midpoint of the candle is a target for the first support level. The opening should always be considered the second level of support\" (p.77)",
+              "X|No exit is printed; our reading: stop beyond the open of the pillar candle, target its high (low)"],
+            "[Readings, not from the book; 4 choices] (1) A white candle whose body covers the bodies of the 3 candles before it (black candle for the mirror, the 'pillar of weakness'). (2) The limit order at the middle of its body stands 10 days. (3) Stop 1 cent beyond its open. (4) Target its high (low); no exit is printed. The stop is taken first when one day reaches both; no target on the entry day."),
     ]
 }
 
@@ -61,6 +89,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jpfxc_equal_opposite" => ("jpfxc_equal_opposite", "Person equal-and-opposite candles", "weekly pivot levels"),
         "jpfxc_line_div" => ("jpfxc_line_div", "Person trend-line break after divergence", "stochastic divergence"),
         "jpfxc_fib_reject" => ("jpfxc_fib_reject", "Person 38% rejection", "Fibonacci retracement"),
+        "jpcgt_p3t" => ("jpcgt_p3t", "Person P3T", "candle reversal at daily S1 / R1, SPY minutes"),
+        "jpcgt_fri1030" => ("jpcgt_fri1030", "Person Friday 10:30 rule", "noon to close, SPY minutes"),
+        "jpcgt_ma_test" => ("jpcgt_ma_test", "Person MA-cross test", "9/18 cross price, 3-day trail"),
+        "jpcgt_star_engulf" => ("jpcgt_star_engulf", "Person star and engulfing top", "sell below the engulfing low"),
+        "jpcgt_pillar" => ("jpcgt_pillar", "Person pillar of strength", "body engulfs 3, buy the middle"),
         _ if id.starts_with("jpcppt_") || id.starts_with("jpfxc_") || id.starts_with("jpcgt_") => ("jp_nt", "Person (held)", "-"),
         _ => return None,
     })
@@ -73,8 +106,283 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jpfxc_equal_opposite" => vec![p("equal", "Smaller body at least this share of the larger", 0.9, 0.5, 1., 0.05), p("near", "Near a pivot level: average ranges", 0.25, 0.05, 1., 0.05), p("adr", "Average daily range, days", 10., 5., 50., 1.), p("pips", "Stop beyond the pair, pips", 10., 1., 100., 1.), p("next_open", "1 = enter at the next open", 0., 0., 1., 1.)],
         "jpfxc_line_div" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("stoch", "Stochastic length (book: 14)", 14., 5., 30., 1.), p("bars", "Time exit after N bars (0 = hard stop beyond the peak)", 0., 0., 10., 1.), p("ticks", "Ticks beyond the level", 1., 1., 10., 1.)],
         "jpfxc_fib_reject" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("tol", "Retracement within this of the ratio", 0.05, 0.01, 0.1, 0.01), p("ratio", "Retracement ratio (book: 0.382)", 0.382, 0.3, 0.7, 0.001), p("ext", "Target: projection of A-B from C", 1., 0.618, 2.618, 0.001)],
+        "jpcgt_p3t" => vec![p("tf", "Bar in minutes: 60 or 15 (both printed)", 60., 15., 60., 45.), p("weekly", "1 = weekly pivot levels instead of daily", 0., 0., 1., 1.), p("stoch", "1 = also need stochastics (14, 3) under 20 (over 80 for a short)", 0., 0., 1., 1.)],
+        "jpcgt_fri1030" => vec![],
+        "jpcgt_ma_test" => vec![p("cross", "Which cross: 0 = 9/18, 1 = 3/9, 2 = 3/18", 0., 0., 2., 1.), p("valid", "Days the cross price stays good", 60., 5., 250., 5.), p("close", "1 = enter at the close of the day that reaches the price", 0., 0., 1., 1.), p("pivot", "1 = only near the weekly pivot R1 / S1", 0., 0., 1., 1.)],
+        "jpcgt_star_engulf" => vec![p("bars", "Most days from star to engulfing candle, and from there to the fill", 10., 2., 40., 1.), p("trail", "Trail: highest high of this many days", 3., 1., 20., 1.), p("mirror", "1 = also hammer and bullish engulfing bottoms (not printed)", 0., 0., 1., 1.)],
+        "jpcgt_pillar" => vec![p("n", "Candles whose bodies the pillar covers", 3., 1., 6., 1.), p("window", "Days the order stands", 10., 1., 40., 1.), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         _ => return None,
     })
+}
+
+const TICK: f64 = 0.01;
+/// A price as quoted (4 decimals) and a computed level (millionths): a low equal to a stop must compare equal.
+fn r4(v: f64) -> f64 { (v * 1e4).round() / 1e4 }
+fn snap(v: f64) -> f64 { (v * 1e6).round() / 1e6 }
+
+#[cfg(test)]
+#[test]
+fn level_equal_to_price_compares_equal() {
+    // 3-day average 22.545 less one cent against a stored low of 22.53499984741211
+    assert_eq!(snap((22.489999771118164 + 22.520000457763672 + 22.625) / 3. - TICK), r4(22.53499984741211));
+    assert_eq!(snap((22.55 + 22.49 + 22.52) / 3.), r4(22.520000457763672));
+}
+/// (open, high, low, close)
+type Ohlc = [f64; 4];
+fn flip(b: Ohlc) -> Ohlc { [-b[0], -b[2], -b[1], -b[3]] }
+/// Previous calendar week's (high, low, close) for bar i.
+fn last_week(x: &Ctx, i: usize) -> Option<(f64, f64, f64)> {
+    let wk = |j: usize| (crate::books::kftsm::days(&x.r[j].date) + 3).div_euclid(7);
+    let end = (0..i).rev().find(|&j| wk(j) < wk(i))?;
+    let start = (0..=end).rev().take_while(|&j| wk(j) == wk(end)).last()?;
+    Some((x.h[start..=end].iter().copied().fold(f64::MIN, f64::max), x.l[start..=end].iter().copied().fold(f64::MAX, f64::min), x.c[end]))
+}
+/// Bullish reversal pattern completing on bar j (PDF p.70-73); returns the pattern's low.
+fn bull(b: &[Ohlc], j: usize) -> Option<f64> {
+    if j < 1 { return None; }
+    let (a, c) = (b[j - 1], b[j]);
+    let black = |k: Ohlc| k[3] < k[0];
+    let white = |k: Ohlc| k[3] > k[0];
+    let body = |k: Ohlc| (k[3] - k[0]).abs();
+    let low2 = a[2].min(c[2]);
+    let engulf = black(a) && white(c) && c[0] <= a[3] && c[3] >= a[0] && body(c) > body(a);
+    let harami = black(a) && c[0].max(c[3]) <= a[0] && c[0].min(c[3]) >= a[3] && body(c) < body(a);
+    let tweezers = black(a) && white(c) && (a[2] - c[2]).abs() <= 0.0002 * c[2].abs();
+    if engulf || harami || tweezers { return Some(low2); }
+    if j < 2 { return None; }
+    let z = b[j - 2];
+    let star = black(z) && body(a) <= 0.5 * body(z) && a[0].max(a[3]) <= z[3] && white(c) && c[3] > (z[0] + z[3]) / 2.;
+    star.then(|| z[2].min(low2))
+}
+/// One day of P3T on minute bars: `hist` = earlier bars of the chart, `lv` = (S1, R1). Returns (dir, entry, exit, reason).
+fn p3t_day(m: &[crate::intraday::Bar1], tf: u16, hist: Vec<Ohlc>, lv: (f64, f64), stoch: bool) -> Vec<(f64, f64, f64, &'static str)> {
+    const NEAR: f64 = 0.001;
+    let ohlc = |s: &[crate::intraday::Bar1]| [s[0].o, s.iter().fold(f64::MIN, |a, z| a.max(z.h)), s.iter().fold(f64::MAX, |a, z| a.min(z.l)), s[s.len() - 1].c];
+    let mut b = hist;
+    let mut out = vec![];
+    let mut tested: [Option<usize>; 2] = [None, None];
+    let mut pending: Option<(f64, f64)> = None; // dir, stop
+    let mut pos: Option<(f64, f64, f64, f64)> = None; // dir, entry, stop, target
+    for s in crate::books::jcarter::chunk(m, tf) {
+        if let Some((d, st)) = pending.take() {
+            let (e, t) = (s[0].o, if d > 0. { lv.1 } else { lv.0 });
+            if d * (e - st) > 0. && d * (t - e) > 0. { pos = Some((d, e, st, t)); }
+        }
+        for z in s {
+            let Some((d, e, st, t)) = pos else { break };
+            let (worst, best) = if d > 0. { (z.l, z.h) } else { (z.h, z.l) };
+            if d * (worst - st) <= 0. { out.push((d, e, if d * (z.o - st) <= 0. { z.o } else { st }, "stop")); pos = None; }
+            else if d * (best - t) >= 0. { out.push((d, e, if d * (z.o - t) >= 0. { z.o } else { t }, "target")); pos = None; }
+        }
+        b.push(ohlc(s));
+        let j = b.len() - 1;
+        for (k, d, level) in [(0, 1., lv.0), (1, -1., lv.1)] {
+            let cur = b[j];
+            let reach = if d > 0. { cur[2] <= level * (1. + NEAR) } else { cur[1] >= level * (1. - NEAR) };
+            if tested[k].is_none() && reach { tested[k] = Some(j); }
+            let Some(t) = tested[k] else { continue };
+            if j > t + 1 || pos.is_some() || pending.is_some() { continue; }
+            let seen: Vec<Ohlc> = b.iter().map(|&q| if d > 0. { q } else { flip(q) }).collect();
+            let Some(low) = bull(&seen, j) else { continue };
+            if stoch && !slow_k(&seen, j).is_some_and(|v| v < 20.) && !slow_k(&seen, j - 1).is_some_and(|v| v < 20.) { continue; }
+            pending = Some((d, d * low - d * TICK));
+        }
+    }
+    if let (Some((d, e, _, _)), Some(z)) = (pos, m.last()) { out.push((d, e, z.c, "close")); }
+    out
+}
+fn slow_k(b: &[Ohlc], j: usize) -> Option<f64> {
+    if j < 15 { return None; }
+    let k = |t: usize| { let w = &b[t - 13..=t]; let (h, l) = (w.iter().fold(f64::MIN, |a, q| a.max(q[1])), w.iter().fold(f64::MAX, |a, q| a.min(q[2]))); 100. * (b[t][3] - l) / (h - l) };
+    Some((k(j - 2) + k(j - 1) + k(j)) / 3.)
+}
+fn p3t(x: &Ctx, from: usize, to: usize, tf: u16, weekly: bool, stoch: bool) -> Vec<Trade> {
+    let mut out = vec![];
+    for i in from.max(3)..=to {
+        let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
+        let Some((h, l, c)) = (if weekly { last_week(x, i) } else { Some((x.h[i - 1], x.l[i - 1], x.c[i - 1])) }) else { continue };
+        let p = (h + l + c) / 3.;
+        let mut hist = vec![];
+        for j in i - 3..i {
+            let Some(d) = crate::intraday_w2b::full_day(x, j) else { continue };
+            hist.extend(crate::books::jcarter::chunk(&d, tf).iter().map(|s| [s[0].o, s.iter().fold(f64::MIN, |a, z| a.max(z.h)), s.iter().fold(f64::MAX, |a, z| a.min(z.l)), s[s.len() - 1].c]));
+        }
+        for (d, e, px, why) in p3t_day(&m, tf, hist, (2. * p - h, 2. * p - l), stoch) {
+            out.push(crate::intraday::day_trade(d, i, e, i, px, why, "open", false));
+        }
+    }
+    out
+}
+fn fri1030(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut out = vec![];
+    for i in from..=to {
+        if (crate::books::kftsm::days(&x.r[i].date) + 3).rem_euclid(7) != 4 { continue; }
+        let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
+        // 10:30 and noon Central = 11:30 and 13:00 New York
+        let at = |t: u16| m.iter().find(|z| z.m >= t && z.m < t + 5).map(|z| z.o);
+        let (Some(a), Some(b), Some(z)) = (at(690), at(780), m.last()) else { continue };
+        if a == b { continue; }
+        out.push(crate::intraday::day_trade((b - a).signum(), i, b, i, z.c, "close", "open", false));
+    }
+    out
+}
+
+struct Open { d: f64, i: usize, e: f64, stop: f64, half: Option<(usize, f64)> }
+fn close_out(p: Open, i: usize, q: f64, why: &str, kind: &'static str, open: bool) -> Trade {
+    let px = p.half.map_or(q, |(_, h)| (h + q) / 2.);
+    let exits = p.half.map_or(vec![], |(j, h)| vec![(j, h, 0.5), (i, q, 0.5)]);
+    Trade { dir: p.d, legs: vec![Leg { i: p.i, px: p.e, w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: kind, signal_i: i, open, exits }
+}
+/// Stop hit on bar t: the stop, or the open when the market gapped past it.
+fn stopped(x: &Ctx, t: usize, d: f64, stop: f64) -> Option<f64> {
+    let worst = r4(if d > 0. { x.l[t] } else { x.h[t] });
+    (d * (worst - stop) <= 0.).then(|| if d * (x.o[t] - stop) <= 0. { x.o[t] } else { stop })
+}
+fn ma_test(x: &Ctx, from: usize, to: usize, cross: usize, valid: usize, at_close: bool, pivot: bool) -> Vec<Trade> {
+    let sma = |n: usize| -> Vec<f64> { (0..x.c.len()).map(|i| if i + 1 < n { f64::NAN } else { snap(x.c[i + 1 - n..=i].iter().map(|&v| r4(v)).sum::<f64>() / n as f64) }).collect() };
+    let (a3, a18) = (sma(3), sma(18));
+    let (fast, slow) = match cross { 1 => (sma(3), sma(9)), 2 => (sma(3), sma(18)), _ => (sma(9), sma(18)) };
+    let mut out = vec![];
+    let mut setup: Option<(f64, f64, usize, f64)> = None; // dir, cross price, cross bar, first stop
+    let mut pos: Option<Open> = None;
+    let mut side = 0.0; // last sign of fast - slow
+    let kind = if at_close { "close" } else { "limit" };
+    for t in 1..=to {
+        if let Some(mut p) = pos.take() {
+            // trail behind the 3-day average once it locks in a profit
+            let s = a3[t - 1];
+            if p.d * (s - p.e) > 0. && p.d * (s - p.stop) > 0. && p.d * (r4(x.c[t - 1]) - s) > 0. { p.stop = snap(s - p.d * TICK); }
+            if let Some(q) = stopped(x, t, p.d, p.stop) { out.push(close_out(p, t, q, "stop", kind, false)); }
+            else {
+                let m = a18[t - 1];
+                let best = r4(if p.d > 0. { x.h[t] } else { x.l[t] });
+                if p.half.is_none() && p.d * (m - p.e) > 0. && p.d * (best - m) >= 0. { p.half = Some((t, if p.d * (x.o[t] - m) >= 0. { x.o[t] } else { m })); }
+                pos = Some(p);
+            }
+        } else if let Some((d, lv, born, st)) = setup {
+            let reach = if d < 0. { r4(x.h[t]) >= lv } else { r4(x.l[t]) <= lv };
+            // the market must have closed away from the cross price (in the direction of the cross) before it comes back
+            if t >= from && t <= born + valid && d * (r4(x.c[t - 1]) - lv) > 0. && reach {
+                let e = if at_close { x.c[t] } else if d * (x.o[t] - lv) <= 0. { x.o[t] } else { lv };
+                let near = !pivot || last_week(x, t).is_some_and(|(h, l, c)| { let p = (h + l + c) / 3.; let r = if d < 0. { 2. * p - l } else { 2. * p - h }; (lv - r).abs() <= 0.005 * lv });
+                if near && d * (e - st) > 0. {
+                    let p = Open { d, i: t, e, stop: st, half: None };
+                    match if at_close { None } else { stopped(x, t, d, st) } {
+                        Some(_) => out.push(close_out(p, t, st, "stop", kind, false)),
+                        None => pos = Some(p),
+                    }
+                }
+                setup = None;
+            }
+        }
+        let g = fast[t] - slow[t];
+        if g.is_finite() && g != 0. {
+            if side != 0. && g.signum() != side {
+                let g0 = fast[t - 1] - slow[t - 1];
+                let lv = snap(slow[t - 1] + g0 / (g0 - g) * (slow[t] - slow[t - 1]));
+                let d = g.signum();
+                let w = t.saturating_sub(8)..=t; // the area of the cross: the last 9 days (p.161, p.164)
+                let st = snap(if d < 0. { x.h[w].iter().map(|&v| r4(v)).fold(lv, f64::max) + TICK } else { x.l[w].iter().map(|&v| r4(v)).fold(lv, f64::min) - TICK });
+                setup = Some((d, lv, t, st));
+            }
+            side = g.signum();
+        }
+    }
+    if let Some(p) = pos { out.push(close_out(p, to, x.c[to], "open", kind, true)); }
+    out
+}
+/// Bars as seen by a long (d = 1) or mirrored (d = -1) rule.
+fn view(x: &Ctx, i: usize, d: f64) -> Ohlc { let b = [x.o[i], x.h[i], x.l[i], x.c[i]].map(r4); if d > 0. { b } else { flip(b) } }
+fn star_engulf(x: &Ctx, from: usize, to: usize, bars: usize, trail: usize, mirror: bool) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut pos: Option<Open> = None;
+    // per side: (star bar) and (engulfing bar, sell level, first stop) on that side's view of the chart
+    let mut star: [Option<usize>; 2] = [None, None];
+    let mut order: [Option<(usize, f64, f64)>; 2] = [None, None];
+    let sides: &[(usize, f64)] = if mirror { &[(0, -1.), (1, 1.)] } else { &[(0, -1.)] };
+    for t in 11..=to {
+        if let Some(mut p) = pos.take() {
+            let far = (t.saturating_sub(trail)..t).map(|j| if p.d > 0. { r4(x.l[j]) } else { -r4(x.h[j]) }).fold(f64::MAX, f64::min);
+            let s = snap(if p.d > 0. { far - TICK } else { -far + TICK });
+            if p.d * (s - p.stop) > 0. && t > p.i { p.stop = s; }
+            match stopped(x, t, p.d, p.stop) {
+                Some(q) => out.push(close_out(p, t, q, "stop", "stop", false)),
+                None => pos = Some(p),
+            }
+        }
+        // `trade` is the trade's direction; the pattern is read on the chart turned so that it is always a top
+        for &(k, trade) in sides {
+            let b = |i: usize| view(x, i, -trade);
+            if let Some((e, level, st)) = order[k] {
+                if t > e + bars { order[k] = None; }
+                else {
+                    let q = b(t);
+                    if q[2] <= level {
+                        order[k] = None;
+                        if pos.is_none() && t >= from {
+                            let fill = q[0].min(level);
+                            let p = Open { d: trade, i: t, e: -trade * fill, stop: -trade * st, half: None };
+                            // the protective stop on the entry day: taken when the day also reached it
+                            if q[1] >= st { out.push(close_out(p, t, -trade * st, "stop", "stop", false)); } else { pos = Some(p); }
+                        }
+                    } else if q[1] >= st { order[k] = None; }
+                }
+            }
+            let q = b(t);
+            let body = |v: Ohlc| (v[3] - v[0]).abs();
+            if let Some(s) = star[k] {
+                let (top, a) = (b(s), b(t - 1));
+                if t > s + bars || q[1] > top[1] { star[k] = None; }
+                else if t > s && a[3] > a[0] && q[0] > q[3] && q[0] > a[3] && q[3] < a[0] && q[1] >= top[0].max(top[3]) {
+                    order[k] = Some((t, snap(q[2] - TICK), snap(top[1] + TICK)));
+                    star[k] = None;
+                }
+            }
+            let a = b(t - 1);
+            let upper = q[1] - q[0].max(q[3]);
+            if q[0].min(q[3]) > a[0].max(a[3]) && upper > 0. && upper >= 2. * body(q) && q[0].min(q[3]) - q[2] <= body(q) && a[3] > a[0] && a[3] > b(t - 11)[3] { star[k] = Some(t); }
+        }
+    }
+    if let Some(p) = pos { out.push(close_out(p, to, x.c[to], "open", "stop", true)); }
+    out
+}
+fn pillar(x: &Ctx, from: usize, to: usize, n: usize, window: usize, side: f64) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut pos: Option<(Open, f64)> = None; // position, target
+    let mut order: Option<(f64, usize, f64, f64, f64)> = None; // dir, pillar bar, limit, stop, target
+    for t in n..=to {
+        if let Some((p, target)) = pos.take() {
+            let best = r4(if p.d > 0. { x.h[t] } else { x.l[t] });
+            if let Some(q) = stopped(x, t, p.d, p.stop) { out.push(close_out(p, t, q, "stop", "limit", false)); }
+            else if p.d * (best - target) >= 0. {
+                let q = if p.d * (r4(x.o[t]) - target) >= 0. { x.o[t] } else { target };
+                out.push(close_out(p, t, q, "target", "limit", false));
+            } else { pos = Some((p, target)); }
+        }
+        if let Some((d, born, level, stop, target)) = order {
+            let q = view(x, t, d);
+            if t > born + window { order = None; }
+            else if q[2] <= d * level {
+                order = None;
+                let fill = q[0].min(d * level) * d;
+                if pos.is_none() && t >= from && d * (fill - stop) > 0. {
+                    let p = Open { d, i: t, e: fill, stop, half: None };
+                    match stopped(x, t, d, stop) {
+                        Some(_) => out.push(close_out(p, t, stop, "stop", "limit", false)),
+                        None => pos = Some((p, target)),
+                    }
+                }
+            }
+        }
+        for d in [1.0, -1.0] {
+            if side != 0. && side != d { continue; }
+            let q = view(x, t, d);
+            let covers = q[3] > q[0] && (t - n..t).all(|j| { let a = view(x, j, d); a[0].max(a[3]) <= q[3] && a[0].min(a[3]) >= q[0] });
+            if covers { order = Some((d, t, snap(d * (q[0] + q[3]) / 2.), snap(d * q[0] - d * TICK), d * q[1])); }
+        }
+    }
+    if let Some((p, _)) = pos { out.push(close_out(p, to, x.c[to], "open", "limit", true)); }
+    out
 }
 
 fn trade(d: f64, i: usize, px: f64) -> Trade {
@@ -84,6 +392,19 @@ fn trade(d: f64, i: usize, px: f64) -> Trade {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.r.len() { return None; }
     if id.starts_with("jpfxc_") { return Some(forex(id, x, from, to, p)); }
+    if id.starts_with("jpcgt_") {
+        let d = params(id)?;
+        let g = |k: &str| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or_else(|| d.iter().find(|q| q.key == k).map_or(0., |q| q.def));
+        let u = |k: &str| g(k).round().max(1.) as usize;
+        return Some(match id {
+            "jpcgt_p3t" => p3t(x, from, to, if g("tf") < 30. { 15 } else { 60 }, g("weekly") >= 0.5, g("stoch") >= 0.5),
+            "jpcgt_fri1030" => fri1030(x, from, to),
+            "jpcgt_ma_test" => ma_test(x, from, to, g("cross").round() as usize, u("valid"), g("close") >= 0.5, g("pivot") >= 0.5),
+            "jpcgt_star_engulf" => star_engulf(x, from, to, u("bars"), u("trail"), g("mirror") >= 0.5),
+            "jpcgt_pillar" => pillar(x, from, to, u("n"), u("window"), g("side")),
+            _ => return None,
+        });
+    }
     let n = p.get("n").copied().unwrap_or(3.).round().max(1.) as usize;
     let prior = p.get("prior").copied().unwrap_or(0.) >= 0.5;
     let c = &x.c;
@@ -304,3 +625,15 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     label: "John L. Person shows the pivot rules on forex, futures and stock charts, and the Commodity Trader's Almanac trades S&P 500 futures; index, ETF and stock runs (US and India) on daily bars are a declared application, not the author's test. Cash-index shorts are hypothetical exposure.",
     basis: "John L. Person, Candlestick and Pivot Point Trading Triggers (2007) p.161-174: close or pivot crossing the three-day pivot average, stop and reverse; Hirsch & Person, Commodity Trader's Almanac 2010 p.126-127: the four S&P 500 calendar trades (Nth trading day, fixed hold). Reviewed in authors/person/admission/SOURCE-CONTRACT.md with independent chronological ledgers. Close fills; no costs; the book's futures results are not reproduced.",
 };
+
+#[cfg(test)]
+mod jpcgt_tests {
+    use super::*;
+    #[test]
+    fn p3t_buys_after_harami_at_s1_and_sells_at_r1() {
+        let bar = |m: u16, o: f64, h: f64, l: f64, c: f64| crate::intraday::Bar1 { m, o, h, l, c };
+        // hour 1 black down to S1 = 99, hour 2 harami, entry at hour 3 open, target R1 = 103
+        let day = [bar(570, 101., 101., 99., 99.2), bar(630, 99.5, 100., 99.4, 99.8), bar(690, 100., 103.5, 99.9, 103.)];
+        assert_eq!(p3t_day(&day, 60, vec![], (99., 103.), false), vec![(1., 100., 103., "target")]);
+    }
+}

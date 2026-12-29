@@ -62,7 +62,10 @@ fn setup(id: &str, p: &[P], tol: f64, p123: bool) -> Vec<Order> {
             if -d * (brk - other) <= 0.0 { return vec![]; }
             let height = (q[0].1 - q[1].1).abs();
             let stop = if q[4].2 == (d < 0.0) { q[4].1 } else { q[3].1 };
-            vec![Order { dir: d, at, slope: brk, from, stop, height }]
+            // second order (R4 #1232, used only with dir=break): the other line, stop at the last swing across from it
+            let (at2, from2) = if three { (q[1].1, q[1].0) } else { (q[0].1, q[0].0) };
+            let stop2 = if q[4].2 == (d > 0.0) { q[4].1 } else { q[3].1 };
+            vec![Order { dir: d, at, slope: brk, from, stop, height }, Order { dir: -d, at: at2, slope: other, from: from2, stop: stop2, height }]
         }
         _ => vec![],
     }
@@ -175,6 +178,8 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: boo
                 _ => p.push((m, v, up)),
             }
             orders = setup(id, &p, tol, two);
+            // wedge: `entry` = dir=1, either line may break; otherwise only the line against the wedge
+            if id == "kdta_wedge" && !entry { orders.truncate(1); }
             if !orders.is_empty() {
                 second = p[p.len() - 1].1;
                 if range && (id == "kdta_rectangle" || id == "kdta_wedge") {

@@ -57,6 +57,26 @@ fn sma(v: &[f64], n: usize) -> Vec<f64> {
 fn refv(v: &[f64], k: usize) -> Vec<f64> { (0..v.len()).map(|i| if i >= k { v[i - k] } else { f64::NAN }).collect() }
 fn cross(a: &[f64], b: &[f64]) -> Vec<bool> { (0..a.len()).map(|i| i > 0 && a[i] > b[i] && a[i - 1] <= b[i - 1]).collect() }
 fn atr(x: &Ctx, n: usize) -> Vec<f64> { wilder(&true_range(x.r), n) }
+/// Stop levels of the K.A.L.O.S.Z. archive exits (R4 #1236), printed defaults; empty for the book's own chandelier.
+fn chandelier_alt(x: &Ctx, kind: usize) -> Vec<f64> {
+    let n = x.c.len();
+    let (atr_n, back) = match kind { 1 | 2 | 4 => (5, 10), 3 => (8, 8), _ => return vec![] };
+    let a = atr(x, atr_n);
+    let roll = |v: &[f64], len: usize, max: bool| -> Vec<f64> {
+        (0..v.len()).map(|i| if i + 1 >= len { v[i + 1 - len..=i].iter().fold(f64::NAN, |m, &q| if max { m.max(q) } else { m.min(q) }) } else { f64::NAN }).collect()
+    };
+    match kind {
+        // LLV(HHV(H,5) - ATR(5), 10)
+        1 => { let hh = roll(&x.h, 5, true); roll(&(0..n).map(|i| hh[i] - a[i]).collect::<Vec<_>>(), back, false) }
+        2 | 4 => { let m = if kind == 2 { 3. } else { 2.5 }; roll(&(0..n).map(|i| x.h[i] - m * a[i]).collect::<Vec<_>>(), back, true) }
+        _ => {
+            let sl: Vec<f64> = (0..n).map(|i| x.c[i] - 2. * a[i]).collect();
+            let top = roll(&sl, back, true);
+            let mut prev = f64::NAN;
+            (0..n).map(|i| { if !(sl[i] < top[i]) { prev = sl[i]; } prev }).collect()
+        }
+    }
+}
 /// Bars since the most recent true value (None before the first).
 fn bars_since(b: &[bool]) -> Vec<Option<usize>> {
     let mut last = None;
@@ -449,7 +469,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "hbqts_scale_out" => { let mut v = ma(5., 25.); v.extend([p("t1", "First target %", 10., 2., 50., 1.), p("t2", "Second target %", 20., 4., 100., 1.), p("trail", "Trailing stop %", 10., 2., 30., 1.)]); v }
         "hbqts_parabolic_stop" => vec![p("ama", "AMA length (MALen1)", 30., 1., 31., 1.), p("pass", "Pass MA length (MALen2)", 15., 1., 31., 2.), p("lb", "Initial stop LLV days (LBDays)", 1., 1., 10., 1.),
             p("iaf", "Acceleration factor", 0.02, 0.001, 0.1, 0.001), p("maxaf", "Max acceleration", 0.2, 0.01, 1., 0.01), p("at_stop", "TradeAtStop (0 close, 1 stop price)", 0., 0., 1., 1.)],
-        "hbqts_chandelier" => { let mut v = ma(5., 25.); v.extend([p("atr", "ATR range", 10., 1., 30., 1.), p("mult", "ATR multiple", 3., 0.5, 5., 0.25)]); v }
+        "hbqts_chandelier" => { let mut v = ma(5., 25.); v.extend([p("atr", "ATR range", 10., 1., 30., 1.), p("mult", "ATR multiple", 3., 0.5, 5., 0.25),
+            p("close_mult", "Also stop this many ATR below the highest close since the buy (0 = off)", 0., 0., 5., 0.25),
+            p("exit", "Stop level: 0 chandelier, 1 Chande adjustable band, 2 ATR exit 1, 3 ATR exit 2, 4 Hardarson (kzmsf formulas)", 0., 0., 4., 1.)]); v }
         "hbqts_entry_id1" => { let mut v = ma(3., 16.); v.push(p("hold", "Hold days", 6., 1., 60., 1.)); v }
         "hbqts_ma6_35" => ma(6., 35.),
         "hbqts_ma45_26" => ma(45., 26.),
@@ -667,14 +689,22 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let s = ma_x(u("fast"), u("slow"));
             let a = atr(x, u("atr"));
             let k = g("mult");
+            let (cm, exit) = (g("close_mult"), u("exit"));
+            let level = chandelier_alt(x, exit);
             let mut out = vec![];
             let mut pos: Option<(usize, f64)> = None;
             let mut last_buy: Option<usize> = None;
             let mut best = f64::NAN;
+            let mut best_c = f64::NAN;
             for i in from..=to {
-                if s.buy[i] { last_buy = Some(i); best = f64::NAN; }
+                if s.buy[i] { last_buy = Some(i); best = f64::NAN; best_c = f64::NAN; }
                 let this = h[i] - k * a[i];
-                if last_buy.is_some() { best = if best.is_nan() { this } else { best.max(this) }; }
+                if last_buy.is_some() {
+                    best = if best.is_nan() { this } else { best.max(this) };
+                    // f64::max ignores NaN, so the first value is taken as it is
+                    if cm > 0. { best_c = best_c.max(c[i] - cm * a[i]); best = best.max(best_c); }
+                    if exit > 0 { best = level[i]; }
+                }
                 if let Some((ei, ep)) = pos {
                     if l[i] <= best { out.push(trade(1.0, ei, ep, i, c[i], "chandelier stop (close)", "close")); pos = None; }
                 }

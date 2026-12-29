@@ -212,7 +212,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("sl", "Stop loss %", 1., 0.2, 4., 0.1), p("mp", "Profit protection %", 1.4, 0., 3., 0.1)],
         "strtw_gd_bj" | "strtw_gd_ratio" | "strtw_bj_bj" | "strtw_meander_bj" => cat(if id == "strtw_meander_bj" { meander(2.) } else { vec![] }, bj_exits()),
         "strtw_meander_bj_ma" => cat(cat(meander(2.), bj_exits()), vec![p("ma", "MA slope filter length", 70., 20., 250., 10.)]),
-        "strtw_bj_obv" => cat(bj_exits(), vec![p("obv_len", "OBV slope filter length", 70., 20., 250., 10.)]),
+        "strtw_bj_obv" => cat(bj_exits(), vec![p("obv_len", "OBV slope filter length", 70., 20., 250., 10.), p("only", "1 = the filter alone: long while the OBV average rises, short while it falls (Navarro p.172)", 0., 0., 1., 1.)]),
         "strtw_meander1_long" | "strtw_meander1_short" => cat(meander(1.), vec![p("risk", "Percentage risk", 0.75, 0.25, 3., 0.25)]),
         "strtw_meander_wk" => cat(meander(2.), vec![p("days", "Exit at close when BarsSinceEntry >=", 5., 1., 15., 1.)]),
         "strtw_meander_wk_x" => cat(meander(2.), vec![p("days", "Exit at close when BarsSinceEntry >=", 5., 1., 15., 1.),
@@ -757,6 +757,7 @@ fn run_gated(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, ok: &[bool])
                 let m = sma(c, if id == "strtw_bj1" { u("trend") } else { 200 });
                 (0..c.len()).map(|i| if c[i] > m[i] { 1 } else if c[i] < m[i] { -1 } else { 0 }).collect()
             };
+            if id == "strtw_bj_obv" && g("only") > 0.5 { return Some(crate::books::rbtie::target_trades(x, &trend, from, to, false, "OBV average turned")); }
             if id == "strtw_bj1" {
                 let (bar_no, pt, mp, sl) = (u("bar_no"), g("pt") / 100., g("mp") / 100., g("sl") / 100.);
                 let sign = if g("sl_sign") > 0.5 { -1. } else { 1. };
