@@ -204,8 +204,8 @@ fn counted(id: &str) -> &'static str {
         "tamjc_onneck" => "F|Counted unstated choices (4): (1) length of the trend average: 24 days (p.223); (2) size of a long or short candle: the average range of the 10 candles before it (p.29-30); (3) tolerance for 'same price', doji, 'no shadow' and 'mid-range': 10 percent of the candle's range; (4) the fill (no price or time printed): next open by default.",
         "tamjc_inneck" => "F|Counted unstated choices (4): (1) length of the trend average: 24 days (p.223); (2) size of a long or short candle: the average range of the 10 candles before it (p.29-30); (3) tolerance for 'same price', doji, 'no shadow' and 'mid-range': 10 percent of the candle's range; (4) the fill (no price or time printed): next open by default.",
         "tamjc_thrustcont" => "F|Counted unstated choices (4): (1) length of the trend average: 24 days (p.223); (2) size of a long or short candle: the average range of the 10 candles before it (p.29-30); (3) tolerance for 'same price', doji, 'no shadow' and 'mid-range': 10 percent of the candle's range; (4) the fill (no price or time printed): next open by default.",
-        "tamjc_threemethods" => "F|Counted unstated choices (4): (1) length of the trend average: 24 days (p.223); (2) size of a long or short candle: the average range of the 10 candles before it (p.29-30); (3) 'volume rises significantly' = above the average of the rest candles, and 'falls' = that average below the first candle's volume; (4) the fill (no price or time printed): next open by default. Volume rule printed (p.172-173); no volume, no signal. The rest candles close against the trend (their lower / higher prices).",
-        "tamjc_mathold" => "F|Counted unstated choices (4): (1) length of the trend average: 24 days (p.223); (2) size of a long or short candle: the average range of the 10 candles before it (p.29-30); (3) 'volume rises significantly' = above the average of the rest candles, and 'falls' = that average below the first candle's volume; (4) the fill (no price or time printed): next open by default. Volume rule printed (p.176); no volume, no signal. Entry level from the trading box (p.177); the lower-close alternative over the last two candles (p.176) is not coded.",
+        "tamjc_threemethods" => "F|Counted unstated choices (4): (1) length of the trend average: 24 days (p.223); (2) size of a long or short candle: the average range of the 10 candles before it (p.29-30); (3) 'volume rises significantly' = above the average of the rest candles, and 'falls' = that average below the first candle's volume; (4) the fill (no price or time printed): next open by default. Volume rule printed (p.172-173); no volume, no signal. The rest candles close against the trend (their lower / higher prices). Option rest = 3: exactly three rest days, the most common number (p.172); off by default, which takes one to five as printed.",
+        "tamjc_mathold" => "F|Counted unstated choices (4): (1) length of the trend average: 24 days (p.223); (2) size of a long or short candle: the average range of the 10 candles before it (p.29-30); (3) 'volume rises significantly' = above the average of the rest candles, and 'falls' = that average below the first candle's volume; (4) the fill (no price or time printed): next open by default. Volume rule printed (p.176); no volume, no signal. Entry level from the trading box (p.177); Option breakout = 2: the close need only pass the highest high of the last two candles, even below the second day's high (p.176 rule 6); off by default.",
         "tamjc_tasuki" => "F|Counted unstated choices (3): (1) length of the trend average: 24 days (p.223); (2) size of a long or short candle: the average range of the 10 candles before it (p.29-30); (3) the fill (no price or time printed): next open by default.",
         "tamjc_sidebyside" => "F|Counted unstated choices (6): (1) length of the trend average: 24 days (p.223); (2) size of a long or short candle: the average range of the 10 candles before it (p.29-30); (3) tolerance for 'same price', doji, 'no shadow' and 'mid-range': 10 percent of the candle's range; (4) 'stronger volume' = above the average of the two small candles; (5) 'within the next few candles' = the next one; (6) the fill (no price or time printed): next open by default. Volume rule printed (p.183-184). More than 4: withheld.",
         "tamjc_gapplay" => "F|Counted unstated choices (5): (1) length of the trend average: 24 days (p.223); (2) size of a long or short candle: the average range of the 10 candles before it (p.29-30); (3) 'small real body' = under half the average range; (4) 'significantly higher' volume = above the consolidation's average; (5) the fill (no price or time printed): next open by default. More than 4: withheld.",
@@ -217,7 +217,11 @@ fn counted(id: &str) -> &'static str {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { CARDS.iter().find(|c| c.0 == id).map(|c| ("tamjc", "Tam candlestick patterns", c.2)) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     has(id).then(|| vec![ParamDef { key: "n", label: "Trend average (days; 24, p.223)", def: 24., min: 5., max: 100., step: 1. },
-        ParamDef { key: "filter", label: "0 none (default); 1 MACD 5/34/5 as printed (signal above MACD = buy); 2 RSI 50; 3 RSI 30/70; 4 stochastic 21; 5 %R 9; 6 CCI 0; 7 CCI 100; 8 volume spike; 9 Bollinger 20,2; 10 MACD usual reading, book prints the reverse", def: 0., min: 0., max: 10., step: 1. }, crate::connors::fill_param()])
+        ParamDef { key: "filter", label: "0 none (default); 1 MACD 5/34/5 as printed (signal above MACD = buy); 2 RSI 50; 3 RSI 30/70; 4 stochastic 21; 5 %R 9; 6 CCI 0; 7 CCI 100; 8 volume spike; 9 Bollinger 20,2; 10 MACD usual reading, book prints the reverse", def: 0., min: 0., max: 10., step: 1. }, crate::connors::fill_param()]).map(|mut v| {
+        if id == "tamjc_threemethods" { v.push(ParamDef { key: "rest", label: "Rest days: 0 one to five (default, p.172); 3 exactly three", def: 0., min: 0., max: 3., step: 3. }); }
+        if id == "tamjc_mathold" { v.push(ParamDef { key: "breakout", label: "Close above the highest high of the last 4 candles (default, p.177) or 2 (p.176 rule 6)", def: 4., min: 2., max: 4., step: 2. }); }
+        v
+    })
 }
 
 /// One candle's measures against the average range of the 10 candles before it.
@@ -243,7 +247,7 @@ impl K {
 type Side = Option<(f64, f64)>;
 
 /// The signals of confirmation candle `i` for the pattern ending on `i - 1`: candle 1 is `i - 2`, candle 2 is `i - 1`.
-fn setup(id: &str, x: &Ctx, i: usize) -> (Side, Side) {
+fn setup(id: &str, x: &Ctx, i: usize, p: &Params) -> (Side, Side) {
     let (a, b) = (K::at(x, i - 2), K::at(x, i - 1));
     let (hi, lo) = (a.h.max(b.h), a.l.min(b.l));
     let (hi3, lo3) = (hi.max(x.h[i]), lo.min(x.l[i]));
@@ -280,12 +284,12 @@ fn setup(id: &str, x: &Ctx, i: usize) -> (Side, Side) {
         "tamjc_haramicross" => two(a.long() && black && b.doji() && inside, a.long() && white && b.doji() && inside),
         "tamjc_pigeon" => two(a.long() && black && bb && b.short() && inside && b.o > a.c, a.long() && white && bw && b.short() && inside && b.o < a.c),
         "tamjc_tweezers" => two((a.l - b.l).abs() <= b.tol(), (a.h - b.h).abs() <= b.tol()),
-        _ => long_setup(id, x, i),
+        _ => long_setup(id, x, i, p),
     }
 }
 
 /// Patterns of three or more candles; candle `i` is the one that triggers. `k(n)` is the candle `n` days before it.
-fn long_setup(id: &str, x: &Ctx, i: usize) -> (Side, Side) {
+fn long_setup(id: &str, x: &Ctx, i: usize, p: &Params) -> (Side, Side) {
     let k = |n: usize| K::at(x, i - n);
     // lowest low / highest high from `a` days back to `b` days back
     let lo = |a: usize, b: usize| (i - a..=i - b).map(|j| x.l[j]).fold(f64::INFINITY, f64::min);
@@ -415,7 +419,8 @@ fn long_setup(id: &str, x: &Ctx, i: usize) -> (Side, Side) {
         }
         "tamjc_threemethods" => {
             let last = k(0);
-            for m in 1..=5usize {
+            let three = p.get("rest").is_some_and(|v| *v == 3.0);
+            for m in if three { 3..=3usize } else { 1..=5 } {
                 let first = k(m + 1);
                 if !last.long() || !first.long() || !(1..=m).all(|n| { let c = k(n); c.short() && c.h <= first.h && c.l >= first.l }) { continue; }
                 // "smaller candles that go against the main trend": their closes are below (above) the first candle's (p.172-173)
@@ -428,7 +433,10 @@ fn long_setup(id: &str, x: &Ctx, i: usize) -> (Side, Side) {
         "tamjc_mathold" => {
             let (a, b, c, d, e) = (k(4), k(3), k(2), k(1), k(0));
             let mid = (a.o + a.c) / 2.0;
-            if a.long() && white(&a) && black(&b) && b.l > a.h && c.c < a.c && d.c < c.c && d.c > mid && e.long() && white(&e) && breakout_volume(3) { out.0 = Some((hi(4, 1), lo(1, 0))); }
+            if a.long() && white(&a) && black(&b) && b.l > a.h && c.c < a.c && d.c < c.c && d.c > mid && e.long() && white(&e) && breakout_volume(3) {
+                let back = if p.get("breakout").is_some_and(|v| *v == 2.0) { 2 } else { 4 };
+                out.0 = Some((hi(back, 1), lo(1, 0)));
+            }
         }
         "tamjc_tasuki" => {
             let (a, b, c) = (k(3), k(2), k(1));
@@ -557,7 +565,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             else if (s > 0. && x.c[i] < m[i] && x.c[i - 1] >= m[i - 1]) || (s < 0. && x.c[i] > m[i] && x.c[i - 1] <= m[i - 1]) { if let Some((j, px, _)) = fill(i) { pos.exit(j, px, "trend turned"); } }
         }
         if pos.side() != 0. { continue; }
-        let (up, dn) = setup(id, x, i);
+        let (up, dn) = setup(id, x, i, p);
         if let Some((_, st)) = up.filter(|v| x.c[i] > v.0 && (reversal || x.c[i] > m[i]) && allow(i, true)) {
             if let Some((j, px, k)) = fill(i) { pos.enter(1., j, px, k); stop = st; held_from = j.max(i + 1); }
         } else if let Some((_, st)) = dn.filter(|v| x.c[i] < v.0 && (reversal || x.c[i] < m[i]) && allow(i, false)) {
