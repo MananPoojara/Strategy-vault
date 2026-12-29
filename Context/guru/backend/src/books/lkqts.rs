@@ -20,7 +20,7 @@ use crate::connors::{sma, true_range, Claim, Ctx, Leg, ParamDef, Params, Status,
 
 pub const BOOK: &str = "lkqts";
 /// Admitted ids (authors/kestner/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["lkqts_mom20", "lkqts_stoch14", "lkqts_kma", "lkqts_macdhr", "lkqts_nei", "lkqts_adjsto", "lkqts_volrev", "lkqts_saitta", "lkqts_cb_atrstop", "lkqts_cb_ptake", "lkqts_cb_pyr", "lkqts_cb_afterloss", "lkqts_cb_afterwin", "lkqts_d100", "lkqts_d1040", "lkqts_dom1", "lkqts_dom2", "lkqts_vixscore", "lkqts_gross_vix", "lkqts_m_sma12", "lkqts_m_sma6", "lkqts_m_sma3", "lkqts_m_mom12", "lkqts_m_mom6", "lkqts_m_mom3", "lkqts_nvb_entry", "lkqts_nvb_trail", "lkqts_regime_fig610", "lkqts_lw_3day"];
+pub const REVIEWED: &[&str] = &["lkqts_mom20", "lkqts_stoch14", "lkqts_kma", "lkqts_macdhr", "lkqts_nei", "lkqts_adjsto", "lkqts_volrev", "lkqts_saitta", "lkqts_cb_atrstop", "lkqts_cb_ptake", "lkqts_cb_pyr", "lkqts_cb_afterloss", "lkqts_cb_afterwin", "lkqts_d100", "lkqts_d1040", "lkqts_dom1", "lkqts_dom2", "lkqts_vixscore", "lkqts_gross_vix", "lkqts_m_sma12", "lkqts_m_sma6", "lkqts_m_sma3", "lkqts_m_mom12", "lkqts_m_mom6", "lkqts_m_mom3", "lkqts_nvb_entry", "lkqts_nvb_trail", "lkqts_regime_fig610", "lkqts_lw_3day", "lkqts_cb_trendstat", "lkqts_dividx", "lkqts_meo", "lkqts_cb4020_filter", "lkqts_ma1040_filter"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 /// Exact RAW-native MACS research; separate from original lists/SOB/TIAR.
@@ -826,11 +826,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "X|Reverse on the opposite entry (KO example, p.196)"],
             "Retrace test: histogram > 0.75 x the minimum (long) or < 0.75 x the maximum (short), evaluated each close, once per swing. [Unstated choices, honest count 4 (R4 #400/#408)] (1) retrace test strict > 0.75 (stated); (2) once per swing (stated); (3) fill timing; (4) sigma(20) of price changes definition.",
             cl("53", "62%", "$6/share", "46 / 71 bars", P90)),
-        sd!("lkqts_dividx", "Divergence Index", G8, "Long/Short", NotTestable("the book gives entries only (DI = mom10 x mom40 / sigma40^2 < -10, direction of mom40) and no exit; its own SPX/NDX tables (36 trades x ~29 bars) show positions were closed by an unstated rule, so stop-and-reverse would be invented"),
+        sd!("lkqts_dividx", "Divergence Index", G8, "Long/Short", Live,
             ["F|Divergence Index = 10-day momentum x 40-day momentum / (40-day standard deviation of price changes)^2 (p.197)",
              "E|\"Long entries are established when the Divergence Index is less than -10 and 40-day momentum is greater than zero. Sell signals are generated when the Divergence Index is less than -10 and 40-day momentum is less than zero.\" (p.197)",
-             "X|No exit stated"],
-            "Book SPX: 36 trades, 31% win, 63 / 14 bars - only ~1/3 of bars held, so not stop-and-reverse.", cl("36", "31%", "$6/share", "63 / 14 bars", P90)),
+             "X|No exit stated: out when the index is back above zero (parameter exit=1: stop and reverse)"],
+            "Book SPX: 36 trades, 31% win, 63 / 14 bars, so positions were closed by an unprinted rule. [Unstated choices, honest count 4] (1) exit; (2) population variance; (3) momentum and changes in points; (4) fill at the next open.", cl("36", "31%", "$6/share", "63 / 14 bars", P90)),
         sd!("lkqts_macs", "Moving average confluence method (MACS)", G8, "Long/Short", Live,
             ["F|Printed207:20 MA systems, n versus4n for n1..20. Declared close-SMA and complete80 actual closes; score=5 times the daily long-vote count",
              "E|Primary detailed prose inclusive score>=60 long/<=40 short; the strict summary alternative remains disclosed source ambiguity",
@@ -845,10 +845,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "X|Reverse on the opposite entry (XOM example: \"Profits are taken and shorts entered\", p.213)"],
             "Option scale=0 adds the unitless NEI to the price MA exactly as printed (non-default; does not reproduce the book). [Unstated choices, honest count 4 (R4 #400/#408)] (1) NEI converted back to price by today's sigma (stated); (2) rank interpolation for 10th/40th; (3) cross definition; (4) fill timing.",
             cl("98", "66%", "$5/share", "25 / 41 bars", P90)),
-        sd!("lkqts_meo", "Multiple Entry Oscillator system", G8, "Long/Short", NotTestable("unit changes are listed only for upward/downward crosses of 55/70/85 and 45/30/15; the book's IP example also covers one short unit on a re-cross of 15, a reduction rule the text never states"),
+        sd!("lkqts_meo", "Multiple Entry Oscillator system", G8, "Long/Short", Live,
             ["F|20-day Slow %K stochastic (p.213)",
              "E|crosses above 55/70/85: long 1/2/3 units; crosses below 45/30/15: short 1/2/3 units (p.213)"],
-            "Only portfolio equity curves are printed (Figs. 8.21-8.22).", None),
+            "Each unit is one position. [Unstated choices, honest count 3] (1) only the third unit is covered on the re-cross of 15 (mirror 85), as in the IP example (pdf 241); (2) equality is not a cross; (3) fill at the next open. Only portfolio equity curves are printed (Figs. 8.21-8.22).", None),
         sd!("lkqts_adjsto", "Adjusted stochastic", G8, "Long/Short", Live,
             ["F|New Stochastic = (14-day Slow %K - 50) x (HH14 - LL14)/(HH100 - LL100) + 50 (p.219)",
              "E|\"We will take countertrend short positions when the adjusted stochastic rises above 65 and then falls back below 65. Countertrend long positions are entered when the adjusted stochastic declines below and then rises back above 35.\" (p.219)",
@@ -887,8 +887,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "A|\"we add another unit long if today is a 40-day high and there have been no new 40-day highs over the five previous days\"; shorts likewise (p.242)",
              "X|20-day opposite extreme"],
             "Each unit = one full position (returns add up per unit, no cap stated).", None),
-        sd!("lkqts_cb_trendstat", "Channel breakout with overlap trend statistic", G8, "Long/Short", NotTestable("the overlap statistic's look-back is stated as both \"the past 100 days\" and \"the past 20 days\" (p.243); the book does not resolve which"),
-            ["E|40-day breakout only when the trend statistic < 0.15; exits on 20-day extremes (p.244)"], "", None),
+        sd!("lkqts_cb4020_filter", "Channel breakout 40/20 with a trend filter", G8, "Long/Short", Live,
+            ["F|\"take long entries only if a 40-day high was made more recently than a 40-day low\" (p.243); or the range of the past 10 days above the range of the 10 days beginning 20 days ago (p.243)",
+             "F|Option adx_lo: take signals only when the 14-day ADX is between x and x+5, x = 15..30, optionally rising (p.118)",
+             "E|40-day closing breakout when the filter allows it",
+             "X|20-day opposite close extreme; an opposite 40-day extreme also closes"],
+            "[Unstated choices, honest count 3] (1) the filters apply to entries only; (2) short side mirrored; (3) fill at the next open. The ADX bins are a parameter study in the book (bar charts only), not a recommended setting.", None),
+        sd!("lkqts_ma1040_filter", "10/40 moving average crossover with a trend filter", G8, "Long/Short", Live,
+            ["F|\"take long entries only if a 40-day high was made more recently than a 40-day low. We might combine this filter with a moving average crossover\" (p.243); option 2 = 10-day range expansion",
+             "E|10-day SMA crosses the 40-day SMA when the filter allows the new side",
+             "X|The opposite cross closes the position"],
+            "[Unstated choices, honest count 3] (1) a blocked opposite cross still closes; (2) short side mirrored; (3) fill at the next open.", None),
+        sd!("lkqts_cb_trendstat", "Channel breakout with overlap trend statistic", G8, "Long/Short", Live,
+            ["E|40-day breakout only when the trend statistic < 0.15; exits on 20-day extremes (p.244)"],
+            "Trend statistic = share of the previous 20 days whose high-low range contains today's close (the page also names 100 days: option n). [Unstated choices, honest count 3] (1) 20 rather than 100 days; (2) a close on the high or low counts as inside; (3) fill at the next open.", None),
         sd!("lkqts_trend_filters", "Other new trend filters (40-day high recency; 10-day range expansion)", G8, "Long/Short", NotTestable("filters only - the book suggests combining them with other systems but specifies no complete system or exit (p.243)"),
             ["F|\"take long entries only if a 40-day high was made more recently than a 40-day low\" (p.243)", "F|range of past 10 days > range of the 10 days beginning 20 days ago (p.243)"], "", None),
         // ---------------- Chapter 6
@@ -1009,16 +1021,41 @@ fn id_static(id: &str) -> Option<&'static str> {
     catalogue().into_iter().find(|d| d.id == id).map(|d| d.id)
 }
 
+/// pdf 265 (printed 243): two more trend filters, applied to entries only.
+fn filter_param() -> ParamDef {
+    ParamDef { key: "filter", label: "Trend filter: 0 = off, 1 = long only if the 40-day high is more recent than the 40-day low (short mirrored), 2 = 10-day range wider than the 10 days starting 20 days ago", def: 1., min: 0., max: 2., step: 1. }
+}
+
+fn filter_ok(x: &Ctx, i: usize, kind: u8, dir: i32) -> bool {
+    match kind {
+        1 => {
+            if i < 39 { return false; }
+            // bars since the latest 40-day extreme of the highs / lows
+            let ago = |v: &[f64], d: f64| (0..40).min_by(|&a, &b| (-d * v[i - a]).total_cmp(&(-d * v[i - b]))).unwrap_or(0);
+            let (h, l) = (ago(&x.h, 1.), ago(&x.l, -1.));
+            if dir > 0 { h < l } else { l < h }
+        }
+        2 => i >= 29 && hh(&x.h, i, 10) - ll(&x.l, i, 10) > hh(&x.h, i - 20, 10) - ll(&x.l, i - 20, 10),
+        _ => true,
+    }
+}
+
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let cb = || vec![p("entry", "Entry channel (closes)", 40., 10., 100., 5.), p("exit", "Exit channel (closes)", 20., 5., 50., 5.)];
     Some(match id {
         "lkqts_cb4020" => vec![p("entry","Entry channel (closes)",40.,40.,40.,1.),p("exit","Exit channel (closes)",20.,20.,20.,1.)],
+        "lkqts_cb4020_filter" => vec![filter_param(),
+            p("adx_lo","Take entries only with 14-day ADX from this value to 5 above it (pdf 140-142; 0 = off)",0.,0.,30.,5.), p("adx_rising","1 = the ADX must also be rising",0.,0.,1.,1.)],
+        "lkqts_cb_trendstat" => vec![p("n","Days compared (page: 20, also 100)",20.,20.,100.,80.), p("max","Entry only below this trend statistic",0.15,0.05,0.5,0.05)],
+        "lkqts_dividx" => vec![p("exit","0 = out when the index is back above zero, 1 = stop and reverse",0.,0.,1.,1.)],
+        "lkqts_meo" => vec![p("n","Stochastic days",20.,20.,20.,1.)],
         "lkqts_cb_afterloss" | "lkqts_cb_afterwin" => cb(),
         "lkqts_cb_atrstop" => { let mut v = cb(); v.push(p("atr_n", "ATR length", 20., 5., 50., 5.)); v.push(p("stop", "Stop, ATR multiples from entry", 2., 0.5, 5., 0.5)); v }
         "lkqts_cb_ptake" => { let mut v = cb(); v.push(p("atr_n", "ATR length", 20., 5., 50., 5.)); v.push(p("target", "Profit exit, ATR multiples", 3., 1., 6., 0.5)); v.push(p("gap", "Days without a 40-day extreme before a new entry", 5., 1., 10., 1.)); v }
         "lkqts_cb_pyr" => { let mut v = cb(); v.push(p("gap", "Days without a 40-day extreme before adding", 5., 1., 10., 1.)); v }
         "lkqts_ma1040" => vec![p("fast", "Fast SMA", 10., 10., 10., 1.), p("slow", "Slow SMA", 40., 40., 40., 1.)],
+        "lkqts_ma1040_filter" => vec![filter_param()],
         "lkqts_mom20" => vec![p("n", "Momentum days", 20., 5., 120., 5.)],
         "lkqts_mom80" => vec![p("n", "Momentum days", 80., 80., 80., 1.)],
         "lkqts_volbo" => vec![p("k", "Sigma multiple", 2., 2., 2., 1.), p("sd_n", "Sigma look-back (price changes)", 100., 100., 100., 1.), p("atr", "1 = the example of pdf 87 instead: yesterday's close +/- 1 x the 10-day average true range, at the close", 0., 0., 1., 1.)],
@@ -1166,7 +1203,37 @@ fn regime_fig610(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     })
 }
 
-fn stock_channel(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+/// pdf 236 / 241: one unit per level of 20-day Slow %K; units are separate trades so one can be covered alone.
+fn meo(k: &[f64], x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut out = Vec::new();
+    let mut held: [Option<Trade>; 3] = [None, None, None];
+    let mut side = 0.0;
+    for i in from.max(1)..to {
+        let up = [55., 70., 85.].iter().rposition(|&l| cross_up(k, i, l));
+        let dn = [45., 30., 15.].iter().rposition(|&l| cross_dn(k, i, l));
+        let shut = |t: &mut Option<Trade>, why: &str, out: &mut Vec<Trade>| {
+            if let Some(mut t) = t.take() { t.exit_i = i + 1; t.exit_px = x.o[i + 1]; t.signal_i = i; t.reason = why.into(); out.push(t); }
+        };
+        if (up.is_some() && side < 0.) || (dn.is_some() && side > 0.) {
+            for t in held.iter_mut() { shut(t, "opposite side crossed", &mut out); }
+        }
+        if let Some((top, d)) = up.map(|t| (t, 1.0)).or(dn.map(|t| (t, -1.0))) {
+            side = d;
+            for t in held.iter_mut().take(top + 1) {
+                if t.is_none() { *t = Some(new_trade(d, i + 1, x.o[i + 1], 1, "open", i)); }
+            }
+        } else if (side > 0. && cross_dn(k, i, 85.)) || (side < 0. && cross_up(k, i, 15.)) {
+            shut(&mut held[2], "one unit off on the re-cross of the outer level", &mut out);
+        }
+    }
+    for mut t in held.into_iter().flatten() {
+        t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t);
+    }
+    out.sort_by_key(|t| t.legs[0].i);
+    out
+}
+
+fn stock_channel(x: &Ctx, from: usize, to: usize, allow: impl Fn(usize, i32) -> bool) -> Vec<Trade> {
     run_target(x, from.max(39), to, Fill::NextOpen, |i, pos, _| {
         let c=x.c[i];
         let long=c>=hh(&x.c,i,40);
@@ -1174,10 +1241,10 @@ fn stock_channel(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         let direction=if long && !short {1} else if short && !long {-1} else {0};
         let exit=(pos>0 && c<=ll(&x.c,i,20)) || (pos<0 && c>=hh(&x.c,i,20));
         if pos!=0 && direction==-pos {
-            Some((direction,"opposite 40-close entry"))
+            if allow(i,direction) { Some((direction,"opposite 40-close entry")) } else { Some((0,"opposite 40-close extreme, filter blocks the new side")) }
         } else if exit {
             Some((0,"20-close exit; exit-first convention"))
-        } else if pos==0 && direction!=0 {
+        } else if pos==0 && direction!=0 && allow(i,direction) {
             Some((direction,"unambiguous 40-close extreme"))
         } else { None }
     })
@@ -1214,7 +1281,36 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     }
     let cbo = |gap, pyr, stop, target| CbOpt { entry: u("entry"), exit: u("exit"), atr_n: if stop > 0.0 || target > 0.0 { u("atr_n") } else { 20 }, stop, target, gap, pyr };
     let t = match id {
-        "lkqts_cb4020" => stock_channel(x, from, to),
+        "lkqts_cb4020" => stock_channel(x, from, to, |_, _| true),
+        "lkqts_cb4020_filter" => {
+            let (kind, lo, rising) = (g("filter") as u8, g("adx_lo"), g("adx_rising") >= 0.5);
+            let adx = if lo > 0. { crate::connors::dmi(x.r, 14).1 } else { vec![] };
+            stock_channel(x, from, to, |i, dir| filter_ok(x, i, kind, dir)
+                && (lo <= 0. || (adx[i] >= lo && adx[i] <= lo + 5. && (!rising || adx[i] > adx[i - 1]))))
+        }
+        "lkqts_cb_trendstat" => {
+            let (m, max) = (u("n"), g("max"));
+            let calm = |i: usize| i >= m && ((i - m..i).filter(|&j| x.l[j] <= c[i] && c[i] <= x.h[j]).count() as f64) < max * m as f64;
+            stock_channel(x, from, to, |i, _| calm(i))
+        }
+        "lkqts_dividx" => {
+            let reverse = g("exit") >= 0.5;
+            let di: Vec<f64> = (0..n).map(|i| {
+                if i < 40 { return f64::NAN; }
+                let ch: Vec<f64> = (i - 39..=i).map(|k| c[k] - c[k - 1]).collect();
+                let mean = ch.iter().sum::<f64>() / 40.;
+                let var = ch.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / 40.;
+                if var > 0. { (c[i] - c[i - 10]) * (c[i] - c[i - 40]) / var } else { f64::NAN }
+            }).collect();
+            run_target(x, from, to, Fill::NextOpen, |i, pos, _| {
+                if di[i] < -10. {
+                    let d = if c[i] > c[i - 40] { 1 } else { -1 };
+                    if d != pos { return Some((d, "Divergence Index below -10, 40-day momentum direction")); }
+                }
+                (!reverse && pos != 0 && di[i] > 0.).then_some((0, "Divergence Index back above zero"))
+            })
+        }
+        "lkqts_meo" => meo(&slow_k(x, u("n")), x, from, to),
         "lkqts_lw_3day" => lw_3day(x, from, to, u("hold")),
         "lkqts_regime_fig610" => regime_fig610(x, from, to),
         "lkqts_cb_atrstop" => cb(x, from, to, &cbo(0, 0, g("stop"), 0.0)),
@@ -1238,6 +1334,18 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
             }
             out
+        }
+        "lkqts_ma1040_filter" => {
+            let (f, s) = (x.sma_n(10), x.sma_n(40));
+            let d: Vec<f64> = (0..n).map(|i| f[i] - s[i]).collect();
+            let kind = g("filter") as u8;
+            // the opposite cross still closes; the new side needs the filter
+            run_target(x, from, to, Fill::NextOpen, |i, pos, _| {
+                let dir = if cross_up(&d, i, 0.0) { 1 } else if cross_dn(&d, i, 0.0) { -1 } else { return None };
+                if filter_ok(x, i, kind, dir) { Some((dir, "SMA cross with the trend filter")) }
+                else if pos == -dir { Some((0, "opposite SMA cross, filter blocks the new side")) }
+                else { None }
+            })
         }
         "lkqts_ma1040" => {
             let (f, s) = (x.sma_n(u("fast")), x.sma_n(u("slow")));
