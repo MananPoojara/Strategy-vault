@@ -1450,7 +1450,7 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), cat.len());
-        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 24);
+        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 26);
         for d in &cat { assert!(family_of(d.id).is_some()); }
     }
 }
