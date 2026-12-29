@@ -6,7 +6,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::mk;
 
 const ROT: &str = "gnwss_rule_of_three";
-const COMMON: &str = "[Declared readings] One point is 1 percent of the entry price (R4 #1257, the reading already used on gnstd_prior_year; counted as one choice). The book prints no result table, so no book figure is quoted. Stops and breakouts are resting orders: a gap through the level fills at the open; the stop is not tested on the entry bar (the order of prices inside a day is not known). No costs, no pyramiding.";
+const COMMON: &str = "[Declared readings] One point is 1 percent of the entry price (R4 #1257, the reading already used on gnstd_prior_year; counted as one choice). The book prints no result table, so no book figure is quoted. Stops and breakouts are resting orders: a gap through the level fills at the open; after a fill at the open the stop works the same day, after a stop-order fill only from the next day (the order of prices inside a day is not known). No costs, no pyramiding.";
 fn note(own: &str) -> &'static str { Box::leak(format!("{COMMON} {own}").into_boxed_str()) }
 
 pub const REVIEWED: &[&str] = &[ROT, "gnwss_month_low", "gnwss_high20", "gnwss_ten_point", "gnwss_react3w", "gnwss_react5", "gnwss_week7", "gnwss_first_year", "gnwss_cycle_dates"];
@@ -120,9 +120,9 @@ fn bot(per: &[Per], k: usize, n: usize) -> f64 { if n == 0 || k < n { f64::NAN }
 #[derive(Clone, Copy)]
 struct Pos { d: f64, e: usize, px: f64, kind: &'static str, sg: usize, st: f64 }
 fn shut(out: &mut Vec<Trade>, t: Pos, i: usize, px: f64, why: &str) { out.push(mk(t.d, t.e, t.px, t.kind, i, px, why, false, t.sg)); }
-/// The position's resting stop hit on bar `i` (never on the entry bar).
+/// The position's resting stop hit on bar `i`; on the entry bar only after a fill at the open (else the order in the day is unknown).
 fn stopped(x: &Ctx, t: &Pos, i: usize, level: f64) -> Option<f64> {
-    if i <= t.e { None } else if t.d > 0. { stop_dn(x, i, level) } else { stop_up(x, i, level) }
+    if i < t.e || (i == t.e && t.kind != "open") { None } else if t.d > 0. { stop_dn(x, i, level) } else { stop_up(x, i, level) }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -264,7 +264,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     if let Some(t) = cur {
                         let level = if t.d > 0. { down - stop * t.px } else { up };
                         let hit = if t.d > 0. { stop_dn(x, i, level) } else { stop_up(x, i, level) };
-                        if let Some(px) = hit.filter(|_| i > t.e) { shut(&mut out, t, i, px, "main trend turned"); cur = None; }
+                        if let Some(px) = hit.filter(|_| i >= t.e) { shut(&mut out, t, i, px, "main trend turned"); cur = None; }
                     }
                 }
                 if broke && !crossed { trend = -1; } else if crossed && !broke { trend = 1; }
