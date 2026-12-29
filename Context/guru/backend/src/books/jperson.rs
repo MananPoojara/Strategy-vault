@@ -97,6 +97,17 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 const TICK: f64 = 0.01;
+/// A price as quoted (4 decimals) and a computed level (millionths): a low equal to a stop must compare equal.
+fn r4(v: f64) -> f64 { (v * 1e4).round() / 1e4 }
+fn snap(v: f64) -> f64 { (v * 1e6).round() / 1e6 }
+
+#[cfg(test)]
+#[test]
+fn level_equal_to_price_compares_equal() {
+    // 3-day average 22.545 less one cent against a stored low of 22.53499984741211
+    assert_eq!(snap((22.489999771118164 + 22.520000457763672 + 22.625) / 3. - TICK), r4(22.53499984741211));
+    assert_eq!(snap((22.55 + 22.49 + 22.52) / 3.), r4(22.520000457763672));
+}
 /// (open, high, low, close)
 type Ohlc = [f64; 4];
 fn flip(b: Ohlc) -> Ohlc { [-b[0], -b[2], -b[1], -b[3]] }
@@ -205,11 +216,11 @@ fn close_out(p: Open, i: usize, q: f64, why: &str, kind: &'static str, open: boo
 }
 /// Stop hit on bar t: the stop, or the open when the market gapped past it.
 fn stopped(x: &Ctx, t: usize, d: f64, stop: f64) -> Option<f64> {
-    let worst = if d > 0. { x.l[t] } else { x.h[t] };
+    let worst = r4(if d > 0. { x.l[t] } else { x.h[t] });
     (d * (worst - stop) <= 0.).then(|| if d * (x.o[t] - stop) <= 0. { x.o[t] } else { stop })
 }
 fn ma_test(x: &Ctx, from: usize, to: usize, cross: usize, valid: usize, at_close: bool, pivot: bool) -> Vec<Trade> {
-    let sma = |n: usize| -> Vec<f64> { (0..x.c.len()).map(|i| if i + 1 < n { f64::NAN } else { x.c[i + 1 - n..=i].iter().sum::<f64>() / n as f64 }).collect() };
+    let sma = |n: usize| -> Vec<f64> { (0..x.c.len()).map(|i| if i + 1 < n { f64::NAN } else { snap(x.c[i + 1 - n..=i].iter().map(|&v| r4(v)).sum::<f64>() / n as f64) }).collect() };
     let (a3, a18) = (sma(3), sma(18));
     let (fast, slow) = match cross { 1 => (sma(3), sma(9)), 2 => (sma(3), sma(18)), _ => (sma(9), sma(18)) };
     let mut out = vec![];
@@ -221,18 +232,18 @@ fn ma_test(x: &Ctx, from: usize, to: usize, cross: usize, valid: usize, at_close
         if let Some(mut p) = pos.take() {
             // trail behind the 3-day average once it locks in a profit
             let s = a3[t - 1];
-            if p.d * (s - p.e) > 0. && p.d * (s - p.stop) > 0. && p.d * (x.c[t - 1] - s) > 0. { p.stop = s - p.d * TICK; }
+            if p.d * (s - p.e) > 0. && p.d * (s - p.stop) > 0. && p.d * (r4(x.c[t - 1]) - s) > 0. { p.stop = snap(s - p.d * TICK); }
             if let Some(q) = stopped(x, t, p.d, p.stop) { out.push(close_out(p, t, q, "stop", kind, false)); }
             else {
                 let m = a18[t - 1];
-                let best = if p.d > 0. { x.h[t] } else { x.l[t] };
+                let best = r4(if p.d > 0. { x.h[t] } else { x.l[t] });
                 if p.half.is_none() && p.d * (m - p.e) > 0. && p.d * (best - m) >= 0. { p.half = Some((t, if p.d * (x.o[t] - m) >= 0. { x.o[t] } else { m })); }
                 pos = Some(p);
             }
         } else if let Some((d, lv, born, st)) = setup {
-            let reach = if d < 0. { x.h[t] >= lv } else { x.l[t] <= lv };
+            let reach = if d < 0. { r4(x.h[t]) >= lv } else { r4(x.l[t]) <= lv };
             // the market must have closed away from the cross price (in the direction of the cross) before it comes back
-            if t >= from && t <= born + valid && d * (x.c[t - 1] - lv) > 0. && reach {
+            if t >= from && t <= born + valid && d * (r4(x.c[t - 1]) - lv) > 0. && reach {
                 let e = if at_close { x.c[t] } else if d * (x.o[t] - lv) <= 0. { x.o[t] } else { lv };
                 let near = !pivot || last_week(x, t).is_some_and(|(h, l, c)| { let p = (h + l + c) / 3.; let r = if d < 0. { 2. * p - l } else { 2. * p - h }; (lv - r).abs() <= 0.005 * lv });
                 if near && d * (e - st) > 0. {
@@ -249,10 +260,10 @@ fn ma_test(x: &Ctx, from: usize, to: usize, cross: usize, valid: usize, at_close
         if g.is_finite() && g != 0. {
             if side != 0. && g.signum() != side {
                 let g0 = fast[t - 1] - slow[t - 1];
-                let lv = slow[t - 1] + g0 / (g0 - g) * (slow[t] - slow[t - 1]);
+                let lv = snap(slow[t - 1] + g0 / (g0 - g) * (slow[t] - slow[t - 1]));
                 let d = g.signum();
                 let w = t.saturating_sub(8)..=t; // the area of the cross: the last 9 days (p.161, p.164)
-                let st = if d < 0. { x.h[w].iter().copied().fold(lv, f64::max) + TICK } else { x.l[w].iter().copied().fold(lv, f64::min) - TICK };
+                let st = snap(if d < 0. { x.h[w].iter().map(|&v| r4(v)).fold(lv, f64::max) + TICK } else { x.l[w].iter().map(|&v| r4(v)).fold(lv, f64::min) - TICK });
                 setup = Some((d, lv, t, st));
             }
             side = g.signum();
