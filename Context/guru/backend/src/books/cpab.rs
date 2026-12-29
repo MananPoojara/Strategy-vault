@@ -21,7 +21,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Sell it one year later.\" No stop (PDF pp.395-396)"], CT_NOTE),
         ct(CTN, "Bulkowski countertrend count: the same, only after two or more up-on-down-index days in the month before", &[
             "F|\"Wait for the S&P 500 Index to close down at least 1%\", find a stock that closes up, and \"count the number of bullish countertrend moves (the index drops, but the stock rises)\" in the prior month (PDF p.397)",
-            "F|\"at least two bullish countertrend moves in the month leading to a 1% or greater drop in the index\" (PDF p.397)",
+            "E|\"at least two bullish countertrend moves in the month leading to a 1% or greater drop in the index\" (PDF p.397)",
             "X|\"Buy and hold the stock for a year.\" No stop (PDF p.397)"], CTN_NOTE),
         StrategyDef { id: ID, name: "Bulkowski big M: short after the close below the valley, stop a penny above the pattern, cover at the launch price", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
         dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
@@ -53,7 +53,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 /// Buy a stock that closed up on a day the index fell `drop` percent; sell at the close `hold` bars after the entry.
 fn countertrend(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    let ix = x.series("SPX_CLOSE")?;
+    let Some(ix) = x.series("SPX_CLOSE") else { return Some(Vec::new()) }; // no index series: no signal
     let d = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| d.iter().find(|v| v.key == k).map_or(0., |v| v.def));
     let (drop, min, month, wait, hold) = (g("drop") / 100., g("min").round() as usize, g("month").round() as usize, g("wait") >= 0.5, g("hold").round() as usize);
