@@ -13,7 +13,7 @@ pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123",
     "schmacd_obv_break", "schmacd_obv_div", "schmacd_ad_break", "schmacd_ad_div"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Exponential averages use a = 2/(n+1) and are seeded with the first close (EMA 12 and 26) and the first MACD value (EMA 9 of the MACD line); the book gives no seed. (2) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (3) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (4) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
+const NOTE: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] Exponential averages use a = 2/(n+1) and start from the simple average of their first n values, as p.154 prints (EMA 12 and 26 from closes, EMA 9 from the first MACD values). (1) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (2) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (3) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
 
 const SR_NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Support / resistance = the latest swing low / high: a low (high) strictly below (above) the k bars on each side, default k = 2, known k bars later (the book draws them by eye, p.83). (2) A break is a daily close beyond the level, the previous close not beyond it. (3) The entry is filled at the next session's open. (4) When several levels exist, the most recent one counts. The stop is a resting order (filled at the level, or at the open that gaps through it) and also works on the entry day; an open already beyond the initial stop exits at that open (R4 #427). The book trades US stocks intraday; here daily bars.";
 
@@ -276,15 +276,6 @@ fn stoch(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>) {
         if t >= 2 { d[t] = (k[t] + k[t - 1] + k[t - 2]) / 3.0; }
     }
     (k, d)
-}
-
-/// EMA seeded with the simple average of its first n closes, as p.154 prints; NaN before.
-fn ema_seeded(v: &[f64], n: usize) -> Vec<f64> {
-    let mut o = vec![f64::NAN; v.len()];
-    if v.len() < n { return o; }
-    o[n - 1] = v[..n].iter().sum::<f64>() / n as f64;
-    for i in n..v.len() { o[i] = o[i - 1] + 2. / (n as f64 + 1.) * (v[i] - o[i - 1]); }
-    o
 }
 
 /// p.155-156 position per close: +1 / -1 entered on a pullback to `line` in the trend, out (or reversed) on a close through it.
@@ -721,10 +712,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         crate::connors::fill_param()])
 }
 
+/// EMA started from the simple average of its first n values, as p.154 prints (R4 #1181); leading NaN are skipped, NaN until then.
 fn ema(v: &[f64], n: usize) -> Vec<f64> {
-    let a = 2. / (n as f64 + 1.);
-    let mut o = Vec::with_capacity(v.len());
-    for i in 0..v.len() { o.push(if i == 0 { v[0] } else { o[i - 1] + a * (v[i] - o[i - 1]) }); }
+    let mut o = vec![f64::NAN; v.len()];
+    let f = v.iter().position(|x| !x.is_nan()).unwrap_or(v.len());
+    if v.len() - f < n { return o; }
+    o[f + n - 1] = v[f..f + n].iter().sum::<f64>() / n as f64;
+    for i in f + n..v.len() { o[i] = o[i - 1] + 2. / (n as f64 + 1.) * (v[i] - o[i - 1]); }
     o
 }
 
@@ -770,8 +764,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         return Some(sr_trades(x, from, to, &pattern_signals(id, x, &g), &sup, &res, 0.0, 0.0, false));
     }
     if id == "schmacd_ma_pullback" {
-        let line = ema_seeded(&x.c, g("len").round().max(2.) as usize);
-        let slow = ema_seeded(&x.c, g("slow").round().max(2.) as usize);
+        let line = ema(&x.c, g("len").round().max(2.) as usize);
+        let slow = ema(&x.c, g("slow").round().max(2.) as usize);
         let slope = g("trend") >= 0.5;
         let up: Vec<i8> = (0..x.c.len()).map(|t| {
             let d = if t == 0 { f64::NAN } else if slope { line[t] - line[t - 1] } else { line[t] - slow[t] };
@@ -816,6 +810,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn ema_starts_from_the_simple_average() {
+        let e = ema(&[f64::NAN, 1., 2., 6., 7.], 3);
+        assert!(e[..3].iter().all(|x| x.is_nan()));
+        assert_eq!(&e[3..], &[3., 5.]);
+    }
     #[test]
     fn reverses_on_each_crossover() {
         let r: Vec<Row> = (0..800).map(|i| { let f = i as f64; let c = 100. + 9. * (f / 7.).sin() + 4. * (f / 2.1).cos() + 0.02 * f;
