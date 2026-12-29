@@ -9,8 +9,8 @@ const ID_2B: &str = "svtv2_2b_stop";
 const ID_4D: &str = "svtv2_four_day";
 const ID_4C: &str = "svtv2_four_day_corollary";
 const ID_LB: &str = "svtv2_line_breakout";
-const NOTE_LB: &str = "Four counted choices (R4 #1136): (1) the line is the range of the last 20 days (parameter; the book: any of the three trends) (2) and is at most 5 percent high (the book gives no size) (3) heavy volume is more than 1.5 times the range days' average (skipped where there is no volume, as printed, pdf p.79) (4) the profit exit is the opposite breakout (none is printed; the stop is). The day's volume is known at its close, so 'buy the market' fills at the next open; no trade if that open is already back through the line.";
-const NOTE_4: &str = "Three counted choices (R4 #1136): (1) an 'intermediate move' is a move of at least 10 percent (the book gives no size; it calls the intermediate trend weeks to months, pdf p.54) (2) measured over the last 63 days (parameter) (3) the profit exit is the opposite signal of the same rule (none is printed; the stop is). The signal is known at a close and fills at the next open. Long and short.";
+const NOTE_LB: &str = "Four counted choices (R4 #1136, #1185): (1) the line is the range of the last 20 days (parameter; the book: any of the three trends) (2) heavy volume is more than 1.5 times the range days' average (skipped where there is no volume, as printed, pdf p.79) (3) the profit exit is the opposite breakout (none is printed; the stop is) (4) 'buy the market' fills at the next open, because the day's volume is known only at its close. The range is at most 5 percent high, the size of the book's own trading-range example (pdf p.110). No trade if that open is already back through the line.";
+const NOTE_4: &str = "Four counted choices (R4 #1136, #1185): (1) an 'intermediate move' is a move of at least 10 percent (the book gives no size; it calls the intermediate trend weeks to months, pdf p.54) (2) measured over the last 63 days (parameter) (3) the profit exit is the opposite signal of the same rule (none is printed; the stop is) (4) the fill at the next open after the signal's close. Long and short.";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && (def.id == ID_2B || def.id == ID_4D || def.id == ID_4C || def.id == ID_LB),
     label: "The book shows these rules on index and futures charts (p.78, 160-162); here they run on daily bars of actual indices, ETFs and stocks (US and NSE), long and short as printed (R4 #340).",
@@ -33,17 +33,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"After selling, you then put in a buy stop at the 2B high\" (pdf p.77); the worked NASDAQ example sells at 640 with the buy stop at 644 (pdf p.78)"],
           NOTE_2B),
         d(ID_LB, "Trading a market that draws a line", g10, Live,
-          &["F|\"Draw horizontal lines corresponding to the highest and lowest points of the trading range\" (p. 151) [choices 1-2: the last 20 days, at most 5 percent high]",
-            "E|\"If the market breaks out above the top horizontal line on heavy volume, buy the market with a sell stop at the point of the breakout\"; below the bottom line, sell with a buy stop (p. 151) [choice 3: heavy volume = 1.5 times the range average]; next open",
-            "X|[choice 4] Exit at the next open after the opposite breakout"],
+          &["F|\"Draw horizontal lines corresponding to the highest and lowest points of the trading range\" (p. 151) [choice 1: the last 20 days; at most 5 percent high, pdf p.110]",
+            "E|\"If the market breaks out above the top horizontal line on heavy volume, buy the market with a sell stop at the point of the breakout\"; below the bottom line, sell with a buy stop (p. 151) [choice 2: heavy volume = 1.5 times the range average]; next open [choice 4]",
+            "X|[choice 3] Exit at the next open after the opposite breakout"],
           NOTE_LB),
         d(ID_4D, "Four-day rule", g10, Live,
-          &["E|\"When the market has a reversal, in the form of a 4-day up or down sequence from a high or a low, after an intermediate move has taken place, the odds of the trend having changed is very high\" (p. 160): four higher closes right after the low (lower closes after the high) [choices 1-2: the move is at least 10 percent within 63 days]; next open",
+          &["E|\"When the market has a reversal, in the form of a 4-day up or down sequence from a high or a low, after an intermediate move has taken place, the odds of the trend having changed is very high\" (p. 160): four higher closes right after the low (lower closes after the high) [choices 1-2: the move is at least 10 percent within 63 days]; next open [choice 4]",
             "X|Stop at that low (high for a short): \"it should never trade below the low\" (p. 160)",
             "X|[choice 3] Exit at the next open after the opposite four-day signal"],
           NOTE_4),
         d(ID_4C, "Four-day corollary", g10, Live,
-          &["E|\"After a long move of intermediate proportions, when you have a 4day (or longer) sequence in the direction of the trend, the first day in the opposite direction often signifies the top or bottom\" (p. 161) [choices 1-2: a move of at least 10 percent within 63 days]; next open",
+          &["E|\"After a long move of intermediate proportions, when you have a 4day (or longer) sequence in the direction of the trend, the first day in the opposite direction often signifies the top or bottom\" (p. 161) [choices 1-2: a move of at least 10 percent within 63 days]; next open [choice 4]",
             "X|\"use the high of the 5-day sequence as your stop\" (p. 162; the low for a long)",
             "X|[choice 3] Exit at the next open after the opposite corollary signal"],
           NOTE_4),
@@ -76,7 +76,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if id == ID_LB {
-        return Some(vec![p("len", "[choice] Days of the trading range", 20., 10., 63., 1.), p("height", "[choice] Range at most this high, percent", 5., 2., 15., 1.), p("vol", "[choice] Heavy volume: times the range average (0 off)", 1.5, 0., 3., 0.25)]);
+        return Some(vec![p("len", "[choice] Days of the trading range", 20., 10., 63., 1.), p("height", "Range at most this high, percent (book's example: 5, pdf p.110)", 5., 2., 15., 1.), p("vol", "[choice] Heavy volume: times the range average (0 off)", 1.5, 0., 3., 0.25)]);
     }
     if id == ID_4D || id == ID_4C {
         return Some(vec![p("move", "[choice] Intermediate move, percent", 10., 5., 30., 1.), p("days", "[choice] Days the move is measured over", 63., 21., 252., 21.)]);
