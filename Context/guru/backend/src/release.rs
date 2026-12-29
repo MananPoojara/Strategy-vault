@@ -34,7 +34,7 @@ pub fn column<'a>(key: &str, dates: impl Iterator<Item = &'a str>, m: &BTreeMap<
     }
     if !is(key) {
         let v = dates.map(|d| (d, m.get(d).copied().unwrap_or(f64::NAN)));
-        return if key.starts_with("DGS") || key == "DTB3" || key == "DPRIME" { published(v.collect(), m) } else { v.map(|x| x.1).collect() };
+        return if key.starts_with("DGS") || key == "DTB3" || key == "DTB6" || key == "DPRIME" { published(v.collect(), m) } else { v.map(|x| x.1).collect() };
     }
     let ks: Vec<&String> = m.keys().collect();
     let gap = ks.windows(2).map(|w| days(w[1]) - days(w[0])).max().unwrap_or(0);
