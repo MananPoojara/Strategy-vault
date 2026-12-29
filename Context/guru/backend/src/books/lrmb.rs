@@ -8,7 +8,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "lrmb";
 const ID: &str = "lrmb_ad_buster";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 4 counted unstated choices (#339/#400)] The book prints the five rules and a performance remark (better than $700 a trade, a small profit on the short side) with no table; run here on the S&P 500 index (SPX) with the vault's NYSE advances and declines (1965-03 to 2020-02), so the printed dollar figure on futures is not compared (R4 #368). The book prints no fill time, so the signal is read at the close and filled at the NEXT OPEN (R4 #469, #373); the same-close fill is the labelled option fill=1, not tradable; SPX opens are real from 2014-01-01 only, so the published results start there (clamp_open, R4 #166). Standard constructions that count as no choice: Wilder's RSI (first averages = simple means of the first three changes of the three-day average, then avg = (2 avg + x) / 3; a bar without breadth data is skipped), the exponential average with alpha 2/(n+1) seeded with the first close, and the intraday 2 percent stop filled at the stop price or at the open when the bar opens through it, tested before the time exit. Counted choices: (1) 'downticks from the 70 level' = the previous RSI was above 70 and today's is lower, the buy is the mirror below 30; (2) the thrust is the size of that one-day RSI change (below 40); (3) 'exit in three days' = the close of the third session counting the entry session, the stop tested from the entry session; (4) signals while a trade is open are ignored; no costs.";
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 4 counted unstated choices (#339/#400)] The book prints the five rules and a performance remark (better than $700 a trade, a small profit on the short side) with no table; run here on the S&P 500 index (SPX) with the vault's NYSE advances and declines (1965-03 to 2020-02), so the printed dollar figure on futures is not compared (R4 #368). The book prints no fill time, so the signal is read at the close and filled at the NEXT OPEN (R4 #469, #373); the same-close fill is the labelled option fill=1, not tradable; SPX opens are real from 2014-01-01 only, so the published results start there (clamp_open, R4 #166). Standard constructions that count as no choice: Wilder's RSI (first averages = simple means of the first three changes of the three-day average, then avg = (2 avg + x) / 3; a bar without breadth data is skipped), the exponential average with alpha 2/(n+1) seeded with the first close, and the intraday 2 percent stop filled at the stop price or at the open when the bar opens through it, tested before the time exit. Counted choices: (1) 'downticks from the 70 level' = the previous RSI was above 70 and today's is lower, the buy is the mirror below 30; (2) the thrust is the size of that one-day RSI change (below 40); (3) 'exit in three days' = the close of the third session after the entry day, as ss_ad_market_buster; the page does not settle whether the entry day counts, so count=1 is the other reading (the earlier default: the third session counting the entry day); the stop is tested from the entry session; (4) signals while a trade is open are ignored; no costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Raschke Advance/Decline Market Buster: RSI(3) of the 3-day NYSE A-D average, trend filter, 3-day exit, 2% stop", group: "Raschke · Advance/Decline Market Buster", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["NYSE_ADV", "NYSE_DECL"], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
@@ -21,7 +21,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    Some(vec![p("hold", "Exit after N days (3)", 3., 1., 10., 1.), p("stop", "Stop percent (2)", 2., 0.5, 10., 0.5), p("thrust", "Maximum RSI change (40)", 40., 5., 100., 5.), p("ema", "Trend EMA days (100)", 100., 20., 300., 10.), p("fill", "Fill: 0 = next open (default); 1 = fills at the signal close - not tradable", 0., 0., 1., 1.)])
+    Some(vec![p("hold", "Exit after N days (3)", 3., 1., 10., 1.), p("stop", "Stop percent (2)", 2., 0.5, 10., 0.5), p("thrust", "Maximum RSI change (40)", 40., 5., 100., 5.), p("ema", "Trend EMA days (100)", 100., 20., 300., 10.), p("fill", "Fill: 0 = next open (default); 1 = fills at the signal close - not tradable", 0., 0., 1., 1.), p("count", "Days counted: 0 = sessions after the entry day (default); 1 = the entry day counts (the page does not say)", 0., 0., 1., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -29,6 +29,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (hold, stop, thrust, ed) = (g("hold", 3.) as usize, g("stop", 2.) / 100., g("thrust", 40.), g("ema", 100.));
     let close_fill = p.get("fill").copied().unwrap_or(0.) >= 0.5; // labelled option: fills at the signal close, not tradable
+    let count_entry = p.get("count").copied().unwrap_or(0.) >= 0.5;
     let (Some(adv), Some(dec)) = (x.series("NYSE_ADV"), x.series("NYSE_DECL")) else { return Some(vec![]) };
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let n = c.len();
@@ -60,7 +61,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if side == 0. || t + 1 > to { t += 1; continue; }
         let (e, entry) = if close_fill { (t, c[t]) } else { (t + 1, o[t + 1]) };
         let lvl = entry * (1. - side * stop);
-        let last = t + hold; // the third session after the signal close, counting the entry session when the fill is the next open
+        let last = if count_entry { t + hold } else { e + hold }; // R4 #1240 (7)
         let mut done: Option<(usize, f64, &str)> = None;
         for k in (if close_fill { t + 1 } else { e })..=last.min(to) {
             if k > e && side * (o[k] - lvl) <= 0. { done = Some((k, o[k], "stop (gap)")); break; }
