@@ -375,6 +375,9 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if let Some(home)=crate::books::gsfl::home(def.id).filter(|h| *h!=ticker) { // lane K1 (R4 #1211)
         return Some(Issue{status:"needs_data",note:format!("This card runs on {home} only, the ETF standing in for what the book trades; no result is published for {ticker}.")});
     }
+    if matches!(def.id,"mewwot_rsi9_double"|"mewwot_vol_break") && ticker!="SPY" { // lane K1 (R4 #1209)
+        return Some(Issue{status:"needs_data",note:format!("Saidenberg traded S&P futures. SPY 1-minute bars stand in for them, and only SPY has been run, so no result is published for {ticker}.")});
+    }
     if def.id=="hgrail_bracket" { // R4 #986
         let why=match ticker {
             "SPX" => "On SPX 6.1 percent of the trades change when the two extremes inside one minute are taken in the other order (SPY 2.7, limit 5), and the first-minute open of the cash index is stale.",
@@ -1214,6 +1217,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if !crate::futures::is_dual(def.id) {if let Some(basis)=crate::futures::card_basis(def) {return requirement("futures",&["futures"],basis);}} // lane F1 (R4 #293): the named continuous contract
     if intraday_p1(def) && intraday_w1_spx_id(def.id) {let mut p=requirement("declared_index_timing", &["index"], INTRADAY_W1_SPX_BASIS);p.market_adaptation=true;return p;} // intraday wave 1
     if def.id==crate::books::metwo::BALANCE {let mut p=requirement("declared_index_timing", &["index","etf"], "Robert Krausz in Etzkorn (ed.), What Works in Online Trading (2001) pdf p.158-164: shown on 78-minute America Online bars; run on the SPX and SPY 1-minute data (R4 #340, #1209).");p.market_adaptation=true;return p;} // lane K5
+    if matches!(def.id,"mewwot_rsi9_double"|"mewwot_vol_break") {let mut p=requirement("declared_index_timing", &["etf"], "Rob Saidenberg interview in Etzkorn (ed.), What Works in Online Trading (2001) pdf p.283-287: S&P futures systems; run on the SPY 1-minute bars (R4 #1209).");p.market_adaptation=true;return p;} // lane K1
     if def.id=="ecqt_es_bb_5m" {let mut p=requirement("declared_index_timing", &["etf"], ECQT_BB_BASIS);p.market_adaptation=true;return p;} // lane K3 (F2)
     if def.id=="rwtlc_orb_gap" {let mut p=requirement("declared_index_timing", &["etf"], RWTLC_ORB_BASIS);p.market_adaptation=true;return p;} // lane K3
     if intraday_p1(def) {let mut p=requirement("declared_index_timing", &["index","etf"], INTRADAY_P1_BASIS);p.market_adaptation=true;return p;} // intraday phase 1
