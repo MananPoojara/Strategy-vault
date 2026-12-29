@@ -62,6 +62,85 @@ fn dow_trend(c: &[f64], pct: f64) -> Vec<i8> {
     }).collect()
 }
 
+/// Divergence sold in parts (p.209). Works on the close; `side` -1 = bearish (short), +1 = the bullish mirror.
+fn macd_divergence(c: &[f64], m: &[f64], s: &[f64], from: usize, to: usize, much: f64, near: f64, single: bool) -> Vec<Trade> {
+    // last completed stretch on each side of the signal line: (MACD extreme, close extreme); [0] tops, [1] bottoms
+    let mut prev: [Option<(f64, f64)>; 2] = [None, None];
+    let mut cur: Option<(usize, f64, f64)> = None;
+    // open set-up: side index, reference MACD peak, legs, second and third part done
+    let mut pos: Option<(usize, f64, Vec<Leg>, bool, bool, usize)> = None;
+    let mut out = vec![];
+    let w = if single { 1. } else { 1. / 3. };
+    for i in 1..=to {
+        let up = m[i] > s[i];
+        let side = if up { 0 } else { 1 };
+        let sg = if side == 0 { 1. } else { -1. };
+        match cur {
+            Some((k, mm, px)) if k == side => cur = Some((k, sg * (sg * mm).max(sg * m[i]), sg * (sg * px).max(sg * c[i]))),
+            _ => { if let Some((k, mm, px)) = cur { prev[k] = Some((mm, px)); } cur = Some((side, m[i], c[i])); }
+        }
+        if i < from { continue; }
+        if let Some((k, peak, mut legs, mut second, mut third, sig)) = pos.take() {
+            let sg = if k == 0 { 1. } else { -1. };
+            let gone = sg * m[i] > sg * peak;
+            if gone || sg * m[i] <= 0. {
+                if !legs.is_empty() {
+                    out.push(Trade { dir: -sg, legs, exit_i: i, exit_px: c[i], reason: if gone { "divergence gone: MACD passed the previous peak" } else { "MACD reached zero" }.into(), entry_kind: "close", signal_i: sig, open: false, exits: vec![] });
+                }
+                continue;
+            }
+            if !second && sg * m[i] >= sg * peak * (1. - near) { legs.push(Leg { i, px: c[i], w }); second = true; }
+            let crossed = if k == 0 { m[i] <= s[i] && m[i - 1] > s[i - 1] } else { m[i] >= s[i] && m[i - 1] < s[i - 1] };
+            if !single && !third && crossed { legs.push(Leg { i, px: c[i], w }); third = true; }
+            pos = Some((k, peak, legs, second, third, sig));
+        } else if let (Some((peak, px)), Some(_)) = (prev[side], cur) {
+            // new price high (low) with the MACD much weaker than at the previous one
+            if sg * peak > 0. && sg * c[i] > sg * px && sg * m[i] > 0. && sg * m[i] < sg * peak * (1. - much) {
+                let legs = if single { vec![] } else { vec![Leg { i, px: c[i], w }] };
+                pos = Some((side, peak, legs, false, false, i));
+            }
+        }
+    }
+    if let Some((k, _, legs, ..)) = pos {
+        if !legs.is_empty() {
+            let sig = legs[0].i;
+            out.push(Trade { dir: if k == 0 { -1. } else { 1. }, legs, exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "close", signal_i: sig, open: true, exits: vec![] });
+        }
+    }
+    out
+}
+
+/// Target position per bar from raw-stochastic divergences (p.224-225).
+fn stoch_divergence(k: &[f64], slow: &[f64], h: &[f64], l: &[f64], drop: f64, over: f64) -> Vec<i8> {
+    let n = k.len();
+    let mut tgt = vec![0i8; n];
+    let mut st = 0i8;
+    // [0] stretch above the slower line (tops), [1] below (bottoms): peak of the raw line (bottoms negated), price extreme (lows negated)
+    let mut cur: Option<(usize, f64, f64)> = None;
+    let mut first: [Option<(f64, f64)>; 2] = [None, None];
+    for i in 0..n {
+        if k[i].is_finite() && slow[i].is_finite() {
+            let side = if k[i] > slow[i] { 0 } else if k[i] < slow[i] { 1 } else { cur.map_or(0, |c| c.0) };
+            let (v, px) = if side == 0 { (k[i], h[i]) } else { (100. - k[i], -l[i]) };
+            match cur {
+                Some((s, peak, best)) if s == side => cur = Some((s, peak.max(v), best.max(px))),
+                _ => {
+                    // the raw line has just crossed the slower line: judge the finished stretch
+                    if let Some((s, peak, best)) = cur {
+                        if let Some((p0, px0)) = first[s] {
+                            if peak <= p0 - drop && best > px0 { st = if s == 0 { -1 } else { 1 }; }
+                        }
+                        if peak > over { first[s] = Some((peak, best)); }
+                    }
+                    cur = Some((side, v, px));
+                }
+            }
+        }
+        tgt[i] = st;
+    }
+    tgt
+}
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef {
         id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None,
@@ -91,6 +170,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy when the MACD line (faster) crosses above the signal line (slower). Sell when the MACD line crosses below the signal line.\" (p.205)",
             "X|Declared research convention: a subsequent opposite crossing closes the current position and reverses; this is not a printed portfolio or capital model.",
         ], "Source convention: choose the literal printed .0476/.0243/.10 (p.204), which do not equal either the stated 2/(N+1) formula or exact 1/(N+1). The book calls the example 20/40/9; these labels do not override its selected literal constants. First actual source close seeds fast/slow; their difference and signal begin at zero. All supplied earlier history is retained, not reset at the test start. First subsequent crossing enters from a flat selected start, equality holds, opposite crossing reverses; terminal-close entries remain open. Completed-close same-close fills are idealized (p.70 recommends preclose calculation). Actual stocks only; shorts are hypothetical without certified borrow/margin/financing. No discretionary divergence/resistance filter, original AOL chart performance, game capital or portfolio is reproduced. [Unstated choices, honest count 6 (R4 #400/#408)] (1) literal printed .0476/.0243/.10 instead of 2/(N+1); (2) fast and slow trendlines seeded with the first close; (3) the difference and signal begin at zero; (4) all earlier history retained; (5) the first crossing from flat enters, equality holds; (6) an opposite crossing reverses at the completed close."),
+        d("kfsc_momentum_trend", "Momentum trend: long above +2, short below -2 (N-day price change)", "Ch 14 · Momentum and MACD", "Long/Short", Live, &[
+            "F|\"M = price(today) - price(N days ago)\" (p.199)",
+            "E|\"you can go long AOL when the momentum goes above 2 and short when it goes below -2.\" (p.201)",
+            "X|The opposite signal reverses the position; between the two lines it is held.",
+        ], "The buffer is in price units, as printed for AOL: it is a small filter on a high-priced series and a large one on a low-priced or split-adjusted one. Option p.n=40. [Unstated choices, honest count 3] (1) 20 days (p.201 example; 40 also shown); (2) 2 price units on every instrument; (3) fill at the signal-day close."),
+        d("kfsc_macd_divergence", "MACD divergence sold in three parts (mirrored for bottoms)", "Ch 14 · Momentum and MACD", "Long/Short", Live, &[
+            "E|\"1. Sell the first third when prices make a new high and the MACD is much lower. 2. Sell the second part when the MACD line gets to within 15 to 20 percent of the previous MACD high. 3. Sell the third part when the MACD line crosses the signal line heading down.\" (p.209)",
+            "X|\"once prices have returned to a neutral position, the trade is over. For divergence, that happens when the value of the MACD reaches zero.\"; \"if ... the MACD value goes above the previous MACD peak ... you must exit your trade.\" (p.209)",
+        ], "Uses this book's literal MACD (.0476 / .0243 / .10). The previous peak is the highest MACD, and the previous rally high the highest close, of the last completed stretch with MACD above its signal line (mirrored for troughs). Each part is one third of the position. Option p.parts=1: the whole position at the second signal only (p.209: with one choice take the second). [Unstated choices, honest count 4] (1) peaks taken from the signal-line stretches; (2) 'much lower' = one third below (p.208 example 4.0 against 6.0); (3) 'within 15 to 20 percent' = 20; (4) fill at the signal-day close."),
+        d("kfsc_stoch_divergence", "Raw stochastic divergence: second peak 15 points lower while prices rise", "Ch 15 · Overbought/oversold", "Long/Short", Live, &[
+            "E|\"1. The first stochastic peak must be greater than 80. 2. The second stochastic peak should be at least a 15 percent lower (but no less than 5 percent lower) ... 3. The price peaks that occur at the same time as the stochastic peaks must be clearly rising.\" \"The sell signal occurs when the raw stochastic line crosses the slower stochastic line after the second peak.\" (p.224-225)",
+            "X|The opposite divergence reverses the position (the bullish signal is \"just the reverse\", p.225).",
+        ], "Raw 10-day stochastic (p.225 prefers it to 20); the slower line is its 3-day average. A peak is the highest raw value while the raw line is above the slower line; its price peak is the highest high of the same stretch. The first peak is the most recent earlier one above 80 (bottoms: below 20). [Unstated choices, honest count 4] (1) peaks taken from the line crossings; (2) 'clearly rising' = any higher high; (3) no stop, exit on the opposite divergence; (4) fill at the signal-day close."),
         // ------------------------------------------------ Ch 15 overbought/oversold
         d("kfsc_stoch", "Slow stochastic: sell the %K-slow down-cross after 80, buy the up-cross after 20", "Ch 15 · Overbought/oversold", "Long/Short", Live, &[
             "F|Raw %K = 100 × (close − lowest low of past N days)/(high − low range of past N days) (p.216); %K-slow (%D) = 3-day average of %K; %D-slow = 3-day average of %K-slow (Fig 15.2, p.217)",
@@ -176,6 +268,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kfsc_regression_band" => vec![p("n", "Regression days (60)", 60., 10., 250., 5.), p("nsd", "Deviations of the price changes (2)", 2., 0.5, 4., 0.5),
             p("fill", "Fill: 0 = the signal close, 1 = next open", 0., 0., 1., 1.), p("reverse", "1 = reverse at the far band, 0 = close only", 1., 0., 1., 1.)],
         "kfsc_trendline" => vec![p("swing", "Minimum swing, % of the close (5)", 5., 1., 30., 0.5), p("aggressive", "1 = buy/sell at the intraday penetration", 0., 0., 1., 1.), p("room", "Room past the line, share of the last swing (book: about 0.10)", 0., 0., 0.5, 0.05)],
+        "kfsc_momentum_trend" => vec![p("n", "Momentum days (20 or 40)", 20., 5., 100., 5.), p("buffer", "Buffer around zero, price units (2)", 2., 0., 100., 0.5)],
+        "kfsc_macd_divergence" => vec![p("much", "'Much lower': share below the previous MACD peak", 0.33, 0.1, 0.8, 0.01), p("near", "Second part: within this share of the previous peak (0.15-0.20)", 0.2, 0.05, 0.3, 0.05), p("parts", "3 = three thirds, 1 = all at the second signal", 3., 1., 3., 2.)],
+        "kfsc_stoch_divergence" => vec![p("period", "Stochastic days N", 10., 3., 40., 1.), p("drop", "Second peak lower by at least, points (15; no less than 5)", 15., 5., 40., 5.), p("over", "First peak above (bottoms: below 100 minus this)", 80., 60., 95., 5.)],
         "kfsc_dow_theory" => vec![p("swing", "Swing size, percent of the average (about 10)", 10., 1., 30., 0.5), p("averages", "3 = two of the three Dow averages, 1 = the traded series alone", 3., 1., 3., 2.)],
         "kfsc_pct_band" => vec![p("period", "Selected source MA period", 20., 20., 20., 1.), p("pct", "Selected band (%): upper MA×1.05, lower MA/1.05", 5., 5., 5., 1.)],
         "kfsc_bollinger" => vec![p("period", "Selected source MA / sample-SD period", 20., 20., 20., 1.), p("nsd", "Selected price-level sample SDs (literal Excel formula)", 2., 2., 2., 1.)],
@@ -504,6 +599,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             b.done()
         }
+        "kfsc_momentum_trend" => {
+            let (back, buf) = (u("n").max(1), g("buffer"));
+            let mut st = 0i8;
+            let tgt: Vec<i8> = (0..n).map(|i| {
+                if i >= back { if c[i] - c[i - back] > buf { st = 1; } else if c[i] - c[i - back] < -buf { st = -1; } }
+                st
+            }).collect();
+            super::rbtie::target_trades(x, &tgt, from, to, false, "momentum crossed the opposite buffer line")
+        }
+        "kfsc_macd_divergence" => {
+            let s = literal_macd_states(c);
+            macd_divergence(c, &s.macd, &s.signal, from, to, g("much"), g("near"), g("parts") < 2.)
+        }
+        "kfsc_stoch_divergence" => {
+            let k = raw_k(x, u("period").max(1), false);
+            let tgt = stoch_divergence(&k, &avg3(&k), &x.h, &x.l, g("drop"), g("over"));
+            super::rbtie::target_trades(x, &tgt, from, to, false, "opposite stochastic divergence")
+        }
         "kfsc_dow_theory" => {
             let sw = g("swing");
             let trends: Vec<Vec<i8>> = if g("averages") < 2. {
@@ -627,6 +740,25 @@ mod tests {
     fn dow_average_turns_on_closes_beyond_the_last_swing() {
         // 100 -> 120, 10% fall fixes the high at 120, rise fixes the low at 105; above 120 = bull, below 105 = bear
         assert_eq!(dow_trend(&[100., 120., 105., 119., 121., 108., 104.], 10.), vec![0, 0, 0, 0, 1, 1, -1]);
+    }
+    #[test]
+    fn macd_divergence_scales_in_three_thirds_and_covers_at_zero() {
+        // first hump: MACD 6, close 100; dip; new close 105 with MACD 3, then 5, then crosses down, then zero
+        let c = [90., 100., 95., 105., 106., 104., 99.];
+        let m = [1., 6., 2., 3., 5., 3., 0.];
+        let s = [0., 5., 3., 2., 4., 4., 1.];
+        let t = macd_divergence(&c, &m, &s, 0, 6, 0.33, 0.2, false);
+        assert_eq!(t.len(), 1);
+        assert_eq!(t[0].legs.iter().map(|l| l.i).collect::<Vec<_>>(), vec![3, 4, 5]);
+        assert_eq!((t[0].dir, t[0].exit_i, t[0].exit_px), (-1., 6, 99.));
+    }
+    #[test]
+    fn stoch_divergence_sells_when_the_lower_second_peak_ends() {
+        let k = [50., 95., 60., 40., 75., 30.];
+        let slow = [55., 60., 70., 65., 55., 60.];
+        let h = [10., 12., 11., 10., 13., 12.];
+        let t = stoch_divergence(&k, &slow, &h, &h, 15., 80.);
+        assert_eq!(t, vec![0, 0, 0, 0, 0, -1]);
     }
     fn mk(hlc: &[(f64, f64, f64)]) -> Vec<Row> {
         hlc.iter().enumerate().map(|(i, &(h, l, c))| Row { ticker: "T".into(), date: format!("1996-01-{:02}", i + 1), open: c, high: h, low: l, close: c, volume: None }).collect()
@@ -882,4 +1014,10 @@ pub const ADMISSION_DOW: crate::instrument_policy::Admission = crate::instrument
     reviewed: |def: &crate::connors::StrategyDef| def.book == "kfsc" && def.id == "kfsc_dow_theory",
     label: "Kaufman's Dow Theory confirmation (p.264-269): signals from the Dow Industrial, Transportation and Utility closes (to 2020-09), traded on the chosen index or ETF; 10% swings.",
     basis: "A Short Course in Technical Trading p.264-269; R4 #1201 row 4415, reopened R4 #1210",
+};
+
+pub const ADMISSION_MOMENTUM: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "kfsc" && ["kfsc_momentum_trend", "kfsc_macd_divergence", "kfsc_stoch_divergence"].contains(&def.id),
+    label: "Kaufman's momentum trend with a buffer (p.201), MACD divergence in thirds (p.208-209) and raw-stochastic divergence (p.224-225), on daily closes.",
+    basis: "A Short Course in Technical Trading; R4 #1201 rows 4384, 4387 (with 4388), 4397",
 };
