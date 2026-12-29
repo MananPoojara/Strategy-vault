@@ -1,21 +1,27 @@
 //! A Strategy For Playing Large-Range Days (Larry Connors, TradingMarkets article). Book id "lrd".
 //! A shorter reprint of Advanced Trading Strategies ch. 27. The article gives an options trade with no exit,
 //! and statistical claims with no entry or exit. R4 #1235: ATS ch. 27 (pp.215-217) measures "three to four days later",
-//! so the combination is coded once here for the three ids (lrd, ats, btp) on real US ETF option prices.
+//! so the combination is live on one card, ats_large_range_day_combo (R4 #1238), on real US ETF option prices.
 //! Reference: authors/conv-1123/opt1229/opt1229_ref.py.
 #![allow(unused_imports, dead_code)]
 use crate::connors::*;
 
 pub const BOOK: &str = "lrd";
 
-pub const COMBO_IDS: [&str; 3] = ["lrd_large_range_day_combo", "ats_large_range_day_combo", "btp_large_range_day_strangle"];
+pub const COMBO_IDS: [&str; 1] = ["ats_large_range_day_combo"];
+const COMBO: &[&str] = &[
+    "F|The market closed two standard deviations from its previous close (daily SD = 100-day historical volatility / √256 × price)",
+    "F|Skip in strongly trending markets: ADX 25 or higher",
+    "E|Sell a naked combination: calls one standard deviation above the large-range day's high, puts one standard deviation below its low",
+    "X|No exit, stop, expiry or size given: \"If the market moves sideways the premiums on both sides will collapse.\"",
+];
 pub const COMBO_RULES: &[&str] = &[
     "F|The market closed two standard deviations from its previous close (one SD = 100-day historical volatility / \u{221a}256 x price)",
     "F|Not in strongly trending markets (ADX greater than 25)",
     "E|\"sell a naked combination\": calls one standard deviation above the large-range day's high, puts one standard deviation below its low",
     "X|Buy both back after three days (the text: the market many times closed near the large day's close \"three to four days later\")",
 ];
-pub const COMBO_NOTE: &str = "[3 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] Source: Connors, Advanced Trading Strategies ch. 27 (pp.215-217), reprinted in Best Trading Patterns Vol. I and as a TradingMarkets article. Choices: (1) exit on the close of the 3rd trading day after the large day (hold=4: the 4th); (2) expiry: the first monthly expiry at least 8 calendar days away; (3) each strike is the listed strike nearest the printed level, no trade if none is within one SD of it. Declared adaptation: the book trades T-bond futures options, which are not held; SPY, QQQ and IWM options stand in. Volatility and SD are taken at the previous close (N-1 returns, Appendix), ADX is the 14-day. Every large day opens its own position. Engine conventions, not counted: fills at the 16:00 mid of a traded contract on the signal close. A naked combination has no stop and unlimited risk; no margin is modelled.";
+pub const COMBO_NOTE: &str = "[3 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] Source: Connors, Advanced Trading Strategies ch. 27 (pp.215-217), Also in: Connors, Best Trading Patterns Vol. I, 'Large-Range Days', and Connors, 'A Strategy For Playing Large-Range Days' (TradingMarkets article). Choices: (1) exit on the close of the 3rd trading day after the large day (hold=4: the 4th); (2) expiry: the first monthly expiry at least 8 calendar days away; (3) each strike is the listed strike nearest the printed level, no trade if none is within one SD of it. Declared adaptation: the book trades T-bond futures options, which are not held; SPY, QQQ and IWM options stand in. Volatility and SD are taken at the previous close (N-1 returns, Appendix), ADX is the 14-day. Every large day opens its own position. Engine conventions, not counted: fills at the 16:00 mid of a traded contract on the signal close. A naked combination has no stop and unlimited risk; no margin is modelled.";
 
 /// One SD in price for bar i, from the 100 log returns ending at the previous close.
 fn one_sd(c: &[f64], i: usize) -> Option<f64> {
@@ -72,7 +78,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_series: &[], book: BOOK, rules, notes, claim: None,
     };
     vec![
-        d("lrd_large_range_day_combo", "Large-Range Days · sell the naked combination", Status::Live, COMBO_RULES, COMBO_NOTE),
+        d("lrd_large_range_day_combo", "Large-Range Days · sell the naked combination", Status::NotTestable("Same strategy as ats_large_range_day_combo (same article reprinted); shown and counted there"), COMBO,
+          "Shorter reprint of Advanced Trading Strategies ch. 27."),
         d("lrd_large_range_day_base_rate", "Large-Range Days · follow-through study", Status::NotTestable("event study, not a trading system: the article states follow-through claims (the next day's direction is a coin flip; three to four days later the market often closes near the large day's close) with no entry or exit (TradingMarkets article, 2001, no page numbers)"), STUDY,
           "Recorded so the vault shows the article's claims; it is not a trading system. Measurable on daily OHLC (NIFTY included) as a study, not as a backtest."),
     ]
