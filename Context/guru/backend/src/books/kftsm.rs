@@ -664,7 +664,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_exp" => { let mut v = fl(20.); v.push(p("kind", "Smoothing: 0 SmoothedAverage (book code), 1 = 2/(n+1), 2 = 1/(n+1) spreadsheet", 0., 0., 2., 1.)); v.push(p("stop_pct", "Fixed stop at the close, % loss (0 = none; p.832)", 0., 0., 10., 0.02)); v }
         "kftsm_lrs" => vec![p("period", "Regression period", 20., 2., 250., 1.), p("filter", "Slope filter", 0., 0., 10., 0.1), p("lag", "Entry lag (bars)", 0., 0., 5., 1.), p("reverse", "1 = buy and sell signals exchanged (p.740, with 3 days)", 0., 0., 1., 1.)],
         "kftsm_weekday" => vec![p("sequence", "0 = sugar rule p.327; 1 = 23 commodities 1976, 2/3 = cattle 70-75/77-84, 4 = metals, 5 = grains, 6 = cotton, 7 = copper, 8 = cocoa, 9 = soybeans, 10 = sugar, 11 = coffee, 12 = pork bellies, 13 = gold, 14 = silver, 15 = Swiss franc, 16 = T-bills, 17 = S&P", 0., 0., 17., 1.)],
-        "kftsm_lr_forecast" => vec![p("period", "Regression days n", 60., 3., 250., 1.), p("band", "Band (x Rt): 2 = rule B, 0 = rule A, 1.65 = 90%", 2., 0., 4., 0.05)],
+        "kftsm_lr_forecast" => vec![p("period", "Regression days n", 60., 3., 250., 1.), p("band", "Band (x Rt): 2 = rule B, 0 = rule A, 1.65 = 90%", 2., 0., 4., 0.05), p("error", "0 = off; else turn only when today's 1-day forecast error passes this many deviations against the position (p.228: 3, with n = 5)", 0., 0., 4., 0.5)],
         "kftsm_lr_r2" => vec![p("period", "Regression days n", 30., 3., 250., 1.), p("r2", "R2 threshold (Table 6.9 value for n)", 0.13, 0., 1., 0.01)],
         "kftsm_gustafson" => vec![p("down", "Lower closes to buy", 4., 1., 10., 1.), p("up", "Higher closes to exit", 5., 1., 10., 1.), p("hold", "Exit after bars", 8., 1., 30., 1.)],
         "kftsm_dmi2_colby" => vec![p("period", "DMI and ADX period", 2., 2., 30., 1.), p("mixed", "Both rules true: 0 = flat, 1 = keep", 0., 0., 1., 1.)],
@@ -914,6 +914,23 @@ fn lr_slope(v: &[f64], n: usize, i: usize) -> f64 {
 }
 /// Least squares through the n closes ending at i (x = 1..n): the line carried to x = n+1, and the book's
 /// Rt = sqrt(sum e^2 / N) of the residuals (pdf p.194).
+fn error_turns(c: &[f64], n: usize, k: f64) -> Vec<i8> {
+    // [choice] deviation = of the last n 1-day errors before today; the first side is the first forecast's direction
+    let mut s = vec![0i8; c.len()];
+    let e: Vec<f64> = (0..c.len()).map(|i| if i >= n { c[i] - lr_forecast(c, n, i - 1).0 } else { f64::NAN }).collect();
+    let mut cur = 0i8;
+    for i in 2 * n..c.len() {
+        let w = &e[i - n..i];
+        let m = w.iter().sum::<f64>() / n as f64;
+        let sd = (w.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / n as f64).sqrt();
+        let limit = k * sd + 1e-9 * c[i].abs().max(1.);
+        if cur == 0 { cur = if lr_forecast(c, n, i).0 > c[i] { 1 } else { -1 }; }
+        else if cur == 1 && e[i] < -limit && c[i] < c[i - 1] { cur = -1; }
+        else if cur == -1 && e[i] > limit && c[i] > c[i - 1] { cur = 1; }
+        s[i] = cur;
+    }
+    s
+}
 fn lr_forecast(v: &[f64], n: usize, i: usize) -> (f64, f64) {
     let b = lr_slope(v, n, i);
     let nf = n as f64;
@@ -1368,6 +1385,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (pn, k) = (u("period").max(3), g("band"));
             let mut s = vec![0i8; n];
             let mut cur = 0;
+            if g("error") > 0. { return Some(run_signal(x, from, to, &error_turns(c, pn, g("error")), "forecast error beyond the limit")); }
             for i in pn..n {
                 let (f, rt) = lr_forecast(c, pn, i - 1);
                 let eps = 1e-9 * f.abs().max(1.); // a close on the level to rounding is not a break
