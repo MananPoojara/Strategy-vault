@@ -387,7 +387,11 @@ d("kftsm_moving_channel", "Moving channel (midpoint + range)", "Ch 4 · Moving c
         d("kftsm_macd_threshold", "MACD crossover with thresholds", "Ch 9 · MACD", "Long/Short", NotTestable("thresholds 'based on observing the MACD movement for less than one year' on one chart"), &["E|Sell only after MACD above +2.00, buy only below -2.00 (p.318-319)"], ""),
         d("kftsm_holiday", "Pre-holiday strategy (Fosback)", "Ch 10 · Seasonality", "Long", NotTestable("same trade as the card mzwws_preholiday when 'major holiday' is read as Merrill's seven (R4 #797): run that card"), &["E|\"bought two days prior to a major holiday and exited on the day prior to the holiday\" (p.374)"], ""),
         d("kftsm_january_barometer", "January barometer", "Ch 10 · Seasonality", "Long/Short", NotTestable("Table 10.15 gives an expectation (bullish/bearish), not entry and exit orders"), &["F|First 5 days and January direction -> expectation for Feb-Dec (p.375-376)"], ""),
-        d("kftsm_directional_parabolic", "Directional Parabolic System", "Ch 9 · Directional parabolic", "Long/Short", NotTestable("book: 'The revised rules are unclear'"), &["E|If ADX is up take only long Parabolic trades (p.341)"], ""),
+        d("kftsm_directional_parabolic", "Directional Parabolic System", "Ch 9 · Directional parabolic", "Long/Short", Live, &[
+            "E|\"If the ADX is up, take only long Parabolic System trades; if the ADX is down, take only short trades.\" \"A trade may be entered at the time they agree.\" (p.341). 'Up' = the 14-day +DM sum above the -DM sum",
+            "E|\"If no position is held, the Directional Movement equilibrium point is used (the high or low of the day on which the +DM14 crosses the -DM14).\" (p.341)",
+            "X|\"If a position is held, the Parabolic stop is used\" (p.341); it closes, and a new position is opened only if Directional Movement agrees with the new direction",
+        ], "[2 unstated choices, R4 #1207] (1) when the Parabolic turns in the direction of Directional Movement the fill is the turning price; (2) the equilibrium point is a stop order: the crossing day's high or low, when the Parabolic already points that way (p.level=1: only a level, entered on the close beyond it). Parabolic settings 0.02 / 0.02 / 0.2 (Wilder, ch.17). Option p.revision=1 (1980 revision): also close on the close when the ADX stood above both DM lines and turns down; its unclear re-entry is not coded."),
     ]
 }
 
@@ -443,6 +447,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_swing" => Some(("kftsm_swing", "Extremum-scaled percent swing", "")),
         "kftsm_raschke_first_cross" => Some(("kftsm_raschke_first_cross", "First Cross with Kaufman exit", "")),
         "kftsm_outside_day" => Some(("kftsm_outside_day", "Outside day with outside close", "")),
+        "kftsm_directional_parabolic" => Some(("kftsm_directional_parabolic", "Directional Parabolic", "")),
         "kftsm_nofri" => Some(("kftsm_nofri", "Nofri congestion phase", "")),
         "kftsm_fc_bb_abx" => Some(("kftsm_fc_bb_abx", "Two-band half-position profit taking", "")),
         "kftsm_trix" => Some(("kftsm_trix", "Hutson log triple smoothing (two-day rule)", "")),
@@ -546,6 +551,44 @@ fn nofri(x: &Ctx, from: usize, to: usize, tol: f64, cancel: bool, waits: bool, s
     }
     b.done()
 }
+/// Wilder's Directional Parabolic (Kaufman p.341): Parabolic turns filtered by the 14-day Directional Movement.
+fn directional_parabolic(x: &Ctx, from: usize, to: usize, level_only: bool, revision: bool) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let flips: std::collections::HashMap<usize, (i8, f64)> = parabolic(x, 0, to, 0.02, 0.02, 0.2).iter().map(|t| (t.legs[0].i, (t.dir as i8, t.legs[0].px))).collect();
+    let (pdi, ndi) = crate::books::lbi12::dm_local(x, 0, to, 14);
+    let adx = crate::connors::dmi(x.r, 14).1;
+    let mut b = Bk::new(x, from, to);
+    let (mut par, mut up, mut cross) = (1i8, None::<bool>, None::<(i8, f64)>);
+    for i in 1..=to {
+        // Directional Movement as known at the previous close
+        let flip = flips.get(&i).copied();
+        let was = par;
+        if let Some((d, _)) = flip { par = d; }
+        if let Some(u) = up {
+            let dm: i8 = if u { 1 } else { -1 };
+            if let Some((d, px)) = flip {
+                if d == dm { b.go(i, d, px, "stop", "Parabolic turns with Directional Movement"); }
+                else if b.pos() == -d { b.go(i, 0, px, "stop", "Parabolic stop"); }
+            } else if let Some((d, lvl)) = cross {
+                if b.pos() == 0 && d == dm && was == d && !level_only && (if d > 0 { h[i] >= lvl } else { l[i] <= lvl }) {
+                    b.go(i, d, if d > 0 { o[i].max(lvl) } else { o[i].min(lvl) }, "stop", "equilibrium point of the DM cross");
+                } else if b.pos() == 0 && d == dm && par == d && level_only && d as f64 * (c[i] - lvl) > 0. {
+                    b.at_close(i, d, "close beyond the DM cross day");
+                }
+            }
+        }
+        if revision && b.pos() != 0 && i >= 2 {
+            let both = 100. * pdi[i - 1].max(ndi[i - 1]);
+            if adx[i - 1] > both && adx[i] < adx[i - 1] { b.at_close(i, 0, "ADX turns down above both DM lines"); }
+        }
+        if pdi[i].is_finite() && pdi[i] != ndi[i] {
+            let now = pdi[i] > ndi[i];
+            if up.map_or(false, |u| u != now) { cross = Some(if now { (1, h[i]) } else { (-1, l[i]) }); }
+            up = Some(now);
+        }
+    }
+    b.done()
+}
 fn s_static(s: &str) -> &'static str {
     catalogue().into_iter().find(|d| d.id == s).map_or("kftsm_other", |d| d.id)
 }
@@ -605,6 +648,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_trix" => vec![p("period", "Smoothing period n (alpha = 2/(n+1); book: under 20)", 10., 2., 19., 1.)],
         "kftsm_moving_channel" => vec![p("n", "Midpoint / range days n", 20., 10., 250., 1.), p("w", "Range scaling factor w", 1., 1., 5., 0.1)],
         "kftsm_parabolic" => vec![p("afmin", "Starting AF", 0.02, 0.01, 0.1, 0.01), p("afinc", "AF increment", 0.02, 0.01, 0.1, 0.01), p("afmax", "Maximum AF", 0.2, 0.05, 0.5, 0.01)],
+        "kftsm_directional_parabolic" => vec![p("level", "1 = equilibrium point is only a level (enter on the close)", 0., 0., 1., 1.), p("revision", "1 = 1980 ADX exit", 0., 0., 1., 1.)],
         "kftsm_nofri" => vec![p("ticks", "Almost unchanged close (ticks)", 2., 0., 20., 1.), p("cancel", "A break drops: 0 that side, 1 the whole area", 0., 0., 1., 1.), p("nowait", "1 = no waiting periods", 0., 0., 1., 1.), p("stop", "1 = stop at the range edge", 0., 0., 1., 1.)],
         "kftsm_outside_day" => vec![p("length", "Prior range (days)", 1., 1., 5., 1.), p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.), p("stop_ref", "Stop: 0 outside day's extreme (text), 1 prior range (CD code)", 0., 0., 1., 1.)],
         "kftsm_donchian_4wk" => vec![p("weeks", "Calendar weeks", 4., 1., 12., 1.)],
@@ -1694,6 +1738,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "kftsm_parabolic" => parabolic(x, from, to, g("afmin"), g("afinc"), g("afmax")),
         "kftsm_keyrev_day" => key_reversal_day(x, from, to, g("filter") >= 0.5, g("exit") >= 0.5, g("long") >= 0.5),
+        "kftsm_directional_parabolic" => directional_parabolic(x, from, to, u("level") == 1, u("revision") == 1),
         "kftsm_nofri" => nofri(x, from, to, g("ticks") * x.market_tick(), u("cancel") == 1, u("nowait") == 0, u("stop") == 1),
         "kftsm_outside_day" => outside_day(x, from, to, u("length").max(1), u("hold").max(1), u("stop_ref") == 1),
         "kftsm_donchian_4wk" => donchian_weeks(x, from, to, u("weeks").max(1) as i64),
@@ -2601,6 +2646,19 @@ mod tests {
         let t = run("kftsm_nofri", &x, 0, 9, &Params::new()).unwrap();
         let got: Vec<_> = t.iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect();
         assert_eq!(got[..2], [(-1., 5, 102., 6, 101.), (1., 7, 99., 8, 103.)]);
+    }
+    #[test]
+    fn directional_parabolic_never_trades_against_dm() {
+        let mut r = rows(200);
+        for (i, b) in r.iter_mut().enumerate() {
+            let v = 100. + 10. * ((i as f64) / 9.).sin();
+            (b.open, b.high, b.low, b.close) = (v, v + 1., v - 1., v);
+        }
+        let x = Ctx::new(&r, &r, &[]);
+        let (pdi, ndi) = crate::books::lbi12::dm_local(&x, 0, 199, 14);
+        let t = run("kftsm_directional_parabolic", &x, 0, 199, &Params::new()).unwrap();
+        assert!(!t.is_empty());
+        assert!(t.iter().all(|t| { let i = t.legs[0].i - 1; (pdi[i] > ndi[i]) == (t.dir > 0.) }));
     }
     #[test]
     fn outside_day_follows_arnold_rules() {
