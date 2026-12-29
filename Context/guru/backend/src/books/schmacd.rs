@@ -434,7 +434,8 @@ fn rank_signals(x: &Ctx, sup: &[f64], res: &[f64], g_: &dyn Fn(&str) -> f64) -> 
         let trend = if c[t] > avg { 1. } else if c[t] < avg { -1. } else { 0. };
         let score = trend + events[(t + 1).saturating_sub(days)..=t].iter().sum::<f64>();
         let (d, stop, at) = if score > 0. { (1., sup[t], h[t]) } else if score < 0. { (-1., res[t], l[t]) } else { continue };
-        if d * (c[t] - stop) > 0. { sig[t] = Some((Sig { at, ..sig_open(d, stop) }, score)); // .1 = score (sr_trades reads it only when chasing) }
+        // .1 = the score; sr_trades reads .1 only when chasing, which this card never does.
+        if d * (c[t] - stop) > 0. { sig[t] = Some((Sig { at, ..sig_open(d, stop) }, score)); }
     }
     sig
 }
