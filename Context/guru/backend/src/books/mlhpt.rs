@@ -2,6 +2,7 @@
 //! Source copy: Books/Marcel Link/★Marcel Link High Probability Trading[1] (2).pdf. Page refs = printed page (PDF page = printed + 20).
 //! README and oracle: library/mlhpt/.
 use crate::connors::{atr, dmi, rsi, sma, true_range, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::intraday_ep6::{self as ep6, Ev, Seg};
 
 pub const BOOK: &str = "mlhpt";
 /// Admitted ids (authors/link/admission/SOURCE-CONTRACT.md).
@@ -24,6 +25,8 @@ const FLAT_NOTE: &str = "pp.141-142 (divergence 2). The author writes that \"Div
 const DOUBLE_NOTE: &str = "pp.165-166, on daily bars (Chart 8-9 is 10-minute Intel). Printed: a small position as soon as the market fails to make a lower low at its previous low, stop at that low, add when the resistance line between the two lows is broken. Declared readings (not from the book): the previous low is a swing low (lowest of 5 bars on both sides); the test is a later low no more than half a 14-bar ATR above it; the failure is the next bar holding the low and closing higher; half position first and half on the add (a close above the highest high between the two lows); no profit exit is printed, so the card uses the book's own close under the 3-bar low. Tops mirrored. The book's Trendline A needs a hand-drawn line and is not used. Choices left open: distance, failure test, exit.";
 const MA2_NOTE: &str = "p.255, TradeStation code on daily bars: 10 average crosses over the 35, buy. The text says one would place the order at the beginning of the next bar, so the card fills at the next open; the same page rewrites it as \"If Average(Close,Length1) [1] Crosses Over Average(Close,Length2) [1] Then Buy On Open\". Printed optional conditions, off by default: trade only with the 50- or 200-bar average rising (higher than 10 bars back), and pp.255-256 \"Input: Length2(35), ATRlen(10); Condition2 = (Close -(Average(Close,Length2)) < AvgTrueRange(ATRlen(10))\": the close less the 35 average is below one 10-bar ATR (a simple average of true range, as TradeStation defines AvgTrueRange), one-sided as printed; the short side, where switched on, is the mirror. No exit is printed: the card exits on the opposite crossing (declared). Choices left open: exit, sides, use of the conditions.";
 const ADXS_NOTE: &str = "p.257, TradeStation code on daily bars: ADX(10) above 30 and SlowD(14) above 85, buy on the close; the text adds an exit when the stochastics drop below 70. SlowD smoothing as in the author's platform. The short mirror (SlowD under 15, out above 30) is an option, not printed. Choices left open: smoothing, mirror.";
+
+const DAYREV_NOTE: &str = "Runs on 1-minute bars of SPY, SPX, NIFTY 50 and NIFTYBANK only (decision #240: on daily bars the order of the new low and the crossing is unknown on most signal days). Declared readings (not from the book): the filter is 0.1% of yesterday's close (\"a small filter that varies by market\"); \"moving strongly in my direction\" = the close in the top quarter of the day's range (bottom quarter for a short), else out at the close; the stop stays at the entry day's extreme while the trade is held; an opposite signal closes and reverses; each side enters at most once a day. Choices left open: filter size, strong-close test.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef {
@@ -87,6 +90,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"If the close is above the 50-period average but the 10-period average is below the 35-period average exit longs but do not go short.\" p.109 (short mirrored: \"Sell when the close is below the 50-period average and the 10-period average is below both the 35- and the 50-period averages\")",
             "A|Read [lane K53, decision 229 (7)]: the book does not say which average or when the order fills: simple averages of the 5-minute closes and orders at the 5-minute bar's close [declared readings, where the source is silent]; session-aligned 5-minute bars from the 1-minute file, one series across days (the book gives no end-of-day exit, so none is added); an opposite entry reverses.",
         ], "The author: \"This is just an idea for a simple system and not one that I would recommend using on its own.\" (p.108). Chart 6-7 is 5-minute KLAC; no results. Runs on SPY and SPX minutes (declared application); the NIFTY 50 and NIFTYBANK minute results are withdrawn (decisions #231/#234: NSE cash-index minutes are dominated by stale component prices). No costs in the vault's run. Cash-index shorts are hypothetical."),
+        d("mlhpt_day_reversal", "Reversal day: enter back through unchanged (1-minute)", "Ch 8 · Trendlines and Reversals", "Long/Short", Live, &[
+            "F|\"I would keep track of every commodity that made a higher high or a lower low compared with the day before.\" p.164",
+            "E|\"I would place a stop to get me in, just at the other side of unchanged\" p.164-165",
+            "X|\"If the market finished the day moving strongly in my direction, I would hold on\" p.165",
+            "X|\"For an exit I used the low of the day as a stop or a signal in the opposite direction.\" p.248",
+        ], DAYREV_NOTE),
         d("mlhpt_trendline", "Trendline break + 10 ticks", "Ch 9 · Breakouts and Reversals", "Long", NotTestable(TL_GAP), &[
             "E|\"Buy if the current bar's close is higher than the trendline plus 10 ticks.\" p.173", "X|\"Exit if both the current bar and the previous bar close below the trendline.\" p.173",
         ], TL_GAP),
@@ -105,6 +114,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mlhpt_ma_scale" => ("mlhpt_ma", "Link moving-average systems", "10/35/200 in three steps"),
         "mlhpt_ma2" => ("mlhpt_ma", "Link moving-average systems", "10/35 crossover"),
         "mlhpt_retrace" => ("mlhpt_turn", "Link pullback and reversal trades", "Retracement entry"),
+        "mlhpt_day_reversal" => ("mlhpt_turn", "Link pullback and reversal trades", "Reversal-day entry"),
         "mlhpt_double" => ("mlhpt_turn", "Link pullback and reversal trades", "Double bottom or top"),
         "mlhpt_stoch_retest" => ("mlhpt_osc", "Link oscillator trades", "Stochastic retest"),
         "mlhpt_stoch_fail" => ("mlhpt_osc", "Link oscillator trades", "Failed crossover"),
@@ -131,6 +141,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mlhpt_ma_scale" => vec![p("exit", "Get out on: 0 = opposite 10/35 cross, 1 = 10-day back over the 200-day [Not from the book]", 0.0, 0.0, 1.0, 1.0), p("side", "Sides: 0 = both, 1 = long, -1 = short", 0.0, -1.0, 1.0, 1.0)],
         "mlhpt_retrace" => vec![p("swing", "Swing point: bars each side [Not from the book]", 5.0, 2.0, 20.0, 1.0), p("ratio", "Entry retracement %", 61.8, 30.0, 66.0, 0.1),
             p("stop", "Stop retracement %", 70.0, 67.0, 80.0, 1.0), p("target", "Target: multiple of the move", 1.382, 1.0, 2.0, 0.001)],
+        "mlhpt_day_reversal" => vec![p("filter", "Stop beyond unchanged, % of yesterday's close [Not from the book]", 0.1, 0.0, 1.0, 0.05),
+            p("strong", "Held overnight when the close is in this top share of the day's range, % (bottom for a short; 0 = never) [Not from the book]", 25.0, 0.0, 100.0, 5.0)],
         "mlhpt_stoch_retest" => vec![p("tol", "Retest distance in points [Not from the book]", 5.0, 1.0, 15.0, 1.0), p("level", "Overbought line (oversold = 100 minus it)", 75.0, 60.0, 90.0, 5.0)],
         "mlhpt_stoch_fail" => vec![p("window", "Bars from the cross to the failed turn [Not from the book]", 5.0, 2.0, 15.0, 1.0)],
         "mlhpt_rsi50_hold" => vec![p("trend", "Trend average [Not from the book]", 50.0, 20.0, 200.0, 10.0), p("band", "Stall band below 50, points", 5.0, 1.0, 15.0, 1.0)],
@@ -528,6 +540,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     Some(match id {
         "mlhpt_bo10" => bo10(x, from, to, g("entry") as usize, g("exit") as usize, g("exit_close") == 1.0, g("trend") as usize, g("vol")),
         "mlhpt_sample" => sample(x, from, to, &g),
+        "mlhpt_day_reversal" => day_reversal(x, from, to, g("filter") / 100.0, g("strong") / 100.0),
         "mlhpt_ma_scale" => ma_scale(x, from, to, g("exit") == 1.0, g("side")),
         "mlhpt_retrace" => retrace(x, from, to, g("swing") as usize, g("ratio") / 100.0, g("stop") / 100.0, g("target")),
         "mlhpt_stoch_retest" => retest(x, from, to, g("tol"), g("level")),
@@ -539,6 +552,109 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "mlhpt_adx_stoch" => adx_stoch(x, from, to, &g),
         _ => return None,
     })
+}
+
+// ---- 5132 (R4 #1246): Link's reversal-day entry, walked on real 1-minute bars (#240)
+#[derive(Clone, Copy)]
+struct DrPos { d: f64, ei: usize, ep: f64, stop: f64, at: (u16, crate::intraday_ep::Fill), amb: bool }
+#[derive(Clone)]
+struct Dr { pos: Option<DrPos>, lo: f64, hi: f64, used: [bool; 2], done: Vec<(DrPos, f64, &'static str, (u16, crate::intraday_ep::Fill))> }
+/// The day's fixed levels: yesterday's high, low, close.
+#[derive(Clone, Copy)]
+struct DrDay { i: usize, h1: f64, l1: f64, c1: f64, f: f64 }
+
+fn dr_walk(s: &mut Dr, segs: &[Seg], day: DrDay) -> Vec<Ev> {
+    let mut ev = vec![];
+    for g in segs {
+        if g.a == g.b { continue; }
+        let up = g.up();
+        let mut a = g.a;
+        loop {
+            // an order at lv is reached when the path, moving its way, crosses it (a gap fills at the new price)
+            let hit = |lv: f64| if up { a < lv && g.b >= lv } else { a > lv && g.b <= lv };
+            let d = if up { 1.0 } else { -1.0 };
+            let side = if up { 0 } else { 1 };
+            let armed = if up { s.lo < day.l1 } else { s.hi > day.h1 };
+            let lv = day.c1 * (1.0 + d * day.f);
+            let entry = (armed && !s.used[side] && s.pos.map_or(true, |q| q.d != d) && hit(lv)).then_some(lv);
+            let stop = s.pos.filter(|q| q.d != d && hit(q.stop)).map(|q| q.stop);
+            // the level met first along the segment; at the same level the reversal closes the position anyway
+            let take_entry = match (entry, stop) { (Some(e), Some(t)) => if up { e <= t } else { e >= t }, (Some(_), None) => true, (None, Some(_)) => false, (None, None) => break };
+            let lv = if take_entry { lv } else { stop.unwrap() };
+            let px = g.fill(lv);
+            let at = ep6::at(px);
+            if let Some(q) = s.pos.take() {
+                s.done.push((q, px, if take_entry { "opposite signal" } else { "stop at the entry day's extreme" }, at));
+                ev.push(Ev { k: 2, px, up });
+            }
+            if take_entry {
+                s.used[side] = true;
+                s.pos = Some(DrPos { d, ei: day.i, ep: px, stop: if up { s.lo } else { s.hi }, at, amb: false });
+                ev.push(Ev { k: 1, px, up });
+            }
+            a = lv;
+        }
+        s.lo = s.lo.min(g.b);
+        s.hi = s.hi.max(g.b);
+    }
+    ev
+}
+
+/// Hold overnight when the close sits in the top `strong` share of the day's range (long; bottom share short).
+fn dr_strong(d: f64, h: f64, l: f64, c: f64, strong: f64) -> bool { strong > 0.0 && (if d > 0.0 { h - c } else { c - l }) <= strong * (h - l) }
+
+fn day_reversal(x: &Ctx, from: usize, to: usize, filter: f64, strong: f64) -> Vec<Trade> {
+    use crate::intraday::{day_trade, filled};
+    use crate::intraday_ep::Fill;
+    let mut out = vec![];
+    if x.minutes.is_none() { return out; }
+    let trade = |q: DrPos, i: usize, px: f64, why: &str, at: Option<(u16, Fill)>, open: bool| {
+        let t = day_trade(q.d, q.ei, q.ep, i, px, why, "stop", open);
+        // fill minutes are registered only when the exit was walked on minutes
+        let mut t = match at { Some(at) => filled(&x.r[0].ticker, t, q.at, at), None => t };
+        if q.amb { t.reason.push_str(super::as51ts::AMB); }
+        t
+    };
+    let mut pos: Option<DrPos> = None;
+    for i in from.max(1)..=to {
+        let Some(m) = crate::intraday_w2b::day(x, i).filter(|m| !m.is_empty()) else {
+            // no minutes: no new entry; a held position keeps its stop (one level, so the daily bar is enough) and its close test
+            if let Some(q) = pos {
+                if (x.l[i] <= q.stop && q.d > 0.0) || (x.h[i] >= q.stop && q.d < 0.0) {
+                    let px = if q.d > 0.0 { x.o[i].min(q.stop) } else { x.o[i].max(q.stop) };
+                    out.push(trade(q, i, px, "stop at the entry day's extreme", None, false));
+                    pos = None;
+                } else if !dr_strong(q.d, x.h[i], x.l[i], x.c[i], strong) {
+                    out.push(trade(q, i, x.c[i], "weak close · close", None, false));
+                    pos = None;
+                }
+            }
+            continue;
+        };
+        let open = m[0].o;
+        // a held position whose stop the open has passed leaves at the open
+        if let Some(q) = pos {
+            if (open - q.stop) * q.d <= 0.0 {
+                out.push(trade(q, i, open, "stop at the entry day's extreme", Some((m[0].m, Fill::Open)), false));
+                pos = None;
+            }
+        }
+        let day = DrDay { i, h1: x.h[i - 1], l1: x.l[i - 1], c1: x.c[i - 1], f: filter };
+        let s = Dr { pos, lo: open, hi: open, used: [false; 2], done: vec![] };
+        let (amb, mut s) = ep6::walk_minutes(&m, open, s, &|st: &mut Dr, sg: &[Seg]| dr_walk(st, sg, day));
+        for (mut q, px, why, at) in std::mem::take(&mut s.done) { q.amb |= amb; out.push(trade(q, i, px, why, Some(at), false)); }
+        pos = s.pos;
+        if let Some(q) = pos.as_mut() { q.amb |= amb; }
+        if let Some(q) = pos {
+            let z = m[m.len() - 1];
+            if !dr_strong(q.d, s.hi, s.lo, z.c, strong) {
+                out.push(trade(q, i, z.c, "weak close · close", Some((z.m, Fill::Close)), false));
+                pos = None;
+            }
+        }
+    }
+    if let Some(q) = pos { out.push(trade(q, to, x.c[to], "open", None, true)); }
+    out
 }
 
 #[cfg(test)]
@@ -558,6 +674,44 @@ mod tests {
         let t = run("mlhpt_bo10", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (13, 102.5, 16, 99.0));
+    }
+    /// SPY days with one bar a minute; the daily rows are each day's (open, high, low, close).
+    fn minute_ctx(days: &[&[(f64, f64, f64, f64)]]) -> Ctx<'static> {
+        let date = |k: usize| format!("2020-01-{:02}", 6 + k);
+        let rows: Vec<Row> = days.iter().enumerate().map(|(k, d)| Row { ticker: "SPY".into(), date: date(k), open: d[0].0,
+            high: d.iter().map(|b| b.1).fold(f64::MIN, f64::max), low: d.iter().map(|b| b.2).fold(f64::MAX, f64::min), close: d[d.len() - 1].3, volume: None }).collect();
+        let rows: &'static [Row] = Box::leak(rows.into_boxed_slice());
+        let mut x = Ctx::new(rows, rows, &[]);
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!("mlhptrev{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (mut body, mut idx) = (String::from("Date,Time,Open,High,Low,Close\n"), String::from("Date,offset,bytes\n"));
+        for (k, bars) in days.iter().enumerate() {
+            let a = body.len();
+            for (j, b) in bars.iter().enumerate() { let m = 570 + j; body.push_str(&format!("{},{:02}:{:02},{},{},{},{}\n", date(k), m / 60, m % 60, b.0, b.1, b.2, b.3)); }
+            idx.push_str(&format!("{},{a},{}\n", date(k), body.len() - a));
+        }
+        std::fs::write(dir.join("T.m1idx.csv"), idx).unwrap();
+        std::fs::write(dir.join("T.m1.csv"), &body).unwrap();
+        x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(), "T").unwrap())));
+        x
+    }
+    #[test]
+    fn day_reversal_needs_the_new_low_first_then_stops_or_reverses() {
+        let d0: &[_] = &[(100., 101., 99., 100.)];
+        // new low under 99, then up through 100.1: bought there, stop 98.5, strong close held
+        let d1: &[_] = &[(100., 100.2, 99.9, 100.), (100., 100., 98.5, 98.6), (98.6, 100.5, 98.6, 100.4)];
+        let stop: &[_] = &[(99., 99., 98., 98.2)];
+        let turn: &[_] = &[(100.4, 100.8, 100.4, 100.6), (100.6, 100.6, 100.0, 100.1)];
+        let got = |days: &[&[(f64, f64, f64, f64)]], kv: &[(&str, f64)]| -> Vec<(f64, f64, f64, bool)> {
+            let p: Params = kv.iter().map(|&(k, v)| (k.to_string(), v)).collect();
+            run("mlhpt_day_reversal", &minute_ctx(days), 1, days.len() - 1, &p).unwrap().iter().map(|t| (t.dir, (t.legs[0].px * 1e4).round() / 1e4, (t.exit_px * 1e4).round() / 1e4, t.open)).collect()
+        };
+        assert_eq!(got(&[d0, d1, stop], &[]), vec![(1.0, 100.1, 98.5, false)]);
+        assert_eq!(got(&[d0, d1], &[("strong", 0.0)]), vec![(1.0, 100.1, 100.4, false)]);
+        assert_eq!(got(&[d0, d1, turn], &[]), vec![(1.0, 100.1, 100.2996, false), (-1.0, 100.2996, 100.1, true)]);
+        // the same prices without a new low first: nothing
+        assert!(got(&[d0, &[(100., 100.5, 99.5, 100.4)]], &[]).is_empty());
     }
     #[test]
     fn bo10_trend_and_volume_filters_block_the_entry() {

@@ -215,7 +215,7 @@ pub const K80: &[&str] = crate::books::jrtbtm::INTRA;
 // ---- end lane K80 block
 // ---- lane K1 intraday batch (16 Dec 2026; books/rudorb.rs)
 /// Rudman 45-minute opening-range breakout (D050967): the four minute tickers, results routed by the instrument policy.
-pub const K1_RUD: &[&str] = &["lbrpt_first_hour", "tdzit_two_close_orb", "rudorb_45", "nasspiv_pivot", "gsorb_open_break", "gutgap_open_gap", "anglss_dow", "brooks_gap20", "brooks_narrow_or", "brooks_gap_first_bar", "opprice_618", "cal5_hh_breakout", "pifh_first_hour", "pipt_pivot_macd", "lgap_gap_fade", "mbios_inside_inverse", "brooks_high2", "haddt_inside_day", "haddt_constricted_day", "kftsm5_midday_sr", "kftsm5_first_bar", "kftsm5_jackson", "kftsm5_lorca", "kftsm5_rudd_dip", "kftsm5_rudd_consol", "kftsm5_rudd_early"];
+pub const K1_RUD: &[&str] = &["mlhpt_day_reversal" /* K3 29 Dec, R4 #1246 */, "lbrpt_first_hour", "tdzit_two_close_orb", "rudorb_45", "nasspiv_pivot", "gsorb_open_break", "gutgap_open_gap", "anglss_dow", "brooks_gap20", "brooks_narrow_or", "brooks_gap_first_bar", "opprice_618", "cal5_hh_breakout", "pifh_first_hour", "pipt_pivot_macd", "lgap_gap_fade", "mbios_inside_inverse", "brooks_high2", "haddt_inside_day", "haddt_constricted_day", "kftsm5_midday_sr", "kftsm5_first_bar", "kftsm5_jackson", "kftsm5_lorca", "kftsm5_rudd_dip", "kftsm5_rudd_consol", "kftsm5_rudd_early"];
 // ---- end lane K1 intraday batch
 // ---- lane CV4 block (19 Nov 2026; books/lbspx.rs)
 /// Labunsky 60-minute SPX system (SPX index): SPX and SPY only.
