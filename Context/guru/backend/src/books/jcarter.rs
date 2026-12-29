@@ -223,7 +223,7 @@ fn stop_fill(x: &Ctx, i: usize, d: f64, s: f64) -> Option<f64> {
 
 /// Per bar: Bollinger Bands inside the Keltner Channels (a black dot), and the momentum index.
 fn squeeze_state(x: &Ctx, n: usize, mn: usize, bk: f64, kk: f64) -> (Vec<bool>, Vec<f64>) { squeeze_bars(&x.h, &x.l, &x.c, n, mn, bk, kk) }
-fn squeeze_bars(h: &[f64], l: &[f64], c: &[f64], n: usize, mn: usize, bk: f64, kk: f64) -> (Vec<bool>, Vec<f64>) {
+pub(crate) fn squeeze_bars(h: &[f64], l: &[f64], c: &[f64], n: usize, mn: usize, bk: f64, kk: f64) -> (Vec<bool>, Vec<f64>) {
     let m = sma(c, n);
     let atr_n = sma(&ranges(h, l, c), n);
     let inside = (0..c.len()).map(|i| {
@@ -471,7 +471,7 @@ fn gaps(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> 
 }
 
 /// Minute slices of one regular session, one per bar of `n` minutes counted from 9:30.
-fn chunk(m: &[crate::intraday::Bar1], n: u16) -> Vec<&[crate::intraday::Bar1]> {
+pub(crate) fn chunk(m: &[crate::intraday::Bar1], n: u16) -> Vec<&[crate::intraday::Bar1]> {
     m.chunk_by(|a, b| (a.m - 570) / n == (b.m - 570) / n).collect()
 }
 
@@ -716,11 +716,13 @@ fn weekly_squeeze(x: &Ctx, to: usize, n: usize, mn: usize, bk: f64, kk: f64) -> 
 }
 
 /// p.297 TTM trend bar: +1 when the average of the six closes before bar `i` is in the upper half of their range, else -1.
-fn ttm(x: &Ctx, i: usize) -> f64 {
+fn ttm(x: &Ctx, i: usize) -> f64 { ttm_of(&x.h, &x.l, &x.c, i) }
+
+pub(crate) fn ttm_of(h: &[f64], l: &[f64], c: &[f64], i: usize) -> f64 {
     if i < 6 { return 0.; }
-    let avg = x.c[i - 6..i].iter().sum::<f64>() / 6.;
-    let h = x.h[i - 6..i].iter().copied().fold(f64::MIN, f64::max);
-    let l = x.l[i - 6..i].iter().copied().fold(f64::MAX, f64::min);
+    let avg = c[i - 6..i].iter().sum::<f64>() / 6.;
+    let h = h[i - 6..i].iter().copied().fold(f64::MIN, f64::max);
+    let l = l[i - 6..i].iter().copied().fold(f64::MAX, f64::min);
     if avg > (h + l) / 2. { 1. } else { -1. }
 }
 
