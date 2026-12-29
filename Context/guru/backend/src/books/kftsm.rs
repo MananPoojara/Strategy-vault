@@ -679,7 +679,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_lr_r2" => vec![p("period", "Regression days n", 30., 3., 250., 1.), p("r2", "R2 threshold (Table 6.9 value for n)", 0.13, 0., 1., 0.01)],
         "kftsm_gustafson" => vec![p("down", "Lower closes to buy", 4., 1., 10., 1.), p("up", "Higher closes to exit", 5., 1., 10., 1.), p("hold", "Exit after bars", 8., 1., 30., 1.)],
         "kftsm_dmi2_colby" => vec![p("period", "DMI and ADX period", 2., 2., 30., 1.), p("mixed", "Both rules true: 0 = flat, 1 = keep", 0., 0., 1., 1.)],
-        "kftsm_pivot_reverse" => vec![],
+        "kftsm_pivot_reverse" => vec![p("channel", "0 = close rule (card); 1 = stop order through the last pivot high or low, reversing (pivot channel, p.84)", 0., 0., 1., 1.)],
         "kftsm_cot_timing" => vec![p("lb", "COT Index weeks n", 52., 2., 208., 1.), p("ctrig", "Ctrigger", 30., 0., 100., 5.), p("strig", "Strigger", 50., 0., 100., 5.), p("lag", "Commercials lag, weeks", 1., 0., 8., 1.), p("second", "Second rule: 0 = sell (Kaufman), 1 = buy (Ruggiero)", 0., 0., 1., 1.)],
         "kftsm_reversal_day_buy" | "kftsm_monday_fade" => vec![],
         "kftsm_cap_fisher" => vec![p("n", "Fisher period (weeks)", 4., 2., 52., 1.), p("level", "Overbought / oversold level", 0.8, 0.1, 3., 0.1)],
@@ -960,6 +960,23 @@ fn season_windows(x: &Ctx, from: usize, to: usize, full: bool) -> Vec<Trade> {
     for i in from..=to {
         let m: usize = x.r[i].date.get(5..7).and_then(|m| m.parse().ok()).unwrap_or(1);
         b.at_close(i, sides[m - 1], "seasonal window");
+    }
+    b.done()
+}
+/// p.84: buy stop at the last pivot high, sell stop at the last pivot low (one bar each side, as the card).
+/// A bar through both takes the one nearer its open first [choice].
+fn pivot_channel(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (o, h, l) = (&x.o, &x.h, &x.l);
+    let mut b = Bk::new(x, from, to);
+    let (mut ph, mut pl) = (f64::NAN, f64::NAN); // a NaN level is never crossed
+    for i in 2..=to {
+        let (up, dn) = (h[i] > ph, l[i] < pl);
+        let first = if up && (!dn || (o[i] - ph).abs() <= (o[i] - pl).abs()) { 1i8 } else { -1 };
+        for d in [first, -first] {
+            if (d > 0 && up) || (d < 0 && dn) { b.go(i, d, if d > 0 { o[i].max(ph) } else { o[i].min(pl) }, "stop", "pivot channel broken"); }
+        }
+        if h[i - 1] > h[i - 2] && h[i - 1] > h[i] { ph = h[i - 1]; }
+        if l[i - 1] < l[i - 2] && l[i - 1] < l[i] { pl = l[i - 1]; }
     }
     b.done()
 }
@@ -1474,6 +1491,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             for i in from..=to { b.at_close(i, s[i], "directional movement changed side"); }
             b.done()
         }
+        "kftsm_pivot_reverse" if g("channel") > 0.5 => pivot_channel(x, from, to),
         "kftsm_pivot_reverse" => {
             let mut s = vec![0i8; n];
             let mut cur = 0;
@@ -3132,5 +3150,12 @@ pub const ADMISSION_R1: crate::instrument_policy::Admission = crate::instrument_
         assert!(go("kftsm_ma", &[("volume", 1.)]).is_empty(), "flat volume confirms no turn");
         let stopped = go("kftsm_exp", &[("stop_pct", 1.)]);
         assert!(stopped.iter().any(|t| t.reason == "fixed stop"));
+    }
+    #[test]
+    fn pivot_channel_enters_on_the_stop() {
+        let r = closes(&[10., 12., 11., 11.5, 13.]);
+        let x = crate::connors::Ctx::new(&r, &r, &[]);
+        let t = run("kftsm_pivot_reverse", &x, 0, 4, &Params::from([("channel".to_string(), 1.)])).unwrap();
+        assert!(t.len() == 1 && t[0].dir > 0. && t[0].entry_kind == "stop", "{t:?}");
     }
 };
