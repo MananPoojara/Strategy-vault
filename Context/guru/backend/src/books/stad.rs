@@ -230,6 +230,8 @@ impl St {
 struct Eng<'a> { x: &'a Ctx<'a>, pos: i8, pid: u64, cur: Option<Trade>, prev_pos: i8, out: Vec<Trade>, tag: &'static str, prot: f64,
     /// TradeStation "Maximum number of entries per position" (1 = "Do not allow multiple entries in same direction")
     max_ent: usize, nent: usize,
+    /// money-management stop, points from the fill price (NaN = none)
+    mm: f64,
     /// EP6 (#243, lane K62): the id's resolver is on; `od` = the open position's same-day-order mark
     ep6: bool, od: crate::intraday_ep6::Day }
 
@@ -274,7 +276,7 @@ impl<'a> Eng<'a> {
         let mut ords: Vec<O> = ords0.to_vec();
         // an "at$" protective stop of the open position is re-issued every bar
         if self.pos != 0 && self.prot.is_finite() {
-            ords.push(O { a: if self.pos == 1 { A::Xl } else { A::Xs }, p: P::Stop(self.prot), w: 1.0, tag: "Entry-bar stop (at$)", from: self.tag, prot: f64::NAN });
+            ords.push(O { a: if self.pos == 1 { A::Xl } else { A::Xs }, p: P::Stop(self.prot), w: 1.0, tag: if self.mm.is_finite() { "Money stop" } else { "Entry-bar stop (at$)" }, from: self.tag, prot: f64::NAN });
         }
         if ords.is_empty() { return; }
         let x = self.x;
@@ -288,8 +290,10 @@ impl<'a> Eng<'a> {
                     P::Stop(lv) => crate::intraday::stop_fill(self.x, i, if od.a == A::Buy { 1.0 } else { -1.0 }, lv, p), _ => Some(p) } } else { Some($px) }; // R4 #988 (a), ADDENDUM 4 (b)
             if let Some(px) = px {
             self.exec(&od, i, px, kind_of(&od), i - 1);
-            if matches!(od.a, A::Buy | A::Sell) && od.prot.is_finite() {
-                ords.push(O { a: if od.a == A::Buy { A::Xl } else { A::Xs }, p: P::Stop(od.prot), w: 1.0, tag: "Entry-bar stop (at$)", from: od.tag, prot: f64::NAN });
+            let entry = matches!(od.a, A::Buy | A::Sell);
+            if entry && self.mm.is_finite() { self.prot = px - if od.a == A::Buy { self.mm } else { -self.mm }; }
+            if entry && self.prot.is_finite() {
+                ords.push(O { a: if od.a == A::Buy { A::Xl } else { A::Xs }, p: P::Stop(self.prot), w: 1.0, tag: if self.mm.is_finite() { "Money stop" } else { "Entry-bar stop (at$)" }, from: od.tag, prot: f64::NAN });
                 done.push(false);
             }
         }
@@ -424,11 +428,11 @@ fn run_ts(x: &Ctx, from: usize, to: usize, mbb: usize, f: impl FnMut(usize, &St,
 }
 /// run_ts with TradeStation's "Allow multiple entries in the same direction", at most `max_ent` entries per position.
 fn run_ts_n(x: &Ctx, from: usize, to: usize, mbb: usize, max_ent: usize, f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) -> Vec<Trade> {
-    run_ts_ep6(x, from, to, mbb, max_ent, false, f)
+    run_ts_ep6(x, from, to, mbb, max_ent, false, f64::NAN, f)
 }
 /// run_ts_n with EP6 (#243, lane K62): `ep6` = the id's resolver is on (intraday_ep6::on).
-fn run_ts_ep6(x: &Ctx, from: usize, to: usize, mbb: usize, max_ent: usize, ep6: bool, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) -> Vec<Trade> {
-    let mut e = Eng { x, pos: 0, pid: 0, cur: None, prev_pos: 0, out: vec![], tag: "", prot: f64::NAN, max_ent: max_ent.max(1), nent: 0, ep6, od: crate::intraday_ep6::Day::Plain };
+fn run_ts_ep6(x: &Ctx, from: usize, to: usize, mbb: usize, max_ent: usize, ep6: bool, mm: f64, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) -> Vec<Trade> {
+    let mut e = Eng { x, pos: 0, pid: 0, cur: None, prev_pos: 0, out: vec![], tag: "", prot: f64::NAN, max_ent: max_ent.max(1), nent: 0, mm, ep6, od: crate::intraday_ep6::Day::Plain };
     let mut pending: Vec<O> = vec![];
     for i in 0..=to {
         if i > from { e.fill_bar(i, &pending); }
@@ -585,8 +589,9 @@ fn defs() -> Vec<Def> {
       &["E|Buy next bar at Open(next bar) + Average(Range,4)*1.2 stop; sell next bar at Open(next bar) - Average(Range,4)*1.8 stop (p.78 code)",
         "X|First profitable open: if long and next open > EntryPrice + ProfitPt(0) (+ commission, 0 here) exit at that open; short mirror",
         "X|ExitLong next bar at Lowest(Low,4) stop; ExitShort at Highest(High,4) stop",
-        "X|BarsSinceEntry > 4 and PositionProfit < $500: exit next bar at market. Book: one S&P futures contract ($500 per point, 1997) -> 1.0 index point (param stale_pts)"],
-      "Vol 1 ch.4 p.76-82. Book: one year of daily S&P, 30 trades, ~77% profitable, net $15,100, win/loss ratio .44, drawdown $27,000 (with commission/slippage, year not printed). The $1,800 stop of Fig 4-11 is a later variation, not default.",
+        "X|BarsSinceEntry > 4 and PositionProfit < $500: exit next bar at market. Book: one S&P futures contract ($500 per point, 1997) -> 1.0 index point (param stale_pts)",
+        "X|Money-management protective stop (rule g, PDF 80; Fig 4-11, PDF 83: $1,800 per position = 3.6 points at $500 a point): param mm_stop, points from the fill price, live from the entry bar; default 0 = off"],
+      "Vol 1 ch.4 p.76-82. Book: one year of daily S&P, 30 trades, ~77% profitable, net $15,100, win/loss ratio .44, drawdown $27,000 (with commission/slippage, year not printed). The $1,800 stop of Fig 4-11 is a later variation, not default (mm_stop).",
       ("stad_volex", "Volatility Expansion", "Vol 1")),
     // ================= Volume 2 (1998)
     d("stad2_adxdiff", "ADX Differential", "Vol 2 · Trending", "Long/Short", Live,
@@ -844,7 +849,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "stad1_chbo" => vec![p("len", "Channel bars", 10., 5., 30., 1.), p("brk", "Breakouts required", 2., 1., 4., 1.), p("trail", "Trailing stop bars", 6., 3., 15., 1.)],
         "stad1_volex" => vec![p("lmult", "Long range factor", 1.2, 0.5, 2.5, 0.1), p("smult", "Short range factor", 1.8, 0.5, 3., 0.1),
             p("profitpt", "First-profitable-open extra points", 0., 0., 2., 0.25), p("trail", "Trailing stop bars", 4., 2., 10., 1.),
-            p("stalebars", "Stale exit after bars", 4., 2., 10., 1.), p("stale_pts", "Stale profit threshold (index points; $500 / $500 per S&P point)", 1., 0., 5., 0.5)],
+            p("stalebars", "Stale exit after bars", 4., 2., 10., 1.), p("stale_pts", "Stale profit threshold (index points; $500 / $500 per S&P point)", 1., 0., 5., 0.5),
+            p("mm_stop", "Money-management stop, points from the fill (0 = off; book $1,800 = 3.6)", 0., 0., 10., 0.1)],
         "stad1_pivot_id" => vec![p("trail", "Trailing stop bars", 4., 2., 10., 1.)],
         "stad1_pivot" => vec![p("trail", "Trailing stop bars", 4., 2., 10., 1.)],
         "stad2_adxdiff" => vec![p("adx", "ADX length", 14., 5., 30., 1.), p("avg", "WAverage length", 4., 2., 10., 1.), p("ch", "Order life bars", 8., 3., 15., 1.), p("prot", "Entry-bar stop bars", 6., 3., 12., 1.)],
@@ -1063,7 +1069,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let rng: Vec<f64> = (0..n).map(|i| h[i] - l[i]).collect();
             let ar = sma(&rng, 4);
             let (lm, sm, pp, tb, sb, spt) = (g("lmult"), g("smult"), g("profitpt"), u("trail"), u("stalebars"), g("stale_pts"));
-            run_ts(x, from, to, 4usize.max(tb), |i, st, _now, nx| {
+            let mm = Some(g("mm_stop")).filter(|v| *v > 0.0).unwrap_or(f64::NAN);
+            run_ts_ep6(x, from, to, 4usize.max(tb), 1, false, mm, |i, st, _now, nx| {
                 if i + 1 >= n { return; }
                 let on = x.o[i + 1];
                 nx.push(o(A::Buy, P::Stop(on + ar[i] * lm), "VolEx Buy"));
@@ -1101,7 +1108,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ar4 = sma(&(0..n).map(|i| h[i] - l[i]).collect::<Vec<_>>(), 4);
             let (ch, pb) = (u("ch") as i64, u("prot"));
             let (mut up, mut dn, mut lob, mut sp, mut mpp) = (0.0, 0.0, 0i64, 0.0, 0i8);
-            run_ts_ep6(x, from, to, 3 * u("adx") + u("avg"), 1, crate::intraday_ep6::on(id, p), |i, st, _now, nx| {
+            run_ts_ep6(x, from, to, 3 * u("adx") + u("avg"), 1, crate::intraday_ep6::on(id, p), f64::NAN, |i, st, _now, nx| {
                 let mp = st.pos;
                 if (davg[i] < 0.0 || xover(&davg, &zero, i)) && st.bn > 1 { up = c[i] + ar4[i] / 2.0; dn = c[i] - ar4[i] / 2.0; lob = st.bn; }
                 if mp != 0 { lob = -999; }

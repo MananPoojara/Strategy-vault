@@ -28,7 +28,9 @@ pub const REVIEWED_DAILY: &[&str] = &[
 ];
 pub fn reviewed_daily(id: &str) -> bool { REVIEWED_DAILY.contains(&id) }
 /// Rules the book gives no exit for: the user's standard exits (param `exit`, [Not from the book]) apply.
-pub const NO_BOOK_EXIT: &[&str] = &["ats_hv_thrust", "ats_1234", "ats_8day_hl_reversal", "ats_smtp", "ats_two_for_one", "ats_dvmtm"];
+pub const NO_BOOK_EXIT: &[&str] = &["ats_hv_thrust", "ats_1234", "ats_8day_hl_reversal", "ats_two_for_one"];
+/// Rules whose book says to trail but gives no width (R4 #1240): param `exit` defaults to 3 = stop at the prior 3-day extreme.
+pub const TRAIL_EXIT: &[&str] = &["ats_smtp", "ats_dvmtm"];
 /// Book-shown stock patterns (ATS: "1 tick (1/8 for equities)"; Ch 13 DVMTM stock examples) also admitted on actual
 /// stocks with the stock's real tick (user decision 2026-10-21).
 pub const STOCK_TICK_IDS: &[&str] = &["ats_1234", "ats_8day_hl_reversal", "ats_smtp", "ats_two_for_one", "ats_gipsons", "ats_dvmtm"];
@@ -95,14 +97,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
             CVR_NOTE, claim("75 (L 41 / S 34)", "72% (L 78% / S 65%)", "$1,609.00 per contract", "4 / 5 bars (win / loss)", "01/01/93-10/01/97, S&P 500 futures, VIX of 1993-97 = today's VXO"))),
         // ---- Ch 3 TRIN Thrust
         ser(d("ats_trin_thrust", "TRIN Thrust · NYSE TRIN", "Ch 3 · TRIN Thrusts", "Long/Short", Live, TRIN_RULES,
-            "Series NYSE_TRIN = NYSE Arms index daily close ((adv issues/dec issues)/(adv volume/dec volume)), market-wide. The author rarely uses it stand-alone. [Not from the book] A new opposite signal closes and reverses the trade (param reverse; the rules are silent).",
+            "Series NYSE_TRIN = NYSE Arms index daily close ((adv issues/dec issues)/(adv volume/dec volume)), market-wide. The author rarely uses it stand-alone. [Not from the book] A new opposite signal closes and reverses the trade (param reverse; the rules are silent). A same-direction signal on the exit bar closes and re-enters at that close, as two trades (ptjmt_trin_thrusts keeps one trade).",
             claim("764 (L 342 / S 422)", "51% (L 57% / S 46%)", "$244.10 per contract", "2 / 1 bars (win / loss)", "01/03/90-10/01/97, S&P 500 futures, 1.5% stop")), &["NYSE_TRIN"]),
         ser(d("ats_trin_thrust_nse", "TRIN Thrust · NSE TRIN", "Ch 3 · TRIN Thrusts", "Long/Short", Live, TRIN_RULES,
             "India mapping: series NSE_TRIN = (advancing/declining NSE issues)/(advancing/declining volume), built from the daily bhavcopy (sum of traded quantity of stocks closing up vs down). Same rules as the NYSE version.",
             None), &["NSE_TRIN"]),
         // ---- Ch 4 PADI
         ser(d("ats_padi", "PADI · NYSE breadth", "Ch 4 · Percent Advance/Decline Indicator", "Long/Short", Live, PADI_RULES,
-            "Series NYSE_ADV_DEC.csv with columns Advances, Declines, Unchanged (NYSE issue counts per day). 'Shares traded' in rule 1 means issues. The 100-day MA filter is on this ticker's close. Opposite signal = exit and take the new signal. The text says a five-day exit (default hold=5), but the book's own statistics (14.0 trades/yr, avg bars 6 / 5) fit hold=6 better: SPY 1993-97 hold=6 gives 13.9/yr, avg bars 6.0/4.6 vs hold=5 15.2/yr, 5.0/3.6 (TradeStation counts bars as exit bar - entry bar).",
+            "Series NYSE_ADV_DEC.csv with columns Advances, Declines, Unchanged (NYSE issue counts per day). 'Shares traded' in rule 1 means issues. The 100-day MA filter is on this ticker's close. Opposite signal = exit and take the new signal. A same-direction signal on the exit bar closes and re-enters at that close, as two trades (the book is silent; ptjmt_padi keeps one trade). The text says a five-day exit (default hold=5), but the book's own statistics (14.0 trades/yr, avg bars 6 / 5) fit hold=6 better: SPY 1993-97 hold=6 gives 13.9/yr, avg bars 6.0/4.6 vs hold=5 15.2/yr, 5.0/3.6 (TradeStation counts bars as exit bar - entry bar).",
             claim("109 (L 83 / S 26)", "61% (L 64% / S 50%)", "$1,311.31 per contract", "6 / 5 bars (win / loss)", "01/01/90-10/03/97, S&P 500 futures, 1.5% stop, 5-day exit")),
             &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.Unchanged"]),
         ser(d("ats_padi_nse", "PADI · NSE breadth", "Ch 4 · Percent Advance/Decline Indicator", "Long/Short", Live, PADI_RULES,
@@ -146,9 +148,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Today's close is in the top 25 percent of today's range (sells: bottom 25 percent)",
               "E|Tomorrow, or the trading day after tomorrow, buy one tick above today's high (sells: one tick below today's low)",
               "X|If filled, initial protective stop at today's (setup day's) low (sells: high)",
-              "X|Trail it appropriately: not specified in the book",
-              STD_EXIT_RULE],
-            "Merged from extract part 1 (rules) and the p.85-86 tail (Fig 10.4 S&P, Fig 10.5 SLOT, summary). No statistics in the book; exit not in the book (time exit added).", None),
+              "X|Trail it appropriately to lock in profits (p.78)",
+              "X|[Not from the book] the book gives no trail width: stop at the prior 3-day low (sells: high), exit=3"],
+            "Merged from extract part 1 (rules) and the p.85-86 tail (Fig 10.4 S&P, Fig 10.5 SLOT, summary). No statistics in the book. Default exit is the printed trailing stop with a declared 3-day width (R4 #1240); exit=0 = the earlier close after `hold` = 10 bars.", None),
         // ---- Section 4 equities
         d("ats_cbp", "Crash, Burn and Profit (CBP)", "Ch 11 · Crash, Burn and Profit", "Short", Live,
             &["F|Weekly ADX reading above 60 (weekly bars, Wilder 14)", "F|Price above 20",
@@ -169,8 +171,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Over the next two days sell 1/8 (one tick) under the Rule 3 day low",
               "X|Initial protective stop at the top of the Rule 3 day bar",
               "X|Trailing stops should lock in profits, but the source supplies no numerical trailing algorithm (p.104)",
-              STD_EXIT_RULE],
-            "Source review of printed pp.103-108: actual individual-stock examples (Microsoft, Yahoo, Western Digital, Fila). The book gives no exit beyond the initial stop, so the user's standard exits apply as labelled options (default: close after `hold` = 5 bars); results are never the author's. 'Three-month calendar-day high' = 63 trading days and near_pct 0 (= 'at' the high) are declared readings; the 1/8 tick is a fixed 0.05 price-unit offset (accuracy gate: NSE indices only). Index runs are a declared application (index volume).", None) },
+              "X|[Not from the book] trail: stop at the prior 3-day high, exit=3"],
+            "Source review of printed pp.103-108: actual individual-stock examples (Microsoft, Yahoo, Western Digital, Fila). The book says to trail and gives no width: default = stop at the prior 3-day high (R4 #1240); exit=0 = the earlier close after `hold` = 5 bars; results are never the author's. 'Three-month calendar-day high' = the high of the 63 prior trading days (same window as btp_dvmtm_short) and near_pct 0 (= 'at' the high) are declared readings; the 1/8 tick is a fixed 0.05 price-unit offset (accuracy gate: NSE indices only). Index runs are a declared application (index volume).", None) },
         vx(d("ats_cvr_equities", "CVR I on stocks (Merrill Lynch, Intel)", "Ch 14 · Trading Equities with the CVR", "Long/Short", Live,
             &["E|On a CVR I buy (sell) signal buy (sell short) the stock on the close; front-run the 4:00 VIX close by a few minutes",
               "E|The CVR I signal is ats_cvr1's rule on the CBOE VIX (15-day VIX high/low with a close below/above its open)",
@@ -239,10 +241,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("ats_short_term_decline_playbook", "Maximizing Profits in Short-Term Market Declines", "Ch 26 · Short-Term Market Declines", "Short",
             NotTestable("rules not fully defined: the trigger is late-Friday negative news after a long rally, and the five plays (puts on XBD/NDX/IUX, selling OEX calls, shorting brokerage and fund stocks, selling S&P futures at the close, shorting SPY) are chosen by the trader; entry and exit are not specified (Ch 26, p.205-213)"),
             &["E|Buy puts on XBD/NDX/IUX, sell OEX calls, short brokerage and fund stocks, sell S&P futures MOC, or short SPY"], "", None),
-        d("ats_large_range_day_combo", "Large-Range Days (sell a combination)", "Ch 27 · Large-Range Days", "Short vol", NotTestable("rules not fully defined: sell a naked combination one standard deviation beyond the large day's high and low, with no expiry and no exit (Ch 27, p.215-217); same article as lrd and btp_large_range_day_strangle"),
-            &["F|Market closed two standard deviations from the previous close (1 SD = HV100 / sqrt(256))", "F|Not in trending markets (ADX greater than 25)",
-              "E|Sell calls one SD above the large day's high and puts one SD below its low"],
-            "The book lists 44 bond 2-SD dates (1995-96) for a detector check (needs T-bond futures).", None),
+        d("ats_large_range_day_combo", "Large-Range Days (sell a combination)", "Ch 27 · Large-Range Days", "Short vol", Live, crate::books::lrd::COMBO_RULES,
+          crate::books::lrd::COMBO_NOTE, None),
         d("ats_two_for_one", "Two-for-One Money Management", "Ch 28 · Two-for-One Money Management", "Long/Short",
             Live,
             &["E|One unit = 1,000 shares or two contracts; entry = a base pattern (base 1 = 1-2-3-4, the book's PROX and TOM examples; base 2 = the 8-day high/low reversal, which Ch 9 p.76 says to combine with it)",
@@ -286,6 +286,7 @@ const ADX15_NOTE: &str = "Coded against the per-ticker daily series built from r
 // ---------------------------------------------------------------- params
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if crate::books::lrd::COMBO_IDS.contains(&id) { return Some(crate::books::lrd::combo_params()); }
     let mut v = params_base(id)?;
     crate::intraday_ep6::add_param(id, &mut v); // EP6 (#243, lane K63)
     Some(v)
@@ -302,6 +303,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let hvr = || p("hv_rets", "HV uses N-1 returns (1, book) or N (0)", 1.0, 0.0, 1.0, 1.0);
     let t41 = |d| p("two_for_one", "Ch 28 Two-for-One: half off at +1x initial risk (1 = on)", d, 0.0, 1.0, 1.0);
     let exitp = || p("exit", "[Not from the book] exit: 0 = close after hold bars, 1 = 2 x ATR(5) trailing stop, 2 = first up close (shorts: first down close)", 0.0, 0.0, 2.0, 1.0);
+    let trailp = || p("exit", "Exit: 3 = trailing stop at the prior 3-day high/low (the book says to trail, the width is our choice), [Not from the book] 0 = close after hold bars, 1 = 2 x ATR(5) trail, 2 = first up close (shorts: first down close)", 3.0, 0.0, 3.0, 1.0);
     Some(match id {
         "ats_cvr1" => vec![p("n", "VIX N-day high/low", 15.0, 5.0, 30.0, 1.0), hold(3.0), side(), rev(), ext(1.0),
             p("src", "Volatility index: 0 = the server's CBOE VIX (default), 1 = VXO_OHLC, the CBOE OEX volatility index the book used (Q484)", 0.0, 0.0, 1.0, 1.0)],
@@ -325,14 +327,14 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("n", "8-day: day one N-day low/high", 8.0, 5.0, 15.0, 1.0), p("c3_days", "8-day: condition-3 window", 4.0, 2.0, 6.0, 1.0),
             p("window", "8-day: breakout within N days of condition 3", 4.0, 1.0, 8.0, 1.0), tick(), hold(10.0), side(), exitp()],
         "ats_smtp" => vec![p("n", "N-period low/high and largest range", 10.0, 5.0, 20.0, 1.0), p("loc", "Close in top/bottom % of range", 25.0, 10.0, 40.0, 5.0),
-            p("days", "Entry valid N days", 2.0, 1.0, 3.0, 1.0), tick(), hold(10.0), side(), exitp()],
+            p("days", "Entry valid N days", 2.0, 1.0, 3.0, 1.0), tick(), hold(10.0), side(), trailp()],
         "ats_cbp" => vec![p("adx_n", "Weekly ADX period", 14.0, 7.0, 21.0, 1.0), p("adx", "Weekly ADX reaches", 60.0, 40.0, 70.0, 5.0),
             p("min_price", "Price above", 20.0, 0.0, 100.0, 5.0), p("stop", "Stop % above entry", 15.0, 5.0, 25.0, 1.0), p("target", "Cover (half) at % profit", 20.0, 10.0, 40.0, 5.0),
             p("half", "Cover half at the target and trail the rest (1, book) or cover all (0, old vault reading)", 1.0, 0.0, 1.0, 1.0),
             p("trail_n", "[Not from the book] trail the other half at the prior N-day high", 20.0, 5.0, 60.0, 5.0),
             p("once", "First lower ADX reading only, re-armed under the level (1, book) or every downtick (0)", 1.0, 0.0, 1.0, 1.0)],
         "ats_dvmtm" => vec![p("high_n", "Three-month high: N trading days", 63.0, 40.0, 126.0, 1.0), p("near_pct", "Within % of the high", 0.0, 0.0, 3.0, 0.5),
-            p("vol_n", "Average volume days", 15.0, 10.0, 30.0, 1.0), p("vol_x", "Volume multiple", 2.0, 1.5, 3.0, 0.25), tick(), hold(5.0), exitp()],
+            p("vol_n", "Average volume days", 15.0, 10.0, 30.0, 1.0), p("vol_x", "Volume multiple", 2.0, 1.5, 3.0, 0.25), tick(), hold(5.0), trailp()],
         "ats_15min_adx_breakout" => vec![p("adx_n", "ADX/DI period", 14.0, 7.0, 21.0, 1.0), p("adx", "ADX above", 30.0, 20.0, 45.0, 5.0), tick(), losses(), side(),
             // intraday phase 1
             p("path", "1 = real 1-minute bars (tick −1 = the market's tick: 0.05 NSE, 0.01 US; fills at the level or the minute's open), 0 = [Not from the book] old OPEN15/fill-count series reading", 1.0, 0.0, 1.0, 1.0)],
@@ -717,6 +719,14 @@ type TrailFn<'a> = Box<dyn Fn(usize, &Pos) -> f64 + 'a>;
 /// initial stop stays in every mode.
 fn std_exit<'a>(x: &'a Ctx, mode: f64, hold: usize) -> (ExitFn<'a>, Option<TrailFn<'a>>) {
     match mode.round() as i64 {
+        3 => {
+            let (h, l) = (&x.h, &x.l);
+            let tr = move |i: usize, p: &Pos| {
+                if i < 3 { return f64::NAN; }
+                if p.dir > 0.0 { l[i - 3..i].iter().copied().fold(f64::INFINITY, f64::min) } else { h[i - 3..i].iter().copied().fold(f64::NEG_INFINITY, f64::max) }
+            };
+            (Box::new(|_, _| None), Some(Box::new(tr)))
+        }
         1 => {
             let a = atr(x.r, 5);
             let (h, l) = (&x.h, &x.l);
@@ -831,6 +841,7 @@ fn two4one(g: &dyn Fn(&str) -> f64) -> Mm {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if crate::books::lrd::COMBO_IDS.contains(&id) { return crate::books::lrd::run(id, x, from, to, p); }
     if id == "ats_two_for_one" {
         // the overlay on a base pattern: base 1 = 1-2-3-4 (the book's PROX/TOM examples), 2 = 8-day high/low reversal (Ch 9 p.76)
         let base = if p.get("base").copied().unwrap_or(1.0) >= 1.5 { "ats_8day_hl_reversal" } else { "ats_1234" };
@@ -1067,7 +1078,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (hn, near, vn, vm, t) = (u("high_n"), g("near_pct") / 100.0, u("vol_n"), g("vol_x"), tick());
             let vday = |v: usize| {
                 v >= hn.max(vn)
-                    && h[v] >= (1.0 - near) * h[v + 1 - hn..=v].iter().copied().fold(f64::MIN, f64::max)
+                    && h[v] >= (1.0 - near) * h[v - hn..v].iter().copied().fold(f64::MIN, f64::max)
                     && vol[v] >= vm * vol[v - vn..v].iter().sum::<f64>() / vn as f64
             };
             let sig = |r: usize| {
@@ -1312,9 +1323,22 @@ mod tests {
             assert!(matches!(d.status, Status::Live) && d.rules.contains(&STD_EXIT_RULE), "{}", d.id);
             assert_eq!(params(d.id).unwrap().iter().find(|q| q.key == "exit").map(|q| q.def), Some(0.0), "{}", d.id);
         }
-        for d in catalogue().into_iter().filter(|d| !NO_BOOK_EXIT.contains(&d.id)) {
+        for d in catalogue().into_iter().filter(|d| !NO_BOOK_EXIT.contains(&d.id) && !TRAIL_EXIT.contains(&d.id)) {
             assert!(params(d.id).map_or(true, |v| v.iter().all(|q| q.key != "exit")), "{}", d.id);
         }
+    }
+
+    #[test]
+    fn book_trail_exits_default_to_the_prior_3_day_extreme() {
+        for id in TRAIL_EXIT { assert_eq!(params(id).unwrap().iter().find(|q| q.key == "exit").map(|q| q.def), Some(3.0), "{id}"); }
+        // long at bar 2's close (stop 90); bar 3 trails to min(low 0..3) = 97, bar 4 to 99 and is stopped there
+        let rows: Vec<Row> = [(100.0, 101.0, 97.0, 100.0), (100.0, 102.0, 99.0, 101.0), (101.0, 103.0, 100.0, 102.0), (102.0, 104.0, 101.0, 103.0), (103.0, 103.0, 98.0, 98.5)]
+            .iter().enumerate().map(|(d, &(o, h, l, c))| row(d, o, h, l, c)).collect();
+        let ctx = Ctx::new(&rows, &rows, &[]);
+        let sig = |i: usize| (i == 2).then(|| Ord { dir: 1.0, kind: Kind::Close, stop: 90.0 });
+        let (ex, tr) = std_exit(&ctx, 3.0, 10);
+        let t = sim(&ctx, 0, 4, &Rules { sig: &sig, touch: None, exit: &*ex, reverse: false, extend: false, stop_pct: 0.0, mm: MM0, trail: tr.as_deref(), ep6: false });
+        assert_eq!((t[0].exit_i, t[0].exit_px), (4, 99.0));
     }
 
     #[test]

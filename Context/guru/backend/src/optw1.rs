@@ -304,6 +304,12 @@ impl Leg {
         if e1 != e2 { self.amb = true; }
         self.prev = z.c;
     }
+    /// Move an open sold leg's stop to its sale price (Singhal 6.12); a leg already trading there or above leaves at its next
+    /// traded minute. A leg not yet sold keeps its own stop.
+    pub fn stop_to_entry(&mut self, m: usize) {
+        let St::Open { entry, .. } = self.st else { return };
+        if px_ge(self.prev, entry) { (self.exit_m, self.exit_why) = (self.exit_m.min(m + 1), "above its sale price when the other stop was hit"); } else { self.stop_lv = entry; }
+    }
     /// Start trailing a bought leg's stop at frac x its last traded price, then x every new high.
     pub fn start_trail(&mut self, frac: f64) {
         if !matches!(self.st, St::Open { .. }) || self.q < 0.0 { return; }

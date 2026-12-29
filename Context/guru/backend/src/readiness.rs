@@ -84,7 +84,7 @@ const GAP_FIXED_WINDOW:&[&str]=&["cmtl2_supply_demand_volume","cmtl2_adv_volume_
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 // K6 (29 Dec 2026, R4 #1176; girules added by K4): these cards read a monthly series (one value per month, books::full_series), so the day-by-day
 // check does not fit it: a month missing inside the run refuses, and the run ends one month after the last value.
-const MONTHLY:&[(&str,&str)]=&[("mptae_govt_baa","BAA_M"),("mptae_comm_diff","MPTAE_COMM_M24"),("mptae_ctry_diff","MPTAE_CTRY_M24"),("girules_earnings_aaa","SPCOMP_M"),("wmny_pe_5_21m","SPCOMP_M"),("girules_earnings_aaa","AAA_M"),("girules_credit_spread","BAA_M")];
+const MONTHLY:&[(&str,&str)]=&[("mptae_govt_baa","BAA_M"),("mptae_comm_diff","MPTAE_COMM_M24"),("mptae_ctry_diff","MPTAE_CTRY_M24"),("girules_earnings_aaa","SPCOMP_M"),("wmny_pe_5_21m","SPCOMP_M"),("girules_earnings_aaa","AAA_M"),("girules_credit_spread","BAA_M"),("weir_yield_composite","BAA_M"),("weir_yield_composite","AAA_M"),("skmi_pe10","SPCOMP_M")];
 fn month(d:&str)->i32 {d[..4].parse::<i32>().unwrap_or(0)*12+d[5..7].parse::<i32>().unwrap_or(1)-1}
 fn month_text(m:i32)->String {format!("{:04}-{:02}",m.div_euclid(12),m.rem_euclid(12)+1)}
 /// The reason a run over `from`..=`to` (dates) cannot read the monthly series, if any.
@@ -105,6 +105,7 @@ fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static st
     if def.id=="kmtldpp_sevenweek"&&p.get("tight").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::kmtld::SPYC);} // row 1503
     if matches!(def.id,"kmtldpp_base_breakout"|"kmtldpp_50day_pullback")&&p.get("ftd").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::kmtld::MDM_STATE);} // row 1496: read only with the option
     if def.id=="kmitc_buyable_gap_up"&&p.get("market").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::kmtld::MDM_STATE);} // row 1528
+    if def.id=="mkswt_cup"&&p.get("market").is_none_or(|v|*v<0.5) {required.retain(|n|*n!="SPX_CLOSE");} // R4 #1235 row 4960
     if def.id=="mpts_ma10m_long"&&p.get("both").is_none_or(|v|*v<0.5) {required.retain(|n|*n!="DJ_INDUSTRIAL");} // row 1232
     if def.id=="ndbrm_nasdaq_ad" {let drop=if p.get("nyse").is_some_and(|v|*v>=0.5) {"NASDAQ_"} else {"NYSE_"}; required.retain(|n|!n.starts_with(drop));} // row 1270
     if def.id=="mpts_sp_cp_yield" {let drop=if p.get("disc").is_some_and(|v|*v>=0.5) {"BOU_CP3M"} else {"BOU_DISCOUNT"}; required.retain(|n|*n!=drop);} // row 1249

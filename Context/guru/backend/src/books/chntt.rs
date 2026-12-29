@@ -38,13 +38,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
         nt("ch_ntt_vidya_close", "VIDYA close crossover (std-dev VIDYA)", "Ch 3 · VIDYA",
             "VIDYA's volatility index k = sigma(x days)/sigma(reference) is left open (x and the reference are 'for example' choices), and order type/fill is not given.",
             &["E|\"Or, you can go long when prices close above VIDYA, and go short when prices close below VIDYA.\" (p.55)"], "Printed pp.49-72. The fully specified VIDYA system is ch_ntt_vidya_cmo."),
-        nt("ch_ntt_vidya_bands", "VIDYA trading bands", "Ch 3 · VIDYA", "Band width and entry/exit are offered as options; no exit rule.",
-            &["E|\"You could have gone long the T-Bond when it bounced off the lower band, with a close stop\" (p.55-58)"], "Printed pp.54-58."),
+        d("ch_ntt_vidya_bands", "VIDYA trading bands breakout (T-Bond)", "Ch 3 · VIDYA", "Long/Short", Live, &[], &[
+            "F|VIDYA = A * Close + (1-A) * VIDYA[1], A = 0.1*|CMO9| (the fully specified form, eq. 8.1 p.180-181); bands 1% above and below it (Figure 3.3, p.57)",
+            "E|\"You can use volatility bands around VIDYA to make trading decisions and create a breakout system, trading prices in the direction of their breakout outside the bands.\" (p.55)",
+            "X|\"Your next signal to close the trade or reverse is when prices close inside the bands for the first time.\" (p.55)"],
+            "Printed pp.54-58; the page shows the bands on the June 1993 T-Bond. R4 #1235 (14): run on the bond future only. Adapted: 2 unstated details: (1) the VIDYA used for the bands is the CMO form with t = 0.1 (chapter 3 leaves the standard-deviation VIDYA's lengths open); (2) signals are read at the close and fill at the next open. The 1% width is the page's own example and stays a parameter; 1% of the contract's unadjusted price (the back-adjusted series goes below zero). The page's other use of the bands (support and resistance, buying a bounce off the lower band) prints no complete rule and is not used."),
         nt("ch_ntt_linreg", "Linear regression slope / r-squared", "Ch 2 · Linear regression", "Entry is 'when the slope first becomes significantly positive' with no exit ('you may choose to take profits, tighten your stops, or take an antitrend position').",
             &["E|\"You could open a long position when the slope first becomes significantly positive.\" (p.25)"], "Printed pp.19-48 (r2 critical values 0.40/0.20/0.13/0.08 for 10/20/30/50 days)."),
         d("ch_ntt_qstick_zero", "Qstick zero crossing", "Ch 4 · Qstick", "Long/Short", Live, &[], &["F|Qstick = the n-bar average of (close - open) (Ch 4; 8 days in the formula, 20 in the daily intermediate example)", "E|\"When Qstick is negative and then becomes positive, you can go long the next day.\" (p.77)", "X|\"When Qstick is positive and becomes negative, you can go short the next day or close out your long position.\" (p.77)"], "[R1-1116, R4 #297/#339/#343/#344: adapted, 3 unstated details, UNVERIFIED] Unstated in the book: (1) the length: eq. 4.1 and Figure 4.2 use 8 days, the daily intermediate example 20, and the authors say they prefer a 5-day Qstick for short-term futures (p.76); vault reading n = 8, the printed formula (p.n); (2) the sell: 'go short ... or close out your long': vault reading = reverse to short; (3) the crossing: previous Qstick at or below zero and today's above (buy), previous at or above and today's below (sell). The order 'the next day' fills at the next bar's open, so SPX, DJI and NDX results start where their real opens begin (clamp_open). Holding until the opposite signal is part of the printed reverse rule, not counted (R4 #344). Engine conventions, labelled and not counted: a signal fills at the stated bar's price (the close, or the next bar's open where the book says 'the next day'), one position at a time, indicators start at their first full lookback. Declared application: daily bars of indices, ETFs and stocks (the book's examples are futures and stocks). The book prints no result for this rule."),
-        nt("ch_ntt_qstick_ma", "Qstick and its moving average", "Ch 4 · Qstick", "Only a chart reading of crossovers; no order type or exit.",
-            &["E|\"A buy signal occurs when the shorter average crosses above the longer one.\" (p.76-77)"], "Printed pp.76-79."),
+        d("ch_ntt_qstick_ma", "Qstick short and long average crossover (T-Bond)", "Ch 4 · Qstick", "Long/Short", Live, &[], &[
+            "F|Qstick = Average((C-O), n) (eq. 4.1, p.75); here a 5-day and a 20-day average of it",
+            "E|\"When using a short and a long moving average of the intraday momentum, a buy signal occurs when the shorter average crosses above the longer one.\" (p.76)",
+            "X|\"A sell signal occurs when the shorter average crosses below the longer one.\" (p.77)"],
+            "Printed pp.72-79. R4 #1235 (14): run on the bond future only. Adapted: 3 unstated details: (1) lengths 5 (the page's short-term futures length) and 20 (its intermediate length); (2) a sell closes the long and goes short; (3) signals are read at the close and fill at the next open."),
         d("ch_ntt_cmo_ma", "CMO and its 10-day SMA", "Ch 5 · CMO", "Long/Short", Live, &[], &["F|CMO(n) as on p.94-; its 10-day simple moving average (p.114)", "E|\"You could buy when the CMO crossed above its average\" (p.114)", "X|\"and sell when it fell below its moving average.\" (p.114)"], "[R1-1116, R4 #297/#339/#343/#344: adapted, 1 unstated detail, UNVERIFIED] Printed on p.114 (with Figure 5.17, a 10-day CMO with its 10-day simple moving average): buy when the CMO crosses above its average, sell when it falls below it, and the sell is the short signal (the approach later puts you back on the long side), so the 10-day length and the reverse to short are printed, not readings; the CMO is Chande's own, 100 x (Su - Sd) / (Su + Sd) (eq. 5.1, p.94-95). Unstated: (1) a cross = the CMO at or below its average the day before and above it today (sell: the mirror). Related card: lkcpt_cmo (Kestner's code of the same Chande rule, pp.115-119): level-based (always in from the first bar) with the next-bar fill, where this card trades the crossing at the same close. Close-only. Engine conventions, labelled and not counted: a signal fills at the signal close, one position at a time, indicators start at their first full lookback. Declared application: daily bars of indices, ETFs and stocks. The book prints no result for this rule."),
         d("ch_ntt_cmo_zero", "Average CMO zero crossing", "Ch 5 · CMO", "Long/Short", Live, &[], &["F|CMO_A = (CMO5 + CMO10 + CMO20)/3 (p.113); CMO(n) = 100 x (sum of up changes - sum of down changes) / (sum of up + sum of down) over the last n closes", "E|\"You would buy when the CMO turned positive\" (p.113)", "X|\"and sell when the CMO turned negative\" (p.113)"], "[R1-1116, R4 #297/#339/#343/#344: adapted, 3 unstated details, UNVERIFIED] Stated: CMO_A is the mean of the 5-, 10- and 20-day CMOs; buy when it turns positive, sell when it turns negative (p.113). Unstated: (1) the CMO definition: Chande's, 100 x (Su - Sd) / (Su + Sd) with Su and Sd the sums of the up and down close-to-close changes of the last n closes (the book's own indicator, as used by ch_ntt_vidya_cmo); (2) 'turned' = the previous value at or below zero and today's above (buy), at or above and below (sell); (3) the sell reverses to short (no exit is printed; R4 #723 option side=1: long only). Holding until the opposite signal is part of the printed reverse rule, not counted (R4 #344). Close-only. Engine conventions, labelled and not counted: a signal fills at the stated bar's price (the close, or the next bar's open where the book says 'the next day'), one position at a time, indicators start at their first full lookback. Declared application: daily bars of indices, ETFs and stocks (the book's examples are futures and stocks). The book prints no result for this rule."),
         nt("ch_ntt_stochrsi", "StochRSI 0.2/0.8 signals", "Ch 5 · StochRSI", "Several alternative rules (buy above 0.80 or around 0.2, reverse or close, 0.50 midline, 3-day confirmation) with no single order type or exit.",
@@ -60,7 +66,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "ch_ntt_vidya_cmo" => ("ch_vidya", "VIDYA", "CMO-driven system"),
         "ch_ntt_vidya_close" => ("ch_vidya", "VIDYA", "Close crossover · Not testable"),
-        "ch_ntt_vidya_bands" => ("ch_vidya", "VIDYA", "Bands · Not testable"),
+        "ch_ntt_vidya_bands" => ("ch_vidya", "VIDYA", "Bands"),
         "ch_ntt_to_buy" => ("ch_thrust", "Thrust oscillator", "Buy signal · NYSE"),
         "ch_ntt_to_buy_nse" => ("ch_thrust", "Thrust oscillator", "Buy signal · NSE"),
         "ch_ntt_to_short_term" => ("ch_thrust", "Thrust oscillator", "Short-term · Not testable"),
@@ -82,6 +88,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("tick", "Stop-entry offset (1 tick)", 0.01, 0., 5., 0.01), p("stop_pts", "Initial stop, index points (0 = off)", 0., 0., 50., 1.)],
         "ch_ntt_to_buy" | "ch_ntt_to_buy_nse" => vec![p("sma", "TO SMA days", 21., 5., 50., 1.), p("ema", "EMA of the SMA days", 13., 5., 30., 1.),
             p("level", "Oversold level", -0.3, -0.6, 0., 0.05), p("months", "Hold, calendar months (book: 3/6/12/24)", 3., 1., 24., 1.)],
+        "ch_ntt_qstick_ma" => vec![p("s", "Short Qstick average, days (book: 5 short term)", 5., 2., 30., 1.), p("l", "Long Qstick average, days (book: 20 intermediate)", 20., 3., 100., 1.)],
+        "ch_ntt_vidya_bands" => vec![p("cmo_n", "CMO days", 9., 5., 20., 1.), p("t", "Scaling constant t", 0.1, 0.05, 0.5, 0.05), p("band", "Band width, % of VIDYA (book example: 1)", 1., 0.25, 5., 0.25)],
         "ch_ntt_qstick_zero" => vec![p("n", "Qstick days (book: 8 formula, 20 daily example, 5 preferred for short term)", 8., 2., 50., 1.)],
         "ch_ntt_cmo_ma" => vec![p("n", "CMO days (book: 10, p.114)", 10., 2., 50., 1.)],
         "ch_ntt_cmo_zero" => vec![ParamDef { key: "side", label: "0 = buy and sell, stop and reverse (reading); 1 = long only (a sell only closes)", def: 0., min: 0., max: 1., step: 1. }],
@@ -224,22 +232,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ex = |i: usize, q: &Pos| (x.r[i].date >= add_months(&x.r[q.i].date, m)).then(|| format!("{m} calendar months after entry · close"));
             run_sys(x, from, to, &Sys { entry: &entry, exit_close: &ex, exit_open: &none_exit, trail: &no_trail, stop_pts: 0., stop_ref: 0., oneway: false })
         }
-        "ch_ntt_qstick_zero" | "ch_ntt_cmo_zero" | "ch_ntt_cmo_ma" => {
+        "ch_ntt_qstick_zero" | "ch_ntt_qstick_ma" | "ch_ntt_cmo_zero" | "ch_ntt_cmo_ma" => {
             let n = x.r.len();
             let (v, w): (Vec<f64>, Vec<f64>) = match id {
                 "ch_ntt_qstick_zero" => { let k = u("n"); (sma(&(0..n).map(|i| x.c[i] - x.o[i]).collect::<Vec<_>>(), k).into_iter().zip(&x.c).map(|(v, &p)| if crate::connors::dm_ge(0., v.abs(), p) { 0. } else { v }).collect(), vec![0.; n]) } // R4 #932
+                "ch_ntt_qstick_ma" => { let q: Vec<f64> = (0..n).map(|i| x.c[i] - x.o[i]).collect(); (sma(&q, u("s")), sma(&q, u("l"))) }
                 "ch_ntt_cmo_zero" => {
                     let c5 = cmo_signed(&x.c, 5); let c10 = cmo_signed(&x.c, 10); let c20 = cmo_signed(&x.c, 20);
                     ((0..n).map(|i| (c5[i] + c10[i] + c20[i]) / 3.).collect(), vec![0.; n])
                 }
                 _ => { let m = cmo_signed(&x.c, u("n")); let a = sma(&m, 10); (m, a) }
             };
-            let next_open = id == "ch_ntt_qstick_zero";
+            let qstick = id.starts_with("ch_ntt_qstick");
+            let next_open = qstick;
             let mut sig = vec![0i8; n];
             for i in 1..n {
                 if !(v[i].is_finite() && v[i - 1].is_finite() && w[i].is_finite() && w[i - 1].is_finite()) { continue; }
                 // R4 #937: CMO sits on a -100..100 scale, Qstick is a price difference (already zeroed above when flat)
-                let s = if id == "ch_ntt_qstick_zero" { x.c[i] } else { 100. };
+                let s = if qstick { x.c[i] } else { 100. };
                 let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, s);
                 if !gt(v[i - 1], w[i - 1]) && gt(v[i], w[i]) { sig[i] = 1; } else if !gt(w[i - 1], v[i - 1]) && gt(w[i], v[i]) { sig[i] = -1; }
             }
@@ -255,6 +265,26 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             if let Some(mut t) = cur.take() { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
             if id == "ch_ntt_cmo_zero" && p.get("side").copied().unwrap_or(0.) >= 0.5 { out.retain(|t| t.dir > 0.); }
+            out
+        }
+        "ch_ntt_vidya_bands" => {
+            let v = vidya(&x.c, u("cmo_n"), g("t").clamp(0., 0.5));
+            let b = g("band").max(0.) / 100.;
+            // want[i]: the position the close of bar i calls for (outside a band = with the breakout, inside = flat)
+            // 1% of the unadjusted contract price: the back-adjusted series goes below zero
+            let p = crate::futures::raw_close(x).unwrap_or(&x.c);
+            let want: Vec<f64> = (0..x.r.len()).map(|i| if !v[i].is_finite() { 0. } else if crate::connors::dm_gt(x.c[i], v[i] + b * p[i].abs(), p[i]) { 1. }
+                else if crate::connors::dm_gt(v[i] - b * p[i].abs(), x.c[i], p[i]) { -1. } else { 0. }).collect();
+            let mut out: Vec<Trade> = vec![];
+            let mut cur: Option<Trade> = None;
+            for i in from..to {
+                let w = want[i];
+                if cur.as_ref().map_or(0., |t| t.dir) == w { continue; }
+                let px = x.o[i + 1];
+                if let Some(mut t) = cur.take() { t.exit_i = i + 1; t.exit_px = px; t.signal_i = i; t.reason = if w == 0. { "close back inside the bands · next open" } else { "opposite breakout · next open" }.into(); out.push(t); }
+                if w != 0. { cur = Some(Trade { dir: w, legs: vec![crate::connors::Leg { i: i + 1, px, w: 1. }], exit_i: i + 1, exit_px: px, reason: String::new(), entry_kind: "open", signal_i: i, open: false, exits: vec![] }); }
+            }
+            if let Some(mut t) = cur.take() { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
             out
         }
         _ => return None,
@@ -289,6 +319,15 @@ mod tests {
     }
 
     use super::*;
+    #[test]
+    fn vidya_bands_enter_outside_and_leave_inside_at_the_next_open() {
+        // close jumps 100 -> 103 on bar 20 (above VIDYA + 1 %), falls back to 101 on bar 23 (inside the bands)
+        let c: Vec<f64> = (0..30).map(|i| if i < 20 { 100. } else if i < 23 { 103. } else { 101. }).collect();
+        let r: Vec<crate::Row> = c.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "X".into(), date: format!("1990-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: c, high: c, low: c, close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("ch_ntt_vidya_bands", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(1., 21, 24)]);
+    }
     #[test]
     fn vidya_matches_table_3_7_with_t_half() {
         // Table 3.7 (p.70): June-93 T-bond closes 930201..930226, 9-day |CMO|, VIDYA with t = 0.5 seeded at 930211

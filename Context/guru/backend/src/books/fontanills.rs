@@ -9,7 +9,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::books::mpts::sma;
 
-pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */, "fgsmc_max_pain" /* lane K4, R4 #1192, #1220 */, "fgsmc_short_option", "fgsmc_covered_put", "fgsmc_iv_hv", "fgsmc_premium_ratio" /* lane K4, R4 #1192 */];
+pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_trin21", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */, "fgsmc_max_pain" /* lane K4, R4 #1192, #1220 */, "fgsmc_short_option", "fgsmc_covered_put", "fgsmc_iv_hv", "fgsmc_premium_ratio" /* lane K4, R4 #1192 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, " [Declared conventions, not from the book] A run starts flat; history before the window builds the indicators; an open trade is marked at the window's last close; one unit, no commissions. Index, ETF and stock runs (US and India) are a declared application where the book used another market; cash-index shorts are hypothetical.") }; }
@@ -31,6 +31,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"Buy when 20-day ROC crosses up above the 5-day SMA on the ROC. ADX must be above 18\" (Table 9.3, p.172)",
               "X|\"Sell when 20-day ROC crosses down below the 5-day SMA on the ROC. No ADX requirement\" (Table 9.3, p.172)"],
             note!("The base rule of Table 9.3. ADX length is not given: Wilder's 14-day ADX [declared]. Signals and fills at the close [book silent]. Equal ROC and average is no cross. The book tested S&P 100 stocks 1980-1998 with $50,000 accounts; the Table 9.7 and SPY versions (13/20, rising ADX, 13-15% stops) are not run.")),
+        StrategyDef { needs_series: &["TRIN"], ..live("fgitc_trin21", "21-day average of TRIN: buy above 1.25, sell below 1.00", "Ch.11 · Sector trading (pdf 213)", "fgitc", "Long/Short", false,
+            &["E|21-day moving average of TRIN below 1.00 = overbought (sell), above 1.25 = oversold (buy) (pdf 213)",
+              "X|No exit is stated: the position is held until the opposite signal"],
+            note!("NYSE TRIN is held only from 1965-03-01 to 2020-02-10; no signal after that date or in a 21-day window with a missing day. Orders fill at the next open [book silent]. [Unstated choices, honest count 2] (1) exit; (2) fill.")) },
         live("fgitc_qqqvol", "QQQQ volume system: buy an up close on two days of rising volume, exit at +3.5% or a rise on falling volume", "Ch.10 · Volume (p.187-188)", "fgitc", "Long", true,
             &["E|\"enter the QQQQ when it has moved higher in price and volume has been rising for two consecutive days - in other words, the volume is greater than yesterday, and yesterday's volume is higher than the day before. In addition, the close of the current day is greater than the close of the day before\" (p.187)",
               "X|\"We exit the trade when either (1) the QQQQ has moved 3.5 percent higher or (2) the QQQQ rises on falling volume. If the QQQQ moves higher but volume has declined for two consecutive days, the position is closed\" (p.187)"],
@@ -138,6 +142,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "fgitc_volex" => ("fgitc_volex", "Fontanills Volex", "9, 1.3"),
+        "fgitc_trin21" => ("fgitc_trin21", "Fontanills TRIN 21-day", "1.25 / 1.00"),
         "fgitc_rocadx" => ("fgitc_rocadx", "Fontanills ROC/ADX", "20/5, ADX 18"),
         "fgitc_qqqvol" => ("fgitc_qqqvol", "Fontanills volume system", "3.5%"),
         "fgitc_ema1020" => ("fgitc_ema1020", "Fontanills 10/20 EMA", "10/20, 15%"),
@@ -163,8 +168,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
-        "fgitc_volex" | "fgitsm_revvolex" => vec![p("n", "ATR days (book: 9)", 9., 2., 50., 1.), p("m", "ATR multiple (book: 1.3)", 1.3, 0.1, 5., 0.1)],
-        "fgitc_rocadx" => vec![p("roc", "ROC days (book: 20)", 20., 2., 100., 1.), p("ma", "ROC average days (book: 5)", 5., 1., 50., 1.), p("adx", "ADX above (book: 18)", 18., 0., 60., 1.)],
+        "fgitsm_revvolex" => vec![p("n", "ATR days (book: 9)", 9., 2., 50., 1.), p("m", "ATR multiple (book: 1.3)", 1.3, 0.1, 5., 0.1)],
+        "fgitc_volex" => vec![p("n", "ATR days (book: 9)", 9., 2., 50., 1.), p("m", "ATR multiple (book: 1.3)", 1.3, 0.1, 5., 0.1),
+            p("exit", "Exit: 0 = opposite signal (the card); 1 = point-and-figure exit rules of pdf 189 (band break with the chart reversed); 2 = the chapter summary (chart reversal alone). 1-point boxes, 3-box reversal", 0., 0., 2., 1.)],
+        "fgitc_rocadx" => vec![p("roc", "ROC days (book: 20)", 20., 2., 100., 1.), p("ma", "ROC average days (book: 5)", 5., 1., 50., 1.), p("adx", "ADX above (book: 18)", 18., 0., 60., 1.),
+            p("setting", "0 = the card; 1 = Table 14.6 (13/20, ADX rising 3, falling 3, stop 13%); 2 = Table 9.7 system 1 (13/20, rising 3, falling 5, stop 15%); 3 = system 6 (8/20, falling 5, stop 15%)", 0., 0., 3., 1.)],
         "fgitc_qqqvol" => vec![p("target", "Profit target % (book: 3.5)", 3.5, 0.5, 20., 0.5)],
         "fgitc_ema1020" => vec![p("s", "Short EMA (book: 10)", 10., 2., 100., 1.), p("l", "Long EMA (book: 20)", 20., 3., 250., 1.), p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
         "fgitsm_volspike" => vec![p("mult", "Spike = volume above x times average (book: 3)", 3., 1.5, 10., 0.5), p("n", "Average volume days (book: 30)", 30., 5., 200., 1.)],
@@ -180,7 +188,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fgsmc_iv_hv" => vec![p("side", "0 = sell when implied is higher, 1 = buy when lower, 2 = both", 0., 0., 2., 1.), p("hv", "Historical volatility days", 20., 5., 252., 1.), p("measure", "0 = against historical volatility, 1 = against the middle of implied's own one-year range", 0., 0., 1., 1.), p("long", "1 = longest listed expiry instead of under 45 days, only when ADX(14) is below 20", 0., 0., 1., 1.)],
         "fgsmc_premium_ratio" => vec![p("level", "Put price / call price above", 1.0, 0.5, 2.0, 0.05)],
         "fgtofd_roc34" => vec![p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
-        "fgitc_rotation" => vec![p("fill", "Rebalance fill: 0 = the month's last close (default), 1 = the next session's open", 0., 0., 1., 1.)], // lane K54: books::rotation
+        "fgitc_rotation" => vec![p("fill", "Rebalance fill: 0 = the month's last close (default), 1 = the next session's open", 0., 0., 1., 1.),
+            p("universe", "0 = the Table 11.8 country ETFs, 1 = US sector ETFs, for the Fidelity Select funds of pdf 270-271 (not held)", 0., 0., 1., 1.)], // lane K54: books::rotation
         _ => return None,
     })
 }
@@ -205,6 +214,18 @@ fn atr(x: &Ctx, n: usize) -> Vec<f64> {
 fn max_pain(oi: &[(bool, f64, f64)]) -> Option<f64> {
     let total = |s: f64| oi.iter().map(|&(put, k, n)| n * if put { (k - s).max(0.) } else { (s - k).max(0.) }).sum::<f64>();
     oi.iter().map(|r| (total(r.1), r.1)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))).map(|r| r.1)
+}
+
+/// Point-and-figure column (+1 X, -1 O) after each close: 1-point boxes, three-box reversal.
+fn pnf_column(c: &[f64]) -> Vec<i8> {
+    let Some(&first) = c.first() else { return vec![] };
+    let (mut col, mut ext) = (1i8, first.floor());
+    c.iter().map(|&v| {
+        if col > 0 {
+            if v.floor() > ext { ext = v.floor(); } else if v.ceil() <= ext - 3. { col = -1; ext = v.ceil(); }
+        } else if v.ceil() < ext { ext = v.ceil(); } else if v.floor() >= ext + 3. { col = 1; ext = v.floor(); }
+        col
+    }).collect()
 }
 
 fn state(a: &[f64], b: &[f64]) -> Vec<Option<i8>> {
@@ -238,7 +259,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "fgitc_volex" | "fgitsm_revvolex" => {
             let (a, m) = (atr(x, ni("n", 9.)), g("m", 1.3));
             let rev = id == "fgitsm_revvolex";
+            // exit=1/2: the point-and-figure exit of pdf 188-189 (1-point boxes, three-box reversal, on closes)
+            let exit = if rev { 0 } else { g("exit", 0.).round() as u8 };
+            let col = if exit > 0 { pnf_column(c) } else { vec![] };
             for i in start..=to {
+                if exit == 2 && cur.as_ref().is_some_and(|t| t.dir != col[i] as f64) {
+                    if let Some(t) = cur.take() { close(t, i, c[i], i, "point-and-figure column reversed", &mut out); }
+                }
                 if !a[i - 1].is_finite() { continue; }
                 let (ub, lb) = (h[i - 1] + m * a[i - 1], l[i - 1] - m * a[i - 1]);
                 let (up, dn) = (h[i] > ub, l[i] < lb);
@@ -246,8 +273,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     if up == dn { continue; }
                     let (d, px) = if up { (1., o[i].max(ub)) } else { (-1., o[i].min(lb)) };
                     if cur.as_ref().is_some_and(|t| t.dir == d) { continue; }
+                    // Exit Rules of pdf 189: the band break closes a position only with the chart in the other column
+                    if exit == 1 && cur.is_some() && col[i] as f64 != d { continue; }
+                    // a reversal is known only at the close, so what depends on it fills there
+                    let at_close = (exit == 1 && cur.is_some()) || (exit == 2 && i > 0 && col[i] != col[i - 1]);
+                    let (px, kind) = if at_close { (c[i], "close") } else { (px, "stop") };
                     if let Some(t) = cur.take() { close(t, i, px, i, "opposite band broken", &mut out); }
-                    cur = Some(trade(d, i, px, "stop", i));
+                    cur = Some(trade(d, i, px, kind, i));
                 } else {
                     if let Some(t) = cur.take() {
                         let e = t.legs[0].px;
@@ -263,15 +295,38 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
         }
         "fgitc_rocadx" => {
-            let n = ni("roc", 20.);
+            // setting 1..3 = the printed test settings (Table 14.6, Table 9.7 systems 1 and 6): they replace roc / ma
+            let set = g("setting", 0.).round() as u8;
+            let (roc_d, ma_d, up_k, down_k, stop) = match set { 1 => (13, 20, 3, 3, 0.13), 2 => (13, 20, 3, 5, 0.15), 3 => (8, 20, 0, 5, 0.15), _ => (ni("roc", 20.), ni("ma", 5.), 0, 0, 0.) };
+            let n = roc_d;
             let roc: Vec<f64> = (0..c.len()).map(|i| if i >= n { c[i] / c[i - n] } else { f64::NAN }).collect();
-            let st = state(&roc, &sma(&roc, ni("ma", 5.)));
+            let st = state(&roc, &sma(&roc, ma_d));
             let (_, adx) = crate::connors::dmi(x.r, 14);
             let lvl = g("adx", 18.);
+            let run_of = |i: usize, k: usize, d: f64| i >= k && (i - k + 1..=i).all(|j| d * (adx[j] - adx[j - 1]) > 0.);
             for i in start..=to {
-                if !matches!((st[i], st[i - 1]), (Some(a), Some(b)) if a != b) { continue; }
-                if st[i] == Some(1) { if cur.is_none() && adx[i] > lvl { cur = Some(trade(1., i, c[i], "close", i)); } }
-                else if let Some(t) = cur.take() { close(t, i, c[i], i, "ROC crossed below its average", &mut out); }
+                if stop > 0. { if let Some(t) = cur.as_ref() {
+                    let level = t.legs[0].px * (1. - stop);
+                    if x.l[i] <= level { let t = cur.take().unwrap(); close(t, i, x.o[i].min(level), i, "stop", &mut out); continue; }
+                } }
+                let cross = matches!((st[i], st[i - 1]), (Some(a), Some(b)) if a != b);
+                if cross && st[i] == Some(1) { if cur.is_none() && adx[i] > lvl && run_of(i, up_k, 1.) { cur = Some(trade(1., i, c[i], "close", i)); } }
+                // the printed settings also need ADX falling, on the cross or later while the ROC stays below
+                else if st[i] == Some(-1) && (if down_k == 0 { cross } else { run_of(i, down_k, -1.) }) {
+                    if let Some(t) = cur.take() { close(t, i, c[i], i, "ROC crossed below its average", &mut out); }
+                }
+            }
+        }
+        "fgitc_trin21" => {
+            let Some(t) = x.series("TRIN") else { return Some(out) };
+            for i in start.max(20)..to {
+                let w = &t[i - 20..=i];
+                if !w.iter().all(|v| v.is_finite()) { continue; }
+                let avg = w.iter().sum::<f64>() / 21.;
+                let d = if avg > 1.25 { 1. } else if avg < 1. { -1. } else { continue };
+                if cur.as_ref().is_some_and(|p| p.dir == d) { continue; }
+                if let Some(p) = cur.take() { close(p, i + 1, x.o[i + 1], i, "opposite TRIN signal", &mut out); }
+                cur = Some(trade(d, i + 1, x.o[i + 1], "open", i));
             }
         }
         "fgsmc_max_pain" => {

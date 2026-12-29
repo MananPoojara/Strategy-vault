@@ -1388,7 +1388,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "ss_holy_grail_intraday" => vec![p("tf", "Bar length, minutes", 60.0, 15.0, 60.0, 15.0), p("adx_min", "ADX(14) above", 30.0, 20.0, 40.0, 5.0), p("swing_n", "Swing target = extreme of N bars", 20.0, 5.0, 40.0, 5.0), side(), tick()],
         "ss_smart_money_index" => vec![p("threshold_pct", "Day's reading beyond ± % (20 Dow pts ≈ 0.4%)", 0.4, 0.1, 1.0, 0.1), side()],
         "ss_tick_extreme_next_day" => vec![p("level", "TICK beyond ±", 400.0, 300.0, 1000.0, 50.0), side()],
-        "ss_arms_index_5ma" | "ss_arms_index_5ma_nse" => vec![p("avg_len", "TRIN moving average days", 5.0, 3.0, 10.0, 1.0), p("buy_level", "Buy: average above", 1.2, 1.0, 1.6, 0.05),
+        "ss_arms_index_5ma" | "ss_arms_index_5ma_nse" => vec![p("avg_len", "TRIN moving average days", 5.0, 3.0, 10.0, 1.0), p("buy_level", "Buy: average above", 1.2, 1.0, 1.8, 0.05),
             p("sell_level", "Sell: average below", 0.8, 0.5, 1.0, 0.05), p("hold", "Out on the close N days later (book: one to three)", 3.0, 1.0, 3.0, 1.0), side()],
         "ss_ad_market_buster" | "ss_ad_market_buster_nse" => vec![p("ad_avg", "A-D average days", 3.0, 2.0, 5.0, 1.0), p("rsi_len", "RSI period", 3.0, 2.0, 5.0, 1.0), p("ob", "Overbought", 70.0, 60.0, 85.0, 5.0),
             p("os", "Oversold", 30.0, 15.0, 40.0, 5.0), p("thrust", "Max one-day RSI change", 40.0, 20.0, 60.0, 5.0), p("ema_len", "Trend EMA", 100.0, 50.0, 200.0, 10.0),

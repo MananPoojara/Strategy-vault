@@ -11,10 +11,12 @@ use super::rbtie::{mk, target_trades};
 use super::svtvc::sma_exact as sma;
 
 /// Admitted ids (authors/titles-1030/K6w/k6_ref.py (header)).
-pub const REVIEWED: &[&str] = &["kzmsf_macd_hist", "kzmsf_no_name_1", "kzmsf_smi", "kzmsf_stochrsi_macd", "kzmsf_goedde", "kzmsf_obtr", "kzmsf_obtr_lines"];
+pub const REVIEWED: &[&str] = &["kzmsf_macd_hist", "kzmsf_no_name_1", "kzmsf_smi", "kzmsf_stochrsi_macd", "kzmsf_goedde", "kzmsf_obtr", "kzmsf_obtr_lines", "kzmsf_ema13_55", "kzmsf_bb34", "kzmsf_ama_bands", "kzmsf_vidya_band", "kzmsf_coppock_lt"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE_M: &str = "[Declared readings] MetaStock MACD() = exponential averages of the close at 15% and 7.5% (12/26 bars); the histogram = MACD() - Mov(MACD(),9,E), the averages seeded with the simple average of their first values. Stoch(5,3) = MetaStock's 5-day %K slowed over 3 days. The printed system options (Entry and Exit price = Open, Delay 0, Positions Both) mean: the conditions use yesterday's values (Ref(...,-1)) and fill at today's open. There are no close rules, so each opposite entry reverses the position; when neither condition holds the position is kept. Not coded: the 'KAMELEON' variant that switches on the system's own equity curve. Daily bars; indices, ETFs and US/India stocks are a declared application; no results printed.";
+const NOTE_R: &str = " All fills at the close; an opposite signal reverses, no signal keeps the position. Averages and bands run over the whole history before the start date. No results printed; indices, ETFs and US/India stocks are a declared application.";
+
 const NOTE_N: &str = "[Declared readings] Code read as printed: Mov(C-1,5,S) is the 5-day simple average of the close minus 1 price unit (Lindstedt: 'I have guessed what you mean by 1 day horizontal shift'); option: yesterday's 5-day average. Stoch(5,3) = MetaStock's 5-day %K slowed over 3 days (Andersen's 'double smoothing' is not coded; Lindstedt did not know it). The printed close rule ValueWhen(1,HIGH1,L) would always return today's low and never exit, so it is read as the request states it: exit when the close is below the low of the bar with the highest high since the latest entry signal (the code's HighestSince; a later bar with an equal high counts); option: since the actual entry, as Andersen worded it. Long only; signals and fills at the close (MetaStock defaults); a new entry signal while long only resets the reference bar. Lindstedt tested it on Swedish stocks and prints no figures; indices, ETFs and US/India stocks are a declared application. [Unstated choices, honest count 6 (R4 #400/#408)] (1) Mov(C-1,5,S) reading (stated above); (2) exit rule ValueWhen reading (stated above); (3) HighestSince equal-high tie (stated above); (4) long only (stated above); (5) fills at close (stated above); (6) new signal while long resets reference (stated above).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -30,6 +32,26 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Enter Long: C> Ref(H,-1) AND C> Mov(C-1,5,S) AND Stoch(5,3)>Ref(Stoch(5,3),-1)\"",
             "X|\"Close Long: HIGH1:=HighestSince(1,C>Ref(H,-1) AND C> Mov(C-1,5,S) AND Stoch(5,3)>Ref(Stoch(5,3),-1),H); C<ValueWhen(1,HIGH1,L)\"",
             "X|Andersen's rule: \"To days close is lower than the low of the highest bar since enter long\""], NOTE_N),
+        d("kzmsf_ema13_55", "Wasowski: cross of the 13-day EMA on the side of the 55-day EMA", "Long/Short", &[
+            "E|\"Cross(close,mov(c,13,e)) and close>mov(c,55,e)\"",
+            "E|Sell zone: \"Cross(mov(c,13,e),close) and close<mov(c,55,e)\"",
+            "X|No exit is printed; our reading: the sell signal closes the long"], "Declared choices (2): the opposite signal is the exit; long and short (option long_only)."),
+        d("kzmsf_bb34", "Wasowski local oversold / overbought: Bollinger 34, 2.618", "Long/Short", &[
+            "E|Local oversold: \"low < BbandBot(c,34,e,2.618)\"",
+            "E|Local overbought: \"High >BbandBot(c,34,e,2.618)\", printed with the bottom band; read as the top band",
+            "X|No exit is printed; our reading: the opposite signal closes the position"], "Declared choices (3): a touch of the band is the signal; oversold buys, overbought sells; the opposite signal is the exit (a day touching both keeps the position). Band = 34-day exponential average +/- 2.618 population standard deviations of the last 34 closes."),
+        d("kzmsf_ama_bands", "Kaufman adaptive average with Bollinger bands: break of the upper buys, of the lower sells", "Long/Short", &[
+            "F|\"Periods 10; Fast end factor 0.666; Slow end factor 0.0645\", smoothing = the blended factor squared",
+            "E|\"Buy - Reference the KAMA custom indicator in Bollinger bands top formula\"; \"Sell - ... bottom formula\"",
+            "X|No exit is printed; our reading: the opposite signal closes the position"], "Declared choices (3): band of the adaptive average itself, 20 days, 2 standard deviations; the signal is a close crossing the band. The average is seeded with the close of bar 10."),
+        d("kzmsf_vidya_band", "Chande VIDYA(21,5) with 1% bands: long above, short below", "Long/Short", &[
+            "F|\"SC*AbsCMO*CLOSE+(1-(SC*AbsCMO))*PREV\", Length 21, Smooth 5, SC = 2/(Smooth+1)",
+            "E|Bull: \"C>(Vidya*1.01)\"; Bear: \"C<(VIDYA*.99)\"; between them \"Pause\"",
+            "X|No exit is printed; our reading: the opposite day closes the position"], "Declared choices (2): a bull day buys and a bear day sells; a pause day keeps the position."),
+        d("kzmsf_coppock_lt", "Ton Maas Coppock, 3-week version, with a 14-day trigger", "Long/Short", &[
+            "F|\"Mov((CLOSE-Ref(C,-300))/(Ref(C,-300)*0.01)+(CLOSE-Ref(C,-240))/(Ref(C,-240)*0.01),15,W)\"",
+            "E|\"Overlay for trigger with a 14-day SMA\"",
+            "X|No exit is printed; our reading: the opposite cross closes the position"], "Declared choices (3): the 300, 240 and 15 of the formula are daily bars; buy when the curve crosses above the trigger, sell when it crosses below; the opposite cross is the exit."),
     ];
     v.extend([
         d("kzmsf_smi", "Blau Stochastic Momentum Index SMI(13,25,2) against its signal line", "Long/Short",
@@ -60,6 +82,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kzmsf_goedde" => Some(("kzmsf_goedde", "Goedde regression screen", "63 bars")),
         "kzmsf_obtr" => Some(("kzmsf_obtr", "On Balance True Range", "divergence and EMA9 cross")),
         "kzmsf_obtr_lines" => Some(("kzmsf_obtr", "On Balance True Range", "three lines with MACD and stochastic")),
+        "kzmsf_ema13_55" => Some(("kzmsf_ema13_55", "Wasowski EMA13 / EMA55", "close cross with trend side")),
+        "kzmsf_bb34" => Some(("kzmsf_bb34", "Wasowski Bollinger 34 / 2.618", "local extremes")),
+        "kzmsf_ama_bands" => Some(("kzmsf_ama_bands", "Kaufman AMA bands", "AMA 10, bands 20 / 2")),
+        "kzmsf_vidya_band" => Some(("kzmsf_vidya_band", "VIDYA 21,5 band", "1% either side")),
+        "kzmsf_coppock_lt" => Some(("kzmsf_coppock_lt", "Ton Maas Coppock LT", "300 + 240 ROC, WMA 15, SMA 14")),
         _ => None,
     }
 }
@@ -75,6 +102,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kzmsf_goedde" => Some(vec![p("exit", "Sell above this oscillator value", 14., -5., 30., 1.)]),
         "kzmsf_obtr" => Some(vec![p("strength", "Bars each side of a swing", 2., 1., 10., 1.), p("rsi", "RSI length", 14., 2., 30., 1.)]),
         "kzmsf_obtr_lines" => Some(Vec::new()),
+        "kzmsf_ema13_55" => Some(vec![p("long_only", "Long only (0/1)", 0., 0., 1., 1.)]),
+        "kzmsf_bb34" => Some(vec![p("n", "Band days", 34., 10., 60., 1.), p("k", "Standard deviations", 2.618, 1., 4., 0.001)]),
+        "kzmsf_ama_bands" => Some(vec![p("n", "Band days", 20., 5., 60., 1.), p("k", "Standard deviations", 2., 1., 4., 0.25)]),
+        "kzmsf_vidya_band" => Some(vec![p("band", "Band, percent", 1., 0., 5., 0.25)]),
+        "kzmsf_coppock_lt" => Some(vec![p("trigger", "Trigger average days", 14., 2., 50., 1.)]),
         _ => None,
     }
 }
@@ -177,6 +209,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }));
     }
     let (c, n) = (&x.c, x.c.len());
+    if !matches!(id, "kzmsf_macd_hist" | "kzmsf_no_name_1") {
+        return Some(target_trades(x, &reversals(id, x, &g), from, to, false, "reverse"));
+    }
     let st = stoch(x, 5, 3);
     if id == "kzmsf_macd_hist" {
         let m = macd(c);
@@ -207,13 +242,83 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// Position wanted at each close by the five stop-and-reverse cards of R4 #1236; 0 until the first signal.
+fn reversals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Vec<i8> {
+    let (c, n) = (&x.c, x.c.len());
+    // (middle, standard deviation of the last `len` values of v around their own mean)
+    let sd = |v: &[f64], len: usize, i: usize| -> Option<(f64, f64)> {
+        let w = v.get((i + 1).checked_sub(len)?..=i)?;
+        let m = w.iter().sum::<f64>() / len as f64;
+        Some((m, (w.iter().map(|q| (q - m).powi(2)).sum::<f64>() / len as f64).sqrt())).filter(|q| q.0.is_finite())
+    };
+    let mut sig = vec![0i8; n];
+    match id {
+        "kzmsf_ema13_55" => {
+            let (a, b) = (ema(c, 13), ema(c, 55));
+            let sell = if g("long_only").round() >= 1. { 2 } else { -1 }; // 2 = go flat
+            for i in 1..n {
+                if c[i] > a[i] && c[i - 1] <= a[i - 1] && c[i] > b[i] { sig[i] = 1; }
+                if c[i] < a[i] && c[i - 1] >= a[i - 1] && c[i] < b[i] { sig[i] = sell; }
+            }
+        }
+        "kzmsf_bb34" => {
+            let (len, k) = (g("n").round().max(2.) as usize, g("k"));
+            let mid = ema(c, len);
+            for i in 0..n {
+                let Some((_, s)) = sd(c, len, i) else { continue };
+                let (lo, hi) = (x.l[i] < mid[i] - k * s, x.h[i] > mid[i] + k * s);
+                if lo != hi { sig[i] = if lo { 1 } else { -1 }; }
+            }
+        }
+        "kzmsf_ama_bands" => {
+            let mut a = vec![f64::NAN; n];
+            for i in 10..n {
+                if i == 10 { a[i] = c[i]; continue; }
+                let noise: f64 = (i - 9..=i).map(|j| (c[j] - c[j - 1]).abs()).sum();
+                let er = if noise > 0. { (c[i] - c[i - 10]).abs() / noise } else { 0. };
+                let sm = (0.666 * er + 0.0645 * (1. - er)).powi(2);
+                a[i] = c[i] * sm + (1. - sm) * a[i - 1];
+            }
+            let (len, k) = (g("n").round().max(2.) as usize, g("k"));
+            let band: Vec<(f64, f64)> = (0..n).map(|i| sd(&a, len, i).map_or((f64::NAN, f64::NAN), |(m, s)| (m + k * s, m - k * s))).collect();
+            for i in 1..n {
+                if c[i] > band[i].0 && c[i - 1] <= band[i - 1].0 { sig[i] = 1; }
+                if c[i] < band[i].1 && c[i - 1] >= band[i - 1].1 { sig[i] = -1; }
+            }
+        }
+        "kzmsf_vidya_band" => {
+            let (mut v, band) = (vec![0.0f64; n], g("band") / 100.);
+            for i in 0..n {
+                if i <= 21 { v[i] = c[i]; continue; }
+                let (mut u, mut d) = (0.0f64, 0.0f64);
+                for j in i - 20..=i { let ch = c[j] - c[j - 1]; if ch > 0. { u += ch } else { d -= ch } }
+                let w = 2. / 6. * if u + d > 0. { (u - d).abs() / (u + d) } else { 0. };
+                v[i] = w * c[i] + (1. - w) * v[i - 1];
+                if c[i] > v[i] * (1. + band) { sig[i] = 1; } else if c[i] < v[i] * (1. - band) { sig[i] = -1; }
+            }
+        }
+        "kzmsf_coppock_lt" => {
+            let roc: Vec<f64> = (0..n).map(|i| if i >= 300 { 100. * (c[i] / c[i - 300] - 1.) + 100. * (c[i] / c[i - 240] - 1.) } else { f64::NAN }).collect();
+            let cur: Vec<f64> = (0..n).map(|i| if i >= 314 { (0..15).map(|k| (15 - k) as f64 * roc[i - k]).sum::<f64>() / 120. } else { f64::NAN }).collect();
+            let trg = sma(&cur, g("trigger").round().max(1.) as usize);
+            for i in 1..n {
+                if cur[i] > trg[i] && cur[i - 1] <= trg[i - 1] { sig[i] = 1; }
+                if cur[i] < trg[i] && cur[i - 1] >= trg[i - 1] { sig[i] = -1; }
+            }
+        }
+        _ => {}
+    }
+    let mut pos = 0i8;
+    sig.iter().map(|&s| { if s != 0 { pos = if s == 2 { 0 } else { s }; } pos }).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Row;
     #[test]
     fn archive_rules_of_r4_1236_run() {
-        let ids: Vec<&str> = REVIEWED[2..].iter().copied().filter(|id| *id != "kzmsf_goedde").collect();
+        let ids = ["kzmsf_smi", "kzmsf_stochrsi_macd", "kzmsf_obtr", "kzmsf_obtr_lines"];
         super::super::nijat::tests::sane(run, &ids);
         // the screen wants a slope above 0.5 % a day with the close 5-15 % under its line: a steep rise with deep swings
         let c = |i: usize| 100. * (0.008 * i as f64 + 0.18 * (i as f64 / 7.).sin()).exp();
@@ -237,6 +342,17 @@ mod tests {
         let m = run("kzmsf_macd_hist", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(m.is_empty(), "MACD needs 26 + 9 bars");
         assert!(run("kzmsf_x", &x, 0, 5, &Params::new()).is_none());
+    }
+    #[test]
+    fn ema13_55_and_vidya_reverse_on_their_signals() {
+        // flat warm-up past the 55-day EMA seed, a jump above both averages, then a drop below both
+        let close: Vec<f64> = (0..70).map(|i| if i < 60 { 10. } else if i < 65 { 12. } else { 7. }).collect();
+        let r: Vec<Row> = close.iter().enumerate().map(|(i, &c)| Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: c, high: c, low: c, close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        for id in ["kzmsf_ema13_55", "kzmsf_vidya_band"] {
+            let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
+            assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(1., 60, 65), (-1., 65, 69)], "{id}");
+        }
     }
 }
 

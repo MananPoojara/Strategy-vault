@@ -238,6 +238,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"Key Reversal. The current high (low) was above (below) the prior high (low), and the current close was below (above) the prior close\" (Kaufman, The New Commodity Trading Systems and Methods, 1987, p.295)",
             "E|\"a short position can be entered on the close of a downward key reversal day\" (p.297)",
             "X|\"then closed out on the open or sometime during the following day\" (p.297)",
+            "F|Option stop (off): \"A typical stop when using reversal day bars is to use the low of the day (in an upward reversal) for an exit.\" (Link, High Probability Trading, p.164); mirrored at the high for the short",
         ], "[Unstated, R4 #339: (1) the 1-day filter of p.295 is applied (yesterday's close moved against the reversal), the filter Table 13-15 summarises; (2) the exit is the next open, the first of the two p.297 names (option: next close); (3) only the short trade is printed; the mirrored long on an upward key reversal is an option, off by default.] The book says the reversal \"does not stand alone as a trading method\" (p.297). Its figures (p.296) are day counts, not money results, so nothing is compared as a result. Do not read the high percentages as success rates: in Table 13-14 (T-bonds) the 77% and 81% are 98 of 126 and 75 of 92, the share of the continuing days that the 1-day filter keeps; 63% of all 199 reversals down continued at the next open and 46% at the next close. Table 13-15 repeats the 77% and 81% for T-bonds and prints 88% and 83% for 79 S&P reversals. Independent recomputation of the default on Norgate &SP (1982-05-05 to 2020-09-10): 1,203 shorts, 640 lower at the next open (53%), sum +298.2 points before costs; covering at the next close instead: 513 winners, -939.35 points."),
         d("kftsm_donchian_4wk", "Donchian Four-Week Rule", "Ch 5 · N-day breakout", "Long/Short", Live, &[
             "E|\"1. Go long (and cover shorts) when the current price exceeds the highs of the previous four full calendar weeks.\" (p.177)",
@@ -717,9 +718,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_counter_2ma" => vec![p("slow", "Long-term average", 40., 3., 250., 1.), p("fast", "Short-term average", 5., 2., 100., 1.), p("lag", "Entry delay (days)", 0., 0., 1., 1.), p("exit", "Exit: 0 = long-average cross, 1 = only on the opposite entry", 0., 0., 1., 1.)],
         "kftsm_rvi" => vec![p("n", "Calculation period", 10., 2., 60., 1.)],
         "kftsm_cambridge_hook" => vec![p("rsi", "RSI period", 14., 2., 30., 1.), p("level", "Overbought level (buy side: 100 - level)", 60., 50., 90., 5.)],
-        "kftsm_two_ma_price" | "kftsm_two_trend" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.)],
+        "kftsm_two_ma_price" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.)],
+        "kftsm_two_trend" => vec![p("fast", "Faster average", 3., 2., 100., 1.), p("slow", "Slower average", 10., 3., 250., 1.),
+            p("exit", "1 = hold until both trendlines point the other way (Rotella pdf 244)", 0., 0., 1., 1.)],
         "kftsm_keyrev_day" => vec![p("filter", "1-day filter: yesterday moved against the reversal (0 = none)", 1., 0., 1., 1.),
-            p("exit", "Exit on the next day's: 0 open, 1 close", 0., 0., 1., 1.), p("long", "Also buy upward key reversals (mirror, not printed)", 0., 0., 1., 1.)],
+            p("exit", "Exit: 0 next open, 1 next close, 2 opposite signal (Rotella pdf 314)", 0., 0., 2., 1.), p("long", "Also buy upward key reversals (mirror, not printed)", 0., 0., 1., 1.), p("beyond", "0 = as printed by Kaufman; Rotella pdf 314: 1 = open also beyond the prior extreme, 2 = close beyond the prior opposite extreme (also the strong form of Drummond p.549)", 0., 0., 2., 1.),
+            p("stop", "Stop at the reversal day's high (buys: low): 0 off, 1 on (Link p.164). Acts only with exit = 1; the next-open exit comes first", 0., 0., 1., 1.),
+            p("heavy", "Heavy volume only: above the 20-day average (our reading; Drummond names no multiple; no volume = no trade)", 0., 0., 1., 1.)],
         "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.), p("minor", "1 = Keltner minor-trend rule: break of the previous bar's high or low, no close test, always reverse (pp.246-247); N is not used", 0., 0., 1., 1.)],
         "kftsm_swg" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25)],
         "kftsm_swing" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("active", "Rule (p.149): 0 = conservative, break of the previous swing high / low; 1 = active, on the new swing, next open (SPX, NDX and DJI then start where opens are real: 2014, 2001, 2016)", 0., 0., 1., 1.)],
@@ -1678,7 +1683,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut b = Bk::new(x, from, to);
             for i in 1..=to {
                 if f[i] == sl[i] && f[i] != 0 && f[i - 1] == -f[i] { b.at_close(i, f[i], "faster trendline turned"); }
-                else if (b.pos() != 0) && f[i] == -sl[i] { b.at_close(i, 0, "trendlines in opposite directions"); }
+                else if u("exit") == 0 && b.pos() != 0 && f[i] == -sl[i] { b.at_close(i, 0, "trendlines in opposite directions"); }
             }
             b.done()
         }
@@ -1923,7 +1928,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             b.done()
         }
         "kftsm_parabolic" => parabolic(x, from, to, g("afmin"), g("afinc"), g("afmax")),
-        "kftsm_keyrev_day" => key_reversal_day(x, from, to, g("filter") >= 0.5, g("exit") >= 0.5, g("long") >= 0.5),
+        "kftsm_keyrev_day" => key_reversal_day(x, from, to, g("filter") >= 0.5, g("exit").round() as u8, g("long") >= 0.5, g("beyond").round() as u8, g("stop") >= 0.5, g("heavy") >= 0.5),
         "kftsm_directional_parabolic" => directional_parabolic(x, from, to, u("level") == 1, u("revision") == 1),
         "kftsm_regression_channel" => regression_channel(x, from, to, g("swing") / 100., u("reverse") == 1),
         "kftsm_season_windows" => season_windows(x, from, to, u("year") == 1),
@@ -2173,13 +2178,25 @@ fn outside_day(x: &Ctx, from: usize, to: usize, len: usize, hold: usize, code_st
     b.done()
 }
 
-fn key_reversal_day(x: &Ctx, from: usize, to: usize, filter: bool, exit_close: bool, long: bool) -> Vec<Trade> {
+/// exit: 0 next open, 1 next close, 2 opposite signal. beyond (Rotella pdf 314): 1 = open also beyond the prior extreme, 2 = close beyond the prior opposite extreme.
+#[allow(clippy::too_many_arguments)]
+fn key_reversal_day(x: &Ctx, from: usize, to: usize, filter: bool, exit: u8, long: bool, beyond: u8, stop: bool, heavy: bool) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut b = Bk::new(x, from, to);
     for i in from.max(2)..=to {
-        if b.pos() != 0 { b.exit(i, if exit_close { c[i] } else { o[i] }, "next day"); }
-        if h[i] > h[i - 1] && c[i] < c[i - 1] && (!filter || c[i - 1] > c[i - 2]) { b.at_close(i, -1, "downward key reversal"); }
-        else if long && l[i] < l[i - 1] && c[i] > c[i - 1] && (!filter || c[i - 1] < c[i - 2]) { b.at_close(i, 1, "upward key reversal"); }
+        // exit < 2: the trade is one day old, so bar i - 1 is the reversal day; a stop fills at its level, or the open if gapped
+        let d = b.pos();
+        if exit < 2 && d != 0 {
+            let hit = stop && exit == 1 && if d < 0 { h[i] > h[i - 1] } else { l[i] < l[i - 1] };
+            if hit { b.exit(i, if d < 0 { o[i].max(h[i - 1]) } else { o[i].min(l[i - 1]) }, "stop at the reversal day's extreme"); }
+            else { b.exit(i, if exit == 1 { c[i] } else { o[i] }, "next day"); }
+        }
+        let vol = |k: usize| x.r[k].volume.unwrap_or(f64::NAN);
+        if heavy && !(i >= 20 && vol(i) * 20. > (i - 20..i).map(vol).sum::<f64>()) { continue; }
+        let sell = match beyond { 1 => o[i] > h[i - 1], 2 => c[i] < l[i - 1], _ => true };
+        let buy = match beyond { 1 => o[i] < l[i - 1], 2 => c[i] > h[i - 1], _ => true };
+        if sell && h[i] > h[i - 1] && c[i] < c[i - 1] && (!filter || c[i - 1] > c[i - 2]) { b.at_close(i, -1, "downward key reversal"); }
+        else if long && buy && l[i] < l[i - 1] && c[i] > c[i - 1] && (!filter || c[i - 1] < c[i - 2]) { b.at_close(i, 1, "upward key reversal"); }
     }
     b.done()
 }
@@ -2956,6 +2973,10 @@ mod tests {
         let t = |p: Params| run("kftsm_keyrev_day", &x, 0, 3, &p).unwrap().iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect::<Vec<_>>();
         assert_eq!(t(Params::new()), vec![(-1., 2, 101., 3, 99.)]);
         assert_eq!(t(Params::from([("exit".to_string(), 1.)])), vec![(-1., 2, 101., 3, 98.)]);
+        r[3].high = 105.; // above the reversal day's high (104): covered there
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kftsm_keyrev_day", &x, 0, 3, &Params::from([("exit".to_string(), 1.), ("stop".to_string(), 1.)])).unwrap();
+        assert_eq!((t[0].exit_i, t[0].exit_px), (3, 104.));
     }
     #[test]
     fn ma_direction_and_ndb_windows() {

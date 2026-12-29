@@ -1224,6 +1224,7 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("aqmt_ema50", true, true),
     ("brussee_price_dividend", true, true),
     ("fidmm_ema04", true, true),
+    ("ggeai_mom_3_6_12", true, true),
     ("ilass_nasdaq_sma50", true, true),
     ("ilass_nasdaq_sma50_half", true, true),
     ("ivavpci_ma_cross", true, true),
@@ -1696,7 +1697,7 @@ fn run_card(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
                 "short_strong" => {
                     let (rs, rise, gt) = (rsi(), pct("rise"), g("rsi_gt"));
-                    Box::new(move |i| i >= 2 && c[i] / c[i - 2] - 1.0 > rise && rs[i] > gt)
+                    Box::new(move |i| i >= 2 && dm_gt(c[i], c[i - 2] * (1.0 + rise), c[i - 2]) && rs[i] > gt) // R4 #1241, #924: exactly 3 % is not "greater than"
                 }
                 _ => {
                     let (rs, s, d, gt) = (rsi(), x.vix.stretched(-g("stretch")), u("days"), g("rsi_gt"));

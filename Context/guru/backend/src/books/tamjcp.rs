@@ -218,6 +218,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     has(id).then(|| vec![ParamDef { key: "n", label: "Trend average (days; 24, p.223)", def: 24., min: 5., max: 100., step: 1. },
         ParamDef { key: "filter", label: "0 none (default); 1 MACD 5/34/5 as printed (signal above MACD = buy); 2 RSI 50; 3 RSI 30/70; 4 stochastic 21; 5 %R 9; 6 CCI 0; 7 CCI 100; 8 volume spike; 9 Bollinger 20,2; 10 MACD usual reading, book prints the reverse", def: 0., min: 0., max: 10., step: 1. }, crate::connors::fill_param()]).map(|mut v| {
+        if id == "tamjc_records" { v.push(ParamDef { key: "confirm", label: "0 = closes beyond two candles (p.153); 1 = a hammer or doji within 2 days, stop on the close (Person, Complete Guide p.80-81)", def: 0., min: 0., max: 1., step: 1. }); }
         if id == "tamjc_threemethods" { v.push(ParamDef { key: "rest", label: "Rest days: 0 one to five (default, p.172); 3 exactly three", def: 0., min: 0., max: 3., step: 3. }); }
         if id == "tamjc_mathold" { v.push(ParamDef { key: "breakout", label: "Close above the highest high of the last 4 candles (default, p.177) or 2 (p.176 rule 6)", def: 4., min: 2., max: 4., step: 2. }); }
         v
@@ -486,6 +487,25 @@ fn long_setup(id: &str, x: &Ctx, i: usize, p: &Params) -> (Side, Side) {
     out
 }
 
+/// R4 #1232 (Person p.80-81): after 8 to 10 consecutive lower lows (higher highs) a hammer or doji (shooting star or doji) within two days.
+/// Returns the lowest low (highest high) from the start of the run to candle `i`.
+fn records_reversal(x: &Ctx, i: usize, up: bool) -> Option<f64> {
+    if i < 14 { return None; }
+    let turn = |j: usize| { let b = K::at(x, j); let (long, short) = if up { (b.lower(), b.upper()) } else { (b.upper(), b.lower()) };
+        b.doji() || (b.range() > 0.0 && long >= 2.0 * b.body() && short <= b.tol()) };
+    let further = |j: usize| if up { x.l[j] < x.l[j - 1] } else { x.h[j] > x.h[j - 1] };
+    if !turn(i) { return None; }
+    for d in 1..=2usize {
+        if d == 2 && turn(i - 1) { return None; } // already taken the day before
+        let e = i - d;
+        let run = (0..e).take_while(|&n| further(e - n)).count();
+        if (8..=10).contains(&run) {
+            return Some((e - run..=i).map(|j| if up { x.l[j] } else { x.h[j] }).fold(if up { f64::INFINITY } else { f64::NEG_INFINITY }, |a, b| if up { a.min(b) } else { a.max(b) }));
+        }
+    }
+    None
+}
+
 /// The book's chapter 7 filters; `false` = that side may not be entered on candle `i`.
 fn filtered(x: &Ctx, f: u8) -> Box<dyn Fn(usize, bool) -> bool> {
     let c = x.c.clone();
@@ -549,7 +569,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let f = p.get("filter").copied().unwrap_or(0.) as u8;
     let allow = filtered(x, f);
     // the overbought / oversold readings (and the spike sale) are reversals: no average rule at entry
-    let reversal = matches!(f, 3 | 5 | 7 | 8 | 9) || id == "tamjc_spike";
+    let person = id == "tamjc_records" && p.get("confirm").is_some_and(|v| *v >= 0.5);
+    let reversal = matches!(f, 3 | 5 | 7 | 8 | 9) || id == "tamjc_spike" || person;
     let mut pos = Book::new();
     let mut stop = f64::NAN;
     let close_fill = crate::connors::at_close(p);
@@ -560,12 +581,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let s = pos.side();
         if s != 0. && i >= held_from {
             let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
-            if s > 0. && l <= stop { pos.exit(i, o.min(stop), "stop"); }
+            if person && s * (x.c[i] - stop) < 0. { pos.exit(i, x.c[i], "close beyond the extreme"); }
+            else if person && s * (x.c[i] - m[i]) < 0. && s * (x.c[i - 1] - m[i - 1]) >= 0. { if let Some((j, px, _)) = fill(i) { pos.exit(j, px, "trend turned"); } }
+            else if person {}
+            else if s > 0. && l <= stop { pos.exit(i, o.min(stop), "stop"); }
             else if s < 0. && h >= stop { pos.exit(i, o.max(stop), "stop"); }
             else if (s > 0. && x.c[i] < m[i] && x.c[i - 1] >= m[i - 1]) || (s < 0. && x.c[i] > m[i] && x.c[i - 1] <= m[i - 1]) { if let Some((j, px, _)) = fill(i) { pos.exit(j, px, "trend turned"); } }
         }
         if pos.side() != 0. { continue; }
-        let (up, dn) = setup(id, x, i, p);
+        let (up, dn) = if person {
+            (records_reversal(x, i, true).map(|st| (f64::NEG_INFINITY, st)), records_reversal(x, i, false).map(|st| (f64::INFINITY, st)))
+        } else { setup(id, x, i, p) };
         if let Some((_, st)) = up.filter(|v| x.c[i] > v.0 && (reversal || x.c[i] > m[i]) && allow(i, true)) {
             if let Some((j, px, k)) = fill(i) { pos.enter(1., j, px, k); stop = st; held_from = j.max(i + 1); }
         } else if let Some((_, st)) = dn.filter(|v| x.c[i] < v.0 && (reversal || x.c[i] < m[i]) && allow(i, false)) {

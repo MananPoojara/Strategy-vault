@@ -126,7 +126,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dowch_ema50" => return Some(vec![p("n", "EMA length in days (printed 50)", 50., 5., 200., 1.)]),
         "dowch_appel" => return Some(vec![p("level", "MACD level (S&P 2.5, NYSE 1.2)", 2.5, 0.1, 100., 0.1)]),
         "dowch_keyrev" => return Some(vec![p("look", "Days for a new high or low", 20., 2., 250., 1.)]),
-        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_symtri" | "dowch_rtri" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" | "dowch_support" | "dowch_madip" => return Some(vec![]),
+        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_rtri" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" | "dowch_support" | "dowch_madip" => return Some(vec![]),
+        "dowch_symtri" => return Some(vec![p("direction", "1 = only the side of the trend before the pattern, as a continuation (Rotella pdf 215; trend = 50 bars, our reading)", 0., 0., 1., 1.)]),
         "dowch_flag" => return Some(vec![p("vol2", "1 = the pole needs twice the average volume of the 20 days before it (Nassar, Ordinary People, Extraordinary Profits p.119)", 0., 0., 1., 1.),
             p("days310", "1 = the pause lasts 3 to 10 days, not 5 to 15 (Nassar p.119)", 0., 0., 1., 1.)]),
         "dowch_rect" => return Some(vec![p("weeks", "1 = the Rectangle lasts 2 weeks to 6 months, first Reversal to breakout (Nassar p.115)", 0., 0., 1., 1.),
@@ -521,8 +522,13 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Tr
         }
         while k < sw.len() && sw[k].0 == i {
             k += 1;
-            let new = setups(id, x, &sw[..k]);
+            let mut new = setups(id, x, &sw[..k]);
             if !new.is_empty() {
+                // a pattern against the trend still replaces the older one
+                if id == "dowch_symtri" && on("direction") {
+                    let f = sw[k - 4].1;
+                    new.retain(|s| f >= 50 && x.c[f] != x.c[f - 50] && (s.d > 0.) == (x.c[f] > x.c[f - 50]));
+                }
                 armed = new;
                 broke = None;
                 // weeks: 10 to 126 sessions from the first of the four Reversals

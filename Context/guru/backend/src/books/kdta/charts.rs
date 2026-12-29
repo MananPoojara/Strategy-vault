@@ -14,7 +14,7 @@ impl Order {
 }
 
 /// Orders that become live after the swing list changed. `tol`: how close "the same price" is (fraction).
-fn setup(id: &str, p: &[P], tol: f64) -> Vec<Order> {
+fn setup(id: &str, p: &[P], tol: f64, p123: bool) -> Vec<Order> {
     let n = p.len();
     let same = |a: f64, b: f64| (a - b).abs() <= tol * a.abs().min(b.abs());
     let flat = |dir: f64, at: f64, stop: f64, height: f64| Order { dir, at, slope: 0.0, from: 0, stop, height };
@@ -23,7 +23,9 @@ fn setup(id: &str, p: &[P], tol: f64) -> Vec<Order> {
         "kdta_double" if n >= 4 => {
             let (before, a, mid, b) = (p[n - 4].1, p[n - 3], p[n - 2].1, p[n - 1]);
             let d = if b.2 { -1.0 } else { 1.0 }; // +1 double bottom
-            if !same(a.1, b.1) || d * (before - mid) <= 0.0 { return vec![]; }
+            // Person p.140-141: point 3 is higher (lower) than point 1 and holds the 0.618 retracement of leg 1-2
+            let shape = if p123 { d * (b.1 - a.1) > 0.0 && (mid - b.1) / (mid - a.1) <= 0.618 } else { same(a.1, b.1) };
+            if !shape || d * (before - mid) <= 0.0 { return vec![]; }
             let ext = if d > 0.0 { a.1.min(b.1) } else { a.1.max(b.1) };
             vec![flat(d, mid, ext, (mid - ext).abs())]
         }
@@ -60,7 +62,10 @@ fn setup(id: &str, p: &[P], tol: f64) -> Vec<Order> {
             if -d * (brk - other) <= 0.0 { return vec![]; }
             let height = (q[0].1 - q[1].1).abs();
             let stop = if q[4].2 == (d < 0.0) { q[4].1 } else { q[3].1 };
-            vec![Order { dir: d, at, slope: brk, from, stop, height }]
+            // second order (R4 #1232, used only with dir=break): the other line, stop at the last swing across from it
+            let (at2, from2) = if three { (q[1].1, q[1].0) } else { (q[0].1, q[0].0) };
+            let stop2 = if q[4].2 == (d > 0.0) { q[4].1 } else { q[3].1 };
+            vec![Order { dir: d, at, slope: brk, from, stop, height }, Order { dir: -d, at: at2, slope: other, from: from2, stop: stop2, height }]
         }
         _ => vec![],
     }
@@ -69,7 +74,7 @@ fn setup(id: &str, p: &[P], tol: f64) -> Vec<Order> {
 /// `stop`, `entry`, `range`: the Chua options (R4 #1068 rows 1638, 1640, 1643; authors/conv-1123/k2-chua/ref_kdta.py), all off by default.
 /// stop: double = stop at the second extreme, no target, trailed; hns = neckline order only. entry: hns / rectangle wait for the pullback to
 /// the broken line, until filled, the target is reached or a close beyond the stop. range: rectangle trades inside, with the earlier trend.
-pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: bool, entry: bool, range: bool) -> Vec<Trade> {
+pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: bool, entry: bool, range: bool, no_target: bool, two: bool) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     // swings by the bar that confirms them
     let mut at: Vec<Vec<P>> = vec![vec![]; to + 1];
@@ -136,7 +141,7 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: boo
                 }
                 if !hit.is_empty() { orders.clear(); }
                 if hit.len() > 1 { hit.clear(); } // order of the two stops unknown
-            } else if let Some(q) = orders.iter().find(|q| q.dir * (c[i] - q.level(i)) > 0.0).copied() {
+            } else if let Some(q) = orders.iter().find(|q| q.dir * (c[i] - q.level(i)) > 0.0 && (!two || q.dir * (c[i - 1] - q.level(i - 1)) > 0.0)).copied() {
                 orders.clear();
                 if entry && id == "kdta_rectangle" {
                     armed = Some((i, q, just(q.dir, q.level(i)), q.level(i) + q.dir * q.height));
@@ -154,6 +159,7 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: boo
             }
             // no trade when the price is already past the target or the stop
             if let Some(&(d, px, stop, tgt, kind)) = hit.first() {
+                let tgt = if no_target { f64::NAN } else { tgt };
                 if (tgt.is_nan() || d * (tgt - px) > 0.0) && d * (px - stop) > 0.0 {
                     // R4 #1114: a stop entry reaches a target beyond it only after the fill; with the stop also in the bar the order is unknown
                     let (worst, best) = if d > 0.0 { (l[i], h[i]) } else { (h[i], l[i]) };
@@ -171,12 +177,14 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: boo
                 }
                 _ => p.push((m, v, up)),
             }
-            orders = setup(id, &p, tol);
+            orders = setup(id, &p, tol, two);
+            // wedge: `entry` = dir=1, either line may break; otherwise only the line against the wedge
+            if id == "kdta_wedge" && !entry { orders.truncate(1); }
             if !orders.is_empty() {
                 second = p[p.len() - 1].1;
-                if range && id == "kdta_rectangle" {
+                if range && (id == "kdta_rectangle" || id == "kdta_wedge") {
                     // trend = the close at the pattern's first point against the close 50 bars earlier (declared)
-                    let f = p[p.len() - 4].0;
+                    let f = p[p.len() - if id == "kdta_wedge" { 5 } else { 4 }].0;
                     let up = f >= 50 && c[f] > c[f - 50];
                     orders.retain(|q| f >= 50 && c[f] != c[f - 50] && (q.dir > 0.0) == up);
                 }
