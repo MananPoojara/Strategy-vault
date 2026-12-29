@@ -7,6 +7,8 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "dpfgp";
 const ID: &str = "dpfgp_ch7_sp100";
 const OBV: &str = "dpfgp_obv";
+const SEMI: &str = "dpfgp_semicatapult";
+const FUL: &str = "dpfgp_fulcrum";
 
 /// Table 7-4 rows (PDF p.400) for the stocks that are the same company in the vault's current S&P 500 list since 1998: (symbol, box %, high/low chart, trailing stop %, 0 = double-bottom exit)
 const TAB: &[(&str, f64, bool, f64)] = &[
@@ -34,11 +36,28 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"use an arithmetic box size which is 1 % of the range of OBV values\"; 3-box reversal (p.382 of the file)",
             "E|The buy signal on the OBV chart, \"analysed and interpreted in exactly the same way as any other Point and Figure chart\" (p.382); here the double-top buy (an X column passes the previous X column)",
             "X|\"take profits or sell on the first OBV sell signal\" (R4 #1190, p.382): the double-bottom sell"],
-        notes: "Readings the book does not state: the 1 % box is taken from the OBV range of the last 250 days (option span) and the chart is redrawn from that window each day; the buy signal is the double top (the page also shows a broken down trend line and a triple top); fills at the next open. Long only; the adding on later double tops is not run.", claim: None }]
+        notes: "Readings the book does not state: the 1 % box is taken from the OBV range of the last 250 days (option span) and the chart is redrawn from that window each day; the buy signal is the double top (the page also shows a broken down trend line and a triple top); fills at the next open. Long only; the adding on later double tops is not run.", claim: None },
+    StrategyDef { id: SEMI, name: "du Plessis: 1-box semi-catapult, the breakout of a sideways pattern in an uptrend", group: "du Plessis · Point and Figure", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|1-box reversal log chart with the one-step-back: a reversal of one box shares the column when the column holds a single box (pp.96-98)",
+            "E|Buy when an X breaks above the highest X of a sideways pattern entered from below (pp.155-157)",
+            "X|Shallow pattern (\"perhaps 2 to 4 boxes deep\"): stop one box below the low of the pattern; deep pattern: one box below the pivot row, the row with most filled boxes (p.365). In profit: the mirror-image sell signal"],
+        notes: "Readings the book does not state: chart of closes only, dealt at the next open; box 1 %; a pattern is at least 3 columns wide (the printed 3-column example); shallow means up to 4 boxes; the pattern under the resistance starts at the column that first set it; exit in profit on the mirror-image sell. Long only.", claim: None },
+    StrategyDef { id: FUL, name: "du Plessis: 1-box fulcrum bottom, the catapult out of a base after a fall", group: "du Plessis · Point and Figure", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|1-box reversal log chart with the one-step-back: a reversal of one box shares the column when the column holds a single box (pp.96-98)",
+            "E|After a fall into the congestion, buy when an X exceeds the highest X within it (pp.201-205); the fall is at least the pattern's height",
+            "X|Shallow pattern (\"perhaps 2 to 4 boxes deep\"): stop one box below the low of the pattern; deep pattern: one box below the pivot row, the row with most filled boxes (p.365). In profit: the mirror-image sell signal"],
+        notes: "Readings the book does not state: chart of closes only, dealt at the next open; box 1 %; a pattern is at least 3 columns wide (the printed 3-column example); shallow means up to 4 boxes; the pattern under the resistance starts at the column that first set it; exit in profit on the mirror-image sell. Long only.", claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some(("dpfgp_ch7_sp100", "P&F log-scale double top buy, Table 7-4 parameters", "per-stock box size, chart type and stop")), OBV => Some(("dpfgp_obv", "P&F of on-balance volume", "1 % of the 250-day range, 3-box")), _ => None } }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some(("dpfgp_ch7_sp100", "P&F log-scale double top buy, Table 7-4 parameters", "per-stock box size, chart type and stop")), OBV => Some(("dpfgp_obv", "P&F of on-balance volume", "1 % of the 250-day range, 3-box")), SEMI => Some(("dpfgp_semicatapult", "1-box semi-catapult", "log 1-box chart of closes, box 1 %")), FUL => Some(("dpfgp_fulcrum", "1-box fulcrum bottom", "log 1-box chart of closes, box 1 %")), _ => None } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == OBV { return Some(vec![ParamDef { key: "span", label: "Days whose OBV range sets the 1 % box", def: 250., min: 20., max: 750., step: 10. }]); }
+    if id == SEMI || id == FUL { return Some(vec![ParamDef { key: "box", label: "Box size, percent", def: 1., min: 0.2, max: 5., step: 0.1 },
+        ParamDef { key: "width", label: "Fewest columns in the pattern, breakout column included", def: 3., min: 3., max: 30., step: 1. },
+        ParamDef { key: "shallow", label: "Deepest pattern, boxes, stopped under its low; deeper ones under the pivot row", def: 4., min: 2., max: 30., step: 1. }]); }
     if id != ID { return None; }
     Some(vec![ParamDef { key: "cost", label: "Commission per side, percent of price (printed 1.5)", def: 1.5, min: 0., max: 3., step: 0.5 },
         ParamDef { key: "mid", label: "Deal at the signal day's middle price (book wording, look-ahead) instead of the next open or box level (0/1)", def: 0., min: 0., max: 1., step: 1. }])
@@ -47,6 +66,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 /// Run one stock. Fills (default, R4 0j): a close-only chart signals on the close and fills at the next open; a high/low chart fills in the bar at the box level, buy at max(open, level), sell at min(open, level).
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == OBV && from < to && to < x.r.len() { return Some(run_obv(x, from, to, p.get("span").copied().unwrap_or(250.).round().max(2.) as usize)); }
+    if (id == SEMI || id == FUL) && from < to && to < x.r.len() {
+        let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+        return Some(run_one_box(x, from, to, id == FUL, g("box", 1.), g("width", 3.) as usize, g("shallow", 4.) as i64));
+    }
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let sym = x.r[from].ticker.rsplit(':').next().unwrap_or("");
     let Some(&(_, box_pct, hl, stop)) = TAB.iter().find(|t| t.0 == sym) else { return Some(vec![]) };
@@ -159,6 +182,74 @@ fn run_obv(x: &Ctx, from: usize, to: usize, span: usize) -> Vec<Trade> {
     out
 }
 
+/// A 1-box column: direction, lowest and highest box.
+#[derive(Clone, Copy)]
+struct Col { up: bool, lo: i64, hi: i64 }
+
+/// Plot a close lying between boxes `lb` (floor for a fall) and `hb` (floor for a rise).
+fn plot(cols: &mut Vec<Col>, hb: i64, lb: i64) {
+    let n = cols.len();
+    let c = &mut cols[n - 1];
+    let single = c.lo == c.hi;
+    if c.up {
+        if hb > c.hi { c.hi = hb; }
+        else if lb < c.hi { if single { c.up = false; c.lo = lb; } else { let t = c.hi; cols.push(Col { up: false, lo: lb, hi: t - 1 }); } }
+    } else if lb < c.lo { c.lo = lb; }
+    else if hb > c.lo { if single { c.up = true; c.hi = hb; } else { let b = c.lo; cols.push(Col { up: true, lo: b + 1, hi: hb }); } }
+}
+
+/// The last column breaks, this day, the resistance of the pattern to its left: (first column of the pattern, resistance, low).
+fn breakout(cols: &[Col], old_hi: i64, width: usize) -> Option<(usize, i64, i64)> {
+    let n = cols.len();
+    let cur = cols[n - 1];
+    if !cur.up { return None; }
+    // the highest column to the left that today's column has only now passed
+    let r = (0..n - 1).rev().map(|k| cols[k].hi).take_while(|&h| h < cur.hi).max()?;
+    if old_hi > r { return None; }
+    let mut j = None;
+    for k in (0..n - 1).rev() { if cols[k].hi > r { break; } if cols[k].hi == r { j = Some(k); } }
+    let j = j?;
+    if n - j < width { return None; }
+    let low = cols[j + 1..n].iter().map(|c| c.lo).min()?;
+    Some((j, r, low))
+}
+
+/// R4 #1190, rows 2650 and 2657: close-only 1-box chart, long only, dealt at the next open.
+fn run_one_box(x: &Ctx, from: usize, to: usize, fulcrum: bool, box_pct: f64, width: usize, shallow: i64) -> Vec<Trade> {
+    let (base, step) = (x.c[from].ln(), (1. + box_pct / 100.).ln());
+    let mut cols = vec![Col { up: true, lo: 0, hi: 0 }];
+    let mut pos: Option<(usize, i64)> = None; // entry bar, stop box
+    let mut out = Vec::new();
+    let mk = |e: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: e - 1, open, exits: vec![] };
+    for i in from + 1..to {
+        let v = (x.c[i].ln() - base) / step;
+        let last = cols[cols.len() - 1];
+        plot(&mut cols, (v + 1e-9).floor() as i64, (v - 1e-9).ceil() as i64);
+        let cur = cols[cols.len() - 1];
+        if let Some((e, stop)) = pos {
+            // the same detector on the chart turned upside down gives the sell
+            let flip: Vec<Col> = cols.iter().map(|c| Col { up: !c.up, lo: -c.hi, hi: -c.lo }).collect();
+            let why = if !cur.up && cur.lo <= stop { Some("stop under the pattern") }
+                else if breakout(&flip, if last.up { i64::MIN } else { -last.lo }, width).is_some() { Some("mirror-image sell signal") }
+                else { None };
+            if let Some(w) = why { if i + 1 > e { out.push(mk(e, i + 1, x.o[i + 1], w, false)); pos = None; } }
+            continue;
+        }
+        let Some((j, r, low)) = breakout(&cols, if last.up { last.hi } else { i64::MIN }, width) else { continue };
+        let n = cols.len();
+        let fell = cols[..=j].iter().any(|c| c.hi >= r + (r - low));
+        let ok = if fulcrum { fell } else { cols[j].lo < low };
+        if !ok { continue; }
+        let stop = if r - low <= shallow { low - 1 } else {
+            let filled = |b: i64| cols[j..n - 1].iter().filter(|c| c.lo <= b && b <= c.hi).count();
+            (low..=r).max_by_key(|&b| (filled(b), -b)).unwrap_or(low) - 1
+        };
+        pos = Some((i + 1, stop));
+    }
+    if let Some((e, _)) = pos { out.push(mk(e, to, x.c[to], "open", true)); }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,6 +261,19 @@ mod tests {
         assert_eq!(obv_signal(&[0., 100., 50., 150., 160.]), 0, "a signal counts only on the day the column first passes");
         assert_eq!(obv_signal(&[0., 100., 50., 150., 160., 20.]), -1);
         assert_eq!(obv_signal(&[5., 5., 5.]), 0);
+    }
+    #[test]
+    fn one_box_chart_shares_a_single_box_column_and_finds_the_breakout() {
+        let mut c = vec![Col { up: true, lo: 0, hi: 0 }];
+        for b in [1, 2, 3, 2, 3] { plot(&mut c, b, b); }
+        assert_eq!(c.len(), 2, "one step back: the O and the next X share the second column");
+        assert_eq!((c[1].lo, c[1].hi, c[1].up), (2, 3, true));
+        plot(&mut c, 1, 1);
+        assert_eq!(c.len(), 3);
+        plot(&mut c, 3, 3);
+        assert!(breakout(&c, 2, 3).is_none(), "a return to the resistance is no breakout");
+        plot(&mut c, 4, 4);
+        assert_eq!(breakout(&c, 3, 3).map(|(_, r, low)| (r, low)), Some((3, 1)));
     }
     fn row(i: usize, v: f64) -> Row { Row { ticker: "basket:us_sp500:MSFT".into(), date: format!("2000-01-{:02}", i + 3), open: v, high: v, low: v, close: v, volume: None } }
     #[test]
