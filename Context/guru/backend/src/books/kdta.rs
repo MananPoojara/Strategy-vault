@@ -376,12 +376,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let base = id.trim_end_matches("_nse");
     Some(match base {
+        "kdta_macd_above0" => vec![p("both", "1 = buy while both MACD lines are above zero, sell when both are below (Khoo p.161)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_crabel_inside" => vec![p("confirm", "1 = the inside day must also close above (below) the prior close to buy (sell) (Kirkpatrick p.317)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_crabel_4day" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" => vec![],
         "kdta_double" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005), p("stop", "1 = stop at the second bottom (top), no target, trailed under the swings (Chua)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_rectangle" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005), p("entry", "1 = wait for the pullback to the broken line (Chua)", 0.0, 0.0, 1.0, 1.0), p("range", "1 = trade inside the rectangle with the earlier trend (Chua)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_hns" => vec![p("stop", "1 = neckline order only, stop at the right shoulder (Chua)", 0.0, 0.0, 1.0, 1.0), p("entry", "1 = wait for the pullback to the broken line (Chua)", 0.0, 0.0, 1.0, 1.0)],
-        "kdta_wedge" => vec![],
+        "kdta_wedge" => vec![p("dir", "1 = trade whichever line is closed beyond (Person, Complete Guide p.104); the target is the opening of the wedge either way", 0.0, 0.0, 1.0, 1.0)],
         "kdta_hook" => vec![p("second", "1 = the second hook on p.397 (break back above the previous close)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_three_crows" => vec![p("bar", "Entry inside pattern bar 1 or 2", 2.0, 1.0, 2.0, 1.0), p("long", "1 = long bodies only ('preferably long')", 0.0, 0.0, 1.0, 1.0)],
         "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_crabel_stretch" | "kdta_gap_3bar" => vec![],
@@ -1122,8 +1123,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (a, b) = (ema(&x.c, 12), ema(&x.c, 26));
             let m: Vec<f64> = a.iter().zip(&b).map(|(a, b)| a - b).collect();
             let s = ema(&m, 9);
+            let both = g("both") > 0.0;
             drive(x, from, to, |i, d, _| {
                 if i < 35 { return None; }
+                if both { return if d == 0 && m[i] > 0.0 && s[i] > 0.0 { Some((1, "both MACD lines above zero".into())) } else if d == 1 && m[i] < 0.0 && s[i] < 0.0 { Some((0, "both MACD lines below zero".into())) } else { None }; }
                 if d == 0 && m[i] > 0.0 && m[i] > s[i] && m[i - 1] <= s[i - 1] { Some((1, "MACD crosses above its signal above zero".into())) }
                 else if d == 1 && m[i] < 0.0 { Some((0, "MACD below zero".into())) } else { None }
             })
@@ -1268,7 +1271,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "kdta_crabel_4day" | "kdta_crabel_nr" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" | "kdta_starc" => patterns::trades(base, x, from, to, g("nr") as usize, g("k")),
         "kdta_double" | "kdta_rectangle" => charts::trades(base, x, from, to, g("tol"), g("stop") >= 0.5, g("entry") >= 0.5, g("range") >= 0.5),
-        "kdta_hns" | "kdta_wedge" => charts::trades(base, x, from, to, 0.0, g("stop") >= 0.5, g("entry") >= 0.5, false),
+        "kdta_hns" | "kdta_wedge" => charts::trades(base, x, from, to, 0.0, g("stop") >= 0.5, g("entry") >= 0.5, g("dir") >= 0.5),
         "kdta_three_crows" | "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_hook" | "kdta_crabel_stretch" => reversals::trades(base, x, from, to, match base { "kdta_hook" => g("second") == 1.0, "kdta_three_crows" => g("bar") == 1.0, _ => false }, base == "kdta_three_crows" && g("long") == 1.0),
         "kdta_gap_3bar" => gap::trades(x, from, to),
         "kdta_two_bar" => {

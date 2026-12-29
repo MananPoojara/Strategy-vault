@@ -285,7 +285,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kfsc_bollinger" => vec![p("period", "Selected source MA / sample-SD period", 20., 20., 20., 1.), p("nsd", "Selected price-level sample SDs (literal Excel formula)", 2., 2., 2., 1.)],
         "kfsc_two_ma" => vec![p("slow", "Selected example slow SMA", 80., 80., 80., 1.), p("fast", "Selected example fast SMA", 10., 10., 10., 1.)],
         "kfsc_macd" => vec![p("alpha_fast", "Literal printed fast smoothing (formula conflict)", 0.0476, 0.0476, 0.0476, 0.0001), p("alpha_slow", "Literal printed slow smoothing (formula conflict)", 0.0243, 0.0243, 0.0243, 0.0001), p("alpha_signal", "Literal printed MACD signal smoothing", 0.10, 0.10, 0.10, 0.01)],
-        "kfsc_stoch" => vec![p("period", "Stochastic days N", 10., 3., 40., 1.), p("prior", "Range: 0 = N days to today (Fig 15.2 numbers), 1 = N days before today (prose)", 0., 0., 1., 1.), p("over", "Overbought line", 80., 50., 95., 1.), p("under", "Oversold line", 20., 5., 50., 1.), p("arm", "Line that must reach the extreme: 0 = %K-slow, 1 = %D-slow (Kaufman 1987 p.100)", 0., 0., 1., 1.)],
+        "kfsc_stoch" => vec![p("period", "Stochastic days N", 10., 3., 40., 1.), p("prior", "Range: 0 = N days to today (Fig 15.2 numbers), 1 = N days before today (prose)", 0., 0., 1., 1.), p("over", "Overbought line", 80., 50., 95., 1.), p("under", "Oversold line", 20., 5., 50., 1.), p("arm", "Line that must reach the extreme: 0 = %K-slow, 1 = %D-slow (Kaufman 1987 p.100)", 0., 0., 1., 1.), p("hook", "1 = Person's hook (Complete Guide p.168): lines 70 / 30, %K and %D both pointing the way of the trade", 0., 0., 1., 1.)],
         "kfsc_dsm" => vec![p("mom", "Selected source momentum days", 10., 10., 10., 1.), p("alpha", "Literal printed smoothing, each pass", 0.0476, 0.0476, 0.0476, 0.0001)],
         "kfsc_hv_day" => vec![p("atr", "Selected complete inclusive simple-TR observations", 65., 65., 65., 1.), p("factor", "Selected strict volatility factor", 2., 2., 2., 1.), p("zone", "Selected extreme decile (upper90 wording corrected)", 0.1, 0.1, 0.1, 0.1), p("atr_lag", "Selected current window including signal day", 0., 0., 0., 1.)],
         _ => {
@@ -718,7 +718,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let k = raw_k(x, u("period").max(1), u("prior") == 1);
             let ks = avg3(&k);
             let ds = avg3(&ks);
-            let (ob, os) = (g("over"), g("under"));
+            let hook = g("hook") >= 0.5; // R4 #1232
+            let (ob, os) = if hook { (70., 30.) } else { (g("over"), g("under")) };
+            let points = |i: usize, d: f64| !hook || (d * (ks[i] - ks[i - 1]) > 0. && d * (ds[i] - ds[i - 1]) > 0.);
             let mut b = Bk::new(x, from, to);
             let (mut arm_s, mut arm_b) = (false, false);
             for i in 1..=to {
@@ -726,8 +728,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let line = if g("arm") >= 0.5 { ds[i] } else { ks[i] };
                 if line > ob { arm_s = true; }
                 if line < os { arm_b = true; }
-                if arm_s && ks[i] < ds[i] && ks[i - 1] >= ds[i - 1] { arm_s = false; b.at_close(i, -1, "%K-slow crossed down after overbought"); }
-                else if arm_b && ks[i] > ds[i] && ks[i - 1] <= ds[i - 1] { arm_b = false; b.at_close(i, 1, "%K-slow crossed up after oversold"); }
+                if arm_s && ks[i] < ds[i] && ks[i - 1] >= ds[i - 1] && points(i, -1.) { arm_s = false; b.at_close(i, -1, "%K-slow crossed down after overbought"); }
+                else if arm_b && ks[i] > ds[i] && ks[i - 1] <= ds[i - 1] && points(i, 1.) { arm_b = false; b.at_close(i, 1, "%K-slow crossed up after oversold"); }
             }
             b.done()
         }
