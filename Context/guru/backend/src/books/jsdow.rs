@@ -1,6 +1,7 @@
 //! Jack Schannep, *Dow Theory for the 21st Century* (Wiley 2008). Source + audit: library/jsdow/.
 //! The Dow Theory rules need confirmation between averages (no engine path) and the timing indicator is undisclosed;
-//! only the capitulation buy is Live (with our own exit).
+//! Live: the capitulation buy (with our own exit) and the Ch.11 yield-curve exit (R4 #1200 (5)).
+use crate::books::apta::run_long;
 use crate::books::atm03::{done, ema, finish, new_trade};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -36,8 +37,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
           NotTestable("definitions used inside the Composite, not a stand-alone trading rule (no instruction to trade on them alone)"), &[
             "F|\"My definition of a bear market is a drop of 16% on both the Dow Jones Industrial Average and the Standard & Poor's 500 Index ... a 19% rise in both ... my definition of a bull market\" (p.86-87)"], "Coded as the stand-alone buy and sell rule schdt_official (books/schdt.rs, D001169, the same Schannep book; the audit found the 19% / 16% rule used as buy and sell signals on pp.188, 197): count the book once."),
         d("jsdow_three_tops", "Three Tops and a Tumble (volume peak, inverted yield curve, consumer confidence)", "Part IV · Ch 11",
-          NotTestable("warning conditions with no entry/exit rule; macro data (NYSE monthly volume, 3-month/10-year yields, Conference Board index)"), &[
+          NotTestable("warning conditions with no entry/exit rule; NYSE monthly volume and the Conference Board index are not held. The yield-curve part, which prints a trigger, is coded as jsdow_yield_exit"), &[
             "F|\"as the ratio ... reaches or exceeds 0.95 percent, the economy drops into an official recession\" (p.133); peaks separated by at least 32.5 points of consumer confidence (p.136)"], ""),
+        StrategyDef { needs_series: &["DGS10", "DTB3"], ..d("jsdow_yield_exit", "Out of the market while the yield curve is flat or inverted (3-month over 10-year monthly ratio 0.95 or more)", "Part IV · Ch 11", Live, &[
+            "F|\"the monthly average 3 - month Treasury bill rate divided by the 10 - year Treasury bond yield ... as the ratio ... reaches or exceeds 0.95 percent, the economy drops into an official recession or at least a serious slowdown approximately a year later\" (p.132-133)",
+            "X|\"A flattening or inverted yield curve points to a bear market and a coming recession. It usually leads by some six months on average\" (p.133)",
+        ], "The book calls it a warning, not an order. Two choices are ours: (1) the warning is acted on by selling; (2) the market is bought back when a month's ratio is below 0.95 again. The ratio of a finished month is acted on at the close of the first bar of the next month (the month is not known earlier). Monthly averages are of FRED DTB3 and DGS10 daily prints.") },
         d("jsdow_bonus", "Bonus indicators (first trading day, Jan/Feb barometer, typical year, presidential cycle)", "Part IV · Ch 12",
           NotTestable("statistics, no exit: e.g. 'make your annual investment contribution on the first trading day of January' (p.148)"), &[
             "F|\"when both [January and February] close up in the same year ... the S&P 500 has closed the year higher than February month-end 22 of the 23 times\" (p.153)"], ""),
@@ -48,12 +53,13 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     match id {
         "jsdow_dow_classic" | "jsdow_dt21" => Some(("jsdow_dow", "Dow Theory", if id == "jsdow_dt21" { "21st century" } else { "Traditional" })),
         "jsdow_capitulation" | "jsdow_sti" | "jsdow_composite" | "jsdow_bull_bear_defs" => Some(("jsdow_composite", "Schannep composite components", "")),
-        "jsdow_three_tops" | "jsdow_bonus" => Some(("jsdow_other", "Schannep other indicators", "")),
+        "jsdow_three_tops" | "jsdow_yield_exit" | "jsdow_bonus" => Some(("jsdow_other", "Schannep other indicators", "")),
         _ => None,
     }
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == "jsdow_yield_exit" { return Some(vec![p("ratio", "Out when the month's 3-month / 10-year ratio is at least this (0.95)", 0.95, 0.8, 1.2, 0.01)]); }
     (id == "jsdow_capitulation").then(|| vec![p("pct", "Each index this far below its average, % (10)", 10., 3., 20., 0.5), p("avg", "0 = 50-day exponential average, 1 = 10-week (weekly closes)", 1., 0., 1., 1.),
         p("hold", "Sell after trading days (our exit)", 252., 20., 756., 1.)])
 }
@@ -61,6 +67,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     if from > to || to >= x.r.len() || !p.keys().all(|k| schema.iter().any(|d| d.key == k)) { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
+    if id == "jsdow_yield_exit" { return yield_exit(x, from, to, g("ratio")); }
     let (cut, weekly, hold) = (1. - g("pct") / 100., g("avg") >= 0.5, g("hold").max(1.) as usize);
     let under = |v: &[f64]| -> Vec<bool> {
         let at: Vec<usize> = (0..v.len()).filter(|&i| v[i].is_finite()).collect();
@@ -83,6 +90,25 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     finish(&mut out, cur, x, to);
     Some(out)
 }
+/// p.132-133: a finished month's average bill / average 10-year yield, acted on at the next month's first close.
+fn yield_exit(x: &Ctx, from: usize, to: usize, limit: f64) -> Option<Vec<Trade>> {
+    let (past, y) = crate::books::history(x, &["DGS10", "DTB3"])?; // R4 #933
+    let old = crate::books::full_series("DGS10").into_iter().flat_map(|m| m.keys()).take(past).map(String::as_str);
+    let dates: Vec<&str> = old.chain(x.r.iter().map(|r| r.date.as_str())).collect();
+    let (mut at, mut ratio, mut bill, mut bond) = (vec![], vec![], 0., 0.);
+    for i in 0..dates.len() {
+        if i > 0 && dates[i][..7] != dates[i - 1][..7] {
+            if i >= past && bond > 0. { at.push(i - past); ratio.push(bill / bond); } // both sums are over the same days
+            (bill, bond) = (0., 0.);
+        }
+        if y[0][i].is_finite() && y[1][i].is_finite() { bond += y[0][i]; bill += y[1][i]; }
+    }
+    Some(run_long(x, &at, from, to, |k, _, held| {
+        if held && ratio[k] >= limit - 1e-9 { Some(format!("3-month / 10-year ratio {:.2}: out", ratio[k])) }
+        else if !held && ratio[k] < limit - 1e-9 { Some(format!("3-month / 10-year ratio {:.2}: in", ratio[k])) }
+        else { None }
+    }))
+}
 /// 10-week exponential average read on each day: the finished weeks' average stepped with that day's close.
 fn weekly_ema10(dates: &[&str], v: &[f64]) -> Vec<f64> {
     let week = |d: &str| (crate::books::cbpst::day_number(d) + 3).div_euclid(7);
@@ -99,11 +125,11 @@ fn weekly_ema10(dates: &[&str], v: &[f64]) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn only_the_capitulation_buy_is_live() { assert!(super::catalogue().iter().all(|d| (d.status == crate::connors::Status::Live) == (d.id == "jsdow_capitulation"))); }
+    fn only_the_reviewed_two_are_live() { assert!(super::catalogue().iter().all(|d| (d.status == crate::connors::Status::Live) == matches!(d.id, "jsdow_capitulation" | "jsdow_yield_exit"))); }
 }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "jsdow" && def.id == "jsdow_capitulation",
-    label: "Schannep reads the Dow, the NYSE Composite and the S&P 500 together; the rule runs on SPY only (the S&P leg), with the Dow and NYSE Composite series as inputs.",
-    basis: "Jack Schannep, Dow Theory for the 21st Century (2008) Ch 8 p.90-93; R4 #1075",
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "jsdow" && matches!(def.id, "jsdow_capitulation" | "jsdow_yield_exit"),
+    label: "Schannep reads the Dow, the NYSE Composite and the S&P 500 together; the rules run on SPY only (the S&P leg), with the Dow and NYSE Composite series or the two Treasury yields as inputs.",
+    basis: "Jack Schannep, Dow Theory for the 21st Century (2008) Ch 8 p.90-93 and Ch 11 p.132-133; R4 #1075, #1200 (5)",
 };

@@ -10,7 +10,7 @@ use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 
 pub const BOOK: &str = "hsta";
 /// Admitted ids (authors/hirsch/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["hsta_best6", "hsta_best6_macd", "hsta_best8_macd", "hsta_best6_4yr", "hsta_santa", "hsta_stpat", "hsta_midyear", "hsta_first_day", "hsta_thanksgiving", "hsta_super8", "hsta_yk_passover", "hsta_election"];
+pub const REVIEWED: &[&str] = &["hsta_best6", "hsta_best6_macd", "hsta_best8_macd", "hsta_best6_4yr", "hsta_santa", "hsta_stpat", "hsta_midyear", "hsta_first_day", "hsta_thanksgiving", "hsta_super8", "hsta_yk_passover", "hsta_election", "hsta_presidents", "hsta_easter_short", "hsta_easter_long"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ calendar helpers
@@ -80,6 +80,22 @@ fn thanksgiving(y: i64) -> i64 {
     let nov1 = days_from_civil(y, 11, 1);
     let wd = (nov1 + 3).rem_euclid(7); // 0 = Monday (1970-01-01 was a Thursday)
     nov1 + (3 - wd).rem_euclid(7) + 21
+}
+
+/// Easter Sunday (Gregorian computus, Meeus/Jones/Butcher) as days since 1970-01-01.
+fn easter(y: i64) -> i64 {
+    let (a, b, c) = (y % 19, y / 100, y % 100);
+    let h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30;
+    let l = (32 + 2 * (b % 4) + 2 * (c / 4) - h - c % 4) % 7;
+    let m = (a + 11 * h + 22 * l) / 451;
+    let n = h + l - 7 * m + 114;
+    days_from_civil(y, (n / 31) as u32, (n % 31) as u32 + 1)
+}
+
+/// Washington's Birthday (Presidents' Day): third Monday of February, the exchange holiday since 1971.
+fn presidents_day(y: i64) -> i64 {
+    let feb1 = days_from_civil(y, 2, 1);
+    feb1 + (-(feb1 + 3)).rem_euclid(7) + 14
 }
 
 struct Cal<'a> {
@@ -203,6 +219,21 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|Santa's failure to show \"tends to precede bear markets\" (p.112) is a forecast, not an order: not coded."],
             "Book index: S&P 500 1969-2007, every year's daily % printed on p.112 (compared year by year in the README).",
             claim("38", "", "+1.5% avg", "7 days", "S&P 500 1969-2006 (1.5% since 1950)")),
+        d("hsta_presidents", "Short the day before Presidents' Day", "STA 2008 p.20, p.84 · The day before Presidents' Day", "Short", Live,
+            &["E|\"Either go short, or stay away — The day before Presidents' Day\" (p.20): sell short at the close two trading days before the holiday",
+              "X|Cover at the close of the trading day before the holiday",
+              "F|\"Presidents' Day is the least bullish of all the holidays, bearish the day before and three days after\" (p.84). The order printed on p.20 is for the day before; the days after are a setting (p.after, default 0)."],
+            "Book index: S&P 500 down 14 of 16 days before the holiday (p.84). One choice: the p.20 order alone, not the three days after. US instruments only.",
+            claim("88", "14 down / 2 up (S&P)", "", "1 day", "S&P 500, last 16 years to 2007")),
+        d("hsta_easter_short", "Short the day after Easter", "STA 2008 p.37, p.84 · Day After Easter", "Short", Live,
+            &["E|\"The worst day after a holiday is the day after Easter\" (p.84): sell short at the close of the last trading day before Easter",
+              "X|Cover at the close of Easter Monday (\"Day After Easter, Worst Post-Holiday, S&P Down 10 of Last 14\", p.37)"],
+            "The book states a record, not an order; trading it short is our one choice. US instruments only.",
+            claim("", "10 down / 4 up (S&P)", "", "1 day", "S&P 500, last 14 years to 2007")),
+        d("hsta_easter_long", "Second day after Easter", "STA 2008 p.84 · Three days before and after holidays", "Long", Live,
+            &["E|\"Surprisingly, the following day is one of the best second days after a holiday\" (p.84): buy at the close of Easter Monday",
+              "X|Sell at the close of the next trading day"],
+            "The book states a tendency, not an order; buying it is our one choice. US instruments only.", None),
         d("hsta_stpat", "Day before St. Patrick's Day", "STA 2008 p.32 · Profit on Day Before St. Patrick's Day", "Long", Live,
             &["E|\"gains the day before Saint Patrick's Day have proved best ... average gain of 0.30% on the S&P\"; \"going long the day before may prove fortunate\" (p.32): buy at the close two trading days before St. Patrick's Day",
               "X|Sell at the close of the trading day before St. Patrick's Day ('% Change 1 Day Prior' column)",
@@ -285,11 +316,14 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "hsta_best6_macd" => ("hsta_best6", "Best Six Months", "MACD timing"),
         "hsta_best8_macd" => ("hsta_best6", "Best Six Months", "NASDAQ Best Eight Months + MACD"),
         "hsta_best6_4yr" => ("hsta_best6", "Best Six Months", "MACD + four-year cycle"),
-        "hsta_santa" | "hsta_stpat" | "hsta_midyear" | "hsta_thanksgiving" | "hsta_yk_passover" => ("hsta_holiday", "Holiday and seasonal windows", match id {
+        "hsta_santa" | "hsta_stpat" | "hsta_midyear" | "hsta_thanksgiving" | "hsta_yk_passover" | "hsta_presidents" | "hsta_easter_short" | "hsta_easter_long" => ("hsta_holiday", "Holiday and seasonal windows", match id {
             "hsta_santa" => "Santa Claus rally",
             "hsta_stpat" => "Day before St. Patrick's",
             "hsta_midyear" => "NASDAQ mid-year rally",
             "hsta_thanksgiving" => "Thanksgiving",
+            "hsta_presidents" => "Presidents' Day",
+            "hsta_easter_short" => "Day after Easter",
+            "hsta_easter_long" => "Second day after Easter",
             _ => "Yom Kippur to Passover",
         }),
         "hsta_first_day" => ("hsta_month", "Turn of the month", "First trading day"),
@@ -330,7 +364,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("mid_to", "Middle window last day", 11., 8., 15., 1.),
         ],
         "hsta_election" => vec![p("months", "Last N months of the election year (7 or 8)", 7., 7., 8., 1.)],
-        "hsta_first_day" | "hsta_stpat" | "hsta_yk_passover" => vec![],
+        "hsta_first_day" | "hsta_stpat" | "hsta_yk_passover" | "hsta_easter_short" | "hsta_easter_long" => vec![],
+        "hsta_presidents" => vec![p("after", "Also stay short this many days after the holiday", 0., 0., 3., 1.)],
         _ => return None,
     })
 }
@@ -439,6 +474,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             windows(x, from, to, 1.0, w, "July trading day · close")
         }
+        "hsta_presidents" => {
+            let after = u("after");
+            for y in y0.max(1971)..=y1 {
+                let h = presidents_day(y);
+                let Some(s) = cal.on_or_after(h) else { continue };
+                // the bar before the holiday must be in that week (not a stale bar)
+                if s < 2 || days_from_civil(cal.d(s - 1).0, cal.d(s - 1).1, cal.d(s - 1).2) < h - 4 {
+                    continue;
+                }
+                let xi = s - 1 + after;
+                w.push((s - 2, (xi < n).then_some(xi)));
+            }
+            windows(x, from, to, -1.0, w, "holiday window over · close")
+        }
+        "hsta_easter_short" | "hsta_easter_long" => {
+            let short = id == "hsta_easter_short";
+            for y in y0..=y1 {
+                let mon = easter(y) + 1;
+                // Easter Monday must be a bar of its own (closed in some markets and years)
+                let Some(m) = cal.on_or_after(mon).filter(|&m| m > 0 && x.r[m].date == iso(mon)) else { continue };
+                w.push(if short { (m - 1, Some(m)) } else { (m, (m + 1 < n).then_some(m + 1)) });
+            }
+            windows(x, from, to, if short { -1.0 } else { 1.0 }, w, if short { "Easter Monday · close" } else { "second day after Easter · close" })
+        }
         "hsta_first_day" => {
             for i in 0..n {
                 if cal.last_of_month(i) {
@@ -531,6 +590,13 @@ mod tests {
 
     fn rows(dates: &[&str]) -> Vec<Row> {
         dates.iter().enumerate().map(|(k, d)| Row { ticker: "T".into(), date: d.to_string(), open: 100. + k as f64, high: 101. + k as f64, low: 99. + k as f64, close: 100. + k as f64, volume: None }).collect()
+    }
+
+    #[test]
+    fn easter_and_presidents_day_dates() {
+        for (y, e, p) in [(1993, "1993-04-11", "1993-02-15"), (2008, "2008-03-23", "2008-02-18"), (2019, "2019-04-21", "2019-02-18"), (2021, "2021-04-04", "2021-02-15")] {
+            assert_eq!((iso(easter(y)), iso(presidents_day(y))), (e.to_string(), p.to_string()));
+        }
     }
 
     #[test]
