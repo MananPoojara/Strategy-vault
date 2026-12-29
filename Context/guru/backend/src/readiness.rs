@@ -1085,7 +1085,7 @@ mod tests {
     fn definition(id: &str) -> StrategyDef { crate::connors::catalogue().into_iter().find(|d| d.id==id).unwrap() }
     #[test]
     fn rotation_off_spy_says_multi_etf_rotation_not_fixed_amounts() {
-        for &id in books::rotation::IDS {
+        for &id in books::rotation::IDS.iter().filter(|id| **id!="kbttm_rotation") { // runs on the $COMP calendar, not SPY's
             for t in ["AGG","NIFTY 50","XLK"] {
                 let mut r=rows();for x in r.iter_mut(){x.ticker=t.into();}
                 let i=check(&Ctx::new(&r,&r,&r),&definition(id),0,4,&Params::new()).expect(id);

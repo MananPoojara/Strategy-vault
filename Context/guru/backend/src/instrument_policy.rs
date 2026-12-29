@@ -4610,7 +4610,7 @@ mod connors_index_routing_tests {
     }
     #[test]
     fn rotation_rules_run_on_spy_only() {
-        for id in crate::books::rotation::IDS {
+        for id in crate::books::rotation::IDS.iter().filter(|id| **id!="kbttm_rotation") { // runs on the $COMP calendar
             let d=find(id);let p=policy(&d);
             assert_eq!((p.requirement,p.allowed_types),("etf",&["etf"][..]),"{id}");
             assert!(check(&d,"SPY",false).is_none(),"{id}");
