@@ -70,7 +70,7 @@ mod tests {
 
 // Instrument admission: Fred Tam, KLSE candlestick book, 2026-12-19 (lane K6).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "tamjc" && def.id == ID,
-    label: "Fred Tam's engulfing pattern with a moving-average trend filter, shown on KLSE charts (KLCI, UNISEM) with no results. Runs on indices, ETFs and stocks, US and India, are a declared application.",
-    basis: "Investing in KLSE Stocks and Futures with Japanese Candlestick Charting Techniques, pp.74-76 (engulfing), ch.7 printed pp.183-184 (moving-average filter) and printed p.207 (24-day average); pdf pages 90-92, 199-200, 223",
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "tamjc" && (def.id == ID || super::tamjcp::has(def.id)),
+    label: "Fred Tam's candlestick patterns (engulfing and the named ones) with a moving-average trend filter, shown on KLSE charts (KLCI, UNISEM) with no results. Runs on indices, ETFs and stocks, US and India, are a declared application.",
+    basis: "Investing in KLSE Stocks and Futures with Japanese Candlestick Charting Techniques, pp.74-76 (engulfing), ch.7 printed pp.183-184 (moving-average filter) and printed p.207 (24-day average); pdf pages 90-92, 199-200, 223; named patterns pdf pp.37-188 (R4 #1047)",
 };

@@ -1297,7 +1297,7 @@ pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so b
 const TRMOM_NOTE: &str = "FILLS (R4 #876): the entry is at the close because the book prints it ('we bought at the QQQ at the end of the day', printed p.252). The book prints no fill time for the mid-range exit, so by default it is filled at the next open; that is one counted choice (option fill = 1: at the signal close, not tradable). The gap exit is at the open. On SPX, NDX and DJI the run starts where the index opens are real (2014, 2001, 2016) with both fills.";
 /// R4 #876 (6): these check their stop on the entry bar.
 const ENTRY_BAR_STOP: &[&str] = &["csgts_rule6", "ntrt_ma10_trend", "tamjc_engulf_ma24", "ttdms_dmi_adx"];
-fn has_fill(id: &str) -> bool { NEXT_OPEN.iter().any(|r| r.0 == id) || OPEN_IN_MODULE.contains(&id) }
+fn has_fill(id: &str) -> bool { NEXT_OPEN.iter().any(|r| r.0 == id) || OPEN_IN_MODULE.contains(&id) || crate::books::tamjcp::params(id).is_some() }
 pub fn next_open_note(id: &str, notes: &str) -> String {
     let mut s = notes.to_string();
     if has_fill(id) { s = format!("{s} {}", if id == "trmom_alert" { TRMOM_NOTE } else { NEXT_OPEN_NOTE }); }
