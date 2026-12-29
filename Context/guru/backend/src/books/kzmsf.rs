@@ -199,7 +199,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
-    if id != "kzmsf_macd_hist" && id != "kzmsf_no_name_1" {
+    if matches!(id, "kzmsf_smi" | "kzmsf_stochrsi_macd" | "kzmsf_goedde" | "kzmsf_obtr" | "kzmsf_obtr_lines") {
         let want = signals(id, x, &g);
         let long_only = id == "kzmsf_goedde";
         return Some(run_ts(x, from, to, |i, st, _now, next| {
