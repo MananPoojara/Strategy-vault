@@ -9,7 +9,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::books::mpts::sma;
 
-pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */];
+pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_trin21", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, " [Declared conventions, not from the book] A run starts flat; history before the window builds the indicators; an open trade is marked at the window's last close; one unit, no commissions. Index, ETF and stock runs (US and India) are a declared application where the book used another market; cash-index shorts are hypothetical.") }; }
@@ -31,6 +31,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"Buy when 20-day ROC crosses up above the 5-day SMA on the ROC. ADX must be above 18\" (Table 9.3, p.172)",
               "X|\"Sell when 20-day ROC crosses down below the 5-day SMA on the ROC. No ADX requirement\" (Table 9.3, p.172)"],
             note!("The base rule of Table 9.3. ADX length is not given: Wilder's 14-day ADX [declared]. Signals and fills at the close [book silent]. Equal ROC and average is no cross. The book tested S&P 100 stocks 1980-1998 with $50,000 accounts; the Table 9.7 and SPY versions (13/20, rising ADX, 13-15% stops) are not run.")),
+        StrategyDef { needs_series: &["TRIN"], ..live("fgitc_trin21", "21-day average of TRIN: buy above 1.25, sell below 1.00", "Ch.11 · Sector trading (pdf 213)", "fgitc", "Long/Short", false,
+            &["E|21-day moving average of TRIN below 1.00 = overbought (sell), above 1.25 = oversold (buy) (pdf 213)",
+              "X|No exit is stated: the position is held until the opposite signal"],
+            note!("NYSE TRIN is held only from 1965-03-01 to 2020-02-10; no signal after that date or in a 21-day window with a missing day. Orders fill at the next open [book silent]. [Unstated choices, honest count 2] (1) exit; (2) fill.")) },
         live("fgitc_qqqvol", "QQQQ volume system: buy an up close on two days of rising volume, exit at +3.5% or a rise on falling volume", "Ch.10 · Volume (p.187-188)", "fgitc", "Long", true,
             &["E|\"enter the QQQQ when it has moved higher in price and volume has been rising for two consecutive days - in other words, the volume is greater than yesterday, and yesterday's volume is higher than the day before. In addition, the close of the current day is greater than the close of the day before\" (p.187)",
               "X|\"We exit the trade when either (1) the QQQQ has moved 3.5 percent higher or (2) the QQQQ rises on falling volume. If the QQQQ moves higher but volume has declined for two consecutive days, the position is closed\" (p.187)"],
@@ -110,6 +114,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "fgitc_volex" => ("fgitc_volex", "Fontanills Volex", "9, 1.3"),
+        "fgitc_trin21" => ("fgitc_trin21", "Fontanills TRIN 21-day", "1.25 / 1.00"),
         "fgitc_rocadx" => ("fgitc_rocadx", "Fontanills ROC/ADX", "20/5, ADX 18"),
         "fgitc_qqqvol" => ("fgitc_qqqvol", "Fontanills volume system", "3.5%"),
         "fgitc_ema1020" => ("fgitc_ema1020", "Fontanills 10/20 EMA", "10/20, 15%"),
@@ -240,6 +245,18 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 else if st[i] == Some(-1) && (if down_k == 0 { cross } else { run_of(i, down_k, -1.) }) {
                     if let Some(t) = cur.take() { close(t, i, c[i], i, "ROC crossed below its average", &mut out); }
                 }
+            }
+        }
+        "fgitc_trin21" => {
+            let Some(t) = x.series("TRIN") else { return Some(out) };
+            for i in start.max(20)..to {
+                let w = &t[i - 20..=i];
+                if !w.iter().all(|v| v.is_finite()) { continue; }
+                let avg = w.iter().sum::<f64>() / 21.;
+                let d = if avg > 1.25 { 1. } else if avg < 1. { -1. } else { continue };
+                if cur.as_ref().is_some_and(|p| p.dir == d) { continue; }
+                if let Some(p) = cur.take() { close(p, i + 1, x.o[i + 1], i, "opposite TRIN signal", &mut out); }
+                cur = Some(trade(d, i + 1, x.o[i + 1], "open", i));
             }
         }
         "fgtofd_putvol" => {
