@@ -268,8 +268,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"DOWN WEEKS TEND TO FOLLOW DOWN TWWs\" (p.76)"], "Statistic only.", None),
         d("hsta_jan_effect", "January Effect starts mid-December (small vs large caps)", "STA 2008 p.104-106", "Long", NeedsData("an order to test: the book states average half-month returns, not entries and exits (the Russell index series are held on the research share, not installed)"),
             &["F|Russell 2000 vs Russell 1000 half-month returns from 12/15 (p.104)"], "Statistic only.", None),
-        d("hsta_free_lunch", "Free lunch: NYSE stocks at new lows on December 15", "STA 2008 p.110", "Long", NotTestable("stock selection is discretionary (\"we sift through the chaff\"; 'stocks down the most are selected') and needs the NYSE new-low universe"),
-            &["E|\"NYSE stocks selling at their lows on December 15 will usually outperform the market by February 15\" (p.110)"], "Needs a stock universe with 52-week lows; selection not mechanical.", None),
+        d("hsta_free_lunch", "Free lunch: buy the mid-December new lows that are down most, sell 15 February", "STA 2008 p.110; Book of Investing Rules p.214", "Long", Live,
+            &["E|\"Select stocks that are making mid-December lows by first eliminating preferred stocks, closed-end funds, splits, new issues, etc. Then buy stocks that are down the most.\" (Investing Rules p.214)", "X|by 15 February"],
+            "[4 card-specific unstated choices] Basket account on the SPY calendar. Chosen: universe = every stock the vault holds that was ever in the S&P 500 (undated membership, delisted ones included), not the NYSE new-low list; entry = the close of the last trading day up to 15 December; a new low = lowest close of 252 days (splits are in the adjusted price; a new issue is one without 252 bars); 'down the most' = furthest below the 252-day high, the 10 worst, equal weight. Exit at the close of the first trading day from 15 February.", None),
         d("hsta_sector", "Sector seasonality percentage plays", "STA 2008 p.114-116", "Long", NotTestable("start/finish given only as the beginning/middle/end third of a month (B/M/E); exact points are sent to newsletter subscribers"),
             &["E|e.g. \"XAU Gold & Silver July E September E\" (p.114)"], "Would also need the sector indices (XNG, BTK, XAU, SOX, ...).", None),
         d("hsta_presidential", "Presidential election / stock market cycle statistics", "STA 2008 p.130; 2010 p.130", "Long", NotTestable("cycle statistics only; the cycle's only trading rule is hsta_best6_4yr"),
@@ -292,17 +293,19 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
             "hsta_thanksgiving" => "Thanksgiving",
             _ => "Yom Kippur to Passover",
         }),
+        "hsta_free_lunch" => ("hsta_free_lunch", "Free lunch", "Mid-December new lows"),
         "hsta_first_day" => ("hsta_month", "Turn of the month", "First trading day"),
         "hsta_super8" => ("hsta_month", "Turn of the month", "Super-8 days"),
         "hsta_election" => ("hsta_cycle", "Presidential cycle", "Election-year last months"),
         "hsta_presidential" | "hsta_decennial" => ("hsta_cycle", "Presidential cycle", "Statistics"),
         "hsta_first5" | "hsta_jan_barometer" | "hsta_dec_low" | "hsta_dfdm" => ("hsta_forecast", "Almanac forecasting indicators", "Indicator"),
-        "hsta_holidays" | "hsta_weekdays" | "hsta_rally_seasons" | "hsta_first_month_q" | "hsta_triple_witch" | "hsta_jan_effect" | "hsta_free_lunch" | "hsta_sector" => ("hsta_stats", "Almanac statistics", "Statistic"),
+        "hsta_holidays" | "hsta_weekdays" | "hsta_rally_seasons" | "hsta_first_month_q" | "hsta_triple_witch" | "hsta_jan_effect" | "hsta_sector" => ("hsta_stats", "Almanac statistics", "Statistic"),
         _ => return None,
     })
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "hsta_free_lunch" { return Some(vec![ParamDef { key: "n", label: "Stocks bought (the worst)", def: 10., min: 5., max: 50., step: 5. }]); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let macd = |sell_month: f64| {
         vec![
@@ -336,6 +339,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "hsta_free_lunch" { return None; } // runs on the basket ranking account (books::rotation)
     let schema = params(id)?;
     let n = x.r.len();
     if n == 0 || from > to || to >= n {

@@ -10,7 +10,7 @@ use crate::connors::{claim, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef
 
 pub const BOOK: &str = "masmt";
 /// Admitted ids (authors/masonson/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["masmt_six_pct_weekly", "masmt_six_pct_daily", "masmt_vl4_20dma", "masmt_ma20_sar", "masmt_ma25w_sar", "masmt_ma50_200", "masmt_harding_bsm", "masmt_colby_oct27_sep5", "masmt_ndr_oct1_may3", "masmt_vakkur_switch", "masmt_sept_avoid", "masmt_colby_sept_short", "masmt_pres_best2", "masmt_pres_worst2", "masmt_midterm_nov_apr", "masmt_harding_sts"];
+pub const REVIEWED: &[&str] = &["masmt_six_pct_weekly", "masmt_six_pct_daily", "masmt_vl4_20dma", "masmt_ma20_sar", "masmt_ma25w_sar", "masmt_ma50_200", "masmt_harding_bsm", "masmt_colby_oct27_sep5", "masmt_ndr_oct1_may3", "masmt_vakkur_switch", "masmt_sept_avoid", "masmt_colby_sept_short", "masmt_pres_best2", "masmt_pres_worst2", "masmt_midterm_nov_apr", "masmt_harding_sts", "masmt_mcdonald", "masmt_vix49"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ dates
@@ -223,7 +223,7 @@ fn monthly(x: &Ctx, from: usize, to: usize, w: impl Fn(i64, u32) -> f64, why: &s
 // ------------------------------------------------------------------ 2:1 cards (R4 #727)
 
 /// The printed leverage cards (pp.110, 122-124). Each runs on its own margin account, `margin_account`.
-pub const LEVERED: &[&str] = &["masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal"];
+pub const LEVERED: &[&str] = &["masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal", "masmt_merriman_lev", "masmt_vl4_lev"];
 /// Cards that never borrow but hold printed T-bill cash (lead 22:55): same account, DTB3 on the idle part. Not on Indian tickers (US bills).
 pub const CASH: &[&str] = &["masmt_vakkur_switch", "masmt_pres_best2", "masmt_pres_worst2"];
 const CASH_BASIS: &str = "Cash account. The idle part of the account earns the last 3-month T-bill rate (FRED DTB3) dated before the day, actual/360; no rate is held before 1954 or after the series ends, and cash earns 0 there. Indian tickers: cash earns 0.";
@@ -446,8 +446,28 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "126-dma: 886 trades, 21% profitable, avg win $6886.30 / avg loss -$1238.08, 42 days (DJIA 1900-2001)."),
         dup("masmt_merriman_100", "Merriman 100-dma (long / money market)", "Ch 9", "duplicate: apta_ma100_dji (same 100-day price crossing, long/cash)", &["E|\"signals were initiated when the index prices crossed their respective moving average to the upside (a buy signal) and the downside (a sell signal)\"; \"On all sell signals, the proceeds were invested into a money market account\" (p.138-139)"], "Nasdaq 100 1972-2001 18.9%/yr."),
         dup("masmt_murphy_50", "Murphy Nasdaq 50-dma", "Ch 9", "duplicate: same long/cash price-SMA crossing as apta_ma200_dji / kftsm_hh_ma with a 50-day length", &["E|\"selling whenever the Nasdaq fell under its 50-dma (and re-entering when it rose back above it)\" (p.142)"], "Nasdaq 1972-2002 +13,794%."),
-        d("masmt_mcdonald", "McDonald 130-dma (S&P)", "Ch 9", "Long", NotTestable("what is held after a sell (cash or short) is not stated; only the next-day-close fill is"),
-            &["F|\"McDonald used the next day's closing price, after the signal was given, as the buy or sell price\" (p.138); 72-, 130-, 132-dma best"], "S&P incl. dividends 1928-1999.", None),
+        // ---- R4 #1056 (lane K4). NOT COMPILED. Pages here are PDF pages.
+        d("masmt_mcdonald", "McDonald 130-dma (S&P)", "Ch 9", "Long", Live,
+            &["E|\"bought that index when the price crossed above that moving average\" (PDF p.58)",
+              "X|\"and sold that index when the price penetrated below that moving average\" (PDF p.58): long or cash",
+              "F|\"McDonald used the next day's closing price, after the signal was given, as the buy or sell price\" (PDF p.167). 72 and 132 days are the other lengths printed (p.n)."],
+            "S&P incl. dividends 1928-1999.", claim("", "", "12.5% a year vs 10.3% buy and hold", "", "S&P 500 with dividends 1929-1998")),
+        d("masmt_merriman_lev", "Merriman 100-dma with 1.5:1 or 2:1 leverage", "Ch 9", "Long", Live,
+            &["E|\"signals were initiated when the index prices crossed their respective moving average to the upside (a buy signal) and the downside (a sell signal)\" (PDF p.167-168)",
+              "X|\"On all sell signals, the proceeds were invested into a money market account. He did not go short\" (PDF p.168)",
+              "F|\"a 50 percent (equivalent to a beta of 1.5) and 100 percent leveraged position (a beta of 2.0)\" (PDF p.168). Margin model R4 #727; the position bought on the signal is held unchanged until the sell (no daily reset, unlike the leveraged funds the book names)."],
+            "Printed: Nasdaq 100 1972-2001, $1000 -> $522,782 at 1.5 and $1,270,131 at 2.0.", claim("", "", "26.9% a year at 2:1", "", "Nasdaq 100 1972-2001")),
+        d("masmt_vl4_lev", "VL4% weekly with 2:1 leverage", "Ch 10", "Long", Live,
+            &["E|Buy signal of the 4% weekly model (card mbsot_zweig4), \"with a beta of 2.0 (leverage of 2:1)\" (PDF p.195)",
+              "X|Its sell signal, to cash (printed time invested 65.3%, PDF p.195)",
+              "F|Value Line indices are not held: run on the chosen index. Margin model R4 #727."],
+            "Printed on the Value Line: 24,821% total.", claim("", "", "21.7% a year", "65.3% invested", "Value Line, same day's price")),
+        d("masmt_penn_vl4", "Penn: Value Line 4% signals traded in the Nasdaq Composite or S&P 500", "Ch 10", "Long", NotTestable("NOT RUN: the signal is the Value Line index, which is not held"),
+            &["F|\"investing in the Nasdaq Composite Index produced triple the gain of an investment in the S&P 500 Index\" on \"the VL4% buy and sell signals\" (PDF p.186)"], "", None),
+        StrategyDef { needs_vix: true, ..d("masmt_vix49", "VIX reversal from above 49", "Ch 4 · VIX", "Long", Live,
+            &["E|\"wait for a reversal from 49 or above to below 49 before investing\" (PDF p.88-89): VIX close falls from 49 or higher to below 49",
+              "X|No exit is printed. [One labelled choice] sell after 35 weeks (175 trading days), the hold of phbt_vix45_weekly (p.hold)."],
+            "Book dates: 1987-10-27, 1998-08-31, 1998-10, 1998-09, 2001-09-21, 2002-07, 2002-10.", None) },
         d("masmt_hays_low_high", "Midterm low to election-year high", "Ch 8 · Table 8-5", "Long", NotTestable("hindsight statistic: the year's low and the following election year's high are only known afterwards"),
             &["F|DJIA mid-year low to election-year high, 1918-1998 (Table 8-5, p.128)"], "", None),
     ]
@@ -458,8 +478,10 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "masmt_six_pct_weekly" => ("masmt_pct", "Masonson percentage filter", "6% weekly"),
         "masmt_six_pct_daily" => ("masmt_pct", "Masonson percentage filter", "6% daily"),
         "masmt_vl4_20dma" => ("masmt_pct", "Masonson percentage filter", "4% + 20-dma"),
+        "masmt_vl4_lev" | "masmt_penn_vl4" => ("masmt_pct", "Masonson percentage filter", if id == "masmt_vl4_lev" { "VL4% 2:1" } else { "VL4% signals, other market" }),
+        "masmt_vix49" => ("masmt_vix", "Masonson VIX", ""),
         "masmt_vl4" => ("masmt_pct", "Masonson percentage filter", "VL4% (duplicate)"),
-        "masmt_ma20_sar" | "masmt_ma25w_sar" | "masmt_ma50_200" | "masmt_colby_ma" | "masmt_merriman_100" | "masmt_murphy_50" | "masmt_mcdonald" => ("masmt_ma", "Masonson moving averages", ""),
+        "masmt_ma20_sar" | "masmt_ma25w_sar" | "masmt_ma50_200" | "masmt_colby_ma" | "masmt_merriman_100" | "masmt_murphy_50" | "masmt_mcdonald" | "masmt_merriman_lev" => ("masmt_ma", "Masonson moving averages", ""),
         "masmt_pres_best2" | "masmt_pres_worst2" | "masmt_pres_lev2" | "masmt_pres_lbm" | "masmt_pres_optimal" | "masmt_midterm_nov_apr" | "masmt_hays_low_high" => ("masmt_pres", "Presidential cycle (Vakkur / Hays)", ""),
         s if s.starts_with("masmt_") => ("masmt_cal", "Calendar / seasonal (Ch 7)", ""),
         _ => return None,
@@ -484,6 +506,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "masmt_ndr_oct1_may3" => vec![p("entry_day", "Enter on this October day", 1.0, 1.0, 31.0, 1.0), p("exit_day", "Exit on this May day", 3.0, 1.0, 31.0, 1.0)],
         "masmt_vakkur_switch" => vec![p("half", "Weight in Feb, Aug, Oct", 0.5, 0.0, 1.0, 0.25)],
         "masmt_vakkur_lev_seasonal" | "masmt_vakkur_lev_all" | "masmt_pres_lev2" | "masmt_pres_lbm" | "masmt_pres_optimal" => vec![p("lev", "Leverage in the leveraged months", 2.0, 1.0, 2.0, 0.5)],
+        "masmt_mcdonald" => vec![p("n", "Moving average days", 130.0, 5.0, 250.0, 1.0)],
+        "masmt_merriman_lev" => vec![p("lev", "Leverage", 2.0, 1.5, 2.0, 0.5)],
+        "masmt_vl4_lev" => vec![p("lev", "Leverage", 2.0, 1.5, 2.0, 0.5)],
+        "masmt_vix49" => vec![p("level", "VIX level", 49.0, 30.0, 70.0, 1.0), p("hold", "Days held (not printed)", 175.0, 5.0, 500.0, 5.0)],
         "masmt_sept_avoid" | "masmt_colby_sept_short" | "masmt_vakkur_may_oct" | "masmt_pres_best2" | "masmt_pres_worst2" | "masmt_midterm_nov_apr" => vec![],
         _ => return None,
     })
@@ -524,6 +550,33 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 ev[i] = Some(if d > 0 { (1, "close above the 20-dma".into()) } else { (if short { -1 } else { 0 }, "close below the 20-dma".into()) });
             }
             run_events(x, from, to, &ev, 0.0)
+        }
+        "masmt_mcdonald" => {
+            // next day's close: each signal is acted on one bar later (PDF p.167)
+            let ma = sma(c, u("n"));
+            let ev: Vec<(usize, i8)> = cross_events(&all, c, &ma).into_iter().filter(|e| e.0 + 1 < n).map(|(i, d)| (i + 1, d)).collect();
+            run_events(x, from, to, &to_ev(n, &ev, false, "close above the MA (prior day)", "close below the MA (prior day)"), 0.0)
+        }
+        "masmt_merriman_lev" | "masmt_vl4_lev" => {
+            let base = if id == "masmt_merriman_lev" {
+                crate::books::apta::run("apta_ma100_dji", x, from, to, &Params::new())
+            } else {
+                crate::books::mbsot::run("mbsot_zweig4", x, from, to, &Params::new())
+            };
+            let mut tr = base.unwrap_or_default();
+            for t in &mut tr { t.legs[0].w = g("lev"); }
+            tr
+        }
+        "masmt_vix49" => {
+            let (v, level, hold) = (&x.vix.close, g("level"), u("hold"));
+            let mut out: Vec<Trade> = vec![];
+            for i in from.max(1)..to {
+                if v[i - 1] >= level && v[i] < level && out.last().is_none_or(|t| i >= t.exit_i) {
+                    let ex = if i + hold < n { i + hold } else { usize::MAX };
+                    out.push(close_at(mk(1.0, x, i, 1.0), x, ex, to, "end of the hold"));
+                }
+            }
+            out
         }
         "masmt_ma20_sar" => {
             let ma = sma(c, u("n"));

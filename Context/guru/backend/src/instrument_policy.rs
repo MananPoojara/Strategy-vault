@@ -432,7 +432,7 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
 /// Option rules run on the real monthly-option chain of the underlying (src/options.rs): NSE index options from the
 /// F&O bhavcopy (NIFTY 2001-2026, BANKNIFTY 2005-2026) and SPY/QQQ/IWM options (2008/2011-2025). Each id runs only where
 /// its rule can be priced. Evidence: data-survey/PHASE2-REPORT.md.
-pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"rubpi"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
+pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"rubpi"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98"|"fgtofd"|"bobb")}
 pub fn options_tickers(id:&str)->&'static [&'static str] {
     match id {
         "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"gmsmc_put_call"|"sdwcs_put_spread"|"sdwcs_call_spread"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
@@ -441,7 +441,7 @@ pub fn options_tickers(id:&str)->&'static [&'static str] {
         "optecp_protective_put"=>&["IWM"], // lane K2: the Russell 2000 fund and its puts stand in for the index (declared, R4 #340)
         "rvsw_long_tail_put"=>&["SPY","QQQ","IWM"], // lane K6 (R4 #1055): no single-stock options held
         "tywew_naked_put"|"tywew_credit_spread"|"ccl08_weekly_rsi_options"|"mahrs_covered_calls"|"ccl08_quick_scalp"|"fotol_covered_call"|"fotol_monthend_call"
-            |"hfm_und"|"hfm_und_long"|"hfm_und_short"|"otvt_diz_short_strangle"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // hfm_und: lane K34, close fills only; otvt_diz: lane K54
+            |"hfm_und"|"hfm_und_long"|"hfm_und_short"|"otvt_diz_short_strangle"|"fgtofd_butterfly"|"bobb_m1_straddle"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // hfm_und: lane K34, close fills only; otvt_diz: lane K54
         "opedge_atm_straddle"|"ccl08_adx_quiet"=>&["SPY","QQQ","IWM"], // lane K4: the book's futures options are not held; the US ETF chains stand in (declared); ccl08 condor wings are in dollars
         "otvt_sector_options_overpriced"=>&["NIFTYBANK"], // lane I1 (R4 #303 (3)): the sector index with real option prices
         "fotol_bb_breakout"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // needs the underlying's volume (NSE index files have none): lane IN2 (R4 #340) reads the NIFTY / BANKNIFTY futures volume as a labelled adaptation; lane K29
@@ -454,6 +454,8 @@ pub fn options_tickers(id:&str)->&'static [&'static str] {
 const OPTIONS_P2_BASIS:&str="Options phase 2 (2026-10-24): the rule trades real option contracts. Prices come from the NSE F&O end-of-day bhavcopy (NIFTY and BANKNIFTY monthly index options) and the SPY/QQQ/IWM 16:00 ET option snapshot (2008-2025; QQQ from 2011), built by library/options/build_{india,us}.py; monthly expiries only. A fill needs a contract that traded that day (India Contracts > 0 at its close or open; US volume > 0 at the 16:00 mid (bid+ask)/2, labelled, no bid/ask edge). Open positions are valued every day at the held contract's own price (India settlement price / US two-sided mid on untraded days, labelled). The books traded OEX, S&P, QQQ, SPY or stock options in 1997-2009, so these runs are a declared application on our market and period. Independent Python ledgers matched the engine with zero mismatches. No book performance is reproduced.";
 const AS51_OPT_BASIS:&str="Lane F2 (13 Nov 2026, R4 #293): Singhal's NIFTY option rules trade the NIFTY weekly options the book names, on real 1-minute prices of the exact contracts (the user's StockMock store, #Data/stores/NIFTY_full, nearest expiry, from 2019-02-11 when NIFTY weekly options began; src/optw1.rs). A price at a clock time is that minute's open; fills need a traded minute; no option price is modelled or filled in. The NIFTY rules run on NIFTY 50 only; no other instrument has weekly option prices in the vault. Lane F4 (13 Nov 2026, R4 #300 (6)): the BANKNIFTY rules (6.4-6.7) trade BANKNIFTY weekly options on real 1-minute prices of the exact contracts (the user's AmiBroker database DATABASE/zerodha_N50_BN_FN__MIDCP_Options_From_01-02-2017_To_08-09-2025, nearest weekly expiry 2017-02-01 to 2024-11-13; data/options/weekly1m/NIFTYBANK.w1.csv) and run on NIFTYBANK only.";
 fn options_p2_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
+    // fgtofd_putvol trades the underlying but reads option volume (R4 #1056)
+    if def.id=="fgtofd_putvol" && (native_stock || !["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"].contains(&ticker)) {return Some(Issue{status:"needs_data",note:format!("This rule reads daily put and call option volume, held only for SPY, QQQ, IWM, NIFTY 50 and NIFTYBANK; no result is published on {ticker}.")});}
     if !options_p2(def) || (!native_stock && options_tickers(def.id).contains(&ticker)) {return None;}
     let us=matches!(ticker,"SPY"|"QQQ"|"IWM");
     // lane I1 (R4 #303 (3)): the sector-options rule runs on the vault's sector index with real option prices only
@@ -1174,6 +1176,7 @@ const BASKET_BASIS:&str="Stock-basket ranking (books::rotation EP5, lane K56; us
 const SCSAITTA_BASIS:&str="Alex Saitta, 'A Price- And Volume-Based System', S&C V14:3 p.103-105: run on the Norgate T-bond continuous contract (R4 #293 (1)); lane IN2 (R4 #340, 17 Nov 2026) also runs it on NIFTY 50 and NIFTYBANK as a declared adaptation, UNVERIFIED: the index close stands for the contract's close and the NIFTY / BANKNIFTY nearest-expiry futures daily volume (data/intraday FUT1) for its volume; days without a verified futures volume stay gaps (no entry on them, never filled).";
 fn base_policy(def:&StrategyDef)->Policy {
     if def.book==crate::books::hirsld::BOOK {let mut p=requirement("index_or_etf",&["index","etf"],crate::books::hirsld::BASIS);p.market_adaptation=true;return p;} // lane K4, D013827, R4 #614 d, #618
+    if def.book==crate::books::girules::BOOK {let mut p=requirement("index_or_etf",&["index","etf"],"The Global Investor Book of Investing Rules (D053985, R4 #1053): long/cash switches signalled by US macro series; the bond rules are meant for bond ETFs (TLT, IEF). A declared application: the authors give no test.");p.market_adaptation=true;return p;} // lane K4
     if def.book=="apta" && def.id=="apta_nhnl_nse" {let mut p=index("Appel pp.124-125 adapted (R4 #340, lane Q3, UNVERIFIED): NIFTY 50, NIFTYBANK and NIFTYMIDCAP100 with the NSE's own daily new 52-week high / low counts (CM_52_wk_High_low files, 2019-10 onward). No independent trade reference; the book has no NSE result.");p.market_adaptation=true;return p;}
     if def.book=="apta" && def.id=="apta_nhnl" {return index("Appel pp.124-125: SPX only with actual NYSE new-high/new-low counts. Scoped independent reference comparisons matched 43 trade records; the original book study and arbitrary selected runs are not certified.");}
     if def.book==crate::books::bstar_candidate::BOOK && def.id==crate::books::bstar_candidate::ID {
@@ -2057,7 +2060,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         // ---- Bruce Babcock block (26 Oct 2026, lane B): held Live rules
         // ---- end Bruce Babcock held
         // ---- Masonson block (26 Oct 2026): held Live rules
-        "masmt_vakkur_lev_seasonal"|"masmt_vakkur_lev_all"|"masmt_pres_lev2"|"masmt_pres_lbm"|"masmt_pres_optimal"=>"Held: this 2:1 margin card runs on the S&P 500 index (Norgate $SPX) only; other tickers are not admitted (the margin and T-bill rates are US rates).",
+        "masmt_vakkur_lev_seasonal"|"masmt_vakkur_lev_all"|"masmt_pres_lev2"|"masmt_pres_lbm"|"masmt_pres_optimal"|"masmt_merriman_lev"|"masmt_vl4_lev"=>"Held: this 2:1 margin card runs on the S&P 500 index (Norgate $SPX) only; other tickers are not admitted (the margin and T-bill rates are US rates).",
         // ---- end Masonson block
         // ---- Art Collins block (26 Oct 2026): held Live rules
         // ---- end Art Collins block
@@ -2787,7 +2790,7 @@ mod tests {
         use crate::books::{masmt};
         let all:Vec<StrategyDef>=masmt::catalogue().into_iter().collect();
         let mut want:Vec<&str>=masmt::REVIEWED.iter().copied().collect();
-        for id in ["masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal"] {assert!(!want.contains(&id) && held_reason(id).is_some_and(|r|r.starts_with("Held: ")),"{id}");}
+        for id in ["masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","masmt_merriman_lev","masmt_vl4_lev"] {assert!(!want.contains(&id) && held_reason(id).is_some_and(|r|r.starts_with("Held: ")),"{id}");}
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
@@ -3788,7 +3791,7 @@ mod tests {
     }
     #[test]
     fn options_p2_admits_option_tickers_only() {
-        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","sdwc"=>"sdwcs","tywe"=>"tywew","rvsw"=>"rvsw","rubp"=>"rubpi","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
+        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","sdwc"=>"sdwcs","tywe"=>"tywew","rvsw"=>"rvsw","rubp"=>"rubpi","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98","fgto"=>"fgtofd","bobb"=>"bobb",_=>"spmt"};
         for &id in crate::options::RULES {
             let d=def(id,book(id));
             assert!(options_p2(&d)&&reviewed_cash_rule(&d)&&held_reason(id).is_none(),"{id}");
