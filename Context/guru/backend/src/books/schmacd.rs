@@ -717,7 +717,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "schmacd_ma_pullback" => return Some(vec![p("len", "Line: EMA days (20; 10, 50, 100, 200 named)", 20., 2., 250., 1.), p("slow", "Long EMA of the trend (50)", 50., 5., 250., 5.),
             p("tol", "How close the pullback must come, percent above (below) the line; 0 = touch", 0., 0., 5., 0.1), p("reverse", "1 = a break of the line also opens the opposite position (p.156)", 0., 0., 1., 1.),
             p("trend", "0 = 20 EMA against 50 EMA; 1 = slope of the line (p.154)", 0., 0., 1., 1.), crate::connors::fill_param()]),
-        "schmacd_stoch_x" => return Some(vec![p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), p("smooth", "%D days (3; 14/8 named, p.164)", 3., 1., 20., 1.), crate::connors::fill_param()]),
+        "schmacd_stoch_x" => return Some(vec![p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), p("smooth", "%D days (3; 14/8 named, p.164)", 3., 2., 20., 1.), crate::connors::fill_param()]),
         "schmacd_stoch_div" => return Some(vec![k(), p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), p("zone", "1 = first extreme beyond 20 / 80, second inside (p.165-166)", 0., 0., 1., 1.)]),
         "schmacd_obv_break" | "schmacd_ad_break" => return Some(vec![k(), p("len", "Bars the new high / low is measured over", 20., 5., 250., 5.)]),
         "schmacd_obv_div" | "schmacd_ad_div" => return Some(vec![k()]),
@@ -790,7 +790,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         return Some(target_trades(x, &tgt, from, to, false, "close through the average"));
     }
     if id == "schmacd_stoch_x" {
-        let (k, d) = stoch(x, g("len").round().max(2.) as usize, g("smooth").round().max(1.) as usize);
+        let (k, d) = stoch(x, g("len").round().max(2.) as usize, g("smooth").round().max(2.) as usize); // 1 day: %D = %K, never a cross
         let mut tgt = vec![0i8; x.c.len()];
         for t in 1..x.c.len() {
             tgt[t] = tgt[t - 1];
@@ -825,6 +825,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn stoch_x_takes_smooth_1_as_2() {
+        let r = super::super::sctraub::tests::bars(300);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = |v: f64| run("schmacd_stoch_x", &x, 0, 299, &Params::from([("smooth".to_string(), v)])).unwrap().iter().map(|t| (t.legs[0].i, t.exit_i)).collect::<Vec<_>>();
+        assert!(!t(1.).is_empty() && t(1.) == t(2.));
+    }
     #[test]
     fn ema_starts_from_the_simple_average() {
         let e = ema(&[f64::NAN, 1., 2., 6., 7.], 3);
