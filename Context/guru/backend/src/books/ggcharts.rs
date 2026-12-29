@@ -4,9 +4,9 @@
 //! Not added (duplicates already live): close vs the 20/50-day EMA = apsmts_pen (p.n, p.kind=2), 20/50 EMA cross = fgtofd_ema20_50,
 //! MACD 12/26/9 signal cross = hbiab_macd_example. Railway-Line Theory: coded with four declared readings (R4 #1263). Pullbacks, patterns: judgement. Book: Indian stocks.
 use crate::books::lc3::{ema, sma, Pos};
-use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{rsi, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
-pub const REVIEWED: &[&str] = &["ggcharts_railway", "ggcharts_band", "ggcharts_mhist"];
+pub const REVIEWED: &[&str] = &["ggcharts_railway", "ggcharts_rsi4060", "ggcharts_band", "ggcharts_mhist"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings] EMA = exponential average of closes, smoothing 2/(n+1), started from the simple average of the first n closes. Signals on the daily close, filled at that close (the book gives no order type). The book gives the two opposite signals only, so a position is held until the opposite signal reverses it (always in after the first signal). No costs.";
@@ -22,6 +22,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"the initial stop should be placed right below the support\"; at the previous high \"you may book out half your position\"; trail the rest below the 8DMA line (p.327)",
             "F|Shorts are the mirror image"],
           "[Declared readings, not from the book] 4 unstated choices: (1) parallel = both averages moved the same way over the last 5 days and neither moved more than twice as far as the other; (2) support = a low within 1% of the 20-day average in the signal day or the days before it, no close beyond the 50-day average, and a close back on the trend side of the 20-day; (3) 'previous few days' = 3: the signal candle's body is bigger than each of theirs and it closes beyond their highs (lows); (4) entry at the next open. The previous high is the highest high since the averages crossed; if the entry is already beyond it no half is sold. The rest leaves at the next open after a close beyond the 8-day average, once price has made a new high (low). Averages are simple. The book picks trending stocks of trending sectors and a rising Nifty (p.313): neither selection is applied. No costs."),
+        d("ggcharts_rsi4060", "RSI 40/60 in the trend: buy when RSI climbs back above 40 in an up trend (short 60)", "Ch.10 Oscillators · RSI summary (pp.260-261)",
+          &["E|\"In a trending market take signals only in the direction of the trend\": \"Go long, in an up trend, when RSI falls below 40 and rises back above it.\" (p.260)",
+            "E|\"In a down trend, go short, when RSI rises above 60 and falls back below it.\" (p.261)",
+            "X|\"exit using a trend indicator like EMA\" (p.260)"],
+          "[Declared readings, not from the book] 4 unstated choices: (1) RSI of 7 days (\"advisable\", p.252; 14 is the setting's other use); (2) up trend = the 20-day EMA above the 50-day EMA, the pair the book reads on p.252 (down trend mirrored); (3) exit when that pair crosses back; (4) entry and exit at the next open. No stop is given with this rule. RSI is Wilder's. No costs."),
         d("ggcharts_band", "23-30 EMA band: close beyond the band, then a higher (lower) close the next day", "Ch.9 Moving Averages · Use of EMA Band (p.220)",
           &["E|\"On a daily chart of a stock, the 23-30 EMA are plotted and a buy (sell) signal is generated only when the price closes above (below) this band and closes the next day higher (lower) than the previous day.\" (p.220)",
             "X|Opposite signal (stop and reverse) - the book states only the two signals",
@@ -36,14 +41,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    let f = match id { "ggcharts_railway" => "Railway-Line theory", "ggcharts_band" => "23-30 EMA band", "ggcharts_mhist" => "MACD histogram turn", _ => return None };
+    let f = match id { "ggcharts_railway" => "Railway-Line theory", "ggcharts_rsi4060" => "RSI 40/60 with the trend", "ggcharts_band" => "23-30 EMA band", "ggcharts_mhist" => "MACD histogram turn", _ => return None };
     let id = REVIEWED.iter().copied().find(|r| *r == id)?;
     Some((id, "Gujral Trading with Charts", f))
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    reviewed(id).then(|| if id != "ggcharts_railway" { vec![] } else {
+    reviewed(id).then(|| if id == "ggcharts_rsi4060" {
+        vec![p("len", "RSI length in days", 7., 2., 30., 1.)]
+    } else if id != "ggcharts_railway" { vec![] } else {
         vec![p("days", "Previous few days (candle size and breakout)", 3., 1., 10., 1.), p("tol", "Support: distance from the 20-day average, percent", 1., 0., 5., 0.25),
              p("look", "Parallel test: days of slope", 5., 2., 20., 1.), p("ratio", "Parallel test: largest ratio of the two slopes", 2., 1., 5., 0.25)]
     })
@@ -105,12 +112,31 @@ fn railway(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, look: usize, rat
     out
 }
 
+/// pp.260-261: RSI crossing back through 40 (60) with the 20/50 EMA trend; out when the trend turns; next-open fills.
+fn rsi4060(x: &Ctx, from: usize, to: usize, len: usize) -> Vec<Trade> {
+    let (r, f, s) = (rsi(&x.c, len), ema(&x.c, 20), ema(&x.c, 50));
+    let mut pos = Pos::new();
+    let (mut leave, mut pend) = (false, None);
+    for i in from.max(1)..=to {
+        if leave { pos.exit(i, x.o[i], "trend turned"); leave = false; }
+        if let Some(d) = pend.take() { pos.enter(d, i, x.o[i], "open"); }
+        if i == to || !(f[i].is_finite() && s[i].is_finite()) { continue; }
+        leave = pos.side() * (f[i] - s[i]) < 0.;
+        if pos.side() == 0. || leave {
+            if f[i] > s[i] && r[i - 1] < 40. && r[i] > 40. { pend = Some(1.); }
+            else if f[i] < s[i] && r[i - 1] > 60. && r[i] < 60. { pend = Some(-1.); }
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     if id == "ggcharts_railway" {
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
         return Some(railway(x, from, to, g("days", 3.).round().max(1.) as usize, g("tol", 1.) / 100., g("look", 5.).round().max(1.) as usize, g("ratio", 2.)));
     }
+    if id == "ggcharts_rsi4060" { return Some(rsi4060(x, from, to, p.get("len").copied().unwrap_or(7.).round().max(2.) as usize)); }
     let c = &x.c;
     let mut pos = Pos::new();
     if id == "ggcharts_band" {
@@ -152,5 +178,17 @@ mod tests {
         let t = run("ggcharts_railway", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].reason.as_str()), (1., 84, 182., 85, 169., "stop"));
+    }
+
+    #[test]
+    fn rsi4060_buys_the_dip_in_an_up_trend_and_leaves_when_the_trend_turns() {
+        // a steady rise, three down days (RSI 7 under 40), one up day, then a long fall
+        let mut c: Vec<f64> = (0..80).map(|i| 100. + i as f64).collect();
+        c.extend([176., 173., 170., 174., 175.]);
+        c.extend((1..=40).map(|i| 175. - 2. * i as f64));
+        let r: Vec<Row> = c.iter().enumerate().map(|(i, &v)| Row { ticker: "T".into(), date: format!("{i:05}"), open: v, high: v, low: v, close: v, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("ggcharts_rsi4060", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].reason.as_str()), (1, 1., 84, "trend turned"));
     }
 }
