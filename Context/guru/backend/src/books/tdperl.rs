@@ -926,7 +926,7 @@ mod tests {
         let r = rows(&c);
         let x = Ctx::new(&r, &r, &[]);
         let b = Bars::new(&x, r.len() - 1, false);
-        let o = Opts { kind: Kind::Seq, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, term_qual: true, q85: false, term_open: false, mult: 1.618, recycle_n: 18, recycle_other: false, combo_eq: false, recycle_own: false, recycle_own: false };
+        let o = Opts { kind: Kind::Seq, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, term_qual: true, q85: false, term_open: false, mult: 1.618, recycle_n: 18, recycle_other: false, combo_eq: false, recycle_own: false };
         let s = countdowns(&b, &o);
         // the setup reaches 18 at bar 23 but it is the countdown's own setup, so no recycle
         assert_eq!(s[0].first, 15);
