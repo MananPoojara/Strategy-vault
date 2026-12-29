@@ -13,7 +13,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "F|\"iMACD = MACD(CLOSE, FastLength, SlowLength); iAvg = XAverage(iMACD, MACDLength); iDiff = (iMACD - iAvg)\" (7, 10, 4)",
         "E|\"If iMP <> 1 and iDiff CROSS OVER 0 and CLOSE > average(CLOSE, BuyAvg) then Buy (\\\"B\\\") NEXT BAR MARKET\"; \"If iMP <> -1 and iDiff CROSS UNDER 0 and CLOSE < average(CLOSE, SellAvg) then Sell Short (\\\"S\\\") NEXT BAR MARKET\" (BuyAvg = SellAvg = 5)",
         "X|\"SETSTOPLOSS (StopAmount * BIGPOINTVALUE)\" (StopAmount 1 = one point); trailing: \"iStopPrice = LOW - AvgTrueRange(ATRLength) * NumATRs\" then \"iStopPrice = iStopPrice + iAF * (iTradeHH - iStopPrice)\", \"Sell (\\\"LX\\\") NEXT BAR iStopPrice STOP\" (afStep .0025, afLimit .6, ATR 5, 2.25)",
-        "X|\"If MAXPOSITIONPROFIT >= (GetFlatAmount * BIGPOINTVALUE) then If iMP = 1 and iDiff CROSS UNDER 0 and CLOSE >= average(CLOSE, SellAvg) then Sell (\\\"LX Flat\\\") NEXT BAR MARKET\" (mirrored for a short; GetFlatAmount 1)",
+        "X|\"If MAXPOSITIONPROFIT >= (GetFlatAmount * BIGPOINTVALUE) then If iMP = 1 and iDiff CROSS UNDER 0 and CLOSE >= average(CLOSE, SellAvg) then Sell (\\\"LX Flat\\\") NEXT BAR MARKET\" (short: iDiff CROSS OVER 0 and CLOSE <= average(CLOSE, BuyAvg), Buy to Cover \\\"SX Flat\\\"; GetFlatAmount 1)",
         ], NOTE)]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "SP_U (finf.com)", "MACD cross + ATR trail")) }
@@ -66,13 +66,13 @@ pub(crate) fn sp_u(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
             next.push(o(A::Xl, P::Stop(stop_px), "LX"));
             if stay { next.push(o(A::Xl, P::Stop(st.entry_px - stop * st.entry_px / rf), "LX stop")); }
             let mpp = h[st.entry_i..=i].iter().cloned().fold(f64::MIN, f64::max) - st.entry_px;
-            if mpp >= flat * st.entry_px / rf && cd && c[i] >= ma_b[i] { next.push(o(A::Xl, P::Mkt, "LX Flat")); }
+            if mpp >= flat * st.entry_px / rf && cd && c[i] >= ma_s[i] { next.push(o(A::Xl, P::Mkt, "LX Flat")); }
         }
         if imp == -1 {
             next.push(o(A::Xs, P::Stop(stop_px), "SX"));
             if stay { next.push(o(A::Xs, P::Stop(st.entry_px + stop * st.entry_px / rf), "SX stop")); }
             let mpp = st.entry_px - l[st.entry_i..=i].iter().cloned().fold(f64::MAX, f64::min);
-            if mpp >= flat * st.entry_px / rf && cu && c[i] <= ma_s[i] { next.push(o(A::Xs, P::Mkt, "SX Flat")); }
+            if mpp >= flat * st.entry_px / rf && cu && c[i] <= ma_b[i] { next.push(o(A::Xs, P::Mkt, "SX Flat")); }
         }
     })
 }
