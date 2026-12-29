@@ -111,6 +111,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     v.push(d(IDS[14], "P&F signals with the 45-degree trend line: longs above the bullish support line only, shorts below the bearish resistance line only", "dotip", "Long/Short", &[
         "E|Dorsey p.343-346: take a double top buy only while the chart is above its bullish support line, a double bottom sell only while below the bearish resistance line",
         "X|the signal against the trend closes the position and opens nothing (p.344: \"should be limited to long positions\")",
+        "O|option width = 1 (Link, High Probability Trading, D038627 pdf 265 and 169 = printed 248 and 152; not Dorsey): the same trend-only breakout system also takes the profit at \"the width of the previous congestion\": the height of the double top or bottom, measured from the break, or the opposite signal, whichever comes first. This is ONE reading (pdf 186 also speaks of the sideways length on the chart). The box and the trend line are Dorsey's, because Link prints none",
         "F|[2 unstated] (1) lines start as on the trend-line break card; the first, arbitrary line gives no trade; (2) on a future the box is the mean daily high-low range of the series' first 100 bars (no box per market is printed for these), so no trade before bar 101; stocks and indices use the standard scale"]));
     v
 }
@@ -183,7 +184,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_catapult" => vec![p("half", "Half on the throwback, half on the double top (1 = yes)", 0., 0., 1., 1.), short],
         "pnf_shakeout" => vec![p("trend", "Require the uptrend and the first sell signal of it (0 = off: the pattern as Dorsey's Trading Tips p.36 prints it)", 1., 0., 1., 1.)],
         "pnf_trendline" => vec![short, p("hold", "Hold until the opposite trend line breaks, not the next simple signal (Dorsey p.110-115; 1 = yes)", 0., 0., 1., 1.)],
-        "pnf_signal_reversed" | "pnf_trend_filter" => vec![short],
+        "pnf_signal_reversed" => vec![short],
+        "pnf_trend_filter" => vec![short, p("width", "Also take profit one congestion height past the breakout (Link, High Probability Trading p.248 and p.152; 1 = yes)", 0., 0., 1., 1.)],
         "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_pct10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_bullish_pct" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.), boxes],
@@ -344,6 +346,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (mut bull, mut k0, mut v0, mut seed) = (true, 0usize, first - 1, true);
     let mut sells_in_trend = 0;
     let mut pending: Option<i64> = None; // direction to fill at this bar's open
+    let width = id == "pnf_trend_filter" && g("width", 0.) >= 0.5;
+    let mut goal = 0.0; // `width`: the open position's target price
     // catapult / Low Pole setup: (direction, column index of the triple breakout or the pole, box level)
     let mut setup: [Option<(usize, i64)>; 2] = [None, None];
     for i in from + 1..=to {
@@ -394,6 +398,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             } else if reversal {
                 let (px, why) = if hold || broken { (line_px, "trend line broken") } else { (fill(ext(cols[n - 3], d)), "simple reversal signal") };
                 out.push(mk(pd, legs, i, px, why, false));
+            } else if width && (if pd > 0 { x.h[i] >= goal } else { x.l[i] <= goal }) {
+                out.push(mk(pd, legs, i, if pd > 0 { x.o[i].max(goal) } else { x.o[i].min(goal) }, "congestion width", false));
+                continue; // no new entry on the day the target is taken
             } else { pos = Some((pd, legs, stop)); }
         }
         if signal && d < 0 && id == "pnf_shakeout" { sells_in_trend += 1; }
@@ -479,6 +486,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let Some((bd, px, w, stop)) = buy else { continue };
         if i < from || (bd < 0 && !short) { continue; }
         if next_open { if i < to { pending = Some(bd); } continue; }
+        if width {
+            // Link: the move is about as long as the congestion is high, measured from the break
+            let (top, base) = (ext(cols[n - 3], bd), opp(cols[n - 2], bd));
+            let at = if bd > 0 { price_of(top + 1) } else { price_of(-top - 1) };
+            let height = (at - if bd > 0 { price_of(base) } else { price_of(-base) }).abs();
+            goal = at + bd as f64 * height;
+            // entry day: the path passes the entry before it can reach the target
+            if if bd > 0 { x.h[i] >= goal && px < goal } else { x.l[i] <= goal && px > goal } {
+                out.push(mk(bd, vec![Leg { i, px, w }], i, goal, "congestion width", false));
+                continue;
+            }
+        }
         match pos.as_mut() {
             Some(q) if q.0 == bd => q.1.push(Leg { i, px, w }),
             _ => pos = Some((bd, vec![Leg { i, px, w }], stop)),
@@ -699,6 +718,18 @@ mod tests {
         // the first line is arbitrary, so the triple top gives nothing; the last day breaks it and is a double bottom: short
         let t = go("pnf_trend_filter", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (55.5, 53.0), (54.0, 52.0), (56.5, 53.2), (55.0, 51.0)]);
         assert_eq!(t, vec![(-1, 6, 51.0, 6, true)]);
+    }
+    #[test]
+    fn width_option_takes_profit_one_congestion_height_past_the_break() {
+        // line break down (short 51), then X up and a double top buy above the new support line, then a long rally
+        let days = [(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (55.5, 53.0), (54.0, 52.0), (56.5, 53.2), (55.0, 51.0), (58.5, 52.0), (55.0, 54.0), (66.0, 55.5)];
+        let r: Vec<Row> = days.iter().enumerate().map(|(i, &(h, l))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 3), open: (h + l) / 2.0, high: h, low: l, close: h - 0.1, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let go = |w: f64| run("pnf_trend_filter", &x, 0, r.len() - 1, &Params::from([("width".into(), w)])).unwrap();
+        let (off, on) = (go(0.), go(1.));
+        assert!(off.iter().all(|t| t.reason != "congestion width"));
+        let t = on.iter().find(|t| t.reason == "congestion width").expect("target reached");
+        assert!(t.dir > 0.0 && t.exit_px > t.legs[0].px);
     }
     #[test]
     fn line_starts_at_the_later_of_equal_extremes() {
