@@ -22,7 +22,7 @@ fn bars(seed: u64) -> Vec<Row> {
     }
     out
 }
-const IDS: &[&str] = &["atm10_one_pct", "atm10_rsi_scaleout", "bcec_eight", "bcep_island", "bcgs_hightight", "bfmm_mm2_es", "bfmm_mm2_nq", "carrbs_bluesky", "cpab_big_m", "etfs_1234", "fgosc_adx_dmi", "fspip_easy_gainer", "ftkss_three_close", "ftm_km_co_limit", "ftm_km_co_open", "ftm_km_hh_limit", "ftm_km_hh_open", "fxmir_ha_ema14", "fxpf_triple", "gursw_atr_retrace", "itatw_macd_ma30_usd", "jbid_inside_day", "jcast_swing", "jcmtt_propulsion", "jslcm_pivot", "kdsfp_inside", "klhpt_rsi_coaster", "kmifx_bb", "lcttr_minor", "lgbat_merc_sag", "mmp1_pullback", "mmp2_bounce", "mmp3_flag", "mmp4_div", "nbabd_breakaway", "nctg_vftt_wheat", "oneils_short_50dma", "osok_ma15_fib_short", "pfpd_breakaway", "pfpd_momentum", "pfpd_rebound", "pfpd_recovery", "rfcfcp_dtdb", "sadak_sysc", "smfx_system2", "ss_holy_grail", "tdperl_setup_long", "tdperl_setup_short", "tdperl_tdline_long", "uptag_pinbar", "vgcp_double_bottom", "vlpbs_buy_setup", "volexp_hvc_break", "wsfc_sao", "wwnc_tbp"];
+const IDS: &[&str] = &["atm10_one_pct", "atm10_rsi_scaleout", "bcec_eight", "bcep_island", "bfmm_mm2_es", "bfmm_mm2_nq", "carrbs_bluesky", "cpab_big_m", "etfs_1234", "fgosc_adx_dmi", "fspip_easy_gainer", "ftkss_three_close", "ftm_km_co_limit", "ftm_km_co_open", "ftm_km_hh_limit", "ftm_km_hh_open", "fxmir_ha_ema14", "fxpf_triple", "gursw_atr_retrace", "itatw_macd_ma30_usd", "jbid_inside_day", "jcast_swing", "jcmtt_propulsion", "jslcm_pivot", "kdsfp_inside", "klhpt_rsi_coaster", "kmifx_bb", "lcttr_minor", "lgbat_merc_sag", "mmp1_pullback", "mmp2_bounce", "mmp3_flag", "mmp4_div", "nbabd_breakaway", "nctg_vftt_wheat", "oneils_short_50dma", "osok_ma15_fib_short", "pfpd_breakaway", "pfpd_momentum", "pfpd_rebound", "pfpd_recovery", "rfcfcp_dtdb", "sadak_sysc", "smfx_system2", "ss_holy_grail", "tdperl_setup_long", "tdperl_setup_short", "tdperl_tdline_long", "uptag_pinbar", "vgcp_double_bottom", "vlpbs_buy_setup", "volexp_hvc_break", "wsfc_sao", "wwnc_tbp"];
 
 fn hit(id: &str) -> bool {
     let mut p: Params = super::params(id).unwrap_or_default().iter().map(|d| (d.key.to_string(), d.def)).collect();
@@ -81,6 +81,18 @@ fn civil(z: i64) -> String {
 fn row(ticker: &str, k: usize, (o, h, l, c): (f64, f64, f64, f64), v: f64) -> Row { Row { ticker: ticker.into(), date: format!("2020-{:02}-{:02}", 1 + k / 28, 1 + k % 28), open: o, high: h, low: l, close: c, volume: Some(v) } }
 fn rows(ticker: &str, b: &[(f64, f64, f64, f64)]) -> Vec<Row> { b.iter().enumerate().map(|(k, &z)| row(ticker, k, z, 0.0)).collect() }
 fn go(id: &str, x: &Ctx) -> Vec<crate::Trade> { super::run(id, x, 0, x.r.len() - 1, &Params::new()).unwrap() }
+
+#[test]
+fn bcgs_half_height_target_at_open() {
+    // the random bars never make a 90 percent rise after a year without a decline
+    let mut b = vec![(10., 10.2, 9.8, 10.); 345];
+    b.extend([11., 13., 15., 17., 19.].map(|v: f64| (v - 1., v + 0.5, v - 1., v))); // pole, peak 19.5
+    b.extend([(18.5, 19.0, 18.0, 18.4); 6]);
+    b.extend([(19., 20., 18.9, 19.8), (20., 20.5, 19.8, 20.2), (30., 30., 5., 6.)]); // breakout, entry, gap over 24.35
+    let r = rows("basket:us_sp500:XYZ", &b);
+    let t = &go("bcgs_hightight", &Ctx::new(&r, &r, &[]))[0];
+    assert_eq!((t.exit_i, t.exit_px, t.reason.as_str()), (b.len() - 1, 30., "target"));
+}
 
 #[test]
 fn atrio_both_sides() {

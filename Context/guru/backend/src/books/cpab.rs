@@ -1,15 +1,15 @@
 //! Thomas Bulkowski, "Chart Patterns: After the Buy" (Wiley 2016; catalogue row D010800; book id `cpab`), ch.1 Big M (PDF pp.20-24, 26, 30, 40): audit report
-//! audit-reads/reports/D010800.md. Daily bars of US stocks. Lane K5 (19 Dec 2026, TA category). WITHHELD: six counted readings (R4 #484), no figures published.
+//! audit-reads/reports/D010800.md. Daily bars of US stocks. Lane K5 (19 Dec 2026, TA category). Four counted choices (R4 #1152): unverified.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "cpab";
 const ID: &str = "cpab_big_m";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364); WITHHELD, six counted readings > 4 (R4 #484), no figures] Printed (PDF pp.20-24, 30, 40): a big M has a steep rise from the launch price to a first peak, two peaks that top out near the same price (the average difference is about 1%), and a valley between them; the move from the launch price to the valley should be at least as big as the move from the valley to the first peak (Table 1.1, Figure 1.6). \"The stock must confirm the big M by closing below the price of the valley\"; if price first closes above the taller peak it is not a big M. Sell setup: short at the open the day after the breakout (or a sell order a penny below the valley), stop a penny above the top of the big M, cover above the launch price (the measure rule). Counted readings: (1) a peak is a high that is the highest of 5 bars each side, the valley is the lowest low between the peaks; (2) twin peaks within 5% of each other (the book gives about 1% on average and allows variation); (3) the launch price is the lowest low in the 60 bars before the first peak; (4) the printed height test (launch to valley at least as big as valley to first peak) is coded, the 'steep straight-line rise' and 'M shape' are not objective and are not coded; (5) entry is the next open after the confirming close, not the sell order a penny below the valley; (6) the cover is exactly the launch price (the book covers 'above' it). The book's 60% launch-price and 17% drop figures are its own sample of 1,323 big Ms and are not reproduced.";
+const NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.20-24, 30, 40, 543): a big M is a steep rise from the launch price to a first peak and two peaks near the same price with a valley between them; the move from the launch price to the valley is at least the drop from the first peak to the valley. Peaks are minor highs at least about a week apart. Short at the open the day after a close below the valley (p.30 step 7, the book also allows an order a penny below the valley), stop a penny above the top, cover at the launch price (the measure rule). Choices: (1) the two peaks within 5 percent (the book gives about 1 percent on average and allows variation); (2) the launch price is the lowest low of the 60 bars before the first peak; (3) the steep rise and the M shape are not objective and are not coded, only the printed height test; (4) the cover order sits at the launch price, the book places it a little above. An open already past the stop or the launch price closes the new trade at that open. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Bulkowski big M: short after the close below the valley, stop a penny above the pattern, cover at the launch price", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
-        dir: "Short", status: Status::NotTestable("withheld: six counted readings (R4 #484), no figures"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"Both peaks should top out near the same price\" (about 1% apart on average); the rise from the launch price to the valley is at least as big as the drop from the first peak to the valley (Table 1.1, Figure 1.6; PDF pp.22-24)",
             "E|\"The stock must confirm the big M by closing below the price of the valley between the two peaks\"; \"Short at the open ... the day after a breakout\" (PDF pp.20, 30)",
@@ -28,14 +28,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     let mut out: Vec<Trade> = Vec::new();
     let mk = |e: usize, epx: f64, a: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: -1., legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: a, open, exits: vec![] };
     for t in from..=to {
+        // yesterday's confirming close: short at this open, the orders work from the same bar
+        if let Some((a, stop, launch)) = order.take() { pos = Some((t, x.o[t], stop, launch, a)); }
         if let Some((e, fill, stop, tgt, a)) = pos {
             let hit = if x.o[t] >= stop { Some((x.o[t], "stop")) } else if x.o[t] <= tgt { Some((x.o[t], "target")) } else if x.h[t] >= stop { Some((stop, "stop")) }
                 else if x.l[t] <= tgt { Some((tgt, "target")) } else { None };
             if let Some((px, why)) = hit { out.push(mk(e, fill, a, t, px, why, false)); pos = None; }
-        } else if let Some((a, stop, launch)) = order {
-            order = None;
-            let fill = x.o[t];
-            if fill > launch && fill < stop { pos = Some((t, fill, stop, launch, a)); }
         }
         // a peak w bars back becomes known now
         if t >= from + 2 * w && t >= w {
