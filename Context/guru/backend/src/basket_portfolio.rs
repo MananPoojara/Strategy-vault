@@ -920,7 +920,7 @@ fn member_outcome(
     MemberOutcome::Done(found)
 }
 
-/// p.187: per signal day the `n` highest positive and `n` lowest negative scores; one set of days per member.
+/// p.178: per signal day the `n` highest positive and `n` lowest negative scores; one set of days per member.
 /// Ties take the lower member index (members are in symbol order), the book gives no tie rule.
 fn ranked_days(members: &[Vec<(String, f64)>], n: usize) -> Vec<BTreeSet<String>> {
     let mut by_day: BTreeMap<&str, Vec<(f64, usize)>> = BTreeMap::new();

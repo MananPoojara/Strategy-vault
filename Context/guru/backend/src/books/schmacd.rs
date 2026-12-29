@@ -11,9 +11,9 @@ pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123",
     "schmacd_common_gap", "schmacd_candle_long", "schmacd_candle_short", "schmacd_engulf_harami_short",
     "schmacd_ma_pullback", "schmacd_macd_div", "schmacd_mhist_div", "schmacd_rsi_levels", "schmacd_rsi_div", "schmacd_stoch_x", "schmacd_stoch_div",
     "schmacd_obv_break", "schmacd_obv_div", "schmacd_ad_break", "schmacd_ad_div"];
-// schmacd_rank stays off REVIEWED: the ranking is the rule (p.187, R4 #1193); it runs on a ranked basket only.
+// schmacd_rank stays off REVIEWED: the ranking is the rule (p.178, R4 #1193); it runs on a ranked basket only.
 pub fn basket_only(id: &str) -> bool { id == "schmacd_rank" }
-pub const BASKET_ONLY: &str = "Runs on a stock basket only: the rule ranks the stocks against each other every day and trades the 20 most bullish and 20 most bearish (p.187). One instrument on its own score is not that rule.";
+pub const BASKET_ONLY: &str = "Runs on a stock basket only: the rule ranks the stocks against each other every day and trades the 20 most bullish and 20 most bearish (p.178). One instrument on its own score is not that rule.";
 /// (signal bar, net score) of every bar that gives an order for the next day.
 pub fn rank_scores(x: &Ctx, p: &Params) -> Vec<(usize, f64)> {
     let g = rank_params(p);
