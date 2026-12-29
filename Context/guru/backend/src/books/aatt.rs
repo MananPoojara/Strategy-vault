@@ -18,7 +18,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"If the market closes below the volatility indicator, then for the next day, the current reading of the volatility indicator is added to the lowest close. This step is followed each day until the market closes above the trailing volatility indicator.\" (p.425)",
             "X|Reverse on every flip: long when the close crosses above the down-trend line (lowest close + 3 x WATR), short when it closes below the up-trend line (highest close - 3 x WATR). Line for day t uses that day's WATR and the extreme close including day t; strictly below / above. [Book silent on the same-day vs prior-day value]",
             "E|Fill at the next open after the reversing close (TradeStation default, p.fill=0); p.fill=1 fills at the reversing close. [Book silent on the fill]. Start: the first bar with a 21-bar average opens an up-trend with highest close = that close; no position until the first reversal. [Book silent on the start]"],
-          "The article adds a wave filter to this (see aatt_wave_plan, not testable); this entry tests only the stop-and-reverse method the article states for the indicator. No published results. Run on the index instead of futures/stocks."),
+          "The article adds a wave filter to this (see aatt_wave_plan, not testable); this entry tests only the stop-and-reverse method the article states for the indicator. No published results. Run on the index instead of futures/stocks. Option line = 1 is the MetaStock version of the archive kzmsf (PDF p.286: 21-day highs and lows); that page (p.287) says \"This is too rudimentary to be traded as a system - the whipsaws would chop you to pieces\"."),
         d("aatt_wave_plan", "Trend-filtered wave entries (prior wave broken)", "Long/Short",
           Status::NotTestable("the entry rule is not complete or consistent: the corn example requires 'the prior low was broken' (Nov) and 'the lows of February were broken' (Mar), but the January short and the Swiss franc June short are taken on the indicator flip alone; the order type and level for the break are not given; how the trend definition changes after an 'alert' is left to the next wave without a stated switch rule; the starting trend is not defined"),
           &["F|\"uptrends are made up of waves of higher highs, with prior lows not being surpassed. Conversely, downtrends are composed of waves of lower lows and prior highs not being surpassed.\" (p.425)",
@@ -49,6 +49,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("len", "Weighted average length of true range", 21., 5., 50., 1.),
         p("mult", "Multiplier", 3., 1., 5., 0.25),
         p("fill", "0 = next open (TradeStation default), 1 = reversing close", 0., 0., 1., 1.),
+        p("line", "Lines from: 0 = extreme close since the last flip (article), 1 = 21-day highest high / lowest low, MetaStock version (D050224 PDF p.286)", 0., 0., 1., 1.),
     ])
 }
 
@@ -75,12 +76,26 @@ pub fn flips(x: &Ctx, len: usize, mult: f64) -> Vec<i8> {
     out
 }
 
+/// R4 #1255, option `line` = 1: "HiLimit:=HHV(H,Pds)-TruRan; ... C>FmlVar(HiLimit)" is the uptrend, else the downtrend.
+fn flips_rolling(x: &Ctx, len: usize, mult: f64) -> Vec<i8> {
+    let v = wma(&true_range(x.r), len);
+    let mut prev = 0i8;
+    (0..x.c.len()).map(|i| {
+        if !v[i].is_finite() { return 0; }
+        let high = x.h[i + 1 - len..=i].iter().fold(f64::MIN, |a, &h| a.max(h));
+        let now = if x.c[i] > high - mult * v[i] { 1 } else { -1 };
+        let flip = if prev != 0 && now != prev { now } else { 0 };
+        prev = now;
+        flip
+    }).collect()
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     let (len, mult, at_close) = (g("len").round().max(1.) as usize, g("mult"), g("fill") >= 0.5);
-    let f = flips(x, len, mult);
+    let f = if g("line") >= 0.5 { flips_rolling(x, len, mult) } else { flips(x, len, mult) };
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
     for i in from..=to {
@@ -104,6 +119,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rolling_lines_flip_on_the_close_against_the_21_day_high() {
+        let close: Vec<f64> = (0..60).map(|i| if i < 30 { 100. } else if i < 45 { 80. } else { 120. }).collect();
+        let r: Vec<crate::Row> = close.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: c, high: c + 1., low: c - 1., close: c, volume: None }).collect();
+        let x = super::Ctx::new(&r, &r, &[]);
+        let f = super::flips_rolling(&x, 21, 3.);
+        assert_eq!(f.iter().enumerate().filter(|(_, v)| **v != 0).map(|(i, v)| (i, *v)).collect::<Vec<_>>(), vec![(30, -1), (45, 1)]);
+    }
     use super::*;
     use crate::Row;
     #[test]
