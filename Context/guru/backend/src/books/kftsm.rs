@@ -373,7 +373,11 @@ d("kftsm_trix", "Hutson triple smoothing (TRIX)", "Ch 8/9 · Triple smoothing", 
             "X|Profit on the close of the first day that shows one; while the two-day rule still applies a losing trade is closed and entered again; out when the close leaves the range (p.156). No stop",
             "F|No new signal for 10 days after a 10-day net change at least twice its average over all past data, or for 7 days after a break that returns within two days (p.156, as the author programmed it)",
         ], "[4 unstated choices, R4 #1207] (1) 'almost unchanged' = p.ticks ticks (2 printed 'for example') of the instrument's tick, also on an index or ETF; (2) a broken top or bottom is dropped and the other side stays (the page also says a new high or low cancels the area: p.cancel=1); (3) a break, and leaving the range, are judged on closes, not on the day's high or low; (4) the top is the day's High and the bottom the day's Low, not the close. Options, off by default: p.nowait=1 removes both waits (the 4th ed. only suggests them), p.stop=1 adds a stop at the range edge. The book prints a wheat chart and no figures."),
-        d("kftsm_regression_channel", "Regression channel breakout", "Ch 4 · Channel breakout", "Long/Short", NotTestable("minimum swing value (MSV) and 'within 15%' entries not fixed"), &["E|Trend turns when the close breaks the projected regression channel (p.132-133)"], ""),
+        d("kftsm_regression_channel", "Regression channel breakout", "Ch 4 · Channel breakout", "Long/Short", Live, &[
+            "F|Least-squares line of the closes since the last swing high or low, bands at the farthest high and low, projected one day ahead (p.132-133; 5th ed. p.168-169)",
+            "E|\"if the trend is down and prices come within 15% of the upper band (based on the channel width), we would enter a new short position\" (5th ed. p.169); long the same way at the lower band in an uptrend",
+            "X|\"The trade is closed out if the price breaks above the upper channel line in a downtrend or the lower channel line in an uptrend.\" (p.169), judged on the close, which the book calls more conservative",
+        ], "[3 unstated choices, R4 #1207] (1) the minimum swing value is not given: 2.5 %; (2) 'come within 15%' is judged on the close, entered on that close; (3) a break only closes the trade and opens no opposite one (p.reverse=1: it does)."),
 d("kftsm_moving_channel", "Moving channel (midpoint + range)", "Ch 4 · Moving channels", "Long/Short", Live, &[
             "F|\"the average of the high, low, and close to designate the center of the channel ... the upper and lower bands are constructed using the average daily range. The midpoint of the price move M and range R can be calculated over the past n days\" (p.135); the bands forecast for the next day: U(t+1) = M(t) + (M(t) - M(t-1)) + w R(t), L(t+1) = M(t) + (M(t) - M(t-1)) - w R(t)",
             "E|\"A long position is taken when the new price P(t+1) > U(t+1); a short is taken when P(t+1) < L(t+1).\" (p.135)",
@@ -448,6 +452,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_raschke_first_cross" => Some(("kftsm_raschke_first_cross", "First Cross with Kaufman exit", "")),
         "kftsm_outside_day" => Some(("kftsm_outside_day", "Outside day with outside close", "")),
         "kftsm_directional_parabolic" => Some(("kftsm_directional_parabolic", "Directional Parabolic", "")),
+        "kftsm_regression_channel" => Some(("kftsm_regression_channel", "Regression channel", "")),
         "kftsm_nofri" => Some(("kftsm_nofri", "Nofri congestion phase", "")),
         "kftsm_fc_bb_abx" => Some(("kftsm_fc_bb_abx", "Two-band half-position profit taking", "")),
         "kftsm_trix" => Some(("kftsm_trix", "Hutson log triple smoothing (two-day rule)", "")),
@@ -589,6 +594,36 @@ fn directional_parabolic(x: &Ctx, from: usize, to: usize, level_only: bool, revi
     }
     b.done()
 }
+/// Kaufman pp.132-133: channel around the regression line of the closes since the last swing point, projected one bar.
+fn regression_channel(x: &Ctx, from: usize, to: usize, pc: f64, reverse: bool) -> Vec<Trade> {
+    let (h, l, c) = (&x.h, &x.l, &x.c);
+    let mut b = Bk::new(x, from, to);
+    let (mut last, mut ih, mut il, mut anchor) = (0i8, 0usize, 0usize, None::<usize>);
+    for i in 1..=to {
+        if let Some(a0) = anchor.filter(|&a0| i - a0 >= 3) {
+            let m = (i - a0) as f64;
+            let (mx, my) = ((m + 1.) / 2., c[a0..i].iter().sum::<f64>() / m);
+            let (mut sxy, mut sxx) = (0., 0.);
+            for k in a0..i { let dx = (k - a0 + 1) as f64 - mx; sxy += dx * (c[k] - my); sxx += dx * dx; }
+            let slope = sxy / sxx;
+            let line = |k: usize| my + slope * ((k - a0 + 1) as f64 - mx);
+            let above = (a0..i).map(|k| h[k] - line(k)).fold(f64::MIN, f64::max);
+            let below = (a0..i).map(|k| line(k) - l[k]).fold(f64::MIN, f64::max);
+            let (up, dn) = (line(i) + above, line(i) - below);
+            let zone = 0.15 * (up - dn);
+            if b.pos() > 0 && c[i] < dn { b.at_close(i, if reverse { -1 } else { 0 }, "close below the lower channel line"); }
+            else if b.pos() < 0 && c[i] > up { b.at_close(i, if reverse { 1 } else { 0 }, "close above the upper channel line"); }
+            else if b.pos() == 0 && slope < 0. && c[i] >= up - zone && c[i] <= up { b.at_close(i, -1, "within 15% of the upper band, downtrend"); }
+            else if b.pos() == 0 && slope > 0. && c[i] <= dn + zone && c[i] >= dn { b.at_close(i, 1, "within 15% of the lower band, uptrend"); }
+        }
+        // swing points by the minimum swing value: found only after the fact
+        if h[i] > h[ih] { ih = i; }
+        if l[i] < l[il] { il = i; }
+        if last != 1 && l[i] < h[ih] * (1. - pc) { (last, anchor, il) = (1, Some(ih), i); }
+        else if last != -1 && h[i] > l[il] * (1. + pc) { (last, anchor, ih) = (-1, Some(il), i); }
+    }
+    b.done()
+}
 fn s_static(s: &str) -> &'static str {
     catalogue().into_iter().find(|d| d.id == s).map_or("kftsm_other", |d| d.id)
 }
@@ -649,6 +684,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_moving_channel" => vec![p("n", "Midpoint / range days n", 20., 10., 250., 1.), p("w", "Range scaling factor w", 1., 1., 5., 0.1)],
         "kftsm_parabolic" => vec![p("afmin", "Starting AF", 0.02, 0.01, 0.1, 0.01), p("afinc", "AF increment", 0.02, 0.01, 0.1, 0.01), p("afmax", "Maximum AF", 0.2, 0.05, 0.5, 0.01)],
         "kftsm_directional_parabolic" => vec![p("level", "1 = equilibrium point is only a level (enter on the close)", 0., 0., 1., 1.), p("revision", "1 = 1980 ADX exit", 0., 0., 1., 1.)],
+        "kftsm_regression_channel" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("reverse", "1 = a break also opens the opposite position", 0., 0., 1., 1.)],
         "kftsm_nofri" => vec![p("ticks", "Almost unchanged close (ticks)", 2., 0., 20., 1.), p("cancel", "A break drops: 0 that side, 1 the whole area", 0., 0., 1., 1.), p("nowait", "1 = no waiting periods", 0., 0., 1., 1.), p("stop", "1 = stop at the range edge", 0., 0., 1., 1.)],
         "kftsm_outside_day" => vec![p("length", "Prior range (days)", 1., 1., 5., 1.), p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.), p("stop_ref", "Stop: 0 outside day's extreme (text), 1 prior range (CD code)", 0., 0., 1., 1.)],
         "kftsm_donchian_4wk" => vec![p("weeks", "Calendar weeks", 4., 1., 12., 1.)],
@@ -1739,6 +1775,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm_parabolic" => parabolic(x, from, to, g("afmin"), g("afinc"), g("afmax")),
         "kftsm_keyrev_day" => key_reversal_day(x, from, to, g("filter") >= 0.5, g("exit") >= 0.5, g("long") >= 0.5),
         "kftsm_directional_parabolic" => directional_parabolic(x, from, to, u("level") == 1, u("revision") == 1),
+        "kftsm_regression_channel" => regression_channel(x, from, to, g("swing") / 100., u("reverse") == 1),
         "kftsm_nofri" => nofri(x, from, to, g("ticks") * x.market_tick(), u("cancel") == 1, u("nowait") == 0, u("stop") == 1),
         "kftsm_outside_day" => outside_day(x, from, to, u("length").max(1), u("hold").max(1), u("stop_ref") == 1),
         "kftsm_donchian_4wk" => donchian_weeks(x, from, to, u("weeks").max(1) as i64),
@@ -2659,6 +2696,18 @@ mod tests {
         let t = run("kftsm_directional_parabolic", &x, 0, 199, &Params::new()).unwrap();
         assert!(!t.is_empty());
         assert!(t.iter().all(|t| { let i = t.legs[0].i - 1; (pdi[i] > ndi[i]) == (t.dir > 0.) }));
+    }
+    #[test]
+    fn regression_channel_shorts_the_top_of_a_falling_channel() {
+        let mut r = rows(40);
+        for (i, b) in r.iter_mut().enumerate() {
+            let v = if i < 5 { 100. + i as f64 } else { 104. - (i - 4) as f64 + if i % 4 == 0 { 1.5 } else { 0. } };
+            (b.open, b.high, b.low, b.close) = (v, v + 0.5, v - 0.5, v);
+        }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kftsm_regression_channel", &x, 0, 39, &Params::new()).unwrap();
+        assert!(t.iter().any(|t| t.dir < 0.), "no short in a falling channel");
+        assert!(t.iter().all(|t| t.dir < 0. || t.legs[0].i < 8));
     }
     #[test]
     fn outside_day_follows_arnold_rules() {

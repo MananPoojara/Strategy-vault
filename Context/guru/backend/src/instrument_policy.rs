@@ -681,7 +681,7 @@ fn chntt_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Is
     (native_stock || !allowed.contains(&ticker)).then(||Issue{status:"not_testable",note:format!("Not published on {ticker}. Chande & Kroll's thrust-oscillator buy reads NYSE breadth and runs only on the US indices and ETFs {} (R4 #306); not on Indian instruments or single stocks.",allowed.join(", "))})
 }
 fn reviewed_adaptive_rule(def:&StrategyDef)->bool {
-    def.book=="kftsm" && member(def.id,&["kftsm_kama","kftsm_adapt_exp","kftsm_vidya","kftsm_adapt_r2","kftsm_adapt_rsi","kftsm_swg","kftsm_swing","kftsm_raschke_first_cross","kftsm_outside_day","kftsm_fc_bb_abx","kftsm_nofri","kftsm_directional_parabolic"])
+    def.book=="kftsm" && member(def.id,&["kftsm_kama","kftsm_adapt_exp","kftsm_vidya","kftsm_adapt_r2","kftsm_adapt_rsi","kftsm_swg","kftsm_swing","kftsm_raschke_first_cross","kftsm_outside_day","kftsm_fc_bb_abx","kftsm_nofri","kftsm_directional_parabolic","kftsm_regression_channel"])
 }
 
 #[cfg(test)]
@@ -4190,7 +4190,7 @@ mod tests {
     }
     #[test]
     fn adaptive_batch_review_is_exact_id_and_keeps_intraday_and_other_source_holds() {
-        for id in ["kftsm_kama","kftsm_adapt_exp","kftsm_vidya","kftsm_adapt_r2","kftsm_adapt_rsi","kftsm_swg","kftsm_swing","kftsm_raschke_first_cross","kftsm_outside_day","kftsm_fc_bb_abx","kftsm_nofri","kftsm_directional_parabolic"] {
+        for id in ["kftsm_kama","kftsm_adapt_exp","kftsm_vidya","kftsm_adapt_r2","kftsm_adapt_rsi","kftsm_swg","kftsm_swing","kftsm_raschke_first_cross","kftsm_outside_day","kftsm_fc_bb_abx","kftsm_nofri","kftsm_directional_parabolic","kftsm_regression_channel"] {
             let d=def(id,"kftsm");
             for (symbol,native) in [("NIFTY 50",false),("SPY",false),("RELIANCE",true)] {
                 assert!(check(&d,symbol,native).is_none());
