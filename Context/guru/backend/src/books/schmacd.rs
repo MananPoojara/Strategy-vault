@@ -580,12 +580,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: NOTE_OS, claim: None },
     StrategyDef { id: "schmacd_rsi_levels", name: "Chua RSI back through 30 / 70", group: "Day Trade Your Way to Financial Freedom",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
-            r#"E|"Buy signals are generated when RSI declines below the lower reference line and then rises above it" (p.167-168), sells mirrored"#,
+            r#"E|"Buy signals are generated when RSI declines below the lower reference line and then rises above it" (p.168-169), sells mirrored"#,
             r#"X|Stop beyond the last support / resistance, moved after each break (p.83-88); reversed on the opposite signal"#],
         notes: NOTE_OS, claim: None },
     StrategyDef { id: "schmacd_rsi_div", name: "Chua RSI divergence, entry when RSI turns", group: "Day Trade Your Way to Financial Freedom",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
-            r#"E|"enter long as soon as RSI turns up from the second bottom" (p.169), mirrored"#,
+            r#"E|"enter long as soon as RSI turns up from the second bottom" (p.169-170), mirrored"#,
             r#"X|Stop beyond the last support / resistance, moved after each break (p.83-88); reversed on the opposite signal"#],
         notes: NOTE_OS, claim: None },
     StrategyDef { id: "schmacd_stoch_x", name: "Chua stochastic %K / %D crossover, stop and reverse", group: "Day Trade Your Way to Financial Freedom",
@@ -595,7 +595,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: NOTE_OS, claim: None },
     StrategyDef { id: "schmacd_stoch_div", name: "Chua stochastic divergence, entry when %K turns", group: "Day Trade Your Way to Financial Freedom",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
-            r#"E|"A strong buy signal is given as soon as stochastic turns up from its second bottom" (p.165), mirrored"#,
+            r#"E|"A strong buy signal is given as soon as stochastic turns up from its second bottom" (p.165-166), mirrored"#,
             r#"X|Stop beyond the last support / resistance, moved after each break (p.83-88); reversed on the opposite signal"#],
         notes: NOTE_OS, claim: None },
     StrategyDef { id: "schmacd_obv_break", name: "Chua on-balance volume breaks to a new high or low", group: "Day Trade Your Way to Financial Freedom",
@@ -677,9 +677,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "schmacd_macd_div" => return Some(vec![k()]),
         "schmacd_mhist_div" => return Some(vec![k(), p("double", "1 = double divergence only (p.172)", 0., 0., 1., 1.)]),
         "schmacd_rsi_levels" => return Some(vec![k(), p("len", "RSI days (14; 9, 25, 7 named)", 14., 2., 50., 1.), p("lo", "Lower line (30; bear 20, bull 40)", 30., 5., 50., 5.), p("hi", "Upper line (70; bear 60, bull 80)", 70., 50., 95., 5.)]),
-        "schmacd_rsi_div" => return Some(vec![k(), p("len", "RSI days (9 in the example)", 9., 2., 50., 1.), p("zone", "1 = first extreme beyond 30 / 70, second inside (p.169)", 0., 0., 1., 1.)]),
+        "schmacd_rsi_div" => return Some(vec![k(), p("len", "RSI days (9 in the example)", 9., 2., 50., 1.), p("zone", "1 = first extreme beyond 30 / 70, second inside (p.169-170)", 0., 0., 1., 1.)]),
         "schmacd_stoch_x" => return Some(vec![p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), crate::connors::fill_param()]),
-        "schmacd_stoch_div" => return Some(vec![k(), p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), p("zone", "1 = first extreme beyond 20 / 80, second inside (p.165)", 0., 0., 1., 1.)]),
+        "schmacd_stoch_div" => return Some(vec![k(), p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), p("zone", "1 = first extreme beyond 20 / 80, second inside (p.165-166)", 0., 0., 1., 1.)]),
         "schmacd_obv_break" | "schmacd_ad_break" => return Some(vec![k(), p("len", "Bars the new high / low is measured over", 20., 5., 250., 5.)]),
         "schmacd_obv_div" | "schmacd_ad_div" => return Some(vec![k()]),
         _ => {}
@@ -842,12 +842,6 @@ mod tests {
         let t = run("schmacd_exhaust_gap", &x, 0, 22, &Params::new()).unwrap();
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1.0, 22, 106.0));
     }
-}
-
-pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "schmacd" && reviewed(def.id),
-    label: "Chua shows these rules on US stocks (the MACD crossover on daily KLAC); they run on stocks, indices and ETFs, US and India.",
-    basis: "Sammy Chua, Day Trade Your Way to Financial Freedom, ch.7 pp.66-67, 83-88, ch.9 pp.158-159 and Fig. 6.1; independent check authors/catalog-1214/K2w/schmacd_ref.py",
 
     #[test]
     fn divergence_needs_a_lower_low_and_a_higher_indicator() {
@@ -859,3 +853,9 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
         assert!(divergence(&l, &[5., 4., 3., 4., 5., 4., 2., 4., 5.], 1, f64::NAN, false).iter().flatten().next().is_none());
     }
 }
+
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "schmacd" && reviewed(def.id),
+    label: "Chua shows these rules on US stocks (the MACD crossover on daily KLAC); they run on stocks, indices and ETFs, US and India.",
+    basis: "Sammy Chua, Day Trade Your Way to Financial Freedom, ch.7 pp.66-67, 83-88, ch.9 pp.158-159 and Fig. 6.1; independent check authors/catalog-1214/K2w/schmacd_ref.py",
+};
