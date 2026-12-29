@@ -54,7 +54,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         live("jpcgt_ma_test", "Test of the moving-average cross: sell (buy) the first return to the price of a dead (golden) cross", "Ch.8 · Moving averages (p.159-164)", "jpcgt",
             &["E|\"a market does not rally to test the old highs but, instead, goes up to test the point of the moving average crossover\" (PDF p.159); \"sell near $31, using $31.49 as a stop\" (p.161)",
               "X|\"move stops down to the level above the 3-day moving average ... get out of half of your positions as the market touched the 18-day moving average\" (p.161)"],
-            "[Readings, not from the book; 4 choices] (1) The 9-day average crossing the 18-day (options: 3/9, 3/18). The cross price is where the two plotted lines meet. (2) It stays good for 60 trading days or until the next cross. (3) First stop 1 cent beyond the cross day's high (low), or beyond the cross price if that is further. (4) Order at the cross price once the market has closed away from it (option: enter at that day's close). The stop follows the 3-day average; half comes off at the 18-day average when that is beyond the entry. Option: only where the cross price is within 0.5% of the weekly pivot R1 (S1)."),
+            "[Readings, not from the book; 4 choices] (1) The 9-day average crossing the 18-day (options: 3/9, 3/18). The cross price is where the two plotted lines meet. (2) It stays good for 60 trading days or until the next cross. (3) First stop 1 cent beyond the highest high (lowest low) of the 9 days ending on the cross day, or beyond the cross price if that is further. (4) Order at the cross price once the market has closed away from it (option: enter at that day's close). The stop follows the 3-day average; half comes off at the 18-day average when that is beyond the entry. Option: only where the cross price is within 0.5% of the weekly pivot R1 (S1)."),
         live("jpcgt_star_engulf", "Candle top: shooting star, bearish engulfing retest, sell below the engulfing candle", "Ch.4 · Candle charts (p.74-75)", "jpcgt",
             &["E|\"the retest of the high that forms a secondary bearish pattern, a bearish engulfing candle\" (PDF p.74); \"sell below the low of the bearish engulfing candle\" (p.75)",
               "X|\"place a stop above the high of the shooting star candle and then trail the stop lower according to your comfort level\" (p.75)"],
@@ -248,7 +248,8 @@ fn ma_test(x: &Ctx, from: usize, to: usize, cross: usize, valid: usize, at_close
                 let g0 = fast[t - 1] - slow[t - 1];
                 let lv = slow[t - 1] + g0 / (g0 - g) * (slow[t] - slow[t - 1]);
                 let d = g.signum();
-                let st = if d < 0. { x.h[t].max(lv) + TICK } else { x.l[t].min(lv) - TICK };
+                let w = t.saturating_sub(8)..=t; // the area of the cross: the last 9 days (p.161, p.164)
+                let st = if d < 0. { x.h[w].iter().copied().fold(lv, f64::max) + TICK } else { x.l[w].iter().copied().fold(lv, f64::min) - TICK };
                 setup = Some((d, lv, t, st));
             }
             side = g.signum();
