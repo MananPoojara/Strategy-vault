@@ -19,6 +19,12 @@ const W: usize = 5; // bars each side of a minor high: about a week (PDF p.543)
 const BACK: usize = 60;
 const TOL: f64 = 0.05;
 const PENNY: f64 = 0.01;
+const BBU: &str = "cpab_broad_bottom_up";
+const BBU_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.74, 78-79, 93): a broadening bottom follows a downtrend (trend start = the 20 percent swing, p.528), has higher highs and lower lows between two diverging trendlines and at least five touches, three on one line and two on the other; a close outside a line is the breakout. Touches are minor highs and lows at least about a week apart, taken alternately. Choices: (1) each line runs through the first and last touch of its side; (2) the middle touch of the three-touch side lies within 2 percent of its line; (3) the target is the full height, not half. A found pattern waits for its breakout until a later one replaces it. A breakout inside the five bars that confirm the last touch is skipped. Volume is not coded (the book gives it as a tendency). US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const BBD: &str = "cpab_broad_bottom_down";
+const BBD_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.74, 79-80): a broadening bottom follows a downtrend (trend start = the 20 percent swing, p.528), has higher highs and lower lows between two diverging trendlines and at least five touches, three on one line and two on the other; a close outside a line is the breakout. Touches are minor highs and lows at least about a week apart, taken alternately. Choices: (1) each line runs through the first and last touch of its side; (2) the middle touch of the three-touch side lies within 2 percent of its line; (3) no target is printed: cover at the close 252 sessions after the entry. A found pattern waits for its breakout until a later one replaces it. A breakout inside the five bars that confirm the last touch is skipped. Volume is not coded (the book gives it as a tendency). US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const BBB: &str = "cpab_broad_bottom_busted";
+const BBB_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.73-77): a broadening bottom follows a downtrend (trend start = the 20 percent swing, p.528), has higher highs and lower lows between two diverging trendlines and at least five touches, three on one line and two on the other; a close outside a line is the breakout. Touches are minor highs and lows at least about a week apart, taken alternately. Choices: (1) each line runs through the first and last touch of its side; (2) the middle touch of the three-touch side lies within 2 percent of its line; (3) no target is printed: sell at the close 252 sessions after the entry. A found pattern waits for its breakout until a later one replaces it. A breakout inside the five bars that confirm the last touch is skipped. Volume is not coded (the book gives it as a tendency). US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const BBM: &str = "cpab_busted_big_m";
 const BBM_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.25-26): a big M that confirms (close below the valley), drops less than 10 percent below the valley and then closes above the taller peak has busted; buy at the open the next day, stop a penny below the bottom of the pattern. Choices: (1) the two peaks within 5 percent; (2) the launch price is the lowest low of the 60 bars before the first peak; (3) the steep rise and M shape are not coded, only the height test; (4) no exit is printed: sell at the close 252 sessions after the entry. The bottom of the pattern is read as the valley between the peaks (not the low reached after the breakout). A later confirmed big M replaces the one being watched. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const BW_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.47-48, 50, 53, 63): a big W is a steep fall from the launch price to two bottoms near the same price; buy at the open the day after a close above the peak between them (p.50 step 7, the book also allows an order a penny above the peak), stop a penny below the lower bottom, sell at the launch price (p.53 step 5). Bottoms are minor lows at least about a week apart. Choices: (1) the two bottoms within 5 percent (the book gives under 2 percent on average and allows variation); (2) the launch price is the highest high of the 60 bars before the first bottom; (3) the steep fall and the W shape are not objective and are not coded, only the height test (launch price above the middle peak by at least the peak's height above the higher bottom; the book says often twice); (4) the stop stays where it was placed (p.53 also suggests trailing it, with no rule). The trend filters of steps 2-5 are not coded. An open already past the stop or the launch price closes the new trade at that open. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
@@ -48,6 +54,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"The stock must confirm the big W by closing above the price of the peak between the two valleys\"; \"buy at the open the next day\" (PDF p.50)",
             "X|\"Place a stop-loss order a penny below the bottom of the big W\"; \"the stock will rise to the launch price before the trend reverses. Close out your position then\" (PDF pp.50, 53)"],
         notes: BW_NOTE, claim: None },
+        StrategyDef { id: BBU, name: "Bulkowski broadening bottom: buy the upward breakout, target the pattern height", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &["F|A downtrend into diverging trendlines, \"at least five trendline touches\" (PDF p.74)", "E|\"A close outside either of the trendlines represents a breakout\": above the top one, buy at the open the next day (PDF pp.74, 78)", "X|Stop a penny below the bottom of the pattern; measure rule, the pattern height above the breakout (PDF pp.78-79, 93)"],
+        notes: BBU_NOTE, claim: None },
+        StrategyDef { id: BBD, name: "Bulkowski broadening bottom: short the downward breakout", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &["F|A downtrend into diverging trendlines, \"at least five trendline touches\" (PDF p.74)", "E|A close below the bottom trendline is the breakout; short at the open the next day (PDF pp.74, 79-80)", "X|Stop a penny above the top of the pattern; no target is printed (PDF pp.79-80)"],
+        notes: BBD_NOTE, claim: None },
+        StrategyDef { id: BBB, name: "Bulkowski busted broadening bottom: buy when a failed breakdown closes above the pattern", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &["F|A broadening bottom that breaks out downward and \"drops less than 10% after the breakout\" (PDF p.73)", "E|It \"closes above the top of the chart pattern\"; buy at the open the next day (PDF pp.73, 76-77)", "X|Stop a penny below the bottom of the pattern; no target is printed (PDF pp.76-77)"],
+        notes: BBB_NOTE, claim: None },
         StrategyDef { id: BBM, name: "Bulkowski busted big M: buy after a failed breakdown closes above the taller peak", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
@@ -69,6 +87,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         BW => Some(("cpab_big_w", "Bulkowski big W", "bottoms within 5 percent, launch price 60 bars back, sell at the launch price")),
         BWE => Some(("cpab_big_w", "Bulkowski big W", "early entry at the trendline from the launch price")),
         BBM => Some(("cpab_big_m", "Bulkowski big M", "busted: buy the close above the taller peak, hold 252 sessions")),
+        BBU => Some(("cpab_broad_bottom", "Bulkowski broadening bottom", "upward breakout")),
+        BBD => Some(("cpab_broad_bottom", "Bulkowski broadening bottom", "downward breakout short")),
+        BBB => Some(("cpab_broad_bottom", "Bulkowski broadening bottom", "busted downward breakout")),
         CT => Some(("cpab_countertrend", "Bulkowski countertrend stock", "buy at the next open, hold 252 sessions")),
         CTN => Some(("cpab_countertrend", "Bulkowski countertrend stock", "two or more countertrend days in the month before")),
         _ => None,
@@ -150,8 +171,85 @@ fn busted_big_m(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     out
 }
 
+/// The trend into bar `s` is down when, going back, price reaches 20% above its level there before 20% below (PDF p.528).
+fn downtrend(x: &Ctx, s: usize) -> bool {
+    let (mut hi, mut lo) = (x.h[s], x.l[s]);
+    for k in (0..s).rev() {
+        hi = hi.max(x.h[k]);
+        lo = lo.min(x.l[k]);
+        if hi >= x.l[s] * 1.2 { return true; }
+        if lo <= x.h[s] * 0.8 { return false; }
+    }
+    false
+}
+
+/// A line through two (bar, price) touches.
+type Line = ((usize, f64), (usize, f64));
+fn at(l: Line, k: usize) -> f64 { l.0 .1 + (l.1 .1 - l.0 .1) * (k as f64 - l.0 .0 as f64) / (l.1 .0 - l.0 .0) as f64 }
+
+/// Five alternating touches making a megaphone: (top line, bottom line, highest high, lowest low).
+fn broadening(x: &Ctx, pts: &[(usize, bool, f64)]) -> Option<(Line, Line, f64, f64)> {
+    let p = pts.get(pts.len().checked_sub(5)?..)?;
+    let side = |high: bool| p.iter().filter(|q| q.1 == high).map(|q| (q.0, q.2)).collect::<Vec<_>>();
+    let (hs, ls) = (side(true), side(false));
+    if !hs.windows(2).all(|w| w[1].1 > w[0].1) || !ls.windows(2).all(|w| w[1].1 < w[0].1) { return None; }
+    let (top, bot) = ((hs[0], *hs.last()?), (ls[0], *ls.last()?));
+    let (three, line) = if hs.len() == 3 { (&hs, top) } else { (&ls, bot) };
+    if (three[1].1 / at(line, three[1].0) - 1.).abs() > 0.02 || !downtrend(x, p[0].0) { return None; }
+    Some((top, bot, hs.last()?.1, ls.last()?.1))
+}
+
+fn broad_bottom(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let dir = if id == BBD { -1. } else { 1. };
+    let mk = |e: usize, a: usize, t: usize, px: f64, why: &str, open: bool| Trade { dir, legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: a, open, exits: vec![] };
+    let mut pts: Vec<(usize, bool, f64)> = Vec::new();
+    let mut shape: Option<(Line, Line, f64, f64)> = None;
+    let mut watch: Option<(f64, f64, f64)> = None; // busted: breakout price, top, bottom
+    let mut order: Option<(usize, f64, f64)> = None; // signal bar, stop, target
+    let mut pos: Option<(usize, f64, f64, usize)> = None; // entry bar, stop, target, signal bar
+    let mut out = Vec::new();
+    for t in from..=to {
+        if let Some((a, stop, tgt)) = order.take() { pos = Some((t, stop, tgt, a)); }
+        if let Some((e, stop, tgt, a)) = pos {
+            let (o, h, l) = (dir * x.o[t], if dir > 0. { x.h[t] } else { -x.l[t] }, if dir > 0. { x.l[t] } else { -x.h[t] });
+            let hit = if o <= dir * stop { Some((x.o[t], "stop")) } else if o >= dir * tgt { Some((x.o[t], "target")) } else if l <= dir * stop { Some((stop, "stop")) }
+                else if h >= dir * tgt { Some((tgt, "target")) } else if id != BBU && t == e + 252 { Some((x.c[t], "one year")) } else { None };
+            if let Some((px, why)) = hit { out.push(mk(e, a, t, px, why, false)); pos = None; }
+        }
+        if let Some((brk, top, bot)) = watch {
+            if x.l[t] <= brk * 0.9 { watch = None; }
+            else if x.c[t] > top { watch = None; if pos.is_none() && t < to { order = Some((t, bot - PENNY, f64::MAX)); } }
+        }
+        if let Some((top, bot, hi, lo)) = shape {
+            let (up, down) = (x.c[t] > at(top, t), x.c[t] < at(bot, t));
+            if up || down { shape = None; }
+            if up && id == BBU && pos.is_none() && t < to { order = Some((t, lo - PENNY, at(top, t) + hi - lo)); }
+            if down && id == BBD && pos.is_none() && t < to { order = Some((t, hi + PENNY, 0.)); }
+            if down && id == BBB { watch = (x.l[t] > at(bot, t) * 0.9).then(|| (at(bot, t), hi, lo)); }
+        }
+        if t >= from + 2 * W {
+            let m = t - W;
+            let mut new = false;
+            for high in [true, false] {
+                let found = if high { peak_at(&x.h, m, W) } else { (m - W..m).all(|k| x.l[k] > x.l[m]) && (m + 1..=t).all(|k| x.l[k] >= x.l[m]) };
+                if !found { continue; }
+                let price = if high { x.h[m] } else { x.l[m] };
+                match pts.last_mut() {
+                    Some(q) if q.1 == high => if (high && price > q.2) || (!high && price < q.2) { *q = (m, high, price); new = true; },
+                    _ => { pts.push((m, high, price)); new = true; }
+                }
+            }
+            // known only now: a close already outside the lines inside the confirming bars drops the pattern
+            if new { if let Some(found) = broadening(x, &pts).filter(|&(top, bot, _, _)| (m + 1..=t).all(|k| x.c[k] <= at(top, k) && x.c[k] >= at(bot, k))) { shape = Some(found); } }
+        }
+    }
+    if let Some((e, _, _, a)) = pos { out.push(mk(e, a, to, x.c[to], "open", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if (id == CT || id == CTN) && from < to && to < x.r.len() { return countertrend(id, x, from, to, p); }
+    if (id == BBU || id == BBD || id == BBB) && from < to && to < x.r.len() { return Some(broad_bottom(id, x, from, to)); }
     if id == BBM && from < to && to < x.r.len() { return Some(busted_big_m(x, from, to)); }
     if (id != ID && id != BW && id != BWE) || from >= to || to >= x.r.len() { return None; }
     // the big W is the big M upside down: the same steps on negated prices
@@ -257,6 +355,22 @@ mod tests {
         let t = run(BBM, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert!(t[0].open && t[0].dir > 0. && t[0].legs[0].px == 32.0);
+    }
+
+    #[test]
+    fn a_broadening_bottom_is_bought_on_the_close_above_its_top_line() {
+        // down from 150, then highs 106, 109, 112 and lows 96, 92 spread apart, then a close above the top line
+        let mut c: Vec<f64> = vec![150.; 3];
+        for (end, n) in [(96., 12), (106., 8), (92., 8), (109., 8), (88., 8), (111.5, 8), (100., 8), (125., 6)] {
+            let last = *c.last().unwrap();
+            for i in 1..=n { c.push(last + (end - last) * i as f64 / n as f64); }
+        }
+        let r: Vec<Row> = c.iter().enumerate().map(|(i, v)| Row { ticker: "basket:us_sp500:XYZ".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: *v, high: *v + 0.1, low: *v - 0.1, close: *v, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(BBU, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1);
+        assert!(t[0].dir > 0. && t[0].legs[0].px > 111.5);
+        assert!(run(BBD, &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
     }
 
     #[test]
