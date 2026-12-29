@@ -5,7 +5,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const REVIEWED: &[&str] = &["rbiapm_putcall", "rbiapm_updown"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "The book prints the two levels only. [Choices] A position is held between the levels until the opposite signal; signal at the close, fill at the next open; a run starts flat, the last trade is marked at the window's last close.";
+const NOTE: &str = "The book prints the two levels only. [Choices] A position is held between the levels until the opposite signal; signal at the close, fill at the next open; a run starts flat, the last trade is marked at the window's last close. Very few trades: 1 on SPY, too few to judge.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, status, series: &'static [&'static str], rules, notes| StrategyDef { id, name, group: "Ch.15 · Contrary-opinion rules", session: 0,
