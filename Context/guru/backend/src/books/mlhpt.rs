@@ -420,7 +420,7 @@ fn rsi50(x: &Ctx, from: usize, to: usize, n: usize, band: f64) -> Vec<Trade> {
         let (v, prev) = (flip(r[i], s), flip(r[i - 1], s));
         let f = &mut from_far[idx(s)];
         if v < 50.0 - band { *f = false; return None; }
-        let hit = *f && prev <= 50.0 && prev >= 50.0 - band && v > prev && s * (x.c[i] - m[i]) > 0.0;
+        let hit = *f && prev <= 50.0 && prev >= 50.0 - band && crate::connors::dm_gt(v, prev, 100.0) && s * (x.c[i] - m[i]) > 0.0;
         if hit { *f = false; } else if v > 50.0 { *f = true; }
         hit.then_some(None)
     }, |i, s| {
@@ -548,6 +548,16 @@ mod tests {
         let t = run("mlhpt_bo10", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (13, 102.5, 16, 99.0));
+    }
+    #[test]
+    fn daily_cards_of_1237_trade_one_position_at_a_time() {
+        let r = super::super::sctraub::tests::bars(3000);
+        let x = Ctx::new(&r, &r, &[]);
+        for id in &REVIEWED[2..] {
+            let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
+            assert!(t.windows(2).all(|w| w[1].legs[0].i >= w[0].exit_i), "{id}");
+            assert!(t.iter().all(|t| t.legs[0].i <= t.exit_i), "{id}");
+        }
     }
 }
 
