@@ -107,7 +107,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"buying on a 110-day channel breakout\" (Super Trader p.213): buy stop at the highest high of the previous 110 days, at the open if it gaps above",
               "X|\"using the weekly volatility as a worst-case exit, trailing it from the close as a profit-taking stop\" (p.213): stop = entry - 1 x weekly volatility, raised after each close to close - 1 x weekly volatility, never lowered; not tested on the entry day",
               "A|\"not risking more than 1% of his equity on any trade\" (p.213): position = 1% of equity / (stop distance / entry price); risk_pct = 0 gives one full-equity unit"],
-            "[3 counted unstated readings (R4 #1092)] (1) the breakout is a high above the highest high of the previous 110 days, filled at that level or the open (param test=1: a close above the highest close, filled at that close); (2) weekly volatility is the average true range of the last 10 completed weeks (param weeks); (3) the stop rests in the market (param on_close=1: tested on the close and filled there). The multiple is 1 as printed (param mult, 1 to 4). No re-entry on the exit day. The book gives this as a simple system for one broker, with no results, so nothing is verified."),
+            "Entry day: a close at or below the stop leaves that day; a low that reaches the stop with a close back above it is not counted as a stop (0 such trades on SPY, QQQ, SPX). [3 counted unstated readings (R4 #1092)] (1) the breakout is a high above the highest high of the previous 110 days, filled at that level or the open (param test=1: a close above the highest close, filled at that close); (2) weekly volatility is the average true range of the last 10 completed weeks (param weeks); (3) the stop rests in the market (param on_close=1: tested on the close and filled there). The multiple is 1 as printed (param mult, 1 to 4). No re-entry on the exit day. The book gives this as a simple system for one broker, with no results, so nothing is verified."),
     ]
 }
 
@@ -390,8 +390,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let dist = mult * v[i - 1];
             if hit && dist > 0. {
                 let w = if risk > 0. { risk * px / dist } else { 1. };
-                // the trail starts with the entry day's close
-                cur = Some((open_trade(1., i, px, w, kind), (px - dist).max(x.c[i] - mult * v[i])));
+                let (t, first) = (open_trade(1., i, px, w, kind), px - dist);
+                // a close at or below the stop leaves that day; else the trail starts with the entry day's close
+                if x.c[i] <= first { out.push(close_trade(t, i, if on_close { x.c[i] } else { first }, "weekly-volatility stop on the entry day")); }
+                else { cur = Some((t, first.max(x.c[i] - mult * v[i]))); }
             }
         }
         if let Some((t, _)) = cur {
@@ -666,6 +668,15 @@ mod tests {
         let ts = run("tharp_55_21_breakout", &x, 0, 119, &Params::new()).unwrap();
         assert_eq!(ts[0].legs[0].i, 60); assert_eq!(ts[0].legs[0].px, 101.);
         assert_eq!(ts[0].exit_i, 70); assert_eq!(ts[0].exit_px, 98.); // gapped below 99 -> open
+    }
+    #[test]
+    fn breakout_110_leaves_on_the_entry_day_when_it_closes_below_the_stop() {
+        let mut r = rows(130);
+        (r[120].high, r[120].low, r[120].close) = (150., 50., 50.);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("tharp_110day_breakout", &x, 0, 129, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].open), (120, 120, false));
+        assert!(t[0].exit_px < t[0].legs[0].px && t[0].exit_px > 50.);
     }
     #[test]
     fn random_entry_always_in_market_and_stop_only_tightens() {
