@@ -10,8 +10,9 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "tdnmtt";
 // Admitted 2026-10-24 (authors/demark/admission/SOURCE-CONTRACT.md): complete rules with independent US/India ledgers.
+// tdnmtt_pressure stays off REVIEWED: five open choices, one more than allowed (R4 #468a, #1085).
 pub const REVIEWED: &[&str] = &["tdnmtt_seq_long", "tdnmtt_seq_short", "tdnmtt_combo1_long", "tdnmtt_combo1_short", "tdnmtt_combo2_long", "tdnmtt_combo2_short",
-    "tdnmtt_plurality", "tdnmtt_tdst", "tdnmtt_tdt", "tdnmtt_pivot", "tdnmtt_pressure", "tdnmtt_tdma1", "tdnmtt_tdma2", "tdnmtt_tj", "tdnmtt_carrie", "tdnmtt_meghan", "tdnmtt_rocke",
+    "tdnmtt_plurality", "tdnmtt_tdst", "tdnmtt_tdt", "tdnmtt_pivot", "tdnmtt_tdma1", "tdnmtt_tdma2", "tdnmtt_tj", "tdnmtt_carrie", "tdnmtt_meghan", "tdnmtt_rocke",
     "tdnmtt_spring_lv_pr", "tdnmtt_lv", "tdnmtt_point_reversal"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 

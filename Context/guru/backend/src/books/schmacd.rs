@@ -182,7 +182,7 @@ fn pattern_signals(id: &str, x: &Ctx, g_: &dyn Fn(&str) -> f64) -> Vec<Option<(S
     sig
 }
 
-const NOTE_CA: &str = "[Declared readings; at most 4 card-specific unstated choices per pattern, numbered one per item] (1) Prior trend: the close before the pattern is beyond the close 20 days earlier. (2) Body and tail limits: long (small) body = at least (under) the average body of the 20 days before; a short upper tail of a hammer is no longer than the body; the same price of a doji = within 10 % of the range. (3) Heavy volume, where printed (hanging man, shooting star, inverted hammer) = above the 20-day average. (4) Swing strength k = 2 of the stop level; where the last swing level is not beyond the close, the extreme of pattern and confirmation. Engulfing harami short: a break = a close below. Marubozu = open and close in the outer 20 % (p.116). Confirmation = a gap or a marubozu within 1 to 3 days (p.130, p.140), for a doji a follow-through close; the two stars need none; the general 1 to 3 days is used over the next period of p.125/p.127. Piercing also needs volume above the bar before (p.133 prints strong or increasing volume; the increasing one is coded). Three soldiers / crows close one beyond the other; the preference for equal ranges (p.136) is not coded. No price target.";
+const NOTE_CA: &str = "[Declared readings; at most 4 card-specific unstated choices per pattern, numbered one per item] (1) Prior trend: the close before the pattern is beyond the close 20 days earlier. (2) Body and tail limits: long (small) body = at least (under) the average body of the 20 days before; a short upper tail of a hammer is no longer than the body; the same price of a doji = within 10 % of the range. (3) Heavy volume, where printed (hanging man, shooting star, inverted hammer) = above the 20-day average. (4) Swing strength k = 2 of the stop level; where the last swing level is not beyond the close, the extreme of pattern and confirmation. Engulfing harami short: a break = a close below. Marubozu = open and close in the outer 20 % (p.117). Confirmation = a gap or a marubozu within 1 to 3 days (p.130, p.140), for a doji a follow-through close; the two stars need none; the general 1 to 3 days is used over the next period of p.125/p.127. Piercing also needs volume above the bar before (p.133 prints strong or increasing volume; the increasing one is coded). Three soldiers / crows close one beyond the other; the preference for equal ranges (p.136) is not coded. No price target. Patterns 10 and 11 are single candles: white marubozu (short: black) after the prior trend, the printed 20 % limits (p.117); spinning top = small body that is no doji with both shadows at least as long as the body (p.120); both confirmed like the engulfing.";
 
 /// Candle cards, long side only: the short cards run it on negated prices. `break_low` = the engulfing harami short of p.159.
 fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>], sup: &[f64], pat: i64, short: bool, break_low: bool, upvol: bool) -> Vec<Option<(Sig, f64)>> {
@@ -224,6 +224,9 @@ fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>],
             // dragonfly / gravestone doji (short: the two change places)
             8 => (range(p) > 0.0 && le(p, body(p), 0.1 * range(p)) && le(p, upper(p), 0.1 * range(p))).then_some(p),
             9 => (range(p) > 0.0 && le(p, body(p), 0.1 * range(p)) && le(p, lower(p), 0.1 * range(p))).then_some(p),
+            // marubozu (printed pp.117-118); spinning top (p.120): small body but no doji, both shadows at least the body
+            10 => wm(p).then_some(p),
+            11 => (!large(p) && !le(p, body(p), 0.1 * range(p)) && le(p, body(p), upper(p)) && le(p, body(p), lower(p))).then_some(p),
             _ => None,
         };
         let Some(s) = start else { continue };
@@ -231,14 +234,14 @@ fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>],
         let needs_vol = if short { pat == 6 || pat == 7 } else { pat == 7 };
         let confirmed = |t: usize| if break_low { c[t] > h[s] }
             else if pat == 5 { true }
-            else if pat >= 8 { c[t] > c[p] && (!(short && pat == 9) || white(t)) } // bearish dragonfly: a closed candle (p.124)
+            else if matches!(pat, 8 | 9) { c[t] > c[p] && (!(short && pat == 9) || white(t)) } // bearish dragonfly: a closed candle (p.124)
             else {
                 // hanging man: a long black candle, not a marubozu (p.125); piercing: rising volume (p.133)
                 let body_ok = if short && pat == 7 { white(t) && large(t) } else { wm(t) };
                 (o[t] > h[t - 1] || body_ok) && (!needs_vol || heavy(t)) && (short || pat != 1 || rising(t))
                     || upvol && !short && pat == 6 && c[t] > c[t - 1] && rising(t)
             };
-        let (first, last) = if pat == 5 { (p, p) } else if pat >= 8 { (p + 1, p + 1) } else { (p + usize::from(!break_low), p + 3) };
+        let (first, last) = if pat == 5 { (p, p) } else if matches!(pat, 8 | 9) { (p + 1, p + 1) } else { (p + usize::from(!break_low), p + 3) };
         let Some(t) = (first..=last.min(n - 1)).find(|&t| confirmed(t)) else { continue };
         let stop = if sup[t] < c[t] { sup[t] } else { l[s..=t].iter().copied().fold(f64::MAX, f64::min) };
         if stop < c[t] { sig[t] = Some((sig_open(1.0, stop), 0.0)); }
@@ -699,8 +702,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let k = || p("k", "Swing strength: bars on each side of a swing low / high", 2., 1., 10., 1.);
     let vol = |d| p("vol", "Volume above the 20-day average, percent", d, 0., 500., 10.);
     match id {
-        "schmacd_candle_long" => return Some(vec![p("pattern", "0 = engulfing, 1 = piercing, 2 = harami, 3 = three white soldiers, 4 = engulfing harami, 5 = morning star / abandoned baby, 6 = hammer, 7 = inverted hammer, 8 = dragonfly doji, 9 = gravestone doji", 0., 0., 9., 1.), k(), p("upvol", "Hammer only: 1 = rising volume on the way up also confirms (p.125)", 0., 0., 1., 1.)]),
-        "schmacd_candle_short" => return Some(vec![p("pattern", "0 = engulfing, 1 = dark cloud cover, 2 = harami, 3 = three black crows, 4 = engulfing harami, 5 = evening star / abandoned baby, 6 = shooting star, 7 = hanging man, 8 = gravestone doji, 9 = dragonfly doji", 0., 0., 9., 1.), k()]),
+        "schmacd_candle_long" => return Some(vec![p("pattern", "0 = engulfing, 1 = piercing, 2 = harami, 3 = three white soldiers, 4 = engulfing harami, 5 = morning star / abandoned baby, 6 = hammer, 7 = inverted hammer, 8 = dragonfly doji, 9 = gravestone doji, 10 = white marubozu, 11 = spinning top", 0., 0., 11., 1.), k(), p("upvol", "Hammer only: 1 = rising volume on the way up also confirms (p.125)", 0., 0., 1., 1.)]),
+        "schmacd_candle_short" => return Some(vec![p("pattern", "0 = engulfing, 1 = dark cloud cover, 2 = harami, 3 = three black crows, 4 = engulfing harami, 5 = evening star / abandoned baby, 6 = shooting star, 7 = hanging man, 8 = gravestone doji, 9 = dragonfly doji, 10 = black marubozu, 11 = spinning top", 0., 0., 11., 1.), k()]),
         "schmacd_engulf_harami_short" => return Some(vec![k()]),
         "schmacd_line_pullback" => return Some(vec![k(), p("n", "Bars in which the trend and its extremes are looked for", 100., 20., 500., 10.), p("tol", "Close to the line: percent", 0.5, 0., 5., 0.1)]),
         "schmacd_breakaway_gap" => return Some(vec![k(), vol(100.), p("days", "Days of congestion before the gap", 10., 2., 60., 1.), p("range", "Widest congestion, percent", 10., 1., 50., 1.)]),
@@ -948,6 +951,27 @@ mod tests {
         let (h, l, c) = ([12., 12., 12., 12., 12.], [11., 11., 10., 9., 9.], [11., 11.5, 10.5, 9.5, 9.]);
         assert_eq!(pullback_state(&h, &l, &c, &line, &[1; 5], 0., false), [0, 0, 1, 0, 0]);
         assert_eq!(pullback_state(&h, &l, &c, &line, &[1; 5], 0., true), [0, 0, 1, -1, -1]);
+    }
+
+    #[test]
+    fn marubozu_and_spinning_top_after_a_decline() {
+        // 23 falling bars with bodies of 4, then the single candle, then a gap up as the confirmation
+        let mut b: Vec<[f64; 4]> = (0..23).map(|i| { let o = 200. - 3. * i as f64; [o, o + 1., o - 5., o - 4.] }).collect();
+        let run = |b: &[[f64; 4]], pat| {
+            let col = |k: usize| b.iter().map(|r| r[k]).collect::<Vec<f64>>();
+            let (o, h, l, c) = (col(0), col(1), col(2), col(3));
+            super::candle_signals(&o, &h, &l, &c, &vec![None; b.len()], &vec![0.; b.len()], pat, false, false, false).iter().position(Option::is_some)
+        };
+        b.extend([[130., 140.5, 129.5, 140.], [142., 144., 141., 143.]]);
+        assert_eq!((run(&b, 10), run(&b, 11)), (Some(24), None));
+        b[23] = [130., 134., 127., 131.];
+        assert_eq!((run(&b, 10), run(&b, 11)), (None, Some(24)));
+        // p.130/140: a higher close with no gap and no marubozu does not confirm (it would confirm a doji)
+        b[24] = [133., 137., 132., 134.5];
+        assert_eq!(run(&b, 11), None);
+        b[23] = [130., 140.5, 129.5, 140.];
+        b[24] = [139., 145., 138., 141.];
+        assert_eq!(run(&b, 10), None);
     }
 }
 
