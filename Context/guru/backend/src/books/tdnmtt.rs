@@ -249,11 +249,11 @@ fn trap(x: &Ctx, from: usize, to: usize, short: bool, tick: f64, true_ref: bool,
 }
 
 // ---- R4 #1085: TDST, TD Moving Averages, Tudor systems (second implementations: authors/conv-1123/k6-held/*_ref.py)
-fn entry(d: f64, i: usize, px: f64, kind: &'static str) -> Trade {
+pub(crate) fn entry(d: f64, i: usize, px: f64, kind: &'static str) -> Trade {
     Trade { dir: d, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: kind, signal_i: i, open: false, exits: vec![] }
 }
-fn exit(mut t: Trade, i: usize, px: f64, why: &str) -> Trade { t.exit_i = i; t.exit_px = px; t.reason = why.into(); t }
-fn still_open(t: Trade, x: &Ctx, to: usize) -> Trade { let mut t = exit(t, to, x.c[to], "open"); t.open = true; t }
+pub(crate) fn exit(mut t: Trade, i: usize, px: f64, why: &str) -> Trade { t.exit_i = i; t.exit_px = px; t.reason = why.into(); t }
+pub(crate) fn still_open(t: Trade, x: &Ctx, to: usize) -> Trade { let mut t = exit(t, to, x.c[to], "open"); t.open = true; t }
 
 fn tdst(x: &Ctx, from: usize, to: usize, need: usize, look: usize, days: usize) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
@@ -371,7 +371,7 @@ fn point_reversal(x: &Ctx, from: usize, to: usize, days: usize) -> Vec<Trade> {
     })
 }
 
-fn mean(v: &[f64], i: usize, n: usize) -> f64 { v[i + 1 - n..=i].iter().fold(0., |s, a| s + a) / n as f64 }
+pub(crate) fn mean(v: &[f64], i: usize, n: usize) -> f64 { v[i + 1 - n..=i].iter().fold(0., |s, a| s + a) / n as f64 }
 
 fn tdma1(x: &Ctx, from: usize, to: usize, look: usize, size: usize, days: usize) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);

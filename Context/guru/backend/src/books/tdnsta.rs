@@ -6,11 +6,12 @@
 //! chapter describes indicators without an exit, or duplicates rules already live in `tdperl`.
 //! This file also holds the Sequential / Combo engine shared with `tdnmtt` (DeMark, 1997): every sell rule
 //! is the buy rule on mirrored prices (o,h,l,c -> -o,-l,-h,-c), so one code path serves both sides.
+use crate::books::tdnmtt::{entry, exit, mean, still_open};
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "tdnsta";
 // Admitted 2026-10-24 (authors/demark/admission/SOURCE-CONTRACT.md): complete rules with independent US/India ledgers.
-pub const REVIEWED: &[&str] = &["tdnsta_seq_long", "tdnsta_seq_short"];
+pub const REVIEWED: &[&str] = &["tdnsta_seq_long", "tdnsta_seq_short", "tdnsta_ma1355", "tdnsta_ma521", "tdnsta_ma3"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static str, status: Status,
@@ -39,8 +40,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "DeMark's original 1994 Sequential with the exit and stop he gives on p.172-178 (Perl's 2008 book gives no exit). Book prints no statistics (charts only). Ties for the lowest-low day: the latest bar [book silent]. Sell stop: the text on p.177 says \"the low of that day or the close one day earlier, whichever is greater\"; the figure 7.43 caption and DeMark 1997 (p.103) use the true low (lesser) - the true low is used. India: instrument swap only."),
         d("tdnsta_seq_short", "TD Sequential sell (1994 rules, DeMark's exit and stop)", "Ch 7 · Sequential", "Short", Live, SEQ_RULES,
           "Mirror of tdnsta_seq_long. Short on the cash index is hypothetical (no borrow/futures basis). India: instrument swap only."),
-        d("tdnsta_ma", "TD moving averages (5/21 projected, 13-day high/low MA, 110%/90% band, TD MA 13/55)", "Ch 6 · Moving averages", "Long/Short",
-          NotTestable("no exit: p.129-134 give look-to-buy/sell zones and trigger days only"), &[], nt),
+        d("tdnsta_ma", "110%/90% moving-average band", "Ch 6 · Moving averages", "Long/Short",
+          NotTestable("no exit: p.133 gives an overbought/oversold band only, percentages per market"), &[], nt),
+        d("tdnsta_ma1355", "TD Moving Average 13/55", "Ch 6 · Moving averages", "Long/Short", Live, &[
+            "E|The first day both the 13-day and the 55-day average of closes turn up against the day before: long; both turn down: short (p.133).",
+            "X|Held until the opposite signal, which reverses; fills on the close [not printed]."], "Reading, 2 unstated choices: exit, fill. Averaged price (closes) not printed. No result printed."),
+        d("tdnsta_ma521", "TD projected 5/21 averages", "Ch 6 · Moving averages", "Long/Short", Live, &[
+            "F|Averages of open, high, low and close over 5 and 21 days, plotted 3 and 13 days ahead (p.132).",
+            "E|Long when the 5-day projected value is above the 21-day one, short when below. Option: both must also be beyond the average of the last two highs (lows).",
+            "X|Held until the opposite signal, which reverses; fills on the close [not printed]."], "Reading, 3 unstated choices: 2-day filter off, exit, fill. No result printed."),
+        d("tdnsta_ma3", "TD 3-day average after a 13-day higher low", "Ch 6 · Moving averages", "Long/Short", Live, &[
+            "F|A low above all 12 prior lows shows the 3-day average of lows for the next 4 days (a place to sell); a high below all 12 prior highs shows the average of highs (a place to buy), p.132.",
+            "E|Sell stop at the average of lows, buy stop at the average of highs, level from the day before [not printed]; a day reaching both is skipped.",
+            "X|Held until the opposite entry [not printed]."], "Reading, 3 unstated choices: trigger, fill, exit. No result printed."),
         d("tdnsta_accdist", "Accumulation / distribution indexes and buying-pressure ratios", "Ch 5 · Accumulation/distribution", "Long/Short",
           NotTestable("no trade rule or exit (p.109-127)"), &[], nt),
         d("tdnsta_gaps", "Gap observations", "Ch 8 · Gaps", "Long/Short", NotTestable("observations only, no entry or exit (p.183-192)"), &[], nt),
@@ -57,6 +69,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     match id {
         "tdnsta_seq_long" => Some(("tdnsta_seq", "TD Sequential (1994)", "Buy")),
         "tdnsta_seq_short" => Some(("tdnsta_seq", "TD Sequential (1994)", "Sell")),
+        "tdnsta_ma1355" => Some(("tdnsta_ma", "TD moving averages (1994)", "13/55")),
+        "tdnsta_ma521" => Some(("tdnsta_ma", "TD moving averages (1994)", "Projected 5/21")),
+        "tdnsta_ma3" => Some(("tdnsta_ma", "TD moving averages (1994)", "3-day")),
         _ if id.starts_with("tdnsta_") && catalogue().iter().any(|s| s.id == id) => Some(("tdnsta_other", "New Science: indicators without exits", "")),
         _ => None,
     }
@@ -72,20 +87,86 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("entry", "Entry: 1 close of 13, 2 price flip, 3 two-day range flip", 1., 1., 3., 1.),
             p("stop", "Stop: 1 true range of the lowest day, 2 close-to-low of that day", 1., 1., 2., 1.),
         ]),
+        "tdnsta_ma1355" => Some(vec![p("fast", "Short average", 13., 5., 21., 1.), p("slow", "Long average", 55., 34., 65., 1.)]),
+        "tdnsta_ma521" => Some(vec![p("filter", "1 = both averages beyond the two-day high/low average", 0., 0., 1., 1.)]),
+        "tdnsta_ma3" => Some(vec![p("look", "Low above all of the N prior lows", 12., 8., 20., 1.), p("len", "Average length", 3., 3., 10., 1.), p("days", "Days the average is shown", 4., 2., 8., 1.)]),
         _ if id.starts_with("tdnsta_") && catalogue().iter().any(|s| s.id == id) => Some(vec![]),
         _ => None,
     }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    let short = match id { "tdnsta_seq_long" => false, "tdnsta_seq_short" => true, _ => return None };
-    if from > to || to >= x.c.len() { return None; }
+    if !reviewed(id) || from > to || to >= x.c.len() { return None; }
     let defs = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| defs.iter().find(|d| d.key == k).unwrap().def).round() as usize;
+    match id {
+        "tdnsta_ma1355" => return Some(ma_turn(x, from, to, g("fast").max(1), g("slow").max(1))),
+        "tdnsta_ma521" => return Some(ma_projected(x, from, to, g("filter") == 1)),
+        "tdnsta_ma3" => return Some(ma_stop(x, from, to, g("look").max(1), g("len").max(1), g("days"))),
+        _ => {}
+    }
+    let short = id == "tdnsta_seq_short";
     let cfg = Cfg { ver: Ver::Nsta, setup_n: g("setup_n").max(5), look: g("look").max(1), cd_n: g("cd_n").max(8), cd_look: g("cd_look").max(1),
         mult: 0., q13: 0, term_open: false, cnt_close: g("cnt") == 2 };
     let ex = ExitCfg { nsta: true, entry: g("entry") as u8, stop_kind: g("stop") as u8, stop_closes: 1, e3_true: false };
     Some(run_countdown(x, from, to, short, &cfg, &ex))
+}
+
+/// Reverses into `d` at `px` on bar `i` unless already there.
+fn flip(pos: &mut Option<Trade>, out: &mut Vec<Trade>, d: f64, i: usize, px: f64, kind: &'static str) {
+    if pos.as_ref().is_some_and(|t| t.dir == d) { return; }
+    if let Some(t) = pos.take() { out.push(exit(t, i, px, "opposite signal")); }
+    *pos = Some(entry(d, i, px, kind));
+}
+
+fn ma_turn(x: &Ctx, from: usize, to: usize, fast: usize, slow: usize) -> Vec<Trade> {
+    let c = &x.c;
+    let (mut pos, mut out) = (None, vec![]);
+    for i in from.max(fast).max(slow)..=to {
+        let (df, ds) = (mean(c, i, fast) - mean(c, i - 1, fast), mean(c, i, slow) - mean(c, i - 1, slow));
+        let d = if df > 0. && ds > 0. { 1.0 } else if df < 0. && ds < 0. { -1.0 } else { continue };
+        if i < to { flip(&mut pos, &mut out, d, i, c[i], "close"); }
+        else if let Some(t) = pos.take_if(|t| t.dir != d) { out.push(exit(t, i, c[i], "opposite signal")); }
+    }
+    if let Some(t) = pos { out.push(still_open(t, x, to)); }
+    out
+}
+
+fn ma_projected(x: &Ctx, from: usize, to: usize, filter: bool) -> Vec<Trade> {
+    let (h, l, c) = (&x.h, &x.l, &x.c);
+    let v: Vec<f64> = (0..=to).map(|i| (x.o[i] + h[i] + l[i] + c[i]) / 4.).collect();
+    let (mut pos, mut out) = (None, vec![]);
+    // the 21-day value shown on day i was computed on day i - 13
+    for i in from.max(33)..=to {
+        let (f, s) = (mean(&v, i - 3, 5), mean(&v, i - 13, 21));
+        let d = if f > s { 1.0 } else if f < s { -1.0 } else { continue };
+        let edge = mean(if d > 0. { h } else { l }, i, 2);
+        if filter && !((f - edge) * d > 0. && (s - edge) * d > 0.) { continue; }
+        if i < to { flip(&mut pos, &mut out, d, i, c[i], "close"); }
+        else if let Some(t) = pos.take_if(|t| t.dir != d) { out.push(exit(t, i, c[i], "opposite signal")); }
+    }
+    if let Some(t) = pos { out.push(still_open(t, x, to)); }
+    out
+}
+
+fn ma_stop(x: &Ctx, from: usize, to: usize, look: usize, size: usize, days: usize) -> Vec<Trade> {
+    let (o, h, l) = (&x.o, &x.h, &x.l);
+    let mut shown = [None::<usize>; 2]; // last qualifying bar: 0 average of lows, 1 average of highs
+    let (mut pos, mut out) = (None, vec![]);
+    for i in look.max(size)..=to {
+        let mut hit = vec![];
+        for (k, d, a) in [(0, -1.0f64, l), (1, 1.0, h)] {
+            if i < from || !shown[k].is_some_and(|q| i - q <= days) { continue; }
+            let level = mean(a, i - 1, size);
+            let reached = if d > 0. { h[i] >= level } else { l[i] <= level };
+            if reached { hit.push((d, if (o[i] - level) * d > 0. { o[i] } else { level }, if (o[i] - level) * d > 0. { "open" } else { "stop" })); }
+        }
+        if let [(d, px, kind)] = hit[..] { flip(&mut pos, &mut out, d, i, px, kind); }
+        if l[i] > l[i - look..i].iter().copied().fold(f64::NEG_INFINITY, f64::max) { shown[0] = Some(i); }
+        if h[i] < h[i - look..i].iter().copied().fold(f64::INFINITY, f64::min) { shown[1] = Some(i); }
+    }
+    if let Some(t) = pos { out.push(still_open(t, x, to)); }
+    out
 }
 
 // ---------------------------------------------------------------- shared engine (also used by tdnmtt)
