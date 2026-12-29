@@ -274,6 +274,7 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &crate::connors::
         .or_else(|| optecp::option_positions(id, x, from, to, p)) // lane K2 (23 Dec 2026)
         .or_else(|| rubpi::option_positions(id, x, from, to, p)) // lane K6 (R4 #1071)
         .or_else(|| leglien::option_positions(id, x, from, to, p))
+        .or_else(|| mcmil::option_positions(id, x, from, to, p)) // lane K5 (R4 #1202)
         .or_else(|| javivol::option_positions(id, x, from, to, p)) // lane K2 (23 Dec 2026)
         .or_else(|| sdwcs::option_positions(id, x, from, to, p)) // lane K1 (22 Dec 2026)
         .or_else(|| tywew::option_positions(id, x, from, to, p)) // lane K6 (R4 #1053)
@@ -307,7 +308,7 @@ pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_thr
     "otvt_sector_options_overpriced", // + lane I1 (R4 #303 (3)): NIFTY BANK, real BANKNIFTY options
     "as51_opt_st_sell", "as51_opt_vwap", "as51_opt_mom_buy", "as51_opt_expiry",
     "fgtofd_butterfly", "bobb_m1_straddle", // lane K4 (R4 #1056)
-    "elm98_full", "elm98_six", "elm98_four", "elm98_two", "optecp_protective_put", "leglien_itm_covered_call", "javivol_skew_trade",
+    "elm98_full", "elm98_six", "elm98_four", "elm98_two", "optecp_protective_put", "leglien_itm_covered_call", "javivol_skew_trade", "mcmil_skew", "mcmil_strangle",
     "rubpi_box_spread", "rubpi_smile_spread", "rubpi_price_bounds"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute
 
 /// Overlapping positions on one account. Each position is sized at the account equity on its entry close (one option
