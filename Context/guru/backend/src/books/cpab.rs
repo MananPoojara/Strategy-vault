@@ -13,7 +13,9 @@ const CTN_NOTE: &str = "[2 counted choices (R4 #1142): which stocks; entry timin
 const NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.20-24, 30, 40, 543): a big M is a steep rise from the launch price to a first peak and two peaks near the same price with a valley between them; the move from the launch price to the valley is at least the drop from the first peak to the valley. Peaks are minor highs at least about a week apart. Short at the open the day after a close below the valley (p.30 step 7, the book also allows an order a penny below the valley), stop a penny above the top, cover at the launch price (the measure rule). Choices: (1) the two peaks within 5 percent (the book gives about 1 percent on average and allows variation); (2) the launch price is the lowest low of the 60 bars before the first peak; (3) the steep rise and the M shape are not objective and are not coded, only the printed height test; (4) the cover order sits at the launch price, the book places it a little above. An open already past the stop or the launch price closes the new trade at that open. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 
 const BW: &str = "cpab_big_w";
-const BW_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.31-34, 37, 53, 63): a big W is a steep fall from the launch price to two bottoms near the same price; buy at the open the day after a close above the peak between them (p.34 step 7, the book also allows an order a penny above the peak), stop a penny below the lower bottom, sell at the launch price (p.37 step 5). Bottoms are minor lows at least about a week apart. Choices: (1) the two bottoms within 5 percent (the book gives under 2 percent on average and allows variation); (2) the launch price is the highest high of the 60 bars before the first bottom; (3) the steep fall and the W shape are not objective and are not coded, only the height test (launch price above the middle peak by at least the peak's height above the higher bottom; the book says often twice); (4) the stop stays where it was placed (p.37 also suggests trailing it, with no rule). The trend filters of steps 2-5 are not coded. An open already past the stop or the launch price closes the new trade at that open. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const BWE: &str = "cpab_big_w_early";
+const BWE_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF p.61): draw a down-sloping line from the launch price so that it touches the peak between the two bottoms, and buy when price touches it, before the pattern is confirmed. The order rests at the line from the bar after the second bottom is known (five bars), and fills at the open if the open is already above the line. Choices: (1) the two bottoms within 5 percent; (2) the launch price is the highest high of the 60 bars before the first bottom; (3) the exit is the one of the confirmed big W (stop a penny below the lower bottom, sell at the launch price, pp.50, 53), the page of this entry prints none; (4) the steep fall and the W shape are not coded, only the height test. A bar that reaches both the line and the stop counts the stop. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const BW_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.47-48, 50, 53, 63): a big W is a steep fall from the launch price to two bottoms near the same price; buy at the open the day after a close above the peak between them (p.50 step 7, the book also allows an order a penny above the peak), stop a penny below the lower bottom, sell at the launch price (p.53 step 5). Bottoms are minor lows at least about a week apart. Choices: (1) the two bottoms within 5 percent (the book gives under 2 percent on average and allows variation); (2) the launch price is the highest high of the 60 bars before the first bottom; (3) the steep fall and the W shape are not objective and are not coded, only the height test (launch price above the middle peak by at least the peak's height above the higher bottom; the book says often twice); (4) the stop stays where it was placed (p.53 also suggests trailing it, with no rule). The trend filters of steps 2-5 are not coded. An open already past the stop or the launch price closes the new trade at that open. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let ct = |id, name, rules: &'static [&'static str], notes| StrategyDef { id, name, group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
@@ -36,15 +38,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { id: BW, name: "Bulkowski big W: buy after the close above the middle peak, stop a penny below the pattern, sell at the launch price", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
-            "F|\"Two valleys bottom out near the same price\" (less than 2% apart on average); the fall from the launch price to the first bottom is \"extensive\" (Table 2.1; PDF p.31)",
-            "E|\"The stock must confirm the big W by closing above the price of the peak between the two valleys\"; \"buy at the open the next day\" (PDF p.34)",
-            "X|\"Place a stop-loss order a penny below the bottom of the big W\"; \"the stock will rise to the launch price before the trend reverses. Close out your position then\" (PDF pp.34, 37)"],
-        notes: BW_NOTE, claim: None }]
+            "F|\"Two valleys bottom out near the same price\" (less than 2% apart on average); the fall from the launch price to the first bottom is \"extensive\" (Table 2.1; PDF p.47)",
+            "E|\"The stock must confirm the big W by closing above the price of the peak between the two valleys\"; \"buy at the open the next day\" (PDF p.50)",
+            "X|\"Place a stop-loss order a penny below the bottom of the big W\"; \"the stock will rise to the launch price before the trend reverses. Close out your position then\" (PDF pp.50, 53)"],
+        notes: BW_NOTE, claim: None },
+        StrategyDef { id: BWE, name: "Bulkowski big W early entry: buy at the trendline from the launch price, before the breakout", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"Two valleys bottom out near the same price\" (Table 2.1; PDF p.47)",
+            "E|\"Draw a down-sloping trendline starting from the launch price\" through the peak between the two bottoms; \"Buy when price either closes above this line or touches it\" (PDF p.61)",
+            "X|The big W's own exit: \"a stop-loss order a penny below the bottom of the big W\", sell at the launch price (PDF pp.50, 53)"],
+        notes: BWE_NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     match id {
         ID => Some(("cpab_big_m", "Bulkowski big M short", "peaks within 5 percent, launch price 60 bars back, cover at the launch price")),
         BW => Some(("cpab_big_w", "Bulkowski big W", "bottoms within 5 percent, launch price 60 bars back, sell at the launch price")),
+        BWE => Some(("cpab_big_w", "Bulkowski big W", "early entry at the trendline from the launch price")),
         CT => Some(("cpab_countertrend", "Bulkowski countertrend stock", "buy at the next open, hold 252 sessions")),
         CTN => Some(("cpab_countertrend", "Bulkowski countertrend stock", "two or more countertrend days in the month before")),
         _ => None,
@@ -86,7 +96,7 @@ fn countertrend(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if (id == CT || id == CTN) && from < to && to < x.r.len() { return countertrend(id, x, from, to, p); }
-    if (id != ID && id != BW) || from >= to || to >= x.r.len() { return None; }
+    if (id != ID && id != BW && id != BWE) || from >= to || to >= x.r.len() { return None; }
     // the big W is the big M upside down: the same steps on negated prices
     let s: f64 = if id == ID { 1. } else { -1. };
     let flip = |v: &[f64]| v.iter().map(|p| s * p).collect::<Vec<f64>>();
@@ -97,10 +107,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut order: Option<(usize, f64, f64)> = None; // confirming bar, stop price, launch price
     let mut pos: Option<(usize, f64, f64, f64, usize)> = None; // entry bar, fill, stop, target, signal bar
     let mut out: Vec<Trade> = Vec::new();
-    let mk = |e: usize, epx: f64, a: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: -s, legs: vec![Leg { i: e, px: s * epx, w: 1.0 }], exit_i: t, exit_px: s * tpx, reason: why.into(), entry_kind: "open", signal_i: a, open, exits: vec![] };
+    let mk = |e: usize, epx: f64, a: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: -s, legs: vec![Leg { i: e, px: s * epx, w: 1.0 }], exit_i: t, exit_px: s * tpx, reason: why.into(), entry_kind: if epx == xo[e] { "open" } else { "stop" }, signal_i: a, open, exits: vec![] };
     for t in from..=to {
         // yesterday's confirming close: short at this open, the orders work from the same bar
         if let Some((a, stop, launch)) = order.take() { pos = Some((t, xo[t], stop, launch, a)); }
+        // early entry: an order resting on the line from the launch price through the middle peak
+        if id == BWE && pos.is_none() && peaks.len() >= 2 {
+            let (a, m) = (peaks[peaks.len() - 2], peaks[peaks.len() - 1]);
+            if t > m + w && a > back && m - a >= 2 {
+                let (ha, hb) = (xh[a], xh[m]);
+                let valley = (a + 1..m).map(|k| xl[k]).fold(f64::MAX, f64::min);
+                let peak_bar = (a + 1..m).find(|&k| xl[k] == valley).unwrap_or(a + 1);
+                let top = ha.max(hb);
+                let launch = (a - back..a).map(|k| xl[k]).fold(f64::MAX, f64::min);
+                let start = (a - back..a).rev().find(|&k| xl[k] == launch).unwrap_or(a - 1);
+                let line = |k: usize| launch + (valley - launch) * (k - start) as f64 / (peak_bar - start) as f64;
+                let untouched = (m + 1..t).all(|k| xc[k] >= valley && xc[k] <= top && xl[k] > line(k));
+                if (ha - hb).abs() / ha.abs().min(hb.abs()) <= tol && valley - launch >= ha.min(hb) - valley && untouched && line(t) < top && xl[t] <= line(t) {
+                    pos = Some((t, xo[t].min(line(t)), top + penny, launch, t - 1));
+                }
+            }
+        }
         if let Some((e, fill, stop, tgt, a)) = pos {
             let hit = if xo[t] >= stop { Some((xo[t], "stop")) } else if xo[t] <= tgt { Some((xo[t], "target")) } else if xh[t] >= stop { Some((stop, "stop")) }
                 else if xl[t] <= tgt { Some((tgt, "target")) } else { None };
@@ -114,7 +141,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
         }
         // the confirming close is looked for on every bar after the second peak is known (a close below the valley inside the five confirming bars skips the pattern: no look-ahead)
-        if pos.is_none() && order.is_none() && t > from && peaks.len() >= 2 {
+        if id != BWE && pos.is_none() && order.is_none() && t > from && peaks.len() >= 2 {
             let (a, m) = (peaks[peaks.len() - 2], peaks[peaks.len() - 1]);
             if t > m + w && a > back {
                 let (ha, hb) = (xh[a], xh[m]);
@@ -165,6 +192,9 @@ mod tests {
         let t = run(BW, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert!(t[0].dir > 0. && t[0].reason == "target" && t[0].legs[0].px > 36.0 && t[0].exit_px > 50.0);
+        // the early entry fills on the line, below the middle peak
+        let e = run(BWE, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(e.len() == 1 && e[0].dir > 0. && e[0].legs[0].px < t[0].legs[0].px && e[0].reason == "target");
     }
 
     #[test]
