@@ -527,6 +527,7 @@ mod tests {
         r.push(bar(32, 101., 102.5, 100.8, 102.));  // closes above 101.2 and the average
         r.push(bar(33, 102., 102.6, 101.8, 102.4));
         let x = Ctx::new(&r, &r, &[]);
+        assert!(crate::connors::next_open_note("tamjc_hammer", "").contains("filled at the next open")); // R4 #1185
         let t = run("tamjc_hammer", &x, 0, r.len() - 1, &Params::from([("fill".to_string(), 1.)])).unwrap();
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].open), (1, 1., 32, true));
         assert!(run("tamjc_hangingman", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
