@@ -212,6 +212,8 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
             if let Some(last)=books::full_series(name).and_then(monthly_end) {ends.push((upto(&last),format!("{name} data (one month after its last value)")));}
         } else if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }
+    // R4 #1245: the release column stays finite for one release gap after the last report; this card ends on the report itself
+    if def.id=="kltmv_report_straddle" {if let Some(v)=ctx.series("EMPSIT") {ends.push(((1..v.len()).rev().find(|&i|v[i].is_finite()&&v[i]!=v[i-1]),"employment report dates (EMPSIT)".into()));}}
     for name in &end_series(ctx,def,p) {
         if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }
