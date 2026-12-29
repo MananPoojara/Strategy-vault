@@ -142,7 +142,7 @@ fn signal(x: &Ctx, v: &Ind, k: usize) -> i32 {
 }
 
 /// Classic pivot lines [S3, S2, S1, P, R1, R2, R3] of the prior calendar week (Mon-Sun) for every bar; None before the second week.
-fn weekly_pivots(x: &Ctx) -> Vec<Option<[f64; 7]>> {
+pub(crate) fn weekly_pivots(x: &Ctx) -> Vec<Option<[f64; 7]>> {
     let m = x.c.len();
     let wk: Vec<i64> = x.r.iter().map(|r| (day_number(&r.date) + 3).div_euclid(7)).collect();
     let mut out = vec![None; m];

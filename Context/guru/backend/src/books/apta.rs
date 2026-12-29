@@ -384,7 +384,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "apta_breadth_macd" | "apta_breadth_macd_nse" => {
             let mut v = impulse();
             v.extend([p("fast", "MACD fast EMA", 19., 10., 26., 1.), p("slow", "MACD slow EMA", 39., 26., 52., 1.), p("macd_max", "Sell only with MACD % below", 1., 0., 3., 0.25),
-                p("denom", "MACD % divided by EMA (19 text / 39 example)", 19., 19., 39., 20.)]);
+                p("denom", "MACD % divided by EMA (19 text / 39 example)", 19., 19., 39., 20.),
+                p("from", "Buy only if EMA % was at or below this within the days before (0 = off)", 0., 0., 50., 0.5), p("within", "Days for that move", 10., 1., 30., 1.)]);
             v
         }
         "apta_vix35" => vec![p("buy", "Buy when VIX crosses above", 35., 25., 45., 1.), p("safe", "Hold until VIX at or below", 18., 12., 25., 1.),
@@ -535,7 +536,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             };
             let mx = if id.contains("macd") { g("macd_max") } else { f64::INFINITY };
             // R4 #926: a buy still in force from the history is not entered; shortcut: there is no price there, so the history exit ignores the MACD filter
-            let mut held = e[..past].iter().fold(false, |h, &v| if v >= buy { true } else if v <= sell { false } else { h });
+            // Zweig's printed thrust (option): the rise to the buy level starts from `from` not more than `within` days back
+            let (low, within) = if id.contains("macd") { (g("from") / 100.0, u("within")) } else { (0.0, 0) };
+            let thrust = |k: usize| low <= 0.0 || e[k.saturating_sub(within)..k].iter().any(|&q| q <= low);
+            let mut held = e[..past].iter().enumerate().fold(false, |h, (k, &v)| if v >= buy && (h || thrust(k)) { true } else if v <= sell { false } else { h });
             run_long(x, &daily, from, to, |_, i, h| {
                 let v = e[past + i];
                 if held {
@@ -543,7 +547,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     None
                 } else if !on(v) {
                     None
-                } else if !h && v >= buy {
+                } else if !h && v >= buy && thrust(past + i) {
                     Some("breadth EMA rose to the buy level".into())
                 } else if h && v <= sell && filt[i] < mx {
                     Some(if mx.is_finite() { format!("breadth EMA at/below sell level and MACD below {mx}%") } else { "breadth EMA fell to the sell level".into() })

@@ -858,7 +858,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "acbff_2v5" => { let (a2, a5) = (mean(c, 2), mean(c, 5)); day(&|i| (dm_gt(a5[i], a2[i], c[i]), dm_gt(a2[i], a5[i], c[i]))) }
         "acbff_fade2c" => day(&|i| (i >= 2 && c[i] < c[i - 1] && c[i - 1] < c[i - 2], i >= 2 && c[i] > c[i - 1] && c[i - 1] > c[i - 2])),
         "acbff_ext50" => { let m = u("m"); let (hb, lb) = (xbar(c, m, true), xbar(c, m, false)); day(&|i| (hb[i] > lb[i], hb[i] < lb[i])) }
-        "acbff_three" => { let f = five(x, u("e"), u("n"), u("p"), u("q"), 10, 15, false); day(&|i| { let s = f.q[i] + f.u[i] + f.xo[i]; (s > 0.0, s < 0.0) }) }
+        "acbff_three" => { let f = five(x, u("e"), u("n"), u("p"), u("q"), 10, 15, false); let w = u("e").max(u("n")).max(u("p")).max(u("q")); day(&|i| { let s = f.q[i] + f.u[i] + f.xo[i]; let ok = i + 1 >= w; (ok && s > 0.0, ok && s < 0.0) }) } // R4 #1241: no signal before all three tests have values
         "acbff_range10" => {
             let ar = mean(&r, u("n")); let half = g("half").round() as i32;
             day(&|i| {

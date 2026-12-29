@@ -63,6 +63,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"A basic MACD trading signal is to buy when the primary MACD line moves above the 9-day signal line and sell when it crosses below the 9-day signal line, in much the same fashion as a moving average crossover.\" p.114",
             "X|Exit = the opposite crossover (stop-and-reverse, as the moving-average crossover system) [declared reading]",
             "F|Exponential average a = 2/(n+1) (Appendix, p.323), seeded with the first close [Book silent]; the 9-day signal line is a simple average as written (\"9-day moving average\"); p.sig_ema = 1 uses a 9-day exponential average [Not from the book]",
+            "F|Option zero (off): \"When the moving averages cross above the zero line, a confirmation of a buy signal is given.\" (Link, High Probability Trading, p.136); no sell is printed there, the mirrored cross is our choice",
         ]),
     ]
 }
@@ -97,7 +98,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jsgsta_macd" => vec![p("fast", "Fast EMA days", 12.0, 2.0, 50.0, 1.0), p("slow", "Slow EMA days", 26.0, 5.0, 100.0, 1.0),
             p("signal", "Signal-line days", 9.0, 2.0, 30.0, 1.0), p("sig_ema", "Signal line: 0 simple (book), 1 exponential [Not from the book]", 0.0, 0.0, 1.0, 1.0),
             p("sma", "MACD averages: 0 exponential (book), 1 simple (Farley's scan, p.68)", 0.0, 0.0, 1.0, 1.0),
-            p("buy_817", "Buys from the 8-17-9 MACD, sells from the settings above (Farley p.172)", 0.0, 0.0, 1.0, 1.0), fill],
+            p("buy_817", "Buys from the 8-17-9 MACD, sells from the settings above (Farley p.172)", 0.0, 0.0, 1.0, 1.0),
+            p("zero", "Trigger: 0 = signal-line crossover (book); 1 = MACD crossing zero (Link p.136; the sell side is our mirror)", 0.0, 0.0, 1.0, 1.0), fill],
         _ => return None,
     })
 }
@@ -130,6 +132,7 @@ mod tests {
         let key = |p: &Params| run("jsgsta_macd", &x, 60, r.len() - 1, p).unwrap().iter().map(|t| (t.dir, t.legs[0].i)).collect::<Vec<_>>();
         let (base, fast) = (key(&Params::new()), key(&Params::from([("buy_817".into(), 1.0)])));
         assert_ne!(base, key(&Params::from([("sma".into(), 1.0)])));
+        assert_ne!(base, key(&Params::from([("zero".into(), 1.0)])));
         let first_long = |v: &[(f64, usize)]| v.iter().find(|t| t.0 > 0.0).unwrap().1;
         assert!(first_long(&fast) < first_long(&base), "{fast:?} {base:?}");
     }

@@ -372,7 +372,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("gti_second", "GTI counter-move measured from: 0 = the first of the two closes (p.4-2, figure text); 1 = the second (p.4-2, paragraph)", 0.0, 0.0, 1.0, 1.0),
     ];
     Some(match id {
-        "mbsot_yield_curve" | "mbsot_simple_prime" => vec![],
+        "mbsot_yield_curve" => vec![p("inverted", "1 = buy only when the ratio has been under 1 (inverted curve) since the last buy (Navarro p.129)", 0.0, 0.0, 1.0, 1.0)],
+        "mbsot_simple_prime" => vec![],
         "mbsot_nhnl_tbill" => vec![],
         "mbsot_renshaw_divcon" => vec![p("peak", "Peak: highest smoothed yield of the last N weeks (0 = since the last sale)", 52.0, 0.0, 156.0, 1.0)],
         "mbsot_trim_yield" => vec![p("below", "1 = buy when the 21-day average crosses below the 55-day (0 = above)", 0.0, 0.0, 1.0, 1.0),
@@ -996,6 +997,15 @@ fn curve_targets(r: &[f64]) -> Vec<i8> {
     r.iter().map(|&v| { if v >= 1.10 { state = 1 } else if v <= 1.05 { state = 0 } state }).collect()
 }
 
+/// Drop every buy that no inverted curve (ratio under 1) preceded since the buy before it.
+fn after_inversion(r: &[f64], t: &mut [i8]) {
+    let (mut seen, mut held) = (false, false);
+    for (i, v) in r.iter().enumerate() {
+        if *v < 1.0 { seen = true; }
+        if t[i] == 0 { held = false; } else if held || seen { held = true; seen = false; } else { t[i] = 0; }
+    }
+}
+
 /// `d` (YYYY-MM-DD) plus `n` months, for string comparison only (the day is kept even where the month is shorter).
 fn months(d: &str, n: i32) -> String {
     let (y, m): (i32, i32) = (d[..4].parse().unwrap_or(0), d[5..7].parse().unwrap_or(1));
@@ -1089,7 +1099,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     Some(match id {
         "mbsot_yield_curve" => {
             let Some(r) = x.series("BOU_YC") else { return Some(vec![]) };
-            crate::books::rbtie::target_trades(x, &curve_targets(r), from, to, true, "yield curve ratio at 1.05 or less")
+            let mut t = curve_targets(r);
+            if g("inverted") > 0.0 { after_inversion(r, &mut t); }
+            crate::books::rbtie::target_trades(x, &t, from, to, true, "yield curve ratio at 1.05 or less")
         }
         "mbsot_simple_prime" => {
             let Some(pr) = x.series("BOU_PRIME") else { return Some(vec![]) };

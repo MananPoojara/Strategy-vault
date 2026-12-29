@@ -100,7 +100,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("bishop", "Bishop exit (1 on, 0 off)", 1., 0., 1., 1.), p("adx", "ADX rising filter (1 on, 0 off)", 1., 0., 1., 1.)],
         "csmlt_conq1" => vec![p("k", "ATR multiple", 2., 0.5, 20., 0.5)],
         "csmlt_conq2" => vec![p("k", "ATR multiple", 12., 0.5, 20., 0.5)],
-        "csmlt_stoch50" => vec![p("len", "Stochastic length", 14., 5., 30., 1.)],
+        "csmlt_stoch50" => vec![p("len", "Stochastic length", 14., 5., 30., 1.), p("smooth", "Days the %K is averaged over (printed 3; Khoo's chart shows 10, 10)", 3., 1., 10., 1.)],
         "csmlt_revday" => vec![p("lemonade", "Reverse when stopped (1 on, 0 off)", 1., 0., 1., 1.)],
         _ if id.starts_with("csmlt_") || id.starts_with("csops_") || id.starts_with("csscf_") => vec![],
         _ => return None,
@@ -310,14 +310,14 @@ fn run_conq(x: &Ctx, from: usize, to: usize, k: f64) -> Vec<Trade> {
     out
 }
 
-fn run_stoch(x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
+fn run_stoch(x: &Ctx, from: usize, to: usize, n: usize, smooth: usize) -> Vec<Trade> {
     let raw: Vec<f64> = (0..x.c.len()).map(|i| {
         if i + 1 < n { return f64::NAN; }
         let hh = x.h[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max);
         let ll = x.l[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min);
         if hh > ll { (x.c[i] - ll) / (hh - ll) * 100. } else { f64::NAN }
     }).collect();
-    let k = sma_exact(&raw, 3);
+    let k = sma_exact(&raw, smooth);
     let (mut out, mut cur) = (vec![], None::<Trade>);
     for i in from.max(1)..=to {
         if !k[i].is_finite() || !k[i - 1].is_finite() { continue; }
@@ -366,7 +366,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "csmlt_cb55" => sim_cb(x, from, to, n("entry"), n("exit"), on("rejection"), on("lastbar"), on("bishop"), on("adx")).0,
         "csmlt_rrr" => { let (_, r) = sim_cb(x, from, to, n("entry"), n("exit"), true, on("lastbar"), on("bishop"), on("adx")); run_rrr(x, from, to, &r) }
         "csmlt_conq1" | "csmlt_conq2" => run_conq(x, from, to, g("k")),
-        "csmlt_stoch50" => run_stoch(x, from, to, n("len").max(2)),
+        "csmlt_stoch50" => run_stoch(x, from, to, n("len").max(2), n("smooth").max(1)),
         "csmlt_revday" => run_rev(x, from, to, on("lemonade")),
         _ => return None,
     })

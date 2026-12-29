@@ -13,7 +13,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "F|\"iMACD = MACD(CLOSE, FastLength, SlowLength); iAvg = XAverage(iMACD, MACDLength); iDiff = (iMACD - iAvg)\" (7, 10, 4)",
         "E|\"If iMP <> 1 and iDiff CROSS OVER 0 and CLOSE > average(CLOSE, BuyAvg) then Buy (\\\"B\\\") NEXT BAR MARKET\"; \"If iMP <> -1 and iDiff CROSS UNDER 0 and CLOSE < average(CLOSE, SellAvg) then Sell Short (\\\"S\\\") NEXT BAR MARKET\" (BuyAvg = SellAvg = 5)",
         "X|\"SETSTOPLOSS (StopAmount * BIGPOINTVALUE)\" (StopAmount 1 = one point); trailing: \"iStopPrice = LOW - AvgTrueRange(ATRLength) * NumATRs\" then \"iStopPrice = iStopPrice + iAF * (iTradeHH - iStopPrice)\", \"Sell (\\\"LX\\\") NEXT BAR iStopPrice STOP\" (afStep .0025, afLimit .6, ATR 5, 2.25)",
-        "X|\"If MAXPOSITIONPROFIT >= (GetFlatAmount * BIGPOINTVALUE) then If iMP = 1 and iDiff CROSS UNDER 0 and CLOSE >= average(CLOSE, SellAvg) then Sell (\\\"LX Flat\\\") NEXT BAR MARKET\" (mirrored for a short; GetFlatAmount 1)",
+        "X|\"If MAXPOSITIONPROFIT >= (GetFlatAmount * BIGPOINTVALUE) then If iMP = 1 and iDiff CROSS UNDER 0 and CLOSE >= average(CLOSE, SellAvg) then Sell (\\\"LX Flat\\\") NEXT BAR MARKET\" (short: iDiff CROSS OVER 0 and CLOSE <= average(CLOSE, BuyAvg), Buy to Cover \\\"SX Flat\\\"; GetFlatAmount 1)",
         ], NOTE)]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "SP_U (finf.com)", "MACD cross + ATR trail")) }
@@ -32,6 +32,10 @@ fn ema(v: &[f64], n: usize) -> Vec<f64> {
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
+    Some(sp_u(x, from, to, p))
+}
+/// The SP_U program; rrlft_trendywendy is the same code with its own input names (R4 #1240 (8)).
+pub(crate) fn sp_u(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let (nf, ns, nsg, na) = (g(p, "fast", 7.) as usize, g(p, "slow", 10.) as usize, g(p, "sig", 4.) as usize, g(p, "avg", 5.) as usize);
     let (stop, flat, step, lim, natr, rf) = (g(p, "stop", 1.), g(p, "flat", 1.), g(p, "afstep", 0.0025), g(p, "aflimit", 0.6), g(p, "natr", 2.25), g(p, "ref", 1000.));
     let stay = g(p, "stay", 0.) == 1.;
@@ -39,12 +43,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let macd: Vec<f64> = ema(c, nf).iter().zip(ema(c, ns)).map(|(a, b)| a - b).collect();
     let sig = ema(&macd, nsg);
     let diff: Vec<f64> = macd.iter().zip(&sig).map(|(a, b)| a - b).collect();
-    let ma = sma(c, na);
+    let (nb, nsa) = (g(p, "buyavg", na as f64) as usize, g(p, "sellavg", na as f64) as usize);
+    let (ma_b, ma_s) = (sma(c, nb), sma(c, nsa));
     let atr = avg_true_range(x, g(p, "atr", 5.) as usize);
     let (mut prev_pos, mut stop_px, mut af, mut hh, mut hh_prev) = (0i8, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
-    Some(run_ts(x, from, to, |i, st, now, next| {
+    run_ts(x, from, to, |i, st, now, next| {
         let imp = st.pos;
-        let warm = i < na.max(2);
+        let warm = i < nb.max(nsa).max(2);
         let (cu, cd) = (!warm && diff[i] > 0. && diff[i - 1] <= 0., !warm && diff[i] < 0. && diff[i - 1] >= 0.);
         if imp == 1 && prev_pos != 1 { stop_px = l[i] - atr[i] * natr; af = step; hh = h[i]; hh_prev = f64::NAN; }
         else if imp == 1 { hh_prev = hh; if h[i] > hh { hh = h[i]; } stop_px += af * (hh - stop_px); if hh > hh_prev && af < lim { af += step.min(lim - af); } }
@@ -54,22 +59,22 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if imp == -1 && stop_px < h[i] { stop_px = h[i]; }
         prev_pos = imp;
         let _ = now;
-        if i + 1 >= n || warm || !ma[i].is_finite() || !atr[i].is_finite() { return; }
-        if imp != 1 && cu && c[i] > ma[i] { next.push(o(A::Buy, P::Mkt, "B")); next.push(o(A::Xl, P::FillStop(stop / rf), "LX stop")); }
-        if imp != -1 && cd && c[i] < ma[i] { next.push(o(A::Sell, P::Mkt, "S")); next.push(o(A::Xs, P::FillStop(stop / rf), "SX stop")); }
+        if i + 1 >= n || warm || !ma_b[i].is_finite() || !ma_s[i].is_finite() || !atr[i].is_finite() { return; }
+        if imp != 1 && cu && c[i] > ma_b[i] { next.push(o(A::Buy, P::Mkt, "B")); next.push(o(A::Xl, P::FillStop(stop / rf), "LX stop")); }
+        if imp != -1 && cd && c[i] < ma_s[i] { next.push(o(A::Sell, P::Mkt, "S")); next.push(o(A::Xs, P::FillStop(stop / rf), "SX stop")); }
         if imp == 1 {
             next.push(o(A::Xl, P::Stop(stop_px), "LX"));
             if stay { next.push(o(A::Xl, P::Stop(st.entry_px - stop * st.entry_px / rf), "LX stop")); }
             let mpp = h[st.entry_i..=i].iter().cloned().fold(f64::MIN, f64::max) - st.entry_px;
-            if mpp >= flat * st.entry_px / rf && cd && c[i] >= ma[i] { next.push(o(A::Xl, P::Mkt, "LX Flat")); }
+            if mpp >= flat * st.entry_px / rf && cd && c[i] >= ma_s[i] { next.push(o(A::Xl, P::Mkt, "LX Flat")); }
         }
         if imp == -1 {
             next.push(o(A::Xs, P::Stop(stop_px), "SX"));
             if stay { next.push(o(A::Xs, P::Stop(st.entry_px + stop * st.entry_px / rf), "SX stop")); }
             let mpp = st.entry_px - l[st.entry_i..=i].iter().cloned().fold(f64::MAX, f64::min);
-            if mpp >= flat * st.entry_px / rf && cu && c[i] <= ma[i] { next.push(o(A::Xs, P::Mkt, "SX Flat")); }
+            if mpp >= flat * st.entry_px / rf && cu && c[i] <= ma_b[i] { next.push(o(A::Xs, P::Mkt, "SX Flat")); }
         }
-    }))
+    })
 }
 
 #[cfg(test)]

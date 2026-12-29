@@ -207,12 +207,19 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("move", "Days that make up the move", 100., 40., 300., 10.),
             p("k", "Bars on each side of a minor high or low", 3., 2., 10., 1.),
             p("entry", "Enter after signal 2 (the retest, Fig 21-2) or signal 3 (the confirmation)", 2., 2., 3., 1.),
+            p("pivots", "1 = Drummond's 1-2-3 (pp.186-207): a second isolated high that fails to pass the first, sell stop at the lowest low between; mirrored at bottoms", 0., 0., 1., 1.),
         ]),
         "eltfl_trendline_channel" | "eltfl_channel_quarter" => Some(vec![
             p("k", "Bars on each side of a minor high or low", 3., 2., 10., 1.),
             p("zone", "Buy this many percent of the channel width above the line", if id == "eltfl_channel_quarter" { 25. } else { 0. }, 0., 50., 25.),
             p("fail", "Entry: 0 = limit at the line, 1 = next open after a bar that fails to make a new low", 0., 0., 1., 1.),
-        ]),
+        ]).map(|mut v: Vec<ParamDef>| {
+            if id == "eltfl_channel_quarter" {
+                v.push(p("confirm", "1 = only after the short term has turned: the last close above the high of the bar before (short: below its low). Khoo p.80-82", 0., 0., 1., 1.));
+                v.push(p("range", "1 = sideways range instead of a sloping channel: the two minor lows (highs) within 3 percent, the line flat (Navarro p.136-137)", 0., 0., 1., 1.));
+            }
+            v
+        }),
         "eltfl_fi2" => Some(vec![
             p("ema", "Trend EMA length", 13., 5., 30., 1.),
             p("fi", "Force Index EMA length", 2., 1., 13., 1.),
@@ -377,9 +384,33 @@ fn sperandeo(x: &Ctx, from: usize, to: usize, n: usize, k: usize, third: bool) -
     pos.done(to, x.c[to])
 }
 
+/// Option (R4 #1225, row 4630): the last two isolated highs (higher than the bar on each side), the second no higher than
+/// the first; a sell stop at the lowest low between them, once per pair, stop-and-reverse. Bottoms are the negated chart.
+fn isolated_123(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
+    let charts = [(-1.0, x.o.clone(), x.h.clone(), x.l.clone()), (1.0, neg(&x.o), neg(&x.l), neg(&x.h))];
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut tops: [Vec<usize>; 2] = [vec![], vec![]];
+    for t in 2..=to {
+        let mut fills = vec![];
+        for (n, (side, o, h, l)) in charts.iter().enumerate() {
+            let i = t - 2; // confirmed by the close of t-1
+            if i >= 1 && h[i] > h[i - 1] && h[i] > h[i + 1] { tops[n].push(i); }
+            let [.., a, b] = tops[n][..] else { continue };
+            if h[b] > h[a] { continue; }
+            let level = l[a + 1..b].iter().copied().fold(f64::MAX, f64::min);
+            // once per pair: nothing since the second high may have passed the level or the first high
+            if level == f64::MAX || (b + 1..t).any(|j| l[j] <= level || h[j] > h[a]) || l[t] > level { continue; }
+            fills.push((*side, -side * o[t].min(level)));
+        }
+        if t >= from { if let [(side, px)] = fills[..] { pos.enter(side, t, px, "stop"); } }
+    }
+    pos.done(to, x.c[to])
+}
+
 /// p.92-93: limit order at (or `zone` of the width above) the line through the last two rising minor lows, target at the
 /// parallel channel line, out on a close beyond the trendline. Downtrends are the same rule on the negated chart.
-fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64, fail: bool) -> Vec<Trade> {
+fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64, fail: bool, confirm: bool, flat: bool) -> Vec<Trade> {
     let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
     let charts = [(1.0, x.o.clone(), x.h.clone(), x.l.clone(), x.c.clone()), (-1.0, neg(&x.o), neg(&x.l), neg(&x.h), neg(&x.c))];
     let lows: Vec<Vec<usize>> = charts.iter()
@@ -395,8 +426,9 @@ fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64, fail: bool) -
                 let known = lows[n].partition_point(|&i| i + k < t);
                 if known < 2 { continue; }
                 let (a, b) = (lows[n][known - 2], lows[n][known - 1]);
-                if l[b] <= l[a] { continue; }
-                let line = |i: usize| l[a] + (l[b] - l[a]) / (b - a) as f64 * (i - a) as f64;
+                if if flat { (l[b] - l[a]).abs() > 0.03 * l[a].abs() } else { l[b] <= l[a] } { continue; }
+                if confirm && (t < 2 || c[t - 1] <= h[t - 2]) { continue; }
+                let line = |i: usize| if flat { l[a].min(l[b]) } else { l[a] + (l[b] - l[a]) / (b - a) as f64 * (i - a) as f64 };
                 if (a..t).any(|i| c[i] < line(i)) { continue; }
                 let w = (a..=b).map(|i| h[i] - line(i)).fold(f64::MIN, f64::max);
                 let level = line(t) + zone * w;
@@ -414,7 +446,7 @@ fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64, fail: bool) -
         if pos.side() == 0.0 { continue; }
         let Some((n, a, b)) = open else { continue };
         let (s, o, h, l, c) = &charts[n];
-        let line = l[a] + (l[b] - l[a]) / (b - a) as f64 * (t - a) as f64;
+        let line = if flat { l[a].min(l[b]) } else { l[a] + (l[b] - l[a]) / (b - a) as f64 * (t - a) as f64 };
         if (fail || pos.entry_bar() != Some(t)) && h[t] >= line + width {
             pos.exit(t, s * o[t].max(line + width), "channel line");
         } else if c[t] < line {
@@ -509,8 +541,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "eltfl_congestion_break" => Some(congestion_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x), g("far_stop") > 0.0)),
         "eltfl_false_break" => Some(false_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x))),
         "eltfl_tail" => Some(tail(x, from, to, u("n"), g("tol"), g("long"))),
-        "eltfl_sperandeo_123" => Some(sperandeo(x, from, to, u("move"), u("k"), g("entry") > 2.0)),
-        "eltfl_trendline_channel" | "eltfl_channel_quarter" => Some(trendline(x, from, to, u("k"), g("zone") / 100.0, id == "eltfl_trendline_channel" && g("fail") > 0.0)),
+        "eltfl_sperandeo_123" => Some(if g("pivots") >= 0.5 { isolated_123(x, from, to) } else { sperandeo(x, from, to, u("move"), u("k"), g("entry") > 2.0) }),
+        "eltfl_trendline_channel" | "eltfl_channel_quarter" => Some(trendline(x, from, to, u("k"), g("zone") / 100.0, id == "eltfl_trendline_channel" && g("fail") > 0.0, id == "eltfl_channel_quarter" && g("confirm") > 0.0, id == "eltfl_channel_quarter" && g("range") > 0.0)),
         "eltfl_adx_wake" => Some(adx_wake(x, from, to, u("n"), g("rise"))),
         "eltfl_fi2" => {
             let e = ema(&x.c, u("ema"));
@@ -612,6 +644,15 @@ mod tests {
         assert!(early[0].legs[0].i < t[0].legs[0].i);
         assert_eq!((t.len(), t[0].dir), (1, 1.0));
         assert!(x.c[t[0].legs[0].i - 1] > 108.5);
+    }
+    #[test]
+    fn isolated_123_sells_the_low_between() {
+        let high = [10., 12., 11., 10., 11.5, 10., 9.];
+        let low = [9., 11., 10., 8., 10., 8.5, 7.];
+        let r: Vec<Row> = (0..7).map(|i| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: high[i] - 0.5, high: high[i], low: low[i], close: low[i] + 0.5, volume: Some(1.0) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("eltfl_sperandeo_123", &x, 1, 6, &Params::from([("pivots".to_string(), 1.0)])).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1, -1.0, 6, 8.0));
     }
     #[test]
     fn trendline_limit_then_close_beyond() {

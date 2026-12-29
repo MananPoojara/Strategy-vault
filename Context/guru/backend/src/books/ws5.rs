@@ -311,7 +311,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
 // ------------------------------------------------------------------ local indicators
 
 /// Wilder DMI on raw arrays: (+DI, -DI, ADX). Same formulas as connors::dmi, which does not return -DI.
-fn dmi3(h: &[f64], l: &[f64], c: &[f64], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+pub(crate) fn dmi3(h: &[f64], l: &[f64], c: &[f64], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let len = c.len();
     let (mut pdm, mut mdm, mut tr) = (vec![f64::NAN; len], vec![f64::NAN; len], vec![f64::NAN; len]);
     for i in 1..len {
@@ -334,7 +334,7 @@ fn dmi3(h: &[f64], l: &[f64], c: &[f64], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f
 }
 
 /// Stochastic: raw %K over n bars, %K smoothed by an SMA(smooth), %D = SMA(d) of that. Returns (slow %K, %D).
-fn stoch(h: &[f64], l: &[f64], c: &[f64], n: usize, smooth: usize, d: usize) -> (Vec<f64>, Vec<f64>) {
+pub(crate) fn stoch(h: &[f64], l: &[f64], c: &[f64], n: usize, smooth: usize, d: usize) -> (Vec<f64>, Vec<f64>) {
     let raw: Vec<f64> = (0..c.len())
         .map(|i| {
             if i + 1 < n {
