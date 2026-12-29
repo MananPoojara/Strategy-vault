@@ -689,7 +689,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let s = ma_x(u("fast"), u("slow"));
             let a = atr(x, u("atr"));
             let k = g("mult");
-            let (cm, exit) = (g("close_mult"), u("exit"));
+            let (cm, exit) = (g("close_mult"), g("exit").round() as usize); // not u(): it lifts 0 (off) to 1
             let level = chandelier_alt(x, exit);
             let mut out = vec![];
             let mut pos: Option<(usize, f64)> = None;
