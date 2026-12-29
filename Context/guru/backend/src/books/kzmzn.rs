@@ -53,6 +53,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kzmzn_cci_ema" => Some(("kzmzn_cci_ema", "Metastock Zone CCI cross", "CCI 14, EMA 20")),
         "kzmzn_chandelier" => Some(("kzmzn_chandelier", "Metastock Zone Chandelier exit", "EMA 20 entry, 3 ATR(10)")),
         "kzmzn_timed_exit" => Some(("kzmzn_timed_exit", "Metastock Zone timed exit", "4 bars")),
+        "kzmzn_breakout_range2" => Some(("kzmzn_breakout_range2", "Metastock Zone Breakout Range2", "first new high in N bars, out after N bars")),
+        "kzmzn_fibfo" => Some(("kzmzn_fibfo", "Metastock Zone FibFO II", "average Forecast Oscillator 3/5/8")),
+        "kzmzn_inertia" => Some(("kzmzn_inertia", "Metastock Zone Inertia and its average", "Inertia 9/17, EMA 13")),
         "kzmzn_karnish_fosc" => Some(("kzmzn_karnish_fosc", "Metastock Zone Karnish Forecast Oscillator", "13 bars, -3.4 / +3.4")),
         _ => k9_family_of(id),
     }
@@ -68,6 +71,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kzmzn_cci_ema" => Some(vec![]),
         "kzmzn_chandelier" => Some(vec![p("exit", "Stop: 1 = 3 ATR under the highest high; 2 = 2.5 ATR under the highest close; 3 = both, as the page's code", 1., 1., 3., 1.), super::msws::REVERSE_PARAM]),
         "kzmzn_timed_exit" => Some(vec![p("delay", "Exit delay in bars (4)", 4., 1., 50., 1.), p("edge", "Delay counted from: 0 = the last signal bar (trailing edge), 1 = the first (leading edge)", 0., 0., 1., 1.)]),
+        "kzmzn_breakout_range2" => Some(vec![p("lb", "Look-back and holding bars (opt1; 2 to 20 searched, none printed as the value)", 10., 2., 20., 1.)]),
+        "kzmzn_fibfo" => Some(vec![p("low", "Buy: the level crosses above the oscillator (opt1)", -0.3, -4., 4., 0.1), p("high", "Sell: the oscillator crosses above (opt2)", 0.3, -4., 4., 0.1)]),
+        "kzmzn_inertia" => Some(vec![p("reg", "Inertia regression periods (9)", 9., 2., 50., 1.), p("rvi", "RVI periods (17)", 17., 2., 50., 1.), p("avg", "Average of Inertia, exponential (13)", 13., 2., 50., 1.), p("sd", "Standard deviation length inside the RVI (not printed; Dorsey 1993: 10)", 10., 2., 50., 1.)]),
         "kzmzn_karnish_fosc" => Some(vec![p("n", "Forecast Oscillator periods (13)", 13., 2., 50., 1.), p("low", "Buy: the level crosses above the oscillator (-3.4)", -3.4, -15., 0., 0.1), p("high", "Sell: the oscillator crosses above (3.4)", 3.4, 0., 15., 0.1)]),
         _ => k9_params(id),
     }
@@ -331,13 +337,23 @@ fn k52_run(x: &Ctx, from: usize, to: usize) -> Option<Vec<Trade>> {
 
 // ===================================================================== lane K2 (29 Dec 2026)
 // To-code rows 1884, 1973, 1980 (R4 #1159, #1163). Pages: D050225 PDF p.290, p.395, p.1140.
-pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc"];
+pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc", "kzmzn_inertia", "kzmzn_breakout_range2", "kzmzn_fibfo"];
 
 const K2_CCI: &str = concat!("[Declared readings] The list reply's 'CCI System Test' (p.290): buy on Cross(CCI(14), Mov(CCI(14),20,E)), sell on the opposite cross, always in. The p.391 form of the same idea crosses the other way round and is the card mstt_cci_ma_cross. [Unstated choices, honest count 2] (1) the sell also opens the short; (2) fills at the signal close.", common!());
 const K2_CH: &str = concat!("[Declared readings] Glen Wallace's MetaStock code of LeBeau's Chandelier exit (p.395) with its printed sample entry: long on Cross(CLOSE, Mov(C,20,E)), short on Cross(Mov(C,20,E), CLOSE). Long exit when the low reaches the highest high since entry minus 3 ATR(10) (mirror for shorts); option exit = 2 uses the highest close minus 2.5 ATR(10), exit = 3 both as the code prints them. The money-management stop is left blank by the source and is not applied. [Unstated choices, honest count 4] (1) the sample entry is the entry; (2) no money stop; (3) exit at the close of the day the stop is reached (the code is a signal, not a stop order); (4) the entry fills at the signal close.", common!());
 const K2_TE: &str = concat!("[Declared readings] Roy Larsen's timed exit (p.1140) with the sample entry: MACD() > 0 and the close above each of the three previous highs. Exit on the 4th bar after the last bar of the signal (trailing edge, printed first); option edge = 1 counts from the first bar of the signal. Long only. [Unstated choices, honest count 4] (1) the entry is labelled 'only sample'; (2) trailing edge of the two printed; (3) long only; (4) fills at the signal close.", common!());
 
 const K2_FO: &str = "[Printed system, unverified] Steve Karnish (p.314): Enter long Cross(-3.4, ForecastOsc(C,13)), enter short Cross(ForecastOsc(C,13), 3.4), following day's open, stop and reverse. Cross(level, x) is the oscillator falling through the lower level. The oscillator is the one of the vault's other Forecast Oscillator cards (100 x (C - yesterday's time series forecast) / C). p.508-510 gives the same frame with example values 8 / -2.3 / 0.1 (set them with the parameters). No results printed.";
+
+const K2_IN: &str = "[2 declared readings, unverified] Kamil Jaros (p.766): long while Inertia(9,17) is above its 13-bar exponential average, short while below. Inertia is MetaStock's published definition (MetaStock Professional manual: 'Inertia is simply a smoothed RVI. The smoothing mechanism is a Linear Regression indicator'; inertia(REGRESSION PERIODS, RVI PERIODS); the RVI is the RSI calculation on the standard deviation). Our choices: (1) standard deviation over 10 closes, as Dorsey 1993, the manual gives none; (2) the RVI is taken on closes, not the 1995 average of highs and lows. Signal close fills. No results printed.";
+
+fn inertia_line(c: &[f64], sd: usize, rvi_n: usize, reg: usize) -> Vec<f64> {
+    let r = super::b1ind::rvi(c, sd, rvi_n);
+    (0..c.len()).map(|i| if i + 1 < reg || !r[i + 1 - reg].is_finite() { f64::NAN } else { super::ddrvi::lin_reg_value(&r, i, reg, 0) }).collect()
+}
+
+const K2_BR: &str = "[1 unstated choice, unverified] Mark Vakkur (p.245): buy at the close of a day whose high is above the highest high of the previous N days, if the last such day was at least N days before; the printed inactivity stop (N periods, a 10000 % minimum change that is never reached) closes after N days. Long only. Our choice: N = 10, the printed search runs 2 to 20 and names no value.";
+const K2_FF: &str = "[2 unstated choices, unverified] Steve Karnish (p.504): the average of the Forecast Oscillator over 3, 5 and 8 closes; long on Cross(opt1, FibFO), short on Cross(FibFO, opt2), stop and reverse. The two levels are optimiser variables; the page prints semi-optimised values per futures market (p.505). Our choices: (1) buy level -0.3 and (2) sell level 0.3, the pair printed for the British pound.";
 
 fn k2_catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules, notes| StrategyDef { id, name, group: "Metastock Zone systems", session: 0, dir, status: Status::Live,
@@ -351,6 +367,12 @@ fn k2_catalogue() -> Vec<StrategyDef> {
         d("kzmzn_timed_exit", "Timed exit (Larsen): MACD above 0 and a close above three previous highs, out 4 bars after the signal", "Long", &[
             "E|\"Long Entry {only sample} MACD() > 0 AND C > Ref(H,-1) AND C > Ref(H,-2) AND C > Ref(H,-3)\" (p.1140)",
             "X|\"{from trailing edge} ... Pause:=Alert(Signal,Delay); Pause=0 AND Alert(Pause,2);\" with Delay 4"], K2_TE),
+        d("kzmzn_breakout_range2", "Breakout Range2: the first new N-day high in N days buys, out after N days", "Long", &[
+            "E|\"event:=H > HHV(Ref(H,-1),lb); If(event AND (Ref(BarsSince(event),-1)>=lb),1, 0 )\" (p.245)", "X|\"Inactivity: Minimum Change: 10000; Periods: OPT1\""], K2_BR),
+        d("kzmzn_fibfo", "FibFO II: average Forecast Oscillator (3, 5, 8), long at -0.3, short at 0.3", "Long/Short", &[
+            "E|\"Enter Long/Close Short: Cross(opt1,Fml(\"FibFO II\"))\" (p.504)", "X|\"Enter Short/Close Long: Cross(Fml(\"FibFO II\"),opt2)\""], K2_FF),
+        d("kzmzn_inertia", "Inertia(9,17) against its 13-day exponential average, long and short", "Long/Short", &[
+            "E|\"Enter long: Inertia(9 ,17 ) > Mov( Inertia(9 ,17 ) ,13,E)\" (p.766)", "X|\"Enter short: Inertia(9 ,17 ) < Mov( Inertia(9 ,17 ) ,13,E)\""], K2_IN),
         d("kzmzn_karnish_fosc", "Forecast Oscillator (Karnish): 13-bar oscillator at -3.4 buys, at +3.4 sells short, next day's open", "Long/Short", &[
             "E|\"Enter long: Cross(-3.4,ForecastOsc(CLOSE,13))\" (p.314)", "X|\"Enter short: Cross(ForecastOsc(CLOSE,13),3.4)\"; \"I always trade the following day's opening\""], K2_FO),
     ]
@@ -383,6 +405,17 @@ fn timed_exits(sig: &[bool], delay: usize, leading: bool) -> Vec<bool> {
     (0..sig.len()).map(|i| i >= delay && mark[i - delay] && !mark[i - delay + 1..=i].iter().any(|b| *b)).collect()
 }
 
+/// A new high over the previous `lb` bars whose last one was at least `lb` bars before yesterday.
+fn breakout_events(h: &[f64], lb: usize) -> Vec<bool> {
+    let mut last = None;
+    (0..h.len()).map(|i| {
+        let event = i >= lb && h[i] > h[i - lb..i].iter().copied().fold(f64::MIN, f64::max);
+        let fresh = event && last.is_some_and(|e| i - 1 - e >= lb);
+        if event { last = Some(i); }
+        fresh
+    }).collect()
+}
+
 fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let n = x.c.len();
@@ -408,6 +441,24 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
             let xl = timed_exits(&el, g("delay", 4.).round().max(1.) as usize, g("edge", 0.) >= 0.5);
             (Sig { el, xl, es: flat.clone(), xs: flat }, true)
         }
+        "kzmzn_breakout_range2" => {
+            let lb = g("lb", 10.).round().max(2.) as usize;
+            let el = breakout_events(&x.h, lb);
+            let xl: Vec<bool> = (0..n).map(|i| i >= lb && el[i - lb]).collect();
+            (Sig { el, xl, es: flat.clone(), xs: flat }, true)
+        }
+        "kzmzn_fibfo" => {
+            let f: Vec<Vec<f64>> = [3, 5, 8].iter().map(|&k| super::dgmf::forecast_osc(&x.c, k)).collect();
+            let fo: Vec<f64> = (0..n).map(|i| (f[0][i] + f[1][i] + f[2][i]) / 3.).collect();
+            let (lo, hi) = (vec![g("low", -0.3); n], vec![g("high", 0.3); n]);
+            (rev((0..n).map(|i| cross(&lo, &fo, i)).collect(), (0..n).map(|i| cross(&fo, &hi, i)).collect()), true)
+        }
+        "kzmzn_inertia" => {
+            let u = |k: &str, d: f64| g(k, d).round().max(2.) as usize;
+            let a = inertia_line(&x.c, u("sd", 10.), u("rvi", 17.), u("reg", 9.));
+            let b = super::msws::ema(&a, u("avg", 13.));
+            (rev((0..n).map(|i| a[i] > b[i]).collect(), (0..n).map(|i| a[i] < b[i]).collect()), true)
+        }
         "kzmzn_karnish_fosc" => {
             let fo = super::dgmf::forecast_osc(&x.c, g("n", 13.).round().max(2.) as usize);
             let (lo, hi) = (vec![g("low", -3.4); n], vec![g("high", 3.4); n]);
@@ -423,6 +474,12 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn breakout_needs_a_quiet_stretch() {
+        let h = [1., 1., 2., 2., 2., 2., 3., 4.];
+        let e = breakout_events(&h, 2);
+        assert_eq!((0..8).filter(|&i| e[i]).collect::<Vec<_>>(), vec![6]); // bar 2 has no earlier event, bar 7 follows bar 6
+    }
     #[test]
     fn timed_exit_edges() {
         let s = [false, true, true, false, false, false, false, false];
