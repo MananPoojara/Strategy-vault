@@ -60,7 +60,8 @@ fn railway(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, look: usize, rat
         if t < 50 + look.max(n) || !beyond(d, a20[t], a50[t]) || !beyond(d, c[t], o[t]) || !beyond(d, c[t], a20[t]) { return None; }
         let (s, m) = (d * (a20[t] - a20[t - look]), d * (a50[t] - a50[t - look]));
         if !(s > 0. && m > 0. && s <= ratio * m && m <= ratio * s) { return None; }
-        if !(t - n..t).all(|k| (c[t] - o[t]).abs() > (c[k] - o[k]).abs() && beyond(d, c[t], far(d, k))) { return None; }
+        // stored prices carry float noise: two equal bodies must not count as "bigger" (SBIN 19 Jun 2024)
+        if !(t - n..t).all(|k| (c[t] - o[t]).abs() - (c[k] - o[k]).abs() > 1e-6 * c[t].abs() && beyond(d, c[t], far(d, k))) { return None; }
         if !(t - n..=t).any(|k| d * (near(d, k) - a20[k] * (1. + d * tol)) <= 0.) || (t - n..=t).any(|k| beyond(-d, c[k], a50[k])) { return None; }
         let stop = (t - n..=t).map(|k| near(d, k)).fold(near(d, t), |a, b| if beyond(d, a, b) { b } else { a });
         let mut k = t - 1; // the previous high: since the averages crossed
