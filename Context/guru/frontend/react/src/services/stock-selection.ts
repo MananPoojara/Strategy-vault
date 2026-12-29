@@ -56,3 +56,6 @@ export function priceRecoveryPeriod(coverage: unknown, from: string, to: string)
   const first = from > c.from ? from : c.from, last = to < c.to ? to : c.to;
   return first > last || first === from && last === to ? null : {from: first, to: last};
 }
+
+/** Open positions of a basket run. The ranked card holds the book's 20 long + 20 short (p.178), whatever the field says. */
+export const basketPositions = (id: string, chosen: string) => id === 'schmacd_rank' ? '40' : chosen;

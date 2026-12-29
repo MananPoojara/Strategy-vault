@@ -977,10 +977,16 @@ fn member_outcomes(
     let next = std::sync::atomic::AtomicUsize::new(0);
     let first_problem = std::sync::atomic::AtomicUsize::new(usize::MAX);
     let ranked = if crate::books::schmacd::basket_only(req.id) {
-        let scores = parallel_map(admitted, |m| member_scores(st, m, params));
+        let first = Instant::now();
+        let scores = parallel_map(admitted, |m| {
+            if stop.load(Ordering::Relaxed) { return Err(MemberOutcome::Cancelled); }
+            if started.elapsed() > limit { return Err(MemberOutcome::Timeout); }
+            member_scores(st, m, params).map_err(MemberOutcome::Failed)
+        });
+        eprintln!("ranked first pass {}: {} members in {:.1} s", req.basket, admitted.len(), first.elapsed().as_secs_f64());
         match scores.into_iter().collect::<Result<Vec<_>, _>>() {
             Ok(scores) => Some(ranked_days(&scores, 20)),
-            Err(note) => return vec![MemberOutcome::Failed(note)],
+            Err(outcome) => return vec![outcome],
         }
     } else {
         None

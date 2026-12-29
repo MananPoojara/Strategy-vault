@@ -20,7 +20,7 @@ export interface StrategySettingsModel {
 export interface BacktestSettings {
   currency: string; equity: number; sizeMode: ReturnDisplayMode; sizePct: number; alloc: number;
   /** % per side */ brokerage: number; /** % per trade, both sides together */ slippage: number; /** % per 30 days held */ rollLong: number; rollShort: number; deadStock: boolean; penny: number;
-  maxPositions: number; basket: boolean;
+  maxPositions: number; basket: boolean; fixedPositions?: boolean;
 }
 type Draft = Record<"equity" | "sizeMode" | "sizePct" | "alloc" | "maxPos" | "brokerage" | "slippage" | "rollLong" | "rollShort" | "deadStock" | "penny", string>;
 const draftOf = (b: BacktestSettings): Draft => ({equity: String(b.equity), sizeMode: b.sizeMode, sizePct: String(b.sizePct), alloc: String(b.alloc), maxPos: String(b.maxPositions),
@@ -219,7 +219,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
             </>}
             <button type="button" onClick={close}>Cancel</button>
             <button type="button" className="strategy-settings-apply" disabled={invalid || Object.keys(errors).length > 0 || (bt ? !btChanged && !paramsChanged : Boolean(disabledReason) && !paramsChanged)}
-              onClick={() => {close(); const patch = bt && draftBt && btChanged ? draftPatch(draftBt, bt.basket, draftOf(bt)) : undefined;
+              onClick={() => {close(); const patch = bt && draftBt && btChanged ? draftPatch(draftBt, bt.basket && !bt.fixedPositions, draftOf(bt)) : undefined;
                 if (patch) onApply(patch.report_mode as ReturnDisplayMode, paramsChanged ? encoded! : undefined, patch);
                 else if (paramsChanged) onApply(draft, encoded!); else onApply(draft);}}>{bt && (rerun || paramsChanged) ? "Run backtest" : "Apply"}</button>
           </footer>
@@ -264,8 +264,8 @@ function BacktestForm({id, bt, draft, errors, set, paramRows}: {id: string; bt: 
     </fieldset>
     <fieldset className="bt-section bt-third">
       <legend>Open positions</legend>
-      {row("maxPos", "Maximum open positions", bt.basket ? "Stocks held at once, each with an equal share." : "One at a time here. Run on a basket to change it.",
-        input("maxPos", {min: 1, max: 100, step: 1, disabled: !bt.basket}))}
+      {row("maxPos", "Maximum open positions", bt.fixedPositions ? "Fixed by the book: 20 long and 20 short." : bt.basket ? "Stocks held at once, each with an equal share." : "One at a time here. Run on a basket to change it.",
+        input("maxPos", {min: 1, max: 100, step: 1, disabled: !bt.basket || bt.fixedPositions}))}
     </fieldset>
     <fieldset className="bt-section bt-two-thirds" disabled={Boolean(filters)}>
       <legend>Trade filters</legend>
