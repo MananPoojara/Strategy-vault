@@ -42,6 +42,15 @@ const CARDS: &[Card] = &[
     card!("drtr_shrinking", "Shrinking moves: buy when the daily declines get smaller, sell when the advances get smaller",
         &["E|\"When the market moves lower, but by a smaller amount each day, it cud be a signal for an uptrend. When the market moves up each day, but in smaller amounts, it's a fair bet that a downtrend is at hand.\" (p.504, pdf 515)"],
         "Declared choices (3): three days in a row (param days); entry at the close; exit and reverse on the opposite signal."),
+    card!("drtr_congestion", "Congestion: after two days one way, take the other side for one day",
+        &["E|\"when a high and low price is not broken thru by subsequent closing prices and are both immediately followed by two consecutive closing prices in the opposite direction, a commodity is in congestion\" (p.150, pdf 157)",
+          "E|\"if prices close higher than the previous day's closing two days in a row ... on the third day there is a 75 % chance that the price will close lower\" (p.153, pdf 160); mirrored",
+          "X|Out at the next close"],
+        "Declared choices (3): the newest qualifying high and low bound the congestion and one is dropped when a close passes it; entry at the close of the second day of any run that ends with two closes one way; unchanged closes break the run. Checked on each day's own data only."),
+    card!("drtr_congestion_side", "Congestion break to the side of the dots: most closes above the dots buys the upside break",
+        &["E|Congestion as defined on p.150 (pdf 157); the side of the dots on which most closes of the congestion lie gives the direction of the break (pp.262-264, pdf 269-271)",
+          "F|The dot is the average of (high+low+close)/3 of the last three days (pp.586-587)"],
+        "Declared choices (4): break = a close beyond the congestion high or low; closes are counted against their own day's dot from the older of the two bounding days to the day before the break; more than half is needed; fill at that close, held until the opposite signal."),
     card!("drtr_vftt_corn", "Voice from the Tomb, corn: buy 1 March, sell 20 May, buy 25 June, sell 10 August",
         &["E|\"The Voice from the Tomb\", Corn: BUY March 1st, SELL May 20th; BUY June 25th, SELL August 10th (table, p.561, pdf 574)"],
         "Declared choices (2): the sell dates also go short until the next buy date (param short=0 only closes); a date without trading = the next trading day."),
@@ -80,7 +89,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "drtr_shrinking" => return Some(vec![p("days", "Days in a row", 3., 2., 6., 1.)]),
         "drtr_vftt_corn" => return Some(vec![p("short", "Sell dates also go short (0/1)", 1., 0., 1., 1.)]),
         "drtr_dates" => return Some(vec![p("more", "Further dated notes (0/1)", 0., 0., 1., 1.), p("table", "Usual low and high months instead (0/1)", 0., 0., 1., 1.)]),
-        "drtr_crest" | "drtr_weekdays" => return Some(vec![]),
+        "drtr_crest" | "drtr_weekdays" | "drtr_congestion" | "drtr_congestion_side" => return Some(vec![]),
         _ => {}
     }
     if id != ID { return None; }
@@ -108,6 +117,23 @@ fn sign(v: f64) -> f64 { if v > 0. { 1. } else if v < 0. { -1. } else { 0. } }
 /// dot[t] = average of (H+L+C)/3 of days t-2..t (NaN before).
 fn dots(x: &Ctx) -> Vec<f64> {
     (0..x.c.len()).map(|t| if t < 2 { f64::NAN } else { (t - 2..=t).map(|k| (x.h[k] + x.l[k] + x.c[k]) / 3.).sum::<f64>() / 3. }).collect()
+}
+
+/// Congestion bounds after each close (p.150): (high, its day) and (low, its day). A high counts once two
+/// lower closes follow it, a low once two higher closes follow; a close beyond one removes it.
+fn congestion(x: &Ctx) -> Vec<(Option<(f64, usize)>, Option<(f64, usize)>)> {
+    let c = &x.c;
+    let (mut hi, mut lo) = (None::<(f64, usize)>, None::<(f64, usize)>);
+    (0..c.len()).map(|t| {
+        if t >= 2 {
+            let k = t - 2;
+            hi = hi.filter(|q| c[t] <= q.0);
+            lo = lo.filter(|q| c[t] >= q.0);
+            if c[k + 1] < c[k] && c[t] < c[k + 1] { hi = Some((x.h[k], k)); }
+            if c[k + 1] > c[k] && c[t] > c[k + 1] { lo = Some((x.l[k], k)); }
+        }
+        (hi, lo)
+    }).collect()
 }
 
 /// (month, day) windows, long or short, on one market; a window whose end is before its start runs over the new year.
@@ -228,6 +254,26 @@ fn want(id: &str, x: &Ctx, p: &Params) -> Sig {
                 }
             }
         }
+        "drtr_congestion" | "drtr_congestion_side" => {
+            let d = dots(x);
+            let bounds = congestion(x);
+            for t in 3..n {
+                if id == "drtr_congestion" {
+                    // out at the next close unless a new signal
+                    w[t] = Some(0.);
+                    if bounds[t].0.is_some() && bounds[t].1.is_some() {
+                        if c[t] > c[t - 1] && c[t - 1] > c[t - 2] { w[t] = Some(-1.); }
+                        if c[t] < c[t - 1] && c[t - 1] < c[t - 2] { w[t] = Some(1.); }
+                    }
+                    continue;
+                }
+                let (Some((hv, hk)), Some((lv, lk))) = bounds[t - 1] else { continue };
+                let days: Vec<usize> = (hk.min(lk).max(2)..t).collect();
+                let count = |s: f64| days.iter().filter(|&&k| sign(c[k] - d[k]) == s).count() * 2 > days.len();
+                if c[t] > hv && count(1.) { w[t] = Some(1.); }
+                if c[t] < lv && count(-1.) { w[t] = Some(-1.); }
+            }
+        }
         "drtr_vftt_corn" | "drtr_dates" => {
             let sym = x.r[0].ticker.split("(Norgate ").nth(1).map_or("", |s| s.trim_end_matches(')'));
             let wins = windows(id, sym, p);
@@ -272,7 +318,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let w = want(id, x, p);
         let on = p.get("dots_on").copied().unwrap_or(0.);
         if id == "drtr_dot_turn" && on >= 1. { return Some(dots_on(x, from, to, &w, on)); }
-        let why = match id { "drtr_month_odds" => "Month over", "drtr_three_day" => "Next close", "drtr_weekdays" => "Day over", "drtr_vftt_corn" | "drtr_dates" => "Date", _ => "Opposite signal" };
+        let why = match id { "drtr_month_odds" => "Month over", "drtr_three_day" | "drtr_congestion" => "Next close", "drtr_weekdays" => "Day over", "drtr_vftt_corn" | "drtr_dates" => "Date", _ => "Opposite signal" };
         // date and calendar cards hold their state from the first bar; signal cards wait for a signal
         return Some(held(x, from, to, &w, why));
     }
@@ -352,5 +398,14 @@ mod tests {
         let r = rows(&[(1.2, 1.25, 1.15, 1.2), (1.2, 1.3, 1.1, 1.2), (1.2, 1.25, 1.15, 1.2), (1.2, 1.35, 1.05, 1.2)]);
         let t = run(ID, &Ctx::new(&r, &r, &[]), 0, 3, &Params::new()).unwrap();
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1., 3, 1.3));
+    }
+    #[test]
+    fn congestion_needs_two_closes_the_other_way_and_drops_on_a_break() {
+        // (open, high, low, close): a high day, two lower closes, a low day, two higher closes, then a close above the high
+        let r = rows(&[(10., 12., 9., 11.), (10., 11., 9., 10.), (10., 10., 8., 9.), (9., 11., 9., 10.), (10., 11., 10., 10.5), (11., 14., 11., 13.)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let b = congestion(&x);
+        assert_eq!((b[2].0, b[4].1), (Some((12., 0)), Some((8., 2))));
+        assert_eq!(b[5].0, None);
     }
 }
