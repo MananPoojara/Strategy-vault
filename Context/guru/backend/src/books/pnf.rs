@@ -204,10 +204,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 #[derive(Clone, Copy)]
-struct Col { up: bool, lo: i64, hi: i64 }
+pub(crate) struct Col { pub(crate) up: bool, pub(crate) lo: i64, pub(crate) hi: i64 }
 
 /// Adds one day to the chart; true when a new column was started.
-fn step(cols: &mut Vec<Col>, hb: i64, lb: i64) -> bool {
+pub(crate) fn step(cols: &mut Vec<Col>, hb: i64, lb: i64) -> bool {
     let cur = cols.last_mut().unwrap();
     if cur.up {
         if hb > cur.hi { cur.hi = hb; } else if lb <= cur.hi - 3 { let c = Col { up: false, lo: lb, hi: cur.hi - 1 }; cols.push(c); return true; }
@@ -555,7 +555,7 @@ fn ad10(adv: &[f64], dec: &[f64], to: usize) -> Vec<i8> {
 }
 
 /// Long on +1, out (short when asked) on -1, at that day's close, or at the next open (`next`).
-fn timing(x: &Ctx, from: usize, to: usize, want: &[i8], short: bool, why: &str, next: bool) -> Vec<Trade> {
+pub(crate) fn timing(x: &Ctx, from: usize, to: usize, want: &[i8], short: bool, why: &str, next: bool) -> Vec<Trade> {
     let mut out = Vec::new();
     let mut pos: Option<(i64, usize)> = None;
     let px = |k: usize| if next { x.o[k] } else { x.c[k] };
