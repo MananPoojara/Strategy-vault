@@ -196,7 +196,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|Sector index whose near-the-money put and call implied volatility (combined) is three times the 50-day HV: sell them",
               "X|Risk 30 to 45 percent of the combined premium"], "RIX example (HV50 4.76%, IVs about 13%). Duplicate of otvt_sector_options_overpriced: the same Professional Traders Journal article (Oct 1996), which runs it on real BANKNIFTY option prices (lane I1, R4 #303 (3)); not run a second time here.", None),
         // ---- Section 6 day trading
-        ser(d("ats_15min_adx_breakout", "15-Minute ADX Breakout", "Ch 20 · 15-Minute ADX Breakout", "Long/Short", Live, ADX15_RULES, ADX15_NOTE, None), ADX15_SERIES),
+        ser(d("ats_15min_adx_breakout", "15-Minute ADX Breakout (Connors Advanced)", "Ch 20 · 15-Minute ADX Breakout", "Long/Short", Live, ADX15_RULES, ADX15_NOTE, None), ADX15_SERIES),
         ser(d("ats_15min_adx_breakout_equities", "15-Minute ADX Breakout · equities filter", "Ch 20 · 15-Minute ADX Breakout", "Long/Short", Live, ADX15_RULES,
             "Equities filter (p.164): price above $40 and 100-day HV of 40 percent or higher (book HV definition), on top of the ADX filter. $40 does not map to index levels; set min_price for the instrument. Same intraday series as the futures version.",
             None), ADX15_SERIES),

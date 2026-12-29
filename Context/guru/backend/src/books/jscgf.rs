@@ -47,19 +47,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Exit = the opposite count signal (\"cover short, go long ... cover long, go short\") p.274",
             "F|Illustrated N1 = 5, N2 = 3 (Figures 17.10-17.14, p.275). Before the first signal both counts run [Book silent: \"Either the buy or sell count is always active, depending on whether the current position is short or long\"].",
         ], NOTE),
-        c("jscgf_ma", "Simple moving-average system (35-day, optional MA-direction filter)", &[
+        c("jscgf_ma", "Simple moving-average system (35-day, optional MA-direction filter) (Schwager, Complete Guide)", &[
             "F|\"The moving average for a given day is equal to the average of that day's closing price and the closing prices on the preceding N - 1 days\" p.237",
             "E|\"a buy signal is indicated when prices cross the moving average from below; a sell signal is indicated when prices cross the moving average from above. The crossover should be determined based on closing prices.\" p.238",
             "X|Exit = the opposite crossover (always in, stop-and-reverse; \"the simple moving average system is always in the market\" p.251)",
             "F|Default N = 35 (Figure 16.1, June 2015 WTI crude, p.239); the book also uses 10 (Table 16.1), 12 and 48 (Figures 16.2-16.3). [Book gives no single N]",
             "F|Option p.filter = 1 (p.250-251): \"price crossing the moving average from below and closing above the moving average would be accepted as a buy signal only if the moving average was up relative to the previous day's level\"; \"A rejected signal could be activated later if the moving average subsequently turned in the direction of the signal before an opposite-direction crossover\" (sell mirrored)",
         ]),
-        c("jscgf_ma_x", "Crossover moving-average system (12/48)", &[
+        c("jscgf_ma_x", "Crossover moving-average system (12/48) (Schwager, Complete Guide)", &[
             "E|\"a buy signal is generated when the shorter moving average crosses above the longer moving average; a sell signal is generated when the shorter moving average crosses below the longer moving average\" p.241",
             "X|Exit = the opposite crossover (stop-and-reverse)",
             "F|12-day and 48-day simple averages of closes (Figure 16.4, E-mini Nasdaq 100, p.242)",
         ]),
-        c("jscgf_bo", "Breakout system (close beyond the prior 20-day high/low, optional confirmation)", &[
+        c("jscgf_bo", "Breakout system (close beyond the prior 20-day high/low, optional confirmation) (Schwager, Complete Guide)", &[
             "E|\"1. cover short and go long if today's close exceeds the prior N-day high. 2. cover long and go short if today's close is below the prior N-day low.\" p.243",
             "X|Exit = the opposite breakout (stop-and-reverse)",
             "F|Default N = 20 (\"close beyond the 20-day high or low\" p.237; \"breakout system, with N = 20\" p.251, p.257); the book also shows 7, 10, 12 and 40",
@@ -73,7 +73,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Moves are measured on closes; before the first signal the high and low points run from the start date [Book silent: declared reading]",
             "F|Option p.confirm = 1 (p.255): \"a one-thrust-day confirmation might be required to validate countertrend signals\": enter on the first later thrust day in the signal's direction, cancelled by an opposite countertrend signal",
         ]),
-        c("jscgf_ma_turn", "Moving-average turn system (40-day, 10-tick turn)", &[
+        c("jscgf_ma_turn", "Moving-average turn system (40-day, 10-tick turn) (Schwager, Complete Guide)", &[
             "E|\"buy signals at points at which the moving average reversed to the upside by at least 10 ticks and sell signals at points at which the moving average turned down by the same minimum amount\" p.79; \"Buy (B) = 10-tick rise in moving average off its low. Sell (S) = 10-tick decline in moving average off its high.\" Figure 6.37 p.80",
             "X|Exit = the opposite turn (stop-and-reverse; \"buying on upturns in the moving average and selling on downturns\" p.80)",
             "F|40-day simple average of closes (Figures 6.35-6.38, Canadian dollar and oat continuous futures, p.79-80)",
