@@ -416,6 +416,12 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if crate::intraday_ep::BRGAP_SPY.contains(&def.id) { // lane K1 (R4 #1075)
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule was written for S&P futures. It has been run on SPY minutes only; {ticker} would need its own run, tick size and session clock, so no result is published.")});
     }
+    if crate::books::brooksm::IDS.contains(&def.id) { // lane K6, R4 #1021
+        return Some(Issue{status:"needs_data",note:format!("Brooks prints these day-trade distances for US futures and shares; they are read here as SPY cents and run on SPY 1-minute bars only. {ticker} would need another scale and session clock, so no result is published.")});
+    }
+    if crate::intraday_ep::K6_PUTG.contains(&def.id) { // lane K6, R4 #1026
+        return Some(Issue{status:"needs_data",note:format!("Hill shows this day trade on US futures; it needs 1-minute bars and has been run on SPY only (its 5-tick stop as 5 cents). {ticker} would need its own run and session clock, so no result is published.")});
+    }
     if crate::intraday_ep::spy_only(def.id) { // lane K53 (decision #229 (1))
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule's 1-point risk and 1/8 entry offset are literal US-dollar amounts for a share price, and it needs real 1-minute bars. It runs on SPY only, an ETF that has never split (decision #229); {ticker} would need an invented conversion, so no result is published.")});
     }
@@ -1785,6 +1791,8 @@ fn one_stock_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
 }
 /// R4 #814 (4): a signal from a New York close cannot fill at the same day's close of a market that closed earlier.
 pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue> {
+    // lane K6, R4 #1026: the book's $1500 stop is a US-dollar amount
+    if def.id=="putg_bollinger_a" && !us {return Some(Issue{status:"needs_data",note:format!("The book's $1500 stop is a US-dollar amount on the S&P future, so this card runs on US markets only; {ticker} is not offered.")});}
     // R4 #1082: the same for cmtl2's two US breadth cards
     let signal=match def.id {"apwms_ma10_nyse"=>"the NYSE Composite","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
     (!us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is {signal}, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})
@@ -2270,6 +2278,10 @@ mod tests {
                     assert!(check(d,"SPY",false).is_none() && check(d,"AAPL",true).is_none());
                     continue;
                 }
+                if d.id=="rrlft_commando2" { // R4 #1092: vendor code for the S&P 500 future only
+                    assert_eq!(policy(d).requirement,"futures");
+                    continue;
+                }
                 if d.id=="ndbrm_cpi_smoothing" { // charts 2-23 / 3-5: the Dow; SPX is the declared application
                     assert_eq!(policy(d).requirement,"index");
                     for t in ["SPY","QQQ","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
@@ -2327,7 +2339,7 @@ mod tests {
                 for (t,stock) in [("SPY",false),("QQQ",false),("SPX",false),("NDX",false),("DJI",false),("NIFTY 50",false),("NIFTYBANK",false),("AAPL",true),("RELIANCE",true)] {
                     // Kaeppel's US-only rules keep their own symbol check (kaeppel_symbol_issue; kaeppel_review_... test).
                     // Fosback's Seasonality Indicator likewise (fosback_symbol_issue; fosback_seasonality_runs_on_us_instruments_only test).
-                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && d.id!="apwms_ma10_nyse" /* R4 #814: US only, ma10_nyse_is_refused_outside_the_us */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
+                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="putg_bollinger_a" /* R4 #246: the dollar stop, US only */ && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && d.id!="apwms_ma10_nyse" /* R4 #814: US only, ma10_nyse_is_refused_outside_the_us */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
                 }
             }
         }
@@ -2419,7 +2431,7 @@ mod tests {
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
             assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }
-        for d in all.iter().filter(|d|!want.contains(&d.id)) {assert!(!reviewed_cash_rule(d));assert!(d.status!=crate::connors::Status::Live,"{}",d.id);}
+        for d in all.iter().filter(|d|!want.contains(&d.id)) {assert!(!reviewed_cash_rule(d));assert!(d.status!=crate::connors::Status::Live||jscgf::PENDING.contains(&d.id),"{}",d.id);}
         assert!(!reviewed_cash_rule(&def("jscgf_ma","jbudt")));
     }
     // ---- end Schwager block ----
@@ -3342,15 +3354,15 @@ mod tests {
     #[test]
     fn pruitt_review_admits_exact_ids_on_indices_etfs_and_stocks() {
         use crate::books::{pbwts,putg};
-        let all:Vec<StrategyDef>=pbwts::catalogue().into_iter().chain(putg::catalogue()).collect();
+        let all:Vec<StrategyDef>=pbwts::catalogue().into_iter().chain(putg::catalogue()).chain(crate::books::putgm::catalogue().into_iter().filter(|d|putg::reviewed(d.id))).collect();
         let mut want:Vec<&str>=pbwts::REVIEWED.iter().chain(putg::REVIEWED).copied().collect();
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)).map(|d|d.id).collect(); // intraday wave 2b: minute-path ids have their own test
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
-            for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
-            assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
+            for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"].into_iter().filter(|t|d.id!="putg_bollinger_a"||!t.starts_with("NIFTY")) {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
+            assert!(d.id=="putg_bollinger_a" || (check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }
     }
     // ---- end Pruitt block ----

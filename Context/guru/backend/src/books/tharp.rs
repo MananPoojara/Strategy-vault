@@ -10,7 +10,24 @@ const BOOK: &str = "tharp";
 /// Admitted 2026-10-24 (authors/tharp/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
 // #1054/#1055 cards joined after their reference run (R4 #1056): authors/k2-1054/ref.py, k2-1055/ref.py.
 pub const REVIEWED: &[&str] = &["tharp_random_entry", "tharp_55_21_breakout", "tharp_allen_4_9_18", "tharp_kaufman_ama",
-    "tharp_atr_breakout", "tharp_retrace_80", "tharp_mary", "tharp_adx_rise"];
+    "tharp_atr_breakout", "tharp_retrace_80", "tharp_mary", "tharp_adx_rise", "tharp_110day_breakout"];
+
+/// Average true range of the last `n` completed Monday-Sunday weeks, as known at the close of each day.
+fn weekly_atr(r: &[crate::Row], n: usize) -> Vec<f64> {
+    let wk: Vec<i64> = r.iter().map(|b| crate::books::atm00::week_of(&b.date)).collect();
+    let (mut tr, mut out) = (Vec::<f64>::new(), vec![f64::NAN; r.len()]);
+    let (mut hi, mut lo, mut prev) = (f64::MIN, f64::MAX, f64::NAN);
+    for i in 0..r.len() {
+        hi = hi.max(r[i].high);
+        lo = lo.min(r[i].low);
+        if i + 1 == r.len() || wk[i + 1] != wk[i] {
+            tr.push(if prev.is_nan() { hi - lo } else { hi.max(prev) - lo.min(prev) });
+            (prev, hi, lo) = (r[i].close, f64::MIN, f64::MAX);
+        }
+        if tr.len() >= n { out[i] = tr[tr.len() - n..].iter().sum::<f64>() / n as f64; }
+    }
+    out
+}
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -86,8 +103,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             Status::NotTestable("duplicate of ss_turtle_soup (decision #277, lane K74: the same 20-day-low false breakout, live from Street Smarts); rules not fully defined: no profit exit (\"some trades will last 2 to 3 hours, others will last days\", Systems Development Workbook p.75); the entry idea runs in the vault as ss_turtle_soup"),
             &["E|Today makes a 20-day low; the previous low was not within the last 5 days; buy stop 8 ticks above the previous 20-day low, good today only (Workbook p.75)", "X|If filled, GTC sell stop just under today's low (Workbook p.75)"], "Exit rule missing."),
         make("tharp_110day_breakout", "110-day breakout, weekly-volatility stop", "Super Trader ch. 13 · Simple system idea", "Long",
-            Status::NotTestable("an illustration (\"something as simple as\", p.213); re-counted under R4 #343 (lane R2, 16 Nov 2026): 6 card-specific unstated details, over the limit of 4: the breakout test (window membership and highs vs closes), the weekly-volatility formula (two parts: the 5-day range and its 10-day average), the stop multiple, the initial stop, when the stop is checked (close vs intrabar), re-entry on the exit bar; the close fill is an engine convention and not counted"),
-            &["E|Buy on a 110-day channel breakout (Super Trader p.213)", "X|Weekly volatility as worst-case exit, trailed from the close; 1% risk (Super Trader p.213)"], "Stop multiple unspecified (TYW p.258 suggests 0.7-2x weekly volatility as a range, not a rule)."),
+            Status::Live,
+            &["E|\"buying on a 110-day channel breakout\" (Super Trader p.213): buy stop at the highest high of the previous 110 days, at the open if it gaps above",
+              "X|\"using the weekly volatility as a worst-case exit, trailing it from the close as a profit-taking stop\" (p.213): stop = entry - 1 x weekly volatility, raised after each close to close - 1 x weekly volatility, never lowered; not tested on the entry day",
+              "A|\"not risking more than 1% of his equity on any trade\" (p.213): position = 1% of equity / (stop distance / entry price); risk_pct = 0 gives one full-equity unit"],
+            "Entry day: a close at or below the stop leaves that day; a low that reaches the stop with a close back above it is not counted as a stop (0 such trades on SPY, QQQ, SPX). [3 counted unstated readings (R4 #1092)] (1) the breakout is a high above the highest high of the previous 110 days, filled at that level or the open (param test=1: a close above the highest close, filled at that close); (2) weekly volatility is the average true range of the last 10 completed weeks (param weeks); (3) the stop rests in the market (param on_close=1: tested on the close and filled there). The multiple is 1 as printed (param mult, 1 to 4). No re-entry on the exit day. The book gives this as a simple system for one broker, with no results, so nothing is verified."),
     ]
 }
 
@@ -102,7 +122,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "tharp_retrace_80" => ("tharp_breakout", "Channel breakout", "80-day, after retracement"),
         "tharp_mary" => ("tharp_breakout", "Channel breakout", "weekly-volatility stop"),
         "tharp_adx_rise" => ("tharp_averages", "Moving averages", "ADX rise entry"),
-        "tharp_110day_breakout" => ("tharp_breakout", "Channel breakout", "110-day (stop multiple missing)"),
+        "tharp_110day_breakout" => ("tharp_breakout", "Channel breakout", "110-day breakout, weekly-volatility stop"),
         "tharp_foolish_four" | "tharp_oneil_canslim" | "tharp_roberts_123" | "tharp_false_breakout" =>
             ("tharp_common", "Common systems reviewed", ""),
         _ => return None,
@@ -134,6 +154,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("exit_n", "Trailing stop days", 21., 5., 55., 1.),
             p("sizing", "Sizing: 0 full equity, 1 percent risk, 2 percent volatility", 0., 0., 2., 1.),
             p("pct", "Percent of equity for sizing 1/2", 1., 0.25, 5., 0.25),
+        ]),
+        "tharp_110day_breakout" => Some(vec![
+            p("entry_n", "Breakout days (printed 110)", 110., 55., 220., 5.),
+            p("weeks", "Weeks averaged for weekly volatility", 10., 4., 26., 1.),
+            p("mult", "Stop = multiple of weekly volatility (printed: the volatility itself)", 1., 1., 4., 0.5),
+            p("test", "Breakout: 0 high above the highest high, 1 close above the highest close", 0., 0., 1., 1.),
+            p("on_close", "Stop: 0 resting in the market, 1 tested on the close", 0., 0., 1., 1.),
+            p("risk_pct", "Percent risk per trade (0 = full-equity unit)", 1., 0., 3., 0.25),
         ]),
         "tharp_atr_breakout" => {
             let mut v = vec![p("k", "Entry distance, x ATR(5): 0.7 (p.360) or 0.8 (p.250)", 0.7, 0.5, 1.5, 0.1)];
@@ -336,6 +364,36 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if cur.is_none() && i < to && sig[i] != 0. && sig[i] != left && (!vstop || v[i] > 0.) {
                 let stop = x.c[i] - sig[i] * 3. * v[i];
                 cur = Some((open_trade(sig[i], i, x.c[i], 1., "close"), stop));
+            }
+        }
+        if let Some((t, _)) = cur {
+            let mut t = close_trade(t, to, x.c[to], "open");
+            t.open = true;
+            out.push(t);
+        }
+    } else if id == "tharp_110day_breakout" {
+        let (en, weeks, mult) = (g("entry_n").round().max(1.) as usize, g("weeks").round().max(1.) as usize, g("mult"));
+        let (on_high, on_close, risk) = (g("test") < 0.5, g("on_close") >= 0.5, g("risk_pct") / 100.);
+        let v = weekly_atr(x.r, weeks);
+        let mut cur: Option<(Trade, f64)> = None;
+        for i in from.max(en)..=to {
+            if let Some((t, stop)) = cur.as_mut() {
+                let hit = if on_close { x.c[i] <= *stop } else { x.l[i] <= *stop };
+                if !hit { *stop = stop.max(x.c[i] - mult * v[i]); continue; }
+                let px = if on_close { x.c[i] } else { x.o[i].min(*stop) };
+                out.push(close_trade(cur.take().unwrap().0, i, px, "weekly-volatility trailing stop"));
+                continue; // no re-entry on the exit day
+            }
+            let over = |s: &[f64]| s[i - en..i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            let (hit, px, kind) = if on_high { (x.h[i] > over(&x.h), x.o[i].max(over(&x.h)), "stop") } else { (x.c[i] > over(&x.c), x.c[i], "close") };
+            // weekly volatility known before the entry: the previous day's close
+            let dist = mult * v[i - 1];
+            if hit && dist > 0. {
+                let w = if risk > 0. { risk * px / dist } else { 1. };
+                let (t, first) = (open_trade(1., i, px, w, kind), px - dist);
+                // a close at or below the stop leaves that day; else the trail starts with the entry day's close
+                if x.c[i] <= first { out.push(close_trade(t, i, if on_close { x.c[i] } else { first }, "weekly-volatility stop on the entry day")); }
+                else { cur = Some((t, first.max(x.c[i] - mult * v[i]))); }
             }
         }
         if let Some((t, _)) = cur {
@@ -612,6 +670,15 @@ mod tests {
         assert_eq!(ts[0].exit_i, 70); assert_eq!(ts[0].exit_px, 98.); // gapped below 99 -> open
     }
     #[test]
+    fn breakout_110_leaves_on_the_entry_day_when_it_closes_below_the_stop() {
+        let mut r = rows(130);
+        (r[120].high, r[120].low, r[120].close) = (150., 50., 50.);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("tharp_110day_breakout", &x, 0, 129, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].open), (120, 120, false));
+        assert!(t[0].exit_px < t[0].legs[0].px && t[0].exit_px > 50.);
+    }
+    #[test]
     fn random_entry_always_in_market_and_stop_only_tightens() {
         let mut r = rows(80);
         for (i, row) in r.iter_mut().enumerate() { let c = 100. + (i as f64 * 0.7).sin() * 5.; row.close = c; row.open = c; row.high = c + 1.; row.low = c - 1.; }
@@ -627,7 +694,7 @@ mod tests {
 // Admission only for the module REVIEWED lists (authors/tharp/admission/SOURCE-CONTRACT.md); kept in one block to merge.
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"tharp") && (crate::books::tharp::reviewed(def.id)),
+    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"tharp"|"tharp_super_trader") && (crate::books::tharp::reviewed(def.id)),
     label: "Trade Your Way to Financial Freedom tested these systems on a basket of futures; index, ETF and stock runs (US and India) are a declared application, not the author's test. Cash-index shorts are hypothetical exposure.",
-    basis: "Van K. Tharp, Trade Your Way to Financial Freedom (1999): random entry with a trailing 3 x volatility stop and 1% risk (p.200-201) and the 55-day breakout with a 21-day trailing stop (p.286), reviewed in authors/tharp/admission/SOURCE-CONTRACT.md with independent chronological ledgers. The coin is a seeded generator (seed option) and fills follow the card's declared readings. No costs; the book's futures results are not reproduced. The six cards added for R4 #1054/#1055 (4/9/18, Kaufman average, volatility breakout, retracement, Mary, ADX rise) are admitted on a source reading with Python references (k2-1054, k2-1055); the engine-against-reference comparison is still to run.",
+    basis: "The 110-day breakout is from Super Trader (2009) p.213, a one-sentence system with no results. Van K. Tharp, Trade Your Way to Financial Freedom (1999): random entry with a trailing 3 x volatility stop and 1% risk (p.200-201) and the 55-day breakout with a 21-day trailing stop (p.286), reviewed in authors/tharp/admission/SOURCE-CONTRACT.md with independent chronological ledgers. The coin is a seeded generator (seed option) and fills follow the card's declared readings. No costs; the book's futures results are not reproduced. The six cards added for R4 #1054/#1055 (4/9/18, Kaufman average, volatility breakout, retracement, Mary, ADX rise) are admitted on a source reading with Python references (k2-1054, k2-1055); the engine-against-reference comparison is still to run.",
 };
