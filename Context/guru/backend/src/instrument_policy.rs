@@ -408,7 +408,7 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
         return Some(Issue{status:"needs_data",note:format!("This day-trade system was written for S&P futures on a US clock; it runs on SPY 5-minute bars only (its point stop scaled to a percent); {ticker} would need invented times, so no result is published.")});
     }
     if crate::intraday_ep::K5_SPY.contains(&def.id) { // lane K5
-        return Some(Issue{status:"needs_data",note:format!("This Farley day trade runs on SPY 1-minute bars only; other markets have not been compared, so no result is published for {ticker}.")});
+        return Some(Issue{status:"needs_data",note:format!("This day trade runs on SPY 1-minute bars only; other markets have not been compared, so no result is published for {ticker}.")});
     }
     if matches!(def.id,"atm10_ttm_momentum"|"atm10_ttm_reversion") { // lane K1 (R4 #1208)
         return Some(Issue{status:"needs_data",note:format!("Carter's chart is the 60-minute E-mini S&P. SPY 60-minute bars stand in for it, and only SPY has been run, so no result is published for {ticker}.")});
