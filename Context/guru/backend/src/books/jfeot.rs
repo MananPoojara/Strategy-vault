@@ -3,8 +3,9 @@
 //! Live: the four Ch.7 test systems the book builds on daily USD/JPY 1999-2004 (Test I SMA entry / SMA exit, Test II
 //! Parabolic SAR only, Test III SMA entry / SAR exit, Test IV SAR entry / SMA exit, p.173-198) and the Ch.8 GBP/USD
 //! 5-period fast stochastic 40/60 system (p.216-217). Not coded: the 10-period always-in sample (p.165-167) = the same
-//! calculation as rwmts_sma26_sar with 10 days; the 350/400-pip MAE stop (p.224, pips on GBP/USD) and the 10-day MA with
-//! a 100-pip stop (p.225, a warning example) are fixed FX amounts; position sizing (Ch.8) is money management.
+//! calculation as rwmts_sma26_sar with 10 days; The 350/400-pip MAE stop (p.224) and the 100-pip stop
+//! under a long (p.225, a warning example) are options (`pips`, R4 #1257) on the Stochastic card (&6B) and Test I (&6E);
+//! position sizing (Ch.8) is money management.
 //! Book: USD/JPY and GBP/USD spot FX (not held); indices, ETFs and US/India stocks here are a declared application.
 use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 /// Admitted ids (authors/forman/admission/eot_ref.py (header)).
@@ -25,6 +26,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def("jfeot_sma_cross", "Test I: close crosses the 92-day average to enter, the 50-day average to exit", &[
             "E|\"Go Long when Close crosses above the 92-day moving average ... Go Short when Close crosses below the 92-day moving average\" (p.178)",
             "X|\"Exit Long when Close crosses below the 50-day moving average ... Exit Short when Close crosses above the 50-day moving average\" (p.178); an opposite entry also closes the trade (p.195)",
+            "F|Option pips=100: long only, out 100 pips under the entry, no new entry until a new cross (printed p.225, pdf p.246, with a 10-day average: set both averages to 10); the book warns it leaves the re-entry open. Euro FX futures only",
             "F|Daily USD/JPY 1999-2004 in the book (p.173-174); set the exit average equal to the entry average for a plain stop and reverse (option)"]),
         def("jfeot_sar", "Test II: Parabolic SAR 0.02/0.20 stop and reverse on the close", &[
             "E|\"Exit Shorts and Go Long when the 0.02/0.20 setting SAR line moves below the close\" (p.186)",
@@ -37,6 +39,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Go Long when 0.02/0.20 setting SAR line moves below Close ... Go Short when 0.02/0.20 setting SAR line moves above Close\" (p.196-197)",
             "X|\"Exit Long when Close crosses below the 60-day moving average ... Exit Short when Close crosses above the 60-day moving average\" (p.196-197); the book's chosen system (p.211, p.234-235)"]),
         def("jfeot_stoch", "Ch.8 GBP/USD system: 5-period fast stochastic %K through 40 / 60", &[
+            "F|Option pips=350 or 400: a system stop that far from the entry (p.224, pdf p.245); the book finds \"relatively little to be gained by using a stop\". British pound futures only",
             "F|%K = (close - lowest low of n) / (highest high of n - lowest low of n) x 100, n = 5 (p.217)",
             "E|\"Go Long when 5-period Fast Stochastic %K rises above 40 ... Go Short when 5-period Fast Stochastic %K falls below 60\" (p.217)",
             "X|\"Exit Long when 5-period Fast Stochastic %K falls below 40 ... Exit Short when 5-period Fast Stochastic %K rises above 60\" (p.217)"]),
@@ -57,11 +60,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let step = |d| p("step", "SAR acceleration step", d, 0.01, 0.2, 0.01);
     let cap = |d| p("cap", "SAR acceleration cap", d, 0.05, 1.0, 0.05);
     Some(match id {
-        "jfeot_sma_cross" => vec![p("entry", "Entry average days (book 92)", 92., 2., 300., 1.), p("exit", "Exit average days (book 50)", 50., 2., 300., 1.), fill],
+        "jfeot_sma_cross" => vec![p("entry", "Entry average days (book 92)", 92., 2., 300., 1.), p("exit", "Exit average days (book 50)", 50., 2., 300., 1.), fill, p("pips", "Long only with a stop this many pips under the entry (0 = off; book 100; Euro FX futures only)", 0., 0., 1000., 10.)],
         "jfeot_sar" => vec![step(0.02), cap(0.2), fill],
         "jfeot_sma_sar" => vec![p("ma", "Entry average days (book 20)", 20., 2., 300., 1.), step(0.09), cap(0.5), fill],
         "jfeot_sar_sma" => vec![step(0.02), cap(0.2), p("ma", "Exit average days (book 60)", 60., 2., 300., 1.), fill],
-        "jfeot_stoch" => vec![p("n", "%K bars (book 5)", 5., 2., 50., 1.), p("lo", "Long level (book 40)", 40., 1., 99., 1.), p("hi", "Short level (book 60)", 60., 1., 99., 1.), fill],
+        "jfeot_stoch" => vec![p("n", "%K bars (book 5)", 5., 2., 50., 1.), p("lo", "Long level (book 40)", 40., 1., 99., 1.), p("hi", "Short level (book 60)", 60., 1., 99., 1.), fill, p("pips", "Stop, pips from the entry (0 = off; book 350 or 400; British pound futures only)", 0., 0., 1000., 50.)],
         _ => return None,
     })
 }
@@ -71,11 +74,17 @@ fn up(a: &[f64], b: &[f64], t: usize) -> bool { t > 0 && a[t] > b[t] && a[t - 1]
 fn dn(a: &[f64], b: &[f64], t: usize) -> bool { t > 0 && a[t] < b[t] && a[t - 1] >= b[t - 1] }
 
 /// Signals per bar: (long entry, short entry, long exit, short exit). Entries supersede exits (p.195).
-fn simulate(x: &Ctx, from: usize, to: usize, next_open: bool, sig: impl Fn(usize) -> (bool, bool, bool, bool)) -> Vec<Trade> {
+/// `stop`: price distance from the entry (NaN = none); tested from the day after a close fill, the same day after an open fill.
+fn simulate(x: &Ctx, from: usize, to: usize, next_open: bool, stop: f64, long_only: bool, sig: impl Fn(usize) -> (bool, bool, bool, bool)) -> Vec<Trade> {
     let mk = |d: f64, ei: usize, ep: f64, xi: usize, xp: f64, why: &str, open: bool, si: usize| Trade { dir: d, legs: vec![Leg { i: ei, px: ep, w: 1. }],
         exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: if next_open { "open" } else { "close" }, signal_i: si, open, exits: vec![] };
     let (mut out, mut cur) = (vec![], None::<(f64, usize, f64)>);
     for t in from..=to {
+        if let Some((d, ei, ep)) = cur.filter(|&(_, ei, _)| !stop.is_nan() && (t > ei || (t == ei && next_open))) {
+            let s = ep - d * stop;
+            let hit = if d > 0. { crate::books::atm03::stop_dn(x, t, s) } else { crate::books::atm03::stop_up(x, t, s) };
+            if let Some(xp) = hit { out.push(mk(d, ei, ep, t, xp, "stop", false, t)); cur = None; }
+        }
         if next_open && t == to { break; }
         let (le, se, lx, sx) = sig(t);
         let (f, px) = if next_open { (t + 1, x.o[t + 1]) } else { (t, x.c[t]) };
@@ -84,7 +93,7 @@ fn simulate(x: &Ctx, from: usize, to: usize, next_open: bool, sig: impl Fn(usize
             if rev || ex { out.push(mk(d, ei, ep, f, px, if rev { "reverse" } else { "exit" }, false, t)); cur = None; }
         }
         if cur.is_none() && t < to {
-            if le { cur = Some((1., f, px)); } else if se { cur = Some((-1., f, px)); }
+            if le { cur = Some((1., f, px)); } else if se && !long_only { cur = Some((-1., f, px)); }
         }
     }
     if let Some((d, ei, ep)) = cur { out.push(mk(d, ei, ep, to, x.c[to], "open", true, to)); }
@@ -98,22 +107,28 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let u = |k: &str| g(k).round().max(1.) as usize;
     let nx = g("fill").round() >= 1.;
     let c = &x.c;
+    // pips are price units of one currency pair (0.0001), so the stop option is refused elsewhere
+    let pips = schema.iter().find(|d| d.key == "pips").map_or(0., |_| g("pips"));
+    let pair = if id == "jfeot_stoch" { "(Norgate &6B)" } else { "(Norgate &6E)" };
+    if pips > 0. && !x.r[0].ticker.ends_with(pair) { return None; }
+    let stop = if pips > 0. { pips * 0.0001 } else { f64::NAN };
+    let long_only = pips > 0. && id == "jfeot_sma_cross";
     Some(match id {
         "jfeot_sma_cross" => {
             let (me, mx) = (sma(c, u("entry")), sma(c, u("exit")));
-            simulate(x, from, to, nx, |t| (up(c, &me, t), dn(c, &me, t), dn(c, &mx, t), up(c, &mx, t)))
+            simulate(x, from, to, nx, stop, long_only, |t| (up(c, &me, t), dn(c, &me, t), dn(c, &mx, t), up(c, &mx, t)))
         }
         "jfeot_sar" => {
             let s = sar(&x.h, &x.l, g("step"), g("cap"));
-            simulate(x, from, to, nx, |t| { let (l, sh) = (up(c, &s, t), dn(c, &s, t)); (l, sh, sh, l) })
+            simulate(x, from, to, nx, stop, long_only, |t| { let (l, sh) = (up(c, &s, t), dn(c, &s, t)); (l, sh, sh, l) })
         }
         "jfeot_sma_sar" => {
             let (m, s) = (sma(c, u("ma")), sar(&x.h, &x.l, g("step"), g("cap")));
-            simulate(x, from, to, nx, |t| (up(c, &m, t), dn(c, &m, t), dn(c, &s, t), up(c, &s, t)))
+            simulate(x, from, to, nx, stop, long_only, |t| (up(c, &m, t), dn(c, &m, t), dn(c, &s, t), up(c, &s, t)))
         }
         "jfeot_sar_sma" => {
             let (m, s) = (sma(c, u("ma")), sar(&x.h, &x.l, g("step"), g("cap")));
-            simulate(x, from, to, nx, |t| (up(c, &s, t), dn(c, &s, t), dn(c, &m, t), up(c, &m, t)))
+            simulate(x, from, to, nx, stop, long_only, |t| (up(c, &s, t), dn(c, &s, t), dn(c, &m, t), up(c, &m, t)))
         }
         "jfeot_stoch" => {
             let n = u("n");
@@ -126,7 +141,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             // R4 #932: %K on a level except for rounding is on it
             let k: Vec<f64> = k.into_iter().map(|k| [g("lo"), g("hi")].into_iter().find(|&l| crate::connors::dm_ge(k, l, 100.) && crate::connors::dm_ge(l, k, 100.)).unwrap_or(k)).collect();
             let (lo, hi) = (vec![g("lo"); c.len()], vec![g("hi"); c.len()]);
-            simulate(x, from, to, nx, |t| (up(&k, &lo, t), dn(&k, &hi, t), dn(&k, &lo, t), up(&k, &hi, t)))
+            simulate(x, from, to, nx, stop, long_only, |t| (up(&k, &lo, t), dn(&k, &hi, t), dn(&k, &lo, t), up(&k, &hi, t)))
         }
         _ => return None,
     })
@@ -142,6 +157,13 @@ mod tests {
         assert!(!up(&a, &b, 0) && up(&a, &b, 1) && !up(&a, &b, 2) && dn(&a, &b, 3) && !dn(&a, &b, 4));
         let n = [f64::NAN, 2., 1.];
         assert!(!up(&n, &b, 1) && dn(&n, &b, 2));
+    }
+    #[test]
+    fn pip_stop_is_refused_off_its_pair() {
+        let r: Vec<crate::Row> = (1..9).map(|d| crate::Row { ticker: "SPY".into(), date: format!("2000-01-0{d}"), open: 1., high: 1., low: 1., close: 1., volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let p = Params::from([("pips".to_string(), 100.)]);
+        assert!(run("jfeot_sma_cross", &x, 0, 7, &p).is_none() && run("jfeot_sma_cross", &x, 0, 7, &Params::new()).is_some());
     }
 }
 
