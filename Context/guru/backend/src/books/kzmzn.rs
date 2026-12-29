@@ -343,7 +343,7 @@ fn k52_run(x: &Ctx, from: usize, to: usize) -> Option<Vec<Trade>> {
 
 // ===================================================================== lane K2 (29 Dec 2026)
 // To-code rows 1884, 1973, 1980 (R4 #1159, #1163). Pages: D050225 PDF p.290, p.395, p.1140.
-pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc", "kzmzn_inertia", "kzmzn_breakout_range2", "kzmzn_fibfo", "kzmzn_hv_nr4_or_ib"];
+pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc", "kzmzn_inertia", "kzmzn_breakout_range2", "kzmzn_fibfo", "kzmzn_hv_nr4_or_ib", "kzmzn_cci_lambert", "kzmzn_hefner_po", "kzmzn_random_entry", "kzmzn_rsi_trough_div", "kzmzn_three_stoch", "kzmzn_bb_hook", "kzmzn_stoch_pvt"];
 
 const K2_CCI: &str = concat!("[Declared readings] The list reply's 'CCI System Test' (p.290): buy on Cross(CCI(14), Mov(CCI(14),20,E)), sell on the opposite cross, always in. The p.391 form of the same idea crosses the other way round and is the card mstt_cci_ma_cross. [Unstated choices, honest count 2] (1) the sell also opens the short; (2) fills at the signal close.", common!());
 const K2_CH: &str = concat!("[Declared readings] Glen Wallace's MetaStock code of LeBeau's Chandelier exit (p.395) with its printed sample entry: long on Cross(CLOSE, Mov(C,20,E)), short on Cross(Mov(C,20,E), CLOSE). Long exit when the low reaches the highest high since entry minus 3 ATR(10) (mirror for shorts); option exit = 2 uses the highest close minus 2.5 ATR(10), exit = 3 both as the code prints them. The money-management stop is left blank by the source and is not applied. Options exit = 4..19 are other exit tools of the same archive, each on the same printed entry (p.397-399, 456, 118, 124, 126, 132, 341, 969, 1074-1075, 1150, 1262, 1265, 632, 667; Kase's own book D049742 pdf 105-112). A tool that prints only a level is read as a standing stop (the bar reaches the level of the bar before; shorts mirrored where only the long side is printed). Exit 8 takes the lower band for longs and the upper for shorts, as the author says in words. Exit 9 uses the high, the printed default. Exit 6: \"a few ticks\" is read as one tick (strictly under the low). Exit 18 is Kase's definition: trade extreme minus the mean two-bar true range and 0, 1, 2.2 or 3.6 standard deviations, out on the close beyond it; \"a minimum of 30 periods is employed when evaluating the range\" (D049742 pdf 105, said of the Random Walk Index) gives the 30. Exit 19 is the list version with 20. [Unstated choices, honest count 4] (1) the sample entry is the entry; (2) no money stop; (3) exit at the close of the day the stop is reached (the code is a signal, not a stop order); (4) the entry fills at the signal close.", common!());
@@ -363,7 +363,7 @@ const K2_FF: &str = "[2 unstated choices, unverified] Steve Karnish (p.504): the
 
 fn k2_catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules, notes| StrategyDef { id, name, group: "Metastock Zone systems", session: 0, dir, status: Status::Live,
-        needs_volume: false, needs_vix: false, needs_series: &[], book: "kzmzn", rules, notes, claim: None };
+        needs_volume: matches!(id, "kzmzn_random_entry" | "kzmzn_stoch_pvt"), needs_vix: false, needs_series: &[], book: "kzmzn", rules, notes, claim: None };
     vec![
         d("kzmzn_cci_ema", "CCI system test: CCI(14) crossing above its 20-day EMA buys, crossing below sells, always in", "Long/Short", &[
             "E|\"Buy cross(CCI(14),mov(CCI(14),20,E))\" (p.290)", "X|\"Sell cross(mov(CCI(14),20,E),CCI(14))\""], K2_CCI),
@@ -385,7 +385,30 @@ fn k2_catalogue() -> Vec<StrategyDef> {
             "E|\"Filter: ColA < 0.5 AND (ColB = 1 OR ColC = 1)\"; \"The high and low are displayed ... to determine the entry points\" (p.586)",
             "X|Protective stop at the other extreme of the setup day; out at the close of day 3 (not printed: the choices of the Connors NR4 card)"],
             "[3 unstated choices, unverified] The page prints only the screen. (1) Stop orders for the next day only, one tick above the high and below the low; (2) protective stop at the opposite one; (3) exit at the close of day 3."),
+        d("kzmzn_cci_lambert", "CCI rules (Lambert): above +100 buys, back below sells; below -100 sells short, back above covers", "Long/Short", &[
+            "E|\"Buy long when CCI goes above +100%\" (p.292)", "X|\"Sell long when CCI subsequently returns below 100%; cover shorts above -100%\""], "[1 unstated choice, unverified] CCI period 14 (the text names no period for daily bars)."),
+        d("kzmzn_hefner_po", "Price Oscillator (Hefner): close minus the last 2% peak or trough, zero crosses", "Long/Short", &[
+            "E|\"Cross(Fml(Price Oscillator - Von Hef),0) AND Ref(Fml(...),-2) < Fml(...)\" (p.816)", "X|\"sell on the cross below 0\""], "[1 declared reading, unverified] Peak()/Trough() are read from pivots already confirmed by a 2% reversal (MetaStock repaints them with later bars)."),
+        d("kzmzn_random_entry", "Random entry (Nadeau): volume divisible by 23 buys, by 31 sells short", "Long/Short", &[
+            "E|\"ENTER LONG Mod(Volume,23)=0\" (p.941)", "X|\"ENTER SHORT Mod(Volume,31)=1; the opposite signal closes\""], "[1 declared reading, unverified] A test harness, not an edge: the source offers it to study exits. Volume as stored (the page says to rescale large volumes)."),
+        d("kzmzn_rsi_trough_div", "RSI divergence exploration: RSI above and close below their last troughs buys, the mirror sells short", "Long/Short", &[
+            "E|\"Ref(RSI(14),-1)>Trough(1,RSI(14),.8) AND Ref(CLOSE,-1)<Trough(1,CLOSE,.2)\" (p.961)", "X|\"Ref(RSI(14),-1)<Trough(1,RSI(14),.8) AND Ref(CLOSE,-1)>Trough(1,CLOSE,.2)\""], "[2 declared readings, unverified] (1) The printed screens are used as stop-and-reverse entries; (2) Trough() is read from confirmed troughs only. The bearish screen uses Trough, as printed."),
+        d("kzmzn_three_stoch", "Three stochastics (Simianer): 5,3 and 15,9 rising with 25,18 above its 3 EMA buys; both falling sells", "Long", &[
+            "E|\"buy: Stoch(5,3) > Ref(Stoch(5,3),-1) AND Stoch(15,9) > Ref(Stoch(15,9),-1) AND Stoch(25,18) > Mov(Stoch(25,18),3,E)\" (p.1099)", "X|\"sell: both falling AND Stoch(25,18) > Mov(Stoch(25,18),3,E)\""], "[1 declared reading, unverified] 'sell' closes the long (no short is described). The sell keeps the printed 'above' for the 25,18 line."),
+        d("kzmzn_bb_hook", "Bollinger hookup and hookdown (Barone): close back inside the 20-day, 2 deviation band", "Long/Short", &[
+            "E|\"LowerBB: C > LowerBB AND Ref(C,-1) < Ref(LowerBB,-1)\" (p.1227)", "X|\"UpperBB: C < UpperBB AND Ref(C,-1) > Ref(UpperBB,-1)\""], "[1 declared reading, unverified] The hooks ('price reversal') are used as stop-and-reverse signals."),
+        d("kzmzn_stoch_pvt", "Volume accumulation percent: 19-bar stochastic of PVT, fast 5 SMA against its 3 SMA", "Long/Short", &[
+            "E|\"Signals are generated by the fast crossing above the slow line\" (p.1275)", "X|\"or below the slow line\""], "[1 declared reading, unverified] Both directions, stop and reverse."),
     ]
+}
+
+/// Close minus the most recently confirmed 2% peak or trough (p.814), using only pivots known on that bar.
+fn hefner_osc(c: &[f64]) -> Vec<f64> {
+    let (pk, tr) = super::msws::pivots(c, 2.);
+    let mut ev: Vec<(usize, f64)> = pk.into_iter().chain(tr).collect();
+    ev.sort_by_key(|e| e.0);
+    let mut k = 0;
+    (0..c.len()).map(|i| { while k < ev.len() && ev[k].0 <= i { k += 1; } if k == 0 { f64::NAN } else { c[i] - ev[k - 1].1 } }).collect()
 }
 
 /// Rolling highest (`max`) or lowest of the last `n` values; NaN until all `n` are there.
@@ -646,6 +669,38 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
             let fo = super::dgmf::forecast_osc(&x.c, g("n", 13.).round().max(2.) as usize);
             let (lo, hi) = (vec![g("low", -3.4); n], vec![g("high", 3.4); n]);
             (rev((0..n).map(|i| cross(&lo, &fo, i)).collect(), (0..n).map(|i| cross(&fo, &hi, i)).collect()), true)
+        }
+        "kzmzn_cci_lambert" => {
+            let a = f("CCI(14)");
+            let (up, dn) = (vec![100.; n], vec![-100.; n]);
+            (Sig { el: (0..n).map(|i| cross(&a, &up, i)).collect(), xl: (0..n).map(|i| cross(&up, &a, i)).collect(), es: (0..n).map(|i| cross(&dn, &a, i)).collect(), xs: (0..n).map(|i| cross(&a, &dn, i)).collect() }, true)
+        }
+        "kzmzn_hefner_po" => {
+            let osc = hefner_osc(&x.c);
+            let zero = vec![0.; n];
+            (rev((0..n).map(|i| i >= 2 && cross(&osc, &zero, i) && osc[i - 2] < osc[i]).collect(), (0..n).map(|i| cross(&zero, &osc, i)).collect()), true)
+        }
+        "kzmzn_random_entry" => {
+            let v = f("V");
+            (rev((0..n).map(|i| v[i] > 0. && v[i] % 23. == 0.).collect(), (0..n).map(|i| v[i] > 0. && v[i] % 31. == 1.).collect()), true)
+        }
+        "kzmzn_rsi_trough_div" => {
+            let (el, es) = (f("Ref(RSI(14),-1)>Trough(1,RSI(14),.8) AND Ref(C,-1)<Trough(1,C,.2)"), f("Ref(RSI(14),-1)<Trough(1,RSI(14),.8) AND Ref(C,-1)>Trough(1,C,.2)"));
+            (rev(el.iter().map(|&v| v == 1.).collect(), es.iter().map(|&v| v == 1.).collect()), true)
+        }
+        "kzmzn_three_stoch" => {
+            let el = f("Stoch(5,3)>Ref(Stoch(5,3),-1) AND Stoch(15,9)>Ref(Stoch(15,9),-1) AND Stoch(25,18)>Mov(Stoch(25,18),3,E)");
+            let xl = f("Stoch(5,3)<Ref(Stoch(5,3),-1) AND Stoch(15,9)<Ref(Stoch(15,9),-1) AND Stoch(25,18)>Mov(Stoch(25,18),3,E)");
+            (Sig { el: el.iter().map(|&v| v == 1.).collect(), xl: xl.iter().map(|&v| v == 1.).collect(), es: flat.clone(), xs: flat }, true)
+        }
+        "kzmzn_bb_hook" => {
+            let (el, es) = (f("C>Mov(C,20,S)-2*Std(C,20) AND Ref(C,-1)<Ref(Mov(C,20,S)-2*Std(C,20),-1)"), f("C<Mov(C,20,S)+2*Std(C,20) AND Ref(C,-1)>Ref(Mov(C,20,S)+2*Std(C,20),-1)"));
+            (rev(el.iter().map(|&v| v == 1.).collect(), es.iter().map(|&v| v == 1.).collect()), true)
+        }
+        "kzmzn_stoch_pvt" => {
+            let k = "Mov((PVT()-LLV(PVT(),19))/(HHV(PVT(),19)-LLV(PVT(),19)),5,S)";
+            let (a, b) = (f(k), f(&format!("Mov({k},3,S)")));
+            (rev((0..n).map(|i| cross(&a, &b, i)).collect(), (0..n).map(|i| cross(&b, &a, i)).collect()), true)
         }
         _ => return None,
     };
