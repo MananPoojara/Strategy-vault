@@ -4,7 +4,7 @@
 //! lane K9 added seven more (Psychological Index, SectorBets' Coppock signals, Rejczak's WIG 20 system, the Stochastic Simianer
 //! test, Ken's DeMark setup test, Estes' Momentum Time, Thamrin's 1-2-3 reversal; section "lane K9 systems" below).
 //! Lane K8 (titles loop, 1 Nov 2026); independent check authors/titles-1030/K8w/k8_ref.py (header).
-use crate::connors::{rsi, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{rsi, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use super::mkits::{ema, hhv, llv};
 use super::rbtie::{mk, target_trades};
 use super::msws::{sma, stoch, Exec, Sig};
@@ -343,7 +343,7 @@ fn k52_run(x: &Ctx, from: usize, to: usize) -> Option<Vec<Trade>> {
 
 // ===================================================================== lane K2 (29 Dec 2026)
 // To-code rows 1884, 1973, 1980 (R4 #1159, #1163). Pages: D050225 PDF p.290, p.395, p.1140.
-pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc", "kzmzn_inertia", "kzmzn_breakout_range2", "kzmzn_fibfo", "kzmzn_hv_nr4_or_ib", "kzmzn_cci_lambert", "kzmzn_hefner_po", "kzmzn_random_entry", "kzmzn_rsi_trough_div", "kzmzn_three_stoch", "kzmzn_bb_hook", "kzmzn_stoch_pvt", "kzmzn_adx_di", "kzmzn_pldot_hl", "kzmzn_pldot_mp", "kzmzn_rsi_bband", "kzmzn_vol_osc", "kzmzn_three_ema_highs"];
+pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc", "kzmzn_inertia", "kzmzn_breakout_range2", "kzmzn_fibfo", "kzmzn_hv_nr4_or_ib", "kzmzn_cci_lambert", "kzmzn_hefner_po", "kzmzn_random_entry", "kzmzn_rsi_trough_div", "kzmzn_three_stoch", "kzmzn_bb_hook", "kzmzn_stoch_pvt", "kzmzn_adx_di", "kzmzn_pldot_hl", "kzmzn_pldot_mp", "kzmzn_rsi_bband", "kzmzn_vol_osc", "kzmzn_three_ema_highs", "kzmzn_llv18_atr_entry", "kzmzn_jkl", "kzmzn_atr_defence_line"];
 
 const K2_CCI: &str = concat!("[Declared readings] The list reply's 'CCI System Test' (p.290): buy on Cross(CCI(14), Mov(CCI(14),20,E)), sell on the opposite cross, always in. The p.391 form of the same idea crosses the other way round and is the card mstt_cci_ma_cross. [Unstated choices, honest count 2] (1) the sell also opens the short; (2) fills at the signal close.", common!());
 const K2_CH: &str = concat!("[Declared readings] Glen Wallace's MetaStock code of LeBeau's Chandelier exit (p.395) with its printed sample entry: long on Cross(CLOSE, Mov(C,20,E)), short on Cross(Mov(C,20,E), CLOSE). Long exit when the low reaches the highest high since entry minus 3 ATR(10) (mirror for shorts); option exit = 2 uses the highest close minus 2.5 ATR(10), exit = 3 both as the code prints them. The money-management stop is left blank by the source and is not applied. Options exit = 4..19 are other exit tools of the same archive, each on the same printed entry (p.397-399, 456, 118, 124, 126, 132, 341, 969, 1074-1075, 1150, 1262, 1265, 632, 667; Kase's own book D049742 pdf 105-112). A tool that prints only a level is read as a standing stop (the bar reaches the level of the bar before; shorts mirrored where only the long side is printed). Exit 8 takes the lower band for longs and the upper for shorts, as the author says in words. Exit 9 uses the high, the printed default. Exit 6: \"a few ticks\" is read as one tick (strictly under the low). Exit 18 is Kase's definition: trade extreme minus the mean two-bar true range and 0, 1, 2.2 or 3.6 standard deviations, out on the close beyond it; \"a minimum of 30 periods is employed when evaluating the range\" (D049742 pdf 105, said of the Random Walk Index) gives the 30. Exit 19 is the list version with 20. [Unstated choices, honest count 4] (1) the sample entry is the entry; (2) no money stop; (3) exit at the close of the day the stop is reached (the code is a signal, not a stop order); (4) the entry fills at the signal close.", common!());
@@ -411,6 +411,15 @@ fn k2_catalogue() -> Vec<StrategyDef> {
             "E|\"Enter long: OscV(opt1,opt2,E,%) > 0 AND Ref(OscV(opt1,opt2,E,%),-1) < 0\" (p.1291)", "X|\"Enter short: OscV(...) < 0 AND Ref(OscV(...),-1) > 0\""], "[2 unstated choices, unverified] opt1 = 11 and opt2 = 25 days, inside the printed range 5..40."),
         d("kzmzn_three_ema_highs", "Three averages (Greening): 13, 55 and 144-day EMAs all at a recent high buys, all at a recent low sells short", "Long/Short", &[
             "E|\"Enter Long: HHV(Mov(C,opt1,E),5) = HHV(Mov(C,opt1,E),13) AND ... opt2 AND ... opt3\" (p.1411)", "X|\"Close Long: LLV(..opt1..,5) = LLV(..,13) AND the same for opt2\""], "[1 unstated choice, unverified] Lengths 13, 55 and 144: the first value of each printed optimiser range (13 or 21, from 55, 144 or 233)."),
+        d("kzmzn_llv18_atr_entry", "18-day low then a buy stop 0.7 ATR(50) above that bar's high (Taglavore, Nadeau); out on a close under the prior low or on day 3", "Long", &[
+            "E|\"SETUP:=L=LLV(L,18); LONGTRIGGER:=H>=(ValueWhen(1,SETUP=1,HIGH)+0.7*(ATR(50)))\" (p.454)", "X|\"My exit has been C<Ref(L,-1)\" and \"the three day in trade rule\" (p.453)"],
+            "[2 unstated choices, unverified] (1) A resting buy stop, filled at the level or at a higher open, with the previous day's ATR. (2) The three-day rule read as a hard exit at the close of day 3. Long only: the page's exit is for buys."),
+        d("kzmzn_jkl", "JKL system (Kilon): deviation-weighted mid price against its average, stop and reverse", "Long/Short", &[
+            "E|\"E Long: Sum(Stdev((C+O)/2,opt2)*(C+O)/2,opt2)/Sum(Stdev((C+O)/2,opt2),opt2) - Mov(same,opt3,SIMPLE) > opt1\" (p.628)", "X|\"C Long: the same < opt1\"; the short rules are its mirror"],
+            "[3 unstated choices, unverified] Only optimiser ranges are printed; the midpoints are used: opt1 = 0 (of -15..15), opt2 = 6 (3..10), opt3 = 15 (10..20)."),
+        d("kzmzn_atr_defence_line", "ATR defence line (Linia Obrony): 14-day average cross entry, trailing line 1.5 ATR(2) over 6 days", "Long/Short", &[
+            "E|\"Open Long: C > Mov(c,14,s)\" (p.709, printed as an example criterion)", "X|\"Close Long: C<HHV(L - (opt4*ATR(opt5))/10,opt6)\"; defaults 15, 2, 6 (p.689)"],
+            "[2 unstated choices, unverified] (1) The example entry is used. (2) The exit numbers are the defaults of the indicator printed beside it (long side from Low, short from High)."),
     ]
 }
 
@@ -640,6 +649,10 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
         let s = f("Std(Log(C/Ref(C,-1)),5)/Std(Log(C/Ref(C,-1)),99)<0.5 AND (H-L<Ref(LLV(H-L,3),-1) OR (H<Ref(H,-1) AND L>Ref(L,-1)))");
         return Some(super::sprfs::nr4_trades_ep6(x, from, to, x.market_tick(), 3, &|t| s[t] == 1., false));
     }
+    if id == "kzmzn_llv18_atr_entry" {
+        let (setup, atr) = (f("L=LLV(L,18)"), f("ATR(50)"));
+        return Some(stop_after_setup(x, from, to, &setup, &atr, 0.7, 3));
+    }
     let flat = vec![false; n];
     let (sig, reverse) = match id {
         "kzmzn_cci_ema" => {
@@ -725,6 +738,16 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
             let (el, es) = (f(a), f(b));
             (rev(el.iter().map(|&v| v == 1.).collect(), es.iter().map(|&v| v == 1.).collect()), true)
         }
+        "kzmzn_jkl" | "kzmzn_atr_defence_line" => {
+            let mut b = |src: &str| -> Vec<bool> { f(src).iter().map(|&v| v == 1.).collect() };
+            if id == "kzmzn_jkl" {
+                let w = "Sum(Std((C+O)/2,6)*(C+O)/2,6)/Sum(Std((C+O)/2,6),6)";
+                let osc = format!("{w}-Mov({w},15,S)");
+                (rev(b(&format!("{osc}>0")), b(&format!("{osc}<0"))), true)
+            } else {
+                (Sig { el: b("C>Mov(C,14,S)"), xl: b("C<HHV(L-1.5*ATR(2),6)"), es: b("C<Mov(C,14,S)"), xs: b("C>LLV(H+1.5*ATR(2),6)") }, super::msws::reverse_on(p))
+            }
+        }
         "kzmzn_three_ema_highs" => {
             let at = |m: &str, k: u32| format!("{m}(Mov(C,{k},E),5)={m}(Mov(C,{k},E),13)");
             let mut all = |m: &str, ks: &[u32]| -> Vec<bool> { f(&ks.iter().map(|&k| at(m, k)).collect::<Vec<_>>().join(" AND ")).iter().map(|&v| v == 1.).collect() };
@@ -734,6 +757,34 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
     };
     let exec = if id == "kzmzn_karnish_fosc" { super::msws::EXEC_NEXT_OPEN } else { Exec::default() };
     Some(super::msws::simulate_conv(x, from, to, &sig, exec, reverse))
+}
+
+/// Buy stop `k` ATR above the high of the latest setup bar (resting, so the previous day's ATR); out on a close under the
+/// prior low or at the close of day `hold` (p.453-455). One position at a time; a setup stays usable after an exit (p.455).
+fn stop_after_setup(x: &Ctx, from: usize, to: usize, setup: &[f64], atr: &[f64], k: f64, hold: usize) -> Vec<Trade> {
+    let (mut out, mut high, mut i) = (vec![], f64::NAN, 0);
+    let mut open: Option<Trade> = None;
+    while i <= to {
+        if open.is_none() && i >= from.max(1) {
+            let level = high + k * atr[i - 1];
+            if x.h[i] >= level {
+                open = Some(Trade { dir: 1., legs: vec![Leg { i, px: x.o[i].max(level), w: 1. }], exit_i: i, exit_px: x.c[i], reason: String::new(),
+                    entry_kind: "stop", signal_i: i - 1, open: false, exits: vec![] });
+            }
+        }
+        if let Some(t) = open.as_mut() {
+            let under = i >= 1 && x.c[i] < x.l[i - 1];
+            let last = i + 1 == t.legs[0].i + hold;
+            if under || last || i == to {
+                (t.exit_i, t.exit_px, t.signal_i, t.open) = (i, x.c[i], i, !under && !last);
+                t.reason = if under { "close under the prior low" } else if last { "day 3 close" } else { "open" }.into();
+                out.extend(open.take());
+            }
+        }
+        if setup[i] == 1. { high = x.h[i]; }
+        i += 1;
+    }
+    out
 }
 
 #[cfg(test)]
