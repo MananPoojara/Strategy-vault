@@ -979,6 +979,10 @@ fn landry_policy(def:&StrategyDef)->Option<Policy> {
 const LANDRY_US_ONLY:&[&str]=&["dlost_simple_pb","dlost_od_pb","dlost_tko","dlost_dtko","dlost_tpp","dlost_bow_tie","dlost_micro_cup","dl10b_egp","dl10b_rgs"];
 fn landry_symbol_issue(def:&StrategyDef,ticker:&str,stock_us:Option<bool>)->Option<Issue> {
     if !landry_reviewed(def) || !LANDRY_US_ONLY.contains(&def.id) {return None;}
+    // R4 #1245 (5): no 1-minute path and over 5% order-dependent entry days elsewhere
+    if def.id=="dlost_micro_cup" && !["SPY","SPX","NDX","DJI"].contains(&ticker) {
+        return Some(Issue{status:"needs_data",note:"This card runs on SPY, SPX, NDX and DJI only: on other instruments the order of entry and stop inside the entry day is unknown in more than 5% of its trades.".into()});
+    }
     if stock_us.unwrap_or(!ticker.starts_with("NIFTY")) {return None;}
     Some(Issue{status:"needs_data",note:format!("This pattern's order and stop offsets are US-dollar amounts (1/16 of a dollar, 10 or 25 cents on US stocks), so it runs on US indices, ETFs and stocks only. {ticker} is outside that scope; no result is published.")})
 }
@@ -2328,6 +2332,11 @@ mod tests {
                     assert_eq!(policy(d).requirement,"etf_or_stock");
                     for t in ["SPX","NDX","DJI"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
                     assert!(check(d,"SPY",false).is_none() && check(d,"AAPL",true).is_none());
+                    continue;
+                }
+                if d.id=="dlost_micro_cup" { // R4 #1245 (5)
+                    for t in ["SPY","SPX","NDX","DJI"] {assert!(check(d,t,false).is_none(),"{t}");}
+                    assert!(check(d,"QQQ",false).is_some() && check(d,"AAPL",true).is_some());
                     continue;
                 }
                 if d.id=="rrlft_commando2" { // R4 #1092: vendor code for the S&P 500 future only
