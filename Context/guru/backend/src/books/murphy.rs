@@ -43,13 +43,13 @@ fn cards() -> Vec<StrategyDef> {
             "E|After a close above the upper band (20 EMA + 2 ATR(10)) the 20-day average 'should act as support': buy the pullback to it; mirror", "X|A close beyond the other band: 'the negative signal will stay in effect' until then"],
             "UNVERIFIED, no result printed. 2 unstated choices (R4 #1234): no stop; exit on the opposite band signal."),
         d("jjmtafm_crb_bond", "CRB / T-bond ratio", "Ch 17 · Relative strength (pdf p.473-475)", &["CRB_INDEX"], &[
-            "E|'When the ratio line is rising ... futures traders would be buying commodity markets and selling bonds' (pdf p.475); run on T-bond futures: short while the ratio rises, long while it falls"],
+            "E|'When the ratio line is rising ... futures traders would be buying commodity markets and selling bonds' (pdf p.475); run on T-bond futures: short while the ratio rises, long while it falls", "X|Reverse when the ratio crosses to the other side of its 50-day average (our choice)"],
             "UNVERIFIED, no result printed. 2 unstated choices (R4 #1234): rising = the ratio is above its 50-day average; only the bond side is traded. Ratio on the unadjusted bond price; the CRB index ends 2020-09."),
         d("jjmtafm_open_arms", "Open Arms index: cross of its 10-day average · NYSE", "Ch 18 · Open Arms (pdf p.500)", NYSE, &[
-            "E|Each of the four parts averaged over 10 days; 'a crossing of its 10-day moving average often signals turning points'; the index runs against the market"],
+            "E|Each of the four parts averaged over 10 days; 'a crossing of its 10-day moving average often signals turning points'; the index runs against the market", "X|Closed and reversed on the opposite cross (our choice)"],
             "UNVERIFIED, no result printed. 1 unstated choice (R4 #1234): the trade is closed and reversed on the opposite cross."),
         d("jjmtafm_open_arms_nse", "Open Arms index: cross of its 10-day average · NSE", "Ch 18 · Open Arms (pdf p.500)", NSE, &[
-            "E|The NYSE card on NSE advances, declines and up/down volume"],
+            "E|The NYSE card on NSE advances, declines and up/down volume", "X|Closed and reversed on the opposite cross (our choice)"],
             "UNVERIFIED declared adaptation (NSE breadth). 1 unstated choice (R4 #1234): exit on the opposite cross."),
         StrategyDef { needs_volume: true, ..d("jjmtafm_demand_index", "Demand Index: cross of zero", "Appendix A · Demand Index (pdf p.517-519, 527)", &[], &[
             "F|'If prices rise: BP = V, SP = V/P. If prices decline: BP = V/P, SP = V' with P = the % change in price times K = 3C / VA, VA = the 10 day average of a two day price range (pdf p.527)",
@@ -476,7 +476,7 @@ mod tests {
     #[test]
     fn demand_index_sign_and_one_february_break_a_year() {
         let row = |i: usize, c: f64, date: String| crate::Row { ticker: "&ZC".into(), date, open: c, high: c + 1., low: c - 1., close: c, volume: Some(500.) };
-        let r: Vec<crate::Row> = (0..40).map(|i| row(i, if i < 20 { 100. + i as f64 * 0.1 } else { 102. - (i - 20) as f64 * 0.1 }, format!("2000-01-{:02}", i % 28 + 1))).collect();
+        let r: Vec<crate::Row> = (0..40).map(|i| row(i, if i < 20 { 100. + i as f64 * 2. } else { 140. - (i - 20) as f64 * 2. }, format!("2000-01-{:02}", i % 28 + 1))).collect();
         let di = demand_index(&Ctx::new(&r, &r, &[]));
         assert!(di[15] > 0. && di[30] < 0.);
         let r: Vec<crate::Row> = ["1999-12-31", "2000-01-03", "2000-01-04", "2000-02-29", "2000-03-01"].iter().enumerate().map(|(i, d)| row(i, 100. - i as f64, d.to_string())).collect();
