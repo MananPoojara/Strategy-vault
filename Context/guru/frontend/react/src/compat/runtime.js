@@ -25,7 +25,7 @@ import {TRADE_COLS,TS_NUM,numMinus,tradelistCell,tradelistClass} from '../servic
 import {pristineWorkbook,pristineTradeTable} from '../services/pristine-presenter';
 import {UNIT_VISUAL_BASIS,UNIT_CLOSED_BASIS,unitExposureTables,unitExposureMetadata,unitPriceSignals} from '../services/unit-exposure-presenter';
 import {tradeExitCheck} from '../services/trade-exit-check';
-import {stockChoices,basketSpan,positionLimit,priceRecoveryPeriod} from '../services/stock-selection';
+import {stockChoices,basketSpan,positionLimit,basketPositions,priceRecoveryPeriod} from '../services/stock-selection';
 import {identifiedAuthorCount} from '../services/author-identities';
 import {libraryTotals} from '../services/source-review';
 import {libraryProgress,reasonLabel} from '../services/library-progress';
@@ -489,7 +489,7 @@ function settingsModel(v, d, sel, { basket = false, fixedNote = '', reportMode =
   // slippage, dead stock and penny stock go to the engine and re-run the backtest. A reviewed account keeps its fixed configuration.
   const backtest = fixedNote ? null : { currency: sel.region === 'us' ? '$' : '₹', equity: +sel.equity, sizeMode: sel.report_mode === 'compound' ? 'compound' : 'fixed',
     sizePct: +sel.size_pct, alloc: sel.alloc === '' ? +sel.equity : +sel.alloc, brokerage: (+sel.cost || 0) / 100, slippage: +sel.slip, rollLong: +sel.roll_long, rollShort: +sel.roll_short,
-    deadStock: sel.dead_stock === '1', penny: +sel.penny || 0, maxPositions: basket ? +sel.max_positions || 10 : 1, basket };
+    deadStock: sel.dead_stock === '1', penny: +sel.penny || 0, maxPositions: basket ? +sel.max_positions || 10 : 1, fixedPositions: basket && v.id === 'schmacd_rank', basket };
   return { params, assumptions, fixedNote, backtest };
 }
 /** Share of the account each trade uses: % of equity (compounding) or amount per trade / initial equity (fixed amount). */
@@ -2054,6 +2054,7 @@ async function basketJob(base,signal){
   return response.json();
 }
 async function viewBasket(v,tk,crumbs,switches,selection,api,generation){
+  selection={...selection,max_positions:basketPositions(v.id,selection.max_positions)};
   if(R.optim)return withheldStrategy(v,tk,crumbs,switches,{status:'not_testable',note:'Basket parameter optimization is not yet admitted. Open the basket backtest page or choose an individual Stock for existing parameter research.'});
   if(!instrumentControls(v.instrument_policy,v.id,v.book).basket)return withheldStrategy(v,tk,crumbs,switches,{status:'needs_data',note:instrumentControls(v.instrument_policy,v.id,v.book).note||'Basket execution is unavailable for this source method.'});
   const query=new URLSearchParams({id:v.id,basket:selection.basket,from:selection.from,to:selection.to,cost:'0',...VaultUI.costState(selection),max_positions:selection.max_positions,membership:selection.membership,...Object.fromEntries(Object.entries(decodeP(selection.p)).map(([k,value])=>['p.'+k,value]))});

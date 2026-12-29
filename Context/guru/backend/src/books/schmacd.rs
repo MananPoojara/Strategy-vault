@@ -11,6 +11,27 @@ pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123",
     "schmacd_common_gap", "schmacd_candle_long", "schmacd_candle_short", "schmacd_engulf_harami_short",
     "schmacd_ma_pullback", "schmacd_macd_div", "schmacd_mhist_div", "schmacd_rsi_levels", "schmacd_rsi_div", "schmacd_stoch_x", "schmacd_stoch_div",
     "schmacd_obv_break", "schmacd_obv_div", "schmacd_ad_break", "schmacd_ad_div"];
+// schmacd_rank stays off REVIEWED: the ranking is the rule (p.178, R4 #1193); it runs on a ranked basket only.
+pub fn basket_only(id: &str) -> bool { id == "schmacd_rank" }
+pub const BASKET_ONLY: &str = "Runs on a stock basket only: the rule ranks the stocks against each other every day and trades the 20 most bullish and 20 most bearish (p.178). One instrument on its own score is not that rule.";
+/// (signal bar, net score) of every bar that gives an order for the next day.
+pub fn rank_scores(x: &Ctx, p: &Params) -> Vec<(usize, f64)> {
+    let g = rank_params(p);
+    let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
+    rank_signals(x, &sup, &res, &g).iter().enumerate().filter_map(|(t, s)| s.map(|s| (t, s.1))).collect()
+}
+/// The card for one basket member: orders only after the signal bars `allow` accepts (the days it made the ranked list).
+pub fn run_ranked(x: &Ctx, from: usize, to: usize, p: &Params, allow: &dyn Fn(usize) -> bool) -> Vec<Trade> {
+    let g = rank_params(p);
+    let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
+    let mut sig = rank_signals(x, &sup, &res, &g);
+    for (t, s) in sig.iter_mut().enumerate() { if !allow(t) { *s = None; } }
+    sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0, false)
+}
+fn rank_params<'a>(p: &'a Params) -> impl Fn(&str) -> f64 + 'a {
+    let schema = params("schmacd_rank").unwrap();
+    move |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def)
+}
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] Exponential averages use a = 2/(n+1) and start from the simple average of their first n values, as p.154 prints (EMA 12 and 26 from closes, EMA 9 from the first MACD values). (1) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (2) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (3) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
@@ -397,6 +418,31 @@ fn osc_signals(id: &str, x: &Ctx, sup: &[f64], res: &[f64], g_: &dyn Fn(&str) ->
     sig
 }
 
+const NOTE_RANK: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item (R4 #1189 (5))] Points as p.178 prints: +1 each for a close breaking out above resistance, a close above the 20-day (simple) average and RSI(14) crossing up over 30, +5 for a bullish RSI divergence, the mirror negative; one indicator per type (p.178-179); net score above 0 = buy candidate, below 0 = sell candidate, entry on a break of that day's high (low) on the next bar (p.179). The book ranks a watch list of stocks by this score, so the card runs on a stock basket: the 20 highest long and the 20 lowest short each day; a single instrument is refused. (1) Swing strength k = 2 of the breakout, divergence and stop levels. (2) A breakout, RSI cross or divergence keeps its points for its own day only (option days). (3) A mixed score uses the stop of its net side: support for a long, resistance for a short; no such level beyond the close, no entry. (4) Tie at place 20: the book prints no order; alphabetical by symbol is our choice. In the reverse order the share of entries that differ is 17% on the Dow 30 and 74% on the Nasdaq 100; on the S&P 500 it is not measured (the run passes the basket time budget). The exit is the printed trail (pp.77-79, 182-183), and a filled entry of the other side reverses. Daily bars.";
+
+/// p.178-182: net score of the signals that still hold, entry by a stop order at the signal day's far extreme.
+fn rank_signals(x: &Ctx, sup: &[f64], res: &[f64], g_: &dyn Fn(&str) -> f64) -> Vec<Option<(Sig, f64)>> {
+    let (h, l, c, n) = (&x.h, &x.l, &x.c, x.c.len());
+    let k = g_("k");
+    let osc = |id: &str| osc_signals(id, x, sup, res, &|key: &str| match key { "len" => 14., "lo" => 30., "hi" => 70., "zone" => 0., _ => k });
+    let (cross, div) = (osc("schmacd_rsi_levels"), osc("schmacd_rsi_div"));
+    let events: Vec<f64> = (0..n).map(|t| {
+        let brk = if t == 0 { 0. } else if c[t] > res[t] && c[t - 1] <= res[t] { 1. } else if c[t] < sup[t] && c[t - 1] >= sup[t] { -1. } else { 0. };
+        brk + cross[t].map_or(0., |s| s.0.dir) + 5. * div[t].map_or(0., |s| s.0.dir)
+    }).collect();
+    let days = g_("days").round().max(1.) as usize;
+    let mut sig = vec![None; n];
+    for t in 19..n {
+        let avg = c[t - 19..=t].iter().sum::<f64>() / 20.;
+        let trend = if c[t] > avg { 1. } else if c[t] < avg { -1. } else { 0. };
+        let score = trend + events[(t + 1).saturating_sub(days)..=t].iter().sum::<f64>();
+        let (d, stop, at) = if score > 0. { (1., sup[t], h[t]) } else if score < 0. { (-1., res[t], l[t]) } else { continue };
+        // .1 = the score; sr_trades reads .1 only when chasing, which this card never does.
+        if d * (c[t] - stop) > 0. { sig[t] = Some((Sig { at, ..sig_open(d, stop) }, score)); }
+    }
+    sig
+}
+
 const NOTE_CM: &str = "[Declared readings; 2 card-specific unstated choices, numbered one per item (R4 #1099)] (1) Volume reference = the average of the 20 days before; default allows no increase (shrank or stayed the same, p.99). (2) Swing strength k = 2 of the level and of the stop. Default confirmation = break of support / resistance, the other printed one (1-2-3) is an option. The setup ends when the gap has closed; the closed gap is the profit. Entry next open, daily bars. No entry is made when the next open is already at or past the target (our reading).";
 
 /// Common gap fade: every gap stays a setup until price has closed it; the first confirmation against it is traded, target = the rim.
@@ -620,6 +666,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             r#"E|"enter long as soon as RSI turns up from the second bottom" (p.169-170), mirrored"#,
             r#"X|Initial stop at the second divergence low (high), then moved after each break (p.83-88); reversed on the opposite signal"#],
         notes: NOTE_RSI_DIV, claim: None },
+    StrategyDef { id: "schmacd_rank", name: "Chua signal ranking: trade the net score on a break of the previous day's high / low", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"F|"Each signal is assigned a value depending on the strength of those signals ... I add everything together" (p.178)"#,
+            r#"E|"A break of the previous day's high triggers a signal to go long. A break of the previous day's low triggers a signal to go short" (p.179), on the side of the net score"#,
+            r#"X|Initial stop at the last support (resistance), moved after each break (pp.77-79, 182-183); reversed by a filled entry of the other side"#],
+        notes: NOTE_RANK, claim: None },
     StrategyDef { id: "schmacd_ma_pullback", name: "Chua pullback to the 20-day EMA in the trend", group: "Day Trade Your Way to Financial Freedom",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
             r#"F|Uptrend: 20 EMA above 50 EMA (p.156, Fig. 9.3); option trend = 1: the slope of the 20 EMA (p.154, Fig. 9.1)"#,
@@ -676,6 +728,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "schmacd_common_gap" => Some(("schmacd_common_gap", "Chua common gap fade", "gap with volume")),
         "schmacd_macd_div" => Some(("schmacd_macd_div", "Chua MACD divergence", "divergence, trailing stop")),
         "schmacd_mhist_div" => Some(("schmacd_mhist_div", "Chua MACD histogram divergence", "divergence, trailing stop")),
+        "schmacd_rank" => Some(("schmacd_rank", "Chua signal ranking", "net score, previous day break")),
         "schmacd_rsi_levels" => Some(("schmacd_rsi_levels", "Chua RSI levels", "recross, trailing stop")),
         "schmacd_rsi_div" => Some(("schmacd_rsi_div", "Chua RSI divergence", "divergence, trailing stop")),
         "schmacd_ma_pullback" => Some(("schmacd_ma_pullback", "Chua pullback to the EMA", "trend, pullback entry")),
@@ -715,6 +768,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "schmacd_common_gap" => return Some(vec![k(), p("len", "Days of the volume average", 20., 5., 100., 1.), p("more", "Volume increase still allowed, percent", 0., 0., 100., 5.), p("confirm", "0 = support / resistance break, 1 = 1-2-3 reversal", 0., 0., 1., 1.)]),
         "schmacd_macd_div" => return Some(vec![k()]),
         "schmacd_mhist_div" => return Some(vec![k(), p("double", "1 = double divergence only (p.163)", 0., 0., 1., 1.)]),
+        "schmacd_rank" => return Some(vec![k(), p("days", "Days a breakout, RSI cross or divergence keeps its points (book silent)", 1., 1., 20., 1.)]),
         "schmacd_rsi_levels" => return Some(vec![k(), p("len", "RSI days (14; 9, 25, 7 named)", 14., 2., 50., 1.), p("lo", "Lower line (30; bear 20, bull 40)", 30., 5., 50., 5.), p("hi", "Upper line (70; bear 60, bull 80)", 70., 50., 95., 5.)]),
         "schmacd_rsi_div" => return Some(vec![k(), p("len", "RSI days (9 in the example)", 9., 2., 50., 1.), p("zone", "1 = first bottom below 30 and second above it; sells: first top above 70 (p.169-170)", 0., 0., 1., 1.)]),
         "schmacd_ma_pullback" => return Some(vec![p("len", "Line: EMA days (20; 10, 50, 100, 200 named)", 20., 2., 250., 1.), p("slow", "Long EMA of the trend (50)", 50., 5., 250., 5.),
@@ -741,7 +795,7 @@ fn ema(v: &[f64], n: usize) -> Vec<f64> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
+    if (!reviewed(id) && !basket_only(id)) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     if id == "schmacd_sr_break" {
@@ -801,6 +855,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         return Some(target_trades(x, &tgt, from, to, false, "opposite crossover"));
     }
+    if id == "schmacd_rank" {
+        let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
+        return Some(sr_trades(x, from, to, &rank_signals(x, &sup, &res, &g), &sup, &res, 0.0, 0.0, false));
+    }
     if ["schmacd_macd_div", "schmacd_mhist_div", "schmacd_rsi_levels", "schmacd_rsi_div", "schmacd_stoch_div", "schmacd_obv_break", "schmacd_obv_div", "schmacd_ad_break", "schmacd_ad_div"].contains(&id) {
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
         return Some(sr_trades(x, from, to, &osc_signals(id, x, &sup, &res, &g), &sup, &res, 0.0, 0.0, false));
@@ -828,6 +886,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn rank_enters_only_on_a_break_of_the_signal_days_extreme() {
+        let r = super::super::sctraub::tests::bars(1500);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("schmacd_rank", &x, 0, 1499, &Params::new()).unwrap();
+        assert!(!t.is_empty());
+        for t in &t {
+            let (i, d) = (t.legs[0].i, t.dir);
+            assert!(if d > 0. { r[i].high >= r[i - 1].high } else { r[i].low <= r[i - 1].low });
+        }
+    }
     #[test]
     fn stoch_x_takes_smooth_1_as_2() {
         let r = super::super::sctraub::tests::bars(300);
@@ -977,7 +1046,7 @@ mod tests {
 
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "schmacd" && reviewed(def.id),
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "schmacd" && (reviewed(def.id) || basket_only(def.id)),
     label: "Chua shows these rules on US stocks (the MACD crossover on daily KLAC); they run on stocks, indices and ETFs, US and India.",
     basis: "Sammy Chua, Day Trade Your Way to Financial Freedom, ch.7 pp.66-67, 83-88, ch.9 pp.158-159 and Fig. 6.1; independent check authors/catalog-1214/K2w/schmacd_ref.py",
 };
