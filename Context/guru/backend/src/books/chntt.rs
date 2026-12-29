@@ -320,6 +320,15 @@ mod tests {
 
     use super::*;
     #[test]
+    fn vidya_bands_enter_outside_and_leave_inside_at_the_next_open() {
+        // close jumps 100 -> 103 on bar 20 (above VIDYA + 1 %), falls back to 101 on bar 23 (inside the bands)
+        let c: Vec<f64> = (0..30).map(|i| if i < 20 { 100. } else if i < 23 { 103. } else { 101. }).collect();
+        let r: Vec<crate::Row> = c.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "X".into(), date: format!("1990-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: c, high: c, low: c, close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("ch_ntt_vidya_bands", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(1., 21, 24)]);
+    }
+    #[test]
     fn vidya_matches_table_3_7_with_t_half() {
         // Table 3.7 (p.70): June-93 T-bond closes 930201..930226, 9-day |CMO|, VIDYA with t = 0.5 seeded at 930211
         let c = [106.1563, 105.6875, 106.0, 106.5625, 107.0938, 106.7813, 106.6563, 105.8437, 106.5625, 106.7188, 106.5938,

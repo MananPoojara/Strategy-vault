@@ -43,7 +43,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         live("jpfxc_fib_reject", "Rejection at the 38% retracement", "Ch.6 · Fibonacci (printed p.174-175)", "jpfxc",
             &["E|\"a sell signal as the market closes below a prior low and below the moving averages. It was the rejection of the Fibonacci 38 percent resistance\" (p.174)",
               "X|\"you should use an initial stop-close-only above the high at point C\" (p.174); Fibonacci projections as targets (p.172)"],
-            "Sell: swing high A, swing low B, a rally whose high C retraces about 38.2% of A-B, then a close below the prior bar's low and below the pivot average; buy mirrored. Daily bars are a declared adaptation (R4 #1233). Unstated choices, 4: (1) a swing (A, B) needs 3 bars on each side; (2) about 38.2% = within 5 points of it; (3) the average is the book's 3-day pivot-point average; (4) target = the 100% projection of A-B from C."),
+            "Sell: swing high A, swing low B, a rally whose high C retraces about 38.2% of A-B, then a close below the prior bar's low and below the pivot average, with the close still on C's side of B; buy mirrored. Daily bars are a declared adaptation (R4 #1233). Unstated choices, 4: (1) a swing (A, B) needs 3 bars on each side; (2) about 38.2% = within 5 points of it; (3) the average is the book's 3-day pivot-point average; (4) target = the 100% projection of A-B from C."),
         held("jpfxc_pivot_stoch", "15-minute forex pivot systems: stochastics or MACD signal within 10 pips of R1-R3 / S1-S3, 100-pip stop, 40-pip target", "Forex Conquered Ch.8 (p.199-216)", "jpfxc",
             NeedsData("re-checked under R4 #471, #486-#495 (K1, 17 Dec 2026): the system runs on 15-minute euro FX bars over a 24-hour day from the 5:05 P.M. (EST) open, with pivots calculated at the 5 P.M. (EST) Bank of New York settlement, pip stops and targets (100-pip stop, 40-pip target, signals within 10 pips of R1-R3 / S1-S3); spot EURUSD 1-minute bars are held but no FX run has been started, and the only euro futures bars held (&6E, &6E_CCB) are daily, so the printed timeframe and pivot time cannot be run, and a daily or index-minute substitute would change the rule itself"), &["E|Sell when %K/%D cross back below 72 within 10 pips of R1-R3 (code p.206-208)"]),
         held("jpfxc_defcon3", "Defcon III multidimensional system", "Forex Conquered Ch.8 (p.216-220)", "jpfxc",
@@ -185,7 +185,7 @@ fn forex(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
                     let (av, bv) = (a_v[ia], b_v[ib]);
                     let ratio = (cx - bv) / (av - bv);
                     let avg = (pp[i] + pp[i - 1] + pp[i - 2]) / 3.;
-                    if (ratio - g("ratio")).abs() <= g("tol") && (c[i] - b_v[i - 1]) * dir > 0. && (c[i] - avg) * dir > 0. && (bv - c[i]) * dir < 0. {
+                    if (ratio - g("ratio")).abs() <= g("tol") && (c[i] - b_v[i - 1]) * dir > 0. && (c[i] - avg) * dir > 0. && (bv - c[i]) * dir > 0. {
                         sig[i] = Some((dir, cx, cx + dir * g("ext") * (av - bv).abs()));
                         used = ib;
                     }
@@ -250,6 +250,36 @@ mod tests {
     fn catalogue_admits_exactly_the_reviewed_ids() {
         let live: Vec<_> = catalogue().into_iter().filter(|d| d.status == Status::Live).map(|d| d.id).collect();
         assert_eq!(live, REVIEWED);
+    }
+
+    // Expected trades of the two swing cards come from the independent reference authors/conv-1123/K1/jpfxc_ref.py.
+    fn rows(b: &[(f64, f64, f64, f64)]) -> Vec<crate::Row> {
+        // weekdays from Monday 1990-01-01, so every five rows are one week
+        b.iter().enumerate().map(|(i, &(o, h, l, c))| { let d = i / 5 * 7 + i % 5; crate::Row { ticker: "X".into(), date: format!("1990-{:02}-{:02}", d / 28 + 1, d % 28 + 1), open: o, high: h, low: l, close: c, volume: None } }).collect()
+    }
+    fn closes(c: &[f64]) -> Vec<crate::Row> { rows(&c.iter().map(|&c| (c, c + 1., c - 1., c)).collect::<Vec<_>>()) }
+    fn trades(id: &str, r: &[crate::Row], p: &Params) -> Vec<(f64, usize, f64, usize, f64)> {
+        let x = Ctx::new(r, r, &[]);
+        run(id, &x, 0, r.len() - 1, p).unwrap().iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect()
+    }
+    #[test]
+    fn equal_and_opposite_pair_at_weekly_s1_buys_the_close() {
+        // week 1 gives P 105, S1 100; bars 6 and 7 are equal bodies with the low 100.1; the target is one average range
+        let mut b = vec![(105., 110., 100., 105.); 5];
+        b.extend([(105., 106., 104., 105.), (103., 103.2, 100.1, 101.), (101., 103.2, 100.2, 103.), (104., 111., 103., 108.)]);
+        let t = trades("jpfxc_equal_opposite", &rows(&b), &[("adr".to_string(), 5.)].into_iter().collect());
+        assert_eq!(t.len(), 1, "{t:?}");
+        assert!(t[0].0 == 1. && t[0].1 == 7 && t[0].2 == 103. && t[0].3 == 8 && (t[0].4 - 110.02).abs() < 1e-9, "{t:?}");
+    }
+    #[test]
+    fn line_break_after_divergence_sells_and_stops_at_the_peak() {
+        let c = [100., 102., 104., 105., 106., 107., 108., 105., 102., 98., 94., 91., 88., 85., 88., 91., 94., 97., 95., 93., 91., 89., 86., 89., 93., 97., 101., 106., 110., 107., 104., 100., 97., 100., 103., 104., 106., 109., 112., 114., 116., 113., 110., 107., 105., 102., 98., 102., 106., 110., 114., 119., 123., 128., 132., 130., 126., 123., 119., 116.];
+        assert_eq!(trades("jpfxc_line_div", &closes(&c), &Params::new()), vec![(-1., 44, 105., 51, 119.)]);
+    }
+    #[test]
+    fn rejection_sells_only_with_the_close_still_above_b() {
+        let c = [100., 97., 94., 91., 88., 85., 81., 79., 75., 77., 79., 82., 86., 83., 79., 75., 71., 67., 68., 69., 71., 74., 71., 68., 66., 63., 66., 68., 70., 72., 74., 76., 76., 76., 75., 74.];
+        assert_eq!(trades("jpfxc_fib_reject", &closes(&c), &Params::new()), vec![(-1., 22, 71., 31, 76.)]);
     }
 }
 
