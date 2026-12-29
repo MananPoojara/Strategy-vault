@@ -157,7 +157,7 @@ pub fn lento_smooth(y: &[f64], a: f64) -> Vec<f64> {
     s
 }
 
-fn month_of(x: &Ctx, i: usize) -> &str { &x.r[i].date[5..7] }
+fn month_of<'a>(x: &'a Ctx, i: usize) -> &'a str { &x.r[i].date[5..7] }
 
 /// p.485: three equal parts; the one formed at this month end replaces the one formed three months ago.
 fn mom_3_6_12(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
