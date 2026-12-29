@@ -23,9 +23,9 @@ const X: &str = "X|[Not from the book] no complete exit is given, so the user's 
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![
-        def!("jr4_toys", "Seasonal toy makers: buy end of September, sell end of February", "Seasonality · Joe Ross AT IV", "Long", AT4,
+        StrategyDef { status: Status::Live, ..def!("jr4_toys", "Seasonal toy makers: buy end of September, sell end of February", "Seasonality · Joe Ross AT IV", "Long", AT4,
             &["F|Toy makers only; not in a downtrend at the end of September (printed pp.78-79, pdf 66-67).", "E|Buy at the close of the last trading day of September.", "X|Sell at the close of the last trading day of February."],
-            "[4 counted choices; UNVERIFIED] (1) downtrend = close below its 50-bar average; (2) the company list is chosen TODAY (Hasbro, Mattel: the only toy makers held, data to 2020-09-11; survivorship); (3) entry day = last trading day of September; (4) no stop is stated. The page also says to skip a year whose prices fall after the last week of September (not coded). D001042."),
+            "[4 counted choices; UNVERIFIED] (1) downtrend = close below its 50-bar average; (2) the company list is chosen TODAY (Hasbro, Mattel: the only toy makers held, data to 2020-09-11; survivorship); (3) entry day = last trading day of September; (4) no stop is stated. The page also says to skip a year whose prices fall after the last week of September (not coded). D001042.") },
         def!("jr4_rhythm", "Trading the rhythm (cycle low / high)", "Cycles · Joe Ross AT IV", "Long/Short", AT4,
             &["F|Wild sideways market; a 1-2-3 low of 5 to 10 bars; the next low confirmed by a bar with a higher high and higher low gives the cycle length (pp.83-86).",
               "E|At the next expected cycle low (one bar early or late), buy the break of the high of the falling bar. Shorts mirror.", X],
