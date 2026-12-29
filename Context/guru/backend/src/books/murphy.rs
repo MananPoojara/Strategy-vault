@@ -466,15 +466,15 @@ mod tests {
             crate::Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: o, high: o.max(c) + 0.5, low: o.min(c) - 0.5, close: c, volume: Some(1000.) }
         }).collect();
         let x = Ctx::new(&r, &r, &[]);
-        // a fast wiggle on a steady trend: the two averages narrow without crossing
+        // a fast wiggle on a steady trend: the two averages narrow without crossing; bars open at the close, so they can gap
         let w: Vec<crate::Row> = r.iter().enumerate().map(|(i, row)| {
             let c = |i: usize| { let t = i as f64; 100. + 0.3 * t + 20. * (t / 150.).sin() + 6. * (t / 3.).sin() };
-            let (o, c) = (c(i.saturating_sub(1)), c(i));
-            crate::Row { ticker: "T".into(), date: row.date.clone(), open: o, high: o.max(c) + 0.5, low: o.min(c) - 0.5, close: c, volume: Some(1000.) }
+            let c = c(i);
+            crate::Row { ticker: "T".into(), date: row.date.clone(), open: c, high: c + 0.5, low: c - 0.5, close: c, volume: Some(1000.) }
         }).collect();
         let wx = Ctx::new(&w, &w, &[]);
         for id in LIVE.iter().filter(|id| !id.contains("open_arms") && !id.contains("crb")) {
-            let x = if *id == "jjmtafm_madiff_pullback" { &wx } else { &x };
+            let x = if ["jjmtafm_madiff_pullback", "jjmtafm_gap_dip"].contains(id) { &wx } else { &x };
             let t = run(id, x, 0, r.len() - 1, &Params::new()).unwrap();
             assert!(!t.is_empty(), "{id}");
             assert!(t.windows(2).all(|w| w[0].exit_i <= w[1].legs[0].i), "{id}");
