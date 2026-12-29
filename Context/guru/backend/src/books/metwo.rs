@@ -12,6 +12,8 @@ pub const BOOK: &str = "metwo";
 pub const REVIEWED: &[&str] = &["metwo_macd_sar", "metwo_rsi50_sar", "metwo_roc_sar", "mewwot_spike_rev"];
 pub const TBOND_OCT: &str = "mewwot_tbond_oct";
 pub const BALANCE: &str = "mewwot_balance_step";
+pub const RSI9: &str = "mewwot_rsi9_double";
+pub const VOLB: &str = "mewwot_vol_break";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const TEST: &str = "F|Test method (p.62-63): \"Trades were executed on the close\"; \"No stops were used\"; stop and reverse; nine futures markets, 10 years of daily continuous data from April 2, 1984, to March 31, 1994";
@@ -59,6 +61,19 @@ The printed 15-year record holds on the continuous contract for 1985-1999 (15 of
                      "F|Re-entry is the same entry rule again (p.164); no other stop is printed"],
             notes: "[4 unstated choices] the long side is the mirror; one point of the book's 80-dollar stock = 1.25% of price; a turn = the average falls (rises) today and did not the day before; the exit is taken at the 78-minute close. \
 The HiLo Activator compares each close with the previous bar's average, as the other Gann cards do. The book shows one stock (America Online, 1999-2000); this runs on SPX and SPY 1-minute data, a declared adaptation.", claim: None },
+        StrategyDef { id: RSI9, name: "30-minute RSI(9) double bottom / double top, always in the market", group: "What Works in Online Trading · Saidenberg interview (pdf p.283-284)",
+            session: 0, dir: "Long/Short", status: Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "mewwot",
+            rules: &["F|\"an always-in-the-market system based on 30-minute price bars and a nine-bar relative strength index (RSI) with overbought and oversold lines of 70 and 30\" (pdf p.283)",
+                     "E|\"When the RSI moved below 30, I'd watch for the lowest value it reached ... Then I waited for it to move back above 30. If it made a bottom by coming down and then turning up, and the new bottom was within 10 RSI points of the initial bottom below 30, that was a basic buy signal\" (pdf p.283); a bottom further off stays working for a later one (p.283-284)",
+                     "X|\"I reversed the rules to generate sells\" (pdf p.284): always in the market, the opposite signal reverses"],
+            notes: "[4 unstated choices] (1) a bottom (top) is complete when the RSI is back above 30 (below 70); (2) fill at the open of the next 30-minute bar; (3) a signal uses up the working bottoms (tops); (4) SPY regular-session 30-minute bars stand in for the S&P futures. The interview also names a breakout component 'to get out of a trade' when the opposite signal did not come, and does not print it: it is MISSING here. Runs on SPY only.", claim: None },
+        StrategyDef { id: VOLB, name: "Day-trade volatility breakout from the open, after a gap", group: "What Works in Online Trading · Saidenberg interview (pdf p.285-287)",
+            session: 0, dir: "Long/Short", status: Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "mewwot",
+            rules: &["F|\"take an average of the ranges of the previous days, maybe two to four days, then multiply that average by a factor, maybe a third\" (pdf p.286)",
+                     "E|\"use today's open, and add and subtract that volatility amount to the open to get buy and sell levels for the day\", stop orders (pdf p.286)",
+                     "F|Traded only when the gap between today's open and yesterday's close is \"more than one-third the previous day's range\" (pdf p.286)",
+                     "X|Out on the close (\"An exit-on-close rule\", pdf p.285); protective stop half of one percent of the entry price, \"a reasonable percentage\" (pdf p.287)"],
+            notes: "[4 unstated choices] (1) 3 days of ranges (book 2-4); (2) the gap is measured from yesterday's close (the page also likes the high or low: option); (3) orders work all day (the page says certain times help, without naming them); (4) only the first side triggered each day. SPY 1-minute bars stand in for the S&P futures (declared application) and it runs on SPY only. A minute touching both levels goes to the one nearer its open.", claim: None },
         nt("metwo_stoch_obos", "Stochastic overbought/oversold, initial penetration or retracement", "Ch.5 · Simple tests (p.63-65, Table 5.1)",
            "only averages over a grid of lengths (4-64) and zones (5/95-45/55) are printed; no single setting is given",
            &["E|\"Buy when the indicator became oversold, sell when the indicator became overbought\" (p.62)"]),
@@ -74,6 +89,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "metwo_roc_sar" => ("metwo_sar", "Etzkorn oscillator stop-and-reverse tests", "ROC"),
         "mewwot_spike_rev" => ("mewwot_spike_rev", "Etzkorn spike-reversal day", "3% / 8 days"),
         BALANCE => (BALANCE, "Krausz balance step", "78-minute"),
+        RSI9 => (RSI9, "Saidenberg RSI(9) double bottom", "30-minute"),
+        VOLB => (VOLB, "Saidenberg day-trade volatility breakout", "open +/- range/3"),
         TBOND_OCT => (TBOND_OCT, "T-bond late-October seasonal", "Oct 23-31"),
         _ if id.starts_with("metwo_") || id.starts_with("mewwot_") => ("metwo_nt", "Etzkorn (held)", "-"),
         _ => return None,
@@ -88,6 +105,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "metwo_rsi50_sar" => vec![p("n", "RSI days (S&P 64; average 41)", 64., 4., 100., 1.)],
         "metwo_roc_sar" => vec![p("n", "ROC days (S&P 32; average 36)", 32., 4., 100., 1.)],
         TBOND_OCT => vec![],
+        RSI9 => vec![p("side", "Side: 0 both, 1 long only, -1 short only", 0., -1., 1., 1.)],
+        VOLB => vec![p("days", "Days of ranges averaged (book 2-4)", 3., 2., 4., 1.), p("gap", "Gap from: 0 yesterday's close; 1 yesterday's high or low", 0., 0., 1., 1.),
+            p("both", "1 = the other side may trade after the first", 0., 0., 1., 1.), p("side", "Side: 0 both, 1 long only, -1 short only", 0., -1., 1., 1.)],
         BALANCE => vec![p("point", "\"More than a point\" as % of price (book: 1 point on an 80-dollar stock = 1.25)", 1.25, 0., 5., 0.25)],
         "mewwot_spike_rev" => vec![p("spike", "Spike: high above (low below) yesterday's by % (Fig 5.15: 3; test 0.1-0.4)", 3., 0.1, 10., 0.1),
             p("rev", "Close beyond yesterday's close by % (Fig 5.15: 0; test 0.1-0.4)", 0., 0., 2., 0.1), p("hold", "Trading days held after the entry day (book 8)", 8., 1., 20., 1.),
@@ -98,7 +118,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !(reviewed(id) || id == TBOND_OCT || id == BALANCE) || from > to || to >= x.r.len() { return None; }
+    if !(reviewed(id) || [TBOND_OCT, BALANCE, RSI9, VOLB].contains(&id)) || from > to || to >= x.r.len() { return None; }
     if id == "mewwot_spike_rev" { return Some(spike_rev(x, from, to, p)); }
     if id == BALANCE {
         let Some(m) = x.minutes else { return Some(vec![]) };
@@ -106,6 +126,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         return Some(balance(x, &days, from, to, p.get("point").copied().unwrap_or(1.25) / 100.));
     }
     if id == TBOND_OCT { return Some(tbond_oct(x, from, to)); }
+    if id == RSI9 || id == VOLB {
+        let v = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+        return Some(if id == RSI9 { rsi9_double(x, from, to, v("side", 0.)) } else { vol_break(x, from, to, v("days", 3.).round().max(1.) as usize, v("gap", 0.) == 1., v("both", 0.) == 1., v("side", 0.)) });
+    }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.) as usize;
     let n = x.c.len();
     // the oscillator minus its equilibrium level: > 0 bullish side, < 0 bearish side
@@ -189,6 +213,91 @@ fn atr_stop(x: &Ctx, entry: usize, to: usize, d: f64) -> (usize, f64, String, bo
         }
     }
     (to, x.c[to], "open".into(), true)
+}
+
+/// The regular session's 1-minute bars of day `i`.
+fn session(x: &Ctx, i: usize) -> Vec<crate::intraday::Bar1> {
+    crate::intraday_w2b::day(x, i).map_or(vec![], |m| m.iter().copied().filter(|z| (570..960).contains(&z.m)).collect())
+}
+
+fn trade(d: f64, i: usize, px: f64, kind: &'static str) -> Trade {
+    Trade { dir: d, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: kind, signal_i: i, open: false, exits: vec![] }
+}
+
+/// Saidenberg in Etzkorn (2001) pdf p.283-284: two RSI(9) bottoms within 10 points buy, two tops sell; stop and reverse.
+fn rsi9_double(x: &Ctx, from: usize, to: usize, side: f64) -> Vec<Trade> {
+    let (mut c, mut bars) = (vec![], vec![]); // close; (day, open) per 30-minute bar
+    for i in 0..=to {
+        let m = session(x, i);
+        for b in crate::books::jcarter::chunk(&m, 30) { c.push(b[b.len() - 1].c); bars.push((i, b[0].o)); }
+    }
+    let r = rsi(&c, 9);
+    let (mut out, mut cur, mut order) = (vec![], None::<Trade>, 0f64);
+    // per side (0 = bottoms below 30, 1 = tops above 70): extreme of the running excursion, completed ones still working
+    let mut run = [None::<f64>; 2];
+    let mut held: [Vec<f64>; 2] = [vec![], vec![]];
+    for (k, &(i, open)) in bars.iter().enumerate() {
+        if order != 0. {
+            if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = open; t.signal_i = i; t.reason = "opposite signal".into(); out.push(t); }
+            if side == 0. || side == order { cur = Some(trade(order, i, open, "open")); }
+            order = 0.;
+        }
+        if !r[k].is_finite() { continue; }
+        for (s, d, v) in [(0, 1., r[k]), (1, -1., 100. - r[k])] {
+            // tops are read on 100 - RSI, so both sides are "below 30"
+            if v < 30. { run[s] = Some(run[s].map_or(v, |e: f64| e.min(v))); continue; }
+            if v == 30. { continue; }
+            let Some(e) = run[s].take() else { continue };
+            if held[s].iter().any(|a| (a - e).abs() <= 10.) {
+                held[s].clear();
+                if i >= from && cur.as_ref().map_or(true, |t| t.dir != d) { order = d; }
+            } else {
+                held[s].push(e);
+            }
+        }
+    }
+    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+
+/// Saidenberg pdf p.285-287: stops at the open +/- a third of the average range, only after a large enough gap; out on the close.
+fn vol_break(x: &Ctx, from: usize, to: usize, days: usize, extreme: bool, both: bool, side: f64) -> Vec<Trade> {
+    let mut out = vec![];
+    for i in from.max(days)..=to {
+        let p = i - 1;
+        let avg = (i - days..i).map(|j| x.h[j] - x.l[j]).sum::<f64>() / days as f64;
+        let m = session(x, i);
+        if m.is_empty() || !(avg > 0.) { continue; }
+        let o = m[0].o;
+        let gap = if extreme { (o - x.h[p]).max(x.l[p] - o) } else { (o - x.c[p]).abs() };
+        if !(gap > (x.h[p] - x.l[p]) / 3.) { continue; }
+        let mut levels: Vec<(f64, f64)> = [(1., o + avg / 3.), (-1., o - avg / 3.)].into_iter().filter(|l| side == 0. || side == l.0).collect();
+        let mut pos: Option<(Trade, f64)> = None;
+        for z in &m {
+            let mut entered = false;
+            if pos.is_none() {
+                let hit = levels.iter().copied().enumerate().filter(|(_, (d, lv))| d * ((if *d > 0. { z.h } else { z.l }) - lv) >= 0.)
+                    .min_by(|a, b| (a.1 .1 - z.o).abs().total_cmp(&(b.1 .1 - z.o).abs()));
+                if let Some((k, (d, lv))) = hit {
+                    let px = if d * (z.o - lv) > 0. { z.o } else { lv };
+                    pos = Some((trade(d, i, px, "stop"), px * (1. - d * 0.005)));
+                    entered = true;
+                    if both { levels.remove(k); } else { levels.clear(); }
+                }
+            }
+            if let Some((t, stop)) = &pos {
+                let (d, stop) = (t.dir, *stop);
+                if d * ((if d > 0. { z.l } else { z.h }) - stop) <= 0. {
+                    let mut t = pos.take().unwrap().0;
+                    t.exit_px = if !entered && d * (z.o - stop) < 0. { z.o } else { stop };
+                    t.reason = "stop".into();
+                    out.push(t);
+                }
+            }
+        }
+        if let Some((mut t, _)) = pos { t.exit_px = m[m.len() - 1].c; t.reason = "close".into(); out.push(t); }
+    }
+    out
 }
 
 /// The session's 1-minute bars (from 09:30) as 78-minute bars (open, high, low, close).
