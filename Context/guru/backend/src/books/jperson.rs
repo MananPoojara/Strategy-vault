@@ -8,7 +8,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const REVIEWED: &[&str] = &["jpcppt_ppma_close", "jpcppt_comas", "jpcgt_p3t", "jpcgt_fri1030", "jpcgt_ma_test", "jpcgt_star_engulf", "jpcgt_pillar"];
 /// R4 #1232: the three daily rules of the Complete Guide (the two minute rules are admitted by the intraday block).
-pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+pub const ADMISSION_CGT: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |d| d.book == "jpcgt" && reviewed(d.id) && !crate::intraday_ep::K6_SPY.contains(&d.id),
     label: "John L. Person shows these set-ups on futures charts; a run on any other instrument is a declared application",
     basis: "John L. Person, A Complete Guide to Technical Trading Tactics (2004) p.74-78 and p.159-164 (PDF pages), page text read; lane K6, R4 #1232",
