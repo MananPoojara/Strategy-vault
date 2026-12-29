@@ -16,3 +16,13 @@ it("keeps every link, the active page, the account menu and the phone menu",asyn
  const viewer=renderToStaticMarkup(<AppHeader account={{user:{id:"v",name:"Ann",role:"viewer",email:""},settings:{}} as never} snapshot={snapshot}/>);
  expect(viewer).not.toContain("/admin.html");
 });
+it("offers the colour palettes and keeps the choice in this browser",async()=>{
+ const {PALETTES,choosePalette,savedPalette}=await import("../src/app/theme");
+ const {readFileSync}=await import("node:fs");
+ const css=readFileSync("src/styles.css","utf8"),index=readFileSync("index.html","utf8");
+ for(const p of PALETTES){expect(css).toContain(`:root[data-theme="${p.id}"] {--bg:`);expect(index).toContain(`"${p.id}"`);}
+ const changeTheme=vi.fn();window.VaultRuntime={changeTheme} as never;
+ localStorage.removeItem("vault-palette");expect(savedPalette()).toBe("plum");
+ choosePalette("forest");expect(savedPalette()).toBe("forest");expect(changeTheme).toHaveBeenCalledWith("forest");
+ localStorage.setItem("vault-palette","midnight");expect(savedPalette()).toBe("plum");localStorage.removeItem("vault-palette");
+});

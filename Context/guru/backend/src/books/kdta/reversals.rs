@@ -1,7 +1,8 @@
-//! R4 #1034/#1035: Kirkpatrick ch.17 reversal patterns and the Crabel stretch breakout on daily bars.
-//! Every number the book leaves out is a declared [Choice] on the card.
-//! Python reference: authors/conv-1123/k6-kdta/ref_rev.py.
+//! R4 #1034/#1035, corrected by R4 #1199: Kirkpatrick ch.17 reversal patterns (daily bars) and the Crabel stretch breakout
+//! (1-minute bars). No stop the book does not name; an order with no printed life works until a newer signal replaces it (#1061).
+//! Python reference: authors/conv-1123/k6-kdta/ref_1199.py.
 use crate::connors::{Ctx, Leg, Trade};
+use crate::intraday::Bar1;
 
 /// An order or an entry. `limit`: fills on a move against the direction; else a stop order.
 #[derive(Clone, Copy)]
@@ -11,7 +12,20 @@ fn trade(dir: f64, i: usize, px: f64, xi: usize, xp: f64, why: &str, kind: &'sta
     Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: i, open, exits: vec![] }
 }
 
-pub fn trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+/// First level touched on the day's minutes; `None` when neither is, or one minute bar reaches both (order unknown).
+fn first_touch(m: &[Bar1], st: f64) -> Option<(f64, f64)> {
+    let open = m.first()?.o;
+    let (up, dn) = (open + st, open - st);
+    let z = m.iter().find(|z| z.h >= up || z.l <= dn)?;
+    match (z.h >= up, z.l <= dn) {
+        (true, false) => Some((1.0, up.max(z.o))),
+        (false, true) => Some((-1.0, dn.min(z.o))),
+        _ => None,
+    }
+}
+
+/// `alt`: hook = the second hook; three crows = entry inside the first bar. `long`: three crows, long bodies only.
+pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, alt: bool, long: bool) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let body = |j: usize| (c[j] - o[j]).abs();
     let inside = |i: usize| h[i] < h[i - 1] && l[i] > l[i - 1];
@@ -24,10 +38,12 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
             let nr4 = (s - 3..s).all(|j| h[s] - l[s] < h[j] - l[j]);
             if !(nr4 || inside(s) || hook(s, 1.0) || hook(s, -1.0)) { continue; }
             let st = (s - 9..=s).map(|j| (h[j] - o[j]).min(o[j] - l[j])).sum::<f64>() / 10.0;
-            let (up, dn) = (o[i] + st, o[i] - st);
-            if st <= 0.0 || (h[i] >= up) == (l[i] <= dn) { continue; } // neither, or both with the order unknown
-            let (d, px) = if h[i] >= up { (1.0, up) } else { (-1.0, dn) };
-            out.push(trade(d, i, px, i, c[i], "close of the entry day", "stop", false));
+            if st <= 0.0 || x.minutes.is_none() { continue; }
+            let open = crate::intraday::session_open(&x.r[i].ticker, &x.r[i].date);
+            let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
+            let m: Vec<Bar1> = m.into_iter().filter(|z| z.m >= open).collect();
+            let Some((d, px)) = first_touch(&m, st) else { continue };
+            out.push(crate::intraday::day_trade(d, i, px, i, m[m.len() - 1].c, "close of the entry day", "stop", false));
         }
         return out;
     }
@@ -70,44 +86,50 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                 // d = -1: three black crows after a rise; +1: three white soldiers after a fall
                 let a = i - 2;
                 let avg = (a - 10..a).map(body).sum::<f64>() / 10.0;
-                let long_bars = (a..=i).all(|j| d * (c[j] - o[j]) > 0.0 && body(j) > avg && (if d < 0.0 { c[j] - l[j] } else { h[j] - c[j] }) <= 0.25 * (h[j] - l[j]));
+                let bars = (a..=i).all(|j| d * (c[j] - o[j]) > 0.0 && (!long || body(j) > avg) && (if d < 0.0 { c[j] - l[j] } else { h[j] - c[j] }) <= 0.25 * (h[j] - l[j]));
                 let within = (a + 1..=i).all(|j| o[j] >= o[j - 1].min(c[j - 1]) && o[j] <= o[j - 1].max(c[j - 1]));
-                if long_bars && within && d * (c[a - 11] - c[a - 1]) > 0.0 {
-                    let stop = (a..=i).map(|j| if d < 0.0 { h[j] } else { l[j] }).fold(c[i], |m: f64, v| if d < 0.0 { m.max(v) } else { m.min(v) });
-                    orders = vec![Order { dir: d, level: o[a + 1], limit: true, last: i + 10, stop, target: d * f64::INFINITY, bars: 10 }];
+                if bars && within && d * (c[a - 11] - c[a - 1]) > 0.0 {
+                    orders = vec![Order { dir: d, level: o[if alt { a } else { a + 1 }], limit: true, last: usize::MAX, stop: -d * f64::INFINITY, target: d * f64::INFINITY, bars: 10 }];
                 }
             },
-            "kdta_island" if i >= from + 61 => for d in [1.0, -1.0] {
+            "kdta_island" if i >= from + 42 => for d in [1.0, -1.0] {
                 // d = 1: bottom (gap down, island, gap up at i)
                 let gap_up = if d > 0.0 { l[i] > h[i - 1] } else { h[i] < l[i - 1] };
                 if !gap_up { continue; }
-                let found = (i - 20..i).rev().find(|&a| {
+                // walk back over the island; every bar stays beyond both gap edges, however long it lasts
+                let (mut a, mut top, mut found) = (i, -d * f64::INFINITY, None);
+                while a > from + 41 {
+                    a -= 1;
+                    let far_side = if d > 0.0 { h[a] } else { l[a] };
+                    if d * (far_side - top) > 0.0 { top = far_side; }
+                    if d * (top - if d > 0.0 { l[i] } else { h[i] }) >= 0.0 { break; }
                     let first = if d > 0.0 { h[a] < l[a - 1] } else { l[a] > h[a - 1] };
-                    let apart = (a..i).all(|j| if d > 0.0 { h[j] < l[a - 1].min(l[i]) } else { l[j] > h[a - 1].max(h[i]) });
-                    first && apart && d * (c[a - 41] - c[a - 1]) > 0.0
-                });
+                    if first && d * (top - if d > 0.0 { l[a - 1] } else { h[a - 1] }) < 0.0 && d * (c[a - 41] - c[a - 1]) > 0.0 { found = Some(a); break; }
+                }
                 let Some(a) = found else { continue };
                 let far = |v: &[f64]| v.iter().copied().fold(v[0], |m: f64, y| if d > 0.0 { m.min(y) } else { m.max(y) });
                 let ext = far(if d > 0.0 { &l[a..i] } else { &h[a..i] });
-                let before = far(if d > 0.0 { &l[a - 20..a] } else { &h[a - 20..a] });
+                let before = far(if d > 0.0 { &l[a - 40..a] } else { &h[a - 40..a] });
                 if d * (before - ext) > 0.0 {
-                    orders = vec![Order { dir: d, level: if d > 0.0 { l[i] } else { h[i] }, limit: true, last: i + 10, stop: ext, target: d * f64::INFINITY, bars: 20 }];
+                    orders = vec![Order { dir: d, level: if d > 0.0 { l[i] } else { h[i] }, limit: true, last: usize::MAX, stop: ext, target: d * f64::INFINITY, bars: 20 }];
                 }
             },
-            "kdta_naked_bar" if i >= from + 2 => for d in [1.0, -1.0] {
+            "kdta_naked_bar" if i >= from + 12 => for d in [1.0, -1.0] {
                 let n = i - 1;
                 let naked = if d > 0.0 { c[n] < l[n - 1] && c[n] < o[n] } else { c[n] > h[n - 1] && c[n] > o[n] };
-                if naked && inside(i) && d * (o[i] - c[n]) > 0.0 {
-                    let (level, stop) = if d > 0.0 { (h[i], l[i]) } else { (l[i], h[i]) };
-                    orders = vec![Order { dir: d, level, limit: false, last: i + 1, stop, target: d * f64::INFINITY, bars: 5 }];
+                // the trend it reverses: the close before the naked bar against 10 bars earlier
+                if naked && d * (c[n - 11] - c[n - 1]) > 0.0 && inside(i) && d * (o[i] - c[n]) > 0.0 {
+                    orders = vec![Order { dir: d, level: if d > 0.0 { h[i] } else { l[i] }, limit: false, last: usize::MAX, stop: -d * f64::INFINITY, target: d * f64::INFINITY, bars: 5 }];
                 }
             },
             "kdta_hook" if i >= from + 3 => for d in [-1.0, 1.0] {
-                // d = -1: the hook after a run up
-                let run = (i - 2..i).all(|j| d * (h[j - 1] - h[j]) > 0.0 && d * (l[j - 1] - l[j]) > 0.0);
-                if run && hook(i, d) {
-                    let (level, stop) = if d < 0.0 { (l[i], h[i]) } else { (h[i], l[i]) };
-                    orders = vec![Order { dir: d, level, limit: false, last: i + 1, stop, target: d * f64::INFINITY, bars: 5 }];
+                // d = -1: the hook after a run up (second hook: the bar that looks like a top, bought back above the previous close)
+                let order = |dir: f64, level: f64| Order { dir, level, limit: false, last: usize::MAX, stop: -dir * f64::INFINITY, target: dir * f64::INFINITY, bars: 5 };
+                if alt {
+                    let against = if d < 0.0 { c[i] < o[i] } else { c[i] > o[i] };
+                    if hook(i, d) && against { orders = vec![order(-d, c[i - 1])]; }
+                } else if (i - 2..i).all(|j| d * (h[j - 1] - h[j]) > 0.0 && d * (l[j - 1] - l[j]) > 0.0) && hook(i, d) {
+                    orders = vec![order(d, if d < 0.0 { l[i] } else { h[i] })];
                 }
             },
             "kdta_dead_cat" if i >= from + 3 => {
@@ -118,9 +140,11 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                     else if i > m + 10 { cat = None; }
                     else if i >= m + 2 && c[i] < l[i - 1] {
                         let top = (m + 1..=i).map(|j| h[j]).fold(l[m], f64::max);
+                        let vol = |a: usize, b: usize| (a..b).map(|j| x.r[j].volume.filter(|v| *v > 0.0).unwrap_or(f64::NAN)).sum::<f64>() / (b - a) as f64;
                         cat = None;
-                        if pos.is_none() && c[i] > l[m] && top > c[i] {
-                            pos = Some((i, c[i], Order { dir: -1.0, level: c[i], limit: false, last: i, stop: top, target: l[m], bars: 20 }, "close"));
+                        // p.390: the rally comes on lesser volume than the sell-off (the three bars ending at the low)
+                        if pos.is_none() && top > c[i] && vol(m + 1, i) < vol(m.saturating_sub(2), m + 1) {
+                            pos = Some((i, c[i], Order { dir: -1.0, level: c[i], limit: false, last: i, stop: top, target: f64::NEG_INFINITY, bars: 20 }, "close"));
                         }
                     }
                 }
@@ -130,4 +154,17 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     }
     if let Some((e, px, q, kind)) = pos { out.push(trade(q.dir, e, px, to, c[to], "open", kind, true)); }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn b(m: u16, o: f64, h: f64, l: f64, c: f64) -> Bar1 { Bar1 { m, o, h, l, c } }
+    #[test]
+    fn stretch_takes_the_first_level_and_skips_a_bar_that_reaches_both() {
+        let open = b(570, 100.0, 100.5, 99.5, 100.0);
+        assert_eq!(first_touch(&[open, b(571, 100.0, 101.2, 100.0, 101.0), b(572, 101.0, 101.0, 98.0, 98.0)], 1.0), Some((1.0, 101.0)));
+        assert_eq!(first_touch(&[open, b(571, 98.5, 98.6, 98.0, 98.2)], 1.0), Some((-1.0, 98.5)));
+        assert_eq!(first_touch(&[open, b(571, 100.0, 101.5, 98.5, 100.0)], 1.0), None);
+    }
 }

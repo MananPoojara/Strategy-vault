@@ -330,7 +330,8 @@ fn pivot_day(m: &[crate::intraday::Bar1], daily: &[f64; 7], higher: &[f64], pc: 
         *losers = if pnl < 0. { *losers + 1 } else { 0 };
         (d, e, parts, why)
     };
-    let touches = |z: &crate::intraday::Bar1, d: f64, b: f64| d * (if d > 0. { z.l } else { z.h }) <= d * b;
+    // a bar that reaches the level exactly counts (float tolerance), for stops and resting orders
+    let touches = |z: &crate::intraday::Bar1, d: f64, b: f64| d * (if d > 0. { z.l - b } else { z.h - b }) <= 1e-9;
     for z in m {
         if let Some((d, e, st, k, first_half)) = pos {
             let left = if first_half.is_some() { 0.5 } else { 1. };
@@ -434,7 +435,7 @@ fn gap_day(m: &[crate::intraday::Bar1], pc: f64, half: bool, side: f64) -> Optio
     for z in m {
         let (bad, good) = if d > 0. { (z.l, z.h) } else { (z.h, z.l) };
         let left = if parts.is_empty() { 1. } else { 0.5 };
-        if d * (bad - st) <= 0. { // worst case: the stop before a target
+        if d * (bad - st) <= 1e-9 { // worst case: the stop before a target; a bar that touches it exactly counts
             parts.push((if d * (z.o - st) <= 0. { z.o } else { st }, left));
             return Some((d, e, parts, "stop"));
         }

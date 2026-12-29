@@ -26,7 +26,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let pd = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    (id == "lbrpt_first_hour").then(|| vec![pd("or_min", "Morning range, minutes from the session open (60; the book allows 45-120)", 60., 45., 120., 5.)])
+    (id == "lbrpt_first_hour").then(|| vec![pd("or_min", "Morning range, minutes from the session open (60; the book allows 45-120)", 60., 45., 120., 5.), pd("failed", "1 = a failed break is traded the other way: the stop-and-reverse sits one tick back inside the broken level, not at the far end of the range (Farley p.198)", 0., 0., 1., 1.)])
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -76,6 +76,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if x.minutes.is_none() { return Some(vec![]); }
     let or_min = super::jb624::getp(id, p, "or_min").round().clamp(45., 120.) as u16;
     let tick = x.market_tick();
+    let failed = super::jb624::getp(id, p, "failed") >= 0.5;
     let mut out = vec![];
     for i in from..=to {
         let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
@@ -84,7 +85,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if a.is_empty() || b.is_empty() { continue; }
         let (hh, ll) = (a.iter().map(|z| z.h).fold(f64::MIN, f64::max), a.iter().map(|z| z.l).fold(f64::MAX, f64::min));
         let rest: Vec<Bar1> = b.iter().map(|z| **z).collect();
-        let s = W { lv: [hh + tick, ll - tick], stop: [ll - tick, hh + tick], pos: None, rev: false, done: vec![] };
+        let s = W { lv: [hh + tick, ll - tick], stop: if failed { [hh - tick, ll + tick] } else { [ll - tick, hh + tick] }, pos: None, rev: false, done: vec![] };
         let (amb, mut s) = ep6::walk_minutes(&rest, a[a.len() - 1].c, s, &|st: &mut W, sg: &[Seg]| walk(st, sg, i));
         let note = |z: &mut Trade, amb: bool| if amb { z.reason.push_str(super::as51ts::AMB); };
         for (q, px) in std::mem::take(&mut s.done) { let mut z = day_trade(q.d, q.ei, q.ep, i, px, "stop-and-reverse", "stop", false); note(&mut z, amb || q.amb); out.push(z); }
@@ -166,5 +167,13 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn failed_break_reverses_as_soon_as_price_is_back_inside_the_range() {
+        let (x, _) = ctx(&day(&[(100.5, 101.5, 100.5, 101.4), (101.4, 101.4, 100.6, 100.7)]));
+        let q = Params::from([("failed".to_string(), 1.)]);
+        let t = run("lbrpt_first_hour", &x, 0, 1, &q).unwrap();
+        let t: Vec<(f64, f64, f64)> = t.iter().map(|z| (z.dir, (z.legs[0].px * 100.).round(), (z.exit_px * 100.).round())).collect();
+        assert_eq!(t, [(1., 10101., 10099.), (-1., 10099., 10070.)]);
     }
 }

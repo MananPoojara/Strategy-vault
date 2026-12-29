@@ -175,7 +175,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == ROLL { return Some(vec![ParamDef { key: "level", label: "Upper extreme of the averaged RSI (the lower one is 100 minus it)", def: 80., min: 60., max: 90., step: 5. },
         ParamDef { key: "exit", label: "0 = held to the opposite signal (no stop); 1 = close when the averaged RSI is back at 50", def: 0., min: 0., max: 1., step: 1. }]); }
     if id != ID && id != NR72 { return None; }
-    Some(vec![ParamDef { key: "tk", label: "Entry and stop offset beyond the NR7 extremes, price units (one tick, 0.01)", def: 0.01, min: 0., max: 0.1, step: 0.01 }])
+    Some(vec![ParamDef { key: "tk", label: "Entry and stop offset beyond the NR7 extremes, price units (one tick, 0.01)", def: 0.01, min: 0., max: 0.1, step: 0.01 },
+        ParamDef { key: "expand", label: "1 = also out at the close of the first expansion bar, the widest of 7 (Farley p.241, exit as price expands)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "bear", label: "1 = short side only, after a 20-bar fall in a stock that did worse than the market over those bars (Farley p.292-293)", def: 0., min: 0., max: 1., step: 1. }])
 }
 
 /// (middle average, 2 standard deviations) of the n closes ending at bar i.
@@ -505,28 +507,33 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = Vec::new();
     let nr7 = |i: usize| (1..7).all(|k| rg(i) < rg(i - k));
     let two = id == NR72;
+    let (expand, bear) = (p.get("expand").copied().unwrap_or(0.) >= 1., p.get("bear").copied().unwrap_or(0.) >= 1.);
+    // Farley's bear hug: a selloff and low relative strength, both over 20 bars (length ours)
+    let weak = |t: usize| t >= 20 && x.c[t] < x.c[t - 20] && x.c[t] / x.c[t - 20] < x.bench_c[t] / x.bench_c[t - 20];
     let mut t = from.max(7); // bar 7 is the first with two NR7 bars behind it
     while t < to {
         // NR7 bar t: strictly the narrowest of the last 7 bars
-        if !nr7(t) || (two && !nr7(t - 1)) { t += 1; continue; }
+        if !nr7(t) || (two && !nr7(t - 1)) || (bear && !weak(t)) { t += 1; continue; }
         // order levels, then the protective stops (the coil's are the other order's level; NR7-2's sit beyond the first NR7 bar)
         let (hi, lo) = if two { (x.h[t - 4..=t].iter().fold(f64::MIN, |a, &b| a.max(b)) + tk, x.l[t - 4..=t].iter().fold(f64::MAX, |a, &b| a.min(b)) - tk) } else { (x.h[t] + tk, x.l[t] - tk) };
         let (long_stop, short_stop) = if two { (x.l[t - 1] - tk, x.h[t - 1] + tk) } else { (lo, hi) };
         let e = t + 1;
-        let (lg, sh) = (x.h[e] >= hi, x.l[e] <= lo);
+        let (lg, sh) = (!bear && x.h[e] >= hi, x.l[e] <= lo);
         let side = if lg && sh { if x.o[e] >= hi { 1. } else if x.o[e] <= lo { -1. } else if crate::intraday_ep6::ts_high_first(x.o[e], hi, lo) { 1. } else { -1. } } else if lg { 1. } else if sh { -1. } else { t += 1; continue };
         let ep = if side > 0. { x.o[e].max(hi) } else { x.o[e].min(lo) };
         let mut stop = if side > 0. { long_stop } else { short_stop };
         let mut done: Option<(usize, f64)> = None;
         let mut j = e;
+        let mut expanded = false;
         while j <= to {
             if j > e { if side > 0. { stop = stop.max(x.l[j - 1]); } else { stop = stop.min(x.h[j - 1]); } }
             let hit = if side > 0. { x.l[j] <= stop } else { x.h[j] >= stop };
             if hit { let px = if j == e { stop } else if side > 0. { x.o[j].min(stop) } else { x.o[j].max(stop) }; done = Some((j, px)); break; }
+            if expand && (1..7).all(|k| rg(j) > rg(j - k)) { done = Some((j, x.c[j])); expanded = true; break; }
             j += 1;
         }
         match done {
-            Some((jj, px)) => { out.push(day_trade(side, e, ep, jj, px, "stop", "stop", false)); t = jj + 1; }
+            Some((jj, px)) => { out.push(day_trade(side, e, ep, jj, px, if expanded { "expansion bar" } else { "stop" }, "stop", false)); t = jj + 1; }
             None => { out.push(day_trade(side, e, ep, to, x.c[to], "open", "stop", true)); break; }
         }
     }
@@ -537,6 +544,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     /// R4 #974 (invented prices): 32.65 is midway between the two orders 32.82 and 32.48, but float says nearer the lower.
+    #[test]
+    fn coil_expansion_exit_and_bear_side_only() {
+        let mk = |v: Vec<(f64, f64, f64, f64)>| -> Vec<crate::Row> { v.into_iter().enumerate().map(|(i, (o, h, l, c))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect() };
+        // 7 wide bars, an NR7, then a wide bar up through the sell-side's other order
+        let rows = mk([vec![(10., 11., 9., 10.); 7], vec![(10., 10.2, 9.8, 10.), (10., 13., 9.9, 12.5), (12.5, 12.6, 12.4, 12.5)]].concat());
+        let t = run("fmnr7_coil", &Ctx::new(&rows, &rows, &[]), 0, 9, &Params::from([("expand".to_string(), 1.)])).unwrap();
+        assert_eq!((t[0].dir, t[0].exit_i, t[0].exit_px), (1., 8, 12.5));
+        assert!(run("fmnr7_coil", &Ctx::new(&rows, &rows, &[]), 0, 9, &Params::from([("bear".to_string(), 1.)])).unwrap().is_empty());
+    }
     #[test]
     fn an_open_midway_takes_the_long_side_despite_rounding() {
         let mut b = [vec![(32.6, 33.2, 32.2, 32.6); 7], vec![(32.73, 32.81, 32.49, 32.63), (32.65, 32.84, 32.41, 32.82)]].concat();

@@ -29,14 +29,15 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let pd = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     (id == "nasspiv_pivot").then(|| vec![pd("off_ticks", "Entry / stop offset from the pivot, ticks (1) [labelled]", 1., 1., 20., 1.),
         pd("be_pct", "Favourable move that moves the stop to the entry, % of entry (0.2: 2.5 ES points) [labelled]", 0.2, 0.05, 2., 0.05),
-        pd("r1_exit", "0 = stop to just inside R1 and ride; 1 = exit at R1/S1 [labelled option]", 0., 0., 1., 1.),
-        pd("max_trades", "Trades per session (1) [labelled]", 1., 1., 5., 1.)])
+        pd("r1_exit", "0 = stop to just inside R1 and ride; 1 = exit at R1/S1; 2 = half out at R1/S1, the rest as 0 [labelled option]", 0., 0., 2., 1.),
+        pd("max_trades", "Trades per session (1) [labelled]", 1., 1., 5., 1.),
+        pd("frame", "Pivot from the prior 0 = session, 1 = week, 2 = month (p.226-227), traded the same way [labelled option]", 0., 0., 2., 1.)])
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Pos { d: f64, ei: usize, ep: f64, stop: f64, be_done: bool, r1_done: bool, amb: bool }
+struct Pos { d: f64, ei: usize, ep: f64, stop: f64, be_done: bool, r1_done: bool, amb: bool, half: Option<f64> }
 #[derive(Clone)]
-struct W { p: f64, off: f64, tgt: [f64; 2], be: f64, r1_exit: bool, max: u32, n: u32, lg: bool, sh: bool, pos: Option<Pos>, done: Vec<(Pos, f64, &'static str)> }
+struct W { p: f64, off: f64, tgt: [f64; 2], be: f64, r1_exit: u8, max: u32, n: u32, lg: bool, sh: bool, pos: Option<Pos>, done: Vec<(Pos, f64, &'static str)> }
 
 /// A level reached on segment g moving `up` (already beyond at the start counts): fill at the level, or at the end of a gap.
 fn reach(g: &Seg, lv: f64, up: bool) -> Option<f64> {
@@ -72,8 +73,9 @@ fn walk(s: &mut W, segs: &[Seg], i: usize) -> Vec<Ev> {
                 } else {
                     q.r1_done = true;
                     ev.push(Ev { k: 3, px: lv, up: d > 0.0 });
-                    if s.r1_exit { s.done.push((q, px, "target")); s.pos = None; }
+                    if s.r1_exit == 1 { s.done.push((q, px, "target")); s.pos = None; }
                     else {
+                        if s.r1_exit == 2 { q.half = Some(px); }
                         q.stop = if d > 0.0 { q.stop.max(lv - s.off) } else { q.stop.min(lv + s.off) };
                         s.pos = Some(q);
                     }
@@ -87,7 +89,7 @@ fn walk(s: &mut W, segs: &[Seg], i: usize) -> Vec<Ev> {
             let lv = [if s.lg { s.p + s.off } else { f64::NAN }, if s.sh { s.p - s.off } else { f64::NAN }];
             let Some((k, px)) = (0..2).find_map(|k| reach(&g, lv[k], k == 0).map(|px| (k, px))) else { break };
             let d = if k == 0 { 1.0 } else { -1.0 };
-            s.pos = Some(Pos { d, ei: i, ep: px, stop: if k == 0 { s.p - s.off } else { s.p + s.off }, be_done: false, r1_done: false, amb: false });
+            s.pos = Some(Pos { d, ei: i, ep: px, stop: if k == 0 { s.p - s.off } else { s.p + s.off }, be_done: false, r1_done: false, amb: false, half: None });
             s.n += 1;
             if k == 0 { s.lg = false; } else { s.sh = false; }
             ev.push(Ev { k: 0, px, up: d > 0.0 });
@@ -99,24 +101,44 @@ fn walk(s: &mut W, segs: &[Seg], i: usize) -> Vec<Ev> {
 
 fn round_to(v: f64, t: f64) -> f64 { (v / t + 0.5).floor() * t }
 
+/// High, low, close of the session (frame 0), week (1) or month (2) before row i, from the minute files; None if a day is missing.
+fn prior(x: &Ctx, i: usize, frame: u8) -> Option<(f64, f64, f64)> {
+    let key = |j: usize| match frame { 0 => j as i64, 1 => super::atm00::week_of(&x.r[j].date), _ => x.r[j].date[..7].replace('-', "").parse().unwrap_or(0) };
+    let last = (0..i).rev().find(|&j| key(j) != key(i))?;
+    let (mut h, mut l, mut c) = (f64::MIN, f64::MAX, f64::NAN);
+    for j in (0..=last).rev().take_while(|&j| key(j) == key(last)) {
+        let pm = crate::intraday_w2b::day(x, j)?;
+        if pm.is_empty() { return None; }
+        for z in pm.iter() { (h, l) = (h.max(z.h), l.min(z.l)); }
+        if j == last { c = pm[pm.len() - 1].c; }
+    }
+    Some((h, l, c))
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != "nasspiv_pivot" || to >= x.c.len() || from > to { return None; }
     if x.minutes.is_none() { return Some(vec![]); }
     let g = |k: &str| super::jb624::getp(id, p, k);
-    let (off_ticks, be, r1_exit, max) = (g("off_ticks").round().max(1.), g("be_pct"), g("r1_exit") >= 0.5, g("max_trades").round().max(1.) as u32);
+    let (off_ticks, be, r1_exit, max) = (g("off_ticks").round().max(1.), g("be_pct"), g("r1_exit").round() as u8, g("max_trades").round().max(1.) as u32);
     let tick = x.market_tick();
+    let frame = g("frame").round() as u8;
     let mut out = vec![];
     for i in from.max(1)..=to {
-        let (Some(m), Some(pm)) = (crate::intraday_w2b::day(x, i), crate::intraday_w2b::day(x, i - 1)) else { continue };
-        if m.is_empty() || pm.is_empty() { continue; }
-        let (h, l, c) = (pm.iter().map(|z| z.h).fold(f64::MIN, f64::max), pm.iter().map(|z| z.l).fold(f64::MAX, f64::min), pm[pm.len() - 1].c);
+        let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
+        let Some((h, l, c)) = prior(x, i, frame) else { continue };
+        if m.is_empty() { continue; }
         let pv = (h + l + c) / 3.0;
         let s = W { p: round_to(pv, tick), off: off_ticks * tick, tgt: [round_to(2.0 * pv - l, tick), round_to(2.0 * pv - h, tick)], be, r1_exit, max, n: 0, lg: false, sh: false, pos: None, done: vec![] };
         let ms: Vec<Bar1> = m.iter().copied().collect();
         let (amb, mut s) = ep6::walk_minutes(&ms, ms[0].o, s, &|st: &mut W, sg: &[Seg]| walk(st, sg, i));
         let note = |z: &mut Trade, amb: bool| if amb { z.reason.push_str(super::as51ts::AMB); };
-        for (q, px, why) in std::mem::take(&mut s.done) { let mut z = day_trade(q.d, q.ei, q.ep, i, px, why, "stop", false); note(&mut z, amb || q.amb); out.push(z); }
-        if let Some(q) = s.pos { let mut z = day_trade(q.d, q.ei, q.ep, i, ms[ms.len() - 1].c, "square-off", "stop", false); note(&mut z, amb || q.amb); out.push(z); }
+        let last = s.pos.map(|q| (q, ms[ms.len() - 1].c, "square-off"));
+        for (q, px, why) in std::mem::take(&mut s.done).into_iter().chain(last) {
+            let mut z = day_trade(q.d, q.ei, q.ep, i, px, why, "stop", false);
+            if let Some(h) = q.half { (z.exit_px, z.exits) = ((h + px) / 2., vec![(i, h, 0.5), (i, px, 0.5)]); }
+            note(&mut z, amb || q.amb);
+            out.push(z);
+        }
     }
     Some(out)
 }
@@ -128,16 +150,17 @@ mod tests {
     type B = (f64, f64, f64, f64);
 
     /// Two SPY days: 2020-01-07 (the pivot day) and 2020-01-08, minutes one per minute from 09:30.
-    fn ctx(prev: &[B], day: &[B]) -> (Ctx<'static>, &'static [Row]) {
+    fn ctx(prev: &[B], day: &[B]) -> (Ctx<'static>, &'static [Row]) { ctx_on(["2020-01-07", "2020-01-08"], prev, day) }
+    fn ctx_on(dates: [&str; 2], prev: &[B], day: &[B]) -> (Ctx<'static>, &'static [Row]) {
         let mk = |d: &str| Row { ticker: "SPY".into(), date: d.into(), open: 100.0, high: 101.0, low: 99.0, close: 100.0, volume: None };
-        let rows: &'static [Row] = Box::leak(vec![mk("2020-01-07"), mk("2020-01-08")].into_boxed_slice());
+        let rows: &'static [Row] = Box::leak(vec![mk(dates[0]), mk(dates[1])].into_boxed_slice());
         let mut x = Ctx::new(rows, rows, &[]);
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!("nasspiv{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
         std::fs::create_dir_all(&dir).unwrap();
         let head = "Date,Time,Open,High,Low,Close\n";
         let (mut body, mut idx) = (String::from(head), String::from("Date,offset,bytes\n"));
-        for (d, bars) in [("2020-01-07", prev), ("2020-01-08", day)] {
+        for (d, bars) in [(dates[0], prev), (dates[1], day)] {
             let a = body.len();
             for (k, b) in bars.iter().enumerate() { let m = 570 + k; body.push_str(&format!("{d},{:02}:{:02},{},{},{},{}\n", m / 60, m % 60, b.0, b.1, b.2, b.3)); }
             idx.push_str(&format!("{d},{a},{}\n", body.len() - a));
@@ -163,6 +186,14 @@ mod tests {
         assert_eq!(t.len(), 1, "{t:?}");
         is(&t[0], 1.0, 100.34, 100.4, "square-off");
     }
+    /// Friday 2020-01-03 is the prior week of Tuesday 01-07: the same pivot and trade with frame 1; same month, so none with frame 2.
+    #[test]
+    fn weekly_pivot_comes_from_the_prior_week() {
+        let (x, _r) = ctx_on(["2020-01-03", "2020-01-07"], &PREV, &[(99.9, 100.0, 99.8, 99.9), (99.9, 100.5, 99.9, 100.4)]);
+        let t = run("nasspiv_pivot", &x, 0, 1, &Params::from([("frame".to_string(), 1.)])).unwrap();
+        is(&t[0], 1.0, 100.34, 100.4, "square-off");
+        assert!(run("nasspiv_pivot", &x, 0, 1, &Params::from([("frame".to_string(), 2.)])).unwrap().is_empty());
+    }
     /// After the entry the price falls back through P minus a tick: stopped at 100.32.
     #[test]
     fn stopped_just_under_the_pivot() {
@@ -176,6 +207,11 @@ mod tests {
         let day = [(99.9, 100.0, 99.8, 99.9), (99.9, 103.0, 99.9, 102.9), (102.9, 102.9, 102.0, 102.1)];
         is(&one(&day, &[("r1_exit", 1.0)])[0], 1.0, 100.34, 102.67, "target");
         is(&one(&day, &[])[0], 1.0, 100.34, 102.66, "stop");
+        let t = one(&day, &[("r1_exit", 2.0)]);
+        is(&t[0], 1.0, 100.34, (102.67 + 102.66) / 2.0, "stop");
+        assert_eq!(t[0].exits.len(), 2);
+        // 2020-01-07 and 01-08 share a week and a month: no earlier one, so no weekly or monthly pivot
+        assert!(one(&day, &[("frame", 1.0)]).is_empty() && one(&day, &[("frame", 2.0)]).is_empty());
     }
     /// Breakeven: +0.2% moves the stop to the entry, so a fall back to it exits at the entry price.
     #[test]

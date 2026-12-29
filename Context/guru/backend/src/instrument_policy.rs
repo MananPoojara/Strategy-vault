@@ -378,7 +378,7 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
         };
         return Some(Issue{status:"needs_data",note:format!("Not published on {ticker}: this card runs only on SPY. {why}")});
     }
-    if def.id=="kdta_gap_3bar" { // lane K6, R4 #1047 (#472/#476)
+    if matches!(def.id,"kdta_gap_3bar"|"kdta_crabel_stretch") { // lane K6, R4 #1047 (#472/#476), #1199
         return Some(Issue{status:"needs_data",note:format!("This day trade runs on the tradable SPY 1-minute bars and the NIFTY futures 1-minute series only; {ticker} cash-index minutes are never used (R4 #472, #476), so no {ticker} result is published.")});
     }
     if crate::intraday_ep::k5_us(def.id) { // lane K5 (REV-1217a, R4 #476): SPY and the NIFTY futures run, the SPX cash-index minutes are a comparison only
@@ -415,6 +415,12 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     }
     if crate::intraday_ep::BRGAP_SPY.contains(&def.id) { // lane K1 (R4 #1075)
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule was written for S&P futures. It has been run on SPY minutes only; {ticker} would need its own run, tick size and session clock, so no result is published.")});
+    }
+    if crate::books::brooksm::IDS.contains(&def.id) { // lane K6, R4 #1021
+        return Some(Issue{status:"needs_data",note:format!("Brooks prints these day-trade distances for US futures and shares; they are read here as SPY cents and run on SPY 1-minute bars only. {ticker} would need another scale and session clock, so no result is published.")});
+    }
+    if crate::intraday_ep::K6_PUTG.contains(&def.id) { // lane K6, R4 #1026
+        return Some(Issue{status:"needs_data",note:format!("Hill shows this day trade on US futures; it needs 1-minute bars and has been run on SPY only (its 5-tick stop as 5 cents). {ticker} would need its own run and session clock, so no result is published.")});
     }
     if crate::intraday_ep::spy_only(def.id) { // lane K53 (decision #229 (1))
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule's 1-point risk and 1/8 entry offset are literal US-dollar amounts for a share price, and it needs real 1-minute bars. It runs on SPY only, an ETF that has never split (decision #229); {ticker} would need an invented conversion, so no result is published.")});
@@ -1155,7 +1161,7 @@ fn joe_ross_policy(def:&StrategyDef)->Option<Policy> {
         jr::AMBUSH=>"Joe Ross, AMBUSH Trading Method (course package, pp.9-11): the author trades CBOT wheat and corn futures on daily bars. Actual index, ETF and stock runs (US and India) are a declared application, not the author's test. The 30/40-tick target/stop use 1 tick = 0.1% of the previous close, the book's own wheat/corn ratio (pp.12-17); 0.01% / the real stock tick is a labelled option [declared convention]. Cash-index shorts are hypothetical exposure. No futures dollars or book statistics are reproduced.",
         jr::TBTB=>"Joe Ross, Trading by the Book Part V ledge rules (pp.238-246): the author trades US futures on daily bars. Actual index, ETF and stock runs (US and India) are a declared application, not the author's test. Tick offsets and the 1-2 tick match use 1 tick = 0.015% of the previous close, the book's S&P ratio (p.246); 0.01% / the real stock tick and a wider %-of-price match are labelled options; the swing-leg reading of Rules 6 and 10 is a declared convention. Cash-index shorts are hypothetical exposure.",
         jr::TNT1=>"Joe Ross, Electronic Trading TNT I (simple count, pp.230-232): shown on intraday stock charts and said to apply to daily charts. Daily actual stock runs and actual index/ETF runs (US and India) are a declared application, not the author's test. Ticks: tick_pct % of the previous close (auto: real tick on a stock). Cash-index shorts are hypothetical exposure.",
-        crate::books::joe_ross_at4::AT4 if def.id=="jr4_toys"=>"Joe Ross, Aktien-Trading Vol. IV pp.66-67: toy-maker stocks only. The card trades Hasbro and Mattel, a list chosen today (survivorship); any other ticker gives no trade.",
+        crate::books::joe_ross_at4::AT4 if def.id=="jr4_toys"=>"Joe Ross, Aktien-Trading Vol. IV printed pp.78-79: toy-maker stocks only. The card trades Hasbro and Mattel, a list chosen today (survivorship); any other ticker gives no trade.",
         crate::books::joe_ross_at4::AT4=>"Joe Ross, Aktien-Trading Vol. IV (chart examples): the author trades stocks, daily and intraday. Actual index, ETF and stock runs (US and India) are a declared application. Cash-index shorts are hypothetical exposure.",
         jr::TNT3=>"Joe Ross, Electronic Trading TNT III (Bollinger Bands Method #2, pp.218-220): shown on an intraday Microsoft chart. Daily actual stock runs and actual index/ETF runs (US and India) are a declared application, not the author's test. Ticks: tick_pct % of the previous close (auto: real tick on a stock). Cash-index shorts are hypothetical exposure.",
         jr::MANUAL=>"Joe Ross, Electronic Trading TNT IV (Trading Manual) ch.14 Gimmees (pp.110-114), ch.23 Camelback (pp.189-199), ch.13 Rhythm Trading (pp.105-109) and ch.30 Bollinger 1-2-3 (pp.259-267): the author trades futures on any time frame. Daily actual stock runs and actual index/ETF runs (US and India) are a declared application.",
@@ -1380,11 +1386,11 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id.starts_with("pnf_") && def.id!="pnf_highlow" && def.id!="pnf_ad10" && def.id!="pnf_pct10" && def.id!="pnf_bullish_pct" && def.id!="pnf_stock_rs" && def.id!="pnf_market_lows" && def.id!="pnf_pullback" && def.id!="pnf_selling_climax" && def.id!="pnf_short_rally" && def.id!="pnf_sector_bp" {return etf("Dorsey, Point and Figure Charting pp.83-109, and Kirkpatrick and Dahlquist pp.367-375: three-box pattern rules on Dorsey's standard box scale, a table of fixed dollar prices, so they run on the US ETFs whose prices are real dollar prices.");}
     if def.id=="tfg_cootner_5" {return stock("Teweles, Jones and Warwick, The Futures Game, ch.4 (printed p.119, PDF p.153): Cootner's 40-week moving-average rule with a 5 percent band was studied on weekly closes of 45 NYSE stocks about 1956-60, so it runs on actual US individual stocks (an index does not substitute for a stock universe); the held universe is the current S&P 500 (survivorship, #239); no printed number to compare");} // lane K6 20 Dec 2026 D012544
     if def.id=="dpfgp_ch7_sp100" {return stock("du Plessis, The Definitive Guide to Point and Figure, ch.7 (PDF pp.125-130, 394-401): the rule is the book's own per-stock optimisation, Table 7-4 gives the box size, chart type and stop of each S&P 100 stock, so it runs only on those individual stocks (a ticker outside the table trades nothing); the table is in-sample 1998-2005 and the held universe is the current S&P 500 (survivorship, #239); WITHHELD, five counted readings (R4 #484)");} // lane K5 19 Dec 2026 D016386
-    if def.id=="bcep_island" {return stock("Bulkowski, Encyclopedia of Chart Patterns, island reversals (2nd ed. pp.487-502, 1005-1014): US stocks only (the gap sizes 0.25 and 0.13 are US dollar amounts, scaled to percent of price); daily bars of actual stocks, the held universe is the current S&P 500 (survivorship, #239); WITHHELD, six counted readings (R4 #484)");} // lane K5 19 Dec 2026 D010777 D012490
-    if def.id=="bcec_eight" {return stock("Bulkowski, Encyclopedia of Candlestick Charts, eight new price lines (pdf pp.51-61): US stocks only; daily bars of actual stocks, the held universe is the current S&P 500 (survivorship, #239); WITHHELD, at least six counted readings (R4 #484)");} // lane K5 20 Dec 2026 D010801
-    if def.id=="bcgs_hightight" {return stock("Bulkowski, Getting Started in Chart Patterns, high and tight flag (pdf pp.68-73): US stocks only; daily bars of actual stocks, the held universe is the current S&P 500 (survivorship, #239); WITHHELD, at least six counted readings (R4 #484)");} // lane K5 20 Dec 2026 D010849
-    if def.id=="cpab_big_m" {return stock("Bulkowski, Chart Patterns: After the Buy, big M short (PDF pp.20-24, 26, 30, 40): US stocks only (the penny above the pattern top is a US dollar amount); daily bars of actual stocks, the book's statistics come from 1,323 big Ms and the held universe is the current S&P 500 (survivorship, #239); WITHHELD, six counted readings (R4 #484)");} // lane K5 19 Dec 2026 D010800
-    if def.id=="vgcp_double_bottom" {return stock("Bulkowski, Visual Guide to Chart Patterns, double bottom basic setup (PDF pp.131-134, 205, 208, 215-217): US stocks only (the penny above the pattern top and below its bottom are US dollar amounts); daily bars of actual stocks, the book tests about a thousand stocks 1991-2011 and the held universe is the current S&P 500 (survivorship, #239); WITHHELD, seven counted readings (R4 #484)");} // lane K5 19 Dec 2026 D010799
+    if def.id=="bcep_island" {return stock("Bulkowski, Encyclopedia of Chart Patterns, island reversals (2nd ed. pp.487-502, 1005-1014): US stocks only (the gap sizes 0.25 and 0.13 are US dollar amounts, scaled to percent of price); daily bars of actual stocks, the held universe is the current S&P 500 (survivorship, #239); four counted choices, unverified (R4 #1152)");} // lane K5 19 Dec 2026 D010777 D012490
+    if def.id=="bcec_eight" {return stock("Bulkowski, Encyclopedia of Candlestick Charts, eight new price lines (pdf pp.51-61): US stocks only; daily bars of actual stocks, the held universe is the current S&P 500 (survivorship, #239); four counted choices, unverified (R4 #1152)");} // lane K5 20 Dec 2026 D010801
+    if def.id=="bcgs_hightight" {return stock("Bulkowski, Getting Started in Chart Patterns, high and tight flag (pdf pp.68-73): US stocks only; daily bars of actual stocks, the held universe is the current S&P 500 (survivorship, #239); four counted choices, unverified (R4 #1152)");} // lane K5 20 Dec 2026 D010849
+    if def.id=="cpab_big_m" {return stock("Bulkowski, Chart Patterns: After the Buy, big M short (PDF pp.20-24, 26, 30, 40): US stocks only (the penny above the pattern top is a US dollar amount); daily bars of actual stocks, the book's statistics come from 1,323 big Ms and the held universe is the current S&P 500 (survivorship, #239); four counted choices, unverified (R4 #1152)");} // lane K5 19 Dec 2026 D010800
+    if def.id=="vgcp_double_bottom" {return stock("Bulkowski, Visual Guide to Chart Patterns, double bottom basic setup (PDF pp.131-134, 205, 208, 215-217): US stocks only (the penny above the pattern top and below its bottom are US dollar amounts); daily bars of actual stocks, the book tests about a thousand stocks 1991-2011 and the held universe is the current S&P 500 (survivorship, #239); one counted choice, unverified (R4 #1152)");} // lane K5 19 Dec 2026 D010799
     if def.id=="dwfa_solar_ingress" {return index("Williams, Financial Astrology, Chapter 13 Solar Ingress Method (PDF pp.155-161): the book forecasts the Dow Jones averages; run on the index series we hold at one fixed unit, a declared adaptation (R4 #340, #502); UNVERIFIED, the book prints its own forecast record (Table 32, 71 forecasts, 76 percent) which is not a record of this rule (lane K3 19 Dec 2026, D057531)");}
     if def.id=="gnmcc_trendline_stop" {return future("Gann, The Master Commodities Course Rule 1: the daily Trend Line stop and reverse on the grains in cents per bushel (soybeans, corn, wheat), a held card that publishes nothing (lane K3 19 Dec 2026, D033606)");}
     if def.id=="tfg_cootner_soy" {return future("Teweles, Jones and Warwick, The Futures Game, Table 4-4 (p.130): Cootner's soybean season, on Norgate &ZS, unverified (lane K4 24 Dec 2026, D012544)");}
@@ -1796,6 +1802,8 @@ fn one_stock_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
 }
 /// R4 #814 (4): a signal from a New York close cannot fill at the same day's close of a market that closed earlier.
 pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue> {
+    // lane K6, R4 #1026: the book's $1500 stop is a US-dollar amount
+    if def.id=="putg_bollinger_a" && !us {return Some(Issue{status:"needs_data",note:format!("The book's $1500 stop is a US-dollar amount on the S&P future, so this card runs on US markets only; {ticker} is not offered.")});}
     // R4 #1082: the same for cmtl2's two US breadth cards
     let signal=match def.id {"apwms_ma10_nyse"=>"the NYSE Composite","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
     (!us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is {signal}, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})
@@ -2351,7 +2359,7 @@ mod tests {
                 for (t,stock) in [("SPY",false),("QQQ",false),("SPX",false),("NDX",false),("DJI",false),("NIFTY 50",false),("NIFTYBANK",false),("AAPL",true),("RELIANCE",true)] {
                     // Kaeppel's US-only rules keep their own symbol check (kaeppel_symbol_issue; kaeppel_review_... test).
                     // Fosback's Seasonality Indicator likewise (fosback_symbol_issue; fosback_seasonality_runs_on_us_instruments_only test).
-                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="fgtofd_putvol" /* R4 #1056: needs option volume, held for five symbols */ && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && d.id!="apwms_ma10_nyse" /* R4 #814: US only, ma10_nyse_is_refused_outside_the_us */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
+                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="fgtofd_putvol" /* R4 #1056: needs option volume, held for five symbols */ && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && d.id!="apwms_ma10_nyse" /* R4 #814: US only, ma10_nyse_is_refused_outside_the_us */ && d.id!="putg_bollinger_a" /* R4 #246: the dollar stop, US only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
                 }
             }
         }
@@ -2443,7 +2451,7 @@ mod tests {
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
             assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }
-        for d in all.iter().filter(|d|!want.contains(&d.id)) {assert!(!reviewed_cash_rule(d));assert!(d.status!=crate::connors::Status::Live,"{}",d.id);}
+        for d in all.iter().filter(|d|!want.contains(&d.id)) {assert!(!reviewed_cash_rule(d));assert!(d.status!=crate::connors::Status::Live||jscgf::PENDING.contains(&d.id),"{}",d.id);}
         assert!(!reviewed_cash_rule(&def("jscgf_ma","jbudt")));
     }
     // ---- end Schwager block ----
@@ -3366,15 +3374,15 @@ mod tests {
     #[test]
     fn pruitt_review_admits_exact_ids_on_indices_etfs_and_stocks() {
         use crate::books::{pbwts,putg};
-        let all:Vec<StrategyDef>=pbwts::catalogue().into_iter().chain(putg::catalogue()).collect();
+        let all:Vec<StrategyDef>=pbwts::catalogue().into_iter().chain(putg::catalogue()).chain(crate::books::putgm::catalogue().into_iter().filter(|d|putg::reviewed(d.id))).collect();
         let mut want:Vec<&str>=pbwts::REVIEWED.iter().chain(putg::REVIEWED).copied().collect();
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)).map(|d|d.id).collect(); // intraday wave 2b: minute-path ids have their own test
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
-            for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
-            assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
+            for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"].into_iter().filter(|t|d.id!="putg_bollinger_a"||!t.starts_with("NIFTY")) {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
+            assert!(d.id=="putg_bollinger_a" || (check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }
     }
     // ---- end Pruitt block ----

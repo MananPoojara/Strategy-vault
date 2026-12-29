@@ -53,11 +53,12 @@ pub const REOPEN: &[&str] = &["jb30d_gap_tick", // R4 #1075: the book's futures 
     // R4 #1047 (lane K6): Kirkpatrick opening gap, a day trade, NIFTY 50 only, raw futures minutes like as51_ema_scalp, own reference
     "kdta_gap_3bar",
     // K6 (R4 #1093): Shannon's trend-alignment trade on the futures minutes (held over nights, shifted by the roll offset like jmls), NIFTY 50 only
-    "tamnt_trend_alignment"];
+    // R4 #1199 (lane K6): Crabel stretch, a day trade after daily setups: back-adjusted futures days, minutes shifted by the roll offset (Q536_MIN), NIFTY 50 only
+    "tamnt_trend_alignment", "kdta_crabel_stretch"];
 /// Q536 sweep: minute-resolved (EP6) cards opened on both India pairs; they get the Q536 label.
-pub const Q536_MIN: &[&str] = &["bfmmx_nql4", "lgsc_sstda_fpo", "jmls_ma_cross_30m", "atm01_deep_pockets", "eichb_rsi_sar", "tamnt_trend_alignment"];
+pub const Q536_MIN: &[&str] = &["bfmmx_nql4", "lgsc_sstda_fpo", "jmls_ma_cross_30m", "atm01_deep_pockets", "eichb_rsi_sar", "tamnt_trend_alignment", "kdta_crabel_stretch"];
 /// Ids re-opened on NIFTY 50 only (the NIFTYBANK pair was never withdrawn).
-pub const NIFTY_ONLY: &[&str] = &["jmls_ma_cross_30m", "eichb_rsi_sar", "kdta_gap_3bar", "jb30d_gap_tick", "tamnt_trend_alignment"];
+pub const NIFTY_ONLY: &[&str] = &["jmls_ma_cross_30m", "eichb_rsi_sar", "kdta_gap_3bar", "jb30d_gap_tick", "tamnt_trend_alignment", "kdta_crabel_stretch"];
 /// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
 pub const Q536_IDS: &[&str] = &["ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1"];
 /// Q536: multi-leg cards run only inside the units account (books::units::run_any opens units_scope): every unit is then priced on the contract held at its own entry bar.
