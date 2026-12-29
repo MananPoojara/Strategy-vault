@@ -424,7 +424,7 @@ fn gap_day(m: &[crate::intraday::Bar1], pc: f64, half: bool, side: f64) -> Optio
     for z in m {
         let (bad, good) = if d > 0. { (z.l, z.h) } else { (z.h, z.l) };
         let left = if parts.is_empty() { 1. } else { 0.5 };
-        if d * (bad - st) <= 0. { // worst case: the stop before a target
+        if d * (bad - st) <= 1e-9 { // worst case: the stop before a target; a bar that touches it exactly counts
             parts.push((if d * (z.o - st) <= 0. { z.o } else { st }, left));
             return Some((d, e, parts, "stop"));
         }
