@@ -131,7 +131,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
         "fgitc_volex" | "fgitsm_revvolex" => vec![p("n", "ATR days (book: 9)", 9., 2., 50., 1.), p("m", "ATR multiple (book: 1.3)", 1.3, 0.1, 5., 0.1)],
-        "fgitc_rocadx" => vec![p("roc", "ROC days (book: 20)", 20., 2., 100., 1.), p("ma", "ROC average days (book: 5)", 5., 1., 50., 1.), p("adx", "ADX above (book: 18)", 18., 0., 60., 1.)],
+        "fgitc_rocadx" => vec![p("roc", "ROC days (book: 20)", 20., 2., 100., 1.), p("ma", "ROC average days (book: 5)", 5., 1., 50., 1.), p("adx", "ADX above (book: 18)", 18., 0., 60., 1.),
+            p("setting", "0 = the card; 1 = Table 14.6 (13/20, ADX rising 3, falling 3, stop 13%); 2 = Table 9.7 system 1 (13/20, rising 3, falling 5, stop 15%); 3 = system 6 (8/20, falling 5, stop 15%)", 0., 0., 3., 1.)],
         "fgitc_qqqvol" => vec![p("target", "Profit target % (book: 3.5)", 3.5, 0.5, 20., 0.5)],
         "fgitc_ema1020" => vec![p("s", "Short EMA (book: 10)", 10., 2., 100., 1.), p("l", "Long EMA (book: 20)", 20., 3., 250., 1.), p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
         "fgitsm_volspike" => vec![p("mult", "Spike = volume above x times average (book: 3)", 3., 1.5, 10., 0.5), p("n", "Average volume days (book: 30)", 30., 5., 200., 1.)],
@@ -218,15 +219,26 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
         }
         "fgitc_rocadx" => {
-            let n = ni("roc", 20.);
+            // setting 1..3 = the printed test settings (Table 14.6, Table 9.7 systems 1 and 6): they replace roc / ma
+            let set = g("setting", 0.).round() as u8;
+            let (roc_d, ma_d, up_k, down_k, stop) = match set { 1 => (13, 20, 3, 3, 0.13), 2 => (13, 20, 3, 5, 0.15), 3 => (8, 20, 0, 5, 0.15), _ => (ni("roc", 20.), ni("ma", 5.), 0, 0, 0.) };
+            let n = roc_d;
             let roc: Vec<f64> = (0..c.len()).map(|i| if i >= n { c[i] / c[i - n] } else { f64::NAN }).collect();
-            let st = state(&roc, &sma(&roc, ni("ma", 5.)));
+            let st = state(&roc, &sma(&roc, ma_d));
             let (_, adx) = crate::connors::dmi(x.r, 14);
             let lvl = g("adx", 18.);
+            let run_of = |i: usize, k: usize, d: f64| i >= k && (i - k + 1..=i).all(|j| d * (adx[j] - adx[j - 1]) > 0.);
             for i in start..=to {
-                if !matches!((st[i], st[i - 1]), (Some(a), Some(b)) if a != b) { continue; }
-                if st[i] == Some(1) { if cur.is_none() && adx[i] > lvl { cur = Some(trade(1., i, c[i], "close", i)); } }
-                else if let Some(t) = cur.take() { close(t, i, c[i], i, "ROC crossed below its average", &mut out); }
+                if stop > 0. { if let Some(t) = cur.as_ref() {
+                    let level = t.legs[0].px * (1. - stop);
+                    if x.l[i] <= level { let t = cur.take().unwrap(); close(t, i, x.o[i].min(level), i, "stop", &mut out); continue; }
+                } }
+                let cross = matches!((st[i], st[i - 1]), (Some(a), Some(b)) if a != b);
+                if cross && st[i] == Some(1) { if cur.is_none() && adx[i] > lvl && run_of(i, up_k, 1.) { cur = Some(trade(1., i, c[i], "close", i)); } }
+                // the printed settings also need ADX falling, on the cross or later while the ROC stays below
+                else if st[i] == Some(-1) && (if down_k == 0 { cross } else { run_of(i, down_k, -1.) }) {
+                    if let Some(t) = cur.take() { close(t, i, c[i], i, "ROC crossed below its average", &mut out); }
+                }
             }
         }
         "fgtofd_putvol" => {
