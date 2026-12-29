@@ -8,7 +8,8 @@ use crate::books::pnf::{step, timing, Col};
 
 /// R4 #1234 (lane K4). Demand Index (pdf p.518-520) is not here: the book prints no formula.
 const LIVE: &[&str] = &["jjmtafm_fan", "jjmtafm_retrace", "jjmtafm_speedline", "jjmtafm_measured_move", "jjmtafm_bb_target", "jjmtafm_madiff_pullback",
-    "jjmtafm_gap_dip", "jjmtafm_keltner_dip", "jjmtafm_crb_bond", "jjmtafm_open_arms", "jjmtafm_open_arms_nse", "pnf_column_ma"];
+    "jjmtafm_gap_dip", "jjmtafm_keltner_dip", "jjmtafm_crb_bond", "jjmtafm_open_arms", "jjmtafm_open_arms_nse", "pnf_column_ma",
+    "jjmtafm_demand_index", "jjmtafm_feb_break", "jjmtafm_silver_jan"];
 const NYSE: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"];
 const NSE: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines", "NSE_ADV_DEC.AdvVolume", "NSE_ADV_DEC.DecVolume"];
 
@@ -50,6 +51,20 @@ fn cards() -> Vec<StrategyDef> {
         d("jjmtafm_open_arms_nse", "Open Arms index: cross of its 10-day average · NSE", "Ch 18 · Open Arms (pdf p.500)", NSE, &[
             "E|The NYSE card on NSE advances, declines and up/down volume"],
             "UNVERIFIED declared adaptation (NSE breadth). 1 unstated choice (R4 #1234): exit on the opposite cross."),
+        StrategyDef { needs_volume: true, ..d("jjmtafm_demand_index", "Demand Index: cross of zero", "Appendix A · Demand Index (pdf p.517-519, 527)", &[], &[
+            "F|'If prices rise: BP = V, SP = V/P. If prices decline: BP = V/P, SP = V' with P = the % change in price times K = 3C / VA, VA = the 10 day average of a two day price range (pdf p.527)",
+            "F|'DI is BP/SP ... If BP > SP then DI = SP/BP' (pdf p.527)",
+            "E|'When the buying pressure is greater than the selling pressure, the DI is above the zero line' (pdf p.518): buy the cross above zero, sell the cross below it",
+            "X|The opposite cross closes and reverses. No stop", "F|Signal on the close, filled at the next open"],
+            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1235): the ratio is drawn around zero as +(1 - SP/BP) when buying pressure is larger and -(1 - BP/SP) when selling pressure is larger; exit on the opposite cross; next-open fill. A day without a price change counts as equal pressure.") },
+        d("jjmtafm_feb_break", "Seasonal grains: the February Break (short)", "Ch 14 · Seasonal cycles (pdf p.417)", &[], &[
+            "E|'grain and soybean prices usually drop from late December or early January into February' (pdf p.417): short at the close of the first trading day of January",
+            "X|Vault reading of 'into February': cover at the close of the first day on or after 28 February. No stop"],
+            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1235): entry day, exit day, and the grains (corn, wheat and soybean futures)."),
+        d("jjmtafm_silver_jan", "Seasonal silver: January low into March (long)", "Ch 14 · Seasonal cycles (pdf p.418)", &[], &[
+            "E|'Silver has a low in January with higher prices into March' (pdf p.418): buy at the close of the first trading day of January",
+            "X|Vault reading of 'into March': sell at the close of the first trading day of March. No stop"],
+            "UNVERIFIED, no result printed. 2 unstated choices (R4 #1235): entry day and exit day. Silver futures."),
         d("pnf_column_ma", "Point and figure column averages: 10 / 20 column crossover", "Ch 11 · P&F moving averages (pdf p.340)", &[], &[
             "E|'finding an average price for each column ... averaged over 10 and 20 columns. The moving averages are used in the same way as on bar charts'", "X|Stop and reverse on the opposite crossover"],
             "UNVERIFIED, no result printed. 2 unstated choices (R4 #1234): 2.7 % log boxes (one printed example) with a 3-box reversal; next-open fill."),
@@ -87,6 +102,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if !LIVE.contains(&id) { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
+        "jjmtafm_feb_break" => vec![p("in_day", "Enter: first close on or after this day of January", 1., 1., 31., 1.), p("out_day", "Cover: first close on or after this day of February", 28., 1., 28., 1.)],
+        "jjmtafm_silver_jan" => vec![p("in_day", "Enter: first close on or after this day of January", 1., 1., 31., 1.), p("out_day", "Sell: first close on or after this day of March", 1., 1., 31., 1.)],
         "jjmtafm_retrace" => vec![p("lo", "Smallest retracement, percent (p.450: 40)", 33., 20., 50., 1.), p("hi", "Largest retracement, percent (p.450: 60)", 66., 50., 80., 1.)],
         "jjmtafm_speedline" => vec![p("line", "Exit line: 2 = two thirds, 1 = one third", 2., 1., 2., 1.)],
         "jjmtafm_madiff_pullback" => vec![p("fast", "Shorter average, days (50 = 10 weeks)", 10., 5., 50., 5.), p("slow", "Longer average, days (200 = 40 weeks)", 50., 20., 200., 10.)],
@@ -178,6 +195,47 @@ fn column_ma(x: &Ctx, to: usize, box_pct: f64) -> Vec<i8> {
     want
 }
 
+/// Sibbett's Demand Index as printed on pdf p.527, drawn around zero (the scaling is our choice).
+fn demand_index(x: &Ctx) -> Vec<f64> {
+    let n = x.c.len();
+    let range2: Vec<f64> = (0..n).map(|i| { let j = i.saturating_sub(1); x.h[i].max(x.h[j]) - x.l[i].min(x.l[j]) }).collect();
+    let va = sma(&range2, 10);
+    (0..n).map(|i| {
+        let Some(v) = x.r[i].volume.filter(|&v| v > 0.) else { return f64::NAN };
+        if i == 0 || !va[i].is_finite() || !(va[i] > 0.) { return f64::NAN; }
+        let chg = x.c[i] - x.c[i - 1];
+        let p = (chg / x.c[i - 1]).abs() * 3. * x.c[i] / va[i];
+        if chg == 0. || !(p > 0.) { return 0.; }
+        let (bp, sp) = if chg > 0. { (v, v / p) } else { (v / p, v) };
+        if bp > sp { 1. - sp / bp } else { -(1. - bp / sp) }
+    }).collect()
+}
+fn zero_cross(di: &[f64]) -> Vec<i8> {
+    let mut want = vec![0i8; di.len()];
+    let mut side = 0i8;
+    for (i, &v) in di.iter().enumerate() {
+        let s = if v > 0. { 1 } else if v < 0. { -1 } else { 0 };
+        if s != 0 { if side != 0 && s != side { want[i] = s; } side = s; }
+    }
+    want
+}
+/// One trade a year: in at the close of the first January day on or after `in_day`, out at the close of the first day on or after `out_month`/`out_day`.
+fn seasonal(x: &Ctx, from: usize, to: usize, d: f64, in_day: f64, out_month: u32, out_day: f64) -> Vec<Trade> {
+    let md = |i: usize| (x.r[i].date.get(5..7).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0), x.r[i].date.get(8..10).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0));
+    let mut out = vec![];
+    let mut pos: Option<(usize, f64)> = None;
+    let close = |e: usize, px: f64, i: usize, why: &str, open: bool| Trade { dir: d, legs: vec![crate::connors::Leg { i: e, px, w: 1. }], exit_i: i, exit_px: x.c[i], reason: why.into(), entry_kind: "close", signal_i: i, open, exits: vec![] };
+    for i in from.max(1)..=to {
+        let ((m, day), (pm, pday)) = (md(i), md(i - 1));
+        if let Some((e, px)) = pos {
+            if m > out_month || (m == out_month && day as f64 >= out_day) { out.push(close(e, px, i, "season over", false)); pos = None; }
+        } else if m == 1 && day as f64 >= in_day && (pm != 1 || (pday as f64) < in_day) {
+            pos = Some((i, x.c[i]));
+        }
+    }
+    if let Some((e, px)) = pos { out.push(close(e, px, to, "open", true)); }
+    out
+}
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !LIVE.contains(&id) || from >= to || to >= x.r.len() { return None; }
     // the ratio is against the bond market: no other contract
@@ -187,6 +245,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let n = x.r.len();
     match id {
         "jjmtafm_fan" => return Some(next_open(&fan(x, to), "third fan line broken the other way")),
+        "jjmtafm_demand_index" => return Some(next_open(&zero_cross(&demand_index(x)), "Demand Index crossed zero")),
+        "jjmtafm_feb_break" => return Some(seasonal(x, from, to, -1.0, g("in_day", 1.), 2, g("out_day", 28.))),
+        "jjmtafm_silver_jan" => return Some(seasonal(x, from, to, 1.0, g("in_day", 1.), 3, g("out_day", 1.))),
         "pnf_column_ma" => return Some(next_open(&column_ma(x, to, g("box", 2.7)), "column averages crossed")),
         "jjmtafm_open_arms" | "jjmtafm_open_arms_nse" => {
             let names = if id.ends_with("_nse") { NSE } else { NYSE };
@@ -382,7 +443,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "jjmtafm" && LIVE.contains(&def.id) && def.id != "jjmtafm_crb_bond",
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "jjmtafm" && LIVE.contains(&def.id) && !["jjmtafm_crb_bond", "jjmtafm_feb_break", "jjmtafm_silver_jan"].contains(&def.id),
     label: "Murphy states these tools for any market; indices, ETFs and stocks run them as printed. UNVERIFIED (no printed result).",
     basis: "Murphy, Technical Analysis of the Financial Markets (1999), pdf p.112-526",
 };
@@ -402,7 +463,7 @@ mod tests {
         let r: Vec<crate::Row> = (0..1500).map(|i| {
             let c = |i: usize| { let t = i as f64; 100. + 0.02 * t + 25. * (t / 90.).sin() + 6. * (t / 11.).sin() + if i % 37 == 0 { 4. } else { 0. } };
             let (o, c) = (c(i.saturating_sub(1)), c(i));
-            crate::Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: o, high: o.max(c) + 0.5, low: o.min(c) - 0.5, close: c, volume: None }
+            crate::Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: o, high: o.max(c) + 0.5, low: o.min(c) - 0.5, close: c, volume: Some(1000.) }
         }).collect();
         let x = Ctx::new(&r, &r, &[]);
         for id in LIVE.iter().filter(|id| !id.contains("open_arms") && !id.contains("crb")) {
@@ -411,5 +472,16 @@ mod tests {
             assert!(t.windows(2).all(|w| w[0].exit_i <= w[1].legs[0].i), "{id}");
             assert!(t.iter().all(|t| t.legs[0].i <= t.exit_i && t.exit_px.is_finite() && t.legs[0].px.is_finite()), "{id}");
         }
+    }
+    #[test]
+    fn demand_index_sign_and_one_february_break_a_year() {
+        let row = |i: usize, c: f64, date: String| crate::Row { ticker: "&ZC".into(), date, open: c, high: c + 1., low: c - 1., close: c, volume: Some(500.) };
+        let r: Vec<crate::Row> = (0..40).map(|i| row(i, if i < 20 { 100. + i as f64 * 0.1 } else { 102. - (i - 20) as f64 * 0.1 }, format!("2000-01-{:02}", i % 28 + 1))).collect();
+        let di = demand_index(&Ctx::new(&r, &r, &[]));
+        assert!(di[15] > 0. && di[30] < 0.);
+        let r: Vec<crate::Row> = ["1999-12-31", "2000-01-03", "2000-01-04", "2000-02-29", "2000-03-01"].iter().enumerate().map(|(i, d)| row(i, 100. - i as f64, d.to_string())).collect();
+        let t = seasonal(&Ctx::new(&r, &r, &[]), 0, 4, -1., 1., 2, 28.);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].i, t[0].exit_i), (1, 3));
     }
 }
