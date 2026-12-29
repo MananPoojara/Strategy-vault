@@ -188,8 +188,8 @@ fn signals(id: &str, x: &Ctx, squat: bool) -> Vec<i8> {
                     let q = |j: usize| if d > 0. { k[j] } else { 100. - k[j] };
                     q(i) <= 5. && (i - 5..=i - 2).any(|a| q(a) <= 1e-9 && (a + 1..i).any(|j| q(j) >= 20.))
                 }
-                // %K often equals %D exactly (both at 100 or 0): differences within 0.001 %K points are a tie, not rounding noise
-                "djhta_knee" => { let e = 1e-3; d * (k[i - 2] - dl[i - 2]) > e && d * (k[i - 3] - dl[i - 3]) <= e
+                // %K often equals %D exactly (both at 100 or 0): differences within 1e-9 are rounding noise, so a tie
+                "djhta_knee" => { let e = 1e-9; d * (k[i - 2] - dl[i - 2]) > e && d * (k[i - 3] - dl[i - 3]) <= e
                     && d * (k[i - 1] - k[i - 2]) < -e && d * (k[i - 1] - dl[i - 1]) >= -e && d * (k[i] - k[i - 1]) > e }
                 "djhta_mfi" if squat => vol(i - 1) > vol(i - 2) && mfi(i - 1) < mfi(i - 2) && d * (c[i] - if d > 0. { h[i - 1] } else { l[i - 1] }) > 0.,
                 "djhta_mfi" => vol(i) > vol(i - 1) && mfi(i) > mfi(i - 1) && d * (c[i] - c[i - 1]) > 0.,
