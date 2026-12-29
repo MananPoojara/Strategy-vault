@@ -757,7 +757,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("btp2_wide_range_exhaustion_gap_long", "Wide-Range Exhaustion Gap Reversal · buys", "Wide-Range Exhaustion Gap Reversals (Vol. II)", "Long", Live, WREG_L,
           "Same article as ATS (ats_wide_range_exhaustion_gap_reversal). 2-SD move = close to close, HV100 measured the day before the move. Gap = open below the day-one low. The market opened under the stop, so the day-two low is taken to come before the entry and the entry day is not stopped out by its low; if day two closes below the stop, price certainly crossed it after the fill and the trade exits at the stop (the ATS extraction suggests a fully conservative reading, which makes every trade a loser). 1 SD uses the daily SD of log returns (the box's annualised HV ÷ √256); the old √252/√256 mix (1.984 SD) is gone. Default tick = one real tick per market [Not from the book]: 0.05 NSE, 0.01 US (the book's 1/8 = tick 0.125). Run on index ETFs / NSE indices.", None),
         d("btp2_wide_range_exhaustion_gap_short", "Wide-Range Exhaustion Gap Reversal · sells", "Wide-Range Exhaustion Gap Reversals (Vol. II)", "Short", Live, WREG_S,
-          "Mirror of the buys (America Online example). Same as ATS. Intraday wave 1: run on real 1-minute bars by default (p.path=1): the entry fills on the first minute that reaches it, at the level or at that minute's open when it opened through it; out on the official daily close. Instruments: SPY, SPX (from 2014, real daily opens), NIFTY 50 and NIFTYBANK, the only ones with cleaned minute data (declared application); days without minute data make no trade. p.path=0 = the old daily-bar reading [Not from the book]. A minute that fills and also reaches the protective stop counts as filled then stopped, unless it opened beyond the stop: then only if it closed beyond it [convention]. Carried positions exit at the next day's open. The buys stay on their admitted daily reading (p.path=1 is not offered there).", None),
+          "Mirror of the buys (America Online example). Same as ATS. Intraday wave 1: run on real 1-minute bars by default (p.path=1): the entry fills on the first minute that reaches it, at the level or at that minute's open when it opened through it; out on the official daily close. Instruments: SPY, SPX (from 2014, real daily opens), NIFTY 50 and NIFTYBANK, the only ones with cleaned minute data (declared application); days without minute data make no trade. p.path=0 = the old daily-bar reading [Not from the book]. A minute that fills and also reaches the protective stop counts as filled then stopped, unless it opened beyond the stop: then only if it closed beyond it [convention]. Carried positions exit at the next day's open.", None),
     ]
 }
 
@@ -805,8 +805,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("carry_close_pct", "Carry overnight if close in top (bottom) fraction", 0.15, 0.10, 0.15, 0.05)],
         _ => return None,
     };
-    // intraday wave 1: the WREG sells were held for their same-day path (the buys stay on the admitted daily reading)
-    if id == "btp2_wide_range_exhaustion_gap_short" {
+    // R4 #1240: both WREG sides read the day-two order on real 1-minute bars by default
+    if id == "btp2_wide_range_exhaustion_gap_short" || id == "btp2_wide_range_exhaustion_gap_long" {
         v.push(p("path", "1 = real 1-minute bars (book rule; fills at the level or the minute's open; days without minute data make no trade), 0 = [Not from the book] old daily-bar reading", 1.0, 0.0, 1.0, 1.0));
     }
     let adx = match id {
@@ -1010,7 +1010,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             sim(x, orders, &Ex { order: ep6, book_check, ..kit() }, from, to)
         }
         // ---- intraday wave 1: real 1-minute path (default for the OOPS ids and the WREG sells); daily readings stay as path = 0
-        "btp2_10pct_oops_long" | "btp2_10pct_oops_short" | "btp2_10pct_oops" | "btp2_wide_range_exhaustion_gap_short" if g("path") >= 0.5 => {
+        "btp2_10pct_oops_long" | "btp2_10pct_oops_short" | "btp2_10pct_oops" | "btp2_wide_range_exhaustion_gap_long" | "btp2_wide_range_exhaustion_gap_short" if g("path") >= 0.5 => {
             use crate::intraday::{day_trade, filled, stop_entry_day_at, Level};
             if x.minutes.is_none() { return Some(vec![]); }
             let wreg = id.contains("wide_range");
