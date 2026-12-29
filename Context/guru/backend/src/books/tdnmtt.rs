@@ -229,7 +229,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("setup_n", "Setup: consecutive closes", 9., 7., 11., 1.), p("look", "Setup: vs close N bars earlier", 4., 3., 5., 1.),
         p("cd_n", "Countdown bars", 13., 11., 15., 1.), p("cd_look", "Countdown: vs low/high N bars earlier", 2., 1., 3., 1.),
         p("mult", "Recycle: ignore setups larger than N x the prior one", mult, 1.618, 3., 0.191),
-        p("term_open", "Termination count: open may qualify day 13", 0., 0., 1., 1.),
+        p("term_open", "Termination count, day 13 may also be qualified by: 0 close only, 1 the open, 2 the low (buy) / high (sell)", 0., 0., 2., 1.),
         p("entry", "Entry: 1 close of 13, 2 close > open, 3 close > open and high > prior close, 4 price flip", 1., 1., 4., 1.),
         p("e3_true", "Entry 3 uses the prior true high/low", 0., 0., 1., 1.),
         p("stop_closes", "Stop: closes beyond the level needed", 1., 1., 2., 1.),
@@ -252,7 +252,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("method", "0 = standard, 1 = alternate", 0., 0., 1., 1.), p("adjust", "Adjusted intersection for periods under eight", 0., 0., 1., 1.), p("alt", "TD Alternative Oscillator entry after a severe reading", 0., 0., 1., 1.)],
         "tdnmtt_demarker" => vec![p("len", "Days summed", 8., 5., 21., 1.), p("band", "Band each side of 50 (29 = 79/21, 10 = 60/40)", 29., 10., 29., 1.), p("dur", "Days beyond the band that make the reading severe", 16., 2., 30., 1.),
             p("ver", "1 = DeMarker I, 2 = DeMarker II", 1., 1., 2., 1.), p("alt", "TD Alternative Oscillator entry after a severe reading", 0., 0., 1., 1.)],
-        "tdnmtt_fib_intraday" | "tdnmtt_range_break" | "tdnmtt_leader" | "tdnmtt_rel_retrace" | "tdnmtt_abs_retrace" => vec![],
+        "tdnmtt_fib_intraday" | "tdnmtt_range_break" | "tdnmtt_leader" | "tdnmtt_abs_retrace" => vec![],
+        "tdnmtt_rel_retrace" => vec![p("basis", "0 = qualified intraday break (default), 1 = close beyond the level, then an open beyond it (pdf 111-112)", 0., 0., 1., 1.), p("fade", "With basis 1: trade against a break the next open fails to confirm", 0., 0., 1., 1.)],
         "tdnmtt_double_point" => vec![p("entry", "0 = close of the set's third day, 1 = stop beyond the second point", 0., 0., 1., 1.)],
         "tdnmtt_channels" => vec![p("channel", "TD Channel I, II or III", 2., 1., 3., 1.), p("stock", "The book's stock settings (I and II)", 0., 0., 1., 1.)],
         "tdnmtt_double_range" => vec![p("mult", "Multiple of yesterday's true range", 2., 1.5, 3., 0.1)],
@@ -290,7 +291,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "tdnmtt_double_range" => return Some(double_range(x, from, to, g("mult"))),
         "tdnmtt_range_break" => return Some(range_break(x, from, to)),
         "tdnmtt_leader" => return Some(leader(x, from, to)),
-        "tdnmtt_rel_retrace" => return Some(rel_retrace(x, from, to)),
+        "tdnmtt_rel_retrace" => return Some(rel_retrace(x, from, to, g("basis") >= 0.5, g("fade") >= 0.5)),
         "tdnmtt_abs_retrace" => return Some(abs_retrace(x, from, to)),
         "tdnmtt_level10" => return Some(level10(x, from, to, n("level"), g("fill") >= 0.5)),
         "tdnmtt_plurality" => return Some(match g("form").round() as u8 { 0 => plurality(x, from, to, n("len"), g("band"), n("look")), f => plurality_form(x, from, to, n("len"), f == 8) }),
@@ -317,7 +318,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let u = |k: &str| g(k).round() as usize;
     let ver = if id.starts_with("tdnmtt_seq") { Ver::Nmtt } else if id.starts_with("tdnmtt_combo1") { Ver::Combo1 } else { Ver::Combo2 };
     let cfg = Cfg { ver, setup_n: u("setup_n").max(5), look: u("look").max(1), cd_n: u("cd_n").max(8), cd_look: u("cd_look").max(1),
-        mult: g("mult"), q13: if ver == Ver::Nmtt { u("q13") as u8 } else { 0 }, term_open: g("term_open") >= 0.5, cnt_close: false };
+        mult: g("mult"), q13: if ver == Ver::Nmtt { u("q13") as u8 } else { 0 }, term_open: g("term_open").round() == 1.0, term_low: g("term_open") >= 1.5, cnt_close: false };
     let ex = ExitCfg { nsta: false, entry: u("entry") as u8, stop_kind: 1, stop_closes: u("stop_closes"), e3_true: g("e3_true") >= 0.5 };
     Some(run_countdown(x, from, to, short, &cfg, &ex))
 }
@@ -688,7 +689,7 @@ fn retrace_levels(b: &Side) -> Vec<Option<(usize, f64, f64)>> {
     out
 }
 
-fn rel_retrace(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn rel_retrace(x: &Ctx, from: usize, to: usize, critical: bool, fade: bool) -> Vec<Trade> {
     let sides = [Side::new(x, to, 1.), Side::new(x, to, -1.)];
     let lv = [retrace_levels(&sides[0]), retrace_levels(&sides[1])];
     let mut out = vec![];
@@ -712,6 +713,26 @@ fn rel_retrace(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
             }
         }
         if pos.is_some() || i < free { continue; }
+        if critical {
+            let hits: Vec<(usize, bool)> = (0..2).filter_map(|n| {
+                let (k, level, target) = lv[n][i - 1]?;
+                let b = &sides[n];
+                (used[n] != k && b.c[i - 1] > level && b.c[i - 2] <= level && b.o[i] < target).then_some((n, b.o[i] > level))
+            }).collect();
+            let [(n, confirmed)] = hits[..] else { continue };
+            let (b, (k, level, target)) = (&sides[n], lv[n][i - 1].unwrap());
+            used[n] = k;
+            if !confirmed {
+                // [Not from the book] exit of a faded failure: the close of the same day
+                if fade { out.push(exit(entry(-b.s, i, b.s * b.o[i], "open"), i, x.c[i], "failed break faded: close of the day")); free = i + 1; }
+                continue;
+            }
+            let t = entry(b.s, i, b.s * b.o[i], "open");
+            if b.h[i] >= target { out.push(exit(t, i, b.s * target, "target")); free = i + 1; }
+            else if b.c[i] < level { out.push(exit(t, i, b.s * b.c[i], "closed back through the level")); free = i + 1; }
+            else { pos = Some((n, target, i - 1, t)); } // keyed on the breakout day: its level holds, no next-day cancellations
+            continue;
+        }
         let hits: Vec<(usize, f64, f64)> = (0..2).filter_map(|n| {
             let (k, level, target) = lv[n][i]?;
             if used[n] == k { return None; }

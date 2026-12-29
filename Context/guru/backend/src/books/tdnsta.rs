@@ -106,7 +106,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     let short = id == "tdnsta_seq_short";
     let cfg = Cfg { ver: Ver::Nsta, setup_n: g("setup_n").max(5), look: g("look").max(1), cd_n: g("cd_n").max(8), cd_look: g("cd_look").max(1),
-        mult: 0., q13: 0, term_open: false, cnt_close: g("cnt") == 2 };
+        mult: 0., q13: 0, term_open: false, term_low: false, cnt_close: g("cnt") == 2 };
     let ex = ExitCfg { nsta: true, entry: g("entry") as u8, stop_kind: g("stop") as u8, stop_closes: 1, e3_true: false };
     Some(run_countdown(x, from, to, short, &cfg, &ex))
 }
@@ -199,7 +199,7 @@ pub(crate) struct Cfg { pub ver: Ver, pub setup_n: usize, pub look: usize, pub c
     /// recycle multiplier (1997 rules): a new setup replaces the active one only if 1 <= range ratio < mult
     pub mult: f64,
     /// 1997 Sequential 13th-day qualifier: 0 off, 1 close13 <= close8, 2 low13 <= close8
-    pub q13: u8, pub term_open: bool,
+    pub q13: u8, pub term_open: bool, pub term_low: bool,
     /// Nsta only: countdown compares with the close `cd_look` bars earlier instead of its low
     pub cnt_close: bool }
 
@@ -228,7 +228,7 @@ pub(crate) fn countdowns(b: &Bars, own: &[u32], opp: &[u32], cfg: &Cfg) -> Vec<S
         if j < cfg.cd_look.max(1) { return false; }
         let k = a.counted.len();
         let last13 = k + 1 == cfg.cd_n;
-        let below = b.c[j] <= b.l[j - cfg.cd_look] || (cfg.term_open && last13 && b.o[j] <= b.l[j - cfg.cd_look]);
+        let below = b.c[j] <= b.l[j - cfg.cd_look] || (cfg.term_open && last13 && b.o[j] <= b.l[j - cfg.cd_look]) || (cfg.term_low && last13 && b.l[j] <= b.l[j - cfg.cd_look]);
         match cfg.ver {
             Ver::Nsta => b.c[j] < if cfg.cnt_close { b.c[j - cfg.cd_look] } else { b.l[j - cfg.cd_look] },
             Ver::Nmtt => {
@@ -448,7 +448,7 @@ mod tests {
         let r = rows(&c); let x = Ctx::new(&r, &r, &[]);
         let b = Bars::new(&x, r.len() - 1, false); let m = Bars::new(&x, r.len() - 1, true);
         let (own, opp) = (setups(&b, 4), setups(&m, 4));
-        let cfg = Cfg { ver: Ver::Nsta, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, mult: 0., q13: 0, term_open: false, cnt_close: false };
+        let cfg = Cfg { ver: Ver::Nsta, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, mult: 0., q13: 0, term_open: false, term_low: false, cnt_close: false };
         let s = countdowns(&b, &own, &opp, &cfg);
         // setup day 1 = bar 6, day 9 = bar 14; intersection fails in a steep fall (high = c+1 < lows of days 3+ earlier),
         // so countdown cannot start until intersection: none here.
