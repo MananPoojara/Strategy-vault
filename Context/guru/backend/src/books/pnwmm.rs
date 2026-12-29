@@ -22,7 +22,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     StrategyDef { id: "pnwmm_volume_movers", name: "Navarro high-volume movers: after a breakout on heavy volume, buy the pull-back (short the breakdown)", group: "When the Market Moves, Will You Be Ready? (Ch.12)",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: "pnwmm", rules: &[
             "F|\"stocks to buy that are moving sharply upward and breaking out on above-average volume ... stocks to short that are moving sharply downward and breaking down on equally high volume\" (PDF p.138)",
-            "E|\"it's often prudent to wait for a pullback of the stock price before buying\" (PDF p.139)"],
+            "E|\"it's often prudent to wait for a pullback of the stock price before buying\" (PDF p.139)",
+            "X|No exit is printed; our reading: a stop beyond the breakout day's far end, else a close back across the 20-day average"],
         notes: "[Readings, not from the book; 4 choices] (1) Sharp break: a close above the highest high (below the lowest low) of the 20 days before. (2) Heavy volume: at least 3 times the 50-day average (the page speaks of volume boosted 'by more than 200%'). (3) Pull-back: a limit at the middle of the breakout day's range, standing 10 days. (4) Exit (none printed): a stop beyond the breakout day's far end, else a close back across the 20-day average. The stop is taken first on the entry day when the day reaches both. The book's technical and fundamental screens of the next chapters are not coded.", claim: None }]
 }
 

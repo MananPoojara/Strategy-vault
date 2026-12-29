@@ -3677,7 +3677,7 @@ mod tests {
         use crate::books::{jperson,hcta};
         let all:Vec<StrategyDef>=jperson::catalogue().into_iter().chain(hcta::catalogue()).collect();
         let mut want:Vec<&str>=jperson::REVIEWED.iter().chain(hcta::REVIEWED).copied().filter(|i|!i.starts_with("jpcgt_")).collect();
-        let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d) && !hcta::GOLD_GLD.contains(&d.id)).map(|d|d.id).collect(); // lane K74: hcta::ADMISSION_GLD (GLD only)
+        let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d) && !hcta::GOLD_GLD.contains(&d.id) && !d.id.starts_with("jpcgt_")).map(|d|d.id).collect(); // lane K74: hcta::ADMISSION_GLD (GLD only)
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);

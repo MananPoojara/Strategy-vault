@@ -32,19 +32,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Andersen's rule: \"To days close is lower than the low of the highest bar since enter long\""], NOTE_N),
         d("kzmsf_ema13_55", "Wasowski: cross of the 13-day EMA on the side of the 55-day EMA", "Long/Short", &[
             "E|\"Cross(close,mov(c,13,e)) and close>mov(c,55,e)\"",
-            "E|Sell zone: \"Cross(mov(c,13,e),close) and close<mov(c,55,e)\""], "Declared choices (2): the opposite signal is the exit; long and short (option long_only)."),
+            "E|Sell zone: \"Cross(mov(c,13,e),close) and close<mov(c,55,e)\"",
+            "X|No exit is printed; our reading: the sell signal closes the long"], "Declared choices (2): the opposite signal is the exit; long and short (option long_only)."),
         d("kzmsf_bb34", "Wasowski local oversold / overbought: Bollinger 34, 2.618", "Long/Short", &[
             "E|Local oversold: \"low < BbandBot(c,34,e,2.618)\"",
-            "E|Local overbought: \"High >BbandBot(c,34,e,2.618)\", printed with the bottom band; read as the top band"], "Declared choices (3): a touch of the band is the signal; oversold buys, overbought sells; the opposite signal is the exit (a day touching both keeps the position). Band = 34-day exponential average +/- 2.618 population standard deviations of the last 34 closes."),
+            "E|Local overbought: \"High >BbandBot(c,34,e,2.618)\", printed with the bottom band; read as the top band",
+            "X|No exit is printed; our reading: the opposite signal closes the position"], "Declared choices (3): a touch of the band is the signal; oversold buys, overbought sells; the opposite signal is the exit (a day touching both keeps the position). Band = 34-day exponential average +/- 2.618 population standard deviations of the last 34 closes."),
         d("kzmsf_ama_bands", "Kaufman adaptive average with Bollinger bands: break of the upper buys, of the lower sells", "Long/Short", &[
             "F|\"Periods 10; Fast end factor 0.666; Slow end factor 0.0645\", smoothing = the blended factor squared",
-            "E|\"Buy - Reference the KAMA custom indicator in Bollinger bands top formula\"; \"Sell - ... bottom formula\""], "Declared choices (3): band of the adaptive average itself, 20 days, 2 standard deviations; the signal is a close crossing the band. The average is seeded with the close of bar 10."),
+            "E|\"Buy - Reference the KAMA custom indicator in Bollinger bands top formula\"; \"Sell - ... bottom formula\"",
+            "X|No exit is printed; our reading: the opposite signal closes the position"], "Declared choices (3): band of the adaptive average itself, 20 days, 2 standard deviations; the signal is a close crossing the band. The average is seeded with the close of bar 10."),
         d("kzmsf_vidya_band", "Chande VIDYA(21,5) with 1% bands: long above, short below", "Long/Short", &[
             "F|\"SC*AbsCMO*CLOSE+(1-(SC*AbsCMO))*PREV\", Length 21, Smooth 5, SC = 2/(Smooth+1)",
-            "E|Bull: \"C>(Vidya*1.01)\"; Bear: \"C<(VIDYA*.99)\"; between them \"Pause\""], "Declared choices (2): a bull day buys and a bear day sells; a pause day keeps the position."),
+            "E|Bull: \"C>(Vidya*1.01)\"; Bear: \"C<(VIDYA*.99)\"; between them \"Pause\"",
+            "X|No exit is printed; our reading: the opposite day closes the position"], "Declared choices (2): a bull day buys and a bear day sells; a pause day keeps the position."),
         d("kzmsf_coppock_lt", "Ton Maas Coppock, 3-week version, with a 14-day trigger", "Long/Short", &[
             "F|\"Mov((CLOSE-Ref(C,-300))/(Ref(C,-300)*0.01)+(CLOSE-Ref(C,-240))/(Ref(C,-240)*0.01),15,W)\"",
-            "E|\"Overlay for trigger with a 14-day SMA\""], "Declared choices (3): the 300, 240 and 15 of the formula are daily bars; buy when the curve crosses above the trigger, sell when it crosses below; the opposite cross is the exit."),
+            "E|\"Overlay for trigger with a 14-day SMA\"",
+            "X|No exit is printed; our reading: the opposite cross closes the position"], "Declared choices (3): the 300, 240 and 15 of the formula are daily bars; buy when the curve crosses above the trigger, sell when it crosses below; the opposite cross is the exit."),
     ]
 }
 
@@ -205,13 +210,13 @@ mod tests {
     }
     #[test]
     fn ema13_55_and_vidya_reverse_on_their_signals() {
-        // flat warm-up, a jump above both averages, then a drop below both
-        let close: Vec<f64> = (0..60).map(|i| if i < 50 { 10. } else if i < 55 { 12. } else { 7. }).collect();
+        // flat warm-up past the 55-day EMA seed, a jump above both averages, then a drop below both
+        let close: Vec<f64> = (0..70).map(|i| if i < 60 { 10. } else if i < 65 { 12. } else { 7. }).collect();
         let r: Vec<Row> = close.iter().enumerate().map(|(i, &c)| Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: c, high: c, low: c, close: c, volume: None }).collect();
         let x = Ctx::new(&r, &r, &[]);
         for id in ["kzmsf_ema13_55", "kzmsf_vidya_band"] {
             let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
-            assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(1., 50, 55), (-1., 55, 59)], "{id}");
+            assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(1., 60, 65), (-1., 65, 69)], "{id}");
         }
     }
 }
