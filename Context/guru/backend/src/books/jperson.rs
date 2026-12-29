@@ -273,7 +273,7 @@ fn ma_test(x: &Ctx, from: usize, to: usize, cross: usize, valid: usize, at_close
     out
 }
 /// Bars as seen by a long (d = 1) or mirrored (d = -1) rule.
-fn view(x: &Ctx, i: usize, d: f64) -> Ohlc { let b = [x.o[i], x.h[i], x.l[i], x.c[i]]; if d > 0. { b } else { flip(b) } }
+fn view(x: &Ctx, i: usize, d: f64) -> Ohlc { let b = [x.o[i], x.h[i], x.l[i], x.c[i]].map(r4); if d > 0. { b } else { flip(b) } }
 fn star_engulf(x: &Ctx, from: usize, to: usize, bars: usize, trail: usize, mirror: bool) -> Vec<Trade> {
     let mut out = vec![];
     let mut pos: Option<Open> = None;
@@ -283,8 +283,8 @@ fn star_engulf(x: &Ctx, from: usize, to: usize, bars: usize, trail: usize, mirro
     let sides: &[(usize, f64)] = if mirror { &[(0, -1.), (1, 1.)] } else { &[(0, -1.)] };
     for t in 11..=to {
         if let Some(mut p) = pos.take() {
-            let far = (t.saturating_sub(trail)..t).map(|j| if p.d > 0. { x.l[j] } else { -x.h[j] }).fold(f64::MAX, f64::min);
-            let s = if p.d > 0. { far - TICK } else { -far + TICK };
+            let far = (t.saturating_sub(trail)..t).map(|j| if p.d > 0. { r4(x.l[j]) } else { -r4(x.h[j]) }).fold(f64::MAX, f64::min);
+            let s = snap(if p.d > 0. { far - TICK } else { -far + TICK });
             if p.d * (s - p.stop) > 0. && t > p.i { p.stop = s; }
             match stopped(x, t, p.d, p.stop) {
                 Some(q) => out.push(close_out(p, t, q, "stop", "stop", false)),
@@ -315,7 +315,7 @@ fn star_engulf(x: &Ctx, from: usize, to: usize, bars: usize, trail: usize, mirro
                 let (top, a) = (b(s), b(t - 1));
                 if t > s + bars || q[1] > top[1] { star[k] = None; }
                 else if t > s && a[3] > a[0] && q[0] > q[3] && q[0] > a[3] && q[3] < a[0] && q[1] >= top[0].max(top[3]) {
-                    order[k] = Some((t, q[2] - TICK, top[1] + TICK));
+                    order[k] = Some((t, snap(q[2] - TICK), snap(top[1] + TICK)));
                     star[k] = None;
                 }
             }
@@ -333,10 +333,10 @@ fn pillar(x: &Ctx, from: usize, to: usize, n: usize, window: usize, side: f64) -
     let mut order: Option<(f64, usize, f64, f64, f64)> = None; // dir, pillar bar, limit, stop, target
     for t in n..=to {
         if let Some((p, target)) = pos.take() {
-            let best = if p.d > 0. { x.h[t] } else { x.l[t] };
+            let best = r4(if p.d > 0. { x.h[t] } else { x.l[t] });
             if let Some(q) = stopped(x, t, p.d, p.stop) { out.push(close_out(p, t, q, "stop", "limit", false)); }
             else if p.d * (best - target) >= 0. {
-                let q = if p.d * (x.o[t] - target) >= 0. { x.o[t] } else { target };
+                let q = if p.d * (r4(x.o[t]) - target) >= 0. { x.o[t] } else { target };
                 out.push(close_out(p, t, q, "target", "limit", false));
             } else { pos = Some((p, target)); }
         }
@@ -359,7 +359,7 @@ fn pillar(x: &Ctx, from: usize, to: usize, n: usize, window: usize, side: f64) -
             if side != 0. && side != d { continue; }
             let q = view(x, t, d);
             let covers = q[3] > q[0] && (t - n..t).all(|j| { let a = view(x, j, d); a[0].max(a[3]) <= q[3] && a[0].min(a[3]) >= q[0] });
-            if covers { order = Some((d, t, d * (q[0] + q[3]) / 2., d * q[0] - d * TICK, d * q[1])); }
+            if covers { order = Some((d, t, snap(d * (q[0] + q[3]) / 2.), snap(d * q[0] - d * TICK), d * q[1])); }
         }
     }
     if let Some((p, _)) = pos { out.push(close_out(p, to, x.c[to], "open", "limit", true)); }
