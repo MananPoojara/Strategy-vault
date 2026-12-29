@@ -455,7 +455,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: FOSBACK_NOTE, claim: None },
     StrategyDef { id: ELDER, name: "Elder weekly new highs - new lows spike (CMT Level II)", group: "CMT · Level II Trading Systems", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: ELDER_SERIES, book: BOOK,
-        rules: &["E|\"When it drops below minus 4,000 and then rallies above that level, it delivers major buy signals.\" (p.975)"],
+        rules: &["E|\"When it drops below minus 4,000 and then rallies above that level, it delivers major buy signals.\" (p.975)", "X|no exit printed: out below -4,000 again, or below zero after being above it."],
         notes: ELDER_NOTE, claim: None }];
     let c = |id, name, dir, status, needs_vix, needs_series: &'static [&'static str], rules: &'static [&'static str], notes| StrategyDef { id, name, group: "CMT · Level II Fab Five indicators", session: 0, dir, status, needs_volume: false, needs_vix, needs_series, book: BOOK, rules, notes, claim: None };
     use Status::{Live, NeedsData};

@@ -2330,7 +2330,7 @@ mod tests {
                     continue;
                 }
                 if d.id=="jcmtt_high_fade" { // R4 #1044: US stocks only (a 25-cent stop)
-                    assert!(check(d,"AAPL",true).is_none());
+                    assert_eq!(policy(d).requirement,"individual_stock");
                     for t in ["SPY","NIFTY 50"] {assert!(check(d,t,false).is_some(),"{t}");}
                     continue;
                 }
