@@ -188,7 +188,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jcmtt_sixpoint" => vec![p("run", "Run without retracement, in SPY dollars", 0.60, 0.20, 3., 0.10), p("retrace", "Retracement that ends a run, in SPY dollars", 0.20, 0.05, 1., 0.05),
             p("trail", "Trailing stop, in SPY dollars", 0.20, 0.05, 2., 0.05), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_trin" => vec![p("hi", "Long when TRIN closes above", 2., 1., 4., 0.1), p("lo", "Short when TRIN closes below", 0.6, 0.3, 1., 0.05),
-            p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
+            p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.),
+            p("out_open", "1 = out at the next open (Fontanills pdf 213 claims a higher or lower open; its levels are 2.25 and 0.60)", 0., 0., 1., 1.)],
         "jcmtt_pivots" => vec![p("sq5", "1 = never against a five-minute squeeze in force (p.258)", 0., 0., 1., 1.), p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
         "jcmtt_propulsion" => vec![p("fast", "Fast EMA", 8., 3., 20., 1.), p("slow", "Slow EMA", 21., 10., 50., 1.),
             p("stop_pct", "Initial stop % (0 = the book's: stocks 4, indices/ETFs 0.5)", 0., 0., 10., 0.25), p("target_pct", "Target % (0 = the book's: stocks 8, indices/ETFs 1)", 0., 0., 20., 0.5),
@@ -415,11 +416,11 @@ fn vix_band(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Tra
 
 /// p.129: TRIN close beyond a level -> one day in the opposite direction of the day's extreme, close to close.
 fn trin(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
-    let (hi, lo, side) = (g("hi"), g("lo"), g("side"));
+    let (hi, lo, side, open) = (g("hi"), g("lo"), g("side"), g("out_open") >= 0.5);
     let Some(t) = x.series("TRIN") else { return vec![] };
     (from..to).filter_map(|i| {
         let d = if t[i] > hi { 1. } else if t[i] < lo { -1. } else { return None }; // NaN = no signal
-        (side == 0. || side == d).then(|| close_out(new_trade(d, i, x.c[i], "close"), i + 1, x.c[i + 1], i, "next close"))
+        (side == 0. || side == d).then(|| close_out(new_trade(d, i, x.c[i], "close"), i + 1, if open { x.o[i + 1] } else { x.c[i + 1] }, i, if open { "next open" } else { "next close" }))
     }).collect()
 }
 
