@@ -694,7 +694,7 @@ mod tests {
 // Admission only for the module REVIEWED lists (authors/tharp/admission/SOURCE-CONTRACT.md); kept in one block to merge.
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"tharp") && (crate::books::tharp::reviewed(def.id)),
+    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"tharp"|"tharp_super_trader") && (crate::books::tharp::reviewed(def.id)),
     label: "Trade Your Way to Financial Freedom tested these systems on a basket of futures; index, ETF and stock runs (US and India) are a declared application, not the author's test. Cash-index shorts are hypothetical exposure.",
     basis: "The 110-day breakout is from Super Trader (2009) p.213, a one-sentence system with no results. Van K. Tharp, Trade Your Way to Financial Freedom (1999): random entry with a trailing 3 x volatility stop and 1% risk (p.200-201) and the 55-day breakout with a 21-day trailing stop (p.286), reviewed in authors/tharp/admission/SOURCE-CONTRACT.md with independent chronological ledgers. The coin is a seeded generator (seed option) and fills follow the card's declared readings. No costs; the book's futures results are not reproduced. The six cards added for R4 #1054/#1055 (4/9/18, Kaufman average, volatility breakout, retracement, Mary, ADX rise) are admitted on a source reading with Python references (k2-1054, k2-1055); the engine-against-reference comparison is still to run.",
 };
