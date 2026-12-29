@@ -151,6 +151,8 @@ const LONG: &[&str] = &["tamjc_hammer", "tamjc_babyswallow", "tamjc_ladder", "ta
 const SHORT: &[&str] = &["tamjc_hangingman", "tamjc_advanceblock", "tamjc_deliberation", "tamjc_twocrows", "tamjc_onneck", "tamjc_inneck", "tamjc_thrustcont", "tamjc_spike"];
 
 pub fn has(id: &str) -> bool { CARDS.iter().any(|c| c.0 == id) }
+/// Cards with more than four counted choices stay closed (R4 #468a, #1189 (6)); the gate text alone does not close a card (#1113).
+pub fn admitted(id: &str) -> bool { has(id) && !counted(id).contains("withheld") }
 
 pub fn catalogue() -> Vec<StrategyDef> {
     CARDS.iter().map(|&(id, name, _, entry, stop)| StrategyDef { id, name, group: "Candlestick patterns (ch.3-5)", session: 0, dir: if LONG.contains(&id) { "Long" } else if SHORT.contains(&id) { "Short" } else { "Long/Short" },
@@ -582,6 +584,7 @@ mod tests {
         let held: Vec<&str> = CARDS.iter().map(|c| c.0).filter(|id| counted(id).contains("withheld")).collect(); // R4 #1189 (6)
         assert_eq!(held, ["tamjc_smalldoji", "tamjc_spinningtop", "tamjc_riverstar", "tamjc_sidebyside", "tamjc_gapplay", "tamjc_breakout", "tamjc_spike"]);
         for c in CARDS { assert_eq!(crate::gate::get(c.0).map(|g| g.verdict == "withheld"), Some(held.contains(&c.0)), "{}", c.0); }
+        for d in catalogue() { assert_eq!((super::super::tamjc::ADMISSION.reviewed)(&d), !held.contains(&d.id), "{}", d.id); }
         let t = run("tamjc_hammer", &x, 0, r.len() - 1, &Params::from([("fill".to_string(), 1.)])).unwrap();
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].open), (1, 1., 32, true));
         assert!(run("tamjc_hangingman", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
