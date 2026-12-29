@@ -473,8 +473,15 @@ mod tests {
             crate::Row { ticker: "T".into(), date: row.date.clone(), open: c, high: c + 0.5, low: c - 0.5, close: c, volume: Some(1000.) }
         }).collect();
         let wx = Ctx::new(&w, &w, &[]);
+        // many three-box reversals: the column averages need 20 point-and-figure columns (80 here, 12 on the series above)
+        let p: Vec<crate::Row> = r.iter().enumerate().map(|(i, row)| {
+            let c = |i: usize| { let t = i as f64; 100. * (0.5 * (t / 200.).sin() + 0.15 * (t / 6.).sin()).exp() };
+            let (o, c) = (c(i.saturating_sub(1)), c(i));
+            crate::Row { ticker: "T".into(), date: row.date.clone(), open: o, high: o.max(c) + 0.5, low: o.min(c) - 0.5, close: c, volume: Some(1000.) }
+        }).collect();
+        let px = Ctx::new(&p, &p, &[]);
         for id in LIVE.iter().filter(|id| !id.contains("open_arms") && !id.contains("crb")) {
-            let x = if ["jjmtafm_madiff_pullback", "jjmtafm_gap_dip"].contains(id) { &wx } else { &x };
+            let x = if *id == "pnf_column_ma" { &px } else if ["jjmtafm_madiff_pullback", "jjmtafm_gap_dip"].contains(id) { &wx } else { &x };
             let t = run(id, x, 0, r.len() - 1, &Params::new()).unwrap();
             assert!(!t.is_empty(), "{id}");
             assert!(t.windows(2).all(|w| w[0].exit_i <= w[1].legs[0].i), "{id}");
