@@ -126,10 +126,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dowch_ema50" => return Some(vec![p("n", "EMA length in days (printed 50)", 50., 5., 200., 1.)]),
         "dowch_appel" => return Some(vec![p("level", "MACD level (S&P 2.5, NYSE 1.2)", 2.5, 0.1, 100., 0.1)]),
         "dowch_keyrev" => return Some(vec![p("look", "Days for a new high or low", 20., 2., 250., 1.)]),
-        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_hs" | "dowch_symtri" | "dowch_rtri" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" | "dowch_flag" | "dowch_support" | "dowch_madip" => return Some(vec![]),
+        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_symtri" | "dowch_rtri" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" | "dowch_flag" | "dowch_support" | "dowch_madip" => return Some(vec![]),
         "dowch_flag" => return Some(vec![p("vol2", "1 = the pole needs twice the average volume of the 20 days before it (Nassar, Ordinary People, Extraordinary Profits p.119)", 0., 0., 1., 1.),
             p("days310", "1 = the pause lasts 3 to 10 days, not 5 to 15 (Nassar p.119)", 0., 0., 1., 1.)]),
-        "dowch_rect" => return Some(vec![p("weeks", "1 = the Rectangle lasts 2 weeks to 6 months, first Reversal to breakout (Nassar p.115)", 0., 0., 1., 1.)]),
+        "dowch_rect" => return Some(vec![p("weeks", "1 = the Rectangle lasts 2 weeks to 6 months, first Reversal to breakout (Nassar p.115)", 0., 0., 1., 1.),
+            p("trap", "1 = also out at a close back through the broken border (Nassar p.114, bull and bear traps)", 0., 0., 1., 1.)]),
+        "dowch_hs" => return Some(vec![p("onbreak", "1 = enter at the close that breaks the neckline, no throwback; volume above the 20-day average in both directions (Nassar p.108)", 0., 0., 1., 1.)]),
         "dowch_basing" => return Some(vec![p("stop", "Stop distance from the Basing Point, per cent (Figure 210 example 6)", 6., 1., 25., 0.5)]),
         _ => {}
     }
@@ -474,7 +476,10 @@ fn setups(id: &str, x: &Ctx, s: &[(usize, usize, bool)]) -> Vec<Setup> {
 }
 
 /// Breakout by a 3% close (upside with volume), entry on a 40% throwback or a return to the line, whichever first.
-fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, weeks: bool) -> Vec<Trade> {
+fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let on = |k: &str| p.get(k) == Some(&1.);
+    let (weeks, trap, onbreak) = (on("weeks"), on("trap"), on("onbreak"));
+    let kind = if onbreak { "close" } else { "limit" };
     let sw = swings(&x.h, &x.l);
     let at = |l: (f64, f64), i: usize| l.0 + l.1 * i as f64;
     let heavy = |i: usize| i >= 20 && x.r[i].volume.is_some_and(|v| v > x.r[i - 20..i].iter().map(|r| r.volume.unwrap_or(f64::NAN)).sum::<f64>() / 20.);
@@ -490,8 +495,9 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, weeks: bool) -> Vec<T
             let exit = if s.d * ((if s.d > 0. { x.l[i] } else { x.h[i] }) - stop) <= 0. { Some((if s.d > 0. { x.o[i].min(stop) } else { x.o[i].max(stop) }, "stop beyond the last swing")) }
                 // an objective the entry has already passed is not used
                 else if goal > 0. && s.d * (goal - ep) > 0. && s.d * ((if s.d > 0. { x.h[i] } else { x.l[i] }) - goal) >= 0. { Some((if s.d > 0. { x.o[i].max(goal) } else { x.o[i].min(goal) }, "measuring objective")) }
+                else if trap && s.d * (x.c[i] - at(s.line, i)) < 0. { Some((x.c[i], "back through the broken border")) }
                 else { None };
-            if let Some((px, why)) = exit { out.push(mk(s.d, e, ep, "limit", i, px, why, false, e)); pos = None; }
+            if let Some((px, why)) = exit { out.push(mk(s.d, e, ep, kind, i, px, why, false, e)); pos = None; }
         }
         if let Some((s, far)) = broke {
             let part = far - 0.4 * (far - s.from);
@@ -528,16 +534,17 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, weeks: bool) -> Vec<T
         if broke.is_none() {
             let hit = armed.iter().copied().find(|s| {
                 let line = at(s.line, i);
-                (i as f64) >= s.since && (i as f64) <= s.until && s.d * (x.c[i] - line * (1. + s.d * s.margin)) > 0. && (s.d < 0. || heavy(i))
+                (i as f64) >= s.since && (i as f64) <= s.until && s.d * (x.c[i] - line * (1. + s.d * s.margin)) > 0. && (s.d < 0. && !onbreak || heavy(i))
             });
             if let Some(mut s) = hit {
                 if s.height > 0. { s.goal = (at(s.line, i) + s.d * s.height, 0.); }
-                broke = Some((s, if s.d > 0. { x.h[i] } else { x.l[i] }));
+                if !onbreak { broke = Some((s, if s.d > 0. { x.h[i] } else { x.l[i] })); }
+                else if pos.is_none() && i >= from && i < to { pos = Some((s, i, x.c[i])); }
                 armed.clear();
             }
         }
     }
-    if let Some((s, e, ep)) = pos { out.push(mk(s.d, e, ep, "limit", to, x.c[to], "open", true, e)); }
+    if let Some((s, e, ep)) = pos { out.push(mk(s.d, e, ep, kind, to, x.c[to], "open", true, e)); }
     out
 }
 
@@ -698,7 +705,7 @@ fn more(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Tra
     if id == "dowch_basing" { return Some(basing(x, from, to, p.get("stop").copied().unwrap_or(6.) / 100.)); }
     if id == "dowch_double" { return Some(double(x, from, to)); }
     if id == "dowch_broad" { return Some(broadening(x, from, to)); }
-    if ["dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect", "dowch_triple", "dowch_rabroad", "dowch_wedge"].contains(&id) { return Some(chart_trades(id, x, from, to, id == "dowch_rect" && p.get("weeks") == Some(&1.))); }
+    if ["dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect", "dowch_triple", "dowch_rabroad", "dowch_wedge"].contains(&id) { return Some(chart_trades(id, x, from, to, p)); }
     match id {
         "dowch_flag" => return Some(flag_trades(x, from, to, p.get("vol2") == Some(&1.), p.get("days310") == Some(&1.))),
         "dowch_support" => return Some(support_trades(x, from, to)),
@@ -830,10 +837,13 @@ mod tests {
         let mut r = ctx(&c.iter().map(|&v| (v + 0.2, v - 0.2, v)).collect::<Vec<_>>());
         for (i, row) in r.iter_mut().enumerate() { row.volume = Some(1000. + i as f64); }
         let x = Ctx::new(&r, &r, &[]);
-        let t = chart_trades("dowch_rect", &x, 0, c.len() - 1, false);
+        let t = chart_trades("dowch_rect", &x, 0, c.len() - 1, &Params::new());
         assert_eq!((t.len(), t[0].reason.as_str()), (1, "measuring objective"));
         assert!((t[0].legs[0].px - 110.).abs() < 1e-9 && t[0].exit_px > 129.);
-        assert_eq!(chart_trades("dowch_rect", &x, 0, c.len() - 1, true).len(), 1); // 2 weeks to 6 months
+        let on = |k: &str| chart_trades("dowch_rect", &x, 0, c.len() - 1, &Params::from([(k.to_string(), 1.)]));
+        assert_eq!(on("weeks").len(), 1); // 2 weeks to 6 months
+        assert_eq!(on("trap")[0].reason, "measuring objective"); // never closes back inside
+        assert_eq!(on("onbreak")[0].entry_kind, "close");
     }
     #[test]
     fn a_triple_top_is_sold_on_the_rally_after_the_valley_breaks() {
@@ -843,7 +853,7 @@ mod tests {
         let mut r = ctx(&c.iter().map(|&v| (v + 0.2, v - 0.2, v)).collect::<Vec<_>>());
         for (i, row) in r.iter_mut().enumerate() { row.volume = Some(1000. - i as f64); }
         let x = Ctx::new(&r, &r, &[]);
-        let t = chart_trades("dowch_triple", &x, 0, c.len() - 1, false);
+        let t = chart_trades("dowch_triple", &x, 0, c.len() - 1, &Params::new());
         assert_eq!(t.len(), 1);
         assert!((t[0].legs[0].px - 89.95).abs() < 1e-9);
     }
