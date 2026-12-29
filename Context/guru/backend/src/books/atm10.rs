@@ -114,6 +114,15 @@ fn hours(x: &Ctx, to: usize) -> Hours {
     Hours { h, l, c, bars, atr }
 }
 
+/// The TTM trend colour; an exact tie (average of six closes on the midpoint) is not above it, whatever the float noise says.
+fn trend(h: &[f64], l: &[f64], c: &[f64], i: usize) -> f64 {
+    if i >= 6 {
+        let mid = (h[i - 6..i].iter().copied().fold(f64::MIN, f64::max) + l[i - 6..i].iter().copied().fold(f64::MAX, f64::min)) / 2.;
+        if (c[i - 6..i].iter().sum::<f64>() / 6. - mid).abs() < 1e-9 { return -1.; }
+    }
+    crate::books::jcarter::ttm_of(h, l, c, i)
+}
+
 /// p.27, p.30: two bars in a row against the trade, counted only after a bar has had the trade's colour.
 #[derive(Default)]
 struct Colour { agreed: bool, against: u32 }
@@ -127,7 +136,7 @@ impl Colour {
 
 /// Carter, Active Trader June 2010 p.26-31: TTM squeeze momentum. Also returns, per 60-minute bar, whether a trade was on in it.
 fn momentum(x: &Ctx, hb: &Hours, from: usize, to: usize, side: f64) -> (Vec<Trade>, Vec<bool>) {
-    use crate::books::jcarter::{squeeze_bars, ttm_of};
+    use crate::books::jcarter::squeeze_bars;
     let Hours { h, l, c, bars, atr } = hb;
     let (mut out, mut busy) = (vec![], vec![false; bars.len()]);
     if bars.len() < 22 { return (out, busy); }
@@ -147,7 +156,7 @@ fn momentum(x: &Ctx, hb: &Hours, from: usize, to: usize, side: f64) -> (Vec<Trad
             let d = if hist[k - 1] > hist[k - 2] { 1. } else if hist[k - 1] < hist[k - 2] { -1. } else { 0. };
             if d != 0. && (side == 0. || side == d) {
                 let (px, a) = (ms[0].o, atr[k - 1]);
-                cur = Some(Held { t: new_trade(d, i, px, "open"), a, stop: px - d * 2. * a, left: 1., taken: 0, colour: Colour { agreed: ttm_of(h, l, c, k - 1) == d, against: 0 }, leave: false });
+                cur = Some(Held { t: new_trade(d, i, px, "open"), a, stop: px - d * 2. * a, left: 1., taken: 0, colour: Colour { agreed: trend(h, l, c, k - 1) == d, against: 0 }, leave: false });
             }
         }
         let Some(mut p) = cur.take() else { continue };
@@ -167,7 +176,7 @@ fn momentum(x: &Ctx, hb: &Hours, from: usize, to: usize, side: f64) -> (Vec<Trad
             }
         }
         if let Some(px) = stopped { out.push(close(p, i, px, "stop")); continue; }
-        p.leave = p.colour.leaves(ttm_of(h, l, c, k), d);
+        p.leave = p.colour.leaves(trend(h, l, c, k), d);
         cur = Some(p);
     }
     if let Some(p) = cur { let mut t = close(p, to, x.c[to], "open"); t.open = true; out.push(t); }
@@ -176,7 +185,6 @@ fn momentum(x: &Ctx, hb: &Hours, from: usize, to: usize, side: f64) -> (Vec<Trad
 
 /// p.30-31: limit order just inside the weekly first support (resistance), out at the weekly central pivot, stop 2 ATR.
 fn reversion(x: &Ctx, hb: &Hours, busy: &[bool], from: usize, to: usize, side: f64) -> Vec<Trade> {
-    use crate::books::jcarter::ttm_of;
     let Hours { h, l, c, bars, atr } = hb;
     // weekly pivot, S1 and R1 for each daily bar, from the week before it
     let mut levels = vec![None; to + 1];
@@ -211,7 +219,7 @@ fn reversion(x: &Ctx, hb: &Hours, busy: &[bool], from: usize, to: usize, side: f
                     let near = if d > 0. { m.l } else { m.h };
                     if (side != 0. && side != d) || d * (from_price - level) <= 0. || d * (near - level) > 0. || d * (pivot - level) <= 0. { continue; }
                     let px = if d * (m.o - level) < 0. { m.o } else { level };
-                    cur = Some(Held { t: new_trade(d, i, px, "limit"), stop: px - d * 2. * atr[k - 1], target: pivot, colour: Colour { agreed: ttm_of(h, l, c, k - 1) == d, against: 0 }, leave: false });
+                    cur = Some(Held { t: new_trade(d, i, px, "limit"), stop: px - d * 2. * atr[k - 1], target: pivot, colour: Colour { agreed: trend(h, l, c, k - 1) == d, against: 0 }, leave: false });
                     entered = true;
                     break;
                 }
@@ -229,7 +237,7 @@ fn reversion(x: &Ctx, hb: &Hours, busy: &[bool], from: usize, to: usize, side: f
                 cur = Some(p);
             }
         }
-        if let Some(p) = cur.as_mut() { p.leave = p.colour.leaves(ttm_of(h, l, c, k), p.t.dir); }
+        if let Some(p) = cur.as_mut() { p.leave = p.colour.leaves(trend(h, l, c, k), p.t.dir); }
     }
     if let Some(p) = cur { let mut t = done(p.t, to, x.c[to], to, "open"); t.open = true; out.push(t); }
     out

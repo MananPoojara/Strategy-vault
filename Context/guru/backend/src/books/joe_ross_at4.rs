@@ -56,7 +56,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { status: Status::Live, ..def!("jr4_blowoff", "Volatility blow-off: reversal bar at the band", "Mean reversion · Joe Ross AT IV", "Long/Short", AT4,
             &["F|A near-vertical (parabolic) move to the 20-bar, 2 SD Bollinger band (p.105; printed p.150).",
               "E|A bar closing against the move, on the bar that touches the band or the next one: enter one tick beyond it (p.106), tight stop.", X],
-            "[3 counted choices; UNVERIFIED] (1) parabolic = 10-bar close change of at least 3 x ATR(14); (2) tight stop = one tick beyond the other end of the reversal bar; (3) standard exits. No order lifetime is printed: it stands until reached or replaced. Option strategies of the chapter are not coded, Its caution against trading before holidays is the option p.holiday (off).") },
+            "[3 counted choices; UNVERIFIED] (1) parabolic = 10-bar close change of at least 3 x ATR(14); (2) tight stop = one tick beyond the other end of the reversal bar; (3) standard exits. No order lifetime is printed: it stands until reached or replaced. Option strategies of the chapter are not coded. Its caution against trading before holidays is the option p.holiday (off).") },
         def!("jr4_kiss", "KISS trend channel: reversal bar on the trend line", "Trend following · Joe Ross AT IV", "Long/Short", AT4,
             &["F|A 1-2-3 defines the trend, the breakout of the Ross hook establishes it; the line from point 1 to 3 is then redrawn to include point A (printed pp.166-171, pdf 143-148).",
               "E|A bar touching the line, closing above it and above its open: buy the break of its high; stop under the line.",
