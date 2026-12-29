@@ -10,8 +10,8 @@ pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123",
     "schmacd_triangle", "schmacd_cup", "schmacd_climax",
     "schmacd_common_gap", "schmacd_candle_long", "schmacd_candle_short", "schmacd_engulf_harami_short",
     "schmacd_ma_pullback", "schmacd_macd_div", "schmacd_mhist_div", "schmacd_rsi_levels", "schmacd_rsi_div", "schmacd_stoch_x", "schmacd_stoch_div",
-    "schmacd_obv_break", "schmacd_obv_div", "schmacd_ad_break", "schmacd_ad_div",
-    "schmacd_rank"];
+    "schmacd_obv_break", "schmacd_obv_div", "schmacd_ad_break", "schmacd_ad_div"];
+// schmacd_rank stays off REVIEWED: the ranking is the rule (p.187, R4 #1193); one instrument on its own score is not it.
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] Exponential averages use a = 2/(n+1) and start from the simple average of their first n values, as p.154 prints (EMA 12 and 26 from closes, EMA 9 from the first MACD values). (1) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (2) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (3) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
