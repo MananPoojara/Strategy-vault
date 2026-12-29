@@ -20,7 +20,7 @@ use crate::connors::{sma, true_range, Claim, Ctx, Leg, ParamDef, Params, Status,
 
 pub const BOOK: &str = "lkqts";
 /// Admitted ids (authors/kestner/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["lkqts_mom20", "lkqts_stoch14", "lkqts_kma", "lkqts_macdhr", "lkqts_nei", "lkqts_adjsto", "lkqts_volrev", "lkqts_saitta", "lkqts_cb_atrstop", "lkqts_cb_ptake", "lkqts_cb_pyr", "lkqts_cb_afterloss", "lkqts_cb_afterwin", "lkqts_d100", "lkqts_d1040", "lkqts_dom1", "lkqts_dom2", "lkqts_vixscore", "lkqts_gross_vix", "lkqts_m_sma12", "lkqts_m_sma6", "lkqts_m_sma3", "lkqts_m_mom12", "lkqts_m_mom6", "lkqts_m_mom3", "lkqts_nvb_entry", "lkqts_nvb_trail"];
+pub const REVIEWED: &[&str] = &["lkqts_mom20", "lkqts_stoch14", "lkqts_kma", "lkqts_macdhr", "lkqts_nei", "lkqts_adjsto", "lkqts_volrev", "lkqts_saitta", "lkqts_cb_atrstop", "lkqts_cb_ptake", "lkqts_cb_pyr", "lkqts_cb_afterloss", "lkqts_cb_afterwin", "lkqts_d100", "lkqts_d1040", "lkqts_dom1", "lkqts_dom2", "lkqts_vixscore", "lkqts_gross_vix", "lkqts_m_sma12", "lkqts_m_sma6", "lkqts_m_sma3", "lkqts_m_mom12", "lkqts_m_mom6", "lkqts_m_mom3", "lkqts_nvb_entry", "lkqts_nvb_trail", "lkqts_regime_fig610", "lkqts_lw_3day"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 /// Exact RAW-native MACS research; separate from original lists/SOB/TIAR.
@@ -427,7 +427,8 @@ pub struct NextDiagnostics {
 }
 
 pub fn next_diagnostics(id: &str,x: &Ctx,to: usize,p: &Params) -> Option<NextDiagnostics> {
-    if !next_candidate(id) || validate_next_candidate(id,p).is_some() || next_history_issue(x,0,to).is_some() {return None;}
+    // the per-bar diagnostics describe the card's own rule, not the atr / maxdays variants
+    if !next_candidate(id) || validate_next_candidate(id,p).is_some() || next_history_issue(x,0,to).is_some() || ["atr","maxdays"].iter().any(|k|p.get(*k).is_some_and(|v|*v!=0.)) {return None;}
     let c=&x.c[..=to];let mut states:Vec<Option<NextRuleState>>=(0..c.len()).map(|_|None).collect();
     let profile=match id {
         "lkqts_volbo"=>{
@@ -466,7 +467,7 @@ pub fn next_diagnostics(id: &str,x: &Ctx,to: usize,p: &Params) -> Option<NextDia
 pub fn validate_next_candidate(id: &str, p: &Params) -> Option<String> {
     if !next_candidate(id) { return Some("Not a next Kestner conversion candidate".into()); }
     let schema=params(id)?;
-    (!p.iter().all(|(key,value)| value.is_finite() && schema.iter().any(|s|s.key==key && (*value==s.def || (s.key=="rev" && *value==1.)))))
+    (!p.iter().all(|(key,value)| value.is_finite() && schema.iter().any(|s|s.key==key && (*value==s.def || (s.key=="rev" && *value==1.) || (s.key=="atr" && *value==1.) || (s.key=="maxdays" && *value==5.)))))
         .then(|| "Next Kestner profiles require exact volbo100/2, declared RSI14/35/65 or the named fixed MACD12/26/9 alpha profile. Changed, unknown, fractional or nonfinite settings are not rounded into this contract or allowed to inherit reviewed admission.".into())
 }
 
@@ -900,6 +901,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Shadow-trade reading as for lkqts_cb_afterloss.", None),
         sd!("lkqts_regime", "ADX regime switching (channel breakout / RSI)", G6, "Long/Short", NotTestable("the book gives regimes (14-day ADX < 20 or > 30: 40/20 breakout; 20-30: 14-day RSI) but no rule for positions open when the regime changes; its test only bins daily P&L by ADX"),
             ["F|Fig. 6.13 regimes (p.123)"], "", None),
+        sd!("lkqts_regime_fig610", "ADX regime switching, first table (RSI under 15, breakout above 25)", G6, "Long/Short", Live,
+            ["F|14-day ADX under 15: counter-trend RSI; 15 to 25: no trading; above 25: 40/20-day channel breakout (Fig. 6.10, pdf 143)",
+             "E|Short on the RSI cross above 65, long on the cross below 35; breakout on the 40-day closing extreme",
+             "X|20-day opposite extreme for a breakout position; opposite RSI signal for an RSI position"],
+            "[Unstated choices, honest count 3] (1) a position keeps the exit of the system that opened it when the regime changes; (2) Wilder smoothing and seed for RSI and ADX; (3) fill at the next open.", None),
+        sd!("lkqts_lw_3day", "Larry Williams three-day pattern (S&P 500, long only)", G8, "Long", Live,
+            ["F|Day one closes above its open (pdf 91)",
+             "F|Day two is a Monday, Thursday or Friday and an inside day",
+             "E|\"If day three's open is below the high of Day three, buy on a stop above the high of Day one.\" The first comparison is always true or equal; read as below the high of day one",
+             "X|None stated: close of the entry day (parameter hold)"],
+            "For the S&P 500. [Unstated choices, honest count 3] (1) the day-three open condition, see above; (2) exit; (3) stop order fills at day one's high, or at the open on a gap.", None),
         sd!("lkqts_adx_bins", "Channel breakout with ADX band filter", G6, "Long/Short", NotTestable("a parameter sweep (ADX between x and x+5, x = 15..30, optionally rising) with results only as bar charts; no single rule is recommended"),
             ["F|Take breakout signals only when the 14-day ADX is between x and x+5 (p.118)"], "", None),
         // ---------------- Chapter 9
@@ -1009,9 +1021,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lkqts_ma1040" => vec![p("fast", "Fast SMA", 10., 10., 10., 1.), p("slow", "Slow SMA", 40., 40., 40., 1.)],
         "lkqts_mom20" => vec![p("n", "Momentum days", 20., 5., 120., 5.)],
         "lkqts_mom80" => vec![p("n", "Momentum days", 80., 80., 80., 1.)],
-        "lkqts_volbo" => vec![p("k", "Sigma multiple", 2., 2., 2., 1.), p("sd_n", "Sigma look-back (price changes)", 100., 100., 100., 1.)],
+        "lkqts_volbo" => vec![p("k", "Sigma multiple", 2., 2., 2., 1.), p("sd_n", "Sigma look-back (price changes)", 100., 100., 100., 1.), p("atr", "1 = the example of pdf 87 instead: yesterday's close +/- 1 x the 10-day average true range, at the close", 0., 0., 1., 1.)],
         "lkqts_stoch14" => vec![p("n", "Stochastic days", 14., 5., 30., 1.), p("lo", "Oversold level", 20., 5., 40., 5.), p("hi", "Overbought level", 80., 60., 95., 5.)],
-        "lkqts_rsi14" => vec![p("n", "Declared RMA days", 14., 14., 14., 1.), p("lo", "Level long below", 35., 35., 35., 1.), p("hi", "Level short above", 65., 65., 65., 1.), p("rev", "Rules reversed (Kestner, A Comparison of Popular Trading Systems, p.224): 1 = buy and sell swapped, 0 = as tested", 0., 0., 1., 1.)],
+        "lkqts_rsi14" => vec![p("n", "Declared RMA days", 14., 14., 14., 1.), p("lo", "Level long below", 35., 35., 35., 1.), p("hi", "Level short above", 65., 65., 65., 1.), p("rev", "Rules reversed (Kestner, A Comparison of Popular Trading Systems, p.224): 1 = buy and sell swapped, 0 = as tested", 0., 0., 1., 1.), p("maxdays", "Duration filter (DeMark, pdf 91): enter when RSI returns inside after at most 5 days beyond the level; 0 = off", 0., 0., 5., 5.)],
+        "lkqts_lw_3day" => vec![p("hold", "Exit at the close of day N of the trade, entry day = 1 (the book states no exit)", 1., 1., 10., 1.)],
+        "lkqts_regime_fig610" => vec![],
         "lkqts_macd" | "lkqts_macd_literal_alpha" => vec![p("fast", "Fast EMA label", 12., 12., 12., 1.), p("slow", "Slow EMA label", 26., 26., 26., 1.), p("sig", "Signal EMA days", 9., 9., 9., 1.)],
         "lkqts_kma" => vec![p("n1", "Short MA length", 20., 5., 50., 5.), p("n2", "Long MA length", 80., 40., 200., 10.), p("x_one", "Filter: compare with yesterday (1, book's GE example and results) or n days ago (0, p.183 'typically')", 1., 0., 1., 1.)],
         "lkqts_sob" => vec![p("search", "Maximum current-inclusive close horizon", 80., 80., 80., 1.), p("chan", "Current-inclusive statistic channel", 40., 40., 40., 1.), p("min", "Strict absolute statistic threshold", 20., 20., 20., 1.)],
@@ -1112,6 +1126,46 @@ fn cb(x: &Ctx, from: usize, to: usize, o: &CbOpt) -> Vec<Trade> {
 /// their existing runner. Ambiguous opposing entries do not choose a direction.
 /// An existing position's 20-close exit takes priority over same-side re-entry;
 /// an unambiguous opposite 40-close entry reverses at that same next open.
+/// pdf 91: day 1 closes above its open; day 2 (Mon, Thu or Fri) is inside day 1; day 3 buy stop at day 1's high.
+fn lw_3day(x: &Ctx, from: usize, to: usize, hold: usize) -> Vec<Trade> {
+    let mut out = Vec::new();
+    let mut i = from.max(1);
+    while i < to {
+        let d2 = matches!(super::cbpst::weekday(&x.r[i].date), 1 | 4 | 5);
+        let (level, k) = (x.h[i - 1], i + 1);
+        if !(d2 && x.c[i - 1] > x.o[i - 1] && x.h[i] < x.h[i - 1] && x.l[i] > x.l[i - 1] && x.h[k] >= level) { i += 1; continue; }
+        let mut t = new_trade(1.0, k, x.o[k].max(level), 1, "stop", i);
+        let exit = k + hold - 1;
+        t.open = exit > to;
+        let end = exit.min(to);
+        t.exit_i = end; t.exit_px = x.c[end]; t.signal_i = end;
+        t.reason = if t.open { "open".into() } else { format!("close of day {hold}") };
+        out.push(t);
+        i = end.max(i + 1);
+    }
+    out
+}
+
+/// Fig 6.10 (pdf 143): 14-day ADX under 15 = RSI(14) counter-trend, 15..25 no new trade, above 25 the 40/20 closing
+/// channel breakout. A position keeps the exit of the system that opened it (our choice, the page is silent).
+fn regime_fig610(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let c = &x.c;
+    let (_, adx) = crate::connors::dmi(x.r, 14);
+    let Some(rsi) = next_rsi_states(&c[..=to]) else { return vec![] };
+    let side: Vec<i8> = rsi.iter().map(|v| v.map_or(0, |(up, down)| next_rsi_side(up, down))).collect();
+    let extreme = |i: usize, n: usize, d: f64| i + 1 >= n && c[i + 1 - n..=i].iter().all(|v| d * (c[i] - v) >= 0.0);
+    let mut channel = false; // which system holds the position
+    run_target(x, from, to, Fill::NextOpen, |i, pos, _| {
+        let fresh = if i > 0 && side[i] != side[i - 1] { side[i] as i32 } else { 0 };
+        let brk = if extreme(i, 40, 1.0) { 1 } else if extreme(i, 40, -1.0) { -1 } else { 0 };
+        if adx[i] > 25.0 && brk != 0 && brk != pos { channel = true; return Some((brk, "40-day breakout, ADX above 25")); }
+        if adx[i] < 15.0 && fresh != 0 && fresh != pos { channel = false; return Some((fresh, "RSI(14) cross, ADX under 15")); }
+        if pos != 0 && channel && extreme(i, 20, -(pos as f64)) { return Some((0, "20-day opposite extreme")); }
+        if pos != 0 && !channel && fresh == -pos { return Some((0, "opposite RSI(14) signal")); }
+        None
+    })
+}
+
 fn stock_channel(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     run_target(x, from.max(39), to, Fill::NextOpen, |i, pos, _| {
         let c=x.c[i];
@@ -1161,6 +1215,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let cbo = |gap, pyr, stop, target| CbOpt { entry: u("entry"), exit: u("exit"), atr_n: if stop > 0.0 || target > 0.0 { u("atr_n") } else { 20 }, stop, target, gap, pyr };
     let t = match id {
         "lkqts_cb4020" => stock_channel(x, from, to),
+        "lkqts_lw_3day" => lw_3day(x, from, to, u("hold")),
+        "lkqts_regime_fig610" => regime_fig610(x, from, to),
         "lkqts_cb_atrstop" => cb(x, from, to, &cbo(0, 0, g("stop"), 0.0)),
         "lkqts_cb_ptake" => cb(x, from, to, &cbo(u("gap"), 0, 0.0, g("target"))),
         "lkqts_cb_pyr" => cb(x, from, to, &cbo(0, u("gap"), 0.0, 0.0)),
@@ -1194,6 +1250,15 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let sig: Vec<i8> = (0..n).map(|i| if i < m { 0 } else if c[i] > c[i - m] { 1 } else if c[i] < c[i - m] { -1 } else { 0 }).collect();
             sar(x, from, to, &sig, "close > close n days ago", "close < close n days ago")
         }
+        "lkqts_volbo" if g("atr") >= 0.5 => {
+            let a = atr_s(x, 10);
+            run_target(x, from, to, Fill::Close, |i, _, _| {
+                if i == 0 || !a[i - 1].is_finite() { None }
+                else if c[i] > c[i - 1] + a[i - 1] { Some((1, "close above yesterday's close + ATR(10)")) }
+                else if c[i] < c[i - 1] - a[i - 1] { Some((-1, "close below yesterday's close - ATR(10)")) }
+                else { None }
+            })
+        }
         "lkqts_volbo" => {
             let sig=next_volbo_signals(&c[..=to])?;
             sar(x, from, to, &sig, "price change > 2 sigma(100)", "price change < -2 sigma(100)")
@@ -1203,7 +1268,17 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let states=next_rsi_states(&c[..=to])?;
             // R4 #1029: "rules reversed" flips the side, so long then comes from above 65
             let rev = g("rev") >= 0.5;
-            let sig:Vec<_>=states.iter().map(|v|v.map_or(0,|(up,down)|if rev {-next_rsi_side(up,down)} else {next_rsi_side(up,down)})).collect();
+            let mut sig:Vec<_>=states.iter().map(|v|v.map_or(0,|(up,down)|if rev {-next_rsi_side(up,down)} else {next_rsi_side(up,down)})).collect();
+            let max = g("maxdays") as usize;
+            if max > 0 {
+                // signal only on the day RSI returns inside, after 1..=max days beyond the level
+                let beyond = sig;
+                sig = (0..beyond.len()).map(|i| {
+                    if i == 0 || beyond[i - 1] == 0 || beyond[i] == beyond[i - 1] { return 0; }
+                    let mut k = 1; while k < i && beyond[i - 1 - k] == beyond[i - 1] { k += 1; }
+                    if k <= max { beyond[i - 1] } else { 0 }
+                }).collect();
+            }
             let (lw, sw) = if rev { ("RSI(14) above 65", "RSI(14) below 35") } else { ("RSI(14) below 35", "RSI(14) above 65") };
             sar(x, from, to, &sig, lw, sw)
         }
@@ -1659,7 +1734,7 @@ mod tests {
             let defaults:Params=schema.iter().map(|s|(s.key.to_string(),s.def)).collect();
             assert!(validate_next_candidate(id,&defaults).is_none());
             for s in schema {
-                if s.key!="rev" {assert_eq!(s.min,s.def);assert_eq!(s.max,s.def);}
+                if !["rev","atr","maxdays"].contains(&s.key) {assert_eq!(s.min,s.def);assert_eq!(s.max,s.def);}
                 for value in [s.def+0.1,f64::NAN,f64::INFINITY] {
                     assert!(validate_next_candidate(id,&Params::from([(s.key.to_string(),value)])).is_some());
                 }
