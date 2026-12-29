@@ -41,7 +41,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|entry 2, breakout (pdf p.75-77, 122-130): up day buy stop above the range so far, down day sell stop below it",
               "E|entry 3, oscillators (pdf p.78-94): dual signals only with the filter, Percent R plus one other (or all three), Category 3 pivot stop",
               "X|Out at the close (entry 3: trailing pivot stop)", DATA],
-            "UNVERIFIED, no result printed. The book judges the direction by eye; vault test: at least 70% of the minute closes from minute 5 to minute 60 on one side and the 60-minute close on that side. 3 unstated choices per entry: direction test, stop size (3 ticks of the S&P future = 0.03 on SPY) or breakout time (60) or confirmation set, and the exit. SPY only."),
+            "UNVERIFIED, no result printed. The book judges the direction by eye; vault test: at least 70% of the minute closes from minute 5 to minute 60 on one side and the 60-minute close on that side. 3 unstated choices per entry: direction test, stop size (3 ticks of the S&P future = 0.03 on SPY) or breakout time (60) or confirmation set, and the exit. Entries 1 and 3 count a fourth: after an exit the order is placed again, any number of times in the same day. SPY only."),
         d("clfs_sideways", "Sideways day: fade the extremes back to the filter line", "Ch.10 (pdf p.91-93)",
             &["E|pdf p.91-93: on a day with no direction take buy and sell oscillator signals", "X|Take profit at the filter line", DATA],
             "UNVERIFIED, no result printed. 3 unstated choices: sideways = the filter's test finds neither side at 60 minutes; no stop; dual Percent R."),
