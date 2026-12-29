@@ -264,7 +264,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|AR2 = AR2[1] + R2*(close - AR2[1]), R2 = power(correlation(currentbar, close, period), 2) (TSMAdaptiveR2, CD Ch17)",
             "E|system = 2 with the kftsm_kama direction rules (TSM Adaptive systems, period(10), sdfilter(.1))",
             "X|Always in the market: a position is closed only by the opposite signal, which reverses it (the code's only exit; no stop or target is given)",
-        ], "CD function uses squared Pearson price/time correlation, not the printed (r+1)/2 or residual-series variant on PDF608. Until a full correlation window exists, observed closes seed the trend; zero price variance uses R2=0 and carries the prior trend. These unavailable-history/degeneracy conventions are explicit; original MaxBarsBack parity is not certified. Driver defaults10/.1/0 and previous20-change population SD filter. Selected-baseline verification only. [Unstated choices, honest count 5 (R4 #400/#408)] (1) the squared Pearson correlation is used instead of the printed variant; (2) observed closes seed the trend until a full window exists; (3) zero price variance gives R2 = 0 and carries the prior trend; (4) the driver defaults are 10 and .1; (5) the SD filter is the population SD of the previous 20 changes."),
+        ], "CD function uses squared Pearson price/time correlation, not the printed (r+1)/2 or residual-series variant on PDF608, which are options (not the default, R4 #1207): method = 1, (r+1)/2 of price against time, closes seed the first 9 bars; method = 2, (r+1)/2 of the correlation of close minus its linear-regression value against time, closes seed the first 16 bars (the page leaves the start to the platform); both use the printed period 9, the period setting is not used, and zero variance carries the prior trend. Until a full correlation window exists, observed closes seed the trend; zero price variance uses R2=0 and carries the prior trend. These unavailable-history/degeneracy conventions are explicit; original MaxBarsBack parity is not certified. Driver defaults10/.1/0 and previous20-change population SD filter. Selected-baseline verification only. [Unstated choices, honest count 5 (R4 #400/#408)] (1) the squared Pearson correlation is used instead of the printed variant; (2) observed closes seed the trend until a full window exists; (3) zero price variance gives R2 = 0 and carries the prior trend; (4) the driver defaults are 10 and .1; (5) the SD filter is the population SD of the previous 20 changes."),
         d("kftsm_adapt_rsi", "Adaptive driver extension: Wilder RSI trend", "Ch 17 · Adaptive techniques", "Long/Short", Live, &[
             "F|TSMAdaptiveRSI, the function on the book's disc (Chapter17, TSM(F) Adaptive RSI, file opened): sc = absvalue(RSI(close,period)/100 - .5)*2; ARSI = ARSI[1] + sc*(close - ARSI[1]); first bar ARSI = close",
             "F|The printed page differs (pdf pp.608-609): sc = RSI(close,period)/100 with no rescaling, period 20, ARSI = close while currentbar <= period. Option printed = 1 runs that version; the default is the disc version with the driver's period 10",
@@ -299,7 +299,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"A countertrend position is set if the fast stochastic is overbought or oversold and there is a new or full moon\": sell on close if fastk(14) >= 80, buy if <= 20, on a moon day (TSM Moon Trading, CD Ch14)",
             "X|\"if stoch >= 100 - exit then exitlong\" (exit 50); \"if holddays > 0 and ndays >= holddays then exitlong\" (holddays 5); \"if moon = 1 then exitlong\" / \"if moon = -1 then exitshort\" (CD)",
             "F|New/full moon: JDE = 2451550.09765 + 29.530588853k + 0.0001337T^2 - 0.000000150T^3 + 0.00000000073T^4 (k+.5 for full), converted to a calendar date; the moon bar is the first bar dated after the moon's date (CD; p.526)",
-        ], "Defaults = CD inputs (fstoch 14, overbot 80, oversold 20, exit 50, holddays 5). The code's start-up indexing can skip all new moons depending on the chart's first date; every new and full moon is used here (the program's stated intent). The chapter prose states a different rule, 'Buy Full, Sell New' (p.525), which is not coded; the CD program used here is countertrend at both phases."),
+        ], "Defaults = CD inputs (fstoch 14, overbot 80, oversold 20, exit 50, holddays 5). The code's start-up indexing can skip all new moons depending on the chart's first date; every new and full moon is used here (the program's stated intent). The chapter prose states a different rule, 'Buy Full, Sell New' (p.525), and prints no program for it; the CD program used here is countertrend at both phases and stays the default (the disc program). Option rule = 1 (not the default, R4 #1207): the printed rule, buy at the close of the first bar after a full moon, sell short at the close of the first bar after a new moon, held until the opposite moon; no stochastic, exit level or holding days."),
         d("kftsm_multi_tf", "Weekly regression slope + daily stochastic", "Ch 19 · Multiple time frames", "Long/Short", Live, &[
             "E|\"long signal: slope must be up and stochastic below low threshold\": slope = LinearRegSlope(weekly close, 50) > 0 and slowk(5) daily < 20 -> buy on close; short mirror with > 80 (TSM Multiple Periods, CD Ch19)",
             "X|\"if slope > 0 then exitshort on close; if slope < 0 then exitlong on close\" (CD)",
@@ -564,7 +564,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_outside_day" => vec![p("length", "Prior range (days)", 1., 1., 5., 1.), p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.), p("stop_ref", "Stop: 0 outside day's extreme (text), 1 prior range (CD code)", 0., 0., 1., 1.)],
         "kftsm_donchian_4wk" => vec![p("weeks", "Calendar weeks", 4., 1., 12., 1.)],
         "kftsm_weekly_channel" => vec![p("weeks", "Weeks in the channel (book: N, not given; labelled 4)", 4., 1., 26., 1.)],
-        "kftsm_kama" | "kftsm_adapt_exp" | "kftsm_adapt_r2" => adapt(vec![]),
+        "kftsm_kama" | "kftsm_adapt_exp" => adapt(vec![]),
+        "kftsm_adapt_r2" => adapt(vec![p("method", "Smoothing constant: 0 = disc function r squared; printed p.608, period 9: 1 = (r + 1)/2 of price against time, 2 = (r + 1)/2 of the regression residual", 0., 0., 2., 1.)]),
         "kftsm_adapt_rsi" => adapt(vec![p("printed", "1 = printed p.608 formula sc = RSI/100 with period 20 (period box not used)", 0., 0., 1., 1.)]),
         "kftsm_vidya" => adapt(vec![p("per2", "VIDYA history period", 50., 10., 200., 1.)]),
         "kftsm_hh_ma" => vec![p("period", "MA period", 35., 2., 200., 1.)],
@@ -572,7 +573,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_hh_channel" => vec![p("period", "Channel period N", 100., 2., 250., 1.)],
         "kftsm_mod_3ma" => vec![p("length1", "Slow MA", 20., 3., 250., 1.), p("length2", "Fast MA", 5., 2., 100., 1.), p("length3", "Confirming MA", 2., 1., 50., 1.)],
         "kftsm_4_9_18" => vec![p("length1", "Slow MA", 18., 3., 250., 1.), p("length2", "Fast MA", 9., 2., 100., 1.), p("length3", "Confirming MA", 4., 1., 50., 1.)],
-        "kftsm_moon" => vec![p("fstoch", "Fast stochastic period", 14., 3., 30., 1.), p("overbot", "Overbought", 80., 50., 95., 1.), p("oversold", "Oversold", 20., 5., 50., 1.), p("exit", "Exit level (long exits at 100-exit)", 50., 0., 80., 1.), p("holddays", "Exit after N days (0 = off)", 5., 0., 20., 1.)],
+        "kftsm_moon" => vec![p("rule", "Rule: 0 = disc program (countertrend with the stochastic), 1 = printed p.525: buy after a full moon, sell after a new moon (the other settings are not used)", 0., 0., 1., 1.), p("fstoch", "Fast stochastic period", 14., 3., 30., 1.), p("overbot", "Overbought", 80., 50., 95., 1.), p("oversold", "Oversold", 20., 5., 50., 1.), p("exit", "Exit level (long exits at 100-exit)", 50., 0., 80., 1.), p("holddays", "Exit after N days (0 = off)", 5., 0., 20., 1.)],
         "kftsm_multi_tf" => vec![p("fast", "Daily slow-K period", 5., 3., 30., 1.), p("slow", "Weekly regression period", 50., 5., 100., 1.), p("overbot", "Overbought", 80., 50., 95., 1.), p("oversold", "Oversold", 20., 5., 50., 1.)],
         "kftsm_month_end" => vec![p("day", "Entry: 0 last trading day, 1 second-to-last", 0., 0., 1., 1.), p("exit_day", "Exit on trading day N of the new month", 4., 1., 10., 1.)],
         "kftsm_hirsch" => vec![p("in_month", "Entry month", 11., 1., 12., 1.), p("out_month", "Exit month", 4., 1., 12., 1.)],
@@ -1655,12 +1656,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm_weekly_channel" => weekly_channel(x, from, to, u("weeks").max(1)),
         "kftsm_kama" | "kftsm_adapt_exp" | "kftsm_vidya" | "kftsm_adapt_r2" | "kftsm_adapt_rsi" => {
             let printed = id == "kftsm_adapt_rsi" && u("printed") == 1;
-            let pn = if printed { 20 } else { u("period").max(1) };
+            let method = if id == "kftsm_adapt_r2" { u("method") } else { 0 };
+            let pn = if printed { 20 } else if method > 0 { 9 } else { u("period").max(1) };
             let tr = match id {
                 "kftsm_kama" => kama(c, pn),
                 "kftsm_adapt_exp" => smoothed(c, pn),
                 "kftsm_vidya" => vidya(c, pn, u("per2").max(2)),
                 "kftsm_adapt_rsi" => adapt_rsi(c, pn, printed),
+                _ if method > 0 => adapt_r_half(c, pn, method == 2),
                 _ => adapt_r2(c, pn),
             };
             adaptive_driver(x, from, to, &tr, pn, g("sdfilter"), g("mfilter"))
@@ -1703,7 +1706,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             b.done()
         }
-        "kftsm_moon" => moon_trading(x, from, to, u("fstoch").max(1), g("overbot"), g("oversold"), g("exit"), u("holddays")),
+        "kftsm_moon" => if u("rule") == 1 { moon_printed(x, from, to) } else { moon_trading(x, from, to, u("fstoch").max(1), g("overbot"), g("oversold"), g("exit"), u("holddays")) },
         "kftsm_multi_tf" => multi_tf(x, from, to, u("fast").max(1), u("slow").max(2), g("overbot"), g("oversold")),
         "kftsm_month_end" => month_end(x, from, to, u("day").min(1), u("exit_day").max(1)),
         "kftsm_hirsch" => hirsch(x, from, to, g("in_month").round() as i64, g("out_month").round() as i64),
@@ -1990,6 +1993,32 @@ fn adapt_r2(c: &[f64], pn: usize) -> Vec<f64> {
     }
     a
 }
+/// p.608 "Adaptive R2": sc = (correlation + 1) / 2, of the closes (Method 1) or of close - linear regression value (Method 2).
+fn adapt_r_half(c: &[f64], pn: usize, residual: bool) -> Vec<f64> {
+    let n = c.len();
+    // least-squares slope parts of a window against 0..pn
+    let parts = |w: &[f64]| {
+        let (mx, my) = ((pn - 1) as f64 / 2., w.iter().sum::<f64>() / pn as f64);
+        let (mut sxy, mut sxx, mut syy) = (0., 0., 0.);
+        for (k, y) in w.iter().enumerate() { let dx = k as f64 - mx; sxy += dx * (y - my); sxx += dx * dx; syy += (y - my).powi(2); }
+        (sxy, sxx, syy, mx, my)
+    };
+    let series: Vec<f64> = if residual {
+        (0..n).map(|i| {
+            if i + 1 < pn { return f64::NAN; }
+            let (sxy, sxx, _, mx, my) = parts(&c[i + 1 - pn..=i]);
+            c[i] - (my + sxy / sxx * ((pn - 1) as f64 - mx))
+        }).collect()
+    } else { c.to_vec() };
+    let first = if residual { 2 * pn - 2 } else { pn }; // closes seed the trend before this bar
+    let mut a = c.to_vec();
+    for i in first.max(1)..n {
+        let (sxy, sxx, syy, _, _) = parts(&series[i + 1 - pn..=i]);
+        let sc = if sxx > 0. && syy > 0. { (sxy / (sxx * syy).sqrt() + 1.) / 2. } else { 0. };
+        a[i] = a[i - 1] + sc * (c[i] - a[i - 1]);
+    }
+    a
+}
 fn adapt_rsi(c: &[f64], pn: usize, printed: bool) -> Vec<f64> {
     let strength = rsi(c, pn);
     let mut trend = vec![f64::NAN; c.len()];
@@ -2023,6 +2052,16 @@ fn fastk(x: &Ctx, len: usize, i: usize) -> f64 {
     if i + 1 < len { return f64::NAN; }
     let (hh, ll) = (hi(&x.h, i + 1 - len, i + 1), lo(&x.l, i + 1 - len, i + 1));
     if hh > ll { (x.c[i] - ll) / (hh - ll) * 100. } else { 0. }
+}
+
+/// p.525 "Buy Full, Sell New": moon_days tags a full moon +1 and a new moon -1, which is the side.
+fn moon_printed(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let moon = moon_days(x);
+    let mut b = Bk::new(x, from, to);
+    for i in from..=to {
+        if moon[i] != 0 && moon[i] != b.pos() { b.at_close(i, moon[i], if moon[i] == 1 { "full moon" } else { "new moon" }); }
+    }
+    b.done()
 }
 
 fn moon_trading(x: &Ctx, from: usize, to: usize, len: usize, ob: f64, os: f64, ex: f64, hold: usize) -> Vec<Trade> {

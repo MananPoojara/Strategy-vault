@@ -80,7 +80,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series, book: BOOK, rules, notes, claim: None,
     };
     vec![
-        d(ADX, "15-Minute ADX Breakout", "15-Minute ADX Breakout Method", "Long/Short", Status::Live, SERIES, ADX_RULES, ADX_NOTE),
+        d(ADX, "15-Minute ADX Breakout (PTJ)", "15-Minute ADX Breakout Method", "Long/Short", Status::Live, SERIES, ADX_RULES, ADX_NOTE),
         d(ADX_EQ, "15-Minute ADX Breakout · equities (HV100 ≥ 40, price > $40)", "Trading the 15-Minute ADX Breakout Method with Equities", "Long/Short", Status::Live, SERIES, ADX_EQ_RULES, ADX_EQ_NOTE),
         d(SPM, "S&P Momentum Day-Trading System", "S&P Momentum Day-Trading System", "Long/Short",
           Status::NotTestable("the exit is the undefined 2-for-1 Money Management Method"),

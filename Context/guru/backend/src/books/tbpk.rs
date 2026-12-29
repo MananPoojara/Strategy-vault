@@ -17,7 +17,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None,
     };
     vec![
-        StrategyDef { status: Status::Live, ..d("tbpk_first_prize", "First Prize", "Ch 4 · First Prize", "",
+        StrategyDef { status: Status::Live, ..d("tbpk_first_prize", "First Prize (Bierovic)", "Ch 4 · First Prize", "",
           &["F|Tools: candlestick chart, 13- and 34-day EMAs, 13-day DMI spread, 3-8-13 MACD, 21-day ATR (p.68)",
             "F|Long setup: 1. 13-day EMA above 34-day EMA. 2. The market makes a new 21-day high, suggesting an impulse wave. 3. The DMI spread is greater than +15 on the day the market makes its most recent 21-day high. 4. Today's close is between the 38.2% and 61.8% retracements of the impulse wave. 5. The MACD line crosses below its signal line for the first time since the signal line crossed above zero, and the signal line remains above zero. 6. The MACD histogram is rising (greater than yesterday). (p.69)",
             "E|\"Buy tomorrow above today's high\" (p.69): one tick above (\"any small amount above the high (e.g., 12 cents for a stock or one tick for a commodity)\"); a gap above fills at the open; the order lives one day",

@@ -1016,7 +1016,7 @@ fn defs_c() -> Vec<Def> {
         "X|ATR Big Profit 4 (3-bar exit), ATR Breakeven 4, ATR Protective 3, ATR Trailing 4, ATR length 10 (strategy inputs p.139)"],
       "Vol 11 ch.10 p.137-147 (Larry Williams' Oops). Book (optimised): IBM 12 trades 66%; BP 38 trades 47%; coffee.", ("stad11_gapper", "Win One for the Gapper", "Vol 11")),
     // ================= Volume 12 (2000)
-    d("stad12_firstprize", "First Prize", "Vol 12 · Strategies", "Long/Short", Live,
+    d("stad12_firstprize", "First Prize (STAD)", "Vol 12 · Strategies", "Long/Short", Live,
       &["F|MACDLine = MACD(Close,3,10); SignalLine = XAverage(MACD,16); XAvgReq = XAverage(Close,60); ATR = AvgTrueRange(10); UpTrend = Signal > 0, DownTrend = Signal < 0 (Vol 12 p.17-19 code)",
         "F|New uptrend: NewBuySignal; first MACD cross below Signal: BuySetup, CTrendLow = Low; otherwise MRO(MACD > Signal, BarsReq=2, 2) <> -1 cancels; CTrendLow tracks lower lows while MACD < Signal (short mirror)",
         "E|BuySetup and High > XAvgReq: Buy next bar at High + 1 point stop; SellSetup and Low < XAvgReq: Sell next bar at Low - 1 point stop",

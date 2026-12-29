@@ -24,18 +24,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_series: &[], book: BOOK, rules, notes: NOTE, claim: None,
     };
     vec![
-        d("jsgsta_ma", "Simple moving-average system (35-day, optional MA-direction filter)", "Ch 14 · Technical trading systems", &[
+        d("jsgsta_ma", "Simple moving-average system (35-day, optional MA-direction filter) (Schwager, Getting Started)", "Ch 14 · Technical trading systems", &[
             "E|\"A buy signal is indicated when prices cross the moving average from below; a sell signal is indicated when prices cross the moving average from above. The crossover should be determined based on closing prices.\" p.230",
             "X|Exit = the opposite crossover (\"the simple moving average system is always in the market\" p.244)",
             "F|Default 35 days (Figure 14.1, December 1993 T-bond, p.230); the book also shows 10 (Table 14.1), 12 and 48 (Figures 14.2-14.3)",
             "F|Option p.filter = 1 (p.244): \"prices crossing the moving average from below and closing above the moving average would be accepted as a buy signal only if the moving average was up relative to the previous day's level\"; \"A rejected signal could be activated at a later point, if the moving average subsequently turned in the direction of the signal before an opposite direction crossover\"",
         ]),
-        d("jsgsta_ma_x", "Crossover moving-average system (12/48)", "Ch 14 · Technical trading systems", &[
+        d("jsgsta_ma_x", "Crossover moving-average system (12/48) (Schwager, Getting Started)", "Ch 14 · Technical trading systems", &[
             "E|\"A buy signal is generated when the shorter-term (e.g., 10-day) moving average crosses above the longer-term (e.g., 30-day) moving average; a sell signal is generated when the shorter-term moving average crosses below the longer-term moving average.\" p.232",
             "X|Exit = the opposite crossover (stop-and-reverse)",
             "F|Default 12/48 (Figure 14.4, Procter & Gamble, p.234); 10/30 is the text's example (options)",
         ]),
-        d("jsgsta_bo", "Breakout system (close beyond the prior 20-day high/low, optional confirmation)", "Ch 14 · Technical trading systems", &[
+        d("jsgsta_bo", "Breakout system (close beyond the prior 20-day high/low, optional confirmation) (Schwager, Getting Started)", "Ch 14 · Technical trading systems", &[
             "E|\"1. Cover short and go long if today's close exceeds the prior N-day high. 2. Cover long and go short if today's close is below the prior N-day low.\" p.234",
             "X|Exit = the opposite breakout (stop-and-reverse)",
             "F|Default N = 20 (book examples 7, 10, 12, 20, 40)",
@@ -48,7 +48,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Default 4% (Figure 14.13, gold, p.249: \"B = buy signal: 4% decline from prior high; S = sell signal: 4% advance from prior low\"); moves measured on closes [Book silent: declared reading]",
             "F|Option p.confirm = 1: one-thrust-day confirmation (\"fading minimum move with confirmation delay\", p.248)",
         ]),
-        d("jsgsta_ma_turn", "Moving-average turn system (40-day, 10-tick turn)", "Ch 3 · Trends", &[
+        d("jsgsta_ma_turn", "Moving-average turn system (40-day, 10-tick turn) (Schwager, Getting Started)", "Ch 3 · Trends", &[
             "E|\"buy signals at points at which the moving average reversed to the upside by at least 10 ticks and sell signals at points at which the moving average turned down by the same minimum amount\" p.48; \"Buy = 10-tick rise in moving average off its low. Sell = 10-tick decline in moving average off its high.\" Figures 3.20-3.21",
             "X|Exit = the opposite turn (stop-and-reverse)",
             "F|40-day simple average (natural gas and cocoa figures, p.47-49); 10 ticks = p.turn = 0.1% of price, the economic equivalent of the futures' 10 ticks (user's 7 Oct rule, decision 187); 10 ticks of the traded instrument (p.turn = 0, p.ticks = 10) is a labelled option",
