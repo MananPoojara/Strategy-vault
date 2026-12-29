@@ -53,6 +53,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kzmzn_cci_ema" => Some(("kzmzn_cci_ema", "Metastock Zone CCI cross", "CCI 14, EMA 20")),
         "kzmzn_chandelier" => Some(("kzmzn_chandelier", "Metastock Zone Chandelier exit", "EMA 20 entry, 3 ATR(10)")),
         "kzmzn_timed_exit" => Some(("kzmzn_timed_exit", "Metastock Zone timed exit", "4 bars")),
+        "kzmzn_karnish_fosc" => Some(("kzmzn_karnish_fosc", "Metastock Zone Karnish Forecast Oscillator", "13 bars, -3.4 / +3.4")),
         _ => k9_family_of(id),
     }
 }
@@ -67,6 +68,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kzmzn_cci_ema" => Some(vec![]),
         "kzmzn_chandelier" => Some(vec![p("exit", "Stop: 1 = 3 ATR under the highest high; 2 = 2.5 ATR under the highest close; 3 = both, as the page's code", 1., 1., 3., 1.), super::msws::REVERSE_PARAM]),
         "kzmzn_timed_exit" => Some(vec![p("delay", "Exit delay in bars (4)", 4., 1., 50., 1.), p("edge", "Delay counted from: 0 = the last signal bar (trailing edge), 1 = the first (leading edge)", 0., 0., 1., 1.)]),
+        "kzmzn_karnish_fosc" => Some(vec![p("n", "Forecast Oscillator periods (13)", 13., 2., 50., 1.), p("low", "Buy: the level crosses above the oscillator (-3.4)", -3.4, -15., 0., 0.1), p("high", "Sell: the oscillator crosses above (3.4)", 3.4, 0., 15., 0.1)]),
         _ => k9_params(id),
     }
 }
@@ -329,11 +331,13 @@ fn k52_run(x: &Ctx, from: usize, to: usize) -> Option<Vec<Trade>> {
 
 // ===================================================================== lane K2 (29 Dec 2026)
 // To-code rows 1884, 1973, 1980 (R4 #1159, #1163). Pages: D050225 PDF p.290, p.395, p.1140.
-pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit"];
+pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc"];
 
 const K2_CCI: &str = concat!("[Declared readings] The list reply's 'CCI System Test' (p.290): buy on Cross(CCI(14), Mov(CCI(14),20,E)), sell on the opposite cross, always in. The p.391 form of the same idea crosses the other way round and is the card mstt_cci_ma_cross. [Unstated choices, honest count 2] (1) the sell also opens the short; (2) fills at the signal close.", common!());
 const K2_CH: &str = concat!("[Declared readings] Glen Wallace's MetaStock code of LeBeau's Chandelier exit (p.395) with its printed sample entry: long on Cross(CLOSE, Mov(C,20,E)), short on Cross(Mov(C,20,E), CLOSE). Long exit when the low reaches the highest high since entry minus 3 ATR(10) (mirror for shorts); option exit = 2 uses the highest close minus 2.5 ATR(10), exit = 3 both as the code prints them. The money-management stop is left blank by the source and is not applied. [Unstated choices, honest count 4] (1) the sample entry is the entry; (2) no money stop; (3) exit at the close of the day the stop is reached (the code is a signal, not a stop order); (4) the entry fills at the signal close.", common!());
 const K2_TE: &str = concat!("[Declared readings] Roy Larsen's timed exit (p.1140) with the sample entry: MACD() > 0 and the close above each of the three previous highs. Exit on the 4th bar after the last bar of the signal (trailing edge, printed first); option edge = 1 counts from the first bar of the signal. Long only. [Unstated choices, honest count 4] (1) the entry is labelled 'only sample'; (2) trailing edge of the two printed; (3) long only; (4) fills at the signal close.", common!());
+
+const K2_FO: &str = "[Printed system, unverified] Steve Karnish (p.314): Enter long Cross(-3.4, ForecastOsc(C,13)), enter short Cross(ForecastOsc(C,13), 3.4), following day's open, stop and reverse. Cross(level, x) is the oscillator falling through the lower level. The oscillator is the one of the vault's other Forecast Oscillator cards (100 x (C - yesterday's time series forecast) / C). p.508-510 gives the same frame with example values 8 / -2.3 / 0.1 (set them with the parameters). No results printed.";
 
 fn k2_catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules, notes| StrategyDef { id, name, group: "Metastock Zone systems", session: 0, dir, status: Status::Live,
@@ -347,6 +351,8 @@ fn k2_catalogue() -> Vec<StrategyDef> {
         d("kzmzn_timed_exit", "Timed exit (Larsen): MACD above 0 and a close above three previous highs, out 4 bars after the signal", "Long", &[
             "E|\"Long Entry {only sample} MACD() > 0 AND C > Ref(H,-1) AND C > Ref(H,-2) AND C > Ref(H,-3)\" (p.1140)",
             "X|\"{from trailing edge} ... Pause:=Alert(Signal,Delay); Pause=0 AND Alert(Pause,2);\" with Delay 4"], K2_TE),
+        d("kzmzn_karnish_fosc", "Forecast Oscillator (Karnish): 13-bar oscillator at -3.4 buys, at +3.4 sells short, next day's open", "Long/Short", &[
+            "E|\"Enter long: Cross(-3.4,ForecastOsc(CLOSE,13))\" (p.314)", "X|\"Enter short: Cross(ForecastOsc(CLOSE,13),3.4)\"; \"I always trade the following day's opening\""], K2_FO),
     ]
 }
 
@@ -402,9 +408,15 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
             let xl = timed_exits(&el, g("delay", 4.).round().max(1.) as usize, g("edge", 0.) >= 0.5);
             (Sig { el, xl, es: flat.clone(), xs: flat }, true)
         }
+        "kzmzn_karnish_fosc" => {
+            let fo = super::dgmf::forecast_osc(&x.c, g("n", 13.).round().max(2.) as usize);
+            let (lo, hi) = (vec![g("low", -3.4); n], vec![g("high", 3.4); n]);
+            (rev((0..n).map(|i| cross(&lo, &fo, i)).collect(), (0..n).map(|i| cross(&fo, &hi, i)).collect()), true)
+        }
         _ => return None,
     };
-    Some(super::msws::simulate_conv(x, from, to, &sig, Exec::default(), reverse))
+    let exec = if id == "kzmzn_karnish_fosc" { super::msws::EXEC_NEXT_OPEN } else { Exec::default() };
+    Some(super::msws::simulate_conv(x, from, to, &sig, exec, reverse))
 }
 
 #[cfg(test)]

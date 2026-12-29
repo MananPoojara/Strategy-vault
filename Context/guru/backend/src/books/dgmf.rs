@@ -87,7 +87,7 @@ fn linreg(v: &[f64], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
 }
 /// ForecastOsc(C,n) = 100*(C - Ref(TSF(C,n),-1))/C, TSF = regression value + slope (the formula given in
 /// "TSF Optimised Trading System" of the same collection).
-fn forecast_osc(c: &[f64], n: usize) -> Vec<f64> {
+pub(crate) fn forecast_osc(c: &[f64], n: usize) -> Vec<f64> {
     let (v, s, _, _) = linreg(c, n);
     let tsf = zip(&v, &s, |a, b| a + b);
     let t1 = back(&tsf, 1);
