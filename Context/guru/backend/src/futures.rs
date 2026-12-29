@@ -291,6 +291,8 @@ pub const ZB_OPEN_NOTE: &str = "On Norgate &ZB, from 1999-12 to 2000-10 the open
 /// (card id, n, extra sentence when useful). n in all seven tables (R4 #828): trades in the table's months that are not reproduced
 /// when the opens of those months are moved to the day's low and to the day's high; 0 stays where the card reads the open.
 pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ch_ntt_qstick_ma", 45, " It fills at the next open and its signal reads the open: 45 of its &ZB trades enter or leave in those months."),
+    ("ch_ntt_vidya_bands", 17, " It fills at the next open: 17 of its &ZB trades enter or leave in those months."),
     ("ss_study_fresh_adx_buy", 19, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 0, " Its default entries fill at the next open."), // R4 #889
     ("ctcn_goldfarb", 73, " Every entry depends on which side of the pivot the day opened."),
     ("lwdg2_money_supply_bonds", 48, " It trades at the open: 48 of its &ZB trades fall in those months and enter at the open."),
@@ -820,6 +822,8 @@ pub const CARDS: &[(&str, &str, &str)] = &[
     ("jpfxc_fib_reject", "&6E", "R4 #1233: John L. Person, Forex Conquered (2007), 38% rejection, printed p.174-175, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
     ("jpfxc_fib_reject", "&6B", "R4 #1233: John L. Person, Forex Conquered (2007), 38% rejection, printed p.174-175, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
     ("jpfxc_fib_reject", "&6A", "R4 #1233: John L. Person, Forex Conquered (2007), 38% rejection, printed p.174-175, run on the Norgate currency futures (labelled adaptation, R4 #471)"),
+    ("ch_ntt_qstick_ma", "&ZB", "R4 #1235 (14): Chande & Kroll, The New Technical Trader, on the Norgate US T-Bond continuous contract (bond futures only); Qstick 5/20 crossover, pp.72-79"),
+    ("ch_ntt_vidya_bands", "&ZB", "R4 #1235 (14): Chande & Kroll, The New Technical Trader, on the Norgate US T-Bond continuous contract (bond futures only); VIDYA 1% bands breakout, pp.54-58"),
     ("wbmdd_erg_mdi_bonds", "&ZB", "William Blau, Momentum, Direction, and Divergence (1995) pp.49-51, the Ergodic MDI on daily Treasury bonds (Figure 5-2): run on the Norgate US T-Bond continuous contract (&ZB, back-adjusted); lane K6, R4 #1018."),
     ("lwdtfo_vb_close_cattle", "&LE", "Larry Williams, Day Trade Futures Online (2000) Table 4.1 p.76-77, Live cattle row: the always-in volatility breakout run on the Norgate live cattle continuous contract (&LE, back-adjusted daily bars; R4 #293 (1), #414); stops fill at the stop or at a gapped open, no costs, no amounts."),
     ("lwdtfo_vb_hilo_cattle", "&LE", "Larry Williams, Day Trade Futures Online (2000) Table 4.2 p.76-77, Live cattle row: the always-in volatility breakout run on the Norgate live cattle continuous contract (&LE, back-adjusted daily bars; R4 #293 (1), #414); stops fill at the stop or at a gapped open, no costs, no amounts."),
