@@ -57,9 +57,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         nt("sbma_ema10_trend", "10-day EMA with the 200-day SMA filter", "Ch. 4 · 10 day EMA", "Long/Short",
             "entry and exit spread over hedged bullets ('can be used', 'can keep you'); profit exit is 'as the RSI becomes overbought near the 70 RSI' with no RSI period anywhere in the book",
             &["F|\"The 10 day EMA can be used as a long signal only if the long term trend is up as measured by the 200 day SMA\" (p.28)", "X|\"exiting long positions as the RSI becomes overbought near the 70 RSI\" (p.29)"], "Not testable."),
-        nt("sbma_ema10_sma50", "Long over the 10-day EMA while over the 50-day SMA", "Ch. 6 · 50 day SMA", "Long",
-            "no exit stated (p.41 gives only the entry and the filter)",
-            &["E|\"go long on a stock when the price broke over the 10 day EMA, and was also trading over the 50 day SMA\" (p.41)"], "A rule with no exit is not testable; no exit is added."),
+        d("sbma_ema10_sma50", "Long over the 10-day EMA while over the 50-day SMA", "Ch. 6 · 50 day SMA", "Long", Status::Live,
+            &["E|\"go long on a stock when the price broke over the 10 day EMA, and was also trading over the 50 day SMA\" (p.41)",
+              "E|Read: buy at the close of the day that closes above the 10-day EMA after a close at or below it, with that close also above the 50-day SMA",
+              "X|Vault exit (p.41 states none): sell at the close of the first day that closes below the 10-day EMA. No stop is added.", EMA_DEF, EOD],
+            "1 unstated detail: the exit (p.41 gives the entry and the filter only). Vault reading: a close back below the 10-day EMA (R4 #1235). No stop is printed and none is added. No results printed."),
         nt("sbma_ema21", "21-day EMA trend / end-of-day stop", "Ch. 5 · 21 day EMA", "Long/Short",
             "entries are other signals ('a break out over the 50 day', 'a loss of the 21 day EMA') with exits at the RSI 30/70 'or their price target'; RSI period never given",
             &["E|Buying the break over the 50 day with an end of day stop of a close under the 21 day EMA (p.33)", "X|Cover shorts near the 30 RSI, sell longs near the 70 RSI (p.36)"], "Not testable."),
@@ -111,8 +113,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "sbma_x_50s200s" => ("sbma_cross", "Burns MA crossovers", "50 / 200 SMA (Golden Cross)"),
         "sbma_x_10e30e_sar" => ("sbma_cross", "Burns MA crossovers", "10 / 30 EMA both directions"),
         "sbma_x_10e50e_rsi" => ("sbma_cross", "Burns MA crossovers", "10 / 50 EMA + RSI exits (not testable)"),
-        "sbma_ema5" | "sbma_ema10_trend" | "sbma_ema10_sma50" | "sbma_ema21" | "sbma_sma100_rsi" | "sbma_ladder" =>
+        "sbma_ema5" | "sbma_ema10_trend" | "sbma_ema21" | "sbma_sma100_rsi" | "sbma_ladder" =>
             ("sbma_single", "Burns single moving averages (not testable)", ""),
+        "sbma_ema10_sma50" => ("sbma_ema10_sma50", "Burns 10-day EMA break above the 50-day SMA", "10 / 50"),
         "sbma_p73_rsi34" => ("sbma_p73_rsi34", "Burns index RSI 34 pullback above the 200-day SMA", "RSI 14"),
         "sbma_p73_rsi51_short" => ("sbma_p73_rsi51_short", "Burns index RSI 51 rally below the 200-day SMA (short)", "RSI 14"),
         "sbma_p73_200_rsi65" => ("sbma_p73_200_rsi65", "Burns 200-day SMA break with RSI 65 target", "RSI 14"),
@@ -151,6 +154,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         return Some(v);
     }
     match id {
+        "sbma_ema10_sma50" => Some(vec![p("fast", "EMA length", 10., 2., 50., 1.), p("slow", "SMA length", 50., 10., 250., 5.), fill]),
         "sbma_sma50_long" => Some(vec![p("ma", "SMA length", 50., 10., 250., 5.), fill]),
         "sbma_sma200_short" => Some(vec![p("ma", "SMA length", 200., 50., 300., 10.), fill]),
         "sbma_p73_rsi34" | "sbma_p73_rsi51_short" | "sbma_p73_200_rsi65" => Some(vec![p("rsi", "RSI period (vault reading 14; the book gives none)", 14., 2., 50., 1.), p("ma", "SMA length", 200., 50., 300., 10.), fill]),
@@ -228,6 +232,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         positions(x, from, to, next_open, |i, pos| {
             if !m[i].is_finite() { return None; }
             if pos == 0. && c[i] > m[i] { Some(1.) } else if pos > 0. && c[i] < m[i] { Some(0.) } else { None }
+        })
+    } else if id == "sbma_ema10_sma50" {
+        let (e, m) = (ema(c, len("fast")), sma(c, len("slow")));
+        positions(x, from, to, next_open, |i, pos| {
+            if i == 0 || !e[i].is_finite() || !e[i - 1].is_finite() || !m[i].is_finite() { return None; }
+            if pos == 0. && c[i] > e[i] && c[i - 1] <= e[i - 1] && c[i] > m[i] { Some(1.) } else if pos > 0. && c[i] < e[i] { Some(0.) } else { None }
         })
     } else if id == "sbma_p73_200_rsi65" { // lane R2 batch 2 (R4 #297/#339)
         let (m, r) = (sma(c, len("ma")), crate::connors::rsi(c, len("rsi")));
@@ -440,3 +450,21 @@ pub const ADMISSION_R2B: crate::instrument_policy::Admission = crate::instrument
     label: "Steve and Holly Burns give this stock-index rule without a test or an RSI period; runs on indices, ETFs and stocks, US and India, are a declared application with the readings stated on the card.",
     basis: "Steve & Holly Burns, Moving Averages 101 (2015), Ch.10 p.73; R4 #297/#339; independent checks authors/titles-1030/R2Bw/r2b_ref.py (sbma_p73_rsi34) and authors/relax-339/R2/w/ref.py (sbma_p73_rsi51_short)",
 };
+
+pub const ADMISSION_K4: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && def.id == "sbma_ema10_sma50",
+    label: "Steve and Holly Burns give this entry on stocks without an exit; the exit (a close back below the 10-day EMA) is the vault's, and runs on indices and ETFs are a declared application.",
+    basis: "Steve & Holly Burns, Moving Averages 101 (2015), Ch.6 p.41; R4 #1235",
+};
+
+#[cfg(test)]
+#[test]
+fn ema10_sma50_buys_the_break_and_sells_the_close_below() {
+    let mut cl: Vec<f64> = (0..60).map(|i| 100. + i as f64).collect();
+    cl.extend([150., 162., 140.]);
+    let r: Vec<crate::Row> = cl.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("{:05}", i), open: c, high: c + 1., low: c - 1., close: c, volume: None }).collect();
+    let x = Ctx::new(&r, &r, &[]);
+    let t = run("sbma_ema10_sma50", &x, 50, 62, &Params::new()).unwrap();
+    assert_eq!(t.len(), 1);
+    assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (61, 62, 140.));
+}
