@@ -125,7 +125,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ggfohf_ma" => vec![p("n", "Average days (book: 224, 117, 61, 32)", 224., 2., 300.)],
         "ggth_futures_mom" => vec![p("f", "Ranking and holding months (book: 6 or 12 significant; also 1, 3, 24)", 6., 1., 24.)],
         "ggth_momentum" => vec![p("j", "Ranking period in months (book 1-12)", 12., 1., 12.), p("k", "Holding period in months (book 1-12)", 6., 1., 12.),
-            p("n", "Stocks long and short (book 5)", 5., 1., 10.), p("long_only", "1 = winners only, no short side (labelled option)", 0., 0., 1.), ParamDef { key: "members", label: "Universe: 0 = every stock ever in the index (us_dow30_past, default, #239), 1 = today's members only (us_dow30, labelled option)", def: 0., min: 0., max: 1., step: 1. }],
+            p("n", "Stocks long and short (book 5)", 5., 1., 10.), p("skip", "1 = skip one month between ranking and holding (book); 0 with j=1, k=1, n=1, long only = the monthly strongest-stock rotation of Profit Before You Know It / Arps (pdf 215)", 1., 0., 1.), p("long_only", "1 = winners only, no short side (labelled option)", 0., 0., 1.), ParamDef { key: "members", label: "Universe: 0 = every stock ever in the index (us_dow30_past, default, #239), 1 = today's members only (us_dow30, labelled option)", def: 0., min: 0., max: 1., step: 1. }],
         _ => return None,
     })
 }
