@@ -15,15 +15,17 @@ const PCT3_NOTE: &str = "[Adapted: 2 unstated details, R4 #297; R4 #293 (1), (4)
 const BREAKAWAY_240: &str = "Lane PH (14 Nov 2026, R4 #293 (4), #240): Norgate wheat (&ZW, cents, 1978-2020) now holds the data and the rule is complete as stop-and-reverse (the book's own March 1954 test), but with 5c swings and today's wheat ranges 8.1% of the 1978-2020 trades (91 of 1,121; each day counted once, for the trade open after it; swings as wdgig_pct3: Top and Bottom on different days) meet a day on which both the buy and the sell stop lie inside the daily range, which daily bars cannot order, and no wheat minute bars exist (limit 5%). Held";
 const S238_240: &str = "Lane PH (14 Nov 2026, R4 #293 (4), #240): Norgate wheat (&ZW, cents, 1978-2020; always above $1.10, so the 1 1/8c penetration applies) now holds the data and the rule is complete as stop-and-reverse (the book's own March 1954 test), but with 2 3/8c swings 7.2% of the 1978-2020 trades (85 of 1,179; counted as for the Breakaway card) meet a day on which both stops lie inside the daily range, which daily bars cannot order, and no wheat minute bars exist (limit 5%). Held";
 const DOUBLE_GAP: &str = "Lane PH (14 Nov 2026, R4 #297 (2)): grain data is now held (Norgate wheat), but the by-product gives only the entry ('buy 1% above the highest of these two Tops', Tops within 2c, p.115-116); its exits were 'a definite Operating Plan which limited losses and protected profits' that the book does not state for it. No exit rule. Held";
-const THRUST_NOTE: &str = "UNVERIFIED (R4 #749.1, #764). William Dunnigan, Gains in Grains, Supplement #2: Reversal Signals only (Repeat Signals ignored), limit loss by price level, else closed at the opposite Signal - the test the book tabulates (p.58). Printed: May 1952 wheat (worst year) gains 28 3/4c against losses 10 3/8c, July 1949 gains 59 1/8c against 4 1/2c, and four July 1953 wheat trades without a loss (the last one estimated); that data is not held (Norgate grains start 1978), so no figure is reproduced. One contract is traded, so signals and fills are read on the back-adjusted series; the unadjusted price only picks the limit-loss band. p.57 note 5 (a Thrust up and a Thrust down on one day: the position before them is resumed): a daily bar does not show their order, so by default the worse one is booked - reversed at one Thrust and taken back at the other, both trades charged, also when the position meets its limit loss first (R4 #766.1; such days with a position: wheat 69, corn 75, oats 87, soybeans 74); option 1 keeps the position (uses the whole day's bar, not tradable). New Blueprints pp.134-137 later revises the 1/2c of Rule 1 to 1c; this card keeps the 1/2c of Supplement #2, the version the book tabulates. Not printed, chosen here: (1) the second narrow range is higher (lower) when both high and low are; (2) on the entry day the limit loss counts only if the close is beyond it; (3) Pattern days count from the low (high) day of the swing, as the illustrations show. Norgate &ZW open prices 1998-2005 often repeat the previous close.";
+const THRUST_NOTE: &str = "UNVERIFIED (R4 #749.1, #764). William Dunnigan, Gains in Grains, Supplement #2: Reversal Signals only (Repeat Signals ignored), limit loss by price level, else closed at the opposite Signal - the test the book tabulates (p.58). Printed: May 1952 wheat (worst year) gains 28 3/4c against losses 10 3/8c, July 1949 gains 59 1/8c against 4 1/2c, and four July 1953 wheat trades without a loss (the last one estimated); that data is not held (Norgate grains start 1978), so no figure is reproduced. One contract is traded, so signals and fills are read on the back-adjusted series; the unadjusted price only picks the limit-loss band. Option exit = 1 is Plan #3 (p.88): take a 2 1/2c profit, limit the loss to 5c; a day that reaches both counts as the loss, and after either exit the card waits for the opposite Signal. p.57 note 5 (a Thrust up and a Thrust down on one day: the position before them is resumed): a daily bar does not show their order, so by default the worse one is booked - reversed at one Thrust and taken back at the other, both trades charged, also when the position meets its limit loss first (R4 #766.1; such days with a position: wheat 69, corn 75, oats 87, soybeans 74); option 1 keeps the position (uses the whole day's bar, not tradable). New Blueprints pp.134-137 later revises the 1/2c of Rule 1 to 1c; this card keeps the 1/2c of Supplement #2, the version the book tabulates. Not printed, chosen here: (1) the second narrow range is higher (lower) when both high and low are; (2) on the entry day the limit loss counts only if the close is beyond it; (3) Pattern days count from the low (high) day of the swing, as the illustrations show. Norgate &ZW open prices 1998-2005 often repeat the previous close.";
 const THRUST_PLAN_GAP: &str = "Lane PH (14 Nov 2026, R4 #297 (5)): grain data is now held (Norgate, cents), but this plan trades the Thrust Method's Reversal and Repeat Signals (wdgig_thrust runs the Reversal Signals only; the Repeat Signals are not coded), and its stops and profit steps come from Tables 4.3 / 4.4, which are readable text (D037881 pdf p.43 and p.45), not yet coded. Held";
 const COTTON_NOTE: &str = "UNVERIFIED, no result printed (R4 #614, #764). William Dunnigan, New Blueprints, The Thrust Method in Cotton p.174-175: the Reversal Signals of wdgig_thrust with cotton's numbers (a point = 0.01c: Test of Bottom/Top within 10 points; Thrust = the Pattern day's range, at least 15 and at most 25 points; Rule 1: the current low not more than 10 points below the last Bottom, the current high not more than 10 points above the last Top) and the Confirmed Signal plan (limit loss 50 points; break even after 35 points of paper profit; 25 points locked after 75; 50 after 100; take 200), else closed at the opposite Signal; no commission. Repeat Signals (their own plan) are not run. Same family as the grain card. 'Confirmed Signal' is read as the Reversal Signal. Daily bars: the stop and the opposite Signal are taken before the profit target; p.57 note 5 (Thrusts both ways on one day) books the worse order, option 1 keeps the position (uses the whole day's bar, not tradable; 6 such days with a position). Not printed, chosen here: (1) the second narrow range is higher (lower) when both high and low are; (2) on the entry day the stop counts only if the close is beyond it; (3) Pattern days count from the low (high) day of the swing; (4) paper profit is measured on the day's high (low) and the raised stop works from the next day. Signals and fills on the back-adjusted series; Norgate &CT from 1978.";
 
 /// The numbers that differ between the grain and the cotton versions. `stop` None = the p.52 price bands; `ladder` =
 /// (paper profit reached, stop moved to entry + this); grain values in cents per bushel, cotton in cents per lb.
-struct Plan { tob: f64, under: f64, thrust: (f64, f64), stop: Option<f64>, ladder: &'static [(f64, f64)], target: f64 }
-const GRAIN: Plan = Plan { tob: 1.0, under: 0.5, thrust: (0.5, 1.5), stop: None, ladder: &[], target: f64::INFINITY };
-const COTTON: Plan = Plan { tob: 0.1, under: 0.1, thrust: (0.15, 0.25), stop: Some(0.5), ladder: &[(0.35, 0.0), (0.75, 0.25), (1.0, 0.5)], target: 2.0 };
+struct Plan { tob: f64, under: f64, thrust: (f64, f64), stop: Option<f64>, ladder: &'static [(f64, f64)], target: f64, both_loses: bool }
+const GRAIN: Plan = Plan { tob: 1.0, under: 0.5, thrust: (0.5, 1.5), stop: None, ladder: &[], target: f64::INFINITY, both_loses: false };
+/// Plan #3 on Thrust Method entries (D037882 p.88): take 2 1/2c gross profit, limit the loss to 5c (R4 #1218).
+const PLAN3: Plan = Plan { stop: Some(5.0), target: 2.5, both_loses: true, ..GRAIN };
+const COTTON: Plan = Plan { tob: 0.1, under: 0.1, thrust: (0.15, 0.25), stop: Some(0.5), ladder: &[(0.35, 0.0), (0.75, 0.25), (1.0, 0.5)], target: 2.0, both_loses: false };
 /// Cotton trades in 0.01c, which binary floats do not hold exactly: every computed level is rounded before it is compared.
 fn r6(v: f64) -> f64 { (v * 1e6).round() / 1e6 }
 const DB_RISE_NOTE: &str = "[2 unstated choices, R4 #1207] (1) 'rise 3 or more days' = the signal bar is at least p.days = 3 trading days after the Low (a 6 % move in fewer days makes the swing; the order then waits for day 3); (2) the double-bottom rule is closed only by its opposite signal: no exit of its own is printed. Signals are read on the unadjusted contract prices; fills and profit are those of the contract held. On 82 daily bars of 1978-2020 one bar both made a new low (or high) and reached the level: it is read as the turn from the old one. The book prints no result for this rule.";
@@ -108,7 +110,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("fast", "Swing % that counts in fewer days (0 = off)", 6., 0., 10., 1.),
             p("pen", "Penetration % beyond the last Top/Bottom", 1., 0., 3., 0.25),
         ]),
-        "wdgig_thrust" | "wdgig_cotton" => Some(vec![p("kept", "Thrusts both ways on one day (p.57 note 5): 0 = worse order (reversed and taken back, default), 1 = position simply kept (uses the whole day's bar, not tradable)", 0., 0., 1., 1.)]),
+        "wdgig_thrust" | "wdgig_cotton" => {
+            let mut v = vec![p("kept", "Thrusts both ways on one day (p.57 note 5): 0 = worse order (reversed and taken back, default), 1 = position simply kept (uses the whole day's bar, not tradable)", 0., 0., 1., 1.)];
+            if id == "wdgig_thrust" { v.push(p("exit", "Exit: 0 = limit loss by price (p.52), 1 = Plan #3: take 2 1/2c, limit loss 5c (p.88)", 0., 0., 1., 1.)); }
+            Some(v)
+        }
         "wdgig_db_rise" => Some(vec![p("swing", "Minimum swing and rise from the low (%)", 2.5, 0.5, 10., 0.5), p("near", "Double bottom or top: within (%)", 2., 0., 10., 0.5), p("days", "Fewest trading days from the low or high", 3., 1., 10., 1.)]),
         "wdgig_pct3" => Some(vec![p("swing", "Swing size %", 3., 1., 6., 0.5), p("pen", "Penetration beyond the last Top/Bottom (cents)", 1.25, 0., 5., 0.125)]),
         _ => None,
@@ -279,7 +285,8 @@ fn run_thrust(p: &Plan, x: &Ctx, from: usize, to: usize, kept: bool) -> Vec<Trad
     // the entry day: the stop only if the close is beyond it, then the target (the high/low of a stop entry comes after it)
     let settle = |out: &mut Vec<Trade>, t: Trade, stop: f64, i: usize| -> Option<(Trade, f64)> {
         let (d, tgt) = (t.dir, target(&t));
-        if d * (x.c[i] - stop) <= 0.0 { close(out, t, i, stop, "Limit loss"); None }
+        let both = p.both_loses && d * (if d > 0.0 { x.l[i] } else { x.h[i] } - stop) <= 0.0 && d * (if d > 0.0 { x.h[i] } else { x.l[i] } - tgt) >= 0.0;
+        if d * (x.c[i] - stop) <= 0.0 || both { close(out, t, i, stop, "Limit loss"); None }
         else if d * (if d > 0.0 { x.h[i] } else { x.l[i] } - tgt) >= 0.0 { close(out, t, i, tgt, "Profit taken"); None }
         else { let s = raise(&t, stop, i); Some((t, s)) }
     };
@@ -368,7 +375,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    if let "wdgig_thrust" | "wdgig_cotton" = id { let plan = if id == "wdgig_thrust" { &GRAIN } else { &COTTON }; return Some(run_thrust(plan, x, from, to, g("kept") > 0.5)); }
+    if let "wdgig_thrust" | "wdgig_cotton" = id { let plan = if id == "wdgig_cotton" { &COTTON } else if g("exit") > 0.5 { &PLAN3 } else { &GRAIN }; return Some(run_thrust(plan, x, from, to, g("kept") > 0.5)); }
     if id == "wdgig_db_rise" { return Some(crate::books::kftsm::percentage_wheat(x, from, to, g("swing") / 100., g("near") / 100., g("days") as usize)); }
     if id == "wdgig_pct3" { return Some(run_pct3(x, from, to, g("swing") / 100.0, g("pen"))); }
     let (sw, days, fast, pen) = (g("swing") / 100.0, g("days") as usize, g("fast") / 100.0, g("pen") / 100.0);
@@ -411,6 +418,13 @@ mod tests {
         assert!(a.iter().any(|x| x.0.is_finite()) && a.iter().any(|x| x.1.is_finite()));
         for (x, y) in a.iter().zip(&b) { assert!((x.0 + y.1).abs() < 1e-9 || (x.0.is_nan() && y.1.is_nan())); }
         assert_eq!([99., 100., 275., 276.].map(limit_loss), [3.0, 4.0, 5.0, 5.5]);
+        // Plan #3 option: no gain below 2 1/2c, no loss inside 5c unless the open or the opposite Signal took it
+        let r: Vec<crate::Row> = (0..300).map(|i| crate::Row { ticker: "X".into(), date: format!("{}-{:02}-{:02}", 1990 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: c[i], high: h[i], low: l[i], close: c[i], volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("RAW.Close".into(), c.clone());
+        let t = run("wdgig_thrust", &x, 0, 299, &Params::from([("exit".to_string(), 1.)])).unwrap();
+        let taken: Vec<f64> = t.iter().filter(|t| t.reason.ends_with("Profit taken")).map(|t| t.dir * (t.exit_px - t.legs[0].px)).collect();
+        assert!(!taken.is_empty() && taken.iter().all(|&v| v >= 2.5 - 1e-9), "{taken:?}");
     }
     #[test]
     fn pct3_never_sets_a_top_and_a_bottom_on_one_day() {
