@@ -38,6 +38,8 @@ pub enum W { Qty, Money, Now }
 /// The rules this account runs: (id, weight reading, the module lists one exit piece per leg in leg order, every unit of
 /// the run is one position: a fixed quantity per signal, never resized).
 const RULES: &[(&str, W, bool, bool)] = &[
+    // lane K6: Brooks breakout mode takes the reversal at double size (2x the account for that trade)
+    ("brooks_breakout_mode", W::Money, false, false),
     ("bwntd_fractal", W::Qty, false, false), ("rhvix_gld_vix", W::Qty, false, false), ("phbt_vix_bb_weekly", W::Qty, false, false), ("bwtc2_fractal_sao", W::Qty, false, false),
     ("rcmm_20", W::Money, true, false), ("rcmm_55", W::Money, true, false),
     ("stad2_obv", W::Qty, false, false), ("stad2_stoch", W::Qty, false, false),
@@ -85,7 +87,7 @@ const RULES: &[(&str, W, bool, bool)] = &[
 /// Q417 (lane K2): ids that ran on the single-position engine before and still do wherever that engine accepts them; the units
 /// account takes over only where its guard refused ("exposure exceeds the supported unit allocation"), so
 /// every result that existed before is byte-identical and only the refused pairs are new.
-pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_uhts", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv", "kpss_ujbs", "kpss_utcm", "kpss_uecs", "kpss_lopl", "kpss_jusb"];
+pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "brooks_breakout_mode", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_uhts", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv", "kpss_ujbs", "kpss_utcm", "kpss_uecs", "kpss_lopl", "kpss_jusb"];
 pub fn is_fallback(id: &str) -> bool { FALLBACK.contains(&id) }
 /// The guard message of `trade_validation::check` that the units account answers.
 /// R4 #419: only the EXPOSURE guard; "positions overlap" stays refused (the tcdt rows' cumulative unstated count is 6 > the #400 cap).

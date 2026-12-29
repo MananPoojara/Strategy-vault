@@ -409,7 +409,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     v.push(StrategyDef { needs_vix: true, ..d("mkits_vix_imo", "VIX extreme on 2-day bars: trade the S&P turn", "Ch.4 International Indices", "Long/Short", Status::Live,
         &["F|IM = Mov(VIX-LLV(VIX,75),3,S)*100 / Mov(HHV(VIX,75)-LLV(VIX,75),3,S) on 2-day bars (p.82-84; formula p.146-147)",
           "E|Buy: IM rose above 80 and then falls back below 80", "E|Short: IM fell below 30 and then rises back above 30", "X|The opposite signal reverses"],
-        "Intermarket Trading Strategies p.82-84. The book counts signals on a chart (May 2006 to February 2008: seven buys, nine sells, most sells early) and prints no system results. Choices: (1) S&P 500 as SPY or SPX; (2) 2-day bars paired from the first VIX day; (3) order at the next open; (4) the opposite signal as exit.",
+        "Intermarket Trading Strategies p.82-84. The book counts signals on a chart (May 2006 to February 2008: seven buys, nine sells, most sells early) and prints no system results. Choices: (1) S&P 500 as SPY or SPX; (2) 2-day bars paired on the S&P's trading days from the first VIX day; (3) order at the next open; (4) the opposite signal as exit.",
         &[], false, None) });
     v.push(d("mkits_ci", "Congestion Index trend start (+20 / -20)", "Ch.9 Indicators", "Long/Short", Status::Live,
         &["F|CI = Mov(ROC(C,X-1,%) / ((HHV(H,X)-LLV(L,X))/(LLV(L,X)+.01)+.000001), 3, E) (p.158; MetaStock code in App. A)",

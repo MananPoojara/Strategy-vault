@@ -107,7 +107,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Spike high: high above both neighbouring highs by more than 0.75 x the 10-day average true range, high - close > 3 x (close - low), high above the past 50-day high (low mirrored) p.112-113",
             "E|A close back above a spike high is bought (below a spike low is sold), at least p.wait days after the spike (p.213-214)",
             "X|\"a close beyond the opposite extreme of the spike can be viewed as negating the failed signal\" p.216; also the opposite failed-spike signal",
-            "F|[Unstated choices, count 4] (1) k = 0.75 and 50 days are the book's examples; (2) penetration on the close; (3) p.wait = 15 days for \"at least several weeks\"; (4) exit on the opposite signal",
+            "F|[Unstated choices, count 4] (1) k = 0.75 and 50 days are the book's examples, the average true range taken over the 10 days before the spike day; (2) penetration on the close; (3) p.wait = 15 days for \"at least several weeks\"; (4) exit on the opposite signal",
         ]),
         c("jscgf_midtrend", "Midtrend entry in a 40-day breakout trend", &[
             "E|Reaction count 4 (days with high and low at or below the last counted day, from the day of the move's high), then thrust count 3 (closes above the previous high) buys (short mirrored) p.179-180",
@@ -119,7 +119,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Consolidation: the past six weeks (30 days) no wider than 5 percent of the median price; breakout = a close outside it (p.33; the book calls this definition hypothetical)",
             "E|A breakout that fails is traded the other way: at the close back to the midpoint of the range (p.confirm = 0), to the far boundary (1), after 20 days with no new breakout extreme (2), or three-quarters back into the range (3, rule 54) p.208, p.572",
             "X|\"A bull trap signal would be invalidated if the market returned to the breakout high\" (bear trap mirrored) p.211: stop at that extreme; also the opposite trap signal",
-            "F|[Unstated choices, count 3] (1) median = midpoint of the range; (2) a price confirmation must come within 20 days of the breakout; (3) exit on the opposite signal",
+            "F|[Unstated choices, count 3] (1) median = median of the 30 closes, and one breakout is watched at a time; (2) a price confirmation must come within 20 days of the breakout; (3) exit on the opposite signal",
         ]),
         c("jscgf_range", "Breakout from an extended narrow range", &[
             "E|\"Play the breakout from an extended, narrow range with a stop against the other side of the range.\" p.572 (rule 50)",
