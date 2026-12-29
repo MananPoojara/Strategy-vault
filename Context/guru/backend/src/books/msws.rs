@@ -944,6 +944,7 @@ impl Book {
                 v.push(ParamDef { key: leak(const_key(c)), label: leak(format!("Book constant {c} (every use of {c} in this system's printed formulas; Ref offsets excluded)")), def: c, min, max, step: if step > 0.0 { step } else { 0.001 } });
             }
             if both { v.push(REVERSE_PARAM); }
+            if s.id == FILL_ID { v.push(FILL_PARAM); }
             if s.id == LEVEL_ID { v.push(ParamDef { key: "level_entry", label: "0 = turn back through the level (as printed), 1 = enter as soon as %K is beyond the level (Benning p.412)", def: 0., min: 0., max: 1., step: 1. }); }
             (s.id, v)
         }).collect());
@@ -960,7 +961,9 @@ impl Book {
         let mut eng = Eng::new(x, fl);
         let f = if s.id == LEVEL_ID && p.get("level_entry").is_some_and(|v| *v >= 0.5) { LEVEL_F } else { s.f };
         let sig = signals(&mut eng, f, &map, side).ok()?;
-        Some(simulate_conv(x, from, to, &sig, exec.unwrap_or(s.exec), reverse_on(p)))
+        let e = exec.unwrap_or(s.exec);
+        let e = if s.id == FILL_ID { fill_exec(p, e) } else { e };
+        Some(simulate_conv(x, from, to, &sig, e, reverse_on(p)))
     }
     /// Evaluate every Live system on a context; returns (id, error) for any that fail.
     pub fn check_all(&'static self, x: &Ctx) -> Vec<(String, String)> {
@@ -976,6 +979,8 @@ impl Book {
 }
 
 pub const BOOK: &str = "msws";
+/// The one MetaStock card with the fill option (R4 #1241).
+const FILL_ID: &str = "kalosz_bb_histogram";
 const LEVEL_ID: &str = "msws_stochastics_pctk_20_80_crossover";
 /// Enter long, exit long, enter short, exit short: the level itself instead of the turn back through it.
 const LEVEL_F: [Option<&str>; 4] = [Some("Stoch(14,3)<20"), Some("Stoch(14,3)>80"), Some("Stoch(14,3)>80"), Some("Stoch(14,3)<20")];
