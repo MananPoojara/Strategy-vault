@@ -11,7 +11,7 @@ use super::msws::{sma, stoch, Exec, Sig};
 
 /// Admitted ids (authors/titles-1030/K8w/k8_ref.py (header)).
 pub const REVIEWED: &[&str] = &["kzmzn_key_rev", "kzmzn_stochrsi", "kzmzn_storsi", "kzmzn_binary_wave"];
-pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) || K9.contains(&id) || K52.contains(&id) }
+pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) || K9.contains(&id) || K52.contains(&id) || K2C.contains(&id) }
 
 macro_rules! common { () => { " Fills at the signal day's close (the MetaStock System Tester default, no delay). MetaStock built-ins as documented: RSI = Wilder's, Mo(n) = 100 x C / C n bars ago, Mov(..,E) = exponential average. A forum/vendor sample with no printed results; ETFs, US/India indices and stocks are a declared application." } }
 
@@ -39,6 +39,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ];
     v.extend(k9_catalogue());
     v.push(k52_card());
+    v.extend(k2_catalogue());
     v
 }
 
@@ -49,6 +50,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kzmzn_storsi" => Some(("kzmzn_storsi", "Metastock Zone StoRSI", "17/83")),
         "kzmzn_binary_wave" => Some(("kzmzn_binary_wave", "Metastock Zone binary wave", "RSI 14, Mo 12")),
         "kzmzn_rs_system1" => Some(("kzmzn_rs_system1", "Metastock Zone RS System No.1", "RS x OBV vs the market")),
+        "kzmzn_cci_ema" => Some(("kzmzn_cci_ema", "Metastock Zone CCI cross", "CCI 14, EMA 20")),
+        "kzmzn_chandelier" => Some(("kzmzn_chandelier", "Metastock Zone Chandelier exit", "EMA 20 entry, 3 ATR(10)")),
+        "kzmzn_timed_exit" => Some(("kzmzn_timed_exit", "Metastock Zone timed exit", "4 bars")),
         _ => k9_family_of(id),
     }
 }
@@ -60,6 +64,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kzmzn_storsi" => Some(vec![p("lo", "Buy below (17)", 17., 1., 50., 1.), p("hi", "Sell above (83)", 83., 50., 99., 1.), p("fill", "0 = next day's open (p.1076), 1 = signal close", 0., 0., 1., 1.)]),
         "kzmzn_binary_wave" => Some(vec![p("reverse", "1 = the signs of the system test (p.774): long at -1, short at +1", 0., 0., 1., 1.)]),
         "kzmzn_stochrsi" | "kzmzn_rs_system1" => Some(vec![]),
+        "kzmzn_cci_ema" => Some(vec![]),
+        "kzmzn_chandelier" => Some(vec![p("exit", "Stop: 1 = 3 ATR under the highest high; 2 = 2.5 ATR under the highest close; 3 = both, as the page's code", 1., 1., 3., 1.), super::msws::REVERSE_PARAM]),
+        "kzmzn_timed_exit" => Some(vec![p("delay", "Exit delay in bars (4)", 4., 1., 50., 1.), p("edge", "Delay counted from: 0 = the last signal bar (trailing edge), 1 = the first (leading edge)", 0., 0., 1., 1.)]),
         _ => k9_params(id),
     }
 }
@@ -81,6 +88,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     if K9.contains(&id) { return k9_run(id, x, from, to, p); }
     if K52.contains(&id) { return k52_run(x, from, to); }
+    if K2C.contains(&id) { return k2_run(id, x, from, to, p); }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let (o, h, l, c, n_) = (&x.o, &x.h, &x.l, &x.c, x.c.len());
@@ -319,10 +327,97 @@ fn k52_run(x: &Ctx, from: usize, to: usize) -> Option<Vec<Trade>> {
     Some(super::msws::simulate(x, from, to, &sig, Exec::default()))
 }
 
+// ===================================================================== lane K2 (29 Dec 2026)
+// To-code rows 1884, 1973, 1980 (R4 #1159, #1163). Pages: D050225 PDF p.290, p.395, p.1140.
+pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit"];
+
+const K2_CCI: &str = concat!("[Declared readings] The list reply's 'CCI System Test' (p.290): buy on Cross(CCI(14), Mov(CCI(14),20,E)), sell on the opposite cross, always in. The p.391 form of the same idea crosses the other way round and is the card mstt_cci_ma_cross. [Unstated choices, honest count 2] (1) the sell also opens the short; (2) fills at the signal close.", common!());
+const K2_CH: &str = concat!("[Declared readings] Glen Wallace's MetaStock code of LeBeau's Chandelier exit (p.395) with its printed sample entry: long on Cross(CLOSE, Mov(C,20,E)), short on Cross(Mov(C,20,E), CLOSE). Long exit when the low reaches the highest high since entry minus 3 ATR(10) (mirror for shorts); option exit = 2 uses the highest close minus 2.5 ATR(10), exit = 3 both as the code prints them. The money-management stop is left blank by the source and is not applied. [Unstated choices, honest count 4] (1) the sample entry is the entry; (2) no money stop; (3) exit at the close of the day the stop is reached (the code is a signal, not a stop order); (4) the entry fills at the signal close.", common!());
+const K2_TE: &str = concat!("[Declared readings] Roy Larsen's timed exit (p.1140) with the sample entry: MACD() > 0 and the close above each of the three previous highs. Exit on the 4th bar after the last bar of the signal (trailing edge, printed first); option edge = 1 counts from the first bar of the signal. Long only. [Unstated choices, honest count 4] (1) the entry is labelled 'only sample'; (2) trailing edge of the two printed; (3) long only; (4) fills at the signal close.", common!());
+
+fn k2_catalogue() -> Vec<StrategyDef> {
+    let d = |id, name, dir, rules, notes| StrategyDef { id, name, group: "Metastock Zone systems", session: 0, dir, status: Status::Live,
+        needs_volume: false, needs_vix: false, needs_series: &[], book: "kzmzn", rules, notes, claim: None };
+    vec![
+        d("kzmzn_cci_ema", "CCI system test: CCI(14) crossing above its 20-day EMA buys, crossing below sells, always in", "Long/Short", &[
+            "E|\"Buy cross(CCI(14),mov(CCI(14),20,E))\" (p.290)", "X|\"Sell cross(mov(CCI(14),20,E),CCI(14))\""], K2_CCI),
+        d("kzmzn_chandelier", "Chandelier exit (LeBeau) with the sample entry: close crossing its 20-day EMA, out 3 ATR(10) from the extreme", "Long/Short", &[
+            "E|\"LongEntry:= ... Cross(CLOSE, Mov(C,20,E))\"; \"ShortEntry:= ... Cross(Mov(C,20,E), CLOSE)\" (p.395)",
+            "X|\"If(LOW <= HighestSince(1,PREV=0, HIGH) - 3 * ATR(10), -PREV\"; short: \"If(HIGH >= LowestSince(1,PREV=0, LOW) + 3 * ATR(10), -PREV\""], K2_CH),
+        d("kzmzn_timed_exit", "Timed exit (Larsen): MACD above 0 and a close above three previous highs, out 4 bars after the signal", "Long", &[
+            "E|\"Long Entry {only sample} MACD() > 0 AND C > Ref(H,-1) AND C > Ref(H,-2) AND C > Ref(H,-3)\" (p.1140)",
+            "X|\"{from trailing edge} ... Pause:=Alert(Signal,Delay); Pause=0 AND Alert(Pause,2);\" with Delay 4"], K2_TE),
+    ]
+}
+
+/// Chandelier close signals: the stop hangs from the extreme since the entry bar, so the position is tracked here
+/// in the order `msws::simulate_conv` uses (exit from the bar after entry, no same-direction re-entry on the exit bar).
+fn chandelier_exits(x: &Ctx, from: usize, to: usize, s: &mut Sig, atr: &[f64], mode: u8, reverse: bool) {
+    let (mut pos, mut entry, mut hi, mut lo, mut hc, mut lc) = (0i8, 0, 0f64, 0f64, 0f64, 0f64);
+    for i in from..=to {
+        let mut out = 0i8;
+        if pos != 0 && i > entry {
+            (hi, lo, hc, lc) = (hi.max(x.h[i]), lo.min(x.l[i]), hc.max(x.c[i]), lc.min(x.c[i]));
+            let (a, high, close) = (atr[i], mode != 2, mode != 1);
+            let hit = if pos > 0 { (high && x.l[i] <= hi - 3. * a) || (close && x.l[i] <= hc - 2.5 * a) }
+                      else { (high && x.h[i] >= lo + 3. * a) || (close && x.h[i] >= lc + 2.5 * a) };
+            if hit { if pos > 0 { s.xl[i] = true } else { s.xs[i] = true } }
+            if hit || (reverse && if pos > 0 { s.es[i] } else { s.el[i] }) { out = pos; pos = 0; }
+        }
+        if pos == 0 {
+            pos = if s.el[i] && out <= 0 { 1 } else if s.es[i] && out >= 0 { -1 } else { 0 };
+            if pos != 0 { (entry, hi, lo, hc, lc) = (i, x.h[i], x.l[i], x.c[i], x.c[i]); }
+        }
+    }
+}
+
+/// Exit on the `delay`-th bar after the signal ends (trailing edge) or starts (leading edge), if no newer one came.
+fn timed_exits(sig: &[bool], delay: usize, leading: bool) -> Vec<bool> {
+    let mark: Vec<bool> = (0..sig.len()).map(|i| sig[i] && !(leading && i > 0 && sig[i - 1])).collect();
+    (0..sig.len()).map(|i| i >= delay && mark[i - delay] && !mark[i - delay + 1..=i].iter().any(|b| *b)).collect()
+}
+
+fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let n = x.c.len();
+    let none = |_: &str| None;
+    let mut eng = super::msws::Eng::new(x, &none);
+    let mut f = |src: &str| eng.eval_src(src).map(|v| v.to_vec()).unwrap_or_else(|_| vec![f64::NAN; n]);
+    let flat = vec![false; n];
+    let (sig, reverse) = match id {
+        "kzmzn_cci_ema" => {
+            let (a, b) = (f("CCI(14)"), f("Mov(CCI(14),20,E)"));
+            (rev((0..n).map(|i| cross(&a, &b, i)).collect(), (0..n).map(|i| cross(&b, &a, i)).collect()), true)
+        }
+        "kzmzn_chandelier" => {
+            let (e, atr) = (f("Mov(C,20,E)"), f("ATR(10)"));
+            let mut s = Sig { el: (0..n).map(|i| cross(&x.c, &e, i)).collect(), es: (0..n).map(|i| cross(&e, &x.c, i)).collect(), xl: flat.clone(), xs: flat };
+            let reverse = super::msws::reverse_on(p);
+            chandelier_exits(x, from, to, &mut s, &atr, g("exit", 1.) as u8, reverse);
+            (s, reverse)
+        }
+        "kzmzn_timed_exit" => {
+            let m = f("MACD()");
+            let el: Vec<bool> = (0..n).map(|i| i >= 3 && m[i] > 0. && (1..=3).all(|k| x.c[i] > x.h[i - k])).collect();
+            let xl = timed_exits(&el, g("delay", 4.).round().max(1.) as usize, g("edge", 0.) >= 0.5);
+            (Sig { el, xl, es: flat.clone(), xs: flat }, true)
+        }
+        _ => return None,
+    };
+    Some(super::msws::simulate_conv(x, from, to, &sig, Exec::default(), reverse))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn timed_exit_edges() {
+        let s = [false, true, true, false, false, false, false, false];
+        let on = |v: Vec<bool>| (0..v.len()).filter(|&i| v[i]).collect::<Vec<_>>();
+        assert_eq!(on(timed_exits(&s, 4, false)), vec![6]); // 4 bars after the last signal bar
+        assert_eq!(on(timed_exits(&s, 4, true)), vec![5]); // 4 bars after the first
+    }
     #[test]
     fn key_reversal_entry_and_exit() {
         // bar 1: lower low, higher close, close below high -> buy 10.5; bar 2: high 10.8 < 11 -> hold; bar 3: high 11.2 >= 10.8 -> out at 11
