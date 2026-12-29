@@ -379,8 +379,8 @@ d("kftsm_trix", "Hutson triple smoothing (TRIX)", "Ch 8/9 · Triple smoothing", 
             "F|No new signal for 10 days after a 10-day net change at least twice its average over all past data, or for 7 days after a break that returns within two days (p.156, as the author programmed it)",
         ], "[4 unstated choices, R4 #1207] (1) 'almost unchanged' = p.ticks ticks (2 printed 'for example') of the instrument's tick, also on an index or ETF; (2) a broken top or bottom is dropped and the other side stays (the page also says a new high or low cancels the area: p.cancel=1); (3) a break, and leaving the range, are judged on closes, not on the day's high or low; (4) the top is the day's High and the bottom the day's Low, not the close. Options, off by default: p.nowait=1 removes both waits (the 4th ed. only suggests them), p.stop=1 adds a stop at the range edge. The book prints a wheat chart and no figures."),
         d("kftsm_season_windows", "Seasonal windows (heating oil, soybeans, UAL)", "Ch 10 · Seasonal filters", "Long/Short", Live, &[
-            "F|Heating oil: best selection long Aug 1 to Nov 1, short Nov 1 to Mar 1; full year long Apr 1 to Oct 1, short Nov 1 to Mar 1. Soybeans: best long Mar 1 to Jul 1, short Jul 1 to Nov 1; full year short Jul 1 to Mar 1. UAL: best long Apr 1 to Jun 1, short Sep 1 to Nov 1 and in January; full year long Apr 1 to Oct 1, short Oct 1 to Apr 1 (p.370)",
-            "A|The page says such patterns may be used alone or as a filter (p.371); here they are traded alone, in and out at the close.",
+            "E|Heating oil: best selection long Aug 1 to Nov 1, short Nov 1 to Mar 1; full year long Apr 1 to Oct 1, short Nov 1 to Mar 1. Soybeans: best long Mar 1 to Jul 1, short Jul 1 to Nov 1; full year short Jul 1 to Mar 1. UAL: best long Apr 1 to Jun 1, short Sep 1 to Nov 1 and in January; full year long Apr 1 to Oct 1, short Oct 1 to Apr 1 (p.370)",
+            "A|The page says such patterns may be used alone or as a filter (p.371); here they are traded alone, in and out at the close.", "X|Each window ends at the close of the first session of the next stated month",
         ], "[1 unstated choice, R4 #1218] entry and exit at the close of the first session of the stated month. The windows were picked from the same years they describe (1969 to 1993), so results on those years are not a test; none of the book's UAL years are held (the ticker starts 2006). Heating oil, soybeans and United Airlines only."),
         d("kftsm_regression_channel", "Regression channel breakout", "Ch 4 · Channel breakout", "Long/Short", Live, &[
             "F|Least-squares line of the closes since the last swing high or low, bands at the farthest high and low, projected one day ahead (p.132-133; 5th ed. p.168-169)",
@@ -3141,7 +3141,13 @@ mod tests {
         let rev = go("kftsm_lrs", &[("period", 3.), ("reverse", 1.)]);
         assert!(!plain.is_empty() && plain.iter().zip(&rev).all(|(a, b)| a.dir == -b.dir));
         assert!(go("kftsm_ma", &[("volume", 1.)]).is_empty(), "flat volume confirms no turn");
-        let stopped = go("kftsm_exp", &[("stop_pct", 1.)]);
+        // the smooth swings never run 1 % against a fresh turn; a one-day drop does
+        let mut s = rows(120);
+        for (i, b) in s.iter_mut().enumerate() {
+            let v = 100. + 8. * ((i as f64) / 7.).sin() - if i % 9 == 0 { 4. } else { 0. };
+            (b.open, b.high, b.low, b.close) = (v, v + 1., v - 1., v);
+        }
+        let stopped = run("kftsm_exp", &Ctx::new(&s, &s, &[]), 0, 119, &Params::from([("stop_pct".to_string(), 1.)])).unwrap();
         assert!(stopped.iter().any(|t| t.reason == "fixed stop"));
     }
     #[test]
