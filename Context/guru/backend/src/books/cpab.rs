@@ -261,8 +261,9 @@ fn trend(x: &Ctx, s: usize) -> Option<(bool, usize)> {
     for k in (0..s).rev() {
         if x.h[k] > hi.0 { hi = (x.h[k], k); }
         if x.l[k] < lo.0 { lo = (x.l[k], k); }
-        if x.h[k] >= lo.0 * 1.2 && lo.1 > k { return Some((true, lo.1)); }
-        if x.l[k] <= hi.0 * 0.8 && hi.1 > k { return Some((false, hi.1)); }
+        // the trend leads INTO bar s, so s itself is never its start (PDF p.544)
+        if x.h[k] >= lo.0 * 1.2 && lo.1 > k && lo.1 < s { return Some((true, lo.1)); }
+        if x.l[k] <= hi.0 * 0.8 && hi.1 > k && hi.1 < s { return Some((false, hi.1)); }
     }
     None
 }
@@ -402,8 +403,9 @@ fn hs(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         if let Some((a, stop, tgt)) = order.take() { pos = Some((t, stop, tgt, a)); }
         if let Some((e, stop, tgt, a)) = pos {
             let beyond = |p: f64| if dir > 0. { x.h[t] >= p } else { x.l[t] <= p };
-            let hit = if dir * x.o[t] <= dir * stop { Some((x.o[t], "stop")) } else if (dir > 0. && x.l[t] <= stop) || (dir < 0. && x.h[t] >= stop) { Some((stop, "stop")) }
-                else if let Some(g) = tgt.filter(|g| beyond(*g)) { Some((if dir * x.o[t] >= dir * g { x.o[t] } else { g }, "target")) }
+            let hit = if dir * x.o[t] <= dir * stop { Some((x.o[t], "stop")) } else if tgt.map_or(false, |g| dir * x.o[t] >= dir * g) { Some((x.o[t], "target")) } // open past the target first (R4 #910)
+                else if (dir > 0. && x.l[t] <= stop) || (dir < 0. && x.h[t] >= stop) { Some((stop, "stop")) }
+                else if let Some(g) = tgt.filter(|g| beyond(*g)) { Some((g, "target")) }
                 else if busted && t == e + 252 { Some((x.c[t], "one year")) } else { None };
             if let Some((px, why)) = hit { out.push(mk(e, a, t, px, why, false)); pos = None; }
         }
@@ -531,6 +533,7 @@ mod tests {
     fn a_big_w_confirms_on_the_close_above_the_peak_and_sells_at_the_launch_price() {
         let mut c: Vec<f64> = vec![50.; 61];
         for i in 1..=10 { c.push(50. - 2. * i as f64); }                          // down to 30
+        for _ in 1..=30 { c.push(30.); }                                          // a wide first bottom keeps the early-entry line shallow
         for i in 1..=8 { c.push(30. + 0.75 * i as f64); }                         // middle peak 36
         for i in 1..=8 { c.push(36. - 0.775 * i as f64); }                        // second bottom 29.8
         for _ in 1..=6 { c.push(30.); }
@@ -617,7 +620,7 @@ mod tests {
             run(id, &x, 0, r.len() - 1, &Params::new()).unwrap()
         };
         // shoulders 80, head 74, armpits 88 and 87, breakout then target
-        let up = [(80., 10), (88., 8), (74., 8), (87., 8), (80.5, 8), (110., 20)];
+        let up = [(80., 10), (88., 8), (74., 8), (87., 8), (80.5, 8), (110., 40)]; // slow enough that the neckline is not crossed inside the 5 confirming bars
         let t = go(&up, HST);
         assert!(t.is_empty());
         let fail = [(80., 10), (88., 8), (74., 8), (87., 8), (80.5, 8), (89., 8), (60., 10)];
