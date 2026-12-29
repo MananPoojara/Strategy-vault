@@ -23,6 +23,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(vec![p("rev", "Reversal in boxes (printed 3)", 3., 1., 6., 1.), p("short", "0 = long and flat; 1 = also sell short on the double bottom", 0., 0., 1., 1.),
+        p("box", "Box size in % (du Plessis pp.534-537: 1 = medium term, 0.5 short, 2 longer); 0 = Dorsey's standard dollar scale", 0., 0., 5., 0.1),
+        p("data", "0 = daily high / low; 1 = closes only, filled at the signal day's close (du Plessis pp.220, 397)", 0., 0., 1., 1.),
         p("pullback", "1 = buy the first pullback after a signal instead of the breakout (pp.101-102, 120-121)", 0., 0., 1., 1.),
         p("poles", "1 = high pole warning also sells, low pole warning also buys (pp.99-103)", 0., 0., 1., 1.),
         p("rr", "Enter only if the vertical-count reward is at least this many times the risk to the last bottom (pp.134-137 print 2; 0 = off; with pullback = 1 it is judged at the breakout price, not the pullback fill)", 0., 0., 10., 0.5),
@@ -50,6 +52,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let on = |k: &str| p.get(k).copied().unwrap_or(0.) >= 0.5;
     let (short, pullback, poles, thirds) = (on("short"), on("pullback"), on("poles"), on("thirds"));
     let rr = p.get("rr").copied().unwrap_or(0.);
+    let close = on("data");
+    // percentage boxes are equal steps of the log price, counted from 1.00
+    let step = (1. + p.get("box").copied().unwrap_or(0.).max(0.) / 100.).ln();
+    let price_of = |k: i64| if step > 0. { (k as f64 * step).exp() } else { price_of(k) };
+    let level = |p: f64| if step > 0. { (p.ln() / step + 1e-9).floor() as i64 } else { level(p) };
+    let level_low = |p: f64| { let k = level(p); if price_of(k) < p - 1e-9 { k + 1 } else { k } };
+    let data = |i: usize| if close { (x.c[i], x.c[i]) } else { (x.h[i], x.l[i]) };
     let mut armed = 0.0; // pullback: direction of the signal still waiting for its pullback
     let mut base = [0, 0]; // columns of the last sell / buy signal: where the vertical count of the next long / short starts
     // columns: (up, lo, hi)
@@ -58,7 +67,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out: Vec<Trade> = Vec::new();
     let mk = |d: f64, e: usize, epx: f64, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "stop", signal_i: e, open, exits: vec![] };
     for i in from + 1..=to {
-        let (hb, lb) = (level(x.h[i]), level_low(x.l[i]));
+        let (hb, lb) = (level(data(i).0), level_low(data(i).1));
+        let buy_at = |line: f64| if close { x.c[i] } else { x.o[i].max(line) };
+        let sell_at = |line: f64| if close { x.c[i] } else { x.o[i].min(line) };
         let n0 = cols.len();
         let (old_hi, old_lo) = (cols[n0 - 1].2, cols[n0 - 1].1);
         let mut created = false;
@@ -70,7 +81,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let cur = cols[n - 1];
         // the resting order at the 3-box reversal fills before anything later that day can happen
         if created && armed != 0. && cur.0 == (armed < 0.) && pos.is_none() {
-            let px = if armed > 0. { x.o[i].min(price_of(cur.2 + 1 - rev)) } else { x.o[i].max(price_of(cur.1 - 1 + rev)) };
+            let px = if armed > 0. { sell_at(price_of(cur.2 + 1 - rev)) } else { buy_at(price_of(cur.1 - 1 + rev)) };
             pos = Some((armed, i, px));
             armed = 0.;
         }
@@ -79,10 +90,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut signal: Option<(f64, f64, &str)> = None; // direction, price, reason
         if cur.0 && cur.2 > cols[ps].2 && (created || old_hi <= cols[ps].2) {
             // buy signal: the current X column passes the previous X column's top
-            signal = Some((1., x.o[i].max(price_of(cols[ps].2 + 1)), "double top buy signal"));
+            signal = Some((1., buy_at(price_of(cols[ps].2 + 1)), "double top buy signal"));
         } else if !cur.0 && cur.1 < cols[ps].1 && (created || old_lo >= cols[ps].1) {
             // first box below the passed one
-            signal = Some((-1., x.o[i].min(price_of(cols[ps].1 - 1)), "double bottom sell signal"));
+            signal = Some((-1., sell_at(price_of(cols[ps].1 - 1)), "double bottom sell signal"));
         }
         if poles && signal.is_none() && n >= 4 {
             // a column that beat the one before by 3+ boxes, then more than half of it given back
@@ -90,10 +101,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let half = (pole.2 - pole.1 + 1) / 2 + 1;
             if !cur.0 && pole.2 >= before.2 + 3 {
                 let at = pole.2 - half;
-                if cur.1 <= at && (created || old_lo > at) { signal = Some((-1., x.o[i].min(price_of(at)), "high pole warning")); }
+                if cur.1 <= at && (created || old_lo > at) { signal = Some((-1., sell_at(price_of(at)), "high pole warning")); }
             } else if cur.0 && pole.1 <= before.1 - 3 {
                 let at = pole.1 + half;
-                if cur.2 >= at && (created || old_hi < at) { signal = Some((1., x.o[i].max(price_of(at)), "low pole warning")); }
+                if cur.2 >= at && (created || old_hi < at) { signal = Some((1., buy_at(price_of(at)), "low pole warning")); }
             }
         }
         let Some((d, px, why)) = signal else { continue };
@@ -107,7 +118,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let k = if d > 0. { ends.min_by_key(|&k| cols[k].1) } else { ends.max_by_key(|&k| cols[k].2) };
             let Some(k) = k else { continue };
             let count = 3 * (cols[k + 1].2 - cols[k + 1].1 + 1);
-            let target = price_of(if d > 0. { cols[k].1 + count } else { (cols[k].2 - count).max(0) });
+            let target = price_of(if d > 0. { cols[k].1 + count } else { if step > 0. { cols[k].2 - count } else { (cols[k].2 - count).max(0) } });
             let stop = price_of(if d > 0. { cols[n - 2].1 - 1 } else { cols[n - 2].2 + 1 });
             if d * (target - px) < rr * d * (px - stop) { continue; }
         }
@@ -160,6 +171,13 @@ mod tests {
         // pullback: bought when the next O column reaches the 3-box reversal, at 53
         let t = run(ID, &x, 0, r.len() - 1, &Params::from([("pullback".into(), 1.0)])).unwrap();
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i), (4, 53.0, 6));
+    }
+    #[test]
+    fn percentage_boxes_on_closes() {
+        // 1 % boxes: 100 = box 462, 105 = 467, 101 = 463 (reversal), 104 = 466, 107 = 469 passes the last X column: bought at that close
+        let r: Vec<Row> = [100., 105., 101., 104., 107.].iter().enumerate().map(|(i, c)| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 3), open: *c, high: c + 10., low: c - 10., close: *c, volume: None }).collect();
+        let t = run(ID, &Ctx::new(&r, &r, &[]), 0, 4, &Params::from([("box".into(), 1.), ("data".into(), 1.)])).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px, t[0].open), (1, 4, 107., true));
     }
     #[test]
     fn the_double_top_options() {
