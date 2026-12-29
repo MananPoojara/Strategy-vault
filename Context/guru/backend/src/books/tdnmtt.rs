@@ -13,7 +13,8 @@ pub const BOOK: &str = "tdnmtt";
 // tdnmtt_pressure stays off REVIEWED: five open choices, one more than allowed (R4 #468a, #1085).
 pub const REVIEWED: &[&str] = &["tdnmtt_seq_long", "tdnmtt_seq_short", "tdnmtt_combo1_long", "tdnmtt_combo1_short", "tdnmtt_combo2_long", "tdnmtt_combo2_short",
     "tdnmtt_plurality", "tdnmtt_tdst", "tdnmtt_tdt", "tdnmtt_pivot", "tdnmtt_tdma1", "tdnmtt_tdma2", "tdnmtt_tj", "tdnmtt_carrie", "tdnmtt_meghan", "tdnmtt_rocke",
-    "tdnmtt_spring_lv_pr", "tdnmtt_lv", "tdnmtt_point_reversal"];
+    "tdnmtt_spring_lv_pr", "tdnmtt_lv", "tdnmtt_point_reversal",
+    "tdnmtt_roc", "tdnmtt_rei", "tdnmtt_demarker"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static str, status: Status,
@@ -89,6 +90,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Buy: on a day with a lower low than the day before, or within 4 days after it with no further such day, the close is above all 4 closes before that low, and the next open is above that level. Sell is the mirror with a higher high.",
             "F|Filled at the confirming open [not printed].",
             "X|Held until the opposite signal [not printed]."], "Printed setup, 2 unstated choices: fill, exit. No result printed."),
+        d("tdnmtt_roc", "TD ROC with price qualifier", "Ch 1 · Oscillators", "Long/Short", Live, ROC_RULES,
+            "3 unstated choices: fill at the true high/low, exit on the opposite signal, the 102.5/97.5 futures bands applied to every market. No result printed."),
+        d("tdnmtt_rei", "TD REI with price qualifier", "Ch 1 · Oscillators", "Long/Short", Live, REI_RULES,
+            "3 unstated choices: fill at the true high/low, exit on the opposite signal, five days and band 45 among the printed settings. No result printed."),
+        d("tdnmtt_demarker", "TD DeMarker with price qualifier", "Ch 1 · Oscillators", "Long/Short", Live, DEM_RULES,
+            "3 unstated choices: fill at the true high/low, exit on the opposite signal, bands 79/21 rather than 60/40. No result printed."),
         d("tdnmtt_tdma1", "TD Moving Average I", "Ch 7 · TD moving averages", "Long/Short", Live, &[
             "F|A low above all 12 prior lows shows the 5-day average of lows for 4 days, that day included; a high below all 12 prior highs shows the average of highs (scan pp.136-137).",
             "E|A close through the shown average, confirmed by the next open beyond that level (Fig 7.1): down through the average of lows = short, up through the average of highs = long; filled at the confirming open [not printed].",
@@ -126,6 +133,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ]
 }
 
+// R4 #1227: the three oscillator cards with the shared price qualifier (scan p.19-29; printed pages differ).
+const POQ: &str = "E|TD Price Oscillator Qualifier (pdf 20), buy: \"1. A mild oversold condition. 2. A closing price that is greater than the previous trading day's closing price. 3. The opening price on the trading day immediately following the up close day is less than or equal to the previous trading day's high. 4. The high that same trading day must exceed upside the previous trading day's true high\". Sell mirrored (mild overbought, down close, open not below that low, low under the true low). Filled at the true high / true low itself (choice: the page says only \"exceed\").";
+const POQ_CANCEL: &str = "F|The qualifier stays open until the oscillator \"exceeds an oscillator level approaching overbought\" (sell: oversold): TD REI +10/-10, TD DeMarker 50, TD ROC 101.0/99.0 (100.10/99.90 with the narrow band) (pdf 19-20). The level is read on the day before the entry day.";
+const POQ_DUR: &str = "F|TD Duration: a reading that stays beyond the band for the severe number of days or longer gives no entry; the oscillator has to be neutral and extreme again (pdf 19, 21).";
+const POQ_ALT: &str = "F|Option alt=1, off by default (TD Alternative Oscillator, pdf 21): after a severe oversold reading, on the first day back in neutral, a close below the close two days earlier or a low below the low two days earlier permits the price qualifier (sell mirrored).";
+const POQ_EXIT: &str = "X|No exit or stop is printed for this entry: the position is held until the opposite signal, filled at that signal's level (choice).";
+const ROC_RULES: &[&str] = &["F|TD ROC I (pdf 21, 22): \"merely divide the market's closing price by the closing price 12 trading days earlier\"; bands \"102.5 for the upper band and 97.5 for the lower band for most high-priced futures markets\"; severe at 16 days (default 16). The author also prints 89 and 111 \"for most actively traded equities\" (option band=11, not switched on by the ticker) and 99.75/100.25 for low-priced or short-interval markets (band=0.25). Option ver=2 (TD ROC II, pdf 22-23): high over the high 12 days earlier when ROC I is above 100, low over the low when below.", POQ, POQ_DUR, POQ_CANCEL, POQ_ALT, POQ_EXIT];
+const REI_RULES: &[&str] = &["F|TD REI, five days, \"unadjusted\" (pdf 24-25): day value = (high - high two days earlier) + (low - low two days earlier), counted only if (a) high >= low 5 or 6 days earlier and low <= high 5 or 6 days earlier, or (b) high two days ago >= close 7 or 8 days ago and low two days ago <= close 7 or 8 days ago; 100 x sum of day values / sum of the absolute movements. Bands +45/-45; default duration 6 is the first severe day. method=1 zeroes the failed day and the day before; adjust=1 shortens the intersection lags for periods under eight; 8 days and bands 40 or 35 are printed options (pdf 26-27).", POQ, POQ_DUR, POQ_CANCEL, POQ_ALT, POQ_EXIT];
+const DEM_RULES: &[&str] = &["F|TD DeMarker I, eight days (pdf 27-28): 100 x sum of the rises of the high / (that sum + sum of the falls of the low); bands 79/21 (the settings list prints 60/40: band=10), severe at 16 days; with 13 days or more the duration is 5 (set len=13, dur=6). ver=2 is TD DeMarker II: buying pressure (high - previous close) + (close - low), selling pressure (previous close - low) + (high - close), negatives as zero.", POQ, POQ_DUR, POQ_CANCEL, POQ_ALT, POQ_EXIT];
+
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "tdnmtt_seq_long" => ("tdnmtt_seq", "TD Sequential (1997)", "Buy"),
@@ -136,6 +153,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "tdnmtt_combo2_short" => ("tdnmtt_combo", "TD Combo (1997)", "Version 2 · Sell"),
         "tdnmtt_trap_long" => ("tdnmtt_trap", "TD Trap", "Upside"),
         "tdnmtt_trap_short" => ("tdnmtt_trap", "TD Trap", "Downside"),
+        "tdnmtt_roc" => ("tdnmtt_poq", "TD oscillators with price qualifier (1997)", "TD ROC"),
+        "tdnmtt_rei" => ("tdnmtt_poq", "TD oscillators with price qualifier (1997)", "TD REI"),
+        "tdnmtt_demarker" => ("tdnmtt_poq", "TD oscillators with price qualifier (1997)", "TD DeMarker"),
         "tdnmtt_plurality" => ("tdnmtt_plurality", "TD Plurality", ""),
         "tdnmtt_tdst" => ("tdnmtt_tdst", "TD Setup Trend", ""),
         "tdnmtt_spring_lv_pr" => ("tdnmtt_breakouts", "TD price breakouts", "TD Spring"),
@@ -177,6 +197,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("ref_true", "Reference: 1 true high/low, 0 high/low", 1., 0., 1., 1.), p("skip_both", "Path 0 only: skip days breaking both sides", 1., 0., 1., 1.),
             // intraday wave 1
             p("path", "1 = real 1-minute bars: whichever side breaks out first is the trade (book Fig 6.19); 0 = [Not from the book] daily bars (skip_both)", 1., 0., 1., 1.)],
+        "tdnmtt_roc" => vec![p("len", "Close compared with N days earlier", 12., 5., 30., 1.), p("band", "Band each side of 100 (11 = the author's equity bands)", 2.5, 0.25, 11., 0.25),
+            p("dur", "Days beyond the band that make the reading severe", 16., 2., 30., 1.), p("ver", "1 = TD ROC I, 2 = TD ROC II (highs/lows)", 1., 1., 2., 1.), p("alt", "TD Alternative Oscillator entry after a severe reading", 0., 0., 1., 1.)],
+        "tdnmtt_rei" => vec![p("len", "Days summed", 5., 4., 8., 1.), p("band", "Band each side of zero", 45., 35., 45., 5.), p("dur", "Days beyond the band that make the reading severe", 6., 2., 30., 1.),
+            p("method", "0 = standard, 1 = alternate", 0., 0., 1., 1.), p("adjust", "Adjusted intersection for periods under eight", 0., 0., 1., 1.), p("alt", "TD Alternative Oscillator entry after a severe reading", 0., 0., 1., 1.)],
+        "tdnmtt_demarker" => vec![p("len", "Days summed", 8., 5., 21., 1.), p("band", "Band each side of 50 (29 = 79/21, 10 = 60/40)", 29., 10., 29., 1.), p("dur", "Days beyond the band that make the reading severe", 16., 2., 30., 1.),
+            p("ver", "1 = DeMarker I, 2 = DeMarker II", 1., 1., 2., 1.), p("alt", "TD Alternative Oscillator entry after a severe reading", 0., 0., 1., 1.)],
         "tdnmtt_plurality" => vec![p("len", "Days summed", 5., 3., 10., 1.), p("band", "Extreme beyond", 2.5, 1.5, 6.5, 1.), p("look", "Confirming close against N days earlier", 3., 2., 5., 1.)],
         "tdnmtt_tdst" => vec![p("setup_n", "Setup: consecutive closes", 9., 7., 11., 1.), p("look", "Setup: vs close N bars earlier", 4., 3., 5., 1.),
             p("fail_days", "Days allowed for a new extreme beyond the breakout day", 3., 1., 5., 1.)],
@@ -201,6 +227,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let short = id.ends_with("_short");
     let n = |k: &str| g(k).round().max(1.) as usize;
     match id {
+        "tdnmtt_roc" => { let band = g("band"); return Some(poq(x, from, to, &roc(x, n("len"), g("ver") >= 1.5), band, if band < 1. { 0.1 } else { 1.0 }, n("dur"), g("alt") >= 0.5)) }
+        "tdnmtt_rei" => return Some(poq(x, from, to, &rei(x, n("len"), g("method") >= 0.5, g("adjust") >= 0.5), g("band"), 10., n("dur"), g("alt") >= 0.5)),
+        "tdnmtt_demarker" => return Some(poq(x, from, to, &demarker(x, n("len"), g("ver") >= 1.5), g("band"), 0., n("dur"), g("alt") >= 0.5)),
         "tdnmtt_plurality" => return Some(plurality(x, from, to, n("len"), g("band"), n("look"))),
         "tdnmtt_tdst" => return Some(tdst(x, from, to, n("setup_n"), n("look"), n("fail_days"))),
         "tdnmtt_spring_lv_pr" => return Some(spring(x, from, to, g("pct"), g("base") >= 0.5)),
@@ -326,6 +355,85 @@ fn plurality(x: &Ctx, from: usize, to: usize, len: usize, band: f64, look: usize
             if i < from || pos.as_ref().is_some_and(|t| t.dir == d) { continue; }
             if let Some(t) = pos.take() { out.push(exit(t, i, c[i], "opposite signal")); }
             if i < to { pos = Some(entry(d, i, c[i], "close")); }
+        }
+    }
+    if let Some(t) = pos { out.push(still_open(t, x, to)); }
+    out
+}
+
+/// TD Price Oscillator Qualifier on day i for side d: the level traded through, if any.
+pub(crate) fn tdpoq(x: &Ctx, i: usize, d: f64) -> Option<f64> {
+    if i < 2 { return None; }
+    let (o, h, l, c, u) = (&x.o, &x.h, &x.l, &x.c, i - 1);
+    if (c[u] - c[u - 1]) * d <= 0. { return None; }
+    if d > 0. { let level = h[u].max(c[u - 1]); (o[i] <= h[u] && h[i] > level).then_some(level) }
+    else { let level = l[u].min(c[u - 1]); (o[i] >= l[u] && l[i] < level).then_some(level) }
+}
+
+// Oscillators as distance from their middle value; NaN until defined.
+fn roc(x: &Ctx, len: usize, two: bool) -> Vec<f64> {
+    (0..x.c.len()).map(|i| {
+        if i < len { return f64::NAN; }
+        let ratio = |s: &[f64]| s[i] / s[i - len] * 100. - 100.;
+        let one = ratio(&x.c);
+        if !two || one == 0. { one } else if one > 0. { ratio(&x.h) } else { ratio(&x.l) }
+    }).collect()
+}
+
+fn rei(x: &Ctx, len: usize, alternate: bool, adjust: bool) -> Vec<f64> {
+    let (h, l, c, n) = (&x.h, &x.l, &x.c, x.c.len());
+    let s = if adjust { 8 - len.clamp(4, 8) } else { 0 };
+    let (mut up, mut all, mut ok) = (vec![0.; n], vec![0.; n], vec![true; n]);
+    for i in 8..n {
+        let (a, b) = (h[i] - h[i - 2], l[i] - l[i - 2]);
+        let first = (h[i] >= l[i - 5 + s] || h[i] >= l[i - 6 + s]) && (l[i] <= h[i - 5 + s] || l[i] <= h[i - 6 + s]);
+        let second = (h[i - 2] >= c[i - 7 + s] || h[i - 2] >= c[i - 8 + s]) && (l[i - 2] <= c[i - 7 + s] || l[i - 2] <= c[i - 8 + s]);
+        (up[i], all[i], ok[i]) = (a + b, a.abs() + b.abs(), first || second);
+    }
+    (0..n).map(|i| {
+        if i < len + 7 { return f64::NAN; }
+        // the alternate method also drops the day before a failed day, known only once that later day has closed
+        let num: f64 = (i + 1 - len..=i).filter(|&k| ok[k] && !(alternate && k < i && !ok[k + 1])).map(|k| up[k]).sum();
+        let den: f64 = all[i + 1 - len..=i].iter().sum();
+        if den > 0. { 100. * num / den } else { f64::NAN }
+    }).collect()
+}
+
+fn demarker(x: &Ctx, len: usize, two: bool) -> Vec<f64> {
+    let (h, l, c) = (&x.h, &x.l, &x.c);
+    let day = |k: usize| if two {
+        ((h[k] - c[k - 1]).max(0.) + (c[k] - l[k]).max(0.), (c[k - 1] - l[k]).max(0.) + (h[k] - c[k]).max(0.))
+    } else { ((h[k] - h[k - 1]).max(0.), (l[k - 1] - l[k]).max(0.)) };
+    (0..c.len()).map(|i| {
+        if i < len { return f64::NAN; }
+        let (b, s) = (i + 1 - len..=i).map(day).fold((0., 0.), |a: (f64, f64), v| (a.0 + v.0, a.1 + v.1));
+        if b + s > 0. { 100. * b / (b + s) - 50. } else { f64::NAN }
+    }).collect()
+}
+
+/// Mild reading beyond the band arms the qualifier; it stays armed until the cancel level or a severe reading.
+/// Day i trades on the state of the closes up to i-1.
+fn poq(x: &Ctx, from: usize, to: usize, v: &[f64], band: f64, cancel: f64, severe: usize, alt: bool) -> Vec<Trade> {
+    let (h, l, c) = (&x.h, &x.l, &x.c);
+    let (mut armed, mut run) = ([false; 2], [0usize; 2]); // 0 buy, 1 sell
+    let mut pos: Option<Trade> = None;
+    let mut out = vec![];
+    for i in 0..=to {
+        for (k, d) in [1.0f64, -1.0].into_iter().enumerate() {
+            if !(armed[k] && i >= from) { continue; }
+            let Some(px) = tdpoq(x, i, d) else { continue };
+            armed[k] = false;
+            turn(&mut pos, &mut out, d, i, px, "stop");
+        }
+        for (k, d) in [1.0f64, -1.0].into_iter().enumerate() {
+            if v[i] * d < -band {
+                run[k] += 1;
+                armed[k] = run[k] < severe;
+            } else {
+                if alt && run[k] >= severe && i >= 2 && (if d > 0. { c[i] < c[i - 2] || l[i] < l[i - 2] } else { c[i] > c[i - 2] || h[i] > h[i - 2] }) { armed[k] = true; }
+                run[k] = 0;
+            }
+            if v[i] * d > cancel { armed[k] = false; }
         }
     }
     if let Some(t) = pos { out.push(still_open(t, x, to)); }
@@ -572,6 +680,19 @@ mod tests {
     use super::*;
     use crate::Row;
     fn row(i: usize, o: f64, h: f64, l: f64, c: f64) -> Row { Row { ticker: "T".into(), date: format!("{:04}-01-01", 1900 + i), open: o, high: h, low: l, close: c, volume: None } }
+    #[test]
+    fn tdpoq_needs_up_close_contained_open_and_the_true_high() {
+        // day 1 gaps down from 100 and closes up on day 2; day 3 must open <= 96 and trade above max(96, 90)
+        let r = vec![row(0, 100., 101., 99., 100.), row(1, 90., 91., 89., 90.), row(2, 91., 96., 90., 95.), row(3, 95., 97., 94., 96.), row(4, 98., 99., 97., 98.)];
+        let x = Ctx::new(&r, &r, &[]);
+        assert_eq!(tdpoq(&x, 3, 1.), Some(96.));
+        assert_eq!(tdpoq(&x, 4, 1.), None); // opens above day 3's high
+        assert_eq!(tdpoq(&x, 3, -1.), None);
+        // oversold on day 1 arms the buy; a severe reading does not
+        let v = [f64::NAN, -3., -0.5, -0.5];
+        assert_eq!(poq(&x, 0, 3, &v, 2.5, 1., 16, false).len(), 1);
+        assert_eq!(poq(&x, 0, 3, &v, 2.5, 1., 1, false).len(), 0);
+    }
     #[test]
     fn plurality_buys_the_first_higher_close_while_still_below_zero() {
         // five falling days (Plurality -10), then a jump above the close 3 days earlier with the sum still below zero
