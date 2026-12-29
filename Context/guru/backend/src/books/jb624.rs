@@ -183,7 +183,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jb624_mac_adma" => { let mut v = mac(); v.push(p("ad_ma", "MA of Williams A/D (bars)", 28., 10., 60., 1.)); v.push(p("ad_post", "Consecutive postings above/below the MA", 2., 1., 4., 1.)); v }
         "jb624_mac_sr" => { let mut v = mac(); v.push(p("exit_on_flip", "Also exit on an opposite MAC trigger (0 = book)", 0., 0., 1., 1.)); v.push(p("stop_w", "Stop = this many entry-day channel widths (0 = none; 2 = book 2, p.92)", 0., 0., 4., 0.5)); v }
         "jb624_3hl" => vec![p("hl", "MA of highs/lows (bars)", 3., 2., 10., 1.), p("fast", "MACD fast EMA", 9., 5., 15., 1.), p("slow", "MACD slow EMA", 18., 12., 30., 1.),
-            p("sig", "MACD average (bars)", 8., 3., 15., 1.), p("exit_on_flip", "Also exit when the trend flips (0 = book)", 0., 0., 1., 1.)],
+            p("sig", "MACD average (bars)", 8., 3., 15., 1.), p("exit_on_flip", "Also exit when the trend flips (0 = book)", 0., 0., 1., 1.),
+            p("mom", "Trend from N-day momentum instead of the MACD (0 = MACD; Profit in the Futures Markets pp.221-225 uses 14; read as up while the close is above the close N days before)", 0., 0., 28., 1.)],
         "jb624_pop" => vec![p("k", "Stochastic length", 14., 5., 30., 1.), p("smooth", "%K smoothing (bars)", 5., 1., 10., 1.), p("upper", "Buy above", 75., 55., 90., 5.), p("lower", "Sell below", 25., 10., 45., 5.),
             p("k_method", "Slowing: 1 = Lane original (TradeStation default), 2 = average of fast %K", 1., 1., 2., 1.), p("exit_cross", "0 = the book's exit at the level; 1 = exit when %K crosses its 3-bar average (Farley, Fig. 5.24)", 0., 0., 1., 1.)],
         "jb624_gap2" => vec![p("part", "Fraction taken at the target (book: \"part\")", 0.5, 0.25, 1., 0.25), p("trail", "Trailing stop locks this % of the open profit", 75., 50., 90., 5.)],
@@ -585,9 +586,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let macd: Vec<f64> = ema(&x.c, u("fast")).iter().zip(ema(&x.c, u("slow"))).map(|(a, b)| a - b).collect();
                 let sig = ema(&macd, u("sig"));
                 let mut st = 0i8;
+                let k = g("mom").round() as usize;
                 let tr = (0..x.c.len())
                     .map(|i| {
-                        if i >= u("slow") {
+                        if k > 0 {
+                            if i >= k && x.c[i] > x.c[i - k] { st = 1 } else if i >= k && x.c[i] < x.c[i - k] { st = -1 }
+                        } else if i >= u("slow") {
                             if macd[i] > sig[i] { st = 1 } else if macd[i] < sig[i] { st = -1 }
                         }
                         st

@@ -233,7 +233,7 @@ pub fn bernstein_g1_reviewed(def:&StrategyDef)->bool {
 }
 fn bernstein_g1_label(def:&StrategyDef)->Option<&'static str> {
     if !bernstein_g1_reviewed(def) {return None;}
-    Some(match def.book {_ if def.id=="jb624_fri_mon"=>JB624_FRIMON_LABEL!(), "jb624"=>JB624_LABEL!(), "jbcaf"=>JBCAF_LABEL!(), _=>JBSSF_LABEL!()})
+    Some(match def.book {_ if def.id=="jb624_fri_mon"=>JB624_FRIMON_LABEL!(), _ if def.id=="jbssf_mac_3c"=>"Profit in the Futures Markets shows this rule on futures charts (coffee, silver, Swiss franc); index, ETF and stock runs (US and India) are a declared application, not the author's test.", "jb624"=>JB624_LABEL!(), "jbcaf"=>JBCAF_LABEL!(), _=>JBSSF_LABEL!()})
 }
 fn bernstein_g1_policy(def:&StrategyDef)->Option<Policy> {
     if !bernstein_g1_reviewed(def) {return None;}

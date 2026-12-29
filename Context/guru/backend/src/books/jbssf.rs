@@ -14,10 +14,25 @@ pub const BOOK: &str = "jbssf";
 /// Rules admitted after the 2026-10-22 full reading (authors/bernstein/g1-admission/SOURCE-CONTRACT.md) and an
 /// independent chronological Python ledger check. The book trades single stock futures (and S&P futures for the
 /// seasonal): actual stocks, indices and ETFs are a declared application. Nothing is held in this book's coded list.
-pub const REVIEWED: &[&str] = &["jbssf_sp_jan", "jbssf_gap", "jbssf_mom_ma", "jbssf_ma3"];
+pub const REVIEWED: &[&str] = &["jbssf_sp_jan", "jbssf_gap", "jbssf_mom_ma", "jbssf_ma3", "jbssf_mac_3c"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 /// The gap trade reads the open (gap test, stop entry at a gapped open).
-pub fn reads_open(id: &str) -> bool { id == "jbssf_gap" }
+pub fn reads_open(id: &str) -> bool { id == "jbssf_gap" || id == "jbssf_mac_3c" }
+
+/// R4 #1262: Bernstein, Profit in the Futures Markets (D056400), key dates (pp.118-127). (id, market, entry, exit, direction, default close-only stop %)
+const KEY_DATES: &[(&str, (u32, u32), (u32, u32), f64, f64)] = &[
+    ("jbssf_kd_zs_1026", (10, 26), (11, 7), 1.0, 0.0),
+    ("jbssf_kd_zb_1028", (10, 28), (11, 23), 1.0, 0.0),
+    ("jbssf_kd_gc_0414", (4, 14), (5, 14), -1.0, 5.0),
+];
+pub const SPREAD_ID: &str = "jbssf_kd_oats_corn_0717";
+pub fn is_spread(id: &str) -> bool { id == SPREAD_ID }
+pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+    is_spread(id).then(|| super::abellsp::seasonal(&(SPREAD_ID, "&ZO", "&ZC", (7, 17), (8, 2), "", ""), x, from, to))
+}
+
+const KD_DATES: &str = "E|\"the trade is executed on the close of trading the next business day\" when the market is closed on the date (p.118-120): in on the close of the printed entry date, out on the close of the printed exit date";
+const KD_NOTE: &str = "Printed for one contract month; run on the Norgate continuous contract of the market as a labelled stand-in. The printed trade table is the book's own record, not a test of this run.";
 
 macro_rules! def {
     ($id:expr, $name:expr, $group:expr, $dir:expr, $status:expr, $rules:expr, $notes:expr) => {
@@ -53,6 +68,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"Sell and sell short when all three moving averages have crossed in a downward direction\" (p.92): 4-day below 9-day below 18-day",
               "X|\"Moving average systems are based on reversals. In other words, when a long position is closed out, a short position is entered\" (p.92)"],
             "Simple moving averages of closes. Equal averages are not an order. No stop is given (the book: \"you don't know your stop loss before entering a trade\", p.93). Differs from kftsm_4_9_18 (Kaufman's own reading). [Unstated choices, honest count 3 (R4 #400/#408)] (1) crossed is read as the 4 > 9 > 18 ordered state on the first bar with that order [Read, B]; (2) the fill is on the close of that bar; (3) equal averages are not an order. Second source (lane K6, 20 Dec 2026, catalogue row D056400): Bernstein, Profit in the Futures Markets (2002), Ch.5 pp.81-85, the same rule in the same words (4-, 9- and 18-day averages 'seem to work best together', Figs 5-7 to 5-9; 'buy or reverse ... when all three moving averages have crossed in an upward direction', 'trade at every reversal'). Same reading and same unstated choices as above; text only, no calculation change. Its Swiss franc tables (Figs 5-10, 5-11, 1975-2001) are for a dual and a three exponential average whose lengths the book does not print, so they are not a reference for this card."),
+        def!("jbssf_mac_3c", "MAC 10/8 with a 3-day average of closes, always in", "Profit in the Futures Markets · Ch.13", "Long/Short", Live,
+            &["F|10-day average of the highs, 8-day average of the lows, 3-day average of the closes (Figures 13-4 to 13-7, pp.218-221)",
+              "E|[Read from the arrows of Figures 13-5 and 13-6] buy when the 3-day close average crosses above the 10-day high average; sell when it crosses below the 8-day low average",
+              "X|\"being in the market at all times\" (p.219): each signal closes the position and reverses it; no stop (\"losses could sometimes get very large\")",
+              "E|Fill at the next day's open"],
+            "Not the rule of jbcaf_mac_10h8l (two closes outside the channel). Author's examples: coffee, silver and Swiss franc futures. [Choices: (1) the trigger is the channel edge, read from the arrows; fill at the next open.]"),
+        def!("jbssf_kd_zs_1026", "Key date: soybeans long, 26 October to 7 November", "Profit in the Futures Markets · Ch.6 key dates", "Long", Live,
+            &["E|\"January Soybeans\" long, close of 26 October to close of 7 November (Figure 6-13, pdf 123: 33 trades, 25 winners)", KD_DATES, "X|No stop is printed"], KD_NOTE),
+        def!("jbssf_kd_zb_1028", "Key date: T-bonds long, 28 October to 23 November", "Profit in the Futures Markets · Ch.6 key dates", "Long", Live,
+            &["E|Treasury bond futures long, close of 28 October to close of 23 November (Figure 6-15, pdf 125: 24 trades, 21 winners)", KD_DATES, "X|No stop is printed"], KD_NOTE),
+        def!("jbssf_kd_gc_0414", "Key date: gold short, 14 April to 14 May", "Profit in the Futures Markets · Ch.6 key dates", "Short", Live,
+            &["E|Gold futures short, close of 14 April to close of 14 May (Figure 6-16, pdf 126: 27 trades, 21 winners)", KD_DATES,
+              "X|[Read from the table, no stop is named] 5 percent close-only stop: the table leaves early twice, both at -5.2 percent, and no held trade lost more"], KD_NOTE),
+        def!(SPREAD_ID, "Key date spread: long oats / short corn, 17 July to 2 August", "Profit in the Futures Markets · Ch.6 key dates", "Long/Short", Live,
+            &["E|July corn against July oats, 17 July to 2 August (Figure 6-17, pdf 127: 31 trades, 24 winners). The printed prices are oats minus corn, so the trade is long oats, short corn, one contract each", KD_DATES,
+              "X|No stop is printed. The table leaves early once (29 July 1974, -32.75); no stop is added"],
+            "July contracts are not held: continuous Norgate oats (&ZO) and corn (&ZC) as a labelled stand-in; runs in the oats context. [Choices: (1) which leg is long, read from the printed prices; (2) no stop.]"),
     ]
 }
 
@@ -62,12 +94,16 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jbssf_gap" => ("jbssf_gap", "Gap trade (SSF book)", "5% of range, exit on the close"),
         "jbssf_mom_ma" => ("jbssf_mom_ma", "MOM/MA 28 (SSF book)", "Two closes, stop-and-reverse"),
         "jbssf_ma3" => ("jbssf_ma3", "Three moving averages (SSF book)", "4/9/18, reversing"),
+        "jbssf_mac_3c" => ("jbssf_mac_3c", "MAC with 3-day close average", "10-high / 8-low, always in"),
+        "jbssf_kd_zs_1026" | "jbssf_kd_zb_1028" | "jbssf_kd_gc_0414" => ("jbssf_keydates", "Bernstein key dates (Profit in the Futures Markets)", "Figures 6-13, 6-15, 6-16"),
+        SPREAD_ID => ("jbssf_keydates", "Bernstein key dates (Profit in the Futures Markets)", "Figure 6-17 spread"),
         _ => return None,
     })
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if is_spread(id) { return None; }
     Some(match id {
         "jbssf_sp_jan" => vec![p("entry_m", "Entry month", 1., 1., 12., 1.), p("entry_d", "Entry day", 12., 1., 31., 1.), p("exit_m", "Exit month", 1., 1., 12., 1.),
             p("exit_d", "Exit day", 18., 1., 31., 1.), p("stop_pct", "Close-only stop (% below entry)", 3., 0.5, 10., 0.5)],
@@ -75,12 +111,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jbssf_mom_ma" => vec![p("mom", "Momentum length", 28., 5., 60., 1.), p("ma", "MA of momentum (bars)", 28., 5., 60., 1.),
             p("closes", "Consecutive closes beyond the MA (2 = Figure 11.16, 1 = text)", 2., 1., 3., 1.)],
         "jbssf_ma3" => vec![p("fast", "Fast MA", 4., 2., 20., 1.), p("mid", "Middle MA", 9., 3., 50., 1.), p("slow", "Slow MA", 18., 5., 100., 1.)],
-        _ => return None,
+        "jbssf_mac_3c" => vec![p("hi", "Average of highs (bars)", 10., 2., 30., 1.), p("lo", "Average of lows (bars)", 8., 2., 30., 1.), p("cl", "Average of closes (bars)", 3., 1., 10., 1.)],
+        _ => vec![p("stop_pct", "Close-only stop (% of entry price; 0 = none)", KEY_DATES.iter().find(|c| c.0 == id)?.4, 0., 10., 0.5)],
     })
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !id.starts_with("jbssf_") || params(id).is_none() || to >= x.c.len() || from > to {
+    if !id.starts_with("jbssf_") || params(id).is_none() || is_spread(id) || to >= x.c.len() || from > to {
         return None;
     }
     let g = |k: &str| getp(id, p, k);
@@ -128,7 +165,32 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let order = |op: &str| format!("{} {op} {} {op} {}-day MAs", u("fast"), u("mid"), u("slow"));
             Some(machine(x, from, to, &sig, None, false, [&order(">"), &order("<"), ""]))
         }
-        _ => Some(vec![]),
+        "jbssf_mac_3c" => {
+            let u = |k: &str| g(k).round().max(1.0) as usize;
+            let (hi, lo, cl) = (sma(&x.h, u("hi")), sma(&x.l, u("lo")), sma(&x.c, u("cl")));
+            let gt = |p: f64, q: f64| p - q > 1e-9 * q.abs();
+            let mut last = 0i8;
+            let sig: Vec<Option<i8>> = (0..x.c.len()).map(|i| {
+                if !(hi[i].is_finite() && lo[i].is_finite() && cl[i].is_finite()) { return None; }
+                let s = if gt(cl[i], hi[i]) { 1 } else if gt(lo[i], cl[i]) { -1 } else { 0 };
+                (s != 0 && s != last).then(|| { last = s; s })
+            }).collect();
+            let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
+            for i in from.max(1)..=to {
+                let Some(s) = sig[i - 1] else { continue };
+                let d = s as f64;
+                if cur.as_ref().is_some_and(|t| t.dir == d) { continue; }
+                if let Some(t) = cur.take() { out.push(finish(t, i, x.o[i], i - 1, if d > 0.0 { "3-day close average above the 10-day high average" } else { "3-day close average below the 8-day low average" })); }
+                cur = Some(new_trade(d, i, x.o[i], "open", i - 1));
+            }
+            mark_open(&mut out, cur, x, to);
+            Some(out)
+        }
+        _ => {
+            let c = KEY_DATES.iter().find(|c| c.0 == id)?;
+            let stop = g("stop_pct");
+            super::jbstb::key_date(x, from, to, c.3, c.1, c.2, if stop > 0.0 { stop } else { 1e9 })
+        }
     }
 }
 
@@ -152,5 +214,21 @@ mod i2_dump {
                 writeln!(f, "jbssf_sp_jan,{t},{},{},{},{},{}", z.dir, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px).unwrap();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod r4_1262 {
+    use super::*;
+    #[test]
+    fn mac_3c_reverses_at_the_next_open() {
+        let rows: Vec<crate::Row> = (0..60).map(|i| { let c = if i < 30 { 100.0 + i as f64 * 3.0 } else { 187.0 - (i - 29) as f64 * 3.0 };
+            crate::Row { ticker: "T".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: c + 0.5, high: c + 1.0, low: c - 1.0, close: c, volume: None } }).collect();
+        let x = Ctx::new(&rows, &[], &[]);
+        let t = run("jbssf_mac_3c", &x, 0, 59, &Params::new()).unwrap();
+        assert_eq!(t.len(), 2);
+        assert_eq!((t[0].dir, t[1].dir), (1.0, -1.0));
+        assert_eq!(t[0].exit_px, x.o[t[0].exit_i]);
+        assert!(run(SPREAD_ID, &x, 0, 59, &Params::new()).is_none());
     }
 }
