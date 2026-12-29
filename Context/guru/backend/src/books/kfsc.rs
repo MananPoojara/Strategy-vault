@@ -183,6 +183,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"1. The first stochastic peak must be greater than 80. 2. The second stochastic peak should be at least a 15 percent lower (but no less than 5 percent lower) ... 3. The price peaks that occur at the same time as the stochastic peaks must be clearly rising.\" \"The sell signal occurs when the raw stochastic line crosses the slower stochastic line after the second peak.\" (p.224-225)",
             "X|The opposite divergence reverses the position (the bullish signal is \"just the reverse\", p.225).",
         ], "Raw 10-day stochastic (p.225 prefers it to 20); the slower line is its 3-day average. A peak is the highest raw value while the raw line is above the slower line; its price peak is the highest high of the same stretch. The first peak is the most recent earlier one above 80 (bottoms: below 20). [Unstated choices, honest count 4] (1) peaks taken from the line crossings; (2) 'clearly rising' = any higher high; (3) no stop, exit on the opposite divergence; (4) fill at the signal-day close."),
+        d("kfsc_fib_time", "Fibonacci time target: a turn 0.618 of the last peak-to-peak time after the latest peak", "Ch 12 · Retracements", "Long/Short", Live, &[
+            "F|\"we normally measure the distance between the highs and multiply by .382, .618, or 1.618 to get the projection for the next high or low.\" (p.176)",
+            "E|\"If prices have been in an uptrend prior to October 26, we can expect that date to be a top; if it is in a downtrend, we can expect a bottom.\" (p.176)",
+            "X|The next opposite signal reverses the position.",
+        ], "Peaks are automatic swing highs (swings of 5% of the close). Days are calendar days, counted from the later peak, as in the book's example. A target already passed when the later peak is confirmed is skipped. [Unstated choices, honest count 4] (1) 5% swing size and the last two peaks; (2) ratio 0.618 (called the most popular); (3) 'trend prior to the date' = the direction of the current swing, so no sideways state; (4) fill at the close of the first session on or after the date; no stop."),
         // ------------------------------------------------ Ch 15 overbought/oversold
         d("kfsc_stoch", "Slow stochastic: sell the %K-slow down-cross after 80, buy the up-cross after 20", "Ch 15 · Overbought/oversold", "Long/Short", Live, &[
             "F|Raw %K = 100 × (close − lowest low of past N days)/(high − low range of past N days) (p.216); %K-slow (%D) = 3-day average of %K; %D-slow = 3-day average of %K-slow (Fig 15.2, p.217)",
@@ -211,9 +216,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"You buy when prices make a new high above the previous resistance level. You sell when prices make a new low below the previous support level.\" (p.39)",
             "E|\"If the range is sufficiently developed, then buy when prices approach the support line\" (p.48)",
         ], "The rolling N-day version is mechanical and already in the vault (see duplicates in the README)."),
-        d("kfsc_channel", "Trend channel trading", "Ch 6 · Channels and bands", "Long/Short", NotTestable("channels are hand-drawn; 'buy in the lower zone' uses 20-25% zones of a drawn channel (p.91-96)"), &[
-            "E|\"buy in the lower zone of the channel and sell in the upper zone of the channel\" (p.93)",
-        ], ""),
+        d("kfsc_channel", "Trend channel: buy the turn up in the lower quarter, sell in the upper quarter", "Ch 6 · Channels and bands", "Long", Live, &[
+            "F|\"An upward channel is formed by drawing a line parallel to the upward trendline, touching the highest high of the same period.\" (p.91)",
+            "E|\"buy in the lower zone of the channel\"; \"To be sure prices have stopped declining, they need to reverse and begin to go higher.\" \"If they keep dropping through the trendline, you won't buy.\" (p.93)",
+            "X|\"and sell in the upper zone of the channel.\" (p.93); a close under the trendline also sells.",
+        ], "The upward trendline joins the latest automatic swing low to the most recent earlier lower one (swings of 5% of the close). Upward channels only, long or flat. [Unstated choices, honest count 4] (1) 5% swing size; (2) zones of 25% (20% or 25% printed); (3) 'turn up' = the first higher close after a close that was not higher; (4) exit on a close under the trendline; fills at the signal-day close."),
         d("kfsc_regression_band", "Rolling regression bands", "Ch 6 · Channels and bands", "Long/Short", Live, &[
             "F|\"If you calculate a new 60-day regression every day and look only at the last point on the regression bands\" (p.103)",
             "E|Bands two standard deviations of the price changes from the regression value; buy at the lower band, sell at the upper band (p.102-104).",
@@ -268,6 +275,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kfsc_regression_band" => vec![p("n", "Regression days (60)", 60., 10., 250., 5.), p("nsd", "Deviations of the price changes (2)", 2., 0.5, 4., 0.5),
             p("fill", "Fill: 0 = the signal close, 1 = next open", 0., 0., 1., 1.), p("reverse", "1 = reverse at the far band, 0 = close only", 1., 0., 1., 1.)],
         "kfsc_trendline" => vec![p("swing", "Minimum swing, % of the close (5)", 5., 1., 30., 0.5), p("aggressive", "1 = buy/sell at the intraday penetration", 0., 0., 1., 1.), p("room", "Room past the line, share of the last swing (book: about 0.10)", 0., 0., 0.5, 0.05)],
+        "kfsc_channel" => vec![p("swing", "Minimum swing, % of the close (5)", 5., 1., 30., 0.5), p("zone", "Buy / sell zone, share of channel width (0.20-0.25)", 0.25, 0.1, 0.4, 0.05)],
+        "kfsc_fib_time" => vec![p("swing", "Minimum swing, % of the close (5)", 5., 1., 30., 0.5), p("ratio", "Time ratio (0.382, 0.618, 1.618)", 0.618, 0.382, 1.618, 0.001)],
         "kfsc_momentum_trend" => vec![p("n", "Momentum days (20 or 40)", 20., 5., 100., 5.), p("buffer", "Buffer around zero, price units (2)", 2., 0., 100., 0.5)],
         "kfsc_macd_divergence" => vec![p("much", "'Much lower': share below the previous MACD peak", 0.33, 0.1, 0.8, 0.01), p("near", "Second part: within this share of the previous peak (0.15-0.20)", 0.2, 0.05, 0.3, 0.05), p("parts", "3 = three thirds, 1 = all at the second signal", 3., 1., 3., 2.)],
         "kfsc_stoch_divergence" => vec![p("period", "Stochastic days N", 10., 3., 40., 1.), p("drop", "Second peak lower by at least, points (15; no less than 5)", 15., 5., 40., 5.), p("over", "First peak above (bottoms: below 100 minus this)", 80., 60., 95., 5.)],
@@ -548,7 +557,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             b.done()
         }
-        "kfsc_trendline" => {
+        "kfsc_trendline" | "kfsc_channel" | "kfsc_fib_time" => {
             let (agg, room) = (g("aggressive") >= 0.5, g("room"));
             let (mut hi, mut lo) = (Vec::<(usize, f64)>::new(), Vec::<(usize, f64)>::new());
             let (mut dir, mut top, mut bot, mut last) = (0i8, (0usize, x.h[0]), (0usize, x.l[0]), 0.0f64);
@@ -558,9 +567,33 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let &(a, pa) = d[..d.len() - 1].iter().rev().find(|q| if falling { q.1 > pb } else { q.1 < pb })?;
                 Some(pb + (pb - pa) / (b - a) as f64 * (i - b) as f64)
             };
+            let (zone, ratio) = (g("zone"), g("ratio"));
+            let day = |i: usize| super::kftsm::days(&x.r[i].date);
+            let mut due = i64::MAX;
             let mut b = Bk::source_close(x, from, to);
             for i in 1..=to {
-                if i >= from {
+                if id == "kfsc_fib_time" {
+                    if day(i) >= due {
+                        due = i64::MAX;
+                        if i >= from && dir != 0 { b.at_close(i, -dir, "Fibonacci time target"); }
+                    }
+                } else if id == "kfsc_channel" {
+                    if let (true, Some(y), Some(&(a, pa))) = (i >= from.max(2), line(&lo, false, i), lo.last()) {
+                        // parallel line through the highest high since the older trendline point
+                        let q = lo[..lo.len() - 1].iter().rev().find(|q| q.1 < pa).map_or(a, |q| q.0);
+                        let slope = y - line(&lo, false, i - 1).unwrap_or(y);
+                        let width = (q..i).map(|j| x.h[j] - (y - slope * (i - j) as f64)).fold(0.0f64, f64::max);
+                        if b.pos() == 0 {
+                            if c[i] >= y && c[i] <= y + zone * width && c[i] > c[i - 1] && c[i - 1] <= c[i - 2] {
+                                b.at_close(i, 1, "turn up in the lower zone of the channel");
+                            }
+                        } else if c[i] >= y + (1. - zone) * width {
+                            b.at_close(i, 0, "upper zone of the channel");
+                        } else if c[i] < y {
+                            b.at_close(i, 0, "close below the channel trendline");
+                        }
+                    }
+                } else if i >= from {
                     let slack = room * last;
                     if b.pos() == 0 {
                         if let (Some(y), Some(y1)) = (line(&hi, true, i), line(&hi, true, i - 1)) {
@@ -587,6 +620,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if x.l[i] < bot.1 { bot = (i, x.l[i]); }
                 if dir >= 0 && top.0 < i && x.l[i] < top.1 - min_move {
                     hi.push(top);
+                    if let [.., p1, p2] = hi[..] {
+                        let t = day(p2.0) + (ratio * (day(p2.0) - day(p1.0)) as f64).round() as i64;
+                        due = if t > day(i) { t } else { i64::MAX };
+                    }
                     last = lo.last().map_or(last, |q| (top.1 - q.1).abs());
                     dir = -1;
                     bot = (i, x.l[i]);
@@ -1020,4 +1057,10 @@ pub const ADMISSION_MOMENTUM: crate::instrument_policy::Admission = crate::instr
     reviewed: |def: &crate::connors::StrategyDef| def.book == "kfsc" && ["kfsc_momentum_trend", "kfsc_macd_divergence", "kfsc_stoch_divergence"].contains(&def.id),
     label: "Kaufman's momentum trend with a buffer (p.201), MACD divergence in thirds (p.208-209) and raw-stochastic divergence (p.224-225), on daily closes.",
     basis: "A Short Course in Technical Trading; R4 #1201 rows 4384, 4387 (with 4388), 4397",
+};
+
+pub const ADMISSION_CHANNEL: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "kfsc" && ["kfsc_channel", "kfsc_fib_time"].contains(&def.id),
+    label: "Kaufman's channel zone trade (p.91-93) and Fibonacci time target (p.176) on automatic 5% swing points, daily bars.",
+    basis: "A Short Course in Technical Trading; R4 #1201 rows 4345, 4374",
 };
