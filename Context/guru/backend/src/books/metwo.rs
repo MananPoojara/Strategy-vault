@@ -238,7 +238,8 @@ fn balance(x: &Ctx, days: &[Vec<(f64, f64, f64, f64)>], from: usize, to: usize, 
         }
         if cur.is_some() || i < from.max(6) || i >= to || days[i].is_empty() || n < 100 || e26d <= 0. { continue; }
         for d in [1., -1.] {
-            let turned = d * (step[i] - step[i - 1]) > 0. && d * (step[i - 1] - step[i - 2]) <= 0.;
+            // the step's change is (close - close 5 days back) / 5; subtracting two averages turns a flat step into +-1e-13
+            let turned = d * (x.c[i] - x.c[i - 5]) > 0. && d * (x.c[i - 1] - x.c[i - 6]) <= 0.;
             if turned && d * (x.c[i] - step[i]) > 0. && d * e26n > 0. && f64::from(state) == d {
                 cur = Some(Trade { dir: d, legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: i, exit_px: x.c[i], reason: String::new(), entry_kind: "close", signal_i: i, open: false, exits: vec![] });
             }
