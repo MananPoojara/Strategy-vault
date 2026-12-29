@@ -343,7 +343,7 @@ fn k52_run(x: &Ctx, from: usize, to: usize) -> Option<Vec<Trade>> {
 
 // ===================================================================== lane K2 (29 Dec 2026)
 // To-code rows 1884, 1973, 1980 (R4 #1159, #1163). Pages: D050225 PDF p.290, p.395, p.1140.
-pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc", "kzmzn_inertia", "kzmzn_breakout_range2", "kzmzn_fibfo"];
+pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc", "kzmzn_inertia", "kzmzn_breakout_range2", "kzmzn_fibfo", "kzmzn_hv_nr4_or_ib"];
 
 const K2_CCI: &str = concat!("[Declared readings] The list reply's 'CCI System Test' (p.290): buy on Cross(CCI(14), Mov(CCI(14),20,E)), sell on the opposite cross, always in. The p.391 form of the same idea crosses the other way round and is the card mstt_cci_ma_cross. [Unstated choices, honest count 2] (1) the sell also opens the short; (2) fills at the signal close.", common!());
 const K2_CH: &str = concat!("[Declared readings] Glen Wallace's MetaStock code of LeBeau's Chandelier exit (p.395) with its printed sample entry: long on Cross(CLOSE, Mov(C,20,E)), short on Cross(Mov(C,20,E), CLOSE). Long exit when the low reaches the highest high since entry minus 3 ATR(10) (mirror for shorts); option exit = 2 uses the highest close minus 2.5 ATR(10), exit = 3 both as the code prints them. The money-management stop is left blank by the source and is not applied. Options exit = 4..19 are other exit tools of the same archive, each on the same printed entry (p.397-399, 456, 118, 124, 126, 132, 341, 969, 1074-1075, 1150, 1262, 1265, 632, 667; Kase's own book D049742 pdf 105-112). A tool that prints only a level is read as a standing stop (the bar reaches the level of the bar before; shorts mirrored where only the long side is printed). Exit 8 takes the lower band for longs and the upper for shorts, as the author says in words. Exit 9 uses the high, the printed default. Exit 6: \"a few ticks\" is read as one tick (strictly under the low). Exit 18 is Kase's definition: trade extreme minus the mean two-bar true range and 0, 1, 2.2 or 3.6 standard deviations, out on the close beyond it; \"a minimum of 30 periods is employed when evaluating the range\" (D049742 pdf 105, said of the Random Walk Index) gives the 30. Exit 19 is the list version with 20. [Unstated choices, honest count 4] (1) the sample entry is the entry; (2) no money stop; (3) exit at the close of the day the stop is reached (the code is a signal, not a stop order); (4) the entry fills at the signal close.", common!());
@@ -381,6 +381,10 @@ fn k2_catalogue() -> Vec<StrategyDef> {
             "E|\"Enter long: Inertia(9 ,17 ) > Mov( Inertia(9 ,17 ) ,13,E)\" (p.766)", "X|\"Enter short: Inertia(9 ,17 ) < Mov( Inertia(9 ,17 ) ,13,E)\""], K2_IN),
         d("kzmzn_karnish_fosc", "Forecast Oscillator (Karnish): 13-bar oscillator at -3.4 buys, at +3.4 sells short, next day's open", "Long/Short", &[
             "E|\"Enter long: Cross(-3.4,ForecastOsc(CLOSE,13))\" (p.314)", "X|\"Enter short: Cross(ForecastOsc(CLOSE,13),3.4)\"; \"I always trade the following day's opening\""], K2_FO),
+        d("kzmzn_hv_nr4_or_ib", "Historical volatility 5/99 under 0.5 with an NR4 or inside day (Connors-Raschke exploration): next day's breakout, out on day 3", "Long/Short", &[
+            "E|\"Filter: ColA < 0.5 AND (ColB = 1 OR ColC = 1)\"; \"The high and low are displayed ... to determine the entry points\" (p.586)",
+            "X|Protective stop at the other extreme of the setup day; out at the close of day 3 (not printed: the choices of the Connors NR4 card)"],
+            "[3 unstated choices, unverified] The page prints only the screen. (1) Stop orders for the next day only, one tick above the high and below the low; (2) protective stop at the opposite one; (3) exit at the close of day 3."),
     ]
 }
 
@@ -597,6 +601,10 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
     let none = |_: &str| None;
     let mut eng = super::msws::Eng::new(x, &none);
     let mut f = |src: &str| eng.eval_src(src).map(|v| v.to_vec()).unwrap_or_else(|_| vec![f64::NAN; n]);
+    if id == "kzmzn_hv_nr4_or_ib" {
+        let s = f("Std(Log(C/Ref(C,-1)),5)/Std(Log(C/Ref(C,-1)),99)<0.5 AND (H-L<Ref(LLV(H-L,3),-1) OR (H<Ref(H,-1) AND L>Ref(L,-1)))");
+        return Some(super::sprfs::nr4_trades_ep6(x, from, to, x.market_tick(), 3, &|t| s[t] == 1., false));
+    }
     let flat = vec![false; n];
     let (sig, reverse) = match id {
         "kzmzn_cci_ema" => {
