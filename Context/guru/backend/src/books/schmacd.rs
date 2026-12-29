@@ -174,7 +174,7 @@ fn pattern_signals(id: &str, x: &Ctx, g_: &dyn Fn(&str) -> f64) -> Vec<Option<(S
     sig
 }
 
-const NOTE_CA: &str = "[Declared readings; at most 4 card-specific unstated choices per pattern, numbered one per item] (1) Prior trend: the close before the pattern is beyond the close 20 days earlier. (2) Body and tail limits: long (small) body = at least (under) the average body of the 20 days before; a short upper tail of a hammer is no longer than the body; the same price of a doji = within 10 % of the range. (3) Heavy volume, where printed (hanging man, shooting star, inverted hammer) = above the 20-day average. (4) Swing strength k = 2 of the stop level; where the last swing level is not beyond the close, the extreme of pattern and confirmation. Engulfing harami short: a break = a close below. Marubozu = open and close in the outer 20 % (p.116). Confirmation = a gap or a marubozu within 1 to 3 days (p.130, p.140), for a doji a follow-through close; the two stars need none; the general 1 to 3 days is used over the next period of p.125/p.127. Piercing also needs volume above the bar before (p.133 prints strong or increasing volume; the increasing one is coded). Three soldiers / crows close one beyond the other; the preference for equal ranges (p.136) is not coded. No price target. Patterns 10 and 11 are single candles: white marubozu (short: black) after the prior trend, the printed 20 % limits (p.117); spinning top = small body that is no doji with both shadows at least as long as the body (p.120); both confirmed like the engulfing.";
+const NOTE_CA: &str = "[Declared readings; at most 4 card-specific unstated choices per pattern, numbered one per item] (1) Prior trend: the close before the pattern is beyond the close 20 days earlier. (2) Body and tail limits: long (small) body = at least (under) the average body of the 20 days before; a short upper tail of a hammer is no longer than the body; the same price of a doji = within 10 % of the range. (3) Heavy volume, where printed (hanging man, shooting star, inverted hammer) = above the 20-day average. (4) Swing strength k = 2 of the stop level; where the last swing level is not beyond the close, the extreme of pattern and confirmation. Engulfing harami short: a break = a close below. Marubozu = open and close in the outer 20 % (p.117). Confirmation = a gap or a marubozu within 1 to 3 days (p.130, p.140), for a doji a follow-through close; the two stars need none; the general 1 to 3 days is used over the next period of p.125/p.127. Piercing also needs volume above the bar before (p.133 prints strong or increasing volume; the increasing one is coded). Three soldiers / crows close one beyond the other; the preference for equal ranges (p.136) is not coded. No price target. Patterns 10 and 11 are single candles: white marubozu (short: black) after the prior trend, the printed 20 % limits (p.117); spinning top = small body that is no doji with both shadows at least as long as the body (p.120); both confirmed like the engulfing.";
 
 /// Candle cards, long side only: the short cards run it on negated prices. `break_low` = the engulfing harami short of p.159.
 fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>], sup: &[f64], pat: i64, short: bool, break_low: bool, upvol: bool) -> Vec<Option<(Sig, f64)>> {
@@ -226,14 +226,14 @@ fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>],
         let needs_vol = if short { pat == 6 || pat == 7 } else { pat == 7 };
         let confirmed = |t: usize| if break_low { c[t] > h[s] }
             else if pat == 5 { true }
-            else if pat >= 8 { c[t] > c[p] && (!(short && pat == 9) || white(t)) } // bearish dragonfly: a closed candle (p.124)
+            else if matches!(pat, 8 | 9) { c[t] > c[p] && (!(short && pat == 9) || white(t)) } // bearish dragonfly: a closed candle (p.124)
             else {
                 // hanging man: a long black candle, not a marubozu (p.125); piercing: rising volume (p.133)
                 let body_ok = if short && pat == 7 { white(t) && large(t) } else { wm(t) };
                 (o[t] > h[t - 1] || body_ok) && (!needs_vol || heavy(t)) && (short || pat != 1 || rising(t))
                     || upvol && !short && pat == 6 && c[t] > c[t - 1] && rising(t)
             };
-        let (first, last) = if pat == 5 { (p, p) } else if pat >= 8 { (p + 1, p + 1) } else { (p + usize::from(!break_low), p + 3) };
+        let (first, last) = if pat == 5 { (p, p) } else if matches!(pat, 8 | 9) { (p + 1, p + 1) } else { (p + usize::from(!break_low), p + 3) };
         let Some(t) = (first..=last.min(n - 1)).find(|&t| confirmed(t)) else { continue };
         let stop = if sup[t] < c[t] { sup[t] } else { l[s..=t].iter().copied().fold(f64::MAX, f64::min) };
         if stop < c[t] { sig[t] = Some((sig_open(1.0, stop), 0.0)); }
@@ -664,6 +664,12 @@ mod tests {
         assert_eq!((run(&b, 10), run(&b, 11)), (Some(24), None));
         b[23] = [130., 134., 127., 131.];
         assert_eq!((run(&b, 10), run(&b, 11)), (None, Some(24)));
+        // p.130/140: a higher close with no gap and no marubozu does not confirm (it would confirm a doji)
+        b[24] = [133., 137., 132., 134.5];
+        assert_eq!(run(&b, 11), None);
+        b[23] = [130., 140.5, 129.5, 140.];
+        b[24] = [139., 145., 138., 141.];
+        assert_eq!(run(&b, 10), None);
     }
 }
 
