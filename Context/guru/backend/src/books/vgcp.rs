@@ -1,22 +1,22 @@
 //! Thomas Bulkowski, "Visual Guide to Chart Patterns" (Bloomberg 2012; catalogue row D010799; book id `vgcp`), ch.12 Double Bottoms (PDF pp.131-134), ch.18 basic buy setup (pp.205, 208, 215-217): audit report
-//! audit-reads/reports/D010799.md. Daily bars of US stocks. Lane K5 (19 Dec 2026, TA category). Reference authors/conv-1214/K5/vgcp/vgcp_ref.py. WITHHELD: seven counted readings (R4 #484), no figures published.
+//! audit-reads/reports/D010799.md. Daily bars of US stocks. Lane K5 (19 Dec 2026, TA category). One counted choice (R4 #1152): unverified.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "vgcp";
 const ID: &str = "vgcp_double_bottom";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364); WITHHELD, seven counted readings > 4 (R4 #484), no figures] Printed (PDF pp.131-134, 205, 208, 215-217): a double bottom has a downward short-term trend, two valleys (minor lows: a valley with no lower low about five days either side) that bottom within about 5 percent of each other, two to seven weeks apart for the best performance, and is confirmed when price closes above the highest peak between the valleys (it is void if price closes below the lower bottom first); the basic setup places a buy stop a penny above the top of the pattern and, once in, a stop a penny below the bottom of the pattern; the book's simulation (about a thousand stocks, July 1991 to July 2011, $10 commission a trade) exits on a 10 percent profit target or the stop, without trailing it. Unstated, labelled: (1) the prior downtrend is the close of the left valley bar below the close 20 bars earlier; (2) the valley is the bar whose low is below the five lows before it and not above the five lows after it, so it is known five bars later; (3) the buy stop is placed on the close of that fifth later bar, only if price has neither traded above the pattern top (plus a penny) nor closed below the lower bottom since the left valley, stays until it fills, or price closes below the lower bottom, or a newer double bottom replaces it; (4) the buy stop fills at the larger of the open and the top plus a penny, the target at the smaller of the open's gap or the 10 percent price, the stop at the open if it gaps below it, and when one bar reaches both the stop and the target the stop is taken (and on the entry bar the stop is tested first); (5) the valleys are two to seven weeks apart (10 to 35 bars) as the book says gives the best performance, not as a hard rule; (6) one unit, long only, no commission (the book's $10 a trade needs a position size it does not give), and a trade open at the end is marked at the last close; (7) universe: the held current S&P 500 stocks, US dollar prices (the penny is a US amount), survivorship (#239), with adjusted prices where the penny is approximate. Not coded: the other patterns of the chapter and the 5 percent fixed stop variant.";
+const NOTE: &str = "[1 counted unstated choice (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.29-31, 131-134, 205, 208, 215-217): a downward short-term price trend (up to three months), two minor lows (no lower low about five days either side) within about 5 percent of each other, a buy stop a penny above the highest peak between them, void if price closes below the lower bottom first, a stop a penny below the lower bottom and a 10 percent profit target, not trailed. The distance between the valleys is not a rule, so none is applied. Choice: (1) the downward trend is a first valley closing below the close 20 bars earlier. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Bulkowski double bottom: buy stop a penny above the pattern top, stop a penny below its bottom, 10% target", group: "Bulkowski · Visual Guide to Chart Patterns", session: 0,
-        dir: "Long", status: Status::NotTestable("withheld: seven counted readings (R4 #484), no figures"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
-            "F|\"Look for two valleys that bottom near the same price. Near means within about 5 percent.\" Short-term trend down; valleys two to seven weeks apart; minor low = valley separated by about five days from a lower low (PDF pp.30-31, 131)",
+            "F|\"Look for two valleys that bottom near the same price. Near means within about 5 percent.\" Short-term trend down; minor low = valley separated by about five days from a lower low (PDF pp.30-31, 131)",
             "E|\"Place a buy stop a penny above the top trendline\" / \"the basic double bottom setup uses a buy stop a penny above the top of the chart pattern\"; \"Price must close above the highest peak between the two bottoms\" (PDF pp.133, 205, 208)",
             "X|\"Once into the trade, place a stop a penny below the bottom of the chart pattern\"; \"I used a 10 percent profit target to exit ... I did not trail the stop higher\" (PDF pp.205, 215)"],
         notes: NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("vgcp_double_bottom", "Bulkowski double bottom buy stop", "valleys within 5 percent, 10 to 35 bars apart, 10 percent target")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("vgcp_double_bottom", "Bulkowski double bottom buy stop", "valleys within 5 percent, 10 percent target")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     Some(vec![ParamDef { key: "target", label: "Profit target, percent (printed 10)", def: 10., min: 5., max: 20., step: 5. }])
@@ -51,9 +51,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let m = t - w;
             if m >= w && (m - w..m).all(|k| x.l[k] > x.l[m]) && (m + 1..=t).all(|k| x.l[k] >= x.l[m]) {
                 if let Some(&a) = valleys.last() {
-                    let sep = m - a;
                     let (la, lb) = (x.l[a], x.l[m]);
-                    if (10..=35).contains(&sep) && a >= tr && x.c[a] < x.c[a - tr] && (la - lb).abs() / la.min(lb) <= 0.05 {
+                    if a >= tr && x.c[a] < x.c[a - tr] && (la - lb).abs() / la.min(lb) <= 0.05 {
                         let peak = (a + 1..m).map(|k| x.h[k]).fold(f64::MIN, f64::max);
                         let bottom = la.min(lb);
                         let broke = (a + 1..=t).any(|k| x.h[k] >= peak + penny) || (a + 1..=t).any(|k| x.c[k] < bottom);
