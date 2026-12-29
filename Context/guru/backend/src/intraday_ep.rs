@@ -168,7 +168,7 @@ pub const K48_SPX: &[&str] = &["rsrl_rlevels"];
 /// No fixed amount: all four minute tickers. Compleat Day Trader I CTOD / Stochastic POP / MAC (5-minute), The Ultimate Day
 /// Trader's POP (5-minute), STAD Vol 2 BullBeater (5-minute) and Opening Gap (10-minute, multi-unit account).
 pub const K55: &[&str] = &["jbcdt_ctod", "jbcdt_pop", "jbcdt_mac", "jbudt_pop", "jbudt_mac_mom30" /* lane I1, 23 Nov 2026 */, "stad2_bullbeater", "stad2_opengap", "stad1_pivot_id" /* K2 23 Dec 2026 */];
-// jbcdt_mom_roc and jbcdt_oc_osc stay held (no exit / trader-chosen lengths and threshold; decision #230 (4)).
+// jbcdt_mom_roc and jbcdt_oc_osc were held by decision #230 (4); K2 coded them with declared choices (R4 #1057, jbcdt::K2).
 // ---- end lane K55 block
 // ---- lane K53 block (5 Nov 2026, decision #229; authors/titles-1030/K53.tsv; books/k53intra.rs, books/jchr1.rs)
 /// No fixed amount: all four minute tickers (Bernstein 30MBO 30-minute, STAD7 10/5-minute, Link 5-minute, Weissman's

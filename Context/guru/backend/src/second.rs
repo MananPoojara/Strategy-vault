@@ -148,6 +148,7 @@ fn legacy(x: &Ctx) -> Vec<(String, &'static str, Kind)> {
     if us && x.native_market.is_none() && t == "QQQ" { // Trongone (V22:2): QQQ traded with SPY as Data2, the article's pair only (#223 (5))
         for (n, f) in PAIR { v.push((n.into(), "SPY", Kind::Field(f))); }
     }
+    if us && x.native_market.is_none() && (t == "SPY" || t == "SPX") { v.push(("XLP.C".into(), "XLP", Kind::Close)); } // mptae_staples (Pring p.609-611)
     if x.native_market.is_none() {
         for (k, s) in xmkt(t).unwrap_or_default().into_iter().enumerate() { v.push((format!("XMKT.C{}", k + 2), s, Kind::Close)); }
     }
@@ -156,7 +157,7 @@ fn legacy(x: &Ctx) -> Vec<(String, &'static str, Kind)> {
 
 /// Names only EP4 builds: always from the engine's price file, so a same-named extra_data file cannot bypass the
 /// benchmark-against-itself rule or the 5% count (hfm's LEADER/FOLLOWER keep their old extra_data precedence).
-const OWN: [&str; 22] = ["DTB3_CARRIED", "CRB_CARRIED", "STX_RAW", "STX_CLOSE", "DGS10_CARRIED", "FCE_RAW", "DX_RAW", "SI_RAW", "FCE_CLOSE", "DX_CLOSE", "SPX_CLOSE", "STR_DATA2", "BENCH_HV100", "XMKT.C2", "XMKT.C3", "XMKT.C4", "XMKT.C5", "BENCH.H", "BENCH.L", "BENCH.C", "SPY.C", "SPY.V"];
+const OWN: [&str; 23] = ["DTB3_CARRIED", "CRB_CARRIED", "STX_RAW", "STX_CLOSE", "DGS10_CARRIED", "FCE_RAW", "DX_RAW", "SI_RAW", "FCE_CLOSE", "DX_CLOSE", "SPX_CLOSE", "STR_DATA2", "BENCH_HV100", "XMKT.C2", "XMKT.C3", "XMKT.C4", "XMKT.C5", "BENCH.H", "BENCH.L", "BENCH.C", "SPY.C", "SPY.V", "XLP.C"];
 /// K52: benchmark (SPX / NIFTY 50) high, low and close on the traded instrument's dates; SPY close and volume beside QQQ.
 const BENCH: [(&str, Field); 3] = [("BENCH.H", Field::H), ("BENCH.L", Field::L), ("BENCH.C", Field::C)];
 const PAIR: [(&str, Field); 2] = [("SPY.C", Field::C), ("SPY.V", Field::V)];
@@ -364,9 +365,9 @@ mod tests {
         let mk = |t: &str| rows(t, &days);
         let (spx, iwm, n50, bank) = (mk("SPX"), mk("IWM"), mk("NIFTY 50"), mk("NIFTYBANK"));
         let names = |r: &Vec<Row>| legacy(&Ctx::new(r, &[], &[])).into_iter().map(|(n, s, _)| format!("{n}={s}")).collect::<Vec<_>>();
-        assert_eq!(names(&spx), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX", "XMKT.C2=IWM", "XMKT.C3=NDX", "XMKT.C4=DJI", "XMKT.C5=MDY"]);
+        assert_eq!(names(&spx), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX", "XLP.C=XLP", "XMKT.C2=IWM", "XMKT.C3=NDX", "XMKT.C4=DJI", "XMKT.C5=MDY"]);
         let spy = mk("SPY"); // #225 (1): a fund tracking SPX is SPX for the benchmark rules
-        assert_eq!(names(&spy), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX"]);
+        assert_eq!(names(&spy), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX", "XLP.C=XLP"]);
         let qqq = mk("QQQ");
         assert_eq!(names(&qqq), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX", "SPX_CLOSE=SPX", "STR_DATA2=SPX", "BENCH_HV100=SPX", "BENCH.H=SPX", "BENCH.L=SPX", "BENCH.C=SPX", "SPY.C=SPY", "SPY.V=SPY"]);
         assert_eq!(names(&iwm), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX", "SPX_CLOSE=SPX", "STR_DATA2=SPX", "BENCH_HV100=SPX", "BENCH.H=SPX", "BENCH.L=SPX", "BENCH.C=SPX", "XMKT.C2=SPX", "XMKT.C3=NDX", "XMKT.C4=DJI", "XMKT.C5=MDY"]);

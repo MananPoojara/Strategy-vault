@@ -50,7 +50,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let fill = ParamDef { key: "fill", label: "0 = next month's first open (reading), 1 = the month-end close", def: 0., min: 0., max: 1., step: 1. };
     let n = ParamDef { key: "n", label: "Exponential average (months, book 12)", def: 12., min: 2., max: 36., step: 1. };
     Some(match id {
-        "rchsc_ema12m" => vec![n, fill],
+        "rchsc_ema12m" => vec![n, fill, ParamDef { key: "wma", label: "1 = a weighted average instead (Pring p.238)", def: 0., min: 0., max: 1., step: 1. }],
         "rchsc_band12m" => vec![n, ParamDef { key: "band", label: "Band width (% about the average, book 10)", def: 10., min: 1., max: 30., step: 0.5 }, fill],
         "rchsc_stoch10" => vec![ParamDef { key: "k", label: "Stochastic period (days, book 10)", def: 10., min: 3., max: 30., step: 1. },
                                 ParamDef { key: "d", label: "D smoothing (days, reading 3)", def: 3., min: 1., max: 10., step: 1. }],
@@ -94,7 +94,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     }
     let n = g("n", 12.).round().max(1.) as usize;
     let mo = period_ends(x, true);
-    let e = on_ends(&mo, c, |v| ema_first(v, n));
+    let weighted = id == "rchsc_ema12m" && g("wma", 0.) >= 0.5;
+    let e = on_ends(&mo, c, |v| if weighted { (0..v.len()).map(|i| if i + 1 < n { f64::NAN } else { (0..n).map(|k| v[i - k] * (n - k) as f64).sum::<f64>() / (n * (n + 1) / 2) as f64 }).collect() } else { ema_first(v, n) });
     let band = g("band", 10.) / 100.;
     let (mut cur, mut prev, mut known) = (0i8, f64::NAN, None);
     for i in 0..len {

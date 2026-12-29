@@ -78,7 +78,7 @@ fn dmi3(r: &[Row], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
 }
 
 /// Days since 1970-01-01 for "YYYY-MM-DD" (Howard Hinnant's days_from_civil).
-fn days(d: &str) -> i64 {
+pub(crate) fn days(d: &str) -> i64 {
     let (y, m, dd): (i64, i64, i64) = (d[0..4].parse().unwrap_or(1970), d[5..7].parse().unwrap_or(1), d[8..10].parse().unwrap_or(1));
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
@@ -88,7 +88,7 @@ fn days(d: &str) -> i64 {
 }
 
 /// Weekly bars (Monday-Friday weeks) and, for each, the index of its last daily bar.
-fn weekly(r: &[Row]) -> (Vec<Row>, Vec<usize>) {
+pub(crate) fn weekly(r: &[Row]) -> (Vec<Row>, Vec<usize>) {
     let (mut w, mut last): (Vec<Row>, Vec<usize>) = (vec![], vec![]);
     let mut key = i64::MIN;
     for (i, x) in r.iter().enumerate() {

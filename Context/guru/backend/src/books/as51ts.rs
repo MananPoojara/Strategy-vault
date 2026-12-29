@@ -260,7 +260,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             pd("stop_entry", "Entry: 1 = stop at the green candle's high, the book's example (p.235); 0 = the signal bar's close", 1., 0., 1., 1.),
             pd("init_stop", "Initial stop: 1 = at the Supertrend of the signal candle (step card p.235, the example's level); 0 = none (exits at closes only)", 1., 0., 1., 1.)],
         "as51_rsi_mw" => vec![pd("lo", "Oversold (30)", 30., 5., 50., 1.), pd("hi", "Overbought (70)", 70., 50., 95., 1.),
-            pd("mw", "1 = the M / W shape, two re-crosses (figure p.249); 0 = every re-cross of 30 / 70", 1., 0., 1., 1.)],
+            pd("mw", "1 = the M / W shape, two re-crosses (figure p.249); 0 = every re-cross of 30 / 70", 1., 0., 1., 1.),
+            pd("div", "1 = only with a price divergence between the two re-crosses (Pring p.298)", 0., 0., 1., 1.)],
         "as51_repo_rate" => vec![pd("hold", "Hold: trading bars (one month = 21, declared reading 1)", 21., 5., 63., 1.)],
         "as51_st_pivot" => vec![pd("atr", "Supertrend ATR length (7)", 7., 2., 50., 1.), pd("fac", "Supertrend factor (3)", 3., 0.5, 10., 0.5)],
         "as51_double_rsi" => vec![pd("lo", "5-minute oversold (30)", 30., 5., 50., 1.), pd("hi", "5-minute overbought (70)", 70., 50., 95., 1.)],
@@ -301,7 +302,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "as51_fractal_sma" => fractal(x, from, to, n("sma"), g("rr")),
         "as51_donchian_pb" => donchian(x, from, to, n("len"), n("pb_max").max(3), g("rr")),
         "as51_st_rsi" => st_rsi(x, from, to, n("atr"), g("fac"), g("hi"), g("lo"), g("stop_entry") >= 0.5, g("init_stop") >= 0.5),
-        "as51_rsi_mw" => rsi_mw(x, from, to, g("lo"), g("hi"), g("mw") >= 0.5),
+        "as51_rsi_mw" => rsi_mw(x, from, to, g("lo"), g("hi"), g("mw") >= 0.5, g("div") >= 0.5),
         "as51_repo_rate" => repo_rate(x, from, to, n("hold")),
         "as51_st_pivot" => st_pivot(x, from, to, n("atr"), g("fac")),
         "as51_double_rsi" => double_rsi(x, from, to, g("lo"), g("hi")),
@@ -553,7 +554,26 @@ fn st_rsi(x: &Ctx, from: usize, to: usize, n: usize, fac: f64, hi: f64, lo: f64,
     out
 }
 
-fn rsi_mw(x: &Ctx, from: usize, to: usize, lo: f64, hi: f64, shape: bool) -> Vec<Trade> {
+/// Price made a lower low (higher high) in the excursion ending at bar t than in the one before, while the RSI did not.
+fn diverges(x: &Ctx, r: &[f64], level: f64, t: usize, bull: bool) -> bool {
+    let out = |i: usize| if bull { r[i] <= level } else { r[i] >= level };
+    let mut k = t;
+    // (price extreme, RSI extreme) of the excursion before bar k, signed so that larger = more extreme
+    let mut leg = || {
+        while k > 0 && !out(k - 1) { k -= 1; }
+        let (mut px, mut rs) = (f64::MIN, f64::MIN);
+        while k > 0 && out(k - 1) {
+            k -= 1;
+            px = px.max(if bull { -x.l[k] } else { x.h[k] });
+            rs = rs.max(if bull { -r[k] } else { r[k] });
+        }
+        (px, rs)
+    };
+    let (new, old) = (leg(), leg());
+    new.0 > old.0 && new.1 < old.1
+}
+
+fn rsi_mw(x: &Ctx, from: usize, to: usize, lo: f64, hi: f64, shape: bool, div: bool) -> Vec<Trade> {
     let (h, l) = (&x.h, &x.l);
     let r = rsi(&x.c, 14);
     // Decision #271(1): the M / W shape. A re-cross of 30 (70) is a signal only when it is the second one: the first re-cross
@@ -562,8 +582,8 @@ fn rsi_mw(x: &Ctx, from: usize, to: usize, lo: f64, hi: f64, shape: bool) -> Vec
     if shape {
         let (mut aw, mut am) = (false, false);
         for t in 1..r.len() {
-            if r[t - 1] <= lo && r[t] > lo { w[t] = aw; aw = !aw; }
-            if r[t - 1] >= hi && r[t] < hi { mm[t] = am; am = !am; }
+            if r[t - 1] <= lo && r[t] > lo { w[t] = aw && (!div || diverges(x, &r, lo, t, true)); aw = !aw; }
+            if r[t - 1] >= hi && r[t] < hi { mm[t] = am && (!div || diverges(x, &r, hi, t, false)); am = !am; }
         }
     }
     let sig = |t: usize| -> Option<(f64, f64, f64)> {

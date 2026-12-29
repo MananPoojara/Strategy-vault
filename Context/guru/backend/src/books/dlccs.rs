@@ -33,7 +33,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("line", "Signal line: 0 = price (default), 1 = lagging line", 0., 0., 1., 1.),
             p("turning", "Turning line bars (book 9)", 9., 2., 60., 1.), p("standard", "Standard line bars (book 26)", 26., 2., 120., 1.),
             p("spanb", "Cloud Span B bars (book 52)", 52., 2., 240., 1.), p("offset", "Cloud / lagging offset bars (book 26)", 26., 1., 120., 1.),
-            p("side", "Sides: 0 = stop and reverse (book), 1 = long only [not from the book]", 0., 0., 1., 1.)]),
+            p("side", "Sides: 0 = stop and reverse (book), 1 = long only [not from the book]", 0., 0., 1., 1.),
+            p("through", "1 = turn only when the whole bar is beyond the cloud (Pring p.410)", 0., 0., 1., 1.)]),
         _ => None,
     }
 }
@@ -46,7 +47,7 @@ fn midpoint(x: &Ctx, i: usize, n: usize) -> f64 {
 }
 
 /// +1 / -1 accepted-side change on bar t (0 = none), from all history up to `to`.
-fn signals(x: &Ctx, to: usize, per: [usize; 4], delay: usize, lagging: bool) -> Vec<i8> {
+fn signals(x: &Ctx, to: usize, per: [usize; 4], delay: usize, lagging: bool, through: bool) -> Vec<i8> {
     let [tn, sn, bn, off] = per;
     let lag = if lagging { off } else { 0 };
     let (mut acc, mut run, mut cnt) = (0i8, 0i8, 0usize);
@@ -56,7 +57,7 @@ fn signals(x: &Ctx, to: usize, per: [usize; 4], delay: usize, lagging: bool) -> 
             let j = t - off - lag;
             let a = (midpoint(x, j, tn) + midpoint(x, j, sn)) / 2.;
             let b = midpoint(x, j, bn);
-            if a.is_nan() || b.is_nan() { 0 } else if x.c[t] > a.max(b) { 1 } else if x.c[t] < a.min(b) { -1 } else { 0 }
+            if a.is_nan() || b.is_nan() { 0 } else if (if through { x.l[t] } else { x.c[t] }) > a.max(b) { 1 } else if (if through { x.h[t] } else { x.c[t] }) < a.min(b) { -1 } else { 0 }
         };
         sig[t] = step(&mut acc, &mut run, &mut cnt, s, delay);
     }
@@ -73,8 +74,8 @@ fn step(acc: &mut i8, run: &mut i8, cnt: &mut usize, s: i8, delay: usize) -> i8 
     if had { *run } else { 0 }
 }
 
-fn run_cloud(x: &Ctx, from: usize, to: usize, per: [usize; 4], delay: usize, lagging: bool, long_only: bool) -> Vec<Trade> {
-    let sig = signals(x, to, per, delay, lagging);
+fn run_cloud(x: &Ctx, from: usize, to: usize, per: [usize; 4], delay: usize, lagging: bool, long_only: bool, through: bool) -> Vec<Trade> {
+    let sig = signals(x, to, per, delay, lagging, through);
     let mk = |d: f64, ei: usize, ep: f64, xi: usize, xp: f64, why: &str, open: bool, si: usize| Trade { dir: d, legs: vec![Leg { i: ei, px: ep, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: si, open, exits: vec![] };
     let (mut out, mut cur) = (vec![], None::<(f64, usize, f64)>);
     for t in from..to {
@@ -97,7 +98,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let u = |k: &str| g(k).round().max(1.) as usize;
     Some(match id {
         "dlccs_cloud_reversal" => run_cloud(x, from, to, [u("turning"), u("standard"), u("spanb"), u("offset")],
-            g("delay").round().clamp(0., 5.) as usize, g("line").round() >= 1., g("side").round() >= 1.),
+            g("delay").round().clamp(0., 5.) as usize, g("line").round() >= 1., g("side").round() >= 1., g("through") >= 0.5),
         _ => return None,
     })
 }

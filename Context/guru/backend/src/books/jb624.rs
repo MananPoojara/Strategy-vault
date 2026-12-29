@@ -16,13 +16,13 @@ pub const BOOK: &str = "jb624";
 /// Rules admitted after the 2026-10-22 full reading (authors/bernstein/g1-admission/SOURCE-CONTRACT.md) and an
 /// independent chronological Python ledger check. Futures methods (and stocks for the MAC / 3HL / POP charts):
 /// actual stocks, indices and ETFs are a declared application. The Friday-Monday system uses S&P-futures points
-/// and runs on SPX only. Held: FlatBase, 30-minute breakout, triggered seasonal key dates (the setup records are in jb624kd), stochastic 50/45/55, PMF, COT, MOM/MA.
+/// and runs on SPX only. Held: FlatBase, 30-minute breakout, triggered seasonal key dates (the setup records are in jb624kd), stochastic 50/45/55, COT, MOM/MA. (PMF admitted by R4 #1075, not yet in that ledger check.)
 pub const REVIEWED: &[&str] = &[
-    "jb624_mac2_sar", "jb624_mac2_stop", "jb624_mac5", "jb624_mac_adma", "jb624_mac_sr", "jb624_3hl", "jb624_pop", "jb624_gap2", "jb624_fri_mon",
+    "jb624_mac2_sar", "jb624_mac2_stop", "jb624_mac5", "jb624_mac_adma", "jb624_mac_sr", "jb624_3hl", "jb624_pop", "jb624_gap2", "jb624_fri_mon", "jb624_pmf",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 /// Rules whose fills read the open (gapped stops, limit fills at the open, next-open entries, first profitable opening).
-pub fn reads_open(id: &str) -> bool { matches!(id, "jb624_mac2_stop" | "jb624_mac5" | "jb624_mac_sr" | "jb624_3hl" | "jb624_gap2" | "jb624_fri_mon") }
+pub fn reads_open(id: &str) -> bool { matches!(id, "jb624_mac2_stop" | "jb624_mac5" | "jb624_mac_sr" | "jb624_3hl" | "jb624_gap2" | "jb624_fri_mon" | "jb624_pmf") }
 
 macro_rules! def {
     ($id:expr, $name:expr, $group:expr, $dir:expr, $status:expr, $rules:expr, $notes:expr) => {
@@ -66,7 +66,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &[MAC_DEF, MAC_BAR, MAC_TRIG,
               "E|\"If the MAC trend is up, then buy at the MAL ... If the MAC trend is down, then sell at the MAH\" (p.37): a resting limit at yesterday's MA of lows (highs)",
               "X|\"... and take profit at the MAH\" / \"take profit at the MAL\" (p.37): a resting limit at yesterday's MA of highs (lows), from the bar after entry",
-              "X|No stop is printed for this application; p.exit_on_flip=1 (non-default) also exits on the close of an opposite MAC trigger"],
+              "X|No stop is printed for this application on p.37; p.exit_on_flip=1 (non-default) also exits on the close of an opposite MAC trigger",
+              "X|p.stop_w=2 (non-default): stop at twice the channel width measured on the entry day, live from the next bar (book 2, p.92)"],
             "MA levels are yesterday's values (today's MA includes today's high/low, unknown when the order is placed). The trailing-stop alternative after the target (p.37) is not coded."),
         def!("jb624_3hl", "Three High Low Moving Average Channel", "Method #3 · Three High Low MAC", "Long/Short", Live,
             &["F|\"Use a three-day simple moving average of highs and a three-day simple moving average of lows\" (p.49)",
@@ -118,12 +119,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("jb624_stoch50", "Stochastic 50/45/55 variant", "Method #5 · Stochastic POP", "Long/Short", NotTestable("stochastic length and the %D line it reverses on are not given; author: \"not thoroughly tested as yet\""),
             &["E|\"When the stochastic reads above 50%, and then falls below 45%, sell short. Your stop loss is a crossing of the stochastic lines or a move back over the 50% line, which would cause you to reverse to a long position ... When SI has been below 50% and the raise above 55%, you buy\" (p.76)"],
             "The reverse level (back over 50) contradicts the buy level (above 55)."),
-        def!("jb624_pmf", "Power Momentum Formula (momentum divergence)", "Power Momentum Formula", "Long/Short", NotTestable("the setup search leaves the MOM-high window, the search range for point C and how long a setup stays valid undefined, and the single-unit exit refers to a trailing-stop procedure printed only for 2- and 3-unit positions"),
-            &["F|\"Look at the last 60 price bars; Find the highest intraday price high; Look at the 28 MOM; Was the highest intraday high accompanied by a new high in MOM +/- 5 days on either side of the date of the price high?\" (p.106)",
-              "F|\"A= the new intraday price high, B= the MOM for the same date as A, C= the highest MOM previous to B, D= the intraday price high for the same date as point C\" (p.106-107); at least six bars from A to D (p.105)",
-              "E|\"find the LOWEST MOM between points B and C inclusive ... E. If MOM penetrates E at the end of any bar then you have a SELL trigger\" (p.107); buy mirrored (p.108-109)",
-              "X|PT1 = 50% of the A-D high-low range from the trigger price, PT2 = the full range (p.111-112); stop: \"If MOM closes below point C then you exit the trade\" (p.121)"],
-            "Written up in full in library/jb624/README.md. The same method is in the Power Momentum Formula manuals (2004) and The Ultimate Day Trader ch.9-11, where the author says divergence \"is not a trading system ... it does require some degree of judgment\"."),
+        def!("jb624_pmf", "Power Momentum Formula (momentum divergence)", "Power Momentum Formula", "Long/Short", Live,
+            &["F|\"Look at the last 60 price bars; Find the highest intraday price high; Look at the 28 MOM; Was the highest intraday high accompanied by a new high in MOM +/- 5 days on either side of the date of the price high?\" (p.61-62); if yes, no setup",
+              "F|\"A= the new intraday price high, B= the MOM for the same date as A, C= the highest MOM previous to B, D= the intraday price high for the same date as point C\" (p.62); at least six bars from A to D (p.56); A above D with B below C; buy mirrored",
+              "E|\"find the LOWEST MOM between points B and C inclusive ... E. If MOM penetrates E at the end of any bar then you have a SELL trigger\" (p.62): short on that close; buy mirrored (p.63-64)",
+              "X|PT1 = half and PT2 = all of the range between A and D, from the trigger price (p.70); stop: \"If MOM closes below point C then you exit the trade\" (above C for a short, p.81)",
+              "X|One unit, the best choice (p.79): break-even stop once PT1 is hit, the trailing stop procedure once PT2 is hit: 50% of the best open profit, 75% once it has reached twice PT2 (p.79-80); `exit`=1 takes profit at PT1 instead; `units` 2 and 3 are the moderate and aggressive follow-through (p.79-80)",
+              "X|[Unstated choices, honest count 3 (R4 #1075, #1130)] (1) C is searched inside the same 60 bars; (2) a setup lives until a new 60-bar extreme on the same side; (3) \"new high in MOM\" is measured over those 60 bars, so a setup is known only five bars after A. Break-even and trailing stops are read on closes."],
+            "Rules and page numbers: Bernstein, 30 Days to Market Mastery (2007), Lessons 6-9. The same method is in the Power Momentum Formula manuals (2004) and The Ultimate Day Trader ch.9-11, where the author says divergence \"is not a trading system ... it does require some degree of judgment\"."),
         StrategyDef { needs_series: &["COT_COMMNET.CommNet", "COT_COMMNET.Seq"], ..def!("jb624_cot", "COT Commercials dual moving average (19 / 9 of 19)", "COT Report", "Long/Short", Live,
             &["F|\"Plot a 19 period simple moving average of the Commercials COT. Plot a 9 period simple moving average of the 19 period moving average\" (weekly, p.95-96)",
               "E|\"When the shorter MA drops below the longer MA a buy is triggered. When the shorter MA goes above the longer MA a sell is triggered.\" Here the \"shorter\" line is the 19-period average: a buy when it drops below the 9-period average of itself, a sell when it rises above (taken from the book's charts).",
@@ -153,7 +156,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jb624_flatbase" => ("jb624_flatbase", "FlatBase Breakout", "Not testable"),
         "jb624_or30" => ("jb624_or30", "30-Minute Breakout", "Duplicate of jb30d_or30"),
         "jb624_seasonal" => ("jb624_seasonal", "Seasonal Key Dates", "Stochastic trigger · not testable"),
-        "jb624_pmf" => ("jb624_pmf", "Power Momentum Formula", "Not testable"),
+        "jb624_pmf" => ("jb624_pmf", "Power Momentum Formula", "Momentum divergence"),
         "jb624_cot" => ("jb624_cot", "COT Commercials triggers", "Dual moving average"),
         "jb624_mom_ma" => ("jb624_mom_ma", "MOM/MA system", "Needs A$ futures"),
         _ => return None,
@@ -170,14 +173,15 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let mac = || vec![p("mah", "MA of highs (bars)", 10., 5., 20., 1.), p("mal", "MA of lows (bars)", 8., 4., 20., 1.), p("bars", "Consecutive complete bars for a trigger", 2., 1., 4., 1.)];
     Some(match id {
+        "jb624_pmf" => vec![p("exit", "0 = break-even at PT1 then trail after PT2, 1 = take profit at PT1", 0., 0., 1., 1.), p("units", "Position units (1, 2 or 3)", 1., 1., 3., 1.)],
         "jb624_cot" => vec![p("long", "Average of commercial net (reports)", 19., 5., 40., 1.), p("short", "Average of that average (reports)", 9., 3., 20., 1.)],
         "jb624_mac2_sar" => mac(),
         "jb624_mac2_stop" => { let mut v = mac(); v.push(p("stop_w", "Stop = this many channel widths", 2., 0.5, 4., 0.5)); v }
         "jb624_mac5" => vec![p("mah", "MA of highs (bars)", 10., 5., 20., 1.), p("mal", "MA of lows (bars)", 8., 4., 20., 1.), p("bars", "Consecutive complete bars for a trigger", 2., 1., 4., 1.),
             p("run", "Consecutive bars outside the channel", 5., 3., 8., 1.), p("new_only", "Run must start a new MAC signal (1 = book)", 1., 0., 1., 1.),
-            p("stop_range", "Add a stop at entry -/+ the run's range (0 = book default)", 0., 0., 1., 1.)],
+            p("stop_range", "Add a stop at entry -/+ the run's range (printed in book 2, p.93; 0 = off)", 0., 0., 1., 1.)],
         "jb624_mac_adma" => { let mut v = mac(); v.push(p("ad_ma", "MA of Williams A/D (bars)", 28., 10., 60., 1.)); v.push(p("ad_post", "Consecutive postings above/below the MA", 2., 1., 4., 1.)); v }
-        "jb624_mac_sr" => { let mut v = mac(); v.push(p("exit_on_flip", "Also exit on an opposite MAC trigger (0 = book)", 0., 0., 1., 1.)); v }
+        "jb624_mac_sr" => { let mut v = mac(); v.push(p("exit_on_flip", "Also exit on an opposite MAC trigger (0 = book)", 0., 0., 1., 1.)); v.push(p("stop_w", "Stop = this many entry-day channel widths (0 = none; 2 = book 2, p.92)", 0., 0., 4., 0.5)); v }
         "jb624_3hl" => vec![p("hl", "MA of highs/lows (bars)", 3., 2., 10., 1.), p("fast", "MACD fast EMA", 9., 5., 15., 1.), p("slow", "MACD slow EMA", 18., 12., 30., 1.),
             p("sig", "MACD average (bars)", 8., 3., 15., 1.), p("exit_on_flip", "Also exit when the trend flips (0 = book)", 0., 0., 1., 1.)],
         "jb624_pop" => vec![p("k", "Stochastic length", 14., 5., 30., 1.), p("smooth", "%K smoothing (bars)", 5., 1., 10., 1.), p("upper", "Buy above", 75., 55., 90., 5.), p("lower", "Sell below", 25., 10., 45., 5.),
@@ -354,6 +358,88 @@ fn cot_dual_ma(net: &[f64], seq: &[f64], to: usize, long: usize, short: usize) -
     want
 }
 
+/// The momentum-divergence setup standing at bar `j` on side `d` (+1 buy): (A, C, E). `None` when there is none.
+fn pmf_setup(x: &Ctx, mom: &[f64], j: usize, d: f64) -> Option<(usize, usize, f64)> {
+    let ext = |i: usize| if d > 0.0 { -x.l[i] } else { x.h[i] }; // larger = more extreme price on the setup's side
+    let m = |i: usize| -d * mom[i]; // larger = stronger momentum into that extreme
+    let top = |r: std::ops::Range<usize>, f: &dyn Fn(usize) -> f64| r.fold(None, |b: Option<usize>, i| if b.map_or(true, |b| f(i) > f(b)) { Some(i) } else { b });
+    // A = the latest bar that set a new 60-bar extreme (the setup lives until the next one)
+    let a = (87..=j).rev().find(|&a| (a - 59..a).all(|i| ext(a) > ext(i)))?;
+    if j < a + 5 { return None; }
+    let near = (a - 5..=a + 5).map(m).fold(f64::MIN, f64::max);
+    if near >= (a - 59..a - 5).map(m).fold(f64::MIN, f64::max) { return None; } // momentum made a new high too
+    let c = top(a - 59..a, &m)?;
+    if a - c + 1 < 6 || !(ext(a) > ext(c)) || !(m(a) < m(c)) { return None; }
+    let e = (c..=a).map(m).fold(f64::MAX, f64::min);
+    Some((a, c, e))
+}
+
+fn pmf(x: &Ctx, from: usize, to: usize, at_pt1: bool, units: usize) -> Vec<Trade> {
+    let n = x.c.len();
+    let mom: Vec<f64> = (0..n).map(|i| if i >= 28 { x.c[i] - x.c[i - 28] } else { 0.0 }).collect();
+    let mut out = vec![];
+    // open trade: (trade, stop momentum, PT distance, best profit, PT1 hit, PT2 hit, units left, used setup)
+    let mut cur: Option<(Trade, f64, f64, f64, bool, bool, usize)> = None;
+    let mut used = [usize::MAX; 2];
+    for i in from..=to {
+        if let Some((mut t, stop_mom, range, mut best, mut hit1, mut hit2, mut left)) = cur.take() {
+            let (d, e) = (t.dir, t.legs[0].px);
+            let gain = |px: f64| d * (px - e);
+            // resting profit targets, filled at the level or at a better open
+            let reach = |lv: f64| { let px = e + d * lv; let hi = if d > 0.0 { x.h[i] } else { x.l[i] }; (d * (hi - px) >= 0.0).then(|| if d * (x.o[i] - px) > 0.0 { x.o[i] } else { px }) };
+            let w = 1.0 / units as f64;
+            let mut done = None;
+            if !hit1 { if let Some(px) = reach(range / 2.0) {
+                hit1 = true;
+                if at_pt1 { done = Some((px, "Profit target 1")); }
+                else if units > 1 { t.exits.push((i, px, w)); left -= 1; }
+            } }
+            if done.is_none() && !hit2 { if let Some(px) = reach(range) {
+                hit2 = true;
+                // if the second third was already locked in, the last third is the runner
+                if units == 3 && left > 1 { t.exits.push((i, px, w)); left -= 1; }
+            } }
+            let close = x.c[i];
+            if done.is_none() {
+                // share of the best open profit that the trail keeps
+                let keep = if best >= 2.0 * range { 0.75 } else if hit2 { 0.5 } else { 0.0 };
+                if d * (mom[i] - stop_mom) < 0.0 { done = Some((close, "Momentum closed beyond point C")); }
+                else if keep > 0.0 && gain(close) <= keep * best { done = Some((close, "Trailing stop (close)")); }
+                else if hit1 && gain(close) <= 0.0 { done = Some((close, "Break-even stop (close)")); }
+                else if units == 3 && left == 2 && hit1 && gain(close) <= range / 4.0 {
+                    // the second third locks in half of the PT1 profit (p.80)
+                    t.exits.push((i, close, w)); left -= 1;
+                }
+            }
+            if let Some((px, why)) = done {
+                if !t.exits.is_empty() {
+                    let gone: f64 = t.exits.iter().map(|z| z.2).sum();
+                    t.exits.push((i, px, 1.0 - gone));
+                }
+                let avg = if t.exits.is_empty() { px } else { t.exits.iter().map(|z| z.1 * z.2).sum() };
+                out.push(finish(t, i, avg, i, why));
+            } else {
+                best = best.max(gain(if d > 0.0 { x.h[i] } else { x.l[i] }));
+                cur = Some((t, stop_mom, range, best, hit1, hit2, left));
+            }
+            continue;
+        }
+        if i >= to { break; }
+        for (k, d) in [(0usize, 1.0), (1, -1.0)] {
+            let Some((a, c, e)) = pmf_setup(x, &mom, i, d) else { continue };
+            // penetration of E at the close; each setup trades once
+            if used[k] == a || !(d * mom[i] > -e) { continue; }
+            used[k] = a;
+            let hh = (c..=a).map(|j| x.h[j]).fold(f64::MIN, f64::max);
+            let ll = (c..=a).map(|j| x.l[j]).fold(f64::MAX, f64::min);
+            cur = Some((new_trade(d, i, x.c[i], "close", i), mom[c], hh - ll, 0.0, false, false, units));
+            break;
+        }
+    }
+    mark_open(&mut out, cur.map(|z| z.0), x, to);
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("jb624_") || params(id).is_none() || to >= x.c.len() || from > to {
         return None;
@@ -364,6 +450,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = Vec::new();
     let mut cur: Option<Trade> = None;
     match id {
+        "jb624_pmf" => out = pmf(x, from, to, g("exit") >= 0.5, u("units")),
         "jb624_cot" => {
             let (Some(net), Some(seq)) = (x.series("COT_COMMNET.CommNet"), x.series("COT_COMMNET.Seq")) else { return Some(out) };
             let want = cot_dual_ma(net, seq, to, u("long"), u("short"));
@@ -509,10 +596,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 (sma(&x.h, n), sma(&x.l, n), tr)
             };
             let flip = g("exit_on_flip") >= 0.5;
+            let stop_w = if id == "jb624_mac_sr" { g("stop_w") } else { 0.0 };
+            let mut stp = f64::NAN; // NaN never fills
             for i in from.max(1)..=to {
                 if let Some(t) = cur.as_ref() {
                     let d = t.dir;
                     if t.legs[0].i < i {
+                        if let Some(px) = stop_fill(x, i, -d, stp) {
+                            out.push(finish(cur.take().unwrap(), i, px, i, &format!("Stop: {stop_w} x entry-day channel width")));
+                            continue;
+                        }
                         let lvl = if d > 0.0 { hi[i - 1] } else { lo[i - 1] };
                         if let Some(px) = limit_fill(x, i, -d, lvl) {
                             out.push(finish(cur.take().unwrap(), i, px, i, if d > 0.0 { "Take profit at the MA of highs" } else { "Take profit at the MA of lows" }));
@@ -533,6 +626,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let mut t = new_trade(d as f64, i, px, "limit", i - 1);
                     t.signal_i = i - 1;
                     cur = Some(t);
+                    // the width is known at the entry day's close, so the stop works from the next bar
+                    if stop_w > 0.0 { stp = px - d as f64 * stop_w * (hi[i] - lo[i]); }
                     if flip && trend[i] == -d {
                         out.push(finish(cur.take().unwrap(), i, x.c[i], i, "Trend flipped (non-default)"));
                     }
@@ -771,6 +866,19 @@ mod tests {
         assert_eq!(ts[0].exit_i, 3);
         assert!((ts[0].exit_px - 107.9).abs() < 1e-9);
     }
+    /// A sharp rally, a pullback and a weaker new high: short on the first close five bars after A with momentum under E.
+    #[test]
+    fn pmf_sells_the_momentum_divergence_five_bars_after_the_new_high() {
+        let (mut c, mut r) = (100.0, vec![]);
+        for i in 0..107 {
+            c += match i { 60..=69 => 2.0, 70..=79 => -1.0, 80..=99 => 0.6, 100.. => -2.0, _ => 0.0 };
+            r.push(row(&format!("2006-{:02}-{:02}", 1 + i / 28, 1 + i % 28), c, c + 1., c - 1., c));
+        }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = pmf(&x, 0, 106, false, 1);
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].open), (1, -1.0, 104, true));
+    }
+
     #[test]
     fn williams_ad_matches_definition() {
         let r = vec![row("2006-01-02", 10., 11., 9., 10.), row("2006-01-03", 10., 12., 10.5, 11.5), row("2006-01-04", 11., 11.2, 10., 10.5)];

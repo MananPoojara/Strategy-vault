@@ -8,7 +8,8 @@ use crate::connors::{Ctx, Params, Trade};
 use std::cell::Cell;
 
 /// Pilot (Q416, 25 Nov 2026): ids with an independent, roll-aware reference at 0 mismatches on the FUT1 bars (K1/fut1/fut1_ref2.py, ref_as51.py); dropped after the lead's 18:05 decision: tdperl_rebo (no minute-order reference), stad2_adxdiff (registered reference cannot be imported, rule too long to rebuild), rwmts_15m_5m_rsi (the registered K53 reference does not reproduce the engine even on SPY cash minutes), jmls_bar_breakout (both pairs held by the India-better test, overnight carry across futures rolls).
-pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "jkbk_safe", "tcdt_idp1", "msadd_n_can_ha",
+pub const REOPEN: &[&str] = &["jb30d_gap_tick", // R4 #1075: the book's futures rule on NIFTY futures minutes
+    "as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "jkbk_safe", "tcdt_idp1", "msadd_n_can_ha",
     // batch chunk 1 (Q416 batch, 25 Nov 2026): daily-bar rules, roll-aware references at 0 mismatches
     "bfmm_nql", "dgmf_gap3", "fgosc_crossover", "hbqts_parabolic_stop", "jkbk_starting_point", "krftj_pro", "lkcpt_rsimild", "msadd_n_can_pl", "nkms2_small_triangle_breakout", "rgc_runaway_gap_f5", "rinadz_rsi9",
     // batch chunk 2 (Q416 batch, 26 Nov 2026): daily-bar rules, roll-aware references at 0 mismatches
@@ -54,7 +55,7 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
 /// Q536 sweep: minute-resolved (EP6) cards opened on both India pairs; they get the Q536 label.
 pub const Q536_MIN: &[&str] = &["bfmmx_nql4", "lgsc_sstda_fpo", "jmls_ma_cross_30m", "atm01_deep_pockets", "eichb_rsi_sar"];
 /// Ids re-opened on NIFTY 50 only (the NIFTYBANK pair was never withdrawn).
-pub const NIFTY_ONLY: &[&str] = &["jmls_ma_cross_30m", "eichb_rsi_sar", "kdta_gap_3bar"];
+pub const NIFTY_ONLY: &[&str] = &["jmls_ma_cross_30m", "eichb_rsi_sar", "kdta_gap_3bar", "jb30d_gap_tick"];
 /// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
 pub const Q536_IDS: &[&str] = &["ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1"];
 /// Q536: multi-leg cards run only inside the units account (books::units::run_any opens units_scope): every unit is then priced on the contract held at its own entry bar.
@@ -133,7 +134,7 @@ pub fn basis(id: &str, old: &'static str) -> &'static str {
 /// Cards that decide and fill inside one day on the raw FUT1 minutes (no roll can lie between their entry and exit): raw bars.
 /// Q549 (K4 note 2): a same-day card whose entry reads the last N daily bars of the RAW futures series takes no entry on a day whose N-bar look-back (the day itself and the N-1 days before) contains a roll day (the first day of a new contract): lgvp_volpat reads the 3-day true range and 4 days of patterns. Other same-day cards read only the day itself or the previous day (roll day entries are dropped, so the previous day is on the same contract).
 pub const LOOKBACK: &[(&str, usize)] = &[("lgvp_volpat", 4)];
-pub const SAME_DAY: &[&str] = &["as51_ema_scalp", "stad7_idbo", "as51_st_pivot", "lgvp_volpat", "acbff_open_rel", "kdta_gap_3bar"];
+pub const SAME_DAY: &[&str] = &["as51_ema_scalp", "stad7_idbo", "as51_st_pivot", "lgvp_volpat", "acbff_open_rel", "kdta_gap_3bar", "jb30d_gap_tick"];
 /// date -> contract expiry from `<T>.FUT1.days.csv` (next to the minute file); empty when unreadable.
 fn expiries(f: &crate::intraday::Minutes) -> std::collections::BTreeMap<String, String> {
     let p = f.file().to_string_lossy().replace(".m1.csv", ".days.csv");
