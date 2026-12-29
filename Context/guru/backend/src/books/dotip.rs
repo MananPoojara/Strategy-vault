@@ -25,6 +25,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(vec![p("rev", "Reversal in boxes (printed 3)", 3., 1., 6., 1.), p("short", "0 = long and flat; 1 = also sell short on the double bottom", 0., 0., 1., 1.),
         p("box", "Box size in % (du Plessis pp.534-537: 1 = medium term, 0.5 short, 2 longer); 0 = Dorsey's standard dollar scale", 0., 0., 5., 0.1),
         p("data", "0 = daily high / low; 1 = closes only, filled at the signal day's close (du Plessis pp.220, 397)", 0., 0., 1., 1.),
+        p("ma", "Exponential average of column mid-points, columns (0 = off; printed 5 with 8, or 13 / 21 alone; du Plessis pp.441, 450)", 0., 0., 50., 1.),
+        p("ma_slow", "Long average, columns (8 with ma = 5): buys only while ma is above it, sells only while below; 0 = one average, both X tops above it to buy, both O bottoms below it to sell", 0., 0., 50., 1.),
         p("pullback", "1 = buy the first pullback after a signal instead of the breakout (pp.101-102, 120-121)", 0., 0., 1., 1.),
         p("poles", "1 = high pole warning also sells, low pole warning also buys (pp.99-103)", 0., 0., 1., 1.),
         p("rr", "Enter only if the vertical-count reward is at least this many times the risk to the last bottom (pp.134-137 print 2; 0 = off; with pullback = 1 it is judged at the breakout price, not the pullback fill)", 0., 0., 10., 0.5),
@@ -53,6 +55,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (short, pullback, poles, thirds) = (on("short"), on("pullback"), on("poles"), on("thirds"));
     let rr = p.get("rr").copied().unwrap_or(0.);
     let close = on("data");
+    let (ma, ma_slow) = (p.get("ma").copied().unwrap_or(0.), p.get("ma_slow").copied().unwrap_or(0.));
     // percentage boxes are equal steps of the log price, counted from 1.00
     let step = (1. + p.get("box").copied().unwrap_or(0.).max(0.) / 100.).ln();
     let price_of = |k: i64| if step > 0. { (k as f64 * step).exp() } else { price_of(k) };
@@ -108,6 +111,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
         }
         let Some((d, px, why)) = signal else { continue };
+        if ma > 0. {
+            let ema = |len: f64| { let a = 2. / (len + 1.); let mid = |c: &(bool, i64, i64)| (price_of(c.1) + price_of(c.2)) / 2.; cols.iter().skip(1).fold(mid(&cols[0]), |e, c| e + a * (mid(c) - e)) };
+            let fast = ema(ma);
+            let edge = |k: usize| price_of(if d > 0. { cols[k].2 } else { cols[k].1 });
+            let ok = if ma_slow > 0. { d * (fast - ema(ma_slow)) > 0. } else { d * (edge(n - 1) - fast) > 0. && d * (edge(ps) - fast) > 0. };
+            if !ok { continue; }
+        }
         armed = 0.;
         base[(d > 0.) as usize] = n - 1;
         if let Some((pd, e, epx)) = pos { if pd != d { out.push(mk(pd, e, epx, i, px, why, false)); pos = None; } }
@@ -178,6 +188,14 @@ mod tests {
         let r: Vec<Row> = [100., 105., 101., 104., 107.].iter().enumerate().map(|(i, c)| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 3), open: *c, high: c + 10., low: c - 10., close: *c, volume: None }).collect();
         let t = run(ID, &Ctx::new(&r, &r, &[]), 0, 4, &Params::from([("box".into(), 1.), ("data".into(), 1.)])).unwrap();
         assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px, t[0].open), (1, 4, 107., true));
+    }
+    #[test]
+    fn column_averages_filter_signals() {
+        // the same closes as percentage_boxes_on_closes: both X tops are above a 20-column average; a pair buys only with the short one above the long
+        let r: Vec<Row> = [100., 105., 101., 104., 107.].iter().enumerate().map(|(i, c)| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 3), open: *c, high: *c, low: *c, close: *c, volume: None }).collect();
+        let go = |ma: f64, slow: f64| run(ID, &Ctx::new(&r, &r, &[]), 0, 4, &Params::from([("box".into(), 1.), ("data".into(), 1.), ("ma".into(), ma), ("ma_slow".into(), slow)])).unwrap().len();
+        assert_eq!(go(20., 0.), 1);
+        assert_eq!((go(1., 20.), go(20., 1.)), (1, 0));
     }
     #[test]
     fn the_double_top_options() {
