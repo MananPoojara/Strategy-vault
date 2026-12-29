@@ -312,6 +312,12 @@ pub const M3_DJI:&[&str]=&["acbff_rx15", "agtsic_p10", "atm01_bad_compromise", "
 /// The tradable-vs-cash refusals (#177 minutes, #179 daily). check() and readiness::check() decide this first, before any
 /// data-coverage check, so a withdrawn (rule, ticker) pair always shows this reason. Ticker routing only; no calculation.
 pub fn tradable_check_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
+    if let Some(home)=crate::books::gsfl::home(def.id).filter(|h| *h!=ticker) { // lane K1 (R4 #1211)
+        return Some(Issue{status:"needs_data",note:format!("This card runs on {home} only, the ETF standing in for what the book trades; no result is published for {ticker}.")});
+    }
+    if matches!(def.id,"mewwot_rsi9_double"|"mewwot_vol_break") && ticker!="SPY" { // lane K1 (R4 #1209)
+        return Some(Issue{status:"needs_data",note:format!("Saidenberg traded S&P futures. SPY 1-minute bars stand in for them, and only SPY has been run, so no result is published for {ticker}.")});
+    }
     if crate::fut1::applies(def.id,ticker) {return None;} // R4 #416: the India minute withdrawal is lifted for these pairs; they run on the FUT1 minutes (fut1::reopen)
     if let Some(note)=crate::intraday_ep6::held_note(def.id,ticker) {return Some(Issue{status:"not_testable",note:note.into()});} // EP6 (K59, #243)
     if let Some(n)=crate::intraday_w3::p175_withheld(def.id,ticker) {return Some(Issue{status:"not_testable",note:n.into()});} // lane I1: R4 #175 per ticker
@@ -372,12 +378,6 @@ pub fn m3_withdrawn(id:&str,ticker:&str)->bool {
 }
 fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if !intraday_p1(def) || (!native_stock && (intraday_tickers(def.id).contains(&ticker) || crate::fut1::applies(def.id,ticker))) {return None;} // R4 #416: FUT1 re-opening
-    if let Some(home)=crate::books::gsfl::home(def.id).filter(|h| *h!=ticker) { // lane K1 (R4 #1211)
-        return Some(Issue{status:"needs_data",note:format!("This card runs on {home} only, the ETF standing in for what the book trades; no result is published for {ticker}.")});
-    }
-    if matches!(def.id,"mewwot_rsi9_double"|"mewwot_vol_break") && ticker!="SPY" { // lane K1 (R4 #1209)
-        return Some(Issue{status:"needs_data",note:format!("Saidenberg traded S&P futures. SPY 1-minute bars stand in for them, and only SPY has been run, so no result is published for {ticker}.")});
-    }
     if def.id=="hgrail_bracket" { // R4 #986
         let why=match ticker {
             "SPX" => "On SPX 6.1 percent of the trades change when the two extremes inside one minute are taken in the other order (SPY 2.7, limit 5), and the first-minute open of the cash index is stale.",
