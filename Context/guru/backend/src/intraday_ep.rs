@@ -158,7 +158,7 @@ pub const K46_SPX: &[&str] = &["jraeb_60min"];
 // ---- lane K48 block (5 Nov 2026, decisions #216/#218; authors/titles-1030/K48.tsv; books/n1intra2.rs)
 /// No fixed amount: all four minute tickers (Leibfarth pivots 5-minute, Gandhi 1-minute, Kaufman zones 10-minute, Supreme
 /// Order daily bars sequenced by the minutes).
-pub const K48: &[&str] = &["fot08_fib_pivots", "sgbic_breakout", "kftsm_zones", "vdso_supreme_order"];
+pub const K48: &[&str] = &["fot08_fib_pivots", "sgbic_breakout", "kftsm_zones", "vdso_supreme_order", "kftsm_nbar_breakout" /* K4, R4 #1218 */];
 /// R-Levels (4.00 / 1.15 / 0.10 S&P index points): SPX only (withheld by #177b, intraday_w3::SPX_HELD).
 pub const K48_SPX: &[&str] = &["rsrl_rlevels"];
 // vkdcs_daycare (Day Care, 1.05 / 1.60 S&P points) is coded in books/n1intra2.rs but held: more than 5% of its SPX trades depend

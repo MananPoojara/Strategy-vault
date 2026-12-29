@@ -69,7 +69,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             pd("f1", "f1", 0.45, 0., 2., 0.05), pd("f2", "f2", 0.1, 0., 1., 0.05), pd("xdiv", "xdiv", 3., 1., 10., 1.)],
         "vkdcs_daycare" => vec![pd("flags", "Flag lines: 0 = TradeStation literal (one assignment), 1 = two assignments (intent)", 0., 0., 1., 1.),
             pd("thru", "Fake-through beyond the trigger (S&P points; 105 points)", 1.05, 0.05, 20., 0.05), pd("stop", "Stop from entry (S&P points; 160 points)", 1.6, 0.05, 50., 0.05)],
-        "kftsm_zones" => vec![pd("lag", "Zones from: 0 = yesterday's daily bar (the printed formula and sentence; default, R4 #1212), 1 = as the disc program (avg[1] on a daily Data2: the previous session's zones)", 0., 0., 1., 1.)],
+        "kftsm_zones" => vec![pd("lag", "Zones from: 0 = yesterday's daily bar (the printed formula and sentence; default, R4 #1212), 1 = as the disc program (avg[1] on a daily Data2: the previous session's zones)", 0., 0., 1., 1.), pd("ma21", "1 = zones from 21-day averages of high, low and close, daily: long at a close in Zone 5, out at a close in Zone 6, no short (p.621)", 0., 0., 1., 1.)],
+        "kftsm_nbar_breakout" => vec![pd("n", "Bars in the breakout (p.598: 10)", 10., 2., 100., 1.), pd("bar", "Bar minutes [choice]", 30., 5., 60., 5.)],
         "vdso_supreme_order" => vec![pd("neutral", "Inside (neutral) bars: 1 = leave stops and the reference bar unchanged (p.7), 0 = advance every bar", 1., 0., 1., 1.)],
         _ => return None,
     })
@@ -83,7 +84,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "sgbic_breakout" => gandhi(x, from, to, g("mf1"), g("mf2"), g("target") / 100.0, g("stop") / 100.0, g("wrong").round().max(1.0) as u32),
         "rsrl_rlevels" => rlevels(x, from, to, g("reverse"), g("rangemin"), g("f1"), g("f2"), g("xdiv").max(1.0)),
         "vkdcs_daycare" => daycare(x, from, to, g("flags") >= 0.5, g("thru"), g("stop")),
-        "kftsm_zones" => zones(x, from, to, g("lag") >= 0.5),
+        "kftsm_zones" => if g("ma21") >= 0.5 { zones_ma(x, from, to) } else { zones(x, from, to, g("lag") >= 0.5) },
+        "kftsm_nbar_breakout" => nbar(x, from, to, g("n").round().max(2.) as usize, g("bar").round().clamp(5., 60.) as u16),
         _ => supreme(x, from, to, g("neutral") >= 0.5),
     })
 }
@@ -360,6 +362,49 @@ fn daycare(x: &Ctx, from: usize, to: usize, two: bool, thru: f64, stp: f64) -> V
 
 /// Kaufman / Jackson zones on 10-minute bars (one series; positions carry over days). Exit tags 10 low2 / high2 stop,
 /// 11 midpoint limit.
+/// p.598: always on the side of the last break of the previous n bars, bars running across days; the minutes give the
+/// order, a minute through both levels taking the one nearer its open first.
+fn nbar(x: &Ctx, from: usize, to: usize, n: usize, len: u16) -> Vec<Trade> {
+    let b = series(x, from, to, len);
+    let mut out = vec![];
+    let mut st = St::default();
+    for k in n..b.len() {
+        let hi = b[k - n..k].iter().fold(f64::MIN, |a, z| a.max(z.h));
+        let lo = b[k - n..k].iter().fold(f64::MAX, |a, z| a.min(z.l));
+        st.i = b[k].i;
+        for q in &b[k].m {
+            (st.cm, st.cl) = (q.m, false);
+            let (up, dn) = (q.h > hi, q.l < lo);
+            let first = if up && (!dn || (q.o - hi).abs() <= (q.o - lo).abs()) { 1. } else { -1. };
+            for d in [first, -first] {
+                if (d > 0. && up) || (d < 0. && dn) { st.enter(d, if d > 0. { q.o.max(hi) } else { q.o.min(lo) }, 0, "stop"); }
+            }
+        }
+        st.flush_fm(x, &mut out);
+    }
+    match b.last() { Some(z) => st.finish(&mut out, z.i, z.c), None => {} }
+    out
+}
+/// p.621: the zone levels from 21-day averages through yesterday stand in for yesterday's high, low and close.
+fn zones_ma(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut st = St::default();
+    for i in from.max(21)..=to {
+        let w = &x.r[i - 21..i];
+        let (h, l, c) = (w.iter().map(|r| r.high).sum::<f64>() / 21., w.iter().map(|r| r.low).sum::<f64>() / 21., w.iter().map(|r| r.close).sum::<f64>() / 21.);
+        let avg = (h + l + c) / 3.;
+        let (h1, h2) = (2. * avg - l, avg + h - l);
+        let px = x.r[i].close;
+        st.i = i;
+        st.cl = true;
+        if st.pos.is_some() { if px > h2 { st.exit(px, "close in Zone 6"); } }
+        else if px > h1 && px <= h2 { st.enter(1.0, px, 0, "close"); }
+        st.cl = false;
+        st.flush(&mut out); // daily closes: no fill minute to register
+    }
+    st.finish(&mut out, to, x.r[to].close);
+    out
+}
 fn zones(x: &Ctx, from: usize, to: usize, lag: bool) -> Vec<Trade> {
     let b = series(x, from, to, 10);
     let mut out = vec![];
