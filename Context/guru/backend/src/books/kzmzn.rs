@@ -386,7 +386,7 @@ fn k2_catalogue() -> Vec<StrategyDef> {
         d("kzmzn_hv_nr4_or_ib", "Historical volatility 5/99 under 0.5 with an NR4 or inside day (Connors-Raschke exploration): next day's breakout, out on day 3", "Long/Short", &[
             "E|\"Filter: ColA < 0.5 AND (ColB = 1 OR ColC = 1)\"; \"The high and low are displayed ... to determine the entry points\" (p.586)",
             "X|Protective stop at the other extreme of the setup day; out at the close of day 3 (not printed: the choices of the Connors NR4 card)",
-            "F|Where one day reaches both levels, the 1-minute bars decide the order (SPY, SPX, and NIFTY where held); other markets use the daily-bar order. Not published on DJI, like the near twin sprfs_hvr_nr4ib."],
+            "F|Where one day reaches both levels, the 1-minute bars decide the order (days without minutes: the daily bar path, the extreme nearer the open first). Published on SPY, SPX and NIFTYBANK only (R4 #1157 (3)): other markets have no minute data or stay over 5 % unresolved."],
             "[3 unstated choices, unverified] The page prints only the screen. (1) Stop orders for the next day only, one tick above the high and below the low; (2) protective stop at the opposite one; (3) exit at the close of day 3."),
     ]
 }
