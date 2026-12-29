@@ -56,7 +56,7 @@ fn cards() -> Vec<StrategyDef> {
             "F|'DI is BP/SP ... If BP > SP then DI = SP/BP' (pdf p.527)",
             "E|'When the buying pressure is greater than the selling pressure, the DI is above the zero line' (pdf p.518): buy the cross above zero, sell the cross below it",
             "X|The opposite cross closes and reverses. No stop", "F|Signal on the close, filled at the next open"],
-            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1235): the ratio is drawn around zero as +(1 - SP/BP) when buying pressure is larger and -(1 - BP/SP) when selling pressure is larger; exit on the opposite cross; next-open fill. A day without a price change counts as equal pressure.") },
+            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1235): the ratio is drawn around zero as +(1 - SP/BP) when buying pressure is larger and -(1 - BP/SP) when selling pressure is larger; exit on the opposite cross; next-open fill. A day without a price change counts as equal pressure. As printed, when P is below 1 (a move under a third of the average two-day range) the sign runs against the price move.") },
         d("jjmtafm_feb_break", "Seasonal grains: the February Break (short)", "Ch 14 · Seasonal cycles (pdf p.417)", &[], &[
             "E|'grain and soybean prices usually drop from late December or early January into February' (pdf p.417): short at the close of the first trading day of January",
             "X|Vault reading of 'into February': cover at the close of the first day on or after 28 February. No stop"],
