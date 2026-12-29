@@ -466,7 +466,8 @@ pub fn options_tickers(id:&str)->&'static [&'static str] {
         "otvt_sector_options_overpriced"=>&["NIFTYBANK"], // lane I1 (R4 #303 (3)): the sector index with real option prices
         "fotol_bb_breakout"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // needs the underlying's volume (NSE index files have none): lane IN2 (R4 #340) reads the NIFTY / BANKNIFTY futures volume as a labelled adaptation; lane K29
         "fotol_adjusted_cc"=>&["QQQ"], // $0.20 / $0.40 time-premium amounts on the book's own QQQ options; lane K29
-        "as51_opt_multi_sell"|"as51_opt_oi_buy"|"as51_opt_theta"|"as51_opt_btst"|"as51_opt_3pm"|"as51_opt_straddle"=>&["NIFTY 50"], // lane F2 (R4 #293): NIFTY weekly options, the contract the book names
+        "as51_opt_multi_sell"|"as51_opt_oi_buy"|"as51_opt_theta"|"as51_opt_btst"|"as51_opt_3pm"|"as51_opt_straddle"|"as51_opt_comb_sl"=>&["NIFTY 50"],
+        "as51_opt_mom_sell"=>&["NIFTY 50","NIFTYBANK"], // R4 #1228: Bank Nifty is the book's variation (run on NIFTYBANK, its own options) // lane F2 (R4 #293): NIFTY weekly options, the contract the book names
         "as51_opt_st_sell"|"as51_opt_vwap"|"as51_opt_mom_buy"|"as51_opt_expiry"=>&["NIFTYBANK"], // lane F4 (R4 #300 (6)): BANKNIFTY weekly options, the book's contract
         _=>&["NIFTY 50","NIFTYBANK"], // OISS, spmt_eom_puts, fotol_pullback_calls: need the option's own open/high (India only)
     }
@@ -3876,6 +3877,9 @@ mod tests {
         assert!(check(&def("otvt_cvr1_sell_puts","otvt"),"NIFTY 50",false).is_some());
         // lane F2: Singhal's option rules run on NIFTY weekly 1-minute options only
         for id in crate::books::as51ts::OPT_IDS {
+            if *id=="as51_opt_mom_sell" { // R4 #1228: Bank Nifty is the book's own variation
+                for t in ["NIFTY 50","NIFTYBANK"] {assert!(check(&def(id,"as51ts"),t,false).is_none(),"{id} {t}");} continue;
+            }
             let bnf=crate::books::as51ts::BNF_IDS.contains(id);
             // lane F4: the BANKNIFTY rules run on NIFTYBANK only, the NIFTY rules on NIFTY 50 only
             assert!(check(&def(id,"as51ts"),if bnf {"NIFTY 50"} else {"NIFTYBANK"},false).unwrap().note.contains(if bnf {"BANKNIFTY weekly"} else {"NIFTY weekly"}),"{id}");

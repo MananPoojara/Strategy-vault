@@ -307,6 +307,7 @@ pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_thr
     "as51_opt_straddle", // + lane F2 (R4 #294 (4))
     "otvt_sector_options_overpriced", // + lane I1 (R4 #303 (3)): NIFTY BANK, real BANKNIFTY options
     "as51_opt_st_sell", "as51_opt_vwap", "as51_opt_mom_buy", "as51_opt_expiry",
+    "as51_opt_comb_sl", "as51_opt_mom_sell", // R4 #1228
     "fgtofd_butterfly", "bobb_m1_straddle", // lane K4 (R4 #1056)
     "elm98_full", "elm98_six", "elm98_four", "elm98_two", "optecp_protective_put", "leglien_itm_covered_call", "javivol_skew_trade", "mcmil_skew", "mcmil_strangle",
     "rubpi_box_spread", "rubpi_smile_spread", "rubpi_price_bounds"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute

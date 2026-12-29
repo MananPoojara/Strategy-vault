@@ -51,7 +51,7 @@ macro_rules! data {
 }
 /// Lane F2 (R4 #293): the five NIFTY option rules on real weekly 1-minute option prices (src/optw1.rs).
 pub const OPT_IDS: &[&str] = &["as51_opt_multi_sell", "as51_opt_oi_buy", "as51_opt_theta", "as51_opt_btst", "as51_opt_3pm", "as51_opt_straddle",
-    "as51_opt_st_sell", "as51_opt_vwap", "as51_opt_mom_buy", "as51_opt_expiry"];
+    "as51_opt_st_sell", "as51_opt_vwap", "as51_opt_mom_buy", "as51_opt_expiry", "as51_opt_comb_sl", "as51_opt_mom_sell"];
 /// Lane F4 (R4 #300 (6)): the BANKNIFTY option rules (6.4-6.7); they run on NIFTYBANK only, the others on NIFTY 50 only.
 /// NSE's scheduled short sessions in the BANKNIFTY store's span (Muhurat 2017-2024; the live DR-site Saturdays of 2 Mar and 18 May
 /// 2024): known in advance, so 6.7 does not count them as trading days. Unscheduled halts (10 Jul 2017, 24 Feb 2021) are trading days.
@@ -194,7 +194,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"if the premium is 100, the initial stoploss would be 90 (Sell price- 100, Stoploss- 190)\"; \"it is recommended to exit the strategy at 9:55 a.m. on the expiry day instead of waiting for the expiry time\" (p.353 [PDF 178])",
               "A|Adapted (#297). Unstated in the book, card-specific choices (R4 #408): (1) a spot exactly halfway between hundreds rounds up; (2) '2 days prior' = two trading days before the expiry day, trading days being the NIFTYBANK dates without the scheduled Muhurat and special Saturday sessions (a halt or a data gap still counts); (3) a week whose next day or expiry day is short or has no option minutes is not traded; (4) both legs or neither; (5) each leg is sold at the open of its first traded minute from 10:00; (6) the stop works through the two nights; (7) the advice to skip weeks of very high VIX is not modelled; (8) the nearest weekly expiry. Honest total: 8 card-specific choices. Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): a level order fills at its level, or at a minute's open on a jump; the in-minute path order; a price at a clock time = the open of that minute's bar; no costs; the data window; one option per unit of the index. Read: '2 days prior' = two trading days before the expiry day (the book's table enters on Mondays when the expiry is on a Wednesday or follows a holiday, p.353); trading days = the vault's NIFTYBANK dates except NSE's scheduled Muhurat and special Saturday sessions (listed in as51ts::BN_SCHEDULED; a position is held across one, its value carried); an unscheduled trading halt or a data gap is still a trading day, so the entry never depends on later days; a week whose next day or expiry day is short or has no option minutes in the source is not traded and noted (in the store: the 24 Feb 2021 halt and 8 Feb 2023); both legs or neither: a week where either strike is not listed or has no trade from 10:00 is not traded and noted; the spot at 10:00 = the open of the 10:00 minute, rounded to the nearest 100; each leg sold at the open of its first traded minute from 10:00; stop at 1.9 x entry per leg, working through the two nights (a gap above it fills at the open); out at the open of 9:55 on the expiry day; the advice to skip weeks of very high VIX (p.353) is not modelled [Declared readings].", OPTMIN_BN],
             OPTNOTE_BN),
-        held!("as51_opt_comb_sl", "6.8 Combined stoploss straddle", "E|Short straddle / strangle with a combined premium stop (p.355-359 [PDF 179-181])", "Held (lane F2, R4 #294 (4) re-read, 13 Nov 2026): the data are held (NIFTY weekly 1-minute options), but the strikes are not defined: the chapter sells 'out-of-the-money (OTM) call and put options' at 9:30 with a combined stop of 40 points and an exit at 3:15 (p.355-356), and never says how far out of the money; its only example sells a 19800 call and a 19800 put of 28 Sep 2023 (p.355), the same strike for both legs. Choosing the distance would be our value (#36)."),
+        def!("as51_opt_comb_sl", "6.8 Combined stoploss: sell the NIFTY weekly call and put at 9:30; buy both back when their premiums together are 40 points above the premium received; out at 3:15 pm", "Long/Short", Status::Live,
+            &["E|\"The strategy centres around selling out-of-the-money (OTM) call and put options ... at 9:30 a.m. ... we set a combined stoploss of 40 points ... if the call and put options each provide a premium of 100 points, the total premium collected amounts to 200 points. We will exit the trade only when the combined premium reaches 240 points ... We hold the position until 3:15 p.m.\" (p.355-356 [PDF 179])",
+              "X|\"We will exit the trade only when the combined premium reaches 240 points ... We hold the position until 3:15 p.m.\" (p.355-356 [PDF 179]): both legs are bought back on the combined stop, else at 3:15 pm.",
+              "A|Read (R4 #1228): the text says out of the money and names no distance; its printed example sells one strike, the 19800 call and the 19800 put of 28 Sep 2023. Default = the example: the nearest strike to the index for both legs (otm = 1 or 2 moves the call up and the put down that many listed strikes, off by default). Both legs sold at 9:30, both or neither; the combined premium (each leg's last traded price) is checked at each minute's close and both are bought back at those prices when it is 40 points or more above the premium received. Choices, labelled: (1) the nearest strike; (2) the nearest weekly expiry; (3) the check at minute closes. Engine-wide conventions: a price at a clock time = the open of that minute's bar; no costs; one option per unit of the index.", OPTMIN],
+            OPTNOTE),
         def!("as51_opt_theta", "6.9 Theta decay: sell the NIFTY weekly ATM call and put at 9:30, stop 25% each, re-sell the new ATM leg after a stop (at most 3 trades a day); out 3:15 pm", "Long/Short", Status::Live,
             &["E|\"The strategy typically begins at 9:30 a.m. ... Traders identify the current spot price of a particular index or stock, such as the Nifty, and select the ATM call and put options accordingly. One lot of each option is sold to initiate the strategy\" (p.359 [PDF 181]); \"if either the call or put option hits the predetermined stoploss level, the trader exits that particular leg of the trade. Subsequently, at 10:34 a.m., the trader reenters the trade by selling the new ATM call or put option, placing another stop-loss order at 25% above the entry price\" (p.360)",
               "X|\"a stoploss order is placed at 25% above the entry price for both the call and put options\" (p.359); \"Throughout the day, a maximum of 3 trades can be executed, and all positions are closed by 3:15 p.m. since it is an intraday strategy\" (p.360)",
@@ -210,7 +214,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"since there is just 30 minutes remaining, we will put the stop loss on only the premium legs (Rs 150). We can put a small stoploss of 9% of the entry price. We may even do trailing of the stoploss ... We may exit all legs at 3:29 PM\" (p.367)",
               "A|Read: the nearest weekly expiry; at 15:00 the ATM strike (listed as call and put nearest the spot; tie: lower) and, per type, the contract whose 15:00 price is nearest Rs 150 (tie: lower strike; when it is the ATM contract both legs are kept); each leg sold when its price falls to 0.95 x its 15:00 price (a sell order working 15:00 to 15:28); stop 1.09 x entry on the Rs 150 legs only; the optional trailing ('We may even do trailing') is not modelled; out at the open of 15:29. Unstated in the book, card-specific choices (R4 #408): (1) the nearest weekly expiry; (2) the ATM strike tie: lower; (3) the Rs 150 contract tie: lower strike; (4) when the contract nearest Rs 150 is the ATM contract both legs are kept; (5) the sell order works from 15:00 to 15:28; (6) the optional trailing is not modelled. Honest total: 6 card-specific choices. Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): a level order fills at its level, or at a minute's open on a jump; the in-minute path order; a price at a clock time = the open of that minute's bar; no costs; the data window; one option per unit of the index. [Declared readings].", OPTMIN],
             OPTNOTE),
-        held!("as51_opt_mom_sell", "6.12 Momentum option selling", "E|Intraday momentum option selling (p.371-377 [PDF 187-190])", "Held (lane F2, 13 Nov 2026): the NIFTY weekly 1-minute prices it needs are now held, but the chapter prints no exit time and no target: the 40% stop and the stop moved to the entry are the only exits (p.371-373), and the vault does not invent an exit."),
+        def!("as51_opt_mom_sell", "6.12 Momentum option selling: at 10 am watch the NIFTY weekly ATM call and put; sell each one that falls 10%; 40% stop; one stop hit moves the other to its sale price; out at 3:15 pm", "Long/Short", Status::Live,
+            &["E|\"At 10:00 a.m., the Nifty At-The-Money call and put options are analyzed each day ... a 10% downward movement in the price of the option ... entry can be in both the legs ... Each option trade has an individual stoploss set at 40%. If the stoploss for one option is hit, the stoploss for the other option is adjusted back to the entry price.\" (p.371-373 [PDF 187-188])",
+              "X|Variations, off by default (p.375 [PDF 189]): start 9:30 or 9:45; stop 25%; Bank Nifty (run on NIFTY BANK: its own options are used). In- or out-of-the-money strikes are named without a distance: not modelled.",
+              "A|Read (R4 #1228): the strike is the listed one nearest the index at the start time; each leg is sold when its price falls to 0.90 x its price then. When one stop is hit, an open other leg's stop moves to its sale price; if that leg already trades at or above its sale price it is bought back at its next traded minute; a leg not yet sold keeps its own 40% stop. Choices, labelled: (1) out at 3:15 pm, as the other intraday option chapters of this book (p.355, p.359); (2) the nearest strike; (3) the nearest weekly expiry. Engine-wide conventions: a level order fills at its level, or at a minute's open on a jump; a price at a clock time = the open of that minute's bar; no costs; one option per unit of the index.", OPTMIN],
+            OPTNOTE),
         def!("as51_opt_straddle", "6.13 Swing buying: buy the NIFTY weekly ATM straddle at 3:30 pm Thursday; 50% stop per leg, trail the survivor at half its premium; out on the 2nd trading day", "Long/Short", Status::Live,
             &["E|\"Buying straddle with a week-to-week an at-the-money (ATM) expiry is the tactic in question. The rationale for initiating the trade around 3:30 p.m. on a Thursday\" (p.377 [PDF 190]); \"Holding Period - 2-3 days; Execution- 3:30 p.m. on a Thursday\" (p.378)",
               "X|\"The initial for both the options will be 50% of premium. For example: If the ATM call option is of 100, the stoploss will be at 50\"; \"If one stoploss order is triggered while the other option is still active, it is recommended to trail the stoploss order of the active option. The trailing stoploss level need increase by half the amount of option premium. If the call option's stoploss level is triggered, and the put option's premium is 170, the new following stoploss level for the put option is 85\" (p.379 [PDF 191])",
@@ -281,6 +289,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             pd("prem", "Premium legs: price sought at 15:00, Rs (150)", 150., 10., 1000., 10.)],
         "as51_opt_straddle" => vec![pd("sl", "Stop, % below entry (50)", 50., 5., 95., 5.), pd("trail", "Survivor's trailing stop, % of its price (50)", 50., 5., 95., 5.),
             pd("hold", "Exit on this trading day after entry (2; the book: 2-3 days, its table exits on the 2nd)", 2., 1., 5., 1.)],
+        "as51_opt_comb_sl" => vec![pd("pts", "Combined stop, points above the premium received (40)", 40., 5., 500., 5.), pd("otm", "Listed strikes out of the money, each leg (0 = the printed example)", 0., 0., 2., 1.)],
+        "as51_opt_mom_sell" => vec![pd("start", "Start, minutes after 9:15 (45 = 10:00; the book's variations 15 = 9:30, 30 = 9:45)", 45., 15., 45., 15.), pd("sl", "Stop, % above the sale price (40; variation 25)", 40., 5., 200., 5.)],
         // lane F4 (R4 #300 (6)): BANKNIFTY option rules on weekly 1-minute prices
         "as51_opt_st_sell" => vec![pd("atr", "Supertrend ATR length (7, the book's chart)", 7., 2., 50., 1.), pd("fac", "Supertrend factor (3)", 3., 0.5, 10., 0.5),
             pd("last", "Last new position, minutes after 9:15 (360 = 15:15)", 360., 5., 370., 5.)],
@@ -986,9 +996,9 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
 }
 
 /// The weekly 1-minute store a rule may read on `ticker`: each rule trades its own market's options, the NIFTY rules on NIFTY 50,
-/// the BANKNIFTY rules (lane F4) on NIFTYBANK (None: another market, or no store).
+/// the BANKNIFTY rules (lane F4) on NIFTYBANK; as51_opt_mom_sell on either, each on its own options (None: another market, or no store).
 pub fn rule_store(id: &str, ticker: &str) -> Option<&'static crate::optw1::Store> {
-    (ticker == if BNF_IDS.contains(&id) { "NIFTYBANK" } else { "NIFTY 50" }).then(|| crate::optw1::store(ticker)).flatten()
+    (ticker == if BNF_IDS.contains(&id) { "NIFTYBANK" } else { "NIFTY 50" } || (id == "as51_opt_mom_sell" && ticker == "NIFTYBANK")).then(|| crate::optw1::store(ticker)).flatten()
 }
 
 fn positions_in(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, st: &crate::optw1::Store, next_store: Option<&crate::optw1::Store>) -> Result<Vec<crate::options::Pos>, String> {
@@ -1422,6 +1432,53 @@ fn positions_in(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, st: &crat
                     };
                     if let Some(z) = pos { out.push(z); }
                 }
+            }
+            "as51_opt_comb_sl" => {
+                let (pts, otm) = (g("pts"), g("otm").round() as isize);
+                let mut legs = Vec::new();
+                if let Some(k0) = d.atm(T0930) {
+                    for (put, step) in [(false, otm), (true, -otm)] {
+                        let v = d.strikes(put);
+                        let Some(j) = v.iter().position(|c| c.0 == k0) else { continue };
+                        let Some(&(_, ci)) = v.get((j as isize + step) as usize) else { continue };
+                        if (T0930..T1515).any(|m| d.bars[ci][m].is_some()) { legs.push(short(ci, St::Timed { at: T0930, until: T1515 - 1 })); }
+                    }
+                }
+                if legs.len() < 2 { notes.push((i, format!("{date}: the call or the put had no trade from 9:30, not traded"))); i += 1; continue; }
+                crate::optw1::walk(&d, &mut legs, T0930, &mut |m, ls| {
+                    let (Some((a, _)), Some((b, _))) = (ls[0].entry(), ls[1].entry()) else { return };
+                    if m >= T1515 { return; }
+                    let last = |ci: usize| d.bars[ci][..=m].iter().rev().find_map(|z| *z).map(|z| z.c);
+                    let (Some(x0), Some(x1)) = (last(ls[0].ci), last(ls[1].ci)) else { return };
+                    if x0 + x1 >= a + b + pts - 1e-9 {
+                        ls[0].close(x0, m, "combined stop");
+                        ls[1].close(x1, m, "combined stop");
+                    }
+                });
+                day_pos(x, &d, i, &mut legs, &mut out);
+            }
+            "as51_opt_mom_sell" => {
+                let (start, sl) = (g("start").round() as usize, g("sl") / 100.0);
+                let mut legs = Vec::new();
+                if let Some(k0) = d.atm(start) {
+                    for put in [false, true] {
+                        let Some(ci) = d.ci(k0, put) else { continue };
+                        let Some(p0) = d.price_at(ci, start) else { continue };
+                        let mut l = short(ci, St::Trigger { lv: p0 * 0.9, up: false, from: start, until: T1515 - 1 });
+                        (l.stop, l.prev) = (sl, p0);
+                        legs.push(l);
+                    }
+                }
+                let mut seen = vec![false; legs.len()];
+                crate::optw1::walk(&d, &mut legs, start, &mut |m, ls| {
+                    for j in 0..ls.len() {
+                        if seen[j] || !matches!(ls[j].st, St::Done { .. }) { continue; }
+                        seen[j] = true;
+                        if !matches!(&ls[j].st, St::Done { why, .. } if why == "stop") { continue; }
+                        for (o, l) in ls.iter_mut().enumerate() { if o != j { l.stop_to_entry(m); } }
+                    }
+                });
+                day_pos(x, &d, i, &mut legs, &mut out);
             }
             _ => { // as51_opt_3pm
                 let (drop, sl, prem) = (g("drop") / 100.0, g("sl") / 100.0, g("prem"));
