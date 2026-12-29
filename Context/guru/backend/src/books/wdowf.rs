@@ -29,6 +29,14 @@ const PLAN_RULES: [&str; 11] = [SIGNALS[0], SIGNALS[1], SIGNALS[2], SIGNALS[3], 
 const REV_RULES: [&str; 7] = [SIGNALS[0], SIGNALS[1], SIGNALS[2], SIGNALS[3], SIGNALS[4], SIGNALS[5],
     "X|Hold until the opposite Reversal Signal, then reverse (no stops) - the book's Plan #1, which it does NOT recommend"];
 
+// the stocks signals and plan (p.235: identical), plus the three commodity lines
+const COMMODITY_RULES: [&str; 14] = [
+    "F|\"One-Way Formula in commodities is identical to the procedure in stocks except: 1. Daily data is used instead of weekly. 2. The Profit Factor (PF) is based on average margin requirements instead of square roots\" p.235",
+    SIGNALS[0], SIGNALS[1], SIGNALS[2], SIGNALS[3], SIGNALS[4], SIGNALS[5], PLAN[0], PLAN[1], PLAN[2], PLAN[3], PLAN[4],
+    "X|\"The Profit Factor is simply 30% of the basic margin\"; Fund L / Fund S schedules as in stocks p.239-240",
+    "F|\"We do not enter into any new trade after the 20th of the month preceding the Delivery Month\"; \"We close out any open trade at the closing price of the day before the Delivery Month\" p.236-237",
+];
+
 const PLAN_NOTE: &str = "Stock procedure on the index (instrument swap): weekly bars built from the daily rows (Mon-Sun weeks; the last, possibly incomplete, week counts). Up to 4 lots (L1, L2, S1, S2) are held at once, each reported as its own trade with weight 1 (per-lot return), so trades OVERLAP and the equity curve is not meaningful - use trade statistics. Lot returns are on equal capital per lot (the book: four equal parts). PF: the printed table (1.5..150) used literally; above 150 the same rule extended with its stated derivation (row prices (PF-0.25)^2, PF steps of 1/2) - an extrapolation, since the book's table stops at $150. Stop/target offsets are exact multiples of PF (the table rounds to $1/8). Stops are checked on daily bars from the day after entry; paper profit uses daily highs (lows for shorts) and a new stop applies from the next day; stop before target on one day; a gap through a level fills at the open. Book silent (necessary assumptions): at the data start the Maintrend is unknown, so Maintrend Low/High are measured from the first bar and the first Reversal Signal in either direction starts trading; a newer Preliminary Signal replaces an older one; equal-range ties are taken at the earliest week. India: same weekly rules on NIFTY (rupee prices into the square-root table).";
 
 const REV_NOTE: &str = "Reversal Signals only, whole capital, stop-and-reverse - the One-Way signal engine without the Operating Plan (Gains in Grains Plan #1, which Dunnigan tested and rejected as an operating plan: \"It is not good practice to buy and then sit back and do nothing until a sell signal appears\", p.224). Included to show the signals alone; NOT the book's recommended plan. Weekly bars, entries at the week's close; one position at a time.";
@@ -44,11 +52,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![
         d("wdowf_plan", "One-Way Formula · stocks Operating Plan (4 lots, weekly)", "Long/Short", Live, &PLAN_RULES, PLAN_NOTE),
         d("wdowf_reversal", "One-Way Formula · Reversal Signals only (no Operating Plan)", "Long/Short", Live, &REV_RULES, REV_NOTE),
-        d("wdowf_commodity", "One-Way Formula · commodities (daily, margin-based PF)", "Long/Short", Live, &[
-            "F|\"One-Way Formula in commodities is identical to the procedure in stocks except: 1. Daily data is used instead of weekly. 2. The Profit Factor (PF) is based on average margin requirements instead of square roots\" p.235",
-            "X|\"The Profit Factor is simply 30% of the basic margin\"; Fund L / Fund S schedules as in stocks p.239-240",
-            "F|\"We do not enter into any new trade after the 20th of the month preceding the Delivery Month\"; \"We close out any open trade at the closing price of the day before the Delivery Month\" p.236-237",
-        ], COMMODITY_NOTE),
+        d("wdowf_commodity", "One-Way Formula · commodities (daily, margin-based PF)", "Long/Short", Live, &COMMODITY_RULES, COMMODITY_NOTE),
     ]
 }
 
