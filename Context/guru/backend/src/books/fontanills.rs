@@ -477,7 +477,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
 }
 
 /// Implied volatility of the at-the-money straddle (Brenner-Subrahmanyam: exact enough at the money), None when it did not trade.
-fn atm_iv(day: &[crate::options::Q], s: f64, e: u32, years: f64) -> Option<(f64, f64, f64, f64)> {
+pub(crate) fn atm_iv(day: &[crate::options::Q], s: f64, e: u32, years: f64) -> Option<(f64, f64, f64, f64)> {
     use crate::options::{self as opt, Contract};
     let k = opt::nearest(&opt::strikes(day, e, false), s)?;
     let px = |put| opt::find(day, Contract { expiry: e, put, strike: k }).and_then(|q| q.fill_close());
