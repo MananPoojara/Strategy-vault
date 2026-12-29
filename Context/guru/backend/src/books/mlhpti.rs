@@ -249,10 +249,10 @@ mod tests {
 
     #[test]
     fn gap_day_stops_under_the_first_half_hour_low_and_takes_the_range_target() {
-        let row = |d: &str| crate::connors::Row { date: d.into(), ticker: "SPY".into(), open: 99., high: 101., low: 98., close: 100., ..Default::default() };
+        let row = |d: &str| crate::Row { date: d.into(), ticker: "SPY".into(), open: 99., high: 101., low: 98., close: 100., volume: None };
         let r = vec![row("2024-01-02")];
         let x = Ctx::new(&r, &r, &[]);
-        let q = |m, o: f64, h: f64, l: f64, c: f64| Bar1 { m, o, h, l, c, ..Default::default() };
+        let q = |m, o: f64, h: f64, l: f64, c: f64| Bar1 { m, o, h, l, c };
         let mut m = vec![q(570, 99., 100., 98., 99.5), q(600, 99.5, 99.6, 99.4, 99.5), q(601, 99.5, 99.6, 97.9, 98.)];
         let run = |m: &[Bar1]| { let mut t = T { x: &x, out: vec![] }; gap_day(&mut t, 0, m, 1, 100., 5., 0.01); t.out };
         assert!((run(&m)[0].exit_px - 97.99).abs() < 1e-9);
