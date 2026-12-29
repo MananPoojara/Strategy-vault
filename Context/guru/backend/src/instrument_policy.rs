@@ -2252,7 +2252,7 @@ mod tests {
             // the newer entry must admit only these ids, and the book's other routes must not admit them.
             const NEW_IDS:&[&str]=&["sbma_p73_rsi34","sbma_p73_rsi51_short","sbma_p73_200_rsi65","fejmma_barnes_5pct","kfsc_stoch","ch_ntt_qstick_zero","ch_ntt_cmo_zero","ch_ntt_cmo_ma",crate::books::nkms2::CHAIKIN_ID,"gtlypt_rsi12_ma45","gtlypt_obv_ma39" /* R4 #1018: gtlypt::ADMISSION_OSC */,"kfsc_regression_band"];
             let new_entry=admitted.iter().all(|d|NEW_IDS.contains(&d.id));
-            for d in all.iter().filter(|d|books.contains(&d.book) && !SHARED.contains(&d.book) && !crate::intraday_ep::m1(d.id) && reviewed_cash_rule(d)!=(a.reviewed)(d)
+            for d in all.iter().filter(|d|books.contains(&d.book) && !SHARED.contains(&d.book) && !crate::intraday_ep::m1(d.id) && !(d.book=="atm10" && crate::intraday_ep::id(d.id)) && reviewed_cash_rule(d)!=(a.reviewed)(d)
                 && !(new_entry && NEW_IDS.contains(&d.id) && crate::books::ADMISSIONS.iter().any(|o|!std::ptr::eq(*o,*a) && (o.reviewed)(d))) && !(new_entry && !NEW_IDS.contains(&d.id)) && !(!new_entry && NEW_IDS.contains(&d.id))) {other.push((d.book,d.id));}
             for d in admitted {
                 assert_eq!(admission(d).map(|x|x.label),Some(a.label),"{}",d.id);
@@ -2507,7 +2507,7 @@ mod tests {
         // + atm00_fourplay, admitted by books::units::ADMISSION (multi-unit account, lane K44)
         let mut want:Vec<&str>=atm00::REVIEWED.iter().chain(atm01::REVIEWED.iter()).chain(atm02::REVIEWED.iter()).chain(atm10::REVIEWED.iter()).chain(["atm00_fourplay"].iter()).copied().collect();
         assert!(!atm00::REVIEWED.contains(&"atm00_fourplay") && held_reason("atm00_fourplay").is_none());
-        let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d) && !crate::intraday_ep::m1(d.id)).map(|d|d.id).collect(); // lane I2: M1 futures cards are admitted by the M1 route, not this table
+        let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d) && !crate::intraday_ep::id(d.id) && !crate::intraday_ep::m1(d.id)).map(|d|d.id).collect(); // atm10 minute cards come in by the intraday block; lane I2: M1 futures cards are admitted by the M1 route, not this table
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
             if d.id=="atm01_beta" { // R4 #442: stock-only rule (beta against the market index): refused on indices and ETFs, admitted on actual stocks
