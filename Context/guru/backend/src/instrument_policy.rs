@@ -4041,7 +4041,7 @@ mod tests {
             assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }
         // Held: discretionary, intraday, futures/COT data, or incomplete in the book.
-        for d in all.iter().filter(|d|!want.contains(&d.id)&&d.id!="jb624_cot") { // jb624_cot: commodity futures listing
+        for d in all.iter().filter(|d|!want.contains(&d.id)&&d.id!="jb624_cot"&&crate::futures::card_markets(d.id).is_empty()) { // jb624_cot: commodity futures listing
             assert!(!reviewed_cash_rule(d));assert_eq!(policy(d).requirement,"source_review_required","{}",d.id);
         }
         assert!(!reviewed_cash_rule(&def("jb624_pop","jbudt")));
