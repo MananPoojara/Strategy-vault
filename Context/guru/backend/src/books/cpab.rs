@@ -626,13 +626,13 @@ mod tests {
         assert_eq!(t.len(), 1);
         assert!(t[0].dir > 0. && t[0].legs[0].px > 111.5);
         assert!(run(BBU, &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
-        // the height target (off by default) sells at highest high + height
+        // the height target (off by default): highest high + height = 135.3, and the bar that reaches it opens at 136 (R4 #910)
         let mut r = r.clone();
         for i in 0..30 { let v = 126. + 2. * i as f64; r.push(Row { date: format!("2001-01-{:02}", 1 + i), open: v, high: v + 0.1, low: v - 0.1, close: v, ..r[0].clone() }); }
         let x = Ctx::new(&r, &r, &[]);
         let on: Params = [("target".to_string(), 1.)].into_iter().collect();
         let t = run(BTU, &x, 0, r.len() - 1, &on).unwrap();
-        assert!(t[0].reason == "target" && (t[0].exit_px - (111.6 + 111.6 - 87.9)).abs() < 1e-6, "{}", t[0].exit_px);
+        assert!(t[0].reason == "target" && (t[0].exit_px - 136.).abs() < 1e-6, "{}", t[0].exit_px);
         assert!(run(BTU, &x, 0, r.len() - 1, &Params::new()).unwrap()[0].open);
     }
 
