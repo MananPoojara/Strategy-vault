@@ -135,7 +135,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
-        "fgitc_volex" | "fgitsm_revvolex" => vec![p("n", "ATR days (book: 9)", 9., 2., 50., 1.), p("m", "ATR multiple (book: 1.3)", 1.3, 0.1, 5., 0.1)],
+        "fgitsm_revvolex" => vec![p("n", "ATR days (book: 9)", 9., 2., 50., 1.), p("m", "ATR multiple (book: 1.3)", 1.3, 0.1, 5., 0.1)],
+        "fgitc_volex" => vec![p("n", "ATR days (book: 9)", 9., 2., 50., 1.), p("m", "ATR multiple (book: 1.3)", 1.3, 0.1, 5., 0.1),
+            p("exit", "Exit: 0 = opposite signal (the card); 1 = point-and-figure exit rules of pdf 189 (band break with the chart reversed); 2 = the chapter summary (chart reversal alone). 1-point boxes, 3-box reversal", 0., 0., 2., 1.)],
         "fgitc_rocadx" => vec![p("roc", "ROC days (book: 20)", 20., 2., 100., 1.), p("ma", "ROC average days (book: 5)", 5., 1., 50., 1.), p("adx", "ADX above (book: 18)", 18., 0., 60., 1.),
             p("setting", "0 = the card; 1 = Table 14.6 (13/20, ADX rising 3, falling 3, stop 13%); 2 = Table 9.7 system 1 (13/20, rising 3, falling 5, stop 15%); 3 = system 6 (8/20, falling 5, stop 15%)", 0., 0., 3., 1.)],
         "fgitc_qqqvol" => vec![p("target", "Profit target % (book: 3.5)", 3.5, 0.5, 20., 0.5)],
@@ -169,6 +171,18 @@ fn atr(x: &Ctx, n: usize) -> Vec<f64> {
 }
 
 /// +1 / -1 by a > b / a < b, kept on ties; None until the first difference.
+/// Point-and-figure column (+1 X, -1 O) after each close: 1-point boxes, three-box reversal.
+fn pnf_column(c: &[f64]) -> Vec<i8> {
+    let Some(&first) = c.first() else { return vec![] };
+    let (mut col, mut ext) = (1i8, first.floor());
+    c.iter().map(|&v| {
+        if col > 0 {
+            if v.floor() > ext { ext = v.floor(); } else if v.ceil() <= ext - 3. { col = -1; ext = v.ceil(); }
+        } else if v.ceil() < ext { ext = v.ceil(); } else if v.floor() >= ext + 3. { col = 1; ext = v.floor(); }
+        col
+    }).collect()
+}
+
 fn state(a: &[f64], b: &[f64]) -> Vec<Option<i8>> {
     let mut cur = None;
     a.iter().zip(b).map(|(&u, &v)| { if u.is_finite() && v.is_finite() && u != v { cur = Some(if u > v { 1 } else { -1 }); } cur }).collect()
@@ -200,7 +214,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "fgitc_volex" | "fgitsm_revvolex" => {
             let (a, m) = (atr(x, ni("n", 9.)), g("m", 1.3));
             let rev = id == "fgitsm_revvolex";
+            // exit=1/2: the point-and-figure exit of pdf 188-189 (1-point boxes, three-box reversal, on closes)
+            let exit = if rev { 0 } else { g("exit", 0.).round() as u8 };
+            let col = if exit > 0 { pnf_column(c) } else { vec![] };
             for i in start..=to {
+                if exit == 2 && cur.as_ref().is_some_and(|t| t.dir != col[i] as f64) {
+                    if let Some(t) = cur.take() { close(t, i, c[i], i, "point-and-figure column reversed", &mut out); }
+                }
                 if !a[i - 1].is_finite() { continue; }
                 let (ub, lb) = (h[i - 1] + m * a[i - 1], l[i - 1] - m * a[i - 1]);
                 let (up, dn) = (h[i] > ub, l[i] < lb);
@@ -208,8 +228,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     if up == dn { continue; }
                     let (d, px) = if up { (1., o[i].max(ub)) } else { (-1., o[i].min(lb)) };
                     if cur.as_ref().is_some_and(|t| t.dir == d) { continue; }
+                    // Exit Rules of pdf 189: the band break closes a position only with the chart in the other column
+                    if exit == 1 && cur.is_some() && col[i] as f64 != d { continue; }
+                    // a reversal is known only at the close, so what depends on it fills there
+                    let at_close = (exit == 1 && cur.is_some()) || (exit == 2 && i > 0 && col[i] != col[i - 1]);
+                    let (px, kind) = if at_close { (c[i], "close") } else { (px, "stop") };
                     if let Some(t) = cur.take() { close(t, i, px, i, "opposite band broken", &mut out); }
-                    cur = Some(trade(d, i, px, "stop", i));
+                    cur = Some(trade(d, i, px, kind, i));
                 } else {
                     if let Some(t) = cur.take() {
                         let e = t.legs[0].px;
