@@ -586,7 +586,7 @@ fn directional_parabolic(x: &Ctx, from: usize, to: usize, level_only: bool, revi
             let both = 100. * pdi[i - 1].max(ndi[i - 1]);
             if adx[i - 1] > both && adx[i] < adx[i - 1] { b.at_close(i, 0, "ADX turns down above both DM lines"); }
         }
-        if pdi[i].is_finite() && pdi[i] != ndi[i] {
+        if pdi[i].is_finite() && (pdi[i] - ndi[i]).abs() > 1e-12 { // equal sums differ by float noise
             let now = pdi[i] > ndi[i];
             if up.map_or(false, |u| u != now) { cross = Some(if now { (1, h[i]) } else { (-1, l[i]) }); }
             up = Some(now);

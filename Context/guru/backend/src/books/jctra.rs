@@ -131,7 +131,8 @@ fn joint_high(x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>>
     // last bar of every finished week (the running week has no close yet)
     let week = |i: usize| crate::books::atm00::week_of(&x.r[i].date);
     let ends: Vec<usize> = (0..x.r.len() - 1).filter(|&i| week(i) != week(i + 1)).collect();
-    let high = |s: &[f64], w: usize| w >= 52 && s[ends[w]].is_finite() && ends[w - 52..w].iter().all(|&i| s[i] <= s[ends[w]]);
+    // a week-end missing from the file (NYSE composite, 1984-11-23) is skipped; at least 50 of the 52 must be there
+    let high = |s: &[f64], w: usize| w >= 52 && s[ends[w]].is_finite() && ends[w - 52..w].iter().all(|&i| !(s[i] > s[ends[w]])) && ends[w - 52..w].iter().filter(|&&i| s[i].is_finite()).count() >= 50;
     let (mut out, mut last, mut pos) = (Vec::new(), None::<usize>, None::<(usize, usize)>); // pos = entry bar, entry week
     for (w, &i) in ends.iter().enumerate() {
         if i > to { break; }
