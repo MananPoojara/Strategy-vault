@@ -212,7 +212,17 @@ mod tests {
     use super::*;
     use crate::Row;
     #[test]
-    fn archive_rules_of_r4_1236_run() { super::super::nijat::tests::sane(run, &REVIEWED[2..]); }
+    fn archive_rules_of_r4_1236_run() {
+        let ids: Vec<&str> = REVIEWED[2..].iter().copied().filter(|id| *id != "kzmsf_goedde").collect();
+        super::super::nijat::tests::sane(run, &ids);
+        // the screen wants a slope above 0.5 % a day with the close 5-15 % under its line: a steep rise with deep swings
+        let c = |i: usize| 100. * (0.008 * i as f64 + 0.18 * (i as f64 / 7.).sin()).exp();
+        let r = (0..1000).map(|i| {
+            let (o, c) = (c(i.saturating_sub(1)), c(i));
+            Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: o, high: o.max(c) * 1.01, low: o.min(c) * 0.99, close: c, volume: None }
+        }).collect();
+        super::super::nijat::tests::sane_on(r, run, &["kzmsf_goedde"]);
+    }
     #[test]
     fn no_name_1_exits_below_the_low_of_the_highest_bar() {
         // (high, low, close): rising run, entry signal, a new high bar, then a close below that bar's low

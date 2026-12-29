@@ -66,8 +66,8 @@ pub mod tests {
         }).collect()
     }
     /// Every reviewed id of a module trades on the synthetic bars, with sane fills (inside the bar) and no overlap.
-    pub fn sane(run: fn(&str, &Ctx, usize, usize, &Params) -> Option<Vec<Trade>>, ids: &[&str]) {
-        let r = bars(1500);
+    pub fn sane(run: fn(&str, &Ctx, usize, usize, &Params) -> Option<Vec<Trade>>, ids: &[&str]) { sane_on(bars(1500), run, ids) }
+    pub fn sane_on(r: Vec<Row>, run: fn(&str, &Ctx, usize, usize, &Params) -> Option<Vec<Trade>>, ids: &[&str]) {
         let x = Ctx::new(&r, &r, &[]);
         for id in ids {
             let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();

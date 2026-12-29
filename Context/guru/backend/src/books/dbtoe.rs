@@ -14,13 +14,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, rules, notes| sdef(BOOK, id, name, GROUP, "Long/Short", Status::Live, rules, notes);
     vec![
         d("dbtoe_composite", "10/40 averages with a rising 5-day average, stop and reverse",
-            &["E|Rule 2 (pdf p.13): long if the 10-day average is at or above the 40-day one and the 5-day average is above yesterday's, else short"],
+            &["E|Rule 2 (pdf p.13): long if the 10-day average is at or above the 40-day one and the 5-day average is above yesterday's, else short", "X|The opposite signal closes and reverses; no stop is printed"],
             "The book prints this rule as an example of what it criticises; no result is shown. Unstated (1): \"else short\" includes the days when only one of the two tests holds. Next-open fills."),
         d("dbtoe_nday_fade", "New 20-day low buys, new 20-day high sells",
-            &["E|Rule 9 (pdf p.14): long if the low is the lowest low of n days, short if it is the highest (the page prints L there; read as the high)"],
+            &["E|Rule 9 (pdf p.14): long if the low is the lowest low of n days, short if it is the highest (the page prints L there; read as the high)", "X|The opposite signal closes and reverses; no stop is printed"],
             "The book prints this rule as an example of what it criticises; no result is shown. Unstated (3): n = 20; the short side reads the high; a position stays until the opposite signal. A day making both does nothing. Next-open fills."),
         d("dbtoe_stoch_zone", "Stochastic %K and %D both beyond 10 / 90",
-            &["E|Rule 6 (pdf p.14): long if %K and %D are below 0.1 and %D is at or above %K; short if both are above 0.9 and %D is at or below %K (the page calls the levels examples)"],
+            &["E|Rule 6 (pdf p.14): long if %K and %D are below 0.1 and %D is at or above %K; short if both are above 0.9 and %D is at or below %K (the page calls the levels examples)", "X|The opposite signal closes and reverses; no stop is printed"],
             "The book prints this rule as an example of what it criticises; no result is shown. Unstated (3): 14-day stochastic; %D = 3-day simple average of %K; a position stays until the opposite signal. Next-open fills."),
     ]
 }
