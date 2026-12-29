@@ -122,9 +122,21 @@ fn held(x: &Ctx, from: usize, to: usize, want: &Sig, why: &str) -> Vec<Trade> {
 
 fn sign(v: f64) -> f64 { if v > 0. { 1. } else if v < 0. { -1. } else { 0. } }
 
-/// dot[t] = average of (H+L+C)/3 of days t-2..t (NaN before).
+/// Average of (H+L+C)/3 over three days of (high, low, close). The nine prices are summed and snapped to a millionth
+/// before one division, so equal dots (and a close equal to a dot) compare equal: an unchanged dot keeps the direction.
+fn dot(days: impl Iterator<Item = (f64, f64, f64)>) -> f64 { (days.map(|(h, l, c)| h + l + c).sum::<f64>() * 1e6).round() / 9e6 }
+
+/// dot[t] = the dot of days t-2..t (NaN before).
 fn dots(x: &Ctx) -> Vec<f64> {
-    (0..x.c.len()).map(|t| if t < 2 { f64::NAN } else { (t - 2..=t).map(|k| (x.h[k] + x.l[k] + x.c[k]) / 3.).sum::<f64>() / 3. }).collect()
+    (0..x.c.len()).map(|t| if t < 2 { f64::NAN } else { dot((t - 2..=t).map(|k| (x.h[k], x.l[k], x.c[k]))) }).collect()
+}
+
+#[cfg(test)]
+#[test]
+fn equal_dots_compare_equal() {
+    let a = [(0.1, 0.2, 0.3), (0.7, 0.8, 0.9), (1.1, 1.3, 1.7)];
+    assert_eq!(dot(a.into_iter()), dot(a.into_iter().rev()));
+    assert_eq!(dot([(83.45, 83.45, 83.45); 3].into_iter()), 83.45);
 }
 
 /// Congestion bounds after each close (p.150): (high, its day) and (low, its day). A high counts once two
