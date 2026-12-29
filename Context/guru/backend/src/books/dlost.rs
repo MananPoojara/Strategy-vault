@@ -685,11 +685,11 @@ mod tests {
 fn micro_cup_buys_above_the_handle() {
     // 60 rising bars (strong trend, two-month high), 2-day sell-off, 2 flat days, rally to the rim, 2-day handle, breakout
     let mut b: Vec<(f64, f64, f64, f64)> = (0..60).map(|i| { let p = 50.0 + i as f64; (p, p + 0.8, p - 0.5, p + 0.5) }).collect();
-    for hl in [(107.0, 104.0), (105.0, 102.0), (104.0, 102.5), (104.0, 102.5), (106.5, 104.0), (107.0, 104.5), (106.5, 104.5), (106.0, 104.2), (107.5, 105.5)] {
+    for hl in [(107.0, 104.0), (105.0, 102.0), (104.0, 102.5), (104.0, 102.5), (106.5, 104.0), (108.5, 106.0), (108.0, 105.8), (107.5, 105.5), (109.0, 107.0)] {
         b.push((hl.1 + 0.5, hl.0, hl.1, hl.1 + 1.0));
     }
     let r: Vec<crate::Row> = b.iter().enumerate().map(|(i, &(o, h, l, c))| crate::Row { ticker: "AAPL".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: o, high: h, low: l, close: c, volume: None }).collect();
     let x = Ctx::new(&r, &[], &[]);
     let t = run("dlost_micro_cup", &x, 50, r.len() - 1, &Params::new()).unwrap();
-    assert!(t.iter().any(|z| z.legs[0].i == r.len() - 1 && z.legs[0].px == 106.0 + 0.0625), "{:?}", t.iter().map(|z| (z.legs[0].i, z.legs[0].px)).collect::<Vec<_>>());
+    assert!(t.iter().any(|z| z.legs[0].i == r.len() - 1 && z.legs[0].px == 107.5 + 0.0625), "{:?}", t.iter().map(|z| (z.legs[0].i, z.legs[0].px)).collect::<Vec<_>>());
 }
