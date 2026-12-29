@@ -311,7 +311,10 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("rrlft_trendywendy", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(t.len() > 10 && t.iter().any(|z| z.dir > 0.) && t.iter().any(|z| z.dir < 0.));
-        assert!(t.iter().any(|z| z.reason == "LX" || z.reason == "SX"));
+        // full program: these bars leave by the entry-day stop loss; the ATR trail alone is the present=1 run
+        assert!(t.iter().any(|z| z.reason == "LX stop" || z.reason == "SX stop"));
+        let old = run("rrlft_trendywendy", &x, 0, r.len() - 1, &Params::from([("present".to_string(), 1.)])).unwrap();
+        assert!(old.iter().any(|z| z.reason == "LX" || z.reason == "SX"));
         assert!(run("rrlft_checkmate", &x, 0, 5, &Params::new()).is_none());
     }
     #[test]
