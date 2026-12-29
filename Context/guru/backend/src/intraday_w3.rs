@@ -101,8 +101,6 @@ pub fn spx_held(id: &str) -> bool { SPX_HELD.contains(&id) || K38_SPX_HELD.conta
 /// dates both minute files cover on BOTH tests (average trade > 3x SPY's and > 0.003 pp above it, #234; compounded > 10x SPY's, or
 /// > +100% when SPY's <= 0). Those (rule, India ticker) results are withdrawn; the SPY/SPX results stay.
 pub const INDIA_HELD: &[(&str, &str)] = &[
-    ("mlhpt_day_reversal", "NIFTY 50") /* lane K3: avg +0.0620% vs SPY -0.0507%, compounded +177.0% vs -60.9% (2008-2025) */,
-    ("mlhpt_day_reversal", "NIFTYBANK") /* lane K3: avg +0.1323% vs SPY -0.0564%, compounded +751.8% vs -58.3% (2010-2025) */,
     ("jb30d_or30", "NIFTY 50") /* avg +0.0622% vs SPY +0.0041%, compounded +1184.1% vs +8.6% */,
     ("jmls_ma_cross_30m", "NIFTY 50") /* avg +0.1091% vs SPY +0.0302%, compounded +2526.7% vs +128.4% */,
     ("stad7_idbo", "NIFTY 50") /* avg +0.0772% vs SPY +0.0095%, compounded +2501.5% vs +36.1% */,
