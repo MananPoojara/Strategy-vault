@@ -1351,7 +1351,7 @@ fn resolve<'a>(st:&'a State,q:&BTreeMap<String,String>)->Result<(&'a Ctx<'a>,usi
 
 /// VIX strategies start where India VIX data starts, so their CAGR is not diluted by years they could never trade.
 /// R4 #948: options that move a close-fill rule to next-open fills need the real-open start too.
-fn open_fill_option(d: &connors::StrategyDef, p: &connors::Params) -> bool { d.id == "kftsm_swing" && p.get("active").is_some_and(|&v| v >= 0.5) }
+fn open_fill_option(d: &connors::StrategyDef, p: &connors::Params) -> bool { d.id == "kftsm_swing" && p.get("active").is_some_and(|&v| v >= 0.5) || d.id.starts_with("tdperl_") && p.get("entry").is_some_and(|&v| v >= 2.) } // Perl entries 2-6 read the open
 
 fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize, p: &connors::Params) -> Option<usize> {
     // Accuracy gate: rules that fill at the open start where this index's opens are real (stale earlier).
