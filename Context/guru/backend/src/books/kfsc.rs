@@ -89,9 +89,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"4. Do not enter the trade on Friday.\" (p.250)",
         ], HV_CONVENTION),
         // ------------------------------------------------ not testable
-        d("kfsc_trendline", "Trendline penetration", "Ch 2 · Charting the trend", "Long/Short", NotTestable("trendlines are drawn and redrawn by eye (p.23-33)"), &[
-            "E|\"Buy when the price closes above the downtrend line (conservative)\" / \"Sell when the price closes below the upward trendline\" (p.28-29)",
-        ], "Chart reading. The automatic swing-point spreadsheet (p.32) only marks points; which ones form the line is still judged."),
+        d("kfsc_trendline", "Trendline penetration (automatic 5% swing points)", "Ch 2 · Charting the trend", "Long", Live, &[
+            "F|Swing highs and lows are \"separated by at least a 5 percent price move\"; \"You can choose any percentage\"; an upward trendline is drawn \"only when the bottom dots are rising and a downward trendline when the top dots are falling\", not necessarily through consecutive dots (p.31-32)",
+            "E|\"Buy when the price closes above the downtrend line (conservative)\" (p.28); option p.aggressive=1: \"Buy when the intraday price penetrates the downtrend line\" (p.28)",
+            "X|\"Sell when the price closes below the upward trendline (conservative)\" (p.29); option p.aggressive=1: the intraday penetration (p.29)",
+        ], "Reading of the spreadsheet rule (p.32): a swing high is fixed once the low falls the set fraction of that day's close below the highest high since the last swing low; mirror for lows. A line is used from the day after its points are fixed. Downtrend line: the latest swing high and the most recent earlier swing high above it; uptrend line: the latest swing low and the most recent earlier swing low below it. A penetration is a fresh one (the day before was not beyond the line). Long or flat: the printed rules buy and sell. Option p.room: share of the last swing that price may go past the line before it counts as broken (p.30, about 10%; default 0). With p.aggressive=1 the fill is the line, or the open when the day opens beyond it. [Unstated choices, honest count 4] (1) 5% (the printed example) as the swing size; (2) which swing points carry each line; (3) a fresh penetration only; (4) fill at the signal-day close."),
         d("kfsc_sideways_breakout", "Sideways-range breakout and range trading", "Ch 3 · Breakout trends", "Long/Short", NotTestable("the sideways range and its support/resistance are chosen by eye (p.36-48)"), &[
             "E|\"You buy when prices make a new high above the previous resistance level. You sell when prices make a new low below the previous support level.\" (p.39)",
             "E|\"If the range is sufficiently developed, then buy when prices approach the support line\" (p.48)",
@@ -150,6 +152,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "kfsc_regression_band" => vec![p("n", "Regression days (60)", 60., 10., 250., 5.), p("nsd", "Deviations of the price changes (2)", 2., 0.5, 4., 0.5),
             p("fill", "Fill: 0 = the signal close, 1 = next open", 0., 0., 1., 1.), p("reverse", "1 = reverse at the far band, 0 = close only", 1., 0., 1., 1.)],
+        "kfsc_trendline" => vec![p("swing", "Minimum swing, % of the close (5)", 5., 1., 30., 0.5), p("aggressive", "1 = buy/sell at the intraday penetration", 0., 0., 1., 1.), p("room", "Room past the line, share of the last swing (book: about 0.10)", 0., 0., 0.5, 0.05)],
         "kfsc_pct_band" => vec![p("period", "Selected source MA period", 20., 20., 20., 1.), p("pct", "Selected band (%): upper MA×1.05, lower MA/1.05", 5., 5., 5., 1.)],
         "kfsc_bollinger" => vec![p("period", "Selected source MA / sample-SD period", 20., 20., 20., 1.), p("nsd", "Selected price-level sample SDs (literal Excel formula)", 2., 2., 2., 1.)],
         "kfsc_two_ma" => vec![p("slow", "Selected example slow SMA", 80., 80., 80., 1.), p("fast", "Selected example fast SMA", 10., 10., 10., 1.)],
@@ -426,6 +429,57 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             b.done()
         }
+        "kfsc_trendline" => {
+            let (agg, room) = (g("aggressive") >= 0.5, g("room"));
+            let (mut hi, mut lo) = (Vec::<(usize, f64)>::new(), Vec::<(usize, f64)>::new());
+            let (mut dir, mut top, mut bot, mut last) = (0i8, (0usize, x.h[0]), (0usize, x.l[0]), 0.0f64);
+            // line through the latest dot and the most recent earlier dot beyond it, valued at bar i
+            let line = |d: &[(usize, f64)], falling: bool, i: usize| -> Option<f64> {
+                let &(b, pb) = d.last()?;
+                let &(a, pa) = d[..d.len() - 1].iter().rev().find(|q| if falling { q.1 > pb } else { q.1 < pb })?;
+                Some(pb + (pb - pa) / (b - a) as f64 * (i - b) as f64)
+            };
+            let mut b = Bk::source_close(x, from, to);
+            for i in 1..=to {
+                if i >= from {
+                    let slack = room * last;
+                    if b.pos() == 0 {
+                        if let (Some(y), Some(y1)) = (line(&hi, true, i), line(&hi, true, i - 1)) {
+                            let (y, y1) = (y + slack, y1 + slack);
+                            if agg && c[i - 1] <= y1 && x.h[i] > y && y > 0. {
+                                b.go(i, 1, x.o[i].max(y), "stop", "penetrated the downtrend line");
+                            } else if !agg && c[i - 1] <= y1 && c[i] > y {
+                                b.at_close(i, 1, "close above the downtrend line");
+                            }
+                        }
+                    } else if let (Some(y), Some(y1)) = (line(&lo, false, i), line(&lo, false, i - 1)) {
+                        let (y, y1) = (y - slack, y1 - slack);
+                        if agg && c[i - 1] >= y1 && x.l[i] < y {
+                            let px = x.o[i].min(y);
+                            b.exit(i, px, "penetrated the uptrend line");
+                        } else if !agg && c[i - 1] >= y1 && c[i] < y {
+                            b.at_close(i, 0, "close below the uptrend line");
+                        }
+                    }
+                }
+                // swing points, fixed at the end of bar i and used from the next bar
+                let min_move = g("swing") / 100. * c[i];
+                if x.h[i] > top.1 { top = (i, x.h[i]); }
+                if x.l[i] < bot.1 { bot = (i, x.l[i]); }
+                if dir >= 0 && top.0 < i && x.l[i] < top.1 - min_move {
+                    hi.push(top);
+                    last = lo.last().map_or(last, |q| (top.1 - q.1).abs());
+                    dir = -1;
+                    bot = (i, x.l[i]);
+                } else if dir <= 0 && bot.0 < i && x.h[i] > bot.1 + min_move {
+                    lo.push(bot);
+                    last = hi.last().map_or(last, |q| (q.1 - bot.1).abs());
+                    dir = 1;
+                    top = (i, x.h[i]);
+                }
+            }
+            b.done()
+        }
         "kfsc_pct_band" => {
             let ma = avg_n(c, u("period").max(1));
             let f = 1. + g("pct") / 100.;
@@ -510,6 +564,18 @@ mod tests {
             assert_eq!(z.legs[0].px, r[i].close);
             if z.dir > 0. { assert!(ks[i] > ds[i] && ks[i - 1] <= ds[i - 1]); } else { assert!(ks[i] < ds[i] && ks[i - 1] >= ds[i - 1]); }
         }
+    }
+    #[test]
+    fn trendline_buys_the_break_of_falling_tops_and_sells_the_break_of_rising_lows() {
+        // falling tops 120, 112; then rising lows 95, 100
+        let closes = [100., 120., 108., 100., 112., 103., 95., 103., 111., 108., 100., 106., 115., 110., 104., 90.];
+        let r = mk(&closes.map(|v| (v, v, v)));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kfsc_trendline", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        // falling line (1,120)-(4,112): 104 at bar 7 (close 103, under), 101.33 at bar 8 (close 111, over)
+        assert_eq!(t[0].legs[0].i, 8);
+        // rising line (6,95)-(10,100): 103.75 at bar 13 (close 110), 105 at bar 14 (close 104, under)
+        assert_eq!((t[0].exit_i, t[0].exit_px), (14, 104.));
     }
     fn mk(hlc: &[(f64, f64, f64)]) -> Vec<Row> {
         hlc.iter().enumerate().map(|(i, &(h, l, c))| Row { ticker: "T".into(), date: format!("1996-01-{:02}", i + 1), open: c, high: h, low: l, close: c, volume: None }).collect()
@@ -753,4 +819,10 @@ pub const ADMISSION_BAND: crate::instrument_policy::Admission = crate::instrumen
     reviewed: |def: &crate::connors::StrategyDef| def.book == "kfsc" && def.id == "kfsc_regression_band",
     label: "Kaufman's rolling regression bands (p.102-104) on daily closes of indices, ETFs and stocks, US and India, as a declared application; the reversal is our choice.",
     basis: "A Short Course in Technical Trading p.102-104; R4 #1073",
+};
+
+pub const ADMISSION_TRENDLINE: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "kfsc" && def.id == "kfsc_trendline",
+    label: "Kaufman's trendline penetration (p.28-32) on daily bars of indices, ETFs and stocks, US and India, with lines through automatic 5% swing points; which points carry a line is our reading.",
+    basis: "A Short Course in Technical Trading p.28-32; R4 #1201 row 4326",
 };
