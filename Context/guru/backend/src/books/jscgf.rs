@@ -558,23 +558,31 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
         }
         "jscgf_ma6" | "macd" => {
             // six-day: the average against its own previous value (p.290); MACD: 12/26 EMA difference against its 9-day line
-            let (a, b) = if id == "macd" {
-                let line: Vec<f64> = ema(&x.c, u("fast")).iter().zip(ema(&x.c, u("slow"))).map(|(f, s)| f - s).collect();
+            let pair = |fast: usize, slow: usize| {
+                let avg = |n: usize| if g("sma") == 1.0 { wsma(&x.c, n) } else { ema(&x.c, n) };
+                let line: Vec<f64> = avg(fast).iter().zip(avg(slow)).map(|(f, s)| f - s).collect();
                 let sl = if g("sig_ema") == 1.0 { ema(&line, u("signal")) } else { wsma(&line, u("signal")) };
                 (line, sl)
-            } else {
+            };
+            let (a, b) = if id == "macd" { pair(u("fast"), u("slow")) } else {
                 let m = wsma(&x.c, u("n"));
                 let prev = (0..m.len()).map(|i| if i == 0 { f64::NAN } else { m[i - 1] }).collect();
                 (m, prev)
             };
-            let mut side = 0i8;
+            let buys = (id == "macd" && g("buy_817") == 1.0).then(|| pair(8, 17)); // Farley p.172: 8-17-9 buys, 12-26-9 sells
+            let (a2, b2) = buys.as_ref().map_or((&a, &b), |p| (&p.0, &p.1));
+            let turn = |side: &mut i8, a: f64, b: f64, c: f64| {
+                let prev = *side;
+                if crate::connors::dm_gt(a, b, c) { *side = 1 } else if crate::connors::dm_gt(b, a, c) { *side = -1 } // R4 #932: a flat line is no turn
+                if prev != 0 && *side != prev { *side } else { 0 }
+            };
+            let (mut side, mut side2) = (0i8, 0i8);
             for i in 0..=to {
                 if !(a[i].is_finite() && b[i].is_finite()) { continue; }
-                let prev = side;
-                if crate::connors::dm_gt(a[i], b[i], x.c[i]) { side = 1 } else if crate::connors::dm_gt(b[i], a[i], x.c[i]) { side = -1 } // R4 #932: a flat line is no turn
+                let (down, up) = (turn(&mut side, a[i], b[i], x.c[i]), turn(&mut side2, a2[i], b2[i], x.c[i]));
                 if i < from { continue; }
                 // six-day rule acts on the state each day; MACD on a crossover inside the window
-                let s = if id == "macd" { if prev != 0 && side != prev { side } else { 0 } } else { side };
+                let s = if id != "macd" { side } else if up == 1 { 1 } else if down == -1 { -1 } else { 0 };
                 if s != 0 && s != held { sig[i] = s; held = s; }
             }
         }
