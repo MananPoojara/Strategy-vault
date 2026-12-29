@@ -6,22 +6,26 @@
 //! serves both sides. Perl, p.48: "it's up to you to manage the risk and the take-profit level (since
 //! DeMark doesn't explain how to manage the trade once it starts to move in your favor). Remember,
 //! TD Sequential is an indicator, not a system." Countdown trades therefore have the book's entry and
-//! the book's TD risk-level stop, plus one labelled vault exit (the opposite signal of the same study).
+//! the book's TD risk-level stop; the exit is the opposite signal of the same count (p.49, one counted choice, R4 #1136).
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "tdperl";
 /// Admitted ids (authors/perl/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["tdperl_tdline_long", "tdperl_clop_long", "tdperl_clop_short" /* intraday wave 2b: daily bars decide every trade */,
+pub const REVIEWED: &[&str] = &["tdperl_seq13_long", "tdperl_seq13_short", "tdperl_agg13_long", "tdperl_agg13_short", "tdperl_9139_long", "tdperl_9139_short",
+    "tdperl_combo1_long", "tdperl_combo1_short", "tdperl_combo2_long", "tdperl_combo2_short", "tdperl_dwave", // R4 #1136
+    "tdperl_tdline_long", "tdperl_clop_long", "tdperl_clop_short" /* intraday wave 2b: daily bars decide every trade */,
     /* lanes R2B/R2E (13 Nov 2026, R4 #297, #309 (3)): Perl's TD Setup trade; rule 3 read as within 0.5 x ATR(10) of TDST, open-through target first (2 labelled readings) */
     "tdperl_setup_long", "tdperl_setup_short"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NO_EXIT: &str = "[Not from the book] Perl gives no profit exit (p.48: \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\"). Vault exit: the opposite signal of the same study, at its close (p.49: \"there isn't always a signal in the opposite direction to tell you where to close out a profitable trade\"). Optional time exit max_bars (p.28: \"a meaningful response within twelve price bars\") is off by default.";
+const NO_EXIT: &str = "One counted choice (R4 #1136): the exit is the completed opposite signal of the same count. Perl p.49 speaks of closing a profitable trade on \"a signal in the opposite direction\", says there isn't always one, and leaves the take-profit to the trader (p.48). The TD risk-level stop is printed.";
+const EXIT_13: &str = "X|Exit at the close of the opposite 13 of the same study (p.49) [1 counted choice]";
+const EXIT_9139: &str = "X|Exit at the close of the opposite completed 9-13-9 (p.49) [1 counted choice]";
 const STOP: &str = "X|TD risk level (p.26-27, 39): \"identify the lowest true low throughout the TD Sequential Buy Countdown process, which includes bars one through thirteen, whether or not it is a numbered price bar; calculate the difference between the true high and true low for that bar; and subtract that true range from its true low.\" Stop = intrabar sell stop at that level (Perl: \"My own preference is to stop out of a long position as soon as the downside risk level is violated on an intrabar basis\", p.28); a gap through it fills at the open. Sell side mirrored.";
 const ENTRY_OPTS: &str = "E|Entry options (entry=1..6, not default) are the book's conservative and alternative entries (p.24-26, 35-38): 1 first close beyond the close four bars earlier after the 13 (TD Price Flip), 2 TD Camouflage, 3 TD Clop, 4 TD Clopwin, 5 TD Open, 6 TD Trap. [Book silent] a pending alternative entry is void once price reaches the TD risk level or an opposite 13 prints.";
 const SETUP: &str = "F|TD Buy Setup (p.2-3): \"A Bearish TD Price Flip occurs when the market records a close greater than the close four bars earlier, immediately followed by a close less than the close four bars earlier\"; \"after a bearish TD Price Flip, there must be nine consecutive closes, each one less than the corresponding close four bars earlier\" (flip bar = bar one). Sell Setup mirrored (bullish flip, closes greater than the close four bars earlier).";
 const CANCEL: &str = "F|Cancellation (p.21, 34): \"either of the following conditions erases an incomplete TD Buy Countdown: 1. if the price action rallies and generates a TD Sell Setup, or 2. if the market ... posts a true low above the true high of the prior TD Buy Setup—that is, TDST resistance\" (true high of setup bars 1-9; Bloomberg 'Include Prior Four Bars' off, p.57).";
-const RECYCLE: &str = "F|Recycle (p.21-22, settings p.57-58): a new same-direction setup completing while a countdown is incomplete: if its true range is >= 1.000 and < 1.618 x the prior setup's (maximum-extent) true range, the larger setup becomes active and countdown restarts; if its closing range and extreme lie within the prior setup's true range, the prior setup stays active. [Book silent] any other case keeps the prior countdown (recycle_other=1 restarts instead). R (p.22): a later same-direction setup that extends to 18 bars while the countdown is incomplete negates it; counting restarts from that setup's bar 9.";
+const RECYCLE: &str = "F|Recycle (p.21-22, settings p.57-58): a new same-direction setup completing while a countdown is incomplete: if its true range is >= 1.000 and < 1.618 x the prior setup's (maximum-extent) true range, the larger setup becomes active and countdown restarts; if its closing range and extreme lie within the prior setup's true range, the prior setup stays active. [1 counted choice, book silent] any other case keeps the prior countdown (recycle_other=1 restarts instead). Qualifier I is checked at setup bar nine and on each later bar of that setup. R (p.22): a later same-direction setup that extends to 18 bars while the countdown is incomplete negates it; counting restarts from that setup's bar 9, and a 13th that falls inside the recount ends the count without an entry. The countdown's own setup running to 18 does not negate it (p.59: Sequential needs a minimum of 22 bars); recycle_own=1 takes the p.22 wording literally.";
 
 fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static str, status: Status,
      rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
@@ -29,56 +33,58 @@ fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static st
         needs_series: &[], book: BOOK, rules, notes, claim: None }
 }
 
-macro_rules! seq_rules { ($($r:expr),* $(,)?) => { &[SETUP, $($r,)* CANCEL, RECYCLE, ENTRY_OPTS, STOP, "X|Exit at the close of the opposite 13 of the same study [Not from the book; see notes]"] } }
+macro_rules! seq_rules { ($x:expr; $($r:expr),* $(,)?) => { &[SETUP, $($r,)* CANCEL, RECYCLE, ENTRY_OPTS, STOP, $x] } }
+/// 9-13-9: one stop (its own risk level) and no alternative entries (R4 #1162)
+macro_rules! rules_9139 { ($x:expr; $($r:expr),* $(,)?) => { &[SETUP, $($r,)* CANCEL, RECYCLE, $x] } }
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     let cd_note = NO_EXIT;
     let opt_note = "Book: TD Sequential/Combo are indicators; Perl prints no statistics. India: instrument swap only.";
     vec![
-        d("tdperl_seq13_long", "TD Sequential Buy Countdown 13", "Ch 1 · TD Sequential", "Long", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|TD Buy Countdown (p.17-19): starts on setup bar nine (inclusive); \"a total of thirteen closes, each one less than, or equal to, the low two bars earlier\" (need not be consecutive).",
+        d("tdperl_seq13_long", "TD Sequential Buy Countdown 13", "Ch 1 · TD Sequential", "Long", Live,
+          seq_rules![EXIT_13; "F|TD Buy Countdown (p.17-19): starts on setup bar nine (inclusive); \"a total of thirteen closes, each one less than, or equal to, the low two bars earlier\" (need not be consecutive).",
             "F|Bar 13 (p.19): \"1. The low of TD Buy Countdown bar thirteen must be less than, or equal to, the close of TD Buy Countdown bar eight, and 2. The close of TD Buy Countdown bar thirteen must be less than, or equal to, the low two bars earlier.\" Otherwise deferred (+). Options: q85=1 bar 8 low <= bar 5 close (p.20 'elective'); term_open=1 DeMark's open termination count (p.26).",
             "E|Aggressive Approach (p.24, Perl's preference): \"Buy on the close of a TD Buy Countdown bar thirteen\"."],
           cd_note),
-        d("tdperl_seq13_short", "TD Sequential Sell Countdown 13", "Ch 1 · TD Sequential", "Short", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|TD Sell Countdown (p.31): thirteen closes, each \"greater than, or equal to, the high two bars earlier\"; bar 13 high >= close of bar 8 (p.31).",
+        d("tdperl_seq13_short", "TD Sequential Sell Countdown 13", "Ch 1 · TD Sequential", "Short", Live,
+          seq_rules![EXIT_13; "F|TD Sell Countdown (p.31): thirteen closes, each \"greater than, or equal to, the high two bars earlier\"; bar 13 high >= close of bar 8 (p.31).",
             "E|Aggressive Approach (p.35): \"Sell on the close of TD Sell Countdown bar thirteen\"."],
           cd_note),
-        d("tdperl_agg13_long", "TD Aggressive Sequential Buy 13", "Ch 1 · TD Aggressive Sequential", "Long", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|TD Aggressive Sequential (p.58): \"compares the low with the low two price bars earlier during the TD Buy Countdown phase\" (low <= low two bars earlier). [Book silent] bar-13 qualifier kept as TD Sequential (low of 13 <= close of 8): \"it's just the TD Countdown phase that differs\".",
+        d("tdperl_agg13_long", "TD Aggressive Sequential Buy 13", "Ch 1 · TD Aggressive Sequential", "Long", Live,
+          seq_rules![EXIT_13; "F|TD Aggressive Sequential (p.58): \"compares the low with the low two price bars earlier during the TD Buy Countdown phase\" (low <= low two bars earlier). [Book silent] bar-13 qualifier kept as TD Sequential (low of 13 <= close of 8): \"it's just the TD Countdown phase that differs\".",
             "E|Buy on the close of countdown bar thirteen."],
           cd_note),
-        d("tdperl_agg13_short", "TD Aggressive Sequential Sell 13", "Ch 1 · TD Aggressive Sequential", "Short", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|TD Aggressive Sequential (p.58): \"compares the high with the high two price bars earlier\" (high >= high two bars earlier).",
+        d("tdperl_agg13_short", "TD Aggressive Sequential Sell 13", "Ch 1 · TD Aggressive Sequential", "Short", Live,
+          seq_rules![EXIT_13; "F|TD Aggressive Sequential (p.58): \"compares the high with the high two price bars earlier\" (high >= high two bars earlier).",
             "E|Sell on the close of countdown bar thirteen."],
           cd_note),
-        d("tdperl_9139_long", "TD Sequential 9-13-9 Buy", "Ch 1 · TD Sequential", "Long", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|After a TD Buy Countdown 13 (rules as tdperl_seq13_long).",
-            "F|Validation (p.29): \"1. The TD Buy Setup must not begin before or on the same price bar as the completed TD Buy Countdown, 2. The ensuing bullish TD Buy Setup must be preceded by a TD Price Flip [bullish flip after the 13], and 3. No completed TD Sell Setup should occur prior to the appearance of the TD Buy Setup.\"",
+        d("tdperl_9139_long", "TD Sequential 9-13-9 Buy", "Ch 1 · TD Sequential", "Long", Live,
+          rules_9139![EXIT_9139; "F|After a TD Buy Countdown 13 (rules as tdperl_seq13_long).",
+            "F|Validation (p.29): \"1. The TD Buy Setup must not begin before or on the same price bar as the completed TD Buy Countdown, 2. The ensuing bullish TD Buy Setup must be preceded by a TD Price Flip [bullish flip after the 13], and 3. No completed TD Sell Setup should occur prior to the appearance of the TD Buy Setup.\" A first 13 is dropped if a second 13 completes before its setup does (p.29) [1 counted choice].",
             "E|\"a fresh long position can be established on the close of the completed TD Sequential 9-13-9\" (setup bar nine).",
             "X|Risk (p.31, Perl's own method): \"Subtract the true range of the price bar with the lowest true low in the TD Buy Countdown and ensuing TD Buy Setup from the true low of that bar\" (all bars from countdown bar 1 to setup bar 9)."],
           cd_note),
-        d("tdperl_9139_short", "TD Sequential 9-13-9 Sell", "Ch 1 · TD Sequential", "Short", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|Mirror of the buy 9-13-9 (p.41): sell setup not beginning before/on the sell 13, preceded by a bearish TD Price Flip, no completed TD Buy Setup in between.",
+        d("tdperl_9139_short", "TD Sequential 9-13-9 Sell", "Ch 1 · TD Sequential", "Short", Live,
+          rules_9139![EXIT_9139; "F|Mirror of the buy 9-13-9 (p.41): sell setup not beginning before/on the sell 13, preceded by a bearish TD Price Flip, no completed TD Buy Setup in between. A first 13 is dropped if a second 13 completes before its setup does (p.29) [1 counted choice].",
             "E|Sell on the close of the completed 9-13-9 sell setup bar nine.",
             "X|Risk (p.41): add the true range of the bar with the highest true high in the sell countdown and ensuing sell setup to that true high."],
           cd_note),
-        d("tdperl_combo1_long", "TD Combo Buy 13 (Version I, strict)", "Ch 2 · TD Combo", "Long", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|TD Combo Buy Countdown begins retrospectively at bar one of the completed TD Buy Setup (p.60). Each counted bar, Version I (p.60): \"1. The close must be less than, or equal to, the low two price bars earlier; 2. Each TD Combo Buy Countdown low must be less than, or equal to, the low of the prior price bar; 3. Each TD Combo Buy Countdown close must be less than the previous TD Combo Buy Countdown close; and 4. Each TD Combo Buy Countdown close must be less than the close of the prior price bar.\" Option combo_eq=1 uses <= for 3-4 (settings dialog p.67 shows '<=').",
+        d("tdperl_combo1_long", "TD Combo Buy 13 (Version I, strict)", "Ch 2 · TD Combo", "Long", Live,
+          seq_rules![EXIT_13; "F|TD Combo Buy Countdown begins retrospectively at bar one of the completed TD Buy Setup (p.60). Each counted bar, Version I (p.60): \"1. The close must be less than, or equal to, the low two price bars earlier; 2. Each TD Combo Buy Countdown low must be less than, or equal to, the low of the prior price bar; 3. Each TD Combo Buy Countdown close must be less than the previous TD Combo Buy Countdown close; and 4. Each TD Combo Buy Countdown close must be less than the close of the prior price bar.\" Option combo_eq=1 uses <= for 3-4 (settings dialog p.67 shows '<=').",
             "E|\"Establish a long position on the close of bar thirteen\" (p.62).",
             "X|Risk (p.62): lowest true low of combo bars 1-13 (all bars) minus that bar's true range."],
           cd_note),
-        d("tdperl_combo1_short", "TD Combo Sell 13 (Version I, strict)", "Ch 2 · TD Combo", "Short", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|Mirror (p.64): close >= high two bars earlier; high >= prior high; close > previous countdown close; close > prior close; counted from sell setup bar one.",
+        d("tdperl_combo1_short", "TD Combo Sell 13 (Version I, strict)", "Ch 2 · TD Combo", "Short", Live,
+          seq_rules![EXIT_13; "F|Mirror (p.64): close >= high two bars earlier; high >= prior high; close > previous countdown close; close > prior close; counted from sell setup bar one.",
             "E|Sell on the close of combo bar thirteen (p.65)."],
           cd_note),
-        d("tdperl_combo2_long", "TD Combo Buy 13 (Version II, less strict)", "Ch 2 · TD Combo", "Long", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|Version II (p.61): Version I conditions for bars 1-10; \"for TD Combo Buy Countdown bars eleven, twelve, and thirteen only, 5. The closes need only be successively lower\".",
+        d("tdperl_combo2_long", "TD Combo Buy 13 (Version II, less strict)", "Ch 2 · TD Combo", "Long", Live,
+          seq_rules![EXIT_13; "F|Version II (p.61): Version I conditions for bars 1-10; \"for TD Combo Buy Countdown bars eleven, twelve, and thirteen only, 5. The closes need only be successively lower\".",
             "E|Buy on the close of combo bar thirteen."],
           cd_note),
-        d("tdperl_combo2_short", "TD Combo Sell 13 (Version II, less strict)", "Ch 2 · TD Combo", "Short", NotTestable("no exit in the book: Perl p.48 \"it's up to you to manage the risk and the take-profit level ... TD Sequential is an indicator, not a system\" — entry and TD risk-level stop are exact, but a trade needs an exit, and the vault does not invent one"),
-          seq_rules!["F|Version II (p.65): bars 11-13 \"only need to be successively higher\".",
+        d("tdperl_combo2_short", "TD Combo Sell 13 (Version II, less strict)", "Ch 2 · TD Combo", "Short", Live,
+          seq_rules![EXIT_13; "F|Version II (p.65): bars 11-13 \"only need to be successively higher\".",
             "E|Sell on the close of combo bar thirteen."],
           cd_note),
         d("tdperl_setup_long", "Perfected TD Buy Setup (Perl's rules)", "Ch 1 · TD Setup", "Long", Live,
@@ -145,6 +151,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|p.38: open and close inside the previous bar's open-close range; close below the prior close. Sell at the close.",
             "X|Exit at the next close (forecast test)."],
           "Forecast test."),
+        d("tdperl_dwave", "TD D-Wave: buy or sell the break of wave 1 or wave 3 at its 1.618 target", "Ch 3 · TD D-Wave", "Long/Short", Live,
+          &["F|Up wave 1: \"a twenty-one–bar–low close\", then \"a thirteen-bar–high close\"; wave 2 an 8-bar-low close, wave 3 a 21-bar-high close, wave 4 a 13-bar-low close, wave 5 a 34-bar-high close, then A (13-bar low), B (8-bar high), C (21-bar low); a down sequence is the mirror (p.107-110).",
+            "E|A close beyond the wave 1 extreme close while wave 2 or 3 is running, or beyond the wave 3 extreme close in wave 5 (p.119-121); filled at the next open.",
+            "X|Target 1.618 x wave 1 from the wave origin, or 1.618 x wave 3 from the wave 2 close (p.111-116); stop at the wave 2 or wave 4 close. Both on the close, filled at the next open."],
+          "[2 counted choices] (1) fills at the next open (the signal is known only at the close); (2) the stop is the wave 2 (for a wave 1 break) or wave 4 (for a wave 3 break) extreme close. The count is made bar by bar with what is known then; the book's labels can move later (p.83). Long and short, one position at a time; a signal the open has already passed (beyond target or stop) is not taken. No costs."),
         // ---- seen, not testable
         d("tdperl_tdma1", "TD Moving Average I", "Ch 8 · TD Moving Averages", "Long/Short", NotTestable("entry is \"following dips to the moving average of the lows\" (p.149) with no trigger price or bar; only the exit (close below the 5-bar MA of lows, next open below it, p.146) is exact"),
           &["F|5-bar MA of lows plotted for 4 bars after a low above all twelve prior lows (p.146).", "E|\"initiate either long positions, following dips to the moving average of the lows\" (p.149) [no exact trigger]", "X|\"remain [long] unless the market closes beneath the five-bar moving average of the lows and then the next bar opens below it\" (p.146)"], opt_note),
@@ -155,7 +166,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("tdperl_demarker2", "TD DeMarker II", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("formula only, no signal or exit rule (p.136-137)"), &["F|8-bar buying vs selling pressure ratio (p.136-137)."], opt_note),
         d("tdperl_pressure", "TD Pressure", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("volume oscillator with arrows but no trade rule (p.137-139); index volume is also missing for most NSE indices"), &["F|(close-open)/range x volume, 5-bar ratio (p.139)."], opt_note),
         d("tdperl_roc", "TD ROC / TD Alignment", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("overbought/oversold readings (97.5/102.5) and a composite score with no trade rule (p.140-142)"), &["F|close / close 12 bars earlier; Alignment = +1/-1 votes of five oscillators (p.140-142)."], opt_note),
-        d("tdperl_dwave", "TD D-Wave", "Ch 3 · TD D-Wave", "Long/Short", NotTestable("wave labels shift retroactively and \"two alternate TD D-Wave counts are evident\" (p.83), resolved with RSI judgement; trading advice has no exact trigger/exit (p.86-87)"), &["F|21-bar low close starts wave 1, 13-bar high close confirms, 8-bar low close starts wave 2, ... (p.74-76)."], opt_note),
         d("tdperl_retrace", "TD Relative / Absolute Retracement and Arc", "Ch 5 · TD Retracements", "Long/Short", NotTestable("the reference high/low is chosen by the trader (\"your chosen reference low\", \"if you believe the market is basing\", p.103, 111)"), &["F|0.382/0.618/Magnet levels from a reference high/low; qualified breaks use the TD Line qualifiers (p.103-108)."], opt_note),
         d("tdperl_trendfactor", "TD Trend Factor / TD Propulsion", "Ch 6", "Long/Short", NotTestable("projection levels without trade rules; the Propulsion points X, Y, Z are not defined exactly (p.115-123)"), &["F|5.556% steps from a qualified high/low (p.116-118)."], opt_note),
         d("tdperl_rangeproj", "TD Range Projection / TD Channels", "Ch 9", "Long/Short", NotTestable("forecast levels and 'often' observations without entry/exit rules (p.153-163)"), &["F|Projected high/low from O/H/L/C; Channel I 3-bar MA of lows x 1.03 / highs x 0.97; Channel II highs x 0.995 (p.154-162)."], opt_note),
@@ -176,6 +186,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "tdperl_diff" => ("tdperl_short_term", "TD short-term patterns", if side == "Buy" { "Differential up" } else { "Differential down" }),
         "tdperl_clop" => ("tdperl_short_term", "TD short-term patterns", if side == "Buy" { "Clop buy" } else { "Clop sell" }),
         "tdperl_clopwin" => ("tdperl_short_term", "TD short-term patterns", if side == "Buy" { "Clopwin buy" } else { "Clopwin sell" }),
+        _ if id == "tdperl_dwave" => ("tdperl_dwave", "TD D-Wave (Perl)", "Wave breaks"),
         _ if id == "tdperl_rebo" => ("tdperl_rebo", "TD REBO", "Daily, open base"),
         _ if id.starts_with("tdperl_") => ("tdperl_other", "DeMark indicators (not testable)", "Seen"),
         _ => return None,
@@ -183,6 +194,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "tdperl_dwave" { return Some(vec![]); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let setup = || vec![p("setup_n", "TD Setup bars", 9., 7., 11., 1.), p("look", "Setup: close vs close N bars earlier", 4., 3., 5., 1.)];
     let cd = |entry: bool| {
@@ -190,6 +202,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         v.extend([p("cd_n", "Countdown bars", 13., 11., 15., 1.), p("cd_look", "Countdown: vs N bars earlier", 2., 1., 3., 1.),
             p("mult", "Recycle multiplier upper bound", 1.618, 1.382, 2.618, 0.236), p("recycle_n", "Recycle: setup length (R)", 18., 14., 22., 1.),
             p("recycle_other", "Recycle when neither qualifier applies (0 keep [book silent], 1 restart)", 0., 0., 1., 1.),
+            p("recycle_own", "The countdown's own setup reaching R negates it (literal p.22; p.59's 22-bar minimum then cannot occur)", 0., 0., 1., 1.),
             p("max_bars", "Time exit after N bars (0 off) [not from the book]", 0., 0., 24., 6.)]);
         if entry { v.push(p("entry", "Entry: 0 close of 13, 1 flip, 2 Camouflage, 3 Clop, 4 Clopwin, 5 Open, 6 Trap", 0., 0., 6., 1.)); }
         v
@@ -272,7 +285,7 @@ fn setup_count(b: &Bars, look: usize, up: bool) -> Vec<u32> {
 enum Kind { Seq, Agg, Combo1, Combo2 }
 
 struct Opts { kind: Kind, setup_n: u32, look: usize, cd_n: usize, cd_look: usize, term_qual: bool, q85: bool, term_open: bool,
-    mult: f64, recycle_n: u32, recycle_other: bool, combo_eq: bool }
+    mult: f64, recycle_n: u32, recycle_other: bool, combo_eq: bool, recycle_own: bool }
 
 /// A completed countdown 13 (in mirrored-bar coordinates for sells).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -310,6 +323,8 @@ fn countdowns(b: &Bars, o: &Opts) -> Vec<Sig> {
         hi: (s1..=s9).map(|j| b.th[j]).fold(f64::MIN, f64::max),
         counted: vec![],
     };
+    // a setup taken over after its bar nine: TDST stays bars 1-9, the range is its whole length so far (p.22)
+    let grown = |s1: usize, i: usize| Cd { end: i, lo: (s1..=i).map(|j| b.tl[j]).fold(f64::MAX, f64::min), hi: (s1..=i).map(|j| b.th[j]).fold(f64::MIN, f64::max), ..start(s1, s1 + sn - 1) };
     let combo = matches!(o.kind, Kind::Combo1 | Kind::Combo2);
     let mut out = vec![];
     let mut st: Option<Cd> = None;
@@ -322,8 +337,10 @@ fn countdowns(b: &Bars, o: &Opts) -> Vec<Sig> {
         }
         if st.as_ref().is_some_and(|cd| ss[i] == o.setup_n || b.tl[i] > cd.tdst) { st = None; }
         let mut retro: Option<usize> = None; // recount from this bar up to i-1
+        // R4 #1162 (1): the countdown's own setup reaching R negates it only as an option; literal p.22 would break p.59's 22-bar minimum
+        if o.recycle_own && bs[i] == o.recycle_n && cur.is_some_and(|s| st.as_ref().is_some_and(|cd| cd.s1 == s)) { st = None; }
         if let Some(s) = cur.filter(|&s| bs[i] == o.recycle_n && st.as_ref().is_some_and(|cd| cd.s1 != s)) {
-            st = Some(start(s, s + sn - 1));
+            st = Some(grown(s, i));
             retro = Some(if combo { s } else { s + sn - 1 });
         }
         if bs[i] == o.setup_n && sn > 0 {
@@ -343,11 +360,21 @@ fn countdowns(b: &Bars, o: &Opts) -> Vec<Sig> {
                 retro = if combo { Some(s1) } else { None };
             }
         }
-        if let (Some(cd), Some(r)) = (st.as_mut(), retro) {
-            for j in r..i {
-                if qualifies(cd, j) { cd.counted.push(j); }
+        // qualifier I again on each bar a later setup runs past nine (p.22)
+        if let (Some(s), Some(cd)) = (cur, st.as_ref()) {
+            if bs[i] > o.setup_n && s > cd.s1 {
+                let n = grown(s, i);
+                let r = (n.hi - n.lo) / (cd.hi - cd.lo);
+                if r >= 1.0 && r < o.mult { st = Some(n); retro = Some(if combo { s } else { s + sn - 1 }); }
             }
         }
+        if let (Some(cd), Some(r)) = (st.as_mut(), retro) {
+            for j in r..i {
+                if cd.counted.len() < o.cd_n && qualifies(cd, j) { cd.counted.push(j); }
+            }
+        }
+        // R4 #1162 (3): a 13th inside the recount lies in the past: that count is over, no entry
+        if st.as_ref().is_some_and(|cd| cd.counted.len() >= o.cd_n) { st = None; }
         if let Some(cd) = st.as_mut() {
             if qualifies(cd, i) {
                 cd.counted.push(i);
@@ -411,7 +438,7 @@ fn run_countdown(x: &Ctx, b: &Bars, sigs: &[Sig], opp: &[usize], entry: u32, max
             let e = t.legs[0].i;
             if b.o[i] <= risk { out.push(close(t, b, i, b.o[i], "TD risk level (gap)")); }
             else if b.l[i] <= risk { out.push(close(t, b, i, risk, "TD risk level")); }
-            else if opp_now { out.push(close(t, b, i, b.c[i], "Opposite 13 [not from the book]")); }
+            else if opp_now { out.push(close(t, b, i, b.c[i], "Opposite signal (p.49)")); }
             else if max_bars > 0 && i >= e + max_bars { out.push(close(t, b, i, b.c[i], "Time exit [not from the book]")); }
             else { cur = Some((t, risk)); }
             continue; // no re-entry on an exit bar
@@ -705,19 +732,22 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if from > to || to >= x.c.len() || !catalogue().iter().any(|d| d.id == id && d.status == Status::Live) { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
     let u = |k: &str| g(k).round().max(0.) as usize;
+    if id == "tdperl_dwave" { return Some(run_dwave(x, from, to)); }
     let short = id.ends_with("_short") || id.ends_with("_down");
     let b = Bars::new(x, to, short);
     let m = Bars::new(x, to, !short);
     let opts = |kind| Opts { kind, setup_n: u("setup_n").max(2) as u32, look: u("look").max(1), cd_n: u("cd_n").max(8), cd_look: u("cd_look").max(1),
         term_qual: g("term_qual") >= 0.5, q85: g("q85") >= 0.5, term_open: g("term_open") >= 0.5, mult: g("mult"),
-        recycle_n: u("recycle_n") as u32, recycle_other: g("recycle_other") >= 0.5, combo_eq: g("combo_eq") >= 0.5 };
+        recycle_n: u("recycle_n") as u32, recycle_other: g("recycle_other") >= 0.5, combo_eq: g("combo_eq") >= 0.5, recycle_own: g("recycle_own") >= 0.5 };
     let base = id.rsplit_once('_').map_or(id, |s| s.0);
     let kind = match base { "tdperl_seq13" | "tdperl_9139" => Some(Kind::Seq), "tdperl_agg13" => Some(Kind::Agg),
         "tdperl_combo1" => Some(Kind::Combo1), "tdperl_combo2" => Some(Kind::Combo2), _ => None };
     Some(if let Some(k) = kind {
         let o = opts(k);
         let mine = countdowns(&b, &o);
-        let opp: Vec<usize> = countdowns(&m, &o).iter().map(|s| s.i).collect();
+        let mut other = countdowns(&m, &o);
+        if base == "tdperl_9139" { other = nine_thirteen_nine(&m, &other, &o); } // the same count on the other side (R4 #1136)
+        let opp: Vec<usize> = other.iter().map(|s| s.i).collect();
         if base == "tdperl_9139" {
             run_countdown(x, &b, &nine_thirteen_nine(&b, &mine, &o), &opp, 0, u("max_bars"), from, to)
         } else {
@@ -747,12 +777,125 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     })
 }
 
+// ---------------------------------------------------------------- D-Wave (p.107-121)
+
+/// Per bar, the (target, stop) of a wave break on closes `c` (negated closes give the down sequence).
+fn dwave(c: &[f64]) -> Vec<Option<(f64, f64)>> {
+    let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, a.abs().max(b.abs()));
+    let hi = |i: usize, n: usize| i + 1 >= n && c[i + 1 - n..i].iter().all(|&v| gt(c[i], v));
+    let lo = |i: usize, n: usize| i + 1 >= n && c[i + 1 - n..i].iter().all(|&v| gt(v, c[i]));
+    // waves: 0 = origin found, 1..5, then A, B, C
+    const A: u8 = 6;
+    const B: u8 = 7;
+    const C: u8 = 8;
+    let mut out = vec![None; c.len()];
+    let mut w: Option<u8> = None;
+    let (mut o, mut oi) = (0.0, 0);
+    let (mut p1, mut l2, mut p3, mut l4, mut p5, mut la) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let (mut done1, mut done3) = (false, false);
+    for i in 0..c.len() {
+        let v = c[i];
+        if w.is_some_and(|w| w != 0) && gt(o, v) { w = None; } // below the origin: start again
+        // the wave 1 break, shared by waves 2 and 3
+        if matches!(w, Some(2) | Some(3)) {
+            if w == Some(2) { l2 = f64::min(l2, v); } else { p3 = f64::max(p3, v); }
+            if gt(v, p1) && !done1 { out[i] = Some((o + 1.618 * (p1 - o), l2)); done1 = true; }
+        }
+        match w {
+            None => {}
+            Some(0) => {
+                if !gt(v, o) { o = v; oi = i; }
+                else if hi(i, 13) { w = Some(1); p1 = c[oi..=i].iter().copied().fold(f64::MIN, f64::max); }
+            }
+            Some(1) => {
+                p1 = f64::max(p1, v);
+                if lo(i, 8) { w = Some(2); l2 = v; done1 = false; }
+            }
+            Some(2) => { if hi(i, 21) { w = Some(3); p3 = v; done3 = false; } }
+            Some(3) => { if lo(i, 13) && gt(p3, p1) { w = Some(4); l4 = v; } }
+            Some(4) => {
+                if gt(l2, v) { w = Some(2); l2 = v; } // rule 6: wave 2 moves here
+                else {
+                    l4 = f64::min(l4, v);
+                    if hi(i, 34) {
+                        w = Some(5); p5 = v;
+                        if gt(v, p3) && !done3 { out[i] = Some((l2 + 1.618 * (p3 - l2), l4)); done3 = true; }
+                    }
+                }
+            }
+            Some(5) => {
+                p5 = f64::max(p5, v);
+                if gt(v, p3) && !done3 { out[i] = Some((l2 + 1.618 * (p3 - l2), l4)); done3 = true; }
+                if lo(i, 13) && gt(p5, p3) { w = Some(A); la = v; }
+            }
+            Some(A) => {
+                if gt(v, p5) { w = Some(5); p5 = v; }
+                else { la = f64::min(la, v); if hi(i, 8) { w = Some(B); } }
+            }
+            Some(B) => {
+                if gt(v, p5) { w = Some(5); p5 = v; }
+                else if lo(i, 21) { w = if gt(la, v) { None } else { Some(C) }; }
+            }
+            _ => {
+                if gt(la, v) { w = None; }
+                else if gt(v, p5) { w = Some(5); p5 = v; }
+            }
+        }
+        if w.is_none() && lo(i, 21) { w = Some(0); o = v; oi = i; }
+    }
+    out
+}
+
+/// One position, long or short; signals, targets and stops are read on the close and filled at the next open.
+fn run_dwave(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let c: Vec<f64> = x.c[..=to].to_vec();
+    let up = dwave(&c);
+    let down = dwave(&c.iter().map(|v| -v).collect::<Vec<_>>());
+    let mut out = vec![];
+    let mut pos: Option<(Trade, f64, f64)> = None; // trade, target and stop in its own direction's sign
+    let mut pend: Option<(f64, f64, f64)> = None;
+    let mut leave = false;
+    for i in from..=to {
+        let o = x.o[i];
+        if leave { if let Some((mut t, _, _)) = pos.take() { t.exit_i = i; t.exit_px = o; t.signal_i = i - 1; t.reason = "target or stop on the close".into(); out.push(t); } }
+        leave = false;
+        if let Some((d, target, stop)) = pend.take() {
+            if pos.is_none() && d * o > stop && d * o < target {
+                pos = Some((Trade { dir: d, legs: vec![Leg { i, px: o, w: 1. }], exit_i: i, exit_px: o, reason: String::new(),
+                    entry_kind: "open", signal_i: i, open: false, exits: vec![] }, target, stop));
+            }
+        }
+        if let Some((t, target, stop)) = &pos { leave = t.dir * x.c[i] >= *target || t.dir * x.c[i] < *stop; }
+        if pos.is_none() || leave {
+            for (d, sig) in [(1., up[i]), (-1., down[i])] {
+                if let Some((target, stop)) = sig {
+                    if pos.as_ref().is_some_and(|p| p.0.dir == d) { continue; }
+                    pend = Some((d, target, stop)); break;
+                }
+            }
+        }
+    }
+    finish(pos.map(|p| p.0), x, to, &mut out);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Row;
     fn rows(c: &[f64]) -> Vec<Row> {
         c.iter().enumerate().map(|(i, &v)| Row { ticker: "T".into(), date: format!("{:04}-01-01", 1900 + i), open: v, high: v + 1., low: v - 1., close: v, volume: None }).collect()
+    }
+    #[test]
+    fn dwave_break_of_wave_one() {
+        // low, rally (wave 1), pullback (wave 2), breakout: one signal, stop at the wave 2 close 89
+        let mut c: Vec<f64> = (0..30).map(|i| 100. - i as f64).collect();
+        c.extend((1..16).map(|i| 71. + 2. * i as f64));
+        c.extend((1..7).map(|i| 101. - 2. * i as f64));
+        c.extend((1..12).map(|i| 89. + 3. * i as f64));
+        let s: Vec<_> = dwave(&c).into_iter().flatten().collect();
+        assert_eq!(s.len(), 1);
+        assert!((s[0].0 - (71. + 1.618 * 30.)).abs() < 1e-9 && s[0].1 == 89.);
     }
     #[test]
     fn setup_needs_a_price_flip_and_counts_nine() {
@@ -783,7 +926,7 @@ mod tests {
         let r = rows(&c);
         let x = Ctx::new(&r, &r, &[]);
         let b = Bars::new(&x, r.len() - 1, false);
-        let o = Opts { kind: Kind::Seq, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, term_qual: true, q85: false, term_open: false, mult: 1.618, recycle_n: 18, recycle_other: false, combo_eq: false };
+        let o = Opts { kind: Kind::Seq, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, term_qual: true, q85: false, term_open: false, mult: 1.618, recycle_n: 18, recycle_other: false, combo_eq: false, recycle_own: false };
         let s = countdowns(&b, &o);
         // the setup reaches 18 at bar 23 but it is the countdown's own setup, so no recycle
         assert_eq!(s[0].first, 15);
