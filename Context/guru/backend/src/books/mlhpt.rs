@@ -61,9 +61,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ], FAIL_NOTE),
         d("mlhpt_rsi50_hold", "RSI stalls at the 50 line", "Ch 7 · Using Oscillators", "Long/Short", Live, &[
             "E|\"During strong markets the RSI may not dip down to the 30 line, and so a dip to or slightly below 50 may be considered a buying opportunity.\" p.133",
+            "X|[our choice] out when the RSI falls under 45 or comes back under 70 (p.133 prints the 70 line as the sell)",
         ], RSI50_NOTE),
         d("mlhpt_flat_div", "Flat market while the stochastic rises", "Ch 7 · Using Oscillators", "Long/Short", Live, &[
             "E|\"when the market is trending down and then stays pretty flat for a while but the oscillator moves up toward the overbought level\" p.141",
+            "X|[our choice] cover when slow %K reaches 25 (longs: sell at 75); no exit is printed",
         ], FLAT_NOTE),
         d("mlhpt_double", "Double bottom or top at the previous extreme", "Ch 8 · Breakouts and Reversals", "Long/Short", Live, &[
             "E|\"one can take a small long position as soon as the market fails to make a lower low\" p.166; \"add to the position after either Trendline A or Resistance Line B gets broken.\" p.166",
@@ -71,6 +73,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ], DOUBLE_NOTE),
         d("mlhpt_ma2", "10/35 moving average crossover", "Ch 12 · System Trading", "Long", Live, &[
             "E|\"If Average(Close,Length1) Crosses Over Average(Close,Length2) Then Buy On Close;\" Length1 10, Length2 35 p.255",
+            "X|[our choice] exit on the opposite 10/35 crossing; no exit is printed",
         ], MA2_NOTE),
         d("mlhpt_adx_stoch", "Strong trend: ADX over 30 and SlowD over 85", "Ch 12 · System Trading", "Long", Live, &[
             "E|\"If ADX(10) > 30 And SlowD(14) > 85 Then Buy On Close;\" p.257",
