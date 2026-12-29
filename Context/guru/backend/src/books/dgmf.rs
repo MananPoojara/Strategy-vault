@@ -1230,6 +1230,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (ll, hh) = (llv(&pvt, 19), hhv(&pvt, 19));
             let k: Vec<f64> = (0..n).map(|i| if hh[i] > ll[i] { (pvt[i] - ll[i]) / (hh[i] - ll[i]) } else { NAN }).collect();
             let fast = sma(&k, 5); let slow = sma(&fast, 3);
+            // flat lines are equal; without the rounding, last-digit noise makes crosses
+            let r = |v: &[f64]| v.iter().map(|x| (x * 1e12).round() / 1e12).collect::<Vec<f64>>();
+            let (fast, slow) = (r(&fast), r(&slow));
             let (el, es) = (bools(n, |i| cross(&fast, &slow, i)), bools(n, |i| cross(&slow, &fast, i)));
             (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
         }
