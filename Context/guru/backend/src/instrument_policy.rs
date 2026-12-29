@@ -2387,7 +2387,7 @@ mod tests {
                     for t in ["SPY","QQQ","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none(),"{t}");}
                     continue;
                 }
-                if d.id=="bobb_m1_straddle" || d.id=="fgtofd_butterfly" { // real options: underlying with a chain
+                if d.id=="bobb_m1_straddle" || d.id=="fgtofd_butterfly" || d.id=="lovfx_strangle_swap" { // real options: underlying with a chain
                     assert_eq!(policy(d).requirement,"options_underlying");
                     continue;
                 }
