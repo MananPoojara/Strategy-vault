@@ -33,19 +33,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ];
     v.extend([
         d("kzmsf_smi", "Blau Stochastic Momentum Index SMI(13,25,2) against its signal line", "Long/Short",
-            &["E|buy when the SMI rises above its signal line, sell when it falls below (pdf p.321)", "E|option: buy when it falls below -40 and rises back above, sell the mirror at +40 (pdf p.321)"],
+            &["E|buy when the SMI rises above its signal line, sell when it falls below (pdf p.321)", "E|option: buy when it falls below -40 and rises back above, sell the mirror at +40 (pdf p.321)", "X|The opposite signal closes and reverses (not printed; declared)"],
             "Formula as printed (pdf p.304, 306). Unstated (3): signal EMA 8 (printed only as 3 to 12 bars); the signal-line rule rather than the +-40 one; the opposite signal is the exit. Next-open fills."),
         d("kzmsf_stochrsi_macd", "StochRSI(8) taken only with the sign of MACD(13,34)", "Long/Short",
-            &["F|\"Mov((RSI(8)-LLV(RSI(8),8))/(HHV(RSI(8),8)-(LLV(RSI(8),8))),5,w)*100\"", "F|MACD 13-34-89 above zero confirms longs, below zero shorts (pdf p.323)"],
+            &["F|\"Mov((RSI(8)-LLV(RSI(8),8))/(HHV(RSI(8),8)-(LLV(RSI(8),8))),5,w)*100\"", "F|MACD 13-34-89 above zero confirms longs, below zero shorts (pdf p.323)", "E|Buy when the line crosses up through 20, sell when it crosses down through 80, only with the MACD line on the same side of zero (levels not printed; declared)", "X|The opposite signal closes and reverses (not printed; declared)"],
             "Unstated (3): buy when the line crosses up through 20, sell when it crosses down through 80; the MACD line is EMA13 - EMA34 (89 is only its plotted signal); the opposite confirmed signal is the exit. Next-open fills."),
         d("kzmsf_goedde", "Goedde regression oscillator screen: strong slope, price below the line", "Long",
-            &["E|\"ColB > 50 and ColA >-15 and ColA < -5\": Slope/Close = 10000*LinRegSlope(C,63)/C, oscillator = 100*(C/LinearReg(C,63)-1) (pdf p.343-344)"],
+            &["E|\"ColB > 50 and ColA >-15 and ColA < -5\": Slope/Close = 10000*LinRegSlope(C,63)/C, oscillator = 100*(C/LinearReg(C,63)-1) (pdf p.343-344)", "X|The screen prints no exit: sell when the oscillator rises above +14, the printed upper line (declared)"],
             "A screen, no exit. Unstated (2): sell when the oscillator rises above +14 (the printed upper line); next-open fills."),
         d("kzmsf_obtr", "Bierovic On Balance True Range: EMA9 cross after an oscillator divergence", "Long/Short",
-            &["F|add the true range on up closes, subtract it on down closes; 9-day exponential average (pdf p.376)", "E|after a bullish price/oscillator divergence buy when OBTR crosses above its average; bearish mirror (pdf p.376-377)"],
+            &["F|add the true range on up closes, subtract it on down closes; 9-day exponential average (pdf p.376)", "E|after a bullish price/oscillator divergence buy when OBTR crosses above its average; bearish mirror (pdf p.376-377)", "X|The opposite signal closes and reverses (not printed; declared)"],
             "Unstated (3): swing = lowest/highest of the 2 bars either side (known 2 bars later); oscillator = RSI(14), one of the three named; the opposite signal is the exit. Next-open fills."),
         d("kzmsf_obtr_lines", "On Balance True Range short line over the intermediate and long lines, with MACD and stochastic", "Long/Short",
-            &["F|short = EMA10 of the running sum (equal closes count as down, as printed), intermediate = EMA10 of it, long = EMA10 again (pdf p.379-380)", "E|buy when the short line crosses above both while MACD and stochastic give buy signals (pdf p.379)"],
+            &["F|short = EMA10 of the running sum (equal closes count as down, as printed), intermediate = EMA10 of it, long = EMA10 again (pdf p.379-380)", "E|buy when the short line crosses above both while MACD and stochastic give buy signals (pdf p.379)", "X|The opposite signal closes and reverses (not printed; declared)"],
             "A list member's reconstruction of another user's indicator. Unstated (4): MACD 12/26/9 and stochastic 5,3; their buy signal = line above its average; shorts mirror the buy; the opposite signal is the exit. Next-open fills."),
     ]);
     v
