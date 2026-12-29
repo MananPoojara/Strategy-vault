@@ -93,7 +93,7 @@ mod guru_ownership_tests {
         // books::jrtbtm::INTRA) run; the source references stay held, nothing claims a book result
         let runs = |id: &str| books::joe_ross_rules::reviewed(id) || books::jrtbtm::INTRA.contains(&id);
         assert!(ross.iter().all(|d| d.claim.is_none() && (d.status != Status::Live || runs(d.id))));
-        assert_eq!(ross.iter().filter(|d| d.status == Status::Live).count(), books::joe_ross_rules::REVIEWED.len() + books::jrtbtm::INTRA.len());
+        assert_eq!(ross.iter().filter(|d| d.status == Status::Live).count(), books::joe_ross_rules::REVIEWED.len() + books::joe_ross_at4::REVIEWED.len() + books::jrtbtm::INTRA.len());
         assert!(guru_catalogue("unknown").is_empty());
         let chande= guru_catalogue("chande");
         assert_eq!(chande.len(),5);
