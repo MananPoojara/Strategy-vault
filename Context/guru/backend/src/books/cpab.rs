@@ -642,8 +642,8 @@ mod tests {
 
     #[test]
     fn a_double_bottom_under_resistance_is_sold_at_the_limit() {
-        // fall from 90 with a minor high at 82, two bottoms at 66, peak 74, breakout and rise through 82
-        let mut c: Vec<f64> = vec![85.; 3];
+        // rise to 90, fall with a minor high at 82, two bottoms at 66, peak 74, breakout and rise through 82
+        let mut c: Vec<f64> = vec![60.; 3];
         for (end, n) in [(90., 8), (75., 8), (82., 8), (66., 10), (74., 8), (66.5, 8), (76., 10), (86., 10)] {
             let last = *c.last().unwrap();
             for i in 1..=n { c.push(last + (end - last) * i as f64 / n as f64); }
