@@ -376,6 +376,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let base = id.trim_end_matches("_nse");
     Some(match base {
+        "kdta_macd_above0" => vec![p("both", "1 = buy while both MACD lines are above zero, sell when both are below (Khoo p.161)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_crabel_inside" => vec![p("confirm", "1 = the inside day must also close above (below) the prior close to buy (sell) (Kirkpatrick p.317)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_crabel_4day" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" => vec![],
         "kdta_double" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005), p("stop", "1 = stop at the second bottom (top), no target, trailed under the swings (Chua)", 0.0, 0.0, 1.0, 1.0)],
@@ -1122,8 +1123,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (a, b) = (ema(&x.c, 12), ema(&x.c, 26));
             let m: Vec<f64> = a.iter().zip(&b).map(|(a, b)| a - b).collect();
             let s = ema(&m, 9);
+            let both = g("both") > 0.0;
             drive(x, from, to, |i, d, _| {
                 if i < 35 { return None; }
+                if both { return if d == 0 && m[i] > 0.0 && s[i] > 0.0 { Some((1, "both MACD lines above zero".into())) } else if d == 1 && m[i] < 0.0 && s[i] < 0.0 { Some((0, "both MACD lines below zero".into())) } else { None }; }
                 if d == 0 && m[i] > 0.0 && m[i] > s[i] && m[i - 1] <= s[i - 1] { Some((1, "MACD crosses above its signal above zero".into())) }
                 else if d == 1 && m[i] < 0.0 { Some((0, "MACD below zero".into())) } else { None }
             })

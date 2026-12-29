@@ -105,6 +105,7 @@ fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static st
     if def.id=="kmtldpp_sevenweek"&&p.get("tight").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::kmtld::SPYC);} // row 1503
     if matches!(def.id,"kmtldpp_base_breakout"|"kmtldpp_50day_pullback")&&p.get("ftd").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::kmtld::MDM_STATE);} // row 1496: read only with the option
     if def.id=="kmitc_buyable_gap_up"&&p.get("market").is_none_or(|v|*v<0.5) {required.retain(|n|*n!=books::kmtld::MDM_STATE);} // row 1528
+    if def.id=="mkswt_cup"&&p.get("market").is_none_or(|v|*v<0.5) {required.retain(|n|*n!="SPX_CLOSE");} // R4 #1235 row 4960
     if def.id=="mpts_ma10m_long"&&p.get("both").is_none_or(|v|*v<0.5) {required.retain(|n|*n!="DJ_INDUSTRIAL");} // row 1232
     if def.id=="ndbrm_nasdaq_ad" {let drop=if p.get("nyse").is_some_and(|v|*v>=0.5) {"NASDAQ_"} else {"NYSE_"}; required.retain(|n|!n.starts_with(drop));} // row 1270
     if def.id=="mpts_sp_cp_yield" {let drop=if p.get("disc").is_some_and(|v|*v>=0.5) {"BOU_CP3M"} else {"BOU_DISCOUNT"}; required.retain(|n|*n!=drop);} // row 1249

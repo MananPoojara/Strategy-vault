@@ -212,7 +212,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("k", "Bars on each side of a minor high or low", 3., 2., 10., 1.),
             p("zone", "Buy this many percent of the channel width above the line", if id == "eltfl_channel_quarter" { 25. } else { 0. }, 0., 50., 25.),
             p("fail", "Entry: 0 = limit at the line, 1 = next open after a bar that fails to make a new low", 0., 0., 1., 1.),
-        ]),
+        ]).map(|mut v: Vec<ParamDef>| {
+            if id == "eltfl_channel_quarter" {
+                v.push(p("confirm", "1 = only after the short term has turned: the last close above the high of the bar before (short: below its low). Khoo p.80-82", 0., 0., 1., 1.));
+                v.push(p("range", "1 = sideways range instead of a sloping channel: the two minor lows (highs) within 3 percent, the line flat (Navarro p.136-137)", 0., 0., 1., 1.));
+            }
+            v
+        }),
         "eltfl_fi2" => Some(vec![
             p("ema", "Trend EMA length", 13., 5., 30., 1.),
             p("fi", "Force Index EMA length", 2., 1., 13., 1.),
@@ -379,7 +385,7 @@ fn sperandeo(x: &Ctx, from: usize, to: usize, n: usize, k: usize, third: bool) -
 
 /// p.92-93: limit order at (or `zone` of the width above) the line through the last two rising minor lows, target at the
 /// parallel channel line, out on a close beyond the trendline. Downtrends are the same rule on the negated chart.
-fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64, fail: bool) -> Vec<Trade> {
+fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64, fail: bool, confirm: bool, flat: bool) -> Vec<Trade> {
     let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
     let charts = [(1.0, x.o.clone(), x.h.clone(), x.l.clone(), x.c.clone()), (-1.0, neg(&x.o), neg(&x.l), neg(&x.h), neg(&x.c))];
     let lows: Vec<Vec<usize>> = charts.iter()
@@ -395,8 +401,9 @@ fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64, fail: bool) -
                 let known = lows[n].partition_point(|&i| i + k < t);
                 if known < 2 { continue; }
                 let (a, b) = (lows[n][known - 2], lows[n][known - 1]);
-                if l[b] <= l[a] { continue; }
-                let line = |i: usize| l[a] + (l[b] - l[a]) / (b - a) as f64 * (i - a) as f64;
+                if if flat { (l[b] - l[a]).abs() > 0.03 * l[a].abs() } else { l[b] <= l[a] } { continue; }
+                if confirm && (t < 2 || c[t - 1] <= h[t - 2]) { continue; }
+                let line = |i: usize| if flat { l[a].min(l[b]) } else { l[a] + (l[b] - l[a]) / (b - a) as f64 * (i - a) as f64 };
                 if (a..t).any(|i| c[i] < line(i)) { continue; }
                 let w = (a..=b).map(|i| h[i] - line(i)).fold(f64::MIN, f64::max);
                 let level = line(t) + zone * w;
@@ -414,7 +421,7 @@ fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64, fail: bool) -
         if pos.side() == 0.0 { continue; }
         let Some((n, a, b)) = open else { continue };
         let (s, o, h, l, c) = &charts[n];
-        let line = l[a] + (l[b] - l[a]) / (b - a) as f64 * (t - a) as f64;
+        let line = if flat { l[a].min(l[b]) } else { l[a] + (l[b] - l[a]) / (b - a) as f64 * (t - a) as f64 };
         if (fail || pos.entry_bar() != Some(t)) && h[t] >= line + width {
             pos.exit(t, s * o[t].max(line + width), "channel line");
         } else if c[t] < line {
@@ -510,7 +517,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "eltfl_false_break" => Some(false_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x))),
         "eltfl_tail" => Some(tail(x, from, to, u("n"), g("tol"), g("long"))),
         "eltfl_sperandeo_123" => Some(sperandeo(x, from, to, u("move"), u("k"), g("entry") > 2.0)),
-        "eltfl_trendline_channel" | "eltfl_channel_quarter" => Some(trendline(x, from, to, u("k"), g("zone") / 100.0, id == "eltfl_trendline_channel" && g("fail") > 0.0)),
+        "eltfl_trendline_channel" | "eltfl_channel_quarter" => Some(trendline(x, from, to, u("k"), g("zone") / 100.0, id == "eltfl_trendline_channel" && g("fail") > 0.0, id == "eltfl_channel_quarter" && g("confirm") > 0.0, id == "eltfl_channel_quarter" && g("range") > 0.0)),
         "eltfl_adx_wake" => Some(adx_wake(x, from, to, u("n"), g("rise"))),
         "eltfl_fi2" => {
             let e = ema(&x.c, u("ema"));
