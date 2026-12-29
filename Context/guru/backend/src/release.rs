@@ -13,6 +13,8 @@ static EVENTS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 pub fn mark_event(key: &str, asof: &str) { EVENTS.lock().unwrap().insert(key.to_string(), asof.to_string()); }
 pub fn mark(key: &str) { KEYED.lock().unwrap().insert(key.to_string()); }
 fn is(key: &str) -> bool { KEYED.lock().unwrap().contains(key) }
+/// Held per release or per change (not one row a day).
+pub fn carried(key: &str) -> bool { is(key) || EVENTS.lock().unwrap().contains_key(key) }
 
 /// Days since 1970-01-01 of an ISO date.
 pub(crate) fn days(d: &str) -> i64 {
@@ -38,6 +40,14 @@ pub fn column<'a>(key: &str, dates: impl Iterator<Item = &'a str>, m: &BTreeMap<
     let gap = ks.windows(2).map(|w| days(w[1]) - days(w[0])).max().unwrap_or(0);
     let last = ks.last().map_or(i64::MIN, |k| days(k) + gap);
     dates.map(|d| if days(d) > last { f64::NAN } else { m.range(..=d.to_string()).next_back().map_or(f64::NAN, |(_, v)| *v) }).collect()
+}
+
+/// As `column` for a release series whose hour of publication is not held: a value is usable from the session AFTER its release date.
+pub fn column_after<'a>(dates: impl Iterator<Item = &'a str>, m: &BTreeMap<String, f64>) -> Vec<f64> {
+    let ks: Vec<&String> = m.keys().collect();
+    let gap = ks.windows(2).map(|w| days(w[1]) - days(w[0])).max().unwrap_or(0);
+    let last = ks.last().map_or(i64::MIN, |k| days(k) + gap);
+    dates.map(|d| if days(d) > last { f64::NAN } else { m.range(..d.to_string()).next_back().map_or(f64::NAN, |(_, v)| *v) }).collect()
 }
 
 /// The newest print dated strictly before each bar, at most ten days old: what a reader of a yield published next day knows at that
@@ -77,6 +87,14 @@ mod tests {
         let v = prior(["2020-01-02", "2020-01-03", "2020-01-06", "2020-01-07", "2020-01-08", "2020-01-30"].into_iter(), &m);
         assert!(v[0].is_nan() && v[5].is_nan());
         assert_eq!(v[1..5], [1.0, 2.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn column_after_waits_one_session() {
+        let m: BTreeMap<String, f64> = [("2020-01-10", 1.0), ("2020-01-17", 2.0)].iter().map(|(d, v)| (d.to_string(), *v)).collect();
+        let v = column_after(["2020-01-10", "2020-01-13", "2020-01-17", "2020-01-21"].into_iter(), &m);
+        assert!(v[0].is_nan());
+        assert_eq!(v[1..], [1.0, 1.0, 2.0]);
     }
 
     #[test]

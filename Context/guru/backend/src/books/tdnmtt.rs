@@ -10,7 +10,8 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "tdnmtt";
 // Admitted 2026-10-24 (authors/demark/admission/SOURCE-CONTRACT.md): complete rules with independent US/India ledgers.
-pub const REVIEWED: &[&str] = &["tdnmtt_seq_long", "tdnmtt_seq_short", "tdnmtt_combo1_long", "tdnmtt_combo1_short", "tdnmtt_combo2_long", "tdnmtt_combo2_short"];
+pub const REVIEWED: &[&str] = &["tdnmtt_seq_long", "tdnmtt_seq_short", "tdnmtt_combo1_long", "tdnmtt_combo1_short", "tdnmtt_combo2_long", "tdnmtt_combo2_short",
+    "tdnmtt_plurality", "tdnmtt_tdst", "tdnmtt_tdma1", "tdnmtt_tdma2", "tdnmtt_tj", "tdnmtt_carrie", "tdnmtt_meghan", "tdnmtt_rocke"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static str, status: Status,
@@ -49,6 +50,8 @@ const TRAP_RULES: &[&str] = &[
     "X|Exit (Fig 6.18 caption): \"As with TD Open, it is often better to exit a low-risk entry on the close\" - exit at the close of the entry day.",
 ];
 
+const TUDOR: &str = "Tudor system, entry as printed; the book prints no exit and no result (R4 #1085). Daily bars.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     let nt = "Not testable; see README for the page and reason.";
@@ -64,15 +67,35 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("tdnmtt_combo2_short", "TD Combo version 2 sell (DeMark's profit level and stop)", "Ch 3 · TD Combo", "Short", Live, COMBO_RULES, combon),
         d("tdnmtt_trap_long", "TD Trap upside breakout, out on the close", "Ch 6 · Price breakouts", "Long", Live, TRAP_RULES, trapn),
         d("tdnmtt_trap_short", "TD Trap downside breakout, out on the close", "Ch 6 · Price breakouts", "Short", Live, TRAP_RULES, trapn),
-        d("tdnmtt_plurality", "TD Plurality", "Ch 1 · Oscillators", "Long/Short", NotTestable("composite chosen by the trader; no exit (p.34-39)"), &[], nt),
-        d("tdnmtt_tdst", "TD Setup Trend (TDST) breakout", "Ch 2 · TD Sequential", "Long/Short",
-          NotTestable("trend-reversal level, not a trade rule: entry timing (breakout close vs confirmation) and exit (\"through sell Setup and Countdown or until ...\") are descriptions (p.58-61)"), &[], nt),
+        d("tdnmtt_plurality", "TD Plurality (printed two-comparison composite)", "Ch 1 · Oscillators", "Long/Short", Live, &[
+            "F|Each day adds +1 or -1 for close against open and +1 or -1 for close against the prior close (0 when equal); TD Plurality is the sum over 5 days (scan pp.30-31, Fig 1.9b).",
+            "E|Buy after Plurality falls below -2.5: the first close above the close 3 days earlier while Plurality is still below zero; a reading above zero cancels. Sell is the mirror above +2.5.",
+            "X|Held until the opposite signal [not printed]; fills on the signal close [not printed]."], "The printed example composite (the book calls Plurality a shell), 3 unstated choices (R4 #1085). No result printed."),
+        d("tdnmtt_tdst", "TD Setup Trend (TDST) breakout", "Ch 2 · TD Sequential", "Long/Short", Live, &[
+            "E|TDST (scan pp.44-45): long on the first close above the highest true high of the last buy Setup period (9 or more closes below the close 4 bars earlier); short on the first close below the lowest true low of the last sell Setup period. Each level signals once.",
+            "X|Printed failure exits: no higher high (lower low) than the breakout day's within 3 days, or an opening gap against the breakout the next day that is not filled that day: out on that close.",
+            "X|A breakout that follows through is held until the opposite TDST signal [not printed]; all fills on the close [not printed]."], "Reading, 2 unstated choices (R4 #1085). No result printed."),
         d("tdnmtt_spring_lv_pr", "TD Spring, TD LV, TD Point Reversal, TD Double TD Point", "Ch 6 · Price breakouts", "Long/Short",
           NotTestable("entries only, no exit or stop (p.219-231)"), &[], nt),
-        d("tdnmtt_tdma", "TD Moving Average I and II", "Ch 7 · TD moving averages", "Long/Short",
-          NotTestable("MA I is a stop/qualifier without an entry-exit pair; MA II is a trend view (p.244-249)"), &[], nt),
-        d("tdnmtt_systems", "TD TJ, TD Carrie, TD Meghan, TD Rocke", "Ch 8 · Systems", "Long/Short",
-          NotTestable("only \"the basics in general terms without an extended discussion of specific details\" (p.251); exits not given"), &[], nt),
+        d("tdnmtt_tdma1", "TD Moving Average I", "Ch 7 · TD moving averages", "Long/Short", Live, &[
+            "F|A low above all 12 prior lows shows the 5-day average of lows for 4 days, that day included; a high below all 12 prior highs shows the average of highs (scan pp.136-137).",
+            "E|A close through the shown average, confirmed by the next open beyond that level (Fig 7.1): down through the average of lows = short, up through the average of highs = long; filled at the confirming open [not printed].",
+            "X|Held until the opposite confirmed break [not printed]."], "Reading, 3 unstated choices: direction through the average, fill, exit (R4 #1085). No result printed."),
+        d("tdnmtt_tdma2", "TD Moving Average II", "Ch 7 · TD moving averages", "Long/Short", Live, &[
+            "E|Long when the 3-day average is above the 34-day, the 3-day is above its value 2 days earlier and the 34-day above its value 1 day earlier (scan pp.137-138); short is the mirror.",
+            "X|Held until all three turn the other way (Fig 7.4 caption), which opens the opposite position; fills on the close [not printed]."], "Reading, 2 unstated choices: fill, short side taken (R4 #1085). No result printed."),
+        d("tdnmtt_tj", "TD TJ (opening outside yesterday's range)", "Ch 8 · Systems", "Long/Short", Live, &[
+            "E|Buy: open below yesterday's low by less than yesterday's true range, yesterday's high at or above the low 2 or 3 days ago; buy stop one tick above yesterday's low when the open is at least 38.2% of yesterday's range below it, else one tick above yesterday's close (scan p.140). Sell mirrored.",
+            "X|Close of the entry day [not printed]. A day filling both directions is skipped."], TUDOR),
+        d("tdnmtt_carrie", "TD Carrie (breakout of the true high 4 days ago)", "Ch 8 · Systems", "Long/Short", Live, &[
+            "E|Buy: open at or below the high 4 days ago, yesterday's close below the close 2 days ago, the true high 4 days ago above the highs 2, 3 and 5 days ago; buy stop one tick above that true high (scan pp.140-141). Sell mirrored.",
+            "X|Close of the entry day [not printed]. A day filling both directions is skipped."], TUDOR),
+        d("tdnmtt_meghan", "TD Meghan (open plus yesterday's range)", "Ch 8 · Systems", "Long/Short", Live, &[
+            "E|Buy: yesterday's true range below the true range 3 days ago; yesterday's close at or below the low 3 days ago, or the open below the low 3 or 4 days ago; open at or above yesterday's close or at or below yesterday's low; buy stop at open plus yesterday's range, and above yesterday's high (scan p.141). Sell mirrored.",
+            "X|Close of the entry day [not printed]. A day filling both directions is skipped."], TUDOR),
+        d("tdnmtt_rocke", "TD Rocke (breakout of the high 2 days ago)", "Ch 8 · Systems", "Long/Short", Live, &[
+            "E|Buy: the high 2 days ago below the high 4 days ago (or high 3 days ago below it and high 2 days ago below the high 3 days ago); yesterday closed below its open; open below the high 2 days ago; buy stop one tick above that high (scan pp.141-142). Sell mirrored.",
+            "X|Close of the entry day [not printed]. A day filling both directions is skipped."], TUDOR),
         d("tdnmtt_triangulation", "TD Triangulation and TD Propulsion", "Ch 9", "Long/Short",
           NotTestable("the reference price low/high and the \"reaction bottom in an uptrend\" are not mechanically defined; \"apply ... only to the futures contracts with the largest open interest\" (p.257-268)"), &[], nt),
         d("tdnmtt_tdt_pivot_pressure", "TDT, TD Pivot, TD Pressure", "Ch 10", "Long/Short", NotTestable("no exit; reference choices open (p.269-283)"), &[], nt),
@@ -90,6 +113,14 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "tdnmtt_combo2_short" => ("tdnmtt_combo", "TD Combo (1997)", "Version 2 · Sell"),
         "tdnmtt_trap_long" => ("tdnmtt_trap", "TD Trap", "Upside"),
         "tdnmtt_trap_short" => ("tdnmtt_trap", "TD Trap", "Downside"),
+        "tdnmtt_plurality" => ("tdnmtt_plurality", "TD Plurality", ""),
+        "tdnmtt_tdst" => ("tdnmtt_tdst", "TD Setup Trend", ""),
+        "tdnmtt_tdma1" => ("tdnmtt_tdma", "TD Moving Average", "I"),
+        "tdnmtt_tdma2" => ("tdnmtt_tdma", "TD Moving Average", "II"),
+        "tdnmtt_tj" => ("tdnmtt_systems", "TD Tudor systems", "TJ"),
+        "tdnmtt_carrie" => ("tdnmtt_systems", "TD Tudor systems", "Carrie"),
+        "tdnmtt_meghan" => ("tdnmtt_systems", "TD Tudor systems", "Meghan"),
+        "tdnmtt_rocke" => ("tdnmtt_systems", "TD Tudor systems", "Rocke"),
         _ if id.starts_with("tdnmtt_") && catalogue().iter().any(|s| s.id == id) => ("tdnmtt_other", "New Market Timing: indicators without exits", ""),
         _ => return None,
     })
@@ -117,6 +148,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("ref_true", "Reference: 1 true high/low, 0 high/low", 1., 0., 1., 1.), p("skip_both", "Path 0 only: skip days breaking both sides", 1., 0., 1., 1.),
             // intraday wave 1
             p("path", "1 = real 1-minute bars: whichever side breaks out first is the trade (book Fig 6.19); 0 = [Not from the book] daily bars (skip_both)", 1., 0., 1., 1.)],
+        "tdnmtt_plurality" => vec![p("len", "Days summed", 5., 3., 10., 1.), p("band", "Extreme beyond", 2.5, 1.5, 6.5, 1.), p("look", "Confirming close against N days earlier", 3., 2., 5., 1.)],
+        "tdnmtt_tdst" => vec![p("setup_n", "Setup: consecutive closes", 9., 7., 11., 1.), p("look", "Setup: vs close N bars earlier", 4., 3., 5., 1.),
+            p("fail_days", "Days allowed for a new extreme beyond the breakout day", 3., 1., 5., 1.)],
+        "tdnmtt_tdma1" => vec![p("look", "Low above all of the N prior lows", 12., 8., 20., 1.), p("len", "Average length", 5., 3., 10., 1.), p("days", "Days the average is shown", 4., 2., 8., 1.)],
+        "tdnmtt_tdma2" => vec![p("fast", "Short average", 3., 2., 8., 1.), p("slow", "Long average", 34., 20., 60., 1.)],
+        "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => vec![p("tick", "Ticks beyond the level", 1., 1., 10., 1.)],
         _ if id.starts_with("tdnmtt_") && catalogue().iter().any(|s| s.id == id) => vec![],
         _ => return None,
     })
@@ -128,6 +165,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let defs = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| defs.iter().find(|d| d.key == k).unwrap().def);
     let short = id.ends_with("_short");
+    let n = |k: &str| g(k).round().max(1.) as usize;
+    match id {
+        "tdnmtt_plurality" => return Some(plurality(x, from, to, n("len"), g("band"), n("look"))),
+        "tdnmtt_tdst" => return Some(tdst(x, from, to, n("setup_n"), n("look"), n("fail_days"))),
+        "tdnmtt_tdma1" => return Some(tdma1(x, from, to, n("look"), n("len"), n("days"))),
+        "tdnmtt_tdma2" => return Some(tdma2(x, from, to, n("fast"), n("slow"))),
+        "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => return Some(tudor(x, from, to, id, g("tick") * x.market_tick())),
+        _ => {}
+    }
     // intraday wave 1: minute path (default); tick −1 = the market's tick there, the old 0.05 on path 0
     if id.starts_with("tdnmtt_trap") && g("path") >= 0.5 { return Some(trap_minutes(x, from, to, short, if g("tick") < 0. { x.market_tick() } else { g("tick") }, g("ref_true") >= 0.5)); }
     if id.starts_with("tdnmtt_trap") { return Some(trap(x, from, to, short, if g("tick") < 0. { 0.05 } else { g("tick") }, g("ref_true") >= 0.5, g("skip_both") >= 0.5)); }
@@ -182,11 +228,185 @@ fn trap(x: &Ctx, from: usize, to: usize, short: bool, tick: f64, true_ref: bool,
     out
 }
 
+// ---- R4 #1085: TDST, TD Moving Averages, Tudor systems (second implementations: authors/conv-1123/k6-held/*_ref.py)
+fn entry(d: f64, i: usize, px: f64, kind: &'static str) -> Trade {
+    Trade { dir: d, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: kind, signal_i: i, open: false, exits: vec![] }
+}
+fn exit(mut t: Trade, i: usize, px: f64, why: &str) -> Trade { t.exit_i = i; t.exit_px = px; t.reason = why.into(); t }
+fn still_open(t: Trade, x: &Ctx, to: usize) -> Trade { let mut t = exit(t, to, x.c[to], "open"); t.open = true; t }
+
+fn tdst(x: &Ctx, from: usize, to: usize, need: usize, look: usize, days: usize) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    // index 0: upside level (from a buy Setup), 1: downside level (from a sell Setup)
+    let (mut level, mut run, mut ext) = ([None::<f64>; 2], [0usize; 2], [0.0f64; 2]);
+    let mut pos: Option<(Trade, bool)> = None;
+    let mut out = vec![];
+    for i in 1..=to {
+        let (th, tl) = (h[i].max(c[i - 1]), l[i].min(c[i - 1]));
+        for (k, d) in [1.0f64, -1.0].into_iter().enumerate() {
+            if i >= look && (c[i] - c[i - look]) * d < 0. {
+                let e = if k == 0 { th } else { tl };
+                ext[k] = if run[k] == 0 { e } else if k == 0 { ext[k].max(e) } else { ext[k].min(e) };
+                run[k] += 1;
+                if run[k] >= need { level[k] = Some(ext[k]); }
+            } else { run[k] = 0; }
+        }
+        let mut sig = 0.0f64;
+        for (k, d) in [1.0f64, -1.0].into_iter().enumerate() {
+            if level[k].is_some_and(|v| (c[i] - v) * d > 0.) { level[k] = None; sig = d; }
+        }
+        if let Some((t, followed)) = pos.as_mut() {
+            let (d, e) = (t.dir, t.signal_i);
+            if (if d > 0. { h[i] > h[e] } else { l[i] < l[e] }) { *followed = true; }
+            let gap = i == e + 1 && if d > 0. { o[i] < l[e] && h[i] < l[e] } else { o[i] > h[e] && l[i] > h[e] };
+            let why = if sig == -d { Some("opposite TDST signal") } else if gap { Some("unfilled gap against the breakout") }
+                else if !*followed && i - e >= days { Some("no follow-through") } else { None };
+            if let Some(why) = why { out.push(exit(pos.take().unwrap().0, i, c[i], why)); }
+        }
+        if sig != 0. && pos.is_none() && i >= from && i < to { pos = Some((entry(sig, i, c[i], "close"), false)); }
+    }
+    if let Some((t, _)) = pos { out.push(still_open(t, x, to)); }
+    out
+}
+
+fn plurality(x: &Ctx, from: usize, to: usize, len: usize, band: f64, look: usize) -> Vec<Trade> {
+    let (o, c) = (&x.o, &x.c);
+    let step = |a: f64, b: f64| if a > b { 1.0 } else if a < b { -1.0 } else { 0.0 };
+    let mut armed = [false; 2]; // 0 buy, 1 sell
+    let mut pos: Option<Trade> = None;
+    let mut out = vec![];
+    for i in len.max(look)..=to {
+        let v: f64 = (i + 1 - len..=i).map(|k| step(c[k], o[k]) + step(c[k], c[k - 1])).sum();
+        for (k, d) in [1.0f64, -1.0].into_iter().enumerate() {
+            if v * d < -band { armed[k] = true; }
+            if v * d > 0. { armed[k] = false; }
+            if !(armed[k] && v * d < 0. && (c[i] - c[i - look]) * d > 0.) { continue; }
+            armed[k] = false;
+            if i < from || pos.as_ref().is_some_and(|t| t.dir == d) { continue; }
+            if let Some(t) = pos.take() { out.push(exit(t, i, c[i], "opposite signal")); }
+            if i < to { pos = Some(entry(d, i, c[i], "close")); }
+        }
+    }
+    if let Some(t) = pos { out.push(still_open(t, x, to)); }
+    out
+}
+
+fn mean(v: &[f64], i: usize, n: usize) -> f64 { v[i + 1 - n..=i].iter().fold(0., |s, a| s + a) / n as f64 }
+
+fn tdma1(x: &Ctx, from: usize, to: usize, look: usize, size: usize, days: usize) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut shown = [None::<usize>; 2]; // last qualifying bar: 0 average of lows, 1 average of highs
+    let (mut pos, mut sig): (Option<Trade>, Option<(f64, f64)>) = (None, None);
+    let mut out = vec![];
+    for i in look.max(size - 1)..=to {
+        if let Some((d, level)) = sig.take() {
+            if i >= from && (o[i] - level) * d > 0. && pos.as_ref().is_none_or(|t| t.dir != d) {
+                if let Some(t) = pos.take() { out.push(exit(t, i, o[i], "opposite confirmed break")); }
+                pos = Some(entry(d, i, o[i], "open"));
+            }
+        }
+        if l[i] > l[i - look..i].iter().copied().fold(f64::NEG_INFINITY, f64::max) { shown[0] = Some(i); }
+        if h[i] < h[i - look..i].iter().copied().fold(f64::INFINITY, f64::min) { shown[1] = Some(i); }
+        for (k, d, a) in [(0, -1.0f64, l), (1, 1.0, h)] {
+            if shown[k].is_some_and(|s| i - s < days) {
+                let level = mean(a, i, size);
+                if (c[i] - level) * d > 0. { sig = Some((d, level)); }
+            }
+        }
+    }
+    if let Some(t) = pos { out.push(still_open(t, x, to)); }
+    out
+}
+
+fn tdma2(x: &Ctx, from: usize, to: usize, fast: usize, slow: usize) -> Vec<Trade> {
+    let c = &x.c;
+    let mut pos: Option<Trade> = None;
+    let mut out = vec![];
+    for i in from.max(fast + 1).max(slow)..=to {
+        let (f, s) = (mean(c, i, fast), mean(c, i, slow));
+        let (df, ds) = (f - mean(c, i - 2, fast), s - mean(c, i - 1, slow));
+        let d = if f > s && df > 0. && ds > 0. { 1.0 } else if f < s && df < 0. && ds < 0. { -1.0 } else { continue };
+        if pos.as_ref().is_some_and(|t| t.dir == d) { continue; }
+        if let Some(t) = pos.take() { out.push(exit(t, i, c[i], "both averages turned")); }
+        if i < to { pos = Some(entry(d, i, c[i], "close")); }
+    }
+    if let Some(t) = pos { out.push(still_open(t, x, to)); }
+    out
+}
+
+/// Buy (`d` = 1) or sell stop of a Tudor system for day `i`, in mirrored coordinates (prices times `d`).
+fn tudor_level(x: &Ctx, id: &str, i: usize, d: f64, tick: f64) -> Option<f64> {
+    let hi = |k: usize| if d > 0. { x.h[i - k] } else { -x.l[i - k] };
+    let lo = |k: usize| if d > 0. { x.l[i - k] } else { -x.h[i - k] };
+    let c = |k: usize| x.c[i - k] * d;
+    let op = |k: usize| x.o[i - k] * d;
+    let o = x.o[i] * d;
+    let rng = |k: usize| x.h[i - k] - x.l[i - k];
+    let tr = |k: usize| x.h[i - k].max(x.c[i - k - 1]) - x.l[i - k].min(x.c[i - k - 1]);
+    match id {
+        "tdnmtt_tj" => (o < lo(1) && (hi(1) >= lo(2) || hi(1) >= lo(3)) && o > lo(1) - tr(1))
+            .then(|| if o <= lo(1) - 0.382 * rng(1) { lo(1) } else { c(1) } + tick),
+        "tdnmtt_carrie" => {
+            let th4 = hi(4).max(c(5));
+            (o <= hi(4) && c(1) < c(2) && th4 > hi(2) && th4 > hi(3) && th4 > hi(5)).then(|| th4 + tick)
+        }
+        "tdnmtt_meghan" => (tr(1) < tr(3) && (c(1) <= lo(3) || o < lo(3) || o < lo(4)) && (o >= c(1) || o <= lo(1)))
+            .then(|| (o + rng(1)).max(hi(1) + tick)),
+        _ => ((hi(2) < hi(4) || (hi(3) < hi(4) && hi(2) < hi(3))) && c(1) < op(1) && o < hi(2)).then(|| hi(2) + tick),
+    }
+}
+
+fn tudor(x: &Ctx, from: usize, to: usize, id: &str, tick: f64) -> Vec<Trade> {
+    let mut out = vec![];
+    for i in from.max(6)..=to {
+        let fills: Vec<(f64, f64)> = [1.0f64, -1.0].into_iter().filter_map(|d| {
+            let lv = tudor_level(x, id, i, d, tick)?;
+            let reach = if d > 0. { x.h[i] } else { -x.l[i] };
+            (reach >= lv - 1e-9).then(|| (d, (x.o[i] * d).max(lv) * d))
+        }).collect();
+        if let [(d, px)] = fills[..] { out.push(exit(entry(d, i, px, "stop"), i, x.c[i], "Close of the entry day")); }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Row;
     fn row(i: usize, o: f64, h: f64, l: f64, c: f64) -> Row { Row { ticker: "T".into(), date: format!("{:04}-01-01", 1900 + i), open: o, high: h, low: l, close: c, volume: None } }
+    #[test]
+    fn plurality_buys_the_first_higher_close_while_still_below_zero() {
+        // five falling days (Plurality -10), then a jump above the close 3 days earlier with the sum still below zero
+        let mut r: Vec<Row> = (0..10).map(|i| { let c = 100. - i as f64; row(i, c + 0.5, c + 1., c - 1., c) }).collect();
+        r.push(row(10, 90., 95., 89., 94.));
+        r.push(row(11, 94., 95., 93., 94.));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = plurality(&x, 0, 11, 5, 2.5, 3);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].open), (1., 10, true));
+    }
+    #[test]
+    fn tdma2_holds_until_both_averages_turn() {
+        let mut r: Vec<Row> = (0..60).map(|i| { let c = 100. + i as f64; row(i, c, c, c, c) }).collect();
+        r.extend((60..160).map(|i| { let c = 159. - (i - 59) as f64; row(i, c, c, c, c) }));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = tdma2(&x, 0, 159, 3, 34);
+        assert_eq!(t.len(), 2);
+        assert_eq!((t[0].dir, t[0].legs[0].i), (1., 34));
+        assert!(t[0].exit_i == t[1].legs[0].i && t[1].dir == -1. && t[1].open);
+    }
+    #[test]
+    fn carrie_buys_one_tick_above_the_true_high_four_days_ago() {
+        let r = vec![row(0, 100., 101., 99., 100.), row(1, 100., 101., 99., 100.), row(2, 100., 110., 99., 105.), row(3, 104., 108., 100., 107.),
+            row(4, 106., 109., 100., 106.), row(5, 106., 107., 100., 104.), row(6, 105., 112., 104., 111.)];
+        let x = Ctx::new(&r, &r, &[]);
+        let t = tudor(&x, 0, 6, "tdnmtt_carrie", 0.05);
+        assert_eq!(t.len(), 1);
+        assert!(t[0].dir == 1. && (t[0].legs[0].px - 110.05).abs() < 1e-9 && t[0].exit_px == 111.);
+        let mut r = r.clone();
+        r[6].high = 110.01; // exactly one US tick beyond: fills
+        assert_eq!(tudor(&Ctx::new(&r, &r, &[]), 0, 6, "tdnmtt_carrie", 0.01).len(), 1);
+    }
     #[test]
     fn trap_fills_one_tick_above_prior_true_high_and_exits_on_close() {
         let r = vec![row(0, 100., 101., 99., 100.), row(1, 100., 102., 98., 99.), row(2, 101., 103., 100.5, 102.5), row(3, 102., 102.2, 97., 98.)];
