@@ -26,7 +26,7 @@ const GRAIN: Plan = Plan { tob: 1.0, under: 0.5, thrust: (0.5, 1.5), stop: None,
 const COTTON: Plan = Plan { tob: 0.1, under: 0.1, thrust: (0.15, 0.25), stop: Some(0.5), ladder: &[(0.35, 0.0), (0.75, 0.25), (1.0, 0.5)], target: 2.0 };
 /// Cotton trades in 0.01c, which binary floats do not hold exactly: every computed level is rounded before it is compared.
 fn r6(v: f64) -> f64 { (v * 1e6).round() / 1e6 }
-const DB_RISE_GAP: &str = "Entry technique only: the book gives the double-bottom rise / double-top decline as how the 1940-41 second method \"sought to buy and sell at more favorable prices\" but does not say whether it is a stand-alone stop-and-reverse or combined with the 1% penetration signals, nor any exit (p.118-119).";
+const DB_RISE_NOTE: &str = "[2 unstated choices, R4 #1207] (1) 'rise 3 or more days' = the signal bar is at least p.days = 3 trading days after the Low (a 6 % move in fewer days makes the swing; the order then waits for day 3); (2) the double-bottom rule is closed only by its opposite signal: no exit of its own is printed. Signals are read on the unadjusted contract prices; fills and profit are those of the contract held. On 82 daily bars of 1978-2020 one bar both made a new low (or high) and reached the level: it is read as the turn from the old one. The book prints no result for this rule.";
 const PLAN8_GAP: &str = "The signals are the Delayed / Early signals (D037881 pdf p.16-19), but \"2% net profit\" depends on 1941 grain commissions, and what happens after a profit/loss exit (re-entry) is not given (p.161).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -59,10 +59,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"a Double Bottom pattern was present if the last Bottom was 2c or less, either above or below, the preceding Bottom\" p.115",
             "E|\"wait until a Double Top is set up, and then we buy 1% above the highest of these two Tops\" (Tops within 2c) p.116",
         ], DOUBLE_GAP),
-        d("wdgig_db_rise", "Buying on rise from Double Bottom (2%, 3 days, 2 1/2%)", "Evolution of a trading barometer", "Long/Short", NotTestable(DB_RISE_GAP), &[
+        d("wdgig_db_rise", "Buying on rise from Double Bottom (2%, 3 days, 2 1/2%)", "Evolution of a trading barometer", "Long/Short", Live, &[
+            "F|A swing is a move of at least 2.5 % that takes at least three trading days, or 6 % in fewer (Dunnigan, New Blueprints for Gains in Stocks and Grains, pp.112-113)",
             "E|\"A possible Double Bottom exists today if the Low Price in the current Downswing is within 2% (above or below) either or both of the two preceding Bottoms. In such case, BUY if prices rise 3 or more days and 2 1/2% or more above the Low Price.\" p.119",
             "E|Sell short on a 3-day, 2 1/2% decline from a High within 2% of either of the two preceding Tops p.119",
-        ], DB_RISE_GAP),
+            "F|Second source: Kaufman, Trading Systems and Methods 5th ed. p.152 (pdf p.172): a 2 1/2% penetration with a 3-day swing; buy when wheat came within 2% of the lows, then rose at least 2 1/2% over at least three days",
+            "X|The opposite signal closes and reverses, as the author's test of the same swings holds until the next signal (p.114). No stop",
+        ], DB_RISE_NOTE),
         d("wdgig_plan8", "Plan #8: take 2% net profit, limit loss to 2 1/2%", "Growth of operating plans", "Long/Short", NotTestable(PLAN8_GAP), &[
             "X|\"take a 2% net profit or a 2-1/2% loss (plus commission) whichever came first\" p.161",
         ], PLAN8_GAP),
@@ -89,6 +92,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     match id {
         "wdgig_swing25" => Some(("wdgig_swing", "Dunnigan swing-penetration methods", "2 1/2%-3-day swings (book)")),
+        "wdgig_db_rise" => Some(("wdgig_swing", "Dunnigan swing-penetration methods", "Rise from a double bottom (wheat futures)")),
         "wdgig_pct3" => Some(("wdgig_swing", "Dunnigan swing-penetration methods", "3% swings, 1 1/4c (wheat futures)")),
         _ if id.starts_with("wdgig_") && catalogue().iter().any(|s| s.id == id) => Some(("wdgig_other", "Dunnigan Gains in Grains · grain methods", "Not runnable here")),
         _ => None,
@@ -105,6 +109,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("pen", "Penetration % beyond the last Top/Bottom", 1., 0., 3., 0.25),
         ]),
         "wdgig_thrust" | "wdgig_cotton" => Some(vec![p("kept", "Thrusts both ways on one day (p.57 note 5): 0 = worse order (reversed and taken back, default), 1 = position simply kept (uses the whole day's bar, not tradable)", 0., 0., 1., 1.)]),
+        "wdgig_db_rise" => Some(vec![p("swing", "Minimum swing and rise from the low (%)", 2.5, 0.5, 10., 0.5), p("near", "Double bottom or top: within (%)", 2., 0., 10., 0.5), p("days", "Fewest trading days from the low or high", 3., 1., 10., 1.)]),
         "wdgig_pct3" => Some(vec![p("swing", "Swing size %", 3., 1., 6., 0.5), p("pen", "Penetration beyond the last Top/Bottom (cents)", 1.25, 0., 5., 0.125)]),
         _ => None,
     }
@@ -364,6 +369,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     if let "wdgig_thrust" | "wdgig_cotton" = id { let plan = if id == "wdgig_thrust" { &GRAIN } else { &COTTON }; return Some(run_thrust(plan, x, from, to, g("kept") > 0.5)); }
+    if id == "wdgig_db_rise" { return Some(crate::books::kftsm::percentage_wheat(x, from, to, g("swing") / 100., g("near") / 100., g("days") as usize)); }
     if id == "wdgig_pct3" { return Some(run_pct3(x, from, to, g("swing") / 100.0, g("pen"))); }
     let (sw, days, fast, pen) = (g("swing") / 100.0, g("days") as usize, g("fast") / 100.0, g("pen") / 100.0);
     let lv = swings(&x.h, &x.l, to, sw, days, fast);
