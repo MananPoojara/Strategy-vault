@@ -402,7 +402,7 @@ mod tests {
         let r: Vec<crate::Row> = (0..1500).map(|i| {
             let c = |i: usize| { let t = i as f64; 100. + 0.02 * t + 25. * (t / 90.).sin() + 6. * (t / 11.).sin() + if i % 37 == 0 { 4. } else { 0. } };
             let (o, c) = (c(i.saturating_sub(1)), c(i));
-            crate::Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: o, high: o.max(c) + 0.5, low: o.min(c) - 0.5, close: c, volume: 1. }
+            crate::Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: o, high: o.max(c) + 0.5, low: o.min(c) - 0.5, close: c, volume: None }
         }).collect();
         let x = Ctx::new(&r, &r, &[]);
         for id in LIVE.iter().filter(|id| !id.contains("open_arms") && !id.contains("crb")) {
