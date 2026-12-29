@@ -1243,7 +1243,6 @@ fn base_policy(def:&StrategyDef)->Policy {
     if crate::books::rotation::is_rotation(def.id) {let mut p=etf(crate::books::rotation::futures_universe(def.id).map_or(ROTATION_BASIS,|u|u.1));p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
     if crate::books::rotation::is_basket(def.id) {let basis=if def.id=="atm10_weak_rotation" {crate::books::rotation::KNAPP_BASIS} else {BASKET_BASIS};let mut p=requirement("index_or_etf",&["index","etf"],basis);p.market_adaptation=true;return p;} // lane K56 EP5 block
     if def.id=="kftsm_cot_jiler" {let mut p=requirement("etf",&["etf"],"Kaufman pp.351-353: a futures report rule; run on SPY with the S&P 500 futures positions as a declared adaptation.");p.market_adaptation=true;return p;}
-    if def.id=="djhta_sp_cot_levels" {let mut p=requirement("etf",&["etf"],"Jobman handbook p.330-331: the levels are S&P 500 futures positions; run on SPY as a declared adaptation.");p.market_adaptation=true;return p;} // lane K2 (R4 #1254)
     if def.id=="bscot_cot_ma" {let mut p=requirement("etf",&["etf"],"Briese, The Commitments of Traders Bible, Ch.9: the rule was tested on S&P 500 futures; run on SPY at its own open as a declared adaptation (R4 #799).");p.market_adaptation=true;return p;}
     if def.id==crate::books::ecqt::PAIR {return requirement("etf",&["etf"],ECQT_PAIR_BASIS);} // lane P1: Chan's GLD/GDX pair on the GLD context
     if crate::books::mcmop::is_spread(def.id) {let mut p=index(crate::books::mcmop::POLICY_BASIS);p.market_adaptation=true;return p;} // lane K2 (R4 #1021)
@@ -1866,7 +1865,6 @@ pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
     if def.id=="kftsm_cot_jiler" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("This card reads the S&P 500 futures positions report and runs on SPY only; {ticker} is not offered.")});}
-    if def.id=="djhta_sp_cot_levels" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("This card reads the S&P 500 futures positions report and runs on SPY only; {ticker} is not offered.")});}
     if def.id=="bscot_cot_ma" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("Briese tests the large-speculator COT crossover on S&P 500 futures; this card runs on SPY only (R4 #799); {ticker} is not offered.")});}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     if matches!(def.id,"pnf_highlow"|"pnf_ad10"|"pnf_pct10"|"pnf_bullish_pct") && (native_stock || !matches!(ticker,"SPY"|"QQQ"|"DIA"|"IWM"|"MDY")) {return Some(Issue{status:"needs_data",note:format!("This breadth rule reads US market breadth and is admitted on US index ETFs only (SPY, QQQ, DIA, IWM, MDY); {ticker} is not offered.")});}
