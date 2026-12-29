@@ -153,7 +153,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("fail_days", "Days allowed for a new extreme beyond the breakout day", 3., 1., 5., 1.)],
         "tdnmtt_tdma1" => vec![p("look", "Low above all of the N prior lows", 12., 8., 20., 1.), p("len", "Average length", 5., 3., 10., 1.), p("days", "Days the average is shown", 4., 2., 8., 1.)],
         "tdnmtt_tdma2" => vec![p("fast", "Short average", 3., 2., 8., 1.), p("slow", "Long average", 34., 20., 60., 1.)],
-        "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => vec![p("tick", "One tick (price units)", 0.05, 0.01, 1., 0.01)],
+        "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => vec![p("tick", "Ticks beyond the level", 1., 1., 10., 1.)],
         _ if id.starts_with("tdnmtt_") && catalogue().iter().any(|s| s.id == id) => vec![],
         _ => return None,
     })
@@ -171,7 +171,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "tdnmtt_tdst" => return Some(tdst(x, from, to, n("setup_n"), n("look"), n("fail_days"))),
         "tdnmtt_tdma1" => return Some(tdma1(x, from, to, n("look"), n("len"), n("days"))),
         "tdnmtt_tdma2" => return Some(tdma2(x, from, to, n("fast"), n("slow"))),
-        "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => return Some(tudor(x, from, to, id, g("tick"))),
+        "tdnmtt_tj" | "tdnmtt_carrie" | "tdnmtt_meghan" | "tdnmtt_rocke" => return Some(tudor(x, from, to, id, g("tick") * x.market_tick())),
         _ => {}
     }
     // intraday wave 1: minute path (default); tick −1 = the market's tick there, the old 0.05 on path 0
@@ -362,7 +362,7 @@ fn tudor(x: &Ctx, from: usize, to: usize, id: &str, tick: f64) -> Vec<Trade> {
         let fills: Vec<(f64, f64)> = [1.0f64, -1.0].into_iter().filter_map(|d| {
             let lv = tudor_level(x, id, i, d, tick)?;
             let reach = if d > 0. { x.h[i] } else { -x.l[i] };
-            (reach >= lv).then(|| (d, (x.o[i] * d).max(lv) * d))
+            (reach >= lv - 1e-9).then(|| (d, (x.o[i] * d).max(lv) * d))
         }).collect();
         if let [(d, px)] = fills[..] { out.push(exit(entry(d, i, px, "stop"), i, x.c[i], "Close of the entry day")); }
     }
@@ -403,6 +403,9 @@ mod tests {
         let t = tudor(&x, 0, 6, "tdnmtt_carrie", 0.05);
         assert_eq!(t.len(), 1);
         assert!(t[0].dir == 1. && (t[0].legs[0].px - 110.05).abs() < 1e-9 && t[0].exit_px == 111.);
+        let mut r = r.clone();
+        r[6].high = 110.01; // exactly one US tick beyond: fills
+        assert_eq!(tudor(&Ctx::new(&r, &r, &[]), 0, 6, "tdnmtt_carrie", 0.01).len(), 1);
     }
     #[test]
     fn trap_fills_one_tick_above_prior_true_high_and_exits_on_close() {
