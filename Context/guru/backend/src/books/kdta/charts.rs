@@ -69,7 +69,7 @@ fn setup(id: &str, p: &[P], tol: f64) -> Vec<Order> {
 /// `stop`, `entry`, `range`: the Chua options (R4 #1068 rows 1638, 1640, 1643; authors/conv-1123/k2-chua/ref_kdta.py), all off by default.
 /// stop: double = stop at the second extreme, no target, trailed; hns = neckline order only. entry: hns / rectangle wait for the pullback to
 /// the broken line, until filled, the target is reached or a close beyond the stop. range: rectangle trades inside, with the earlier trend.
-pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: bool, entry: bool, range: bool) -> Vec<Trade> {
+pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: bool, entry: bool, range: bool, no_target: bool) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     // swings by the bar that confirms them
     let mut at: Vec<Vec<P>> = vec![vec![]; to + 1];
@@ -154,6 +154,7 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: boo
             }
             // no trade when the price is already past the target or the stop
             if let Some(&(d, px, stop, tgt, kind)) = hit.first() {
+                let tgt = if no_target { f64::NAN } else { tgt };
                 if (tgt.is_nan() || d * (tgt - px) > 0.0) && d * (px - stop) > 0.0 {
                     // R4 #1114: a stop entry reaches a target beyond it only after the fill; with the stop also in the bar the order is unknown
                     let (worst, best) = if d > 0.0 { (l[i], h[i]) } else { (h[i], l[i]) };
