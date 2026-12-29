@@ -1,7 +1,7 @@
 //! Marcel Link, "High Probability Trading" (McGraw-Hill, 2003).
 //! Source copy: Books/Marcel Link/★Marcel Link High Probability Trading[1] (2).pdf. Page refs = printed page (PDF page = printed + 20).
 //! README and oracle: library/mlhpt/.
-use crate::connors::{atr, dmi, rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{atr, dmi, rsi, sma, true_range, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "mlhpt";
 /// Admitted ids (authors/link/admission/SOURCE-CONTRACT.md).
@@ -22,7 +22,7 @@ const FAIL_NOTE: &str = "pp.130-131 (strategy 5), on daily bars. Printed: the fa
 const RSI50_NOTE: &str = "p.133 (strategy 2), on daily bars (the book's chart is 5-minute S&P). RSI 14, levels 30 / 70. Declared readings (not from the book): a strong market is a close above the 50-bar average (the book's monitoring average); the stall is an RSI that has come down from above 50 into 45..50 and turns up; out when the RSI falls under 45 or comes back under 70 (the printed overbought sell). Weak markets mirrored for shorts. Orders at the next open. Choices left open: trend test, stall band, exit.";
 const FLAT_NOTE: &str = "pp.141-142 (divergence 2). The author writes that \"Divergences are not easily programmed into computerized trading systems\"; this is one labelled reading, not his system. Declared (not from the book): downtrend = close under the 50-bar average; flat = close within one 14-bar ATR of the close 10 bars earlier; short when slow %K (14,3,3) rises from under 50 to 75 within those 10 bars; cover when %K reaches 25. Longs are the mirror. Orders at the next open, no stop is printed. Choices left open: flat test, trend test, exit.";
 const DOUBLE_NOTE: &str = "pp.165-166, on daily bars (Chart 8-9 is 10-minute Intel). Printed: a small position as soon as the market fails to make a lower low at its previous low, stop at that low, add when the resistance line between the two lows is broken. Declared readings (not from the book): the previous low is a swing low (lowest of 5 bars on both sides); the test is a later low no more than half a 14-bar ATR above it; the failure is the next bar holding the low and closing higher; half position first and half on the add (a close above the highest high between the two lows); no profit exit is printed, so the card uses the book's own close under the 3-bar low. Tops mirrored. The book's Trendline A needs a hand-drawn line and is not used. Choices left open: distance, failure test, exit.";
-const MA2_NOTE: &str = "p.255, TradeStation code on daily bars: 10 average crosses over the 35, buy. The text says one would place the order at the beginning of the next bar, so the card fills at the next open. Printed optional conditions, off by default: trade only with the 50- or 200-bar average rising (higher than 10 bars back), and only within one ATR of the 35 average (ATR length 14, not from the book). No exit is printed: the card exits on the opposite crossing (declared). Choices left open: exit, sides, use of the conditions.";
+const MA2_NOTE: &str = "p.255, TradeStation code on daily bars: 10 average crosses over the 35, buy. The text says one would place the order at the beginning of the next bar, so the card fills at the next open; the same page rewrites it as \"If Average(Close,Length1) [1] Crosses Over Average(Close,Length2) [1] Then Buy On Open\". Printed optional conditions, off by default: trade only with the 50- or 200-bar average rising (higher than 10 bars back), and pp.255-256 \"Input: Length2(35), ATRlen(10); Condition2 = (Close -(Average(Close,Length2)) < AvgTrueRange(ATRlen(10))\": the close less the 35 average is below one 10-bar ATR (a simple average of true range, as TradeStation defines AvgTrueRange), one-sided as printed; the short side, where switched on, is the mirror. No exit is printed: the card exits on the opposite crossing (declared). Choices left open: exit, sides, use of the conditions.";
 const ADXS_NOTE: &str = "p.257, TradeStation code on daily bars: ADX(10) above 30 and SlowD(14) above 85, buy on the close; the text adds an exit when the stochastics drop below 70. SlowD smoothing as in the author's platform. The short mirror (SlowD under 15, out above 30) is an option, not printed. Choices left open: smoothing, mirror.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -134,7 +134,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("flat_atr", "Flat: close change at most ATR multiple [Not from the book]", 1.0, 0.25, 3.0, 0.25)],
         "mlhpt_double" => vec![p("tol", "Test: low within ATR multiple of the old low [Not from the book]", 0.5, 0.0, 2.0, 0.25), p("exit", "Exit: close under the low of last bars", 3.0, 2.0, 20.0, 1.0)],
         "mlhpt_ma2" => vec![p("fast", "Fast average (Length1)", 10.0, 2.0, 50.0, 1.0), p("slow", "Slow average (Length2)", 35.0, 10.0, 200.0, 1.0),
-            p("dir", "Only with a rising average: 0 = off, 50 or 200", 0.0, 0.0, 200.0, 50.0), p("atr", "Within ATR multiple of the slow average: 0 = off", 0.0, 0.0, 3.0, 0.5),
+            p("dir", "Only with a rising average: 0 = off, 50 or 200", 0.0, 0.0, 200.0, 50.0), p("atr", "Close less than this many ATR(10) above the slow average: 0 = off", 0.0, 0.0, 3.0, 0.5),
             p("short", "Short side [Not from the book]: 0 = off, 1 = on", 0.0, 0.0, 1.0, 1.0)],
         "mlhpt_adx_stoch" => vec![p("adx", "ADX above", 30.0, 15.0, 50.0, 5.0), p("in", "SlowD above", 85.0, 70.0, 95.0, 5.0), p("out", "Exit: SlowD below", 70.0, 50.0, 85.0, 5.0),
             p("short", "Short mirror [Not from the book]: 0 = off, 1 = on", 0.0, 0.0, 1.0, 1.0)],
@@ -440,10 +440,10 @@ fn flat_div(x: &Ctx, from: usize, to: usize, n: usize, w: usize, mult: f64) -> V
 
 fn ma2(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let (f, s, dir, near) = (g("fast") as usize, g("slow") as usize, g("dir") as usize, g("atr"));
-    let (a, b, t, at) = (sma(&x.c, f), sma(&x.c, s), sma(&x.c, dir.max(1)), atr(x.r, 14));
+    let (a, b, t, at) = (sma(&x.c, f), sma(&x.c, s), sma(&x.c, dir.max(1)), sma(&true_range(x.r), 10));
     let sides: &[f64] = if g("short") == 1.0 { &[1.0, -1.0] } else { &[1.0] };
     swing(x, from.max(f.max(s).max(dir + 10).max(15)), to, false, sides, |i, d| {
-        (crossed(&a, &b, i, d) && (dir == 0 || d * (t[i] - t[i - 10]) > 0.0) && (near == 0.0 || (x.c[i] - b[i]).abs() <= near * at[i])).then_some(None)
+        (crossed(&a, &b, i, d) && (dir == 0 || d * (t[i] - t[i - 10]) > 0.0) && (near == 0.0 || d * (x.c[i] - b[i]) < near * at[i])).then_some(None)
     }, |i, d| crossed(&a, &b, i, -d).then_some("averages crossed back · next open"))
 }
 
