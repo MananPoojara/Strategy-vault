@@ -7,6 +7,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "dpfgp";
 const ID: &str = "dpfgp_ch7_sp100";
 const OBV: &str = "dpfgp_obv";
+const ROLL: &str = "dpfgp_rolling";
 const SEMI: &str = "dpfgp_semicatapult";
 const FUL: &str = "dpfgp_fulcrum";
 
@@ -20,11 +21,11 @@ const TAB: &[(&str, f64, bool, f64)] = &[
     ("PEP", 0.6, false, 12.0), ("PFE", 2.5, false, 7.5), ("PG", 1.3, true, 13.0), ("ROK", 0.7, true, 13.0), ("SLB", 1.5, true, 13.0), ("SO", 0.5, false, 12.5), ("TXN", 2.5, false, 0.0), ("USB", 0.7, false, 8.0),
     ("VZ", 2.4, true, 13.5), ("WFC", 1.0, false, 0.0), ("WMB", 1.3, false, 9.5), ("WMT", 1.1, true, 13.5), ("WY", 0.8, false, 14.5), ("XOM", 1.5, true, 9.5), ("XRX", 2.1, false, 0.0)];
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364); WITHHELD, five counted readings > 4 (R4 #484), no figures] Printed (PDF pp.125-130, 150, 394-401, App. C): a log-scale point-and-figure chart with a 3-box reversal, the box a percentage of the price (the ladder is the logged start price plus multiples of ln(1 + box)), built from the close only or from the daily high and low (the trend takes precedence over the reversal); buy on the first double-top buy signal (an X column exceeds the previous X column) and ignore later ones; sell on the first double-bottom sell, or, where Table 7-4 gives a stop, on a percentage trailing stop from the highest price reached, whichever comes first; 1.5% commission on the price at entry and exit; 'prices dealt are always the middle price of the period'. Table 7-4 (optimised on January 1998 to about 2005 S&P 100 data) gives each stock's box size, close-only or high/low chart and stop (or 'Double-bottom'); the card holds the 55 of its 96 rows that are the same company in the vault's current S&P 500 (2020-era data, survivorship #239; the table's own parameters, in-sample, are not re-optimised). The book prints the averages (box 1.4%, 36% high/low) but no profit or trade count for the S&P 100, so nothing is compared, and it warns the parameters cannot be expected to stay best. Five counted readings: (1) fills are real by default, not the printed middle price (which is the look-ahead of dealing at the signal day's middle): a close-only chart signals on the close and deals at the next open, a high/low chart deals in the bar at the box edge, buy at the larger of the open and the edge, sell at the smaller (parameter mid = 1 gives the printed middle price of the signal day, labelled); (2) the trailing stop is taken from the highest close (close-only) or high (high/low) through the previous bar, so a bar cannot raise the peak and hit it, tested on the close or the low, and the entry bar is not tested; (3) after an exit the next entry needs a fresh double-top buy (a column newly exceeding the previous X column); (4) the ladder starts at the close of the first day of the run and the box edges are the ladder prices; (5) one unit, long only (the book also tests shorts, not coded), and a long open at the end is marked at the last close. An O box is filled only when the low (or close) has reached its price (pp.132-136 worked example; R4 #1051).";
+const NOTE: &str = "[Declared adaptation (R4 #340/#364); WITHHELD, the author says these per-stock tables should not be relied on after their date (p.401; R4 #1190), no figures. The card dpfgp_rolling chooses the box from the past year only] Printed (PDF pp.125-130, 150, 394-401, App. C): a log-scale point-and-figure chart with a 3-box reversal, the box a percentage of the price (the ladder is the logged start price plus multiples of ln(1 + box)), built from the close only or from the daily high and low (the trend takes precedence over the reversal); buy on the first double-top buy signal (an X column exceeds the previous X column) and ignore later ones; sell on the first double-bottom sell, or, where Table 7-4 gives a stop, on a percentage trailing stop from the highest price reached, whichever comes first; 1.5% commission on the price at entry and exit; 'prices dealt are always the middle price of the period'. Table 7-4 (optimised on January 1998 to about 2005 S&P 100 data) gives each stock's box size, close-only or high/low chart and stop (or 'Double-bottom'); the card holds the 55 of its 96 rows that are the same company in the vault's current S&P 500 (2020-era data, survivorship #239; the table's own parameters, in-sample, are not re-optimised). The book prints the averages (box 1.4%, 36% high/low) but no profit or trade count for the S&P 100, so nothing is compared, and it warns the parameters cannot be expected to stay best. Readings: (1) fills are real by default, not the printed middle price (which is the look-ahead of dealing at the signal day's middle): a close-only chart signals on the close and deals at the next open, a high/low chart deals in the bar at the box edge, buy at the larger of the open and the edge, sell at the smaller (parameter mid = 1 gives the printed middle price of the signal day, labelled); (2) the trailing stop is taken from the highest close (close-only) or high (high/low) through the previous bar, so a bar cannot raise the peak and hit it, tested on the close or the low, and the entry bar is not tested; (3) after an exit the next entry needs a fresh double-top buy (a column newly exceeding the previous X column); (4) the ladder starts at the close of the first day of the run and the box edges are the ladder prices; (5) one unit, long only (the book also tests shorts, not coded), and a long open at the end is marked at the last close. An O box is filled only when the low (or close) has reached its price (pp.132-136 worked example; R4 #1051).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "du Plessis ch.7: log-scale 3-box P&F double-top buy, exit on the double-bottom sell or a trailing stop, per-stock box and stop from Table 7-4", group: "du Plessis · Point and Figure", session: 0,
-        dir: "Long", status: Status::NotTestable("withheld: five counted readings (R4 #484), no figures"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long", status: Status::NotTestable("withheld: the author says the Table 7-4 parameters should not be relied on after their date (p.401), no figures"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"3-box reversal charts only. Log scale charts only. Box size range from 0.5% to 5% ... Test using close only and the high/low construction methods.\" The box size, construction and stop per stock are Table 7-4 (PDF p.394, 400)",
             "E|\"Buy on first occurrence of a double-top buy signal. Ignore any subsequent double-top buys.\" (PDF p.394)",
@@ -50,14 +51,22 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|1-box reversal log chart with the one-step-back: a reversal of one box shares the column when the column holds a single box (pp.96-98)",
             "E|After a fall into the congestion, buy when an X exceeds the highest X within it (pp.201-205); the fall is at least the pattern's height",
             "X|Shallow pattern (\"perhaps 2 to 4 boxes deep\"): stop one box below the low of the pattern; deep pattern: one box below the pivot row, the row with most filled boxes (p.365). In profit: the mirror-image sell signal"],
-        notes: "Readings the book does not state: chart of closes only, dealt at the next open; box 1 %; a pattern is at least 3 columns wide (the printed 3-column example); shallow means up to 4 boxes; the pattern under the resistance starts at the column that first set it; exit in profit on the mirror-image sell. Long only.", claim: None }]
+        notes: "Readings the book does not state: chart of closes only, dealt at the next open; box 1 %; a pattern is at least 3 columns wide (the printed 3-column example); shallow means up to 4 boxes; the pattern under the resistance starts at the column that first set it; exit in profit on the mirror-image sell. Long only.", claim: None },
+    StrategyDef { id: ROLL, name: "du Plessis: 3-box log chart re-optimised every month on the past year, double-top buy, double-bottom sell", group: "du Plessis · Point and Figure", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"3-box reversal charts only. Log scale charts only. Box size range from 0.5% to 5% ... Test using close only and the high/low construction methods\" over one year, moved forward a month at a time (pp.394-397)",
+            "E|\"Buy on first occurrence of a double-top buy signal. Ignore any subsequent double-top buys.\" (p.394)",
+            "X|\"Sell on first occurrence of a double-bottom sell\"; 1.5% commission a side in the test, and \"you must exclude any unrealised profit or loss\" (pp.394, 397)"],
+        notes: "Readings the book does not state: the year is 250 days and the chart is re-chosen at the first day of each month; the test sums percent returns at closes; equal results keep the smaller box, close-only first; no trade in a month when no box closed a trade; an open trade stays and waits for the sell of the new chart; dealt at the next open. The book also allows choosing weekly or daily.", claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some(("dpfgp_ch7_sp100", "P&F log-scale double top buy, Table 7-4 parameters", "per-stock box size, chart type and stop")), OBV => Some(("dpfgp_obv", "P&F of on-balance volume", "1 % of the 250-day range, 3-box")), SEMI => Some(("dpfgp_semicatapult", "1-box semi-catapult", "log 1-box chart of closes, box 1 %")), FUL => Some(("dpfgp_fulcrum", "1-box fulcrum bottom", "log 1-box chart of closes, box 1 %")), _ => None } }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some(("dpfgp_ch7_sp100", "P&F log-scale double top buy, Table 7-4 parameters", "per-stock box size, chart type and stop")), OBV => Some(("dpfgp_obv", "P&F of on-balance volume", "1 % of the 250-day range, 3-box")), SEMI => Some(("dpfgp_semicatapult", "1-box semi-catapult", "log 1-box chart of closes, box 1 %")), FUL => Some(("dpfgp_fulcrum", "1-box fulcrum bottom", "log 1-box chart of closes, box 1 %")), ROLL => Some(("dpfgp_rolling", "P&F box size re-chosen monthly", "best of box 0.5-5 % over the past year")), _ => None } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == OBV { return Some(vec![ParamDef { key: "span", label: "Days whose OBV range sets the 1 % box", def: 250., min: 20., max: 750., step: 10. }]); }
     if id == SEMI || id == FUL { return Some(vec![ParamDef { key: "box", label: "Box size, percent", def: 1., min: 0.2, max: 5., step: 0.1 },
         ParamDef { key: "width", label: "Fewest columns in the pattern, breakout column included", def: 3., min: 3., max: 30., step: 1. },
         ParamDef { key: "shallow", label: "Deepest pattern, boxes, stopped under its low; deeper ones under the pivot row", def: 4., min: 2., max: 30., step: 1. }]); }
+    if id == ROLL { return Some(vec![ParamDef { key: "span", label: "Days tested to choose the box (printed: one year)", def: 250., min: 60., max: 750., step: 10. }]); }
     if id != ID { return None; }
     Some(vec![ParamDef { key: "cost", label: "Commission per side, percent of price (printed 1.5)", def: 1.5, min: 0., max: 3., step: 0.5 },
         ParamDef { key: "mid", label: "Deal at the signal day's middle price (book wording, look-ahead) instead of the next open or box level (0/1)", def: 0., min: 0., max: 1., step: 1. }])
@@ -70,6 +79,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
         return Some(run_one_box(x, from, to, id == FUL, g("box", 1.), g("width", 3.) as usize, g("shallow", 4.) as i64));
     }
+    if id == ROLL && from < to && to < x.r.len() { return Some(run_rolling(x, from, to, p.get("span").copied().unwrap_or(250.).round().max(20.) as usize)); }
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let sym = x.r[from].ticker.rsplit(':').next().unwrap_or("");
     let Some(&(_, box_pct, hl, stop)) = TAB.iter().find(|t| t.0 == sym) else { return Some(vec![]) };
@@ -132,17 +142,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
-/// The signal the last value of `v` makes on a 3-box chart of `v` with boxes of 1 % of its range: 1 = a new double-top buy,
-/// -1 = a new double-bottom sell, 0 = neither.
-fn obv_signal(v: &[f64]) -> i8 {
-    let (lo, hi) = v.iter().fold((f64::MAX, f64::MIN), |(a, b), &y| (a.min(y), b.max(y)));
-    let size = (hi - lo) / 100.;
-    if !(size > 0.) { return 0; }
+/// 3-box double signals over bars given as (box of the high, box of the low): 1 = a new double-top buy on that bar,
+/// -1 = a new double-bottom sell, 0 = neither. The first bar only places the chart.
+fn dt_signals(bars: impl Iterator<Item = (i64, i64)>) -> Vec<i8> {
     let mut cols: Vec<(bool, i64, i64)> = vec![(true, 0, 0)];
-    let mut signal = 0;
-    for &y in &v[1..] {
-        let b = (y - v[0]) / size;
-        let (hb, lb) = ((b + 1e-9).floor() as i64, (b - 1e-9).ceil() as i64);
+    let mut out = Vec::new();
+    for (k, (hb, lb)) in bars.enumerate() {
+        if k == 0 { out.push(0); continue; }
         let n0 = cols.len();
         let (old_hi, old_lo) = (cols[n0 - 1].2, cols[n0 - 1].1);
         let mut created = false;
@@ -152,13 +158,79 @@ fn obv_signal(v: &[f64]) -> i8 {
         } else if lb < cur.1 { cur.1 = lb; } else if hb >= cur.1 + 3 { let c = (true, cur.1 + 1, hb); cols.push(c); created = true; }
         let n = cols.len();
         let cur = cols[n - 1];
-        signal = match (0..n - 1).rev().find(|&k| cols[k].0 == cur.0) {
+        out.push(match (0..n - 1).rev().find(|&k| cols[k].0 == cur.0) {
             Some(ps) if cur.0 && cur.2 > cols[ps].2 && (created || old_hi <= cols[ps].2) => 1,
             Some(ps) if !cur.0 && cur.1 < cols[ps].1 && (created || old_lo >= cols[ps].1) => -1,
             _ => 0,
-        };
+        });
     }
-    signal
+    out
+}
+
+/// The signal the last value of `v` makes on a chart of `v` with boxes of 1 % of its range.
+fn obv_signal(v: &[f64]) -> i8 {
+    let (lo, hi) = v.iter().fold((f64::MAX, f64::MIN), |(a, b), &y| (a.min(y), b.max(y)));
+    let size = (hi - lo) / 100.;
+    if !(size > 0.) { return 0; }
+    let boxes = v.iter().map(|y| { let b = (y - v[0]) / size; ((b + 1e-9).floor() as i64, (b - 1e-9).ceil() as i64) });
+    dt_signals(boxes).pop().unwrap_or(0)
+}
+
+/// Signals of the log chart of bars `a..=b` (ladder started at the close of `a`), box `pct` percent, close-only or high/low.
+fn log_signals(x: &Ctx, a: usize, b: usize, pct: f64, hl: bool) -> Vec<i8> {
+    let (base, step) = (x.c[a].ln(), (1. + pct / 100.).ln());
+    dt_signals((a..=b).map(|i| {
+        let (hi, lo) = if hl { (x.h[i], x.l[i]) } else { (x.c[i], x.c[i]) };
+        (((hi.ln() - base) / step + 1e-9).floor() as i64, ((lo.ln() - base) / step - 1e-9).ceil() as i64)
+    }))
+}
+
+/// The printed test (pp.394-397): every box from 0.5 to 5 % and both constructions over the window, buy the first
+/// double-top buy, sell the first double-bottom sell, 1.5 % a side, open trades left out. None = no variant closed a trade.
+fn best_chart(x: &Ctx, a: usize, b: usize) -> Option<(f64, bool)> {
+    let mut best: Option<(f64, f64, bool)> = None;
+    for k in 5..=50 {
+        let pct = k as f64 / 10.;
+        for hl in [false, true] {
+            let (mut entry, mut sum, mut n) = (None, 0., 0);
+            for (j, s) in log_signals(x, a, b, pct, hl).into_iter().enumerate() {
+                let px = x.c[a + j];
+                match (s, entry) {
+                    (1, None) => entry = Some(px),
+                    (-1, Some(e)) => { sum += px * 0.985 / (e * 1.015) - 1.; n += 1; entry = None; }
+                    _ => {}
+                }
+            }
+            if n > 0 && best.map_or(true, |q| sum > q.0) { best = Some((sum, pct, hl)); }
+        }
+    }
+    best.map(|q| (q.1, q.2))
+}
+
+/// R4 #1190, row 2670: the chart is re-chosen at the first bar of each month from the `span` bars before it.
+fn run_rolling(x: &Ctx, from: usize, to: usize, span: usize) -> Vec<Trade> {
+    let mut out = Vec::new();
+    let mut pos: Option<(usize, usize)> = None; // entry bar, signal bar
+    let mk = |(e, s): (usize, usize), t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: s, open, exits: vec![] };
+    let mut i = from.max(span);
+    while i < to {
+        let month = &x.r[i].date[..7];
+        let end = (i..=to).take_while(|&k| &x.r[k].date[..7] == month).last().unwrap_or(i);
+        // the choice sees only bars before the month's first; the chart keeps that start through the month
+        if let Some((pct, hl)) = best_chart(x, i - span, i - 1) {
+            let sig = log_signals(x, i - span, end, pct, hl);
+            for t in i..=end.min(to - 1) {
+                match (sig[t - (i - span)], pos) {
+                    (1, None) => pos = Some((t + 1, t)),
+                    (-1, Some(q)) if t >= q.0 => { out.push(mk(q, t + 1, x.o[t + 1], "double bottom sell", false)); pos = None; }
+                    _ => {}
+                }
+            }
+        }
+        i = end + 1;
+    }
+    if let Some(q) = pos { out.push(mk(q, to, x.c[to], "open", true)); }
+    out
 }
 
 /// R4 #1190, row 2669. OBV from the first bar of the file; the chart needs a full `span` of days.
