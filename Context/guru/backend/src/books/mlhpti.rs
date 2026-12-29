@@ -168,7 +168,7 @@ fn stochs(t: &mut T, days: &[Day], from: usize, gate: bool) {
         let tr = if d.i == 0 { 0. } else { side(t.x.c[d.i - 1], trend50[d.i - 1]) };
         if tr != 0. {
             let near = 50. - tr * 30.;
-            let turned = over(-tr, was, near) && !over(-tr, k[g], near);
+            let turned = !was.is_nan() && !over(tr, was, near) && over(tr, k[g], near);
             let gated = !gate || h.is_some_and(|h| h > 0 && over(tr, k60[h], k60[h - 1]));
             if turned && gated { pos.enter(d, j, tr, 0.); }
         }
