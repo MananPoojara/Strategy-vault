@@ -266,8 +266,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 }
 
 /// MetaStock Alert(Cross(..), n): the fast average moved to side `d` on one of the last n bars, this one included.
-fn crossed_within(f: &[f64], s: &[f64], i: usize, n: usize, d: i32) -> bool {
-    let at = |k: usize, d: i32| if d > 0 { f[k] > s[k] } else { f[k] < s[k] };
+fn crossed_within(f: &[f64], s: &[f64], i: usize, n: usize, d: i8) -> bool {
+    let at = |k: usize, d: i8| if d > 0 { f[k] > s[k] } else { f[k] < s[k] };
     (i.saturating_sub(n - 1).max(1)..=i).any(|k| at(k, d) && !at(k - 1, d) && !f[k - 1].is_nan() && !s[k - 1].is_nan())
 }
 
