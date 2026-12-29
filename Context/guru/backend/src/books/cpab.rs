@@ -34,7 +34,7 @@ const BTS_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFI
 const BTD: &str = "cpab_broad_top_down";
 const BTD_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.116-117): a broadening top follows an uptrend (trend start = the 20 percent swing, p.528) into two diverging trendlines with at least five touches. Touches are minor highs and lows at least about a week apart, taken alternately. Choices: (1) each line runs through the first and last touch of its side; (2) the middle touch of the three-touch side lies within 2 percent of its line; (3) support is not objective: cover at the close 252 sessions after the entry; (4) the test of whether the gain is worth the risk is not coded. A found pattern waits for its breakout until a later one replaces it. A breakout inside the five bars that confirm the last touch is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const DBH: &str = "cpab_double_bottom_high";
-const DBH_NOTE: &str = "[2 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.139-142): the two bottoms within 10 percent and the rise between them at least 10 percent are the printed figures. Choices: (1) near the all-time high is read as the middle peak within 5 percent of the highest earlier price held; (2) no target is printed: sell at the close 252 sessions after the entry. Bottoms and peaks are minor lows and highs at least about a week apart, consecutive; the trend into the first is read by the 20 percent swing (p.528). A breakout inside the five bars that confirm the second is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const DBH_NOTE: &str = "[2 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.139-142): the two bottoms within 10 percent and the rise between them at least 10 percent are the printed figures. Choices: (1) p.142 computes 100 x (all-time high - breakout price) / breakout price and says 'If step 3 gives significantly higher numbers than those two, then consider looking elsewhere' (median 20 percent, average 31 percent); read as at most 31 percent (a setting allows 20), the breakout price being the middle peak and the all-time high the highest earlier price held; (2) no target is printed: sell at the close 252 sessions after the entry. Bottoms and peaks are minor lows and highs at least about a week apart, consecutive; the trend into the first is read by the 20 percent swing (p.528). A breakout inside the five bars that confirm the second is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const DBB: &str = "cpab_busted_double_bottom";
 const DBB_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.146-147): the two bottoms within 10 percent and the rise between them at least 10 percent. Choices: (1) no support level is coded; (2) the test of whether the gain is worth the risk is not coded; (3) no target is printed: cover at the close 252 sessions after the entry. Bottoms and peaks are minor lows and highs at least about a week apart, consecutive; the trend into the first is read by the 20 percent swing (p.528). A breakout inside the five bars that confirm the second is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const DTB: &str = "cpab_busted_double_top";
@@ -42,13 +42,13 @@ const DTB_NOTE: &str = "[2 counted unstated choices (#339/#400, #1152); UNVERIFI
 const HSBA: &str = "cpab_hs_bottom_high";
 const HSBA_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.224-227, 241-242): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: (4) near the all-time high means it is within 26 percent above the breakout close (the average the book quotes, PDF p.227). A breakout inside the five bars that confirm the right shoulder is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const HSBY: &str = "cpab_hs_bottom_trend";
-const HSBY_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.230-231, 241-242): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: the year-earlier test is printed, with 1 percent counted as flat; the measure-rule target is the first of the printed exits. A breakout inside the five bars that confirm the right shoulder is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const HSBY_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.230-231, 241-242): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: the year-earlier test is printed, with 1 percent counted as flat; the measure-rule target is the first of the printed exits. A breakout inside the five bars that confirm the right shoulder is skipped. The book gives the trend into the left shoulder only as usual (tables 9.1 and 10.1), so it is not a condition. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const HSBB: &str = "cpab_busted_hs_bottom";
-const HSBB_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.233-234): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: (4) no target is printed: cover at the close 252 sessions after the entry. A breakout inside the five bars that confirm the right shoulder is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const HSBB_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.233-234): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: (4) no target is printed: cover at the close 252 sessions after the entry. A breakout inside the five bars that confirm the right shoulder is skipped. The book gives the trend into the left shoulder only as usual (tables 9.1 and 10.1), so it is not a condition. The 10 percent limit of a bust is measured with highs, although the busted-pattern text of p.249 (tops) says closing 10% or more. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const HSTB: &str = "cpab_busted_hs_top";
-const HSTB_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.251-253): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: (4) no target is printed: sell at the close 252 sessions after the entry. A breakout inside the five bars that confirm the right shoulder is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const HSTB_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.251-253): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: (4) no target is printed: sell at the close 252 sessions after the entry. A breakout inside the five bars that confirm the right shoulder is skipped. The book gives the trend into the left shoulder only as usual (tables 9.1 and 10.1), so it is not a condition. The 10 percent limit of a bust is measured with lows, although p.249 says 'closing 10% or more' (the setup on p.252 only says price must drop by no more than 10%). US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const HST: &str = "cpab_hs_top";
-const HST_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.250-257, 264-265): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: the full-height measure rule is printed; its armpit-average form is used. A breakout inside the five bars that confirm the right shoulder is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const HST_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.250-257, 264-265): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: the full-height measure rule is printed; its armpit-average form is used. A breakout inside the five bars that confirm the right shoulder is skipped. The book gives the trend into the left shoulder only as usual (tables 9.1 and 10.1), so it is not a condition. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const BBM: &str = "cpab_busted_big_m";
 const BBM_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.25-26): a big M that confirms (close below the valley), drops less than 10 percent below the valley and then closes above the taller peak has busted; buy at the open the next day, stop a penny below the bottom of the pattern. Choices: (1) the two peaks within 5 percent; (2) the launch price is the lowest low of the 60 bars before the first peak; (3) the steep rise and M shape are not coded, only the height test; (4) no exit is printed: sell at the close 252 sessions after the entry. The bottom of the pattern is read as the valley between the peaks (not the low reached after the breakout). A later confirmed big M replaces the one being watched. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const BW_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.47-48, 50, 53, 63): a big W is a steep fall from the launch price to two bottoms near the same price; buy at the open the day after a close above the peak between them (p.50 step 7, the book also allows an order a penny above the peak), stop a penny below the lower bottom, sell at the launch price (p.53 step 5). Bottoms are minor lows at least about a week apart. Choices: (1) the two bottoms within 5 percent (the book gives under 2 percent on average and allows variation); (2) the launch price is the highest high of the 60 bars before the first bottom; (3) the steep fall and the W shape are not objective and are not coded, only the height test (launch price above the middle peak by at least the peak's height above the higher bottom; the book says often twice); (4) the stop stays where it was placed (p.53 also suggests trailing it, with no rule). The trend filters of steps 2-5 are not coded. An open already past the stop or the launch price closes the new trade at that open. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
@@ -188,6 +188,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("wait", "Entry: 0 = next open, 1 = after a week if still above the signal close", 0., 0., 1., 1.),
         p("hold", "Sessions held", 252., 63., 504., 21.),
     ];
+    if id == DBH { return Some(vec![p("far", "All-time high at most this far above the breakout price, % (PDF p.142: median 20, average 31)", 31., 20., 31., 11.)]); }
     match id { CT => Some(both(0.)), CTN => Some(both(2.)), _ => None }
 }
 
@@ -340,7 +341,8 @@ fn broad(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 }
 
 /// Double bottoms; the double top card is the same steps on negated prices.
-fn double(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn double(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let far = p.get("far").copied().unwrap_or(31.);
     let s: f64 = if id == DTB { -1. } else { 1. };
     let dir = if id == DBH { 1. } else { -s };
     let (h, l): (Vec<f64>, Vec<f64>) = if s > 0. { (x.h.clone(), x.l.clone()) } else { (x.l.iter().map(|v| -v).collect(), x.h.iter().map(|v| -v).collect()) };
@@ -375,8 +377,9 @@ fn double(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                 let fresh = (m + 1..t).all(|k| s * x.c[k] >= low && s * x.c[k] <= peak);
                 if fresh && (l[a] - l[m]).abs() / l[a].abs().min(l[m].abs()) <= tol && (peak - low) / low.abs() >= rise
                     && trend(x, a).map_or(false, |d| d.0 == (s < 0.)) {
-                    if id != DBH { watch = Some((peak, low)); }
-                    else if pos.is_none() && t < to && peak >= 0.95 * (0..a).map(|k| x.h[k]).fold(0., f64::max) { order = Some((t, low - PENNY)); }
+                    // the breakout bar itself may already have run 10% and left nothing to bust
+                    if id != DBH { watch = (h[t] < peak + 0.1 * peak.abs()).then_some((peak, low)); }
+                    else if pos.is_none() && t < to && 100. * ((0..a).map(|k| x.h[k]).fold(0., f64::max) - peak) / peak <= far { order = Some((t, low - PENNY)); }
                 }
             }
         }
@@ -437,7 +440,7 @@ fn hs(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         if c < head { shape = None; }
         else if c > level {
             shape = None;
-            if busted { watch = Some((level, head, p.max(q))); continue; }
+            if busted { watch = (h[t] < level + 0.1 * level.abs()).then_some((level, head, p.max(q))); continue; }
             let ok = match id {
                 HSBY => a >= 252 && x.c[a - 252] >= x.l[a] * 0.99,
                 HSBA => matches!(trend(x, a), Some((false, st)) if a - st <= 126 && x.h[st] >= (0..a).map(|k| x.h[k]).fold(0., f64::max) && x.h[st] <= 1.26 * x.c[t]),
@@ -453,7 +456,7 @@ fn hs(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if (id == CT || id == CTN) && from < to && to < x.r.len() { return countertrend(id, x, from, to, p); }
     if [BBU, BBD, BBB, BTB, BTU, BTS, BTD].contains(&id) && from < to && to < x.r.len() { return Some(broad(id, x, from, to)); }
-    if [DBH, DBB, DTB].contains(&id) && from < to && to < x.r.len() { return Some(double(id, x, from, to)); }
+    if [DBH, DBB, DTB].contains(&id) && from < to && to < x.r.len() { return Some(double(id, x, from, to, p)); }
     if [HSBA, HSBY, HSBB, HSTB, HST].contains(&id) && from < to && to < x.r.len() { return Some(hs(id, x, from, to)); }
     if id == BBM && from < to && to < x.r.len() { return Some(busted_big_m(x, from, to)); }
     if (id != ID && id != BW && id != BWE) || from >= to || to >= x.r.len() { return None; }
@@ -489,7 +492,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
         }
         if let Some((e, fill, stop, tgt, a)) = pos {
-            let hit = if xo[t] >= stop { Some((xo[t], "stop")) } else if xo[t] <= tgt { Some((xo[t], "target")) } else if xh[t] >= stop { Some((stop, "stop")) }
+            let inside = t == e && fill != xo[t]; // filled inside this bar: its open is before the entry
+            let hit = if !inside && xo[t] >= stop { Some((xo[t], "stop")) } else if !inside && xo[t] <= tgt { Some((xo[t], "target")) } else if xh[t] >= stop { Some((stop, "stop")) }
                 else if xl[t] <= tgt { Some((tgt, "target")) } else { None };
             if let Some((px, why)) = hit { out.push(mk(e, fill, a, t, px, why, false)); pos = None; }
         }
@@ -546,6 +550,12 @@ mod tests {
         // the early entry fills on the line, below the middle peak
         let e = run(BWE, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(e.len() == 1 && e[0].dir > 0. && e[0].legs[0].px < t[0].legs[0].px && e[0].reason == "target");
+        // the entry day opens under the stop and rises to the line: the exit may not take that open, which is before the entry
+        let mut gap = r.clone();
+        let i = e[0].legs[0].i;
+        (gap[i].open, gap[i].low) = (29., 28.9);
+        let g = run(BWE, &Ctx::new(&gap, &gap, &[]), 0, gap.len() - 1, &Params::new()).unwrap();
+        assert!(g[0].legs[0].i == i && g[0].exit_i == i && g[0].reason == "stop" && g[0].exit_px > 29.5, "{} {}", g[0].exit_px, g[0].reason);
     }
 
     #[test]
