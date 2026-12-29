@@ -2335,7 +2335,7 @@ mod tests {
                 for (t,stock) in [("SPY",false),("QQQ",false),("SPX",false),("NDX",false),("DJI",false),("NIFTY 50",false),("NIFTYBANK",false),("AAPL",true),("RELIANCE",true)] {
                     // Kaeppel's US-only rules keep their own symbol check (kaeppel_symbol_issue; kaeppel_review_... test).
                     // Fosback's Seasonality Indicator likewise (fosback_symbol_issue; fosback_seasonality_runs_on_us_instruments_only test).
-                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && d.id!="apwms_ma10_nyse" /* R4 #814: US only, ma10_nyse_is_refused_outside_the_us */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
+                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="putg_bollinger_a" /* R4 #246: the dollar stop, US only */ && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && d.id!="apwms_ma10_nyse" /* R4 #814: US only, ma10_nyse_is_refused_outside_the_us */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
                 }
             }
         }
@@ -3350,15 +3350,15 @@ mod tests {
     #[test]
     fn pruitt_review_admits_exact_ids_on_indices_etfs_and_stocks() {
         use crate::books::{pbwts,putg};
-        let all:Vec<StrategyDef>=pbwts::catalogue().into_iter().chain(putg::catalogue()).collect();
+        let all:Vec<StrategyDef>=pbwts::catalogue().into_iter().chain(putg::catalogue()).chain(crate::books::putgm::catalogue().into_iter().filter(|d|putg::reviewed(d.id))).collect();
         let mut want:Vec<&str>=pbwts::REVIEWED.iter().chain(putg::REVIEWED).copied().collect();
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)).map(|d|d.id).collect(); // intraday wave 2b: minute-path ids have their own test
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
-            for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
-            assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
+            for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"].into_iter().filter(|t|d.id!="putg_bollinger_a"||!t.starts_with("NIFTY")) {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
+            assert!(d.id=="putg_bollinger_a" || (check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }
     }
     // ---- end Pruitt block ----
