@@ -3499,7 +3499,9 @@ mod tests {
         let all=g::catalogue();
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
         let mut w=g::REVIEWED.to_vec();admitted.sort();w.sort();assert_eq!(admitted,w);
-        for d in all.iter().filter(|d|g::reviewed(d.id)) {
+        // R4 #1231: these three have their own market (commodity futures; the CPPI pair), not the index/ETF/stock application.
+        for (id,want) in [("ggeai_mom_3_6_12","futures"),("ggeai_weather_short","futures"),("ggeai_cppi","etf")] {assert_eq!(policy(all.iter().find(|d|d.id==id).unwrap()).requirement,want,"{id}");}
+        for d in all.iter().filter(|d|g::reviewed(d.id)&&!matches!(d.id,"ggeai_mom_3_6_12"|"ggeai_weather_short"|"ggeai_cppi")) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
