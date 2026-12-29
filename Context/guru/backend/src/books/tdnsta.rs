@@ -133,7 +133,8 @@ fn ma_turn(x: &Ctx, from: usize, to: usize, fast: usize, slow: usize) -> Vec<Tra
     let c = &x.c;
     let (mut pos, mut out) = (None, vec![]);
     for i in from.max(fast).max(slow)..=to {
-        let (df, ds) = (mean(c, i, fast) - mean(c, i - 1, fast), mean(c, i, slow) - mean(c, i - 1, slow));
+        // an n-day average rises exactly when the close exceeds the one leaving the window (summed means leave rounding noise on flat ones)
+        let (df, ds) = (c[i] - c[i - fast], c[i] - c[i - slow]);
         let d = if df > 0. && ds > 0. { 1.0 } else if df < 0. && ds < 0. { -1.0 } else { continue };
         if i < to { flip(&mut pos, &mut out, d, i, c[i], "close"); }
         else if let Some(t) = pos.take_if(|t| t.dir != d) { out.push(exit(t, i, c[i], "opposite signal")); }
@@ -149,9 +150,9 @@ fn ma_projected(x: &Ctx, from: usize, to: usize, filter: bool) -> Vec<Trade> {
     // the 21-day value shown on day i was computed on day i - 13
     for i in from.max(33)..=to {
         let (f, s) = (mean(&v, i - 3, 5), mean(&v, i - 13, 21));
-        let d = if f > s { 1.0 } else if f < s { -1.0 } else { continue };
+        let d = if f - s > 1e-9 { 1.0 } else if s - f > 1e-9 { -1.0 } else { continue }; // closer than 1e-9 = equal
         let edge = mean(if d > 0. { h } else { l }, i, 2);
-        if filter && !((f - edge) * d > 0. && (s - edge) * d > 0.) { continue; }
+        if filter && !((f - edge) * d > 1e-9 && (s - edge) * d > 1e-9) { continue; }
         if i < to { flip(&mut pos, &mut out, d, i, c[i], "close"); }
         else if let Some(t) = pos.take_if(|t| t.dir != d) { out.push(exit(t, i, c[i], "opposite signal")); }
     }

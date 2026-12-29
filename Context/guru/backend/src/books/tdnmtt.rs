@@ -476,7 +476,7 @@ fn tdma1_1994(x: &Ctx, from: usize, to: usize, look: usize, size: usize, days: u
         for (k, d, a) in [(0, -1.0f64, l), (1, 1.0, h)] {
             if i < from || !shown[k].is_some_and(|q| i - q <= days) { continue; }
             let level = mean(a, i - 1, size);
-            let reached = if d > 0. { h[i] >= level } else { l[i] <= level };
+            let reached = if d > 0. { h[i] >= level - 1e-9 } else { l[i] <= level + 1e-9 }; // an exact touch counts
             if reached { hit.push((d, if (o[i] - level) * d > 0. { o[i] } else { level }, if (o[i] - level) * d > 0. { "open" } else { "stop" })); }
         }
         if let [(d, px, kind)] = hit[..] { if pos.as_ref().is_none_or(|t: &Trade| t.dir != d) {
