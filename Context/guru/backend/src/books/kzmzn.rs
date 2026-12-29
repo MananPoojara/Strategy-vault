@@ -343,7 +343,7 @@ fn k52_run(x: &Ctx, from: usize, to: usize) -> Option<Vec<Trade>> {
 
 // ===================================================================== lane K2 (29 Dec 2026)
 // To-code rows 1884, 1973, 1980 (R4 #1159, #1163). Pages: D050225 PDF p.290, p.395, p.1140.
-pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc", "kzmzn_inertia", "kzmzn_breakout_range2", "kzmzn_fibfo", "kzmzn_hv_nr4_or_ib", "kzmzn_cci_lambert", "kzmzn_hefner_po", "kzmzn_random_entry", "kzmzn_rsi_trough_div", "kzmzn_three_stoch", "kzmzn_bb_hook", "kzmzn_stoch_pvt", "kzmzn_adx_di", "kzmzn_pldot_hl", "kzmzn_pldot_mp", "kzmzn_rsi_bband", "kzmzn_vol_osc"];
+pub const K2C: &[&str] = &["kzmzn_cci_ema", "kzmzn_chandelier", "kzmzn_timed_exit", "kzmzn_karnish_fosc", "kzmzn_inertia", "kzmzn_breakout_range2", "kzmzn_fibfo", "kzmzn_hv_nr4_or_ib", "kzmzn_cci_lambert", "kzmzn_hefner_po", "kzmzn_random_entry", "kzmzn_rsi_trough_div", "kzmzn_three_stoch", "kzmzn_bb_hook", "kzmzn_stoch_pvt", "kzmzn_adx_di", "kzmzn_pldot_hl", "kzmzn_pldot_mp", "kzmzn_rsi_bband", "kzmzn_vol_osc", "kzmzn_three_ema_highs"];
 
 const K2_CCI: &str = concat!("[Declared readings] The list reply's 'CCI System Test' (p.290): buy on Cross(CCI(14), Mov(CCI(14),20,E)), sell on the opposite cross, always in. The p.391 form of the same idea crosses the other way round and is the card mstt_cci_ma_cross. [Unstated choices, honest count 2] (1) the sell also opens the short; (2) fills at the signal close.", common!());
 const K2_CH: &str = concat!("[Declared readings] Glen Wallace's MetaStock code of LeBeau's Chandelier exit (p.395) with its printed sample entry: long on Cross(CLOSE, Mov(C,20,E)), short on Cross(Mov(C,20,E), CLOSE). Long exit when the low reaches the highest high since entry minus 3 ATR(10) (mirror for shorts); option exit = 2 uses the highest close minus 2.5 ATR(10), exit = 3 both as the code prints them. The money-management stop is left blank by the source and is not applied. Options exit = 4..19 are other exit tools of the same archive, each on the same printed entry (p.397-399, 456, 118, 124, 126, 132, 341, 969, 1074-1075, 1150, 1262, 1265, 632, 667; Kase's own book D049742 pdf 105-112). A tool that prints only a level is read as a standing stop (the bar reaches the level of the bar before; shorts mirrored where only the long side is printed). Exit 8 takes the lower band for longs and the upper for shorts, as the author says in words. Exit 9 uses the high, the printed default. Exit 6: \"a few ticks\" is read as one tick (strictly under the low). Exit 18 is Kase's definition: trade extreme minus the mean two-bar true range and 0, 1, 2.2 or 3.6 standard deviations, out on the close beyond it; \"a minimum of 30 periods is employed when evaluating the range\" (D049742 pdf 105, said of the Random Walk Index) gives the 30. Exit 19 is the list version with 20. [Unstated choices, honest count 4] (1) the sample entry is the entry; (2) no money stop; (3) exit at the close of the day the stop is reached (the code is a signal, not a stop order); (4) the entry fills at the signal close.", common!());
@@ -409,6 +409,8 @@ fn k2_catalogue() -> Vec<StrategyDef> {
             "E|\"Open Long: Low<=BbandBot(c,20,s,2) and rsi(20)<30\" (p.950)", "X|\"Open Short: high>=BbandBot(c,20,s,2) and rsi(20)>70\""], "[1 declared reading, unverified] The short rule names the BOTTOM band, as printed; scevbb's card uses the top band there."),
         d("kzmzn_vol_osc", "Volume oscillator zero cross, stop and reverse", "Long/Short", &[
             "E|\"Enter long: OscV(opt1,opt2,E,%) > 0 AND Ref(OscV(opt1,opt2,E,%),-1) < 0\" (p.1291)", "X|\"Enter short: OscV(...) < 0 AND Ref(OscV(...),-1) > 0\""], "[2 unstated choices, unverified] opt1 = 11 and opt2 = 25 days, inside the printed range 5..40."),
+        d("kzmzn_three_ema_highs", "Three averages (Greening): 13, 55 and 144-day EMAs all at a recent high buys, all at a recent low sells short", "Long/Short", &[
+            "E|\"Enter Long: HHV(Mov(C,opt1,E),5) = HHV(Mov(C,opt1,E),13) AND ... opt2 AND ... opt3\" (p.1411)", "X|\"Close Long: LLV(..opt1..,5) = LLV(..,13) AND the same for opt2\""], "[1 unstated choice, unverified] Lengths 13, 55 and 144: the first value of each printed optimiser range (13 or 21, from 55, 144 or 233)."),
     ]
 }
 
@@ -722,6 +724,11 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
             };
             let (el, es) = (f(a), f(b));
             (rev(el.iter().map(|&v| v == 1.).collect(), es.iter().map(|&v| v == 1.).collect()), true)
+        }
+        "kzmzn_three_ema_highs" => {
+            let at = |m: &str, k: u32| format!("{m}(Mov(C,{k},E),5)={m}(Mov(C,{k},E),13)");
+            let mut all = |m: &str, ks: &[u32]| -> Vec<bool> { f(&ks.iter().map(|&k| at(m, k)).collect::<Vec<_>>().join(" AND ")).iter().map(|&v| v == 1.).collect() };
+            (Sig { el: all("HHV", &[13, 55, 144]), xl: all("LLV", &[13, 55]), es: all("LLV", &[13, 55, 144]), xs: all("HHV", &[13, 55]) }, true)
         }
         _ => return None,
     };
