@@ -9,7 +9,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::books::mpts::sma;
 
-pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */];
+pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, " [Declared conventions, not from the book] A run starts flat; history before the window builds the indicators; an open trade is marked at the window's last close; one unit, no commissions. Index, ETF and stock runs (US and India) are a declared application where the book used another market; cash-index shorts are hypothetical.") }; }
@@ -81,11 +81,29 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"Using SPY and the nine major Select Sector SPDR ETFs\" (Table 13-4: XLB XLE XLF XLI XLK XLP XLU XLV XLY) (p.231-232)",
               "E|\"1. On a weekly basis rank the ETFs using three-month returns. The top ranked ETF is the one with the best returns over a three-month period 2. Invest in the top ranked ETF.\" (p.232)",
               "X|\"3. Maintain investment in ETF until it drops below the third rank (ranks 4 - 9) for two consecutive weeks. 4. Identify new ETF for investment by repeating steps 1 through 3.\" (p.232)",
-              "F|\"bullish periods are identified as those periods when the 50-day SMA is above the 200-day SMA ... as the 50-day SMA crosses below the 200-day SMA, a bearish period is identified ... the sector ETF position is exited\" (SPY daily chart, p.233); \"no sector investment is made during bearish periods\" (p.232)"],
+              "F|\"bullish periods are identified as those periods when the 50-day SMA is above the 200-day SMA ... as the 50-day SMA crosses below the 200-day SMA, a bearish period is identified ... the sector ETF position is exited\" (SPY daily chart, p.233); \"no sector investment is made during bearish periods\" (p.232)",
+              "F|p.mode = 1 (labelled option, p.111-112): \"rank the sectors by strength using a 14-day ROC value\", \"bullish positions in relatively strong performers and bearish position in relatively weak performers\". No exit is printed: [choice] ranked at each week's last close, the top and bottom sector held until either changes, half the account each; no SPY filter."],
             "Readings [book silent]: three-month return = close / close 63 trading days earlier - 1; the weekly ranking is taken at each week's last close and a switch fills there; the two weeks are counted from the purchase (two weekly rankings in a row at rank 4-9 while held); SMAs are simple averages of SPY's daily closes, checked every day: a close with the 50-day below the 200-day sells at that close, and a close with the 50-day above the 200-day while flat buys the top-ranked ETF at that close (the book's tilt starts on its first data day, 3 Jan 2000, already bullish); ties by ticker. Price-only ETF closes; the book's $5,000 tilt sits next to a protected SPY core that is not part of this card. Runs on the SPY calendar (SPY is also the bullish/bearish filter); the holdings are the ETFs named in each trade. US only (no NIFTY sector index series, decision #11).") },
         held("fgitsm_elliott", "ProfitSource Elliott-wave trades", "Seminar manual", "fgitsm", NotTestable("depends on proprietary Elliott-wave counts"), &["E|Proprietary"]),
         held("fg_options", "Option strategies (straddles, spreads, covered calls ...)", "Options Course, Trading Options For Dummies, seminar manuals", "fgtofd",
             NotTestable("rules not fully defined: the positions (calls, puts, spreads, straddles, covered calls) are chosen to a market view; entry and exit rules are not specified (The Index Trading Course Ch.4-7 and 13, p.47-132 and 287-308; the For Dummies trading guide; The Stock Market Course Ch.5 p.117-157); real SPY/QQQ/IWM and NIFTY chains are now held, but there is no rule to run"), &["E|Option positions"]),
+        // ---- R4 #1056 (lane K4). PDF pages.
+        live("fgtofd_roc34", "ROC momentum: 34-day entry, 21-day exit, 15% stop", "Ch.7 · System testing", "fgtofd", "Long", false,
+            &["E|\"ROC: 34, SMA: 13\" for entry, and \"the 21-day ROC to be higher than its 13-day SMA\" (p.138): the 34-day ROC crosses above its 13-day average while the 21-day ROC is above its own",
+              "X|\"exit [ROC: 21, SMA: 8]\" (p.138): the 21-day ROC crosses below its 8-day average",
+              "X|\"A 15% stop was included\" (p.139)"],
+            note!("Tested on six semiconductor stocks including SMH, 1999-2005. Signals and fills at the close; the stop fills at its level, or at the open on a gap.")),
+        live("fgtofd_putvol", "Put volume indicator: buy above 1.80, sell below 0.60", "Ch.5 · Tapping into the market's mood (p.95-97)", "fgtofd", "Long", false,
+            &["F|\"dividing daily put volume by the 10-day simple moving average (SMA) of that volume\" (p.96), summed from the instrument's own option chain",
+              "E|\"+2SD line above the mean at 1.80\" marks the bearish extremes before bottoms (p.96-97): buy at the close when the ratio is above 1.80",
+              "X|\"-1SD line below it at 0.60\" (p.97), the opposite extreme: sell at the close when the ratio is below 0.60",
+              "E|p.mode = 1 (labelled option): \"When the 5-day simple MA for the SPY put:call ratio reached more than +1SD, a near term bottom was signaled\" (p.96)"],
+            note!("Choices: (1) every listed expiry counts; (2) long only, entry and exit at the close; mode 1: (3) the standard deviation is over 21 days, (4) sold 10 trading days later. Option volume from SPY, QQQ, IWM or NIFTY chains; no signal outside their dates.")),
+        live("fgtofd_butterfly", "Call butterfly in a flat market: ADX below 20, held to the day before expiry", "Ch.16 · Sideways markets (p.311-319)", "fgtofd", "Long", false,
+            &["E|\"the ADX is declining below 20 and the 20-day and 30-day simple moving averages (SMAs) are relatively flat\" (p.312)",
+              "E|long 1 call wing, short 2 at-the-money calls, long 1 call wing, next month's expiry: \"Aug 103-106-109 call butterfly\" with DIA at 106.48 in late July (p.312)",
+              "X|held to the last trading day before expiry (p.313-318), sold at that close"],
+            note!("Choices: (1) flat = each average moved under 1% over 5 days; (2) ADX(14); (3) wings 3% from the body (3 points on the book's 106 DIA); (4) no early close. One position at a time, real option prices.")),
     ]
 }
 
@@ -100,6 +118,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fgsmc_ma50_200" => ("fgsmc_ma50_200", "Fontanills 50/200", "50/200"),
         "fgtofd_ema20_50" => ("fgtofd_ema20_50", "Fontanills 20/50 EMA", "20/50"),
         "fgtofd_sector_tilt" => ("fgtofd_sector_tilt", "Fontanills sector SPDR tilt", "3-month rank, SPY 50/200"),
+        "fgtofd_putvol" => ("fgtofd_putvol", "Fontanills put volume", "1.80 / 0.60"),
+        "fgtofd_butterfly" => ("fgtofd_butterfly", "Fontanills call butterfly", "ADX below 20"),
+        "fgtofd_roc34" => ("fgtofd_roc34", "Fontanills ROC 34/21", "34/13, 21/8, 15%"),
         "fgitc_rotation" => ("fgitc_rotation", "Fontanills Pure Momentum country rotation", "top 5 of 20, 240 days"),
         _ if id.starts_with("fgitc_") || id.starts_with("fgitcwb_") || id.starts_with("fgitsm_") || id.starts_with("fgsmc_") || id.starts_with("fgtofd_") || id.starts_with("fg_") => ("fg_nt", "Fontanills (held)", "-"),
         _ => return None,
@@ -117,7 +138,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fgsmc_vix" => vec![p("buy", "Buy above (book: 30)", 30., 10., 80., 1.), p("sell", "Sell below (book: 20; Niederhoffer: 25)", 20., 5., 60., 1.), p("src", "0 = VXO, the book's OEX index (default); 1 = the market's volatility index (US VIX, India VIX)", 0., 0., 1., 1.)],
         "fgsmc_ma50_200" => vec![p("s", "Short average (book: 50)", 50., 2., 200., 1.), p("l", "Long average (book: 200)", 200., 3., 400., 1.)],
         "fgtofd_ema20_50" => vec![p("s", "Short EMA (book: 20)", 20., 2., 100., 1.), p("l", "Long EMA (book: 50)", 50., 3., 250., 1.)],
-        "fgtofd_sector_tilt" => vec![], // lane K28: runs in books::rotation
+        "fgtofd_sector_tilt" => vec![p("mode", "0 = 3-month tilt (p.232), 1 = long the strongest / short the weakest by 14-day ROC (p.111-112)", 0., 0., 1., 1.)], // runs in books::rotation
+        "fgtofd_putvol" => vec![p("mode", "0 = put volume indicator 1.80 / 0.60 (p.96-97), 1 = 5-day put:call above +1SD (p.96)", 0., 0., 1., 1.), p("hi", "Buy: put volume indicator above", 1.8, 1.2, 3., 0.1), p("lo", "Sell: put volume indicator below", 0.6, 0.2, 1., 0.1)],
+        "fgtofd_butterfly" => vec![], // option account
+        "fgtofd_roc34" => vec![p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
         "fgitc_rotation" => vec![p("fill", "Rebalance fill: 0 = the month's last close (default), 1 = the next session's open", 0., 0., 1., 1.)], // lane K54: books::rotation
         _ => return None,
     })
@@ -157,6 +181,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 }
 
 fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if let Some(r) = option_positions(id, x, from, to, p) { return Some(crate::options::account(r.unwrap_or_default(), from, to, 0.0).trades); }
     if !reviewed(id) || from > to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let ni = |k: &str, d: f64| g(k, d).round().max(1.) as usize;
@@ -202,6 +227,51 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if !matches!((st[i], st[i - 1]), (Some(a), Some(b)) if a != b) { continue; }
                 if st[i] == Some(1) { if cur.is_none() && adx[i] > lvl { cur = Some(trade(1., i, c[i], "close", i)); } }
                 else if let Some(t) = cur.take() { close(t, i, c[i], i, "ROC crossed below its average", &mut out); }
+            }
+        }
+        "fgtofd_putvol" => {
+            let Some(chain) = x.options else { return Some(out) };
+            let mode1 = g("mode", 0.) >= 0.5;
+            let lead = from.saturating_sub(40);
+            let (mut pv, mut pc) = (vec![f64::NAN; c.len()], vec![f64::NAN; c.len()]);
+            for i in lead..=to {
+                let (mut put, mut call) = (0., 0.);
+                for q in chain.day(&x.r[i].date) { if q.volume > 0. { if q.put { put += q.volume } else { call += q.volume } } }
+                if put > 0. { pv[i] = put; if call > 0. { pc[i] = put / call; } }
+            }
+            let mean = |v: &[f64], i: usize, n: usize| if i + 1 >= n { v[i + 1 - n..=i].iter().sum::<f64>() / n as f64 } else { f64::NAN };
+            let pc5: Vec<f64> = (0..=to).map(|i| mean(&pc, i, 5)).collect();
+            for i in start..=to {
+                if let Some(t) = cur.take() {
+                    let done = if mode1 { i - t.signal_i >= 10 } else { pv[i] / mean(&pv, i, 10) < g("lo", 0.6) };
+                    if done { close(t, i, c[i], i, if mode1 { "10 days held" } else { "put volume indicator below the low line" }, &mut out); }
+                    else { cur = Some(t); }
+                    continue;
+                }
+                let buy = if mode1 {
+                    let m = mean(&pc5, i, 21);
+                    let sd = if i >= 20 { (pc5[i - 20..=i].iter().map(|v| (v - m).powi(2)).sum::<f64>() / 21.).sqrt() } else { f64::NAN };
+                    pc5[i] > m + sd
+                } else { pv[i] / mean(&pv, i, 10) > g("hi", 1.8) };
+                if buy { cur = Some(trade(1., i, c[i], "close", i)); }
+            }
+        }
+        "fgtofd_roc34" => {
+            let roc = |n: usize| -> Vec<f64> { (0..c.len()).map(|i| if i >= n { c[i] / c[i - n] } else { f64::NAN }).collect() };
+            let (r34, r21) = (roc(34), roc(21));
+            let slow = state(&r34, &sma(&r34, 13));
+            let fast13 = state(&r21, &sma(&r21, 13));
+            let fast8 = state(&r21, &sma(&r21, 8));
+            let stop_f = 1. - g("stop", 15.) / 100.;
+            for i in start..=to {
+                if let Some(t) = cur.take() {
+                    let sp = t.legs[0].px * stop_f;
+                    if l[i] <= sp { close(t, i, o[i].min(sp), i, "15% stop", &mut out); }
+                    else if fast8[i] == Some(-1) && fast8[i - 1] == Some(1) { close(t, i, c[i], i, "21-day ROC crossed below its 8-day average", &mut out); }
+                    else { cur = Some(t); }
+                    continue;
+                }
+                if slow[i] == Some(1) && slow[i - 1] == Some(-1) && fast13[i] == Some(1) { cur = Some(trade(1., i, c[i], "close", i)); }
             }
         }
         "fgitc_qqqvol" => {
@@ -281,6 +351,44 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     }
     if let Some(mut t) = cur { t.exit_i = to; t.exit_px = c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
     Some(out)
+}
+
+/// Ch.16 call butterfly on the instrument's own chain (R4 #1056, lane K4).
+pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+    use crate::options::{self as opt, Contract, Exit};
+    if id != "fgtofd_butterfly" { return None; }
+    let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
+    let mut w = opt::Window::new(chain, x, 64);
+    let adx = crate::connors::dmi(x.r, 14).1;
+    let avg = |i: usize, n: usize| x.c[i + 1 - n..=i].iter().sum::<f64>() / n as f64;
+    let flat = |i: usize, n: usize| (avg(i, n) / avg(i - 5, n) - 1.).abs() < 0.01;
+    let mut out = Vec::new();
+    let mut i = from.max(35);
+    while i <= to {
+        if !(adx[i] < 20. && adx[i] < adx[i - 1] && flat(i, 20) && flat(i, 30)) { i += 1; continue; }
+        let today = opt::ymd(&x.r[i].date);
+        let day = w.at(i).to_vec();
+        let Some(e) = opt::expiries(&day).into_iter().find(|&e| e / 100 > today / 100) else { i += 1; continue };
+        let ks = opt::strikes(&day, e, false);
+        let Some(body) = opt::nearest(&ks, x.c[i]) else { i += 1; continue };
+        let (Some(lo), Some(hi)) = (opt::nearest(&ks, body - 0.03 * x.c[i]), opt::nearest(&ks, body + 0.03 * x.c[i])) else { i += 1; continue };
+        if !(lo < body && body < hi) { i += 1; continue; }
+        let legs = [(lo, 1.0), (body, -1.0), (body, -1.0), (hi, 1.0)].map(|(strike, q)| (Contract { expiry: e, put: false, strike }, q));
+        let px0: Vec<f64> = legs.iter().filter_map(|l| opt::find(&day, l.0).and_then(|q| q.fill_close())).collect();
+        if px0.len() != 4 { i += 1; continue; }
+        let end = opt::last_day(x, e);
+        let res: Vec<_> = legs.iter().zip(&px0).map(|(&(c, q), &p0)| opt::follow(&mut w, x, c, q, i, p0, to,
+            &mut |k| end.is_some_and(|d| k + 1 >= d).then(|| (Exit::Close, "day before expiry".to_string())))).collect();
+        let j = res.iter().map(|r| r.0).max().unwrap_or(i);
+        let pnl: Vec<f64> = (i..=j).map(|b| res.iter().map(|r| r.1[(b - i).min(r.1.len() - 1)]).sum()).collect();
+        let traded = opt::traded(&px0.iter().zip(&res).zip(&legs).map(|((&p0, r), l)| (p0, l.1, &r.1[..])).collect::<Vec<_>>());
+        let open = res.iter().any(|r| r.3);
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded,
+            reason: format!("{} · {lo}/{body}/{hi} call butterfly exp {e} bought {} for {:.2} · {}", res[1].2, x.r[i].date, px0[0] - px0[1] - px0[2] + px0[3], res[1].4.text()) });
+        if open { break; }
+        i = j.max(i + 1);
+    }
+    Some(Ok(out))
 }
 
 #[cfg(test)]
