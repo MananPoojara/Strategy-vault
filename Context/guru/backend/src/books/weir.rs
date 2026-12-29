@@ -65,10 +65,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|sell when it is 60 percent or less"],
           "[Unverified; 2 choices, declared stand-in] The book's ratio is for S&P 500 index options; ours is the day's SPY option volume from 2008. SPY puts outweigh calls on most days (at or above 100 percent on 4244 of 4514 days, at or below 60 percent on 43), so the card is in the market nearly all the time: the printed levels are not calibrated to this series. (1) One day at the level acts; (2) fill at the next open. Option avg = 1: the 5-day and 120-day averages of the ratio crossing and moving together (pp.125-126)."),
         card(ID_MA, "Weir S&P 500 12 and 26 day averages crossing and moving together", &[], &[
-            "F|12-day and 26-day moving averages of the S&P 500 (p.144)",
+            "F|12-day and 26-day moving averages of the S&P 500 (p.127)",
             "E|buy when they cross and move up together",
             "X|sell when they cross and move down together"],
-          "[Unverified; 2 choices] (1) Exponential averages (option ma = 0 simple); (2) fill at the next open. Option fast = 3, slow = 6 is the pair of p.145. The book reads 2002: sell early April near 1130, buy in August near 962. Checked on 2002: sold at the open of 8 Apr at 1122 (printed early April near 1130), bought 20 Aug at 949 (printed August near 962)."),
+          "[Unverified; 2 choices] (1) Exponential averages (option ma = 0 simple); (2) fill at the next open. Option fast = 3, slow = 6 is the pair of p.128. The book reads 2002: sell early April near 1130, buy in August near 962. Checked on 2002: sold at the open of 8 Apr at 1122 (printed early April near 1130), bought 20 Aug at 949 (printed August near 962)."),
         card(ID_GOLD, "Weir steep curve: gold when 10-year minus 3-month is above 3 points", &["DGS10", "DTB3"], &[
             "E|buy gold when the 10-year minus 3-month spread is more than 3 percent (pp.239-240)",
             "X|sell, back to stocks, when the spread is back to normal (p.286)"],

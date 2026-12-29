@@ -366,7 +366,7 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
     // lane K43: pyramids, unequal lots and overlapping positions of one rule on one account (books::units)
     if let Some(a)=books::units::run(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();
         // back-adjusted futures closes are no return base; the older futures units cards keep their line (a live number)
-        let held=if id=="ggeai_mom_3_6_12" {futures::buy_hold(ctx,from,to)} else {None};
+        let held=if id=="ggeai_mom_3_6_12" || id=="lkqts_meo" {futures::buy_hold(ctx,from,to)} else {None};
         return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:held.unwrap_or_else(||(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect()),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
 
     if books::hbiab_reviewed::reviewed(id) {
