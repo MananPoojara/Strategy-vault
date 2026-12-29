@@ -18,7 +18,7 @@ const NAN: f64 = f64::NAN;
 // ------------------------------------------------------------------ MetaStock-style indicators
 fn fin(v: f64) -> bool { v.is_finite() }
 /// Mov(x,n,E): alpha 2/(n+1), seeded with the simple mean of the first n consecutive valid values.
-fn ema(v: &[f64], n: usize) -> Vec<f64> {
+pub(crate) fn ema(v: &[f64], n: usize) -> Vec<f64> {
     let mut out = vec![NAN; v.len()];
     let a = 2.0 / (n as f64 + 1.0);
     let (mut run, mut prev) = (0usize, NAN);
@@ -61,7 +61,7 @@ fn cross(a: &[f64], b: &[f64], i: usize) -> bool {
 }
 fn konst(v: f64, n: usize) -> Vec<f64> { vec![v; n] }
 /// Linear regression over the last n bars with x = 1..n: (value at x=n, slope, standard error, correlation with x).
-fn linreg(v: &[f64], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+pub(crate) fn linreg(v: &[f64], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
     let len = v.len();
     let (mut val, mut slope, mut ste, mut cor) = (vec![NAN; len], vec![NAN; len], vec![NAN; len], vec![NAN; len]);
     let nf = n as f64;

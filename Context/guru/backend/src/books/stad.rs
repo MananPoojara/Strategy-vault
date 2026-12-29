@@ -21,7 +21,7 @@ use crate::connors::{dm_ge, dm_gt, Ctx, Leg, ParamDef, Params, Status, StrategyD
 
 pub const BOOK: &str = "stad";
 /// Admitted ids (authors/stad/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["stad1_maco", "stad1_macdbo", "stad1_tf", "stad1_sr", "stad1_pivot", "stad1_chbo", "stad2_adxdiff", "stad2_hs", "stad2_addiv", "stad2_ccibb", "stad2_pctchan", "stad2_stats3", "stad3_bdsr", "stad3_engulf", "stad3_ochist", "stad3_bb", "stad3_varzones", "stad3_sdv", "stad3_volclus", "stad4_dmiadx", "stad4_keltner", "stad4_linreg", "stad4_cc", "stad4_3xa", "stad4_dmacv", "stad4_pricedist", "stad4_momret", "stad7_vix", "stad3_mmmw", "stad2_stats2" /* intraday wave 2b: daily bars decide every trade */, "stad4_spread_up", "stad4_spread_dn" /* lane K54: EP4 second series, decision #229 */];
+pub const REVIEWED: &[&str] = &["stad3_obtr", "stad1_maco", "stad1_macdbo", "stad1_tf", "stad1_sr", "stad1_pivot", "stad1_chbo", "stad2_adxdiff", "stad2_hs", "stad2_addiv", "stad2_ccibb", "stad2_pctchan", "stad2_stats3", "stad3_bdsr", "stad3_engulf", "stad3_ochist", "stad3_bb", "stad3_varzones", "stad3_sdv", "stad3_volclus", "stad4_dmiadx", "stad4_keltner", "stad4_linreg", "stad4_cc", "stad4_3xa", "stad4_dmacv", "stad4_pricedist", "stad4_momret", "stad7_vix", "stad3_mmmw", "stad2_stats2" /* intraday wave 2b: daily bars decide every trade */, "stad4_spread_up", "stad4_spread_dn" /* lane K54: EP4 second series, decision #229 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ TradeStation functions
@@ -685,8 +685,8 @@ fn defs() -> Vec<Def> {
         "F|The code's same-side limit adds ('BLim'/'SLim' while in a position) never fill without pyramiding - omitted"],
       "Vol 3 ch.3 p.36-43. Book example: 5-minute S&P (daily bars here); the $300 money-management stop of Fig 5 is a later variation.", ("stad_bb", "Bollinger Bands S/R", "Vol 3")),
     d("stad3_obtr", "On Balance True Range", "Vol 3 · Support/Resistance", "Long",
-      NotTestable("The OBTR function code is not printed and the book's two descriptions disagree on its sign (sidebar p.44: add true range on down closes; prose: 'just like OBV', declines on down closes)."),
-      &["F|OBTR < XAverage(OBTR,9) gates the Bollinger long side", "E|2 closes under the lower band: buy next open", "X|StopPrice trail"], "Vol 3 ch.3 p.43-47.", ("stad_bb", "Bollinger Bands S/R", "OBTR filter")),
+      Live,
+      &["F|OBTR < XAverage(OBTR,9) gates the Bollinger long side", "F|OBTR adds the true range on up closes and subtracts it on down closes: Bierovic's own formula (the book's sidebar p.44 says the opposite, its prose agrees)", "E|2 closes under the lower band: buy next open", "X|StopPrice trail"], "Vol 3 ch.3 p.43-47.", ("stad_bb", "Bollinger Bands S/R", "OBTR filter")),
     Def { needs_volume: true, ..d("stad3_mmmw", "Micro-M & Micro-W Formations", "Vol 3 · Support/Resistance", "Long/Short", Live,
       &["F|Price swing lows/highs (strength 4) and oscillator swings (AccumDist(Volume), strength 4; the combined system passes AccumDist to both halves) keep 10 each (code p.49-52)",
         "F|Found: on a new swing, if the newest price and oscillator swings are within 5 bars, search older pairs within 5 bars whose price and oscillator moved in opposite directions (either way); newest price swing used once",
@@ -859,6 +859,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "stad3_bdsr" => vec![p("rsilen", "RSI length", 20., 5., 40., 1.), p("rsilevel", "RSI level", 50., 40., 60., 5.), p("dmilen", "DMI length", 5., 3., 20., 1.)],
         "stad3_engulf" => vec![p("len", "XAverage length", 10., 5., 30., 1.), p("body", "Body average length", 10., 5., 30., 1.)],
         "stad3_ochist" => vec![p("olen", "Open XAverage", 10., 5., 30., 1.), p("clen", "Close XAverage", 10., 5., 30., 1.)],
+        "stad3_obtr" => vec![p("nun", "Closes below lower band", 2., 1., 4., 1.)],
         "stad3_bb" => vec![p("nov", "Closes above upper band", 2., 1., 4., 1.), p("nun", "Closes below lower band", 2., 1., 4., 1.)],
         "stad3_mmmw" => vec![p("str", "Price swing strength", 4., 2., 8., 1.), p("str2", "Oscillator swing strength", 4., 2., 8., 1.),
             p("longstop", "Long stop: 0 = printed code (p.51), 1 = text (p.48: set on the first bar, then trailed)", 0., 0., 1., 1.)],
@@ -1338,6 +1339,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, 10 + nov.max(nun), |i, st, _now, nx| {
                 if mro(&le_h, i, nov, 1) == -1 && st.pos != -1 { nx.push(o(A::Sell, P::Mkt, "BB Sell")); }
                 if mro(&ge_l, i, nun, 1) == -1 && st.pos != 1 { nx.push(o(A::Buy, P::Mkt, "BB Buy")); }
+                pa.step(x, i, st.pos, ar4[i], 1.0, 1.0 / 3.0, 1.0 / 3.0, nx, "Trail");
+            })
+        }
+        "stad3_obtr" => {
+            let lb_ = bband(c, 10, -2.0);
+            let ge_l: Vec<bool> = (0..n).map(|i| dm_ge(c[i], lb_[i], c[i])).collect();
+            let ar4 = sma(&(0..n).map(|i| h[i] - l[i]).collect::<Vec<_>>(), 4);
+            let tr = true_range(x);
+            let mut sum = 0.;
+            let obtr: Vec<f64> = (0..n).map(|i| { if i > 0 { sum += if c[i] > c[i - 1] { tr[i] } else if c[i] < c[i - 1] { -tr[i] } else { 0. }; } sum }).collect();
+            let avg = xavg(&obtr, 9);
+            let nun = u("nun");
+            let mut pa = Para::default();
+            run_ts(x, from, to, 10 + nun, |i, st, _now, nx| {
+                if obtr[i] < avg[i] && mro(&ge_l, i, nun, 1) == -1 && st.pos != 1 { nx.push(o(A::Buy, P::Mkt, "OBTR Buy")); }
                 pa.step(x, i, st.pos, ar4[i], 1.0, 1.0 / 3.0, 1.0 / 3.0, nx, "Trail");
             })
         }
