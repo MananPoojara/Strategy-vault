@@ -141,7 +141,8 @@ fn run2(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64, p: &
             let last = if monday { 1 } else { 3 }; // weekday of the signal day
             for t in from.max(1)..=to {
                 if day[t] != last { continue; }
-                let first = t + 1 - last as usize;
+                // a file that starts after Monday has no whole week here
+                let Some(first) = (t + 1).checked_sub(last as usize) else { continue; };
                 if first == 0 || (first..=t).any(|i| day[i] != 1 + (i - first) as u32) { continue; }
                 let up = (first..=t).all(|i| c[i] > c[i - 1]);
                 if !up && !(first..=t).all(|i| c[i] < c[i - 1]) { continue; }
@@ -266,6 +267,13 @@ mod tests {
         assert_eq!(got, vec![(-1., 1, 101.5, 1, 102.), (1., 3, 98., 3, 98.5)]);
         let p1: Params = [("mode".to_string(), 1.)].into_iter().collect();
         assert_eq!(run("rpets_gap_fade", &x, 0, r.len() - 1, &p1).unwrap().iter().map(|z| z.dir).collect::<Vec<_>>(), vec![1., -1.]);
+    }
+    #[test]
+    fn weekly_pattern_skips_a_week_the_file_starts_inside() {
+        let mut r = bars(&[(10., 10.), (11., 11.), (12., 12.)]);
+        for (x, d) in r.iter_mut().zip(["2001-01-02", "2001-01-03", "2001-01-04"]) { x.date = d.into(); } // Tue, Wed, Thu
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(run("rpets_weekly_pattern", &x, 0, 2, &Params::new()).unwrap().is_empty());
     }
     #[test]
     fn three_closes_out_on_the_fifth_day_one_position_at_a_time() {
