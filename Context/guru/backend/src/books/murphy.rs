@@ -196,7 +196,8 @@ fn column_ma(x: &Ctx, to: usize, box_pct: f64) -> Vec<i8> {
 }
 
 /// Sibbett's Demand Index as printed on pdf p.527, drawn around zero (the scaling is our choice).
-fn demand_index(x: &Ctx) -> Vec<f64> {
+/// Shared with Greening test 02 (dgmf.rs).
+pub(super) fn demand_index(x: &Ctx) -> Vec<f64> {
     let n = x.c.len();
     let range2: Vec<f64> = (0..n).map(|i| { let j = i.saturating_sub(1); x.h[i].max(x.h[j]) - x.l[i].min(x.l[j]) }).collect();
     let va = sma(&range2, 10);
@@ -286,12 +287,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if b.dir() == -want { b.close(i, x.o[i], "opposite setup", true); }
                     b.open(want, i, x.o[i]);
                     want = 0.;
-                } else if b.dir() != 0. {
+                }
+                // the entry day is tested too (R4 #1245 (7)): the entry at the open comes first
+                if b.dir() != 0. {
                     let d = b.dir();
                     let (target, fail) = goal;
                     if d * (if d > 0. { x.h[i] } else { x.l[i] } - target) >= 0. {
                         b.close(i, if d * (x.o[i] - target) >= 0. { x.o[i] } else { target }, "target", false);
-                    } else if !measured && d * (x.c[i] - fail) < 0. && i + 1 <= to {
+                    } else if !measured && b.pos.map_or(false, |p| p.1 < i) && d * (x.c[i] - fail) < 0. && i + 1 <= to {
                         b.close(i + 1, x.o[i + 1], "retraced past the zone", true);
                     }
                 }

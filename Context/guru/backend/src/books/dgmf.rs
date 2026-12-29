@@ -623,21 +623,6 @@ fn widner(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     if let Some((e, px)) = cur { out.push(crate::books::rbtie::mk(1., e, px, "close", to, c[to], "open", true, to)); }
     out
 }
-/// Demand Index as Murphy prints it (Technical Analysis of the Financial Markets, pdf 527), range -1..1.
-fn demand_index(x: &Ctx) -> Vec<f64> {
-    let n = x.c.len();
-    let range2: Vec<f64> = (0..n).map(|i| { let j = i.saturating_sub(1); x.h[i].max(x.h[j]) - x.l[i].min(x.l[j]) }).collect();
-    let va = sma(&range2, 10);
-    (0..n).map(|i| {
-        let Some(v) = x.r[i].volume.filter(|&v| v > 0.) else { return NAN };
-        if i == 0 || !fin(va[i]) || !(va[i] > 0.) { return NAN; }
-        let chg = x.c[i] - x.c[i - 1];
-        let p = (chg / x.c[i - 1]).abs() * 3. * x.c[i] / va[i];
-        if chg == 0. || !(p > 0.) { return 0.; }
-        let (bp, sp) = if chg > 0. { (v, v / p) } else { (v / p, v) };
-        if bp > sp { 1. - sp / bp } else { -(1. - bp / sp) }
-    }).collect()
-}
 /// Greening's price/volume binary wave PVBW01-04 (p.293-295), Tema smoothed.
 fn pv_wave(x: &Ctx, period: usize) -> Vec<f64> {
     let (c, h, l) = (&x.c, &x.h, &x.l);
@@ -992,7 +977,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "dgmf_greening02" => {
             let terms = [
-                (tema(&demand_index(x).iter().map(|v| 100. * v).collect::<Vec<_>>(), 21), 5., -13.),
+                (tema(&super::murphy::demand_index(x).iter().map(|v| 100. * v).collect::<Vec<_>>(), 21), 5., -13.),
                 (tema(&zip(&linreg(c, 34).1, c, |s, c| 10000. * s / c), 34), 5., -13.),
                 (tema(&cci(x, 21), 21), 5., -13.),
                 (tema(&roc_pct(c, 21), 21), 2., -2.),
