@@ -224,7 +224,7 @@ pub const IDS: &[&str] = &[
     // Pruitt & Hill's pattern breakout on the pbwts order simulator (books::pbwts sim_ep6)
     "putg_pattern_vbo",
     // Pierce's NR4 stop entries (books::sprfs nr4_trades_ep6: the entry bar's two stops and the protective stop)
-    "sprfs_nr4ib", "sprfs_hvr_nr4ib", "sprfs_hvr_nr4",
+    "sprfs_nr4ib", "sprfs_hvr_nr4ib", "sprfs_hvr_nr4", "kzmzn_hv_nr4_or_ib",
     // Chong's pyramid (books::rcmm day_walk), Lien's CCI trade (books::kllien cci_walk)
     "rcmm_20", "rcmm_55", "klhpt_cci_right", "klhpt_rsi_coaster",
     // part B (lane K63): Lindsay's Trident (stop_target), Dorfman's 3-EMA turn (books::vrsdd manage_ep6)

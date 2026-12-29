@@ -98,6 +98,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kzmzn_fibfo" => Some(vec![p("low", "Buy: the level crosses above the oscillator (opt1)", -0.3, -4., 4., 0.1), p("high", "Sell: the oscillator crosses above (opt2)", 0.3, -4., 4., 0.1)]),
         "kzmzn_inertia" => Some(vec![p("reg", "Inertia regression periods (9)", 9., 2., 50., 1.), p("rvi", "RVI periods (17)", 17., 2., 50., 1.), p("avg", "Average of Inertia, exponential (13)", 13., 2., 50., 1.), p("sd", "Standard deviation length inside the RVI (not printed; Dorsey 1993: 10)", 10., 2., 50., 1.)]),
         "kzmzn_karnish_fosc" => Some(vec![p("n", "Forecast Oscillator periods (13)", 13., 2., 50., 1.), p("low", "Buy: the level crosses above the oscillator (-3.4)", -3.4, -15., 0., 0.1), p("high", "Sell: the oscillator crosses above (3.4)", 3.4, 0., 15., 0.1)]),
+        "kzmzn_hv_nr4_or_ib" => { let mut v = Vec::new(); crate::intraday_ep6::add_param(id, &mut v); Some(v) }
         _ => k9_params(id),
     }
 }
@@ -400,7 +401,8 @@ fn k2_catalogue() -> Vec<StrategyDef> {
             "E|\"Enter long: Cross(-3.4,ForecastOsc(CLOSE,13))\" (p.314)", "X|\"Enter short: Cross(ForecastOsc(CLOSE,13),3.4)\"; \"I always trade the following day's opening\""], K2_FO),
         d("kzmzn_hv_nr4_or_ib", "Historical volatility 5/99 under 0.5 with an NR4 or inside day (Connors-Raschke exploration): next day's breakout, out on day 3", "Long/Short", &[
             "E|\"Filter: ColA < 0.5 AND (ColB = 1 OR ColC = 1)\"; \"The high and low are displayed ... to determine the entry points\" (p.586)",
-            "X|Protective stop at the other extreme of the setup day; out at the close of day 3 (not printed: the choices of the Connors NR4 card)"],
+            "X|Protective stop at the other extreme of the setup day; out at the close of day 3 (not printed: the choices of the Connors NR4 card)",
+            "F|Where one day reaches both levels, the 1-minute bars decide the order (days without minutes: the daily bar path, the extreme nearer the open first). Published on SPY, SPX and NIFTYBANK only (R4 #1157 (3)): other markets have no minute data or stay over 5 % unresolved."],
             "[3 unstated choices, unverified] The page prints only the screen. (1) Stop orders for the next day only, one tick above the high and below the low; (2) protective stop at the opposite one; (3) exit at the close of day 3."),
         d("kzmzn_cci_lambert", "CCI rules (Lambert): above +100 buys, back below sells; below -100 sells short, back above covers", "Long/Short", &[
             "E|\"Buy long when CCI goes above +100%\" (p.292)", "X|\"Sell long when CCI subsequently returns below 100%; cover shorts above -100%\""], "[1 unstated choice, unverified] CCI period 14 (the text names no period for daily bars)."),
@@ -664,7 +666,7 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
     let mut f = |src: &str| eng.eval_src(src).map(|v| v.to_vec()).unwrap_or_else(|_| vec![f64::NAN; n]);
     if id == "kzmzn_hv_nr4_or_ib" {
         let s = f("Std(Log(C/Ref(C,-1)),5)/Std(Log(C/Ref(C,-1)),99)<0.5 AND (H-L<Ref(LLV(H-L,3),-1) OR (H<Ref(H,-1) AND L>Ref(L,-1)))");
-        return Some(super::sprfs::nr4_trades_ep6(x, from, to, x.market_tick(), 3, &|t| s[t] == 1., false));
+        return Some(super::sprfs::nr4_trades_ep6(x, from, to, x.market_tick(), 3, &|t| s[t] == 1., crate::intraday_ep6::on(id, p)));
     }
     if id == "kzmzn_llv18_atr_entry" {
         let (setup, atr) = (f("L=LLV(L,18)"), f("ATR(50)"));
@@ -741,8 +743,9 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
         }
         "kzmzn_stoch_pvt" => {
             let k = "Mov((PVT()-LLV(PVT(),19))/(HHV(PVT(),19)-LLV(PVT(),19)),5,S)";
-            let (a, b) = (f(k), f(&format!("Mov({k},3,S)")));
-            (rev((0..n).map(|i| cross(&a, &b, i)).collect(), (0..n).map(|i| cross(&b, &a, i)).collect()), true)
+            // the evaluator's Cross, not the native one: flat stochastic lines differ by float noise (R4 #931)
+            let (el, es) = (f(&format!("Cross({k},Mov({k},3,S))")), f(&format!("Cross(Mov({k},3,S),{k})")));
+            (rev(el.iter().map(|&v| v == 1.).collect(), es.iter().map(|&v| v == 1.).collect()), true)
         }
         "kzmzn_adx_di" | "kzmzn_pldot_hl" | "kzmzn_pldot_mp" | "kzmzn_rsi_bband" | "kzmzn_vol_osc" => {
             let (a, b) = match id {
