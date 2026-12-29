@@ -200,8 +200,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id == "tdperl_dwave" { return Some(vec![p("counts", "0 = Perl 2008 on closes (default), 1 = DeMark 1997: 21/8/5/13/8/21/13-day counts on highs and lows", 0., 0., 1., 1.)]); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == "tdperl_dwave" { return Some(vec![p("counts", "0 = Perl 2008 on closes (default), 1 = DeMark 1997: 21/8/5/13/8/21/13-day counts on highs and lows", 0., 0., 1., 1.)]); }
     let setup = || vec![p("setup_n", "TD Setup bars", 9., 7., 11., 1.), p("look", "Setup: close vs close N bars earlier", 4., 3., 5., 1.)];
     let cd = |entry: bool| {
         let mut v = setup();

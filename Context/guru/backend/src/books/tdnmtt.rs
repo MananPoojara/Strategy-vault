@@ -1182,7 +1182,7 @@ mod tests {
         r.push(row(16, 99., 103., 99., 102.)); // closes above all 11 prior highs after a falling close
         r.push(row(17, 102., 103., 101., 102.)); // opens above the level
         let x = Ctx::new(&r, &r, &[]);
-        let t = lv(&x, 0, 17, 11);
+        let t = lv(&x, 0, 17, 11, false);
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1, 1., 17, 102.));
     }
     #[test]
