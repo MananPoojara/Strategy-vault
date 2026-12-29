@@ -140,6 +140,9 @@ fn legacy(x: &Ctx) -> Vec<(String, &'static str, Kind)> {
         v.push(("DX_CLOSE".into(), DX_TICKER, Kind::Close));
         if !v.iter().any(|p| p.0 == "SPX_CLOSE") { v.push(("SPX_CLOSE".into(), "SPX", Kind::Close)); }
     }
+    if us && x.native_market.is_none() && matches!(t, "SPY" | "DIA") { // Gary Smith cards (lane K1, R4 #1211): Dow, S&P, Nasdaq 100, Russell closes
+        for s in ["DIA", "SPY", "QQQ", "IWM"] { v.push((format!("GSFL.{s}"), s, Kind::Close)); }
+    }
     if let Some(p) = parent(x) { v.push(("STR_DATA2".into(), p, Kind::Close)); }
     if let Some(b) = benchmark(x) { v.push(("BENCH_HV100".into(), b, Kind::Hv100)); } // prap1: HV of the S&P 500 symbol's own bars (AFL)
     if let Some(b) = benchmark(x) { // K52 cards (#223): the benchmark's own fields, carried (TradeStation Data2 / MetaStock Security())
@@ -367,7 +370,7 @@ mod tests {
         let names = |r: &Vec<Row>| legacy(&Ctx::new(r, &[], &[])).into_iter().map(|(n, s, _)| format!("{n}={s}")).collect::<Vec<_>>();
         assert_eq!(names(&spx), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX", "XLP.C=XLP", "XMKT.C2=IWM", "XMKT.C3=NDX", "XMKT.C4=DJI", "XMKT.C5=MDY"]);
         let spy = mk("SPY"); // #225 (1): a fund tracking SPX is SPX for the benchmark rules
-        assert_eq!(names(&spy), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX", "XLP.C=XLP"]);
+        assert_eq!(names(&spy), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX", "GSFL.DIA=DIA", "GSFL.SPY=SPY", "GSFL.QQQ=QQQ", "GSFL.IWM=IWM", "XLP.C=XLP"]);
         let qqq = mk("QQQ");
         assert_eq!(names(&qqq), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX", "SPX_CLOSE=SPX", "STR_DATA2=SPX", "BENCH_HV100=SPX", "BENCH.H=SPX", "BENCH.L=SPX", "BENCH.C=SPX", "SPY.C=SPY", "SPY.V=SPY"]);
         assert_eq!(names(&iwm), ["LEADER_CLOSE=NDX", "FOLLOWER_CLOSE=SPX", "SPX_CLOSE=SPX", "STR_DATA2=SPX", "BENCH_HV100=SPX", "BENCH.H=SPX", "BENCH.L=SPX", "BENCH.C=SPX", "XMKT.C2=SPX", "XMKT.C3=NDX", "XMKT.C4=DJI", "XMKT.C5=MDY"]);
