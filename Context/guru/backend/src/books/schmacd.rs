@@ -9,7 +9,7 @@ pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123",
     "schmacd_line_pullback", "schmacd_breakaway_gap", "schmacd_cont_gap", "schmacd_exhaust_gap",
     "schmacd_triangle", "schmacd_cup", "schmacd_climax",
     "schmacd_common_gap", "schmacd_candle_long", "schmacd_candle_short", "schmacd_engulf_harami_short",
-    "schmacd_macd_div", "schmacd_mhist_div", "schmacd_rsi_levels", "schmacd_rsi_div", "schmacd_stoch_x", "schmacd_stoch_div",
+    "schmacd_ma_pullback", "schmacd_macd_div", "schmacd_mhist_div", "schmacd_rsi_levels", "schmacd_rsi_div", "schmacd_stoch_x", "schmacd_stoch_div",
     "schmacd_obv_break", "schmacd_obv_div", "schmacd_ad_break", "schmacd_ad_div"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -276,6 +276,29 @@ fn stoch(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>) {
         if t >= 2 { d[t] = (k[t] + k[t - 1] + k[t - 2]) / 3.0; }
     }
     (k, d)
+}
+
+/// EMA seeded with the simple average of its first n closes, as p.154 prints; NaN before.
+fn ema_seeded(v: &[f64], n: usize) -> Vec<f64> {
+    let mut o = vec![f64::NAN; v.len()];
+    if v.len() < n { return o; }
+    o[n - 1] = v[..n].iter().sum::<f64>() / n as f64;
+    for i in n..v.len() { o[i] = o[i - 1] + 2. / (n as f64 + 1.) * (v[i] - o[i - 1]); }
+    o
+}
+
+/// p.155-156 position per close: +1 / -1 entered on a pullback to `line` in the trend, out (or reversed) on a close through it.
+fn pullback_state(h: &[f64], l: &[f64], c: &[f64], line: &[f64], up: &[i8], tol: f64, reverse: bool) -> Vec<i8> {
+    let mut s = vec![0i8; c.len()];
+    for t in 1..c.len() {
+        let d = s[t - 1];
+        s[t] = d;
+        if d != 0 && f64::from(d) * (c[t] - line[t]) < 0.0 { s[t] = if reverse { -d } else { 0 }; continue; }
+        if d != 0 && up[t] != -d { continue; }
+        if up[t] == 1 && c[t - 1] > line[t - 1] && l[t] <= line[t] * (1.0 + tol) && c[t] >= line[t] { s[t] = 1; }
+        else if up[t] == -1 && c[t - 1] < line[t - 1] && h[t] >= line[t] * (1.0 - tol) && c[t] <= line[t] { s[t] = -1; }
+    }
+    s
 }
 
 /// Bullish divergence on lows `l` and indicator `ind` (call with negated series for bearish): per bar, the stop of a signal.
@@ -588,6 +611,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             r#"E|"enter long as soon as RSI turns up from the second bottom" (p.169-170), mirrored"#,
             r#"X|Stop beyond the last support / resistance, moved after each break (p.83-88); reversed on the opposite signal"#],
         notes: NOTE_OS, claim: None },
+    StrategyDef { id: "schmacd_ma_pullback", name: "Chua pullback to the 20-day EMA in the trend", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"S|Uptrend: 20 EMA above 50 EMA (p.156, Fig. 9.3); option trend = 1: the slope of the 20 EMA (p.154, Fig. 9.1)"#,
+            r#"E|"a pullback to this line could be a chance to add to a long position" (p.156), shorts mirrored"#,
+            r#"X|"A break below the moving average line could be a trigger to exit long positions and go short" (p.156). By default the card only EXITS and leaves out "and go short"; option reverse = 1 is the printed sentence in full. The same line used alone as stop-and-reverse (p.154-156) is the card capttm_price_ma with short = 1"#],
+        notes: NOTE_OS, claim: None },
     StrategyDef { id: "schmacd_stoch_x", name: "Chua stochastic %K / %D crossover, stop and reverse", group: "Day Trade Your Way to Financial Freedom",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
             r#"E|"A long entry is generated when the %K line rises above the %D line, and a short is generated when the %K line drops below" (p.164)"#,
@@ -640,6 +669,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "schmacd_mhist_div" => Some(("schmacd_mhist_div", "Chua MACD histogram divergence", "divergence, trailing stop")),
         "schmacd_rsi_levels" => Some(("schmacd_rsi_levels", "Chua RSI levels", "recross, trailing stop")),
         "schmacd_rsi_div" => Some(("schmacd_rsi_div", "Chua RSI divergence", "divergence, trailing stop")),
+        "schmacd_ma_pullback" => Some(("schmacd_ma_pullback", "Chua pullback to the EMA", "trend, pullback entry")),
         "schmacd_stoch_x" => Some(("schmacd_stoch_x", "Chua stochastic crossover", "stop and reverse")),
         "schmacd_stoch_div" => Some(("schmacd_stoch_div", "Chua stochastic divergence", "divergence, trailing stop")),
         "schmacd_obv_break" => Some(("schmacd_obv_break", "Chua OBV breakout", "volume line, new high")),
@@ -678,6 +708,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "schmacd_mhist_div" => return Some(vec![k(), p("double", "1 = double divergence only (p.172)", 0., 0., 1., 1.)]),
         "schmacd_rsi_levels" => return Some(vec![k(), p("len", "RSI days (14; 9, 25, 7 named)", 14., 2., 50., 1.), p("lo", "Lower line (30; bear 20, bull 40)", 30., 5., 50., 5.), p("hi", "Upper line (70; bear 60, bull 80)", 70., 50., 95., 5.)]),
         "schmacd_rsi_div" => return Some(vec![k(), p("len", "RSI days (9 in the example)", 9., 2., 50., 1.), p("zone", "1 = first extreme beyond 30 / 70, second inside (p.169-170)", 0., 0., 1., 1.)]),
+        "schmacd_ma_pullback" => return Some(vec![p("len", "Line: EMA days (20; 10, 50, 100, 200 named)", 20., 2., 250., 1.), p("slow", "Long EMA of the trend (50)", 50., 5., 250., 5.),
+            p("tol", "How close the pullback must come, percent above (below) the line; 0 = touch", 0., 0., 5., 0.1), p("reverse", "1 = a break of the line also opens the opposite position (p.156)", 0., 0., 1., 1.),
+            p("trend", "0 = 20 EMA against 50 EMA; 1 = slope of the line (p.154)", 0., 0., 1., 1.), crate::connors::fill_param()]),
         "schmacd_stoch_x" => return Some(vec![p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), crate::connors::fill_param()]),
         "schmacd_stoch_div" => return Some(vec![k(), p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), p("zone", "1 = first extreme beyond 20 / 80, second inside (p.165-166)", 0., 0., 1., 1.)]),
         "schmacd_obv_break" | "schmacd_ad_break" => return Some(vec![k(), p("len", "Bars the new high / low is measured over", 20., 5., 250., 5.)]),
@@ -735,6 +768,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if ["schmacd_triangle", "schmacd_cup", "schmacd_climax"].contains(&id) {
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
         return Some(sr_trades(x, from, to, &pattern_signals(id, x, &g), &sup, &res, 0.0, 0.0, false));
+    }
+    if id == "schmacd_ma_pullback" {
+        let line = ema_seeded(&x.c, g("len").round().max(2.) as usize);
+        let slow = ema_seeded(&x.c, g("slow").round().max(2.) as usize);
+        let slope = g("trend") >= 0.5;
+        let up: Vec<i8> = (0..x.c.len()).map(|t| {
+            let d = if t == 0 { f64::NAN } else if slope { line[t] - line[t - 1] } else { line[t] - slow[t] };
+            if d > 0. { 1 } else if d < 0. { -1 } else { 0 }
+        }).collect();
+        let tgt = pullback_state(&x.h, &x.l, &x.c, &line, &up, g("tol") / 100.0, g("reverse") >= 0.5);
+        return Some(target_trades(x, &tgt, from, to, false, "close through the average"));
     }
     if id == "schmacd_stoch_x" {
         let (k, d) = stoch(x, g("len").round().max(2.) as usize);
@@ -852,7 +896,16 @@ mod tests {
         assert_eq!((s[7], s.iter().flatten().count()), (Some(7.), 1));
         assert!(divergence(&l, &[5., 4., 3., 4., 5., 4., 2., 4., 5.], 1, f64::NAN, false).iter().flatten().next().is_none());
     }
+
+    #[test]
+    fn pullback_enters_in_the_trend_and_leaves_on_a_break() {
+        let line = [10.; 5];
+        let (h, l, c) = ([12., 12., 12., 12., 12.], [11., 11., 10., 9., 9.], [11., 11.5, 10.5, 9.5, 9.]);
+        assert_eq!(pullback_state(&h, &l, &c, &line, &[1; 5], 0., false), [0, 0, 1, 0, 0]);
+        assert_eq!(pullback_state(&h, &l, &c, &line, &[1; 5], 0., true), [0, 0, 1, -1, -1]);
+    }
 }
+
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "schmacd" && reviewed(def.id),

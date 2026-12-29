@@ -1256,6 +1256,7 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("mabta_macd", true, true),
     ("mabta_sma1050", true, true),
     ("schdt_official", true, true),
+    ("schmacd_ma_pullback", true, true),
     ("schmacd_stoch_x", true, true),
     ("schmacd_x", true, true),
     ("sdytm_real_15y_ma", true, false),
