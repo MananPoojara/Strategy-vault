@@ -15,7 +15,9 @@ pub const REVIEWED: &[&str] = &["tdperl_seq13_long", "tdperl_seq13_short", "tdpe
     "tdperl_combo1_long", "tdperl_combo1_short", "tdperl_combo2_long", "tdperl_combo2_short", "tdperl_dwave", // R4 #1136
     "tdperl_tdline_long", "tdperl_clop_long", "tdperl_clop_short" /* intraday wave 2b: daily bars decide every trade */,
     /* lanes R2B/R2E (13 Nov 2026, R4 #297, #309 (3)): Perl's TD Setup trade; rule 3 read as within 0.5 x ATR(10) of TDST, open-through target first (2 labelled readings) */
-    "tdperl_setup_long", "tdperl_setup_short"];
+    "tdperl_setup_long", "tdperl_setup_short",
+    // R4 #1227 rows 4677, 4678: holds lifted, DeMark's own book (1997) prints the same patterns
+    "tdperl_diff_up", "tdperl_diff_down", "tdperl_clopwin_long", "tdperl_clopwin_short"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NO_EXIT: &str = "One counted choice (R4 #1136): the exit is the completed opposite signal of the same count. Perl p.49 speaks of closing a profitable trade on \"a signal in the opposite direction\", says there isn't always one, and leaves the take-profit to the trader (p.48). The TD risk-level stop is printed.";
@@ -129,11 +131,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("tdperl_diff_up", "TD Differential up arrow · next-bar test", "Ch 10 · TD Differential", "Long", Live,
           &["F|Buying pressure = close - true low; selling pressure = true high - close (p.165).",
             "E|Up arrow (p.165): \"1. There must be two consecutive closes, each one less than the one prior, 2. Buying pressure for the current price bar must exceed buying pressure from the previous price bar, and 3. Selling pressure for the current price bar must be less than selling pressure from the previous price bar.\" Buy at the close.",
-            "X|The book's forecast horizon (p.165): \"it suggests that the high of the next price bar will be greater than the high of the current price bar, or at the very least, that the next price bar's close will be above the current price bar's close\": exit at the next close (a test of the stated forecast, not a book trading rule)."],
+            "X|The book's forecast horizon (p.165): \"it suggests that the high of the next price bar will be greater than the high of the current price bar, or at the very least, that the next price bar's close will be above the current price bar's close\": exit at the next close (a test of the stated forecast, not a book trading rule).",
+            "A|DeMark, New Market Timing Techniques (1997) pp.273-276: two down closes and a larger close-low than the day before mean the low is likely not exceeded the next day. p.rule=1; p.side, p.pattern, p.hold are his other printed forms."],
           "Forecast test. Book prints no statistics."),
         d("tdperl_diff_down", "TD Differential down arrow · next-bar test", "Ch 10 · TD Differential", "Short", Live,
           &["E|Down arrow (p.166): two consecutive higher closes, selling pressure above the prior bar's, buying pressure below the prior bar's. Sell at the close.",
-            "X|Forecast (p.166): \"the next price bar's close will be beneath the current price bar's close\": exit at the next close."],
+            "X|Forecast (p.166): \"the next price bar's close will be beneath the current price bar's close\": exit at the next close.",
+            "A|DeMark (1997) pp.273-276: the mirror with high-close (p.rule=1); p.side, p.pattern, p.hold are his other printed forms."],
           "Forecast test. Book prints no statistics."),
         d("tdperl_clop_long", "TD Clop buy · same-day test", "Ch 1 · alternative entries", "Long", Live,
           &["E|p.25: \"1. The open of the current price bar must be below the close and open of the previous price bar, and 2. The market must subsequently trade above both the open and close of the previous bar.\" Buy stop at max(previous open, previous close).",
@@ -145,11 +149,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "Forecast test. The printed condition 1 (p.38) is garbled; the sell rule is the mirror of the buy rule."),
         d("tdperl_clopwin_long", "TD Clopwin buy · next-bar test", "Ch 1 · alternative entries", "Long", Live,
           &["E|p.26: \"1. The open and close of the current price bar must be contained within the open and close range of the previous price bar, and 2. The close of the current price bar must be above the close of the prior price bar.\" Buy at the close. [Book silent] 'contained' inclusive.",
-            "X|\"increases the probability that upside momentum will be sustained into the next price bar\": exit at the next close (forecast test)."],
+            "X|\"increases the probability that upside momentum will be sustained into the next price bar\": exit at the next close (forecast test).",
+            "A|DeMark (1997) pp.237-238 prints the same containment and calls it a low-risk buy entry: p.test=1 reads the reference day's close against its open, p.confirm=1 waits for the next day's higher high."],
           "Forecast test."),
         d("tdperl_clopwin_short", "TD Clopwin sell · next-bar test", "Ch 1 · alternative entries", "Short", Live,
           &["E|p.38: open and close inside the previous bar's open-close range; close below the prior close. Sell at the close.",
-            "X|Exit at the next close (forecast test)."],
+            "X|Exit at the next close (forecast test).",
+            "A|DeMark (1997) pp.237-238: low-risk sell entry; p.test=1 and p.confirm=1 as on the buy card."],
           "Forecast test."),
         d("tdperl_dwave", "TD D-Wave: buy or sell the break of wave 1 or wave 3 at its 1.618 target", "Ch 3 · TD D-Wave", "Long/Short", Live,
           &["F|Up wave 1: \"a twenty-one–bar–low close\", then \"a thirteen-bar–high close\"; wave 2 an 8-bar-low close, wave 3 a 21-bar-high close, wave 4 a 13-bar-low close, wave 5 a 34-bar-high close, then A (13-bar low), B (8-bar high), C (21-bar low); a down sequence is the mirror (p.107-110).",
@@ -236,6 +242,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("path", "1 = real 1-minute bars (default; days without minute data make no trade), 0 = [Not from the book] daily bar path (adverse break first)", 1., 0., 1., 1.)],
         "tdperl_rebo" => vec![p("k", "Breakout fraction of prior true range", 0.382, 0.236, 0.618, 0.118), // + K25: path
             p("path", "1 = real 1-minute bars (default; days without minute data open no position), 0 = [Not from the book] daily bar path", 1., 0., 1., 1.)],
+        "tdperl_diff_up" | "tdperl_diff_down" => vec![
+            p("rule", "0 = Perl 2008 (buying and selling pressure), 1 = DeMark 1997 (close-low / high-close only)", 0., 0., 1., 1.),
+            p("side", "With rule 1: 0 reversal after two closes against, 1 continuation after two closes with the trade and a smaller difference (1997)", 0., 0., 1., 1.),
+            p("pattern", "0 TD Differential, 1 close pattern, 2 Williams valise (both 1997)", 0., 0., 2., 1.),
+            p("hold", "Exit at the close N bars later (1997: within three days)", 1., 1., 3., 1.)],
+        "tdperl_clopwin_long" | "tdperl_clopwin_short" => vec![
+            p("test", "0 = close vs prior close (Perl), 1 = reference day's close vs its open (DeMark 1997)", 0., 0., 1., 1.),
+            p("confirm", "1 = wait for the next bar to exceed the signal bar's extreme, exit that close (1997)", 0., 0., 1., 1.)],
         _ if id.starts_with("tdperl_") && catalogue().iter().any(|s| s.id == id) => vec![],
         _ => return None,
     })
@@ -760,18 +774,39 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             "tdperl_tdline" => run_lines(x, &b, &m, u("level").max(1), from, to),
             _ if id == "tdperl_rebo" && g("path") >= 0.5 => run_rebo_minutes(x, &b, g("k"), from, to), // K25: minute path
             _ if id == "tdperl_rebo" => run_rebo(x, &b, g("k"), from, to),
-            "tdperl_diff" => run_pattern(x, &b, 1, from, to, &|i| {
-                let (bp, sp) = (|j: usize| b.c[j] - b.tl[j], |j: usize| b.th[j] - b.c[j]);
-                (b.c[i] < b.c[i - 1] && b.c[i - 1] < b.c[i - 2] && bp(i) > bp(i - 1) && sp(i) < sp(i - 1)).then_some((b.c[i], "close"))
+            "tdperl_diff" => run_pattern(x, &b, u("hold").max(1), from, to, &|i| {
+                let down = |j: usize| b.c[j] < b.c[j - 1];
+                let hit = match u("pattern") {
+                    1 => down(i) && b.c[i - 1] > b.c[i - 2],
+                    2 => down(i) && b.c[i - 1] > b.c[i - 2] && down(i - 2) && down(i - 3),
+                    _ if g("rule") >= 0.5 => {
+                        // 1997: close - low (mirrored: high - close) against the day before
+                        let d = |j: usize| b.c[j] - b.l[j];
+                        if g("side") >= 0.5 { b.c[i] > b.c[i - 1] && b.c[i - 1] > b.c[i - 2] && b.th[i] - b.c[i] < b.th[i - 1] - b.c[i - 1] }
+                        else { down(i) && down(i - 1) && d(i) > d(i - 1) }
+                    }
+                    _ => {
+                        let (bp, sp) = (|j: usize| b.c[j] - b.tl[j], |j: usize| b.th[j] - b.c[j]);
+                        down(i) && down(i - 1) && bp(i) > bp(i - 1) && sp(i) < sp(i - 1)
+                    }
+                };
+                hit.then_some((b.c[i], "close"))
             }),
             "tdperl_clop" => run_pattern(x, &b, 0, from, to, &|i| {
                 let lv = b.o[i - 1].max(b.c[i - 1]);
                 (b.o[i] < b.c[i - 1] && b.o[i] < b.o[i - 1] && b.h[i] > lv).then_some((lv, "stop"))
             }),
-            "tdperl_clopwin" => run_pattern(x, &b, 1, from, to, &|i| {
-                let (po, pc) = (b.o[i - 1], b.c[i - 1]);
-                (b.o[i].max(b.c[i]) <= po.max(pc) && b.o[i].min(b.c[i]) >= po.min(pc) && b.c[i] > pc).then_some((b.c[i], "close"))
-            }),
+            "tdperl_clopwin" => {
+                let inside = |i: usize| {
+                    let (po, pc) = (b.o[i - 1], b.c[i - 1]);
+                    b.o[i].max(b.c[i]) <= po.max(pc) && b.o[i].min(b.c[i]) >= po.min(pc) && if g("test") >= 0.5 { pc > po } else { b.c[i] > pc }
+                };
+                if g("confirm") >= 0.5 {
+                    run_pattern(x, &b, 0, from, to, &|i| (inside(i - 1) && b.h[i] > b.h[i - 1]).then_some((b.o[i].max(b.h[i - 1]), "stop")))
+                } else {
+                    run_pattern(x, &b, 1, from, to, &|i| inside(i).then_some((b.c[i], "close")))
+                }
+            },
             _ => return None,
         }
     })
