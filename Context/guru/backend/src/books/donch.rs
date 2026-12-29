@@ -35,7 +35,7 @@ fn unit(px: f64, u400: f64) -> f64 {
     if px < 2. { 0.002 } else if px < 4. { 0.01 } else if px < 15. { 0.03 } else if px < 40. { 0.05 } else if px < 120. { 0.10 } else if px < 400. { 0.20 } else { u400 }
 }
 const EPS: f64 = 1e-9; // ties at exactly one unit are met (floating-point noise must not decide them)
-fn sign(v: f64) -> i32 { if v > 0. { 1 } else if v < 0. { -1 } else { 0 } }
+fn sign(v: f64) -> i32 { if v > EPS { 1 } else if v < -EPS { -1 } else { 0 } } // a close on its average is on neither side
 
 /// Runs of consecutive closes on one side of a moving average: (side, start, peak distance, peak bar, length so far) per bar's run.
 struct Runs { side: Vec<i32>, start: Vec<usize> }

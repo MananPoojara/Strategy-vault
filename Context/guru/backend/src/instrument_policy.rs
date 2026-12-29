@@ -499,6 +499,7 @@ pub fn reviewed_cash_rule(def:&StrategyDef)->bool {
         || (def.book=="btp" && crate::books::btp::reviewed_daily(def.id))
         || (def.book==crate::books::cwin::BOOK && crate::books::cwin::reviewed_daily(def.id))
         || (def.book==crate::books::ws5::BOOK && crate::books::ws5::reviewed_daily(def.id))
+        || (def.book==crate::books::jctra::BOOK && def.id=="jctra_joint_high") // R4 #1210: DJI and DIA
         || (def.book==crate::books::ats::BOOK && crate::books::ats::reviewed_daily(def.id))
         || (def.book==crate::books::ccl08::BOOK && crate::books::ccl08::reviewed_daily(def.id))
         || (def.book==crate::books::alpha::BOOK && def.id=="alpha_trend_6m")

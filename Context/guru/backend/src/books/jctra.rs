@@ -158,6 +158,11 @@ mod tests {
         x
     }
     #[test]
+    fn joint_high_is_admitted_on_the_dow() {
+        let d = catalogue().into_iter().find(|d| d.id == JOINT).unwrap();
+        assert!(crate::instrument_policy::reviewed_cash_rule(&d));
+    }
+    #[test]
     fn a_joint_high_after_a_quiet_year_is_bought_and_held() {
         // 200 weeks of one bar each (Mondays 7 days apart): flat, then both indices make a new high in week 120
         let dates: Vec<crate::Row> = (0..200).map(|w| { let c = if w < 120 { 100. - w as f64 * 0.01 } else { 100. + w as f64 };

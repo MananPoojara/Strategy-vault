@@ -2007,11 +2007,11 @@ fn parabolic(x: &Ctx, from: usize, to: usize, afmin: f64, afinc: f64, afmax: f64
             if l[i] <= prev_sar { pos = -1; sar = hh; af = afmin; ll = l[i]; hh = h[i]; b.go(i, -1, o[i].min(prev_sar), "stop", "SAR penetrated"); }
         } else if h[i] >= prev_sar { pos = 1; sar = ll; af = afmin; ll = l[i]; hh = h[i]; b.go(i, 1, o[i].max(prev_sar), "stop", "SAR penetrated"); }
         if pos == 1 {
-            if prev_pos == 1 { sar = prev_sar + af * (h[i - 1] - prev_sar); if hh > prev_hh && af < afmax { af += afinc; } }
+            if prev_pos == 1 { sar = prev_sar + af * (h[i - 1] - prev_sar); if hh > prev_hh { af = (af + afinc).min(afmax); } }
             if sar > l[i] { sar = l[i]; }
             if sar > l[i - 1] { sar = l[i - 1]; }
         } else {
-            if prev_pos == -1 { sar = prev_sar + af * (l[i - 1] - prev_sar); if ll < prev_ll && af < afmax { af += afinc; } }
+            if prev_pos == -1 { sar = prev_sar + af * (l[i - 1] - prev_sar); if ll < prev_ll { af = (af + afinc).min(afmax); } }
             if sar < h[i] { sar = h[i]; }
             if sar < h[i - 1] { sar = h[i - 1]; }
         }
