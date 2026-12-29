@@ -16,7 +16,7 @@ pub const ALARM: &str = "fmnr7_silent_alarm";
 pub const BEAR: &str = "fmnr7_bear_rally";
 pub const ROLL: &str = "fmnr7_rsi_rollover";
 pub const WATCH: &str = "fmnr7_third_watch";
-const NOTE_WATCH: &str = "[4 counted unstated choices (#339/#400, #1120); UNVERIFIED] Printed (pdf pp.306-308): the 3rd watch scan takes a breakout to a 6-month high, with no new high within 4 weeks before it and volume at least 150 % of average, on the daily close; place a trailing stop once the position is in profit, or sell into the first sharp expansion. Read as: the close passes the highest high of the 126 bars before, that high is more than 20 bars old. Choices: (1) the volume average is 50 bars; (2) the page prints no fill (#1064): the entry is at the next open; (3) the first stop is under the breakout bar's low; (4) once a bar has closed above the entry, the stop trails the previous bar's low (option exit = 1: same first stop, sell at the close of the first up bar whose range is 1.5 times the 20-bar average). Not coded: the cup and handle shape, horizontal resistance rather than a series of ascending highs (p.307), the third high itself (p.306), entry before the breakout on a narrow bar and the first-pullback entry (p.308). No result is compared.";
+const NOTE_WATCH: &str = "[4 counted unstated choices (#339/#400, #1120); UNVERIFIED] Printed (pdf pp.306-308): the 3rd watch scan takes a breakout to a 6-month high, with no new high within 4 weeks before it and volume at least 150 % of average, on the daily close; place a trailing stop once the position is in profit, or sell into the first sharp expansion. Read as: the close passes the highest high of the 126 bars before, that high is more than 20 bars old. Choices: (1) the volume average is 50 bars; (2) the page prints no fill (#1064): the entry is at the next open; (3) the first stop is under the breakout bar's low; (4) once a bar has closed above the entry, the stop trails the previous bar's low (option exit = 1: same first stop; sell at the next open after the first up bar whose range is 1.5 times the 20-bar average, R4 #1135). Not coded: the cup and handle shape, horizontal resistance rather than a series of ascending highs (p.307), the third high itself (p.306), entry before the breakout on a narrow bar and the first-pullback entry (p.308). No result is compared.";
 const NOTE_BEAR: &str = "[4 counted unstated choices (#339/#400); UNVERIFIED] Printed (pdf p.120): in a sustained downtrend let the price reach overbought on a 14-day RSI, and as it tops out sell the reversal. Choices: (1) downtrend is a close below the 200-day average (parameter; the page also names the 50-day); (2) overbought is 80, from the 20-80 setting of p.174; (3) the reversal is the first close under the previous bar's low within 5 bars of the reading, filled at the next open (the page wants a double top on a lower time frame, which daily bars cannot show); (4) exit: cover at the lowest low of the last 20 bars, or above the highest high since the reading; both inside one bar count as the stop, and a signal with the next open already past either level is skipped. Left out: the 62 % limit of a squeeze and the major support and resistance test (p.120), so the card trades more often than the book. No result is compared.";
 const NOTE_ROLL: &str = "[3 counted unstated choices (#339/#400, #1120); UNVERIFIED] A short held this way lost more than the account in all 12 checked runs (SPY, QQQ, IWM, AAPL, MSFT, XOM; levels 80/20 and 70/30): SPY on 10 Jul 2024 and QQQ on 8 Jul 2020 at the default. Printed (pdf p.174): a 14-day RSI with a 7-day average; follow the signal when it reaches extreme territory and rolls over; 20-80 works for RSI. The extremes are the printed 20 and 80. Choices: (1) rolling over is the first downturn (upturn) of the average while it was at the extreme, one signal per visit; (2) the page prints no fill (#1064): it is the next open; (3) the trade is held until the opposite signal, with no stop (option exit = 1, off by default: close at the next open once the averaged RSI is back at 50). Left out: the printed precondition \"after rapid price change\", which has no amounts. At 80/20 the signal came 1 time on SPY, 2 on QQQ and 2 on IWM in their whole history (70/30: 77, 66 and 42; AAPL, MSFT and XOM at 80/20: 11, 6 and 12); one or two trades prove nothing. No result is compared.";
 
@@ -166,7 +166,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "tk", label: "Entry and stop offset beyond the alarm bar, price units", def: 0.01, min: 0., max: 0.1, step: 0.01 }]); }
     if id == WATCH { return Some(vec![
         ParamDef { key: "vn", label: "Bars of the volume average", def: 50., min: 20., max: 60., step: 10. },
-        ParamDef { key: "exit", label: "0 = trailing stop once in profit; 1 = sell at the close of the first sharp expansion bar", def: 0., min: 0., max: 1., step: 1. }]); }
+        ParamDef { key: "exit", label: "0 = trailing stop once in profit; 1 = sell at the next open after the first sharp expansion bar", def: 0., min: 0., max: 1., step: 1. }]); }
     if id == BEAR { return Some(vec![
         ParamDef { key: "level", label: "RSI 14 reading that counts as overbought", def: 80., min: 60., max: 90., step: 5. },
         ParamDef { key: "ma", label: "Downtrend: close below this simple average", def: 200., min: 50., max: 200., step: 50. },
@@ -467,14 +467,15 @@ fn third_watch(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let v = |k: usize| x.r[k].volume.unwrap_or(0.);
     let mut out = Vec::new();
     let mut pos: Option<(usize, f64, f64, bool)> = None; // entry bar, entry price, stop, has closed in profit
+    let mut leave = false; // exit = 1: an expansion bar has closed, sell at this open
     for i in 0..=to {
         if let Some((e, ep, mut stop, mut won)) = pos {
             if won { stop = stop.max(x.l[i - 1]); }
             let wide = x.h[i] - x.l[i];
             let sharp = expansion && i > e && x.c[i] > x.o[i] && reaches(wide, 1.5 * (i - 20..i).map(|k| x.h[k] - x.l[k]).sum::<f64>() / 20.);
-            if reaches(stop, x.l[i]) { out.push(day_trade(1., e, ep, i, x.o[i].min(stop), "stop", "limit", false)); pos = None; }
-            else if sharp { out.push(day_trade(1., e, ep, i, x.c[i], "first expansion bar", "limit", false)); pos = None; }
-            else { won = won || (!expansion && crate::connors::dm_gt(x.c[i], ep, ep)); pos = Some((e, ep, stop, won)); }
+            if leave { out.push(day_trade(1., e, ep, i, x.o[i], "first expansion bar", "limit", false)); pos = None; leave = false; }
+            else if reaches(stop, x.l[i]) { out.push(day_trade(1., e, ep, i, x.o[i].min(stop), "stop", "limit", false)); pos = None; }
+            else { leave = sharp; won = won || (!expansion && crate::connors::dm_gt(x.c[i], ep, ep)); pos = Some((e, ep, stop, won)); }
         }
         if pos.is_some() || i < from.max(126).max(vn) || i >= to { continue; }
         let top = x.h[i - 126..i].iter().fold(f64::MIN, |a, &b| a.max(b));

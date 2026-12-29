@@ -12,6 +12,9 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const NYSE_TR: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"];
 const NSE_TR: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines", "NSE_ADV_DEC.AdvVolume", "NSE_ADV_DEC.DecVolume"];
 const NASDAQ_AD: &[&str] = &["NASDAQ_ADVANCES", "NASDAQ_DECLINES"];
+/// Row 1270: the NASDAQ card's series plus the NYSE advances / declines (dropped unless nyse=1).
+const NASDAQ_NYSE_AD: &[&str] = &["NASDAQ_ADVANCES", "NASDAQ_DECLINES", "NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
+const NYSE_AD2: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
 const NSE_AD: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines"];
 
 const TRIN_RULES: &[&str] = &[
@@ -37,7 +40,7 @@ Chart 4-3 note 'An 8.4% Rise From 4/14/2000 Low of 1356.56 = 1470.51' confirms t
           claim("", "86% profitable long trades", "Gain/annum 17.1% (buy&hold 12.7%); GPA on buys 27.1%", "time on buys 48.4%", "Chart 4-4, DJIA, signal dates 3/09/1979-5/19/2000")),
         d("ndbrm_trin40_nse", "40-day TRIN (Arms Index) · NSE breadth (India)", "Ch 4 · Nine-indicator model (tape)", "Long", Live, NSE_TR, TRIN_RULES,
           "India mapping: NSE advances/declines and advancing/declining volume (extra_data NSE_ADV_DEC, 1999-) on NIFTY 50. Thresholds unchanged.", None),
-        d("ndbrm_nasdaq_ad", "NASDAQ A/D line vs its 25-day moving average", "Ch 2 · Bad breadth", "Long", Live, NASDAQ_AD, &[
+        d("ndbrm_nasdaq_ad", "NASDAQ A/D line vs its 25-day moving average", "Ch 2 · Bad breadth", "Long", Live, NASDAQ_NYSE_AD, &[
             "F|A/D line = cumulative sum of daily NASDAQ advances minus declines; \"its own 25-day moving average\" (p.47) - simple average (the book's definition of a moving average, p.76).",
             "E|\"when the Advance/Decline Line has been above its 25-day smoothing, the NASDAQ has boomed ahead at a 42.1% annual rate\" (p.47): long at any close with the line above its average while flat.",
             "X|\"when the Advance/Decline Line has been below its 25-day smoothing, the NASDAQ has lost 2.9% per annum\" (p.47): out at the close it is below.",
@@ -184,7 +187,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("sell_lo", "Sell when it falls to (x100)", 79.8, 70.0, 90.0, 0.1),
             p("sell_x", "Sell when it rises back above (x100)", 90.9, 85.0, 100.0, 0.1),
         ]),
-        "ndbrm_ad_line_nse" | "ndbrm_nasdaq_ad" => Some(vec![p("n", "A/D line moving average (days)", 25.0, 5.0, 60.0, 1.0)]),
+        "ndbrm_ad_line_nse" => Some(vec![p("n", "A/D line moving average (days)", 25.0, 5.0, 60.0, 1.0)]),
+        "ndbrm_nasdaq_ad" => Some(vec![p("n", "A/D line moving average (days; Pring p.578: 200)", 25.0, 5.0, 250.0, 1.0),
+            p("nyse", "1 = the NYSE A/D line instead (Pring p.582; data to 2020-02-10)", 0.0, 0.0, 1.0, 1.0)]),
         _ => None,
     }
 }
@@ -282,7 +287,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             Some(long_cash(x, from, to, &buy, &sell, "40-day TRIN buy", "40-day TRIN sell"))
         }
         "ndbrm_ad_line_nse" | "ndbrm_nasdaq_ad" => {
-            let s = if id.ends_with("_nse") { NSE_AD } else { NASDAQ_AD };
+            let s = if id.ends_with("_nse") { NSE_AD } else if g("nyse") >= 0.5 { NYSE_AD2 } else { NASDAQ_AD };
             let Some((past, v)) = super::history(x, &[s[0], s[1]]) else { return Some(vec![]) };
             let (a, d, n) = (&v[0], &v[1], v[0].len());
             let nn = (g("n") as usize).max(1);

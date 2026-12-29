@@ -189,7 +189,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("sched", "1 = buy only in a projected low week", 0., 0., 1., 1.), side(0.)],
         "apsmts_excess" => vec![p("n", "Moving average days", 150., 10., 200., 10.), p("pct", "Band (% of the average)", 13.5, 1., 40., 0.5),
             p("points", "Band in price points (0 = use the percent band)", 0., 0., 50., 0.5), side(1.)],
-        "apsmts_cats_dogs" => vec![p("a", "Exponential constant", 0.2, 0.05, 0.5, 0.01), p("round", "Round ratio and average to two decimals (p.182, on the book's NYSE Index scale): 1 yes, 0 no", 0., 0., 1., 1.), side(1.)],
+        "apsmts_cats_dogs" => vec![p("a", "Exponential constant", 0.2, 0.05, 0.5, 0.01), p("round", "Round ratio and average to two decimals (p.182, on the book's NYSE Index scale): 1 yes, 0 no", 0., 0., 1., 1.), side(1.),
+            p("slow", "Average of the ratio, weeks (0 = the constant above; Pring p.418: 65, or 40 with sma=1)", 0., 0., 80., 1.), p("sma", "1 = a simple average (Pring p.418)", 0., 0., 1., 1.),
+            p("fast", "Cross this EMA of the ratio instead of the ratio, weeks (0 = off; Pring p.420: 10)", 0., 0., 40., 1.)],
         _ => return None,
     })
 }
@@ -257,7 +259,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
             let wk = bars(x, 1);
             let old = super::history_weeks(&super::history_dates(x, "NASDAQ_COMP"), past, |j| nq[j].is_finite() && ny[j].is_finite());
             let rd = |v: f64| if g("round") > 0.5 { (v * 100.0).round() / 100.0 } else { v };
-            let (a, mut e) = (g("a"), f64::NAN);
+            let (slow, simple, fast) = (g("slow").round() as usize, g("sma") >= 0.5, g("fast").round());
+            let (a, mut e) = (if slow > 0 { 2. / (slow as f64 + 1.) } else { g("a") }, f64::NAN);
+            let (mut q, mut f) = (std::collections::VecDeque::new(), f64::NAN);
             let mut st: Vec<(f64, f64)> = Vec::with_capacity(wk.len()); // (ratio, average) per week
             let h = old.len();
             for k in 0..h + wk.len() {
@@ -266,8 +270,15 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                     let start = if k == h { 0 } else { past + wk[k - h - 1] + 1 };
                     (start..=past + wk[k - h]).rev().find(|&j| nq[j].is_finite() && ny[j].is_finite()).map_or(f64::NAN, |j| rd(nq[j] / ny[j]))
                 };
-                if r.is_finite() { e = if e.is_finite() { rd(e + a * (r - e)) } else { r }; }
-                st.push((r, e));
+                if r.is_finite() {
+                    if simple && slow > 0 {
+                        q.push_back(r);
+                        if q.len() > slow { q.pop_front(); }
+                        e = if q.len() == slow { q.iter().sum::<f64>() / slow as f64 } else { f64::NAN };
+                    } else { e = if e.is_finite() { rd(e + a * (r - e)) } else { r }; }
+                    f = if fast >= 1. && f.is_finite() { f + 2. / (fast + 1.) * (r - f) } else { r };
+                }
+                st.push((if r.is_finite() { f } else { r }, e));
             }
             let side = |k: usize| { let (r, e) = st[k]; if !(r.is_finite() && e.is_finite()) || r == e { 0 } else if r > e { 1i8 } else { -1 } }; // a tie keeps the current signal (p.182)
             let mut standing = (0..h).rev().map(side).find(|s| *s != 0).unwrap_or(0); // R4 #926

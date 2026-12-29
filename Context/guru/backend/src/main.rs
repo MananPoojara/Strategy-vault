@@ -93,7 +93,7 @@ mod guru_ownership_tests {
         // books::jrtbtm::INTRA) run; the source references stay held, nothing claims a book result
         let runs = |id: &str| books::joe_ross_rules::reviewed(id) || books::jrtbtm::INTRA.contains(&id);
         assert!(ross.iter().all(|d| d.claim.is_none() && (d.status != Status::Live || runs(d.id))));
-        assert_eq!(ross.iter().filter(|d| d.status == Status::Live).count(), books::joe_ross_rules::REVIEWED.len() + books::jrtbtm::INTRA.len());
+        assert_eq!(ross.iter().filter(|d| d.status == Status::Live).count(), books::joe_ross_rules::REVIEWED.len() + books::joe_ross_at4::REVIEWED.len() + books::jrtbtm::INTRA.len());
         assert!(guru_catalogue("unknown").is_empty());
         let chande= guru_catalogue("chande");
         assert_eq!(chande.len(),5);
@@ -2572,6 +2572,16 @@ fn main() {
     let baskets=std::env::var("VAULT_BASKET_DATA_DIR").ok().map_or_else(baskets::Catalogue::default,|directory|baskets::Catalogue::load(std::path::Path::new(&directory)).unwrap_or_else(|error|{eprintln!("warning: basket admission unavailable: {error}");baskets::Catalogue::default()}));
     // lane K40 (scaim): Chan & Lin's Advance Issues Momentum, counted once from the US Dow basket's own closes; absent elsewhere
     if let Some(m)=books::scaim::aim_series(&baskets) {extra.entry(("*".into(),books::scaim::SERIES.into())).or_insert(m);}
+    if let Some(spy) = data.get("SPY") { // oneils row 956: SPY follow-through days, the market card's defaults
+        let col = |f: fn(&Row) -> f64| spy.iter().map(f).collect::<Vec<_>>();
+        let (state, ftd) = books::oneils::market(&col(|r| r.low), &col(|r| r.close), &col(|r| r.volume.unwrap_or(f64::NAN)), 4, 20, 0.001);
+        extra.entry(("*".into(), books::oneils::FTD.into())).or_insert_with(|| spy.iter().zip(ftd).map(|(r, f)| (r.date.clone(), f64::from(u8::from(f)))).collect());
+        extra.entry(("*".into(), books::oneils::BEAR.into())).or_insert_with(|| spy.iter().zip(state).map(|(r, s)| (r.date.clone(), f64::from(u8::from(s == 0)))).collect()); // row 1529
+        // kmtld row 1496: the market card on SPY
+        extra.entry(("*".into(), books::kmtld::SPYC.into())).or_insert_with(|| spy.iter().map(|r| (r.date.clone(), r.close)).collect()); // row 1503
+        extra.entry(("*".into(), books::kmtld::MDM_STATE.into())).or_insert_with(|| spy.iter().zip(books::kmtld::state_series(spy)).map(|(r, f)| (r.date.clone(), f)).collect());
+    }
+    for (k, m) in books::mptae::breadth(data) { extra.entry(("*".into(), k.into())).or_insert(m); } // Pring p.592-595, p.714-715
     for (k,m) in books::kdta::stock_series(&baskets) {extra.entry(("*".into(),k.into())).or_insert(m);} // lane K5: Kirkpatrick p.164-169, S&P 500 stock-group breadth
     if let Some(m)=books::pnf::pct_above_series(&baskets) {extra.entry(("*".into(),books::pnf::PCT.into())).or_insert(m);} // lane K2: percent of S&P 500 members above 10 weeks
     for (k,m) in books::pnf::bullish_series(&baskets) {extra.entry(("*".into(),k)).or_insert(m);}
@@ -2830,7 +2840,7 @@ mod tests {
             (!m.is_empty() && v!="withheld").then(||{eprintln!("{}\t{v}\t{}",d.id,m.join(" "));d.id.to_string()})
         }).collect();
         changed.sort();
-        assert_eq!(changed,/* #588 list + case2 wired after it */["atm10_sma30_soy","atm10_soy_extended","ch_bta2_adx30","ch_bta2_adx_burst","ch_bta2_adx_rising","ch_bta2_bottom_fish_case2","ch_bta2_cbo_20tick","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_long_bomb","ch_bta2_pullback","ch_bta2_vol2x","ch_ntt_vidya_cmo","dmst2_noisechannel2","ftm2_rg_corn_seas","ftm2_rg_seasonal_fut","ftm2_rg_tnote_seas","jb624_cot","jkbwts_gettess30","lebcafm_envelope","lg3k_tb_rev","ptjmt_cvr4","ptjmt_cvr4_friday","rgc_6j_tb_mom","rgc_cl_dx_corr","rgc_cl_dx_div","rgc_cl_dx_ma40","rgc_cl_xoi_div","rgc_cot","rgc_dark_cloud","rgc_ga1197","rgc_ga1909","rgc_ga2329","rgc_gc_xau_dm","rgc_mon_tb26","rgc_tb_ed_div","rgc_tb_hg_div","rgc_tb_uty_div","rgc_tb_xau_div"]);
+        assert_eq!(changed,/* #588 list + case2 wired after it */["atm10_sma30_soy","atm10_soy_extended","ch_bta2_adx30","ch_bta2_adx_burst","ch_bta2_adx_rising","ch_bta2_bottom_fish_case2","ch_bta2_cbo_20tick","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_long_bomb","ch_bta2_pullback","ch_bta2_vol2x","ch_ntt_vidya_cmo","dmst2_noisechannel2","ftm2_rg_corn_seas","ftm2_rg_seasonal_fut","ftm2_rg_tnote_seas","jb30d_cot_mac","jb30d_rev_sell_fpo","jb624_cot","jkbwts_gettess30","lebcafm_envelope","lg3k_tb_rev","ptjmt_cvr4","ptjmt_cvr4_friday","rgc_6j_tb_mom","rgc_cl_dx_corr","rgc_cl_dx_div","rgc_cl_dx_ma40","rgc_cl_xoi_div","rgc_cot","rgc_dark_cloud","rgc_ga1197","rgc_ga1909","rgc_ga2329","rgc_gc_xau_dm","rgc_mon_tb26","rgc_tb_ed_div","rgc_tb_hg_div","rgc_tb_uty_div","rgc_tb_xau_div"]);
         let all:String=["connors","ross","chande","meyers"].iter().map(|g|catalogue_json(g)).collect();
         for id in &changed {assert!(all.contains(&format!("\"id\":\"{id}\"")) ,"{id}");}
         let status=|id:&str|{let i=all.find(&format!("\"id\":\"{id}\",")).unwrap();let a=&all[i..];let k=a.find("\"status\":\"").unwrap()+10;a[k..].split('"').next().unwrap().to_string()};
@@ -3327,7 +3337,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id, "apbtm_weekly_breadth" | "capttm_haurlan" | "clmkb_breadth_turn" | "apta_monetary" | "lkqts_rate_timing" | "cgscy_yield_curve" | "hbqts_fvx" | "hbqts_diffusion" | "hbqts_zscore_diffusion" | "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030" | "jb624_kd_hogs_0702" | "jb624_kd_htgoil_0725" | "jb624_kd_soy_0714" | "jb624_kd_cad_0717" | "jbeft_gold_kd") || d.book==books::jbstb::BOOK { // jbstb: lane K2 D015923, same RAW.Close need as the 6-2-4 key dates
+            if matches!(d.id, "apbtm_weekly_breadth" | "capttm_haurlan" | "clmkb_breadth_turn" | "apta_monetary" | "lkqts_rate_timing" | "cgscy_yield_curve" | "hbqts_fvx" | "hbqts_diffusion" | "hbqts_zscore_diffusion" | "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030" | "jb624_kd_hogs_0702" | "jb624_kd_htgoil_0725" | "jb624_kd_soy_0714" | "jb624_kd_cad_0717" | "jbeft_gold_kd" | "jb30d_kd_crude_0127") || d.book==books::jbstb::BOOK { // jbstb: lane K2 D015923, same RAW.Close need as the 6-2-4 key dates
                 // lane K3: read FRED DGS10/DTB3/DGS30 (published series, R4 #372) or the unadjusted futures series (RAW.Close), which the NIFTY test price file does not hold:
                 // with no series there is no run, and the instrument policy admits SPX/SPY/DJI/DIA only, so readiness refuses NIFTY (not_testable).
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
@@ -3402,7 +3412,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id,"ch_cbpb_dollar"|"ch_cbpb_target"|"ch_cbpb_trail"|"cmtl1_ad_3day"|"jsdow_capitulation"|"tdwrb_1x"|"tdwrb_15x"|"tdwrb_2x"|"putg_sp_daytrade"|"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"lwrsr_fund_timing"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar"|"gurnf_chimp"|"gtpsm_ma_sar"|"bscot_cot_ma"|"fidmm_ema04"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"pbwts_my_rsi"|"pbwts_mom_rsi"|"pbwts_trail_pct") { // the three pbwts $-stop cards: futures contracts only // lwpro_bond_opens: needs the &ZB series, absent here; fidmm_ema04: needs DTB3 (K2 83e6aa20), absent here
+            if matches!(d.id,"ch_cbpb_dollar"|"mptae_kst_rel"|"mptae_discount_low"|"mptae_yield_ema"|"mptae_yield_pt"|"mptae_secular_dev"|"mptae_udvol_line"|"mptae_udvol_kst"|"mptae_arms150"|"mptae_nnh_line"|"mptae_staples"|"mptae_govt_baa"|"mptae_comm_nnh"|"mptae_comm_diff"|"mptae_ctry_diff"|"mptae_dow_line"|"ch_cbpb_target"|"ch_cbpb_trail"|"cmtl1_ad_3day"|"jsdow_capitulation"|"tdwrb_1x"|"tdwrb_15x"|"tdwrb_2x"|"putg_sp_daytrade"|"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"lwrsr_fund_timing"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar"|"gurnf_chimp"|"gtpsm_ma_sar"|"bscot_cot_ma"|"fidmm_ema04"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"pbwts_my_rsi"|"pbwts_mom_rsi"|"pbwts_trail_pct") { // the three pbwts $-stop cards: futures contracts only // lwpro_bond_opens: needs the &ZB series, absent here; fidmm_ema04: needs DTB3 (K2 83e6aa20), absent here
                 // lane K2: these cards cannot run on this context and must REFUSE, never return an empty trade list (a "0 trades" result would be false):
                 // rbifx_mom needs the unadjusted futures close, schdt_official the SPX and DJI rows, ticbt_ma_sar the SPY minute bars, stdow_primary the Norgate Dow series (books::rbifx / schdt / ticbt / stdow)
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);

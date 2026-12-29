@@ -46,7 +46,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Reverse on the opposite crossover (always in the market)"],
           "Monthly bar = last trading day of the month; MA = simple average of the last n month-end closes. Book data 1900-1998 (pre-1926 Cowles); vault SPX from 1983, DJI from 1970, NIFTY 50 from 1990s. Fill: the signal bar's close (MetaStock default); no costs or cash interest by default.",
           crate::connors::claim("124", "57 / 67 (46%)", "net +764,252% ($1 -> $7,643)", "-", "S&P Composite 1900-1998, no costs (Table 12-4)")),
-        d("mpts_ma10m_long", "10-month MA crossover, long only", "Ch.12 · Optimizing for the U.S. Equity Market", "Long", Live, &[],
+        d("mpts_ma10m_long", "10-month MA crossover, long only", "Ch.12 · Optimizing for the U.S. Equity Market", "Long", Live, &["DJ_INDUSTRIAL"],
           &["E|\"OPTIMIZE FOR JUST LONG POSITIONS ... only taking long positions and investing the cash during periods when the price is below the moving average\" (p.113): buy on the month-end close above the 10-month MA",
             "X|Sell when the month-end close crosses below the 10-month MA",
             "F|Book variant assumed 1% round-trip commission and 4% annual interest on cash (Tables 12-6/12-7); the vault default has no costs/interest (set the global cost to compare)"],
@@ -92,7 +92,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|\"A 6-week ROC was chosen ... The result, as shown in Chart 15-3, was an improved 35 cents\" (p.146): signals on the 6-week ROC zero crossings", "X|Reverse on the opposite zero crossing"],
           "British pound 1974-76: +35 cents (Chart 15-3) Long and short [declared reading: the book says only 'buy and sell signals' for the ROC steps; the MA step and the full system trade both sides, p.146-148]. Fill: the signal bar's close (MetaStock default); no costs or cash interest by default.", None),
         // ---- Ch.17-19 intermarket
-        d("mpts_sp_cp_yield", "S&P Composite vs 3-month commercial paper yield (12/12)", "Ch.17 · Equities Versus Short-Term Interest Rates", "Long", Live, &["BOU_CP3M"],
+        d("mpts_sp_cp_yield", "S&P Composite vs 3-month commercial paper yield (12/12)", "Ch.17 · Equities Versus Short-Term Interest Rates", "Long", Live, &["BOU_CP3M", "BOU_DISCOUNT"],
           &["E|\"When the S&P rallies above its 12-month MA (A), it indicates the market is responding to the positive interest rate environment. In this case, the crossover comes in August 1982. At that time, both trends are bullish and so is the system.\" (p.164): long at the month-end close when the S&P is above its 12-month average and the commercial paper yield is below its own (the inverted yield is above its average)",
             "X|\"It remains positive until either series moves back below its average\" (p.164): to cash at the month-end close"],
           "UNVERIFIED. Three unstated choices: (1) the rate series and its maturity, which the book does not name (below); (2) both averages are simple 12-month averages of month-end values; (3) the inverted yield is read as above its average when the yield is below its own. As in every such card: the yield is the monthly average of the previous month, the latest one published at a month-end close, and cash earns nothing. Rate series used: NBER New York commercial paper rate to March 1971, Federal Reserve 3-month commercial paper to 1996, 3-month nonfinancial commercial paper from 1997 (FRED M13002US35620M156NNBR, CP3M, CPN3M); today's copies, joined series. To March 1971 this is 4-6 month paper, not 3-month. Transcription check only, because every file available carries Federal Reserve figures: annual averages 1929-1970 against the Economic Report of the President 2001, table B-73 (commercial paper, 6 months), differ by 0.02 points on average and 0.25 at most (1940); from April 1971 every month equals the Federal Reserve Board's H.15 file (309 months of 3-month prime paper to 1996, 350 of 3-month nonfinancial paper from 1997); at the joins 4.19 (March 1971) and 4.57 (April 1971) equal H.15's 6-month and 3-month figures, and 5.51 (December 1996) and 5.30 (January 1997) equal its prime and nonfinancial 3-month figures. No independent compiler of the rate was compared. Check against the book (Table 17-1, p.167, \"since 1960\"): 25 trades, 17 won and 8 lost; ours on the Norgate S&P 500 from January 1960 to December 2002: 24 trades, 16 won and 8 lost. The p.164 example has the signals in August 1982 (buy), June 1983 (out) and September 1984 (buy); ours are August 1982, August 1983 and November 1984 (the one-month publication lag is part of the difference). The table's profit figure has no stated unit and is not compared. The book's 2/33 variant (p.168) is not run: the book itself says its sell signal cannot be generated while both series are already below their 33-month averages (p.169), and it does not say what to do then.",
@@ -149,18 +149,22 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
-        "mpts_sp_cp_yield" => vec![],
+        "mpts_sp_cp_yield" => vec![p("yield_only", "1 = the yield condition alone (p.676)", 0., 0., 1., 1.), p("kst", "1 = the yield trend by its long-term KST and 18-month EMA (p.677)", 0., 0., 1., 1.),
+                                  p("disc", "1 = the discount rate instead of the commercial paper yield (p.678-679)", 0., 0., 1., 1.)],
         "mpts_crb_gold" => vec![p("weekly", "1 = weekly version 26/45/65 (p.179); 0 = monthly 8/24", 0., 0., 1., 1.), p("short", "[Option] 1 = also sell short when both are below (p.177)", 0., 0., 1., 1.)],
         "mpts_ma2d_long" => vec![p("n", "MA length (days)", 2., 2., 65., 1.)],
-        "mpts_ma10m_ls" | "mpts_ma10m_long" => vec![p("n", "MA length (months)", 10., 2., 36., 1.)],
+        "mpts_ma10m_ls" => vec![p("n", "MA length (months; 156 on a commodity index, p.503)", 10., 2., 156., 1.)],
+        "mpts_ma10m_long" => vec![p("n", "MA length (months)", 10., 2., 36., 1.), p("both", "1 = sell only when the DJIA is below its average too (p.758)", 0., 0., 1., 1.)],
         "mpts_ma_cmo" => vec![p("ma", "MA length (days)", 25., 5., 60., 1.), p("adv", "MA advanced by (days)", 5., 0., 10., 1.),
                                p("cmo", "CMO length (days)", 20., 5., 40., 1.), p("ob", "CMO overbought (oversold = -)", 50., 20., 80., 5.),
                                p("part", "Fraction taken at the CMO signal", 0.5, 0.0, 1.0, 0.25)],
         "mpts_posc_28_5" => vec![p("n", "MA length (days)", 28., 2., 65., 1.), p("ob", "Overbought % above MA", 5., 1., 20., 1.), p("os", "Oversold % (negative)", -5., -20., -1., 1.)],
-        "mpts_posc_10_10" => vec![p("n", "MA length (days)", 10., 2., 65., 1.), p("ob", "Overbought % above MA", 10., 1., 20., 1.), p("os", "Oversold % (negative)", -10., -20., -1., 1.)],
-        "mpts_triple" => vec![p("ma", "MA length (weeks)", 10., 4., 40., 1.), p("roc_s", "Short ROC (weeks)", 6., 2., 26., 1.), p("roc_l", "Long ROC (weeks)", 13., 4., 52., 1.)],
+        "mpts_posc_10_10" => vec![p("n", "MA length (days)", 10., 2., 65., 1.), p("ob", "Overbought % above MA", 10., 1., 20., 1.), p("os", "Oversold % (negative)", -10., -20., -1., 1.),
+                                  p("plain", "1 = no oscillator exit: the plain crossover (p.749)", 0., 0., 1., 1.)],
+        "mpts_triple" => vec![p("ma", "MA length (weeks)", 10., 4., 40., 1.), p("roc_s", "Short ROC (weeks)", 6., 2., 26., 1.), p("roc_l", "Long ROC (weeks)", 13., 4., 52., 1.),
+                              p("curve", "Stand aside while the system's equity line is below its average of this many weeks (0 = off; p.745: 300)", 0., 0., 300., 10.)],
         "mpts_ma10w" => vec![p("n", "MA length (weeks)", 10., 2., 52., 1.)],
-        "mpts_roc13w" => vec![p("n", "ROC length (weeks)", 13., 2., 52., 1.)],
+        "mpts_roc13w" => vec![p("n", "ROC length (weeks; 52 = the 12-month ROC, p.286)", 13., 2., 52., 1.), p("confirm", "Act only with price on the same side of its average of this many weeks (0 = off; length ours)", 0., 0., 52., 1.)],
         "mpts_roc6w" => vec![p("n", "ROC length (weeks)", 6., 2., 52., 1.)],
         "mpts_rs_10_26" => vec![p("fast", "Fast MA (weeks)", 10., 2., 26., 1.), p("slow", "Slow MA (weeks)", 26., 5., 52., 1.)],
         "mpts_rs_3_10" => vec![p("fast", "Fast MA (weeks)", 3., 2., 26., 1.), p("slow", "Slow MA (weeks)", 10., 5., 52., 1.)],
@@ -284,18 +288,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "mpts_posc_28_5" | "mpts_posc_10_10" => {
             let ma = sma(&x.c, u("n"));
             let o: Vec<f64> = (0..n).map(|i| 100. * (x.c[i] / ma[i] - 1.)).collect();
-            run_states(x, from, to, &cross(&ma), false, Some((&o, g("ob"), g("os"))), why)
+            let plain = schema.iter().any(|d| d.key == "plain") && g("plain") >= 0.5;
+            run_states(x, from, to, &cross(&ma), false, (!plain).then_some((&o[..], g("ob"), g("os"))), why)
         }
         "mpts_ma10m_ls" | "mpts_ma10m_long" | "mpts_ma10w" => {
             let monthly = id != "mpts_ma10w";
             let ends = period_ends(x, monthly);
             let ma = on_periods(&ends, &x.c, |v| sma(v, u("n")));
-            run_states(x, from, to, &cross(&ma), id == "mpts_ma10m_long", None, why)
+            let mut st = cross(&ma);
+            if id == "mpts_ma10m_long" && g("both") >= 0.5 {
+                let Some(dj) = x.series("DJ_INDUSTRIAL") else { return Some(vec![]) };
+                let dm = on_periods(&ends, dj, |v| sma(v, u("n")));
+                for i in 0..n { if st[i] == Some(-1) && sign(dj[i], dm[i]) != Some(-1) { st[i] = None; } }
+            }
+            run_states(x, from, to, &st, id == "mpts_ma10m_long", None, why)
         }
         "mpts_roc13w" | "mpts_roc6w" => {
             let ends = period_ends(x, false);
             let r = on_periods(&ends, &x.c, |v| roc_pos(v, u("n")));
-            let st: Vec<Option<i8>> = r.iter().map(|&v| sign(v, 0.)).collect();
+            let mut st: Vec<Option<i8>> = r.iter().map(|&v| sign(v, 0.)).collect();
+            let k = if id == "mpts_roc13w" { g("confirm").round().max(0.) as usize } else { 0 };
+            if k > 0 {
+                let pm = on_periods(&ends, &x.c, |v| sma(v, k));
+                for i in 0..n { if st[i] != sign(x.c[i], pm[i]) { st[i] = None; } }
+            }
             run_states(x, from, to, &st, false, None, why)
         }
         "mpts_triple" => {
@@ -307,7 +323,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (a, b, c) = (sign(x.c[i], ma[i]), sign(rs[i], 0.), sign(rl[i], 0.));
                 match (a, b, c) { (Some(a), Some(b), Some(c)) if a == b && b == c => Some(a), _ => None }
             }).collect();
-            run_states_ex(x, from, to, &st, false, None, ["", "all three indicators reversed"], true)
+            let curve = g("curve").round().max(0.) as usize;
+            if curve == 0 { return Some(run_states_ex(x, from, to, &st, false, None, ["", "all three indicators reversed"], true)); }
+            // the line of the unpaused system, so it can cross back above its average (our choice)
+            let (mut pos, mut eq) = (0i8, vec![1.0; n]);
+            let held: Vec<i8> = (0..n).map(|i| {
+                if i > 0 { eq[i] = eq[i - 1] * (1. + pos as f64 * (x.c[i] / x.c[i - 1] - 1.)); }
+                if let Some(s) = st[i] { pos = s; }
+                pos
+            }).collect();
+            let em = on_periods(&ends, &eq, |v| sma(v, curve));
+            let tgt: Vec<i8> = (0..n).map(|i| if sign(eq[i], em[i]) == Some(-1) { 0 } else { held[i] }).collect();
+            crate::books::rbtie::target_trades(x, &tgt, from, to, false, "reversed or the equity line fell below its average")
         }
         "mpts_rs_10_26" | "mpts_rs_3_10" => {
             let Some(b) = x.series("STR_DATA2") else { return Some(vec![]) };
@@ -331,9 +358,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             crate::books::rbtie::target_trades(x, &tgt, from, to, false, "a series fell below its average")
         }
         "mpts_sp_cp_yield" => {
-            let Some(cp) = x.series("BOU_CP3M") else { return Some(vec![]) };
+            let Some(cp) = x.series(if g("disc") >= 0.5 { "BOU_DISCOUNT" } else { "BOU_CP3M" }) else { return Some(vec![]) };
             let ends = period_ends(x, true);
-            let tgt = sp_cp_targets(&ends, &x.c, cp);
+            let tgt = sp_cp_targets(&ends, &x.c, cp, g("yield_only") >= 0.5, g("kst") >= 0.5);
             crate::books::rbtie::target_trades(x, &tgt, from, to, false, "a series moved back below its 12-month average")
         }
         "mpts_ma_cmo" => ma_cmo(x, from, to, u("ma"), g("adv").round().max(0.) as usize, u("cmo"), g("ob"), g("part").clamp(0., 1.)),
@@ -343,12 +370,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 /// Ch.17 (p.164), judged at month ends: long once the S&P is above and the yield below its 12-month average; out when
 /// either crosses to the wrong side of it (equality changes nothing). `cp` is the value known on each bar.
-fn sp_cp_targets(ends: &[bool], c: &[f64], cp: &[f64]) -> Vec<i8> {
+fn sp_cp_targets(ends: &[bool], c: &[f64], cp: &[f64], yield_only: bool, by_kst: bool) -> Vec<i8> {
     let (ma, mr) = (on_periods(ends, c, |v| sma(v, 12)), on_periods(ends, cp, |v| sma(v, 12)));
+    // p.677: the yield is falling (rising) when its KST and itself are both below (above) signal and 18-month EMA
+    let k = on_periods(ends, cp, |v| crate::books::mptae::kst(v, &crate::books::mptae::MONTHLY));
+    let ks = on_periods(ends, &k, |v| sma(v, 9));
+    let e = on_periods(ends, cp, |v| crate::books::apta::ema(v, 18));
     let mut state = 0i8;
     (0..c.len()).map(|i| {
         if ends[i] {
-            if c[i] > ma[i] && cp[i] < mr[i] { state = 1 } else if c[i] < ma[i] || cp[i] > mr[i] { state = 0 }
+            let (down, up) = if by_kst { (k[i] < ks[i] && cp[i] < e[i], k[i] > ks[i] && cp[i] > e[i]) } else { (cp[i] < mr[i], cp[i] > mr[i]) };
+            if (yield_only || c[i] > ma[i]) && down { state = 1 } else if (!yield_only && c[i] < ma[i]) || up { state = 0 }
         }
         state
     }).collect()
@@ -438,8 +470,9 @@ mod tests {
     fn sp_cp_states() { // enter on both sides right; hold on equality; either side wrong exits
         let c: Vec<f64> = (0..12).map(|i| 100. + i as f64).chain([111., 90., 120.]).collect();
         let cp: Vec<f64> = (0..12).map(|i| 9. - 0.1 * i as f64).chain([7., 7., 9.]).collect();
-        let t = sp_cp_targets(&vec![true; 15], &c, &cp);
+        let t = sp_cp_targets(&vec![true; 15], &c, &cp, false, false);
         assert_eq!(&t[10..], &[0, 1, 1, 0, 0]);
+        assert_eq!(sp_cp_targets(&vec![true; 15], &c, &cp, true, false)[13], 1); // yield alone ignores the price
     }
     #[test]
     fn sign_rules() {

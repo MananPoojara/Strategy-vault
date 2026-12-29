@@ -32,7 +32,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"If at the end of the first hour of trading the buy stop has not been elected ... If the current price is higher than the opening price by two ticks after the end of the first hour of trading, you will enter the long position at market\"; else \"a buy stop two ticks above the current high of the day\" (p.64-65); sell mirrored (p.65-66)",
               "X|\"a stop loss several ticks below the low of the day at the time you are filled\" (p.65); gap trades are closed by the end of the session (p.62)",
               "A|Read: gap = open below yesterday's low (short: above the high); GO stop two ticks beyond that level works in the first hour; unfilled: at the hour's last minute close at least two ticks past the open = market at the next minute's open, else a stop two ticks beyond the day's extreme so far. One unit a day; out at the close.", BERN_PATH],
-            "Lane K2 (R4 #1057, D001159). [Choices] (1) protective stop 2 ticks beyond the day's extreme at the fill (the book's dollar stop has no value here); (2) a tick is the instrument's own tick. No costs in the vault's run."),
+            "Lane K2 (R4 #1057, D001159). [Choices] (1) protective stop 2 ticks beyond the day's extreme at the fill (the book's dollar stop has no value here); (2) \"several ticks\" = 2; (3) a first-hour close less than two ticks past the open takes the stop branch (p.64-65). No costs in the vault's run."),
         def!("jbcdt_pop", "Intraday stochastic POP (14-bar slow stochastic, 75/25, 5-minute bars)", "Ch.5 · Intraday Stochastics", "Long/Short", Live,
             &["F|\"Using a 14-period slow stochastic indicator, a buy signal will be triggered when percent K is at 75 percent or higher at the end of the period you are using\" (p.48); \"I prefer either 5- or 10-minute data\" (p.49). Slow %K = fast %D, slow %D = a moving average of slow %K, \"usually 3-period smoothed\" with the smoothed moving average SM = (previous sum - previous average + price) / period, first value a plain average (Appendix p.220-222)",
               "E|\"you will be buying immediately upon that 5- or 10-minute posting. Your buy will always be at the market\" (p.49); the sell \"once percent K falls below 25 percent after first having been above it\" (p.51); after an exit, %K under 75 and back to 75 or higher at a later bar's end: \"Simply enter a long position again\" (p.51)",
@@ -48,9 +48,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Lane K55 (decision #230). The author: 'a trading method and not a system' (p.83); the stated rules are complete with the readings labelled. Daily MAC versions: jb624_mac*. No costs in the vault's run. [Unstated choices, honest count 8 (R4 #400/#408)] (1) 'completely above' = bar's low above MAH (below: high under MAL); (2) one continuous bar series, bias carried across days; (3) buy limit at MBP works through the next bar only; (4) opposite two-bar signal exits at next bar's open and new bias limit works that bar; (5) out at the day's last 5-minute close; (6) trades per day unlimited; (7) default entry level (MBP; p.level for LBP/HBP); (8) dollar and trailing stop not modelled."),
         def!("jbcdt_rsi", "RSI 25/75 cross-back (9-period, 30-minute)", "Ch.8 · Wilder's RSI", "Long/Short", Live,
             &["E|\"When RSI drops to 25 or lower and then turns back above 25 you buy and use a stop loss either under the lowest most recent low or a risk management stop loss\"; sell mirrored; \"you can vary the values\" (p.92); Fig. 8-7: 9-period RSI on 30-minute S&P, 15 and 85",
-              "X|The stop under the latest low (mirrored for a sale) or the opposite signal; out at the day's last close (p.92; flat-at-close is choice 3).",
+              "X|A stop under the latest low (above the latest high for a sale) or a money stop (p.92, 1a/1b).",
               "A|Read: the stated 25/75 levels on the figure's RSI(9), 30-minute bars (p.lower/upper for the figure's 15/85); buy at the next open after RSI closes back above the lower level; stop under the lowest low since RSI reached it; the opposite signal reverses; out at the day's last close.", BERN_PATH],
-            "Lane K2 (R4 #1057, D001159). [Choices] (1) length 9 and 30-minute bars taken from the figure; levels are the stated 25/75; (2) stop = the excursion's extreme; (3) flat at the close. No costs in the vault's run."),
+            "Lane K2 (R4 #1057, D001159). [Choices] (1) length 9 and 30-minute bars of Fig. 8-7 with the text's 25/75 (the figure draws 15/85); (2) price stop, not the money stop; (3) stop exactly at the excursion's extreme; (4) the opposite signal reverses. Out at the day's last close. No costs in the vault's run."),
         def!("jbcdt_mom_roc", "Momentum / ROC (21) crossing its 18-bar average", "Ch.9-10 · Momentum, Rate of Change", "Long/Short", Live,
             &["E|\"by buying and selling when MOM crosses above and below its MA line\" (p.95: 18-period MA of the 21-period MOM; p.101 the same for ROC)",
               "X|The opposite signal reverses the position; out at the day's last close.",
@@ -73,17 +73,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "A|Read: session-aligned 5-minute bars; the window = the bars ending within the first 120 minutes of the session (p.window 60/90 = the author's 'Experiment with different time frames such as 1 hour, or 1½ hours', p.188). 'Buy at the market' = the next bar's open after the signal close; a closing stop acts on a 5-minute close and fills at the next bar's open; 'previous hour' = the last completed hour counted from the session open (bars ending at open+60, +120, ...); the stop = the window's lowest close (short: highest), raised to each completed hour's lowest close and never lowered (trailing); at most one buy and one sell a day; a stop-out that is also the opposite breakout reverses at that open; out at the day's last 5-minute close; a signal on the day's last bar is dropped [Declared reading]. The 'exceptions later on' promised on p.186 never appear; the money-management stop and the two-unit scaling are alternatives, not this card.", "A|Minute path: market orders fill at the next bar's open (its first minute's open); a limit fills at its level, or at the minute's open when the minute opens through it; the bars are built from the vault's 1-minute file (intraday_ep::day_bars, session-aligned) [convention]. SPY, SPX, NIFTY 50 and NIFTYBANK: the book traded S&P and other futures, so these runs are a declared application; cash-index shorts are hypothetical."],
             "Lane K55 (decision #230). The author: 'a method, it is not a system, although it is systematic and has the potential to be used as a system' (p.186). No costs in the vault's run. [Unstated choices, honest count 8 (R4 #400/#408)] (1) session-aligned 5-minute bars; window = bars ending within first 120 minutes; (2) buy at market = next bar's open; (3) closing stop acts on a 5-minute close, fills at next bar's open; (4) 'previous hour' = last completed hour counted from session open; (5) stop raised to each hour's lowest close and never lowered; (6) at most one buy and one sell a day; (7) stop-out that is also opposite breakout reverses at that open; (8) signal on the day's last bar dropped; out at last 5-minute close."),
         def!("jbcdt_cc", "Five consecutive closes, reverse (5-minute)", "Ch.18 · Consecutive Closes", "Long/Short", Live,
-            &["E|\"If a 5 CCU buy signal is being used, then you buy the fifth higher consecutive close ... or you exit the long and reverse to short when you get a CCD sell signal\" (p.171)",
+            &["E|\"If a 5 CCU buy signal is being used, then you buy the fifth higher consecutive close. You hold the position with a predetermined stop loss or you exit the long and reverse to short when you get a CCD sell signal\" (p.171)",
               "X|\"Close out and reverse positions when a reversing signal has occurred or at the end of the day\" (p.174)",
               "A|Read: 5-minute closes, one continuous series; the fifth higher close in a row buys at the next open, the fifth lower sells; out at the day's last close.", BERN_PATH],
-            "Lane K2 (R4 #1057, D001159). [Choices] (1) count 5 (the examples); (2) 5-minute bars (the figures); (3) no money stop (no value given). No costs in the vault's run."),
+            "Lane K2 (R4 #1057, D001159). [Choices] (1) count 5 both sides (the text's example); (2) 5-minute bars (the figures); (3) reverse, not the trailing stop the summary prefers (p.173-174); (4) no protective stop (no value given). No costs in the vault's run."),
         def!("jbcdt_ma_sr", "Dual moving average 3/24 as support / resistance", "Ch.4 · Moving Averages", "Long/Short", Live,
             &["E|Trend = the last crossover of a dual moving average (e.g. 3/24, an 8:1 ratio); buy on a decline to the longer average, sell short on a rally to it (p.40-42)",
               "X|\"close out positions by the end of the day\"; protect with a stop loss, money or technical (p.42)",
               "A|Read: 5-minute bars, simple 3 and 24 bar averages of closes; while the short one is above and the close above the long one, a buy limit at the long average works through the next bar (short mirrored); stop fixed at the fill; out at the day's last close.", BERN_PATH],
-            "Lane K2 (R4 #1057, D001159). [Choices] (1) 5-minute bars; (2) simple averages; (3) limit at the last completed bar's average; (4) stop 2 ticks under the lower of the day's low and the limit. No costs in the vault's run."),
+            "Lane K2 (R4 #1057, D001159). [Choices] (1) 5-minute bars; (2) simple averages; (3) limit at the last completed bar's average; (4) stop 2 ticks under the lower of the day's low and the limit, so just 2 ticks under the limit whenever the day has stayed above it (mirrored for a sale). No costs in the vault's run."),
         def!("jbcdt_so_cross", "Slow stochastic %K / %D crossover (14, 5-minute)", "Ch.5 · Intraday Stochastics", "Long/Short", Live,
-            &["E|Buy when slow %K crosses above %D, sell when it crosses below, on 5- to 30-minute bars (p.45-47)",
+            &["E|Buy when slow %K crosses above %D, sell when it crosses below, on 5- to 30-minute bars (p.37, p.45-47)",
               "X|The opposite signal reverses the position; out at the day's last close.",
               "A|Read: slow stochastic as in jbcdt_pop (14, 3-bar smoothed averages), 5-minute bars (p.bar = 10); a cross at a close reverses at the next open; out at the day's last close.", BERN_PATH],
             "Lane K2 (R4 #1057, D001159). [Choices] (1) 5-minute bars; (2) stop and reverse, no money stop. No costs in the vault's run."),
@@ -97,16 +97,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"use a close trailing stop which will follow up your position preferably every half hour or more frequently\" (p.53-54)",
               "A|Read: POP entries (jbcdt_pop); no %K/%D exit: a close below the lowest close of the last completed half hour (raised, never lowered) exits at the next open; short mirrored; out at the day's last close.", BERN_PATH],
             "Lane K2 (R4 #1057, D001159). [Choices] (1) 5-minute bars; (2) half hours counted from the session open; (3) stop = that half hour's extreme close. No costs in the vault's run."),
-        def!("jbcdt_rsi_ma", "RSI(9) against its own 9-bar average (10-minute)", "Ch.8 · Wilder's RSI", "Long/Short", Live,
+        def!("jbcdt_rsi_ma", "RSI(14) against its own 9-bar average (10-minute)", "Ch.8 · Wilder's RSI", "Long/Short", Live,
             &["E|\"When RSI falls below its first derivative, sell short\"; \"When RSI goes above its first derivative, then buy\", at the end of the bar; the reversal signal may be the stop (p.92-93)",
               "X|The opposite signal reverses the position; out at the day's last close.",
-              "A|Read: RSI(9) and its simple 9-bar average on 10-minute bars; a cross at a close reverses at the next open; out at the day's last close.", BERN_PATH],
-            "Lane K2 (R4 #1057, D001159). [Choices] (1) RSI length 9; (2) average length 9; (3) 10-minute bars. No costs in the vault's run."),
+              "A|Read: RSI(14) (the length of Figs 8-3 to 8-5, p.89-91) and its simple 9-bar average on 10-minute bars; a cross at a close reverses at the next open; out at the day's last close.", BERN_PATH],
+            "Lane K2 (R4 #1057, D001159). [Choices] (1) average length 9 (Fig. 8-5); (2) 10-minute bars; (3) reversing signal as the stop, not the dollar stop. No costs in the vault's run."),
         def!("jbcdt_keyrev", "Intraday key reversal bar (5-minute)", "Ch.12 · Traditional Methods", "Long/Short", Live,
             &["E|\"A key reversal up occurs when a market trades below the low of its last price bar, above the high of its last price bar, and closes above the close of its last price bar\"; down mirrored (p.117)",
-              "X|The opposite signal reverses the position; out at the day's last close. The stop sits at the reversal bar's far end.",
-              "A|Read: 5-minute bars; enter at the next open; the opposite reversal reverses; stop at the reversal bar's far end; out at the day's last close.", BERN_PATH],
-            "Lane K2 (R4 #1057, D001159). [Choices] (1) 5-minute bars; (2) stop = the reversal bar's extreme; (3) flat at the close. No costs in the vault's run."),
+              "X|Not printed: the book gives no exit (read below as the opposite reversal).",
+              "A|The book prints the pattern only, no stop and no exit. Read: 5-minute bars; enter at the next open; the opposite reversal reverses; stop at the reversal bar's far end; out at the day's last close.", BERN_PATH],
+            "Lane K2 (R4 #1057, D001159). [Choices] (1) 5-minute bars; (2) a stop at the reversal bar's extreme; (3) exit on the opposite reversal; (4) stop exactly at the extreme. No costs in the vault's run."),
         def!("jbcdt_mac_scalp", "5/4 MAC scalp: buy the channel low, sell the channel high", "Ch.14 · Scalping the Markets", "Long/Short", Live,
             &["E|\"I recommend instead using 5 units of the high and 4 units of the low\"; buy the low of the channel and exit at the high in an up trend, mirrored in a down trend (p.134)",
               "X|\"a stop loss under the MAL by several ticks may be used\" (p.82); trend = two bars wholly outside the channel (p.78)",
@@ -149,7 +149,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         // intraday EP block (K55)
         "jbcdt_ctod" => vec![p("window", "Opening window (minutes; the book's 2 hours, 60/90 the author's alternatives)", 120., 60., 120., 30.)],
         "jbcdt_pop" => vec![p("bar", "Bar size (minutes; 5 default, 10 the author's other choice)", 5., 5., 10., 5.), p("len", "Stochastic length (bars)", 14., 2., 50., 1.),
-            p("upper", "Buy at or above (%K)", 75., 50., 95., 5.), p("lower", "Sell below (%K)", 25., 5., 50., 5.)],
+            p("upper", "Buy at or above (%K)", 75., 50., 95., 5.), p("lower", "Sell below (%K)", 25., 5., 50., 5.),
+            p("trail", "Exit: 0 = %K/%D cross, 1 = half-hour trailing close stop (p.53-54; compared on SPY only)", 0., 0., 1., 1.)],
         "jbcdt_gap_dgo" => vec![p("ticks", "Ticks beyond the level", 2., 1., 5., 1.)],
         "jbcdt_rsi" => vec![p("bar", "Bar size (minutes)", 30., 5., 30., 5.), p("len", "RSI length", 9., 2., 30., 1.), p("lower", "Lower level", 25., 5., 40., 5.), p("upper", "Upper level", 75., 60., 95., 5.)],
         "jbcdt_mom_roc" => vec![p("bar", "Bar size (minutes)", 10., 5., 30., 5.), p("roc", "0 = momentum, 1 = rate of change", 0., 0., 1., 1.)],
@@ -169,10 +170,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let u = |k: &str| g(k).round().max(1.0) as usize;
         return Some(match id {
             "jbcdt_ctod" => ctod(x, from, to, g("window").round() as u16),
+            "jbcdt_pop" if g("trail") >= 0.5 => bars("jbcdt_pop_trail", x, from, to, u("bar") as u16, [u("len") as f64, g("upper"), g("lower")]),
             "jbcdt_pop" => pop(x, from, to, u("bar") as u16, u("len"), g("upper"), g("lower")),
             "jbcdt_gap_dgo" => dgo(x, from, to, g("ticks")),
             "jbcdt_rsi" => bars(id, x, from, to, u("bar") as u16, [u("len") as f64, g("lower"), g("upper")]),
             "jbcdt_mom_roc" => bars(id, x, from, to, u("bar") as u16, [g("roc"), 0.0, 0.0]),
+            "jbcdt_pop_trail" => bars(id, x, from, to, u("bar") as u16, [14.0, 75.0, 25.0]),
             i if K2.contains(&i) => bars(id, x, from, to, u("bar") as u16, [0.0; 3]),
             _ => mac(x, from, to, u("mah"), u("mal"), g("level")),
         });
@@ -457,7 +460,7 @@ fn run_plans(x: &Ctx, b: &[super::n1intra::Bn], mut close: impl FnMut(usize, f64
                 let (ed, _, _, s) = ent[what - 2].unwrap();
                 bk.enter(ed, z.i, px, "order", "reverse");
                 stop = s;
-                let hit = |v: f64| if ed > 0.0 { v <= s } else { v >= s };
+                let hit = |v: f64| if ed > 0.0 { crate::intraday::px_le(v, s) } else { crate::intraday::px_ge(v, s) };
                 // filled already past the stop (opened through both): the stop is a market order at the fill, never a better price
                 if s.is_finite() && hit(px) { bk.at_touch(t, m, px); bk.exit(z.i, px, "stop"); ent = [None; 2]; }
                 else if s.is_finite() && hit(if ed > 0.0 { m.l } else { m.h }) { bk.at(t, m.m, crate::intraday_ep::Fill::Touch); bk.exit(z.i, s, "stop"); ent = [None; 2]; }
@@ -473,7 +476,8 @@ fn run_plans(x: &Ctx, b: &[super::n1intra::Bn], mut close: impl FnMut(usize, f64
     bk.out
 }
 
-/// Every card of the block except DGO; `a` = the card's own numbers (RSI: length, lower, upper; MOM/ROC: kind).
+/// Every card of the block except DGO; `a` = the card's own numbers (RSI: length, lower, upper; MOM/ROC: kind; POP
+/// trail: %K length, upper, lower).
 fn bars(id: &str, x: &Ctx, from: usize, to: usize, n: u16, a: [f64; 3]) -> Vec<Trade> {
     let b = super::n1intra::series(x, from, to, n);
     let tick = x.market_tick();
@@ -481,8 +485,9 @@ fn bars(id: &str, x: &Ctx, from: usize, to: usize, n: u16, a: [f64; 3]) -> Vec<T
     let o: Vec<f64> = b.iter().map(|z| z.o).collect();
     // simple average of the window; NaN until it is full (plain sums, as in mac)
     let avg = |v: &[f64], n: usize| -> Vec<f64> { (0..v.len()).map(|k| if k + 1 < n { f64::NAN } else { v[k + 1 - n..=k].iter().sum::<f64>() / n as f64 }).collect() };
-    let fast: Vec<f64> = (0..b.len()).map(|k| if k + 1 < 14 { f64::NAN } else {
-        let w = &b[k - 13..=k];
+    let len = if id == "jbcdt_pop_trail" { a[0] as usize } else { 14 };
+    let fast: Vec<f64> = (0..b.len()).map(|k| if k + 1 < len { f64::NAN } else {
+        let w = &b[k + 1 - len..=k];
         let hh = w.iter().map(|z| z.h).fold(f64::NEG_INFINITY, f64::max);
         let ll = w.iter().map(|z| z.l).fold(f64::INFINITY, f64::min);
         if hh > ll { 100.0 * (c[k] - ll) / (hh - ll) } else { 50.0 } }).collect();
@@ -496,7 +501,7 @@ fn bars(id: &str, x: &Ctx, from: usize, to: usize, n: u16, a: [f64; 3]) -> Vec<T
             (m, s)
         }
         "jbcdt_oc_osc" => (crate::connors::wilder(&c, 18), crate::connors::wilder(&o, 8)),
-        "jbcdt_rsi_ma" => { let r = crate::connors::rsi(&c, 9); let s = avg(&r, 9); (r, s) }
+        "jbcdt_rsi_ma" => { let r = crate::connors::rsi(&c, 14); let s = avg(&r, 9); (r, s) }
         "jbcdt_rsi" => { let r = crate::connors::rsi(&c, a[0] as usize); (r.clone(), r) }
         "jbcdt_ma_sr" => (avg(&c, 3), avg(&c, 24)),
         "jbcdt_mac_scalp" => (avg(&b.iter().map(|z| z.h).collect::<Vec<_>>(), 5), avg(&b.iter().map(|z| z.l).collect::<Vec<_>>(), 4)),
@@ -565,15 +570,16 @@ fn bars(id: &str, x: &Ctx, from: usize, to: usize, n: u16, a: [f64; 3]) -> Vec<T
                 let out = (d > 0.0 && c[k] < trail) || (d < 0.0 && c[k] > trail);
                 if out { p.mkt = Some(0.0); trail = f64::NAN; }
                 if k >= 1 && sk[k - 1].is_finite() {
-                    let d = if out { 0.0 } else { d };
-                    if sk[k] >= 75.0 && sk[k - 1] < 75.0 && d != 1.0 { p.mkt = Some(1.0); trail = f64::NAN; } else if sk[k] < 25.0 && sk[k - 1] >= 25.0 && d != -1.0 { p.mkt = Some(-1.0); trail = f64::NAN; }
+                    // a fresh cross on the stop-out bar in the same direction does not cancel the exit (re-entry needs a later bar)
+                    if sk[k] >= a[1] && sk[k - 1] < a[1] && d != 1.0 { p.mkt = Some(1.0); trail = f64::NAN; } else if sk[k] < a[2] && sk[k - 1] >= a[2] && d != -1.0 { p.mkt = Some(-1.0); trail = f64::NAN; }
                 }
             }
             "jbcdt_ma_sr" => {
                 if v[k].is_finite() {
-                    if u[k] > v[k] {
-                        if d >= 0.0 && c[k] > v[k] { p.ent[0] = Some((1.0, v[k], false, day_lo.min(v[k]) - 2.0 * tick)); }
-                    } else if u[k] < v[k] && c[k] < v[k] && d <= 0.0 {
+                    use crate::intraday::{px_gt, px_lt}; // equal averages / close on the average are not above or below it (R4 #923)
+                    if px_gt(u[k], v[k]) {
+                        if d >= 0.0 && px_gt(c[k], v[k]) { p.ent[0] = Some((1.0, v[k], false, day_lo.min(v[k]) - 2.0 * tick)); }
+                    } else if px_lt(u[k], v[k]) && px_lt(c[k], v[k]) && d <= 0.0 {
                         p.ent[0] = Some((-1.0, v[k], true, day_hi.max(v[k]) + 2.0 * tick));
                     }
                 }

@@ -1,12 +1,14 @@
 //! Joe Ross, Aktien-Trading Vol. IV (catalogue row D001042), R4 #1057. Daily-bar conventions of `joe_ross_rules`
 //! (whose REVIEWED list will admit these ids): orders for bar k come from the bars up to k-1, one position, a stop entry with the open
 //! already beyond it is not filled. All cards are chart-example rules with declared readings.
-//! Held: off REVIEWED until each has an independent reference (lead, 29 Dec).
+//! Held: a card stays off REVIEWED until it has an independent reference (lead, 29 Dec).
 use crate::connors::{atr, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{day_trade, Bar1};
 
 /// One book, one key.
 pub const AT4: &str = "jr_at4";
+/// Cards with an independent reference (authors/conv-1123/jr4-ref); admitted through `joe_ross_rules::reviewed`.
+pub const REVIEWED: &[&str] = &["jr4_cci"];
 
 const HELD: &str = "Held: coded from the book, not yet checked against an independent reference.";
 
@@ -44,9 +46,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("jr4_gapfade", "Opening gap near a consolidation: fade to the prior close", "Mean reversion · Joe Ross AT IV", "Long/Short", AT4,
             &["F|A large opening gap inside or just outside a consolidation (pp.101-104).", "E|Against the gap at the open.", "X|Target the prior close, the same day."],
             "[4 counted choices; UNVERIFIED] (1) large = at least 0.5 x ATR(14); (2) just outside = within 0.25 x ATR(14) of the consolidation (App. C measuring bar); (3) no stop is stated; (4) out at the close if the target is not reached (the book says the reaction is sometimes a day late). Twins to compare: jr_ambush (gap fade, fixed ticks)."),
-        def!("jr4_cci", "CCI(30) through all three lines, held until the zero line", "Trend following · Joe Ross AT IV", "Long/Short", AT4,
-            &["F|30-bar CCI moves through -100, 0 and +100 (mirror for a downtrend); filtered by a second trend method (pp.106-114).", "X|Out on the first bar after the CCI touches zero."],
-            "[3 counted choices; UNVERIFIED] (1) filter = close beyond the 40-bar average; (2) entry at the next open after the third line; (3) no initial stop."),
+        StrategyDef { status: Status::Live, ..def!("jr4_cci", "CCI(30) through all three lines, held until the zero line", "Trend following · Joe Ross AT IV", "Long/Short", AT4,
+            &["F|30-bar CCI moves through -100, 0 and +100 (mirror for a downtrend); filtered by a second trend method (pp.106-114).", "E|Buy at the next open after the close that carries the CCI above +100, having been below -100 (mirror short).", "X|Out on the first bar after the CCI touches zero."],
+            "[3 counted choices; UNVERIFIED] (1) filter = close beyond the 40-bar average; (2) entry at the next open after the third line; (3) no initial stop.") },
         def!("jr4_trap", "Bear trap / bull trap (squeeze)", "Failed breakout · Joe Ross AT IV", "Long/Short", AT4,
             &["F|Consolidation; a breakout one way that falls back, then a sweep through the other side ending in a reversal bar (pp.116-123).",
               "E|Buy the break of the reversal bar's high (bull trap mirrors), tight stop.", X],

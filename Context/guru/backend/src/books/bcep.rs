@@ -18,11 +18,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("bcep_island", "Bulkowski island reversal", "gaps 0.5 percent, within 0.26 percent, at most 60 bars")) }
-pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == ID).then(|| vec![ParamDef { key: "target", label: "0 = island height (book bcep), 1 = back to the start of the move into the island (Dow Theory & charting course p.273; move = the 20 bars before the island, our choice)", def: 0., min: 0., max: 1., step: 1. }])
+}
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let (size, near, maxlen) = (0.005, 0.0026, 60usize);
+    let retrace = p.get("target").is_some_and(|v| *v >= 0.5);
     let mut pos: Option<(f64, usize, f64, f64, f64, usize)> = None; // dir, entry bar, fill, stop, target, signal bar
     let mut out: Vec<Trade> = Vec::new();
     let mk = |d: f64, e: usize, epx: f64, a: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "close", signal_i: a, open, exits: vec![] };
@@ -42,6 +45,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
                     let (hh, ll) = ((a..t).map(|k| x.h[k]).fold(f64::MIN, f64::max), (a..t).map(|k| x.l[k]).fold(f64::MAX, f64::min));
                     let height = hh - ll;
                     let (fill, stop, tgt) = if d < 0. { (x.c[t], hh, ll - height) } else { (x.c[t], ll, hh + height) };
+                    // retrace: the extreme of the 20 bars before the left gap; no trade when the close is already past it
+                    let tgt = if !retrace { tgt } else if d < 0. { x.l[a.saturating_sub(20)..a].iter().copied().fold(f64::MAX, f64::min) } else { x.h[a.saturating_sub(20)..a].iter().copied().fold(f64::MIN, f64::max) };
+                    if retrace && (tgt - fill) * d <= 0. { break; } // the island is the default's; no room = no trade
                     pos = Some((d, t, fill, stop, tgt, a));
                     break;
                 }
@@ -79,5 +85,20 @@ mod tests {
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1, "{:?}", t.iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px, t.reason.clone())).collect::<Vec<_>>());
         assert!(t[0].dir < 0. && t[0].legs[0].i == 14 && t[0].reason == "target");
+        // retracement target = the 18.8 low of the rise into the island (height target here is 21, already passed at entry)
+        let near = run(ID, &x, 0, r.len() - 1, &Params::from([("target".to_string(), 1.)])).unwrap();
+        assert!(near[0].reason == "target" && (near[0].exit_px - 18.8).abs() < 1e-9, "{} {}", near[0].exit_px, near[0].reason);
+        // a second matching left gap further back must not be tried when the nearer island has no room
+        let mut two: Vec<(f64, f64, f64, f64)> = (0..6).map(|_| (10., 10.2, 9.8, 10.)).collect();
+        two.extend((0..4).map(|i| { let v = 22.3 + 0.1 * i as f64; (v, v + 0.2, v - 0.2, v) })); // bar 6: a far left gap with room below
+        // overlapping steps down (no gap), then 20 flat bars so the far gap's own 20 bars stay out of the nearer one's
+        two.extend([(22., 22.6, 21.2, 21.4), (21.4, 21.6, 20.2, 20.4), (20.4, 20.6, 19.2, 19.4)]);
+        two.extend((0..20).map(|_| (19., 19.5, 18.8, 19.)));
+        for _ in 0..3 { two.push((22.5, 23., 22., 22.5)); }                   // bar 33: the nearer left gap
+        two.push((17., 17.5, 16.5, 17.));                                     // bar 36: second gap, close under the 18.8 low
+        let r: Vec<Row> = two.iter().enumerate().map(|(i, v)| Row { ticker: r[0].ticker.clone(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: v.0, high: v.1, low: v.2, close: v.3, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, r.len() - 1, &Params::from([("target".to_string(), 1.)])).unwrap();
+        assert!(t.is_empty(), "{:?}", t.iter().map(|t| (t.signal_i, t.legs[0].i, t.exit_px)).collect::<Vec<_>>());
     }
 }

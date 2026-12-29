@@ -271,11 +271,14 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &crate::connors::
         .or_else(|| spmt::option_positions(id, x, from, to, p))
         .or_else(|| rhoads::option_positions(id, x, from, to, p))
         .or_else(|| optecp::option_positions(id, x, from, to, p)) // lane K2 (23 Dec 2026)
+        .or_else(|| rubpi::option_positions(id, x, from, to, p)) // lane K6 (R4 #1071)
         .or_else(|| leglien::option_positions(id, x, from, to, p))
         .or_else(|| javivol::option_positions(id, x, from, to, p)) // lane K2 (23 Dec 2026)
         .or_else(|| sdwcs::option_positions(id, x, from, to, p)) // lane K1 (22 Dec 2026)
+        .or_else(|| tywew::option_positions(id, x, from, to, p)) // lane K6 (R4 #1053)
         .or_else(|| opedge::option_positions(id, x, from, to, p)) // lane K4 (21 Dec 2026)
         .or_else(|| fotol::option_positions(id, x, from, to, p))
+        .or_else(|| rvsw::option_positions(id, x, from, to, p)) // lane K6 (R4 #1055)
         .or_else(|| hfm::option_positions(id, x, from, to, p))
         .or_else(|| elm98::option_positions(id, x, from, to, p))
         .or_else(|| as51ts::option_positions(id, x, from, to, p)) // lanes F2 / F4: NIFTY / BANKNIFTY weekly 1-minute prices (src/optw1.rs)
@@ -292,7 +295,7 @@ pub fn coverage(id: &str, x: &Ctx) -> Option<(String, String)> {
 pub fn is_option_rule(id: &str) -> bool { RULES.contains(&id) }
 /// Every rule that runs on real option prices (instrument_policy admits each on its own instruments).
 pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_three_put", "oiss_plus_three_call", "otvt_cvr1_sell_puts",
-    "ccl08_weekly_rsi_options", "mahrs_covered_calls", "spmt_eom_puts", "rhoads_putwrite", "gmsmc_put_call", "sdwcs_put_spread", "sdwcs_call_spread",
+    "ccl08_weekly_rsi_options", "mahrs_covered_calls", "spmt_eom_puts", "rhoads_putwrite", "gmsmc_put_call", "sdwcs_put_spread", "sdwcs_call_spread", "tywew_naked_put", "tywew_credit_spread", "rvsw_long_tail_put",
     "ccl08_quick_scalp", "ccl08_adx_quiet", "fotol_adjusted_cc", "fotol_bb_breakout", "fotol_covered_call", "fotol_monthend_call", "fotol_pullback_calls", "fotol_calendar_spread", // + lane K29
     "hfm_und", "hfm_und_long", "hfm_und_short", // + lane K34 (decision 186)
     "otvt_diz_short_strangle", // + lane K54 (decision #229 (4))
@@ -300,7 +303,8 @@ pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_thr
     "as51_opt_straddle", // + lane F2 (R4 #294 (4))
     "otvt_sector_options_overpriced", // + lane I1 (R4 #303 (3)): NIFTY BANK, real BANKNIFTY options
     "as51_opt_st_sell", "as51_opt_vwap", "as51_opt_mom_buy", "as51_opt_expiry",
-    "elm98_full", "elm98_six", "elm98_four", "elm98_two", "optecp_protective_put", "leglien_itm_covered_call", "javivol_skew_trade"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute
+    "elm98_full", "elm98_six", "elm98_four", "elm98_two", "optecp_protective_put", "leglien_itm_covered_call", "javivol_skew_trade",
+    "rubpi_box_spread", "rubpi_smile_spread", "rubpi_price_bounds"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute
 
 /// Overlapping positions on one account. Each position is sized at the account equity on its entry close (one option
 /// per unit of the underlying, notional = that equity); its value moves with its own daily P&L / s0. Costs: `cost`

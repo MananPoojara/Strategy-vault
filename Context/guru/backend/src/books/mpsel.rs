@@ -55,10 +55,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
-        "mpsel_kst_lt" => vec![p("ma", "Entry MA of the KST (days; CD range 5-140)", 130., 5., 140., 5.), p("rsi", "Smoothed-RSI timing version (1)", 0., 0., 1., 1.)],
+        "mpsel_kst_lt" => vec![p("ma", "Entry MA of the KST (days; CD range 5-140)", 130., 5., 140., 5.), p("rsi", "Smoothed-RSI timing version (1)", 0., 0., 1., 1.),
+            p("monthly", "1 = the monthly KST against its 9-month average (Pring p.325)", 0., 0., 1., 1.), p("ob", "Monthly: 1 = sell only a cross from above zero (Pring p.328: from overbought)", 0., 0., 1., 1.)],
         "mpsel_wellinvested" => vec![p("ma", "MA (days)", 10., 2., 60., 1.), p("ob", "Long exit: smoothed RSI below", 65., 50., 90., 1.), p("os", "Short exit: smoothed RSI below", 35., 10., 50., 1.)],
         "mpsel_cmo7" => vec![p("ma", "MA (days)", 27., 2., 60., 1.), p("cmo", "CMO span", 7., 2., 30., 1.), p("lvl", "CMO exit level (+/-)", 38., 10., 90., 1.)],
-        "mpsel_adv_ma" => vec![p("ma", "MA (days)", 10., 2., 60., 1.), p("adv", "Advanced by (days)", 5., 0., 20., 1.)],
+        "mpsel_adv_ma" => vec![p("ma", "MA (days)", 10., 2., 130., 1.), p("adv", "Advanced by (days)", 5., 0., 30., 1.), p("own", "1 = the average against itself advanced, not the close (Pring p.236: ma 125, adv 25)", 0., 0., 1., 1.)],
         _ => return None,
     })
 }
@@ -110,6 +111,17 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let mut why_l: Vec<&str> = vec![""; n]; let mut why_s: Vec<&str> = vec![""; n];
     match id {
         "mpsel_kst_lt" => {
+            if g("monthly") >= 0.5 {
+                let ends = crate::books::mpts::period_ends(x, true);
+                let at: Vec<usize> = (0..n).filter(|&i| ends[i]).collect();
+                let k = crate::books::mptae::kst(&at.iter().map(|&i| c[i]).collect::<Vec<_>>(), &crate::books::mptae::MONTHLY);
+                let m = sma(&k, 9);
+                for (j, &i) in at.iter().enumerate() {
+                    el[i] = cross(&k, &m, j);
+                    xl[i] = cross(&m, &k, j) && (g("ob") < 0.5 || k[j - 1] > 0.);
+                    why_l[i] = "monthly KST crossed below its 9-month average";
+                }
+            } else {
             let k = kst_daily(c);
             let ma_in = sma(&k, u("ma"));
             let ma_out = sma(&k, 130);
@@ -122,6 +134,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
             } else {
                 for i in 0..n { el[i] = cross(&k, &ma_in, i); xl[i] = cross(&ma_out, &k, i); why_l[i] = "KST crossed below its 130-day average"; }
+            }
             }
         }
         "mpsel_wellinvested" | "mpsel_cmo7" | "mpsel_adv_ma" => {
@@ -142,7 +155,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 _ => (vec![false; n], vec![false; n]),
             };
             for i in 0..n {
-                el[i] = cross(c, &ma, i); es[i] = cross(&ma, c, i);
+                let fast: &[f64] = if id == "mpsel_adv_ma" && g("own") >= 0.5 { &base } else { c };
+                el[i] = cross(fast, &ma, i); es[i] = cross(&ma, fast, i);
                 xl[i] = es[i] || osc_l[i]; xs[i] = el[i] || osc_s[i];
                 why_l[i] = if es[i] { "close crossed below the average" } else if id == "mpsel_cmo7" { "CMO above its level" } else { &rsi_l };
                 why_s[i] = if el[i] { "close crossed above the average" } else if id == "mpsel_cmo7" { "CMO below its level" } else { &rsi_s };

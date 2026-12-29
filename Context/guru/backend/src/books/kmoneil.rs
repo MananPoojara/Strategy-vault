@@ -27,7 +27,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ]
 }
 
-fn mine(id: &str) -> bool { id.starts_with("kmitc_") || id.starts_with("kmssd_") || id.starts_with("kmtld_") }
+// its own ids only: the live cards kmitc_buyable_gap_up (kmgap.rs) and kmtldpp_* (kmtld.rs) share the prefixes
+fn mine(id: &str) -> bool { ["kmtld_pocket_pivot", "kmitc_seven_week", "kmtld_mdm", "kmssd_setups", "kmtld_rules"].contains(&id) }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if mine(id) { Some(("kmoneil_nt", "Kacher & Morales (held)", "-")) } else { None }

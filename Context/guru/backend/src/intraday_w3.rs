@@ -21,8 +21,10 @@ pub fn k38_us(id: &str) -> bool { K38_US.contains(&id) }
 // ---- end lane K38 block
 /// Minute-path rules of waves 1/phase 1 where more than 5% of the trades fall in a minute that reaches two levels without
 /// opening through exactly one of them (order decided by a convention, not by the data): withheld (gate row says how many).
-pub const HELD: &[&str] = &["btp2_wide_range_exhaustion_gap_short", "hfm_vix", "ss_80_20"];
-pub fn held(id: &str) -> bool { HELD.contains(&id) || crate::books::jbcdt::K2.contains(&id) } // K2: closed until compared with an independent reference (R4 #1113)
+// jbcdt (R4 #1134): cbo, oc_osc, pop_trail, mac_scalp are variants (#1057); ma_sr 14.72%, gap_dgo 7.05% same-minute on SPY (#1140).
+pub const HELD: &[&str] = &["btp2_wide_range_exhaustion_gap_short", "hfm_vix", "ss_80_20",
+    "jbcdt_cbo", "jbcdt_oc_osc", "jbcdt_pop_trail", "jbcdt_mac_scalp", "jbcdt_ma_sr", "jbcdt_gap_dgo"];
+pub fn held(id: &str) -> bool { HELD.contains(&id) }
 /// Lane I1 (23 Nov 2026, lead ruling, R4 #175 per ticker): ats_wide_range_gap has 1 deciding minute in 47 NIFTYBANK trades (2.13%,
 /// at or under the 5% limit) and 6/80 SPY (7.50%), 3/34 SPX (8.82%), 6/50 NIFTY 50 (12.00%) (authors/india-1123/I1w/wrg_amb.out):
 /// published on NIFTYBANK only; the other tickers stay withheld.
@@ -118,6 +120,12 @@ pub const INDIA_HELD_NOTE: &str = "NSE cash-index minutes are dominated by stale
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn jb30d_gap_tick_stays_refused_on_spx_and_spy() { // R4 #1089 (2)
+        let d = crate::books::jb30d::catalogue().into_iter().find(|d| d.id == "jb30d_gap_tick").unwrap();
+        for t in ["SPX", "SPY"] { assert!(crate::instrument_policy::check(&d, t, false).is_some(), "{t}"); }
+        assert!(crate::instrument_policy::check(&d, "NIFTY 50", false).is_none());
+    }
     #[test]
     fn decision_231_india_withdrawals() {
         use crate::instrument_policy as ip;
@@ -228,21 +236,22 @@ mod tests {
             let d = cat.iter().find(|d| d.id == *id).unwrap_or_else(|| panic!("{id}"));
             assert!(!ip::intraday_p1(d) && !ip::reviewed_cash_rule(d), "{id}");
             assert_eq!(crate::gate::get(id).unwrap().verdict, "withheld", "{id}");
-            assert!(crate::gate::get(id).unwrap().reason.contains("5% limit"), "{id}");
+            let why = crate::gate::get(id).unwrap().reason; // the jbcdt variants are withheld as duplicates (R4 #1134)
+            assert!(why.contains("5% limit") || why.contains("VARIANT"), "{id}");
             for t in ip::INTRADAY_P1_TICKERS { assert!(ip::check(d, t, false).is_some(), "{id} {t}"); }
         }
-        // R4 #1113: minute cards without an independent reference stay closed everywhere, whatever their gate row says
+        // R4 #1113: the K2 minute cards opened after the independent reference matched (authors/k2-jbcdt/ref.py); SPY only
         for id in crate::books::jbcdt::K2 {
             let d = cat.iter().find(|d| d.id == *id).unwrap_or_else(|| panic!("{id}"));
-            assert!(!ip::intraday_p1(d) && !ip::reviewed_cash_rule(d), "{id}");
-            for t in ip::INTRADAY_P1_TICKERS { assert!(ip::check(d, t, false).is_some(), "{id} {t}"); }
+            assert_eq!((ip::intraday_p1(d), ip::check(d, "SPY", false).is_some()), (!super::held(id), super::held(id)), "{id}");
+            assert!(ip::check(d, "SPX", false).is_some(), "{id}");
         }
         // the long side stays the reviewed daily rule; the other wave-1 ids are no longer withheld by the gate
         let long = cat.iter().find(|d| d.id == "tdperl_tdline_long").unwrap();
         assert!(!ip::intraday_p1(long) && ip::reviewed_cash_rule(long));
         for id in ["ats_10pct_oops", "baboops_oops", "btp2_10pct_oops", "btp2_10pct_oops_long", "btp2_10pct_oops_short",
             "jb30d_gap_pct", "jb30d_gap_tick", "tdnmtt_trap_long", "tdnmtt_trap_short"] {
-            assert_eq!(crate::gate::get(id).unwrap().verdict, if spx_held(id) { "withheld" } else { "unverified" }, "{id}"); // #177b
+            assert_eq!(crate::gate::get(id).unwrap().verdict, if spx_held(id) && !crate::fut1::REOPEN.contains(&id) { "withheld" } else { "unverified" }, "{id}"); // #177b; #1089: reopened on NIFTY futures
         }
     }
     #[test]
@@ -271,9 +280,11 @@ mod tests {
             let d = find(&cat, id);
             assert!(ip::intraday_p1(d) && ip::intraday_w1_spx_id(id) && ip::intraday_tickers(id).is_empty(), "{id}");
             assert!(ip::check(d, "SPX", false).unwrap().note.contains("on tradable SPY with the points scaled, the result fails"), "{id}");
-            for t in ip::INTRADAY_P1_TICKERS { assert!(ip::check(d, t, false).is_some(), "{id} {t}"); }
+            for t in ip::INTRADAY_P1_TICKERS { if crate::fut1::applies(id, t) { continue; } /* R4 #1075: NIFTY futures only */ assert!(ip::check(d, t, false).is_some(), "{id} {t}"); }
             let g = crate::gate::get(id).unwrap();
-            assert!(g.verdict == "withheld" && g.reason.contains("#177b") && g.ours.starts_with("scaled-SPY check"), "{id}");
+            // R4 #1089: the one exception is a card reopened on NIFTY futures (fut1::REOPEN); its S&P result stays refused and withheld in words
+            let want = if crate::fut1::REOPEN.contains(id) { assert!(g.reason.starts_with("The S&P result stays withheld (#177b"), "{id}"); "unverified" } else { "withheld" };
+            assert!(g.verdict == want && g.reason.contains("#177b") && g.ours.starts_with("scaled-SPY check"), "{id}");
         }
         // #177c: unflagged rules keep every minute ticker, India with the note; the near misses carry both numbers (#177d)
         for id in ["ats_10pct_oops", "ss_momentum_pinball", "btp2_10pct_oops", "btp2_10pct_oops_long", "btp2_10pct_oops_short",
