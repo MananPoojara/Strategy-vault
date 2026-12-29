@@ -399,8 +399,9 @@ fn pyramid(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
     let mut units: Vec<(Option<(usize, f64)>, f64)> = vec![];
     let mut reaction: Option<usize> = None;
     let finish = |dir: f64, legs: &mut Vec<Leg>, units: &mut Vec<(Option<(usize, f64)>, f64)>, i: usize, open: bool| {
-        let exits: Vec<(usize, f64)> = units.iter().map(|u| u.0.unwrap_or((i, x.c[i]))).collect();
-        let (exit_i, exit_px) = *exits.iter().max_by_key(|e| e.0).unwrap();
+        let share = 1.0 / units.len() as f64; // equal units
+        let exits: Vec<(usize, f64, f64)> = units.iter().map(|u| u.0.unwrap_or((i, x.c[i]))).map(|(i, px)| (i, px, share)).collect();
+        let (exit_i, exit_px) = (exits.iter().map(|e| e.0).max().unwrap(), exits.iter().map(|e| e.1 * e.2).sum());
         let t = Trade { dir, legs: std::mem::take(legs), exit_i, exit_px, reason: if open { "open".into() } else { "reverse".into() }, entry_kind: "close", signal_i: i, open, exits };
         units.clear();
         t
@@ -748,7 +749,7 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("jscgf_pyr", &x, 0, r.len() - 1, &p).unwrap();
         assert_eq!((t.len(), t[0].legs.len()), (1, 2));
-        assert_eq!(t[0].exits, vec![(33, 99.8), (33, 99.8)]); // the base unit is still open, marked at the last close
+        assert_eq!(t[0].exits, vec![(33, 99.8, 0.5), (33, 99.8, 0.5)]); // the base unit is still open, marked at the last close
     }
     #[test]
     fn pyramid_units_share_the_newest_stop() {
@@ -766,7 +767,7 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("jscgf_pyr", &x, 0, r.len() - 1, &p).unwrap();
         assert_eq!((t.len(), t[0].legs.len()), (1, 3));
-        assert_eq!(t[0].exits, vec![(46, 103.), (45, 100.8), (45, 100.8)]);
+        assert_eq!(t[0].exits, vec![(46, 103., 1. / 3.), (45, 100.8, 1. / 3.), (45, 100.8, 1. / 3.)]);
     }
     #[test]
     fn run_day_definition() {
