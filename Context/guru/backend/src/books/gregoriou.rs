@@ -9,7 +9,7 @@
 use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::books::mpts::sma;
 
-pub const REVIEWED: &[&str] = &["ggth_sma_ls", "ggth_dmaco", "ggth_dmaco_es", "ggeai_ma5_30", "gghf_rb80", "gghf_ma80", "gghf_mom15", "ggfohf_ma"];
+pub const REVIEWED: &[&str] = &["ggth_sma_ls", "ggth_dmaco", "ggth_dmaco_es", "ggeai_ma5_30", "ggeai_mom_3_6_12", "ggeai_weather_short", "gghf_rb80", "gghf_ma80", "gghf_mom15", "ggfohf_ma"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, "[Declared conventions, not from the book] Signals are read on the daily close and filled at that close; the indicators are built from the start of the data file and a run starts flat, taking the first signal inside the window. An average equal to the other (or a close equal to the old high/low) is no signal: the position is kept. No commissions, bid-ask spread or cash interest.") }; }
@@ -69,8 +69,22 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"the trader takes a long position when a short-term (perhaps 5 day) moving average crosses above a long-term (perhaps 30 day) moving average\" (p.468)",
               "X|\"A short position is initiated when the short moving average crosses below the long-term moving average\" (p.468)"],
             note!("An encyclopedia example of a simple trend-following CTA rule, not a tested programme: the lengths are 'perhaps' 5 and 30 days and the average type is not named, so simple averages of daily closes are a declared reading; p.s / p.l change the lengths. The entry describes futures CTAs; cash-index shorts are hypothetical. ")),
-        held("ggeai_mom_stack", "Stacked commodity trend portfolios mom(3,6,12)", "Commodity entries (p.484-485)", "ggeai",
-            NotTestable("Held by ruling #792 (25 Dec 2026), pp.484-485: mom(3,6,12) is defined only by example, 'will invest into a commodity, if the 6 months moving average exceeds the 12 months moving average and vice versa', held 3 months as an equal-weight stack of the last three monthly portfolios; no results are printed. Five unstated choices (limit 4): (1) the commodity universe; (2) whether 'vice versa' means short or out; (3) whether the averages are taken of month-end values or of days; (4) the type of moving average; (5) the weights within one monthly portfolio."), &["E|Hold three overlapping monthly portfolios"]),
+        live("ggeai_mom_3_6_12", "Commodity momentum mom(3,6,12): 6- against 12-month average, three overlapping monthly parts", "Trend Following, commodities (p.485)", "ggeai", "Long/Short",
+            &["F|\"mom (3, 6, 12) denotes a momentum strategy that will invest into a commodity, if the 6 months moving average exceeds the 12 months moving average and vice versa\" (p.485)",
+              "E|At each month end long the commodity when the 6-month average is above the 12-month average, short when it is below",
+              "X|Each monthly position is held 3 months; \"a mixture of the past three momentum portfolios. Equal weighting\" (p.485)"],
+            "[Declared readings, R4 #1231] Two choices the page leaves open: 'vice versa' = short (option out = 1 stays out instead), and the averages are simple averages of month-end closes. Each of the three parts is one third of the account; a part whose side does not change is kept, not closed and reopened. One commodity future at a time; the book prints no results and names no commodity list. A month end is known from the calendar (the next trading day is in another month). Equal averages = no position in that part. Averages use the whole data file; a run starts flat."),
+        live("ggeai_weather_short", "Weather premium: short coffee in May and June, short natural gas in July", "Weather Premium · Scherer (p.518)", "ggeai", "Short",
+            &["F|\"Examples for the existence of a weather-related risk premium are the coffee risk premium in May/June ... or natural gas in July\" (p.518), shorting the futures contract",
+              "E|Coffee (&KC): short from the close before the first trading day of May; natural gas (&NG): from the close before the first trading day of July",
+              "X|Cover at the last close of June (coffee) or July (natural gas)"],
+            "[Declared readings, R4 #1231] Two choices the page leaves open: the entry is the close before the first trading day of the period and the exit its last close (both dates are known from the calendar in advance). Only coffee and natural gas, the two markets the page names. The page prints no results for these exact dates. A run that starts inside the period waits for the next one."),
+        StrategyDef { id: "ggeai_cppi", name: "Constant proportion portfolio insurance: 3 x the cushion over a 90% floor, rest in T-bills", group: "Dynamic Asset Allocation (p.158)", session: 0, dir: "Long only",
+            status: Live, needs_volume: false, needs_vix: false, needs_series: &["DTB3"], book: "ggeai",
+            rules: &["F|\"Risky(t) = min(max[m (Portfolio(t) - Floor(t)), LB], UB)\"; \"a long-only portfolio whose current value is 100, with m kept fixed to 3, and the floor equal to 90, with LB and UB ... equal to 0 and 100 ... the value of the risky subportfolio is 3 x (100 - 90) = 30\" (p.158)",
+                     "E|At each close hold 3 x (portfolio - floor) in the index fund, at least 0 and at most 100% of the portfolio, the rest in T-bills",
+                     "X|At each year's last close a new one-year plan starts"],
+            notes: "[Declared readings, R4 #1231] The page gives the formula and one example (m = 3, floor 90 of 100, bounds 0 and 100), used as defaults. Three choices it leaves open: (1) the shares are reset at each close; (2) a new one-year plan starts at each year's last close, as in rubpi_floor0, so the first plan starts at the first year end of the window; (3) the floor is 90% of the plan's starting value at its end, discounted with the 3-month DTB3 print already published (the previous day's print is not yet out at the close), actual/360. Runs on SPY and a DTB3 bill index; fills at the next open by default. The engine charges costs on the WHOLE position at each revision, and here there is one almost every day, so the net result overstates the costs of the real strategy by far; read the cost-free line.", claim: None },
         held("ggeai_pairs", "Pairs trading and volatility pumping", "Pairs trading (p.351), statistical arbitrage (p.449)", "ggeai",
             NotTestable("no lookback, entry threshold, exit or universe is given"), &["E|Long the undervalued, short the overvalued stock"]),
         live("gghf_rb80", "80-day range breakout, always long or short (Calyon index rule)", "Ch.10 (p.230)", "gghf", "Long/Short",
@@ -101,6 +115,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ggth_dmaco" => ("ggth_dmaco", "Lento DMACO", "1,50"),
         "ggth_dmaco_es" => ("ggth_dmaco_es", "Lento smoothed DMACO", "1,50 alpha 0.1"),
         "ggeai_ma5_30" => ("ggeai_ma5_30", "Systematic CTA crossover", "5/30"),
+        "ggeai_mom_3_6_12" => ("ggeai_mom_3_6_12", "Commodity mom(3,6,12)", "6 / 12 months, 3 parts"),
+        "ggeai_weather_short" => ("ggeai_weather_short", "Weather premium short", "coffee May-June, gas July"),
+        "ggeai_cppi" => ("ggeai_cppi", "CPPI", "3 x cushion, floor 90%"),
         "gghf_rb80" => ("gghf_rb80", "Calyon 80-day breakout", "80"),
         "gghf_ma80" => ("gghf_ma80", "Calyon 80-day average", "80"),
         "gghf_mom15" => ("gghf_mom15", "Spurgin-Schneeweis-Georgiev momentum", "15"),
@@ -120,6 +137,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ggth_dmaco_es" => vec![p("s", "Short average (book: 1 or 10)", 1., 1., 50.), p("l", "Long average (book: 50 or 200)", 50., 2., 250.),
             ParamDef { key: "alpha", label: "Smoothing factor (book: 0.1)", def: 0.1, min: 0.1, max: 1., step: 0.1 }],
         "ggeai_ma5_30" => vec![p("s", "Short average (book: perhaps 5)", 5., 1., 50.), p("l", "Long average (book: perhaps 30)", 30., 2., 250.)],
+        "ggeai_mom_3_6_12" => vec![p("out", "1 = stay out instead of short when the 6-month average is below", 0., 0., 1.)],
+        "ggeai_weather_short" => vec![],
+        "ggeai_cppi" => vec![p("m", "Multiplier (book example: 3)", 3., 1., 10.), p("floor", "Floor at the plan end, % of its start value (book example: 90)", 90., 50., 100.), crate::connors::fill_param()],
         "gghf_rb80" | "gghf_ma80" => vec![p("n", "Days (book: 80)", 80., 2., 250.)],
         "gghf_mom15" => vec![p("n", "Lookback days (book: 15, 27 or 25, 55)", 15., 1., 250.)],
         "ggfohf_ma" => vec![p("n", "Average days (book: 224, 117, 61, 32)", 224., 2., 300.)],
@@ -135,6 +155,91 @@ pub fn lento_smooth(y: &[f64], a: f64) -> Vec<f64> {
     let mut s = vec![f64::NAN; y.len()];
     for t in 1..y.len() { s[t] = if t == 1 { y[0] } else { a * y[t - 1] + (1.0 - a) * s[t - 1] }; }
     s
+}
+
+fn month_of(x: &Ctx, i: usize) -> &str { &x.r[i].date[5..7] }
+
+/// p.485: three equal parts; the one formed at this month end replaces the one formed three months ago.
+fn mom_3_6_12(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let out_only = p.get("out").copied().unwrap_or(0.) >= 0.5;
+    let (mut closes, mut out) = (Vec::<f64>::new(), Vec::<Trade>::new());
+    let mut slots: [Option<Trade>; 3] = [None, None, None];
+    for i in 0..=to {
+        if !(i + 1 < x.r.len() && month_of(x, i) != month_of(x, i + 1)) { continue; }
+        closes.push(x.c[i]);
+        let n = closes.len();
+        if i < from || n < 12 { continue; }
+        let mean = |k: usize| closes[n - k..].iter().sum::<f64>() / k as f64;
+        let (a, b) = (mean(6), mean(12));
+        let d = if a > b { 1. } else if a < b && !out_only { -1. } else { 0. };
+        let slot = &mut slots[n % 3];
+        if slot.as_ref().map_or(0., |t| t.dir) == d { continue; }
+        if let Some(mut t) = slot.take() { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = "replaced after 3 months".into(); out.push(t); }
+        if d != 0. {
+            *slot = Some(Trade { dir: d, legs: vec![Leg { i, px: x.c[i], w: 1. / 3. }], exit_i: i, exit_px: x.c[i], reason: String::new(),
+                entry_kind: "close", signal_i: i, open: false, exits: vec![] });
+        }
+    }
+    for mut t in slots.into_iter().flatten() { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out.sort_by_key(|t| (t.legs[0].i, t.exit_i));
+    out
+}
+
+/// p.518: short over the named months, decided from the calendar one close ahead.
+fn weather_short(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let months: &[&str] = match x.r.first().and_then(|r| crate::futures::of_ticker(&r.ticker)).map(|m| m.sym) {
+        Some("&KC") => &["05", "06"], Some("&NG") => &["07"], _ => return vec![],
+    };
+    let (mut out, mut cur) = (vec![], None::<Trade>);
+    for i in from..=to {
+        if i + 1 >= x.r.len() { break; }
+        let (now, next) = (months.contains(&month_of(x, i)), months.contains(&month_of(x, i + 1)));
+        if !now && next {
+            cur = Some(Trade { dir: -1., legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: i, exit_px: x.c[i], reason: String::new(),
+                entry_kind: "close", signal_i: i, open: false, exits: vec![] });
+        } else if now && !next {
+            if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = "end of the weather period".into(); out.push(t); }
+        }
+    }
+    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+
+/// p.158 CPPI: (bar, share in the index, reason). A plan starts at each year's last close; a revision at bar k uses nothing after k.
+pub fn cppi_events(x: &Ctx, s: &[f64], o: Option<(&[f64], &[f64])>, bill: &[f64], tb: &[f64], from: usize, to: usize, p: &Params) -> Vec<(usize, f64, String)> {
+    let (m, floor) = (p.get("m").copied().unwrap_or(3.), p.get("floor").copied().unwrap_or(90.) / 100.);
+    let (mut v, mut w, mut sr, mut br, mut end, mut held) = (1.0, 0.0, 1.0, 1.0, None::<i64>, false);
+    let (mut pending, mut out) = (None::<(usize, f64)>, vec![]);
+    for k in from..=to {
+        if let (Some((f, share)), Some((so, bo))) = (pending, o) {
+            if f <= k { v *= if held { w * so[f] / sr + (1. - w) * bo[f] / br } else { 1. }; (w, sr, br, held, pending) = (share, so[f], bo[f], true, None); }
+        }
+        if pending.is_some() { continue; }
+        let (risky, safe) = if held { (w * s[k] / sr, (1. - w) * bill[k] / br) } else { (0., 1.) };
+        let mut now = if held { v * (risky + safe) } else { 1.0 };
+        if k < to && x.r[k + 1].date[..4] != x.r[k].date[..4] {
+            // new plan: the account at this close = 1
+            v /= now;
+            now = 1.;
+            end = Some(crate::day_number(&format!("{}-12-31", &x.r[k + 1].date[..4])));
+        }
+        let Some(end) = end else { continue };
+        // the print of k-1 is not out by the close of k (as rotation::bills())
+        let Some(rate) = (k.saturating_sub(9)..k.saturating_sub(1)).rev().map(|i| tb[i]).find(|r| r.is_finite()) else { continue };
+        let pv = floor * (1. + rate / 36000.).powf(-((end - crate::day_number(&x.r[k].date)).max(0) as f64));
+        let share = (m * (now - pv) / now).clamp(0., 1.);
+        if held && (share - risky / (risky + safe)).abs() < 1e-9 { continue; }
+        let order = match o {
+            None => {
+                if held { v = now; }
+                (w, sr, br, held) = (share, s[k], bill[k], true);
+                Some(k)
+            }
+            Some(_) => crate::connors::next_real(x, k, x.r.len() - 1).map(|f| { pending = Some((f, share)); k }),
+        };
+        if let Some(k) = order { out.push((k, share, format!("{:.1}% in the index, floor {:.1}% of the plan start", share * 100., pv * 100.))); }
+    }
+    out
 }
 
 /// Position state after each bar: +1 / -1, kept on ties, None before the first signal.
@@ -174,6 +279,11 @@ fn states(x: &Ctx, id: &str, p: &Params) -> Vec<Option<i8>> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.r.len() { return None; }
+    match id {
+        "ggeai_mom_3_6_12" => return Some(mom_3_6_12(x, from, to, p)),
+        "ggeai_weather_short" => return Some(weather_short(x, from, to)),
+        _ => {}
+    }
     let st = states(x, id, p);
     let long_only = matches!(id, "ggth_dmaco" | "ggth_dmaco_es");
     let (up, down) = match id {

@@ -16,7 +16,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "ggeai_cppi", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "ddiv_portfolios", "bkmei_age_mix", "tywew_sector_sma50", "bkmess_age_mix", "bkmess_safety_first", "hpifd_small_value", "bkmess_70_20_10"]; // + lane K2 (R4 #1046, D051140): point-and-figure relative-strength switches; + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -189,6 +189,16 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             for (k, w, why) in super::rubpi::events(x, &u.c[0], (!crate::connors::at_close(p)).then(|| (&u.o[0][..], &u.o[1][..])), &u.c[1], tb, from, to, p) {
                 let next = !crate::connors::at_close(p);
                 let Some(f) = (if next { crate::connors::next_real(x, k, n - 1) } else { Some(k) }) else { continue };
+                ev.push(Ev { k: f, open: next, hold: [(0, w), (1, 1. - w)].into_iter().filter(|h| h.1 > 0.).collect(), why });
+            }
+            (ev, false)
+        }
+        // u = [SPY, TBILL] (books/gregoriou.rs)
+        "ggeai_cppi" => {
+            let Some(tb) = x.extra.get("DTB3") else { return (ev, false) };
+            let next = !crate::connors::at_close(p);
+            for (k, w, why) in super::gregoriou::cppi_events(x, &u.c[0], next.then(|| (&u.o[0][..], &u.o[1][..])), &u.c[1], tb, from, to, p) {
+                let Some(f) = (if next { crate::connors::next_real(x, k, x.r.len() - 1) } else { Some(k) }) else { continue };
                 ev.push(Ev { k: f, open: next, hold: [(0, w), (1, 1. - w)].into_iter().filter(|h| h.1 > 0.).collect(), why });
             }
             (ev, false)
@@ -890,7 +900,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" | "bkmess_age_mix" | "bkmess_safety_first" | "hpifd_small_value" | "bkmess_70_20_10" => super::fixmix::funds(id, p),
             "ddiv_portfolios" => super::ddiv::funds(p),
             "bkmei_age_mix" => super::bkmei_mix::funds(p),
-            "rubpi_floor0" => vec!["SPY", BILLS],
+            "rubpi_floor0" | "ggeai_cppi" => vec!["SPY", BILLS],
             "fasi_6040" => vec!["SPY", "AGG"],
             "iaa_simpleton" => vec!["SPY", "IWM", "EFA", "SHY"],
             "mwusmg_401k_rotation" => vec!["SPY", "QQQ", "IWM", "EFA", "AGG", BILLS],
@@ -918,7 +928,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, match id { "hbqts_rotation" => 0.5, "tywew_sector_sma50" => 1. / 9., _ => 0. }, from, to, cost), None => slots(x, &u, from, to, cost) };
         let (mut trades, alloc, equity) = sim(cost)?;
         if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
-        if id == "rubpi_floor0" { for t in trades.iter_mut().filter(|t| !t.open) { while t.signal_i > t.legs[0].i && crate::connors::filler(x, t.signal_i) { t.signal_i -= 1; } } }
+        if matches!(id, "rubpi_floor0" | "ggeai_cppi") { for t in trades.iter_mut().filter(|t| !t.open) { while t.signal_i > t.legs[0].i && crate::connors::filler(x, t.signal_i) { t.signal_i -= 1; } } }
         let (_, _, gross) = sim(0.)?;
         Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, "apbtm3m_top2" => super::apbtm3m::BASIS, "apbtm3m_definitive" => super::apbtm3m::DEF_BASIS, "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" | "bkmess_age_mix" | "bkmess_safety_first" | "hpifd_small_value" | "bkmess_70_20_10" => super::fixmix::basis(id), "ddiv_portfolios" | "bkmei_age_mix" => super::ddiv::BASIS, "dvetf_ishares_sectors_rs" | "dvetf_sector_1y" => super::dvetf::SECTOR_BASIS, s if super::dvetf::funds(s).is_some() => super::dvetf::BASIS, _ => BASIS }, leverage: None, turnover: Vec::new() })
     })())

@@ -1224,6 +1224,7 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("aqmt_ema50", true, true),
     ("brussee_price_dividend", true, true),
     ("fidmm_ema04", true, true),
+    ("ggeai_mom_3_6_12", true, true),
     ("ilass_nasdaq_sma50", true, true),
     ("ilass_nasdaq_sma50_half", true, true),
     ("ivavpci_ma_cross", true, true),
