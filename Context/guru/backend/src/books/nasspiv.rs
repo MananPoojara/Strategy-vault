@@ -29,14 +29,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let pd = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     (id == "nasspiv_pivot").then(|| vec![pd("off_ticks", "Entry / stop offset from the pivot, ticks (1) [labelled]", 1., 1., 20., 1.),
         pd("be_pct", "Favourable move that moves the stop to the entry, % of entry (0.2: 2.5 ES points) [labelled]", 0.2, 0.05, 2., 0.05),
-        pd("r1_exit", "0 = stop to just inside R1 and ride; 1 = exit at R1/S1 [labelled option]", 0., 0., 1., 1.),
+        pd("r1_exit", "0 = stop to just inside R1 and ride; 1 = exit at R1/S1; 2 = half out at R1/S1, the rest as 0 [labelled option]", 0., 0., 2., 1.),
         pd("max_trades", "Trades per session (1) [labelled]", 1., 1., 5., 1.)])
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Pos { d: f64, ei: usize, ep: f64, stop: f64, be_done: bool, r1_done: bool, amb: bool }
+struct Pos { d: f64, ei: usize, ep: f64, stop: f64, be_done: bool, r1_done: bool, amb: bool, half: Option<f64> }
 #[derive(Clone)]
-struct W { p: f64, off: f64, tgt: [f64; 2], be: f64, r1_exit: bool, max: u32, n: u32, lg: bool, sh: bool, pos: Option<Pos>, done: Vec<(Pos, f64, &'static str)> }
+struct W { p: f64, off: f64, tgt: [f64; 2], be: f64, r1_exit: u8, max: u32, n: u32, lg: bool, sh: bool, pos: Option<Pos>, done: Vec<(Pos, f64, &'static str)> }
 
 /// A level reached on segment g moving `up` (already beyond at the start counts): fill at the level, or at the end of a gap.
 fn reach(g: &Seg, lv: f64, up: bool) -> Option<f64> {
@@ -72,8 +72,9 @@ fn walk(s: &mut W, segs: &[Seg], i: usize) -> Vec<Ev> {
                 } else {
                     q.r1_done = true;
                     ev.push(Ev { k: 3, px: lv, up: d > 0.0 });
-                    if s.r1_exit { s.done.push((q, px, "target")); s.pos = None; }
+                    if s.r1_exit == 1 { s.done.push((q, px, "target")); s.pos = None; }
                     else {
+                        if s.r1_exit == 2 { q.half = Some(px); }
                         q.stop = if d > 0.0 { q.stop.max(lv - s.off) } else { q.stop.min(lv + s.off) };
                         s.pos = Some(q);
                     }
@@ -87,7 +88,7 @@ fn walk(s: &mut W, segs: &[Seg], i: usize) -> Vec<Ev> {
             let lv = [if s.lg { s.p + s.off } else { f64::NAN }, if s.sh { s.p - s.off } else { f64::NAN }];
             let Some((k, px)) = (0..2).find_map(|k| reach(&g, lv[k], k == 0).map(|px| (k, px))) else { break };
             let d = if k == 0 { 1.0 } else { -1.0 };
-            s.pos = Some(Pos { d, ei: i, ep: px, stop: if k == 0 { s.p - s.off } else { s.p + s.off }, be_done: false, r1_done: false, amb: false });
+            s.pos = Some(Pos { d, ei: i, ep: px, stop: if k == 0 { s.p - s.off } else { s.p + s.off }, be_done: false, r1_done: false, amb: false, half: None });
             s.n += 1;
             if k == 0 { s.lg = false; } else { s.sh = false; }
             ev.push(Ev { k: 0, px, up: d > 0.0 });
@@ -103,7 +104,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id != "nasspiv_pivot" || to >= x.c.len() || from > to { return None; }
     if x.minutes.is_none() { return Some(vec![]); }
     let g = |k: &str| super::jb624::getp(id, p, k);
-    let (off_ticks, be, r1_exit, max) = (g("off_ticks").round().max(1.), g("be_pct"), g("r1_exit") >= 0.5, g("max_trades").round().max(1.) as u32);
+    let (off_ticks, be, r1_exit, max) = (g("off_ticks").round().max(1.), g("be_pct"), g("r1_exit").round() as u8, g("max_trades").round().max(1.) as u32);
     let tick = x.market_tick();
     let mut out = vec![];
     for i in from.max(1)..=to {
@@ -115,8 +116,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let ms: Vec<Bar1> = m.iter().copied().collect();
         let (amb, mut s) = ep6::walk_minutes(&ms, ms[0].o, s, &|st: &mut W, sg: &[Seg]| walk(st, sg, i));
         let note = |z: &mut Trade, amb: bool| if amb { z.reason.push_str(super::as51ts::AMB); };
-        for (q, px, why) in std::mem::take(&mut s.done) { let mut z = day_trade(q.d, q.ei, q.ep, i, px, why, "stop", false); note(&mut z, amb || q.amb); out.push(z); }
-        if let Some(q) = s.pos { let mut z = day_trade(q.d, q.ei, q.ep, i, ms[ms.len() - 1].c, "square-off", "stop", false); note(&mut z, amb || q.amb); out.push(z); }
+        let last = s.pos.map(|q| (q, ms[ms.len() - 1].c, "square-off"));
+        for (q, px, why) in std::mem::take(&mut s.done).into_iter().chain(last) {
+            let mut z = day_trade(q.d, q.ei, q.ep, i, px, why, "stop", false);
+            if let Some(h) = q.half { (z.exit_px, z.exits) = ((h + px) / 2., vec![(i, h, 0.5), (i, px, 0.5)]); }
+            note(&mut z, amb || q.amb);
+            out.push(z);
+        }
     }
     Some(out)
 }
@@ -176,6 +182,9 @@ mod tests {
         let day = [(99.9, 100.0, 99.8, 99.9), (99.9, 103.0, 99.9, 102.9), (102.9, 102.9, 102.0, 102.1)];
         is(&one(&day, &[("r1_exit", 1.0)])[0], 1.0, 100.34, 102.67, "target");
         is(&one(&day, &[])[0], 1.0, 100.34, 102.66, "stop");
+        let t = one(&day, &[("r1_exit", 2.0)]);
+        is(&t[0], 1.0, 100.34, (102.67 + 102.66) / 2.0, "stop");
+        assert_eq!(t[0].exits.len(), 2);
     }
     /// Breakeven: +0.2% moves the stop to the entry, so a fall back to it exits at the entry price.
     #[test]
