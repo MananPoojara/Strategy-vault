@@ -217,7 +217,7 @@ mod tests {
         super::super::nijat::tests::sane(run, &ids);
         // the screen wants a slope above 0.5 % a day with the close 5-15 % under its line: a steep rise with deep swings
         let c = |i: usize| 100. * (0.008 * i as f64 + 0.18 * (i as f64 / 7.).sin()).exp();
-        let r = (0..1000).map(|i| {
+        let r = (0..1000usize).map(|i| {
             let (o, c) = (c(i.saturating_sub(1)), c(i));
             Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: o, high: o.max(c) * 1.01, low: o.min(c) * 0.99, close: c, volume: None }
         }).collect();
