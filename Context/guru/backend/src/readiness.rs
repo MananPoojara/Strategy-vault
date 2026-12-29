@@ -1,5 +1,6 @@
 //! Admission checks for publishing backtests. Coding a rule is not proof that its data or P&L is ready.
 use crate::{connors::{Ctx, Params, Status, StrategyDef}, books};
+use std::collections::BTreeMap;
 
 #[derive(Debug)]
 pub struct Issue {
@@ -81,6 +82,21 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 const GAP_FIXED_WINDOW:&[&str]=&["cmtl2_supply_demand_volume","cmtl2_adv_volume_brackets","jcmtt_trin","jcmtt_vix","ss_arms_index_5ma","ss_arms_index_5ma_nse","mrina_im_groups","jctra_intermarket_ma","jctra_intermarket_three","apwms_ma10_nyse","mzwws_double_barreled","ptjmt_cvr4","ptjmt_cvr4_friday","masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_appb_abs","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate"];
 // K2 (24 Dec 2026, lead 05:31): these cards carry the position over a day without a VIX bar (books::rhvix), so an interior VIX gap must not move the start.
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
+// K6 (29 Dec 2026, R4 #1176): these three cards read a monthly series (one value per month, books::full_series), so the day-by-day
+// check does not fit it: a month missing inside the run refuses, and the run ends one month after the last value.
+const MONTHLY:&[(&str,&str)]=&[("mptae_govt_baa","BAA_M"),("mptae_comm_diff","MPTAE_COMM_M24"),("mptae_ctry_diff","MPTAE_CTRY_M24")];
+fn month(d:&str)->i32 {d[..4].parse::<i32>().unwrap_or(0)*12+d[5..7].parse::<i32>().unwrap_or(1)-1}
+fn month_text(m:i32)->String {format!("{:04}-{:02}",m.div_euclid(12),m.rem_euclid(12)+1)}
+/// The reason a run over `from`..=`to` (dates) cannot read the monthly series, if any.
+fn monthly_issue(name:&str,series:&BTreeMap<String,f64>,from:&str,to:&str)->Option<String> {
+    let have:std::collections::BTreeSet<i32>=series.iter().filter(|x|x.1.is_finite()).map(|x|month(x.0)).collect();
+    let (Some(&first),Some(&last))=(have.first(),have.last()) else {return Some(format!("Required monthly series {name} has no data."));};
+    if month(from)<first {return Some(format!("Required monthly series {name} begins on {}-01. The selected period includes earlier months with no data; choose a fully covered period.",month_text(first)));}
+    if let Some(m)=(month(from)..=month(to).min(last)).find(|m|!have.contains(m)) {return Some(format!("Required monthly series {name} has no value for {}; no value is estimated.",month_text(m)));}
+    (month(to)>last+1).then(||format!("Required monthly series {name} ends in {}. The selected period runs more than one month past it; choose a fully covered period.",month_text(last)))
+}
+/// The last date a run may reach on the monthly series: the end of the month after its last value.
+fn monthly_end(series:&BTreeMap<String,f64>)->Option<String> {series.iter().rev().find(|x|x.1.is_finite()).map(|x|format!("{}-31",month_text(month(x.0)+1)))}
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
 fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static str> {
     let mut required=if minute_path {vec![]} else {def.needs_series.to_vec()};
@@ -192,7 +208,9 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
     if let Some((_,last))=crate::options::coverage(def.id,ctx).filter(|_|crate::instrument_policy::options_p2(def)) {ends.push((upto(&last),format!("option prices for {ticker}")));}
     // R4 #781 round 2: the super model scores Value Line but does not require it (that would move the start to 1961); the run still ends with the series.
     for name in india_vxo_close(def,ctx,required_series(def,p,minutes)).into_iter().filter(|n|!event_column(n)).chain((def.id=="mzwws_super_model").then_some("VALUE_LINE_GEOM")) {
-        if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
+        if MONTHLY.contains(&(def.id,name)) {
+            if let Some(last)=books::full_series(name).and_then(monthly_end) {ends.push((upto(&last),format!("{name} data (one month after its last value)")));}
+        } else if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }
     for name in &end_series(ctx,def,p) {
         if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
@@ -220,7 +238,7 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
 /// refuses it with its own message). Used by main.rs admit() when auto_start alone cannot find a usable window.
 pub fn series_gaps(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(Vec<usize>,Option<&'static str>) {
     let mut gaps=std::collections::BTreeSet::new();let mut first=None;
-    for name in india_vxo_close(def,ctx,required_series(def,p,minute_path(ctx,def,p))).into_iter().filter(|n|!event_column(n)) {
+    for name in india_vxo_close(def,ctx,required_series(def,p,minute_path(ctx,def,p))).into_iter().filter(|n|!event_column(n)&&!MONTHLY.contains(&(def.id,*n))) {
         let Some(v)=ctx.series(name) else {continue};
         let before=gaps.len();
         gaps.extend((from..=to).filter(|&i|!v.get(i).is_some_and(|x|x.is_finite())));
@@ -968,6 +986,11 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
         // Q5a (18 Nov 2026): kdta_adr191 sums advances and declines over 10 days; a day with no value only blanks the ratio for
         // 10 days (no signal, nothing filled), so a gap must not move the start past the last gap (it cut 1970-2005 to 2002-06-21..).
         if event_column(name) { continue; }
+        if MONTHLY.contains(&(def.id,name)) {
+            let note=books::full_series(name).map_or_else(||Some(format!("Required monthly series {name} has no data.")),|m|monthly_issue(name,m,&ctx.r[from].date,&ctx.r[to].date));
+            if let Some(note)=note {return issue("needs_data",note);}
+            continue;
+        }
         let values=ctx.series(name).unwrap();
         let tolerant=GAP_FIXED_WINDOW.contains(&def.id);
         // only INTERIOR gaps (after the series' first value) are exempt; data that has not begun yet still refuses so auto-start says so
@@ -1720,5 +1743,32 @@ mod window_only_dates_tests {
             let ctx=Ctx::new(&spx,&spx,&[]);
             assert!(check(&ctx,&d,0,4,&p).is_none_or(|i|!i.note.contains("usable only from")),"{id}");
         }
+    }
+}
+
+#[cfg(test)]
+mod monthly_series_tests {
+    use super::*;
+    #[test]
+    fn a_missing_month_refuses_and_the_run_ends_a_month_after_the_last_value() {
+        let m:BTreeMap<String,f64>=["2020-01-31","2020-02-29","2020-04-30"].iter().map(|d|(d.to_string(),1.0)).collect();
+        assert!(monthly_issue("X",&m,"2020-01-15","2020-02-28").is_none());
+        assert!(monthly_issue("X",&m,"2020-02-01","2020-05-29").unwrap().contains("no value for 2020-03"));
+        assert!(monthly_issue("X",&m,"2020-04-01","2020-05-29").is_none());
+        assert!(monthly_issue("X",&m,"2020-04-01","2020-06-01").unwrap().contains("ends in 2020-04"));
+        assert!(monthly_issue("X",&m,"2019-12-31","2020-02-28").unwrap().contains("begins on 2020-01-01"));
+        assert_eq!(monthly_end(&m).unwrap(),"2020-05-31");
+    }
+    #[test]
+    fn only_the_named_cards_leave_the_daily_check() {
+        let rows:Vec<crate::Row>=(1..29).map(|i|crate::Row {ticker:"SPY".into(),date:format!("2020-01-{i:02}"),open:100.,high:101.,low:99.,close:100.,volume:None}).collect();
+        let mut ctx=Ctx::new(&rows,&rows,&[]);
+        let mut monthly=vec![f64::NAN;28];monthly[27]=1.0;
+        ctx.extra.insert("BAA_M".into(),monthly);ctx.extra.insert("DGS10".into(),vec![1.0;28]);
+        let def=books::mptae::catalogue().into_iter().find(|d|d.id=="mptae_govt_baa").unwrap();
+        // no FULL series in tests: the monthly path says so
+        assert!(check(&ctx,&def,0,27,&Params::new()).unwrap().note.contains("monthly series BAA_M has no data"));
+        let other=StrategyDef{id:"other_card",..def.clone()};
+        assert!(check(&ctx,&other,0,27,&Params::new()).unwrap().note.contains("BAA_M is missing on 27 trading day"));
     }
 }
