@@ -5,10 +5,25 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "cpab";
 const ID: &str = "cpab_big_m";
 
+const CT: &str = "cpab_countertrend";
+const CTN: &str = "cpab_countertrend_count";
+const CT_NOTE: &str = "[1 counted choice (R4 #1142): which stocks; UNVERIFIED] Printed (PDF pp.395-396): wait for the S&P 500 to drop at least 1% close to close, find a stock that closes higher, buy it at the next open (or wait a week and buy if it is still above that close), sell it one year later. No stop. [Ours] one year = 252 sessions, sold at the close; a week = 5 sessions, bought at the open after that check; one position per stock at a time. US stocks held to 2020-09-11 (survivorship).";
+const CTN_NOTE: &str = "[2 counted choices (R4 #1142): which stocks; entry timing; UNVERIFIED] Printed (PDF pp.396-397): after the S&P 500 closes down at least 1% and the stock closes up, count the days of the month before on which the index fell and the stock rose; at least two, buy and hold for a year. No stop. [Ours] a month = 21 sessions before the signal day; one year = 252 sessions, sold at the close; bought at the next open; one position per stock at a time. US stocks held to 2020-09-11 (survivorship).";
+
 const NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.20-24, 30, 40, 543): a big M is a steep rise from the launch price to a first peak and two peaks near the same price with a valley between them; the move from the launch price to the valley is at least the drop from the first peak to the valley. Peaks are minor highs at least about a week apart. Short at the open the day after a close below the valley (p.30 step 7, the book also allows an order a penny below the valley), stop a penny above the top, cover at the launch price (the measure rule). Choices: (1) the two peaks within 5 percent (the book gives about 1 percent on average and allows variation); (2) the launch price is the lowest low of the 60 bars before the first peak; (3) the steep rise and the M shape are not objective and are not coded, only the printed height test; (4) the cover order sits at the launch price, the book places it a little above. An open already past the stop or the launch price closes the new trade at that open. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: ID, name: "Bulkowski big M: short after the close below the valley, stop a penny above the pattern, cover at the launch price", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+    let ct = |id, name, rules: &'static [&'static str], notes| StrategyDef { id, name, group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["SPX_CLOSE"], book: BOOK, rules, notes, claim: None };
+    vec![ct(CT, "Bulkowski countertrend stock: buy a stock that rose while the S&P 500 fell 1% or more, hold a year", &[
+            "F|\"Wait for the S&P 500 Index to drop at least 1%, close-to-close\" and \"Find a stock that closes higher on the same day\" (PDF p.395)",
+            "E|\"Buy the stock at the open the next day. Alternatively, wait a week.\" (PDF p.395)",
+            "X|\"Sell it one year later.\" No stop (PDF pp.395-396)"], CT_NOTE),
+        ct(CTN, "Bulkowski countertrend count: the same, only after two or more up-on-down-index days in the month before", &[
+            "F|\"Wait for the S&P 500 Index to close down at least 1%\", find a stock that closes up, and \"count the number of bullish countertrend moves (the index drops, but the stock rises)\" in the prior month (PDF p.397)",
+            "E|\"at least two bullish countertrend moves in the month leading to a 1% or greater drop in the index\" (PDF p.397)",
+            "X|\"Buy and hold the stock for a year.\" No stop (PDF p.397)"], CTN_NOTE),
+        StrategyDef { id: ID, name: "Bulkowski big M: short after the close below the valley, stop a penny above the pattern, cover at the launch price", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
         dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"Both peaks should top out near the same price\" (about 1% apart on average); the rise from the launch price to the valley is at least as big as the drop from the first peak to the valley (Table 1.1, Figure 1.6; PDF pp.22-24)",
@@ -16,10 +31,50 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Place a stop-loss order a penny above the top of the big M\"; the measure rule uses \"the launch price as a target\" and the cover order sits above it (PDF pp.30, 40)"],
         notes: NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("cpab_big_m", "Bulkowski big M short", "peaks within 5 percent, launch price 60 bars back, cover at the launch price")) }
-pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    match id {
+        ID => Some(("cpab_big_m", "Bulkowski big M short", "peaks within 5 percent, launch price 60 bars back, cover at the launch price")),
+        CT => Some(("cpab_countertrend", "Bulkowski countertrend stock", "buy at the next open, hold 252 sessions")),
+        CTN => Some(("cpab_countertrend", "Bulkowski countertrend stock", "two or more countertrend days in the month before")),
+        _ => None,
+    }
+}
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    let both = |min_def| vec![
+        p("drop", "S&P 500 fall that starts the setup, % close to close", 1., 0.5, 5., 0.25),
+        p("min", "Earlier up-on-down-index days needed in the month before", min_def, 0., 8., 1.),
+        p("month", "Sessions counted as the month before", 21., 15., 25., 1.),
+        p("wait", "Entry: 0 = next open, 1 = after a week if still above the signal close", 0., 0., 1., 1.),
+        p("hold", "Sessions held", 252., 63., 504., 21.),
+    ];
+    match id { CT => Some(both(0.)), CTN => Some(both(2.)), _ => None }
+}
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+/// Buy a stock that closed up on a day the index fell `drop` percent; sell at the close `hold` bars after the entry.
+fn countertrend(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let Some(ix) = x.series("SPX_CLOSE") else { return Some(Vec::new()) }; // no index series: no signal
+    let d = params(id)?;
+    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| d.iter().find(|v| v.key == k).map_or(0., |v| v.def));
+    let (drop, min, month, wait, hold) = (g("drop") / 100., g("min").round() as usize, g("month").round() as usize, g("wait") >= 0.5, g("hold").round() as usize);
+    let c = &x.c;
+    let against = |k: usize| ix[k] < ix[k - 1] && c[k] > c[k - 1];
+    let mk = |e: usize, a: usize, t: usize, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: c[t], reason: why.into(), entry_kind: "open", signal_i: a, open, exits: vec![] };
+    let mut out = Vec::new();
+    let mut free = from; // first bar on which a new signal may be taken
+    for a in from.max(month + 1)..to {
+        if a < free || !(ix[a] / ix[a - 1] - 1. <= -drop && c[a] > c[a - 1]) || (a - month..a).filter(|&k| k > 0 && against(k)).count() < min { continue; }
+        let e = if wait { if a + 6 > to || c[a + 5] <= c[a] { continue; } a + 6 } else { a + 1 };
+        let t = e + hold;
+        if t > to { out.push(mk(e, a, to, "open", true)); break; }
+        out.push(mk(e, a, t, "one year", false));
+        free = t;
+    }
+    Some(out)
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if (id == CT || id == CTN) && from < to && to < x.r.len() { return countertrend(id, x, from, to, p); }
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let (w, back, tol, penny) = (5usize, 60usize, 0.05, 0.01);
     let mut peaks: Vec<usize> = Vec::new();
@@ -79,5 +134,19 @@ mod tests {
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1, "{:?}", t.iter().map(|t| (t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px, t.reason.clone())).collect::<Vec<_>>());
         assert!(t[0].dir < 0. && t[0].reason == "target" && t[0].legs[0].px < 24.0);
+    }
+
+    #[test]
+    fn countertrend_buys_the_next_open_and_sells_after_the_hold() {
+        let n = 40;
+        let r: Vec<Row> = (0..n).map(|i| { let v = 10. + i as f64 * 0.1; Row { ticker: "XYZ".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: v, high: v, low: v, close: v, volume: None } }).collect();
+        let ix: Vec<f64> = (0..n).map(|i| if i >= 25 { 98. } else { 100. }).collect(); // one 2% fall on bar 25
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("SPX_CLOSE".into(), ix);
+        let p: Params = [("hold".to_string(), 5.)].into_iter().collect();
+        let t = run(CT, &x, 0, n - 1, &p).unwrap();
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].signal_i, t[0].legs[0].i, t[0].exit_i, t[0].open), (25, 26, 31, false));
+        assert!(run(CTN, &x, 0, n - 1, &p).unwrap().is_empty()); // no earlier countertrend day
     }
 }
