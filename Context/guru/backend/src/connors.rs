@@ -1376,6 +1376,9 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
         let mut t = if RATIO_CARDS.contains(&id) && p.contains_key(RAW_SIGNALS) {
             let mut q = p.clone(); // the books reject keys they do not define (dmast)
             if q.remove(RAW_SIGNALS).is_some_and(|v| v >= 0.5) { run_raw_signals(id, ctx, from, to, &q)? } else { run_card(id, ctx, from, to, &q)? }
+        } else if id == "kftsm_percentage_wheat" {
+            // wheat rule in percent: back-adjusted wheat stands up to 7x the traded price, so signals are always unadjusted
+            run_raw_signals(id, ctx, from, to, p)?
         } else { run_card(id, ctx, from, to, p)? };
         mark_close_exits(id, ctx, &mut t);
         if let Some(&(_, entry, exit)) = shift { if !at_close { next_open(ctx, &mut t, to, entry, exit); } }
@@ -1399,7 +1402,7 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
 }
 
 /// R4 #650: cards whose rule takes a percentage or ratio of the price, which the back-adjustment of a futures series changes.
-pub const RATIO_CARDS: &[&str] = &["ch_bta2_65sma_ravi", "dmast_kalman_ghk", "etfs_1234", "scwhite_weekly", "jt_bb_forex", "fot08_nerves", "fot08_3bar", "mkits_euro_ma", "w59tw_bci", "lsfb_clincher", "kftsm_percentage_wheat"];
+pub const RATIO_CARDS: &[&str] = &["ch_bta2_65sma_ravi", "dmast_kalman_ghk", "etfs_1234", "scwhite_weekly", "jt_bb_forex", "fot08_nerves", "fot08_3bar", "mkits_euro_ma", "w59tw_bci", "lsfb_clincher"];
 const RAW_SIGNALS: &str = "raw_signals";
 const PCT_RAW_NOTE: &str = "This rule uses a percentage of the price. On futures the swing size is read on the back-adjusted price by default; the option pct_unadj = 1 reads it on the unadjusted price of the contract held, with fills, stops, targets and profit unchanged. At the default settings &6E gives 30 trades by default and 37 with the option, &6J 40 and 84. The default stays because the book prints no test results and the 2 percent size is our own reading (R4 #862). On the yen future the roll adjustment is up to about twice the traded price, so 2 percent of the unadjusted price is a much smaller move and gives more trades. The option raw_signals = 1 instead reads every signal and order level from the unadjusted prices, so the price step at a contract change can then move a signal or trigger a stop or target.";
 pub const RAW_SIGNALS_NOTE: &str = "This rule uses a percentage or ratio of the price. On futures it reads back-adjusted prices by default; the option raw_signals = 1 reads the unadjusted contract prices instead, with fills and profit still those of the contract held. The option changes every signal and order level, so the price step at a contract change can then move a signal or trigger a stop or target.";
