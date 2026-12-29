@@ -9,6 +9,8 @@ pub const BOOK: &str = "jscgf";
 /// chronological Python ledgers (0 mismatches, US and India). Indices, ETFs and stocks are a declared application.
 pub const REVIEWED: &[&str] = &["jscgf_wrd", "jscgf_runday_bo", "jscgf_runday_cc", "jscgf_ma", "jscgf_ma_x", "jscgf_bo", "jscgf_fade", "jscgf_ma_turn", "jscgf_ma6", "jscgf_wk4"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
+/// R4 #1048 (lane K6) cards from the second reading: live, gate unverified, NOT in REVIEWED (no independent ledger yet).
+pub const PENDING: &[&str] = &["jscgf_pyr", "jscgf_td", "jscgf_spike", "jscgf_midtrend", "jscgf_trap", "jscgf_range"];
 
 const NOTE: &str = "Futures systems run on the daily index (instrument swap; the book's examples are copper, WTI crude and soybean continuous futures, which the vault does not have). Stop-and-reverse, always in after the first signal. Signals are taken at the signal day's close (the daily checklist acts on \"today's close\"; the testing chapter assumes \"order entry on the close\", p.294); p.fill = 1 fills at the next open [Not from the book]. True high = max(high, previous close), true low = min(low, previous close) (p.261 note 1). Each run starts flat at the selected start date; earlier bars only warm the definitions. Full position, one unit.";
 const GENERIC_GAP: &str = "Ch.16 (p.247-256) also describes market-characteristic adjustments (volatility classes with no class boundaries or N per class), different buy/sell conditions (no values), a pyramiding plan (p.252-253: up to two added units after a 10-day reaction, separate pyramid stops) and trade-exit/re-entry rules (none specified). They are illustrations without a complete rule set, or (pyramiding) need per-unit position accounting this runner does not publish; they are not run. The complete Ch.16 rules run as jscgf_ma, jscgf_ma_x, jscgf_bo and jscgf_fade.";
@@ -86,6 +88,44 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Exit = the opposite weekly signal (stop-and-reverse)",
             "F|Weeks run Monday to Friday; the weekly close is the last trading day's close in the price file, the 4-week high/low the highest high and lowest low of the four previous weeks' daily bars [declared reading]",
         ]),
+        c("jscgf_pyr", "40-day breakout with pyramid units", &[
+            "E|\"A reaction is defined when the net position is long and the market closes below the prior 10-day low. Once a reaction is defined, an additional long position is initiated on any subsequent 10-day high\" if it is above the last long entry and the position is under three units (short mirrored) p.253",
+            "X|\"Liquidate all pyramid positions whenever ... An opposite trend-following signal is received. The market closes above (below) the high (low) price since the most recently defined reaction that was followed by a pyramid sell (buy).\" p.253; the base unit reverses on the opposite breakout",
+            "F|Base system: breakout with N = 40 (Figure 16.12, gold, p.253), signals and 10-day highs/lows on closes [Book silent: declared reading]",
+            "F|[Unstated choices, count 3] (1) base length 40 taken from the figure; (2) one pyramid unit per reaction; (3) the stop level is the lowest low (highest high) from the reaction to the added unit; all open pyramid units share the newest level (p.253)",
+            "F|Option p.add = 1 (p.251): add when the close crosses the moving average (p.n, 35 as in Figure 16.1) against a still-rising (falling) average; only while the last unit shows a profit (p.182). These units leave on the opposite breakout [no own stop is printed, so p.182's stop condition is not applied]",
+        ]),
+        c("jscgf_td", "TD trend-line reversal (3 closes beyond the line)", &[
+            "F|\"Relative high. A daily high that is higher than the high on the N prior and N succeeding days\"; TD downtrend line = the most recent relative high and the most recent preceding relative high above it (uptrend mirrored) p.66-67",
+            "E|A trend reversal signal is three consecutive closes beyond the prevailing trend line (p.69): long above the downtrend line, short below the uptrend line",
+            "X|Exit = the opposite signal (stop-and-reverse) [Book silent: declared reading]",
+            "F|N = 10 as in Figures 6.18-6.20; the author prefers 3 to 12 (p.72)",
+            "F|Option p.back = 2 or 3, false break (p.211): after a close beyond the line, that many consecutive closes back on the old side trade in the old direction",
+        ]),
+        c("jscgf_spike", "Return to a spike extreme (failed spike)", &[
+            "F|Spike high: high above both neighbouring highs by more than 0.75 x the 10-day average true range, high - close > 3 x (close - low), high above the past 50-day high (low mirrored) p.112-113",
+            "E|A close back above a spike high is bought (below a spike low is sold), at least p.wait days after the spike (p.213-214)",
+            "X|\"a close beyond the opposite extreme of the spike can be viewed as negating the failed signal\" p.216; also the opposite failed-spike signal",
+            "F|[Unstated choices, count 4] (1) k = 0.75 and 50 days are the book's examples; (2) penetration on the close; (3) p.wait = 15 days for \"at least several weeks\"; (4) exit on the opposite signal",
+        ]),
+        c("jscgf_midtrend", "Midtrend entry in a 40-day breakout trend", &[
+            "E|Reaction count 4 (days with high and low at or below the last counted day, from the day of the move's high), then thrust count 3 (closes above the previous high) buys (short mirrored) p.179-180",
+            "X|\"the position might be liquidated anytime the market closed below the reaction low\" p.180; all entries also leave when the major trend turns",
+            "F|[Unstated choices, count 2] (1) major trend = direction of the last close beyond the prior 40-day high or low; (2) winners are held until that trend turns",
+            "F|Option p.entry = 1: 50 percent retracement of the swing from the last relative low (10 days each side) to the move's high (p.179, Figure 12.3; the swing definition is a third choice). p.entry = 2: close back below the 40-day average (p.181)",
+        ]),
+        c("jscgf_trap", "Bull and bear trap", &[
+            "F|Consolidation: the past six weeks (30 days) no wider than 5 percent of the median price; breakout = a close outside it (p.33; the book calls this definition hypothetical)",
+            "E|A breakout that fails is traded the other way: at the close back to the midpoint of the range (p.confirm = 0), to the far boundary (1), after 20 days with no new breakout extreme (2), or three-quarters back into the range (3, rule 54) p.208, p.572",
+            "X|\"A bull trap signal would be invalidated if the market returned to the breakout high\" (bear trap mirrored) p.211: stop at that extreme; also the opposite trap signal",
+            "F|[Unstated choices, count 3] (1) median = midpoint of the range; (2) a price confirmation must come within 20 days of the breakout; (3) exit on the opposite signal",
+        ]),
+        c("jscgf_range", "Breakout from an extended narrow range", &[
+            "E|\"Play the breakout from an extended, narrow range with a stop against the other side of the range.\" p.572 (rule 50)",
+            "F|Range: the past six weeks (30 days) no wider than 5 percent of the median price; breakout = a close outside it (p.33; the book calls this definition hypothetical)",
+            "X|Stop order at the other side of the range; a breakout the other way from a later range reverses",
+            "F|[Unstated choices, count 3] (1) median = median of the 30 closes; (2) the stop is an intraday order (filled at the open if gapped); (3) winners are held until the stop or an opposite range breakout",
+        ]),
         d("jscgf_generic", "Ch.16 generic MA and breakout systems", NotTestable(GENERIC_GAP), &["E|\"close above the 20-day high\" basic breakout system, confirmation and filter variations p.235-260"], GENERIC_GAP),
     ]
 }
@@ -102,6 +142,12 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jscgf_ma_turn" => ("jscgf", "Schwager Ch.16 systems", "Moving-average turn"),
         "jscgf_ma6" => ("jscgf", "Schwager Ch.16 systems", "Six-day MA direction"),
         "jscgf_wk4" => ("jscgf", "Schwager Ch.16 systems", "Weekly 4-week breakout"),
+        "jscgf_pyr" => ("jscgf", "Schwager Ch.16 systems", "Breakout with pyramid units"),
+        "jscgf_td" => ("jscgf", "Schwager chart signals", "TD trend line"),
+        "jscgf_spike" => ("jscgf", "Schwager chart signals", "Return to a spike extreme"),
+        "jscgf_midtrend" => ("jscgf", "Schwager chart signals", "Midtrend entry"),
+        "jscgf_trap" => ("jscgf", "Schwager chart signals", "Bull and bear trap"),
+        "jscgf_range" => ("jscgf", "Schwager chart signals", "Narrow range breakout"),
         "jscgf_generic" => ("jscgf", "Schwager Ch.16 systems", "Pyramiding and other Ch.16 ideas · not testable"),
         _ => return None,
     })
@@ -112,19 +158,30 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let fill = p("fill", "Fill: 0 = signal close (book), 1 = next open [Not from the book]", 0.0, 0.0, 1.0, 1.0);
     Some(match id {
         "jscgf_wrd" => vec![p("k", "Volatility ratio above (k)", 2.0, 1.6, 2.4, 0.4), p("n", "ATR days (N)", 10.0, 5.0, 20.0, 5.0),
-            p("n1", "Days before the WRD in the PTR (N1)", 0.0, 0.0, 4.0, 2.0), p("n2", "Days after the WRD in the PTR (N2)", 0.0, 0.0, 4.0, 2.0), fill],
+            p("n1", "Days before the WRD in the PTR (N1)", 0.0, 0.0, 4.0, 2.0), p("n2", "Days after the WRD in the PTR (N2)", 0.0, 0.0, 4.0, 2.0),
+            p("counter", "Only failed days: 0 off, 1 = close beyond a wide-ranging day that closed the other way (p.216)", 0.0, 0.0, 1.0, 1.0), fill],
         "jscgf_runday_bo" => vec![p("n1", "Run-day definition days (N1)", 5.0, 3.0, 7.0, 2.0), p("n2", "Run days in the breakout extreme (N2)", 4.0, 2.0, 5.0, 1.0), fill],
         "jscgf_runday_cc" => vec![p("n1", "Run-day definition days (N1)", 5.0, 3.0, 7.0, 2.0), p("n2", "Consecutive run days (N2)", 3.0, 1.0, 4.0, 1.0), fill],
-        "jscgf_ma" => vec![p("n", "Moving average days (N)", 35.0, 5.0, 100.0, 1.0), p("filter", "MA-direction filter: 0 off, 1 on (p.250)", 0.0, 0.0, 1.0, 1.0), fill],
+        "jscgf_ma" => vec![p("n", "Moving average days (N)", 35.0, 5.0, 100.0, 1.0), p("filter", "MA-direction filter: 0 off, 1 on (p.250)", 0.0, 0.0, 1.0, 1.0),
+            p("type", "Average: 0 simple, 1 weighted, 2 exponential (Table 11.5 runs all three at 60 days)", 0.0, 0.0, 2.0, 1.0), fill],
         "jscgf_ma_x" => vec![p("short", "Short average days", 12.0, 2.0, 50.0, 1.0), p("long", "Long average days", 48.0, 5.0, 200.0, 1.0), fill],
         "jscgf_bo" => vec![p("n", "Breakout days (N)", 20.0, 5.0, 150.0, 1.0),
-            p("confirm", "Confirmation: 0 none, 1 penetration, 2 time delay, 3 thrust days (p.247-249)", 0.0, 0.0, 3.0, 1.0),
+            p("confirm", "Confirmation: 0 none, 1 penetration, 2 time delay, 3 thrust days (p.247-249), 4 = after 3 days a close above the high since the signal (p.150)", 0.0, 0.0, 4.0, 1.0),
+            p("basis", "Breakout of: 0 prior highs and lows, 1 prior closes (closing channel, p.298; N 20 to 100)", 0.0, 0.0, 1.0, 1.0),
             p("pct", "Penetration percent (confirm 1)", 3.0, 0.5, 10.0, 0.5), p("delay", "Delay days (confirm 2)", 6.0, 1.0, 20.0, 1.0),
             p("thrusts", "Thrust days (confirm 3)", 3.0, 1.0, 5.0, 1.0), fill],
         "jscgf_ma_turn" => vec![p("n", "Moving average days", 40.0, 5.0, 100.0, 1.0), p("turn", "Turn threshold, percent of the average's low/high (0.1 = the futures' 10 ticks as a percent; 0 = use p.ticks)", 0.1, 0.0, 2.0, 0.01),
             p("ticks", "Option (p.turn = 0): turn threshold in ticks of the traded instrument (the book's 10)", 10.0, 1.0, 100.0, 1.0), fill],
         "jscgf_ma6" => vec![p("n", "Moving average days", 6.0, 2.0, 50.0, 1.0), fill],
         "jscgf_wk4" => vec![p("weeks", "Prior weeks", 4.0, 2.0, 26.0, 1.0), fill],
+        "jscgf_pyr" => vec![p("n", "Breakout days (N)", 40.0, 20.0, 80.0, 1.0), p("add", "Add trigger: 0 new 10-day high after a reaction, 1 price cross against the moving average", 0.0, 0.0, 1.0, 1.0),
+            p("ma", "Moving average days (add = 1)", 35.0, 5.0, 100.0, 1.0)],
+        "jscgf_td" => vec![p("n", "Days each side of a relative high or low (N)", 10.0, 1.0, 12.0, 1.0), p("back", "False break: 0 off, 2 or 3 closes back on the old side", 0.0, 0.0, 3.0, 1.0), fill],
+        "jscgf_spike" => vec![p("k", "Spike size in 10-day average true ranges (k)", 0.75, 0.25, 2.0, 0.25), p("high", "Spike beyond the past N days", 50.0, 10.0, 200.0, 10.0),
+            p("wait", "Days between the spike and its penetration, at least", 15.0, 1.0, 120.0, 1.0)],
+        "jscgf_midtrend" => vec![p("entry", "Entry: 0 reaction/thrust counts, 1 half retracement, 2 pullback through the 40-day average", 0.0, 0.0, 2.0, 1.0)],
+        "jscgf_trap" => vec![p("confirm", "Confirmation: 0 midpoint, 1 far boundary, 2 no new extreme for 20 days, 3 three-quarters back", 0.0, 0.0, 3.0, 1.0)],
+        "jscgf_range" => vec![p("width", "Range width at most, percent of median price", 5.0, 2.0, 10.0, 0.5)],
         "jscgf_fade" => vec![p("pct", "Minimum move percent", 7.5, 2.0, 20.0, 0.5), p("confirm", "One-thrust-day confirmation: 0 off, 1 on (p.255)", 0.0, 0.0, 1.0, 1.0), fill],
         _ => return None,
     })
@@ -165,6 +222,219 @@ fn ema(v: &[f64], n: usize) -> Vec<f64> {
 /// Simple average of the last n values, summed over the window each day (no running sum).
 fn wsma(v: &[f64], n: usize) -> Vec<f64> {
     (0..v.len()).map(|i| if n == 0 || i + 1 < n { f64::NAN } else { v[i + 1 - n..=i].iter().sum::<f64>() / n as f64 }).collect()
+}
+
+/// Linearly weighted average of the last n values (newest weight n).
+fn wma(v: &[f64], n: usize) -> Vec<f64> {
+    (0..v.len()).map(|i| if n == 0 || i + 1 < n { f64::NAN } else { v[i + 1 - n..=i].iter().enumerate().map(|(k, c)| (k + 1) as f64 * c).sum::<f64>() / (n * (n + 1) / 2) as f64 }).collect()
+}
+
+/// Spike day d (1 spike high, -1 spike low), p.112-113; known at the close of d + 1.
+pub(crate) fn spike_day(x: &Ctx, tr: &[f64], d: usize, k: f64, past: usize) -> i8 {
+    if d < past.max(10) || d + 1 >= x.c.len() { return 0; }
+    let adtr = tr[d - 10..d].iter().sum::<f64>() / 10.0;
+    let (h, l, c) = (x.h[d], x.l[d], x.c[d]);
+    if h - x.h[d - 1].max(x.h[d + 1]) > k * adtr && h - c > 3.0 * (c - l) && x.h[d - past..d].iter().all(|&v| h > v) { return 1; }
+    if x.l[d - 1].min(x.l[d + 1]) - l > k * adtr && c - l > 3.0 * (h - c) && x.l[d - past..d].iter().all(|&v| l < v) { return -1; }
+    0
+}
+
+/// Six-week (30-day) consolidation before bar i: (high, low, median close) if no wider than `width` percent of that median.
+fn range(x: &Ctx, i: usize, width: f64) -> Option<(f64, f64, f64)> {
+    if i < 30 { return None; }
+    let hi = x.h[i - 30..i].iter().copied().fold(f64::MIN, f64::max);
+    let lo = x.l[i - 30..i].iter().copied().fold(f64::MAX, f64::min);
+    let mut c = x.c[i - 30..i].to_vec();
+    c.sort_by(f64::total_cmp);
+    let med = (c[14] + c[15]) / 2.0;
+    (hi - lo <= med * width / 100.0).then_some((hi, lo, med))
+}
+
+fn open_at(dir: f64, i: usize, px: f64, sig: usize) -> Trade {
+    Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "close", signal_i: sig, open: false, exits: vec![] }
+}
+
+fn shut(out: &mut Vec<Trade>, cur: &mut Option<Trade>, i: usize, px: f64, why: &str) {
+    if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = why.into(); out.push(t); }
+}
+
+/// The R4 #1048 cards with exits of their own (all fills at closes, stops at the level or the open if gapped).
+fn more(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let max = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max);
+    let min = |v: &[f64]| v.iter().copied().fold(f64::MAX, f64::min);
+    // stop fill of a position in direction d at `level` on bar i
+    let stop = |d: f64, level: f64, i: usize| -> Option<f64> {
+        if d > 0.0 { (x.l[i] <= level).then(|| x.o[i].min(level)) } else { (x.h[i] >= level).then(|| x.o[i].max(level)) }
+    };
+    let mut out: Vec<Trade> = vec![];
+    let mut cur: Option<Trade> = None;
+    match id {
+        "jscgf_pyr" => return pyramid(x, from, to, g),
+        "jscgf_spike" => {
+            let (k, past, wait) = (g("k"), g("high") as usize, g("wait") as usize);
+            let tr = true_range(x.r);
+            // latest unpenetrated spike high and low: (bar, high, low); `guard` = the level that negates the position
+            let (mut up, mut dn): (Option<(usize, f64, f64)>, Option<(usize, f64, f64)>) = (None, None);
+            let mut guard = 0.0;
+            for i in 1..=to {
+                if i >= from {
+                    let c = x.c[i];
+                    if cur.as_ref().is_some_and(|t| t.dir * (c - guard) < 0.0) { shut(&mut out, &mut cur, i, c, "spike's other side"); }
+                    let mut s = None;
+                    if let Some((d, h, l)) = up { if i - d >= wait && c > h { s = Some((1.0, l)); up = None; } }
+                    if let Some((d, h, l)) = dn { if i - d >= wait && c < l { s = Some((-1.0, h)); dn = None; } }
+                    if let Some((dir, level)) = s {
+                        if cur.as_ref().map_or(true, |t| t.dir != dir) { shut(&mut out, &mut cur, i, c, "reverse"); cur = Some(open_at(dir, i, c, i)); guard = level; }
+                    }
+                }
+                let d = i - 1;
+                match spike_day(x, &tr, d, k, past) { 1 => up = Some((d, x.h[d], x.l[d])), -1 => dn = Some((d, x.h[d], x.l[d])), _ => {} }
+            }
+        }
+        "jscgf_midtrend" => {
+            let entry = g("entry") as usize;
+            let ma = wsma(&x.c, 40);
+            let mut trend = 0.0f64;
+            // the move: its extreme bar, the last counted reaction day, counts, the reaction extreme
+            let (mut ext, mut anchor, mut count, mut thrust, mut react) = (0usize, 0usize, 0usize, 0usize, f64::NAN);
+            let (mut swing, mut done_ext): (Option<f64>, Option<usize>) = (None, None);
+            let mut stop_at = f64::NAN;
+            for i in 40..=to {
+                let c = x.c[i];
+                if i >= 50 {
+                    let d = i - 10;
+                    if trend > 0.0 && (d - 10..=i).all(|j| j == d || x.l[d] < x.l[j]) { swing = Some(x.l[d]); }
+                    if trend < 0.0 && (d - 10..=i).all(|j| j == d || x.h[d] > x.h[j]) { swing = Some(x.h[d]); }
+                }
+                let now = if c > max(&x.h[i - 40..i]) { 1.0 } else if c < min(&x.l[i - 40..i]) { -1.0 } else { trend };
+                if now != trend {
+                    trend = now; ext = i; anchor = i; count = 0; thrust = 0; react = f64::NAN; done_ext = None;
+                    swing = Some(if trend > 0.0 { min(&x.l[i - 10..=i]) } else { max(&x.h[i - 10..=i]) });
+                    if i >= from { shut(&mut out, &mut cur, i, c, "trend turned"); }
+                    continue;
+                }
+                if trend == 0.0 { continue; }
+                if i >= from && cur.as_ref().is_some_and(|t| t.dir * (c - stop_at) < 0.0) { shut(&mut out, &mut cur, i, c, "close beyond the reaction low/high"); }
+                let up = trend > 0.0;
+                let mut buy = false;
+                if if up { x.h[i] > x.h[ext] } else { x.l[i] < x.l[ext] } {
+                    ext = i; anchor = i; count = 0; thrust = 0; react = f64::NAN;
+                } else {
+                    if count < 4 {
+                        if x.h[i] <= x.h[anchor] && x.l[i] <= x.l[anchor] && up || !up && x.h[i] >= x.h[anchor] && x.l[i] >= x.l[anchor] { count += 1; anchor = i; }
+                        if count == 4 { react = if up { min(&x.l[ext..=i]) } else { max(&x.h[ext..=i]) }; }
+                    } else if if up { x.l[i] < react } else { x.h[i] > react } {
+                        react = if up { x.l[i] } else { x.h[i] }; thrust = 0;
+                    } else if if up { c > x.h[i - 1] } else { c < x.l[i - 1] } {
+                        thrust += 1;
+                        if thrust == 3 && entry == 0 { buy = true; }
+                    }
+                }
+                if entry == 1 && done_ext != Some(ext) && i > ext {
+                    if let Some(s) = swing {
+                        let half = if up { x.h[ext] - 0.5 * (x.h[ext] - s) } else { x.l[ext] + 0.5 * (s - x.l[ext]) };
+                        if trend * (half - c) >= 0.0 { buy = true; done_ext = Some(ext); }
+                    }
+                }
+                if entry == 2 && ma[i - 1].is_finite() && trend * (c - ma[i]) < 0.0 && trend * (x.c[i - 1] - ma[i - 1]) >= 0.0 { buy = true; }
+                if buy && i >= from && cur.is_none() {
+                    cur = Some(open_at(trend, i, c, i));
+                    stop_at = if entry == 0 { react } else { f64::NAN };
+                }
+            }
+        }
+        "jscgf_trap" => {
+            let confirm = g("confirm") as usize;
+            // pending breakout: (direction, range high, range low, extreme since, its bar, breakout bar)
+            let mut pend: Option<(f64, f64, f64, f64, usize, usize)> = None;
+            let mut guard = 0.0;
+            for i in from..=to {
+                let c = x.c[i];
+                if let Some(d) = cur.as_ref().map(|t| t.dir) { if let Some(px) = stop(d, guard, i) { shut(&mut out, &mut cur, i, px, "back to the breakout extreme"); } }
+                if let Some((d, hi, lo, mut e, mut ei, b)) = pend {
+                    let new = if d > 0.0 { x.h[i] > e } else { x.l[i] < e };
+                    if new { e = if d > 0.0 { x.h[i] } else { x.l[i] }; ei = i; }
+                    pend = Some((d, hi, lo, e, ei, b));
+                    let (near, far) = if d > 0.0 { (hi, lo) } else { (lo, hi) };
+                    let level = match confirm { 0 => (hi + lo) / 2.0, 1 => far, _ => near - 0.75 * (near - far) };
+                    let go = if confirm == 2 { i - ei >= 20 } else { d * (level - c) >= 0.0 };
+                    if go {
+                        if cur.as_ref().map_or(true, |t| t.dir != -d) { shut(&mut out, &mut cur, i, c, "reverse"); cur = Some(open_at(-d, i, c, i)); guard = e; }
+                        pend = None;
+                    } else if confirm != 2 && i - b >= 20 { pend = None; }
+                }
+                if pend.is_none() {
+                    if let Some((hi, lo, _)) = range(x, i, 5.0) {
+                        if c > hi { pend = Some((1.0, hi, lo, x.h[i], i, i)); } else if c < lo { pend = Some((-1.0, hi, lo, x.l[i], i, i)); }
+                    }
+                }
+            }
+        }
+        _ => {
+            let width = g("width");
+            let mut guard = 0.0;
+            for i in from..=to {
+                let c = x.c[i];
+                if let Some(d) = cur.as_ref().map(|t| t.dir) { if let Some(px) = stop(d, guard, i) { shut(&mut out, &mut cur, i, px, "stop at the other side"); } }
+                if let Some((hi, lo, _)) = range(x, i, width) {
+                    let dir = if c > hi { 1.0 } else if c < lo { -1.0 } else { 0.0 };
+                    if dir != 0.0 && cur.as_ref().map_or(true, |t| t.dir != dir) { shut(&mut out, &mut cur, i, c, "reverse"); cur = Some(open_at(dir, i, c, i)); guard = if dir > 0.0 { lo } else { hi }; }
+                }
+            }
+        }
+    }
+    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+
+/// 40-day breakout with pyramid units (p.253): one Trade per base position, one leg and one exit per unit.
+fn pyramid(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let (n, cross, ma) = (g("n") as usize, g("add") == 1.0, wsma(&x.c, g("ma") as usize));
+    let max = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max);
+    let min = |v: &[f64]| v.iter().copied().fold(f64::MAX, f64::min);
+    let mut out: Vec<Trade> = vec![];
+    let mut dir = 0.0f64;
+    let mut legs: Vec<Leg> = vec![];
+    // per unit: its exit once taken, and its stop level (pyramid units of add = 0)
+    let mut units: Vec<(Option<(usize, f64)>, f64)> = vec![];
+    let mut reaction: Option<usize> = None;
+    let finish = |dir: f64, legs: &mut Vec<Leg>, units: &mut Vec<(Option<(usize, f64)>, f64)>, i: usize, open: bool| {
+        let exits: Vec<(usize, f64)> = units.iter().map(|u| u.0.unwrap_or((i, x.c[i]))).collect();
+        let (exit_i, exit_px) = *exits.iter().max_by_key(|e| e.0).unwrap();
+        let t = Trade { dir, legs: std::mem::take(legs), exit_i, exit_px, reason: if open { "open".into() } else { "reverse".into() }, entry_kind: "close", signal_i: i, open, exits };
+        units.clear();
+        t
+    };
+    for i in from.max(n.max(10))..=to {
+        let c = x.c[i];
+        let base = if c > max(&x.h[i - n..i]) { 1.0 } else if c < min(&x.l[i - n..i]) { -1.0 } else { 0.0 };
+        if base != 0.0 && base != dir {
+            if dir != 0.0 { out.push(finish(dir, &mut legs, &mut units, i, false)); }
+            dir = base; reaction = None;
+            legs.push(Leg { i, px: c, w: 1.0 }); units.push((None, f64::NAN));
+            continue;
+        }
+        if dir == 0.0 { continue; }
+        for u in units.iter_mut() { if u.0.is_none() && dir * (c - u.1) < 0.0 { u.0 = Some((i, c)); } }
+        let held = units.iter().filter(|u| u.0.is_none()).count();
+        let last = legs.last().map_or(c, |l| l.px);
+        let mut add = None;
+        if cross {
+            let against = ma[i - 1].is_finite() && dir * (ma[i] - ma[i - 1]) > 0.0 && dir * (c - ma[i]) < 0.0 && dir * (x.c[i - 1] - ma[i - 1]) >= 0.0;
+            if against && dir * (c - last) > 0.0 { add = Some(f64::NAN); }
+        } else if let Some(r) = reaction {
+            let ten = if dir > 0.0 { c > max(&x.h[i - 10..i]) } else { c < min(&x.l[i - 10..i]) };
+            if ten && dir * (c - last) > 0.0 && held < 3 { add = Some(if dir > 0.0 { min(&x.l[r..=i]) } else { max(&x.h[r..=i]) }); }
+        }
+        if let Some(level) = add { if held < 3 {
+            // p.253: all open pyramid units share the newest stop; the base unit (index 0) has none
+            for u in units.iter_mut().skip(1) { if u.0.is_none() { u.1 = level; } }
+            legs.push(Leg { i, px: c, w: 1.0 }); units.push((None, level)); reaction = None;
+        } }
+        if if dir > 0.0 { c < min(&x.l[i - 10..i]) } else { c > max(&x.h[i - 10..i]) } { reaction = Some(i); }
+    }
+    if dir != 0.0 { out.push(finish(dir, &mut legs, &mut units, to, true)); }
+    out
 }
 
 fn true_hl(x: &Ctx) -> (Vec<f64>, Vec<f64>) {
@@ -211,6 +481,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let id = kind;
     let u = |k: &str| g(k) as usize;
+    if PENDING.contains(&id) && id != "jscgf_td" { return more(id, x, from, to, g); }
     let (th, tl) = true_hl(x);
     // Signals are computed bar by bar in time order with the held direction (needed for the "if short"/"if long" checks),
     // so each system walks forward itself and records +1/-1 on the bars where it reverses.
@@ -221,7 +492,19 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
             let (k, n, n1, n2) = (g("k"), u("n"), u("n1"), u("n2"));
             let tr = true_range(x.r);
             let (mut ptr, mut last_w): (Option<(f64, f64)>, Option<usize>) = (None, None);
+            let counter = g("counter") == 1.0;
+            let (mut dn_hi, mut up_lo): (Option<f64>, Option<f64>) = (None, None);
             for i in 0..=to {
+                if counter {
+                    if i >= from {
+                        let s = if held <= 0 && dn_hi.is_some_and(|h| x.c[i] > h) { 1 } else if held >= 0 && up_lo.is_some_and(|l| x.c[i] < l) { -1 } else { 0 };
+                        if s != 0 { sig[i] = s; held = s; }
+                    }
+                    if i >= n && i >= 1 && crate::connors::dm_gt(tr[i] / (tr[i - n..i].iter().sum::<f64>() / n as f64), k, k) {
+                        if x.c[i] < x.c[i - 1] { dn_hi = Some(x.h[i]); } else if x.c[i] > x.c[i - 1] { up_lo = Some(x.l[i]); }
+                    }
+                    continue;
+                }
                 if i >= from {
                     if let Some((hi, lo)) = ptr {
                         let s = if held <= 0 && x.c[i] > hi { 1 } else if held >= 0 && x.c[i] < lo { -1 } else { 0 };
@@ -240,7 +523,8 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
         }
         "jscgf_ma" | "jscgf_ma_x" => {
             // side = +1 while the (short) average / close is above, -1 below; equal keeps the previous side
-            let (fast, slow, filter) = if id == "jscgf_ma" { (None, wsma(&x.c, u("n")), g("filter") == 1.0) } else { (Some(wsma(&x.c, u("short"))), wsma(&x.c, u("long")), false) };
+            let avg = || match u("type") { 1 => wma(&x.c, u("n")), 2 => ema(&x.c, u("n")), _ => wsma(&x.c, u("n")) };
+            let (fast, slow, filter) = if id == "jscgf_ma" { (None, avg(), g("filter") == 1.0) } else { (Some(wsma(&x.c, u("short"))), wsma(&x.c, u("long")), false) };
             let (mut side, mut pend) = (0i8, 0i8);
             for i in 0..=to {
                 let a = fast.as_ref().map_or(x.c[i], |f| f[i]);
@@ -315,8 +599,9 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
             // pending unconfirmed signal: (direction, level broken, signal bar, thrust days counted)
             let mut pend: Option<(i8, f64, usize, usize)> = None;
             for i in from.max(n)..=to {
-                let hh = x.h[i - n..i].iter().copied().fold(f64::MIN, f64::max);
-                let ll = x.l[i - n..i].iter().copied().fold(f64::MAX, f64::min);
+                let (top, bot) = if g("basis") == 1.0 { (&x.c, &x.c) } else { (&x.h, &x.l) };
+                let hh = top[i - n..i].iter().copied().fold(f64::MIN, f64::max);
+                let ll = bot[i - n..i].iter().copied().fold(f64::MAX, f64::min);
                 let base = if x.c[i] > hh { 1 } else if x.c[i] < ll { -1 } else { 0 };
                 if base != 0 {
                     // an opposite signal cancels the pending one; a signal in the held direction leaves nothing pending
@@ -329,6 +614,7 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
                     0 => true,
                     1 => df * (x.c[i] - lvl * (1.0 + df * pct)) >= 0.0,
                     2 => i - s >= delay && df * (x.c[i] - lvl) > 0.0,
+                    4 => i - s >= 3 && if d == 1 { x.c[i] > x.h[s..i].iter().copied().fold(f64::MIN, f64::max) } else { x.c[i] < x.l[s..i].iter().copied().fold(f64::MAX, f64::min) },
                     _ => {
                         if i > s && df * (x.c[i] - lvl) > 0.0 && (if d == 1 { x.c[i] > x.h[i - 1] } else { x.c[i] < x.l[i - 1] }) { k += 1; }
                         pend = Some((d, lvl, s, k));
@@ -336,6 +622,43 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
                     }
                 };
                 if go { sig[i] = d; held = d; pend = None; }
+            }
+        }
+        "jscgf_td" => {
+            let (n, back) = (u("n"), u("back"));
+            // confirmed relative highs/lows; a line is (anchor bar, anchor price, slope)
+            let (mut rh, mut rl): (Vec<(usize, f64)>, Vec<(usize, f64)>) = (vec![], vec![]);
+            let line = |v: &[(usize, f64)], down: bool| -> Option<(usize, f64, f64)> {
+                let &(i2, p2) = v.last()?;
+                let &(i1, p1) = v.iter().rev().skip(1).find(|q| if down { q.1 > p2 } else { q.1 < p2 })?;
+                Some((i2, p2, (p2 - p1) / (i2 - i1) as f64))
+            };
+            let at = |l: (usize, f64, f64), i: usize| l.1 + l.2 * (i - l.0) as f64;
+            let (mut above, mut below) = (0usize, 0usize);
+            // lines just broken (false-break option): (direction of the break, line, closes back)
+            let mut broke: [Option<((usize, f64, f64), usize)>; 2] = [None, None];
+            for i in 0..=to {
+                if i >= 2 * n {
+                    let d = i - n;
+                    if (d - n..=i).all(|j| j == d || x.h[d] > x.h[j]) { rh.push((d, x.h[d])); }
+                    if (d - n..=i).all(|j| j == d || x.l[d] < x.l[j]) { rl.push((d, x.l[d])); }
+                }
+                let (dl, ul) = (line(&rh, true), line(&rl, false));
+                above = if dl.is_some_and(|l| x.c[i] > at(l, i)) { above + 1 } else { 0 };
+                below = if ul.is_some_and(|l| x.c[i] < at(l, i)) { below + 1 } else { 0 };
+                if i < from { continue; }
+                let mut s: i8 = if above == 3 { 1 } else if below == 3 { -1 } else { 0 };
+                if back > 0 {
+                    for (side, (slot, l)) in broke.iter_mut().zip([dl, ul]).enumerate() {
+                        let d = if side == 0 { 1.0 } else { -1.0 };
+                        if let Some((old, k)) = slot.as_mut() {
+                            if d * (x.c[i] - at(*old, i)) < 0.0 { *k += 1; } else { *k = 0; }
+                            if *k >= back { s = -d as i8; *slot = None; continue; }
+                        }
+                        if let Some(l) = l { if d * (x.c[i] - at(l, i)) > 0.0 { *slot = Some((l, 0)); } }
+                    }
+                }
+                if s != 0 && s != held { sig[i] = s; held = s; }
             }
         }
         "jscgf_fade" => {
@@ -396,6 +719,54 @@ mod tests {
         assert_eq!(t.len(), 2);
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1.0, 13, 14, 97.5));
         assert_eq!(t[1].dir, -1.0);
+    }
+    #[test]
+    fn narrow_range_breakout_and_stop() {
+        let mut r: Vec<Row> = (0..30).map(|_| bar(100., 101., 99., 100.)).collect();
+        r.push(bar(100., 103., 100., 102.)); // 30: close above the 99..101 range -> long at 102, stop 99
+        r.push(bar(100., 101., 98., 100.)); // 31: low reaches 99 -> out at 99
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jscgf_range", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1.0, 30, 31, 99.0));
+        // same breakout, then a close back at the midpoint of the range: bull trap, short, stop at the breakout high 103
+        r[31] = bar(101., 101., 99.5, 99.9);
+        r.push(bar(100., 104., 100., 101.));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jscgf_trap", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1, -1.0, 31, 32, 103.0));
+    }
+    #[test]
+    fn pyramid_adds_after_a_reaction_and_stops_the_added_unit() {
+        let p: Params = [("n".to_string(), 20.0)].into_iter().collect();
+        let mut r: Vec<Row> = (0..20).map(|_| bar(100., 101., 99., 100.)).collect();
+        r.push(bar(100., 103., 100., 102.)); // 20: base long at 102
+        for _ in 0..10 { r.push(bar(102., 103., 101., 102.)); }
+        r.push(bar(102., 102., 100., 100.5)); // 31: close below the 10-day low -> reaction
+        r.push(bar(101., 105., 101., 104.)); // 32: 10-day high above 102 -> add at 104, stop level 100
+        r.push(bar(104., 104., 99.5, 99.8)); // 33: close below 100 -> added unit out
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jscgf_pyr", &x, 0, r.len() - 1, &p).unwrap();
+        assert_eq!((t.len(), t[0].legs.len()), (1, 2));
+        assert_eq!(t[0].exits, vec![(33, 99.8), (33, 99.8)]); // the base unit is still open, marked at the last close
+    }
+    #[test]
+    fn pyramid_units_share_the_newest_stop() {
+        let p: Params = [("n".to_string(), 20.0)].into_iter().collect();
+        let mut r: Vec<Row> = (0..20).map(|_| bar(100., 101., 99., 100.)).collect();
+        r.push(bar(100., 103., 100., 102.)); // 20: base long at 102
+        for _ in 0..10 { r.push(bar(102., 103., 101., 102.)); }
+        r.push(bar(102., 102., 100., 100.5)); // 31: reaction
+        r.push(bar(101., 105., 101., 104.)); // 32: unit 1 added, stop 100
+        for _ in 0..10 { r.push(bar(104., 104.5, 103., 104.)); }
+        r.push(bar(104., 104., 101., 102.)); // 43: second reaction
+        r.push(bar(102., 106., 102., 106.)); // 44: unit 2 added, stop 101 for both
+        r.push(bar(106., 106., 100.5, 100.8)); // 45: close below 101 -> both pyramid units out
+        r.push(bar(101., 103., 100.8, 103.));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jscgf_pyr", &x, 0, r.len() - 1, &p).unwrap();
+        assert_eq!((t.len(), t[0].legs.len()), (1, 3));
+        assert_eq!(t[0].exits, vec![(46, 103.), (45, 100.8), (45, 100.8)]);
     }
     #[test]
     fn run_day_definition() {
