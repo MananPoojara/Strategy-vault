@@ -82,7 +82,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("wdgig_plan9", "Plan #9: two funds (L and S) with the Thrust Method", "Growth of operating plans", "Long/Short", Live, &[
             "E|Fund L on a Reversal Signal: limit loss 5c, break even after 4c, take 10c or close on the Reversal Signal ($2.00-2.75; other prices by the table) p.161-162",
             "E|Fund S on a Repeat Signal when Fund L shows 2c paper profit: limit loss 5c, break even after 4c, take 5c or close on the Reversal Signal; after a loss a full Thrust is required p.161-162",
-            "F|Repeat Signals: CPR, or an IR the day after a TOB, bought at the close; TOB, NR or IR alone followed by a half-range Thrust; one per swing; none on penetrations (pdf p.82-84)",
+            "F|Repeat Signals: CPR, or an IR the day after a TOB, bought at the close; TOB, NR or IR alone followed by a half-range Thrust; one per swing; none on penetrations (pdf p.82-84)", "X|Limit loss 5c, break even after 4c, then take 10c (Fund L) or 5c (Fund S), or close on the Reversal Signal p.161-162",
         ], PLAN9_NOTE),
         d("wdgig_sr", "Operating Plan S/R (three funds, square-root tables)", "Operating plan S/R", "Long/Short", Live, &[
             "E|Fund L one lot on a Reversal Signal; Fund M on a Repeat Signal; Fund S on a further one while L and M show paper profit p.166-170",
