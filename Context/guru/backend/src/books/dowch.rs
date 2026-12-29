@@ -126,7 +126,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dowch_ema50" => return Some(vec![p("n", "EMA length in days (printed 50)", 50., 5., 200., 1.)]),
         "dowch_appel" => return Some(vec![p("level", "MACD level (S&P 2.5, NYSE 1.2)", 2.5, 0.1, 100., 0.1)]),
         "dowch_keyrev" => return Some(vec![p("look", "Days for a new high or low", 20., 2., 250., 1.)]),
-        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_hs" | "dowch_symtri" | "dowch_rtri" | "dowch_rect" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" | "dowch_flag" | "dowch_support" | "dowch_madip" => return Some(vec![]),
+        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_hs" | "dowch_symtri" | "dowch_rtri" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" | "dowch_flag" | "dowch_support" | "dowch_madip" => return Some(vec![]),
+        "dowch_flag" => return Some(vec![p("vol2", "1 = the pole needs twice the average volume of the 20 days before it (Nassar, Ordinary People, Extraordinary Profits p.119)", 0., 0., 1., 1.),
+            p("days310", "1 = the pause lasts 3 to 10 days, not 5 to 15 (Nassar p.119)", 0., 0., 1., 1.)]),
+        "dowch_rect" => return Some(vec![p("weeks", "1 = the Rectangle lasts 2 weeks to 6 months, first Reversal to breakout (Nassar p.115)", 0., 0., 1., 1.)]),
         "dowch_basing" => return Some(vec![p("stop", "Stop distance from the Basing Point, per cent (Figure 210 example 6)", 6., 1., 25., 0.5)]),
         _ => {}
     }
@@ -471,7 +474,7 @@ fn setups(id: &str, x: &Ctx, s: &[(usize, usize, bool)]) -> Vec<Setup> {
 }
 
 /// Breakout by a 3% close (upside with volume), entry on a 40% throwback or a return to the line, whichever first.
-fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, weeks: bool) -> Vec<Trade> {
     let sw = swings(&x.h, &x.l);
     let at = |l: (f64, f64), i: usize| l.0 + l.1 * i as f64;
     let heavy = |i: usize| i >= 20 && x.r[i].volume.is_some_and(|v| v > x.r[i - 20..i].iter().map(|r| r.volume.unwrap_or(f64::NAN)).sum::<f64>() / 20.);
@@ -511,10 +514,17 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         while k < sw.len() && sw[k].0 == i {
             k += 1;
             let new = setups(id, x, &sw[..k]);
-            if !new.is_empty() { armed = new; broke = None; }
+            if !new.is_empty() {
+                armed = new;
+                broke = None;
+                // weeks: 10 to 126 sessions from the first of the four Reversals
+                if weeks { for s in &mut armed { let first = sw[k - 4].1 as f64; (s.since, s.until) = (first + 10., first + 126.); } }
+            }
         }
         // a pattern is void on a close beyond its stop level (Head-and-Shoulders: beyond the head)
         armed.retain(|s| s.d * (x.c[i] - if s.void > 0. { s.void } else { s.from * (1. - s.d * 0.05) }) > 0.);
+        // a break before the second week ends the Rectangle
+        if weeks && armed.iter().any(|s| (i as f64) < s.since && s.d * (x.c[i] - at(s.line, i) * (1. + s.d * s.margin)) > 0.) { armed.clear(); }
         if broke.is_none() {
             let hit = armed.iter().copied().find(|s| {
                 let line = at(s.line, i);
@@ -535,7 +545,7 @@ fn mean_volume(x: &Ctx, a: usize, b: usize) -> f64 {
     x.r[a..b].iter().map(|r| r.volume.unwrap_or(f64::NAN)).sum::<f64>() / (b - a) as f64
 }
 
-fn flag_trades(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn flag_trades(x: &Ctx, from: usize, to: usize, vol2: bool, days310: bool) -> Vec<Trade> {
     let slope = |v: &[f64]| { let m = (v.len() as f64 - 1.) / 2.; v.iter().enumerate().map(|(i, y)| (i as f64 - m) * y).sum::<f64>() };
     let mut out = vec![];
     let mut pos = None::<(f64, usize, f64, f64, f64)>; // side, entry bar, entry, stop, objective
@@ -552,7 +562,8 @@ fn flag_trades(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         for d in [1f64, -1.] {
             let (ext, base) = if d > 0. { (&x.h, &x.l) } else { (&x.l, &x.h) };
             let beyond = |a: f64, b: f64| if d * (b - a) > 0. { b } else { a };
-            let hit = (5..=15usize).find_map(|n| {
+            let (short, long) = if days310 { (3usize, 10usize) } else { (5, 15) };
+            let hit = (short..=long).find_map(|n| {
                 if i < n + 16 { return None; }
                 let top = i - n - 1;
                 let b = base[top - 15..top].iter().copied().fold(base[top], |a, v| if d * (v - a) < 0. { v } else { a });
@@ -561,6 +572,7 @@ fn flag_trades(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                 if d * slope(&x.h[top + 1..i]) > 0. || d * slope(&x.l[top + 1..i]) > 0. { return None; }
                 let quiet = mean_volume(x, top + 1, i);
                 if !(quiet < mean_volume(x, start, top + 1)) { return None; }
+                if vol2 && !(start >= 20 && mean_volume(x, start, top + 1) >= 2. * mean_volume(x, start - 20, start)) { return None; }
                 let line = ext[i - (n / 2).max(1)..i].iter().copied().fold(ext[i - 1], beyond);
                 if !(d * (x.c[i] - line) > 0. && x.r[i].volume.is_some_and(|v| v > quiet)) { return None; }
                 let far = base[top + 1..i].iter().copied().fold(base[i - 1], |a, v| if d * (v - a) < 0. { v } else { a });
@@ -686,9 +698,9 @@ fn more(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Tra
     if id == "dowch_basing" { return Some(basing(x, from, to, p.get("stop").copied().unwrap_or(6.) / 100.)); }
     if id == "dowch_double" { return Some(double(x, from, to)); }
     if id == "dowch_broad" { return Some(broadening(x, from, to)); }
-    if ["dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect", "dowch_triple", "dowch_rabroad", "dowch_wedge"].contains(&id) { return Some(chart_trades(id, x, from, to)); }
+    if ["dowch_hs", "dowch_symtri", "dowch_rtri", "dowch_rect", "dowch_triple", "dowch_rabroad", "dowch_wedge"].contains(&id) { return Some(chart_trades(id, x, from, to, id == "dowch_rect" && p.get("weeks") == Some(&1.))); }
     match id {
-        "dowch_flag" => return Some(flag_trades(x, from, to)),
+        "dowch_flag" => return Some(flag_trades(x, from, to, p.get("vol2") == Some(&1.), p.get("days310") == Some(&1.))),
         "dowch_support" => return Some(support_trades(x, from, to)),
         "dowch_madip" => return Some(madip_trades(x, from, to, 200)),
         _ => {}
@@ -818,9 +830,10 @@ mod tests {
         let mut r = ctx(&c.iter().map(|&v| (v + 0.2, v - 0.2, v)).collect::<Vec<_>>());
         for (i, row) in r.iter_mut().enumerate() { row.volume = Some(1000. + i as f64); }
         let x = Ctx::new(&r, &r, &[]);
-        let t = chart_trades("dowch_rect", &x, 0, c.len() - 1);
+        let t = chart_trades("dowch_rect", &x, 0, c.len() - 1, false);
         assert_eq!((t.len(), t[0].reason.as_str()), (1, "measuring objective"));
         assert!((t[0].legs[0].px - 110.).abs() < 1e-9 && t[0].exit_px > 129.);
+        assert_eq!(chart_trades("dowch_rect", &x, 0, c.len() - 1, true).len(), 1); // 2 weeks to 6 months
     }
     #[test]
     fn a_triple_top_is_sold_on_the_rally_after_the_valley_breaks() {
@@ -830,22 +843,27 @@ mod tests {
         let mut r = ctx(&c.iter().map(|&v| (v + 0.2, v - 0.2, v)).collect::<Vec<_>>());
         for (i, row) in r.iter_mut().enumerate() { row.volume = Some(1000. - i as f64); }
         let x = Ctx::new(&r, &r, &[]);
-        let t = chart_trades("dowch_triple", &x, 0, c.len() - 1);
+        let t = chart_trades("dowch_triple", &x, 0, c.len() - 1, false);
         assert_eq!(t.len(), 1);
         assert!((t[0].legs[0].px - 89.95).abs() < 1e-9);
     }
     #[test]
     fn a_flag_is_bought_at_the_breakout_and_sold_at_half_mast() {
-        let mut c = vec![100f64; 20];
+        let mut c = vec![100f64; 30];
         c.extend((1..=10).map(|i| 100. + 3. * i as f64)); // mast to 130
         c.extend((1..=8).map(|i| 130. - 0.5 * i as f64)); // flag to 126
         c.extend([131., 150., 170.]);
         let mut r = ctx(&c.iter().map(|&v| (v + 0.2, v - 0.2, v)).collect::<Vec<_>>());
-        for (i, row) in r.iter_mut().enumerate() { row.volume = Some(if (30..38).contains(&i) { 100. } else { 1000. }); }
+        for (i, row) in r.iter_mut().enumerate() { row.volume = Some(if (40..48).contains(&i) { 100. } else { 1000. }); }
         let x = Ctx::new(&r, &r, &[]);
-        let t = flag_trades(&x, 0, c.len() - 1);
+        let t = flag_trades(&x, 0, c.len() - 1, false, false);
         assert_eq!((t.len(), t[0].reason.as_str()), (1, "half-mast objective"));
         assert!((t[0].legs[0].px - 131.).abs() < 1e-9);
+        assert_eq!(flag_trades(&x, 0, c.len() - 1, false, true).len(), 1); // an 8-day pause
+        assert!(flag_trades(&x, 0, c.len() - 1, true, false).is_empty()); // pole volume not doubled
+        for row in &mut r[29..40] { row.volume = Some(3000.); }
+        let x = Ctx::new(&r, &r, &[]);
+        assert_eq!(flag_trades(&x, 0, c.len() - 1, true, false).len(), 1);
     }
     #[test]
     fn a_dip_to_a_rising_average_is_bought_on_the_turn() {
