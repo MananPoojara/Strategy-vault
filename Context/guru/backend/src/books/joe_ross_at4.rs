@@ -8,7 +8,7 @@ use crate::intraday::{day_trade, Bar1};
 /// One book, one key.
 pub const AT4: &str = "jr_at4";
 /// Cards with an independent reference (authors/conv-1123/jr4-ref); admitted through `joe_ross_rules::reviewed`.
-pub const REVIEWED: &[&str] = &["jr4_cci", "jr4_wagon", "jr4_gaprev"];
+pub const REVIEWED: &[&str] = &["jr4_cci", "jr4_wagon", "jr4_gaprev", "jr4_thrust"];
 
 const HELD: &str = "Held: coded from the book, not yet checked against an independent reference.";
 
@@ -67,10 +67,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Enter the next day, 15 minutes after the open (coded at the open: daily data).",
               "X|Once a low forms above break-even, move the stop just under it, and under each later one, until stopped out (p.179).", X],
             "[4 counted choices; UNVERIFIED] (1) the range average is 9 bars; trending = average and range band both up (down) on the bar; (2) the entry is the next open (daily data); (3) a low = a one-bar pivot low; (4) standard exits until the first such low, then only the printed trail. The book's partial profit has no level or size and is not coded, nor is the move of the stop to break-even that goes with it (pp.175, 179). Replaces held jr_keltner_l/s."),
-        def!("jr4_thrust", "Thrust bar out of a consolidation", "Momentum · Joe Ross AT IV", "Long/Short", AT4,
-            &["F|A bar closing in the top (bottom) 10% of its range, coming out of a consolidation (pp.180-183).",
-              "E|Buy above its high, no later than four bars after it.", X],
-            "[3 counted choices; UNVERIFIED] (1) consolidation as App. C measuring bar; (2) the in-trend origin (1-2-3 and Ross hook) is not coded; (3) standard exits (the book's targets carry no numbers). Replaces held jr_thrust_l/s."),
+        StrategyDef { status: Status::Live, ..def!("jr4_thrust", "Thrust bar out of a consolidation", "Momentum · Joe Ross AT IV", "Long/Short", AT4,
+            &["F|A bar closing in the top (bottom) 10% of its range, coming out of a consolidation (printed pp.205-208, pdf 180-183).",
+              "E|Buy above its high, with no more than four bars between it and the bar that fills.", X],
+            "[4 counted choices; UNVERIFIED] (1) out of a consolidation = a measuring-bar consolidation (App. C) ends on the bar before and the thrust bar goes beyond it; (2) the in-trend origin (1-2-3 and Ross hook) is not coded; (3) no initial stop is stated; (4) standard exits (the book's targets carry no numbers). Replaces held jr_thrust_l/s.") },
         StrategyDef { status: Status::Live, ..def!("jr4_gaprev", "Gap after a turn in the closes", "Reversal · Joe Ross AT IV", "Long/Short", AT4,
             &["F|Lowest close, two higher closes, one lower close (printed pp.220-221, pdf 195-196; mirror at a high).", "E|The next bar opens with a gap up: buy at the open.",
               "X|The mirror pattern (highest close, two lower, one higher, a gap down) closes the long at once and goes short; mirror for a short."],
@@ -290,8 +290,10 @@ fn orders(id: &str, x: &Ctx, to: usize, d: f64, tick: &dyn Fn(usize) -> f64, exp
         "jr4_thrust" => for i in 5..to {
             let Some((_, hi)) = box_at(i - 1) else { continue };
             let r = h[i] - l[i];
-            if r > 0.0 && c[i] >= h[i] - 0.1 * r && h[i] > hi {
-                for k in i + 1..=(i + 4).min(to) {
+            let eps = 1e-9 * h[i].abs();
+            if r > 0.0 && c[i] >= h[i] - 0.1 * r - eps && h[i] > hi {
+                // "never more than four bars between the thrust bar and the bar that fills"
+                for k in i + 1..=(i + 5).min(to) {
                     put(&mut out, k, h[i] + tick(k), f64::NAN);
                     if h[k] > h[i] { break; }
                 }
