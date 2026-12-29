@@ -6,7 +6,14 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip"];
+
+const EMA_DIP: &[&str] = &[
+    "F|\"When an EMA rises, trade that market from the long side.\" \"When the EMA falls ... trade that market from the short side.\" \"When the EMA goes flat ... Do not trade using a trend-following method.\" (13-day EMA, Fig 25-2; p.125-126, PDF p.140-141)",
+    "E|\"Buy when prices dip near or slightly below the moving average.\" Short: \"Sell short when prices rally toward or slightly above the EMA\" (p.125)",
+    "X|\"place a protective stop below the latest minor low and move the stop to the break-even point as soon as prices close above their EMA.\" Short: above the latest minor high; lower it when prices close below the EMA (p.125)",
+    "X|[Book silent] No profit target: the trade is also closed at the next open after the EMA turns against it.",
+];
 
 const ADX_WAKE: &[&str] = &[
     "E|\"Cuando el ADX sube cuatro puntos (p.e., de 9 a 13) desde el punto más profundo alcanzado por debajo de ambas líneas Direccionales ... Compre si +DI va por encima\" (PDF p.172-173): buy when the ADX rises four points from its lowest value below both lines and +DI is on top; sell short when -DI is on top",
@@ -80,6 +87,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![
         d("eltfl_adx_wake", "Directional System: ADX wakes up from below both lines (13-day, rise of 4 points)", "Sec 27 · Directional System", "Long/Short", Live, false, ADX_WAKE,
           "[Declared readings] The source is the Spanish edition (Vivir del trading, PDF p.172-173). Four unstated choices: the stop is the lowest low (highest high) of the days the ADX was below both lines; one day below both lines is enough; besides the stop, the trade is closed when the two Directional lines cross against it (rule 1); daily bars. DI and ADX use Wilder smoothing (p.169 says any moving average). The stop can come from an earlier spell below the lines if no 4-point rise came in between. Entry at the close of the signal day. The book prints no result."),
+        d("eltfl_ema_dip", "13-day EMA: buy the dip to a rising average, sell the rally to a falling one", "Sec 25 · Moving Averages", "Long/Short", Live, false, EMA_DIP,
+          "p.125-126. Four unstated choices: the order is a limit at the previous close's 13-day EMA ('near' = option near, percent beyond the average); it fills at that price, or at the open if the day opens beyond it; a minor low (high) is a bar with a higher low (lower high) on each side, and the stop is one tick beyond the latest one beyond the fill price; the trade is also closed at the next open after the EMA turns against it. Rising = above the previous day's value; an unchanged value is flat (no new order). Break-even: from the bar after a close beyond both the EMA and the entry price. Book prints no result."),
         d("eltfl_fi2", "Force Index 2-day EMA · 13-day EMA trend, trailing stop entry", "Sec 42 · Force Index", "Long/Short", Live, true, FI2,
           "pp.227-232. Book prints no test results. 'Turns negative' = 2-day EMA of Force Index crosses from >= 0 to < 0 on the close while the 13-day EMA rose that day. Buy stop fills at the open on a gap, else at the stop; protective stop is active from the day after entry. Needs volume (NIFTY 50 from 2000). India = instrument swap only."),
         d("eltfl_ts_elderray", "Triple Screen (1993) · weekly MACD-Histogram + daily Elder-ray", "Sec 43 · Triple Screen", "Long/Short", Live, false, TS_ER,
@@ -107,6 +116,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "eltfl_adx_wake" => ("el_directional", "Elder Directional System", "ADX wake-up, 4 points"),
+        "eltfl_ema_dip" => ("el_ema_dip", "Elder 13-day EMA", "Buy the dip / sell the rally"),
         "eltfl_fi2" => ("el_force_index", "Elder Force Index", "13-day EMA trend, trailing stop (1993)"),
         "eltfl_ts_elderray" => ("el_triple_screen", "Elder Triple Screen", "1993 · Elder-ray"),
         "eltfl_ts_fi" => ("el_triple_screen", "Elder Triple Screen", "1993 · Force Index (not testable)"),
@@ -123,6 +133,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "eltfl_adx_wake" => Some(vec![
             p("n", "Directional System days", 13., 5., 40., 1.),
             p("rise", "ADX rise from its low, points", 4., 1., 15., 0.5),
+        ]),
+        "eltfl_ema_dip" => Some(vec![
+            p("ema", "Trend EMA length", 13., 5., 30., 1.),
+            p("near", "Order this many percent before the EMA (0 = at it, negative = beyond it)", 0., -2., 2., 0.25),
+            p("ticks", "Ticks beyond the minor low or high for the stop", 1., 0., 2., 1.),
         ]),
         "eltfl_fi2" => Some(vec![
             p("ema", "Trend EMA length", 13., 5., 30., 1.),
@@ -176,6 +191,47 @@ fn adx_wake(x: &Ctx, from: usize, to: usize, n: usize, rise: f64) -> Vec<Trade> 
     pos.done(to, x.c[to])
 }
 
+/// p.125: limit order at the EMA in the direction of its slope, stop beyond the latest minor low/high, break-even after a
+/// close beyond the EMA, out at the next open once the EMA turns against the trade.
+fn ema_dip(x: &Ctx, from: usize, to: usize, n: usize, near: f64, off: f64) -> Vec<Trade> {
+    let e = ema(&x.c, n);
+    let slope = |i: usize| if i == 0 { 0.0 } else if e[i] > e[i - 1] { 1.0 } else if e[i] < e[i - 1] { -1.0 } else { 0.0 };
+    let mut pos = crate::books::tselhs::Book::new();
+    let (mut stop, mut why) = (f64::NAN, "stop beyond the latest minor low or high");
+    for t in from.max(1)..=to {
+        if pos.side() != 0.0 && slope(t - 1) == -pos.side() { pos.exit(t, x.o[t], "EMA turned against the trade · next open"); }
+        let d = slope(t - 1);
+        if pos.side() == 0.0 && d != 0.0 {
+            // long: buy limit; `d *` mirrors every comparison for shorts
+            let lim = e[t - 1] * (1.0 + d * near / 100.0);
+            let touch = if d > 0.0 { x.l[t] <= lim } else { x.h[t] >= lim };
+            if touch {
+                let px = if d * (x.o[t] - lim) < 0.0 { x.o[t] } else { lim };
+                let extreme = if d > 0.0 { &x.l } else { &x.h };
+                let found = (1..t.saturating_sub(1)).rev()
+                    .filter(|&k| d * (extreme[k - 1] - extreme[k]) > 0.0 && d * (extreme[k + 1] - extreme[k]) > 0.0)
+                    .map(|k| extreme[k] - d * off).find(|s| d * (px - s) > 0.0);
+                if let Some(s) = found {
+                    pos.enter(d, t, px, "limit");
+                    stop = s;
+                    why = "stop beyond the latest minor low or high";
+                }
+            }
+        }
+        let d = pos.side();
+        if d == 0.0 { continue; }
+        let entry_bar = pos.entry_bar() == Some(t);
+        if if d > 0.0 { x.l[t] <= stop } else { x.h[t] >= stop } {
+            let px = if !entry_bar && d * (x.o[t] - stop) < 0.0 { x.o[t] } else { stop };
+            pos.exit(t, px, why);
+        } else if d * (x.c[t] - e[t]) > 0.0 && d * (x.c[t] - pos.entry_px()) > 0.0 && d * (pos.entry_px() - stop) > 0.0 {
+            stop = pos.entry_px();
+            why = "break-even stop";
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
 fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if super::elcim::validate_with(&schema, p).is_some() || from > to || to >= x.c.len() {
@@ -186,6 +242,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let both: &[f64] = &[1.0, -1.0];
     let never = |_: usize, _: f64| false;
     match id {
+        "eltfl_ema_dip" => Some(ema_dip(x, from, to, u("ema"), g("near"), g("ticks") * tick(x))),
         "eltfl_adx_wake" => Some(adx_wake(x, from, to, u("n"), g("rise"))),
         "eltfl_fi2" => {
             let e = ema(&x.c, u("ema"));
@@ -259,6 +316,25 @@ mod tests {
         let h = macd_hist(&v, 12, 26, 9);
         let want = if h[k] > h[k - 1] { 1 } else if h[k] < h[k - 1] { -1 } else { 0 };
         assert_eq!(live[i], want);
+    }
+    #[test]
+    fn ema_dip_limit_stop_and_breakeven() {
+        // rising series with one minor low at bar 25 (low 118), a dip to the EMA at 30, a close above it, then a fall
+        let mut r: Vec<Row> = (0..34).map(|i| {
+            let c = 100.0 + i as f64;
+            Row { ticker: "SPY".into(), date: format!("2001-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: c, high: c + 1.0, low: c - 1.0, close: c, volume: Some(1.0) }
+        }).collect();
+        r[25].low = 118.0;
+        r[30].low = 115.0;
+        r[30].close = 100.0; r[30].low = 99.0; // EMA falls at 30, entry bar
+        let x = Ctx::new(&r, &r, &[]);
+        let e = ema(&x.c, 13);
+        let t = run("eltfl_ema_dip", &x, 15, 33, &Params::new()).unwrap();
+        assert_eq!(t[0].legs[0].i, 30);
+        assert!((t[0].legs[0].px - e[29]).abs() < 1e-9);
+        // entry bar trades through the stop below the minor low at 25
+        assert_eq!(t[0].exit_i, 30);
+        assert!((t[0].exit_px - 117.99).abs() < 1e-9);
     }
     #[test]
     fn fi2_trailing_buy_stop_tick_stop_and_exit() {
