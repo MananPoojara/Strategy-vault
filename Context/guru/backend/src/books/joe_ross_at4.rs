@@ -8,7 +8,7 @@ use crate::intraday::{day_trade, Bar1};
 /// One book, one key.
 pub const AT4: &str = "jr_at4";
 /// Cards with an independent reference (authors/conv-1123/jr4-ref); admitted through `joe_ross_rules::reviewed`.
-pub const REVIEWED: &[&str] = &["jr4_cci"];
+pub const REVIEWED: &[&str] = &["jr4_cci", "jr4_wagon", "jr4_gaprev"];
 
 const HELD: &str = "Held: coded from the book, not yet checked against an independent reference.";
 
@@ -39,10 +39,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|Prior trend, a flat consolidation, a breakout against the trend, then one with it, then a retracement back to the consolidation (pp.92-95).",
               "E|Enter on the second breakout with the trend.", X],
             "[4 counted choices; UNVERIFIED] (1) consolidation as App. C measuring bar; (2) prior trend = the 20-bar close change before it; (3) the retracement must reach the broken edge; (4) the sequence expires after 20 bars; standard exits. Replaces held jr_second_l/s."),
-        def!("jr4_wagon", "High wagon: signal bar above the 40-bar average", "Trend following · Joe Ross AT IV", "Long", AT4,
+        StrategyDef { status: Status::Live, ..def!("jr4_wagon", "High wagon: signal bar above the 40-bar average", "Trend following · Joe Ross AT IV", "Long", AT4,
             &["F|SMA(40) of closes; signal bar wholly above it with the close in the upper half, or at least 80% of its range above it with the close in the upper third (pp.96-99).",
               "E|Buy the break of the signal bar's high on the next bar.", X],
-            "[3 counted choices; UNVERIFIED] (1) 'prices swing around a flat average' = the average not above its value 10 bars ago; (2) the 45-degree limit depends on the chart scale and is not applied; (3) standard exits. Related live cards: jr_camelback."),
+            "[4 counted choices; UNVERIFIED] (1) 'prices swing around a flat average' = the average not above its value 10 bars ago; (2) the 45-degree limit depends on the chart scale and is not applied; (3) standard exits; (4) the buy order works on the next bar only. Related live cards: jr_camelback.") },
         def!("jr4_gapfade", "Opening gap near a consolidation: fade to the prior close", "Mean reversion · Joe Ross AT IV", "Long/Short", AT4,
             &["F|A large opening gap inside or just outside a consolidation (pp.101-104).", "E|Against the gap at the open.", "X|Target the prior close, the same day."],
             "[4 counted choices; UNVERIFIED] (1) large = at least 0.5 x ATR(14); (2) just outside = within 0.25 x ATR(14) of the consolidation (App. C measuring bar); (3) no stop is stated; (4) out at the close if the target is not reached (the book says the reaction is sometimes a day late). Twins to compare: jr_ambush (gap fade, fixed ticks)."),
@@ -69,9 +69,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|A bar closing in the top (bottom) 10% of its range, coming out of a consolidation (pp.180-183).",
               "E|Buy above its high, no later than four bars after it.", X],
             "[3 counted choices; UNVERIFIED] (1) consolidation as App. C measuring bar; (2) the in-trend origin (1-2-3 and Ross hook) is not coded; (3) standard exits (the book's targets carry no numbers). Replaces held jr_thrust_l/s."),
-        def!("jr4_gaprev", "Gap after a turn in the closes", "Reversal · Joe Ross AT IV", "Long/Short", AT4,
+        StrategyDef { status: Status::Live, ..def!("jr4_gaprev", "Gap after a turn in the closes", "Reversal · Joe Ross AT IV", "Long/Short", AT4,
             &["F|Lowest close, two higher closes, one lower close (pp.195-196; mirror at a high).", "E|The next bar opens with a gap up: buy.", X],
-            "[3 counted choices; UNVERIFIED] (1) lowest close = of 20 bars; (2) gap = open above the previous high; (3) standard exits."),
+            "[3 counted choices; UNVERIFIED] (1) lowest close = of 20 bars; (2) gap = open above the previous high; (3) standard exits.") },
         def!("jr4_intragap", "Intraday: gap to a new 3-day high, pullback, breakout of a consolidation", "Day trading · Joe Ross AT IV", "Long/Short", AT4,
             &["F|The day opens above the high of the last three days; the pullback reaches at least the middle of a consolidation of those days (pp.200-203; mirror below the low).",
               "E|A consolidation then forms today: buy the break of its high.",
@@ -175,9 +175,10 @@ fn orders(id: &str, x: &Ctx, to: usize, d: f64, tick: &dyn Fn(usize) -> f64) -> 
         },
         "jr4_wagon" if d > 0.0 => for i in 49..to {
             let (m, r) = (avg(&c, i, 40), h[i] - l[i]);
-            if m <= avg(&c, i - 10, 40) || r <= 0.0 { continue; }
-            let full = l[i] > m && c[i] >= l[i] + r / 2.0;
-            let most = (h[i] - m) / r >= 0.8 && c[i] >= l[i] + r * 2.0 / 3.0;
+            let eps = 1e-9 * m.abs(); // exact ties must not be decided by rounding noise
+            if m - avg(&c, i - 10, 40) <= eps || r <= 0.0 { continue; }
+            let full = l[i] - m > eps && c[i] >= l[i] + r / 2.0 - eps;
+            let most = h[i] - m >= 0.8 * r - eps && c[i] >= l[i] + r * 2.0 / 3.0 - eps;
             if full || most { put(&mut out, i + 1, h[i] + tick(i + 1), f64::NAN); }
         },
         "jr4_gapfade" => for k in 15..=to {
