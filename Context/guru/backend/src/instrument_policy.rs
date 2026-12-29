@@ -4080,7 +4080,7 @@ mod tests {
     fn ats_review_admits_exact_ids_on_reviewed_symbols_only() {
         use crate::books::ats;
         let cat=ats::catalogue();
-        let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)&&!cbp_us(d)).map(|d|d.id).collect(); // intraday phase 1 ids: own test; CBP: connors-final
+        let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)&&!cbp_us(d)&&!options_p2(d)).map(|d|d.id).collect(); // intraday phase 1 ids: own test; CBP: connors-final
         assert_eq!(admitted.len(),ats::REVIEWED_DAILY.len());
         assert!(admitted.iter().all(|id|ats::REVIEWED_DAILY.contains(id)));
         let ok=|id:&'static str,t:&str|check(&def(id,"ats"),t,false).is_none();
@@ -4180,7 +4180,7 @@ mod tests {
     #[test]
     fn btp_review_admits_exact_ids_on_index_and_etf_only() {
         let cat=crate::books::btp::catalogue();
-        let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)&&!cbp_us(d)).map(|d|d.id).collect(); // intraday wave 1 ids: own test; CBP: connors-final
+        let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)&&!cbp_us(d)&&!options_p2(d)).map(|d|d.id).collect(); // intraday wave 1 ids: own test; CBP: connors-final
         assert_eq!(admitted,crate::books::btp::REVIEWED_DAILY);
         for d in cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)&&!cbp_us(d)) { if crate::intraday_ep6::held_note(d.id,"SPY").is_some() {continue;} // K59 #243: held (intraday_ep6::HELD)
             let stock=crate::books::btp::STOCK_ADMITTED.contains(&d.id) || open_all(d); // open-all 23 Oct 2026
