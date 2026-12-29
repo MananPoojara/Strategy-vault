@@ -366,8 +366,9 @@ fn double(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     for t in from..=to {
         if let Some((a, stop)) = order.take() { if x.o[t] < limit { pos = Some((t, stop, a)); } }
         if let Some((e, stop, a)) = pos {
-            let hit = if dir * x.o[t] <= dir * stop { Some((x.o[t], "stop")) } else if (dir > 0. && x.l[t] <= stop) || (dir < 0. && x.h[t] >= stop) { Some((stop, "stop")) }
-                else if id == DBR { (x.h[t] >= limit).then(|| (x.o[t].max(limit), "target")) }
+            let hit = if dir * x.o[t] <= dir * stop { Some((x.o[t], "stop")) } else if id == DBR && x.o[t] >= limit { Some((x.o[t], "target")) } // open at or past the limit first (R4 #910)
+                else if (dir > 0. && x.l[t] <= stop) || (dir < 0. && x.h[t] >= stop) { Some((stop, "stop")) }
+                else if id == DBR { (x.h[t] >= limit).then_some((limit, "target")) }
                 else if t == e + 252 { Some((x.c[t], "one year")) } else { None };
             if let Some((px, why)) = hit { out.push(mk(e, a, t, px, why, false)); pos = None; }
         }
@@ -654,6 +655,14 @@ mod tests {
         assert!(t.len() == 1 && t[0].reason == "target" && (t[0].exit_px - 82.07).abs() < 0.001, "{} {:?}", t.len(), t.first().map(|q| q.exit_px));
         let p: Params = [("gain".to_string(), 20.)].into_iter().collect();
         assert!(run(DBR, &x, 0, r.len() - 1, &p).unwrap().is_empty()); // resistance is only 11% above the breakout
+        // a day that opens above the limit and then falls through the stop sells at the open
+        let q = &t[0];
+        let mut r2 = r.clone();
+        let k = q.exit_i;
+        (r2[k].open, r2[k].high, r2[k].low) = (83., 84., 60.);
+        let y = Ctx::new(&r2, &r2, &[]);
+        let u = run(DBR, &y, 0, r2.len() - 1, &Params::new()).unwrap();
+        assert!(u[0].reason == "target" && u[0].exit_i == k && (u[0].exit_px - 83.).abs() < 0.001, "{:?} {}", u[0].exit_px, u[0].reason);
     }
 
     #[test]
