@@ -1,8 +1,8 @@
 //! RAR leftovers (rows listed as "remaining" in library/rrb3/README.md and library/rar77 / rar76 READMEs) that could NOT be run:
 //! catalogue entries only, so the vault shows them with the exact reason. Sources (research drive, read in place, read-only) are
 //! named per entry. Book id `rrlft`. Notes: library/rrlft/README.md. The runnable leftovers are modules mxswg, jlmms, bfm2c, tltdr.
-//! Exception: rrlft_trendywendy runs (re-opened 2 Nov 2026, titles lane K20, lead decision 138): its MACD cross and ATR
-//! parabolic trail stand alone; the price-unit stop and get-flat exit are held. Independent check authors/titles-1030/K20w/k20_ref.py.
+//! Exception: rrlft_trendywendy runs (re-opened 2 Nov 2026, titles lane K20, lead decision 138): R4 #1240 (8): runs the
+//! whole program through finfu::sp_u; present=1 = the earlier entries + trail, checked by authors/titles-1030/K20w/k20_ref.py.
 use crate::books::sctraub::wilder_from;
 use crate::books::rrsim::{g, o, pd, run_ts, sdef, sma, true_range, xavg, A, P};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
@@ -14,8 +14,7 @@ No market, bar size or test is stated, so it runs on daily indices, ETFs and sto
 The trail is the code's own variables: on the first bar the position is held at the close, stop = Low - 2.25 x AvgTrueRange(5) (5-bar average of the true range), AF = 0.0025, trade high = High; \
 afterwards the trade high rises with each new High, stop = stop + AF x (trade high - stop), and AF grows by 0.0025 (to at most 0.6) on a bar that made a new trade high; the stop is never above that bar's Low; \
 sell next bar on that stop (shorts mirror with Lows/Highs). UseLimitOrders(False) and ProfitTarget(0) are the printed inputs, so there are no limit entries or targets. \
-HELD (lead decisions 19 and 138): 'SETSTOPLOSS(StopAmount * BIGPOINTVALUE)' with StopAmount 1 and the 'LX Flat'/'SX Flat' exits armed by MAXPOSITIONPROFIT >= GetFlatAmount x BIGPOINTVALUE \
-(GetFlatAmount 1) are price-unit amounts of an unstated instrument and are not converted, so the card has neither; a position closes only at the trail or on a reversal.";
+The same program as finfu_spu (SP_U.txt), run by the same code (R4 #1240 (8)): 'SETSTOPLOSS(StopAmount * BIGPOINTVALUE)' on the entry bar and the 'LX Flat'/'SX Flat' exits are applied, their price-unit amounts scaled by the entry price / 1000 (R4 #340); present=1 leaves both out (the run before 29 Dec 2026).";
 
 const SCHAFF_NOTE: &str = "Source: USB HDD 1/MetaStock/@Systems & Indicators/Schaffer Cycle for MS (Formula, System and Expert).rar, section 'Expert with the modification' (printed code, no market, test or result). \
 Two labelled choices: (1) an expert symbol names no fill, so it fills at the next bar's open (R4 #469 (a)); (2) State going straight from long to short (or back) reverses the position, although only the Enter symbol of the new side shows. \
@@ -34,7 +33,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"If iMP <> 1 and iDiff CROSS OVER 0 and CLOSE > average(CLOSE, BuyAvg) then ... BUY (\\\"B\\\") NumContracts CONTRACT NEXT BAR MARKET\" (iMACD = MACD(CLOSE, FastLength 7, SlowLength 10); iAvg = XAverage(iMACD, MACDLength 4); iDiff = iMACD - iAvg; BuyAvg 5)",
               "E|\"If iMP <> - 1 and iDiff CROSS UNDER 0 and CLOSE < average(CLOSE, SellAvg) then ... SELL SHORT (\\\"S\\\") NumContracts CONTRACT NEXT BAR MARKET\" (SellAvg 5; an opposite entry reverses)",
               "X|\"If iMP[1] <> 1 then begin iStopPrice = LOW - AvgTrueRange(ATRLength) * NumATRs; iAF = afStep; iTradeHH = HIGH; end ELSE begin If HIGH > iTradeHH then iTradeHH = HIGH; iStopPrice = iStopPrice + iAF * (iTradeHH - iStopPrice); If iTradeHH > iTradeHH[1] and iAF < afLimit then iAF = iAF + MINLIST(afStep, afLimit - iAF); end; If iStopPrice > LOW then iStopPrice = LOW; SELL (\\\"LX\\\") NumContracts CONTRACT NEXT BAR iStopPrice STOP\" (ATRLength 5, NumATRs 2.25, afStep .0025, afLimit 0.6; shorts mirror with HIGH and BUY TO COVER)",
-              "X|HELD: \"SETSTOPLOSS (StopAmount * BIGPOINTVALUE)\" (StopAmount 1) and the 'LX Flat' / 'SX Flat' exits armed by \"MAXPOSITIONPROFIT >= (GetFlatAmount * BIGPOINTVALUE)\" (GetFlatAmount 1): price-unit amounts, not converted (decisions 19, 138)"],
+              "X|\"SETSTOPLOSS (StopAmount * BIGPOINTVALUE)\" (StopAmount 1), and the 'LX Flat' / 'SX Flat' market exits once \"MAXPOSITIONPROFIT >= (GetFlatAmount * BIGPOINTVALUE)\" (GetFlatAmount 1) on an opposite cross; [declared, R4 #340] each amount is entry price x amount / 1000"],
             TW_NOTE),
         sdef(BOOK, "rrlft_checkmate", "Checkmate (traderstech.net) ADX(18) 20-cross breakout", "RAR leftovers (not runnable)", "Long/Short",
             Status::NeedsData("EUR/USD forex intraday bars, and the bar size is not stated (decision 229 (8), lane K53 re-read): Code.txt and checkmate_opencode_.txt print no bar size, and the product's only tests are 'Report EURUSD 1 Min.mht', 'Report EURUSD 5 Min.mht' and 'Report EURUSD 15 Min.mht', three sizes with none named as the system's. Choosing one would be an invented reading, so it is held"),
@@ -78,6 +77,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         pd("buyavg", "BuyAvg: close above its N-day average", 5., 1., 50., 1.), pd("sellavg", "SellAvg: close below its N-day average", 5., 1., 50., 1.),
         pd("atr_n", "ATRLength", 5., 1., 50., 1.), pd("atr_k", "NumATRs: first stop this many ATRs beyond the bar", 2.25, 0.25, 10., 0.25),
         pd("af_step", "afStep", 0.0025, 0.0005, 0.1, 0.0005), pd("af_lim", "afLimit", 0.6, 0.01, 1., 0.01),
+        pd("stop", "StopAmount: stop loss on the entry day, price x this / ref", 1., 0., 100., 0.5), pd("flat", "GetFlatAmount: profit that arms the LX/SX Flat exit, price x this / ref", 1., 0., 100., 0.5),
+        pd("ref", "Price scale of the two printed amounts (R4 #340: amount x entry price / ref)", 1000., 1., 100000., 100.), pd("stay", "1 = the stop loss stays on after the entry day", 0., 0., 1., 1.),
+        pd("present", "1 = entries and ATR trail only, without the stop loss and Flat exits (the run before R4 #1240)", 0., 0., 1., 1.),
     ])
 }
 
@@ -194,6 +196,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let n = |k: &str, d: f64| g(p, k, d).round().max(1.) as usize;
     if id == "rrlft_commando2" { return Some(commando(x, from, to, g(p, "bpv", 50.).max(1.))); }
     if id == "rrlft_schaff" { return Some(schaff(x, from, to, n("cycle", 10.), n("sh", 23.), n("lg", 50.))); }
+    if g(p, "present", 0.) < 0.5 {
+        // the whole program, shared with finfu_spu
+        let mut q = p.clone();
+        for (mine, theirs) in [("atr_n", "atr"), ("atr_k", "natr"), ("af_step", "afstep"), ("af_lim", "aflimit")] {
+            if let Some(&v) = p.get(mine) { q.insert(theirs.to_string(), v); }
+        }
+        return Some(super::finfu::sp_u(x, from, to, &q));
+    }
     let (fe, se) = (xavg(c, n("fast", 7.)), xavg(c, n("slow", 10.)));
     let macd: Vec<f64> = fe.iter().zip(&se).map(|(a, b)| a - b).collect();
     let sig = xavg(&macd, n("sig", 4.));
@@ -287,6 +297,14 @@ fn schaff(x: &Ctx, from: usize, to: usize, cycle: usize, sh: usize, lg: usize) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn trendywendy_is_the_sp_u_program() {
+        let r = super::super::sctraub::tests::bars(1500);
+        let x = Ctx::new(&r, &r, &[]);
+        let all = |id: &str, p: &Params| format!("{:?}", if id == "finfu_spu" { super::super::finfu::run(id, &x, 0, r.len() - 1, p) } else { run(id, &x, 0, r.len() - 1, p) });
+        assert_eq!(all("rrlft_trendywendy", &Params::new()), all("finfu_spu", &Params::new()));
+        assert_ne!(all("rrlft_trendywendy", &Params::new()), all("rrlft_trendywendy", &Params::from([("present".to_string(), 1.)])));
+    }
     #[test]
     fn trendywendy_trails_and_reverses() {
         let r = super::super::sctraub::tests::bars(2500);
