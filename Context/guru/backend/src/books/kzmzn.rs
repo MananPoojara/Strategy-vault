@@ -82,6 +82,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kzmzn_fibfo" => Some(vec![p("low", "Buy: the level crosses above the oscillator (opt1)", -0.3, -4., 4., 0.1), p("high", "Sell: the oscillator crosses above (opt2)", 0.3, -4., 4., 0.1)]),
         "kzmzn_inertia" => Some(vec![p("reg", "Inertia regression periods (9)", 9., 2., 50., 1.), p("rvi", "RVI periods (17)", 17., 2., 50., 1.), p("avg", "Average of Inertia, exponential (13)", 13., 2., 50., 1.), p("sd", "Standard deviation length inside the RVI (not printed; Dorsey 1993: 10)", 10., 2., 50., 1.)]),
         "kzmzn_karnish_fosc" => Some(vec![p("n", "Forecast Oscillator periods (13)", 13., 2., 50., 1.), p("low", "Buy: the level crosses above the oscillator (-3.4)", -3.4, -15., 0., 0.1), p("high", "Sell: the oscillator crosses above (3.4)", 3.4, 0., 15., 0.1)]),
+        "kzmzn_hv_nr4_or_ib" => { let mut v = Vec::new(); crate::intraday_ep6::add_param(id, &mut v); Some(v) }
         _ => k9_params(id),
     }
 }
@@ -384,7 +385,8 @@ fn k2_catalogue() -> Vec<StrategyDef> {
             "E|\"Enter long: Cross(-3.4,ForecastOsc(CLOSE,13))\" (p.314)", "X|\"Enter short: Cross(ForecastOsc(CLOSE,13),3.4)\"; \"I always trade the following day's opening\""], K2_FO),
         d("kzmzn_hv_nr4_or_ib", "Historical volatility 5/99 under 0.5 with an NR4 or inside day (Connors-Raschke exploration): next day's breakout, out on day 3", "Long/Short", &[
             "E|\"Filter: ColA < 0.5 AND (ColB = 1 OR ColC = 1)\"; \"The high and low are displayed ... to determine the entry points\" (p.586)",
-            "X|Protective stop at the other extreme of the setup day; out at the close of day 3 (not printed: the choices of the Connors NR4 card)"],
+            "X|Protective stop at the other extreme of the setup day; out at the close of day 3 (not printed: the choices of the Connors NR4 card)",
+            "F|Where one day reaches both levels, the 1-minute bars decide the order (SPY, SPX, and NIFTY where held); other markets use the daily-bar order. Not published on DJI, like the near twin sprfs_hvr_nr4ib."],
             "[3 unstated choices, unverified] The page prints only the screen. (1) Stop orders for the next day only, one tick above the high and below the low; (2) protective stop at the opposite one; (3) exit at the close of day 3."),
     ]
 }
@@ -604,7 +606,7 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
     let mut f = |src: &str| eng.eval_src(src).map(|v| v.to_vec()).unwrap_or_else(|_| vec![f64::NAN; n]);
     if id == "kzmzn_hv_nr4_or_ib" {
         let s = f("Std(Log(C/Ref(C,-1)),5)/Std(Log(C/Ref(C,-1)),99)<0.5 AND (H-L<Ref(LLV(H-L,3),-1) OR (H<Ref(H,-1) AND L>Ref(L,-1)))");
-        return Some(super::sprfs::nr4_trades_ep6(x, from, to, x.market_tick(), 3, &|t| s[t] == 1., false));
+        return Some(super::sprfs::nr4_trades_ep6(x, from, to, x.market_tick(), 3, &|t| s[t] == 1., crate::intraday_ep6::on(id, p)));
     }
     let flat = vec![false; n];
     let (sig, reverse) = match id {

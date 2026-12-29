@@ -224,7 +224,7 @@ pub const IDS: &[&str] = &[
     // Pruitt & Hill's pattern breakout on the pbwts order simulator (books::pbwts sim_ep6)
     "putg_pattern_vbo",
     // Pierce's NR4 stop entries (books::sprfs nr4_trades_ep6: the entry bar's two stops and the protective stop)
-    "sprfs_nr4ib", "sprfs_hvr_nr4ib", "sprfs_hvr_nr4",
+    "sprfs_nr4ib", "sprfs_hvr_nr4ib", "sprfs_hvr_nr4", "kzmzn_hv_nr4_or_ib",
     // Chong's pyramid (books::rcmm day_walk), Lien's CCI trade (books::kllien cci_walk)
     "rcmm_20", "rcmm_55", "klhpt_cci_right", "klhpt_rsi_coaster",
     // part B (lane K63): Lindsay's Trident (stop_target), Dorfman's 3-EMA turn (books::vrsdd manage_ep6)
@@ -332,6 +332,7 @@ const SPX179_INDIA: &str = "Not published on this index (decisions #179, #246, l
 /// #246 (a): SPX-point rules whose RESOLVED result fails #177b (SPX vs tradable SPY with the points scaled, 2014-2025); SPX is
 /// their only ticker, so nothing is published.
 const CASH177B: &str = "Held (decisions #177b, #246, lane K59): the SPX result is withheld. On tradable SPY with the book's S&P points scaled by the trailing 250-day SPX/SPY ratio, the minute-resolved rule fails the cash-vs-tradable check over 2014-2025 (opposite sign, or SPX more than 3x SPY), and SPX is this rule's only ticker, so no results are published.";
+const DJI_TWIN_NOTE: &str = "Not published on DJI: its daily open, high and low come from old component prints. The near twin (sprfs_hvr_nr4ib) failed the check against the tradable DIA (#179); this card follows it and was not checked separately.";
 const AMB: &str = "Held (decision #243, lane K59): on SPX's real 1-minute bars one of its 11-12 trades in the minute window (8.3-9.1%) is decided inside a single minute that reaches two of its levels without opening through exactly one of them, above decision #175's 5% limit, so the same-day order cannot be resolved and no results are published.";
 const THIN: &str = "Held (decision #243, lane K59): more than 5% of its trades enter at a stop or limit level and reach an exit level the same day, so the daily bar cannot say which came first (#240), and fewer than 10 of its trades fall inside the 1-minute window, so the order cannot be resolved on real minutes. No results are published.";
 const WINDOW_NOTE: &str = "Not published on this ticker (decision #243 (c), lane K59): the daily-bar convention changes this rule's result materially against the real 1-minute order, so only the minute-resolved window of the 1-minute tickers (SPY, SPX, NIFTY 50, NIFTYBANK) is published.";
@@ -362,6 +363,7 @@ pub fn held_note(id: &str, ticker: &str) -> Option<&'static str> {
         if ticker == "SPX" { return Some(SPX179_NOTE); }
         if matches!(ticker, "NIFTY 50" | "NIFTYBANK" | "NIFTY BANK") { return Some(SPX179_INDIA); }
     }
+    if id == "kzmzn_hv_nr4_or_ib" && ticker == "DJI" { return Some(DJI_TWIN_NOTE); }
     if id == "lwdtfo_vb_open" && !matches!(ticker, "SPY" | "SPX" | "NIFTY 50" | "NIFTYBANK" | "NIFTY BANK") { return Some(VB_OPEN_NOTE); }
     (WINDOW_ONLY.contains(&id) && !matches!(ticker, "SPY" | "SPX" | "NIFTY 50" | "NIFTYBANK" | "NIFTY BANK")).then_some(WINDOW_NOTE)
 }
