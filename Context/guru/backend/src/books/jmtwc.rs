@@ -225,7 +225,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let mut v = vec![ParamDef { key: "hold", label: "Days held (book prints 1, 3, 5, 10)", def: 10., min: 1., max: 20., step: 1. }];
     // Pring's versions of the same patterns (D012176 p.357-377), all off by default.
     if (0..=3).contains(&k) { v.push(p("confirm", "1 = only after the next close confirms, entered at that close (Pring p.359, p.368)", 1.)); }
-    if k <= 1 { v.push(p("shadow", "1 = the lower shadow at least twice the body, instead of the range test (Pring p.359)", 1.)); }
+    if k <= 1 { v.push(p("close_half", "1 = close above half of the day's range, instead of the range test (Rotella pdf 321-322)", 1.));
+        v.push(p("shadow", "1 = the lower shadow at least twice the body, instead of the range test (Pring p.359)", 1.)); }
     if k == 1 || k == 3 { v.push(p("range", "1 = only when the bar's range is above the average of the 20 bars before (Farley pdf 251; length ours)", 1.));
         v.push(p("stop", "1 = stop one tick outside the pattern bar (Farley pdf 251)", 1.)); }
     if k == 4 || k == 5 { v.push(p("doji", "1 = only with a doji star in the middle (Pring p.364-367)", 1.));
@@ -297,6 +298,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let found = |i: usize| {
         let base = if on("loose") {
             if dir < 0. { x.h[i] == x.h[i - 1] && up(x, i - 1) } else { x.l[i] == x.l[i - 1] && down(x, i - 1) }
+        } else if on("close_half") {
+            x.c[i] - x.l[i] > 0.5 * (x.h[i] - x.l[i]) && if k == 0 { up(x, i) } else { down(x, i) }
         } else if on("shadow") {
             x.o[i].min(x.c[i]) - x.l[i] >= 2. * (x.c[i] - x.o[i]).abs() && x.h[i] > x.l[i] && if k == 0 { up(x, i) } else { down(x, i) }
         } else { signal(k, x, i) };
