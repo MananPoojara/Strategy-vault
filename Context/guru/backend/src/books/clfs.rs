@@ -57,17 +57,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|After five minutes record the day's high and low; their average is the critical line for the rest of the session (pp. 139-; DDF manual).",
               "F|One hour into the session: if there is 'substantially greater activity' above the line than below, the trend of the day is up (take only buy signals); more activity below = down day; no observable difference = sideways day.",
               "F|Also note whether the close of the 60-minute bar is 'significantly' above or below the line; observation may be delayed up to 2.5 hours."],
-            "A filter, not a trading system: it has no entry or exit of its own. Judgement words ('substantially', 'significantly', 'observation') have no numeric definition in the book. Intraday (needs the first 5 and 60 minutes of each session)."),
+            "A filter, not a trading system: it has no entry or exit of its own. Judgement words ('substantially', 'significantly', 'observation') have no numeric definition in the book. Intraday (needs the first 5 and 60 minutes of each session). The same method is coded with our stated choices in clfs_ddf (R4 #1235)."),
         nt("clfs_four_step_method", "Four-step day-trading method (dual oscillators + support/resistance)", "Ch. 5-9, 11-12 · Four steps", Status::NotTestable(FOUR),
             &["F|Step 1: define the major trend of the day with the Directional Day Filter.",
               "F|Step 2: define the minor trend within the major trend (dual-sensitivity oscillators, exhausted corrections).",
               "E|Step 3: enter on a dual stochastic / dual RSI / Percent R signal in the direction of the major trend when the trader's support or resistance point is broken.",
               "X|Step 4: exit at a trailing stop at market-generated support/resistance or on an opposite oscillator signal."],
-            "All examples are 1-2 minute charts of Nasdaq stocks and S&P futures (2000). Support/resistance 'categories' and trend calls are made by the trader; not mechanical."),
+            "All examples are 1-2 minute charts of Nasdaq stocks and S&P futures (2000). Support/resistance 'categories' and trend calls are made by the trader; not mechanical. The same method is coded with our stated choices in clfs_four_step (R4 #1235)."),
         nt("clfs_ddf_breakout", "Directional Day Filter breakout system", "Ch. 13-14 · DDF breakout", Status::NotTestable(DDFBO),
             &["E|Buy above / sell below the intraday range established a chosen number of minutes after the open (the book studies 15-300 minutes and favours 55-110 for QLGC, 65-95 for its 80-stock list) (pp. 235-251).",
               "X|Profit target and stop 'determined by such system testing' for each stock (e.g. PMCS: 75 minutes, $4.25 target, $3 stop — 'examples only'); ch. 13 uses a trailing stop at market-generated support and resistance (p. 245)."],
-            "The book's tables are breakout-frequency statistics (share of days with a one-sided breakout), not trade results. Needs 5-minute stock bars and a complete exit rule."),
+            "The book's tables are breakout-frequency statistics (share of days with a one-sided breakout), not trade results. Needs 5-minute stock bars and a complete exit rule. The same method is coded with our stated choices in clfs_ddf (entry = breakout) (R4 #1235)."),
     ]
 }
 
