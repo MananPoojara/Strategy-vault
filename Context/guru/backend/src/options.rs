@@ -32,6 +32,8 @@ pub struct Q {
     pub bid: f64,
     pub ask: f64,
     pub volume: f64,
+    /// Open interest (US file only; NaN for India). A day's figure is used from the next day (R4 #1192 (2)).
+    pub oi: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -94,9 +96,9 @@ impl Chain {
             let n = |k: usize| f.get(k).and_then(|s| s.parse::<f64>().ok()).unwrap_or(f64::NAN);
             let (expiry, put, strike) = (f.get(1)?.parse().ok()?, *f.get(2)? == "P", n(3));
             Some(if us {
-                Q { expiry, put, strike, us, open: f64::NAN, high: f64::NAN, close: f64::NAN, settle: f64::NAN, bid: n(4), ask: n(5), volume: n(7) }
+                Q { expiry, put, strike, us, open: f64::NAN, high: f64::NAN, close: f64::NAN, settle: f64::NAN, bid: n(4), ask: n(5), volume: n(7), oi: n(8) }
             } else {
-                Q { expiry, put, strike, us, open: n(4), high: n(5), close: n(7), settle: n(8), bid: f64::NAN, ask: f64::NAN, volume: n(9) }
+                Q { expiry, put, strike, us, open: n(4), high: n(5), close: n(7), settle: n(8), bid: f64::NAN, ask: f64::NAN, volume: n(9), oi: f64::NAN }
             })
         }).collect();
         v.sort_by(|a, b| (a.expiry, a.put).cmp(&(b.expiry, b.put)).then(a.strike.total_cmp(&b.strike)));
@@ -429,7 +431,7 @@ mod tests {
 
     #[test]
     fn fills_never_use_untraded_rows() {
-        let india = Q { expiry: 20200326, put: true, strike: 9000.0, us: false, open: 0.0, high: 0.0, close: 866.7, settle: 120.5, bid: f64::NAN, ask: f64::NAN, volume: 0.0 };
+        let india = Q { expiry: 20200326, put: true, strike: 9000.0, us: false, open: 0.0, high: 0.0, close: 866.7, settle: 120.5, bid: f64::NAN, ask: f64::NAN, volume: 0.0, oi: 0.0 };
         assert_eq!(india.fill_close(), None);
         assert_eq!(india.fill_open(), None);
         assert_eq!(india.mark(), Some((120.5, Mark::Settlement)));

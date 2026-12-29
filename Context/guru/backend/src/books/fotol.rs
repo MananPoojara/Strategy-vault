@@ -407,7 +407,7 @@ mod tests {
     /// Most time premium: a call whose price is all intrinsic loses to the strike nearest the close.
     #[test]
     fn time_premium_picks_the_richest_traded_call() {
-        let q = |k: f64, p: f64, v: f64| opt::Q { expiry: 1, put: false, strike: k, us: false, open: p, high: p, close: p, settle: p, bid: f64::NAN, ask: f64::NAN, volume: v };
+        let q = |k: f64, p: f64, v: f64| opt::Q { expiry: 1, put: false, strike: k, us: false, open: p, high: p, close: p, settle: p, bid: f64::NAN, ask: f64::NAN, volume: v, oi: 0.0 };
         let day = [q(90.0, 10.5, 5.0), q(100.0, 3.0, 5.0), q(105.0, 1.0, 5.0), q(110.0, 9.0, 0.0)];
         assert_eq!(most_time_premium(&day, 1, 100.0).map(|(c, p)| (c.strike, p)), Some((100.0, 3.0)), "the untraded 110 call is never compared");
     }

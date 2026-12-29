@@ -9,7 +9,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::books::mpts::sma;
 
-pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */];
+pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */, "fgsmc_max_pain" /* lane K4, R4 #1192, #1220 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, " [Declared conventions, not from the book] A run starts flat; history before the window builds the indicators; an open trade is marked at the window's last close; one unit, no commissions. Index, ETF and stock runs (US and India) are a declared application where the book used another market; cash-index shorts are hypothetical.") }; }
@@ -104,6 +104,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|long 1 call wing, short 2 at-the-money calls, long 1 call wing, next month's expiry: \"Aug 103-106-109 call butterfly\" with DIA at 106.48 in late July (p.312)",
               "X|held to the last trading day before expiry (p.313-318), sold at that close"],
             note!("Choices: (1) flat = each average moved under 1% over 5 days; (2) ADX(14); (3) wings 3% from the body (3 points on the book's 106 DIA); (4) no early close. One position at a time, real option prices.")),
+        live("fgsmc_max_pain", "Max pain: trade toward the max pain strike into option expiry", "Sentiment · max pain (p.178; The Index Trading Course p.237-239)", "fgsmc", "Long/Short", false,
+            &["F|\"On the day an option's front month contracts expire, an optionable stock will close at a price that will lose the most people the most money\" (The Stock Market Course, pdf p.199)",
+              "F|\"compute the dollar value of all open contracts\" at each strike; \"The maximum pain occurs where the total value is the lowest\" (The Index Trading Course, p.237-238)",
+              "E|Four days before the monthly expiry (the book's example, p.238): at the close buy if the max pain strike is above the close, sell short if below",
+              "X|at the close of the expiry day"],
+            note!("The second book warns it is \"not reliable or consistent enough to use as a stand-alone tool\". Open interest is that of the day before the entry. Readings not printed: the trade on the underlying toward the strike, fill at the close, no smallest distance (option). SPY, QQQ and IWM monthly options only.")),
     ]
 }
 
@@ -118,6 +124,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fgsmc_ma50_200" => ("fgsmc_ma50_200", "Fontanills 50/200", "50/200"),
         "fgtofd_ema20_50" => ("fgtofd_ema20_50", "Fontanills 20/50 EMA", "20/50"),
         "fgtofd_sector_tilt" => ("fgtofd_sector_tilt", "Fontanills sector SPDR tilt", "3-month rank, SPY 50/200"),
+        "fgsmc_max_pain" => ("fgsmc_max_pain", "Fontanills max pain", "4 days before expiry"),
         "fgtofd_putvol" => ("fgtofd_putvol", "Fontanills put volume", "1.80 / 0.60"),
         "fgtofd_butterfly" => ("fgtofd_butterfly", "Fontanills call butterfly", "ADX below 20"),
         "fgtofd_roc34" => ("fgtofd_roc34", "Fontanills ROC 34/21", "34/13, 21/8, 15%"),
@@ -139,8 +146,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fgsmc_ma50_200" => vec![p("s", "Short average (book: 50)", 50., 2., 200., 1.), p("l", "Long average (book: 200)", 200., 3., 400., 1.)],
         "fgtofd_ema20_50" => vec![p("s", "Short EMA (book: 20)", 20., 2., 100., 1.), p("l", "Long EMA (book: 50)", 50., 3., 250., 1.)],
         "fgtofd_sector_tilt" => vec![p("mode", "0 = 3-month tilt (p.232), 1 = long the strongest / short the weakest by 14-day ROC (p.111-112)", 0., 0., 1., 1.)], // runs in books::rotation
-        "fgtofd_putvol" => vec![p("mode", "0 = put volume indicator 1.80 / 0.60 (p.96-97), 1 = 5-day put:call above +1SD (p.96)", 0., 0., 1., 1.), p("hi", "Buy: put volume indicator above", 1.8, 1.2, 3., 0.1), p("lo", "Sell: put volume indicator below", 0.6, 0.2, 1., 0.1)],
+        "fgtofd_putvol" => vec![p("mode", "0 = put volume indicator 1.80 / 0.60 (p.96-97), 1 = 5-day put:call above +1SD (p.96)", 0., 0., 1., 1.), p("hi", "Buy: put volume indicator above (1.80; The Index Trading Course p.226-227 gives 2.00 as an example, on total CBOE put volume, not held)", 1.8, 1.2, 3., 0.1), p("lo", "Sell: put volume indicator below", 0.6, 0.2, 1., 0.1)],
         "fgtofd_butterfly" => vec![], // option account
+        "fgsmc_max_pain" => vec![p("days", "Enter at the close this many trading days before expiry (book example: 4)", 4., 1., 10., 1.), p("dist", "Trade only if the close is at least this % from the max pain strike", 0., 0., 5., 0.5)],
         "fgtofd_roc34" => vec![p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
         "fgitc_rotation" => vec![p("fill", "Rebalance fill: 0 = the month's last close (default), 1 = the next session's open", 0., 0., 1., 1.)], // lane K54: books::rotation
         _ => return None,
@@ -162,6 +170,13 @@ fn atr(x: &Ctx, n: usize) -> Vec<f64> {
 }
 
 /// +1 / -1 by a > b / a < b, kept on ties; None until the first difference.
+/// The strike at which the in-the-money value of all open contracts is smallest (lowest such strike on a tie);
+/// rows are (put, strike, open interest). The Index Trading Course p.238.
+fn max_pain(oi: &[(bool, f64, f64)]) -> Option<f64> {
+    let total = |s: f64| oi.iter().map(|&(put, k, n)| n * if put { (k - s).max(0.) } else { (s - k).max(0.) }).sum::<f64>();
+    oi.iter().map(|r| (total(r.1), r.1)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))).map(|r| r.1)
+}
+
 fn state(a: &[f64], b: &[f64]) -> Vec<Option<i8>> {
     let mut cur = None;
     a.iter().zip(b).map(|(&u, &v)| { if u.is_finite() && v.is_finite() && u != v { cur = Some(if u > v { 1 } else { -1 }); } cur }).collect()
@@ -227,6 +242,25 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if !matches!((st[i], st[i - 1]), (Some(a), Some(b)) if a != b) { continue; }
                 if st[i] == Some(1) { if cur.is_none() && adx[i] > lvl { cur = Some(trade(1., i, c[i], "close", i)); } }
                 else if let Some(t) = cur.take() { close(t, i, c[i], i, "ROC crossed below its average", &mut out); }
+            }
+        }
+        "fgsmc_max_pain" => {
+            use crate::options as opt;
+            let Some(chain) = x.options else { return Some(out) };
+            let (days, dist) = (ni("days", 4.), g("dist", 0.) / 100.);
+            let mut i = start;
+            while i <= to {
+                let today = opt::ymd(&x.r[i].date);
+                let day = chain.day(&x.r[i - 1].date); // open interest of the day before
+                let Some(e) = opt::expiries(&day).into_iter().find(|&e| opt::ltd(x, e) >= today) else { i += 1; continue };
+                let Some(d) = opt::last_day(x, e).filter(|&d| d == i + days) else { i += 1; continue };
+                let oi: Vec<(bool, f64, f64)> = day.iter().filter(|q| q.expiry == e && q.oi > 0.).map(|q| (q.put, q.strike, q.oi)).collect();
+                let Some(pain) = max_pain(&oi) else { i += 1; continue };
+                if (pain - c[i]).abs() <= dist * c[i] { i += 1; continue; }
+                let mut t = trade(if pain > c[i] { 1. } else { -1. }, i, c[i], "close", i);
+                if d <= to { close(t, d, c[d], d, &format!("expiry day close (max pain strike {pain})"), &mut out); }
+                else { t.open = true; t.exit_i = to; t.exit_px = c[to]; out.push(t); }
+                i = d + 1;
             }
         }
         "fgtofd_putvol" => {
@@ -394,6 +428,12 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn max_pain_is_the_cheapest_strike_for_the_writers() {
+        assert_eq!(max_pain(&[(false, 90., 10.), (false, 100., 50.), (true, 100., 50.), (true, 110., 10.)]), Some(100.));
+        assert_eq!(max_pain(&[(false, 90., 100.), (true, 110., 1.)]), Some(90.));
+        assert_eq!(max_pain(&[]), None);
+    }
     #[test]
     fn catalogue_admits_exactly_the_reviewed_ids() {
         let live: Vec<_> = catalogue().into_iter().filter(|d| d.status == Status::Live && !crate::books::rotation::is_rotation(d.id)).map(|d| d.id).collect();
