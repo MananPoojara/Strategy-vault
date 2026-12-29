@@ -3,12 +3,63 @@
 //! authors/murphy/agents/. Catalogue only: the complete rules the books state are other traders' systems already run in the
 //! vault (Donchian's 4-week rule = kftsm_donchian_4wk, the 4-9-18 method = kftsm_4_9_18, double crossovers = kftsm_hh_cross);
 //! oscillator signals are described as common practice without exits.
-use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::books::pnf::{step, timing, Col};
+
+/// R4 #1234 (lane K4). Demand Index (pdf p.518-520) is not here: the book prints no formula.
+const LIVE: &[&str] = &["jjmtafm_fan", "jjmtafm_retrace", "jjmtafm_speedline", "jjmtafm_measured_move", "jjmtafm_bb_target", "jjmtafm_madiff_pullback",
+    "jjmtafm_gap_dip", "jjmtafm_keltner_dip", "jjmtafm_crb_bond", "jjmtafm_open_arms", "jjmtafm_open_arms_nse", "pnf_column_ma"];
+const NYSE: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"];
+const NSE: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines", "NSE_ADV_DEC.AdvVolume", "NSE_ADV_DEC.DecVolume"];
+
+fn cards() -> Vec<StrategyDef> {
+    let d = |id: &'static str, name: &'static str, group: &'static str, needs_series: &'static [&'static str], rules: &'static [&'static str], notes: &'static str|
+        StrategyDef { id, name, group, session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series, book: "jjmtafm", rules, notes, claim: None };
+    vec![
+        d("jjmtafm_fan", "Fan principle: reversal when the third, flatter trendline breaks", "Ch 4 · The Fan Principle (pdf p.112-114)", &[], &[
+            "E|'the breaking of the third line is the valid trend reversal signal' (pdf p.113): three rising lines from the low broken in turn = sell; three falling lines from the high = buy",
+            "X|The opposite signal closes and reverses. No stop", "F|Signal on the close, filled at the next open"],
+            "UNVERIFIED, no result printed. 4 unstated choices (R4 #1234): swings are 5-bar pivots, the lines start at the extreme since the last signal; no stop; exit on the opposite signal; next-open fill."),
+        d("jjmtafm_retrace", "Buy a one-third to two-thirds retracement", "Ch 4 · Percentage retracements (pdf p.123-125, 450)", &[], &[
+            "E|In an uptrend buy a pullback of 33-66 % of the prior swing (pdf p.123-125; 40-60 % on p.450 = option); mirror", "X|'If prices move beyond the two-thirds point' the trend is taken as reversed (pdf p.124)", "F|Signal on the close, filled at the next open"],
+            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1234): swing = 5-bar pivots with a higher high than the one before; entry = first close above the prior day's high inside the zone; exit also at the prior swing high."),
+        d("jjmtafm_speedline", "Speed resistance lines (two thirds / one third)", "Ch 4 · Speedlines (pdf p.125-128)", &[], &[
+            "E|Lines from the start of the trend to two thirds and one third of the height, redrawn at each new high (pdf p.125-126)", "X|Sell when the two-thirds line breaks (option: the one-third line); mirror"],
+            "UNVERIFIED, no result printed. 4 unstated choices (R4 #1234): the trend starts at the lowest low of the 60 days before a 60-day closing high; entry on that new high; no stop; exit on the first line."),
+        d("jjmtafm_measured_move", "Measured move (swing objective)", "Ch 6 · The Measured Move (pdf p.190-191)", &[], &[
+            "E|After a move AB and a correction of one third to one half, enter the resumption (pdf p.190-191); mirror", "X|Target a second leg as long as AB from C"],
+            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1234): swings = 5-bar pivots; resumption = the first close above the high of the C bar; no stop, so besides the target the opposite setup closes the trade."),
+        d("jjmtafm_bb_target", "Bollinger bands as targets", "Ch 9 · Using Bollinger Bands as Targets (pdf p.250)", &[], &[
+            "E|'if prices bounce off the lower band and cross above the 20 day average, the upper band becomes the upper price target'; mirror", "X|The opposite band, or a cross back through the 20-day average"],
+            "UNVERIFIED, no result printed. 2 unstated choices (R4 #1234): the bounce is a touch of the band within 5 days; no stop."),
+        d("jjmtafm_madiff_pullback", "Moving-average difference: buy the dip to the zero line", "Ch 10 · Moving average oscillator (pdf p.277-279)", &[], &[
+            "E|In an uptrend the shorter average (10) dips back to the longer (50) and turns up: 'an ideal buying area' (pdf p.278); mirror", "X|'If the shorter average crosses below the longer average ... a trend reversal is signaled'"],
+            "UNVERIFIED, no result printed. 2 unstated choices (R4 #1234): 'near zero' = the difference is at most a quarter of its peak since the last cross; the turn = a first higher value."),
+        d("jjmtafm_gap_dip", "Buy a dip to an upside gap", "Ch 16 · Using price gaps (pdf p.450)", &[], &[
+            "E|'Buy a dip to the upper end of the gap or a dip into the gap itself'; mirror", "X|'A protective stop can be placed below the gap'"],
+            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1234): upmove = the gap day closes above its 50-day average; the order stays 10 days; a gap the other way closes the trade. The stop is one gap below the entry: about 68 % of fills on NIFTY 50 stocks stop on the entry day (the order is certain, the entry comes first)."),
+        d("jjmtafm_keltner_dip", "Keltner channel: buy the pullback to the 20-day average", "Appendix A · Keltner channels (pdf p.524-526)", &[], &[
+            "E|After a close above the upper band (20 EMA + 2 ATR(10)) the 20-day average 'should act as support': buy the pullback to it; mirror", "X|A close beyond the other band: 'the negative signal will stay in effect' until then"],
+            "UNVERIFIED, no result printed. 2 unstated choices (R4 #1234): no stop; exit on the opposite band signal."),
+        d("jjmtafm_crb_bond", "CRB / T-bond ratio", "Ch 17 · Relative strength (pdf p.473-475)", &["CRB_INDEX"], &[
+            "E|'When the ratio line is rising ... futures traders would be buying commodity markets and selling bonds' (pdf p.475); run on T-bond futures: short while the ratio rises, long while it falls"],
+            "UNVERIFIED, no result printed. 2 unstated choices (R4 #1234): rising = the ratio is above its 50-day average; only the bond side is traded. Ratio on the unadjusted bond price; the CRB index ends 2020-09."),
+        d("jjmtafm_open_arms", "Open Arms index: cross of its 10-day average · NYSE", "Ch 18 · Open Arms (pdf p.500)", NYSE, &[
+            "E|Each of the four parts averaged over 10 days; 'a crossing of its 10-day moving average often signals turning points'; the index runs against the market"],
+            "UNVERIFIED, no result printed. 1 unstated choice (R4 #1234): the trade is closed and reversed on the opposite cross."),
+        d("jjmtafm_open_arms_nse", "Open Arms index: cross of its 10-day average · NSE", "Ch 18 · Open Arms (pdf p.500)", NSE, &[
+            "E|The NYSE card on NSE advances, declines and up/down volume"],
+            "UNVERIFIED declared adaptation (NSE breadth). 1 unstated choice (R4 #1234): exit on the opposite cross."),
+        d("pnf_column_ma", "Point and figure column averages: 10 / 20 column crossover", "Ch 11 · P&F moving averages (pdf p.340)", &[], &[
+            "E|'finding an average price for each column ... averaged over 10 and 20 columns. The moving averages are used in the same way as on bar charts'", "X|Stop and reverse on the opposite crossover"],
+            "UNVERIFIED, no result printed. 2 unstated choices (R4 #1234): 2.7 % log boxes (one printed example) with a 3-box reversal; next-open fill."),
+    ]
+}
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, book, why, rules| StrategyDef { id, name, group, session: 0, dir: "Long/Short", status: Status::NotTestable(why), needs_volume: false,
         needs_vix: false, needs_series: &[], book, rules, notes: "Read 2026-10-24 (authors/murphy/agents).", claim: None };
-    vec![
+    let mut v = vec![
         d("jjmtafm_weekly_rule", "Donchian 4 week rule (continuous)", "Ch 9 · The Weekly Rule (p.215-217)", "jjmtafm",
           "Duplicate of kftsm_donchian_4wk (live) (Murphy p.215-217; Kaufman p.177); Murphy reports it, he did not devise it, so it has no separate card result",
           &["E|\"Cover short positions and buy long whenever the price exceeds the highs of the four preceding full calendar weeks\" (p.216)", "X|\"Liquidate long positions and sell short whenever the price falls below the lows of the four preceding full calendar weeks\" (p.216)"]),
@@ -23,10 +74,342 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "needs CRB, bond and dollar series and reads the relationships on charts", &["F|Buy signals in the CRB Index are bearish for bonds; read ratio charts"]),
         d("jjmvi_signals", "Indicator signals on ETF charts", "The Visual Investor", "jjmvi",
           "the same textbook signals as Technical Analysis of the Financial Markets, explained on charts (the one fully defined rule, the 13/34 EMA crossover of pp.99, 106-107, is the separate live card jjmvi_ema1334)", &["E|Moving-average, RSI, stochastic and MACD crossings"]),
-    ]
+    ];
+    v.extend(cards());
+    v
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    if LIVE.contains(&id) { return Some(("jjm_ta", "Murphy, Technical Analysis of the Financial Markets", cards().into_iter().find(|c| c.id == id)?.name)); }
     (id.starts_with("jjmtafm_") || id.starts_with("jjmita_") || (id.starts_with("jjmvi_") && id != "jjmvi_ema1334")).then_some(("jjm_nt", "Murphy textbook rules (held)", "-"))
 }
-pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
-pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<Trade>> { None }
+
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if !LIVE.contains(&id) { return None; }
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    Some(match id {
+        "jjmtafm_retrace" => vec![p("lo", "Smallest retracement, percent (p.450: 40)", 33., 20., 50., 1.), p("hi", "Largest retracement, percent (p.450: 60)", 66., 50., 80., 1.)],
+        "jjmtafm_speedline" => vec![p("line", "Exit line: 2 = two thirds, 1 = one third", 2., 1., 2., 1.)],
+        "jjmtafm_madiff_pullback" => vec![p("fast", "Shorter average, days (50 = 10 weeks)", 10., 5., 50., 5.), p("slow", "Longer average, days (200 = 40 weeks)", 50., 20., 200., 10.)],
+        "pnf_column_ma" => vec![p("box", "Box, percent (log chart)", 2.7, 0.5, 10., 0.1)],
+        _ => vec![],
+    })
+}
+
+/// One position at a time; `px` is the fill on bar `i`.
+struct Book<'a, 'r> { x: &'a Ctx<'r>, from: usize, out: Vec<Trade>, pos: Option<(f64, usize, f64)> }
+impl Book<'_, '_> {
+    fn dir(&self) -> f64 { self.pos.map_or(0., |p| p.0) }
+    fn open(&mut self, d: f64, i: usize, px: f64) { if i >= self.from && self.pos.is_none() { self.pos = Some((d, i, px)); } }
+    fn close(&mut self, i: usize, px: f64, why: &str, next: bool) {
+        if let Some((d, e, p)) = self.pos.take() {
+            self.out.push(Trade { dir: d, legs: vec![Leg { i: e, px: p, w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "open",
+                signal_i: i - next as usize, open: false, exits: vec![] });
+        }
+    }
+    fn finish(mut self, to: usize) -> Vec<Trade> {
+        if let Some((_, e, _)) = self.pos {
+            self.close(to, self.x.c[to], "open", false);
+            if let Some(t) = self.out.last_mut() { t.open = true; t.signal_i = e; }
+        }
+        self.out
+    }
+}
+
+/// Pivot confirmed on bar `i`: bar i-k is the lowest (d = +1) or highest (d = -1) of the k bars on each side.
+fn pivot(x: &Ctx, i: usize, k: usize, d: f64) -> Option<(usize, f64)> {
+    if i < 2 * k { return None; }
+    let v = |j: usize| if d > 0. { x.l[j] } else { -x.h[j] };
+    let m = i - k;
+    ((m - k..m).all(|j| v(j) > v(m)) && (m + 1..=i).all(|j| v(j) >= v(m))).then(|| (m, d * v(m)))
+}
+
+fn ema(v: &[f64], n: usize) -> Vec<f64> {
+    let a = 2. / (n as f64 + 1.);
+    let mut e = f64::NAN;
+    v.iter().map(|&x| { e = if e.is_finite() { e + a * (x - e) } else { x }; e }).collect()
+}
+
+/// Desired direction per bar for the fan card (0 = no new signal).
+fn fan(x: &Ctx, to: usize) -> Vec<i8> {
+    let mut want = vec![0i8; x.r.len()];
+    // per side (d = +1: rising lines under an uptrend, a break sells): origin, current line (second point, slope, broken), lines broken
+    let mut side = [(0usize, None::<(usize, f64, bool)>, 0u8); 2];
+    for i in 1..=to {
+        for (s, d) in [(0usize, 1.0f64), (1, -1.0)] {
+            // mirrored low: the price for d = +1, minus the high for d = -1
+            let low = |j: usize| if d > 0. { x.l[j] } else { -x.h[j] };
+            let (origin, mut line, mut broken) = side[s];
+            if low(i) <= low(origin) { side[s] = (i, None, 0); continue; }
+            if let Some((j, m, false)) = line {
+                if d * x.c[i] < low(origin) + m * (i - origin) as f64 {
+                    broken += 1;
+                    line = Some((j, m, true));
+                    if broken == 3 { want[i] = if d > 0. { -1 } else { 1 }; side[s] = (i, None, 0); continue; }
+                }
+            }
+            if let Some((j, v)) = pivot(x, i, 5, d) {
+                if j > origin {
+                    let m = (d * v - low(origin)) / (j - origin) as f64;
+                    // an unbroken line stays; the successor of a broken one is a later pivot with a flatter slope
+                    if m > 0. && line.map_or(true, |(b, old, gone)| gone && j > b && m < old) { line = Some((j, m, false)); }
+                }
+            }
+            side[s] = (origin, line, broken);
+        }
+    }
+    want
+}
+
+fn column_ma(x: &Ctx, to: usize, box_pct: f64) -> Vec<i8> {
+    let q = (1. + box_pct / 100.).ln();
+    let (up, down) = (|p: f64| (p.ln() / q + 1e-9).floor() as i64, |p: f64| (p.ln() / q - 1e-9).ceil() as i64);
+    let mean = |c: &Col| (c.lo..=c.hi).map(|k| (k as f64 * q).exp()).sum::<f64>() / (c.hi - c.lo + 1) as f64;
+    let mut want = vec![0i8; x.r.len()];
+    let mut cols: Vec<Col> = Vec::new();
+    for i in 0..=to {
+        if !(x.h[i] > 0. && x.l[i] > 0.) { continue; }
+        if cols.is_empty() { let k = down(x.l[i]); cols.push(Col { up: true, lo: k, hi: k }); }
+        step(&mut cols, up(x.h[i]), down(x.l[i]));
+        if cols.len() < 20 { continue; }
+        let avg = |n: usize| cols[cols.len() - n..].iter().map(&mean).sum::<f64>() / n as f64;
+        let (a, b) = (avg(10), avg(20));
+        want[i] = if a > b { 1 } else if a < b { -1 } else { 0 };
+    }
+    want
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if !LIVE.contains(&id) || from >= to || to >= x.r.len() { return None; }
+    // the ratio is against the bond market: no other contract
+    if id == "jjmtafm_crb_bond" && crate::futures::ctx_market(x).map_or(true, |m| m.sym != "&ZB") { return Some(vec![]); }
+    let g = |k: &str, v: f64| p.get(k).copied().unwrap_or(v);
+    let next_open = |want: &[i8], why: &str| timing(x, from, to, want, true, why, true);
+    let n = x.r.len();
+    match id {
+        "jjmtafm_fan" => return Some(next_open(&fan(x, to), "third fan line broken the other way")),
+        "pnf_column_ma" => return Some(next_open(&column_ma(x, to, g("box", 2.7)), "column averages crossed")),
+        "jjmtafm_open_arms" | "jjmtafm_open_arms_nse" => {
+            let names = if id.ends_with("_nse") { NSE } else { NYSE };
+            let s: Vec<&[f64]> = names.iter().filter_map(|k| x.series(k)).collect();
+            if s.len() != 4 { return Some(vec![]); }
+            let m: Vec<Vec<f64>> = s.iter().map(|v| sma(v, 10)).collect();
+            let oa: Vec<f64> = (0..n).map(|i| (m[0][i] / m[1][i]) / (m[2][i] / m[3][i])).collect();
+            let avg = sma(&oa, 10);
+            let mut want = vec![0i8; n];
+            for i in 1..n {
+                if oa[i] < avg[i] && oa[i - 1] >= avg[i - 1] { want[i] = 1; }
+                if oa[i] > avg[i] && oa[i - 1] <= avg[i - 1] { want[i] = -1; }
+            }
+            return Some(next_open(&want, "Open Arms crossed its average"));
+        }
+        "jjmtafm_crb_bond" => {
+            let (Some(crb), Some(raw)) = (x.series("CRB_INDEX"), x.series("RAW.Close")) else { return Some(vec![]) };
+            let ratio: Vec<f64> = (0..n).map(|i| crb[i] / raw[i]).collect();
+            let avg = sma(&ratio, 50);
+            let want: Vec<i8> = (0..n).map(|i| if ratio[i] > avg[i] { -1 } else if ratio[i] < avg[i] { 1 } else { 0 }).collect();
+            return Some(next_open(&want, "ratio crossed its 50-day average"));
+        }
+        _ => {}
+    }
+    let mut b = Book { x, from, out: vec![], pos: None };
+    let ma20 = sma(&x.c, 20);
+    match id {
+        "jjmtafm_retrace" | "jjmtafm_measured_move" => {
+            let measured = id == "jjmtafm_measured_move";
+            let (lo, hi) = if measured { (1. / 3., 0.5) } else { (g("lo", 33.) / 100., g("hi", 66.) / 100.) };
+            // pivots per side: [lows, highs] as (bar, price)
+            let mut pv: [Vec<(usize, f64)>; 2] = [vec![], vec![]];
+            let (mut used, mut want, mut goal) = ([usize::MAX; 2], 0.0f64, (f64::NAN, f64::NAN));
+            for i in 0..=to {
+                if want != 0. {
+                    if b.dir() == -want { b.close(i, x.o[i], "opposite setup", true); }
+                    b.open(want, i, x.o[i]);
+                    want = 0.;
+                } else if b.dir() != 0. {
+                    let d = b.dir();
+                    let (target, fail) = goal;
+                    if d * (if d > 0. { x.h[i] } else { x.l[i] } - target) >= 0. {
+                        b.close(i, if d * (x.o[i] - target) >= 0. { x.o[i] } else { target }, "target", false);
+                    } else if !measured && d * (x.c[i] - fail) < 0. && i + 1 <= to {
+                        b.close(i + 1, x.o[i + 1], "retraced past the zone", true);
+                    }
+                }
+                for (s, d) in [(0usize, 1.0), (1, -1.0)] { if let Some(q) = pivot(x, i, 5, d) { pv[s].push(q); } }
+                if i == 0 || i + 1 > to { continue; }
+                for (s, d) in [(0usize, 1.0f64), (1, -1.0)] {
+                    if b.dir() == d { continue; }
+                    let (starts, ends) = (&pv[s], &pv[1 - s]);
+                    // B = the latest far pivot, A = the last start pivot before it
+                    let Some(&(bi, bv)) = ends.last() else { continue };
+                    let Some(&(_, av)) = starts.iter().rev().find(|q| q.0 < bi) else { continue };
+                    let leg = d * (bv - av);
+                    if !(leg > 0.) || used[s] == bi { continue; }
+                    let trigger = if measured {
+                        let Some(&(ci, cv)) = starts.iter().rev().find(|q| q.0 > bi) else { continue };
+                        let depth = d * (bv - cv) / leg;
+                        (depth >= lo && depth <= hi && d * (x.c[i] - if d > 0. { x.h[ci] } else { x.l[ci] }) > 0.).then(|| (cv + d * leg, cv))
+                    } else {
+                        // uptrend: B is beyond the far pivot before it
+                        let trend = ends.len() >= 2 && d * (bv - ends[ends.len() - 2].1) > 0.;
+                        let depth = d * (bv - x.c[i]) / leg;
+                        (trend && depth >= lo && depth <= hi && d * (x.c[i] - if d > 0. { x.h[i - 1] } else { x.l[i - 1] }) > 0.).then(|| (bv, bv - d * hi * leg))
+                    };
+                    if let Some(t) = trigger { (want, goal, used[s]) = (d, t, bi); break; }
+                }
+            }
+        }
+        "jjmtafm_speedline" => {
+            let share = if g("line", 2.) < 1.5 { 1. / 3. } else { 2. / 3. };
+            let mut t = (0usize, 0.0f64, 0usize, 0.0f64); // start bar and price, latest extreme bar and price
+            let (mut want, mut out_next) = (0.0f64, false);
+            for i in 1..=to {
+                if out_next { b.close(i, x.o[i], "speed line broken", true); out_next = false; }
+                if want != 0. { b.close(i, x.o[i], "new trend the other way", true); b.open(want, i, x.o[i]); want = 0.; }
+                let d = b.dir();
+                if d != 0. {
+                    let far = if d > 0. { x.h[i] } else { x.l[i] };
+                    if d * (far - t.3) > 0. { (t.2, t.3) = (i, far); }
+                    let line = t.1 + share * (t.3 - t.1) * (i - t.0) as f64 / (t.2.max(t.0 + 1) - t.0) as f64;
+                    if i > t.2 && d * (x.c[i] - line) < 0. && i + 1 <= to { out_next = true; }
+                }
+                if i < 60 || i + 1 > to { continue; }
+                for (d, up) in [(1.0f64, true), (-1.0, false)] {
+                    let new = x.c[i - 60..i].iter().all(|&c| d * (x.c[i] - c) > 0.);
+                    if new && (b.dir() != d || out_next) {
+                        let at = (i - 60..i).min_by(|&a, &c| if up { x.l[a].total_cmp(&x.l[c]) } else { x.h[c].total_cmp(&x.h[a]) }).unwrap();
+                        (want, t) = (d, (at, if up { x.l[at] } else { x.h[at] }, i, if up { x.h[i] } else { x.l[i] }));
+                    }
+                }
+            }
+        }
+        "jjmtafm_bb_target" => {
+            let band: Vec<f64> = (0..n).map(|i| if i < 19 { f64::NAN } else { 2. * (x.c[i - 19..=i].iter().map(|c| (c - ma20[i]).powi(2)).sum::<f64>() / 20.).sqrt() }).collect();
+            let (mut want, mut out_next) = (0.0f64, false);
+            for i in 25..=to {
+                if out_next { b.close(i, x.o[i], "crossed the 20-day average", true); out_next = false; }
+                if want != 0. { b.close(i, x.o[i], "opposite bounce", true); b.open(want, i, x.o[i]); want = 0.; }
+                let d = b.dir();
+                if d != 0. {
+                    let target = ma20[i - 1] + d * band[i - 1];
+                    if d * (if d > 0. { x.h[i] } else { x.l[i] } - target) >= 0. {
+                        b.close(i, if d * (x.o[i] - target) >= 0. { x.o[i] } else { target }, "target: opposite band", false);
+                    } else if d * (x.c[i] - ma20[i]) < 0. && i + 1 <= to { out_next = true; }
+                }
+                if i + 1 > to { continue; }
+                for d in [1.0f64, -1.0] {
+                    let cross = d * (x.c[i] - ma20[i]) > 0. && d * (x.c[i - 1] - ma20[i - 1]) <= 0.;
+                    let bounce = (i - 4..=i).any(|j| d * (if d > 0. { x.l[j] } else { x.h[j] } - (ma20[j] - d * band[j])) <= 0.);
+                    if cross && bounce && b.dir() != d { want = d; }
+                }
+            }
+        }
+        "jjmtafm_madiff_pullback" => {
+            let (fast, slow) = (g("fast", 10.) as usize, g("slow", 50.) as usize);
+            let (f, s) = (sma(&x.c, fast), sma(&x.c, slow));
+            let (mut peak, mut near, mut want, mut out_next) = (0.0f64, false, 0.0f64, false);
+            for i in slow..=to {
+                if out_next { b.close(i, x.o[i], "averages crossed", true); out_next = false; }
+                if want != 0. { b.open(want, i, x.o[i]); want = 0.; }
+                let (v, prev) = (f[i] - s[i], f[i - 1] - s[i - 1]);
+                if !prev.is_finite() { continue; }
+                if v * prev <= 0. { (peak, near) = (0., false); }
+                if b.dir() != 0. && b.dir() * v < 0. && i + 1 <= to { out_next = true; }
+                let d = v.signum();
+                peak = peak.max(v.abs());
+                if v.abs() <= 0.25 * peak { near = true; }
+                if near && d * (v - prev) > 0. && i + 1 <= to {
+                    if b.dir() == 0. || out_next { want = d; }
+                    (peak, near) = (v.abs(), false);
+                }
+            }
+        }
+        "jjmtafm_gap_dip" => {
+            let ma50 = sma(&x.c, 50);
+            let mut orders: [Option<(usize, f64, f64)>; 2] = [None, None]; // gap bar, limit (near end), stop (far end)
+            let mut stop = f64::NAN;
+            for i in 50..=to {
+                if b.dir() != 0. {
+                    let d = b.dir();
+                    if d * (if d > 0. { x.l[i] } else { x.h[i] } - stop) <= 0. { b.close(i, if d * (x.o[i] - stop) <= 0. { x.o[i] } else { stop }, "stop beyond the gap", false); }
+                }
+                for (s, d) in [(0usize, 1.0f64), (1, -1.0)] {
+                    let Some((g0, limit, far)) = orders[s] else { continue };
+                    if i > g0 + 10 { orders[s] = None; continue; }
+                    let extreme = if d > 0. { x.l[i] } else { x.h[i] };
+                    if i > g0 && d * (extreme - limit) <= 0. {
+                        orders[s] = None;
+                        // opening beyond the far end: the gap is gone
+                        if b.dir() == 0. && i >= from && d * (x.o[i] - far) > 0. {
+                            b.open(d, i, if d * (x.o[i] - limit) <= 0. { x.o[i] } else { limit });
+                            stop = far;
+                            if d * (extreme - far) <= 0. { b.close(i, far, "stop beyond the gap", false); }
+                        }
+                    }
+                }
+                for (s, d) in [(0usize, 1.0f64), (1, -1.0)] {
+                    let (near, far) = if d > 0. { (x.l[i], x.h[i - 1]) } else { (x.h[i], x.l[i - 1]) };
+                    if d * (near - far) > 0. && d * (x.c[i] - ma50[i]) > 0. {
+                        orders[s] = Some((i, near, far));
+                        orders[1 - s] = None;
+                        if b.dir() == -d && i + 1 <= to { b.close(i + 1, x.o[i + 1], "gap the other way", true); }
+                    }
+                }
+            }
+        }
+        "jjmtafm_keltner_dip" => {
+            let mid = ema(&x.c, 20);
+            let tr: Vec<f64> = (0..n).map(|i| if i == 0 { x.h[0] - x.l[0] } else { x.h[i].max(x.c[i - 1]) - x.l[i].min(x.c[i - 1]) }).collect();
+            let atr = sma(&tr, 10);
+            let (mut armed, mut trend, mut out_next) = (false, 0.0f64, false);
+            for i in 21..=to {
+                if out_next { b.close(i, x.o[i], "close beyond the other band", true); out_next = false; }
+                if armed && b.dir() == 0. {
+                    let limit = mid[i - 1];
+                    if trend * (if trend > 0. { x.l[i] } else { x.h[i] } - limit) <= 0. {
+                        b.open(trend, i, if trend * (x.o[i] - limit) <= 0. { x.o[i] } else { limit });
+                        armed = false;
+                    }
+                }
+                let d = if x.c[i] > mid[i] + 2. * atr[i] { 1. } else if x.c[i] < mid[i] - 2. * atr[i] { -1. } else { continue };
+                if b.dir() == -d && i + 1 <= to { out_next = true; }
+                // one pullback per band signal: re-armed by a new close beyond the band while flat
+                if d != trend || b.dir() == 0. { (trend, armed) = (d, true); }
+            }
+        }
+        _ => {}
+    }
+    Some(b.finish(to))
+}
+
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "jjmtafm" && LIVE.contains(&def.id) && def.id != "jjmtafm_crb_bond",
+    label: "Murphy states these tools for any market; indices, ETFs and stocks run them as printed. UNVERIFIED (no printed result).",
+    basis: "Murphy, Technical Analysis of the Financial Markets (1999), pdf p.112-526",
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_live_card_is_catalogued_and_has_params() {
+        let ids: Vec<&str> = cards().iter().map(|c| c.id).collect();
+        assert_eq!(ids.len(), LIVE.len());
+        assert!(LIVE.iter().all(|id| ids.contains(id) && params(id).is_some()));
+    }
+    #[test]
+    fn every_price_card_trades_and_its_trades_are_in_order() {
+        // two swings and a slow drift, so that trends, pullbacks and gaps all occur
+        let r: Vec<crate::Row> = (0..1500).map(|i| {
+            let c = |i: usize| { let t = i as f64; 100. + 0.02 * t + 25. * (t / 90.).sin() + 6. * (t / 11.).sin() + if i % 37 == 0 { 4. } else { 0. } };
+            let (o, c) = (c(i.saturating_sub(1)), c(i));
+            crate::Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: o, high: o.max(c) + 0.5, low: o.min(c) - 0.5, close: c, volume: 1. }
+        }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        for id in LIVE.iter().filter(|id| !id.contains("open_arms") && !id.contains("crb")) {
+            let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
+            assert!(!t.is_empty(), "{id}");
+            assert!(t.windows(2).all(|w| w[0].exit_i <= w[1].legs[0].i), "{id}");
+            assert!(t.iter().all(|t| t.legs[0].i <= t.exit_i && t.exit_px.is_finite() && t.legs[0].px.is_finite()), "{id}");
+        }
+    }
+}
