@@ -39,6 +39,16 @@ const DBB: &str = "cpab_busted_double_bottom";
 const DBB_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.146-147): the two bottoms within 10 percent and the rise between them at least 10 percent. Choices: (1) no support level is coded; (2) the test of whether the gain is worth the risk is not coded; (3) no target is printed: cover at the close 252 sessions after the entry. Bottoms and peaks are minor lows and highs at least about a week apart, consecutive; the trend into the first is read by the 20 percent swing (p.528). A breakout inside the five bars that confirm the second is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const DTB: &str = "cpab_busted_double_top";
 const DTB_NOTE: &str = "[2 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.166-169): Choices: (1) the two peaks within 5 percent (the book gives no limit, only a tiny average difference); (2) no target is printed: sell at the close 252 sessions after the entry. The book does not require a minimum drop between the peaks, so none is coded. Bottoms and peaks are minor lows and highs at least about a week apart, consecutive; the trend into the first is read by the 20 percent swing (p.528). A breakout inside the five bars that confirm the second is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const HSBA: &str = "cpab_hs_bottom_high";
+const HSBA_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.224-227, 241-242): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: (4) near the all-time high means it is within 26 percent above the breakout close (the average the book quotes, PDF p.227). A breakout inside the five bars that confirm the right shoulder is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const HSBY: &str = "cpab_hs_bottom_trend";
+const HSBY_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.230-231, 241-242): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: the year-earlier test is printed, with 1 percent counted as flat; the measure-rule target is the first of the printed exits. A breakout inside the five bars that confirm the right shoulder is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const HSBB: &str = "cpab_busted_hs_bottom";
+const HSBB_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.233-234): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: (4) no target is printed: cover at the close 252 sessions after the entry. A breakout inside the five bars that confirm the right shoulder is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const HSTB: &str = "cpab_busted_hs_top";
+const HSTB_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.251-253): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: (4) no target is printed: sell at the close 252 sessions after the entry. A breakout inside the five bars that confirm the right shoulder is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
+const HST: &str = "cpab_hs_top";
+const HST_NOTE: &str = "[3 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.250-257, 264-265): the rules above. Three consecutive minor lows (highs for a top), each at least about a week apart, the middle one beyond both. Choices for the shape: (1) the two shoulders within 5 percent in price; (2) neither side from the head more than twice the other in sessions; (3) the head at least 2 percent beyond the further-reaching shoulder. Also: the full-height measure rule is printed; its armpit-average form is used. A breakout inside the five bars that confirm the right shoulder is skipped. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const BBM: &str = "cpab_busted_big_m";
 const BBM_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.25-26): a big M that confirms (close below the valley), drops less than 10 percent below the valley and then closes above the taller peak has busted; buy at the open the next day, stop a penny below the bottom of the pattern. Choices: (1) the two peaks within 5 percent; (2) the launch price is the lowest low of the 60 bars before the first peak; (3) the steep rise and M shape are not coded, only the height test; (4) no exit is printed: sell at the close 252 sessions after the entry. The bottom of the pattern is read as the valley between the peaks (not the low reached after the breakout). A later confirmed big M replaces the one being watched. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 const BW_NOTE: &str = "[4 counted unstated choices (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.47-48, 50, 53, 63): a big W is a steep fall from the launch price to two bottoms near the same price; buy at the open the day after a close above the peak between them (p.50 step 7, the book also allows an order a penny above the peak), stop a penny below the lower bottom, sell at the launch price (p.53 step 5). Bottoms are minor lows at least about a week apart. Choices: (1) the two bottoms within 5 percent (the book gives under 2 percent on average and allows variation); (2) the launch price is the highest high of the 60 bars before the first bottom; (3) the steep fall and the W shape are not objective and are not coded, only the height test (launch price above the middle peak by at least the peak's height above the higher bottom; the book says often twice); (4) the stop stays where it was placed (p.53 also suggests trailing it, with no rule). The trend filters of steps 2-5 are not coded. An open already past the stop or the launch price closes the new trade at that open. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
@@ -68,6 +78,26 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"The stock must confirm the big W by closing above the price of the peak between the two valleys\"; \"buy at the open the next day\" (PDF p.50)",
             "X|\"Place a stop-loss order a penny below the bottom of the big W\"; \"the stock will rise to the launch price before the trend reverses. Close out your position then\" (PDF pp.50, 53)"],
         notes: BW_NOTE, claim: None },
+        StrategyDef { id: HSBA, name: "Bulkowski head-and-shoulders bottom near the all-time high", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &["F|A head-and-shoulders bottom that reverses a downtrend of at most six months from an all-time high (PDF pp.226-227)", "E|A close above the neckline, or above the right armpit if the neckline rises; buy at the next open (PDF p.225)", "X|Stop a penny below the head; target by the measure rule (PDF pp.235, 241-242)"],
+        notes: HSBA_NOTE, claim: None },
+        StrategyDef { id: HSBY, name: "Bulkowski head-and-shoulders bottom after a flat or falling year", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &["F|A head-and-shoulders bottom where the price a year before the left shoulder was not below it (PDF p.231)", "E|A close above the neckline, or above the right armpit if the neckline rises; buy at the next open (PDF p.231)", "X|Stop a penny below the head; target by the measure rule (PDF pp.231, 241-242)"],
+        notes: HSBY_NOTE, claim: None },
+        StrategyDef { id: HSBB, name: "Bulkowski busted head-and-shoulders bottom: short when the breakout fails", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &["F|A head-and-shoulders bottom that breaks out and rises no more than 10% (PDF p.234)", "E|A close below the head; short at the next open (PDF p.234)", "X|Stop a penny above the top of the pattern (PDF p.234)"],
+        notes: HSBB_NOTE, claim: None },
+        StrategyDef { id: HSTB, name: "Bulkowski busted head-and-shoulders top: buy when the breakdown fails", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &["F|A head-and-shoulders top that breaks down and drops no more than 10% (PDF pp.251-253)", "E|A close above the head; buy at the next open (PDF p.253)", "X|Stop a penny below the bottom of the pattern (PDF p.253)"],
+        notes: HSTB_NOTE, claim: None },
+        StrategyDef { id: HST, name: "Bulkowski head-and-shoulders top: short the breakdown", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
+        dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &["F|A head-and-shoulders top (PDF pp.250-251)", "E|A close below the neckline, or below the right armpit if the neckline falls; short at the next open (PDF pp.251, 257)", "X|Stop a penny above the head; target by the measure rule (PDF pp.256, 264-265)"],
+        notes: HST_NOTE, claim: None },
         StrategyDef { id: DBH, name: "Bulkowski double bottom near the all-time high: buy the close above the middle peak", group: "Bulkowski · Chart Patterns: After the Buy", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &["F|Two bottoms within 10% after a downtrend, about a 10% rise between them, near the all-time high (PDF pp.139-142)", "E|A close above the middle peak; buy at the next open (PDF p.142)", "X|Stop a penny below the lower bottom; no target is printed (PDF p.142)"],
@@ -139,6 +169,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         DBH => Some(("cpab_double_bottom", "Bulkowski double bottom", "near the all-time high")),
         DBB => Some(("cpab_double_bottom", "Bulkowski double bottom", "busted, short")),
         DTB => Some(("cpab_double_top", "Bulkowski double top", "busted, buy")),
+        HSBA => Some(("cpab_hs_bottom", "Bulkowski head-and-shoulders bottom", "near the all-time high")),
+        HSBY => Some(("cpab_hs_bottom", "Bulkowski head-and-shoulders bottom", "after a flat or falling year")),
+        HSBB => Some(("cpab_hs_bottom", "Bulkowski head-and-shoulders bottom", "busted, short")),
+        HSTB => Some(("cpab_hs_top", "Bulkowski head-and-shoulders top", "busted, buy")),
+        HST => Some(("cpab_hs_top", "Bulkowski head-and-shoulders top", "short")),
         CT => Some(("cpab_countertrend", "Bulkowski countertrend stock", "buy at the next open, hold 252 sessions")),
         CTN => Some(("cpab_countertrend", "Bulkowski countertrend stock", "two or more countertrend days in the month before")),
         _ => None,
@@ -349,10 +384,75 @@ fn double(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     out
 }
 
+/// Head-and-shoulders bottoms; the top cards are the same steps on negated prices.
+fn hs(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let s: f64 = if id == HST || id == HSTB { -1. } else { 1. };
+    let busted = id == HSBB || id == HSTB;
+    let dir = if busted { -s } else { s };
+    let (h, l): (Vec<f64>, Vec<f64>) = if s > 0. { (x.h.clone(), x.l.clone()) } else { (x.l.iter().map(|v| -v).collect(), x.h.iter().map(|v| -v).collect()) };
+    let mk = |e: usize, a: usize, t: usize, px: f64, why: &str, open: bool| Trade { dir, legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: a, open, exits: vec![] };
+    let mut lows: Vec<usize> = Vec::new();
+    // head low, left shoulder bar, armpit bar and price on each side (flipped prices)
+    let mut shape: Option<(f64, usize, (usize, f64), (usize, f64))> = None;
+    let mut watch: Option<(f64, f64, f64)> = None; // breakout price, head, pattern top
+    let mut order: Option<(usize, f64, Option<f64>)> = None; // signal bar, stop, target (real prices)
+    let mut pos: Option<(usize, f64, Option<f64>, usize)> = None;
+    let mut out = Vec::new();
+    for t in from..=to {
+        if let Some((a, stop, tgt)) = order.take() { pos = Some((t, stop, tgt, a)); }
+        if let Some((e, stop, tgt, a)) = pos {
+            let beyond = |p: f64| if dir > 0. { x.h[t] >= p } else { x.l[t] <= p };
+            let hit = if dir * x.o[t] <= dir * stop { Some((x.o[t], "stop")) } else if (dir > 0. && x.l[t] <= stop) || (dir < 0. && x.h[t] >= stop) { Some((stop, "stop")) }
+                else if let Some(g) = tgt.filter(|g| beyond(*g)) { Some((if dir * x.o[t] >= dir * g { x.o[t] } else { g }, "target")) }
+                else if busted && t == e + 252 { Some((x.c[t], "one year")) } else { None };
+            if let Some((px, why)) = hit { out.push(mk(e, a, t, px, why, false)); pos = None; }
+        }
+        let c = s * x.c[t];
+        if let Some((brk, head, top)) = watch {
+            if h[t] >= brk + 0.1 * brk.abs() { watch = None; }
+            else if c < head { watch = None; if pos.is_none() && t < to { order = Some((t, s * (top + PENNY), None)); } }
+        }
+        if t >= from + 2 * W {
+            let m = t - W;
+            if (m - W..m).all(|k| l[k] > l[m]) && (m + 1..=t).all(|k| l[k] >= l[m]) {
+                lows.push(m);
+                if lows.len() >= 3 {
+                    let (a, hd, b) = (lows[lows.len() - 3], lows[lows.len() - 2], m);
+                    let (d1, d2) = (hd - a, b - hd);
+                    let low = l[a].min(l[b]);
+                    if d1 >= 2 && d2 >= 2 && d1.max(d2) <= 2 * d1.min(d2) && (l[a] - l[b]).abs() <= 0.05 * low.abs() && low - l[hd] >= 0.02 * l[hd].abs() {
+                        let arm = |i: usize, j: usize| (i + 1..j).map(|k| (k, h[k])).fold((i, f64::MIN), |p, q| if q.1 > p.1 { q } else { p });
+                        let sh = (l[hd], a, arm(a, hd), arm(hd, b));
+                        let level = |k: usize| { let ((i, p), (j, q)) = (sh.2, sh.3); if q < p { p + (q - p) * (k - i) as f64 / (j - i) as f64 } else { q } };
+                        shape = (b + 1..=t).all(|k| s * x.c[k] >= l[hd] && s * x.c[k] <= level(k)).then_some(sh);
+                        continue;
+                    }
+                }
+            }
+        }
+        let Some((head, a, (i, p), (j, q))) = shape else { continue };
+        let level = if q < p { p + (q - p) * (t - i) as f64 / (j - i) as f64 } else { q };
+        if c < head { shape = None; }
+        else if c > level {
+            shape = None;
+            if busted { watch = Some((level, head, p.max(q))); continue; }
+            let ok = match id {
+                HSBY => a >= 252 && x.c[a - 252] >= x.l[a] * 0.99,
+                HSBA => matches!(trend(x, a), Some((false, st)) if a - st <= 126 && x.h[st] >= (0..a).map(|k| x.h[k]).fold(0., f64::max) && x.h[st] <= 1.26 * x.c[t]),
+                _ => true,
+            };
+            if ok && pos.is_none() && t < to { order = Some((t, s * (head - PENNY), Some(s * (q + (p + q) / 2. - head)))); }
+        }
+    }
+    if let Some((e, _, _, a)) = pos { out.push(mk(e, a, to, x.c[to], "open", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if (id == CT || id == CTN) && from < to && to < x.r.len() { return countertrend(id, x, from, to, p); }
     if [BBU, BBD, BBB, BTB, BTU, BTS, BTD].contains(&id) && from < to && to < x.r.len() { return Some(broad(id, x, from, to)); }
     if [DBH, DBB, DTB].contains(&id) && from < to && to < x.r.len() { return Some(double(id, x, from, to)); }
+    if [HSBA, HSBY, HSBB, HSTB, HST].contains(&id) && from < to && to < x.r.len() { return Some(hs(id, x, from, to)); }
     if id == BBM && from < to && to < x.r.len() { return Some(busted_big_m(x, from, to)); }
     if (id != ID && id != BW && id != BWE) || from >= to || to >= x.r.len() { return None; }
     // the big W is the big M upside down: the same steps on negated prices
@@ -505,6 +605,27 @@ mod tests {
         assert!(t.len() == 1 && t[0].dir > 0. && t[0].reason == "stop", "{}", t.len());
         let s = run(DBB, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(s.len() == 1 && s[0].dir < 0., "{}", s.len());
+    }
+
+    #[test]
+    fn head_and_shoulders_breakouts_trade_and_bust() {
+        let go = |legs: &[(f64, i32)], id: &str| {
+            let mut c: Vec<f64> = vec![100.; 3];
+            for (end, n) in legs { let last = *c.last().unwrap(); for i in 1..=*n { c.push(last + (end - last) * i as f64 / *n as f64); } }
+            let r: Vec<Row> = c.iter().enumerate().map(|(i, v)| Row { ticker: "basket:us_sp500:XYZ".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: *v, high: *v + 0.1, low: *v - 0.1, close: *v, volume: None }).collect();
+            let x = Ctx::new(&r, &r, &[]);
+            run(id, &x, 0, r.len() - 1, &Params::new()).unwrap()
+        };
+        // shoulders 80, head 74, armpits 88 and 87, breakout then target
+        let up = [(80., 10), (88., 8), (74., 8), (87., 8), (80.5, 8), (110., 20)];
+        let t = go(&up, HST);
+        assert!(t.is_empty());
+        let fail = [(80., 10), (88., 8), (74., 8), (87., 8), (80.5, 8), (89., 8), (60., 10)];
+        let s = go(&fail, HSBB);
+        assert!(s.len() == 1 && s[0].dir < 0., "{}", s.len());
+        let mirror: Vec<(f64, i32)> = up.iter().map(|(v, n)| (200. - v, *n)).collect();
+        let d = go(&mirror, HST);
+        assert!(d.len() == 1 && d[0].dir < 0. && d[0].reason == "target", "{}", d.len());
     }
 
     #[test]
