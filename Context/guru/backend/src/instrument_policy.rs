@@ -968,11 +968,11 @@ fn hirsch_policy(def:&StrategyDef)->Option<Policy> {
     p.preferred_basket=Some("nifty50");p.market_adaptation=true;Some(p)
 }
 // Hirsch: US instruments only for these ids (stock_us None = not a stock).
-const HIRSCH_US_ONLY:&[&str]=&["hsta_thanksgiving","hirsld_labor_week"];
+const HIRSCH_US_ONLY:&[&str]=&["hsta_thanksgiving","hirsld_labor_week","hsta_presidents","hsta_easter_short","hsta_easter_long"];
 fn hirsch_symbol_issue(def:&StrategyDef,ticker:&str,stock_us:Option<bool>)->Option<Issue> {
     if !HIRSCH_US_ONLY.contains(&def.id) {return None;}
     if stock_us.unwrap_or(!ticker.starts_with("NIFTY")) {return None;}
-    let (holiday,scope)=if def.id=="hirsld_labor_week" {("Labor Day","US indices and ETFs")} else {("Thanksgiving","US indices, ETFs and stocks")};
+    let (holiday,scope)=match def.id {"hirsld_labor_week"=>("Labor Day","US indices and ETFs"),"hsta_presidents"=>("Presidents' Day","US indices, ETFs and stocks"),"hsta_easter_short"|"hsta_easter_long"=>("Good Friday","US indices, ETFs and stocks"),_=>("Thanksgiving","US indices, ETFs and stocks")};
     Some(Issue{status:"needs_data",note:format!("This window is set by the US {holiday} exchange holiday, so it runs on {scope} only. {ticker} is outside that scope; no result is published.")})
 }
 // lane R2A (R4 #297): stkch_preholiday is set by the US exchange-holiday calendar.
