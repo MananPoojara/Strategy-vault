@@ -381,7 +381,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kdta_double" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005), p("stop", "1 = stop at the second bottom (top), no target, trailed under the swings (Chua)", 0.0, 0.0, 1.0, 1.0), p("target", "0 = no profit target, only the stop (Rotella pdf 203-211)", 1.0, 0.0, 1.0, 1.0)],
         "kdta_rectangle" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005), p("entry", "1 = wait for the pullback to the broken line (Chua)", 0.0, 0.0, 1.0, 1.0), p("range", "1 = trade inside the rectangle with the earlier trend (Chua)", 0.0, 0.0, 1.0, 1.0), p("target", "0 = no profit target, only the stop (Rotella pdf 203-211)", 1.0, 0.0, 1.0, 1.0)],
         "kdta_hns" => vec![p("stop", "1 = neckline order only, stop at the right shoulder (Chua)", 0.0, 0.0, 1.0, 1.0), p("entry", "1 = wait for the pullback to the broken line (Chua)", 0.0, 0.0, 1.0, 1.0), p("target", "0 = no profit target, only the stop (Rotella pdf 203-211)", 1.0, 0.0, 1.0, 1.0)],
-        "kdta_wedge" => vec![],
+        "kdta_wedge" => vec![p("direction", "1 = only the side of the trend before the pattern, as a continuation (Rotella pdf 215; trend = 50 bars, our reading)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_hook" => vec![p("second", "1 = the second hook on p.397 (break back above the previous close)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_three_crows" => vec![p("bar", "Entry inside pattern bar 1 or 2", 2.0, 1.0, 2.0, 1.0), p("long", "1 = long bodies only ('preferably long')", 0.0, 0.0, 1.0, 1.0)],
         "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_crabel_stretch" | "kdta_gap_3bar" => vec![],
@@ -1268,7 +1268,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "kdta_crabel_4day" | "kdta_crabel_nr" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" | "kdta_starc" => patterns::trades(base, x, from, to, g("nr") as usize, g("k")),
         "kdta_double" | "kdta_rectangle" => charts::trades(base, x, from, to, g("tol"), g("stop") >= 0.5, g("entry") >= 0.5, g("range") >= 0.5, g("target") < 0.5),
-        "kdta_hns" | "kdta_wedge" => charts::trades(base, x, from, to, 0.0, g("stop") >= 0.5, g("entry") >= 0.5, false, base == "kdta_hns" && g("target") < 0.5),
+        "kdta_hns" | "kdta_wedge" => charts::trades(base, x, from, to, 0.0, g("stop") >= 0.5, g("entry") >= 0.5, base == "kdta_wedge" && g("direction") >= 0.5, base == "kdta_hns" && g("target") < 0.5),
         "kdta_three_crows" | "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_hook" | "kdta_crabel_stretch" => reversals::trades(base, x, from, to, match base { "kdta_hook" => g("second") == 1.0, "kdta_three_crows" => g("bar") == 1.0, _ => false }, base == "kdta_three_crows" && g("long") == 1.0),
         "kdta_gap_3bar" => gap::trades(x, from, to),
         "kdta_two_bar" => {

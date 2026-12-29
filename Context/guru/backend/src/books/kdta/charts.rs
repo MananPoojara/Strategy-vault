@@ -175,9 +175,9 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: boo
             orders = setup(id, &p, tol);
             if !orders.is_empty() {
                 second = p[p.len() - 1].1;
-                if range && id == "kdta_rectangle" {
+                if range && (id == "kdta_rectangle" || id == "kdta_wedge") {
                     // trend = the close at the pattern's first point against the close 50 bars earlier (declared)
-                    let f = p[p.len() - 4].0;
+                    let f = p[p.len() - if id == "kdta_wedge" { 5 } else { 4 }].0;
                     let up = f >= 50 && c[f] > c[f - 50];
                     orders.retain(|q| f >= 50 && c[f] != c[f - 50] && (q.dir > 0.0) == up);
                 }
