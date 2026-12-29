@@ -1,5 +1,5 @@
 /* UI 16 Dec 2026: gurus page = home-concepts/gurus.html in the design's own colours (design-palette.css); 3 cards a row. */
-.gp{--gp-acc:#6A2E5E;--gp-acc-l:#F1E6EE;--gp-soft:#F7F5F9;--gp-line:#DEDAE4;font-variant-numeric:tabular-nums}
+.gp{--gp-acc:var(--blue);--gp-acc-l:var(--blue-soft);--gp-soft:var(--thead);--gp-line:var(--steel);font-variant-numeric:tabular-nums}
 .gp a{text-decoration:none}
 
 /* heading + ledger */
