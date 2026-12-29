@@ -51,6 +51,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "tscb2_smash" => Some(vec![
             ParamDef { key: "exitbar", label: "Exit on the close of this day after entry (book: 7)", def: 7., min: 1., max: 30., step: 1. },
             ParamDef { key: "stop", label: "Money stop in price points below the entry (book: 3000 / BigPointValue = 3000 on a stock chart; 0 = none)", def: 3000., min: 0., max: 5000., step: 1. }]),
+        "tscb2_consec" => Some(vec![ParamDef { key: "n", label: "Closes in a row (code: 3; Drummond p.510: 5 closes mean a further move that way, his hold length not stated)", def: 3., min: 2., max: 10., step: 1. }]),
         _ if reviewed(id) => Some(vec![]),
         _ => None,
     }
@@ -88,9 +89,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             } }
         }
         "tscb2_consec" => {
-            for i in 3..=to {
-                let up = (0..3).all(|k| c[i - k] > c[i - k - 1]);
-                let dn = (0..3).all(|k| c[i - k] < c[i - k - 1]);
+            let n = p.get("n").map_or(3, |&v| (v as usize).max(2));
+            for i in n..=to {
+                let up = (0..n).all(|k| c[i - k] > c[i - k - 1]);
+                let dn = (0..n).all(|k| c[i - k] < c[i - k - 1]);
                 if i >= from { if up { pos.enter(1., i, c[i], "close"); } else if dn { pos.enter(-1., i, c[i], "close"); } }
             }
             return Some(pos.done(to, c[to]));

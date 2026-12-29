@@ -15,7 +15,7 @@ const NOTE: &str = "[4 card-specific unstated choices, R4 #1094] The book prints
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Cup with handle: buy stop above the rim, 5 percent stop, cup-height target", group: "Markman · Swing Trading", session: 0,
-        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["SPX_CLOSE"], book: BOOK,
         rules: &[
             "F|\"a rally to a new high, a decline of 20 percent to 50 percent over 8 to 12 weeks, a rally falling just short of making a new high, a second decline of 8 percent to 20 percent over one to four weeks, followed by a breakout to fresh new highs\" (pdf p.63); 9 to 16 weeks in all (pdf p.64)",
             "E|\"To swing-trade, place a buy stop order a fraction above the rim of the cup\" (pdf p.65)",
@@ -29,7 +29,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(vec![p("high", "New-high lookback for the first top, days (reading)", 252., 60., 504., 21.), p("short", "Rim at most this percent under the first top (reading)", 5., 1., 20., 1.),
         p("offset", "Buy stop above the rim, percent (a fraction: reading)", 0.1, 0., 2., 0.05), p("stop", "Stop below the entry, percent (printed about 5)", 5., 1., 20., 0.5), p("span", "Longest pattern from the first top, bars (the book says most take 9-16 weeks)", 80., 45., 200., 5.),
         p("target_pct", "Sell this percent above the entry instead of at the cup height (0 = the cup-height target; O'Neil sell rules: 20, with stop 7.5; R4 #1105)", 0., 0., 50., 5.),
-        p("close", "Also exit on a close back below the rim (1 = yes)", 0., 0., 1., 1.)])
+        p("close", "Also exit on a close back below the rim (1 = yes)", 0., 0., 1., 1.),
+        p("market", "1 = buy only in a rising market: the S&P 500 closed above its 200-day average the day before (Navarro p.137)", 0., 0., 1., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -47,13 +48,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pos: Option<(usize, f64, f64, f64, usize)> = None; // entry bar, entry, stop, target, signal bar (rim)
     let mut used: Option<usize> = None;
     let first = from.max(hl + span);
+    let market = if g("market", 0.) >= 0.5 { let Some(ix) = x.series("SPX_CLOSE") else { return Some(Vec::new()) }; Some(ix) } else { None };
+    let rising = |t: usize| market.as_ref().map_or(true, |ix| t > 200 && ix[t - 1] > ix[t - 200..t].iter().sum::<f64>() / 200.);
     for t in first..=to {
         if !ok(t) { continue; }
         if pos.is_none() {
             let i3 = argmax(t - 20, t - 1); // the rim: top of the last four weeks
             let h3 = h[i3];
             let trig = h3 * (1. + off);
-            if h[t] >= trig && used != Some(i3) && i3 + 5 < t && (t - span..t).all(ok) {
+            if h[t] >= trig && rising(t) && used != Some(i3) && i3 + 5 < t && (t - span..t).all(ok) {
                 let i1 = argmax(t - span, i3 - 1);
                 let i2 = argmin((i1 + 1).min(i3 - 1), i3 - 1);
                 let i4 = argmin(i3 + 1, t - 1);

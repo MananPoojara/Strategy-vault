@@ -120,6 +120,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         if id == "jchr2_boomerangs" { v.push(p("ledge", "Ledge length in days (book 5 to 20; breakout against the whole ledge)", 5., 5., 20., 1.)); }
         if id == "jchr1_180" { v.push(p("carry60", "1 = hold the first night when the setup day is a 60-day new high/low (p.91)", 0., 0., 1., 1.)); }
         if id.starts_with("jchr1_") && !matches!(id, "jchr1_expansion_breakout" | "jchr1_confluence") { v.push(p("ms", "1 = the Guppy MetaStock formula wording", 0., 0., 1., 1.)); }
+        if id == "jchr1_slingshots" { v.push(p("openstop", "1 = stop 2 points from the open of the day before the entry (MetaStock wording, D050225 p.621-622)", 0., 0., 1., 1.)); }
         return Some(v);
     }
     matches!(id, "jchr1_lizard_long" | "jchr1_lizard_short").then(|| vec![
@@ -128,6 +129,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("tick", "Entry offset in price units (book 1/8; 2004 postscript 0.10)", 0.125, 0.01, 0.25, 0.005),
         p("risk_pts", "Maximum risk in price points (book 1)", 1., 0.25, 5., 0.25),
         p("risk_pct", "[Not from the book] risk as % of entry instead (0 = off, use points)", 0., 0., 3., 0.25),
+        p("prior", "1 = the day-one low/high strictly beyond that of the n days BEFORE it (MetaStock wording, D050225 p.621)", 0., 0., 1., 1.),
         p("path", "1 = real 1-minute bars of day two (lane K53; days without minutes make no trade), 0 = [Not from the book] daily bars", 1., 0., 1., 1.), // lane K53
     ])
 }
@@ -138,6 +140,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     let (q, n, tick, risk_pts, risk_pct) = (g("pct") / 100., g("n").max(1.) as usize, g("tick"), g("risk_pts"), g("risk_pct"));
+    let prior = g("prior") >= 0.5;
     let mut out = vec![];
     if to >= x.r.len() { return Some(out); }
     for t in from.max(n) + 1..=to {
@@ -146,9 +149,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if !(rng > 0.) { continue; }
         let (po, pc) = ((x.o[s] - x.l[s]) / rng, (x.c[s] - x.l[s]) / rng);
         let setup = if dir > 0. {
-            po >= 1. - q && pc >= 1. - q && x.l[s] <= x.l[s + 1 - n..=s].iter().copied().fold(f64::INFINITY, f64::min)
+            po >= 1. - q && pc >= 1. - q && if prior { x.l[s] < x.l[s - n..s].iter().copied().fold(f64::INFINITY, f64::min) }
+                else { x.l[s] <= x.l[s + 1 - n..=s].iter().copied().fold(f64::INFINITY, f64::min) }
         } else {
-            po <= q && pc <= q && x.h[s] >= x.h[s + 1 - n..=s].iter().copied().fold(f64::NEG_INFINITY, f64::max)
+            po <= q && pc <= q && if prior { x.h[s] > x.h[s - n..s].iter().copied().fold(f64::NEG_INFINITY, f64::max) }
+                else { x.h[s] >= x.h[s + 1 - n..=s].iter().copied().fold(f64::NEG_INFINITY, f64::max) }
         };
         if !setup { continue; }
         let level = if dir > 0. { x.h[s] + tick } else { x.l[s] - tick };
@@ -383,6 +388,7 @@ pub(crate) fn setups(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> V
     let schema = params(id).unwrap_or_default();
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
     let (tick, flat, path, ms, carry) = (g("tick"), g("exit") >= 0.5, g("path") >= 0.5, g("ms") >= 0.5, g("carry60") >= 0.5);
+    let open_stop = g("openstop") >= 0.5;
     let mut out = vec![];
     if to >= x.r.len() { return out; }
     let cl: Vec<f64> = x.r.iter().map(|r| r.close).collect();
@@ -406,6 +412,7 @@ pub(crate) fn setups(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> V
         let mut armed = false;
         for i in s + 1..=s.saturating_add(q.days).min(to) {
             if i < free.max(from) { break; }
+            if open_stop { q.stop = Stop::At(x.o[i - 1] - q.dir * 2. * k); }
             if q.gap_only && i == s + 2 && !(if q.dir > 0. { x.o[i] >= q.level } else { x.o[i] <= q.level }) { break; }
             let day = if q.gap_only && i == s + 1 { entry_day(x, i, &Plan { level: q.dir * f64::INFINITY, ..q }, armed, path) } else { entry_day(x, i, &q, armed, path) };
             let Some(day) = day else { break };

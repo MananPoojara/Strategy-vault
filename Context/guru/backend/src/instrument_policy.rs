@@ -413,6 +413,11 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if matches!(def.id,"atm10_ttm_momentum"|"atm10_ttm_reversion") { // lane K1 (R4 #1208)
         return Some(Issue{status:"needs_data",note:format!("Carter's chart is the 60-minute E-mini S&P. SPY 60-minute bars stand in for it, and only SPY has been run, so no result is published for {ticker}.")});
     }
+    if def.id==crate::books::skmi::PE && !matches!(ticker,"SPY"|"SPX") { return Some(Issue{status:"needs_data",note:format!("This rule reads the price-earnings ratio of the S&P 500, so it runs on the S&P 500 only; no result is published for {ticker}.")}); } // lane K6, R4 #1235
+    if def.id==crate::books::skmi::ROTATE && !crate::books::rotation::SECTORS.contains(&ticker) { return Some(Issue{status:"needs_data",note:format!("This rule compares a US sector fund (XLB to XLY) with the S&P 500; {ticker} is not one, so no result is published.")}); }
+    if def.book=="jpcgt" && crate::intraday_ep::K6_SPY.contains(&def.id) { // lane K6, R4 #1232
+        return Some(Issue{status:"needs_data",note:format!("Person's day trade is written for S&P futures; it runs on the tradable SPY 1-minute bars only (R4 #476), so no result is published for {ticker}.")});
+    }
     if crate::intraday_ep::K6_SPY.contains(&def.id) { // lane K6
         return Some(Issue{status:"needs_data",note:format!("This Carter day trade uses offsets, stops or a minimum gap in US cents; it runs on SPY 1-minute bars only, so no result is published for {ticker}.")});
     }
@@ -900,9 +905,10 @@ fn pring_policy(def:&StrategyDef)->Option<Policy> {
 pub fn gregoriou_reviewed(def:&StrategyDef)->bool {matches!(def.book,"ggth"|"ggeai"|"gghf"|"ggfohf") && crate::books::gregoriou::reviewed(def.id)}
 fn gregoriou_label(def:&StrategyDef)->Option<&'static str> {
     if !gregoriou_reviewed(def) {return None;}
+    if def.book=="ggeai" && def.id!="ggeai_ma5_30" {return None;} // those say it on the card
     Some(match def.book {
         "ggth"=>"The Handbook of Trading tests these rules on the FTSE/ASE 20 (Ch.7) and on the S&P 500, NASDAQ and DJIA (Ch.11); other index, ETF and stock runs (US and India) are a declared application, not the authors' test.",
-        "ggeai"=>"The Encyclopedia of Alternative Investments gives this crossover as an example of a futures CTA rule; index, ETF and stock runs (US and India) are a declared application.",
+        "ggeai" if def.id=="ggeai_ma5_30"=>"The Encyclopedia of Alternative Investments gives this crossover as an example of a futures CTA rule; index, ETF and stock runs (US and India) are a declared application.",
         "ggfohf"=>"Funds of Hedge Funds builds this trend-following factor from 38 futures markets; index, ETF and stock runs (US and India) are a declared application.",
         _=>"Hedge Funds (Gregoriou et al., eds., 2005) describes these as rules of simulated futures indexes and benchmarks (Calyon, Spurgin-Schneeweis-Georgiev); index, ETF and stock runs (US and India) are a declared application.",
     })
@@ -1310,6 +1316,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="fivy_sma10" {return index("Faber, The Ivy Portfolio, timing model (p.143): the book applies the 10-month SMA rule to the S&P 500 and other asset-class total-return series; run on index series only (SPX, the NSE NIFTY 50 / NIFTYBANK price indices), a declared adaptation (R4 #340/#364); UNVERIFIED (the S&P 500 total-return results are not reproducible on the vault data)");} // lane K3 14 Dec 2026 D017653
     if def.id=="fidmm_ema04" {return index("Martin & McCann, Investor's Guide to Fidelity Funds, Ch.7 market timing (p.92-95): the book times the monthly S&P 500 total-return series against 90-day T-bills; run on the SPX price index with the DTB3 bill leg, or on NIFTY 50 / NIFTYBANK with p.cash = 0 (cash earns nothing, no Indian bill series), a declared adaptation (R4 #340/#364); UNVERIFIED (the printed 1967-1988 Table 7-1 results are not reproducible on the vault data)");} // lane K2 22 Dec 2026 D054505
     if def.id=="mamis_adma" {return index("Mamis, The Nature of Risk, Chart 13 (p.170): NYSE breadth (10/30-day average of net advances) timing the Dow Jones Industrial Average; run on US index series only (the vault holds NYSE advances and declines, no Indian twin is coded), a declared adaptation (R4 #340/#364); UNVERIFIED (the book prints two Chart 13 signals and no statistics)");} // lane K2 22 Dec 2026 D016269
+    if def.id=="ggeai_cppi" {return etf("Encyclopedia of Alternative Investments (2009), Dynamic Asset Allocation (p.158): CPPI between a risky asset and a risk-free asset; here SPY and a T-bill proxy (declared application)"); }
     if def.id=="rubpi_floor0" {return etf("Rubinstein on Derivatives, ch.7 (pdf pp.357-377): portfolio insurance on the S&P 500 and T-bills, run by the book for 1981, 1982 and 1985; here US ETFs with a T-bill proxy; UNVERIFIED"); } // lane K1 D054999
     if def.id=="jenkrb_reversal_bar" {return index("Jenkins, The Geometry of Stock Market Profits, Trading Tip 2 (pp.123-124): the book applies the reversal bar to stocks, futures and indexes on any bar size; run on daily index bars only (SPX, NSE NIFTY 50 / NIFTYBANK), a declared adaptation (R4 #340/#364); UNVERIFIED (the book prints no results)");} // lane K2 22 Dec 2026 D042491
     if def.id=="bqta_zscore" {return stock("Bandy, Quantitative Technical Analysis, z-score model (Figures 7.8-7.9): the book runs it on the XLF ETF and on S&P 500 and S&P 600 stocks; run on actual stocks only (NSE Nifty 50 basket), percentages only, no fixed dollar amount is read; UNVERIFIED (XLF and the S&P 500 results are not reproducible on the vault data)");} // lane K3 14 Dec 2026 D010832
@@ -2304,7 +2311,7 @@ mod tests {
             const SHARED:&[&str]=&["mcmop","alfrd","pspec","lebsp","mbsot","baboops","kets","phbt","stkch","atm03","as51ts","acbff","chbta2","agtsic","atm04","bab80","bllstr","ccl07","covel","hbqts","hbiab","jcsis","jkbwts","upg18","kftsm","lkqts","mhpst","phbttk","putg","stad","stad2","tcdt","tdnmtt","tdperl","atm00","pbwts","jbeft","fot08","mkits","strmm","mlhpt","rwmts","rwtlc","hcta","radge","scachobs","scarmx","jcmtt","gfstsb","kdta"]; // jcmtt: the minute cards come in by the intraday block. pspec: ADMISSION_YEAR admits pspec_second_year with its own label (lane K1, R4 #746.1). scachobs, scarmx: ADMISSION_NSE admits the NSE-breadth twin with its own label (lane C7, R4 #347); radge: ADMISSION_MA220 admits radge_ma220 (lane K74, #277 (2)), the radge_oc_long special line the open-to-close rule; hcta: ADMISSION_GLD admits the April-gold seasonal on GLD (lane K74, #277 (5)), jperson's entry the S&P trades; rwtlc: ADMISSION_SPX admits rwtlc_rsix, SPX only (lane K74, R4 #277), rwmts::ADMISSION the rest; as51ts: Singhal's four minute rules (intraday EP block, lane K70, 8 Nov 2026), the five daily rules by its ADMISSION; mlhpt, rwmts: mlhpt_ma3 and the Weissman ch.5 Nasdaq-100 tables on minute bars (intraday EP block, lane K53, 5 Nov 2026); fot08: fot08_fib_pivots on 5-minute bars (intraday_ep, lane K48, 5 Nov 2026); mkits, strmm: a second entry ADMISSION_RS admits the relative-strength ids fed by EP4 (lane K51, decision #223); stad, stad2, tcdt: books::units::ADMISSION admits their multi-unit ids (lane K43); atm00: atm00_fourplay (lane K44); pbwts: pbwts_super_combo on 5-minute bars (intraday block, lane K44); jbeft: jbeft_oc_osc on 15-minute bars (intraday block, lane K45)
             // R4 #309 (6): ids admitted by a second, newer entry in a book that already had other routes (lanes R2B/R2E, R4 #297):
             // the newer entry must admit only these ids, and the book's other routes must not admit them.
-            const NEW_IDS:&[&str]=&["sbma_p73_rsi34","sbma_p73_rsi51_short","sbma_p73_200_rsi65","fejmma_barnes_5pct","kfsc_stoch","ch_ntt_qstick_zero","ch_ntt_cmo_zero","ch_ntt_cmo_ma",crate::books::nkms2::CHAIKIN_ID,"gtlypt_rsi12_ma45","gtlypt_obv_ma39" /* R4 #1018: gtlypt::ADMISSION_OSC */,"kfsc_regression_band"];
+            const NEW_IDS:&[&str]=&["sbma_p73_rsi34","sbma_p73_rsi51_short","sbma_p73_200_rsi65","fejmma_barnes_5pct","kfsc_stoch","ch_ntt_qstick_zero","ch_ntt_cmo_zero","ch_ntt_cmo_ma",crate::books::nkms2::CHAIKIN_ID,"gtlypt_rsi12_ma45","gtlypt_obv_ma39" /* R4 #1018: gtlypt::ADMISSION_OSC */,"kfsc_regression_band","kfsc_trendline","kfsc_dow_theory","kfsc_momentum_trend","kfsc_macd_divergence","kfsc_stoch_divergence","kfsc_channel","kfsc_fib_time","jpcgt_ma_test","jpcgt_star_engulf","jpcgt_pillar","skmi_pe10","skmi_sector_rotation","skmi_five_signals","pnwmm_volume_movers"];
             let new_entry=admitted.iter().all(|d|NEW_IDS.contains(&d.id));
             for d in all.iter().filter(|d|books.contains(&d.book) && !SHARED.contains(&d.book) && d.id!="jctra_joint_high" /* R4 #1210: own route, DJI and DIA only */ && !crate::intraday_ep::m1(d.id) && !(d.book=="atm10" && crate::intraday_ep::id(d.id)) && reviewed_cash_rule(d)!=(a.reviewed)(d)
                 && !(new_entry && NEW_IDS.contains(&d.id) && crate::books::ADMISSIONS.iter().any(|o|!std::ptr::eq(*o,*a) && (o.reviewed)(d))) && !(new_entry && !NEW_IDS.contains(&d.id)) && !(!new_entry && NEW_IDS.contains(&d.id))) {other.push((d.book,d.id));}
@@ -3516,7 +3523,9 @@ mod tests {
         let all=g::catalogue();
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
         let mut w=g::REVIEWED.to_vec();admitted.sort();w.sort();assert_eq!(admitted,w);
-        for d in all.iter().filter(|d|g::reviewed(d.id)) {
+        // R4 #1231: these three have their own market (commodity futures; the CPPI pair), not the index/ETF/stock application.
+        for (id,want) in [("ggeai_mom_3_6_12","futures"),("ggeai_weather_short","futures"),("ggeai_cppi","etf")] {assert_eq!(policy(all.iter().find(|d|d.id==id).unwrap()).requirement,want,"{id}");}
+        for d in all.iter().filter(|d|g::reviewed(d.id)&&!matches!(d.id,"ggeai_mom_3_6_12"|"ggeai_weather_short"|"ggeai_cppi")) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
@@ -3691,9 +3700,13 @@ mod tests {
     fn person_review_admits_exact_ids_on_indices_etfs_and_stocks() {
         use crate::books::{jperson,hcta};
         let all:Vec<StrategyDef>=jperson::catalogue().into_iter().chain(hcta::catalogue()).collect();
-        let mut want:Vec<&str>=jperson::REVIEWED.iter().chain(hcta::REVIEWED).copied().collect();
-        let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d) && !hcta::GOLD_GLD.contains(&d.id)).map(|d|d.id).collect(); // lane K74: hcta::ADMISSION_GLD (GLD only)
+        let mut want:Vec<&str>=jperson::REVIEWED.iter().chain(hcta::REVIEWED).copied().filter(|i|!crate::intraday_ep::K6_SPY.contains(i)).collect(); // the two jpcgt day trades are SPY only, checked below
+        let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d) && !hcta::GOLD_GLD.contains(&d.id) && !crate::intraday_ep::K6_SPY.contains(&d.id)).map(|d|d.id).collect(); // lane K74: hcta::ADMISSION_GLD (GLD only)
         admitted.sort();want.sort();assert_eq!(admitted,want);
+        for d in all.iter().filter(|d|matches!(d.id,"jpcgt_p3t"|"jpcgt_fri1030")) {
+            assert!(check(d,"SPY",false).is_none(),"{}",d.id);
+            for t in ["QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
+        }
         for d in all.iter().filter(|d|want.contains(&d.id)) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);

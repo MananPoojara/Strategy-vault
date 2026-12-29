@@ -74,7 +74,7 @@ fn rvi_ts(p: &[f64], sd_n: usize) -> Vec<f64> {
 }
 
 /// TradeStation LinearRegValue(price, n, tgt): least-squares line over the last n bars, evaluated tgt bars ago.
-fn lin_reg_value(a: &[f64], i: usize, n: usize, tgt: usize) -> f64 {
+pub(crate) fn lin_reg_value(a: &[f64], i: usize, n: usize, tgt: usize) -> f64 {
     let ys = &a[i + 1 - n..=i];
     let mx = (n as f64 - 1.) / 2.;
     let my = ys.iter().sum::<f64>() / n as f64;

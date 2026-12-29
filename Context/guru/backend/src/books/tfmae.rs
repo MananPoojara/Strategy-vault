@@ -66,7 +66,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let c = &x.c;
     // per-card: warm-up, (enter dir at t or 0), (exit at t for the held dir), reversal on an opposite entry
     let (warm, lens): (usize, (usize, usize)) = match id {
-        "tfmae_bb75" => (g("len", 75.).round() as usize, (g("len", 75.).round() as usize, 0)),
+        "tfmae_bb75" => ((g("len", 75.).round() as usize).saturating_sub(1), (g("len", 75.).round() as usize, 0)),
         "tfmae_sma75" => (g("len", 75.).round() as usize, (g("len", 75.).round() as usize, 0)),
         "tfmae_cross50_75" => (g("slow", 75.).round() as usize, (g("fast", 50.).round() as usize, g("slow", 75.).round() as usize)),
         _ => (g("entry", 75.).round().max(g("exit", 25.).round()) as usize, (g("entry", 75.).round() as usize, g("exit", 25.).round() as usize)),

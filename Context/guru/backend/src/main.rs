@@ -364,7 +364,10 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
     // lane K56 (EP5): basket ranking rules hold several stocks of a vault basket on one account (books::rotation)
     if let Some(a)=books::rotation::basket_account(id,ctx,from,to,cost,p) {let a=a?;return Ok(Run{trades:a.trades.clone(),from,to,equity:a.equity.clone(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
     // lane K43: pyramids, unequal lots and overlapping positions of one rule on one account (books::units)
-    if let Some(a)=books::units::run(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
+    if let Some(a)=books::units::run(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();
+        // back-adjusted futures closes are no return base; the older futures units cards keep their line (a live number)
+        let held=if id=="ggeai_mom_3_6_12" || id=="lkqts_meo" {futures::buy_hold(ctx,from,to)} else {None};
+        return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:held.unwrap_or_else(||(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect()),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
 
     if books::hbiab_reviewed::reviewed(id) {
         let account=books::hbiab_reviewed::run(id,ctx,from,to,cost,p)?;
@@ -973,7 +976,7 @@ fn longest_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,r
     Some((s,e,Auto{start:Some(start),end,scale:None,quote:None,standing:None}))
 }
 /// R4 #926 ADDENDUM: the cards listed in K2-926-STANDING.tsv (those also in K2-930-FIRSTSTATE.tsv wait for their ruling).
-const STANDING_CARDS:&[&str]=&["apbtm_weekly_breadth", "capttm_haurlan", "capttm_haurlan_nse", "dmadw_weekly", "dmtfly_flying", "dmtfly_flying_nse", "dmutil_ud", "maetf_yield_curve", "mbhfe_capacity_util", "mbhfe_consumer_sentiment", "mbhfe_ind_production", "mbsot_nhnl_tbill", "mbsot_renshaw_divcon", "mbsot_simple_prime", "mbsot_trim_yield", "mbsot_yield_curve", "msnib_ma40w", "msnib_ma40w_brk12", "mzwws_installment_debt", "mzwws_monetary_model", "mzwws_prime_rate", "mzwws_super_model", "ndbrm_cpi_smoothing", "ndbrm_prime_reversal", "nfgu_pal_model", "ramtm_stock_model", "rchsc_band12m", "rchsc_ema12m", "sdytm_yield_15y_ma", "stdow_primary", "thnhl_ema55", "weir_ten_year_10pct", "wilbb_bb_rsi", "winston_ma15m"];
+const STANDING_CARDS:&[&str]=&["apbtm_weekly_breadth", "capttm_haurlan", "capttm_haurlan_nse", "dmadw_weekly", "dmtfly_flying", "dmtfly_flying_nse", "dmutil_ud", "maetf_yield_curve", "mbhfe_capacity_util", "mbhfe_consumer_sentiment", "mbhfe_ind_production", "mbsot_nhnl_tbill", "mbsot_renshaw_divcon", "mbsot_simple_prime", "mbsot_trim_yield", "mbsot_yield_curve", "msnib_ma40w", "msnib_ma40w_brk12", "mzwws_installment_debt", "mzwws_monetary_model", "mzwws_prime_rate", "mzwws_super_model", "ndbrm_cpi_smoothing", "ndbrm_prime_reversal", "nfgu_pal_model", "ramtm_stock_model", "rchsc_band12m", "rchsc_ema12m", "sdytm_yield_15y_ma", "stdow_primary", "thnhl_ema55", "weir_duration", "weir_ma_cross", "weir_put_call", "weir_steep_gold", "weir_ten_year_10pct", "weir_vix_ma", "weir_yield_composite", "weir_yield_curve", "wilbb_bb_rsi", "winston_ma15m"];
 /// Said when nothing is traded, or the unshown stretch is a year or more, or over 10 % of the window. Text only.
 fn standing_note(ctx:&Ctx,id:&str,(state,from,next,to):(i8,usize,Option<usize>,usize))->Option<String>{
     if !STANDING_CARDS.contains(&id){return None;}
@@ -1351,7 +1354,7 @@ fn resolve<'a>(st:&'a State,q:&BTreeMap<String,String>)->Result<(&'a Ctx<'a>,usi
 
 /// VIX strategies start where India VIX data starts, so their CAGR is not diluted by years they could never trade.
 /// R4 #948: options that move a close-fill rule to next-open fills need the real-open start too.
-fn open_fill_option(d: &connors::StrategyDef, p: &connors::Params) -> bool { d.id == "kftsm_swing" && p.get("active").is_some_and(|&v| v >= 0.5) }
+fn open_fill_option(d: &connors::StrategyDef, p: &connors::Params) -> bool { d.id == "kftsm_swing" && p.get("active").is_some_and(|&v| v >= 0.5) || d.id == "kalosz_dynamic_breakout" && p.get("stoporder").is_some_and(|&v| v >= 0.5) }
 
 fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize, p: &connors::Params) -> Option<usize> {
     // Accuracy gate: rules that fill at the open start where this index's opens are real (stale earlier).
@@ -3412,7 +3415,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id,"whder_reverse_crush"|"ch_cbpb_dollar"|"mptae_kst_rel"|"mptae_discount_low"|"mptae_yield_ema"|"mptae_yield_pt"|"mptae_secular_dev"|"mptae_udvol_line"|"mptae_udvol_kst"|"mptae_arms150"|"mptae_nnh_line"|"mptae_staples"|"mptae_govt_baa"|"mptae_comm_nnh"|"mptae_comm_diff"|"mptae_ctry_diff"|"mptae_dow_line"|"ch_cbpb_target"|"ch_cbpb_trail"|"cmtl1_ad_3day"|"jsdow_capitulation"|"jsdow_yield_exit"|"tdwrb_1x"|"tdwrb_15x"|"tdwrb_2x"|"putg_sp_daytrade"|"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"lwrsr_fund_timing"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar"|"gurnf_chimp"|"gtpsm_ma_sar"|"bscot_cot_ma"|"fidmm_ema04"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"pbwts_my_rsi"|"pbwts_mom_rsi"|"pbwts_trail_pct") { // the three pbwts $-stop cards: futures contracts only // lwpro_bond_opens: needs the &ZB series, absent here; fidmm_ema04: needs DTB3 (K2 83e6aa20), absent here
+            if matches!(d.id,"whder_reverse_crush"|"kfsc_dow_theory"|"ch_cbpb_dollar"|"mptae_kst_rel"|"mptae_discount_low"|"mptae_yield_ema"|"mptae_yield_pt"|"mptae_secular_dev"|"mptae_udvol_line"|"mptae_udvol_kst"|"mptae_arms150"|"mptae_nnh_line"|"mptae_staples"|"mptae_govt_baa"|"mptae_comm_nnh"|"mptae_comm_diff"|"mptae_ctry_diff"|"mptae_dow_line"|"ch_cbpb_target"|"ch_cbpb_trail"|"cmtl1_ad_3day"|"jsdow_capitulation"|"jsdow_yield_exit"|"tdwrb_1x"|"tdwrb_15x"|"tdwrb_2x"|"putg_sp_daytrade"|"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"lwrsr_fund_timing"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar"|"gurnf_chimp"|"gtpsm_ma_sar"|"bscot_cot_ma"|"fidmm_ema04"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"pbwts_my_rsi"|"pbwts_mom_rsi"|"pbwts_trail_pct") { // the three pbwts $-stop cards: futures contracts only // lwpro_bond_opens: needs the &ZB series, absent here; fidmm_ema04: needs DTB3 (K2 83e6aa20), absent here
                 // lane K2: these cards cannot run on this context and must REFUSE, never return an empty trade list (a "0 trades" result would be false):
                 // rbifx_mom needs the unadjusted futures close, schdt_official the SPX and DJI rows, ticbt_ma_sar the SPY minute bars, stdow_primary the Norgate Dow series (books::rbifx / schdt / ticbt / stdow)
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);

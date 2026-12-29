@@ -38,6 +38,10 @@ pub enum W { Qty, Money, Now }
 /// The rules this account runs: (id, weight reading, the module lists one exit piece per leg in leg order, every unit of
 /// the run is one position: a fixed quantity per signal, never resized).
 const RULES: &[(&str, W, bool, bool)] = &[
+    // lane K2, Encyclopedia of Alternative Investments p.485: three overlapping monthly parts, a third of the account each
+    ("ggeai_mom_3_6_12", W::Money, false, false),
+    // lane K2, Kestner pdf 236/241: units 1/2/3 of the Multiple Entry Oscillator, one allocation each, open side by side
+    ("lkqts_meo", W::Qty, false, false),
     // lane K6: Brooks breakout mode takes the reversal at double size (2x the account for that trade)
     ("brooks_breakout_mode", W::Money, false, false),
     ("bwntd_fractal", W::Qty, false, false), ("rhvix_gld_vix", W::Qty, false, false), ("phbt_vix_bb_weekly", W::Qty, false, false), ("bwtc2_fractal_sao", W::Qty, false, false),
@@ -214,7 +218,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> 
     run_any(id, x, from, to, cost, p)
 }
 /// P21: the units cards that run on Norgate futures with per-unit entry-contract pricing (Crabel upthrusts, T-bond 1978-87).
-pub const FUTURES_UNITS: &[&str] = &["tcdt_ut1", "tcdt_ut2", "tcdt_ut3", "tcdt_ut4", "tcdt_ut5", "tdwrb_1x", "tdwrb_15x", "tdwrb_2x"];
+pub const FUTURES_UNITS: &[&str] = &["tcdt_ut1", "tcdt_ut2", "tcdt_ut3", "tcdt_ut4", "tcdt_ut5", "tdwrb_1x", "tdwrb_15x", "tdwrb_2x", "ggeai_mom_3_6_12", "lkqts_meo"];
 /// The units run of a FALLBACK id (called only after the single-position engine refused it).
 pub fn run_refused(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
     // R4 #419: never on a futures context (normalized_run rebases futures prices; this account marks the context closes)

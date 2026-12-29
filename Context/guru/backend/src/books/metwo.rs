@@ -102,7 +102,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "metwo_macd_sar" => vec![p("fast", "Short EMA (S&P 12; average 17; standard 12)", 12., 2., 60., 1.),
             p("slow", "Long EMA (S&P 24; average 30; standard 26)", 24., 3., 120., 1.), p("signal", "Signal EMA (S&P 13; average 12; standard 9)", 13., 2., 60., 1.)],
-        "metwo_rsi50_sar" => vec![p("n", "RSI days (S&P 64; average 41)", 64., 4., 100., 1.)],
+        "metwo_rsi50_sar" => vec![p("n", "RSI days (S&P 64; average 41; Link p.133 uses 14)", 64., 4., 100., 1.)],
         "metwo_roc_sar" => vec![p("n", "ROC days (S&P 32; average 36)", 32., 4., 100., 1.)],
         TBOND_OCT => vec![],
         RSI9 => vec![p("side", "Side: 0 both, 1 long only, -1 short only", 0., -1., 1., 1.)],

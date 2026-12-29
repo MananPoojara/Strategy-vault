@@ -59,7 +59,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     let id = REVIEWED.iter().find(|r| **r == id)?;
     Some((*id, f.0, f.1))
 }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { reviewed(id).then(Vec::new) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    reviewed(id).then(|| if id == "msexp_cmo" { vec![ParamDef { key: "setup", label: "Require the earlier fall through -50 / rise through +50 (0/1)", def: 1., min: 0., max: 1., step: 1. }] } else { vec![] })
+}
 
 const NAN: f64 = f64::NAN;
 fn fin(v: f64) -> bool { v.is_finite() }
@@ -123,7 +125,7 @@ fn dmi14(x: &Ctx) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
 
 /// (enter long, close long, enter short, close short, close-long price, close-short price); NaN price = this bar's close.
 type Sig = (Vec<bool>, Vec<bool>, Vec<bool>, Vec<bool>, Vec<f64>, Vec<f64>);
-fn signals(id: &str, x: &Ctx) -> Sig {
+fn signals(id: &str, x: &Ctx, setup_band: bool) -> Sig {
     let n = x.c.len();
     let (h, l, c) = (&x.h, &x.l, &x.c);
     let none = vec![NAN; n];
@@ -164,7 +166,7 @@ fn signals(id: &str, x: &Ctx) -> Sig {
             let mut v = vec![0.0f64; n];
             for i in 0..n {
                 if cross(&km50, &cmo, i) { setup = 1. } else if cross(&cmo, &k50, i) { setup = -1. }
-                if setup == 1. && cross(&cmo, &ma, i) { sig = 1. } else if setup == -1. && cross(&ma, &cmo, i) { sig = -1. }
+                if (!setup_band || setup == 1.) && cross(&cmo, &ma, i) { sig = 1. } else if (!setup_band || setup == -1.) && cross(&ma, &cmo, i) { sig = -1. }
                 v[i] = sig;
             }
             sar((0..n).map(|i| cross(&v, &konst(0.5, n), i)).collect(), (0..n).map(|i| cross(&konst(-0.5, n), &v, i)).collect())
@@ -229,9 +231,9 @@ fn signals(id: &str, x: &Ctx) -> Sig {
     }
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
-    let (el, xl, es, xs, xlp, xsp) = signals(id, x);
+    let (el, xl, es, xs, xlp, xsp) = signals(id, x, p.get("setup").copied().unwrap_or(1.) >= 0.5);
     let mut out: Vec<Trade> = vec![];
     let mut cur: Option<Trade> = None;
     for i in from..=to {

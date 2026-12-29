@@ -22,14 +22,38 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { reviewed(id).then_some(("scjmct_crude2", "Momsen crude oil seasonal (S&C)", "#2")) }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { reviewed(id).then(Vec::new) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> { reviewed(id).then(|| vec![ParamDef { key: "metastock", label: "1 = the MetaStock version (Metastock Zone p.410): entry and exits at the close of the signal day, offsets of one whole price unit as printed", def: 0., min: 0., max: 1., step: 1. }]) }
+
+/// Equis formulas, p.410: fills at the signal bar's close; `high` is ValueWhen(1, Cross(trade,.5), H).
+fn metastock(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut pos = Book::new();
+    let (mut latch, mut high) = (false, f64::NAN);
+    for i in 8..=to {
+        let (m, d) = md(x, i);
+        let bc = m == 8 && x.h[i] >= hi(&x.h, i - 1, 5) + 1.;
+        let sc = x.l[i] <= lo(&x.l, i - 1, 3) - 1.;
+        let now = if bc { true } else if sc { false } else { latch };
+        if now && !latch { high = x.h[i]; }
+        latch = now;
+        if i < from { continue; }
+        if pos.side() > 0. {
+            let low8 = lo(&x.l, i - 1, 8) - 1.;
+            let why = if sc { "3-day low" } else if high < low8 && x.l[i] <= low8 { "8-day low" } else if (m == 9 && d >= 26) || m == 10 { "September 26" } else { continue };
+            pos.exit(i, x.c[i], why);
+        } else if bc {
+            pos.enter(1., i, x.c[i], "close");
+        }
+    }
+    pos.done(to, x.c[to])
+}
 
 fn md(x: &Ctx, i: usize) -> (u32, u32) { let d = &x.r[i].date; (d[5..7].parse().unwrap_or(0), d[8..10].parse().unwrap_or(0)) }
 fn hi(v: &[f64], t: usize, n: usize) -> f64 { v[t + 1 - n..=t].iter().copied().fold(f64::MIN, f64::max) }
 fn lo(v: &[f64], t: usize, n: usize) -> f64 { v[t + 1 - n..=t].iter().copied().fold(f64::MAX, f64::min) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !reviewed(id) || from > to || to >= x.r.len() { let _ = p; return None; }
+    if !reviewed(id) || from > to || to >= x.r.len() { return None; }
+    if p.get("metastock").copied().unwrap_or(0.) >= 0.5 { return Some(if to < 8 { vec![] } else { metastock(x, from, to) }); }
     let tick = x.market_tick();
     let mut pos = Book::new();
     for i in from.max(8)..=to {
@@ -58,6 +82,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn metastock_version_fills_at_the_signal_close() {
+        let r = super::super::sctraub::tests::bars(2600);
+        let x = Ctx::new(&r, &r, &[]);
+        let p: Params = [("metastock".to_string(), 1.)].into_iter().collect();
+        for z in &run("scjmct_crude2", &x, 0, r.len() - 1, &p).unwrap() {
+            let e = z.legs[0].i;
+            assert!(&r[e].date[5..7] == "08" && z.legs[0].px == r[e].close && (z.open || z.exit_i > e));
+        }
+    }
     #[test]
     fn august_entries_and_september_exits() {
         let r = super::super::sctraub::tests::bars(2600);
