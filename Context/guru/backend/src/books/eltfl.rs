@@ -128,7 +128,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("eltfl_sperandeo_123", "Sperandeo 1-2-3 trend reversal", "Sec 21 · Trendlines", "Long/Short", Live, false, SPERANDEO,
           "p.88-90, Fig 21-2. Four unstated choices: a minor high or low is beyond the 3 bars on each side; 'the move' is the last 100 days (the line runs from its highest high to the highest minor high before the lowest low that clears the prices between, mirrored for the other side; breaks and retests are judged on daily closes and minor lows); entry at the next open after the third signal; the trade is reversed by the opposite 1-2-3 (no exit is printed, no stop is added), so trades can last years."),
         d("eltfl_trendline_channel", "Buy at the rising trendline, take profit at the channel line", "Sec 21 · Trendlines", "Long/Short", Live, false, TRENDLINE,
-          "p.92-93. Two unstated choices: the trendline runs through the last two minor lows (lower than the 3 bars on each side), rising, with no close below it since (mirrored for downtrends); the channel line is the parallel through the highest high between those two lows. The order is a limit at the line, not placed if the day opens beyond it; no target on the entry day."),
+          "p.92-93. Two unstated choices: the trendline runs through the last two minor lows (lower than the 3 bars on each side), rising, with no close below it since (mirrored for downtrends); the channel line is the parallel through the highest high between those two lows. The order is a limit at the line, not placed if the day opens beyond it; no target on the entry day. Option fail=1 (printed, p.89): no limit; after a bar at the line, a bar that makes no new low, in at the next open."),
         d("eltfl_channel_quarter", "Buy in the lower quarter of a rising channel", "Sec 21 · Trendlines", "Long/Short", Live, false, QUARTER,
           "p.93. The same trendline and channel line as the trendline card (two unstated choices); of 'quarter or half' the quarter is used (half = option)."),
         d("eltfl_fi2", "Force Index 2-day EMA · 13-day EMA trend, trailing stop entry", "Sec 42 · Force Index", "Long/Short", Live, true, FI2,
@@ -210,6 +210,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "eltfl_trendline_channel" | "eltfl_channel_quarter" => Some(vec![
             p("k", "Bars on each side of a minor high or low", 3., 2., 10., 1.),
             p("zone", "Buy this many percent of the channel width above the line", if id == "eltfl_channel_quarter" { 25. } else { 0. }, 0., 50., 25.),
+            p("fail", "Entry: 0 = limit at the line, 1 = next open after a bar that fails to make a new low", 0., 0., 1., 1.),
         ]),
         "eltfl_fi2" => Some(vec![
             p("ema", "Trend EMA length", 13., 5., 30., 1.),
@@ -376,7 +377,7 @@ fn sperandeo(x: &Ctx, from: usize, to: usize, n: usize, k: usize) -> Vec<Trade> 
 
 /// p.92-93: limit order at (or `zone` of the width above) the line through the last two rising minor lows, target at the
 /// parallel channel line, out on a close beyond the trendline. Downtrends are the same rule on the negated chart.
-fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64) -> Vec<Trade> {
+fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64, fail: bool) -> Vec<Trade> {
     let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
     let charts = [(1.0, x.o.clone(), x.h.clone(), x.l.clone(), x.c.clone()), (-1.0, neg(&x.o), neg(&x.l), neg(&x.h), neg(&x.c))];
     let lows: Vec<Vec<usize>> = charts.iter()
@@ -397,11 +398,13 @@ fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64) -> Vec<Trade>
                 if (a..t).any(|i| c[i] < line(i)) { continue; }
                 let w = (a..=b).map(|i| h[i] - line(i)).fold(f64::MIN, f64::max);
                 let level = line(t) + zone * w;
-                let px = o[t].min(level);
-                if o[t] > line(t) && l[t] <= level && line(t) + w > px { fills.push((n, a, b, px, w)); }
+                let px = if fail { o[t] } else { o[t].min(level) };
+                // entry=fail (p.89): the bar before last touched the line, the last bar made no new low; in at the open
+                let due = if fail { t >= 2 && l[t - 2] <= line(t - 2) && l[t - 1] >= l[t - 2] } else { l[t] <= level };
+                if o[t] > line(t) && due && line(t) + w > px { fills.push((n, a, b, px, w)); }
             }
             if let [(n, a, b, px, w)] = fills[..] {
-                pos.enter(charts[n].0, t, charts[n].0 * px, "limit");
+                pos.enter(charts[n].0, t, charts[n].0 * px, if fail { "open" } else { "limit" });
                 open = Some((n, a, b));
                 width = w;
             }
@@ -410,7 +413,7 @@ fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64) -> Vec<Trade>
         let Some((n, a, b)) = open else { continue };
         let (s, o, h, l, c) = &charts[n];
         let line = l[a] + (l[b] - l[a]) / (b - a) as f64 * (t - a) as f64;
-        if pos.entry_bar() != Some(t) && h[t] >= line + width {
+        if (fail || pos.entry_bar() != Some(t)) && h[t] >= line + width {
             pos.exit(t, s * o[t].max(line + width), "channel line");
         } else if c[t] < line {
             pos.exit(t, s * c[t], "close beyond the trendline");
@@ -505,7 +508,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "eltfl_false_break" => Some(false_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x))),
         "eltfl_tail" => Some(tail(x, from, to, u("n"), g("tol"), g("long"))),
         "eltfl_sperandeo_123" => Some(sperandeo(x, from, to, u("move"), u("k"))),
-        "eltfl_trendline_channel" | "eltfl_channel_quarter" => Some(trendline(x, from, to, u("k"), g("zone") / 100.0)),
+        "eltfl_trendline_channel" | "eltfl_channel_quarter" => Some(trendline(x, from, to, u("k"), g("zone") / 100.0, id == "eltfl_trendline_channel" && g("fail") > 0.0)),
         "eltfl_adx_wake" => Some(adx_wake(x, from, to, u("n"), g("rise"))),
         "eltfl_fi2" => {
             let e = ema(&x.c, u("ema"));
@@ -619,6 +622,18 @@ mod tests {
         let z = t.last().unwrap();
         assert_eq!((z.dir, z.legs[0].i, z.exit_i), (1.0, 16, 16));
         assert!((z.legs[0].px - 106.0).abs() < 1e-9 && (z.exit_px - 105.0).abs() < 1e-9);
+    }
+    #[test]
+    fn trendline_fail_enters_after_no_new_low() {
+        // the same minor lows (100 at bar 4, 103 at bar 10); bar 16 is on the line, bar 17 holds above it
+        let low = [106., 105., 104., 102., 100., 102., 105., 107., 106., 104.5, 103., 105., 108., 109., 109., 108., 106., 106.2, 107.5];
+        let r: Vec<Row> = low.iter().enumerate().map(|(i, &l)| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: l + 1.0, high: l + 2.0, low: l, close: l + 1.0, volume: Some(1.0) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let mut p = Params::new();
+        p.insert("fail".into(), 1.0);
+        let t = run("eltfl_trendline_channel", &x, 8, 18, &p).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i), (1, 1.0, 18));
+        assert!((t[0].legs[0].px - 108.5).abs() < 1e-9);
     }
     #[test]
     fn tail_is_faded_with_the_stop_halfway() {
