@@ -20,16 +20,16 @@ fn cards() -> Vec<StrategyDef> {
         d("jjmtafm_fan", "Fan principle: reversal when the third, flatter trendline breaks", "Ch 4 · The Fan Principle (pdf p.112-114)", &[], &[
             "E|'the breaking of the third line is the valid trend reversal signal' (pdf p.113): three rising lines from the low broken in turn = sell; three falling lines from the high = buy",
             "X|The opposite signal closes and reverses. No stop", "F|Signal on the close, filled at the next open"],
-            "UNVERIFIED, no result printed. 4 unstated choices (R4 #1234): swings are 5-bar pivots, the lines start at the extreme since the last signal; no stop; exit on the opposite signal; next-open fill."),
+            "UNVERIFIED, no result printed. 4 unstated choices (R4 #1234): swings are pivots with 5 bars on each side, the lines start at the extreme since the last signal; no stop; exit on the opposite signal; next-open fill."),
         d("jjmtafm_retrace", "Buy a one-third to two-thirds retracement", "Ch 4 · Percentage retracements (pdf p.123-125, 450)", &[], &[
-            "E|In an uptrend buy a pullback of 33-66 % of the prior swing (pdf p.123-125; 40-60 % on p.450 = option); mirror", "X|'If prices move beyond the two-thirds point' the trend is taken as reversed (pdf p.124)", "F|Signal on the close, filled at the next open"],
-            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1234): swing = 5-bar pivots with a higher high than the one before; entry = first close above the prior day's high inside the zone; exit also at the prior swing high."),
+            "E|In an uptrend buy a pullback of 33-66 % of the prior swing (pdf p.123-125; 40-60 % on p.450 = option); mirror", "X|'If prices move beyond the two-thirds point' the trend is taken as reversed (pdf p.124): no entry on that swing after such a close", "F|Signal on the close, filled at the next open"],
+            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1234): swing = pivots with 5 bars on each side, with a higher high than the one before; entry = first close above the prior day's high inside the zone; exit also at the prior swing high."),
         d("jjmtafm_speedline", "Speed resistance lines (two thirds / one third)", "Ch 4 · Speedlines (pdf p.125-128)", &[], &[
             "E|Lines from the start of the trend to two thirds and one third of the height, redrawn at each new high (pdf p.125-126)", "X|Sell when the two-thirds line breaks (option: the one-third line); mirror"],
             "UNVERIFIED, no result printed. 4 unstated choices (R4 #1234): the trend starts at the lowest low of the 60 days before a 60-day closing high; entry on that new high; no stop; exit on the first line."),
         d("jjmtafm_measured_move", "Measured move (swing objective)", "Ch 6 · The Measured Move (pdf p.190-191)", &[], &[
             "E|After a move AB and a correction of one third to one half, enter the resumption (pdf p.190-191); mirror", "X|Target a second leg as long as AB from C"],
-            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1234): swings = 5-bar pivots; resumption = the first close above the high of the C bar; no stop, so besides the target the opposite setup closes the trade."),
+            "UNVERIFIED, no result printed. 3 unstated choices (R4 #1234): swings = pivots with 5 bars on each side; resumption = the first close above the high of the C bar; no stop, so besides the target the opposite setup closes the trade."),
         d("jjmtafm_bb_target", "Bollinger bands as targets", "Ch 9 · Using Bollinger Bands as Targets (pdf p.250)", &[], &[
             "E|'if prices bounce off the lower band and cross above the 20 day average, the upper band becomes the upper price target'; mirror", "X|The opposite band, or a cross back through the 20-day average"],
             "UNVERIFIED, no result printed. 2 unstated choices (R4 #1234): the bounce is a touch of the band within 5 days; no stop."),
@@ -316,7 +316,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         // uptrend: B is beyond the far pivot before it
                         let trend = ends.len() >= 2 && d * (bv - ends[ends.len() - 2].1) > 0.;
                         let depth = d * (bv - x.c[i]) / leg;
-                        (trend && depth >= lo && depth <= hi && d * (x.c[i] - if d > 0. { x.h[i - 1] } else { x.l[i - 1] }) > 0.).then(|| (bv, bv - d * hi * leg))
+                        // p.124: a move beyond the two-thirds point is a reversal, so that swing is not bought later
+                        let fail = bv - d * hi * leg;
+                        let held = (bi + 1..=i).all(|k| d * (x.c[k] - fail) >= 0.);
+                        (trend && held && depth >= lo && depth <= hi && d * (x.c[i] - if d > 0. { x.h[i - 1] } else { x.l[i - 1] }) > 0.).then(|| (bv, fail))
                     };
                     if let Some(t) = trigger { (want, goal, used[s]) = (d, t, bi); break; }
                 }
