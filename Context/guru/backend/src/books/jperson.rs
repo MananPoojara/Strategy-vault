@@ -126,6 +126,8 @@ fn level_equal_to_price_compares_equal() {
     // 3-day average 22.545 less one cent against a stored low of 22.53499984741211
     assert_eq!(snap((22.489999771118164 + 22.520000457763672 + 22.625) / 3. - TICK), r4(22.53499984741211));
     assert_eq!(snap((22.55 + 22.49 + 22.52) / 3.), r4(22.520000457763672));
+    // XLV 10-05-2024: a lower shadow of 0.10 against a body of 0.10
+    assert_eq!(snap(143.49 - 143.39), snap(143.59 - 143.49));
 }
 /// (open, high, low, close)
 type Ohlc = [f64; 4];
@@ -340,7 +342,7 @@ fn star_engulf(x: &Ctx, from: usize, to: usize, bars: usize, trail: usize, mirro
             }
             let a = b(t - 1);
             let upper = q[1] - q[0].max(q[3]);
-            if q[0].min(q[3]) > a[0].max(a[3]) && upper > 0. && upper >= 2. * body(q) && q[0].min(q[3]) - q[2] <= body(q) && a[3] > a[0] && a[3] > b(t - 11)[3] { star[k] = Some(t); }
+            if q[0].min(q[3]) > a[0].max(a[3]) && upper > 0. && snap(upper) >= snap(2. * body(q)) && snap(q[0].min(q[3]) - q[2]) <= snap(body(q)) && a[3] > a[0] && a[3] > b(t - 11)[3] { star[k] = Some(t); }
         }
     }
     if let Some(p) = pos { out.push(close_out(p, to, x.c[to], "open", "stop", true)); }
