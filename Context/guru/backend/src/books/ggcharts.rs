@@ -4,9 +4,11 @@
 //! Not added (duplicates already live): close vs the 20/50-day EMA = apsmts_pen (p.n, p.kind=2), 20/50 EMA cross = fgtofd_ema20_50,
 //! MACD 12/26/9 signal cross = hbiab_macd_example. Railway-Line Theory: coded with four declared readings (R4 #1263). Pullbacks, patterns: judgement. Book: Indian stocks.
 use crate::books::lc3::{ema, sma, Pos};
+use crate::intraday::Bar1;
+use crate::intraday_ep::{day_bars, BarN, Book, Fill};
 use crate::connors::{rsi, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
-pub const REVIEWED: &[&str] = &["ggcharts_railway", "ggcharts_rsi4060", "ggcharts_band", "ggcharts_mhist"];
+pub const REVIEWED: &[&str] = &["ggcharts_railway", "ggcharts_rsi4060", "ggcharts_stoch5", "ggcharts_band", "ggcharts_mhist"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings] EMA = exponential average of closes, smoothing 2/(n+1), started from the simple average of the first n closes. Signals on the daily close, filled at that close (the book gives no order type). The book gives the two opposite signals only, so a position is held until the opposite signal reverses it (always in after the first signal). No costs.";
@@ -27,6 +29,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"In a down trend, go short, when RSI rises above 60 and falls back below it.\" (p.261)",
             "X|\"exit using a trend indicator like EMA\" (p.260)"],
           "[Declared readings, not from the book] 4 unstated choices: (1) RSI of 7 days (\"advisable\", p.252; 14 is the setting's other use); (2) up trend = the 20-day EMA above the 50-day EMA, the pair the book reads on p.252 (down trend mirrored); (3) exit when that pair crosses back; (4) entry and exit at the next open. No stop is given with this rule. RSI is Wilder's. No costs."),
+        d("ggcharts_stoch5", "Five-minute slow stochastic divergence at the day's extreme (momentum setup)", "Ch.10 Oscillators · Momentum setup (pp.254-257, 262)",
+          &["E|\"Buy setup: Slow stochastic makes a low for the day, but the market does not make a new low for the day.\" Buy when the momentum turns (pp.254, 262); shorts mirrored",
+            "X|\"The low of the day should be used as a stop for such buy setups\" (p.255); the high of the day for sell setups (p.256)",
+            "X|\"use the crossing of the price above its 20-period EMA either as stop or as exit point\" (p.257)",
+            "F|Option (p.256): fast stochastic overbought with the price above the 20-period EMA = sell; mirrored buy"],
+          "[Declared readings, not from the book] 4 unstated choices: (1) stochastic of 14 five-minute bars, slow line = 3-bar average; (2) the momentum turns = the slow line is higher (lower) than on the bar before, and the day's low (high) of the stochastic is below 20 (above 80), the level the book names as oversold (overbought); (3) orders decided on a closed five-minute bar fill at the next bar's open; (4) day trade, flat at the session close. NIFTY 50 and NIFTYBANK run on the futures minutes."),
         d("ggcharts_band", "23-30 EMA band: close beyond the band, then a higher (lower) close the next day", "Ch.9 Moving Averages · Use of EMA Band (p.220)",
           &["E|\"On a daily chart of a stock, the 23-30 EMA are plotted and a buy (sell) signal is generated only when the price closes above (below) this band and closes the next day higher (lower) than the previous day.\" (p.220)",
             "X|Opposite signal (stop and reverse) - the book states only the two signals",
@@ -41,7 +49,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    let f = match id { "ggcharts_railway" => "Railway-Line theory", "ggcharts_rsi4060" => "RSI 40/60 with the trend", "ggcharts_band" => "23-30 EMA band", "ggcharts_mhist" => "MACD histogram turn", _ => return None };
+    let f = match id { "ggcharts_railway" => "Railway-Line theory", "ggcharts_rsi4060" => "RSI 40/60 with the trend", "ggcharts_stoch5" => "Five-minute stochastic divergence", "ggcharts_band" => "23-30 EMA band", "ggcharts_mhist" => "MACD histogram turn", _ => return None };
     let id = REVIEWED.iter().copied().find(|r| *r == id)?;
     Some((id, "Gujral Trading with Charts", f))
 }
@@ -50,6 +58,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     reviewed(id).then(|| if id == "ggcharts_rsi4060" {
         vec![p("len", "RSI length in days", 7., 2., 30., 1.)]
+    } else if id == "ggcharts_stoch5" {
+        vec![p("len", "Stochastic length, five-minute bars", 14., 5., 30., 1.), p("slow", "Slow line: average of this many bars", 3., 1., 10., 1.),
+             p("fast", "Fast stochastic entry of p.256 (0 = off)", 0., 0., 1., 1.)]
     } else if id != "ggcharts_railway" { vec![] } else {
         vec![p("days", "Previous few days (candle size and breakout)", 3., 1., 10., 1.), p("tol", "Support: distance from the 20-day average, percent", 1., 0., 5., 0.25),
              p("look", "Parallel test: days of slope", 5., 2., 20., 1.), p("ratio", "Parallel test: largest ratio of the two slopes", 2., 1., 5., 0.25)]
@@ -130,8 +141,104 @@ fn rsi4060(x: &Ctx, from: usize, to: usize, len: usize) -> Vec<Trade> {
     pos.done(to, x.c[to])
 }
 
+/// The day's minutes and five-minute bars: NIFTY on the futures (R4 #472, #476), everything else on its own minutes.
+fn session5(x: &Ctx, i: usize) -> Option<(Vec<Bar1>, Vec<BarN>)> {
+    let r = &x.r[i];
+    if !r.ticker.starts_with("NIFTY") { return day_bars(x, i, 5).map(|(_, _, m, b)| (m, b)); }
+    let m = x.fut?.cut_at(15 * 60 + 30).day(&r.date)?;
+    let b = crate::intraday_ep::nbars(&m, crate::intraday::session_open(&r.ticker, &r.date), 5, crate::intraday_ep::session_close(&r.ticker));
+    (!b.is_empty()).then_some((m, b))
+}
+
+/// Stochastic and 20 EMA of the five-minute closes, carried across days.
+#[derive(Default)]
+struct Line { bars: Vec<(f64, f64)>, raw: Vec<f64>, seed: Vec<f64>, ema: Option<f64> }
+impl Line {
+    /// (fast %K, slow %K, EMA 20) after this bar; NaN until there is enough history.
+    fn push(&mut self, b: &BarN, len: usize, slow: usize) -> (f64, f64, f64) {
+        self.bars.push((b.h, b.l));
+        if self.bars.len() > len { self.bars.remove(0); }
+        let hi = self.bars.iter().fold(f64::MIN, |a, z| a.max(z.0));
+        let lo = self.bars.iter().fold(f64::MAX, |a, z| a.min(z.1));
+        let fast = if self.bars.len() == len && hi > lo { 100. * (b.c - lo) / (hi - lo) } else { f64::NAN };
+        self.raw.push(fast);
+        if self.raw.len() > slow { self.raw.remove(0); }
+        let k = if self.raw.len() == slow { self.raw.iter().sum::<f64>() / slow as f64 } else { f64::NAN };
+        self.ema = match self.ema {
+            Some(e) => Some(e + (b.c - e) * 2. / 21.),
+            None => { self.seed.push(b.c); (self.seed.len() == 20).then(|| self.seed.iter().sum::<f64>() / 20.) }
+        };
+        (fast, k, self.ema.unwrap_or(f64::NAN))
+    }
+}
+
+/// pp.254-257, 262. One day at a time; `fast_entry` is the p.256 fast-stochastic option instead of the divergence.
+fn stoch_day(bk: &mut Book, line: &mut Line, ticker: &str, i: usize, m: &[Bar1], bars: &[BarN], len: usize, slow: usize, fast_entry: bool, trade: bool) {
+    // previous bar: fast, slow, close, EMA
+    let (mut pf, mut pk, mut pc, mut pe) = (f64::NAN, f64::NAN, f64::NAN, f64::NAN);
+    let (mut lo, mut hi, mut klo, mut khi) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+    let (mut arm_buy, mut arm_sell) = (false, false);
+    let mut pend: Option<(f64, f64)> = None; // side, stop
+    let (mut stop, mut leave) = (0f64, false);
+    for (j, b) in bars.iter().enumerate() {
+        let (f, k, e) = line.push(b, len, slow);
+        if leave && bk.dir() != 0. { bk.at(ticker, m[b.a].m, Fill::Open); bk.exit(i, b.o, "20 EMA"); }
+        leave = false;
+        if let Some((d, s)) = pend.take() {
+            if d * (b.o - s) > 0. { stop = s; bk.at(ticker, m[b.a].m, Fill::Open); bk.enter(d, i, b.o, "open", "setup"); }
+        }
+        let d = bk.dir();
+        if d != 0. {
+            if let Some(z) = m[b.a..b.b].iter().find(|z| d * (if d > 0. { z.l } else { z.h } - stop) <= 0.) {
+                let px = if d * (z.o - stop) <= 0. { z.o } else { stop };
+                bk.at_touch(ticker, z, px);
+                bk.exit(i, px, "stop");
+            }
+        }
+        let last = j + 1 == bars.len();
+        let new_lo = b.l <= lo;
+        let new_hi = b.h >= hi;
+        // the previous day's bars are not "today": the first bar of the day has nothing to compare with
+        if j > 0 {
+            if new_lo { arm_buy = false; } else if k < klo && k < 20. { arm_buy = true; }
+            if new_hi { arm_sell = false; } else if k > khi && k > 80. { arm_sell = true; }
+        }
+        let (buy, sell) = if fast_entry {
+            (j > 0 && f < 20. && pf >= 20. && b.c < e, j > 0 && f > 80. && pf <= 80. && b.c > e)
+        } else {
+            (arm_buy && k > pk, arm_sell && k < pk)
+        };
+        if buy { arm_buy = false; }
+        if sell { arm_sell = false; }
+        lo = lo.min(b.l);
+        hi = hi.max(b.h);
+        if k.is_finite() { klo = klo.min(k); khi = khi.max(k); }
+        let d = bk.dir();
+        if d != 0. && d * (b.c - e) < 0. && d * (pc - pe) >= 0. { leave = true; }
+        if d != 0. && last { bk.at(ticker, m[b.b - 1].m, Fill::Close); bk.exit(i, b.c, "session close"); }
+        if bk.dir() == 0. && trade && !last {
+            if buy { pend = Some((1., lo)); } else if sell { pend = Some((-1., hi)); }
+        }
+        (pf, pk, pc, pe) = (f, k, b.c, e);
+    }
+}
+
+fn stoch5(x: &Ctx, from: usize, to: usize, len: usize, slow: usize, fast_entry: bool) -> Vec<Trade> {
+    let (mut bk, mut line) = (Book::default(), Line::default());
+    for i in from.saturating_sub(5)..=to {
+        let Some((m, bars)) = session5(x, i) else { continue };
+        stoch_day(&mut bk, &mut line, &x.r[i].ticker, i, &m, &bars, len, slow, fast_entry, i >= from);
+    }
+    if let Some(r) = x.r.first().filter(|r| r.ticker.starts_with("NIFTY")) { bk.out.iter().for_each(|t| crate::intraday::mark_fut(&r.ticker, t)); }
+    bk.out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
+    if id == "ggcharts_stoch5" {
+        let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+        return Some(stoch5(x, from, to, g("len", 14.).round().clamp(5., 30.) as usize, g("slow", 3.).round().clamp(1., 10.) as usize, g("fast", 0.) >= 0.5));
+    }
     if id == "ggcharts_railway" {
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
         return Some(railway(x, from, to, g("days", 3.).round().max(1.) as usize, g("tol", 1.) / 100., g("look", 5.).round().max(1.) as usize, g("ratio", 2.)));
@@ -190,5 +297,20 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("ggcharts_rsi4060", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].reason.as_str()), (1, 1., 84, "trend turned"));
+    }
+    #[test]
+    fn stoch5_buys_when_the_slow_line_makes_the_days_low_and_the_price_does_not() {
+        let mut m = vec![];
+        // five-minute closes: a fall, a bounce, a fall that holds above the first low, then a turn
+        let closes = [100., 98., 96., 90., 96., 99., 101., 102., 101., 99., 95., 92., 94., 97., 99.];
+        for (j, c) in closes.iter().enumerate() {
+            let prev = if j == 0 { 100. } else { closes[j - 1] };
+            let low = if j == 3 { 80. } else { f64::min(prev, *c) };
+            m.push(Bar1 { m: 570 + 5 * j as u16, o: prev, h: f64::max(prev, *c), l: low, c: *c });
+        }
+        let bars = crate::intraday_ep::nbars(&m, 570, 5, 960);
+        let (mut bk, mut line) = (Book::default(), Line::default());
+        stoch_day(&mut bk, &mut line, "SPY", 0, &m, &bars, 5, 1, false, true);
+        assert_eq!(bk.out.iter().map(|t| (t.dir, t.legs[0].px)).collect::<Vec<_>>().first(), Some(&(1., 94.)));
     }
 }
