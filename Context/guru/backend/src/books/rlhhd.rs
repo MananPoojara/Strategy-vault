@@ -17,7 +17,7 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const SRC: &str = "Lockhart, Hints & Helps for the Active Trader, Part I (1999-2000); printed pages cited.";
 const APP: &str = "Lockhart, appendix A of Jea Yu, The Undergroundtrader.com Guide to Electronic Trading, pdf 117-129.";
-const NTU_READ: &str = "[Declared readings] Closing prices only, orders at the signal close. The chart starts at the first close of the test; one unit (NTU) is that start price x 1.618 / 100 (YHOO at 210: 3.40). Long on the first close at or above start + 1 unit; the stop trails 2 units behind the highest unit reached; a close at or beyond the stop reverses (short side as the mirror). After a reversal the broken level is the new trade level and the unit is recomputed from it (our choice: the book does not say when to restart, and a unit fixed for decades would stop being 1.6 per cent). Option take=1: gains at 3 units up from the start (bought back at the same close) and at 5 units, then flat until the break. The book's two gains of 6.80 give its total of 13.6 points. The book's markets are day trading ('any market and in any time frame'); daily closes here are a declared application.";
+const NTU_READ: &str = "[Declared readings] Closing prices only, orders at the signal close. The chart starts at the first close of the test; one unit (NTU) is that start price x 1.618 / 100 (YHOO at 210: 3.40; on futures the unadjusted price). Long on the first close at or above start + 1 unit; the stop trails 2 units behind the highest unit reached; a close at or beyond the stop reverses (short side as the mirror). After a reversal the broken level is the new trade level and the unit is recomputed from it (our choice: the book does not say when to restart, and a unit fixed for decades would stop being 1.6 per cent). Option take=1: gains at 3 units up from the start (bought back at the same close) and at 5 units, then flat until the break. The book's two gains of 6.80 give its total of 13.6 points. The book's markets are day trading ('any market and in any time frame'); daily closes here are a declared application.";
 const READ: &str = "[Declared readings] Closing prices only; orders at the signal close (the log's Long@ / Short@ columns are the closes, p.29-30). The chart starts at the first close of the test ('a 3PB chart can be started at any time', p.26). A new price is a close strictly beyond the last new price; the break price is the lowest (highest) edge of the last three boxes, and a close equal to it is not a break (p.27). Each new price adds a box from the end of the last one; a break box starts at the lower (upper) edge of the last box of the old trend and runs to the break close (p.35), which gives the log's break prices (e.g. 9,328.19 at the third new low, p.36). A new trend broken after only one new price is not a new trend: 'the original trend is resumed, and the trend count continued as if there were no break at all' (p.36, p.28 fn.20); the box is removed and the close becomes the old trend's next new price. The breaks of that one-price trend are the same either way; only the later break prices differ. The 2- and 4-price breaks (p.32 fn.22) are an option. The DJIA (DJI) is the book's market; other indices, ETFs and stocks, US and India, are a declared application.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -117,7 +117,7 @@ fn fib_exit(n: usize) -> bool {
 
 /// One bar of the trading chart: daily, or 13-minute (several per daily row `i`).
 #[derive(Clone, Copy)]
-struct B { i: usize, o: f64, h: f64, l: f64, c: f64, last: bool }
+struct B { i: usize, o: f64, h: f64, l: f64, c: f64, last: bool, off: f64 }
 
 /// One position; sales in parts are folded into the closing trade.
 struct Pos { b: Book, parts: Vec<(usize, f64, f64)>, sold: f64 }
@@ -205,8 +205,9 @@ fn walk(fib: bool, bars: &[B], daily: Option<(&[f64], usize)>, p: &Params) -> Ve
             if fib {
                 if turn && pos.side() != 0.0 && pos.side() != d { pos.exit(b.i, b.c, "3pb break"); }
                 let last = *ch.boxes.last().unwrap();
-                let first = if d > 0.0 { ch.boxes[0].0 } else { ch.boxes[0].1 };
-                let hit = tgt && !turn && targets(first, d, x) > targets(first, d, if d > 0.0 { last.0 } else { last.1 });
+                // percentages are of the traded price: on futures, back-adjusted less the roll offset (off)
+                let first = if d > 0.0 { ch.boxes[0].0 } else { ch.boxes[0].1 } - b.off;
+                let hit = tgt && !turn && targets(first, d, x - b.off) > targets(first, d, if d > 0.0 { last.0 } else { last.1 } - b.off);
                 let count = n >= 3 && fib_exit(n);
                 if count || hit {
                     if pos.side() == d {
@@ -262,7 +263,7 @@ fn ntu(bars: &[B], take: bool) -> Vec<Trade> {
     let mut pos = Pos { b: Book::new(), parts: vec![], sold: 0.0 };
     let Some(first) = bars.first() else { return vec![] };
     // anchor, unit, side, best unit reached, gains taken
-    let (mut a, mut u, mut d, mut top, mut taken) = (first.c, first.c * G, 0.0f64, 0i64, 0);
+    let (mut a, mut u, mut d, mut top, mut taken) = (first.c, (first.c - first.off) * G, 0.0f64, 0i64, 0);
     let units = |x: f64, a: f64, u: f64, d: f64| (d * (x - a) / u + 1e-9).floor() as i64;
     for b in &bars[1..] {
         let x = b.c;
@@ -274,7 +275,7 @@ fn ntu(bars: &[B], take: bool) -> Vec<Trade> {
             let stop = a + d * (top - 2) as f64 * u;
             if d * (x - stop) <= 1e-9 {
                 d = -d;
-                u = stop * G;
+                u = (stop - b.off) * G;
                 a = stop - d * u;
                 top = units(x, a, u, d).max(1);
                 taken = 0;
@@ -294,7 +295,9 @@ fn ntu(bars: &[B], take: bool) -> Vec<Trade> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
-    let daily = |i: usize| B { i, o: x.o[i], h: x.r[i].high, l: x.r[i].low, c: x.c[i], last: true };
+    let raw = crate::futures::raw_close(x);
+    let off = |i: usize| raw.map_or(0.0, |r| x.c[i] - r[i]);
+    let daily = |i: usize| B { i, o: x.o[i], h: x.r[i].high, l: x.r[i].low, c: x.c[i], last: true, off: off(i) };
     if id == "rlhhd_ntu" {
         let bars: Vec<B> = (from..=to).map(daily).collect();
         return Some(ntu(&bars, p.get("take").is_some_and(|v| v.round() == 1.)));
@@ -305,7 +308,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         for i in from..=to {
             let Some((_, _, _, day)) = crate::intraday_ep::day_bars(x, i, 13) else { continue };
             let n = day.len();
-            bars.extend(day.iter().enumerate().map(|(k, z)| B { i, o: z.o, h: z.h, l: z.l, c: z.c, last: k + 1 == n }));
+            bars.extend(day.iter().enumerate().map(|(k, z)| B { i, o: z.o, h: z.h, l: z.l, c: z.c, last: k + 1 == n, off: off(i) }));
         }
         return Some(walk(false, &bars, Some((&x.c, from)), p));
     }
