@@ -38,8 +38,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Buy: a down candle, then an up candle of equal body, the pair's low near weekly S1, S2 or S3; sell mirrored at R1-R3. Target = entry plus the average daily range. The book shows 60-minute currency charts; daily bars are a declared adaptation (R4 #1233). Unstated choices, 4: (1) equal = the smaller body is at least 90% of the larger; (2) near = within 0.25 average ranges of the level; (3) average daily range = the 10 days before the pair's second bar; (4) pivots from the prior calendar week. Stop and target on one bar: the stop counts. A pip is 0.0001 on currency futures (0.000001 on the yen), one tick on other futures, 0.01 on stocks."),
         live("jpfxc_line_div", "Trend-line break after a stochastic divergence", "Ch.5 · Trend lines with stochastics (printed p.163-166)", "jpfxc",
             &["E|\"I want to see confirmation of a price change with two consecutive closes below a support line\" after a bearish stochastic divergence (p.164-165); \"you would sell at the market\" (p.166)",
+              "E|\"the %K and the %D components of the stochastics have met our criteria, as they have now crossed and closed back below the 80 percent level\" (p.166)",
               "X|\"Place a hard stop above the high formed by the shooting star candle\"; or a time exit \"within two to three time periods\" (p.166)"],
-            "Sell: a higher swing high with a lower stochastic (14, smoothed 3), then two closes below the line through the last two rising swing lows, the second lower than the first; buy mirrored. Daily bars are a declared adaptation (R4 #1233). Unstated choices, 4: (1) a swing needs 3 bars on each side; (2) the line runs through the last two confirmed swing lows; (3) of the printed stops the hard stop beyond the divergence peak is the default (option: exit after N bars); (4) otherwise the trade is held until the opposite signal."),
+            "Sell: a higher swing high with a lower fast stochastic (14; divergence read on its 3-day %D), %K and %D both above 80 at some bar since the first peak and both closed back below 80, then two closes below the line through the last two rising swing lows, the second lower than the first; buy mirrored. Daily bars are a declared adaptation (R4 #1233). Unstated choices, 4: (1) a swing needs 3 bars on each side; (2) the line runs through the last two confirmed swing lows; (3) of the printed stops the hard stop (1 tick beyond the divergence peak) is the default (option: exit after N bars); (4) otherwise the trade is held until the opposite signal."),
         live("jpfxc_fib_reject", "Rejection at the 38% retracement", "Ch.6 · Fibonacci (printed p.174-175)", "jpfxc",
             &["E|\"a sell signal as the market closes below a prior low and below the moving averages. It was the rejection of the Fibonacci 38 percent resistance\" (p.174)",
               "X|\"you should use an initial stop-close-only above the high at point C\" (p.174); Fibonacci projections as targets (p.172)"],
@@ -70,7 +71,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "jpcppt_ppma_close" | "jpcppt_comas" => vec![p("n", "Pivot average days (book: 3)", 3., 2., 50., 1.), p("prior", "Average of the previous days only (0 = includes today, book chart)", 0., 0., 1., 1.)],
         "jpfxc_equal_opposite" => vec![p("equal", "Smaller body at least this share of the larger", 0.9, 0.5, 1., 0.05), p("near", "Near a pivot level: average ranges", 0.25, 0.05, 1., 0.05), p("adr", "Average daily range, days", 10., 5., 50., 1.), p("pips", "Stop beyond the pair, pips", 10., 1., 100., 1.), p("next_open", "1 = enter at the next open", 0., 0., 1., 1.)],
-        "jpfxc_line_div" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("stoch", "Stochastic length (book: 14)", 14., 5., 30., 1.), p("bars", "Time exit after N bars (0 = hard stop at the peak)", 0., 0., 10., 1.)],
+        "jpfxc_line_div" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("stoch", "Stochastic length (book: 14)", 14., 5., 30., 1.), p("bars", "Time exit after N bars (0 = hard stop beyond the peak)", 0., 0., 10., 1.), p("ticks", "Ticks beyond the level", 1., 1., 10., 1.)],
         "jpfxc_fib_reject" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("tol", "Retracement within this of the ratio", 0.05, 0.01, 0.1, 0.01), p("ratio", "Retracement ratio (book: 0.382)", 0.382, 0.3, 0.7, 0.001), p("ext", "Target: projection of A-B from C", 1., 0.618, 2.618, 0.001)],
         _ => return None,
     })
@@ -163,8 +164,13 @@ fn forex(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
                     if (p2 + 1..=i).any(|m| (peak[p2] - c[m]) * dir > 0.) { continue; }
                     let line = |m: usize| trough[t2] + (trough[t2] - trough[t1]) / (t2 - t1) as f64 * (m as f64 - t2 as f64);
                     let beyond = |m: usize| (c[m] - line(m)) * dir > 0.;
-                    if i > t2 + 1 && beyond(i) && beyond(i - 1) && !beyond(i - 2) && (c[i] - c[i - 1]) * dir > 0. {
-                        sig[i] = Some((dir, peak[p2], f64::NAN));
+                    // p.166: %K (raw) and %D both beyond 80 (20) since the first peak, then both closed back inside
+                    let level = if dir < 0. { 80. } else { 20. };
+                    let out80 = |v: f64| (level - v) * dir > 0.;
+                    let back = |v: f64| (v - level) * dir > 0.;
+                    let turned = (p1..=i).find(|&m| out80(raw[m]) && out80(st[m])).is_some_and(|m| (m + 1..=i).any(|m2| back(raw[m2]) && back(st[m2])));
+                    if turned && i > t2 + 1 && beyond(i) && beyond(i - 1) && !beyond(i - 2) && (c[i] - c[i - 1]) * dir > 0. {
+                        sig[i] = Some((dir, peak[p2] - dir * g("ticks").max(1.) * x.market_tick(), f64::NAN));
                         used = p2;
                     }
                 }
@@ -275,6 +281,13 @@ mod tests {
     fn line_break_after_divergence_sells_and_stops_at_the_peak() {
         let c = [100., 102., 104., 105., 106., 107., 108., 105., 102., 98., 94., 91., 88., 85., 88., 91., 94., 97., 95., 93., 91., 89., 86., 89., 93., 97., 101., 106., 110., 107., 104., 100., 97., 100., 103., 104., 106., 109., 112., 114., 116., 113., 110., 107., 105., 102., 98., 102., 106., 110., 114., 119., 123., 128., 132., 130., 126., 123., 119., 116.];
         assert_eq!(trades("jpfxc_line_div", &closes(&c), &Params::new()), vec![(-1., 44, 105., 51, 119.)]);
+    }
+    #[test]
+    fn line_break_needs_stochastics_back_from_80() {
+        // same swings, every high raised: %K cannot reach 80, so no sale
+        let c = [100., 102., 104., 105., 106., 107., 108., 105., 102., 98., 94., 91., 88., 85., 88., 91., 94., 97., 95., 93., 91., 89., 86., 89., 93., 97., 101., 106., 110., 107., 104., 100., 97., 100., 103., 104., 106., 109., 112., 114., 116., 113., 110., 107., 105., 102., 98., 102., 106., 110., 114., 119., 123., 128., 132., 130., 126., 123., 119., 116.];
+        let b: Vec<_> = c.iter().map(|&c| (c, c + 30., c - 1., c)).collect();
+        assert!(trades("jpfxc_line_div", &rows(&b), &Params::new()).is_empty());
     }
     #[test]
     fn rejection_sells_only_with_the_close_still_above_b() {
