@@ -11,6 +11,12 @@ const VS: &str = "jctra_vomund_stoch";
 const VU: &str = "jctra_vomund_uptrend";
 const DAY: &str = "jctra_ma10_day";
 const MO: &str = "jctra_mobility";
+/// The cards that run on one series; the two intermarket cards stay on &SP with the bond.
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &StrategyDef| matches!(def.id, VS | VU | DAY | MO),
+    label: "Jurik (ed.), Computerized Trading: Vomund's stochastic rules (a stock and the Dow), Widner's Mobility Oscillator (S&P 100 and Nasdaq charts) and the chapter 14 one-day example, run on indices, ETFs and stocks, US and India, as a declared application.",
+    basis: "Mark Jurik (ed.), Computerized Trading (NYIF 1999) ch.3, 4 and 14",
+};
 /// The T-bond series of the second market (futures::LEG2 pair (&SP, &ZB)).
 const TB: &str = "&ZB.Close";
 /// US-only (the $17,000 trailing stop is a US dollar amount on the S&P 500 contract).
@@ -244,6 +250,12 @@ mod tests {
         let l = [648.92, 643.84, 642.33, 644.25, 642.19, 645.11, 648.60, 648.37, 637.75, 647.00, 646.42, 645.73, 642.24, 640.80];
         // printed PDF: 0.0862 at the close's interval, 0.2017 maximum, close below the mode
         assert!((mobility(&h, &l, 642.32, 10) + 100. * (1. - 0.0862 / 0.2017)).abs() < 0.1);
+    }
+    #[test]
+    fn the_single_series_cards_are_admitted() {
+        for d in catalogue().iter().filter(|d| matches!(d.id, VS | VU | DAY | MO)) {
+            assert!(crate::instrument_policy::check(d, "SPY", false).is_none(), "{}", d.id);
+        }
     }
     #[test]
     fn a_day_without_a_bond_bar_takes_the_last_bond_close() {
