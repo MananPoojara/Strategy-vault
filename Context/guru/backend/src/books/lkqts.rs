@@ -923,9 +923,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
         sd!("lkqts_lw_3day", "Larry Williams three-day pattern (S&P 500, long only)", G8, "Long", Live,
             ["F|Day one closes above its open (pdf 91)",
              "F|Day two is a Monday, Thursday or Friday and an inside day",
-             "E|\"If day three's open is below the high of Day three, buy on a stop above the high of Day one.\" The first comparison is always true or equal; read as below the high of day one",
+             "E|\"If on Day three the open is less than the high of Day three, then buy the market if prices rise above the high of Day one.\"",
              "X|None stated: close of the entry day (parameter hold)"],
-            "For the S&P 500. [Unstated choices, honest count 3] (1) the day-three open condition, see above; (2) exit; (3) stop order fills at day one's high, or at the open on a gap.", None),
+            "For the S&P 500. [Unstated choices, honest count 3] (1) an open is never above its own day's high, so the printed condition is read as: day three opens below the high of day one; (2) exit; (3) \"above\" = one tick above day one's high (parameter ticks), filled there as a stop; a day that opens at or above day one's high is not traded.", None),
         sd!("lkqts_adx_bins", "Channel breakout with ADX band filter", G6, "Long/Short", NotTestable("a parameter sweep (ADX between x and x+5, x = 15..30, optionally rising) with results only as bar charts; no single rule is recommended"),
             ["F|Take breakout signals only when the 14-day ADX is between x and x+5 (p.118)"], "", None),
         // ---------------- Chapter 9
@@ -1063,7 +1063,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lkqts_volbo" => vec![p("k", "Sigma multiple", 2., 2., 2., 1.), p("sd_n", "Sigma look-back (price changes)", 100., 100., 100., 1.), p("atr", "1 = the example of pdf 87 instead: yesterday's close +/- 1 x the 10-day average true range, at the close", 0., 0., 1., 1.)],
         "lkqts_stoch14" => vec![p("n", "Stochastic days", 14., 5., 30., 1.), p("lo", "Oversold level", 20., 5., 40., 5.), p("hi", "Overbought level", 80., 60., 95., 5.)],
         "lkqts_rsi14" => vec![p("n", "Declared RMA days", 14., 14., 14., 1.), p("lo", "Level long below", 35., 35., 35., 1.), p("hi", "Level short above", 65., 65., 65., 1.), p("rev", "Rules reversed (Kestner, A Comparison of Popular Trading Systems, p.224): 1 = buy and sell swapped, 0 = as tested", 0., 0., 1., 1.), p("maxdays", "Duration filter (DeMark, pdf 91): enter when RSI returns inside after at most 5 days beyond the level; 0 = off", 0., 0., 5., 5.)],
-        "lkqts_lw_3day" => vec![p("hold", "Exit at the close of day N of the trade, entry day = 1 (the book states no exit)", 1., 1., 10., 1.)],
+        "lkqts_lw_3day" => vec![p("hold", "Exit at the close of day N of the trade, entry day = 1 (the book states no exit)", 1., 1., 10., 1.), p("ticks", "Ticks beyond the level", 1., 1., 10., 1.)],
         "lkqts_regime_fig610" => vec![],
         "lkqts_macd" | "lkqts_macd_literal_alpha" => vec![p("fast", "Fast EMA label", 12., 12., 12., 1.), p("slow", "Slow EMA label", 26., 26., 26., 1.), p("sig", "Signal EMA days", 9., 9., 9., 1.)],
         "lkqts_kma" => vec![p("n1", "Short MA length", 20., 5., 50., 5.), p("n2", "Long MA length", 80., 40., 200., 10.), p("x_one", "Filter: compare with yesterday (1, book's GE example and results) or n days ago (0, p.183 'typically')", 1., 0., 1., 1.)],
@@ -1166,14 +1166,14 @@ fn cb(x: &Ctx, from: usize, to: usize, o: &CbOpt) -> Vec<Trade> {
 /// An existing position's 20-close exit takes priority over same-side re-entry;
 /// an unambiguous opposite 40-close entry reverses at that same next open.
 /// pdf 91: day 1 closes above its open; day 2 (Mon, Thu or Fri) is inside day 1; day 3 buy stop at day 1's high.
-fn lw_3day(x: &Ctx, from: usize, to: usize, hold: usize) -> Vec<Trade> {
-    let mut out = Vec::new();
+fn lw_3day(x: &Ctx, from: usize, to: usize, hold: usize, ticks: f64) -> Vec<Trade> {
+    let (mut out, beyond) = (Vec::new(), ticks * x.market_tick());
     let mut i = from.max(1);
     while i < to {
         let d2 = matches!(super::cbpst::weekday(&x.r[i].date), 1 | 4 | 5);
         let (level, k) = (x.h[i - 1], i + 1);
-        if !(d2 && x.c[i - 1] > x.o[i - 1] && x.h[i] < x.h[i - 1] && x.l[i] > x.l[i - 1] && x.h[k] >= level) { i += 1; continue; }
-        let mut t = new_trade(1.0, k, x.o[k].max(level), 1, "stop", i);
+        if !(d2 && x.c[i - 1] > x.o[i - 1] && x.h[i] < x.h[i - 1] && x.l[i] > x.l[i - 1] && x.o[k] < level && x.h[k] >= level + beyond - 1e-9) { i += 1; continue; }
+        let mut t = new_trade(1.0, k, level + beyond, 1, "stop", i);
         let exit = k + hold - 1;
         t.open = exit > to;
         let end = exit.min(to);
@@ -1313,7 +1313,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             })
         }
         "lkqts_meo" => meo(&slow_k(x, u("n")), x, from, to),
-        "lkqts_lw_3day" => lw_3day(x, from, to, u("hold")),
+        "lkqts_lw_3day" => lw_3day(x, from, to, u("hold"), g("ticks")),
         "lkqts_regime_fig610" => regime_fig610(x, from, to),
         "lkqts_cb_atrstop" => cb(x, from, to, &cbo(0, 0, g("stop"), 0.0)),
         "lkqts_cb_ptake" => cb(x, from, to, &cbo(u("gap"), 0, 0.0, g("target"))),
@@ -1689,6 +1689,18 @@ mod tests {
     use crate::Row;
     fn rows(cl: &[f64]) -> Vec<Row> {
         cl.iter().enumerate().map(|(i, &c)| Row { ticker: "T".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: c, high: c + 1.0, low: c - 1.0, close: c, volume: Some(1.0) }).collect()
+    }
+    #[test]
+    fn lw_3day_buys_one_tick_above_day_one_and_never_on_a_gap() {
+        let day = |date: &str, o: f64, h: f64, l: f64, c: f64| Row { ticker: "T".into(), date: date.into(), open: o, high: h, low: l, close: c, volume: None };
+        let trades = |o: f64, h: f64| {
+            // Wed filler, Thu day one, Fri inside day, Mon day three
+            let r = vec![day("2000-01-05", 10., 11., 9., 10.), day("2000-01-06", 10., 12., 8., 11.), day("2000-01-07", 10., 11.5, 9., 10.), day("2000-01-10", o, h, 9., 11.)];
+            run("lkqts_lw_3day", &Ctx::new(&r, &r, &[]), 0, 3, &Params::new()).unwrap().iter().map(|t| t.legs[0].px).collect::<Vec<_>>()
+        };
+        assert_eq!(trades(11., 12.5), vec![12.01]);
+        assert!(trades(11., 12.).is_empty()); // touches day one's high, does not rise above it
+        assert!(trades(12.5, 13.).is_empty()); // gap open above it
     }
     #[test]
     fn channel_breakout_enters_on_40_day_high_and_exits_on_20_day_low() {
