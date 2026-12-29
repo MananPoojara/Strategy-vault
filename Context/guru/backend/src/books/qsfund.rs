@@ -31,7 +31,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == QS).then(|| vec![ParamDef { key: "strength", label: "STRENGTH (pivot bars)", def: 3., min: 1., max: 10., step: 1. }])
+    (id == QS).then(|| vec![ParamDef { key: "strength", label: "STRENGTH (pivot bars)", def: 3., min: 1., max: 14., step: 1. }])
 }
 
 struct Piv { p: [f64; 20], bar: [f64; 20] }
