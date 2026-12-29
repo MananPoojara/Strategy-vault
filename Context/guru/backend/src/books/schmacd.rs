@@ -289,7 +289,11 @@ fn stoch(x: &Ctx, n: usize, sm: usize) -> (Vec<f64>, Vec<f64>) {
         let lo = x.l[t + 1 - n..=t].iter().fold(f64::MAX, |a, &b| a.min(b));
         let hi = x.h[t + 1 - n..=t].iter().fold(f64::MIN, |a, &b| a.max(b));
         if hi > lo { k[t] = 100.0 * (x.c[t] - lo) / (hi - lo); }
-        if t + 1 >= sm { d[t] = k[t + 1 - sm..=t].iter().sum::<f64>() / sm as f64; }
+        if t + 1 >= sm {
+            let mean = k[t + 1 - sm..=t].iter().sum::<f64>() / sm as f64;
+            // equal is equal: a rounding difference is not a cross
+            d[t] = if (mean - k[t]).abs() < 1e-9 { k[t] } else { mean };
+        }
     }
     (k, d)
 }
@@ -906,6 +910,15 @@ mod tests {
         let s = divergence(&l, &ind, 1, f64::NAN, true, false);
         assert_eq!((s[7], s.iter().flatten().count()), (Some(7.), 1));
         assert!(divergence(&l, &[5., 4., 3., 4., 5., 4., 2., 4., 5.], 1, f64::NAN, true, false).iter().flatten().next().is_none());
+    }
+
+    #[test]
+    fn flat_percent_k_equals_percent_d() {
+        for close in 1..97 {
+            let r: Vec<Row> = (0..8).map(|i| Row { ticker: "T".into(), date: format!("{i:05}"), open: 1., high: 97., low: 0., close: close as f64, volume: None }).collect();
+            let (k, d) = stoch(&Ctx::new(&r, &r, &[]), 5, 3);
+            assert_eq!(k[7], d[7]);
+        }
     }
 
     #[test]
