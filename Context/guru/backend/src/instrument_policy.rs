@@ -2079,6 +2079,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         // ---- end Faith block
         // ---- Dunnigan block (25 Oct 2026): held Live rules
         "wdowf_plan"=>"Held: the engine cannot hold the plan's four lots together. The One-Way Formula Operating Plan buys up to four separate lots (Fund L and Fund S) at different prices, each with its own stop, and sizes the stops from a dollar square-root table that stops at a $150 stock price; index levels are far outside that table.",
+        "wdowf_commodity"=>"Held: the engine cannot hold the plan's four lots together. The commodity plan uses the One-Way Formula Operating Plan, which buys up to four separate lots (Fund L and Fund S) at different prices, each with its own stop.",
         "wdowf_reversal"=>"Held: not the book's plan. Reversal signals with no stop are Plan #1, which Dunnigan tested and rejected (\"It is not good practice to buy and then sit back and do nothing until a sell signal appears\", p.224); the recommended Operating Plan is held for its four lots and dollar table.",
         // ---- end Dunnigan block
         // ---- Katsanos block (25 Oct 2026): held Live rules
