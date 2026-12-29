@@ -9,7 +9,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::books::mpts::sma;
 
-pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */, "fgsmc_max_pain" /* lane K4, R4 #1192, #1220 */];
+pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */, "fgsmc_max_pain" /* lane K4, R4 #1192, #1220 */, "fgsmc_short_option", "fgsmc_covered_put", "fgsmc_iv_hv" /* lane K4, R4 #1192 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, " [Declared conventions, not from the book] A run starts flat; history before the window builds the indicators; an open trade is marked at the window's last close; one unit, no commissions. Index, ETF and stock runs (US and India) are a declared application where the book used another market; cash-index shorts are hypothetical.") }; }
@@ -110,6 +110,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Four days before the monthly expiry (the book's example, p.238): at the close buy if the max pain strike is above the close, sell short if below",
               "X|at the close of the expiry day"],
             note!("The second book warns it is \"not reliable or consistent enough to use as a stand-alone tool\". Open interest is that of the day before the entry. Readings not printed: the trade on the underlying toward the strike, fill at the close, no smallest distance (option). SPY, QQQ and IWM monthly options only.")),
+        live("fgsmc_short_option", "Short call or short put under 45 days to expiry, held to expiry", "Ch.5 · Short options (pdf p.155-167)", "fgsmc", "Long/Short", false,
+            &["E|\"it is best to choose options with less than 45 days till expiration\" (pdf p.160); short calls \"in a stable or bear market\" (p.155), short puts in a rising or stable market (p.163-167)",
+              "X|held to expiry: \"avoid assignment and expire worthless\" (p.160)"],
+            note!("Choices (3): strike = first listed at or beyond the close (param otm); call only while the close is at or below its 50-day average, put only at or above it (param ma, 0 = no filter); the fill is the traded close (16:00 mid). One position at a time, nearest monthly expiry, real option prices on SPY, QQQ and IWM. The author does not recommend naked options.")),
+        live("fgsmc_covered_put", "Covered put: short the underlying, sell an out-of-the-money put of 45 days or less", "Ch.5 · Covered puts (pdf p.174-176, 178, 421)", "fgsmc", "Short", false,
+            &["E|\"shorting the underlying stock and selling a put option against it\" in \"a bearish to neutral market\"; \"never sell puts in a covered put strategy with more than 45 days until expiration\" (pdf p.174)",
+              "X|at the put's expiry: assigned or expired, the short stock is covered at that close (pdf p.175)"],
+            note!("Choices (3): strike = first listed below the close by param otm (default 0: at or below); bearish to neutral = close at or below its 50-day average (param ma, 0 = no filter); fill at the traded close. A new position each cycle. Real option prices on SPY, QQQ and IWM; no dividends or borrow cost.")),
+        live("fgsmc_iv_hv", "Implied against historical volatility: sell the straddle when options are dear", "Ch.10 · Implied volatility (pdf p.160, 316-317, 388, 423)", "fgsmc", "Long/Short", false,
+            &["F|\"if the implied volatility of an option is higher than the historical volatility, the option is most likely overvalued\" (pdf p.316); below it, \"a good time to buy options\" (p.317)",
+              "E|sell an at-the-money call and put under 45 days while implied is above historical volatility (p.423)",
+              "X|held to expiry"],
+            note!("Choices (3): historical volatility over 20 days (param hv); no exit before expiry; fill at the traded close. Implied volatility is worked out from the real at-the-money straddle price (price / (0.798 x close x root of years)), not from a model price feed. Options: side (sell, buy, both), measure = implied against the middle of its own one-year range (pdf p.317), expiry = longest listed with a trendless filter ADX(14) below 20 (pdf p.388).")),
     ]
 }
 
@@ -125,6 +138,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fgtofd_ema20_50" => ("fgtofd_ema20_50", "Fontanills 20/50 EMA", "20/50"),
         "fgtofd_sector_tilt" => ("fgtofd_sector_tilt", "Fontanills sector SPDR tilt", "3-month rank, SPY 50/200"),
         "fgsmc_max_pain" => ("fgsmc_max_pain", "Fontanills max pain", "4 days before expiry"),
+        "fgsmc_short_option" => ("fgsmc_short_option", "Fontanills short option", "under 45 days, 50-day filter"),
+        "fgsmc_covered_put" => ("fgsmc_covered_put", "Fontanills covered put", "under 45 days, 50-day filter"),
+        "fgsmc_iv_hv" => ("fgsmc_iv_hv", "Fontanills implied vs historical", "20-day historical"),
         "fgtofd_putvol" => ("fgtofd_putvol", "Fontanills put volume", "1.80 / 0.60"),
         "fgtofd_butterfly" => ("fgtofd_butterfly", "Fontanills call butterfly", "ADX below 20"),
         "fgtofd_roc34" => ("fgtofd_roc34", "Fontanills ROC 34/21", "34/13, 21/8, 15%"),
@@ -149,6 +165,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fgtofd_putvol" => vec![p("mode", "0 = put volume indicator 1.80 / 0.60 (p.96-97), 1 = 5-day put:call above +1SD (p.96)", 0., 0., 1., 1.), p("hi", "Buy: put volume indicator above (1.80; The Index Trading Course p.226-227 gives 2.00 as an example, on total CBOE put volume, not held)", 1.8, 1.2, 3., 0.1), p("lo", "Sell: put volume indicator below", 0.6, 0.2, 1., 0.1)],
         "fgtofd_butterfly" => vec![], // option account
         "fgsmc_max_pain" => vec![p("days", "Enter at the close this many trading days before expiry (book example: 4)", 4., 1., 10., 1.), p("dist", "Trade only if the close is at least this % from the max pain strike", 0., 0., 5., 0.5)],
+        "fgsmc_short_option" => vec![p("side", "0 = short call (pdf p.155-160), 1 = short put (p.163-167)", 0., 0., 1., 1.), p("otm", "Strike at least this % out of the money", 0., 0., 15., 0.5), p("ma", "Market filter average, days (0 = none)", 50., 0., 200., 1.)],
+        "fgsmc_covered_put" => vec![p("otm", "Put strike at least this % below the close", 0., 0., 15., 0.5), p("ma", "Sell only while the close is at or below this average (0 = none)", 50., 0., 200., 1.)],
+        "fgsmc_iv_hv" => vec![p("side", "0 = sell when implied is higher, 1 = buy when lower, 2 = both", 0., 0., 2., 1.), p("hv", "Historical volatility days", 20., 5., 252., 1.), p("measure", "0 = against historical volatility, 1 = against the middle of implied's own one-year range", 0., 0., 1., 1.), p("long", "1 = longest listed expiry instead of under 45 days, only when ADX(14) is below 20", 0., 0., 1., 1.)],
         "fgtofd_roc34" => vec![p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
         "fgitc_rotation" => vec![p("fill", "Rebalance fill: 0 = the month's last close (default), 1 = the next session's open", 0., 0., 1., 1.)], // lane K54: books::rotation
         _ => return None,
@@ -388,8 +407,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 }
 
 /// Ch.16 call butterfly on the instrument's own chain (R4 #1056, lane K4).
-pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
     use crate::options::{self as opt, Contract, Exit};
+    if matches!(id, "fgsmc_short_option" | "fgsmc_covered_put" | "fgsmc_iv_hv") { return Some(held_to_expiry(id, x, from, to, p)); }
     if id != "fgtofd_butterfly" { return None; }
     let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
     let mut w = opt::Window::new(chain, x, 64);
@@ -423,6 +443,103 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) 
         i = j.max(i + 1);
     }
     Some(Ok(out))
+}
+
+/// Implied volatility of the at-the-money straddle (Brenner-Subrahmanyam: exact enough at the money), None when it did not trade.
+fn atm_iv(day: &[crate::options::Q], s: f64, e: u32, years: f64) -> Option<(f64, f64, f64, f64)> {
+    use crate::options::{self as opt, Contract};
+    let k = opt::nearest(&opt::strikes(day, e, false), s)?;
+    let px = |put| opt::find(day, Contract { expiry: e, put, strike: k }).and_then(|q| q.fill_close());
+    let (c, p) = (px(false)?, px(true)?);
+    (years > 0.0).then(|| ((c + p) / (0.7979 * s * years.sqrt()), k, c, p))
+}
+
+/// Fontanills option cards (R4 #1192), one position at a time, each leg held to its expiry (real option prices).
+fn held_to_expiry(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
+    use crate::options::{self as opt, Contract};
+    let Some(chain) = x.options else { return Err(crate::books::oiss::NO_CHAIN.into()) };
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (side, otm, ma, n) = (g("side", 0.), g("otm", 0.) / 100., g("ma", 50.) as usize, g("hv", 20.) as usize);
+    let (long, by_range) = (g("long", 0.) >= 0.5, g("measure", 0.) >= 0.5);
+    let days = |i: usize, e: u32| opt::day_no(opt::ltd(x, e)) - opt::day_no(opt::ymd(&x.r[i].date));
+    let pick_expiry = |i: usize, day: &[crate::options::Q]| {
+        let v = opt::expiries(day);
+        if long { v.into_iter().rev().find(|&e| days(i, e) >= 7) } else { v.into_iter().find(|&e| (7..45).contains(&days(i, e))) }
+    };
+    let adx = if long { crate::connors::dmi(x.r, 14).1 } else { vec![] };
+    let hv = |i: usize| {
+        if i < n { return f64::NAN; }
+        let r: Vec<f64> = (i + 1 - n..=i).map(|k| (x.c[k] / x.c[k - 1]).ln()).collect();
+        let m = r.iter().sum::<f64>() / n as f64;
+        (r.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / (n as f64 - 1.) * 252.).sqrt()
+    };
+    // implied volatility of every bar, only for the one-year-range measure
+    let mut series = Vec::new();
+    if by_range && id == "fgsmc_iv_hv" {
+        let mut w = opt::Window::new(chain, x, 1);
+        series = vec![f64::NAN; to + 1];
+        for i in from.saturating_sub(252)..=to {
+            let day = w.at(i);
+            if let Some(e) = pick_expiry(i, day) { if let Some(v) = atm_iv(day, x.c[i], e, days(i, e) as f64 / 365.) { series[i] = v.0; } }
+        }
+    }
+    let mut w = opt::Window::new(chain, x, 64);
+    let mut out = Vec::new();
+    let mut i = from.max(ma).max(n);
+    while i <= to {
+        let day = w.at(i).to_vec();
+        let above = ma > 0 && x.c[i] > x.c[i + 1 - ma..=i].iter().sum::<f64>() / ma as f64;
+        let below = ma > 0 && x.c[i] < x.c[i + 1 - ma..=i].iter().sum::<f64>() / ma as f64;
+        let Some(e) = pick_expiry(i, &day) else { i += 1; continue };
+        // (contract, quantity) of each option leg
+        let strike = |put: bool| {
+            let ks = opt::strikes(&day, e, put);
+            if put { ks.into_iter().rev().find(|k| *k <= x.c[i] * (1. - otm)) } else { ks.into_iter().find(|k| *k >= x.c[i] * (1. + otm)) }
+        };
+        let (legs, label): (Vec<(Contract, f64)>, String) = match id {
+            "fgsmc_short_option" => {
+                let put = side >= 0.5;
+                if (put && below) || (!put && above) { i += 1; continue; }
+                let Some(k) = strike(put) else { i += 1; continue };
+                (vec![(Contract { expiry: e, put, strike: k }, -1.0)], format!("sold {k} {} exp {e}", if put { "put" } else { "call" }))
+            }
+            "fgsmc_covered_put" => {
+                if above { i += 1; continue; }
+                let Some(k) = strike(true) else { i += 1; continue };
+                (vec![(Contract { expiry: e, put: true, strike: k }, -1.0)], format!("short the underlying at {:.2}, sold {k} put exp {e}", x.c[i]))
+            }
+            _ => {
+                if long && !(adx[i] < 20.) { i += 1; continue; }
+                let Some((iv, k, ..)) = atm_iv(&day, x.c[i], e, days(i, e) as f64 / 365.) else { i += 1; continue };
+                let base = if by_range {
+                    let v: Vec<f64> = series[i.saturating_sub(251)..=i].iter().copied().filter(|v| v.is_finite()).collect();
+                    if v.len() < 200 { f64::NAN } else { (v.iter().copied().fold(f64::MAX, f64::min) + v.iter().copied().fold(f64::MIN, f64::max)) / 2. }
+                } else { hv(i) };
+                let q = if iv > base && side != 1. { -1.0 } else if iv < base && side != 0. { 1.0 } else { i += 1; continue };
+                ([false, true].map(|put| (Contract { expiry: e, put, strike: k }, q)).to_vec(),
+                 format!("{} {k} straddle exp {e}, implied {:.1}% against {:.1}%", if q < 0. { "sold" } else { "bought" }, iv * 100., base * 100.))
+            }
+        };
+        let px0: Vec<f64> = legs.iter().filter_map(|l| opt::find(&day, l.0).and_then(|q| q.fill_close())).collect();
+        if px0.len() != legs.len() { i += 1; continue; }
+        let res: Vec<_> = legs.iter().zip(&px0).map(|(&(c, q), &p0)| opt::follow(&mut w, x, c, q, i, p0, to, &mut |_| None)).collect();
+        let j = res.iter().map(|r| r.0).max().unwrap_or(i);
+        let mut pnl: Vec<f64> = (i..=j).map(|b| res.iter().map(|r| r.1[(b - i).min(r.1.len() - 1)]).sum()).collect();
+        let mut traded = opt::traded(&px0.iter().zip(&res).zip(&legs).map(|((&p0, r), l)| (p0, l.1, &r.1[..])).collect::<Vec<_>>());
+        let short_stock = id == "fgsmc_covered_put";
+        if short_stock {
+            for (k, v) in pnl.iter_mut().enumerate() { *v -= x.c[i + k] - x.c[i]; }
+            traded = [traded[0] + x.c[i], traded[1] + x.c[j]];
+        }
+        let open = res.iter().any(|r| r.3);
+        // +1 when the position gains as the underlying rises; a straddle counts as long
+        let dir = match id { "fgsmc_covered_put" => -1.0, "fgsmc_short_option" => if side >= 0.5 { 1.0 } else { -1.0 }, _ => 1.0 };
+        out.push(opt::Pos { dir, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded,
+            reason: format!("{} · {label} for {:.2} on {} · {}", res[0].2, px0.iter().sum::<f64>(), x.r[i].date, res[0].4.text()) });
+        if open || j == i { break; }
+        i = j;
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
