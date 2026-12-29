@@ -18,11 +18,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((BOOK, "Kahn moving-average envelope", "50-day highs and lows")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == ID).then(|| vec![ParamDef { key: "n", label: "Days of the two averages (printed: 50)", def: 50., min: 2., max: 100., step: 1. }])
+    (id == ID).then(|| vec![ParamDef { key: "n", label: "Days of the two averages (printed: 50)", def: 50., min: 2., max: 100., step: 1. },
+        ParamDef { key: "mode", label: "1 = against the break: sell above the band, buy below it (Rotella pdf 248)", def: 0., min: 0., max: 1., step: 1. }])
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID { return None; }
     let mut q = p.clone();
     q.entry("n".into()).or_insert(50.);
-    super::lcgcm::run("lcgcm_hlband", x, from, to, &q)
+    let fade = q.remove("mode").map_or(false, |v| v >= 0.5);
+    let mut t = super::lcgcm::run("lcgcm_hlband", x, from, to, &q)?;
+    if fade { t.iter_mut().for_each(|t| t.dir = -t.dir); }
+    Some(t)
 }

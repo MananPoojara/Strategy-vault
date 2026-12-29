@@ -899,9 +899,10 @@ fn pring_policy(def:&StrategyDef)->Option<Policy> {
 pub fn gregoriou_reviewed(def:&StrategyDef)->bool {matches!(def.book,"ggth"|"ggeai"|"gghf"|"ggfohf") && crate::books::gregoriou::reviewed(def.id)}
 fn gregoriou_label(def:&StrategyDef)->Option<&'static str> {
     if !gregoriou_reviewed(def) {return None;}
+    if def.book=="ggeai" && def.id!="ggeai_ma5_30" {return None;} // those say it on the card
     Some(match def.book {
         "ggth"=>"The Handbook of Trading tests these rules on the FTSE/ASE 20 (Ch.7) and on the S&P 500, NASDAQ and DJIA (Ch.11); other index, ETF and stock runs (US and India) are a declared application, not the authors' test.",
-        "ggeai"=>"The Encyclopedia of Alternative Investments gives this crossover as an example of a futures CTA rule; index, ETF and stock runs (US and India) are a declared application.",
+        "ggeai" if def.id=="ggeai_ma5_30"=>"The Encyclopedia of Alternative Investments gives this crossover as an example of a futures CTA rule; index, ETF and stock runs (US and India) are a declared application.",
         "ggfohf"=>"Funds of Hedge Funds builds this trend-following factor from 38 futures markets; index, ETF and stock runs (US and India) are a declared application.",
         _=>"Hedge Funds (Gregoriou et al., eds., 2005) describes these as rules of simulated futures indexes and benchmarks (Calyon, Spurgin-Schneeweis-Georgiev); index, ETF and stock runs (US and India) are a declared application.",
     })
@@ -1309,6 +1310,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="fivy_sma10" {return index("Faber, The Ivy Portfolio, timing model (p.143): the book applies the 10-month SMA rule to the S&P 500 and other asset-class total-return series; run on index series only (SPX, the NSE NIFTY 50 / NIFTYBANK price indices), a declared adaptation (R4 #340/#364); UNVERIFIED (the S&P 500 total-return results are not reproducible on the vault data)");} // lane K3 14 Dec 2026 D017653
     if def.id=="fidmm_ema04" {return index("Martin & McCann, Investor's Guide to Fidelity Funds, Ch.7 market timing (p.92-95): the book times the monthly S&P 500 total-return series against 90-day T-bills; run on the SPX price index with the DTB3 bill leg, or on NIFTY 50 / NIFTYBANK with p.cash = 0 (cash earns nothing, no Indian bill series), a declared adaptation (R4 #340/#364); UNVERIFIED (the printed 1967-1988 Table 7-1 results are not reproducible on the vault data)");} // lane K2 22 Dec 2026 D054505
     if def.id=="mamis_adma" {return index("Mamis, The Nature of Risk, Chart 13 (p.170): NYSE breadth (10/30-day average of net advances) timing the Dow Jones Industrial Average; run on US index series only (the vault holds NYSE advances and declines, no Indian twin is coded), a declared adaptation (R4 #340/#364); UNVERIFIED (the book prints two Chart 13 signals and no statistics)");} // lane K2 22 Dec 2026 D016269
+    if def.id=="ggeai_cppi" {return etf("Encyclopedia of Alternative Investments (2009), Dynamic Asset Allocation (p.158): CPPI between a risky asset and a risk-free asset; here SPY and a T-bill proxy (declared application)"); }
     if def.id=="rubpi_floor0" {return etf("Rubinstein on Derivatives, ch.7 (pdf pp.357-377): portfolio insurance on the S&P 500 and T-bills, run by the book for 1981, 1982 and 1985; here US ETFs with a T-bill proxy; UNVERIFIED"); } // lane K1 D054999
     if def.id=="jenkrb_reversal_bar" {return index("Jenkins, The Geometry of Stock Market Profits, Trading Tip 2 (pp.123-124): the book applies the reversal bar to stocks, futures and indexes on any bar size; run on daily index bars only (SPX, NSE NIFTY 50 / NIFTYBANK), a declared adaptation (R4 #340/#364); UNVERIFIED (the book prints no results)");} // lane K2 22 Dec 2026 D042491
     if def.id=="bqta_zscore" {return stock("Bandy, Quantitative Technical Analysis, z-score model (Figures 7.8-7.9): the book runs it on the XLF ETF and on S&P 500 and S&P 600 stocks; run on actual stocks only (NSE Nifty 50 basket), percentages only, no fixed dollar amount is read; UNVERIFIED (XLF and the S&P 500 results are not reproducible on the vault data)");} // lane K3 14 Dec 2026 D010832
@@ -3496,7 +3498,9 @@ mod tests {
         let all=g::catalogue();
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
         let mut w=g::REVIEWED.to_vec();admitted.sort();w.sort();assert_eq!(admitted,w);
-        for d in all.iter().filter(|d|g::reviewed(d.id)) {
+        // R4 #1231: these three have their own market (commodity futures; the CPPI pair), not the index/ETF/stock application.
+        for (id,want) in [("ggeai_mom_3_6_12","futures"),("ggeai_weather_short","futures"),("ggeai_cppi","etf")] {assert_eq!(policy(all.iter().find(|d|d.id==id).unwrap()).requirement,want,"{id}");}
+        for d in all.iter().filter(|d|g::reviewed(d.id)&&!matches!(d.id,"ggeai_mom_3_6_12"|"ggeai_weather_short"|"ggeai_cppi")) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246

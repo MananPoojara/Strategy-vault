@@ -364,7 +364,10 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
     // lane K56 (EP5): basket ranking rules hold several stocks of a vault basket on one account (books::rotation)
     if let Some(a)=books::rotation::basket_account(id,ctx,from,to,cost,p) {let a=a?;return Ok(Run{trades:a.trades.clone(),from,to,equity:a.equity.clone(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
     // lane K43: pyramids, unequal lots and overlapping positions of one rule on one account (books::units)
-    if let Some(a)=books::units::run(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
+    if let Some(a)=books::units::run(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();
+        // back-adjusted futures closes are no return base; the older futures units cards keep their line (a live number)
+        let held=if id=="ggeai_mom_3_6_12" || id=="lkqts_meo" {futures::buy_hold(ctx,from,to)} else {None};
+        return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:held.unwrap_or_else(||(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect()),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
 
     if books::hbiab_reviewed::reviewed(id) {
         let account=books::hbiab_reviewed::run(id,ctx,from,to,cost,p)?;
@@ -973,7 +976,7 @@ fn longest_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,r
     Some((s,e,Auto{start:Some(start),end,scale:None,quote:None,standing:None}))
 }
 /// R4 #926 ADDENDUM: the cards listed in K2-926-STANDING.tsv (those also in K2-930-FIRSTSTATE.tsv wait for their ruling).
-const STANDING_CARDS:&[&str]=&["apbtm_weekly_breadth", "capttm_haurlan", "capttm_haurlan_nse", "dmadw_weekly", "dmtfly_flying", "dmtfly_flying_nse", "dmutil_ud", "maetf_yield_curve", "mbhfe_capacity_util", "mbhfe_consumer_sentiment", "mbhfe_ind_production", "mbsot_nhnl_tbill", "mbsot_renshaw_divcon", "mbsot_simple_prime", "mbsot_trim_yield", "mbsot_yield_curve", "msnib_ma40w", "msnib_ma40w_brk12", "mzwws_installment_debt", "mzwws_monetary_model", "mzwws_prime_rate", "mzwws_super_model", "ndbrm_cpi_smoothing", "ndbrm_prime_reversal", "nfgu_pal_model", "ramtm_stock_model", "rchsc_band12m", "rchsc_ema12m", "sdytm_yield_15y_ma", "stdow_primary", "thnhl_ema55", "weir_ten_year_10pct", "wilbb_bb_rsi", "winston_ma15m"];
+const STANDING_CARDS:&[&str]=&["apbtm_weekly_breadth", "capttm_haurlan", "capttm_haurlan_nse", "dmadw_weekly", "dmtfly_flying", "dmtfly_flying_nse", "dmutil_ud", "maetf_yield_curve", "mbhfe_capacity_util", "mbhfe_consumer_sentiment", "mbhfe_ind_production", "mbsot_nhnl_tbill", "mbsot_renshaw_divcon", "mbsot_simple_prime", "mbsot_trim_yield", "mbsot_yield_curve", "msnib_ma40w", "msnib_ma40w_brk12", "mzwws_installment_debt", "mzwws_monetary_model", "mzwws_prime_rate", "mzwws_super_model", "ndbrm_cpi_smoothing", "ndbrm_prime_reversal", "nfgu_pal_model", "ramtm_stock_model", "rchsc_band12m", "rchsc_ema12m", "sdytm_yield_15y_ma", "stdow_primary", "thnhl_ema55", "weir_duration", "weir_ma_cross", "weir_put_call", "weir_steep_gold", "weir_ten_year_10pct", "weir_vix_ma", "weir_yield_composite", "weir_yield_curve", "wilbb_bb_rsi", "winston_ma15m"];
 /// Said when nothing is traded, or the unshown stretch is a year or more, or over 10 % of the window. Text only.
 fn standing_note(ctx:&Ctx,id:&str,(state,from,next,to):(i8,usize,Option<usize>,usize))->Option<String>{
     if !STANDING_CARDS.contains(&id){return None;}

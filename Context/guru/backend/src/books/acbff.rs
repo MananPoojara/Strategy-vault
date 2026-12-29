@@ -669,7 +669,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "acbff_range10" => vec![p("n", "Range average", 10., 3., 50., 1.), p("half", "0 both halves, 1 narrow (10.3), 2 wide (10.4)", 0., 0., 2., 1.)],
         "acbff_hl15" => vec![p("n", "High/low average", 15., 3., 50., 1.)],
         "acbff_sr20" => vec![p("n", "Fraction of the 3-day range", 0.2, 0.05, 0.5, 0.05)],
-        "acbff_eight" | "acbff_eight_3" | "acbff_six" | "acbff_six_q" | "acbff_cal_eight" => vec![prec()],
+        "acbff_eight" | "acbff_eight_3" | "acbff_six" | "acbff_six_q" => vec![prec()],
+        "acbff_cal_eight" => vec![prec(), p("ind", "Indicators in the third vote: 5 (program, pdf 223) or 8 (chapter text)", 5.0, 5.0, 8.0, 3.0)],
         "acbff_eight_stop33" | "acbff_eight_stop33_3" => vec![p("k", "Entry stop x 3-day avg range", 0.33, 0., 1.5, 0.01), prec()],
         "acbff_eight_lim25" | "acbff_eight_lim25_3" => vec![p("k", "Entry limit x 3-day avg range", 0.25, 0., 1.5, 0.01), prec()],
         "acbff_eight_stop66" | "acbff_six_stop66" | "acbff_six_q66" | "acbff_six_q66_v2" => vec![p("k", "Stop x 3-day avg range", 0.66, 0.1, 1.5, 0.01), prec()],
@@ -684,7 +685,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "acbff_moy" | "acbff_moy_dom" | "acbff_moy_dom_day" | "acbff_cal3" | "acbff_cal2_day" => vec![p("n", "Month ending the short (long from next)", 10., 1., 12., 1.), p("p", "Month ending the long", 4., 1., 12., 1.)],
         "acbff_quiz_20ma" => vec![p("k", "Entry stop x previous day's range (book 0.75)", 0.75, 0.1, 2., 0.05)],
         "acbff_rx_filter" => vec![p("u", "Filter threshold (0 = no filter)", 0.6, 0., 1., 0.05), p("n", "Filter days", 20., 5., 50., 1.), p("k", "Stop x 3-day avg range", 0.5, 0.1, 2., 0.05)],
-        "acbff_cup_3day" | "acbff_3rd_fade" | "acbff_ch4_sp_range" => vec![tick()],
+        "acbff_cup_3day" | "acbff_ch4_sp_range" => vec![tick()],
+        "acbff_3rd_fade" => vec![tick(), p("frac", "Entry distance from the open, share of the 3-day average range (program 0.33; the text on pdf 193 says 0.50)", 0.33, 0.1, 1.0, 0.01)],
+        "acbff_contract" => vec![p("cstop", "Conditional stop: 0 = 10- and 25-day averages (program), 1 = previous close and 5-day average (text, pdf 209-210)", 0.0, 0.0, 1.0, 1.0)],
         "acbff_5d_avg_fade" => vec![tick(), p("exit_late", "1 = exit one day later (code under next-bar timing)", 0., 0., 1., 1.)],
         "acbff_fade_rev" => vec![tick(), p("stop_ref", "0 text (entry-day low/high), 1 code's swapped variables", 0., 0., 1., 1.), p("exit_close", "1 = shorts only: sell the next open, cover at that day's close, no target or stop (Kaufman D016759 p.335 measures close to close; it warns its 80% may be a program error)", 0., 0., 1., 1.)],
         "acbff_nday_10stop" => vec![p("n", "Breakout days", 20., 5., 60., 1.), p("m", "Failure lookback", 10., 3., 30., 1.)],
@@ -1060,7 +1063,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let k = cal(x); let (b, s) = dow_sig(x, &k, true);
             let aaa = persist(n, |i| (b[i], s[i]));
             let f = five(x, 40, 2, 5, 50, 10, 15, lr);
-            let ccc = persist(n, |i| { let t = f.u[i] + f.q[i] + f.xo[i] + f.y[i] + f.z[i]; (t > 0.0, t < 0.0) });
+            // ind=8: the eight indicators of acbff_eight instead of the five of the program
+            let more = (g("ind") >= 6.5).then(|| (fade2oc(x), cupcap(x), sr_val(x)));
+            let ccc = persist(n, |i| { let t = f.u[i] + f.q[i] + f.xo[i] + f.y[i] + f.z[i] + more.as_ref().map_or(0.0, |m| m.0[i] + m.1[i] + m.2[i]); (t > 0.0, t < 0.0) });
             perp(&|i| { let t = aaa[i] + domf(&k, i) + ccc[i]; (t > 0.0, t < 0.0) })
         }
         // Lane I2 (Q386, 24 Nov 2026): Ch 45 quiz example, p.198; the average is the 20 closes ending the day before the signal close
@@ -1093,9 +1098,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "acbff_5c1_day" => { let sw = g("swap") >= 0.5; day(&|i| (run_rev(c, i, 1, 5, sw), run_rev(c, i, 1, 5, !sw))) }
         "acbff_3rd_fade" => engine_ep6(x, from, to, on, |i, ps, nx, _| {
             let o1 = op[i + 1];
-            if ps.mp < 1 && i >= 2 && c[i] < l[i - 1] && c[i - 1] < l[i - 2] { put(nx, Buy, T::Lim(o1 - 0.33 * ar3[i]), "buy limit"); }
+            if ps.mp < 1 && i >= 2 && c[i] < l[i - 1] && c[i - 1] < l[i - 2] { put(nx, Buy, T::Lim(o1 - g("frac") * ar3[i]), "buy limit"); }
             if ps.mp == 1 { put(nx, Sell, T::Lim(h[i]), "target"); put(nx, Sell, T::Stop(l[i] - tick), "stop"); put(nx, Sell, T::Close, "exit on close"); }
-            if ps.mp > -1 && i >= 2 && c[i] > h[i - 1] && c[i - 1] > h[i - 2] { put(nx, Short, T::Lim(o1 + 0.33 * ar3[i]), "short limit"); }
+            if ps.mp > -1 && i >= 2 && c[i] > h[i - 1] && c[i - 1] > h[i - 2] { put(nx, Short, T::Lim(o1 + g("frac") * ar3[i]), "short limit"); }
             if ps.mp == -1 { put(nx, Cover, T::Lim(l[i]), "target"); put(nx, Cover, T::Stop(h[i] + tick), "stop"); put(nx, Cover, T::Close, "exit on close"); }
         }),
         "acbff_5d_avg_fade" => {
@@ -1170,15 +1175,16 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "acbff_contract" => {
             let (a10, a25, a5, c10, c25) = (mean(&r, 10), mean(&r, 25), mean(c, 5), mean(c, 10), mean(c, 25));
+            let text = g("cstop") >= 0.5;
             engine_ep6(x, from, to, on, |i, ps, nx, _| {
                 let o1 = op[i + 1]; let d = 0.2 * r[i];
                 let contracting = dm_gt(a25[i], a10[i], c[i]);
                 let gt = |a: f64, b: f64| dm_gt(a, b, c[i]);
                 if contracting && c[i] < c1(i) && gt(a5[i], c[i]) { put(nx, Buy, T::Stop(o1 + d), "buy stop"); }
-                if gt(c[i], c10[i]) && gt(c[i], c25[i]) { put(nx, Sell, T::Stop(o1 - d), "conditional stop"); }
+                if if text { c[i] > c1(i) && gt(c[i], a5[i]) } else { gt(c[i], c10[i]) && gt(c[i], c25[i]) } { put(nx, Sell, T::Stop(o1 - d), "conditional stop"); }
                 if ps.mp == 1 && ps.bse(i) > 0 { put(nx, Sell, T::Stop(ps.ep - a25[i]), "straight stop"); }
                 if contracting && c[i] > c1(i) && gt(c[i], a5[i]) { put(nx, Short, T::Stop(o1 - d), "short stop"); }
-                if gt(c10[i], c[i]) && gt(c25[i], c[i]) { put(nx, Cover, T::Stop(o1 + d), "conditional stop"); }
+                if if text { c[i] < c1(i) && gt(a5[i], c[i]) } else { gt(c10[i], c[i]) && gt(c25[i], c[i]) } { put(nx, Cover, T::Stop(o1 + d), "conditional stop"); }
                 if ps.mp == -1 && ps.bse(i) > 0 { put(nx, Cover, T::Stop(ps.ep + a25[i]), "straight stop"); }
             })
         }
