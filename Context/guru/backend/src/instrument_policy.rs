@@ -450,6 +450,7 @@ pub fn options_tickers(id:&str)->&'static [&'static str] {
         "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"gmsmc_put_call"|"sdwcs_put_spread"|"sdwcs_call_spread"|"fontanills_jobs_straddle"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
         "leglien_itm_covered_call"=>&["SPY"], // lane K2: SPY and its calls stand in for the S&P 500 (declared, R4 #340)
         "mcmil_skew"=>&["SPY","QQQ","IWM"], // lane K5: ETF options stand in for index options
+        "mcmil_strangle"=>&["SPY","IWM"], // lane K5 (R4 #1230)
         "javivol_skew_trade"=>&["SPY"], // lane K2: SPY and its options stand in for the S&P 500 (declared, R4 #340)
         "optecp_protective_put"=>&["IWM"], // lane K2: the Russell 2000 fund and its puts stand in for the index (declared, R4 #340)
         "rvsw_long_tail_put"=>&["SPY","QQQ","IWM"], // lane K6 (R4 #1055): no single-stock options held
