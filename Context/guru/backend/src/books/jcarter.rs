@@ -320,7 +320,8 @@ fn pivot_day(m: &[crate::intraday::Bar1], daily: &[f64; 7], higher: &[f64], pc: 
         *losers = if pnl < 0. { *losers + 1 } else { 0 };
         (d, e, parts, why)
     };
-    let touches = |z: &crate::intraday::Bar1, d: f64, b: f64| d * (if d > 0. { z.l } else { z.h }) <= d * b;
+    // a bar that reaches the level exactly counts (float tolerance), for stops and resting orders
+    let touches = |z: &crate::intraday::Bar1, d: f64, b: f64| d * (if d > 0. { z.l - b } else { z.h - b }) <= 1e-9;
     for z in m {
         if let Some((d, e, st, k, first_half)) = pos {
             let left = if first_half.is_some() { 0.5 } else { 1. };
