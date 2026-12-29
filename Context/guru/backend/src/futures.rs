@@ -690,7 +690,7 @@ pub fn load_nya(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { 
 /// Analysis (2005) p.59-61 trades the Nasdaq Composite (Triple Momentum, 15-day ROC). Close is real throughout; Norgate's open/high/low
 /// equal the close in the early years, so only these close-only cards are admitted (instrument_policy::check).
 pub const COMP_TICKER: &str = "Nasdaq Composite (Norgate $COMP)";
-pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, "apta_roc15", "apta_triple_mom", "apta_mrv",
+pub const COMP_CARDS: &[&str] = &["kbttm_rotation", "ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, "apta_roc15", "apta_triple_mom", "apta_mrv",
     // lane I2 (R4 #394): Masonson's Nasdaq Composite 1971-2002 moving-average SAR tests (All About Market Timing p.143-145), fills at the close
     "masmt_ma20_sar", "masmt_ma25w_sar",
     "kpss_ndx_nov_jun" /* lane K2, R4 #394: Kirkpatrick Table 8.4 OTC/NDX 1971-2007, close-to-close */,

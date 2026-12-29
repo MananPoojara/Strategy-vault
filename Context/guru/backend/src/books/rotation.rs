@@ -16,7 +16,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "ggeai_cppi", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["kbttm_rotation", "dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "ggeai_cppi", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "ddiv_portfolios", "bkmei_age_mix", "tywew_sector_sma50", "bkmess_age_mix", "bkmess_safety_first", "hpifd_small_value", "bkmess_70_20_10"]; // + lane K2 (R4 #1046, D051140): point-and-figure relative-strength switches; + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -42,6 +42,8 @@ fn universe(x: &Ctx, data: &BTreeMap<String, Vec<Row>>, names: &[&'static str]) 
         // lane K4: a fund absent from the price file may come as the extra series ETF_<T>.Open / .Close (books/vinphf.rs)
         if !data.contains_key(*n) {
             if let (Some(eo), Some(ec)) = (x.extra.get(&format!("ETF_{n}.Open")), x.extra.get(&format!("ETF_{n}.Close"))) { o.push(eo.clone()); c.push(ec.clone()); continue; }
+            // lane K5 (kbttm): an index held as a close-only series (XOI_INDEX, PHLX_UTILITY)
+            if let Some(v) = x.extra.get(*n) { o.push(v.clone()); c.push(v.clone()); continue; }
         }
         let rows = data.get(*n).ok_or_else(|| format!("needs_data: the rotation universe needs {n}, which is not in the loaded price file"))?;
         let m: BTreeMap<&str, &Row> = rows.iter().map(|r| (r.date.as_str(), r)).collect();
@@ -119,6 +121,25 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
     let me: Vec<usize> = (0..n).filter(|&k| month_end(x, k)).collect();
     let name = |a: usize| u.names[a];
     match id {
+        "kbttm_rotation" => {
+            // signals on the second series, traded on the next close; a standing signal is taken on the first day (#933)
+            let (mix, st) = (p.get("mix").copied().unwrap_or(0.).round() as i64, super::kbttm::donchian_state(&u.c[1], p.get("n").copied().unwrap_or(32.).round().max(2.) as usize));
+            let mut last = None;
+            for k in from..=to {
+                let up = k > 0 && st[k - 1] == 1;
+                if last == Some(up) { continue; }
+                last = Some(up);
+                let hold = match mix {
+                    1 => if up { vec![(0, 0.5), (1, 0.5)] } else { vec![(0, 0.5)] },
+                    2 => vec![(0, if up { 1. } else { 0.25 })],
+                    _ => vec![(usize::from(up), 1.)],
+                };
+                if hold.iter().any(|&(a, _)| !u.c[a][k].is_finite()) { last = None; continue; } // not listed yet: stay out
+                let why = if up { format!("{} closed above its highest close of the band days", name(1)) } else { format!("no buy signal in force on {}", name(1)) };
+                ev.push(Ev { k, open: false, hold, why });
+            }
+            (ev, mix != 2)
+        }
         "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => {
             let next = p.get("fill").copied().unwrap_or(0.) >= 0.5;
             let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
@@ -762,7 +783,7 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: u
             for (a, w) in new {
                 if !ok(px(a)) { return Err(gap(a, k)); }
                 // keep mode: the free cash (a sold holding's proceeds) is split equally among the newcomers
-                let amount = if slot > 0. { (slot * equity).min(cash) } else if keep { pool / count } else { pool * w.abs() };
+                let amount = if slot > 0. { (slot * equity).min(cash) } else if keep && (slot >= 0. || !pos.is_empty()) { pool / count } else { pool * w.abs() };
                 cash -= amount;
                 pos.push(Pos { a, i: k, px: px(a), alloc: amount, open_fill: e.open, why: e.why.clone(), dir: w.signum() });
             }
@@ -889,7 +910,11 @@ pub fn first_signal(dates: &[&str], asset_first: &str) -> Option<usize> {
 pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params, data: Option<&BTreeMap<String, Vec<Row>>>) -> Option<Result<crate::options::Account, String>> {
     if !is_rotation(id) { return None; }
     Some((|| {
-        if x.r.first().map(|r| r.ticker.as_str()) != Some(ANCHOR) {
+        // lane K5: the NASDAQ Composite index file ends before SPY's calendar does, so that card runs on its own dates
+        if id == "kbttm_rotation" && x.r.first().map(|r| r.ticker.as_str()) != Some(crate::futures::COMP_TICKER) {
+            return Err("not_testable: this rotation runs on the NASDAQ Composite (Norgate $COMP) calendar only; the holdings are named in each trade".into());
+        }
+        if id != "kbttm_rotation" && x.r.first().map(|r| r.ticker.as_str()) != Some(ANCHOR) {
             return Err(format!("not_testable: this rotation holds several ETFs and runs on the {ANCHOR} calendar only (SPY is the calendar and the benchmark; the holdings are the ETFs named in each trade)"));
         }
         let data = data.ok_or("needs_data: the loaded price file is not available to the rotation")?;
@@ -927,6 +952,15 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             s if super::dvetf::funds(s).is_some() => super::dvetf::funds(s).unwrap().to_vec(),
             _ => SECTORS.to_vec(),
         };
+        let names = if id != "kbttm_rotation" { names } else {
+            let (comp, spx) = (crate::futures::COMP_TICKER, crate::futures::SPX_TICKER);
+            match (p.get("mix").copied().unwrap_or(0.).round() as i64, p.get("sector").copied().unwrap_or(0.).round() as i64) {
+                (2, _) => vec!["QQQ", comp],
+                (_, 1) => vec![spx, "XOI_INDEX"],
+                (_, 2) => vec![spx, "PHLX_UTILITY"],
+                _ => vec![spx, comp],
+            }
+        };
         let u = universe(x, data, &names)?;
         if id.starts_with("apbtm3m_") {
             let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
@@ -935,7 +969,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             }
         }
         let plan = (id != "hbiab_sector_portfolio").then(|| events(id, x, &u, from, to, p)); // the same plan for net and gross
-        let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, match id { "hbqts_rotation" => 0.5, "tywew_sector_sma50" => 1. / 9., _ => 0. }, from, to, cost, id == "ggeai_cppi"), None => slots(x, &u, from, to, cost) };
+        let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, match id { "hbqts_rotation" => 0.5, "tywew_sector_sma50" => 1. / 9., "kbttm_rotation" if p.get("mix").copied().unwrap_or(0.).round() == 1. => -1., _ => 0. }, from, to, cost, id == "ggeai_cppi"), None => slots(x, &u, from, to, cost) };
         let (mut trades, alloc, equity) = sim(cost)?;
         if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
         if matches!(id, "rubpi_floor0" | "ggeai_cppi") { for t in trades.iter_mut().filter(|t| !t.open) { while t.signal_i > t.legs[0].i && crate::connors::filler(x, t.signal_i) { t.signal_i -= 1; } } }
