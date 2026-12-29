@@ -6,12 +6,17 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail"];
 
 const BREAKOUT: &[&str] = &[
     "E|\"More cautious traders buy after an upside breakout and place a stop in the middle of a congestion area ... Reverse this procedure in downtrends.\" (p.79)",
     "X|\"A true upside breakout should not be followed by a pullback into the range\" (p.79): stop in the middle of the area",
     "X|[Book silent] No profit target: the stop moves to the middle of each newer congestion area that forms in the trade's favour.",
+];
+const TAIL: &[&str] = &[
+    "E|\"As soon as you recognize a tail, trade against it.\" (p.88)",
+    "X|\"Place your protective stop halfway through the tail. If the market starts 'chewing its tail,' it is time to get out.\" (p.88)",
+    "X|[Book silent] Profit target: the far side of the congestion area the tail stuck out of.",
 ];
 const FALSE_BREAK: &[&str] = &[
     "E|\"They wait until an upside breakout stops reaching new highs or a downside breakout stops making new lows. Then they pounce - they fade the breakout (trade against it)\" (p.79-80)",
@@ -104,6 +109,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "p.77-79. Three unstated choices: a congestion area is the last 10 days (the book's 2-week minimum) in which two separate days came within 0.5% of the highest high and two of the lowest low; the entry is a stop order one tick beyond the area (open if it gaps past; if both sides are reached, the one nearer the open); no exit is printed, so the stop moves to the middle of each newer area in the trade's favour. Stop below the whole area = printed alternative (option)."),
         d("eltfl_false_break", "Fade the false breakout of a congestion area", "Sec 19 · Support and Resistance", "Long/Short", Live, false, FALSE_BREAK,
           "p.79-80. Four unstated choices: the same congestion area as the breakout card; 'stops reaching new highs (lows)' = the first day without a new extreme; the order is filled at the next open, stop one tick beyond the extreme, no trade if the open is already past the stop or the target; the target is the middle of the zone."),
+        d("eltfl_tail", "Trade against a tail sticking out of a congestion area", "Sec 21 · Trendlines", "Long/Short", Live, false, TAIL,
+          "p.88-89, Fig 21-1. Four unstated choices: a tail is a day at least twice the average range of the congestion area (the same area as the breakout card), sticking out of one side and closing in the half of the bar nearer the area; the order is filled at the next open and dropped if the open is already past the stop or the target; the target is the far side of the area."),
         d("eltfl_fi2", "Force Index 2-day EMA · 13-day EMA trend, trailing stop entry", "Sec 42 · Force Index", "Long/Short", Live, true, FI2,
           "pp.227-232. Book prints no test results. 'Turns negative' = 2-day EMA of Force Index crosses from >= 0 to < 0 on the close while the 13-day EMA rose that day. Buy stop fills at the open on a gap, else at the stop; protective stop is active from the day after entry. Needs volume (NIFTY 50 from 2000). India = instrument swap only."),
         d("eltfl_ts_elderray", "Triple Screen (1993) · weekly MACD-Histogram + daily Elder-ray", "Sec 43 · Triple Screen", "Long/Short", Live, false, TS_ER,
@@ -134,6 +141,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "eltfl_ema_dip" => ("el_ema_dip", "Elder 13-day EMA", "Buy the dip / sell the rally"),
         "eltfl_congestion_break" => ("el_breakout", "Elder support and resistance", "Buy the breakout"),
         "eltfl_false_break" => ("el_breakout", "Elder support and resistance", "Fade the false breakout"),
+        "eltfl_tail" => ("el_tail", "Elder tails", "Trade against the tail"),
         "eltfl_fi2" => ("el_force_index", "Elder Force Index", "13-day EMA trend, trailing stop (1993)"),
         "eltfl_ts_elderray" => ("el_triple_screen", "Elder Triple Screen", "1993 · Elder-ray"),
         "eltfl_ts_fi" => ("el_triple_screen", "Elder Triple Screen", "1993 · Force Index (not testable)"),
@@ -166,6 +174,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("n", "Congestion area, days", 10., 5., 60., 1.),
             p("tol", "Days within this percent of the top or bottom count as a touch", 0.5, 0.1, 3., 0.1),
             p("ticks", "Ticks beyond the extreme for the stop", 1., 0., 2., 1.),
+        ]),
+        "eltfl_tail" => Some(vec![
+            p("n", "Congestion area, days", 10., 5., 60., 1.),
+            p("tol", "Days within this percent of the top or bottom count as a touch", 0.5, 0.1, 3., 0.1),
+            p("long", "Tail: day's range at least this many times the area's average range", 2., 1., 5., 0.25),
         ]),
         "eltfl_fi2" => Some(vec![
             p("ema", "Trend EMA length", 13., 5., 30., 1.),
@@ -264,6 +277,35 @@ fn congestion_break(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, off: f6
     pos.done(to, x.c[to])
 }
 
+/// p.88: trade against a long bar sticking out of the area, stop halfway through it.
+fn tail(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, long: f64) -> Vec<Trade> {
+    let mut pos = crate::books::tselhs::Book::new();
+    let (mut stop, mut target) = (f64::NAN, f64::NAN);
+    let mut order = 0.0;
+    for t in from.max(1)..=to {
+        if order != 0.0 && order * (x.o[t] - stop) > 0.0 && order * (target - x.o[t]) > 0.0 { pos.enter(order, t, x.o[t], "open"); }
+        order = 0.0;
+        let d = pos.side();
+        if d != 0.0 {
+            let later = pos.entry_bar() != Some(t);
+            if if d > 0.0 { x.l[t] <= stop } else { x.h[t] >= stop } {
+                pos.exit(t, if later && d * (x.o[t] - stop) < 0.0 { x.o[t] } else { stop }, "stop halfway through the tail");
+            } else if if d > 0.0 { x.h[t] >= target } else { x.l[t] <= target } {
+                pos.exit(t, if later && d * (x.o[t] - target) > 0.0 { x.o[t] } else { target }, "far side of the area");
+            }
+            continue;
+        }
+        let Some((top, bot)) = congestion(x, t, n, tol) else { continue };
+        let average = (t - n..t).map(|i| x.h[i] - x.l[i]).sum::<f64>() / n as f64;
+        if x.h[t] - x.l[t] < long * average { continue; }
+        let half = (x.h[t] + x.l[t]) / 2.0;
+        if x.h[t] > top && x.l[t] >= bot && x.c[t] <= half { order = -1.0; target = bot; }
+        else if x.l[t] < bot && x.h[t] <= top && x.c[t] >= half { order = 1.0; target = top; }
+        if order != 0.0 { stop = half; }
+    }
+    pos.done(to, x.c[to])
+}
+
 /// p.79-80: fade a breakout on the first day without a new extreme.
 fn false_break(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, off: f64) -> Vec<Trade> {
     let mut pos = crate::books::tselhs::Book::new();
@@ -348,6 +390,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "eltfl_ema_dip" => Some(ema_dip(x, from, to, u("ema"), g("near"), g("ticks") * tick(x))),
         "eltfl_congestion_break" => Some(congestion_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x), g("far_stop") > 0.0)),
         "eltfl_false_break" => Some(false_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x))),
+        "eltfl_tail" => Some(tail(x, from, to, u("n"), g("tol"), g("long"))),
         "eltfl_adx_wake" => Some(adx_wake(x, from, to, u("n"), g("rise"))),
         "eltfl_fi2" => {
             let e = ema(&x.c, u("ema"));
@@ -437,6 +480,17 @@ mod tests {
         let f = run("eltfl_false_break", &x, 10, 14, &Params::new()).unwrap();
         assert_eq!((f[0].dir, f[0].legs[0].i, f[0].exit_i), (-1.0, 14, 14));
         assert!((f[0].legs[0].px - 102.0).abs() < 1e-9 && (f[0].exit_px - 100.0).abs() < 1e-9);
+    }
+    #[test]
+    fn tail_is_faded_with_the_stop_halfway() {
+        let day = |i: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(1.0) };
+        let mut r: Vec<Row> = (0..12).map(|i| day(i, 100.0, 101.0, 99.0, 100.0)).collect();
+        r.push(day(12, 100.5, 106.0, 100.0, 101.0)); // range 6 against an average of 2, closes low
+        r.push(day(13, 101.0, 101.5, 98.5, 99.0));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("eltfl_tail", &x, 10, 13, &Params::new()).unwrap();
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i), (-1.0, 13, 13));
+        assert!((t[0].legs[0].px - 101.0).abs() < 1e-9 && (t[0].exit_px - 99.0).abs() < 1e-9);
     }
     #[test]
     fn ema_dip_limit_stop_and_breakeven() {
