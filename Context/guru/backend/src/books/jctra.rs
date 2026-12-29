@@ -160,7 +160,7 @@ mod tests {
     #[test]
     fn a_joint_high_after_a_quiet_year_is_bought_and_held() {
         // 200 weeks of one bar each (Mondays 7 days apart): flat, then both indices make a new high in week 120
-        let dates: Vec<crate::Row> = (0..200).map(|w| { let c = if w < 120 { 100. - (w % 2) as f64 - if w >= 1 { 1. } else { 0. } } else { 100. + w as f64 };
+        let dates: Vec<crate::Row> = (0..200).map(|w| { let c = if w < 120 { 100. - w as f64 * 0.01 } else { 100. + w as f64 };
             crate::Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + w / 48, 1 + (w % 48) / 4, 1 + (w % 4) * 7), open: c, high: c, low: c, close: c, volume: None } }).collect();
         let r: &'static [crate::Row] = Box::leak(dates.into_boxed_slice());
         let mut x = Ctx::new(r, r, &[]);

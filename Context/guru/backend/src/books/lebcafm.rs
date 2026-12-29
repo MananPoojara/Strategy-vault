@@ -650,7 +650,7 @@ mod tests {
     }
     #[test]
     fn equity_options_reverse_or_skip_after_losses() {
-        let r = rows(&(0..60).map(|i| 100. + if (i / 3) % 2 == 0 { 0. } else { 8. }).collect::<Vec<_>>());
+        let r = rows(&(0..60).map(|i| 100. + if (i / 3) % 2 == 0 { 0. } else { 8. + 0.5 * i as f64 }).collect::<Vec<_>>());
         let x = Ctx::new(&r, &r, &[]);
         let go = |k: &str, v: f64| run("lebcafm_vol_breakout", &x, 0, 59, &Params::from([("pct".to_string(), 50.), (k.to_string(), v)])).unwrap();
         let (base, skip, rev) = (go("equity", 0.), go("equity", 1.), go("equity", 2.));

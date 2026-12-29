@@ -2729,7 +2729,7 @@ mod tests {
         let mut r = rows(40);
         for (i, b) in r.iter_mut().enumerate() {
             let v = if i < 5 { 100. + i as f64 } else { 104. - (i - 4) as f64 + if i % 4 == 0 { 1.5 } else { 0. } };
-            (b.open, b.high, b.low, b.close) = (v, v + 0.5, v - 0.5, v);
+            (b.open, b.high, b.low, b.close) = (v, v + 0.1, v - 1.2, v);
         }
         let x = Ctx::new(&r, &r, &[]);
         let t = run("kftsm_regression_channel", &x, 0, 39, &Params::new()).unwrap();
