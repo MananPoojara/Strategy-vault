@@ -1706,7 +1706,9 @@ pub const DUAL_K4893: &[(&str, &str)] = &[
     ("nbte_ma18", "DECLARED ADAPTATION (R4 #893 (7)): Noble's 18-day average (p.21, futures); the same rule on index, ETF and stock bars."),
 ];
 pub fn k4893_basis(id: &str) -> Option<&'static str> { DUAL_K4893.iter().find(|c| c.0 == id).map(|c| c.1) }
-pub fn is_dual(id: &str) -> bool { k4893_basis(id).is_some() || DUAL_K4SV.contains(&id) || DUAL_CMT80.contains(&id) || id.starts_with("ss_study_fresh_adx") || DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) || DUAL_K4CR.contains(&id) || DUAL_K4MO.contains(&id) || crate::books::jmtwc::is_card(id) }
+pub fn is_dual(id: &str) -> bool { k4893_basis(id).is_some() || DUAL_K6DJ.contains(&id) || DUAL_K4SV.contains(&id) || DUAL_CMT80.contains(&id) || id.starts_with("ss_study_fresh_adx") || DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) || DUAL_K4CR.contains(&id) || DUAL_K4MO.contains(&id) || crate::books::jmtwc::is_card(id) }
+/// Lane K6 (R4 #1254): the Jobman short-term cards also run on indices, ETFs and stocks (books::djhta::ADMISSION_SHORT).
+pub const DUAL_K6DJ: &[&str] = &["djhta_3day_high", "djhta_3close", "djhta_4close", "djhta_narrow_rev", "djhta_5highs", "djhta_stoch_test", "djhta_knee", "djhta_mfi"];
 pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "ctcn_goldfarb", "hfm_chadtp", "lwcmc_turtle_20_10", "ss_study_channel_2period_sar", "stwds_obv30_75", "btp_triple_day_pullback_adx25", "btp_triple_day_pullback_adx30"];
 /// Q455 (K3, R4 #430 (c), 30 Nov 2026): cards whose book prints results on S&P 500 / US T-bond futures, admitted to that Norgate contract
 /// (Q428 method: every existing admission is kept, DUAL). List authors/verify-1127/Q455-K3.tsv.
