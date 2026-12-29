@@ -682,12 +682,18 @@ fn chntt_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Is
     (native_stock || !allowed.contains(&ticker)).then(||Issue{status:"not_testable",note:format!("Not published on {ticker}. Chande & Kroll's thrust-oscillator buy reads NYSE breadth and runs only on the US indices and ETFs {} (R4 #306); not on Indian instruments or single stocks.",allowed.join(", "))})
 }
 fn reviewed_adaptive_rule(def:&StrategyDef)->bool {
-    def.book=="kftsm" && member(def.id,&["kftsm_kama","kftsm_adapt_exp","kftsm_vidya","kftsm_adapt_r2","kftsm_adapt_rsi","kftsm_swg","kftsm_swing","kftsm_raschke_first_cross","kftsm_outside_day","kftsm_fc_bb_abx","kftsm_nofri","kftsm_directional_parabolic","kftsm_regression_channel"])
+    def.book=="kftsm" && member(def.id,&["kftsm_kama","kftsm_adapt_exp","kftsm_vidya","kftsm_adapt_r2","kftsm_adapt_rsi","kftsm_swg","kftsm_swing","kftsm_raschke_first_cross","kftsm_outside_day","kftsm_fc_bb_abx","kftsm_season_windows","kftsm_nofri","kftsm_directional_parabolic","kftsm_regression_channel"])
 }
 
 #[cfg(test)]
 mod short_course_policy_tests {
     use super::*;
+    #[test]
+    fn season_windows_run_on_its_three_instruments_only() {
+        let d=crate::books::kftsm::catalogue().into_iter().find(|d|d.id=="kftsm_season_windows").unwrap();
+        assert!(check(&d,"Heating oil (Norgate &HO)",false).is_none());
+        for t in ["SPX","AAPL","Corn (Norgate &ZC)"] {assert!(check(&d,t,false).is_some(),"{t}");}
+    }
     #[test]
     fn literal_momentum_applications_admit_only_exact_stock_ids() {
         for &id in crate::books::kfsc::MOMENTUM_STOCK_IDS {
@@ -1786,6 +1792,8 @@ fn one_stock_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
     let (file,note)=match def.id {
         crate::books::rgcts::KODAK=>("EKDKQ","This card runs on Eastman Kodak only: choose EKDKQ."),
         crate::books::rgcts::USLIFE=>("USH-199706","This card runs on U.S. Life Corporation only: choose USH-199706."),
+        "kftsm_season_windows" if !crate::futures::is_futures(ticker)=>("UAL","The page's windows are for heating oil, soybeans and United Airlines: choose UAL."),
+        "kftsm_season_windows" if !ticker.contains("&HO") && !ticker.contains("&ZS")=>return Some(Issue{status:"needs_data",note:"The page's windows are for heating oil, soybeans and United Airlines only.".into()}),
         _=>return None,
     };
     (!ticker.rsplit(':').next().unwrap_or(ticker).starts_with(file)).then(||Issue{status:"needs_data",note:note.into()})

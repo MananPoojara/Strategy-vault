@@ -373,6 +373,10 @@ d("kftsm_trix", "Hutson triple smoothing (TRIX)", "Ch 8/9 · Triple smoothing", 
             "X|Profit on the close of the first day that shows one; while the two-day rule still applies a losing trade is closed and entered again; out when the close leaves the range (p.156). No stop",
             "F|No new signal for 10 days after a 10-day net change at least twice its average over all past data, or for 7 days after a break that returns within two days (p.156, as the author programmed it)",
         ], "[4 unstated choices, R4 #1207] (1) 'almost unchanged' = p.ticks ticks (2 printed 'for example') of the instrument's tick, also on an index or ETF; (2) a broken top or bottom is dropped and the other side stays (the page also says a new high or low cancels the area: p.cancel=1); (3) a break, and leaving the range, are judged on closes, not on the day's high or low; (4) the top is the day's High and the bottom the day's Low, not the close. Options, off by default: p.nowait=1 removes both waits (the 4th ed. only suggests them), p.stop=1 adds a stop at the range edge. The book prints a wheat chart and no figures."),
+        d("kftsm_season_windows", "Seasonal windows (heating oil, soybeans, UAL)", "Ch 10 · Seasonal filters", "Long/Short", Live, &[
+            "F|Heating oil: best selection long Aug 1 to Nov 1, short Nov 1 to Mar 1; full year long Apr 1 to Oct 1, short Nov 1 to Mar 1. Soybeans: best long Mar 1 to Jul 1, short Jul 1 to Nov 1; full year short Jul 1 to Mar 1. UAL: best long Apr 1 to Jun 1, short Sep 1 to Nov 1 and in January; full year long Apr 1 to Oct 1, short Oct 1 to Apr 1 (p.370)",
+            "A|The page says such patterns may be used alone or as a filter (p.371); here they are traded alone, in and out at the close.",
+        ], "[1 unstated choice, R4 #1218] entry and exit at the close of the first session of the stated month. The windows were picked from the same years they describe (1969 to 1993), so results on those years are not a test; none of the book's UAL years are held (the ticker starts 2006). Heating oil, soybeans and United Airlines only."),
         d("kftsm_regression_channel", "Regression channel breakout", "Ch 4 · Channel breakout", "Long/Short", Live, &[
             "F|Least-squares line of the closes since the last swing high or low, bands at the farthest high and low, projected one day ahead (p.132-133; 5th ed. p.168-169)",
             "E|\"if the trend is down and prices come within 15% of the upper band (based on the channel width), we would enter a new short position\" (5th ed. p.169); long the same way at the lower band in an uptrend",
@@ -454,6 +458,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_directional_parabolic" => Some(("kftsm_directional_parabolic", "Directional Parabolic", "")),
         "kftsm_regression_channel" => Some(("kftsm_regression_channel", "Regression channel", "")),
         "kftsm_nofri" => Some(("kftsm_nofri", "Nofri congestion phase", "")),
+        "kftsm_season_windows" => Some(("kftsm_season_windows", "Seasonal windows", "")),
         "kftsm_fc_bb_abx" => Some(("kftsm_fc_bb_abx", "Two-band half-position profit taking", "")),
         "kftsm_trix" => Some(("kftsm_trix", "Hutson log triple smoothing (two-day rule)", "")),
         "kftsm_moving_channel" => Some(("kftsm_moving_channel", "Moving channel breakout", "")),
@@ -713,6 +718,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_parabolic" => vec![p("afmin", "Starting AF", 0.02, 0.01, 0.1, 0.01), p("afinc", "AF increment", 0.02, 0.01, 0.1, 0.01), p("afmax", "Maximum AF", 0.2, 0.05, 0.5, 0.01)],
         "kftsm_directional_parabolic" => vec![p("level", "1 = equilibrium point is only a level (enter on the close)", 0., 0., 1., 1.), p("revision", "1 = 1980 ADX exit", 0., 0., 1., 1.)],
         "kftsm_regression_channel" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("reverse", "1 = a break also opens the opposite position", 0., 0., 1., 1.)],
+        "kftsm_season_windows" => vec![p("year", "0 = best selection, 1 = full year (p.370)", 0., 0., 1., 1.)],
         "kftsm_nofri" => vec![p("ticks", "Almost unchanged close (ticks)", 2., 0., 20., 1.), p("cancel", "A break drops: 0 that side, 1 the whole area", 0., 0., 1., 1.), p("nowait", "1 = no waiting periods", 0., 0., 1., 1.), p("stop", "1 = stop at the range edge", 0., 0., 1., 1.)],
         "kftsm_outside_day" => vec![p("length", "Prior range (days)", 1., 1., 5., 1.), p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.), p("stop_ref", "Stop: 0 outside day's extreme (text), 1 prior range (CD code)", 0., 0., 1., 1.)],
         "kftsm_donchian_4wk" => vec![p("weeks", "Calendar weeks", 4., 1., 12., 1.)],
@@ -930,6 +936,26 @@ fn error_turns(c: &[f64], n: usize, k: f64) -> Vec<i8> {
         s[i] = cur;
     }
     s
+}
+/// p.370: the side held in each calendar month (January first); None for an instrument the table does not list.
+fn season_sides(ticker: &str, full: bool) -> Option<[i8; 12]> {
+    let t = ticker.rsplit(':').next().unwrap_or(ticker);
+    Some(if ticker.contains("&HO") {
+        if full { [-1, -1, 0, 1, 1, 1, 1, 1, 1, 0, -1, -1] } else { [-1, -1, 0, 0, 0, 0, 0, 1, 1, 1, -1, -1] }
+    } else if ticker.contains("&ZS") {
+        if full { [-1, -1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1] } else { [0, 0, 1, 1, 1, 1, -1, -1, -1, -1, 0, 0] }
+    } else if t.starts_with("UAL") {
+        if full { [-1, -1, -1, 1, 1, 1, 1, 1, 1, -1, -1, -1] } else { [-1, 0, 0, 1, 1, 0, 0, 0, -1, -1, 0, 0] }
+    } else { return None })
+}
+fn season_windows(x: &Ctx, from: usize, to: usize, full: bool) -> Vec<Trade> {
+    let Some(sides) = x.r.first().and_then(|r| season_sides(&r.ticker, full)) else { return vec![] };
+    let mut b = Bk::new(x, from, to);
+    for i in from..=to {
+        let m: usize = x.r[i].date.get(5..7).and_then(|m| m.parse().ok()).unwrap_or(1);
+        b.at_close(i, sides[m - 1], "seasonal window");
+    }
+    b.done()
 }
 fn lr_forecast(v: &[f64], n: usize, i: usize) -> (f64, f64) {
     let b = lr_slope(v, n, i);
@@ -1851,6 +1877,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm_keyrev_day" => key_reversal_day(x, from, to, g("filter") >= 0.5, g("exit") >= 0.5, g("long") >= 0.5),
         "kftsm_directional_parabolic" => directional_parabolic(x, from, to, u("level") == 1, u("revision") == 1),
         "kftsm_regression_channel" => regression_channel(x, from, to, g("swing") / 100., u("reverse") == 1),
+        "kftsm_season_windows" => season_windows(x, from, to, u("year") == 1),
         "kftsm_nofri" => nofri(x, from, to, g("ticks") * x.market_tick(), u("cancel") == 1, u("nowait") == 0, u("stop") == 1),
         "kftsm_outside_day" => outside_day(x, from, to, u("length").max(1), u("hold").max(1), u("stop_ref") == 1),
         "kftsm_donchian_4wk" => donchian_weeks(x, from, to, u("weeks").max(1) as i64),
