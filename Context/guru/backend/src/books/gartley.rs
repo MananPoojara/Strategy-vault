@@ -128,11 +128,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
         }
         if let Some(q) = &pend {
-            let fill_lvl = if q.side > 0 { h[i] >= q.lvl } else { l[i] <= q.lvl };
-            let dead = (if q.side > 0 { l[i] <= q.x } else { h[i] >= q.x }) && !(is_abc && fill_lvl);
+            let fill = if q.side > 0 { h[i] >= q.lvl } else { l[i] <= q.lvl };
+            // a bar that reaches the entry and also breaks the level fills (stop checked below); only an open beyond it cancels first
+            let dead = if q.side > 0 { l[i] <= q.x && (!fill || o[i] <= q.x) } else { h[i] >= q.x && (!fill || o[i] >= q.x) };
             if dead || i > q.k + 3 { pend = None; }
             else {
-                let fill = if q.side > 0 { h[i] >= q.lvl } else { l[i] <= q.lvl };
                 if fill && pos == 0 && i > from {
                     arm = None;
                     let px = if q.side > 0 { o[i].max(q.lvl) } else { o[i].min(q.lvl) };
