@@ -14,7 +14,7 @@ const SWING_NOTE: &str = "1940-42 wheat research method (\"fitted ... to the 193
 const PCT3_NOTE: &str = "[Adapted: 2 unstated details, R4 #297; R4 #293 (1), (4)] Runs only on the Norgate wheat continuous contract (back-adjusted daily bars, cents per bushel; the book's test is March 1954 wheat). Swings from daily highs and lows: a Bottom is set when the high has risen 3% or more above the lowest low since the last Top, a Top when the low has fallen 3% or more below the highest high since the last Bottom (equal extremes keep the earliest day); the 3% is of the contract's price at that extreme (the back-adjusted low or high plus that day's roll offset, R4 #293 (2): Norgate's back-adjusted wheat sits far above the traded price, e.g. about 2,260c against 418c in March 1980). Buy stop 1 1/4c above the last Top, sell stop 1 1/4c below the last Bottom (swings set by the previous day's close), filled at the level or at the open if it gaps through; stop-and-reverse only, as in the book's record. Unstated - vault readings: (1) 'movements within a single day were ignored' = a swing's Top and Bottom must fall on different days (after a Top or Bottom is set, the next one is looked for from the following day; review REV-PH B1); (2) if both stops are hit on one day while flat, the one nearer the open is taken. The book's 'lines' and its Operating Plan are not described ('need not be discussed here', p.111), so they are not modelled. Order check (R4 #240): 3.3% of the 1978-2020 trades (19 of 574) meet a day on which both stops lie inside the range (each such day counted once, for the trade open after it). The March 1954 wheat record (a figure) cannot be re-run: no 1950s wheat data. Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 const BREAKAWAY_240: &str = "Lane PH (14 Nov 2026, R4 #293 (4), #240): Norgate wheat (&ZW, cents, 1978-2020) now holds the data and the rule is complete as stop-and-reverse (the book's own March 1954 test), but with 5c swings and today's wheat ranges 8.1% of the 1978-2020 trades (91 of 1,121; each day counted once, for the trade open after it; swings as wdgig_pct3: Top and Bottom on different days) meet a day on which both the buy and the sell stop lie inside the daily range, which daily bars cannot order, and no wheat minute bars exist (limit 5%). Held";
 const S238_240: &str = "Lane PH (14 Nov 2026, R4 #293 (4), #240): Norgate wheat (&ZW, cents, 1978-2020; always above $1.10, so the 1 1/8c penetration applies) now holds the data and the rule is complete as stop-and-reverse (the book's own March 1954 test), but with 2 3/8c swings 7.2% of the 1978-2020 trades (85 of 1,179; counted as for the Breakaway card) meet a day on which both stops lie inside the daily range, which daily bars cannot order, and no wheat minute bars exist (limit 5%). Held";
-const DOUBLE_GAP: &str = "Lane PH (14 Nov 2026, R4 #297 (2)): grain data is now held (Norgate wheat), but the by-product gives only the entry ('buy 1% above the highest of these two Tops', Tops within 2c, p.115-116); its exits were 'a definite Operating Plan which limited losses and protected profits' that the book does not state for it. No exit rule. Held";
+const DOUBLE_NOTE: &str = "UNVERIFIED (R4 #1219). [3 unstated choices] (1) the exit is the opposite signal (the Operating Plan used for the printed 92 % is not stated for this rule); (2) 2c and 1% are read on the unadjusted contract prices; (3) a day reaching both levels takes the one nearer the open. The printed record (1921-1941) is before our data; at today's prices 2c is a much tighter test than in 1941.";
 const THRUST_NOTE: &str = "UNVERIFIED (R4 #749.1, #764). William Dunnigan, Gains in Grains, Supplement #2: Reversal Signals only (Repeat Signals ignored), limit loss by price level, else closed at the opposite Signal - the test the book tabulates (p.58). Printed: May 1952 wheat (worst year) gains 28 3/4c against losses 10 3/8c, July 1949 gains 59 1/8c against 4 1/2c, and four July 1953 wheat trades without a loss (the last one estimated); that data is not held (Norgate grains start 1978), so no figure is reproduced. One contract is traded, so signals and fills are read on the back-adjusted series; the unadjusted price only picks the limit-loss band. Option exit = 1 is Plan #3 (p.88): take a 2 1/2c profit, limit the loss to 5c; a day that reaches both counts as the loss, and after either exit the card waits for the opposite Signal. p.57 note 5 (a Thrust up and a Thrust down on one day: the position before them is resumed): a daily bar does not show their order, so by default the worse one is booked - reversed at one Thrust and taken back at the other, both trades charged, also when the position meets its limit loss first (R4 #766.1; such days with a position: wheat 69, corn 75, oats 87, soybeans 74); option 1 keeps the position (uses the whole day's bar, not tradable). New Blueprints pp.134-137 later revises the 1/2c of Rule 1 to 1c; this card keeps the 1/2c of Supplement #2, the version the book tabulates. Not printed, chosen here: (1) the second narrow range is higher (lower) when both high and low are; (2) on the entry day the limit loss counts only if the close is beyond it; (3) Pattern days count from the low (high) day of the swing, as the illustrations show. Norgate &ZW open prices 1998-2005 often repeat the previous close.";
 const COTTON_NOTE: &str = "UNVERIFIED, no result printed (R4 #614, #764). William Dunnigan, New Blueprints, The Thrust Method in Cotton p.174-175: the Reversal Signals of wdgig_thrust with cotton's numbers (a point = 0.01c: Test of Bottom/Top within 10 points; Thrust = the Pattern day's range, at least 15 and at most 25 points; Rule 1: the current low not more than 10 points below the last Bottom, the current high not more than 10 points above the last Top) and the Confirmed Signal plan (limit loss 50 points; break even after 35 points of paper profit; 25 points locked after 75; 50 after 100; take 200), else closed at the opposite Signal; no commission. Repeat Signals (their own plan) are not run. Same family as the grain card. 'Confirmed Signal' is read as the Reversal Signal. Daily bars: the stop and the opposite Signal are taken before the profit target; p.57 note 5 (Thrusts both ways on one day) books the worse order, option 1 keeps the position (uses the whole day's bar, not tradable; 6 such days with a position). Not printed, chosen here: (1) the second narrow range is higher (lower) when both high and low are; (2) on the entry day the stop counts only if the close is beyond it; (3) Pattern days count from the low (high) day of the swing; (4) paper profit is measured on the day's high (low) and the raised stop works from the next day. Signals and fills on the back-adjusted series; Norgate &CT from 1978.";
 
@@ -58,10 +58,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"a Buy Signal was given when the last Top of one of these 3%-or-more swings was penetrated upward by 1 1/4c and a Sell Signal was given when the last Bottom was broken downward by 1 1/4c\" p.111",
             "X|\"The record of this method, using it without any Operating Plan other than to buy and sell only on Reversal Signals\" (March 1954 wheat) p.111: stop-and-reverse",
         ], PCT3_NOTE),
-        d("wdgig_double", "Double Top/Bottom by-products (2c)", "Evolution of a trading barometer", "Long/Short", NotTestable(DOUBLE_GAP), &[
+        d("wdgig_double", "Double Top/Bottom by-products (2c)", "Evolution of a trading barometer", "Long/Short", Live, &[
             "F|\"a Double Bottom pattern was present if the last Bottom was 2c or less, either above or below, the preceding Bottom\" p.115",
-            "E|\"wait until a Double Top is set up, and then we buy 1% above the highest of these two Tops\" (Tops within 2c) p.116",
-        ], DOUBLE_GAP),
+            "E|\"wait until a Double Top is set up, and then we buy 1% above the highest of these two Tops\"; sell 1% below the lower of two such Bottoms (swings of 2 1/2% and three days) p.116",
+            "X|The opposite signal closes and reverses, as the author's test of the same swings holds until the next signal (p.114). No stop",
+        ], DOUBLE_NOTE),
         d("wdgig_db_rise", "Buying on rise from Double Bottom (2%, 3 days, 2 1/2%)", "Evolution of a trading barometer", "Long/Short", Live, &[
             "F|A swing is a move of at least 2.5 % that takes at least three trading days, or 6 % in fewer (Dunnigan, New Blueprints for Gains in Stocks and Grains, pp.112-113)",
             "E|\"A possible Double Bottom exists today if the Low Price in the current Downswing is within 2% (above or below) either or both of the two preceding Bottoms. In such case, BUY if prices rise 3 or more days and 2 1/2% or more above the Low Price.\" p.119",
@@ -125,6 +126,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         }
         "wdgig_plan9" => Some(vec![p("fund", "Fund shown: 0 = L (Reversal Signals), 1 = S (Repeat Signals)", 0., 0., 1., 1.)]),
         "wdgig_sr" => Some(vec![p("fund", "Fund shown: 0 = L, 1 = M, 2 = S, 3 = Fund S alone (p.172)", 0., 0., 3., 1.)]),
+        "wdgig_double" => Some(vec![p("near", "Two Tops or Bottoms count as double within (cents)", 2., 0., 10., 0.25), p("pen", "Penetration % beyond them", 1., 0., 3., 0.25)]),
         "wdgig_db_rise" => Some(vec![p("swing", "Minimum swing and rise from the low (%)", 2.5, 0.5, 10., 0.5), p("near", "Double bottom or top: within (%)", 2., 0., 10., 0.5), p("days", "Fewest trading days from the low or high", 3., 1., 10., 1.)]),
         "wdgig_pct3" => Some(vec![p("swing", "Swing size %", 3., 1., 6., 0.5), p("pen", "Penetration beyond the last Top/Bottom (cents)", 1.25, 0., 5., 0.125)]),
         _ => None,
@@ -532,6 +534,39 @@ fn run_funds(sr: bool, x: &Ctx, from: usize, to: usize, show: usize) -> Vec<Trad
     out
 }
 
+/// p.116 by-product: buy a stop 1% above the higher of the last two Tops when they are within `near` cents, sell 1% below the
+/// lower of two such Bottoms; stop and reverse. Swings (2 1/2%, 3 days) and tests on the unadjusted contract prices.
+fn run_double(x: &Ctx, from: usize, to: usize, near: f64, pen: f64) -> Vec<Trade> {
+    let Some(raw) = x.series("RAW.Close") else { return vec![] };
+    let off = |i: usize| raw[i] - x.c[i];
+    let h: Vec<f64> = (0..=to).map(|i| x.h[i] + off(i)).collect();
+    let l: Vec<f64> = (0..=to).map(|i| x.l[i] + off(i)).collect();
+    let lv = swings(&h, &l, to, 0.025, 3, 0.06);
+    let (mut tops, mut bots) = ([f64::NAN; 2], [f64::NAN; 2]); // [the one before, last]
+    let (mut out, mut cur) = (vec![], None::<Trade>);
+    for i in 1..=to {
+        let (top, bot) = lv[i - 1];
+        if !top.is_nan() && top != tops[1] { tops = [tops[1], top]; }
+        if !bot.is_nan() && bot != bots[1] { bots = [bots[1], bot]; }
+        if i < from { continue; }
+        let buy = if (tops[1] - tops[0]).abs() <= near + 1e-9 { tops[0].max(tops[1]) * (1.0 + pen) - off(i) } else { f64::NAN };
+        let sell = if (bots[1] - bots[0]).abs() <= near + 1e-9 { bots[0].min(bots[1]) * (1.0 - pen) - off(i) } else { f64::NAN };
+        let dir = cur.as_ref().map_or(0.0, |t| t.dir);
+        let sig: f64 = match (dir <= 0.0 && x.h[i] >= buy, dir >= 0.0 && x.l[i] <= sell) {
+            (true, true) => if (x.o[i] - buy).abs() <= (x.o[i] - sell).abs() { 1.0 } else { -1.0 },
+            (true, false) => 1.0,
+            (false, true) => -1.0,
+            _ => continue,
+        };
+        let px = if sig > 0.0 { x.o[i].max(buy) } else { x.o[i].min(sell) };
+        let why = if sig > 0.0 { "Double Top penetrated" } else { "Double Bottom penetrated" };
+        if let Some(mut t) = cur.take() { (t.exit_i, t.exit_px, t.signal_i) = (i, px, i); t.reason = format!("{} -> {}", t.reason, why); out.push(t); }
+        cur = Some(Trade { dir: sig, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
+    }
+    if let Some(mut t) = cur { (t.exit_i, t.exit_px, t.signal_i, t.open) = (to, x.c[to], to, true); t.reason = format!("{} -> open", t.reason); out.push(t); }
+    out
+}
+
 /// Swing levels known at the close of each day: (last Top, last Bottom), NaN until set.
 pub fn swings(h: &[f64], l: &[f64], to: usize, sw: f64, days: usize, fast: f64) -> Vec<(f64, f64)> {
     let mut v = Vec::with_capacity(to + 1);
@@ -574,6 +609,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     if let "wdgig_thrust" | "wdgig_cotton" = id { let plan = if id == "wdgig_cotton" { &COTTON } else if g("exit") > 0.5 { &PLAN3 } else { &GRAIN }; return Some(run_thrust(plan, x, from, to, g("kept") > 0.5, id == "wdgig_thrust" && g("repeat") > 0.5)); }
     if let "wdgig_plan9" | "wdgig_sr" = id { let sr = id == "wdgig_sr"; return Some(run_funds(sr, x, from, to, g("fund").round().clamp(0., if sr { 3. } else { 1. }) as usize)); }
+    if id == "wdgig_double" { return Some(run_double(x, from, to, g("near"), g("pen") / 100.0)); }
     if id == "wdgig_db_rise" { return Some(crate::books::kftsm::percentage_wheat(x, from, to, g("swing") / 100., g("near") / 100., g("days") as usize)); }
     if id == "wdgig_pct3" { return Some(run_pct3(x, from, to, g("swing") / 100.0, g("pen"))); }
     let (sw, days, fast, pen) = (g("swing") / 100.0, g("days") as usize, g("fast") / 100.0, g("pen") / 100.0);
