@@ -8,7 +8,7 @@ use crate::intraday::{day_trade, Bar1};
 /// One book, one key.
 pub const AT4: &str = "jr_at4";
 /// Cards with an independent reference (authors/conv-1123/jr4-ref); admitted through `joe_ross_rules::reviewed`.
-pub const REVIEWED: &[&str] = &["jr4_cci", "jr4_wagon", "jr4_gaprev", "jr4_thrust"];
+pub const REVIEWED: &[&str] = &["jr4_cci", "jr4_wagon", "jr4_gaprev", "jr4_thrust", "jr4_blowoff", "jr4_trap", "jr4_second", "jr4_toys", "jr4_keltner"];
 
 const HELD: &str = "Held: coded from the book, not yet checked against an independent reference.";
 
@@ -24,8 +24,8 @@ const X: &str = "X|[Not from the book] no complete exit is given, so the user's 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![
         def!("jr4_toys", "Seasonal toy makers: buy end of September, sell end of February", "Seasonality · Joe Ross AT IV", "Long", AT4,
-            &["F|Toy makers only; not in a downtrend at the end of September (pp.66-67).", "E|Buy at the close of the last trading day of September.", "X|Sell at the close of the last trading day of February."],
-            "[3 counted choices; UNVERIFIED] (1) downtrend = close below its 50-bar average; (2) the company list is chosen TODAY (Hasbro, Mattel: the only toy makers held, data to 2020-09-11; survivorship); (3) entry day = last day of September. D001042 pp.66-67."),
+            &["F|Toy makers only; not in a downtrend at the end of September (printed pp.78-79, pdf 66-67).", "E|Buy at the close of the last trading day of September.", "X|Sell at the close of the last trading day of February."],
+            "[4 counted choices; UNVERIFIED] (1) downtrend = close below its 50-bar average; (2) the company list is chosen TODAY (Hasbro, Mattel: the only toy makers held, data to 2020-09-11; survivorship); (3) entry day = last trading day of September; (4) no stop is stated. The page also says to skip a year whose prices fall after the last week of September (not coded). D001042."),
         def!("jr4_rhythm", "Trading the rhythm (cycle low / high)", "Cycles · Joe Ross AT IV", "Long/Short", AT4,
             &["F|Wild sideways market; a 1-2-3 low of 5 to 10 bars; the next low confirmed by a bar with a higher high and higher low gives the cycle length (pp.83-86).",
               "E|At the next expected cycle low (one bar early or late), buy the break of the high of the falling bar. Shorts mirror.", X],
@@ -35,38 +35,39 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Upper band: the touching bar or the next one closing below its open after rising prices; sell stop one tick under its low (lower band mirrors).",
               "F|No trade if the bar reaches the middle band or comes very near it, is relatively long, or the next open gaps outside its range.", X],
             "[4 counted choices; UNVERIFIED] (1) very near = within 10% of the half band of the middle; (2) relatively long = more than 1.5 x the previous range; (3) after rising (falling) prices = the previous close above (below) the one before; (4) standard exits. Consolidation = the App. C measuring bar (printed). The order stands until a newer signal replaces it. Replaces held jr_gimmee_l/s."),
-        def!("jr4_second", "Second time through", "Price action · Joe Ross AT IV", "Long/Short", AT4,
-            &["F|Prior trend, a flat consolidation, a breakout against the trend, then one with it, then a retracement back to the consolidation (pp.92-95).",
+        StrategyDef { status: Status::Live, ..def!("jr4_second", "Second time through", "Price action · Joe Ross AT IV", "Long/Short", AT4,
+            &["F|Prior trend, a consolidation, its first breakout against the trend, then a breakout with it, then a move back to the consolidation (printed pp.111-114, pdf 92-95).",
               "E|Enter on the second breakout with the trend.", X],
-            "[3 counted choices; UNVERIFIED] (1) prior trend = the 20-bar close change before the consolidation; (2) the retracement must reach the broken edge; (3) standard exits. No expiry is printed: the order stands until a newer signal replaces it (option). Replaces held jr_second_l/s."),
+            "[4 counted choices; UNVERIFIED] (1) prior trend = the 20-bar close change before the consolidation; (2) the move back must reach the broken edge; (3) no initial stop is stated; (4) standard exits. No expiry is printed: the order stands until a newer signal replaces it (option). Replaces held jr_second_l/s.") },
         StrategyDef { status: Status::Live, ..def!("jr4_wagon", "High wagon: signal bar above the 40-bar average", "Trend following · Joe Ross AT IV", "Long", AT4,
             &["F|SMA(40) of closes; signal bar wholly above it with the close in the upper half, or at least 80% of its range above it with the close in the upper third (printed pp.115-118, pdf 96-99).",
               "E|Buy the break of the signal bar's high; the order stands until a newer signal bar replaces it.", X],
             "[4 counted choices; UNVERIFIED] (1) 'prices swing around a flat average' = the average not above its value 10 bars ago; (2) the 45-degree limit depends on the chart scale and is not applied; (3) the condition that prices swing clearly above and sometimes below the average (16.2, p.117) is left out; (4) standard exits. Related live cards: jr_camelback.") },
         def!("jr4_gapfade", "Opening gap near a consolidation: fade to the prior close", "Mean reversion · Joe Ross AT IV", "Long/Short", AT4,
-            &["F|A large opening gap inside or just outside a consolidation (pp.101-104).", "E|Against the gap at the open.", "X|Target the prior close, the same day."],
-            "[4 counted choices; UNVERIFIED] (1) large = at least 0.5 x ATR(14); (2) just outside = within 0.25 x ATR(14) of the consolidation (App. C measuring bar); (3) no stop is stated; (4) out at the close if the target is not reached (the book says the reaction is sometimes a day late). Twins to compare: jr_ambush (gap fade, fixed ticks)."),
+            &["F|A large opening gap inside or just outside a consolidation (printed pp.120-123, pdf 101-104).", "E|Against the gap at the open.", "X|Target the prior close, the same day."],
+            "[6 counted choices; WITHHELD] (1) \"huge\" gap = at least 0.5 x ATR(14); (2) just outside = within 0.25 x ATR(14) of the consolidation (App. C measuring bar); (3) entry at the open (the page gives no fill); (4) target = the prior close itself (the page says the move goes toward it); (5) no stop is stated; (6) out at the close if the target is not reached (the page says the reaction is sometimes a day late). Twins to compare: jr_ambush (gap fade, fixed ticks)."),
         StrategyDef { status: Status::Live, ..def!("jr4_cci", "CCI(30) through all three lines, held until the zero line", "Trend following · Joe Ross AT IV", "Long/Short", AT4,
             &["F|30-bar CCI moves through -100, 0 and +100 (mirror for a downtrend); filtered by a second trend method (pp.106-114).", "E|Buy at the next open after the close that carries the CCI above +100, having been below -100 (mirror short).", "X|Out on the first bar after the CCI touches zero."],
             "[3 counted choices; UNVERIFIED] (1) filter = close beyond the 40-bar average; (2) entry at the next open after the third line; (3) no initial stop.") },
-        def!("jr4_trap", "Bear trap / bull trap (squeeze)", "Failed breakout · Joe Ross AT IV", "Long/Short", AT4,
-            &["F|Consolidation; a breakout one way that falls back, then a sweep through the other side ending in a reversal bar (pp.116-123).",
+        StrategyDef { status: Status::Live, ..def!("jr4_trap", "Bear trap / bull trap (squeeze)", "Failed breakout · Joe Ross AT IV", "Long/Short", AT4,
+            &["F|Consolidation; its first breakout falls back, then a sweep through the other side and a reversal bar (printed pp.135-143, pdf 115-123).",
               "E|Buy the break of the reversal bar's high (bull trap mirrors), tight stop.", X],
-            "[3 counted choices; UNVERIFIED] (1) reversal bar = the sweeping bar or a later one closing above its open (the Bollinger band is an aid only); (2) tight stop = one tick under the reversal bar; (3) standard exits. No expiry is printed: the order stands until a newer signal replaces it (option)."),
-        def!("jr4_blowoff", "Volatility blow-off: reversal bar at the band", "Mean reversion · Joe Ross AT IV", "Long/Short", AT4,
-            &["F|A near-vertical move to the Bollinger band (pp.125-130).", "E|Reversal bar at the band: enter on the break against the move, tight stop.", X],
-            "[3 counted choices; UNVERIFIED] (1) parabolic = 10-bar close change of at least 3 x ATR(14); (2) tight stop = one tick beyond the reversal bar; (3) standard exits. Option strategies of the chapter are not coded."),
+            "[3 counted choices; UNVERIFIED] (1) reversal bar = the first bar from the sweep on that closes above its open (the Bollinger band is an aid only); (2) tight stop = one tick under the reversal bar; (3) standard exits. No expiry is printed: the order stands until a newer signal replaces it (option).") },
+        StrategyDef { status: Status::Live, ..def!("jr4_blowoff", "Volatility blow-off: reversal bar at the band", "Mean reversion · Joe Ross AT IV", "Long/Short", AT4,
+            &["F|A near-vertical (parabolic) move to the 20-bar, 2 SD Bollinger band (p.105; printed p.150).",
+              "E|A bar closing against the move, on the bar that touches the band or the next one: enter one tick beyond it (p.106), tight stop.", X],
+            "[3 counted choices; UNVERIFIED] (1) parabolic = 10-bar close change of at least 3 x ATR(14); (2) tight stop = one tick beyond the other end of the reversal bar; (3) standard exits. No order lifetime is printed: it stands until reached or replaced. Option strategies of the chapter are not coded, nor its caution against trading before holidays.") },
         def!("jr4_kiss", "KISS trend channel: reversal bar on the trend line", "Trend following · Joe Ross AT IV", "Long/Short", AT4,
-            &["F|A 1-2-3 defines the trend, the breakout of the Ross hook establishes it; the line from point 1 to 3 is then redrawn to include point A (pp.143-148).",
+            &["F|A 1-2-3 defines the trend, the breakout of the Ross hook establishes it; the line from point 1 to 3 is then redrawn to include point A (printed pp.166-171, pdf 143-148).",
               "E|A bar touching the line, closing above it and above its open: buy the break of its high; stop under the line.",
-              "X|Once the trend makes a new high with a bar inside the channel, the stop is moved to the trend line (p.146).", X],
+              "X|Once the trend makes a new high with a bar inside the channel, the stop is moved to the trend line (printed p.169).", X],
             "[3 counted choices; UNVERIFIED] (1) points 1 and 3 = one-bar pivot lows, point A = the low of the Ross-hook correction; (2) the line is dropped on a close beyond it; (3) standard exits. Replaces held jr_channel_reversal_l/s."),
-        def!("jr4_keltner", "Keltner: pullback to the EMA(9) with a reversal bar", "Trend following · Joe Ross AT IV", "Long/Short", AT4,
-            &["F|EMA(9) and 1.9 x the average high-low range; average and bands trend together (pp.170-179).",
+        StrategyDef { status: Status::Live, ..def!("jr4_keltner", "Keltner: pullback to the EMA(9) with a reversal bar", "Trend following · Joe Ross AT IV", "Long/Short", AT4,
+            &["F|EMA(9) and 1.9 x the average high-low range; average and bands trend together (printed pp.195-204, pdf 170-179).",
               "F|The correction touches the average and goes at most halfway to the opposite band; it closes with a reversal in the trend direction.",
               "E|Enter the next day, 15 minutes after the open (coded at the open: daily data).",
-              "X|Once a low forms above break-even, move the stop just under it, and under each later one, until stopped out (p.179).", X],
-            "[4 counted choices; UNVERIFIED] (1) the range average is 9 bars; trending = average and range band both up (down) on the bar; (2) the entry is the next open (daily data); (3) a low = a one-bar pivot low; (4) standard exits until the first such low, then only the printed trail. The book's partial profit has no level or size and is not coded, nor is the move of the stop to break-even that goes with it (pp.175, 179). Replaces held jr_keltner_l/s."),
+              "X|Once a low forms above break-even, move the stop just under it, and under each later one, until stopped out (printed p.204).", X],
+            "[4 counted choices; UNVERIFIED] (1) trending = average and both bands up (down) on the bar; (2) the entry is the next open (the page says no earlier than 15 minutes after it; daily data); (3) a low = a one-bar pivot low; (4) standard exits until the first such low, then only the printed trail. The book's partial profit has no level or size and is not coded, nor is the move of the stop to break-even that goes with it (printed pp.200, 204). Replaces held jr_keltner_l/s.") },
         StrategyDef { status: Status::Live, ..def!("jr4_thrust", "Thrust bar out of a consolidation", "Momentum · Joe Ross AT IV", "Long/Short", AT4,
             &["F|A bar closing in the top (bottom) 10% of its range, coming out of a consolidation (printed pp.205-208, pdf 180-183).",
               "E|Buy above its high, with no more than four bars between it and the bar that fills.", X],
@@ -76,8 +77,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|The mirror pattern (highest close, two lower, one higher, a gap down) closes the long at once and goes short; mirror for a short."],
             "[2 counted choices; UNVERIFIED] (1) lowest close = of 20 bars; (2) gap = open above the previous high.") },
         def!("jr4_intragap", "Intraday: gap to a new 3-day high, pullback, breakout of a consolidation", "Day trading · Joe Ross AT IV", "Long/Short", AT4,
-            &["F|The day opens above the high of the last three days; the pullback reaches at least the middle of a consolidation of those days (pp.200-203; mirror below the low).",
-              "E|Buy the breakout of the consolidation pulled back into; once one forms today, of the higher one if both are about equally wide, else of the narrower (pp.201-203).",
+            &["F|The day opens above the high of the last three days; the pullback reaches at least the middle of a consolidation of those days (printed pp.226-229, pdf 200-203; mirror below the low).",
+              "E|Buy the breakout of the consolidation pulled back into; once one forms today, of the higher one if both are about equally wide, else of the narrower (printed pp.227-229).",
               "X|[Not from the book] stop under that consolidation, out at the close."],
             "[4 counted choices; UNVERIFIED] (1) consolidations (App. C measuring bar) on 5-minute bars; (2) about equally wide = within 10%; (3) the stop under the traded consolidation; (4) exit at the close. The book's exit at the next consolidation area has no rule and is not coded. Needs 1-minute bars (SPY, NIFTY FUT1); no minutes = no trade."),
     ]
@@ -188,6 +189,8 @@ fn orders(id: &str, x: &Ctx, to: usize, d: f64, tick: &dyn Fn(usize) -> f64, exp
             let mut stage = 0;
             for k in t + 1..=until(t, expire).min(to) {
                 match stage {
+                    // the box's first breakout must be against the trend (condition 3, printed p.111)
+                    0 if h[k] > hi => break,
                     0 if l[k] < lo => stage = 1,
                     1 if h[k] > hi => stage = 2,
                     2 if l[k] <= hi => stage = 3,
@@ -227,18 +230,23 @@ fn orders(id: &str, x: &Ctx, to: usize, d: f64, tick: &dyn Fn(usize) -> f64, exp
         }
         "jr4_trap" => for t in 4..to {
             let Some((lo, hi)) = box_at(t) else { continue };
-            // long (bear trap): first a false break above, then a sweep below, then a reversal bar
+            // long (bear trap): the box's FIRST break is above, then on a later bar a sweep below, then a reversal bar
             let (mut up, mut swept) = (false, false);
             for k in t + 1..=until(t, expire).min(to - 1) {
-                if !swept && h[k] > hi { up = true; }
-                if up && l[k] < lo { swept = true; }
+                if !up {
+                    if l[k] < lo { break; }
+                    up = h[k] > hi;
+                    continue;
+                }
+                swept |= l[k] < lo;
                 if swept && c[k] > o[k] { sigs.push(sig(k + 1, h[k] + tick(k + 1), l[k] - tick(k + 1), until(t, expire + 1))); break; }
             }
         },
         "jr4_blowoff" => for i in 20..to {
-            // long view: a collapse into the lower band, then a bar closing above its open
-            let parabolic = c[i - 11] - c[i - 1] >= 3.0 * a14[i - 1];
-            if parabolic && l[i] <= avg(&c, i, 20) - 2.0 * sd(i, 20) && c[i] > o[i] { sigs.push(sig(i + 1, h[i] + tick(i + 1), l[i] - tick(i + 1), to)); }
+            // long view: a collapse into the lower band (p.150), then a bar closing above its open on the
+            // touching bar or the one after it (p.106)
+            let at_band = |t: usize| c[t - 11] - c[t - 1] >= 3.0 * a14[t - 1] && l[t] <= avg(&c, t, 20) - 2.0 * sd(t, 20);
+            if c[i] > o[i] && (at_band(i) || at_band(i - 1)) { sigs.push(sig(i + 1, h[i] + tick(i + 1), l[i] - tick(i + 1), to)); }
         },
         "jr4_kiss" => {
             let mut prev: Option<usize> = None; // point 1
