@@ -76,6 +76,14 @@ pub fn market4(h: &[f64], l: &[f64], c: &[f64], v: &[f64], days: usize, window: 
 fn stepped(x: &Ctx, state: &[u8], from: usize, to: usize, next_open: bool) -> Vec<Trade> {
     let (mut out, mut cur) = (vec![], None::<Trade>);
     let kind = if next_open { "open" } else { "close" };
+    // a trade with a half sold needs the other half in the ledger too, and exit_px is the average of both
+    let end = |mut t: Trade, k: usize, px: f64, why: &str| {
+        let px = match t.exits.first() {
+            Some(&(_, h, _)) => { t.exits.push((k, px, 0.5)); (h + px) / 2. }
+            None => px,
+        };
+        t.exit_i = k; t.exit_px = px; t.reason = why.into(); t
+    };
     let mut was = 0u8;
     for i in from..=to {
         let want = state[i];
@@ -83,12 +91,12 @@ fn stepped(x: &Ctx, state: &[u8], from: usize, to: usize, next_open: bool) -> Ve
         let (k, px) = if !next_open { (i, x.c[i]) } else if i < to { (i + 1, x.o[i + 1]) } else { break };
         if want == 1 { if let Some(t) = cur.as_mut() { t.exits.push((k, px, 0.5)); } }
         else {
-            if let Some(mut t) = cur.take() { t.exit_i = k; t.exit_px = px; t.reason = if want == 0 { "market signal" } else { "follow-through: bought back" }.into(); out.push(t); }
+            if let Some(t) = cur.take() { out.push(end(t, k, px, if want == 0 { "market signal" } else { "follow-through: bought back" })); }
             if want == 2 { cur = Some(Trade { dir: 1., legs: vec![Leg { i: k, px, w: 1. }], exit_i: k, exit_px: px, reason: String::new(), entry_kind: kind, signal_i: i, open: false, exits: vec![] }); }
         }
         was = want;
     }
-    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.reason = "open".into(); t.open = true; out.push(t); }
+    if let Some(t) = cur { let mut t = end(t, to, x.c[to], "open"); t.open = true; out.push(t); }
     out
 }
 
@@ -266,6 +274,12 @@ mod tests {
         let v = [10., 11., 12., 13., 14., 15., 16., 9., 20.];
         assert_eq!(market4(&c, &c, &c, &v, 4, 20, true), vec![2, 2, 2, 2, 1, 1, 1, 0, 2]);
         assert_eq!(market4(&c, &c, &c, &v, 4, 20, false), vec![2, 2, 2, 2, 0, 0, 0, 0, 2]);
+        // every two-step trade, closed, bought back or still open, has a complete scale-out ledger
+        let r: Vec<crate::Row> = c.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1), open: c, high: c, low: c, close: c, volume: Some(v[i]) }).collect();
+        let x = Ctx::new(&r, &r, &r);
+        for state in [[2, 2, 1, 1, 0, 2, 2, 2, 2], [2, 2, 1, 1, 2, 2, 1, 1, 1]] {
+            crate::trade_validation::check_structure(&stepped(&x, &state, 0, 8, true), 0, 8).unwrap();
+        }
     }
     #[test]
     fn panic_and_prior_low_covers_end_the_trade_earlier() {
