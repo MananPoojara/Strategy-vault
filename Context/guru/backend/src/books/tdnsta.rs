@@ -6,12 +6,12 @@
 //! chapter describes indicators without an exit, or duplicates rules already live in `tdperl`.
 //! This file also holds the Sequential / Combo engine shared with `tdnmtt` (DeMark, 1997): every sell rule
 //! is the buy rule on mirrored prices (o,h,l,c -> -o,-l,-h,-c), so one code path serves both sides.
-use crate::books::tdnmtt::{entry, exit, mean, still_open};
+use crate::books::tdnmtt::{entry, exit, mean, reversing, still_open};
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "tdnsta";
 // Admitted 2026-10-24 (authors/demark/admission/SOURCE-CONTRACT.md): complete rules with independent US/India ledgers.
-pub const REVIEWED: &[&str] = &["tdnsta_seq_long", "tdnsta_seq_short", "tdnsta_ma1355", "tdnsta_ma521", "tdnsta_ma3"];
+pub const REVIEWED: &[&str] = &["tdnsta_seq_long", "tdnsta_seq_short", "tdnsta_ma1355", "tdnsta_ma521", "tdnsta_ma3", "tdnsta_gaps"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static str, status: Status,
@@ -55,7 +55,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Held until the opposite entry [not printed]."], "Reading, 3 unstated choices: trigger, fill, exit. No result printed."),
         d("tdnsta_accdist", "Accumulation / distribution indexes and buying-pressure ratios", "Ch 5 · Accumulation/distribution", "Long/Short",
           NotTestable("no trade rule or exit (p.109-127)"), &[], nt),
-        d("tdnsta_gaps", "Gap observations", "Ch 8 · Gaps", "Long/Short", NotTestable("observations only, no entry or exit (p.183-192)"), &[], nt),
+        d("tdnsta_gaps", "Unfilled gap: go with it after 11 days", "Ch 8 · Gaps", "Long/Short", Live, &[
+            "F|A gap (low above the day before's high, or the mirror) not filled in the next 11 days, with the close of day 8 the most extreme close since the gap day (p.187, p.189).",
+            "E|At the close of day 11: long after an up gap, short after a down gap.",
+            "X|Held until the opposite signal, which reverses; fills on the close [not printed]."], "Reading, 3 unstated choices: which of days 8, 9, 10, exit, fill (R4 #1192). No result printed."),
         d("tdnsta_roc", "Rate of change vs one year earlier with market-specific bands", "Ch 10 · Rate of change", "Long/Short",
           NotTestable("bands drawn per market by judgement; no exit (p.197-214)"), &[], nt),
         d("tdnsta_equities", "Equity timing: IPOs, buy-outs, TD New High/Low index, A-D matrix", "Ch 11 · Equities", "Long",
@@ -72,6 +75,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "tdnsta_ma1355" => Some(("tdnsta_ma", "TD moving averages (1994)", "13/55")),
         "tdnsta_ma521" => Some(("tdnsta_ma", "TD moving averages (1994)", "Projected 5/21")),
         "tdnsta_ma3" => Some(("tdnsta_ma", "TD moving averages (1994)", "3-day")),
+        "tdnsta_gaps" => Some(("tdnsta_gaps", "TD gaps (1994)", "")),
         _ if id.starts_with("tdnsta_") && catalogue().iter().any(|s| s.id == id) => Some(("tdnsta_other", "New Science: indicators without exits", "")),
         _ => None,
     }
@@ -87,6 +91,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("entry", "Entry: 1 close of 13, 2 price flip, 3 two-day range flip", 1., 1., 3., 1.),
             p("stop", "Stop: 1 true range of the lowest day, 2 close-to-low of that day", 1., 1., 2., 1.),
         ]),
+        "tdnsta_gaps" => Some(vec![p("day", "Day after the gap whose close must be the extreme (printed 8, 9 or 10)", 8., 8., 10., 1.)]),
         "tdnsta_ma1355" => Some(vec![p("fast", "Short average", 13., 5., 21., 1.), p("slow", "Long average", 55., 34., 65., 1.)]),
         "tdnsta_ma521" => Some(vec![p("filter", "1 = both averages beyond the two-day high/low average", 0., 0., 1., 1.)]),
         "tdnsta_ma3" => Some(vec![p("look", "Low above all of the N prior lows", 12., 8., 20., 1.), p("len", "Average length", 3., 3., 10., 1.), p("days", "Days the average is shown", 4., 2., 8., 1.)]),
@@ -100,6 +105,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let defs = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| defs.iter().find(|d| d.key == k).unwrap().def).round() as usize;
     match id {
+        "tdnsta_gaps" => return Some(gaps(x, from, to, g("day").min(10))),
         "tdnsta_ma1355" => return Some(ma_turn(x, from, to, g("fast").max(1), g("slow").max(1))),
         "tdnsta_ma521" => return Some(ma_projected(x, from, to, g("filter") == 1)),
         "tdnsta_ma3" => return Some(ma_stop(x, from, to, g("look").max(1), g("len").max(1), g("days"))),
@@ -117,6 +123,17 @@ fn flip(pos: &mut Option<Trade>, out: &mut Vec<Trade>, d: f64, i: usize, px: f64
     if pos.as_ref().is_some_and(|t| t.dir == d) { return; }
     if let Some(t) = pos.take() { out.push(exit(t, i, px, "opposite signal")); }
     *pos = Some(entry(d, i, px, kind));
+}
+
+fn gaps(x: &Ctx, from: usize, to: usize, day: usize) -> Vec<Trade> {
+    let (h, l, c) = (&x.h, &x.l, &x.c);
+    reversing(x, from.max(12), to, |i| {
+        let g = i - 11;
+        let extreme = |d: f64| (g..g + day).all(|k| (c[g + day] - c[k]) * d > 0.);
+        let up = l[g..=i].iter().all(|&v| v > h[g - 1]) && extreme(1.0);
+        let down = h[g..=i].iter().all(|&v| v < l[g - 1]) && extreme(-1.0);
+        if up { Some(1.0) } else if down { Some(-1.0) } else { None }
+    })
 }
 
 fn ma_turn(x: &Ctx, from: usize, to: usize, fast: usize, slow: usize) -> Vec<Trade> {

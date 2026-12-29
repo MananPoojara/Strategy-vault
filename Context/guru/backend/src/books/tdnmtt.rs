@@ -393,7 +393,7 @@ fn point_reversal(x: &Ctx, from: usize, to: usize, days: usize) -> Vec<Trade> {
 pub(crate) fn mean(v: &[f64], i: usize, n: usize) -> f64 { v[i + 1 - n..=i].iter().fold(0., |s, a| s + a) / n as f64 }
 
 /// Close-filled signals that reverse the position.
-fn reversing(x: &Ctx, from: usize, to: usize, mut signal: impl FnMut(usize) -> Option<f64>) -> Vec<Trade> {
+pub(crate) fn reversing(x: &Ctx, from: usize, to: usize, mut signal: impl FnMut(usize) -> Option<f64>) -> Vec<Trade> {
     let (mut pos, mut out): (Option<Trade>, _) = (None, vec![]);
     for i in from..=to {
         let Some(d) = signal(i) else { continue };
