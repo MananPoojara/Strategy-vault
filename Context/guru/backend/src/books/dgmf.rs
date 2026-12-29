@@ -504,9 +504,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_move20vol" => vec![p("move", "5-day move %", 20., 10., 40., 5.)],
         "dgmf_ma200_2vol" => vec![p("ma", "MA length", 200., 100., 300., 20.)],
         "dgmf_consol80" => vec![p("n", "Consolidation bars", 80., 40., 160., 10.), p("width", "Max width %", 10., 5., 25., 5.)],
-        "dgmf_high60_trail" => vec![p("n", "Breakout length", 60., 20., 120., 10.), p("trail", "Trailing stop %", 10., 5., 25., 5.)],
+        "dgmf_high60_trail" => vec![p("n", "Breakout length", 60., 20., 120., 10.), p("trail", "Trailing stop %", 10., 5., 25., 5.), p("prior", "1 = close above the prior n-day high, Ref(HHV(H,n),-1), as in Rajat Bose's exploration (D050225 p.983)", 0., 0., 1., 1.)],
         "dgmf_zz_double" => vec![p("pct", "Zig Zag %", 10., 5., 20., 1.), p("tol", "Two extremes within %", 4., 1., 10., 1.)],
-        "dgmf_kst_below0" | "dgmf_debry_week" | "dgmf_mma_six" | "dgmf_trix_weekly" | "dgmf_dyn_zones" | "dgmf_hammer_cci" => vec![],
+        "dgmf_kst_below0" | "dgmf_debry_week" | "dgmf_mma_six" | "dgmf_dyn_zones" | "dgmf_hammer_cci" => vec![],
+        "dgmf_trix_weekly" => vec![p("short_only", "1 = the short side only, as in A.J. Maas's filter (D050225 p.1348)", 0., 0., 1., 1.)],
         "dgmf_engulf_roc" | "dgmf_hammer2" => vec![HOLD],
         "dgmf_pfe_macd" => vec![p("level", "PFE level", 80., 50., 90., 5.)],
         "dgmf_barnes_ma" => vec![p("n", "Average length", 10., 5., 50., 5.), p("pct", "Band % of price", 1., 0., 5., 0.5), p("hold", "0 = flat in the 0 state (printed state, default); 1 = hold until the opposite state", 0., 0., 1., 1.)],
@@ -746,7 +747,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
         }
         "dgmf_high60_trail" => {
-            let k = u("n"); let prev = back(&hhv(h, k - 1), 1); let top = hhv(h, k); let tr = 1. - g("trail") / 100.;
+            let k = u("n"); let prev = back(&hhv(h, if g("prior") >= 0.5 { k } else { k - 1 }), 1); let top = hhv(h, k); let tr = 1. - g("trail") / 100.;
             let el = bools(n, |i| i >= 1 && c[i] > prev[i] && c[i - 1] < prev[i] && h[i] == top[i]);
             let mut xl = vec![false; n]; let mut peak = NAN;
             // the trail follows the highest close since the entry bar (p.135 tool works off closes)
@@ -831,7 +832,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 el[ends[k]] = a < m && b > pm && a > 0. && a < 2.;
                 es[ends[k]] = a > m && b < pm && a < 0. && a > -2.;
             }
-            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+            let (xl, xs) = (es.clone(), el.clone());
+            if g("short_only") >= 0.5 { el = no.clone(); }
+            (Sig { xl, xs, el, es }, close)
         }
         "dgmf_pfe_macd" => {
             let step: Vec<f64> = (0..n).map(|i| if i >= 1 { ((c[i] - c[i - 1]).powi(2) + 1.).sqrt() } else { NAN }).collect();
