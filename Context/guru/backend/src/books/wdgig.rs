@@ -16,7 +16,6 @@ const BREAKAWAY_240: &str = "Lane PH (14 Nov 2026, R4 #293 (4), #240): Norgate w
 const S238_240: &str = "Lane PH (14 Nov 2026, R4 #293 (4), #240): Norgate wheat (&ZW, cents, 1978-2020; always above $1.10, so the 1 1/8c penetration applies) now holds the data and the rule is complete as stop-and-reverse (the book's own March 1954 test), but with 2 3/8c swings 7.2% of the 1978-2020 trades (85 of 1,179; counted as for the Breakaway card) meet a day on which both stops lie inside the daily range, which daily bars cannot order, and no wheat minute bars exist (limit 5%). Held";
 const DOUBLE_GAP: &str = "Lane PH (14 Nov 2026, R4 #297 (2)): grain data is now held (Norgate wheat), but the by-product gives only the entry ('buy 1% above the highest of these two Tops', Tops within 2c, p.115-116); its exits were 'a definite Operating Plan which limited losses and protected profits' that the book does not state for it. No exit rule. Held";
 const THRUST_NOTE: &str = "UNVERIFIED (R4 #749.1, #764). William Dunnigan, Gains in Grains, Supplement #2: Reversal Signals only (Repeat Signals ignored), limit loss by price level, else closed at the opposite Signal - the test the book tabulates (p.58). Printed: May 1952 wheat (worst year) gains 28 3/4c against losses 10 3/8c, July 1949 gains 59 1/8c against 4 1/2c, and four July 1953 wheat trades without a loss (the last one estimated); that data is not held (Norgate grains start 1978), so no figure is reproduced. One contract is traded, so signals and fills are read on the back-adjusted series; the unadjusted price only picks the limit-loss band. Option exit = 1 is Plan #3 (p.88): take a 2 1/2c profit, limit the loss to 5c; a day that reaches both counts as the loss, and after either exit the card waits for the opposite Signal. p.57 note 5 (a Thrust up and a Thrust down on one day: the position before them is resumed): a daily bar does not show their order, so by default the worse one is booked - reversed at one Thrust and taken back at the other, both trades charged, also when the position meets its limit loss first (R4 #766.1; such days with a position: wheat 69, corn 75, oats 87, soybeans 74); option 1 keeps the position (uses the whole day's bar, not tradable). New Blueprints pp.134-137 later revises the 1/2c of Rule 1 to 1c; this card keeps the 1/2c of Supplement #2, the version the book tabulates. Not printed, chosen here: (1) the second narrow range is higher (lower) when both high and low are; (2) on the entry day the limit loss counts only if the close is beyond it; (3) Pattern days count from the low (high) day of the swing, as the illustrations show. Norgate &ZW open prices 1998-2005 often repeat the previous close.";
-const THRUST_PLAN_GAP: &str = "Lane PH (14 Nov 2026, R4 #297 (5)): grain data is now held (Norgate, cents), but this plan trades the Thrust Method's Reversal and Repeat Signals (wdgig_thrust runs the Reversal Signals only; the Repeat Signals are not coded), and its stops and profit steps come from Tables 4.3 / 4.4, which are readable text (D037881 pdf p.43 and p.45), not yet coded. Held";
 const COTTON_NOTE: &str = "UNVERIFIED, no result printed (R4 #614, #764). William Dunnigan, New Blueprints, The Thrust Method in Cotton p.174-175: the Reversal Signals of wdgig_thrust with cotton's numbers (a point = 0.01c: Test of Bottom/Top within 10 points; Thrust = the Pattern day's range, at least 15 and at most 25 points; Rule 1: the current low not more than 10 points below the last Bottom, the current high not more than 10 points above the last Top) and the Confirmed Signal plan (limit loss 50 points; break even after 35 points of paper profit; 25 points locked after 75; 50 after 100; take 200), else closed at the opposite Signal; no commission. Repeat Signals (their own plan) are not run. Same family as the grain card. 'Confirmed Signal' is read as the Reversal Signal. Daily bars: the stop and the opposite Signal are taken before the profit target; p.57 note 5 (Thrusts both ways on one day) books the worse order, option 1 keeps the position (uses the whole day's bar, not tradable; 6 such days with a position). Not printed, chosen here: (1) the second narrow range is higher (lower) when both high and low are; (2) on the entry day the stop counts only if the close is beyond it; (3) Pattern days count from the low (high) day of the swing; (4) paper profit is measured on the day's high (low) and the raised stop works from the next day. Signals and fills on the back-adjusted series; Norgate &CT from 1978.";
 
 /// The numbers that differ between the grain and the cotton versions. `stop` None = the p.52 price bands; `ladder` =
@@ -29,6 +28,8 @@ const COTTON: Plan = Plan { tob: 0.1, under: 0.1, thrust: (0.15, 0.25), stop: So
 /// Cotton trades in 0.01c, which binary floats do not hold exactly: every computed level is rounded before it is compared.
 fn r6(v: f64) -> f64 { (v * 1e6).round() / 1e6 }
 const DB_RISE_NOTE: &str = "[2 unstated choices, R4 #1207] (1) 'rise 3 or more days' = the signal bar is at least p.days = 3 trading days after the Low (a 6 % move in fewer days makes the swing; the order then waits for day 3); (2) the double-bottom rule is closed only by its opposite signal: no exit of its own is printed. Signals are read on the unadjusted contract prices; fills and profit are those of the contract held. On 82 daily bars of 1978-2020 one bar both made a new low (or high) and reached the level: it is read as the turn from the old one. The book prints no result for this rule.";
+const PLAN9_NOTE: &str = "UNVERIFIED, no result printed (R4 #1219). One fund is shown at a time (option), since the engine holds one position: both funds are followed, Fund S depends on Fund L. Signals and fills as wdgig_thrust (same labelled choices). [3 further choices] (1) a Repeat Signal printed 'at the close or the next open' is taken at the close; (2) a raised stop works from the next day; (3) a new trend clears each fund's last result. Norgate continuous grain contracts.";
+const SR_NOTE: &str = "UNVERIFIED (R4 #1219); the book's May wheat and corn records need dated options not held. One fund is shown at a time (option): all three are followed, since M and S depend on the others. [4 further choices] (1) table figures taken as exact shares of the rounded square root (printed to 1/8c), prices above $4.40 by the same rule; (2) a Repeat Signal is taken at the close or on the half-range Thrust; (3) a raised stop works from the next day; (4) on a day with Thrusts both ways only Fund L is taken back. No entry rule for the delivery month (continuous series). Norgate continuous grain contracts.";
 const PLAN8_GAP: &str = "The signals are the Delayed / Early signals (D037881 pdf p.16-19), but \"2% net profit\" depends on 1941 grain commissions, and what happens after a profit/loss exit (re-entry) is not given (p.161).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -77,12 +78,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Rule 1: TOB or CPR at the last Bottom and today; Rule 2: two Pattern days; Rule 3: penetration of the last Top. Thrust = the Pattern day's range, at least 1/2c and at most 1 1/2c p.48-51, p.54",
             "X|\"I have merely limited losses to the amounts stated below, and then if the trade was not closed out for the limit loss, I simply closed it out when a Reversal Signal came\": 3c under $1, 4c to $1.99 7/8, 5c to $2.75, 5 1/2c above p.52",
         ], THRUST_NOTE),
-        d("wdgig_plan9", "Plan #9: two funds (L and S) with the Thrust Method", "Growth of operating plans", "Long/Short", NotTestable(THRUST_PLAN_GAP), &[
-            "X|Fund L: limit loss 5c, break even after 4c, take 10c or Reversal; Fund S on Repeat Signal with 2c paper profit in L, 5c stop, 5c profit (grains $2.00-$2.75) p.161-163",
-        ], THRUST_PLAN_GAP),
-        d("wdgig_sr", "Operating Plan S/R (three funds, square-root tables)", "Operating plan S/R", "Long/Short", NotTestable(THRUST_PLAN_GAP), &[
-            "X|Funds L, M, S on Thrust Method Reversal/Repeat Signals; stops and profits from Tables 4.3/4.4 by grain price in cents (e.g. $2.00 wheat: 4 1/4c stop, break even after 3 1/2c, Fund L protects half of paper profit) p.164-172",
-        ], THRUST_PLAN_GAP),
+        d("wdgig_plan9", "Plan #9: two funds (L and S) with the Thrust Method", "Growth of operating plans", "Long/Short", Live, &[
+            "E|Fund L on a Reversal Signal: limit loss 5c, break even after 4c, take 10c or close on the Reversal Signal ($2.00-2.75; other prices by the table) p.161-162",
+            "E|Fund S on a Repeat Signal when Fund L shows 2c paper profit: limit loss 5c, break even after 4c, take 5c or close on the Reversal Signal; after a loss a full Thrust is required p.161-162",
+            "F|Repeat Signals: CPR, or an IR the day after a TOB, bought at the close; TOB, NR or IR alone followed by a half-range Thrust; one per swing; none on penetrations (pdf p.82-84)",
+        ], PLAN9_NOTE),
+        d("wdgig_sr", "Operating Plan S/R (three funds, square-root tables)", "Operating plan S/R", "Long/Short", Live, &[
+            "E|Fund L one lot on a Reversal Signal; Fund M on a Repeat Signal; Fund S on a further one while L and M show paper profit p.166-170",
+            "X|Tables 4.3 / 4.4 by grain price: limit loss 30 % of the square root of the price in cents, break even after 25 %; L then protects half the paper gain at 50 to 250 %; M takes 50 %, S takes 30 % p.168-170",
+            "F|\"Always employ Fund L first, then M, and finally S\"; one Repeat Signal per swing p.170",
+        ], SR_NOTE),
         d("wdgig_cotton", "The Thrust Method in Cotton", "Odds and ends", "Long/Short", Live, &[
             "F|Signal patterns \"are the same as explained in Chapter 3. Two Pattern Days are required for Reversals (except for Rule 3)\"; TOB and TOT \"Within 10 points of either of last two Bottoms (Tops)\" p.175",
             "E|TOB/TOT within 10 points; Reversal signal: \"Use today's Range with a maximum of 25 points and a minimum of 15 points\" p.175",
@@ -112,9 +117,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ]),
         "wdgig_thrust" | "wdgig_cotton" => {
             let mut v = vec![p("kept", "Thrusts both ways on one day (p.57 note 5): 0 = worse order (reversed and taken back, default), 1 = position simply kept (uses the whole day's bar, not tradable)", 0., 0., 1., 1.)];
-            if id == "wdgig_thrust" { v.push(p("exit", "Exit: 0 = limit loss by price (p.52), 1 = Plan #3: take 2 1/2c, limit loss 5c (p.88)", 0., 0., 1., 1.)); }
+            if id == "wdgig_thrust" {
+                v.push(p("exit", "Exit: 0 = limit loss by price (p.52), 1 = Plan #3: take 2 1/2c, limit loss 5c (p.88)", 0., 0., 1., 1.));
+                v.push(p("repeat", "Repeat Signals (pdf p.82-84): 0 = ignored (card), 1 = back in on the first one of a swing after a stop or profit", 0., 0., 1., 1.));
+            }
             Some(v)
         }
+        "wdgig_plan9" => Some(vec![p("fund", "Fund shown: 0 = L (Reversal Signals), 1 = S (Repeat Signals)", 0., 0., 1., 1.)]),
+        "wdgig_sr" => Some(vec![p("fund", "Fund shown: 0 = L, 1 = M, 2 = S, 3 = Fund S alone (p.172)", 0., 0., 3., 1.)]),
         "wdgig_db_rise" => Some(vec![p("swing", "Minimum swing and rise from the low (%)", 2.5, 0.5, 10., 0.5), p("near", "Double bottom or top: within (%)", 2., 0., 10., 0.5), p("days", "Fewest trading days from the low or high", 3., 1., 10., 1.)]),
         "wdgig_pct3" => Some(vec![p("swing", "Swing size %", 3., 1., 6., 0.5), p("pen", "Penetration beyond the last Top/Bottom (cents)", 1.25, 0., 5., 0.125)]),
         _ => None,
@@ -180,9 +190,9 @@ fn run_pct3(x: &Ctx, from: usize, to: usize, sw: f64, pen: f64) -> Vec<Trade> {
 /// Swings, patterns and thrust levels read the unadjusted bars (`o,h,l,c`); one entry per bar is returned:
 /// (buy stop, sell stop) for the NEXT bar, NaN = no order. Numbered choices (not printed): (1) a second NR is "at a higher
 /// price level" when both its high and low are higher (lower for sells); (3) Pattern days count from the low (high) day.
-fn thrust_orders(p: &Plan, o: &[f64], h: &[f64], l: &[f64], c: &[f64]) -> Vec<(f64, f64)> {
+fn thrust_orders(p: &Plan, o: &[f64], h: &[f64], l: &[f64], c: &[f64]) -> (Vec<(f64, f64)>, Vec<[Repeat; 2]>) {
     #[derive(Default)]
-    struct Side { units: usize, series: usize, nr: Option<usize>, key: (bool, bool), flag: bool, pivots: Vec<(f64, bool)>, pt: f64 }
+    struct Side { cycle: usize, tob_day: usize, units: usize, series: usize, nr: Option<usize>, key: (bool, bool), flag: bool, pivots: Vec<(f64, bool)>, pt: f64 }
     let n = o.len();
     let range = |k: usize| r6(h[k] - l[k]);
     let thrust = |k: usize| range(k).clamp(p.thrust.0, p.thrust.1);
@@ -194,6 +204,7 @@ fn thrust_orders(p: &Plan, o: &[f64], h: &[f64], l: &[f64], c: &[f64]) -> Vec<(f
     // leg -1 = Downswing (ext = lowest day), +1 = Upswing (ext = highest day); `from` = the day of the last Top/Bottom
     let (mut leg, mut ext, mut from, mut ir) = (-1i8, 0usize, 0usize, usize::MAX);
     let mut out = vec![(f64::NAN, f64::NAN); n];
+    let mut again = vec![[Repeat::default(); 2]; n];
     for k in 1..n {
         let turn = if leg < 0 { h[k] > h[ext] && l[k] > l[ext] } else { h[k] < h[ext] && l[k] < l[ext] };
         let mut low_day = [false; 2]; // [buy: k is the lowest day of a Downswing, sell: k is the highest day of an Upswing]
@@ -208,6 +219,7 @@ fn thrust_orders(p: &Plan, o: &[f64], h: &[f64], l: &[f64], c: &[f64]) -> Vec<(f
             // the new leg restarts the OTHER side's Pattern count: a new Downswing restarts the buy side, a new Upswing the sell side
             let r = &mut sides[1 - s];
             (r.units, r.series, r.nr, r.key, r.flag) = (0, usize::MAX, None, (false, false), false);
+            r.cycle += 1;
             sides[s].pt = f64::NAN;
             low_day[1 - s] = true;
         } else {
@@ -251,12 +263,25 @@ fn thrust_orders(p: &Plan, o: &[f64], h: &[f64], l: &[f64], c: &[f64]) -> Vec<(f
             if rule1 || (r.units >= 2 && today) { lv = r6(hi(s, k) + thrust(k)); }
             if up && !r.pt.is_nan() { lv = lv.min(r.pt); } // p.57 note 6: the more favorable execution (min skips NaN)
             if s == 0 { out[k].0 = lv; } else { out[k].1 = -lv; }
+            // Repeat Signals (pdf p.82-84): CPR, or an IR the day after a TOB, trade at the close; a TOB, NR or IR asks for
+            // a half-range Thrust the next day; penetrations of the last Top/Bottom give none
+            let inside = h[k] <= h[k - 1] && l[k] >= l[k - 1];
+            let now = cpr || (inside && r.tob_day + 1 == k && r.tob_day > 0);
+            if tob { r.tob_day = k; }
+            let sign = if s == 0 { 1.0 } else { -1.0 };
+            let level = |on: bool, t: f64| if on { sign * r6(hi(s, k) + t) } else { f64::NAN };
+            let pattern = tob || nr || ir != usize::MAX;
+            again[k][s] = Repeat { now, half: level(pattern, (range(k) / 2.0).clamp(p.thrust.0, p.thrust.1)), full: level(pattern || cpr, thrust(k)), cycle: r.cycle };
         }
     }
-    out
+    (out, again)
 }
 
 /// p.52: the limit loss by the price of the entry, cents per bushel.
+fn side(d: f64) -> usize { if d > 0.0 { 0 } else { 1 } }
+#[derive(Clone, Copy)]
+struct Repeat { now: bool, half: f64, full: f64, cycle: usize }
+impl Default for Repeat { fn default() -> Self { Repeat { now: false, half: f64::NAN, full: f64::NAN, cycle: 0 } } }
 fn limit_loss(cents: f64) -> f64 { if cents < 100.0 { 3.0 } else if cents < 200.0 { 4.0 } else if cents <= 275.0 { 5.0 } else { 5.5 } }
 
 /// Reversal Signals only: a Signal reverses the trend; the limit loss leaves the card flat until the opposite Signal.
@@ -264,9 +289,9 @@ fn limit_loss(cents: f64) -> f64 { if cents < 100.0 { 3.0 } else if cents < 200.
 /// Choice (2): on the entry day the limit loss counts only if the close is beyond it (the daily bar cannot show whether a
 /// low came before or after the entry). p.57 note 5 (Thrusts both ways on one day: the position before them is resumed):
 /// by default the worse order (reversed at one level, taken back at the other); `kept` = the position simply stays.
-fn run_thrust(p: &Plan, x: &Ctx, from: usize, to: usize, kept: bool) -> Vec<Trade> {
+fn run_thrust(p: &Plan, x: &Ctx, from: usize, to: usize, kept: bool, repeats: bool) -> Vec<Trade> {
     let Some(raw) = x.series("RAW.Close") else { return vec![] };
-    let ord = thrust_orders(p, &x.o[..=to], &x.h[..=to], &x.l[..=to], &x.c[..=to]);
+    let (ord, again) = thrust_orders(p, &x.o[..=to], &x.h[..=to], &x.l[..=to], &x.c[..=to]);
     let (mut out, mut cur, mut trend) = (vec![], None::<(Trade, f64)>, 0.0f64); // cur = (trade, its stop)
     let close = |out: &mut Vec<Trade>, mut t: Trade, i: usize, px: f64, why: &str| { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = format!("{} -> {}", t.reason, why); out.push(t); };
     let why_in = |d: f64| if d > 0.0 { "Buy Signal: thrust above the Buy Patterns" } else { "Sell Signal: thrust below the Sell Patterns" };
@@ -290,7 +315,9 @@ fn run_thrust(p: &Plan, x: &Ctx, from: usize, to: usize, kept: bool) -> Vec<Trad
         else if d * (if d > 0.0 { x.h[i] } else { x.l[i] } - tgt) >= 0.0 { close(out, t, i, tgt, "Profit taken"); None }
         else { let s = raise(&t, stop, i); Some((t, s)) }
     };
+    let mut used = [usize::MAX; 2]; // the swing that already gave a signal, per side
     for i in from.max(1)..=to {
+        let flat = cur.is_none();
         let (buy, sell) = ord[i - 1];
         let (hit_b, hit_s) = (x.h[i] >= buy, x.l[i] <= sell);
         let sig: f64 = if hit_b == hit_s { 0.0 } else if hit_b && trend <= 0.0 { 1.0 } else if hit_s && trend >= 0.0 { -1.0 } else { 0.0 };
@@ -329,9 +356,179 @@ fn run_thrust(p: &Plan, x: &Ctx, from: usize, to: usize, kept: bool) -> Vec<Trad
             trend = sig;
             let (t, stop) = open(sig, i, fill(sig));
             cur = settle(&mut out, t, stop, i);
+            used[side(sig)] = again[i][side(sig)].cycle;
+        }
+        // option: flat after a stop or a profit, a Repeat Signal takes the card back in (first one per swing)
+        else if repeats && flat && sig == 0.0 && trend != 0.0 {
+            let s = side(trend);
+            let prev = again[i - 1][s];
+            let touched = trend * (if trend > 0.0 { x.h[i] } else { x.l[i] } - prev.half) >= 0.0;
+            if touched && prev.cycle != used[s] {
+                let (mut t, stop) = open(trend, i, if trend > 0.0 { x.o[i].max(prev.half) } else { x.o[i].min(prev.half) });
+                t.reason = "Repeat Signal: half-range thrust".into();
+                used[s] = prev.cycle;
+                cur = settle(&mut out, t, stop, i);
+            } else if again[i][s].now && again[i][s].cycle != used[s] {
+                let (mut t, stop) = open(trend, i, x.c[i]);
+                (t.reason, t.entry_kind) = ("Repeat Signal at the close".into(), "close");
+                used[s] = again[i][s].cycle;
+                cur = Some((t, stop));
+            }
         }
     }
     if let Some((mut t, _)) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = format!("{} -> open", t.reason); t.open = true; out.push(t); }
+    out
+}
+
+/// Terms of one fund's trade in cents: limit loss, (paper gain, stop moved to entry + this), profit taken.
+type Terms = (f64, Vec<(f64, f64)>, f64);
+/// Plan #9 (pdf p.91, the table by price) for funds 0 = L, 1 = S; Plan S/R (Tables 4.3 / 4.4) for 0 = L, 1 = M, 2 = S,
+/// 3 = Fund S alone (p.172). The tables are shares of the square root of the price in cents; prices above the last row
+/// ($4.40) use the same rule.
+fn terms(sr: bool, fund: usize, cents: f64) -> Terms {
+    if !sr {
+        let (loss, even, l, s) = if cents < 100.0 { (3.0, 2.5, 5.0, 3.0) } else if cents < 200.0 { (4.0, 3.5, 6.0, 4.0) } else if cents <= 275.0 { (5.0, 4.0, 10.0, 5.0) } else { (5.5, 4.5, 12.0, 7.0) };
+        return (loss, vec![(even, 0.0)], if fund == 0 { l } else { s });
+    }
+    let n = cents.max(0.0).sqrt().round();
+    let be = (0.25 * n, 0.0);
+    match fund {
+        0 => (0.3 * n, std::iter::once(be).chain([0.5, 1.0, 1.5, 2.0, 2.5].iter().map(|m| (m * n, 0.5 * m * n))).collect(), f64::INFINITY),
+        1 => (0.3 * n, vec![be], 0.5 * n),
+        2 => (0.3 * n, vec![be], 0.3 * n),
+        _ => (0.3 * n, vec![], 0.25 * n),
+    }
+}
+
+struct Held { t: Trade, stop: f64, terms: Terms }
+
+/// The two-fund (#9) and three-fund (S/R) plans on Thrust Method signals. The funds depend on each other, so all are
+/// followed and the trades of one (`show`) are reported. A day with Thrusts both ways books the worse order (p.57 note 5).
+fn run_funds(sr: bool, x: &Ctx, from: usize, to: usize, show: usize) -> Vec<Trade> {
+    let Some(raw) = x.series("RAW.Close") else { return vec![] };
+    let (ord, again) = thrust_orders(&GRAIN, &x.o[..=to], &x.h[..=to], &x.l[..=to], &x.c[..=to]);
+    let alone = sr && show == 3;
+    let n = if sr { 3 } else { 2 };
+    let order: Vec<usize> = (0..n).collect();
+    let mut funds: Vec<Option<Held>> = (0..n).map(|_| None).collect();
+    let mut last: Vec<Option<f64>> = vec![None; n]; // gross result of the fund's last trade in this trend
+    let (mut out, mut trend, mut used) = (vec![], 0.0f64, [usize::MAX; 2]);
+    let shown = if alone { 2 } else { show };
+    let open = |dir: f64, i: usize, px: f64, fund: usize, kind: &'static str, why: &str| {
+        let t = Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: kind, signal_i: i, open: false, exits: vec![] };
+        let terms = terms(sr, if alone { 3 } else { fund }, px - (x.c[i] - raw[i]));
+        Held { stop: r6(px - dir * terms.0), t, terms }
+    };
+    macro_rules! close {
+        ($f:expr, $h:expr, $i:expr, $px:expr, $why:expr) => {{
+            let mut t = $h.t;
+            (t.exit_i, t.exit_px, t.signal_i) = ($i, $px, $i);
+            t.reason = format!("{} -> {}", t.reason, $why);
+            last[$f] = Some(r6(t.dir * (t.exit_px - t.legs[0].px)));
+            if $f == shown { out.push(t); }
+        }};
+    }
+    // after an entry by stop order, or at the end of a day held: limit loss (entry day only on the close), profit, raise
+    macro_rules! settle {
+        ($f:expr, $h:expr, $i:expr) => {{
+            let mut h = $h;
+            let (d, e) = (h.t.dir, h.t.legs[0].px);
+            let best = r6(d * (if d > 0.0 { x.h[$i] } else { x.l[$i] } - e));
+            if d * (x.c[$i] - h.stop) <= 0.0 { let p = h.stop; close!($f, h, $i, p, "Limit loss"); }
+            else if best >= h.terms.2 { let p = r6(e + d * h.terms.2); close!($f, h, $i, p, "Profit taken"); }
+            else {
+                for &(at, lock) in &h.terms.1 { if best >= at && d * (r6(e + d * lock) - h.stop) > 0.0 { h.stop = r6(e + d * lock); } }
+                funds[$f] = Some(h);
+            }
+        }};
+    }
+    for i in from.max(1)..=to {
+        let (buy, sell) = ord[i - 1];
+        let (hit_b, hit_s) = (x.h[i] >= buy, x.l[i] <= sell);
+        let both = hit_b && hit_s;
+        let sig: f64 = if both { 0.0 } else if hit_b && trend <= 0.0 { 1.0 } else if hit_s && trend >= 0.0 { -1.0 } else { 0.0 };
+        let fill = |d: f64| if d > 0.0 { x.o[i].max(buy) } else { x.o[i].min(sell) };
+        let whipped = both && trend != 0.0;
+        for &f in &order {
+            let Some(mut h) = funds[f].take() else { continue };
+            let (d, e) = (h.t.dir, h.t.legs[0].px);
+            let tgt = r6(e + d * h.terms.2);
+            let stopped = if d > 0.0 { x.l[i] <= h.stop } else { x.h[i] >= h.stop };
+            let at_stop = if d > 0.0 { x.o[i].min(h.stop) } else { x.o[i].max(h.stop) };
+            let why = if d * (h.stop - e) >= 0.0 { "Raised stop" } else { "Limit loss" };
+            if d * (x.o[i] - tgt) >= 0.0 { let p = x.o[i]; close!(f, h, i, p, "Profit taken"); }
+            else if (sig == -d || whipped) && (!stopped || d * (fill(-d) - h.stop) >= 0.0) { close!(f, h, i, fill(-d), "Reversal Signal"); }
+            else if stopped { close!(f, h, i, at_stop, why); }
+            else if d * (if d > 0.0 { x.h[i] } else { x.l[i] } - tgt) >= 0.0 { close!(f, h, i, tgt, "Profit taken"); }
+            else {
+                let best = r6(d * (if d > 0.0 { x.h[i] } else { x.l[i] } - e));
+                for &(at, lock) in &h.terms.1 { if best >= at && d * (r6(e + d * lock) - h.stop) > 0.0 { h.stop = r6(e + d * lock); } }
+                funds[f] = Some(h);
+            }
+        }
+        if whipped {
+            // reversed at one Thrust level and taken back at the other; only the first fund (and Fund S alone not at all)
+            if !alone {
+                let back = fill(trend);
+                let h = open(-trend, i, fill(-trend), 0, "stop", "Reversal Signal");
+                let p = if -trend * (back - h.stop) <= 0.0 { h.stop } else { back };
+                close!(0, h, i, p, "Thrust back the same day");
+                let h = open(trend, i, back, 0, "stop", "Reversal Signal");
+                last.iter_mut().for_each(|v| *v = None);
+                settle!(0, h, i);
+                used[side(trend)] = again[i][side(trend)].cycle;
+            }
+        } else if sig != 0.0 {
+            trend = sig;
+            last.iter_mut().for_each(|v| *v = None);
+            used[side(sig)] = again[i][side(sig)].cycle;
+            if !alone && funds[0].is_none() {
+                let h = open(sig, i, fill(sig), 0, "stop", "Reversal Signal");
+                settle!(0, h, i);
+            }
+        } else if trend != 0.0 {
+            let s = side(trend);
+            let (prev, today) = (again[i - 1][s], again[i][s]);
+            // (price, entry kind, swing) a Repeat Signal offers today; a fund stopped at a loss in Plan #9 asks a full Thrust
+            let at = |lv: f64| (trend * (if trend > 0.0 { x.h[i] } else { x.l[i] } - lv) >= 0.0).then(|| if trend > 0.0 { x.o[i].max(lv) } else { x.o[i].min(lv) });
+            let half = at(prev.half).filter(|_| prev.cycle != used[s]).map(|p| (p, "stop", prev.cycle));
+            let full = at(prev.full).filter(|_| prev.cycle != used[s]).map(|p| (p, "stop", prev.cycle));
+            let close_now = (today.now && today.cycle != used[s]).then(|| (x.c[i], "close", today.cycle));
+            let Some(offer) = half.or(close_now).or(full.filter(|_| !sr && last[1].is_some_and(|g| g < 0.0))) else { continue };
+            let gain = |f: usize, px: f64| funds[f].as_ref().map(|h| trend * (px - h.t.legs[0].px));
+            let mut take: Vec<(usize, (f64, &'static str, usize))> = vec![];
+            if alone {
+                if funds[2].is_none() { take.push((2, offer)); }
+            } else if !sr {
+                if funds[0].is_none() && last[0].is_some_and(|g| g >= 0.0) { take.push((0, offer)); }
+                else if funds[1].is_none() {
+                    let want = if last[1].is_some_and(|g| g < 0.0) { full } else { half.or(close_now) };
+                    if let Some(o) = want.filter(|o| gain(0, o.0).is_some_and(|g| g >= 2.0)) { take.push((1, o)); }
+                }
+            } else {
+                let won: Vec<usize> = order.iter().copied().filter(|&f| funds[f].is_none() && last[f].is_some_and(|g| g > 0.0)).collect();
+                if won.len() >= 2 {
+                    take.extend(won.into_iter().map(|f| (f, offer)));
+                } else if funds[0].is_none() {
+                    take.push((0, offer));
+                } else if funds[1].is_none() {
+                    take.push((1, offer));
+                } else if funds[2].is_none() && [0, 1].iter().all(|&f| gain(f, offer.0).is_some_and(|g| g > 0.0)) {
+                    take.push((2, offer));
+                }
+            }
+            for (f, (px, kind, cycle)) in take {
+                used[s] = cycle;
+                let h = open(trend, i, px, f, kind, "Repeat Signal");
+                if kind == "stop" { settle!(f, h, i); } else { funds[f] = Some(h); }
+            }
+        }
+    }
+    if let Some(mut h) = funds.swap_remove(shown).map(|h| h) {
+        (h.t.exit_i, h.t.exit_px, h.t.signal_i, h.t.open) = (to, x.c[to], to, true);
+        h.t.reason = format!("{} -> open", h.t.reason);
+        out.push(h.t);
+    }
     out
 }
 
@@ -375,7 +572,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    if let "wdgig_thrust" | "wdgig_cotton" = id { let plan = if id == "wdgig_cotton" { &COTTON } else if g("exit") > 0.5 { &PLAN3 } else { &GRAIN }; return Some(run_thrust(plan, x, from, to, g("kept") > 0.5)); }
+    if let "wdgig_thrust" | "wdgig_cotton" = id { let plan = if id == "wdgig_cotton" { &COTTON } else if g("exit") > 0.5 { &PLAN3 } else { &GRAIN }; return Some(run_thrust(plan, x, from, to, g("kept") > 0.5, id == "wdgig_thrust" && g("repeat") > 0.5)); }
+    if let "wdgig_plan9" | "wdgig_sr" = id { let sr = id == "wdgig_sr"; return Some(run_funds(sr, x, from, to, g("fund").round().clamp(0., if sr { 3. } else { 1. }) as usize)); }
     if id == "wdgig_db_rise" { return Some(crate::books::kftsm::percentage_wheat(x, from, to, g("swing") / 100., g("near") / 100., g("days") as usize)); }
     if id == "wdgig_pct3" { return Some(run_pct3(x, from, to, g("swing") / 100.0, g("pen"))); }
     let (sw, days, fast, pen) = (g("swing") / 100.0, g("days") as usize, g("fast") / 100.0, g("pen") / 100.0);
@@ -413,8 +611,9 @@ mod tests {
         let l: Vec<f64> = h.iter().enumerate().map(|(i, v)| v - 1. - (i % 3) as f64).collect();
         let c: Vec<f64> = (0..300).map(|i| if i % 2 == 0 { h[i] } else { l[i] }).collect();
         let neg = |v: &[f64]| v.iter().map(|x| -x).collect::<Vec<_>>();
-        let a = thrust_orders(&GRAIN, &c, &h, &l, &c);
-        let b = thrust_orders(&GRAIN, &neg(&c), &neg(&l), &neg(&h), &neg(&c));
+        let (a, again) = thrust_orders(&GRAIN, &c, &h, &l, &c);
+        let (b, mirror) = thrust_orders(&GRAIN, &neg(&c), &neg(&l), &neg(&h), &neg(&c));
+        assert!(again.iter().zip(&mirror).all(|(x, y)| x[0].now == y[1].now && (x[0].half + y[1].half).abs() < 1e-9 || (x[0].half.is_nan() && y[1].half.is_nan())));
         assert!(a.iter().any(|x| x.0.is_finite()) && a.iter().any(|x| x.1.is_finite()));
         for (x, y) in a.iter().zip(&b) { assert!((x.0 + y.1).abs() < 1e-9 || (x.0.is_nan() && y.1.is_nan())); }
         assert_eq!([99., 100., 275., 276.].map(limit_loss), [3.0, 4.0, 5.0, 5.5]);
@@ -425,6 +624,22 @@ mod tests {
         let t = run("wdgig_thrust", &x, 0, 299, &Params::from([("exit".to_string(), 1.)])).unwrap();
         let taken: Vec<f64> = t.iter().filter(|t| t.reason.ends_with("Profit taken")).map(|t| t.dir * (t.exit_px - t.legs[0].px)).collect();
         assert!(!taken.is_empty() && taken.iter().all(|&v| v >= 2.5 - 1e-9), "{taken:?}");
+    }
+    #[test]
+    fn fund_plans_hold_one_trade_per_fund() {
+        let h: Vec<f64> = (0..600).map(|i| 400. + 20. * (i as f64 / 11.).sin() + (i % 5) as f64).collect();
+        let l: Vec<f64> = h.iter().enumerate().map(|(i, v)| v - 1. - (i % 3) as f64).collect();
+        let c: Vec<f64> = (0..600).map(|i| if i % 2 == 0 { h[i] } else { l[i] }).collect();
+        let r: Vec<crate::Row> = (0..600).map(|i| crate::Row { ticker: "X".into(), date: format!("{}-{:02}-{:02}", 1990 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: c[i], high: h[i], low: l[i], close: c[i], volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("RAW.Close".into(), c.clone());
+        for (id, funds) in [("wdgig_plan9", 2), ("wdgig_sr", 4)] {
+            for f in 0..funds {
+                let t = run(id, &x, 0, 599, &Params::from([("fund".to_string(), f as f64)])).unwrap();
+                assert!(t.windows(2).all(|w| w[0].exit_i <= w[1].legs[0].i), "{id} fund {f} overlaps");
+                if f == 0 { assert!(!t.is_empty(), "{id}"); }
+            }
+        }
     }
     #[test]
     fn pct3_never_sets_a_top_and_a_bottom_on_one_day() {
