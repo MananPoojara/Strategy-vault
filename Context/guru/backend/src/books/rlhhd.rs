@@ -151,7 +151,7 @@ impl Pos {
 }
 
 /// p.124-125: how many of the price targets from the trend's start price `s` the close `x` has reached.
-fn targets(s: f64, d: f64, x: f64) -> usize { [0.0382, 0.0618, 0.10, 0.1618].iter().filter(|&&m| d * (x - s * (1.0 + d * m)) >= 0.0).count() }
+fn targets(s: f64, d: f64, x: f64) -> usize { [0.0382, 0.0618, 0.10, 0.1618].iter().filter(|&&m| d * (x - s * (1.0 + d * m)) >= -1e-9).count() }
 
 /// The 3PB cards on one chart. `daily` = the daily closes and the first daily row traded (the daily-trend filter), if on.
 fn walk(fib: bool, bars: &[B], daily: Option<(&[f64], usize)>, p: &Params) -> Vec<Trade> {
