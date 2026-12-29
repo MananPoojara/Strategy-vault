@@ -38,6 +38,8 @@ pub enum W { Qty, Money, Now }
 /// The rules this account runs: (id, weight reading, the module lists one exit piece per leg in leg order, every unit of
 /// the run is one position: a fixed quantity per signal, never resized).
 const RULES: &[(&str, W, bool, bool)] = &[
+    // lane K6: Brooks breakout mode takes the reversal at double size (2x the account for that trade)
+    ("brooks_breakout_mode", W::Money, false, false),
     ("bwntd_fractal", W::Qty, false, false), ("rhvix_gld_vix", W::Qty, false, false), ("phbt_vix_bb_weekly", W::Qty, false, false), ("bwtc2_fractal_sao", W::Qty, false, false),
     ("rcmm_20", W::Money, true, false), ("rcmm_55", W::Money, true, false),
     ("stad2_obv", W::Qty, false, false), ("stad2_stoch", W::Qty, false, false),
@@ -54,6 +56,8 @@ const RULES: &[(&str, W, bool, bool)] = &[
     // lane K67 (R4 #264 (3)): Active Trader Nov 2003 Table 3 takes every spike-reversal signal, overlapping ones too (one
     // contract each, entered and exited on the close)
     ("atm03_spike", W::Qty, false, false),
+    // R4 #1048, lane K6: Schwager pyramid plan p.253, up to three units, the pyramid units leave on their own stop
+    ("jscgf_pyr", W::Qty, true, false),
     // R4 #867, lane K6: Active Trader Mar/Apr 2010 short rule, up to three units (p.34), a third of the account each, all covered together
     ("atm10_sysdes_short", W::Money, false, false),
     // lane K68 (R4 #265): Active Trader May 2003 p.54, gap closer: "The system will maintain multiple open long positions",
@@ -83,7 +87,7 @@ const RULES: &[(&str, W, bool, bool)] = &[
 /// Q417 (lane K2): ids that ran on the single-position engine before and still do wherever that engine accepts them; the units
 /// account takes over only where its guard refused ("exposure exceeds the supported unit allocation"), so
 /// every result that existed before is byte-identical and only the refused pairs are new.
-pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_uhts", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv", "kpss_ujbs", "kpss_utcm", "kpss_uecs", "kpss_lopl", "kpss_jusb"];
+pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "brooks_breakout_mode", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_uhts", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv", "kpss_ujbs", "kpss_utcm", "kpss_uecs", "kpss_lopl", "kpss_jusb"];
 pub fn is_fallback(id: &str) -> bool { FALLBACK.contains(&id) }
 /// The guard message of `trade_validation::check` that the units account answers.
 /// R4 #419: only the EXPOSURE guard; "positions overlap" stays refused (the tcdt rows' cumulative unstated count is 6 > the #400 cap).
@@ -410,7 +414,7 @@ mod tests {
         assert!((a.alloc[0] - 0.1).abs() < 1e-12 && (a.alloc[1] - 0.101).abs() < 1e-12, "{:?}", a.alloc); // 1.01 = 1 + 0.1 x 10%
         let m = account(&c, &units(&t, W::Money, false, false, &nan(&c), &c).unwrap(), 0, 4, 0.0);
         assert!((m.alloc[1] - 0.1).abs() < 1e-12, "{:?}", m.alloc);
-        assert!(is_fallback("kpss_uhts") && !is_units("kpss_uhts") && is_fallback("kpss_utcm") && is_units("tcdt_ut1") && FALLBACK.len() == 12 && !is_fallback("tcdt_2bnr_p80_h5"));
+        assert!(is_fallback("kpss_uhts") && !is_units("kpss_uhts") && is_fallback("kpss_utcm") && is_units("tcdt_ut1") && FALLBACK.len() == 13 && !is_fallback("tcdt_2bnr_p80_h5"));
         assert!(FALLBACK.iter().all(|id| RULES.iter().any(|r| r.0 == *id)));
         assert!(refused_by_guard("calculation_unavailable: Trade3: exposure exceeds the supported unit allocation; x") && !refused_by_guard("needs_data") && !refused_by_guard("calculation_unavailable: Trade9: positions overlap or an earlier open position was not closed"));
     }

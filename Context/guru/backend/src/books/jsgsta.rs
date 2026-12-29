@@ -109,7 +109,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let int = d.def.fract() == 0.0 && d.step.fract() == 0.0;
         if !v.is_finite() || v < d.min || v > d.max || (int && v.fract() != 0.0) { return None; }
     }
-    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
+    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0.0, |d| d.def)); // jscgf-only options stay off
     Some(super::jscgf::sim(kind, x, from, to, &g))
 }
 
