@@ -414,7 +414,7 @@ mod tests {
         assert!((a.alloc[0] - 0.1).abs() < 1e-12 && (a.alloc[1] - 0.101).abs() < 1e-12, "{:?}", a.alloc); // 1.01 = 1 + 0.1 x 10%
         let m = account(&c, &units(&t, W::Money, false, false, &nan(&c), &c).unwrap(), 0, 4, 0.0);
         assert!((m.alloc[1] - 0.1).abs() < 1e-12, "{:?}", m.alloc);
-        assert!(is_fallback("kpss_uhts") && !is_units("kpss_uhts") && is_fallback("kpss_utcm") && is_units("tcdt_ut1") && FALLBACK.len() == 12 && !is_fallback("tcdt_2bnr_p80_h5"));
+        assert!(is_fallback("kpss_uhts") && !is_units("kpss_uhts") && is_fallback("kpss_utcm") && is_units("tcdt_ut1") && FALLBACK.len() == 13 && !is_fallback("tcdt_2bnr_p80_h5"));
         assert!(FALLBACK.iter().all(|id| RULES.iter().any(|r| r.0 == *id)));
         assert!(refused_by_guard("calculation_unavailable: Trade3: exposure exceeds the supported unit allocation; x") && !refused_by_guard("needs_data") && !refused_by_guard("calculation_unavailable: Trade9: positions overlap or an earlier open position was not closed"));
     }
