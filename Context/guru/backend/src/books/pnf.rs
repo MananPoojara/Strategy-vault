@@ -149,7 +149,7 @@ fn buy_states(hl: impl Iterator<Item = (f64, f64)>, pct_box: f64) -> Vec<Option<
 }
 
 /// The extra-series name of `BULL` for a box of `b` percent.
-fn bull_key(b: i64) -> String { if b == 2 { BULL.into() } else { format!("{BULL}_{b}") } }
+pub(crate) fn bull_key(b: i64) -> String { if b == 2 { BULL.into() } else { format!("{BULL}_{b}") } }
 
 /// The series of `BULL` by date from the S&P 500 basket, one per box size 1 to 10 percent.
 pub fn bullish_series(cat: &crate::baskets::Catalogue) -> Vec<(String, std::collections::BTreeMap<String, f64>)> {

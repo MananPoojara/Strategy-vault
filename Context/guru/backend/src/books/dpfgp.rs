@@ -10,6 +10,7 @@ const OBV: &str = "dpfgp_obv";
 const ROLL: &str = "dpfgp_rolling";
 const SEMI: &str = "dpfgp_semicatapult";
 const FUL: &str = "dpfgp_fulcrum";
+const BP: &str = "dpfgp_bp_filter";
 
 /// Table 7-4 rows (PDF p.400) for the stocks that are the same company in the vault's current S&P 500 list since 1998: (symbol, box %, high/low chart, trailing stop %, 0 = double-bottom exit)
 const TAB: &[(&str, f64, bool, f64)] = &[
@@ -58,10 +59,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"3-box reversal charts only. Log scale charts only. Box size range from 0.5% to 5% ... Test using close only and the high/low construction methods\" over one year, moved forward a month at a time (pp.394-397)",
             "E|\"Buy on first occurrence of a double-top buy signal. Ignore any subsequent double-top buys.\" (p.394)",
             "X|\"Sell on first occurrence of a double-bottom sell\"; 1.5% commission a side in the test, and \"you must exclude any unrealised profit or loss\" (pp.394, 397)"],
-        notes: "Readings the book does not state: the year is 250 days and the chart is re-chosen at the first day of each month; the test sums percent returns at closes; equal results keep the smaller box, close-only first; no trade in a month when no box closed a trade; an open trade stays and waits for the sell of the new chart; dealt at the next open. The book also allows choosing weekly or daily.", claim: None }]
+        notes: "Readings the book does not state: the year is 250 days and the chart is re-chosen at the first day of each month; the test sums percent returns at closes; equal results keep the smaller box, close-only first; no trade in a month when no box closed a trade; an open trade stays and waits for the sell of the new chart; dealt at the next open. The book also allows choosing weekly or daily.", claim: None },
+    StrategyDef { id: BP, name: "du Plessis: double-top buy in an S&P 500 stock while the Bullish Percent chart is on a buy signal and in X's", group: "du Plessis · Point and Figure", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[super::pnf::BULL], book: BOOK,
+        rules: &[
+            "F|Bullish Percent: the share of index members whose last point-and-figure signal is a buy, itself drawn as a 3-box chart (p.425)",
+            "E|\"A double-top buy on the bullish percent chart is a signal to look for buying opportunities within the constituents of the index.\" A reversal into O's stops buying; a reversal back into X's resumes it (p.425)",
+            "X|\"close long positions\" when the column of O's falls below the previous column of O's (p.425)"],
+        notes: "Readings the book does not state: the share is bought on a double-top buy of its own close-only chart (log boxes, 3-box); that chart uses the same box as the members' charts behind the Bullish Percent (2 percent; the book shows 1 and 2); it is also sold on its own double-bottom sell; dealt at the next open. The level on the 0 to 100 scale (below 30, above 70) is left to risk judgement and not run; no shorts. Today's members only (survivorship).", claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some(("dpfgp_ch7_sp100", "P&F log-scale double top buy, Table 7-4 parameters", "per-stock box size, chart type and stop")), OBV => Some(("dpfgp_obv", "P&F of on-balance volume", "1 % of the 250-day range, 3-box")), SEMI => Some(("dpfgp_semicatapult", "1-box semi-catapult", "log 1-box chart of closes, box 1 %")), FUL => Some(("dpfgp_fulcrum", "1-box fulcrum bottom", "log 1-box chart of closes, box 1 %")), ROLL => Some(("dpfgp_rolling", "P&F box size re-chosen monthly", "best of box 0.5-5 % over the past year")), _ => None } }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { BP => Some(("dpfgp_bp_filter", "Bullish percent status filter", "double-top buy while the index chart is bullish")), ID => Some(("dpfgp_ch7_sp100", "P&F log-scale double top buy, Table 7-4 parameters", "per-stock box size, chart type and stop")), OBV => Some(("dpfgp_obv", "P&F of on-balance volume", "1 % of the 250-day range, 3-box")), SEMI => Some(("dpfgp_semicatapult", "1-box semi-catapult", "log 1-box chart of closes, box 1 %")), FUL => Some(("dpfgp_fulcrum", "1-box fulcrum bottom", "log 1-box chart of closes, box 1 %")), ROLL => Some(("dpfgp_rolling", "P&F box size re-chosen monthly", "best of box 0.5-5 % over the past year")), _ => None } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == BP { return Some(vec![ParamDef { key: "box", label: "Box of the share and member charts, percent", def: 2., min: 1., max: 10., step: 1. }]); }
     if id == OBV { return Some(vec![ParamDef { key: "span", label: "Days whose OBV range sets the 1 % box", def: 250., min: 20., max: 750., step: 10. }]); }
     if id == SEMI || id == FUL { return Some(vec![ParamDef { key: "box", label: "Box size, percent", def: 1., min: 0.2, max: 5., step: 0.1 },
         ParamDef { key: "width", label: "Fewest columns in the pattern, breakout column included", def: 3., min: 3., max: 30., step: 1. },
@@ -78,6 +87,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if (id == SEMI || id == FUL) && from < to && to < x.r.len() {
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
         return Some(run_one_box(x, from, to, id == FUL, g("box", 1.), g("width", 3.) as usize, g("shallow", 4.) as i64));
+    }
+    if id == BP && from < to && to < x.r.len() {
+        let pct = p.get("box").copied().unwrap_or(2.).round().clamp(1., 10.);
+        let Some(v) = x.extra.get(&super::pnf::bull_key(pct as i64)) else { return Some(vec![]) };
+        return Some(run_bp(x, from, to, pct, v));
     }
     if id == ROLL && from < to && to < x.r.len() { return Some(run_rolling(x, from, to, p.get("span").copied().unwrap_or(250.).round().max(20.) as usize)); }
     if id != ID || from >= to || to >= x.r.len() { return None; }
@@ -144,11 +158,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 /// 3-box double signals over bars given as (box of the high, box of the low): 1 = a new double-top buy on that bar,
 /// -1 = a new double-bottom sell, 0 = neither. The first bar only places the chart.
-fn dt_signals(bars: impl Iterator<Item = (i64, i64)>) -> Vec<i8> {
+fn dt_signals(bars: impl Iterator<Item = (i64, i64)>) -> Vec<i8> { dt_columns(bars).into_iter().map(|c| c.0).collect() }
+
+/// `dt_signals` with the direction of the current column (true = X's) on each bar.
+fn dt_columns(bars: impl Iterator<Item = (i64, i64)>) -> Vec<(i8, bool)> {
     let mut cols: Vec<(bool, i64, i64)> = vec![(true, 0, 0)];
     let mut out = Vec::new();
     for (k, (hb, lb)) in bars.enumerate() {
-        if k == 0 { out.push(0); continue; }
+        if k == 0 { out.push((0, true)); continue; }
         let n0 = cols.len();
         let (old_hi, old_lo) = (cols[n0 - 1].2, cols[n0 - 1].1);
         let mut created = false;
@@ -158,12 +175,37 @@ fn dt_signals(bars: impl Iterator<Item = (i64, i64)>) -> Vec<i8> {
         } else if lb < cur.1 { cur.1 = lb; } else if hb >= cur.1 + 3 { let c = (true, cur.1 + 1, hb); cols.push(c); created = true; }
         let n = cols.len();
         let cur = cols[n - 1];
-        out.push(match (0..n - 1).rev().find(|&k| cols[k].0 == cur.0) {
+        out.push((match (0..n - 1).rev().find(|&k| cols[k].0 == cur.0) {
             Some(ps) if cur.0 && cur.2 > cols[ps].2 && (created || old_hi <= cols[ps].2) => 1,
             Some(ps) if !cur.0 && cur.1 < cols[ps].1 && (created || old_lo >= cols[ps].1) => -1,
             _ => 0,
-        });
+        }, cur.0));
     }
+    out
+}
+
+/// R4 #1190 / row 2692: `bp` is the Bullish Percent by bar (NaN before it exists), drawn in boxes of 2 points.
+fn run_bp(x: &Ctx, from: usize, to: usize, pct: f64, bp: &[f64]) -> Vec<Trade> {
+    let mut out = Vec::new();
+    let Some(start) = bp.iter().position(|v| v.is_finite()) else { return out };
+    if start >= to { return out; }
+    let own = log_signals(x, 0, to, pct, false);
+    let mut last = bp[start];
+    let index = dt_columns(bp[start..=to].iter().map(|&v| { if v.is_finite() { last = v; } (((last / 2.) + 1e-9).floor() as i64, ((last / 2.) - 1e-9).ceil() as i64) }));
+    let mut pos: Option<(usize, usize)> = None; // entry bar, signal bar
+    let mk = |(e, s): (usize, usize), t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: s, open, exits: vec![] };
+    let mut bull = false; // the last signal of the index chart was a buy
+    for t in start..to {
+        let (sig, up) = index[t - start];
+        if sig != 0 { bull = sig > 0; }
+        if t < from { continue; }
+        match pos {
+            Some(q) if sig < 0 || own[t] < 0 => { out.push(mk(q, t + 1, x.o[t + 1], if sig < 0 { "double bottom sell on the bullish percent chart" } else { "double bottom sell" }, false)); pos = None; }
+            None if bull && up && own[t] > 0 => pos = Some((t + 1, t)),
+            _ => {}
+        }
+    }
+    if let Some(q) = pos { out.push(mk(q, to, x.c[to], "open", true)); }
     out
 }
 
