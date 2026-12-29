@@ -371,7 +371,7 @@ d("kftsm_trix", "Hutson triple smoothing (TRIX)", "Ch 8/9 · Triple smoothing", 
             "F|A swing is a move of at least 2.5 % that takes at least three trading days, or 6 % in fewer (Dunnigan, New Blueprints for Gains in Stocks and Grains, pp.112-113)",
             "E|\"BUY if prices rise 3 or more days and 2½% or more above the Low Price\" when that low is within 2% of either of the two preceding Bottoms; sell short the same way from the Tops (pp.118-119; Kaufman 5th ed. p.152)",
             "X|The opposite signal closes and reverses, as the author's test of the same swings holds until the next signal (p.114). No stop",
-        ], "[2 unstated choices, R4 #1207] (1) 'rise 3 or more days' = the signal bar is at least p.days = 3 trading days after the Low; (2) the double-bottom rule is closed only by its opposite signal: no exit of its own is printed. Signals are read on the unadjusted contract prices; fills and profit are those of the contract held. The book prints no result for this rule."),
+        ], "[2 unstated choices, R4 #1207] (1) 'rise 3 or more days' = the signal bar is at least p.days = 3 trading days after the Low (a 6 % move in fewer days makes the swing; the order then waits for day 3); (2) the double-bottom rule is closed only by its opposite signal: no exit of its own is printed. Signals are read on the unadjusted contract prices; fills and profit are those of the contract held. On 82 daily bars of 1978-2020 one bar both made a new low (or high) and reached the level: it is read as the turn from the old one. The book prints no result for this rule."),
         d("kftsm_nofri", "Nofri congestion-phase system", "Ch 4 · Nofri", "Long/Short", Live, &[
             "F|\"The top of the congestion area is defined as a high, which is immediately followed by two consecutive days of lower closing prices; the bottom of the congestion area is a low price followed by two higher days.\" (5th ed. p.156)",
             "E|\"If prices are within a congestion range and have closed in the same direction for two consecutive days, take the opposite position on the close of day two\" (p.155)",
@@ -635,20 +635,24 @@ fn percentage_wheat(x: &Ctx, from: usize, to: usize, pc: f64, near: f64, days: u
     let mut b = Bk::new(x, from, to);
     // d: +1 in a downswing (waiting for the rise), -1 in an upswing; `past` = confirmed extremes of each side
     let (mut d, mut ext, mut past) = (1.0f64, 0usize, [Vec::<f64>::new(), Vec::new()]);
+    let mut pend: Option<(f64, usize, f64)> = None; // signal owed by the last swing: (direction, bar of its extreme, level)
     for i in 1..=to {
         let px = |k: usize, lo: bool| if lo { x.l[k] } else { x.h[k] };
         let base = px(ext, d > 0.);
         let lvl = base * (1. + d * if i - ext >= days { pc } else { 0.06 });
         if (px(i, d < 0.) - lvl) * d >= 0. {
             let side = &mut past[(d < 0.) as usize];
-            if side.iter().rev().take(2).any(|&v| (base / v - 1.).abs() <= near) {
-                let fill = if (x.o[i] - lvl) * d > 0. { x.o[i] } else { lvl };
-                b.go(i, d as i8, fill, "stop", if d > 0. { "2.5 % rise from a double bottom" } else { "2.5 % fall from a double top" });
-            }
+            pend = side.iter().rev().take(2).any(|&v| (base / v - 1.).abs() <= near).then(|| (d, ext, base * (1. + d * pc)));
             side.push(base);
             (d, ext) = (-d, i);
         } else if (px(i, d > 0.) - base) * d < 0. {
             ext = i;
+        }
+        // 6 % in fewer than `days` days makes the swing but no signal: it waits for day `days` (p.118)
+        if let Some((s, _, at)) = pend.filter(|&(s, e, at)| i - e >= days && (px(i, s < 0.) - at) * s >= 0.) {
+            let fill = if (x.o[i] - at) * s > 0. { x.o[i] } else { at };
+            b.go(i, s as i8, fill, "stop", if s > 0. { "2.5 % rise from a double bottom" } else { "2.5 % fall from a double top" });
+            pend = None;
         }
     }
     b.done()
@@ -2749,6 +2753,11 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("kftsm_percentage_wheat", &x, 0, 15, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i), (1, 1., 14));
+        // 6.5 % on the first day after the low: a swing, bought only on day 3 at that open
+        for b in r[12..].iter_mut() { (b.open, b.high, b.low, b.close) = (107., 107., 107., 107.); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kftsm_percentage_wheat", &x, 0, 15, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px), (1, 14, 107.));
     }
     #[test]
     fn outside_day_follows_arnold_rules() {
