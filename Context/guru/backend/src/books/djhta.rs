@@ -64,7 +64,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         mk(WEEK, "Weekly seasonal index (Bernstein)", "Long/Short", &[], &[
             "E|\"Generally, I prefer to use readings above 65 percent (plus or minus) for trading purposes\": buy (sell) a week in which the market rose (fell) from the previous week in at least 65% of past years (p.370)",
             "X|The reading is for one week: the trade ends with that week"],
-            "[Bernstein, Index Method; unverified] 4 unstated choices (R4 #339): (1) weeks are calendar (ISO) weeks, not weeks before contract expiry (p.368), because the series is continuous; (2) the past years are the last 15, the length of the p.368 example, and all 15 must have that week; (3) entry at the last close before the week, exit at its last close; (4) no short-term timing filter. Only years before the trade are read. No result is printed."),
+            "[Bernstein, Index Method; unverified] 4 unstated choices (R4 #339): (1) weeks are calendar (ISO) weeks, not weeks before contract expiry (p.368), because the series is continuous; (2) the past years are the last 15, the length of the p.368 example, and all 15 must have that week; (3) entry at the last close before the week, exit at its last close; (4) no short-term timing filter. Only years before the trade are read. No result is printed. Also in Bernstein, Profit in the Futures Markets! (R4 #1262): 75 percent (p.120, set the share to 75) and, filtered, 70 percent only with the trend (p.122, set the share to 70 and the trend switch to 1; the book names no trend test, the 200-day average is our declared choice)."),
         mk(CATTLE, "Moore live cattle seasonal windows", "Long", &[], &[
             "E|\"Buy live cattle (CME) - April\" on the printed entry date (p.374)",
             "X|Sell on the printed exit date (p.374); no stop is printed"],
@@ -96,7 +96,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("side", "Sides (0 long and short, 1 long or cash)", 0., 0., 1., 1.)],
         CATTLE => vec![p("window", "Window number in the p.374 table (3 = 1/08-2/24, 7 = 1/23-2/08, 14 = 3/04-4/09)", 3., 1., 14., 1.)],
         COTTON => vec![p("window", "Window number in the p.377 table (1 = 1/28-4/23, 2 = 2/07-3/22, 3 = 2/22-5/13, 4 = 3/07-3/22)", 1., 1., 4., 1.)],
-        WEEK => vec![p("years", "Past years read for each week", 15., 5., 40., 1.), p("level", "Share of years in one direction, percent", 65., 50., 100., 1.)],
+        WEEK => vec![p("years", "Past years read for each week", 15., 5., 40., 1.), p("level", "Share of years in one direction, percent", 65., 50., 100., 1.), p("trend", "Only with the trend of the 200-day average (1 = yes)", 0., 0., 1., 1.)],
         _ if id.starts_with("djhta_") => vec![],
         _ => return None,
     })
@@ -183,7 +183,8 @@ fn iso(monday: i64, mut y: u32) -> (u32, i64) {
     (y, (thu - day_no(y * 10000 + 101)) / 7)
 }
 
-fn weekly(x: &Ctx, from: usize, to: usize, years: usize, level: f64) -> Vec<Trade> {
+/// `trend`: only trades on the side of the 200-day average at the entry close (Bernstein pdf p.122, D056400).
+fn weekly(x: &Ctx, from: usize, to: usize, years: usize, level: f64, trend: bool) -> Vec<Trade> {
     // (Monday, last bar) of every week in the data
     let mut w: Vec<(i64, usize)> = Vec::new();
     for i in 0..=to {
@@ -205,7 +206,8 @@ fn weekly(x: &Ctx, from: usize, to: usize, years: usize, level: f64) -> Vec<Trad
                 let v = &v[v.len() - years..];
                 let share = |s: i8| v.iter().filter(|&&d| d == s).count() as f64 * 100. / years as f64;
                 let dir = if share(1) >= level { 1. } else if share(-1) >= level { -1. } else { 0. };
-                if dir != 0. { let xi = w[k].1; out.push(trade(x, dir, e, x.c[e], xi, x.c[xi], !done(k), false)); }
+                let with = !trend || (e >= 199 && dir * (x.c[e] - x.c[e - 199..=e].iter().sum::<f64>() / 200.) > 0.);
+                if dir != 0. && with { let xi = w[k].1; out.push(trade(x, dir, e, x.c[e], xi, x.c[xi], !done(k), false)); }
             }
         }
         if done(k) && w[k].0 == w[k - 1].0 + 7 {
@@ -238,7 +240,7 @@ fn new_cards(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
     let pick = |w: &[(&'static str, &'static str)], d: f64| w[(g("window", d).round() as usize).clamp(1, w.len()) - 1];
     Some(match id {
         COT => cot(x, from, to),
-        WEEK => weekly(x, from, to, g("years", 15.).round().max(1.) as usize, g("level", 65.)),
+        WEEK => weekly(x, from, to, g("years", 15.).round().max(1.) as usize, g("level", 65.), g("trend", 0.) >= 0.5),
         CATTLE => window(x, from, to, pick(&CATTLE_W, 3.)),
         _ => window(x, from, to, pick(&COTTON_W, 1.)),
     })
