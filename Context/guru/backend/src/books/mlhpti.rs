@@ -31,7 +31,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"When the averages cross back down on the 5-minute chart, he can use the crossover as an exit point (x), not a place to go short.\" p.90"], NOTE_CROSS),
         d(STOCH, "5-minute stochastic out of oversold while the 60-minute stochastic rises", "Long/Short", &[
             "E|\"If the 60-minute stochastic for example, is rising, I trade only from the long side in the 5-minute time frame.\" p.144",
-            "E|\"Waiting for the 5-minute stochastic to reach the oversold area and turn up gets you into the market at a much better level.\" p.145"], NOTE_STOCH),
+            "E|\"Waiting for the 5-minute stochastic to reach the oversold area and turn up gets you into the market at a much better level.\" p.145",
+            "X|Ours, the book prints no exit for this setup: out when the 5-minute stochastic falls back below 80 (shorts: rises back above 20), else at the end of the session."], NOTE_STOCH),
         d(RANGE, "5-minute range breakout with the 60-minute trend and ADX above 30", "Long/Short", &[
             "E|\"If the ADX is strong (above 30), a breakout of a range or a previous high has a good chance of success if it is on the side of the major trend.\" p.158",
             "X|\"if it doesn't work right away and dips below the top channel line, you can get out with a small loss.\" p.159"], NOTE_RANGE),
