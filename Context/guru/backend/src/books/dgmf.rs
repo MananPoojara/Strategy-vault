@@ -10,7 +10,7 @@ pub const BOOK: &str = "dgmf";
 /// Admitted ids (authors/guppyf/laneb/SOURCE-CONTRACT.md).
 pub const REVIEWED: &[&str] = &["dgmf_rsi9_divergence", "dgmf_ipi" /* lane PG: NYSE Composite from Norgate */, "dgmf_21d_rev_di", "dgmf_katz_cyclical", "dgmf_roc_ma", "dgmf_stoch_ma", "dgmf_bb7", "dgmf_brow_dmi", "dgmf_cci_spike", "dgmf_ccifp", "dgmf_disp_ema", "dgmf_ema_5_21", "dgmf_evans_ema", "dgmf_fosc_alt", "dgmf_fosc_sys", "dgmf_gapup_5d", "dgmf_gap1", "dgmf_gap2", "dgmf_gap3", "dgmf_karnish_bbh", "dgmf_maas_rsi5", "dgmf_stoch_cross", "dgmf_tezel_ma", "dgmf_tezel_reg", "dgmf_triple_ma", "dgmf_williams_exp", "dgmf_vbo_taylor" /* intraday wave 2b: daily bars decide every trade */,
     // #1057 batches A-D (K2): exact matches with authors/k2-1057/ref_abc.py, ref_d.py only
-    "dgmf_mcclellan_sum", "dgmf_barnes_accel", "dgmf_barnes_forecast", "dgmf_bdpl", "dgmf_greening03", "dgmf_greening05", "dgmf_r2slope", "dgmf_tsf_osc", "dgmf_bianchi", "dgmf_gap_trade", "dgmf_simplex", "dgmf_mick_breakout", "dgmf_buy_trigger", "dgmf_engulf_bear3", "dgmf_ergodic_trend", "dgmf_j2l", "dgmf_dblstoch", "dgmf_dz_willr", "dgmf_kst_below0", "dgmf_mma_six", "dgmf_dyn_zones", "dgmf_ma200_pct", "dgmf_bandini", "dgmf_macd_sar", "dgmf_hunt25", "dgmf_rsi30_ema", "dgmf_high60_trail", "dgmf_engulf_roc", "dgmf_debry_week", "dgmf_greening01", "dgmf_consol80", "dgmf_bullfear_dx", "dgmf_zz_double", "dgmf_trix_weekly", "dgmf_rsi3070_wave", "dgmf_rsi3up", "dgmf_ma200_2vol", "dgmf_dsema", "dgmf_barnes_ma", "dgmf_adx_stoch", "dgmf_pfe_macd", "dgmf_hammer2", "dgmf_hammer_cci", "dgmf_greening04", "dgmf_greening_pv", "dgmf_dual_bwave", "dgmf_move20vol", "dgmf_confidence", "dgmf_pv_breakout", "dgmf_swing_expert", "dgmf_tosc", ];
+    "dgmf_mcclellan_sum", "dgmf_barnes_accel", "dgmf_barnes_forecast", "dgmf_bdpl", "dgmf_greening03", "dgmf_greening05", "dgmf_r2slope", "dgmf_tsf_osc", "dgmf_bianchi", "dgmf_gap_trade", "dgmf_simplex", "dgmf_mick_breakout", "dgmf_buy_trigger", "dgmf_engulf_bear3", "dgmf_stochpvt", "dgmf_boomers_watch", "dgmf_bb_hook", "dgmf_ezy_osc_weekly", "dgmf_ergodic_trend", "dgmf_j2l", "dgmf_dblstoch", "dgmf_dz_willr", "dgmf_kst_below0", "dgmf_mma_six", "dgmf_dyn_zones", "dgmf_ma200_pct", "dgmf_bandini", "dgmf_macd_sar", "dgmf_hunt25", "dgmf_rsi30_ema", "dgmf_high60_trail", "dgmf_engulf_roc", "dgmf_debry_week", "dgmf_greening01", "dgmf_consol80", "dgmf_bullfear_dx", "dgmf_zz_double", "dgmf_trix_weekly", "dgmf_rsi3070_wave", "dgmf_rsi3up", "dgmf_ma200_2vol", "dgmf_dsema", "dgmf_barnes_ma", "dgmf_adx_stoch", "dgmf_pfe_macd", "dgmf_hammer2", "dgmf_hammer_cci", "dgmf_greening04", "dgmf_greening_pv", "dgmf_dual_bwave", "dgmf_move20vol", "dgmf_confidence", "dgmf_pv_breakout", "dgmf_swing_expert", "dgmf_tosc", ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const NAN: f64 = f64::NAN;
 
@@ -325,6 +325,18 @@ fn defs() -> Vec<S> {
         S { id: "dgmf_boomers_buysig", name: "Boomers buysig", group: "Formula 14 · Boomers Trading Signals", dir: "Long", status: Live, vol: false,
             rules: &["E|enter long: ((adx(14)+adx(27))/2)>30 and pdi(27)>mdi(27)", "X|exit long: c<=prev(llv(c,15)-.5, 1) or c<=.75*hhv(c,10)"],
             notes: "guppymsformulas.pdf p. 31. prev(..,1) -> Ref(..,-1) as in the collection's 'watchsig 2 (Ref not prev)'. .5 is a price point." },
+        S { id: "dgmf_stochpvt", name: "StochPVT: fast and slow stochastic of Price Volume Trend", group: "Formula 10 · StochPVT", dir: "Long/Short", status: Live, vol: true,
+            rules: &["E|long when the fast line crosses above the slow line, short when it crosses below (p.199); fast = 5-day average of the 19-day stochastic of Price Volume Trend, slow = 3-day average of the fast", "X|the opposite cross reverses", "F|[our choice] the cross itself is traded, no level filter (the text gives none)", "F|[our choice] filled at the signal close"],
+            notes: "guppymsformulas.pdf p. 199. Two choices: trading the cross, the fill. Needs volume." },
+        S { id: "dgmf_boomers_watch", name: "Boomers watchsig: inside day, then a bullish harami", group: "Formula 14 · Boomers Trading Signals", dir: "Long", status: Live, vol: false,
+            rules: &["E|yesterday is an inside day (high not above and low not below the day before) and today completes a bullish harami (p.259, the Ref version the page gives as the correction)", "X|exit: c<=ref(llv(c,15)-.5,-1) or c<=.75*hhv(c,10)", "F|[our reading] textbook bullish harami: black body yesterday, white body today inside it"],
+            notes: "guppymsformulas.pdf p. 258-259. One choice: the harami definition. .5 is a price point." },
+        S { id: "dgmf_bb_hook", name: "Bollinger hook: close back inside the 20-day, 2 deviation band", group: "Formula 16 · Bollinger hook", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|long: C > lower band and yesterday C < yesterday's lower band (hook up); short: C < upper band and yesterday C > yesterday's upper band (hook down); 20-day simple average, 2 standard deviations (p.268-269)", "X|[our choice] the opposite hook reverses"],
+            notes: "guppymsformulas.pdf p. 268-269. One choice: the exit. msequis_bb has the same long entry but leaves at the 1-deviation band." },
+        S { id: "dgmf_ezy_osc_weekly", name: "Weekly 5/13 price oscillator turns up after two falling weeks", group: "Ezy Analyzer searches", dir: "Long", status: Live, vol: false,
+            rules: &["F|weekly closes; price oscillator = 5-week against 13-week simple average (p.16)", "E|the oscillator turns up this week after falling in the two weeks before, bought at the week's last close", "X|[our choice] out at the close of the first week the oscillator falls", "F|[our reading] oscillator in percent of the 13-week average"],
+            notes: "guppymsformulas.pdf p. 16 (a search filter for Elder's first screen). Two choices: the exit, percent form." },
         S { id: "dgmf_evans_ema", name: "MACD Crossover System test (EMA 5/13/40)", group: "Formula 2", dir: "Long", status: Live, vol: false,
             rules: &["E|Enter Long: Mov(C,5,E) > Mov(C,13,E) AND Mov(C,13,E) > Mov(C,40,E)", "X|Close Long: Cross(Mov(C,13,E),Mov(C,5,E))",
                      "X|[labelled option, not default] 'change the Close Long to Cross(Mov(C,40,E),Mov(C,5,E))' (p. 'This will keep you in the trade longer')"],
@@ -475,6 +487,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_stoch_ma" => vec![p("k", "Stoch range", 55., 20., 80., 5.), p("s", "Stoch slowing", 21., 3., 30., 1.), p("w", "WMA", 5., 3., 10., 1.), p("hi", "Upper level", 75., 60., 90., 5.), p("lo", "Lower level", 20., 10., 40., 5.), p("sh", "Short level", 70., 60., 90., 5.)],
         "dgmf_bb7" => vec![p("n", "Band length", 20., 10., 40., 1.), p("k", "Band SDs", 2., 1., 3., 0.5), p("lag", "Lookback bars", 7., 3., 15., 1.)],
         "dgmf_ema_5_21" => vec![p("fast", "Fast EMA", 5., 2., 20., 1.), p("slow", "Slow EMA", 21., 10., 60., 1.)],
+        "dgmf_boomers_watch" => vec![p("llv", "Exit LLV length", 15., 5., 30., 5.), p("frac", "Give-back fraction", 0.75, 0.5, 0.95, 0.05)],
+        "dgmf_stochpvt" | "dgmf_bb_hook" | "dgmf_ezy_osc_weekly" => vec![],
         "dgmf_boomers_buysig" => vec![p("adx", "ADX threshold", 30., 20., 40., 5.), p("llv", "Exit LLV length", 15., 5., 30., 5.), p("frac", "Give-back fraction", 0.75, 0.5, 0.95, 0.05)],
         "dgmf_evans_ema" => vec![p("close_ma", "Close-long EMA (13 book, 40 book alternative)", 13., 13., 40., 27.)],
         "dgmf_tezel_ma" => vec![p("n", "Band length", 11., 5., 30., 1.), p("up", "Upper SDs", 1.7, 1., 3., 0.1), p("dn", "Lower SDs", 2., 1., 3., 0.1), p("stop", "Max loss %", 10., 5., 20., 1.), p("vol_min", "Min 3-day avg volume (shares)", 200000., 0., 1e6, 1e5)],
@@ -1205,6 +1219,40 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (f, s) = (ema(c, u("fast")), ema(c, u("slow")));
             (Sig { el: bools(n, |i| cross(&f, &s, i)), xl: bools(n, |i| i >= 1 && fin(f[i - 1]) && f[i] < s[i] && f[i - 1] >= s[i - 1]), es: no.clone(), xs: no.clone() }, close)
         }
+        "dgmf_boomers_watch" => {
+            let el = bools(n, |i| i >= 2 && h[i - 1] <= h[i - 2] && l[i - 1] >= l[i - 2] && c[i - 1] < o[i - 1] && c[i] > o[i] && o[i] >= c[i - 1] && c[i] <= o[i - 1]);
+            let ll = llv(c, u("llv")); let hh = hhv(c, 10); let fr = g("frac");
+            (Sig { el, xl: bools(n, |i| i >= 1 && ((fin(ll[i - 1]) && c[i] <= ll[i - 1] - 0.5) || (fin(hh[i]) && c[i] <= fr * hh[i]))), es: no.clone(), xs: no.clone() }, close)
+        }
+        "dgmf_stochpvt" => {
+            let mut sum = 0.;
+            let pvt: Vec<f64> = (0..n).map(|i| { if i >= 1 { if let Some(v) = x.r[i].volume { sum += v * (c[i] / c[i - 1] - 1.); } } sum }).collect();
+            let (ll, hh) = (llv(&pvt, 19), hhv(&pvt, 19));
+            let k: Vec<f64> = (0..n).map(|i| if hh[i] > ll[i] { (pvt[i] - ll[i]) / (hh[i] - ll[i]) } else { NAN }).collect();
+            let fast = sma(&k, 5); let slow = sma(&fast, 3);
+            let (el, es) = (bools(n, |i| cross(&fast, &slow, i)), bools(n, |i| cross(&slow, &fast, i)));
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_bb_hook" => {
+            let (m, d) = (sma(c, 20), sd(c, 20));
+            let (lo, up) = (zip(&m, &d, |m, d| m - 2. * d), zip(&m, &d, |m, d| m + 2. * d));
+            let el = bools(n, |i| i >= 1 && c[i] > lo[i] && c[i - 1] < lo[i - 1]);
+            let es = bools(n, |i| i >= 1 && c[i] < up[i] && c[i - 1] > up[i - 1]);
+            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+        }
+        "dgmf_ezy_osc_weekly" => {
+            // weekly closes as dgmf_trix_weekly builds them
+            let wk: Vec<i64> = x.r.iter().map(|r| (crate::books::cbpst::day_number(&r.date) + 3).div_euclid(7)).collect();
+            let ends: Vec<usize> = (0..n).filter(|&i| if i + 1 < n { wk[i + 1] != wk[i] } else { crate::books::cbpst::weekday(&x.r[i].date) == 5 }).collect();
+            let w: Vec<f64> = ends.iter().map(|&i| c[i]).collect();
+            let osc = zip(&sma(&w, 5), &sma(&w, 13), |a, b| 100. * (a / b - 1.));
+            let (mut el, mut xl) = (no.clone(), no.clone());
+            for k in 1..w.len() {
+                el[ends[k]] = k >= 3 && osc[k] > osc[k - 1] && osc[k - 1] < osc[k - 2] && osc[k - 2] < osc[k - 3];
+                xl[ends[k]] = osc[k] < osc[k - 1];
+            }
+            (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
+        }
         "dgmf_boomers_buysig" => {
             let (_, _, a14) = dmi(x, 14); let (p27, m27, a27) = dmi(x, 27);
             let ll = llv(c, u("llv")); let hh = hhv(c, 10); let fr = g("frac"); let th = g("adx");
@@ -1437,6 +1485,19 @@ mod tests {
         let mut p = Params::new(); p.insert("fill".into(), 1.);
         let t = run("dgmf_rsi9_divergence", &x, 0, 43, &p).unwrap();
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[1].legs[0].i), (27, 127., 42));
+    }
+    #[test]
+    fn bb_hook_buys_the_close_back_above_the_lower_band_and_watchsig_needs_the_inside_day() {
+        let mut c: Vec<f64> = (0..30).map(|i| 100. + (i % 2) as f64).collect(); c.extend([90., 99., 99.]);
+        let r = rows(&c); let x = Ctx::new(&r, &r, &[]);
+        let t = run("dgmf_bb_hook", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1., 31, 99.));
+        let mut r = rows(&[100.; 20]);
+        // bar 17 wide, bar 18 inside it with a black body, bar 19 a white body inside that
+        for (i, o, h, l, c) in [(17, 100., 110., 90., 100.), (18, 102., 104., 96., 97.), (19, 98., 101., 97., 100.)] { r[i].open = o; r[i].high = h; r[i].low = l; r[i].close = c; }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("dgmf_boomers_watch", &x, 0, 19, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px), (19, 100.));
     }
     #[test]
     fn every_live_strategy_runs_and_non_live_do_not() {

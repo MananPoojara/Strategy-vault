@@ -27,7 +27,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
-        MA => Some(vec![p("fast", "Fast average days (printed 10)", 10., 2., 100., 1.), p("slow", "Slow average days (printed 100)", 100., 10., 300., 5.)]),
+        MA => Some(vec![p("fast", "Fast average days (printed 10)", 10., 2., 100., 1.), p("slow", "Slow average days (printed 100)", 100., 10., 300., 5.), p("ma", "0 = simple averages; 1 = exponential (with fast 3, slow 10: the average cross of the MetaStock formula pack p.227-229)", 0., 0., 1., 1.)]),
         BO => Some(vec![p("entry", "Entry channel days (printed 50)", 50., 10., 200., 5.), p("exit", "Exit channel days (printed 25)", 25., 5., 100., 5.)]),
         _ => None,
     }
@@ -42,10 +42,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let fin = |out: &mut Vec<Trade>, e: usize, d: f64, xi: usize, xp: f64, why: &str, open: bool, sig: usize| out.push(Trade { dir: d, legs: vec![Leg { i: e, px: o[e], w: 1.0 }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: sig, open, exits: vec![] });
     let (a, b) = if id == MA { (g("fast", 10.).max(2.) as usize, g("slow", 100.).max(3.) as usize) } else { (g("entry", 50.).max(2.) as usize, g("exit", 25.).max(2.) as usize) };
     let first = if id == MA { b - 1 } else { a.max(b) };
+    let exp = (id == MA && g("ma", 0.) >= 0.5).then(|| (super::msws::ema(c, a), super::msws::ema(c, b)));
     for t in from.max(first)..to {
         let (long_sig, short_sig, flat_long, flat_short);
         if id == MA {
-            let (f, s) = (c[t + 1 - a..=t].iter().sum::<f64>() / a as f64, c[t + 1 - b..=t].iter().sum::<f64>() / b as f64);
+            let (f, s) = match &exp {
+                Some((f, s)) => (f[t], s[t]),
+                None => (c[t + 1 - a..=t].iter().sum::<f64>() / a as f64, c[t + 1 - b..=t].iter().sum::<f64>() / b as f64),
+            };
             long_sig = f > s; short_sig = f < s; flat_long = false; flat_short = false;
         } else {
             let hi = |n: usize| c[t - n..t].iter().cloned().fold(f64::MIN, f64::max);
@@ -71,8 +75,8 @@ mod tests {
     fn clnw_runs() {
         let r = super::super::sctraub::tests::bars(3000);
         let x = Ctx::new(&r, &r, &[]);
-        for id in [MA, BO] {
-            let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        for (id, ma) in [(MA, 0.), (MA, 1.), (BO, 0.)] {
+            let t = run(id, &x, 0, r.len() - 1, &Params::from([("ma".to_string(), ma)])).unwrap();
             assert!(!t.is_empty() && t.iter().all(|t| t.exit_i >= t.legs[0].i));
         }
     }
