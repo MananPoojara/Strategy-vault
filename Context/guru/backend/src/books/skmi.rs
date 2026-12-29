@@ -6,27 +6,86 @@ use crate::intraday::day_trade;
 
 pub const BOOK: &str = "skmi";
 pub const ID: &str = "skmi_sma_cross_stop";
+pub const SPREAD: &str = "skmi_bull_call_spread";
+const SPREAD_NOTE: &str = "[4 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] Source: Khoo and Lim ch.7, Bull Call Spread (pdf pp.217-226). Printed: buy a call and sell a higher strike of the same expiry, strikes at least 5 dollars apart ('usually 10'), maximum return / maximum risk above 1, and on a downtrend below the bought strike with more than 30 days left sell the bought call and let the sold one expire. Choices: (1) entry signal and downtrend are the book's ch.5 indicator: the close crossing over the 50-day average buys, a close under it is the downtrend; (2) strikes: the lowest listed call strike at or above the close, and the lowest listed one at least 'width' dollars higher (5 printed minimum; 10 the authors' usual); (3) expiry: the first monthly expiry at least 60 calendar days away; (4) no profit exit is printed: held to expiry. Declared adaptation: the book trades single-stock options, which are not held; SPY, QQQ and IWM options stand in. One spread at a time, as the book's SMA card; engine conventions, not counted: fills at the 16:00 mid of a traded contract, final settlement at intrinsic value.";
+
 pub const POLICY_KIND: (&str, &[&str]) = ("index_etf_or_stock", &["index", "etf", "individual_stock"]);
 pub const POLICY_BASIS: &str = "Khoo and Lim, Secrets of Millionaire Investors ch.5 pp.158-168: momentum stocks bought on a cross over the 50-day average with a 10% stop and a 10% trailing stop; run on daily bars of stocks, index ETFs and indices (the screen is stocks; indices and ETFs are a declared application, R4 #340), UNVERIFIED";
 
 const NOTE: &str = "[4 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The book prints (ch.5, pdf pp.158-168): 'whenever the stock's price crosses ABOVE a SMA line, it is an indication that the stock will continue to move up. So this implies a buy signal. Similarly, whenever the stock price crosses BELOW a SMA line ... a sell signal' (the 20-day and 50-day SMA, p.158; the screen of p.168 names stocks that 'have crossed over their 50-day moving average'); 'you can place a Stop Loss 10% below your purchase price' (p.166, CRDN bought at $46, stop $41.40); 'a Trailing Stop Loss is a stop loss order that is set as a percentage below the market price of the stock ... if you place a trailing stop loss of 10%, the moment the stock price drops 10% below the last traded price, your stock is sold' (p.168). The book calls the average cross only one of five indicators and the buy needs six fundamental and chart screens (earnings growth, ratings, ownership, a base breakout on volume) that are not coded. Counted choices: (1) the average is the 50-day simple average of the close (the book names the 20-day and the 50-day on p.158; p.160's summary says a shorter 'SMA (30-day)' crossing a longer '(50 day)', which contradicts the 20-day of the text above it, so the book is inconsistent there and the cross of a shorter over a longer average is not coded; the 20-day is the 'sma' parameter); (2) a cross is the close moving from at or under the average to over it, bought at the next bar's open, and a close crossing back under it is sold at the next open; (3) the 10% stop starts 10% under the entry price and trails 10% under the highest high since entry, using the highs through the previous bar; (4) a stop fills at the stop price, or at the open when the bar opens through it (the entry bar too). Long only (the book teaches long momentum buys). Not counted (R4 #404/#240): a bar that gaps through the stop fills at its open. No book results.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: ID, name: "Khoo momentum: buy when the close crosses over the 50-day average, sell on a cross back under, 10% stop trailing 10% under the high", group: "Khoo · Secrets of Millionaire Investors",
+    vec![StrategyDef { id: SPREAD, name: "Khoo bull call spread after the close crosses over the 50-day average", group: "Khoo · Secrets of Millionaire Investors",
+        session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "F|the close crosses over the 50-day simple average (ch.5 p.158)",
+            "E|\"BUY a Call Option ... simultaneously ... SELL a Call Option on the same stock at a HIGHER strike price\", same expiry, strikes at least $5 apart (pp.218, 222)",
+            "F|\"A trade is only worthwhile if your Maximum return/Maximum Risk is above '1'\" (p.222)",
+            "X|on a close under the bought strike and under the average with more than 30 days left, sell the bought call and let the sold call expire (p.226); else hold to expiry"],
+        notes: SPREAD_NOTE, claim: None },
+    StrategyDef { id: ID, name: "Khoo momentum: buy when the close crosses over the 50-day average, sell on a cross back under, 10% stop trailing 10% under the high", group: "Khoo · Secrets of Millionaire Investors",
         session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "F|the close crosses over the 50-day simple average (a buy signal, ch.5 p.158)",
             "E|buy at the next open after the cross",
             "X|sell at the next open when the close crosses back under the average (p.158) or when the price falls 10% under its high since entry, the stop starting 10% under the purchase price (pp.166-168)"],
         notes: NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "Khoo SMA cross with a 10% stop", "Khoo")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    match id {
+        ID => Some((ID, "Khoo SMA cross with a 10% stop", "Khoo")),
+        SPREAD => Some((SPREAD, "Khoo bull call spread", "Khoo")),
+        _ => None,
+    }
+}
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == ID).then(|| vec![ParamDef { key: "sma", label: "SMA length (the book names the 20-day and the 50-day)", def: 50., min: 10., max: 200., step: 5. }, ParamDef { key: "stop", label: "Stop and trailing stop, percent (printed 10)", def: 10., min: 3., max: 25., step: 1. }])
+    match id {
+        ID => Some(vec![ParamDef { key: "sma", label: "SMA length (the book names the 20-day and the 50-day)", def: 50., min: 10., max: 200., step: 5. }, ParamDef { key: "stop", label: "Stop and trailing stop, percent (printed 10)", def: 10., min: 3., max: 25., step: 1. }]),
+        SPREAD => Some(vec![ParamDef { key: "width", label: "Strike distance in dollars (printed: at least 5; usually 10)", def: 5., min: 5., max: 10., step: 5. }]),
+        _ => None,
+    }
+}
+
+pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+    use crate::options::{self as opt, Contract, Exit};
+    if id != SPREAD { return None; }
+    let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
+    let width = p.get("width").copied().unwrap_or(5.);
+    let mut w = opt::Window::new(chain, x, 128);
+    let mut out = Vec::new();
+    let mut i = from.max(50);
+    while i <= to {
+        if !(x.c[i] > sma(&x.c, i, 50) && x.c[i - 1] <= sma(&x.c, i - 1, 50)) { i += 1; continue; }
+        let today = opt::ymd(&x.r[i].date);
+        let day = w.at(i);
+        let Some(e) = opt::expiries(day).into_iter().find(|&e| opt::day_no(e) - opt::day_no(today) >= 60) else { i += 1; continue };
+        let ks = opt::strikes(day, e, false);
+        let lowest = |v: f64| ks.iter().copied().filter(|&k| k >= v - 1e-9).min_by(f64::total_cmp);
+        let Some(lo) = lowest(x.c[i]) else { i += 1; continue };
+        let Some(hi) = lowest(lo + width) else { i += 1; continue };
+        let (long, short) = (Contract { expiry: e, put: false, strike: lo }, Contract { expiry: e, put: false, strike: hi });
+        let (Some(lp), Some(sp)) = (w.quote(i, long).and_then(|q| q.fill_close()), w.quote(i, short).and_then(|q| q.fill_close())) else { i += 1; continue };
+        let debit = lp - sp;
+        if !(debit > 0. && hi - lo - debit > debit) { i += 1; continue; }
+        let a = opt::follow(&mut w, x, long, 1.0, i, lp, to, &mut |k| {
+            (x.c[k] < lo && x.c[k] < sma(&x.c, k, 50) && opt::day_no(e) - opt::day_no(opt::ymd(&x.r[k].date)) > 30)
+                .then(|| (Exit::Close, "downtrend under the bought strike: bought call sold".to_string()))
+        });
+        let b = opt::follow(&mut w, x, short, -1.0, i, sp, to, &mut |_| None);
+        let j = a.0.max(b.0);
+        let pnl: Vec<f64> = (i..=j).map(|k| a.1[(k - i).min(a.1.len() - 1)] + b.1[(k - i).min(b.1.len() - 1)]).collect();
+        let open = a.3 || b.3;
+        out.push(opt::Pos { dir: 1.0, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded: opt::traded(&[(lp, 1.0, &a.1), (sp, -1.0, &b.1)]),
+            reason: format!("bought {lo} call at {lp:.2}, sold {hi} call at {sp:.2}, exp {e}, on {} (debit {debit:.2}) · bought: {} ({}) · sold: {} ({})",
+                x.r[i].date, a.2, a.4.text(), b.2, b.4.text()) });
+        if open { break; }
+        i = j.max(i + 1);
+    }
+    Some(Ok(out))
 }
 
 fn sma(c: &[f64], i: usize, n: usize) -> f64 { if i + 1 < n { f64::NAN } else { c[i + 1 - n..=i].iter().sum::<f64>() / n as f64 } }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if let Some(r) = option_positions(id, x, from, to, p) { return Some(crate::options::account(r.unwrap_or_default(), from, to, 0.0).trades); }
     if id != ID || to >= x.c.len() || from > to { return None; }
     let g = |k: &str| super::jb624::getp(id, p, k);
     let (n, sp) = (g("sma").round() as usize, g("stop") / 100.0);

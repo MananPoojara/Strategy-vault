@@ -545,12 +545,6 @@ const BOTREV: &[&str] = &[
     "X|\"and trail your gains for the next one to five days.\" Out on the close of day 5 at the latest",
     "X|[Not from the book] the trail: a trailing stop at the prior 3-day low (trail_n 3) inside the book's 5 days. Optional, off by default: mm = 1 adds the 2-for-1 half exit at +1× initial risk (ATS ch. 28)",
 ];
-const LRD_COMBO: &[&str] = &[
-    "F|\"a market which closed two standard deviations ... from its previous day's close\" (1 SD = 100-day HV / √256 × price; the box prints √265)",
-    "F|\"in strongly trending markets (ADX greater than 25), this principle does not hold true.\"",
-    "E|\"sell the overpriced options via a naked combination. You can sell the calls that are one standard deviation from the large day move's high and the puts that are one standard deviation from the big move's low.\"",
-    "X|\"If the market moves sideways the premiums on both sides will collapse.\" No expiry, stop or exit given",
-];
 const LRD_STUDY: &[&str] = &[
     "F|A close two standard deviations from the previous close: \"this occurs approximately once out of every twenty trading days\"",
     "F|\"in strongly trending markets (ADX greater than 25), this principle does not hold true.\"",
@@ -720,8 +714,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "Book: single stocks. Needs volume (SPY/QQQ; NIFTY 50, BANK, MIDCAP 100). 'Three-month calendar-day high' = 63 trading days, tolerance parameter (book reading 0% = a new high, as in every example). Same article as ATS (ats_dvmtm), same wording. The exit after the initial stop is a labelled non-book set.", None) },
         d("btp_bottom_reversal_long", "Bottom Reversals", "Bottom Reversals (Vol. I)", "Long", Live, BOTREV,
           "The 10-day 'bottom', the 25% close location and the reversal-bar-low stop are programmer readings of 'strong downtrend ... bottom', 'near the bottom' and 'fairly tight stop'. Book: futures and stocks; run on index ETFs / NSE indices. Not in ATS.", None),
-        d("btp_large_range_day_strangle", "Large-Range Days · naked combination", "Large-Range Days (Vol. I)", "Long/Short", NotTestable("rules not fully defined: sell calls one standard deviation above the large day's high and puts one below its low, with no expiry and no exit (Large-Range Days, Best Trading Patterns Vol. I p.21-23; the trades were T-bond futures options). Same article as lrd and ats_large_range_day_combo"), LRD_COMBO,
-          "Options trade with no expiry or exit. Same article as ATS ch. 27 (ats_large_range_day_combo) and the TradingMarkets reprint (lrd). The book lists 44 dated two-SD T-bond days (1/13/95-10/29/96) without outcomes; the vault has no bond futures.", None),
+        d("btp_large_range_day_strangle", "Large-Range Days · naked combination", "Large-Range Days (Vol. I)", "Long/Short", Live, crate::books::lrd::COMBO_RULES,
+          crate::books::lrd::COMBO_NOTE, None),
         d("btp_large_range_day_study", "Large-Range Days · follow-through study", "Large-Range Days (Vol. I)", "Long/Short", NotTestable("event study, not a trading system: a base-rate observation with no direction, entry or exit (Large-Range Days, Best Trading Patterns Vol. I p.21-23)"), LRD_STUDY,
           "A base-rate observation, not a trading system: no direction, entry or exit to backtest.", None),
         d("btp_momentum_gap", "Momentum Gaps", "Momentum Gaps (Vol. I)", "Long/Short", Live, MGAP,
@@ -764,6 +758,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 // ---------------------------------------------------------------- parameters
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if crate::books::lrd::COMBO_IDS.contains(&id) { return Some(crate::books::lrd::combo_params()); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let tick = || p("tick", "Entry offset: 1 tick (−1 = [Not from the book] one real tick per market: 0.05 on NSE NIFTY indices and Indian stocks (INR), 0.01 on US indices/ETFs and US stocks (USD); adaptation: the book used 1/8-dollar ticks = 0.125)", -1.0, -1.0, 0.5, 0.005);
     let kit = |mm: f64, hold: f64| [
@@ -834,6 +829,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 // ---------------------------------------------------------------- rules
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if crate::books::lrd::COMBO_IDS.contains(&id) { return crate::books::lrd::run(id, x, from, to, p); }
     let schema = params(id)?;
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
     let g0 = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap_or_else(|| panic!("{id} has no param {k}")).def);

@@ -6,7 +6,7 @@ use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 
 pub const BOOK: &str = "ndbrm";
 /// Admitted ids (authors/ndavis/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["ndbrm_spx_reversals", "ndbrm_trin40", "ndbrm_trin40_nse", "ndbrm_ad_line_nse", "ndbrm_nasdaq_ad", "ndbrm_cpi_smoothing", "ndbrm_prime_reversal"];
+pub const REVIEWED: &[&str] = &["ndbrm_spx_reversals", "ndbrm_trin40", "ndbrm_trin40_nse", "ndbrm_ad_line_nse", "ndbrm_nasdaq_ad", "ndbrm_cpi_smoothing", "ndbrm_prime_reversal", "ndbrm_thrust"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_TR: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"];
@@ -80,10 +80,11 @@ Chart 4-3 note 'An 8.4% Rise From 4/14/2000 Low of 1356.56 = 1470.51' confirms t
         d("ndbrm_ma_slope", "Major indices vs NDR moving averages (slope indicators)", "Ch 3 · Internal indicators", "Long", NotTestable(
             "the chart codes (SMA 23 - SL 0,0 / FMA 45 - SL 1.5,0) are not fully defined and no signal results are printed (chart 3-6)"), &[], &[
             "F|\"When the moving average rises by a specified amount from a low (say, 5%), it indicates that an uptrend is in place\" (p.77)"], "", None),
-        d("ndbrm_thrust", "Deviation-from-trend thrust indicator (Value Line, 2-day/16-day smoothing)", "Ch 3 · Momentum", "Long", NotTestable(
-            "'smoothing' type (simple or exponential) is not stated for this indicator, and the Value Line Geometric index is not in the vault"), &[], &[
-            "E|'Signals Generated When Indicator: Rises Above 105.5 = Buy, Declines Below 96.5 = Sell; Repeat Signals Within 60 Days Not Shown' (chart 3-7)"],
-            "Chart 3-7 prints only median S&P returns 10/22/63/126 days after signals.", None),
+        d("ndbrm_thrust", "Deviation-from-trend thrust indicator (Value Line, 2-day/16-day smoothing)", "Ch 3 · Momentum", "Long", Live, &["VALUE_LINE_GEOM"], &[
+            "F|Indicator = 100 x the 2-day average of the Value Line Geometric Index over its 16-day average (chart 3-7: 'Two-Day/16-Day Smoothing of Value Line Geometric Index')",
+            "E|'Signals Generated When Indicator: Rises Above 103.5 = Buy' (chart 3-7, pdf p.95); long at that close",
+            "X|'Declines Below 96.5 = Sell' (chart 3-7); to cash at that close",
+        ], "[2 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] Choices: (1) the 'smoothing' is a simple average; (2) a sell goes to cash, not short. 'Repeat Signals Within 60 Days Not Shown' changes nothing for a long/cash position. The Value Line series (Norgate $VLIC) ends 8 September 2020: no signal after that date, and a position open then stays open. Book market S&P 500; other instruments are a declared application. The chart prints only median S&P returns after signals, no trade result.", None),
         d("ndbrm_techno_ranks", "Techno Ranks price-momentum stock selection", "Ch 6 · Price momentum equity selection", "Long", NotTestable(
             "formula not given ('rates of change over a 26 to 52 week time frame', p.112) and needs historical S&P 500 constituents"), &[], &[
             "E|\"buy the top 5% of the stocks with the strongest momentum in our ranking, and then hold them until they fall below the top 10%\" (p.114)"], "", None),
@@ -135,6 +136,29 @@ fn prime_targets(month: &[&str], rate: &[f64]) -> Vec<i8> {
     tgt
 }
 
+/// Chart 3-7: (buy, sell) flags of 100 x SMA2 / SMA16.
+fn thrust(vl: &[f64]) -> Vec<(bool, bool)> {
+    let avg = |i: usize, n: usize| vl[i + 1 - n..=i].iter().sum::<f64>() / n as f64;
+    (0..vl.len()).map(|i| {
+        if i < 15 { return (false, false); }
+        let t = 100.0 * avg(i, 2) / avg(i, 16);
+        (t > 103.5, t < 96.5)
+    }).collect()
+}
+
+#[cfg(test)]
+mod thrust_tests {
+    #[test]
+    fn thrust_buys_a_surge_and_sells_a_slump() {
+        let mut v = vec![100.0; 16];
+        v.extend([108.0, 108.0]);
+        assert_eq!(super::thrust(&v)[17], (true, false));
+        v.extend([80.0, 80.0]);
+        assert_eq!(super::thrust(&v)[19], (false, true));
+        assert_eq!(super::thrust(&v)[15], (false, false));
+    }
+}
+
 #[cfg(test)]
 mod cpi_tests {
     #[test]
@@ -175,7 +199,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
         "ndbrm_cpi_smoothing" => Some(vec![]),
-        "ndbrm_prime_reversal" => Some(vec![]),
+        "ndbrm_prime_reversal" | "ndbrm_thrust" => Some(vec![]),
         "ndbrm_spx_reversals" => Some(vec![
             p("up", "Buy: rise from the low weekly close (%)", 8.4, 2.0, 20.0, 0.2),
             p("down", "Sell: fall from the high weekly close (%)", 7.2, 2.0, 20.0, 0.2),
@@ -253,6 +277,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     }
     let (mut buy, mut sell) = (vec![false; n], vec![false; n]);
     match id {
+        "ndbrm_thrust" => {
+            let Some((past, v)) = super::history(x, &["VALUE_LINE_GEOM"]) else { return Some(vec![]) };
+            let (buy, sell): (Vec<bool>, Vec<bool>) = super::own_rows(&[&v[0]], (false, false), |c| thrust(&c[0])).into_iter().unzip();
+            let (buy, sell) = after_history(&buy, &sell, past, from);
+            Some(long_cash(x, from, to, &buy, &sell, "thrust indicator above 103.5", "thrust indicator below 96.5"))
+        }
         "ndbrm_spx_reversals" => {
             let (up, dn) = (g("up") / 100.0, g("down") / 100.0);
             let wk: Vec<i64> = x.r.iter().map(|r| { let (y, m, d) = ymd(&r.date); let z = dnum(y, m, d); z - (z + 3).rem_euclid(7) }).collect();

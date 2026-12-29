@@ -239,10 +239,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("ats_short_term_decline_playbook", "Maximizing Profits in Short-Term Market Declines", "Ch 26 · Short-Term Market Declines", "Short",
             NotTestable("rules not fully defined: the trigger is late-Friday negative news after a long rally, and the five plays (puts on XBD/NDX/IUX, selling OEX calls, shorting brokerage and fund stocks, selling S&P futures at the close, shorting SPY) are chosen by the trader; entry and exit are not specified (Ch 26, p.205-213)"),
             &["E|Buy puts on XBD/NDX/IUX, sell OEX calls, short brokerage and fund stocks, sell S&P futures MOC, or short SPY"], "", None),
-        d("ats_large_range_day_combo", "Large-Range Days (sell a combination)", "Ch 27 · Large-Range Days", "Short vol", NotTestable("rules not fully defined: sell a naked combination one standard deviation beyond the large day's high and low, with no expiry and no exit (Ch 27, p.215-217); same article as lrd and btp_large_range_day_strangle"),
-            &["F|Market closed two standard deviations from the previous close (1 SD = HV100 / sqrt(256))", "F|Not in trending markets (ADX greater than 25)",
-              "E|Sell calls one SD above the large day's high and puts one SD below its low"],
-            "The book lists 44 bond 2-SD dates (1995-96) for a detector check (needs T-bond futures).", None),
+        d("ats_large_range_day_combo", "Large-Range Days (sell a combination)", "Ch 27 · Large-Range Days", "Short vol", Live, crate::books::lrd::COMBO_RULES,
+          crate::books::lrd::COMBO_NOTE, None),
         d("ats_two_for_one", "Two-for-One Money Management", "Ch 28 · Two-for-One Money Management", "Long/Short",
             Live,
             &["E|One unit = 1,000 shares or two contracts; entry = a base pattern (base 1 = 1-2-3-4, the book's PROX and TOM examples; base 2 = the 8-day high/low reversal, which Ch 9 p.76 says to combine with it)",
@@ -286,6 +284,7 @@ const ADX15_NOTE: &str = "Coded against the per-ticker daily series built from r
 // ---------------------------------------------------------------- params
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if crate::books::lrd::COMBO_IDS.contains(&id) { return Some(crate::books::lrd::combo_params()); }
     let mut v = params_base(id)?;
     crate::intraday_ep6::add_param(id, &mut v); // EP6 (#243, lane K63)
     Some(v)
@@ -831,6 +830,7 @@ fn two4one(g: &dyn Fn(&str) -> f64) -> Mm {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if crate::books::lrd::COMBO_IDS.contains(&id) { return crate::books::lrd::run(id, x, from, to, p); }
     if id == "ats_two_for_one" {
         // the overlay on a base pattern: base 1 = 1-2-3-4 (the book's PROX/TOM examples), 2 = 8-day high/low reversal (Ch 9 p.76)
         let base = if p.get("base").copied().unwrap_or(1.0) >= 1.5 { "ats_8day_hl_reversal" } else { "ats_1234" };
