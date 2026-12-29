@@ -595,6 +595,14 @@ mod tests {
         assert_eq!(max_pain(&[]), None);
     }
     #[test]
+    fn implied_volatility_comes_from_the_straddle_price() {
+        let q = |put| crate::options::Q { expiry: 20200221, put, strike: 100., us: true, open: f64::NAN, high: f64::NAN, close: f64::NAN, settle: f64::NAN, bid: 1.9, ask: 2.1, volume: 5., oi: 0. };
+        let (iv, k, c, p) = atm_iv(&[q(false), q(true)], 100., 20200221, 0.25).unwrap();
+        assert_eq!((k, c, p), (100., 2., 2.));
+        assert!((iv - 4. / (0.7979 * 100. * 0.5)).abs() < 1e-12);
+        assert!(atm_iv(&[q(false)], 100., 20200221, 0.25).is_none());
+    }
+    #[test]
     fn catalogue_admits_exactly_the_reviewed_ids() {
         let live: Vec<_> = catalogue().into_iter().filter(|d| d.status == Status::Live && !crate::books::rotation::is_rotation(d.id)).map(|d| d.id).collect();
         assert_eq!(live, REVIEWED);
