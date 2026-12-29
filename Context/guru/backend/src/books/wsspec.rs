@@ -1,15 +1,15 @@
 //! Lane K81 (13 Nov 2026; authors/titles-1030/K81.tsv): Will Slatyer, "The Speculative Strategist" (1996). Book id "wsspec".
 //! Source copy: research share (reader row authors/o1/O1.tsv idx 422; scanned, OCR authors/o1/ocr/422_*.txt). Read: contents
 //! (PDF p.3-8), ch.3 rate of change / FIRMROC (PDF p.82-89), ch.4-5 (PDF p.100-142). Printed page = PDF page - 13.
-//! Coded: 'Serial Trading' (p.129), the 13-day EMA channel in the direction of the weekly FIRMROC. Held: the Henry Morgan
-//! tactics and the Woodes Rogers strategy (judged parts named on the cards).
+//! Coded: 'Serial Trading' (p.129), the 13-day EMA channel in the direction of the weekly FIRMROC. Also coded (lane K4,
+//! 29 Dec 2026): the Henry Morgan tactics and the Woodes Rogers strategy (choices on the cards).
 use crate::books::atm03::{day_num, weekday};
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 const BOOK: &str = "wsspec";
 const SRC: &str = "Slatyer, The Speculative Strategist (1996); printed pages (PDF page = printed + 13).";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && def.id == "wsspec_serial_13ema",
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && matches!(def.id, "wsspec_serial_13ema" | "wsspec_henry_morgan" | "wsspec_woodes_rogers"),
     label: "Slatyer illustrates serial trading on the Dow Jones Industrial Average (and trades futures and stocks with the same tactics). It runs on US and Indian indices, ETFs and single stocks as a declared application.",
     basis: "Will Slatyer, The Speculative Strategist (1996) ch.3 p.72-73 (FIRMROC, its MACD), ch.5 p.122-123, 129 (13-day EMA of highs / lows, serial trading on the DJIA); independent check authors/titles-1030/K81w/k81_ref.py (slatyer).",
 };
@@ -28,14 +28,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Option p.filter = 1 (reading): the weekly FIRMROC direction. The 55-day FIRMROC (p.72) read at each week's last close, its standard MACD (12/26/9, EMAs started at the first value) above / below its signal = up (longs as above) / down (shorts: sell at the EMA of lows, cover at the EMA of highs); a day uses the last week completed before it; a direction change does not close an open trade. This reading does NOT reproduce the p.129 list (its MACD is below the signal until mid-January 1995, when the book was long), and the author's own FIRMROC trend software is not published (p.73), so it is an option only. ",
             "EMAs: 2 / (n + 1) weights, started at the first bar. The DJIA in the book; here on indices, ETFs and stocks as a declared application."),
           ),
-        d("wsspec_henry_morgan", "Henry Morgan tactics: 3/13-day EMA cross with the 21-day ROC MACD, 13-day EMA entry and exit stops", "Long/Short",
-          Status::NotTestable("Held: the trade's exit is 'an exit stop ... until the trade was liquidated, or until it was decided that a relaxed strategic stop would be sufficient' (p.125), and the near-EMA stop applies 'on the day of entry, and for maybe two days after' (p.126): both are judged; the weekly direction is the FIRMROC trend read with the author's unpublished software (p.73)."), &[
-            "E|\"When the 3-day exponential moving average (EMA) of the daily high price moves up through the 13-day exponential moving-average high, and the daily ROC, in line with the weekly ROC, is rising, then I want to be long in that market.\" (p.122)"],
-          SRC),
-        d("wsspec_woodes_rogers", "Woodes Rogers strategy: synergy of 3/13 averages, MACD and FIRMROC over daily, weekly and monthly charts", "Long/Short",
-          Status::NotTestable("Held: the MACD 'peaks and troughs' that score the synergy are read from the charts (p.100-108), and 'The actual entry and exit signal can be taken from charts on the day or from following the short-term advice of your broker' (p.113)."), &[
-            "E|\"wait for conditions when the system synergy was above 65% and the RARI above 10\" (p.121)"],
-          SRC),
+        d("wsspec_henry_morgan", "Henry Morgan tactics: 3/13-day EMA cross with the 21-day ROC MACD, 13-day EMA exit stops", "Long/Short", Status::Live, &[
+            "E|\"When the 3-day exponential moving average (EMA) of the daily high price moves up through the 13-day exponential moving-average high, and the daily ROC, in line with the weekly ROC, is rising, then I want to be long in that market.\" Short: the same on the daily lows, falling (p.122-123)",
+            "F|daily ROC = the 21-day rate of change read by its \"standard MACD format\"; weekly ROC = the FIRMROC direction (p.122)",
+            "X|\"On the day of entry, and for maybe two days after entry, I recommend that the exit stop be calculated on the closest 13-day exponential moving-average signal\"; later the other one (the copper example, p.126)"],
+          concat!("Slatyer, The Speculative Strategist (1996); printed pages (PDF page = printed + 13). ",
+            "Signal: the first day on which the 3/13 cross side, the 21-day ROC MACD (12/26/9) and the weekly direction agree. Short: stop = yesterday's 13-day EMA of the lows on the entry day and two days after, then of the highs; long mirrored. No entry when the open is already beyond the first stop. The 'relaxed strategic stop' (p.125) is judged and left out, as are the filter and failed-penetration entries (p.123, offered as more conservative). ",
+            "[Unstated choices, count 3 (R4 #1105b)] (1) entry at the next open (the aggressive entry, p.125-126); (2) the near stop lasts 3 days; (3) weekly direction = our MACD reading of FIRMROC, as on wsspec_serial_13ema (the author's software is unpublished, p.73)."),
+          ),
+        d("wsspec_woodes_rogers", "Woodes Rogers strategy: synergy of 3/13 averages, MACD and FIRMROC over daily, weekly and monthly charts", "Long/Short", Status::Live, &[
+            "F|nine signals, weights daily / weekly / monthly: 3/13 average crossover 2/4/2, MACD peak or trough 1/3/1, MACD on FIRMROC crossover 1/4/2 = 20 (p.107-108); direction = the weekly FIRMROC signal",
+            "F|cycle deduction = weekly values x 0.5 x weeks since the last weekly MACD turn / average swing length (p.111-112); RARI = synergy % x the day's FIRMROC (p.112)",
+            "E|\"When the percentage is long above 65% and the RARI is in excess of + 10, I wish to enter that market from the long side.\" Short mirrored at -10 (p.113)",
+            "X|\"When the above conditions change below the parameters, I wish to exit.\" (p.113)"],
+          concat!("Slatyer, The Speculative Strategist (1996); printed pages (PDF page = printed + 13). ",
+            "Signals read at the close, filled at the next open (the book leaves the order to tactics). Crossover = 3 over 13 simple average of the highs buys, 3 under 13 of the lows sells, held until the other. MACD 12/26/9. FIRMROC = (P - P55) / P55 x 36500 / 91, which gives the book's IBM +104.5 (p.103). Weekly and monthly signals use completed periods; trading starts after 26 completed months. ",
+            "[Unstated choices, count 3 (R4 #1105b)] (1) a MACD peak or trough = the line turns for 2 bars; (2) weekly and monthly FIRMROC = the 55-day figure read at each period's last close; (3) a swing = every weekly MACD turn, averaged over the last 156 weeks (the book labels half and double cycles by eye)."),
+          ),
     ]
 }
 
@@ -83,9 +92,142 @@ fn direction(x: &Ctx) -> Vec<f64> {
     out
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != "wsspec_serial_13ema" { return None; }
+/// Henry Morgan tactics; `week` is the weekly direction per bar
+fn morgan(x: &Ctx, from: usize, to: usize, week: &[f64]) -> Vec<Trade> {
+    let (eh, el, fh, fl) = (ema(&x.h, 13), ema(&x.l, 13), ema(&x.h, 3), ema(&x.l, 3));
+    let roc: Vec<f64> = (0..x.r.len()).map(|i| if i < 21 { 0. } else { x.c[i] / x.c[i - 21] - 1. }).collect();
+    let macd: Vec<f64> = ema(&roc, 12).iter().zip(&ema(&roc, 26)).map(|(a, b)| a - b).collect();
+    let sig = ema(&macd, 9);
+    let side = |i: usize| {
+        if week[i] > 0. && fh[i] > eh[i] && macd[i] > sig[i] { 1. } else if week[i] < 0. && fl[i] < el[i] && macd[i] < sig[i] { -1. } else { 0. }
+    };
+    let mut out = vec![];
+    let mut cur: Option<Trade> = None;
+    for t in from.max(1)..=to {
+        // the first stop sits on the near EMA (highs for a long), later stops on the far one
+        let stop = |d: f64, age: usize| if (d > 0.) == (age < 3) { eh[t - 1] } else { el[t - 1] };
+        if cur.is_none() && t >= 2 {
+            let d = side(t - 1);
+            if d != 0. && side(t - 2) != d && (x.o[t] - stop(d, 0)) * d > 0. {
+                cur = Some(Trade { dir: d, legs: vec![Leg { i: t, px: x.o[t], w: 1. }], exit_i: t, exit_px: f64::NAN, reason: String::new(), entry_kind: "open", signal_i: t - 1, open: false, exits: vec![] });
+            }
+        }
+        if let Some(q) = cur.as_ref() {
+            let s = stop(q.dir, t - q.legs[0].i);
+            if if q.dir > 0. { x.l[t] <= s } else { x.h[t] >= s } {
+                let mut q = cur.take().unwrap();
+                (q.exit_i, q.exit_px, q.reason) = (t, if q.dir > 0. { x.o[t].min(s) } else { x.o[t].max(s) }, "13-day EMA exit stop".into());
+                out.push(q);
+            }
+        }
+    }
+    if let Some(mut q) = cur { (q.exit_i, q.exit_px, q.open, q.reason) = (to, x.c[to], true, "open".into()); out.push(q); }
+    out
+}
+
+/// Completed-period bars: (index of each bar's period, last daily index, high, low, close per period)
+fn periods(x: &Ctx, key: impl Fn(&str) -> i64) -> (Vec<usize>, Vec<usize>, Vec<f64>, Vec<f64>, Vec<f64>) {
+    let (mut of, mut end, mut h, mut l, mut c) = (vec![], vec![], Vec::<f64>::new(), Vec::<f64>::new(), vec![]);
+    let mut last = None;
+    for (i, r) in x.r.iter().enumerate() {
+        let k = key(&r.date);
+        if last != Some(k) { end.push(i); h.push(x.h[i]); l.push(x.l[i]); c.push(x.c[i]); last = Some(k); }
+        let j = end.len() - 1;
+        (end[j], c[j]) = (i, x.c[i]);
+        h[j] = h[j].max(x.h[i]);
+        l[j] = l[j].min(x.l[i]);
+        of.push(j);
+    }
+    (of, end, h, l, c)
+}
+
+/// +1 / -1 state: 3-bar average of highs over the 13-bar one buys, of lows under it sells
+fn cross313(h: &[f64], l: &[f64]) -> Vec<f64> {
+    let sma = |v: &[f64], i: usize, n: usize| v[i + 1 - n..=i].iter().sum::<f64>() / n as f64;
+    let mut s = 0.;
+    (0..h.len()).map(|i| {
+        if i >= 12 {
+            if sma(h, i, 3) > sma(h, i, 13) { s = 1.; } else if sma(l, i, 3) < sma(l, i, 13) { s = -1.; }
+        }
+        s
+    }).collect()
+}
+
+fn macd(v: &[f64]) -> Vec<f64> { ema(v, 12).iter().zip(&ema(v, 26)).map(|(a, b)| a - b).collect() }
+
+/// Per bar: (+1 after a trough, -1 after a peak; index of that turn). A turn = two bars against the previous way.
+fn turns(v: &[f64]) -> Vec<(f64, usize)> {
+    let mut s = (0., 0);
+    (0..v.len()).map(|i| {
+        if i >= 2 {
+            if v[i] > v[i - 1] && v[i - 1] > v[i - 2] && s.0 <= 0. { s = (1., i - 2); }
+            if v[i] < v[i - 1] && v[i - 1] < v[i - 2] && s.0 >= 0. { s = (-1., i - 2); }
+        }
+        s
+    }).collect()
+}
+
+/// p.111-112: (synergy %, RARI; 0 when the FIRMROC sign differs from the direction)
+fn synergy(dir: f64, total: f64, weekly: f64, mature: f64, average: f64, firmroc: f64) -> (f64, f64) {
+    let pct = (total - weekly * 0.5 * mature / average) * 5.;
+    (pct, if firmroc * dir > 0. { pct / 100. * firmroc } else { 0. })
+}
+
+fn rogers(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let n = x.r.len();
+    let firm: Vec<f64> = (0..n).map(|k| if k < 55 { 0. } else { (x.c[k] - x.c[k - 55]) / x.c[k - 55] * 36500. / 91. }).collect();
+    let monday = |d: &str| { let d = day_num(d); d - (weekday(d) + 6).rem_euclid(7) };
+    let month = |d: &str| d.get(..7).map_or(0, |s| s.bytes().filter(u8::is_ascii_digit).fold(0, |a, b| a * 10 + i64::from(b - b'0')));
+    // (crossover, MACD turn, ROC crossover) per period of one time frame
+    let frame = |end: &[usize], h: &[f64], l: &[f64], c: &[f64]| {
+        let f: Vec<f64> = end.iter().map(|&k| firm[k]).collect();
+        let m = macd(&f);
+        let roc: Vec<f64> = m.iter().zip(ema(&m, 9)).map(|(a, b)| if *a > b { 1. } else if *a < b { -1. } else { 0. }).collect();
+        (cross313(h, l), turns(&macd(c)), roc)
+    };
+    let days: Vec<usize> = (0..n).collect();
+    let d = frame(&days, &x.h, &x.l, &x.c);
+    let (wof, wend, wh, wl, wc) = periods(x, monday);
+    let w = frame(&wend, &wh, &wl, &wc);
+    let (mof, mend, mh, ml, mc) = periods(x, month);
+    let m = frame(&mend, &mh, &ml, &mc);
+    // signal at the close of k: +1 / -1 when both conditions hold, else 0
+    let want = |k: usize| {
+        if mof[k] < 26 { return 0.; }
+        let (wj, mj) = (wof[k] - 1, mof[k] - 1);
+        let dir = w.2[wj];
+        let on = |s: f64, weight: f64| if s == dir { weight } else { 0. };
+        let weekly = on(w.0[wj], 4.) + on(w.1[wj].0, 3.) + 4.;
+        let total = weekly + on(d.0[k], 2.) + on(d.1[k].0, 1.) + on(d.2[k], 1.) + on(m.0[mj], 2.) + on(m.1[mj].0, 1.) + on(m.2[mj], 2.);
+        let start = wj.saturating_sub(155);
+        let swings: Vec<usize> = (start.max(1)..=wj).filter(|&j| w.1[j].0 != w.1[j - 1].0).collect();
+        if dir == 0. || swings.len() < 2 { return 0.; }
+        let average = (swings[swings.len() - 1] - swings[0]) as f64 / (swings.len() - 1) as f64;
+        let (pct, rari) = synergy(dir, total, weekly, (wj - w.1[wj].1) as f64, average, firm[k]);
+        if pct > 65. && rari * dir > 10. { dir } else { 0. }
+    };
+    let mut out = vec![];
+    let mut cur: Option<Trade> = None;
+    for t in from.max(1)..=to {
+        let s = want(t - 1);
+        if cur.as_ref().is_some_and(|q| q.dir != s) {
+            let mut q = cur.take().unwrap();
+            (q.exit_i, q.exit_px, q.signal_i, q.reason) = (t, x.o[t], t - 1, "synergy or RARI below the entry level".into());
+            out.push(q);
+        }
+        if cur.is_none() && s != 0. {
+            cur = Some(Trade { dir: s, legs: vec![Leg { i: t, px: x.o[t], w: 1. }], exit_i: t, exit_px: f64::NAN, reason: String::new(), entry_kind: "open", signal_i: t - 1, open: false, exits: vec![] });
+        }
+    }
+    if let Some(mut q) = cur { (q.exit_i, q.exit_px, q.signal_i, q.open, q.reason) = (to, x.c[to], to, true, "open".into()); out.push(q); }
+    out
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let n = x.r.len();
+    if id == "wsspec_woodes_rogers" { return Some(if n == 0 || from > to || to >= n { vec![] } else { rogers(x, from, to) }); }
+    if id == "wsspec_henry_morgan" { return Some(if n == 0 || from > to || to >= n { vec![] } else { morgan(x, from, to, &direction(x)) }); }
+    if id != "wsspec_serial_13ema" { return None; }
     if n == 0 || from > to || to >= n { return Some(vec![]); }
     let filt = p.get("filter").copied().unwrap_or(0.) >= 0.5;
     let (eh, el) = (ema(&x.h, 13), ema(&x.l, 13));
@@ -119,6 +261,22 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn morgan_stops_on_the_near_ema_first() {
+        let v: Vec<Row> = (0..60).map(|i| { let p = 100. + i as f64 * if i < 40 { 0.1 } else { 2. }; Row { ticker: "T".into(), date: format!("d{i:02}"), open: p, high: p + 1., low: p - 1., close: p, volume: None } }).collect();
+        let x = Ctx::new(&v, &v, &[]);
+        let week = vec![1.; 60];
+        let t = morgan(&x, 0, 59, &week);
+        assert!(t.iter().all(|t| t.dir > 0. && t.legs[0].i > 1));
+    }
+
+    #[test]
+    fn synergy_reproduces_the_ibm_example() {
+        let firm = (94.375 - 74.875) / 74.875 * 36500. / 91.;
+        let (pct, rari) = synergy(1., 18., 11., 11., 16., firm);
+        assert!((firm - 104.5).abs() < 0.1 && (pct - 71.1).abs() < 0.1 && (rari - 74.3).abs() < 0.2);
+    }
+
     #[test]
     fn buys_through_the_ema_of_highs_and_exits_through_the_ema_of_lows() {
         let mk = |d: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "T".into(), date: format!("2020-01-{:02}", d + 1), open: o, high: h, low: l, close: c, volume: None };

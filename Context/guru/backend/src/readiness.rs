@@ -84,7 +84,7 @@ const GAP_FIXED_WINDOW:&[&str]=&["cmtl2_supply_demand_volume","cmtl2_adv_volume_
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 // K6 (29 Dec 2026, R4 #1176; girules added by K4): these cards read a monthly series (one value per month, books::full_series), so the day-by-day
 // check does not fit it: a month missing inside the run refuses, and the run ends one month after the last value.
-const MONTHLY:&[(&str,&str)]=&[("mptae_govt_baa","BAA_M"),("mptae_comm_diff","MPTAE_COMM_M24"),("mptae_ctry_diff","MPTAE_CTRY_M24"),("girules_earnings_aaa","SPCOMP_M"),("girules_earnings_aaa","AAA_M"),("girules_credit_spread","BAA_M")];
+const MONTHLY:&[(&str,&str)]=&[("mptae_govt_baa","BAA_M"),("mptae_comm_diff","MPTAE_COMM_M24"),("mptae_ctry_diff","MPTAE_CTRY_M24"),("girules_earnings_aaa","SPCOMP_M"),("wmny_pe_5_21m","SPCOMP_M"),("girules_earnings_aaa","AAA_M"),("girules_credit_spread","BAA_M")];
 fn month(d:&str)->i32 {d[..4].parse::<i32>().unwrap_or(0)*12+d[5..7].parse::<i32>().unwrap_or(1)-1}
 fn month_text(m:i32)->String {format!("{:04}-{:02}",m.div_euclid(12),m.rem_euclid(12)+1)}
 /// The reason a run over `from`..=`to` (dates) cannot read the monthly series, if any.

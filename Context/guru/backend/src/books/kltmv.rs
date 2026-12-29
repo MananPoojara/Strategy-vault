@@ -57,7 +57,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kltmv_ratio_spread" => Some(vec![p("side", "0 calls, 1 puts", 0., 0., 1., 1.), p("wing", "Sold strike beyond the bought %", 4., 1., 20., 0.5), p("days", "Expiry at least (days)", 75., 20., 200., 1.)]),
         "kltmv_backspread" => Some(vec![p("side", "0 calls, 1 puts", 0., 0., 1., 1.), p("wing", "Bought strikes beyond the sold %", 9., 1., 20., 0.5), p("days", "Expiry at least (days)", 75., 20., 200., 1.), p("vol", "Implied volatility above %", 20., 0., 80., 1.)]),
         "kltmv_wma" => Some(vec![p("fast", "Fast WMA (2)", 2., 1., 10., 1.), p("mid", "Middle WMA (9)", 9., 3., 30., 1.), p("slow", "Trend WMA (30)", 30., 10., 100., 1.), p("confirm", "Closes to designate the trend (2)", 2., 1., 5., 1.)]),
-        "kltmv_ema_band" => Some(vec![p("fast", "Fast EMA (23)", 23., 5., 60., 1.), p("slow", "Slow EMA (30)", 30., 10., 100., 1.)]),
+        "kltmv_ema_band" => Some(vec![p("fast", "Fast EMA (23)", 23., 5., 60., 1.), p("slow", "Slow EMA (30)", 30., 10., 100., 1.),
+            p("stop", "Report protection: stop, dollars per contract (0 = none, as ch.10; futures only)", 0., 0., 10000., 100.),
+            p("side", "Own view: 0 = both sides, 1 = long only, -1 = short only", 0., -1., 1., 1.)]),
         _ => None,
     }
 }
@@ -217,8 +219,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (n1, n2) = (g("fast"), g("slow"));
         let (e1, e2) = (ema(c, n1), ema(c, n2));
         let start = n1.max(n2);
+        // report-protection variant (pdf p.96-97, R4 #1198), both off by default
+        let (stop, side) = (p.get("stop").copied().unwrap_or(0.), p.get("side").copied().unwrap_or(0.).round());
         let mut setup: Option<(f64, f64)> = None; // (side, extreme of the set-up bar)
         for t in 0..=to {
+            if stop > 0. && pos.side() != 0. && pos.entry_bar().is_some_and(|e| e < t) {
+                let d = pos.side();
+                let level = pos.entry_px() - d * crate::futures::usd_points(x, pos.entry_bar()?, stop)?;
+                if if d > 0. { l[t] <= level } else { h[t] >= level } { pos.exit(t, if d > 0. { x.o[t].min(level) } else { x.o[t].max(level) }, "protection stop"); }
+            }
+            if side != 0. && pend == -side { pend = 2.0; } // the side not held only liquidates
             if t >= from { apply(&mut pos, &mut pend, t); }
             if t < start { continue; }
             if t >= from && t < to {
