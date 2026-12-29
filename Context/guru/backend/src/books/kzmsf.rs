@@ -96,7 +96,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let (c, n) = (&x.c, x.c.len());
     if id == "kzmsf_updown_ratio" {
-        let (up, down) = (x.series(NYSE_VOL[0])?, x.series(NYSE_VOL[1])?);
+        let (Some(up), Some(down)) = (x.series(NYSE_VOL[0]), x.series(NYSE_VOL[1])) else { return Some(vec![]) };
         let ratio: Vec<f64> = up.iter().zip(down.iter()).map(|(u, d)| if *d > 0. { u / d } else { f64::NAN }).collect();
         let a = sma(&ratio, g("len").round().max(1.) as usize);
         let mut pos = 0i8;
