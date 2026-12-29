@@ -81,9 +81,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let Some(usd50) = crate::futures::usd_points(x, to, 50.) else { return Some(vec![]) };
         let leg = super::jb624::getp(id, p, "leg").round().max(2.) as usize;
         let tick = x.market_tick();
-        let mut ps = ttm(x.o, x.h, x.l, x.c, tick, usd50, leg, from, to, -1.);
+        let mut ps = ttm(&x.o, &x.h, &x.l, &x.c, tick, usd50, leg, from, to, -1.);
         let neg = |v: &[f64]| v.iter().map(|z| -z).collect::<Vec<_>>();
-        ps.extend(ttm(&neg(x.o), &neg(x.l), &neg(x.h), &neg(x.c), tick, usd50, leg, from, to, 1.).into_iter().map(|mut q| { q.px = -q.px; q.xpx = -q.xpx; q }));
+        ps.extend(ttm(&neg(&x.o), &neg(&x.l), &neg(&x.h), &neg(&x.c), tick, usd50, leg, from, to, 1.).into_iter().map(|mut q| { q.px = -q.px; q.xpx = -q.xpx; q }));
         return Some(super::atm03::fold(ps));
     }
     if x.minutes.is_none() { return Some(vec![]); } // no minute bars: no trades (as every other minute module), not "no runner"
