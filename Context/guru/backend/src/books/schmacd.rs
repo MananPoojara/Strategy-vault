@@ -155,24 +155,28 @@ fn pattern_signals(id: &str, x: &Ctx, g_: &dyn Fn(&str) -> f64) -> Vec<Option<(S
             if swing_at(l, t - k, k, false) { ls = [ls[1], Some(t - k)]; }
         }
         if id == "schmacd_triangle" {
-            let (kind, tol, len) = (g_("type").round() as i64, g_("flat") / 100.0, g_("trend").round().max(1.) as usize);
+            let (kind, tol, len) = (g_("type").round() as i64, g_("flat") / 100.0, g_("trend").round().max(0.) as usize);
             let ([Some(h1), Some(h2)], [Some(l1), Some(l2)]) = (hs, ls) else { continue };
             let first = h1.min(l1);
             if first < len { continue; }
-            let up = c[first] > c[first - len];
+            let (up, dn) = (len == 0 || c[first] > c[first - len], len == 0 || c[first] <= c[first - len]);
             let line = |v: &[f64], a: usize, b: usize, i: usize| v[a] + (v[b] - v[a]) * (i - a) as f64 / (b - a) as f64;
             let flat = |v: &[f64], a: usize, b: usize| (v[b] - v[a]).abs() / v[a] <= tol;
             let (hi, lo) = (line(h, h1, h2, t), line(l, l1, l2, t));
             let above = c[t] > hi && c[t - 1] <= line(h, h1, h2, t - 1);
             let below = c[t] < lo && c[t - 1] >= line(l, l1, l2, t - 1);
             let target = |d: f64, v: f64| if d * (v - c[t]) > 0.0 { v } else { f64::NAN };
-            let want = |n: i64| kind == 0 || kind == n;
-            let s = if want(3) && h[h2] < h[h1] && l[l2] > l[l1] && hi > lo && up && above { Some((1.0, l[l2], target(1.0, h[h1]))) }
-                else if want(3) && h[h2] < h[h1] && l[l2] > l[l1] && hi > lo && !up && below { Some((-1.0, h[h2], target(-1.0, l[l1]))) }
+            let broad = g_("shape") >= 0.5;
+            let want = |n: i64| !broad && (kind == 0 || kind == n);
+            let s = if broad && h[h2] > h[h1] && l[l2] < l[l1] && up && above { Some((1.0, l[l2], f64::NAN)) }
+                else if broad && h[h2] > h[h1] && l[l2] < l[l1] && dn && below { Some((-1.0, h[h2], f64::NAN)) }
+                else if want(3) && h[h2] < h[h1] && l[l2] > l[l1] && hi > lo && up && above { Some((1.0, l[l2], target(1.0, h[h1]))) }
+                else if want(3) && h[h2] < h[h1] && l[l2] > l[l1] && hi > lo && dn && below { Some((-1.0, h[h2], target(-1.0, l[l1]))) }
                 else if want(1) && flat(h, h1, h2) && l[l2] > l[l1] && up && c[t] > h[h1].max(h[h2]) && c[t - 1] <= h[h1].max(h[h2]) { Some((1.0, l[l2], f64::NAN)) }
-                else if want(2) && flat(l, l1, l2) && h[h2] < h[h1] && !up && c[t] < l[l1].min(l[l2]) && c[t - 1] >= l[l1].min(l[l2]) { Some((-1.0, h[h2], f64::NAN)) }
+                else if want(2) && flat(l, l1, l2) && h[h2] < h[h1] && dn && c[t] < l[l1].min(l[l2]) && c[t - 1] >= l[l1].min(l[l2]) { Some((-1.0, h[h2], f64::NAN)) }
                 else { None };
-            if let Some((d, stop, tgt)) = s { if d * (c[t] - stop) > 0.0 { sig[t] = Some((Sig { tgt, ..sig_open(d, stop) }, 0.0)); } }
+            if let Some((d, stop, tgt)) = s { let tgt = if g_("target") < 0.5 { f64::NAN } else { tgt };
+                if d * (c[t] - stop) > 0.0 { sig[t] = Some((Sig { tgt, ..sig_open(d, stop) }, 0.0)); } }
         } else if id == "schmacd_cup" {
             let (len, depth, tol, u) = (g_("n").round().max(20.) as usize, g_("depth") / 100.0, g_("tol") / 100.0, g_("u") / 100.0);
             if t < 2 * len { continue; }
@@ -206,7 +210,7 @@ fn pattern_signals(id: &str, x: &Ctx, g_: &dyn Fn(&str) -> f64) -> Vec<Option<(S
 const NOTE_CA: &str = "[Declared readings; at most 4 card-specific unstated choices per pattern, numbered one per item] (1) Prior trend: the close before the pattern is beyond the close 20 days earlier. (2) Body and tail limits: long (small) body = at least (under) the average body of the 20 days before; a short upper tail of a hammer is no longer than the body; the same price of a doji = within 10 % of the range. (3) Heavy volume, where printed (hanging man, shooting star, inverted hammer) = above the 20-day average. (4) Swing strength k = 2 of the stop level; where the last swing level is not beyond the close, the extreme of pattern and confirmation. Engulfing harami short: a break = a close below. Marubozu = open and close in the outer 20 % (p.117). Confirmation = a gap or a marubozu within 1 to 3 days (p.130, p.140), for a doji a follow-through close; the two stars need none; the general 1 to 3 days is used over the next period of p.125/p.127. Piercing also needs volume above the bar before (p.133 prints strong or increasing volume; the increasing one is coded). Three soldiers / crows close one beyond the other; the preference for equal ranges (p.136) is not coded. No price target. Patterns 10 and 11 are single candles: white marubozu (short: black) after the prior trend, the printed 20 % limits (p.117); spinning top = small body that is no doji with both shadows at least as long as the body (p.120); both confirmed like the engulfing.";
 
 /// Candle cards, long side only: the short cards run it on negated prices. `break_low` = the engulfing harami short of p.159.
-fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>], sup: &[f64], pat: i64, short: bool, break_low: bool, upvol: bool) -> Vec<Option<(Sig, f64)>> {
+fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>], sup: &[f64], pat: i64, short: bool, break_low: bool, upvol: bool, depth: f64) -> Vec<Option<(Sig, f64)>> {
     let n = c.len();
     let body = |i: usize| (c[i] - o[i]).abs();
     let avg = |i: usize| (i - 20..i).map(body).sum::<f64>() / 20.0;
@@ -233,7 +237,7 @@ fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>],
         // the first bar of the pattern ending on p
         let start = match pat {
             0 => engulfs(p).then_some(p - 1),
-            1 => (bm(p - 1) && large(p - 1) && wm(p) && o[p] < c[p - 1] && !le(p, c[p], (o[p - 1] + c[p - 1]) / 2.0) && c[p] < o[p - 1] && (!short || large(p))).then_some(p - 1), // dark cloud: both bodies large (p.142)
+            1 => (bm(p - 1) && large(p - 1) && wm(p) && o[p] < c[p - 1] && !le(p, c[p], c[p - 1] + depth * (o[p - 1] - c[p - 1])) && c[p] < o[p - 1] && (!short || large(p))).then_some(p - 1), // dark cloud: both bodies large (p.142)
             2 => (large(p - 1) && inside(p - 1, p)).then_some(p - 1),
             3 => (wm(p - 2) && wm(p - 1) && wm(p) && c[p - 1] > c[p - 2] && c[p] > c[p - 1]).then_some(p - 2),
             // surge, two or three days of consolidation (the first inside it), engulfing marubozu
@@ -270,15 +274,15 @@ fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>],
     sig
 }
 
-fn candle_trades(x: &Ctx, from: usize, to: usize, pat: i64, k: usize, short: bool, break_low: bool, upvol: bool) -> Vec<Trade> {
+fn candle_trades(x: &Ctx, from: usize, to: usize, pat: i64, k: usize, short: bool, break_low: bool, upvol: bool, depth: f64) -> Vec<Trade> {
     let (sup, res) = swing_levels(x, k);
     let v: Vec<Option<f64>> = x.r.iter().map(|r| r.volume).collect();
     let neg = |a: &[f64]| a.iter().map(|q| -q).collect::<Vec<f64>>();
     let sig = if short {
-        candle_signals(&neg(&x.o), &neg(&x.l), &neg(&x.h), &neg(&x.c), &v, &neg(&res), pat, true, break_low, upvol).into_iter()
+        candle_signals(&neg(&x.o), &neg(&x.l), &neg(&x.h), &neg(&x.c), &v, &neg(&res), pat, true, break_low, upvol, depth).into_iter()
             .map(|s| s.map(|(s, a)| (sig_open(-1.0, -s.stop), a))).collect()
     } else {
-        candle_signals(&x.o, &x.h, &x.l, &x.c, &v, &sup, pat, false, break_low, upvol)
+        candle_signals(&x.o, &x.h, &x.l, &x.c, &v, &sup, pat, false, break_low, upvol, depth)
     };
     sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0, false)
 }
@@ -398,7 +402,12 @@ fn osc_signals(id: &str, x: &Ctx, sup: &[f64], res: &[f64], g_: &dyn Fn(&str) ->
         "schmacd_macd_div" | "schmacd_mhist_div" => {
             let macd: Vec<f64> = ema(&x.c, 12).iter().zip(&ema(&x.c, 26)).map(|(a, b)| a - b).collect();
             let line = ema(&macd, 9);
+            if id == "schmacd_macd_div" && g_("osc") >= 0.5 {
+                let sma = |t: usize, m: usize| x.c[t + 1 - m..=t].iter().sum::<f64>() / m as f64;
+                (0..n).map(|t| if t < 9 { f64::NAN } else { sma(t, 5) - sma(t, 10) }).collect()
+            } else {
             (0..n).map(|t| if t < 35 { f64::NAN } else if id == "schmacd_macd_div" { macd[t] } else { macd[t] - line[t] }).collect()
+            }
         }
         "schmacd_rsi_div" => rsi_simple(&x.c, int("len")),
         "schmacd_stoch_div" => stoch(x, int("len"), 1).0,
@@ -755,18 +764,18 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let k = || p("k", "Swing strength: bars on each side of a swing low / high", 2., 1., 10., 1.);
     let vol = |d| p("vol", "Volume above the 20-day average, percent", d, 0., 500., 10.);
     match id {
-        "schmacd_candle_long" => return Some(vec![p("pattern", "0 = engulfing, 1 = piercing, 2 = harami, 3 = three white soldiers, 4 = engulfing harami, 5 = morning star / abandoned baby, 6 = hammer, 7 = inverted hammer, 8 = dragonfly doji, 9 = gravestone doji, 10 = white marubozu, 11 = spinning top", 0., 0., 11., 1.), k(), p("upvol", "Hammer only: 1 = rising volume on the way up also confirms (p.125)", 0., 0., 1., 1.)]),
-        "schmacd_candle_short" => return Some(vec![p("pattern", "0 = engulfing, 1 = dark cloud cover, 2 = harami, 3 = three black crows, 4 = engulfing harami, 5 = evening star / abandoned baby, 6 = shooting star, 7 = hanging man, 8 = gravestone doji, 9 = dragonfly doji, 10 = black marubozu, 11 = spinning top", 0., 0., 11., 1.), k()]),
+        "schmacd_candle_long" => return Some(vec![p("pattern", "0 = engulfing, 1 = piercing, 2 = harami, 3 = three white soldiers, 4 = engulfing harami, 5 = morning star / abandoned baby, 6 = hammer, 7 = inverted hammer, 8 = dragonfly doji, 9 = gravestone doji, 10 = white marubozu, 11 = spinning top", 0., 0., 11., 1.), k(), p("upvol", "Hammer only: 1 = rising volume on the way up also confirms (p.125)", 0., 0., 1., 1.), p("depth", "Piercing / dark cloud only: 0 = any close inside the body before, instead of beyond its middle (Rotella pdf 322-323)", 1., 0., 1., 1.)]),
+        "schmacd_candle_short" => return Some(vec![p("pattern", "0 = engulfing, 1 = dark cloud cover, 2 = harami, 3 = three black crows, 4 = engulfing harami, 5 = evening star / abandoned baby, 6 = shooting star, 7 = hanging man, 8 = gravestone doji, 9 = dragonfly doji, 10 = black marubozu, 11 = spinning top", 0., 0., 11., 1.), k(), p("depth", "Piercing / dark cloud only: 0 = any close inside the body before, instead of beyond its middle (Rotella pdf 322-323)", 1., 0., 1., 1.)]),
         "schmacd_engulf_harami_short" => return Some(vec![k()]),
         "schmacd_line_pullback" => return Some(vec![k(), p("n", "Bars in which the trend and its extremes are looked for", 100., 20., 500., 10.), p("tol", "Close to the line: percent", 0.5, 0., 5., 0.1)]),
         "schmacd_breakaway_gap" => return Some(vec![k(), vol(100.), p("days", "Days of congestion before the gap", 10., 2., 60., 1.), p("range", "Widest congestion, percent", 10., 1., 50., 1.)]),
         "schmacd_cont_gap" => return Some(vec![k(), vol(50.), p("days", "Confirming days of new extremes", 2., 1., 10., 1.), p("at_target", "1 = no sale at the projected point, the trail decides (p.103)", 0., 0., 1., 1.)]),
         "schmacd_exhaust_gap" => return Some(vec![k(), p("days", "Days for price to come back into the gap", 5., 1., 20., 1.)]),
-        "schmacd_triangle" => return Some(vec![p("type", "0 = all three, 1 = ascending, 2 = descending, 3 = symmetrical", 0., 0., 3., 1.), k(), p("flat", "Flat side: points within percent", 1., 0., 5., 0.1), p("trend", "Bars for the prior trend", 50., 5., 250., 5.)]),
+        "schmacd_triangle" => return Some(vec![p("type", "0 = all three, 1 = ascending, 2 = descending, 3 = symmetrical", 0., 0., 3., 1.), k(), p("flat", "Flat side: points within percent", 1., 0., 5., 0.1), p("trend", "Bars for the prior trend (0 = no prior-trend condition, Rotella pdf 203)", 50., 0., 250., 5.), p("target", "0 = no profit target (Rotella pdf 203-205)", 1., 0., 1., 1.), p("shape", "1 = broadening formation instead of a triangle; Rotella calls it particularly dangerous (pdf 213)", 0., 0., 1., 1.)]),
         "schmacd_cup" => return Some(vec![p("n", "Bars the cup is looked for in", 120., 30., 500., 10.), p("depth", "Deepest cup, percent of the prior advance (38; extreme 62)", 38., 10., 62., 1.), p("tol", "Rims within percent", 3., 0., 15., 0.5), p("u", "Percent of cup bars in the bottom third", 20., 0., 60., 5.), k()]),
         "schmacd_climax" => return Some(vec![vol(100.), p("days", "Closes in a row in the run", 8., 2., 20., 1.), k()]),
         "schmacd_common_gap" => return Some(vec![k(), p("len", "Days of the volume average", 20., 5., 100., 1.), p("more", "Volume increase still allowed, percent", 0., 0., 100., 5.), p("confirm", "0 = support / resistance break, 1 = 1-2-3 reversal", 0., 0., 1., 1.)]),
-        "schmacd_macd_div" => return Some(vec![k()]),
+        "schmacd_macd_div" => return Some(vec![k(), p("osc", "1 = 5-day less 10-day simple average instead of MACD (Rotella pdf 251)", 0., 0., 1., 1.)]),
         "schmacd_mhist_div" => return Some(vec![k(), p("double", "1 = double divergence only (p.163)", 0., 0., 1., 1.)]),
         "schmacd_rank" => return Some(vec![k(), p("days", "Days a breakout, RSI cross or divergence keeps its points (book silent)", 1., 1., 20., 1.)]),
         "schmacd_rsi_levels" => return Some(vec![k(), p("len", "RSI days (14; 9, 25, 7 named)", 14., 2., 50., 1.), p("lo", "Lower line (30; bear 20, bull 40)", 30., 5., 50., 5.), p("hi", "Upper line (70; bear 60, bull 80)", 70., 50., 95., 5.)]),
@@ -829,7 +838,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if ["schmacd_candle_long", "schmacd_candle_short", "schmacd_engulf_harami_short"].contains(&id) {
         let brk = id == "schmacd_engulf_harami_short";
         let pat = if brk { 4 } else { g("pattern").round() as i64 };
-        return Some(candle_trades(x, from, to, pat, g("k").round().max(1.) as usize, id != "schmacd_candle_long", brk, id == "schmacd_candle_long" && g("upvol") >= 0.5));
+        return Some(candle_trades(x, from, to, pat, g("k").round().max(1.) as usize, id != "schmacd_candle_long", brk, id == "schmacd_candle_long" && g("upvol") >= 0.5, if !brk && g("depth") < 0.5 { 0.0 } else { 0.5 }));
     }
     if ["schmacd_triangle", "schmacd_cup", "schmacd_climax"].contains(&id) {
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
@@ -1029,7 +1038,7 @@ mod tests {
         let run = |b: &[[f64; 4]], pat| {
             let col = |k: usize| b.iter().map(|r| r[k]).collect::<Vec<f64>>();
             let (o, h, l, c) = (col(0), col(1), col(2), col(3));
-            super::candle_signals(&o, &h, &l, &c, &vec![None; b.len()], &vec![0.; b.len()], pat, false, false, false).iter().position(Option::is_some)
+            super::candle_signals(&o, &h, &l, &c, &vec![None; b.len()], &vec![0.; b.len()], pat, false, false, false, 0.5).iter().position(Option::is_some)
         };
         b.extend([[130., 140.5, 129.5, 140.], [142., 144., 141., 143.]]);
         assert_eq!((run(&b, 10), run(&b, 11)), (Some(24), None));

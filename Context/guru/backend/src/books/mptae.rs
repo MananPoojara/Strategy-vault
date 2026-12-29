@@ -246,7 +246,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_russell" => vec![p("fast", "Fast MA (weeks)", 13., 2., 26., 1.), p("slow", "Slow MA (weeks)", 50., 10., 80., 1.), short],
         "mptae_tw9m" => vec![p("ma", "MA (months)", 9., 2., 24., 1.), p("roc", "ROC (months)", 12., 3., 24., 1.), short],
         "mptae_peak_trough" => vec![p("pct", "Swing size, % reversal of the close", 5., 1., 20., 0.5), short],
-        "mptae_island" => vec![p("move", "Prior move into the island, %", 5., 0., 40., 1.), p("look", "Sessions for the prior move", 20., 5., 60., 1.), short],
+        "mptae_island" => vec![p("move", "Prior move into the island, %", 5., 0., 40., 1.), p("look", "Sessions for the prior move", 20., 5., 60., 1.), short, p("bars", "Most sessions the island may last (Rotella pdf 317 shows three)", 1., 1., 10., 1.)],
         "mptae_roc9m20" => vec![p("roc", "ROC, months", 9., 3., 24., 1.), p("level", "Level, % (buy at minus, sell at plus)", 20., 5., 50., 1.), short],
         "mptae_roc18m50" => vec![p("roc", "ROC, months", 18., 3., 36., 1.), p("level", "Sell level, %", 50., 10., 150., 5.)],
         "mptae_roc_ma" => vec![p("roc", "ROC, sessions", 12., 2., 60., 1.), p("ma", "Average of the ROC, sessions", 10., 2., 60., 1.), short],
@@ -374,7 +374,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             states(x, from, to, &st, long_only, [&format!("price and ROC above their {mn}-month averages"), &format!("price and ROC below their {mn}-month averages")])
         }
         "mptae_peak_trough" => states(x, from, to, &peak_trough(c, g("pct") / 100.), long_only, ["higher trough, then a close above the last peak", "lower peak, then a close below the prior trough"]),
-        "mptae_island" => island(x, from, to, g("move") / 100., u("look"), !long_only),
+        "mptae_island" => island(x, from, to, g("move") / 100., u("look"), !long_only, u("bars").max(1)),
         "mptae_roc9m20" => {
             let (rn, lv) = (u("roc"), g("level"));
             let r = on_ends(&mo, c, |v| (0..v.len()).map(|i| if i >= rn { 100. * (v[i] / v[i - rn] - 1.) } else { f64::NAN }).collect());
@@ -632,13 +632,20 @@ fn joint(c: &[f64], cm: &[f64], k: &[f64], km: &[f64], near: usize) -> Vec<Optio
 }
 
 /// p.217-218: one bar with a gap on each side, after a move of at least `mv` over `look` sessions.
-fn island(x: &Ctx, from: usize, to: usize, mv: f64, look: usize, shorts: bool) -> Vec<Trade> {
+fn island(x: &Ctx, from: usize, to: usize, mv: f64, look: usize, shorts: bool, bars: usize) -> Vec<Trade> {
     let (mut out, mut cur, mut edge) = (vec![], None::<Trade>, 0.0);
     for i in from.max(look + 2)..=to {
-        let k = i - 1; // the island bar
-        let moved = x.c[k - 1] / x.c[k - 1 - look] - 1.;
-        let bottom = x.h[k] < x.l[k - 1] && x.l[i] > x.h[k] && moved <= -mv;
-        let top = x.l[k] > x.h[k - 1] && x.h[i] < x.l[k] && moved >= mv;
+        // the island is the 1..=bars sessions before i: gap into it, gap out of it on i (shortest first)
+        let (mut bottom, mut top, mut low, mut high) = (false, false, f64::NAN, f64::NAN);
+        for n in 1..=bars {
+            if i < look + 1 + n { break; }
+            let s = i - n;
+            let (lo, hi) = (s..i).fold((f64::MAX, f64::MIN), |a, j| (a.0.min(x.l[j]), a.1.max(x.h[j])));
+            let moved = x.c[s - 1] / x.c[s - 1 - look] - 1.;
+            let b = hi < x.l[s - 1] && x.l[i] > hi && moved <= -mv;
+            let t = lo > x.h[s - 1] && x.h[i] < lo && moved >= mv;
+            if b || t { (bottom, top, low, high) = (b, t, lo, hi); break; }
+        }
         if let Some(t) = cur.as_ref() {
             let out_now = if t.dir > 0. { top || x.c[i] < edge } else { bottom || x.c[i] > edge };
             if out_now {
@@ -646,7 +653,7 @@ fn island(x: &Ctx, from: usize, to: usize, mv: f64, look: usize, shorts: bool) -
             }
         }
         if cur.is_none() && (bottom || (top && shorts)) {
-            edge = if bottom { x.l[k] } else { x.h[k] };
+            edge = if bottom { low } else { high };
             cur = Some(open(if bottom { 1. } else { -1. }, i, x.c[i]));
         }
     }
