@@ -47,7 +47,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let (fill, stop, tgt) = if d < 0. { (x.c[t], hh, ll - height) } else { (x.c[t], ll, hh + height) };
                     // retrace: the extreme of the 20 bars before the left gap; no trade when the close is already past it
                     let tgt = if !retrace { tgt } else if d < 0. { x.l[a.saturating_sub(20)..a].iter().copied().fold(f64::MAX, f64::min) } else { x.h[a.saturating_sub(20)..a].iter().copied().fold(f64::MIN, f64::max) };
-                    if retrace && (tgt - fill) * d <= 0. { continue; }
+                    if retrace && (tgt - fill) * d <= 0. { break; } // the island is the default's; no room = no trade
                     pos = Some((d, t, fill, stop, tgt, a));
                     break;
                 }
@@ -88,5 +88,17 @@ mod tests {
         // retracement target = the 18.8 low of the rise into the island (height target here is 21, already passed at entry)
         let near = run(ID, &x, 0, r.len() - 1, &Params::from([("target".to_string(), 1.)])).unwrap();
         assert!(near[0].reason == "target" && (near[0].exit_px - 18.8).abs() < 1e-9, "{} {}", near[0].exit_px, near[0].reason);
+        // a second matching left gap further back must not be tried when the nearer island has no room
+        let mut two: Vec<(f64, f64, f64, f64)> = (0..6).map(|_| (10., 10.2, 9.8, 10.)).collect();
+        two.extend((0..4).map(|i| { let v = 22.3 + 0.1 * i as f64; (v, v + 0.2, v - 0.2, v) })); // bar 6: a far left gap with room below
+        // overlapping steps down (no gap), then 20 flat bars so the far gap's own 20 bars stay out of the nearer one's
+        two.extend([(22., 22.6, 21.2, 21.4), (21.4, 21.6, 20.2, 20.4), (20.4, 20.6, 19.2, 19.4)]);
+        two.extend((0..20).map(|_| (19., 19.5, 18.8, 19.)));
+        for _ in 0..3 { two.push((22.5, 23., 22., 22.5)); }                   // bar 33: the nearer left gap
+        two.push((17., 17.5, 16.5, 17.));                                     // bar 36: second gap, close under the 18.8 low
+        let r: Vec<Row> = two.iter().enumerate().map(|(i, v)| Row { ticker: r[0].ticker.clone(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: v.0, high: v.1, low: v.2, close: v.3, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, r.len() - 1, &Params::from([("target".to_string(), 1.)])).unwrap();
+        assert!(t.is_empty(), "{:?}", t.iter().map(|t| (t.signal_i, t.legs[0].i, t.exit_px)).collect::<Vec<_>>());
     }
 }

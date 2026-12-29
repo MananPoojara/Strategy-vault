@@ -79,7 +79,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
-        "cfwtab_ma918" => Some(vec![p("slope", "1 = a cross counts only when both averages move with the trade (Dow Theory & charting course p.693)", 0., 0., 1., 1.)]),
+        "cfwtab_ma918" => Some(vec![p("slope", "1 = a cross counts only when both averages move with the trade (Dow Theory & charting course p.693); a cross that fails the test is ignored, so the old position stays open (our reading: the page prints only when to buy and sell)", 0., 0., 1., 1.)]),
         "cfwtab_chan" => Some(vec![p("len", "Channel bars (SPF 4: 50; weekly test: 10)", 50., 2., 200., 1.), p("weekly", "Weekly bars (1) - the book's second test", 0., 0., 1., 1.)]),
         "cfwtab_se4" => Some(vec![p("weekly", "Weekly bars (1 = book) / daily (0)", 1., 0., 1., 1.)]),
         "cfwtab_ukr" => Some(vec![p("bsi", "Bars held after entry (book optimum 8)", 8., 1., 30., 1.), p("ll", "Low look-back (book 10)", 10., 1., 50., 1.)]),
