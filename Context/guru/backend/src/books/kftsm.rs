@@ -3128,13 +3128,6 @@ mod tests {
         assert_eq!((t[2].legs[0].i, t[2].exit_i), (111, 134));
         assert!((t[2].exit_px - 93.45108168401693).abs() < 1e-9);
     }
-}
-
-// Instrument admission: lane R1-1116 (R4 #297/#339): Hutson triple smoothing and the Kaufman moving channel, each with 4 labelled unstated details.
-pub const ADMISSION_R1: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && matches!(def.id, "kftsm_trix" | "kftsm_moving_channel"),
-    label: "Kaufman describes both rules on futures and stocks without naming a market; daily bars of indices, ETFs and stocks, US and India, are a declared application. Adapted: 5 unstated details each (honest count, R4 #400/#408), labelled on the card.",
-    basis: "New Trading Systems and Methods 4th ed. p.273 (triple smoothing), p.135 (moving channel); R4 #297/#339; independent check authors/relax-339/R1/w/r1_ref.py",
     #[test]
     fn r4_1218_options_change_only_what_they_say() {
         let mut r = rows(120);
@@ -3158,4 +3151,12 @@ pub const ADMISSION_R1: crate::instrument_policy::Admission = crate::instrument_
         let t = run("kftsm_pivot_reverse", &x, 0, 4, &Params::from([("channel".to_string(), 1.)])).unwrap();
         assert!(t.len() == 1 && t[0].dir > 0. && t[0].entry_kind == "stop", "{t:?}");
     }
+}
+
+// Instrument admission: lane R1-1116 (R4 #297/#339): Hutson triple smoothing and the Kaufman moving channel, each with 4 labelled unstated details.
+pub const ADMISSION_R1: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && matches!(def.id, "kftsm_trix" | "kftsm_moving_channel"),
+    label: "Kaufman describes both rules on futures and stocks without naming a market; daily bars of indices, ETFs and stocks, US and India, are a declared application. Adapted: 5 unstated details each (honest count, R4 #400/#408), labelled on the card.",
+    basis: "New Trading Systems and Methods 4th ed. p.273 (triple smoothing), p.135 (moving channel); R4 #297/#339; independent check authors/relax-339/R1/w/r1_ref.py",
+
 };
