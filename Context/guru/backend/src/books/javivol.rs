@@ -30,14 +30,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 /// Black-Scholes price without dividends; delta is N(d1) for the call, N(d1) - 1 for the put.
-fn bs(put: bool, s: f64, k: f64, t: f64, r: f64, v: f64) -> (f64, f64) {
+pub(crate) fn bs(put: bool, s: f64, k: f64, t: f64, r: f64, v: f64) -> (f64, f64) {
     let d1 = ((s / k).ln() + (r + 0.5 * v * v) * t) / (v * t.sqrt());
     let call = s * ncdf(d1) - k * (-r * t).exp() * ncdf(d1 - v * t.sqrt());
     if put { (call - s + k * (-r * t).exp(), ncdf(d1) - 1.0) } else { (call, ncdf(d1)) }
 }
 
 /// Implied volatility by bisection; None when the price is outside the model's range.
-fn implied(put: bool, px: f64, s: f64, k: f64, t: f64, r: f64) -> Option<f64> {
+pub(crate) fn implied(put: bool, px: f64, s: f64, k: f64, t: f64, r: f64) -> Option<f64> {
     let (mut lo, mut hi) = (0.001, 5.0);
     if px <= bs(put, s, k, t, r, lo).0 || px >= bs(put, s, k, t, r, hi).0 { return None; }
     for _ in 0..60 {
@@ -48,10 +48,10 @@ fn implied(put: bool, px: f64, s: f64, k: f64, t: f64, r: f64) -> Option<f64> {
 }
 
 /// Last DTB3 print in the ten bars before bar i (never the day's own), as a fraction; a bond-market holiday is skipped.
-fn rate_before(tb: &[f64], i: usize) -> Option<f64> { (i.saturating_sub(10)..i).rev().map(|k| tb[k]).find(|r| r.is_finite()).map(|r| r / 100.0) }
+pub(crate) fn rate_before(tb: &[f64], i: usize) -> Option<f64> { (i.saturating_sub(10)..i).rev().map(|k| tb[k]).find(|r| r.is_finite()).map(|r| r / 100.0) }
 
 /// A real quote: an ask, and a bid (0 is a quoted price) not above it. No volume is asked for and no model price is used.
-fn quoted(q: &crate::options::Q) -> bool { q.bid >= 0.0 && q.ask > 0.0 && q.ask >= q.bid }
+pub(crate) fn quoted(q: &crate::options::Q) -> bool { q.bid >= 0.0 && q.ask > 0.0 && q.ask >= q.bid }
 
 /// Mondays to Fridays after day number `a` up to and including `b`.
 fn weekdays(a: i64, b: i64) -> i64 { (a + 1..=b).filter(|d| (d + 2).rem_euclid(7) < 5).count() as i64 }
