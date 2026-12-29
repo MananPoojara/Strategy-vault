@@ -613,7 +613,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: NOTE_OS, claim: None },
     StrategyDef { id: "schmacd_ma_pullback", name: "Chua pullback to the 20-day EMA in the trend", group: "Day Trade Your Way to Financial Freedom",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
-            r#"S|Uptrend: 20 EMA above 50 EMA (p.156, Fig. 9.3); option trend = 1: the slope of the 20 EMA (p.154, Fig. 9.1)"#,
+            r#"F|Uptrend: 20 EMA above 50 EMA (p.156, Fig. 9.3); option trend = 1: the slope of the 20 EMA (p.154, Fig. 9.1)"#,
             r#"E|"a pullback to this line could be a chance to add to a long position" (p.156), shorts mirrored"#,
             r#"X|"A break below the moving average line could be a trigger to exit long positions and go short" (p.156). By default the card only EXITS and leaves out "and go short"; option reverse = 1 is the printed sentence in full. The same line used alone as stop-and-reverse (p.154-156) is the card capttm_price_ma with short = 1"#],
         notes: NOTE_OS, claim: None },
