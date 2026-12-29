@@ -2378,6 +2378,11 @@ mod tests {
                     assert_eq!(policy(d).requirement,"options_underlying");
                     continue;
                 }
+                if matches!(d.id,"fgsmc_max_pain"|"fgsmc_premium_ratio") { // R4 #1192: needs option data, held for SPY, QQQ, IWM only
+                    for t in ["SPY","QQQ","IWM"] {assert!(check(d,t,false).is_none(),"{t}");}
+                    for t in ["SPX","NIFTY 50","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{t}");}
+                    continue;
+                }
                 if d.id=="jcmtt_high_fade" { // R4 #1044: US stocks only (a 25-cent stop)
                     assert_eq!(policy(d).requirement,"individual_stock");
                     for t in ["SPY","NIFTY 50"] {assert!(check(d,t,false).is_some(),"{t}");}
