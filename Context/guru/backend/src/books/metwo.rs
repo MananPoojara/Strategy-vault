@@ -10,6 +10,8 @@ use crate::books::apta::ema;
 
 pub const BOOK: &str = "metwo";
 pub const REVIEWED: &[&str] = &["metwo_macd_sar", "metwo_rsi50_sar", "metwo_roc_sar", "mewwot_spike_rev"];
+pub const TBOND_OCT: &str = "mewwot_tbond_oct";
+pub const BALANCE: &str = "mewwot_balance_step";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const TEST: &str = "F|Test method (p.62-63): \"Trades were executed on the close\"; \"No stops were used\"; stop and reverse; nine futures markets, 10 years of daily continuous data from April 2, 1984, to March 31, 1994";
@@ -43,6 +45,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
                      "F|The DJIA-stock test used spikes of 0.1-0.4 percent and close-to-close reversals of 0.1-0.4 percent (p.132): options"],
             notes: "Etzkorn's illustration in an anthology he edited; the printed test is an average over a small parameter grid on the 30 Dow stocks (1990-2000). [Declared readings, not from the book] one position at a time (signals during a trade are ignored); fills at the close; indices, ETFs and stocks, US and India, are a declared application (book: Dow stocks).",
             claim: None },
+        StrategyDef { id: TBOND_OCT, name: "T-bond late October: long 23 Oct close to 31 Oct close", group: "What Works in Online Trading · Seasonal tendencies (pdf p.150-151)",
+            session: 0, dir: "Long", status: Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "mewwot",
+            rules: &["F|\"December T-Bonds have closed higher on or about October 31 than on or about October 23 for the past 15 years.\" (pdf p.151)",
+                     "E|Buy at the close of October 23 (no session: the next one)", "X|Sell at the close of October 31 (no session: the last one before)", "X|No stop is printed; none is used"],
+            notes: "[3 unstated choices] close-to-close fills; a closed entry day moves forward and a closed exit day back; the back-adjusted continuous contract stands for the December contract. \
+The printed 15-year record holds on the continuous contract for 1985-1999 (15 of 15 up) but not after publication: 9 of 20 up in 2000-2019.", claim: None },
+        StrategyDef { id: BALANCE, name: "Daily balance step turn with ECO filter, 78-minute HiLo Activator", group: "What Works in Online Trading · A matter of timing, Robert Krausz (pdf p.158-164)",
+            session: 0, dir: "Long/Short", status: Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "mewwot",
+            rules: &["F|78-minute bars (one fifth of the session). Daily balance step = 5-day average of the daily closes. ECO(26,5) = EMA26(EMA5(C-O)) / EMA26(EMA5(H-L)) x 100 on the 78-minute bars. HiLo Activator of 21 bars (pdf p.161-163)",
+                     "E|Short at the close of the day the daily balance step turns down, with the close below it, the ECO below zero and the HiLo Activator above price (\"a short sell signal ... occurred on the close\", p.163); long as the mirror",
+                     "X|Out at a 78-minute close that is beyond BOTH the HiLo Activator and the balance step by more than a point (\"take profits when price penetrates the balance step and the HiLo Activator by more than a point\", p.163-164)",
+                     "F|Re-entry is the same entry rule again (p.164); no other stop is printed"],
+            notes: "[4 unstated choices] the long side is the mirror; one point of the book's 80-dollar stock = 1.25% of price; a turn = the average falls (rises) today and did not the day before; the exit is taken at the 78-minute close. \
+The HiLo Activator compares each close with the previous bar's average, as the other Gann cards do. The book shows one stock (America Online, 1999-2000); this runs on SPX and SPY 1-minute data, a declared adaptation.", claim: None },
         nt("metwo_stoch_obos", "Stochastic overbought/oversold, initial penetration or retracement", "Ch.5 · Simple tests (p.63-65, Table 5.1)",
            "only averages over a grid of lengths (4-64) and zones (5/95-45/55) are printed; no single setting is given",
            &["E|\"Buy when the indicator became oversold, sell when the indicator became overbought\" (p.62)"]),
@@ -57,6 +73,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "metwo_rsi50_sar" => ("metwo_sar", "Etzkorn oscillator stop-and-reverse tests", "RSI 50"),
         "metwo_roc_sar" => ("metwo_sar", "Etzkorn oscillator stop-and-reverse tests", "ROC"),
         "mewwot_spike_rev" => ("mewwot_spike_rev", "Etzkorn spike-reversal day", "3% / 8 days"),
+        BALANCE => (BALANCE, "Krausz balance step", "78-minute"),
+        TBOND_OCT => (TBOND_OCT, "T-bond late-October seasonal", "Oct 23-31"),
         _ if id.starts_with("metwo_") || id.starts_with("mewwot_") => ("metwo_nt", "Etzkorn (held)", "-"),
         _ => return None,
     })
@@ -69,16 +87,25 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("slow", "Long EMA (S&P 24; average 30; standard 26)", 24., 3., 120., 1.), p("signal", "Signal EMA (S&P 13; average 12; standard 9)", 13., 2., 60., 1.)],
         "metwo_rsi50_sar" => vec![p("n", "RSI days (S&P 64; average 41)", 64., 4., 100., 1.)],
         "metwo_roc_sar" => vec![p("n", "ROC days (S&P 32; average 36)", 32., 4., 100., 1.)],
+        TBOND_OCT => vec![],
+        BALANCE => vec![p("point", "\"More than a point\" as % of price (book: 1 point on an 80-dollar stock = 1.25)", 1.25, 0., 5., 0.25)],
         "mewwot_spike_rev" => vec![p("spike", "Spike: high above (low below) yesterday's by % (Fig 5.15: 3; test 0.1-0.4)", 3., 0.1, 10., 0.1),
-            p("rev", "Close beyond yesterday's close by % (Fig 5.15: 0; test 0.1-0.4)", 0., 0., 2., 0.1), p("hold", "Trading days held after the entry day (book 8)", 8., 1., 20., 1.)],
+            p("rev", "Close beyond yesterday's close by % (Fig 5.15: 0; test 0.1-0.4)", 0., 0., 2., 0.1), p("hold", "Trading days held after the entry day (book 8)", 8., 1., 20., 1.),
+            p("exit", "Exit: 0 = after the days held (book test); 1 = volatility trailing stop, half the 8-day average true range plus 0.5% of the last close from that close (p.225-229)", 0., 0., 1., 1.)],
         _ if id.starts_with("metwo_") || id.starts_with("mewwot_") => vec![],
         _ => return None,
     })
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !REVIEWED.contains(&id) || from > to || to >= x.r.len() { return None; }
+    if !(reviewed(id) || id == TBOND_OCT || id == BALANCE) || from > to || to >= x.r.len() { return None; }
     if id == "mewwot_spike_rev" { return Some(spike_rev(x, from, to, p)); }
+    if id == BALANCE {
+        let Some(m) = x.minutes else { return Some(vec![]) };
+        let days: Vec<Vec<(f64, f64, f64, f64)>> = (0..=to).map(|i| m.day(&x.r[i].date).map_or(vec![], |d| bars78(&d))).collect();
+        return Some(balance(x, &days, from, to, p.get("point").copied().unwrap_or(1.25) / 100.));
+    }
+    if id == TBOND_OCT { return Some(tbond_oct(x, from, to)); }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.) as usize;
     let n = x.c.len();
     // the oscillator minus its equilibrium level: > 0 bullish side, < 0 bearish side
@@ -115,17 +142,110 @@ fn spike_rev(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let sp = p.get("spike").copied().unwrap_or(3.) / 100.;
     let rv = p.get("rev").copied().unwrap_or(0.) / 100.;
     let hold = p.get("hold").copied().unwrap_or(8.).round().max(1.) as usize;
+    let trail = p.get("exit").copied().unwrap_or(0.) == 1.;
     let (mut out, mut i) = (vec![], from.max(1));
     while i <= to {
         let hi = x.h[i] > x.h[i - 1] * (1. + sp) && x.c[i] < x.c[i - 1] * (1. - rv);
         let lo = x.l[i] < x.l[i - 1] * (1. - sp) && x.c[i] > x.c[i - 1] * (1. + rv);
         if !(hi || lo) { i += 1; continue; }
         let d = if lo { 1. } else { -1. };
-        let e = (i + hold).min(to);
-        out.push(Trade { dir: d, legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: e, exit_px: x.c[e], reason: if i + hold <= to { format!("{hold} days held") } else { "open".into() },
-            entry_kind: "close", signal_i: e, open: i + hold > to, exits: vec![] });
+        let (e, px, why, open) = if trail { atr_stop(x, i, to, d) } else {
+            let e = (i + hold).min(to);
+            (e, x.c[e], if i + hold <= to { format!("{hold} days held") } else { "open".into() }, i + hold > to)
+        };
+        out.push(Trade { dir: d, legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: e, exit_px: px, reason: why, entry_kind: "close", signal_i: e, open, exits: vec![] });
         i = e + 1;
     }
+    out
+}
+
+/// One trade a year: in at the close of the first session from 23 Oct, out at the close of the last session up to 31 Oct.
+fn tbond_oct(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let d = |i: usize| x.r[i].date.as_str();
+    let mut out = vec![];
+    for i in from.max(1)..=to {
+        let y = &d(i)[..4];
+        let (start, end) = (format!("{y}-10-23"), format!("{y}-10-31"));
+        if !(d(i) >= start.as_str() && d(i) < end.as_str() && d(i - 1) < start.as_str()) { continue; }
+        let mut e = i;
+        while e < to && d(e + 1) <= end.as_str() { e += 1; }
+        let done = d(e) == end || e < to;
+        out.push(Trade { dir: 1., legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: e, exit_px: x.c[e], reason: if done { "31 October (close)".into() } else { "open".into() },
+            entry_kind: "close", signal_i: i, open: !done, exits: vec![] });
+    }
+    out
+}
+
+/// Stridsman's fourth trailing stop (p.225-229), set anew each day from the previous close: (i, price, reason, open).
+fn atr_stop(x: &Ctx, entry: usize, to: usize, d: f64) -> (usize, f64, String, bool) {
+    let tr = |j: usize| if j == 0 { x.h[0] - x.l[0] } else { x.h[j].max(x.c[j - 1]) - x.l[j].min(x.c[j - 1]) };
+    for k in entry + 1..=to {
+        if k < 8 { continue; }
+        let atr = (k - 8..k).map(tr).sum::<f64>() / 8.;
+        let level = x.c[k - 1] - d * (0.5 * atr + 0.005 * x.c[k - 1].abs());
+        if d * ((if d > 0. { x.l[k] } else { x.h[k] }) - level) <= 0. {
+            let px = if d > 0. { x.o[k].min(level) } else { x.o[k].max(level) };
+            return (k, px, "Volatility trailing stop".into(), false);
+        }
+    }
+    (to, x.c[to], "open".into(), true)
+}
+
+/// The session's 1-minute bars (from 09:30) as 78-minute bars (open, high, low, close).
+fn bars78(m: &[crate::intraday::Bar1]) -> Vec<(f64, f64, f64, f64)> {
+    let mut out: Vec<(f64, f64, f64, f64)> = vec![];
+    let mut slot = None;
+    for b in m {
+        let s = b.m.saturating_sub(570) / 78;
+        match out.last_mut() {
+            Some(o) if slot == Some(s) => { o.1 = o.1.max(b.h); o.2 = o.2.min(b.l); o.3 = b.c; }
+            _ => { out.push((b.o, b.h, b.l, b.c)); slot = Some(s); }
+        }
+    }
+    out
+}
+
+/// Krausz (p.158-164): entry at the close of the day the 5-day balance step turns, exit on a 78-minute close through step and HiLo.
+fn balance(x: &Ctx, days: &[Vec<(f64, f64, f64, f64)>], from: usize, to: usize, pt: f64) -> Vec<Trade> {
+    let step: Vec<f64> = (0..=to).map(|i| if i >= 4 { x.c[i - 4..=i].iter().sum::<f64>() / 5. } else { f64::NAN }).collect();
+    let (mut hs, mut ls) = (std::collections::VecDeque::new(), std::collections::VecDeque::new());
+    let avg = |q: &std::collections::VecDeque<f64>| if q.len() == 21 { q.iter().sum::<f64>() / 21. } else { f64::NAN };
+    let a = |n: f64| 2. / (n + 1.);
+    let (mut e5n, mut e5d, mut e26n, mut e26d, mut n, mut state) = (0., 0., 0., 0., 0usize, 0i8);
+    let (mut out, mut cur) = (vec![], None::<Trade>);
+    for i in 0..=to {
+        for &(o, h, l, c) in &days[i] {
+            let (up, dn) = (avg(&hs), avg(&ls));
+            if up.is_finite() {
+                if c > up { state = 1; } else if c < dn { state = -1; }
+            }
+            let line = if state == 1 { dn } else { up };
+            if let Some(t) = cur.as_ref() {
+                let (d, x_pt) = (t.dir, pt * c);
+                if i > t.legs[0].i && state != 0 && d * (line - c) > x_pt && d * (step[i - 1] - c) > x_pt {
+                    let mut t = cur.take().unwrap();
+                    t.exit_i = i; t.exit_px = c; t.signal_i = i; t.reason = "through the HiLo Activator and the balance step".into(); out.push(t);
+                }
+            }
+            hs.push_back(h); ls.push_back(l);
+            if hs.len() > 21 { hs.pop_front(); ls.pop_front(); }
+            let (co, hl) = (c - o, h - l);
+            if n == 0 { e5n = co; e5d = hl; e26n = co; e26d = hl; } else {
+                e5n += a(5.) * (co - e5n); e5d += a(5.) * (hl - e5d);
+                e26n += a(26.) * (e5n - e26n); e26d += a(26.) * (e5d - e26d);
+            }
+            n += 1;
+        }
+        if cur.is_some() || i < from.max(6) || i >= to || days[i].is_empty() || n < 100 || e26d <= 0. { continue; }
+        for d in [1., -1.] {
+            // the step's change is (close - close 5 days back) / 5; subtracting two averages turns a flat step into +-1e-13
+            let turned = d * (x.c[i] - x.c[i - 5]) > 0. && d * (x.c[i - 1] - x.c[i - 6]) <= 0.;
+            if turned && d * (x.c[i] - step[i]) > 0. && d * e26n > 0. && f64::from(state) == d {
+                cur = Some(Trade { dir: d, legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: i, exit_px: x.c[i], reason: String::new(), entry_kind: "close", signal_i: i, open: false, exits: vec![] });
+            }
+        }
+    }
+    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
     out
 }
 
@@ -137,3 +257,24 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     label: "Mark Etzkorn ran these oscillator tests on nine futures markets (1984-1994) and printed the best lengths per market; the S&P 500 row is the default. Runs on indices, ETFs and stocks, US and India, are a declared application, not the author's test. Cash-index shorts are hypothetical exposure.",
     basis: "Mark Etzkorn, Trading with Oscillators (Wiley 1997), Ch.5 Simple Tests (p.62-69): MACD signal-line crossover, RSI 50-line and ROC equilibrium crossings as stop-and-reverse systems on the close (Tables 5.2-5.3, S&P 500 lengths by default), and his spike-reversal day rule in What Works in Online Trading (2001, p.125-132: 3% spike, out after eight days). Reviewed in authors/etzkorn/admission/SOURCE-CONTRACT.md with independent chronological ledgers; no costs.",
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Row;
+    #[test]
+    fn minutes_group_into_78_minute_bars() {
+        let m = |m, c| crate::intraday::Bar1 { m, o: c, h: c + 1., l: c - 1., c };
+        assert_eq!(bars78(&[m(570, 10.), m(647, 12.), m(648, 11.)]), vec![(10., 13., 9., 12.), (11., 12., 10., 11.)]);
+    }
+    #[test]
+    fn tbond_october_takes_the_next_day_in_and_the_last_day_out() {
+        // 2004: 23 and 31 October fall on a weekend
+        let r: Vec<Row> = [("2004-10-22", 100.), ("2004-10-25", 101.), ("2004-10-29", 103.), ("2004-11-01", 90.), ("2005-10-21", 100.), ("2005-10-24", 102.)]
+            .iter().map(|&(d, c)| Row { ticker: "T".into(), date: d.into(), open: c, high: c, low: c, close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(TBOND_OCT, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].open), (1, 2, false));
+        assert_eq!((t[1].legs[0].i, t[1].exit_i, t[1].open), (5, 5, true));
+    }
+}

@@ -158,7 +158,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("max_lh", "Maximum lower highs before the pivot", 5.0, 1.0, 8.0, 1.0), p("valid", "Days the entry order works", 2.0, 1.0, 3.0, 1.0)],
         "dlost_bow_tie" => vec![p("fast", "Simple MA length", 10.0, 5.0, 20.0, 1.0), p("mid", "Middle EMA length", 20.0, 10.0, 30.0, 1.0),
             p("slow", "Slow EMA length", 30.0, 20.0, 50.0, 1.0), p("shift", "Down-order to up-order within N days (book: 'ideally three to four')", 4.0, 1.0, 10.0, 1.0),
-            p("max_wait", "Lower low within N bars of the shift (TS Max_Wait)", 20.0, 5.0, 40.0, 1.0)],
+            p("max_wait", "Lower low within N bars of the shift (TS Max_Wait)", 20.0, 5.0, 40.0, 1.0),
+            p("exit_days", "Also out at the close N days after entry (Etzkorn ed., What Works in Online Trading p.181: \"exit in two to six days\"; 0 = off)", 0.0, 0.0, 6.0, 1.0)],
         "dlost_oss" => return Some(vec![p("fast", "Oscillator fast SMA", 3.0, 2.0, 5.0, 1.0), p("slow", "Oscillator slow SMA", 10.0, 5.0, 20.0, 1.0),
             p("days", "Consecutive oscillator days", 5.0, 3.0, 8.0, 1.0), p("adx_n", "ADX / DMI length (Wilder)", 14.0, 7.0, 28.0, 1.0),
             p("adx_min", "ADX level of a trend", 30.0, 20.0, 40.0, 5.0), p("hold", "Exit on the close N days after entry (book 3-7; tested 7)", 7.0, 3.0, 7.0, 1.0), side()]),
@@ -226,7 +227,7 @@ fn hv256(c: &[f64], n: usize) -> Vec<f64> {
 struct Order { dir: f64, level: f64, stop: f64, signal: usize }
 
 /// Landry position management on a sequence of working orders (one position at a time).
-fn manage(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64, max_risk: f64) -> Vec<Trade> { manage_ep6(x, from, to, orders, tick, max_risk, false) }
+fn manage(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64, max_risk: f64) -> Vec<Trade> { manage_ep6(x, from, to, orders, tick, max_risk, false, 0) }
 
 /// One bar of a Landry position (EP6, lane K62: cloned to walk an order-dependent bar on its real 1-minute path).
 /// e = NaN until the entry fills on the entry bar; `void`: the fill was at or beyond the stop (no trade possible).
@@ -238,7 +239,7 @@ struct Lp { e: f64, stop: f64, target: f64, half: bool, half_now: bool, closed: 
 /// reach its level (at the minute's open on a gap), the stop and target as the minutes reach them. [Declared reading] When the
 /// minutes take the half off first, the stop on the rest stays where it was for the rest of that bar and moves to breakeven
 /// from the next bar (the daily rule's timing). Every other bar, and days without minutes, keep the daily rules below.
-fn manage_ep6(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64, max_risk: f64, on: bool) -> Vec<Trade> {
+fn manage_ep6(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64, max_risk: f64, on: bool, hold: usize) -> Vec<Trade> {
     use crate::intraday_ep6::{bar_segs, resolve_conv, Day, Ev, Seg};
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out = Vec::new();
@@ -361,6 +362,12 @@ fn manage_ep6(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64,
             };
             od_mark = od_mark.worst(day);
             if k == i && (s.e.is_nan() || s.void) { break; }
+            if hold > 0 && !s.closed && k >= i + hold {
+                let w = if s.half { 0.5 } else { 1.0 };
+                s.why = "Time exit";
+                s.exits.push((k, c[k], w));
+                s.closed = true;
+            }
             if s.closed || k >= to { break; }
             k += 1;
         }
@@ -507,7 +514,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
     }
     // one position at a time; when both sides have an order on a bar the earlier-listed (long) is tried first
-    Some(manage_ep6(x, from, to, &orders, tick, max_risk, crate::intraday_ep6::on(id, p)))
+    let hold = if id == "dlost_bow_tie" { u("exit_days") } else { 0 };
+    Some(manage_ep6(x, from, to, &orders, tick, max_risk, crate::intraday_ep6::on(id, p), hold))
 }
 
 // ------------------------------------------------------------------ Chapter 10 systems (on the close)
