@@ -3,9 +3,12 @@
 //! Independent reference authors/catalog-1214/K2w/mcmil_ref.py (no mismatch; it takes the same readings, so it checks the coding only); #175 share K2w/mcmil_bothlevels_share.txt; HELD. Daily rule on the Norgate E-mini S&P 500 continuous contract (&ES) and the big S&P (&SP) with the Norgate T-bond contract (&ZB)
 //! joined by exact date as the second series (same join as rgc_im_sp_tbond); registered in futures.rs.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
-use super::rbtie::mk;
+use super::{mcmop, rbtie::mk};
 
-pub const REVIEWED: &[&str] = &["mcmil_tbond_sp"];
+pub const REVIEWED: &[&str] = &["mcmil_tbond_sp", PCR];
+pub const PCR: &str = "mcmil_pcr";
+
+const PCR_NOTE: &str = "[3 unstated choices, UNVERIFIED] The book says to read any local maximum of the moving average as a buy signal and any local minimum as a sell signal (pdf p.119), with the 21-day average of the equity-only ratio (55-day for the longer view, p.115; Figure 3.8). Choices: (1) a turn counts once the average has not been passed for 10 days (p.129 speaks of waiting 'a full 10 days'), higher or lower than the 10 days before as well; (2) the order fills at the next open; (3) the position is held until the opposite signal, which reverses it. The book's computer forecast of an impending turn (pp.129-130) is not covered. Data: CBOE equity-only put/call ratio, 17 Oct 2003 to 4 Oct 2019 only. The book trades the index or its options; here the index itself, long or short. No performance figures are printed for the ratio.";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Held, no results published (R4 #516, REV-1221d): the stop in force and the new trailing level fall inside the same daily bar on far more than 5 percent of the trades, and the order chosen moves the result by a factor that is not small (saved share and both orders: authors/catalog-1214/K2w/mcmil_bothlevels_share.txt, #175/#494); and six card-specific unstated choices are counted, over the four allowed (R4 #339, #400).] Declared readings, numbered one per item: (1) the stop in force at the open of a day is tested first (a gap through it fills at the open, otherwise at the stop) and the trailing stop is raised from that day's extreme only after that test: the book gives no intraday order and a daily bar cannot show it; (2) Norgate's daily open and close stand for the day-session open and close of Table 4.1; (3) the text says the 10-year T-note (TY) but Table 4.1 says the T-bond: the T-bond (&ZB) is used (the T-note &ZN is held and would be a second reading); (4) the six-day change needs a T-bond bar on both dates (exact-date join); (5) a position held when the OPPOSITE divergence appears is closed at that close and reversed at the next open (the book says only exit if in agreement, hold if still opposite); (6) after a same-day stop-out the position is re-entered at the next open if the two are still divergent (the book never says to re-enter). Book-printed results, Table 4.4 (3/20/96 to 1/26/98, two S&P contracts, printed drawdown): the big S&P (&SP_CCB, 1982-2020) is held and covers that window; a private reference run there lines up on most printed dates (stop days -2,500 against the printed -2,522, which includes 20 cents slippage) with some magnitudes apart, and the printed rows do not settle the order of the stop and the trail alone; no own totals are published while the card is held. The card is registered on &ES (Sep 1997 on) and on &SP.";
@@ -16,15 +19,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"compare the T-bond front month futures closing prices with the closing prices six trading days ago. Make the same comparison for S&P front month futures. ... T-bonds have risen over the six days, and S&Ps have fallen, then buy S&Ps at the day session open. ... T-bonds have fallen over the six days, and S&Ps have risen, then sell S&Ps at the day session open.\" (Table 4.1, p.129)",
             "X|\"Use a 5.00-point intraday stop loss initially\", measured from the market's opening price (the theoretical entry); \"If a 5.00-point profit accrues, then change the stop to be a 5.00-point trailing stop.\" (Table 4.1; p.128)",
             "X|\"At the end of the day, if not stopped out, exit the trade if T-bonds and S&P's are in 'agreement.' Hold the position if T-bonds are still trending opposite S&Ps.\" (Table 4.1; Table 4.2 p.130 worked example)"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+    StrategyDef { id: PCR, name: "McMillan equity put-call ratio: buy when the 21-day average peaks, sell when it bottoms", group: "Profit with Options (Contrary Indicators)",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["CBOE_EQ_PCR"], book: "mcmil",
+        rules: &[
+            "F|The 21-day moving average of the equity-only put-call ratio; 55-day for intermediate trends (pdf p.115, Figure 3.8).",
+            "E|\"use any local maximum as a buy signal and a local minimum as a sell signal\" (pdf p.119).",
+            "X|Held until the opposite signal (no other exit is printed)."],
+        notes: PCR_NOTE, claim: None }]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    if id == PCR { return Some((PCR, "McMillan equity put-call ratio", "turns of the 21-day average")); }
     (id == "mcmil_tbond_sp").then_some(("mcmil_tbond_sp", "McMillan T-Bonds opposite S&Ps", "six-day divergence with 5-point stops"))
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == PCR { return Some(vec![p("n", "Average days (21 usual, 55 printed for the longer view)", 21., 10., 100., 1.), p("wait", "Days not passed before the turn counts (10)", 10., 3., 20., 1.)]); }
     reviewed(id).then(|| vec![p("days", "Days back for the closing-price comparison (6)", 6., 1., 30., 1.), p("stop", "Initial stop from the opening price, index points (5.00)", 5., 0.25, 50., 0.25), p("trail", "Profit that starts the trailing stop and its distance, index points (5.00)", 5., 0.25, 50., 0.25)])
 }
 
@@ -32,6 +44,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
+    if id == PCR {
+        let Some(ratio) = x.series("CBOE_EQ_PCR") else { return Some(vec![]) };
+        let want = mcmop::turns_confirmed(&mcmop::average(ratio, g("n") as usize), g("wait") as usize);
+        return Some(mcmop::walk(x, from, to, |t, _| (false, want[t])));
+    }
     let (n, stop, trail) = (g("days").round().max(1.) as usize, g("stop"), g("trail"));
     let Some(zrows) = crate::futures::rows("&ZB") else { return Some(vec![]) }; // readiness::data2_issue refuses the card before this when &ZB is not loaded
     let zc = crate::second::align("&ZB", x.r, zrows).exact(crate::second::Field::C);
@@ -85,6 +102,16 @@ mod tests {
         let x = Ctx::new(&sp, &sp, &[]);
         let mut p = Params::new(); p.insert("days".into(), 1.);
         run("mcmil_tbond_sp", &x, 0, sp.len() - 1, &p).unwrap()
+    }
+    #[test]
+    fn a_ratio_peak_buys_ten_days_later_at_the_next_open_and_a_bottom_reverses() {
+        let r: Vec<Row> = (0..80).map(|i| bar(i, 100., 101., 99., 100.)).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        // peak at bar 20, bottom at bar 40
+        x.extra.insert("CBOE_EQ_PCR".into(), (0..80).map(|i| if i <= 20 { i as f64 } else if i <= 40 { (40 - i) as f64 } else { (i - 40) as f64 }).collect());
+        let p: Params = [("n".to_string(), 1.)].into_iter().collect();
+        let t = run(PCR, &x, 0, 79, &p).unwrap();
+        assert!(t.len() == 2 && t[0].dir > 0. && t[0].legs[0].i == 31 && t[0].exit_i == 51 && t[1].dir < 0. && t[1].open, "{:?}", t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i)).collect::<Vec<_>>());
     }
     #[test]
     fn buys_the_open_after_the_divergence_raises_the_stop_with_the_high_and_fills_a_gap_at_the_open() {

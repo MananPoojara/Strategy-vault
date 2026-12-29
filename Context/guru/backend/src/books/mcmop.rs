@@ -64,7 +64,7 @@ fn labor_day(y: i32) -> u32 { (1..=7).find(|&d| weekday(y, 9, d) == 1).unwrap_or
 
 /// One position at a time on the traded series. `step(t, (open direction, entry bar))` is read at the close of t and says
 /// whether to leave and which direction to enter; both fill at the next open. A signal for the other side reverses.
-fn walk(x: &Ctx, from: usize, to: usize, mut step: impl FnMut(usize, Option<(f64, usize)>) -> (bool, f64)) -> Vec<Trade> {
+pub(crate) fn walk(x: &Ctx, from: usize, to: usize, mut step: impl FnMut(usize, Option<(f64, usize)>) -> (bool, f64)) -> Vec<Trade> {
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
     for t in 0..to {
@@ -81,13 +81,26 @@ fn walk(x: &Ctx, from: usize, to: usize, mut step: impl FnMut(usize, Option<(f64
 }
 
 /// The average of the last n values that exist (R4 #933), on the bars that have one.
-fn average(v: &[f64], n: usize) -> Vec<f64> {
+pub(crate) fn average(v: &[f64], n: usize) -> Vec<f64> {
     let mut seen: Vec<f64> = vec![];
     v.iter().map(|&a| {
         if !a.is_finite() { return f64::NAN; }
         seen.push(a);
         if seen.len() < n { f64::NAN } else { seen[seen.len() - n..].iter().sum::<f64>() / n as f64 }
     }).collect()
+}
+
+/// +1 on the day a peak is confirmed (higher than the `wait` values before and after it), -1 for a bottom.
+/// Days without a value are skipped, so "10 days" counts days with data.
+pub(crate) fn turns_confirmed(m: &[f64], wait: usize) -> Vec<f64> {
+    let have: Vec<usize> = (0..m.len()).filter(|&i| m[i].is_finite()).collect();
+    let mut want = vec![0.0; m.len()];
+    for k in 2 * wait..have.len() {
+        let mid = m[have[k - wait]];
+        let others = || (k - 2 * wait..=k).filter(move |&j| j != k - wait);
+        if others().all(|j| m[have[j]] < mid) { want[have[k]] = 1.0; } else if others().all(|j| m[have[j]] > mid) { want[have[k]] = -1.0; }
+    }
+    want
 }
 
 fn signals(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
@@ -108,14 +121,7 @@ fn signals(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> 
             } else {
                 let m = average(&trin, g("n", 21.) as usize);
                 let wait = g("wait", 10.) as usize;
-                // the bars that have a value, so "10 days" counts days with breadth
-                let have: Vec<usize> = (0..m.len()).filter(|&i| m[i].is_finite()).collect();
-                let mut want = vec![0.0; m.len()];
-                for k in 2 * wait..have.len() {
-                    let mid = m[have[k - wait]];
-                    let others = || (k - 2 * wait..=k).filter(move |&j| j != k - wait);
-                    if others().all(|j| m[have[j]] < mid) { want[have[k]] = 1.0; } else if others().all(|j| m[have[j]] > mid) { want[have[k]] = -1.0; }
-                }
+                let want = turns_confirmed(&m, wait);
                 walk(x, from, to, |t, _| (false, want[t]))
             }
         }
