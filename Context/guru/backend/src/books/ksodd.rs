@@ -6,7 +6,7 @@ use crate::intraday::day_trade;
 pub const BOOK: &str = "ksodd";
 const ID: &str = "ksodd_ma_screen";
 
-const NOTE: &str = "[3 counted unstated choices (#339/#400)] Printed (Ch.4, pdf pp.65-68, p.13): a 10-period against 21-period simple moving average crossover is the signal on the shorter time frame (daily); it is permitted only in the direction of the same 10/21 average relation on the longer time frame (weekly): fast above slow permits longs only, fast below slow permits shorts only; a buy signal is the fast average crossing from below to above the slow, a sell signal the reverse. Chosen: (1) the book's pages give only the permission rules, so the exit is the opposite crossover of its own moving-average definition (p.13): when it is permitted the position reverses, when it is not the position goes flat (the p.80 close-based exit is not used); (2) fills: the book says to take signals just before the close, the card fills at the next open after the signal day's close (the project default); (3) the weekly 10/21 averages use completed calendar weeks only (the week of the signal day is not yet complete, so no look-ahead). Simple averages of closes. Declared application of the book's futures examples to index, ETF or stock daily bars (R4 #340); no costs.";
+const NOTE: &str = "[3 counted unstated choices (#339/#400)] Printed (Ch.4, pdf pp.65-68, p.13): a 10-period against 21-period simple moving average crossover is the signal on the shorter time frame (daily); it is permitted only in the direction of the same 10/21 average relation on the longer time frame (weekly): fast above slow permits longs only, fast below slow permits shorts only; a buy signal is the fast average crossing from below to above the slow, a sell signal the reverse. Chosen: (1) the book's pages give only the permission rules, so the exit is the opposite crossover of its own moving-average definition (p.13): when it is permitted the position reverses, when it is not the position goes flat (the p.80 close-based exit is not used); (2) fills: the book says to take signals just before the close, the card fills at the next open after the signal day's close (the project default); (3) the weekly 10/21 averages use completed calendar weeks only (the week of the signal day is not yet complete, so no look-ahead). Simple averages of closes. Options, both off by default (R4 #1213): screen = 1, the permission comes from the weekly nine-period Slow Stochastic instead of the weekly averages, %K above %D permits longs and below permits shorts (pdf p.68, figure 4-4; the three-bar smoothing is the appendix's usual value and simple averages are chosen), completed weeks only; exit = 1, out at the next open after one close against the slow average or two closes in a row against the fast average, counted from the entry day (pdf p.80); the book applies it to a position scaled up over three time frames, here it is applied to the one daily position, and a permitted opposite crossover still reverses. Declared application of the book's futures examples to index, ETF or stock daily bars (R4 #340); no costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Weekly-screened moving-average crossover: daily 10/21 SMA cross taken only in the direction of the weekly 10/21 SMA relation", group: "Permission screens", session: 0,
@@ -22,7 +22,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    Some(vec![p("fast", "Fast SMA period (book 10)", 10., 5., 30., 1.), p("slow", "Slow SMA period (book 21)", 21., 10., 60., 1.)])
+    Some(vec![p("fast", "Fast SMA period (book 10)", 10., 5., 30., 1.), p("slow", "Slow SMA period (book 21)", 21., 10., 60., 1.),
+        p("screen", "Weekly screen: 0 = 10/21 average relation, 1 = nine-period Slow Stochastic %K against %D (p.68)", 0., 0., 1., 1.), p("exit", "Exit: 0 = opposite crossover, 1 = one close against the slow or two against the fast average (p.80)", 0., 0., 1., 1.)])
 }
 
 fn days(d: &str) -> i64 {
@@ -36,25 +37,45 @@ fn sma(v: &[f64], n: usize) -> Vec<f64> { let mut o = vec![f64::NAN; v.len()]; l
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let (fa, sl) = (p.get("fast").copied().unwrap_or(10.).round() as usize, p.get("slow").copied().unwrap_or(21.).round() as usize);
+    let (stoch, scaled) = (p.get("screen").copied() == Some(1.), p.get("exit").copied() == Some(1.));
     let n = to + 1;
     let (f, s) = (sma(&x.c[..n], fa), sma(&x.c[..n], sl));
     // completed weekly closes; permission[i] = weekly fast vs slow over the weeks completed before day i's week
     let wk: Vec<i64> = (0..n).map(|i| (days(&x.r[i].date) + 3).div_euclid(7)).collect();
     let mut wc: Vec<f64> = Vec::new(); let mut perm = vec![0i8; n];
     let mut wf: Vec<f64> = vec![]; let mut ws: Vec<f64> = vec![];
+    let (mut hi, mut lo) = (f64::MIN, f64::MAX); // the week in progress
+    let (mut wh, mut wl, mut raw, mut k): (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) = Default::default();
     for i in 0..n {
-        if i > 0 && wk[i] != wk[i - 1] { wc.push(x.c[i - 1]); wf = sma(&wc, fa); ws = sma(&wc, sl); }
+        if i > 0 && wk[i] != wk[i - 1] {
+            wc.push(x.c[i - 1]);
+            wh.push(hi); wl.push(lo); (hi, lo) = (f64::MIN, f64::MAX);
+            if !stoch { wf = sma(&wc, fa); ws = sma(&wc, sl); }
+            else if wc.len() >= 9 {
+                let (top, bot) = (wh[wh.len() - 9..].iter().copied().fold(f64::MIN, f64::max), wl[wl.len() - 9..].iter().copied().fold(f64::MAX, f64::min));
+                raw.push(if top > bot { 100. * (x.c[i - 1] - bot) / (top - bot) } else { 50. });
+                if raw.len() >= 3 { k.push(raw[raw.len() - 3..].iter().sum::<f64>() / 3.); }
+                if k.len() >= 3 { wf = vec![k[k.len() - 1]]; ws = vec![k[k.len() - 3..].iter().sum::<f64>() / 3.]; }
+            }
+        }
+        (hi, lo) = (hi.max(x.h[i]), lo.min(x.l[i]));
         if let (Some(a), Some(b)) = (wf.last(), ws.last()) { if a.is_finite() && b.is_finite() { perm[i] = if a > b { 1 } else if a < b { -1 } else { 0 }; } }
     }
     let mut out = Vec::new();
     let mut pos: Option<(f64, usize, f64)> = None;
     for t in from.max(sl + 1)..to {
+        if let Some((d, ei, ep)) = pos {
+            let against = |j: usize, a: &[f64]| (x.c[j] - a[j]) * d < 0.;
+            if scaled && t >= ei && (against(t, &s) || (t > ei && against(t, &f) && against(t - 1, &f))) {
+                out.push(day_trade(d, ei, ep, t + 1, x.o[t + 1], "closes against the averages", "open", false)); pos = None;
+            }
+        }
         let up = f[t] > s[t] && f[t - 1] <= s[t - 1];
         let dn = f[t] < s[t] && f[t - 1] >= s[t - 1];
         if !(up || dn) { continue; }
         let dir = if up { 1. } else { -1. };
         let e = t + 1;
-        if let Some((d, ei, ep)) = pos { if d != dir { out.push(day_trade(d, ei, ep, e, x.o[e], "opposite crossover", "open", false)); pos = None; } else { continue; } }
+        if let Some((d, ei, ep)) = pos { if d != dir && (!scaled || perm[t] == dir as i8) { out.push(day_trade(d, ei, ep, e, x.o[e], "opposite crossover", "open", false)); pos = None; } else { continue; } }
         if pos.is_none() && perm[t] == dir as i8 { pos = Some((dir, e, x.o[e])); }
     }
     if let Some((d, ei, ep)) = pos { out.push(day_trade(d, ei, ep, to, x.c[to], "open", "open", true)); }

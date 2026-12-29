@@ -10,7 +10,7 @@ use crate::connors::{claim, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef
 
 pub const BOOK: &str = "masmt";
 /// Admitted ids (authors/masonson/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["masmt_six_pct_weekly", "masmt_six_pct_daily", "masmt_vl4_20dma", "masmt_ma20_sar", "masmt_ma25w_sar", "masmt_ma50_200", "masmt_harding_bsm", "masmt_colby_oct27_sep5", "masmt_ndr_oct1_may3", "masmt_vakkur_switch", "masmt_sept_avoid", "masmt_colby_sept_short", "masmt_pres_best2", "masmt_pres_worst2", "masmt_midterm_nov_apr", "masmt_harding_sts", "masmt_mcdonald", "masmt_vix49"];
+pub const REVIEWED: &[&str] = &["masmt_penn_vl4", "masmt_six_pct_weekly", "masmt_six_pct_daily", "masmt_vl4_20dma", "masmt_ma20_sar", "masmt_ma25w_sar", "masmt_ma50_200", "masmt_harding_bsm", "masmt_colby_oct27_sep5", "masmt_ndr_oct1_may3", "masmt_vakkur_switch", "masmt_sept_avoid", "masmt_colby_sept_short", "masmt_pres_best2", "masmt_pres_worst2", "masmt_midterm_nov_apr", "masmt_harding_sts", "masmt_mcdonald", "masmt_vix49"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ dates
@@ -312,7 +312,7 @@ const NDX6: &[&str] = &[
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     let d = |id, name, group, dir, status, rules, notes, claim| StrategyDef {
-        id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: if LEVERED.contains(&id) { &["DPRIME", "DTB3"] } else { &[] }, book: BOOK, rules, notes, claim,
+        id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: if id == "masmt_penn_vl4" { &["VALUE_LINE_GEOM"] } else if LEVERED.contains(&id) { &["DPRIME", "DTB3"] } else { &[] }, book: BOOK, rules, notes, claim,
     };
     let dup = |id, name, group, why, rules, notes| d(id, name, group, "Long", NotTestable(why), rules, notes, None);
     vec![
@@ -438,6 +438,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|to the April month-end close of the following year (Table 8-6 'Nov.-Apr.' % changes)"],
             "Table 8-6 S&P 500: every one of 13 periods 1950-1998 up, mean 18.1%; 1986 18.2%, 1990 23.5%, 1994 9.0%, 1998 21.5%.",
             claim("13", "100%", "+18.1% mean", "6 months", "S&P 500 midterm years 1950-1998")),
+        d("masmt_penn_vl4", "Value Line 4% signal traded on another index (Penn)", "Ch 10", "Long/Short", Live,
+            &["E|\"that investing in the Nasdaq Composite Index produced triple the gain of an investment in the S&P 500 Index\" (p.157): buy the chosen market when the Value Line index rises 4% from its low weekly close",
+              "X|sell and go short when it falls 4% from its high weekly close (the Zweig / Davis model Penn reviewed, p.155)"],
+            "[3 unstated choices] Penn gives no detail: weekly closes, long and short as in the Davis test, fill at the same day's close. The signal is the Value Line Geometric index (to September 2020). Jurik (ed.), Computerized Trading pdf pp.200-201, tests the same idea on daily closes with 3.9% up and 1.3% down (daily = 1); there it trades the Value Line index itself.",
+            None),
         // ---- seen, not re-coded
         dup("masmt_vl4", "Value Line 4% strategy (VL4%)", "Ch 10", "duplicate: mbsot_zweig4 (p.pct=4, p.short=1) / mzwws_four_percent", &["E|\"If the VLCI rises 4 percent from its last market low ... that is a buy signal\" (p.154)"], "For a Value Line run: the signal series, the Value Line Composite (Geometric) Index (PDF p.183), is held as $VLIC 1961-06-30 to Sept 2020, but no run reading it as the signal is coded."),
         dup("masmt_bsm", "Hirsch Best Six Months (Nov 1 - Apr 30)", "Ch 7", "duplicate: hsta_best6 / kftsm_hirsch", &["E|\"invest ... on November 1 of each year, and then sell on April 30 of the following year\" (p.104)"], "Vakkur's Nov-Apr row (Table 7-4: $703,935) is the same rule."),
@@ -462,8 +467,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|Its sell signal, to cash (printed time invested 65.3%, PDF p.195)",
               "F|The book reads the Value Line Composite; here the signal series, the Value Line Composite (Geometric) Index (PDF p.183), is held as $VLIC 1961-06-30 to Sept 2020, but no run reading it as the signal is coded: signals and fills are on the chosen index. Margin model R4 #727."],
             "Printed on the Value Line: 24,821% total.", claim("", "", "21.7% a year", "65.3% invested", "Value Line, same day's price")),
-        d("masmt_penn_vl4", "Penn: Value Line 4% signals traded in the Nasdaq Composite or S&P 500", "Ch 10", "Long", NotTestable("NOT RUN: the signal series, the Value Line Composite (Geometric) Index (PDF p.183), is held as $VLIC 1961-06-30 to Sept 2020, but no run reading it as the signal is coded"),
-            &["F|\"investing in the Nasdaq Composite Index produced triple the gain of an investment in the S&P 500 Index\" on \"the VL4% buy and sell signals\" (PDF p.186)"], "", None),
         StrategyDef { needs_vix: true, ..d("masmt_vix49", "VIX reversal from above 49", "Ch 4 · VIX", "Long", Live,
             &["E|\"wait for a reversal from 49 or above to below 49 before investing\" (PDF p.88-89): VIX close falls from 49 or higher to below 49",
               "X|No exit is printed. [One labelled choice] sell after 35 weeks (175 trading days), the hold of phbt_vix45_weekly (p.hold)."],
@@ -478,8 +481,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "masmt_six_pct_weekly" => ("masmt_pct", "Masonson percentage filter", "6% weekly"),
         "masmt_six_pct_daily" => ("masmt_pct", "Masonson percentage filter", "6% daily"),
         "masmt_vl4_20dma" => ("masmt_pct", "Masonson percentage filter", "4% + 20-dma"),
-        "masmt_vl4_lev" | "masmt_penn_vl4" => ("masmt_pct", "Masonson percentage filter", if id == "masmt_vl4_lev" { "VL4% 2:1" } else { "VL4% signals, other market" }),
+        "masmt_vl4_lev" => ("masmt_pct", "Masonson percentage filter", "VL4% 2:1"),
         "masmt_vix49" => ("masmt_vix", "Masonson VIX", ""),
+        "masmt_penn_vl4" => ("masmt_pct", "Masonson percentage filter", "Value Line 4% signal"),
         "masmt_vl4" => ("masmt_pct", "Masonson percentage filter", "VL4% (duplicate)"),
         "masmt_ma20_sar" | "masmt_ma25w_sar" | "masmt_ma50_200" | "masmt_colby_ma" | "masmt_merriman_100" | "masmt_murphy_50" | "masmt_mcdonald" | "masmt_merriman_lev" => ("masmt_ma", "Masonson moving averages", ""),
         "masmt_pres_best2" | "masmt_pres_worst2" | "masmt_pres_lev2" | "masmt_pres_lbm" | "masmt_pres_optimal" | "masmt_midterm_nov_apr" | "masmt_hays_low_high" => ("masmt_pres", "Presidential cycle (Vakkur / Hays)", ""),
@@ -495,6 +499,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "masmt_six_pct_weekly" | "masmt_six_pct_daily" => vec![
             p("buy_pct", "Buy: % rise from the low close", 6.0, 1.0, 15.0, 0.5), p("sell_pct", "Sell: % drop from the high close", 6.0, 1.0, 15.0, 0.5), sh(1.0)],
+        "masmt_penn_vl4" => vec![p("buy_pct", "Rise from the low close that buys, % (printed 4; Jurik daily test 3.9)", 4.0, 0.5, 10.0, 0.1), p("sell_pct", "Fall from the high close that sells, % (printed 4; Jurik daily test 1.3)", 4.0, 0.5, 10.0, 0.1),
+            p("daily", "1 = daily closes (Jurik pdf p.200); 0 = weekly closes", 0.0, 0.0, 1.0, 1.0), sh(1.0)],
         "masmt_vl4_20dma" => vec![p("pct", "Swing filter %", 4.0, 1.0, 10.0, 0.5), p("n", "Moving average days", 20.0, 5.0, 100.0, 1.0), sh(1.0)],
         "masmt_ma20_sar" => vec![p("n", "Moving average days", 20.0, 5.0, 250.0, 1.0), sh(1.0), st()],
         "masmt_ma25w_sar" => vec![p("n", "Moving average weeks", 25.0, 5.0, 60.0, 1.0), sh(1.0), st()],
@@ -541,6 +547,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let idx = if id.ends_with("weekly") { bars(x, 1) } else { all };
             let ev = swing_events(c, &idx, g("buy_pct"), g("sell_pct"));
             run_events(x, from, to, &to_ev(n, &ev, short, "rise from the low close", "drop from the high close"), 0.0)
+        }
+        "masmt_penn_vl4" => {
+            let Some(vl) = x.series("VALUE_LINE_GEOM") else { return Some(vec![]) };
+            let mut idx = if g("daily") >= 0.5 { all } else { bars(x, 1) };
+            idx.retain(|&i| vl[i].is_finite());
+            let ev = swing_events(vl, &idx, g("buy_pct"), g("sell_pct"));
+            run_events(x, from, to, &to_ev(n, &ev, short, "Value Line rose from its low close", "Value Line fell from its high close"), 0.0)
         }
         "masmt_vl4_20dma" => {
             let pct = g("pct");
