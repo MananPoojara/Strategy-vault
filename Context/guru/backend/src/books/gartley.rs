@@ -1,29 +1,63 @@
 //! Jea Yu, "Trading Full Circle" (book id `tfcyu`, catalogue row D000732), Appendix A "Harmonic Patterns" by Suri Duddella (pdf pp.239, 245-247): the daily Bullish / Bearish Gartley.
 //! Swing points are 1-bar pivots (p.239); X-A-B-C-D with B at 0.382-0.618 of XA, C at 0.618 of AB, D at 0.618-0.786 of XA or 1.27-1.62 of BC (p.245-246); entry one tick beyond the confirmation
-//! bar; stop a few ticks beyond X; first target the level A (p.247). Lane K6 (17 Dec 2026), reference authors/conv-1214/K6/gartley_ref.py. Replaces no existing card (smcv1_patterns is catalogue-only).
-use crate::connors::{Ctx, Leg, Params, Status, StrategyDef, Trade};
+//! bar; stop a few ticks beyond X; first target the level A (p.247). R4 #1260 (29 Dec 2026): SPY and indexes with the market tick; AB=CD, ABC and Butterfly added. Lane K6 (17 Dec 2026), reference authors/conv-1214/K6/gartley_ref.py. Replaces no existing card (smcv1_patterns is catalogue-only).
+use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "tfcyu";
 const ID: &str = "tfcyu_gartley";
 
-const NOTE: &str = "[HELD FOR DATA (REV-1217i, R4 #488a, decision #166): the fixed one-cent tick and three-tick stop need unadjusted US closes; ours are split-adjusted; the card is coded with its reference and is not published until unadjusted closes exist] [Stated rule, audit row D000732 (rules_found, lead 05:56 order, R4 #474); 4 counted unstated choices (R4 #339/#400)] Printed (App. A, pdf p.239, 245-247): swing points are 1-bar pivots (a swing high has a lower high before and after; the printed 'lower-low' for the low swing is a misprint for higher-low); bullish X is the lowest point, A the higher swing high, B a retracement of 0.382-0.618 of XA, C a swing high at 0.618 of AB, D in the potential reversal zone of 0.618-0.786 of XA or 1.27-1.62 of BC; 'Enter a long trade one tick above the high of the confirmation bar (higher-high bar or wide range bar)'; the pattern fails if price closes below X, 'place your trade a few ticks below the low of the X'; 'the first set of targets are the price levels of C and A'; the bearish pattern is the mirror image. Counted readings: (1) the ratio tolerances: the printed bands are used as stated, with C accepted at 0.568-0.668 of AB (0.618 plus or minus 0.05, the book gives no tolerance); (2) the confirmation bar is the first bar within three bars of D that makes a higher high than the bar before without breaking D's low ('wide range bar' is undefined and not used), the buy stop sits one tick (0.01) above its high and works for the next three bars; (3) the stop is three ticks (0.03) below X (above X for shorts) ('a few ticks'); (4) one exit at the level A (the book's first target; the second target 1.27-1.62 of AD is not modelled), stop first when one bar reaches both. Consecutive same-side swing points keep the more extreme; a stop or target fills at the open when the market opens beyond it. The first target 'C' is not used because it can lie below the entry. The Butterfly variant (pp.249-250) is not coded. The author prints one worked example (GE daily, Sep-Nov 2006: long 35.35, stop 34.30, targets 36.48 and 37.50) and no performance table.";
+const COMMON: &str = "Appendix A (Duddella, pdf p.239-252). Printed: swing points are 1-bar pivots (a swing high has a lower high before and after, a swing low a higher low; the printed words 'lower-low' for the low swing are read as a misprint). Consecutive pivots of one side keep the more extreme. Bearish = the mirror image. Run on SPY and indexes with the tick of the market (0.01, NSE 0.05); US stocks are refused because the tick offsets are fixed amounts and our stock closes are split-adjusted (R4 #166, #488a, #1260). A stop or target fills at the open when the market opens beyond it; the stop is taken first when one bar reaches both. No performance table is printed. UNVERIFIED.";
+
+const NOTES: [(&str, &str); 4] = [
+    (ID, "Gartley: B 0.382-0.618 of XA, C at 0.618 of AB, D 0.618-0.786 of XA or 1.27-1.62 of BC (p.245-246); entry one tick beyond the confirmation bar, stop a few ticks beyond X, first target A (p.247). Counted choices: (1) C accepted at 0.568-0.668 of AB; (2) the confirmation bar is the first bar within three bars of D making a higher high without breaking D, its order works three bars; (3) 'a few ticks' = three; (4) one exit, at A (the second target is not modelled). Option d=1: D at the 0.786-0.886 of XA that p.246 calls usual."),
+    ("tfcyu_butterfly", "Butterfly (p.249-252, Figure A.10): B 0.786-0.886 of XA, BC 0.382-0.886 of AB, D beyond X at 1.27 of XA, CD at least AB and at least 1.618 of BC; entry one tick beyond the confirmation bar, stop below the lowest point of the pattern, target 100 percent of AD (the level A). Counted choices: (1) D accepted from 1.27 to 1.618 of XA from A (the page's second reversal zone); (2) confirmation bar as on the Gartley card; (3) stop three ticks beyond D; (4) one target, A."),
+    ("tfcyu_abc", "ABC (p.244-245): after point C (BC 0.382-0.886 of AB, Figure A.4) price above the two-bar high = long, stop below C, targets 0.62 and 1.0 of AB from C. Counted choices: (1) the retracement range is the one of Figure A.4; (2) the order works for three bars or until a newer ABC forms, one tick above the highest high of the two bars before; (3) stop three ticks beyond C; (4) one target, 0.62 of AB; option tgt=1: the 1.0 AB target."),
+    ("tfcyu_abcd", "AB=CD (p.242-243, Figure A.4): BC 0.382-0.886 of AB, BD 1.232-2.618 of BC, CD equal to AB, trade entered at D against the last leg. Entry rule printed, exit not printed for this pattern. Counted choices: (1) CD equal to AB within 0.95-1.05; (2) entry at the close of the bar that confirms the D pivot; (3) stop three ticks beyond D (the chapter puts every stop beyond the pattern); (4) target the level C (the chapter's first target for its patterns)."),
+];
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: ID, name: "Gartley pattern (daily): enter beyond the confirmation bar after the D point, stop beyond X, exit at A", group: "Yu · Trading Full Circle (App. A)", session: 0, dir: "Long/Short", status: Status::NeedsData("Unadjusted US stock closes (R4 #488a, decision #166): the one-tick entry offset and the 'few ticks' stop are fixed price amounts set for actual US prices; our US closes are split-adjusted"),
-        needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, notes: NOTE, claim: None, rules: &[
+    let d = |id, name, rules| {
+        let notes: &'static str = Box::leak(format!("{} {COMMON}", NOTES.iter().find(|n| n.0 == id).unwrap().1).into_boxed_str());
+        StrategyDef { id, name, group: "Yu · Trading Full Circle (App. A)", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, notes, claim: None, rules }
+    };
+    vec![
+        d(ID, "Gartley pattern (daily): enter beyond the confirmation bar after the D point, stop beyond X, exit at A", &[
             "F|1-bar swing pivots; bullish X-A-B-C-D: B 0.382-0.618 of XA, C 0.618 of AB, D 0.618-0.786 of XA or 1.27-1.62 of BC (App. A p.245-246); the bearish pattern is the mirror image.",
             "E|\"Enter a long trade one tick above the high of the confirmation bar (higher-high bar or wide range bar)\"; short one tick below the low of the confirmation bar (p.247).",
             "X|\"Place your trade a few ticks below the low of the X\"; the first target is the level A (p.247).",
-        ] }]
+        ]),
+        d("tfcyu_butterfly", "Butterfly pattern (daily): D beyond X, enter beyond the confirmation bar, exit at A", &[
+            "F|B 0.786-0.886 of XA, BC 0.382-0.886 of AB, XD 1.27 XA, CD at least AB and at least 1.618 of BC (p.249-250).",
+            "E|\"Enter a long trade one tick above the high of the confirmation bar (higher-high bar or wide range bar)\" (p.250).",
+            "X|\"place a stop a few ticks below the lowest of the pattern\"; \"Targets are set at 100% of AD and 162% of XA from D levels\" (p.250).",
+        ]),
+        d("tfcyu_abc", "ABC pattern (daily): after C, enter beyond the two-bar high, stop below C, target 0.62 of AB", &[
+            "F|A, B, C pivots; BC 0.382 to 0.886 of AB (Figure A.4, p.243).",
+            "E|\"After the completion of the C pivot ... price traded above a two-bar high to signal a reversal\" (p.245).",
+            "X|\"A stop was placed at $46.5. The first target is placed at 0.62 AB level ($53), and second target was placed at $58\" (p.245).",
+        ]),
+        d("tfcyu_abcd", "AB=CD pattern (daily): enter at D against the last leg", &[
+            "F|AC 0.382 to 0.886 AB, BD 1.232 to 2.618 BC, CD = AB (Figure A.4, p.243).",
+            "E|\"The trades are entered after the completion of the D level in the countertrend direction of the last leg of the pattern\" (p.243).",
+            "X|No exit is printed for this pattern: stop beyond D and target C are labelled readings.",
+        ]),
+    ]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("tfcyu", "Harmonic patterns", "daily Gartley")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { NOTES.iter().find(|n| n.0 == id).map(|n| match n.0 { "tfcyu_butterfly" => (n.0, "Butterfly pattern", "daily"), "tfcyu_abc" => (n.0, "ABC pattern", "daily"), "tfcyu_abcd" => (n.0, "AB=CD pattern", "daily"), _ => ("tfcyu", "Harmonic patterns", "daily Gartley") }) }
 
-pub fn params(_id: &str) -> Option<Vec<crate::connors::ParamDef>> { None }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    match id {
+        ID => Some(vec![ParamDef { key: "d", label: "1 = D at 0.786-0.886 of XA (p.246 'usually')", def: 0., min: 0., max: 1., step: 1. }]),
+        "tfcyu_abc" => Some(vec![ParamDef { key: "tgt", label: "1 = target 1.0 of AB instead of 0.62 (p.245)", def: 0., min: 0., max: 1., step: 1. }]),
+        _ => None,
+    }
+}
 
 struct Setup { side: i8, x: f64, d: usize, dp: f64, a: f64 }
+// x = level beyond which the waiting order is void
 struct Pend { side: i8, lvl: f64, k: usize, stop: f64, tgt: f64, x: f64 }
 
-fn bands(side: i8, p: &[(bool, usize, f64)]) -> bool {
+fn bands(side: i8, p: &[(bool, usize, f64)], usual_d: bool) -> bool {
     let (xx, a, b, c, d) = (p[0].2, p[1].2, p[2].2, p[3].2, p[4].2);
     let s = side as f64;
     let (xa, ab, bc) = (s * (a - xx), s * (a - b), s * (c - b));
@@ -32,35 +66,78 @@ fn bands(side: i8, p: &[(bool, usize, f64)]) -> bool {
     if !(0.382..=0.618).contains(&br) || !(0.568..=0.668).contains(&cr) { return false; }
     if !(s * (c - a) < 0. && s * (d - xx) > 0. && s * (b - xx) > 0.) { return false; }
     let dret = s * (a - d) / xa; let ext = s * (c - d) / bc;
+    if usual_d { return (0.786..=0.886).contains(&dret); }
     (0.618..=0.786).contains(&dret) || (1.27..=1.62).contains(&ext)
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
-    if id != ID || from >= to || to >= x.r.len() { return None; }
-    const TICK: f64 = 0.01;
+fn butterfly(side: i8, p: &[(bool, usize, f64)]) -> bool {
+    let (xx, a, b, c, d) = (p[0].2, p[1].2, p[2].2, p[3].2, p[4].2);
+    let s = side as f64;
+    let (xa, ab, bc, cd) = (s * (a - xx), s * (a - b), s * (c - b), s * (c - d));
+    if xa <= 0. || ab <= 0. || bc <= 0. || cd <= 0. { return false; }
+    (0.786..=0.886).contains(&(ab / xa)) && (0.382..=0.886).contains(&(bc / ab)) && (1.27..=1.618).contains(&(s * (a - d) / xa)) && cd >= ab && cd / bc >= 1.618
+}
+
+/// A, B, C for the long side: A low, B high, C a higher low (mirror for short).
+fn abc(side: i8, p: &[(bool, usize, f64)]) -> bool {
+    let s = side as f64;
+    let (ab, bc) = (s * (p[1].2 - p[0].2), s * (p[1].2 - p[2].2));
+    ab > 0. && (0.382..=0.886).contains(&(bc / ab))
+}
+
+/// A, B, C, D for the long side: A high, B low, C a lower high, D below B.
+fn abcd(side: i8, p: &[(bool, usize, f64)]) -> bool {
+    let s = side as f64;
+    let (ab, bc, cd) = (s * (p[0].2 - p[1].2), s * (p[2].2 - p[1].2), s * (p[2].2 - p[3].2));
+    ab > 0. && bc > 0. && cd > 0. && (0.382..=0.886).contains(&(bc / ab)) && (1.232..=2.618).contains(&(cd / bc)) && (0.95..=1.05).contains(&(cd / ab))
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if !NOTES.iter().any(|n| n.0 == id) || from >= to || to >= x.r.len() { return None; }
+    let tick: f64 = if x.r[0].ticker.starts_with("NIFTY") { 0.05 } else { 0.01 };
+    let flag = |k: &str| p.get(k).copied().unwrap_or(0.) >= 0.5;
+    let (usual_d, far) = (flag("d"), flag("tgt"));
+    let (bfly, is_abc, is_abcd) = (id == "tfcyu_butterfly", id == "tfcyu_abc", id == "tfcyu_abcd");
+    let points = if is_abc { 3 } else if is_abcd { 4 } else { 5 };
+    let mut arm: Option<(i8, f64, f64, usize)> = None; // ABC: side, C, target, C's confirming bar
+    let why_stop = if is_abc { "stop beyond C" } else if is_abcd || bfly { "stop beyond D" } else { "stop beyond X" };
+    let why_tgt = if is_abc { "target (AB projection)" } else if is_abcd { "target C" } else { "target A" };
     let n = to + 1; let (o, h, l) = (&x.o[..n], &x.h[..n], &x.l[..n]);
     let mut piv: Vec<(bool, usize, f64)> = Vec::new(); // (is_high, bar, price), alternating
     let (mut setup, mut pend): (Option<Setup>, Option<Pend>) = (None, None);
     let mut pos = 0i8; let mut ent = (0usize, 0.0f64); let (mut stop, mut tgt) = (0.0f64, 0.0f64);
     let mut out: Vec<Trade> = Vec::new();
-    let mk = |d: i8, e: (usize, f64), i: usize, px: f64, why: &str, open: bool| Trade { dir: d as f64, legs: vec![Leg { i: e.0, px: e.1, w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: i, open, exits: vec![] };
+    let kind: &str = if is_abcd { "close" } else { "stop" };
+    let mk = |d: i8, e: (usize, f64), i: usize, px: f64, why: &str, open: bool| Trade { dir: d as f64, legs: vec![Leg { i: e.0, px: e.1, w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: kind, signal_i: i, open, exits: vec![] };
     for i in 1..n {
         if pos != 0 && i > ent.0 {
             if pos > 0 {
-                if l[i] <= stop && !(o[i] >= tgt) { out.push(mk(1, ent, i, o[i].min(stop), "stop beyond X", false)); pos = 0; }
-                else if h[i] >= tgt { out.push(mk(1, ent, i, o[i].max(tgt), "target A", false)); pos = 0; }
-            } else if h[i] >= stop && !(o[i] <= tgt) { out.push(mk(-1, ent, i, o[i].max(stop), "stop beyond X", false)); pos = 0; }
-            else if l[i] <= tgt { out.push(mk(-1, ent, i, o[i].min(tgt), "target A", false)); pos = 0; }
+                if l[i] <= stop && !(o[i] >= tgt) { out.push(mk(1, ent, i, o[i].min(stop), why_stop, false)); pos = 0; }
+                else if h[i] >= tgt { out.push(mk(1, ent, i, o[i].max(tgt), why_tgt, false)); pos = 0; }
+            } else if h[i] >= stop && !(o[i] <= tgt) { out.push(mk(-1, ent, i, o[i].max(stop), why_stop, false)); pos = 0; }
+            else if l[i] <= tgt { out.push(mk(-1, ent, i, o[i].min(tgt), why_tgt, false)); pos = 0; }
+        }
+        if let Some((side, c, tgt_lvl, k)) = arm {
+            // ABC: the level is the two-bar high (low) before this bar
+            let dead = i > k + 3 || (side > 0 && l[i - 1] < c) || (side < 0 && h[i - 1] > c);
+            if dead { arm = None; pend = None; }
+            else if i > k {
+                let lvl = if side > 0 { h[i - 1].max(h[i - 2]) + tick } else { l[i - 1].min(l[i - 2]) - tick };
+                pend = ((side as f64) * (tgt_lvl - lvl) > 0.).then(|| Pend { side, lvl, k, stop: c - side as f64 * 3. * tick, tgt: tgt_lvl, x: c });
+                // the same bar breaking C voids an unfilled order only after the fill test below
+            }
         }
         if let Some(q) = &pend {
-            let dead = if q.side > 0 { l[i] <= q.x } else { h[i] >= q.x };
+            let fill_lvl = if q.side > 0 { h[i] >= q.lvl } else { l[i] <= q.lvl };
+            let dead = (if q.side > 0 { l[i] <= q.x } else { h[i] >= q.x }) && !(is_abc && fill_lvl);
             if dead || i > q.k + 3 { pend = None; }
             else {
                 let fill = if q.side > 0 { h[i] >= q.lvl } else { l[i] <= q.lvl };
                 if fill && pos == 0 && i > from {
+                    arm = None;
                     let px = if q.side > 0 { o[i].max(q.lvl) } else { o[i].min(q.lvl) };
                     pos = q.side; ent = (i, px); stop = q.stop; tgt = q.tgt; pend = None;
-                    if (pos > 0 && l[i] <= stop) || (pos < 0 && h[i] >= stop) { out.push(mk(pos, ent, i, stop, "stop beyond X", false)); pos = 0; }
+                    if (pos > 0 && l[i] <= stop) || (pos < 0 && h[i] >= stop) { out.push(mk(pos, ent, i, stop, why_stop, false)); pos = 0; }
                 } else if fill { pend = None; }
             }
         }
@@ -76,20 +153,28 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
                 }
             }
         }
-        if newpiv && piv.len() >= 5 {
-            let w = &piv[piv.len() - 5..];
-            let side: i8 = if !w[4].0 { 1 } else { -1 };
-            let kinds_ok = w.iter().enumerate().all(|(k, q)| q.0 == if side > 0 { k % 2 == 1 } else { k % 2 == 0 });
-            if kinds_ok && bands(side, w) { setup = Some(Setup { side, x: w[0].2, d: w[4].1, dp: w[4].2, a: w[1].2 }); }
+        if newpiv && piv.len() >= points {
+            // pivots alternate, so the last one gives the side: a low (D, or C of ABC) is the long side
+            let w = &piv[piv.len() - points..];
+            let side: i8 = if !w[points - 1].0 { 1 } else { -1 };
+            if is_abc {
+                if abc(side, w) { let tgt_lvl = w[2].2 + side as f64 * if far { 1.0 } else { 0.618 } * (w[1].2 - w[0].2).abs(); arm = Some((side, w[2].2, tgt_lvl, i)); pend = None; }
+            } else if is_abcd {
+                if abcd(side, w) && pos == 0 && i > from && (side as f64) * (w[2].2 - x.c[i]) > 0. && (side as f64) * (x.c[i] - w[3].2) > 0. {
+                    pos = side; ent = (i, x.c[i]); stop = w[3].2 - side as f64 * 3. * tick; tgt = w[2].2;
+                }
+            } else if if bfly { butterfly(side, w) } else { bands(side, w, usual_d) } {
+                setup = Some(Setup { side, x: if bfly { w[4].2 } else { w[0].2 }, d: w[4].1, dp: w[4].2, a: w[1].2 });
+            }
         }
         if let Some(s) = &setup {
             if i > s.d + 3 || (s.side > 0 && l[i] < s.x) || (s.side < 0 && h[i] > s.x) { setup = None; }
             else {
                 let ok = if s.side > 0 { h[i] > h[i - 1] && l[i] >= s.dp } else { l[i] < l[i - 1] && h[i] <= s.dp };
                 if ok && i > s.d {
-                    let lvl = if s.side > 0 { h[i] + TICK } else { l[i] - TICK };
+                    let lvl = if s.side > 0 { h[i] + tick } else { l[i] - tick };
                     if (s.side > 0 && lvl < s.a) || (s.side < 0 && lvl > s.a) {
-                        pend = Some(Pend { side: s.side, lvl, k: i, stop: if s.side > 0 { s.x - 3. * TICK } else { s.x + 3. * TICK }, tgt: s.a, x: s.x });
+                        pend = Some(Pend { side: s.side, lvl, k: i, stop: if s.side > 0 { s.x - 3. * tick } else { s.x + 3. * tick }, tgt: s.a, x: s.x });
                     }
                     setup = None;
                 }
