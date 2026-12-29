@@ -56,7 +56,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { status: Status::Live, ..def!("jr4_blowoff", "Volatility blow-off: reversal bar at the band", "Mean reversion · Joe Ross AT IV", "Long/Short", AT4,
             &["F|A near-vertical (parabolic) move to the 20-bar, 2 SD Bollinger band (p.105; printed p.150).",
               "E|A bar closing against the move, on the bar that touches the band or the next one: enter one tick beyond it (p.106), tight stop.", X],
-            "[3 counted choices; UNVERIFIED] (1) parabolic = 10-bar close change of at least 3 x ATR(14); (2) tight stop = one tick beyond the other end of the reversal bar; (3) standard exits. No order lifetime is printed: it stands until reached or replaced. Option strategies of the chapter are not coded, nor its caution against trading before holidays.") },
+            "[3 counted choices; UNVERIFIED] (1) parabolic = 10-bar close change of at least 3 x ATR(14); (2) tight stop = one tick beyond the other end of the reversal bar; (3) standard exits. No order lifetime is printed: it stands until reached or replaced. Option strategies of the chapter are not coded, Its caution against trading before holidays is the option p.holiday (off).") },
         def!("jr4_kiss", "KISS trend channel: reversal bar on the trend line", "Trend following · Joe Ross AT IV", "Long/Short", AT4,
             &["F|A 1-2-3 defines the trend, the breakout of the Ross hook establishes it; the line from point 1 to 3 is then redrawn to include point A (printed pp.166-171, pdf 143-148).",
               "E|A bar touching the line, closing above it and above its open: buy the break of its high; stop under the line.",
@@ -506,6 +506,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         v.push(p("hold", "[Not from the book] bars held for exit 0", 5.0, 3.0, 10.0, 1.0));
     }
     if matches!(id, "jr4_second" | "jr4_trap") { v.push(p("expire", "[Not from the book] sequence and order lifetime in bars (0 = stands until a newer signal replaces it)", 0.0, 0.0, 60.0, 1.0)); }
+    if id == "jr4_blowoff" { v.push(p("holiday", "No entry in this many sessions before Good Friday, Memorial, Independence, Labor, Thanksgiving, Christmas or New Year (the authors' caution, German edition D001042 pdf 124, 130; 0 = off)", 0.0, 0.0, 3.0, 1.0)); }
     if id == "jr4_wagon" {
         v.push(p("expire", "[Not from the book] order lifetime in bars (0 = stands until a newer signal bar replaces it; 1 = next bar only)", 0.0, 0.0, 60.0, 1.0));
         v.push(p("share", "Share of the bar's range above the average for the close-in-the-upper-third form, % (80 printed p.116; p.117 shows a buy with half)", 80.0, 50.0, 80.0, 30.0));
@@ -514,21 +515,39 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(v)
 }
 
+/// True when a US market holiday falls before the `n`th weekday session after `date`.
+fn before_holiday(date: &str, n: i64) -> bool {
+    use crate::books::jbcdt2::{days, us_holidays};
+    let mut day = days(date);
+    let year: i64 = date[0..4].parse().unwrap_or(1970);
+    let closed: Vec<i64> = [year, year + 1].iter().flat_map(|&y| us_holidays(y)).map(|h| h.0).collect();
+    let mut left = n;
+    while left > 0 {
+        day += 1;
+        if (day + 3).rem_euclid(7) >= 5 { continue; }
+        if closed.contains(&day) { return true; }
+        left -= 1;
+    }
+    false
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if family_of(id).is_none() || to >= x.c.len() || from > to { return None; }
     let g = |k: &str, def: f64| p.get(k).copied().unwrap_or(def);
     let tp = g("tick_pct", -1.0);
     let tick = |k: usize| match (tp < 0.0, x.stock_tick()) { (true, Some(t)) => t, (true, None) => x.c[k - 1] * 0.01 / 100.0, (false, _) => x.c[k - 1] * tp / 100.0 };
     let exit = g("exit", if id == "jr4_gaprev" { -1.0 } else { 0.0 }).round() as i64;
-    Some(signals(id, x, from.max(1), to, exit, g("hold", 5.0).round().max(1.0) as usize, &tick, g("expire", 0.0).max(0.0) as usize, g("share", 80.0) / 100.0))
+    Some(signals(id, x, from.max(1), to, exit, g("hold", 5.0).round().max(1.0) as usize, &tick, g("expire", 0.0).max(0.0) as usize, g("share", 80.0) / 100.0, g("holiday", 0.0).max(0.0) as i64))
 }
 
-fn signals(id: &str, x: &Ctx, from: usize, to: usize, mode: i64, hold: usize, tick: &dyn Fn(usize) -> f64, expire: usize, share: f64) -> Vec<Trade> {
+fn signals(id: &str, x: &Ctx, from: usize, to: usize, mode: i64, hold: usize, tick: &dyn Fn(usize) -> f64, expire: usize, share: f64, holiday: i64) -> Vec<Trade> {
     if id == "jr4_toys" { return toys(x, from, to); }
     if id == "jr4_intragap" { return intraday_gap(x, from, to, tick); }
     let long = orders(id, x, to, 1.0, tick, expire, share);
     let short = if id == "jr4_wagon" { Vec::new() } else { orders(id, x, to, -1.0, tick, expire, share) };
-    let ords: Vec<Vec<Order>> = long.into_iter().enumerate().map(|(k, mut v)| { if let Some(s) = short.get(k) { v.extend_from_slice(s); } v }).collect();
+    let mut ords: Vec<Vec<Order>> = long.into_iter().enumerate().map(|(k, mut v)| { if let Some(s) = short.get(k) { v.extend_from_slice(s); } v }).collect();
+    // option (p.124, 130): no entry order in the last `holiday` sessions before a US market holiday
+    if holiday > 0 { for (k, v) in ords.iter_mut().enumerate().take(to + 1) { if before_holiday(&x.r[k].date, holiday) { v.clear(); } } }
     let (mut close_long, mut close_short, mut mode) = (Vec::new(), Vec::new(), mode);
     if id == "jr4_cci" {
         let z = cci(x);
@@ -566,7 +585,7 @@ mod tests {
         v.extend([(130.0, 130.5, 129.5, 130.0), (129.0, 129.5, 128.5, 129.0), (130.0, 130.5, 129.5, 130.0), (126.0, 127.0, 125.0, 126.0)]);
         let r = rows(&v);
         let x = Ctx::new(&r, &r, &[]);
-        let go = |mode| signals("jr4_gaprev", &x, 1, r.len() - 1, mode, 5, &|_| 0.0, 0, 0.8);
+        let go = |mode| signals("jr4_gaprev", &x, 1, r.len() - 1, mode, 5, &|_| 0.0, 0, 0.8, 0);
         let t = go(-1);
         assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i)).collect::<Vec<_>>(), [(1.0, 23, 43), (-1.0, 43, 43)]);
         assert_eq!((t[0].exit_px, t[1].legs[0].px), (126.0, 126.0));
@@ -580,7 +599,7 @@ mod tests {
         v.extend([(110.0, 112.0, 109.0, 111.5), (106.0, 107.0, 105.0, 105.5), (111.0, 113.0, 110.0, 112.0)]);
         let r = rows(&v);
         let x = Ctx::new(&r, &r, &[]);
-        let go = |expire| signals("jr4_wagon", &x, 60, r.len() - 1, 0, 5, &|_| 0.0, expire, 0.8);
+        let go = |expire| signals("jr4_wagon", &x, 60, r.len() - 1, 0, 5, &|_| 0.0, expire, 0.8, 0);
         assert_eq!(go(0).iter().map(|t| (t.legs[0].i, t.legs[0].px)).collect::<Vec<_>>(), [(62, 112.0)]);
         assert!(go(1).is_empty());
     }
@@ -598,7 +617,7 @@ mod tests {
         v.extend([(100.0, 108.0, 100.0, 108.0), (107.0, 110.0, 106.0, 109.0)]);
         let r = rows(&v);
         let x = Ctx::new(&r, &r, &[]);
-        let t = signals("jr4_thrust", &x, 1, r.len() - 1, 0, 5, &|_| 0.0, 0, 0.8);
+        let t = signals("jr4_thrust", &x, 1, r.len() - 1, 0, 5, &|_| 0.0, 0, 0.8, 0);
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1, 1.0, 7, 108.0));
     }
 }

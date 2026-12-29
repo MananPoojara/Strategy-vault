@@ -401,6 +401,9 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if crate::intraday_ep::K5_SPY.contains(&def.id) { // lane K5
         return Some(Issue{status:"needs_data",note:format!("This Farley day trade runs on SPY 1-minute bars only; other markets have not been compared, so no result is published for {ticker}.")});
     }
+    if matches!(def.id,"atm10_ttm_momentum"|"atm10_ttm_reversion") { // lane K1 (R4 #1208)
+        return Some(Issue{status:"needs_data",note:format!("Carter's chart is the 60-minute E-mini S&P. SPY 60-minute bars stand in for it, and only SPY has been run, so no result is published for {ticker}.")});
+    }
     if crate::intraday_ep::K6_SPY.contains(&def.id) { // lane K6
         return Some(Issue{status:"needs_data",note:format!("This Carter day trade uses offsets, stops or a minimum gap in US cents; it runs on SPY 1-minute bars only, so no result is published for {ticker}.")});
     }
@@ -438,10 +441,10 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
 /// Option rules run on the real monthly-option chain of the underlying (src/options.rs): NSE index options from the
 /// F&O bhavcopy (NIFTY 2001-2026, BANKNIFTY 2005-2026) and SPY/QQQ/IWM options (2008/2011-2025). Each id runs only where
 /// its rule can be priced. Evidence: data-survey/PHASE2-REPORT.md.
-pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"rubpi"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
+pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"rubpi"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98"|"fontanills_tocw")}
 pub fn options_tickers(id:&str)->&'static [&'static str] {
     match id {
-        "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"gmsmc_put_call"|"sdwcs_put_spread"|"sdwcs_call_spread"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
+        "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"gmsmc_put_call"|"sdwcs_put_spread"|"sdwcs_call_spread"|"fontanills_jobs_straddle"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
         "leglien_itm_covered_call"=>&["SPY"], // lane K2: SPY and its calls stand in for the S&P 500 (declared, R4 #340)
         "javivol_skew_trade"=>&["SPY"], // lane K2: SPY and its options stand in for the S&P 500 (declared, R4 #340)
         "optecp_protective_put"=>&["IWM"], // lane K2: the Russell 2000 fund and its puts stand in for the index (declared, R4 #340)
@@ -3796,7 +3799,7 @@ mod tests {
     }
     #[test]
     fn options_p2_admits_option_tickers_only() {
-        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","sdwc"=>"sdwcs","tywe"=>"tywew","rvsw"=>"rvsw","rubp"=>"rubpi","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
+        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","sdwc"=>"sdwcs","tywe"=>"tywew","rvsw"=>"rvsw","rubp"=>"rubpi","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98","font"=>"fontanills_tocw",_=>"spmt"};
         for &id in crate::options::RULES {
             let d=def(id,book(id));
             assert!(options_p2(&d)&&reviewed_cash_rule(&d)&&held_reason(id).is_none(),"{id}");

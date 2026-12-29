@@ -188,7 +188,7 @@ pub const K3_SPY: &[&str] = &["ecqt_es_bb_5m", "rwtlc_orb_gap"];
 pub const BRGAP_SPY: &[&str] = &["brgap_first_gap_bar", "ehrs_zerolag"];
 /// Lane K6 (R4 #1047): Kirkpatrick's opening gap on SPY minutes; NIFTY 50 runs on the futures minutes (fut1::REOPEN), cash-index minutes never.
 /// Lane K6 (28 Dec 2026, R4 #1020, #1024): Carter's pivot and gap plays with their levels in US cents, SPY 1-minute bars.
-pub const K6_SPY: &[&str] = &["kdta_gap_3bar", "kdta_crabel_stretch", "jcmtt_pivots", "jcmtt_gaps", "jcmtt_squeeze5", "jcmtt_scalper", "jcmtt_bricks", "jcmtt_sixpoint"];
+pub const K6_SPY: &[&str] = &["kdta_gap_3bar", "kdta_crabel_stretch", "jcmtt_pivots", "jcmtt_gaps", "jcmtt_squeeze5", "jcmtt_scalper", "jcmtt_bricks", "jcmtt_sixpoint", "atm10_ttm_momentum", "atm10_ttm_reversion"];
 /// Lane K5 (29 Dec 2026): Farley's day trades (books/fmnr7i.rs), SPY 1-minute bars (NIFTY futures not compared).
 pub const K5_SPY: &[&str] = &["fmnr7_gap_third_bar", "fmnr7_last_hour", "fmnr7_turnaround_tuesday"];
 /// Lane K6 (28 Dec 2026, R4 #1026): Hill's small morning tails and clear out, on SPY 1-minute bars (never stock minutes).

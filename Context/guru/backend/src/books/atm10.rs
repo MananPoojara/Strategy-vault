@@ -75,11 +75,164 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"maximum allowable number of consecutive long or short signals was doubled from three to six\" (p.34): the original system takes up to three units. The article trades 100 shares a unit on $25,000 (p.33); a third of the account per unit is our declared sizing adaptation."],
           "UNVERIFIED: the printed result is not reproduced. The article sells short at the close of the signal day (p.33); the default here sells at the next open, because the signal needs that day's close and high (p.fill 1 = the close). Four choices (R4 #339, #873): (1) fill at the next open; (2) four days (the rules box; the text on p.34 says five-day exit, p.days 5); (3) the long entry that covers is the original 2.1% pullback, not the true-range variant or Entry 2; (4) the short side alone: the long side's exits are not printed, so an open long never blocks a short. Not choices: the median includes today and an even window takes the mean of the two middle values (standard definition); all units leave together, counted from the first, as the March trade list shows. Printed, SPY, 100 shares, $20 a round trip: 1994-2003 57 trades, 61.40% winners, $6,001; 2004-2006 14 trades, 35.71%, -$1,193. Ours per unit at the next open: 50, 56.00%, $3,453 and 17, 35.29%, -$390; at the signal close: 50, 48.00%, $3,275 and 17, 35.29%, -$731 (five days: 50, 62.00%, $5,594 and 16, 31.25%, -$691). March issue, short side, May 1993-August 2003 (p.26): printed 62 trades, 53.23%, $5,175; ours 54, 51.85%, $3,335 at the next open and 54, 46.30%, $3,160 at the close. Its trade list (Table 2, p.26) has short sales on 8 and 9 July and 12 August 2003 although the printed median filter is false on those days, and covers the sale of 3 March 2003 on 6 March, which the printed exit does not produce. Short selling: no borrow cost, dividend or margin is modelled, and an index itself cannot be sold short.",
           c("57", "61.40%", "+$6,001", "-", "SPY 1994-2003, short trades, 100 shares (April 2010 Table 1, p.33)")),
-        d("atm10_not_testable", "Other 2010 strategy articles (System design series, Turtle revision, crude-oil breakouts, optimised extensions of the 30-day soybean system, VIXRSI, TTM momentum, Pinocchio bars)", "Feb-Jun 2010", "Long/Short",
-          NotTestable("System design parts 10-13: the long exit (momentum length/threshold) is defined in earlier installments not on the drive (the short side of part 11 is atm10_sysdes_short); Turtle revision and crude-oil breakout: parameters optimized/illegible; SMA-30 soybean system: the rule with the $1,000 stop is coded as atm10_sma30_soy; the combined version with the $15,000 target is atm10_soy_extended (adding to losers, the alternative on p.30, is not coded); VIXRSI and Pinocchio bars: no exit rule; TTM momentum: 60-minute bars"),
+        d("atm10_ttm_momentum", "TTM squeeze momentum: first green dot with rising momentum, out in thirds (SPY 60-minute)", "Active Trader Jun 2010 p.26-31 (Carter)", "Long/Short", Live,
+          &["E|\"Long entry: When the Bollinger Bands widen beyond the Keltner channels (a TTM squeeze green dot appears after a series of red dots) and the momentum histogram is rising, enter long at the next bar's open.\" Short: mirrored (p.28)",
+            "F|Bollinger 20 periods, 2 standard deviations; Keltner 20 periods, 1.5 ATR; histogram = 5-period EMA of a 12-period momentum (p.26-27)",
+            "X|Stop two 14-period ATRs from the entry; a third off at one ATR (stop to one ATR against the entry), a third at two ATRs (stop to the entry), the last third when the TTM trend changes colour two bars in a row, which also closes any trade; no trailing (p.28-29, Table 1)"],
+          "Article: TTM trend bar green when the average of the six closes before it is in the upper half of those bars' range, else red (p.27). Entry at the next bar's open is printed. Stops and targets are walked on the 1-minute bars, the stop first inside one minute. Choices (3): (1) SPY regular-session 60-minute bars (the last one 30 minutes) stand in for the article's E-mini S&P chart; (2) a trend change counts only once a bar has had the trade's colour, which the article says for its reversion trades (p.30); (3) the trend-change exit is filled at the next bar's open. The article shows single trades and no result table. Unverified.", None),
+        d("atm10_ttm_reversion", "Weekly-pivot reversion: buy at weekly S1, sell at R1, target the weekly pivot (SPY 60-minute)", "Active Trader Jun 2010 p.30-31 (Carter)", "Long/Short", Live,
+          &["E|\"Long entry: If price drops near the weekly first pivot support level (S1), enter limit buy order above the pivot value.\" (\"one point for the E-Mini S&P 500\"); short: mirrored above R1 (p.30-31)",
+            "X|\"Profit target: Exit trade if price moves to the weekly central pivot value.\" (p.31)",
+            "X|\"Stop-loss: Exit if price moves in the wrong direction by two times the 14-period ATR or if the TTM trend changes color two bars in a row.\" (p.31)",
+            "F|Weekly pivot = (high + low + close) / 3 of the week before, S1 = 2 x pivot - high, R1 = 2 x pivot - low (p.27); momentum trades take precedence over these (p.31)"],
+          "ATR and trend colour on 60-minute bars; the colour exit counts only once a bar has had the trade's colour (p.31). One E-mini point = 10 SPY cents. Stop first inside one minute, no target in the entry minute. Choices (4): (1) SPY regular-session 60-minute bars stand in for the article's E-mini chart; (2) the order rests all week and only while price is on its far side; (3) the colour exit is filled at the next bar's open; (4) precedence: no new order in a bar in which a momentum trade (atm10_ttm_momentum) is on; a reversion trade already on is kept. The article shows single trades and no result table. Unverified.", None),
+        d("atm10_not_testable", "Other 2010 strategy articles (System design series, Turtle revision, crude-oil breakouts, optimised extensions of the 30-day soybean system, VIXRSI, Pinocchio bars)", "Feb-Jun 2010", "Long/Short",
+          NotTestable("System design parts 10-13: the long exit (momentum length/threshold) is defined in earlier installments not on the drive (the short side of part 11 is atm10_sysdes_short); Turtle revision and crude-oil breakout: parameters optimized/illegible; SMA-30 soybean system: the rule with the $1,000 stop is coded as atm10_sma30_soy; the combined version with the $15,000 target is atm10_soy_extended (adding to losers, the alternative on p.30, is not coded); VIXRSI and Pinocchio bars: no exit rule. The TTM squeeze momentum article is coded as atm10_ttm_momentum."),
           &["E|e.g. System design part 11 (Apr 2010): \"low[0]<low[1] and low[1]<low[2] and low[2]<low[3] and close<open and close<close[2] and close[1]<close[3] ... Then buy today on the close\""],
           "See README. The original Turtle rules are already in the vault (covel); the June 2010 TSL breakout (85/20 channels) is atm03_ch100_20 with other lengths.", None),
     ]
+}
+
+/// SPY regular-session 60-minute bars running on from day to day: high, low, close, (daily bar, its minutes), 14-period Wilder ATR.
+struct Hours { h: Vec<f64>, l: Vec<f64>, c: Vec<f64>, bars: Vec<(usize, Vec<crate::intraday::Bar1>)>, atr: Vec<f64> }
+
+fn hours(x: &Ctx, to: usize) -> Hours {
+    let (mut h, mut l, mut c, mut bars) = (vec![], vec![], vec![], vec![]);
+    for i in 0..=to {
+        let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
+        let ms: Vec<crate::intraday::Bar1> = m.iter().copied().filter(|z| (570..960).contains(&z.m)).collect();
+        for b in crate::books::jcarter::chunk(&ms, 60) {
+            h.push(b.iter().map(|z| z.h).fold(f64::MIN, f64::max));
+            l.push(b.iter().map(|z| z.l).fold(f64::MAX, f64::min));
+            c.push(b[b.len() - 1].c);
+            bars.push((i, b.to_vec()));
+        }
+    }
+    let tr = |k: usize| if k == 0 { h[0] - l[0] } else { (h[k] - l[k]).max((h[k] - c[k - 1]).abs()).max((l[k] - c[k - 1]).abs()) };
+    let mut atr = vec![0.; c.len()];
+    for k in 13..c.len() { atr[k] = if k == 13 { (0..14).map(tr).sum::<f64>() / 14. } else { (atr[k - 1] * 13. + tr(k)) / 14. }; }
+    Hours { h, l, c, bars, atr }
+}
+
+/// p.27, p.30: two bars in a row against the trade, counted only after a bar has had the trade's colour.
+#[derive(Default)]
+struct Colour { agreed: bool, against: u32 }
+
+impl Colour {
+    fn leaves(&mut self, colour: f64, d: f64) -> bool {
+        if colour == d { self.agreed = true; self.against = 0; } else if self.agreed { self.against += 1; }
+        self.against >= 2
+    }
+}
+
+/// Carter, Active Trader June 2010 p.26-31: TTM squeeze momentum. Also returns, per 60-minute bar, whether a trade was on in it.
+fn momentum(x: &Ctx, hb: &Hours, from: usize, to: usize, side: f64) -> (Vec<Trade>, Vec<bool>) {
+    use crate::books::jcarter::{squeeze_bars, ttm_of};
+    let Hours { h, l, c, bars, atr } = hb;
+    let (mut out, mut busy) = (vec![], vec![false; bars.len()]);
+    if bars.len() < 22 { return (out, busy); }
+    let (inside, mom) = squeeze_bars(h, l, c, 20, 12, 2., 1.5);
+    let mut hist = vec![0.; c.len()];
+    for k in 12..c.len() { hist[k] = if k == 12 { mom[k] } else { hist[k - 1] + (mom[k] - hist[k - 1]) / 3. }; }
+    struct Held { t: Trade, a: f64, stop: f64, left: f64, taken: u32, colour: Colour, leave: bool }
+    let close = |mut p: Held, j: usize, px: f64, why: &str| {
+        let px = if p.t.exits.is_empty() { px } else { p.t.exits.push((j, px, p.left)); p.t.exits.iter().map(|e| e.1 * e.2).sum() };
+        done(p.t, j, px, j, why)
+    };
+    let mut cur: Option<Held> = None;
+    for k in 21..bars.len() {
+        let (i, ms) = (bars[k].0, &bars[k].1);
+        if cur.as_ref().is_some_and(|p| p.leave) { busy[k] = true; out.push(close(cur.take().unwrap(), i, ms[0].o, "TTM trend changed two bars in a row")); }
+        if cur.is_none() && i >= from && inside[k - 2] && !inside[k - 1] {
+            let d = if hist[k - 1] > hist[k - 2] { 1. } else if hist[k - 1] < hist[k - 2] { -1. } else { 0. };
+            if d != 0. && (side == 0. || side == d) {
+                let (px, a) = (ms[0].o, atr[k - 1]);
+                cur = Some(Held { t: new_trade(d, i, px, "open"), a, stop: px - d * 2. * a, left: 1., taken: 0, colour: Colour { agreed: ttm_of(h, l, c, k - 1) == d, against: 0 }, leave: false });
+            }
+        }
+        let Some(mut p) = cur.take() else { continue };
+        busy[k] = true;
+        let (d, e) = (p.t.dir, p.t.legs[0].px);
+        let mut stopped = None;
+        for m in ms {
+            let (worst, best) = if d > 0. { (m.l, m.h) } else { (m.h, m.l) };
+            if d * (worst - p.stop) <= 0. { stopped = Some(if d * (m.o - p.stop) < 0. { m.o } else { p.stop }); break; }
+            while p.taken < 2 {
+                let tgt = e + d * (p.taken + 1) as f64 * p.a;
+                if d * (best - tgt) < 0. { break; }
+                p.t.exits.push((i, if d * (m.o - tgt) > 0. { m.o } else { tgt }, 1. / 3.));
+                p.left -= 1. / 3.;
+                p.stop = if p.taken == 0 { e - d * p.a } else { e };
+                p.taken += 1;
+            }
+        }
+        if let Some(px) = stopped { out.push(close(p, i, px, "stop")); continue; }
+        p.leave = p.colour.leaves(ttm_of(h, l, c, k), d);
+        cur = Some(p);
+    }
+    if let Some(p) = cur { let mut t = close(p, to, x.c[to], "open"); t.open = true; out.push(t); }
+    (out, busy)
+}
+
+/// p.30-31: limit order just inside the weekly first support (resistance), out at the weekly central pivot, stop 2 ATR.
+fn reversion(x: &Ctx, hb: &Hours, busy: &[bool], from: usize, to: usize, side: f64) -> Vec<Trade> {
+    use crate::books::jcarter::ttm_of;
+    let Hours { h, l, c, bars, atr } = hb;
+    // weekly pivot, S1 and R1 for each daily bar, from the week before it
+    let mut levels = vec![None; to + 1];
+    let (mut week, mut hi, mut lo, mut last, mut now) = (i64::MIN, 0f64, 0f64, 0., None);
+    for i in 0..=to {
+        let w = crate::options::week_of(crate::options::ymd(&x.r[i].date));
+        if w != week {
+            if week != i64::MIN { let p = (hi + lo + last) / 3.; now = Some((p, 2. * p - hi, 2. * p - lo)); }
+            (week, hi, lo) = (w, f64::MIN, f64::MAX);
+        }
+        (hi, lo, last) = (hi.max(x.h[i]), lo.min(x.l[i]), x.c[i]);
+        levels[i] = now;
+    }
+    struct Held { t: Trade, stop: f64, target: f64, colour: Colour, leave: bool }
+    let mut out = vec![];
+    let mut cur: Option<Held> = None;
+    let (mut prev, mut prev_week) = (f64::NAN, i64::MIN);
+    for k in 21..bars.len() {
+        let (i, ms) = (bars[k].0, &bars[k].1);
+        if let Some(p) = cur.take() {
+            if p.leave { out.push(done(p.t, i, ms[0].o, i, "TTM trend changed two bars in a row")); } else { cur = Some(p); }
+        }
+        let w = crate::options::week_of(crate::options::ymd(&x.r[i].date));
+        for m in ms {
+            // an order waits only while price is on the far side of it
+            let from_price = if w == prev_week { prev } else { m.o };
+            (prev, prev_week) = (m.c, w);
+            let mut entered = false;
+            if cur.is_none() && i >= from && !busy[k] {
+                let Some((pivot, s1, r1)) = levels[i] else { continue };
+                for (d, level) in [(1., s1 + 0.10), (-1., r1 - 0.10)] {
+                    let near = if d > 0. { m.l } else { m.h };
+                    if (side != 0. && side != d) || d * (from_price - level) <= 0. || d * (near - level) > 0. || d * (pivot - level) <= 0. { continue; }
+                    let px = if d * (m.o - level) < 0. { m.o } else { level };
+                    cur = Some(Held { t: new_trade(d, i, px, "limit"), stop: px - d * 2. * atr[k - 1], target: pivot, colour: Colour { agreed: ttm_of(h, l, c, k - 1) == d, against: 0 }, leave: false });
+                    entered = true;
+                    break;
+                }
+            }
+            let Some(p) = cur.take() else { continue };
+            let d = p.t.dir;
+            let (worst, best) = if d > 0. { (m.l, m.h) } else { (m.h, m.l) };
+            if d * (worst - p.stop) <= 0. {
+                let px = if !entered && d * (m.o - p.stop) < 0. { m.o } else { p.stop };
+                out.push(done(p.t, i, px, i, "stop"));
+            } else if !entered && d * (best - p.target) >= 0. {
+                let px = if d * (m.o - p.target) > 0. { m.o } else { p.target };
+                out.push(done(p.t, i, px, i, "weekly pivot"));
+            } else {
+                cur = Some(p);
+            }
+        }
+        if let Some(p) = cur.as_mut() { p.leave = p.colour.leaves(ttm_of(h, l, c, k), p.t.dir); }
+    }
+    if let Some(p) = cur { let mut t = done(p.t, to, x.c[to], to, "open"); t.open = true; out.push(t); }
+    out
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -90,6 +243,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
+        "atm10_ttm_momentum" | "atm10_ttm_reversion" => vec![p("side", "Side: 0 = both, 1 = long only, -1 = short only", 0., -1., 1., 1.)],
         "atm10_rsi_scaleout" => vec![p("n", "RSI length", 14., 5., 30., 1.), p("entry", "Buy when RSI goes below", 30., 10., 40., 1.), p("step", "Scale-out step (RSI points)", 15., 5., 25., 1.),
             p("atr_n", "ATR length", 20., 5., 50., 1.), p("atr_k", "Stop: ATR multiple below entry", 5., 1., 10., 0.5), p("idle", "Exit after bars without an exit", 300., 20., 500., 10.)],
         "atm10_vol_scalein" => vec![p("fast", "Fast EMA", 20., 5., 50., 1.), p("slow", "Slow EMA", 50., 20., 200., 5.), p("trend", "Trend SMA", 200., 50., 300., 10.),
@@ -130,6 +284,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let u = |k: &str| g(k).max(1.) as usize;
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     Some(match id {
+        "atm10_ttm_momentum" | "atm10_ttm_reversion" if x.minutes.is_none() => vec![],
+        "atm10_ttm_momentum" => momentum(x, &hours(x, to), from, to, g("side")).0,
+        "atm10_ttm_reversion" => {
+            let hb = hours(x, to);
+            let busy = momentum(x, &hb, from, to, 0.).1;
+            reversion(x, &hb, &busy, from, to, g("side"))
+        }
         "atm10_turtle_revised" => {
             let (in_n, out_n, slow, stop_order, trail) = (u("in_n"), u("out_n"), u("slow"), g("entry") >= 0.5, g("trail") >= 0.5);
             let (f, s, a) = (sma(c, u("fast")), sma(c, slow), atr(x.r, u("atr_n")));
