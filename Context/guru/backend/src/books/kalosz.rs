@@ -109,15 +109,50 @@ const DBS: &str = "kalosz_dynamic_breakout";
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let mut v = KALOSZ.params(id)?;
     if id == DBS { v.push(ParamDef { key: "stop1500", label: "1 = add the $1500 stop of Hill, Pruitt & Hill (0.6% of price, US only)", def: 0., min: 0., max: 1., step: 1. }); }
+    if id == DBS { v.push(ParamDef { key: "stoporder", label: "1 = next-day stop orders at the channel levels, as Pruitt's TradeStation code (p.231); 0 = MetaStock signals filled at the close", def: 0., min: 0., max: 1., step: 1. }); }
     Some(v)
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut t = KALOSZ.run(id, x, from, to, p)?;
+    if id == DBS && p.get("stoporder").copied().unwrap_or(0.) >= 0.5 {
+        let fml = |n: &str| FML.iter().find(|f| f.0 == n).map(|f| f.1.to_string());
+        let mut eng = super::msws::Eng::new(x, &fml);
+        let mut lv = vec![];
+        for n in ["DBS-BuyBreak", "DBS-BuyExit", "DBS-SellBreak", "DBS-SellExit"] { lv.push(eng.eval_src(&format!("Fml(\"{n}\")")).ok()?.to_vec()); }
+        t = stop_orders(x, from, to, [&lv[0], &lv[1], &lv[2], &lv[3]]);
+    }
     if id == DBS && p.get("stop1500").copied().unwrap_or(0.) >= 0.5 {
         if !crate::books::putg::us_data(x) { return Some(vec![]); }
         for q in &mut t { stop_out(q, x, 1500. / 250000.); }
     }
     Some(t)
+}
+/// Each day's stops are yesterday's [buy, long exit, sell short, short exit] levels; a gap fills at the open.
+/// shortcut: when both entry stops are touched while flat, the one nearer the open is taken (daily bars cannot tell).
+fn stop_orders(x: &Ctx, from: usize, to: usize, lv: [&Vec<f64>; 4]) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut cur: Option<Trade> = None;
+    for i in from.max(1)..=to {
+        let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
+        let [buy, bx, sell, sx] = lv.map(|v| v[i - 1]);
+        let mut left = 0.;
+        if let Some(d) = cur.as_ref().map(|t| t.dir) {
+            if (d > 0. && l <= bx) || (d < 0. && h >= sx) {
+                let mut t = cur.take().unwrap();
+                (t.exit_i, t.signal_i, t.exit_px, t.reason) = (i, i, if d > 0. { o.min(bx) } else { o.max(sx) }, "channel stop".into());
+                out.push(t);
+                left = d;
+            }
+        }
+        if cur.is_none() {
+            let (long, short) = (h >= buy && left <= 0., l <= sell && left >= 0.);
+            let d = if long && (!short || (buy - o).abs() <= (o - sell).abs()) { 1. } else if short { -1. } else { continue };
+            let px = if d > 0. { o.max(buy) } else { o.min(sell) };
+            cur = Some(Trade { dir: d, legs: vec![crate::connors::Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
+        }
+    }
+    if let Some(mut t) = cur { (t.exit_i, t.signal_i, t.exit_px, t.reason, t.open) = (to, to, x.c[to], "open".into(), true); out.push(t); }
+    out
 }
 /// Cut a trade at a percentage stop, checked from the bar after entry; flat then until the system's next trade.
 fn stop_out(q: &mut Trade, x: &Ctx, pct: f64) {
@@ -139,6 +174,16 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stop_orders_fill_at_level_or_gap_and_reverse() {
+        let bar = |d: usize, o: f64, h: f64, l: f64| crate::Row { ticker: "T".into(), date: format!("2001-01-{d:02}"), open: o, high: h, low: l, close: o, volume: None };
+        let r = vec![bar(1, 10., 10., 10.), bar(2, 10., 12., 10.), bar(3, 8., 9., 7.)];
+        let x = Ctx::new(&r, &r, &[]);
+        let lv = [vec![11.; 3], vec![9.5; 3], vec![9.; 3], vec![10.5; 3]]; // buy, long exit, sell, short exit
+        let t = stop_orders(&x, 0, 2, [&lv[0], &lv[1], &lv[2], &lv[3]]);
+        assert_eq!((t[0].dir, t[0].legs[0].px, t[0].exit_px), (1., 11., 8.)); // bought at the level, gapped out at the open
+        assert_eq!((t[1].dir, t[1].legs[0].px, t[1].open), (-1., 8., true)); // and reversed at the open
+    }
     #[test]
     fn kalosz_runs() {
         super::super::nijat::tests::sane(run, REVIEWED);

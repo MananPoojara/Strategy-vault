@@ -106,7 +106,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "nfgu_r2_metals" => vec![p("sma", "Silver simple average (days)", 12., 3., 50., 1.), p("sfma", "Swiss franc simple average (days)", 4., 2., 30., 1.),
             p("rr", "Real T-bill rate threshold (%)", 1.0, -2., 5., 0.25), stop, p("trl_usd", "Trailing stop $ per contract", 2500., 250., 10000., 250.)],
         "nfgu_pathfinder" => vec![p("fast", "Currency short MA", 9., 2., 30., 1.), p("slow", "Currency long MA", 18., 5., 60., 1.), p("bfast", "T-bond short MA", 3., 1., 20., 1.),
-            p("bslow", "T-bond long MA", 25., 5., 60., 1.), p("trig", "Entry MA (rising / falling)", 6., 2., 30., 1.), stop],
+            p("bslow", "T-bond long MA", 25., 5., 60., 1.), p("trig", "Entry MA (rising / falling)", 6., 2., 30., 1.), stop,
+            p("recent", "[Option] enter only if the currency averages crossed that way within N bars, as the MetaStock version (Metastock Zone p.837: 10); 0 = no such limit", 0., 0., 30., 1.)],
         "nfgu_pal_model" => vec![p("spma", "S&P simple average (weeks)", 42., 5., 104., 1.), p("tbma", "T-bill yield simple average (weeks)", 42., 5., 104., 1.), p("bdma", "T-bond yield simple average (weeks)", 10., 2., 52., 1.),
             p("lag", "1 = the H.15 print of day t is used only from the close of day t+1 (published the next business day; fill at the t+2 open; R4 #372, default); 0 = [labelled option, looks ahead] the week's last print is used at that same close (fill at the next open)", 1., 0., 1., 1.)],
         _ => return None,
@@ -249,13 +250,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (bf, bs) = (bma(u("bfast")), bma(u("bslow")));
             let (f, s, t) = (sma(c, u("fast")), sma(c, u("slow")), sma(c, u("trig")));
             let side = |a: f64, b: f64| if a > b { 1 } else if a < b { -1 } else { 0 };
+            let n = g("recent").round() as usize; // not u(): 0 means off
             sim(x, from, to, init, false, |i, pos, _| {
                 if i == 0 { return vec![]; }
                 let (cs, bd, tr) = (side(f[i], s[i]), side(bf[i], bs[i]), side(t[i], t[i - 1]));
                 let cur = pos.map_or(0, |q| q.dir);
                 let mut v = vec![];
                 if cur != 0 && cs == -cur { v.push(exit(cur, Ty::Mkt, 0., "Price reversal exit")); }
-                if cs != 0 && cs == bd && cs == tr && cs != cur { v.push(entry(cs, Ty::Mkt, 0., if cs > 0 { "Pathfinder long" } else { "Pathfinder short" })); }
+                if cs != 0 && cs == bd && cs == tr && cs != cur && (n == 0 || crossed_within(&f, &s, i, n, cs)) { v.push(entry(cs, Ty::Mkt, 0., if cs > 0 { "Pathfinder long" } else { "Pathfinder short" })); }
                 v
             })
         }
@@ -263,10 +265,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     })
 }
 
+/// MetaStock Alert(Cross(..), n): the fast average moved to side `d` on one of the last n bars, this one included.
+fn crossed_within(f: &[f64], s: &[f64], i: usize, n: usize, d: i32) -> bool {
+    let at = |k: usize, d: i32| if d > 0 { f[k] > s[k] } else { f[k] < s[k] };
+    (i.saturating_sub(n - 1).max(1)..=i).any(|k| at(k, d) && !at(k - 1, d) && !f[k - 1].is_nan() && !s[k - 1].is_nan())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn cross_is_recent_for_n_bars_only() {
+        let (f, s) = ([1., 3., 3., 3.], [2.; 4]);
+        assert!(crossed_within(&f, &s, 3, 3, 1) && !crossed_within(&f, &s, 3, 2, 1) && !crossed_within(&f, &s, 3, 3, -1));
+    }
     fn ctx_rows(v: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "Swiss Franc (Norgate &6S)".into(), date: format!("1990-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: o, high: h, low: l, close: c, volume: None }).collect()
     }
