@@ -561,7 +561,7 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
             let pair = |fast: usize, slow: usize| {
                 let avg = |n: usize| if g("sma") == 1.0 { wsma(&x.c, n) } else { ema(&x.c, n) };
                 let line: Vec<f64> = avg(fast).iter().zip(avg(slow)).map(|(f, s)| f - s).collect();
-                let sl = if g("sig_ema") == 1.0 { ema(&line, u("signal")) } else { wsma(&line, u("signal")) };
+                let sl = if g("zero") == 1.0 { vec![0.0; line.len()] } else if g("sig_ema") == 1.0 { ema(&line, u("signal")) } else { wsma(&line, u("signal")) };
                 (line, sl)
             };
             let (a, b) = if id == "macd" { pair(u("fast"), u("slow")) } else {

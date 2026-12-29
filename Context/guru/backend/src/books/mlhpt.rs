@@ -34,6 +34,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("mlhpt_bo10", "10-bar close breakout, 3-bar-low exit", "Ch 9 · Breakouts and Reversals", "Long", Live, &[
             "E|\"Entry signal: Buy on the opening of the next bar if the current bar closes higher than the highest high of the previous 10 bars.\" p.173",
             "X|\"Exit signal: Exit if the current bar closes below the lowest low of the last three bars.\" p.173",
+            "F|Option trend (off): the breakout \"in the direction of the major trend\", a new high in an uptrend, 10-day high in and 3-day low out (p.162-163); no trend test is printed, the average is our choice",
+            "F|Option vol (off): the program of p.254 buys a 10-bar high only if \"Volume>(Average(Volume,LengthV)*1.25)\", LengthV 5",
         ], BO_NOTE),
         d("mlhpt_sample", "Sample system: 10-bar breakout + 0.5 SD, ADX-switched exits, 2 SD stop", "Ch 12 · System Trading", "Long/Short", Live, &[
             "E|\"If Close > Highest(High,Length)[1] + StdDev(Close,10)[1]* SD Then Buy(\"Buy1\") On Close;\" Length 10, SD .5 p.263",
@@ -118,7 +120,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
         "mlhpt_bo10" => vec![p("entry", "Breakout: highest high of previous bars", 10.0, 3.0, 50.0, 1.0), p("exit", "Exit: lowest low of last bars", 3.0, 2.0, 20.0, 1.0),
-            p("exit_close", "Exit at: 0 = next open, 1 = signal close [Not from the book]", 0.0, 0.0, 1.0, 1.0)],
+            p("exit_close", "Exit at: 0 = next open, 1 = signal close [Not from the book]", 0.0, 0.0, 1.0, 1.0),
+            p("trend", "Buy only when the signal close is above its average of this many days: 0 = off; 50 is our choice (p.162-163 names the trend, not a test)", 0.0, 0.0, 200.0, 10.0),
+            p("vol", "Buy only when volume is above this multiple of its 5-day average: 0 = off; 1.25 printed p.254", 0.0, 0.0, 3.0, 0.25)],
         "mlhpt_sample" => vec![p("length", "Breakout bars (Length)", 10.0, 5.0, 40.0, 1.0), p("sd", "Entry buffer (SD)", 0.5, 0.0, 2.0, 0.25),
             p("stop_sd", "Stop distance (SD)", 2.0, 0.5, 4.0, 0.5), p("adx_n", "ADX length", 10.0, 5.0, 30.0, 1.0),
             p("adx_hi", "Trending ADX above", 30.0, 20.0, 50.0, 5.0), p("adx_lo", "Choppy ADX below", 20.0, 10.0, 30.0, 5.0),
@@ -179,7 +183,13 @@ fn slow_stoch(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>) {
     (k, d)
 }
 
-fn bo10(x: &Ctx, from: usize, to: usize, n: usize, m: usize, on_close: bool) -> Vec<Trade> {
+fn bo10(x: &Ctx, from: usize, to: usize, n: usize, m: usize, on_close: bool, trend: usize, vol: f64) -> Vec<Trade> {
+    // entry filters, off at 0: trend = close above its `trend`-day average; vol = volume above vol times its 5-day average (today included, TradeStation Average)
+    let avg = (trend > 0).then(|| sma(&x.c, trend));
+    let passes = |i: usize| {
+        let v = |k: usize| x.r[k].volume.unwrap_or(f64::NAN);
+        avg.as_ref().map_or(true, |a| x.c[i] > a[i]) && (vol == 0.0 || i >= 4 && v(i) > (i - 4..=i).map(v).sum::<f64>() / 5.0 * vol)
+    };
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
     for i in from.max(n.max(m))..=to {
@@ -193,7 +203,7 @@ fn bo10(x: &Ctx, from: usize, to: usize, n: usize, m: usize, on_close: bool) -> 
             cur = Some(t);
             continue;
         }
-        if i < to && x.c[i] > x.h[i - n..i].iter().copied().fold(f64::MIN, f64::max) {
+        if i < to && x.c[i] > x.h[i - n..i].iter().copied().fold(f64::MIN, f64::max) && passes(i) {
             cur = Some(trade(1.0, i + 1, x.o[i + 1], "open", i));
         }
     }
@@ -516,7 +526,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     if validate(id, p).is_some() || from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     Some(match id {
-        "mlhpt_bo10" => bo10(x, from, to, g("entry") as usize, g("exit") as usize, g("exit_close") == 1.0),
+        "mlhpt_bo10" => bo10(x, from, to, g("entry") as usize, g("exit") as usize, g("exit_close") == 1.0, g("trend") as usize, g("vol")),
         "mlhpt_sample" => sample(x, from, to, &g),
         "mlhpt_ma_scale" => ma_scale(x, from, to, g("exit") == 1.0, g("side")),
         "mlhpt_retrace" => retrace(x, from, to, g("swing") as usize, g("ratio") / 100.0, g("stop") / 100.0, g("target")),
@@ -548,6 +558,16 @@ mod tests {
         let t = run("mlhpt_bo10", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (13, 102.5, 16, 99.0));
+    }
+    #[test]
+    fn bo10_trend_and_volume_filters_block_the_entry() {
+        let mut r: Vec<Row> = (0..12).map(|_| bar(100., 101., 99., 100.)).collect();
+        for b in &mut r { b.volume = Some(100.); }
+        r.push(Row { volume: Some(130.), ..bar(100., 103., 100., 102.) }); // 130 > 1.25 * 106 = 132.5 is false
+        r.push(bar(102.5, 104., 102., 103.));
+        let x = Ctx::new(&r, &r, &[]);
+        let n = |k: &str, v: f64| run("mlhpt_bo10", &x, 0, 13, &Params::from([(k.into(), v)])).unwrap().len();
+        assert_eq!((n("vol", 0.0), n("vol", 1.0), n("vol", 1.25), n("trend", 10.0)), (1, 1, 0, 1));
     }
     #[test]
     fn daily_cards_of_1237_trade_one_position_at_a_time() {
