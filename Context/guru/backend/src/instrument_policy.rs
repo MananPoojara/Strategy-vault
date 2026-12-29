@@ -2325,6 +2325,10 @@ mod tests {
                     for t in ["SPY","QQQ","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none(),"{t}");}
                     continue;
                 }
+                if d.id=="bobb_m1_straddle" { // real options: underlying with a chain
+                    assert_eq!(policy(d).requirement,"options_underlying");
+                    continue;
+                }
                 if d.id=="hgrail_bracket" { // R4 #986: SPY only
                     assert_eq!(policy(d).requirement,"declared_index_timing");
                     assert!(check(d,"SPY",false).is_none());
@@ -3384,6 +3388,8 @@ mod tests {
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
+            // R4 #1019: the sector windows are index-only
+            if d.id=="hsta_sector" { assert_eq!(policy(d).requirement,"index"); continue; }
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
             let us_only=HIRSCH_US_ONLY.contains(&d.id);
@@ -3821,7 +3827,7 @@ mod tests {
     }
     #[test]
     fn intraday_p1_admits_minute_tickers_only() {
-        let cats:Vec<StrategyDef>=crate::books::ss::catalogue().into_iter().chain(crate::books::ats::catalogue()).chain(crate::books::ptjdt::catalogue()).collect();
+        let cats:Vec<StrategyDef>=crate::books::ss::catalogue().into_iter().chain(crate::books::ats::catalogue()).chain(crate::books::ptjdt::catalogue()).chain(crate::books::alxtt::catalogue()).collect();
         for id in INTRADAY_P1.iter().filter(|id|!crate::intraday_w3::held(id)) { // intraday wave 3: ss_80_20 withheld (ambiguous minutes)
             let d=cats.iter().find(|d|d.id==*id).unwrap_or_else(||panic!("{id}"));
             assert!(reviewed_cash_rule(d)&&held_reason(id).is_none(),"{id}");
@@ -3859,7 +3865,7 @@ mod tests {
         use crate::books::ss;
         let cat=ss::catalogue();
         let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)).map(|d|d.id).collect(); // intraday phase 1 ids: own test
-        assert_eq!(admitted.len(),34); // with the two Fresh ADX studies (R4 #889)
+        assert_eq!(admitted.len(),35); // with the two Fresh ADX studies (R4 #889) and Wolfe waves
         assert!(admitted.iter().all(|id|ss::REVIEWED_DAILY.contains(id)));
         for d in cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)) {
             let stock=ss::STOCK_SHOWN.contains(&d.id);let also=ss::STOCK_ALSO.contains(&d.id);
