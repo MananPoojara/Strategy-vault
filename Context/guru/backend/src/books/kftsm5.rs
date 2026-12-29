@@ -280,7 +280,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm5_ma40_stoch5" => vec![p("ma", "Trend average days", 40., 3., 300., 1.), p("k", "Stochastic days", 5., 2., 100., 1.), p("low", "Buy below", 20., 1., 49., 1.), p("high", "Sell above", 80., 51., 99., 1.)],
         "kftsm5_midday_sr" => vec![p("bar", "Bar minutes (30; 15 = the page's other choice)", 30., 15., 30., 15.), p("zone", "Zone, % of the morning range", 25., 1., 49., 1.)],
         "kftsm5_gap_hl" => vec![p("gap", "Minimum opening gap, %", 0.50, 0.05, 5., 0.05), p("bar", "Designated first bar, minutes", 30., 5., 120., 5.)],
-        "kftsm5_first_bar" => vec![p("bar", "First bar, minutes", 30., 5., 120., 5.)],
+        "kftsm5_first_bar" => vec![p("bar", "First bar, minutes", 30., 5., 120., 5.), p("entry", "0 = first bar close (card); 1 = same direction entered mid-session, out 15 minutes before the close (4th ed. p.539); 2 = first break of the first bar, stop at its other end, out at the close (p.546)", 0., 0., 2., 1.), p("minpoints", "Skip the day when the first bar closes less than this many points from the previous close (p.539: 0, 3 or 5)", 0., 0., 20., 1.)],
         "kftsm5_shock_fade" => vec![p("bar", "Bar minutes", 20., 5., 60., 5.), p("open", "Factor, opening bar", 3., 1., 10., 0.5), p("later", "Factor, later bars (2.5 for bonds in the book)", 2., 1., 10., 0.5), p("days", "Days in the average", 100., 10., 250., 10.)],
         "kftsm5_corn_seasonal" | "kftsm5_corn_bear" => vec![],
         "kftsm5_key_reversal" => vec![p("n", "Trend and extreme days (not printed)", 20., 3., 200., 1.), p("mult", "True range above N x the prior 20-day average (0 = off; printed 1.5)", 1.5, 0., 5., 0.1), p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.)],
@@ -884,6 +884,8 @@ fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) 
         if split == 0 || split == m.len() { continue; }
         let (first, rest) = m.split_at(split);
         let (entry, em) = (first[split - 1].c, first[split - 1].m);
+        if id == "kftsm5_first_bar" && g("entry") >= 1.5 { unseen(&mut pos, t, i, first, rest, close); continue; }
+        if id == "kftsm5_first_bar" && (entry - prev).abs() < g("minpoints") { continue; }
         let d = if id == "kftsm5_first_bar" {
             if entry > prev { 1.0 } else if entry < prev { -1.0 } else { 0.0 }
         } else {
@@ -891,6 +893,19 @@ fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) 
             if gap <= -g("gap") { 1.0 } else if gap >= g("gap") { -1.0 } else { 0.0 }
         };
         if d == 0.0 { continue; }
+        if id == "kftsm5_first_bar" && g("entry") >= 0.5 {
+            // p.539: in at the middle of the session, out before its last 15 minutes
+            let mid = (open + close) / 2;
+            let Some(a) = rest.iter().position(|z| z.m >= mid && z.m < close - 15) else { continue };
+            let z = rest[a];
+            let out = rest.iter().rev().find(|z| z.m < close - 15).copied().unwrap_or(z);
+            if out.m <= z.m { continue; }
+            pos.at(t, z.m, Fill::Close);
+            pos.enter(d, i, z.c, "close", "midday");
+            pos.at(t, out.m, Fill::Close);
+            pos.exit(i, out.c, "before the last 15 minutes");
+            continue;
+        }
         pos.at(t, em, Fill::Close);
         pos.enter(d, i, entry, "close", "entry");
         if id == "kftsm5_gap_hl" {
@@ -905,6 +920,34 @@ fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) 
         pos.exit(i, last.c, "day's close");
     }
     pos.finish(to, x.c[to])
+}
+
+/// p.546: the side whose extreme is not yet seen; a minute touching both ends goes to the one nearer its open.
+fn unseen(pos: &mut Minute, t: &str, i: usize, first: &[Bar1], rest: &[Bar1], close: u16) {
+    let hi = first.iter().fold(f64::MIN, |a, z| a.max(z.h));
+    let lo = first.iter().fold(f64::MAX, |a, z| a.min(z.l));
+    for z in rest.iter().filter(|z| z.m < close) {
+        if pos.dir() == 0.0 {
+            let (up, dn) = (z.h > hi, z.l < lo);
+            if !up && !dn { continue; }
+            let d = if up && (!dn || (z.o - hi).abs() <= (z.o - lo).abs()) { 1.0 } else { -1.0 };
+            let px = if d > 0.0 { z.o.max(hi) } else { z.o.min(lo) };
+            pos.at_touch(t, z, px);
+            pos.enter(d, i, px, "stop", "first bar range broken");
+        } else {
+            let d = pos.dir();
+            let stop = if d > 0.0 { lo } else { hi };
+            if (d > 0.0 && z.l <= stop) || (d < 0.0 && z.h >= stop) {
+                let px = if d > 0.0 { z.o.min(stop) } else { z.o.max(stop) };
+                pos.at_touch(t, z, px);
+                pos.exit(i, px, "stop");
+                return;
+            }
+        }
+    }
+    if pos.dir() != 0.0 {
+        if let Some(last) = rest.iter().rev().find(|z| z.m < close) { pos.at(t, last.m, Fill::Close); pos.exit(i, last.c, "day's close"); }
+    }
 }
 
 /// Regular-session minute bars of day `i`.
