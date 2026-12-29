@@ -88,7 +88,7 @@ fn linreg(v: &[f64], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
 }
 /// ForecastOsc(C,n) = 100*(C - Ref(TSF(C,n),-1))/C, TSF = regression value + slope (the formula given in
 /// "TSF Optimised Trading System" of the same collection).
-fn forecast_osc(c: &[f64], n: usize) -> Vec<f64> {
+pub(crate) fn forecast_osc(c: &[f64], n: usize) -> Vec<f64> {
     let (v, s, _, _) = linreg(c, n);
     let tsf = zip(&v, &s, |a, b| a + b);
     let t1 = back(&tsf, 1);
@@ -510,7 +510,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_stoch_cross" => vec![p("buy", "Buy below", 36., 20., 50., 2.), p("sell", "Sell above", 52., 40., 70., 2.), p("w3", "Exit WMA level", 55., 40., 80., 5.)],
         "dgmf_rsi9_divergence" => vec![p("rsi", "RSI length", 9., 5., 21., 2.), p("n", "Lookback bars", 19., 10., 40., 1.), crate::books::msws::FILL_PARAM,
             p("def", "1 = RSI(9) 19-bar extremes (this card); 2 = p.158 exploration: RSI(14) against its last trough (0.8%), close against its last trough (0.2%), mirrored to sell", 1., 1., 2., 1.)],
-        "dgmf_triple_ma" => vec![p("s", "Short MA", 25., 10., 50., 5.), p("m", "Medium MA", 75., 50., 150., 5.), p("l", "Long MA", 200., 100., 300., 10.)],
+        "dgmf_triple_ma" => vec![p("s", "Short MA", 25., 10., 50., 5.), p("m", "Medium MA", 75., 50., 150., 5.), p("l", "Long MA", 200., 100., 300., 10.), p("early", "1 = also leave when the short average crosses back over the medium one (D050225 p.1174)", 0., 0., 1., 1.)],
         "dgmf_williams_exp" => vec![],
         "dgmf_vbo_taylor" => vec![p("mult", "Range fraction", 0.7, 0.3, 1., 0.1)],
         "dgmf_ma200_pct" => vec![p("pct", "Percent above the average (50 or 100)", 50., 50., 100., 50.), HOLD],
@@ -519,9 +519,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_move20vol" => vec![p("move", "5-day move %", 20., 10., 40., 5.)],
         "dgmf_ma200_2vol" => vec![p("ma", "MA length", 200., 100., 300., 20.)],
         "dgmf_consol80" => vec![p("n", "Consolidation bars", 80., 40., 160., 10.), p("width", "Max width %", 10., 5., 25., 5.)],
-        "dgmf_high60_trail" => vec![p("n", "Breakout length", 60., 20., 120., 10.), p("trail", "Trailing stop %", 10., 5., 25., 5.)],
+        "dgmf_high60_trail" => vec![p("n", "Breakout length", 60., 20., 120., 10.), p("trail", "Trailing stop %", 10., 5., 25., 5.), p("prior", "1 = close above the prior n-day high, Ref(HHV(H,n),-1), as in Rajat Bose's exploration (D050225 p.983)", 0., 0., 1., 1.), p("filt", "1 = Jim Thorley's Uptrender filters: prior n-day high, MACD(12,26) above 0 and rising, close above the 13- and 34-day weighted averages, volume x close above 250,000 (D050225 p.624)", 0., 0., 1., 1.)],
         "dgmf_zz_double" => vec![p("pct", "Zig Zag %", 10., 5., 20., 1.), p("tol", "Two extremes within %", 4., 1., 10., 1.)],
-        "dgmf_kst_below0" | "dgmf_debry_week" | "dgmf_mma_six" | "dgmf_trix_weekly" | "dgmf_dyn_zones" | "dgmf_hammer_cci" => vec![],
+        "dgmf_kst_below0" | "dgmf_debry_week" | "dgmf_mma_six" | "dgmf_dyn_zones" | "dgmf_hammer_cci" => vec![],
+        "dgmf_trix_weekly" => vec![p("short_only", "1 = the short side only, as in A.J. Maas's filter (D050225 p.1348)", 0., 0., 1., 1.)],
         "dgmf_engulf_roc" | "dgmf_hammer2" => vec![HOLD],
         "dgmf_pfe_macd" => vec![p("level", "PFE level", 80., 50., 90., 5.)],
         "dgmf_barnes_ma" => vec![p("n", "Average length", 10., 5., 50., 5.), p("pct", "Band % of price", 1., 0., 5., 0.5), p("hold", "0 = flat in the 0 state (printed state, default); 1 = hold until the opposite state", 0., 0., 1., 1.)],
@@ -530,7 +531,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_adx_stoch" | "dgmf_rsi3up" => vec![HOLD],
         "dgmf_simplex" | "dgmf_confidence" | "dgmf_engulf_bear3" | "dgmf_ergodic_trend" | "dgmf_dblstoch" | "dgmf_dz_willr" => vec![],
         "dgmf_mick_breakout" => vec![p("trail", "Trailing stop %", 10., 5., 25., 5.)],
-        "dgmf_buy_trigger" => vec![p("trig", "Trigger", 0.05, 0.02, 0.1, 0.01)],
+        "dgmf_buy_trigger" => vec![p("trig", "Trigger", 0.05, 0.02, 0.1, 0.01), p("target", "1 = sell at entry x (1 + today's EMA spread), as the MetaStock formula prints it (D050225 p.249)", 0., 0., 1., 1.)],
         "dgmf_j2l" => vec![p("n", "Regression length", 20., 5., 100., 5.), p("line", "Trigger line", 0., 0., 0.05, 0.01)],
         "dgmf_mcclellan_sum" => vec![p("entry", "1 = buy below -1300 (default); 2 = buy the +1900 bull-market start", 1., 1., 2., 1.)],
         "dgmf_barnes_accel" => vec![p("days", "Return average days", 10., 5., 30., 5.), p("hold", "0 = flat in the 0 state (printed state, default); 1 = hold until the opposite state", 0., 0., 1., 1.)],
@@ -761,8 +762,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
         }
         "dgmf_high60_trail" => {
-            let k = u("n"); let prev = back(&hhv(h, k - 1), 1); let top = hhv(h, k); let tr = 1. - g("trail") / 100.;
-            let el = bools(n, |i| i >= 1 && c[i] > prev[i] && c[i - 1] < prev[i] && h[i] == top[i]);
+            let k = u("n"); let filt = g("filt") >= 0.5; let prev = back(&hhv(h, if filt || g("prior") >= 0.5 { k } else { k - 1 }), 1); let top = hhv(h, k); let tr = 1. - g("trail") / 100.;
+            let (fa, sl, w13, w34) = (ema(c, 12), ema(c, 26), wma(c, 13), wma(c, 34));
+            let ok = |i: usize| { let y = fa[i] - sl[i]; y > 0. && y > fa[i - 1] - sl[i - 1] && c[i] > w13[i] && c[i] > w34[i] && x.r[i].volume.map_or(false, |v| v * c[i] > 250_000.) };
+            let el = bools(n, |i| i >= 1 && c[i] > prev[i] && c[i - 1] < prev[i] && h[i] == top[i] && (!filt || ok(i)));
             let mut xl = vec![false; n]; let mut peak = NAN;
             // the trail follows the highest close since the entry bar (p.135 tool works off closes)
             for i in from..=to {
@@ -846,7 +849,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 el[ends[k]] = a < m && b > pm && a > 0. && a < 2.;
                 es[ends[k]] = a > m && b < pm && a < 0. && a > -2.;
             }
-            (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
+            let (xl, xs) = (es.clone(), el.clone());
+            if g("short_only") >= 0.5 { el = no.clone(); }
+            (Sig { xl, xs, el, es }, close)
         }
         "dgmf_pfe_macd" => {
             let step: Vec<f64> = (0..n).map(|i| if i >= 1 { ((c[i] - c[i - 1]).powi(2) + 1.).sqrt() } else { NAN }).collect();
@@ -1146,7 +1151,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut xl = vec![false; n]; let mut entry = NAN;
             for i in from..=to {
                 if !fin(entry) { if el[i] { entry = c[i]; } continue; }
-                if c[i] >= entry * (1. + t) { xl[i] = true; entry = NAN; }
+                let gain = if g("target") >= 0.5 { (f[i] - sl[i]) / sl[i] } else { t };
+                if c[i] >= entry * (1. + gain) { xl[i] = true; entry = NAN; }
             }
             (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
         }
@@ -1419,7 +1425,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (s, m, lg) = (sma(c, u("s")), sma(c, u("m")), sma(c, u("l")));
             let el = bools(n, |i| cross(&s, &m, i) && fin(lg[i]) && lg[i] > m[i]);
             let es = bools(n, |i| cross(&m, &s, i) && fin(lg[i]) && lg[i] < m[i]);
-            (Sig { xl: es.clone(), xs: el.clone(), el, es }, Exec { entry_open: true, exit_open: true, ..close })
+            let (mut xl, mut xs) = (es.clone(), el.clone());
+            if g("early") >= 0.5 { for i in 0..n { xl[i] |= cross(&m, &s, i); xs[i] |= cross(&s, &m, i); } }
+            (Sig { xl, xs, el, es }, Exec { entry_open: true, exit_open: true, ..close })
         }
         "dgmf_williams_exp" => {
             let mp: Vec<f64> = (0..n).map(|i| (h[i] + l[i]) / 2.).collect();

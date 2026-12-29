@@ -139,7 +139,7 @@ fn entry_walk(x: &Ctx, i: usize, up: f64, dn: f64, s: &mut E, segs: &[crate::int
 /// lane K63): with `on`, an entry bar whose outcome differs between its two extreme orders
 /// is walked on its real 1-minute path where minutes exist (intraday_ep6::resolve_conv); later days are not order-dependent
 /// (one protective stop and the close).
-fn nr4_trades_ep6(x: &Ctx, from: usize, to: usize, tick: f64, hold: usize, setup: &dyn Fn(usize) -> bool, on: bool) -> Vec<Trade> {
+pub(crate) fn nr4_trades_ep6(x: &Ctx, from: usize, to: usize, tick: f64, hold: usize, setup: &dyn Fn(usize) -> bool, on: bool) -> Vec<Trade> {
     use crate::intraday_ep6::{bar_segs, mark, resolve_conv, Day, Seg};
     let mut out = vec![];
     let mut i = from.max(1);
