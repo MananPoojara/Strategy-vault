@@ -78,7 +78,7 @@ mod tests {
 // Instrument admission: Tony Loton (Stop Orders) 2026-12-16 (lane K5).
 // Admission only for the module reviewed ids. Runs on actual indices, ETFs and stocks, US and India (declared application of an index back test).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "lotso" && crate::books::lotso::reviewed(def.id),
-    label: "Tony Loton back-tested this rule on FTSE 100 daily closes; the vault does not hold the FTSE 100, so daily US and India indices, ETFs and stocks are a declared application.",
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "lotso" && (crate::books::lotso::reviewed(def.id) || def.id == "lotso_ma_20_200"),
+    label: "Tony Loton's back test used FTSE 100 daily closes; the vault does not hold the FTSE 100, so daily US and India indices, ETFs and stocks are a declared application.",
     basis: "Tony Loton, Stop Orders (Harriman House 2009), ch.10 pp.99-101 (Back Testing Trailing Stops for Index Investors)",
 };

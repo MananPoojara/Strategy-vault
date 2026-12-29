@@ -430,6 +430,7 @@ fn intraday_cards(x: &Ctx, from: usize, to: usize, n: u16, kind: Intra, lo_ok: b
                 out.push(mtrade(p.dir, p.day, p.px, day, z.o, "next morning: out on the open", false));
                 pos = None;
             }
+            let (known_lo, known_hi) = (ext_lo.min(z.o), ext_hi.max(z.o)); // what is known at a fill inside this minute
             ext_lo = ext_lo.min(z.l);
             ext_hi = ext_hi.max(z.h);
             let mut new = false;
@@ -438,7 +439,7 @@ fn intraday_cards(x: &Ctx, from: usize, to: usize, n: u16, kind: Intra, lo_ok: b
                     let level = lv + dir * t; // p.43: the previous 20-bar low plus one tick
                     if dir * ((if dir > 0.0 { z.h } else { z.l }) - level) >= 0.0 {
                         let px = if dir * (z.o - level) > 0.0 { z.o } else { level };
-                        let stop = if dir > 0.0 { ext_lo - t } else { ext_hi + t };
+                        let stop = if dir > 0.0 { known_lo - t } else { known_hi + t };
                         pos = Some(P { dir, day, px, stop, target: f64::NAN, bars: 0, overnight: false });
                         armed = None;
                         new = true;
@@ -1114,11 +1115,11 @@ fn profile(what: &'static str, side: &'static str) -> Vec<&'static str> {
     vec![what, side, "E|[Moore columns] \"Opened Up/Down\" = enter on the setup close, exit on the next open (exit 1, default); \"Closed Up/Down\" = exit on the next close (exit 2)", "X|\"no money management stops\": exit by the table column only"]
 }
 
-const WOLFE_NOTE: &str = "Points 1-5 as printed (p.117): buy where the 1-3 line is met and price reverses, stop just beyond point 5, target the 1-4 line; sell mirrored. Run on daily bars (the book shows 5- to 60-minute S&P charts). [Declared readings, not from the book] A swing is a high (low) beyond the 3 bars on each side; reversal = the first close above the prior close within 5 bars of meeting the line; the stop goes to breakeven once a close is one initial risk in profit; point 4 must be beyond point 1 (p.117 says the best waves).";
-const TSI_NOTE: &str = "The Turtle Soup rules on 10-minute bars (pp.43-44), fills on 1-minute bars. Unstated, chosen here: the prior 20-bar extreme is at least 4 bars old (the daily rule's four sessions read as bars); the entry stop lives through the breaking bar and the next; out at the session close (the book's trailing stop has no formula).";
-const ANTI5_NOTE: &str = "The Anti on 5-minute bars (p.75): %K(7) smoothed 4, %D(10). Unstated: %D rising over 2 bars; swing point = extreme of the %K pull-back; out on the close of bar 4 or the session close. Not modelled: moving the stop after four bars, the range-expansion exit.";
-const GRAIL60_NOTE: &str = "The Holy Grail on 60-minute bars (pp.79-84). A profitable position at the close is carried and sold on the next open (p.83 example). Unstated: a retracement starts from a close on the trend side of the EMA five bars earlier; swing target = extreme of the last 20 bars. Not modelled: re-entry, partial exit.";
-const TAYLOR_NOTE: &str = "Raschke's statement of Taylor's days (pp.61-62), on 1-minute bars: a morning test of the prior day's low that reverses is bought, stop one tick beyond the test; a profit at the close is carried and sold the next day above the entry day's high, else at that close. Sell-short day mirrored. [Declared readings, not from the book] Sold off = the prior day closed down; morning = the first 60 minutes; a test = within 0.25% of the prior low or through it, reversed by the first minute close back above that band.";
+const WOLFE_NOTE: &str = "Points 1-5 as printed (p.117): buy where the 1-3 line is met and price reverses, stop just beyond point 5, target the 1-4 line; sell mirrored. Run on daily bars (the book shows 5- to 60-minute S&P charts). [Declared readings, not from the book] A swing is a high (low) beyond the 3 bars on each side; reversal = the first close above the prior close within 5 bars of meeting the line; the stop goes to breakeven once a close is one initial risk in profit; point 4 must be beyond point 1 (p.117 says the best waves). Very few trades: 5 on SPY, too few to judge.";
+const TSI_NOTE: &str = "The Turtle Soup rules on 10-minute bars (pp.43-44), fills on 1-minute bars. Unstated, chosen here: the prior 20-bar extreme is at least 4 bars old (the daily rule's four sessions read as bars); the entry stop lives through the breaking bar and the next; out at the session close (the book's trailing stop has no formula). The stop sits one tick beyond the session extreme known at the fill (earlier minutes and the fill minute's open); a fill minute that also reaches it is taken as stopped. Entry and exit order inside a day comes from the minute bars, not from the daily bar.";
+const ANTI5_NOTE: &str = "The Anti on 5-minute bars (p.75): %K(7) smoothed 4, %D(10). Unstated: %D rising over 2 bars; swing point = extreme of the %K pull-back; out on the close of bar 4 or the session close. Not modelled: moving the stop after four bars, the range-expansion exit. Entry and exit order inside a day comes from the minute bars, not from the daily bar.";
+const GRAIL60_NOTE: &str = "The Holy Grail on 60-minute bars (pp.79-84). A profitable position at the close is carried and sold on the next open (p.83 example). Unstated: a retracement starts from a close on the trend side of the EMA five bars earlier; swing target = extreme of the last 20 bars. Not modelled: re-entry, partial exit. Entry and exit order inside a day comes from the minute bars, not from the daily bar.";
+const TAYLOR_NOTE: &str = "Raschke's statement of Taylor's days (pp.61-62), on 1-minute bars: a morning test of the prior day's low that reverses is bought, stop one tick beyond the test; a profit at the close is carried and sold the next day above the entry day's high, else at that close. Sell-short day mirrored. [Declared readings, not from the book] Sold off = the prior day closed down; morning = the first 60 minutes; a test = within 0.25% of the prior low or through it, reversed by the first minute close back above that band. Entry and exit order inside a day comes from the minute bars, not from the daily bar.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
@@ -1167,11 +1168,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"If the trade closes with a profit, we carry the trade home overnight and look to exit the following day.\" \"The ideal spot to exit is above the high of our entry day.\" (p.62)"],
           TAYLOR_NOTE, None),
         d("ss_turtle_soup_intraday", "Turtle Soup · intraday", "Ch 4 · Turtle Soup", "Long/Short", Live, &[],
-          &["p.43: intraday, enter at the previous 20-bar low (high) plus (minus) one tick; stop one tick beyond the day's extreme."], TSI_NOTE, None),
+          &["E|p.43: intraday, enter at the previous 20-bar low (high) plus (minus) one tick.", "X|p.43: stop one tick beyond the day's extreme."], TSI_NOTE, None),
         d("ss_anti_intraday", "The Anti · 5-minute", "Ch 9 · Anti", "Long/Short", Live, &[],
-          &["p.75: %K hooks while %D trends; enter at the market, stop beyond the swing point, out within two to four bars."], ANTI5_NOTE, None),
+          &["E|p.75: %K hooks while %D trends; enter at the market.", "X|p.75: stop beyond the swing point, out within two to four bars."], ANTI5_NOTE, None),
         d("ss_holy_grail_intraday", "Holy Grail · 60-minute", "Ch 10 · The Holy Grail", "Long/Short", Live, &[],
-          &["pp.79-84: ADX(14) above 30 and rising, retracement to the 20 EMA, stop entry beyond the previous bar; stop at the retracement extreme, target the recent swing."], GRAIL60_NOTE, None),
+          &["E|pp.79-84: ADX(14) above 30 and rising, retracement to the 20 EMA, stop entry beyond the previous bar.", "X|pp.79-84: stop at the retracement extreme, target the recent swing."], GRAIL60_NOTE, None),
         d("ss_morning_news_reversal", "Morning News Reversals", "Ch 17 · Morning News Reversals", "Long/Short", Live, &["NEWS_DAY"], NEWS,
           "Needs series NEWS_DAY (market-wide, 1 = a major scheduled release before the open: US 8:30 ET employment, CPI, PPI, GDP, retail sales; India: RBI policy, CPI). Book traded bonds/currencies; daily-bar approximation on index ETFs.", None),
         d("ss_big_picture_news_reversal", "Big Picture News Reversals", "Ch 18 · Big Picture News Reversals", "Long", NotTestable("rules not fully defined: the trade needs 'an extraordinary event ... which causes a market to move dramatically', chosen by the trader (Ch 18, Big Picture News Reversals, p.141-147)"), &[],
@@ -1344,7 +1345,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "ss_turtle_soup" => vec![p("lookback", "New N-day low/high", 20.0, 10.0, 40.0, 5.0), p("prev", "Prior extreme at least N sessions earlier", 4.0, 2.0, 8.0, 1.0),
             p("entry_ticks", "Entry: ticks beyond the prior extreme", 5.0, 1.0, 10.0, 1.0), p("stop_ticks", "Stop: ticks beyond today's extreme", 1.0, 0.0, 5.0, 1.0),
-            p("half_bar", "[TS code, not the chapter] half off on the close of bar N (0 = off, book: trailing stop only)", 0.0, 0.0, 10.0, 1.0), p("fill_rule", "[Not from the book] bar that opened beyond the level: 0 skip (unbiased), 1 fill (pessimistic), 2 fill if it closed back (biased)", 0.0, 0.0, 2.0, 1.0), trail(), side(), tick()],
+            p("half_bar", "[TS code, not the chapter] half off on the close of bar N (0 = off, book: trailing stop only)", 0.0, 0.0, 10.0, 1.0), p("fill_rule", "[Not from the book] bar that opened beyond the level: 0 skip (unbiased), 1 fill (pessimistic), 2 fill if it closed back (biased)", 0.0, 0.0, 2.0, 1.0), trail(), side(), tick(),
+            p("reentry", "p.26 rule 6: stopped out on day one or two, one new stop at the original entry price, those two days only (0 = off)", 0.0, 0.0, 1.0, 1.0)],
         "ss_turtle_soup_plus_one" => vec![p("lookback", "New N-day low/high", 20.0, 10.0, 40.0, 5.0), p("prev", "Prior extreme at least N sessions earlier", 3.0, 2.0, 8.0, 1.0),
             p("stop_ticks", "Stop: ticks beyond the day-1/day-2 extreme", 1.0, 0.0, 5.0, 1.0),
             p("entry_stop", "Entry-day stop: 0 = under the lower of the day-1/day-2 lows (book rule 3), 1 = [Not from the book] previous reading: under the day-1 low on day two", 0.0, 0.0, 1.0, 1.0), p("half_bar", "Half off on the close of bar N (book 2-6; 0 = off)", 6.0, 0.0, 10.0, 1.0), trail(), side(), tick()],

@@ -132,7 +132,7 @@ const CARDS: &[Card] = &[
     Card { id: WEEK, name: "Jenkins weekly pattern: buy Thursday, sell Friday's close in an up week trend (mirror down)", dir: "Long/Short",
         rules: &["E|In an up market corrections run Wednesday into Thursday morning and Friday closes at the week's high; the bear pattern is the opposite (p.50-51).",
             "X|Out at Friday's close (pp.50-51); [not from the book] stop at Wednesday's low (high)."],
-        notes: concat!(pre!(), "(1) weekly trend = the last full week closed above (below) the week before; (2) entry at Thursday's open; (3) stop at Wednesday's low (high).") },
+        notes: concat!(pre!(), "(1) weekly trend = the last full week closed above (below) the week before; (2) entry at Thursday's open; (3) stop at Wednesday's low (high); (4) in a week without a Friday session the trade leaves at Thursday's close (pp.50-51 print nothing for such a week).") },
     Card { id: RATIO, name: "Jenkins natural ratio lines: fade the levels built from the opening impulse", dir: "Long/Short",
         rules: &["E|Divide the first top by the base and multiply repeatedly; buy or sell against these lines with a stop, mostly intraday from the first impulse (pp.53-54, 65).",
             "X|[Not from the book] target the next line back, else the day's last minute; stop a quarter of the line spacing beyond."],
@@ -317,13 +317,13 @@ fn daily_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) ->
     let (mut week_close, mut prev_week_close) = (f64::NAN, f64::NAN);
     for i in from.max(1)..=to {
         if wd(i) <= wd(i - 1) { prev_week_close = week_close; week_close = c[i - 1]; }
-        if id == DIP && i >= 252 && h[i] > max_of(&h[i - 252..i]) { new_high = Some((i, h[i])); }
-        if i < free { continue; }
-        let t = match id {
-            CLOSEHI if i >= 20 && i < to => {
+        // taken after this bar's order test: the order rests on the high known before the bar
+        let fresh = (id == DIP && i >= 252 && h[i] > max_of(&h[i - 252..i])).then(|| (i, h[i]));
+        let t = if i < free { None } else { match id {
+            CLOSEHI if i >= 20 => {
                 let avg = (i - 20..i).map(|k| h[k] - l[k]).sum::<f64>() / 20.;
                 (h[i] - c[i] <= g("near", 0.05) * (h[i] - l[i]) && c[i] > max_of(&h[i - 20..i]) && h[i] - l[i] >= 2. * avg)
-                    .then(|| tr(1., i, c[i], i + 1, o[i + 1], "next open", "close", false))
+                    .then(|| if i < to { tr(1., i, c[i], i + 1, o[i + 1], "next open", "close", false) } else { tr(1., i, c[i], to, c[to], "open", "close", true) })
             }
             BASE => {
                 let back = g("years", 5.).round().max(1.) as i32;
@@ -406,16 +406,19 @@ fn daily_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) ->
                 if d * (o[i] - stop) <= 0. { None }
                 else if hit(i) { Some(tr(d, i, o[i], i, stop, "stop", "open", false)) }
                 else if i == to { Some(tr(d, i, o[i], i, c[i], "open", "open", true)) }
+                else if wd(i + 1) != 5 { Some(tr(d, i, o[i], i, c[i], "Thursday close (no Friday session)", "open", false)) }
                 else if hit(i + 1) { Some(tr(d, i, o[i], i + 1, if d * (o[i + 1] - stop) <= 0. { o[i + 1] } else { stop }, "stop", "open", false)) }
                 else { Some(tr(d, i, o[i], i + 1, c[i + 1], "Friday close", "open", false)) }
             }
             _ => None,
-        };
+        } };
         if let Some(t) = t {
-            free = t.exit_i + 1;
+            // a next-open exit leaves that bar's close free for a new signal
+            free = if id == CLOSEHI { t.exit_i } else { t.exit_i + 1 };
             if id == DIP { new_high = None; }
             out.push(t);
         }
+        if fresh.is_some() { new_high = fresh; }
     }
     out
 }
@@ -439,6 +442,39 @@ mod more_tests {
             if MINUTE.contains(&c.id) { assert!(t.is_empty(), "{}", c.id); }
             for q in &t { assert!(q.open || (q.exit_px >= x.l[q.exit_i] - 1e-9 && q.exit_px <= x.h[q.exit_i] + 1e-9), "{}", c.id); }
         }
+    }
+    fn row(date: String, o: f64, h: f64, l: f64, c: f64) -> crate::Row { crate::Row { ticker: "T".into(), date, open: o, high: h, low: l, close: c, volume: Some(1.) } }
+    fn day(i: usize) -> String { format!("{}-{:02}-{:02}", 2000 + i / 336, i / 28 % 12 + 1, i % 28 + 1) }
+    fn trades(id: &str, r: &[crate::Row]) -> Vec<Trade> { run(id, &Ctx::new(r, r, &[]), 0, r.len() - 1, &Params::new()).unwrap() }
+    #[test]
+    fn close_on_the_high_on_the_last_bar_is_shown_open() {
+        let mut r: Vec<_> = (0..20).map(|i| row(day(i), 100., 101., 99., 100.)).collect();
+        r.push(row(day(20), 100., 110., 100., 110.));
+        let t = trades(CLOSEHI, &r);
+        assert_eq!((t.len(), t[0].open, t[0].legs[0].px), (1, true, 110.));
+    }
+    #[test]
+    fn close_on_the_high_buys_again_at_the_close_of_the_exit_bar() {
+        let mut r: Vec<_> = (0..20).map(|i| row(day(i), 100., 101., 99., 100.)).collect();
+        r.push(row(day(20), 100., 110., 100., 110.));
+        r.push(row(day(21), 111., 130., 111., 130.));
+        let t = trades(CLOSEHI, &r);
+        assert_eq!((t.len(), t[0].exit_px, t[1].legs[0].px), (2, 111., 130.));
+    }
+    #[test]
+    fn dip_order_rests_on_the_high_known_before_the_bar() {
+        let mut r: Vec<_> = (0..252).map(|i| row(day(i), 99., 100., 98., 99.)).collect();
+        for (k, (h, c)) in [(110., 109.), (108., 106.), (107., 104.), (120., 103.)].into_iter().enumerate() { r.push(row(day(252 + k), c, h, c - 1., c)); }
+        let t = trades(DIP, &r);
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px), (1, 255, 103.));
+    }
+    #[test]
+    fn week_without_a_friday_leaves_at_thursdays_close() {
+        let d = ["01", "02", "03", "04", "05", "08", "09", "10", "11", "12", "15", "16", "17", "18", "22"];
+        let r: Vec<_> = d.iter().enumerate().map(|(i, d)| { let p = 100. + i as f64; row(format!("2024-01-{d}"), p, p + 1., p - 1., p + 0.5) }).collect();
+        let t = trades(WEEK, &r);
+        let q = t.iter().find(|q| r[q.legs[0].i].date == "2024-01-18").unwrap();
+        assert_eq!((q.exit_i, q.exit_px), (13, 113.5));
     }
     #[test]
     fn minute_exit_takes_the_stop_before_the_target() {

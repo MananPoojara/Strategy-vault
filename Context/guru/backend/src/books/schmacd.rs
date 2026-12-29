@@ -8,10 +8,12 @@ use super::rbtie::target_trades;
 pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123",
     "schmacd_line_pullback", "schmacd_breakaway_gap", "schmacd_cont_gap", "schmacd_exhaust_gap",
     "schmacd_triangle", "schmacd_cup", "schmacd_climax",
-    "schmacd_common_gap", "schmacd_candle_long", "schmacd_candle_short", "schmacd_engulf_harami_short"];
+    "schmacd_common_gap", "schmacd_candle_long", "schmacd_candle_short", "schmacd_engulf_harami_short",
+    "schmacd_ma_pullback", "schmacd_macd_div", "schmacd_mhist_div", "schmacd_rsi_levels", "schmacd_rsi_div", "schmacd_stoch_x", "schmacd_stoch_div",
+    "schmacd_obv_break", "schmacd_obv_div", "schmacd_ad_break", "schmacd_ad_div"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Exponential averages use a = 2/(n+1) and are seeded with the first close (EMA 12 and 26) and the first MACD value (EMA 9 of the MACD line); the book gives no seed. (2) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (3) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (4) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
+const NOTE: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] Exponential averages use a = 2/(n+1) and start from the simple average of their first n values, as p.154 prints (EMA 12 and 26 from closes, EMA 9 from the first MACD values). (1) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (2) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (3) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
 
 const SR_NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Support / resistance = the latest swing low / high: a low (high) strictly below (above) the k bars on each side, default k = 2, known k bars later (the book draws them by eye, p.83). (2) A break is a daily close beyond the level, the previous close not beyond it. (3) The entry is filled at the next session's open. (4) When several levels exist, the most recent one counts. The stop is a resting order (filled at the level, or at the open that gaps through it) and also works on the entry day; an open already beyond the initial stop exits at that open (R4 #427). The book trades US stocks intraday; here daily bars.";
 
@@ -36,6 +38,12 @@ fn swing_levels(x: &Ctx, k: usize) -> (Vec<f64>, Vec<f64>) {
 struct Sig { dir: f64, stop: f64, tgt: f64, at: f64 }
 /// Next-open entry, no target.
 fn sig_open(dir: f64, stop: f64) -> Sig { Sig { dir, stop, tgt: f64::NAN, at: f64::NAN } }
+
+/// A level signal (dir `d`): stop at the last support / resistance. With none on the stop side of the close the signal still
+/// closes the opposite position and opens nothing (p.171, R4 #1182 (1)): its target is already passed.
+fn level_sig(d: f64, stop: f64, close: f64) -> Sig {
+    if d * (close - stop) > 0.0 { sig_open(d, stop) } else { Sig { tgt: -d * f64::INFINITY, ..sig_open(d, f64::NAN) } }
+}
 
 /// The book's trade handling (p.83-88): enter at the next open (opposite position closed there), resting stop, stop moved to the
 /// support (resistance) after each further close beyond a resistance (support). `chase` > 0: no entry further than that fraction
@@ -174,7 +182,7 @@ fn pattern_signals(id: &str, x: &Ctx, g_: &dyn Fn(&str) -> f64) -> Vec<Option<(S
     sig
 }
 
-const NOTE_CA: &str = "[Declared readings; at most 4 card-specific unstated choices per pattern, numbered one per item] (1) Prior trend: the close before the pattern is beyond the close 20 days earlier. (2) Body and tail limits: long (small) body = at least (under) the average body of the 20 days before; a short upper tail of a hammer is no longer than the body; the same price of a doji = within 10 % of the range. (3) Heavy volume, where printed (hanging man, shooting star, inverted hammer) = above the 20-day average. (4) Swing strength k = 2 of the stop level; where the last swing level is not beyond the close, the extreme of pattern and confirmation. Engulfing harami short: a break = a close below. Marubozu = open and close in the outer 20 % (p.116). Confirmation = a gap or a marubozu within 1 to 3 days (p.130, p.140), for a doji a follow-through close; the two stars need none; the general 1 to 3 days is used over the next period of p.125/p.127. Piercing also needs volume above the bar before (p.133 prints strong or increasing volume; the increasing one is coded). Three soldiers / crows close one beyond the other; the preference for equal ranges (p.136) is not coded. No price target.";
+const NOTE_CA: &str = "[Declared readings; at most 4 card-specific unstated choices per pattern, numbered one per item] (1) Prior trend: the close before the pattern is beyond the close 20 days earlier. (2) Body and tail limits: long (small) body = at least (under) the average body of the 20 days before; a short upper tail of a hammer is no longer than the body; the same price of a doji = within 10 % of the range. (3) Heavy volume, where printed (hanging man, shooting star, inverted hammer) = above the 20-day average. (4) Swing strength k = 2 of the stop level; where the last swing level is not beyond the close, the extreme of pattern and confirmation. Engulfing harami short: a break = a close below. Marubozu = open and close in the outer 20 % (p.117). Confirmation = a gap or a marubozu within 1 to 3 days (p.130, p.140), for a doji a follow-through close; the two stars need none; the general 1 to 3 days is used over the next period of p.125/p.127. Piercing also needs volume above the bar before (p.133 prints strong or increasing volume; the increasing one is coded). Three soldiers / crows close one beyond the other; the preference for equal ranges (p.136) is not coded. No price target. Patterns 10 and 11 are single candles: white marubozu (short: black) after the prior trend, the printed 20 % limits (p.117); spinning top = small body that is no doji with both shadows at least as long as the body (p.120); both confirmed like the engulfing.";
 
 /// Candle cards, long side only: the short cards run it on negated prices. `break_low` = the engulfing harami short of p.159.
 fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>], sup: &[f64], pat: i64, short: bool, break_low: bool, upvol: bool) -> Vec<Option<(Sig, f64)>> {
@@ -216,6 +224,9 @@ fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>],
             // dragonfly / gravestone doji (short: the two change places)
             8 => (range(p) > 0.0 && le(p, body(p), 0.1 * range(p)) && le(p, upper(p), 0.1 * range(p))).then_some(p),
             9 => (range(p) > 0.0 && le(p, body(p), 0.1 * range(p)) && le(p, lower(p), 0.1 * range(p))).then_some(p),
+            // marubozu (printed pp.117-118); spinning top (p.120): small body but no doji, both shadows at least the body
+            10 => wm(p).then_some(p),
+            11 => (!large(p) && !le(p, body(p), 0.1 * range(p)) && le(p, body(p), upper(p)) && le(p, body(p), lower(p))).then_some(p),
             _ => None,
         };
         let Some(s) = start else { continue };
@@ -223,14 +234,14 @@ fn candle_signals(o: &[f64], h: &[f64], l: &[f64], c: &[f64], v: &[Option<f64>],
         let needs_vol = if short { pat == 6 || pat == 7 } else { pat == 7 };
         let confirmed = |t: usize| if break_low { c[t] > h[s] }
             else if pat == 5 { true }
-            else if pat >= 8 { c[t] > c[p] && (!(short && pat == 9) || white(t)) } // bearish dragonfly: a closed candle (p.124)
+            else if matches!(pat, 8 | 9) { c[t] > c[p] && (!(short && pat == 9) || white(t)) } // bearish dragonfly: a closed candle (p.124)
             else {
                 // hanging man: a long black candle, not a marubozu (p.125); piercing: rising volume (p.133)
                 let body_ok = if short && pat == 7 { white(t) && large(t) } else { wm(t) };
                 (o[t] > h[t - 1] || body_ok) && (!needs_vol || heavy(t)) && (short || pat != 1 || rising(t))
                     || upvol && !short && pat == 6 && c[t] > c[t - 1] && rising(t)
             };
-        let (first, last) = if pat == 5 { (p, p) } else if pat >= 8 { (p + 1, p + 1) } else { (p + usize::from(!break_low), p + 3) };
+        let (first, last) = if pat == 5 { (p, p) } else if matches!(pat, 8 | 9) { (p + 1, p + 1) } else { (p + usize::from(!break_low), p + 3) };
         let Some(t) = (first..=last.min(n - 1)).find(|&t| confirmed(t)) else { continue };
         let stop = if sup[t] < c[t] { sup[t] } else { l[s..=t].iter().copied().fold(f64::MAX, f64::min) };
         if stop < c[t] { sig[t] = Some((sig_open(1.0, stop), 0.0)); }
@@ -249,6 +260,141 @@ fn candle_trades(x: &Ctx, from: usize, to: usize, pat: i64, k: usize, short: boo
         candle_signals(&x.o, &x.h, &x.l, &x.c, &v, &sup, pat, false, break_low, upvol)
     };
     sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0, false)
+}
+
+const NOTE_MA: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) The line is the 20 EMA (of the 10 to 200 named). (2) The pullback must touch the line (option tol). (3) A break of the line only exits (option reverse = 1 also goes short, the printed sentence). (4) The page prints no fill: entry at the next open. Daily bars (the book trades intraday).";
+const NOTE_MACD_DIV: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] (1) A swing high / low stands above / below the k = 2 bars on each side. (2) An opposite signal closes the position and opens the other side. (3) The page prints no fill: entry at the next open. Daily bars (the book trades intraday).";
+const NOTE_MHIST_DIV: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] (1) A swing high / low stands above / below the k = 2 bars on each side. (2) An opposite signal closes the position and opens the other side. (3) The page prints no fill: entry at the next open. Daily bars (the book trades intraday).";
+const NOTE_RSI_DIV: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] (1) A swing high / low stands above / below the k = 2 bars on each side. (2) An opposite signal closes the position and opens the other side. (3) The page prints no fill: entry at the next open. RSI uses the plain averages p.167 prints. Daily bars (the book trades intraday).";
+const NOTE_STOCH_DIV: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] (1) A swing high / low stands above / below the k = 2 bars on each side. (2) An opposite signal closes the position and opens the other side. (3) The page prints no fill: entry at the next open. The divergence is read on %K. Daily bars (the book trades intraday).";
+const NOTE_OBV_DIV: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] (1) A swing high / low stands above / below the k = 2 bars on each side. (2) Entry when the indicator first turns after the second swing is confirmed; the page prints no entry bar here. (3) The page prints no fill: entry at the next open. Daily bars (the book trades intraday).";
+const NOTE_AD_DIV: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] (1) A swing high / low stands above / below the k = 2 bars on each side. (2) Entry when the indicator first turns after the second swing is confirmed; the page prints no entry bar here. (3) The page prints no fill: entry at the next open. Daily bars (the book trades intraday).";
+const NOTE_OBV_BREAK: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] (1) A new high / low of the indicator is beyond the 20 bars before (option len). (2) Support / resistance for the stop and trail: a swing low / high with k = 2 bars on each side. (3) The page prints no fill: entry at the next open. Daily bars (the book trades intraday).";
+const NOTE_AD_BREAK: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) A new high / low of the indicator is beyond the 20 bars before (option len). (2) Price confirms when the close is beyond its own 20 closes before. (3) Support / resistance for the stop and trail: a swing low / high with k = 2 bars on each side. (4) The page prints no fill: entry at the next open. Daily bars (the book trades intraday).";
+const NOTE_RSI_LEVELS: &str = "[Declared readings; 3 card-specific unstated choices, numbered one per item] (1) Support / resistance for the stop and trail: a swing low / high with k = 2 bars on each side. (2) An opposite signal closes the position and opens the other side. (3) The page prints no fill: entry at the next open. RSI uses the plain averages p.167 prints. The weekly (for intraday, daily) trend filter of p.168 is not coded: the page does not say how the trend is measured. Daily bars (the book trades intraday).";
+const NOTE_STOCH_X: &str = "[Declared readings; 1 card-specific unstated choice, numbered one per item] (1) The page prints no fill: entry at the next open. Always in the market: no stop and no trail. Daily bars (the book trades intraday).";
+
+fn rsi_simple(c: &[f64], n: usize) -> Vec<f64> {
+    let mut out = vec![f64::NAN; c.len()];
+    for t in n..c.len() {
+        let (mut u, mut d) = (0.0, 0.0);
+        for i in t + 1 - n..=t { let q = c[i] - c[i - 1]; if q > 0.0 { u += q } else { d -= q } }
+        if u + d > 0.0 { out[t] = 100.0 * u / (u + d); }
+    }
+    out
+}
+
+/// %K over n bars and %D = its 3-bar mean (p.163-164).
+fn stoch(x: &Ctx, n: usize, sm: usize) -> (Vec<f64>, Vec<f64>) {
+    let len = x.c.len();
+    let (mut k, mut d) = (vec![f64::NAN; len], vec![f64::NAN; len]);
+    for t in n - 1..len {
+        let lo = x.l[t + 1 - n..=t].iter().fold(f64::MAX, |a, &b| a.min(b));
+        let hi = x.h[t + 1 - n..=t].iter().fold(f64::MIN, |a, &b| a.max(b));
+        if hi > lo { k[t] = 100.0 * (x.c[t] - lo) / (hi - lo); }
+        if t + 1 >= sm {
+            let mean = k[t + 1 - sm..=t].iter().sum::<f64>() / sm as f64;
+            // equal is equal: a rounding difference is not a cross
+            d[t] = if (mean - k[t]).abs() < 1e-9 { k[t] } else { mean };
+        }
+    }
+    (k, d)
+}
+
+/// p.155-156 position per close: +1 / -1 entered on a pullback to `line` in the trend, out (or reversed) on a close through it.
+fn pullback_state(h: &[f64], l: &[f64], c: &[f64], line: &[f64], up: &[i8], tol: f64, reverse: bool) -> Vec<i8> {
+    let mut s = vec![0i8; c.len()];
+    for t in 1..c.len() {
+        let d = s[t - 1];
+        s[t] = d;
+        if d != 0 && f64::from(d) * (c[t] - line[t]) < 0.0 { s[t] = if reverse { -d } else { 0 }; continue; }
+        if d != 0 && up[t] != -d { continue; }
+        if up[t] == 1 && c[t - 1] > line[t - 1] && l[t] <= line[t] * (1.0 + tol) && c[t] >= line[t] { s[t] = 1; }
+        else if up[t] == -1 && c[t - 1] < line[t - 1] && h[t] >= line[t] * (1.0 - tol) && c[t] <= line[t] { s[t] = -1; }
+    }
+    s
+}
+
+/// Bullish divergence on lows `l` and indicator `ind` (call with negated series for bearish): per bar, the stop of a signal.
+/// `zone` finite: first indicator low under it, second above it. `double`: the pair before diverged too (p.172).
+fn divergence(l: &[f64], ind: &[f64], k: usize, zone: f64, inside: bool, double: bool) -> Vec<Option<f64>> {
+    let mut out = vec![None; l.len()];
+    let diverges = |a: usize, b: usize| l[b] < l[a] && ind[b] > ind[a];
+    let (mut a, mut a0, mut armed) = (None::<usize>, None::<usize>, None::<usize>);
+    for t in 2 * k..l.len() {
+        let j = t - k;
+        if swing_at(l, j, k, false) {
+            armed = a.filter(|&a| diverges(a, j) && (zone.is_nan() || (ind[a] < zone && (!inside || ind[j] > zone))) && (!double || a0.is_some_and(|z| diverges(z, a)))).map(|_| j);
+            (a0, a) = (a, Some(j));
+        }
+        if let Some(b) = armed {
+            if l[b + 1..=t].iter().any(|&v| v < l[b]) { armed = None; }
+            else if ind[t] > ind[t - 1] { out[t] = Some(l[b]); armed = None; }
+        }
+    }
+    out
+}
+
+fn osc_signals(id: &str, x: &Ctx, sup: &[f64], res: &[f64], g_: &dyn Fn(&str) -> f64) -> Vec<Option<(Sig, f64)>> {
+    let n = x.c.len();
+    let int = |key: &str| g_(key).round().max(2.0) as usize;
+    let neg = |a: &[f64]| a.iter().map(|q| -q).collect::<Vec<f64>>();
+    let at_level = |t: usize, long: bool| Some((level_sig(if long { 1.0 } else { -1.0 }, if long { sup[t] } else { res[t] }, x.c[t]), 0.0));
+    let mut sig = vec![None; n];
+    if id == "schmacd_rsi_levels" {
+        let r = rsi_simple(&x.c, int("len"));
+        for t in 1..n {
+            if r[t] > g_("lo") && r[t - 1] <= g_("lo") { sig[t] = at_level(t, true); }
+            else if r[t] < g_("hi") && r[t - 1] >= g_("hi") { sig[t] = at_level(t, false); }
+        }
+        return sig;
+    }
+    let vol = |t: usize| x.r[t].volume.unwrap_or(0.0);
+    let flow = |ad: bool| {
+        let mut a = vec![0.0; n];
+        for t in 1..n {
+            let part = if !ad { if x.c[t] > x.c[t - 1] { 1.0 } else if x.c[t] < x.c[t - 1] { -1.0 } else { 0.0 } }
+                else if x.h[t] > x.l[t] { ((x.c[t] - x.l[t]) - (x.h[t] - x.c[t])) / (x.h[t] - x.l[t]) } else { 0.0 };
+            a[t] = a[t - 1] + part * vol(t);
+        }
+        a
+    };
+    if id == "schmacd_obv_break" || id == "schmacd_ad_break" {
+        let (ad, m) = (id == "schmacd_ad_break", int("len"));
+        let a = flow(ad);
+        let above = |v: &[f64], t: usize| v[t - m..t].iter().all(|&q| v[t] > q);
+        let below = |v: &[f64], t: usize| v[t - m..t].iter().all(|&q| v[t] < q);
+        let mut armed = 0i8;
+        for t in m..n {
+            if above(&a, t) { armed = 1 } else if below(&a, t) { armed = -1 }
+            // A/D waits for the close to make a new extreme too (p.172); OBV acts on the indicator alone
+            if armed == 1 && (if ad { above(&x.c, t) } else { above(&a, t) }) { sig[t] = at_level(t, true); }
+            if armed == -1 && (if ad { below(&x.c, t) } else { below(&a, t) }) { sig[t] = at_level(t, false); }
+        }
+        return sig;
+    }
+    let ind: Vec<f64> = match id {
+        "schmacd_macd_div" | "schmacd_mhist_div" => {
+            let macd: Vec<f64> = ema(&x.c, 12).iter().zip(&ema(&x.c, 26)).map(|(a, b)| a - b).collect();
+            let line = ema(&macd, 9);
+            (0..n).map(|t| if t < 35 { f64::NAN } else if id == "schmacd_macd_div" { macd[t] } else { macd[t] - line[t] }).collect()
+        }
+        "schmacd_rsi_div" => rsi_simple(&x.c, int("len")),
+        "schmacd_stoch_div" => stoch(x, int("len"), 1).0,
+        "schmacd_obv_div" => flow(false),
+        _ => flow(true),
+    };
+    let k = g_("k").round().max(1.0) as usize;
+    let zoned = (id == "schmacd_rsi_div" || id == "schmacd_stoch_div") && g_("zone") >= 0.5;
+    let (lo, hi) = if id == "schmacd_rsi_div" { (30.0, 70.0) } else { (20.0, 80.0) };
+    let double = id == "schmacd_mhist_div" && g_("double") >= 0.5;
+    let up = divergence(&x.l, &ind, k, if zoned { lo } else { f64::NAN }, true, double);
+    let down = divergence(&neg(&x.h), &neg(&ind), k, if zoned { -hi } else { f64::NAN }, id != "schmacd_rsi_div", double);
+    for t in 0..n {
+        if let Some(stop) = up[t] { sig[t] = Some((sig_open(1.0, stop), 0.0)); }
+        else if let Some(stop) = down[t] { sig[t] = Some((sig_open(-1.0, -stop), 0.0)); }
+    }
+    sig
 }
 
 const NOTE_CM: &str = "[Declared readings; 2 card-specific unstated choices, numbered one per item (R4 #1099)] (1) Volume reference = the average of the 20 days before; default allows no increase (shrank or stayed the same, p.99). (2) Swing strength k = 2 of the level and of the stop. Default confirmation = break of support / resistance, the other printed one (1-2-3) is an option. The setup ends when the gap has closed; the closed gap is the profit. Entry next open, daily bars. No entry is made when the next open is already at or past the target (our reading).";
@@ -453,7 +599,63 @@ pub fn catalogue() -> Vec<StrategyDef> {
         session: 0, dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
             "E|\"a short position after it breaks the low of the first candle\"; \"No confirmation is necessary after this pattern is completed\" (p.150)",
             "X|Stop at the last resistance, moved down as each support breaks (p.87)"],
-        notes: NOTE_CA, claim: None }]
+        notes: NOTE_CA, claim: None },
+    StrategyDef { id: "schmacd_macd_div", name: "Chua MACD divergence with price, entry when the MACD line turns", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"E|"A bullish divergence occurs when a new low is established and the indicator fails to confirm the move"; entry as the MACD slope turns (p.160)"#,
+            r#"X|Initial stop at the second divergence low (high), then moved after each break (p.83-88); reversed on the opposite signal"#],
+        notes: NOTE_MACD_DIV, claim: None },
+    StrategyDef { id: "schmacd_mhist_div", name: "Chua MACD histogram divergence, entry on the slope turn", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"E|"bullish divergences occur when the MACD histogram fails to confirm a new low in price" (p.162); stop "slightly below the low of point B""#,
+            r#"X|Initial stop at the second divergence low (high), then moved after each break (p.83-88); reversed on the opposite signal"#],
+        notes: NOTE_MHIST_DIV, claim: None },
+    StrategyDef { id: "schmacd_rsi_levels", name: "Chua RSI back through 30 / 70", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"E|"Buy signals are generated when RSI declines below the lower reference line and then rises above it" (p.168), sells mirrored"#,
+            r#"X|Initial stop at the last support (resistance), moved after each break (p.83-88); reversed on the opposite signal, only closed when there is no support (resistance) on the stop side"#],
+        notes: NOTE_RSI_LEVELS, claim: None },
+    StrategyDef { id: "schmacd_rsi_div", name: "Chua RSI divergence, entry when RSI turns", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"E|"enter long as soon as RSI turns up from the second bottom" (p.169-170), mirrored"#,
+            r#"X|Initial stop at the second divergence low (high), then moved after each break (p.83-88); reversed on the opposite signal"#],
+        notes: NOTE_RSI_DIV, claim: None },
+    StrategyDef { id: "schmacd_ma_pullback", name: "Chua pullback to the 20-day EMA in the trend", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"F|Uptrend: 20 EMA above 50 EMA (p.156, Fig. 9.3); option trend = 1: the slope of the 20 EMA (p.154, Fig. 9.1)"#,
+            r#"E|"a pullback to this line could be a chance to add to a long position" (p.156), shorts mirrored"#,
+            r#"X|"A break below the moving average line could be a trigger to exit long positions and go short" (p.156). By default the card only EXITS and leaves out "and go short"; option reverse = 1 is the printed sentence in full. The same line used alone as stop-and-reverse (p.154-156) is the card capttm_price_ma with short = 1"#],
+        notes: NOTE_MA, claim: None },
+    StrategyDef { id: "schmacd_stoch_x", name: "Chua stochastic %K / %D crossover, stop and reverse", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"E|"A long entry is generated when the %K line rises above the %D line, and a short is generated when the %K line drops below" (p.164)"#,
+            r#"X|Always in the market: reversed on the opposite cross (p.164-165). No stop"#],
+        notes: NOTE_STOCH_X, claim: None },
+    StrategyDef { id: "schmacd_stoch_div", name: "Chua stochastic divergence, entry when %K turns", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"E|"A strong buy signal is given as soon as stochastic turns up from its second bottom" (p.165-166), mirrored"#,
+            r#"X|Initial stop at the second divergence low (high), then moved after each break (p.83-88); reversed on the opposite signal"#],
+        notes: NOTE_STOCH_DIV, claim: None },
+    StrategyDef { id: "schmacd_obv_break", name: "Chua on-balance volume breaks to a new high or low", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"E|"A buy signal is generated if OBV breaks out and reaches a new high" (p.171), sells mirrored"#,
+            r#"X|Initial stop at the last support (resistance), moved after each break (p.83-88); reversed on the opposite signal, only closed when there is no support (resistance) on the stop side"#],
+        notes: NOTE_OBV_BREAK, claim: None },
+    StrategyDef { id: "schmacd_obv_div", name: "Chua on-balance volume divergence", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"E|"A bearish divergence" / "an OBV bullish divergence" (p.171); long "once OBV turned up", stop below the low"#,
+            r#"X|Initial stop at the second divergence low (high), then moved after each break (p.83-88); reversed on the opposite signal"#],
+        notes: NOTE_OBV_DIV, claim: None },
+    StrategyDef { id: "schmacd_ad_break", name: "Chua accumulation / distribution breakout confirmed by price", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"E|"A break out of the A/D line to a new high ... Go long as soon as price action confirms the signal" (p.172)"#,
+            r#"X|Initial stop at the last support (resistance), moved after each break (p.83-88); reversed on the opposite signal, only closed when there is no support (resistance) on the stop side"#],
+        notes: NOTE_AD_BREAK, claim: None },
+    StrategyDef { id: "schmacd_ad_div", name: "Chua accumulation / distribution divergence", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            r#"E|"a stronger signal occurs when the A/D line diverges from prices" (p.173)"#,
+            r#"X|Initial stop at the second divergence low (high), then moved after each break (p.83-88); reversed on the opposite signal"#],
+        notes: NOTE_AD_DIV, claim: None }]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -472,6 +674,17 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "schmacd_candle_short" => Some(("schmacd_candle_short", "Chua bearish candle patterns", "candle pattern, confirmed")),
         "schmacd_engulf_harami_short" => Some(("schmacd_engulf_harami_short", "Chua bearish engulfing harami", "break of the first low")),
         "schmacd_common_gap" => Some(("schmacd_common_gap", "Chua common gap fade", "gap with volume")),
+        "schmacd_macd_div" => Some(("schmacd_macd_div", "Chua MACD divergence", "divergence, trailing stop")),
+        "schmacd_mhist_div" => Some(("schmacd_mhist_div", "Chua MACD histogram divergence", "divergence, trailing stop")),
+        "schmacd_rsi_levels" => Some(("schmacd_rsi_levels", "Chua RSI levels", "recross, trailing stop")),
+        "schmacd_rsi_div" => Some(("schmacd_rsi_div", "Chua RSI divergence", "divergence, trailing stop")),
+        "schmacd_ma_pullback" => Some(("schmacd_ma_pullback", "Chua pullback to the EMA", "trend, pullback entry")),
+        "schmacd_stoch_x" => Some(("schmacd_stoch_x", "Chua stochastic crossover", "stop and reverse")),
+        "schmacd_stoch_div" => Some(("schmacd_stoch_div", "Chua stochastic divergence", "divergence, trailing stop")),
+        "schmacd_obv_break" => Some(("schmacd_obv_break", "Chua OBV breakout", "volume line, new high")),
+        "schmacd_obv_div" => Some(("schmacd_obv_div", "Chua OBV divergence", "volume line divergence")),
+        "schmacd_ad_break" => Some(("schmacd_ad_break", "Chua A/D breakout", "volume line, price confirms")),
+        "schmacd_ad_div" => Some(("schmacd_ad_div", "Chua A/D divergence", "volume line divergence")),
         _ => None,
     }
 }
@@ -489,8 +702,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let k = || p("k", "Swing strength: bars on each side of a swing low / high", 2., 1., 10., 1.);
     let vol = |d| p("vol", "Volume above the 20-day average, percent", d, 0., 500., 10.);
     match id {
-        "schmacd_candle_long" => return Some(vec![p("pattern", "0 = engulfing, 1 = piercing, 2 = harami, 3 = three white soldiers, 4 = engulfing harami, 5 = morning star / abandoned baby, 6 = hammer, 7 = inverted hammer, 8 = dragonfly doji, 9 = gravestone doji", 0., 0., 9., 1.), k(), p("upvol", "Hammer only: 1 = rising volume on the way up also confirms (p.125)", 0., 0., 1., 1.)]),
-        "schmacd_candle_short" => return Some(vec![p("pattern", "0 = engulfing, 1 = dark cloud cover, 2 = harami, 3 = three black crows, 4 = engulfing harami, 5 = evening star / abandoned baby, 6 = shooting star, 7 = hanging man, 8 = gravestone doji, 9 = dragonfly doji", 0., 0., 9., 1.), k()]),
+        "schmacd_candle_long" => return Some(vec![p("pattern", "0 = engulfing, 1 = piercing, 2 = harami, 3 = three white soldiers, 4 = engulfing harami, 5 = morning star / abandoned baby, 6 = hammer, 7 = inverted hammer, 8 = dragonfly doji, 9 = gravestone doji, 10 = white marubozu, 11 = spinning top", 0., 0., 11., 1.), k(), p("upvol", "Hammer only: 1 = rising volume on the way up also confirms (p.125)", 0., 0., 1., 1.)]),
+        "schmacd_candle_short" => return Some(vec![p("pattern", "0 = engulfing, 1 = dark cloud cover, 2 = harami, 3 = three black crows, 4 = engulfing harami, 5 = evening star / abandoned baby, 6 = shooting star, 7 = hanging man, 8 = gravestone doji, 9 = dragonfly doji, 10 = black marubozu, 11 = spinning top", 0., 0., 11., 1.), k()]),
         "schmacd_engulf_harami_short" => return Some(vec![k()]),
         "schmacd_line_pullback" => return Some(vec![k(), p("n", "Bars in which the trend and its extremes are looked for", 100., 20., 500., 10.), p("tol", "Close to the line: percent", 0.5, 0., 5., 0.1)]),
         "schmacd_breakaway_gap" => return Some(vec![k(), vol(100.), p("days", "Days of congestion before the gap", 10., 2., 60., 1.), p("range", "Widest congestion, percent", 10., 1., 50., 1.)]),
@@ -500,16 +713,30 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "schmacd_cup" => return Some(vec![p("n", "Bars the cup is looked for in", 120., 30., 500., 10.), p("depth", "Deepest cup, percent of the prior advance (38; extreme 62)", 38., 10., 62., 1.), p("tol", "Rims within percent", 3., 0., 15., 0.5), p("u", "Percent of cup bars in the bottom third", 20., 0., 60., 5.), k()]),
         "schmacd_climax" => return Some(vec![vol(100.), p("days", "Closes in a row in the run", 8., 2., 20., 1.), k()]),
         "schmacd_common_gap" => return Some(vec![k(), p("len", "Days of the volume average", 20., 5., 100., 1.), p("more", "Volume increase still allowed, percent", 0., 0., 100., 5.), p("confirm", "0 = support / resistance break, 1 = 1-2-3 reversal", 0., 0., 1., 1.)]),
+        "schmacd_macd_div" => return Some(vec![k()]),
+        "schmacd_mhist_div" => return Some(vec![k(), p("double", "1 = double divergence only (p.163)", 0., 0., 1., 1.)]),
+        "schmacd_rsi_levels" => return Some(vec![k(), p("len", "RSI days (14; 9, 25, 7 named)", 14., 2., 50., 1.), p("lo", "Lower line (30; bear 20, bull 40)", 30., 5., 50., 5.), p("hi", "Upper line (70; bear 60, bull 80)", 70., 50., 95., 5.)]),
+        "schmacd_rsi_div" => return Some(vec![k(), p("len", "RSI days (9 in the example)", 9., 2., 50., 1.), p("zone", "1 = first bottom below 30 and second above it; sells: first top above 70 (p.169-170)", 0., 0., 1., 1.)]),
+        "schmacd_ma_pullback" => return Some(vec![p("len", "Line: EMA days (20; 10, 50, 100, 200 named)", 20., 2., 250., 1.), p("slow", "Long EMA of the trend (50)", 50., 5., 250., 5.),
+            p("tol", "How close the pullback must come, percent above (below) the line; 0 = touch", 0., 0., 5., 0.1), p("reverse", "1 = a break of the line also opens the opposite position (p.156)", 0., 0., 1., 1.),
+            p("trend", "0 = 20 EMA against 50 EMA; 1 = slope of the line (p.154)", 0., 0., 1., 1.), crate::connors::fill_param()]),
+        "schmacd_stoch_x" => return Some(vec![p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), p("smooth", "%D days (3; 14/8 named, p.164)", 3., 2., 20., 1.), crate::connors::fill_param()]),
+        "schmacd_stoch_div" => return Some(vec![k(), p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), p("zone", "1 = first extreme beyond 20 / 80, second inside (p.165-166)", 0., 0., 1., 1.)]),
+        "schmacd_obv_break" | "schmacd_ad_break" => return Some(vec![k(), p("len", "Bars the new high / low is measured over", 20., 5., 250., 5.)]),
+        "schmacd_obv_div" | "schmacd_ad_div" => return Some(vec![k()]),
         _ => {}
     }
     reviewed(id).then(|| vec![p("fast", "Fast EMA days (12)", 12., 2., 50., 1.), p("slow", "Slow EMA days (26)", 26., 5., 100., 1.), p("sig", "Signal EMA days (9)", 9., 2., 50., 1.),
         crate::connors::fill_param()])
 }
 
+/// EMA started from the simple average of its first n values, as p.154 prints (R4 #1181); leading NaN are skipped, NaN until then.
 fn ema(v: &[f64], n: usize) -> Vec<f64> {
-    let a = 2. / (n as f64 + 1.);
-    let mut o = Vec::with_capacity(v.len());
-    for i in 0..v.len() { o.push(if i == 0 { v[0] } else { o[i - 1] + a * (v[i] - o[i - 1]) }); }
+    let mut o = vec![f64::NAN; v.len()];
+    let f = v.iter().position(|x| !x.is_nan()).unwrap_or(v.len());
+    if v.len() - f < n { return o; }
+    o[f + n - 1] = v[f..f + n].iter().sum::<f64>() / n as f64;
+    for i in f + n..v.len() { o[i] = o[i - 1] + 2. / (n as f64 + 1.) * (v[i] - o[i - 1]); }
     o
 }
 
@@ -554,6 +781,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
         return Some(sr_trades(x, from, to, &pattern_signals(id, x, &g), &sup, &res, 0.0, 0.0, false));
     }
+    if id == "schmacd_ma_pullback" {
+        let line = ema(&x.c, g("len").round().max(2.) as usize);
+        let slow = ema(&x.c, g("slow").round().max(2.) as usize);
+        let slope = g("trend") >= 0.5;
+        let up: Vec<i8> = (0..x.c.len()).map(|t| {
+            let d = if t == 0 { f64::NAN } else if slope { line[t] - line[t - 1] } else { line[t] - slow[t] };
+            if d > 0. { 1 } else if d < 0. { -1 } else { 0 }
+        }).collect();
+        let tgt = pullback_state(&x.h, &x.l, &x.c, &line, &up, g("tol") / 100.0, g("reverse") >= 0.5);
+        return Some(target_trades(x, &tgt, from, to, false, "close through the average"));
+    }
+    if id == "schmacd_stoch_x" {
+        let (k, d) = stoch(x, g("len").round().max(2.) as usize, g("smooth").round().max(2.) as usize); // 1 day: %D = %K, never a cross
+        let mut tgt = vec![0i8; x.c.len()];
+        for t in 1..x.c.len() {
+            tgt[t] = tgt[t - 1];
+            if k[t] > d[t] && k[t - 1] <= d[t - 1] { tgt[t] = 1; } else if k[t] < d[t] && k[t - 1] >= d[t - 1] { tgt[t] = -1; }
+        }
+        return Some(target_trades(x, &tgt, from, to, false, "opposite crossover"));
+    }
+    if ["schmacd_macd_div", "schmacd_mhist_div", "schmacd_rsi_levels", "schmacd_rsi_div", "schmacd_stoch_div", "schmacd_obv_break", "schmacd_obv_div", "schmacd_ad_break", "schmacd_ad_div"].contains(&id) {
+        let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
+        return Some(sr_trades(x, from, to, &osc_signals(id, x, &sup, &res, &g), &sup, &res, 0.0, 0.0, false));
+    }
     if id == "schmacd_common_gap" {
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
         return Some(sr_trades(x, from, to, &common_gap_signals(x, &sup, &res, &g), &sup, &res, 0.0, 0.0, false));
@@ -577,6 +828,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn stoch_x_takes_smooth_1_as_2() {
+        let r = super::super::sctraub::tests::bars(300);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = |v: f64| run("schmacd_stoch_x", &x, 0, 299, &Params::from([("smooth".to_string(), v)])).unwrap().iter().map(|t| (t.legs[0].i, t.exit_i)).collect::<Vec<_>>();
+        assert!(!t(1.).is_empty() && t(1.) == t(2.));
+    }
+    #[test]
+    fn ema_starts_from_the_simple_average() {
+        let e = ema(&[f64::NAN, 1., 2., 6., 7.], 3);
+        assert!(e[..3].iter().all(|x| x.is_nan()));
+        assert_eq!(&e[3..], &[3., 5.]);
+    }
     #[test]
     fn reverses_on_each_crossover() {
         let r: Vec<Row> = (0..800).map(|i| { let f = i as f64; let c = 100. + 9. * (f / 7.).sin() + 4. * (f / 2.1).cos() + 0.02 * f;
@@ -647,7 +911,70 @@ mod tests {
         let t = run("schmacd_exhaust_gap", &x, 0, 22, &Params::new()).unwrap();
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1.0, 22, 106.0));
     }
+
+    #[test]
+    fn divergence_needs_a_lower_low_and_a_higher_indicator() {
+        // lows 8 (bar 2) then 7 (bar 6), indicator higher at the second: signal on the bar that confirms it, stop 7
+        let l = [10., 9., 8., 9., 10., 9., 7., 9., 10.];
+        let ind = [5., 4., 1., 4., 5., 4., 2., 4., 5.];
+        let s = divergence(&l, &ind, 1, f64::NAN, true, false);
+        assert_eq!((s[7], s.iter().flatten().count()), (Some(7.), 1));
+        assert!(divergence(&l, &[5., 4., 3., 4., 5., 4., 2., 4., 5.], 1, f64::NAN, true, false).iter().flatten().next().is_none());
+    }
+
+    #[test]
+    fn flat_percent_k_equals_percent_d() {
+        for close in 1..97 {
+            let r: Vec<Row> = (0..8).map(|i| Row { ticker: "T".into(), date: format!("{i:05}"), open: 1., high: 97., low: 0., close: close as f64, volume: None }).collect();
+            let (k, d) = stoch(&Ctx::new(&r, &r, &[]), 5, 3);
+            assert_eq!(k[7], d[7]);
+        }
+    }
+
+    #[test]
+    fn opposite_signal_without_a_stop_still_closes() {
+        // long then an exit-only short, and the mirror: closed at the next open, nothing opened
+        for d in [1.0, -1.0] {
+            let c = [10., 11., 12., 12.];
+            let r: Vec<Row> = (0..4).map(|i| Row { ticker: "T".into(), date: format!("{i:05}"), open: [10., 10., 12., 12.][i], high: 13., low: 8., close: c[i], volume: None }).collect();
+            let x = Ctx::new(&r, &r, &[]);
+            let (sup, res) = ([f64::NAN; 4], [f64::NAN; 4]);
+            let sig = [Some((sig_open(d, if d > 0. { 7. } else { 14. }), 0.)), Some((level_sig(-d, f64::NAN, 11.), 0.)), None, None];
+            let t = sr_trades(&x, 0, 3, &sig, &sup, &res, 0.0, 0.0, false);
+            assert_eq!((t.len(), t[0].dir, t[0].exit_i, t[0].exit_px, t[0].open), (1, d, 2, 12., false));
+        }
+    }
+
+    #[test]
+    fn pullback_enters_in_the_trend_and_leaves_on_a_break() {
+        let line = [10.; 5];
+        let (h, l, c) = ([12., 12., 12., 12., 12.], [11., 11., 10., 9., 9.], [11., 11.5, 10.5, 9.5, 9.]);
+        assert_eq!(pullback_state(&h, &l, &c, &line, &[1; 5], 0., false), [0, 0, 1, 0, 0]);
+        assert_eq!(pullback_state(&h, &l, &c, &line, &[1; 5], 0., true), [0, 0, 1, -1, -1]);
+    }
+
+    #[test]
+    fn marubozu_and_spinning_top_after_a_decline() {
+        // 23 falling bars with bodies of 4, then the single candle, then a gap up as the confirmation
+        let mut b: Vec<[f64; 4]> = (0..23).map(|i| { let o = 200. - 3. * i as f64; [o, o + 1., o - 5., o - 4.] }).collect();
+        let run = |b: &[[f64; 4]], pat| {
+            let col = |k: usize| b.iter().map(|r| r[k]).collect::<Vec<f64>>();
+            let (o, h, l, c) = (col(0), col(1), col(2), col(3));
+            super::candle_signals(&o, &h, &l, &c, &vec![None; b.len()], &vec![0.; b.len()], pat, false, false, false).iter().position(Option::is_some)
+        };
+        b.extend([[130., 140.5, 129.5, 140.], [142., 144., 141., 143.]]);
+        assert_eq!((run(&b, 10), run(&b, 11)), (Some(24), None));
+        b[23] = [130., 134., 127., 131.];
+        assert_eq!((run(&b, 10), run(&b, 11)), (None, Some(24)));
+        // p.130/140: a higher close with no gap and no marubozu does not confirm (it would confirm a doji)
+        b[24] = [133., 137., 132., 134.5];
+        assert_eq!(run(&b, 11), None);
+        b[23] = [130., 140.5, 129.5, 140.];
+        b[24] = [139., 145., 138., 141.];
+        assert_eq!(run(&b, 10), None);
+    }
 }
+
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "schmacd" && reviewed(def.id),

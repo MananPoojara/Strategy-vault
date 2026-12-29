@@ -1262,6 +1262,8 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("mabta_macd", true, true),
     ("mabta_sma1050", true, true),
     ("schdt_official", true, true),
+    ("schmacd_ma_pullback", true, true),
+    ("schmacd_stoch_x", true, true),
     ("schmacd_x", true, true),
     ("sdytm_real_15y_ma", true, false),
 ];
@@ -1301,7 +1303,7 @@ pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so b
 const TRMOM_NOTE: &str = "FILLS (R4 #876): the entry is at the close because the book prints it ('we bought at the QQQ at the end of the day', printed p.252). The book prints no fill time for the mid-range exit, so by default it is filled at the next open; that is one counted choice (option fill = 1: at the signal close, not tradable). The gap exit is at the open. On SPX, NDX and DJI the run starts where the index opens are real (2014, 2001, 2016) with both fills.";
 /// R4 #876 (6): these check their stop on the entry bar.
 const ENTRY_BAR_STOP: &[&str] = &["csgts_rule6", "ntrt_ma10_trend", "tamjc_engulf_ma24", "ttdms_dmi_adx"];
-fn has_fill(id: &str) -> bool { NEXT_OPEN.iter().any(|r| r.0 == id) || OPEN_IN_MODULE.contains(&id) }
+fn has_fill(id: &str) -> bool { NEXT_OPEN.iter().any(|r| r.0 == id) || OPEN_IN_MODULE.contains(&id) || crate::books::tamjcp::params(id).is_some() }
 pub fn next_open_note(id: &str, notes: &str) -> String {
     let mut s = notes.to_string();
     if has_fill(id) { s = format!("{s} {}", if id == "trmom_alert" { TRMOM_NOTE } else { NEXT_OPEN_NOTE }); }
@@ -1382,7 +1384,11 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
             if q.remove(RAW_SIGNALS).is_some_and(|v| v >= 0.5) { run_raw_signals(id, ctx, from, to, &q)? } else { run_card(id, ctx, from, to, &q)? }
         } else { run_card(id, ctx, from, to, p)? };
         mark_close_exits(id, ctx, &mut t);
-        if let Some(&(_, entry, exit)) = shift { if !at_close { next_open(ctx, &mut t, to, entry, exit); } }
+        if let Some(&(_, entry, exit)) = shift { if !at_close {
+            // jmtwc trigger / pierce: the entry is a resting stop order, already at its own price and day
+            let resting = ["trigger", "pierce"].iter().any(|k| p.get(*k).is_some_and(|v| *v >= 1.));
+            next_open(ctx, &mut t, to, entry && !resting, exit);
+        } }
         // R4 #988 (d): only the listed minute-bar cards; a daily-history card that reads minutes stays under #996
         if crate::intraday::take_minutes_read() && crate::intraday::FIRST_OPEN_CARDS.contains(&id) { crate::intraday::late_open_fill(ctx, &mut t, crate::intraday::ENTRY_LEVEL_CARDS.contains(&id)); }
         Some(t)

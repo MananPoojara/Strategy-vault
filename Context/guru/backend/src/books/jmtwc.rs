@@ -226,10 +226,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     // Pring's versions of the same patterns (D012176 p.357-377), all off by default.
     if (0..=3).contains(&k) { v.push(p("confirm", "1 = only after the next close confirms, entered at that close (Pring p.359, p.368)", 1.)); }
     if k <= 1 { v.push(p("shadow", "1 = the lower shadow at least twice the body, instead of the range test (Pring p.359)", 1.)); }
+    if k == 1 || k == 3 { v.push(p("range", "1 = only when the bar's range is above the average of the 20 bars before (Farley pdf 251; length ours)", 1.));
+        v.push(p("stop", "1 = stop one tick outside the pattern bar (Farley pdf 251)", 1.)); }
     if k == 4 || k == 5 { v.push(p("doji", "1 = only with a doji star in the middle (Pring p.364-367)", 1.));
         v.push(p("stop", "1 = out at a close beyond the star (Pring p.364-367)", 1.)); }
     if k == 10 || k == 11 { v.push(p("move", "Only after a prolonged move: close beyond the close this many days before (0 = off; Pring p.362, length ours)", 60.)); }
-    if k == 12 || k == 13 { v.push(p("cross", "1 = harami cross only: the second body at most 10% of its range (Pring p.375)", 1.)); }
+    if k == 12 || k == 13 { v.push(p("cross", "1 = harami cross only: the second body at most 10% of its range (Pring p.375)", 1.));
+        v.push(p("trigger", "0 = enter at the pattern close; stop entry beyond the 1 = tall bar, 2 = inside bar, 3 = inside bar's body, stop at its other side, order good 3 days (Farley pdf 163)", 3.)); }
+    if k == 22 || k == 23 { v.push(p("pierce", "0 = enter at the pattern close; 1 or 2 = stop entry beyond the second candle's range within that many days (Farley pdf 165)", 2.)); }
     if k == 22 || k == 23 { v.push(p("gap", "1 = the open beyond the whole prior bar, not only its close (Pring p.360-362)", 1.)); }
     if k == 24 || k == 25 { v.push(p("loose", "1 = matching highs (lows) after a move, no body conditions (Pring p.370)", 1.)); }
     Some(v)
@@ -297,6 +301,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             x.o[i].min(x.c[i]) - x.l[i] >= 2. * (x.c[i] - x.o[i]).abs() && x.h[i] > x.l[i] && if k == 0 { up(x, i) } else { down(x, i) }
         } else { signal(k, x, i) };
         base && (mv == 0 || i > mv && dir * (x.c[i - mv] - x.c[i - 1]) > 0.)
+            && (!on("range") || i >= 20 && x.h[i] - x.l[i] > (i - 20..i).map(|j| x.h[j] - x.l[j]).sum::<f64>() / 20.)
             && (!on("doji") || small(i - 1)) && (!on("cross") || small(i))
             && (!on("gap") || if dir < 0. { x.o[i] > x.h[i - 1] } else { x.o[i] < x.l[i - 1] })
     };
@@ -306,7 +311,39 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for i in from.max(3)..=to {
         let Some(sig) = i.checked_sub(lag).filter(|&s| s >= 3) else { continue };
         if i < free || !found(sig) || lag == 1 && !(dir * (x.c[i] - x.c[sig]) > 0.) { continue; }
+        // Farley: a resting stop entry instead of the pattern close
+        let (trig, pierce) = (g("trigger") as usize, g("pierce") as usize);
+        if trig > 0 || pierce > 0 {
+            let long = dir > 0.;
+            let range = |b: usize| if long { (x.h[b], x.l[b]) } else { (x.l[b], x.h[b]) };
+            let body = if long { (x.o[sig].max(x.c[sig]), x.o[sig].min(x.c[sig])) } else { (x.o[sig].min(x.c[sig]), x.o[sig].max(x.c[sig])) };
+            let (level, back) = match trig { 1 => range(sig - 1), 3 => body, _ => range(sig) };
+            let window = if trig > 0 { 3 } else { pierce };
+            let Some(t) = (i + 1..=(i + window).min(to)).find(|&t| if long { crate::connors::dm_gt(x.h[t], level, level) } else { crate::connors::dm_gt(level, x.l[t], level) }) else { continue };
+            let px = if long { x.o[t].max(level) } else { x.o[t].min(level) };
+            // the stop is armed from the day after entry (daily bars do not show the order within the entry day); no stop is printed for `pierce`
+            let hit = if trig > 0 { (t + 1..=(t + hold).min(to)).find(|&u| if long { x.l[u] < back } else { x.h[u] > back }) } else { None };
+            let exit_i = hit.unwrap_or((t + hold).min(to));
+            let exit_px = match hit { Some(u) => if long { x.o[u].min(back) } else { x.o[u].max(back) }, None => x.c[exit_i] };
+            let open = hit.is_none() && t + hold > to;
+            let reason = if hit.is_some() { "stop" } else if open { "open" } else { "held days" };
+            out.push(Trade { dir, legs: vec![Leg { i: t, px, w: 1. }], exit_i, exit_px, reason: reason.into(), entry_kind: "stop", signal_i: sig, open, exits: vec![] });
+            free = exit_i + 1;
+            continue;
+        }
         let star = if dir > 0. { x.l[sig - 1] } else { x.h[sig - 1] };
+        // hammer / shooting star: a resting stop just outside the pattern bar, not a close beyond the star
+        if on("stop") && (k == 1 || k == 3) {
+            let level = if dir > 0. { x.l[sig] - x.market_tick() } else { x.h[sig] + x.market_tick() };
+            let hit = (i + 1..=(i + hold).min(to)).find(|&t| if dir > 0. { x.l[t] <= level } else { x.h[t] >= level });
+            let exit_i = hit.unwrap_or((i + hold).min(to));
+            let exit_px = match hit { Some(t) => if dir > 0. { x.o[t].min(level) } else { x.o[t].max(level) }, None => x.c[exit_i] };
+            let open = hit.is_none() && i + hold > to;
+            let reason = if hit.is_some() { "stop" } else if open { "open" } else { "held days" };
+            out.push(Trade { dir, legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i, exit_px, reason: reason.into(), entry_kind: "close", signal_i: sig, open, exits: vec![] });
+            free = exit_i + 1;
+            continue;
+        }
         let hit = if on("stop") { (i + 1..=(i + hold).min(to)).find(|&t| dir * (x.c[t] - star) < 0.) } else { None };
         let exit_i = hit.unwrap_or((i + hold).min(to));
         let open = hit.is_none() && i + hold > to;
@@ -332,6 +369,36 @@ mod tests {
         // bar 13 is a hammer too but falls inside the open position
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].open), (12, 91., 22, false));
+    }
+    #[test]
+    fn harami_and_piercing_stop_entries_fill_beyond_the_printed_level_and_stop_on_the_other_side() {
+        let bar = |i: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "T".into(), date: format!("2024-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None };
+        let mut rows: Vec<Row> = (0..30).map(|i| bar(i, 100., 101., 99., 100.)).collect();
+        rows[11] = bar(11, 99., 100., 89., 90.); // tall bar to a new low
+        rows[12] = bar(12, 92., 95., 91., 94.); // inside-body bar: bullish harami
+        rows[13] = bar(13, 94., 96., 93., 95.); // above the inside bar (95), below the tall bar (100)
+        rows[14] = bar(14, 95., 95., 90., 91.); // through the inside bar's low (91)
+        let q = Params::from([("trigger".to_string(), 2.)]);
+        let t = run("jmtwc_bullish_harami", &Ctx::new(&rows, &rows, &[]), 0, 29, &q).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (13, 95., 14, 91.));
+        let q = Params::from([("trigger".to_string(), 1.)]);
+        let t = run("jmtwc_bullish_harami", &Ctx::new(&rows, &rows, &[]), 0, 29, &q).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px), (15, 100.)); // only the later bar clears the tall bar's high
+        rows[12] = bar(12, 88., 96., 87., 95.); // piercing: opens under the close, closes past the tall bar's middle
+        rows[13] = bar(13, 95., 97., 94., 96.);
+        let q = Params::from([("pierce".to_string(), 1.), ("hold".to_string(), 1.)]);
+        let t = run("jmtwc_piercing_line", &Ctx::new(&rows, &rows, &[]), 0, 29, &q).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i), (13, 96., 14));
+    }
+    #[test]
+    fn hammer_range_filter_and_stop_outside_the_bar() {
+        let bar = |i: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "SPY".into(), date: format!("2024-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None };
+        let mut rows: Vec<Row> = (0..30).map(|i| bar(i, 100., 101., 99., 100.)).collect();
+        rows[22] = bar(22, 98., 98.5, 90., 98.); // hammer on a new low, long range
+        rows[24] = bar(24, 95., 96., 89., 95.);
+        let p: Params = [("range".to_string(), 1.), ("stop".to_string(), 1.)].into_iter().collect();
+        let t = run("jmtwc_hammer", &Ctx::new(&rows, &rows, &[]), 0, 29, &p).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].exit_i, (t[0].exit_px * 100.).round()), (22, 24, 8999.));
     }
     #[test]
     fn confirmation_enters_one_close_later_and_only_when_it_agrees() {

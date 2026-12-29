@@ -384,7 +384,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("stop", "Open protective stop and trailing stop, %", 10.0, 3.0, 20.0, 1.0), p("trail_hi", "Trail from highs instead of closes (1 = yes; book silent)", 0.0, 0.0, 1.0, 1.0)],
         "mbsot_mcclellan" | "mbsot_mcclellan_nse" => vec![p("fast", "Fast EMA days", 19.0, 5.0, 30.0, 1.0), p("slow", "Slow EMA days", 39.0, 20.0, 80.0, 1.0),
             p("side", "1 = long only (the printed rule); 2 = long+short: sell short when the long exit fires, cover on the next buy signal (labelled option: the p.20 table fits it, R4 #259 (2))", 1.0, 1.0, 2.0, 1.0),
-            p("turn", "0 = zero cross (this card); 1 = buy when the oscillator turns up between -100 and -70, sell when it turns down between +70 and +100 (MetaStock formula pack p.163-164)", 0.0, 0.0, 1.0, 1.0)],
+            p("turn", "0 = zero cross (this card); 1 = buy when the oscillator turns up between -100 and -70, sell when it turns down between +70 and +100 (MetaStock formula pack p.163-164); 2 = buy at -100 or less, sell at +100 or more (same pack, p.304)", 0.0, 0.0, 2.0, 1.0)],
         "mbsot_appel_impulse" | "mbsot_appel_impulse_nse" | "mbsot_appel_combo" | "mbsot_appel_combo_nse" | "mbsot_appel_mcclellan" | "mbsot_appel_mcclellan_nse" => vec![
             p("e15", "15-day EMA of A-D at or above", 300.0, 100.0, 600.0, 25.0), p("e8", "8-day EMA of A-D at or above", 400.0, 100.0, 800.0, 25.0),
             p("e6", "6-day EMA of A-D at or above", 500.0, 100.0, 1000.0, 25.0), p("drop", "Impulse exit: close down from the highest close, %", 1.5, 0.5, 5.0, 0.25),
@@ -923,11 +923,13 @@ fn breadth(x: &Ctx, nse: bool, kind: u8, from: usize, to: usize, g_: &dyn Fn(&st
                 let (a, b, z) = (osc[i - 2], osc[i - 1], osc[i]);
                 up = (-100.0..=-70.0).contains(&b) && b <= a && z > b;
                 dn = (70.0..=100.0).contains(&b) && b >= a && z < b;
+            } else if g_("turn").round() == 2.0 {
+                (up, dn) = (osc[i] <= -100.0, osc[i] >= 100.0);
             }
             if let Some(dir) = cur.as_ref().map(|t| t.dir) {
                 if (dir > 0.0 && dn) || (dir < 0.0 && up) {
                     let mut t = cur.take().unwrap();
-                    t.reason = if g_("turn").round() == 1.0 { "oscillator turned in the opposite band" } else if dir > 0.0 { "2-day MA of the oscillator dropped below 0" } else { "oscillator crossed above 0 (short covered)" }.into();
+                    t.reason = if g_("turn").round() == 2.0 { "oscillator reached the opposite 100 level" } else if g_("turn").round() == 1.0 { "oscillator turned in the opposite band" } else if dir > 0.0 { "2-day MA of the oscillator dropped below 0" } else { "oscillator crossed above 0 (short covered)" }.into();
                     (t.exit_i, t.exit_px, t.signal_i) = (i, c[i], i);
                     out.push(t);
                     if !ls { continue }

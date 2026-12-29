@@ -439,7 +439,7 @@ const FOSBACK: &str = "cmtl2_fosback_logic";
 const ELDER: &str = "cmtl2_elder_weekly_nhnl";
 const FOSBACK_SERIES: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS", "NYSE_ADVANCES", "NYSE_DECLINES"];
 const ELDER_SERIES: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS", "NASDAQ_NEW_HIGHS", "NASDAQ_NEW_LOWS"];
-const FOSBACK_NOTE: &str = "[3 card-specific unstated choices] Fosback's high-low logic index (pp.551-552): the smaller of new 52-week highs and lows over the issues traded, 10-week exponential average; low = in gear (bullish), high = divergent (bearish); the levels 2.5 and 4.05 are read from Fig. 14.6. NYSE counts only (the figure adds NASDAQ and AMEX, whose issue counts are not held). Unstated: (1) the weekly value is the mean of the week's daily ratios; (2) issues traded = advances + declines (unchanged not held); (3) long on a cross below 2.5, out on a cross above 4.05. Daily new-high counts run lower than weekly ones, so the printed levels are an adaptation.";
+const FOSBACK_NOTE: &str = "[3 card-specific unstated choices] Fosback's high-low logic index (pp.551-552): the smaller of new 52-week highs and lows over the issues traded, 10-week exponential average; low = in gear (bullish), high = divergent (bearish); the levels 2.5 and 4.05 are read from Fig. 14.6. NYSE counts only (the figure adds NASDAQ and AMEX, whose issue counts are not held). Unstated: (1) the weekly value is the mean of the week's daily ratios; (2) issues traded = advances + declines (unchanged not held); (3) long on a cross below 2.5, out on a cross above 4.05. Daily new-high counts run lower than weekly ones, so the printed levels are an adaptation. Very few trades: 1 on SPY, too few to judge.";
 const ELDER_NOTE: &str = "[2 card-specific unstated choices] Elder's weekly new highs - new lows (pp.975-976): a 5-day running total of new 52-week highs minus lows; buy when it falls below -4000 and rallies back above. NYSE + NASDAQ counts (AMEX not held), so -4000 is reached a little less often than in the book. No exit is printed for the signal. Unstated: (1) out when the total falls back below -4000 (failed spike); (2) out when it falls back below zero after being above it (p.973: below the centerline favours the short side).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -451,11 +451,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: NOTE, claim: None },
     StrategyDef { id: FOSBACK, name: "Fosback high-low logic index (CMT Level II)", group: "CMT · Level II Trading Systems", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: FOSBACK_SERIES, book: BOOK,
-        rules: &["E|the 10-week average of min(new highs, new lows) / issues falls below 2.5% (pp.551-552). X|rises above 4.05%."],
+        rules: &["E|the 10-week average of min(new highs, new lows) / issues falls below 2.5% (pp.551-552).", "X|rises above 4.05%."],
         notes: FOSBACK_NOTE, claim: None },
     StrategyDef { id: ELDER, name: "Elder weekly new highs - new lows spike (CMT Level II)", group: "CMT · Level II Trading Systems", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: ELDER_SERIES, book: BOOK,
-        rules: &["E|\"When it drops below minus 4,000 and then rallies above that level, it delivers major buy signals.\" (p.975)"],
+        rules: &["E|\"When it drops below minus 4,000 and then rallies above that level, it delivers major buy signals.\" (p.975)", "X|no exit printed: out below -4,000 again, or below zero after being above it."],
         notes: ELDER_NOTE, claim: None }];
     let c = |id, name, dir, status, needs_vix, needs_series: &'static [&'static str], rules: &'static [&'static str], notes| StrategyDef { id, name, group: "CMT · Level II Fab Five indicators", session: 0, dir, status, needs_volume: false, needs_vix, needs_series, book: BOOK, rules, notes, claim: None };
     use Status::{Live, NeedsData};

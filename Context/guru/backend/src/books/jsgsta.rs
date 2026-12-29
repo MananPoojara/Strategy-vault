@@ -95,7 +95,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("ticks", "Option (p.turn = 0): turn threshold in ticks of the traded instrument (the book's 10)", 10.0, 1.0, 100.0, 1.0), fill],
         "jsgsta_ma6" => vec![p("n", "Moving average days", 6.0, 2.0, 50.0, 1.0), fill],
         "jsgsta_macd" => vec![p("fast", "Fast EMA days", 12.0, 2.0, 50.0, 1.0), p("slow", "Slow EMA days", 26.0, 5.0, 100.0, 1.0),
-            p("signal", "Signal-line days", 9.0, 2.0, 30.0, 1.0), p("sig_ema", "Signal line: 0 simple (book), 1 exponential [Not from the book]", 0.0, 0.0, 1.0, 1.0), fill],
+            p("signal", "Signal-line days", 9.0, 2.0, 30.0, 1.0), p("sig_ema", "Signal line: 0 simple (book), 1 exponential [Not from the book]", 0.0, 0.0, 1.0, 1.0),
+            p("sma", "MACD averages: 0 exponential (book), 1 simple (Farley's scan, p.68)", 0.0, 0.0, 1.0, 1.0),
+            p("buy_817", "Buys from the 8-17-9 MACD, sells from the settings above (Farley p.172)", 0.0, 0.0, 1.0, 1.0), fill],
         _ => return None,
     })
 }
@@ -109,7 +111,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let int = d.def.fract() == 0.0 && d.step.fract() == 0.0;
         if !v.is_finite() || v < d.min || v > d.max || (int && v.fract() != 0.0) { return None; }
     }
-    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
+    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0.0, |d| d.def)); // jscgf-only options stay off
     Some(super::jscgf::sim(kind, x, from, to, &g))
 }
 
@@ -124,5 +126,11 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         for d in catalogue() { assert!(!run(d.id, &x, 60, r.len() - 1, &Params::new()).unwrap().is_empty(), "{}", d.id); }
         assert_eq!(params("jsgsta_bo").unwrap().iter().find(|d| d.key == "pct").unwrap().def, 2.0);
+        // Farley options: each changes the MACD trades; the 8-17-9 buy side turns up no later than 12-26-9 on a sine
+        let key = |p: &Params| run("jsgsta_macd", &x, 60, r.len() - 1, p).unwrap().iter().map(|t| (t.dir, t.legs[0].i)).collect::<Vec<_>>();
+        let (base, fast) = (key(&Params::new()), key(&Params::from([("buy_817".into(), 1.0)])));
+        assert_ne!(base, key(&Params::from([("sma".into(), 1.0)])));
+        let first_long = |v: &[(f64, usize)]| v.iter().find(|t| t.0 > 0.0).unwrap().1;
+        assert!(first_long(&fast) < first_long(&base), "{fast:?} {base:?}");
     }
 }

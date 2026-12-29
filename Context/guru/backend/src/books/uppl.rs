@@ -31,9 +31,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         more(PULL, "Pullback to the 18-day (or 10-day) average after a two-day breakout", &[
             "E|\"We simply wait for the market to regress back to the same key area of support, such as the 18-day moving average or even the 10-day moving average, and enter there\" (pdf p.91)",
             "X|Two closes back across the 18-day average, or a close beyond the recent correction low / high (pdf p.111-112)"],
-            "[3 unstated choices, R4 #1057] (1) a limit order at the average known at the prior close (a gap beyond it fills at the open); (2) the correction low / high is the 10-day extreme before the fill, checked on closes, exit at the next open; (3) one entry per trend, the order stays until the two-day rule turns the trend."),
+            "[3 unstated choices, R4 #1057] (1) a limit order at the average known at the prior close (a gap beyond it fills at the open; an order whose fill would be at or beyond the correction stop is not filled and stays); (2) the correction low / high is the 10-day extreme before the fill, checked on closes, exit at the next open; (3) one entry per trend, the order stays until the two-day rule turns the trend."),
         more(WDAY, "Day-of-week bias: weekday strong (weak) in both the last 161 days and 5 years", &[
-            "F|\"tracking the percentage of up closes over a short-term 161-day period and over a longer-term five-year period. Anytime a bias is identified and confirmed in both periods, it can be a useful tool for short-term swing trading\" (pdf p.71-72)"],
+            "F|\"tracking the percentage of up closes over a short-term 161-day period and over a longer-term five-year period. Anytime a bias is identified and confirmed in both periods, it can be a useful tool for short-term swing trading\" (pdf p.71-72)",
+            "E|with a confirmed bias, trade that side at the day's open (pdf p.71-72)", "X|out at the same day's close (not printed)."],
             "[4 unstated choices, R4 #1057] (1) bias = at least 55 % up closes of that weekday in both windows (five years = 1260 sessions); (2) enter at that day's open; (3) exit at its close; (4) 45 % or less is the mirrored short. Only closes before the day are counted."),
     ]
 }
@@ -157,7 +158,7 @@ fn weekday_bias(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     use crate::books::atm03::{day_num, weekday};
     let share = p.get("share").copied().unwrap_or(55.) / 100.;
     let wd: Vec<i64> = x.r[..=to].iter().map(|r| weekday(day_num(&r.date))).collect();
-    let up = |t: usize, n: usize| { let v: Vec<bool> = (t - n..t).filter(|&i| wd[i] == wd[t]).map(|i| x.c[i] > x.c[i - 1]).collect(); v.iter().filter(|&&u| u).count() as f64 / v.len().max(1) as f64 };
+    let up = |t: usize, n: usize| { let v: Vec<bool> = (t - n..t).filter(|&i| wd[i] == wd[t]).map(|i| x.c[i] > x.c[i - 1]).collect(); v.iter().filter(|&&u| u).count() as f64 / v.len() as f64 }; // no session of that weekday: NaN, no bias
     let mut out = Vec::new();
     for t in from.max(1261)..=to {
         let (a, b) = (up(t, 161), up(t, 1260));
@@ -263,6 +264,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     use std::collections::BTreeMap;
+    #[test]
+    fn weekday_without_history_has_no_bias() {
+        let mut r: Vec<crate::Row> = (0..1262).map(|_| crate::Row { ticker: "T".into(), date: "2020-01-06".into(), open: 1., high: 1., low: 1., close: 1., volume: None }).collect();
+        r[1261].date = "2020-01-11".into(); // the only Saturday
+        assert!(weekday_bias(&Ctx::new(&r, &r, &[]), 1261, 1261, &BTreeMap::new()).is_empty());
+    }
     fn run_bars(v: &[(f64, f64, f64, f64)]) -> Vec<Trade> {
         let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, b)| crate::Row { ticker: "T".into(), date: format!("2020-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: b.0, high: b.1, low: b.2, close: b.3, volume: None }).collect();
         let x = Ctx::new(&r, &r, &[]);

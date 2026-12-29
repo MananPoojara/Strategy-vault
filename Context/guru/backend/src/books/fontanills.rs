@@ -87,7 +87,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         held("fgitsm_elliott", "ProfitSource Elliott-wave trades", "Seminar manual", "fgitsm", NotTestable("depends on proprietary Elliott-wave counts"), &["E|Proprietary"]),
         held("fg_options", "Option strategies (straddles, spreads, covered calls ...)", "Options Course, Trading Options For Dummies, seminar manuals", "fgtofd",
             NotTestable("rules not fully defined: the positions (calls, puts, spreads, straddles, covered calls) are chosen to a market view; entry and exit rules are not specified (The Index Trading Course Ch.4-7 and 13, p.47-132 and 287-308; the For Dummies trading guide; The Stock Market Course Ch.5 p.117-157); real SPY/QQQ/IWM and NIFTY chains are now held, but there is no rule to run"), &["E|Option positions"]),
-        // ---- R4 #1056 (lane K4). NOT COMPILED. PDF pages.
+        // ---- R4 #1056 (lane K4). PDF pages.
         live("fgtofd_roc34", "ROC momentum: 34-day entry, 21-day exit, 15% stop", "Ch.7 · System testing", "fgtofd", "Long", false,
             &["E|\"ROC: 34, SMA: 13\" for entry, and \"the 21-day ROC to be higher than its 13-day SMA\" (p.138): the 34-day ROC crosses above its 13-day average while the 21-day ROC is above its own",
               "X|\"exit [ROC: 21, SMA: 8]\" (p.138): the 21-day ROC crosses below its 8-day average",

@@ -3,6 +3,7 @@ import type { Account } from "../services/api";
 import { signOut } from "../services/api";
 import type { ViewSnapshot } from "../state/store";
 import { customPages } from "../app/custom-pages";
+import { PALETTES, choosePalette, savedPalette } from "../app/theme";
 import "./AppHeader.css";
 
 // The app header (user picked the minimal "m2" option, 16 Dec 2026): wordmark with the nav right after it, account on the far right.
@@ -31,12 +32,16 @@ export function AppHeader({
     [message, setMessage] = useState(""),
     [menu, setMenu] = useState(false),
     [mobile, setMobile] = useState(false),
+    [colours, setColours] = useState(false),
+    [palette, setPalette] = useState(savedPalette),
     [scrolled, setScrolled] = useState(false);
   const menuBox = useRef<HTMLDivElement>(null), menuButton = useRef<HTMLButtonElement>(null);
   const bar = useRef<HTMLElement>(null), mobileButton = useRef<HTMLButtonElement>(null);
-  const menuId = useId(), mobileId = useId();
+  const colourBox = useRef<HTMLDivElement>(null), colourButton = useRef<HTMLButtonElement>(null);
+  const menuId = useId(), mobileId = useId(), colourId = useId();
   usePopover(menu, setMenu, menuBox, menuButton);
   usePopover(mobile, setMobile, bar, mobileButton);
+  usePopover(colours, setColours, colourBox, colourButton);
   // The hairline under the bar appears only once the page has scrolled.
   useEffect(() => {
     const on = () => setScrolled(scrollY > 4);
@@ -44,7 +49,7 @@ export function AppHeader({
     return () => removeEventListener("scroll", on);
   }, []);
   // A route change closes the menus.
-  useEffect(() => { const close = () => { setMenu(false); setMobile(false); }; addEventListener("hashchange", close); return () => removeEventListener("hashchange", close); }, []);
+  useEffect(() => { const close = () => { setMenu(false); setMobile(false); setColours(false); }; addEventListener("hashchange", close); return () => removeEventListener("hashchange", close); }, []);
   // UI 16 Dec 2026: #/ is the landing page (no tab lit); the library tab is #/gurus.
   const landing = /^#?\/?$/.test(location.hash.split("?")[0]) && !location.hash.includes("?");
   const active = landing ? undefined : snapshot.route?.name;
@@ -92,6 +97,20 @@ export function AppHeader({
           {/* Spacer only: the market · instrument · tab line was removed at the user's request (27 Oct 2026). */}
           <div className="status" id="status" aria-hidden="true" />
           <div className="hd-right">
+            <div className="hd-pal" ref={colourBox}>
+              <button type="button" ref={colourButton} className="hd-pal-btn" aria-haspopup="menu" aria-expanded={colours} aria-controls={colourId}
+                aria-label="Site colour" title="Site colour" onClick={() => setColours(!colours)}>
+                <span className="hd-sw" style={{ background: PALETTES.find(p => p.id === palette)?.color }} />
+              </button>
+              <div className="hd-pop" id={colourId} role="menu" aria-label="Site colour" hidden={!colours}>
+                {PALETTES.map(p => (
+                  <button type="button" role="menuitemradio" aria-checked={p.id === palette} className="hd-item" key={p.id}
+                    onClick={() => { setPalette(p.id); choosePalette(p.id); setColours(false); colourButton.current?.focus(); }}>
+                    <span className="hd-sw" style={{ background: p.color }} />{p.name}
+                  </button>
+                ))}
+              </div>
+            </div>
             {account && (
               <div className="hd-acct" ref={menuBox}>
                 <button type="button" ref={menuButton} className="hd-avatar" aria-haspopup="true" aria-expanded={menu} aria-controls={menuId}
