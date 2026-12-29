@@ -46,17 +46,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"BUY if MAchange > 0 / SELL if MAchange < 0 (the moving average turns up or down)\" MA = Average(close,n) (Table 8.2, p.278)",
             "E|TSMMAsignal (CD Ch08): change = (ma - ma[1])*100/close[1]; signal = 1 if change[lag] > filter, -1 if change[lag] < -filter, else unchanged; \"if signal = 1 then buy at close; if signal = -1 then sell at close\" (TSM Moving average, inputs period(20), filter(0), lag(0))",
             "X|\"All six systems are always in the market ... they always reverse on a new signal ... no stop-losses\" (p.278)",
-        ], "Defaults = CD system inputs period 20, filter 0, lag 0. The book's profile example uses a 63-day period on the Nasdaq 100 (p.263-264, Fig 8.5): run p.period=63 to compare. Orders on the close (TradeStation 'buy at close'). Instrument swap only."),
+        ], "Defaults = CD system inputs period 20, filter 0, lag 0. The book's profile example uses a 63-day period on the Nasdaq 100 (p.263-264, Fig 8.5): run p.period=63 to compare. Orders on the close (TradeStation 'buy at close'). Instrument swap only. Option, off by default (p.volume, pdf p.431, Waxenberg): a change of side counts only on a day with volume 20% above its 10-day average, or above the average plus 2 deviations; a turn without it is ignored until the next turn. A market without volume then has no trades."),
         d("kftsm_exp", "Exponential smoothing trendline direction", "Ch 8 · Comparison of major trend systems", "Long/Short", Live, &[
             "E|\"EXP=EXP[1]+s*(close-EXP[1]) ... BUY if EXPchange > 0, SELL if EXPchange < 0\" (Table 8.2, p.278)",
             "E|KEXP (printed p.287) / TSMExpSignal (CD): Exp = SmoothedAverage(close,period); change = (Exp - Exp[1])*100/close[1]; buy/sell at close when change[lag] > filter / < -filter",
             "X|Always in the market, reverse on the opposite signal, no stops (p.278)",
-        ], "The CD calls TradeStation SmoothedAverage; this research convention seeds its first full value with the n-bar mean, then uses (prev*(n-1)+close)/n. The supplied call does not specify platform MaxBarsBack or initialization history, so this convention is declared rather than certified platform parity. p.kind=1 uses s = 2/(n+1) (the Ch 7 conversion, p.278 'when 2/(n + 1) is used'), p.kind=2 uses s = 1/(n+1) (the CD spreadsheet code, TSM(E) Trend systems.txt). Period: the CD system input is 0 (must be set) and the book gives no single value; 20 is used, the companion MA/LRS/NDB CD default [book silent]. [Unstated choices, honest count 3 (R4 #400/#408)] (1) the SmoothedAverage is seeded with the n-bar mean; (2) period 20 is used, the book being silent; (3) the kind default alpha is taken when no kind is given."),
+        ], "The CD calls TradeStation SmoothedAverage; this research convention seeds its first full value with the n-bar mean, then uses (prev*(n-1)+close)/n. The supplied call does not specify platform MaxBarsBack or initialization history, so this convention is declared rather than certified platform parity. p.kind=1 uses s = 2/(n+1) (the Ch 7 conversion, p.278 'when 2/(n + 1) is used'), p.kind=2 uses s = 1/(n+1) (the CD spreadsheet code, TSM(E) Trend systems.txt). Period: the CD system input is 0 (must be set) and the book gives no single value; 20 is used, the companion MA/LRS/NDB CD default [book silent]. [Unstated choices, honest count 3 (R4 #400/#408)] (1) the SmoothedAverage is seeded with the n-bar mean; (2) period 20 is used, the book being silent; (3) the kind default alpha is taken when no kind is given. Option, off by default (p.stop_pct, pdf p.832): closed at the close when the loss passes the percentage, back in on the next turn. The page finds no consistent pattern and calls small stops erratic."),
         d("kftsm_lrs", "Linear regression slope", "Ch 8 · Comparison of major trend systems", "Long/Short", Live, &[
             "E|\"LRS = (n*Sum(x*c) - Sum(x)*Sum(c)) / (n*Sum(x*x) - Sum(x)*Sum(x)) ... BUY if LRS > 0, SELL if LRS < 0\" (Table 8.2, p.278)",
             "E|TSMLRslope + TSMLRSsignal (CD Ch08; printed KLRS/KLRSignal p.287-288): buy/sell at close when slope[lag] > filter / < -filter. TSM LinReg slope inputs period(20), filter(0), lag(0)",
             "X|Always in the market, no stops (p.278)",
-        ], "Defaults = CD inputs. x = 1..n, newest bar = n."),
+        ], "Defaults = CD inputs. x = 1..n, newest bar = n. Option, off by default (p.reverse with 3 days, pdf p.740): buy and sell exchanged. The page picks this because it was the worst result of the same test."),
         d("kftsm_lr_forecast", "Regression forecast breakout", "Ch 6 · Linear regression model", "Long/Short", Live, &[
             "E|\"Buy when tomorrow's closing price (Ct+1) moves above the forecasted value of tomorrow's close (Ft+1) + (2.0 x Rt).\" (pdf p.217)",
             "E|\"Sell when tomorrow's closing price (Ct+1) moves below the forecasted value of tomorrow's close (Ft+1) - (2.0 x Rt).\" (pdf p.217)",
@@ -109,7 +109,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kftsm_runs_trend", "Buy a down day in an uptrend", "Ch 22 · Runs (daily sequences)", "Long", Live, &[
             "E|\"Assuming that the trend is up, as determined from a chart or moving average, enter a long position on the close of a day in which the price moves lower.\" (pdf p.789)",
             "X|\"A single day in which prices move up should recoup all losses and net a reasonable profit\": closed on the first higher close (pdf p.789)",
-        ], "No results are printed. Options (D038147, 1987 ed., pdf p.406): Martingale doubling, anti-Martingale doubling with profit after a run of 3, and holding for 2 up days (run = 2); the delayed entry is not coded. Labelled choices: (1) trend up = close above its 200-day simple average (no length is printed); (2) at most 3 doublings, the first position 1/8 of the allocation; (3) anti-Martingale: a down day after a doubling closes the position and does not buy again on that close, although it is itself a down day. Only the printed long side."),
+        ], "No results are printed. Options (D038147, 1987 ed., pdf p.406): Martingale doubling, anti-Martingale doubling with profit after a run of 3, and holding for 2 up days (run = 2); the delayed entry is not coded. Labelled choices: (1) trend up = close above its 200-day simple average (no length is printed); (2) at most 3 doublings, the first position 1/8 of the allocation; (3) anti-Martingale: a down day after a doubling closes the position and does not buy again on that close, although it is itself a down day. Only the printed long side. Option, off by default (p.down, pdf p.791): wait for 2 or 3 lower closes in a row before buying."),
         d("kftsm_drf_ad", "Waters-Williams A/D oscillator", "Ch 9 · Momentum (Williams)", "Long/Short", Live, &[
             "F|BP = high - open, SP = close - low, DRF = (BP + SP) / (2 (high - low)), smoothed exponentially with constant .30 (pdf p.326-327)",
             "E|\"Sell when the DRF (or smoothed DRF) penetrates into the overbought zone. Close out all accumulated long positions (if any) and go short on the open of the next trading day.\" (pdf p.328)",
@@ -249,7 +249,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|KAMA = KAMA[1] + sc*(close - KAMA[1]); sc = [ER*(fastest - slowest) + slowest]^2, fastest = 2/(2+1), slowest = 2/(30+1), ER over 10 periods (p.603-605; TSMKAMA CD Ch17: fastend .666, slowend .0645)",
             "E|\"if currentbar > period+5 and absvalue(change) > sdfilter*SD and absvalue(trend - trend[1]) > mfilter then: if trend > trend[1] and signal <> 1 then buy on close; if trend < trend[1] and signal <> -1 then sell on close\" change = trend - trend[1], SD = stddev(change[1],20) (TSM Adaptive systems, CD Ch17, system(1), period(10), mfilter(0), sdfilter(.1))",
             "X|Always in the market: a position is closed only by the opposite signal, which reverses it (the code's only exit; no stop or target is given)",
-        ], "CD driver defaults period10, sdfilter.1, mfilter0; CD function constants.666/.0645, not rounded prose replacements. First observed close seed; unavailable initial ER history uses ER1. The CD assumes platform prehistory/MaxBarsBack that is not supplied: this initial-history convention is declared. Zero noise retains the CD ER1. Filter SD is population SD of the previous20 trend changes, excluding today's change. Nonzero mfilter is an instrument-local point research threshold, not a converted USD amount. Selected baselines only, no original-study reproduction. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the seed is the first observed close; (2) unavailable initial ER history uses ER1; (3) zero noise retains ER1; (4) the filter SD is the population SD of the previous 20 trend changes, excluding today."),
+        ], "CD driver defaults period10, sdfilter.1, mfilter0; CD function constants.666/.0645, not rounded prose replacements. First observed close seed; unavailable initial ER history uses ER1. The CD assumes platform prehistory/MaxBarsBack that is not supplied: this initial-history convention is declared. Zero noise retains the CD ER1. Filter SD is population SD of the previous20 trend changes, excluding today's change. Nonzero mfilter is an instrument-local point research threshold, not a converted USD amount. Selected baselines only, no original-study reproduction. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the seed is the first observed close; (2) unavailable initial ER history uses ER1; (3) zero noise retains ER1; (4) the filter SD is the population SD of the previous 20 trend changes, excluding today. Option, off by default (p.er_exit, pdf p.605; 0.40, also 0.25 to 0.30): out at the close on the first fall of the efficiency ratio after it was above the level; the next entry is the next signal to the other side."),
         d("kftsm_adapt_exp", "Adaptive driver: exponential benchmark", "Ch 17 · Adaptive techniques", "Long/Short", Live, &[
             "F|\"system = 0, exponential smoothing benchmark\": trend = SmoothedAverage(close,period) (TSM Adaptive systems, CD Ch17)",
             "E|Same standard-deviation-filtered direction rules as kftsm_kama",
@@ -660,9 +660,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let fl = |n: f64| vec![p("period", "Calculation period (days)", n, 2., 250., 1.), p("filter", "Trend change filter (whole %, 0 = none)", 0., 0., 2., 0.05), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)];
     let adapt = |extra: Vec<ParamDef>| { let mut v = vec![p("period", "Calculation period", 10., 2., 50., 1.), p("sdfilter", "Std-dev filter on trend change", 0.1, 0., 2., 0.05), p("mfilter", "Minimum trend change (points)", 0., 0., 50., 0.5)]; v.extend(extra); v };
     Some(match id {
-        "kftsm_ma" => { let mut v = fl(20.); v.extend([p("vol_high", "No entry, and exit, above mean + k sd of 20-day volatility (0 = off; Kaufman p.882)", 0., 0., 6., 0.5), p("vol_low", "No entry below mean - k sd of 20-day volatility (0 = off)", 0., 0., 3., 0.5)]); v }
-        "kftsm_exp" => { let mut v = fl(20.); v.push(p("kind", "Smoothing: 0 SmoothedAverage (book code), 1 = 2/(n+1), 2 = 1/(n+1) spreadsheet", 0., 0., 2., 1.)); v }
-        "kftsm_lrs" => vec![p("period", "Regression period", 20., 2., 250., 1.), p("filter", "Slope filter", 0., 0., 10., 0.1), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)],
+        "kftsm_ma" => { let mut v = fl(20.); v.extend([p("vol_high", "No entry, and exit, above mean + k sd of 20-day volatility (0 = off; Kaufman p.882)", 0., 0., 6., 0.5), p("vol_low", "No entry below mean - k sd of 20-day volatility (0 = off)", 0., 0., 3., 0.5), p("volume", "A turn counts only with volume: 0 = off, 1 = 20% above its 10-day average, 2 = above the average + 2 deviations (p.431)", 0., 0., 2., 1.)]); v }
+        "kftsm_exp" => { let mut v = fl(20.); v.push(p("kind", "Smoothing: 0 SmoothedAverage (book code), 1 = 2/(n+1), 2 = 1/(n+1) spreadsheet", 0., 0., 2., 1.)); v.push(p("stop_pct", "Fixed stop at the close, % loss (0 = none; p.832)", 0., 0., 10., 0.02)); v }
+        "kftsm_lrs" => vec![p("period", "Regression period", 20., 2., 250., 1.), p("filter", "Slope filter", 0., 0., 10., 0.1), p("lag", "Entry lag (bars)", 0., 0., 5., 1.), p("reverse", "1 = buy and sell signals exchanged (p.740, with 3 days)", 0., 0., 1., 1.)],
         "kftsm_weekday" => vec![p("sequence", "0 = sugar rule p.327; 1 = 23 commodities 1976, 2/3 = cattle 70-75/77-84, 4 = metals, 5 = grains, 6 = cotton, 7 = copper, 8 = cocoa, 9 = soybeans, 10 = sugar, 11 = coffee, 12 = pork bellies, 13 = gold, 14 = silver, 15 = Swiss franc, 16 = T-bills, 17 = S&P", 0., 0., 17., 1.)],
         "kftsm_lr_forecast" => vec![p("period", "Regression days n", 60., 3., 250., 1.), p("band", "Band (x Rt): 2 = rule B, 0 = rule A, 1.65 = 90%", 2., 0., 4., 0.05)],
         "kftsm_lr_r2" => vec![p("period", "Regression days n", 30., 3., 250., 1.), p("r2", "R2 threshold (Table 6.9 value for n)", 0.13, 0., 1., 0.01)],
@@ -676,7 +676,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_runs_trend" => vec![p("trend", "Trend average (days)", 200., 2., 250., 1.),
                                    p("add", "Sizing: 0 = one position, 1 = Martingale (double after each further down day), 2 = anti-Martingale (double after each up day)", 0., 0., 2., 1.),
                                    p("run", "Take profit after this many up days in a row (0 = printed: 1, or 3 with anti-Martingale)", 0., 0., 4., 1.),
-                                   p("cap", "Most doublings; the first position is 1/2^cap of the allocation", 3., 1., 7., 1.)],
+                                   p("cap", "Most doublings; the first position is 1/2^cap of the allocation", 3., 1., 7., 1.),
+                                   p("down", "Lower closes in a row before the buy (printed: 1; p.791: 2 or 3)", 1., 1., 3., 1.)],
         "kftsm_drf_ad" => vec![p("alpha", "Smoothing constant (1 = raw DRF)", 0.3, 0.05, 1., 0.05), p("ob", "Overbought zone", 0.65, 0.5, 0.95, 0.05), p("os", "Oversold zone", 0.4, 0.05, 0.5, 0.05)],
         "kftsm_hurst_phase" => vec![p("full", "Full-span average (days); half-span is half of it", 40., 8., 250., 2.)],
         "kftsm_counter_2ma" => vec![p("slow", "Long-term average", 40., 3., 250., 1.), p("fast", "Short-term average", 5., 2., 100., 1.), p("lag", "Entry delay (days)", 0., 0., 1., 1.), p("exit", "Exit: 0 = long-average cross, 1 = only on the opposite entry", 0., 0., 1., 1.)],
@@ -716,7 +717,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_outside_day" => vec![p("length", "Prior range (days)", 1., 1., 5., 1.), p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.), p("stop_ref", "Stop: 0 outside day's extreme (text), 1 prior range (CD code)", 0., 0., 1., 1.)],
         "kftsm_donchian_4wk" => vec![p("weeks", "Calendar weeks", 4., 1., 12., 1.)],
         "kftsm_weekly_channel" => vec![p("weeks", "Weeks in the channel (book: N, not given; labelled 4)", 4., 1., 26., 1.)],
-        "kftsm_kama" | "kftsm_adapt_exp" | "kftsm_adapt_r2" => adapt(vec![]),
+        "kftsm_kama" => adapt(vec![p("er_exit", "Take profit when the efficiency ratio falls from above this level (0 = off; p.605: 0.40, or 0.25 to 0.30)", 0., 0., 0.9, 0.05)]),
+        "kftsm_adapt_exp" | "kftsm_adapt_r2" => adapt(vec![]),
         "kftsm_adapt_rsi" => adapt(vec![p("printed", "1 = printed p.608 formula sc = RSI/100 with period 20 (period box not used)", 0., 0., 1., 1.)]),
         "kftsm_vidya" => adapt(vec![p("per2", "VIDYA history period", 50., 10., 200., 1.)]),
         "kftsm_hh_ma" => vec![p("period", "MA period", 35., 2., 200., 1.)],
@@ -1061,7 +1063,7 @@ fn t78(x: &Ctx, from: usize, to: usize, month: u32, filter: bool) -> Vec<Trade> 
 
 /// pp.369 (pdf p.406): buy a down day in an uptrend. add 1 = double after each further down day, 2 = after each up day;
 /// cap = most doublings, the first position is 1/2^cap of the allocation. run = up closes in a row that take profit.
-fn runs_trend(x: &Ctx, from: usize, to: usize, ma: &[f64], add: usize, run: usize, cap: usize) -> Vec<Trade> {
+fn runs_trend(x: &Ctx, from: usize, to: usize, ma: &[f64], add: usize, run: usize, cap: usize, wait: usize) -> Vec<Trade> {
     let run = if run > 0 { run } else if add == 2 { 3 } else { 1 };
     let c = &x.c;
     let mut b = Bk::new(x, from, to);
@@ -1075,7 +1077,7 @@ fn runs_trend(x: &Ctx, from: usize, to: usize, ma: &[f64], add: usize, run: usiz
             if add == 2 && down && t.legs.len() > 1 { b.at_close(i, 0, "run broken"); continue; }
             let size = t.deployed();
             if i < to && ((add == 1 && down) || (add == 2 && up)) && size * 2. <= 1. + 1e-9 { t.legs.push(Leg { i, px: c[i], w: size }); }
-        } else if ma[i].is_finite() && c[i] > ma[i] && down {
+        } else if ma[i].is_finite() && c[i] > ma[i] && i >= wait && (i + 1 - wait..=i).all(|k| c[k] < c[k - 1]) {
             b.at_close(i, 1, "");
             ups = 0;
             if let Some(t) = b.cur.as_mut() { if add > 0 { t.legs[0].w = 0.5f64.powi(cap as i32); } }
@@ -1109,6 +1111,30 @@ fn vol_filtered(x: &Ctx, from: usize, to: usize, sig: &[i8], high: f64, low: f64
             continue;
         }
         b.at_close(i, sig[i], "trendline turned");
+    }
+    b.done()
+}
+/// Kaufman p.431 (Waxenberg): a change of side counts only on a day with the volume; no volume, no turn.
+fn confirmed(x: &Ctx, sig: &[i8], two_sd: bool) -> Vec<i8> {
+    let ok = |i: usize| {
+        if i < 9 { return false; }
+        let v: Vec<f64> = (i - 9..=i).map(|k| x.r[k].volume.unwrap_or(f64::NAN)).collect();
+        let m = v.iter().sum::<f64>() / 10.;
+        let level = if two_sd { m + 2. * (v.iter().map(|a| (a - m) * (a - m)).sum::<f64>() / 10.).sqrt() } else { 1.2 * m };
+        v[9] >= level
+    };
+    let mut cur = 0;
+    (0..sig.len()).map(|i| { if i > 0 && sig[i] != sig[i - 1] && ok(i) { cur = sig[i]; } cur }).collect()
+}
+/// Kaufman p.832: the trendline system with a fixed percentage stop judged at the close; back in on the next turn.
+fn close_stopped(x: &Ctx, from: usize, to: usize, sig: &[i8], stop: f64) -> Vec<Trade> {
+    let mut b = Bk::new(x, from, to);
+    for i in from..=to {
+        if let Some((d, px)) = b.cur.as_ref().map(|t| (t.dir, t.legs[0].px)) {
+            if d * (px - x.c[i]) > stop * px { b.at_close(i, 0, "fixed stop"); }
+        }
+        // the first bar takes the side already in force, as the unstopped card does
+        if sig[i] != 0 && (i == from || sig[i] != sig[i - 1]) { b.at_close(i, sig[i], "trendline turned"); }
     }
     b.done()
 }
@@ -1297,18 +1323,22 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ma = sma(c, pn);
             // R4 #253: SMA_t - SMA_t-1 = (C[t] - C[t-n]) / n, exact in sign (the filter compares the same value in %)
             let ch: Vec<f64> = (0..n).map(|i| if i >= pn && ma[i].is_finite() && ma[i - 1].is_finite() { (c[i] - c[i - pn]) / pn as f64 * 100. / c[i - 1] } else { f64::NAN }).collect();
-            let sig = latch(&ch, g("filter"), u("lag"));
+            let mut sig = latch(&ch, g("filter"), u("lag"));
+            if u("volume") > 0 { sig = confirmed(x, &sig, u("volume") == 2); }
             if g("vol_high") > 0.0 || g("vol_low") > 0.0 { vol_filtered(x, from, to, &sig, g("vol_high"), g("vol_low")) } else { run_signal(x, from, to, &sig, "trendline turned") }
         }
         "kftsm_exp" => {
             let pn = u("period").max(1);
             let e = match u("kind") { 1 => expo(c, 2. / (pn as f64 + 1.)), 2 => expo(c, 1. / (pn as f64 + 1.)), _ => smoothed(c, pn) };
-            run_signal(x, from, to, &latch_change(c, &e, g("filter"), u("lag"), true), "trendline turned")
+            let sig = latch_change(c, &e, g("filter"), u("lag"), true);
+            if g("stop_pct") > 0. { close_stopped(x, from, to, &sig, g("stop_pct") / 100.) } else { run_signal(x, from, to, &sig, "trendline turned") }
         }
         "kftsm_lrs" => {
             let pn = u("period").max(2);
             let s: Vec<f64> = (0..n).map(|i| lr_slope(c, pn, i)).collect();
-            run_signal(x, from, to, &latch_change(c, &s, g("filter"), u("lag"), false), "slope turned")
+            let mut sig = latch_change(c, &s, g("filter"), u("lag"), false);
+            if u("reverse") == 1 { sig.iter_mut().for_each(|v| *v = -*v); }
+            run_signal(x, from, to, &sig, "slope turned")
         }
         "kftsm_weekday" => {
             let seq = u("sequence").min(WEEKDAY_TREES.len());
@@ -1453,7 +1483,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "kftsm_runs_trend" => {
             let m = u("trend").max(2);
-            runs_trend(x, from, to, &sma(c, m), u("add"), u("run"), u("cap"))
+            runs_trend(x, from, to, &sma(c, m), u("add"), u("run"), u("cap"), u("down").max(1))
         }
         "kftsm_drf_ad" => {
             let (alpha, ob, os) = (g("alpha"), g("ob"), g("os"));
@@ -1817,7 +1847,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 "kftsm_adapt_rsi" => adapt_rsi(c, pn, printed),
                 _ => adapt_r2(c, pn),
             };
-            adaptive_driver(x, from, to, &tr, pn, g("sdfilter"), g("mfilter"))
+            let er_exit = if id == "kftsm_kama" { g("er_exit") } else { 0. };
+            adaptive_driver(x, from, to, &tr, pn, g("sdfilter"), g("mfilter"), er_exit)
         }
         "kftsm_hh_ma" | "kftsm_hh_cross" => {
             // R4 #253: the close (an average of length 1) or the fast average against the slow one, in exact arithmetic
@@ -2159,16 +2190,23 @@ fn adapt_rsi(c: &[f64], pn: usize, printed: bool) -> Vec<f64> {
     }
     trend
 }
-fn adaptive_driver(x: &Ctx, from: usize, to: usize, tr: &[f64], pn: usize, sdf: f64, mf: f64) -> Vec<Trade> {
+fn adaptive_driver(x: &Ctx, from: usize, to: usize, tr: &[f64], pn: usize, sdf: f64, mf: f64, er_exit: f64) -> Vec<Trade> {
     let n = tr.len();
     let mut ch = vec![f64::NAN; n];
     for i in 1..n { ch[i] = tr[i] - tr[i - 1]; }
     let mut b = Bk::new(x, from, to);
+    // efficiency ratio over pn bars, as in KAMA
+    let c = &x.c;
+    let er = |i: usize| { let path: f64 = (i + 1 - pn..=i).map(|k| (c[k] - c[k - 1]).abs()).sum(); if path > 0. { (c[i] - c[i - pn]).abs() / path } else { 0. } };
+    let mut last = 0i8; // the code's `signal`: after a profit exit the same side is not re-entered
     for i in from.max(pn + 5).max(21)..=to {
+        if er_exit > 0. && b.pos() != 0 && er(i - 1) > er_exit && er(i) < er(i - 1) { b.at_close(i, 0, "efficiency ratio falls from its peak"); }
         let sd = sd_at(&ch, 20, i - 1);
         if !(ch[i].abs() > sdf * sd && ch[i].abs() > mf) { continue; }
-        if tr[i] > tr[i - 1] { b.at_close(i, 1, "trend turned up beyond filter"); }
-        if tr[i] < tr[i - 1] { b.at_close(i, -1, "trend turned down beyond filter"); }
+        let (d, why) = if tr[i] > tr[i - 1] { (1, "trend turned up beyond filter") } else if tr[i] < tr[i - 1] { (-1, "trend turned down beyond filter") } else { continue };
+        if er_exit > 0. && d == last { continue; }
+        last = d;
+        b.at_close(i, d, why);
     }
     b.done()
 }
@@ -2849,10 +2887,10 @@ mod tests {
         for i in 1..30 {trend[i]=trend[i-1]+if i%2==0 {1.} else {-1.};}
         trend[30]=trend[29]+1.;trend[31]=trend[30];trend[32]=trend[31];
         // Previous twenty changes are exactly ten +1 and ten -1, population SD1.
-        assert!(adaptive_driver(&x,30,32,&trend,10,1.,0.).is_empty());
-        assert!(adaptive_driver(&x,30,32,&trend,10,0.,1.).is_empty());
+        assert!(adaptive_driver(&x,30,32,&trend,10,1.,0.,0.).is_empty());
+        assert!(adaptive_driver(&x,30,32,&trend,10,0.,1.,0.).is_empty());
         trend[30]=trend[29]+1.000001;trend[31]=trend[30];trend[32]=trend[31];
-        let ts=adaptive_driver(&x,30,32,&trend,10,1.,0.);
+        let ts=adaptive_driver(&x,30,32,&trend,10,1.,0.,0.);
         assert_eq!(ts.len(),1);assert_eq!(ts[0].legs[0].i,30);assert!(ts[0].open);
     }
     #[test]
@@ -3028,4 +3066,20 @@ pub const ADMISSION_R1: crate::instrument_policy::Admission = crate::instrument_
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && matches!(def.id, "kftsm_trix" | "kftsm_moving_channel"),
     label: "Kaufman describes both rules on futures and stocks without naming a market; daily bars of indices, ETFs and stocks, US and India, are a declared application. Adapted: 5 unstated details each (honest count, R4 #400/#408), labelled on the card.",
     basis: "New Trading Systems and Methods 4th ed. p.273 (triple smoothing), p.135 (moving channel); R4 #297/#339; independent check authors/relax-339/R1/w/r1_ref.py",
+    #[test]
+    fn r4_1218_options_change_only_what_they_say() {
+        let mut r = rows(120);
+        for (i, b) in r.iter_mut().enumerate() {
+            let v = 100. + 8. * ((i as f64) / 7.).sin();
+            (b.open, b.high, b.low, b.close, b.volume) = (v, v + 1., v - 1., v, Some(1.));
+        }
+        let x = Ctx::new(&r, &r, &[]);
+        let go = |id: &str, kv: &[(&str, f64)]| run(id, &x, 0, 119, &kv.iter().map(|(k, v)| (k.to_string(), *v)).collect()).unwrap();
+        let plain = go("kftsm_lrs", &[("period", 3.)]);
+        let rev = go("kftsm_lrs", &[("period", 3.), ("reverse", 1.)]);
+        assert!(!plain.is_empty() && plain.iter().zip(&rev).all(|(a, b)| a.dir == -b.dir));
+        assert!(go("kftsm_ma", &[("volume", 1.)]).is_empty(), "flat volume confirms no turn");
+        let stopped = go("kftsm_exp", &[("stop_pct", 1.)]);
+        assert!(stopped.iter().any(|t| t.reason == "fixed stop"));
+    }
 };
