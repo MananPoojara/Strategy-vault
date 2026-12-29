@@ -9,7 +9,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::books::mpts::sma;
 
-pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */, "fgsmc_max_pain" /* lane K4, R4 #1192, #1220 */, "fgsmc_short_option", "fgsmc_covered_put", "fgsmc_iv_hv" /* lane K4, R4 #1192 */];
+pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */, "fgsmc_max_pain" /* lane K4, R4 #1192, #1220 */, "fgsmc_short_option", "fgsmc_covered_put", "fgsmc_iv_hv", "fgsmc_skew_calendar", "fgsmc_premium_ratio" /* lane K4, R4 #1192 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, " [Declared conventions, not from the book] A run starts flat; history before the window builds the indicators; an open trade is marked at the window's last close; one unit, no commissions. Index, ETF and stock runs (US and India) are a declared application where the book used another market; cash-index shorts are hypothetical.") }; }
@@ -123,6 +123,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|sell an at-the-money call and put under 45 days while implied is above historical volatility (p.423)",
               "X|held to expiry"],
             note!("Choices (3): historical volatility over 20 days (param hv); no exit before expiry; fill at the traded close. Implied volatility is worked out from the real at-the-money straddle price (price / (0.798 x close x root of years)), not from a model price feed. Options: side (sell, buy, both), measure = implied against the middle of its own one-year range (pdf p.317), expiry = longest listed with a trendless filter ADX(14) below 20 (pdf p.388).")),
+        live("fgsmc_skew_calendar", "Calendar spread when near-month implied volatility is unusually high", "Ch.12 · Volatility skew (pdf p.378-379)", "fgsmc", "Long", false,
+            &["F|\"finding options with unusually high implied volatility in the front months and low to normal implied volatility in the back months\" (pdf p.379)",
+              "E|sell the near month and buy the month three later at one strike, as in \"Buy 1 XYZ October 35 put ... and sell 1 XYZ July 35 put\" (p.379)",
+              "X|both legs at the near month's last trading day"],
+            note!("Choices (4): unusually high = near implied at least 10% above the later month's (param skew); strike nearest the close; exit at the near expiry; fill at the traded close. Implied volatility from the at-the-money straddle prices. Puts, real option prices on SPY, QQQ and IWM.")),
+        live("fgsmc_premium_ratio", "Puts dearer than calls: contrarian long", "Ch.10 · Psychological indicators (pdf p.319-320)", "fgsmc", "Long", false,
+            &["F|\"If put premiums are more expensive than call premiums, puts are most likely experiencing a higher demand\" (pdf p.319); read contrary (p.319-320)",
+              "E|buy the underlying at the close when the put costs more than the call",
+              "X|sell at the close when it no longer does"],
+            note!("Choices (3): at-the-money strike of the nearest monthly expiry at least 7 days away; exit on the opposite reading; fill at the close. No threshold is printed beyond puts being dearer (param level). Because of carry an at-the-money call usually costs a little more than the put.")),
     ]
 }
 
@@ -141,6 +151,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fgsmc_short_option" => ("fgsmc_short_option", "Fontanills short option", "under 45 days, 50-day filter"),
         "fgsmc_covered_put" => ("fgsmc_covered_put", "Fontanills covered put", "under 45 days, 50-day filter"),
         "fgsmc_iv_hv" => ("fgsmc_iv_hv", "Fontanills implied vs historical", "20-day historical"),
+        "fgsmc_skew_calendar" => ("fgsmc_skew_calendar", "Fontanills skew calendar", "near 10% above"),
+        "fgsmc_premium_ratio" => ("fgsmc_premium_ratio", "Fontanills premium ratio", "above 1.00"),
         "fgtofd_putvol" => ("fgtofd_putvol", "Fontanills put volume", "1.80 / 0.60"),
         "fgtofd_butterfly" => ("fgtofd_butterfly", "Fontanills call butterfly", "ADX below 20"),
         "fgtofd_roc34" => ("fgtofd_roc34", "Fontanills ROC 34/21", "34/13, 21/8, 15%"),
@@ -168,6 +180,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fgsmc_short_option" => vec![p("side", "0 = short call (pdf p.155-160), 1 = short put (p.163-167)", 0., 0., 1., 1.), p("otm", "Strike at least this % out of the money", 0., 0., 15., 0.5), p("ma", "Market filter average, days (0 = none)", 50., 0., 200., 1.)],
         "fgsmc_covered_put" => vec![p("otm", "Put strike at least this % below the close", 0., 0., 15., 0.5), p("ma", "Sell only while the close is at or below this average (0 = none)", 50., 0., 200., 1.)],
         "fgsmc_iv_hv" => vec![p("side", "0 = sell when implied is higher, 1 = buy when lower, 2 = both", 0., 0., 2., 1.), p("hv", "Historical volatility days", 20., 5., 252., 1.), p("measure", "0 = against historical volatility, 1 = against the middle of implied's own one-year range", 0., 0., 1., 1.), p("long", "1 = longest listed expiry instead of under 45 days, only when ADX(14) is below 20", 0., 0., 1., 1.)],
+        "fgsmc_skew_calendar" => vec![p("skew", "Near implied volatility above the later month's by at least this %", 10., 0., 100., 1.)],
+        "fgsmc_premium_ratio" => vec![p("level", "Put price / call price above", 1.0, 0.5, 2.0, 0.05)],
         "fgtofd_roc34" => vec![p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
         "fgitc_rotation" => vec![p("fill", "Rebalance fill: 0 = the month's last close (default), 1 = the next session's open", 0., 0., 1., 1.)], // lane K54: books::rotation
         _ => return None,
@@ -392,6 +406,23 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 else if let Some(t) = cur.take() { close(t, fi, px, i, "short average crossed below the long", &mut out); }
             }
         }
+        "fgsmc_premium_ratio" => { // lane K4 (R4 #1192 row 2839)
+            use crate::options::{self as opt, Contract};
+            let Some(chain) = x.options else { return Some(out) };
+            let level = g("level", 1.0);
+            let mut w = opt::Window::new(chain, x, 1);
+            for i in from..=to {
+                let today = opt::ymd(&x.r[i].date);
+                let day = w.at(i);
+                let Some(e) = opt::expiries(day).into_iter().find(|&e| opt::day_no(e) - opt::day_no(today) >= 7) else { continue };
+                let Some(k) = opt::nearest(&opt::strikes(day, e, false), c[i]) else { continue };
+                let px = |put| opt::find(day, Contract { expiry: e, put, strike: k }).and_then(|q| q.fill_close());
+                let (Some(call), Some(put)) = (px(false), px(true)) else { continue };
+                let dear = put > call * level;
+                if cur.is_none() && dear && i < to { cur = Some(trade(1., i, c[i], "close", i)); }
+                else if !dear { if let Some(t) = cur.take() { close(t, i, c[i], i, "put no dearer than the call", &mut out); } }
+            }
+        }
         "fgsmc_vix" => { // lane K75 (R4 #279 (3))
             let Some(v) = x.series(if g("src", 0.) >= 0.5 || super::tselhs::india(x) { "VIX.Close" } else { "VXO_OHLC.Close" }) else { return Some(vec![]) };
             let (buy, sell) = (g("buy", 30.), g("sell", 20.));
@@ -409,7 +440,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 /// Ch.16 call butterfly on the instrument's own chain (R4 #1056, lane K4).
 pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
     use crate::options::{self as opt, Contract, Exit};
-    if matches!(id, "fgsmc_short_option" | "fgsmc_covered_put" | "fgsmc_iv_hv") { return Some(held_to_expiry(id, x, from, to, p)); }
+    if matches!(id, "fgsmc_short_option" | "fgsmc_covered_put" | "fgsmc_iv_hv" | "fgsmc_skew_calendar") { return Some(held_to_expiry(id, x, from, to, p)); }
     if id != "fgtofd_butterfly" { return None; }
     let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
     let mut w = opt::Window::new(chain, x, 64);
@@ -508,6 +539,15 @@ fn held_to_expiry(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Resu
                 let Some(k) = strike(true) else { i += 1; continue };
                 (vec![(Contract { expiry: e, put: true, strike: k }, -1.0)], format!("short the underlying at {:.2}, sold {k} put exp {e}", x.c[i]))
             }
+            "fgsmc_skew_calendar" => {
+                let Some(far) = opt::expiries(&day).into_iter().find(|&f| days(i, f) >= days(i, e) + 80) else { i += 1; continue };
+                let iv = |x2: u32| atm_iv(&day, x.c[i], x2, days(i, x2) as f64 / 365.);
+                let (Some(near), Some(back)) = (iv(e), iv(far)) else { i += 1; continue };
+                let k = near.1;
+                if !(near.0 >= back.0 * (1. + g("skew", 10.) / 100.)) || !opt::strikes(&day, far, true).contains(&k) { i += 1; continue; }
+                (vec![(Contract { expiry: e, put: true, strike: k }, -1.0), (Contract { expiry: far, put: true, strike: k }, 1.0)],
+                 format!("sold {k} put exp {e}, bought exp {far}, implied {:.1}% against {:.1}%", near.0 * 100., back.0 * 100.))
+            }
             _ => {
                 if long && !(adx[i] < 20.) { i += 1; continue; }
                 let Some((iv, k, ..)) = atm_iv(&day, x.c[i], e, days(i, e) as f64 / 365.) else { i += 1; continue };
@@ -522,7 +562,10 @@ fn held_to_expiry(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Resu
         };
         let px0: Vec<f64> = legs.iter().filter_map(|l| opt::find(&day, l.0).and_then(|q| q.fill_close())).collect();
         if px0.len() != legs.len() { i += 1; continue; }
-        let res: Vec<_> = legs.iter().zip(&px0).map(|(&(c, q), &p0)| opt::follow(&mut w, x, c, q, i, p0, to, &mut |_| None)).collect();
+        // the later month of a calendar is sold on the near month's last trading day
+        let near_end = opt::last_day(x, e);
+        let res: Vec<_> = legs.iter().zip(&px0).map(|(&(c, q), &p0)| opt::follow(&mut w, x, c, q, i, p0, to,
+            &mut |k| (c.expiry != e && near_end.is_some_and(|d| k >= d)).then(|| (opt::Exit::Close, "near month expired".to_string())))).collect();
         let j = res.iter().map(|r| r.0).max().unwrap_or(i);
         let mut pnl: Vec<f64> = (i..=j).map(|b| res.iter().map(|r| r.1[(b - i).min(r.1.len() - 1)]).sum()).collect();
         let mut traded = opt::traded(&px0.iter().zip(&res).zip(&legs).map(|((&p0, r), l)| (p0, l.1, &r.1[..])).collect::<Vec<_>>());

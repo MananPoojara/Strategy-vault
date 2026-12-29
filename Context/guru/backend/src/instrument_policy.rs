@@ -454,7 +454,7 @@ pub fn options_tickers(id:&str)->&'static [&'static str] {
         "rvsw_long_tail_put"=>&["SPY","QQQ","IWM"], // lane K6 (R4 #1055): no single-stock options held
         "tywew_naked_put"|"tywew_credit_spread"|"ccl08_weekly_rsi_options"|"mahrs_covered_calls"|"ccl08_quick_scalp"|"fotol_covered_call"|"fotol_monthend_call"
             |"hfm_und"|"hfm_und_long"|"hfm_und_short"|"otvt_diz_short_strangle"|"fgtofd_butterfly"|"bobb_m1_straddle"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // hfm_und: lane K34, close fills only; otvt_diz: lane K54
-        "fgsmc_short_option"|"fgsmc_covered_put"|"fgsmc_iv_hv"=>&["SPY","QQQ","IWM"], // lane K4 (R4 #1192)
+        "fgsmc_short_option"|"fgsmc_covered_put"|"fgsmc_iv_hv"|"fgsmc_skew_calendar"=>&["SPY","QQQ","IWM"], // lane K4 (R4 #1192)
         "opedge_atm_straddle"|"ccl08_adx_quiet"=>&["SPY","QQQ","IWM"], // lane K4: the book's futures options are not held; the US ETF chains stand in (declared); ccl08 condor wings are in dollars
         "otvt_sector_options_overpriced"=>&["NIFTYBANK"], // lane I1 (R4 #303 (3)): the sector index with real option prices
         "fotol_bb_breakout"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // needs the underlying's volume (NSE index files have none): lane IN2 (R4 #340) reads the NIFTY / BANKNIFTY futures volume as a labelled adaptation; lane K29
@@ -468,6 +468,7 @@ const OPTIONS_P2_BASIS:&str="Options phase 2 (2026-10-24): the rule trades real 
 const AS51_OPT_BASIS:&str="Lane F2 (13 Nov 2026, R4 #293): Singhal's NIFTY option rules trade the NIFTY weekly options the book names, on real 1-minute prices of the exact contracts (the user's StockMock store, #Data/stores/NIFTY_full, nearest expiry, from 2019-02-11 when NIFTY weekly options began; src/optw1.rs). A price at a clock time is that minute's open; fills need a traded minute; no option price is modelled or filled in. The NIFTY rules run on NIFTY 50 only; no other instrument has weekly option prices in the vault. Lane F4 (13 Nov 2026, R4 #300 (6)): the BANKNIFTY rules (6.4-6.7) trade BANKNIFTY weekly options on real 1-minute prices of the exact contracts (the user's AmiBroker database DATABASE/zerodha_N50_BN_FN__MIDCP_Options_From_01-02-2017_To_08-09-2025, nearest weekly expiry 2017-02-01 to 2024-11-13; data/options/weekly1m/NIFTYBANK.w1.csv) and run on NIFTYBANK only.";
 fn options_p2_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if def.id=="fgsmc_max_pain" && (native_stock || !["SPY","QQQ","IWM"].contains(&ticker)) {return Some(Issue{status:"needs_data",note:format!("This rule reads option open interest, held only for SPY, QQQ and IWM; no result is published on {ticker}.")});}
+    if def.id=="fgsmc_premium_ratio" && (native_stock || !["SPY","QQQ","IWM"].contains(&ticker)) {return Some(Issue{status:"needs_data",note:format!("This rule reads option prices, held for it only on SPY, QQQ and IWM; no result is published on {ticker}.")});}
     // fgtofd_putvol trades the underlying but reads option volume (R4 #1056)
     if def.id=="fgtofd_putvol" && (native_stock || !["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"].contains(&ticker)) {return Some(Issue{status:"needs_data",note:format!("This rule reads daily put and call option volume, held only for SPY, QQQ, IWM, NIFTY 50 and NIFTYBANK; no result is published on {ticker}.")});}
     if !options_p2(def) || (!native_stock && options_tickers(def.id).contains(&ticker)) {return None;}
@@ -2349,7 +2350,7 @@ mod tests {
                     for t in ["SPY","QQQ","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none(),"{t}");}
                     continue;
                 }
-                if d.id=="bobb_m1_straddle" || d.id=="fgtofd_butterfly" || matches!(d.id,"fgsmc_short_option"|"fgsmc_covered_put"|"fgsmc_iv_hv") { // real options: underlying with a chain
+                if d.id=="bobb_m1_straddle" || d.id=="fgtofd_butterfly" || matches!(d.id,"fgsmc_short_option"|"fgsmc_covered_put"|"fgsmc_iv_hv"|"fgsmc_skew_calendar") { // real options: underlying with a chain
                     assert_eq!(policy(d).requirement,"options_underlying");
                     continue;
                 }
