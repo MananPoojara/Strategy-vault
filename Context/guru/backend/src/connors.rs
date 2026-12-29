@@ -1376,7 +1376,11 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
             if q.remove(RAW_SIGNALS).is_some_and(|v| v >= 0.5) { run_raw_signals(id, ctx, from, to, &q)? } else { run_card(id, ctx, from, to, &q)? }
         } else { run_card(id, ctx, from, to, p)? };
         mark_close_exits(id, ctx, &mut t);
-        if let Some(&(_, entry, exit)) = shift { if !at_close { next_open(ctx, &mut t, to, entry, exit); } }
+        if let Some(&(_, entry, exit)) = shift { if !at_close {
+            // jmtwc trigger / pierce: the entry is a resting stop order, already at its own price and day
+            let resting = ["trigger", "pierce"].iter().any(|k| p.get(*k).is_some_and(|v| *v >= 1.));
+            next_open(ctx, &mut t, to, entry && !resting, exit);
+        } }
         // R4 #988 (d): only the listed minute-bar cards; a daily-history card that reads minutes stays under #996
         if crate::intraday::take_minutes_read() && crate::intraday::FIRST_OPEN_CARDS.contains(&id) { crate::intraday::late_open_fill(ctx, &mut t, crate::intraday::ENTRY_LEVEL_CARDS.contains(&id)); }
         Some(t)
