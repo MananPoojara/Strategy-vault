@@ -126,7 +126,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dowch_ema50" => return Some(vec![p("n", "EMA length in days (printed 50)", 50., 5., 200., 1.)]),
         "dowch_appel" => return Some(vec![p("level", "MACD level (S&P 2.5, NYSE 1.2)", 2.5, 0.1, 100., 0.1)]),
         "dowch_keyrev" => return Some(vec![p("look", "Days for a new high or low", 20., 2., 250., 1.)]),
-        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_symtri" | "dowch_rtri" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" | "dowch_flag" | "dowch_support" | "dowch_madip" => return Some(vec![]),
+        "dowch_wma5" | "dowch_macd" | "dowch_rsifs" | "dowch_double" | "dowch_dow" | "dowch_broad" | "dowch_symtri" | "dowch_rtri" | "dowch_triple" | "dowch_rabroad" | "dowch_wedge" | "dowch_support" | "dowch_madip" => return Some(vec![]),
         "dowch_flag" => return Some(vec![p("vol2", "1 = the pole needs twice the average volume of the 20 days before it (Nassar, Ordinary People, Extraordinary Profits p.119)", 0., 0., 1., 1.),
             p("days310", "1 = the pause lasts 3 to 10 days, not 5 to 15 (Nassar p.119)", 0., 0., 1., 1.)]),
         "dowch_rect" => return Some(vec![p("weeks", "1 = the Rectangle lasts 2 weeks to 6 months, first Reversal to breakout (Nassar p.115)", 0., 0., 1., 1.),
@@ -509,6 +509,8 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Tr
                 if pos.is_none() && i >= from && i < to && s.d * (px - s.from) > 0. {
                     let stop = s.from * (1. - s.d * 0.05);
                     if s.d * ((if s.d > 0. { x.l[i] } else { x.h[i] }) - stop) <= 0. { out.push(mk(s.d, i, px, "limit", i, stop, "stop beyond the last swing", false, i)); }
+                    // trap: the entry day's close already counts
+                    else if trap && s.d * (x.c[i] - at(s.line, i)) < 0. { out.push(mk(s.d, i, px, "limit", i, x.c[i], "back through the broken border", false, i)); }
                     else { pos = Some((s, i, px)); }
                 }
             } else if at(s.goal, i) > 0. && s.d * ((if s.d > 0. { x.h[i] } else { x.l[i] }) - at(s.goal, i)) >= 0. {
@@ -842,7 +844,9 @@ mod tests {
         assert!((t[0].legs[0].px - 110.).abs() < 1e-9 && t[0].exit_px > 129.);
         let on = |k: &str| chart_trades("dowch_rect", &x, 0, c.len() - 1, &Params::from([(k.to_string(), 1.)]));
         assert_eq!(on("weeks").len(), 1); // 2 weeks to 6 months
-        assert_eq!(on("trap")[0].reason, "measuring objective"); // never closes back inside
+        let trapped = &on("trap")[0]; // the throwback day closes at 110, back under the 110.2 line
+        assert_eq!((trapped.reason.as_str(), trapped.exit_i == trapped.entry_i), ("back through the broken border", true));
+        for (id, n) in [("dowch_flag", 2), ("dowch_rect", 2), ("dowch_hs", 1)] { assert_eq!(params(id).unwrap().len(), n, "{id}"); }
         assert_eq!(on("onbreak")[0].entry_kind, "close");
     }
     #[test]
