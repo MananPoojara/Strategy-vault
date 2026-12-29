@@ -86,7 +86,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("entry", "Entry: 1 close of 13, 2 price flip, 3 two-day range flip", 1., 1., 3., 1.),
             p("stop", "Stop: 1 true range of the lowest day, 2 close-to-low of that day", 1., 1., 2., 1.),
         ]),
-        "tdnsta_gaps" => Some(vec![p("day", "Day after the gap whose close must be the extreme (printed 8, 9 or 10)", 8., 8., 10., 1.)]),
+        "tdnsta_gaps" => Some(vec![p("day", "Day after the gap whose close must be the extreme (printed 8, 9 or 10)", 8., 8., 10., 1.), p("monday", "1 = only gaps opened on a Monday (New Market Timing Techniques, pdf 164)", 0., 0., 1., 1.)]),
         "tdnsta_ma1355" => Some(vec![p("fast", "Short average", 13., 5., 21., 1.), p("slow", "Long average", 55., 34., 65., 1.)]),
         "tdnsta_ma521" => Some(vec![p("filter", "1 = both averages beyond the two-day high/low average", 0., 0., 1., 1.)]),
         _ if id.starts_with("tdnsta_") && catalogue().iter().any(|s| s.id == id) => Some(vec![]),
@@ -99,7 +99,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let defs = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| defs.iter().find(|d| d.key == k).unwrap().def).round() as usize;
     match id {
-        "tdnsta_gaps" => return Some(gaps(x, from, to, g("day").min(10))),
+        "tdnsta_gaps" => return Some(gaps(x, from, to, g("day").min(10), g("monday") == 1)),
         "tdnsta_ma1355" => return Some(ma_turn(x, from, to, g("fast").max(1), g("slow").max(1))),
         "tdnsta_ma521" => return Some(ma_projected(x, from, to, g("filter") == 1)),
         _ => {}
@@ -118,10 +118,11 @@ fn flip(pos: &mut Option<Trade>, out: &mut Vec<Trade>, d: f64, i: usize, px: f64
     *pos = Some(entry(d, i, px, kind));
 }
 
-fn gaps(x: &Ctx, from: usize, to: usize, day: usize) -> Vec<Trade> {
+fn gaps(x: &Ctx, from: usize, to: usize, day: usize, monday: bool) -> Vec<Trade> {
     let (h, l, c) = (&x.h, &x.l, &x.c);
     reversing(x, from.max(12), to, |i| {
         let g = i - 11;
+        if monday && crate::books::cbpst::weekday(&x.r[g].date) != 1 { return None; }
         let extreme = |d: f64| (g..g + day).all(|k| (c[g + day] - c[k]) * d > 0.);
         let up = l[g..=i].iter().all(|&v| v > h[g - 1]) && extreme(1.0);
         let down = h[g..=i].iter().all(|&v| v < l[g - 1]) && extreme(-1.0);
