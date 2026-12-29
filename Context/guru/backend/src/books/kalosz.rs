@@ -101,7 +101,7 @@ const FML: &[(&str, &str)] = &[
     ("Tema PV Binary Wave", r#"Tema(Fml("PVBW Add"),34)"#),
 ];
 
-const CONV: &str = "One position at a time; an opposite Enter reverses (MetaStock 7.2 manual); fills at the signal bar's close (MetaStock default, delay 0). Indicators: MetaStock definitions as in module msws. India: indices and stocks on NSE daily data are a declared application.";
+const CONV: &str = "One position at a time; an opposite Enter reverses (MetaStock 7.2 manual). Each card's note states its fill. Indicators: MetaStock definitions as in module msws. India: indices and stocks on NSE daily data are a declared application.";
 pub static KALOSZ: Book = Book { id: BOOK, sys: SYS, fml: FML, conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
 
 pub fn catalogue() -> Vec<StrategyDef> { KALOSZ.catalogue() }
