@@ -566,3 +566,11 @@ mod tests {
         assert!(pos[0].reason.contains("sell 100 LEN, buy 50 PHM"), "{}", pos[0].reason);
     }
 }
+
+#[cfg(test)]
+mod key_tests {
+    #[test]
+    fn stock_series_keys_are_not_shared_with_the_other_pair_modules() {
+        assert_ne!(super::key("LEN", "Close"), crate::books::pliuqt::pair_key("LEN"));
+    }
+}
