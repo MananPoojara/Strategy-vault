@@ -1,7 +1,7 @@
 //! Suri Duddella, "Trade Chart Patterns Like The Pros" (surinotes.com, 2007; research share Trading Knowledge I/Suri Duddella -
 //! Trade Chart Patterns Like The Pros (Included TS Code) (surinotes.com)/). Book id `sdtcp`. Three rules with their own entry,
-//! stop and target or time exit: n-Bar Rallies/Declines (p.27-30), NR7ID with previous-bar breakout (p.31-34) and the Donchian
-//! 4-week channel with an ATR target (p.123-126). Lane K8 (titles loop, 1 Nov 2026); independent check
+//! stop and target or time exit: n-Bar Rallies/Declines (p.28-31), NR7ID with previous-bar breakout (p.32-35) and the Donchian
+//! 4-week channel with an ATR target (p.124-127). Lane K8 (titles loop, 1 Nov 2026); independent check
 //! authors/titles-1030/K8w/k8_ref.py (header). The book's other patterns are held (see the notes).
 use crate::connors::{atr, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::mk;
@@ -18,22 +18,22 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! common { () => { " One position at a time; exits are tested from the bar after the entry bar (daily bars cannot show the order of moves inside the entry bar); when a stop and a target are both inside one bar, the stop is taken. Stop entries fill at the level or at the open when the bar gaps through it; the same for stop exits and targets. One tick = 0.01 on US prices, 0.05 on NSE. The book's examples are Russell 2000 e-mini tick charts and daily/weekly US stocks ('any time-frame'): daily ETFs, US/India indices and stocks are a declared application. No printed results. The book's other patterns have their own cards or are not yet coded." } }
 const NBAR: &str = concat!("[Declared readings] A new-low bar = a low below the lowest low of the 21 bars before it ('at least a 21-bar new high and new-low'); the setup = a streak of at least 3 such bars in a row ('at least 3 new highs or 3 new lows successively'), the whole streak counted. Buy stop one tick above the high of the last new-low bar, valid on the next bar only ('After an exhaustion move, enter a long one tick ... above the last falling bar's high'). Stop one tick below the lowest low of the streak; target = entry + 62% of the streak's range (highest high to lowest low of its bars; 'a target 62% to 100%'; 100% is an option). Short mirror on new-high streaks; long only is an option; when a bar ends both streaks the long setup is used.", common!());
-const NR7: &str = concat!("[Declared readings] NR7 = a daily range narrower than each of the 6 days before; inside day = high below the previous high and low above the previous low (p.31). 'enter a long trade on the next day if the price trades 10 cents above the previous days high or enter a short if the price trades 10 cents below the previous days' low' (the GOOG daily version, p.33): 0.10 above or below, the next day only; a day that trades both levels is skipped (the order is unknown on daily bars). 'Trade stops are placed on the other end of NR7ID against the trade'; 'should be closed within 1-3 bars (days)': out at the close of the 3rd day counting the entry day (1 and 2 are options). The ORB version (10-bar open-to-high/low distances) is not coded.", common!());
+const NR7: &str = concat!("[Declared readings] NR7 = a daily range narrower than each of the 6 days before; inside day = high below the previous high and low above the previous low (p.32). 'enter a long trade on the next day if the price trades 10 cents above the previous days high or enter a short if the price trades 10 cents below the previous days' low' (the GOOG daily version, p.34): 0.10 above or below, the next day only; a day that trades both levels is skipped (the order is unknown on daily bars). 'Trade stops are placed on the other end of NR7ID against the trade'; 'should be closed within 1-3 bars (days)': out at the close of the 3rd day counting the entry day (1 and 2 are options). The ORB version (10-bar open-to-high/low distances) is not coded.", common!());
 const LPB: &str = "[Declared readings] Three line break drawn on daily closes (a new box on a close beyond the last box; a reversal only on a close beyond the last three boxes). A trade is taken on the close that draws a reversal box, at that close (the box edge); a stop order beyond the box is not used because 5 to 10% of its trades also reached the stop on the entry day, an order daily bars cannot show. Stop one tick beyond the other end of that box; target twice the box length from the entry. Both sides. One position at a time; when a stop and a target are both inside one bar, the stop is taken. One tick = 0.01 on US prices, 0.05 on NSE.";
-const MS: &str = "[Declared readings] Market Structure Low: a close below the 20 closes before it (the downtrend test, not printed), then a lower close, then a higher close. Long on the first close within the next 3 bars above the highest close of the three candles (p.33; the p.36 trigger, the third candle's high, is a setting), at that close. The structure is dropped if price trades below its low first. Stop one tick below the structure's low; out on the close that triggers the opposite (High) structure, which also reverses the trade. No 'key level' filter. When a bar opens beyond the stop the exit is at the open. One tick = 0.01 on US prices, 0.05 on NSE.";
-const BG: &str = "[Declared readings] The printed three- and four-bar groups (p.40-41, pictures; group 1 by default, 2, 3, 4, 7 and 8 as settings; groups 5 and 6 are not coded). Stop order one tick beyond the printed bar, live for 3 bars (p.17), filled at the open when the bar gaps through it. Stop one tick beyond the group. Target = the last major swing beyond the entry level, a swing being a high (low) with 5 bars each side that are not beyond it (not printed); no trade without one. Exits are tested from the bar after entry; when a stop and a target are both inside one bar, the stop is taken. Groups 2 and 4 put more of their trades' stops inside the entry bar than group 1 on some markets.";
+const MS: &str = "[Declared readings] Market Structure Low: a close below the 20 closes before it (the downtrend test, not printed), then a lower close, then a higher close. Long on the first close within the next 3 bars above the highest close of the three candles (p.14; the p.17 trigger, the third candle's high, is a setting), at that close. The structure is dropped if price trades below its low first. Stop one tick below the structure's low; out on the close that triggers the opposite (High) structure, which also reverses the trade. No 'key level' filter. When a bar opens beyond the stop the exit is at the open. One tick = 0.01 on US prices, 0.05 on NSE.";
+const BG: &str = "[Declared readings] The printed three- and four-bar groups (p.21-22, pictures; group 1 by default, 2, 3, 4, 7 and 8 as settings; groups 5 and 6 are not coded). Stop order one tick beyond the printed bar, live for 3 bars (p.xix), filled at the open when the bar gaps through it. Stop one tick beyond the group. Target = the last major swing beyond the entry level, a swing being a high (low) with 5 bars each side that are not beyond it (not printed); no trade without one. Exits are tested from the bar after entry; when a stop and a target are both inside one bar, the stop is taken. Groups 2 and 4 put more of their trades' stops inside the entry bar than group 1 on some markets.";
 const MT: &str = "[Declared readings] Three or more bars in a row with lows (highs) within 0.1% of each other (not printed). The breakout bar is the first close above the highest high (below the lowest low) of those bars within 3 bars. Stop order one tick beyond that bar, live 3 bars; stop one tick beyond the pattern; half out at one breakout-bar length, half at two (the split is not printed). Both sides. When a stop and a target are both inside one bar, the stop is taken.";
-const WR: &str = "[Declared readings] A daily range wider than each of the 6 before that is also an outside bar. Trend = the close against its 50-day average (not printed; 0 takes either side). Stop order one tick beyond the bar in the trend's direction, live 3 bars (p.17); stop one tick beyond the other end; target 50% of the bar's range from the entry level (50 to 100% printed). When a stop and a target are both inside one bar, the stop is taken. On QQQ, NDX, NIFTY 50 and Indian stocks 5.1 to 5.9% of trades had both on one day, so no results are published there.";
-const ABC: &str = "[Declared readings] Swing = a high (low) with 5 bars each side that are not beyond it, known 5 bars later (not printed). Bullish: swing low A, swing high B, swing low C above A, C retracing at least 38.2% of AB (the least retracement is a setting), price neither above B nor below C since. Buy stop one tick above B, live 3 bars (p.17); stop one tick below C; target 100% of AB from C. Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
-const FR: &str = "[Declared readings] Five bars: three with higher highs, then two with lower lows (p.85), their low below the 20 lows before them ('after a prolonged downtrend'; 20 is not printed). Within 3 bars a close above the previous bar's high; buy stop one tick above that bar, live 3 bars; stop one tick below the pattern's low; target the last swing high (5 bars each side) above the entry. The book's short side (p.87, stop one tick above the narrow trigger bar) is a setting that is off: 13 to 27% of its trades reached the stop on the entry day, an order daily bars cannot show.";
-macro_rules! xabc { ($own:literal) => { concat!("[Declared readings] Swing = a high (low) with 5 bars each side that are not beyond it, known 5 bars later (not printed). Bullish: swing low X, high A, low B, high C below A. D = the low after C inside the printed range, without price passing C first. A later bar with a higher high confirms ('wide range or higher high'; only the higher high is used); buy stop one tick above it, live 3 bars (p.17). Targets above the entry level only. Short mirror. When a stop and a target are both inside one bar, the stop is taken. ", $own) } }
-const GARTLEY: &str = xabc!("B 38.2-61.8% of XA, C 61.8% of AB plus or minus 0.05 (the band is not printed; the p.93 drawing shows 38.2-88.6% under a wrong label), D 61.8-78.6% of XA. Targets C then A, half each (the split is not printed). Printed and not tested: D at 127-162% of BC, AB=CD, the wide-range confirmation.");
+const WR: &str = "[Declared readings] A daily range wider than each of the 6 before that is also an outside bar. Trend = the close against its 50-day average (not printed; 0 takes either side). Stop order one tick beyond the bar in the trend's direction, live 3 bars (p.xix); stop one tick beyond the other end; target 50% of the bar's range from the entry level (50 to 100% printed). When a stop and a target are both inside one bar, the stop is taken. On QQQ, NDX, NIFTY 50 and Indian stocks 5.1 to 5.9% of trades had both on one day, so no results are published there.";
+const ABC: &str = "[Declared readings] Swing = a high (low) with 5 bars each side that are not beyond it, known 5 bars later (not printed). Bullish: swing low A, swing high B, swing low C above A, C retracing at least 38.2% of AB (the least retracement is a setting), price neither above B nor below C since. Buy stop one tick above B, live 3 bars (p.xix); stop one tick below C; target 100% of AB from C. Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
+const FR: &str = "[Declared readings] Five bars: three with higher highs, then two with lower lows (p.66), their low below the 20 lows before them ('after a prolonged downtrend'; 20 is not printed). Within 3 bars a close above the previous bar's high; buy stop one tick above that bar, live 3 bars; stop one tick below the pattern's low; target the last swing high (5 bars each side) above the entry. The book's short side (p.68, stop one tick above the narrow trigger bar) is a setting that is off: 13 to 27% of its trades reached the stop on the entry day, an order daily bars cannot show.";
+macro_rules! xabc { ($own:literal) => { concat!("[Declared readings] Swing = a high (low) with 5 bars each side that are not beyond it, known 5 bars later (not printed). Bullish: swing low X, high A, low B, high C below A. D = the low after C inside the printed range, without price passing C first. A later bar with a higher high confirms ('wide range or higher high'; only the higher high is used); buy stop one tick above it, live 3 bars (p.xix). Targets above the entry level only. Short mirror. When a stop and a target are both inside one bar, the stop is taken. ", $own) } }
+const GARTLEY: &str = xabc!("B 38.2-61.8% of XA, C 61.8% of AB plus or minus 0.05 (the band is not printed; the p.74 drawing shows 38.2-88.6% under a wrong label), D 61.8-78.6% of XA. Targets C then A, half each (the split is not printed). Printed and not tested: D at 127-162% of BC, AB=CD, the wide-range confirmation.");
 const BAT: &str = xabc!("B below 61.8% of XA, D 88.6% of XA plus or minus 0.05 (not printed). No C ratio is printed: C only has to lie between B and A. Stop under X, target A. Printed and not tested: 1.27 AB=CD and 1.62 of BC in the reversal zone, the wide-range confirmation.");
-const BUTTERFLY: &str = xabc!("B 78.6-88.6% of XA, C 38.2-88.6% of AB (p.103 drawing), D 127% of XA plus or minus 0.05 (not printed). Target A. Printed and not tested: AB=CD, C outside the XA range (p.103 allows it; here C stays below A), the wide-range confirmation.");
+const BUTTERFLY: &str = xabc!("B 78.6-88.6% of XA, C 38.2-88.6% of AB (p.84 drawing), D 127% of XA plus or minus 0.05 (not printed). Target A. Printed and not tested: AB=CD, C outside the XA range (p.84 allows it; here C stays below A), the wide-range confirmation.");
 const CRAB: &str = xabc!("B 61.8% and D 162% of XA, each plus or minus 0.05 (not printed). No C ratio is printed: C only has to lie between B and A. Targets B, C, A, equal parts (the split is not printed). Printed and not tested: 127% of AB and 262-362% of BC in the reversal zone, the wide-range confirmation.");
-const LRC: &str = "[Declared readings] Least-squares line over the closes of the 12 bars before (12 to 15 printed); the channel is 2 standard deviations of the residuals each side (not printed). A close above the upper line: buy stop one tick above that bar, live 3 bars (p.17); stop one tick below the lowest low of the channel bars; target = that low plus the high-to-low range of the 12 bars before the channel (how the prior range is measured is not printed). Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
+const LRC: &str = "[Declared readings] Least-squares line over the closes of the 12 bars before (12 to 15 printed); the channel is 2 standard deviations of the residuals each side (not printed). A close above the upper line: buy stop one tick above that bar, live 3 bars (p.xix); stop one tick below the lowest low of the channel bars; target = that low plus the high-to-low range of the 12 bars before the channel (how the prior range is measured is not printed). Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
 const PF: &str = "[Declared readings] Standard fork through the last three swings A, B, C (a swing has 5 bars each side; not printed). A bar that trades at or below the lower line and closes above it is bought at that close (the fill at the touch is not printed); stop one tick below that bar (the distance is not printed); target the median line's value on the signal bar. Short mirror on the upper line. Schiff forks are not coded. When a stop and a target are both inside one bar, the stop is taken.";
-const FIB: &str = "[Declared readings] EMA 34 of closes (21 and 89 also printed) and an 8-bar exponential average of the true range; outer band 4.23. After at least 1 close below the lower outer band (the number of bars is not printed), the first close back inside: buy stop one tick above that bar, live 3 bars (p.17); stop one tick below the lowest low since price closed outside; target the average on the signal bar. Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
+const FIB: &str = "[Declared readings] EMA 34 of closes (21 and 89 also printed) and an 8-bar exponential average of the true range; outer band 4.23. After at least 1 close below the lower outer band (the number of bars is not printed), the first close back inside: buy stop one tick above that bar, live 3 bars (p.xix); stop one tick below the lowest low since price closed outside; target the average on the signal bar. Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
 const ARC: &str = "[Declared readings] A vertical rise = a swing high 30% or more above the lowest low of the 60 bars before it (not printed). A failed test = a later, lower swing high (5 bars each side); short at the close that confirms the second one; stop 2 ticks above the peak; target 62% of the rise down from the peak. The trend-line entry is not coded. Short side only. When a stop and a target are both inside one bar, the stop is taken.";
 const DON: &str = concat!("[Declared readings] 4 weeks = 20 trading days. Long on a stop at the highest high of the 20 bars before today ('Enter long ... when price exceeds the highest high of a 4-week range'), short at the 20-bar lowest low; a day that crosses both is skipped. Target = 2 x Wilder ATR(14) from the entry price (the book: '1.5 to 2 Average True Ranges'; the ATR period is not printed; 1.5 is an option), using the ATR known at the previous close. Stop = the channel's mid-point when the trade is entered ('Protect trades at mid-channel level'; the 10-day low/high alternative is not used). The mid-channel is fixed when the order is placed, as in the worked example (\"Place a 'stop' order at mid channel above the trade entry bar\"); the general text names the channel line, so this is one more unstated choice. After an exit the next breakout re-enters.", common!());
 
@@ -42,68 +42,68 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_volume: false, needs_vix: false, needs_series: &[], book: "sdtcp", rules, notes, claim: None };
     vec![
         d("sdtcp_nbar", "n-Bar Decline / Rally: after 3+ successive 21-bar new lows, buy a tick above the last bar's high; 62% target, stop under the run", &[
-            "F|\"Prices must make at least a 21-bar new high and new-low, and at least 3 new highs or 3 new lows successively\" (p.27)",
-            "E|\"After an exhaustion move, enter a long one tick or 5 cents above the last falling bar's high, or enter a short one tick below the last rising bar's low\" (p.27)",
-            "X|\"Place a stop order one tick below the low of the falling bar in a long setup\"; \"Place a target 62% to 100% of the entire range of n-bar Rally/Declines\" (p.27)"], NBAR),
+            "F|\"Prices must make at least a 21-bar new high and new-low, and at least 3 new highs or 3 new lows successively\" (p.28)",
+            "E|\"After an exhaustion move, enter a long one tick or 5 cents above the last falling bar's high, or enter a short one tick below the last rising bar's low\" (p.28)",
+            "X|\"Place a stop order one tick below the low of the falling bar in a long setup\"; \"Place a target 62% to 100% of the entire range of n-bar Rally/Declines\" (p.28)"], NBAR),
         d("sdtcp_nr7id", "NR7 inside day: next day 10 cents beyond its high or low, stop at the other end, out within 3 days", &[
-            "F|\"NR7 is defined as the daily range which is narrower than the prior 6-Day range\"; inside day \"completely encompassed by the previous days' range\" (p.31)",
-            "E|\"enter a long trade on the next day if the price trades 10 cents above the previous days high or enter a short if the price trades 10 cents below the previous days' low\" (p.33)",
-            "X|\"Trade stops are placed on the other end of NR7ID against the trade ... should be closed within 1-3 bars (days)\" (p.33)"], NR7),
+            "F|\"NR7 is defined as the daily range which is narrower than the prior 6-Day range\"; inside day \"completely encompassed by the previous days' range\" (p.32)",
+            "E|\"enter a long trade on the next day if the price trades 10 cents above the previous days high or enter a short if the price trades 10 cents below the previous days' low\" (p.34)",
+            "X|\"Trade stops are placed on the other end of NR7ID against the trade ... should be closed within 1-3 bars (days)\" (p.34)"], NR7),
         d("sdtcp_donchian", "Donchian 4-week breakout with a 2-ATR target and a mid-channel stop", &[
-            "E|\"Enter long or cover short when price exceeds the highest high of a 4-week range. Enter a short when price falls below the lowest-low of a 4-week range\" (p.123)",
-            "X|\"Exit trades when prices reach 1.5 to 2 Average True Ranges from the entry\"; \"Protect trades at mid-channel level\" (p.123)"], DON),
+            "E|\"Enter long or cover short when price exceeds the highest high of a 4-week range. Enter a short when price falls below the lowest-low of a 4-week range\" (p.124)",
+            "X|\"Exit trades when prices reach 1.5 to 2 Average True Ranges from the entry\"; \"Protect trades at mid-channel level\" (p.124)"], DON),
         d("sdtcp_3lpb", "Three line price break reversal: enter on the reversal box, stop at its other end, target twice its length", &[
-            "E|\"A 'long' entry is placed at 831 level\", on the candle that \"closed above the high of the three candles\" (p.29)",
-            "X|\"A stop order is placed at the low of this breakout candle\"; \"use 2 times the length of the bar as the target\" (p.29)"], LPB),
+            "E|\"A 'long' entry is placed at 831 level\", on the candle that \"closed above the high of the three candles\" (p.10)",
+            "X|\"A stop order is placed at the low of this breakout candle\"; \"use 2 times the length of the bar as the target\" (p.10)"], LPB),
         d("sdtcp_market_structure", "Market Structure Low / High: buy the close above the three-candle structure, stop under it", &[
-            "F|\"A new low, lower low, higher low of CLOSE\" (p.33)",
-            "E|\"A MSL based long is triggered when prices close above the highest close value\" (p.33)",
-            "X|\"Place a 'stop' order one-tick below the low of the MSL\"; \"Target a reversal MSH formation\" (p.36)"], MS),
+            "F|\"A new low, lower low, higher low of CLOSE\" (p.14)",
+            "E|\"A MSL based long is triggered when prices close above the highest close value\" (p.14)",
+            "X|\"Place a 'stop' order one-tick below the low of the MSL\"; \"Target a reversal MSH formation\" (p.17)"], MS),
         d("sdtcp_bar_groups", "Three-bar groups: trade beyond the printed bar, stop beyond the group, target the last major swing", &[
-            "E|\"Trade above H[3]\" after H[3]>H[2], C[2]<C[1], L[1]>L[2], H[1]>H[2] (group 1, p.40)",
-            "X|\"targets are usually at a major swing high or major swing low\"; \"place a stop order below the lowest low of the three bars\" (p.39)"], BG),
+            "E|\"Trade above H[3]\" after H[3]>H[2], C[2]<C[1], L[1]>L[2], H[1]>H[2] (group 1, p.21)",
+            "X|\"targets are usually at a major swing high or major swing low\"; \"place a stop order below the lowest low of the three bars\" (p.20)"], BG),
         d("sdtcp_matching", "Matching highs / lows: enter beyond the breakout bar, targets one and two bar lengths", &[
-            "E|\"a 'long' trade may be entered above the high of the breakout bar\" (p.43)",
-            "X|\"Place a 'stop' order below the low of the pattern\"; targets at one and two times the length of the breakout bar (p.43)"], MT),
+            "E|\"a 'long' trade may be entered above the high of the breakout bar\" (p.24)",
+            "X|\"Place a 'stop' order below the low of the pattern\"; targets at one and two times the length of the breakout bar (p.24)"], MT),
         d("sdtcp_wr7od", "Widest-range-of-7 outside day, traded with the trend", &[
-            "F|\"the widest range in the last 7 bars\" and an outside bar; \"Trades are only entered in the direction of the current trend\" (p.55)",
-            "E|\"trade only 'long' one tick above the high of the WR7OD bar\" (p.55)",
-            "X|\"'stop' order one-tick below the low\"; \"targets of 50% to 100% of the WR7OD range\" (p.55)"], WR),
+            "F|\"the widest range in the last 7 bars\" and an outside bar; \"Trades are only entered in the direction of the current trend\" (p.36)",
+            "E|\"trade only 'long' one tick above the high of the WR7OD bar\" (p.36)",
+            "X|\"'stop' order one-tick below the low\"; \"targets of 50% to 100% of the WR7OD range\" (p.36)"], WR),
         d("sdtcp_abc", "AB=CD: after a retracement, buy above B, stop under C, target one AB from C", &[
-            "E|\"After 'BC' retracement, enter a 'long' trade one-tick above the B\" (p.82)",
-            "X|\"Place a 'stop' order one-tick below the low of 'C'\"; \"Target 100% of the AB range from level C to D\" (p.82)"], ABC),
+            "E|\"After 'BC' retracement, enter a 'long' trade one-tick above the B\" (p.63)",
+            "X|\"Place a 'stop' order one-tick below the low of 'C'\"; \"Target 100% of the AB range from level C to D\" (p.63)"], ABC),
         d("sdtcp_fractal", "Five-bar fractal: buy above the bar that closes over the one before", &[
-            "F|\"This 'Fractal' has three bars with higher highs and two bars with lower lows\" (p.85)",
-            "E|\"wait for a bar to close above the previous bar's high and enter a 'long' trade above the previous bar's high\" (p.86)",
-            "X|\"Enter a 'stop' loss order below the 'Fractal' patterns low\"; \"Place a 'target' at previous 'swing high'\" (p.86)"], FR),
+            "F|\"This 'Fractal' has three bars with higher highs and two bars with lower lows\" (p.66)",
+            "E|\"wait for a bar to close above the previous bar's high and enter a 'long' trade above the previous bar's high\" (p.67)",
+            "X|\"Enter a 'stop' loss order below the 'Fractal' patterns low\"; \"Place a 'target' at previous 'swing high'\" (p.67)"], FR),
         d("sdtcp_gartley", "Gartley XABCD: buy the reversal from D, stop under D, targets C and A", &[
-            "F|B \"within 0.382 to 0.618 of XA range\", D \"within 0.618 to 0.786 of XA swing\" (p.93)",
-            "E|\"Trades are only placed after 'D' formation and if the market makes a reversal bar (wide-range or higher-high) from the PRZ\" (p.93)",
-            "X|\"a 'stop' is placed below D\"; \"The first set of targets are the price levels of C and A\" (p.93)"], GARTLEY),
+            "F|B \"within 0.382 to 0.618 of XA range\", D \"within 0.618 to 0.786 of XA swing\" (p.74)",
+            "E|\"Trades are only placed after 'D' formation and if the market makes a reversal bar (wide-range or higher-high) from the PRZ\" (p.74)",
+            "X|\"a 'stop' is placed below D\"; \"The first set of targets are the price levels of C and A\" (p.74)"], GARTLEY),
         d("sdtcp_bat", "Bat XABCD: D at 88.6% of XA, stop under X, target A", &[
-            "F|\"the B (center) retracement should be less than 0.618 of XA swing\"; \"0.886 XA retracement\" (p.99)",
-            "E|\"Enter a 'long' trade one tick above the high of the confirmation (higher-high or wide range) bar\" (p.99)",
-            "X|\"Place a stop order one tick below X level\"; \"First targets may be set at A level\" (p.99)"], BAT),
+            "F|\"the B (center) retracement should be less than 0.618 of XA swing\"; \"0.886 XA retracement\" (p.80)",
+            "E|\"Enter a 'long' trade one tick above the high of the confirmation (higher-high or wide range) bar\" (p.80)",
+            "X|\"Place a stop order one tick below X level\"; \"First targets may be set at A level\" (p.80)"], BAT),
         d("sdtcp_butterfly", "Butterfly XABCD: D beyond X near 127% of XA, target A", &[
-            "F|\"the pattern must have 0.786 to 0.886 of XA swing\"; D near 1.27 of XA (p.103)",
-            "E|\"wait for a confirmation bar ... Enter one tick above the high of the confirmation bar\" (p.103)",
-            "X|\"Place a 'stop' order below (bullish) the low of the 'Butterfly' pattern\"; targets at 100% of AD (p.103)"], BUTTERFLY),
+            "F|\"the pattern must have 0.786 to 0.886 of XA swing\"; D near 1.27 of XA (p.84)",
+            "E|\"wait for a confirmation bar ... Enter one tick above the high of the confirmation bar\" (p.84)",
+            "X|\"Place a 'stop' order below (bullish) the low of the 'Butterfly' pattern\"; targets at 100% of AD (p.84)"], BUTTERFLY),
         d("sdtcp_crab", "Crab XABCD: D at 162% of XA, targets B, C and A", &[
-            "F|\"0.618 XA retracement to form the center retracement 'B' level\"; D at 1.62 of XA (p.107)",
-            "E|\"Enter a 'long' trade above the confirmation bar\" (p.107)",
-            "X|\"Place a 'stop' order below the low of the PRZ level\"; \"Set targets at 'B', 'C' and 'A' levels\" (p.107)"], CRAB),
+            "F|\"0.618 XA retracement to form the center retracement 'B' level\"; D at 1.62 of XA (p.88)",
+            "E|\"Enter a 'long' trade above the confirmation bar\" (p.88)",
+            "X|\"Place a 'stop' order below the low of the PRZ level\"; \"Set targets at 'B', 'C' and 'A' levels\" (p.88)"], CRAB),
         d("sdtcp_lrc", "Regression channel breakout: enter beyond the bar that closes outside, target the prior range", &[
-            "E|\"Traders enter above the high of the breakout bar for a 'long' trade\" (p.153)",
-            "X|\"The range prior to the LRC formation would be the target\"; \"1 tick below the low of LRC for 'long' trades\" (p.153)"], LRC),
+            "E|\"Traders enter above the high of the breakout bar for a 'long' trade\" (p.134)",
+            "X|\"The range prior to the LRC formation would be the target\"; \"1 tick below the low of LRC for 'long' trades\" (p.134)"], LRC),
         d("sdtcp_pitchfork", "Andrews pitchfork: buy the lower line, sell the upper, target the median", &[
-            "E|\"when prices reach the bottom trend line, enter a long position\" (p.157)",
-            "X|\"The targets for 'Pitchfork' are usually at the median line\"; \"place a 'stop' order below the lower pitchfork line\" (p.157)"], PF),
+            "E|\"when prices reach the bottom trend line, enter a long position\" (p.138)",
+            "X|\"The targets for 'Pitchfork' are usually at the median line\"; \"place a 'stop' order below the lower pitchfork line\" (p.138)"], PF),
         d("sdtcp_fib_bands", "Fibonacci bands: buy the return inside the outer band, target the average", &[
-            "E|\"When prices are traded inside the band, enter a 'long' trade 1 tick above the high of the previous bar\" (p.170)",
-            "X|\"Place a 'stop' order below the low of the recent 'swing low' outside the Fibonacci Band\"; \"Targets can be set using the moving average\" (p.170)"], FIB),
+            "E|\"When prices are traded inside the band, enter a 'long' trade 1 tick above the high of the previous bar\" (p.151)",
+            "X|\"Place a 'stop' order below the low of the recent 'swing low' outside the Fibonacci Band\"; \"Targets can be set using the moving average\" (p.151)"], FIB),
         d("sdtcp_arc", "Parabolic arc: short the second failed test of the peak, target 62% of the rise", &[
-            "E|\"Enter a 'short' trade at the second failed attempt to test the peak\" (p.196)",
-            "X|\"Protect the trade by placing few ticks above the high point\"; \"Most 'Parabolic Arcs' result in 62% retracement\" (p.196)"], ARC),
+            "E|\"Enter a 'short' trade at the second failed attempt to test the peak\" (p.176)",
+            "X|\"Protect the trade by placing few ticks above the high point\"; \"Most 'Parabolic arc' patterns have a significant correction of 62% from the top\" (p.176)"], ARC),
     ]
 }
 
@@ -152,7 +152,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "sdtcp_donchian" => Some(vec![p("mult", "Target in ATR(14) from the entry (2; 1.5 option)", 2., 1., 4., 0.5)]),
         "sdtcp_3lpb" => Some(vec![p("lines", "Lines that a reversal must break (3)", 3., 2., 4., 1.), p("mult", "Target, box lengths (2)", 2., 1., 4., 0.5)]),
         "sdtcp_market_structure" => Some(vec![p("lb", "New low (high) close = beyond this many closes (20)", 20., 5., 60., 5.),
-            p("trigger", "0 = close beyond the highest close (p.33), 1 = beyond the third candle's high (p.36)", 0., 0., 1., 1.)]),
+            p("trigger", "0 = close beyond the highest close (p.14), 1 = beyond the third candle's high (p.17)", 0., 0., 1., 1.)]),
         "sdtcp_bar_groups" => Some(vec![p("group", "Bar group (1; also 2, 3, 4, 7, 8)", 1., 1., 8., 1.), p("swing", "Major swing: bars each side (5)", 5., 2., 20., 1.)]),
         "sdtcp_matching" => Some(vec![p("tol", "Lows (highs) match within, % (0.1)", 0.1, 0., 1., 0.05)]),
         "sdtcp_wr7od" => Some(vec![p("pct", "Target, % of the bar's range (50; up to 100)", 50., 50., 100., 10.),
@@ -409,7 +409,7 @@ fn pivot(h: &[f64], l: &[f64], i: usize, s: usize, z: &mut Vec<(usize, f64, f64)
     new
 }
 
-/// Long-side AB=CD and XABCD patterns (p.82, p.93-107): (signal bar, order).
+/// Long-side AB=CD and XABCD patterns (p.63, p.74-88): (signal bar, order).
 fn swung(id: &str, h: &[f64], l: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let s = g("swing").round().max(1.) as usize;
     let (mut out, mut z, mut wait) = (vec![], vec![], None);
@@ -460,7 +460,7 @@ fn swung(id: &str, h: &[f64], l: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> 
     out
 }
 
-/// Long-side five-bar fractal (p.85-86); `d` < 0 = run on negated prices for the short side, whose stop is the trigger bar's (p.87).
+/// Long-side five-bar fractal (p.66-67); `d` < 0 = run on negated prices for the short side, whose stop is the trigger bar's (p.68).
 fn fractal(h: &[f64], l: &[f64], c: &[f64], tick: f64, d: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let (s, n) = (g("swing").round().max(1.) as usize, g("down").round().max(0.) as usize);
     let (mut out, mut z, mut wait): (Vec<(usize, Ord3)>, Vec<(usize, f64, f64)>, Option<(usize, f64)>) = (vec![], vec![], None);
@@ -488,7 +488,7 @@ fn fractal(h: &[f64], l: &[f64], c: &[f64], tick: f64, d: f64, g: &dyn Fn(&str) 
     out
 }
 
-/// Long-side regression channel breakout (p.153): (signal bar, order). Short side = negated prices.
+/// Long-side regression channel breakout (p.134): (signal bar, order). Short side = negated prices.
 fn lrc(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let (n, width) = (g("n").round().max(2.) as usize, g("width"));
     let max = |v: &[f64]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
@@ -509,7 +509,7 @@ fn lrc(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> V
     out
 }
 
-/// Long-side pitchfork (p.157): a bar that touches the lower line and closes above it, target the median line.
+/// Long-side pitchfork (p.138): a bar that touches the lower line and closes above it, target the median line.
 fn fork(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let s = g("swing").round().max(1.) as usize;
     let (mut out, mut z) = (vec![], vec![]);
@@ -524,7 +524,7 @@ fn fork(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> 
     out
 }
 
-/// Long-side Fibonacci bands (p.169-170): first close back inside the lower outer band.
+/// Long-side Fibonacci bands (p.150-151): first close back inside the lower outer band.
 fn fib(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let (len, outer, need) = (g("avg").round().max(1.) as usize, g("outer"), g("outside").round().max(1.) as usize);
     let ema = |v: &[f64], n: usize| {
@@ -547,7 +547,7 @@ fn fib(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> V
     out
 }
 
-/// Short at the second lower swing high after a vertical rise (p.196).
+/// Short at the second lower swing high after a vertical rise (p.176).
 fn arc(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let (s, n, rise) = (g("swing").round().max(1.) as usize, g("within").round().max(1.) as usize, g("rise"));
     let (mut out, mut z) = (vec![], vec![]);
@@ -576,7 +576,7 @@ fn arc(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> V
     out
 }
 
-/// One position at a time; stop entries live 3 bars (p.17) and an order pair hit on both sides in one bar is dropped;
+/// One position at a time; stop entries live 3 bars (p.xix) and an order pair hit on both sides in one bar is dropped;
 /// exits from the bar after entry, stop before target unless the open has passed the target (R4 #934).
 fn run_orders(x: &Ctx, from: usize, to: usize, (sig, ex): Signals) -> Vec<Trade> {
     struct Pos { d: f64, e: usize, ep: f64, stp: f64, tg: Option<f64>, rest: [Option<f64>; 2], w: f64, done: Vec<(usize, f64, f64)>, kind: &'static str }
@@ -728,5 +728,5 @@ mod tests {
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "sdtcp" && crate::books::sdtcp::reviewed(def.id),
     label: "Pattern setups shown on e-mini tick charts and US stock charts with no results; daily ETFs, US/India indices and stocks are a declared application.",
-    basis: "Suri Duddella, Trade Chart Patterns Like The Pros (2007) p.27-34, 123-126 (independent check authors/titles-1030/K8w/k8_ref.py); p.28-29, 33-37, 39-45, 55-57, 82, 85-109, 153-157, 169-170, 196 (authors/conv-1123/codes-sdtcp/ref1.py)",
+    basis: "Suri Duddella, Trade Chart Patterns Like The Pros (2007) p.28-35, 124-127 (independent check authors/titles-1030/K8w/k8_ref.py); p.9-10, 14-18, 20-26, 36-38, 63, 66-90, 134-138, 150-151, 176 (authors/conv-1123/codes-sdtcp/ref1.py)",
 };
