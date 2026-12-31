@@ -3,16 +3,21 @@
 //! claude-continuation-20261020/authors/fpjackson (admission/is_ref.py; OCR authors/overnight-1029/D1w/txt/jackson.txt).
 //! Live: Study II's Key Pre MA-1 / Key MA-1 (PDF 88-95): the 10-week moving average plotted three weeks ahead, a
 //! weekly stop one-fourth of its square root beyond it ('Pre': get out), and the reversal completed when the moving
-//! average itself turns the same way; trading the Pre signals alone (PDF 91) as an option. Not coded: Key MA-1.2
-//! (double bottom left to judgement, PDF 91), the SR, Thrust, Repeat and cancellation keys, Donchian's widened
+//! average itself turns the same way; trading the Pre signals alone (PDF 91) as an option. Batch of R4 #1200: Key SR-1, SR-2, the 15-week and 30-week averages, the Line. Not coded: Key MA-1.2
+//! (double bottom left to judgement, PDF 91), the Thrust, Repeat and cancellation keys, Donchian's widened
 //! penetration (PDF 97). Book: individual US stocks; indices, ETFs and India stocks here are a declared application.
 use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use super::swsp::week_ends;
 /// Admitted ids (authors/fpjackson/admission/is_ref.py (header)).
-pub const REVIEWED: &[&str] = &["fpjis_key_ma1"];
+pub const REVIEWED: &[&str] = &["fpjis_key_ma1", "fpjis_sr1", "fpjis_sr2", "fpjis_ma15", "fpjis_ma30_first", "fpjis_line"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings] Weeks are calendar weeks; a week's close is its last trading day. MA = simple 10-week average of weekly closes; the figure calculated at the end of week j is plotted three weeks later, so the level used during week w is MA(w-3) = L, with penetration P = square root of L / 4 (PDF 89). Each weekend a stop good for the next week only (PDF 89, 95): long, or flat after an up signal, sell stop at L - P; short, or flat after a down signal, buy stop at L + P; before the first signal both. Stops fill at the level, or at the open of the day that gaps through it (daily bars inside the week); one Pre per week, and a week whose day touches both levels before any signal gives none. A Pre always closes the open position (Get Out, PDF 89). Key MA-1 (book default): the new side is taken when the moving average turns the same way - 'the MA calculated this week drops below last week's calculation' (PDF 90, 93): if last week's figure already turned, the Pre stop itself reverses the position; otherwise the trade is entered at the close of the first later week whose figure turns that way while that Pre is still the latest one. The midweek inference of the turn (PDF 94) is not used. Unstated in the book, card-specific choices (R4 #408): (1) weeks are calendar weeks and a week's close is its last trading day; (2) the average is the simple 10-week mean; (3) one Pre per week; (4) a week whose day touches both levels before any signal gives none; (5) under Key MA-1 the entry is at the close of the first later week whose figure turns; (6) the midweek inference of the turn is not used. Honest total: 6 card-specific choices (audit count 7; item 'stops fill at the level, or at the open of a gap day' is an engine default, #404). Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): stop fill at the level or at the open of the day that gaps through it; no costs; the data window. Option mode 1: buy and sell on the Pre signals alone (PDF 91), stop and reverse. The book's other keys (SR, Thrust, Repeat, double bottom) are not applied. Signals are tracked from the first week the vault holds; trades open only inside the test window; a position still open on the last bar is marked at its close.";
+
+fn def(id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
+    StrategyDef { id, name, group: "Jackson I-S Method", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false,
+        needs_series: &[], book: "fpjis", rules, notes, claim: None }
+}
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "fpjis_key_ma1", name: "I-S Key MA-1: 10-week average 3 weeks ahead, 1/4 square-root penetration, confirmed by the average's turn", group: "Jackson I-S Method",
@@ -22,11 +27,39 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"In an Uptrend we have a confirmed Key MA-1 Trend Reversal Signal when A Pre Key 1 is present and The Moving Average declines below last week's figure ... we may sell short\"; the mirror for a Downtrend (PDF 90)",
             "F|\"it is the moving average calculated this week which drops below last week's calculation that completes the signal\" (PDF 93)",
             "F|\"in most stocks over a sufficient period of time you will make money by selling and buying on the Pre signals alone\" (PDF 91): mode 1"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+        def("fpjis_sr1", "I-S Key SR-1: break of the last square-root swing point, always reversing",
+            &["E|\"when a BP is exceeded by Penetration Thrust amount (Col. B) we consider this to be a Key SR-1 Trend Reversal Signal\" (PDF 29)",
+              "F|A rally (drop) of the column A swing distance makes the bottom (top) before it a breaking point (PDF 29); the stop order waits there and reverses the position"],
+            "[Declared readings] Swings are traced on daily bars (PDF 30); a day that makes a new extreme does not also confirm the turn. A day that reaches both stops gives no trade. Unstated choices: (1) the table is read at the price of the breaking point; (2) daily order of a swing inside one week. Weekly stock course; runs on indices, ETFs and India stocks are a declared application. Weeks are calendar weeks. The Square Root Key Table (PDF 31) is read at the printed prices; between and outside them column A is half and column B a quarter of the square root, column C is a straight line between printed prices (R4 #1200). The table is in dollars of the price at the time: on split-adjusted history old prices are smaller than the trader saw, so old distances are relatively wider."),
+        def("fpjis_sr2", "I-S Key SR-2: buy the test of the last square-root bottom (short the test of the top)",
+            &["E|\"Key SR-2 Uptrend Signal is completed when price rises Col. 2 distance above the current Bottom week\", mirrored at tops (PDF 31)",
+              "F|\"The area for Test of Bottom extends from 1/8th less than the Col. B penetration distance below the V point to Col. C distance above\" (PDF 31)",
+              "X|Protective stop column B beyond the tested top or bottom (PDF 55); an opposite signal also reverses"],
+            "[Declared readings] Unstated choices: (1) the misprinted 'Col. 2' is column B; (2) the table is read at the tested price; (3) the current bottom week is the one with the lowest low in the test area, and the order applies from the following week. Weekly stock course; runs on indices, ETFs and India stocks are a declared application. Weeks are calendar weeks. The Square Root Key Table (PDF 31) is read at the printed prices; between and outside them column A is half and column B a quarter of the square root, column C is a straight line between printed prices (R4 #1200). The table is in dollars of the price at the time: on split-adjusted history old prices are smaller than the trader saw, so old distances are relatively wider."),
+        def("fpjis_ma15", "I-S 15-week average: sell below the three previous weekly values, buy mirrored",
+            &["E|\"a 'Sell' is recognized when the MA for the last week is lower than that for the three previous weekly calculations. One should require that the week's price be lower than the MA\" (PDF 104), mirrored to buy",
+              "X|The opposite signal reverses"],
+            "[Declared readings] Signals are read at the week's last close. Unstated choices: (1) fill at the next open; (2) a sell also opens a short, a buy a long (always in the market). Weekly stock course; runs on indices, ETFs and India stocks are a declared application. Weeks are calendar weeks. The Square Root Key Table (PDF 31) is read at the printed prices; between and outside them column A is half and column B a quarter of the square root, column C is a straight line between printed prices (R4 #1200). The table is in dollars of the price at the time: on split-adjusted history old prices are smaller than the trader saw, so old distances are relatively wider."),
+        def("fpjis_ma30_first", "I-S 30-week average crossed by price before the 10-week average",
+            &["E|\"the pattern with Price rising above (or below) the 30 MA before the 10 MA crosses. This means 'Buy' (or 'Sell' if below)\" (PDF 106)",
+              "X|The opposite signal reverses"],
+            "[Declared readings] A week closes on the other side of the 30-week average while the 10-week average has not crossed it yet. Unstated choices: (1) no penetration distance; (2) fill at the next open; (3) exit and reverse only on the opposite signal. Weekly stock course; runs on indices, ETFs and India stocks are a declared application. Weeks are calendar weeks. The Square Root Key Table (PDF 31) is read at the printed prices; between and outside them column A is half and column B a quarter of the square root, column C is a straight line between printed prices (R4 #1200). The table is in dollars of the price at the time: on split-adjusted history old prices are smaller than the trader saw, so old distances are relatively wider."),
+        def("fpjis_line", "I-S Line breakout: 4-week range within 6 percent, stop column B beyond it",
+            &["E|\"place the Stop Buy at the Col. (B) distance above the Line ... and a Stop Sell below\" (PDF 178)",
+              "F|\"a 4- or 5-week block would be significant\"; a line was normally permitted about 5% or 6% (PDF 151)",
+              "X|The opposite breakout reverses"],
+            "[Declared readings] The orders are good for the week after the block. 4 weeks and 6% are the printed examples. Unstated choices: (1) width is block high to low against the low; (2) exit and reverse only on the opposite breakout. Weekly stock course; runs on indices, ETFs and India stocks are a declared application. Weeks are calendar weeks. The Square Root Key Table (PDF 31) is read at the printed prices; between and outside them column A is half and column B a quarter of the square root, column C is a straight line between printed prices (R4 #1200). The table is in dollars of the price at the time: on split-adjusted history old prices are smaller than the trader saw, so old distances are relatively wider."),
+    ]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    match id { "fpjis_key_ma1" => Some(("fpjis_key_ma1", "Jackson I-S Key MA-1", "10-week MA +3, sqrt/4")), _ => None }
+    match id { "fpjis_key_ma1" => Some(("fpjis_key_ma1", "Jackson I-S Key MA-1", "10-week MA +3, sqrt/4")),
+        "fpjis_sr1" => Some(("fpjis_sr1", "Jackson I-S SR1", "sqrt swings, stop and reverse")),
+        "fpjis_sr2" => Some(("fpjis_sr2", "Jackson I-S SR2", "test of swing point")),
+        "fpjis_ma15" => Some(("fpjis_ma15", "Jackson I-S MA15", "15-week average turn")),
+        "fpjis_ma30_first" => Some(("fpjis_ma30_first", "Jackson I-S MA30", "price crosses 30 before 10")),
+        "fpjis_line" => Some(("fpjis_line", "Jackson I-S LINE", "weekly line breakout")), _ => None }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -35,6 +68,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fpjis_key_ma1" => Some(vec![p("mode", "Signals: 0 = Key MA-1, Pre confirmed by the average's turn (book), 1 = Pre signals alone", 0., 0., 1., 1.),
             p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.),
             p("ahead", "Average plotted this many weeks ahead (book 3)", 3., 0., 10., 1.)]),
+        "fpjis_sr1" | "fpjis_sr2" => Some(vec![]),
+        "fpjis_ma15" => Some(vec![p("weeks", "Moving average, weeks (book 15)", 15., 2., 52., 1.)]),
+        "fpjis_ma30_first" => Some(vec![p("weeks", "Long average, weeks (book 30)", 30., 11., 80., 1.),
+            p("fast", "Short average, weeks (book 10)", 10., 2., 29., 1.)]),
+        "fpjis_line" => Some(vec![p("weeks", "Line length, weeks (book 4 to 5)", 4., 3., 26., 1.),
+            p("width", "Widest line, percent (book 5 to 6)", 6., 1., 20., 0.5)]),
         _ => None,
     }
 }
@@ -43,6 +82,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
+    if id != "fpjis_key_ma1" { return Some(keys(id, x, from, to, &g)); }
     let (pre_only, n, ahead) = (g("mode").round() >= 1., g("weeks").round().max(1.) as usize, g("ahead").round().max(0.) as usize);
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let we = week_ends(x);
@@ -81,6 +121,161 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// Key Table (PDF 31): price, column A (swing), B (penetration), C (test).
+const TABLE: [[f64; 4]; 20] = [[5., 1.125, 0.75, 1.], [10., 1.5, 0.75, 1.125], [12., 1.75, 0.75, 1.25], [13., 1.875, 0.875, 1.375], [15., 2., 1., 1.5],
+    [18., 2.125, 1.125, 1.625], [20., 2.25, 1.125, 1.75], [25., 2.5, 1.25, 1.75], [30., 2.75, 1.375, 1.75], [35., 3., 1.5, 1.875], [40., 3.25, 1.625, 2.],
+    [45., 3.375, 1.75, 2.125], [50., 3.5, 1.75, 2.25], [55., 3.75, 1.75, 2.375], [60., 4., 1.875, 2.75], [65., 4., 2., 3.], [70., 4.25, 2.125, 3.25],
+    [80., 4.5, 2.25, 3.375], [90., 4.75, 2.375, 3.5], [100., 5., 2.5, 3.75]];
+const A: usize = 1;
+const B: usize = 2;
+const C: usize = 3;
+fn col(p: f64, k: usize) -> f64 {
+    if let Some(r) = TABLE.iter().find(|r| (r[0] - p).abs() < 1e-9) { return r[k]; }
+    if k < C { return p.sqrt() / if k == A { 2. } else { 4. }; }
+    let j = TABLE.windows(2).position(|w| p < w[1][0]).unwrap_or(TABLE.len() - 2);
+    let (a, b) = (TABLE[j], TABLE[j + 1]);
+    (a[C] + (b[C] - a[C]) * (p - a[0]) / (b[0] - a[0])).max(0.)
+}
+
+struct Book<'a> { x: &'a Ctx<'a>, from: usize, pos: Option<(f64, usize, f64)>, out: Vec<Trade> }
+impl Book<'_> {
+    fn close(&mut self, i: usize, px: f64, why: &str, open: bool) {
+        if let Some((d, e, ep)) = self.pos.take() {
+            self.out.push(Trade { dir: d, legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "stop",
+                signal_i: i, open, exits: vec![] });
+        }
+    }
+    fn open(&mut self, d: f64, i: usize, px: f64) { if i >= self.from { self.pos = Some((d, i, px)); } }
+    /// Stop-and-reverse orders for day i; returns the new side. A day that reaches both gives none.
+    fn stops(&mut self, i: usize, buy: Option<f64>, sell: Option<f64>, side: f64) -> f64 {
+        let (o, h, l) = (self.x.o[i], self.x.h[i], self.x.l[i]);
+        let hb = buy.filter(|&v| side <= 0. && h >= v);
+        let hs = sell.filter(|&v| side >= 0. && l <= v);
+        let (d, px) = match (hb, hs) { (Some(v), None) => (1., o.max(v)), (None, Some(v)) => (-1., o.min(v)), _ => return side };
+        self.close(i, px, "opposite stop", false);
+        self.open(d, i, px);
+        d
+    }
+}
+
+/// SR swings traced on daily bars (PDF 29-30); a day that makes a new extreme does not also confirm the turn.
+#[derive(Default)]
+struct Swings { leg: i8, ext: Option<(f64, f64)>, top: Option<f64>, bot: Option<f64> }
+impl Swings {
+    fn day(&mut self, h: f64, l: f64) {
+        let Some((mut hi, mut lo)) = self.ext else { self.ext = Some((h, l)); return };
+        let new_hi = self.leg >= 0 && h > hi;
+        let new_lo = self.leg <= 0 && l < lo;
+        if new_hi { hi = h; }
+        if new_lo { lo = l; }
+        if self.leg >= 0 && !new_hi && !new_lo && l <= hi - col(hi, A) { self.top = Some(hi); self.leg = -1; lo = l; }
+        else if self.leg <= 0 && !new_lo && !new_hi && h >= lo + col(lo, A) { self.bot = Some(lo); self.leg = 1; hi = h; }
+        self.ext = Some((hi, lo));
+    }
+}
+
+/// The batch of R4 #1200 rows 4238, 4239, 4260, 4262, 4278 (reference: conv-1123/K3-fpjis/ref.py).
+fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut b = Book { x, from, pos: None, out: vec![] };
+    // (first day, last day) of each week, the unfinished one included
+    let mut weeks: Vec<(usize, usize)> = vec![];
+    for i in week_ends(x).into_iter().take_while(|&i| i < to).chain([to]) {
+        let first = weeks.last().map_or(0, |w| w.1 + 1);
+        weeks.push((first, i));
+    }
+    match id {
+        "fpjis_sr1" => {
+            let (mut sw, mut side) = (Swings::default(), 0.);
+            for i in 0..=to {
+                side = b.stops(i, sw.top.map(|v| v + col(v, B)), sw.bot.map(|v| v - col(v, B)), side);
+                sw.day(h[i], l[i]);
+            }
+        }
+        "fpjis_sr2" => {
+            // per side (long, short): tested level, extreme of the bottom / top week, order price
+            let (mut sw, mut test, mut stop) = (Swings::default(), [None::<(f64, f64, f64)>; 2], 0.);
+            for &(first, last) in &weeks {
+                let level = [sw.bot, sw.top];
+                for i in first..=last {
+                    if let Some((d, ..)) = b.pos {
+                        if d > 0. && l[i] <= stop { b.close(i, o[i].min(stop), "stop", false); }
+                        else if d < 0. && h[i] >= stop { b.close(i, o[i].max(stop), "stop", false); }
+                    }
+                    let hit = |k: usize| {
+                        let d: f64 = if k == 0 { 1. } else { -1. };
+                        test[k].filter(|t| b.pos.map_or(true, |p| p.0 != d) && if d > 0. { h[i] >= t.2 } else { l[i] <= t.2 }).map(|t| (k, d, t))
+                    };
+                    if let (Some((k, d, t)), None) | (None, Some((k, d, t))) = (hit(0), hit(1)) {
+                        let px = if d > 0. { o[i].max(t.2) } else { o[i].min(t.2) };
+                        test[k] = None;
+                        b.close(i, px, "opposite signal", false);
+                        b.open(d, i, px);
+                        if b.pos.is_some() {
+                            stop = t.0 - d * col(t.0, B);
+                            if (d > 0. && l[i] <= stop) || (d < 0. && h[i] >= stop) { b.close(i, stop, "stop", false); }
+                        }
+                    }
+                    sw.day(h[i], l[i]);
+                }
+                let hi = h[first..=last].iter().copied().fold(f64::MIN, f64::max);
+                let lo = l[first..=last].iter().copied().fold(f64::MAX, f64::min);
+                for k in 0..2 {
+                    let Some(v) = level[k] else { continue };
+                    let d: f64 = if k == 0 { 1. } else { -1. };
+                    if test[k].is_some_and(|t| t.0 != v) { test[k] = None; }
+                    let (ext, edge) = if k == 0 { (lo, hi) } else { (hi, lo) };
+                    let (off, pen) = (d * (ext - v), col(v, B));
+                    if off <= -pen { test[k] = None; continue; } // level broken: a reversal, not a test
+                    if off <= col(v, C) && off >= -(pen - 0.125) && test[k].map_or(true, |t| d * (ext - t.1) <= 0.) {
+                        test[k] = Some((v, ext, edge + d * pen));
+                    }
+                }
+            }
+        }
+        "fpjis_line" => {
+            let (n, width) = (g("weeks").round().max(1.) as usize, g("width"));
+            let mut side = 0.;
+            for k in n..weeks.len() {
+                let (first, last) = (weeks[k - n].0, weeks[k - 1].1);
+                let hi = h[first..=last].iter().copied().fold(f64::MIN, f64::max);
+                let lo = l[first..=last].iter().copied().fold(f64::MAX, f64::min);
+                if !(lo > 0. && (hi - lo) / lo * 100. <= width) { continue; }
+                let was = side;
+                for i in weeks[k].0..=weeks[k].1 {
+                    side = b.stops(i, Some(hi + col(hi, B)), Some(lo - col(lo, B)), side);
+                    if side != was { break; }
+                }
+            }
+        }
+        _ => {
+            let wc: Vec<f64> = weeks.iter().map(|w| c[w.1]).collect();
+            let n = g("weeks").round().max(2.) as usize;
+            let ma = sma(&wc, n);
+            let fast = if id == "fpjis_ma30_first" { sma(&wc, g("fast").round().max(1.) as usize) } else { vec![] };
+            let mut side = 0.;
+            for k in 0..weeks.len().saturating_sub(1) {
+                let d = if id == "fpjis_ma15" {
+                    if k < n + 2 { continue; }
+                    let before = &ma[k - 3..k];
+                    if before.iter().all(|&m| ma[k] < m) && wc[k] < ma[k] { -1. } else if before.iter().all(|&m| ma[k] > m) && wc[k] > ma[k] { 1. } else { 0. }
+                } else {
+                    if k < n { continue; }
+                    let (a, prev, t) = (ma[k], ma[k - 1], fast[k]);
+                    if wc[k] > a && wc[k - 1] <= prev && t <= a { 1. } else if wc[k] < a && wc[k - 1] >= prev && t >= a { -1. } else { 0. }
+                };
+                if d == 0. || d == side { continue; }
+                side = d;
+                let i = weeks[k + 1].0;
+                b.close(i, o[i], "opposite signal", false);
+                b.open(d, i, o[i]);
+            }
+        }
+    }
+    b.close(to, c[to], "open", true);
+    b.out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,6 +286,19 @@ mod tests {
         let mp = (5 * doy + 2) / 153; let d = doy - (153 * mp + 2) / 5 + 1; let m = if mp < 10 { mp + 3 } else { mp - 9 };
         (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
     }
+    #[test]
+    fn key_table_and_line_breakout() {
+        assert_eq!((col(36., B), col(25., C), col(25., A)), (1.5, 1.75, 2.5));
+        // four flat weeks at 25 (one bar each), then 30: buy stop 25 + 1.25 gapped, filled at the open 30
+        let base = super::super::rgcts::days("2001-01-05");
+        let r: Vec<Row> = [25., 25., 25., 25., 30.].iter().enumerate().map(|(k, &c)| {
+            let (y, m, d) = civil(base + 7 * k as i64);
+            Row { ticker: "T".into(), date: format!("{y:04}-{m:02}-{d:02}"), open: c, high: c, low: c, close: c, volume: None }
+        }).collect();
+        let t = run("fpjis_line", &Ctx::new(&r, &r, &[]), 0, 4, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.legs[0].px, z.open)).collect::<Vec<_>>(), vec![(1., 4, 30., true)]);
+    }
+
     #[test]
     fn hand_checked_key_ma1() {
         // weekly flat bars (one bar per week, each a Friday): 12 weeks at 100, then 121 (week 12), 121 ...; MA(10)
