@@ -15,7 +15,8 @@ pub const REVIEWED: &[&str] = &["tdperl_seq13_long", "tdperl_seq13_short", "tdpe
     "tdperl_combo1_long", "tdperl_combo1_short", "tdperl_combo2_long", "tdperl_combo2_short", "tdperl_dwave", // R4 #1136
     "tdperl_tdline_long", "tdperl_clop_long", "tdperl_clop_short" /* intraday wave 2b: daily bars decide every trade */,
     /* lanes R2B/R2E (13 Nov 2026, R4 #297, #309 (3)): Perl's TD Setup trade; rule 3 read as within 0.5 x ATR(10) of TDST, open-through target first (2 labelled readings) */
-    "tdperl_setup_long", "tdperl_setup_short"];
+    "tdperl_setup_long", "tdperl_setup_short",
+    "tdperl_trend", "tdperl_linefade", "tdperl_retrace", "tdperl_tdma1" /* R4 #1333 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NO_EXIT: &str = "One counted choice (R4 #1136): the exit is the completed opposite signal of the same count. Perl p.49 speaks of closing a profitable trade on \"a signal in the opposite direction\", says there isn't always one, and leaves the take-profit to the trader (p.48). The TD risk-level stop is printed.";
@@ -156,9 +157,30 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|A close beyond the wave 1 extreme close while wave 2 or 3 is running, or beyond the wave 3 extreme close in wave 5 (p.119-121); filled at the next open.",
             "X|Target 1.618 x wave 1 from the wave origin, or 1.618 x wave 3 from the wave 2 close (p.111-116); stop at the wave 2 or wave 4 close. Both on the close, filled at the next open."],
           "[2 counted choices] (1) fills at the next open (the signal is known only at the close); (2) the stop is the wave 2 (for a wave 1 break) or wave 4 (for a wave 3 break) extreme close. The count is made bar by bar with what is known then; the book's labels can move later (p.83). Long and short, one position at a time; a signal the open has already passed (beyond target or stop) is not taken. No costs."),
+        d("tdperl_trend", "TD Setup trend extension: a TDST level broken in bars 1-3", "Ch 1 · TD Setup", "Long/Short", Live,
+          &[SETUP,
+            "F|TD Setup Scenario II (p.7-9): price exceeds the extreme of a previous TD Setup in the opposite direction on a closing basis. TDST resistance = highest true high of the latest completed TD Buy Setup (bars 1-9); support mirrored.",
+            "E|p.9: \"if a TDST level breaks up to and including bar three of a prospective TD Setup, there is a good chance that the market will continue in the direction of the break\": buy when a close first crosses above TDST resistance on bar 1, 2 or 3 of a TD Sell Setup, at that close (sell mirrored).",
+            "X|\"at least until the completion of the developing TD Setup\": out at the close of bar 9 of that Setup, or at the close where the Setup breaks off before bar 9. No stop is printed and none is used."],
+          "2 choices (R4 #1333): entry at the close of the break bar; a Setup that breaks off early ends the trade at that close. No book figures (UNVERIFIED)."),
+        d("tdperl_linefade", "TD Line disqualified break: fade it for the day", "Ch 4 · TD Lines", "Long/Short", Live,
+          &["F|Level One TD Lines as in the TD Line breakout cards (p.91-93).",
+            "E|A break is disqualified when all three qualifiers fail (p.94-100): no down close (mirror: up close) the day before, the open not beyond the line, and the projected value beyond the line. \"you can fade the move intrabar\" (p.96): order at the line, against the break.",
+            "X|The printed expectation is a close back on the old side of the line: out at the same day's close. No stop is printed and none is used."],
+          "2 choices (R4 #1333): exit at the same day's close; a day that fades both a supply and a demand line is not traded (order unknown). Such days, share of entry days (full history, R4 #240): SPY 0 of 508, SPX 0 of 756, NIFTY 50 0 of 534. No book figures (UNVERIFIED)."),
+        d("tdperl_retrace", "TD Relative Retracement: qualified break of 0.382, target 0.618", "Ch 5 · TD Retracements", "Long/Short", Live,
+          &["F|Reference low (p.103): the low from which the up move starts; reference high: the highest high since the market last traded at or below that low. Levels = low + 0.382 and 0.618 x (high - low). Sell side mirrored.",
+            "E|First bar after the reference whose high exceeds the 0.382 level, qualified (p.106): previous close below the one before, or open above the level and a higher trade, or previous close plus (previous close - its true low) below the level. Buy stop at the level (a gap fills at the open).",
+            "X|Target: the 0.618 level (p.104).",
+            "X|Invalidation on the next bar (p.107): open below the 0.382 level: out at the open; open below the breakout close and close below the level: out at the close; high below the breakout bar's high: out at the close.",
+            "X|A close below the reference low, the entry day's included, ends the trade (book silent)."],
+          "3 choices (R4 #1333 and ours): the reference low is the last Level One TD Point, known one bar later, used for one break only; a close below it ends the trade; a day with a buy and a sell entry is not traded. Such days (R4 #240): SPY 0 of 211, SPX 0 of 242, NIFTY 50 1 of 150 (0.67%). An open beyond the target is no trade. No book figures (UNVERIFIED)."),
+        d("tdperl_tdma1", "TD Moving Average I: buy dips to the 5-bar average of lows", "Ch 8 · TD Moving Averages", "Long/Short", Live,
+          &["F|p.146: a low above all twelve prior lows starts the 5-bar average of lows for that bar and three more; a further such low extends it. Sell side: a high below all twelve prior highs, average of highs.",
+            "E|p.149: \"initiate either long positions, following dips to the moving average of the lows, or short positions, following rallies to the moving average of the highs\". Limit order at the average as known at the previous close, while it is plotted. No entry when the previous close is below that average and the day opens below it: that is the printed exit (p.146).",
+            "X|p.146: stay long \"unless the market closes beneath the five-bar moving average of the lows and then the next bar opens below it\": out at that open (mirror short)."],
+          "3 choices (R4 #1333): the limit order at the average; the average goes on being computed for the exit after its plot ends; a day that would fill both sides is not traded. Such days (R4 #240): SPY 1 of 613 (0.16%), SPX 0 of 827, NIFTY 50 0 of 573. No book figures (UNVERIFIED)."),
         // ---- seen, not testable
-        d("tdperl_tdma1", "TD Moving Average I", "Ch 8 · TD Moving Averages", "Long/Short", NotTestable("entry is \"following dips to the moving average of the lows\" (p.149) with no trigger price or bar; only the exit (close below the 5-bar MA of lows, next open below it, p.146) is exact"),
-          &["F|5-bar MA of lows plotted for 4 bars after a low above all twelve prior lows (p.146).", "E|\"initiate either long positions, following dips to the moving average of the lows\" (p.149) [no exact trigger]", "X|\"remain [long] unless the market closes beneath the five-bar moving average of the lows and then the next bar opens below it\" (p.146)"], opt_note),
         d("tdperl_tdma2", "TD Moving Average II", "Ch 8 · TD Moving Averages", "Long/Short", NotTestable("3- and 34-bar SMAs with rates of change: \"general tone\" only, no entry or exit rule (p.149-151)"), &["F|3-bar and 34-bar SMA of closes; ROC of the 3-bar vs 2 bars earlier, 34-bar vs 1 bar earlier (p.149-151)."], opt_note),
         d("tdperl_rei", "TD REI with TD POQ", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("no exit or stop in the book, and the printed formula is internally inconsistent (bar value 'X = (H-H2)+(L-L2)' vs 'the difference between the high and low'; denominator 'H5-L5' vs a stated -100..+100 range; Condition II repeats 'high of two bars ago', p.128-132)"),
           &["F|TD REI(5), overbought +40 / oversold -40, duration 6 (p.129-132).", "E|POQ buy (p.130): REI below -40 for six or fewer periods; lower close; next open <= the two prior highs; market trades above the open and above either prior high."], opt_note),
@@ -166,7 +188,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("tdperl_demarker2", "TD DeMarker II", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("formula only, no signal or exit rule (p.136-137)"), &["F|8-bar buying vs selling pressure ratio (p.136-137)."], opt_note),
         d("tdperl_pressure", "TD Pressure", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("volume oscillator with arrows but no trade rule (p.137-139); index volume is also missing for most NSE indices"), &["F|(close-open)/range x volume, 5-bar ratio (p.139)."], opt_note),
         d("tdperl_roc", "TD ROC / TD Alignment", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("overbought/oversold readings (97.5/102.5) and a composite score with no trade rule (p.140-142)"), &["F|close / close 12 bars earlier; Alignment = +1/-1 votes of five oscillators (p.140-142)."], opt_note),
-        d("tdperl_retrace", "TD Relative / Absolute Retracement and Arc", "Ch 5 · TD Retracements", "Long/Short", NotTestable("the reference high/low is chosen by the trader (\"your chosen reference low\", \"if you believe the market is basing\", p.103, 111)"), &["F|0.382/0.618/Magnet levels from a reference high/low; qualified breaks use the TD Line qualifiers (p.103-108)."], opt_note),
         d("tdperl_trendfactor", "TD Trend Factor / TD Propulsion", "Ch 6", "Long/Short", NotTestable("projection levels without trade rules; the Propulsion points X, Y, Z are not defined exactly (p.115-123)"), &["F|5.556% steps from a qualified high/low (p.116-118)."], opt_note),
         d("tdperl_rangeproj", "TD Range Projection / TD Channels", "Ch 9", "Long/Short", NotTestable("forecast levels and 'often' observations without entry/exit rules (p.153-163)"), &["F|Projected high/low from O/H/L/C; Channel I 3-bar MA of lows x 1.03 / highs x 0.97; Channel II highs x 0.995 (p.154-162)."], opt_note),
         d("tdperl_waldo", "TD Waldo patterns 2-8, TD Reverse/Anti-Differential, TD Camouflage, TD Open, TD Trap (stand-alone)", "Ch 10-11", "Long/Short", NotTestable("rules not fully defined: pattern descriptions with no exit, entry or horizon stated (p.167-174, 25-26); Open/Trap/Camouflage are coded as entry choices of the countdown strategies"), &["F|See p.167-174."], opt_note),
@@ -507,7 +528,7 @@ fn run_setup(x: &Ctx, b: &Bars, look: usize, sn: u32, rr: f64, c9: bool, prox: f
 // ---------------------------------------------------------------- TD Lines
 
 #[derive(Clone, Copy, Debug)]
-struct Brk { i: usize, level: f64, fill: f64, target: f64, p1: usize, p2: usize }
+struct Brk { q: bool, i: usize, level: f64, fill: f64, target: f64, p1: usize, p2: usize }
 
 /// Qualified upside breaks of TD Supply Lines on bars `b` (demand-line downside breaks on mirrored bars).
 fn line_breaks(b: &Bars, lvl: usize) -> Vec<Brk> {
@@ -529,17 +550,17 @@ fn line_breaks(b: &Bars, lvl: usize) -> Vec<Brk> {
         let q1 = b.c[i - 1] < b.c[i - 2];
         let q2 = b.o[i] > lv;
         let q3 = b.c[i - 1] + (b.c[i - 1] - b.l[i - 1].min(b.c[i - 2])) < lv;
-        if q1 || q2 || q3 {
+        {
             let j = (p2..i).rev().min_by(|&p, &q| b.tl[p].partial_cmp(&b.tl[q]).unwrap()).unwrap();
-            out.push(Brk { i, level: lv, fill: b.o[i].max(lv), target: lv + (line(j) - b.tl[j]), p1, p2 });
+            out.push(Brk { q: q1 || q2 || q3, i, level: lv, fill: b.o[i].max(lv), target: lv + (line(j) - b.tl[j]), p1, p2 });
         }
     }
     out
 }
 
 fn run_lines(x: &Ctx, b: &Bars, m: &Bars, lvl: usize, from: usize, to: usize) -> Vec<Trade> {
-    let ups = line_breaks(b, lvl);
-    let downs: Vec<Brk> = line_breaks(m, lvl); // mirrored: qualified opposite (adverse) breaks
+    let ups = line_breaks(b, lvl).into_iter().filter(|k| k.q).collect::<Vec<_>>();
+    let downs: Vec<Brk> = line_breaks(m, lvl).into_iter().filter(|k| k.q).collect::<Vec<_>>(); // mirrored: qualified opposite (adverse) breaks
     let mut out = vec![];
     let mut cur: Option<(Trade, Brk)> = None;
     let (mut ui, mut di) = (0, 0);
@@ -580,8 +601,8 @@ fn run_lines(x: &Ctx, b: &Bars, m: &Bars, lvl: usize, from: usize, to: usize) ->
 /// one exit level, otherwise the trade is dropped (order unknown).
 fn run_lines_minutes(x: &Ctx, b: &Bars, m: &Bars, lvl: usize, from: usize, to: usize) -> Vec<Trade> {
     use crate::intraday::{first_touch, Bar1, Level, Touch};
-    let ups = line_breaks(b, lvl);
-    let downs: Vec<Brk> = line_breaks(m, lvl);
+    let ups = line_breaks(b, lvl).into_iter().filter(|k| k.q).collect::<Vec<_>>();
+    let downs: Vec<Brk> = line_breaks(m, lvl).into_iter().filter(|k| k.q).collect::<Vec<_>>();
     let mir = |v: Vec<Bar1>| -> Vec<Bar1> { if b.s > 0. { v } else { v.into_iter().map(|z| Bar1 { m: z.m, o: -z.o, h: -z.l, l: -z.h, c: -z.c }).collect() } };
     const AMB: &str = " [ambiguous minute: the level nearer its open taken first]";
     let mut out = vec![];
@@ -725,6 +746,140 @@ fn run_pattern(x: &Ctx, b: &Bars, hold: usize, from: usize, to: usize, sig: &dyn
     out
 }
 
+// ---------------------------------------------------------------- R4 #1333 cards
+
+/// What an open trade needs for its exit: entry bar and up to three levels (in that side's bar coordinates).
+#[derive(Clone, Copy)]
+struct St { e: usize, a: f64, lo: f64, tg: f64 }
+
+/// One position at a time over both sides (0 = long bars, 1 = mirrored). `enter` gives the trade and, if it stays open,
+/// its state; a bar on which both sides would enter is skipped (order unknown); no re-entry on an exit bar.
+fn two_sided(x: &Ctx, sides: [&Bars; 2], from: usize, to: usize,
+             enter: &dyn Fn(usize, usize) -> Option<(Trade, Option<St>)>,
+             exit: &dyn Fn(usize, St, usize) -> Option<(f64, &'static str)>) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut cur: Option<(Trade, St, usize)> = None;
+    for i in 0..=to {
+        if let Some((t, st, s)) = cur.take() {
+            match exit(s, st, i) { Some((px, why)) => out.push(close(t, sides[s], i, px, why)), None => cur = Some((t, st, s)) }
+            continue;
+        }
+        if i < from { continue; }
+        match (enter(0, i), enter(1, i)) {
+            (Some((t, st)), None) => match st { Some(st) => cur = Some((t, st, 0)), None => out.push(t) },
+            (None, Some((t, st))) => match st { Some(st) => cur = Some((t, st, 1)), None => out.push(t) },
+            _ => {}
+        }
+    }
+    finish(cur.map(|c| c.0), x, to, &mut out);
+    out
+}
+
+/// Scenario II (p.7-9): a close through TDST in bars 1-3 of the new Setup, held to its bar nine.
+fn run_trend(x: &Ctx, sides: [&Bars; 2], look: usize, sn: u32, from: usize, to: usize) -> Vec<Trade> {
+    let cnt: Vec<(Vec<u32>, Vec<Option<f64>>)> = sides.iter().map(|b| {
+        let (opp, own) = (setup_count(b, look, false), setup_count(b, look, true));
+        let mut r = None;
+        let tdst = (0..b.n()).map(|i| {
+            if opp[i] == sn { r = Some((i + 1 - sn as usize..=i).map(|j| b.th[j]).fold(f64::MIN, f64::max)); }
+            r
+        }).collect();
+        (own, tdst)
+    }).collect();
+    two_sided(x, sides, from, to,
+        &|s, i| {
+            let (b, (n, r)) = (sides[s], &cnt[s]);
+            let r = r[i]?;
+            (i > 0 && i < to && (1..=3).contains(&n[i]) && b.c[i] > r && b.c[i - 1] <= r)
+                .then(|| (trade(b, i, b.c[i], "close"), Some(St { e: i, a: 0., lo: 0., tg: 0. })))
+        },
+        &|s, _, i| {
+            let (b, n) = (sides[s], &cnt[s].0);
+            if n[i] == 0 { Some((b.c[i], "TD Setup broke off")) } else if n[i] == sn { Some((b.c[i], "TD Setup bar nine")) } else { None }
+        })
+}
+
+/// p.94-100: fade a disqualified TD Line break, out at the close. An upside break on side `s` is faded short there.
+fn run_linefade(x: &Ctx, sides: [&Bars; 2], lvl: usize, from: usize, to: usize) -> Vec<Trade> {
+    let brk: Vec<Vec<Brk>> = sides.iter().map(|b| line_breaks(b, lvl).into_iter().filter(|k| !k.q).collect()).collect();
+    two_sided(x, sides, from, to,
+        &|s, i| {
+            let b = sides[s];
+            let k = brk[s].iter().find(|k| k.i == i)?;
+            let mut t = close(trade(b, i, k.level, "limit"), b, i, b.c[i], "Same-day close");
+            t.dir = -b.s;
+            t.signal_i = i;
+            Some((t, None))
+        },
+        &|_, _, _| None)
+}
+
+/// p.103-108: the 0.382 retracement from the last Level One TD Point low, qualified, to 0.618.
+fn run_retrace(x: &Ctx, sides: [&Bars; 2], from: usize, to: usize) -> Vec<Trade> {
+    // per side and bar: (level 0.382, reference low, level 0.618) when this bar is the first to exceed the level
+    let sig: Vec<Vec<Option<(f64, f64, f64)>>> = sides.iter().map(|b| {
+        let mut v = vec![None; b.n()];
+        let mut r: Option<(f64, f64, f64)> = None;
+        for i in 2..b.n() {
+            let p = i - 2; // TD Point at p: confirmed by the close of p+1, usable from p+2
+            if p >= 1 && b.l[p] < b.l[p - 1] && b.l[p] < b.l[p + 1] {
+                r = (0..p).rev().find(|&q| b.l[q] <= b.l[p]).and_then(|q| {
+                    let hi = (q + 1..p).map(|j| b.h[j]).fold(f64::MIN, f64::max);
+                    let lv = b.l[p] + 0.382 * (hi - b.l[p]);
+                    (b.h[p + 1] <= lv).then_some((lv, b.l[p], b.l[p] + 0.618 * (hi - b.l[p])))
+                });
+            }
+            if let Some(k) = r {
+                if b.h[i] > k.0 { v[i] = Some(k); r = None; }
+                else if b.l[i] < k.1 { r = None; } // that low no longer holds
+            }
+        }
+        v
+    }).collect();
+    two_sided(x, sides, from, to,
+        &|s, i| {
+            let b = sides[s];
+            let (lv, lo, tg) = sig[s][i]?;
+            let q = b.c[i - 1] < b.c[i - 2] || (b.o[i] > lv && b.h[i] > b.o[i])
+                || b.c[i - 1] + (b.c[i - 1] - b.l[i - 1].min(b.c[i - 2])) < lv;
+            if !q || b.o[i] >= tg { return None; }
+            let t = trade(b, i, b.o[i].max(lv), if b.o[i] > lv { "open" } else { "stop" });
+            if b.h[i] >= tg { return Some((close(t, b, i, tg, "0.618 target (entry bar)"), None)); }
+            if b.c[i] < lo { return Some((close(t, b, i, b.c[i], "Close below the reference low (entry bar)"), None)); }
+            Some((t, Some(St { e: i, a: lv, lo, tg })))
+        },
+        &|s, k, i| {
+            let b = sides[s];
+            let next = i == k.e + 1;
+            if next && b.o[i] < k.a { Some((b.o[i], "Invalidated at the open (p.107)")) }
+            else if b.o[i] >= k.tg { Some((b.o[i], "0.618 target (gap)")) }
+            else if b.h[i] >= k.tg { Some((k.tg, "0.618 target")) }
+            else if next && b.o[i] < b.c[k.e] && b.c[i] < k.a { Some((b.c[i], "Invalidated at the close (p.107)")) }
+            else if next && b.h[i] < b.h[k.e] { Some((b.c[i], "No higher high (p.107)")) }
+            else if b.c[i] < k.lo { Some((b.c[i], "Close below the reference low")) }
+            else { None }
+        })
+}
+
+/// p.146, 149: limit at the 5-bar average of lows while plotted; out at an open below it after a close below it.
+fn run_tdma1(x: &Ctx, sides: [&Bars; 2], from: usize, to: usize) -> Vec<Trade> {
+    let avg = |b: &Bars, i: usize| (i - 4..=i).map(|j| b.l[j]).sum::<f64>() / 5.;
+    let starts = |b: &Bars, j: usize| j >= 12 && (j - 12..j).all(|k| b.l[j] > b.l[k]);
+    two_sided(x, sides, from, to,
+        &|s, i| {
+            let b = sides[s];
+            if i < 13 || !(i - 3..i).any(|j| starts(b, j)) { return None; }
+            let a = avg(b, i - 1);
+            if b.c[i - 1] < a && b.o[i] < a { return None; } // the printed exit (p.146) already holds at this open
+            (b.l[i] <= a).then(|| (trade(b, i, b.o[i].min(a), if b.o[i] <= a { "open" } else { "limit" }), Some(St { e: i, a: 0., lo: 0., tg: 0. })))
+        },
+        &|s, _, i| {
+            let b = sides[s];
+            let a = avg(b, i - 1);
+            (b.c[i - 1] < a && b.o[i] < a).then_some((b.o[i], "Close and next open beyond the average (p.146)"))
+        })
+}
+
 // ---------------------------------------------------------------- dispatch
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -736,6 +891,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let short = id.ends_with("_short") || id.ends_with("_down");
     let b = Bars::new(x, to, short);
     let m = Bars::new(x, to, !short);
+    match id { // R4 #1333: both sides in one walk (b = long bars here, m = mirrored)
+        "tdperl_trend" => return Some(run_trend(x, [&b, &m], 4, 9, from, to)),
+        "tdperl_linefade" => return Some(run_linefade(x, [&b, &m], 1, from, to)),
+        "tdperl_retrace" => return Some(run_retrace(x, [&b, &m], from, to)),
+        "tdperl_tdma1" => return Some(run_tdma1(x, [&b, &m], from, to)),
+        _ => {}
+    }
     let opts = |kind| Opts { kind, setup_n: u("setup_n").max(2) as u32, look: u("look").max(1), cd_n: u("cd_n").max(8), cd_look: u("cd_look").max(1),
         term_qual: g("term_qual") >= 0.5, q85: g("q85") >= 0.5, term_open: g("term_open") >= 0.5, mult: g("mult"),
         recycle_n: u("recycle_n") as u32, recycle_other: g("recycle_other") >= 0.5, combo_eq: g("combo_eq") >= 0.5, recycle_own: g("recycle_own") >= 0.5 };
@@ -944,3 +1106,18 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     label: "Perl prints no test of these rules; runs on indices, ETFs and single stocks (US and India) are a declared application, one unit per trade.",
     basis: "Jason Perl, DeMark Indicators (Bloomberg Press 2008), Ch 4",
 };
+
+#[cfg(test)]
+mod r4_1333_tests {
+    use super::*;
+    /// The average of lows starts on a low above twelve earlier ones; the next dip fills at the average known the day before.
+    #[test]
+    fn tdma1_fills_at_prior_average() {
+        let mut v = vec![(11., 13., 10., 11.); 12];
+        v.extend([(12., 14., 11., 12.), (12., 13., 9., 12.)]);
+        let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, &(o, h, l, c))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let t = run("tdperl_tdma1", &Ctx::new(&r, &r, &[]), 0, 13, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].dir), (1, 13, 1.));
+        assert!((t[0].legs[0].px - 10.2).abs() < 1e-9);
+    }
+}
