@@ -105,13 +105,16 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "putg_spring" {
+        return Some(vec![ParamDef { key: "trigger", label: "Trigger bar: 0 = wide up bar (the card); 1 = engulfing candle; 2 = doji, body at most 10% of the range (Gujral and Khemariya p.83-85)", def: 0., min: 0., max: 2., step: 1. }]);
+    }
     (DAILY.contains(&id) || MINUTE.contains(&id)).then(Vec::new)
 }
 
 /// Prices for one side; side -1 is the mirrored series (high = -low), so every rule is written for longs.
 struct V { d: f64, o: Vec<f64>, h: Vec<f64>, l: Vec<f64>, c: Vec<f64> }
 
-struct S { x: [V; 2], h: Vec<f64>, l: Vec<f64>, c: Vec<f64>, r: Vec<f64>, ar: Vec<f64>,
+struct S { trigger: u8, x: [V; 2], h: Vec<f64>, l: Vec<f64>, c: Vec<f64>, r: Vec<f64>, ar: Vec<f64>,
     /// pivots (p.40) as (confirmed at bar, pivot bar): tops and bottoms
     tops: Vec<(usize, usize)>, bots: Vec<(usize, usize)>,
     m10: Vec<f64>, k: Vec<f64>, rsi: Vec<f64>, md: Vec<f64>, sg: Vec<f64>, a20: Vec<f64>, a200: Vec<f64>, bb: Vec<(f64, f64)> }
@@ -164,7 +167,7 @@ impl S {
             let m = avg(c, i, 20);
             (m, (c[i - 19..=i].iter().map(|q| (q - m).powi(2)).sum::<f64>() / 20.).sqrt())
         }).collect();
-        S { x, h: h.to_vec(), l: l.to_vec(), c: c.to_vec(), r, ar, tops, bots, m10: sma(c, 10), k, rsi, md, sg, a20: sma(c, 20), a200: sma(c, 200), bb }
+        S { trigger: 0, x, h: h.to_vec(), l: l.to_vec(), c: c.to_vec(), r, ar, tops, bots, m10: sma(c, 10), k, rsi, md, sg, a20: sma(c, 20), a200: sma(c, 200), bb }
     }
     /// The last `keep` pivots confirmed by bar i, oldest first. up = tops.
     fn pivots(&self, up: bool, i: usize) -> Vec<usize> {
@@ -262,6 +265,11 @@ fn signal(id: &str, s: &S, i: usize) -> Option<Sig> {
                     let rally = if p + 1 < b { max(p + 1, b) } else { h[p] };
                     if rally - l[p] < 2. * ar[b - 1] { continue; }
                     let bar = |k: usize| c[k] > c[k - 1].max(c[k - 2]) && r[k] > r[k - 1].max(r[k - 2]) && c[k] > o[k] && c[k] > (h[k] + l[k]) / 2.;
+                    let bar = |k: usize| match s.trigger {
+                        1 => c[k] > o[k] && c[k - 1] < o[k - 1] && c[k] >= o[k - 1] && o[k] <= c[k - 1],
+                        2 => r[k] > 0. && (c[k] - o[k]).abs() <= 0.1 * r[k],
+                        _ => bar(k),
+                    };
                     if !bar(i) || (b + 1..i).any(bar) { continue; }
                     let tg = s.pivots(tops, b - 1).last().map(|&t| d * h[t]);
                     return Some(Sig { d, kind: Kind::Stop, px: d * h[i], win: 3, st: St::BarEnd(0.5), tg });
@@ -378,8 +386,9 @@ fn trade(p: &Pos, j: usize, px: f64, why: &str, open: bool) -> Trade {
     Trade { dir: p.d, legs: vec![Leg { i: p.ei, px: p.e, w: 1. }], exit_i: j, exit_px: px, reason: why.into(), entry_kind: p.kind, signal_i: j, open, exits: vec![] }
 }
 
-fn daily(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
-    let s = S::new(&x.o, &x.h, &x.l, &x.c);
+fn daily(id: &str, x: &Ctx, from: usize, to: usize, trigger: u8) -> Vec<Trade> {
+    let mut s = S::new(&x.o, &x.h, &x.l, &x.c);
+    s.trigger = trigger;
     let reverse = matches!(id, "putg_stochastic" | "putg_rsi_test" | "putg_macd_test" | "lotso_ma_20_200");
     let mut out = vec![];
     let mut pos: Option<Pos> = None;
@@ -488,8 +497,8 @@ fn minute_day(id: &str, m: &[Bar1], past: &[(f64, f64, f64)], i: usize) -> Optio
     Some(day_trade(d, i, d * e, i, d * px, why, "stop", false))
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
-    if DAILY.contains(&id) { return Some(daily(id, x, from, to)); }
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if DAILY.contains(&id) { return Some(daily(id, x, from, to, p.get("trigger").map_or(0, |v| v.round() as u8))); }
     if !MINUTE.contains(&id) { return None; }
     let mut out = vec![];
     if x.minutes.is_none() { return Some(out); }
