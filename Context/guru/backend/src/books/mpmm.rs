@@ -175,7 +175,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mpmm_cm_wma69w" => vec![p("n", "Weighted MA (weeks)", 69., 1., 75., 1.), short],
         "mpmm_cm_ema42w" => vec![p("n", "EMA span (weeks)", 42., 1., 75., 1.), short],
         "mpmm_cm_sma45w" => vec![p("n", "SMA (weeks)", 45., 1., 75., 1.), short],
-        "mpmm_gartley_25a3" => vec![p("n", "SMA (days)", 25., 5., 60., 1.), p("adv", "Advanced by (days)", 3., 0., 10., 1.), short],
+        "mpmm_gartley_25a3" => vec![p("n", "SMA (days); Gartley also gives 28 (3 ahead, p.285) and 125 or 200 (0 ahead, p.286)", 25., 5., 200., 1.), p("adv", "Advanced by (days)", 3., 0., 10., 1.), short],
         "mpmm_cm_15_36w" => vec![p("fast", "Fast SMA (weeks)", 15., 2., 40., 1.), p("slow", "Slow SMA (weeks)", 36., 10., 80., 1.), short],
         "mpmm_cm_stoch39w" => vec![p("n", "%K span (weeks)", 39., 5., 75., 1.), p("lvl", "Cross level", 50., 30., 70., 5.)],
         "mpmm_kst_lt" => vec![p("sig", "Signal MA (months)", 9., 3., 15., 1.), short],
@@ -203,7 +203,7 @@ fn week(date: &str) -> i64 { (day_number(date) + 3).div_euclid(7) }
 
 /// Period-end bars (same convention as mpts): the next bar is in another Monday-based week / month; the
 /// last data bar is a week end only on a Friday and never a month end.
-fn period_ends(x: &Ctx, monthly: bool) -> Vec<bool> {
+pub(crate) fn period_ends(x: &Ctx, monthly: bool) -> Vec<bool> {
     (0..x.r.len()).map(|i| match x.r.get(i + 1) {
         Some(nx) if monthly => nx.date[..7] != x.r[i].date[..7],
         Some(nx) => week(&nx.date) != week(&x.r[i].date),
@@ -261,7 +261,7 @@ fn open_trade(dir: f64, i: usize, px: f64) -> Trade {
 
 /// `state[i]` = the rule's desired side on bar i (None = no information). A signal is a change of the
 /// desired side versus the last known one (history before `from` counts; trades start inside the window).
-fn run_states(x: &Ctx, from: usize, to: usize, state: &[Option<i8>], long_only: bool, why: [&str; 2]) -> Vec<Trade> {
+pub(crate) fn run_states(x: &Ctx, from: usize, to: usize, state: &[Option<i8>], long_only: bool, why: [&str; 2]) -> Vec<Trade> {
     let (mut out, mut cur, mut last) = (vec![], None::<Trade>, None::<i8>);
     for i in 0..=to {
         let s = state[i];
