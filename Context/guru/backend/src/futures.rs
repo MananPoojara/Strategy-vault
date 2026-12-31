@@ -291,6 +291,7 @@ pub const ZB_OPEN_NOTE: &str = "On Norgate &ZB, from 1999-12 to 2000-10 the open
 /// (card id, n, extra sentence when useful). n in all seven tables (R4 #828): trades in the table's months that are not reproduced
 /// when the opens of those months are moved to the day's low and to the day's high; 0 stays where the card reads the open.
 pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("jbcdt2_dates_oc", 2, " It trades at the open: 2 of its &ZB trades fall in those months and enter at the open."),
     ("ch_ntt_qstick_ma", 45, " It fills at the next open and its signal reads the open: 45 of its &ZB trades enter or leave in those months."),
     ("ch_ntt_vidya_bands", 17, " It fills at the next open: 17 of its &ZB trades enter or leave in those months."),
     ("ss_study_fresh_adx_buy", 19, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 0, " Its default entries fill at the next open."), // R4 #889
@@ -583,6 +584,7 @@ pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("utt302_chande_pb", 214, " With a different open inside the day's range it would take or leave trades on other days in those months."),
 ];
 pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("jbcdt2_dates_oc", 34, " It trades at the open: 34 of its &ZS trades fall in those months and enter at the open."),
     ("ss_study_fresh_adx_buy", 47, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 38, " Its default entries fill at the next open."), // R4 #889
     ("atm10_sma30_soy", 238, " Its orders fill at the next open (a gapped stop at that day's open); 448 of its fills in 1999-11..2007-12 are at an open."),
     ("lebcafm_envelope", 56, " Its orders fill at the next open; 110 of its fills in 1999-11..2007-12 are at an open."),
