@@ -27,7 +27,7 @@ pub const MANUAL: &str = "jr_manual";
 /// Every id here is reviewed and admitted (index, ETF and stock, US and India, declared application).
 pub const REVIEWED: &[&str] = &[
     "jr_zulu", "jr_ambush", "jr_ledge_tbtb", "jr_sne_l", "jr_sne_s", "jr_sne_vol_l", "jr_sne_vol_s", "jr_bb2_l", "jr_bb2_s",
-    "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_camel_std_l", "jr_camel_std_s",
+    "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_hook_2tt_l", "jr_hook_2tt_s", "jr_camel_std_l", "jr_camel_std_s",
     "jr_gimmee_std_l", "jr_gimmee_std_s", "jr_bb123_std_l", "jr_bb123_std_s", "jr_rhythm_std_l",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) || super::joe_ross_at4::REVIEWED.contains(&id) }
@@ -150,6 +150,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|[Option cci = 1, off by default] Trading the Ross Hook pp.172-177: take the hook (short (CCI mirrored)) only if its breakout gives a tradable CCI(30) reading: CCI has passed, or is projectable to pass, two of +100 / 0 / -100; beyond +100 the breakout must carry it to +150, then in steps of 25; a recrossed line has to be passed again, two recrossed visible lines reset the count. [Declared] the breakout price stands for the day's typical price; the printed divisor 1.5 x mean deviation is read as 0.015; the book's gap-aware program change (pp.170-171) is not used",
               STD_X],
             "Mirror of jr_hook_std_l. Cash-index shorts are hypothetical exposure. [Unstated choices, honest count 5 (R4 #400/#408)] (1) the hook definition mirrors the long hook; (2) the order works for three bars after the hook bar; (3) one tick is the instrument's tick size; (4) the standard exits are [Not from the book]; (5) the hold and trailing variants."),
+        def!("jr_hook_2tt_l", "Ross Hook, second time through · Long", "Electronic Trading TNT III · Second time through", "Long", TNT3,
+            &["F|A Ross Hook whose correction runs more than three bars: \"the point of the Hook itself must be taken out not once but twice\" (TNT III PDF p.252). The hook is the jr_hook_std_l hook (after a 1-2-3 breakout)",
+              "E|The first breakout of the hook point is not traded; buy one tick above the original point the second time through, however long that takes (PDF pp.253-254); no fill on a gap over it",
+              "X|[Not from this book] stop one tick beyond the last two days including the entry day (Trading by the Book p.375), working from the bar after entry",
+              STD_X],
+            "[UNVERIFIED, no book table. 2 counted choices for the entry rule (R4 #1272): (1) the stop: the page names natural support with no number, so the hook card's two-day stop; (2) second time = after the first break one whole bar must stay back inside the point before the order works again; a newer expired hook replaces the older one.] The hook definition and the standard exits are those of jr_hook_std_l, with its stated choices."),
+        def!("jr_hook_2tt_s", "Ross Hook, second time through · Short", "Electronic Trading TNT III · Second time through", "Short", TNT3,
+            &["F|A Ross Hook whose correction runs more than three bars: \"the point of the Hook itself must be taken out not once but twice\" (TNT III PDF p.252). The hook is the jr_hook_std_s hook (after a 1-2-3 breakout)",
+              "E|The first breakout of the hook point is not traded; sell one tick below the original point the second time through, however long that takes (PDF pp.253-254); no fill on a gap over it",
+              "X|[Not from this book] stop one tick beyond the last two days including the entry day (Trading by the Book p.375), working from the bar after entry",
+              STD_X],
+            "[UNVERIFIED, no book table. 2 counted choices for the entry rule (R4 #1272): (1) the stop: the page names natural support with no number, so the hook card's two-day stop; (2) second time = after the first break one whole bar must stay back inside the point before the order works again; a newer expired hook replaces the older one.] The hook definition and the standard exits are those of jr_hook_std_s, with its stated choices."),
         def!("jr_camel_std_l", "Camelback · Long", "Electronic Trading TNT IV · ch.23 Camelback", "Long", MANUAL,
             &["F|EMA(15) of closes; 40-bar simple averages of highs and of lows form the channel (Trading Manual ch.23 p.189-190). The signal bar must be entirely above the channel (p.192). The same rule is printed in Aktien-Trading IV PDF 152-156; this card pair is the one kept (R4 #1122)", "F|No trade when the 15-bar average is flat or has turned away from the trade (p.191). No number is printed for \"flat or near flat\" (Manual p.191; PDF 153). [Declared] rising = it rose over the last bar and by more than flat_pct % of price over the last 3 bars", "E|\"we go long on a violation of the high of the bar making the local low\" (p.191), one tick above it; no entry on a gap opening beyond it. [Declared] local low = a bar with a lower low than the bar before; neither book defines it (Manual p.191; Aktien-Trading IV PDF 153); the order stays until filled, moved by a later local low, or dropped when a bar is no longer entirely above the channel", "X|A trailing stop beneath the low of each bar (p.192), working from the bar after entry; no distance is printed (p.192; PDF 154), the one tick beyond comes from the chart commentary", "X|[Option thirds = 1, off by default] one third covers costs, one third takes a short-term objective, one third rides on the trail (p.197). The book names neither amount: [declared] cover_pct and target_pct, % from the entry price"],
             "Book: any time frame, shown on daily futures charts. Daily index/ETF/stock runs are a declared application. [Unstated choices, honest count 2 by default, 4 with thirds (R4 #1101)] (1) how flat is flat; (2) which bar is the local low; with thirds: (3) the cost-covering amount; (4) the objective."),
@@ -217,6 +229,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jr_123_std_s" => ("jr_123", "1-2-3 reversal", "Short · standard exits"),
         "jr_hook_std_l" => ("jr_hook", "Ross Hook breakout", "Long · standard exits"),
         "jr_hook_std_s" => ("jr_hook", "Ross Hook breakout", "Short · standard exits"),
+        "jr_hook_2tt_l" => ("jr_hook_2tt", "Ross Hook, second time through", "Long · standard exits"),
+        "jr_hook_2tt_s" => ("jr_hook_2tt", "Ross Hook, second time through", "Short · standard exits"),
         "jr_camelback" => ("jr_camelback", "Camelback", "Long/Short"),
         "jr_camel_std_l" => ("jr_camelback", "Camelback", "Long"),
         "jr_camel_std_s" => ("jr_camelback", "Camelback", "Short"),
@@ -258,7 +272,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jr_sne_l" | "jr_sne_s" => vec![p("correction", "Wait for a correction bar (1 = TNT I p.231; 0 = By the Minute 1999 recap) ", 1.0, 0.0, 1.0, 1.0), tick()],
         "jr_bb2_l" | "jr_bb2_s" => vec![p("len", "Average and band length (9 = TNT III; 20 = German Band III)", 9.0, 5.0, 30.0, 1.0), p("sd", "Standard deviations", 2.0, 1.0, 3.0, 0.5),
             p("band_exit", "Exit on a reversal bar at the band (1 = book)", 1.0, 0.0, 1.0, 1.0), tick()],
-        "jr_123_std_l" | "jr_123_std_s" => std(),
+        "jr_123_std_l" | "jr_123_std_s" | "jr_hook_2tt_l" | "jr_hook_2tt_s" => std(),
         "jr_camel_std_l" | "jr_camel_std_s" => vec![
             p("flat_pct", "[Not from the book] the 15-bar average is flat unless it moved more than this % of price over 3 bars", 0.1, 0.0, 1.0, 0.05),
             p("thirds", "1 = exit a third at the cost-covering level, a third at the objective, trail the last third (p.197); 0 = trail all", 0.0, 0.0, 1.0, 1.0),
@@ -382,6 +396,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let atr5 = atr(x.r, 5);
             let hook = id.starts_with("jr_hook");
             let mut lv = if hook { hooks } else { f123 };
+            if id.starts_with("jr_hook_2tt") { lv = second_time(x, d, &lv, &tick); }
             if hook && g("cci") >= 0.5 { cci_filter(x, to, d, &mut lv, &tick); }
             std_trades(x, from, to, d, &lv, hook, g("exit").round() as i64, g("hold").round().max(1.0) as usize, &atr5, &tick)
         }
@@ -1110,6 +1125,24 @@ pub fn formations(x: &Ctx, to: usize, d: f64, tick: &dyn Fn(usize) -> f64) -> (V
     (f, hk)
 }
 
+/// TNT III PDF pp.252-254: from the hook orders (three bars), those that ran out unbroken wait for the second break of the point.
+fn second_time(x: &Ctx, d: f64, hk: &[Option<Armed>], tick: &dyn Fn(usize) -> f64) -> Vec<Option<Armed>> {
+    let hi = |i: usize| if d > 0.0 { x.h[i] } else { -x.l[i] };
+    let mut out = vec![None; hk.len()];
+    let mut wait: Option<(Armed, u8)> = None; // 0 = first break to come, 1 = broke once, 2 = back inside: order working
+    let mut run = 0;
+    for k in 0..hk.len() {
+        if let Some((a, state)) = wait {
+            let through = hi(k) >= a.level + tick(k);
+            if state == 2 { out[k] = Some(a); }
+            wait = match (state, through) { (0, true) => Some((a, 1)), (1, false) => Some((a, 2)), (2, true) => None, _ => wait };
+        }
+        run = match hk[k] { Some(a) if k > 0 && hk[k - 1].is_some_and(|p| p.level == a.level) => run + 1, Some(_) => 1, None => 0 };
+        if let Some(a) = hk[k].filter(|a| run == 3 && hi(k) < a.level + tick(k)) { wait = Some((a, 0)); }
+    }
+    out
+}
+
 // Trading the Ross Hook pp.172-177, rules 1 and 3-6, in the mirrored scale (CCI * d). Visible lines -100, 0, +100;
 // invisible 150, 175, ... CCI(30) on typical prices; the printed divisor "1.5 x mean deviation" is read as 0.015.
 fn cci_next(line: f64) -> f64 {
@@ -1225,6 +1258,20 @@ mod tests {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "SPY".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect()
     }
     fn tp(t: f64) -> Params { Params::from([("tick_pct".to_string(), t)]) }
+
+    #[test]
+    fn second_time_through_skips_the_first_break() {
+        // hook point 10: three bars without a break, then a break, a bar back inside, the break that is traded
+        let h = [9.0, 10.0, 9.5, 9.6, 9.7, 10.5, 9.8, 10.4, 9.0];
+        let r = rows(&h.map(|h| (h - 0.5, h, h - 1.0, h - 0.5)));
+        let x = Ctx::new(&r, &r, &[]);
+        let mut hk = vec![None; h.len()];
+        for k in 2..5 { hk[k] = Some(Armed { level: 10.0, p3: f64::NAN, p1: f64::NAN }); }
+        let out = second_time(&x, 1.0, &hk, &|_| 0.01);
+        assert_eq!((0..h.len()).filter(|&k| out[k].is_some()).collect::<Vec<_>>(), vec![7]);
+        let t = std_trades(&x, 0, h.len() - 1, 1.0, &out, true, 0, 3, &atr(&r, 5), &|_| 0.01);
+        assert!(t.len() == 1 && t[0].legs[0].i == 7 && (t[0].legs[0].px - 10.01).abs() < 1e-9 && t[0].signal_i == t[0].exit_i);
+    }
 
     #[test]
     fn camelback_buys_the_break_of_the_local_low_and_trails_the_stop() {
