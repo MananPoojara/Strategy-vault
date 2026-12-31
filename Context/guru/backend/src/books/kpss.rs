@@ -106,6 +106,9 @@ fn plus_months(z: i64, k: i64) -> i64 {
     (days_from_civil(ny, nm, 1) + d as i64 - 1).min(e)
 }
 
+/// (holiday id, offset -3..-1 / 1..3) of each bar, for other books (jdmtd).
+pub(crate) fn holiday_offsets(x: &Ctx) -> Vec<Vec<(usize, i64)>> { Cal::new(x).hol }
+
 /// Per-bar calendar facts (from the bar dates only).
 struct Cal {
     y: Vec<i64>,
