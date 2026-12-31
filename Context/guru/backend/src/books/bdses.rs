@@ -33,7 +33,7 @@ fn ema(v: &[f64], n: usize) -> Vec<f64> {
 
 struct Pos { dir: f64, e: usize, px: f64, stop: f64, sig: usize }
 fn finish(p: &Pos, k: usize, px: f64, why: &str, open: bool) -> Trade {
-    Trade { dir: p.dir, legs: vec![Leg { i: p.e, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: p.sig, open, exits: vec![] }
+    Trade { dir: p.dir, legs: vec![Leg { i: p.e, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: k, open, exits: vec![] }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {

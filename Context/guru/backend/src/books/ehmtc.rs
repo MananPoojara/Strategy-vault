@@ -106,7 +106,7 @@ fn half_cycle(x: &Ctx, from: usize, to: usize, dc0: f64) -> Vec<Trade> {
 
 struct Pos { dir: f64, e: usize, px: f64, stop: f64, sig: usize }
 fn finish(p: &Pos, k: usize, px: f64, why: &str, open: bool) -> Trade {
-    Trade { dir: p.dir, legs: vec![Leg { i: p.e, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: p.sig, open, exits: vec![] }
+    Trade { dir: p.dir, legs: vec![Leg { i: p.e, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: k, open, exits: vec![] }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -125,7 +125,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         // 1. signal from the previous close executes at this open
         if let Some((dir, s)) = pending.take() {
             if pos.as_ref().map_or(true, |q| q.dir != dir) {
-                if let Some(q) = pos.take() { out.push(finish(&q, t, o[t], "ELI crossing", false)); }
+                if let Some(q) = pos.take() { out.push(Trade { signal_i: s, ..finish(&q, t, o[t], "ELI crossing", false) }); }
                 let half = ((dc / 2.).round() as usize).max(1);
                 let avg = (1..=half).filter(|k| t >= *k).map(|k| h[t - k] - l[t - k]).sum::<f64>() / half as f64;
                 let stop = if dir > 0. { l[t] - avg } else { h[t] + avg };

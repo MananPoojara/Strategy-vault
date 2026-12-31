@@ -172,9 +172,16 @@ impl Book {
             self.out.push(Trade { dir: d, legs: vec![Leg { i: ei, px: ep, w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: k, signal_i: i, open: false, exits: vec![] });
         }
     }
+    /// Exit at the open of bar i on a signal from the bar before: the exit fired on i-1.
+    pub fn exit_next(&mut self, i: usize, px: f64, why: &str) {
+        let n = self.out.len();
+        self.exit(i, px, why);
+        if let Some(t) = self.out.get_mut(n) { t.signal_i = i.saturating_sub(1); }
+    }
     pub fn enter(&mut self, d: f64, i: usize, px: f64, kind: &'static str) {
         if self.side() == d { return; }
-        self.exit(i, px, "reversed");
+        // an at-the-open order was decided on the bar before
+        if kind.contains("open") { self.exit_next(i, px, "reversed"); } else { self.exit(i, px, "reversed"); }
         self.cur = Some((d, i, px, kind));
     }
     pub fn done(mut self, to: usize, c_to: f64) -> Vec<Trade> {
@@ -192,6 +199,13 @@ mod tests {
     pub fn bars() -> Vec<Row> {
         (0..900).map(|i| { let f = i as f64; let c = 100. + 9. * (f / 17.).sin() + 4. * (f / 5.3).cos() + 0.02 * f;
             Row { ticker: "T".into(), date: format!("{:05}", i), open: c - 0.6 * (f / 2.1).sin(), high: c + 1.3, low: c - 1.1, close: c, volume: None } }).collect()
+    }
+    #[test]
+    fn book_dates_next_open_exits_on_the_bar_before() {
+        let mut b = Book::new();
+        b.enter(1., 1, 10., "close"); b.exit_next(3, 11., "x");
+        b.enter(1., 4, 10., "open"); b.enter(-1., 6, 12., "open"); b.enter(1., 8, 9., "stop");
+        assert_eq!(b.done(9, 9.).iter().map(|t| t.signal_i).collect::<Vec<_>>(), [2, 5, 8, 9]);
     }
     #[test]
     fn home_study_exercises_trade_both_sides() {

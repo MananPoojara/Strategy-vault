@@ -45,7 +45,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
         if x.vix.close[t].is_finite() { seen += 1; }
         if t < from { continue; }
         if pend.is_finite() {
-            if pend == 0. { pos.exit(t, x.o[t], "EMA21-50 cross"); } else { pos.enter(pend, t, x.o[t], "open"); }
+            if pend == 0. { pos.exit_next(t, x.o[t], "EMA21-50 cross"); } else { pos.enter(pend, t, x.o[t], "open"); }
             pend = f64::NAN;
         }
         if t >= to || t < 2 || seen < 50 || ![o1[t - 1], o1[t - 2], o2[t - 1], o2[t - 2]].iter().all(|v| v.is_finite()) { continue; }

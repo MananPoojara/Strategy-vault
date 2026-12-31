@@ -49,8 +49,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let hs = (q.d > 0. && l[j] <= q.stop) || (q.d < 0. && h[j] >= q.stop);
                     let hs = hs && !(q.d * (o[j] - q.tgt) >= 0.); // R4 #910
                 let ht = (q.d > 0. && h[j] >= q.tgt) || (q.d < 0. && l[j] <= q.tgt);
-                if hs { let gap = (q.d > 0. && o[j] <= q.stop) || (q.d < 0. && o[j] >= q.stop); out.push(mk(q.d, q.e, q.ep, "open", j, if gap { o[j] } else { q.stop }, "stop", false, q.sig)); pos = None; }
-                else if ht { let gap = (q.d > 0. && o[j] >= q.tgt) || (q.d < 0. && o[j] <= q.tgt); out.push(mk(q.d, q.e, q.ep, "open", j, if gap { o[j] } else { q.tgt }, "target", false, q.sig)); pos = None; }
+                if hs { let gap = (q.d > 0. && o[j] <= q.stop) || (q.d < 0. && o[j] >= q.stop); out.push(mk(q.d, q.e, q.ep, "open", j, if gap { o[j] } else { q.stop }, "stop", false, j)); pos = None; }
+                else if ht { let gap = (q.d > 0. && o[j] >= q.tgt) || (q.d < 0. && o[j] <= q.tgt); out.push(mk(q.d, q.e, q.ep, "open", j, if gap { o[j] } else { q.tgt }, "target", false, j)); pos = None; }
             }
         }
         // entry order from the state known at the close of bar j-1
@@ -89,7 +89,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         let _ = (ext, ext_i);
     }
-    if let Some(q) = pos { out.push(mk(q.d, q.e, q.ep, "open", to, c[to], "open", true, q.sig)); }
+    if let Some(q) = pos { out.push(mk(q.d, q.e, q.ep, "open", to, c[to], "open", true, to)); }
     Some(out)
 }
 

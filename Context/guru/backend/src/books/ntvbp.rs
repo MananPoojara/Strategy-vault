@@ -56,7 +56,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     let (mut just, mut trail, mut stop, mut prev) = (false, 0., 0., 0.);
     for t in from..=to {
         if pend != 0. {
-            if pos.side() != 0. { pos.exit(t, x.o[t], why); } else { pos.enter(pend, t, x.o[t], why); }
+            if pos.side() != 0. { pos.exit_next(t, x.o[t], why); } else { pos.enter(pend, t, x.o[t], why); }
             pend = 0.;
         }
         if t == to { break; }

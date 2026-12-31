@@ -1188,8 +1188,8 @@ fn putcall(x: &Ctx, v: &[f64], from: usize, to: usize, n: usize, level: f64, buy
         let k = t - 1; // the ratio of day k is published after its close
         // Five days without a value: the series has stopped.
         let stale = v[k.saturating_sub(4)..=k].iter().all(|z| !z.is_finite());
-        if stale { if pos.side() != 0.0 { pos.exit(t, x.o[t], "series stopped"); } }
-        else if pos.side() != 0.0 && s[k] <= level { pos.exit(t, x.o[t], "ratio back at the level"); }
+        if stale { if pos.side() != 0.0 { pos.exit_next(t, x.o[t], "series stopped"); } }
+        else if pos.side() != 0.0 && s[k] <= level { pos.exit_next(t, x.o[t], "ratio back at the level"); }
         else if pos.side() == 0.0 && s[k] > level && s[k] < s[k - 1] && s[k - 1] >= s[k - 2] { pos.enter(if buy { 1.0 } else { -1.0 }, t, x.o[t], "open"); }
     }
     pos.done(to, x.c[to])

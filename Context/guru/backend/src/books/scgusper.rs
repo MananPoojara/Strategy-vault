@@ -35,7 +35,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pos = Book::new();
     let mut pend: Option<f64> = None;
     for t in from.max(1)..=to {
-        if let Some(d) = pend.take() { if d > 0.0 { pos.enter(1.0, t, x.o[t], "open") } else { pos.exit(t, x.o[t], "exit next bar") } }
+        if let Some(d) = pend.take() { if d > 0.0 { pos.enter(1.0, t, x.o[t], "open") } else { pos.exit_next(t, x.o[t], "exit next bar") } }
         up = if x.c[t] > x.c[t - 1] { up + 1 } else { 0 };
         dn = if x.c[t] < x.c[t - 1] { dn + 1 } else { 0 };
         if t == to { break; }

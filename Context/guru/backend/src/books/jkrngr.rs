@@ -38,7 +38,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut order: Option<(f64, f64)> = None; // (direction, stop level) for this bar
     let mut out_at_open = false;
     for i in from.max(2)..=to {
-        if out_at_open { pos.exit(i, o[i], "one bar held · next open"); out_at_open = false; }
+        if out_at_open { pos.exit_next(i, o[i], "one bar held · next open"); out_at_open = false; }
         if let Some((d, lv)) = order.take() {
             if pos.side() != d { if let Some(px) = stop_fill(x, i, d, lv) { pos.enter(d, i, px, "stop"); } }
         }

@@ -59,7 +59,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pos = Book::new();
     let mut pend_exit = false;
     for i in from..=to {
-        if pend_exit { pos.exit(i, x.o[i], "Equity below its average · next open"); pend_exit = false; }
+        if pend_exit { pos.exit_next(i, x.o[i], "Equity below its average · next open"); pend_exit = false; }
         if let Some((d, px)) = flip[i] {
             if i >= 1 && on(i - 1) { pos.enter(d, i, px, "stop"); } else if pos.side() != 0.0 { pos.exit(i, px, "Equity filter off"); }
         }

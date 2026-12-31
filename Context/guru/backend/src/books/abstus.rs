@@ -70,7 +70,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if pos.side() == d { continue; }
         let why = if d > 0. { "trend up" } else { "trend down" };
         if !open { pos.enter(d, t, x.c[t], why); }
-        else if t < to { pos.enter(d, t + 1, x.o[t + 1], why); }
+        else if t < to { pos.exit_next(t + 1, x.o[t + 1], "reversed"); pos.enter(d, t + 1, x.o[t + 1], why); }
     }
     Some(pos.done(to, x.c[to]))
 }

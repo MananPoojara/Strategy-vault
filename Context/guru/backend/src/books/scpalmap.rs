@@ -37,7 +37,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pos = Book::new();
     let mut pend: Option<f64> = None; // NaN = buy at the open; a level = buy stop
     for t in from..=to {
-        if let Some(e) = pos.entry_bar() { if t - e == 3 { pos.exit(t, x.o[t], "3-bar hold"); } }
+        if let Some(e) = pos.entry_bar() { if t - e == 3 { pos.exit_next(t, x.o[t], "3-bar hold"); } }
         if let Some(lv) = pend.take() {
             if pos.side() == 0.0 {
                 if lv.is_nan() { pos.enter(1.0, t, x.o[t], "open"); } else if x.h[t] >= lv { pos.enter(1.0, t, x.o[t].max(lv), "stop"); }

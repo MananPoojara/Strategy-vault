@@ -61,7 +61,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let dn = m[t] < ms[t] && m[t - 1] >= ms[t - 1];
         let i = t + 1;
         if up && vp[t] > va[t] { pos.enter(1., i, x.o[i], "next open"); }
-        else if dn && vp[t] < va[t] { if shorts { pos.enter(-1., i, x.o[i], "next open"); } else if pos.side() > 0. { pos.exit(i, x.o[i], "sell signal"); } }
+        else if dn && vp[t] < va[t] { if shorts { pos.enter(-1., i, x.o[i], "next open"); } else if pos.side() > 0. { pos.exit_next(i, x.o[i], "sell signal"); } }
     }
     Some(pos.done(to, x.c[to]))
 }

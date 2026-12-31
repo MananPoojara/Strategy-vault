@@ -1402,8 +1402,29 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
         crate::intraday::force_late(late.clone());
     };
     crate::intraday::force_late(outer);
+    let mut t = t;
+    date_exits(ctx, &mut t);
     if let Some(r) = ctx.r.first() { crate::intraday::note_reversals(&r.ticker, &t); }
     Some(t)
+}
+
+/// Trade.signal_i = the bar on which the EXIT fired. Older modules pass the entry signal bar: a date older than the bar
+/// before the exit (filler bars skipped) is moved to the exit bar, or to the bar before for a next-open fill; open rows to the last bar.
+fn date_exits(ctx: &Ctx, t: &mut [Trade]) {
+    for x in t.iter_mut() {
+        let e = x.exit_i;
+        if x.open { x.signal_i = e; continue; }
+        let mut prev = e.saturating_sub(1);
+        while filler(ctx, prev) { prev -= 1; }
+        let why = x.reason.to_ascii_lowercase();
+        let said_next = why.contains("next open");
+        let off = crate::futures::trade_offset(ctx, x);
+        // a close fill dated before its own bar changes MAE/MFE (accounting reads the whole bar only when signal_i == exit_i)
+        let at_close = x.exit_px == ctx.c[e] + off && x.exit_px != ctx.o[e] + off;
+        if x.signal_i >= prev && !(said_next && x.signal_i == e) && !(at_close && x.signal_i < e && !said_next) { continue; }
+        let at_open = x.exit_px == ctx.o[e] + off && x.exit_px != ctx.c[e] + off && !["stop", "target", "limit"].iter().any(|w| why.contains(w));
+        x.signal_i = if said_next || at_open { prev } else { e };
+    }
 }
 
 /// R4 #650: cards whose rule takes a percentage or ratio of the price, which the back-adjustment of a futures series changes.
@@ -1967,6 +1988,15 @@ mod raw_signals_tests {
 #[cfg(test)]
 mod next_open_tests {
     use super::*;
+    #[test]
+    fn exit_dates_replace_a_stale_entry_signal() {
+        let r: Vec<crate::Row> = (0..8).map(|i| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: 10. + i as f64, high: 30., low: 1., close: 20. + i as f64, volume: Some(1.) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let tr = |exit: usize, px: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: 1, px: 11., w: 1. }], exit_i: exit, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: 0, open, exits: vec![] };
+        let mut t = vec![tr(5, 15., "opposite signal", false), tr(5, 25., "time", false), tr(5, 15., "stop", false), Trade { signal_i: 4, ..tr(5, 25., "time", false) }, tr(7, 27., "open", true)];
+        date_exits(&x, &mut t);
+        assert_eq!(t.iter().map(|t| t.signal_i).collect::<Vec<_>>(), [4, 5, 5, 5, 7]);
+    }
     #[test]
     fn signal_close_moves_to_the_next_real_open() {
         let r: Vec<crate::Row> = [(10., 10., 5.), (11., 12., 5.), (12., 12., 0.), (13., 14., 5.), (15., 16., 5.)].iter().enumerate()

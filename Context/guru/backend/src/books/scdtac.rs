@@ -82,7 +82,7 @@ fn gaps(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         let (s, e) = w[k];
         if s > to { break; }
         // exit at the first open of the week after the entry week
-        if pos.side() > 0. && pos.entry_bar().is_some_and(|b| b < s) && s >= from { pos.exit(s, x.o[s], "next week's open"); }
+        if pos.side() > 0. && pos.entry_bar().is_some_and(|b| b < s) && s >= from { pos.exit_next(s, x.o[s], "next week's open"); }
         if pos.side() != 0. || s1 < from { continue; }
         let (s0, e0) = w[k - 2];
         // week k-1 is a gap week (opened above week k-2's high), week k opens below its high

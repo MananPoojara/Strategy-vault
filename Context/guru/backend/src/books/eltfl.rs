@@ -494,7 +494,7 @@ fn ema_dip(x: &Ctx, from: usize, to: usize, n: usize, near: f64, off: f64) -> Ve
     let mut pos = crate::books::tselhs::Book::new();
     let (mut stop, mut why) = (f64::NAN, "stop beyond the latest minor low or high");
     for t in from.max(1)..=to {
-        if pos.side() != 0.0 && slope(t - 1) == -pos.side() { pos.exit(t, x.o[t], "EMA turned against the trade · next open"); }
+        if pos.side() != 0.0 && slope(t - 1) == -pos.side() { pos.exit_next(t, x.o[t], "EMA turned against the trade · next open"); }
         let d = slope(t - 1);
         if pos.side() == 0.0 && d != 0.0 {
             // long: buy limit; `d *` mirrors every comparison for shorts

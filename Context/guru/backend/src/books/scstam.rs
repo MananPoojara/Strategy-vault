@@ -39,7 +39,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pos = Book::new();
     let mut pend: Option<f64> = None;
     for t in from..=to {
-        if let Some(d) = pend.take() { if d > 0.0 { pos.enter(1.0, t, x.o[t], "open") } else { pos.exit(t, x.o[t], "AM below -Hyst/2") } }
+        if let Some(d) = pend.take() { if d > 0.0 { pos.enter(1.0, t, x.o[t], "open") } else { pos.exit_next(t, x.o[t], "AM below -Hyst/2") } }
         if t == to { break; }
         match pos.entry_bar() {
             None => if am[t] > h { pend = Some(1.0) },

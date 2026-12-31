@@ -173,7 +173,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         if t > from {
             let held = pos.side();
             if let Some((z, px)) = first(x, t, &std::mem::take(&mut ords)) {
-                if held != 0. { pos.exit(t, px, z.why); } else { pos.enter(z.d, t, px, z.why); }
+                if held != 0. { if z.k == K::Mkt { pos.exit_next(t, px, z.why); } else { pos.exit(t, px, z.why); } } else { pos.enter(z.d, t, px, z.why); }
             }
         }
         if t == to { break; }
