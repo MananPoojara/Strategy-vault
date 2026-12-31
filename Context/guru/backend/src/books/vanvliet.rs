@@ -29,6 +29,15 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
             }
         }
     }
+    // lane K5 (R4 #1264): the nine stocks of bqta_diffusion on the XLF calendar
+    for sym in ["BRK.B", "WFC", "JPM", "BAC", "C", "AXP", "USB", "GS", "MET"] {
+        let key = format!("basket:us_sp500:{sym}");
+        if !cat.contains(&key) { continue; }
+        match cat.rows(&key) {
+            Ok(rows) => out.push((("XLF".to_string(), pair_key(sym)), rows.into_iter().map(|r| (r.date, r.close)).collect())),
+            Err(e) => eprintln!("warning: bqta stock {key} not loaded: {e}"),
+        }
+    }
     // lane K3 (R4 #489a): the bank stocks of books::zvts on the India calendar
     for sym in super::zvts::SYMS {
         let key = format!("basket:nifty50:{sym}");
