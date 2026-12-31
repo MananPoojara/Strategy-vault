@@ -104,6 +104,28 @@ pub(super) const TABS: &[Tab] = &[
         "B53 62 160 212 1059|B110 51 175 123 3149|S97 65 176 140 6339|S49 63 203 80 4859",
         "B129 66 93 121 2624|B235 63 100 108 5360|S221 62 125 100 8550|S128 57 140 71 6331@2.25",
         "B240 63 173 194 8873|B356 59 176 190 9211|S371 53 203 152 12900|S230 60 210 137 15987"] },
+    Tab { id: "tcdt_2bnr_mkt", name: "2 Bar NR ORB · other markets", pat: Pat::Bnr2, page: "pp.169-176", def: "F|2 Bar NR (Day 2 = last day): the narrowest range from high to low of any two day period relative to any two day period within the previous 20 market days (printed p.166), compared strictly with every such window inside those 20 days.", m: [
+        "B34 76 432 605 6406|B57 68 483 611 7874|S67 75 423 384 15085|S42 79 350 330 8584;B34 62 791 644 8246|B57 54 796 616 7813|S67 66 670 577 16221|S42 62 687 285 13311;B34 56 1103 1124 4094|S57 56 901 1148 121|S67 64 971 852 21285|S42 62 1111 875 14901;B34 56 1443 1358 4156|S57 49 1429 1323 1663|S67 64 1363 1152 30964|S42 64 1546 1381 21526",
+        "S60 45 330 264 187|B123 70 262 390 8075|S107 68 331 235 17281|S52 76 339 321 8700;B60 50 587 561 775|B123 60 540 486 15662|S107 64 648 420 28787|S52 67 777 340 21437;S60 45 330 264 187|B123 57 753 620 20618|S107 68 873 581 28000|S52 56 1182 482 23212;S60 53 1403 1057 15300|B123 56 1214 1096 23525|S107 57 1486 734 56925|S52 62 1903 675 47412",
+        "B95 69 117 151 3364|B162 61 158 174 4664|S146 58 149 135 4512|S80 55 140 139 1180;B95 64 264 280 6552|B162 56 285 290 5332|S146 57 311 251 9972|S80 51 338 211 5619;B95 58 384 339 7580|B162 52 363 355 3512|S146 59 373 334 12088|S80 54 377 270 6220;B95 54 584 524 6728|B162 55 502 556 4160|S146 53 641 516 14927|S80 56 684 583 10368",
+        "B27 67 177 108 2249|B59 66 150 123 3399|S56 61 153 131 2324|S21 76 168 145 1974;B27 67 280 272 2599|B59 64 252 278 3824|S56 61 182 247 4399|S21 71 261 141 3074;B27 78 347 445 4624|B59 68 336 411 5649|S56 62 280 330 2849|S21 57 318 230 1749;B27 63 574 460 5174|B59 64 590 463 10824|B56 54 479 346 5099|S21 56 484 359 1974",
+        "B39 74 246 201 5124@.0018|B83 54 248 211 3137@.0009|S87 62 155 206 1575@.0009|S44 52 175 141 1850@.0018;B39 59 491 314 6274@.0018|B83 54 410 450 1387@.0009|S87 55 418 437 3012@.0009|S44 64 345 596 124@.0018;B39 59 885 597 3899@.0018|B83 58 504 609 2862@.0009|S87 60 458 615 2325@.0009|B44 43 703 430 2612@.0018;B39 51 1153 583 12537@.0018|B83 43 1007 611 8600@.0009|B87 49 870 600 11012@.0009|B44 61 925 742 12350@.0018",
+        "",
+        "B76 62 367 388 6005@2|S148 53 357 327 5594@1|S155 59 465 261 25570@1|S103 66 507 314 23495@2;B76 54 755 557 11475@2|B148 45 664 517 1435@1|S155 59 609 515 22479@1|S103 57 720 631 14705@2;B76 59 773 806 9835@2|S148 52 670 704 1685@1|S155 54 814 567 28139@1|S103 60 892 748 24635@2;S76 47 1508 1244 4525@2|S148 54 1196 1017 26545@1|S155 57 1409 922 62240@1|S103 62 1679 1087 61195@2",
+        "B21 76 182 133 1219|B44 66 143 154 1849|S33 73 159 164 2339|S16 69 191 76 1729;B21 62 288 122 2749|B44 70 227 290 3269|S33 70 345 311 4839|S16 69 381 390 2250;B21 62 286 267 1580|B44 61 259 402 159|S33 76 404 225 8299|S16 81 406 250 4540;B21 67 463 637 2029|B44 64 454 469 5209|S33 70 566 749 5539|S16 56 593 367 2770",
+        "",
+        ""] },
+    Tab { id: "tcdt_3bnr_mkt", name: "3 Bar NR ORB · other markets", pat: Pat::Bnr3, page: "pp.178-189", def: "F|3 Bar NR (Day 2 = last day): the narrowest range from high to low of any three day period relative to any three day period within the previous 20 market days (printed p.180), compared strictly with every such window inside those 20 days.", m: [
+        "B30 73 251 652 312|S70 44 439 329 844|S70 71 421 270 15691|S47 70 321 285 6627;S30 50 681 675 92|B70 53 567 611 818|S70 57 684 565 10411|S47 49 762 458 6531;S30 60 1052 1174 4843|S70 63 734 1076 4310|S70 59 851 878 9450|S47 51 908 843 2409;S30 60 1663 1223 15249|S70 53 1549 1120 20374|S70 57 1410 1368 15342|S47 53 1662 1265 13716",
+        "B56 48 344 171 4350|B124 69 258 304 10662|S52 77 322 211 10375|S107 70 357 214 19937;B56 48 803 404 9962|B124 60 540 486 15662|S52 67 777 340 21437|S107 64 648 420 28787;B56 52 1037 614 13500|B124 57 753 620 20618|S52 56 1182 482 23212|S107 58 873 581 28000;B56 52 1702 1243 15787|B124 56 1214 1096 23520|S52 62 1903 675 47912|S107 57 1486 734 56925",
+        "B97 79 135 173 6992|B161 66 183 152 11056|S133 59 152 153 3779|S70 64 131 132 2596;B97 58 310 253 6980|B161 58 305 232 12584|S133 52 307 215 7451|S70 51 315 228 3564;B97 56 367 333 5540|B161 60 331 307 12496|S133 54 346 329 4823|S70 53 357 339 2036;B97 52 708 616 6472|B161 55 623 536 16904|S133 52 582 528 4299|B70 53 556 567 1860",
+        "B22 59 175 108 1324|B44 61 149 123 1924|S46 54 187 82 2949|S18 78 192 112 2249;B22 64 358 209 3349|B44 68 280 230 5199|S46 65 256 201 4474|S18 67 314 112 3099;B22 73 403 345 4374|B44 64 396 275 6699|S46 63 299 266 4149|S18 72 357 260 3349;B22 73 675 366 8599|B44 66 643 280 14474|B46 48 665 421 4520|B18 33 916 422 425",
+        "B49 63 251 238 3499@.0018|B99 54 232 173 4350@.0009|S95 61 196 224 3075@.0009|S54 61 193 125 3737@.0018;B49 59 543 421 7312@.0018|B99 52 480 394 5600@.0009|S95 57 422 412 5887@.0009|S54 63 406 449 4849@.0018;B49 55 739 588 7012@.0018|B99 42 742 544 162@.0009|S95 55 540 547 4575@.0009|S54 52 544 510 1962@.0018;B49 59 1072 663 17849@.0018|B99 44 1015 716 5250@.0009|S95 62 600 875 3887@.0009|S54 52 661 635 1987@.0018",
+        "",
+        "B98 72 351 225 18850@2|B154 65 333 336 15160@1|S146 51 373 290 7315@1|S93 56 417 385 5885@2;B98 59 462 382 11550@2|B154 54 463 458 5980@1|S146 53 579 396 17245@1|S93 55 639 458 13385@2;B98 61 713 604 19859@2|B154 55 673 644 11459@1|S146 55 705 647 13725@1|S93 53 841 727 9205@2;B98 56 1305 1075 25550@2|B154 53 1133 1150 10110@1|S146 56 1287 1013 40685@1|S93 56 1639 1017 43524@2",
+        "B24 67 147 75 3529|B58 66 139 141 2329|S29 66 135 184 729|S12 58 158 124 490;B24 50 400 105 3529|B58 64 246 217 4239|S29 58 268 249 1569|S12 50 448 238 1260;B24 75 361 125 5759|B58 57 355 288 4039|S29 52 392 253 2339|S12 58 408 292 1400;B24 67 898 315 11849|B58 57 657 367 11279|B29 52 652 566 640|S12 33 940 463 50",
+        "",
+        ""] },
 ];
 
 /// Printed p.128, eurodollar inside day held 1 / 2 / 3 days (1984-89), same four levels.
@@ -132,11 +154,17 @@ pub(super) fn ids() -> impl Iterator<Item = (&'static str, &'static str)> {
     TABS.iter().map(|t| (t.id, t.name)).chain([(DR1_ID, "Doji & R1 combinations · bonds and beans")])
 }
 
+/// Exit columns of the 2 and 3 Bar NR tables (days after entry).
+const HOLDS: [usize; 4] = [0, 1, 2, 5];
+fn multi(t: &Tab) -> bool { matches!(t.pat, Pat::Bnr2 | Pat::Bnr3) }
+
 /// The printed rows of one market, as (signed level, side, printed figures).
 fn rows(t: &Tab, sym: &str, hold: usize) -> Option<Vec<(f64, f64, &'static str)>> {
     let m = MKTS.iter().position(|m| m.0 == sym)?;
     let (big, small) = (MKTS[m].1, MKTS[m].2);
-    let text = if t.pat == Pat::Id && sym == "&GE" && (1..=3).contains(&hold) { GE_HOLD[hold - 1] } else { t.m[m] };
+    let text = if t.pat == Pat::Id && sym == "&GE" && (1..=3).contains(&hold) { GE_HOLD[hold - 1] }
+        else if multi(t) { t.m[m].split(';').nth(HOLDS.iter().position(|h| *h == hold)?)? } else { t.m[m] };
+    if text.is_empty() { return None; }
     Some(text.split('|').zip([big, small, -small, -big]).map(|(r, lv)| {
         let (r, other) = r.split_once('@').map_or((r, None), |(a, b)| (a, b.parse::<f64>().ok()));
         (other.map_or(lv, |v| v * f64::signum(lv)), if r.starts_with('B') { B } else { -1.0 }, r)
@@ -144,7 +172,7 @@ fn rows(t: &Tab, sym: &str, hold: usize) -> Option<Vec<(f64, f64, &'static str)>
 }
 
 const ENTRY: &str = "E|ORB: buy or sell at today's open plus or minus the printed level when the day's range reaches it, filled at the level; buy / sell as printed per market and level (side = 0); side = ±1 overrides. row = the printed row: 1 = open + the larger level, 2 = open + the smaller, 3 = open − the smaller, 4 = open − the larger.";
-const EXIT: &str = "X|Exit on the close of the entry day; no stops, so each level is its own test (printed p.123).";
+const EXIT: &str = "X|Exit on the close of the entry day (with parameter hold: that many days later; overlapping trades are each counted); no stops, so each level is its own test (printed p.123).";
 const PRINTED: &str = "Book figures are per market, one contract, no costs: trades, % winners, average win $, average loss $, gross $. Gap to the book (R4 #1294): over all these other-market cards our runs, compared over the printed years the contract data covers, win about 7 points less often (median) with about 1.2 times as many trades (counts scaled to the covered years); causes not proven.";
 
 fn notes() -> &'static [(&'static [&'static str], &'static str)] {
@@ -152,8 +180,18 @@ fn notes() -> &'static [(&'static [&'static str], &'static str)] {
     N.get_or_init(|| {
         let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
         let mut v: Vec<_> = TABS.iter().map(|t| {
-            let mut n = format!("{PRINTED} Printed {}. Levels in quote units, larger/smaller:", t.page);
-            for (m, text) in MKTS.iter().zip(t.m) { n += &format!(" {} {}/{}: {}.", m.0, m.1, m.2, text.replace('|', "; ")); }
+            let mut n = format!("{PRINTED} Printed {}.", t.page);
+            if multi(t) {
+                n += " Parameter hold picks the exit column (0, 1, 2, 5 days); @ = level in quote units where it differs from the market's usual one.";
+                if t.pat == Pat::Bnr2 { n += " As printed, beans +10 has identical figures for hold 0 and 2."; }
+                else { n += " As printed, the beans table repeats many 2 Bar NR figures and labels the 107-trade sell row -10 and the 52-trade row -5, so its labels look swapped (both rows sell). Bonds 1987-89 night session omitted (second table) is not coded."; }
+                for (m, text) in MKTS.iter().zip(t.m).filter(|x| !x.1.is_empty()) {
+                    for (h, col) in HOLDS.iter().zip(text.split(';')) { n += &format!(" {} hold {h}: {}.", m.0, col.replace('|', "; ")); }
+                }
+            } else {
+                n += " Levels in quote units, larger/smaller:";
+                for (m, text) in MKTS.iter().zip(t.m) { n += &format!(" {} {}/{}: {}.", m.0, m.1, m.2, text.replace('|', "; ")); }
+            }
             if t.pat == Pat::Id { n += &format!(" Eurodollar held 1, 2, 3 days (p.128, parameter hold): {}.", GE_HOLD.join(" / ").replace('|', "; ")); }
             let rules: &'static [&'static str] = Box::leak(vec![t.def, ENTRY, EXIT].into_boxed_slice());
             (rules, leak(n))
@@ -183,6 +221,7 @@ pub(super) fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, max| ParamDef { key, label, def, min: if key == "side" { -1. } else if key == "row" { 1. } else { 0. }, max, step: 1. };
     let dr1 = id == DR1_ID;
     let mut v = vec![p("row", "Printed row (level)", if dr1 { 1. } else { 2. }, if dr1 { 12. } else { 4. }), p("side", "Side: 0 = as printed, 1 buy, −1 sell", 0., 1.)];
+    if TABS.iter().any(|t| t.id == id && multi(t)) { v.push(p("hold", "Exit: close N days after the entry day (printed: 0, 1, 2, 5; side follows the column)", 0., 5.)); }
     if id == "tcdt_id_mkt" { v.push(p("hold", "Exit: close N days after the entry day (printed for eurodollar: 1, 2, 3)", 0., 10.)); }
     Some(v)
 }
@@ -198,7 +237,13 @@ pub(super) fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Opti
     let (row, over, hold) = ((g("row").round().max(1.0) as usize) - 1, g("side"), g("hold").max(0.0) as usize);
     let tab = TABS.iter().find(|t| t.id == id);
     let (lvl, printed, doji, r1) = match tab {
-        Some(t) => { let (l, s, _) = rows(t, sym, hold)?.get(row).copied()?; (l, s, 0.0, 0.0) }
+        Some(t) => {
+            let Some((l, s, _)) = rows(t, sym, hold).and_then(|r| r.get(row).copied()) else {
+                crate::fut1::refuse("not_testable: the book prints no such table row for this market (2 and 3 Bar NR: bonds, beans, cattle, eurodollar, yen, crude, gold; exits 0, 1, 2, 5 days)".into());
+                return Some(vec![]);
+            };
+            (l, s, 0.0, 0.0)
+        }
         None => {
             let Some(r) = DR1.iter().filter(|r| r.0 == sym).nth(row) else {
                 crate::fut1::refuse("not_testable: the Doji/R1 table has no such row for this market (bonds 1-7, beans 1-12, no other market)".into());
@@ -216,7 +261,7 @@ pub(super) fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Opti
             match t.pat {
                 Pat::Doji => dj(),
                 Pat::DojiNr4 => dj() && pat_ok(x, Pat::Nr4, j, 0.0, 0.0, 0, tol),
-                other => pat_ok(x, other, j, 0.0, 0.0, 0, tol),
+                other => pat_ok(x, other, j, 0.0, 0.0, 20, tol),
             }
         }
         None => (doji == 0.0 || (x.o[j] - x.c[j]).abs() < doji - tol) && (r1 == 0.0 || rng(x, j) < r1 - tol),
@@ -246,8 +291,10 @@ mod tests {
     fn printed_rows_are_well_formed() {
         let cat = crate::books::tcdt::catalogue();
         for (id, _) in ids() { assert_eq!(cat.iter().filter(|d| d.id == id).count(), 1, "{id}"); }
-        for t in TABS { for m in MKTS { let r = rows(t, m.0, 0).unwrap(); assert_eq!(r.len(), 4, "{} {}", t.id, m.0);
-            for (_, _, s) in r { assert!((s.starts_with('B') || s.starts_with('S')) && s[1..].split(' ').filter(|n| n.parse::<u32>().is_ok()).count() == 5, "{} {} {s}", t.id, m.0); } } }
+        for t in TABS { for (k, m) in MKTS.iter().enumerate() { for &h in HOLDS.iter().take(if multi(t) { 4 } else { 1 }) {
+            if t.m[k].is_empty() { assert!(rows(t, m.0, h).is_none()); continue; }
+            let r = rows(t, m.0, h).unwrap(); assert_eq!(r.len(), 4, "{} {}", t.id, m.0);
+            for (_, _, s) in r { assert!((s.starts_with('B') || s.starts_with('S')) && s[1..].split(' ').filter(|n| n.parse::<u32>().is_ok()).count() == 5, "{} {} {s}", t.id, m.0); } } } }
         assert!(DR1.iter().filter(|r| r.0 == "&ZB").count() == 7 && DR1.iter().filter(|r| r.0 == "&ZS").count() == 12);
     }
     #[test]
