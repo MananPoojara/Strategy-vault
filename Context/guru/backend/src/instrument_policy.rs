@@ -1571,6 +1571,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     // R4 #984 ADD 2 / #962: single stocks refused, the order inside the day decides over 5 % of their trades
     if def.id=="kzmzn_key_rev" {return requirement("index_or_etf",&["index","etf"],"Not published for single stocks: the stop and the sell limit are both reached within one day in 5.7 % of US stock trades and 7.2 % of India stock trades (limit 5 %), and daily prices do not show which came first. Indices and ETFs only.");}
     if let (Some(a),"ovmig")=(admission(def),def.book) {let mut p=requirement("etf_or_stock",&["etf","individual_stock"],a.basis);p.preferred_basket=Some("nifty50");p.market_adaptation=true;return p;} // REV-1219l: no cash indices, their volume column has no instrument behind it
+    if let (Some(a),"swhot_high52")=(admission(def),def.id) {return requirement("individual_stock",&["individual_stock"],a.basis);} // p.218-219: stocks by their own share volume
+    if let (Some(a),"swhot_pcr")=(admission(def),def.id) {return requirement("index_or_etf",&["index","etf"],a.basis);} // a market-wide ratio
     if let Some(a)=admission(def) {let mut p=requirement("index_etf_or_stock",&["index","etf","individual_stock"],a.basis);p.preferred_basket=Some("nifty50");p.market_adaptation=true;return p;} // per-book ADMISSION table
     if let Some(p)=schaap_policy(def) {return p;} // Schaap block
     if let Some(p)=dgagne_policy(def) {return p;} // Dave Gagné block
@@ -2415,6 +2417,10 @@ mod tests {
                     assert!(check(d,"basket:us_sp500_past:USH-199706",true).is_none());
                     continue;
                 }
+                if d.id=="swhot_high52" { // p.218-219: a stock chosen by its own share volume
+                    assert_eq!(policy(d).requirement,"individual_stock");
+                    continue;
+                }
                 if d.id=="atm01_beta" { // R4 #442: stock-only rule (beta against the market index): refused on indices and ETFs, admitted on actual stocks
                     assert_eq!(policy(d).requirement,"individual_stock");
                     for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
@@ -2448,7 +2454,7 @@ mod tests {
                     assert!(check(d,"AAPL",true).is_some());
                     continue;
                 }
-                if d.id.starts_with("capttm_haurlan") { // market breadth times an index or index ETF, never one stock
+                if d.id.starts_with("capttm_haurlan") || d.id=="swhot_pcr" { // market breadth times an index or index ETF, never one stock
                     assert_eq!(policy(d).requirement,"index_or_etf");
                     assert!(check(d,"AAPL",true).is_some());
                     continue;

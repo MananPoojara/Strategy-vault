@@ -42,7 +42,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "swmfst_swing" => ("swmfst_swing", "Wirrick swing trade set-up", "2-day pull-back / 50 / 20"),
-        _ if id.starts_with("swmfst_") || id.starts_with("swhoi_") || id.starts_with("swhot_") => ("swirrick_nt", "Wirrick (held)", "-"),
+        _ if id.starts_with("swmfst_") || id.starts_with("swhoi_") || id == "swhot_charts" => ("swirrick_nt", "Wirrick (held)", "-"),
         _ => return None,
     })
 }
@@ -55,7 +55,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("trigger", "Trigger: high/low of the last N days (book: 1, conservative 2-3)", 1., 1., 3., 1.),
             p("exit_ma", "Trailing average (days; book: 20, also 18 or 10)", 20., 5., 50., 1.),
             p("side", "Sides (0 both, 1 long only, -1 short only)", 0., -1., 1., 1.)],
-        _ if id.starts_with("swmfst_") || id.starts_with("swhoi_") || id.starts_with("swhot_") => vec![],
+        _ if id.starts_with("swmfst_") || id.starts_with("swhoi_") || id == "swhot_charts" => vec![],
         _ => return None,
     })
 }
@@ -140,7 +140,7 @@ mod tests {
 // Admission only for the module REVIEWED lists (authors/wirrick/admission/SOURCE-CONTRACT.md); kept in one block to merge.
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"swmfst"|"swhoi"|"swhot") && (crate::books::swirrick::reviewed(def.id)),
+    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"swmfst"|"swhoi") && (crate::books::swirrick::reviewed(def.id)),
     label: "Steve Wirrick taught this set-up on US stocks traded with options; runs on the stock and index prices of indices, ETFs and stocks, US and India, are a declared application, not the author's test. Cash-index shorts are hypothetical exposure.",
     basis: "Steve Wirrick, Make a Fortune Swing Trading! (2003), The Swing Trade Set-up (p.38, 43, 50-53, 58): pull-back of two closes in a row above the 50-day average, next-day break of the set-up high, stop below the set-up low, close below the 20-day average exits; bearish mirror. Reviewed in authors/wirrick/admission/SOURCE-CONTRACT.md with independent chronological ledgers; no costs.",
 };
