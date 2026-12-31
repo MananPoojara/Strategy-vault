@@ -90,7 +90,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { id: FILL, name: "Gap and trap: gap up, sell-off, buy the break of the opening high (day trade)", group: "Yu · Underground Level 2 (day trades)", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "E|A stock gaps above the previous close, hits the day's high on the open and sells off; buy when the opening high is broken again (D001140 pdf p.37-38, 93).",
             "X|Out by the close; the page prints no stop.",
-        ], notes: FILL_NOTE },
+        ], notes: FILL_NOTE, claim: None },
         StrategyDef { id: GAP, name: "Gap play: buy a close at the day's high on volume, sell the next open", group: "Yu · Trading Full Circle (gap plays)", session: 0, dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, notes: GAP_NOTE, claim: None, rules: &[
             "E|\"When a stock closes at or just short of its intraday high on volume, then we consider it a potential gap play\" (D001140 pdf p.61): buy at that close.",
             "X|Sell the next morning, at the next open (p.61-62).",
