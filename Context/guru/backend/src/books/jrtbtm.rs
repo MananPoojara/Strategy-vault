@@ -170,12 +170,13 @@ fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>, 
         if let Some(yday) = three_day {
             let (hh, ll) = if yday { (x.h[i - 1], x.l[i - 1]) } else { (x.h[i - 3].max(x.h[i - 2]).max(x.h[i - 1]), x.l[i - 3].min(x.l[i - 2]).min(x.l[i - 1])) };
             let op = m[0].o;
-            s.lv = [if op >= hh + tick { f64::NAN } else { hh + tick }, if op <= ll - tick { f64::NAN } else { ll - tick }];
+            let (up, dn) = (snap(hh + tick), snap(ll - tick));
+            s.lv = [if op >= up { f64::NAN } else { up }, if op <= dn { f64::NAN } else { dn }];
         }
         let mut prev = m[0].o;
         for (k, b) in v.iter().enumerate() {
             s.stops = if k == 0 { [f64::NAN; 2] } else { [v[k - 1].l - tick, v[k - 1].h + tick] };
-            if scalp { s.stops = s.stops.map(snap); }
+            s.stops = s.stops.map(snap);
             if let Some(q) = s.pos.as_mut() { q.stop = s.stops[if q.d > 0.0 { 0 } else { 1 }]; }
             // TNT I p.60/p.64: no entry when the bar opens at or past the order
             if scalp { if b.o >= s.lv[0] { s.lv[0] = f64::NAN; } if b.o <= s.lv[1] { s.lv[1] = f64::NAN; } }
@@ -201,8 +202,8 @@ fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>, 
                         if run(true) && b.c < b.o && b.o > v[k - 1].o { s.lv[1] = snap(l(k) - tick); }
                         continue;
                     }
-                    if l(k - 3) < l(k - 2) && l(k - 2) < l(k - 1) && l(k - 1) < l(k) { s.lv[0] = h(k) + tick; }
-                    if h(k - 3) > h(k - 2) && h(k - 2) > h(k - 1) && h(k - 1) > h(k) { s.lv[1] = l(k) - tick; }
+                    if l(k - 3) < l(k - 2) && l(k - 2) < l(k - 1) && l(k - 1) < l(k) { s.lv[0] = snap(h(k) + tick); }
+                    if h(k - 3) > h(k - 2) && h(k - 2) > h(k - 1) && h(k - 1) > h(k) { s.lv[1] = snap(l(k) - tick); }
                 }
             }
         }
