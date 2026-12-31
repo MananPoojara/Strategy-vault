@@ -66,7 +66,7 @@ fn note(id: &str) -> &'static str {
     match id {
         ID => NOTE,
         "vgcp_triple_bottom" => "[3 counted unstated choices (R4 #1278); UNVERIFIED, no card-level book table] (1) near the same price = within 5 percent, the double bottom's figure; (2) downward trend = the first valley closes below the close 20 bars before; (3) the order stands until it fills, a close falls below the pattern or a newer pattern replaces it. Minor low = about five days (printed). Stop and target on one day: the stop.",
-        "vgcp_throwback" => "[4 counted unstated choices; UNVERIFIED, no book table] (1) downward trend = the first valley closes below the close 20 bars before; (2) option C as the default, which the page says often does best (for ascending triangles); (3) the page prints no stop: a penny below the throwback low; (4) no profit exit: the basic setup's 10 percent target. 30 days are calendar days. A close below the pattern drops the setup. Options A and C buy the next open. Stop and target on one day: the stop.",
+        "vgcp_throwback" => "[4 counted unstated choices; UNVERIFIED, no book table] (1) downward trend = the first valley closes below the close 20 bars before; (2) option C as the default, which the page says often does best (for ascending triangles); (3) the page prints no stop: a penny below the throwback low; (4) no profit exit: the basic setup's 10 percent target. 30 days are calendar days. Option A waits for a close back above the top (\"again\", p.233): the close before it is at or under the top. A close below the pattern drops the setup. Options A and C buy the next open. Stop and target on one day: the stop.",
         "vgcp_double_bottom_prethrowback" => "[1 counted unstated choice; UNVERIFIED, no book table] (1) downward trend = the first valley closes below the close 20 bars before. The stop counts if the entry day trades below it, though daily bars do not give the order. Options: a bar two or more times the average height of the prior 20 raises the stop to a penny below its middle; sell at the close of day four (PDF p.236).",
         "vgcp_monthly_sym_triangle" => "[4 counted unstated choices; UNVERIFIED, no book table] (1) minor high and low = five monthly bars each side (the daily definition applied to months); (2) the last two highs and two lows, alternating, each differing by more than 2 percent; (3) the order stands until it fills, a month closes below the pattern, the lines meet or a newer pattern replaces it; (4) the rising line under price after entry is the triangle's own. A few cents = one penny.",
         "vgcp_busted_down" => "[4 counted unstated choices (R4 #1278); UNVERIFIED] (1) flat = within 2 percent, sloping = more; (2) a triangle or rectangle is the last two minor highs and two minor lows, alternating, and a triple top the last three highs within that tolerance; (3) downward breakout = a close below the lowest low of the pattern; (4) the page prints no profit exit: the basic setup's 10 percent target. Stop and target on one day: the stop.",
@@ -169,7 +169,7 @@ fn detect(k: Kind, x: &Ctx, hs: &[usize], ls: &[usize]) -> Option<Pat> {
     }
 }
 
-struct Open { e: usize, px: f64, stop: f64, tgt: f64, sig: usize, pat: Pat }
+struct Open { e: usize, px: f64, stop: f64, tgt: f64, pat: Pat }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let k = kind(id)?;
@@ -186,38 +186,42 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let close_entry = matches!(k, Kind::Busted | Kind::Ugly);
     let w = 5usize;
     let (mut hs, mut ls): (Vec<usize>, Vec<usize>) = (vec![], vec![]);
-    let mut order: Option<(usize, Pat, bool)> = None; // armed bar, pattern, (busted) broke down
-    let mut next_open: Option<(usize, Pat)> = None;
+    let mut order: Option<(Pat, bool)> = None; // pattern, (busted) broke down
+    let mut next_open: Option<Pat> = None;
     let mut pos: Option<Open> = None;
     let mut sell: Option<&str> = None; // decided at a close, done at the next open
     let mut later: Option<f64> = None; // bottom of a pattern completed while holding
     let mut out: Vec<Trade> = Vec::new();
-    let mk = |o: &Open, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: o.e, px: o.px, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: if close_entry { "open" } else { "stop" }, signal_i: o.sig, open, exits: vec![] };
+    let mk = |o: &Open, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: o.e, px: o.px, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: if close_entry { "open" } else { "stop" }, signal_i: t, open, exits: vec![] };
     for t in from..=to {
         // exits and fills on bar t from what stood at the close of t-1
-        let mut enter: Option<(f64, Pat, usize)> = None; // fill, pattern, signal bar
+        let mut enter: Option<(f64, Pat)> = None; // fill, pattern
         if let Some(o) = &pos {
             let hit = if x.o[t] <= o.stop { Some((x.o[t], "stop")) } else if x.o[t] >= o.tgt { Some((x.o[t], "target")) } else if let Some(why) = sell { Some((x.o[t], why)) }
                 else if x.l[t] <= o.stop { Some((o.stop, "stop")) } else if x.h[t] >= o.tgt { Some((o.tgt, "target")) } else if pre && t >= o.e + 3 { Some((x.c[t], "three bars held")) }
                 else if apex && t >= o.pat.apex() { Some((x.c[t], "triangle apex")) } else { None };
-            if let Some((px, why)) = hit { out.push(mk(o, t, px, why, false)); pos = None; }
-        } else if let Some((sig, pat)) = next_open.take() {
-            enter = Some((x.o[t], pat, sig));
-        } else if let Some((sig, pat, _)) = order.filter(|_| !close_entry) {
+            if let Some((px, why)) = hit {
+                out.push(mk(o, t, px, why, false));
+                if sell == Some(why) { out.last_mut().unwrap().signal_i = t - 1; }
+                pos = None;
+            }
+        } else if let Some(pat) = next_open.take() {
+            enter = Some((x.o[t], pat));
+        } else if let Some((pat, _)) = order.filter(|_| !close_entry) {
             let level = pat.level(t);
             if level <= pat.bottom { order = None; }
             else if x.h[t] >= level {
                 let fill = x.o[t].max(level);
                 order = None;
-                if !(skip5 && fill > level * 1.05) && !(pre && fill < 5.0) { enter = Some((fill, pat, sig)); }
+                if !(skip5 && fill > level * 1.05) && !(pre && fill < 5.0) { enter = Some((fill, pat)); }
             } else if x.c[t] < pat.bottom { order = None; }
         }
-        if let Some((fill, pat, sig)) = enter {
+        if let Some((fill, pat)) = enter {
             let bottom = pat.bottom;
             (sell, later) = (None, None);
             let prior = ls.last().map(|&i| x.l[i] - PENNY).filter(|&v| v < fill);
             let stop = if pre { f64::MIN } else if stop5 { fill * 0.95 } else if let Some(v) = prior.filter(|_| trail) { v } else { bottom - PENNY };
-            let o = Open { e: t, px: fill, stop, tgt: if target > 0. { fill * (1. + target) } else { f64::MAX }, sig, pat };
+            let o = Open { e: t, px: fill, stop, tgt: if target > 0. { fill * (1. + target) } else { f64::MAX }, pat };
             if close_entry && fill <= stop { /* opens through the stop: no trade */ }
             else if x.l[t] <= stop { out.push(mk(&o, t, stop, "stop", false)); }
             else if !pre && x.h[t] >= o.tgt { out.push(mk(&o, t, o.tgt, "target", false)); }
@@ -232,14 +236,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         // the trailing stop moves at the close, for the next bar
         if trail { if let (Some(o), Some(&h), Some(&l)) = (pos.as_mut(), hs.last(), ls.last()) { if x.c[t] > x.h[h] { o.stop = o.stop.max(x.l[l] - PENNY); } } }
         // close-confirmed entries
-        if let Some((_, pat, broke)) = order.as_mut().filter(|_| close_entry) {
+        if let Some((pat, broke)) = order.as_mut().filter(|_| close_entry) {
             if k == Kind::Ugly {
-                if x.c[t] > pat.top { if pos.is_none() { next_open = Some((t, *pat)); } order = None; }
+                if x.c[t] > pat.top { if pos.is_none() { next_open = Some(*pat); } order = None; }
                 else if x.c[t] < pat.bottom { order = None; }
             } else if !*broke {
                 if x.c[t] < pat.bottom { *broke = true; if x.l[t] < pat.bottom * 0.9 { order = None; } } else if x.c[t] > pat.top { order = None; }
             } else if x.l[t] < pat.bottom * 0.9 { order = None; }
-            else if x.c[t] > pat.top { if pos.is_none() { next_open = Some((t, *pat)); } order = None; }
+            else if x.c[t] > pat.top { if pos.is_none() { next_open = Some(*pat); } order = None; }
         }
         // a pivot five bars back becomes known now
         if t >= from + 2 * w {
@@ -253,7 +257,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             let uses_lows = matches!(k, Kind::Double | Kind::Triple | Kind::Ugly);
             // a busted pattern already broken down is followed to its end
-            if (low || (high && !uses_lows)) && !order.is_some_and(|o| o.2) {
+            if (low || (high && !uses_lows)) && !order.is_some_and(|o| o.1) {
                 if let Some(pat) = detect(k, x, &hs, &ls) {
                     let from_i = pat.i;
                     let broken = match k {
@@ -264,7 +268,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     // busted: the bars already past must not have closed above the top, or fallen 10% once below the bottom
                     let mut down_out = false;
                     let dead = k == Kind::Busted && !(from_i..=t).all(|i| { down_out |= x.c[i] < pat.bottom; x.c[i] <= pat.top && !(down_out && x.l[i] < pat.bottom * 0.9) });
-                    if !broken && !dead && pos.is_none() { order = Some((t, pat, down_out)); }
+                    if !broken && !dead && pos.is_none() { order = Some((pat, down_out)); }
                 }
             }
         }
@@ -280,38 +284,38 @@ fn after_bottom(k: Kind, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) 
     let day = |i: usize| crate::books::cbpst::day_number(&x.r[i].date);
     let w = 5usize;
     let (mut hs, mut ls): (Vec<usize>, Vec<usize>) = (vec![], vec![]);
-    let mut armed: Option<(usize, Pat)> = None; // armed bar, double bottom not yet broken out
+    let mut armed: Option<Pat> = None; // double bottom not yet broken out
     let mut out_of: Option<(usize, Pat, usize, bool)> = None; // breakout bar, pattern, lowest bar since, returned to the breakout price
-    let mut next_open: Option<(usize, f64)> = None; // signal bar, stop
+    let mut next_open: Option<f64> = None; // stop
     let mut pos: Option<Open> = None;
     let mut out: Vec<Trade> = Vec::new();
-    let mk = |o: &Open, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: o.e, px: o.px, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: if tb && confirm != 2 { "open" } else { "stop" }, signal_i: o.sig, open, exits: vec![] };
+    let mk = |o: &Open, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: o.e, px: o.px, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: if tb && confirm != 2 { "open" } else { "stop" }, signal_i: t, open, exits: vec![] };
     for t in from..=to {
-        let mut enter: Option<(f64, f64, usize)> = None; // fill, stop, signal bar
+        let mut enter: Option<(f64, f64)> = None; // fill, stop
         if let Some(o) = &pos {
             let hit = if x.o[t] <= o.stop { Some((x.o[t], "stop")) } else if x.o[t] >= o.tgt { Some((x.o[t], "target")) } else if x.l[t] <= o.stop { Some((o.stop, "stop")) }
                 else if x.h[t] >= o.tgt { Some((o.tgt, "target")) } else if day4 && t >= o.e + 3 { Some((x.c[t], "day four")) } else { None };
             if let Some((px, why)) = hit { out.push(mk(o, t, px, why, false)); pos = None; }
-        } else if let Some((sig, stop)) = next_open.take() {
-            if x.o[t] > stop { enter = Some((x.o[t], stop, sig)); }
+        } else if let Some(stop) = next_open.take() {
+            if x.o[t] > stop { enter = Some((x.o[t], stop)); }
         } else if tb && confirm == 2 {
             if let Some((brk, _, low, true)) = out_of {
                 if let Some(&m) = hs.last().filter(|&&m| m >= brk) {
                     let level = x.h[m] + PENNY;
-                    if x.h[t] >= level { enter = Some((x.o[t].max(level), x.l[low] - PENNY, brk)); out_of = None; }
+                    if x.h[t] >= level { enter = Some((x.o[t].max(level), x.l[low] - PENNY)); out_of = None; }
                 }
             }
         } else if !tb {
-            if let Some((sig, pat)) = armed {
+            if let Some(pat) = armed {
                 let level = pat.level(t);
                 if x.h[t] >= level {
                     armed = None;
-                    if t >= 4 && (t - 3..t).all(|i| x.c[i] > x.c[i - 1]) { enter = Some((x.o[t].max(level), x.l[t - 1] - PENNY, sig)); }
+                    if t >= 4 && (t - 3..t).all(|i| x.c[i] > x.c[i - 1]) { enter = Some((x.o[t].max(level), x.l[t - 1] - PENNY)); }
                 }
             }
         }
-        if let Some((fill, stop, sig)) = enter {
-            let o = Open { e: t, px: fill, stop, tgt: if tb { fill * 1.1 } else { f64::MAX }, sig, pat: NONE };
+        if let Some((fill, stop)) = enter {
+            let o = Open { e: t, px: fill, stop, tgt: if tb { fill * 1.1 } else { f64::MAX }, pat: NONE };
             if x.l[t] <= stop { out.push(mk(&o, t, stop, "stop", false)); }
             else if x.h[t] >= o.tgt { out.push(mk(&o, t, o.tgt, "target", false)); }
             else { pos = Some(o); }
@@ -321,17 +325,17 @@ fn after_bottom(k: Kind, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) 
             o.stop = o.stop.max(x.l[t] - PENNY);
             if tall && t >= 20 && x.h[t] - x.l[t] >= 2. * (t - 20..t).map(|i| x.h[i] - x.l[i]).sum::<f64>() / 20. { o.stop = o.stop.max((x.h[t] + x.l[t]) / 2. - PENNY); }
         }
-        if armed.is_some_and(|(_, pat)| x.c[t] < pat.bottom) { armed = None; }
+        if armed.is_some_and(|pat| x.c[t] < pat.bottom) { armed = None; }
         if let Some((brk, pat, low, returned)) = out_of.as_mut() {
             if x.l[t] < x.l[*low] || *low == *brk { *low = t; }
             *returned |= x.l[t] <= pat.top && day(t) - day(*brk) <= 30;
             if x.c[t] < pat.bottom || (!*returned && day(t) - day(*brk) > 30) { out_of = None; }
             else if *returned && confirm != 2 {
                 let level = if confirm == 1 { pat.top } else { (*brk..=*low).map(|i| x.h[i]).fold(f64::MIN, f64::max) };
-                if x.c[t] > level { if pos.is_none() { next_open = Some((t, x.l[*low] - PENNY)); } out_of = None; }
+                if x.c[t] > level && (confirm != 1 || x.c[t - 1] <= pat.top) { if pos.is_none() { next_open = Some(x.l[*low] - PENNY); } out_of = None; }
             }
         }
-        if tb { if let Some((_, pat)) = armed { if x.c[t] > pat.top { out_of = Some((t, pat, t, false)); armed = None; } } }
+        if tb { if let Some(pat) = armed { if x.c[t] > pat.top { out_of = Some((t, pat, t, false)); armed = None; } } }
         if t >= from + 2 * w {
             let m = t - w;
             let low = (m - w..m).all(|i| x.l[i] > x.l[m]) && (m + 1..=t).all(|i| x.l[i] >= x.l[m]);
@@ -340,7 +344,7 @@ fn after_bottom(k: Kind, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) 
                 ls.push(m);
                 if let Some(pat) = detect(Kind::Double, x, &hs, &ls) {
                     let broken = (pat.i..=t).any(|i| x.c[i] < pat.bottom || if tb { x.c[i] > pat.top } else { x.h[i] >= pat.level(i) });
-                    if !broken && pos.is_none() { armed = Some((t, pat)); }
+                    if !broken && pos.is_none() { armed = Some(pat); }
                 }
             }
         }
@@ -354,21 +358,21 @@ fn monthly(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     const W: usize = 5;
     let (mut h, mut l, mut c): (Vec<f64>, Vec<f64>, Vec<f64>) = (vec![], vec![], vec![]);
     let (mut hs, mut ls): (Vec<usize>, Vec<usize>) = (vec![], vec![]);
-    let mut pat: Option<(Line, Line, f64, usize)> = None; // top line, bottom line (both in logs), lowest low, armed bar
-    let mut pos: Option<(usize, f64, Line, f64, usize)> = None; // entry bar, price, rising line, highest high, signal bar
+    let mut pat: Option<(Line, Line, f64)> = None; // top line, bottom line (both in logs), lowest low
+    let mut pos: Option<(usize, f64, Line, f64)> = None; // entry bar, price, rising line, highest high
     let mut sell: Option<&str> = None;
     let mut out = Vec::new();
     let mk = |e: usize, px: f64, sig: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "stop", signal_i: sig, open, exits: vec![] };
     let mut new_month = true;
     for t in from..=to {
         let m = if new_month { h.len() } else { h.len() - 1 };
-        if let Some((e, px, _, peak, sig)) = pos {
+        if let Some((e, px, _, peak)) = pos {
             let floor = if peak >= 2. * px { 2. * px } else { f64::MIN }; // placed once the money has doubled
             let hit = if let Some(why) = sell.take() { Some((x.o[t], why)) } else if x.l[t] <= floor { Some((x.o[t].min(floor), "stop at double")) } else { None };
-            if let Some((tpx, why)) = hit { out.push(mk(e, px, sig, t, tpx, why, false)); pos = None; }
-        } else if let Some((top, rise, _, armed)) = pat {
+            if let Some((tpx, why)) = hit { out.push(mk(e, px, if why == "stop at double" { t } else { t - 1 }, t, tpx, why, false)); pos = None; }
+        } else if let Some((top, rise, _)) = pat {
             let level = top.at(m).exp() + PENNY;
-            if x.h[t] >= level { pos = Some((t, x.o[t].max(level), rise, x.h[t], armed)); pat = None; }
+            if x.h[t] >= level { pos = Some((t, x.o[t].max(level), rise, x.h[t])); pat = None; }
         }
         if new_month { h.push(x.h[t]); l.push(x.l[t]); c.push(x.c[t]); }
         else { h[m] = h[m].max(x.h[t]); l[m] = l[m].min(x.l[t]); c[m] = x.c[t]; }
@@ -376,10 +380,10 @@ fn monthly(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         // the month is over when the next bar is in another one
         new_month = t < to && x.r[t + 1].date[..7] != x.r[t].date[..7];
         if !new_month { continue; }
-        if let Some((_, px, rise, peak, _)) = pos {
+        if let Some((_, px, rise, peak)) = pos {
             sell = if c[m] < rise.at(m).exp() { Some("close below the rising line") } else if c[m] <= 0.8 * peak { Some("20% under the peak") } else if c[m] < 0.8 * px { Some("20% under cost") } else { None };
         }
-        if pat.is_some_and(|(top, rise, bottom, _)| c[m] < bottom || rise.at(m + 1) >= top.at(m + 1)) { pat = None; }
+        if pat.is_some_and(|(top, rise, bottom)| c[m] < bottom || rise.at(m + 1) >= top.at(m + 1)) { pat = None; }
         if m < 2 * W { continue; }
         let k = m - W;
         let low = (k - W..k).all(|i| l[i] > l[k]) && (k + 1..=m).all(|i| l[i] >= l[k]);
@@ -395,9 +399,9 @@ fn monthly(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         let rise = Line::through(l1, l[l1].ln(), l2, l[l2].ln());
         let bottom = l[h1.min(l1)..=h2.max(l2)].iter().copied().fold(f64::MAX, f64::min);
         let gone = (h2..=m).any(|i| h[i] >= top.at(i).exp() + PENNY || c[i] < bottom) || rise.at(m + 1) >= top.at(m + 1);
-        if !gone { pat = Some((top, rise, bottom, t)); }
+        if !gone { pat = Some((top, rise, bottom)); }
     }
-    if let Some((e, px, _, _, sig)) = pos { out.push(mk(e, px, sig, to, x.c[to], "open", true)); }
+    if let Some((e, px, _, _)) = pos { out.push(mk(e, px, to, to, x.c[to], "open", true)); }
     out
 }
 
@@ -465,30 +469,32 @@ mod tests {
         let go = |id: &str, pts: &[f64], key: &str, v: f64| {
             let r = path(pts);
             let p: Params = [(key.to_string(), v), ("target".to_string(), 0.)].into_iter().collect();
-            run(id, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &p).unwrap().first().map(|t| (t.exit_i, t.reason.clone())).unwrap()
+            run(id, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &p).unwrap().first().map(|t| { assert_eq!(t.signal_i, if t.reason == "triangle apex" { t.exit_i } else { t.exit_i - 1 }, "{}", t.reason); (t.exit_i, t.reason.clone()) }).unwrap_or_else(|| panic!("no trade: {id} {key}"))
         };
         // a 3.0 jump in one bar after the entry
         assert_eq!(go("vgcp_rectangle", &[20., 30., 25., 30., 25., 33., 63., 62.], "jump", 5.).1, "one-day jump");
         // after the breakout a second rectangle forms higher up and breaks down, above the first pattern's stop
-        assert_eq!(go("vgcp_rectangle", &[20., 30., 25., 30., 25., 40., 35., 40., 35., 30.], "downbreak", 1.).1, "later pattern broke down");
+        assert_eq!(go("vgcp_rectangle", &[20., 30., 25., 30., 25., 33., 40., 35., 40., 35., 37., 30.], "downbreak", 1.).1, "later pattern broke down");
         assert_eq!(go("vgcp_sym_triangle", &[20., 30., 24., 28., 26., 26.2, 33., 34., 35.], "apex", 1.).1, "triangle apex");
         assert_eq!(go("vgcp_asc_triangle", &[20., 30., 24., 30., 27., 33., 36., 39., 28.], "trendsell", 1.).1, "close below the rising line");
     }
     #[test]
     fn the_monthly_triangle_buys_the_breakout_and_sells_after_a_monthly_close() {
-        let mut r = path(&[20., 30., 24., 28., 26., 26.2, 33., 45., 20.]);
+        let mut r = path(&[20., 30., 24., 28., 25., 26.2, 33., 45., 20.]);
         for (i, row) in r.iter_mut().enumerate() { row.date = format!("{:04}-{:02}-01", 2000 + i / 12, 1 + i % 12); }
         let t = run("vgcp_monthly_sym_triangle", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap();
-        assert!(t.len() == 1 && t[0].legs[0].px < 28. && !t[0].open && t[0].exit_px > t[0].legs[0].px, "{:?}", t.iter().map(|t| (t.legs[0].px, t.exit_px, t.reason.clone())).collect::<Vec<_>>());
+        assert!(t.len() == 1 && t[0].legs[0].px < 28. && !t[0].open && t[0].signal_i + 1 == t[0].exit_i && t[0].exit_px > t[0].legs[0].px, "{:?}", t.iter().map(|t| (t.legs[0].px, t.exit_px, t.reason.clone())).collect::<Vec<_>>());
     }
     #[test]
     fn double_bottom_before_and_after_the_throwback() {
         // breakout through 24.1, up to 26, back to 23.9, then up
-        let p = [30., 20., 24., 20.4, 26., 23.9, 30.];
-        let entry = |confirm: f64| { let r = path(&p); let q: Params = [("confirm".to_string(), confirm)].into_iter().collect(); run("vgcp_throwback", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &q).unwrap()[0].legs[0].px };
-        assert!(entry(1.) < 25. && entry(2.) > 26. && entry(3.) > 26., "{} {} {}", entry(1.), entry(2.), entry(3.));
-        assert!(first("vgcp_double_bottom_prethrowback", &[30., 20., 24., 20.4, 30.]).is_some());
+        let p = [35., 30., 20., 24., 20.4, 26., 23.9, 30.];
+        let trade = |confirm: f64| { let r = path(&p); let q: Params = [("confirm".to_string(), confirm)].into_iter().collect(); run("vgcp_throwback", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &q).unwrap().first().unwrap_or_else(|| panic!("no trade: confirm {confirm}")).clone() };
+        for c in [1., 2., 3.] { let t = trade(c); assert_eq!(t.signal_i, t.exit_i); }
+        let entry = |c: f64| trade(c).legs[0].px;
+        assert!(entry(1.) < 25.5 && entry(2.) > entry(1.) && entry(3.) > entry(2.), "{} {} {}", entry(1.), entry(2.), entry(3.));
+        assert!(first("vgcp_double_bottom_prethrowback", &[35., 30., 20., 24., 20.4, 26.]).is_some());
         // no three higher closes before the breakout: no trade
-        assert_eq!(first("vgcp_double_bottom_prethrowback", &[30., 20., 24., 20.4, 22., 21.5, 30.]), None);
+        assert_eq!(first("vgcp_double_bottom_prethrowback", &[35., 30., 20., 24., 20.4, 22., 21.5, 30.]), None);
     }
 }

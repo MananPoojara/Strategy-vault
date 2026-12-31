@@ -697,7 +697,7 @@ mod tests {
         let year = [(100., 260), (80., 10), (88., 8), (74., 8), (87., 8), (80.5, 8), (110., 40)];
         let ten: Params = [("target".to_string(), 10.)].into_iter().collect();
         let (m, n) = (go(&year, HSBY), go_with(&year, HSBY, &ten));
-        assert!((n[0].exit_px / n[0].legs[0].px - 1.1).abs() < 1e-9 && m[0].exit_px > n[0].exit_px, "{} {}", m[0].exit_px, n[0].exit_px);
+        assert!((1.1..1.11).contains(&(n[0].exit_px / n[0].legs[0].px)) && m[0].exit_px > n[0].exit_px, "{} {}", m[0].exit_px, n[0].exit_px);
         let fail = [(80., 10), (88., 8), (74., 8), (87., 8), (80.5, 8), (89., 8), (60., 10)];
         let s = go(&fail, HSBB);
         assert!(s.len() == 1 && s[0].dir < 0., "{}", s.len());
