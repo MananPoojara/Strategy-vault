@@ -21,26 +21,26 @@ const CROSS: &str = "tfcyu_cross";
 const PANIC: &str = "tfcyu_panic";
 const SQZ: &str = "tfcyu_squeeze20";
 const TIGHT: &str = "tfcyu_tighten";
-const TIGHT_NOTE: &str = "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.128-129, 193-195): after a downtrend the 5-minute 5-average slopes up into the 15-average, a stochastic (15, 3, 5) mini pup crosses above the 20 band and a candle closes above the 5-average; enter on the 1-minute cross; target the 15-average, stop the violation of the 5-average; mirror through 80. Choices: (1) downtrend = the 15-average fell over the 3 bars before and the 5-average is below it; (2) mini pup across 20 = the 5-minute %D went back above 20 within the last three bars and stays above its slow line; (3) 1-minute trigger = %D crosses up through its slow line; (4) the stop acts on a 5-minute close beyond the 5-average. Volume is not read (index minutes carry none). One trade per 5-minute setup bar; fill at the signal close; flat at the close.";
+const TIGHT_NOTE: &str = "[3 counted unstated choices (R4 #1338); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.193, Channel Tightening Play): a downtrending stock bounces off the 5-minute lower Bollinger band; the 5-minute 5-average slopes up to form a stochastic (15, 3, 5) mini pup and a candle closes above that average; enter on the 1-minute stochastic cross up. Primary targets: the 1- or 5-minute upper Bollinger band (20 periods, 2 standard deviations, p.104 and p.110), whichever comes first. Stop: violation of the 5-minute 5-average. Short side mirrored. Choices: (1) downtrend = the 15-average fell over the 3 bars before and the 5-average is below it; (2) the bounce (a 5-minute low at the band) and the return of %D through 20 are on the signal bar or the three before; (3) violation = a 5-minute close beyond the average. Targets use the bands of the last completed bars; no entry when the close is already there. The pivots and sticky 2.50 levels the page also lists are not used. Volume is not read (index minutes carry none). One trade per 5-minute setup bar; fill at the signal close; flat at the close.";
 
 /// 5-minute channel tightening entered on a 1-minute stochastic cross.
 fn tighten(one: &Fb, five: &Fb, from: usize) -> Vec<Trade> {
     let st = |b: &Fb| crate::books::ws5::stoch(&b.h, &b.l, &b.c, 15, 3, 5);
     let ((k1, s1), (k5, s5), a5, a15) = (st(one), st(five), sma(&five.c, 5), sma(&five.c, 15));
+    // the nearer of the 1- and 5-minute bands of the bars completed before minute t (`done` 5-minute bars)
+    let near = |d: f64, t: usize, done: usize| { let (a, b) = (band2(&one.c, t - 1, d), band2(&five.c, done - 1, d)); if d > 0.0 { a.min(b) } else { a.max(b) } };
     let mut out = vec![];
     let mut pos: Option<(f64, usize)> = None;
     let (mut j, mut used) = (0, usize::MAX);
     for t in 1..one.c.len() {
         let was = j;
         while j < five.c.len() && (five.day[j], five.stamp[j]) <= (one.day[t], one.stamp[t]) { j += 1; }
-        if j < 5 { continue; }
+        if j < 24 { continue; }
         let q = j - 1;
         if let Some((d, e)) = pos {
-            // the target is the 15-average of the last 5-minute bar completed before this minute
-            let ref_q = was.max(1) - 1;
-            let tgt = a15[ref_q];
+            let tgt = near(d, t, was);
             let best = if d > 0.0 { one.h[t] } else { one.l[t] };
-            let (px, why, at_close) = if d * (best - tgt) >= 0.0 { (if d * (one.o[t] - tgt) >= 0.0 { one.o[t] } else { tgt }, "target (15-bar average)", false) }
+            let (px, why, at_close) = if d * (best - tgt) >= 0.0 { (if d * (one.o[t] - tgt) >= 0.0 { one.o[t] } else { tgt }, "target (Bollinger band)", false) }
                 else if j > was && d * gap(five.c[q], a5[q]) < 0.0 { (one.c[t], "close beyond the 5-bar average", true) }
                 else if one.last[t] { (one.c[t], "day end", true) }
                 else { continue };
@@ -52,8 +52,9 @@ fn tighten(one: &Fb, five: &Fb, from: usize) -> Vec<Trade> {
         for d in [1.0f64, -1.0] {
             let m = |v: f64| if d > 0.0 { v } else { 100.0 - v };
             let setup = d * gap(a15[q - 1], a15[q - 4]) < 0.0 && d * gap(a5[q], a15[q]) < 0.0 && d * gap(a5[q], a5[q - 1]) > 0.0 && d * gap(five.c[q], a5[q]) > 0.0
+                && (q - 3..=q).any(|i| d * gap(if d > 0.0 { five.l[i] } else { five.h[i] }, band2(&five.c, i, -d)) <= 0.0)
                 && m(k5[q]) >= 20.0 && (q - 3..q).any(|i| m(k5[i]) < 20.0) && d * gap(k5[q], s5[q]) > 0.0;
-            if setup && d * gap(k1[t], s1[t]) > 0.0 && d * gap(k1[t - 1], s1[t - 1]) <= 0.0 && d * gap(a15[q], one.c[t]) > 0.0 {
+            if setup && d * gap(k1[t], s1[t]) > 0.0 && d * gap(k1[t - 1], s1[t - 1]) <= 0.0 && d * gap(near(d, t + 1, j), one.c[t]) > 0.0 {
                 pos = Some((d, t));
                 used = q;
                 break;
@@ -341,9 +342,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"+0.20 above the 60-minute or daily upper Bollinger bands is the only trigger needed\" (D000732 pdf p.197); short 0.20 below the lower band. SPY only.",
             "X|A break back through the level stops; out before the 1-minute stochastic slips through the 80 band (p.197).",
         ], notes: SQZ_NOTE, claim: None },
-        StrategyDef { id: TIGHT, name: "Channel tightening: 5-minute 5-average turns up into the 15-average, 1-minute trigger", group: "Yu · Underground Level 2 (day trades)", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
-            "E|\"Watch for the 5-period moving average to slope up to form a mini pup, and then enter on the 1-minute cross\" (D000732 pdf p.193); short mirror.",
-            "X|Target the 15-period average (p.128); stop on the violation of the 5-minute 5-period average (p.193).",
+        StrategyDef { id: TIGHT, name: "Channel tightening: bounce off the 5-minute band, 1-minute trigger, target the opposite band", group: "Yu · Underground Level 2 (day trades)", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "E|\"The downtrending stock bounces off the 5-minute lower Bollinger bands and the 1-minute stochastics cross up\" (D000732 pdf p.193); short mirror.",
+            "E|\"Watch for the 5-period moving average to slope up to form a mini pup, and then enter on the 1-minute cross\" (p.193).",
+            "X|Primary targets: the 1- and 5-minute upper Bollinger bands, whichever comes first; stop on the violation of the 5-minute 5-period average (p.193).",
         ], notes: TIGHT_NOTE, claim: None },
         StrategyDef { id: GAP, name: "Gap play: buy a close at the day's high on volume, sell the next open", group: "Yu · Trading Full Circle (gap plays)", session: 0, dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, notes: GAP_NOTE, claim: None, rules: &[
             "E|\"When a stock closes at or just short of its intraday high on volume, then we consider it a potential gap play\" (D001140 pdf p.61): buy at that close.",
@@ -395,6 +397,9 @@ fn gap_overnight(x: &Ctx, from: usize, to: usize, near: f64, vol: f64) -> Vec<Tr
     }
     out
 }
+
+/// Bollinger band (20, 2) of the values ending on bar i.
+fn band2(c: &[f64], i: usize, side: f64) -> f64 { band_before(c, i + 1, side) }
 
 /// Hammer (confirmed by the next close), pup and mini pup; one position at a time, entries and trail exits at the close.
 fn daily_setups(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
@@ -714,7 +719,7 @@ mod tests {
         // a long slide, then a turn with small one-minute wiggles
         for m in 570..960 {
             let i = (m - 570) as f64;
-            let v = if i < 200.0 { 120.0 - 0.05 * i } else { 110.0 + 0.04 * (i - 200.0) } + 0.15 * (i * 1.3).sin();
+            let v = if i < 200.0 { 120.0 - 0.05 * i } else { 110.0 + 0.04 * (i - 200.0) } + 0.15 * (i * 1.3).sin() - if (190.0..200.0).contains(&i) { 1.5 } else { 0.0 };
             body.push_str(&format!("2020-01-02,{:02}:{:02},{v},{},{},{v}\n", m / 60, m % 60, v + 0.02, v - 0.02));
         }
         idx.push_str(&format!("2020-01-02,{start},{}\n", body.len() - start));
