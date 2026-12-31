@@ -876,13 +876,14 @@ fn schwager_policy(def:&StrategyDef)->Option<Policy> {
 // ---------------------------------------------------------------- Elder (eltfl, elcim) 2026-10-23
 // Admission only for the ids in each module's REVIEWED list (authors/elder/admission/SOURCE-CONTRACT.md); kept in one block to merge.
 pub fn elder_reviewed(def:&StrategyDef)->bool {
-    use crate::books::{eltfl,elcim};
-    match def.book {"eltfl"=>eltfl::REVIEWED.contains(&def.id),"elcim"=>elcim::REVIEWED.contains(&def.id),_=>false}
+    use crate::books::{eltfl,elcim,elsss_cards};
+    match def.book {"eltfl"=>eltfl::REVIEWED.contains(&def.id),"elcim"=>elcim::REVIEWED.contains(&def.id),"elsss"=>elsss_cards::REVIEWED.contains(&def.id),_=>false}
 }
 const ELDER_LABEL:&str="Alexander Elder shows these rules on futures and stock charts (gold, the Nikkei, US stocks); index, ETF and stock runs (US and India) are a declared application, not the author's test. Weekly bars are calendar weeks built from the daily bars. One tick is the instrument's real tick (0.01 in the US, 0.05 on NSE). Force Index needs volume: windows without volume show a data message. Cash-index shorts are hypothetical. Elder prints no test results.";
 fn elder_policy(def:&StrategyDef)->Option<Policy> {
     if !elder_reviewed(def) {return None;}
     let basis=match def.book {
+        "elsss"=>"Elder, Sell and Sell Short (2008) p.67-68: buy below weekly value once the average flattens, target the value zone (his example is a US stock; R4 #1188).",
         "eltfl" if def.id=="eltfl_adx_wake"=>"Elder, Directional System ADX wake-up (Spanish edition, Vivir del trading, PDF p.172-173). No independent reference ledger and no printed result; unverified.",
         "eltfl" if def.id=="eltfl_ema_dip"=>"Elder, Trading for a Living (1993) p.125-126: trade from the side of the 13-day EMA slope, buy the dip to (sell the rally to) the average, stop beyond the latest minor low or high, break-even after a close beyond the average. No independent printed result; unverified.",
         "eltfl" if def.id=="eltfl_trendline_channel"||def.id=="eltfl_channel_quarter"=>"Elder, Trading for a Living (1993) p.92-93: buy at the rising trendline (or in the lower quarter of the channel), target at the parallel channel line, out on a close beyond the trendline; mirrored in downtrends. The minor points are a declared rule; the book draws lines by eye. No independent printed result; unverified.",
