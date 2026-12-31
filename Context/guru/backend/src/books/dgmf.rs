@@ -598,7 +598,8 @@ fn widner_osc(x: &Ctx, lows: bool) -> Vec<f64> {
     let ext = if lows { llv(v, 9) } else { hhv(v, 9) };
     let mut levels: Vec<f64> = vec![];
     (0..v.len()).map(|i| {
-        if i >= 8 && v[i - 4] == ext[i] { levels.push(v[i - 4]); }
+        // the printed PREVIOUS chain shifts only when the level value changes
+        if i >= 8 && v[i - 4] == ext[i] && levels.last() != Some(&v[i - 4]) { levels.push(v[i - 4]); }
         if levels.len() < 6 { return NAN; }
         100. * levels[levels.len() - 6..].iter().filter(|&&l| l < x.c[i]).count() as f64 / 6.
     }).collect()
@@ -618,7 +619,7 @@ fn widner(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                 out.push(crate::books::rbtie::mk(1., e, px, "close", i, c[i], why, false, i));
                 cur = None;
             }
-            None => if wso[i] > a[i] || b[i] > 95. { cur = Some((i, c[i])); reached = false; },
+            None => if wso[i] > a[i] + 1e-9 || b[i] > 95. + 1e-9 { // sixths: an exact tie is not "above" cur = Some((i, c[i])); reached = false; },
         }
     }
     if let Some((e, px)) = cur { out.push(crate::books::rbtie::mk(1., e, px, "close", to, c[to], "open", true, to)); }
