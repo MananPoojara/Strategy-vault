@@ -2,8 +2,7 @@
 //! Daily bars. Shared readings (declared): the 40-day average exit needs a second close beyond it (p.313-316 "one day rule") and is
 //! armed only after a close on the trade's side; the 10 % stock stop is on a closing basis (p.319-320).
 use crate::books::bwntd::confirm;
-use crate::books::mpts::sma;
-use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "swhot";
 pub const REVIEWED: &[&str] = &["swhot_pcr", "swhot_pullback", "swhot_ma_cross", "swhot_retest", "swhot_high52", "swhot_box", "swhot_tail",
