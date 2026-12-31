@@ -10,6 +10,7 @@
 use crate::connors::{Claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 mod mkt;
+mod mkt_seg;
 pub const BOOK: &str = "tcdt";
 /// Admitted ids (authors/crabel/admission/SOURCE-CONTRACT.md).
 pub const REVIEWED: &[&str] = &["tcdt_oc_pattern", "tcdt_oc_rangeexp", "tcdt_cc_pattern"];
@@ -420,6 +421,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         Status::NotTestable("the book prints these only for T-Bonds, Yen, D-Mark, Gold and Beans with entry levels in tics/cents; no S&P/index level is given, so an index version would need an invented level (Norgate &ZB, &6J, &GC and &ZS are held, so a futures card on those markets is a possible path, but D-Mark is not held and each market has its own printed level tables: page read needed). The building blocks (NR/NR4/NR7/WS/WS4/WS7 days, 2-day patterns, ORB) are coded in the S&P tests above"),
         &["F|NR7/NR4/NR/control/WS/WS4/WS7 on Day 2 × yesterday's close direction × today's open direction, ORB off the open (printed pp.191-218)"], "", None));
     v.extend(mkt::catalogue());
+    v.extend(mkt_seg::catalogue());
     v
 }
 
@@ -439,7 +441,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         _ => fam("tcdt_other", "Crabel · ORB concepts (not testable)"),
     };
     let label = ORBS.iter().find(|o| o.id == id).map(|o| o.name).or_else(|| catalogue_name(id)).unwrap_or("");
-    let label = if label.is_empty() { mkt::ids().find(|i| i.0 == id).map_or("", |i| i.1) } else { label };
+    let label = if label.is_empty() { mkt::ids().chain(mkt_seg::ids()).find(|i| i.0 == id).map_or("", |i| i.1) } else { label };
     Some((f, n, label))
 }
 fn catalogue_name(id: &str) -> Option<&'static str> {
@@ -460,7 +462,7 @@ fn level_params(v: &mut Vec<ParamDef>) {
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if let Some(v) = mkt::params(id) { return Some(v); }
+    if let Some(v) = mkt::params(id).or_else(|| mkt_seg::params(id)) { return Some(v); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if let Some(o) = ORBS.iter().find(|o| o.id == id) {
         let mut v = vec![
@@ -603,6 +605,7 @@ fn orb_fill_m(x: &Ctx, i: usize, lvl: f64, mode: f64, mult: f64, sn: usize, side
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("tcdt_") { return None; }
     if mkt::ids().any(|i| i.0 == id) { return mkt::run(id, x, from, to, p); }
+    if mkt_seg::ids().any(|i| i.0 == id) { return mkt_seg::run(id, x, from, to, p); }
     let defs = params(id)?;
     if to >= x.r.len() || from > to { return Some(vec![]); }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| defs.iter().find(|d| d.key == k).map_or(0.0, |d| d.def));
