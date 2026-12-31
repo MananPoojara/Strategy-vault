@@ -276,7 +276,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     };
     match id {
         "swhot_pcr" => {
-            let v = x.series("CBOE_EQ_PCR")?;
+            let Some(v) = x.series("CBOE_EQ_PCR") else { return Some(vec![]) };
             let (days, mut up, mut dn) = (n("days"), 0, 0);
             r.reverse = true; r.short = g("side") >= 0.5; r.pct = 0.;
             for s in from..=to {

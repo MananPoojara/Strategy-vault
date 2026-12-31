@@ -2377,6 +2377,10 @@ mod tests {
                     assert!(check(d,"basket:us_sp500_past:USH-199706",true).is_none());
                     continue;
                 }
+                if d.id=="swhot_high52" { // p.218-219: a stock chosen by its own share volume
+                    assert_eq!(policy(d).requirement,"individual_stock");
+                    continue;
+                }
                 if d.id=="atm01_beta" { // R4 #442: stock-only rule (beta against the market index): refused on indices and ETFs, admitted on actual stocks
                     assert_eq!(policy(d).requirement,"individual_stock");
                     for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
@@ -2405,7 +2409,7 @@ mod tests {
                     assert!(check(d,"AAPL",true).is_some());
                     continue;
                 }
-                if d.id.starts_with("capttm_haurlan") { // market breadth times an index or index ETF, never one stock
+                if d.id.starts_with("capttm_haurlan") || d.id=="swhot_pcr" { // market breadth times an index or index ETF, never one stock
                     assert_eq!(policy(d).requirement,"index_or_etf");
                     assert!(check(d,"AAPL",true).is_some());
                     continue;
