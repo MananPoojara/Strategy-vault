@@ -89,20 +89,32 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("tall", "Tall bar (2x the 20-bar average height): stop a penny below its middle (PDF p.236; 1 = on)", 0., 0., 1., 1.),
         p("day4", "Sell at the close of the fourth day (PDF p.236; 1 = on)", 0., 0., 1., 1.),
     ]); }
-    Some(vec![
-        p("target", "Profit target, percent (printed 10)", 10., 5., 20., 5.),
+    let mut v = vec![
+        p("target", "Profit target, percent (printed 10; 0 = none)", 10., 0., 20., 5.),
         p("stop5", "Stop 5 percent below the buy price instead of the pattern bottom (PDF p.216; 1 = on)", 0., 0., 1., 1.),
         p("skip5", "Skip a fill more than 5 percent above the breakout (PDF p.208; 1 = on)", 0., 0., 1., 1.),
         p("trail", "Stop under the prior minor low, raised on a close above the prior minor high (PDF pp.217-218; 1 = on)", 0., 0., 1., 1.),
-    ])
+        p("downbreak", "Sell at the next open after a close below the bottom of a later pattern (PDF pp.253-268, 321-322; 1 = on)", 0., 0., 1., 1.),
+        p("jump", "Sell at the next open after a one-day rise of this percent or more (PDF p.213; 0 = off)", 0., 0., 20., 5.),
+    ];
+    if matches!(k, Kind::Busted | Kind::Ugly) { v.retain(|d| d.key != "skip5"); } // they buy at the next open, so there is no breakout fill to skip
+    if matches!(k, Kind::Ascending | Kind::Descending | Kind::Symmetrical) { v.push(p("apex", "Sell at the close on the day the two lines meet (PDF pp.305-307; 1 = on)", 0., 0., 1., 1.)); }
+    if matches!(k, Kind::Ascending | Kind::Symmetrical) { v.push(p("trendsell", "After 21 bars, sell at the next open after a close below the rising line (PDF p.312; 1 = on)", 0., 0., 1., 1.)); }
+    Some(v)
 }
 
 /// A found pattern: the top line through (bar, price) with `slope` per bar, the lowest low, the highest high.
 #[derive(Clone, Copy)]
-struct Pat { i: usize, px: f64, slope: f64, bottom: f64, top: f64 }
-impl Pat { fn level(&self, k: usize) -> f64 { self.px + self.slope * (k as f64 - self.i as f64) + PENNY } }
+struct Pat { i: usize, px: f64, slope: f64, bottom: f64, top: f64, low: f64, low_slope: f64 }
+impl Pat {
+    fn level(&self, k: usize) -> f64 { self.px + self.slope * (k as f64 - self.i as f64) + PENNY }
+    fn lower(&self, k: usize) -> f64 { self.low + self.low_slope * (k as f64 - self.i as f64) }
+    /// First bar at or past the meeting of the two lines.
+    fn apex(&self) -> usize { if self.low_slope > self.slope { self.i + ((self.px - self.low) / (self.low_slope - self.slope)).ceil().max(0.) as usize } else { usize::MAX } }
+}
 
 const PENNY: f64 = 0.01;
+const NONE: Pat = Pat { i: 0, px: 0.0, slope: 0.0, bottom: 0.0, top: 0.0, low: 0.0, low_slope: 0.0 };
 const FLAT: f64 = 0.02;
 const TREND: usize = 20;
 
@@ -112,7 +124,7 @@ fn detect(k: Kind, x: &Ctx, hs: &[usize], ls: &[usize]) -> Option<Pat> {
     // (max - min) / min, not max / min - 1: the live double bottom accepts exactly 5 percent (10.50 against 10.00)
     let near = |v: &[f64], tol: f64| { let (hi, lo) = v.iter().fold((f64::MIN, f64::MAX), |(h, l), &x| (h.max(x), l.min(x))); (hi - lo) / lo <= tol };
     let down = |a: usize| a >= TREND && x.c[a] < x.c[a - TREND];
-    let flat = |px: f64, bottom: f64, i: usize| Pat { i, px, slope: 0.0, bottom, top: px };
+    let flat = |px: f64, bottom: f64, i: usize| Pat { i, px, slope: 0.0, bottom, top: px, low: bottom, low_slope: 0.0 };
     match k {
         Kind::Double | Kind::Ugly => {
             let [.., a, b] = *ls else { return None };
@@ -144,12 +156,14 @@ fn detect(k: Kind, x: &Ctx, hs: &[usize], ls: &[usize]) -> Option<Pat> {
             if !fits { return None; }
             let (a, b) = (h1.min(l1), h2.max(l2));
             let (i, px, slope) = if falls { (h2, x.h[h2], (x.h[h2] - x.h[h1]) / (h2 - h1) as f64) } else { (h2, x.h[h1].max(x.h[h2]), 0.0) };
-            Some(Pat { i, px, slope, bottom: lo(a, b), top: hi(a, b) })
+            let low_slope = (x.l[l2] - x.l[l1]) / (l2 - l1) as f64;
+            let low = x.l[l2] + low_slope * (i as f64 - l2 as f64);
+            Some(Pat { i, px, slope, bottom: lo(a, b), top: hi(a, b), low, low_slope })
         }
     }
 }
 
-struct Open { e: usize, px: f64, stop: f64, tgt: f64, sig: usize }
+struct Open { e: usize, px: f64, stop: f64, tgt: f64, sig: usize, pat: Pat }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let k = kind(id)?;
@@ -159,40 +173,52 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let pre = k == Kind::PreThrowback;
     let target = if pre { 0.05 } else { g("target", 10.) / 100. };
     let (stop5, skip5, trail) = (g("stop5", 0.) >= 0.5, g("skip5", 0.) >= 0.5, g("trail", 0.) >= 0.5);
+    let (downbreak, jump) = (g("downbreak", 0.) >= 0.5, g("jump", 0.) / 100.);
+    let (apex, trendsell) = (g("apex", 0.) >= 0.5, g("trendsell", 0.) >= 0.5);
     let close_entry = matches!(k, Kind::Busted | Kind::Ugly);
     let w = 5usize;
     let (mut hs, mut ls): (Vec<usize>, Vec<usize>) = (vec![], vec![]);
     let mut order: Option<(usize, Pat, bool)> = None; // armed bar, pattern, (busted) broke down
     let mut next_open: Option<(usize, Pat)> = None;
     let mut pos: Option<Open> = None;
+    let mut sell: Option<&str> = None; // decided at a close, done at the next open
+    let mut later: Option<f64> = None; // bottom of a pattern completed while holding
     let mut out: Vec<Trade> = Vec::new();
     let mk = |o: &Open, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: o.e, px: o.px, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: if close_entry { "open" } else { "stop" }, signal_i: o.sig, open, exits: vec![] };
     for t in from..=to {
         // exits and fills on bar t from what stood at the close of t-1
-        let mut enter: Option<(f64, f64, usize)> = None; // fill, pattern bottom, signal bar
+        let mut enter: Option<(f64, Pat, usize)> = None; // fill, pattern, signal bar
         if let Some(o) = &pos {
-            let hit = if x.o[t] <= o.stop { Some((x.o[t], "stop")) } else if x.o[t] >= o.tgt { Some((x.o[t], "target")) } else if x.l[t] <= o.stop { Some((o.stop, "stop")) }
-                else if x.h[t] >= o.tgt { Some((o.tgt, "target")) } else if pre && t >= o.e + 3 { Some((x.c[t], "three bars held")) } else { None };
+            let hit = if x.o[t] <= o.stop { Some((x.o[t], "stop")) } else if x.o[t] >= o.tgt { Some((x.o[t], "target")) } else if let Some(why) = sell { Some((x.o[t], why)) }
+                else if x.l[t] <= o.stop { Some((o.stop, "stop")) } else if x.h[t] >= o.tgt { Some((o.tgt, "target")) } else if pre && t >= o.e + 3 { Some((x.c[t], "three bars held")) }
+                else if apex && t >= o.pat.apex() { Some((x.c[t], "triangle apex")) } else { None };
             if let Some((px, why)) = hit { out.push(mk(o, t, px, why, false)); pos = None; }
         } else if let Some((sig, pat)) = next_open.take() {
-            enter = Some((x.o[t], pat.bottom, sig));
+            enter = Some((x.o[t], pat, sig));
         } else if let Some((sig, pat, _)) = order.filter(|_| !close_entry) {
             let level = pat.level(t);
             if level <= pat.bottom { order = None; }
             else if x.h[t] >= level {
                 let fill = x.o[t].max(level);
                 order = None;
-                if !(skip5 && fill > level * 1.05) && !(pre && fill < 5.0) { enter = Some((fill, pat.bottom, sig)); }
+                if !(skip5 && fill > level * 1.05) && !(pre && fill < 5.0) { enter = Some((fill, pat, sig)); }
             } else if x.c[t] < pat.bottom { order = None; }
         }
-        if let Some((fill, bottom, sig)) = enter {
+        if let Some((fill, pat, sig)) = enter {
+            let bottom = pat.bottom;
+            (sell, later) = (None, None);
             let prior = ls.last().map(|&i| x.l[i] - PENNY).filter(|&v| v < fill);
             let stop = if pre { f64::MIN } else if stop5 { fill * 0.95 } else if let Some(v) = prior.filter(|_| trail) { v } else { bottom - PENNY };
-            let o = Open { e: t, px: fill, stop, tgt: fill * (1. + target), sig };
+            let o = Open { e: t, px: fill, stop, tgt: if target > 0. { fill * (1. + target) } else { f64::MAX }, sig, pat };
             if close_entry && fill <= stop { /* opens through the stop: no trade */ }
             else if x.l[t] <= stop { out.push(mk(&o, t, stop, "stop", false)); }
             else if !pre && x.h[t] >= o.tgt { out.push(mk(&o, t, o.tgt, "target", false)); }
             else { pos = Some(o); }
+        }
+        if let Some(o) = &pos {
+            if jump > 0. && t > 0 && x.c[t] >= x.c[t - 1] * (1. + jump) { sell = Some("one-day jump"); }
+            if trendsell && t >= o.e + 21 && x.c[t] < o.pat.lower(t) { sell = Some("close below the rising line"); }
+            if later.is_some_and(|v| x.c[t] < v) { sell = Some("later pattern broke down"); }
         }
         // the trailing stop moves at the close, for the next bar
         if trail { if let (Some(o), Some(&h), Some(&l)) = (pos.as_mut(), hs.last(), ls.last()) { if x.c[t] > x.h[h] { o.stop = o.stop.max(x.l[l] - PENNY); } } }
@@ -213,6 +239,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let high = (m - w..m).all(|i| x.h[i] < x.h[m]) && (m + 1..=t).all(|i| x.h[i] <= x.h[m]);
             if low { ls.push(m); }
             if high { hs.push(m); }
+            if downbreak && pos.is_some() && (low || high) {
+                if let Some(pat) = detect(Kind::Busted, x, &hs, &ls) { if x.c[t] >= pat.bottom { later = Some(pat.bottom); } }
+            }
             let uses_lows = matches!(k, Kind::Double | Kind::Triple | Kind::Ugly);
             // a busted pattern already broken down is followed to its end
             if (low || (high && !uses_lows)) && !order.is_some_and(|o| o.2) {
@@ -273,7 +302,7 @@ fn after_bottom(k: Kind, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) 
             }
         }
         if let Some((fill, stop, sig)) = enter {
-            let o = Open { e: t, px: fill, stop, tgt: if tb { fill * 1.1 } else { f64::MAX }, sig };
+            let o = Open { e: t, px: fill, stop, tgt: if tb { fill * 1.1 } else { f64::MAX }, sig, pat: NONE };
             if x.l[t] <= stop { out.push(mk(&o, t, stop, "stop", false)); }
             else if x.h[t] >= o.tgt { out.push(mk(&o, t, o.tgt, "target", false)); }
             else { pos = Some(o); }
@@ -361,6 +390,21 @@ mod tests {
         // the rectangle breaks down under 10 percent, then closes above its top
         assert!(first("vgcp_busted_down", &[20., 30., 25., 30., 25., 30., 24., 33.]).is_some_and(|v| v > 30.1));
         assert_eq!(first("vgcp_busted_down", &[20., 30., 25., 30., 25., 30., 20., 33.]), None);
+    }
+    #[test]
+    fn sell_options_change_only_the_exit() {
+        for id in ["vgcp_busted_down", "vgcp_ugly_double_bottom"] { assert!(params(id).unwrap().iter().all(|d| d.key != "skip5")); }
+        let go = |id: &str, pts: &[f64], key: &str, v: f64| {
+            let r = path(pts);
+            let p: Params = [(key.to_string(), v), ("target".to_string(), 0.)].into_iter().collect();
+            run(id, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &p).unwrap().first().map(|t| (t.exit_i, t.reason.clone())).unwrap()
+        };
+        // a 3.0 jump in one bar after the entry
+        assert_eq!(go("vgcp_rectangle", &[20., 30., 25., 30., 25., 33., 63., 62.], "jump", 5.).1, "one-day jump");
+        // after the breakout a second rectangle forms higher up and breaks down, above the first pattern's stop
+        assert_eq!(go("vgcp_rectangle", &[20., 30., 25., 30., 25., 40., 35., 40., 35., 30.], "downbreak", 1.).1, "later pattern broke down");
+        assert_eq!(go("vgcp_sym_triangle", &[20., 30., 24., 28., 26., 26.2, 33., 34., 35.], "apex", 1.).1, "triangle apex");
+        assert_eq!(go("vgcp_asc_triangle", &[20., 30., 24., 30., 27., 33., 36., 39., 28.], "trendsell", 1.).1, "close below the rising line");
     }
     #[test]
     fn double_bottom_before_and_after_the_throwback() {
