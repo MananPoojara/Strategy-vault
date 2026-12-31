@@ -802,7 +802,8 @@ const POSITIVE_RAW_ONLY: &[&str] = &["rjmil_bigtrend" /* lane K1 */, "dunci_ma10
     "svtvc_lsm7" /* lane K4: daily % input, p.173 */,
     "hcta12m_02_l_cl_10" /* lane K3: the February long crude trade of 2020 is held across 2020-04-20, like hcta_crude_oil_feb_long */,
     "mrina_im_groups" /* lane K6: stop-and-reverse on &CL, run ends 2020-04-17 */,
-    "rgc_cl_dx_ma40", "rgc_cl_dx_corr", "rgc_cl_xoi_div", "rgc_cl_dx_div" /* lane K4: Ruggiero stop-and-reverse crude rules */];
+    "rgc_cl_dx_ma40", "rgc_cl_dx_corr", "rgc_cl_xoi_div", "rgc_cl_dx_div" /* lane K4: Ruggiero stop-and-reverse crude rules */,
+    "tcdt_oc_pattern_mkt", "tcdt_oc_rangeexp_mkt" /* lane K2: same-day Crabel trades on &CL, run ends 2020-04-17 */];
 /// The first bar whose unadjusted open/high/low/close is <= 0, for a POSITIVE_RAW_ONLY card on a futures context.
 pub fn first_nonpositive(id: &str, x: &Ctx) -> Option<usize> {
     if !(POSITIVE_RAW_ONLY.contains(&id) || crate::books::jmtwc::is_card(id)) { return None; } // lane K1: all jmtwc cards on &CL end 2020-04-17
@@ -1068,11 +1069,11 @@ const USD_WHY: &str = "the contract's US$ per point is known only to 1996-07-31 
 /// The published run period of a card on ticker `t`, if it is limited to the book's window (BOOK_WINDOW) or to a known multiplier (USD_WINDOW).
 pub fn window(id: &str, t: &str) -> Option<(&'static str, &'static str)> {
     let s = of_ticker(t)?.sym;
-    BOOK_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3)).chain(USD_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_Q430.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_Q455.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_Q463.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_K4CR.iter().map(|w| (w.0, w.1, w.2, w.3))).find(|w| w.0 == id && w.1 == s).map(|w| (w.2, w.3))
+    BOOK_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3)).chain(USD_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_Q430.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_Q455.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_Q463.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_K4CR.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_K2CR.iter().map(|w| (w.0, w.1, w.2, w.3))).find(|w| w.0 == id && w.1 == s).map(|w| (w.2, w.3))
 }
 /// Why `window` limits the run (for readiness::auto_end's label and the refusal).
 pub fn window_why(id: &str, t: &str) -> &'static str {
-    of_ticker(t).and_then(|m| USD_WINDOW.iter().chain(WINDOW_Q430.iter()).chain(WINDOW_Q455.iter()).chain(WINDOW_Q463.iter()).chain(WINDOW_K4CR.iter()).find(|w| w.0 == id && w.1 == m.sym)).map_or("the book's test window on this contract, R4 #314 (3)", |w| w.4)
+    of_ticker(t).and_then(|m| USD_WINDOW.iter().chain(WINDOW_Q430.iter()).chain(WINDOW_Q455.iter()).chain(WINDOW_Q463.iter()).chain(WINDOW_K4CR.iter()).chain(WINDOW_K2CR.iter()).find(|w| w.0 == id && w.1 == m.sym)).map_or("the book's test window on this contract, R4 #314 (3)", |w| w.4)
 }
 /// readiness::check: the run must lie inside `window` (auto_start / auto_end move it there).
 pub fn window_issue(id: &str, x: &Ctx, from: usize, to: usize) -> Option<String> {
@@ -1284,9 +1285,26 @@ const CARDS_K1CB: &[(&str, &str, &str)] = &[
 /// Lane K2 (29 Dec 2026, R4 #1254): Jobman (ed.) handbook, COT levels, weekly seasonal index and Moore date windows.
 const DJHTA: &str = "Jobman (ed.), The Handbook of Technical Analysis (1995) pp.329-331, 367-377: run on the Norgate back-adjusted continuous contract (#340); UNVERIFIED";
 const CARDS_K2DJ: &[(&str, &str, &str)] = &[("djhta_sp_cot_levels", "&SP", DJHTA), ("djhta_cattle_window", "&LE", DJHTA), ("djhta_cotton_window", "&CT", DJHTA), ("djhta_weekly_seasonal", "&ZC", DJHTA), ("djhta_weekly_seasonal", "&ZW", DJHTA), ("djhta_weekly_seasonal", "&ZO", DJHTA), ("djhta_weekly_seasonal", "&ZS", DJHTA), ("djhta_weekly_seasonal", "&ZM", DJHTA), ("djhta_weekly_seasonal", "&ZL", DJHTA), ("djhta_weekly_seasonal", "&LE", DJHTA), ("djhta_weekly_seasonal", "&GF", DJHTA), ("djhta_weekly_seasonal", "&HE", DJHTA), ("djhta_weekly_seasonal", "&CC", DJHTA), ("djhta_weekly_seasonal", "&OJ", DJHTA), ("djhta_weekly_seasonal", "&SB", DJHTA), ("djhta_weekly_seasonal", "&KC", DJHTA), ("djhta_weekly_seasonal", "&CT", DJHTA), ("djhta_weekly_seasonal", "&LBS", DJHTA), ("djhta_weekly_seasonal", "&ZB", DJHTA), ("djhta_weekly_seasonal", "&SP", DJHTA), ("djhta_weekly_seasonal", "&GC", DJHTA), ("djhta_weekly_seasonal", "&SI", DJHTA), ("djhta_weekly_seasonal", "&HG", DJHTA), ("djhta_weekly_seasonal", "&CL", DJHTA)];
+/// Lane K2: Crabel's open-to-close tables on the printed markets (books/tcdt/tcdt_oc.rs).
+const KCROC: &str = "Crabel, Day Trading with Short Term Price Patterns and Opening Range Breakout (1990), open-to-close tables pp.55, 74-109: each printed market run on its Norgate continuous contract.";
+const CARDS_K2CR: &[(&str, &str, &str)] = &[("tcdt_oc_pattern_mkt", "&ZB", KCROC), ("tcdt_oc_pattern_mkt", "&ZS", KCROC), ("tcdt_oc_pattern_mkt", "&LE", KCROC), ("tcdt_oc_pattern_mkt", "&6S", KCROC), ("tcdt_oc_pattern_mkt", "&6J", KCROC), ("tcdt_oc_pattern_mkt", "&CL", KCROC), ("tcdt_oc_pattern_mkt", "&GC", KCROC), ("tcdt_oc_pattern_mkt", "&SI", KCROC), ("tcdt_oc_pattern_mkt", "&HG", KCROC), ("tcdt_oc_pattern_mkt", "&GE", KCROC), ("tcdt_oc_pattern_mkt", "&ZM", KCROC), ("tcdt_oc_pattern_mkt", "&ZC", KCROC), ("tcdt_oc_pattern_mkt", "&ZW", KCROC), ("tcdt_oc_pattern_mkt", "&HE", KCROC), ("tcdt_oc_rangeexp_mkt", "&ZB", KCROC), ("tcdt_oc_rangeexp_mkt", "&ZS", KCROC), ("tcdt_oc_rangeexp_mkt", "&LE", KCROC), ("tcdt_oc_rangeexp_mkt", "&6S", KCROC), ("tcdt_oc_rangeexp_mkt", "&6J", KCROC), ("tcdt_oc_rangeexp_mkt", "&CL", KCROC), ("tcdt_oc_rangeexp_mkt", "&GC", KCROC), ("tcdt_oc_rangeexp_mkt", "&GE", KCROC), ("tcdt_oc_nr_re_mkt", "&ZB", KCROC), ("tcdt_oc_nr_re_mkt", "&ZS", KCROC), ("tcdt_oc_nr_re_mkt", "&LE", KCROC), ("tcdt_oc_zb24", "&ZB", KCROC), ("tcdt_oc_spring", "&ZB", "Toby Crabel, Day Trading With Short Term Price Patterns, pp.277-278: the Spring on T-bond futures 1978-87; Norgate 30-year T-bond continuous contract."),
+    ("tcdt_oc_orb2_mkt", "&SP", KCROC),
+    ("tcdt_oc_orb2_mkt", "&ZS", KCROC),
+    ("tcdt_oc_orb2_mkt", "&LE", KCROC),
+    ("tcdt_oc_orb3_mkt", "&SP", KCROC),
+    ("tcdt_oc_orb3_mkt", "&LE", KCROC),
+    ("tcdt_oc_orb3_mkt", "&ZS", KCROC),
+    ("tcdt_oc_orb3_mkt", "&GE", KCROC),
+    ("tcdt_oc_ce_mkt", "&ZB", KCROC),
+    ("tcdt_oc_ce_mkt", "&GC", KCROC),
+    ("tcdt_oc_ce_mkt", "&6J", KCROC),
+];
+const GE_OC_WHY: &str = "the Norgate &GE open equals the previous close on 16-58% of days from 1993 (R4 #336), so an open-to-close pattern cannot be read there";
+const SP_OC_WHY: &str = "S&P open-based entries are published only to 1995-07-31 (R4 #330)";
+const WINDOW_K2CR: &[(&str, &str, &str, &str, &str)] = &[("tcdt_oc_pattern_mkt", "&GE", "1982-02-01", "1992-12-31", GE_OC_WHY), ("tcdt_oc_rangeexp_mkt", "&GE", "1982-02-01", "1992-12-31", GE_OC_WHY), ("tcdt_oc_orb2_mkt", "&SP", "1982-04-21", "1995-07-31", SP_OC_WHY), ("tcdt_oc_orb3_mkt", "&SP", "1982-04-21", "1995-07-31", SP_OC_WHY), ("tcdt_oc_orb3_mkt", "&GE", "1982-02-01", "1992-12-31", GE_OC_WHY)];
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    LATE.get_or_init(|| [CARDS_K2DJ, CARDS_KFTSM87, CARDS_K4WDG, CARDS_K1CB, CARDS_K1LW, CARDS_K1ENG, CARDS_K1PR, CARDS_K2FX, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K6MR, CARDS_K4JG, CARDS_K4JC, CARDS_K2LW, CARDS_K4SC, CARDS_K6CMD, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
+    LATE.get_or_init(|| [CARDS_K2CR, CARDS_K2DJ, CARDS_KFTSM87, CARDS_K4WDG, CARDS_K1CB, CARDS_K1LW, CARDS_K1ENG, CARDS_K1PR, CARDS_K2FX, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K6MR, CARDS_K4JG, CARDS_K4JC, CARDS_K2LW, CARDS_K4SC, CARDS_K6CMD, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
 }
 const CARDS_K4WDG: &[(&str, &str, &str)] = &[("wdgig_db_rise", "&ZW", "William Dunnigan, New Blueprints for Gains in Stocks and Grains pp.112-119 (Kaufman 5th ed. p.152): rule sizes printed for wheat; signals on the unadjusted Norgate continuous wheat contract, fills on the back-adjusted one (R4 #293 (1), #414), lane K4.")];
 const SFOTN: &str = "Jerry Toepke (MRCI), SFO Magazine V2#6 p.64 and V3#3 PDF p.128: printed seasonal windows run on the Norgate back-adjusted continuous contract of the market (#340); UNVERIFIED"; // lane K4

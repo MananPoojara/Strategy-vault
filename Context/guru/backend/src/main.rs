@@ -3449,6 +3449,12 @@ mod tests {
                 other_path += 1;
                 continue;
             }
+            if d.group == "Crabel open-to-close tables · other futures markets" {
+                // lane K2: printed futures markets only (books::tcdt::tcdt_oc tests); NIFTY is refused
+                assert!(backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()).unwrap_err().starts_with("not_testable"),"{}",d.id);
+                other_path += 1;
+                continue;
+            }
             if books::units::is_units(d.id) {
                 // lane K43: several units on one account (books::units tests, K43w/k43_ref.py); the trades are the units
                 for cost in [0.0, 0.0005] {
