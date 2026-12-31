@@ -646,6 +646,10 @@ mod tests {
         assert!(t.len() == 1 && (100.7 - 1e-9..=100.8 + 1e-9).contains(&t[0].legs[0].px) && t[0].signal_i == t[0].exit_i, "{:?}", t.iter().map(|t| (t.dir, t.legs[0].px, t.exit_px, t.reason.clone())).collect::<Vec<_>>());
     }
     #[test]
+    fn every_card_passes_the_instrument_policy() {
+        for d in catalogue() { assert_ne!(crate::instrument_policy::policy(&d).requirement, "source_review_required", "{}", d.id); }
+    }
+    #[test]
     fn gap_fill_needs_the_sell_off_before_the_break() {
         let days: [(&str, &[&str]); 3] = [
             ("2020-01-02", &["09:30,10,10,10,10"]),
