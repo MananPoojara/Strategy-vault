@@ -9,7 +9,7 @@
 use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use super::swsp::week_ends;
 /// Admitted ids (authors/fpjackson/admission/is_ref.py (header)).
-pub const REVIEWED: &[&str] = &["fpjis_key_ma1", "fpjis_sr1", "fpjis_sr2", "fpjis_ma15", "fpjis_ma30_first", "fpjis_line", "fpjis_dow_rule3", "fpjis_ma25", "fpjis_ma27"];
+pub const REVIEWED: &[&str] = &["fpjis_key_ma1", "fpjis_sr1", "fpjis_sr2", "fpjis_ma15", "fpjis_ma30_first", "fpjis_line", "fpjis_dow_rule3", "fpjis_ma25", "fpjis_ma27", "fpjis_ma3"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings] Weeks are calendar weeks; a week's close is its last trading day. MA = simple 10-week average of weekly closes; the figure calculated at the end of week j is plotted three weeks later, so the level used during week w is MA(w-3) = L, with penetration P = square root of L / 4 (PDF 89). Each weekend a stop good for the next week only (PDF 89, 95): long, or flat after an up signal, sell stop at L - P; short, or flat after a down signal, buy stop at L + P; before the first signal both. Stops fill at the level, or at the open of the day that gaps through it (daily bars inside the week); one Pre per week, and a week whose day touches both levels before any signal gives none. A Pre always closes the open position (Get Out, PDF 89). Key MA-1 (book default): the new side is taken when the moving average turns the same way - 'the MA calculated this week drops below last week's calculation' (PDF 90, 93): if last week's figure already turned, the Pre stop itself reverses the position; otherwise the trade is entered at the close of the first later week whose figure turns that way while that Pre is still the latest one. The midweek inference of the turn (PDF 94) is not used. Unstated in the book, card-specific choices (R4 #408): (1) weeks are calendar weeks and a week's close is its last trading day; (2) the average is the simple 10-week mean; (3) one Pre per week; (4) a week whose day touches both levels before any signal gives none; (5) under Key MA-1 the entry is at the close of the first later week whose figure turns; (6) the midweek inference of the turn is not used. Honest total: 6 card-specific choices (audit count 7; item 'stops fill at the level, or at the open of a gap day' is an engine default, #404). Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): stop fill at the level or at the open of the day that gaps through it; no costs; the data window. Option mode 1: buy and sell on the Pre signals alone (PDF 91), stop and reverse. The book's other keys (SR, Thrust, Repeat, double bottom) are not applied. Signals are tracked from the first week the vault holds; trades open only inside the test window; a position still open on the last bar is marked at its close.";
@@ -66,6 +66,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"With a CPR at the Top, followed next week by a downward Thrust (Col. B) we can sell Short\" (PDF 135), mirrored at bottoms",
               "X|Stop just above the top week (below the bottom week); the opposite signal reverses (PDF 135-136)"],
             "[Declared readings] A closing price reversal is the highest week closing below the week before (PDF 134). Unstated choices: (1) the top week is the highest of the last 10 weeks; (2) exit only by the stop or the opposite signal. Option: sell at once (PDF 136). Weekly stock course; runs on indices, ETFs and India stocks are a declared application."),
+        def("fpjis_ma3", "I-S Key MA-3: repeat signal when a reaction comes to the 10-week average",
+            &["F|Trend is that of the 10-week Key MA-1 card; the reaction comes within half of column B of the average (PDF 161, 230)",
+              "E|Buy when price \"rises one-half the B distance above the High of the prior week\" (PDF 161), mirrored in a downtrend",
+              "X|Stop just below the average (PDF 161); out when the trend signal reverses"],
+            "[Declared readings] The average is the one of the last finished week; the stop is set at entry. Unstated choices: (1) 'just below' is one eighth; (2) the exit is the reversal of the Key MA-1 signal. A stop reached on the entry day is taken as hit. Weekly stock course; runs on indices, ETFs and India stocks are a declared application."),
     ]
 }
 
@@ -79,6 +84,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fpjis_dow_rule3" => Some(("fpjis_dow_rule3", "Jackson I-S Dow Rule 3", "5% rise, 2% clear")),
         "fpjis_ma25" => Some(("fpjis_ma25", "Jackson I-S Key MA-25", "stretched, back to the average")),
         "fpjis_ma27" => Some(("fpjis_ma27", "Jackson I-S Key MA-27", "top-week reversal")),
+        "fpjis_ma3" => Some(("fpjis_ma3", "Jackson I-S Key MA-3", "repeat signal at the average")),
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -98,6 +104,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fpjis_ma25" => Some(vec![p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.)]),
         "fpjis_ma27" => Some(vec![p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.),
             p("at_once", "1 = sell at once, 0 = wait for the column B thrust (PDF 136)", 0., 0., 1., 1.)]),
+        "fpjis_ma3" => Some(vec![p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.)]),
         _ => None,
     }
 }
@@ -360,6 +367,40 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
                 }
             }
         }
+        "fpjis_ma3" => {
+            let n = g("weeks").round().max(2.) as usize;
+            let wc: Vec<f64> = weeks.iter().map(|w| c[w.1]).collect();
+            let ma = sma(&wc, n);
+            let mut trend = vec![0.; to + 1]; // position of the Key MA-1 card at each day's open
+            for t in run_trades("fpjis_key_ma1", x, 0, to, &Params::new()).unwrap_or_default() {
+                for v in &mut trend[t.legs[0].i + 1..=t.exit_i] { *v = t.dir; }
+            }
+            let mut stop = 0.;
+            for k in n..weeks.len() {
+                let m = ma[k - 1];
+                let ph = h[weeks[k - 1].0..=weeks[k - 1].1].iter().copied().fold(f64::MIN, f64::max);
+                let pl = l[weeks[k - 1].0..=weeks[k - 1].1].iter().copied().fold(f64::MAX, f64::min);
+                for i in weeks[k].0..=weeks[k].1 {
+                    let d = trend[i];
+                    if let Some((p, ..)) = b.pos {
+                        if p > 0. && l[i] <= stop { b.close(i, o[i].min(stop), "stop", false); }
+                        else if p < 0. && h[i] >= stop { b.close(i, o[i].max(stop), "stop", false); }
+                        else if d == -p { b.close(i, o[i], "trend reversed", false); }
+                    }
+                    if d == 0. || b.pos.is_some() { continue; }
+                    let near = if d > 0. { pl <= m + col(m, B) / 2. } else { ph >= m - col(m, B) / 2. };
+                    let edge = if d > 0. { ph } else { pl };
+                    let (trig, s) = (edge + d * col(edge, B) / 2., m - d * 0.125);
+                    if near && d * (trig - s) > 0. && if d > 0. { h[i] >= trig } else { l[i] <= trig } {
+                        b.open(d, i, if d > 0. { o[i].max(trig) } else { o[i].min(trig) });
+                        if b.pos.is_some() {
+                            stop = s;
+                            if (d > 0. && l[i] <= s) || (d < 0. && h[i] >= s) { b.close(i, s, "stop", false); }
+                        }
+                    }
+                }
+            }
+        }
         _ => {
             let wc: Vec<f64> = weeks.iter().map(|w| c[w.1]).collect();
             let n = g("weeks").round().max(2.) as usize;
@@ -370,7 +411,8 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
                 let d = if id == "fpjis_ma15" {
                     if k < n + 2 { continue; }
                     let before = &ma[k - 3..k];
-                    if before.iter().all(|&m| ma[k] < m) && wc[k] < ma[k] { -1. } else if before.iter().all(|&m| ma[k] > m) && wc[k] > ma[k] { 1. } else { 0. }
+                    let tie = 1e-9 * ma[k]; // equal averages differ by float noise
+                    if before.iter().all(|&m| ma[k] < m - tie) && wc[k] < ma[k] - tie { -1. } else if before.iter().all(|&m| ma[k] > m + tie) && wc[k] > ma[k] + tie { 1. } else { 0. }
                 } else {
                     if k < n { continue; }
                     let (a, prev, t) = (ma[k], ma[k - 1], fast[k]);
