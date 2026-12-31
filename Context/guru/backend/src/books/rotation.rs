@@ -985,7 +985,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["hsta_free_lunch", "kdta_rs_alpha", "kdta_rs_slope", "hbqts_portfolio_rank", "t2w_ste_portfolio", "r3r4_portfolio", "prap1_portfolio", "prap2_portfolio", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["hsta_free_lunch", "kdta_rs_alpha", "kdta_rs_slope", "hbqts_portfolio_rank", "t2w_ste_portfolio", "r3r4_portfolio", "prap1_portfolio", "prap2_portfolio", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month", "hbiab_rsi_rotation"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -2242,6 +2242,55 @@ fn mscvc<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params)
 }
 
 /// `unfunded`: (stock, bar) entries the account could not pay for (no free cash); they are not bought and keep their slot open.
+/// Bandy p.420 rotation: score = 50 - RSI, ranked by |score|; a positive score is held long, a negative one short, 25% of
+/// equity each, at most 4; held until its rank is worse than 5 or its score is zero or changes sign. Orders at the next open.
+fn rsi_rotation<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params) -> impl Fn(&std::collections::BTreeSet<(usize, usize)>) -> Vec<P5> + 'a {
+    let (n, na, len) = (x.r.len(), m.len(), pint(p, "rsi_n", 14., 2., 50.));
+    let score: Vec<Vec<f64>> = (0..na).map(|a| m.own(a, &m.u.c[a], |c| crate::connors::rsi(c, len).iter().map(|r| 50. - r).collect())).collect();
+    // per bar: the traded stocks with a non-zero score, best first; only the first 5 matter
+    let top: Vec<Vec<usize>> = (0..=to.min(n - 1)).map(|k| {
+        if k < from { return vec![]; }
+        let mut q: Vec<usize> = (0..na).filter(|&a| m.live(a, k) && score[a][k].is_finite() && score[a][k] != 0.).collect();
+        q.sort_by(|&a, &b| score[b][k].abs().total_cmp(&score[a][k].abs()).then(m.u.names[a].cmp(m.u.names[b])));
+        q.truncate(5);
+        q
+    }).collect();
+    move |unfunded| {
+        let mut held: Vec<(usize, usize)> = vec![]; // (plan, member)
+        let mut plans: Vec<P5> = vec![];
+        for k in from..top.len() {
+            let mut still = vec![];
+            for (j, a) in std::mem::take(&mut held) {
+                let pl = &mut plans[j];
+                let s = score[a][k];
+                if k >= pl.i && m.live(a, k) {
+                    let why = if s == 0. { Some("score 50 - RSI is zero".to_string()) }
+                        else if s * pl.dir < 0. { Some(format!("score 50 - RSI changed sign ({s:.1})")) }
+                        else if !top[k].contains(&a) { Some(format!("score {s:.1}: rank below 5")) } else { None };
+                    if let Some(why) = why { let (xi, gone) = m.exit_at(a, k + 1); pl.x = xi; pl.xo = !gone; pl.xwhy = format!("{why} at the close of {}", x.r[k].date); continue; }
+                }
+                if k == m.last[a] && m.exit_at(a, k + 1).1 { pl.x = k; pl.xo = false; pl.xwhy = "the stock's price file ends".into(); continue; }
+                still.push((j, a));
+            }
+            held = still;
+            if k + 1 > to.min(n - 1) { continue; }
+            let mut free = 4usize.saturating_sub(held.len());
+            for (r, &a) in top[k].iter().enumerate() {
+                if free == 0 { break; }
+                if held.iter().any(|h| h.1 == a) || unfunded.contains(&(a, k + 1)) { continue; }
+                free -= 1;
+                if !m.live(a, k + 1) { continue; } // no trading on the fill day: the order lapses, it is not passed on (#779)
+                let s = score[a][k];
+                plans.push(P5 { px: 0., a, dir: s.signum(), i: k + 1, io: true, x: usize::MAX, xo: false, sleeve: 0, size: 0.25, legs: 0,
+                    why: format!("{} at the open: score 50 - RSI({len}) {s:.1} at the close of {}, rank {}", if s > 0. { "bought" } else { "sold short" }, x.r[k].date, r + 1),
+                    xwhy: String::new() });
+                held.push((plans.len() - 1, a));
+            }
+        }
+        plans
+    }
+}
+
 fn alpha_wmr<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params) -> impl Fn(&std::collections::BTreeSet<(usize, usize)>) -> Vec<P5> + 'a {
     let (n, u, na) = (x.r.len(), &m.u, m.len());
     let rn = pint(p, "rsi_n", 2., 2., 4.);
@@ -2613,6 +2662,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "zsjml_same_month" => (zsjml(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "hmrw_sp500_rotation" => funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }, from, to, cost, hmrw(x, &m, from, to, p))?,
             "mscvc_top30_volume" => (mscvc(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "hbiab_rsi_rotation" => funded(&m, Book5 { sleeves: 1, prev_equity: true, cash_px: None, pro_rata: false }, from, to, cost, rsi_rotation(x, &m, from, to, p))?,
             "alpha_weekly_mr" => {
                 // idle cash in SHY where the price file holds SHY (US); otherwise cash earns nothing
                 let shy = if anchor == ANCHOR { PRELOADED.get().and_then(|d| universe(x, d, &["SHY"]).ok()).map(|v| v.c[0].clone()) } else { None };
@@ -2638,6 +2688,23 @@ mod tests {
         // Mon 3, Tue 4, Wed 5 Jan 2000; Mon 10, Wed 12 (no Tuesday); Mon 17 is the last bar
         let days: Vec<i64> = ["2000-01-03", "2000-01-04", "2000-01-05", "2000-01-10", "2000-01-12", "2000-01-17"].iter().map(|d| crate::day_number(d)).collect();
         assert_eq!(super::tuesdays(&days), vec![1, 3]);
+    }
+    /// D039005 p.420: the falling stock (RSI 0, score +50) is bought, the rising one (score -50) sold short, at the next open
+    #[test]
+    fn rsi_rotation_goes_long_the_falling_and_short_the_rising_stock() {
+        let row = |d: usize, c: f64| super::Row { ticker: "SPY".into(), date: format!("2001-01-{d:02}"), open: c, high: c, low: c, close: c, volume: None };
+        let spy: Vec<super::Row> = (1..=20).map(|d| row(d, 100.)).collect();
+        let x = super::Ctx::new(&spy, &spy, &[]);
+        // DOWN falls all the way; TURN rises to bar 16 and then falls hard enough for its score to turn positive
+        let down = (1..=20).map(|d| row(d, 100. - d as f64)).collect();
+        let turn = (1..=20).map(|d| row(d, if d <= 17 { 100. + d as f64 } else { 40. })).collect();
+        let m = super::Members::new(&x, vec![("DOWN".into(), down), ("TURN".into(), turn)]);
+        let pl = super::rsi_rotation(&x, &m, 0, 19, &super::Params::new())(&Default::default());
+        let got: Vec<(usize, f64, usize, usize)> = pl.iter().map(|p| (p.a, p.dir, p.i, p.x)).collect();
+        assert_eq!(got, vec![(0, 1., 15, usize::MAX), (1, -1., 15, 18), (1, 1., 18, usize::MAX)]);
+        let t = super::simulate5(&m, &pl, &super::Book5 { sleeves: 1, prev_equity: true, cash_px: None, pro_rata: false }, 0, 19, 0.).unwrap().0;
+        let c = t.iter().find(|t| !t.open).unwrap();
+        assert_eq!((c.exit_i, c.signal_i), (18, 17)); // signal_i = the close that triggered the next-open exit
     }
     #[test]
     fn intercept_and_slope_of_a_straight_line() {
