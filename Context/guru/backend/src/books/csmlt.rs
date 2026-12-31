@@ -340,6 +340,8 @@ fn run_stoch(x: &Ctx, from: usize, to: usize, n: usize, smooth: usize) -> Vec<Tr
     out
 }
 
+/// Rising (d = 1) or falling (d = -1): an unchanged average is neither, and float noise is not a change.
+fn moved(change: f64, d: f64) -> bool { change * d > 1e-9 }
 /// Always-in on period bars (high, low, close, last daily index): long when %K and a second series both rose over the previous
 /// period, short when both fell; filled at the next period's first open. Second series: %D, or the close (weekly rule, p.103).
 fn run_rising(x: &Ctx, from: usize, to: usize, b: &[(f64, f64, f64, usize)], n: usize, smooth: usize, on_close: bool) -> Vec<Trade> {
@@ -356,7 +358,8 @@ fn run_rising(x: &Ctx, from: usize, to: usize, b: &[(f64, f64, f64, usize)], n: 
         let i = b[j].3 + 1;
         if i > to { break; }
         if i < from { continue; }
-        let d = if k[j] > k[j - 1] && s[j] > s[j - 1] { 1. } else if k[j] < k[j - 1] && s[j] < s[j - 1] { -1. } else { continue };
+        let (dk, ds) = (k[j] - k[j - 1], s[j] - s[j - 1]);
+        let d = if moved(dk, 1.) && moved(ds, 1.) { 1. } else if moved(dk, -1.) && moved(ds, -1.) { -1. } else { continue };
         if let Some(t) = cur.take() {
             if t.dir == d { cur = Some(t); continue; }
             close(&mut out, t, i, x.o[i], i - 1, if d > 0. { "both turned up" } else { "both turned down" });
@@ -422,6 +425,10 @@ mod tests {
     use crate::Row;
     fn rows(v: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: o, high: h, low: l, close: c, volume: None }).collect()
+    }
+    #[test]
+    fn float_noise_is_not_a_move() {
+        assert!(!moved(7.1e-15, 1.) && !moved(-7.1e-15, -1.) && moved(0.7, 1.) && moved(-0.7, -1.));
     }
     #[test]
     fn reversal_day_stops_and_lemonades() {
