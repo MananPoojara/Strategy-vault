@@ -2274,9 +2274,12 @@ fn rsi_rotation<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &
             }
             held = still;
             if k + 1 > to.min(n - 1) { continue; }
+            let mut free = 4usize.saturating_sub(held.len());
             for (r, &a) in top[k].iter().enumerate() {
-                if held.len() >= 4 { break; }
-                if held.iter().any(|h| h.1 == a) || !m.live(a, k + 1) || unfunded.contains(&(a, k + 1)) { continue; }
+                if free == 0 { break; }
+                if held.iter().any(|h| h.1 == a) || unfunded.contains(&(a, k + 1)) { continue; }
+                free -= 1;
+                if !m.live(a, k + 1) { continue; } // no trading on the fill day: the order lapses, it is not passed on (#779)
                 let s = score[a][k];
                 plans.push(P5 { px: 0., a, dir: s.signum(), i: k + 1, io: true, x: usize::MAX, xo: false, sleeve: 0, size: 0.25, legs: 0,
                     why: format!("{} at the open: score 50 - RSI({len}) {s:.1} at the close of {}, rank {}", if s > 0. { "bought" } else { "sold short" }, x.r[k].date, r + 1),
@@ -2698,7 +2701,7 @@ mod tests {
         let m = super::Members::new(&x, vec![("DOWN".into(), down), ("TURN".into(), turn)]);
         let pl = super::rsi_rotation(&x, &m, 0, 19, &super::Params::new())(&Default::default());
         let got: Vec<(usize, f64, usize, usize)> = pl.iter().map(|p| (p.a, p.dir, p.i, p.x)).collect();
-        assert_eq!(got, vec![(0, 1., 15, usize::MAX), (1, -1., 15, 18), (1, 1., 19, usize::MAX)]);
+        assert_eq!(got, vec![(0, 1., 15, usize::MAX), (1, -1., 15, 18), (1, 1., 18, usize::MAX)]);
         let t = super::simulate5(&m, &pl, &super::Book5 { sleeves: 1, prev_equity: true, cash_px: None, pro_rata: false }, 0, 19, 0.).unwrap().0;
         let c = t.iter().find(|t| !t.open).unwrap();
         assert_eq!((c.exit_i, c.signal_i), (18, 17)); // signal_i = the close that triggered the next-open exit
