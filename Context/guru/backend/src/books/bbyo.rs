@@ -29,6 +29,9 @@ fn busby_fool(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 }
 
 /// (year's first open, average of the last three monthly opens) on each bar; None until January and three months are seen.
+/// so that a close equal to an average compares as equal, not by float rounding
+fn tie(v: f64) -> f64 { (v * 1e8).round() / 1e8 }
+
 fn levels(x: &Ctx) -> Vec<Option<(f64, f64)>> {
     let (mut yo, mut months, mut ym) = (None, Vec::new(), "");
     x.r.iter().enumerate().map(|(i, b)| {
@@ -39,7 +42,7 @@ fn levels(x: &Ctx) -> Vec<Option<(f64, f64)>> {
             ym = m;
         }
         let n = months.len();
-        yo.filter(|_| n >= 3).map(|y| (y, months[n - 3..].iter().sum::<f64>() / 3.))
+        yo.filter(|_| n >= 3).map(|y| (y, tie(months[n - 3..].iter().sum::<f64>() / 3.)))
     }).collect()
 }
 
@@ -48,7 +51,7 @@ fn busby_trend(x: &Ctx, from: usize, to: usize, target: Option<f64>) -> Vec<Trad
     let lv = levels(x);
     let raw = x.series("RAW.Close").unwrap_or(&x.c);
     let mut avg65 = vec![None; x.c.len()];
-    for i in 64..x.c.len() { avg65[i] = Some(x.c[i - 64..=i].iter().sum::<f64>() / 65.); }
+    for i in 64..x.c.len() { avg65[i] = Some(tie(x.c[i - 64..=i].iter().sum::<f64>() / 65.)); }
     let cond = |i: usize| -> i8 {
         let Some((y, m)) = lv[i] else { return 0 };
         let c = x.c[i];
