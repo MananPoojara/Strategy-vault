@@ -1317,8 +1317,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if i == to { break; }
                 buy = None; sell = None;
                 if i >= 1 {
-                    if x.l[i] < x.l[i - 1] && x.h[i] < x.h[i - 1] && x.c[i] < x.o[i] { buy = Some(x.h[i] + off); }
-                    if x.h[i] > x.h[i - 1] && x.l[i] > x.l[i - 1] && x.c[i] > x.o[i] { sell = Some(x.l[i] - off); }
+                    if x.l[i] < x.l[i - 1] && x.h[i] < x.h[i - 1] && x.c[i] < x.o[i] { buy = Some(x.h[i] + x.dollars(i, off)); }
+                    if x.h[i] > x.h[i - 1] && x.l[i] > x.l[i - 1] && x.c[i] > x.o[i] { sell = Some(x.l[i] - x.dollars(i, off)); }
                 }
                 xs = cur.as_ref().map(|t| if t.dir > 0.0 { x.l[i] } else { x.h[i] });
             }

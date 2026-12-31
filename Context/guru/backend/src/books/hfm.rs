@@ -579,7 +579,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let refp = if gap_close { c[i - 1] } else if side > 0.0 { h[i - 1] } else { l[i - 1] };
                 if side * (o[i] - refp) > 0.0 { continue; }
                 let Some(b) = mm.day(&x.r[i].date) else { continue }; // no minutes: no trade and no carry
-                let lvl = if side > 0.0 { h[i - 1] + off } else { l[i - 1] - off };
+                let lvl = if side > 0.0 { h[i - 1] + x.dollars(i - 1, off) } else { l[i - 1] - x.dollars(i - 1, off) };
                 match stop_entry_day_at(&b, 0, &[Level { up: side > 0.0, px: lvl }], &|_, px| Some(Level { up: side < 0.0, px: px - side * stp })) {
                     Some((_, px, Some(xp), a, xa)) => out.push(filled(&x.r[i].ticker, day_trade(side, i, px, i, xp, "Stopped", "stop", false), a, xa)),
                     Some((_, px, None, a, xa)) => out.push(filled(&x.r[i].ticker, day_trade(side, i, px, i, c[i], "Market on close", "stop", false), a, xa)),

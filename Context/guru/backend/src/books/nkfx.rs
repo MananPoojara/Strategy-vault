@@ -66,8 +66,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             } else {
                 let mut ns = stop;
                 if k >= sb + 3 {
-                    if d > 0.0 { ns = ns.max(x.l[k - 2..=k].iter().cloned().fold(f64::MAX, f64::min) - buf); }
-                    else { ns = ns.min(x.h[k - 2..=k].iter().cloned().fold(f64::MIN, f64::max) + buf); }
+                    if d > 0.0 { ns = ns.max(x.l[k - 2..=k].iter().cloned().fold(f64::MAX, f64::min) - x.dollars(k, buf)); }
+                    else { ns = ns.min(x.h[k - 2..=k].iter().cloned().fold(f64::MIN, f64::max) + x.dollars(k, buf)); }
                 }
                 pos = Some((d, ei, ep, ns, sb));
             }
@@ -75,7 +75,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if k == to { break; }
         let s = signal(x, k, ext);
         if s != 0 && pos.is_none() {
-            pend = Some(if s > 0 { (s, x.h[k] + buf, x.l[k] - buf, k) } else { (s, x.l[k] - buf, x.h[k] + buf, k) });
+            pend = Some(if s > 0 { (s, x.h[k] + x.dollars(k, buf), x.l[k] - x.dollars(k, buf), k) } else { (s, x.l[k] - x.dollars(k, buf), x.h[k] + x.dollars(k, buf), k) });
         }
     }
     if let Some((d, ei, ep, _, _)) = pos { out.push(day_trade(d, ei, ep, to, x.c[to], "open at the end of the data", "stop", true)); }

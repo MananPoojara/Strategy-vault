@@ -404,8 +404,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             sim(x, from, to, |i, _| {
                 if i < 2 || !(h[i] < h[i - 1] && l[i] > l[i - 1]) { return vec![]; }
                 let mut v = vec![];
-                if !prior_up || c[i - 1] > o[i - 1] { v.push(entry(B, Stop, h[i] + off, "inside buy")); }
-                if !prior_up || c[i - 1] < o[i - 1] { v.push(entry(S, Stop, l[i] - off, "inside sell")); }
+                if !prior_up || c[i - 1] > o[i - 1] { v.push(entry(B, Stop, h[i] + x.dollars(i, off), "inside buy")); }
+                if !prior_up || c[i - 1] < o[i - 1] { v.push(entry(S, Stop, l[i] - x.dollars(i, off), "inside sell")); }
                 v.push(exit(S, Close, f64::NAN, "close"));
                 v.push(exit(B, Close, f64::NAN, "close"));
                 v
@@ -479,8 +479,8 @@ fn inside_minutes(x: &Ctx, from: usize, to: usize, off: f64, prior_up: bool) -> 
         let i = j - 1;
         if !(h[i] < h[i - 1] && l[i] > l[i - 1]) { continue; }
         let mut live: Vec<(f64, f64, &'static str)> = vec![];
-        if !prior_up || c[i - 1] > o[i - 1] { live.push((1.0, h[i] + off, "inside buy")); }
-        if !prior_up || c[i - 1] < o[i - 1] { live.push((-1.0, l[i] - off, "inside sell")); }
+        if !prior_up || c[i - 1] > o[i - 1] { live.push((1.0, h[i] + x.dollars(i, off), "inside buy")); }
+        if !prior_up || c[i - 1] < o[i - 1] { live.push((-1.0, l[i] - x.dollars(i, off), "inside sell")); }
         let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
         let mut pos: Option<(f64, f64, &'static str)> = None;
         for m in &b {

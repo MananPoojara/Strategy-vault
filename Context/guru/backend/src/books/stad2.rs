@@ -1453,8 +1453,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if k[i] > ob && xunder(&k, &d, i) { ssu = lowest(l, 2, i); sstop = h[i]; sp = 0.0; }
                 if st.pos == 1 { bp = sul + 1.0; } else { bp += 1.0; }
                 if st.pos == -1 { sp = sul + 1.0; } else { sp += 1.0; }
-                if bp <= sul { nx.push(o(A::Buy, P::Stop(bsu + pt), "Stoch Buy")); }
-                if sp <= sul { nx.push(o(A::Sell, P::Stop(ssu - pt), "Stoch Sell")); }
+                if bp <= sul { nx.push(o(A::Buy, P::Stop(bsu + x.dollars(i, pt)), "Stoch Buy")); }
+                if sp <= sul { nx.push(o(A::Sell, P::Stop(ssu - x.dollars(i, pt)), "Stoch Sell")); }
                 if xunder(&k, &d, i) && k[i] > os { bp = sul; nx.push(o(A::Xl, P::Mkt, "K below D")); }
                 if xover(&k, &d, i) && k[i] < ob { sp = sul; nx.push(o(A::Xs, P::Mkt, "K above D")); }
                 nx.push(o(A::Xl, P::Stop(bstop), "BuyStop")); nx.push(o(A::Xs, P::Stop(sstop), "SellStop"));
@@ -1479,10 +1479,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if st.pos == 1 || tt != ttp { bsc = sul; if c[i] > e + pm * (e - lxl) || lxf == 0 { nx.push(o(A::Xl, P::Stop(e), "Breakeven above floor")); lxf = 0; } }
                 if st.pos == -1 || tt != ttp { ssc = sul; if c[i] < e - pm * (sxh - e) || sxf == 0 { nx.push(o(A::Xs, P::Stop(e), "Breakeven above floor")); sxf = 0; } }
                 bsc += 1.0; ssc += 1.0;
-                if bsc <= sul && bsh + pt > ema[i] { nx.push(o(A::Buy, P::Stop(bsh + pt), "Pivot Buy")); lxl = bsl; lxf = 1; }
-                if ssc <= sul && ssl + pt < ema[i] { nx.push(o(A::Sell, P::Stop(ssl - pt), "Pivot Sell")); sxh = ssh; sxf = 1; }
-                if lxf == 1 { nx.push(o(A::Xl, P::Stop(lxl - pt), "Initial stop")); }
-                if sxf == 1 { nx.push(o(A::Xs, P::Stop(sxh + pt), "Initial stop")); }
+                if bsc <= sul && bsh + x.dollars(i, pt) > ema[i] { nx.push(o(A::Buy, P::Stop(bsh + x.dollars(i, pt)), "Pivot Buy")); lxl = bsl; lxf = 1; }
+                if ssc <= sul && ssl + x.dollars(i, pt) < ema[i] { nx.push(o(A::Sell, P::Stop(ssl - x.dollars(i, pt)), "Pivot Sell")); sxh = ssh; sxf = 1; }
+                if lxf == 1 { nx.push(o(A::Xl, P::Stop(lxl - x.dollars(i, pt)), "Initial stop")); }
+                if sxf == 1 { nx.push(o(A::Xs, P::Stop(sxh + x.dollars(i, pt)), "Initial stop")); }
                 nx.push(o(A::Xl, P::Lim(highest(h, hls, i)), "HiLo limit")); nx.push(o(A::Xs, P::Lim(lowest(l, hls, i)), "HiLo limit"));
                 ttp = tt;
             })
@@ -1530,8 +1530,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "stad6_tenbar" => {
             let (len, off) = (u("length"), g("tick").max(0.0) * x.market_tick());
             run_ts(x, from, to, len, cfg(), |i, _st, _now, nx| {
-                nx.push(o(A::Buy, P::Stop(highest(h, len, i) + off), "Channel Brk LE"));
-                nx.push(o(A::Sell, P::Stop(lowest(l, len, i) - off), "Channel Brk SE"));
+                nx.push(o(A::Buy, P::Stop(highest(h, len, i) + x.dollars(i, off)), "Channel Brk LE"));
+                nx.push(o(A::Sell, P::Stop(lowest(l, len, i) - x.dollars(i, off)), "Channel Brk SE"));
             })
         }
         "stad6_asi" => {
@@ -1574,7 +1574,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let mp_mro = |v: i8, len: i64| (0..len.max(0) as usize).any(|b| b <= i && mph[i - b] == v);
                 if mb != -1 && !mp_mro(1, mb) { nx.push(o(A::Buy, P::Stop(bt), "ADX Buy")); }
                 if ms != -1 && !mp_mro(-1, ms) { nx.push(o(A::Sell, P::Stop(stt), "ADX Sell")); }
-                nx.push(o(A::Xl, P::Stop(um[i] - pt), "UpperMA stop")); nx.push(o(A::Xs, P::Stop(lm[i] + pt), "LowerMA stop"));
+                nx.push(o(A::Xl, P::Stop(um[i] - x.dollars(i, pt)), "UpperMA stop")); nx.push(o(A::Xs, P::Stop(lm[i] + x.dollars(i, pt)), "LowerMA stop"));
             })
         }
         "stad6_dmachan" => {
@@ -1591,7 +1591,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if rlb && dm_gt(c[i], ua[i], c[i]) { now.push(o(A::Buy, P::Mkt, "Range Leader Buy")); }
                 if rls && dm_gt(la[i], c[i], c[i]) { now.push(o(A::Sell, P::Mkt, "Range Leader Sell")); }
                 if st.bse(i) < eb { nx.push(o(A::Xl, P::Stop(ea[i]), "ExitAvg")); nx.push(o(A::Xs, P::Stop(ea[i]), "ExitAvg")); }
-                else { nx.push(o(A::Xl, P::Stop(ua[i] - pt), "UpperAvg")); nx.push(o(A::Xs, P::Stop(la[i] + pt), "LowerAvg")); }
+                else { nx.push(o(A::Xl, P::Stop(ua[i] - x.dollars(i, pt)), "UpperAvg")); nx.push(o(A::Xs, P::Stop(la[i] + x.dollars(i, pt)), "LowerAvg")); }
             })
         }
         "stad6_mapairs" => {
@@ -1602,9 +1602,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (a1, a2, a3, a4, a5, a6, a7, a8) = (sma(c, lef), sma(c, les), sma(c, lxf), sma(c, lxs), sma(c, sef), sma(c, ses), sma(c, sxf), sma(c, sxs));
             let mbb = [lef, les, lxf, lxs, sef, ses, sxf, sxs].into_iter().max().unwrap_or(1) + 1;
             run_ts(x, from, to, mbb, cfg(), |i, _st, _now, nx| {
-                if dm_gt(a1[i], a2[i], c[i]) { nx.push(o(A::Buy, P::Stop(h[i] + pt), "MA Buy")); }
+                if dm_gt(a1[i], a2[i], c[i]) { nx.push(o(A::Buy, P::Stop(h[i] + x.dollars(i, pt)), "MA Buy")); }
                 if xunder(&a3, &a4, i) { nx.push(o(A::Xl, P::Mkt, "MA LX")); }
-                if dm_gt(a6[i], a5[i], c[i]) { nx.push(o(A::Sell, P::Stop(l[i] - pt), "MA Sell")); }
+                if dm_gt(a6[i], a5[i], c[i]) { nx.push(o(A::Sell, P::Stop(l[i] - x.dollars(i, pt)), "MA Sell")); }
                 if xover(&a7, &a8, i) { nx.push(o(A::Xs, P::Mkt, "MA SX")); }
             })
         }
@@ -1616,12 +1616,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut cf = cfg(); cf.ss.be = usd("be_usd");
             let mut ts = 0usize;
             run_ts(x, from, to, cl + al + hl, cf, |i, st, _now, nx| {
-                if ac[i] > -100.0 && mro(&bset, i, eb, 1) != -1 { nx.push(o(A::Buy, P::Stop(highest(h, hl, i - 1) + pt), "CCI Buy")); }
-                if ac[i] < 100.0 && mro(&sset, i, eb, 1) != -1 { nx.push(o(A::Sell, P::Stop(lowest(l, hl, i - 1) - pt), "CCI Sell")); }
+                if ac[i] > -100.0 && mro(&bset, i, eb, 1) != -1 { nx.push(o(A::Buy, P::Stop(highest(h, hl, i - 1) + x.dollars(i, pt)), "CCI Buy")); }
+                if ac[i] < 100.0 && mro(&sset, i, eb, 1) != -1 { nx.push(o(A::Sell, P::Stop(lowest(l, hl, i - 1) - x.dollars(i, pt)), "CCI Sell")); }
                 if st.pos == 1 && h[i] > highest(h, hl, i - 1) && ts > 1 { ts -= 1; }
                 if st.pos == -1 && l[i] < lowest(l, hl, i - 1) && ts > 1 { ts -= 1; }
                 if st.bse(i) == 0 { ts = hl; }
-                nx.push(o(A::Xl, P::Stop(lowest(l, ts, i) - pt), "Trail LX")); nx.push(o(A::Xs, P::Stop(highest(h, ts, i) + pt), "Trail SX"));
+                nx.push(o(A::Xl, P::Stop(lowest(l, ts, i) - x.dollars(i, pt)), "Trail LX")); nx.push(o(A::Xs, P::Stop(highest(h, ts, i) + x.dollars(i, pt)), "Trail SX"));
             })
         }
         "stad6_mrtr" => {
@@ -1639,8 +1639,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if lr >= re && c[i] > h[i - 1] { lt += 1.0; }
                 if sr >= re && c[i] < l[i - 1] { sth += 1.0; }
                 ltrh[i] = lt == tc && nlt; strh[i] = sth == tc && nst;
-                if ltrh[i] { le = h[i] + pt; nlt = false; }
-                if strh[i] { se = l[i] - pt; nst = false; }
+                if ltrh[i] { le = h[i] + x.dollars(i, pt); nlt = false; }
+                if strh[i] { se = l[i] - x.dollars(i, pt); nst = false; }
                 if mro(&ltrh, i, su, 1) != -1 && lr >= re { nx.push(o(A::Buy, P::Stop(le), "Trend resumption Buy")); }
                 if mro(&strh, i, su, 1) != -1 && sr >= re { nx.push(o(A::Sell, P::Stop(se), "Trend resumption Sell")); }
                 if lr == 0.0 { nx.push(o(A::Xl, P::Stop(lx), "LExit")); }
@@ -1660,8 +1660,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if st.pos == -1 { ss = false; sf = true; }
                 if bs { nx.push(o(A::Buy, P::Stop(c[i] + ea * a[i]), "Pullback Buy")); }
                 if ss { nx.push(o(A::Sell, P::Stop(c[i] - ea * a[i]), "Pullback Sell")); }
-                nx.push(o(A::Xl, P::Stop(ctl - pt), "CTrendLow")); nx.push(o(A::Xl, P::Stop(c[i] - xa * a[i]), "ATR LX"));
-                nx.push(o(A::Xs, P::Stop(cth + pt), "CTrendHigh")); nx.push(o(A::Xs, P::Stop(c[i] + xa * a[i]), "ATR SX"));
+                nx.push(o(A::Xl, P::Stop(ctl - x.dollars(i, pt)), "CTrendLow")); nx.push(o(A::Xl, P::Stop(c[i] - xa * a[i]), "ATR LX"));
+                nx.push(o(A::Xs, P::Stop(cth + x.dollars(i, pt)), "CTrendHigh")); nx.push(o(A::Xs, P::Stop(c[i] + xa * a[i]), "ATR SX"));
                 if dn { now.push(o(A::Xl, P::Mkt, "DnTrend")); }
                 if up { now.push(o(A::Xs, P::Mkt, "UpTrend")); }
             })
@@ -1705,8 +1705,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, 2 * ln + 1, cfg(), |i, _st, _now, nx| {
                 if xover_k(&d2, 0.0, i) { bf = true; }
                 if xunder_k(&d2, 0.0, i) { sf = true; }
-                if xover_k(&d1, 0.0, i) && bf { nx.push(o(A::Buy, P::Stop(c[i] + pt), "DMA Buy")); bf = false; }
-                if xunder_k(&d1, 0.0, i) && sf { nx.push(o(A::Sell, P::Stop(c[i] - pt), "DMA Sell")); sf = false; }
+                if xover_k(&d1, 0.0, i) && bf { nx.push(o(A::Buy, P::Stop(c[i] + x.dollars(i, pt)), "DMA Buy")); bf = false; }
+                if xunder_k(&d1, 0.0, i) && sf { nx.push(o(A::Sell, P::Stop(c[i] - x.dollars(i, pt)), "DMA Sell")); sf = false; }
             })
         }
         "stad7_stsr" => {
@@ -1736,8 +1736,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if c2 && c4 { if sf { sord = supp; sf = false; } rf = true; res = h[i]; }
                 if dm_gt(c[i], av[i], c[i]) && h[i] >= res { res = h[i]; }
                 if dm_gt(av[i], c[i], c[i]) && l[i] <= supp { supp = l[i]; }
-                if c[i] > lord && c[i - 1] <= lord_p { nx.push(o(A::Buy, P::Stop(h[i] + pt), "MA S/R Buy")); }
-                if c[i] < sord && c[i - 1] >= sord_p { nx.push(o(A::Sell, P::Stop(l[i] - pt), "MA S/R Sell")); }
+                if c[i] > lord && c[i - 1] <= lord_p { nx.push(o(A::Buy, P::Stop(h[i] + x.dollars(i, pt)), "MA S/R Buy")); }
+                if c[i] < sord && c[i - 1] >= sord_p { nx.push(o(A::Sell, P::Stop(l[i] - x.dollars(i, pt)), "MA S/R Sell")); }
                 let e = st.entry_px;
                 if st.pos == 1 { if st.bse(i) == 0 { ph = h[i]; } if h[i] > ph { ph = h[i]; }
                     nx.push(o(A::Xl, P::Stop(e - a[i] * pa), "Protective")); nx.push(o(A::Xl, P::Stop(ph - a[i] * ta), "Trailing")); }
@@ -1776,8 +1776,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let off = g("tick").max(0.0) * x.market_tick();
             run_ts(x, from, to, 1, cfg(), |i, _st, _now, nx| {
                 if i == 0 { return; }
-                if fa[i] > sa[i] && fa[i - 1] <= sa[i - 1] { nx.push(o(A::Buy, P::Stop(c[i] + off), "Composite Buy")); }
-                if fa[i] < sa[i] && fa[i - 1] >= sa[i - 1] { nx.push(o(A::Sell, P::Stop(c[i] - off), "Composite Sell")); }
+                if fa[i] > sa[i] && fa[i - 1] <= sa[i - 1] { nx.push(o(A::Buy, P::Stop(c[i] + x.dollars(i, off)), "Composite Buy")); }
+                if fa[i] < sa[i] && fa[i - 1] >= sa[i - 1] { nx.push(o(A::Sell, P::Stop(c[i] - x.dollars(i, off)), "Composite Sell")); }
             })
         }
         "stad7_dow" => {
@@ -1818,8 +1818,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if c[i] > rh && crate::connors::dm_gt(med, h[i - 1], med) && st.pos != 1 { now.push(o(A::Buy, P::Mkt, "Range Breakout Buy")); lrk = rlw; lhi = h[i]; }
                     if c[i] < rlw && crate::connors::dm_gt(l[i - 1], med, med) && st.pos != -1 { now.push(o(A::Sell, P::Mkt, "Range Breakout Sell")); srk = rh; slo = l[i]; }
                 }
-                if st.pos == 1 { if h[i] > lhi { lhi = h[i]; } nx.push(o(A::Xl, P::Stop(lrk - pt), "LongRisk")); nx.push(o(A::Xl, P::Stop(lhi - at * a[i]), "ATR trail")); }
-                if st.pos == -1 { if l[i] < slo { slo = l[i]; } nx.push(o(A::Xs, P::Stop(srk + pt), "ShortRisk")); nx.push(o(A::Xs, P::Stop(slo + at * a[i]), "ATR trail")); }
+                if st.pos == 1 { if h[i] > lhi { lhi = h[i]; } nx.push(o(A::Xl, P::Stop(lrk - x.dollars(i, pt)), "LongRisk")); nx.push(o(A::Xl, P::Stop(lhi - at * a[i]), "ATR trail")); }
+                if st.pos == -1 { if l[i] < slo { slo = l[i]; } nx.push(o(A::Xs, P::Stop(srk + x.dollars(i, pt)), "ShortRisk")); nx.push(o(A::Xs, P::Stop(slo + at * a[i]), "ATR trail")); }
             })
         }
         // ============================================================ Volume 8
@@ -1830,11 +1830,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, u("slow").max(u("fast")).max(rl) + 1, cfg(), |i, st, _now, nx| {
                 let e = st.entry_px;
                 let lc1 = !crate::connors::dm_gt(c[i - 1], l[i - 1] + 0.25 * rg[i - 1], c[i - 1]); let lc2 = !crate::connors::dm_gt(h[i] - 0.25 * rg[i], c[i], c[i]); let lc3 = dm_gt(c[i], fa[i], c[i]) && dm_gt(c[i], sa[i], c[i]); // R4 #924
-                if lc1 && lc2 && lc3 && st.pos != 1 { nx.push(o(A::Buy, P::Stop(highest(h, 2, i) + pt), "2-Bar Reversal Long")); lr = lowest(l, rl, i) - pt; }
+                if lc1 && lc2 && lc3 && st.pos != 1 { nx.push(o(A::Buy, P::Stop(highest(h, 2, i) + x.dollars(i, pt)), "2-Bar Reversal Long")); lr = lowest(l, rl, i) - x.dollars(i, pt); }
                 nx.push(o(A::Xl, P::Stop(lr), "LX1"));
                 if st.pos == 1 { nx.push(o(A::Xl, P::Lim(if tmode { e + 2.0 * (e - lr) } else { e + 2.0 * lr }), "LX2")); }
                 let sc1 = !crate::connors::dm_gt(h[i - 1] - 0.25 * rg[i - 1], c[i - 1], c[i - 1]); let sc2 = !crate::connors::dm_gt(c[i], l[i] + 0.25 * rg[i], c[i]); let sc3 = dm_gt(fa[i], c[i], c[i]) && dm_gt(sa[i], c[i], c[i]);
-                if sc1 && sc2 && sc3 && st.pos != -1 { nx.push(o(A::Sell, P::Stop(lowest(l, 2, i) - pt), "2-Bar Reversal Short")); sr = highest(h, rl, i) + pt; }
+                if sc1 && sc2 && sc3 && st.pos != -1 { nx.push(o(A::Sell, P::Stop(lowest(l, 2, i) - x.dollars(i, pt)), "2-Bar Reversal Short")); sr = highest(h, rl, i) + x.dollars(i, pt); }
                 nx.push(o(A::Xs, P::Stop(sr), "SX1"));
                 if st.pos == -1 { nx.push(o(A::Xs, P::Lim(if tmode { e - 2.0 * (sr - e) } else { e - 2.0 * sr }), "SX2")); }
             })
@@ -1873,7 +1873,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (cc, mp) = (st.units, st.pos);
                 if cc > ccp && mp == mpp && counter < me { counter += 1.0; }
                 if mp != mpp { counter = 1.0; }
-                if counter < me { nx.push(o(A::Buy, P::Stop(highest(h, ch, i) + pt), "Chan Break Pyramid")); nx.push(o(A::Sell, P::Stop(lowest(l, ch, i) - pt), "Chan Break Pyramid")); }
+                if counter < me { nx.push(o(A::Buy, P::Stop(highest(h, ch, i) + x.dollars(i, pt)), "Chan Break Pyramid")); nx.push(o(A::Sell, P::Stop(lowest(l, ch, i) - x.dollars(i, pt)), "Chan Break Pyramid")); }
                 ccp = cc; mpp = mp;
                 atr_exits(x, i, st, &ax, atrv[i], &mut ast, nx);
             })
@@ -1887,10 +1887,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, 50 + al + dp, Cfg { ep6, ..cfg() }, |i, st, _now, nx| {
                 if xa[i] && mro(&xb, i, q2, 1) != -1 && mro(&xa, i, 50, 2) - mro(&xb, i, q2, 1) <= q1 { bs = true; bp = h[i]; bc = 0.0; }
                 if xb[i] && mro(&xa, i, q2, 1) != -1 && mro(&xb, i, 50, 2) - mro(&xa, i, q2, 1) <= q1 { ss = true; sp = l[i]; sc = 0.0; }
-                if bs && bc <= es { if st.pos == 1 { bs = false; } else { bc += 1.0; nx.push(o(A::Buy, P::Stop(bp + pt), "DYF Buy")); } } else { bs = false; }
-                if ss && sc <= es { if st.pos == -1 { ss = false; } else { sc += 1.0; nx.push(o(A::Sell, P::Stop(sp - pt), "DYF Sell")); } } else { ss = false; }
-                if st.pos == 1 { nx.push(o(A::Xl, P::Stop(dma[i] - pt), "DMA Stop")); }
-                if st.pos == -1 { nx.push(o(A::Xs, P::Stop(dma[i] + pt), "DMA Stop")); }
+                if bs && bc <= es { if st.pos == 1 { bs = false; } else { bc += 1.0; nx.push(o(A::Buy, P::Stop(bp + x.dollars(i, pt)), "DYF Buy")); } } else { bs = false; }
+                if ss && sc <= es { if st.pos == -1 { ss = false; } else { sc += 1.0; nx.push(o(A::Sell, P::Stop(sp - x.dollars(i, pt)), "DYF Sell")); } } else { ss = false; }
+                if st.pos == 1 { nx.push(o(A::Xl, P::Stop(dma[i] - x.dollars(i, pt)), "DMA Stop")); }
+                if st.pos == -1 { nx.push(o(A::Xs, P::Stop(dma[i] + x.dollars(i, pt)), "DMA Stop")); }
                 nx.push(o(A::Xl, P::Stop(lowest(l, trl, i)), "Trl")); nx.push(o(A::Xs, P::Stop(highest(h, trl, i)), "Trl"));
             })
         }
@@ -1901,10 +1901,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, sl.max(2 * u("adxlen") + fl + 1), cf, |i, st, _now, nx| {
                 let (ls, ssu, adxs) = (dm_gt(fa[i], sa[i], c[i]), dm_gt(sa[i], fa[i], c[i]), dm_gt(adx[i], adx[i - fl], 100.0));
                 let bs = ls && adxs && dm_gt(fa[i], h[i], c[i]); let ss = ssu && adxs && dm_gt(l[i], fa[i], c[i]);
-                if (ls && st.pos != 1) || (bs && st.units < mc) { if st.pos != 1 { nx.push(o(A::Buy, P::Stop(h[i] + pt), "LUXOR Buy")); } else { nx.push(o(A::Buy, P::Stop(fa[i] + pt), "LUXOR Add")); } }
-                if (ssu && st.pos != -1) || (ss && st.units < mc) { if st.pos != -1 { nx.push(o(A::Sell, P::Stop(l[i] - pt), "LUXOR Sell")); } else { nx.push(o(A::Sell, P::Stop(fa[i] - pt), "LUXOR Add")); } }
-                if st.pos == 1 { nx.push(o(A::Xl, P::Stop(sa[i] - pt), "Slow stop")); }
-                if st.pos == -1 { nx.push(o(A::Xs, P::Stop(sa[i] + pt), "Slow stop")); }
+                if (ls && st.pos != 1) || (bs && st.units < mc) { if st.pos != 1 { nx.push(o(A::Buy, P::Stop(h[i] + x.dollars(i, pt)), "LUXOR Buy")); } else { nx.push(o(A::Buy, P::Stop(fa[i] + x.dollars(i, pt)), "LUXOR Add")); } }
+                if (ssu && st.pos != -1) || (ss && st.units < mc) { if st.pos != -1 { nx.push(o(A::Sell, P::Stop(l[i] - x.dollars(i, pt)), "LUXOR Sell")); } else { nx.push(o(A::Sell, P::Stop(fa[i] - x.dollars(i, pt)), "LUXOR Add")); } }
+                if st.pos == 1 { nx.push(o(A::Xl, P::Stop(sa[i] - x.dollars(i, pt)), "Slow stop")); }
+                if st.pos == -1 { nx.push(o(A::Xs, P::Stop(sa[i] + x.dollars(i, pt)), "Slow stop")); }
             })
         }
         "stad9_nohurry" => {
@@ -1914,8 +1914,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (uc, lc) = (highest(h, ch, i - dl), lowest(l, ch, i - dl));
                 if st.pos == 1 { pf = 1; }
                 if st.pos == -1 { pf = -1; }
-                if pf != 1 && st.pos != 1 { nx.push(o(A::Buy, P::Stop(uc + pt), "Delayed Chan Buy")); }
-                if pf != -1 && st.pos != -1 { nx.push(o(A::Sell, P::Stop(lc - pt), "Delayed Chan Sell")); }
+                if pf != 1 && st.pos != 1 { nx.push(o(A::Buy, P::Stop(uc + x.dollars(i, pt)), "Delayed Chan Buy")); }
+                if pf != -1 && st.pos != -1 { nx.push(o(A::Sell, P::Stop(lc - x.dollars(i, pt)), "Delayed Chan Sell")); }
                 atr_exits(x, i, st, &ax, atrv[i], &mut ast, nx);
             })
         }
@@ -1930,8 +1930,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if wh[i] < smh[i] && wh[i - 1] >= smh[i - 1] { ss = true; sep = l[i]; bs = false; now.push(o(A::Xl, P::Mkt, "WOBV cross")); }
                 if st.pos == 1 { bs = false; }
                 if st.pos == -1 { ss = false; }
-                if bs { nx.push(o(A::Buy, P::Stop(lep + pt), "OBV Buy")); }
-                if ss { nx.push(o(A::Sell, P::Stop(sep - pt), "OBV Sell")); }
+                if bs { nx.push(o(A::Buy, P::Stop(lep + x.dollars(i, pt)), "OBV Buy")); }
+                if ss { nx.push(o(A::Sell, P::Stop(sep - x.dollars(i, pt)), "OBV Sell")); }
                 atr_exits(x, i, st, &ax, atrv[i], &mut ast, nx);
             })
         }
@@ -1939,16 +1939,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let long_only = g("side") >= 0.5;
             run_ts(x, from, to, u("atrlen"), Cfg { ep6: ep6 && crate::futures::ctx_market(x).is_some(), ..cfg() }, |i, st, _now, nx| { // Q474 (K3): the resolver only on a futures context, so the existing SPY/SPX/NIFTY results of this card stay as they were
                 let wap = (h[i] + l[i] + 2.0 * c[i]) / 4.0;
-                if st.pos != 1 { nx.push(o(A::Buy, P::Stop(2.0 * wap - l[i] + pt), "Red Rover Buy")); }
+                if st.pos != 1 { nx.push(o(A::Buy, P::Stop(2.0 * wap - l[i] + x.dollars(i, pt)), "Red Rover Buy")); }
                 // long only (TradeStation "long entries only"): the Sell order still closes the long
-                if st.pos != -1 { nx.push(if long_only { o(A::Xl, P::Stop(2.0 * wap - h[i] - pt), "Red Rover Sell (exit)") } else { o(A::Sell, P::Stop(2.0 * wap - h[i] - pt), "Red Rover Sell") }); }
+                if st.pos != -1 { nx.push(if long_only { o(A::Xl, P::Stop(2.0 * wap - h[i] - x.dollars(i, pt)), "Red Rover Sell (exit)") } else { o(A::Sell, P::Stop(2.0 * wap - h[i] - x.dollars(i, pt)), "Red Rover Sell") }); }
                 atr_exits(x, i, st, &ax, atrv[i], &mut ast, nx);
             })
         }
         "stad9_skinny" => {
             let (xl, xs) = (xavg(c, u("lt")), xavg(c, u("st")));
             run_ts(x, from, to, u("lt").max(u("atrlen")), cfg(), |i, st, _now, nx| {
-                if dm_gt(c[i], xl[i], c[i]) && dm_gt(c[i], xs[i], c[i]) && c[i] < l[i - 1] { nx.push(o(A::Buy, P::Stop(h[i - 1] + pt), "Skinny Dipper")); }
+                if dm_gt(c[i], xl[i], c[i]) && dm_gt(c[i], xs[i], c[i]) && c[i] < l[i - 1] { nx.push(o(A::Buy, P::Stop(h[i - 1] + x.dollars(i, pt)), "Skinny Dipper")); }
                 atr_exits(x, i, st, &ax, atrv[i], &mut ast, nx);
             })
         }
@@ -2012,10 +2012,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if st.pos == -1 { sf = su; } else { sf += 1; }
                 let c1 = k[i] < d[i] && d[i] < os; let c2 = k[i] > d[i] && d[i] > ob;
                 let kru = l[i] < lowest(l, nl, i - 1) && c[i] > c[i - 1];
-                if bf < su { nx.push(o(A::Buy, P::Stop(highest(h, 4, i - bf as usize) + pt), "WMTS Buy")); nx.push(o(A::Xl, P::Stop(lowest(l, nl, i) - pt), "WMTS LX")); }
-                else if c1 && kru { nx.push(o(A::Buy, P::Stop(highest(h, 4, i) + pt), "WMTS Buy")); nx.push(o(A::Xl, P::Stop(lowest(l, nl, i) - pt), "WMTS LX")); bf = 0; }
-                if sf < su { nx.push(o(A::Sell, P::Stop(lowest(l, 4, i - sf as usize) - pt), "WMTS Sell")); nx.push(o(A::Xs, P::Stop(highest(h, nh, i) + pt), "WMTS SX")); }
-                else if c2 && kru { nx.push(o(A::Sell, P::Stop(lowest(l, 4, i) - pt), "WMTS Sell")); nx.push(o(A::Xs, P::Stop(highest(h, nh, i) + pt), "WMTS SX")); sf = 0; }
+                if bf < su { nx.push(o(A::Buy, P::Stop(highest(h, 4, i - bf as usize) + x.dollars(i, pt)), "WMTS Buy")); nx.push(o(A::Xl, P::Stop(lowest(l, nl, i) - x.dollars(i, pt)), "WMTS LX")); }
+                else if c1 && kru { nx.push(o(A::Buy, P::Stop(highest(h, 4, i) + x.dollars(i, pt)), "WMTS Buy")); nx.push(o(A::Xl, P::Stop(lowest(l, nl, i) - x.dollars(i, pt)), "WMTS LX")); bf = 0; }
+                if sf < su { nx.push(o(A::Sell, P::Stop(lowest(l, 4, i - sf as usize) - x.dollars(i, pt)), "WMTS Sell")); nx.push(o(A::Xs, P::Stop(highest(h, nh, i) + x.dollars(i, pt)), "WMTS SX")); }
+                else if c2 && kru { nx.push(o(A::Sell, P::Stop(lowest(l, 4, i) - x.dollars(i, pt)), "WMTS Sell")); nx.push(o(A::Xs, P::Stop(highest(h, nh, i) + x.dollars(i, pt)), "WMTS SX")); sf = 0; }
                 if st.pos != 1 { nx.push(o(A::Xl, P::Stop(c[i] - eb * a5[i]), "EBTR")); }
                 if st.pos != -1 { nx.push(o(A::Xs, P::Stop(c[i] + eb * a5[i]), "EBTR")); }
                 atr_exits(x, i, st, &ax, atrv[i], &mut ast, nx);
@@ -2033,11 +2033,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (ml, sl) = (wm[w], ws[w]);
                 if sl > 0.0 { dn = false; if ml > sl && uf { up = true; uf = false; df = true; } }
                 if sl < 0.0 { up = false; if ml < sl && df { dn = true; df = false; uf = true; } }
-                if up && ml < sl { nx.push(o(A::Buy, P::Stop(highest(h, el, i) + pt), "Gemini Buy")); }
-                if dn && ml > sl { nx.push(o(A::Sell, P::Stop(lowest(l, el, i) - pt), "Gemini Sell")); }
+                if up && ml < sl { nx.push(o(A::Buy, P::Stop(highest(h, el, i) + x.dollars(i, pt)), "Gemini Buy")); }
+                if dn && ml > sl { nx.push(o(A::Sell, P::Stop(lowest(l, el, i) - x.dollars(i, pt)), "Gemini Sell")); }
                 if st.pos == 1 { up = false; }
                 if st.pos == -1 { dn = false; }
-                nx.push(o(A::Xl, P::Stop(lowest(&wk.l, wl, w) - pt), "Weekly stop")); nx.push(o(A::Xs, P::Stop(highest(&wk.h, wl, w) + pt), "Weekly stop"));
+                nx.push(o(A::Xl, P::Stop(lowest(&wk.l, wl, w) - x.dollars(i, pt)), "Weekly stop")); nx.push(o(A::Xs, P::Stop(highest(&wk.h, wl, w) + x.dollars(i, pt)), "Weekly stop"));
                 nx.push(o(A::Xl, P::Stop(lowest(l, trl, i)), "Trl")); nx.push(o(A::Xs, P::Stop(highest(h, trl, i)), "Trl"));
             })
         }
@@ -2170,10 +2170,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         if t.form {
                             if long {
                                 if crate::connors::dm_gt(t.sup, l[i], c[i]) && !crate::connors::dm_gt(sup_p, l[i - 1], c[i]) { t.setup = false; }
-                                if t.setup && st.pos != 1 { nx.push(o(A::Buy, P::Stop(t.res + pt), "DMILongTriangle")); }
+                                if t.setup && st.pos != 1 { nx.push(o(A::Buy, P::Stop(t.res + x.dollars(i, pt)), "DMILongTriangle")); }
                             } else {
                                 if crate::connors::dm_gt(h[i], t.res, c[i]) && !crate::connors::dm_gt(h[i - 1], res_p, c[i]) { t.setup = false; }
-                                if t.setup && st.pos != -1 { nx.push(o(A::Sell, P::Stop(t.sup - pt), "DMIShortTriangle")); }
+                                if t.setup && st.pos != -1 { nx.push(o(A::Sell, P::Stop(t.sup - x.dollars(i, pt)), "DMIShortTriangle")); }
                             }
                         }
                         if dm_ge(t.sup, t.res, c[i]) { t.form = false; }
@@ -2234,8 +2234,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 if st.pos == 1 { bs = false; }
                 if st.pos == -1 { ss = false; }
-                if bs && dm_gt(h[i], xr[i], c[i]) { nx.push(o(A::Buy, P::Stop(h[i] + pt), "First Prize Buy")); }
-                if ss && dm_gt(xr[i], l[i], c[i]) { nx.push(o(A::Sell, P::Stop(l[i] - pt), "First Prize Sell")); }
+                if bs && dm_gt(h[i], xr[i], c[i]) { nx.push(o(A::Buy, P::Stop(h[i] + x.dollars(i, pt)), "First Prize Buy")); }
+                if ss && dm_gt(xr[i], l[i], c[i]) { nx.push(o(A::Sell, P::Stop(l[i] - x.dollars(i, pt)), "First Prize Sell")); }
                 let e = st.entry_px;
                 if st.pos == 1 {
                     let mtc = highest(c, i - st.entry_i + 1, i);
@@ -2265,12 +2265,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, 10, cfg(), |i, st, _now, nx| {
                 if c[i - 1] > h[i - 3] {
                     ubz = h[i - 3]; lbz = lowest(l, 3, i - 1); bs = c[i] < ubz && c[i] > lbz && c[i] < c[i - 1];
-                    if bs { lep = h[i] + pt; lpt = h[i - 1] + ptf * a[i]; lips = l[i] - ipsf * a[i]; }
+                    if bs { lep = h[i] + x.dollars(i, pt); lpt = h[i - 1] + ptf * a[i]; lips = l[i] - ipsf * a[i]; }
                 }
                 if c[i] < lbz { bs = false; }
                 if c[i - 1] < l[i - 3] {
                     usz = highest(h, 3, i - 1); lsz = l[i - 3]; ss = c[i] < usz && c[i] > lsz && c[i] > c[i - 1];
-                    if ss { sep = l[i] - pt; spt = l[i - 1] - ptf * a[i]; sips = h[i] + ipsf * a[i]; }
+                    if ss { sep = l[i] - x.dollars(i, pt); spt = l[i - 1] - ptf * a[i]; sips = h[i] + ipsf * a[i]; }
                 }
                 if c[i] > usz { ss = false; }
                 if bs && st.pos != 1 { nx.push(o(A::Buy, P::Stop(lep), "Zone Buy")); }
@@ -2295,10 +2295,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (l1, ips) = (u("len1"), g("ips")); let l2 = l1.min(u("len2")); let a = atr(x, 10);
             run_ts(x, from, to, l1.max(10), cfg(), |i, st, _now, nx| {
                 let e = st.entry_px;
-                nx.push(o(A::Buy, P::Stop(highest(h, l1, i) + pt), "Jailbreak Buy"));
-                if st.pos == 1 { nx.push(o(A::Xl, P::Stop(e - ips * a[i]), "Protective")); nx.push(o(A::Xl, P::Stop(lowest(l, l2, i) - pt), "Exit channel")); }
-                nx.push(o(A::Sell, P::Stop(lowest(l, l1, i) - pt), "Jailbreak Sell"));
-                if st.pos == -1 { nx.push(o(A::Xs, P::Stop(e + ips * a[i]), "Protective")); nx.push(o(A::Xs, P::Stop(highest(h, l2, i) + pt), "Exit channel")); }
+                nx.push(o(A::Buy, P::Stop(highest(h, l1, i) + x.dollars(i, pt)), "Jailbreak Buy"));
+                if st.pos == 1 { nx.push(o(A::Xl, P::Stop(e - ips * a[i]), "Protective")); nx.push(o(A::Xl, P::Stop(lowest(l, l2, i) - x.dollars(i, pt)), "Exit channel")); }
+                nx.push(o(A::Sell, P::Stop(lowest(l, l1, i) - x.dollars(i, pt)), "Jailbreak Sell"));
+                if st.pos == -1 { nx.push(o(A::Xs, P::Stop(e + ips * a[i]), "Protective")); nx.push(o(A::Xs, P::Stop(highest(h, l2, i) + x.dollars(i, pt)), "Exit channel")); }
             })
         }
         "stad12_lrcross" => {
@@ -2386,12 +2386,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if g("trail") >= 0.5 { cf.ss.dtr = amt; cf.ss.dtr_short = short; } else { cf.ss.sl = amt; cf.ss.sl_short = short; cf.ss.own = true; }
             let (mut tcu, mut lcu, mut tco, mut lco) = (0.0, 0.0, 0.0, 0.0);
             run_ts(x, from, to, slow.max(fast) + 1, cf, |i, st, now, nx| {
-                if c[i] > sa[i] { nx.push(o(A::Buy, P::Stop(fa[i] + pt), "Shifty Buy")); }
+                if c[i] > sa[i] { nx.push(o(A::Buy, P::Stop(fa[i] + x.dollars(i, pt)), "Shifty Buy")); }
                 if xunder(c, &fa, i) { lcu = tcu; tcu = c[i]; }
-                if tcu < lcu && st.pos == 1 { nx.push(o(A::Xl, P::Stop(fa[i] - pt), "Lower cross")); } else if xunder(c, &sa, i) { now.push(o(A::Xl, P::Mkt, "Below slow")); }
-                if c[i] < sa[i] { nx.push(o(A::Sell, P::Stop(fa[i] - pt), "Shifty Sell")); }
+                if tcu < lcu && st.pos == 1 { nx.push(o(A::Xl, P::Stop(fa[i] - x.dollars(i, pt)), "Lower cross")); } else if xunder(c, &sa, i) { now.push(o(A::Xl, P::Mkt, "Below slow")); }
+                if c[i] < sa[i] { nx.push(o(A::Sell, P::Stop(fa[i] - x.dollars(i, pt)), "Shifty Sell")); }
                 if xover(c, &fa, i) { lco = tco; tco = c[i]; }
-                if tco > lco && st.pos == -1 { nx.push(o(A::Xs, P::Stop(fa[i] + pt), "Higher cross")); } else if xover(c, &sa, i) { now.push(o(A::Xs, P::Mkt, "Above slow")); }
+                if tco > lco && st.pos == -1 { nx.push(o(A::Xs, P::Stop(fa[i] + x.dollars(i, pt)), "Higher cross")); } else if xover(c, &sa, i) { now.push(o(A::Xs, P::Mkt, "Above slow")); }
             })
         }
         "stad12_springs" => {
@@ -2403,12 +2403,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, 21usize.max(2 * s + 1), cfg(), |i, st, _now, nx| {
                 if swing_low(l, s, i) { pvl = l[i - s]; lenl = s; }
                 if lenl < 20 { lenl += 1; } else { spr = false; }
-                if l[i] < pvl && c[i] > pvl && !crate::connors::dm_gt(h[i] - rg[i] * cp, c[i], c[i]) && dm_ge(rg[i], avg_at(&tr, lenl.max(3), i) * rp, c[i]) { spr = true; epl = nxo(i) + rg[i] * ep; xl = pvl - pt; }
+                if l[i] < pvl && c[i] > pvl && !crate::connors::dm_gt(h[i] - rg[i] * cp, c[i], c[i]) && dm_ge(rg[i], avg_at(&tr, lenl.max(3), i) * rp, c[i]) { spr = true; epl = nxo(i) + rg[i] * ep; xl = pvl - x.dollars(i, pt); }
                 if spr { nx.push(o(A::Buy, P::Stop(epl), "Spring")); }
                 if st.pos == 1 { spr = false; nx.push(o(A::Xl, P::Stop(xl), "Risk")); }
                 if swing_high(h, s, i) { pvh = h[i - s]; lenh = s; }
                 if lenh < 20 { lenh += 1; } else { upt = false; }
-                if h[i] > pvh && c[i] < pvh && !crate::connors::dm_gt(c[i], l[i] + rg[i] * cp, c[i]) && dm_ge(rg[i], avg_at(&tr, lenh.max(3), i) * rp, c[i]) { upt = true; eph = nxo(i) - rg[i] * ep; xh = pvh + pt; }
+                if h[i] > pvh && c[i] < pvh && !crate::connors::dm_gt(c[i], l[i] + rg[i] * cp, c[i]) && dm_ge(rg[i], avg_at(&tr, lenh.max(3), i) * rp, c[i]) { upt = true; eph = nxo(i) - rg[i] * ep; xh = pvh + x.dollars(i, pt); }
                 if upt { nx.push(o(A::Sell, P::Stop(eph), "UpThrust")); }
                 if st.pos == -1 { upt = false; nx.push(o(A::Xs, P::Stop(xh), "SRisk")); }
                 px.step(x, i, st.pos, a3[i], nx, true, true);
@@ -2420,8 +2420,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut risk = 0.0;
             run_ts(x, from, to, u("len").max(10) + 2, cfg(), |i, st, _now, nx| {
                 let (up, dn) = (d[i] > upl, d[i] < dnl);
-                if st.pos != 1 && up && l[i] < l[i - 2] { nx.push(o(A::Buy, P::Stop(h[i]), "Musketeers Buy")); risk = l[i] - pt; }
-                if st.pos != -1 && dn && h[i] > h[i - 2] { nx.push(o(A::Sell, P::Stop(l[i]), "Musketeers Sell")); risk = h[i] + pt; }
+                if st.pos != 1 && up && l[i] < l[i - 2] { nx.push(o(A::Buy, P::Stop(h[i]), "Musketeers Buy")); risk = l[i] - x.dollars(i, pt); }
+                if st.pos != -1 && dn && h[i] > h[i - 2] { nx.push(o(A::Sell, P::Stop(l[i]), "Musketeers Sell")); risk = h[i] + x.dollars(i, pt); }
                 let e = st.entry_px;
                 if st.pos == 1 {
                     nx.push(o(A::Xl, P::Stop(risk), "Risk")); nx.push(o(A::Xl, P::Lim(e + tlx * (e - risk)), "Target"));
@@ -2476,8 +2476,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if cof { for (k, v) in [("sl_usd", 3000.0), ("be_usd", 3000.0), ("dtr_usd", 5000.0)] { if !p.contains_key(k) { let q = v / fut_pv.unwrap_or(1.0); match k { "sl_usd" => cf.ss.sl = q, "be_usd" => cf.ss.be = q, _ => cf.ss.dtr = q } } } }
             run_ts(x, from, to, ln + dp + 1, cf, |i, _st, _now, nx| {
                 let med = (h[i] + l[i]) / 2.0;
-                if crate::connors::dm_gt(med, h[i - 1], c[i]) && crate::connors::dm_gt(rg[i], rg[i - 1], c[i]) && c[i] > ub[i] { nx.push(o(A::Buy, P::Stop(h[i] + pt), "Range Leader Buy")); }
-                if crate::connors::dm_gt(l[i - 1], med, c[i]) && crate::connors::dm_gt(rg[i], rg[i - 1], c[i]) && c[i] < lb[i] { nx.push(o(A::Sell, P::Stop(l[i] - pt), "Range Leader Sell")); }
+                if crate::connors::dm_gt(med, h[i - 1], c[i]) && crate::connors::dm_gt(rg[i], rg[i - 1], c[i]) && c[i] > ub[i] { nx.push(o(A::Buy, P::Stop(h[i] + x.dollars(i, pt)), "Range Leader Buy")); }
+                if crate::connors::dm_gt(l[i - 1], med, c[i]) && crate::connors::dm_gt(rg[i], rg[i - 1], c[i]) && c[i] < lb[i] { nx.push(o(A::Sell, P::Stop(l[i] - x.dollars(i, pt)), "Range Leader Sell")); }
             })
         }
         "stad13_lrm" => {
@@ -2503,12 +2503,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (mut bst, mut sst) = (0.0, 0.0);
             run_ts(x, from, to, sl.max(2 * u("adxlen") + fl + 1), cf, |i, st, _now, nx| {
                 let trending = adx[i] > adx[i - fl];
-                if xover(&fa, &sa, i) { bst = h[i] + pt; }
-                if xunder(&fa, &sa, i) { sst = l[i] - pt; }
+                if xover(&fa, &sa, i) { bst = h[i] + x.dollars(i, pt); }
+                if xunder(&fa, &sa, i) { sst = l[i] - x.dollars(i, pt); }
                 if fa[i] > sa[i] && st.pos == 0 { nx.push(o(A::Buy, P::Stop(bst), "Long")); }
                 if fa[i] < sa[i] && st.pos == 0 { nx.push(o(A::Sell, P::Stop(sst), "Short")); }
-                if st.pos == 1 { nx.push(o(A::Xl, P::Stop(sa[i] - pt), "Slow stop")); if h[i] < fa[i] && trending { nx.push(o(A::Buy, P::Stop(fa[i] + pt), "Longer")); } }
-                if st.pos == -1 { nx.push(o(A::Xs, P::Stop(sa[i] + pt), "Slow stop")); if l[i] > fa[i] && trending { nx.push(o(A::Sell, P::Stop(fa[i] - pt), "Shorter")); } }
+                if st.pos == 1 { nx.push(o(A::Xl, P::Stop(sa[i] - x.dollars(i, pt)), "Slow stop")); if h[i] < fa[i] && trending { nx.push(o(A::Buy, P::Stop(fa[i] + x.dollars(i, pt)), "Longer")); } }
+                if st.pos == -1 { nx.push(o(A::Xs, P::Stop(sa[i] + x.dollars(i, pt)), "Slow stop")); if l[i] > fa[i] && trending { nx.push(o(A::Sell, P::Stop(fa[i] - x.dollars(i, pt)), "Shorter")); } }
             })
         }
         "stad13_mrts" => {
@@ -2616,11 +2616,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if rh != -1 { wh = if weak_rl { h[i - rh as usize - s] } else if swh[i] { h[i - s] } else { -1.0 }; fwh = true; }
                 }
                 if fwl && slb < lim {
-                    lep = (sh - sl_) / epd + wl; lxp = wl - pt; lt2 = wl + (sh - sl_); lt1 = (wl + lt2) / t1d; ltt = sh; tdrop = (sh - wl) / tsd;
+                    lep = (sh - sl_) / epd + wl; lxp = wl - x.dollars(i, pt); lt2 = wl + (sh - sl_); lt1 = (wl + lt2) / t1d; ltt = sh; tdrop = (sh - wl) / tsd;
                     bc = 0.0; mlt = true; mst = false;
                 }
                 if fwh && shb < lim {
-                    sep = wh - (sh - sl_) / epd; sxp = wh + pt; st2 = wh - (sh - sl_); st1 = (wh + st2) / t1d; stt = sl_; trise = (wh - sl_) / tsd;
+                    sep = wh - (sh - sl_) / epd; sxp = wh + x.dollars(i, pt); st2 = wh - (sh - sl_); st1 = (wh + st2) / t1d; stt = sl_; trise = (wh - sl_) / tsd;
                     sc = 0.0; mst = true; mlt = false;
                 }
                 fwl = false; fwh = false;

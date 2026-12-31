@@ -97,7 +97,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let hl = (l[i - 3] + l[i - 2] + l[i - 1]) / 3.;
         let trade = i >= from;
         let with_week = |d: i8| slope.as_ref().is_none_or(|w| w[i] == d);
-        let (up, dn) = (pk + off, vl - off);
+        let (up, dn) = (pk + x.dollars(i, off), vl - x.dollars(i, off));
         let (cu, cd) = (pk.is_finite() && h[i] > up, vl.is_finite() && l[i] < dn);
         let order: &[i8] = match (cu, cd) { (true, true) => if high_first(o[i], h[i], l[i]) { &[1, -1] } else { &[-1, 1] }, (true, false) => &[1], (false, true) => &[-1], _ => &[] };
         for &d in order {
@@ -110,20 +110,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if pos.side() > 0. && vl.is_finite() {
                 let top = h[vli..i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
                 let r = top - 0.382 * (top - vl);
-                if top - vl >= ppmin * c[i - 1] && r < hl - off && l[i] <= r { pos.exit(i, o[i].min(r), "38% retracement (PP2)"); }
+                if top - vl >= ppmin * c[i - 1] && r < hl - x.dollars(i, off) && l[i] <= r { pos.exit(i, o[i].min(r), "38% retracement (PP2)"); }
             } else if pos.side() < 0. && pk.is_finite() {
                 let bot = l[pki..i].iter().copied().fold(f64::INFINITY, f64::min);
                 let r = bot + 0.382 * (pk - bot);
-                if pk - bot >= ppmin * c[i - 1] && r > hb + off && h[i] >= r { pos.exit(i, o[i].max(r), "38% retracement (PP2)"); }
+                if pk - bot >= ppmin * c[i - 1] && r > hb + x.dollars(i, off) && h[i] >= r { pos.exit(i, o[i].max(r), "38% retracement (PP2)"); }
             }
         }
-        if hs != 1 && c[i] > hb + off {
+        if hs != 1 && c[i] > hb + x.dollars(i, off) {
             hs = 1;
             if trade {
                 if pos.side() < 0. { pos.exit(i, c[i], "close above HiLo (PP1)"); }
                 if tr == 1 && pos.side() == 0. && with_week(1) { pos.enter(1., i, c[i], "close"); }
             }
-        } else if hs != -1 && c[i] < hl - off {
+        } else if hs != -1 && c[i] < hl - x.dollars(i, off) {
             hs = -1;
             if trade {
                 if pos.side() > 0. { pos.exit(i, c[i], "close below HiLo (PP1)"); }
