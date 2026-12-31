@@ -1363,7 +1363,7 @@ fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize, p: &connors::P
         _ => from,
     };
     // options phase 2: option rules start where the underlying's option prices start
-    let from = match options::coverage(d.id, ctx).filter(|_| instrument_policy::options_p2(d)) {
+    let from = match options::coverage(d.id, ctx).filter(|_| instrument_policy::options_p2(d) || d.id == "mtpos_swing3" && p.get("option").is_some_and(|&v| v >= 0.5)) {
         Some((first, _)) => from.max(ctx.r.partition_point(|r| r.date.as_str() < first.as_str())),
         None => from,
     };
