@@ -24,7 +24,11 @@ const MT: &str = "[Declared readings] Three or more bars in a row with lows (hig
 const WR: &str = "[Declared readings] A daily range wider than each of the 6 before that is also an outside bar. Trend = the close against its 50-day average (not printed; 0 takes either side). Stop order one tick beyond the bar in the trend's direction, live 3 bars (p.17); stop one tick beyond the other end; target 50% of the bar's range from the entry level (50 to 100% printed). When a stop and a target are both inside one bar, the stop is taken. On QQQ, NDX, NIFTY 50 and Indian stocks 5.1 to 5.9% of trades had both on one day, so no results are published there.";
 const ABC: &str = "[Declared readings] Swing = a high (low) with 5 bars each side that are not beyond it, known 5 bars later (not printed). Bullish: swing low A, swing high B, swing low C above A, C retracing at least 38.2% of AB (the least retracement is a setting), price neither above B nor below C since. Buy stop one tick above B, live 3 bars (p.17); stop one tick below C; target 100% of AB from C. Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
 const FR: &str = "[Declared readings] Five bars: three with higher highs, then two with lower lows (p.85), their low below the 20 lows before them ('after a prolonged downtrend'; 20 is not printed). Within 3 bars a close above the previous bar's high; buy stop one tick above that bar, live 3 bars; stop one tick below the pattern's low; target the last swing high (5 bars each side) above the entry. The book's short side (p.87, stop one tick above the narrow trigger bar) is a setting that is off: 13 to 27% of its trades reached the stop on the entry day, an order daily bars cannot show.";
-const XABC_NOTES: &str = "[Declared readings] Swing = a high (low) with 5 bars each side that are not beyond it, known 5 bars later (not printed). Bullish: swing low X, high A, low B, high C below A, with B and C inside the printed retracements; a single printed ratio is taken plus or minus 0.05 (not printed). D = the low after C inside the printed range, without price passing C first. A later bar with a higher high confirms ('wide range or higher high'; only the higher high is used); buy stop one tick above it, live 3 bars (p.17). Targets above the entry level only, equal parts when there are several. Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
+macro_rules! xabc { ($own:literal) => { concat!("[Declared readings] Swing = a high (low) with 5 bars each side that are not beyond it, known 5 bars later (not printed). Bullish: swing low X, high A, low B, high C below A. D = the low after C inside the printed range, without price passing C first. A later bar with a higher high confirms ('wide range or higher high'; only the higher high is used); buy stop one tick above it, live 3 bars (p.17). Targets above the entry level only. Short mirror. When a stop and a target are both inside one bar, the stop is taken. ", $own) } }
+const GARTLEY: &str = xabc!("B 38.2-61.8% of XA, C 61.8% of AB plus or minus 0.05 (the band is not printed; the p.93 drawing shows 38.2-88.6% under a wrong label), D 61.8-78.6% of XA. Targets C then A, half each (the split is not printed). Printed and not tested: D at 127-162% of BC, AB=CD, the wide-range confirmation.");
+const BAT: &str = xabc!("B below 61.8% of XA, D 88.6% of XA plus or minus 0.05 (not printed). No C ratio is printed: C only has to lie between B and A. Stop under X, target A. Printed and not tested: 1.27 AB=CD and 1.62 of BC in the reversal zone, the wide-range confirmation.");
+const BUTTERFLY: &str = xabc!("B 78.6-88.6% of XA, C 38.2-88.6% of AB (p.103 drawing), D 127% of XA plus or minus 0.05 (not printed). Target A. Printed and not tested: AB=CD, C outside the XA range (p.103 allows it; here C stays below A), the wide-range confirmation.");
+const CRAB: &str = xabc!("B 61.8% and D 162% of XA, each plus or minus 0.05 (not printed). No C ratio is printed: C only has to lie between B and A. Targets B, C, A, equal parts (the split is not printed). Printed and not tested: 127% of AB and 262-362% of BC in the reversal zone, the wide-range confirmation.");
 const DON: &str = concat!("[Declared readings] 4 weeks = 20 trading days. Long on a stop at the highest high of the 20 bars before today ('Enter long ... when price exceeds the highest high of a 4-week range'), short at the 20-bar lowest low; a day that crosses both is skipped. Target = 2 x Wilder ATR(14) from the entry price (the book: '1.5 to 2 Average True Ranges'; the ATR period is not printed; 1.5 is an option), using the ATR known at the previous close. Stop = the channel's mid-point when the trade is entered ('Protect trades at mid-channel level'; the 10-day low/high alternative is not used). The mid-channel is fixed when the order is placed, as in the worked example (\"Place a 'stop' order at mid channel above the trade entry bar\"); the general text names the channel line, so this is one more unstated choice. After an exit the next breakout re-enters.", common!());
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -66,22 +70,22 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"This 'Fractal' has three bars with higher highs and two bars with lower lows\" (p.85)",
             "E|\"wait for a bar to close above the previous bar's high and enter a 'long' trade above the previous bar's high\" (p.86)",
             "X|\"Enter a 'stop' loss order below the 'Fractal' patterns low\"; \"Place a 'target' at previous 'swing high'\" (p.86)"], FR),
-        d("sdtcp_gartley", "Gartley XABCD: buy the reversal from D, stop under D, target C", &[
+        d("sdtcp_gartley", "Gartley XABCD: buy the reversal from D, stop under D, targets C and A", &[
             "F|B \"within 0.382 to 0.618 of XA range\", D \"within 0.618 to 0.786 of XA swing\" (p.93)",
             "E|\"Trades are only placed after 'D' formation and if the market makes a reversal bar (wide-range or higher-high) from the PRZ\" (p.93)",
-            "X|\"a 'stop' is placed below D\"; \"The first set of targets are the price levels of C and A\" (p.93)"], XABC_NOTES),
+            "X|\"a 'stop' is placed below D\"; \"The first set of targets are the price levels of C and A\" (p.93)"], GARTLEY),
         d("sdtcp_bat", "Bat XABCD: D at 88.6% of XA, stop under X, target A", &[
             "F|\"the B (center) retracement should be less than 0.618 of XA swing\"; \"0.886 XA retracement\" (p.99)",
             "E|\"Enter a 'long' trade one tick above the high of the confirmation (higher-high or wide range) bar\" (p.99)",
-            "X|\"Place a stop order one tick below X level\"; \"First targets may be set at A level\" (p.99)"], XABC_NOTES),
+            "X|\"Place a stop order one tick below X level\"; \"First targets may be set at A level\" (p.99)"], BAT),
         d("sdtcp_butterfly", "Butterfly XABCD: D beyond X near 127% of XA, target A", &[
             "F|\"the pattern must have 0.786 to 0.886 of XA swing\"; D near 1.27 of XA (p.103)",
             "E|\"wait for a confirmation bar ... Enter one tick above the high of the confirmation bar\" (p.103)",
-            "X|\"Place a 'stop' order below (bullish) the low of the 'Butterfly' pattern\"; targets at 100% of AD (p.103)"], XABC_NOTES),
+            "X|\"Place a 'stop' order below (bullish) the low of the 'Butterfly' pattern\"; targets at 100% of AD (p.103)"], BUTTERFLY),
         d("sdtcp_crab", "Crab XABCD: D at 162% of XA, targets B, C and A", &[
             "F|\"0.618 XA retracement to form the center retracement 'B' level\"; D at 1.62 of XA (p.107)",
             "E|\"Enter a 'long' trade above the confirmation bar\" (p.107)",
-            "X|\"Place a 'stop' order below the low of the PRZ level\"; \"Set targets at 'B', 'C' and 'A' levels\" (p.107)"], XABC_NOTES),
+            "X|\"Place a 'stop' order below the low of the PRZ level\"; \"Set targets at 'B', 'C' and 'A' levels\" (p.107)"], CRAB),
     ]
 }
 
@@ -97,7 +101,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "sdtcp_wr7od" => Some(("sdtcp_wr7od", "Duddella WR7 outside day", "50-day trend, 50%")),
         "sdtcp_abc" => Some(("sdtcp_abc", "Duddella AB=CD", "38.2% retracement")),
         "sdtcp_fractal" => Some(("sdtcp_fractal", "Duddella five-bar fractal", "20-bar low")),
-        "sdtcp_gartley" => Some(("sdtcp_gartley", "Duddella Gartley", "target C")),
+        "sdtcp_gartley" => Some(("sdtcp_gartley", "Duddella Gartley", "targets C, A")),
         "sdtcp_bat" => Some(("sdtcp_bat", "Duddella Bat", "target A")),
         "sdtcp_butterfly" => Some(("sdtcp_butterfly", "Duddella Butterfly", "target A")),
         "sdtcp_crab" => Some(("sdtcp_crab", "Duddella Crab", "targets B, C, A")),
@@ -112,8 +116,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "sdtcp_abc" => Some(vec![swing(), p("minret", "Least retracement of AB by C (0.382)", 0.382, 0.2, 0.9, 0.001)]),
         "sdtcp_fractal" => Some(vec![swing(), p("down", "Downtrend: pattern low under this many lows (20; 0 = none)", 20., 0., 100., 5.),
             p("short", "1 = also the short side (default 0)", 0., 0., 1., 1.)]),
-        "sdtcp_gartley" => Some(vec![swing()]),
-        "sdtcp_bat" | "sdtcp_butterfly" | "sdtcp_crab" =>
+        "sdtcp_gartley" | "sdtcp_bat" | "sdtcp_butterfly" | "sdtcp_crab" =>
             Some(vec![swing(), p("rtol", "Band around a single printed ratio (0.05)", 0.05, 0., 0.2, 0.01)]),
         "sdtcp_nbar" => Some(vec![p("min", "New-low (new-high) bars in a row, at least (3)", 3., 2., 10., 1.),
             p("pct", "Target, % of the run's range (62; up to 100)", 62., 20., 100., 1.), p("side", "1 = long only (default 0: long and short)", 0., 0., 1., 1.)]),
@@ -378,7 +381,7 @@ fn swung(id: &str, h: &[f64], l: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> 
     let (mut out, mut z, mut wait) = (vec![], vec![], None);
     // B of XA, C of AB, D = (A - D) / XA
     let (rb, rc, rd): ((f64, f64), (f64, f64), (f64, f64)) = match id {
-        "sdtcp_gartley" => ((0.382, 0.618), (0.382, 0.886), (0.618, 0.786)),
+        "sdtcp_gartley" => ((0.382, 0.618), (0.618, 0.618), (0.618, 0.786)),
         "sdtcp_bat" => ((0., 0.618), (0., 1.), (0.886, 0.886)),
         "sdtcp_butterfly" => ((0.786, 0.886), (0.382, 0.886), (1.27, 1.27)),
         _ => ((0.618, 0.618), (0., 1.), (1.618, 1.618)),
@@ -413,7 +416,7 @@ fn swung(id: &str, h: &[f64], l: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> 
         if low <= a - rd.0 * (a - x) && i > at && h[i] > h[i - 1] {
             wait = None;
             let lvl = h[i] + tick;
-            let tgs: Vec<f64> = match id { "sdtcp_gartley" => vec![c], "sdtcp_crab" => vec![b, c, a], _ => vec![a] }
+            let tgs: Vec<f64> = match id { "sdtcp_gartley" => vec![c, a], "sdtcp_crab" => vec![b, c, a], _ => vec![a] }
                 .into_iter().filter(|&v| v > lvl).collect();
             if tgs.is_empty() { continue; }
             let stp = if id == "sdtcp_bat" { x } else { low } - tick;
