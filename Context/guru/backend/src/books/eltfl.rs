@@ -493,8 +493,8 @@ fn fade(x: &Ctx, from: usize, to: usize, len: usize, fit: usize, cover: f64) -> 
         }
         if t < to && t >= 2 {
             let y = t - 1;
-            let up = x.h[y] > e[y - 1] * (1.0 + w[y]) && x.h[t] <= x.h[y];
-            let down = x.l[y] < e[y - 1] * (1.0 - w[y]) && x.l[t] >= x.l[y];
+            let up = x.h[y] > e[y] * (1.0 + w[y]) && x.h[t] <= x.h[y];
+            let down = x.l[y] < e[y] * (1.0 - w[y]) && x.l[t] >= x.l[y];
             pending = match (up, down) { (true, false) => Some(-1.0), (false, true) => Some(1.0), _ => None };
         }
     }
@@ -1029,6 +1029,23 @@ mod tests {
         let t = flip(&x, 0, 7, &|t| match t { 1 => Some(1.0), 3 => Some(-1.0), _ => None }, &|t, _, _| t == 5, "done");
         let got: Vec<_> = t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.exit_px)).collect();
         assert_eq!(got, vec![(1.0, 2, 4, 104.0), (-1.0, 4, 6, 106.0)]);
+    }
+    #[test]
+    fn fade_judges_a_breakout_against_that_days_channel() {
+        let day = |i: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(1.0) };
+        // flat 99..101 around 100; `top` and `close` make day 10, day 11 adds no new high, day 12 opens above the average
+        let run = |top: f64, close: f64| {
+            let mut r: Vec<Row> = (0..10).map(|i| day(i, 100.0, 101.0, 99.0, 100.0)).collect();
+            r.push(day(10, 100.0, top, 99.5, close));
+            r.push(day(11, 100.8, 101.0, 100.6, 100.8));
+            r.push(day(12, 100.9, 101.0, 100.7, 100.8));
+            let x = Ctx::new(&r, &r, &[]);
+            fade(&x, 0, 12, 3, 5, 95.0)
+        };
+        // above the day before's channel (101) but inside its own day's (the average rose to 100.5): no breakout
+        assert!(run(101.2, 101.0).is_empty());
+        let t = run(103.0, 100.0);
+        assert_eq!((t[0].dir, t[0].legs[0].i), (-1.0, 12));
     }
     #[test]
     fn congestion_break_and_fade() {
