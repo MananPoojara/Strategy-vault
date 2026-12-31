@@ -1129,7 +1129,10 @@ pub struct Armed { pub level: f64, pub p3: f64, pub p1: f64 }
 /// Scan the 1-2-3 formation and the first hook after each breakout in direction d (+1 = 1-2-3 low / buy).
 /// Price-only state machine (independent of trades). Returns per-bar working orders (1-2-3, hook).
 /// Mirrored scale: `lo` is the point-1/3 side, `hi` the point-2 (entry) side, so one code path serves both directions.
-pub fn formations(x: &Ctx, to: usize, d: f64, tick: &dyn Fn(usize) -> f64) -> (Vec<Option<Armed>>, Vec<Option<Armed>>) {
+pub fn formations(x: &Ctx, to: usize, d: f64, tick: &dyn Fn(usize) -> f64) -> (Vec<Option<Armed>>, Vec<Option<Armed>>) { formations_life(x, to, d, tick, 3) }
+
+/// `formations` with the number of bars a hook's order works; `usize::MAX` = until broken or replaced by a newer 1-2-3 breakout.
+pub fn formations_life(x: &Ctx, to: usize, d: f64, tick: &dyn Fn(usize) -> f64, life: usize) -> (Vec<Option<Armed>>, Vec<Option<Armed>>) {
     let (o, h, l) = (&x.o, &x.h, &x.l);
     let lo = |i: usize| if d > 0.0 { l[i] } else { -h[i] };
     let hi = |i: usize| if d > 0.0 { h[i] } else { -l[i] };
@@ -1151,7 +1154,7 @@ pub fn formations(x: &Ctx, to: usize, d: f64, tick: &dyn Fn(usize) -> f64) -> (V
             if op(k) >= e || hi(k) >= e { breakout = true; }
         }
         if let Some((_, Some(j))) = watch {
-            if k > j + 3 {
+            if k - j > life {
                 watch = None;
             } else if k > j {
                 hk[k] = Some(Armed { level: hi(j - 1), p3: f64::NAN, p1: f64::NAN });
