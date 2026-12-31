@@ -130,6 +130,9 @@ fn scalp_trade(b: &Fb, d: f64, e: usize, k: usize, why: &str) -> Trade {
     b.emit(crate::intraday::day_trade(d, b.day[e], b.c[e], b.day[k], b.c[k], why, "close", false), e, true, k, true)
 }
 
+/// a - b, with rounding noise between equal lines read as no difference.
+fn gap(a: f64, b: f64) -> f64 { let v = a - b; if v.abs() < 1e-8 { 0. } else { v } }
+
 /// 1-minute stochastic scalp; `three` = the same sessions in 3-minute bars (stamps are bar ends).
 fn scalp(one: &Fb, three: &Fb, from: usize, need: usize) -> Vec<Trade> {
     let (k, ks) = stoch152(one);
@@ -141,7 +144,7 @@ fn scalp(one: &Fb, three: &Fb, from: usize, need: usize) -> Vec<Trade> {
         while j < three.c.len() && (three.day[j], three.stamp[j]) <= (one.day[t], one.stamp[t]) { j += 1; }
         if t == 0 || one.day[t - 1] != one.day[t] { arm = [None, None]; }
         if let Some((d, e)) = pos {
-            if d * (k[t] - ks[t]) < 0.0 || one.last[t] { out.push(scalp_trade(one, d, e, t, if one.last[t] { "day end" } else { "lines cross back" })); pos = None; }
+            if d * gap(k[t], ks[t]) < 0.0 || one.last[t] { out.push(scalp_trade(one, d, e, t, if one.last[t] { "day end" } else { "lines cross back" })); pos = None; }
         }
         for (side, d) in [(0, 1.0), (1, -1.0)] {
             // the short side is the long side on 100 - %K
@@ -149,12 +152,12 @@ fn scalp(one: &Fb, three: &Fb, from: usize, need: usize) -> Vec<Trade> {
             let v = m(k[t]);
             if v < 20.0 { arm[side] = Some(arm[side].map_or(v, |a: f64| a.min(v))); continue; }
             let Some(low) = arm[side] else { continue };
-            if !(v > m(ks[t])) { continue; }
+            if !(gap(v, m(ks[t])) > 0.0) { continue; }
             arm[side] = None;
             if pos.is_some() || one.last[t] || one.day[t] < from || j == 0 { continue; }
             let q = j - 1;
-            let fut = q >= 4 && m(k3[q]) > m(ks3[q]) && (q - 4..=q).any(|i| m(k3[i]) < 20.0);
-            let met = (low <= 10.0) as usize + fut as usize + (d * (a5[q] - a15[q]) > 0.0) as usize;
+            let fut = q >= 4 && d * gap(k3[q], ks3[q]) > 0.0 && (q - 4..=q).any(|i| m(k3[i]) < 20.0);
+            let met = (low <= 10.0) as usize + fut as usize + (d * gap(a5[q], a15[q]) > 0.0) as usize;
             if met >= need { pos = Some((d, t)); }
         }
     }
@@ -169,7 +172,7 @@ fn avg_cross(b: &Fb, from: usize, early: bool) -> Vec<Trade> {
     let mut pos: Option<(f64, usize)> = None;
     for t in 1..b.c.len() {
         if let Some((d, e)) = pos {
-            if d * (b.c[t] - a15[t]) < 0.0 || b.last[t] { out.push(scalp_trade(b, d, e, t, if b.last[t] { "day end" } else { "close beyond the 15-bar average" })); pos = None; }
+            if d * gap(b.c[t], a15[t]) < 0.0 || b.last[t] { out.push(scalp_trade(b, d, e, t, if b.last[t] { "day end" } else { "close beyond the 15-bar average" })); pos = None; }
             continue;
         }
         if b.day[t] < from || b.last[t] || t < 20 || b.day[t - 20] != b.day[t] { continue; }
@@ -177,9 +180,9 @@ fn avg_cross(b: &Fb, from: usize, early: bool) -> Vec<Trade> {
         let (lo, hi) = band.fold((f64::MAX, f64::MIN), |(lo, hi), &v| (lo.min(v), hi.max(v)));
         if !(hi - lo <= 0.002 * b.c[t].abs()) { continue; }
         for d in [1.0, -1.0] {
-            let trigger = if early { d * (b.c[t] - if d > 0.0 { hi } else { lo }) > 0.0 }
-                else { d * (a5[t] - a15[t]) > 0.0 && d * (a5[t - 1] - a15[t - 1]) <= 0.0 && d * (a5[t] - a5[t - 1]) > 0.0 };
-            if trigger && d * (k[t] - k[t - 1]) > 0.0 { pos = Some((d, t)); break; }
+            let trigger = if early { d * gap(b.c[t], if d > 0.0 { hi } else { lo }) > 0.0 }
+                else { d * gap(a5[t], a15[t]) > 0.0 && d * gap(a5[t - 1], a15[t - 1]) <= 0.0 && d * gap(a5[t], a5[t - 1]) > 0.0 };
+            if trigger && d * gap(k[t], k[t - 1]) > 0.0 { pos = Some((d, t)); break; }
         }
     }
     out
@@ -644,6 +647,12 @@ mod tests {
         // daily band 99.5 + 2 x 0.5 = 100.5, trigger 100.7 (one-price bars: the fill may be the next bar open)
         let t = run(SQZ, &x, 1, 20, &Params::new()).unwrap();
         assert!(t.len() == 1 && (100.7 - 1e-9..=100.8 + 1e-9).contains(&t[0].legs[0].px) && t[0].signal_i == t[0].exit_i, "{:?}", t.iter().map(|t| (t.dir, t.legs[0].px, t.exit_px, t.reason.clone())).collect::<Vec<_>>());
+    }
+    #[test]
+    fn equal_lines_are_no_cross() {
+        // 0.1 + 0.2 and 0.3 are the same average written two ways
+        assert_eq!(gap(0.1 + 0.2, 0.3), 0.);
+        assert!(gap(11861.31, 11861.3) > 0.);
     }
     #[test]
     fn every_card_passes_the_instrument_policy() {
