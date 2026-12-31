@@ -245,17 +245,17 @@ mod tests {
     }
     #[test]
     fn each_line_pattern_buys_its_own_breakout() {
-        // rise, then high 30 / low / high / low, then break out
-        assert_eq!(first("vgcp_rectangle", &[20., 30., 25., 30., 25., 33.]), Some(30.11));
-        assert_eq!(first("vgcp_rect_prethrowback", &[20., 30., 25., 30., 25., 33.]), Some(30.11));
-        assert_eq!(first("vgcp_asc_triangle", &[20., 30., 24., 30., 27., 33.]), Some(30.11));
+        // rise, then high 30 / low / high / low, then break out (open = close here, so the breakout bar gaps over 30.11 and fills at its open)
+        assert_eq!(first("vgcp_rectangle", &[20., 30., 25., 30., 25., 33.]), Some(30.6));
+        assert_eq!(first("vgcp_rect_prethrowback", &[20., 30., 25., 30., 25., 33.]), Some(30.6));
+        assert_eq!(first("vgcp_asc_triangle", &[20., 30., 24., 30., 27., 33.]), Some(30.6));
         assert!(first("vgcp_desc_triangle", &[20., 30., 25., 28., 25., 33.]).is_some_and(|v| v < 28.0));
         assert!(first("vgcp_sym_triangle", &[20., 30., 24., 28., 26., 33.]).is_some_and(|v| v < 28.0));
         assert_eq!(first("vgcp_rectangle", &[20., 30., 24., 30., 27., 33.]), None);
     }
     #[test]
     fn triple_bottom_ugly_double_bottom_and_busted_breakout() {
-        assert_eq!(first("vgcp_triple_bottom", &[35., 30., 25., 29., 25., 28., 25., 33.]), Some(29.11));
+        assert_eq!(first("vgcp_triple_bottom", &[35., 30., 25., 29., 25., 28., 25., 33.]), Some(29.8));
         assert!(first("vgcp_ugly_double_bottom", &[35., 25., 20., 24., 22., 28.]).is_some_and(|v| v > 24.1));
         // the rectangle breaks down under 10 percent, then closes above its top
         assert!(first("vgcp_busted_down", &[20., 30., 25., 30., 25., 30., 24., 33.]).is_some_and(|v| v > 30.1));
