@@ -151,6 +151,9 @@ fn walk(s: &mut W, segs: &[Seg], i: usize) -> Vec<Ev> {
     ev
 }
 
+/// A level one tick past a price, as the decimal it stands for (112.32 - 0.01 is stored below 112.31 and misses an exact touch).
+fn snap(v: f64) -> f64 { (v * 1e6).round() / 1e6 }
+
 /// Both rules, one session at a time: `three_day` None = Sagging Highs / Rising Lows; Some(yesterday) = the three-day breakout
 /// (false: the group extreme, true: yesterday's high / low).
 fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>, scalp: bool) -> Vec<Trade> {
@@ -172,6 +175,7 @@ fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>, 
         let mut prev = m[0].o;
         for (k, b) in v.iter().enumerate() {
             s.stops = if k == 0 { [f64::NAN; 2] } else { [v[k - 1].l - tick, v[k - 1].h + tick] };
+            if scalp { s.stops = s.stops.map(snap); }
             if let Some(q) = s.pos.as_mut() { q.stop = s.stops[if q.d > 0.0 { 0 } else { 1 }]; }
             // TNT I p.60/p.64: no entry when the bar opens at or past the order
             if scalp { if b.o >= s.lv[0] { s.lv[0] = f64::NAN; } if b.o <= s.lv[1] { s.lv[1] = f64::NAN; } }
@@ -193,8 +197,8 @@ fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>, 
                     let (h, l) = (|j: usize| v[j].h, |j: usize| v[j].l);
                     if scalp {
                         let run = |up: bool| v[k - 3..k].iter().all(|z| if up { z.c > z.o } else { z.c < z.o });
-                        if run(false) && b.c > b.o && b.o < v[k - 1].o { s.lv[0] = h(k) + tick; }
-                        if run(true) && b.c < b.o && b.o > v[k - 1].o { s.lv[1] = l(k) - tick; }
+                        if run(false) && b.c > b.o && b.o < v[k - 1].o { s.lv[0] = snap(h(k) + tick); }
+                        if run(true) && b.c < b.o && b.o > v[k - 1].o { s.lv[1] = snap(l(k) - tick); }
                         continue;
                     }
                     if l(k - 3) < l(k - 2) && l(k - 2) < l(k - 1) && l(k - 1) < l(k) { s.lv[0] = h(k) + tick; }
@@ -210,7 +214,7 @@ fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>, 
 fn hook_breaks(x: &Ctx, to: usize, tick: f64) -> [Vec<bool>; 2] {
     [1.0, -1.0].map(|d| {
         let hk = super::joe_ross_rules::formations(x, to, d, &|_| tick).1;
-        (0..=to).map(|k| hk[k].is_some_and(|a| (if d > 0.0 { x.h[k] } else { -x.l[k] }) >= a.level + tick)).collect()
+        (0..=to).map(|k| hk[k].is_some_and(|a| (if d > 0.0 { x.h[k] } else { -x.l[k] }) >= snap(a.level + tick))).collect()
     })
 }
 
@@ -227,7 +231,7 @@ fn trap(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let mut s = W { lv: [f64::NAN; 2], stops: [f64::NAN; 2], oco: true, ..W::default() };
     let mut trend = 0.0;
     for k in 3..=to {
-        if let Some(q) = s.pos.as_mut() { q.stop = if q.d > 0.0 { x.l[k - 1] - tick } else { x.h[k - 1] + tick }; }
+        if let Some(q) = s.pos.as_mut() { q.stop = snap(if q.d > 0.0 { x.l[k - 1] - tick } else { x.h[k - 1] + tick }); }
         // TNT I p.60/p.64: no entry when the day opens at or past the order
         if x.o[k] >= s.lv[0] { s.lv[0] = f64::NAN; }
         if x.o[k] <= s.lv[1] { s.lv[1] = f64::NAN; }
@@ -261,8 +265,8 @@ fn trap(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         let touched = if long { x.l[k] <= avg } else { x.h[k] >= avg };
         if touched && s.pos.is_none() {
             let n = if long { 0 } else { 1 };
-            s.lv[n] = if long { x.h[k] + tick } else { x.l[k] - tick };
-            s.stops[n] = if long { x.l[k] - tick } else { x.h[k] + tick };
+            s.lv[n] = snap(if long { x.h[k] + tick } else { x.l[k] - tick });
+            s.stops[n] = snap(if long { x.l[k] - tick } else { x.h[k] + tick });
         }
     }
     if let Some(q) = s.pos { push(&mut out, q, to, x.c[to], "open", false, true); }
@@ -413,6 +417,7 @@ mod tests {
         assert_eq!(t.len(), 1, "{t:?}");
         is(&t[0], -1.0, 101.99, 101.2, "square-off");
         assert_eq!(t[0].signal_i, t[0].exit_i);
+        assert!(112.31 > 112.32 - 0.01 && snap(112.32 - 0.01) == 112.31); // an exact touch of a one-tick level counts
         let mut gap = bars;
         gap[4] = (101.9, 102.0, 101.0, 101.2);
         let (x, _rows) = ctx(&gap);
