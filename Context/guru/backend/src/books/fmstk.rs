@@ -25,10 +25,11 @@ const FAILSQ: &str = "fmstk_failed_squeeze";
 const HOLE: &str = "fmstk_hole_gap";
 const RINSE: &str = "fmstk_range_rinse";
 const SMA8: &str = "fmstk_sma8_short";
+const CGAP: &str = "fmstk_cont_gap";
 const PULL: &str = "fmstk_ema50_pullback";
 const SECTOR: &str = "fmstk_sector_two_days";
 const SETUPS: [&str; 6] = [FAILSQ, HOLE, RINSE, SMA8, PULL, SECTOR];
-pub const DAILY: [&str; 16] = [YEAR_END, QUARTER, ROLL, BOX, VIXB, VOLB, SQZ, OBV, FIB, TIERS, FAILSQ, HOLE, RINSE, SMA8, PULL, SECTOR];
+pub const DAILY: [&str; 17] = [CGAP, YEAR_END, QUARTER, ROLL, BOX, VIXB, VOLB, SQZ, OBV, FIB, TIERS, FAILSQ, HOLE, RINSE, SMA8, PULL, SECTOR];
 // R4 #1194 batch 4 (lane K2, 1 Jan 2027): day cards on 1-minute bars, SPY and NIFTY FUT1. Reference authors/conv-1123/k2fm/ref4.py.
 const FIRST: &str = "fmstk_first_session";
 const FHFAIL: &str = "fmstk_fh_failure";
@@ -94,6 +95,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d(PULL, "First pullback to the 50-day EMA after a new breakout", "Survivalist Trading Strategies", "Long", false,
           "[3 counted unstated choices (#339/#400)] A new breakout is a close above the high of the 60 sessions before and above the 50-day EMA; the order waits up to 60 sessions; the exit (first close under the average, or the high made after the breakout) is ours. The limit is the prior session's average. The target is not taken on the fill day. The 60-minute reversal form of entry is not coded. Options, all off by default, add the book's general advice on filters, stops and exits.",
           &["F|A new breakout, later thrown back to the 50-day EMA; this can take days or weeks (p.133; PDF p.154)", "E|Buy as the selloff hits the average: limit at the 50-day EMA, a gap below fills at the open (p.133)", "X|Out at the first close below the average, or at the post-breakout high (our choice: no exit is printed)"]),
+        d(CGAP, "Continuation gap limit: buy the first return into a gap at the middle of a three-wave move", "Mastering the Intraday Market", "Long/Short", false,
+          "[4 counted unstated choices (#339/#400)] Printed: three distinct trend waves, a gap around the 50% level of the whole move, a limit order inside the gap, a bounce of at least 38% of the countertrend wave. Ours: (1) a wave is a new 5-bar swing high inside the 120 sessions after the lowest low; (2) around means within 10% of the move from its middle; (3) the limit is in the middle of the gap; (4) the stop is a close through the far side of the gap. Shorts mirrored. The defensive entry (wait for a strong turn) is not coded.",
+          &["F|Three distinct trend waves and an unfilled gap around the 50% level of the move: the continuation gap (p.247; PDF p.268)", "E|Limit order inside the gap, filled on the first return; a gap through fills at the open (p.248)", "X|Out at a 38% retracement of the countertrend wave (p.19-20), or on a close through the gap (our choice)"]),
         d(SECTOR, "Sector rotation: buy after two down days, sell short after two up days", "Capital Preservation", "Long/Short", false,
           "[2 counted unstated choices (#339/#400)] A down (up) day is a lower (higher) close; the fill is at the second day's close and the trade ends at the next close. The book writes about sectors; sector ETFs (XLB, XLE, XLF, XLI, XLK, XLP, XLU, XLV, XLY) are the author's use.",
           &["F|Sectors rotate: look for them to recover after two down days or to sell off after two up days (p.219; PDF p.240)", "E|Buy at the close of the second down day, sell short at the close of the second up day (fill: our choice)", "X|Out at the next close (our choice: no exit is printed)"]),
@@ -110,8 +114,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "[3 counted unstated choices (#339/#400)] Same gap test; a minute must close beyond the reverse break line, a later one must close back across it (the fill); the stop is 0.1% beyond the line, the target the gap day's high (low) so far, else out at the close. SPY minutes and NIFTY 50 futures minutes only; no costs.",
           &["F|When price pushes back across the reverse break line it sets up a retest of the high after an up gap or the low after a down gap (p.260; PDF p.281)", "E|Buy (sell short) at the first minute close back across the line, with the gap (fill: our choice)", "X|Stop just beyond the line, target the day's high or low (stop distance: our choice)"]),
         d(ELEVEN, "11 a.m. countertrend: trade against the morning direction 90 minutes after the open", "Mastering the Intraday Market", "Long/Short", false,
-          "[3 counted unstated choices (#339/#400)] Any move from the open counts as a direction; the fill is at the 11:00 minute close; no stop is printed, out at the close. SPY minutes and NIFTY 50 futures minutes only; no costs.",
-          &["F|Intraday price tends to reverse direction about 90 minutes after the open (p.313, glossary; PDF p.334)", "E|At 11:00 trade against the direction from the open (size of the move and fill: our choices)", "X|Out at the close (our choice)"]),
+          "[3 counted unstated choices (#339/#400)] Any move from the open counts as a direction; the fill is at the 11:00 (NIFTY 10:45) minute close; no stop is printed, out at the close. SPY minutes and NIFTY 50 futures minutes only; no costs.",
+          &["F|Intraday price tends to reverse direction about 90 minutes after the open (p.313, glossary; PDF p.334)", "E|At 11:00 (NIFTY 10:45) trade against the direction from the open (size of the move and fill: our choices)", "X|Out at the close (our choice)"]),
     ];
     v.push(StrategyDef { id: ID, name: "First Hour Range Breaks: stop-entry beyond the first-hour range, stop 15% of range height, swing target (3:1 test)", group: "Survivalist Trading Strategies", session: 0,
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
@@ -141,6 +145,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         RINSE => (RINSE, "Rinse job (Farley)", "false break of a range"),
         SMA8 => (SMA8, "Eight-day average short (Farley)", "rally capped by the 8 SMA"),
         PULL => (PULL, "First 50 EMA pullback (Farley)", "limit at the 50 EMA"),
+        CGAP => (CGAP, "Continuation gap (Farley)", "limit inside a mid-move gap"),
         SECTOR => (SECTOR, "Two-day sector rotation (Farley)", "two days one way"),
         _ => return None,
     })
@@ -168,12 +173,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("hold", "Time stop, sessions; 0 = off", 0., 0., 100., 1.), p("stop", "Stop, % below the fill (book: 2, 5 or 10); 0 = off", 0., 0., 10., 1.), p("rr", "Smallest reward/risk, needs a stop (book p.208: 3); 0 = off", 0., 0., 5., 0.5),
             p("spike", "Take profit on an up bar this many average ranges wide; 0 = off", 0., 0., 4., 0.5), p("high3", "1 = out at the close of a three-day high (option)", 0., 0., 1., 1.), p("at200", "1 = out at the 200-day average overhead (option)", 0., 0., 1., 1.),
             p("reentry", "After a stop, buy back once on a close above the average within this many sessions; 0 = off", 0., 0., 20., 1.)]),
+        CGAP => return Some(vec![p("k", "Bars on each side of a wave high (our choice)", 5., 2., 20., 1.), p("band", "Gap within this % of the move from its middle (our choice)", 10., 2., 30., 2.), p("depth", "Limit this far up the gap, 0 = far side (our choice)", 0.5, 0., 1., 0.25)]),
         SECTOR => return Some(vec![p("hold", "Sessions held (our choice)", 1., 1., 10., 1.)]),
         FIRST => return Some(vec![p("pull", "5-minute closes under the prior bar's low allowed in the first hour (our choice)", 1., 0., 5., 1.)]),
         FHFAIL => return Some(vec![p("wait", "Minutes outside the range before the failure no longer counts (our choice)", 30., 5., 120., 5.)]),
         RBREAK => return Some(vec![p("gap", "Smallest opening gap, % of the prior close (our choice)", 0.25, 0., 2., 0.05)]),
         FOF => return Some(vec![p("gap", "Smallest opening gap, % of the prior close (our choice)", 0.25, 0., 2., 0.05), p("sd", "Stop beyond the line, % of price (our choice)", 0.1, 0.02, 1., 0.02)]),
-        ELEVEN => return Some(vec![p("move", "Smallest move from the open at 11:00, % (our choice: any)", 0., 0., 2., 0.1)]),
+        ELEVEN => return Some(vec![p("move", "Smallest move from the open at 11:00 (NIFTY 10:45), % (our choice: any)", 0., 0., 2., 0.1)]),
         ID => {}
         _ => return None,
     }
@@ -588,9 +594,63 @@ fn pull(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+/// Limit order in the continuation gap of a three-wave move; the short side is the same rule on negated prices.
+fn cont_gap(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (k, band, depth) = (g("k", 5.).round().max(1.) as usize, g("band", 10.) / 100., g("depth", 0.5));
+    let neg = |v: &[f64]| v.iter().map(|q| -q).collect::<Vec<_>>();
+    // (open, high, low, close) as the long side sees them
+    let side = [(x.o.clone(), x.h.clone(), x.l.clone(), x.c.clone()), (neg(&x.o), neg(&x.l), neg(&x.h), neg(&x.c))];
+    let min = |v: &[f64]| v.iter().copied().fold(f64::MAX, f64::min);
+    let mut arm: [Option<(f64, f64, usize)>; 2] = [None, None]; // (gap bottom, gap top, bar of the wave high)
+    let (mut out, mut cur): (Vec<Trade>, Option<(Trade, usize, f64, usize)>) = (vec![], None); // trade, side, gap bottom, wave high bar
+    for i in 1..=to {
+        let mut busy = false;
+        if let Some((t, s, bot, top)) = cur.take() {
+            let (o, h, l, c) = &side[s];
+            let low = min(&l[top..i]);
+            let target = low + 0.38 * (h[top] - low);
+            let d = t.dir;
+            let exit = if o[i] >= target { Some((o[i], "38% bounce at open")) } else if h[i] >= target { Some((target, "38% bounce")) } else { (c[i] < bot).then_some((c[i], "close through the gap")) };
+            match exit { Some((px, why)) => out.push(finish(t, i, d * px, i, why)), None => cur = Some((t, s, bot, top)) }
+            busy = true;
+        }
+        for s in 0..2 {
+            let (o, h, l, c) = &side[s];
+            if let Some((bot, hi, top)) = arm[s] {
+                let px = bot + depth * (hi - bot);
+                if l[i] <= px {
+                    arm[s] = None; // only the first return counts
+                    if !busy && cur.is_none() && i >= from && i < to {
+                        let d = if s == 0 { 1. } else { -1. };
+                        let (fill, kind) = if o[i] < px { (o[i], "open") } else { (px, "limit") };
+                        let t = new_trade(d, i, d * fill, kind, i - 1);
+                        if c[i] < bot { out.push(finish(t, i, d * c[i], i, "close through the gap")); } else { cur = Some((t, s, bot, top)); }
+                    }
+                }
+            }
+            // at this close: a wave high k bars back is confirmed
+            if i < 2 * k + 1 || !pivot(h, i - k, k, true) { continue; }
+            let j = i - k;
+            let a = j.saturating_sub(120);
+            let start = (a..=j).min_by(|&u, &v| l[u].total_cmp(&l[v])).unwrap_or(a);
+            let (mut waves, mut best) = (0, f64::MIN);
+            for w in start + 1..=j { if pivot(h, w, k, true) && h[w] > best && w + k <= i { waves += 1; best = h[w]; } }
+            if waves < 3 || best > h[j] { continue; }
+            let (mid, size) = ((l[start] + h[j]) / 2., h[j] - l[start]);
+            let off = |q: usize| (mid - l[q]).max(h[q - 1] - mid).max(0.);
+            let gap = (start + 1..=j).filter(|&q| l[q] > h[q - 1] && min(&l[q..=i]) > h[q - 1] && off(q) <= band * size).min_by(|&u, &v| off(u).total_cmp(&off(v)));
+            if let Some(q) = gap { arm[s] = Some((h[q - 1], l[q], j)); }
+        }
+    }
+    mark_open(&mut out, cur.map(|c| c.0), x, to);
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
     match id { VOLB | SQZ | OBV => return Some(flow(id, x, from, to, p)), FIB => return Some(fib(x, from, to, p)), TIERS => return Some(tiers(x, from, to, p)), _ => {} }
+    if id == CGAP { return Some(cont_gap(x, from, to, p)); }
     if id == PULL { return Some(pull(x, from, to, p)); }
     if SETUPS.contains(&id) { return Some(setups(id, x, from, to, p)); }
     if DAILY.contains(&id) { return Some(daily(id, x, from, to, p)); }
