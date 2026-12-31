@@ -14,7 +14,7 @@ impl Order {
 }
 
 /// Orders that become live after the swing list changed. `tol`: how close "the same price" is (fraction).
-fn setup(id: &str, p: &[P], tol: f64, p123: bool) -> Vec<Order> {
+fn setup(id: &str, p: &[P], tol: f64, form: u8) -> Vec<Order> {
     let n = p.len();
     let same = |a: f64, b: f64| (a - b).abs() <= tol * a.abs().min(b.abs());
     let flat = |dir: f64, at: f64, stop: f64, height: f64| Order { dir, at, slope: 0.0, from: 0, stop, height };
@@ -24,7 +24,8 @@ fn setup(id: &str, p: &[P], tol: f64, p123: bool) -> Vec<Order> {
             let (before, a, mid, b) = (p[n - 4].1, p[n - 3], p[n - 2].1, p[n - 1]);
             let d = if b.2 { -1.0 } else { 1.0 }; // +1 double bottom
             // Person p.140-141: point 3 is higher (lower) than point 1 and holds the 0.618 retracement of leg 1-2
-            let shape = if p123 { d * (b.1 - a.1) > 0.0 && (mid - b.1) / (mid - a.1) <= 0.618 } else { same(a.1, b.1) };
+            // form 2 = Jobman pdf 58-59 (M / W): the second extreme falls short of the first, no retracement limit
+            let shape = match form { 1 => d * (b.1 - a.1) > 0.0 && (mid - b.1) / (mid - a.1) <= 0.618, 2 => d * (b.1 - a.1) > 0.0, _ => same(a.1, b.1) };
             if !shape || d * (before - mid) <= 0.0 { return vec![]; }
             let ext = if d > 0.0 { a.1.min(b.1) } else { a.1.max(b.1) };
             vec![flat(d, mid, ext, (mid - ext).abs())]
@@ -35,7 +36,10 @@ fn setup(id: &str, p: &[P], tol: f64, p123: bool) -> Vec<Order> {
             if !same(hs[0], hs[1]) || !same(ls[0], ls[1]) { return vec![]; }
             let (top, bot) = (hs[0].max(hs[1]), ls[0].min(ls[1]));
             if top <= bot { return vec![]; }
-            vec![flat(1.0, top, bot, top - bot), flat(-1.0, bot, top, top - bot)]
+            // form 1 on the rectangle = stop at the middle of the range (Jobman pdf 77)
+            let mid = (top + bot) / 2.0;
+            let (sl, ss) = if form == 1 { (mid, mid) } else { (bot, top) };
+            vec![flat(1.0, top, sl, top - bot), flat(-1.0, bot, ss, top - bot)]
         }
         // left shoulder, trough, head, trough, right shoulder; an order outside the neckline and one outside the shoulder
         "kdta_hns" if n >= 5 => {
@@ -74,7 +78,9 @@ fn setup(id: &str, p: &[P], tol: f64, p123: bool) -> Vec<Order> {
 /// `stop`, `entry`, `range`: the Chua options (R4 #1068 rows 1638, 1640, 1643; authors/conv-1123/k2-chua/ref_kdta.py), all off by default.
 /// stop: double = stop at the second extreme, no target, trailed; hns = neckline order only. entry: hns / rectangle wait for the pullback to
 /// the broken line, until filled, the target is reached or a close beyond the stop. range: rectangle trades inside, with the earlier trend.
-pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: bool, entry: bool, range: bool, no_target: bool, two: bool) -> Vec<Trade> {
+pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: bool, entry: bool, range: bool, no_target: bool, form: u8) -> Vec<Trade> {
+    let two = form == 1 && id != "kdta_rectangle";
+    let form = if range && id == "kdta_rectangle" { 0 } else { form }; // range mode reads the stop as the other line
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     // swings by the bar that confirms them
     let mut at: Vec<Vec<P>> = vec![vec![]; to + 1];
@@ -91,7 +97,7 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: boo
     let mut armed: Option<(usize, Order, f64, f64)> = None; // break bar, line, stop, target
     // trail (double, stop): latest swing low and high as known at each close
     let (mut sup, mut res) = (f64::NAN, f64::NAN);
-    let trail = stop_opt && id == "kdta_double";
+    let trail = (stop_opt || form == 2) && id == "kdta_double";
     let mut second = f64::NAN;
     // "just beyond" a line = 1 % (declared)
     let just = |d: f64, lv: f64| lv * (1.0 - d * 0.01);
@@ -177,7 +183,7 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, tol: f64, stop_opt: boo
                 }
                 _ => p.push((m, v, up)),
             }
-            orders = setup(id, &p, tol, two);
+            orders = setup(id, &p, tol, form);
             // wedge: `entry` = dir=1, either line may break; otherwise only the line against the wedge
             if id == "kdta_wedge" && !entry { orders.truncate(1); }
             if !orders.is_empty() {

@@ -402,12 +402,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             v.push(p("day_before", "SD:5 divergence on: 0 = the outside day itself (text p.3-46, 3-47, 3-50); 1 = the day before it (a reading of the Compu-Trac code p.3-48)", 0.0, 0.0, 1.0, 1.0)); v }
         "mbsot_inside_sd_up" | "mbsot_inside_sd_dn" => { let mut v = pat(70.0, 30.0);
             v.push(p("equal", "Inside day: 0 = lower high and higher low (formula set IN_DY_SD, p.3-58); 1 = equal also counts (text p.3-56)", 0.0, 0.0, 1.0, 1.0)); v }
-        "mbsot_cgc_basic" | "mbsot_rgp_basic" | "mbsot_outside_basic" => vec![
+        "mbsot_cgc_basic" | "mbsot_rgp_basic" | "mbsot_outside_basic" => { let mut v = vec![
             p("gti_pct", "GTI: new high / low needed to register a swing or turn the trend, % (\"one point (2%)\")", 2.0, 0.5, 5.0, 0.25),
             p("pt_pct", "\"One point\" for stop offsets, % of the level it is applied to (\"one point (2%)\", p.4-18, R4 #380), rounded to the tick", 2.0, 0.0, 10.0, 0.25),
             p("gti_second", "GTI counter-move measured from: 0 = the first of the two closes (p.4-2, figure text); 1 = the second (p.4-2, paragraph)", 0.0, 0.0, 1.0, 1.0),
             p("sd_hi", "unused by the basic cards (kept for the shared simulator)", 70.0, 60.0, 90.0, 1.0),
-            p("sd_lo", "unused by the basic cards (kept for the shared simulator)", 30.0, 10.0, 40.0, 1.0)],
+            p("sd_lo", "unused by the basic cards (kept for the shared simulator)", 30.0, 10.0, 40.0, 1.0)];
+            if id == "mbsot_rgp_basic" { v.push(p("above_open", "1 = the close must also be above the open (below it for the gap down) (Jobman, Handbook of Technical Analysis pdf 79)", 0.0, 0.0, 1.0, 1.0)); }
+            v }
         _ => return None,
     })
 }
@@ -695,12 +697,12 @@ fn pattern(id: &str, x: &Ctx, i: usize, sd: &[f64], g: &Gti, plo: &[f64], phi: &
         }
         "mbsot_rgp_basic_up" => {
             let mid = (h[i] - l[i]) / 2.0 + l[i];
-            f(c[i - 1] < c[i - 2] && l[i] > h[i - 1] && c[i] > c[i - 2] && c[i] > c[i - 3] && c[i] > mid && plo[i].is_finite())?;
+            f(c[i - 1] < c[i - 2] && l[i] > h[i - 1] && c[i] > c[i - 2] && c[i] > c[i - 3] && c[i] > mid && (!opt || c[i] > x.o[i]) && plo[i].is_finite())?;
             Some(plan(1.0, Ent::Open, plo[i] - tick, Half::None, false, false, true))
         }
         "mbsot_rgp_basic_dn" => {
             let mid = (h[i] - l[i]) / 2.0 + l[i];
-            f(c[i - 1] > c[i - 2] && h[i] < l[i - 1] && c[i] < c[i - 2] && c[i] < c[i - 3] && c[i] < mid && phi[i].is_finite())?;
+            f(c[i - 1] > c[i - 2] && h[i] < l[i - 1] && c[i] < c[i - 2] && c[i] < c[i - 3] && c[i] < mid && (!opt || c[i] < x.o[i]) && phi[i].is_finite())?;
             Some(plan(-1.0, Ent::Open, phi[i] + tick, Half::None, false, false, true))
         }
         "mbsot_outside_basic_up" => {
@@ -758,7 +760,7 @@ fn run_patterns(id: &str, x: &Ctx, from: usize, to: usize, g_: &dyn Fn(&str) -> 
     let (plo, phi) = pivots(h, l);
     let tick = if x.r.first().map_or(false, |r| r.ticker.starts_with("NIFTY")) { 0.05 } else { 0.01 };
     let (pt, hi, lo) = (g_("pt_pct"), g_("sd_hi"), g_("sd_lo"));
-    let opt = (id.starts_with("mbsot_inside") && g_("equal") >= 0.5) || (id.starts_with("mbsot_outside_sd") && g_("day_before") >= 0.5);
+    let opt = (id.starts_with("mbsot_inside") && g_("equal") >= 0.5) || (id.starts_with("mbsot_outside_sd") && g_("day_before") >= 0.5) || (id == "mbsot_rgp_basic" && g_("above_open") >= 0.5);
     let cut = x.r.first().and_then(|r| real_open_from(&r.ticker)); // R4 #380: entries are next opens or stops read against the open; none before the series' real-open start
     let mut out = vec![];
     let mut i = from.max(12);
