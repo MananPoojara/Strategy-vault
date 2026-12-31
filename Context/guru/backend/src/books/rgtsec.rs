@@ -214,7 +214,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "rgt_band" => {
             // levels on the unadjusted contract price; fills on the traded series
-            let raw = x.series("RAW.Close")?;
+            // no unadjusted series (not a futures context): no trades
+            let Some(raw) = x.series("RAW.Close") else { return Some(out) };
             let pct = match g("pct") { v if v > 0. => v, _ => if crate::futures::ctx_market(x).is_some_and(|m| m.sym == "&SP") { 5. } else { 3. } } / 100.;
             let len = u("len");
             let avg = sma(raw, len);
@@ -313,12 +314,18 @@ mod tests {
     }
     #[test]
     fn drechsler_stop_sits_a_tick_under_the_three_day_low() {
+        // a slow fall, one up day (all four turn up), then a bar through the stop
         let mut r = rows(40);
-        for i in 0..40 { let c = 100. + 0.02 * (i * i) as f64; r[i].open = c - 0.5; r[i].close = c; r[i].high = c + 0.5; r[i].low = c - 1.; }
+        for i in 0..40 { let c = 100. - 0.5 * i as f64 + if i % 2 == 0 { 0.1 } else { 0. }; r[i].open = c; r[i].close = c; r[i].high = c + 0.5; r[i].low = c - 0.5; }
+        let c = r[29].close + 1.;
+        r[30] = Row { open: r[29].close, close: c, high: c + 0.1, low: r[29].close - 0.2, ..r[30].clone() };
+        let stop = r[28..=30].iter().map(|b| b.low).fold(f64::INFINITY, f64::min) - 0.01;
+        r[31] = Row { open: c, close: stop - 1., high: c, low: stop - 1., ..r[31].clone() };
         let x = Ctx::new(&r, &r, &[]);
-        let t = run("rgt_drechsler", &x, 20, 39, &Params::new()).unwrap();
+        let t = run("rgt_drechsler", &x, 31, 39, &Params::new()).unwrap();
         let f = &t[0];
-        assert!(f.dir > 0. && f.signal_i == f.exit_i && f.reason == "target", "{f:?}");
+        assert!(f.dir > 0. && f.legs[0].i == 31 && f.signal_i == 31 && f.reason == "stop", "{f:?}");
+        assert!((f.exit_px - stop).abs() < 1e-9, "{f:?}");
     }
     #[test]
     fn ma3_reverses_on_alignment() {
