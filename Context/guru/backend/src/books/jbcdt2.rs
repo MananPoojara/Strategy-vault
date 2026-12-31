@@ -17,13 +17,22 @@ macro_rules! def {
 
 /// S&P dates of Figure 5-6 (p.70): "High probability of close higher than open".
 pub const SP_DATES: [(u32, u32); 11] = [(1, 5), (1, 14), (2, 2), (4, 12), (4, 16), (5, 19), (6, 1), (7, 14), (8, 27), (11, 24), (12, 13)];
+/// The other markets of Figure 5-6, each on its own futures contract only (R4 #1284).
+fn dates_of(sym: Option<&str>) -> &'static [(u32, u32)] {
+    match sym {
+        Some("&ZS") => &[(1, 5), (3, 18), (5, 14), (7, 3), (8, 21), (11, 7)],
+        Some("&ZB") => &[(2, 17), (3, 29), (6, 3), (7, 2), (11, 23)],
+        Some("&6J") => &[(1, 8), (2, 2), (3, 19), (5, 6), (6, 21), (8, 27), (11, 21), (12, 23)],
+        _ => &SP_DATES,
+    }
+}
 
 /// Daily rules admitted after the 2026-10-22 full reading (authors/bernstein/agents/jbcdt2) and an independent
 /// chronological Python ledger check (authors/bernstein/g2-admission). The rest need intraday bars or lack printed numbers.
-pub const REVIEWED_DAILY: &[&str] = &["jbcdt2_dbo_mon", "jbcdt2_dbo_thu", "jbcdt2_dates_oc", "jbcdt2_preholiday_oc", "jbcdt2_mon_cc"];
+pub const REVIEWED_DAILY: &[&str] = &["jbcdt2_dbo_mon", "jbcdt2_dbo_thu", "jbcdt2_dates_oc", "jbcdt2_preholiday_oc", "jbcdt2_mon_cc", "jbcdt2_multigap"];
 pub fn reviewed_daily(id: &str) -> bool { REVIEWED_DAILY.contains(&id) }
 /// Entry offsets and stops in S&P points (book: ticks and dollars on one $500-a-point S&P contract): actual SPX only.
-pub const SPX_POINTS: &[&str] = &["jbcdt2_dbo_mon", "jbcdt2_dbo_thu"];
+pub const SPX_POINTS: &[&str] = &["jbcdt2_dbo_mon", "jbcdt2_dbo_thu", "jbcdt2_multigap"];
 /// US market holidays (Merrill): US instruments only.
 pub const US_ONLY: &[&str] = &["jbcdt2_preholiday_oc"];
 /// Everything but the Friday-close-to-Monday-close trade reads the open.
@@ -49,16 +58,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Needs a Wednesday bar followed by a Thursday bar (a holiday on either day = no trade). Same fills and FPO as jbcdt2_dbo_mon. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the $500 point value and 0.05 tick are not printed; (2) a holiday on Wednesday or Thursday = no trade; (3) the entry-day stop path; (4) one position at a time, and both triggers in one bar.") },
         def!("jbcdt2_dbo_wed", "DBO Wednesday (referenced to Tuesday's range)", "Ch.5 · Day of the Week Patterns", "Long/Short", NotTestable("the penetration ticks and stop for the Wednesday test (Figure 5-10, p.75) are not given"),
             &["E|\"using the DBO method on Wednesdays (i.e., referenced to Tuesday's range) is a losing proposition in spite of its 68 percent accuracy\" (Figure 5-10, p.75)"], ""),
-        def!("jbcdt2_dates_oc", "S&P high-probability dates · buy the open, exit the close", "Ch.5 · Day of the Week Patterns", "Long", Live,
-            &["F|Figure 5-6 (p.70) \"High probability of close higher than open: dates\" for S&P: 1/5, 1/14, 2/2, 4/12, 4/16, 5/19, 6/1, 7/14, 8/27, 11/24, 12/13",
+        def!("jbcdt2_dates_oc", "High-probability dates · buy the open, exit the close", "Ch.5 · Day of the Week Patterns", "Long", Live,
+            &["F|Figure 5-6 (p.70) \"High probability of close higher than open: dates\" for S&P: 1/5, 1/14, 2/2, 4/12, 4/16, 5/19, 6/1, 7/14, 8/27, 11/24, 12/13. Soybeans: 1/5, 3/18, 5/14, 7/3, 8/21, 11/7. T-bonds: 2/17, 3/29, 6/3, 7/2, 11/23. Yen: 1/8, 2/2, 3/19, 5/6, 6/21, 8/27, 11/21, 12/23",
               "E|\"these are pure day trades, since they would be entered on the open and exited on the close\" (p.69)",
               "X|Exit on the close of the same day"],
-            "A date that is not a trading day gives no trade (the book's per-date counts, e.g. 11 years for 1/5, are years in which the date traded). The table also lists soybeans, T-bonds and yen dates (futures: no data). On SPX before 2001 many opens equal the prior close (stale index opens), so open-to-close results there are not the futures' results."),
+            "A date that is not a trading day gives no trade (the book's per-date counts, e.g. 11 years for 1/5, are years in which the date traded). Each market runs only its own dates: soybeans, T-bonds and yen on the Norgate continuous contracts (&ZS, &ZB, &6J); every other admitted instrument runs the S&P dates. On SPX before 2001 many opens equal the prior close (stale index opens), so open-to-close results there are not the futures' results."),
         def!("jbcdt2_preholiday_oc", "Pre-holiday day trade · buy the open, exit the close", "Ch.5 · Day of the Week Patterns", "Long", Live,
             &["F|Merrill's holidays (Figure 5-4, p.68): Good Friday, Memorial Day, Independence Day, Labor Day, Thanksgiving Day, Christmas, New Year's Day",
               "E|\"Another way would be to buy on the opening of the target day and exit on the close. While this would be a true day trade, it would not be a trade made exactly in accordance with the Merrill research\" (p.68-69); target day = the trading day before the holiday",
               "X|Exit on the close of the target day"],
-            "Holiday dates by the US rules (Easter algorithm for Good Friday; Memorial Day = last Monday of May from 1971, May 30 before; Labor Day = first Monday of September; Thanksgiving = fourth Thursday of November; July 4 / Christmas / New Year's observed on Friday when on Saturday and on Monday when on Sunday; a Saturday New Year's Day closes no day, so its pre-holiday day is the Friday before). Target = the last bar dated before the (observed) holiday. p.set=1 [Not from the book] keeps only Christmas, New Year's and Independence Day, the three S&P holidays of Figure 5-5; that table (p.69) shows the S&P close below the open before New Year's (75%) and July 4 (68%), so the book gives no long rule for this set. The other variant (\"a long position could be entered on the close of trading the day prior to the target day ... closed out the next day\") is the vault's mzwws_preholiday / kpss_hol_d1. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the observed-holiday rules (Saturday to Friday, Sunday to Monday); (2) Memorial Day on May 30 before 1971; (3) a Saturday New Year's Day closes no day; (4) the p.set subset is not from the book."),
+            "Holiday dates by the US rules (Easter algorithm for Good Friday; Memorial Day = last Monday of May from 1971, May 30 before; Labor Day = first Monday of September; Thanksgiving = fourth Thursday of November; July 4 / Christmas / New Year's observed on Friday when on Saturday and on Monday when on Sunday; a Saturday New Year's Day closes no day, so its pre-holiday day is the Friday before). Target = the last bar dated before the (observed) holiday. p.set=1 [Not from the book] keeps only Christmas, New Year's and Independence Day, the three S&P holidays of Figure 5-5; that table (p.69) shows the S&P close below the open before New Year's (75%) and July 4 (68%), so the book gives no long rule for this set. The other variant (\"a long position could be entered on the close of trading the day prior to the target day ... closed out the next day\") is p.cc=1 (off by default): buy the close of the session before the target day, exit on the target day's close. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the observed-holiday rules (Saturday to Friday, Sunday to Monday); (2) Memorial Day on May 30 before 1971; (3) a Saturday New Year's Day closes no day; (4) the p.set subset is not from the book."),
         def!("jbcdt2_mon_cc", "Monday pattern · buy Friday's close, exit Monday's close", "Ch.5 · The Monday Pattern", "Long", Live,
             &["E|\"Yet another way to take advantage of the Monday pattern is to buy on the close Friday and exit on the close Monday\" (p.72)",
               "X|Exit on Monday's close"],
@@ -83,9 +92,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "Book: 80 trades, 66% winners, net $34,250 (Fig 11-10, 1996 S&P futures), before the SPX minute history (2008-): not re-runnable. Engine and the independent reference K77w/k77_ref.py: 0 mismatches on 26,211 SPX trades (defaults and one other input set, three windows). #177b (2014-2025): scaled SPY avg +0.0056% vs SPX +0.0127%, compounded +14.6% vs +34.0%: no flag. Cash-index shorts are hypothetical. No costs.")),
         def!("jbcdt2_gap", "Basic gap (oops) day trade", "Ch.12 · Gap Methods for Day Trading", "Long/Short", NotTestable("duplicate: the vault already has it (jbcdt_gap_go, jbudt_gap_*, ss_study_oops); the 10/12-tick optimum has no stated stop"),
             &["E|\"A gap buy signal is generated once the market has opened on a gap lower and then comes back up to penetrate the previous daily low by a given number of ticks\" (p.142)"], ""),
-        def!("jbcdt2_multigap", "Multiple-day gap (multigap)", "Ch.12 · Gap Methods for Day Trading", "Long/Short", NotTestable("only the windows are given (9 days buy, 2 days sell); the penetration ticks and stop loss are \"a few more parameters\" not printed (p.148)"),
+        def!("jbcdt2_multigap", "Multiple-day gap (multigap) day trade", "Ch.12 · Gap Methods for Day Trading", "Long/Short", Live,
             &["E|\"If a market opens below its lowest low of the last x days, then buy on a penetration back up through the low by x ticks\" (p.147)",
-              "X|\"Exit on a predetermined risk management stop loss, on the close of the day, or on the nth profitable opening\" (p.148)"], "Book: 177 trades 60% $482 (day trade, Fig 12-15); 169 trades 85% $780 (FPO, Fig 12-18)."),
+              "E|\"If a market opens above its highest high of the last x days, then sell short on a penetration back down through the high by x ticks\" (p.148)",
+              "F|\"The entry parameters are 9 days for buy signals and 2 days for sell signals\" (p.148, S&P)",
+              "X|\"Exit on a predetermined risk management stop loss, on the close of the day, or on the nth profitable opening\" (p.148); run as: out on the close"],
+            "Book (S&P futures 4/21/82-1/02/98, Figure 12-15): 177 trades, 60%, $482.20 per trade (50 long, 127 short). SPX points at the book's 0.05 tick (actual SPX) and the S&P 500 continuous futures (1982-04-21..1995-07-31). [Unstated choices, 3] (1) penetration 2 ticks = 0.10 (p.148 prints none; 2 ticks is the chapter's basic gap example, 10/12 its optimum); (2) no stop loss (none printed): the close exit; (3) p.nprof above 0 holds to the nth profitable opening, one position at a time. No costs. Our result differs from the book: S&P futures 4/82-7/95 gives 272 trades (61 long / 211 short), 61%, about $217 per trade, against the book's 177 (50/127), 60%, $482.20 over a longer period; the book does not print its penetration, cause not proven."),
         def!("jbcdt2_add", "Accumulation/distribution derivative (ADD) day trade", "Ch.13 · A/D Oscillator Derivative", "Long/Short", Live,
             &["F|A/D = Williams' Accumulation/Distribution (cumulative X; TRH = max(H, prior C), TRL = min(L, prior C); X = C - TRL if C > prior C, C - TRH if C < prior C, else 0: MetaStock Pro 8.0 manual, 'Williams' Accumulation/Distribution'). The book cites Williams/Waters (1972) and Kaufman (p.158-159), whose formula is a ratio from 0 to 1; its own charts (Figures 13-9 and 13-10, p.164-165) show a cumulative line far below zero. This line is OUR reading of the charts, not checked against the charting program's formula",
               "E|\"A buy signal occurs when the A/D line crosses above its moving average after being below it\"; 28-period simple MA; \"the crossover must remain in effect for at least two postings\" (p.164)",
@@ -99,11 +111,12 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jbcdt2_dbo_mon" => ("jbcdt2_dbo", "DBO day-of-week breakout (CDT II)", "Monday · 3/26 ticks, $3,400"),
         "jbcdt2_dbo_thu" => ("jbcdt2_dbo", "DBO day-of-week breakout (CDT II)", "Thursday · 6/21 ticks, $3,500"),
         "jbcdt2_dbo_wed" => ("jbcdt2_dbo", "DBO day-of-week breakout (CDT II)", "Wednesday · not testable"),
-        "jbcdt2_dates_oc" => ("jbcdt2_calendar", "Calendar day trades (CDT II)", "S&P dates, open to close"),
+        "jbcdt2_dates_oc" => ("jbcdt2_calendar", "Calendar day trades (CDT II)", "Printed dates, open to close"),
         "jbcdt2_preholiday_oc" => ("jbcdt2_calendar", "Calendar day trades (CDT II)", "Pre-holiday, open to close"),
         "jbcdt2_mon_cc" => ("jbcdt2_calendar", "Calendar day trades (CDT II)", "Friday close to Monday close"),
         "jbcdt2_or30" | "jbcdt2_cor" | "jbcdt2_add" => ("jbcdt2_intraday", "CDT II intraday methods", "Needs intraday bars"),
-        "jbcdt2_inside_day" | "jbcdt2_gap" | "jbcdt2_multigap" => ("jbcdt2_other", "CDT II other methods", "Not testable"),
+        "jbcdt2_inside_day" | "jbcdt2_gap" => ("jbcdt2_other", "CDT II other methods", "Not testable"),
+        "jbcdt2_multigap" => ("jbcdt2_other", "CDT II other methods", "Multiple-day gap"),
         _ => return None,
     })
 }
@@ -121,7 +134,9 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "jbcdt2_dbo_mon" => dbo(0.15, 1.3, 6.8),
         "jbcdt2_dbo_thu" => dbo(0.3, 1.05, 7.0),
-        "jbcdt2_preholiday_oc" => vec![p("set", "Holidays: 0 = Merrill's seven (Fig. 5-4, the book rule), 1 = [Not from the book] Christmas/New Year's/July 4 only (Fig. 5-5 shows S&P closes below the open 75% / 68% of the time before New Year's / July 4)", 0., 0., 1., 1.)],
+        "jbcdt2_preholiday_oc" => vec![p("set", "Holidays: 0 = Merrill's seven (Fig. 5-4, the book rule), 1 = [Not from the book] Christmas/New Year's/July 4 only (Fig. 5-5 shows S&P closes below the open 75% / 68% of the time before New Year's / July 4)", 0., 0., 1., 1.), p("cc", "1 = the book's other form (p.68): buy the close of the session before the target day, exit the target day's close", 0., 0., 1., 1.)],
+        "jbcdt2_multigap" => vec![p("buy_n", "Buy: open below the lowest low of the last n days", 9., 1., 50., 1.), p("sell_n", "Sell short: open above the highest high of the last n days", 2., 1., 50., 1.),
+            p("pen", "Penetration back through that level (S&P points; 2 ticks)", 0.1, 0., 2., 0.05), p("nprof", "0 = out on the close; n = out at the nth profitable opening", 0., 0., 30., 1.)],
         "jbcdt2_dates_oc" | "jbcdt2_mon_cc" | "jbcdt2_add" => vec![],
         "jbcdt2_or30" => vec![p("pen", "Closing penetration beyond the first 30-minute bar (S&P points; 12 ticks)", 0.6, 0.05, 5., 0.05), p("stop", "Initial stop (S&P points; $2,050)", 4.1, 0.5, 20., 0.1),
             p("floor", "Floor open profit before the trail (S&P points; $1,000)", 2.0, 0.1, 20., 0.1), p("trail", "Trail: percent of the open-profit peak kept", 50., 10., 90., 5.), p("maxn", "Trades a day", 5., 1., 10., 1.)], // intraday EP block (K42)
@@ -263,6 +278,33 @@ fn hit_after(x: &Ctx, i: usize, d: f64, lvl: f64, stop: f64) -> bool {
     (k..4).any(|m| (p[m] - stop) * d <= 0.0)
 }
 
+// ---------------------------------------------------------------- multigap (p.146-150)
+
+/// Open below the lowest low of the last `bn` days: buy stop `pen` above that low; open above the highest high of the last
+/// `sn` days: sell stop `pen` below it. Out on the day's close, or (nprof > 0) at the nth later profitable open.
+fn multigap(x: &Ctx, from: usize, to: usize, bn: usize, sn: usize, pen: f64, nprof: usize) -> Vec<Trade> {
+    let (mut out, mut cur, mut wins): (Vec<Trade>, Option<Trade>, usize) = (Vec::new(), None, 0);
+    for i in from..=to {
+        if let Some(t) = cur.as_ref() {
+            if (x.o[i] - t.legs[0].px) * t.dir > 0.0 {
+                wins += 1;
+                if wins == nprof { out.push(finish(cur.take().unwrap(), i, x.o[i], i, "nth profitable opening")); }
+            }
+        }
+        if cur.is_some() { continue; }
+        let (d, lvl) = if i >= bn && x.o[i] < x.l[i - bn..i].iter().copied().fold(f64::INFINITY, f64::min) {
+            (1.0, x.l[i - bn..i].iter().copied().fold(f64::INFINITY, f64::min) + pen)
+        } else if i >= sn && x.o[i] > x.h[i - sn..i].iter().copied().fold(f64::NEG_INFINITY, f64::max) {
+            (-1.0, x.h[i - sn..i].iter().copied().fold(f64::NEG_INFINITY, f64::max) - pen)
+        } else { continue };
+        let Some(px) = stop_fill(x, i, d, lvl) else { continue };
+        let t = new_trade(d, i, px, "stop", i - 1);
+        if nprof == 0 { out.push(finish(t, i, x.c[i], i, "End of day")); } else { cur = Some(t); wins = 0; }
+    }
+    mark_open(&mut out, cur, x, to);
+    out
+}
+
 // ---------------------------------------------------------------- run
 
 /// R4 #692: an exact tie (25 Feb 2021) left 1.8e-12 of float noise in the running sum, so the two sides are compared to 1e-9 relative.
@@ -337,13 +379,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             for i in from..=to {
                 let d = &x.r[i].date;
                 let (m, dd): (u32, u32) = (d[5..7].parse().unwrap_or(0), d[8..10].parse().unwrap_or(0));
-                if SP_DATES.contains(&(m, dd)) {
+                if dates_of(crate::futures::ctx_market(x).map(|m| m.sym)).contains(&(m, dd)) {
                     out.push(finish(new_trade(1.0, i, x.o[i], "open", i), i, x.c[i], i, "Close of the date"));
                 }
             }
         }
         "jbcdt2_preholiday_oc" => {
-            let three = g("set") >= 0.5;
+            let (three, cc) = (g("set") >= 0.5, g("cc") >= 0.5);
             let y0: i64 = x.r[from].date[0..4].parse().unwrap_or(1970);
             let y1: i64 = x.r[to].date[0..4].parse().unwrap_or(1970);
             let mut targets: Vec<i64> = Vec::new();
@@ -362,10 +404,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // the last bar of the data has no known next session, so it cannot be dated as a pre-holiday day
                 let Some(next) = x.r.get(i + 1).map(|r| days(&r.date)) else { continue };
                 if targets.iter().any(|&k| di < k && next >= k) {
-                    out.push(finish(new_trade(1.0, i, x.o[i], "open", i), i, x.c[i], i, "Close of the pre-holiday day"));
+                    // cc: the session before the target day must be inside the window
+                    if cc && i == from { continue; }
+                    let (e, px, kind) = if cc { (i - 1, x.c[i - 1], "close") } else { (i, x.o[i], "open") };
+                    out.push(finish(new_trade(1.0, e, px, kind, e), i, x.c[i], i, "Close of the pre-holiday day"));
                 }
             }
         }
+        "jbcdt2_multigap" => return Some(multigap(x, from, to, g("buy_n").round().max(1.0) as usize, g("sell_n").round().max(1.0) as usize, g("pen"), g("nprof").round().max(0.0) as usize)),
         "jbcdt2_mon_cc" => {
             for i in from..to {
                 if week_changes(x, i) {
@@ -486,6 +532,16 @@ mod tests {
     use super::*;
     use crate::Row;
     #[test]
+    fn multigap_both_sides_and_nth_profitable_open() {
+        // day 2 opens below day 1's low 99 -> buy 99.1; day 3 opens above day 2's high -> profitable open (nprof 1)
+        let r = vec![row("2001-01-02", 100., 101., 99., 100.), row("2001-01-03", 98., 100., 97., 99.5), row("2001-01-04", 102., 103., 101., 102.)];
+        let x = Ctx::new(&r, &r, &[]);
+        let t = multigap(&x, 0, 1, 1, 9, 0.1, 0);
+        assert_eq!((t[0].dir, t[0].legs[0].px, t[0].exit_px, t[0].signal_i), (1.0, 99.1, 99.5, t[0].exit_i));
+        let t = multigap(&x, 0, 2, 1, 9, 0.1, 1);
+        assert_eq!((t[0].exit_i, t[0].exit_px, t[0].signal_i), (2, 102., 2));
+    }
+    #[test]
     fn cor_trail_stop_then_moc_by_hand() {
         // lane K77: one-minute 20-minute bars 09:30..11:30; bars 1-5 close above their opens -> long at bar 6's open 100; bar 6
         // (low first) peaks at 103, trail 100 + 0.6 x 3 = 101.8 hit on the way to the close; bar 6 closes up again (the next
@@ -530,6 +586,8 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let ts = run("jbcdt2_preholiday_oc", &x, 0, 2, &Params::new()).unwrap();
         assert_eq!(ts.iter().map(|t| t.legs[0].i).collect::<Vec<_>>(), vec![1]);
+        let cc = run("jbcdt2_preholiday_oc", &x, 0, 2, &[("cc".to_string(), 1.0)].into_iter().collect()).unwrap();
+        assert_eq!((cc[0].legs[0].i, cc[0].legs[0].px, cc[0].exit_px, cc[0].signal_i), (0, 100., 101., cc[0].exit_i));
     }
     #[test]
     fn dbo_thursday_hand_checked() {

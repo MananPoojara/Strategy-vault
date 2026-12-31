@@ -145,6 +145,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
         "jbcdt_gap_go" => vec![p("pa", "Penetration beyond yesterday's low/high (points; 2 ticks)", 0.1, 0., 2., 0.05), p("stop", "Stop loss (points; $2,500 at $500 per point)", 5., 1., 20., 0.5),
+            p("pen1012", "1 = the book's optimum penetration (p.145): 10 ticks for longs, 12 for shorts (0.50 / 0.60 points) instead of p.pa", 0., 0., 1., 1.),
             p("path", "1 = real 1-minute bars (default; SPX only; days without minute data make no trade), 0 = [Not from the book] daily bar path", 1., 0., 1., 1.)], // intraday wave 2b
         // intraday EP block (K55)
         "jbcdt_ctod" => vec![p("window", "Opening window (minutes; the book's 2 hours, 60/90 the author's alternatives)", 120., 60., 120., 30.)],
@@ -184,9 +185,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         return if id.starts_with("jbcdt_") && params(id).is_some() { Some(vec![]) } else { None };
     }
     let (pa, sl) = (getp(id, p, "pa"), getp(id, p, "stop"));
+    let (pl, ps) = if getp(id, p, "pen1012") >= 0.5 { (0.5, 0.6) } else { (pa, pa) };
     let mut out = Vec::new();
     for i in from.max(1)..=to {
-        let (d, lvl) = if x.o[i] < x.l[i - 1] { (1.0, x.l[i - 1] + pa) } else if x.o[i] > x.h[i - 1] { (-1.0, x.h[i - 1] - pa) } else { continue };
+        let (d, lvl) = if x.o[i] < x.l[i - 1] { (1.0, x.l[i - 1] + pl) } else if x.o[i] > x.h[i - 1] { (-1.0, x.h[i - 1] - ps) } else { continue };
         // ---- intraday wave 2b block: real SPX 1-minute bars (path = 1, default)
         if getp(id, p, "path") >= 0.5 {
             use crate::intraday::{stop_entry_day_at, Level};
