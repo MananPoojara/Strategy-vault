@@ -470,12 +470,15 @@ mod distribution_tests {
     /// R4 #1342 condition 4: a ticker without a listed event is not touched at all.
     #[test]
     fn a_ticker_without_an_event_is_unchanged() {
-        let row = |date: &str| Row { ticker: "basket:us_sp500:AAPL".into(), date: date.into(), open: 10.1, high: 10.7, low: 9.9, close: 10.3, volume: Some(5.) };
+        let row = |date: &str| Row { ticker: "AAPL".into(), date: date.into(), open: 10.1, high: 10.7, low: 9.9, close: 10.3, volume: Some(5.) };
         let mut rows = vec![row("1999-01-04"), row("2024-01-04")];
         adjust_distributions(&mut rows, Market::UnitedStates);
         assert!(rows.iter().all(|r| (r.open, r.high, r.low, r.close) == (10.1, 10.7, 9.9, 10.3)));
         assert_eq!(stored_price(&rows[0], 0.125).to_bits(), 0.125f64.to_bits());
-        assert!(distribution_note("basket:us_sp500:AAPL").is_none());
+        assert!(distribution_note("AAPL").is_none());
+        let mut a = vec![Row { ticker: "A".into(), ..row("1999-01-04") }];
+        adjust_distributions(&mut a, Market::UnitedStates);
+        assert!(a[0].close < 10.3 && distribution_note("A").is_some(), "an event ticker does change");
     }
     #[test]
     fn bars_before_an_ex_date_are_scaled_and_stored_figures_come_back() {
