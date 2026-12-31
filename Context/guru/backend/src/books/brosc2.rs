@@ -8,6 +8,20 @@ use super::tselhs::Book;
 
 const BOND: &str = "brosc_bond_rsi3";
 const GOLD: &str = "brosc_gold_cycle";
+const TURN: &str = "brosc_detrend_turn";
+const CROSS: &str = "brosc_detrend_cross";
+const EXTREME: &str = "brosc_detrend_extreme";
+const KISS: &str = "brosc_detrend_kiss";
+const Y310: &str = "brosc_yen_310";
+const YPRICE: &str = "brosc_yen_price_detrend";
+const YEN: [(&str, &str, &str); 6] = [
+    (TURN, "Weekly yen MACD-detrend turns", "MACD detrend turn, weekly yen"),
+    (CROSS, "Weekly yen MACD-detrend crosses of its 5-week average", "MACD detrend cross, weekly yen"),
+    (EXTREME, "Weekly yen MACD turn after an overextended detrend", "Overextended MACD detrend, weekly yen"),
+    (KISS, "Weekly yen MACD-detrend Kiss patterns", "MACD detrend Kiss, weekly yen"),
+    (Y310, "Weekly yen 3-10 detrend turns beyond the Buy and Sell lines", "3-10 detrend levels, weekly yen"),
+    (YPRICE, "Weekly yen 10-week price detrend turns beyond the Buy and Sell lines", "10-week price detrend, weekly yen"),
+];
 
 const BOND_RULES: &[&str] = &[
     "F|Oscillator: the 3-day RSI smoothed with a 3-day average (p.139). Daily Treasury bonds; Buy Line 30, Sell Line 70 for a top (p.146), 75 for leaving a long (p.139)",
@@ -21,55 +35,122 @@ const GOLD_RULES: &[&str] = &[
 ];
 const GOLD_NOTE: &str = "Run on Norgate COMEX gold (&GC, back-adjusted), 1978-2020; the book studied weekly gold charts of 1981-89. The levels -1, .50 and -.99 are taken literally in US$, although gold has since traded at several times the 1989 price, so the same level is a smaller move later. Long only: the book finds no consistent pattern at tops (p.130). Unstated in the book, our choices (3): (1) stop and exit as p.143 prints them for bonds: stop under the pattern's lowest low, leave below the low of the week the oscillator crosses down; (2) a Hook's rise must stay below zero ('generally below 0'); (3) a waiting exit order is withdrawn if the oscillator crosses back up, and a waiting buy order if it crosses down. The book's 11 to 23 week timing band between cycle lows is not applied: it needs cycle lows picked by eye.";
 
+const TURN_RULES: &[&str] = &[
+    "F|Weekly yen, in US cents per 100 yen. MACD 26, 12, 9; the oscillator is MACD minus its signal line, its Crossover is its 5-week average (pp.89, 131)",
+    "E|Oscillator turns up: buy above the high of that week; turns down: sell below its low (p.89). Stop beyond the price extreme since the last opposite oscillator signal.",
+    "X|The stop, or a break of the trigger week of the opposite setup (the p.143 exit applied to the yen), which also opens the opposite position",
+];
+const CROSS_RULES: &[&str] = &[
+    "F|Weekly yen, in US cents per 100 yen. MACD 26, 12, 9; the oscillator is MACD minus its signal line, its Crossover is its 5-week average (pp.89, 131)",
+    "E|Oscillator below zero crosses above its Crossover: buy above the high of that week, within 5 weeks; above zero crosses below: sell below its low (pp.89, 131, 136). Stop beyond the price extreme since the last opposite oscillator signal.",
+    "X|The stop, or a break of the trigger week of the opposite setup (the p.143 exit applied to the yen), which also opens the opposite position",
+];
+const EXTREME_RULES: &[&str] = &[
+    "F|Weekly yen, in US cents per 100 yen. MACD 26, 12, 9; the oscillator is MACD minus its signal line, its Crossover is its 5-week average (pp.89, 131)",
+    "E|The oscillator has been below -.23 and the MACD turns up: buy above the high of that week; above .42 and the MACD turns down: sell below its low (p.89, levels p.87). Stop beyond the price extreme since the last opposite MACD turn.",
+    "X|The stop, or a break of the trigger week of the opposite setup (the p.143 exit applied to the yen), which also opens the opposite position",
+];
+const KISS_RULES: &[&str] = &[
+    "F|Weekly yen, in US cents per 100 yen. MACD 26, 12, 9; the oscillator is MACD minus its signal line, its Crossover is its 5-week average (pp.89, 131)",
+    "E|After being above zero the oscillator drops to its Crossover or below and turns up: buy above the high of that week. Mirror sell (p.93). Stop beyond the price extreme since the last opposite oscillator signal.",
+    "X|The stop, or a break of the trigger week of the opposite setup (the p.143 exit applied to the yen), which also opens the opposite position",
+];
+const Y310_RULES: &[&str] = &[
+    "F|Weekly yen, in US cents per 100 yen. 3-week minus 10-week average, detrended by its own 16-week average (p.98)",
+    "E|Below -1.50 and turning up: buy above the high of that week; above 1.29 and turning down: sell below its low (p.98). Stop beyond the price extreme since the last opposite oscillator signal.",
+    "X|The stop, or a break of the trigger week of the opposite setup (the p.143 exit applied to the yen), which also opens the opposite position",
+];
+const YPRICE_RULES: &[&str] = &[
+    "F|Weekly yen, in US cents per 100 yen. Close minus its 10-week average (p.102)",
+    "E|Below -2.75 and turning up: buy above the high of that week; above 2.25 and turning down: sell below its low (p.102). Stop beyond the price extreme since the last opposite oscillator signal.",
+    "X|The stop, or a break of the trigger week of the opposite setup (the p.143 exit applied to the yen), which also opens the opposite position",
+];
+macro_rules! yen {
+    () => {
+        "Run on Norgate CME Japanese yen (&6J, back-adjusted), 1979-2020; the book studied weekly yen charts to 1990. Prices show as US cents per yen; the levels are differences in US cents per 100 yen, the book's unit. The protective stop at the price extreme is printed (pp.89, 93); we count the extreme from the last opposite oscillator signal. Not printed for the yen, our choices: (1) the exit is the one p.143 prints for bonds, the opposite setup and its trigger; (2) a waiting order is withdrawn when the oscillator signals the other way."
+    };
+}
+fn yen_note(id: &str) -> &'static str {
+    match id {
+        TURN => concat!(yen!(), " (3) MACD 26, 12, 9, printed for gold (p.118)."),
+        CROSS => concat!(yen!(), " (3) MACD 26, 12, 9, printed for gold (p.118). The book's 26-week spacing from the previous cycle low and its 17-week guideline for tops are not applied: they need cycle lows picked by eye."),
+        KISS => concat!(yen!(), " (3) MACD 26, 12, 9, printed for gold (p.118). (4) \"Testing\" the Crossover is read as touching it."),
+        EXTREME => concat!(yen!(), " (3) MACD 26, 12, 9, printed for gold (p.118). (4) The levels -.23 and .42 are one pair of the several the book read from past turns (LB .42, LD -.23), so they carry hindsight; an excursion counts until the oscillator crosses zero."),
+        Y310 => concat!(yen!(), " (3) The line 1.29 is the first of two printed Sell lines (2.44 is an option). The levels were read from past turns, so they carry hindsight."),
+        _ => concat!(yen!(), " (3) The entry is the break of the turn week, the trigger p.89 uses for the MACD detrend. The levels were read from the 1982 and 1985 turning points, so they carry hindsight."),
+    }
+}
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef { id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: "brosc", rules, notes, claim: None };
-    vec![
+    let mut v = vec![
         d(BOND, "Smoothed 3-day RSI Trading Cycle turns on Treasury bonds", "Ch.10 Relative Strength Index", "Long/Short",
             Status::NotTestable("held, R4 #240: entry and protective stop on one day in unknown order in 54 of 993 trades (5.4%) on &ZB daily bars"), BOND_RULES, ""),
         d(GOLD, "Weekly gold MACD-detrend Oversold, Kiss and Hook buys", "Ch.8 Primary Cycle in gold", "Long", Status::Live, GOLD_RULES, GOLD_NOTE),
-    ]
+    ];
+    let rules = [TURN_RULES, CROSS_RULES, EXTREME_RULES, KISS_RULES, Y310_RULES, YPRICE_RULES];
+    v.extend(YEN.iter().zip(rules).map(|(y, r)| d(y.0, y.1, "Ch.6 Detrending oscillators (yen)", "Long/Short", Status::Live, r, yen_note(y.0))));
+    v
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let f = ("brosc_cycle", "Bressert oscillator cycle turns");
+    if let Some(y) = YEN.iter().find(|y| y.0 == id) { return Some((f.0, f.1, y.2)); }
     match id { BOND => Some((f.0, f.1, "Smoothed 3-day RSI, T-bonds")), GOLD => Some((f.0, f.1, "MACD detrend, weekly gold")), _ => None }
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == GOLD).then(|| vec![ParamDef { key: "wait", label: "Weeks the buy order stays working (book: by the second)", def: 2., min: 1., max: 4., step: 1. }])
+    let p = |key, label, def, min, max, step| Some(vec![ParamDef { key, label, def, min, max, step }]);
+    match id {
+        GOLD => p("wait", "Weeks the buy order stays working (book: by the second)", 2., 1., 4., 1.),
+        CROSS => p("wait", "Weeks the order stays working (book: by the fifth)", 5., 1., 8., 1.),
+        Y310 => p("sell", "Sell line (first or second printed line)", 1.29, 1.29, 2.44, 1.15),
+        _ => None,
+    }
 }
 
 /// What is known at the close of a day.
 #[derive(Clone, Copy)]
 pub enum Ev {
-    /// Long stop entry above `lvl` with protective stop `stop`, working up to and including day `until`.
-    Buy { lvl: f64, stop: f64, until: usize },
-    /// Leave a long below `lvl`.
-    SellOut { lvl: f64 },
-    /// The oscillator turned: withdraw the buy order (`down`) or the long's exit order.
+    /// Stop entry beyond `lvl` (long when `up`) with protective stop `stop`, working up to and including day `until`.
+    Enter { up: bool, lvl: f64, stop: f64, until: usize },
+    /// Leave a long (`up`) below `lvl`, a short above it.
+    Out { up: bool, lvl: f64 },
+    /// The oscillator turned: withdraw the orders of the other direction (buy and short cover when `down`).
     Turn { down: bool },
 }
 
 /// Works the orders on daily bars. `ev[i]` takes effect from day i+1.
 pub fn work(x: &Ctx, from: usize, to: usize, ev: &[Vec<Ev>]) -> Vec<Trade> {
     let mut pos = Book::new();
-    let mut buy: Option<(f64, f64, usize)> = None;
-    let (mut out, mut stop): (Option<f64>, f64) = (None, f64::NAN);
+    // [long, short]: entry orders (level, stop, last day) and the exit order of an open position
+    let mut order: [Option<(f64, f64, usize)>; 2] = [None; 2];
+    let mut out: [Option<f64>; 2] = [None; 2];
+    let mut stop = f64::NAN;
     for i in 0..=to {
         if i >= from {
-            if pos.side() > 0. {
-                let lvl = out.map_or(stop, |v| v.max(stop));
+            let held = pos.side();
+            if held > 0. {
+                let lvl = out[0].map_or(stop, |v| v.max(stop));
                 if x.l[i] < lvl { pos.exit(i, x.o[i].min(lvl), if lvl > stop { "turn-down trigger" } else { "stop" }); }
-            } else if let Some((t, s, u)) = buy {
-                if i <= u && x.h[i] > t && x.o[i] > s {
-                    pos.enter(1., i, x.o[i].max(t), "stop"); stop = s; buy = None; out = None;
-                    if x.l[i] < s { pos.exit(i, s, "stop"); }
-                }
+            } else if held < 0. {
+                let lvl = out[1].map_or(stop, |v| v.min(stop));
+                if x.h[i] > lvl { pos.exit(i, x.o[i].max(lvl), if lvl < stop { "turn-up trigger" } else { "stop" }); }
+            }
+            // after an exit only the opposite side may open on the same day
+            for (k, side) in [1., -1.].into_iter().enumerate() {
+                let Some((t, s, u)) = order[k] else { continue };
+                if pos.side() != 0. || held == side || i > u { continue; }
+                let hit = if side > 0. { x.h[i] > t && x.o[i] > s } else { x.l[i] < t && x.o[i] < s };
+                if !hit { continue; }
+                pos.enter(side, i, if side > 0. { x.o[i].max(t) } else { x.o[i].min(t) }, "stop");
+                (stop, order[k], out[k]) = (s, None, None);
+                if (side > 0. && x.l[i] < s) || (side < 0. && x.h[i] > s) { pos.exit(i, s, "stop"); }
             }
         }
         for e in &ev[i] {
             match *e {
-                Ev::Buy { lvl, stop, until } => buy = Some((lvl, stop, until)),
-                Ev::SellOut { lvl } => if pos.side() > 0. { out = Some(lvl) },
-                Ev::Turn { down } => if down { buy = None } else { out = None },
+                Ev::Enter { up, lvl, stop, until } => order[usize::from(!up)] = Some((lvl, stop, until)),
+                Ev::Out { up, lvl } => if pos.side() == if up { 1. } else { -1. } { out[usize::from(!up)] = Some(lvl) },
+                Ev::Turn { down } => { let k = usize::from(!down); order[k] = None; out[1 - k] = None; }
             }
         }
     }
@@ -122,19 +203,84 @@ fn gold_events(x: &Ctx, to: usize, wait: usize) -> Vec<Vec<Ev>> {
     let mut ev = vec![vec![]; to + 1];
     for w in 1..wk.len() {
         // below this week's low a long is left, and a waiting buy order is withdrawn
-        if d[w] < cx[w] && d[w - 1] >= cx[w - 1] { ev[wk[w].1].extend([Ev::Turn { down: true }, Ev::SellOut { lvl: wk[w].4 }]); }
+        if d[w] < cx[w] && d[w - 1] >= cx[w - 1] { ev[wk[w].1].extend([Ev::Turn { down: true }, Ev::Out { up: true, lvl: wk[w].4 }]); }
         if d[w] > cx[w] && d[w - 1] <= cx[w - 1] { ev[wk[w].1].push(Ev::Turn { down: false }); }
     }
     for (w, low) in gold_setups(&wk, &d, &cx) {
-        ev[wk[w].1].push(Ev::Buy { lvl: wk[w].3, stop: low, until: until(&wk, w, wait) });
+        ev[wk[w].1].push(Ev::Enter { up: true, lvl: wk[w].3, stop: low, until: until(&wk, w, wait) });
+    }
+    ev
+}
+
+/// Oscillator signal at week w: +1 up, -1 down, 0 none. `cross` = crossing of the average, else a turn of the line.
+fn signal(d: &[f64], cx: Option<&[f64]>, w: usize) -> i8 {
+    let (up, down) = match cx {
+        Some(c) => (d[w] > c[w] && d[w - 1] <= c[w - 1], d[w] < c[w] && d[w - 1] >= c[w - 1]),
+        None => (w > 1 && d[w] > d[w - 1] && d[w - 1] <= d[w - 2], w > 1 && d[w] < d[w - 1] && d[w - 1] >= d[w - 2]),
+    };
+    i8::from(up) - i8::from(down)
+}
+
+/// Kiss: at the trough (w-1) the oscillator was at or under its average, and the swing before it was above zero.
+fn kissed(d: &[f64], cx: &[f64], w: usize, side: f64) -> bool {
+    if side * (d[w - 1] - cx[w - 1]) > 0. { return false; }
+    // walk back down the leg into the trough to the peak it started from
+    let mut k = w - 1;
+    while k > 0 && side * (d[k - 1] - d[k]) >= 0. { k -= 1; }
+    side * d[k] > 0.
+}
+
+fn yen_events(id: &str, x: &Ctx, to: usize, p: &Params) -> Vec<Vec<Ev>> {
+    let wk = bars(x, to, true);
+    // cents per 100 yen
+    let c: Vec<f64> = wk.iter().map(|b| b.5 * 100.).collect();
+    let less = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a - b).collect::<Vec<f64>>();
+    let d = match id {
+        Y310 => { let o = less(&sma(&c, 3), &sma(&c, 10)); let mut a = vec![f64::NAN; o.len()]; for w in 24..o.len() { a[w] = o[w - 15..=w].iter().sum::<f64>() / 16.; } less(&o, &a) }
+        YPRICE => less(&c, &sma(&c, 10)),
+        _ => macd_spread(&c),
+    };
+    let cx = sma(&d, 5);
+    let line = less(&ema(&c, 12), &ema(&c, 26));
+    let (buy, sell) = match id { EXTREME => (-0.23, 0.42), Y310 => (-1.5, p.get("sell").copied().unwrap_or(1.29)), YPRICE => (-2.75, 2.25), _ => (0., 0.) };
+    let wait = p.get("wait").copied().unwrap_or(5.).max(1.) as usize;
+    let mut ev = vec![vec![]; to + 1];
+    // extremes of the oscillator since it last crossed zero; week of the last signal each way
+    let (mut lo, mut hi, mut last) = (0f64, 0f64, [0usize; 2]);
+    // MACD needs its 26 weeks before anything is read
+    for w in 1..wk.len() {
+        lo = if d[w] < 0. { lo.min(d[w]) } else { 0. };
+        hi = if d[w] > 0. { hi.max(d[w]) } else { 0. };
+        if w < 26 { continue; }
+        let s = match id { CROSS => signal(&d, Some(&cx), w), EXTREME => signal(&line, None, w), _ => signal(&d, None, w) };
+        if s == 0 { continue; }
+        let (up, side) = (s > 0, f64::from(s));
+        let day = wk[w].1;
+        ev[day].push(Ev::Turn { down: !up });
+        let ok = match id {
+            CROSS => side * d[w - 1] < 0.,
+            EXTREME => if up { lo < buy } else { hi > sell },
+            KISS => kissed(&d, &cx, w, side),
+            Y310 | YPRICE => if up { d[w - 1] < buy } else { d[w - 1] > sell },
+            _ => true,
+        };
+        // from the last opposite signal to this week
+        let since = &wk[last[usize::from(up)]..=w];
+        let stop = if up { since.iter().fold(f64::INFINITY, |m, b| m.min(b.4)) } else { since.iter().fold(f64::NEG_INFINITY, |m, b| m.max(b.3)) };
+        last[usize::from(!up)] = w;
+        if !ok { continue; }
+        let lvl = if up { wk[w].3 } else { wk[w].4 };
+        let until = if id == CROSS { until(&wk, w, wait) } else { usize::MAX };
+        ev[day].extend([Ev::Out { up: !up, lvl }, Ev::Enter { up, lvl, stop, until }]);
     }
     ev
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != GOLD || from >= to || to >= x.r.len() { return None; }
-    let wait = p.get("wait").copied().unwrap_or(2.).max(1.) as usize;
-    Some(work(x, from, to, &gold_events(x, to, wait)))
+    if from >= to || to >= x.r.len() { return None; }
+    let ev = if id == GOLD { gold_events(x, to, p.get("wait").copied().unwrap_or(2.).max(1.) as usize) }
+        else if YEN.iter().any(|y| y.0 == id) { yen_events(id, x, to, p) } else { return None };
+    Some(work(x, from, to, &ev))
 }
 
 #[cfg(test)]
@@ -147,12 +293,12 @@ mod tests {
             .iter().enumerate().map(|(i, b)| Row { date: format!("2000-01-{:02}", i + 1), ticker: "T".into(), open: b.0, high: b.1, low: b.2, close: b.3, volume: None }).collect();
         let x = Ctx::new(&rows, &rows, &[]);
         let mut ev = vec![vec![]; 4];
-        ev[0].push(Ev::Buy { lvl: 101., stop: 95., until: 2 });
-        ev[2].push(Ev::SellOut { lvl: 99. });
+        ev[0].push(Ev::Enter { up: true, lvl: 101., stop: 95., until: 2 });
+        ev[2].push(Ev::Out { up: true, lvl: 99. });
         let t = work(&x, 0, 3, &ev);
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1, 101., 3, 99.));
-        ev[0] = vec![Ev::Buy { lvl: 103.5, stop: 95., until: 1 }];
+        ev[0] = vec![Ev::Enter { up: true, lvl: 103.5, stop: 95., until: 1 }];
         assert!(work(&x, 0, 3, &ev).is_empty());
     }
     #[test]
