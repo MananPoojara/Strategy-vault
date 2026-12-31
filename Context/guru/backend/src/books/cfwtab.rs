@@ -99,7 +99,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "cfwtab_stoch" => Some(vec![p("smooth", "0 = legacy TradeStation SlowK/SlowD (default, decision 191), 1 = 3-bar simple averages", 0., 0., 1., 1.)]),
         "cfwtab_hhll" => Some(vec![p("hh", "Buy-stop channel weeks HH (author's choice 20; SPF 1: 50)", 20., 2., 100., 1.), p("ll", "Sell-stop channel weeks LL (book 50)", 50., 2., 100., 1.),
             p("long", "Long only (1): the 50-week low only exits (p.142)", 0., 0., 1., 1.), p("close", "Close-confirmed entries (1): the week's close beyond the channel, filled at that close (p.142)", 0., 0., 1., 1.)]),
-        "cfwtab_rangeleader" => Some(vec![p("stop", "Money stop in S&P points ($500 at $500 per point, SPF 6)", 1., 0.25, 10., 0.25), p("target", "Profit target in S&P points ($1,500 at $500 per point)", 3., 0.5, 30., 0.5)]),
+        "cfwtab_rangeleader" => Some(vec![p("stop", "Money stop in S&P points ($500 at $500 per point, SPF 6)", 1., 0.25, 10., 0.25), p("target", "Profit target in S&P points ($1,500 at $500 per point)", 3., 0.5, 30., 0.5),
+            p("bars", "Signal bars: 0 = daily (SPF 6), 1 = every 30-minute bar but the first and last (SPF 7, p.64), 2 = the 15:00 bar only (SPF 8, p.66)", 0., 0., 2., 1.)]),
         _ if reviewed(id) => Some(vec![]),
         _ => None,
     }
@@ -334,6 +335,67 @@ fn rangeleader(x: &Ctx, from: usize, to: usize, stop: f64, tgt: f64) -> Vec<Trad
     out
 }
 const AMB: &str = " [ambiguous minute: TradeStation bar path]";
+
+// ---- RangeLeader on 30-minute bars (SPF 7 and 8, p.64-66; R4 #1336 options of the held daily card) ----
+/// 30-minute bar of a session minute (0 = 9:30-10:00, ending-time label 10:00).
+fn slot(m: u32) -> usize { (m.saturating_sub(570) / 30) as usize }
+/// One session's minutes; `only` = the one signal slot (10 = the bar ending 15:00). A RangeLeader bar arms the two stops for the next 30-minute bar only;
+/// the first and last bar of the day never signal. Returns ((dir, entry price), exit price if closed in the session, order-dependent).
+fn rl30_day(day: &[crate::intraday::Bar1], only: Option<usize>, t: f64, stop: f64, tgt: f64) -> Vec<(f64, f64, Option<(f64, String)>, bool)> {
+    let mut b = [(f64::NEG_INFINITY, f64::INFINITY); 13];
+    for z in day { let k = slot(z.m).min(12); b[k] = (b[k].0.max(z.h), b[k].1.min(z.l)); }
+    let rl = |k: usize| k >= 1 && k <= 11 && only.map_or(true, |o| o == k) && { let ((h, l), (ph, pl)) = (b[k], b[k - 1]); let m = (h + l) / 2.; (m > ph || m < pl) && h - l > ph - pl };
+    let mut st: (Option<(f64, f64)>, bool, bool) = (None, true, true);
+    let (mut out, mut pos, mut cur, mut lv): (Vec<_>, Option<(f64, f64, bool)>, usize, (f64, f64)) = (vec![], None, usize::MAX, (0., 0.));
+    for z in day {
+        let k = slot(z.m).min(12);
+        if k != cur {
+            cur = k;
+            let armed = k >= 1 && rl(k - 1);
+            if armed { lv = (b[k - 1].0 + t, b[k - 1].1 - t); }
+            (st.1, st.2) = (!armed, !armed);
+        }
+        let l = (lv.0, lv.1, stop, tgt);
+        let high_low = crate::intraday_ep6::open_side(z.o, z.h, z.l).is_lt();
+        let mut alt = st;
+        let (f, g) = (rl_minute(z, &mut st, l, high_low), rl_minute(z, &mut alt, l, !high_low));
+        let a = f != g;
+        for (kind, px) in f {
+            match kind {
+                Lk::Stop | Lk::Target => if let Some((d, e, aa)) = pos.take() {
+                    let why = if kind == Lk::Stop { format!("money stop {stop:.2} pt") } else { format!("profit target {tgt:.2} pts") };
+                    out.push((d, e, Some((px, why)), aa || a));
+                },
+                Lk::Long | Lk::Short => {
+                    let d = if kind == Lk::Long { 1. } else { -1. };
+                    if let Some((pd, e, aa)) = pos.take() { out.push((pd, e, Some((px, "reversed by the other RangeLeader stop".into())), aa || a)); }
+                    pos = Some((d, px, a));
+                }
+            }
+        }
+        if let Some(p) = pos.as_mut() { p.2 |= a; }
+    }
+    if let Some((d, e, aa)) = pos { out.push((d, e, None, aa)); }
+    out
+}
+
+fn rangeleader30(x: &Ctx, from: usize, to: usize, stop: f64, tgt: f64, only: Option<usize>) -> Vec<Trade> {
+    let mk = |d: f64, i: usize, px: f64, xi: usize, xp: f64, why: String, amb: bool, open: bool| Trade { dir: d, legs: vec![crate::connors::Leg { i, px, w: 1. }], exit_i: xi, exit_px: xp, reason: if amb { why + AMB } else { why }, entry_kind: "stop", signal_i: i, open, exits: vec![] };
+    let mut out = vec![];
+    let mut carry: Option<(f64, usize, f64, bool)> = None;
+    for j in from..=to {
+        if let Some((d, ei, ep, a)) = carry.take() { out.push(mk(d, ei, ep, j, x.o[j], "next day's open".into(), a, false)); }
+        let Some(day) = crate::intraday_w2b::day(x, j) else { continue };
+        for (d, e, exit, a) in rl30_day(&day, only, x.market_tick(), stop, tgt) {
+            match exit {
+                Some((px, why)) => out.push(mk(d, j, e, j, px, why, a, false)),
+                None if j == to => out.push(mk(d, j, e, to, x.c[to], "open".into(), a, true)),
+                None => carry = Some((d, j, e, a)),
+            }
+        }
+    }
+    out
+}
 // ---- end RangeLeader ----
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -345,7 +407,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == "cfwtab_rangeleader" && from < to && to < x.r.len() {
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
-        return Some(rangeleader(x, from, to, g("stop", 1.), g("target", 3.)));
+        let (stop, tgt, bars) = (g("stop", 1.), g("target", 3.), g("bars", 0.).round() as i64);
+        return Some(if bars == 0 { rangeleader(x, from, to, stop, tgt) } else { rangeleader30(x, from, to, stop, tgt, (bars == 2).then_some(10)) });
     }
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
@@ -370,6 +433,17 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rangeleader30_arms_the_next_bar_only() {
+        let m = |m, o, h, l, c| crate::intraday::Bar1 { m, o, h, l, c };
+        // bar 0: 99..101; bar 1 (RangeLeader): 101..105; bar 2 breaks 105 and reaches the target; bar 3 is above the old level but unarmed
+        let day = [m(570, 100., 101., 99., 100.), m(600, 101., 105., 101., 104.), m(630, 104.5, 108.5, 104.5, 108.), m(660, 108., 109., 107., 108.)];
+        let t = rl30_day(&day, None, 0.01, 1.0, 3.0);
+        assert_eq!(t.len(), 1);
+        assert!(t[0].0 == 1. && (t[0].1 - 105.01).abs() < 1e-9 && (t[0].2.as_ref().unwrap().0 - 108.01).abs() < 1e-9);
+        assert!(rl30_day(&day, Some(10), 0.01, 1.0, 3.0).is_empty());
+    }
 
     #[test]
     fn ma918_slope_option_only_drops_entries() {
