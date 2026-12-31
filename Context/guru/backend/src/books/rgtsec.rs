@@ -113,6 +113,9 @@ fn close(mut t: Trade, i: usize, px: f64, why: &str, out: &mut Vec<Trade>) {
     t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = why.into(); out.push(t);
 }
 
+/// Rising (d = 1) or falling (d = -1): an unchanged indicator is neither, and float noise is not a change.
+fn moved(change: f64, d: f64) -> bool { change * d > 1e-9 }
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.r.len() {
@@ -239,7 +242,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             // 17 bars of warm-up for the slow average
             let side = |i: usize| -> f64 {
                 if i < 17 { return 0.; }
-                let all = |d: f64| [&macd, &sk, &r9, &r3].iter().all(|v| (v[i] - v[i - 1]) * d > 0.);
+                let all = |d: f64| [&macd, &sk, &r9, &r3].iter().all(|v| moved(v[i] - v[i - 1], d));
                 if all(1.) { 1. } else if all(-1.) { -1. } else { 0. }
             };
             let mut cur: Option<(Trade, f64, f64)> = None;
@@ -326,6 +329,10 @@ mod tests {
         let f = &t[0];
         assert!(f.dir > 0. && f.legs[0].i == 31 && f.signal_i == 31 && f.reason == "stop", "{f:?}");
         assert!((f.exit_px - stop).abs() < 1e-9, "{f:?}");
+    }
+    #[test]
+    fn float_noise_is_not_a_move() {
+        assert!(!moved(1.4e-14, 1.) && !moved(-1.4e-14, -1.) && moved(0.01, 1.) && moved(-0.01, -1.));
     }
     #[test]
     fn ma3_reverses_on_alignment() {
