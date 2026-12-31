@@ -4,7 +4,7 @@
 //! target = the last major swing of the last two days of 15-minute bars in that direction, else a tight trailing stop and out at the close; skip the trade unless the profit is at least three times the risk;
 //! skip stocks that are already trending (no swings in both directions in the first hour). Lane K3 (16 Dec 2026). Independent reference authors/conv-1123/K3/fmstk_ref.py.
 use super::jb624::{finish, mark_open, new_trade};
-use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{day_trade, session_open, Bar1};
 
 pub const BOOK: &str = "fmstk";
@@ -15,8 +15,13 @@ const QUARTER: &str = "fmstk_quarter_markup";
 const ROLL: &str = "fmstk_rollover";
 const BOX: &str = "fmstk_ema_box";
 const VIXB: &str = "fmstk_vix_break";
-/// The batch 1 cards (instrument admission; fmstk_fhrb keeps its own ETF-only line).
-pub const DAILY: [&str; 5] = [YEAR_END, QUARTER, ROLL, BOX, VIXB];
+/// The batch 1 and 2 cards (instrument admission; fmstk_fhrb keeps its own ETF-only line).
+const VOLB: &str = "fmstk_volume_break";
+const SQZ: &str = "fmstk_squeeze";
+const OBV: &str = "fmstk_obv_level";
+const FIB: &str = "fmstk_fib_recross";
+const TIERS: &str = "fmstk_three_tiers";
+pub const DAILY: [&str; 10] = [YEAR_END, QUARTER, ROLL, BOX, VIXB, VOLB, SQZ, OBV, FIB, TIERS];
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| DAILY.contains(&def.id),
     label: "Farley writes about the US indices, their ETFs and futures and liquid US stocks; runs on other series, India included, are a declared application, not the author's test.",
@@ -43,6 +48,21 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d(VIXB, "VIX breakdown from its 200-day EMA: buy the index", "Cycles, Shocks, and Seasonality", "Long", true,
           "[4 counted unstated choices (#339/#400)] 'Holds' is two sessions with the VIX low within 2% of its 200-day EMA and the close not below it; the breakdown must follow within 5 sessions; the fill is at the close; the sale is 5 sessions later. The average is computed on the VIX closes of the instrument's sessions (India VIX for Indian series).",
           &["F|VIX holds 200-day EMA support for two sessions (p.73-74, Figure 3.5 on bars; PDF p.94-95)", "E|Buy stocks at the close of the VIX breakdown below that average (p.73-74; fill: our choice)", "X|Out at the close 5 sessions later (our choice: no exit is printed)"]),
+        StrategyDef { needs_volume: true, ..d(VOLB, "Volume breakout: wide-range bar through support or resistance on three times the volume", "Survivalist Trading Strategies", "Long/Short", false,
+          "[4 counted unstated choices (#339/#400)] 'Wide range' is a range above each of the 10 sessions before; support and resistance are the 60-session low and high; the fill is at that close; the trade ends at the first close back through the level (no exit is printed). The book prefers speculative stocks outside the index funds; that selection is not coded.",
+          &["F|At least three times the 60-day average volume and a wide range bar thrusting away from support or resistance (p.137; PDF p.158)", "E|Go with the break at its close: long above the 60-session high, short below the 60-session low (level and fill: our choices)", "X|Out at the first close back through the broken level (our choice)"]) },
+        StrategyDef { needs_volume: true, ..d(SQZ, "Squeeze breakout: contracted Bollinger bands, then a high-volume break", "The Nature of Winning", "Long", false,
+          "[4 counted unstated choices (#339/#400)] Bands of 20 days and 2 deviations are on Figure 5.1. 'Contracted' is a band width at its 120-session low within the 5 sessions before; 'heavy volume' is twice the 60-day average; the fill is at the breakout close; the exit is the first close under the 20-day average.",
+          &["F|Bollinger Bands (20, 2) and price bars contract (p.104, Figure 5.1; PDF p.125)", "E|Buy the high-volume break that expands them: close above the upper band on heavy volume (p.104-105; thresholds and fill: our choices)", "X|Out at the first close below the 20-day average (our choice: no exit is printed)"]) },
+        StrategyDef { needs_volume: true, ..d(OBV, "On balance volume breaks out while price is still at its swing high or low", "Survivalist Trading Strategies", "Long/Short", false,
+          "[4 counted unstated choices (#339/#400)] The key level is the 60-session high (low), used for price and OBV alike; 'still at the level' is a close within 3% under the high (over the low); the fill is at that close; the sale is 10 sessions later. The major-average form of the key level is not coded.",
+          &["F|Use OBV only when price tests a swing high or low; a strong OBV breakout while price is stuck at resistance (p.138-139; PDF p.159-160)", "E|Buy at the close when OBV makes a new 60-session high and price has not yet cleared its own; sell short mirrored (level and nearness: our choices)", "X|Out at the close 10 sessions later (our choice: no exit is printed)"]) },
+        d(FIB, "Fibonacci whipsaw: enter when price jumps back across the 62% retracement", "Survivalist Trading Strategies", "Long/Short", false,
+          "[4 counted unstated choices (#339/#400)] A swing runs between pivots with 5 bars on each side; the re-cross must come within 20 sessions of the break; the fill is at the re-cross close; 'just beyond' is 0.5% past the 62% level. The book adds on later pullbacks; adding is not coded. A stop reached is filled at the level or the worse open; with both reached in one session the stop counts.",
+          &["F|A prior swing; price retraces 62% of it and breaks through that level (p.141-142; PDF p.162-163)", "E|Enter when price drops (jumps) back across the 62% level, at the close (p.142; fill: our choice)", "X|Stop just beyond the 62% level; profit at the inception point of the prior swing (p.142)"]),
+        d(TIERS, "Pullback in three tiers: 38%, 50% and 62% retracement buys", "Positions, Markets, and Trading Styles", "Long", false,
+          "[2 counted unstated choices (#339/#400)] A swing runs from a pivot low to a pivot high with 5 bars on each side; a position or unfilled order ends after 40 sessions. Partial fills are kept, as printed; before the third fill there is no stop, as printed. The target is not taken on a fill day unless the session opens below the entry.",
+          &["F|An upswing that is pulling back (p.185-186; PDF p.206-207)", "E|Limit buys: a quarter at 38%, a quarter at 50%, half at 62% retracement; partial fills are kept (p.185-187)", "X|Stop near 70% once the third tier fills; take profit at the swing inception point, the start of the pullback (p.186-187)"]),
     ];
     v.push(StrategyDef { id: ID, name: "First Hour Range Breaks: stop-entry beyond the first-hour range, stop 20% of range height, swing target (3:1 test)", group: "Survivalist Trading Strategies", session: 0,
         dir: "Long/Short", status: Status::NotTestable("Held (REV-1216b, R4 #339/#468 a): the card is coded and checked, but the printed rule leaves at least 6 details unstated and each needs an invented value: (1) 'a few cents' = 3 cents; (2) 'the last major swing' = a 2-bar fractal on 15-minute bars; (3) 'a tight trailing stop' = 0.5 x the initial risk; (4) 'already trending / not swinging back and forth' = no 5-minute swing high or no 5-minute swing low in the first hour; (5) 'the last two days' = the two previous sessions (a same-day swing would be a different rule); (6) the swing-target trades are also flat at the close, which the book states only for the trailing case. Also chosen: 20% inside the printed 15-20%, one trade a day, first side touched. Code kept in books/fmstk.rs for release review; page 147-148."), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
@@ -61,6 +81,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         QUARTER => ("fmstk_season", "Farley calendar cycles", "quarter-end markup"),
         ROLL => ("fmstk_season", "Farley calendar cycles", "triple-witching rollover"),
         BOX => (BOX, "Rock and a hard place (Farley)", "between the 50 and 200 EMA"),
+        VOLB => (VOLB, "Volume breakout (Farley)", "three times the volume through a level"),
+        SQZ => (SQZ, "Squeeze breakout (Farley)", "contracted bands, heavy-volume break"),
+        OBV => (OBV, "OBV at a key level (Farley)", "OBV breaks out first"),
+        FIB => (FIB, "Fibonacci whipsaw (Farley)", "re-cross of the 62% retracement"),
+        TIERS => (TIERS, "Pullback in three tiers (Farley)", "38, 50 and 62% buys"),
         VIXB => (VIXB, "VIX breakdown (Farley)", "VIX loses its 200 EMA"),
         _ => return None,
     })
@@ -73,6 +98,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ROLL => return Some(vec![p("trend", "Trend EMA, days (our choice)", 50., 10., 200., 10.)]),
         BOX => return Some(vec![p("box", "Sessions between the averages (printed 3)", 3., 2., 6., 1.), p("hold", "Sessions held after entry (our choice)", 10., 1., 40., 1.)]),
         VIXB => return Some(vec![p("near", "VIX low within this % of its 200 EMA counts as support (our choice)", 2., 0., 5., 0.5), p("within", "Sessions from support to breakdown (our choice)", 5., 1., 20., 1.), p("hold", "Sessions held (our choice)", 5., 1., 40., 1.)]),
+        VOLB => return Some(vec![p("mult", "Volume times its 60-day average (printed 3)", 3., 1., 6., 0.5), p("wide", "Range above each of this many sessions (our choice)", 10., 3., 30., 1.), p("level", "Sessions of support and resistance (our choice)", 60., 10., 250., 5.)]),
+        SQZ => return Some(vec![p("low", "Band width lowest of this many sessions (our choice)", 120., 20., 250., 10.), p("mult", "Volume times its 60-day average (our choice)", 2., 1., 5., 0.5)]),
+        OBV => return Some(vec![p("level", "Sessions of the swing high or low (our choice)", 60., 10., 250., 5.), p("near", "Close within this % of the level (our choice)", 3., 0.5, 10., 0.5), p("hold", "Sessions held (our choice)", 10., 1., 40., 1.)]),
+        FIB => return Some(vec![p("k", "Bars on each side of a swing pivot (our choice)", 5., 2., 20., 1.), p("life", "Sessions for the re-cross (our choice)", 20., 1., 60., 1.), p("buf", "Stop this % beyond the level (our choice)", 0.5, 0., 3., 0.25)]),
+        TIERS => return Some(vec![p("k", "Bars on each side of a swing pivot (our choice)", 5., 2., 20., 1.), p("life", "Sessions before the order or position ends (our choice)", 40., 5., 120., 5.), p("stop", "Stop as a retracement fraction (printed near 0.70)", 0.70, 0.65, 0.80, 0.01)]),
         ID => {}
         _ => return None,
     }
@@ -175,8 +205,173 @@ fn daily(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+/// Volume, squeeze and OBV cards: a signal at the close of bar i, filled there.
+fn flow(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    if !x.has_volume { return vec![]; }
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let n = |k: &str, d: f64| g(k, d).round().max(2.) as usize;
+    let (h, l, c) = (&x.h, &x.l, &x.c);
+    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.filter(|q| q.is_finite() && *q >= 0.).unwrap_or(0.)).collect();
+    let max = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max);
+    let min = |v: &[f64]| v.iter().copied().fold(f64::MAX, f64::min);
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    let mut obv = vec![0.; c.len()];
+    for i in 1..c.len() { obv[i] = obv[i - 1] + if c[i] > c[i - 1] { vol[i] } else if c[i] < c[i - 1] { -vol[i] } else { 0. }; }
+    // Bollinger (20, 2), population deviation: (middle, upper, width)
+    let bb: Vec<(f64, f64, f64)> = (0..c.len()).map(|i| {
+        if i < 19 { return (f64::NAN, f64::NAN, f64::NAN); }
+        let w = &c[i - 19..=i];
+        let m = mean(w);
+        let sd = (w.iter().map(|q| (q - m) * (q - m)).sum::<f64>() / 20.).sqrt();
+        (m, m + 2. * sd, 4. * sd / m)
+    }).collect();
+    let start = match id { VOLB => n("level", 60.).max(60).max(n("wide", 10.)), OBV => n("level", 60.) + 1, _ => n("low", 120.) + 25 };
+    let (mut out, mut cur): (Vec<Trade>, Option<(Trade, f64)>) = (vec![], None);
+    for i in from.max(start)..=to {
+        if let Some((t, level)) = cur.take() {
+            let why = match id {
+                VOLB => (t.dir * (c[i] - level) < 0.).then_some("close back through the level"),
+                SQZ => (c[i] < bb[i].0).then_some("close below the 20-day average"),
+                _ => (i >= t.legs[0].i + n("hold", 10.)).then_some("holding period (close)"),
+            };
+            match why { Some(w) => out.push(finish(t, i, c[i], i, w)), None => cur = Some((t, level)) }
+            continue;
+        }
+        if i >= to { continue; }
+        let sig: Option<(f64, f64)> = match id {
+            VOLB => {
+                let (k, w) = (n("level", 60.), n("wide", 10.));
+                let wide = (i - w..i).all(|j| h[i] - l[i] > h[j] - l[j]);
+                let avg = mean(&vol[i - 60..i]);
+                if !(wide && avg > 0. && vol[i] >= g("mult", 3.) * avg) { None }
+                else if c[i] > max(&h[i - k..i]) { Some((1., max(&h[i - k..i]))) }
+                else if c[i] < min(&l[i - k..i]) { Some((-1., min(&l[i - k..i]))) } else { None }
+            }
+            SQZ => {
+                let k = n("low", 120.);
+                let tight = (i - 5..i).any(|j| bb[j].2 <= min(&bb.iter().take(j + 1).skip(j + 1 - k).map(|b| b.2).collect::<Vec<_>>()));
+                let avg = mean(&vol[i - 60..i]);
+                (tight && avg > 0. && vol[i] >= g("mult", 2.) * avg && c[i] > bb[i].1).then_some((1., 0.))
+            }
+            _ => {
+                let (k, near) = (n("level", 60.), g("near", 3.) / 100.);
+                let (hi, lo) = (max(&h[i - k..i]), min(&l[i - k..i]));
+                if obv[i] > max(&obv[i - k..i]) && c[i] <= hi && c[i] >= hi * (1. - near) { Some((1., 0.)) }
+                else if obv[i] < min(&obv[i - k..i]) && c[i] >= lo && c[i] <= lo * (1. + near) { Some((-1., 0.)) } else { None }
+            }
+        };
+        cur = sig.map(|(d, level)| (new_trade(d, i, c[i], "close", i), level));
+    }
+    mark_open(&mut out, cur.map(|c| c.0), x, to);
+    out
+}
+
+/// Bar j is the high (up) or low of the k bars on each side of it.
+fn pivot(v: &[f64], j: usize, k: usize, up: bool) -> bool {
+    j >= k && j + k < v.len() && (j - k..=j + k).all(|q| q == j || if up { v[j] > v[q] } else { v[j] < v[q] })
+}
+
+fn fib(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (k, life, buf) = (g("k", 5.).round().max(1.) as usize, g("life", 20.).round() as usize, g("buf", 0.5) / 100.);
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    // last confirmed pivot high and low (price, bar); one armed setup per swing
+    let (mut ph, mut pl): (Option<(f64, usize)>, Option<(f64, usize)>) = (None, None);
+    // (direction of the trade, 62% level, target, bar of the break)
+    let mut arm: Option<(f64, f64, f64, Option<usize>)> = None;
+    let (mut out, mut cur): (Vec<Trade>, Option<(Trade, f64, f64)>) = (vec![], None);
+    for i in from..=to {
+        if i >= k {
+            let j = i - k; // confirmed at the close of bar i
+            if pivot(h, j, k, true) { ph = Some((h[j], j)); if let Some((low, lj)) = pl { if lj < j && h[j] > low { arm = Some((1., h[j] - 0.62 * (h[j] - low), h[j], None)); } } }
+            if pivot(l, j, k, false) { pl = Some((l[j], j)); if let Some((high, hj)) = ph { if hj < j && high > l[j] { arm = Some((-1., l[j] + 0.62 * (high - l[j]), l[j], None)); } } }
+        }
+        if let Some((t, stop, target)) = cur.take() {
+            let d = t.dir;
+            let (adverse, best) = if d > 0. { (l[i], h[i]) } else { (h[i], l[i]) };
+            if d * (o[i] - stop) <= 0. { out.push(finish(t, i, o[i], i, "stop at open")); }
+            else if d * (o[i] - target) >= 0. { out.push(finish(t, i, o[i], i, "target at open")); }
+            else if d * (adverse - stop) <= 0. { out.push(finish(t, i, stop, i, "stop")); }
+            else if d * (best - target) >= 0. { out.push(finish(t, i, target, i, "target")); }
+            else { cur = Some((t, stop, target)); }
+            continue;
+        }
+        let Some((d, level, target, broke)) = arm else { continue };
+        // long: an upswing pulled back under its 62% level and jumps back above it; short mirrored
+        let through = d * (c[i] - level) < 0.;
+        match broke {
+            None if through => arm = Some((d, level, target, Some(i))),
+            Some(b) if i - b > life => arm = None,
+            Some(_) if !through && i < to => {
+                arm = None;
+                if d * (target - c[i]) > 0. { cur = Some((new_trade(d, i, c[i], "close", i), level * (1. - d * buf), target)); }
+            }
+            _ => {}
+        }
+    }
+    mark_open(&mut out, cur.map(|c| c.0), x, to);
+    out
+}
+
+fn tiers(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (k, life, sf) = (g("k", 5.).round().max(1.) as usize, g("life", 40.).round() as usize, g("stop", 0.70));
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut low: Option<(f64, usize)> = None;
+    // armed swing: (top, height, bar armed)
+    let mut arm: Option<(f64, f64, usize)> = None;
+    let mut cur: Option<(Trade, f64, f64)> = None; // (trade, top, height)
+    let mut out = Vec::new();
+    for i in from..=to {
+        if cur.is_none() {
+            if let Some((top, size, a)) = arm {
+                if h[i] >= top && !(o[i] <= top - 0.382 * size) || i - a > life { arm = None; }
+            }
+        }
+        let had = cur.as_ref().map_or(0, |t| t.0.legs.len());
+        if let Some((top, size)) = cur.as_ref().map(|t| (t.1, t.2)).or(arm.map(|a| (a.0, a.1))) {
+            for (n, (f, w)) in [(0.382, 0.25), (0.5, 0.25), (0.618, 0.5)].into_iter().enumerate() {
+                let px = top - f * size;
+                if n < cur.as_ref().map_or(0, |t| t.0.legs.len()) || l[i] > px { continue; }
+                let fill = o[i].min(px);
+                let leg = Leg { i, px: fill, w };
+                match cur.as_mut() {
+                    Some(t) => t.0.legs.push(leg),
+                    None => { let mut t = new_trade(1., i, fill, "limit", i.saturating_sub(1)); t.legs = vec![leg]; cur = Some((t, top, size)); }
+                }
+            }
+        }
+        if let Some((t, top, size)) = cur.take() {
+            arm = None;
+            let first = t.legs[0].i;
+            let stop = top - sf * size;
+            let filled = t.legs.len() == 3;
+            let fresh = t.legs.len() > had; // filled something today
+            let exit = if filled && !fresh && o[i] <= stop { Some((o[i], "stop at open")) }
+                else if filled && l[i] <= stop { Some((if fresh { o[i].min(stop) } else { stop }, "stop")) }
+                else if h[i] >= top && (i > first && !fresh || o[i] <= t.legs.last().unwrap().px) { Some((o[i].max(top), "target")) }
+                else if i >= first + life { Some((c[i], "time limit (close)")) }
+                else { None };
+            match exit { Some((px, why)) => out.push(finish(t, i, px, i, why)), None => cur = Some((t, top, size)) }
+        }
+        if i >= k {
+            let j = i - k;
+            if pivot(l, j, k, false) { low = Some((l[j], j)); }
+            if cur.is_none() && pivot(h, j, k, true) {
+                if let Some((lo, lj)) = low {
+                    // the pullback must not already be past the first tier at the confirmation close
+                    if lj < j && h[j] > lo && c[i] > h[j] - 0.382 * (h[j] - lo) { arm = Some((h[j], h[j] - lo, i)); }
+                }
+            }
+        }
+    }
+    mark_open(&mut out, cur.map(|c| c.0), x, to);
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
+    match id { VOLB | SQZ | OBV => return Some(flow(id, x, from, to, p)), FIB => return Some(fib(x, from, to, p)), TIERS => return Some(tiers(x, from, to, p)), _ => {} }
     if DAILY.contains(&id) { return Some(daily(id, x, from, to, p)); }
     if id != ID { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
@@ -255,6 +450,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fmstk_batch2_trades_are_ordered() {
+        let r = super::super::sctraub::tests::bars(1500);
+        let x = Ctx::new(&r, &r, &[]);
+        for id in [VOLB, SQZ, OBV, FIB, TIERS] {
+            let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
+            for w in t.windows(2) { assert!(w[1].legs[0].i >= w[0].exit_i, "{id} {w:?}"); }
+            for q in &t { assert!(q.exit_i >= q.legs[0].i && q.legs.iter().map(|l| l.w).sum::<f64>() <= 1.0 + 1e-9, "{id} {q:?}"); }
+        }
+    }
     #[test]
     fn fmstk_daily_calendar_cards() {
         let r = super::super::sctraub::tests::bars(800);
