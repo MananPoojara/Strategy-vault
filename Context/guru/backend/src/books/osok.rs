@@ -29,7 +29,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ],
         notes: PB_NOTE, claim: claim("no figure printed for this rule", "n/a", "n/a", "days to weeks", "US stocks and indices") },
     StrategyDef { id: BO, name: "Short the day after a blow-off reversal bar (daily)", group: "Swing trading", session: 0,
-        dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Short", status: Status::NotTestable("held by R4 #175/#240: on daily bars one day can take out both the previous low (entry) and the previous high (stop), in an unknown order, in 5.4% to 17.9% of trades (limit 5%; SPX, NDX, DJI, SPY, QQQ, AAPL, MSFT, IBM, KO)"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|Highest high of 10 bars after at least 7 up closes in the 10 bars before, close in the lower 25 percent of the range (pdf 144)",
             "E|Short when price takes out that bar's low, next day only (pdf 146)",
