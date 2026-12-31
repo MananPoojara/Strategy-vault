@@ -2593,6 +2593,7 @@ fn main() {
     for (k,m) in books::aqfin::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K5: the voting / non-voting share classes of the aqfin pairs rule // lane P1: the declared pairs' stock closes on the SPY / NIFTY 50 calendar
     for (k,m) in books::revdk::dow_series(&baskets) {extra.entry(k).or_insert(m);} // lane K4: the eight stocks of Reverre's five Dow pairs
     for (k,m) in books::pliuqt::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K6: Google and Microsoft closes of the pliuqt z-score pairs rule
+    for (k,m) in books::kfatsp::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K4: Kaufman Alpha Trading stock pairs
     for (k,m) in books::polesa::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K6: Pole's Continental / AMR pair
     // R4 #933: every market-wide series whole, and this server's volatility index under the names the cards read
     let mut full: BTreeMap<String, BTreeMap<String, f64>> = extra.iter().filter(|((t, _), _)| t == "*").map(|((_, k), v)| (k.clone(), v.clone())).collect();
@@ -3431,7 +3432,7 @@ mod tests {
                 // lane P1: two-leg spread account (spread.rs, books::vanvliet / books::ecqt tests, P1-1113w/p1_ref.py); on NIFTY 50 the
                 // pairs run only with the stock files loaded, the ES/NQ spread and GLD/GDX never
                 match backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()) {
-                    Ok(run) => assert!(matches!(d.id,"vvqmm_pairs"|"corlsh_gmf_pair"|"hmdma_pep_ko"|"zvts_pairs_zscore"|"aqfin_voting_pair"|"revdk_rdsc_pair"|"revdk_dow_pairs"|"pliuqt_zscore_pair"|"vidpt_pairs_delta") && run.option_account.is_some_and(|a|a.model==spread::MODEL) && run.equity.iter().all(|v|v.is_finite()),"{}",d.id),
+                    Ok(run) => assert!(matches!(d.id,"vvqmm_pairs"|"corlsh_gmf_pair"|"hmdma_pep_ko"|"zvts_pairs_zscore"|"aqfin_voting_pair"|"kfat_stoch_pairs"|"revdk_rdsc_pair"|"revdk_dow_pairs"|"pliuqt_zscore_pair"|"vidpt_pairs_delta") && run.option_account.is_some_and(|a|a.model==spread::MODEL) && run.equity.iter().all(|v|v.is_finite()),"{}",d.id),
                     Err(e) => assert!(e.starts_with("needs_data") || e.starts_with("not_testable"),"{}: {e}",d.id),
                 }
                 other_path += 1;
