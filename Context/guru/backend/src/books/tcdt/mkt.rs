@@ -173,14 +173,20 @@ fn rows(t: &Tab, sym: &str, hold: usize) -> Option<Vec<(f64, f64, &'static str)>
 
 const ENTRY: &str = "E|ORB: buy or sell at today's open plus or minus the printed level when the day's range reaches it, filled at the level; buy / sell as printed per market and level (side = 0); side = ±1 overrides. row = the printed row: 1 = open + the larger level, 2 = open + the smaller, 3 = open − the smaller, 4 = open − the larger.";
 const EXIT: &str = "X|Exit on the close of the entry day (with parameter hold: that many days later; overlapping trades are each counted); no stops, so each level is its own test (printed p.123).";
-const PRINTED: &str = "Book figures are per market, one contract, no costs: trades, % winners, average win $, average loss $, gross $. Gap to the book (R4 #1294): over all these other-market cards our runs, compared over the printed years the contract data covers, win about 7 points less often (median) with about 1.2 times as many trades (counts scaled to the covered years); causes not proven.";
+const PRINTED: &str = "Book figures are per market, one contract, no costs: trades, % winners, average win $, average loss $, gross $.";
+const GAP: &str = " Gap to the book (R4 #1294): over all these other-market cards our runs, compared over the printed years the contract data covers, win about 7 points less often (median) with about 1.2 times as many trades (counts scaled to the covered years); causes not proven.";
 
 fn notes() -> &'static [(&'static [&'static str], &'static str)] {
     static N: std::sync::OnceLock<Vec<(&'static [&'static str], &'static str)>> = std::sync::OnceLock::new();
     N.get_or_init(|| {
         let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
         let mut v: Vec<_> = TABS.iter().map(|t| {
-            let mut n = format!("{PRINTED} Printed {}.", t.page);
+            let gap = match t.pat {
+                Pat::Bnr2 => " Gap to the book: our runs win about 5 points less often (median of 112 printed rows) with about 0.85 times as many trades; causes not proven.",
+                Pat::Bnr3 => " Gap to the book: our runs win about 3 points less often (median of 112 printed rows) with about 0.93 times as many trades; causes not proven.",
+                _ => GAP,
+            };
+            let mut n = format!("{PRINTED}{gap} Printed {}.", t.page);
             if multi(t) {
                 n += " Parameter hold picks the exit column (0, 1, 2, 5 days); @ = level in quote units where it differs from the market's usual one.";
                 if t.pat == Pat::Bnr2 { n += " As printed, beans +10 has identical figures for hold 0 and 2."; }
@@ -196,7 +202,7 @@ fn notes() -> &'static [(&'static [&'static str], &'static str)] {
             let rules: &'static [&'static str] = Box::leak(vec![t.def, ENTRY, EXIT].into_boxed_slice());
             (rules, leak(n))
         }).collect();
-        let mut n = format!("{PRINTED} Printed pp.134-135. row, doji below, R1 below (0 = none), level: figures.");
+        let mut n = format!("{PRINTED}{GAP} Printed pp.134-135. row, doji below, R1 below (0 = none), level: figures.");
         for sym in ["&ZB", "&ZS"] {
             for (k, r) in DR1.iter().filter(|r| r.0 == sym).enumerate() { n += &format!(" {sym} {}, {}, {}, {}: {}.", k + 1, r.1, r.2, r.3, r.4); }
         }
