@@ -426,7 +426,9 @@ mod tests {
     }
     #[test]
     fn hedges_are_short_one_at_a_time() {
-        let r = super::super::sctraub::tests::bars(3000);
+        let mut r = super::super::sctraub::tests::bars(3000);
+        // the smooth test bars give no downward linear-phase signal (Plan B), so add a fast wave
+        for (f, b) in r.iter_mut().enumerate() { let k = 2. * (f as f64 * 0.9).sin(); b.open += k; b.high += k; b.low += k; b.close += k; }
         let x = Ctx::new(&r, &r, &[]);
         for id in [HEDGE_A, HEDGE_B] {
             let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
