@@ -15,6 +15,9 @@
 //!     the bar's extreme and the stop by the close; after a limit entry the stop by the extreme and the target by the close.
 use crate::connors::{atr, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
+#[path = "jrtnt3.rs"]
+mod jrtnt3;
+
 pub const ZULU: &str = "jr_zulu";
 pub const AMBUSH: &str = "jr_ambush";
 pub const TBTB: &str = "jr_tbtb";
@@ -29,6 +32,7 @@ pub const REVIEWED: &[&str] = &[
     "jr_zulu", "jr_ambush", "jr_ledge_tbtb", "jr_sne_l", "jr_sne_s", "jr_sne_vol_l", "jr_sne_vol_s", "jr_bb2_l", "jr_bb2_s",
     "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_camel_std_l", "jr_camel_std_s",
     "jr_gimmee_std_l", "jr_gimmee_std_s", "jr_bb123_std_l", "jr_bb123_std_s", "jr_rhythm_std_l",
+    "jr_gap_bar", "jr_weekly_rev", "jr_second_break",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) || super::joe_ross_at4::REVIEWED.contains(&id) }
 /// All of them read the open (gap tests, stops filled at a gapped open, day-4 open exit).
@@ -105,6 +109,21 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|Initial stop one average volatility above the entry (pp.152, 163-164)",
               "X|At +1 average volatility the stop goes to breakeven, then trails to lock in 50 percent of the maximum open profit (pp.152-158)"],
             "Mirror of jr_sne_vol_l; the same four unstated choices."),
+        def!("jr_gap_bar", "Gap second-bar reversal: a bar that gaps away and closes in the far half is traded back through", "Electronic Trading TNT III · Trading gaps", "Long/Short", TNT3,
+            &["F|A bar opens above the previous bar's high and closes in the lower half of its range (mirror: opens below the low, closes in the upper half) (pdf 306-308).",
+              "E|On the next bar sell one tick below that bar's low (buy above its high) on a stop; never on a gap opening (pdf 309).",
+              "X|\"Once you go in, keep as tight a stop on them as you can afford\"; the trades are \"scalps\" (pdf 309)."],
+            "[2 counted unstated choices (R4 #1272); UNVERIFIED, no printed trade list or statistic] (1) stop = one tick beyond the signal bar's other extreme (entry day: ordered on real 1-minute bars where held, else counted only if the day closes past it); (2) scalp = out on the close of the entry day. The page calls a trending market safer but does not require it: no trend filter."),
+        def!("jr_weekly_rev", "Weekly reversal bar, entered and managed on daily bars", "Electronic Trading TNT III · Trading gaps", "Long/Short", TNT3,
+            &["F|A weekly reversal bar: in an up move a week that closes below its open, in the lower half of its range (mirror in a down move) (pdf 310-311).",
+              "E|In the next week sell one tick below that week's low (buy above its high) on a stop; no gap opening (pdf 311-312).",
+              "X|\"Once the trade shows any profit at all, you place a stop at no worse than breakeven\" (pdf 311); watched on daily bars (pdf 312)."],
+            "[4 counted unstated choices (R4 #1272); UNVERIFIED, no printed trade list or statistic] (1) up move = the signal week closes above the close 4 weeks before; (2) the order works for the next week only; (3) first stop = one tick beyond the signal week's other extreme (entry day: read from the close); (4) scalp = out on the close of the last day of the entry week. The breakeven stop works from the day after entry, the trade-through itself having shown a profit."),
+        def!("jr_second_break", "Breakout on the other side: take the first breakout of a congestion, reverse when it fails", "Electronic Trading TNT III · Reversing", "Long/Short", TNT3,
+            &["F|Congestion: four closes inside the range of a measuring bar (pdf 99-100).",
+              "E|On daily bars take the first breakout; a resting stop reverses the trade when prices break the other side (pdf 320-321). If already out, enter that breakout.",
+              "X|No exit and no further stop are printed."],
+            "[3 counted unstated choices (R4 #1272); UNVERIFIED, no printed trade list or statistic] (1) the congestion's range = the measuring bar's high and low, the four closes being the four bars after it; (2) after the reversal the stop is the side broken first (no second reversal); (3) out on the close 5 bars after the latest entry. A first-breakout day that opens at or beyond either side gives no trade. A day through both sides is filled on the side reached first (real 1-minute bars where held, else the extreme nearer the open) and reversed at the other. On a reversal day the stop is ordered the same way, else counted only if the day closes past it."),
         def!("jr_bb2_l", "Bollinger Bands Method #2 · Long", "Electronic Trading TNT III · Bollinger Bands", "Long", TNT3,
             &["F|\"In Method #2, we set the moving average for the Bollinger Bands to a value of 9 bars ... The standard deviation set at two remains\" (TNT III p.218); p.len 20 = German Band III (p.171) [labelled option]",
               "F|\"Once prices are clearly in the upper channel, they remain there until prices drop cleanly below the moving average ... It requires only one price bar to move entirely into the opposite channel\" (p.218): upper channel from a bar entirely above the average until a bar entirely below it",
@@ -225,6 +244,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jr_rhythm_std_l" => ("jr_rhythm", "Rhythm trading", "Long"),
         "jr_gimmee_std_l" => ("jr_gimmee", "Gimmee bars", "Long"),
         "jr_gimmee_std_s" => ("jr_gimmee", "Gimmee bars", "Short"),
+        "jr_gap_bar" => ("jr_gap_bar", "Gap second-bar reversal", "Long/Short"),
+        "jr_weekly_rev" => ("jr_weekly_rev", "Weekly reversal bar", "Long/Short"),
+        "jr_second_break" => ("jr_second_break", "Breakout on the other side of congestion", "Long/Short"),
         _ => return None,
     })
 }
@@ -243,6 +265,9 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let std = || vec![p("exit", "[Not from the book] exit: 0 = close after hold bars, 1 = 2 x ATR(5) trailing stop, 2 = first up close (shorts: first down close)", 0.0, 0.0, 2.0, 1.0),
         p("hold", "[Not from the book] bars held for exit 0 (3 / 5 / 10)", 5.0, 3.0, 10.0, 1.0), tick()];
     Some(match id {
+        "jr_gap_bar" => vec![tick()],
+        "jr_weekly_rev" => vec![p("look", "Weeks back for the trend: the signal week closes above (below) that close (choice)", 4.0, 2.0, 12.0, 1.0), tick()],
+        "jr_second_break" => vec![p("hold", "Bars held before the exit on the close (choice)", 5.0, 1.0, 20.0, 1.0), tick()],
         "jr_zulu" => vec![p("target_ticks", "Profit target, ticks (book 32)", 32.0, 8.0, 64.0, 4.0), p("stop_ticks", "Protective stop, ticks (book 16)", 16.0, 4.0, 40.0, 2.0),
             book_tick(0.04, "1 tick = % of the previous close: 0.04 = the book's soybeans (1/4 cent at 585 1/4 and 589 1/4 cents, Zulu pp.14-16); -1 = auto (0.01% on an index/ETF, the real tick on a stock) [declared]")],
         "jr_ambush" => vec![p("target_ticks", "Profit target, ticks (book 30)", 30.0, 8.0, 64.0, 2.0), p("stop_ticks", "Protective stop, ticks (book 40)", 40.0, 8.0, 80.0, 4.0),
@@ -341,6 +366,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             zulu(x, from, to, g("target_ticks"), g("stop_ticks"), &tick, crate::intraday_ep6::on(id, p)) // EP6 (#243, lane K63)
         }
         "jr_camelback" => camelback(x, from, to, &tick),
+        "jr_gap_bar" => jrtnt3::gap_bar(x, from, to, &tick, crate::intraday_ep6::on(id, p)),
+        "jr_weekly_rev" => jrtnt3::weekly_reversal(x, from, to, &tick, g("look").round().max(1.0) as usize),
+        "jr_second_break" => jrtnt3::second_break(x, from, to, &tick, g("hold").round().max(1.0) as usize, crate::intraday_ep6::on(id, p)),
         "jr_ambush" => ambush(x, from, to, g("target_ticks"), g("stop_ticks"), g("days").round().max(1.0) as usize, &tick),
         "jr_ledge_tbtb" => ledge(x, from, to, g("match_ticks"), g("match_pct"), g("with_ticks"), g("against_ticks"), g("prior_leg") >= 0.5, &tick),
         "jr_sne_l" | "jr_sne_s" => {

@@ -14,6 +14,42 @@ const DAILY: [(&str, &str); 3] = [
     (PUP, "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.104, 114-121): with the 5- and 15-day averages in a trend, the 5-average goes flat, the stochastics (15, 3, 5) cross back up and a candle closes through the 5-average: buy that close; trail by a close under the 5-average; inverse pup = the mirror. Run on daily bars ('any time frame'). Choices: (1) flat = the 5-average moved less than the 15-average over the 3 bars before; (2) the 15-average still trends = it moved in the trend's direction over those 3 bars; (3) the stochastic cross is on this bar or one of the 2 before; (4) volume = above the average of the 20 bars before."),
     (MINIPUP, "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.104, 116-118, 121-123): with the averages rising, %D (15, 3) stalls while the slow line (5) rises, the pullback holds the 5-average and %D turns up again instead of crossing down: buy; the break of the 5-average is the stop (read as a close), the upper Bollinger band (20, 2) the target; mirror for the short. Run on daily bars. Choices: (1) stall = %D did not rise on the bar before while the slow line did; (2) holds = that bar reached the 5-average and both closes stayed on the trend side; (3) volume = above the average of the 20 bars before; (4) rising = both the 5- and 15-day average rose on the entry bar."),
 ];
+const FILL: &str = "tfcyu_gapfill";
+const FILL_NOTE: &str = "[2 counted unstated choices (R4 #1258); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.37-38, 93): a stock gaps above the previous close, hits the day's high on the open and sells off; buy when it breaks the opening high again (the gap is filled: cup and handle). A day trade, out at the close. No stop is printed, so none is added. Choices: (1) the open = the first 5 minutes; (2) sells off = trades below the low of those minutes. A day that passes the opening high before it sells off gives no trade. The page trades stocks: run here on SPY 1-minute bars and the NIFTY 50 / NIFTYBANK futures 1-minute bars as a declared application. No costs.";
+
+/// Gap and trap: gap up, sell-off below the opening range, buy stop at the opening high, out at the close.
+fn gap_fill(x: &Ctx, from: usize, to: usize, open_min: u16) -> Vec<Trade> {
+    let Some(fb) = crate::books::k4x::fut_bars(x, from.saturating_sub(1), to, 1) else { return vec![] };
+    let mut out = vec![];
+    let (mut s, mut prev): (usize, Option<(usize, f64)>) = (0, None);
+    while s < fb.c.len() {
+        let mut z = s; while z + 1 < fb.c.len() && fb.day[z + 1] == fb.day[s] { z += 1; }
+        let (a, i) = (s, fb.day[s]);
+        s = z + 1;
+        // the previous close: the future's own last minute, the official daily close otherwise
+        let before = prev.filter(|p| p.0 + 1 == i).map(|p| if x.fut.is_some() { p.1 } else { x.c[i - 1] });
+        prev = Some((i, fb.c[z]));
+        let Some(pc) = before else { continue };
+        if i < from || fb.o[a] <= pc { continue; }
+        let end = crate::intraday::session_open(&x.r[i].ticker, &x.r[i].date) + open_min;
+        let n = (a..=z).take_while(|&k| fb.stamp[k] <= end).count();
+        if n == 0 { continue; }
+        let hi = fb.h[a..a + n].iter().copied().fold(f64::MIN, f64::max);
+        let lo = fb.l[a..a + n].iter().copied().fold(f64::MAX, f64::min);
+        let mut sold = false;
+        for k in a + n..=z {
+            if fb.h[k] > hi {
+                if sold {
+                    out.push(fb.emit(crate::intraday::day_trade(1., i, fb.o[k].max(hi), i, fb.c[z], "close", "stop", false), k, false, z, true));
+                }
+                break;
+            }
+            sold |= fb.l[k] < lo;
+        }
+    }
+    out
+}
+
 const GAP_NOTE: &str = "[3 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.61-62, 96-97): when a stock closes at or just short of its intraday high on volume, hold it overnight for the gap and sell the next morning. The day is a gain day (the page sizes the risk as a 50 percent retracement of the day's gain; that is a loss to bear, not a stop, so no stop is added). Choices: (1) just short = the close within 10 percent of the day's range from the high; (2) on volume = above the average of the 20 days before; (3) next morning = the next open. jenkbr_close_high is another rule (it needs a 20-day breakout on a double range, no volume). One stock at a time, daily bars, no costs. Run on a single stock, not as a scan.";
 
 const COMMON: &str = "Appendix A (Duddella, pdf p.239-252). Printed: swing points are 1-bar pivots (a swing high has a lower high before and after, a swing low a higher low; the printed words 'lower-low' for the low swing are read as a misprint). Consecutive pivots of one side keep the more extreme. Bearish = the mirror image. Run on SPY and indexes with the tick of the market (0.01, NSE 0.05); US stocks are refused because the tick offsets are fixed amounts and our stock closes are split-adjusted (R4 #166, #488a, #1260). A stop or target fills at the open when the market opens beyond it; the stop is taken first when one bar reaches both. No performance table is printed. UNVERIFIED.";
@@ -51,6 +87,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"The trades are entered after the completion of the D level in the countertrend direction of the last leg of the pattern\" (p.243).",
             "X|No exit is printed for this pattern: stop beyond D and target C are labelled readings.",
         ]),
+        StrategyDef { id: FILL, name: "Gap and trap: gap up, sell-off, buy the break of the opening high (day trade)", group: "Yu · Underground Level 2 (day trades)", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "E|A stock gaps above the previous close, hits the day's high on the open and sells off; buy when the opening high is broken again (D001140 pdf p.37-38, 93).",
+            "X|Out by the close; the page prints no stop.",
+        ], notes: FILL_NOTE, claim: None },
         StrategyDef { id: GAP, name: "Gap play: buy a close at the day's high on volume, sell the next open", group: "Yu · Trading Full Circle (gap plays)", session: 0, dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, notes: GAP_NOTE, claim: None, rules: &[
             "E|\"When a stock closes at or just short of its intraday high on volume, then we consider it a potential gap play\" (D001140 pdf p.61): buy at that close.",
             "X|Sell the next morning, at the next open (p.61-62).",
@@ -72,7 +112,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 fn daily(id: &'static str, name: &'static str, rules: &'static [&'static str]) -> StrategyDef {
     StrategyDef { id, name, group: "Yu · Trading Full Circle (daily setups)", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: id != HAMMER, needs_vix: false, needs_series: &[], book: BOOK, notes: DAILY.iter().find(|n| n.0 == id).unwrap().1, claim: None, rules }
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == GAP { return Some((GAP, "Gap play", "daily overnight")); } if id == HAMMER { return Some((HAMMER, "Hammer / shooting star", "daily")); } if id == PUP { return Some((PUP, "PUP breakout", "daily")); } if id == MINIPUP { return Some((MINIPUP, "Mini pup", "daily")); } NOTES.iter().find(|n| n.0 == id).map(|n| match n.0 { "tfcyu_butterfly" => (n.0, "Butterfly pattern", "daily"), "tfcyu_abc" => (n.0, "ABC pattern", "daily"), "tfcyu_abcd" => (n.0, "AB=CD pattern", "daily"), _ => ("tfcyu", "Harmonic patterns", "daily Gartley") }) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == FILL { return Some((FILL, "Gap and trap", "day trade")); } if id == GAP { return Some((GAP, "Gap play", "daily overnight")); } if id == HAMMER { return Some((HAMMER, "Hammer / shooting star", "daily")); } if id == PUP { return Some((PUP, "PUP breakout", "daily")); } if id == MINIPUP { return Some((MINIPUP, "Mini pup", "daily")); } NOTES.iter().find(|n| n.0 == id).map(|n| match n.0 { "tfcyu_butterfly" => (n.0, "Butterfly pattern", "daily"), "tfcyu_abc" => (n.0, "ABC pattern", "daily"), "tfcyu_abcd" => (n.0, "AB=CD pattern", "daily"), _ => ("tfcyu", "Harmonic patterns", "daily Gartley") }) }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
@@ -222,6 +262,7 @@ fn abcd(side: i8, p: &[(bool, usize, f64)]) -> bool {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
+    if id == FILL { return Some(gap_fill(x, from, to, 5)); }
     if id == GAP { return Some(gap_overnight(x, from, to, p.get("near").copied().unwrap_or(0.1), p.get("vol").copied().unwrap_or(1.))); }
     if DAILY.iter().any(|n| n.0 == id) { return Some(daily_setups(id, x, from, to)); }
     if !NOTES.iter().any(|n| n.0 == id) { return None; }
@@ -329,6 +370,31 @@ mod tests {
         let t = gap_overnight(&Ctx::new(&r, &r, &[]), 0, 22, 0.1, 1.);
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].open), (20, 10.9, 21, 11.2, false));
+    }
+    #[test]
+    fn gap_fill_needs_the_sell_off_before_the_break() {
+        let days: [(&str, &[&str]); 3] = [
+            ("2020-01-02", &["09:30,10,10,10,10"]),
+            ("2020-01-03", &["09:30,11,11.5,10.9,11", "09:40,11,11,10.5,10.6", "09:50,11,11.6,11,11.6", "15:59,11.6,11.8,11.6,11.7"]),
+            ("2020-01-06", &["09:30,12,12.5,11.9,12", "09:40,12,12.6,12,12.6", "09:50,12,12,11,11.5"]), // high passed before any sell-off
+        ];
+        let dir = std::env::temp_dir().join(format!("tfcyu_gapfill{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (mut body, mut idx) = (String::from("Date,Time,Open,High,Low,Close\n"), String::from("Date,offset,bytes\n"));
+        for (d, lines) in days {
+            let start = body.len();
+            for l in lines { body.push_str(&format!("{d},{l}\n")); }
+            idx.push_str(&format!("{d},{start},{}\n", body.len() - start));
+        }
+        std::fs::write(dir.join("T.m1.csv"), &body).unwrap();
+        std::fs::write(dir.join("T.m1idx.csv"), &idx).unwrap();
+        let bar = |d: &str, o: f64, h: f64, l: f64, c: f64| crate::Row { ticker: "SPY".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None };
+        let r = vec![bar("2020-01-02", 10., 10., 10., 10.), bar("2020-01-03", 11., 11.8, 10.5, 11.7), bar("2020-01-06", 12., 12.6, 11., 11.5)];
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(), "T").unwrap())));
+        let t = gap_fill(&x, 0, 2, 5);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1, 11.5, 1, 11.7));
     }
     #[test]
     fn hammer_enters_at_the_confirming_close_and_stops_at_the_body_low() {
