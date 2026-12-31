@@ -1267,7 +1267,6 @@ fn base_policy(def:&StrategyDef)->Policy {
     if let Some(p)=elder_policy(def) {return p;} // Elder block
     if let Some(p)=pring_policy(def) {return p;} // Pring block
     if matches!(def.id,"kbttm_pilot"|"kbttm_pilot24") {return requirement("individual_stock", &["individual_stock"], "Kedrick F. Brown, Trend Trading (2006), PDF p.116-124: a US stock traded on the NASDAQ Composite's signal.");}
-    if def.id=="kbttm_tlt_shy" {return requirement("etf", &["etf"], "Kedrick F. Brown, Trend Trading (2006), PDF p.201: TLT or SHY, run on the SPY calendar.");}
     if def.id=="kbttm_rotation" {return requirement("declared_index_timing", &["index"], "Constance Brown, Technical Analysis for the Trading Professional, PDF p.206-208: signals on the NASDAQ Composite, holdings NASDAQ Composite and S&P 500; run on the Nasdaq Composite (Norgate $COMP) calendar.");} // lane K5
     if crate::books::rotation::is_rotation(def.id) {let mut p=etf(crate::books::rotation::futures_universe(def.id).map_or(ROTATION_BASIS,|u|u.1));p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
     if crate::books::rotation::is_basket(def.id) {let basis=if def.id=="atm10_weak_rotation" {crate::books::rotation::KNAPP_BASIS} else {BASKET_BASIS};let mut p=requirement("index_or_etf",&["index","etf"],basis);p.market_adaptation=true;return p;} // lane K56 EP5 block

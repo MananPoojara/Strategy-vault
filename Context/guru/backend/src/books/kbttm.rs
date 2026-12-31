@@ -293,6 +293,11 @@ fn ath(x: &Ctx, from: usize, to: usize, keep: f64, n: usize, ratchet: bool) -> V
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
+    if crate::books::rotation::is_rotation(id) { return None; } // books/rotation.rs runs these
+    params(id)?;
+    Some(trades(id, x, from, to, p).unwrap_or_default()) // a series missing on this run: no trades (needs_series says why)
+}
+fn trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let u = |k: &str| g(k).round().max(1.) as usize;
@@ -351,7 +356,7 @@ mod tests {
 // Admission only for the module REVIEWED lists (authors/kbrown/admission/tt_ref.py (header)); kept in one block to merge.
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book=="kbttm" && crate::books::kbttm::reviewed(def.id) && !crate::books::rotation::is_rotation(def.id),
+    reviewed: |def: &crate::connors::StrategyDef| def.book=="kbttm" && crate::books::kbttm::reviewed(def.id) && !crate::books::rotation::is_rotation(def.id) && !matches!(def.id, "kbttm_pilot" | "kbttm_pilot24" | "kbttm_stoch_avg"), // US stocks only, own policy
     label: "Kedrick Brown tests the 32-day close Donchian rule on the NASDAQ Composite, XOI and UTY indices and writes the all-time-high breakout for US stocks; runs on other indices, ETFs and US/India stocks are a declared application, not the author's test.",
     basis: "Kedrick F. Brown, Trend Trading: Timing Market Tides (2006), Ch.4 p.78-81, Ch.6 p.167-168, Ch.7 p.184-193",
 };
