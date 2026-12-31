@@ -404,7 +404,7 @@ mod tests {
     fn gap_fill_trades_a_blank_volume_futures_session() {
         let dir = std::env::temp_dir().join(format!("tfcyu_blank{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let mut body = String::from("Date,Time,Open,High,Low,Close,Volume,OI\n");
+        let mut body = String::from("Date,Time,Open,High,Low,Close,Volume,OI\n2022-01-31,09:15,100,100,100,100,5,0\n"); // the file needs one day with volume
         for (d, open) in [("2022-02-01", 100.), ("2022-02-02", 110.)] {
             for m in 555..930 {
                 // second day: first 5 minutes 109..111, a sell-off at 09:25, the break at 09:35
