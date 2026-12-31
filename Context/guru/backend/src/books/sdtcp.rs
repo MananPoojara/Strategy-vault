@@ -8,8 +8,10 @@ use super::rbtie::mk;
 
 /// Admitted ids (authors/titles-1030/K8w/k8_ref.py (header)).
 pub const REVIEWED: &[&str] = &["sdtcp_nbar", "sdtcp_nr7id", "sdtcp_donchian",
-    "sdtcp_3lpb", "sdtcp_market_structure", "sdtcp_bar_groups", "sdtcp_matching", "sdtcp_wr7od"];
-const PATTERNS: [&str; 5] = ["sdtcp_3lpb", "sdtcp_market_structure", "sdtcp_bar_groups", "sdtcp_matching", "sdtcp_wr7od"];
+    "sdtcp_3lpb", "sdtcp_market_structure", "sdtcp_bar_groups", "sdtcp_matching", "sdtcp_wr7od",
+    "sdtcp_abc", "sdtcp_fractal", "sdtcp_gartley", "sdtcp_bat", "sdtcp_butterfly", "sdtcp_crab"];
+const PATTERNS: [&str; 11] = ["sdtcp_3lpb", "sdtcp_market_structure", "sdtcp_bar_groups", "sdtcp_matching", "sdtcp_wr7od",
+    "sdtcp_abc", "sdtcp_fractal", "sdtcp_gartley", "sdtcp_bat", "sdtcp_butterfly", "sdtcp_crab"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! common { () => { " One position at a time; exits are tested from the bar after the entry bar (daily bars cannot show the order of moves inside the entry bar); when a stop and a target are both inside one bar, the stop is taken. Stop entries fill at the level or at the open when the bar gaps through it; the same for stop exits and targets. One tick = 0.01 on US prices, 0.05 on NSE. The book's examples are Russell 2000 e-mini tick charts and daily/weekly US stocks ('any time-frame'): daily ETFs, US/India indices and stocks are a declared application. No printed results. The book's other patterns have their own cards or are not yet coded." } }
@@ -20,6 +22,9 @@ const MS: &str = "[Declared readings] Market Structure Low: a close below the 20
 const BG: &str = "[Declared readings] The printed three- and four-bar groups (p.40-41, pictures; group 1 by default, 2, 3, 4, 7 and 8 as settings; groups 5 and 6 are not coded). Stop order one tick beyond the printed bar, live for 3 bars (p.17), filled at the open when the bar gaps through it. Stop one tick beyond the group. Target = the last major swing beyond the entry level, a swing being a high (low) with 5 bars each side that are not beyond it (not printed); no trade without one. Exits are tested from the bar after entry; when a stop and a target are both inside one bar, the stop is taken. Groups 2 and 4 put more of their trades' stops inside the entry bar than group 1 on some markets.";
 const MT: &str = "[Declared readings] Three or more bars in a row with lows (highs) within 0.1% of each other (not printed). The breakout bar is the first close above the highest high (below the lowest low) of those bars within 3 bars. Stop order one tick beyond that bar, live 3 bars; stop one tick beyond the pattern; half out at one breakout-bar length, half at two (the split is not printed). Both sides. When a stop and a target are both inside one bar, the stop is taken.";
 const WR: &str = "[Declared readings] A daily range wider than each of the 6 before that is also an outside bar. Trend = the close against its 50-day average (not printed; 0 takes either side). Stop order one tick beyond the bar in the trend's direction, live 3 bars (p.17); stop one tick beyond the other end; target 50% of the bar's range from the entry level (50 to 100% printed). When a stop and a target are both inside one bar, the stop is taken. On QQQ, NDX, NIFTY 50 and Indian stocks 5.1 to 5.9% of trades had both on one day, so no results are published there.";
+const ABC: &str = "[Declared readings] Swing = a high (low) with 5 bars each side that are not beyond it, known 5 bars later (not printed). Bullish: swing low A, swing high B, swing low C above A, C retracing at least 38.2% of AB (the least retracement is a setting), price neither above B nor below C since. Buy stop one tick above B, live 3 bars (p.17); stop one tick below C; target 100% of AB from C. Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
+const FR: &str = "[Declared readings] Five bars: three with higher highs, then two with lower lows (p.85), their low below the 20 lows before them ('after a prolonged downtrend'; 20 is not printed). Within 3 bars a close above the previous bar's high; buy stop one tick above that bar, live 3 bars; stop one tick below the pattern's low; target the last swing high (5 bars each side) above the entry. The book's short side (p.87, stop one tick above the narrow trigger bar) is a setting that is off: 13 to 27% of its trades reached the stop on the entry day, an order daily bars cannot show.";
+const XABC_NOTES: &str = "[Declared readings] Swing = a high (low) with 5 bars each side that are not beyond it, known 5 bars later (not printed). Bullish: swing low X, high A, low B, high C below A, with B and C inside the printed retracements; a single printed ratio is taken plus or minus 0.05 (not printed). D = the low after C inside the printed range, without price passing C first. A later bar with a higher high confirms ('wide range or higher high'; only the higher high is used); buy stop one tick above it, live 3 bars (p.17). Targets above the entry level only, equal parts when there are several. Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
 const DON: &str = concat!("[Declared readings] 4 weeks = 20 trading days. Long on a stop at the highest high of the 20 bars before today ('Enter long ... when price exceeds the highest high of a 4-week range'), short at the 20-bar lowest low; a day that crosses both is skipped. Target = 2 x Wilder ATR(14) from the entry price (the book: '1.5 to 2 Average True Ranges'; the ATR period is not printed; 1.5 is an option), using the ATR known at the previous close. Stop = the channel's mid-point when the trade is entered ('Protect trades at mid-channel level'; the 10-day low/high alternative is not used). The mid-channel is fixed when the order is placed, as in the worked example (\"Place a 'stop' order at mid channel above the trade entry bar\"); the general text names the channel line, so this is one more unstated choice. After an exit the next breakout re-enters.", common!());
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -54,6 +59,29 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"the widest range in the last 7 bars\" and an outside bar; \"Trades are only entered in the direction of the current trend\" (p.55)",
             "E|\"trade only 'long' one tick above the high of the WR7OD bar\" (p.55)",
             "X|\"'stop' order one-tick below the low\"; \"targets of 50% to 100% of the WR7OD range\" (p.55)"], WR),
+        d("sdtcp_abc", "AB=CD: after a retracement, buy above B, stop under C, target one AB from C", &[
+            "E|\"After 'BC' retracement, enter a 'long' trade one-tick above the B\" (p.82)",
+            "X|\"Place a 'stop' order one-tick below the low of 'C'\"; \"Target 100% of the AB range from level C to D\" (p.82)"], ABC),
+        d("sdtcp_fractal", "Five-bar fractal: buy above the bar that closes over the one before", &[
+            "F|\"This 'Fractal' has three bars with higher highs and two bars with lower lows\" (p.85)",
+            "E|\"wait for a bar to close above the previous bar's high and enter a 'long' trade above the previous bar's high\" (p.86)",
+            "X|\"Enter a 'stop' loss order below the 'Fractal' patterns low\"; \"Place a 'target' at previous 'swing high'\" (p.86)"], FR),
+        d("sdtcp_gartley", "Gartley XABCD: buy the reversal from D, stop under D, target C", &[
+            "F|B \"within 0.382 to 0.618 of XA range\", D \"within 0.618 to 0.786 of XA swing\" (p.93)",
+            "E|\"Trades are only placed after 'D' formation and if the market makes a reversal bar (wide-range or higher-high) from the PRZ\" (p.93)",
+            "X|\"a 'stop' is placed below D\"; \"The first set of targets are the price levels of C and A\" (p.93)"], XABC_NOTES),
+        d("sdtcp_bat", "Bat XABCD: D at 88.6% of XA, stop under X, target A", &[
+            "F|\"the B (center) retracement should be less than 0.618 of XA swing\"; \"0.886 XA retracement\" (p.99)",
+            "E|\"Enter a 'long' trade one tick above the high of the confirmation (higher-high or wide range) bar\" (p.99)",
+            "X|\"Place a stop order one tick below X level\"; \"First targets may be set at A level\" (p.99)"], XABC_NOTES),
+        d("sdtcp_butterfly", "Butterfly XABCD: D beyond X near 127% of XA, target A", &[
+            "F|\"the pattern must have 0.786 to 0.886 of XA swing\"; D near 1.27 of XA (p.103)",
+            "E|\"wait for a confirmation bar ... Enter one tick above the high of the confirmation bar\" (p.103)",
+            "X|\"Place a 'stop' order below (bullish) the low of the 'Butterfly' pattern\"; targets at 100% of AD (p.103)"], XABC_NOTES),
+        d("sdtcp_crab", "Crab XABCD: D at 162% of XA, targets B, C and A", &[
+            "F|\"0.618 XA retracement to form the center retracement 'B' level\"; D at 1.62 of XA (p.107)",
+            "E|\"Enter a 'long' trade above the confirmation bar\" (p.107)",
+            "X|\"Place a 'stop' order below the low of the PRZ level\"; \"Set targets at 'B', 'C' and 'A' levels\" (p.107)"], XABC_NOTES),
     ]
 }
 
@@ -67,13 +95,26 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "sdtcp_bar_groups" => Some(("sdtcp_bar_groups", "Duddella three-bar groups", "group 1")),
         "sdtcp_matching" => Some(("sdtcp_matching", "Duddella matching highs/lows", "3 bars, 0.1%")),
         "sdtcp_wr7od" => Some(("sdtcp_wr7od", "Duddella WR7 outside day", "50-day trend, 50%")),
+        "sdtcp_abc" => Some(("sdtcp_abc", "Duddella AB=CD", "38.2% retracement")),
+        "sdtcp_fractal" => Some(("sdtcp_fractal", "Duddella five-bar fractal", "20-bar low")),
+        "sdtcp_gartley" => Some(("sdtcp_gartley", "Duddella Gartley", "target C")),
+        "sdtcp_bat" => Some(("sdtcp_bat", "Duddella Bat", "target A")),
+        "sdtcp_butterfly" => Some(("sdtcp_butterfly", "Duddella Butterfly", "target A")),
+        "sdtcp_crab" => Some(("sdtcp_crab", "Duddella Crab", "targets B, C, A")),
         _ => None,
     }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    let swing = || p("swing", "Swing: bars each side (5)", 5., 2., 20., 1.);
     match id {
+        "sdtcp_abc" => Some(vec![swing(), p("minret", "Least retracement of AB by C (0.382)", 0.382, 0.2, 0.9, 0.001)]),
+        "sdtcp_fractal" => Some(vec![swing(), p("down", "Downtrend: pattern low under this many lows (20; 0 = none)", 20., 0., 100., 5.),
+            p("short", "1 = also the short side (default 0)", 0., 0., 1., 1.)]),
+        "sdtcp_gartley" => Some(vec![swing()]),
+        "sdtcp_bat" | "sdtcp_butterfly" | "sdtcp_crab" =>
+            Some(vec![swing(), p("rtol", "Band around a single printed ratio (0.05)", 0.05, 0., 0.2, 0.01)]),
         "sdtcp_nbar" => Some(vec![p("min", "New-low (new-high) bars in a row, at least (3)", 3., 2., 10., 1.),
             p("pct", "Target, % of the run's range (62; up to 100)", 62., 20., 100., 1.), p("side", "1 = long only (default 0: long and short)", 0., 0., 1., 1.)]),
         "sdtcp_nr7id" => Some(vec![p("off", "Entry offset beyond the NR7ID bar (0.10 = '10 cents')", 0.10, 0., 5., 0.05),
@@ -170,8 +211,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 }
 
 /// An order placed at the close of its signal bar. `lvl` None = filled at that close, else a stop entry live for 3 bars.
-#[derive(Clone, Copy)]
-struct Ord3 { d: f64, lvl: Option<f64>, stp: f64, tg: Option<f64>, rng: Option<f64>, two: bool }
+/// `more` = further target prices after `tg`, each taking an equal part.
+#[derive(Clone, Copy, Default)]
+struct Ord3 { d: f64, lvl: Option<f64>, stp: f64, tg: Option<f64>, rng: Option<f64>, two: bool, more: [Option<f64>; 2] }
 
 /// Per bar: the orders placed at its close, and the directions whose open positions close at it (opposite structure).
 type Signals = (Vec<Vec<Ord3>>, Vec<Vec<f64>>);
@@ -181,7 +223,7 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
     let (mut out, mut ex): Signals = (vec![vec![]; n], vec![vec![]; n]);
     let max = |v: &[f64]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let min = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
-    let q = |d: f64, lvl: Option<f64>, stp: f64| Ord3 { d, lvl, stp, tg: None, rng: None, two: false };
+    let q = |d: f64, lvl: Option<f64>, stp: f64| Ord3 { d, lvl, stp, ..Default::default() };
     match id {
         "sdtcp_3lpb" => {
             let (k, mult) = (g("lines").round().max(1.) as usize, g("mult"));
@@ -283,6 +325,21 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
                 }
             }
         }
+        "sdtcp_abc" | "sdtcp_fractal" | "sdtcp_gartley" | "sdtcp_bat" | "sdtcp_butterfly" | "sdtcp_crab" => {
+            // the short side is the long side on negated prices
+            let sides: &[f64] = if id == "sdtcp_fractal" && g("short") < 1. { &[1.] } else { &[1., -1.] };
+            for &d in sides {
+                let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<_>>();
+                let (hi, lo, cl) = if d > 0. { (h.clone(), l.clone(), c.clone()) } else { (neg(l), neg(h), neg(c)) };
+                let found = if id == "sdtcp_fractal" { fractal(&hi, &lo, &cl, t, d, g) } else { swung(id, &hi, &lo, t, g) };
+                for (i, mut o) in found {
+                    o.d = d;
+                    (o.lvl, o.stp, o.tg) = (o.lvl.map(|v| v * d), o.stp * d, o.tg.map(|v| v * d));
+                    o.more = o.more.map(|m| m.map(|v| v * d));
+                    out[i].push(o);
+                }
+            }
+        }
         _ => {
             let (tn, pct) = (g("trend").round().max(0.) as usize, g("pct") / 100.);
             for i in 6.max(tn.saturating_sub(1))..n {
@@ -300,19 +357,118 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
     (out, ex)
 }
 
+/// Adds the pivot confirmed at bar `i` (`s` bars each side) to the alternating list of (price, +1 high / -1 low).
+fn pivot(h: &[f64], l: &[f64], i: usize, s: usize, z: &mut Vec<(f64, f64)>) -> bool {
+    if i < 2 * s { return false; }
+    let (k, mut new) = (i - s, false);
+    for (kind, v) in [(1., h), (-1., l)] {
+        let x = v[k] * kind;
+        if !(v[k - s..k].iter().all(|&a| x > a * kind) && v[k + 1..=i].iter().all(|&a| x >= a * kind)) { continue; }
+        match z.last_mut() {
+            Some(last) if last.1 == kind => if (v[k] - last.0) * kind > 0. { *last = (v[k], kind); new = true },
+            _ => { z.push((v[k], kind)); new = true }
+        }
+    }
+    new
+}
+
+/// Long-side AB=CD and XABCD patterns (p.82, p.93-107): (signal bar, order).
+fn swung(id: &str, h: &[f64], l: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+    let s = g("swing").round().max(1.) as usize;
+    let (mut out, mut z, mut wait) = (vec![], vec![], None);
+    // B of XA, C of AB, D = (A - D) / XA
+    let (rb, rc, rd): ((f64, f64), (f64, f64), (f64, f64)) = match id {
+        "sdtcp_gartley" => ((0.382, 0.618), (0.382, 0.886), (0.618, 0.786)),
+        "sdtcp_bat" => ((0., 0.618), (0., 1.), (0.886, 0.886)),
+        "sdtcp_butterfly" => ((0.786, 0.886), (0.382, 0.886), (1.27, 1.27)),
+        _ => ((0.618, 0.618), (0., 1.), (1.618, 1.618)),
+    };
+    let tol = if id == "sdtcp_abc" { 0. } else { g("rtol") };
+    let wide = |r: (f64, f64)| if r.0 == r.1 { (r.0 - tol, r.1 + tol) } else { r };
+    let (rb, rc, rd) = (wide(rb), wide(rc), wide(rd));
+    let inside = |v: f64, r: (f64, f64)| r.0 <= v && v <= r.1;
+    for i in 0..h.len() {
+        let new = pivot(h, l, i, s, &mut z);
+        if new {
+            let n = z.len();
+            if id == "sdtcp_abc" {
+                if n >= 3 && z[n - 1].1 < 0. {
+                    let (a, b, c) = (z[n - 3].0, z[n - 2].0, z[n - 1].0);
+                    let ci = i - s;
+                    if c > a && b > c && (b - c) / (b - a) >= g("minret") && h[ci + 1..=i].iter().all(|&v| v <= b) && l[ci + 1..=i].iter().all(|&v| v >= c) {
+                        out.push((i, Ord3 { d: 1., lvl: Some(b + tick), stp: c - tick, tg: Some(c + (b - a)), ..Default::default() }));
+                    }
+                }
+            } else if n >= 4 && z[n - 1].1 > 0. {
+                let (x, a, b, c) = (z[n - 4].0, z[n - 3].0, z[n - 2].0, z[n - 1].0);
+                wait = (x < b && b < a && b < c && c < a && inside((a - b) / (a - x), rb) && inside((c - b) / (a - b), rc))
+                    .then_some((i - s, x, a, b, c));
+            }
+        }
+        let Some((ci, x, a, b, c)) = wait else { continue };
+        if i <= ci { continue; }
+        let (mut at, mut low) = (ci + 1, l[ci + 1]);
+        for k in ci + 2..=i { if l[k] < low { (at, low) = (k, l[k]); } }
+        if low < a - rd.1 * (a - x) || h[ci + 1..=i].iter().any(|&v| v > c) { wait = None; continue; }
+        if low <= a - rd.0 * (a - x) && i > at && h[i] > h[i - 1] {
+            wait = None;
+            let lvl = h[i] + tick;
+            let tgs: Vec<f64> = match id { "sdtcp_gartley" => vec![c], "sdtcp_crab" => vec![b, c, a], _ => vec![a] }
+                .into_iter().filter(|&v| v > lvl).collect();
+            if tgs.is_empty() { continue; }
+            let stp = if id == "sdtcp_bat" { x } else { low } - tick;
+            out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp, tg: Some(tgs[0]), more: [tgs.get(1).copied(), tgs.get(2).copied()], ..Default::default() }));
+        }
+    }
+    out
+}
+
+/// Long-side five-bar fractal (p.85-86); `d` < 0 = run on negated prices for the short side, whose stop is the trigger bar's (p.87).
+fn fractal(h: &[f64], l: &[f64], c: &[f64], tick: f64, d: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+    let (s, n) = (g("swing").round().max(1.) as usize, g("down").round().max(0.) as usize);
+    let (mut out, mut z, mut wait): (Vec<(usize, Ord3)>, Vec<(f64, f64)>, Option<(usize, f64)>) = (vec![], vec![], None);
+    let min = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
+    for i in 0..h.len() {
+        pivot(h, l, i, s, &mut z);
+        if let Some((j, floor)) = wait {
+            if l[i] < floor || i - j > 3 { wait = None; }
+            else if c[i] > h[i - 1] {
+                wait = None;
+                let lvl = h[i] + tick;
+                if let Some(&(tg, _)) = z.iter().rev().find(|p| p.1 > 0. && p.0 > lvl) {
+                    let stp = if d > 0. { floor } else { l[i] } - tick;
+                    out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp, tg: Some(tg), ..Default::default() }));
+                }
+            }
+        }
+        if i < 4 + n || i < 5 { continue; }
+        let k = i - 4;
+        if (k..k + 3).all(|j| h[j] > h[j - 1]) && (k + 3..k + 5).all(|j| l[j] < l[j - 1]) {
+            let floor = min(&l[k..=i]);
+            if n == 0 || floor < min(&l[k - n..k]) { wait = Some((i, floor)); }
+        }
+    }
+    out
+}
+
 /// One position at a time; stop entries live 3 bars (p.17) and an order pair hit on both sides in one bar is dropped;
 /// exits from the bar after entry, stop before target unless the open has passed the target (R4 #934).
 fn run_orders(x: &Ctx, from: usize, to: usize, (sig, ex): Signals) -> Vec<Trade> {
-    struct Pos { d: f64, e: usize, ep: f64, stp: f64, tg: Option<f64>, tg2: Option<f64>, half: Option<(usize, f64)>, kind: &'static str }
+    struct Pos { d: f64, e: usize, ep: f64, stp: f64, tg: Option<f64>, rest: [Option<f64>; 2], w: f64, done: Vec<(usize, f64, f64)>, kind: &'static str }
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let done = |p: &Pos, i: usize, px: f64, why: &str, open: bool| {
-        let avg = p.half.map_or(px, |(_, a)| 0.5 * a + 0.5 * px);
+        let left = 1. - p.done.iter().map(|x| x.2).sum::<f64>();
+        let avg = if p.done.is_empty() { px } else { p.done.iter().map(|x| x.1 * x.2).sum::<f64>() + left * px };
         let mut t = mk(p.d, p.e, p.ep, p.kind, i, avg, why, open, i);
-        if let Some((k, a)) = p.half { t.exits = vec![(k, a, 0.5), (i, px, 0.5)]; }
+        if !p.done.is_empty() { t.exits = p.done.iter().copied().chain([(i, px, left)]).collect(); }
         t
     };
-    let enter = |q: Ord3, i: usize, ep: f64| Pos { d: q.d, e: i, ep, stp: q.stp, tg: q.rng.map(|r| ep + q.d * r).or(q.tg),
-        tg2: q.rng.filter(|_| q.two).map(|r| ep + q.d * 2. * r), half: None, kind: if q.lvl.is_some() { "stop" } else { "close" } };
+    let enter = |q: Ord3, i: usize, ep: f64| {
+        let tg = q.rng.map(|r| ep + q.d * r).or(q.tg);
+        let rest = q.rng.filter(|_| q.two).map_or(q.more, |r| [Some(ep + q.d * 2. * r), None]);
+        let w = 1. / (1 + rest.iter().flatten().count()) as f64;
+        Pos { d: q.d, e: i, ep, stp: q.stp, tg, rest, w, done: vec![], kind: if q.lvl.is_some() { "stop" } else { "close" } }
+    };
     let (mut pos, mut pend, mut out): (Option<Pos>, Option<(usize, &[Ord3])>, Vec<Trade>) = (None, None, vec![]);
     for i in from..=to {
         if let (None, Some((last, orders))) = (&pos, pend) {
@@ -334,14 +490,14 @@ fn run_orders(x: &Ctx, from: usize, to: usize, (sig, ex): Signals) -> Vec<Trade>
                     let passed = d * (o[i] - tg) >= 0.;
                     if !(passed || (!stopped && if d > 0. { h[i] >= tg } else { l[i] <= tg })) { break; }
                     let px = if passed { o[i] } else { tg };
-                    match p.tg2.take() {
-                        Some(next) => { p.half = Some((i, px)); p.tg = Some(next); }
+                    match p.rest[0] {
+                        Some(next) => { p.done.push((i, px, p.w)); p.tg = Some(next); p.rest = [p.rest[1], None]; }
                         None => { out.push(done(&p, i, px, "target", false)); gone = true; break; }
                     }
                 }
                 if !gone && stopped {
                     // the open may have filled a first target above; the rest then leaves at the stop level
-                    let px = if p.half.is_some_and(|(k, _)| k == i) { p.stp } else if d > 0. { o[i].min(p.stp) } else { o[i].max(p.stp) };
+                    let px = if p.done.last().is_some_and(|x| x.0 == i) { p.stp } else if d > 0. { o[i].min(p.stp) } else { o[i].max(p.stp) };
                     out.push(done(&p, i, px, "stop", false));
                     gone = true;
                 }
@@ -447,5 +603,5 @@ mod tests {
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "sdtcp" && crate::books::sdtcp::reviewed(def.id),
     label: "Pattern setups shown on e-mini tick charts and US stock charts with no results; daily ETFs, US/India indices and stocks are a declared application.",
-    basis: "Suri Duddella, Trade Chart Patterns Like The Pros (2007) p.27-34, 123-126 (independent check authors/titles-1030/K8w/k8_ref.py); p.28-29, 33-37, 39-45, 55-57 (authors/conv-1123/codes-sdtcp/ref1.py)",
+    basis: "Suri Duddella, Trade Chart Patterns Like The Pros (2007) p.27-34, 123-126 (independent check authors/titles-1030/K8w/k8_ref.py); p.28-29, 33-37, 39-45, 55-57, 82, 85-109 (authors/conv-1123/codes-sdtcp/ref1.py)",
 };
