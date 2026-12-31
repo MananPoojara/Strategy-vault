@@ -7,13 +7,14 @@
 use crate::connors::{dmi, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "csmlt";
-pub const REVIEWED: &[&str] = &["csmlt_trend3", "csmlt_cb55", "csmlt_conq1", "csmlt_conq2", "csmlt_stoch50", "csmlt_revday", "csmlt_rrr"];
+pub const REVIEWED: &[&str] = &["csmlt_trend3", "csmlt_cb55", "csmlt_conq1", "csmlt_conq2", "csmlt_stoch50", "csmlt_stoch_rise", "csmlt_revday", "csmlt_rrr"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const TREND_NOTE: &str = "[Declared readings] A swing high is a bar whose high is above the next bar's high and above the highs of at least the three bars just before it (the count stops at the first bar with an equal or higher high; Smith: three-bar highs and lows are significant, p.17-18); swing lows mirror. A swing is known at the close of the bar after it. Long: the last two swing lows are rising and the price trades above the latest swing high (the higher high is then 'guaranteed', p.21-25); short: the last two swing highs are falling and the price trades below the latest swing low. Fill at that level, or at the open if the bar opens beyond it; if both levels are hit on a bar that opens between them the order is unknown on daily bars and no trade is taken. Stop: the latest swing low (long) / swing high (short), moved as new swings form, not checked on the entry bar. A newly known swing against the position (a lower high or lower low while long, a higher low or higher high while short) makes the market neutral: exit at the next open (p.23). No new entry on a stop-out bar. Options: adx=1 takes entries only when yesterday's 14-day ADX was above the day before (p.27-28, no look-ahead); bishop=1 exits at the close when the ADX was above 40 and turns down (p.29). Book: currency pairs; indices, ETFs and stocks are a declared application.";
 const CB_NOTE: &str = "[Declared readings] Breakout = trade beyond the highest high (lowest low) of the previous 55 bars; filled at that level or at a gapped open (the book's 3-pip offset is not used). ADX filter: entry only if yesterday's 14-day ADX was above the day before. Five-day condition: the 55-day level has not risen (breakdowns: fallen) on any of the five days up to the breakout. Rejection rule (with the five-day condition): exit at the close of the breakout day or the next day if the close is back below the breakout level. Last-bar stop = the low (high) of the breakout bar, from the day after entry (with the rejection rule: from the third day). 20-day exit = trade beyond the 20-bar low (high), always on from the day after entry; the effective stop is the tighter of the active stops. Bishop: exit at the close when the ADX was above 40 and ticks down. Stops are not checked on the entry bar; no new entry on a stop-out bar; entries are both long and short; if both channel sides are hit on a bar that opens inside the channel no trade is taken. Options switch each enhancement off (all off = the plain 55/20, p.36-38).";
 const CONQ_NOTE: &str = "[Declared readings] Conditions at the close: (1) close minus the 10-day simple average, (2) the 10-day average minus its value 10 days ago, (3) close minus the close 40 days ago. Enter at the close of the day all three turn positive (negative); a fresh alignment is needed, so after a stop-out with the three still aligned one condition must flip and return first (Smith's stated preference, p.65). ATR = simple 40-day average of the true range. Stop = the best close since entry minus (plus) k x ATR x (conditions still agreeing / 3): each condition that turns against the trade cuts a third (p.63-64); recomputed at every close, used on the next bar, filled at the stop or a gapped open. The $2,000 money stop (per FX contract) is not used. k = 2 for Conqueror I, 12 for Conqueror II. A fresh alignment at the close of a stop-out day can enter again.";
 const STOCH_NOTE: &str = "[Declared readings] Raw K = (close - lowest low of 14 bars) / (highest high - lowest low) x 100; %K = 3-day average of raw K (p.68). Buy at the close when %K crosses above 50, sell short when it crosses below; always in the market after the first cross (p.81). Daily bars (the book uses daily and weekly).";
+const RISE_NOTE: &str = "[4 declared choices] Monthly bars built from daily bars. Stochastic length 14 months (the book: every length from 6 up was profitable); %K = 3-month average of raw K, %D = 3-month average of %K. Filled at the next month's first open.";
 const REV_NOTE: &str = "[Declared readings] Bullish reversal day = lower low than the previous day and a close above the previous close; bearish = higher high and a close below the previous close (p.97). Enter at its close; exit at the next day's close; stop at the reversal day's low (high) - the book's text says 'the low of the inside day' in this section, read as the reversal day. If stopped, reverse at the stop (or a gapped open) and exit that lemonade trade at the same close (p.97-98). The short-term trend filter is not coded (the book does not define it and says taking all reversal bars is also profitable, p.99).";
 const RRR_NOTE: &str = "[Declared readings] Runs the default csmlt_cb55 system and trades each rejection-rule exit the other way: enter at that close, stop at the other end of that bar, exit at the next day's close (p.101-103).";
 
@@ -47,6 +48,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["F|\"K = (C - L)/(H - L) * 100 ... %K is a three-day MA of K\"; 14 days (p.68-69)",
             "E|\"The basic rule is to buy when the %K stochastic crosses above the 50 line and sell when it crosses below the 50 line\" (p.81)",
             "X|\"You are always in the market\": a cross the other way closes the position and reverses it (p.81)"], STOCH_NOTE),
+        d("csmlt_stoch_rise", "Monthly stochastic: %K and %D both rising or falling (always in)", "Ch.5 Stochastics (p.97)", Live,
+          &["E|\"requiring that both the %K and %D had to be rising for a buy signal and dropping for a sell signal\", monthly bars (p.97)",
+            "X|Always in the market after the first signal: the opposite signal closes and reverses (p.97)"], RISE_NOTE),
         d("csmlt_revday", "Reversal day with the lemonade trade", "Ch.6 Pattern recognition (p.91-103)", Live,
           &["F|\"A Reversal Day occurs when a pair makes a lower low than the previous day and closes higher. On the bear side ... a higher high than the previous day and closes lower\" (p.97)",
             "E|\"buy at the close of trading ... and hold the position until the close of trading the next day\" (p.97)",
@@ -83,6 +87,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "csmlt_conq1" => ("csmlt_conq", "Smith Conqueror", "I · 2 x ATR"),
         "csmlt_conq2" => ("csmlt_conq", "Smith Conqueror", "II · 12 x ATR"),
         "csmlt_stoch50" => ("csmlt_stoch50", "Smith stochastic 50 line", "always in"),
+        "csmlt_stoch_rise" => ("csmlt_stoch_rise", "Smith monthly stochastic", "rising %K and %D"),
         "csmlt_revday" => ("csmlt_revday", "Smith reversal day", "with lemonade"),
         "csmlt_rrr" => ("csmlt_rrr", "Smith riding the rejection rule", "55-day"),
         _ if id.starts_with("csmlt_") || id.starts_with("csops_") || id.starts_with("csscf_") => ("csmlt_nt", "Smith (held)", "-"),
@@ -100,7 +105,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("bishop", "Bishop exit (1 on, 0 off)", 1., 0., 1., 1.), p("adx", "ADX rising filter (1 on, 0 off)", 1., 0., 1., 1.)],
         "csmlt_conq1" => vec![p("k", "ATR multiple", 2., 0.5, 20., 0.5)],
         "csmlt_conq2" => vec![p("k", "ATR multiple", 12., 0.5, 20., 0.5)],
-        "csmlt_stoch50" => vec![p("len", "Stochastic length", 14., 5., 30., 1.), p("smooth", "Days the %K is averaged over (printed 3; Khoo's chart shows 10, 10)", 3., 1., 10., 1.)],
+        "csmlt_stoch50" => vec![p("len", "Stochastic length (bars; weekly rule: best near 45)", 14., 5., 60., 1.), p("smooth", "Bars the %K is averaged over (printed 3; Khoo's chart shows 10, 10)", 3., 1., 10., 1.),
+            p("weekly", "Weekly rule: %K and close both above (below) last week's, next open (1 on, 0 off)", 0., 0., 1., 1.)],
+        "csmlt_stoch_rise" => vec![p("len", "Stochastic length (months)", 14., 6., 30., 1.)],
         "csmlt_revday" => vec![p("lemonade", "Reverse when stopped (1 on, 0 off)", 1., 0., 1., 1.)],
         _ if id.starts_with("csmlt_") || id.starts_with("csops_") || id.starts_with("csscf_") => vec![],
         _ => return None,
@@ -333,6 +340,33 @@ fn run_stoch(x: &Ctx, from: usize, to: usize, n: usize, smooth: usize) -> Vec<Tr
     out
 }
 
+/// Always-in on period bars (high, low, close, last daily index): long when %K and a second series both rose over the previous
+/// period, short when both fell; filled at the next period's first open. Second series: %D, or the close (weekly rule, p.103).
+fn run_rising(x: &Ctx, from: usize, to: usize, b: &[(f64, f64, f64, usize)], n: usize, smooth: usize, on_close: bool) -> Vec<Trade> {
+    let raw: Vec<f64> = (0..b.len()).map(|i| {
+        if i + 1 < n { return f64::NAN; }
+        let hh = b[i + 1 - n..=i].iter().map(|b| b.0).fold(f64::MIN, f64::max);
+        let ll = b[i + 1 - n..=i].iter().map(|b| b.1).fold(f64::MAX, f64::min);
+        if hh > ll { (b[i].2 - ll) / (hh - ll) * 100. } else { f64::NAN }
+    }).collect();
+    let k = sma_exact(&raw, smooth);
+    let s = if on_close { b.iter().map(|b| b.2).collect() } else { sma_exact(&k, smooth) };
+    let (mut out, mut cur) = (vec![], None::<Trade>);
+    for j in 1..b.len() {
+        let i = b[j].3 + 1;
+        if i > to { break; }
+        if i < from { continue; }
+        let d = if k[j] > k[j - 1] && s[j] > s[j - 1] { 1. } else if k[j] < k[j - 1] && s[j] < s[j - 1] { -1. } else { continue };
+        if let Some(t) = cur.take() {
+            if t.dir == d { cur = Some(t); continue; }
+            close(&mut out, t, i, x.o[i], i - 1, if d > 0. { "both turned up" } else { "both turned down" });
+        }
+        cur = Some(tr(d, i, x.o[i], "open", i - 1));
+    }
+    finish(&mut out, cur, x, to);
+    out
+}
+
 fn run_rev(x: &Ctx, from: usize, to: usize, lemon: bool) -> Vec<Trade> {
     let mut out: Vec<Trade> = vec![];
     for i in from.max(1)..to {
@@ -366,7 +400,17 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "csmlt_cb55" => sim_cb(x, from, to, n("entry"), n("exit"), on("rejection"), on("lastbar"), on("bishop"), on("adx")).0,
         "csmlt_rrr" => { let (_, r) = sim_cb(x, from, to, n("entry"), n("exit"), true, on("lastbar"), on("bishop"), on("adx")); run_rrr(x, from, to, &r) }
         "csmlt_conq1" | "csmlt_conq2" => run_conq(x, from, to, g("k")),
+        "csmlt_stoch50" if on("weekly") => {
+            let (w, last) = crate::books::btp::weekly(x.r);
+            let b: Vec<_> = w.iter().zip(last).map(|(w, i)| (w.high, w.low, w.close, i)).collect();
+            run_rising(x, from, to, &b, n("len").max(2), n("smooth").max(1), true)
+        }
         "csmlt_stoch50" => run_stoch(x, from, to, n("len").max(2), n("smooth").max(1)),
+        "csmlt_stoch_rise" => {
+            let b: Vec<_> = crate::books::scdtac::month_groups(x).iter()
+                .map(|&(a, z)| (x.h[a..=z].iter().cloned().fold(f64::MIN, f64::max), x.l[a..=z].iter().cloned().fold(f64::MAX, f64::min), x.c[z], z)).collect();
+            run_rising(x, from, to, &b, n("len").max(2), 3, false)
+        }
         "csmlt_revday" => run_rev(x, from, to, on("lemonade")),
         _ => return None,
     })
@@ -387,6 +431,16 @@ mod tests {
         let t = run_rev(&x, 0, 3, true);
         assert_eq!((t[0].dir, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1., 10.5, 2, 9.));
         assert_eq!((t[1].dir, t[1].legs[0].px, t[1].exit_px), (-1., 9., 8.5));
+    }
+    #[test]
+    fn weekly_rule_fills_at_the_next_open_and_signals_the_bar_before() {
+        // five one-bar "weeks": up, up, down, down
+        let r = rows(&[(5., 6., 4., 5.), (5., 7., 5., 6.), (6., 9., 6., 8.), (8., 8., 3., 4.), (4., 5., 2., 3.), (3., 4., 2., 3.)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let b: Vec<_> = (0..r.len()).map(|i| (x.h[i], x.l[i], x.c[i], i)).collect();
+        let t = run_rising(&x, 0, 5, &b, 2, 1, true);
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].signal_i), (1., 3, 4, 3));
+        assert!(t.last().unwrap().open);
     }
     #[test]
     fn swing_needs_three_lower_bars_left_and_one_right() {
