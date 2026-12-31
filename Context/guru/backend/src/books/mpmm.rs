@@ -13,7 +13,8 @@ pub const BOOK: &str = "mpmm";
 
 /// Admitted after the 2026-10-23 full reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
 pub const REVIEWED: &[&str] = &["mpmm_cm_rsi50_21w", "mpmm_cm_wma69w", "mpmm_cm_ema42w", "mpmm_cm_sma45w", "mpmm_gartley_25a3", "mpmm_cm_15_36w",
-    "mpmm_cm_stoch39w", "mpmm_roc12_dir", "mpmm_dev26_40w", "mpmm_dev26_40w_adv10", "mpmm_summation35", "mpmm_summation35_nse", "mpmm_kst_wk"];
+    "mpmm_cm_stoch39w", "mpmm_roc12_dir", "mpmm_dev26_40w", "mpmm_dev26_40w_adv10", "mpmm_summation35", "mpmm_summation35_nse", "mpmm_kst_wk",
+    "mpmm_nhnl_zero_6w", "mpmm_nhnl_zero_6w_nse", "mpmm_dev_1x25_adv7", "mpmm_roc12_ma8", "mpmm_rsi14_ma10_6535"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! nt {
@@ -114,6 +115,30 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Sell when the average turns down (an unchanged month keeps the position)",
             "F|ROC = month-end close / close 12 months earlier; simple average of the last 12 month-end values [simple: the book's default average]"],
           LONG, None),
+        d("mpmm_nhnl_zero_6w", "6-week average of net new highs crossing zero · NYSE", "Ch.12 · New highs and lows (p.317-318)", "Long",
+          crate::books::apta::NHNL_SERIES,
+          &["E|\"Chart 12.14 shows a weekly 6-week moving average of net new high data\" (p.317); \"in more normal times such crossovers have proven to be timely indicators of a major intermediate set-back\" (p.318): long when the average rises above zero",
+            "X|Sell when the average falls below zero",
+            "F|Net = new highs minus new lows (the text; the chart title says high/low ratio). p.daily=1: the 10-day average of the daily figures instead (p.318, Chart 12.15)"],
+          "[2 unstated choices] (1) A week's figure is the average of that week's daily net counts: a true weekly count of new highs and lows is not held. (2) The buy is the upward cross of zero (the page discusses the fall below zero). The book warns that in 1982-91 a fall below zero \"more often than not represented a false signal\" (p.318). Daily NYSE 52-week counts; days without counts are skipped. Fill at the signal bar's close.", None),
+        d("mpmm_nhnl_zero_6w_nse", "6-week average of net new highs crossing zero · NSE counts", "Ch.12 · New highs and lows (p.317-318)", "Long",
+          crate::books::apta::NHNL_SERIES_NSE,
+          &["E|Same rule as mpmm_nhnl_zero_6w with the NSE's new 52-week high and low counts: long when the 6-week average of net new highs rises above zero",
+            "X|Sell when the average falls below zero"],
+          "Declared adaptation (R4 #340): NSE counts (from 2019-10) replace the NYSE counts; the series has gaps, which are skipped. Same choices as mpmm_nhnl_zero_6w.", None),
+        d("mpmm_dev_1x25_adv7", "Close / 25-day average advanced 7 days, crossing its 10-day MA", "Ch.5 · Trend Deviation (Chart 5.6, p.117)", "Long", &[],
+          &["F|\"a 1 x 25 day oscillator where the MA in the calculation has been advanced seven days\" (Chart 5.6 caption): close / 25-day simple average of 7 days ago",
+            "E|Buy when the oscillator crosses above its 10-day moving average (caption: compared by its \"whipsaw signals when it crosses the 10-day MA\")",
+            "X|Sell when it crosses below"],
+          "The chart compares whipsaws with and without the advance; it prints no trading rule. Long on the upward cross is the usual reading. Fill at the signal day's close.", None),
+        d("mpmm_roc12_ma8", "12-day average of the 12-day ROC against its 8-day average", "Ch.3 · Rate of Change (Chart 3.18, p.74)", "Long", &[],
+          &["E|\"a 12-day moving average of a 12-day ROC and an 8-day moving average of both the Moving Average and ROC are featured. Signals are generated when the shorter-term average crosses above or below the longer-term one.\" (p.74): long when the 12-day average is above its 8-day average",
+            "X|Sell when it crosses below"],
+          "[2 unstated choices] (1) The two lines are the 12-day average of the ROC and the 8-day average of that line. (2) Simple averages. Fill at the signal day's close.", None),
+        d("mpmm_rsi14_ma10_6535", "10-day average of the 14-day RSI back through 65 / 35", "Ch.4 · Smoothed RSI (Chart 4.16, p.98)", "Long", &[],
+          &["E|\"Signals are given when the average reverses direction from an extreme zone and crosses back on its way towards the 50 level\" (p.98), zones 65/35: buy when the 10-day average of the 14-day RSI crosses back above 35",
+            "X|Sell when it crosses back below 65"],
+          "[2 unstated choices] (1) 'Reverses and crosses back' is read as the cross back through 35 or 65. (2) The position is held until the opposite signal. Simple averages (book RSI, p.81). Fill at the signal day's close.", None),
         // ---------------- Not testable (pass 1, refined)
         nt!("mpmm_momentum_ma_crossovers", "Double MA crossover, MA directional change, overbought/oversold and equilibrium crossovers on a momentum series", "Ch.2 · Principles of momentum interpretation II (p.41-50)",
             "no indicator, time span or smoothing is fixed: 'unless the selection of a moving average is made very carefully' (p.49); overbought/oversold lines are set by judgement (p.56-58); OB/OS crossovers are 'not appropriate for a mechanical trading system unless subsidiary rules are developed' (p.48)",
@@ -156,6 +181,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mpmm_gartley_25a3" => ("mpmm_dev", "Pring trend deviation", "Gartley 25-day advanced 3"),
         "mpmm_dev26_40w" => ("mpmm_dev", "Pring trend deviation", "26/40 weeks vs 10-week MA"),
         "mpmm_dev26_40w_adv10" => ("mpmm_dev", "Pring trend deviation", "26/40 (advanced 10) vs 10-week MA"),
+        "mpmm_nhnl_zero_6w" => ("mpmm_breadth_nhnl", "Net new highs crossing zero", "NYSE"),
+        "mpmm_nhnl_zero_6w_nse" => ("mpmm_breadth_nhnl", "Net new highs crossing zero", "NSE"),
+        "mpmm_dev_1x25_adv7" => ("mpmm_dev", "Pring trend deviation", "1/25 days (advanced 7) vs 10-day MA"),
+        "mpmm_roc12_ma8" => ("mpmm_kst", "Pring KST", "12-day ROC average vs its 8-day average"),
+        "mpmm_rsi14_ma10_6535" => ("mpmm_rsi_smooth", "Smoothed RSI back from 65/35", "-"),
         "mpmm_kst_lt" => ("mpmm_kst", "Pring KST", "Long-term KST / 9-month MA"),
         "mpmm_kst_wk" => ("mpmm_kst", "Pring KST", "Weekly KST / EMA"),
         "mpmm_roc12_dir" => ("mpmm_kst", "Pring KST", "12-month MA of 12-month ROC turns"),
@@ -178,6 +208,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mpmm_gartley_25a3" => vec![p("n", "SMA (days); Gartley also gives 28 (3 ahead, p.285) and 125 or 200 (0 ahead, p.286)", 25., 5., 200., 1.), p("adv", "Advanced by (days)", 3., 0., 10., 1.), short],
         "mpmm_cm_15_36w" => vec![p("fast", "Fast SMA (weeks)", 15., 2., 40., 1.), p("slow", "Slow SMA (weeks)", 36., 10., 80., 1.), short],
         "mpmm_cm_stoch39w" => vec![p("n", "%K span (weeks)", 39., 5., 75., 1.), p("lvl", "Cross level", 50., 30., 70., 5.)],
+        "mpmm_nhnl_zero_6w" | "mpmm_nhnl_zero_6w_nse" => vec![p("daily", "Daily 10-day average instead of the weekly 6-week one (1)", 0., 0., 1., 1.), short],
+        "mpmm_dev_1x25_adv7" => vec![p("n", "SMA (days)", 25., 5., 100., 1.), p("adv", "Average advanced by (days)", 7., 0., 20., 1.), p("sig", "Signal MA (days)", 10., 2., 30., 1.), short],
+        "mpmm_roc12_ma8" => vec![p("roc", "ROC span (days)", 12., 2., 60., 1.), p("ma", "MA of the ROC (days)", 12., 2., 60., 1.), p("sig", "Second MA (days)", 8., 2., 60., 1.), short],
+        "mpmm_rsi14_ma10_6535" => vec![p("n", "RSI days", 14., 5., 40., 1.), p("ma", "MA of the RSI (days)", 10., 2., 30., 1.), p("level", "Upper zone (lower = 100 - this)", 65., 55., 80., 5.), short],
         "mpmm_kst_lt" => vec![p("sig", "Signal MA (months)", 9., 3., 15., 1.), short],
         "mpmm_kst_wk" => vec![p("kst", "KST: 1 short-term, 2 intermediate, 3 long-term", 3., 1., 3., 1.), p("confirm", "Price confirmation: weekly EMA, weeks (0 = none)", 65., 0., 104., 1.), short],
         "mpmm_roc12_dir" => vec![p("roc", "ROC span (months)", 12., 3., 24., 1.), p("ma", "MA of the ROC (months)", 12., 2., 24., 1.), short],
@@ -253,6 +287,31 @@ pub fn rsi_simple(c: &[f64], n: usize) -> Vec<f64> {
 fn ema_alpha(v: &[f64], a: f64) -> Vec<f64> {
     let mut e = f64::NAN;
     v.iter().map(|&x| { e = if e.is_finite() { e + a * (x - e) } else { x }; e }).collect()
+}
+
+/// f on the values from the first finite one (a leading warm-up gap does not poison the average).
+fn after_nan(v: &[f64], f: impl Fn(&[f64]) -> Vec<f64>) -> Vec<f64> {
+    let k = v.iter().position(|x| x.is_finite()).unwrap_or(v.len());
+    let mut out = vec![f64::NAN; v.len()];
+    out[k..].copy_from_slice(&f(&v[k..]));
+    out
+}
+
+/// Side of zero of the average net new highs: `daily` = 10 days with counts, else 6 weeks, a week being the mean of its days.
+fn net_new_high_states(dates: &[String], net: &[f64], daily: bool) -> Vec<Option<i8>> {
+    let n = net.len();
+    let mut at = vec![]; // (row the figure is known on, figure)
+    let (mut sum, mut k) = (0., 0);
+    for i in 0..n {
+        if net[i].is_finite() { sum += net[i]; k += 1; }
+        let end = daily || match dates.get(i + 1) { Some(d) => week(d) != week(&dates[i]), None => (day_number(&dates[i]) + 3).rem_euclid(7) == 4 };
+        if end && k > 0 { at.push((i, sum / k as f64)); }
+        if end { sum = 0.; k = 0; }
+    }
+    let avg = sma(&at.iter().map(|a| a.1).collect::<Vec<_>>(), if daily { 10 } else { 6 });
+    let mut st = vec![None; n];
+    for (a, v) in at.iter().zip(avg) { st[a.0] = sign(v, 0.); }
+    st
 }
 
 fn open_trade(dir: f64, i: usize, px: f64) -> Trade {
@@ -349,6 +408,47 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let zero = vec![0.; n];
             run_states(x, from, to, &st_cross(&diff[past..], &zero), long_only, [&format!("Summation Index crossed above its {m}-day MA"), &format!("Summation Index crossed below its {m}-day MA")])
         }
+        "mpmm_nhnl_zero_6w" | "mpmm_nhnl_zero_6w_nse" => {
+            let s = if id.ends_with("_nse") { crate::books::apta::NHNL_SERIES_NSE } else { crate::books::apta::NHNL_SERIES };
+            let Some((past, y)) = super::history(x, s) else { return Some(vec![]) }; // R4 #933
+            let dates = super::history_dates(x, s[0]);
+            let net: Vec<f64> = y[0].iter().zip(&y[1]).map(|(h, l)| h - l).collect();
+            let daily = g("daily") >= 0.5;
+            let st = net_new_high_states(&dates, &net, daily);
+            let what = if daily { "10-day" } else { "6-week" };
+            run_states(x, from, to, &st[past..], long_only, [&format!("{what} average of net new highs rose above zero"), &format!("{what} average of net new highs fell below zero")])
+        }
+        "mpmm_dev_1x25_adv7" => {
+            let base = shift(&sma(c, u("n")), g("adv").round().max(0.) as usize);
+            let osc: Vec<f64> = (0..n).map(|i| c[i] / base[i]).collect();
+            let m = u("sig");
+            let mut sg = vec![f64::NAN; n];
+            let first = osc.iter().position(|v| v.is_finite()).unwrap_or(n);
+            sg[first..].copy_from_slice(&sma(&osc[first..], m));
+            run_states(x, from, to, &st_cross(&osc, &sg), long_only, [&format!("oscillator crossed above its {m}-day MA"), &format!("oscillator crossed below its {m}-day MA")])
+        }
+        "mpmm_roc12_ma8" => {
+            let (rn, m) = (u("roc"), u("ma"));
+            let roc: Vec<f64> = (0..n).map(|i| if i >= rn { c[i] / c[i - rn] - 1. } else { f64::NAN }).collect();
+            let a = after_nan(&roc, |v| sma(v, m));
+            let b = after_nan(&a, |v| sma(v, u("sig")));
+            run_states(x, from, to, &st_cross(&a, &b), long_only, ["ROC average crossed above its own average", "ROC average crossed below its own average"])
+        }
+        "mpmm_rsi14_ma10_6535" => {
+            let a = after_nan(&rsi_simple(c, u("n")), |v| sma(v, u("ma")));
+            let hi = g("level");
+            let lo = 100. - hi;
+            let mut st = vec![None; n];
+            let mut side = None;
+            for i in 1..n {
+                if a[i - 1] <= lo && a[i] > lo { side = Some(1) }
+                if a[i - 1] >= hi && a[i] < hi { side = Some(-1) }
+                st[i] = side;
+            }
+            // the first signal of the history opens a position too: it has no earlier side to change from
+            if let Some(k) = (1..n).find(|&i| st[i].is_some()) { st[k - 1] = st[k].map(|s| -s); }
+            run_states(x, from, to, &st, long_only, [&format!("RSI average crossed back above {lo}"), &format!("RSI average crossed back below {hi}")])
+        }
         "mpmm_kst_wk" => {
             let (parts, sig): ([(usize, usize, f64); 4], usize) = match g("kst").round() as i64 {
                 1 => ([(3, 3, 1.), (4, 4, 2.), (6, 6, 3.), (10, 8, 4.)], 8),
@@ -421,5 +521,12 @@ mod tests {
         assert!((wma(&[1., 2., 3.], 3)[2] - 14. / 6.).abs() < 1e-12);
         // simple RSI: changes +2, -1 over 2 -> up 1, dn 0.5 -> RS 2 -> 66.67
         assert!((rsi_simple(&[10., 12., 11.], 2)[2] - 200. / 3.).abs() < 1e-9);
+    }
+    #[test]
+    fn weekly_net_new_highs_cross_zero() {
+        // nine Fridays, one day a week: +5 for six weeks, then -20: the 6-week average is +5 at week 6 and negative from week 8
+        let dates: Vec<String> = ["01-05", "01-12", "01-19", "01-26", "02-02", "02-09", "02-16", "02-23", "03-01"].iter().map(|d| format!("2024-{d}")).collect();
+        let st = net_new_high_states(&dates, &[5., 5., 5., 5., 5., 5., -20., -20., -20.], false);
+        assert_eq!(st, vec![None, None, None, None, None, Some(1), Some(1), Some(-1), Some(-1)]);
     }
 }

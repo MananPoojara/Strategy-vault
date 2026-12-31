@@ -751,7 +751,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_vol_breakout" => vec![p("length", "ATR period", 20., 2., 100., 1.), p("factor", "Volatility factor k", 3., 0.5, 5., 0.1), p("vlag", "1 = previous bar's ATR (text), 0 = include today (CD Ch08)", 1., 0., 1., 1.)],
         "kftsm_raschke_first_cross" => vec![p("osc1", "Fast MA", 3., 2., 10., 1.), p("osc2", "Slow MA", 10., 5., 30., 1.), p("ntrend", "Oscillator smoothing", 16., 5., 40., 1.), p("vfilter", "Trend reach filter", 0., 0., 100., 1.)],
         "kftsm_keltner" => vec![p("period", "Average period", 10., 2., 50., 1.)],
-        "kftsm_trix" => vec![p("period", "Smoothing period n (alpha = 2/(n+1); book: typically 9 or 12, under 20)", 9., 2., 19., 1.)],
+        "kftsm_trix" => vec![p("period", "Smoothing period n (alpha = 2/(n+1); book: typically 9 or 12, under 20)", 9., 2., 19., 1.), p("signal", "Pring p.245: trade TRIX against its EMA of this many days (0 = off, the two-day rule; Pring: period 12, signal 9)", 0., 0., 19., 1.)],
         "kftsm_moving_channel" => vec![p("n", "Midpoint / range days n", 20., 10., 250., 1.), p("w", "Range scaling factor w", 1., 1., 5., 0.1)],
         "kftsm_parabolic" => vec![p("afmin", "Starting AF", 0.02, 0.01, 0.1, 0.01), p("afinc", "AF increment", 0.02, 0.01, 0.1, 0.01), p("afmax", "Maximum AF", 0.2, 0.05, 0.5, 0.01)],
         "kftsm_directional_parabolic" => vec![p("level", "1 = equilibrium point is only a level (enter on the close)", 0., 0., 1., 1.), p("revision", "1 = 1980 ADX exit", 0., 0., 1., 1.)],
@@ -2003,6 +2003,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let lc: Vec<f64> = c.iter().map(|v| v.ln()).collect();
             let s3 = expo(&expo(&expo(&lc, a), a), a);
             let mut b = Bk::new(x, from, to);
+            let m = u("signal");
+            if m >= 1 {
+                // R4 #1337 (mpmm p.245, Chart 10.11): the 1-day change of the triple smoothing against its own EMA.
+                let t: Vec<f64> = (0..s3.len()).map(|i| if i > 0 { s3[i] - s3[i - 1] } else { 0. }).collect();
+                let e = expo(&t, 2. / (m as f64 + 1.));
+                for i in from.max(1)..=to {
+                    if t[i] > e[i] && t[i - 1] <= e[i - 1] { b.at_close(i, 1, "TRIX crossed above its signal line"); }
+                    else if t[i] < e[i] && t[i - 1] >= e[i - 1] { b.at_close(i, -1, "TRIX crossed below its signal line"); }
+                }
+                return Some(b.done());
+            }
             for i in from.max(2)..=to {
                 if s3[i] > s3[i - 1] && s3[i - 1] > s3[i - 2] { b.at_close(i, 1, "two-day rise of the triple smoothing"); }
                 else if s3[i] < s3[i - 1] && s3[i - 1] < s3[i - 2] { b.at_close(i, -1, "two-day decline of the triple smoothing"); }

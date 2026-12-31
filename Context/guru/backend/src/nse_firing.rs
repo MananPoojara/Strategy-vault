@@ -41,6 +41,7 @@ pub const NSE_FIRING: &[(&str, &str)] = &[
     ("mbsot_appel_mcclellan_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 0.2/yr on NSE (2002-06-21 to 2019-08-19) vs 1.6/yr on NYSE (2002-06-21 to 2019-08-19, SPX)."),
     ("mbsot_mcclellan_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 12.1/yr on NSE (2002-06-21 to 2019-08-19) vs 14.7/yr on NYSE (2002-06-21 to 2019-08-19, SPX)."),
     ("mbsot_renshaw_thrust_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 1.8/yr on NSE (2002-06-21 to 2019-08-19) vs 1.3/yr on NYSE (2002-06-21 to 2019-08-19, SPY)."),
+    ("mpmm_nhnl_zero_6w_nse", "R4 #347 firing rate (measured, independent reference, trades per year): Fires 2.2/yr on NSE (2019-10-16 to 2020-09-04) vs 1.1/yr on NYSE (2019-10-16 to 2020-09-04, SPX). Under a year of overlap: too short to compare; NSE 1.2/yr over 2019-10-16 to 2026-12-24."),
     ("mpmm_summation35_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 3.8/yr on NSE (2002-06-21 to 2019-08-19) vs 4.4/yr on NYSE (2002-06-21 to 2019-08-19, SPX)."),
     ("mzwws_ad_2to1_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 0.2/yr on NSE (2002-06-21 to 2019-08-19) vs 0.2/yr on NYSE (2002-06-21 to 2019-08-19, SPX)."),
     ("mzwws_double_91_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 2.3/yr on NSE (2002-06-21 to 2019-08-19) vs 1.3/yr on NYSE (2002-06-21 to 2019-08-19, SPX)."),
