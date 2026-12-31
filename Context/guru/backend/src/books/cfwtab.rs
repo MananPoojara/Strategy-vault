@@ -338,7 +338,7 @@ const AMB: &str = " [ambiguous minute: TradeStation bar path]";
 
 // ---- RangeLeader on 30-minute bars (SPF 7 and 8, p.64-66; R4 #1336 options of the held daily card) ----
 /// 30-minute bar of a session minute (0 = 9:30-10:00, ending-time label 10:00).
-fn slot(m: u32) -> usize { (m.saturating_sub(570) / 30) as usize }
+fn slot(m: u16) -> usize { (m.saturating_sub(570) / 30) as usize }
 /// One session's minutes; `only` = the one signal slot (10 = the bar ending 15:00). A RangeLeader bar arms the two stops for the next 30-minute bar only;
 /// the first and last bar of the day never signal. Returns ((dir, entry price), exit price if closed in the session, order-dependent).
 fn rl30_day(day: &[crate::intraday::Bar1], only: Option<usize>, t: f64, stop: f64, tgt: f64) -> Vec<(f64, f64, Option<(f64, String)>, bool)> {
