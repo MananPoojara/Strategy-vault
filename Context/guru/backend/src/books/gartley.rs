@@ -15,7 +15,7 @@ const DAILY: [(&str, &str); 3] = [
     (MINIPUP, "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.104, 116-118, 121-123): with the averages rising, %D (15, 3) stalls while the slow line (5) rises, the pullback holds the 5-average and %D turns up again instead of crossing down: buy; the break of the 5-average is the stop (read as a close), the upper Bollinger band (20, 2) the target; mirror for the short. Run on daily bars. Choices: (1) stall = %D did not rise on the bar before while the slow line did; (2) holds = that bar reached the 5-average and both closes stayed on the trend side; (3) volume = above the average of the 20 bars before; (4) rising = both the 5- and 15-day average rose on the entry bar."),
 ];
 const FILL: &str = "tfcyu_gapfill";
-const FILL_NOTE: &str = "[2 counted unstated choices (R4 #1258); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.37-38, 93): a stock gaps above the previous close, hits the day's high on the open and sells off; buy when it breaks the opening high again (the gap is filled: cup and handle). A day trade, out at the close. No stop is printed, so none is added. Choices: (1) the open = the first 5 minutes; (2) sells off = trades below the low of those minutes. A day that passes the opening high before it sells off gives no trade. The page trades stocks: run here on SPY 1-minute bars and the NIFTY 50 / NIFTYBANK futures 1-minute bars as a declared application. No costs.";
+const FILL_NOTE: &str = "[2 counted unstated choices (R4 #1258); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.37-38, 93): a stock gaps above the previous close, hits the day's high on the open and sells off; buy when it breaks the opening high again (the gap is filled: cup and handle). A day trade, out at the close. No stop is printed, so none is added. Choices: (1) the open = the first 5 minutes; (2) sells off = trades below the low of those minutes. A day that passes the opening high before it sells off gives no trade. The page trades stocks: run here on SPY 1-minute bars and the NIFTY 50 / NIFTYBANK futures 1-minute bars as a declared application. On a futures roll day the previous close is moved to the new contract by the exchange roll difference; no costs.";
 
 /// Gap and trap: gap up, sell-off below the opening range, buy stop at the opening high, out at the close.
 fn gap_fill(x: &Ctx, from: usize, to: usize, open_min: u16) -> Vec<Trade> {
@@ -27,7 +27,11 @@ fn gap_fill(x: &Ctx, from: usize, to: usize, open_min: u16) -> Vec<Trade> {
         let (a, i) = (s, fb.day[s]);
         s = z + 1;
         // the previous close: the future's own last minute, the official daily close otherwise
-        let before = prev.filter(|p| p.0 + 1 == i).map(|p| if x.fut.is_some() { p.1 } else { x.c[i - 1] });
+        let before = prev.filter(|p| p.0 + 1 == i).and_then(|p| match x.fut {
+            // on a roll day the old contract's close is moved to the new contract; no exchange pair = no trade
+            Some(f) => crate::fut1::roll_between(f, &x.r[i - 1].date, &x.r[i].date).map(|g| p.1 + g),
+            None => Some(x.c[i - 1]),
+        });
         prev = Some((i, fb.c[z]));
         let Some(pc) = before else { continue };
         if i < from || fb.o[a] <= pc { continue; }
