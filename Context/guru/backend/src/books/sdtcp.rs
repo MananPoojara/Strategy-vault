@@ -6,6 +6,10 @@
 use crate::connors::{atr, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::mk;
 
+/// The three minute cards (R4 #1195), admitted through intraday_ep::M1 and K5_US_NOCMP (SPY and the NIFTY futures).
+#[path = "sdtcp_min.rs"]
+pub mod min;
+
 /// Admitted ids (authors/titles-1030/K8w/k8_ref.py (header)).
 pub const REVIEWED: &[&str] = &["sdtcp_nbar", "sdtcp_nr7id", "sdtcp_donchian",
     "sdtcp_3lpb", "sdtcp_market_structure", "sdtcp_bar_groups", "sdtcp_matching", "sdtcp_wr7od",
@@ -47,7 +51,7 @@ const DON: &str = concat!("[Declared readings] 4 weeks = 20 trading days. Long o
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, rules, notes| StrategyDef { id, name, group: "Duddella Trade Chart Patterns", session: 0, dir: "Long/Short", status: Status::Live,
         needs_volume: false, needs_vix: false, needs_series: &[], book: "sdtcp", rules, notes, claim: None };
-    vec![
+    let mut v = vec![
         d("sdtcp_nbar", "n-Bar Decline / Rally: after 3+ successive 21-bar new lows, buy a tick above the last bar's high; 62% target, stop under the run", &[
             "F|\"Prices must make at least a 21-bar new high and new-low, and at least 3 new highs or 3 new lows successively\" (p.28)",
             "E|\"After an exhaustion move, enter a long one tick or 5 cents above the last falling bar's high, or enter a short one tick below the last rising bar's low\" (p.28)",
@@ -130,7 +134,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"the retracement occurs from 38% to 50% of the prior swing\" (p.252)",
             "E|\"Wait for the prices to close above the retracement level at C\" (p.252)",
             "X|\"Place a 'stop' order below the 'swing low' prior to the retracement level\" (p.252)"], SEA),
-    ]
+    ];
+    v.extend(min::catalogue());
+    v
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -158,7 +164,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "sdtcp_v_top" => Some(("sdtcp_v_top", "Duddella V top", "20% in 60 bars")),
         "sdtcp_dragon" => Some(("sdtcp_dragon", "Duddella Dragon", "127% and head")),
         "sdtcp_sea_horse" => Some(("sdtcp_sea_horse", "Duddella Sea Horse", "38-50% return")),
-        _ => None,
+        _ => min::family_of(id),
     }
 }
 
@@ -190,11 +196,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "sdtcp_matching" => Some(vec![p("tol", "Lows (highs) match within, % (0.1)", 0.1, 0., 1., 0.05)]),
         "sdtcp_wr7od" => Some(vec![p("pct", "Target, % of the bar's range (50; up to 100)", 50., 50., 100., 10.),
             p("trend", "Trend average, days (50; 0 = either side)", 50., 0., 200., 10.)]),
-        _ => None,
+        _ => min::params(id),
     }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if min::IDS.contains(&id) { return min::run(id, x, from, to, p); }
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
