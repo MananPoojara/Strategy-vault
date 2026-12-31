@@ -348,7 +348,7 @@ pub fn rsi(c: &[f64], n: usize) -> Vec<f64> {
 }
 
 /// TradingView ta.ema: alpha 2/(n+1), seeded with the simple average of the first n values.
-fn ema(c: &[f64], n: usize) -> Vec<f64> {
+pub(crate) fn ema(c: &[f64], n: usize) -> Vec<f64> {
     let a = 2.0 / (n as f64 + 1.0);
     let mut out = vec![f64::NAN; c.len()];
     for t in 0..c.len() {
