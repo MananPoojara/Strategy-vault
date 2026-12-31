@@ -9,7 +9,7 @@
 use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use super::swsp::week_ends;
 /// Admitted ids (authors/fpjackson/admission/is_ref.py (header)).
-pub const REVIEWED: &[&str] = &["fpjis_key_ma1", "fpjis_sr1", "fpjis_sr2", "fpjis_ma15", "fpjis_ma30_first", "fpjis_line", "fpjis_dow_rule3", "fpjis_ma25", "fpjis_ma27", "fpjis_ma3"];
+pub const REVIEWED: &[&str] = &["fpjis_key_ma1", "fpjis_sr1", "fpjis_sr2", "fpjis_ma15", "fpjis_ma30_first", "fpjis_line", "fpjis_dow_rule3", "fpjis_ma25", "fpjis_ma27", "fpjis_ma3", "fpjis_thrust"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings] Weeks are calendar weeks; a week's close is its last trading day. MA = simple 10-week average of weekly closes; the figure calculated at the end of week j is plotted three weeks later, so the level used during week w is MA(w-3) = L, with penetration P = square root of L / 4 (PDF 89). Each weekend a stop good for the next week only (PDF 89, 95): long, or flat after an up signal, sell stop at L - P; short, or flat after a down signal, buy stop at L + P; before the first signal both. Stops fill at the level, or at the open of the day that gaps through it (daily bars inside the week); one Pre per week, and a week whose day touches both levels before any signal gives none. A Pre always closes the open position (Get Out, PDF 89). Key MA-1 (book default): the new side is taken when the moving average turns the same way - 'the MA calculated this week drops below last week's calculation' (PDF 90, 93): if last week's figure already turned, the Pre stop itself reverses the position; otherwise the trade is entered at the close of the first later week whose figure turns that way while that Pre is still the latest one. The midweek inference of the turn (PDF 94) is not used. Unstated in the book, card-specific choices (R4 #408): (1) weeks are calendar weeks and a week's close is its last trading day; (2) the average is the simple 10-week mean; (3) one Pre per week; (4) a week whose day touches both levels before any signal gives none; (5) under Key MA-1 the entry is at the close of the first later week whose figure turns; (6) the midweek inference of the turn is not used. Honest total: 6 card-specific choices (audit count 7; item 'stops fill at the level, or at the open of a gap day' is an engine default, #404). Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): stop fill at the level or at the open of the day that gaps through it; no costs; the data window. Option mode 1: buy and sell on the Pre signals alone (PDF 91), stop and reverse. The book's other keys (SR, Thrust, Repeat, double bottom) are not applied. Signals are tracked from the first week the vault holds; trades open only inside the test window; a position still open on the last bar is marked at its close.";
@@ -71,6 +71,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Buy when price \"rises one-half the B distance above the High of the prior week\" (PDF 161), mirrored in a downtrend",
               "X|Stop just below the average (PDF 161); out when the trend signal reverses"],
             "[Declared readings] The average is the one of the last finished week; the stop is set at entry. Unstated choices: (1) 'just below' is one eighth; (2) the exit is the reversal of the Key MA-1 signal. A stop reached on the entry day is taken as hit. Weekly stock course; runs on indices, ETFs and India stocks are a declared application."),
+        def("fpjis_thrust", "I-S Key T-1: weekly Thrust from a tested or reversal-week bottom",
+            &["F|Swings, inside weeks, test zone, test of bottom and closing price reversal as defined (PDF 196-198); patterns T-1.1 to T-1.5 (PDF 203)",
+              "E|Stop order one Thrust beyond this week's high, the pattern week's range with column B as the maximum, \"good for the next week only\" (PDF 198-200); mirrored at tops",
+              "X|The opposite Thrust signal reverses (PDF 200)"],
+            "[Declared readings] Column B is read at the price the order is added to (unstated, 1 choice). Test of bottom: the close within column B of either of the last two bottoms or of an SR or Key 25-26 bottom of the past year, or the week's range overlaps one of the last two bottom weeks. Weekly stock course; runs on indices, ETFs and India stocks are a declared application."),
     ]
 }
 
@@ -85,6 +90,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fpjis_ma25" => Some(("fpjis_ma25", "Jackson I-S Key MA-25", "stretched, back to the average")),
         "fpjis_ma27" => Some(("fpjis_ma27", "Jackson I-S Key MA-27", "top-week reversal")),
         "fpjis_ma3" => Some(("fpjis_ma3", "Jackson I-S Key MA-3", "repeat signal at the average")),
+        "fpjis_thrust" => Some(("fpjis_thrust", "Jackson I-S Key T-1", "weekly Thrust")),
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -105,6 +111,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fpjis_ma27" => Some(vec![p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.),
             p("at_once", "1 = sell at once, 0 = wait for the column B thrust (PDF 136)", 0., 0., 1., 1.)]),
         "fpjis_ma3" => Some(vec![p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.)]),
+        "fpjis_thrust" => Some(vec![]),
         _ => None,
     }
 }
@@ -170,6 +177,23 @@ fn col(p: f64, k: usize) -> f64 {
     let j = TABLE.windows(2).position(|w| p < w[1][0]).unwrap_or(TABLE.len() - 2);
     let (a, b) = (TABLE[j], TABLE[j + 1]);
     (a[C] + (b[C] - a[C]) * (p - a[0]) / (b[0] - a[0])).max(0.)
+}
+
+/// Distance that counts as overextended (PDF 130).
+fn dist(m: f64) -> f64 { if (25. ..=50.).contains(&m) { 0.25 * m } else { 3. * col(m, A) } }
+/// Weeks in a row without dipping below (rising above) the previous week's range, inside weeks ignored (PDF 131): (up, down).
+fn runs8(wh: &[f64], wl: &[f64]) -> Vec<(u32, u32)> {
+    let (mut up, mut dn, mut prev) = (0, 0, None::<usize>);
+    (0..wh.len()).map(|k| {
+        if !prev.is_some_and(|p| wh[k] <= wh[p] && wl[k] >= wl[p]) {
+            if let Some(p) = prev {
+                up = if wl[k] >= wl[p] { up + 1 } else { 0 };
+                dn = if wh[k] <= wh[p] { dn + 1 } else { 0 };
+            }
+            prev = Some(k);
+        }
+        (up, dn)
+    }).collect()
 }
 
 struct Book<'a> { x: &'a Ctx<'a>, from: usize, pos: Option<(f64, usize, f64)>, out: Vec<Trade> }
@@ -290,7 +314,6 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
             let (wh, wl): (Vec<f64>, Vec<f64>) = weeks.iter().map(|w| (top(w), low(w))).unzip();
             let wc: Vec<f64> = weeks.iter().map(|w| c[w.1]).collect();
             let ma = sma(&wc, n);
-            let dist = |m: f64| if (25. ..=50.).contains(&m) { 0.25 * m } else { 3. * col(m, A) };
             let out_at_stop = |b: &mut Book, i: usize, stop: f64| {
                 let Some((d, ..)) = b.pos else { return };
                 if d > 0. && l[i] <= stop { b.close(i, o[i].min(stop), "stop", false); }
@@ -322,18 +345,7 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
                     }
                 }
             } else {
-                // weeks in a row without dipping below (rising above) the previous week's range, inside weeks ignored (PDF 131)
-                let (mut up, mut dn, mut prev) = (0, 0, None::<usize>);
-                let runs: Vec<(u32, u32)> = (0..weeks.len()).map(|k| {
-                    if !prev.is_some_and(|p| wh[k] <= wh[p] && wl[k] >= wl[p]) {
-                        if let Some(p) = prev {
-                            up = if wl[k] >= wl[p] { up + 1 } else { 0 };
-                            dn = if wh[k] <= wh[p] { dn + 1 } else { 0 };
-                        }
-                        prev = Some(k);
-                    }
-                    (up, dn)
-                }).collect();
+                let runs = runs8(&wh, &wl);
                 let at_once = g("at_once") >= 0.5;
                 let (mut order, mut stop) = (None::<(f64, f64, f64)>, 0.);
                 for k in 0..weeks.len() {
@@ -398,6 +410,72 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
                             if (d > 0. && l[i] <= s) || (d < 0. && h[i] >= s) { b.close(i, s, "stop", false); }
                         }
                     }
+                }
+            }
+        }
+        "fpjis_thrust" => {
+            let ext = |w: &(usize, usize)| (h[w.0..=w.1].iter().copied().fold(f64::MIN, f64::max), l[w.0..=w.1].iter().copied().fold(f64::MAX, f64::min), c[w.1]);
+            let wk: Vec<(f64, f64, f64)> = weeks.iter().map(ext).collect();
+            let (wh, wl): (Vec<f64>, Vec<f64>) = wk.iter().map(|w| (w.0, w.1)).unzip();
+            let ma = sma(&wk.iter().map(|w| w.2).collect::<Vec<_>>(), 10);
+            let runs = runs8(&wh, &wl);
+            // index 0 works on bottoms (long), 1 on tops (short)
+            let (mut sw, mut swing, mut prev, mut low_week) = (Swings::default(), 0i8, None::<usize>, [None::<usize>; 2]);
+            let mut piv: [Vec<(f64, f64, bool)>; 2] = Default::default(); // finished: extreme, other end of the week, pattern week
+            let mut major: [Vec<(usize, f64)>; 2] = Default::default(); // SR and Key 25-26 bottoms / tops
+            let mut pat: [std::collections::HashMap<usize, (bool, bool, f64)>; 2] = Default::default(); // week -> (test, reversal, extreme)
+            let (mut order, mut side) = ([None::<f64>; 2], 0.);
+            for k in 0..weeks.len() {
+                for i in weeks[k].0..=weeks[k].1 {
+                    let before = [sw.bot, sw.top];
+                    if order[0].is_some() || order[1].is_some() { side = b.stops(i, order[0], order[1], side); }
+                    sw.day(h[i], l[i]);
+                    for (j, now) in [sw.bot, sw.top].into_iter().enumerate() {
+                        if let Some(v) = now.filter(|_| now != before[j]) { major[j].push((k, v)); }
+                    }
+                }
+                order = [None; 2];
+                let (hi, lo, close) = wk[k];
+                let Some(p) = prev else { prev = Some(k); continue };
+                let (ph, pl, _) = wk[p];
+                if hi <= ph && lo >= pl { continue; } // inside week
+                let new = if hi < ph && lo < pl { -1 } else if hi > ph && lo > pl { 1 } else { swing };
+                if new != swing && new != 0 {
+                    let j = if new > 0 { 0 } else { 1 }; // an upswing starts: the finished swing made a bottom
+                    let d = if j == 0 { 1. } else { -1. };
+                    if swing != 0 {
+                        if let Some(at) = low_week[j] {
+                            let t = pat[j].get(&at).copied().unwrap_or((false, false, 0.));
+                            let (e, f) = if j == 0 { (wk[at].1, wk[at].0) } else { (wk[at].0, wk[at].1) };
+                            piv[j].push((e, f, t.0 || t.1));
+                            if at > 0 && ma[at - 1] > 0. {
+                                let m = ma[at - 1];
+                                let run = if j == 0 { runs[at].1 } else { runs[at].0 };
+                                if d * (m - e) >= dist(m) || run >= 8 { major[j].push((at, e)); }
+                            }
+                        }
+                    }
+                    low_week[1 - j] = None;
+                    swing = new;
+                }
+                prev = Some(k);
+                if swing == 0 { continue; }
+                let j = if swing < 0 { 0 } else { 1 };
+                let d = if j == 0 { 1. } else { -1. };
+                let e = if j == 0 { lo } else { hi };
+                let at = low_week[j];
+                if at.is_some_and(|a| d * (e - if j == 0 { wk[a].1 } else { wk[a].0 }) > 0.) { continue; }
+                low_week[j] = Some(k);
+                let last2 = &piv[j][piv[j].len().saturating_sub(2)..];
+                let near = last2.iter().map(|p| p.0).chain(major[j].iter().filter(|m| k - m.0 <= 52).map(|m| m.1));
+                let tob = near.clone().any(|v| (close - v).abs() <= col(v, B)) || last2.iter().any(|p| lo <= p.0.max(p.1) && hi >= p.0.min(p.1));
+                let cpr = k > 0 && d * (close - wk[k - 1].2) > 0.;
+                pat[j].insert(k, (tob, cpr, e));
+                // T-1.5: test last week, closing reversal this week, same low
+                let t15 = cpr && k > 0 && at == Some(k - 1) && pat[j].get(&(k - 1)).is_some_and(|t| t.0 && t.2 == e);
+                if ((tob || cpr) && last2.iter().any(|p| p.2)) || t15 {
+                    let edge = if j == 0 { hi } else { lo };
+                    order[j] = Some(edge + d * (hi - lo).min(col(edge, B)));
                 }
             }
         }
