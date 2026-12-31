@@ -29,7 +29,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"it is the moving average calculated this week which drops below last week's calculation that completes the signal\" (PDF 93)",
             "F|\"in most stocks over a sufficient period of time you will make money by selling and buying on the Pre signals alone\" (PDF 91): mode 1"],
         notes: NOTE, claim: None },
-        def("fpjis_sr1", "I-S Key SR-1: break of the last square-root swing point, always reversing",
+        def("Options, off by default (R4 #1200): a signal counts as cancelled when a week in the next three closes back across the plotted average (the other cancellation signs of PDF 102 are not coded); the overextended and eight-week stops sit half of column B under the best week range, set at each week end. fpjis_sr1", "I-S Key SR-1: break of the last square-root swing point, always reversing",
             &["E|\"when a BP is exceeded by Penetration Thrust amount (Col. B) we consider this to be a Key SR-1 Trend Reversal Signal\" (PDF 29)",
               "F|A rally (drop) of the column A swing distance makes the bottom (top) before it a breaking point (PDF 29); the stop order waits there and reverses the position",
               "X|The stop on the other side reverses the position (PDF 29)"],
@@ -186,13 +186,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (d, f) = if hs { (-1., o[i].min(dn)) } else { (1., o[i].max(up)) };
                 if let Some((cd, e, ep, k)) = cur.take() { out.push(mk(cd, e, ep, k, i, f, "Pre stop", false)); }
                 (pre, pre_w) = (d, w);
-                if (pre_only || turn(w - 1) == d) && i >= from && ok(w.wrapping_sub(2).min(w - 1), d, 0) { cur = Some((d, i, f, "stop")); }
+                if (pre_only || turn(w - 1) == d) && i >= from && ok(w - 1, d, 0) { cur = Some((d, i, f, "stop")); }
                 break;
             }
         }
         if w < we.len() && we[w] <= to && !pre_only && cur.is_none() && pre != 0. && turn(w) == pre {
             let i = we[w];
-            if i >= from && i < to && ok(w - 1, pre, w - pre_w) { cur = Some((pre, i, c[i], "close")); }
+            if i >= from && i < to && ok(w, pre, w - pre_w) { cur = Some((pre, i, c[i], "close")); }
         }
     }
     if let Some((d, e, ep, k)) = cur { out.push(mk(d, e, ep, k, to, c[to], "open", true)); }
@@ -475,8 +475,8 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
                 for i in weeks[k].0..=weeks[k].1 {
                     let d = trend[i];
                     if let Some((p, ..)) = b.pos {
-                        if p > 0. && l[i] <= stop { b.close(i, o[i].min(stop), "stop", false); }
-                        else if p < 0. && h[i] >= stop { b.close(i, o[i].max(stop), "stop", false); }
+                        if p > 0. && l[i] <= stop + 1e-9 { b.close(i, o[i].min(stop), "stop", false); }
+                        else if p < 0. && h[i] >= stop - 1e-9 { b.close(i, o[i].max(stop), "stop", false); }
                         else if d == -p { b.close(i, o[i], "trend reversed", false); }
                     }
                     if d == 0. || b.pos.is_some() { continue; }
@@ -487,7 +487,7 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
                         b.open(d, i, if d > 0. { o[i].max(trig) } else { o[i].min(trig) });
                         if b.pos.is_some() {
                             stop = s;
-                            if (d > 0. && l[i] <= s) || (d < 0. && h[i] >= s) { b.close(i, s, "stop", false); }
+                            if (d > 0. && l[i] <= s + 1e-9) || (d < 0. && h[i] >= s - 1e-9) { b.close(i, s, "stop", false); }
                         }
                     }
                 }
