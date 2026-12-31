@@ -19,18 +19,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("bcep_island", "Bulkowski island reversal", "gaps 0.5 percent, within 0.26 percent, trend into the left gap over 20 bars")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == ID).then(|| vec![ParamDef { key: "target", label: "0 = island height (book bcep), 1 = back to the start of the move into the island (Dow Theory & charting course p.273; move = the 20 bars before the island, our choice)", def: 0., min: 0., max: 1., step: 1. }])
+    (id == ID).then(|| vec![ParamDef { key: "target", label: "0 = island height (book bcep), 1 = back to the start of the move into the island (Dow Theory & charting course p.273; move = the 20 bars before the island, our choice)", def: 0., min: 0., max: 1., step: 1. }, ParamDef { key: "vol", label: "1 = the second gap needs more volume than the day before (Wirrick, High Octane Trading p.254-255)", def: 0., min: 0., max: 1., step: 1. }])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let (size, near) = (0.005, 0.0026);
     let retrace = p.get("target").is_some_and(|v| *v >= 0.5);
+    let vol = p.get("vol").is_some_and(|v| *v >= 0.5);
     let mut pos: Option<(f64, usize, f64, f64, f64, usize)> = None; // dir, entry bar, fill, stop, target, signal bar
     let mut out: Vec<Trade> = Vec::new();
     let mk = |d: f64, e: usize, epx: f64, a: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "close", signal_i: a, open, exits: vec![] };
     for t in from.max(3)..=to {
-        if pos.is_none() {
+        if pos.is_none() && (!vol || matches!((x.r[t].volume, x.r[t - 1].volume), (Some(a), Some(b)) if a > b)) {
             // second gap on bar t: down after a gap up (top) or up after a gap down (bottom); the left gap on bar a, island = bars a..t-1 (at least two)
             for d in [-1.0f64, 1.0] {
                 let right = if d < 0. { x.l[t - 1] - x.h[t] } else { x.l[t] - x.h[t - 1] }; // gap size
