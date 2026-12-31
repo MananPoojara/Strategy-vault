@@ -451,7 +451,12 @@ pub(crate) fn run_plans(x: &Ctx, b: &[super::n1intra::Bn], mut close: impl FnMut
             let (what, bar, px) = match first_touch(&z.m, from, &levels) {
                 Touch::Hit { k, bar, px } => (lv[k].1, bar, px),
                 // order unknown inside one minute: the protective stop wins, two entry orders trade neither
-                Touch::Ambiguous { bar } if lv[0].1 == 0 => (0, bar, stop),
+                // an entry resting at the stop's own price is no unknown order: it reverses. A minute that opened past fills at its open
+                Touch::Ambiguous { bar } if lv[0].1 == 0 && crate::intraday::touched(&z.m[bar], lv[0].0) => {
+                    let s0 = lv[0].0;
+                    let what = lv.iter().find(|l| l.1 >= 2 && l.0.up == s0.up && crate::intraday::same_px(l.0.px, s0.px)).map_or(0, |l| l.1);
+                    (what, bar, crate::intraday::fill_px(&z.m[bar], s0))
+                }
                 Touch::Ambiguous { bar } => { from = bar + 1; continue; }
                 Touch::None => break,
             };
