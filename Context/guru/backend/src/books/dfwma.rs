@@ -47,7 +47,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if let Some((d, e, ep)) = cur.filter(|&(_, e, _)| loss > 0. && t > e) {
             let stop = ep - d * loss * (ep - crate::fut1::offset(e));
             let px = if d * (x.o[t] - stop) <= 0. { Some(x.o[t]) } else if d * (if d > 0. { x.l[t] } else { x.h[t] } - stop) <= 0. { Some(stop) } else { None };
-            if let Some(px) = px { out.push(Trade { dir: d, legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: t, exit_px: px, reason: "maximum loss".into(), entry_kind: "close", signal_i: e, open: false, exits: vec![] }); cur = None; }
+            if let Some(px) = px { out.push(Trade { dir: d, legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: t, exit_px: px, reason: "maximum loss".into(), entry_kind: "close", signal_i: t, open: false, exits: vec![] }); cur = None; }
         }
         let dir = sg(t);
         if dir == 0. { continue; }

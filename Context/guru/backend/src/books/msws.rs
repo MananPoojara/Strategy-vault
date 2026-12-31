@@ -1003,7 +1003,7 @@ fn hook_trades(x: &Ctx, v: &[f64], from: usize, to: usize, level: f64, at_zero: 
     let mut top: [(Option<(f64, usize)>, bool); 2] = [(None, false); 2];
     let mut pos: Option<(f64, usize, f64)> = None; // direction, entry bar, stop
     let mut out = Vec::new();
-    let mk = |d: f64, e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: x.c[e], w: 1.0 }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
+    let mk = |d: f64, e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: x.c[e], w: 1.0 }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: i, open, exits: vec![] };
     for i in 1..=to {
         if let Some((d, e, stop)) = pos {
             let worst = if d > 0. { x.l[i] } else { x.h[i] };
@@ -1286,6 +1286,7 @@ mod tests {
         let v = [10., 50., 30., 45., 20., 0., -50., -50.];
         let t = super::hook_trades(&x, &v, 0, 7, 43., false, 0);
         assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(-1., 4, 6)]);
+        assert_eq!(t[0].signal_i, t[0].exit_i, "the exit rule fires on the exit bar, not the entry bar");
     }
     use super::*;
     #[test]
