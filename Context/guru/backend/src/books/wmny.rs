@@ -11,7 +11,8 @@ pub const BOOK: &str = "wmny";
 pub const REVIEWED: &[&str] = &["wmny_belt_hold", "wmny_lazy_year", "wmny_engulf", "wmny_zscore", "wmny_candle_short", "wmny_trend_rsi21", "wmny_trend_rsi_ma", "wmny_trend_srsi", "wmny_trend_srsi_ma", "wmny_willr", "wmny_dji_5_21m",
     "wmny_nhnl_ratio", "wmny_nhnl_cci" /* lane F3 (13 Nov 2026, R4 #294 (2)): Norgate #NASHI/#NASLO, independent reference titles-1030/F3w */, "wmny_pct_nh" /* lane PB batch 2: NYSE new highs/lows from Norgate #NYSEHI/#NYSELO; ref authors/pb/w/pb_ref4.py */,
     "wmny_bond_band" /* lane K6 (24 Dec 2026): Norgate &ZB held; ref authors/conv-1123/K6 */,
-    "wmny_nhnl_ratio_nse", "wmny_nhnl_cci_nse", "wmny_pct_nh_nse" /* lane CV6 (R4 #340 / #347 / #365): NSE new highs / lows twins */];
+    "wmny_nhnl_ratio_nse", "wmny_nhnl_cci_nse", "wmny_pct_nh_nse",
+    "wmny_engulf_stop", "wmny_willr_sma", "wmny_retrace", "wmny_pe_5_21m", "wmny_pnf_ma" /* lane K4 (29 Dec, R4 #1105 / #1108) */ /* lane CV6 (R4 #340 / #347 / #365): NSE new highs / lows twins */];
 /// Lane CV6: the NSE counts (extra_data/india NSE_NHNL.csv: stocks at a new 52-week high / low, 2019-10-16 on).
 pub const NHNL_NSE: &[&str] = &["NSE_NHNL.NH", "NSE_NHNL.NL"];
 pub const NSE_NOTE_PUB: &str = NSE_NOTE;
@@ -127,11 +128,32 @@ fn base_catalogue() -> Vec<StrategyDef> {
             "E|\"buying the S&P 500 index when bonds move above the volatility band\"", "X|\"and exiting when bonds move below the magenta line\""],
           "SPX is the index the article names; SPY is its ETF stand-in. Costs are not deducted. Results end 2020-09-11. Four unstated choices (#339), each a reading: (1) bonds = Norgate 30-year T-bond future &ZB, back-adjusted; the article's chart is an unnamed vendor's continuous series with a jump at a contract change, and with unadjusted &ZB there are 6 entries against the printed three between April 2003 and the article; (2) weekly bars Monday-Sunday, signal at the last bond close of the week; (3) fill at the S&P close of that same day; (4) the one band-average line serves both entry and exit and is read as a state (in while the week closes above it, out when it closes below), not as a cross. The ATR term cancels out of the printed formula, (LLV + z x ATR + HHV - z x ATR) / 2 = (LLV + HHV) / 2, so there is no volatility-factor control. The article prints \"Since only three trades have been generated so far\" and, under Figure 1, \"From April 2003, the old relationship appears to be returning to normal\"; it prints no dates or returns: UNVERIFIED.",
           c("three (no dates printed)", "n/a", "", "", "weekly SPX vs T-bonds, 'only three trades'")),
+        d("wmny_engulf_stop", "Engulfing with a trailing stop and a five-day gap between trades (Yamanaka, test 3)", "WM2001 p.968-977 · Candlestick Corner: The Engulfing Pattern", "Long", Live, false, &[],
+          &["E|The engulfing buy of test 2, bought at the next open",
+            "X|\"a second test that used a $5 trailing stop-loss ... and decided to use a five-day minimum time span between trades\"; the bearish engulfing exit stays"],
+          "3 unstated choices (R4 #1105): $5 on a stock near $65 taken as 7.7% of price; the stop trails the highest close since entry, checked at the close and sold at the next open; five days = trading bars from the exit to the next entry. Printed: 8 round trips, $1,000 to $1,764 (MSFT).", None),
+        d("wmny_willr_sma", "Williams %R entry, moving-average exit (Peterson)", "WM2003 p.503-510 · Adjusting Indicators For Entry And Exit", "Long", Live, false, &[],
+          &["E|The same %R entry as the first system (\"the same Williams' %R rules as in the first system\")",
+            "X|\"Today's close < Simple moving average of daily closes\""],
+          "1 unstated choice (R4 #1105): the average length (optimised in the article, not printed) = 10. Exit timing as wmny_willr. The entry thresholds are the first system's printed ones (the article re-optimised them without printing). Printed: 28 trades.", None),
+        d("wmny_retrace", "Moving-average retracement in a trend (Moody)", "WM2002 p.43-49 · Using Moving Averages To Trade Retracements", "Long/Short", Live, false, &[],
+          &["F|Trend: 150-day EMA sloping the trade's way, 50-day EMA beyond it, higher highs and higher lows (short: lower)",
+            "E|The 5-day EMA crosses the 15-day EMA against the trend, then crosses the 10-day EMA back with it",
+            "X|\"set a protective stop-loss order just beyond the price reached during the retracement\"",
+            "X|[Declared] no other exit is printed: close when the 50-day EMA crosses back over the 150-day EMA"],
+          "3 unstated choices (R4 #1108): higher highs and lows = the high and low of the last 60 bars against the 60 before them, at the pull-back cross; the exit; the maximum risk = the printed example 10% (no entry with a wider stop). Entry at the next open; the stop is at the pull-back's extreme.", None),
+        d("wmny_pe_5_21m", "P/E ratio 5/21-month SMA crossover (Blackman)", "WM2004 p.169-174 · Do P/E Ratios Really Matter?", "Long", Live, false, &["SHIL_EPS4Q", "SPCOMP_M"],
+          &["E|\"a buy was generated when the shorter-period signal line crossed above\" the longer: 5- and 21-month SMA of the trailing 10-year S&P 500 P/E",
+            "X|Exit when it crosses below"],
+          "2 unstated choices (R4 #1108): the 10-year P/E built here as the S&P monthly price over the mean of the last 40 quarterly four-quarter earnings released by then (nominal, not inflation-adjusted as Shiller's is); trades at the month-end close as the DJIA card.", None),
+        d("wmny_pnf_ma", "Point-and-figure moving-average crossover (Teseo)", "WM2003 p.333-337 · Point & Figure Moving Averages", "Long", Live, false, &[],
+          &["F|One-box reversal point-and-figure chart; simple averages of the column midpoints, 5 and 10 columns",
+            "E|The 5-column average crosses above the 10-column average",
+            "X|It crosses below"],
+          "3 unstated choices (R4 #1108): box = 1% of price (logarithmic grid); high/low method; the unfinished column counts with its midpoint so far, checked daily, traded at the next open.", None),
         d("wmny_not_testable", "Other Working Money 2000-2004 rules seen but not testable", "WM 2000-2004", "Long/Short", NotTestable("discretionary trend/pattern judgement, missing parameters or no exit (see README)"), false, &[],
-          &["E|Moody 50/150/5/10/15 EMA retracements (\"series of higher lows and higher highs\" unquantified, stop \"just beyond\")",
-            "E|Peterson %R entry + close < SMA(n) exit (n not printed); Peterson CCI alone (thresholds not printed)",
-            "E|Yamanaka engulfing test 1 (trend judged) and test 3 (\"$5 trailing stop\": highest close or high, resting or at the close, how the 5 days are counted, sell fill, trading or calendar days)",
-            "E|Blackman P/E 5/21-month crossover (needs Shiller 10-year P/E; short side ditto); Teseo P&F 5/10 MA (box size only a chart setting, high/low or close boxes, unfinished column, signal time, fill price)"],
+          &["E|Peterson CCI alone (period and thresholds not printed)",
+            "E|Yamanaka engulfing test 1 (trend and the sell signal to act on judged by eye)"],
           "Duplicates of vault strategies were skipped: Merriman 100-day SMA = apta_ma100_dji; Zweig 4% weekly = mzwws/mbsot; Zweig prime rate = mzwws_prime_rate; Boucher T-bill = mbsot_monetary_models; Wu CCI +/-100 = rwmts_cci_trend; Weissman = rwmts.", None),
     ]
 }
@@ -139,10 +161,10 @@ fn base_catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let v: &'static str = catalogue().into_iter().find(|d| d.id == id)?.name;
     Some(match id {
-        "wmny_belt_hold" | "wmny_engulf" | "wmny_candle_short" => ("wmny_candles", "Working Money · candlestick systems", v),
+        "wmny_belt_hold" | "wmny_engulf" | "wmny_engulf_stop" | "wmny_candle_short" => ("wmny_candles", "Working Money · candlestick systems", v),
         "wmny_trend_rsi21" | "wmny_trend_rsi_ma" | "wmny_trend_srsi" | "wmny_trend_srsi_ma" => ("wmny_trendilator", "Working Money · Trendilator (Blackman)", v),
         "wmny_nhnl_ratio" | "wmny_nhnl_cci" | "wmny_nhnl_ratio_nse" | "wmny_nhnl_cci_nse" | "wmny_pct_nh_nse" | "wmny_pct_nh" | "wmny_bond_band" => ("wmny_breadth", "Working Money · breadth / intermarket", v),
-        "wmny_lazy_year" | "wmny_dji_5_21m" | "wmny_zscore" | "wmny_willr" | "wmny_pullback" => ("wmny_timing", "Working Money · timing systems", v),
+        "wmny_lazy_year" | "wmny_dji_5_21m" | "wmny_zscore" | "wmny_willr" | "wmny_pullback" | "wmny_willr_sma" | "wmny_retrace" | "wmny_pe_5_21m" | "wmny_pnf_ma" => ("wmny_timing", "Working Money · timing systems", v),
         "wmny_not_testable" => ("wmny_other", "Working Money · not testable", v),
         _ => return None,
     })
@@ -166,7 +188,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("opt9", "Entry alert bars", 2., 1., 10., 1.), p("opt10", "Exit alert bars", 2., 1., 10., 1.), p("exit_next_open", "1 = exit at the next open (option)", 0., 0., 1., 1.)],
         "wmny_pullback" => vec![p("ma", "Trend SMA", 200., 50., 300., 10.), p("slope_n", "Slope length", 20., 5., 50., 1.), p("price", "Minimum price", 15., 0., 100., 1.), p("vol_n", "Volume average length", 21., 5., 50., 1.), p("vol", "Minimum average volume", 300000., 0., 5000000., 50000.),
             p("lh", "Consecutive lower highs", 3., 1., 6., 1.), p("hold", "Days held before the exit open", 3., 1., 10., 1.), p("slope_diff", "1 = slope as SMA minus SMA n bars ago (option)", 0., 0., 1., 1.)],
-        "wmny_dji_5_21m" => vec![p("fast", "Fast SMA (months)", 5., 2., 12., 1.), p("slow", "Slow SMA (months)", 21., 10., 40., 1.)],
+        "wmny_dji_5_21m" | "wmny_pe_5_21m" => vec![p("fast", "Fast SMA (months)", 5., 2., 12., 1.), p("slow", "Slow SMA (months)", 21., 10., 40., 1.)],
+        "wmny_engulf_stop" => vec![p("trail", "Trailing stop below the highest close, %", 7.7, 1., 25., 0.1), p("gap", "Bars between trades", 5., 0., 20., 1.)],
+        "wmny_willr_sma" => vec![p("opt1", "Entry %R length", 12., 2., 40., 1.), p("opt2", "Entry: %R was below", -70., -100., 0., 5.), p("opt3", "Entry trigger %R length", 4., 2., 40., 1.), p("opt4", "Entry trigger %R above", -100., -100., 0., 5.),
+            p("opt9", "Entry alert bars", 2., 1., 10., 1.), p("sma", "Exit average length", 10., 3., 100., 1.), p("exit_next_open", "1 = exit at the next open (option)", 0., 0., 1., 1.)],
+        "wmny_retrace" => vec![p("look", "Bars in each half of the higher-high test", 60., 10., 120., 5.), p("risk", "Maximum stop distance, %", 10., 2., 30., 1.)],
+        "wmny_pnf_ma" => vec![p("box", "Box size, % of price", 1., 0.25, 5., 0.25), p("fast", "Fast average (columns)", 5., 2., 20., 1.), p("slow", "Slow average (columns)", 10., 3., 40., 1.)],
         "wmny_nhnl_ratio" => vec![p("opt1", "Fast EMA", 7., 2., 20., 1.), p("opt2", "Slow EMA", 16., 5., 40., 1.), p("opt3", "Signal EMA", 2., 1., 10., 1.), p("opt4", "Long: ratio above", 0.4, 0., 1., 0.05), p("opt5", "Short: ratio below", 1., 0., 1., 0.05), p("opt6", "Close long: ratio below", 0.3, 0., 1., 0.05), p("opt7", "Close short: ratio above", 0.6, 0., 1., 0.05)],
         "wmny_nhnl_cci" => vec![p("opt1", "CCI length (long)", 6., 3., 30., 1.), p("opt2", "CCI length (short)", 6., 3., 30., 1.), p("opt4", "Long alert bars", 9., 1., 20., 1.), p("opt5", "Long: CCI below", -140., -300., 0., 10.), p("opt6", "Short alert bars", 4., 1., 20., 1.),
             p("opt7", "Short: CCI above", 30., -100., 300., 10.), p("opt8", "Close long: CCI above", 180., 0., 300., 10.), p("opt9", "Close short: CCI below", -130., -300., 0., 10.)],
@@ -176,6 +203,24 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     })
 }
 
+/// One-box-reversal point-and-figure chart on a logarithmic grid (high/low method): per day, the simple averages of the last
+/// `fast` / `slow` column midpoints, the unfinished column included.
+fn pnf_averages(h: &[f64], l: &[f64], size: f64, fast: usize, slow: usize) -> (Vec<f64>, Vec<f64>) {
+    let step = (1. + size).ln();
+    let (mut cols, mut f, mut s): (Vec<(bool, i64, i64)>, Vec<f64>, Vec<f64>) = (vec![], vec![], vec![]); // (rising, low box, high box)
+    for i in 0..h.len() {
+        let (hb, lb) = ((h[i].ln() / step).floor() as i64, (l[i].ln() / step).ceil() as i64);
+        match cols.last_mut() {
+            None => cols.push((true, hb.min(lb), hb)),
+            Some(c) if c.0 => if hb > c.2 { c.2 = hb; } else if lb < c.2 { let top = c.2; cols.push((false, lb, top - 1)); },
+            Some(c) => if lb < c.1 { c.1 = lb; } else if hb > c.1 { let bot = c.1; cols.push((true, bot + 1, hb)); },
+        }
+        let mean = |n: usize| if cols.len() < n { f64::NAN } else { cols[cols.len() - n..].iter().map(|c| ((c.1 + c.2) as f64 / 2. * step).exp()).sum::<f64>() / n as f64 };
+        f.push(mean(fast));
+        s.push(mean(slow));
+    }
+    (f, s)
+}
 /// a crosses above b at i (MetaStock Cross).
 fn up(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && a[i] > b[i] && a[i - 1] <= b[i - 1] && !a[i - 1].is_nan() && !b[i - 1].is_nan() }
 /// Least-squares slope of the last n values ending at i (MetaStock LinRegSlope, AIQ Slope).
@@ -387,6 +432,113 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             finish(&mut out, cur, x, to);
             out
         }
+        "wmny_engulf_stop" => {
+            let bull = |i: usize| i > 0 && c[i - 1] < o[i - 1] && c[i] > o[i] && o[i] < c[i - 1] && c[i] > o[i - 1];
+            let bear = |i: usize| i > 0 && c[i - 1] > o[i - 1] && c[i] < o[i] && o[i] > c[i - 1] && c[i] < o[i - 1];
+            let (keep, gap) = (1. - g("trail") / 100., g("gap").round() as usize);
+            let (mut out, mut cur, mut top, mut free) = (vec![], None::<Trade>, 0f64, from);
+            for i in from..to {
+                if let Some(t) = cur.take() {
+                    top = top.max(c[i]);
+                    let stopped = crate::connors::dm_gt(top * keep, c[i], c[i]);
+                    if stopped || bear(i) {
+                        out.push(done(t, i + 1, o[i + 1], i, if stopped { "trailing stop at the close: sold at the next open" } else { "bearish engulfing: sold at the next open" }));
+                        free = i + 1 + gap;
+                    } else { cur = Some(t); }
+                } else if i + 1 >= free && bull(i) {
+                    cur = Some(new_trade(1., i + 1, o[i + 1], "open"));
+                    top = o[i + 1];
+                }
+            }
+            finish(&mut out, cur, x, to);
+            out
+        }
+        "wmny_willr_sma" => {
+            let (w1, w3) = (willr(x, u("opt1")), willr(x, u("opt3")));
+            let en = alert(&w1.iter().map(|&v| crate::connors::dm_gt(g("opt2"), v, 100.)).collect::<Vec<_>>(), u("opt9"));
+            let m = avg(c, u("sma"));
+            let entry = |i: usize| en[i] && crate::connors::dm_gt(w3[i], g("opt4"), 100.);
+            let exit = |i: usize| crate::connors::dm_gt(m[i], c[i], c[i]);
+            if g("exit_next_open") > 0.5 {
+                by_open(x, from, to, |i, pos, _| if pos == 0 && entry(i) { Some(1) } else if pos == 1 && exit(i) { Some(0) } else { None })
+            } else {
+                open_in_close_out(x, from, to, |i| if entry(i) { 1 } else { 0 }, |i, _| exit(i))
+            }
+        }
+        "wmny_retrace" => {
+            let ema = |k: usize| crate::books::atm03::xavg(c, k);
+            let (e5, e10, e15, e50, e150) = (ema(5), ema(10), ema(15), ema(50), ema(150));
+            let (look, risk) = (u("look"), g("risk") / 100.);
+            let (mut out, mut cur) = (vec![], None::<(Trade, f64)>); // (trade, stop)
+            let mut pull: [Option<f64>; 2] = [None, None]; // pull-back extreme so far, long / short
+            let mut pend: Option<(f64, f64)> = None; // (direction, stop) for the next open
+            for i in 0..=to {
+                if let Some((d, stop)) = pend.take() {
+                    let px = o[i];
+                    if cur.is_none() && i >= from && d * (px - stop) > 0. && d * (px - stop) <= risk * px { cur = Some((new_trade(d, i, px, "open"), stop)); }
+                }
+                if let Some((t, stop)) = cur.take() {
+                    let d = t.dir;
+                    let far = if d > 0. { l[i] } else { h[i] };
+                    if d * (far - stop) < 0. {
+                        let px = if d * (o[i] - stop) < 0. { o[i] } else { stop };
+                        out.push(done(t, i, px, i, "stop beyond the pull-back"));
+                    } else if d * (e50[i] - e150[i]) < 0. && i < to {
+                        out.push(done(t, i + 1, o[i + 1], i, "50-day EMA crossed the 150-day EMA"));
+                    } else { cur = Some((t, stop)); }
+                }
+                if i == to || i < 150.max(2 * look) { continue; }
+                for (k, d) in [(0usize, 1.0f64), (1, -1.0)] {
+                    let trend = d * (e150[i] - e150[i - 1]) > 0. && d * (e50[i] - e150[i]) > 0.;
+                    if !trend { pull[k] = None; continue; }
+                    let far = if d > 0. { l[i] } else { h[i] };
+                    let crossed = |a: &[f64], b: &[f64], s: f64| s * (a[i] - b[i]) > 0. && s * (a[i - 1] - b[i - 1]) <= 0.;
+                    if pull[k].is_none() && crossed(&e5, &e15, -d) {
+                        let half = |end: usize| (hh(h, end, look), ll(l, end, look));
+                        let (now, before) = (half(i), half(i - look));
+                        if d * (now.0 - before.0) > 0. && d * (now.1 - before.1) > 0. { pull[k] = Some(far); }
+                    }
+                    if let Some(ext) = pull[k] {
+                        let ext = if d > 0. { ext.min(far) } else { ext.max(far) };
+                        pull[k] = Some(ext);
+                        if crossed(&e5, &e10, d) { pend = Some((d, ext)); pull[k] = None; }
+                    }
+                }
+            }
+            finish(&mut out, cur.map(|z| z.0), x, to);
+            out
+        }
+        "wmny_pe_5_21m" => {
+            let (Some(eps), Some(price)) = (super::full_series("SHIL_EPS4Q"), super::full_series("SPCOMP_M")) else { return Some(vec![]) };
+            let ends: Vec<usize> = (0..n).filter(|&i| i + 1 < n && month(&x.r[i + 1].date) != month(&x.r[i].date)).collect();
+            if ends.is_empty() { return Some(vec![]); }
+            // P/E at each month end, from the series' own history (so no 10 years of bars are needed)
+            let first = month(&x.r[ends[0]].date);
+            let pe_at = |date: &str| -> f64 {
+                let e: Vec<f64> = eps.range(..date.to_string()).rev().take(40).map(|z| *z.1).collect();
+                let p = price.range(..date.to_string()).next_back().map_or(f64::NAN, |z| *z.1);
+                if e.len() < 40 { f64::NAN } else { p / (e.iter().sum::<f64>() / 40.) }
+            };
+            let mut dates: Vec<String> = price.range(..x.r[ends[0]].date.clone()).rev().map(|z| z.0.clone()).filter(|d| month(d) < first).take(u("slow") + 1).collect();
+            dates.reverse();
+            let pad = dates.len();
+            // month m's value is the one known at its last bar: everything dated before that bar
+            let pe: Vec<f64> = dates.iter().map(|d| pe_at(d)).chain(ends.iter().map(|&i| pe_at(&x.r[i].date))).collect();
+            let (f, s) = (avg(&pe, u("fast")), avg(&pe, u("slow")));
+            let (mut out, mut cur) = (vec![], None::<Trade>);
+            for (k, &i) in ends.iter().enumerate() {
+                let k = k + pad;
+                if i < from || i > to { continue; }
+                if cur.is_none() && up(&f, &s, k) { cur = Some(new_trade(1., i, c[i], "close")); }
+                else if cur.is_some() && up(&s, &f, k) { out.push(done(cur.take().unwrap(), i, c[i], i, "P/E 5-month SMA crossed below 21-month SMA")); }
+            }
+            finish(&mut out, cur, x, to);
+            out
+        }
+        "wmny_pnf_ma" => {
+            let (f, s) = pnf_averages(h, l, g("box") / 100., u("fast"), u("slow"));
+            by_open(x, from, to, |i, pos, _| if pos == 0 && up(&f, &s, i) { Some(1) } else if pos == 1 && up(&s, &f, i) { Some(0) } else { None })
+        }
         "wmny_nhnl_ratio" | "wmny_nhnl_cci" => {
             let names: &[&str] = if twin_nse { NHNL_NSE } else { &["NASDAQ_NEW_HIGHS", "NASDAQ_NEW_LOWS"] };
             let (Some(nh), Some(nl)) = (x.series(names[0]), x.series(names[1])) else { return Some(vec![]) };
@@ -465,6 +617,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn one_box_reversal_starts_a_new_column() {
+        // 1% boxes: up to 110, one box and more down, then up again: three columns, so a 3-column average exists only on the last day
+        let (h, l) = ([100.0, 110.0, 110.0, 112.0], [99.0, 108.0, 106.0, 110.0]);
+        let (f, _) = super::pnf_averages(&h, &l, 0.01, 3, 4);
+        assert!(f[1].is_nan() && f[2].is_nan() && !f[3].is_nan());
+    }
     use super::*;
     use crate::Row;
     fn ctx(b: &[(f64, f64, f64, f64)]) -> Vec<Row> {

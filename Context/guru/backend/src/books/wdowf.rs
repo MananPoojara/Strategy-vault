@@ -29,11 +29,19 @@ const PLAN_RULES: [&str; 11] = [SIGNALS[0], SIGNALS[1], SIGNALS[2], SIGNALS[3], 
 const REV_RULES: [&str; 7] = [SIGNALS[0], SIGNALS[1], SIGNALS[2], SIGNALS[3], SIGNALS[4], SIGNALS[5],
     "X|Hold until the opposite Reversal Signal, then reverse (no stops) - the book's Plan #1, which it does NOT recommend"];
 
+// the stocks signals and plan (p.235: identical), plus the three commodity lines
+const COMMODITY_RULES: [&str; 14] = [
+    "F|\"One-Way Formula in commodities is identical to the procedure in stocks except: 1. Daily data is used instead of weekly. 2. The Profit Factor (PF) is based on average margin requirements instead of square roots\" p.235",
+    SIGNALS[0], SIGNALS[1], SIGNALS[2], SIGNALS[3], SIGNALS[4], SIGNALS[5], PLAN[0], PLAN[1], PLAN[2], PLAN[3], PLAN[4],
+    "X|\"The Profit Factor is simply 30% of the basic margin\"; Fund L / Fund S schedules as in stocks p.239-240",
+    "F|\"We do not enter into any new trade after the 20th of the month preceding the Delivery Month\"; \"We close out any open trade at the closing price of the day before the Delivery Month\" p.236-237",
+];
+
 const PLAN_NOTE: &str = "Stock procedure on the index (instrument swap): weekly bars built from the daily rows (Mon-Sun weeks; the last, possibly incomplete, week counts). Up to 4 lots (L1, L2, S1, S2) are held at once, each reported as its own trade with weight 1 (per-lot return), so trades OVERLAP and the equity curve is not meaningful - use trade statistics. Lot returns are on equal capital per lot (the book: four equal parts). PF: the printed table (1.5..150) used literally; above 150 the same rule extended with its stated derivation (row prices (PF-0.25)^2, PF steps of 1/2) - an extrapolation, since the book's table stops at $150. Stop/target offsets are exact multiples of PF (the table rounds to $1/8). Stops are checked on daily bars from the day after entry; paper profit uses daily highs (lows for shorts) and a new stop applies from the next day; stop before target on one day; a gap through a level fills at the open. Book silent (necessary assumptions): at the data start the Maintrend is unknown, so Maintrend Low/High are measured from the first bar and the first Reversal Signal in either direction starts trading; a newer Preliminary Signal replaces an older one; equal-range ties are taken at the earliest week. India: same weekly rules on NIFTY (rupee prices into the square-root table).";
 
 const REV_NOTE: &str = "Reversal Signals only, whole capital, stop-and-reverse - the One-Way signal engine without the Operating Plan (Gains in Grains Plan #1, which Dunnigan tested and rejected as an operating plan: \"It is not good practice to buy and then sit back and do nothing until a sell signal appears\", p.224). Included to show the signals alone; NOT the book's recommended plan. Weekly bars, entries at the week's close; one position at a time.";
 
-const COMMODITY_GAP: &str = "Commodity procedure = the Operating Plan on daily bars with fixed per-commodity cents (Table 2.1, printed p.242: wheat PF 5c; soybeans and others likewise), so no margin history is needed (R4 #743). Still held: (1) it is the same plan of up to four lots (Fund L, Fund S) as the stock card, whose account stays held (more than 4 unstated choices); (2) the book trades dated delivery months (get bearings from the prior option, no new trade after the 20th, close the day before the delivery month) and no individual contracts are held, only continuous series.";
+const COMMODITY_NOTE: &str = "UNVERIFIED (R4 #1219). Daily bars, four lots as on the stocks Operating Plan card; PF per market from Table 2.1 (wheat 5c, corn 3 5/8c, oats 2 3/8c, soybeans 7 1/4c, bean oil 50 points, meal $2.40, cotton 60 points); the later steps are the printed fractions of PF (the table rounds them to eighths). Data adaptation (#793): a continuous back-adjusted series, not dated options, so the three delivery-month rules of p.236-237 are not applied; no split closes. The margins are those of 1957, so today the stops are small against the daily range.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, status, rules, notes| StrategyDef {
@@ -44,11 +52,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![
         d("wdowf_plan", "One-Way Formula · stocks Operating Plan (4 lots, weekly)", "Long/Short", Live, &PLAN_RULES, PLAN_NOTE),
         d("wdowf_reversal", "One-Way Formula · Reversal Signals only (no Operating Plan)", "Long/Short", Live, &REV_RULES, REV_NOTE),
-        d("wdowf_commodity", "One-Way Formula · commodities (daily, margin-based PF)", "Long/Short", NeedsData(COMMODITY_GAP), &[
-            "F|\"One-Way Formula in commodities is identical to the procedure in stocks except: 1. Daily data is used instead of weekly. 2. The Profit Factor (PF) is based on average margin requirements instead of square roots\" p.235",
-            "X|\"The Profit Factor is simply 30% of the basic margin\"; Fund L / Fund S schedules as in stocks p.239-240",
-            "F|\"We do not enter into any new trade after the 20th of the month preceding the Delivery Month\"; \"We close out any open trade at the closing price of the day before the Delivery Month\" p.236-237",
-        ], COMMODITY_GAP),
+        d("wdowf_commodity", "One-Way Formula · commodities (daily, margin-based PF)", "Long/Short", Live, &COMMODITY_RULES, COMMODITY_NOTE),
     ]
 }
 
@@ -56,7 +60,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     match id {
         "wdowf_plan" => Some(("wdowf", "Dunnigan One-Way Formula", "Stocks Operating Plan (book)")),
         "wdowf_reversal" => Some(("wdowf", "Dunnigan One-Way Formula", "Reversal signals only")),
-        "wdowf_commodity" => Some(("wdowf", "Dunnigan One-Way Formula", "Commodities · held")),
+        "wdowf_commodity" => Some(("wdowf", "Dunnigan One-Way Formula", "Commodities (daily)")),
         _ => None,
     }
 }
@@ -67,6 +71,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "wdowf_plan" | "wdowf_reversal" => Some(vec![daily]),
         _ => None,
     }
+}
+
+/// Table 2.1 column 1 (printed p.242), in the quote units of our series: grains and soybean oil, cotton in cents; meal in US$.
+const COMMODITY_PF: [(&str, f64); 7] = [("&ZW", 5.0), ("&ZC", 3.625), ("&ZO", 2.375), ("&ZS", 7.25), ("&ZL", 0.50), ("&ZM", 2.40), ("&CT", 0.60)];
+
+fn commodity_pf(x: &Ctx) -> Option<f64> {
+    let m = crate::futures::ctx_market(x)?;
+    COMMODITY_PF.iter().find(|c| c.0 == m.sym).map(|c| c.1)
 }
 
 /// Printed "Operating Plan in Stocks" price column (Stocks-17); PF = 1.5 + 0.5 * row.
@@ -113,8 +125,8 @@ enum Fund { L, S }
 struct Lot { t: Trade, fund: Fund, pf: f64, best: f64, stop: f64 }
 
 impl Lot {
-    fn new(dir: f64, i: usize, px: f64, fund: Fund, plan: bool, why: &str) -> Lot {
-        let pf = pf(px);
+    fn new(dir: f64, i: usize, px: f64, fund: Fund, plan: bool, why: &str, fixed: Option<f64>) -> Lot {
+        let pf = fixed.unwrap_or_else(|| pf(px));
         Lot {
             t: Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: px, reason: why.to_string(), entry_kind: "close", signal_i: i, open: false, exits: vec![] },
             fund, pf, best: 0.0, stop: if plan { px - dir * pf } else { f64::NAN },
@@ -158,7 +170,8 @@ impl Lot {
 }
 
 /// Swing + signal engine. `plan` = full Operating Plan (4 lots, stops); else Reversal-only stop-and-reverse.
-pub fn engine(x: &Ctx, from: usize, to: usize, daily: bool, plan: bool) -> Vec<Trade> {
+/// `fixed` = the commodity Profit Factor (Table 2.1); None = the stock price table.
+pub fn engine(x: &Ctx, from: usize, to: usize, daily: bool, plan: bool, fixed: Option<f64>) -> Vec<Trade> {
     let b = bars(x, to, daily);
     let n = b.len();
     let rng = |k: usize| b[k].h - b[k].l;
@@ -242,7 +255,7 @@ pub fn engine(x: &Ctx, from: usize, to: usize, daily: bool, plan: bool) -> Vec<T
             for mut l in lots.drain(..) { l.close(day, wk_close, "Reversal Signal"); out.push(l.t); }
             if started && day < to {
                 let why = if reversed > 0 { "Reversal Buy (L1)" } else { "Reversal Sell (L1)" };
-                lots.push(Lot::new(reversed as f64, day, wk_close, Fund::L, plan, why));
+                lots.push(Lot::new(reversed as f64, day, wk_close, Fund::L, plan, why, fixed));
             }
             last_buy = wk_close;
         }
@@ -321,7 +334,7 @@ pub fn engine(x: &Ctx, from: usize, to: usize, daily: bool, plan: bool) -> Vec<T
                 let fund = if nl < 2 { Some(Fund::L) } else if ns < 2 { Some(Fund::S) } else { None };
                 if let (true, Some(f)) = (progressive, fund) {
                     let tag = if f == Fund::L { "Fund L" } else { "Fund S" };
-                    lots.push(Lot::new(dir, day, wk_close, f, true, &format!("{why} ({tag})")));
+                    lots.push(Lot::new(dir, day, wk_close, f, true, &format!("{why} ({tag})"), fixed));
                     last_buy = wk_close;
                 }
             }
@@ -334,9 +347,11 @@ pub fn engine(x: &Ctx, from: usize, to: usize, daily: bool, plan: bool) -> Vec<T
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !matches!(id, "wdowf_plan" | "wdowf_reversal") || from > to || to >= x.r.len() { return None; }
+    if from > to || to >= x.r.len() { return None; }
+    if id == "wdowf_commodity" { return Some(commodity_pf(x).map_or(vec![], |pf| engine(x, from, to, true, true, Some(pf)))); }
+    if !matches!(id, "wdowf_plan" | "wdowf_reversal") { return None; }
     let daily = p.get("daily").copied().unwrap_or(0.0) >= 0.5;
-    Some(engine(x, from, to, daily, id == "wdowf_plan"))
+    Some(engine(x, from, to, daily, id == "wdowf_plan", None))
 }
 
 #[cfg(test)]

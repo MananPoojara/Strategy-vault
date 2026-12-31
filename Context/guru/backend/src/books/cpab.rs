@@ -197,6 +197,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     ];
     if id == DBH { return Some(vec![p("far", "All-time high at most this far above the breakout price, % (PDF p.142: median 20, average 31)", 31., 20., 31., 11.)]); }
     if [BBU, BBD, BTU, BTD].contains(&id) { return Some(vec![p("target", "Target: 0 = as above, 1 = pattern height added to the highest high, short: taken from the lowest low (Bulkowski, Encyclopedia of Chart Patterns, D012490 PDF pp.35-51, 87-101)", 0., 0., 1., 1.)]); }
+    if id == HSBA || id == HSBY { return Some(vec![p("target", "Profit target, % above the entry: 0 = measure rule; 10 = Bulkowski, Visual Guide (D010799 PDF p.215)", 0., 0., 10., 10.)]); }
     match id { CT => Some(both(0.)), CTN => Some(both(2.)), DBR => Some(vec![p("gain", "Least gain from the breakout price to resistance worth trading, %", 0., 0., 50., 1.)]), _ => None }
 }
 
@@ -413,7 +414,8 @@ fn double(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
 }
 
 /// Head-and-shoulders bottoms; the top cards are the same steps on negated prices.
-fn hs(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn hs(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let pct = p.get("target").copied().unwrap_or(0.) / 100.; // HSBA and HSBY only; 0 = measure rule
     let s: f64 = if id == HST || id == HSTB { -1. } else { 1. };
     let busted = id == HSBB || id == HSTB;
     let dir = if busted { -s } else { s };
@@ -427,7 +429,7 @@ fn hs(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let mut pos: Option<(usize, f64, Option<f64>, usize)> = None;
     let mut out = Vec::new();
     for t in from..=to {
-        if let Some((a, stop, tgt)) = order.take() { pos = Some((t, stop, tgt, a)); }
+        if let Some((a, stop, tgt)) = order.take() { pos = Some((t, stop, if pct > 0. { Some(x.o[t] * (1. + pct)) } else { tgt }, a)); }
         if let Some((e, stop, tgt, a)) = pos {
             let beyond = |p: f64| if dir > 0. { x.h[t] >= p } else { x.l[t] <= p };
             let hit = if dir * x.o[t] <= dir * stop { Some((x.o[t], "stop")) } else if tgt.map_or(false, |g| dir * x.o[t] >= dir * g) { Some((x.o[t], "target")) } // open past the target first (R4 #910)
@@ -481,7 +483,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if (id == CT || id == CTN) && from < to && to < x.r.len() { return countertrend(id, x, from, to, p); }
     if [BBU, BBD, BBB, BTB, BTU, BTS, BTD].contains(&id) && from < to && to < x.r.len() { return Some(broad(id, x, from, to, p)); }
     if [DBH, DBR, DBB, DTB].contains(&id) && from < to && to < x.r.len() { return Some(double(id, x, from, to, p)); }
-    if [HSBA, HSBY, HSBB, HSTB, HST].contains(&id) && from < to && to < x.r.len() { return Some(hs(id, x, from, to)); }
+    if [HSBA, HSBY, HSBB, HSTB, HST].contains(&id) && from < to && to < x.r.len() { return Some(hs(id, x, from, to, p)); }
     if id == BBM && from < to && to < x.r.len() { return Some(busted_big_m(x, from, to)); }
     if (id != ID && id != BW && id != BWE) || from >= to || to >= x.r.len() { return None; }
     // the big W is the big M upside down: the same steps on negated prices
@@ -678,17 +680,24 @@ mod tests {
 
     #[test]
     fn head_and_shoulders_breakouts_trade_and_bust() {
-        let go = |legs: &[(f64, i32)], id: &str| {
+        let go_with = |legs: &[(f64, i32)], id: &str, p: &Params| {
             let mut c: Vec<f64> = vec![100.; 3];
             for (end, n) in legs { let last = *c.last().unwrap(); for i in 1..=*n { c.push(last + (end - last) * i as f64 / *n as f64); } }
             let r: Vec<Row> = c.iter().enumerate().map(|(i, v)| Row { ticker: "basket:us_sp500:XYZ".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: *v, high: *v + 0.1, low: *v - 0.1, close: *v, volume: None }).collect();
             let x = Ctx::new(&r, &r, &[]);
-            run(id, &x, 0, r.len() - 1, &Params::new()).unwrap()
+            run(id, &x, 0, r.len() - 1, p).unwrap()
         };
+        let go = |legs: &[(f64, i32)], id: &str| go_with(legs, id, &Params::new());
         // shoulders 80, head 74, armpits 88 and 87, breakout then target
         let up = [(80., 10), (88., 8), (74., 8), (87., 8), (80.5, 8), (110., 40)]; // slow enough that the neckline is not crossed inside the 5 confirming bars
+        let ten: Params = [("target".to_string(), 10.)].into_iter().collect();
         let t = go(&up, HST);
         assert!(t.is_empty());
+        // a flat year first, so HSBY takes it: the 10% option sells nearer than the measure rule
+        let year = [(100., 260), (80., 10), (88., 8), (74., 8), (87., 8), (80.5, 8), (110., 40)];
+        let ten: Params = [("target".to_string(), 10.)].into_iter().collect();
+        let (m, n) = (go(&year, HSBY), go_with(&year, HSBY, &ten));
+        assert!((1.1..1.11).contains(&(n[0].exit_px / n[0].legs[0].px)) && m[0].exit_px > n[0].exit_px, "{} {}", m[0].exit_px, n[0].exit_px);
         let fail = [(80., 10), (88., 8), (74., 8), (87., 8), (80.5, 8), (89., 8), (60., 10)];
         let s = go(&fail, HSBB);
         assert!(s.len() == 1 && s[0].dir < 0., "{}", s.len());

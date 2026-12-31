@@ -84,7 +84,7 @@ const GAP_FIXED_WINDOW:&[&str]=&["cmtl2_supply_demand_volume","cmtl2_adv_volume_
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 // K6 (29 Dec 2026, R4 #1176; girules added by K4): these cards read a monthly series (one value per month, books::full_series), so the day-by-day
 // check does not fit it: a month missing inside the run refuses, and the run ends one month after the last value.
-const MONTHLY:&[(&str,&str)]=&[("mptae_govt_baa","BAA_M"),("mptae_comm_diff","MPTAE_COMM_M24"),("mptae_ctry_diff","MPTAE_CTRY_M24"),("girules_earnings_aaa","SPCOMP_M"),("girules_earnings_aaa","AAA_M"),("girules_credit_spread","BAA_M"),("weir_yield_composite","BAA_M"),("weir_yield_composite","AAA_M"),("skmi_pe10","SPCOMP_M")];
+const MONTHLY:&[(&str,&str)]=&[("mptae_govt_baa","BAA_M"),("mptae_comm_diff","MPTAE_COMM_M24"),("mptae_ctry_diff","MPTAE_CTRY_M24"),("girules_earnings_aaa","SPCOMP_M"),("wmny_pe_5_21m","SPCOMP_M"),("girules_earnings_aaa","AAA_M"),("girules_credit_spread","BAA_M"),("weir_yield_composite","BAA_M"),("weir_yield_composite","AAA_M"),("skmi_pe10","SPCOMP_M")];
 fn month(d:&str)->i32 {d[..4].parse::<i32>().unwrap_or(0)*12+d[5..7].parse::<i32>().unwrap_or(1)-1}
 fn month_text(m:i32)->String {format!("{:04}-{:02}",m.div_euclid(12),m.rem_euclid(12)+1)}
 /// The reason a run over `from`..=`to` (dates) cannot read the monthly series, if any.
@@ -109,6 +109,13 @@ fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static st
     if def.id=="mpts_ma10m_long"&&p.get("both").is_none_or(|v|*v<0.5) {required.retain(|n|*n!="DJ_INDUSTRIAL");} // row 1232
     if def.id=="ndbrm_nasdaq_ad" {let drop=if p.get("nyse").is_some_and(|v|*v>=0.5) {"NASDAQ_"} else {"NYSE_"}; required.retain(|n|!n.starts_with(drop));} // row 1270
     if def.id=="mpts_sp_cp_yield" {let drop=if p.get("disc").is_some_and(|v|*v>=0.5) {"BOU_CP3M"} else {"BOU_DISCOUNT"}; required.retain(|n|*n!=drop);} // row 1249
+    if def.id=="jsdow_capitulation" { // R4 #1267: each option trigger reads its own series
+        match p.get("trigger").map_or(0,|v|v.round() as u8) {
+            0=>{}
+            t=>{required.retain(|n|*n!="NYSE_COMP"&&(t==1||*n!="DJ_INDUSTRIAL"));
+                required.extend(match t {2=>&["VIX.Close"][..],3=>&["TRIN"],4=>&["NYSE_NEW_LOWS","NYSE_ADV_DEC.Advances","NYSE_ADV_DEC.Declines","NYSE_ADV_DEC.Unchanged"],_=>&[]});}
+        }
+    }
     crate::second::param_series(def.id,p,&mut required); // EP4 (K51): the XMKT column a parameter picks
     if crate::books::fixmix::has(def.id) {let held=crate::books::fixmix::funds(def.id,p);required.retain(|n|n.strip_prefix("ETF_").is_none_or(|t|held.iter().any(|h|t.split('.').next()==Some(h))));} // K4: only the funds of the chosen mix set the dates
     if def.id==books::ddiv::MIXES||def.id==books::bkmei_mix::ID {let held=if def.id==books::bkmei_mix::ID {books::bkmei_mix::funds(p)} else {books::ddiv::funds(p)};required.retain(|n|n.strip_prefix("ETF_").is_none_or(|t|held.iter().any(|h|t.split('.').next()==Some(h))));} // K5: the same for the chosen table
@@ -142,7 +149,7 @@ fn minute_path(ctx:&Ctx,def:&StrategyDef,p:&Params)->bool {crate::instrument_pol
 
 /// R4 #989: cards that decide on the FUT1 minutes in their own code (the #416 wrapper cards are fut1::applies).
 const FUT_READERS:&[&str]=&[
-    "aanto_trend_one", "acbff_fut_2hl_2", "acbff_fut_2hl_3", "acbff_fut_5c1_perp", "acbff_fut_5c_perp",
+    "aanto_trend_one", "tfcyu_gapfill", "acbff_fut_2hl_2", "acbff_fut_2hl_3", "acbff_fut_5c1_perp", "acbff_fut_5c_perp",
     "acbff_fut_rx_filter", "adtfl_orb5", "aktorb_orb5", "atm03_fut_or_rev", "atm04_fut_vomund",
     "atm10_fut_one_pct", "bbttw_fast_dance", "bellafiore_gman_pullback", "bk51362_m15", "bk51362_m30",
     "bytob_ten_oclock_bulls", "dmpub_epfft1", "dmpub_epfft5", "dmpub_fm4", "dmpub_poly4",
@@ -217,6 +224,8 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
             if let Some(last)=books::full_series(name).and_then(monthly_end) {ends.push((upto(&last),format!("{name} data (one month after its last value)")));}
         } else if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }
+    // R4 #1245: the release column stays finite for one release gap after the last report; this card ends on the report itself
+    if def.id=="kltmv_report_straddle" {if let Some(v)=ctx.series("EMPSIT") {ends.push(((1..v.len()).rev().find(|&i|v[i].is_finite()&&v[i]!=v[i-1]),"employment report dates (EMPSIT)".into()));}}
     for name in &end_series(ctx,def,p) {
         if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }

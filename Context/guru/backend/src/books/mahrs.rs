@@ -72,25 +72,31 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
-        "mahrs_covered_calls" => Some(vec![]),
+        "mahrs_covered_calls" => Some(vec![
+            ParamDef { key: "otm", label: "Strike at least this % above the close (0 = book; Fontanills: slightly out of the money, try 1)", def: 0., min: 0., max: 15., step: 0.5 },
+            ParamDef { key: "regime", label: "1 = hold and write only while the close is at or above its 200-day average (Fontanills, stable or rising market); the nearest monthly call is always under 45 days", def: 0., min: 0., max: 1., step: 1. },
+        ]),
         "mahrs_hy_stops" => Some(vec![ParamDef { key: "fill", label: "0 = same month-end value (book), 1 = next day's value", def: 0., min: 0., max: 1., step: 1. }]),
         _ => None,
     }
 }
 
 /// Options phase 2: covered call writing (p.161-163), one trade per monthly cycle; see the card note.
-pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
     use crate::options::{self as opt, Contract};
     if id != "mahrs_covered_calls" { return None; }
     let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
+    let otm = p.get("otm").copied().unwrap_or(0.) / 100.;
+    let regime = p.get("regime").copied().unwrap_or(0.) >= 0.5;
     let mut w = opt::Window::new(chain, x, 8);
     let mut out = Vec::new();
     let mut i = from;
     while i <= to {
+        if regime && !(i >= 199 && x.c[i] >= x.c[i - 199..=i].iter().sum::<f64>() / 200.) { i += 1; continue; }
         let today = opt::ymd(&x.r[i].date);
         let day = w.at(i);
         let pick = opt::expiries(day).into_iter().find(|&e| opt::ltd(x, e) > today).and_then(|e| {
-            opt::strikes(day, e, false).into_iter().find(|s| *s >= x.c[i]).map(|strike| Contract { expiry: e, put: false, strike })
+            opt::strikes(day, e, false).into_iter().find(|s| *s >= x.c[i] * (1. + otm)).map(|strike| Contract { expiry: e, put: false, strike })
         });
         let Some((c, px0)) = pick.and_then(|c| w.quote(i, c).and_then(|q| q.fill_close()).map(|v| (c, v))) else { i += 1; continue };
         let (j, mut pnl, why, open, marks) = opt::follow(&mut w, x, c, -1.0, i, px0, to, &mut |_| None);
