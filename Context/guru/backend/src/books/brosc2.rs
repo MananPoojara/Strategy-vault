@@ -10,6 +10,9 @@ const BOND: &str = "brosc_bond_rsi3";
 const GOLD: &str = "brosc_gold_cycle";
 const BLEV: &str = "brosc_bean_levels";
 const BCCI: &str = "brosc_bean_cci";
+const SP4: &str = "brosc_sp_4year";
+const OIL: &str = "brosc_beanoil_season";
+const STOCH: &str = "brosc_bond_stoch";
 const TURN: &str = "brosc_detrend_turn";
 const CROSS: &str = "brosc_detrend_cross";
 const EXTREME: &str = "brosc_detrend_extreme";
@@ -95,6 +98,25 @@ const BCCI_RULES: &[&str] = &[
 ];
 const BLEV_NOTE: &str = "Run on Norgate CBOT soybeans (&ZS, back-adjusted), 1977-2020; the book studied monthly charts 1961-90. The levels are read as dollars a bushel (the data is in cents); back-adjustment keeps price differences. The levels were computed from the 1973 high and the low after it, so trades near those years carry hindsight. Not printed, our choices: (1) MACD 26, 12, 9, printed for gold (p.118); (2) the exit is the one p.143 prints for bonds; (3) the protective stop is the price extreme since the last opposite oscillator signal; (4) in the weekly option the monthly condition is read from the last full month. The opposite signal also withdraws a waiting order (part of choice 2).";
 
+const SP4_RULES: &[&str] = &[
+    "F|Monthly S&P. 30-month CCI, its 8-month average (the Crossover), and the Detrend = CCI minus Crossover (p.151)",
+    "E|While the CCI is under its Crossover the Detrend falls below -90 and the CCI below zero; the CCI then crosses above the Crossover: buy above the high of that month (p.152)",
+    "X|Stop at the lowest low of that stretch. Exit on the opposite setup (Detrend above 90, CCI above zero, cross down): sell below the low of that month",
+];
+const SP4_NOTE: &str = "Run on Norgate CME S&P 500 futures (&SP, back-adjusted), 1982-2020; the book studied the cash index 1950-90, so its examples before 1982 are not covered. The book's rule that the low must be 32 months or more from the previous 4-year low is not applied: it needs cycle lows picked by eye. Not printed, our choices: (1) the exit is the mirror of the setup, as p.143 does for bonds; (2) the stop is the lowest low while the CCI was under its Crossover.";
+const OIL_RULES: &[&str] = &[
+    "F|Weekly soybean oil. 30-week CCI and its 8-week average, the Crossover (p.163). Seasonal months: lows January-April and August-November, highs March-May and July-November (pp.165, 167)",
+    "E|Long: the CCI reached -75 or lower (within 25 of -100), the price low is at most 2 weeks old and in a low month, the CCI crosses above its average: buy above the high of that week. Short: the CCI reached the Sell Line, the price high is at most 2 weeks old and in a high month, the CCI crosses below: sell below the low of that week, raised to the low of each later week that makes a higher high, working 4 weeks (pp.165-169)",
+    "X|Stop beyond the price extreme of the move; or the trigger of the opposite setup, which also opens the opposite position",
+];
+const OIL_NOTE: &str = "Run on Norgate CBOT soybean oil (&ZL, back-adjusted), 1977-2020; the book studied 1982-90. Not printed, our choices: (1) a position is left on the opposite seasonal pattern; (2) the stop is the price extreme while the CCI was on that side of its average; (3) the book also cancels the sell order if the price high is exceeded, which conflicts with its raising the order in a rising market: we raise the order and the stop. The raising rule is applied to shorts only, as printed.";
+const STOCH_RULES: &[&str] = &[
+    "F|Weekly Treasury bonds. Slow stochastic %K: 100 x (3-week sum of close minus 10-week low) / (3-week sum of the 10-week range) (p.181, appendix 3); option 20 weeks",
+    "E|%K is below 20 (20-week version: below 30, after being above 70) and turns up: buy above the high of that week (p.183)",
+    "X|Stop at the lowest low since %K fell below the line; or %K above 80 (20-week: 70) turns down and price breaks that week's low",
+];
+const STOCH_NOTE: &str = "Run on Norgate CBOT T-bond futures (&ZB, back-adjusted), 1977-2020. Long only: the book says the 10-week stochastic does not confirm tops by itself. The book's 12 to 28 week distance from the previous cycle low is not applied: it needs cycle lows picked by eye. Not printed, our choice: the exit is the mirror setup, as p.143 does for bonds.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef { id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: "brosc", rules, notes, claim: None };
     let mut v = vec![
@@ -107,18 +129,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
     v.push(d(BLEV, "Soybean tops and bottoms from the monthly MACD detrend lines", "Ch.7 Three dimensional analysis (soybeans)", "Long/Short", Status::Live, BLEV_RULES, BLEV_NOTE));
     v.push(d(BCCI, "Soybean Primary Cycle turns with the 40-day CCI and 8-day RSI", "Ch.7 Three dimensional analysis (soybeans)", "Long/Short",
         Status::NotTestable("held, R4 #240: entry and protective stop on one day in unknown order in 41 of 561 trades (7.3%) on &ZS daily bars"), BCCI_RULES, ""));
+    v.push(d(SP4, "S&P 4-year cycle bottoms with the 30-month CCI", "Ch.11 Commodity Channel Index", "Long", Status::Live, SP4_RULES, SP4_NOTE));
+    v.push(d(OIL, "Soybean oil seasonal turns with the 30-week CCI", "Ch.11 Commodity Channel Index", "Long/Short", Status::Live, OIL_RULES, OIL_NOTE));
+    v.push(d(STOCH, "T-bond Primary Cycle bottoms with the weekly slow stochastic", "Ch.12 Stochastic", "Long", Status::Live, STOCH_RULES, STOCH_NOTE));
     v
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let f = ("brosc_cycle", "Bressert oscillator cycle turns");
     if let Some(y) = YEN.iter().find(|y| y.0 == id) { return Some((f.0, f.1, y.2)); }
-    match id { BLEV => Some((f.0, f.1, "Monthly MACD detrend levels, soybeans")), BCCI => Some((f.0, f.1, "40-day CCI with RSI, soybeans")), BOND => Some((f.0, f.1, "Smoothed 3-day RSI, T-bonds")), GOLD => Some((f.0, f.1, "MACD detrend, weekly gold")), _ => None }
+    match id { SP4 => Some((f.0, f.1, "30-month CCI, S&P")), OIL => Some((f.0, f.1, "30-week CCI, soybean oil")), STOCH => Some((f.0, f.1, "Slow stochastic, T-bonds")), BLEV => Some((f.0, f.1, "Monthly MACD detrend levels, soybeans")), BCCI => Some((f.0, f.1, "40-day CCI with RSI, soybeans")), BOND => Some((f.0, f.1, "Smoothed 3-day RSI, T-bonds")), GOLD => Some((f.0, f.1, "MACD detrend, weekly gold")), _ => None }
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| Some(vec![ParamDef { key, label, def, min, max, step }]);
     match id {
         GOLD => p("wait", "Weeks the buy order stays working (book: by the second)", 2., 1., 4., 1.),
         BLEV => p("weekly", "Entry chart: 0 monthly, 1 weekly", 0., 0., 1., 1.),
+        OIL => p("sell", "CCI Sell Line (book: above 100, most often above 225)", 100., 100., 225., 125.),
+        STOCH => p("len", "Stochastic weeks (10 or 20)", 10., 10., 20., 10.),
         CROSS => p("wait", "Weeks the order stays working (book: by the fifth)", 5., 1., 8., 1.),
         Y310 => p("sell", "Sell line (first or second printed line)", 1.29, 1.29, 2.44, 1.15),
         _ => None,
@@ -134,6 +161,8 @@ pub enum Ev {
     Out { up: bool, lvl: f64 },
     /// The oscillator turned: withdraw the orders of the other direction (buy and short cover when `down`).
     Turn { down: bool },
+    /// Move a waiting sell order (or a long's exit order) up to `lvl`, and the sell order's protective stop to `stop`.
+    Raise { lvl: f64, stop: f64 },
 }
 
 /// Works the orders on daily bars. `ev[i]` takes effect from day i+1.
@@ -168,6 +197,10 @@ pub fn work(x: &Ctx, from: usize, to: usize, ev: &[Vec<Ev>]) -> Vec<Trade> {
             match *e {
                 Ev::Enter { up, lvl, stop, until } => order[usize::from(!up)] = Some((lvl, stop, until)),
                 Ev::Out { up, lvl } => if pos.side() == if up { 1. } else { -1. } { out[usize::from(!up)] = Some(lvl) },
+                Ev::Raise { lvl, stop } => {
+                    if let Some(o) = order[1].as_mut() { o.0 = o.0.max(lvl); o.1 = o.1.max(stop); }
+                    out[0] = out[0].map(|v| v.max(lvl));
+                }
                 Ev::Turn { down } => { let k = usize::from(!down); order[k] = None; out[1 - k] = None; }
             }
         }
@@ -309,6 +342,103 @@ fn bean_cci_events(x: &Ctx, to: usize) -> Vec<Vec<Ev>> {
     ev
 }
 
+fn sp4_events(x: &Ctx, to: usize) -> Vec<Vec<Ev>> {
+    let mo = months(x, to);
+    let col = |f: fn(&Bar) -> f64| mo.iter().map(f).collect::<Vec<_>>();
+    let c = super::whqcci::cci(&col(|b| b.3), &col(|b| b.4), &col(|b| b.5), 30);
+    let cx = sma(&c, 8);
+    let mut ev = vec![vec![]; to + 1];
+    let mut start = 0;
+    for m in 1..mo.len() {
+        if !(cx[m].is_finite() && cx[m - 1].is_finite()) { continue; }
+        let s = signal(&c, Some(&cx), m);
+        if s == 0 { continue; }
+        let side = f64::from(s);
+        // the stretch on the other side of the Crossover, ending last month
+        let far = (start..m).filter(|&k| cx[k].is_finite()).any(|k| side * (c[k] - cx[k]) < -90.);
+        let zero = (start..m).any(|k| side * c[k] < 0.);
+        if start > 0 && far && zero {
+            if s > 0 {
+                ev[mo[m].1].push(Ev::Enter { up: true, lvl: mo[m].3, stop: extreme(&mo, start, m, true), until: usize::MAX });
+            } else {
+                ev[mo[m].1].push(Ev::Out { up: true, lvl: mo[m].4 });
+            }
+        }
+        // the other direction's waiting order ends here
+        ev[mo[m].1].insert(0, Ev::Turn { down: s < 0 });
+        start = m;
+    }
+    ev
+}
+
+fn oil_events(x: &Ctx, to: usize, sell: f64) -> Vec<Vec<Ev>> {
+    let wk = bars(x, to, true);
+    let col = |f: fn(&Bar) -> f64| wk.iter().map(f).collect::<Vec<_>>();
+    let c = super::whqcci::cci(&col(|b| b.3), &col(|b| b.4), &col(|b| b.5), 30);
+    let cx = sma(&c, 8);
+    let month = |w: usize, at: usize| x.r[wk[w].0..=wk[w].1].iter().enumerate()
+        .max_by(|a, b| { let v = |i: usize| if at == 0 { -x.l[wk[w].0 + i] } else { x.h[wk[w].0 + i] }; v(a.0).total_cmp(&v(b.0)) })
+        .map_or(0, |(_, r)| r.date[5..7].parse::<u32>().unwrap_or(0));
+    let mut ev = vec![vec![]; to + 1];
+    let mut start = 0;
+    // a working sell order: (last week, level, stop)
+    let mut sellw: Option<(usize, f64, f64)> = None;
+    for w in 1..wk.len() {
+        if let Some((last, lvl, stop)) = sellw {
+            if w <= last && wk[w].3 > wk[w - 1].3 {
+                let v = (lvl.max(wk[w].4), stop.max(wk[w].3));
+                ev[wk[w].1].push(Ev::Raise { lvl: v.0, stop: v.1 });
+                sellw = Some((last, v.0, v.1));
+            }
+        }
+        if !(cx[w].is_finite() && cx[w - 1].is_finite()) { continue; }
+        let s = signal(&c, Some(&cx), w);
+        if s == 0 { continue; }
+        let up = s > 0;
+        let osc = (start..w).map(|k| c[k]).filter(|v| v.is_finite()).fold(if up { f64::INFINITY } else { f64::NEG_INFINITY }, |a, v| if up { a.min(v) } else { a.max(v) });
+        let stop = extreme(&wk, start, w, up);
+        // the latest week of the stretch that holds the price extreme
+        let k = (start..=w).rev().find(|&k| if up { wk[k].4 <= stop } else { wk[k].3 >= stop }).unwrap_or(w);
+        let m = month(k, usize::from(!up));
+        let ok = start > 0 && w - k <= 2 && if up { osc <= -75. && matches!(m, 1..=4 | 8..=11) } else { osc >= sell && matches!(m, 3..=5 | 7..=11) };
+        let until = if up { usize::MAX } else { until(&wk, w, 4) };
+        sellw = (!up && ok).then_some((w + 4, wk[w].4, stop));
+        signal_at(&mut ev, &wk[w], up, ok.then_some((stop, until)));
+        start = w;
+    }
+    ev
+}
+
+/// Slow %K over `n` bars: 3-bar sums of close-minus-low and of the range.
+fn slow_k(bs: &[Bar], n: usize) -> Vec<f64> {
+    let part: Vec<(f64, f64)> = (0..bs.len()).map(|w| {
+        if w + 1 < n { return (f64::NAN, f64::NAN); }
+        let (h, l) = (extreme(bs, w + 1 - n, w, false), extreme(bs, w + 1 - n, w, true));
+        (bs[w].5 - l, h - l)
+    }).collect();
+    (0..bs.len()).map(|w| if w < 2 { f64::NAN } else { 100. * part[w - 2..=w].iter().map(|p| p.0).sum::<f64>() / part[w - 2..=w].iter().map(|p| p.1).sum::<f64>() }).collect()
+}
+
+fn stoch_events(x: &Ctx, to: usize, n: usize) -> Vec<Vec<Ev>> {
+    let wk = bars(x, to, true);
+    let k = slow_k(&wk, n);
+    let (buy, sell) = if n == 10 { (20., 80.) } else { (30., 70.) };
+    let mut ev = vec![vec![]; to + 1];
+    // week %K last fell below the Buy Line; whether it has been above the Sell Line since the last buy setup
+    let (mut start, mut high) = (0, false);
+    for w in 2..wk.len() {
+        if k[w] < buy && !(k[w - 1] < buy) { start = w; }
+        high |= k[w] > sell;
+        let turn = signal(&k, None, w);
+        if turn > 0 && k[w - 1] < buy && start > 0 && (n == 10 || high) {
+            ev[wk[w].1].push(Ev::Enter { up: true, lvl: wk[w].3, stop: extreme(&wk, start, w, true), until: usize::MAX });
+            high = false;
+        }
+        if turn < 0 && k[w - 1] > sell { ev[wk[w].1].extend([Ev::Turn { down: true }, Ev::Out { up: true, lvl: wk[w].4 }]); }
+    }
+    ev
+}
+
 /// Oscillator signal at week w: +1 up, -1 down, 0 none. `cross` = crossing of the average, else a turn of the line.
 fn signal(d: &[f64], cx: Option<&[f64]>, w: usize) -> i8 {
     let (up, down) = match cx {
@@ -374,7 +504,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let ev = if id == GOLD { gold_events(x, to, p.get("wait").copied().unwrap_or(2.).max(1.) as usize) }
         else if YEN.iter().any(|y| y.0 == id) { yen_events(id, x, to, p) }
         else if id == BLEV { bean_levels_events(x, to, p.get("weekly").copied().unwrap_or(0.) >= 0.5) }
-        else if id == BCCI { bean_cci_events(x, to) } else { return None };
+        else if id == BCCI { bean_cci_events(x, to) }
+        else if id == SP4 { sp4_events(x, to) }
+        else if id == OIL { oil_events(x, to, p.get("sell").copied().unwrap_or(100.)) }
+        else if id == STOCH { stoch_events(x, to, if p.get("len").copied().unwrap_or(10.) >= 15. { 20 } else { 10 }) } else { return None };
     Some(work(x, from, to, &ev))
 }
 
