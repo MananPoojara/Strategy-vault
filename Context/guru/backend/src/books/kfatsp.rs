@@ -6,6 +6,10 @@ use crate::books::kaaep::{atr, stochastic};
 use crate::spread::{self, Leg};
 
 pub const PAIR: &str = "kfat_stoch_pairs";
+/// The ratio-trend rule of Chapter 5: Dell / Hewlett-Packard shares, and platinum / gold futures (leg 2 by futures::LEG2).
+pub const RATIO: &str = "kfat_ratio_trend";
+pub const PLGC: &str = "kfat_ratio_plgc";
+const DELL: (&str, &str, &str, &str) = ("DELL-201310", "us_sp500_past", "HPQ", "us_sp500");
 /// (leg 1, its basket, leg 2, its basket). Leg 1 has the fixed share count. 0-2 airlines (AMR is not held), 3-12 home builders.
 pub const PAIRS: &[(&str, &str, &str, &str)] = &[
     ("LCC-201312", "us_russell2000_past", "CAL-201009", "us_russell2000_past"),
@@ -18,14 +22,14 @@ pub const PAIRS: &[(&str, &str, &str, &str)] = &[
     ("KBH", "us_sp500_past", "HOV", "us_russell2000_past"), ("TOL", "us_russell2000_past", "HOV", "us_russell2000_past"),
 ];
 const AIRLINES: usize = 3;
-pub fn is_pair(id: &str) -> bool { id == PAIR }
+pub fn is_pair(id: &str) -> bool { id == PAIR || id == RATIO || id == PLGC }
 pub fn pair_index(p: &Params) -> usize { num(p, "pair", 0.).round().clamp(0., (PAIRS.len() - 1) as f64) as usize }
 pub fn key(sym: &str, field: &str) -> String { format!("PAIR.{sym}.{field}") }
 /// The stocks' daily high, low and close from the basket files, attached to the SPY calendar (exact date).
 pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), std::collections::BTreeMap<String, f64>)> {
     let mut out = Vec::new();
     let mut done = std::collections::BTreeSet::new();
-    for &(a, ba, b, bb) in PAIRS {
+    for &(a, ba, b, bb) in PAIRS.iter().chain([&DELL]) {
         for (sym, basket) in [(a, ba), (b, bb)] {
             let q = format!("basket:{basket}:{sym}");
             if !done.insert(sym) || !cat.contains(&q) { continue; }
@@ -40,6 +44,8 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
     out
 }
 
+const RATIO_NOTE: &str = "[2 card-specific unstated choices (R4 #339); unverified] (1) 'turns up' = the average is higher than the day before (an unchanged average keeps the position); signal and fill are the same day's close; (2) the second leg's shares are rounded to whole shares, never fewer than 1. The first position opens at the first turn inside the window.";
+const PLGC_NOTE: &str = "[4 card-specific unstated choices (R4 #339); unverified] (1) 'turns up' = the average is higher than the day before; signal and fill are the same day's close; (2) the ratio is taken from the unadjusted closes of the held continuous contracts (the book uses the ratio of the nearest delivery); P&L uses the back-adjusted closes; (3) the ATR period is 120 days, the one printed for the Dell / HP ratio (pdf p.178); (4) gold contracts are rounded to the nearest whole contract, never fewer than 1.";
 const NOTE: &str = "[3 card-specific unstated choices (R4 #339); unverified] (1) the true range is the standard largest of high minus low, high minus the previous close and the previous close minus low (the printed sentence says 'the high minus the previous low', pdf p.56, which is not a true range); (2) the second leg's shares, 100 x ATR of leg 1 / ATR of leg 2, are rounded to whole shares and never fewer than 1; (3) the ATR is the average of the last n true ranges ending on the signal day, n = the stochastic period (pdf p.56). Signal and fill are the same day's close, as in the book's trade list (Table 3.3, pdf p.55). The book's airline pairs that use American Airlines (AMR) are left out: no AMR file is held, so three of its six pairs run. Its low-volatility filter is tested but not adopted and is not coded. Target-volatility scaling of the portfolio is not coded (each pair is its own account).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -49,12 +55,32 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|raw stochastic of each stock over n days; difference = stock 1 minus stock 2: sell stock 1 and buy stock 2 above the threshold, the reverse below minus the threshold (pdf p.54); airlines n = 7, threshold 50 (Table 3.8, pdf p.64; 60 in Table 3.9); home builders n = 4, threshold 40 (pdf p.85, Table 3.16)",
             "X|\"Exits will initially be at retracements to zero\" (pdf p.54); both legs on the same close",
             "E|size: stock 1 is 100 shares, stock 2 is sized so both legs carry the same average true range in dollars (pdf p.56)"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+        card(RATIO, "Dell / HP price-ratio trend: hold the stock pair in the direction of the 200-day average of the ratio", &[
+            "E|\"we buy Dell and sell HP short when the trend of the ratio is up, and sell Dell short and buy HP when the trend of the ratio is down\" (pdf pp.177-178): trend = direction of the 200-day average of Dell / HP (pdf p.175)",
+            "X|the position is held until the average turns the other way, then reversed (Table 5.1, pdf p.179)",
+            "E|size fixed for the whole trade: Dell 100 shares, HP sized to the same 120-day average true range in dollars (pdf p.178)"], RATIO_NOTE),
+        card(PLGC, "Platinum / gold ratio trend: hold the futures spread in the direction of the 60-day average of the ratio", &[
+            "E|\"A simple 60-day moving average of the ratio is calculated; then the spread is bought (long platinum, short gold) when the ratio turns up and sold when it turns down\" (pdf p.184)",
+            "X|the position is held until the average turns the other way, then reversed (Table 5.2, pdf pp.184-186)",
+            "E|size fixed for the whole trade: platinum 10 contracts, gold adjusted by its volatility relative to platinum (pdf p.184)"], PLGC_NOTE)]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == PAIR).then_some(("kfatsp", "Kaufman stock pairs, stochastic difference", "airlines 7 / 50, builders 4 / 40")) }
+fn card(id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
+    StrategyDef { id, name, group: "Kaufman · Alpha Trading", session: 0, dir: "Long/Short", status: Status::Live,
+        needs_volume: false, needs_vix: false, needs_series: &[], book: crate::books::kaaep::BOOK, rules, notes, claim: None }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id {
+        PAIR => Some(("kfatsp", "Kaufman stock pairs, stochastic difference", "airlines 7 / 50, builders 4 / 40")),
+        RATIO | PLGC => Some(("kfatratio", "Kaufman ratio trend", "Dell/HP 200-day, platinum/gold 60-day")),
+        _ => None,
+    } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id != PAIR { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == RATIO || id == PLGC {
+        let (n, q) = if id == RATIO { (200., 100.) } else { (60., 10.) };
+        return Some(vec![p("n", "Days in the average of the ratio", n, 10., 300., 10.), p("atr", "Days in the average true range used for size", 120., 5., 250., 5.),
+            p("q", "Size of leg 1 (shares of Dell / platinum contracts)", q, 1., 10000., 1.)]);
+    }
+    if id != PAIR { return None; }
     Some(vec![p("pair", "Pair (0 LCC/CAL, 1 LCC/LUV, 2 CAL/LUV, 3-12 home builders: LEN-PHM, LEN-KBH, LEN-TOL, LEN-HOV, PHM-KBH, PHM-TOL, PHM-HOV, KBH-TOL, KBH-HOV, TOL-HOV)", 0., 0., 12., 1.),
         p("n", "Stochastic and ATR period, days (0 = the book's: 7 airlines, 4 builders)", 0., 0., 60., 1.),
         p("th", "Entry threshold (0 = the book's: 50 airlines, 40 builders)", 0., 0., 95., 5.),
@@ -65,7 +91,74 @@ pub const POLICY_TEXT: &str = "Kaufman, Alpha Trading (2011), Chapter 3: the sto
 
 fn num(p: &Params, k: &str, d: f64) -> f64 { p.get(k).copied().filter(|v| v.is_finite()).unwrap_or(d) }
 pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<crate::connors::Trade>> { None }
-pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> { (id == PAIR).then(|| trade(x, from, to, p)) }
+pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+    match id {
+        PAIR => Some(trade(x, from, to, p)),
+        RATIO => Some(ratio_stocks(x, from, to, p)),
+        PLGC => Some(ratio_metals(x, from, to, p)),
+        _ => None,
+    }
+}
+
+/// Stop-and-reverse on the direction of the n-bar average of `ratio`: the average rises when the newest value is above the
+/// one that leaves the window. (entry, exit, dir, still open) in positions of `ratio`; entries only at or after `lo`.
+pub fn turns(ratio: &[f64], n: usize, lo: usize) -> Vec<(usize, usize, f64, bool)> {
+    let mut out = Vec::new();
+    let (mut pos, mut trend): (Option<(usize, f64)>, f64) = (None, 0.);
+    for k in n..ratio.len() {
+        let t = if ratio[k] > ratio[k - n] { 1. } else if ratio[k] < ratio[k - n] { -1. } else { continue };
+        if t == trend { continue; }
+        let first = trend == 0.;
+        trend = t;
+        if let Some((e, d)) = pos.take() { out.push((e, k, d, false)); }
+        if !first && k >= lo { pos = Some((k, t)); }
+    }
+    if let Some((e, d)) = pos { out.push((e, ratio.len() - 1, d, true)); }
+    out
+}
+/// Shared body of the two ratio cards: `v` = [high, low, close, price for the ratio] of each leg, `usd` = money per point.
+fn ratio_trade(x: &Ctx, v: [[&[f64]; 4]; 2], name: [&str; 2], usd: &dyn Fn(usize, usize) -> Option<f64>, from: usize, to: usize, p: &Params, dn: f64, dq: f64) -> Result<Vec<crate::options::Pos>, String> {
+    let (n, na, q1) = (num(p, "n", dn).round().max(2.) as usize, num(p, "atr", 120.).round().max(2.) as usize, num(p, "q", dq).round().max(1.));
+    let mut j = spread::joint(&[v[0][0], v[0][1], v[0][2], v[0][3], v[1][0], v[1][1], v[1][2], v[1][3]]);
+    j.retain(|&i| i <= to);
+    let col = |s: &[f64]| j.iter().map(|&i| s[i]).collect::<Vec<f64>>();
+    let ratio: Vec<f64> = j.iter().map(|&i| v[0][3][i] / v[1][3][i]).collect();
+    let a: Vec<[Vec<f64>; 3]> = v.iter().map(|l| [col(l[0]), col(l[1]), col(l[2])]).collect();
+    let lo = j.partition_point(|&i| i < from).max(na);
+    let mut out = Vec::new();
+    for (ke, kx, dir, open) in turns(&ratio, n, lo) {
+        let (e, xi) = (j[ke], j[kx]);
+        let Some((t1, t2)) = atr(&a[0][0], &a[0][1], &a[0][2], ke, na).zip(atr(&a[1][0], &a[1][1], &a[1][2], ke, na)) else { continue };
+        let (Some(u1), Some(u2)) = (usd(0, e), usd(1, e)) else { return Err(format!("needs_data: no contract multiplier on {}", x.r[e].date)) };
+        if !(t1 * u1 > 0. && t2 * u2 > 0.) { continue; }
+        let q2 = (q1 * t1 * u1 / (t2 * u2)).round().max(1.);
+        let legs = [Leg { qty: q1, px: v[0][2], base: v[0][3], mult: u1 }, Leg { qty: -q2, px: v[1][2], base: v[1][3], mult: u2 }];
+        let (s1, s2) = if dir > 0. { ("buy", "sell") } else { ("sell", "buy") };
+        let end = if open { "still open at the last bar (marked at its close)" } else { "exit: the average turned" };
+        let reason = format!("{s1} {q1} {}, {s2} {q2} {} at the {} close (the {n}-day average of the ratio turned {}); {end}", name[0], name[1], x.r[e].date, if dir > 0. { "up" } else { "down" });
+        out.push(spread::position(&legs, dir, e, xi, reason, open).ok_or_else(|| format!("calculation_unavailable: no positive gross exposure on {}", x.r[e].date))?);
+    }
+    Ok(out)
+}
+fn ratio_stocks(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
+    if x.r.first().map(|r| r.ticker.as_str()) != Some("SPY") {
+        return Err("not_testable: the Dell / HP ratio holds two actual stocks and runs only on the SPY calendar".into());
+    }
+    let (a, b) = (DELL.0, DELL.2);
+    let get = |s: &str, f: &str| x.series(&key(s, f)).ok_or_else(|| format!("needs_data: the {s} stock prices are not loaded in this engine (pair {a}/{b}); no price is filled in"));
+    let leg = |s: &str| -> Result<[&[f64]; 4], String> { let c = get(s, "Close")?; Ok([get(s, "High")?, get(s, "Low")?, c, c]) };
+    ratio_trade(x, [leg(a)?, leg(b)?], [a, b], &|_, _| Some(1.), from, to, p, 200., 100.)
+}
+fn ratio_metals(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
+    let ma = crate::futures::ctx_market(x).filter(|m| m.sym == "&PL")
+        .ok_or("not_testable: this pair runs only in the Norgate &PL context, with &GC as the second leg")?;
+    let mb = crate::futures::MARKETS.iter().find(|m| m.sym == "&GC").ok_or("needs_data: the &GC contract is not defined")?;
+    let miss = || "needs_data: the &GC leg (high, low, close and unadjusted close) or the &PL unadjusted close is not loaded".to_string();
+    let g = |s: &str| x.series(s).ok_or_else(miss);
+    let v = [[&x.h[..], &x.l[..], &x.c[..], g("RAW.Close")?], [g("&GC.High")?, g("&GC.Low")?, g("&GC.Close")?, g("&GC.RAW.Close")?]];
+    let usd = |leg: usize, i: usize| crate::futures::usd_per_point(if leg == 0 { ma } else { mb }, &x.r[i].date);
+    ratio_trade(x, v, ["&PL", "&GC"], &usd, from, to, p, 60., 10.)
+}
 
 fn trade(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
     if x.r.first().map(|r| r.ticker.as_str()) != Some("SPY") {
@@ -116,6 +209,13 @@ fn trade(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::optio
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn the_average_turning_reverses_the_position() {
+        // 3-bar average: flat start, rises at k=4 (first direction, not a turn), falls at k=6, rises at k=9
+        let r = [1., 1., 1., 1., 2., 2., 0.5, 0.5, 0.5, 3., 3.];
+        assert_eq!(turns(&r, 3, 0), vec![(6, 9, -1., false), (9, 10, 1., true)]);
+        assert_eq!(turns(&r, 3, 7), vec![(9, 10, 1., true)]);
+    }
     #[test]
     fn sells_the_stronger_stock_sizes_by_atr_and_exits_at_zero() {
         let r: Vec<Row> = (0..12).map(|i| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: 100., high: 100., low: 100., close: 100., volume: None }).collect();

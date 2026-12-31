@@ -185,6 +185,7 @@ fn end_series(ctx:&Ctx,def:&StrategyDef,p:&Params)->Vec<String> {
         "phbt_vix45_weekly"=>vol(if set("basis")>=0.5 {"Close"} else {"High"}),
         "aqfin_voting_pair"=>{let l=books::aqfin::PAIRS;let (a,b,_)=l[set("pair").round().clamp(0.,(l.len()-1) as f64) as usize];pair(a,b)}
         "kfat_stoch_pairs"=>{let (a,_,b,_)=books::kfatsp::PAIRS[books::kfatsp::pair_index(p)];pair(a,b)}
+        "kfat_ratio_trend"=>pair("DELL-201310","HPQ"),
         "vvqmm_pairs"=>books::vanvliet::PAIRS.iter().find(|t|ctx.r.first().is_some_and(|r|r.ticker==t.0)).map_or(vec![],|(_,_,l)|{let (a,b)=l[set("pair").round().clamp(0.,(l.len()-1) as f64) as usize];pair(a,b)}),
         _=>END_SERIES.iter().filter(|e|e.0==def.id).flat_map(|e|e.1).map(|n|n.to_string()).collect(),
     }
@@ -886,8 +887,8 @@ pub fn check_basket(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Pa
                 if def.id==books::revdk::PAIR { // lane K4
                     return issue("not_testable", format!("Not published on {}. The Royal Dutch / Shell pair holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
                 }
-                if def.id==books::kfatsp::PAIR { // lane K4
-                    return issue("not_testable", format!("Not published on {}. The airline and home-builder pairs hold two actual stocks and run only on the SPY calendar. Open it on SPY for the results.", row.ticker));
+                if def.id==books::kfatsp::PAIR || def.id==books::kfatsp::RATIO { // lane K4
+                    return issue("not_testable", format!("Not published on {}. The Kaufman stock pairs (airlines, home builders, Dell / HP) hold two actual stocks and run only on the SPY calendar. Open it on SPY for the results.", row.ticker));
                 }
                 if def.id==books::aqfin::PAIR { // lane K5
                     return issue("not_testable", format!("Not published on {}. The voting / non-voting pairs rule holds two actual share classes and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));

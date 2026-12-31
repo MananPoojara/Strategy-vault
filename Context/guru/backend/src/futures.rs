@@ -1152,7 +1152,7 @@ const CARDS_CMT80: &[(&str, &str, &str)] = &[("cmtl2_80day_rsi_timing", "&ZB", C
 pub const DUAL_CMT80: &[&str] = &["cmtl2_80day_rsi_timing", "cmtl2_80day_average_in"];
 const CARDS_KFWK: &[(&str, &str, &str)] = &[("kftsm_weekday_reversal", "&ZS", "Kaufman, Trading Systems & Methods (D016759) pdf p.324: the weekday reversal the page describes on soybeans, on the Norgate continuous contract.")];
 const CARDS_WHDER: &[(&str, &str, &str)] = &[("whder_reverse_crush", "&ZS", "Whaley, Derivatives (2006) pdf p.788-790 reverse crush spread: soybeans against meal and oil on the Norgate continuous contracts (R4 #1031).")];
-const CARDS_KAAEP: &[(&str, &str, &str)] = &[("kaaep_cl_ng", "&CL", KAAEP), ("kaaep_rb_ng", "&RB", KAAEP), ("kaaep_ng_ho", "&NG", KAAEP)];
+const CARDS_KAAEP: &[(&str, &str, &str)] = &[("kaaep_cl_ng", "&CL", KAAEP), ("kaaep_rb_ng", "&RB", KAAEP), ("kaaep_ng_ho", "&NG", KAAEP), ("kfat_ratio_plgc", "&PL", KAAEP)];
 
 /// Lane K1 (row Q558T3592).
 const HNDCS: &str = "Callum Henderson, Currency Strategy (2002) sections 8.7.2 / 10.10.6: the 32 / 61 / 117-day trend hedge ratio on a currency pair; run on this Norgate currency futures continuous contract as the held series for the pair (R4 #340 adaptation).";
@@ -1569,7 +1569,7 @@ const CARDS_F1D: &[(&str, &str, &str)] = &[
 const CARDS_P1: &[(&str, &str, &str)] = &[("vvbats_spread", "&ES", "Benjamin Van Vliet, Building Automated Trading Systems (Academic Press 2007) ch.46 p.290-301 (Spreader_Example: spread = -1 x ES + 2 x NQ, z of the last 30 spread prices, |z| > 2 entry, target z = 0, stop 4 ES ticks): run on the Norgate E-mini S&P 500 continuous contract with the Norgate E-mini Nasdaq-100 contract as the second leg, joined by exact date, daily closes instead of bid/ask quotes (R4 #293 (1), #297), lane P1.")];
 /// (traded contract, second leg): the second leg's back-adjusted and unadjusted closes are attached to the traded contract's
 /// context as `<sym>.Close` / `<sym>.RAW.Close` (extra series: exact date, NaN where it has no bar).
-pub const LEG2: &[(&str, &str)] = &[("&ZO", "&ZC"), ("&ZS", "&ZM"), ("&ZS", "&ZL"), ("&ES", "&VX"), ("&ZF", "&ZN"), ("&ZT", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&RB", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC"), ("&ZW", "&ZC"), ("&SI", "&GC"), ("&6C", "&CL"), ("&6A", "&GC"), ("&6J", "&DX"), ("&CL", "&DX"), ("&ZB", "&GE"), ("&ZB", "&HG"), ("&ZB", "&ZN")];
+pub const LEG2: &[(&str, &str)] = &[("&ZO", "&ZC"), ("&ZS", "&ZM"), ("&ZS", "&ZL"), ("&ES", "&VX"), ("&ZF", "&ZN"), ("&ZT", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&RB", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC"), ("&ZW", "&ZC"), ("&SI", "&GC"), ("&6C", "&CL"), ("&6A", "&GC"), ("&6J", "&DX"), ("&CL", "&DX"), ("&ZB", "&GE"), ("&ZB", "&HG"), ("&ZB", "&ZN"), ("&PL", "&GC")];
 pub fn leg2_series(data: &BTreeMap<String, Vec<Row>>, extra: &mut BTreeMap<(String, String), BTreeMap<String, f64>>) {
     // lane K3 (R4 #1060): the Diamonds ETF as the second leg of the mini-Dow context
     if let (Some(ym), Some(rows)) = (MARKETS.iter().find(|m| m.sym == "&YM"), data.get("DIA")) {
