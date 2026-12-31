@@ -86,7 +86,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("confirm", "[Book, p.130] buy only after the signal holds this many further bars (0 = at the cross)", 0., 0., 10., 1.), p("target_pct", "[Book, p.133-134] profit target, % above entry (0 = off; book example 20)", 0., 0., 50., 1.)],
         "jbsmsw_mac_pullback" => vec![p("mah", "MA of highs (bars)", 10., 5., 20., 1.), p("mal", "MA of lows (bars)", 8., 4., 20., 1.), p("bars", "Successive complete bars for a trend", 2., 1., 4., 1.),
             p("stop_pct", "Closing-basis stop, % from entry (0 = off; book alternative 10)", 0., 0., 20., 1.),
-            p("trail_after", "[Book, p.107] after this % profit trail a stop under the lows of the last 3 bars (0 = off; size not printed)", 0., 0., 30., 1.)],
+            p("trail_after", "[Book, p.107] after this % profit trail a stop under the lows of the last 3 bars (0 = off; size not printed)", 0., 0., 30., 1.),
+            p("far", "Take profit at the far side of the channel (0/1; Bernstein 2002 p.165-168)", 0., 0., 1., 1.)],
         "jbsmsw_add" => vec![p("ma", "Average of the A/D line (bars)", 28., 5., 60., 1.)],
         "jbsmsw_3610_parabolic" => vec![p("goal", "Profit that starts the trailing stop, %", 20., 5., 50., 1.), p("trail", "Trailing stop, % below the highest price", 15., 5., 30., 1.),
             p("parabolic", "1 = buy only while the parabolic is also on a buy", 0., 0., 1., 1.)],
@@ -145,6 +146,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         }
                         if let Some(f) = stop_fill(x, i, -d, *lv) {
                             out.push(finish(cur.take().unwrap(), i, f, i, "3-bar trailing stop"));
+                            continue;
+                        }
+                    }
+                    // R4 #1266 row 5584: resting target at yesterday's far channel line, from the bar after entry
+                    if g("far") >= 0.5 {
+                        let lv = if d > 0.0 { m.mah[i - 1] } else { m.mal[i - 1] };
+                        if let Some(f) = limit_fill(x, i, -d, lv) {
+                            out.push(finish(cur.take().unwrap(), i, f, i, "Far side of the channel"));
                             continue;
                         }
                     }

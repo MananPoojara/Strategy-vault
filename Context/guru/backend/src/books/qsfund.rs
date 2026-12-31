@@ -31,7 +31,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == QS).then(|| vec![ParamDef { key: "strength", label: "STRENGTH (pivot bars)", def: 3., min: 1., max: 14., step: 1. }])
+    (id == QS).then(|| vec![ParamDef { key: "strength", label: "STRENGTH (pivot bars)", def: 3., min: 1., max: 14., step: 1. },
+        ParamDef { key: "points", label: "Turning points on a line (3 = Bernstein 2002 p.75-78)", def: 2., min: 2., max: 3., step: 1. }])
 }
 
 struct Piv { p: [f64; 20], bar: [f64; 20] }
@@ -58,6 +59,14 @@ fn run_qs(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         let w = &v[(k as usize + 1 - r)..=k as usize];
         Some(if hi { w.iter().copied().fold(f64::MIN, f64::max) } else { w.iter().copied().fold(f64::MAX, f64::min) })
     };
+    let three = gp(p, "points", 2.) >= 2.5;
+    // R4 #1266 row 5570: a third turning point within half the 10-bar average range of the line through the two
+    let third = |v: &Piv, p1: f64, p1bar: f64, p2bar: f64, us: f64, i: usize| -> bool {
+        if !three { return true; }
+        if i < 9 { return false; }
+        let tol = 0.5 * (i - 9..=i).map(|k| x.h[k] - x.l[k]).sum::<f64>() / 10.0;
+        (1..20).any(|z| v.p[z] > 0. && v.bar[z] != p1bar && v.bar[z] > p2bar && (v.p[z] - (p1 + us * (p1bar - v.bar[z]))).abs() <= tol)
+    };
     let (mut lo, mut hi) = (Piv { p: [0.; 20], bar: [0.; 20] }, Piv { p: [0.; 20], bar: [0.; 20] });
     let mut slope = 0f64;
     let mut sim = Sim::new();
@@ -83,7 +92,7 @@ fn run_qs(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
                 let mut uline = p1;
                 for _ in 0..=(p1bar as usize) { uline += us; } // "FOR W = LPOINT1BAR DOWNTO 0: ULINE = ULINE + USLOPE"
                 let qsell = 2. * x.c[i] - th[i] > uline;
-                if qsell && sim.pos() > -1 && (x.c[i] > uline || x.l[i] > uline - slope) { ords.push((uline, Ord::SellE, "Sell stop")); }
+                if qsell && third(&lo, p1, p1bar, p2bar, us, i) && sim.pos() > -1 && (x.c[i] > uline || x.l[i] > uline - slope) { ords.push((uline, Ord::SellE, "Sell stop")); }
             }
         }
         // ---- pivot highs / resistance line / buy
@@ -104,7 +113,7 @@ fn run_qs(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
                 let mut line = q1;
                 for _ in 0..=(q1bar as usize) { line += slope; }
                 let qbuy = 2. * x.c[i] - tl[i] < line;
-                if qbuy && sim.pos() < 1 && (x.c[i] < line || x.h[i] < line - slope) { ords.push((line, Ord::BuyE, "Buy stop")); }
+                if qbuy && third(&hi, q1, q1bar, q2bar, slope, i) && sim.pos() < 1 && (x.c[i] < line || x.h[i] < line - slope) { ords.push((line, Ord::BuyE, "Buy stop")); }
             }
         }
         if i >= from && !ords.is_empty() { stops_into(&mut sim, x, i + 1, &ords); }

@@ -14,16 +14,19 @@ pub const BOOK: &str = "jbssf";
 /// Rules admitted after the 2026-10-22 full reading (authors/bernstein/g1-admission/SOURCE-CONTRACT.md) and an
 /// independent chronological Python ledger check. The book trades single stock futures (and S&P futures for the
 /// seasonal): actual stocks, indices and ETFs are a declared application. Nothing is held in this book's coded list.
-pub const REVIEWED: &[&str] = &["jbssf_sp_jan", "jbssf_gap", "jbssf_mom_ma", "jbssf_ma3", "jbssf_mac_3c"];
+pub const REVIEWED: &[&str] = &["jbssf_sp_jan", "jbssf_gap", "jbssf_mom_ma", "jbssf_trendline", "jbssf_ma3", "jbssf_mac_3c"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 /// The gap trade reads the open (gap test, stop entry at a gapped open).
-pub fn reads_open(id: &str) -> bool { id == "jbssf_gap" || id == "jbssf_mac_3c" }
+pub fn reads_open(id: &str) -> bool { id == "jbssf_gap" || id == "jbssf_mac_3c" || id == "jbssf_trendline" }
 
 /// R4 #1262: Bernstein, Profit in the Futures Markets (D056400), key dates (pp.118-127). (id, market, entry, exit, direction, default close-only stop %)
 const KEY_DATES: &[(&str, (u32, u32), (u32, u32), f64, f64)] = &[
     ("jbssf_kd_zs_1026", (10, 26), (11, 7), 1.0, 0.0),
     ("jbssf_kd_zb_1028", (10, 28), (11, 23), 1.0, 0.0),
     ("jbssf_kd_gc_0414", (4, 14), (5, 14), -1.0, 5.0),
+    // R4 #1266, rows 5580/5581 (D001165 p.143): month days are declared choices, the page names only "late"
+    ("jbssf_crude_feb_aug", (2, 25), (8, 25), 1.0, 0.0),
+    ("jbssf_fueloil_aug", (8, 1), (12, 1), 1.0, 0.0),
 ];
 pub const SPREAD_ID: &str = "jbssf_kd_oats_corn_0717";
 pub fn is_spread(id: &str) -> bool { id == SPREAD_ID }
@@ -62,6 +65,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|[Read, B] The opposite signal closes the position and reverses it; fills on the close of the second close",
               "X|No stop: the author: \"this approach is not a trading system but rather a timing method. In order to function as a complete trading system, the method needs additional features, such as a risk management stop loss\" (p.139); none is invented here"],
             "Declared reading: the book's signals in both directions run as a stop-and-reverse with no stop (the author calls it a timing method). p.closes=1 uses the text's single cross (p.136) instead of the Figure 11.16 two-close rule. A long-only MOM/MA 28 with a single-cross exit is jbsmsw_mom_ma. [Unstated choices, honest count 3 (R4 #400/#408)] (1) the opposite signal closes and reverses the position [Read, B]; (2) the fill is on the close of the second close; (3) the two-close rule (Figure 11.16) is the default instead of the single cross."),
+        def!("jbssf_trendline", "Trend line reaction: buy just above a rising support line, out on a close below it", "Ch.8 · Trend Lines", "Long/Short", Live,
+            &["F|\"Support line: A line connecting at least three nonconsecutive turning points on a bar chart, slanting in a horizontal or upward direction and running under prices\" (p.75); resistance line the mirror",
+              "E|\"Trade with the trend\": in an uptrend \"Enter your price order slightly above the support line\" (p.85); here a rising support line is the uptrend",
+              "E|\"The reverse procedure would hold true for selling short\" (p.85): sell just below a falling resistance line",
+              "X|\"Liquidate your position as soon as your price has closed below the trend line\" (p.85); two consecutive closes is the printed option (p.closes=2)",
+              "X|Objective: \"reverse positions once a new trend line signal has formed\" (p.85); no resistance-line target is run"],
+            "Declared: a turning low is lower than the 3 bars on each side; the line runs through the first and third of the last three turning lows, which rise, with the middle one within half of the 10-day average range of it; a line with a close below it since its first point is dead; the order rests a quarter of that range above the line. A day that fills both sides while flat is skipped. p.ret=1 is the return line (pp.75-78, 86), off by default: after a close above a falling resistance line, buy the fall back to it (short mirror); it adds no new count. [Unstated choices, count 4: (1) turning-point strength 3; (2) line tolerance; (3) leeway above the line; (4) the objective is the opposite signal, not a resistance line.]"),
         def!("jbssf_ma3", "Three moving averages 4/9/18, reversing", "Ch.8 · Moving Averages", "Long/Short", Live,
             &["F|\"the 4-day, 9-day, and 18-day moving averages seem to work best together\" (p.90); a moving average is the average of the last N closes (p.87)",
               "E|\"Buy when all three moving averages have crossed in an upward direction\" (p.92): [Read, B] the 4-day above the 9-day above the 18-day, filled on the close of the first bar with that order",
@@ -85,6 +95,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|July corn against July oats, 17 July to 2 August (Figure 6-17, pdf 127: 31 trades, 24 winners). The printed prices are oats minus corn, so the trade is long oats, short corn, one contract each", KD_DATES,
               "X|No stop is printed. The table leaves early once (29 July 1974, -32.75); no stop is added"],
             "July contracts are not held: continuous Norgate oats (&ZO) and corn (&ZC) as a labelled stand-in; runs in the oats context. [Choices: (1) which leg is long, read from the printed prices; (2) no stop.]"),
+        def!("jbssf_crude_feb_aug", "Seasonal chart: crude oil long, late February to late August", "Ch.12 · A Seasonal Strategy", "Long", Live,
+            &["E|Figure 12.3, weekly November crude oil futures: \"You can see the tendency for higher prices from late February through late August\" (p.143)",
+              "E|Declared: in on the close of 25 February, out on the close of 25 August (next trading day when the market is closed)",
+              "X|No stop is given for this pattern"],
+            "A tendency read from a chart, not a tested trade, and it has no stop. A run that includes 2020 publishes nothing: through the April-May 2020 contract rolls the adjusted series falls 65 points from the 25 February entry while crude traded near 50, a loss larger than the entry price. End the run on 31 December 2019 to see the earlier years. [Unstated choices, count 2: (1) the entry day; (2) the exit day.]"),
+        def!("jbssf_fueloil_aug", "Seasonal chart: fuel oil long, August to late in the year", "Ch.12 · A Seasonal Strategy", "Long", Live,
+            &["E|Figure 12.2, cash fuel oil 1938-1997: \"a strong tendency for prices to rise from August until late in the year\" (p.143)",
+              "E|Declared: in on the close of 1 August, out on the close of 1 December (next trading day when the market is closed)",
+              "X|No stop is given for this pattern"],
+            "A tendency read from a monthly chart of cash fuel oil, not a tested trade, and it has no stop; run on heating oil futures (&HO). [Unstated choices, count 2: (1) the entry day; (2) the exit day.]"),
     ]
 }
 
@@ -93,9 +113,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jbssf_sp_jan" => ("jbssf_seasonal", "S&P key-date seasonal (SSF book)", "Jan 12-Jan 18, 3% close stop"),
         "jbssf_gap" => ("jbssf_gap", "Gap trade (SSF book)", "5% of range, exit on the close"),
         "jbssf_mom_ma" => ("jbssf_mom_ma", "MOM/MA 28 (SSF book)", "Two closes, stop-and-reverse"),
+        "jbssf_trendline" => ("jbssf_trendline", "Trend line reaction (SSF book)", "Three-point line, close stop, reversing"),
         "jbssf_ma3" => ("jbssf_ma3", "Three moving averages (SSF book)", "4/9/18, reversing"),
         "jbssf_mac_3c" => ("jbssf_mac_3c", "MAC with 3-day close average", "10-high / 8-low, always in"),
         "jbssf_kd_zs_1026" | "jbssf_kd_zb_1028" | "jbssf_kd_gc_0414" => ("jbssf_keydates", "Bernstein key dates (Profit in the Futures Markets)", "Figures 6-13, 6-15, 6-16"),
+        "jbssf_crude_feb_aug" | "jbssf_fueloil_aug" => ("jbssf_oil_seasonal", "Oil seasonals (SSF book)", "Crude Feb-Aug, fuel oil Aug-Dec"),
         SPREAD_ID => ("jbssf_keydates", "Bernstein key dates (Profit in the Futures Markets)", "Figure 6-17 spread"),
         _ => return None,
     })
@@ -110,6 +132,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jbssf_gap" => vec![p("gs_pct", "Gap size, % of yesterday's range (at least)", 5., 0., 25., 1.)],
         "jbssf_mom_ma" => vec![p("mom", "Momentum length", 28., 5., 60., 1.), p("ma", "MA of momentum (bars)", 28., 5., 60., 1.),
             p("closes", "Consecutive closes beyond the MA (2 = Figure 11.16, 1 = text)", 2., 1., 3., 1.)],
+        "jbssf_trendline" => vec![p("k", "Turning point: bars on each side", 3., 1., 10., 1.), p("tol", "Middle point off the line, at most (10-day average ranges)", 0.5, 0.1, 2., 0.1),
+            p("lee", "Order above the line (10-day average ranges)", 0.25, 0., 1., 0.05), p("closes", "Closes beyond the line to get out (2 = printed option)", 1., 1., 2., 1.),
+            p("ret", "Return line instead (0/1, pp.75-78)", 0., 0., 1., 1.)],
         "jbssf_ma3" => vec![p("fast", "Fast MA", 4., 2., 20., 1.), p("mid", "Middle MA", 9., 3., 50., 1.), p("slow", "Slow MA", 18., 5., 100., 1.)],
         "jbssf_mac_3c" => vec![p("hi", "Average of highs (bars)", 10., 2., 30., 1.), p("lo", "Average of lows (bars)", 8., 2., 30., 1.), p("cl", "Average of closes (bars)", 3., 1., 10., 1.)],
         _ => vec![p("stop_pct", "Close-only stop (% of entry price; 0 = none)", KEY_DATES.iter().find(|c| c.0 == id)?.4, 0., 10., 0.5)],
@@ -152,6 +177,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let side = |w: &str| format!("momentum {w} its {}-day MA ({need} closes)", u("ma"));
             Some(machine(x, from, to, &sig, None, false, [&side("above"), &side("below"), ""]))
         }
+        "jbssf_trendline" => Some(trendline(x, from, to, g("k").round().max(1.0) as usize, g("tol"), g("lee"), g("closes").round().max(1.0) as usize, g("ret") >= 0.5)),
         "jbssf_ma3" => {
             let u = |k: &str| g(k).round().max(1.0) as usize;
             let (a, b, c) = (sma(&x.c, u("fast")), sma(&x.c, u("mid")), sma(&x.c, u("slow")));
@@ -192,6 +218,57 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             super::jbstb::key_date(x, from, to, c.3, c.1, c.2, if stop > 0.0 { stop } else { 1e9 })
         }
     }
+}
+
+/// R4 #1266 row 5572 (D001165 p.85): limit just off a three-point trend line, out on a close beyond it or on the
+/// opposite signal. Shorts are the same rule on the negated chart.
+fn trendline(x: &Ctx, from: usize, to: usize, k: usize, tol: f64, lee: f64, closes: usize, ret: bool) -> Vec<Trade> {
+    let n = x.c.len();
+    let range: Vec<f64> = (0..n).map(|i| x.h[i] - x.l[i]).collect();
+    let adr = sma(&range, 10);
+    let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
+    let charts = [(1.0, x.o.clone(), x.h.clone(), x.l.clone(), x.c.clone()), (-1.0, neg(&x.o), neg(&x.l), neg(&x.h), neg(&x.c))];
+    // turning lows (support) or, for the return line, turning highs (the line that was broken)
+    let turns: Vec<Vec<usize>> = charts.iter().map(|(_, _, h, l, _)| (k..n.saturating_sub(k)).filter(|&i| (i - k..=i + k).all(|j| j == i || if ret { h[i] > h[j] } else { l[i] < l[j] })).collect()).collect();
+    let mut pos = crate::books::tselhs::Book::new();
+    let (mut held, mut bad): ((usize, usize, usize), usize) = ((0, 0, 0), 0); // chart, anchors of the position's line; closes beyond it
+    for t in from.max(1)..=to {
+        let a10 = adr[t - 1];
+        if !a10.is_finite() { continue; }
+        let mut fills = vec![];
+        for (m, (s, o, h, l, c)) in charts.iter().enumerate() {
+            if *s == pos.side() { continue; }
+            let known = turns[m].partition_point(|&i| i + k < t);
+            if known < 3 { continue; }
+            let (a, b, d) = (turns[m][known - 3], turns[m][known - 2], turns[m][known - 1]);
+            let v = if ret { h } else { l };
+            let line = |i: usize| v[a] + (v[d] - v[a]) / (d - a) as f64 * (i - a) as f64;
+            if (v[b] - line(b)).abs() > tol * a10 { continue; }
+            if ret {
+                // a falling resistance line, closed above after its third point and not closed back under since
+                let Some(j) = (d..t).find(|&i| c[i] > line(i)) else { continue };
+                if v[d] >= v[a] || (j..t).any(|i| c[i] < line(i)) { continue; }
+            } else if v[d] <= v[a] || (a..t).any(|i| c[i] < line(i)) { continue; }
+            let level = line(t) + lee * a10;
+            if l[t] <= level { fills.push((m, a, d, o[t].min(level))); }
+        }
+        // two fills while flat: the order inside the day is unknown, neither is taken
+        if let [(m, a, d, px)] = fills[..] {
+            let s = charts[m].0;
+            if pos.side() != 0.0 { pos.exit(t, s * px, "opposite trend line signal"); }
+            pos.enter(s, t, s * px, "limit");
+            held = (m, a, d);
+            bad = 0;
+        }
+        if pos.side() == 0.0 { continue; }
+        let (m, a, d) = held;
+        let (s, _, h, l, c) = &charts[m];
+        let v = if ret { h } else { l };
+        let line = v[a] + (v[d] - v[a]) / (d - a) as f64 * (t - a) as f64;
+        bad = if c[t] < line { bad + 1 } else { 0 };
+        if bad >= closes { pos.exit(t, s * c[t], "close beyond the trend line"); }
+    }
+    pos.done(to, x.c[to])
 }
 
 #[cfg(test)]
