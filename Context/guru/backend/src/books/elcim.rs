@@ -364,7 +364,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         id, name, group, session: 0, dir, status, needs_volume: vol, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None,
     };
     use Status::*;
-    vec![
+    let mut all = vec![
         d("elcim_impulse", "Impulse System (weekly trend + 13-day EMA & MACD-Histogram)", "Ch 6 · The Impulse System", "Long/Short", Live, false, IMPULSE,
           "Provisional protected daily Impulse composition on actual individual stocks; source pp.158-161,171-180,220-227. Source-offered next-open choice plus SafeZone10/2 and mandatory2%/6% account control. Normalized fractional cash-only exposure; shorts reserve principal, with no real borrow/lot or monetary capital claim. Flat selected start and actual recursive warmup; terminal holdings pay entry costs only. Gross uses identical accepted quantities/fills. Supplied adjustment basis and continuous stops remain qualified. This is not the old stop-free fragment or Elder's discretionary selection/chart results. Independent acceptance is required; library/elcim/REVIEW-2026-10-15.md."),
         d("elcim_ts_fi", "Triple Screen (2002 update) · 26-week EMA + 2-day Force Index", "Ch 6 · Triple Screen Update", "Long/Short", Live, true, TS_FI,
@@ -381,7 +381,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
           false, &["F|\"Temperature = the greater of either (High today - High yesterday) or (Low yesterday - Low today)\"; 22-day EMA (p.162-163)", "X|\"Exit positions when Market Thermometer rises to triple the height of its moving average.\" (p.163)"], "pp.162-165."),
         d("elcim_daytrade", "Day-trading with Triple Screen (25-/5-minute charts)", "Ch 6 · Day-Trading", "Long/Short", NotTestable("intraday and discretionary: entries 'in the vicinity of a moving average', exits 'in the vicinity of the channel line'"),
           false, &["E|\"If the 25-minute trend is up, buy pullbacks to the EMA on a five-minute chart\" (p.149)"], "pp.138-157."),
-    ]
+    ];
+    all.extend(crate::books::elcim_opt::catalogue());
+    all
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -392,7 +394,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "elcim_fi2" => ("el_force_index", "Elder Force Index", "22-day EMA trend (2002)"),
         "elcim_safezone" | "elcim_chandelier" | "elcim_thermometer" => ("elcim_tools", "Elder exits & tools", "Not testable alone"),
         "elcim_daytrade" => ("elcim_daytrade", "Elder day-trading", "Intraday"),
-        _ => return None,
+        _ => return crate::books::elcim_opt::family_of(id),
     })
 }
 
@@ -421,7 +423,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("ema", "Trend EMA length", 22., 10., 40., 1.),
             p("fi", "Force Index EMA length", 2., 1., 13., 1.),
         ]),
-        _ => None,
+        _ => crate::books::elcim_opt::params(id),
     }
 }
 
@@ -441,6 +443,7 @@ pub fn validate_with(schema: &[ParamDef], p: &Params) -> Option<String> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == crate::books::elcim_opt::WRITE { return crate::books::elcim_opt::run(id, x, from, to, p); }
     let mut out = run_trades(id, x, from, to, p)?;
     crate::books::relabel::apply(&mut out, p, params(id), &[("2-day Force Index", "{fi}-day Force Index")]);
     Some(out)

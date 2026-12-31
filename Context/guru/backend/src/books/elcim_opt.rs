@@ -1,0 +1,122 @@
+//! Elder, "Come Into My Trading Room" (2002), pp.209-213: writing far out-of-the-money options. R4 #1180 (row 2504), with the
+//! exits of Angell (R4 #1214, rows 4528, 4530, 4531) as options. Real option quotes only. Lane K6.
+//! Reference: authors/conv-1123/k6-elopt/ref_elopt.py.
+use crate::books::elcim::{ema, weekly};
+use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::options::{self as opt, Contract, Q};
+
+pub const WRITE: &str = "elcim_naked_write";
+
+const WRITE_NOTE: &str = "[3 unstated choices, UNVERIFIED: no result table] (1) How far out: the trend is the slope of the 26-week average (completed weeks); the level where it would change is that average itself, so the strike is the first listed one beyond it and it is also the underlying stop. (2) Bands are \"tight\" when the 20-day, 2-deviation Bollinger width is below its own 125-day average; nothing is written then. (3) Month: the first monthly expiry 30 to 60 days away. Engine conventions: sold at the bid and bought back at the ask of a contract that traded that day (R4 #1214); a day without such a quote leaves the exit waiting (counted in the trade's reason); the stop is read on the underlying's daily high / low and filled at that day's closing quote, never at the moment of the touch; one position at a time, the next no earlier than the day after the exit; held to expiry it settles at intrinsic value. SPY / QQQ / IWM options only. Not applied: the 10 % insurance account and position sizing.";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    vec![StrategyDef { id: WRITE, name: "Write far out-of-the-money puts in an uptrend, calls in a downtrend", group: "Ch 6 · Writing options", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: crate::books::elcim::BOOK,
+        rules: &[
+            "E|\"When the trend is up, sell the hope that it will turn down, and when it's down, sell the hope it'll turn up. Do not write options when markets are flat and Bollinger bands are tight\" (p.211)",
+            "F|\"Estimate how far, with a generous safety margin, the market would have to move in order to change its trend, and write an option beyond that zone\"; \"no more than two months to the expiration\" (pp.211-212)",
+            "X|\"Set a stop on the underlying stock, future, or index and not on the price of your option. Buy back that option if the underlying security reaches your stop level\" (p.212); otherwise it expires",
+        ],
+        notes: WRITE_NOTE, claim: None }]
+}
+
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    (id == WRITE).then_some(("elcim_naked_write", "Elder option writing", "Far out-of-the-money"))
+}
+
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == WRITE).then(|| vec![
+        ParamDef { key: "buyback", label: "Take profit: buy back once the option costs at most this share of the premium (0 = off; 0.10 Elder p.210, 0.50 Angell p.134)", def: 0., min: 0., max: 0.5, step: 0.05 },
+        ParamDef { key: "stop", label: "Stop: 0 = trend level (Elder), 1 = underlying reaches the strike (Angell p.132), 2 = option closes a third above the premium (Angell p.130, his example)", def: 0., min: 0., max: 2., step: 1. },
+    ])
+}
+
+/// A quote that can be dealt on: it traded and has both sides.
+fn dealable(q: &Q) -> bool { q.traded() && q.bid > 0. && q.ask >= q.bid }
+
+/// Bollinger width (4 sd / mean, 20 days) below its own 125-day average; None while warming up.
+fn tight(c: &[f64]) -> Vec<Option<bool>> {
+    let width: Vec<f64> = (0..c.len()).map(|i| if i < 19 { f64::NAN } else {
+        let s = &c[i - 19..=i];
+        let m = s.iter().sum::<f64>() / 20.;
+        4. * (s.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / 20.).sqrt() / m
+    }).collect();
+    (0..c.len()).map(|i| (i >= 143).then(|| width[i] < width[i - 124..=i].iter().sum::<f64>() / 125.)).collect()
+}
+
+pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<opt::Pos>, String>> {
+    if id != WRITE { return None; }
+    let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
+    let get = |k: &str| p.get(k).copied().unwrap_or(0.0);
+    let (buyback, stop) = (get("buyback"), get("stop").round() as i64);
+    let (week, narrow) = (weekly(x), tight(&x.c));
+    let slow = ema(&week.close, 26);
+    let day = |i: usize| opt::day_no(opt::ymd(&x.r[i].date));
+    let mut w = opt::Window::new(chain, x, 8);
+    let (mut out, mut free) = (Vec::new(), from);
+    for i in from..to {
+        if i < free || narrow[i] != Some(false) { continue; }
+        let Some(level) = week.at[i].map(|k| slow[k]).filter(|v| v.is_finite()) else { continue };
+        let put = match week.slope(&slow, i) { 1 if x.c[i] > level => true, -1 if x.c[i] < level => false, _ => continue };
+        let today = w.at(i);
+        let Some(e) = opt::expiries(today).into_iter().find(|&e| (30..=60).contains(&(opt::day_no(opt::ltd(x, e)) - day(i)))) else { continue };
+        let ks = opt::strikes(today, e, put);
+        let beyond = ks.into_iter().filter(|&k| if put { k < level } else { k > level });
+        let Some(strike) = (if put { beyond.fold(None, |a: Option<f64>, k| Some(a.map_or(k, |v| v.max(k)))) } else { beyond.fold(None, |a: Option<f64>, k| Some(a.map_or(k, |v| v.min(k)))) }) else { continue };
+        let c = Contract { expiry: e, put, strike };
+        let Some(px0) = w.quote(i, c).filter(dealable).map(|q| q.bid) else { continue };
+        let guard = if stop == 1 { strike } else { level };
+        let end = opt::last_day(x, e);
+        let (mut pnl, mut marks, mut last, mut j, mut open) = (vec![0.0], opt::Marks::default(), px0, i, true);
+        let (mut pending, mut why) = (None::<&str>, "open".to_string());
+        let (mut paid, mut waited) = (0.0, 0);
+        for k in i + 1..=to {
+            j = k;
+            let q = w.quote(k, c);
+            let m = q.and_then(|q| q.mark());
+            marks.add(m.map(|m| m.1));
+            if let Some((v, _)) = m { last = v; }
+            let deal = q.filter(dealable);
+            let hit = stop != 2 && if put { x.l[k] <= guard } else { x.h[k] >= guard };
+            let lost = stop == 2 && deal.and_then(|q| q.fill_close()).is_some_and(|v| v >= px0 * 4. / 3.);
+            if pending.is_none() {
+                pending = if hit { Some("underlying stop") } else if lost { Some("option a third above the premium") }
+                    else if buyback > 0. && deal.is_some_and(|q| q.ask <= buyback * px0) { Some("bought back, premium nearly earned") } else { None };
+            }
+            if let (Some(reason), Some(q)) = (pending, deal) {
+                (paid, why, open) = (q.ask, reason.to_string(), false);
+                pnl.push(px0 - paid);
+                break;
+            }
+            waited += usize::from(pending.is_some());
+            if end == Some(k) {
+                paid = opt::intrinsic(c, x.c[k]);
+                (why, open) = (format!("final settlement {paid:.2} on the last trading day"), false);
+                pnl.push(px0 - paid);
+                break;
+            }
+            pnl.push(px0 - last);
+        }
+        out.push(opt::Pos { dir: if put { 1. } else { -1. }, s0: x.c[i], entry_i: i, exit_i: j, pnl, open, traded: [px0, if open { last } else { paid }],
+            reason: format!("{why} · sold {} {strike} exp {e} at {px0:.2} (bid), trend level {level:.2} · {waited} days waited for a quote · {}", if put { "put" } else { "call" }, marks.text()) });
+        if open { break; }
+        free = j + 1;
+    }
+    Some(Ok(out))
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    option_positions(id, x, from, to, p).map(|r| opt::account(r.unwrap_or_default(), from, to, 0.0).trades)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn narrowing_swings_are_tight_and_widening_are_not() {
+        let wave = |a: fn(usize) -> f64| (0..300).map(|i| 100. + a(i) * if i % 2 == 0 { 1. } else { -1. }).collect::<Vec<_>>();
+        assert_eq!(tight(&wave(|i| 1. + (300 - i) as f64 / 100.))[299], Some(true));
+        assert_eq!(tight(&wave(|i| 1. + i as f64 / 100.))[299], Some(false));
+        assert_eq!(tight(&wave(|_| 1.))[100], None);
+    }
+}

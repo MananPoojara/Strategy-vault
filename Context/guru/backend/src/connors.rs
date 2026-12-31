@@ -1294,6 +1294,7 @@ const RECOUNT: &[(&str, &str)] = &[
     ("ttdms_dmi_adx", "5: length 14; stop at the crossover bar; three rises; ADX as a mean; fill"),
     ("lhqi_ma30_5", "5: cross on closes; average includes the day; exits before entries; wait for the next cross; fill"),
     ("gibson_shen_spread", "5: percentile window; 192-month warm-up; earnings lag; bill series; fill"),
+    ("elcim_naked_write", "3: the 26-week average as the change-of-trend level and strike; tight-band test; month window"),
     ("rvsw_long_tail_put", "3: box scale; strike at or below the close; held to expiry"),
     ("tywew_credit_spread", "4: how support / resistance is drawn; its 25-session window; sideways test; entry day"),
     ("tywew_naked_put", "4: how support is drawn; its 20-session window; entry day; IV percentile filter left out"),
