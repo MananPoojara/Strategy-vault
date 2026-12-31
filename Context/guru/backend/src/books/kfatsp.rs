@@ -65,7 +65,8 @@ pub const PAIRS: &[(&str, &str, &str, &str)] = &[
 const AIRLINES: usize = 3;
 pub fn is_pair(id: &str) -> bool { id == PAIR || id == RATIO || id == PLGC || id == STRESS || id == FUT || is_neutral(id) }
 pub fn pair_index(p: &Params) -> usize { num(p, "pair", 0.).round().clamp(0., (PAIRS.len() - 1) as f64) as usize }
-pub fn key(sym: &str, field: &str) -> String { format!("PAIR.{sym}.{field}") }
+/// Own prefix: other modules fill PAIR.{sym}.Close first, from other series.
+pub fn key(sym: &str, field: &str) -> String { format!("KFAT.{sym}.{field}") }
 /// The stocks' daily high, low and close from the basket files, attached to the SPY calendar (exact date).
 pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), std::collections::BTreeMap<String, f64>)> {
     let mut out = Vec::new();
