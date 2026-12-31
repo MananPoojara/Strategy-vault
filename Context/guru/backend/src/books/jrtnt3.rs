@@ -122,10 +122,10 @@ pub fn second_break(x: &Ctx, from: usize, to: usize, tick: &dyn Fn(usize) -> f64
             let (up, down) = (x.h[k] >= hi, x.l[k] <= lo);
             if up || down {
                 range = None;
-                // a day opening beyond the range gives no trade; a day through both sides is filled and reversed
+                // a day opening at or beyond either side gives no trade; a day through both sides is filled and reversed
                 let (d, day) = if up && down { first_side(x, k, hi, lo, on) } else { (if up { 1.0 } else { -1.0 }, Day::Plain) };
                 let level = if d > 0.0 { hi } else { lo };
-                if fill(x, k, d, level) {
+                if x.o[k] > lo && x.o[k] < hi && fill(x, k, d, level) {
                     let back = if d > 0.0 { lo } else { hi };
                     pos = Some(Pos { dir: d, e: k, px: level, stop: back });
                     other = Some((-d, back, level));
@@ -187,6 +187,14 @@ mod tests {
         for (row, d) in r.iter_mut().zip(["2020-01-06", "2020-01-13", "2020-01-20", "2020-01-21", "2020-01-27"]) { row.date = d.into(); }
         let v = weekly_reversal(&Ctx::new(&r, &r, &[]), 0, 4, &|_| 0.5, 1);
         assert_eq!(v.iter().map(t).collect::<Vec<_>>(), vec![(-1.0, 2, 10.5, 3, 9.8)]);
+    }
+
+    #[test]
+    fn second_break_skips_a_day_opening_beyond_a_side() {
+        for last in [(8., 12., 7.9, 10.), (12., 12.1, 8., 10.)] {
+            let r = rows(&[(10., 11., 9., 10.), (10., 10.5, 9.5, 10.), (10., 10.5, 9.5, 10.), (10., 10.5, 9.5, 10.), (10., 10.5, 9.5, 10.), last]);
+            assert!(second_break(&Ctx::new(&r, &r, &[]), 0, 5, &|_| 0.5, 5, true).is_empty(), "{last:?}");
+        }
     }
 
     #[test]
