@@ -158,7 +158,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 fn trade(x: &Ctx, dir: f64, e: usize, px: f64, xi: usize, exit_px: f64, open: bool, at_open: bool) -> Trade {
     Trade { dir, legs: vec![Leg { i: e, px, w: 1. }], exit_i: xi, exit_px, reason: if open { "open".into() } else if at_open { "opposite signal".into() } else { "exit date close".into() },
-        entry_kind: if at_open { "open" } else { "close" }, signal_i: if at_open { e - 1 } else { e }, open, exits: vec![] }
+        entry_kind: if at_open { "open" } else { "close" }, signal_i: if at_open && !open { xi - 1 } else { xi }, open, exits: vec![] }
 }
 
 fn window(x: &Ctx, from: usize, to: usize, (e_md, x_md): (&str, &str)) -> Vec<Trade> {
@@ -287,7 +287,7 @@ mod tests {
         let x = Ctx::new(&rows, &rows, &[]);
         let to = rows.len() - 1;
         let a = run(CATTLE, &x, 0, to, &Params::new()).unwrap();
-        assert!(a.len() == 20 && a.iter().all(|t| x.r[t.legs[0].i].date[5..] >= *"01-08" && x.r[t.exit_i].date[5..] >= *"02-24"));
+        assert!(a.len() == 20 && a.iter().all(|t| t.signal_i == t.exit_i && x.r[t.legs[0].i].date[5..] >= *"01-08" && x.r[t.exit_i].date[5..] >= *"02-24"));
         let s = run(WEEK, &x, 0, to, &Params::new()).unwrap();
         // nothing before 15 past years exist; long January weeks only
         assert!(!s.is_empty() && s.iter().all(|t| t.dir == 1. && x.r[t.exit_i].date[..4] >= *"2015" && x.r[t.exit_i].date[5..7] <= *"02"));
