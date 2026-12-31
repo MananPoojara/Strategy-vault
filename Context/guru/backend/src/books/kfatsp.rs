@@ -121,16 +121,16 @@ mod tests {
         let r: Vec<Row> = (0..12).map(|i| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: 100., high: 100., low: 100., close: 100., volume: None }).collect();
         let mut x = Ctx::new(&r, &r, &[]);
         // stock 1 rallies on bar 8 while stock 2 falls; both ranges are 2 and 4; bar 9 brings them back level
-        for (s, rng, move8) in [("LEN", 1., 1.), ("PHM", 2., -1.)] {
+        for (s, rng, move8) in [("LEN", 1., 2.), ("PHM", 2., -2.)] {
             let c: Vec<f64> = (0..12).map(|i| if i == 8 { 50. + move8 * rng } else { 50. }).collect();
             x.extra.insert(key(s, "High"), c.iter().map(|v| v + rng).collect());
             x.extra.insert(key(s, "Low"), c.iter().map(|v| v - rng).collect());
             x.extra.insert(key(s, "Close"), c);
         }
         let prm = Params::from([("pair".to_string(), 3.)]);
-        let pos = trade(&x, 0, 11, &prm).unwrap();
+        let pos = trade(&x, 0, 9, &prm).unwrap();
         assert_eq!((pos.len(), pos[0].entry_i, pos[0].dir, pos[0].exit_i, pos[0].open), (1, 8, -1., 9, false));
-        // ATR 4 days ending bar 8: stock 1 (2,2,2,2 -> the bar-8 range from the previous close is 2) and stock 2 twice that: 50 shares
+        // ATR over the 4 days ending bar 8: stock 1 (2+2+2+3)/4, stock 2 (4+4+4+6)/4: half as many shares
         assert!(pos[0].reason.contains("sell 100 LEN, buy 50 PHM"), "{}", pos[0].reason);
     }
 }
