@@ -419,6 +419,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     v.push(d("tcdt_ce_patterns", "Two/three-day patterns with Contraction/Expansion & ORB; daily bias (Gold)", "Ch 26-28", "Long/Short",
         Status::NotTestable("the book prints these only for T-Bonds, Yen, D-Mark, Gold and Beans with entry levels in tics/cents; no S&P/index level is given, so an index version would need an invented level (Norgate &ZB, &6J, &GC and &ZS are held, so a futures card on those markets is a possible path, but D-Mark is not held and each market has its own printed level tables: page read needed). The building blocks (NR/NR4/NR7/WS/WS4/WS7 days, 2-day patterns, ORB) are coded in the S&P tests above"),
         &["F|NR7/NR4/NR/control/WS/WS4/WS7 on Day 2 × yesterday's close direction × today's open direction, ORB off the open (printed pp.191-218)"], "", None));
+    v.extend(mkt::catalogue());
     v
 }
 

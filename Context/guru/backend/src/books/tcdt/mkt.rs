@@ -244,6 +244,8 @@ mod tests {
     /// Every market string has four rows of B/S + five figures, and the printed gross agrees with trades × wins roughly.
     #[test]
     fn printed_rows_are_well_formed() {
+        let cat = crate::books::tcdt::catalogue();
+        for (id, _) in ids() { assert_eq!(cat.iter().filter(|d| d.id == id).count(), 1, "{id}"); }
         for t in TABS { for m in MKTS { let r = rows(t, m.0, 0).unwrap(); assert_eq!(r.len(), 4, "{} {}", t.id, m.0);
             for (_, _, s) in r { assert!((s.starts_with('B') || s.starts_with('S')) && s[1..].split(' ').filter(|n| n.parse::<u32>().is_ok()).count() == 5, "{} {} {s}", t.id, m.0); } } }
         assert!(DR1.iter().filter(|r| r.0 == "&ZB").count() == 7 && DR1.iter().filter(|r| r.0 == "&ZS").count() == 12);
