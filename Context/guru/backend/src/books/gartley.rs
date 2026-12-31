@@ -5,6 +5,8 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "tfcyu";
 const ID: &str = "tfcyu_gartley";
+const GAP: &str = "tfcyu_gap_overnight";
+const GAP_NOTE: &str = "[3 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.61-62, 96-97): when a stock closes at or just short of its intraday high on volume, hold it overnight for the gap and sell the next morning. The day is a gain day (the page sizes the risk as a 50 percent retracement of the day's gain; that is a loss to bear, not a stop, so no stop is added). Choices: (1) just short = the close within 10 percent of the day's range from the high; (2) on volume = above the average of the 20 days before; (3) next morning = the next open. jenkbr_close_high is another rule (it needs a 20-day breakout on a double range, no volume). One stock at a time, daily bars, no costs. Run on a single stock, not as a scan.";
 
 const COMMON: &str = "Appendix A (Duddella, pdf p.239-252). Printed: swing points are 1-bar pivots (a swing high has a lower high before and after, a swing low a higher low; the printed words 'lower-low' for the low swing are read as a misprint). Consecutive pivots of one side keep the more extreme. Bearish = the mirror image. Run on SPY and indexes with the tick of the market (0.01, NSE 0.05); US stocks are refused because the tick offsets are fixed amounts and our stock closes are split-adjusted (R4 #166, #488a, #1260). A stop or target fills at the open when the market opens beyond it; the stop is taken first when one bar reaches both. No performance table is printed. UNVERIFIED.";
 
@@ -41,16 +43,36 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"The trades are entered after the completion of the D level in the countertrend direction of the last leg of the pattern\" (p.243).",
             "X|No exit is printed for this pattern: stop beyond D and target C are labelled readings.",
         ]),
+        StrategyDef { id: GAP, name: "Gap play: buy a close at the day's high on volume, sell the next open", group: "Yu · Trading Full Circle (gap plays)", session: 0, dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, notes: GAP_NOTE, claim: None, rules: &[
+            "E|\"When a stock closes at or just short of its intraday high on volume, then we consider it a potential gap play\" (D001140 pdf p.61): buy at that close.",
+            "X|Sell the next morning, at the next open (p.61-62).",
+        ] },
     ]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { NOTES.iter().find(|n| n.0 == id).map(|n| match n.0 { "tfcyu_butterfly" => (n.0, "Butterfly pattern", "daily"), "tfcyu_abc" => (n.0, "ABC pattern", "daily"), "tfcyu_abcd" => (n.0, "AB=CD pattern", "daily"), _ => ("tfcyu", "Harmonic patterns", "daily Gartley") }) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == GAP { return Some((GAP, "Gap play", "daily overnight")); } NOTES.iter().find(|n| n.0 == id).map(|n| match n.0 { "tfcyu_butterfly" => (n.0, "Butterfly pattern", "daily"), "tfcyu_abc" => (n.0, "ABC pattern", "daily"), "tfcyu_abcd" => (n.0, "AB=CD pattern", "daily"), _ => ("tfcyu", "Harmonic patterns", "daily Gartley") }) }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
+        GAP => Some(vec![ParamDef { key: "near", label: "Close within this share of the day's range from the high", def: 0.1, min: 0., max: 0.3, step: 0.01 }, ParamDef { key: "vol", label: "Volume above this multiple of the 20-day average", def: 1., min: 0., max: 5., step: 0.25 }]),
         ID => Some(vec![ParamDef { key: "d", label: "1 = D at 0.786-0.886 of XA (p.246 'usually')", def: 0., min: 0., max: 1., step: 1. }]),
         "tfcyu_abc" => Some(vec![ParamDef { key: "tgt", label: "1 = target 1.0 of AB instead of 0.62 (p.245)", def: 0., min: 0., max: 1., step: 1. }]),
         _ => None,
     }
+}
+
+fn gap_overnight(x: &Ctx, from: usize, to: usize, near: f64, vol: f64) -> Vec<Trade> {
+    let mut out = Vec::new();
+    for i in from.max(20)..=to {
+        let (h, l, c) = (x.h[i], x.l[i], x.c[i]);
+        if !(h > l && h - c <= near * (h - l) + 1e-9 && c > x.c[i - 1]) { continue; }
+        let Some(v) = x.r[i].volume else { continue };
+        let Some(sum) = (i - 20..i).map(|k| x.r[k].volume).sum::<Option<f64>>() else { continue };
+        if !(v > vol * sum / 20.) { continue; }
+        let open = i == to;
+        let (exit_i, exit_px) = if open { (to, x.c[to]) } else { (i + 1, x.o[i + 1]) };
+        out.push(Trade { dir: 1., legs: vec![Leg { i, px: c, w: 1. }], exit_i, exit_px, reason: if open { "open" } else { "next open" }.into(), entry_kind: "close", signal_i: i, open, exits: vec![] });
+    }
+    out
 }
 
 struct Setup { side: i8, x: f64, d: usize, dp: f64, a: f64 }
@@ -93,7 +115,9 @@ fn abcd(side: i8, p: &[(bool, usize, f64)]) -> bool {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !NOTES.iter().any(|n| n.0 == id) || from >= to || to >= x.r.len() { return None; }
+    if from >= to || to >= x.r.len() { return None; }
+    if id == GAP { return Some(gap_overnight(x, from, to, p.get("near").copied().unwrap_or(0.1), p.get("vol").copied().unwrap_or(1.))); }
+    if !NOTES.iter().any(|n| n.0 == id) { return None; }
     let tick: f64 = if x.r[0].ticker.starts_with("NIFTY") { 0.05 } else { 0.01 };
     let flag = |k: &str| p.get(k).copied().unwrap_or(0.) >= 0.5;
     let (usual_d, far) = (flag("d"), flag("tgt"));
@@ -183,4 +207,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     if pos != 0 { out.push(mk(pos, ent, to, x.c[to], "open", true)); }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn gap_overnight_buys_a_high_close_on_volume_and_sells_the_next_open() {
+        let bar = |k: usize, o: f64, h: f64, l: f64, c: f64, v: f64| crate::Row { ticker: "AAA".into(), date: format!("2020-01-{:02}", k + 1), open: o, high: h, low: l, close: c, volume: Some(v) };
+        let mut r: Vec<crate::Row> = (0..20).map(|k| bar(k, 10., 10.5, 9.5, 10., 100.)).collect();
+        r.push(bar(20, 10., 11., 10., 10.9, 101.)); // 10 percent short of the high, volume above 100
+        r.push(bar(21, 11.2, 12., 11., 11.99, 100.)); // volume not above the average: no entry
+        r.push(bar(22, 12., 13., 12., 12.8, 500.)); // 20 percent short: no entry
+        let t = gap_overnight(&Ctx::new(&r, &r, &[]), 0, 22, 0.1, 1.);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].open), (20, 10.9, 21, 11.2, false));
+    }
 }
