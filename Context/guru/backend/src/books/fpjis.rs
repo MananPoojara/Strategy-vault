@@ -6,10 +6,11 @@
 //! average itself turns the same way; trading the Pre signals alone (PDF 91) as an option. Batch of R4 #1200: Key SR-1, SR-2, the 15-week and 30-week averages, the Line. Not coded: Key MA-1.2
 //! (double bottom left to judgement, PDF 91), the Thrust, Repeat and cancellation keys, Donchian's widened
 //! penetration (PDF 97). Book: individual US stocks; indices, ETFs and India stocks here are a declared application.
+use super::dowch::secondary_breaks;
 use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use super::swsp::week_ends;
 /// Admitted ids (authors/fpjackson/admission/is_ref.py (header)).
-pub const REVIEWED: &[&str] = &["fpjis_key_ma1", "fpjis_sr1", "fpjis_sr2", "fpjis_ma15", "fpjis_ma30_first", "fpjis_line", "fpjis_dow_rule3", "fpjis_ma25", "fpjis_ma27", "fpjis_ma3", "fpjis_thrust", "fpjis_power_bottom"];
+pub const REVIEWED: &[&str] = &["fpjis_key_ma1", "fpjis_sr1", "fpjis_sr2", "fpjis_ma15", "fpjis_ma30_first", "fpjis_line", "fpjis_dow_rule3", "fpjis_ma25", "fpjis_ma27", "fpjis_ma3", "fpjis_thrust", "fpjis_power_bottom", "fpjis_dow_lines"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings] Weeks are calendar weeks; a week's close is its last trading day. MA = simple 10-week average of weekly closes; the figure calculated at the end of week j is plotted three weeks later, so the level used during week w is MA(w-3) = L, with penetration P = square root of L / 4 (PDF 89). Each weekend a stop good for the next week only (PDF 89, 95): long, or flat after an up signal, sell stop at L - P; short, or flat after a down signal, buy stop at L + P; before the first signal both. Stops fill at the level, or at the open of the day that gaps through it (daily bars inside the week); one Pre per week, and a week whose day touches both levels before any signal gives none. A Pre always closes the open position (Get Out, PDF 89). Key MA-1 (book default): the new side is taken when the moving average turns the same way - 'the MA calculated this week drops below last week's calculation' (PDF 90, 93): if last week's figure already turned, the Pre stop itself reverses the position; otherwise the trade is entered at the close of the first later week whose figure turns that way while that Pre is still the latest one. The midweek inference of the turn (PDF 94) is not used. Unstated in the book, card-specific choices (R4 #408): (1) weeks are calendar weeks and a week's close is its last trading day; (2) the average is the simple 10-week mean; (3) one Pre per week; (4) a week whose day touches both levels before any signal gives none; (5) under Key MA-1 the entry is at the close of the first later week whose figure turns; (6) the midweek inference of the turn is not used. Honest total: 6 card-specific choices (audit count 7; item 'stops fill at the level, or at the open of a gap day' is an engine default, #404). Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): stop fill at the level or at the open of the day that gaps through it; no costs; the data window. Option mode 1: buy and sell on the Pre signals alone (PDF 91), stop and reverse. The book's other keys (SR, Thrust, Repeat, double bottom) are not applied. Signals are tracked from the first week the vault holds; trades open only inside the test window; a position still open on the last bar is marked at its close.";
@@ -81,6 +82,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Repeat Buy of Key MA-3 on the pullback (PDF 154, 161), mirrored as the Power Top",
               "X|\"hold for the Long Trend to a Reversal Signal\" (PDF 154); by default out as soon as the pullback gives a Pre signal instead (PDF 155-157)"],
             "[Declared readings] Swings are the square-root swings; near the low is the test zone of column B. Unstated choices: (1) the second high above the first is enough (slight overlap allowed); (2) only the Key MA-3 repeat signal counts; (3) the average stop offset of Key MA-3 also filters the entry. Weekly stock course; runs on indices, ETFs and India stocks are a declared application."),
+        StrategyDef { dir: "Long", needs_series: &["DJ_TRANSPORT"], ..def("fpjis_dow_lines", "I-S Dow Theory: both averages leave a line, or break the last secondary low or high",
+            &["F|\"suggested a 5% range\" for a Line (PDF 14)",
+              "E|long once both averages have broken upward, by a close above a line or above the last secondary high (PDF 14-16)",
+              "X|out once both averages have broken downward, by a close under a line or under the last secondary low (PDF 16)"],
+            "[Declared readings] The summary's first page is missing from the scan. Unstated choices: (1) a secondary reaction takes back one third of the swing before it and lasts 15 bars or more, as in the live Dow Theory card; (2) a line is 15 bars, three weeks; (3) next-open fills, closes only. The book's other forms (one average breaks and the other fails to make a new high) are read as both averages having broken.") },
     ]
 }
 
@@ -96,6 +102,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fpjis_ma27" => Some(("fpjis_ma27", "Jackson I-S Key MA-27", "top-week reversal")),
         "fpjis_ma3" => Some(("fpjis_ma3", "Jackson I-S Key MA-3", "repeat signal at the average")),
         "fpjis_thrust" => Some(("fpjis_thrust", "Jackson I-S Key T-1", "weekly Thrust")),
+        "fpjis_dow_lines" => Some(("fpjis_dow_lines", "Jackson I-S Dow lines", "line or secondary break, both averages")),
         "fpjis_power_bottom" => Some(("fpjis_power_bottom", "Jackson I-S Power Bottom", "repeat buy after a higher high")),
         _ => None,
     }
@@ -120,6 +127,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("at_once", "1 = sell at once, 0 = wait for the column B thrust (PDF 136)", 0., 0., 1., 1.)]),
         "fpjis_ma3" => Some(vec![p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.)]),
         "fpjis_thrust" => Some(vec![]),
+        "fpjis_dow_lines" => Some(vec![p("bars", "Line length, days (book: some weeks)", 15., 5., 120., 1.),
+            p("width", "Widest line, percent (book 5)", 5., 1., 20., 0.5)]),
         "fpjis_power_bottom" => Some(vec![p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.),
             p("exit", "1 = out on the Pre signal (PDF 157), 0 = out on the reversal signal", 1., 0., 1., 1.)]),
         _ => None,
@@ -130,6 +139,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
+    if id == "fpjis_dow_lines" {
+        let Some(tr) = x.series("DJ_TRANSPORT").filter(|t| t.len() == x.c.len()) else { return Some(vec![]) };
+        let line = Some((g("bars").round().max(2.) as usize, g("width") / 100.));
+        let (a, t) = (secondary_breaks(&x.c, line), secondary_breaks(tr, line));
+        let mut pos = 0i8;
+        let tgt: Vec<i8> = a.iter().zip(&t).map(|(&a, &t)| { if a == 1 && t == 1 { pos = 1; } else if a == -1 && t == -1 { pos = 0; } pos }).collect();
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "both averages broke down"));
+    }
     if id == "fpjis_dow_rule3" {
         if from > to || to >= x.r.len() { return None; }
         return Some(crate::books::wdnbp::ndb(&x.c, &x.o, from, to, g("swing") / 100., g("pen") / 100., None, true, Some((g("under") / 100., g("rise") / 100.))));
@@ -572,6 +589,13 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_line_left_by_both_averages_is_a_signal() {
+        // twenty flat closes, then a jump: a line, but no secondary swing to break
+        let c: Vec<f64> = (0..30).map(|i| if i < 20 { 100. + f64::from(i % 2) } else { 110. }).collect();
+        assert_eq!(super::secondary_breaks(&c, None)[20], 0);
+        assert_eq!(super::secondary_breaks(&c, Some((15, 0.05)))[20], 1);
+    }
     use super::*;
     use crate::Row;
     fn civil(z: i64) -> (i64, i64, i64) { // days since 1970-01-01 -> (y, m, d)
@@ -626,7 +650,7 @@ mod tests {
 // Admission only for the module REVIEWED lists (authors/fpjackson/admission/is_ref.py (header)); kept in one block to merge.
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book=="fpjis" && crate::books::fpjis::reviewed(def.id),
+    reviewed: |def: &crate::connors::StrategyDef| def.book=="fpjis" && def.id!="fpjis_dow_lines" && crate::books::fpjis::reviewed(def.id),
     label: "Franklin Paul Jackson applies the I-S Method to individual US stocks on weekly charts; runs on indices, ETFs and India stocks are a declared application, not the author's test.",
     basis: "Franklin Paul Jackson, The I-S Method (Studies in Market Action and Speculative Technique), Study II PDF 88-95",
 };
