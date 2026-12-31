@@ -62,15 +62,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
         // R4 #1329: two TNT I rules on the same violation-method machine, filed under that book
         StrategyDef { book: TNT1, notes: TNT1_SRC, ..def!("jr_tnt_revscalp", "Reversal bar scalp (5-minute): three bars that did not reverse, then a reversal bar -> trade the break of its extreme", "Electronic Trading TNT I · reversal bars", Status::Live,
             &["E|\"If a market that has been making a series of price bars with closes higher than the opens suddenly makes a higher open and a lower close, short a breakout of the low of the reversal bar for a short term scalp. You can also do the opposite.\" (p.149)",
+              "E|\"Gaps nullify our entry into the market\" (p.60): no trade when the bar opens at or past the order",
               "F|\"As soon as you see three bars in a row that have not reversed, start trying to take a breakout of the extreme\" (p.150): the three bars before the reversal bar, inside the session",
-              "A|[Unstated choices] (1) 5-minute bars (the book day-trades five or ten minute charts, p.151); (2) higher (lower) open = above (below) the previous bar's open; (3) the order works on the next bar only; (4) the scalp is closed by the book's violation method, whose first stop is the reversal bar's other extreme",
+              "A|[4 unstated choices] (1) 5-minute bars (the book day-trades five or ten minute charts, p.151); (2) higher (lower) open = above (below) the previous bar's open; (3) the order works on the next bar only; (4) the scalp is closed by the book's violation method, whose first stop is the reversal bar's other extreme",
               TNT_VIOLATION, "X|Day trade: square-off at the close of the session's last bar."]) },
         StrategyDef { book: TNT1, notes: TNT1_SRC, ..def!("jr_tnt_trap", "Trapping an established trend: touch of the 4-day average of lows (highs), close back on the trend side, break of that bar", "Electronic Trading TNT I · trapping", Status::Live,
             &["F|Established trend: \"A breakout of the first Ross hook following a 1-2-3 high or low\" (p.135), the 1-2-3 and hook as jr_hook_std; the trading-range and ledge route is judged from the chart and not coded",
               "F|\"Each day of an uptrend, take a 4 day simple moving average of the low (last 4 lows / 4), or in a downtrend, a 4 day simple moving average of the high\" (p.137)",
               "E|A daily bar that touches the average and closes on the trend side: buy a breakout of its high, one tick above (sell below its low) (p.138-139)",
+              "E|\"We will not enter a trade if prices gap over our entry price\" (p.64): no trade when the day opens at or past the order",
               "F|\"If prices retrace and close beyond the trend line, scratch the trade from your mind\" (p.138): no further order until a new hook breakout",
-              "A|[Unstated choices] (1) the trend lasts until the opposite hook breaks out or a close beyond the average; (2) \"a tight stop\" (p.138) and the exit = the book's violation method; (3) the order works on the next day only; (4) each later touch bar of the same trend gives a new order",
+              "A|[4 unstated choices] (1) the trend also ends when the opposite hook breaks out; (2) only the 1-2-3 and Ross hook route to a trend is coded; (3) \"a tight stop\" (p.138) and the exit = the book's violation method; (4) the order works on the next day only",
               TNT_VIOLATION]) },
     ]
 }
@@ -171,6 +173,8 @@ fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>, 
         for (k, b) in v.iter().enumerate() {
             s.stops = if k == 0 { [f64::NAN; 2] } else { [v[k - 1].l - tick, v[k - 1].h + tick] };
             if let Some(q) = s.pos.as_mut() { q.stop = s.stops[if q.d > 0.0 { 0 } else { 1 }]; }
+            // TNT I p.60/p.64: no entry when the bar opens at or past the order
+            if scalp { if b.o >= s.lv[0] { s.lv[0] = f64::NAN; } if b.o <= s.lv[1] { s.lv[1] = f64::NAN; } }
             let (amb, w) = ep6::walk_minutes(&m[b.a..b.b], prev, std::mem::take(&mut s), &|st: &mut W, g: &[Seg]| walk(st, g, i));
             s = w;
             for (q, px) in std::mem::take(&mut s.done) { push(&mut out, q, i, px, if q.d > 0.0 { "lower low" } else { "higher high" }, amb); }
@@ -224,6 +228,9 @@ fn trap(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let mut trend = 0.0;
     for k in 3..=to {
         if let Some(q) = s.pos.as_mut() { q.stop = if q.d > 0.0 { x.l[k - 1] - tick } else { x.h[k - 1] + tick }; }
+        // TNT I p.60/p.64: no entry when the day opens at or past the order
+        if x.o[k] >= s.lv[0] { s.lv[0] = f64::NAN; }
+        if x.o[k] <= s.lv[1] { s.lv[1] = f64::NAN; }
         let minutes = if k < from || (s.pos.is_none() && s.lv.iter().all(|v| v.is_nan())) { None } else { crate::intraday_ep::day_bars(x, k, 5) };
         // without minute bars no order is filled; an open position's stop is read from the daily bar
         let (bar, amb) = match &minutes {
@@ -246,7 +253,7 @@ fn trap(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         }
         // at the close: the trend state and tomorrow's order
         s.lv = [f64::NAN; 2];
-        if up[k] != dn[k] { trend = if up[k] { 1.0 } else { -1.0 }; continue; }
+        if up[k] != dn[k] { trend = if up[k] { 1.0 } else { -1.0 }; }
         if trend == 0.0 { continue; }
         let long = trend > 0.0;
         let avg = (k - 3..=k).map(|j| if long { x.l[j] } else { x.h[j] }).sum::<f64>() / 4.;
@@ -406,6 +413,10 @@ mod tests {
         assert_eq!(t.len(), 1, "{t:?}");
         is(&t[0], -1.0, 101.99, 101.2, "square-off");
         assert_eq!(t[0].signal_i, t[0].exit_i);
+        let mut gap = bars;
+        gap[4] = (101.9, 102.0, 101.0, 101.2);
+        let (x, _rows) = ctx(&gap);
+        assert!(day_trades(&x, 0, 3, 5, None, true).is_empty());
     }
 
     /// Random days, one minute per day equal to the daily bar: every trade starts on the day after a bar that touched the
@@ -441,7 +452,7 @@ mod tests {
             let b = e - 1;
             let avg = (b - 3..=b).map(|j| if d > 0.0 { rows[j].low } else { rows[j].high }).sum::<f64>() / 4.;
             let (touch, level) = if d > 0.0 { (rows[b].low <= avg, rows[b].high + 0.01) } else { (rows[b].high >= avg, rows[b].low - 0.01) };
-            assert!(touch && (rows[b].close - avg) * d >= 0.0 && (z.legs[0].px - level) * d >= -1e-9, "{z:?}");
+            assert!(touch && (rows[b].close - avg) * d >= 0.0 && (z.legs[0].px - level) * d >= -1e-9 && (level - rows[e].open) * d > 0.0, "{z:?}");
             assert_eq!(z.signal_i, z.exit_i);
         }
     }
