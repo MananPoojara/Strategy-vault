@@ -163,6 +163,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         WRANGE => (WRANGE, "Weekly range (Farley)", "three buys in the lower half"),
         STEALTH => (STEALTH, "Stealth breakout (Farley)", "crawl into a tested level"),
         SECTOR => (SECTOR, "Two-day sector rotation (Farley)", "two days one way"),
+        FIRST => (FIRST, "First session of the month (Farley)", "steady early rise, held to the close"),
+        FHFAIL => (FHFAIL, "Failed first-hour breakout (Farley)", "back inside the first-hour range"),
+        RBREAK => (RBREAK, "Reverse break line (Farley)", "gap, then a break toward the prior close"),
+        FOF => (FOF, "Failed reverse break (Farley)", "back across the line, with the gap"),
+        ELEVEN => (ELEVEN, "11 a.m. countertrend (Farley)", "against the morning direction"),
         _ => return None,
     })
 }
