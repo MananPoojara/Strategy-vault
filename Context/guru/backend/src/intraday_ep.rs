@@ -188,7 +188,7 @@ pub const K3_SPY: &[&str] = &["ecqt_es_bb_5m", "rwtlc_orb_gap"];
 pub const BRGAP_SPY: &[&str] = &["brgap_first_gap_bar", "ehrs_zerolag"];
 /// Lane K6 (R4 #1047): Kirkpatrick's opening gap on SPY minutes; NIFTY 50 runs on the futures minutes (fut1::REOPEN), cash-index minutes never.
 /// Lane K6 (28 Dec 2026, R4 #1020, #1024): Carter's pivot and gap plays with their levels in US cents, SPY 1-minute bars.
-pub const K6_SPY: &[&str] = &["fmstk_fhrb", "fmstk_first_session", "fmstk_fh_failure", "fmstk_reverse_break", "fmstk_failure_of_failure", "fmstk_eleven_am", "kdta_gap_3bar", "kdta_crabel_stretch", "jcmtt_pivots", "jcmtt_gaps", "jcmtt_squeeze5", "jcmtt_scalper", "jcmtt_bricks", "jcmtt_sixpoint", "atm10_ttm_momentum", "atm10_ttm_reversion", "jpcgt_p3t", "jpcgt_fri1030"];
+pub const K6_SPY: &[&str] = &["fmstk_stealth_break", "fmstk_fhrb", "fmstk_first_session", "fmstk_fh_failure", "fmstk_reverse_break", "fmstk_failure_of_failure", "fmstk_eleven_am", "kdta_gap_3bar", "kdta_crabel_stretch", "jcmtt_pivots", "jcmtt_gaps", "jcmtt_squeeze5", "jcmtt_scalper", "jcmtt_bricks", "jcmtt_sixpoint", "atm10_ttm_momentum", "atm10_ttm_reversion", "jpcgt_p3t", "jpcgt_fri1030"];
 /// Lane K5 (29 Dec 2026): Farley's day trades (books/fmnr7i.rs), SPY 1-minute bars (NIFTY futures not compared).
 pub const K5_SPY: &[&str] = &["fmnr7_gap_third_bar", "fmnr7_last_hour", "fmnr7_turnaround_tuesday",
     "mlhpt_mtf_cross", "mlhpt_mtf_stoch", "mlhpt_range_adx", "mlhpt_day_high", "mlhpt_gap_half"]; // the mlhpt five: books/mlhpti.rs, R4 #1237
