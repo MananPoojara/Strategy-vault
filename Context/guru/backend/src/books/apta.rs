@@ -6,7 +6,8 @@ use crate::connors::{sma, Claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef
 
 /// Admitted 2026-10-24 (authors/appel/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
 pub const REVIEWED: &[&str] = &["apta_mrv", "apta_ma200_dji", "apta_ma100_dji", "apta_triple_mom", "apta_roc15", "apta_six_best", "apta_six_worst", "apta_breadth_impulse", "apta_breadth_impulse_nse", "apta_breadth_macd", "apta_breadth_macd_nse", "apta_vix35", "apta_macd",
-    "apta_nasdaq_nyse_rs" /* lane F3 (13 Nov 2026, R4 #294 (2)): Norgate $COMP / $NYA, independent reference titles-1030/F3w */];
+    "apta_nasdaq_nyse_rs" /* lane F3 (13 Nov 2026, R4 #294 (2)): Norgate $COMP / $NYA, independent reference titles-1030/F3w */,
+    "apta_ad_roc", "apta_macd_fullsell", "apta_ma50_pullback" /* lane K4 (31 Dec 2026, R4 #1275): independent reference ref-stack/apta_ref.py */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub const BOOK: &str = "apta";
@@ -847,6 +848,19 @@ mod tests {
         let t=run("apta_nhnl", &x, 10, 24, &Params::new()).unwrap();
         assert!(t.is_empty());
     }
+    #[test]
+    fn r4_1275_cards_date_signal_i_on_the_exit_bar() {
+        // rises, then falls: the trade closes (or is open at the last bar)
+        let px: Vec<f64> = (0..300).map(|i| 100. + if i < 200 { i as f64 + (i % 7) as f64 } else { 400. - i as f64 }).collect();
+        let r = rows(&px);
+        let x = Ctx::new(&r, &r, &[]);
+        for id in ["apta_macd_fullsell", "apta_ma50_pullback"] {
+            let got = run(id, &x, 0, 299, &Params::new()).unwrap();
+            assert!(!got.is_empty(), "{id}");
+            for t in &got { assert_eq!(t.signal_i, t.exit_i, "{id}"); }
+        }
+    }
+
     #[test]
     fn nhnl_terminal_bar_entry_is_reported_as_open() {
         let mut r=rows(&[100.; 12]); for row in &mut r {row.ticker="SPX".into();} r[11].close=103.;r[11].open=103.;r[11].high=103.;r[11].low=103.;
