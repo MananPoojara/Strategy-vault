@@ -196,6 +196,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("hold", "Sessions held", 252., 63., 504., 21.),
     ];
     if id == DBH { return Some(vec![p("far", "All-time high at most this far above the breakout price, % (PDF p.142: median 20, average 31)", 31., 20., 31., 11.)]); }
+    if [BBU, BBD, BTU, BTD].contains(&id) { return Some(vec![p("target", "Target: 0 = as above, 1 = pattern height added to the highest high, short: taken from the lowest low (Bulkowski, Encyclopedia of Chart Patterns, D012490 PDF pp.35-51, 87-101)", 0., 0., 1., 1.)]); }
     match id { CT => Some(both(0.)), CTN => Some(both(2.)), DBR => Some(vec![p("gain", "Least gain from the breakout price to resistance worth trading, %", 0., 0., 50., 1.)]), _ => None }
 }
 
@@ -292,7 +293,9 @@ fn broadening(x: &Ctx, pts: &[(usize, bool, f64)]) -> Option<(Line, Line, f64, f
     Some((top, bot, hs.last()?.1, ls.last()?.1, p[0].0))
 }
 
-fn broad(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn broad(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    // #1173 rows 2308/2314, default off: the encyclopedia's height target on the breakout cards
+    let height = p.get("target").copied().unwrap_or(0.) == 1. && [BBU, BBD, BTU, BTD].contains(&id);
     let dir = if id == BBD || id == BTS || id == BTD { -1. } else { 1. };
     let top_card = [BTB, BTU, BTS, BTD].contains(&id);
     let mk = |e: usize, a: usize, t: usize, px: f64, why: &str, open: bool| Trade { dir, legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: a, open, exits: vec![] };
@@ -321,9 +324,9 @@ fn broad(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         if let Some((top, bot, hi, lo, first)) = shape {
             let (up, down) = (x.c[t] > at(top, t), x.c[t] < at(bot, t));
             if up || down { shape = None; }
-            if up && id == BBU && pos.is_none() && t < to { order = Some((t, lo - PENNY, at(top, t) + hi - lo)); }
-            if ((down && id == BBD) || (down && id == BTD && recent(first))) && pos.is_none() && t < to { order = Some((t, hi + PENNY, 0.)); }
-            if up && id == BTU && pos.is_none() && t < to && recent(first) && (0..first).all(|k| x.h[k] <= hi) { order = Some((t, lo - PENNY, f64::MAX)); }
+            if up && id == BBU && pos.is_none() && t < to { order = Some((t, lo - PENNY, if height { hi + (hi - lo) } else { at(top, t) + hi - lo })); }
+            if ((down && id == BBD) || (down && id == BTD && recent(first))) && pos.is_none() && t < to { order = Some((t, hi + PENNY, if height { lo - (hi - lo) } else { 0. })); }
+            if up && id == BTU && pos.is_none() && t < to && recent(first) && (0..first).all(|k| x.h[k] <= hi) { order = Some((t, lo - PENNY, if height { hi + (hi - lo) } else { f64::MAX })); }
             if down && (id == BBB || id == BTB) { watch = (x.l[t] > at(bot, t) * 0.9).then(|| (at(bot, t), hi, lo)); }
             if up && id == BTS { watch = (x.h[t] < at(top, t) * 1.1).then(|| (at(top, t), hi, lo)); }
         }
@@ -476,7 +479,7 @@ fn hs(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if (id == CT || id == CTN) && from < to && to < x.r.len() { return countertrend(id, x, from, to, p); }
-    if [BBU, BBD, BBB, BTB, BTU, BTS, BTD].contains(&id) && from < to && to < x.r.len() { return Some(broad(id, x, from, to)); }
+    if [BBU, BBD, BBB, BTB, BTU, BTS, BTD].contains(&id) && from < to && to < x.r.len() { return Some(broad(id, x, from, to, p)); }
     if [DBH, DBR, DBB, DTB].contains(&id) && from < to && to < x.r.len() { return Some(double(id, x, from, to, p)); }
     if [HSBA, HSBY, HSBB, HSTB, HST].contains(&id) && from < to && to < x.r.len() { return Some(hs(id, x, from, to)); }
     if id == BBM && from < to && to < x.r.len() { return Some(busted_big_m(x, from, to)); }
@@ -623,6 +626,14 @@ mod tests {
         assert_eq!(t.len(), 1);
         assert!(t[0].dir > 0. && t[0].legs[0].px > 111.5);
         assert!(run(BBU, &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
+        // the height target (off by default): highest high + height = 135.3, and the bar that reaches it opens at 136 (R4 #910)
+        let mut r = r.clone();
+        for i in 0..30 { let v = 126. + 2. * i as f64; r.push(Row { date: format!("2001-01-{:02}", 1 + i), open: v, high: v + 0.1, low: v - 0.1, close: v, ..r[0].clone() }); }
+        let x = Ctx::new(&r, &r, &[]);
+        let on: Params = [("target".to_string(), 1.)].into_iter().collect();
+        let t = run(BTU, &x, 0, r.len() - 1, &on).unwrap();
+        assert!(t[0].reason == "target" && (t[0].exit_px - 136.).abs() < 1e-6, "{}", t[0].exit_px);
+        assert!(run(BTU, &x, 0, r.len() - 1, &Params::new()).unwrap()[0].open);
     }
 
     #[test]
