@@ -1198,6 +1198,7 @@ const CLOSE_EXITS: &[(&str, &[&str])] = &[
     ("sell cross", &["mabta_macd", "mabta_sma1050"]),
     ("sold 14 days after the New Moon", &["tgfa_newmoon"]),
     ("sold at the Moon of the book rule", &["bbmm_sun_moon"]),
+    ("sold on the printed sell date", &["tgfa_bradley_dates", "tgfa_solar_seasons", "tgfa_sunmoon_dates"]),
     ("summed MACD changed sign", &["dlqt_macd3"]),
     ("three days", &["lrmb_ad_buster"]),
     ("time exit", &["stwiz_swing"]),
