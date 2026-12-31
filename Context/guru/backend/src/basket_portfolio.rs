@@ -141,7 +141,7 @@ impl<'a> Request<'a> {
             .get("basket")
             .filter(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'))
             .ok_or("A source-qualified basket is required")?;
-        let max_positions = q.get("max_positions").map_or(Ok(if crate::books::schmacd::basket_only(id) { 40 } else { 10 }), |s| {
+        let max_positions = q.get("max_positions").map_or(Ok(if crate::books::basket_only(id).is_some() { 40 } else { 10 }), |s| {
             s.parse::<usize>()
                 .map_err(|_| "max_positions must be an integer from 1 to 100")
         })?;
@@ -226,6 +226,7 @@ fn reviewed_execution_contract(id: &str, book: &str) -> Option<(Phase, Phase)> {
             | "kftsm_kama" | "kftsm_adapt_exp" | "kftsm_vidya" | "kftsm_adapt_r2"
             | "kftsm_adapt_rsi" | "kftsm_month_end" | "kftsm_hirsch" | "kftsm_lr_forecast" | "kftsm_lr_r2" | "kftsm_dmi2_colby" | "kftsm_pivot_reverse" | "kftsm_reversal_day_buy" | "kftsm_runs_trend" | "kftsm_counter_2ma" | "kftsm_rvi" | "kftsm_two_ma_price" | "kftsm_two_trend",
         ) => Some((Phase::Close, Phase::Close)), // run_signal, adaptive_driver and seasonal Bk::at_close paths
+        ("fmstk", "fmstk_rs_list") => Some((Phase::Open, Phase::Open)), // fmstk::run_rs: month-end close signal, next open
         _ => None,
     }
 }
@@ -886,6 +887,10 @@ fn member_outcome(
         Err(note) => return MemberOutcome::Failed(note.to_string()),
     };
     let run = match ranked {
+        Some(days) if req.id == crate::books::fmstk::RS => {
+            let trades = crate::books::fmstk::run_rs(ctx, start, end, &|t| days.contains(&ctx.r[t].date));
+            crate::trade_validation::check_structure(&trades, start, end).map(|_| trades).map_err(Into::into)
+        }
         Some(days) => {
             let trades = crate::books::schmacd::run_ranked(ctx, start, end, params, &|t| days.contains(&ctx.r[t].date));
             crate::trade_validation::check_structure(&trades, start, end).map(|_| trades).map_err(Into::into)
@@ -942,7 +947,7 @@ fn ranked_days(members: &[Vec<(String, f64)>], n: usize) -> Vec<BTreeSet<String>
 }
 
 /// First pass for a ranked card: every member's (signal date, score) inside its admitted window.
-fn member_scores(st: &State, admitted: &AdmittedMember, params: &crate::connors::Params) -> Result<Vec<(String, f64)>, String> {
+fn member_scores<T>(st: &State, admitted: &AdmittedMember, score: impl Fn(&crate::connors::Ctx) -> Vec<(usize, T)>) -> Result<Vec<(String, T)>, String> {
     let (key, single, used_from, used_to) = admitted;
     let mut single = single.clone();
     single.insert("from".into(), used_from.clone());
@@ -951,10 +956,19 @@ fn member_scores(st: &State, admitted: &AdmittedMember, params: &crate::connors:
     let selected = crate::SelectedContext::Native { rows, evidence: st.baskets.native_evidence(key).unwrap() };
     let held = selected.context(st);
     let (ctx, start, end, _) = crate::resolve_context(&held, &single)?;
-    Ok(crate::books::schmacd::rank_scores(ctx, params).into_iter()
+    Ok(score(ctx).into_iter()
         .filter(|&(t, _)| t >= start && t < end)
         .map(|(t, s)| (ctx.r[t].date.clone(), s))
         .collect())
+}
+
+/// Scores of every member, first problem wins.
+fn first_pass<T: Send>(st: &State, admitted: &[AdmittedMember], started: Instant, limit: Duration, stop: &AtomicBool, score: impl Fn(&crate::connors::Ctx) -> Vec<(usize, T)> + Sync) -> Result<Vec<Vec<(String, T)>>, MemberOutcome> {
+    parallel_map(admitted, |m| {
+        if stop.load(Ordering::Relaxed) { return Err(MemberOutcome::Cancelled); }
+        if started.elapsed() > limit { return Err(MemberOutcome::Timeout); }
+        member_scores(st, m, &score).map_err(MemberOutcome::Failed)
+    }).into_iter().collect()
 }
 
 fn member_outcomes(
@@ -976,16 +990,17 @@ fn member_outcomes(
         .max(1);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let first_problem = std::sync::atomic::AtomicUsize::new(usize::MAX);
-    let ranked = if crate::books::schmacd::basket_only(req.id) {
+    let ranked = if crate::books::basket_only(req.id).is_some() {
         let first = Instant::now();
-        let scores = parallel_map(admitted, |m| {
-            if stop.load(Ordering::Relaxed) { return Err(MemberOutcome::Cancelled); }
-            if started.elapsed() > limit { return Err(MemberOutcome::Timeout); }
-            member_scores(st, m, params).map_err(MemberOutcome::Failed)
-        });
+        let scores = if req.id == crate::books::fmstk::RS {
+            first_pass(st, admitted, started, limit, stop, crate::books::fmstk::rs_scores)
+                .map(|s| (crate::books::fmstk::rs_filter(&s), params.get("n").map_or(20, |n| n.round().max(1.) as usize)))
+        } else {
+            first_pass(st, admitted, started, limit, stop, |x| crate::books::schmacd::rank_scores(x, params)).map(|s| (s, 20))
+        };
         eprintln!("ranked first pass {}: {} members in {:.1} s", req.basket, admitted.len(), first.elapsed().as_secs_f64());
-        match scores.into_iter().collect::<Result<Vec<_>, _>>() {
-            Ok(scores) => Some(ranked_days(&scores, 20)),
+        match scores {
+            Ok((scores, n)) => Some(ranked_days(&scores, n)),
             Err(outcome) => return vec![outcome],
         }
     } else {

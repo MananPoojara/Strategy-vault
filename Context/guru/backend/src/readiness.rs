@@ -476,7 +476,7 @@ mod chaikin_candidate_readiness_tests {
 pub fn bad_bar(r: &crate::Row) -> bool { ![r.open,r.high,r.low,r.close].iter().all(|n| n.is_finite() && *n > 0.0) || r.low > r.high || r.open < r.low || r.open > r.high || r.close < r.low || r.close > r.high }
 
 pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -> Option<Issue> {
-    if crate::books::schmacd::basket_only(def.id) { return issue("not_testable", crate::books::schmacd::BASKET_ONLY); }
+    if let Some(why) = crate::books::basket_only(def.id) { return issue("not_testable", why); }
     check_basket(ctx, def, from, to, p)
 }
 /// Every check of `check` except "basket only": the ranked basket admits its members through this.
