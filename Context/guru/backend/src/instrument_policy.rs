@@ -315,6 +315,9 @@ pub fn tradable_check_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if let Some(home)=crate::books::gsfl::home(def.id).filter(|h| *h!=ticker) { // lane K1 (R4 #1211)
         return Some(Issue{status:"needs_data",note:format!("This card runs on {home} only, the ETF standing in for what the book trades; no result is published for {ticker}.")});
     }
+    if def.id=="cgtdd_put_call" && ticker!="SPY" && ticker!=crate::futures::SPX_TICKER {
+        return Some(Issue{status:"needs_data",note:format!("Goslin's put/call rule times the US stock market, so it runs on the S&P 500 index and SPY only; no result is published for {ticker}.")});
+    }
     if matches!(def.id,"mewwot_rsi9_double"|"mewwot_vol_break") && ticker!="SPY" { // lane K1 (R4 #1209)
         return Some(Issue{status:"needs_data",note:format!("Saidenberg traded S&P futures. SPY 1-minute bars stand in for them, and only SPY has been run, so no result is published for {ticker}.")});
     }
@@ -2450,7 +2453,7 @@ mod tests {
                 for (t,stock) in [("SPY",false),("QQQ",false),("SPX",false),("NDX",false),("DJI",false),("NIFTY 50",false),("NIFTYBANK",false),("AAPL",true),("RELIANCE",true)] {
                     // Kaeppel's US-only rules keep their own symbol check (kaeppel_symbol_issue; kaeppel_review_... test).
                     // Fosback's Seasonality Indicator likewise (fosback_symbol_issue; fosback_seasonality_runs_on_us_instruments_only test).
-                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="fgtofd_putvol" /* R4 #1056: needs option volume, held for five symbols */ && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && d.id!="apwms_ma10_nyse" /* R4 #814: US only, ma10_nyse_is_refused_outside_the_us */ && d.id!="putg_bollinger_a" /* R4 #246: the dollar stop, US only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
+                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="cgtdd_put_call" /* R4 #1286: the US put/call series times SPX and SPY only */ && d.id!="fgtofd_putvol" /* R4 #1056: needs option volume, held for five symbols */ && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && d.id!="apwms_ma10_nyse" /* R4 #814: US only, ma10_nyse_is_refused_outside_the_us */ && d.id!="putg_bollinger_a" /* R4 #246: the dollar stop, US only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
                 }
             }
         }
