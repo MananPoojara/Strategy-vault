@@ -2,7 +2,7 @@
 //! Source: a 258-page scan, read as page images (printed page = PDF page - 17). Transcription and checks: library/jbeft/.
 //! The systems of ch.7-11 are built on 15- or 60-minute (or 1-minute) S&P data; the only daily-bar systems are the
 //! S&P day-of-week systems of ch.8, which use the DBO simulator in `jbcdt2`.
-use super::jb624::getp;
+use super::jb624::{getp, mark_open, new_trade, stop_fill};
 use super::jbcdt2::dbo;
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -70,6 +70,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|Out at the close of September 24 (no session: the next trading day)",
               "X|\"Stop: 4\": out on a close 4 percent or more under the entry price (close only)"],
             "[3 card-specific unstated choices (R4 #339)] (1) Fills at the close of the two dates. (2) The stop is 4 percent of the entry price, tested on closes only. (3) The percent is taken on the unadjusted entry price (R4 #423). The table's own dates show the next-session rule and both stopped years in 1978-98 (1982, 1988). Declared adaptation (R4 #293/#340/#423): the Norgate continuous gold contract (&GC, from 1978) in place of the October contract, so prices differ from the printed ones by 0.5 to 2 percent in 1982-98, 2.4 to 3.9 percent in 1979-81 and 13 percent in 1978 (cause unknown). The book's timing signal (the +/- column) is not defined and not coded.") },
+        def!("jbeft_tue_pattern", "Tuesday pattern · buy 2 ticks over Monday's high, first profitable opening", "Ch.6 · Market Pattern Systems", "Long", Live,
+            &["E|\"If Tuesday's high is greater than Monday's open and last Friday's high, then buy on a two-tick penetration of Monday's high on Tuesday\" (p.117)",
+              "X|\"Use a 2-point sell stop below the lowest low of the last 10 trading sessions and exit on the nth profitable opening\" (p.117)"],
+            "Printed only as an example of a pattern-based system: no results and no test. S&P 500 futures only (ticks and points are S&P futures units). [4 card-specific unstated choices (R4 #339)] (1) n = 1: the first opening above the entry price. (2) The two conditions are read at the trigger: the buy stop is the higher of Monday's high plus 2 ticks and one tick over Friday's high. (3) The S&P tick is 0.10 point. (4) The stop is set at entry from the 10 sessions ending Monday and not moved. Weeks without a Friday, Monday and Tuesday session are skipped."),
         def!("jbeft_add", "Advance/decline derivative (ADD)", "Ch.12 · Additional Methods", "Long/Short", NotTestable("\"objective, but not entirely systematic ... you will need to add a risk management stop loss\" (p.173); the daily ADD of another book is jbsmsw_add"),
             &["E|A/D oscillator against its moving average (p.172-173)"], ""),
     ]
@@ -92,6 +96,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jbeft_3_3_channel" => ("jbeft_other", "EFT other methods", "Not testable / needs data"),
         "jbeft_range_breakout" | "jbeft_dsi" | "jbeft_add" => ("jbeft_other", "EFT other methods", "Not testable / needs data"),
         "jbeft_gold_kd" => ("jbeft_season", "EFT seasonals", "October gold key date"),
+        "jbeft_tue_pattern" => ("jbeft_pattern", "EFT pattern example", "Tuesday over Monday and Friday"),
         _ => return None,
     })
 }
@@ -125,6 +130,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id == "jbeft_gold_kd" {
         return super::jbstb::key_date(x, from, to, 1.0, (9, 4), (9, 24), 4.0);
     }
+    if id == "jbeft_tue_pattern" {
+        return Some(tue(x, from, to));
+    }
     if !id.starts_with("jbeft_") || params(id).is_none() || to >= x.c.len() || from > to {
         return None;
     }
@@ -136,6 +144,36 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
     Some(dbo(x, from, to, id == "jbeft_dow_wt", g("buy_off"), g("sell_off"), g("stop"), g("entry_day") >= 0.5, crate::intraday_ep6::on(id, p)))
+}
+
+/// p.117: long on Tuesday over Monday's and last Friday's high; stop under the 10-session low; first profitable opening.
+fn tue(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let day = |i: usize| super::cbpst::weekday(&x.r[i].date);
+    let mut out = vec![];
+    let mut cur: Option<(Trade, f64)> = None;
+    for i in from.max(10)..=to {
+        if let Some((t, stop)) = cur.take() {
+            if x.o[i] > t.legs[0].px {
+                out.push(super::jb624::finish(t, i, x.o[i], i, "First profitable opening"));
+            } else if let Some(px) = stop_fill(x, i, -1.0, stop) {
+                out.push(super::jb624::finish(t, i, px, i, "Stop loss"));
+                continue;
+            } else {
+                cur = Some((t, stop));
+                continue;
+            }
+        }
+        if i == to || (day(i - 2), day(i - 1), day(i)) != (5, 1, 2) {
+            continue;
+        }
+        let Some(px) = stop_fill(x, i, 1.0, (x.h[i - 1] + 0.2).max(x.h[i - 2] + 0.1)) else { continue };
+        let stop = x.l[i - 10..i].iter().copied().fold(f64::INFINITY, f64::min) - 2.0;
+        let t = new_trade(1.0, i, px, "stop", i - 1);
+        // order inside the entry day is unknown: a touched stop counts (#240)
+        if x.l[i] <= stop { out.push(super::jb624::finish(t, i, stop, i, "Stop loss")); } else { cur = Some((t, stop)); }
+    }
+    mark_open(&mut out, cur.map(|z| z.0), x, to);
+    out
 }
 
 // ---- intraday EP block (lane K45, 4 Nov 2026, decision #214; authors/titles-1030/K45.tsv): the open/close oscillator (Ch.8
@@ -334,5 +372,19 @@ mod tests {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tue_tests {
+    use super::*;
+    #[test]
+    fn tuesday_pattern_buys_over_monday_and_leaves_on_the_first_profitable_opening() {
+        let row = |d: &str, o: f64, h: f64, l: f64, c: f64| crate::Row { ticker: "T".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None };
+        let mut r: Vec<_> = (1..=9).map(|i| row(&format!("2006-08-{:02}", 20 + i), 100., 101., 99., 100.)).collect();
+        r.extend([row("2006-09-01", 100., 102., 99., 101.), row("2006-09-04", 101., 103., 100., 102.), row("2006-09-05", 102., 105., 101., 104.), row("2006-09-06", 104.5, 106., 104., 105.)]);
+        let t = tue(&Ctx::new(&r, &r, &[]), 0, r.len() - 1);
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1, 11, 12, 104.5));
+        assert!((t[0].legs[0].px - 103.2).abs() < 1e-9);
     }
 }
