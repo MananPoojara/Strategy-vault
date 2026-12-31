@@ -4657,12 +4657,12 @@ mod bernstein_g2_tests {
         use crate::books::{jb30d,jbudt,jbcdt2};
         let cat:Vec<_>=jb30d::catalogue().into_iter().chain(jbudt::catalogue()).chain(jbcdt2::catalogue()).collect();
         let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)).map(|d|d.id).collect(); // jb30d_gap_pct: intraday wave 1
-        assert_eq!(admitted.len(),19); // + jb30d_oc8_target; lane R2D (R4 #297): + jbudt_gap_fpo, jbudt_gap_split (labelled stop reading); R4 #1075: + jb30d_rev_simple, jb30d_sp_seasonal_trig
+        assert_eq!(admitted.len(),20); // R4 #1284: + jbcdt2_multigap // + jb30d_oc8_target; lane R2D (R4 #297): + jbudt_gap_fpo, jbudt_gap_split (labelled stop reading); R4 #1075: + jb30d_rev_simple, jb30d_sp_seasonal_trig
         let (us,india)=(NativeEvidence::us_test_fixture(),NativeEvidence::india_test_fixture());
         for d in cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)) {
             assert!(matches!(d.status,crate::connors::Status::Live),"{}",d.id);
             if crate::intraday_ep6::held_note(d.id,"SPX").is_some() {continue;} // K62 #246: held (intraday_ep6::HELD)
-            if matches!(d.id,"jb30d_rev_buy_stop"|"jb30d_rev_buy_3pc"|"jbcdt2_dbo_mon"|"jbcdt2_dbo_thu") {
+            if matches!(d.id,"jb30d_rev_buy_stop"|"jb30d_rev_buy_3pc"|"jbcdt2_dbo_mon"|"jbcdt2_dbo_thu"|"jbcdt2_multigap") {
                 assert!(check(d,"SPX",false).is_none(),"{}",d.id);
                 for t in ["SPY","NDX","NIFTY 50"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
                 assert!(check_native(d,"AAPL",&us).is_some());
