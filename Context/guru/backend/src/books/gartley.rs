@@ -3,6 +3,7 @@
 //! bar; stop a few ticks beyond X; first target the level A (p.247). R4 #1260 (29 Dec 2026): SPY and indexes with the market tick; AB=CD, ABC and Butterfly added. Lane K6 (17 Dec 2026), reference authors/conv-1214/K6/gartley_ref.py. Replaces no existing card (smcv1_patterns is catalogue-only).
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
+use crate::books::k4x::Fb;
 pub const BOOK: &str = "tfcyu";
 const ID: &str = "tfcyu_gartley";
 const GAP: &str = "tfcyu_gap_overnight";
@@ -15,6 +16,189 @@ const DAILY: [(&str, &str); 3] = [
     (MINIPUP, "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.104, 116-118, 121-123): with the averages rising, %D (15, 3) stalls while the slow line (5) rises, the pullback holds the 5-average and %D turns up again instead of crossing down: buy; the break of the 5-average is the stop (read as a close), the upper Bollinger band (20, 2) the target; mirror for the short. Run on daily bars. Choices: (1) stall = %D did not rise on the bar before while the slow line did; (2) holds = that bar reached the 5-average and both closes stayed on the trend side; (3) volume = above the average of the 20 bars before; (4) rising = both the 5- and 15-day average rose on the entry bar."),
 ];
 const FILL: &str = "tfcyu_gapfill";
+const STOCH: &str = "tfcyu_stoch";
+const CROSS: &str = "tfcyu_cross";
+const PANIC: &str = "tfcyu_panic";
+const SQZ: &str = "tfcyu_squeeze20";
+const PANIC_NOTE: &str = "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.106, 195-196): a one-minute hammer closing at or above the lower Bollinger band and the one-minute stochastic (15, 3, 5) crossing up through 20: buy; targets the one-minute 20-average, then the upper band; stop a violation of the hammer body low (no wait for the close) or a one-minute close below the lower band. Momentum top short = the mirror. Option range = 1 (p.199-202, range scalp): only the close beyond the band stops. Choices: (1) the hammer's low reaches the band; (2) the stochastic crosses on the hammer bar or within the three bars after it; (3) hammer = tail at least twice the body and longer than the other wick; (4) half out at each target. Volume is not read (index minutes carry none). Entry at the signal close; a minute touching stop and target counts as the stop; flat at the close.";
+const SQZ_NOTE: &str = "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.107, 197-199): buy stop 0.20 above the upper daily Bollinger band (option band60 = 1: the 60-minute band), stop on the slip back through that level, out before the one-minute stochastic slips under 80; mirror 0.20 below the lower band. 0.20 is a dollar amount, so SPY only. Choices: (1) the band of the completed bars, not the forming one; (2) slip back = a one-minute close back inside the level; (3) stochastic slip = %K (15, 3) goes from 80 or above to below 80 (mirror 20); (4) first trigger of each side per day. Flat at the close.";
+
+/// Mean and 2 standard deviations of the 20 values ending before `i`, moved to `side`.
+fn band_before(v: &[f64], i: usize, side: f64) -> f64 {
+    if i < 20 { return f64::NAN; }
+    let w = &v[i - 20..i];
+    let m = w.iter().sum::<f64>() / 20.;
+    m + side * 2. * (w.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / 20.).sqrt()
+}
+
+/// One-minute hammer at the band with the stochastic back through 20 (mirror at 80).
+fn panic_bottom(b: &Fb, from: usize, range: bool) -> Vec<Trade> {
+    let (k, _) = crate::books::ws5::stoch(&b.h, &b.l, &b.c, 15, 3, 5);
+    let mut out = vec![];
+    // side, entry bar, hammer body low, parts already sold
+    let mut pos: Option<(f64, usize, f64, Vec<(usize, f64, f64)>)> = None;
+    let mut arm: [Option<(usize, f64)>; 2] = [None, None];
+    for t in 20..b.c.len() {
+        if b.day[t - 1] != b.day[t] { arm = [None, None]; }
+        if let Some((d, e, stop, parts)) = pos.as_mut() {
+            let (d, e, stop) = (*d, *e, *stop);
+            let (worst, best) = if d > 0.0 { (b.l[t], b.h[t]) } else { (b.h[t], b.l[t]) };
+            let mut ex: Option<(f64, &str)> = None;
+            if !range && d * (b.o[t] - stop) <= 0.0 { ex = Some((b.o[t], "stop (hammer body)")); }
+            else if !range && d * (worst - stop) <= 0.0 { ex = Some((stop, "stop (hammer body)")); }
+            else {
+                // targets as they stood before this bar: the average, then the far band
+                loop {
+                    let w = &b.c[t - 20..t];
+                    let tgt = if parts.is_empty() { w.iter().sum::<f64>() / 20. } else { band_before(&b.c, t, d) };
+                    if !(d * (best - tgt) >= 0.0) { break; }
+                    let px = if d * (b.o[t] - tgt) >= 0.0 { b.o[t] } else { tgt };
+                    if parts.is_empty() { parts.push((b.day[t], px, 0.5)); } else { ex = Some((px, "target (band)")); break; }
+                }
+                if ex.is_none() && d * (b.c[t] - band_before(&b.c, t + 1, -d)) < 0.0 { ex = Some((b.c[t], "close beyond the band")); }
+            }
+            if ex.is_none() && b.last[t] { ex = Some((b.c[t], "day end")); }
+            if let Some((px, why)) = ex {
+                let mut parts = std::mem::take(parts);
+                let left = 1.0 - parts.iter().map(|p| p.2).sum::<f64>();
+                parts.push((b.day[t], px, left));
+                let avg = parts.iter().map(|p| p.1 * p.2).sum();
+                let mut tr = crate::intraday::day_trade(d, b.day[e], b.c[e], b.day[t], avg, why, "close", false);
+                if parts.len() > 1 { tr.exits = parts; }
+                out.push(b.emit(tr, e, true, t, why == "day end" || why == "close beyond the band"));
+                pos = None;
+            }
+            continue;
+        }
+        for (side, d) in [(0, 1.0f64), (1, -1.0)] {
+            let up = d > 0.0;
+            let body = (b.c[t] - b.o[t]).abs();
+            let tail = if up { b.o[t].min(b.c[t]) - b.l[t] } else { b.h[t] - b.o[t].max(b.c[t]) };
+            let other = if up { b.h[t] - b.o[t].max(b.c[t]) } else { b.o[t].min(b.c[t]) - b.l[t] };
+            let edge = band_before(&b.c, t + 1, -d);
+            if tail > 0.0 && tail >= 2.0 * body - 1e-9 && tail > other && d * (if up { b.l[t] } else { b.h[t] } - edge) <= 0.0 && d * (b.c[t] - edge) >= 0.0 {
+                arm[side] = Some((t, if up { b.o[t].min(b.c[t]) } else { b.o[t].max(b.c[t]) }));
+            }
+            let Some((h, stop)) = arm[side] else { continue };
+            if t - h > 3 || d * (b.c[t] - stop) < 0.0 { arm[side] = None; continue; }
+            let m = |v: f64| if up { v } else { 100.0 - v };
+            if !(m(k[t - 1]) < 20.0 && m(k[t]) >= 20.0) { continue; }
+            arm[side] = None;
+            let mid = b.c[t - 19..=t].iter().sum::<f64>() / 20.;
+            if pos.is_some() || b.day[t] < from || b.last[t] || !(d * (mid - b.c[t]) > 0.0) || !(d * (b.c[t] - stop) > 0.0 || range) { continue; }
+            pos = Some((d, t, stop, vec![]));
+        }
+    }
+    out
+}
+
+/// Stop entry 0.20 beyond the daily (or 60-minute) band on 1-minute bars.
+fn squeeze(x: &Ctx, b: &Fb, hour: Option<&Fb>, from: usize) -> Vec<Trade> {
+    let (k, _) = crate::books::ws5::stoch(&b.h, &b.l, &b.c, 15, 3, 5);
+    let mut out = vec![];
+    let mut pos: Option<(f64, usize, f64, f64)> = None; // side, entry bar, price, level
+    let mut used = [false; 2];
+    let mut j = 0;
+    for t in 1..b.c.len() {
+        if b.day[t - 1] != b.day[t] { used = [false; 2]; }
+        if let Some(h) = hour { while j < h.c.len() && (h.day[j], h.stamp[j]) < (b.day[t], b.stamp[t]) { j += 1; } }
+        for (side, d) in [(0, 1.0f64), (1, -1.0)] {
+            if pos.is_some() || used[side] || b.day[t] < from { continue; }
+            let level = d * 0.20 + match hour { Some(h) => band_before(&h.c, j, d), None => band_before(&x.c, b.day[t], d) };
+            let (best, o) = (if d > 0.0 { b.h[t] } else { b.l[t] }, b.o[t]);
+            if !(d * (best - level) >= 0.0) { continue; }
+            used[side] = true;
+            pos = Some((d, t, if d * (o - level) > 0.0 { o } else { level }, level));
+        }
+        let Some((d, e, px, level)) = pos else { continue };
+        let m = |v: f64| if d > 0.0 { v } else { 100.0 - v };
+        let why = if d * (b.c[t] - level) < 0.0 { Some("back through the level") } else if t > e && m(k[t - 1]) >= 80.0 && m(k[t]) < 80.0 { Some("stochastic slips") } else if b.last[t] { Some("day end") } else { None };
+        if let Some(why) = why {
+            out.push(b.emit(crate::intraday::day_trade(d, b.day[e], px, b.day[t], b.c[t], why, "stop", false), e, false, t, true));
+            pos = None;
+        }
+    }
+    out
+}
+const STOCH_NOTE: &str = "[4 counted unstated choices (R4 #1258); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.33-36, 80-81): 1-minute stochastic 15, 5, slow 2; buy when %D falls under 20 and goes back through it crossing %Dslow, short mirror above 80; out when the lines cross back; \"at least two of the requirements\" before entry, of which the zero (100) band (10 / 90), the 3-minute futures stochastic and the 3-minute 5/15 trend can be measured (option need, default 2; 0 = none). The Tier 1 stock and the market maker are not held. Choices: (1) the 3-minute futures stochastic is the instrument's own, met when %D was under 20 in the last five 3-minute bars and is above %Dslow (mirror); (2) 3-minute trend = 5-bar average above the 15-bar average; (3) fill at the close of the crossing minute; (4) index or index futures minutes instead of the stocks the page trades. Flat at the close (day trade).";
+const CROSS_NOTE: &str = "[4 counted unstated choices (R4 #1258); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.36-38, 80-81): 3-minute chart, the 5-bar average turns up and crosses above the 15-bar average, the 15-bar average is the trailing stop, short mirror; at least two requirements, of which one hour of consolidation and the rising 3-minute stochastic (15, 5, 2) can be measured, so both are asked. Option entry = 1: buy the close through the top of the consolidation instead of waiting for the cross. Choices: (1) consolidation = both averages stay within 0.2 percent of price over the 20 bars of the hour before, same day; (2) rising = %D above its previous bar; (3) turns up = the 5-bar average above its previous bar; (4) the trail acts on a 3-minute close beyond the 15-bar average. Index or index futures minutes; fill at the signal close; flat at the close.";
+
+fn sma(v: &[f64], n: usize) -> Vec<f64> { (0..v.len()).map(|i| if i + 1 < n { f64::NAN } else { v[i + 1 - n..=i].iter().sum::<f64>() / n as f64 }).collect() }
+fn stoch152(b: &Fb) -> (Vec<f64>, Vec<f64>) { crate::books::ws5::stoch(&b.h, &b.l, &b.c, 15, 5, 2) }
+/// One day trade between two bars of `b`, both filled at their close.
+fn scalp_trade(b: &Fb, d: f64, e: usize, k: usize, why: &str) -> Trade {
+    b.emit(crate::intraday::day_trade(d, b.day[e], b.c[e], b.day[k], b.c[k], why, "close", false), e, true, k, true)
+}
+
+/// 1-minute stochastic scalp; `three` = the same sessions in 3-minute bars (stamps are bar ends).
+fn scalp(one: &Fb, three: &Fb, from: usize, need: usize) -> Vec<Trade> {
+    let (k, ks) = stoch152(one);
+    let (k3, ks3) = stoch152(three);
+    let (a5, a15) = (sma(&three.c, 5), sma(&three.c, 15));
+    let mut out = vec![];
+    let (mut j, mut pos, mut arm): (usize, Option<(f64, usize)>, [Option<f64>; 2]) = (0, None, [None, None]);
+    for t in 0..one.c.len() {
+        while j < three.c.len() && (three.day[j], three.stamp[j]) <= (one.day[t], one.stamp[t]) { j += 1; }
+        if t == 0 || one.day[t - 1] != one.day[t] { arm = [None, None]; }
+        if let Some((d, e)) = pos {
+            if d * (k[t] - ks[t]) < 0.0 || one.last[t] { out.push(scalp_trade(one, d, e, t, if one.last[t] { "day end" } else { "lines cross back" })); pos = None; }
+        }
+        for (side, d) in [(0, 1.0), (1, -1.0)] {
+            // the short side is the long side on 100 - %K
+            let m = |v: f64| if d > 0.0 { v } else { 100.0 - v };
+            let v = m(k[t]);
+            if v < 20.0 { arm[side] = Some(arm[side].map_or(v, |a: f64| a.min(v))); continue; }
+            let Some(low) = arm[side] else { continue };
+            if !(v > m(ks[t])) { continue; }
+            arm[side] = None;
+            if pos.is_some() || one.last[t] || one.day[t] < from || j == 0 { continue; }
+            let q = j - 1;
+            let fut = q >= 4 && m(k3[q]) > m(ks3[q]) && (q - 4..=q).any(|i| m(k3[i]) < 20.0);
+            let met = (low <= 10.0) as usize + fut as usize + (d * (a5[q] - a15[q]) > 0.0) as usize;
+            if met >= need { pos = Some((d, t)); }
+        }
+    }
+    out
+}
+
+/// 3-minute 5/15 average cross (or, `early`, the break of the consolidation).
+fn avg_cross(b: &Fb, from: usize, early: bool) -> Vec<Trade> {
+    let (a5, a15) = (sma(&b.c, 5), sma(&b.c, 15));
+    let (k, _) = stoch152(b);
+    let mut out = vec![];
+    let mut pos: Option<(f64, usize)> = None;
+    for t in 1..b.c.len() {
+        if let Some((d, e)) = pos {
+            if d * (b.c[t] - a15[t]) < 0.0 || b.last[t] { out.push(scalp_trade(b, d, e, t, if b.last[t] { "day end" } else { "close beyond the 15-bar average" })); pos = None; }
+            continue;
+        }
+        if b.day[t] < from || b.last[t] || t < 20 || b.day[t - 20] != b.day[t] { continue; }
+        let band = a5[t - 20..t].iter().chain(&a15[t - 20..t]);
+        let (lo, hi) = band.fold((f64::MAX, f64::MIN), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+        if !(hi - lo <= 0.002 * b.c[t].abs()) { continue; }
+        for d in [1.0, -1.0] {
+            let trigger = if early { d * (b.c[t] - if d > 0.0 { hi } else { lo }) > 0.0 }
+                else { d * (a5[t] - a15[t]) > 0.0 && d * (a5[t - 1] - a15[t - 1]) <= 0.0 && d * (a5[t] - a5[t - 1]) > 0.0 };
+            if trigger && d * (k[t] - k[t - 1]) > 0.0 { pos = Some((d, t)); break; }
+        }
+    }
+    out
+}
+
+/// The two intraday cards on daily rows from..=to, with two sessions of warm-up.
+fn yu_intraday(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let bars = |n| crate::books::k4x::fut_bars_prices(x, from.saturating_sub(5), to, n);
+    let flag = |k: &str| p.get(k).copied().unwrap_or(0.) >= 0.5;
+    if id == PANIC { return bars(1).map_or(vec![], |b| panic_bottom(&b, from, flag("range"))); }
+    if id == SQZ {
+        // 0.20 is in dollars of the SPY price (R4 #1260)
+        if x.r[from].ticker != "SPY" { return vec![]; }
+        let hour = if flag("band60") { bars(60) } else { None };
+        return bars(1).map_or(vec![], |b| squeeze(x, &b, hour.as_ref(), from));
+    }
+    if id == CROSS { return bars(3).map_or(vec![], |b| avg_cross(&b, from, p.get("entry").copied().unwrap_or(0.) >= 0.5)); }
+    match (bars(1), bars(3)) { (Some(a), Some(b)) => scalp(&a, &b, from, p.get("need").copied().unwrap_or(2.).round() as usize), _ => vec![] }
+}
 const FILL_NOTE: &str = "[2 counted unstated choices (R4 #1258); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.37-38, 93): a stock gaps above the previous close, hits the day's high on the open and sells off; buy when it breaks the opening high again (the gap is filled: cup and handle). A day trade, out at the close. No stop is printed, so none is added. Choices: (1) the open = the first 5 minutes; (2) sells off = trades below the low of those minutes. A day that passes the opening high before it sells off gives no trade. The page trades stocks: run here on SPY 1-minute bars and the NIFTY 50 / NIFTYBANK futures 1-minute bars as a declared application (a complete futures session with no volume column counts, the card reads no volume). On a futures roll day the previous close is moved to the new contract by the exchange roll difference; no costs.";
 
 /// Gap and trap: gap up, sell-off below the opening range, buy stop at the opening high, out at the close.
@@ -95,6 +279,22 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|A stock gaps above the previous close, hits the day's high on the open and sells off; buy when the opening high is broken again (D001140 pdf p.37-38, 93).",
             "X|Out by the close; the page prints no stop.",
         ], notes: FILL_NOTE, claim: None },
+        StrategyDef { id: STOCH, name: "1-minute stochastic scalp: back through 20 with a line cross (mirror at 80)", group: "Yu · Underground Level 2 (day trades)", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "E|\"The buy signal triggers when the %d falls under the 20 band and reverses, going back through the 20 band with a crossover through the %dslow band\" (D001140 pdf p.80); short above 80.",
+            "X|Out when the %d and %dslow lines cross again (p.35); flat at the close.",
+        ], notes: STOCH_NOTE, claim: None },
+        StrategyDef { id: CROSS, name: "3-minute 5/15 average cross after an hour of consolidation", group: "Yu · Underground Level 2 (day trades)", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "E|\"The buy signal triggers when the 5- and 15-period lines cross over to the upside (breakout) led by the 5 period\" after at least 1 hour of consolidation, 3-minute stochastics rising (D001140 pdf p.80); short mirror.",
+            "X|The 15-period average is the trailing stop (p.80); flat at the close.",
+        ], notes: CROSS_NOTE, claim: None },
+        StrategyDef { id: PANIC, name: "Panic bottom slingshot / momentum top: one-minute hammer at the band with the stochastic back through 20 (80)", group: "Yu · Underground Level 2 (day trades)", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "E|\"Hammer candle close at or above the lower Bollinger bands\" with a 1-minute stochastics cross up through the 20 band (D000732 pdf p.195); short mirror.",
+            "X|Targets the 1-minute 20-period average, then the upper band; stop \"the violation of the hammer body low\" or a 1-minute close below the lower band (p.195).",
+        ], notes: PANIC_NOTE, claim: None },
+        StrategyDef { id: SQZ, name: "+0.20 short squeeze beyond the daily band (trap door mirror)", group: "Yu · Underground Level 2 (day trades)", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "E|\"+0.20 above the 60-minute or daily upper Bollinger bands is the only trigger needed\" (D000732 pdf p.197); short 0.20 below the lower band. SPY only.",
+            "X|A break back through the level stops; out before the 1-minute stochastic slips through the 80 band (p.197).",
+        ], notes: SQZ_NOTE, claim: None },
         StrategyDef { id: GAP, name: "Gap play: buy a close at the day's high on volume, sell the next open", group: "Yu · Trading Full Circle (gap plays)", session: 0, dir: "Long", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, notes: GAP_NOTE, claim: None, rules: &[
             "E|\"When a stock closes at or just short of its intraday high on volume, then we consider it a potential gap play\" (D001140 pdf p.61): buy at that close.",
             "X|Sell the next morning, at the next open (p.61-62).",
@@ -116,10 +316,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
 fn daily(id: &'static str, name: &'static str, rules: &'static [&'static str]) -> StrategyDef {
     StrategyDef { id, name, group: "Yu · Trading Full Circle (daily setups)", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: id != HAMMER, needs_vix: false, needs_series: &[], book: BOOK, notes: DAILY.iter().find(|n| n.0 == id).unwrap().1, claim: None, rules }
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == FILL { return Some((FILL, "Gap and trap", "day trade")); } if id == GAP { return Some((GAP, "Gap play", "daily overnight")); } if id == HAMMER { return Some((HAMMER, "Hammer / shooting star", "daily")); } if id == PUP { return Some((PUP, "PUP breakout", "daily")); } if id == MINIPUP { return Some((MINIPUP, "Mini pup", "daily")); } NOTES.iter().find(|n| n.0 == id).map(|n| match n.0 { "tfcyu_butterfly" => (n.0, "Butterfly pattern", "daily"), "tfcyu_abc" => (n.0, "ABC pattern", "daily"), "tfcyu_abcd" => (n.0, "AB=CD pattern", "daily"), _ => ("tfcyu", "Harmonic patterns", "daily Gartley") }) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == FILL { return Some((FILL, "Gap and trap", "day trade")); } if id == STOCH { return Some((STOCH, "1-minute stochastic scalp", "day trade")); } if id == PANIC { return Some((PANIC, "Panic bottom at the band", "day trade")); } if id == SQZ { return Some((SQZ, "+0.20 short squeeze", "day trade")); } if id == CROSS { return Some((CROSS, "3-minute average cross", "day trade")); } if id == GAP { return Some((GAP, "Gap play", "daily overnight")); } if id == HAMMER { return Some((HAMMER, "Hammer / shooting star", "daily")); } if id == PUP { return Some((PUP, "PUP breakout", "daily")); } if id == MINIPUP { return Some((MINIPUP, "Mini pup", "daily")); } NOTES.iter().find(|n| n.0 == id).map(|n| match n.0 { "tfcyu_butterfly" => (n.0, "Butterfly pattern", "daily"), "tfcyu_abc" => (n.0, "ABC pattern", "daily"), "tfcyu_abcd" => (n.0, "AB=CD pattern", "daily"), _ => ("tfcyu", "Harmonic patterns", "daily Gartley") }) }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
+        PANIC => Some(vec![ParamDef { key: "range", label: "1 = range scalp stop: only a close beyond the band", def: 0., min: 0., max: 1., step: 1. }]),
+        SQZ => Some(vec![ParamDef { key: "band60", label: "1 = 60-minute band instead of the daily band", def: 0., min: 0., max: 1., step: 1. }]),
+        STOCH => Some(vec![ParamDef { key: "need", label: "Requirements asked before entry (zero band, 3-minute stochastic, 3-minute trend)", def: 2., min: 0., max: 2., step: 1. }]),
+        CROSS => Some(vec![ParamDef { key: "entry", label: "1 = enter on the break of the consolidation (p.36-38)", def: 0., min: 0., max: 1., step: 1. }]),
         GAP => Some(vec![ParamDef { key: "near", label: "Close within this share of the day's range from the high", def: 0.1, min: 0., max: 0.3, step: 0.01 }, ParamDef { key: "vol", label: "Volume above this multiple of the 20-day average", def: 1., min: 0., max: 5., step: 0.25 }]),
         ID => Some(vec![ParamDef { key: "d", label: "1 = D at 0.786-0.886 of XA (p.246 'usually')", def: 0., min: 0., max: 1., step: 1. }]),
         "tfcyu_abc" => Some(vec![ParamDef { key: "tgt", label: "1 = target 1.0 of AB instead of 0.62 (p.245)", def: 0., min: 0., max: 1., step: 1. }]),
@@ -267,6 +471,7 @@ fn abcd(side: i8, p: &[(bool, usize, f64)]) -> bool {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
     if id == FILL { return Some(gap_fill(x, from, to, 5)); }
+    if [STOCH, CROSS, PANIC, SQZ].contains(&id) { return Some(yu_intraday(id, x, from, to, p)); }
     if id == GAP { return Some(gap_overnight(x, from, to, p.get("near").copied().unwrap_or(0.1), p.get("vol").copied().unwrap_or(1.))); }
     if DAILY.iter().any(|n| n.0 == id) { return Some(daily_setups(id, x, from, to)); }
     if !NOTES.iter().any(|n| n.0 == id) { return None; }
@@ -374,6 +579,71 @@ mod tests {
         let t = gap_overnight(&Ctx::new(&r, &r, &[]), 0, 22, 0.1, 1.);
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].open), (20, 10.9, 21, 11.2, false));
+    }
+    #[test]
+    fn yu_intraday_cards_enter_on_signals_and_leave_the_same_day() {
+        let dir = std::env::temp_dir().join(format!("tfcyu_intra{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (mut body, mut idx) = (String::from("Date,Time,Open,High,Low,Close\n"), String::from("Date,offset,bytes\n"));
+        // two flat hours, a climb, a slide; then a day of 20-minute waves
+        for (d, wave) in [("2020-01-02", false), ("2020-01-03", true)] {
+            let start = body.len();
+            for m in 570..960 {
+                let v = if wave { 100.0 + ((m - 570) as f64 / 20.0 * std::f64::consts::TAU).sin() }
+                    else if m < 690 { 100.0 } else if m < 750 { 100.0 + 0.05 * (m - 690) as f64 } else { 103.0 - 0.05 * (m - 750) as f64 };
+                body.push_str(&format!("{d},{:02}:{:02},{v},{v},{v},{v}\n", m / 60, m % 60));
+            }
+            idx.push_str(&format!("{d},{start},{}\n", body.len() - start));
+        }
+        std::fs::write(dir.join("T.m1.csv"), &body).unwrap();
+        std::fs::write(dir.join("T.m1idx.csv"), &idx).unwrap();
+        let bar = |d: &str| crate::Row { ticker: "SPY".into(), date: d.into(), open: 100., high: 103., low: 90., close: 100., volume: None };
+        let r = vec![bar("2020-01-02"), bar("2020-01-03")];
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(), "T").unwrap())));
+        let ok = |t: &[Trade]| t.iter().all(|t| t.legs[0].i == t.exit_i && t.signal_i == t.exit_i);
+        for early in [0., 1.] {
+            let p: Params = [("entry".to_string(), early)].into_iter().collect();
+            let t = run(CROSS, &x, 0, 1, &p).unwrap();
+            assert!(!t.is_empty() && ok(&t) && t[0].dir > 0. && t[0].exit_px > t[0].legs[0].px, "{early}: {:?}", t.iter().map(|t| (t.dir, t.legs[0].px, t.exit_px)).collect::<Vec<_>>());
+        }
+        let all = |need: f64| run(STOCH, &x, 0, 1, &[("need".to_string(), need)].into_iter().collect()).unwrap();
+        let (none, two) = (all(0.), all(2.));
+        assert!(none.len() > 5 && two.len() <= none.len() && ok(&none) && none.iter().any(|t| t.dir > 0.) && none.iter().any(|t| t.dir < 0.), "{} {}", none.len(), two.len());
+    }
+    #[test]
+    fn yu_panic_and_squeeze_trade_their_triggers() {
+        let dir = std::env::temp_dir().join(format!("tfcyu_panic{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut body = String::from("Date,Time,Open,High,Low,Close\n");
+        let mut push = |m: usize, o: f64, h: f64, l: f64, c: f64| body.push_str(&format!("2020-02-03,{:02}:{:02},{o},{h},{l},{c}\n", m / 60, m % 60));
+        for m in 570..960 {
+            let i = m - 570;
+            let flat = if i % 2 == 0 { 99.5 } else { 100.5 };
+            match i {
+                0..=59 => push(m, flat, flat, flat, flat),
+                60 => push(m, 99.6, 99.6, 99.6, 99.6),
+                61 => push(m, 99.3, 99.3, 99.3, 99.3),
+                62 => push(m, 99.1, 99.1, 99.1, 99.1),
+                63 => push(m, 99.2, 99.22, 98.5, 99.2),
+                64 => push(m, 99.6, 99.6, 99.6, 99.6),
+                65..=99 => { let v = 99.6 + 0.1 * (i - 64) as f64; push(m, v, v, v, v) }
+                _ => push(m, 101.0, 101.0, 101.0, 101.0),
+            }
+        }
+        let idx = format!("Date,offset,bytes\n2020-02-03,{},{}\n", body.find('\n').unwrap() + 1, body.len() - body.find('\n').unwrap() - 1);
+        std::fs::write(dir.join("T.m1.csv"), &body).unwrap();
+        std::fs::write(dir.join("T.m1idx.csv"), &idx).unwrap();
+        let bar = |d: String, c: f64| crate::Row { ticker: "SPY".into(), date: d, open: c, high: c, low: c, close: c, volume: None };
+        let mut r: Vec<crate::Row> = (1..=20).map(|d| bar(format!("2020-01-{d:02}"), if d % 2 == 0 { 99.0 } else { 100.0 })).collect();
+        r.push(bar("2020-02-03".into(), 101.0));
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(), "T").unwrap())));
+        let t = run(PANIC, &x, 1, 20, &Params::new()).unwrap();
+        assert!(t.len() == 1 && t[0].dir > 0. && t[0].legs[0].px == 99.6 && t[0].exits.len() == 2 && t[0].signal_i == t[0].exit_i, "{:?}", t.iter().map(|t| (t.dir, t.legs[0].px, t.exit_px, t.reason.clone())).collect::<Vec<_>>());
+        // daily band 99.5 + 2 x 0.5 = 100.5, trigger 100.7 (one-price bars: the fill may be the next bar open)
+        let t = run(SQZ, &x, 1, 20, &Params::new()).unwrap();
+        assert!(t.len() == 1 && (100.7 - 1e-9..=100.8 + 1e-9).contains(&t[0].legs[0].px) && t[0].signal_i == t[0].exit_i, "{:?}", t.iter().map(|t| (t.dir, t.legs[0].px, t.exit_px, t.reason.clone())).collect::<Vec<_>>());
     }
     #[test]
     fn gap_fill_needs_the_sell_off_before_the_break() {
