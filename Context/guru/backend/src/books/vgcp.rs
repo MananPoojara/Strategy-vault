@@ -76,8 +76,7 @@ fn note(id: &str) -> &'static str {
 }
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    // held (#240): entry-day stop order unknown in 45 of 615 trades (7.3%) on daily bars
-    CARDS.iter().filter(|c| c.0 != "vgcp_double_bottom_prethrowback").map(|c| StrategyDef { id: c.0, name: c.2, group: "Bulkowski · Visual Guide to Chart Patterns", session: 0,
+    CARDS.iter().map(|c| StrategyDef { id: c.0, name: c.2, group: "Bulkowski · Visual Guide to Chart Patterns", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: Box::leak(Box::new([c.3, c.4, c.5])), notes: note(c.0), claim: None }).collect()
 }
