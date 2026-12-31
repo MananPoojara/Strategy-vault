@@ -92,13 +92,13 @@ fn railway(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, look: usize, rat
     let mut pos: Option<(f64, usize, f64, f64, f64, Option<(usize, f64)>, bool, f64)> = None;
     let mut pend: Option<(f64, f64, f64, f64)> = None; // next-open entry: side, stop, previous high, signal extreme
     let mut leave = false;
-    let close = |out: &mut Vec<Trade>, p: (f64, usize, f64, f64, f64, Option<(usize, f64)>, bool, f64), i: usize, px: f64, why: &str, open: bool| {
+    let close = |out: &mut Vec<Trade>, p: (f64, usize, f64, f64, f64, Option<(usize, f64)>, bool, f64), i: usize, px: f64, why: &str, open: bool, sig: usize| {
         let exits = p.5.map_or_else(Vec::new, |(k, v)| vec![(k, v, 0.5), (i, px, 0.5)]);
         let px = p.5.map_or(px, |(_, v)| 0.5 * v + 0.5 * px);
-        out.push(Trade { dir: p.0, legs: vec![Leg { i: p.1, px: p.2, w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: i, open, exits });
+        out.push(Trade { dir: p.0, legs: vec![Leg { i: p.1, px: p.2, w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: sig, open, exits });
     };
     for i in from..=to {
-        if leave { leave = false; if let Some(p) = pos.take() { close(&mut out, p, i, o[i], "8-day average", false); } }
+        if leave { leave = false; if let Some(p) = pos.take() { close(&mut out, p, i, o[i], "8-day average", false, i - 1); } }
         if let Some((d, stop, top, ext)) = pend.take() {
             if pos.is_none() && beyond(d, o[i], stop) { pos = Some((d, i, o[i], stop, top, None, false, ext)); }
         }
@@ -106,7 +106,7 @@ fn railway(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, look: usize, rat
             let d = p.0;
             if !beyond(d, near(d, i), p.3) {
                 let px = if beyond(d, o[i], p.3) { p.3 } else { o[i] };
-                close(&mut out, p, i, px, "stop", false);
+                close(&mut out, p, i, px, "stop", false, i);
                 pos = None;
             } else {
                 if p.5.is_none() && beyond(d, p.4, p.2) && !beyond(-d, far(d, i), p.4) { p.5 = Some((i, if beyond(d, o[i], p.4) { o[i] } else { p.4 })); }
@@ -119,7 +119,7 @@ fn railway(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, look: usize, rat
             pend = [1., -1.].into_iter().find_map(|d| signal(d, i).map(|(stop, top)| (d, stop, top, far(d, i))));
         }
     }
-    if let Some(p) = pos { close(&mut out, p, to, c[to], "open", true); }
+    if let Some(p) = pos { close(&mut out, p, to, c[to], "open", true, to); }
     out
 }
 
@@ -129,7 +129,7 @@ fn rsi4060(x: &Ctx, from: usize, to: usize, len: usize) -> Vec<Trade> {
     let mut pos = Pos::new();
     let (mut leave, mut pend) = (false, None);
     for i in from.max(1)..=to {
-        if leave { pos.exit(i, x.o[i], "trend turned"); leave = false; }
+        if leave { pos.exit(i, x.o[i], "trend turned"); if let Some(t) = pos.out.last_mut() { t.signal_i = i - 1; } leave = false; }
         if let Some(d) = pend.take() { pos.enter(d, i, x.o[i], "open"); }
         if i == to || !(f[i].is_finite() && s[i].is_finite()) { continue; }
         leave = pos.side() * (f[i] - s[i]) < 0.;
@@ -285,6 +285,12 @@ mod tests {
         let t = run("ggcharts_railway", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].reason.as_str()), (1., 84, 182., 85, 169., "stop"));
+        // the same entry, then a close under the 8-day average that holds the stop: out at the next open
+        let mut r = r[..85].to_vec();
+        r.extend([(85, 182., 182., 171., 172.), (86, 172., 173., 171., 172.)].map(|(i, o, h, l, c)| Row { ticker: "T".into(), date: format!("{i:05}"), open: o, high: h, low: l, close: c, volume: None }));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("ggcharts_railway", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t[0].reason.as_str(), t[0].signal_i + 1), ("8-day average", t[0].exit_i));
     }
 
     #[test]
@@ -297,6 +303,7 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("ggcharts_rsi4060", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].reason.as_str()), (1, 1., 84, "trend turned"));
+        assert_eq!(t[0].signal_i + 1, t[0].exit_i);
     }
     #[test]
     fn stoch5_buys_when_the_slow_line_makes_the_days_low_and_the_price_does_not() {
