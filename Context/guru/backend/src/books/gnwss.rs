@@ -419,6 +419,14 @@ mod tests {
         v.iter().map(|&(d, lo, hi)| Row { ticker: "T".into(), date: d.into(), open: (lo + hi) / 2., high: hi, low: lo, close: (lo + hi) / 2., volume: None }).collect()
     }
     #[test]
+    fn ten_point_is_refused_on_india_stocks_only() {
+        use crate::baskets::NativeEvidence;
+        let all = crate::books::catalogue();
+        let d = all.iter().find(|d| d.id == "gnwss_ten_point").unwrap();
+        assert!(crate::instrument_policy::check_native(d, "RELIANCE", &NativeEvidence::india_test_fixture()).is_some());
+        assert!(crate::instrument_policy::check_native(d, "AAPL", &NativeEvidence::us_test_fixture()).is_none());
+    }
+    #[test]
     fn month_low_buys_over_last_months_high_and_sells_five_percent_under_its_low() {
         let r = bars(&[("2000-01-03", 90., 100.), ("2000-02-01", 95., 102.), ("2000-02-02", 93., 99.), ("2000-03-01", 80., 96.)]);
         let x = Ctx::new(&r, &r, &[]);
