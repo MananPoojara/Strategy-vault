@@ -124,9 +124,9 @@ impl Book<'_, '_> {
         }
     }
     fn finish(mut self, to: usize) -> Vec<Trade> {
-        if let Some((_, e, _)) = self.pos {
+        if self.pos.is_some() {
             self.close(to, self.x.c[to], "open", false);
-            if let Some(t) = self.out.last_mut() { t.open = true; t.signal_i = e; }
+            if let Some(t) = self.out.last_mut() { t.open = true; }
         }
         self.out
     }

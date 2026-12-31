@@ -150,7 +150,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut next_open: Option<(usize, Pat)> = None;
     let mut pos: Option<Open> = None;
     let mut out: Vec<Trade> = Vec::new();
-    let mk = |o: &Open, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: o.e, px: o.px, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: if close_entry { "open" } else { "stop" }, signal_i: o.sig, open, exits: vec![] };
+    let mk = |o: &Open, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: o.e, px: o.px, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: if close_entry { "open" } else { "stop" }, signal_i: t, open, exits: vec![] };
     for t in from..=to {
         // exits and fills on bar t from what stood at the close of t-1
         let mut enter: Option<(f64, f64, usize)> = None; // fill, pattern bottom, signal bar
@@ -234,6 +234,7 @@ mod tests {
         let r: Vec<Row> = c.iter().enumerate().map(|(i, v)| Row { ticker: "basket:us_sp500:XYZ".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: *v, high: *v + 0.1, low: *v - 0.1, close: *v, volume: None }).collect();
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(t.iter().all(|t| t.signal_i == t.exit_i), "signal_i is the exit bar");
         assert_eq!(t.len(), 1, "{:?}", t.iter().map(|t| (t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px, t.reason.clone())).collect::<Vec<_>>());
         assert!(t[0].reason == "target" && t[0].legs[0].px > 24.0 && (t[0].exit_px / t[0].legs[0].px - 1.1).abs() < 1e-9);
     }

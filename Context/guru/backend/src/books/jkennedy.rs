@@ -68,7 +68,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             orders[side] = None;
             if i < from || cur.as_ref().is_some_and(|(t, _)| t.dir == d) { continue; }
             let px = if d > 0. { o[i].max(lv) } else { o[i].min(lv) };
-            if let Some((mut t, _)) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = sig; t.reason = "opposite set-up".into(); out.push(t); }
+            if let Some((mut t, _)) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = "opposite set-up".into(); out.push(t); }
             let mut t = Trade { dir: d, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "stop", signal_i: sig, open: false, exits: vec![] };
             // same day: the order of prices is unknown, so a range that reaches the stop counts as stopped
             if d * (if d > 0. { l[i] } else { h[i] } - s) <= 0. { t.exit_px = s; t.signal_i = i; t.reason = "protective stop".into(); out.push(t); } else { cur = Some((t, s)); }
