@@ -159,7 +159,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jbcdt_cc" | "jbcdt_ma_sr" | "jbcdt_so_cross" | "jbcdt_so_2575" | "jbcdt_pop_trail" | "jbcdt_keyrev" | "jbcdt_mac_scalp" =>
             vec![p("bar", "Bar size (minutes)", 5., 5., 30., 5.)],
         "jbcdt_mac" => vec![p("mah", "Average of highs (bars)", 10., 2., 50., 1.), p("mal", "Average of lows (bars)", 8., 2., 50., 1.),
-            p("level", "Entry level inside the channel: 0 = LBP/USP, 0.5 = MBP/MSP (default), 1 = HBP/LSP", 0.5, 0., 1., 0.5)],
+            p("level", "Entry level inside the channel: 0 = LBP/USP, 0.5 = MBP/MSP (default), 1 = HBP/LSP", 0.5, 0., 1., 0.5),
+            p("bar", "Bar length, minutes (10 = Bernstein 2002 p.164-165)", 5., 5., 30., 5.), p("signal", "In at the two-bar signal instead of the channel limit (0/1, same source)", 0., 0., 1., 1.)],
         _ => return None,
     })
 }
@@ -178,7 +179,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             "jbcdt_mom_roc" => bars(id, x, from, to, u("bar") as u16, [g("roc"), 0.0, 0.0]),
             "jbcdt_pop_trail" => bars(id, x, from, to, u("bar") as u16, [14.0, 75.0, 25.0]),
             i if K2.contains(&i) => bars(id, x, from, to, u("bar") as u16, [0.0; 3]),
-            _ => mac(x, from, to, u("mah"), u("mal"), g("level")),
+            _ => mac(x, from, to, u("mah"), u("mal"), g("level"), u("bar") as u16, g("signal") >= 0.5),
         });
     }
     if id != "jbcdt_gap_go" || to >= x.c.len() || from > to {
@@ -288,9 +289,9 @@ fn pop(x: &Ctx, from: usize, to: usize, n: u16, len: usize, up: f64, lo: f64) ->
 /// MAC (ch.7, p.74-86): 10-bar average of highs / 8-bar average of lows on 5-minute bars; two successive bars wholly
 /// outside the channel set the bias; with no position a limit at `lvl` of the channel (0.5 = midpoint) works through the next
 /// bar; the opposite signal exits at the next open; out at the day's last close.
-fn mac(x: &Ctx, from: usize, to: usize, nh: usize, nl: usize, lvl: f64) -> Vec<Trade> {
+fn mac(x: &Ctx, from: usize, to: usize, nh: usize, nl: usize, lvl: f64, tf: u16, at_signal: bool) -> Vec<Trade> {
     use crate::intraday::{first_touch, Level, Touch};
-    let b = super::n1intra::series(x, from, to, 5);
+    let b = super::n1intra::series(x, from, to, tf);
     // plain window sums (no running sum: over ~500k 5-minute bars its rounding drift moves the limit level by ~1e-7 and can flip
     // an exact touch of a minute's low, K55w/cmp_dump.txt)
     let avg = |v: Vec<f64>, n: usize| -> Vec<f64> { (0..v.len()).map(|k| if k + 1 < n { f64::NAN } else { v[k + 1 - n..=k].iter().sum::<f64>() / n as f64 }).collect() };
@@ -298,10 +299,12 @@ fn mac(x: &Ctx, from: usize, to: usize, nh: usize, nl: usize, lvl: f64) -> Vec<T
     let mal = avg(b.iter().map(|z| z.l).collect(), nl);
     let mut bk = Book::default();
     let (mut bias, mut up_run, mut dn_run, mut pend_exit, mut lim) = (0.0, 0usize, 0usize, false, None::<(f64, f64)>);
+    let mut pend_entry = 0.0; // at_signal (R4 #1266 row 5583): in at the open after the bar that completes the signal
     for k in 0..b.len() {
         let z = &b[k];
         bk.at(&x.r[z.i].ticker, z.m[0].m, crate::intraday_ep::Fill::Open);
         if pend_exit { bk.exit(z.i, z.o, "MAC reversing signal"); pend_exit = false; }
+        if pend_entry != 0.0 { bk.enter(pend_entry, z.i, z.o, "open", "reverse"); pend_entry = 0.0; }
         if let Some((d, lv)) = lim.take() {
             // a buy limit is reached from above (touched when the low reaches it), a sell limit from below
             if let Touch::Hit { px, bar, .. } = first_touch(&z.m, 0, &[Level { up: d < 0.0, px: lv }]) { bk.at_touch(&x.r[z.i].ticker, &z.m[bar], px); bk.enter(d, z.i, px, "limit", "reverse"); }
@@ -311,9 +314,11 @@ fn mac(x: &Ctx, from: usize, to: usize, nh: usize, nl: usize, lvl: f64) -> Vec<T
         let below = mal[k] - z.h > 1e-9 * mal[k].abs();
         up_run = if above { up_run + 1 } else { 0 };
         dn_run = if below { dn_run + 1 } else { 0 };
+        let was = bias;
         if up_run >= 2 && bias != 1.0 { bias = 1.0; } else if dn_run >= 2 && bias != -1.0 { bias = -1.0; }
+        if at_signal && bias != was && !z.last { pend_entry = bias; }
         if z.last { bk.at(&x.r[z.i].ticker, z.m[z.m.len() - 1].m, crate::intraday_ep::Fill::Close); bk.exit(z.i, z.c, "end of day"); } else if bk.dir() != 0.0 && bk.dir() != bias { pend_exit = true; }
-        if bias != 0.0 && mah[k].is_finite() && mal[k].is_finite() && (bk.dir() == 0.0 || pend_exit) {
+        if !at_signal && bias != 0.0 && mah[k].is_finite() && mal[k].is_finite() && (bk.dir() == 0.0 || pend_exit) {
             lim = Some((bias, if bias > 0.0 { mal[k] + lvl * (mah[k] - mal[k]) } else { mah[k] - lvl * (mah[k] - mal[k]) }));
         }
     }
