@@ -170,7 +170,7 @@ fn line_breaks(c: &[f64], n: usize, width: f64) -> Vec<Option<i8>> {
             (hi, lo, len) = (h, l, len + 1);
         }
         if len >= n {
-            if c[t] >= hi + margin(hi) { out[t] = Some(1); } else if c[t] <= lo - margin(lo) { out[t] = Some(-1); }
+            if c[t] >= hi + margin(hi) - 1e-9 { out[t] = Some(1); } else if c[t] <= lo - margin(lo) + 1e-9 { out[t] = Some(-1); }
         }
     }
     out
@@ -195,7 +195,8 @@ fn weekly_three(x: &Ctx) -> Vec<Option<i8>> {
     for k in 7..w.len() {
         let m3 = avg(k - 2, k, mid);
         let (m6, h6, l6) = (avg(k - 7, k - 2, mid), avg(k - 7, k - 2, |k| k.1), avg(k - 7, k - 2, |k| k.2));
-        out[w[k].0] = if m3 > m6 && m3 > h6 { Some(1) } else if m3 < m6 && m3 < l6 { Some(-1) } else { None };
+        // an exact tie is not a cross: the tolerance keeps rounding noise from deciding it
+        out[w[k].0] = if m3 > m6 + 1e-9 && m3 > h6 + 1e-9 { Some(1) } else if m3 < m6 - 1e-9 && m3 < l6 - 1e-9 { Some(-1) } else { None };
     }
     out
 }
@@ -219,6 +220,7 @@ fn floss(x: &Ctx, weekly: bool, turn: f64) -> Vec<Option<i8>> {
     let (mut side, mut bottom, mut top, mut below, mut above) = (0i8, f64::INFINITY, f64::NEG_INFINITY, 0f64, 0f64);
     for (k, &v) in d.iter().enumerate() {
         if !v.is_finite() { continue; }
+        let v = if v.abs() < 1e-9 { 0. } else { v }; // an unchanged average is exactly zero
         (bottom, top) = (bottom.min(v), top.max(v));
         let mut buy = v - bottom >= turn - 1e-9;
         let mut sell = top - v >= turn - 1e-9;
@@ -263,10 +265,10 @@ fn gap_retest(x: &Ctx, from: usize, to: usize, over: f64, wait: usize, hold: usi
                     if d * (toward(d, i) - s.top) > 0. { s.top = toward(d, i); }
                     dead = i - s.g >= wait;
                 }
-                dead |= s.cover == i && d * (s.edge - s.test) > over * s.edge;
+                dead |= s.cover == i && d * (s.edge - s.test) > over * s.edge + 1e-9;
             } else {
                 if d * (against(d, i) - s.test) < 0. { s.test = against(d, i); }
-                if d * (s.edge - s.test) > over * s.edge { dead = true; }
+                if d * (s.edge - s.test) > over * s.edge + 1e-9 { dead = true; }
                 else if d * (c[i] - c[i - 1]) > 0. {
                     if pos.is_none() && i >= from && i < to && (d > 0. || shorts) { pos = Some((trade(d, i, c[i], "close"), s.test, s.top, false, false)); }
                     dead = true;
@@ -301,7 +303,7 @@ fn dynamite(x: &Ctx, from: usize, to: usize, mult: f64, days: usize, broad: f64,
             continue;
         }
         let s = t - 1;
-        if !(inside(s) && inside(s - 1) && range(s - 2) > broad * (s - 12..s - 2).map(range).sum::<f64>() / 10.) { continue; }
+        if !(inside(s) && inside(s - 1) && range(s - 2) > broad * (s - 12..s - 2).map(range).sum::<f64>() / 10. + 1e-9) { continue; }
         let (up, dn) = (h[t] > h[s], l[t] < l[s]);
         if !(up || dn) { continue; }
         let d = if o[t] > h[s] { 1. } else if o[t] < l[s] { -1. } else if up && dn { if h[s] - o[t] <= o[t] - l[s] { 1. } else { -1. } } else if up { 1. } else { -1. };
