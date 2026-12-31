@@ -261,7 +261,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "pivot_add", label: "1 = add on a second, higher pocket pivot (row 1508)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "upper", label: "1 = only on a close in the top half of the day's range (row 6531)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "gap15", label: "1 = sell at the open on a gap down of more than 15 percent (row 6537)", def: 0., min: 0., max: 1., step: 1. },
-        ParamDef { key: "far200", label: "1 = no buy 80 percent or more above the 200-day average (row 6538)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "far200", label: "1 = no buy 80 percent or more above the 200-day average (the authors say it might be riskier; row 6538)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "tight", label: "1 = only after three tight weeks and beating SPY over 63 days (row 1503)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "two_loss", label: "1 = no more buys after two losses in a row (row 1504)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "deep", label: "Only bases at least this deep, percent (0 = off; printed 30; row 1509)", def: 0., min: 0., max: 60., step: 5. },
