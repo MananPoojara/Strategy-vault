@@ -9,6 +9,25 @@ pub const PAIR: &str = "kfat_stoch_pairs";
 /// The ratio-trend rule of Chapter 5: Dell / Hewlett-Packard shares, and platinum / gold futures (leg 2 by futures::LEG2).
 pub const RATIO: &str = "kfat_ratio_trend";
 pub const PLGC: &str = "kfat_ratio_plgc";
+/// Chapter 6: commodity futures (leg 1) against a stock, on the stress indicator. ABX, GG, IAG, BVN and RTP are not held.
+pub const STRESS: &str = "kfat_stress_cross";
+pub const CROSS: &[(&str, &str, &str)] = &[
+    ("&GC", "NEM", "us_sp500"), ("&HG", "FCX", "us_sp500"), ("&PL", "SWC-201705", "us_russell2000_past"), ("&ZS", "ADM", "us_sp500"),
+    ("&CL", "XOM", "us_sp500"), ("&CL", "SUN-201210", "us_sp500_past"), ("&CL", "VLO", "us_sp500"), ("&CL", "EP-201205", "us_sp500_past"),
+    ("&CL", "COP", "us_sp500"), ("&CL", "MRO", "us_sp500"), ("&CL", "APA", "us_sp500"), ("&CL", "APC-201908", "us_sp500_past"), ("&CL", "CVX", "us_sp500"),
+];
+pub fn cross_index(p: &Params) -> usize { num(p, "pair", 4.).round().clamp(0., (CROSS.len() - 1) as f64) as usize }
+/// The commodity legs' back-adjusted high, low, close and unadjusted close, attached to the SPY calendar.
+pub fn commodity_series(data: &std::collections::BTreeMap<String, Vec<crate::Row>>, extra: &mut std::collections::BTreeMap<(String, String), std::collections::BTreeMap<String, f64>>) {
+    for &(sym, _, _) in CROSS {
+        let Some(t) = crate::futures::MARKETS.iter().find(|m| m.sym == sym).map(crate::futures::ticker) else { continue };
+        let Some(rows) = data.get(&t) else { continue };
+        for (field, f) in [("High", (|r: &crate::Row| r.high) as fn(&crate::Row) -> f64), ("Low", |r| r.low), ("Close", |r| r.close)] {
+            extra.insert(("SPY".into(), key(sym, field)), rows.iter().map(|r| (r.date.clone(), f(r))).collect());
+        }
+        if let Some(raw) = extra.get(&(t.clone(), "RAW.Close".to_string())).cloned() { extra.insert(("SPY".into(), key(sym, "RAW")), raw); }
+    }
+}
 const DELL: (&str, &str, &str, &str) = ("DELL-201310", "us_sp500_past", "HPQ", "us_sp500");
 /// (leg 1, its basket, leg 2, its basket). Leg 1 has the fixed share count. 0-2 airlines (AMR is not held), 3-12 home builders.
 pub const PAIRS: &[(&str, &str, &str, &str)] = &[
@@ -22,14 +41,14 @@ pub const PAIRS: &[(&str, &str, &str, &str)] = &[
     ("KBH", "us_sp500_past", "HOV", "us_russell2000_past"), ("TOL", "us_russell2000_past", "HOV", "us_russell2000_past"),
 ];
 const AIRLINES: usize = 3;
-pub fn is_pair(id: &str) -> bool { id == PAIR || id == RATIO || id == PLGC }
+pub fn is_pair(id: &str) -> bool { id == PAIR || id == RATIO || id == PLGC || id == STRESS }
 pub fn pair_index(p: &Params) -> usize { num(p, "pair", 0.).round().clamp(0., (PAIRS.len() - 1) as f64) as usize }
 pub fn key(sym: &str, field: &str) -> String { format!("PAIR.{sym}.{field}") }
 /// The stocks' daily high, low and close from the basket files, attached to the SPY calendar (exact date).
 pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), std::collections::BTreeMap<String, f64>)> {
     let mut out = Vec::new();
     let mut done = std::collections::BTreeSet::new();
-    for &(a, ba, b, bb) in PAIRS.iter().chain([&DELL]) {
+    for &(a, ba, b, bb) in PAIRS.iter().chain([&DELL]).chain(&CROSS.iter().map(|&(_, s, b)| (s, b, s, b)).collect::<Vec<_>>()) {
         for (sym, basket) in [(a, ba), (b, bb)] {
             let q = format!("basket:{basket}:{sym}");
             if !done.insert(sym) || !cat.contains(&q) { continue; }
@@ -46,6 +65,7 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
 
 const RATIO_NOTE: &str = "[2 card-specific unstated choices (R4 #339); unverified] (1) 'turns up' = the average is higher than the day before (an unchanged average keeps the position); signal and fill are the same day's close; (2) the second leg's shares are rounded to whole shares, never fewer than 1. The first position opens at the first turn inside the window.";
 const PLGC_NOTE: &str = "[4 card-specific unstated choices (R4 #339); unverified] (1) 'turns up' = the average is higher than the day before; signal and fill are the same day's close; (2) the ratio is taken from the unadjusted closes of the held continuous contracts (the book uses the ratio of the nearest delivery); P&L uses the back-adjusted closes; (3) the ATR period is 120 days, the one printed for the Dell / HP ratio (pdf p.178); (4) gold contracts are rounded to the nearest whole contract, never fewer than 1.";
+const STRESS_NOTE: &str = "[3 card-specific unstated choices (R4 #339); unverified] (1) the true range is the standard one (as in the other Kaufman pair cards); (2) the shares are rounded to whole shares, never fewer than 1; (3) the commodity is the one Norgate continuous contract (back-adjusted for the indicator and the P&L, unadjusted price for the percent filter and the exposure), joined by exact date with the stock on the SPY calendar. The book trades the two at the same close. Of the book's mining and oil stocks ABX, GG, IAG, BVN and RTP are not held. The $25 per contract cost is the run's cost setting, not coded.";
 const NOTE: &str = "[3 card-specific unstated choices (R4 #339); unverified] (1) the true range is the standard largest of high minus low, high minus the previous close and the previous close minus low (the printed sentence says 'the high minus the previous low', pdf p.56, which is not a true range); (2) the second leg's shares, 100 x ATR of leg 1 / ATR of leg 2, are rounded to whole shares and never fewer than 1; (3) the ATR is the average of the last n true ranges ending on the signal day, n = the stochastic period (pdf p.56). Signal and fill are the same day's close, as in the book's trade list (Table 3.3, pdf p.55). The book's airline pairs that use American Airlines (AMR) are left out: no AMR file is held, so three of its six pairs run. Its low-volatility filter is tested but not adopted and is not coded. Target-volatility scaling of the portfolio is not coded (each pair is its own account).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -63,7 +83,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         card(PLGC, "Platinum / gold ratio trend: hold the futures spread in the direction of the 60-day average of the ratio", &[
             "E|\"A simple 60-day moving average of the ratio is calculated; then the spread is bought (long platinum, short gold) when the ratio turns up and sold when it turns down\" (pdf p.184)",
             "X|the position is held until the average turns the other way, then reversed (Table 5.2, pdf pp.184-186)",
-            "E|size fixed for the whole trade: platinum 10 contracts, gold adjusted by its volatility relative to platinum (pdf p.184)"], PLGC_NOTE)]
+            "E|size fixed for the whole trade: platinum 10 contracts, gold adjusted by its volatility relative to platinum (pdf p.184)"], PLGC_NOTE),
+        card(STRESS, "Commodity against stock, stress indicator (stochastic of the difference of two stochastics)", &[
+            "E|\"We sell the metal and buy the company shares when the stress indicator moves over 95. We buy the metal and sell the shares short when the stress indicator falls below 5\" (pdf p.216); the stress indicator is the 10-day stochastic of the difference between the 10-day stochastics of commodity and stock (pdf p.213); gold, copper and platinum mines, soybeans / ADM and crude / oil companies use \"exactly the same rules\" (pdf p.236)",
+            "X|\"We exit both longs and shorts when the stress indicator crosses 50\" (pdf p.216); both legs on the same close",
+            "E|size: 10 commodity contracts, the shares sized so both legs carry the same 10-day average true range in dollars (pdf pp.216, 221)",
+            "F|optional volatility filter, off by default: take the trade only if the 10-day average true range of either leg is above 3 percent of its price (pdf pp.222-223)"], STRESS_NOTE)]
 }
 fn card(id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
     StrategyDef { id, name, group: "Kaufman · Alpha Trading", session: 0, dir: "Long/Short", status: Status::Live,
@@ -71,6 +96,7 @@ fn card(id: &'static str, name: &'static str, rules: &'static [&'static str], no
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id {
         PAIR => Some(("kfatsp", "Kaufman stock pairs, stochastic difference", "airlines 7 / 50, builders 4 / 40")),
         RATIO | PLGC => Some(("kfatratio", "Kaufman ratio trend", "Dell/HP 200-day, platinum/gold 60-day")),
+        STRESS => Some(("kfatstress", "Kaufman stress indicator", "10 / 95-5 / 50")),
         _ => None,
     } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -79,6 +105,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         let (n, q) = if id == RATIO { (200., 100.) } else { (60., 10.) };
         return Some(vec![p("n", "Days in the average of the ratio", n, 10., 300., 10.), p("atr", "Days in the average true range used for size", 120., 5., 250., 5.),
             p("q", "Size of leg 1 (shares of Dell / platinum contracts)", q, 1., 10000., 1.)]);
+    }
+    if id == STRESS {
+        return Some(vec![p("pair", "Pair (0 gold/NEM, 1 copper/FCX, 2 platinum/SWC, 3 soybeans/ADM, crude with 4 XOM, 5 SUN, 6 VLO, 7 EP, 8 COP, 9 MRO, 10 APA, 11 APC, 12 CVX)", 4., 0., 12., 1.),
+            p("n", "Days of the stochastics, the stress indicator and the true range", 10., 3., 60., 1.), p("th", "Entry: stress above this (and below 100 minus this)", 95., 50., 99., 1.),
+            p("ex", "Exit level of the stress indicator", 50., 30., 70., 5.), p("q", "Commodity contracts", 10., 1., 100., 1.),
+            p("filter", "Volatility filter: average true range as percent of price (0 = off; book 3)", 0., 0., 10., 0.5)]);
     }
     if id != PAIR { return None; }
     Some(vec![p("pair", "Pair (0 LCC/CAL, 1 LCC/LUV, 2 CAL/LUV, 3-12 home builders: LEN-PHM, LEN-KBH, LEN-TOL, LEN-HOV, PHM-KBH, PHM-TOL, PHM-HOV, KBH-TOL, KBH-HOV, TOL-HOV)", 0., 0., 12., 1.),
@@ -96,8 +128,64 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Optio
         PAIR => Some(trade(x, from, to, p)),
         RATIO => Some(ratio_stocks(x, from, to, p)),
         PLGC => Some(ratio_metals(x, from, to, p)),
+        STRESS => Some(stress_cross(x, from, to, p)),
         _ => None,
     }
+}
+
+/// Stochastic of the difference of the two stochastics, per joint position; NaN until both windows are full.
+pub fn stress(a: [&[f64]; 3], b: [&[f64]; 3], n: usize) -> Vec<f64> {
+    let d: Vec<f64> = (0..a[0].len()).map(|k| stochastic(a[0], a[1], a[2], k, n).zip(stochastic(b[0], b[1], b[2], k, n)).map_or(f64::NAN, |(s1, s2)| s1 - s2)).collect();
+    (0..d.len()).map(|k| {
+        if k + 1 < n || d[k + 1 - n..=k].iter().any(|v| v.is_nan()) { return f64::NAN; }
+        stochastic(&d, &d, &d, k, n).unwrap_or(f64::NAN)
+    }).collect()
+}
+fn stress_cross(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
+    if x.r.first().map(|r| r.ticker.as_str()) != Some("SPY") {
+        return Err("not_testable: the commodity / stock pairs run only on the SPY calendar".into());
+    }
+    let (sym, stock, _) = CROSS[cross_index(p)];
+    let market = crate::futures::MARKETS.iter().find(|m| m.sym == sym).ok_or_else(|| format!("needs_data: the {sym} contract is not defined"))?;
+    let get = |s: &str, f: &str| x.series(&key(s, f)).ok_or_else(|| format!("needs_data: the {s} prices are not loaded in this engine (pair {sym}/{stock}); no price is filled in"));
+    let v = [get(sym, "High")?, get(sym, "Low")?, get(sym, "Close")?, get(sym, "RAW")?, get(stock, "High")?, get(stock, "Low")?, get(stock, "Close")?];
+    let (n, th, ex) = (num(p, "n", 10.).round().max(2.) as usize, num(p, "th", 95.), num(p, "ex", 50.));
+    let (q1, filter) = (num(p, "q", 10.).round().max(1.), num(p, "filter", 0.));
+    let mut j = spread::joint(&v);
+    j.retain(|&i| i <= to);
+    let c: Vec<Vec<f64>> = v.iter().map(|s| j.iter().map(|&i| s[i]).collect()).collect();
+    let st = stress([&c[0], &c[1], &c[2]], [&c[4], &c[5], &c[6]], n);
+    let mut out = Vec::new();
+    let mut pos: Option<(usize, f64, f64, f64)> = None; // (joint index of entry, dir, stress, shares)
+    let mk = |e: usize, xi: usize, dir: f64, s0: f64, q2: f64, why: String, open: bool| {
+        let Some(usd) = crate::futures::usd_per_point(market, &x.r[e].date) else { return Err(format!("needs_data: no contract multiplier on {}", x.r[e].date)) };
+        let legs = [Leg { qty: q1, px: v[2], base: v[3], mult: usd }, Leg { qty: -q2, px: v[6], base: v[6], mult: 1. }];
+        let (s1, s2) = if dir > 0. { ("buy", "sell") } else { ("sell", "buy") };
+        let reason = format!("{s1} {q1} {sym}, {s2} {q2} {stock} at the {} close (stress {s0:.2}); {why}", x.r[e].date);
+        spread::position(&legs, dir, e, xi, reason, open).ok_or_else(|| format!("calculation_unavailable: no positive gross exposure on {}", x.r[e].date))
+    };
+    for (k, &i) in j.iter().enumerate() {
+        let s = st[k];
+        if s.is_nan() { continue; }
+        if let Some((ke, dir, s0, q2)) = pos {
+            if if dir < 0. { s <= ex } else { s >= ex } {
+                out.push(mk(j[ke], i, dir, s0, q2, format!("exit: the stress indicator crossed {ex} ({s:.2}) at the {} close", x.r[i].date), false)?);
+                pos = None;
+            }
+            continue;
+        }
+        if i < from { continue; }
+        let dir = if s > th { -1. } else if s < 100. - th { 1. } else { continue };
+        let Some((ta, tb)) = atr(&c[0], &c[1], &c[2], k, n).zip(atr(&c[4], &c[5], &c[6], k, n)) else { continue };
+        if filter > 0. && !(ta / c[3][k] * 100. > filter || tb / c[6][k] * 100. > filter) { continue; }
+        let Some(usd) = crate::futures::usd_per_point(market, &x.r[i].date) else { continue };
+        if !(ta > 0. && tb > 0.) { continue; }
+        pos = Some((k, dir, s, (q1 * ta * usd / tb).round().max(1.)));
+    }
+    if let Some((ke, dir, s0, q2)) = pos {
+        out.push(mk(j[ke], j[j.len() - 1], dir, s0, q2, "still open at the last bar (marked at its close)".into(), true)?);
+    }
+    Ok(out)
 }
 
 /// Stop-and-reverse on the direction of the n-bar average of `ratio`: the average rises when the newest value is above the
@@ -215,6 +303,13 @@ mod tests {
         let r = [1., 1., 1., 1., 2., 2., 0.5, 0.5, 0.5, 3., 3.];
         assert_eq!(turns(&r, 3, 0), vec![(6, 9, -1., false), (9, 10, 1., true)]);
         assert_eq!(turns(&r, 3, 7), vec![(9, 10, 1., true)]);
+    }
+    #[test]
+    fn stress_is_the_stochastic_of_the_stochastic_difference() {
+        // 2-day: leg a closes at its high then its low, leg b the reverse: difference 100 then -100, so the indicator ends at 0
+        let (h, l) = ([2., 2., 2.], [1., 1., 1.]);
+        let s = stress([&h, &l, &[2., 2., 1.]], [&h, &l, &[1., 1., 2.]], 2);
+        assert!(s[0].is_nan() && s[1].is_nan() && s[2] == 0., "{s:?}");
     }
     #[test]
     fn sells_the_stronger_stock_sizes_by_atr_and_exits_at_zero() {
