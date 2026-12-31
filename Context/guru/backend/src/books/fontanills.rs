@@ -61,7 +61,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         live("fgtofd_ema20_50", "20/50-day EMA crossover, entry and exit at the next open (XLF example)", "Ch.5 · Technical analysis (p.100-101)", "fgtofd", "Long", false,
             &["E|\"enter a long position in XLF (financials ETF) the day after the 20-day EMA crosses up over the 50-day EMA\" (p.100)",
               "X|\"One exit signal includes a cross of the 20-day EMA down below the 50-day EMA\" (p.100); example exit \"at the next open\" (p.101)"],
-            note!("Exponential averages 2/(n+1) started at the first close of the file. The book's loss exit is a support line drawn by eye ($36.58) and is not run. A signal on the window's last bar is not filled.")),
+            note!("Exponential averages 2/(n+1) started at the first close of the file. The book's loss exit is a support line drawn by eye ($36.58) and is not run. A signal on the window's last bar is not filled. Three options, off by default, from Gujral and Khemariya, How to Make Money Trading with Charts (R4 #1263): short = 1 sells the cross down (p.218-219); envelope = 1 adds the 5% envelope round a 25-day simple average to longs (p.219-220); weekly = 1 reads the crossover on weekly bars with a 3% stop (the book prints 3 to 4%) from the crossover week's close (p.241-244).")),
         live("fgitc_rotation", "Pure Momentum country ETF rotation: each month hold the five Table 11.8 country ETFs with the largest 240-day gain", "Ch.11 · Sector trading, Go international (p.249-252)", "fgitc", "Long", false,
             &["F|Universe: the 20 iShares country ETFs of Table 11.8 (EWA EWC EWD EWG EWH EWI EWJ EWK EWL EWM EWN EWO EWP EWQ EWS EWT EWU EWW EWY EWZ) (p.251)",
               "E|\"After the last trading day of each month, take the five country ETFs that have advanced the most over the last 240 trading days. Buy and hold an equal dollar amount of shares of those five funds until the end of the next month. Then repeat this process.\" (p.251-252)",
@@ -145,7 +145,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fgitsm_volspike" => vec![p("mult", "Spike = volume above x times average (book: 3)", 3., 1.5, 10., 0.5), p("n", "Average volume days (book: 30)", 30., 5., 200., 1.)],
         "fgsmc_vix" => vec![p("buy", "Buy above (book: 30)", 30., 10., 80., 1.), p("sell", "Sell below (book: 20; Niederhoffer: 25)", 20., 5., 60., 1.), p("src", "0 = VXO, the book's OEX index (default); 1 = the market's volatility index (US VIX, India VIX)", 0., 0., 1., 1.)],
         "fgsmc_ma50_200" => vec![p("s", "Short average (book: 50)", 50., 2., 200., 1.), p("l", "Long average (book: 200)", 200., 3., 400., 1.)],
-        "fgtofd_ema20_50" => vec![p("s", "Short EMA (book: 20)", 20., 2., 100., 1.), p("l", "Long EMA (book: 50)", 50., 3., 250., 1.)],
+        "fgtofd_ema20_50" => vec![p("s", "Short EMA (book: 20)", 20., 2., 100., 1.), p("l", "Long EMA (book: 50)", 50., 3., 250., 1.),
+            p("short", "1 = also sell short on the cross down (Gujral p.218-219; off by default)", 0., 0., 1., 1.),
+            p("envelope", "1 = longs also exit when the close crosses the 5% envelope round the 25-day average, either band, next open (Gujral p.219-220; which card carries it and the close basis are our choices; off)", 0., 0., 1., 1.),
+            p("weekly", "1 = weekly bars with a stop 3% from the crossover week's close (Gujral p.241-244 prints 3 to 4%; off)", 0., 0., 1., 1.)],
         "fgtofd_sector_tilt" => vec![p("mode", "0 = 3-month tilt (p.232), 1 = long the strongest / short the weakest by 14-day ROC (p.111-112)", 0., 0., 1., 1.)], // runs in books::rotation
         "fgtofd_putvol" => vec![p("mode", "0 = put volume indicator 1.80 / 0.60 (p.96-97), 1 = 5-day put:call above +1SD (p.96)", 0., 0., 1., 1.), p("hi", "Buy: put volume indicator above", 1.8, 1.2, 3., 0.1), p("lo", "Sell: put volume indicator below", 0.6, 0.2, 1., 0.1)],
         "fgtofd_butterfly" => vec![], // option account
@@ -384,14 +387,39 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
         }
         "fgsmc_ma50_200" | "fgtofd_ema20_50" => {
-            let st = if id == "fgsmc_ma50_200" { state(&sma(c, ni("s", 50.)), &sma(c, ni("l", 200.))) } else { state(&ema(c, ni("s", 20.)), &ema(c, ni("l", 50.))) };
             let nx = id == "fgtofd_ema20_50";
+            let (short, env, weekly) = (nx && g("short", 0.) >= 0.5, nx && g("envelope", 0.) >= 0.5, nx && g("weekly", 0.) >= 0.5);
+            let st = if !nx { state(&sma(c, ni("s", 50.)), &sma(c, ni("l", 200.))) } else if !weekly { state(&ema(c, ni("s", 20.)), &ema(c, ni("l", 50.))) } else {
+                // state of the last completed week, changing on that week's last session
+                let (w, last) = super::btp::weekly(x.r);
+                let wc: Vec<f64> = w.iter().map(|r| r.close).collect();
+                let ws = state(&ema(&wc, ni("s", 20.)), &ema(&wc, ni("l", 50.)));
+                let (mut k, mut s) = (0, None);
+                (0..c.len()).map(|i| { if k < last.len() && last[k] == i { s = ws[k]; k += 1; } s }).collect()
+            };
+            let mid = sma(c, 25);
+            let (mut stop, mut pending) = (f64::NAN, false);
             for i in start..=to {
+                if let Some(t) = cur.take() {
+                    let d = t.dir;
+                    if pending { close(t, i, o[i], i - 1, "5% envelope band crossed · next open", &mut out); }
+                    else if weekly && (if d > 0. { l[i] <= stop } else { h[i] >= stop }) { close(t, i, if d > 0. { o[i].min(stop) } else { o[i].max(stop) }, i, "3% stop from the crossover close", &mut out); }
+                    else { cur = Some(t); }
+                }
+                pending = false;
+                if env && cur.as_ref().map_or(false, |t| t.dir > 0.) {
+                    let (up, dn) = (|j: usize| c[j] > mid[j] * 1.05, |j: usize| c[j] < mid[j] * 0.95);
+                    pending = (up(i) && !up(i - 1)) || (dn(i) && !dn(i - 1));
+                }
                 if !matches!((st[i], st[i - 1]), (Some(a), Some(b)) if a != b) { continue; }
                 if nx && i == to { continue; }
                 let (fi, px, kind) = if nx { (i + 1, o[i + 1], "open") } else { (i, c[i], "close") };
-                if st[i] == Some(1) { cur = Some(trade(1., fi, px, kind, i)); }
-                else if let Some(t) = cur.take() { close(t, fi, px, i, "short average crossed below the long", &mut out); }
+                let d = if st[i] == Some(1) { 1. } else { -1. };
+                if let Some(t) = cur.take() {
+                    close(t, fi, px, i, if d < 0. { "short average crossed below the long" } else { "short average crossed above the long" }, &mut out);
+                }
+                pending = false;
+                if d > 0. || short { cur = Some(trade(d, fi, px, kind, i)); stop = c[i] * (1. - 0.03 * d); }
             }
         }
         "fgsmc_vix" => { // lane K75 (R4 #279 (3))

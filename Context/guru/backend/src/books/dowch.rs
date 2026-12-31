@@ -133,6 +133,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dowch_rect" => return Some(vec![p("weeks", "1 = the Rectangle lasts 2 weeks to 6 months, first Reversal to breakout (Nassar p.115)", 0., 0., 1., 1.),
             p("trap", "1 = also out at a close back through the broken border (Nassar p.114, bull and bear traps)", 0., 0., 1., 1.)]),
         "dowch_hs" => return Some(vec![p("onbreak", "1 = enter at the close that breaks the neckline, no throwback; volume above the 20-day average in both directions (Nassar p.108)", 0., 0., 1., 1.)]),
+        "dowch_rtri" => return Some(vec![p("entry", "1 = enter at the close that breaks the flat side, no throwback, stop at the last opposite swing (Gujral and Khemariya p.181)", 0., 0., 1., 1.)]),
         "dowch_basing" => return Some(vec![p("stop", "Stop distance from the Basing Point, per cent (Figure 210 example 6)", 6., 1., 25., 0.5)]),
         _ => {}
     }
@@ -480,7 +481,9 @@ fn setups(id: &str, x: &Ctx, s: &[(usize, usize, bool)]) -> Vec<Setup> {
 fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let on = |k: &str| p.get(k) == Some(&1.);
     let (weeks, trap, onbreak) = (on("weeks"), on("trap"), on("onbreak"));
-    let kind = if onbreak { "close" } else { "limit" };
+    let brk = id == "dowch_rtri" && on("entry"); // Gujral p.181
+    let kind = if onbreak || brk { "close" } else { "limit" };
+    let margin = if brk { 0. } else { 0.05 };
     let sw = swings(&x.h, &x.l);
     let at = |l: (f64, f64), i: usize| l.0 + l.1 * i as f64;
     let heavy = |i: usize| i >= 20 && x.r[i].volume.is_some_and(|v| v > x.r[i - 20..i].iter().map(|r| r.volume.unwrap_or(f64::NAN)).sum::<f64>() / 20.);
@@ -491,7 +494,7 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Tr
     let mut k = 0;
     for i in 0..=to {
         if let Some((s, e, ep)) = pos {
-            let stop = s.from * (1. - s.d * 0.05);
+            let stop = s.from * (1. - s.d * margin);
             let goal = at(s.goal, i);
             let exit = if s.d * ((if s.d > 0. { x.l[i] } else { x.h[i] }) - stop) <= 0. { Some((if s.d > 0. { x.o[i].min(stop) } else { x.o[i].max(stop) }, "stop beyond the last swing")) }
                 // an objective the entry has already passed is not used
@@ -508,7 +511,7 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Tr
                 let px = if s.d > 0. { x.o[i].min(level) } else { x.o[i].max(level) };
                 // a throwback that runs through the whole pattern voids it
                 if pos.is_none() && i >= from && i < to && s.d * (px - s.from) > 0. {
-                    let stop = s.from * (1. - s.d * 0.05);
+                    let stop = s.from * (1. - s.d * margin);
                     if s.d * ((if s.d > 0. { x.l[i] } else { x.h[i] }) - stop) <= 0. { out.push(mk(s.d, i, px, "limit", i, stop, "stop beyond the last swing", false, i)); }
                     // trap: the entry day's close already counts
                     else if trap && s.d * (x.c[i] - at(s.line, i)) < 0. { out.push(mk(s.d, i, px, "limit", i, x.c[i], "back through the broken border", false, i)); }
@@ -536,7 +539,7 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Tr
             }
         }
         // a pattern is void on a close beyond its stop level (Head-and-Shoulders: beyond the head)
-        armed.retain(|s| s.d * (x.c[i] - if s.void > 0. { s.void } else { s.from * (1. - s.d * 0.05) }) > 0.);
+        armed.retain(|s| s.d * (x.c[i] - if s.void > 0. { s.void } else { s.from * (1. - s.d * margin) }) > 0.);
         // a break before the second week ends the Rectangle
         if weeks && armed.iter().any(|s| (i as f64) < s.since && s.d * (x.c[i] - at(s.line, i) * (1. + s.d * s.margin)) > 0.) { armed.clear(); }
         if broke.is_none() {
@@ -546,7 +549,7 @@ fn chart_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Tr
             });
             if let Some(mut s) = hit {
                 if s.height > 0. { s.goal = (at(s.line, i) + s.d * s.height, 0.); }
-                if !onbreak { broke = Some((s, if s.d > 0. { x.h[i] } else { x.l[i] })); }
+                if !onbreak && !brk { broke = Some((s, if s.d > 0. { x.h[i] } else { x.l[i] })); }
                 else if pos.is_none() && i >= from && i < to { pos = Some((s, i, x.c[i])); }
                 armed.clear();
             }

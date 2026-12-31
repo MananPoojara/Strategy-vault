@@ -58,6 +58,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if !reviewed(id) { return None; }
+    if id == "ms7ru_rsi_30_70" { return Some(vec![ParamDef { key: "warn", label: "1 = also close a long above RSI 85 and a short below 15 (Dicks, FOREX Made Easy pdf p.150)", def: 0., min: 0., max: 1., step: 1. }]); }
     Some(if id == "ms7ru_3ma" { vec![ParamDef { key: "slow", label: "Long EMA (21; task 2: 28)", def: 21., min: 14., max: 60., step: 1. }] } else { vec![] })
 }
 
@@ -86,7 +87,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ms7ru_rsi_30_70" => {
             let r = rsi(c, 14); let (k30, k70) = (vec![30.; n], vec![70.; n]);
             let (u30, d70) = (all(&|i| cross(&r, &k30, i)), all(&|i| cross(&k70, &r, i)));
-            Sig { el: u30.clone(), xl: d70.clone(), es: d70, xs: u30 }
+            let warn = p.get("warn").copied().unwrap_or(0.) >= 0.5;
+            Sig { el: u30.clone(), xl: all(&|i| d70[i] || (warn && r[i] > 85.)), es: d70.clone(), xs: all(&|i| u30[i] || (warn && r[i] < 15.)) }
         }
         "ms7ru_willr_wave" => {
             let e = ema(c, 7);
