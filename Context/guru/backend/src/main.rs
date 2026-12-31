@@ -91,9 +91,9 @@ mod guru_ownership_tests {
         assert!(ross.iter().all(|d| d.book.starts_with("jr_")));
         // only the reviewed Joe Ross rules (books::joe_ross_rules, and lane K80's two Trading by the Minute day trades,
         // books::jrtbtm::INTRA) run; the source references stay held, nothing claims a book result
-        let runs = |id: &str| books::joe_ross_rules::reviewed(id) || books::jrtbtm::INTRA.contains(&id);
+        let runs = |id: &str| books::joe_ross_rules::reviewed(id) || books::jrtbtm::INTRA.contains(&id) || books::jrtbtm::DAILY.contains(&id);
         assert!(ross.iter().all(|d| d.claim.is_none() && (d.status != Status::Live || runs(d.id))));
-        assert_eq!(ross.iter().filter(|d| d.status == Status::Live).count(), books::joe_ross_rules::REVIEWED.len() + books::joe_ross_at4::REVIEWED.len() + books::jrtbtm::INTRA.len());
+        assert_eq!(ross.iter().filter(|d| d.status == Status::Live).count(), books::joe_ross_rules::REVIEWED.len() + books::joe_ross_at4::REVIEWED.len() + books::jrtbtm::INTRA.len() + books::jrtbtm::DAILY.len());
         assert!(guru_catalogue("unknown").is_empty());
         let chande= guru_catalogue("chande");
         assert_eq!(chande.len(),5);
@@ -2843,7 +2843,7 @@ mod tests {
             (!m.is_empty() && v!="withheld").then(||{eprintln!("{}\t{v}\t{}",d.id,m.join(" "));d.id.to_string()})
         }).collect();
         changed.sort();
-        assert_eq!(changed,/* #588 list + case2 wired after it */["atm10_sma30_soy","atm10_soy_extended","ch_bta2_adx30","ch_bta2_adx_burst","ch_bta2_adx_rising","ch_bta2_bottom_fish_case2","ch_bta2_cbo_20tick","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_long_bomb","ch_bta2_pullback","ch_bta2_vol2x","ch_ntt_vidya_cmo","dmst2_noisechannel2","ftm2_rg_corn_seas","ftm2_rg_seasonal_fut","ftm2_rg_tnote_seas","jb30d_cot_mac","jb30d_rev_sell_fpo","jb624_cot","jkbwts_gettess30","lebcafm_envelope","lg3k_tb_rev","ptjmt_cvr4","ptjmt_cvr4_friday","rgc_6j_tb_mom","rgc_cl_dx_corr","rgc_cl_dx_div","rgc_cl_dx_ma40","rgc_cl_xoi_div","rgc_cot","rgc_dark_cloud","rgc_ga1197","rgc_ga1909","rgc_ga2329","rgc_gc_xau_dm","rgc_mon_tb26","rgc_tb_ed_div","rgc_tb_hg_div","rgc_tb_uty_div","rgc_tb_xau_div"]);
+        assert_eq!(changed,/* #588 list + case2 wired after it; wdowf_commodity is withheld (29 Dec 2026) */["atm10_sma30_soy","atm10_soy_extended","ch_bta2_adx30","ch_bta2_adx_burst","ch_bta2_adx_rising","ch_bta2_bottom_fish_case2","ch_bta2_cbo_20tick","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_long_bomb","ch_bta2_pullback","ch_bta2_vol2x","ch_ntt_vidya_cmo","dmst2_noisechannel2","ftm2_rg_corn_seas","ftm2_rg_seasonal_fut","ftm2_rg_tnote_seas","jb30d_cot_mac","jb30d_rev_sell_fpo","jb624_cot","jkbwts_gettess30","lebcafm_envelope","lg3k_tb_rev","ptjmt_cvr4","ptjmt_cvr4_friday","rgc_6j_tb_mom","rgc_cl_dx_corr","rgc_cl_dx_div","rgc_cl_dx_ma40","rgc_cl_xoi_div","rgc_cot","rgc_dark_cloud","rgc_ga1197","rgc_ga1909","rgc_ga2329","rgc_gc_xau_dm","rgc_mon_tb26","rgc_tb_ed_div","rgc_tb_hg_div","rgc_tb_uty_div","rgc_tb_xau_div"]);
         let all:String=["connors","ross","chande","meyers"].iter().map(|g|catalogue_json(g)).collect();
         for id in &changed {assert!(all.contains(&format!("\"id\":\"{id}\"")) ,"{id}");}
         let status=|id:&str|{let i=all.find(&format!("\"id\":\"{id}\",")).unwrap();let a=&all[i..];let k=a.find("\"status\":\"").unwrap()+10;a[k..].split('"').next().unwrap().to_string()};

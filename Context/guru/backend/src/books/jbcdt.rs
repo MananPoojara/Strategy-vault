@@ -422,10 +422,11 @@ pub(crate) mod k55_tests {
 /// What a bar's close orders for the next bar: a market order (+1 / -1, 0 = exit) with its protective stop, resting entry
 /// orders (direction, level, reached from below, protective stop) and a limit target for the open position.
 #[derive(Clone, Copy)]
-struct Plan { mkt: Option<f64>, ent: [Option<(f64, f64, bool, f64)>; 2], stop: f64, tgt: f64 }
-const NONE: Plan = Plan { mkt: None, ent: [None; 2], stop: f64::NAN, tgt: f64::NAN };
+/// `trail` moves the open position's stop (never loosens it); `tgt_off` = target this far beyond the fill price.
+pub(crate) struct Plan { pub(crate) mkt: Option<f64>, pub(crate) ent: [Option<(f64, f64, bool, f64)>; 2], pub(crate) stop: f64, pub(crate) tgt: f64, pub(crate) trail: f64, pub(crate) tgt_off: f64 }
+pub(crate) const NONE: Plan = Plan { mkt: None, ent: [None; 2], stop: f64::NAN, tgt: f64::NAN, trail: f64::NAN, tgt_off: f64::NAN };
 
-fn run_plans(x: &Ctx, b: &[super::n1intra::Bn], mut close: impl FnMut(usize, f64) -> Plan) -> Vec<Trade> {
+pub(crate) fn run_plans(x: &Ctx, b: &[super::n1intra::Bn], mut close: impl FnMut(usize, f64) -> Plan) -> Vec<Trade> {
     use crate::intraday::{first_touch, Level, Touch};
     let mut bk = Book::default();
     let (mut plan, mut stop) = (NONE, f64::NAN);
@@ -435,20 +436,29 @@ fn run_plans(x: &Ctx, b: &[super::n1intra::Bn], mut close: impl FnMut(usize, f64
         if let Some(d) = plan.mkt {
             if d == 0.0 { bk.exit(z.i, z.o, "signal"); } else if bk.dir() != d { bk.enter(d, z.i, z.o, "open", "reverse"); stop = plan.stop; }
         }
+        if bk.dir() != 0.0 && plan.trail.is_finite() {
+            stop = if !stop.is_finite() { plan.trail } else if bk.dir() > 0.0 { stop.max(plan.trail) } else { stop.min(plan.trail) };
+        }
         let (mut from, mut ent) = (0, plan.ent);
         while from < z.m.len() {
             let d = bk.dir();
             // (level, what): what = 0 stop, 1 target, 2 / 3 entry order
             let mut lv: Vec<(Level, usize)> = vec![];
             if d != 0.0 && stop.is_finite() { lv.push((Level { up: d < 0.0, px: stop }, 0)); }
-            if d != 0.0 && plan.tgt.is_finite() { lv.push((Level { up: d > 0.0, px: plan.tgt }, 1)); }
+            let tgt = match bk.pos { Some(p) if plan.tgt_off.is_finite() => p.2 + d * plan.tgt_off, _ => plan.tgt };
+            if d != 0.0 && tgt.is_finite() { lv.push((Level { up: d > 0.0, px: tgt }, 1)); }
             for (j, e) in ent.iter().enumerate() { if let Some((ed, px, up, _)) = *e { if ed != d { lv.push((Level { up, px }, 2 + j)); } } }
             if lv.is_empty() { break; }
             let levels: Vec<Level> = lv.iter().map(|l| l.0).collect();
             let (what, bar, px) = match first_touch(&z.m, from, &levels) {
                 Touch::Hit { k, bar, px } => (lv[k].1, bar, px),
                 // order unknown inside one minute: the protective stop wins, two entry orders trade neither
-                Touch::Ambiguous { bar } if lv[0].1 == 0 => (0, bar, stop),
+                // an entry resting at the stop's own price is no unknown order: it reverses. A minute that opened past fills at its open
+                Touch::Ambiguous { bar } if lv[0].1 == 0 && crate::intraday::touched(&z.m[bar], lv[0].0) => {
+                    let s0 = lv[0].0;
+                    let what = lv.iter().find(|l| l.1 >= 2 && l.0.up == s0.up && crate::intraday::same_px(l.0.px, s0.px)).map_or(0, |l| l.1);
+                    (what, bar, crate::intraday::fill_px(&z.m[bar], s0))
+                }
                 Touch::Ambiguous { bar } => { from = bar + 1; continue; }
                 Touch::None => break,
             };

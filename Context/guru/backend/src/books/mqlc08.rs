@@ -3,7 +3,7 @@
 //! `mqlc08`. Lane K17 (titles loop, 2 Nov 2026), to-code row 320, lead decisions 88, 114; independent check
 //! authors/titles-1030/K17w/k17_ref.py. Orders run in `rrsim`.
 use crate::connors::{rsi, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
-use super::rrsim::{o, run_ts, sdef, A, P};
+use super::rrsim::{g, o, pd, run_ts, sdef, A, P};
 
 pub const REVIEWED: &[&str] = &["mqlc08_rsi_40_60"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
@@ -21,14 +21,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     reviewed(id).then_some(("mqlc08_rsi_40_60", "MQL Championship 2008 RSI EA", "RSI 14, 40 / 60"))
 }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { reviewed(id).then(Vec::new) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> { reviewed(id).then(|| vec![pd("arm", "0 = as printed; else 70: act only after RSI was below 100 - arm (buy) or above arm (sell), Deboeck p.13", 0., 0., 90., 5.)]) }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let r = rsi(&x.c, 14);
+    let arm = g(p, "arm", 0.);
+    let (mut low, mut high) = (false, false);
     Some(run_ts(x, from, to, |i, _st, _now, next| {
+        low |= r[i] < 100. - arm;
+        high |= r[i] > arm;
         if i < 1 { return; }
-        if r[i - 1] < 40. && r[i] > 40. { next.push(o(A::Buy, P::Mkt, "Buy")); } else if r[i - 1] > 60. && r[i] < 60. { next.push(o(A::Sell, P::Mkt, "Sell")); }
+        if r[i - 1] < 40. && r[i] > 40. && (arm == 0. || low) { low = false; next.push(o(A::Buy, P::Mkt, "Buy")); }
+        else if r[i - 1] > 60. && r[i] < 60. && (arm == 0. || high) { high = false; next.push(o(A::Sell, P::Mkt, "Sell")); }
     }))
 }
 

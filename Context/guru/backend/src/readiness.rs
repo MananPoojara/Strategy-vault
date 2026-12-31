@@ -84,7 +84,7 @@ const GAP_FIXED_WINDOW:&[&str]=&["cmtl2_supply_demand_volume","cmtl2_adv_volume_
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 // K6 (29 Dec 2026, R4 #1176; girules added by K4): these cards read a monthly series (one value per month, books::full_series), so the day-by-day
 // check does not fit it: a month missing inside the run refuses, and the run ends one month after the last value.
-const MONTHLY:&[(&str,&str)]=&[("mptae_govt_baa","BAA_M"),("mptae_comm_diff","MPTAE_COMM_M24"),("mptae_ctry_diff","MPTAE_CTRY_M24"),("girules_earnings_aaa","SPCOMP_M"),("girules_earnings_aaa","AAA_M"),("girules_credit_spread","BAA_M"),("weir_yield_composite","BAA_M"),("weir_yield_composite","AAA_M"),("skmi_pe10","SPCOMP_M")];
+const MONTHLY:&[(&str,&str)]=&[("mptae_govt_baa","BAA_M"),("mptae_comm_diff","MPTAE_COMM_M24"),("mptae_ctry_diff","MPTAE_CTRY_M24"),("girules_earnings_aaa","SPCOMP_M"),("wmny_pe_5_21m","SPCOMP_M"),("girules_earnings_aaa","AAA_M"),("girules_credit_spread","BAA_M"),("weir_yield_composite","BAA_M"),("weir_yield_composite","AAA_M"),("skmi_pe10","SPCOMP_M")];
 fn month(d:&str)->i32 {d[..4].parse::<i32>().unwrap_or(0)*12+d[5..7].parse::<i32>().unwrap_or(1)-1}
 fn month_text(m:i32)->String {format!("{:04}-{:02}",m.div_euclid(12),m.rem_euclid(12)+1)}
 /// The reason a run over `from`..=`to` (dates) cannot read the monthly series, if any.
@@ -224,6 +224,8 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
             if let Some(last)=books::full_series(name).and_then(monthly_end) {ends.push((upto(&last),format!("{name} data (one month after its last value)")));}
         } else if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }
+    // R4 #1245: the release column stays finite for one release gap after the last report; this card ends on the report itself
+    if def.id=="kltmv_report_straddle" {if let Some(v)=ctx.series("EMPSIT") {ends.push(((1..v.len()).rev().find(|&i|v[i].is_finite()&&v[i]!=v[i-1]),"employment report dates (EMPSIT)".into()));}}
     for name in &end_series(ctx,def,p) {
         if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }

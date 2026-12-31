@@ -56,6 +56,7 @@ pub const NSE_FIRING: &[(&str, &str)] = &[
     ("scarms_265_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 0.4/yr on NSE (1999-11-09 to 2020-02-10) vs 0.4/yr on NYSE (1999-11-09 to 2020-02-10, SPX)."),
     ("scarmx_21_55_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 18.0/yr on NSE (1999-11-09 to 2020-02-10) vs 20.7/yr on NYSE (1999-11-09 to 2020-02-10, SPX)."),
     ("scwtrin_wtrin10_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 6.9/yr on NSE (2002-06-21 to 2019-08-19) vs 7.3/yr on NYSE (2002-06-21 to 2019-08-19, SPX)."),
+    ("jjmtafm_open_arms_nse", "R4 #347 firing rate (independent count on the held data, not the engine; crosses per year): Fires 40.0/yr on NSE (2002-06-21 to 2019-08-19) vs 44.3/yr on NYSE (2002-06-21 to 2019-08-19)."),
     ("ss_ad_market_buster_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 23.0/yr on NSE (2002-06-21 to 2019-08-19) vs 22.5/yr on NYSE (2002-06-21 to 2019-08-19, SPY)."),
     ("ss_arms_index_5ma_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 26.2/yr on NSE (2002-06-21 to 2019-08-19) vs 24.2/yr on NYSE (2002-06-21 to 2019-08-19, SPY)."),
 ];

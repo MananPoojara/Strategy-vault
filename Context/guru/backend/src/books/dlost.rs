@@ -12,7 +12,7 @@ use crate::connors::{claim, sma, true_range, wilder, Ctx, Leg, ParamDef, Params,
 
 const BOOK: &str = "dlost";
 /// Admitted ids (authors/landry/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["dlost_simple_pb", "dlost_od_pb", "dlost_tko", "dlost_dtko", "dlost_tpp", "dlost_bow_tie", "dlost_oss", "dlost_cvr3m"];
+pub const REVIEWED: &[&str] = &["dlost_simple_pb", "dlost_od_pb", "dlost_tko", "dlost_dtko", "dlost_tpp", "dlost_bow_tie", "dlost_oss", "dlost_cvr3m", "dlost_micro_cup"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const MM: &str = "X|Initial stop: \"1/16 below the lowest bar\" of the setup (TKO: below the knockout bar; DT-KO: 1/16 below yesterday's low); \"If this is more than 5% away from your entry, risk no more than 5% of the stock's value\" (pp.12, 44, 62)";
@@ -97,8 +97,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|Buy 1/16 above the high of the bar that retraces 38.2/50/61.8% of an IPO's first run"]),
         disc("dlost_micro_db", "High-Level Micro Double Bottom", "Ch 8 · Micro Patterns", "not testable: 'still a discretionary pattern' (p.94); second pivot low 'at or near' the first is undefined",
           &["F|Strong trend (ADX >= 30, +DMI > -DMI); two-month high", "E|Two pivot lows at or near the same level; go long 1/16 above the high of the right side of the second pivot"]),
-        disc("dlost_micro_cup", "High-Level Micro Cup and Handle", "Ch 8 · Micro Patterns", "not testable: cup, base and handle are read from the chart (p.100-106)",
-          &["E|Cup and handle within a strong trend above the 50-day MA, traded 'in the same fashion as pullbacks'"]),
+        d("dlost_micro_cup", "High-Level Micro Cup and Handle", "Ch 8 · Micro Patterns", "Long", Live,
+          &[TREND,
+            "F|\"The market must make a two-month high\" (rule 2, p.101): the left rim is the highest high of the last 43 bars",
+            "F|Cup (rules 3-5, p.102): \"a one to four day sell-off\" (lower highs), then \"sideways for one to four days\", then a rally \"back up to at or near the original sell-off\"",
+            "F|Handle (rule 6, p.103): \"pull back for two to four days. Ideally, this should be no more than 50% to 60% of the depth of the cup\"",
+            "E|\"Go long tomorrow, 1/16 above today's high\" (rule 7, p.103)",
+            "X|\"place an initial protective stop (IPS) below the low of the handle. If this is more than 5% of the stock's value, risk no more than 5%\" (rule 8, p.103)",
+            MM2, MM3],
+          "3 unstated details, vault readings: (1) sideways = the range of those 1-4 days is at most half the cup depth; (2) 'at or near' = the right rim comes within a quarter of the cup depth of the left rim; (3) the exit after the stop = the book's own position management (half off at a profit equal to the risk, then a two-bar trail). The handle limit 60% is printed. Long only, as printed. The book calls the pattern 'discretionary in nature'. No results printed."),
         disc("dlost_hv_ratio", "Explosive moves: 6/100 HV ratio", "Ch 9 · Volatility", "not testable: a filter only; the book gives no entry or exit of its own ('it does not tell you in which direction the move will be', p.115)",
           &["F|HV(6) / HV(100) below 0.5 marks a low-volatility setup; combine with the patterns"]),
         disc("dlost_discretionary_timing", "Discretionary market analysis", "Ch 10 · Market Timing", "not testable: discretionary (trend qualifiers, 50/200-day MAs, sector analysis, p.125-128)",
@@ -160,6 +167,10 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("slow", "Slow EMA length", 30.0, 20.0, 50.0, 1.0), p("shift", "Down-order to up-order within N days (book: 'ideally three to four')", 4.0, 1.0, 10.0, 1.0),
             p("max_wait", "Lower low within N bars of the shift (TS Max_Wait)", 20.0, 5.0, 40.0, 1.0),
             p("exit_days", "Also out at the close N days after entry (Etzkorn ed., What Works in Online Trading p.181: \"exit in two to six days\"; 0 = off)", 0.0, 0.0, 6.0, 1.0)],
+        "dlost_micro_cup" => vec![p("nh", "Left rim = highest high of N bars (two months)", 43.0, 20.0, 65.0, 1.0),
+            p("flat", "Sideways days: range at most this share of the cup depth", 0.5, 0.2, 1.0, 0.1),
+            p("near", "Right rim within this share of the cup depth below the left rim", 0.25, 0.0, 0.5, 0.05),
+            p("retr", "Handle pullback at most this share of the cup depth (printed 50-60%)", 0.6, 0.3, 1.0, 0.05)],
         "dlost_oss" => return Some(vec![p("fast", "Oscillator fast SMA", 3.0, 2.0, 5.0, 1.0), p("slow", "Oscillator slow SMA", 10.0, 5.0, 20.0, 1.0),
             p("days", "Consecutive oscillator days", 5.0, 3.0, 8.0, 1.0), p("adx_n", "ADX / DMI length (Wilder)", 14.0, 7.0, 28.0, 1.0),
             p("adx_min", "ADX level of a trend", 30.0, 20.0, 40.0, 5.0), p("hold", "Exit on the close N days after entry (book 3-7; tested 7)", 7.0, 3.0, 7.0, 1.0), side()]),
@@ -486,6 +497,31 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     for w in 1..=valid { if t + w <= n { orders[t + w].push(o); } }
                 }
             }
+            "dlost_micro_cup" => {
+                if d < 0.0 { continue; } // printed long only
+                let (nb, flat, near, retr) = (u("nh").max(1), g("flat"), g("near"), g("retr"));
+                for t in start..n {
+                    if !trend(t, d) { continue; }
+                    let found = (2..=4usize).find(|&hd| {
+                        if t < hd + 3 { return false; }
+                        let r = t - hd; // right rim
+                        if !(r + 1..=t).all(|k| h[k] < h[r]) { return false; }
+                        let handle_low = lowest(r + 1, t, d);
+                        (r.saturating_sub(nb)..=r - 3).rev().any(|pk| {
+                            if !new_hi(pk, d, nb) || (pk + 1..r).any(|k| h[k] > h[r]) { return false; }
+                            let cup_low = lowest(pk + 1, r, d);
+                            let depth = h[pk] - cup_low;
+                            if !(depth > 0.0) || (h[r] - h[pk]).abs() > near * depth || h[r] - handle_low > retr * depth { return false; }
+                            (1..=4usize).any(|a| (1..=4usize).any(|b| {
+                                let e = pk + a + b; // last sideways day; at least one rally day follows
+                                e < r && (pk + 1..=pk + a).all(|k| h[k] < h[k - 1])
+                                    && (pk + a + 1..=e).map(|k| h[k]).fold(f64::NEG_INFINITY, f64::max) - lowest(pk + a + 1, e, d) <= flat * depth
+                            }))
+                        })
+                    });
+                    if let Some(hd) = found { orders[t + 1].push(mk(d, hi(t, d) + tick, lowest(t + 1 - hd, t, d) - tick, t)); }
+                }
+            }
             "dlost_bow_tie" => {
                 let (f, m, s) = (sma(&x.c, u("fast").max(1)), ema(&x.c, u("mid").max(1)), ema(&x.c, u("slow").max(1)));
                 let (shift, wait) = (u("shift").max(1), u("max_wait"));
@@ -642,4 +678,18 @@ mod tests {
         assert_eq!(t[0].exit_px, 90.0); // stop 95.95 gapped through: filled at the open
         assert_eq!(t[0].reason, "Initial stop");
     }
+}
+
+#[cfg(test)]
+#[test]
+fn micro_cup_buys_above_the_handle() {
+    // 60 rising bars (strong trend, two-month high), 2-day sell-off, 2 flat days, rally to the rim, 2-day handle, breakout
+    let mut b: Vec<(f64, f64, f64, f64)> = (0..60).map(|i| { let p = 50.0 + i as f64; (p, p + 0.8, p - 0.5, p + 0.5) }).collect();
+    for hl in [(107.0, 104.0), (105.0, 102.0), (104.0, 102.5), (104.0, 102.5), (106.5, 104.0), (108.5, 106.0), (108.0, 105.8), (107.5, 105.5), (109.0, 107.0)] {
+        b.push((hl.1 + 0.5, hl.0, hl.1, hl.1 + 1.0));
+    }
+    let r: Vec<crate::Row> = b.iter().enumerate().map(|(i, &(o, h, l, c))| crate::Row { ticker: "AAPL".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: o, high: h, low: l, close: c, volume: None }).collect();
+    let x = Ctx::new(&r, &[], &[]);
+    let t = run("dlost_micro_cup", &x, 50, r.len() - 1, &Params::new()).unwrap();
+    assert!(t.iter().any(|z| z.legs[0].i == r.len() - 1 && z.legs[0].px == 107.5 + 0.0625), "{:?}", t.iter().map(|z| (z.legs[0].i, z.legs[0].px)).collect::<Vec<_>>());
 }
