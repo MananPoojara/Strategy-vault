@@ -38,15 +38,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "[Declared] Bought at the first close on or after 21 December."),
         StrategyDef { needs_series: &["NYSE_ADV", "NYSE_DECL"], ..d("jdmtd_summation_zero", "McClellan Summation Index: out below zero", &[
             "X|\"A move below the zero line by the MCSI is a precursor to a bear market\" (p.112)", "E|back in when the index is above zero again (our choice)"],
-            "[Declared] Summation = running sum of the 19-day minus the 39-day exponential average of NYSE advances less declines, from March 1965 (the zero point depends on the start). Data to 10 February 2020.") },
+            "[Declared] Summation = running sum of the 19-day minus the 39-day exponential average of NYSE advances less declines, from March 1965 (the zero point depends on the start). Read on the close, filled at the next open. Data to 10 February 2020.") },
         StrategyDef { dir: "Short", ..d("jdmtd_short50", "Short the break below the 50-day average", &[
             "E|sell short \"as the stock broke below the 50-day moving average and again as it broke below its 200-day moving average\" (p.159)",
             "X|cover on a close back above the average (our choice)"],
-            "[Declared] No cover rule is printed: close back above the average. Signals and fills at the close. The 200-day break is an option.") },
+            "[Declared] No cover rule is printed: close back above the average. Signals on the close, filled at the next open. The 200-day break is an option.") },
         StrategyDef { needs_volume: true, ..d("jdmtd_breakout_3ma", "Breakout above the 20, 50 and 200-day averages on rising volume", &[
             "E|\"broke well above the 20-, 50-, and 200-day moving averages in rising volume\" (p.305)",
             "X|\"put a sell stop ... somewhere near 5 to 8 percent below the purchase price\", \"ratchet up the stop as the stock rises\" (p.269)"],
-            "[Declared] First close above all three; volume above its 50-day average; bought at that close. The stop trails the highest high. 'Strongest in its sector' is not modelled.") },
+            "[Declared] First close above all three; volume above its 50-day average; bought at the next open. The stop is under the purchase price on the entry day, then trails the highest close. 'Strongest in its sector' is not modelled.") },
     ]
 }
 
@@ -137,7 +137,7 @@ fn timing(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) ->
             }
             // no position after the breadth series ends
             if let Some(last) = ad[0][past..].iter().rposition(|v| v.is_finite()) { for t in tgt.iter_mut().skip(last + 1) { *t = 0; } }
-            target_trades(x, &tgt, from, to, false, "summation index below zero")
+            target_trades(x, &tgt, from, to, true, "summation index below zero")
         }
         "jdmtd_short50" => {
             let m = sma(&x.c, g("ma").round().max(2.) as usize);
@@ -146,7 +146,7 @@ fn timing(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) ->
                 let broke = x.c[i] < m[i] && x.c[i - 1] >= m[i - 1];
                 if broke || (tgt[i - 1] == -1 && x.c[i] <= m[i]) { tgt[i] = -1; }
             }
-            target_trades(x, &tgt, from, to, false, "close back above the average")
+            target_trades(x, &tgt, from, to, true, "close back above the average")
         }
         _ => breakout(x, from, to, g("stop") / 100.),
     }
@@ -157,15 +157,17 @@ fn breakout(x: &Ctx, from: usize, to: usize, pct: f64) -> Vec<Trade> {
     let vol: Vec<f64> = x.r.iter().map(|r| r.volume.map_or(f64::NAN, |v| v as f64)).collect();
     let above = |i: usize| x.c[i] > a[i] && x.c[i] > b[i] && x.c[i] > c[i];
     let mut out = vec![];
-    let mut cur: Option<(usize, f64)> = None; // entry bar, highest high since
-    let mk = |e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.c[e], w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: i, open, exits: vec![] };
+    let mut cur: Option<(usize, f64)> = None; // entry bar, highest of the purchase price and the closes since
+    let mk = |e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: i, open, exits: vec![] };
+    let mut buy = false; // signalled at the last close: bought at this open
     for i in from.max(200)..=to {
+        if std::mem::take(&mut buy) { cur = Some((i, x.o[i])); }
         if let Some((e, high)) = cur {
-            let stop = high * (1. - pct);
+            let stop = high * (1. - pct); // on the entry day: under the purchase price
             if x.l[i] <= stop { out.push(mk(e, i, x.o[i].min(stop), "trailing sell stop", false)); cur = None; }
-            else { cur = Some((e, high.max(x.h[i]))); }
+            else { cur = Some((e, high.max(x.c[i]))); }
         } else if above(i) && !above(i - 1) && vol[i] > vol[i - 50..i].iter().sum::<f64>() / 50. {
-            cur = Some((i, x.c[i]));
+            buy = true;
         }
     }
     if let Some((e, _)) = cur { out.push(mk(e, to, x.c[to], "open", true)); }
@@ -179,11 +181,20 @@ mod tests {
     #[test]
     fn short_covers_on_the_close_back_above_and_dates_the_exit_bar() {
         let mut c = vec![10.; 51];
-        c.extend([9., 8.9, 12.]);
+        c.extend([9., 8.9, 12., 12.]);
         let r: Vec<Row> = c.iter().enumerate().map(|(i, &v)| Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: v, high: v, low: v, close: v, volume: None }).collect();
         let t = run("jdmtd_short50", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap();
-        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].signal_i), (-1., 51, 53, 53));
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].signal_i), (-1., 52, 54, 53));
         assert_eq!((days_left_december("2026-12-28"), days_left_december("2026-12-24")), (2, 3));
+    }
+    #[test]
+    fn breakout_buys_the_next_open_and_the_stop_works_that_day() {
+        let mut r: Vec<Row> = (0..202).map(|i| Row { ticker: "T".into(), date: format!("{i:04}"), open: 10., high: 10., low: 10., close: 10., volume: Some(100) }).collect();
+        (r[200].high, r[200].close, r[200].volume) = (11., 11., Some(200));
+        (r[201].open, r[201].high, r[201].close) = (11., 11., 11.);
+        let t = run("jdmtd_breakout_3ma", &Ctx::new(&r, &r, &[]), 0, 201, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].signal_i, t[0].reason.as_str()), (201, 201, 201, "trailing sell stop"));
+        assert!((t[0].exit_px - 10.12).abs() < 1e-9);
     }
     #[test]
     fn calendar_windows_switch_at_month_end_closes() {
