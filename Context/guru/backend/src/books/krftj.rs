@@ -98,16 +98,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (pk, vl, vli, pki) = lv[t];
         let mut z = vec![];
         if sd != 1. {
-            for px in [pk + x.dollars(i, off), cl, if sl { wline[t + 1] + x.dollars(i, off3) } else { f64::NAN }] { if px.is_finite() && c[t] < px { z.push(ent(1., K::Stop, px)); } }
+            for px in [pk + x.dollars(t, off), cl, if sl { wline[t + 1] + x.dollars(t, off3) } else { f64::NAN }] { if px.is_finite() && c[t] < px { z.push(ent(1., K::Stop, px)); } }
         }
         if sd != -1. {
-            for px in [vl - x.dollars(i, off), cs, if ss { wline[t + 1] - x.dollars(i, off3) } else { f64::NAN }] { if px.is_finite() && c[t] > px { z.push(ent(-1., K::Stop, px)); } }
+            for px in [vl - x.dollars(t, off), cs, if ss { wline[t + 1] - x.dollars(t, off3) } else { f64::NAN }] { if px.is_finite() && c[t] > px { z.push(ent(-1., K::Stop, px)); } }
         }
         if sd > 0. {
-            z.push(ext(-1., K::Stop, (l[t - 2] + l[t - 1] + l[t]) / 3. - x.dollars(i, off)));
+            z.push(ext(-1., K::Stop, (l[t - 2] + l[t - 1] + l[t]) / 3. - x.dollars(t, off)));
             if vl.is_finite() { let top = hi(h, vli, t); if top > vl { z.push(ext(-1., K::Stop, top - 0.382 * (top - vl))); } }
         } else if sd < 0. {
-            z.push(ext(1., K::Stop, (h[t - 2] + h[t - 1] + h[t]) / 3. + x.dollars(i, off)));
+            z.push(ext(1., K::Stop, (h[t - 2] + h[t - 1] + h[t]) / 3. + x.dollars(t, off)));
             if pk.is_finite() { let bot = lo(l, pki, t); if bot < pk { z.push(ext(1., K::Stop, bot + 0.382 * (pk - bot))); } }
         }
         z
