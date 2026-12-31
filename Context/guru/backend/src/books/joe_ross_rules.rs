@@ -415,7 +415,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut lv = if hook { hooks } else { f123 };
             if id.starts_with("jr_hook_2tt") { lv = second_time(x, d, &lv, &tick); }
             if id.starts_with("jr_rrh") { lv = reverse_hook(x, -d, &formations(x, to, -d, &tick).1, &tick); }
-            if hook && g("cci") >= 0.5 { cci_filter(x, to, d, &mut lv, &tick); }
+            if id.starts_with("jr_hook_std") && g("cci") >= 0.5 { cci_filter(x, to, d, &mut lv, &tick); }
             std_trades(x, from, to, d, &lv, hook, g("exit").round() as i64, g("hold").round().max(1.0) as usize, &atr5, &tick)
         }
     })
@@ -1341,6 +1341,13 @@ mod tests {
         let t = run(500.0);
         assert!(t.len() == 1 && t[0].legs[0].i == 12 && (t[0].legs[0].px - 15.99).abs() < 1e-9 && t[0].signal_i == t[0].exit_i, "{:?}", t.iter().map(|t| (t.legs[0].i, t.legs[0].px)).collect::<Vec<_>>());
         assert!(run(2000.0).is_empty());
+    }
+
+    #[test]
+    fn second_time_and_reverse_hook_cards_run_through_run() {
+        let r = rows(&[(9.0, 10.0, 8.0, 9.0); 20]);
+        let x = Ctx::new(&r, &r, &[]);
+        for id in ["jr_hook_2tt_l", "jr_hook_2tt_s", "jr_rrh_l", "jr_rrh_s"] { assert!(run(id, &x, 0, r.len() - 1, &Params::new()).is_some(), "{id}"); }
     }
 
     #[test]
