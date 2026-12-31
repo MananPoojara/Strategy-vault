@@ -259,6 +259,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "up12", label: "1 = add after 12 up days of 15, on clearing the pause (row 1498)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "star", label: "1 = add on a morning star above the 20-day (row 1499)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "pivot_add", label: "1 = add on a second, higher pocket pivot (row 1508)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "upper", label: "1 = only on a close in the top half of the day's range (row 6531)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "gap15", label: "1 = sell at the open on a gap down of more than 15 percent (row 6537)", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "far200", label: "1 = no buy 80 percent or more above the 200-day average (row 6538)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "tight", label: "1 = only after three tight weeks and beating SPY over 63 days (row 1503)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "two_loss", label: "1 = no more buys after two losses in a row (row 1504)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "deep", label: "Only bases at least this deep, percent (0 = off; printed 30; row 1509)", def: 0., min: 0., max: 60., step: 5. },
@@ -752,7 +755,9 @@ fn sevenweek(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         pend_add = false;
         if let Some(mut q) = pos.take() {
             let floor = if stop > 0. { q.legs[0].px * (1. - stop) } else { f64::NAN };
-            if t > q.e && l[t] <= floor && !(q.trig > floor) {
+            if on("gap15") && t > q.e && o[t] < 0.85 * c[t - 1] {
+                done(&mut out, &mut losses, q, o[t], "gap down of more than 15 percent");
+            } else if t > q.e && l[t] <= floor && !(q.trig > floor) {
                 done(&mut out, &mut losses, q, o[t].min(floor), "stop under the cost");
             } else if t > q.e && q.trig.is_finite() && l[t] <= q.trig {
                 let fill = if o[t] <= q.trig { o[t] } else { q.trig };
@@ -828,6 +833,8 @@ fn sevenweek(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
             let hi = span.clone().map(|k| h[k]).fold(f64::MIN, f64::max);
             let lo = span.clone().map(|k| l[k]).fold(f64::MAX, f64::min);
             let mut ok = true;
+            if on("upper") { ok &= c[t] >= (h[t] + l[t]) / 2.; }
+            if on("far200") && t >= 199 { ok &= c[t] < 1.8 * a200[t]; }
             if on("ext") { ok &= t < 10 || l[t] <= a10[t] * 1.01; }
             if on("bounce10") { ok &= t >= 10 && l[t] <= a10[t] && c[t] > a10[t]; }
             if on("wedge") && t >= 11 { ok &= !(c[t - 1] > c[t - 11] && vol[t - 5..t].iter().sum::<f64>() < vol[t - 10..t - 5].iter().sum::<f64>()); }
@@ -965,6 +972,17 @@ mod tests {
         let go = |p: &Params| run(ID, &x, 0, rows.len() - 1, p).unwrap()[0].exit_px;
         assert_eq!(go(&Params::new()), 92.);
         assert_eq!(go(&Params::from([("stop".to_string(), 8.)])), 101. * 0.92);
+    }
+    /// A pocket pivot closing low in its range, then a 20 % gap down: `upper` skips the buy, `gap15` sells at the open.
+    #[test]
+    fn the_close_half_and_gap_options_act() {
+        let mut b = bars(&[100.; 60]);
+        b.extend([(100., 104., 99.5, 101., 2000.), (101., 102., 100.5, 101., 1000.), (80., 82., 79., 81., 1000.)]);
+        let rows = daily(&b);
+        let x = Ctx::new(&rows, &rows, &[]);
+        let go = |k: &str| run(ID, &x, 0, rows.len() - 1, &Params::from([(k.to_string(), 1.)])).unwrap();
+        assert_eq!((go("gap15")[0].exit_px, go("gap15")[0].reason.as_str()), (80., "gap down of more than 15 percent"));
+        assert!(go("upper").is_empty());
     }
     /// Rise 40 to 100, fall to 45, 60 flat bars, 30 bars back to 95, a heavy down bar, sold at the next open, covered at the 200-day average.
     #[test]
