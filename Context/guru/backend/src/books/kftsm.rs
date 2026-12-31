@@ -745,7 +745,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("exit", "Exit: 0 reverse signal, 1 zero line, 2 one std dev beyond zero, 3 recross of zero", 0., 0., 3., 1.)],
         "kftsm_bb_ma" => vec![p("period", "MA / std-dev period", 20., 5., 100., 1.), p("nsd", "Band std devs", 2., 0.5, 4., 0.1)],
         "kftsm_fc_bb_abx" => vec![p("period", "MA / std-dev period", 21., 5., 100., 1.), p("nsd", "Outer band std devs (inner = half)", 2., 0.5, 4., 0.1)],
-        "kftsm_ma_pct_band" => vec![p("period", "MA period", 20., 2., 250., 1.), p("pcband", "Band (% of MA)", 2., 0.1, 10., 0.1), p("lower", "Lower band: 0 = disc program MA - MA x %, 1 = printed MA / (1 + %) (p.267)", 0., 0., 1., 1.), p("neutral", "Exit at the average, stay out until the next band (p.77; 0/1)", 0., 0., 1., 1.), p("intraday", "Day high/low through the band enters, through the average exits (p.78; 0/1)", 0., 0., 1., 1.), p("volf", "Enter only on volume 20% above its 10-day average (p.179; 0/1)", 0., 0., 1., 1.)],
+        "kftsm_ma_pct_band" => vec![p("period", "MA period", 20., 2., 250., 1.), p("pcband", "Band (% of MA)", 2., 0.1, 10., 0.1), p("lower", "Lower band: 0 = disc program MA - MA x %, 1 = printed MA / (1 + %) (p.267)", 0., 0., 1., 1.), p("neutral", "Exit at the average, stay out until the next band (p.77; 1) or at once inside the band (Gunn, PDF p.241; 2)", 0., 0., 2., 1.), p("intraday", "Day high/low through the band enters, through the average exits (p.78; 0/1)", 0., 0., 1., 1.), p("volf", "Enter only on volume 20% above its 10-day average (p.179; 0/1)", 0., 0., 1., 1.)],
         "kftsm_ma_tr_band" => vec![p("period", "MA / ATR period", 20., 2., 250., 1.), p("band", "Band (x average true range)", 5., 0.1, 10., 0.1)],
         "kftsm_triple_smooth" => vec![p("len1", "First smoothing period", 20., 2., 100., 1.), p("len2", "Second smoothing period", 10., 2., 100., 1.), p("len3", "Third smoothing period", 5., 2., 100., 1.)],
         "kftsm_vol_breakout" => vec![p("length", "ATR period", 20., 2., 100., 1.), p("factor", "Volatility factor k", 3., 0.5, 5., 0.1), p("vlag", "1 = previous bar's ATR (text), 0 = include today (CD Ch08)", 1., 0., 1., 1.)],
@@ -1864,7 +1864,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let k = g("pcband") / 100.;
             let printed = g("lower") >= 0.5;
             let (hl, volf) = (g("intraday") >= 0.5, g("volf") >= 0.5);
-            let neutral = hl || g("neutral") >= 0.5; // p.78: the high/low rules exit at the average
+            let inside = !hl && g("neutral") >= 1.5; // Gunn, Trading Regime Analysis, PDF p.241: flat inside the band
+            let neutral = !inside && (hl || g("neutral") >= 0.5); // p.78: the high/low rules exit at the average
             let up: Vec<f64> = ma.iter().map(|m| m + m * k).collect();
             let dn: Vec<f64> = ma.iter().map(|m| if printed { m / (1. + k) } else { m - m * k }).collect();
             // p.179: volume 20% above its 10-day average confirms
@@ -1881,6 +1882,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     else if ok(j) && l[i] <= dn[j] { b.go(i, -1, o[i].min(dn[j]), "stop", "low through lower band"); }
                 } else {
                     if neutral && ((b.pos() > 0 && c[i] < ma[i]) || (b.pos() < 0 && c[i] > ma[i])) { b.exit(i, c[i], "back through the average"); }
+                    if inside && ((b.pos() > 0 && c[i] <= up[i]) || (b.pos() < 0 && c[i] >= dn[i])) { b.exit(i, c[i], "close back inside the band"); }
                     if ok(i) && c[i] > up[i] { b.at_close(i, 1, "close above upper band"); }
                     if ok(i) && c[i] < dn[i] { b.at_close(i, -1, "close below lower band"); }
                 }

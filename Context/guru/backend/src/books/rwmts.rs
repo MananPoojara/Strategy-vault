@@ -486,14 +486,16 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "rwmts_sma200_sar" => vec![p("n", "Moving average days", 200., 20., 300., 10.)],
         "rwmts_sma26_sar" => vec![p("n", "Moving average days", 26., 5., 100., 1.)],
         "rwmts_sma26_wait3" => vec![p("n", "Moving average days", 26., 5., 100., 1.), p("wait", "Consecutive closes beyond the MA", 3., 1., 10., 1.)],
-        "rwmts_env_trend" => vec![p("n", "Moving average days", 21., 5., 100., 1.), p("env", "Envelope %", 2.5, 0.5, 6., 0.5)],
+        "rwmts_env_trend" => vec![p("n", "Moving average days", 21., 5., 100., 1.), p("env", "Envelope %", 2.5, 0.5, 6., 0.5),
+            p("exit", "Exit: 0 = at the 21-day MA (Fig 2.5), 1 = close back inside the envelope (Gunn, Trading Regime Analysis, PDF p.194-199; 1% there)", 0., 0., 1., 1.)],
         "rwmts_env_fade" => vec![p("n", "Moving average days", 21., 5., 100., 1.), p("env", "Envelope %", 2.5, 0.5, 6., 0.5),
             p("tgt", "Profit target % of entry", 1., 0.25, 5., 0.25), p("stop", "Fail-safe stop % of entry", 5., 1., 10., 0.5),
             p("targets", "Targets: 0 MA or %, 1 MA only, 2 % only", 0., 0., 2., 1.)],
         "rwmts_macd_sar" | "rwmts_macd" => vec![p("fast", "Fast EMA", 13., 5., 30., 1.), p("slow", "Slow EMA", 26., 15., 60., 1.), p("sig", "Signal EMA", 9., 3., 20., 1.)],
         "rwmts_macd_pt" | "rwmts_macd_pt_sl" => vec![p("fast", "Fast EMA", 13., 5., 30., 1.), p("slow", "Slow EMA", 26., 15., 60., 1.), p("sig", "Signal EMA", 9., 3., 20., 1.),
             p("pts", "Profit (and stop) in index points ($2,500 / $50 ES)", 50., 10., 400., 10.)],
-        "rwmts_dmi_sar" => vec![p("n", "DMI period", 14., 5., 30., 1.), p("entry", "Entry: 0 = next open (Fig 2.12), 1 = only beyond the previous day's high / low (Wilder, Tharp TYW p.254)", 0., 0., 1., 1.)],
+        "rwmts_dmi_sar" => vec![p("n", "DMI period", 14., 5., 30., 1.), p("entry", "Entry: 0 = next open (Fig 2.12), 1 = only beyond the previous day's high / low (Wilder, Tharp TYW p.254)", 0., 0., 1., 1.),
+            p("adx", "Enter only with ADX(14) above this (0 = off; Gunn, Trading Regime Analysis, PDF p.207-214: 25)", 0., 0., 40., 5.)],
         "rwmts_psar" => vec![p("af", "Acceleration step", 0.02, 0.01, 0.05, 0.01), p("afmax", "Maximum acceleration", 0.2, 0.1, 0.5, 0.05), p("flip", PSAR_FLIP, 0., 0., 1., 1.)],
         "rwmts_psar_fade" => vec![p("af", "Acceleration step", 0.02, 0.01, 0.05, 0.01), p("afmax", "Maximum acceleration", 0.2, 0.1, 0.5, 0.05),
             p("n", "Band MA days", 20., 10., 50., 1.), p("k", "Standard deviations", 2.5, 1., 4., 0.25), p("flip", PSAR_FLIP, 0., 0., 1., 1.)],
@@ -566,8 +568,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "rwmts_env_trend" => {
             let (m, e) = (sma(c, u("n")), g("env") / 100.0);
-            sim(x, from, to, &|s| if c[s] > m[s] * (1.0 + e) { 1 } else if c[s] < m[s] * (1.0 - e) { -1 } else { 0 },
-                &no_cx, &|t, _| (Some(m[t - 1]), None))
+            let ent = |s: usize| if c[s] > m[s] * (1.0 + e) { 1 } else if c[s] < m[s] * (1.0 - e) { -1 } else { 0 };
+            if g("exit") >= 0.5 {
+                sim(x, from, to, &ent, &|s, q| (ent(s) as f64 != q.dir && m[s].is_finite()).then_some("close back inside the envelope"), &no_lv)
+            } else {
+                sim(x, from, to, &ent, &no_cx, &|t, _| (Some(m[t - 1]), None))
+            }
         }
         "rwmts_env_fade" => {
             let (m, e, tg, st, mode) = (sma(c, u("n")), g("env") / 100.0, g("tgt") / 100.0, g("stop") / 100.0, g("targets").round() as i32);
@@ -597,7 +603,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "rwmts_dmi_sar" => {
             let (pd, md) = di(x, u("n"));
-            if g("entry") < 0.5 { sim(x, from, to, &|s| lvl(&pd, &md, s), &no_cx, &no_lv) } else {
+            if g("entry") < 0.5 && g("adx") > 0.0 {
+                let (a, th) = (dmi(x.r, 14).1, g("adx"));
+                sim(x, from, to, &|s| if a[s] > th { lvl(&pd, &md, s) } else { 0 }, &|s, q| (lvl(&pd, &md, s) as f64 == -q.dir).then_some("opposite DI cross"), &no_lv)
+            } else if g("entry") < 0.5 { sim(x, from, to, &|s| lvl(&pd, &md, s), &no_cx, &no_lv) } else {
                 let mut b = Book::new();
                 for t in from + 1..=to {
                     let d = lvl(&pd, &md, t - 1) as f64;
