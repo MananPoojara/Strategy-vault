@@ -172,7 +172,7 @@ fn rows(t: &Tab, sym: &str, hold: usize) -> Option<Vec<(f64, f64, &'static str)>
 }
 
 const ENTRY: &str = "E|ORB: buy or sell at today's open plus or minus the printed level when the day's range reaches it, filled at the level; buy / sell as printed per market and level (side = 0); side = ±1 overrides. row = the printed row: 1 = open + the larger level, 2 = open + the smaller, 3 = open − the smaller, 4 = open − the larger.";
-const EXIT: &str = "X|Exit on the close of the entry day (with parameter hold: that many days later; overlapping trades are each counted); no stops, so each level is its own test (printed p.123).";
+const EXIT: &str = "X|Exit on the close of the entry day (with parameter hold: that many days later; the book counts every signal, but a run in which a trade starts before the previous one has closed is refused here, R4 #419); no stops, so each level is its own test (printed p.123).";
 const PRINTED: &str = "Book figures are per market, one contract, no costs: trades, % winners, average win $, average loss $, gross $.";
 const GAP: &str = " Gap to the book (R4 #1294): over all these other-market cards our runs, compared over the printed years the contract data covers, win about 7 points less often (median) with about 1.2 times as many trades (counts scaled to the covered years); causes not proven.";
 
