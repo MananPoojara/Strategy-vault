@@ -32,7 +32,7 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Opti
     Some(seasonal(c, x, from, to))
 }
 
-fn seasonal(c: &(&str, &str, &str, (u32, u32), (u32, u32), &str, &str), x: &Ctx, from: usize, to: usize) -> Result<Vec<crate::options::Pos>, String> {
+pub fn seasonal(c: &(&str, &str, &str, (u32, u32), (u32, u32), &str, &str), x: &Ctx, from: usize, to: usize) -> Result<Vec<crate::options::Pos>, String> {
     let (_, s1, s2, ent, ext, _, _) = *c;
     let m1 = crate::futures::ctx_market(x).filter(|m| m.sym == s1).ok_or_else(|| format!("not_testable: this spread runs only in the Norgate {s1} context, with Norgate {s2} as the second leg"))?;
     let m2 = crate::futures::MARKETS.iter().find(|m| m.sym == s2).ok_or("needs_data: the second contract is not defined")?;

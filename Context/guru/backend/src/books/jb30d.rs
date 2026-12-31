@@ -206,7 +206,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jb30d_rev_buy_stop" => vec![p("stop", "Stop loss (points; $2,500 / $250)", 10., 2., 40., 0.5)],
         "jb30d_rev_buy_3pc" => vec![p("stop", "Stop loss (points; $4,900 / $250)", 19.6, 2., 40., 0.2), p("closes", "Exit on this profitable close", 3., 1., 6., 1.)],
         "jb30d_sp_seasonal" => vec![p("entry_m", "Entry month", 10., 1., 12., 1.), p("entry_d", "Entry day", 27., 1., 31., 1.), p("exit_m", "Exit month", 11., 1., 12., 1.),
-            p("exit_d", "Exit day", 1., 1., 31., 1.), p("stop_pct", "Close-only stop (% below entry)", 1.5, 0.5, 10., 0.5),
+            p("exit_d", "Exit day", 1., 1., 31., 1.), p("stop_pct", "Close-only stop (% below entry; 0 = none. D056400 Figure 6-14 prints 26 October to 1 November with no stop)", 1.5, 0., 10., 0.5),
             p("units", "[Book, p.44] equal parts: 1; 2 = half at the average profit, half trails after the exit date; 3 = a third at the average profit, a third on a 75% trailing stop from then, a third out on the exit date", 1., 1., 3., 1.),
             p("be", "[Book, p.43] 1 = after the average profit, close-only stop moves to the entry price", 0., 0., 1., 1.),
             p("trail", "[Book, p.44] after the exit date keep a winner with a close-only stop locking this % of the best profit (0 = off; book 75)", 0., 0., 90., 5.),
@@ -279,7 +279,7 @@ fn seasonal_when(x: &Ctx, from: usize, to: usize, ext_md: (f64, f64), stop_pct: 
             let ext_e = md_target(&x.r[t.legs[0].i].date, ext_md.0, ext_md.1);
             if d.as_str() >= ext_e.as_str() {
                 out.push(finish(cur.take().unwrap(), i, x.c[i], i, "Exit date (close)"));
-            } else if x.c[i] <= e * (1.0 - stop) {
+            } else if stop > 0.0 && x.c[i] <= e * (1.0 - stop) {
                 out.push(finish(cur.take().unwrap(), i, x.c[i], i, "Close-only stop"));
             }
             continue;

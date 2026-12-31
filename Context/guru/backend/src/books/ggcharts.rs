@@ -36,9 +36,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some((id, "Gujral Trading with Charts", f))
 }
 
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { reviewed(id).then(Vec::new) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    reviewed(id).then(|| if id == "ggcharts_mhist" { vec![ParamDef { key: "turn", label: "1 = act on any turn of the histogram, no zero-line condition (Jobman, Handbook of Technical Analysis p.172)", def: 0., min: 0., max: 1., step: 1. }] } else { vec![] })
+}
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let c = &x.c;
     let mut pos = Pos::new();
@@ -55,11 +57,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
         let m: Vec<f64> = (0..c.len()).map(|i| f[i] - s[i]).collect();
         let sg = ema(&m, 9);
         let hst: Vec<f64> = (0..c.len()).map(|i| m[i] - sg[i]).collect();
+        let turn = p.get("turn").is_some_and(|v| *v >= 0.5);
         for i in from.max(2)..=to {
             let (h0, h1, h2) = (hst[i], hst[i - 1], hst[i - 2]);
             if !(h0.is_finite() && h1.is_finite() && h2.is_finite()) { continue; }
-            if h1 < 0. && h1 <= h2 && h0 > h1 { pos.enter(1., i, c[i], "close"); }
-            else if h1 > 0. && h1 >= h2 && h0 < h1 { pos.enter(-1., i, c[i], "close"); }
+            if (turn || h1 < 0.) && h1 <= h2 && h0 > h1 { pos.enter(1., i, c[i], "close"); }
+            else if (turn || h1 > 0.) && h1 >= h2 && h0 < h1 { pos.enter(-1., i, c[i], "close"); }
         }
     }
     Some(pos.done(to, c[to]))

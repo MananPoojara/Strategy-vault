@@ -273,6 +273,7 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &crate::connors::
         .or_else(|| fontanills_tocw::option_positions(id, x, from, to, p)) // lane K1 (R4 #1208)
         .or_else(|| lrd::option_positions(id, x, from, to, p)) // lane K2 (R4 #1235)
         .or_else(|| skmi::option_positions(id, x, from, to, p)) // lane K2 (R4 #1235)
+        .or_else(|| lovfx::option_positions(id, x, from, to, p)) // lane K2 (R4 #1252)
         .or_else(|| optecp::option_positions(id, x, from, to, p)) // lane K2 (23 Dec 2026)
         .or_else(|| rubpi::option_positions(id, x, from, to, p)) // lane K6 (R4 #1071)
         .or_else(|| leglien::option_positions(id, x, from, to, p))
@@ -313,7 +314,7 @@ pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_thr
     "fgtofd_butterfly", "bobb_m1_straddle", // lane K4 (R4 #1056)
     "elm98_full", "elm98_six", "elm98_four", "elm98_two", "optecp_protective_put", "leglien_itm_covered_call", "javivol_skew_trade", "mcmil_skew", "mcmil_strangle",
     "rubpi_box_spread", "rubpi_smile_spread", "rubpi_price_bounds",
-    "ats_large_range_day_combo", "skmi_bull_call_spread"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute
+    "ats_large_range_day_combo", "skmi_bull_call_spread", "lovfx_strangle_swap"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute
 
 /// Overlapping positions on one account. Each position is sized at the account equity on its entry close (one option
 /// per unit of the underlying, notional = that equity); its value moves with its own daily P&L / s0. Costs: `cost`

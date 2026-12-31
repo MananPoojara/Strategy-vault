@@ -161,6 +161,10 @@ fn minute_window<'a>(ctx:&Ctx<'a>,def:&StrategyDef,p:&Params)->Option<(&'a str,&
         let (a,b)=crate::intraday_ep6::held(ctx.r,m.first(),m.last());
         return (a<b).then(||(ctx.r[a].date.as_str(),ctx.r[b-1].date.as_str(),""));
     }
+    if def.id=="rlhhd_3pb" && crate::books::rlhhd::intraday(p) { // R4 #1258: the daily-filter option trades only the held minutes
+        let (a,b)=crate::intraday_ep6::held(ctx.r,m.first(),m.last());
+        return (a<b).then(||(ctx.r[a].date.as_str(),ctx.r[b-1].date.as_str(),""));
+    }
     minute_path(ctx,def,p).then(||(m.first(),m.last(),""))
 }
 
@@ -369,7 +373,7 @@ mod gap_fixed_window_tests {
         for id in GAP_FIXED_WINDOW {
             let def=defs.iter().find(|d|d.id==*id).unwrap_or_else(|| panic!("{id} not in the catalogue"));
             // a rotation card is checked in its only published context, SPY; stad5_im2 / mzwws_prime_rate (Q575) and nfgu_r2_metals (Q572) on their own instruments, futures with unadjusted bars
-            let used:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) || matches!(*id,"ss_arms_index_5ma"|"pring120_rule"|"weir_ten_year_10pct") {r.ticker="SPY".into();} if *id=="ss_arms_index_5ma_nse" {r.ticker="NIFTY 50".into();} if *id=="mpts_crb_gold" {r.ticker=crate::futures::CRB_TICKER.into();} if *id=="ndbrm_nasdaq_ad" {r.ticker=crate::futures::COMP_TICKER.into();} if matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"jctra_intermarket_ma"|"jctra_intermarket_three") {r.ticker="S&P 500 (Norgate &SP)".into();} if *id=="wmny_bond_band" || *id=="mzwws_prime_rate" || *id=="mbhfe_crb_roc" || *id=="fidmm_ema04" || *id=="sgfun_prime_dow" {r.ticker="SPX".into();} if *id=="nfgu_r2_metals" {r.ticker="Silver (Norgate &SI)".into();} if *id=="mbhfe_bond_bill_utility" {r.ticker="US T-Bond (Norgate &ZB)".into();} r}).collect();
+            let used:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) || matches!(*id,"ss_arms_index_5ma"|"pring120_rule"|"weir_ten_year_10pct") {r.ticker="SPY".into();} if *id=="kbttm_rotation" {r.ticker=crate::futures::COMP_TICKER.into();} if *id=="ss_arms_index_5ma_nse" {r.ticker="NIFTY 50".into();} if *id=="mpts_crb_gold" {r.ticker=crate::futures::CRB_TICKER.into();} if *id=="ndbrm_nasdaq_ad" {r.ticker=crate::futures::COMP_TICKER.into();} if matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"jctra_intermarket_ma"|"jctra_intermarket_three") {r.ticker="S&P 500 (Norgate &SP)".into();} if *id=="wmny_bond_band" || *id=="mzwws_prime_rate" || *id=="mbhfe_crb_roc" || *id=="fidmm_ema04" || *id=="sgfun_prime_dow" {r.ticker="SPX".into();} if *id=="nfgu_r2_metals" {r.ticker="Silver (Norgate &SI)".into();} if *id=="mbhfe_bond_bill_utility" {r.ticker="US T-Bond (Norgate &ZB)".into();} r}).collect();
             let mut ctx=Ctx::new(&used,&used,&[]);
             if matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"jctra_intermarket_ma"|"jctra_intermarket_three"|"nfgu_r2_metals"|"mbhfe_bond_bill_utility") {for (n,v) in [("RAW.Open",100.),("RAW.High",101.),("RAW.Low",99.),("RAW.Close",100.)] {ctx.extra.insert(n.to_string(),vec![v;300]);}}
             for n in required_series(def,&Params::new(),false) {
@@ -946,6 +950,7 @@ pub fn check_basket(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Pa
     }
     // ---- intraday phase 1: minute-path rules need this ticker's 1-minute bars over the whole window
     let minute_path=minute_path(ctx,def,p);
+    if def.id=="rlhhd_3pb" && crate::books::rlhhd::intraday(p) && ctx.minutes.is_none() { return issue("needs_data","The 13-minute option needs 1-minute bars; none are loaded for this instrument."); }
     if minute_path && ctx.minutes.is_none() { return issue("needs_data","This day-trade rule needs real 1-minute bars to know which price came first during the day; none are loaded for this instrument. No daily-bar substitute is used."); }
     if let Some((first,last,kind))=minute_window(ctx,def,p) {
         let ticker=ctx.r[0].ticker.as_str();
@@ -1085,7 +1090,7 @@ mod tests {
     fn definition(id: &str) -> StrategyDef { crate::connors::catalogue().into_iter().find(|d| d.id==id).unwrap() }
     #[test]
     fn rotation_off_spy_says_multi_etf_rotation_not_fixed_amounts() {
-        for &id in books::rotation::IDS {
+        for &id in books::rotation::IDS.iter().filter(|id| **id!="kbttm_rotation") { // runs on the $COMP calendar, not SPY's
             for t in ["AGG","NIFTY 50","XLK"] {
                 let mut r=rows();for x in r.iter_mut(){x.ticker=t.into();}
                 let i=check(&Ctx::new(&r,&r,&r),&definition(id),0,4,&Params::new()).expect(id);
