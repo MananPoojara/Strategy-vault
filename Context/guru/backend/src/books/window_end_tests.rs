@@ -38,7 +38,7 @@ fn a_window_ending_on_a_known_fill_or_exit_keeps_the_trade() {
         (kbttm::run, "kbttm_ath_breakout"), (slct::run, "slct_ct_formula"), (jbid::run, "jbid_inside_day"), (fpjis::run, "fpjis_key_ma1"),
         (slmma::run, "slmma_delphic"), (djcs::run, "djcs_pct_reversal"), (cspr::run, "cspr_t2n_filter"), (dgtmp::run, "dgtmp_spring"),
         (gtpsm::run, "gtpsm_seventh_day"), (gtpsm::run, "gtpsm_moment_line"), (gtpsm::run, "gtpsm_weekly_three_ma"), (gtpsm::run, "gtpsm_floss"),
-        (gtpsm::run, "gtpsm_gap_retest"), (gtpsm::run, "gtpsm_dynamite"), (gtpsm::run, "gtpsm_island"),
+        (gtpsm::run, "gtpsm_gap_retest"), (gtpsm::run, "gtpsm_island"),
         (sasma::run, "sasma_sma_sar"), (tlhf::run, "tlhf_month_outside"), (tpl301::run, "tpl301_three_closes"), (mstt::run, "mstt_konstenius"), (eltfl::run, "eltfl_adx_wake"),
         (kftsm5::run, "kftsm5_force13"), (kftsm5::run, "kftsm5_kurt_fade"), (kftsm5::run, "kftsm5_vwmacd"), (kftsm5::run, "kftsm5_fade_fast"), (kftsm5::run, "kftsm5_stokes_rsi2d"), (kftsm5::run, "kftsm5_ma40_stoch5"),
         (kftsm5::run, "kftsm5_key_reversal"), (kftsm5::run, "kftsm5_inside3"), (kftsm5::run, "kftsm5_star"),

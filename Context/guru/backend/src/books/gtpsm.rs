@@ -12,8 +12,8 @@ const ID: &str = "gtpsm_ma_sar";
 
 const NOTE: &str = "[Declared adaptation (R4 #340) + 3 counted unstated choices (R4 #339/#400)] The book trades the Dow Jones Industrial Average as if it were a stock, always in the market, at the closing price of the day on which the close crosses the average (its own paper-trading convention, p.262; a next-open fill is mentioned but not used in its tables). Printed: the 25-day average is plotted opposite the base data of the 28th day, so the close of day t is compared with the average of the 25 closes ending on day t-3 (a lead of three days above the minimum); stop and reverse on every crossing; the average is of closes (p.259). Counted: (1) a simple (equal-weight) average, (2) a close exactly equal to the average changes nothing, (3) run on the closes of the index context (SPX, DJI) over its whole history, first position when the first average exists. The book's own 1919-1933 Dow tables (Table 5: 25-day on the 28th day, 94 + 88 trades, net 196.87 + 481.11 points after 0.5 point a trade) are not reproduced by the independent reference on the Norgate $DJI closes (see the gate row). No costs here (the printed 0.5 point is a 1919 price amount).";
 
-/// Admitted cards (lane K5). gtpsm_ma_sar stays held.
-pub const REVIEWED: &[&str] = &["gtpsm_seventh_day", "gtpsm_moment_line", "gtpsm_weekly_three_ma", "gtpsm_gap_retest", "gtpsm_floss", "gtpsm_dynamite", "gtpsm_island"];
+/// Admitted cards (lane K5). gtpsm_ma_sar stays held, and gtpsm_dynamite (R4 #240: order inside the entry day unknown).
+pub const REVIEWED: &[&str] = &["gtpsm_seventh_day", "gtpsm_moment_line", "gtpsm_weekly_three_ma", "gtpsm_gap_retest", "gtpsm_floss", "gtpsm_island"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |d: &StrategyDef| d.book == BOOK && reviewed(d.id),
@@ -25,6 +25,13 @@ const CARD_NOTE: &str = "[Declared readings] All on daily bars of the instrument
 
 fn card(id: &'static str, name: &'static str, dir: &'static str, rules: &'static [&'static str]) -> StrategyDef {
     StrategyDef { id, name, group: "Gartley · Profits in the Stock Market", session: 0, dir, status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes: CARD_NOTE, claim: None }
+}
+
+fn dynamite_card() -> StrategyDef {
+    StrategyDef { status: Status::NotTestable("HELD: on daily bars the order inside the entry day is unknown in 9% of trades (both levels traded, open between them; SPY 6%, QQQ 15%), above the 5% limit (R4 #240); no result is published"), ..card("gtpsm_dynamite", "Dynamite triangle: broad-range day, two inside days, trade the break", "Long/Short", &[
+            "F|A broad-range day (range above the average of the 10 days before; our choice) then two inside days, each inside the day before (p.249, pp.253-254).",
+            "E|Next session only: buy above the second inside day's high or sell below its low. No trend or strength filter (unlike the Cooper 'Boomers' card). If both sides trade that day, the side nearer the open is taken as first and stopped at the other.",
+            "X|Stop at the other side. Target 3 times the broad day's range (book: 3 to 4 times the pattern), else out at the close of the 8th day (book: 2 to 8 days)."]) }
 }
 
 fn cards() -> Vec<StrategyDef> {
@@ -48,10 +55,6 @@ fn cards() -> Vec<StrategyDef> {
             "F|Oscillator: per cent change of the 12-month moving average of month-end closes (p.318, Chart 27). Setting 'weekly': instead the 3-week average of the per cent changes of the weekly mean (high+low)/2, with the same turn rules (p.318 names it but does not restate the rules).",
             "E|Buy when it has risen 1 point from a bottom, or when it went below zero but not to -1 and turns positive again.",
             "X|Sell when it has fallen 1 point from a top, or went above zero but not to +1 and turns negative. '1%' is read as 1 point of the oscillator. Fills at the month's (week's) last close; shorts off by default."]),
-        card("gtpsm_dynamite", "Dynamite triangle: broad-range day, two inside days, trade the break", "Long/Short", &[
-            "F|A broad-range day (range above the average of the 10 days before; our choice) then two inside days, each inside the day before (p.249, pp.253-254).",
-            "E|Next session only: buy above the second inside day's high or sell below its low. No trend or strength filter (unlike the Cooper 'Boomers' card). If both sides trade that day, the side nearer the open is taken as first and stopped at the other.",
-            "X|Stop at the other side. Target 3 times the broad day's range (book: 3 to 4 times the pattern), else out at the close of the 8th day (book: 2 to 8 days)."]),
         card("gtpsm_island", "Island reversal through the minor low, closing near the high", "Long/Short", &[
             "F|A day that gaps down through the previous minor low (lowest of the 10 days before; setting) and closes in the top quarter of its range (p.309, Figure 9). Mirror for tops.",
             "E|If the next day opens with a gap the other way (open above that day's high), buy at the open.",
@@ -69,6 +72,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ],
         notes: NOTE, claim: None }];
     all.extend(cards());
+    all.push(dynamite_card());
     all
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -82,7 +86,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "gtpsm_dynamite" => ("gtpsm_triangle", "Gartley triangle"),
         _ => return None,
     };
-    Some((fam, label, cards().into_iter().find(|d| d.id == id)?.name))
+    Some((fam, label, cards().into_iter().chain([dynamite_card()]).find(|d| d.id == id)?.name))
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -94,7 +98,6 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "gtpsm_weekly_three_ma" => vec![short(1.)],
         "gtpsm_gap_retest" => vec![p("over", "Most the fall back may pass the gap, %", 1., 0., 5., 0.25), p("wait", "Most sessions to the cover, and from the cover to the turn", 15., 3., 40., 1.), p("hold", "Sessions held", 10., 1., 40., 1.), short(1.)],
         "gtpsm_floss" => vec![p("weekly", "0 = 12-month average (month ends), 1 = weekly barometer", 0., 0., 1., 1.), p("turn", "Turn size, points of the oscillator", 1., 0.25, 5., 0.25), short(0.)],
-        "gtpsm_dynamite" => vec![p("mult", "Target, times the broad day's range (book 3-4)", 3., 1., 6., 0.5), p("days", "Out at the close of this day (book 2-8)", 8., 2., 8., 1.), p("broad", "Broad day: range above this many times the 10-day average range", 1., 0.5, 3., 0.25), short(1.)],
         "gtpsm_island" => vec![p("look", "Days that define the minor low / high", 10., 3., 40., 1.), p("near", "Close in this top fraction: position in the range at least", 0.75, 0.5, 1., 0.05), p("hold", "Most sessions held", 15., 1., 40., 1.), short(1.)],
         _ => return None, // gtpsm_ma_sar: held, no parameters offered
     })
@@ -360,7 +363,7 @@ mod tests {
         c[12] = 204.;
         assert_eq!(line_breaks(&c, 12, 0.05)[12], Some(1));
         assert_eq!(cards().len(), REVIEWED.len());
-        assert!(REVIEWED.iter().all(|i| params(i).is_some() && family_of(i).is_some()) && !reviewed(ID));
+        assert!(REVIEWED.iter().all(|i| params(i).is_some() && family_of(i).is_some()) && !reviewed(ID) && !reviewed("gtpsm_dynamite") && params("gtpsm_dynamite").is_none());
     }
     #[test]
     fn close_above_the_lagged_average_is_long_below_is_short() {
