@@ -82,7 +82,7 @@ fn screens(x: &Ctx, n: &Ind, t: usize) -> bool {
     if !n.screen { return true; }
     let c = x.c[t];
     let rng = hi(&x.h, t, 65) - lo(&x.l, t, 65);
-    n.v50[t] >= 500000.0 && (!n.us || (c >= 10.0 && c <= 200.0)) && ((n.us && rng > 10.0) || rng / c > 0.30)
+    n.v50[t] >= 500000.0 && (!n.us || (x.printed(t, c) >= 10.0 && x.printed(t, c) <= 200.0)) && ((n.us && x.printed(t, rng) > 10.0) || rng / c > 0.30)
 }
 /// Method 4 setup on day t: (direction, Point 3 level).
 fn m4_setup(x: &Ctx, n: &Ind, t: usize) -> Option<(f64, f64)> {

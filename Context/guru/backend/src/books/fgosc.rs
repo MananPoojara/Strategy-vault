@@ -198,7 +198,7 @@ fn adx_dmi(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
     let tk = g("tick") * x.market_tick();
     let setup = |i: usize| -> f64 {
         if i < 15 || ![5, 10, 15].iter().all(|&j| adx[i - j] < 20.) || !(adx[i] > 20. && adx[i - 1] <= 20.) { return 0.; }
-        if us_filter && !(c[i] > 10. && vma[i] > 300_000.) { return 0.; }
+        if us_filter && !(x.printed(i, c[i]) > 10. && vma[i] > 300_000.) { return 0.; }
         if pdi[i] > mdi[i] && (!improved || run3(&pdi, i, true)) { 1. } else if mdi[i] > pdi[i] && (!improved || run3(&mdi, i, true)) { -1. } else { 0. }
     };
     // pending order (dir, level, signal bar); position (dir, entry bar, entry price, extreme, trailing level)
