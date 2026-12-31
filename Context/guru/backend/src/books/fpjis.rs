@@ -113,7 +113,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
         "fpjis_key_ma1" => Some(vec![p("mode", "Signals: 0 = Key MA-1, Pre confirmed by the average's turn (book), 1 = Pre signals alone", 0., 0., 1., 1.),
             p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.),
-            p("ahead", "Average plotted this many weeks ahead (book 3)", 3., 0., 10., 1.)]),
+            p("ahead", "Average plotted this many weeks ahead (book 3)", 3., 0., 10., 1.),
+            p("exit", "Extra exit: 0 = none, 1 = cancelled within three weeks (PDF 102), 2 = stop once overextended (PDF 128), 3 = stop after an eight-week run (PDF 131)", 0., 0., 3., 1.),
+            p("filter", "Entry filter: 0 = none, 1 = price, 10 and 30 week averages in order and rising, 2 = signal not older than three weeks (PDF 175)", 0., 0., 2., 1.)]),
         "fpjis_sr1" | "fpjis_sr2" => Some(vec![]),
         "fpjis_ma15" => Some(vec![p("weeks", "Moving average, weeks (book 15)", 15., 2., 52., 1.)]),
         "fpjis_ma30_first" => Some(vec![p("weeks", "Long average, weeks (book 30)", 30., 11., 80., 1.),
@@ -161,7 +163,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let turn = |k: usize| -> f64 { if k == 0 { return 0.; } let d = ma[k] - ma[k - 1]; if d > 0. { 1. } else if d < 0. { -1. } else { 0. } };
     let mk = |d: f64, ei: usize, ep: f64, kind: &'static str, xi: usize, xp: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: ei, px: ep, w: 1. }],
         exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: xi, open, exits: vec![] };
-    let (mut out, mut cur, mut pre) = (vec![], None::<(f64, usize, f64, &'static str)>, 0.);
+    let (filter, slow) = (g("filter").round() as u8, sma(&wc, 30));
+    // k: last completed week before the entry; age: weeks since the Pre signal
+    let ok = |k: usize, d: f64, age: usize| match filter {
+        1 => k >= 1 && d * (wc[k] - ma[k]) > 0. && d * (ma[k] - slow[k]) > 0. && d * (ma[k] - ma[k - 1]) > 0. && d * (slow[k] - slow[k - 1]) > 0.,
+        2 => age <= 3,
+        _ => true,
+    };
+    let (mut out, mut cur, mut pre, mut pre_w) = (vec![], None::<(f64, usize, f64, &'static str)>, 0., 0);
     for w in 1..=we.len() {
         let start = we[w - 1] + 1;
         if start > to { break; }
@@ -176,18 +185,62 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if hs && hb { break; } // no signal yet and both levels touched in one day: order unknown
                 let (d, f) = if hs { (-1., o[i].min(dn)) } else { (1., o[i].max(up)) };
                 if let Some((cd, e, ep, k)) = cur.take() { out.push(mk(cd, e, ep, k, i, f, "Pre stop", false)); }
-                pre = d;
-                if (pre_only || turn(w - 1) == d) && i >= from { cur = Some((d, i, f, "stop")); }
+                (pre, pre_w) = (d, w);
+                if (pre_only || turn(w - 1) == d) && i >= from && ok(w.wrapping_sub(2).min(w - 1), d, 0) { cur = Some((d, i, f, "stop")); }
                 break;
             }
         }
         if w < we.len() && we[w] <= to && !pre_only && cur.is_none() && pre != 0. && turn(w) == pre {
             let i = we[w];
-            if i >= from && i < to { cur = Some((pre, i, c[i], "close")); }
+            if i >= from && i < to && ok(w - 1, pre, w - pre_w) { cur = Some((pre, i, c[i], "close")); }
         }
     }
     if let Some((d, e, ep, k)) = cur { out.push(mk(d, e, ep, k, to, c[to], "open", true)); }
+    let exit = g("exit").round() as u8;
+    if exit > 0 {
+        let wh: Vec<(f64, f64)> = (0..we.len()).map(|k| { let a = if k == 0 { 0 } else { we[k - 1] + 1 };
+            (h[a..=we[k]].iter().copied().fold(f64::MIN, f64::max), l[a..=we[k]].iter().copied().fold(f64::MAX, f64::min)) }).collect();
+        let (wu, wd): (Vec<f64>, Vec<f64>) = wh.iter().copied().unzip();
+        let runs = runs8(&wu, &wd);
+        for t in &mut out { cut(x, t, exit, &we, &wh, &runs, &ma, ahead); }
+    }
     Some(out)
+}
+
+/// The extra exits of Key MA-1 (rows 4259, 4270, 4272): shortens a finished trade to the first day the exit applies.
+fn cut(x: &Ctx, t: &mut Trade, exit: u8, we: &[usize], wh: &[(f64, f64)], runs: &[(u32, u32)], ma: &[f64], ahead: usize) {
+    let (d, e) = (t.dir, t.legs[0].i);
+    let first = we.partition_point(|&i| i < e);
+    let (mut armed, mut best, mut stop) = (false, None::<usize>, None::<f64>);
+    for i in e + 1..=t.exit_i {
+        let k = we.partition_point(|&j| j < i);
+        if let Some(s) = stop {
+            if if d > 0. { x.l[i] <= s } else { x.h[i] >= s } {
+                (t.exit_i, t.exit_px, t.signal_i, t.open) = (i, if d > 0. { x.o[i].min(s) } else { x.o[i].max(s) }, i, false);
+                t.reason = "progressive stop".into();
+                return;
+            }
+        }
+        let week_end = we.get(k) == Some(&i);
+        if exit == 1 && week_end && k > first && k <= first + 3 && k >= ahead && d * (x.c[i] - ma[k - ahead]) < 0. {
+            (t.exit_i, t.exit_px, t.signal_i, t.open) = (i, x.c[i], i, false);
+            t.reason = "signal cancelled".into();
+            return;
+        }
+        if exit == 2 && k >= 1 {
+            let m = ma[k - 1];
+            armed |= m.is_finite() && d * (if d > 0. { x.h[i] } else { x.l[i] } - m) >= dist(m);
+        }
+        if week_end && k < wh.len() {
+            if best.is_none_or(|b| if d > 0. { wh[k].0 >= wh[b].0 } else { wh[k].1 <= wh[b].1 }) { best = Some(k); }
+            armed |= exit == 3 && if d > 0. { runs[k].0 >= 8 } else { runs[k].1 >= 8 };
+            if let Some(b) = best.filter(|_| armed) {
+                let edge = if d > 0. { wh[b].1 } else { wh[b].0 };
+                let level = edge - d * col(edge, B) / 2.;
+                stop = Some(stop.map_or(level, |s: f64| if d > 0. { s.max(level) } else { s.min(level) }));
+            }
+        }
+    }
 }
 
 /// Key Table (PDF 31): price, column A (swing), B (penetration), C (test).
@@ -589,6 +642,22 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn extra_exits_shorten_a_trade() {
+        use super::*;
+        // weeks of five bars: a climb far above its average, then a collapse
+        let r: Vec<crate::Row> = (0..60).map(|i| {
+            let c = if i < 50 { 20. + i as f64 } else { 40. };
+            crate::Row { ticker: "X".into(), date: format!("2000-{:02}-{:02}", 1 + i / 20, 1 + i % 20), open: c, high: c + 0.5, low: c - 0.5, close: c, volume: None }
+        }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let we: Vec<usize> = (0..12).map(|k| k * 5 + 4).collect();
+        let wh: Vec<(f64, f64)> = we.iter().map(|&e| (x.h[e - 4..=e].iter().copied().fold(f64::MIN, f64::max), x.l[e - 4..=e].iter().copied().fold(f64::MAX, f64::min))).collect();
+        let ma = vec![25.; 12];
+        let mut t = Trade { dir: 1., legs: vec![Leg { i: 0, px: 20., w: 1. }], exit_i: 59, exit_px: 40., reason: "open".into(), entry_kind: "stop", signal_i: 59, open: true, exits: vec![] };
+        cut(&x, &mut t, 2, &we, &wh, &[(0, 0); 12], &ma, 3);
+        assert_eq!((t.exit_i, t.exit_px, t.open), (50, 40., false));
+    }
     #[test]
     fn a_line_left_by_both_averages_is_a_signal() {
         // twenty flat closes, then a jump: a line, but no secondary swing to break
