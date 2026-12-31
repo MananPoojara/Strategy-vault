@@ -15,11 +15,11 @@ const DAILY: [(&str, &str); 3] = [
     (MINIPUP, "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.104, 116-118, 121-123): with the averages rising, %D (15, 3) stalls while the slow line (5) rises, the pullback holds the 5-average and %D turns up again instead of crossing down: buy; the break of the 5-average is the stop (read as a close), the upper Bollinger band (20, 2) the target; mirror for the short. Run on daily bars. Choices: (1) stall = %D did not rise on the bar before while the slow line did; (2) holds = that bar reached the 5-average and both closes stayed on the trend side; (3) volume = above the average of the 20 bars before; (4) rising = both the 5- and 15-day average rose on the entry bar."),
 ];
 const FILL: &str = "tfcyu_gapfill";
-const FILL_NOTE: &str = "[2 counted unstated choices (R4 #1258); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.37-38, 93): a stock gaps above the previous close, hits the day's high on the open and sells off; buy when it breaks the opening high again (the gap is filled: cup and handle). A day trade, out at the close. No stop is printed, so none is added. Choices: (1) the open = the first 5 minutes; (2) sells off = trades below the low of those minutes. A day that passes the opening high before it sells off gives no trade. The page trades stocks: run here on SPY 1-minute bars and the NIFTY 50 / NIFTYBANK futures 1-minute bars as a declared application. No costs.";
+const FILL_NOTE: &str = "[2 counted unstated choices (R4 #1258); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.37-38, 93): a stock gaps above the previous close, hits the day's high on the open and sells off; buy when it breaks the opening high again (the gap is filled: cup and handle). A day trade, out at the close. No stop is printed, so none is added. Choices: (1) the open = the first 5 minutes; (2) sells off = trades below the low of those minutes. A day that passes the opening high before it sells off gives no trade. The page trades stocks: run here on SPY 1-minute bars and the NIFTY 50 / NIFTYBANK futures 1-minute bars as a declared application (a complete futures session with no volume column counts, the card reads no volume). On a futures roll day the previous close is moved to the new contract by the exchange roll difference; no costs.";
 
 /// Gap and trap: gap up, sell-off below the opening range, buy stop at the opening high, out at the close.
 fn gap_fill(x: &Ctx, from: usize, to: usize, open_min: u16) -> Vec<Trade> {
-    let Some(fb) = crate::books::k4x::fut_bars(x, from.saturating_sub(1), to, 1) else { return vec![] };
+    let Some(fb) = crate::books::k4x::fut_bars_prices(x, from.saturating_sub(1), to, 1) else { return vec![] };
     let mut out = vec![];
     let (mut s, mut prev): (usize, Option<(usize, f64)>) = (0, None);
     while s < fb.c.len() {
@@ -27,7 +27,11 @@ fn gap_fill(x: &Ctx, from: usize, to: usize, open_min: u16) -> Vec<Trade> {
         let (a, i) = (s, fb.day[s]);
         s = z + 1;
         // the previous close: the future's own last minute, the official daily close otherwise
-        let before = prev.filter(|p| p.0 + 1 == i).map(|p| if x.fut.is_some() { p.1 } else { x.c[i - 1] });
+        let before = prev.filter(|p| p.0 + 1 == i).and_then(|p| match x.fut {
+            // on a roll day the old contract's close is moved to the new contract; no exchange pair = no trade
+            Some(f) => crate::fut1::roll_between(f, &x.r[i - 1].date, &x.r[i].date).map(|g| p.1 + g),
+            None => Some(x.c[i - 1]),
+        });
         prev = Some((i, fb.c[z]));
         let Some(pc) = before else { continue };
         if i < from || fb.o[a] <= pc { continue; }
@@ -395,6 +399,28 @@ mod tests {
         let t = gap_fill(&x, 0, 2, 5);
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1, 11.5, 1, 11.7));
+    }
+    #[test]
+    fn gap_fill_trades_a_blank_volume_futures_session() {
+        let dir = std::env::temp_dir().join(format!("tfcyu_blank{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut body = String::from("Date,Time,Open,High,Low,Close,Volume,OI\n");
+        for (d, open) in [("2022-02-01", 100.), ("2022-02-02", 110.)] {
+            for m in 555..930 {
+                // second day: first 5 minutes 109..111, a sell-off at 09:25, the break at 09:35
+                let (h, l) = match (open > 100., m) { (true, 565) => (open, 108.), (true, 575) => (112., open), (true, _) if m < 560 => (111., 109.), _ => (open, open) };
+                body.push_str(&format!("{d},{:02}:{:02},{open},{h},{l},{open},,0\n", m / 60, m % 60));
+            }
+        }
+        let path = dir.join("T.FUT1.m1.csv");
+        std::fs::write(&path, body).unwrap();
+        std::fs::write(dir.join("T.FUT1.days.csv"), "Date,Expiry\n2022-02-01,2022-02-24\n2022-02-02,2022-02-24\n").unwrap();
+        let bar = |d: &str| crate::Row { ticker: "NIFTY 50".into(), date: d.into(), open: 100., high: 112., low: 99., close: 100., volume: None };
+        let r = vec![bar("2022-02-01"), bar("2022-02-02")];
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.fut = Some(Box::leak(Box::new(crate::intraday::Minutes::scan_fut(path.to_str().unwrap()).unwrap())));
+        let t = gap_fill(&x, 0, 1, 5);
+        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.legs[0].px, t.exit_px)).collect::<Vec<_>>(), vec![(1, 111., 110.)]);
     }
     #[test]
     fn hammer_enters_at_the_confirming_close_and_stops_at_the_body_low() {

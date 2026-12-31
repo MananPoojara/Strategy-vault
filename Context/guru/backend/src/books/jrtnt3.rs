@@ -98,6 +98,8 @@ pub fn weekly_reversal(x: &Ctx, from: usize, to: usize, tick: &dyn Fn(usize) -> 
         let before = w[j - 1 - look].close;
         let d = if s.close > before && s.close < s.open && s.close < mid { -1.0 } else if s.close < before && s.close > s.open && s.close > mid { 1.0 } else { continue };
         let level = if d > 0.0 { s.high + tick(k) } else { s.low - tick(k) };
+        // pdf 311-312: a week that opens at or through the level is a gap, never traded later in that week
+        if d * (x.o[last[j - 1] + 1] - level) >= 0.0 { done = j; continue; }
         if !fill(x, k, d, level) { continue; }
         done = j;
         let first = Pos { dir: d, e: k, px: level, stop: if d > 0.0 { s.low - tick(k) } else { s.high + tick(k) } };
@@ -143,14 +145,15 @@ pub fn second_break(x: &Ctx, from: usize, to: usize, tick: &dyn Fn(usize) -> f64
                 pos = Some(Pos { dir: d, e: k, px, stop });
                 other = None;
                 if let Some(v) = hit { let mut t = trade(pos.take().unwrap(), k, v, "stop", false); mark(&mut t, order); out.push(t); }
-                continue;
+                entered = true; // no second look at this bar; a new congestion may still complete on it
             }
         }
         if let Some(p) = pos {
             if !entered {
                 // the first trade's stop is the reversing order above, so only the reversed trade has one left
-                if other.is_none() { if let Some(px) = stopped(x, k, p) { let mut t = trade(p, k, px, "stop", false); mark(&mut t, order); out.push(t); pos = None; continue; } }
-                if k >= p.e + hold { let mut t = trade(p, k, x.c[k], &format!("{hold} bars held"), false); mark(&mut t, order); out.push(t); pos = None; }
+                let hit = if other.is_none() { stopped(x, k, p) } else { None };
+                if let Some(px) = hit { let mut t = trade(p, k, px, "stop", false); mark(&mut t, order); out.push(t); pos = None; }
+                else if k >= p.e + hold { let mut t = trade(p, k, x.c[k], &format!("{hold} bars held"), false); mark(&mut t, order); out.push(t); pos = None; }
             }
         }
         if pos.is_none() && range.is_none() && k >= from + 4 {
@@ -187,6 +190,9 @@ mod tests {
         for (row, d) in r.iter_mut().zip(["2020-01-06", "2020-01-13", "2020-01-20", "2020-01-21", "2020-01-27"]) { row.date = d.into(); }
         let v = weekly_reversal(&Ctx::new(&r, &r, &[]), 0, 4, &|_| 0.5, 1);
         assert_eq!(v.iter().map(t).collect::<Vec<_>>(), vec![(-1.0, 2, 10.5, 3, 9.8)]);
+        r[2].open = 10.2; // the week opens below the level: no trade, even when a later day trades down through it
+        r[3].open = 11.0; r[3].high = 11.2; r[3].low = 10.0;
+        assert!(weekly_reversal(&Ctx::new(&r, &r, &[]), 0, 4, &|_| 0.5, 1).is_empty());
     }
 
     #[test]
