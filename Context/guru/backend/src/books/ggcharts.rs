@@ -163,7 +163,8 @@ impl Line {
         let fast = if self.bars.len() == len && hi > lo { 100. * (b.c - lo) / (hi - lo) } else { f64::NAN };
         self.raw.push(fast);
         if self.raw.len() > slow { self.raw.remove(0); }
-        let k = if self.raw.len() == slow { self.raw.iter().sum::<f64>() / slow as f64 } else { f64::NAN };
+        // rounded: equal windows in another order must not read as a turn or a new extreme
+        let k = if self.raw.len() == slow { (self.raw.iter().sum::<f64>() / slow as f64 * 1e9).round() / 1e9 } else { f64::NAN };
         self.ema = match self.ema {
             Some(e) => Some(e + (b.c - e) * 2. / 21.),
             None => { self.seed.push(b.c); (self.seed.len() == 20).then(|| self.seed.iter().sum::<f64>() / 20.) }
@@ -304,6 +305,13 @@ mod tests {
         let t = run("ggcharts_rsi4060", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].reason.as_str()), (1, 1., 84, "trend turned"));
         assert_eq!(t[0].signal_i + 1, t[0].exit_i);
+    }
+    #[test]
+    fn stoch5_equal_windows_give_an_equal_slow_line() {
+        let mut l = Line { raw: vec![0.3, 0.1], ..Line::default() };
+        let b = |c: f64| BarN { s: 0, e: 5, o: 0., h: 1., l: 0., c, a: 0, b: 0 };
+        let mut m = Line { raw: vec![0.2, 0.3], ..Line::default() };
+        assert_eq!(l.push(&b(0.002), 1, 3).1, m.push(&b(0.001), 1, 3).1);
     }
     #[test]
     fn stoch5_buys_when_the_slow_line_makes_the_days_low_and_the_price_does_not() {
