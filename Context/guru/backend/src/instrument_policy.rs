@@ -455,12 +455,12 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
 /// Option rules run on the real monthly-option chain of the underlying (src/options.rs): NSE index options from the
 /// F&O bhavcopy (NIFTY 2001-2026, BANKNIFTY 2005-2026) and SPY/QQQ/IWM options (2008/2011-2025). Each id runs only where
 /// its rule can be priced. Evidence: data-survey/PHASE2-REPORT.md.
-pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"rubpi"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98"|"fgtofd"|"bobb"|"fontanills_tocw"|"mcmil"|"ats"|"skmi")}
+pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"optecp"|"leglien"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"rubpi"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98"|"fgtofd"|"bobb"|"fontanills_tocw"|"mcmil"|"ats"|"skmi"|"lovfx")}
 pub fn options_tickers(id:&str)->&'static [&'static str] {
     match id {
         "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"gmsmc_put_call"|"sdwcs_put_spread"|"sdwcs_call_spread"|"fontanills_jobs_straddle"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
         "leglien_itm_covered_call"=>&["SPY"], // lane K2: SPY and its calls stand in for the S&P 500 (declared, R4 #340)
-        "ats_large_range_day_combo"|"skmi_bull_call_spread"=>&["SPY","QQQ","IWM"], // lane K2 (R4 #1235): US ETF chains stand in (declared, R4 #340)
+        "ats_large_range_day_combo"|"skmi_bull_call_spread"|"lovfx_strangle_swap"=>&["SPY","QQQ","IWM"], // lane K2 (R4 #1235): US ETF chains stand in (declared, R4 #340)
         "mcmil_skew"=>&["SPY","QQQ","IWM"], // lane K5: ETF options stand in for index options
         "mcmil_strangle"=>&["SPY","IWM"], // lane K5 (R4 #1230)
         "javivol_skew_trade"=>&["SPY"], // lane K2: SPY and its options stand in for the S&P 500 (declared, R4 #340)
@@ -2315,7 +2315,7 @@ mod tests {
             // the newer entry must admit only these ids, and the book's other routes must not admit them.
             const NEW_IDS:&[&str]=&["sbma_p73_rsi34","sbma_p73_rsi51_short","sbma_p73_200_rsi65","fejmma_barnes_5pct","kfsc_stoch","ch_ntt_qstick_zero","ch_ntt_cmo_zero","ch_ntt_cmo_ma",crate::books::nkms2::CHAIKIN_ID,"gtlypt_rsi12_ma45","gtlypt_obv_ma39" /* R4 #1018: gtlypt::ADMISSION_OSC */,"kfsc_regression_band","kfsc_trendline","kfsc_dow_theory","kfsc_momentum_trend","kfsc_macd_divergence","kfsc_stoch_divergence","kfsc_channel","kfsc_fib_time","jpcgt_ma_test","jpcgt_star_engulf","jpcgt_pillar","skmi_pe10","skmi_sector_rotation","skmi_five_signals","pnwmm_volume_movers"];
             let new_entry=admitted.iter().all(|d|NEW_IDS.contains(&d.id));
-            for d in all.iter().filter(|d|books.contains(&d.book) && !SHARED.contains(&d.book) && d.id!="jctra_joint_high" /* R4 #1210: own route, DJI and DIA only */ && !crate::intraday_ep::m1(d.id) && !(d.book=="atm10" && crate::intraday_ep::id(d.id)) && reviewed_cash_rule(d)!=(a.reviewed)(d)
+            for d in all.iter().filter(|d|books.contains(&d.book) && !SHARED.contains(&d.book) && d.id!="jctra_joint_high" /* R4 #1210: own route, DJI and DIA only */ && d.id!="lovfx_strangle_swap" /* R4 #1252: real options, own route */ && !crate::intraday_ep::m1(d.id) && !(d.book=="atm10" && crate::intraday_ep::id(d.id)) && reviewed_cash_rule(d)!=(a.reviewed)(d)
                 && !(new_entry && NEW_IDS.contains(&d.id) && crate::books::ADMISSIONS.iter().any(|o|!std::ptr::eq(*o,*a) && (o.reviewed)(d))) && !(new_entry && !NEW_IDS.contains(&d.id)) && !(!new_entry && NEW_IDS.contains(&d.id))) {other.push((d.book,d.id));}
             for d in admitted {
                 assert_eq!(admission(d).map(|x|x.label),Some(a.label),"{}",d.id);
@@ -3879,7 +3879,7 @@ mod tests {
     }
     #[test]
     fn options_p2_admits_option_tickers_only() {
-        let book=|id:&str|match &id[..4] {"ats_"=>"ats","skmi"=>"skmi","oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","mcmi"=>"mcmil","sdwc"=>"sdwcs","tywe"=>"tywew","rvsw"=>"rvsw","rubp"=>"rubpi","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98","fgto"=>"fgtofd","bobb"=>"bobb","font"=>"fontanills_tocw",_=>"spmt"};
+        let book=|id:&str|match &id[..4] {"ats_"=>"ats","skmi"=>"skmi","lovf"=>"lovfx","oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","gmsm"=>"gmsmc","opte"=>"optecp","legl"=>"leglien","javi"=>"javivol","mcmi"=>"mcmil","sdwc"=>"sdwcs","tywe"=>"tywew","rvsw"=>"rvsw","rubp"=>"rubpi","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98","fgto"=>"fgtofd","bobb"=>"bobb","font"=>"fontanills_tocw",_=>"spmt"};
         for &id in crate::options::RULES {
             let d=def(id,book(id));
             assert!(options_p2(&d)&&reviewed_cash_rule(&d)&&held_reason(id).is_none(),"{id}");
