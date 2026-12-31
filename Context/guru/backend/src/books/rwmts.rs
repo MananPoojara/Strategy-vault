@@ -607,15 +607,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (a, th) = (dmi(x.r, 14).1, g("adx"));
                 sim(x, from, to, &|s| if a[s] > th { lvl(&pd, &md, s) } else { 0 }, &|s, q| (lvl(&pd, &md, s) as f64 == -q.dir).then_some("opposite DI cross"), &no_lv)
             } else if g("entry") < 0.5 { sim(x, from, to, &|s| lvl(&pd, &md, s), &no_cx, &no_lv) } else {
-                let mut b = Book::new();
+                let (mut b, adx) = (Book::new(), dmi(x.r, 14).1);
                 for t in from + 1..=to {
                     let d = lvl(&pd, &md, t - 1) as f64;
                     if d == 0.0 || matches!(b.pos, Some(q) if q.dir == d) { continue; }
                     let (lv, hit) = if d > 0.0 { (x.h[t - 1], x.h[t] > x.h[t - 1]) } else { (x.l[t - 1], x.l[t] < x.l[t - 1]) };
                     if !hit { continue; }
+                    let ok = g("adx") <= 0.0 || adx[t - 1] > g("adx"); // below the ADX level the opposite signal only exits
+                    if !ok && b.pos.is_none() { continue; }
                     let px = if d > 0.0 { x.o[t].max(lv) } else { x.o[t].min(lv) };
-                    if b.pos.is_some() { b.exit(t, px, "opposite signal (reverse)", t - 1); }
-                    b.enter(d, t, px);
+                    if b.pos.is_some() { b.exit(t, px, if ok { "opposite signal (reverse)" } else { "opposite signal" }, t); }
+                    if ok { b.enter(d, t, px); }
                 }
                 b.finish(x, to)
             }

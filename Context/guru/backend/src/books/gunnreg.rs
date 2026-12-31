@@ -50,22 +50,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
         state_def("gunnreg_ma_slope", "Gunn 21-period moving-average slope",
             &["E|\"if we define the trend as the slope of the moving average\", 21-period average of the close (PDF p.410-411): long while it rises",
               "X|Short while it falls (the opposite slope reverses)"],
-            "[3 card-specific unstated choices] (1) Slope = this period's average against the previous one. (2) Traded at the period's close. (3) Daily bars by default; weekly and monthly are the book's other two fractals (options).".into())]
+            "[3 card-specific unstated choices] (1) Slope = this period's average against the previous one; an unchanged average keeps the last state. (2) Traded at the period's close. (3) Daily bars by default; weekly and monthly are the book's other two fractals (options).".into())]
 }
 
 /// Position (-1, 0, 1) after each completed bar of `c`.
 fn states(id: &str, c: &[f64], a: usize, b: usize, band: f64) -> Vec<i8> {
     let sma = crate::connors::sma;
     let (fast, slow) = (sma(c, a), sma(c, b.max(1)));
-    (0..c.len()).map(|k| {
+    let mut st: Vec<i8> = (0..c.len()).map(|k| {
         let beyond = |v: f64| if v > band { 1 } else if v < -band { -1 } else { 0 };
         match id {
             "gunnreg_roc_band" => if k < a { 0 } else { beyond((c[k] / c[k - a] - 1.0) * 100.0) },
-            "gunnreg_ma_slope" => if k == 0 || !fast[k - 1].is_finite() { 0 } else if fast[k] > fast[k - 1] { 1 } else if fast[k] < fast[k - 1] { -1 } else { 0 },
+            "gunnreg_ma_slope" => if k == 0 || !fast[k - 1].is_finite() { 0 } else { let d = fast[k] - fast[k - 1]; if d > 1e-9 { 1 } else if d < -1e-9 { -1 } else { 0 } }, // float noise is not a move
             _ if !slow[k].is_finite() => 0,
             _ => beyond((fast[k] / slow[k] - 1.0) * 100.0),
         }
-    }).collect()
+    }).collect();
+    if id == "gunnreg_ma_slope" { for k in 1..st.len() { if st[k] == 0 { st[k] = st[k - 1]; } } } // unchanged average keeps the last state
+    st
 }
 
 /// Daily target series: each day holds the state of the last completed period (0 daily, 1 weekly, 2 monthly bars).
@@ -145,7 +147,7 @@ mod tests {
     #[test]
     fn gunnreg_state_rules_flip_on_the_completed_period_and_sign_the_exit_bar() {
         assert_eq!(states("gunnreg_roc_band", &[100., 105., 120., 121., 90.], 2, 1, 10.), [0, 0, 1, 1, -1]);
-        assert_eq!(states("gunnreg_ma_slope", &[1., 2., 3., 2., 1.], 2, 1, 0.), [0, 0, 1, 0, -1]);
+        assert_eq!(states("gunnreg_ma_slope", &[1., 2., 3., 2., 1.], 2, 1, 0.), [0, 0, 1, 1, -1]);
         let r = super::super::sctraub::tests::bars(900);
         let x = Ctx::new(&r, &r, &[]);
         for id in STATE_IDS {
