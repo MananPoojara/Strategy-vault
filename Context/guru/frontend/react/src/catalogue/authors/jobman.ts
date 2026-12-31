@@ -3,7 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 660,
   author: { id: "jobman", name: "Darrell R. Jobman", tagline: "Former Futures magazine editor · anthology of technical-analysis articles; Dennis Dunn's seven-week moving average", books: [
-    { id: "djhta", sourceIds: ["title-ed296147ee941ead"], title: "The Handbook of Technical Analysis", year: 1995, blurb: "Jobman (ed.), 1995 · Dunn's seven-week Thursday moving average tested; indicator, chart, sentiment and cycle chapters have no complete rules" }] },
+    { id: "djhta", sourceIds: ["title-ed296147ee941ead"], title: "The Handbook of Technical Analysis", year: 1995, blurb: "Jobman (ed.), 1995 · Dunn's seven-week Thursday moving average, S&P 500 COT levels, Bernstein's weekly seasonal index, Moore cattle and cotton date windows" }] },
   identities: ["Darrell R. Jobman"],
   profile: {
     "kind": "person",

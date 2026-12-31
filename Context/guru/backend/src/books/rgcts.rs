@@ -334,7 +334,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "rgc_mon_tb26" => vec![p("len", "T-Bond average", 26., 2., 60., 1.), p("filter", "Filter: 0 none, 1 correlation > .40 (Table 8.4), 2 T-Bonds up on the day (Table 8.5), 3 adaptive stop (Table 9.6)", 0., 0., 3., 1.)],
         "rgc_cl_dx_ma40" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.)],
         "rgc_cl_dx_corr" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.), p("clen", "Correlation days", 40., 5., 80., 1.), p("thr", "Take signals below this correlation", -0.5, -1., 0., 0.05)],
-        "rgc_cot" => vec![p("len", "COT index lookback, weekly reports", 78., 78., 208., 1.)],
+        "rgc_cot" => vec![p("len", "COT index lookback, weekly reports", 78., 78., 208., 1.), p("commercials", "1 = commercials alone, no small-trader condition: buy above 90, sell below 5, no lag (Jobman handbook pp.329-330)", 0., 0., 1., 1.)],
         KODAK => vec![p("len1", "Kodak lookback", 18., 2., 60., 1.), p("len2", "Silver lookback", 48., 2., 60., 1.)],
         USLIFE => vec![p("len1", "U.S. Life average", 22., 2., 60., 1.), p("len2", "T-Bond average", 28., 2., 60., 1.)],
         "rgc_cl_dx_div" => vec![p("len1", "Crude average", 12., 2., 60., 1.), p("len2", "Dollar Index average", 18., 2., 60., 1.)],
@@ -646,7 +646,7 @@ fn fund(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 }
 
 /// Ch. 5 COT model (p.90). One report per release: a new row is seen on the first bar on or after its release date.
-fn cot(x: &Ctx, to: usize, n: usize) -> Vec<i8> {
+fn cot(x: &Ctx, to: usize, n: usize, alone: bool) -> Vec<i8> {
     let mut want = vec![0i8; to + 1];
     // (CFTC code, Ctrigger, Strigger, lag in reports), Table 5.1 / 5.2 text
     let (code, ct, st, lag) = match crate::futures::ctx_market(x).map(|m| m.sym) {
@@ -654,6 +654,7 @@ fn cot(x: &Ctx, to: usize, n: usize) -> Vec<i8> {
         Some("&KC") => ("083731", 55.0, 35.0, 3),
         _ => return want,
     };
+    let lag = if alone { 0 } else { lag }; // lane K2 (R4 #1254): the handbook rule has none
     let col = |f: &str| x.series(&format!("COT_{code}.{f}"));
     let (Some(cl), Some(cs), Some(sl), Some(ss), Some(oi)) = (col("CommLong"), col("CommShort"), col("NonReptLong"), col("NonReptShort"), col("OpenInterest")) else { return want };
     let index = |v: &[f64]| -> Option<f64> {
@@ -670,7 +671,8 @@ fn cot(x: &Ctx, to: usize, n: usize) -> Vec<i8> {
             let k = com.len();
             if k >= n + lag {
                 if let (Some(c), Some(s)) = (index(&com[k - lag - n..k - lag]), index(&small[k - n..k])) {
-                    if c > ct && s < st { state = 1 } else if c < ct && s > st { state = -1 }
+                    if alone { if c > 90. { state = 1 } else if c < 5. { state = -1 } }
+                    else if c > ct && s < st { state = 1 } else if c < ct && s > st { state = -1 }
                 }
             }
         }
@@ -813,7 +815,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     if id == KODAK { return Some(kodak(x, from, to, &g)); }
     if id == "rgc_fund_djia" { return Some(fund(x, from, to)); }
-    if id == "rgc_cot" { return Some(reverse(x, from, to, &cot(x, to, g("len").round().max(2.) as usize))); }
+    if id == "rgc_cot" { return Some(reverse(x, from, to, &cot(x, to, g("len").round().max(2.) as usize, g("commercials") >= 0.5))); }
     let second = match id { "rgc_cl_dx_ma40" | "rgc_cl_dx_corr" | "rgc_cl_dx_div" => Some("&DX"), "rgc_tb_ed_div" | "rgc_ga1197" | "rgc_ga1909" | "rgc_ga2329" => Some("&GE"), "rgc_tb_hg_div" => Some("&HG"), "rgc_mon_tb26" => Some("&ZB"), _ => None };
     if let Some(sym) = second { return Some(intermarket(id, sym, x, from, to, &g)); }
     if let Some(want) = index_models(id, x, to, &g) { return Some(reverse(x, from, to, &want)); }
