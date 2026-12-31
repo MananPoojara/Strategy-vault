@@ -1,8 +1,7 @@
 //! Walter Bressert, The Power of Oscillator/Cycle Combinations (1991, D050837): the oscillator setup + price trigger cards
 //! (R4 #1313). Book id `brosc`; the 3-10 oscillator sell card stays in brosc.rs. One shared engine: a Setup on the close of
 //! day u rests a stop beyond day u's high or low until the oscillator turns back. Lane K5, 31 Dec 2026.
-use crate::connors::{rsi, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
-use super::msws::sma;
+use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::tselhs::Book;
 
 const BOND: &str = "brosc_bond_rsi3";
@@ -16,14 +15,12 @@ const BOND_NOTE: &str = "Bressert's table of 15 Trading Cycles (p.142-143, 1989-
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: BOND, name: "Smoothed 3-day RSI Trading Cycle turns on Treasury bonds", group: "Ch.10 Relative Strength Index", session: 0, dir: "Long/Short",
-        status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "brosc", rules: BOND_RULES, notes: BOND_NOTE, claim: None }]
+        status: Status::NotTestable("held, R4 #240: entry and protective stop on one day in unknown order in 54 of 993 trades (5.4%) on &ZB daily bars"), needs_volume: false, needs_vix: false, needs_series: &[], book: "brosc", rules: BOND_RULES, notes: BOND_NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     (id == BOND).then_some(("brosc_cycle", "Bressert oscillator cycle turns", "Smoothed 3-day RSI, T-bonds"))
 }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == BOND).then(|| vec![ParamDef { key: "band", label: "1 = long only 15-30 days after the last cycle low (p.141)", def: 0., min: 0., max: 1., step: 1. }])
-}
+pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
 
 /// The oscillator, the lines a Setup needs it beyond (entry), and the lines that arm an exit.
 pub struct Lines { pub buy: f64, pub sell: f64, pub exit_long: f64, pub exit_short: f64 }
@@ -95,13 +92,7 @@ pub fn engine(x: &Ctx, from: usize, to: usize, osc: &[f64], l: &Lines, min_short
     pos.done(to, x.c[to])
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != BOND || from >= to || to >= x.r.len() { return None; }
-    let osc = sma(&rsi(&x.c, 3), 3);
-    let l = Lines { buy: 30., sell: 70., exit_long: 75., exit_short: 30. };
-    let band = (p.get("band").copied().unwrap_or(0.) == 1.).then_some((15, 30));
-    Some(engine(x, from, to, &osc, &l, 5, band))
-}
+pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<Trade>> { None } // no card passes R4 #240 yet
 
 #[cfg(test)]
 mod tests {
