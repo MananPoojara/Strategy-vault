@@ -13,7 +13,7 @@ use super::swsp::week_ends;
 pub const REVIEWED: &[&str] = &["fpjis_key_ma1", "fpjis_sr1", "fpjis_sr2", "fpjis_ma15", "fpjis_ma30_first", "fpjis_line", "fpjis_dow_rule3", "fpjis_ma25", "fpjis_ma27", "fpjis_ma3", "fpjis_thrust", "fpjis_power_bottom", "fpjis_dow_lines"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings] Options, off by default (R4 #1200): a signal counts as cancelled when a week in the next three closes back across the plotted average (the other cancellation signs of PDF 102 are not coded); the overextended and eight-week stops sit half of column B under the best week range, set at each week end; the column F stops work from the day after the profit is reached, and outside the printed prices 15 to 80 column F is scaled by the square root. Weeks are calendar weeks; a week's close is its last trading day. MA = simple 10-week average of weekly closes; the figure calculated at the end of week j is plotted three weeks later, so the level used during week w is MA(w-3) = L, with penetration P = square root of L / 4 (PDF 89). Each weekend a stop good for the next week only (PDF 89, 95): long, or flat after an up signal, sell stop at L - P; short, or flat after a down signal, buy stop at L + P; before the first signal both. Stops fill at the level, or at the open of the day that gaps through it (daily bars inside the week); one Pre per week, and a week whose day touches both levels before any signal gives none. A Pre always closes the open position (Get Out, PDF 89). Key MA-1 (book default): the new side is taken when the moving average turns the same way - 'the MA calculated this week drops below last week's calculation' (PDF 90, 93): if last week's figure already turned, the Pre stop itself reverses the position; otherwise the trade is entered at the close of the first later week whose figure turns that way while that Pre is still the latest one. The midweek inference of the turn (PDF 94) is not used. Unstated in the book, card-specific choices (R4 #408): (1) weeks are calendar weeks and a week's close is its last trading day; (2) the average is the simple 10-week mean; (3) one Pre per week; (4) a week whose day touches both levels before any signal gives none; (5) under Key MA-1 the entry is at the close of the first later week whose figure turns; (6) the midweek inference of the turn is not used. Honest total: 6 card-specific choices (audit count 7; item 'stops fill at the level, or at the open of a gap day' is an engine default, #404). Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): stop fill at the level or at the open of the day that gaps through it; no costs; the data window. Option mode 1: buy and sell on the Pre signals alone (PDF 91), stop and reverse. The book's other keys (SR, Thrust, Repeat, double bottom) are not applied. Signals are tracked from the first week the vault holds; trades open only inside the test window; a position still open on the last bar is marked at its close.";
+const NOTE: &str = "[Declared readings] Options, off by default (R4 #1200): a signal counts as cancelled when a week in the next three closes back across the plotted average (the other cancellation signs of PDF 102 are not coded); the overextended and eight-week stops sit half of column B under the best week range, set at each week end; the column F stops work from the day after the profit is reached, and outside the printed prices 15 to 80 column F is scaled by the square root; the swing-point stops use the SR swings of daily bars and do not reverse. Weeks are calendar weeks; a week's close is its last trading day. MA = simple 10-week average of weekly closes; the figure calculated at the end of week j is plotted three weeks later, so the level used during week w is MA(w-3) = L, with penetration P = square root of L / 4 (PDF 89). Each weekend a stop good for the next week only (PDF 89, 95): long, or flat after an up signal, sell stop at L - P; short, or flat after a down signal, buy stop at L + P; before the first signal both. Stops fill at the level, or at the open of the day that gaps through it (daily bars inside the week); one Pre per week, and a week whose day touches both levels before any signal gives none. A Pre always closes the open position (Get Out, PDF 89). Key MA-1 (book default): the new side is taken when the moving average turns the same way - 'the MA calculated this week drops below last week's calculation' (PDF 90, 93): if last week's figure already turned, the Pre stop itself reverses the position; otherwise the trade is entered at the close of the first later week whose figure turns that way while that Pre is still the latest one. The midweek inference of the turn (PDF 94) is not used. Unstated in the book, card-specific choices (R4 #408): (1) weeks are calendar weeks and a week's close is its last trading day; (2) the average is the simple 10-week mean; (3) one Pre per week; (4) a week whose day touches both levels before any signal gives none; (5) under Key MA-1 the entry is at the close of the first later week whose figure turns; (6) the midweek inference of the turn is not used. Honest total: 6 card-specific choices (audit count 7; item 'stops fill at the level, or at the open of a gap day' is an engine default, #404). Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): stop fill at the level or at the open of the day that gaps through it; no costs; the data window. Option mode 1: buy and sell on the Pre signals alone (PDF 91), stop and reverse. The book's other keys (SR, Thrust, Repeat, double bottom) are not applied. Signals are tracked from the first week the vault holds; trades open only inside the test window; a position still open on the last bar is marked at its close.";
 
 fn def(id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
     StrategyDef { id, name, group: "Jackson I-S Method", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false,
@@ -114,7 +114,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fpjis_key_ma1" => Some(vec![p("mode", "Signals: 0 = Key MA-1, Pre confirmed by the average's turn (book), 1 = Pre signals alone", 0., 0., 1., 1.),
             p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.),
             p("ahead", "Average plotted this many weeks ahead (book 3)", 3., 0., 10., 1.),
-            p("exit", "Extra exit: 0 = none, 1 = cancelled within three weeks (PDF 102), 2 = stop once overextended (PDF 128), 3 = stop after an eight-week run (PDF 131), 4 = stop to the purchase price at column F profit (PDF 117, 181), 5 = then up 1 for each 2 (PDF 115)", 0., 0., 5., 1.),
+            p("exit", "Extra exit: 0 = none, 1 = cancelled within three weeks (PDF 102), 2 = stop once overextended (PDF 128), 3 = stop after an eight-week run (PDF 131), 4 = stop to the purchase price at column F profit (PDF 117, 181), 5 = then up 1 for each 2 (PDF 115), 6 = stop at the nearest SR swing point, 7 = moved to each new one (PDF 44-55)", 0., 0., 7., 1.),
             p("filter", "Entry filter: 0 = none, 1 = price, 10 and 30 week averages in order and rising, 2 = signal not older than three weeks (PDF 175)", 0., 0., 2., 1.)]),
         "fpjis_sr1" | "fpjis_sr2" => Some(vec![]),
         "fpjis_ma15" => Some(vec![p("weeks", "Moving average, weeks (book 15)", 15., 2., 52., 1.)]),
@@ -202,18 +202,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             (h[a..=we[k]].iter().copied().fold(f64::MIN, f64::max), l[a..=we[k]].iter().copied().fold(f64::MAX, f64::min)) }).collect();
         let (wu, wd): (Vec<f64>, Vec<f64>) = wh.iter().copied().unzip();
         let runs = runs8(&wu, &wd);
-        for t in &mut out { cut(x, t, exit, &we, &wh, &runs, &ma, ahead); }
+        let mut sw = Swings::default();
+        let points: Vec<[Option<f64>; 2]> = (0..=to).map(|i| { sw.day(h[i], l[i]); [sw.bot, sw.top] }).collect();
+        for t in &mut out { cut(x, t, exit, &we, &wh, &runs, &ma, ahead, &points); }
     }
     Some(out)
 }
 
 /// The extra exits of Key MA-1 (rows 4259, 4270, 4272): shortens a finished trade to the first day the exit applies.
-fn cut(x: &Ctx, t: &mut Trade, exit: u8, we: &[usize], wh: &[(f64, f64)], runs: &[(u32, u32)], ma: &[f64], ahead: usize) {
+fn cut(x: &Ctx, t: &mut Trade, exit: u8, we: &[usize], wh: &[(f64, f64)], runs: &[(u32, u32)], ma: &[f64], ahead: usize, points: &[[Option<f64>; 2]]) {
     let (d, e) = (t.dir, t.legs[0].i);
     let first = we.partition_point(|&i| i < e);
     let (mut armed, mut best, mut stop) = (false, None::<usize>, None::<f64>);
     let (entry, need) = (t.legs[0].px, col_f(t.legs[0].px));
     let mut gain = 0f64;
+    // the stop a quarter of the square root beyond the swing point known at the close of bar j, if price is still on its safe side
+    let at_point = |j: usize| points.get(j).and_then(|p| p[usize::from(d < 0.)]).map(|v| v - d * col(v, B)).filter(|&s| d * (x.c[j] - s) > 0.);
+    if exit == 6 { stop = at_point(e.saturating_sub(1)); }
     for i in e + 1..=t.exit_i {
         let k = we.partition_point(|&j| j < i);
         if let Some(s) = stop {
@@ -223,10 +228,16 @@ fn cut(x: &Ctx, t: &mut Trade, exit: u8, we: &[usize], wh: &[(f64, f64)], runs: 
                 return;
             }
         }
-        if exit >= 4 {
+        if exit == 4 || exit == 5 {
             // from the next day: the best price of this day is not known before its end
             gain = gain.max(d * (if d > 0. { x.h[i] } else { x.l[i] } - entry));
             if gain >= need { stop = Some(entry + d * if exit == 5 { (gain - need) / 2. } else { 0. }); }
+            continue;
+        }
+        if exit >= 6 {
+            if exit == 7 {
+                if let Some(s2) = at_point(i) { stop = Some(stop.map_or(s2, |s: f64| if d > 0. { s.max(s2) } else { s.min(s2) })); }
+            }
             continue;
         }
         let week_end = we.get(k) == Some(&i);
@@ -679,7 +690,7 @@ mod tests {
         let wh: Vec<(f64, f64)> = we.iter().map(|&e| (x.h[e - 4..=e].iter().copied().fold(f64::MIN, f64::max), x.l[e - 4..=e].iter().copied().fold(f64::MAX, f64::min))).collect();
         let ma = vec![25.; 12];
         let mut t = Trade { dir: 1., legs: vec![Leg { i: 0, px: 20., w: 1. }], exit_i: 59, exit_px: 40., reason: "open".into(), entry_kind: "stop", signal_i: 59, open: true, exits: vec![] };
-        cut(&x, &mut t, 2, &we, &wh, &[(0, 0); 12], &ma, 3);
+        cut(&x, &mut t, 2, &we, &wh, &[(0, 0); 12], &ma, 3, &[]);
         assert_eq!((t.exit_i, t.exit_px, t.open), (50, 40., false));
     }
     #[test]
