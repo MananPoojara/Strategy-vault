@@ -61,15 +61,16 @@ fn tight(c: &[f64]) -> Vec<Option<bool>> {
 }
 
 /// Bearish divergence (pp.106-107): true on the first downtick of a stretch above zero whose top is below the previous
-/// stretch's top while its price high is above that stretch's price high.
-fn bear_div(h: &[f64], high: &[f64]) -> Vec<bool> {
-    let mut out = vec![false; h.len()];
+/// stretch's top while its price high is above that stretch's price high. The value is that latest price high.
+/// Bullish: pass the negated histogram and lows. Shared with schmacd_mhist_div zero=1.
+pub(crate) fn bear_div(h: &[f64], high: &[f64]) -> Vec<Option<f64>> {
+    let mut out = vec![None; h.len()];
     let (mut prev, mut now, mut done) = (None::<(f64, f64)>, None::<(f64, f64)>, false);
     for t in 1..h.len() {
         if h[t] > 0. {
             let (a, b) = now.unwrap_or((h[t], high[t]));
             now = Some((a.max(h[t]), b.max(high[t])));
-            if !done && h[t] < h[t - 1] && prev.is_some_and(|(a, b)| now.is_some_and(|(c, d)| c < a && d > b)) { (out[t], done) = (true, true); }
+            if !done && h[t] < h[t - 1] && prev.is_some_and(|(a, b)| now.is_some_and(|(c, d)| c < a && d > b)) { (out[t], done) = (now.map(|v| v.1), true); }
         } else if h[t] < 0. && now.is_some() {
             (prev, now, done) = (now.take(), None, false);
         }
@@ -85,7 +86,7 @@ fn put_positions(x: &Ctx, from: usize, to: usize) -> Result<Vec<opt::Pos>, Strin
     let mut w = opt::Window::new(chain, x, 8);
     let (mut out, mut free) = (Vec::new(), from);
     for i in from..to {
-        if i < free || !signal[i] { continue; }
+        if i < free || signal[i].is_none() { continue; }
         let today = w.at(i);
         let Some(e) = opt::expiries(today).into_iter().filter(|&e| (1..=62).contains(&(opt::day_no(opt::ltd(x, e)) - day(i)))).max() else { continue };
         let mut ks: Vec<f64> = opt::strikes(today, e, true).into_iter().filter(|&k| k < x.c[i]).collect();
@@ -199,9 +200,10 @@ mod tests {
     fn divergence_needs_the_zero_cross_and_a_higher_price() {
         let h = [1., 3., 2., -1., 1., 2., 1.];
         let up = [10., 11., 11., 9., 12., 12., 12.];
-        assert_eq!(bear_div(&h, &up).iter().position(|&v| v), Some(6));
-        assert!(!bear_div(&h, &[10.; 7]).contains(&true));
-        assert!(!bear_div(&[1., 3., 2., 1., 1., 2., 1.], &up).contains(&true));
+        assert_eq!(bear_div(&h, &up).iter().position(Option::is_some), Some(6));
+        assert_eq!(bear_div(&h, &up)[6], Some(12.));
+        assert!(bear_div(&h, &[10.; 7]).iter().all(Option::is_none));
+        assert!(bear_div(&[1., 3., 2., 1., 1., 2., 1.], &up).iter().all(Option::is_none));
     }
 
     #[test]
