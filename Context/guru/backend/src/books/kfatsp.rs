@@ -134,6 +134,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 fn card(id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
     StrategyDef { id, name, group: "Kaufman · Alpha Trading", session: 0, dir: "Long/Short", status: Status::Live,
         needs_volume: false, needs_vix: false, needs_series: &[], book: crate::books::kaaep::BOOK, rules, notes, claim: None }
+}
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id {
         PAIR => Some(("kfatsp", "Kaufman stock pairs, stochastic difference", "airlines 7 / 50, builders 4 / 40")),
         RATIO | PLGC => Some(("kfatratio", "Kaufman ratio trend", "Dell/HP 200-day, platinum/gold 60-day")),
