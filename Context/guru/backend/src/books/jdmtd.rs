@@ -189,8 +189,8 @@ mod tests {
     }
     #[test]
     fn breakout_buys_the_next_open_and_the_stop_works_that_day() {
-        let mut r: Vec<Row> = (0..202).map(|i| Row { ticker: "T".into(), date: format!("{i:04}"), open: 10., high: 10., low: 10., close: 10., volume: Some(100) }).collect();
-        (r[200].high, r[200].close, r[200].volume) = (11., 11., Some(200));
+        let mut r: Vec<Row> = (0..202).map(|i| Row { ticker: "T".into(), date: format!("{i:04}"), open: 10., high: 10., low: 10., close: 10., volume: Some(100.) }).collect();
+        (r[200].high, r[200].close, r[200].volume) = (11., 11., Some(200.));
         (r[201].open, r[201].high, r[201].close) = (11., 11., 11.);
         let t = run("jdmtd_breakout_3ma", &Ctx::new(&r, &r, &[]), 0, 201, &Params::new()).unwrap();
         assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].signal_i, t[0].reason.as_str()), (201, 201, 201, "trailing sell stop"));
