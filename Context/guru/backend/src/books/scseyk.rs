@@ -52,7 +52,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         let (eb, xb) = (box_of(k, ne), box_of(k, nx));
         for t in a.max(from)..=b.min(to) {
             if let Some((xh, xl)) = xb {
-                let (ls, ss) = (xl - tk, xh + tk);
+                let (ls, ss) = (xl - x.dollars(t, tk), xh + x.dollars(t, tk));
                 let held = pos.entry_bar().is_some_and(|e| e < t);
                 if held && pos.side() > 0. {
                     if close_exit { if le(x.c[t], ls) { pos.exit(t, x.c[t], "close below the 3-week low"); } }
@@ -64,8 +64,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
             if let Some((eh, el)) = eb {
                 if pos.side() == 0. && t < to {
-                    if ge(x.c[t], eh + tk) { pos.enter(1., t, x.c[t], "close"); }
-                    else if le(x.c[t], el - tk) { pos.enter(-1., t, x.c[t], "close"); }
+                    if ge(x.c[t], eh + x.dollars(t, tk)) { pos.enter(1., t, x.c[t], "close"); }
+                    else if le(x.c[t], el - x.dollars(t, tk)) { pos.enter(-1., t, x.c[t], "close"); }
                 }
             }
         }

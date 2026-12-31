@@ -66,7 +66,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let s = r.start[i]; let mut e = i; while e + 1 < n && r.side[e + 1] == d && r.start[e + 1] == s { e += 1; }
                 if e < cur {
                     let (mut pk, mut pb) = (0.0f64, s); for k in s..=e { let dd = dist(ma, k); if dd > pk { pk = dd; pb = k; } }
-                    let len = e - s + 1; let u = unit(c[pb], u400);
+                    let len = e - s + 1; let u = x.dollars(pb, unit(x.printed(pb, c[pb]), u400));
                     let ok = if len == 1 { pk + EPS >= 3. * u } else { pk + EPS >= u };
                     if ok && pb >= lo && (last || pk > best) { best = pk; }
                 }
@@ -82,7 +82,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (mut pos, mut cbs) = (0i32, 0i32); let mut cbs_start = 0usize;
     let mut orders: Vec<(usize, bool, i32)> = Vec::new(); // (fill bar, at close, new position)
     for t in 60.max(from)..to {
-        let (u, dd20, dd5) = (unit(c[t], u400), dist(&m20, t), dist(&m5, t));
+        let (u, dd20, dd5) = (x.dollars(t, unit(x.printed(t, c[t]), u400)), dist(&m20, t), dist(&m5, t));
         let s20 = r20.side[t]; let s5 = r5.side[t];
         if s20 == 0 { continue; }
         let mut newpos: Option<i32> = None; let mut to_a = pos == 0; let mut to_f = false;

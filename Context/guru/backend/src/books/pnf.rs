@@ -120,7 +120,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn pct_above_series(cat: &crate::baskets::Catalogue) -> Option<std::collections::BTreeMap<String, f64>> {
     let mut count: std::collections::BTreeMap<String, (u32, u32)> = Default::default(); // above, with data
     for m in cat.members("us_sp500") {
-        let rows = match cat.ranking_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {PCT} not built: {} {e}", m.key); return None; } };
+        let rows = match cat.adjusted_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {PCT} not built: {} {e}", m.key); return None; } };
         let mut sum = 0.0;
         for i in 0..rows.len() {
             sum += rows[i].close;
@@ -156,7 +156,7 @@ fn bull_key(b: i64) -> String { if b == 2 { BULL.into() } else { format!("{BULL}
 pub fn bullish_series(cat: &crate::baskets::Catalogue) -> Vec<(String, std::collections::BTreeMap<String, f64>)> {
     let mut count: Vec<std::collections::BTreeMap<String, (u32, u32)>> = vec![Default::default(); 10]; // on a buy, with a signal
     for m in cat.members("us_sp500") {
-        let rows = match cat.ranking_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {BULL} not built: {} {e}", m.key); return Vec::new(); } };
+        let rows = match cat.adjusted_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {BULL} not built: {} {e}", m.key); return Vec::new(); } };
         for (b, count) in (1..).zip(&mut count) {
             for (r, s) in rows.iter().zip(buy_states(rows.iter().map(|r| (r.high, r.low)), b as f64)) {
                 if let Some(buy) = s { let c = count.entry(r.date.clone()).or_default(); c.0 += buy as u32; c.1 += 1; }

@@ -76,15 +76,15 @@ fn drop_buy(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         let buy = (3..=5).contains(&run) && c[e] > o[e] && near(c[e], h[e], e) && o[e] - l[e] >= tol * (h[e] - l[e]) - 1e-9 && c[e] > c[e - 20];
         if !buy { e += 1; continue; }
         let ep = c[e];
-        let mut stop = l[e] - stp;
+        let mut stop = l[e] - x.dollars(e, stp);
         let mut armed = false;
         let mut done = None;
         for d in e + 1..=to {
             if armed { stop = stop.max(ep); }
             if l[d] <= stop { done = Some((d, o[d].min(stop), "stopped out")); break; }
-            if h[d] >= ep + be { armed = true; }
+            if h[d] >= ep + x.dollars(e, be) { armed = true; }
             if d + 1 - e >= days { done = Some((d, c[d], "time stop: the last day reached")); break; }
-            stop = stop.max(l[d] - stp);
+            stop = stop.max(l[d] - x.dollars(d, stp));
         }
         let (xi, xp, why) = done.unwrap_or((to, c[to], "open"));
         out.push(Trade { dir: 1.0, legs: vec![Leg { i: e, px: ep, w: 1.0 }], exit_i: xi, exit_px: xp, reason: why.to_string(), entry_kind: "close", signal_i: e, open: why == "open", exits: vec![] });
@@ -109,19 +109,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let lower = (0..nl).all(|k| h[t - k] < h[t - k - 1]);
         let newhigh = (t + 1 - nb..=t).any(|k| h[k] >= h[k - 20..=k].iter().cloned().fold(f64::MIN, f64::max));
         if !(lower && newhigh) { t += 1; continue; }
-        let trig = h[t] + buy;
+        let trig = h[t] + x.dollars(t, buy);
         let e = t + 1;
         if h[e] < trig { t += 1; continue; }
         let ep = o[e].max(trig);
-        let mut stop = l[t] - stp;
+        let mut stop = l[t] - x.dollars(t, stp);
         let mut be_armed = false;
         let mut done = None;
         for d in e..=to {
             if d > e && be_armed { stop = stop.max(ep); }
             if l[d] <= stop { done = Some((d, o[d].min(stop), "stopped out")); break; }
-            if h[d] >= ep + be { be_armed = true; }
+            if h[d] >= ep + x.dollars(e, be) { be_armed = true; }
             if d + 1 - e >= days { done = Some((d, c[d], "time stop: the last day reached")); break; }
-            if d > e { stop = stop.max(l[d] - stp); } else { /* day 1: the initial stop stays */ }
+            if d > e { stop = stop.max(l[d] - x.dollars(d, stp)); } else { /* day 1: the initial stop stays */ }
         }
         let (xi, xp, why) = done.unwrap_or((to, c[to], "open"));
         let open = why == "open";

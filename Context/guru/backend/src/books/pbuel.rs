@@ -121,8 +121,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             "pbuel_trend_daily" => {
                 let tick = g(p, "tick", id).round().max(0.) * x.market_tick();
-                if t >= 2 && c[t] > ma[t] && l[t] <= l[t - 1] && l[t] <= l[t - 2] { ords.push(lev(true, h[t] + tick, 1., false, "Trend LE stop")); }
-                if t >= 2 && c[t] < ma[t] && h[t] >= h[t - 1] && h[t] >= h[t - 2] { ords.push(lev(false, l[t] - tick, -1., false, "Trend SE stop")); }
+                if t >= 2 && c[t] > ma[t] && l[t] <= l[t - 1] && l[t] <= l[t - 2] { ords.push(lev(true, h[t] + x.dollars(t, tick), 1., false, "Trend LE stop")); }
+                if t >= 2 && c[t] < ma[t] && h[t] >= h[t - 1] && h[t] >= h[t - 2] { ords.push(lev(false, l[t] - x.dollars(t, tick), -1., false, "Trend SE stop")); }
                 if d != 0. {
                     let ep = pos.entry_px();
                     if let Some(v) = pts("po") { ords.push(lev(d > 0., ep + d * v, d, true, "profit objective")); }

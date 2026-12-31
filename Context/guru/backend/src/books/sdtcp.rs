@@ -107,7 +107,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         if i as i64 - k >= mn as i64 {
                             let hi = h[run.clone()].iter().copied().fold(f64::NEG_INFINITY, f64::max);
                             let lo = l[run].iter().copied().fold(f64::INFINITY, f64::min);
-                            pend = Some((d, (h[i] + tick, l[i] - tick), (lo - tick, hi + tick), Some(pct * (hi - lo))));
+                            pend = Some((d, (h[i] + x.dollars(i, tick), l[i] - x.dollars(i, tick)), (lo - x.dollars(i, tick), hi + x.dollars(i, tick)), Some(pct * (hi - lo))));
                             break;
                         }
                     }

@@ -755,7 +755,7 @@ fn stock_ok(x: &Ctx, g: &dyn Fn(&str) -> f64, u: &dyn Fn(&str) -> usize, atr: &[
     }
     let hh = x.h[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max);
     let ll = x.l[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min);
-    close >= g("min_price") && vol_avg >= g("min_vol") && hh - ll > g("min_range") && atr[i] >= g("min_atr")
+    x.printed(i, close) >= g("min_price") && vol_avg >= g("min_vol") && x.printed(i, hh - ll) > g("min_range") && x.printed(i, atr[i]) >= g("min_atr")
 }
 
 /// Filter #5: sub-sector series vs its trend SMA (off unless sector_on; on without the series = no trades).

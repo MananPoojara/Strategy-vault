@@ -146,7 +146,7 @@ pub(crate) fn nr4_trades_ep6(x: &Ctx, from: usize, to: usize, tick: f64, hold: u
     while i <= to {
         let s = i - 1;
         if !setup(s) { i += 1; continue; }
-        let (up, dn) = (x.h[s] + tick, x.l[s] - tick);
+        let (up, dn) = (x.h[s] + x.dollars(s, tick), x.l[s] - x.dollars(s, tick));
         let mut e = E { dir: 0.0, fill: f64::NAN, stopped: None };
         let day = if on {
             let (o, h, l, c) = (x.o[i], x.h[i], x.l[i], x.c[i]);

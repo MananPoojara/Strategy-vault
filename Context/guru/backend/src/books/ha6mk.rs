@@ -108,9 +108,9 @@ fn run_wedge(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
             let (a, b) = (t - 2, t - 1);
             let wedge = h[a] > h[b] && h[a] > h[t] && l[a] < l[b] && l[a] < l[t] && h[b] > h[t] && l[b] < l[t];
             if wedge && sma.is_finite() && adr.is_finite() {
-                let dist = pts.max(0.5 * adr);
-                if c[t] > sma { order = Some((1., t, h[t] + tick, l[t] - tick, dist)); }
-                else if c[t] < sma { order = Some((-1., t, l[t] - tick, h[t] + tick, dist)); }
+                let dist = x.dollars(t, pts).max(0.5 * adr);
+                if c[t] > sma { order = Some((1., t, h[t] + x.dollars(t, tick), l[t] - x.dollars(t, tick), dist)); }
+                else if c[t] < sma { order = Some((-1., t, l[t] - x.dollars(t, tick), h[t] + x.dollars(t, tick), dist)); }
             }
         }
     }

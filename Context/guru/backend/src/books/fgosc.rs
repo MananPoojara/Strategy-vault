@@ -198,7 +198,7 @@ fn adx_dmi(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
     let tk = g("tick") * x.market_tick();
     let setup = |i: usize| -> f64 {
         if i < 15 || ![5, 10, 15].iter().all(|&j| adx[i - j] < 20.) || !(adx[i] > 20. && adx[i - 1] <= 20.) { return 0.; }
-        if us_filter && !(c[i] > 10. && vma[i] > 300_000.) { return 0.; }
+        if us_filter && !(x.printed(i, c[i]) > 10. && vma[i] > 300_000.) { return 0.; }
         if pdi[i] > mdi[i] && (!improved || run3(&pdi, i, true)) { 1. } else if mdi[i] > pdi[i] && (!improved || run3(&mdi, i, true)) { -1. } else { 0. }
     };
     // pending order (dir, level, signal bar); position (dir, entry bar, entry price, extreme, trailing level)
@@ -220,7 +220,7 @@ fn adx_dmi(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
                     let trail = if atr[i].is_finite() { ext - d * 2.5 * atr[i] } else { f64::NAN };
                     pos = Some((d, i, px, ext, trail));
                 }
-                if pos.is_none() { let s = setup(i); if s != 0. { pend = Some((s, if s > 0. { h[i] + tk } else { l[i] - tk }, i)); } }
+                if pos.is_none() { let s = setup(i); if s != 0. { pend = Some((s, if s > 0. { h[i] + x.dollars(i, tk) } else { l[i] - x.dollars(i, tk) }, i)); } }
                 continue;
             }
         }
@@ -248,7 +248,7 @@ fn adx_dmi(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
                 pos = Some((d, e, px, ext, trail));
             }
         }
-        if pos.is_none() { let s = setup(i); if s != 0. { pend = Some((s, if s > 0. { h[i] + tk } else { l[i] - tk }, i)); } }
+        if pos.is_none() { let s = setup(i); if s != 0. { pend = Some((s, if s > 0. { h[i] + x.dollars(i, tk) } else { l[i] - x.dollars(i, tk) }, i)); } }
     }
     if let Some((d, e, px, _, _)) = pos { out.push(tr1(d, e, px, "stop", to, c[to], "open", true)); }
     out
@@ -287,7 +287,7 @@ fn volume_spike(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec
             }
         }
         if pos.is_none() && vma[i].is_finite() && v[i].is_finite() && v[i] > mult * vma[i] {
-            pend = Some((h[i] + tk, if both { l[i] - tk } else { f64::NAN }, i));
+            pend = Some((h[i] + x.dollars(i, tk), if both { l[i] - x.dollars(i, tk) } else { f64::NAN }, i));
         }
     }
     if let Some((d, e, px)) = pos { out.push(tr1(d, e, px, "stop", to, c[to], "open", true)); }

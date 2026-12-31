@@ -105,8 +105,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let j = i - 1;
                 if !(a7[j].is_finite() && a32[j].is_finite()) { continue; }
                 let d = a7[j] - a32[j];
-                if d > 0. && pos.side() <= 0. { let s = h[j] + tk; if h[i] >= s { pos.enter(1., i, o[i].max(s), "stop"); } }
-                else if d < 0. && pos.side() >= 0. { let s = l[j] - tk; if l[i] <= s { pos.enter(-1., i, o[i].min(s), "stop"); } }
+                if d > 0. && pos.side() <= 0. { let s = h[j] + x.dollars(j, tk); if h[i] >= s { pos.enter(1., i, o[i].max(s), "stop"); } }
+                else if d < 0. && pos.side() >= 0. { let s = l[j] - x.dollars(j, tk); if l[i] <= s { pos.enter(-1., i, o[i].min(s), "stop"); } }
             }
             return Some(pos.done(to, c[to]));
         }

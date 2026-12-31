@@ -114,7 +114,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         // p.69 rule 5: the FIRST cross since the zero cross; a second one is no setup (R4 #943 1b)
         if ((z + 1)..=t).filter(|&k| d * (m[k] - sg[k]) < 0.0 && !(d * (m[k - 1] - sg[k - 1]) < 0.0)).count() != 1 { return None; }
         let cw = if d > 0.0 { l[bj + 1..=t].iter().cloned().fold(f64::INFINITY, f64::min) } else { h[bj + 1..=t].iter().cloned().fold(f64::NEG_INFINITY, f64::max) };
-        Some(if d > 0.0 { (h[t] + tick, cw - tick) } else { (l[t] - tick, cw + tick) })
+        Some(if d > 0.0 { (h[t] + x.dollars(t, tick), cw - x.dollars(t, tick)) } else { (l[t] - x.dollars(t, tick), cw + x.dollars(t, tick)) })
     };
     let mk = |d: f64, e: usize, px: f64, k: usize, xp: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px, w: 1.0 }], exit_i: k, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: k, open, exits: vec![] };
     let mut out = vec![];

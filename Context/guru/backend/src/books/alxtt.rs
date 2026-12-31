@@ -175,7 +175,7 @@ fn signals(id: &str, x: &Ctx, p: &Params) -> Bars {
                     let m = turns.len();
                     if i > 0 && m >= 3 && turns[m - 1].1 {
                         let (two, three, four) = (turns[m - 3].0, turns[m - 2].0, turns[m - 1].0);
-                        if done != three && c[four] >= c[two] && c[i] > c[three] && c[i - 1] <= c[three] { done = three; found[i] = Some((l[four] - tick, None)); }
+                        if done != three && c[four] >= c[two] && c[i] > c[three] && c[i - 1] <= c[three] { done = three; found[i] = Some((l[four] - x.dollars(four, tick), None)); }
                     }
                 }
             }
@@ -195,7 +195,7 @@ fn signals(id: &str, x: &Ctx, p: &Params) -> Bars {
                     if gap(i) { // island: gapped down into it, gapped up out of it
                         if let Some(s) = (i.saturating_sub(isl)..i).rev().find(|&s| gap_dn(s) && h[s..i].iter().all(|&v| v < l[s - 1].min(l[i]))) { first = Some(s); }
                     }
-                    if let Some(f) = first { found[i] = Some((low(f, i) - tick, None)); run = 0; }
+                    if let Some(f) = first { found[i] = Some((low(f, i) - x.dollars(i, tick), None)); run = 0; }
                 }
             }
             "alxtt_lindahl" => {
@@ -205,7 +205,7 @@ fn signals(id: &str, x: &Ctx, p: &Params) -> Bars {
                     for a in (e.saturating_sub(w - 1)..e - 1).rev() {
                         if low(a.saturating_sub(w - 1), a) < l[a] || low(a, e) < l[a] { continue; }
                         let Some(b) = (a + 1..e).find(|&b| h[b] > h[a]) else { continue };
-                        if (b.max(a + 1)..e).any(|d| l[d] < l[d - 1]) { found[e] = Some((l[a] - tick, None)); break; }
+                        if (b.max(a + 1)..e).any(|d| l[d] < l[d - 1]) { found[e] = Some((l[a] - x.dollars(a, tick), None)); break; }
                     }
                 }
             }
@@ -213,7 +213,7 @@ fn signals(id: &str, x: &Ctx, p: &Params) -> Bars {
                 let w = g("within", 6.).round().max(2.) as usize;
                 for i in 1..n {
                     if !(rev(i) && pos(i) >= 0.75) { continue; }
-                    if let Some(f) = (i.saturating_sub(w - 1).max(1)..i).find(|&f| rev(f) && pos(f) >= 0.75) { found[i] = Some((low(f - 1, i) - tick, None)); }
+                    if let Some(f) = (i.saturating_sub(w - 1).max(1)..i).find(|&f| rev(f) && pos(f) >= 0.75) { found[i] = Some((low(f - 1, i) - x.dollars(i, tick), None)); }
                 }
             }
             _ => {

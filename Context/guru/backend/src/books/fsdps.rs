@@ -158,7 +158,7 @@ fn counter_trend(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Ve
         if i < from || i == to { want = None; }
         if let Some((cd, _, _)) = cur {
             let k = (i + 1).saturating_sub(cn);
-            stop = if cd > 0. { x.l[k..=i].iter().copied().fold(f64::INFINITY, f64::min) - off } else { x.h[k..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max) + off };
+            stop = if cd > 0. { x.l[k..=i].iter().copied().fold(f64::INFINITY, f64::min) - x.dollars(i, off) } else { x.h[k..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max) + x.dollars(i, off) };
         }
     }
     if let Some((cd, ei, ep)) = cur { out.push(mk(cd, ei, ep, "open", to, x.c[to], "open", to, true)); }

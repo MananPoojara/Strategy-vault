@@ -436,12 +436,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "stkch_gap_fgd_long" => {
             let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // K75: #243 (c) minute window
-            let tk = g("ticks").round().max(0.) * x.market_tick(); gap(x, from, to, -1, 1., g("trail") / 100., 0, g("order") >= 0.5, |t| Some(x.l[t - 1] + tk)) }
+            let tk = g("ticks").round().max(0.) * x.market_tick(); gap(x, from, to, -1, 1., g("trail") / 100., 0, g("order") >= 0.5, |t| Some(x.l[t - 1] + x.dollars(t - 1, tk))) }
         "stkch_gap_fgu_long" | "stkch_gap_fgu_short" | "stkch_gap_fgd_short" => {
             let tk = g("ticks").round().max(0.) * x.market_tick();
             let (kind, dir, name) = match id { "stkch_gap_fgu_long" => (1, 1., "OPEN60_HIGH"), "stkch_gap_fgu_short" => (1, -1., "OPEN60_LOW"), _ => (-1, -1., "OPEN60_LOW") };
             let Some(s) = x.series(name) else { return Some(vec![]) };
-            gap(x, from, to, kind, dir, g("trail") / 100., 60, g("order") >= 0.5, |t| Some(if dir > 0. { s[t] + tk } else { s[t] - tk }))
+            gap(x, from, to, kind, dir, g("trail") / 100., 60, g("order") >= 0.5, |t| Some(if dir > 0. { s[t] + x.dollars(t, tk) } else { s[t] - x.dollars(t, tk) }))
         }
         _ => return None,
     })

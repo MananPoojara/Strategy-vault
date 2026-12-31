@@ -59,7 +59,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let (m, r, v50, us) = (mfi(x, &vol, 5), rsi(&x.c, 5), sma(&vol, 50), !india(x));
     let ok = |a: f64, b: f64| a.is_finite() && b.is_finite();
     let entry = |t: usize| t > 0 && ok(m[t - 1], m[t]) && if text { m[t] < 10.0 && m[t - 1] >= 10.0 } else { m[t] > 10.0 && m[t - 1] <= 10.0 }
-        && (!filt || ((!us || x.c[t] > 7.5) && v50[t] > 400000.0));
+        && (!filt || ((!us || x.printed(t, x.c[t]) > 7.5) && v50[t] > 400000.0));
     let exit = |t: usize| t > 0 && ok(r[t - 1], r[t]) && if text { r[t] > 75.0 && r[t - 1] <= 75.0 } else { r[t] < 75.0 && r[t - 1] >= 75.0 };
     let mut pos = Book::new();
     let (mut pend, mut stop) = (None::<bool>, f64::NAN);

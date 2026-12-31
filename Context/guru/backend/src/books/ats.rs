@@ -958,10 +958,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (upt, dnt) = if ma50 { (x.c[i] > s50[i], x.c[i] < s50[i]) } else { (pdi[i] > mdi[i], mdi[i] > pdi[i]) };
                 let (hi3, lo3) = (h[i - 2].max(h[i - 1]).max(h[i]), l[i - 2].min(l[i - 1]).min(l[i]));
                 if ok(1.0) && upt && days.clone().all(|k| ll(k) || ins(k)) && days.clone().filter(|&k| ll(k)).count() >= 2 {
-                    return Some(Ord { dir: 1.0, kind: Kind::Stop { px: if ms { hi3 } else { h[i] } + t, bars: 1 }, stop: if ms { lo3 } else { l[i] - t } });
+                    return Some(Ord { dir: 1.0, kind: Kind::Stop { px: if ms { hi3 } else { h[i] } + x.dollars(i, t), bars: 1 }, stop: if ms { lo3 } else { l[i] - x.dollars(i, t) } });
                 }
                 if ok(-1.0) && dnt && days.clone().all(|k| hh(k) || ins(k)) && days.filter(|&k| hh(k)).count() >= 2 {
-                    return Some(Ord { dir: -1.0, kind: Kind::Stop { px: if ms { lo3 } else { l[i] } - t, bars: 1 }, stop: if ms { hi3 } else { h[i] + t } });
+                    return Some(Ord { dir: -1.0, kind: Kind::Stop { px: if ms { lo3 } else { l[i] } - x.dollars(i, t), bars: 1 }, stop: if ms { hi3 } else { h[i] + x.dollars(i, t) } });
                 }
                 None
             };
@@ -984,7 +984,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let k = (d2 + 1..=(d2 + c3).min(i)).find(|&k| if dir > 0.0 { l[k] < l[d2] } else { h[k] > h[d2] });
                     if let Some(k) = k {
                         if i <= k + win {
-                            return Some(if dir > 0.0 { (h[d2] + t, l[d2] - t, k) } else { (l[d2] - t, h[d2] + t, k) });
+                            return Some(if dir > 0.0 { (h[d2] + x.dollars(d2, t), l[d2] - x.dollars(d2, t), k) } else { (l[d2] - x.dollars(d2, t), h[d2] + x.dollars(d2, t), k) });
                         }
                     }
                 }
@@ -1015,10 +1015,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     return None;
                 }
                 if ok(1.0) && x.lowest_low(i, nn) && x.close_ge(i, 1.0 - loc) {
-                    return Some(Ord { dir: 1.0, kind: Kind::Stop { px: h[i] + t, bars: days }, stop: l[i] });
+                    return Some(Ord { dir: 1.0, kind: Kind::Stop { px: h[i] + x.dollars(i, t), bars: days }, stop: l[i] });
                 }
                 if ok(-1.0) && x.highest_high(i, nn) && x.close_le(i, loc) {
-                    return Some(Ord { dir: -1.0, kind: Kind::Stop { px: l[i] - t, bars: days }, stop: h[i] });
+                    return Some(Ord { dir: -1.0, kind: Kind::Stop { px: l[i] - x.dollars(i, t), bars: days }, stop: h[i] });
                 }
                 None
             };
@@ -1084,7 +1084,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let sig = |r: usize| {
                 // r = first close-below-open day among the volume day v, v+1, v+2
                 let hit = c[r] < o[r] && (r.saturating_sub(2)..=r).any(|v| vday(v) && (v..r).all(|k| c[k] >= o[k]));
-                hit.then(|| Ord { dir: -1.0, kind: Kind::Stop { px: l[r] - t, bars: 2 }, stop: h[r] })
+                hit.then(|| Ord { dir: -1.0, kind: Kind::Stop { px: l[r] - x.dollars(r, t), bars: 2 }, stop: h[r] })
             };
             let (ex, trail) = std_exit(x, g("exit"), u("hold"));
             sim(x, from, to, &Rules { sig: &sig, touch: no_touch, exit: &*ex, reverse: false, extend: false, stop_pct: 0.0, mm: MM0, trail: trail.as_deref(), ep6 })
@@ -1123,13 +1123,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut out = Vec::new();
             for i in from.max(1)..=to {
                 let k = i - 1;
-                if !(adx[k] > lim) || (eq && !(c[k] > g("min_price") && hv[k] >= g("min_hv"))) {
+                if !(adx[k] > lim) || (eq && !(x.printed(k, c[k]) > g("min_price") && hv[k] >= g("min_hv"))) {
                     continue;
                 }
                 let (dir, entry, stop, fills, stops) = if pdi[k] > mdi[k] {
-                    (1.0, oh[i] + t, ol[i] - t, lf[i], ls[i])
+                    (1.0, oh[i] + x.dollars(i, t), ol[i] - x.dollars(i, t), lf[i], ls[i])
                 } else if mdi[k] > pdi[k] {
-                    (-1.0, ol[i] - t, oh[i] + t, sf[i], ss[i])
+                    (-1.0, ol[i] - x.dollars(i, t), oh[i] + x.dollars(i, t), sf[i], ss[i])
                 } else {
                     continue;
                 };
@@ -1240,9 +1240,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     return None;
                 }
                 if ok(1.0) && pdi[i] > mdi[i] {
-                    Some(Ord { dir: 1.0, kind: Kind::Stop { px: h[i] + t, bars: 1 }, stop: l[i] })
+                    Some(Ord { dir: 1.0, kind: Kind::Stop { px: h[i] + x.dollars(i, t), bars: 1 }, stop: l[i] })
                 } else if ok(-1.0) && mdi[i] > pdi[i] {
-                    Some(Ord { dir: -1.0, kind: Kind::Stop { px: l[i] - t, bars: 1 }, stop: h[i] })
+                    Some(Ord { dir: -1.0, kind: Kind::Stop { px: l[i] - x.dollars(i, t), bars: 1 }, stop: h[i] })
                 } else {
                     None
                 }

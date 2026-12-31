@@ -235,8 +235,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 vec![2; x.c.len()] // 2 = no filter
             };
             for i in from.max(n)..=to {
-                let hh = x.h[i - n..i].iter().cloned().fold(f64::MIN, f64::max) + tick;
-                let ll = x.l[i - n..i].iter().cloned().fold(f64::MAX, f64::min) - tick;
+                let hh = x.h[i - n..i].iter().cloned().fold(f64::MIN, f64::max) + x.dollars(i, tick);
+                let ll = x.l[i - n..i].iter().cloned().fold(f64::MAX, f64::min) - x.dollars(i, tick);
                 let f = filt[i - 1];
                 let (buy, sell) = (if f == 2 || f == 1 { hh } else { f64::INFINITY }, if f == 2 || f == -1 { ll } else { f64::NEG_INFINITY });
                 // walk the bar path: open, nearer extreme, other extreme, close

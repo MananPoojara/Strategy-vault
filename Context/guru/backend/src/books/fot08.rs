@@ -347,8 +347,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if sd == 0. {
                     let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, c[t]);
                     let adx_up = crate::connors::dm_gt(ax[t], ax[t - 10], 100.);
-                    if gt(s200[t], s200[t - 10]) && gt(s15[t], l[t]) && gt(s100[t], s100[t - 10]) && adx_up { basis = c[t]; return vec![ent(1., K::Stop, h[t] + tick)]; }
-                    if gt(s200[t - 10], s200[t]) && gt(h[t], s15[t]) && gt(s100[t - 10], s100[t]) && adx_up { basis = c[t]; return vec![ent(-1., K::Stop, l[t] - tick)]; }
+                    if gt(s200[t], s200[t - 10]) && gt(s15[t], l[t]) && gt(s100[t], s100[t - 10]) && adx_up { basis = c[t]; return vec![ent(1., K::Stop, h[t] + x.dollars(t, tick))]; }
+                    if gt(s200[t - 10], s200[t]) && gt(h[t], s15[t]) && gt(s100[t - 10], s100[t]) && adx_up { basis = c[t]; return vec![ent(-1., K::Stop, l[t] - x.dollars(t, tick))]; }
                     return vec![];
                 }
                 let mut z = vec![];

@@ -121,6 +121,12 @@ fn distributions()->&'static BTreeMap<String,Vec<(String,f64)>>{
 pub(crate) fn distribution_factor(symbol:&str,date:&str)->f64{
     distributions().get(symbol).map_or(1.,|events|events.iter().filter(|(ex,_)|date<ex.as_str()).map(|(_,f)|f).product())
 }
+/// The plain notice a run carries when its ticker has any event (R4 #1342).
+pub(crate) fn distribution_note(symbol:&str)->Option<String>{
+    let events=distributions().get(symbol)?;
+    let days:Vec<&str>=events.iter().map(|(ex,_)|ex.as_str()).collect();
+    Some(format!("Prices before {} are adjusted for a spin-off or special payout (ex-date {}), so the drop it caused is not counted as a gain or loss.",days.iter().max().unwrap(),days.join(", ")))
+}
 /// The stored (printed) price of an adjusted one.
 pub(crate) fn stored_price(r:&Row,price:f64)->f64{price/distribution_factor(&r.ticker,&r.date)}
 fn adjust_distributions(rows:&mut [Row],market:Market){
@@ -218,10 +224,16 @@ impl Catalogue {
     /// Basket admission uses the verified file's actual dates. Metadata dates
     /// remain strict on all existing single-symbol and precision-domain paths.
     pub fn basket_rows(&self,key:&str)->Result<Vec<Row>,String>{self.read_rows(key,false)}
-    /// The read of the ranked basket cards only: bars before a spin-off are scaled (R4 #780.4). Every other reader,
-    /// single-stock runs included, gets the stored bars from `rows`.
-    pub(crate) fn ranking_rows(&self,key:&str)->Result<Vec<Row>,String>{
+    /// Bars before a spin-off or special payout are scaled: ranked cards (R4 #780.4), single-stock runs, the chart and
+    /// basket portfolios (R4 #1342). `rows` and `basket_rows` stay the stored bars.
+    pub(crate) fn adjusted_rows(&self,key:&str)->Result<Vec<Row>,String>{
         let mut rows=self.rows(key)?;
+        adjust_distributions(&mut rows,self.entries[key].evidence.market());
+        Ok(rows)
+    }
+    /// The same for basket portfolios, which admit a file by its actual dates like `basket_rows`.
+    pub(crate) fn adjusted_basket_rows(&self,key:&str)->Result<Vec<Row>,String>{
+        let mut rows=self.basket_rows(key)?;
         adjust_distributions(&mut rows,self.entries[key].evidence.market());
         Ok(rows)
     }
@@ -438,7 +450,7 @@ mod tests {
         let index=index.replace("2020-","2000-").replace(&sha256_hex(quote.as_bytes()).unwrap(),&sha256_hex(moved.as_bytes()).unwrap());
         fs::write(f.0.join("quote.csv"),moved).unwrap();fs::write(f.0.join("index.csv"),index).unwrap();
         let c=Catalogue::load(&f.0).unwrap();let key="basket:us_sp500:SSP";
-        let (stored,ranked)=(c.rows(key).unwrap(),c.ranking_rows(key).unwrap());
+        let (stored,ranked)=(c.rows(key).unwrap(),c.adjusted_rows(key).unwrap());
         assert_eq!(ranked[0].close,stored[0].close*distribution_factor("SSP",&stored[0].date));
         assert!(ranked[0].close<stored[0].close);
     }
@@ -455,6 +467,16 @@ mod tests {
 #[cfg(test)]
 mod distribution_tests {
     use super::*;
+    /// R4 #1342 condition 4: a ticker without a listed event is not touched at all.
+    #[test]
+    fn a_ticker_without_an_event_is_unchanged() {
+        let row = |date: &str| Row { ticker: "basket:us_sp500:AAPL".into(), date: date.into(), open: 10.1, high: 10.7, low: 9.9, close: 10.3, volume: Some(5.) };
+        let mut rows = vec![row("1999-01-04"), row("2024-01-04")];
+        adjust_distributions(&mut rows, Market::UnitedStates);
+        assert!(rows.iter().all(|r| (r.open, r.high, r.low, r.close) == (10.1, 10.7, 9.9, 10.3)));
+        assert_eq!(stored_price(&rows[0], 0.125).to_bits(), 0.125f64.to_bits());
+        assert!(distribution_note("basket:us_sp500:AAPL").is_none());
+    }
     #[test]
     fn bars_before_an_ex_date_are_scaled_and_stored_figures_come_back() {
         let Some((symbol, events)) = distributions().iter().next() else { return };

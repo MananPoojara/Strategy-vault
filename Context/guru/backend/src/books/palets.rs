@@ -176,7 +176,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let av = sma(&v, 21);
     let hold = g("hold").round().max(1.) as usize;
     let (minc, minav) = (g("min_close"), g("min_avgvol"));
-    let liq = |i: usize, strict: bool| x.c[i] > minc && av[i].is_finite() && if strict { av[i] > minav } else { av[i] >= minav };
+    let liq = |i: usize, strict: bool| x.printed(i, x.c[i]) > minc && av[i].is_finite() && if strict { av[i] > minav } else { av[i] >= minav };
     let out = match id {
         "palets_abovebb_basic" | "palets_abovebb" | "palets_belowbb_inverse" | "palets_belowbb" => {
             let (up, lo) = bands(&x.c, g("bb_n").round().max(2.) as usize, g("bb_k"));

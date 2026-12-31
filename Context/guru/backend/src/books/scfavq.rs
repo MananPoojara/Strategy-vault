@@ -40,7 +40,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let qt = quarter(&x.r[t].date);
         if qt != q { prev = (q == qt - 1 && q != q0).then_some(cur); q = qt; cur = (f64::NEG_INFINITY, f64::INFINITY); }
         if let Some((ph, pl)) = prev {
-            let (up, dn) = (ph + tk, pl - tk);
+            let (up, dn) = (ph + x.dollars(t, tk), pl - x.dollars(t, tk));
             let (hit_up, hit_dn) = (ge(x.h[t], up) && dir != 1, le(x.l[t], dn) && dir != -1);
             let turn = if hit_up && hit_dn { if high_first(x.o[t], x.h[t], x.l[t]) { 1 } else { -1 } } else if hit_up { 1 } else if hit_dn { -1 } else { 0 };
             if turn != 0 {

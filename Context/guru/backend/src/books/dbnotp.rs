@@ -170,7 +170,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if !(b.0 == d && a.0 == -d && pb.0 == d && df * (b.1 - pb.1) > 0. && df * (cc - a.1) > 0.) { continue; }
             let r = (b.1 - a.1).abs();
             if r <= 0. { continue; }
-            let stp = if d > 0 { h[cb] + tick } else { l[cb] - tick };
+            let stp = if d > 0 { h[cb] + x.dollars(cb, tick) } else { l[cb] - x.dollars(cb, tick) };
             if df * ((if d > 0 { h[t] } else { l[t] }) - stp) < 0. { continue; }
             used.push(cb);
             let gap = df * (o[t] - stp) > 0.;
@@ -232,7 +232,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if dir == e { if (e as f64) * (px - ext) > 0. { ext = px; extb = t; } continue; }
             if dir != 0 {
                 pts.push((dir, ext, extb));
-                if let Some(ps) = pos.as_mut().filter(|ps| style == 3 && dir < 0 && extb > ps.ei) { ps.stop = ps.stop.max(ext - tick); }
+                if let Some(ps) = pos.as_mut().filter(|ps| style == 3 && dir < 0 && extb > ps.ei) { ps.stop = ps.stop.max(ext - x.dollars(t, tick)); }
             }
             dir = e; ext = px; extb = t;
         }

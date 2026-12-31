@@ -90,7 +90,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let s = rule1(i);
             if s != 0 && (every || is_first[i]) {
                 let d = s as f64;
-                let st = if d > 0. { l[i - 4..=i].iter().copied().fold(f64::INFINITY, f64::min) - off } else { h[i - 4..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max) + off };
+                let st = if d > 0. { l[i - 4..=i].iter().copied().fold(f64::INFINITY, f64::min) - x.dollars(i, off) } else { h[i - 4..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max) + x.dollars(i, off) };
                 pend = Some((d, st));
             }
         }

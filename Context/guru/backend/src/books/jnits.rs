@@ -147,7 +147,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut k = i;
         while k > 0 && cci[k - 1].is_finite() && cci[k - 1] * d < 0. { k -= 1; }
         let ext = if up { l[k..=i].iter().copied().fold(f64::INFINITY, f64::min) } else { h[k..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max) };
-        st.pend = Some((d, r8(if up { h[i] + tick } else { l[i] - tick }), r8(ext - d * tick)));
+        st.pend = Some((d, r8(if up { h[i] + x.dollars(i, tick) } else { l[i] - x.dollars(i, tick) }), r8(ext - d * tick)));
     }
     let mut out = st.done;
     if let Some(mut p) = st.pos {

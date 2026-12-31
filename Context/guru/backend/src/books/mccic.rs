@@ -112,7 +112,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let pr = d * (wc - e);
                 let cand = if pr >= 5. * risk { prot = true; Some(e + d * 0.75 * pr) }
                     else if pr >= 2. * risk { prot = true; Some(e + d * 0.5 * pr) }
-                    else if !prot { Some(if d > 0. { wl - tick } else { wh + tick }) } else { None };
+                    else if !prot { Some(if d > 0. { wl - x.dollars(i, tick) } else { wh + x.dollars(i, tick) }) } else { None };
                 if let Some(cv) = cand { stop = if d > 0. { stop.max(cv) } else { stop.min(cv) }; }
             }
             cur = Some((t, stop, risk, prot));

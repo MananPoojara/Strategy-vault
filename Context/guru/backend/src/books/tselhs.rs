@@ -92,7 +92,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             for i in from + 1..=to {
                 let t = i - 1;
                 if t + 1 < n { continue; }
-                let (bs, ss) = (hi(h, t + 1 - n, t) + off, lo(l, t + 1 - n, t) - off);
+                let (bs, ss) = (hi(h, t + 1 - n, t) + x.dollars(t, off), lo(l, t + 1 - n, t) - x.dollars(t, off));
                 let (up, dn) = (stop_fill(x, i, 1., bs), stop_fill(x, i, -1., ss));
                 let side = pos.side();
                 let pick = match (up, dn) {

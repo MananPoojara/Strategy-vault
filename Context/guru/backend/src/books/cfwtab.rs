@@ -167,7 +167,7 @@ fn se4(x: &Ctx, from: usize, to: usize, weekly: bool, failsafe: bool) -> Vec<Tra
         if pend != 0. && s >= from { p.enter(pend, s, x.o[s], "open"); }
         pend = 0.;
         if w >= 50 && failsafe {
-            let (bs, ss) = (hi(&bh, w - 50, w - 1) + t, lo(&bl, w - 50, w - 1) - t);
+            let (bs, ss) = (hi(&bh, w - 50, w - 1) + x.dollars(s, t), lo(&bl, w - 50, w - 1) - x.dollars(s, t));
             for dd in s.max(from)..=e {
                 if p.side() != 1. && x.h[dd] >= bs { p.enter(1., dd, x.o[dd].max(bs), "stop"); }
                 if p.side() != -1. && x.l[dd] <= ss { p.enter(-1., dd, x.o[dd].min(ss), "stop"); }
@@ -194,7 +194,7 @@ fn se123(x: &Ctx, from: usize, to: usize, weekly: bool, kind: u8) -> Vec<Trade> 
         let (s, e) = (b[w].0, b[w].1);
         if pend != 0. {
             if kind < 3 { if s >= from { p.enter(pend, s, x.o[s], "open"); } } else {
-                let lv = if pend > 0. { bh[w - 1] + t } else { bl[w - 1] - t };
+                let lv = if pend > 0. { bh[w - 1] + x.dollars(s, t) } else { bl[w - 1] - x.dollars(s, t) };
                 for dd in s.max(from)..=e {
                     let hit = if pend > 0. { crate::connors::dm_ge(x.h[dd], lv, x.h[dd]) } else { crate::connors::dm_ge(lv, x.l[dd], x.l[dd]) };
                     if hit { p.enter(pend, dd, if pend > 0. { x.o[dd].max(lv) } else { x.o[dd].min(lv) }, "stop"); break; }
@@ -228,11 +228,11 @@ fn hhll(x: &Ctx, from: usize, to: usize, hh: usize, ll: usize, long_only: bool, 
         }
         for dd in s.max(from)..=e {
             if w >= hh && p.side() != 1. {
-                let bs = hi(&bh, w - hh, w - 1) + t;
+                let bs = hi(&bh, w - hh, w - 1) + x.dollars(dd, t);
                 if crate::connors::dm_ge(x.h[dd], bs, x.h[dd]) { p.enter(1., dd, x.o[dd].max(bs), "stop"); }
             }
             if w >= ll && p.side() != -1. {
-                let ss = lo(&bl, w - ll, w - 1) - t;
+                let ss = lo(&bl, w - ll, w - 1) - x.dollars(dd, t);
                 if crate::connors::dm_ge(ss, x.l[dd], x.l[dd]) {
                     if !long_only { p.enter(-1., dd, x.o[dd].min(ss), "stop"); } else if p.side() > 0. { p.exit(dd, x.o[dd].min(ss), "LL-week low stop"); }
                 }
@@ -249,7 +249,7 @@ fn ukr(x: &Ctx, from: usize, to: usize, bsi: usize, ll: usize) -> Vec<Trade> {
     for k in from.max(ll + 1)..=to {
         let i = k - 1;
         if p.side() == 0. && l[i] < lo(l, i - ll, i - 1) && c[i] > c[i - 1] {
-            let lv = h[i] + t;
+            let lv = h[i] + x.dollars(i, t);
             if crate::connors::dm_ge(o[k], lv, o[k]) { p.enter(1., k, o[k], "stop"); } else if crate::connors::dm_ge(h[k], lv, o[k]) { p.enter(1., k, lv, "stop"); }
         }
         if let Some(e) = p.entry_bar() { if k - e == bsi { p.exit(k, c[k], "8th close after entry"); } }
@@ -306,7 +306,7 @@ fn rangeleader(x: &Ctx, from: usize, to: usize, stop: f64, tgt: f64) -> Vec<Trad
         if let Some((d, ei, ep, amb)) = carry.take() { out.push(mk(d, ei, ep, j, o[j], format!("next bar on open{}", if amb { AMB } else { "" }), false)); }
         if !rl(j - 1) { continue; }
         let Some(bars) = crate::intraday_w2b::day(x, j) else { continue };
-        let lv = (h[j - 1] + t, l[j - 1] - t, stop, tgt);
+        let lv = (h[j - 1] + x.dollars(j, t), l[j - 1] - x.dollars(j, t), stop, tgt);
         let mut st: (Option<(f64, f64)>, bool, bool) = (None, false, false);
         let mut pos: Option<(f64, f64, bool)> = None; // (dir, entry px, ambiguous)
         for z in &bars {

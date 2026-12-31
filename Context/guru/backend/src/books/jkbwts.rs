@@ -554,8 +554,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             sim(x, from, to, stop, false, |i, _, _| {
                 if i < 1 || !b[i - 1].is_finite() || i + 1 < n { return vec![]; }
                 let mut v = vec![];
-                if gt(a[i], b[i]) && !gt(a[i - 1], b[i - 1]) { v.push(entry(1, Ty::Stop, h[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max) + off, "Kase30 buy stop")); }
-                if lt(a[i], b[i]) && !lt(a[i - 1], b[i - 1]) { v.push(entry(-1, Ty::Stop, l[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min) - off, "Kase30 sell stop")); }
+                if gt(a[i], b[i]) && !gt(a[i - 1], b[i - 1]) { v.push(entry(1, Ty::Stop, h[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max) + x.dollars(i, off), "Kase30 buy stop")); }
+                if lt(a[i], b[i]) && !lt(a[i - 1], b[i - 1]) { v.push(entry(-1, Ty::Stop, l[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min) - x.dollars(i, off), "Kase30 sell stop")); }
                 v
             })
         }
@@ -579,8 +579,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let pl: Vec<f64> = (0..c.len()).map(|i| (h[i] + l[i] + c[i]) / 3. * 2. - h[i]).collect();
             sim(x, from, to, 0.0, false, |i, _, _| {
                 if i + 1 < n { return vec![]; }
-                vec![entry(1, Ty::Stop, ph[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max) + off, "Williams19 buy stop"),
-                     entry(-1, Ty::Stop, pl[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min) - off, "Williams19 sell stop")]
+                vec![entry(1, Ty::Stop, ph[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max) + x.dollars(i, off), "Williams19 buy stop"),
+                     entry(-1, Ty::Stop, pl[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min) - x.dollars(i, off), "Williams19 sell stop")]
             })
         }
         "jkbwts_bwilliams19" => {
@@ -670,7 +670,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if (i + 1 - n..=i).all(|k| !(c[k] >= c[k - 1])) { v.push(entry(-1, Ty::Stop, l[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max), "SE1")); }
                 }
                 if let Some(p) = pos.filter(|p| i > p.i) {
-                    v.push(if p.dir == 1 { exit(1, Ty::Stop, l[p.i] - off, "LX2 entry-bar low - 2 points") } else { exit(-1, Ty::Stop, h[p.i] + off, "SX2 entry-bar high + 2 points") });
+                    v.push(if p.dir == 1 { exit(1, Ty::Stop, l[p.i] - x.dollars(i, off), "LX2 entry-bar low - 2 points") } else { exit(-1, Ty::Stop, h[p.i] + x.dollars(i, off), "SX2 entry-bar high + 2 points") });
                 }
                 v
             })

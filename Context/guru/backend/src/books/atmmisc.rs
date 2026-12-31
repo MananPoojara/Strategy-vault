@@ -84,7 +84,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     else { cur = Some(t); }
                     continue;
                 }
-                if ks.iter().all(|k| k[i] < klo) && cm[i] < cl && c[i] > mp { cur = Some(new_trade(1., j, o[j], "open")); }
+                if ks.iter().all(|k| k[i] < klo) && cm[i] < cl && x.printed(i, c[i]) > mp { cur = Some(new_trade(1., j, o[j], "open")); }
             }
             finish(&mut out, cur, x, to);
             out

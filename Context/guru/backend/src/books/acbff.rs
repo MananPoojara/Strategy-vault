@@ -896,11 +896,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if k[i] > 0.0 { put(tc, Buy, T::Close, "buy on close"); }
                 if ps.mp == 1 && ps.bse(i) == 1 { put(nx, Sell, T::Mkt, "day 3 open"); }
                 put(nx, Sell, T::Lim(h3[i] + 0.25 * ar3[i]), "target");
-                put(nx, Sell, T::Stop(l3[i] - tick), "stop");
+                put(nx, Sell, T::Stop(l3[i] - x.dollars(i, tick)), "stop");
                 if k[i] < 0.0 { put(tc, Short, T::Close, "sell short on close"); }
                 if ps.mp == -1 && ps.bse(i) == 1 { put(nx, Cover, T::Mkt, "day 3 open"); }
                 put(nx, Cover, T::Lim(l3[i] - 0.25 * ar3[i]), "target");
-                put(nx, Cover, T::Stop(h3[i] + tick), "stop");
+                put(nx, Cover, T::Stop(h3[i] + x.dollars(i, tick)), "stop");
             });
             // the engine runs no script on `to`: the closing half of an opposite on-close order still fills there
             if let Some(q) = t.last_mut() {
@@ -912,7 +912,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             if ps.mp == 0 || ps.bse(i) == 1 { put(nx, Short, T::Stop(l[i] - (h[i] - l[i])), "range sell stop"); } // not on the entry day: its day-2 orders would cover the new short
             if ps.mp == -1 && ps.bse(i) == 0 {
                 put(nx, Cover, T::Lim(l[i]), "target");
-                put(nx, Cover, T::Stop(h[i] + tick), "stop");
+                put(nx, Cover, T::Stop(h[i] + x.dollars(i, tick)), "stop");
             }
             if ps.mp == -1 && ps.bse(i) == 1 { put(tc, Cover, T::Close, "day 2 close"); }
         }),
@@ -1099,9 +1099,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "acbff_3rd_fade" => engine_ep6(x, from, to, on, |i, ps, nx, _| {
             let o1 = op[i + 1];
             if ps.mp < 1 && i >= 2 && c[i] < l[i - 1] && c[i - 1] < l[i - 2] { put(nx, Buy, T::Lim(o1 - g("frac") * ar3[i]), "buy limit"); }
-            if ps.mp == 1 { put(nx, Sell, T::Lim(h[i]), "target"); put(nx, Sell, T::Stop(l[i] - tick), "stop"); put(nx, Sell, T::Close, "exit on close"); }
+            if ps.mp == 1 { put(nx, Sell, T::Lim(h[i]), "target"); put(nx, Sell, T::Stop(l[i] - x.dollars(i, tick)), "stop"); put(nx, Sell, T::Close, "exit on close"); }
             if ps.mp > -1 && i >= 2 && c[i] > h[i - 1] && c[i - 1] > h[i - 2] { put(nx, Short, T::Lim(o1 + g("frac") * ar3[i]), "short limit"); }
-            if ps.mp == -1 { put(nx, Cover, T::Lim(l[i]), "target"); put(nx, Cover, T::Stop(h[i] + tick), "stop"); put(nx, Cover, T::Close, "exit on close"); }
+            if ps.mp == -1 { put(nx, Cover, T::Lim(l[i]), "target"); put(nx, Cover, T::Stop(h[i] + x.dollars(i, tick)), "stop"); put(nx, Cover, T::Close, "exit on close"); }
         }),
         "acbff_5d_avg_fade" => {
             let (al, ah) = (mean(l, 5), mean(h, 5));
@@ -1112,10 +1112,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             engine(x, from, to, |i, ps, nx, _| {
                 let bs = ps.bse(i);
                 if ps.mp < 1 && lx[i] == 1.0 && i >= 2 && c[i] < c[i - 1] && c[i - 1] < c[i - 2] { put(nx, Buy, T::Mkt, "buy"); }
-                if ps.mp == 1 && bs > 0 { put(nx, Sell, T::Lim(h[i]), "target"); put(nx, Sell, T::Stop(l[i] - tick), "stop"); }
+                if ps.mp == 1 && bs > 0 { put(nx, Sell, T::Lim(h[i]), "target"); put(nx, Sell, T::Stop(l[i] - x.dollars(i, tick)), "stop"); }
                 if ps.mp == 1 && bs >= late { put(nx, Sell, T::Close, "exit on close"); }
                 if ps.mp > -1 && ly[i] == 1.0 && i >= 2 && c[i] > c[i - 1] && c[i - 1] > c[i - 2] { put(nx, Short, T::Mkt, "sell short"); }
-                if ps.mp == -1 && bs > 0 { put(nx, Cover, T::Lim(l[i]), "target"); put(nx, Cover, T::Stop(h[i] + tick), "stop"); }
+                if ps.mp == -1 && bs > 0 { put(nx, Cover, T::Lim(l[i]), "target"); put(nx, Cover, T::Stop(h[i] + x.dollars(i, tick)), "stop"); }
                 if ps.mp == -1 && bs >= late { put(nx, Cover, T::Close, "exit on close"); }
             })
         }
@@ -1141,11 +1141,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 // R4 #1040: p.335 states the short only, so exit_close takes no long
                 if !next_close && ps.mp < 1 && h[i] > h1 && c[i] < c1(i) { put(nx, Buy, T::Mkt, "buy"); }
                 if !next_close && (h[i] <= h1 || c[i] >= c1(i)) { put(nx, Sell, T::Lim(hh), "target: entry-day high"); }
-                if !next_close && ps.mp == 1 && ps.bse(i) > 0 { put(nx, Sell, T::Stop((if code { ll } else { lo_e }) - tick), "stop"); }
+                if !next_close && ps.mp == 1 && ps.bse(i) > 0 { put(nx, Sell, T::Stop((if code { ll } else { lo_e }) - x.dollars(i, tick)), "stop"); }
                 if ps.mp > -1 && l[i] < l1 && c[i] > c1(i) { put(nx, Short, T::Mkt, "sell short"); }
                 if next_close { if ps.mp > -1 && l[i] < l1 && c[i] > c1(i) { put(nx, Cover, T::Close, "exit on the next close"); } }
                 else if l[i] >= l1 || c[i] <= c1(i) { put(nx, Cover, T::Lim(ll), "target: entry-day low"); }
-                if !next_close && ps.mp == -1 && ps.bse(i) > 0 { put(nx, Cover, T::Stop((if code { hh } else { hi_e }) + tick), "stop"); }
+                if !next_close && ps.mp == -1 && ps.bse(i) > 0 { put(nx, Cover, T::Stop((if code { hh } else { hi_e }) + x.dollars(i, tick)), "stop"); }
             })
         }
         "acbff_rx4day" => {

@@ -40,7 +40,7 @@ fn signal(x: &Ctx, t: usize) -> bool {
     for i in t - 50..t { match vol(i) { Some(w) => sum += w, None => return false } }
     let rg = |i: usize| x.h[i] - x.l[i];
     let r = h - l;
-    v > 10. * sum / 50. && v > 500_000. && c > 10. && h > x.h[t - 250..t].iter().cloned().fold(f64::MIN, f64::max)
+    v > 10. * sum / 50. && v > 500_000. && x.printed(t, c) > 10. && h > x.h[t - 250..t].iter().cloned().fold(f64::MIN, f64::max)
         && (1..=9).all(|k| r > rg(t - k)) && c > o && c > 2. / 3. * r + l && o < r / 3. + l
 }
 

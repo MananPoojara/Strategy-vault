@@ -130,9 +130,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (pdi, mdi, adx) = dmi3(x, adx_n);
     let k = fast_k(x, k_n);
     let sig = |s: usize| s >= from && adx[s] >= adx_min && if dir > 0. {
-        pdi[s] > mdi[s] && x.c[s] > price && k[s] < lvl
+        pdi[s] > mdi[s] && x.printed(s, x.c[s]) > price && k[s] < lvl
     } else {
-        mdi[s] > pdi[s] && x.c[s] > price && k[s] > lvl
+        mdi[s] > pdi[s] && x.printed(s, x.c[s]) > price && k[s] > lvl
     };
     let mut out = vec![];
     let mut cur: Option<(Trade, f64)> = None; // (trade, stop)
@@ -159,7 +159,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let filled = if dir > 0. { x.h[t] >= level } else { x.l[t] <= level };
         if !filled { day3 = sig(t - 1); continue; }
         let px = if dir > 0. { x.o[t].max(level) } else { x.o[t].min(level) };
-        let stop = if dir > 0. { x.l[t - 1] - stop_off } else { x.h[t - 1] + stop_off };
+        let stop = if dir > 0. { x.l[t - 1] - x.dollars(t - 1, stop_off) } else { x.h[t - 1] + x.dollars(t - 1, stop_off) };
         let mut tr = Trade { dir, legs: vec![Leg { i: t, px, w: 1. }], exit_i: t, exit_px: px, reason: String::new(),
             entry_kind: "stop", signal_i: t - 1, open: false, exits: vec![] };
         // conservative: on the fill bar the stop counts as hit if the bar reaches it

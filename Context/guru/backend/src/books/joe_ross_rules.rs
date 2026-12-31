@@ -926,10 +926,10 @@ fn bb123(x: &Ctx, from: usize, to: usize, d: f64, avg_break: bool, trend_bars: u
         // stops for the next bar
         let Some(p) = &mut pos else { continue };
         let tk = tick(k + 1);
-        if hi(k) >= ma[k - 1] + 2.0 * sd[k - 1] { p.stop = p.stop.max(lo(k) - tk); }
+        if hi(k) >= ma[k - 1] + 2.0 * sd[k - 1] { p.stop = p.stop.max(lo(k) - x.dollars(k, tk)); }
         if p.taken.is_some() {
             p.stop = p.stop.max(p.px);
-            if let Some(i) = (p.e + 1..k).rev().find(|&i| lo(i) < lo(i - 1) && lo(i) < lo(i + 1)) { p.stop = p.stop.max(lo(i) - tk); }
+            if let Some(i) = (p.e + 1..k).rev().find(|&i| lo(i) < lo(i - 1) && lo(i) < lo(i + 1)) { p.stop = p.stop.max(lo(i) - x.dollars(i, tk)); }
         }
     }
     if let Some(p) = pos { out.push(close(&p, to, cl(to), "open", true)); }

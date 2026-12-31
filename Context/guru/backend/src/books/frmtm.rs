@@ -132,8 +132,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         if d < nh + 1 { continue; }
         // stops placed at the close of d-1
-        let hh = h[d - nh..d].iter().copied().fold(f64::NEG_INFINITY, f64::max) + tick;
-        let ll = l[d - nh..d].iter().copied().fold(f64::INFINITY, f64::min) - tick;
+        let hh = h[d - nh..d].iter().copied().fold(f64::NEG_INFINITY, f64::max) + x.dollars(d, tick);
+        let ll = l[d - nh..d].iter().copied().fold(f64::INFINITY, f64::min) - x.dollars(d, tick);
         let (up, dn) = (h[d] >= hh, shorts && l[d] <= ll);
         let long_first = !dn || (up && (o[d] - hh).abs() <= (o[d] - ll).abs());
         if up && long_first {

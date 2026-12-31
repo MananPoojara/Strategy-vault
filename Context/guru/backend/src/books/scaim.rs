@@ -41,7 +41,7 @@ pub fn aim_series(cat: &crate::baskets::Catalogue) -> Option<BTreeMap<String, f6
     let mut out: BTreeMap<String, f64> = BTreeMap::new();
     for m in members {
         // R4 #785: a spin-off is not a falling member
-        let rows = match cat.ranking_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {SERIES} not built: {} {e}", m.key); return None; } };
+        let rows = match cat.adjusted_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {SERIES} not built: {} {e}", m.key); return None; } };
         for i in N..rows.len() { *out.entry(rows[i].date.clone()).or_insert(0.) += (rows[i].close > rows[i - N].close) as u8 as f64; }
     }
     Some(out)

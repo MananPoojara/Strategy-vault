@@ -39,7 +39,7 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
         for sym in [*v, *n] {
             let key = format!("basket:{basket}:{sym}");
             if !cat.contains(&key) { continue; }
-            match cat.ranking_rows(&key) { // R4 #785: a split or distribution of one class only is not a price move
+            match cat.adjusted_rows(&key) { // R4 #785: a split or distribution of one class only is not a price move
                 Ok(rows) => out.push((("SPY".to_string(), pair_key(sym)), rows.into_iter().map(|r| (r.date, r.close)).collect())),
                 Err(e) => eprintln!("warning: aqfin stock {key} not loaded: {e}"),
             }

@@ -267,9 +267,9 @@ pub fn close_pos(p: Pos, i: usize, px: f64, why: &str, out: &mut Vec<Trade>) {
 /// latest bar ("blue light special"), replaced by a newer signal.
 pub fn manage(p: &mut Option<Stop>, col: i8, sig: i8, x: &Ctx, i: usize, tick: f64) {
     if let Some(s) = *p {
-        *p = if col == s.dir { Some(Stop { px: if s.dir > 0 { x.h[i] + tick } else { x.l[i] - tick }, dir: s.dir }) } else { None };
+        *p = if col == s.dir { Some(Stop { px: if s.dir > 0 { x.h[i] + x.dollars(i, tick) } else { x.l[i] - x.dollars(i, tick) }, dir: s.dir }) } else { None };
     }
-    if sig != 0 { *p = Some(Stop { px: if sig > 0 { x.h[i] + tick } else { x.l[i] - tick }, dir: sig }); }
+    if sig != 0 { *p = Some(Stop { px: if sig > 0 { x.h[i] + x.dollars(i, tick) } else { x.l[i] - x.dollars(i, tick) }, dir: sig }); }
 }
 
 struct Cfg { ao: bool, ac: bool, zone: bool, exit: u8, reverse: bool, pyramid: bool, five: usize, zone_max: usize }
@@ -360,15 +360,15 @@ fn system(x: &Ctx, from: usize, to: usize, d: &Ind, cfg: &Cfg) -> Vec<Trade> {
         if let Some(p) = pos.as_mut() {
             if trail {
                 let dir = p.t.dir as i8;
-                let lvl = if dir > 0 { x.l[i] - tick } else { x.h[i] + tick };
+                let lvl = if dir > 0 { x.l[i] - x.dollars(i, tick) } else { x.h[i] + x.dollars(i, tick) };
                 match p.stop {
                     Some(s) => p.stop = Some(if dir > 0 { s.max(lvl) } else { s.min(lvl) }),
                     None => if d.zone[i] == dir && d.run[i] >= cfg.five { p.stop = Some(lvl) },
                 }
             }
         }
-        if let Some(m) = fup[i] { if last_u.map_or(true, |u| m > u) { last_u = Some(m); pu = Some((m, x.h[m] + tick)); } }
-        if let Some(m) = fdn[i] { if last_d.map_or(true, |u| m > u) { last_d = Some(m); pd = Some((m, x.l[m] - tick)); } }
+        if let Some(m) = fup[i] { if last_u.map_or(true, |u| m > u) { last_u = Some(m); pu = Some((m, x.h[m] + x.dollars(m, tick))); } }
+        if let Some(m) = fdn[i] { if last_d.map_or(true, |u| m > u) { last_d = Some(m); pd = Some((m, x.l[m] - x.dollars(m, tick))); } }
         manage(&mut pao, d.aoc[i], ao_signal(&d.ao, i), x, i, tick);
         manage(&mut pac, d.acc[i], acs[i], x, i, tick);
     }

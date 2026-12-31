@@ -240,7 +240,7 @@ fn trap_minutes(x: &Ctx, from: usize, to: usize, short: bool, tick: f64, true_re
         let (hi, lo) = if true_ref { (h[i - 1].max(c[i - 2]), l[i - 1].min(c[i - 2])) } else { (h[i - 1], l[i - 1]) };
         if !(o[i] <= hi && o[i] >= lo) { continue; }
         let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
-        let lv = [Level { up: true, px: hi + tick }, Level { up: false, px: lo - tick }];
+        let lv = [Level { up: true, px: hi + x.dollars(i, tick) }, Level { up: false, px: lo - x.dollars(i, tick) }];
         let Some((k, px, _, a, xa)) = stop_entry_day_at(&b, 0, &lv, &|_, _| None) else { continue };
         if (k == 1) != short { continue; }
         out.push(filled(&x.r[i].ticker, day_trade(if short { -1. } else { 1. }, i, px, i, c[i], "Close of the entry day", "stop", false), a, xa));
@@ -258,10 +258,10 @@ fn trap(x: &Ctx, from: usize, to: usize, short: bool, tick: f64, true_ref: bool,
     for i in from.max(1)..=to {
         let (hi, lo) = lvl(&b, i);
         if !(b.o[i] <= hi && b.o[i] >= lo) { continue; }
-        let stop = hi + tick;
+        let stop = hi + x.dollars(i, tick);
         if b.h[i] < stop { continue; }
         let (mhi, _) = lvl(&m, i);
-        if skip_both && m.h[i] >= mhi + tick { continue; }
+        if skip_both && m.h[i] >= mhi + x.dollars(i, tick) { continue; }
         let (px, ex) = (b.px(stop), b.px(b.c[i]));
         out.push(Trade { dir: b.s, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: ex, reason: "Close of the entry day".into(),
             entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
@@ -543,14 +543,14 @@ fn tudor_level(x: &Ctx, id: &str, i: usize, d: f64, tick: f64) -> Option<f64> {
     let tr = |k: usize| x.h[i - k].max(x.c[i - k - 1]) - x.l[i - k].min(x.c[i - k - 1]);
     match id {
         "tdnmtt_tj" => (o < lo(1) && (hi(1) >= lo(2) || hi(1) >= lo(3)) && o > lo(1) - tr(1))
-            .then(|| if o <= lo(1) - 0.382 * rng(1) { lo(1) } else { c(1) } + tick),
+            .then(|| if o <= lo(1) - 0.382 * rng(1) { lo(1) } else { c(1) } + x.dollars(i, tick)),
         "tdnmtt_carrie" => {
             let th4 = hi(4).max(c(5));
-            (o <= hi(4) && c(1) < c(2) && th4 > hi(2) && th4 > hi(3) && th4 > hi(5)).then(|| th4 + tick)
+            (o <= hi(4) && c(1) < c(2) && th4 > hi(2) && th4 > hi(3) && th4 > hi(5)).then(|| th4 + x.dollars(i, tick))
         }
         "tdnmtt_meghan" => (tr(1) < tr(3) && (c(1) <= lo(3) || o < lo(3) || o < lo(4)) && (o >= c(1) || o <= lo(1)))
-            .then(|| (o + rng(1)).max(hi(1) + tick)),
-        _ => ((hi(2) < hi(4) || (hi(3) < hi(4) && hi(2) < hi(3))) && c(1) < op(1) && o < hi(2)).then(|| hi(2) + tick),
+            .then(|| (o + rng(1)).max(hi(1) + x.dollars(i, tick))),
+        _ => ((hi(2) < hi(4) || (hi(3) < hi(4) && hi(2) < hi(3))) && c(1) < op(1) && o < hi(2)).then(|| hi(2) + x.dollars(i, tick)),
     }
 }
 

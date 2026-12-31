@@ -41,7 +41,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let adx = dmi(x.r, 10).1;
     let setup = |i: usize| -> bool {
         if i + 1 < n || !cr[i].is_finite() || !adx[i].is_finite() { return false; }
-        c[i] > 5. && v21[i] > 500_000. && cr[i] > xv && x.hv100[i] > 40. && adx[i] > 40. && (i + 1 - n..=i).all(|k| x.h[i] >= x.h[k])
+        x.printed(i, c[i]) > 5. && v21[i] > 500_000. && cr[i] > xv && x.hv100[i] > 40. && adx[i] > 40. && (i + 1 - n..=i).all(|k| x.h[i] >= x.h[k])
     };
     let hit = |i: usize| -> bool { match ex { 1 => cr[i] < 20., 2 => cr[i] < 30., 3 => cr[i] < 40., 4 => c[i] < ma5[i], _ => c[i] < c[i - 1] } };
     let mut out = vec![];
