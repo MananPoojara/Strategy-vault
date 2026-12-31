@@ -1886,11 +1886,12 @@ pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue
     // lane K6, R4 #1026: the book's $1500 stop is a US-dollar amount
     if def.id=="putg_bollinger_a" && !us {return Some(Issue{status:"needs_data",note:format!("The book's $1500 stop is a US-dollar amount on the S&P future, so this card runs on US markets only; {ticker} is not offered.")});}
     // R4 #1082: the same for cmtl2's two US breadth cards
-    let signal=match def.id {"apwms_ma10_nyse"=>"the NYSE Composite","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
+    let signal=match def.id {"apwms_ma10_nyse"|"apwms_osc10_28"=>"the NYSE Composite","apwms_nvi1200"=>"NYSE advances, declines and volume","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
     (!us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is {signal}, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})
 }
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
+    if crate::books::apwms::HALF_HOUR.contains(&def.id) && ticker!="NIFTY 50" {return Some(Issue{status:"needs_data",note:format!("This half-hour rule is ported to NIFTY 50 minute data (the US minutes of the book are not held) and runs on NIFTY 50 only; {ticker} is not offered.")});}
     if def.id=="kftsm_cot_jiler" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("This card reads the S&P 500 futures positions report and runs on SPY only; {ticker} is not offered.")});}
     if def.id=="bscot_cot_ma" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("Briese tests the large-speculator COT crossover on S&P 500 futures; this card runs on SPY only (R4 #799); {ticker} is not offered.")});}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
@@ -3782,7 +3783,7 @@ mod tests {
         let mut admitted:Vec<&str>=all.iter().filter(|d|(crate::books::apta::ADMISSION.reviewed)(d)).map(|d|d.id).collect();
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
-            if d.id=="apwms_ma10_nyse" {continue;} // R4 #814: US only, own test in books/apwms.rs
+            if matches!(d.id,"apwms_ma10_nyse"|"apwms_osc10_28"|"apwms_nvi1200") || apwms::HALF_HOUR.contains(&d.id) {continue;} // R4 #814 / #1304: US only, own test in books/apwms.rs
             assert!(reviewed_cash_rule(d),"{}",d.id);assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246

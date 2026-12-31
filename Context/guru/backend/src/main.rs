@@ -1371,7 +1371,7 @@ fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize, p: &connors::P
         return books::rbhetf::us_start(ctx).map(|f| from.max(f));
     }
     // R4 #967: the card needs the minutes, so its run starts on their first day (a data limit)
-    let from = match ctx.minutes { Some(m) if d.id == books::dobf2::ID => from.max(ctx.r.partition_point(|r| r.date.as_str() < m.first())), _ => from };
+    let from = match ctx.minutes { Some(m) if d.id == books::dobf2::ID || books::apwms::HALF_HOUR.contains(&d.id) => from.max(ctx.r.partition_point(|r| r.date.as_str() < m.first())), _ => from };
     if !d.needs_vix {
         return Some(from);
     }
