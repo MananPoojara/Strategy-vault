@@ -40,7 +40,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pos = Book::new();
     let mut pend: Option<f64> = None;
     for t in from..=to {
-        if let Some(d) = pend.take() { if d == 0.0 { pos.exit(t, x.o[t], "time exit") } else { pos.enter(d, t, x.o[t], "open") } }
+        if let Some(d) = pend.take() { if d == 0.0 { pos.exit_next(t, x.o[t], "time exit") } else { pos.enter(d, t, x.o[t], "open") } }
         if t == to { break; }
         let side = pos.side();
         let sig = if v2[t] > th * v1[t] { 1.0 } else if v2[t] < -th * v1[t] { -1.0 } else { 0.0 };

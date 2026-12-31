@@ -48,7 +48,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if want != 0 && k > 0 {
             let d = want as f64;
             if bk.side() != d {
-                if bk.side() != 0. { bk.exit(s, x.o[s], "opposite signal"); }
+                if bk.side() != 0. { bk.exit_next(s, x.o[s], "opposite signal"); }
                 bk.enter(d, s, x.o[s], "open");
                 hi_run = f64::MIN; lo_run = f64::MAX;
             }

@@ -104,7 +104,7 @@ pub fn next_open(x: &Ctx, from: usize, to: usize, why: &str, mut want: impl FnMu
     let mut pos = Book::new();
     let mut pend: Option<f64> = None;
     for t in from..=to {
-        if let Some(d) = pend.take() { if d == 0.0 { pos.exit(t, x.o[t], why) } else { pos.enter(d, t, x.o[t], "open") } }
+        if let Some(d) = pend.take() { if d == 0.0 { pos.exit_next(t, x.o[t], why) } else { pos.enter(d, t, x.o[t], "open") } }
         if t < to { let d = want(t, pos.side()); if d != pos.side() { pend = Some(d); } }
     }
     pos.done(to, x.c[to])

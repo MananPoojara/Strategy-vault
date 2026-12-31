@@ -75,8 +75,8 @@ struct Ord { up: bool, px: f64, d: f64, exit: bool, why: &'static str }
 fn fill(x: &Ctx, i: usize, pos: &mut Book, ords: &[Ord]) {
     let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
     let act = |pos: &mut Book, z: &Ord, px: f64| {
-        if z.exit { if pos.side() == z.d && pos.entry_bar().is_some_and(|e| e < i) { pos.exit(i, px, z.why); } }
-        else if pos.side() != z.d { pos.enter(z.d, i, px, z.why); }
+        if z.exit { if pos.side() == z.d && pos.entry_bar().is_some_and(|e| e < i) { if z.px.is_nan() { pos.exit_next(i, px, z.why); } else { pos.exit(i, px, z.why); } } }
+        else if pos.side() != z.d { if z.px.is_nan() { pos.exit_next(i, px, "reversed"); } pos.enter(z.d, i, px, z.why); }
     };
     let at_open = |z: &Ord| z.px.is_nan() || if z.up { o >= z.px } else { o <= z.px };
     for ex in [true, false] { for z in ords.iter().filter(|z| z.exit == ex && at_open(z)) { act(pos, z, o); } }

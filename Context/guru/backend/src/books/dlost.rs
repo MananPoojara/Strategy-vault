@@ -387,7 +387,7 @@ fn manage_ep6(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64,
         if s.void { i += 1; continue; } // fill at or beyond the stop: no trade possible
         let e = s.e;
         let mut t = Trade { dir: d, legs: vec![Leg { i, px: e, w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(),
-            entry_kind: "stop", signal_i: od.signal, open: true, exits: s.exits.clone() };
+            entry_kind: "stop", signal_i: to, open: true, exits: s.exits.clone() };
         if s.closed {
             let (sum_w, sum_px): (f64, f64) = t.exits.iter().fold((0.0, 0.0), |a, e| (a.0 + e.2, a.1 + e.1 * e.2));
             t.exit_i = k;

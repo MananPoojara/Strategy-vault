@@ -32,7 +32,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     for t in from..=to {
         if let Some((buy, lv)) = ord.take() {
             if buy { if x.l[t] <= lv { pos.enter(1.0, t, x.o[t].min(lv), "limit"); } }
-            else if lv.is_nan() { pos.exit(t, x.o[t], "Time-based or H2 · next open"); }
+            else if lv.is_nan() { pos.exit_next(t, x.o[t], "Time-based or H2 · next open"); }
             else if x.h[t] >= lv { pos.exit(t, x.o[t].max(lv), "Limit target"); }
         }
         if t >= to || t < 200 || t < 2 { continue; }

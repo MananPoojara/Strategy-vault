@@ -36,7 +36,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
             if s > 0. && l <= stop { pos.exit(i, o.min(stop), "stop"); }
             else if s < 0. && h >= stop { pos.exit(i, o.max(stop), "stop"); }
-            else if (s > 0. && fast[i] < m[i]) || (s < 0. && fast[i] > m[i]) { if let Some((j, px, _)) = fill(i) { pos.exit(j, px, "trend turned"); } }
+            else if (s > 0. && fast[i] < m[i]) || (s < 0. && fast[i] > m[i]) { if let Some((j, px, k)) = fill(i) { if k == "open" { pos.exit_next(j, px, "trend turned"); } else { pos.exit(j, px, "trend turned"); } } }
         }
         if pos.side() != 0. { continue; }
         let (a, b) = (i - 2, i - 1);

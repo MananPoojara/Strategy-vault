@@ -36,7 +36,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     let mut pos = Book::new();
     let (mut exit, mut entry) = (false, 0.);
     for t in from..=to {
-        if std::mem::take(&mut exit) { pos.exit(t, o[t], "EMA cross back"); }
+        if std::mem::take(&mut exit) { pos.exit_next(t, o[t], "EMA cross back"); }
         if entry != 0. { pos.enter(entry, t, o[t], "open"); entry = 0.; }
         if t == to || t == 0 { continue; }
         let d = pos.side();

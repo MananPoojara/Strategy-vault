@@ -39,7 +39,7 @@ pub fn reach(x: &Ctx, i: usize, z: &Ord) -> Option<(u8, f64)> {
 /// Bar i: a market exit fills at the open; then the first still-valid order the price reaches fills (one per bar): by leg,
 /// and on one leg the price nearer the open first (ties: the order listed first).
 pub fn bar(pos: &mut Book, x: &Ctx, i: usize, ords: &[Ord]) {
-    for z in ords { if z.exit && z.k == K::Mkt && pos.side() == -z.d { pos.exit(i, x.o[i], "market exit at the open"); } }
+    for z in ords { if z.exit && z.k == K::Mkt && pos.side() == -z.d { pos.exit_next(i, x.o[i], "market exit at the open"); } }
     let mut best: Option<(u8, f64, f64, Ord)> = None;
     for z in ords {
         if z.exit && (z.k == K::Mkt || pos.side() != -z.d) { continue; }

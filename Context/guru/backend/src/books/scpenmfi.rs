@@ -66,7 +66,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     for i in from..=to {
         match pend.take() {
             Some(true) => { pos.enter(1.0, i, x.o[i], "open"); stop = x.o[i] * (1.0 - st / 100.0); }
-            Some(false) => pos.exit(i, x.o[i], "RSI(5) exit"),
+            Some(false) => pos.exit_next(i, x.o[i], "RSI(5) exit"),
             None => {}
         }
         if pos.side() > 0.0 && x.l[i] <= stop { pos.exit(i, x.o[i].min(stop), "5% stop"); }

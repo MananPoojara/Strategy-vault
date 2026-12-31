@@ -125,7 +125,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let s = signals(id, x, p);
     let mut pos = Book::new();
     let flat = id.starts_with("scpee_tii") && p.get("flat").copied().unwrap_or(0.) >= 0.5;
-    for t in from..to { if s[t] != 0. { pos.enter(s[t], t + 1, x.o[t + 1], "next open"); } else if flat { pos.exit(t + 1, x.o[t + 1], "TII between the levels"); } }
+    for t in from..to { if s[t] != 0. { pos.enter(s[t], t + 1, x.o[t + 1], "next open"); } else if flat { pos.exit_next(t + 1, x.o[t + 1], "TII between the levels"); } }
     Some(pos.done(to, x.c[to]))
 }
 

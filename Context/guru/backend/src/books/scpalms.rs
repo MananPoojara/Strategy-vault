@@ -53,7 +53,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let mut pos = Book::new();
     let mut pend = false;
     for t in from..=to {
-        if let Some(e) = pos.entry_bar() { if t - e == 3 { pos.exit(t, x.o[t], "3-bar hold"); } }
+        if let Some(e) = pos.entry_bar() { if t - e == 3 { pos.exit_next(t, x.o[t], "3-bar hold"); } }
         if pend { pend = false; if pos.side() == 0. { pos.enter(-1., t, x.o[t], "open"); } }
         if t < to && t >= 1 && pos.side() == 0. && setup(t - 1) && x.l[t] < x.l[t - 1] && st[t - 1] < 80. { pend = true; }
     }

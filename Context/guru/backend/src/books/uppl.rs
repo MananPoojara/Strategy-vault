@@ -68,7 +68,7 @@ struct Setup { ph: f64, pl: f64, s: usize }
 
 fn sma(c: &[f64], t: usize, n: usize) -> f64 { c[t + 1 - n..=t].iter().sum::<f64>() / n as f64 }
 fn finish(p: &Pos, k: usize, px: f64, why: &str, open: bool) -> Trade {
-    Trade { dir: p.dir, legs: vec![Leg { i: p.e, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: p.sig, open, exits: vec![] }
+    Trade { dir: p.dir, legs: vec![Leg { i: p.e, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: k, open, exits: vec![] }
 }
 
 /// Slope of the least-squares line of the closes over `n` days ending at `t`, the last residual and the residuals' standard deviation.
@@ -96,7 +96,7 @@ fn ma18(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let mut last: (f64, usize) = (0., 0); // direction and day of the last exit
     for t in from.max(n.max(20) + 1)..=to {
         if let Some((why, dir, stop)) = order.take() {
-            if let Some((q, _)) = pos.take() { last = (q.dir, t); out.push(finish(&q, t, o[t], why, false)); }
+            if let Some((q, _)) = pos.take() { last = (q.dir, t); out.push(Trade { signal_i: t - 1, ..finish(&q, t, o[t], why, false) }); }
             if dir != 0. { pos = Some((Pos { dir, e: t, px: o[t], ext: stop, armed: false, below: 0, sig: t - 1 }, stop)); }
         }
         if t == to { break; }
@@ -137,7 +137,7 @@ fn pullback(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let mut exit: Option<&'static str> = None;
     let (mut trend, mut armed) = (0., false);
     for t in from.max(n.max(ma).max(19) + 1)..=to {
-        if let Some(why) = exit.take() { if let Some(q) = pos.take() { out.push(finish(&q, t, o[t], why, false)); } }
+        if let Some(why) = exit.take() { if let Some(q) = pos.take() { out.push(Trade { signal_i: t - 1, ..finish(&q, t, o[t], why, false) }); } }
         if pos.is_none() && armed {
             let level = sma(c, t - 1, ma);
             let stop = (t - n..t).map(|i| if trend > 0. { l[i] } else { h[i] }).fold(trend * f64::MAX, |a, v| if trend > 0. { a.min(v) } else { a.max(v) });
@@ -163,7 +163,7 @@ fn weekday_bias(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     for t in from.max(1261)..=to {
         let (a, b) = (up(t, 161), up(t, 1260));
         let dir = if a >= share && b >= share { 1. } else if a <= 1. - share && b <= 1. - share { -1. } else { continue };
-        out.push(Trade { dir, legs: vec![Leg { i: t, px: x.o[t], w: 1. }], exit_i: t, exit_px: x.c[t], reason: "day close".into(), entry_kind: "open", signal_i: t - 1, open: false, exits: vec![] });
+        out.push(Trade { dir, legs: vec![Leg { i: t, px: x.o[t], w: 1. }], exit_i: t, exit_px: x.c[t], reason: "day close".into(), entry_kind: "open", signal_i: t, open: false, exits: vec![] });
     }
     out
 }
@@ -206,7 +206,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         if t < start { continue; }
         if ![o[t], h[t], l[t], c[t]].iter().all(|v| v.is_finite()) { continue; }
-        if let Some(why) = exit_next.take() { if let Some(q) = pos.take() { out.push(finish(&q, t, o[t], why, false)); } }
+        if let Some(why) = exit_next.take() { if let Some(q) = pos.take() { out.push(Trade { signal_i: t - 1, ..finish(&q, t, o[t], why, false) }); } }
         if let Some((dir, s)) = flip.take() {
             let ext = if dir > 0. { s.pl } else { s.ph };
             if pos.is_none() && dir * (o[t] - ext) > 0. && !(max_risk > 0. && (o[t] - ext).abs() / o[t] * 100. > max_risk) { pos = Some(Pos { dir, e: t, px: o[t], ext, armed: false, below: 0, sig: t - 1 }); }

@@ -58,7 +58,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     for i in (from + 1).max(2)..=to {
         let t = i - 1;
         let (up, dn) = (e3[t] > s13[t], e3[t] < s13[t]);
-        if (pos.side() > 0. && dn) || (pos.side() < 0. && up) { pos.exit(i, x.o[i], "EMA3 crossed back over SMA13 · next open"); }
+        if (pos.side() > 0. && dn) || (pos.side() < 0. && up) { pos.exit_next(i, x.o[i], "EMA3 crossed back over SMA13 · next open"); }
         if r[t] > 50. && r[t - 1] < 50. && up && m[t] > sg[t] { pos.enter(1., i, x.o[i], "open"); }
         else if r[t] < 50. && r[t - 1] > 50. && dn && m[t] < sg[t] { pos.enter(-1., i, x.o[i], "open"); }
     }

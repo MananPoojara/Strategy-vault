@@ -43,7 +43,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let res = if hit_stop { let gap = (q.d > 0. && o[j] <= q.stop) || (q.d < 0. && o[j] >= q.stop); Some((if gap { o[j] } else { q.stop }, if q.moved { "stop at entry" } else { "stop" })) }
                     else if (q.d > 0. && h[j] >= q.tgt) || (q.d < 0. && l[j] <= q.tgt) { let gap = (q.d > 0. && o[j] >= q.tgt) || (q.d < 0. && o[j] <= q.tgt); Some((if gap { o[j] } else { q.tgt }, "target")) }
                     else if j >= q.expiry { Some((c[j], "time")) } else { None };
-                if let Some((px, why)) = res { out.push(mk(q.d, q.e, q.ep, "open", j, px, why, false, q.sig)); pos = None; }
+                if let Some((px, why)) = res { out.push(mk(q.d, q.e, q.ep, "open", j, px, why, false, j)); pos = None; }
                 else if !q.moved && ((q.d > 0. && h[j] > q.b) || (q.d < 0. && l[j] < q.b)) { q.moved = true; q.stop = q.ep; }
             }
         }
@@ -93,7 +93,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let stop = if bearish { h[cc.0] } else { l[cc.0] };
         ord = Some(Ord { d, trig, stop, expiry, sig: j, tgt, b: cb });
     }
-    if let Some(q) = pos { out.push(mk(q.d, q.e, q.ep, "open", to, c[to], "open", true, q.sig)); }
+    if let Some(q) = pos { out.push(mk(q.d, q.e, q.ep, "open", to, c[to], "open", true, to)); }
     Some(out)
 }
 

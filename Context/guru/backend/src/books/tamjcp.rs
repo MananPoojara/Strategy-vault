@@ -582,11 +582,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if s != 0. && i >= held_from {
             let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
             if person && s * (x.c[i] - stop) < 0. { pos.exit(i, x.c[i], "close beyond the extreme"); }
-            else if person && s * (x.c[i] - m[i]) < 0. && s * (x.c[i - 1] - m[i - 1]) >= 0. { if let Some((j, px, _)) = fill(i) { pos.exit(j, px, "trend turned"); } }
+            else if person && s * (x.c[i] - m[i]) < 0. && s * (x.c[i - 1] - m[i - 1]) >= 0. { if let Some((j, px, k)) = fill(i) { if k == "open" { pos.exit_next(j, px, "trend turned"); } else { pos.exit(j, px, "trend turned"); } } }
             else if person {}
             else if s > 0. && l <= stop { pos.exit(i, o.min(stop), "stop"); }
             else if s < 0. && h >= stop { pos.exit(i, o.max(stop), "stop"); }
-            else if (s > 0. && x.c[i] < m[i] && x.c[i - 1] >= m[i - 1]) || (s < 0. && x.c[i] > m[i] && x.c[i - 1] <= m[i - 1]) { if let Some((j, px, _)) = fill(i) { pos.exit(j, px, "trend turned"); } }
+            else if (s > 0. && x.c[i] < m[i] && x.c[i - 1] >= m[i - 1]) || (s < 0. && x.c[i] > m[i] && x.c[i - 1] <= m[i - 1]) { if let Some((j, px, k)) = fill(i) { if k == "open" { pos.exit_next(j, px, "trend turned"); } else { pos.exit(j, px, "trend turned"); } } }
         }
         if pos.side() != 0. { continue; }
         let (up, dn) = if person {
