@@ -2,8 +2,8 @@
 //! + 19). Reading: claude-continuation-20261020/authors/kbrown (agents/trendtrading/methods.json, admission/tt_ref.py).
 //! Live: the 32-day close-only Donchian long/flat rule the book tests in Ch.7 (p.187-193) and the all-time-high breakout
 //! with a 96% fixed stop and a 32-day-low exit (p.167-168). Held: Bollinger and generic stochastic rules (N not given),
-//! the NASDAQ Composite pilots and filter (series not held), the stochastic-average basket (book's coal stocks gone),
-//! the S&P rotation (two-instrument switch), the 8-day peak breakout and the INTC/KLAC pair (see authors/kbrown notes).
+//! the NASDAQ Composite filter, the stochastic-average basket (book's coal stocks gone), the 8-day peak breakout and
+//! the INTC/KLAC pair (see authors/kbrown notes). The S&P rotation is `kbttm_rotation` (books/rotation.rs, R4 #1259).
 //! Book: NASDAQ Composite, XOI and UTY indices and US stocks; indices, ETFs and US/India stocks here are a declared
 //! application.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
