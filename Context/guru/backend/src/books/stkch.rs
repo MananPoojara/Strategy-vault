@@ -82,6 +82,14 @@ fn holiday9(g: i64) -> bool {
     pres == g || election == g || ny == g || holidays(y).iter().chain(holidays(y - 1).iter()).any(|&(_, d)| d == g)
 }
 
+/// Leizman's five among the nine: Good Friday, Memorial Day, July 4, Christmas, New Year's (the other four are excluded by date).
+fn holiday5(g: i64) -> bool {
+    use crate::books::mzwws::{holidays, wday, Hol};
+    let y = 1970 + g / 365;
+    let ny = |y: i64| { let j = crate::books::mzwws::dnum(y, 1, 1); if wday(j) == 6 { j + 1 } else { j } };
+    (y - 1..=y + 1).any(|y| ny(y) == g || holidays(y).iter().any(|&(k, d)| d == g && matches!(k, Hol::Easter | Hol::Memorial | Hol::July4 | Hol::Christmas)))
+}
+
 fn days(d: &str) -> i64 {
     let (y, m, dd): (i64, i64, i64) = (d[0..4].parse().unwrap_or(1970), d[5..7].parse().unwrap_or(1), d[8..10].parse().unwrap_or(1));
     let y2 = if m <= 2 { y - 1 } else { y };
@@ -317,7 +325,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
                             p("wk", "Previous week: 0 = calendar week (book); 1 = prior 5 bars", 0., 0., 1., 1.),
                             p("mode", "0 = sell and sell short (book); 1 = sell only", 0., 0., 1., 1.)],
         "stkch_preholiday" => vec![p("days", "Buy this many trading days before the holiday (article: one or two; 2 = vault reading)", 2., 1., 2., 1.),
-                                   p("fill", "Entry: 0 = the open (vault reading, GE example); 1 = the close (VOYN example)", 0., 0., 1., 1.)],
+                                   p("fill", "Entry: 0 = the open (vault reading, GE example); 1 = the close (VOYN example)", 0., 0., 1., 1.),
+                                   p("five", "Leizman p.37 (a tendency, not a tested system): 1 = only New Year's, Good Friday, Memorial Day, July 4 and Christmas, sold at the close of the last session before the holiday", 0., 0., 1., 1.)],
         "stkch_murphy_macd" => vec![p("fast", "MACD fast EMA (collection: 12)", 12., 2., 50., 1.), p("slow", "MACD slow EMA (collection: 26)", 26., 5., 100., 1.),
                                     p("sig", "Signal line EMA of MACD (collection: 9)", 9., 2., 30., 1.),
                                     p("wk", "Weekly precedence: 1 = weekly signal filters and closes (vault reading); 0 = daily signals alone", 1., 0., 1., 1.),
@@ -353,18 +362,20 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "stkch_preholiday" => {
             let (back, at_close) = (g("days").round().clamp(1., 2.) as usize, g("fill") >= 0.5);
+            let five = g("five") >= 0.5;
             let dn: Vec<i64> = x.r.iter().map(|r| days(&r.date)).collect();
             let india = crate::nse_holidays::is_india(x); // R4 #364: NSE closures derived from the NIFTY 50 bars replace the nine US holidays
             let mut out = vec![];
             let mut busy_until = 0usize;
             for i in 1..n {
                 // the last trading day before a closed weekday that is one of the nine holidays
-                if i + 1 >= n || !(dn[i] + 1..dn[i + 1]).any(|g| crate::books::mzwws::wday(g) < 5 && if india { crate::nse_holidays::closures().binary_search(&g).is_ok() } else { holiday9(g) }) { continue; }
+                if i + 1 >= n || !(dn[i] + 1..dn[i + 1]).any(|g| crate::books::mzwws::wday(g) < 5 && if india { crate::nse_holidays::closures().binary_search(&g).is_ok() } else { holiday9(g) && (!five || holiday5(g)) }) { continue; }
                 if i + 1 < back { continue; }
                 let e = i + 1 - back;
                 if e < from || e > to || e < busy_until { continue; }
                 let mut t = mk(1., e, if at_close { x.c[e] } else { x.o[e] }, e, if at_close { "close" } else { "open" });
-                if i + 1 <= to { out.push(fin(t, i + 1, x.o[i + 1], i + 1, "first open after the holiday")); busy_until = i + 1; }
+                if five && i <= to { out.push(fin(t, i, x.c[i], i, "close before the holiday")); busy_until = i + 1; }
+                else if i + 1 <= to { out.push(fin(t, i + 1, x.o[i + 1], i + 1, "first open after the holiday")); busy_until = i + 1; }
                 else { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); busy_until = usize::MAX; }
             }
             out
@@ -579,6 +590,10 @@ mod tests {
         let one: Params = [("days".to_string(), 1.), ("fill".to_string(), 1.)].into_iter().collect();
         let t = run("stkch_preholiday", &x, 0, 5, &one).unwrap();
         assert_eq!(t.iter().map(|t| (t.legs[0].i, t.legs[0].px, t.exit_i)).collect::<Vec<_>>(), vec![(3, 13.5, 4)]);
+        let five: Params = [("five".to_string(), 1.)].into_iter().collect();
+        let t = run("stkch_preholiday", &x, 0, 5, &five).unwrap();
+        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.exit_i, t.exit_px, t.signal_i)).collect::<Vec<_>>(), vec![(2, 3, 13.5, 3)]);
+        assert!(holiday5(days("2000-04-21")) && holiday5(days("2000-05-29")) && holiday5(days("2001-12-25")) && !holiday5(days("2000-02-21")) && !holiday5(days("2000-09-04")));
         assert!(holiday9(days("2000-02-21")) && holiday9(days("1972-11-07")) && holiday9(days("2006-01-02")) && !holiday9(days("2000-01-17")));
     }
 }

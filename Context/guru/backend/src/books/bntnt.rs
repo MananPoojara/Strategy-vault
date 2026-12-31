@@ -46,10 +46,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == BREAKOUT { return Some((BREAKOUT, "Naked Trader · breakouts", "breakout")); }
     CALENDAR.iter().find(|c| c.0 == id).map(|c| (c.0, "Naked Trader · times of the year", "calendar")) }
-pub fn params(_id: &str) -> Option<Vec<crate::connors::ParamDef>> { None }
+pub fn params(id: &str) -> Option<Vec<crate::connors::ParamDef>> {
+    (id == BREAKOUT).then(|| vec![crate::connors::ParamDef { key: "level", label: "Stop: 0 = 10% below the buying price; 1 = at the broken 52-week high (Leizman, Short-Term Trading p.149)", def: 0., min: 0., max: 1., step: 1. }])
+}
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
-    if id == BREAKOUT { return (from < to && to < x.r.len()).then(|| breakout(x, from, to)); }
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == BREAKOUT { return (from < to && to < x.r.len()).then(|| breakout(x, from, to, p.get("level").is_some_and(|&v| v >= 0.5))); }
     let &(_, dir, ein, before, xin, xyear, xbefore, label) = CALENDAR.iter().find(|c| c.0 == id)?;
     if from >= to || to >= x.r.len() { return None; }
     let n = x.r.len();
@@ -75,15 +77,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
 }
 
 /// Buy a close above the previous 252 highs; stop fixed 10% under the buying price, from the next day.
-fn breakout(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn breakout(x: &Ctx, from: usize, to: usize, level: bool) -> Vec<Trade> {
+    let top = |t: usize| x.h[t - 252..t].iter().copied().fold(f64::MIN, f64::max);
     let mut out = Vec::new();
     let mut held: Option<usize> = None;
     let trade = |e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir: 1.0, legs: vec![Leg { i: e, px: x.c[e], w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
     for t in from.max(252)..=to {
         if let Some(e) = held {
-            let stop = 0.9 * x.c[e];
-            if x.l[t] <= stop { out.push(trade(e, t, x.o[t].min(stop), "10% stop", false)); held = None; }
-        } else if t < to && x.c[t] > x.h[t - 252..t].iter().copied().fold(f64::MIN, f64::max) {
+            let stop = if level { top(e) } else { 0.9 * x.c[e] };
+            if x.l[t] <= stop { out.push(trade(e, t, x.o[t].min(stop), if level { "stop at the broken 52-week high" } else { "10% stop" }, false)); held = None; }
+        } else if t < to && x.c[t] > top(t) {
             held = Some(t);
         }
     }
