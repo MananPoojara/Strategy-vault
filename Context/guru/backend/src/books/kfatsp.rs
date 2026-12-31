@@ -182,6 +182,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 pub const POLICY_TEXT: &str = "Kaufman, Alpha Trading (2011), Chapter 3: the stochastic-difference stock pairs (airlines, home builders) on the two-leg spread engine (books::kfatsp): two actual US stocks read from the vault basket files on the SPY calendar (SPY is the calendar and the benchmark, never a stand-in). American Airlines is not held. UNVERIFIED.";
 
+/// Contract size in its own currency on `date`. The market table leaves the CAC, DAX, FTSE and Gilt sizes blank (no US$ rule
+/// used them); the exchange sizes are EUR 10, EUR 25, GBP 10 and GBP 1,000 a point.
+fn point(m: &crate::futures::Market, date: &str) -> Option<f64> {
+    let v = m.usd.iter().rev().find(|(d, _)| *d <= date)?.1;
+    if v.is_finite() { return Some(v); }
+    match m.sym { "&FCE" | "&LFT" => Some(10.), "&FDAX" => Some(25.), "&LLG" => Some(1_000.), _ => None }
+}
 fn num(p: &Params, k: &str, d: f64) -> f64 { p.get(k).copied().filter(|v| v.is_finite()).unwrap_or(d) }
 pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<crate::connors::Trade>> { None }
 pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
@@ -236,7 +243,7 @@ fn stress_trade(x: &Ctx, a: (&str, &str), b: (&str, &str), fut: bool, set: Stres
     let (fxa, fxb) = (fx(a.1)?, fx(b.1)?);
     // US$ per point on bar i: the contract's multiplier in its own currency times that currency's future
     let money = |m: &crate::futures::Market, fx: Option<&[f64]>, i: usize| {
-        let local = m.usd.iter().rev().find(|(d, _)| *d <= x.r[i].date.as_str()).map(|(_, v)| *v)?;
+        let local = point(m, x.r[i].date.as_str())?;
         Some(local * fx.map_or(Some(1.), |s| Some(s[i]).filter(|v| v.is_finite() && *v > 0.))?)
     };
     let (ua, ub) = (|i: usize| money(ma, fxa, i), |i: usize| mb.map_or(Some(1.), |m| money(m, fxb, i)));
@@ -365,7 +372,7 @@ fn neutral(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<
                 let pick = |v: &[f64]| d[at.saturating_sub(n + 1)..=at].iter().map(|&j| v[j]).collect::<Vec<_>>();
                 let (h, l, c) = (pick(high[m]), pick(low[m]), pick(close[m]));
                 let range = atr(&h, &l, &c, c.len() - 1, n).filter(|v| *v > 0.).ok_or_else(|| format!("calculation_unavailable: no true range for {}", names[m]))?;
-                let usd = market[m].usd.iter().rev().find(|(d, _)| *d <= x.r[e].date.as_str()).map(|v| v.1)
+                let usd = point(market[m], x.r[e].date.as_str())
                     .and_then(|v| Some(v * fx[m].map_or(Some(1.), |s| Some(s[e]).filter(|v| v.is_finite() && *v > 0.))?))
                     .ok_or_else(|| format!("needs_data: no US$ value of a {} point on {}", names[m], x.r[e].date))?;
                 legs.push(Leg { qty: sign * 1000. / (range * usd), px: close[m], base: raw[m], mult: usd });
