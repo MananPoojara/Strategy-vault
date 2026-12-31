@@ -185,7 +185,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if x.c[t] > pat.top { if pos.is_none() { next_open = Some((t, *pat)); } order = None; }
                 else if x.c[t] < pat.bottom { order = None; }
             } else if !*broke {
-                if x.c[t] < pat.bottom { *broke = true; } else if x.c[t] > pat.top { order = None; }
+                if x.c[t] < pat.bottom { *broke = true; if x.l[t] < pat.bottom * 0.9 { order = None; } } else if x.c[t] > pat.top { order = None; }
             } else if x.l[t] < pat.bottom * 0.9 { order = None; }
             else if x.c[t] > pat.top { if pos.is_none() { next_open = Some((t, *pat)); } order = None; }
         }
@@ -206,7 +206,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         Kind::Ugly => (from_i..=t).any(|i| x.c[i] > pat.top || x.c[i] < pat.bottom),
                         _ => (from_i..=t).any(|i| x.h[i] >= pat.level(i) || x.c[i] < pat.bottom),
                     };
-                    if !broken && pos.is_none() { order = Some((t, pat, k == Kind::Busted && (from_i..=t).any(|i| x.c[i] < pat.bottom))); }
+                    // busted: the bars already past must not have closed above the top, or fallen 10% once below the bottom
+                    let mut down_out = false;
+                    let dead = k == Kind::Busted && !(from_i..=t).all(|i| { down_out |= x.c[i] < pat.bottom; x.c[i] <= pat.top && !(down_out && x.l[i] < pat.bottom * 0.9) });
+                    if !broken && !dead && pos.is_none() { order = Some((t, pat, down_out)); }
                 }
             }
         }
@@ -249,14 +252,14 @@ mod tests {
         assert_eq!(first("vgcp_rectangle", &[20., 30., 25., 30., 25., 33.]), Some(30.6));
         assert_eq!(first("vgcp_rect_prethrowback", &[20., 30., 25., 30., 25., 33.]), Some(30.6));
         assert_eq!(first("vgcp_asc_triangle", &[20., 30., 24., 30., 27., 33.]), Some(30.6));
-        assert!(first("vgcp_desc_triangle", &[20., 30., 25., 28., 25., 33.]).is_some_and(|v| v < 28.0));
-        assert!(first("vgcp_sym_triangle", &[20., 30., 24., 28., 26., 33.]).is_some_and(|v| v < 28.0));
+        assert!(first("vgcp_desc_triangle", &[20., 30., 25., 28., 25., 26., 33.]).is_some_and(|v| v < 28.0));
+        assert!(first("vgcp_sym_triangle", &[20., 30., 24., 28., 26., 26.2, 33.]).is_some_and(|v| v < 28.0));
         assert_eq!(first("vgcp_rectangle", &[20., 30., 24., 30., 27., 33.]), None);
     }
     #[test]
     fn triple_bottom_ugly_double_bottom_and_busted_breakout() {
         assert_eq!(first("vgcp_triple_bottom", &[35., 30., 25., 29., 25., 28., 25., 33.]), Some(29.8));
-        assert!(first("vgcp_ugly_double_bottom", &[35., 25., 20., 24., 22., 28.]).is_some_and(|v| v > 24.1));
+        assert!(first("vgcp_ugly_double_bottom", &[35., 25., 20., 24., 22., 23., 28.]).is_some_and(|v| v > 24.1));
         // the rectangle breaks down under 10 percent, then closes above its top
         assert!(first("vgcp_busted_down", &[20., 30., 25., 30., 25., 30., 24., 33.]).is_some_and(|v| v > 30.1));
         assert_eq!(first("vgcp_busted_down", &[20., 30., 25., 30., 25., 30., 20., 33.]), None);
