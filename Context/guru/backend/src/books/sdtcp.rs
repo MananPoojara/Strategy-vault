@@ -23,7 +23,7 @@ const PATTERNS: [&str; 20] = ["sdtcp_3lpb", "sdtcp_market_structure", "sdtcp_bar
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! common { () => { " One position at a time; exits are tested from the bar after the entry bar (daily bars cannot show the order of moves inside the entry bar); when a stop and a target are both inside one bar, the stop is taken. Stop entries fill at the level or at the open when the bar gaps through it; the same for stop exits and targets. One tick = 0.01 on US prices, 0.05 on NSE. The book's examples are Russell 2000 e-mini tick charts and daily/weekly US stocks ('any time-frame'): daily ETFs, US/India indices and stocks are a declared application. No printed results. The book's other patterns have their own cards or are not yet coded." } }
-const NBAR: &str = concat!("[Declared readings] A new-low bar = a low below the lowest low of the 21 bars before it ('at least a 21-bar new high and new-low'); the setup = a streak of at least 3 such bars in a row ('at least 3 new highs or 3 new lows successively'), the whole streak counted. Buy stop one tick above the high of the last new-low bar, valid on the next bar only ('After an exhaustion move, enter a long one tick ... above the last falling bar's high'). Stop one tick below the lowest low of the streak; target = entry + 62% of the streak's range (highest high to lowest low of its bars; 'a target 62% to 100%'; 100% is an option). Short mirror on new-high streaks; long only is an option; when a bar ends both streaks the long setup is used.", common!());
+const NBAR: &str = concat!("[Declared readings] A new-low bar = a low below the lowest low of the 21 bars before it ('at least a 21-bar new high and new-low'); the setup = a streak of at least 3 such bars in a row ('at least 3 new highs or 3 new lows successively'), the whole streak counted. Buy stop one tick above the high of the last new-low bar, live for the next 3 bars (p.xix: 'valid for the next 3 to 5 bars'; setting 1 to 5) and replaced by a newer setup; it is not cancelled by price moving past the stop level before the fill ('After an exhaustion move, enter a long one tick ... above the last falling bar's high'). Stop one tick below the lowest low of the streak; target = entry + 62% of the streak's range (highest high to lowest low of its bars; 'a target 62% to 100%'; 100% is an option). Short mirror on new-high streaks; long only is an option; when a bar ends both streaks the long setup is used.", common!());
 const NR7: &str = concat!("[Declared readings] NR7 = a daily range narrower than each of the 6 days before; inside day = high below the previous high and low above the previous low (p.32). 'enter a long trade on the next day if the price trades 10 cents above the previous days high or enter a short if the price trades 10 cents below the previous days' low' (the GOOG daily version, p.34): 0.10 above or below, the next day only; a day that trades both levels is skipped (the order is unknown on daily bars). 'Trade stops are placed on the other end of NR7ID against the trade'; 'should be closed within 1-3 bars (days)': out at the close of the 3rd day counting the entry day (1 and 2 are options). The ORB version (10-bar open-to-high/low distances) is not coded.", common!());
 const LPB: &str = "[Declared readings] Three line break drawn on daily closes (a new box on a close beyond the last box; a reversal only on a close beyond the last three boxes). A trade is taken on the close that draws a reversal box, at that close (the box edge); a stop order beyond the box is not used because 5 to 10% of its trades also reached the stop on the entry day, an order daily bars cannot show. Stop one tick beyond the other end of that box; target twice the box length from the entry. Both sides. One position at a time; when a stop and a target are both inside one bar, the stop is taken. One tick = 0.01 on US prices, 0.05 on NSE.";
 const MS: &str = "[Declared readings] Market Structure Low: a close below the 20 closes before it (the downtrend test, not printed), then a lower close, then a higher close. Long on the first close within the next 3 bars above the highest close of the three candles (p.14; the p.17 trigger, the third candle's high, is a setting), at that close. The structure is dropped if price trades below its low first. Stop one tick below the structure's low; out on the close that triggers the opposite (High) structure, which also reverses the trade. No 'key level' filter. When a bar opens beyond the stop the exit is at the open. One tick = 0.01 on US prices, 0.05 on NSE.";
@@ -185,7 +185,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "sdtcp_gartley" | "sdtcp_bat" | "sdtcp_butterfly" | "sdtcp_crab" =>
             Some(vec![swing(), p("rtol", "Band around a single printed ratio (0.05)", 0.05, 0., 0.2, 0.01)]),
         "sdtcp_nbar" => Some(vec![p("min", "New-low (new-high) bars in a row, at least (3)", 3., 2., 10., 1.),
-            p("pct", "Target, % of the run's range (62; up to 100)", 62., 20., 100., 1.), p("side", "1 = long only (default 0: long and short)", 0., 0., 1., 1.)]),
+            p("pct", "Target, % of the run's range (62; up to 100)", 62., 20., 100., 1.), p("side", "1 = long only (default 0: long and short)", 0., 0., 1., 1.),
+            p("life", "Bars the entry order stays live (3; 3-5 printed, 1 = next bar only)", 3., 1., 5., 1.)]),
         "sdtcp_nr7id" => Some(vec![p("off", "Entry offset beyond the NR7ID bar (0.10 = '10 cents')", 0.10, 0., 5., 0.05),
             p("days", "Close the trade at the close of this day, entry day = 1 (3; 1-3)", 3., 1., 3., 1.)]),
         "sdtcp_donchian" => Some(vec![p("mult", "Target in ATR(14) from the entry (2; 1.5 option)", 2., 1., 4., 0.5)]),
@@ -215,6 +216,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     // position: (dir, entry bar, entry price, stop, target, last bar)
     let mut pos: Option<(f64, usize, f64, f64, Option<f64>, Option<usize>)> = None;
     let mut out = vec![];
+    // sdtcp_nbar: the last bar the pending order is live on (p.xix "valid for the next 3 to 5 bars"); the other two cards: the next bar
+    let mut until = 0;
     let new_low = |k: usize| k >= 21 && l[k] < l[k - 21..k].iter().copied().fold(f64::INFINITY, f64::min);
     let new_high = |k: usize| k >= 21 && h[k] > h[k - 21..k].iter().copied().fold(f64::NEG_INFINITY, f64::max);
     for i in from..=to {
@@ -228,7 +231,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if id == "sdtcp_donchian" { let m = g("mult") * a[i - 1]; q.4 = Some(if q.0 > 0. { q.2 + m } else { q.2 - m }); }
             }
         }
-        pend = None;
+        if id != "sdtcp_nbar" || pos.is_some() || i >= until { pend = None; }
         if let Some((d, e, ep, stp, tg, _)) = pos {
             if i > e {
                 // R4 #934: a target the open has passed fills at the open, before the stop
@@ -256,6 +259,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                             let hi = h[run.clone()].iter().copied().fold(f64::NEG_INFINITY, f64::max);
                             let lo = l[run].iter().copied().fold(f64::INFINITY, f64::min);
                             pend = Some((d, (h[i] + tick, l[i] - tick), (lo - tick, hi + tick), Some(pct * (hi - lo))));
+                            until = i + g("life").round().max(1.) as usize;
                             break;
                         }
                     }
@@ -866,6 +870,16 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("sdtcp_donchian", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (25, 101., 26, 110.));
+    }
+    #[test]
+    fn nbar_order_lives_three_bars() {
+        // 25 quiet bars, three new lows, a quiet bar, then the bar that trades above the last falling bar's high
+        let mut b = vec![(100., 101., 99., 100.); 25];
+        b.extend([(100., 100., 98., 98.5), (98.5, 98.8, 97., 97.5), (97.5, 97.8, 96., 96.5), (96.5, 97.5, 96.2, 97.), (97., 98.5, 96.8, 98.), (98., 98.2, 97.5, 98.)]);
+        let r = rows(&b);
+        let x = Ctx::new(&r, &r, &[]);
+        let at = |life: f64| run("sdtcp_nbar", &x, 0, r.len() - 1, &Params::from([("life".to_string(), life)])).unwrap().first().map(|z| z.legs[0].i);
+        assert_eq!((at(1.), at(3.)), (None, Some(29)));
     }
     #[test]
     fn nr7id_breakout_stop_and_time_exit() {
