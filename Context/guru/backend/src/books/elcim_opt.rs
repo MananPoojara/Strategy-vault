@@ -1,4 +1,4 @@
-//! Elder, "Come Into My Trading Room" (2002), pp.209-213: writing far out-of-the-money options. R4 #1180 (row 2504), with the
+//! Elder, "Come Into My Trading Room" (2002), book pp.198-202 (pdf 209-213): writing far out-of-the-money options. R4 #1180 (row 2504), with the
 //! exits of Angell (R4 #1214, rows 4528, 4530, 4531) as options. Real option quotes only. Lane K6.
 //! Reference: authors/conv-1123/k6-elopt/ref_elopt.py.
 use crate::books::elcim::{ema, weekly};
@@ -13,9 +13,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: WRITE, name: "Write far out-of-the-money puts in an uptrend, calls in a downtrend", group: "Ch 6 · Writing options", session: 0,
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: crate::books::elcim::BOOK,
         rules: &[
-            "E|\"When the trend is up, sell the hope that it will turn down, and when it's down, sell the hope it'll turn up. Do not write options when markets are flat and Bollinger bands are tight\" (p.211)",
-            "F|\"Estimate how far, with a generous safety margin, the market would have to move in order to change its trend, and write an option beyond that zone\"; \"no more than two months to the expiration\" (pp.211-212)",
-            "X|\"Set a stop on the underlying stock, future, or index and not on the price of your option. Buy back that option if the underlying security reaches your stop level\" (p.212); otherwise it expires",
+            "E|\"When the trend is up, sell the hope that it will turn down, and when it's down, sell the hope it'll turn up. Do not write options when markets are flat and Bollinger bands are tight\" (p.200)",
+            "F|\"Estimate how far, with a generous safety margin, the market would have to move in order to change its trend, and write an option beyond that zone\"; \"no more than two months to the expiration\" (pp.200-201)",
+            "X|\"Set a stop on the underlying stock, future, or index and not on the price of your option. Buy back that option if the underlying security reaches your stop level\" (p.201); otherwise it expires",
         ],
         notes: WRITE_NOTE, claim: None }]
 }
@@ -26,8 +26,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     (id == WRITE).then(|| vec![
-        ParamDef { key: "buyback", label: "Take profit: buy back once the option costs at most this share of the premium (0 = off; 0.10 Elder p.210, 0.50 Angell p.134)", def: 0., min: 0., max: 0.5, step: 0.05 },
-        ParamDef { key: "stop", label: "Stop: 0 = trend level (Elder), 1 = underlying reaches the strike (Angell p.132), 2 = option closes a third above the premium (Angell p.130, his example)", def: 0., min: 0., max: 2., step: 1. },
+        ParamDef { key: "buyback", label: "Take profit: buy back once the option costs at most this share of the premium (0 = off; 0.10 Elder p.199, 0.50 Angell, Sure-Thing Options Trading, p.113)", def: 0., min: 0., max: 0.5, step: 0.05 },
+        ParamDef { key: "stop", label: "Stop: 0 = trend level (Elder), 1 = underlying reaches the strike (Angell p.111), 2 = option closes a third above the premium (Angell p.109, his example)", def: 0., min: 0., max: 2., step: 1. },
     ])
 }
 
