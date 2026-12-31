@@ -1240,6 +1240,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if let Some(p)=schwager_policy(def) {return p;}
     if let Some(p)=elder_policy(def) {return p;} // Elder block
     if let Some(p)=pring_policy(def) {return p;} // Pring block
+    if def.id=="kbttm_rotation" {return requirement("declared_index_timing", &["index"], "Constance Brown, Technical Analysis for the Trading Professional, PDF p.206-208: signals on the NASDAQ Composite, holdings NASDAQ Composite and S&P 500; run on the Nasdaq Composite (Norgate $COMP) calendar.");} // lane K5
     if crate::books::rotation::is_rotation(def.id) {let mut p=etf(crate::books::rotation::futures_universe(def.id).map_or(ROTATION_BASIS,|u|u.1));p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
     if crate::books::rotation::is_basket(def.id) {let basis=if def.id=="atm10_weak_rotation" {crate::books::rotation::KNAPP_BASIS} else {BASKET_BASIS};let mut p=requirement("index_or_etf",&["index","etf"],basis);p.market_adaptation=true;return p;} // lane K56 EP5 block
     if def.id=="kftsm_cot_jiler" {let mut p=requirement("etf",&["etf"],"Kaufman pp.351-353: a futures report rule; run on SPY with the S&P 500 futures positions as a declared adaptation.");p.market_adaptation=true;return p;}
@@ -4609,7 +4610,7 @@ mod connors_index_routing_tests {
     }
     #[test]
     fn rotation_rules_run_on_spy_only() {
-        for id in crate::books::rotation::IDS {
+        for id in crate::books::rotation::IDS.iter().filter(|id| **id!="kbttm_rotation") { // runs on the $COMP calendar
             let d=find(id);let p=policy(&d);
             assert_eq!((p.requirement,p.allowed_types),("etf",&["etf"][..]),"{id}");
             assert!(check(&d,"SPY",false).is_none(),"{id}");
