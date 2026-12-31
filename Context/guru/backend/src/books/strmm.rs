@@ -9,7 +9,7 @@ use crate::connors::{sma, true_range, Ctx, Leg, ParamDef, Params, Status, Strate
 pub const BOOK: &str = "strmm";
 /// Admitted ids (authors/stridsman/admission/SOURCE-CONTRACT.md). RS System No. 1, Relative Strength Bands and Rotation: REVIEWED_RS,
 /// admitted by lane K51 once the engine feeds STR_DATA2 / XMKT from its own price file (EP4, decision #223).
-pub const REVIEWED: &[&str] = &["strmm_hybrid", "strmm_hybrid_sl", "strmm_hybrid_ts", "strmm_meander", "strmm_meander_sl", "strmm_meander_ts", "strmm_vwa", "strmm_vwa_sl", "strmm_vwa_ts", "strmm_harris", "strmm_harris_orig", "strmm_harris_sl", "strmm_harris_ts", "strmm_expert", "strmm_expert_sl", "strmm_expert_ts", "strmm_counterpunch"];
+pub const REVIEWED: &[&str] = &["strmm_hybrid", "strmm_hybrid_sl", "strmm_hybrid_ts", "strmm_meander", "strmm_meander_orig", "strmm_meander_sl", "strmm_meander_ts", "strmm_vwa", "strmm_vwa_orig", "strmm_vwa_sl", "strmm_vwa_ts", "strmm_harris", "strmm_harris_orig", "strmm_harris_sl", "strmm_harris_ts", "strmm_expert", "strmm_expert_sl", "strmm_expert_ts", "strmm_counterpunch"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 pub const REVIEWED_RS: &[&str] = &["strmm_rs1", "strmm_rsbands", "strmm_rotation"];
 
@@ -59,6 +59,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|If MarketPosition = 0 and Close < Close[1] and Close < Open: Buy Next Bar at MeanderLow Limit (p.121)",
             "X|ExitLong Next Bar at MeanderLowest Stop; ExitLong Next Bar at MeanderHighest Limit (recomputed every bar) (p.121)",
         ], "Final version (Table 10.5: higher target, no slack period, one down day, 10-day lookback, long only). If a stop and the target both lie inside one bar, the stop is assumed first; a gap through either fills at the open."),
+        sd!("strmm_meander_orig", "Meander System V.1.0 (original rules)", "Ch 10 · Meander System", "Long", Live, false, &[], &[
+            "E|\"Enter long with a limit order if the market trades below the lower two standard deviation meander boundary.\" (p.138)",
+            "X|\"Exit with a loss if the market drops below the entry price, minus the difference between the forecasted average price and the lower meander boundary.\" (p.138)",
+            "X|\"Exit with a trailing stop (win or loss) if the trade is more than one day old and the market once again falls below the forecasted lower meander boundary.\" (p.138)",
+            "X|\"Exit with a profit if the market trades above the forecasted upper meander boundary.\" (p.138)",
+        ], "Original rules of ch.10 (R4 #1295). Our choices: the 10-day lookback of the printed code; \"more than one day old\" = from the second day after entry. The loss stop works on the entry day; a target on the entry day counts only after a fill at the open, because the high may have come before the fill. Stop before target when both lie in a later day. The 4% risk position size is not modelled. Table 10.1 is a 65-market average, not a single-market result."),
         sd!("strmm_meander_sl", "Meander V.1.0 · ATR stop-loss version", "Ch 20 · Adding exits", "Long", Live, false, &[], &[
             "E|Entry = strmm_meander; original stop/target disabled",
             "X|Stop loss EntryPrice - ATR x 1.8 (ATR fixed on the entry bar), profit target EntryPrice + ATR x 3, SetExitOnClose when BarsSinceEntry + 1 >= 8; ATR length = MaxBarsVar (p.223-224, Table 20.3 p.239)",
@@ -86,6 +92,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Short: MarketPosition = 0 and Close > VWA(10) and VWA(10) > VWA(10)[1]: Sell Next Bar at Lowest(Low, 2) Stop (p.161)",
             "X|If MarketPosition = 1 and Close < VWA(21): ExitLong on Close; if MarketPosition = -1 and Close > VWA(10): ExitShort on Close (applies on the entry bar too) (p.161)",
         ], "Final code: AllowLong(True), AllowShort(True), no stop loss, no trend filter (Tables 13.5/13.6). VWA recursion starts from 0 at the first bar with a full volume window (TradeStation variable initial value); a bar where Highest = Lowest average volume leaves VWA unchanged (book silent on division by zero). If both entry stops are pending and both trade, the one nearer the open is assumed filled."),
+        sd!("strmm_vwa_orig", "Volume-weighted Average (original rules)", "Ch 13 · Volume-weighted Average", "Long/Short", Live, true, &[], &[
+            "F|VWA = RV x Close + (1 - RV) x previous VWA, RV = (AV - LAV) / (HAV - LAV) of the 9-day average volume (p.177-178)",
+            "E|Prepare long if the close is below VWA and VWA is lower than yesterday: buy tomorrow above the highest high of the previous two days; short mirrored (p.178)",
+            "X|\"On the close, if the market does not follow through on its move that triggered the trade, by also closing above (below for short trades) the VWA\"; or if the market moves against you more than 4 percent (p.178)",
+        ], "Original rules of ch.13 (R4 #1295). Longs and shorts both run: the author's trend switch (long only until April 1990, short only after) uses hindsight, as the book says (p.178-179), and is not applied. The close test applies on the entry day too. On the entry day a day that reaches the 4% level counts as stopped, although it may have traded there before the entry. The 1% risk position size is not modelled. Table 13.1 is a 65-market average, not a single-market result."),
         sd!("strmm_vwa_sl", "Volume-weighted Average · ATR stop-loss version", "Ch 20 · Adding exits", "Long", Live, true, &[], &[
             "E|Entry = strmm_vwa long side (21-day); exit on close below VWA kept (an exit, not a stop) - p.keep_vwa_exit=0 drops it [labelled]",
             "X|Stop loss EntryPrice - ATR x 1.4 (fixed at entry), target EntryPrice + ATR x 2, SetExitOnClose when BarsSinceEntry + 1 >= 6 (Table 20.5 caption, p.242)",
@@ -167,9 +178,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "strmm_rsbands" | "strmm_rsbands_orig" => ("strmm_rs", "Relative strength systems", "Relative Strength Bands"),
         "strmm_rotation" | "strmm_rotation_orig" => ("strmm_rs", "Relative strength systems", "Rotation"),
         "strmm_meander" => ("strmm_meander", "Meander V.1.0", "Final code (ch.10)"),
+        "strmm_meander_orig" => ("strmm_meander", "Meander V.1.0", "Original rules (ch.10)"),
         "strmm_meander_sl" => ("strmm_meander", "Meander V.1.0", "ATR stop-loss (ch.20)"),
         "strmm_meander_ts" => ("strmm_meander", "Meander V.1.0", "ATR trailing stop (ch.20)"),
         "strmm_vwa" => ("strmm_vwa", "Volume-weighted Average", "Final code (ch.13)"),
+        "strmm_vwa_orig" => ("strmm_vwa", "Volume-weighted Average", "Original rules (ch.13)"),
         "strmm_vwa_sl" => ("strmm_vwa", "Volume-weighted Average", "ATR stop-loss (ch.20)"),
         "strmm_vwa_ts" => ("strmm_vwa", "Volume-weighted Average", "ATR trailing stop (ch.20)"),
         "strmm_harris" => ("strmm_harris", "Harris 3L-R", "Final code (ch.14)"),
@@ -211,6 +224,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "strmm_rs1" => vec![p("lookback", "StrengthLookback (bars)", 20., 3., 60., 1.), p("modifier", "StrengthModifier (%)", -5., -10., 5., 1.),
             p("stop_pct", "Stop loss % (0 = final code; 4 = original rules)", 0., 0., 10., 0.5)],
         "strmm_meander" => vec![p("lookback", "MeanderLookback (max 25)", 10., 2., 25., 1.)],
+        "strmm_meander_orig" => vec![p("lookback", "MeanderLookback (max 25)", 10., 2., 25., 1.)],
         "strmm_meander_sl" => cat(vec![p("lookback", "MeanderLookback (max 25)", 10., 2., 25., 1.)], sct(1.8, 0., 3., 8., true)),
         "strmm_meander_ts" => cat(vec![p("lookback", "MeanderLookback (max 25)", 10., 2., 25., 1.)], sct(0., 2.7, 3.5, 9., true)),
         "strmm_rsbands" => vec![p("long_lb", "LongRelStrengthLB", 100., 10., 250., 5.), p("short_lb", "ShortRelStrengthLB", 21., 5., 100., 1.),
@@ -226,6 +240,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("markets", "Markets incl. traded (5 = book; 4 = drop C5, labelled)", 5., 4., 5., 1.)],
         "strmm_vwa" => vec![p("up_len", "AverageUpLength", 21., 3., 60., 1.), p("down_len", "AverageDownLength", 10., 3., 60., 1.),
             p("trigger", "TriggerLength", 2., 1., 10., 1.), p("allow_long", "AllowLong", 1., 0., 1., 1.), p("allow_short", "AllowShort", 1., 0., 1., 1.)],
+        "strmm_vwa_orig" => vec![p("sl", "Stop loss %", 4., 0.5, 10., 0.5)],
         "strmm_vwa_sl" => cat(vec![p("up_len", "AverageUpLength", 21., 3., 60., 1.), p("trigger", "TriggerLength", 2., 1., 10., 1.),
             p("keep_vwa_exit", "Keep exit on close below VWA (1 = kept)", 1., 0., 1., 1.)], sct(1.4, 0., 2., 6., true)),
         "strmm_vwa_ts" => cat(vec![p("up_len", "AverageUpLength", 21., 3., 60., 1.), p("trigger", "TriggerLength", 2., 1., 10., 1.),
@@ -429,7 +444,8 @@ fn meander(x: &Ctx, i: usize, lb: usize) -> Option<(f64, f64, f64, f64)> {
 }
 
 /// Volume-weighted average (ch.13 code), recursion from 0 at the first full window.
-fn vwa(x: &Ctx, n: usize) -> Vec<f64> {
+fn vwa(x: &Ctx, n: usize) -> Vec<f64> { vwa_of(x, n, |i| (x.o[i] + x.h[i] + x.l[i] + x.c[i]) / 4.) }
+fn vwa_of(x: &Ctx, n: usize, price: impl Fn(usize) -> f64) -> Vec<f64> {
     let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(0.)).collect();
     let av = sma(&vol, n);
     let mut out = vec![f64::NAN; x.c.len()];
@@ -439,8 +455,7 @@ fn vwa(x: &Ctx, n: usize) -> Vec<f64> {
         if !(hi.is_finite() && lo.is_finite() && av[i].is_finite()) { continue; }
         if hi > lo {
             let rv = (av[i] - lo) / (hi - lo);
-            let ap = (x.o[i] + x.h[i] + x.l[i] + x.c[i]) / 4.;
-            prev = rv * ap + (1. - rv) * prev;
+            prev = rv * price(i) + (1. - rv) * prev;
         }
         out[i] = prev;
     }
@@ -482,6 +497,54 @@ fn expert_entry<'a>(x: &'a Ctx<'a>, lag: usize, long: bool, short: bool) -> impl
         if short && x.l[i] > x.l[i - lag] && x.c[i] > x.o[i] && nx > x.l[i] { v.push((-1., Ord::Stop(x.l[i]), "stop")); }
         v
     }
+}
+/// Meander, original rules (ch.10 p.138, R4 #1295). The loss stop works on the entry day; a target on the entry day
+/// counts only after a fill at the open, else the high may have come before the fill.
+fn meander_orig(x: &Ctx, from: usize, to: usize, lb: usize) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut pos: Option<(Trade, usize, f64)> = None; // trade, days held, loss stop
+    for i in from + 1..=to {
+        let Some(m) = meander(x, i - 1, lb) else { continue };
+        if let Some((t, held, stop)) = &mut pos {
+            *held += 1;
+            let st = if *held >= 2 { stop.max(m.1) } else { *stop };
+            if let Some((px, why)) = fill_exit(x, i, 1., &Ex { stop: Some(st), limit: Some(m.3), mkt: None }) {
+                out.push(close_trade(t.clone(), i, px, why, i));
+                pos = None;
+            }
+        } else if let Some(px) = fill_entry(x, i, 1., Ord::Limit(m.1)) {
+            let stop = px - (m.3 - m.1) / 2.; // forecast average - lower boundary
+            let t = open_trade(1., i, px, "limit", i - 1);
+            if x.l[i] <= stop { out.push(close_trade(t, i, stop, "stop", i)); }
+            else if px == x.o[i] && x.h[i] >= m.3 { out.push(close_trade(t, i, m.3, "target", i)); }
+            else { pos = Some((t, 0, stop)); }
+        }
+    }
+    if let Some((t, ..)) = pos { let mut t = close_trade(t, to, x.c[to], "open", to); t.open = true; out.push(t); }
+    out
+}
+/// Volume-weighted Average, original rules (ch.13 p.178, R4 #1295), both sides.
+fn vwa_orig(x: &Ctx, from: usize, to: usize, v: &[f64], sl: f64) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut pos: Option<Trade> = None;
+    for i in from + 1..=to {
+        if pos.is_none() {
+            let j = i - 1;
+            if j < 1 { continue; }
+            let d = if x.c[j] < v[j] && v[j] < v[j - 1] { 1. } else if x.c[j] > v[j] && v[j] > v[j - 1] { -1. } else { continue };
+            let level = if d > 0. { highest(&x.h, j, 2) } else { lowest(&x.l, j, 2) };
+            pos = fill_entry(x, i, d, Ord::Stop(level)).map(|px| open_trade(d, i, px, "stop", j));
+        }
+        let Some(t) = &pos else { continue };
+        let (d, stop) = (t.dir, t.legs[0].px * (1. - t.dir * sl));
+        // on the entry day the open came before the fill: only the day's range is tested
+        let hit = if t.legs[0].i == i { (d * ((if d > 0. { x.l[i] } else { x.h[i] }) - stop) <= 0.).then_some((stop, "stop")) }
+            else { fill_exit(x, i, d, &Ex { stop: Some(stop), limit: None, mkt: None }) };
+        let exit = hit.or_else(|| (d * (x.c[i] - v[i]) <= 0.).then_some((x.c[i], "close not beyond VWA")));
+        if let Some((px, why)) = exit { out.push(close_trade(pos.take().unwrap(), i, px, why, i)); }
+    }
+    if let Some(t) = pos { let mut t = close_trade(t, to, x.c[to], "open", to); t.open = true; out.push(t); }
+    out
 }
 fn vwa_entry<'a>(x: &'a Ctx<'a>, up: &'a [f64], dn: Option<&'a [f64]>, trig: usize) -> impl FnMut(usize) -> Vec<(f64, Ord, &'static str)> + 'a {
     move |i| {
@@ -623,6 +686,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             sim_ep6(x, from, to, meander_entry(x, lb), no_close,
                 |i, _| meander(x, i, lb).map_or(Ex::default(), |m| Ex { stop: Some(m.1), limit: Some(m.3), mkt: None }), crate::intraday_ep6::on(id, p)) // EP6 (#243, lane K63)
         }
+        "strmm_meander_orig" => meander_orig(x, from, to, u("lookback").min(25)),
         "strmm_meander_sl" | "strmm_meander_ts" => {
             let s = Sct::new(x, &g, true);
             sim(x, from, to, meander_entry(x, u("lookback").min(25)), |i, p| s.on_close(i, p), |i, p| s.exits(i, p))
@@ -700,6 +764,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 |i, p| if p.t.dir > 0. { (x.c[i] < up[i]).then_some("close below VWA") } else { (x.c[i] > dn[i]).then_some("close above VWA") },
                 |_, _| Ex::default())
         }
+        "strmm_vwa_orig" => vwa_orig(x, from, to, &vwa_of(x, 9, |i| x.c[i]), g("sl") / 100.),
         "strmm_vwa_sl" | "strmm_vwa_ts" => {
             let up = vwa(x, u("up_len"));
             let s = Sct::new(x, &g, true);
@@ -776,6 +841,24 @@ mod tests {
         let ts = run("strmm_harris_orig", &x, 5, 29, &Params::new()).unwrap();
         assert_eq!((ts[0].legs[0].i, ts[0].legs[0].px), (11, 100.));
         assert_eq!(ts[0].exit_i, 13); assert!((ts[0].exit_px - 112.).abs() < 1e-9);
+    }
+    #[test]
+    fn original_meander_and_vwa_exit_on_the_entry_day() {
+        let mut r = rows(40);
+        // flat 99..101 bars give a narrow band under 100; bar 30 falls through the limit and the loss stop
+        r[30].low = 90.;
+        let x = Ctx::new(&r, &r, &[]);
+        let ts = run("strmm_meander_orig", &x, 5, 39, &Params::new()).unwrap();
+        let t = ts.iter().find(|t| t.legs[0].i == 30).expect("entry on bar 30");
+        assert!(t.exit_i == 30 && t.signal_i == 30 && t.exit_px < t.legs[0].px && t.reason == "stop", "{} {}", t.exit_px, t.reason);
+        let mut r = rows(40);
+        // closes drift under the average, then a break of the two-day high that closes back below it
+        for (k, b) in r.iter_mut().enumerate() { b.volume = Some(1000. + 100. * (k % 4) as f64); let p = 100. - 0.2 * k as f64; (b.open, b.high, b.low, b.close) = (p, p + 0.5, p - 0.5, p - 0.2); }
+        r[30].high = r[29].high.max(r[28].high) + 0.1;
+        let x = Ctx::new(&r, &r, &[]);
+        let ts = run("strmm_vwa_orig", &x, 5, 39, &Params::new()).unwrap();
+        let t = ts.iter().find(|t| t.legs[0].i == 30).expect("entry on bar 30");
+        assert!(t.dir > 0. && t.exit_i == 30 && t.signal_i == 30 && t.exit_px == r[30].close, "{} {}", t.exit_px, t.reason);
     }
     #[test]
     fn week_numbers_are_monday_based() {
