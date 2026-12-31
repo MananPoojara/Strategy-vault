@@ -167,19 +167,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["F|Level One TD Lines as in the TD Line breakout cards (p.91-93).",
             "E|A break is disqualified when all three qualifiers fail (p.94-100): no down close (mirror: up close) the day before, the open not beyond the line, and the projected value beyond the line. \"you can fade the move intrabar\" (p.96): order at the line, against the break.",
             "X|The printed expectation is a close back on the old side of the line: out at the same day's close. No stop is printed and none is used."],
-          "2 choices (R4 #1333): exit at the same day's close; a day that fades both a supply and a demand line is not traded (order unknown). No book figures (UNVERIFIED)."),
+          "2 choices (R4 #1333): exit at the same day's close; a day that fades both a supply and a demand line is not traded (order unknown). Such days, share of entry days (full history, R4 #240): SPY 0 of 508, SPX 0 of 756, NIFTY 50 0 of 534. No book figures (UNVERIFIED)."),
         d("tdperl_retrace", "TD Relative Retracement: qualified break of 0.382, target 0.618", "Ch 5 · TD Retracements", "Long/Short", Live,
           &["F|Reference low (p.103): the low from which the up move starts; reference high: the highest high since the market last traded at or below that low. Levels = low + 0.382 and 0.618 x (high - low). Sell side mirrored.",
             "E|First bar after the reference whose high exceeds the 0.382 level, qualified (p.106): previous close below the one before, or open above the level and a higher trade, or previous close plus (previous close - its true low) below the level. Buy stop at the level (a gap fills at the open).",
             "X|Target: the 0.618 level (p.104).",
             "X|Invalidation on the next bar (p.107): open below the 0.382 level: out at the open; open below the breakout close and close below the level: out at the close; high below the breakout bar's high: out at the close.",
-            "X|A later close below the reference low ends the trade (book silent)."],
-          "3 choices (R4 #1333 and ours): the reference low is the last Level One TD Point, known one bar later, used for one break only; a close below it ends the trade; a day with a buy and a sell entry is not traded. An open beyond the target is no trade. No book figures (UNVERIFIED)."),
+            "X|A close below the reference low, the entry day's included, ends the trade (book silent)."],
+          "3 choices (R4 #1333 and ours): the reference low is the last Level One TD Point, known one bar later, used for one break only; a close below it ends the trade; a day with a buy and a sell entry is not traded. Such days (R4 #240): SPY 0 of 211, SPX 0 of 242, NIFTY 50 1 of 150 (0.67%). An open beyond the target is no trade. No book figures (UNVERIFIED)."),
         d("tdperl_tdma1", "TD Moving Average I: buy dips to the 5-bar average of lows", "Ch 8 · TD Moving Averages", "Long/Short", Live,
           &["F|p.146: a low above all twelve prior lows starts the 5-bar average of lows for that bar and three more; a further such low extends it. Sell side: a high below all twelve prior highs, average of highs.",
-            "E|p.149: \"initiate either long positions, following dips to the moving average of the lows, or short positions, following rallies to the moving average of the highs\". Limit order at the average as known at the previous close, while it is plotted.",
+            "E|p.149: \"initiate either long positions, following dips to the moving average of the lows, or short positions, following rallies to the moving average of the highs\". Limit order at the average as known at the previous close, while it is plotted. No entry when the previous close is below that average and the day opens below it: that is the printed exit (p.146).",
             "X|p.146: stay long \"unless the market closes beneath the five-bar moving average of the lows and then the next bar opens below it\": out at that open (mirror short)."],
-          "3 choices (R4 #1333): the limit order at the average; the average goes on being computed for the exit after its plot ends; a day that would fill both sides is not traded. No book figures (UNVERIFIED)."),
+          "3 choices (R4 #1333): the limit order at the average; the average goes on being computed for the exit after its plot ends; a day that would fill both sides is not traded. Such days (R4 #240): SPY 1 of 613 (0.16%), SPX 0 of 827, NIFTY 50 0 of 573. No book figures (UNVERIFIED)."),
         // ---- seen, not testable
         d("tdperl_tdma2", "TD Moving Average II", "Ch 8 · TD Moving Averages", "Long/Short", NotTestable("3- and 34-bar SMAs with rates of change: \"general tone\" only, no entry or exit rule (p.149-151)"), &["F|3-bar and 34-bar SMA of closes; ROC of the 3-bar vs 2 bars earlier, 34-bar vs 1 bar earlier (p.149-151)."], opt_note),
         d("tdperl_rei", "TD REI with TD POQ", "Ch 7 · TD Oscillators", "Long/Short", NotTestable("no exit or stop in the book, and the printed formula is internally inconsistent (bar value 'X = (H-H2)+(L-L2)' vs 'the difference between the high and low'; denominator 'H5-L5' vs a stated -100..+100 range; Condition II repeats 'high of two bars ago', p.128-132)"),
@@ -845,6 +845,7 @@ fn run_retrace(x: &Ctx, sides: [&Bars; 2], from: usize, to: usize) -> Vec<Trade>
             if !q || b.o[i] >= tg { return None; }
             let t = trade(b, i, b.o[i].max(lv), if b.o[i] > lv { "open" } else { "stop" });
             if b.h[i] >= tg { return Some((close(t, b, i, tg, "0.618 target (entry bar)"), None)); }
+            if b.c[i] < lo { return Some((close(t, b, i, b.c[i], "Close below the reference low (entry bar)"), None)); }
             Some((t, Some(St { e: i, a: lv, lo, tg })))
         },
         &|s, k, i| {
@@ -869,6 +870,7 @@ fn run_tdma1(x: &Ctx, sides: [&Bars; 2], from: usize, to: usize) -> Vec<Trade> {
             let b = sides[s];
             if i < 13 || !(i - 3..i).any(|j| starts(b, j)) { return None; }
             let a = avg(b, i - 1);
+            if b.c[i - 1] < a && b.o[i] < a { return None; } // the printed exit (p.146) already holds at this open
             (b.l[i] <= a).then(|| (trade(b, i, b.o[i].min(a), if b.o[i] <= a { "open" } else { "limit" }), Some(St { e: i, a: 0., lo: 0., tg: 0. })))
         },
         &|s, _, i| {
