@@ -41,7 +41,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         nt("klhpt_seven_day", "Seven-day extension fade", "Part 2 Setup 7 (p.68-75)", "klhpt", "the stop is the seventh bar's low minus 10 pips; with the 1R/3R targets the risk depends on that pip buffer (user may choose a buffer for stocks and indices)", &["E|\"Look for seven consecutive bars of weakness (where each bar's close is below the prior). Buy at the open of the next bar. Place stop at the low of the seventh bar minus 10 pips\""]),
         nt("klhpt_turn_trend", "Turn to trend and turn to the carry", "Part 2 Setup 8 (p.76-85)", "klhpt", "hourly Bollinger entries with a 'swing low minus five points' stop; the carry version trades only in the direction of the positive interest-rate differential of a currency pair", &["E|\"Once the price breaks through and closes above the lower 3SD-2SD Bollinger band channel\" (hourly)"]),
         nt("kldst_pip_strategies", "Double zeros, waiting for the real deal, inside day breakout, the fader, 20-100 momentum, seven-day turn", "Ch.9 Technical Trading Strategies", "kldst", pips, &["E|e.g. inside day: \"Buy 10 pips above the high of the previous inside day\"; fader: \"Place an entry order to buy 15 pips above the previous day's high\""]),
-        nt("kldst_false_breakouts", "Filtering false breakouts", "Ch.9 (p.132-134)", "kldst", "the stop is 'a few pips below' the two-day low and the exit is a choice between a trailing stop and a 2R target", &["E|\"Buy the pair if it takes out the 20-day high within three days of making the two-day low\""]),
+        d("kldst_false_breakout", "Filtering false breakouts: buy the second break of a 20-day high (daily bars)", "Ch.9 (p.132-134)", "kldst", Live,
+          &["F|\"Look for a currency pair that is making a 20-day high\" (Long rule 1); short: a 20-day low",
+            "F|\"Look for the pair to reverse over the next three days to make a two-day low\" (rule 2)",
+            "E|\"Buy the pair if it takes out the 20-day high within three days of making the two-day low\" (rule 3): a stop order a few pips above it (the examples use about 9); short side mirrored",
+            "X|\"Place the initial stop a few pips below the original two-day low\" (rule 4)",
+            "X|\"Protect any profits with a trailing stop or take profit by double the amount risked\" (rule 5); the first example trails by the two-bar low (p.151)"],
+          "3 unstated details, vault readings (R4 #339; unverified): (1) a two-day low = a low under the lows of the two days before; a higher high before it starts a new 20-day high; (2) a few pips = 10 pips of 0.0001; (3) rule 5 gives two exits: the two-bar trail runs by default (lowest low of the last two finished days, never loosened), the twice-the-risk target is the option. Daily bars on the euro, pound and Australian dollar futures (R4 #1311); a day that reaches both the entry and the stop counts as stopped (#240)."),
         d("kldst_channel", "Channel breakout from a narrow range (daily bars)", "Ch.9 (p.135-137)", "kldst", Live,
           &["F|\"identify a channel on either an intraday or a daily chart. The price should be contained within a narrow range\" (Rule 1)",
             "E|\"Enter long as the price breaks above the upper channel line\" (Rule 2); the example places entry orders 10 pips above and below the channel",
@@ -58,6 +64,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "klhpt_cci_right" => ("klhpt_cci_right", "Lien & Schlossberg CCI trade", "daily"),
         "kldst_perfect_order" => ("kldst_perfect_order", "Lien perfect order", "10/20/50/100/200"),
         "kldst_channel" => ("kldst_channel", "Lien channel breakout", "daily"),
+        "kldst_false_breakout" => ("kldst_false_breakout", "Lien false-breakout filter", "20-day / 2-day / 3-day"),
         _ if id.starts_with("klhpt_") || id.starts_with("kldst_") || id.starts_with("kldtc_") => ("kllien_nt", "Lien (held)", "-"),
         _ => return None,
     })
@@ -77,6 +84,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "kldst_channel" => vec![p("len", "Channel = high and low of the last N days", 10., 3., 50., 1.), p("width", "Narrow: channel height at most this many 14-day ATRs", 2.5, 1., 6., 0.5),
             p("pips", "Entry and stop offset from the line, pips of 0.0001 (printed 10)", 10., 0., 50., 5.), p("target", "Target in channel heights from the entry (printed 2; 0 = none)", 2., 0., 5., 0.5),
             p("trail", "Trail: extreme of the last N days", 2., 1., 10., 1.)],
+        "kldst_false_breakout" => vec![p("pips", "Entry and stop offset, pips of 0.0001 (\"a few\")", 10., 0., 50., 1.), p("exit", "0 = trail by the two-bar low (default), 1 = target at twice the risk", 0., 0., 1., 1.)],
         "kldst_perfect_order" => vec![p("wait", "Candles after the formation before entry", 5., 1., 20., 1.)],
         _ if id.starts_with("klhpt_") || id.starts_with("kldst_") || id.starts_with("kldtc_") => vec![],
         _ => return None,
@@ -360,8 +368,71 @@ fn run_channel(x: &Ctx, from: usize, to: usize, len: usize, width: f64, off: f64
     out
 }
 
+/// Lien's false-breakout filter, long side (short mirrored): `Setup` = (the 20-day high, its day, the two-day low's day).
+/// A stop order a few pips beyond the level is live on the three days after the two-day low. One position.
+fn run_false_break(x: &Ctx, from: usize, to: usize, off: f64, target: bool) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    // d = 1 long, -1 short: `up` is the side of the breakout, `dn` the side of the pullback, both as "bigger is further up"
+    let up = |d: f64, i: usize| if d > 0. { h[i] } else { -l[i] };
+    let dn = |d: f64, i: usize| if d > 0. { l[i] } else { -h[i] };
+    let mut st: [Option<(f64, usize, Option<usize>)>; 2] = [None, None];
+    let mut out = vec![];
+    let mut cur: Option<(Trade, f64, f64)> = None; // trade, stop, target
+    for i in 20..=to {
+        let mut order = None; // (distance from the open, dir, fill, stop)
+        for (k, d) in [(0, 1.), (1, -1.)] {
+            let Some((level, _, Some(t))) = st[k] else { continue };
+            if i > t + 3 { st[k] = None; continue; }
+            if up(d, i) >= level + off {
+                let fill = d * (d * o[i]).max(level + off);
+                let cand = ((fill - o[i]).abs(), d, fill, d * (dn(d, t) - off));
+                if order.map_or(true, |b: (f64, f64, f64, f64)| cand.0 < b.0) { order = Some(cand); }
+                st[k] = None;
+            }
+        }
+        if let Some((mut t, stop, tgt)) = cur.take() {
+            let d = t.dir;
+            let hit = if d * (o[i] - stop) <= 0. { Some((o[i], "stop")) }
+                else if d * (o[i] - tgt) >= 0. { Some((o[i], "target")) }
+                else if d * (if d > 0. { l[i] } else { h[i] } - stop) <= 0. { Some((stop, "stop")) }
+                else if d * (if d > 0. { h[i] } else { l[i] } - tgt) >= 0. { Some((tgt, "target")) } else { None };
+            match hit {
+                Some((px, why)) => { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = why.into(); out.push(t); }
+                None => cur = Some((t, stop, tgt)),
+            }
+        } else if let Some((_, d, px, stop)) = order.filter(|_| i >= from) {
+            let tgt = if target { px + 2. * (px - stop) } else { f64::NAN };
+            let mut t = Trade { dir: d, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "stop", signal_i: i - 1, open: false, exits: vec![] };
+            // entry day: the order of prices is unknown, so a range that reaches the stop counts as stopped
+            if d * (if d > 0. { l[i] } else { h[i] } - stop) <= 0. { t.exit_px = stop; t.signal_i = i; t.reason = "stop".into(); out.push(t); }
+            else { cur = Some((t, stop, tgt)); }
+        }
+        if !target {
+            if let Some((t, stop, _)) = cur.as_mut() {
+                let ex = if t.dir > 0. { l[i].min(l[i - 1]) } else { h[i].max(h[i - 1]) };
+                if t.legs[0].i < i { *stop = if t.dir > 0. { stop.max(ex) } else { stop.min(ex) }; }
+            }
+        }
+        // setups from the close of bar i
+        for (k, d) in [(0, 1.), (1, -1.)] {
+            let new_high = (i - 20..i).all(|j| up(d, i) > up(d, j));
+            match st[k] {
+                Some((_, _, Some(_))) => {}
+                Some((level, s, None)) => {
+                    if up(d, i) > level { st[k] = if new_high { Some((up(d, i), i, None)) } else { None }; }
+                    else if dn(d, i) < dn(d, i - 1).min(dn(d, i - 2)) { st[k] = Some((level, s, Some(i))); }
+                    else if i >= s + 3 { st[k] = None; }
+                }
+                None => if new_high { st[k] = Some((up(d, i), i, None)); },
+            }
+        }
+    }
+    if let Some((mut t, _, _)) = cur { t.exit_i = to; t.exit_px = c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !(reviewed(id) || id == "kldst_channel") || from >= to || to >= x.r.len() { return None; }
+    if !(reviewed(id) || id == "kldst_channel" || id == "kldst_false_breakout") || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     Some(match id {
@@ -374,6 +445,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_rsic(x, from, to, g("len").round().max(2.) as usize, g("level"), g("target"), crate::intraday_ep6::on(id, p))
         }
         "kldst_channel" => run_channel(x, from, to, g("len").round().max(2.) as usize, g("width"), g("pips") * 0.0001, g("target"), g("trail").round().max(1.) as usize),
+        "kldst_false_breakout" => run_false_break(x, from, to, g("pips") * 0.0001, g("exit") >= 0.5),
         "kldst_perfect_order" => run_po(x, from, to, g("wait").round().max(1.) as usize),
         _ => return None,
     })
@@ -464,4 +536,21 @@ fn channel_breakout_buys_above_the_range_and_takes_the_target() {
     assert_eq!(t.len(), 1);
     assert_eq!((t[0].legs[0].i, t[0].reason.as_str()), (30, "target"));
     assert!((t[0].legs[0].px - 1.1020).abs() < 1e-9 && (t[0].exit_px - 1.1060).abs() < 1e-9);
+}
+
+#[cfg(test)]
+#[test]
+fn false_breakout_buys_the_second_break_and_stops_under_the_two_day_low() {
+    let mut b: Vec<(f64, f64, f64)> = (0..25).map(|_| (1.1010, 1.0990, 1.1000)).collect();
+    b.push((1.1050, 1.0995, 1.1040)); // 25: 20-day high 1.1050
+    b.push((1.1030, 1.0970, 1.0980)); // 26: two-day low 1.0970
+    b.push((1.1070, 1.0985, 1.1060)); // 27: takes out 1.1050 + 10 pips: bought at 1.1060, stop 1.0960
+    b.push((1.1070, 1.0955, 1.0960)); // 28: stopped
+    let r: Vec<crate::Row> = b.iter().enumerate().map(|(i, &(h, l, c))| crate::Row { ticker: "&6E".into(), date: format!("{:05}", i), open: 1.1000, high: h, low: l, close: c, volume: None }).collect();
+    let x = Ctx::new(&r, &[], &[]);
+    let p: Params = [("exit".to_string(), 1.)].into_iter().collect();
+    let t = run("kldst_false_breakout", &x, 0, 28, &p).unwrap();
+    assert_eq!(t.len(), 1);
+    assert_eq!((t[0].legs[0].i, t[0].signal_i, t[0].exit_i, t[0].reason.as_str()), (27, 28, 28, "stop"));
+    assert!((t[0].legs[0].px - 1.1060).abs() < 1e-9 && (t[0].exit_px - 1.0960).abs() < 1e-9);
 }
