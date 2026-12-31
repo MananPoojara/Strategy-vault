@@ -1304,7 +1304,7 @@ const RECOUNT: &[(&str, &str)] = &[
     ("elcim_naked_write", "3: the 26-week average as the change-of-trend level and strike; tight-band test; month window"),
     ("elcim_plan_a", "3: average downside swing; weekly close marks the stock; next-open fill"),
     ("elsss_nhnl_downspike", "3: bull market = 26-week average rising; out when it stops rising; next-open fills"),
-    ("elsss_value_rally", "3: test for the average flattening; lower edge of the zone; next-open fill"),
+    ("elsss_value_rally", "4: test for the average flattening; daily close below weekly value; lower edge of the zone; next-open fill"),
     ("elcim_reversal_put", "3: divergence peaks as zero-line stretches; how cheap the put must be; month"),
     ("rvsw_long_tail_put", "3: box scale; strike at or below the close; held to expiry"),
     ("tywew_credit_spread", "4: how support / resistance is drawn; its 25-session window; sideways test; entry day"),
