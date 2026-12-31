@@ -1202,6 +1202,7 @@ const CLOSE_EXITS: &[(&str, &[&str])] = &[
     ("three days", &["lrmb_ad_buster"]),
     ("time exit", &["stwiz_swing"]),
     ("trailing stop sell", &["lotso_1_10", "lotso_20_10"]),
+    ("spring · close", &["tcdt_oc_spring"]),
     ("upthrust · close", &["tcdt_ut1", "tcdt_ut2", "tcdt_ut3", "tcdt_ut4", "tcdt_ut5"]),
 ];
 fn mark_close_exits(id: &str, ctx: &Ctx, t: &mut [Trade]) {
@@ -1220,6 +1221,7 @@ fn mark_close_exits(id: &str, ctx: &Ctx, t: &mut [Trade]) {
 /// R4 #838 (d): cards coded since 15 Dec whose page prints no fill: (id, move the entry, move the rule exit) to the next open.
 /// `false` = that side is a date known beforehand (R4 #838 (b)) and stays at its close.
 const NEXT_OPEN: &[(&str, bool, bool)] = &[
+    ("schdt_jan_feb", true, false),
     ("absms_rsi9_50", true, true),
     ("aqmt_ema50", true, true),
     ("brussee_price_dividend", true, true),

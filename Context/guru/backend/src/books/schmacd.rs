@@ -411,6 +411,11 @@ fn osc_signals(id: &str, x: &Ctx, sup: &[f64], res: &[f64], g_: &dyn Fn(&str) ->
         }
         "schmacd_rsi_div" => rsi_simple(&x.c, int("len")),
         "schmacd_stoch_div" => stoch(x, int("len"), 1).0,
+        "schmacd_obv_div" if g_("avg") >= 0.5 => {
+            let a = flow(false);
+            let sma = |t: usize, m: usize| a[t + 1 - m..=t].iter().sum::<f64>() / m as f64;
+            (0..n).map(|t| if t < 24 { f64::NAN } else { sma(t, 10) - sma(t, 25) }).collect()
+        }
         "schmacd_obv_div" => flow(false),
         _ => flow(true),
     };
@@ -786,7 +791,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "schmacd_stoch_x" => return Some(vec![p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), p("smooth", "%D days (3; 14/8 named, p.164)", 3., 2., 20., 1.), crate::connors::fill_param()]),
         "schmacd_stoch_div" => return Some(vec![k(), p("len", "%K days (5; 10 and 14 named)", 5., 2., 50., 1.), p("zone", "1 = first extreme beyond 20 / 80, second inside (p.165-166)", 0., 0., 1., 1.)]),
         "schmacd_obv_break" | "schmacd_ad_break" => return Some(vec![k(), p("len", "Bars the new high / low is measured over", 20., 5., 250., 5.)]),
-        "schmacd_obv_div" | "schmacd_ad_div" => return Some(vec![k()]),
+        "schmacd_obv_div" => return Some(vec![k(), p("avg", "1 = divergence read on the 10-day minus the 25-day average of the volume line (Gujral and Khemariya p.197-198 chart; off by default)", 0., 0., 1., 1.)]),
+        "schmacd_ad_div" => return Some(vec![k()]),
         _ => {}
     }
     reviewed(id).then(|| vec![p("fast", "Fast EMA days (12)", 12., 2., 50., 1.), p("slow", "Slow EMA days (26)", 26., 5., 100., 1.), p("sig", "Signal EMA days (9)", 9., 2., 50., 1.),

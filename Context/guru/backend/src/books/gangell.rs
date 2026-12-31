@@ -40,7 +40,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ]
 }
 
-fn mine(id: &str) -> bool { id.starts_with("gacdt_") || id.starts_with("gasnw_") || id.starts_with("gassp_") || id.starts_with("gasto_") }
+fn mine(id: &str) -> bool { id.starts_with("gacdt_") || id.starts_with("gasnw_") || id == "gassp_strategies" || id.starts_with("gasto_") }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == "gacdt_obos" { Some(("gacdt_obos", "Angell one-day overbought/oversold", "Angell, Complete Day-Trading Course")) }

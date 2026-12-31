@@ -172,6 +172,13 @@ fn roll_gap(r: &Rolls, from: &str, to: &str) -> Result<f64, String> {
     }
     Ok(sum)
 }
+/// Exchange roll difference from `a`'s contract to `b`'s (0 when the same one); None without an expiry label or pair.
+pub fn roll_between(f: &crate::intraday::Minutes, a: &str, b: &str) -> Option<f64> {
+    let ex = expiries(f);
+    let (a, b) = (ex.get(a)?, ex.get(b)?);
+    if a == b { return Some(0.0); }
+    roll_gap(&rolls(f).ok()?, a, b).ok()
+}
 /// Difference back-adjustment: a roll sits at row i when the day's expiry differs from the row before; its gap is the exchange's own difference on the
 /// old contract's expiry day (R4 #688), so the overnight move after it stays in the series. Every earlier row is shifted by the sum of the later gaps;
 /// offset[j] = that sum (adjusted = raw + offset[j]: the older contract is lifted to the new one's level; the latest contract is raw). Returns (adjusted rows, offsets, rolls).

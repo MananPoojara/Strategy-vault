@@ -348,6 +348,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|Oops! buy when it occurs \"at the end of the month, and trading day after the 17th trading day of the month\" (p.119)"], ""),
         off!("lwlts_swing_points", "Swing-point trend changes and the three-bar high/low system", "Ch 1 / Ch 9 · Quote screen", "Long/Short", NotTestable("Outside days need the intraday open-to-close path ('we will have to study the flow of prices during that day', p.17); the three-bar system is on 5-15 minute bars and passes trades by judgement (p.136-137)."),
             &["F|Short-term high: a high with lower highs on both sides, inside days ignored (p.16-17)", "E|3-bar MA of lows (highs) as entry, 3-bar MA of highs (lows) as target, in the swing trend"], ""),
+        live!("lwlts_eom_bonds", "Bonds end of month · third-to-last trading day, 6 sessions", "Ch 10 · Month-end", "Long",
+            &["E|\"bought one contract of T-Bonds on the third to the last trading day of each month\" (p.152); the order type is not printed: bought at that day's open (vault choice)",
+              "X|\"held for six trading sessions, exiting at that time\" (p.152): the close of the sixth session, the entry day being the first (vault choice)",
+              "X|\"or taking a loss of $1,500 with a protective stop\" (p.152): 1.5 points, armed on the entry day (vault choice)",
+              "F|The legend of Fig. 10.3 (p.151) prints another rule (buy the open of the 5th-to-last trading day, sell the close of the 3rd trading day of the next month, no stops); the card follows the text. A month is counted only when the data goes on into the next one."],
+            ZB_N, claim("", "", "", "", "1983-1996 (Fig. 10.3, chart only)")),
         off!("lwlts_eom_sp", "S&P end-of-month: third-to-last trading day, 6 sessions", "Ch 10 · Month-end", "Long", NotTestable("Only an equity chart (Fig. 10.4) with no trade figures. Its legend reads \"Buy on open @ 4 trading days starting at 1st day of each month. Exit on close\", which can mean one 4-day hold from the first trading day or four separate one-day trades; the book does not say which, and the bond text rule (third-to-last day, six sessions, $1,500) differs from the Fig. 10.3 legend (fifth-to-last day open to the close of the third day of the next month, no stop)."),
             &["E|Bonds: \"bought one contract ... on the third to the last trading day of each month and held for six trading sessions ... or taking a loss of $1,500\" (p.152)"], ""),
         live!("lwlts_close_65pct", "Buy on the close in the upper 65% of the day's range, exit N days later (Fig. 15.3)", "Ch 15 · Bad habits", "Long",
@@ -413,7 +419,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "lwlts_outside_down_bonds" => f("lwlts_outside", "Outside day down close", "Bonds"),
         "lwlts_outside_down_bonds_xthu" => f("lwlts_outside", "Outside day down close", "Bonds, not Thursday"),
         "lwlts_month_day1" => f("lwlts_month", "Month-end trades", "S&P first trading day"),
-        "lwlts_month_bonds" | "lwlts_eom_sp" => f("lwlts_month", "Month-end trades", "Bonds / end of month"),
+        "lwlts_month_bonds" | "lwlts_eom_bonds" | "lwlts_eom_sp" => f("lwlts_month", "Month-end trades", "Bonds / end of month"),
         "lwlts_month_day1_bonds" => f("lwlts_month", "Month-end trades", "Bonds first trading day"),
         "lwlts_tdm18_gold_bonds" => f("lwlts_tdm", "Trading day of month", "Bonds TDM 18, gold"),
         "lwlts_tdm22_gold_bonds" => f("lwlts_tdm", "Trading day of month", "Bonds TDM 22, gold"),
@@ -492,7 +498,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         }
         "lwlts_tdw_bonds" => vec![p("buy_mult", "Buy: Tuesday open + x previous range", 0.7, 0.0, 2.0, 0.05), zb()],
         "lwlts_outside_down_bonds" | "lwlts_outside_down_bonds_xthu" | "lwlts_3up_thu_sell_bonds" => vec![stop(1500.0), day0(1.0), zb()],
-        "lwlts_oops_buy_bonds" => vec![stop(1800.0), day0(1.0), zb()],
+        "lwlts_oops_buy_bonds" => vec![stop(1800.0), day0(1.0), p("days15", "Trading days 1-5 of the month only, every weekday (1); off: every day but Wednesday (0)", 0.0, 0.0, 1.0, 1.0), zb()],
+        "lwlts_eom_bonds" => vec![stop(1500.0), day0(1.0), zb()],
         "lwlts_oops_sell_bonds_wed" => vec![stop(1000.0), day0(1.0), p("bail_after", "Bailout from the opening N bars after entry", 4.0, 1.0, 10.0, 1.0), zb()],
         "lwlts_oops_buy_bonds_ma9" | "lwlts_oops_sell_bonds_ma9" => vec![stop(1800.0), day0(1.0), p("bail_after", "Bailout from the opening N bars after entry", 3.0, 1.0, 10.0, 1.0), zb()],
         "lwlts_gsv_bonds" => vec![p("mult", "Entry: open +/- x the 4-day average swing", 1.8, 0.2, 4.0, 0.1), stop(1600.0), day0(0.0),
@@ -787,7 +794,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             simulate(x, from, to, &cfg, |i| if td[i] == n { (Some(Ent::Open), None) } else { none })
         }
         "lwlts_vb_bonds" | "lwlts_vb_bonds_tdw" | "lwlts_tdw_bonds" | "lwlts_outside_down_bonds" | "lwlts_outside_down_bonds_xthu" | "lwlts_oops_buy_bonds"
-        | "lwlts_3up_thu_sell_bonds" | "lwlts_oops_sell_bonds_wed" | "lwlts_oops_buy_bonds_ma9" | "lwlts_oops_sell_bonds_ma9" | "lwlts_gsv_bonds" => {
+        | "lwlts_3up_thu_sell_bonds" | "lwlts_oops_sell_bonds_wed" | "lwlts_oops_buy_bonds_ma9" | "lwlts_oops_sell_bonds_ma9" | "lwlts_gsv_bonds" | "lwlts_eom_bonds" => {
             // lane F1D (R4 #293): the book's T-bond rules, only on the Norgate T-bond contract (readiness refuses other tickers)
             if crate::futures::ctx_market(x).is_none() { return Some(vec![]); }
             cfg.hold = None; cfg.bailout = true;
@@ -795,6 +802,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if ba.is_finite() { cfg.bail_after = ba.max(1.0) as usize; }
             let rng = |i: usize| h[i - 1] - l[i - 1];
             match id {
+                "lwlts_eom_bonds" => {
+                    cfg.bailout = false; cfg.hold = Some(5);
+                    let ym = |i: usize| &x.r[i].date[..7];
+                    let n = x.r.len();
+                    // trading days left, the last = 1; 0 in the unfinished month at the end of the data
+                    let mut left = vec![0usize; n];
+                    for i in (0..n.saturating_sub(1)).rev() { left[i] = if ym(i + 1) != ym(i) { 1 } else if left[i + 1] > 0 { left[i + 1] + 1 } else { 0 }; }
+                    simulate(x, from, to, &cfg, |i| if left[i] == 3 { (Some(Ent::Open), None) } else { none })
+                }
                 "lwlts_vb_bonds" | "lwlts_vb_bonds_tdw" => {
                     cfg.reverse = true; cfg.stop_rng = g("stop_rng");
                     let (bm, sm, bd, sd) = (g("buy_mult"), g("sell_mult"), g("buy_dow") as u32, g("sell_dow") as u32);
@@ -849,7 +865,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         if i < 2 { return none; }
                         let d = wd(i);
                         match id {
-                            "lwlts_oops_buy_bonds" if o[i] < l[i - 1] && d != 3 => (Some(Ent::Stop(l[i - 1])), None),
+                            "lwlts_oops_buy_bonds" if o[i] < l[i - 1] && (if g("days15") != 0.0 { (1..=5).contains(&td[i]) } else { d != 3 }) => (Some(Ent::Stop(l[i - 1])), None),
                             "lwlts_oops_buy_bonds_ma9" if o[i] < l[i - 1] && d != 4 && ma[i - 1] < ma[i - 2] => (Some(Ent::Stop(l[i - 1])), None),
                             "lwlts_oops_sell_bonds_wed" if o[i] > h[i - 1] && d == 3 => (None, Some(Ent::Stop(h[i - 1]))),
                             "lwlts_oops_sell_bonds_ma9" if o[i] > h[i - 1] && d == 3 && ma[i - 1] > ma[i - 2] => (None, Some(Ent::Stop(h[i - 1]))),
@@ -1113,6 +1129,14 @@ mod tests {
         assert_eq!((t[0].exit_i, t[0].exit_px, t[0].reason.as_str()), (3, 98.2, "bailout: first profitable opening"));
     }
 
+    /// Row 5969: third-to-last day's open, out on the sixth session's close; no trade in the unfinished last month.
+    #[test]
+    fn eom_bonds_buys_third_to_last_day_for_six_sessions() {
+        let d = ["08-26", "08-27", "08-28", "08-31", "09-01", "09-02", "09-03", "09-04", "09-08", "09-09"];
+        let r: Vec<Row> = d.iter().map(|d| Row { ticker: "US T-Bond (Norgate &ZB)".into(), ..bar(&format!("1998-{d}"), 100., 101., 99.5, 100.5) }).collect();
+        let t = run("lwlts_eom_bonds", &Ctx::new(&r, &r, &[]), 0, 9, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.legs[0].px, t.exit_i, t.signal_i)).collect::<Vec<_>>(), vec![(1, 100., 6, 6)]);
+    }
     /// R4 #923: a level equal to the open (also 1e-10 above or below) is reached at the open: one exit, that day, at the open.
     #[test]
     fn level_at_the_open_exits_once() {

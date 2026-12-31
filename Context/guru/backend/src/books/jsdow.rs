@@ -26,7 +26,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { needs_series: &["DJ_INDUSTRIAL", "NYSE_COMP"], ..d("jsdow_capitulation", "Capitulation Indicator · DJIA, NYSE Composite and S&P all 10% under their 10-week average", "Part III · Ch 8 Capitulation", Live, &[
             "E|\"Market bottoms are identified when the divergence between the three major stock market indices is 10% below their respective ten-week, exponentially time-weighted moving averages ... The date used is the first day the level was attained\" (p.90)",
             "X|Our exit, not the book's: sell at the close 252 trading days after the buy (p.hold); the book sells on its Dow Theory and undisclosed timing signals",
-        ], "Run it on SPY or the S&P 500: the run market's close is the S&P leg. Buy at the next open after the first day all three closes are at least 10% under their average. The average is the printed 10-week exponential average of weekly closes, with the running week at the day's close (p.avg 0 = the 50-day exponential average the page names as similar). One choice: the exit is OURS, after 252 days (p.hold): the book sells on its Dow Theory and undisclosed timing signals, and Table 8.3 gives 3, 6, 9 and 12-month results (p.93: +11.0%, +18.5%, +24.7%, +25.4%, S&P 500, 11 buys 1962-2002). A new buy needs the condition to have cleared first.") },
+        ], "Run it on SPY or the S&P 500: the run market's close is the S&P leg. Buy at the next open after the first day all three closes are at least 10% under their average. The average is the printed 10-week exponential average of weekly closes, with the running week at the day's close (p.avg 0 = the 50-day exponential average the page names as similar). One choice: the exit is OURS, after 252 days (p.hold): the book sells on its Dow Theory and undisclosed timing signals, and Table 8.3 gives 3, 6, 9 and 12-month results (p.93: +11.0%, +18.5%, +24.7%, +25.4%, S&P 500, 11 buys 1962-2002). A new buy needs the condition to have cleared first. Options (p.trigger, default 0 = the rule above; the same 252-day exit): the other capitulation readings of pp.103-105. 1 = the Dow and the S&P 500 both 20% or more below their own 200-day average (simple average, our choice). 2 = VIX close 42 or higher, first day of an episode. 3 = daily TRIN close 3.0 or higher, first day of an episode (held to February 2020). 4 = NYSE new 52-week lows above 15% of issues traded (advances + declines + unchanged, our denominator), on the second day, not within 21 trading days (our reading of a month) of the previous signal (held to February 2020).") },
         d("jsdow_sti", "Schannep Timing Indicator", "Part IV · Ch 10",
           NotTestable("construction not disclosed ('My CPA is privy to my indicator's very specific construction', p.125); uses Fed Funds and free-reserve data"), &[
             "F|\"When the positive or negative momentum trend reaches a 1 percent threshold of change\" plus a favorable/neutral/unfavorable monetary atmosphere (p.124)"], "Signal dates in tables 10.1-10.2 and Appendix D."),
@@ -62,7 +62,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if id == "jsdow_yield_exit" { return Some(vec![p("ratio", "Out when the month's 3-month / 10-year ratio is at least this (0.95)", 0.95, 0.8, 1.2, 0.01)]); }
     (id == "jsdow_capitulation").then(|| vec![p("pct", "Each index this far below its average, % (10)", 10., 3., 20., 0.5), p("avg", "0 = 50-day exponential average, 1 = 10-week (weekly closes)", 1., 0., 1., 1.),
-        p("hold", "Sell after trading days (our exit)", 252., 20., 756., 1.)])
+        p("hold", "Sell after trading days (our exit)", 252., 20., 756., 1.),
+        p("trigger", "0 = three indices 10% under (p.90), 1 = Dow and S&P 20% under the 200-day, 2 = VIX 42, 3 = TRIN 3.0, 4 = NYSE new lows 15%", 0., 0., 4., 1.)])
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
@@ -78,18 +79,53 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         for (k, &i) in at.iter().enumerate() { out[i] = own[k] <= cut * avg[k]; }
         out
     };
-    let (a, b, c) = (under(&x.c), under(x.series("DJ_INDUSTRIAL")?), under(x.series("NYSE_COMP")?));
-    let all = |i: usize| a[i] && b[i] && c[i];
+    let hit = match g("trigger").round() as u8 {
+        0 => {
+            let (a, b, c) = (under(&x.c), under(x.series("DJ_INDUSTRIAL")?), under(x.series("NYSE_COMP")?));
+            onsets((0..x.c.len()).map(|i| a[i] && b[i] && c[i]))
+        }
+        1 => {
+            let (a, b) = (under200(&x.c), under200(x.series("DJ_INDUSTRIAL")?));
+            onsets((0..x.c.len()).map(|i| a[i] && b[i]))
+        }
+        2 => onsets(x.series("VIX.Close")?.iter().map(|&v| v >= 42.)),
+        3 => onsets(x.series("TRIN")?.iter().map(|&v| v >= 3.)),
+        _ => {
+            let s = |k: &str| x.series(k);
+            let (low, up, dn, un) = (s("NYSE_NEW_LOWS")?, s("NYSE_ADV_DEC.Advances")?, s("NYSE_ADV_DEC.Declines")?, s("NYSE_ADV_DEC.Unchanged")?);
+            second_day(&(0..x.c.len()).map(|i| low[i] / (up[i] + dn[i] + un[i]) > 0.15).collect::<Vec<_>>())
+        }
+    };
     let (mut out, mut cur) = (vec![], None::<Trade>);
     for j in from.max(1)..=to {
         let i = j - 1;
         if let Some(t) = cur.take() {
             if j - t.legs[0].i >= hold { out.push(done(t, j, x.o[j], i, "holding period over")); } else { cur = Some(t); continue; }
         }
-        if all(i) && !(i > 0 && all(i - 1)) { cur = Some(new_trade(1., j, x.o[j], "open")); }
+        if hit[i] { cur = Some(new_trade(1., j, x.o[j], "open")); }
     }
     finish(&mut out, cur, x, to);
     Some(out)
+}
+/// First bar of each run of true.
+fn onsets(v: impl Iterator<Item = bool>) -> Vec<bool> {
+    let mut was = false;
+    v.map(|now| { let hit = now && !was; was = now; hit }).collect()
+}
+/// p.105: 20% or more below the 200-day simple average of the market's own closes.
+fn under200(v: &[f64]) -> Vec<bool> {
+    let at: Vec<usize> = (0..v.len()).filter(|&i| v[i].is_finite()).collect();
+    let mut out = vec![false; v.len()];
+    for k in 199..at.len() { out[at[k]] = v[at[k]] <= 0.8 * at[k - 199..=k].iter().map(|&i| v[i]).sum::<f64>() / 200.; }
+    out
+}
+/// p.103-104: the second day of a run, unless the last signal was 21 bars ago or less.
+fn second_day(v: &[bool]) -> Vec<bool> {
+    let (mut out, mut last) = (vec![false; v.len()], None::<usize>);
+    for i in 1..v.len() {
+        if v[i] && v[i - 1] && !(i > 1 && v[i - 2]) && last.map_or(true, |l| i - l > 21) { out[i] = true; last = Some(i); }
+    }
+    out
 }
 /// p.132-133: a finished month's average bill / average 10-year yield, acted on at the next month's first close.
 fn yield_exit(x: &Ctx, from: usize, to: usize, limit: f64) -> Option<Vec<Trade>> {
@@ -125,6 +161,15 @@ fn weekly_ema10(dates: &[&str], v: &[f64]) -> Vec<f64> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn capitulation_option_triggers() {
+        let v = [false, true, true, true, false, true, true];
+        assert_eq!(super::onsets(v.into_iter()), [false, true, false, false, false, true, false]);
+        assert_eq!(super::second_day(&v), [false, false, true, false, false, false, false]); // the second run is inside the month
+        let mut c = vec![100.; 201];
+        c[200] = 79.;
+        assert!(super::under200(&c)[200] && !super::under200(&c)[199]);
+    }
     #[test]
     fn only_the_reviewed_two_are_live() { assert!(super::catalogue().iter().all(|d| (d.status == crate::connors::Status::Live) == matches!(d.id, "jsdow_capitulation" | "jsdow_yield_exit"))); }
 }

@@ -15,6 +15,8 @@ use crate::intraday_ep6::{self as ep6, Ev, Seg};
 pub const BOOK: &str = "jr_tbtm";
 /// Coded minute rules (admitted through intraday_ep::K80 on the four minute tickers).
 pub const INTRA: &[&str] = &["jr_tbtm_shrl", "jr_tbtm_3day"];
+/// Daily futures cards (admitted through futures::CARDS_K4TTM).
+pub const DAILY: &[&str] = &["jr_tbtm_segments"];
 
 const SRC: &str = "Joe Ross, Trading by the Minute (revised 1999, 2001 printing; 1991 revision also read). Research-share page scans, OCR authors/ross/text/ocr (PDF pages cited; printed = PDF - 3).";
 const VIOLATION: &str = "X|Violation method, the whole position at the first violation (\"you have a choice as to whether or not you would sell the entire position at the time of the violation\", PDF 74): \"If I see two reversal bars in a series of price bars that are moving in the desired direction away from my entry point\" (a reversal bar closes against the trade: \"in an up move ... two bars which close lower than they open\", PDF 73) -> out at the close of the second; \"If I see a bar that makes a lower low in an up move, or a price bar that makes a higher high in a down move\" (PDF 72-73) -> out one tick beyond the previous bar's low (high), on the minute it is reached";
@@ -46,8 +48,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             Status::NotTestable("Duplicate of the Law of Charts formations already in the vault (jr_123_std_l/s, jr_hook_std_l/s, jr_ledge_tbtb; jr_range_l/s and jr_ledge_l/s held there): this book uses them as daily signal levels for intraday entries and adds context judgement ('major or intermediate turning points', PDF 36-41)."), &[]),
         def!("jr_tbtm_minor", "Minor entry signal and the trading filter: breakouts of intraday congestion", "Trading by the Minute · minor signals, filter",
             Status::NotTestable("Held: the congestion boundaries and the choice of first or second break are judged ('eye of the beholder'; PDF 59-61, 92-102, 147-156)."), &[]),
-        def!("jr_tbtm_segments", "Segment Counting, True Correction and True Trend methods", "Trading by the Minute · trend methods",
-            Status::NotTestable("Held: the segment points and the trend line are chosen on the chart; the True Trend Method's exits are the bean-oil dollar thresholds ($50 to breakeven, 50% of profits once $100) and 'be on guard / tighten stops' (1991 PDF 158-162; 1999 PDF 174-187, 334-349)."), &[]),
+        def!("jr_tbtm_segments", "True Trend Method (daily bean oil): trend line through correction highs, sell each break of the prior low, dollar stops", "Trading by the Minute · trend methods", Status::Live,
+            &["F|\"connect the highest high of the latest leg to the first correction high\", later correction highs only if the line stays as steep or steepens; a high through the line ends the series (1991 PDF 158-162)",
+              "E|\"try to sell a single contract upon a breakout of the low of each day in which the market moved upward towards the trend line ... not to trade if prices gapped below my sell point\"; a resting sell stop one tick below every Ross hook; each fill is one more contract. Uptrends mirrored.",
+              "X|Stop 10 ticks from the entry; never beyond the previous day's high (+1 tick); breakeven at the close once a contract shows $50; half of the open profit protected once it shows $100. Each contract has its own stop.",
+              "A|Daily soybean oil (&ZL), dollars by the contract's point value. A correction day = one that fails to make a new low (the book's Ross hook definition). In the fill bar the stop counts if it is touched after an open on the good side of it, or if the close is beyond it. [Unstated choices, count 2 (R4 #1105c)] (1) the latest leg's highest high = the highest of the last 20 bars; (2) 'be on guard and tighten stops' on a day closing against the trade adds nothing to the printed stops. Segment Counting and True Correction, on the same pages, are not coded."]),
         def!("jr_tbtm_mm1991", "The 1991 day-trade plan: 10-tick stop, $70-$100 per contract out, breakeven, 50% protection", "Trading by the Minute (1991) · stops, trading plan",
             Status::NotTestable("Held: the exits are dollars per futures contract and contract sets ('take profits at or about $100', a mental stop 10 ticks away, 1991 PDF 25-26, 31). On the S&P contract of the book ($500 a point) that is a 0.14-0.20 point target and a 0.50 point stop; from 2018 on, 57-98% of the vault's SPX minutes span 0.70 points (K80w), so most trades would depend on the order inside one minute (decision #175)."), &[]),
     ]
@@ -59,6 +64,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jr_tbtm_shrl" => vec![pd("bar", "Bar length in minutes (5, the book's day-trading chart)", 5., 1., 60., 1.)],
         "jr_tbtm_3day" => vec![pd("bar", "Bar length in minutes for the violation exit (5)", 5., 1., 60., 1.),
             pd("level", "Entry level: 0 = last three days' highest high / lowest low as a group (PDF 54); 1 = yesterday's high / low (PDF 112)", 0., 0., 1., 1.)],
+        "jr_tbtm_segments" => vec![pd("leg", "Bars that hold the latest leg's extreme", 20., 5., 100., 1.)],
         _ => return None,
     })
 }
@@ -70,6 +76,16 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if params(id).is_none() || to >= x.c.len() || from > to { return None; }
+    if id == "jr_tbtm_segments" {
+        // no point value (not a US$ future) = no trades
+        let Some(usd50) = crate::futures::usd_points(x, to, 50.) else { return Some(vec![]) };
+        let leg = super::jb624::getp(id, p, "leg").round().max(2.) as usize;
+        let tick = x.market_tick();
+        let mut ps = ttm(&x.o, &x.h, &x.l, &x.c, tick, usd50, leg, from, to, -1.);
+        let neg = |v: &[f64]| v.iter().map(|z| -z).collect::<Vec<_>>();
+        ps.extend(ttm(&neg(&x.o), &neg(&x.l), &neg(&x.h), &neg(&x.c), tick, usd50, leg, from, to, 1.).into_iter().map(|mut q| { q.px = -q.px; q.xpx = -q.xpx; q }));
+        return Some(super::atm03::fold(ps));
+    }
     if x.minutes.is_none() { return Some(vec![]); } // no minute bars: no trades (as every other minute module), not "no runner"
     let g = |k: &str| super::jb624::getp(id, p, k);
     let n = g("bar").round().clamp(1., 60.) as u16;
@@ -160,6 +176,66 @@ fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>) 
     out
 }
 
+/// True Trend Method, written for the downtrend (short) side; the long side passes negated prices (highs and lows swapped).
+#[allow(clippy::too_many_arguments)]
+fn ttm(o: &[f64], h: &[f64], l: &[f64], c: &[f64], tick: f64, usd50: f64, leg: usize, from: usize, to: usize, dir: f64) -> Vec<super::atm03::Pos> {
+    let pos = |i: usize, px: f64, xi: usize, xpx: f64, why: &str, open: bool| super::atm03::Pos { dir, i, px, w: 1.0, xi, xpx, why: why.into(), open };
+    let mut out = vec![];
+    let mut units: Vec<(usize, f64, f64)> = vec![]; // (entry bar, fill, buy stop)
+    let mut line: Option<(usize, f64, f64)> = None; // (bar, high, slope <= 0) of the line's last point
+    let mut anchor: Option<(usize, f64)> = None; // the previous correction high (or the leg's high)
+    let mut corr: Option<(usize, f64)> = None; // highest high of the running correction
+    let mut hook: Option<f64> = None;
+    for k in 1..=to {
+        // orders left at the previous close
+        let day = k >= 2 && l[k - 1] >= l[k - 2]; // yesterday moved up toward the line
+        let sells = [line.filter(|_| day).map(|_| l[k - 1] - tick), hook.map(|v| v - tick)];
+        units.retain(|&(i, px, stop)| {
+            let hit = h[k] >= stop;
+            if hit { out.push(pos(i, px, k, stop.max(o[k]), "stop", false)); }
+            !hit
+        });
+        for (n, lv) in sells.into_iter().enumerate() {
+            let Some(lv) = lv else { continue };
+            if k < from || l[k] > lv || o[k] < lv { if n == 1 && l[k] <= lv { hook = None; } continue; }
+            if n == 1 { hook = None; }
+            let stop = lv + 10. * tick;
+            // fill bar: an open beyond the stop may have come before the fill, so then only the close counts
+            if if o[k] >= stop { c[k] >= stop } else { h[k] >= stop } { out.push(pos(k, lv, k, stop, "10-tick stop", false)); }
+            else { units.push((k, lv, stop)); }
+        }
+        // at the close: stops for tomorrow (only ever tighter)
+        for u in units.iter_mut() {
+            let gain = u.1 - c[k];
+            u.2 = u.2.min(h[k] + tick);
+            if gain >= 2. * usd50 { u.2 = u.2.min(u.1 - gain / 2.); } else if gain >= usd50 { u.2 = u.2.min(u.1); }
+        }
+        // the line, on completed bars
+        if let Some((i, v, s)) = line {
+            if h[k] > v + s * (k - i) as f64 { line = None; anchor = None; corr = None; continue; }
+        }
+        if l[k] >= l[k - 1] {
+            if corr.is_none() {
+                hook = Some(l[k - 1]).filter(|_| line.is_some() || anchor.is_none());
+                if anchor.is_none() {
+                    let a = (k.saturating_sub(leg - 1)..=k).max_by(|&a, &b| h[a].total_cmp(&h[b])).unwrap();
+                    anchor = Some((a, h[a]));
+                }
+            }
+            if corr.map_or(true, |z| h[k] > z.1) { corr = Some((k, h[k])); }
+            let ((ai, av), (ci, cv)) = (anchor.unwrap(), corr.unwrap());
+            if ci > ai && cv < av {
+                let s = (cv - av) / (ci - ai) as f64;
+                if line.map_or(true, |z| s <= z.2) { line = Some((ci, cv, s)); }
+            }
+        } else if let Some(z) = corr.take() {
+            anchor = if line.is_some() { Some(z) } else { None };
+        }
+    }
+    out.extend(units.into_iter().map(|(i, px, _)| pos(i, px, to, c[to], "open", true)));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,6 +296,18 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Fall, one correction day (a line forms from the leg's high), then the break of its low: one short at 95.99, out at
+    /// the stop above yesterday's high.
+    #[test]
+    fn true_trend_sells_the_break_of_the_correction_day() {
+        let o = [100.0, 99.0, 97.0, 96.5, 96.2, 95.0];
+        let h = [101.0, 99.5, 97.5, 97.0, 96.05, 97.5];
+        let l = [99.0, 97.0, 96.0, 96.0, 95.0, 94.8];
+        let c = [99.5, 97.5, 96.2, 96.8, 95.2, 97.0];
+        let t = ttm(&o, &h, &l, &c, 0.01, 50.0, 20, 0, 5, -1.0);
+        assert!(t.iter().any(|q| (q.px - 95.99).abs() < 1e-9 && q.i == 4), "{:?}", t.iter().map(|q| (q.i, q.px, q.xi, q.xpx)).collect::<Vec<_>>());
     }
 
     fn is(z: &Trade, d: f64, ep: f64, xp: f64, why: &str) {

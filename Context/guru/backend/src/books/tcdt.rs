@@ -11,6 +11,7 @@ use crate::connors::{Claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 
 mod mkt;
 mod mkt_seg;
+mod tcdt_oc;
 pub const BOOK: &str = "tcdt";
 /// Admitted ids (authors/crabel/admission/SOURCE-CONTRACT.md).
 pub const REVIEWED: &[&str] = &["tcdt_oc_pattern", "tcdt_oc_rangeexp", "tcdt_cc_pattern"];
@@ -422,6 +423,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         &["F|NR7/NR4/NR/control/WS/WS4/WS7 on Day 2 × yesterday's close direction × today's open direction, ORB off the open (printed pp.191-218)"], "", None));
     v.extend(mkt::catalogue());
     v.extend(mkt_seg::catalogue());
+    v.extend(tcdt_oc::catalogue());
     v
 }
 
@@ -442,6 +444,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     };
     let label = ORBS.iter().find(|o| o.id == id).map(|o| o.name).or_else(|| catalogue_name(id)).unwrap_or("");
     let label = if label.is_empty() { mkt::ids().chain(mkt_seg::ids()).find(|i| i.0 == id).map_or("", |i| i.1) } else { label };
+    let label = if label.is_empty() { tcdt_oc::ids().find(|i| i.0 == id).map_or("", |i| i.1) } else { label };
     Some((f, n, label))
 }
 fn catalogue_name(id: &str) -> Option<&'static str> {
@@ -463,6 +466,7 @@ fn level_params(v: &mut Vec<ParamDef>) {
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if let Some(v) = mkt::params(id).or_else(|| mkt_seg::params(id)) { return Some(v); }
+    if let Some(v) = tcdt_oc::params(id) { return Some(v); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if let Some(o) = ORBS.iter().find(|o| o.id == id) {
         let mut v = vec![
@@ -606,6 +610,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !id.starts_with("tcdt_") { return None; }
     if mkt::ids().any(|i| i.0 == id) { return mkt::run(id, x, from, to, p); }
     if mkt_seg::ids().any(|i| i.0 == id) { return mkt_seg::run(id, x, from, to, p); }
+    if tcdt_oc::ids().any(|i| i.0 == id) { return tcdt_oc::run(id, x, from, to, p); }
     let defs = params(id)?;
     if to >= x.r.len() || from > to { return Some(vec![]); }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| defs.iter().find(|d| d.key == k).map_or(0.0, |d| d.def));

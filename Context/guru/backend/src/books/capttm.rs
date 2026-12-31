@@ -141,7 +141,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "capttm_ma14_50" => vec![fast, slow, p("short", "Also sell short on the cross below (stop-and-reverse; not the default reading)", 0., 0., 1., 1.)],
         "capttm_ma_price_both" => vec![fast, slow],
-        "capttm_price_ma" => vec![p("len", "Moving-average length (days; the book's example 200, shorter-term 10 or 20)", 200., 2., 400., 1.), p("short", "Also sell short on the cross below (stop-and-reverse; not the default reading)", 0., 0., 1., 1.)],
+        "capttm_price_ma" => vec![p("len", "Moving-average length (days; the book's example 200, shorter-term 10 or 20)", 200., 2., 400., 1.), p("short", "Also sell short on the cross below (stop-and-reverse; not the default reading)", 0., 0., 1., 1.),
+            p("ema", "1 = exponential average, 2/(n+1) from the first close (Gujral and Khemariya p.217-218 use a 20-day EMA; off by default. Their advice not to trade a flat average has no number and is not run)", 0., 0., 1., 1.)],
         "capttm_haurlan" | "capttm_haurlan_nse" => vec![],
         "capttm_djua_15w" => vec![p("len", "Moving-average length (weeks; the book says 15)", 15., 2., 60., 1.), p("short", "Sell short below the average instead of going flat (not the default reading)", 0., 0., 1., 1.)],
         _ => vec![],
@@ -199,7 +200,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         return Some(super::rbtie::target_trades(x, &tgt, from.max(1), to, true, "Haurlan 3-day index below -150"));
     }
     if id == "capttm_price_ma" { // lane H1c (19 Nov 2026): close crossing its simple average, long (optionally stop-and-reverse)
-        let m = sma(&x.c, g("len").round().max(1.) as usize);
+        let n = g("len").round().max(1.) as usize;
+        let m = if p.get("ema").map_or(false, |&v| v >= 0.5) {
+            let mut e = super::fontanills::ema(&x.c, n);
+            e.iter_mut().take(n - 1).for_each(|v| *v = f64::NAN);
+            e
+        } else { sma(&x.c, n) };
         let (mut out, mut cur) = (vec![], None::<Trade>);
         for i in from.max(1)..=to {
             if !m[i].is_finite() || !m[i - 1].is_finite() { continue; }

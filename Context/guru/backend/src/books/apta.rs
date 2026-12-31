@@ -6,7 +6,8 @@ use crate::connors::{sma, Claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef
 
 /// Admitted 2026-10-24 (authors/appel/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
 pub const REVIEWED: &[&str] = &["apta_mrv", "apta_ma200_dji", "apta_ma100_dji", "apta_triple_mom", "apta_roc15", "apta_six_best", "apta_six_worst", "apta_breadth_impulse", "apta_breadth_impulse_nse", "apta_breadth_macd", "apta_breadth_macd_nse", "apta_vix35", "apta_macd",
-    "apta_nasdaq_nyse_rs" /* lane F3 (13 Nov 2026, R4 #294 (2)): Norgate $COMP / $NYA, independent reference titles-1030/F3w */];
+    "apta_nasdaq_nyse_rs" /* lane F3 (13 Nov 2026, R4 #294 (2)): Norgate $COMP / $NYA, independent reference titles-1030/F3w */,
+    "apta_ad_roc", "apta_macd_fullsell", "apta_ma50_pullback" /* lane K4 (31 Dec 2026, R4 #1275): independent reference ref-stack/apta_ref.py */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub const BOOK: &str = "apta";
@@ -313,8 +314,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("apta_weekly_impulse", "Weekly Impulse Continuation Signal", "Ch 6 · Weekly Impulse Signal", NeedsData("weekly NYSE advances/declines measured week-close to week-close and issues traded (not a sum of daily data; not in extra_data)"), &[], false,
             &["F|(weekly advances - declines) / issues traded; six-week EMA (.286) (p.138)", "E|Buy when the average rises to 25% or higher (p.139)", "X|Sell when it falls below -5% (p.139); fills at the next Monday's close (p.140)"],
             "Needs series NYSE_WADV, NYSE_WDECL, NYSE_WISSUES.", c("", "", "+16.62%", "21.9% invested", "NYSE Index 1970-2003")),
-        d("apta_ad_roc", "21-day / 10-day rate of change of the A-D line", "Ch 6 · Advance-decline line", NotTestable("levels are approximate and drift (\"approached or fell to below -10,000 and then turned up\", \"in recent years\", p.130-133)"), &[], false,
-            &["F|21-day ROC of the NYSE A-D line; oversold about -9,000 to -10,000 (p.130)"], "Interpretation guide, no fixed rule.", None),
+        d("apta_ad_roc", "21-day change of the NYSE advance-decline line, oversold turn", "Ch 6 · Advance-decline line", Live, NYSE, false,
+            &["F|21-day rate of change of the advance-decline line: today's level of the line minus its earlier level (p.130); the line adds advances minus declines each day.",
+              "E|Buy at the close of the day the change turns up after it has been at or below -10,000 (\"approached or fell to below -10,000 and then turned up\", p.130; levels -9,000 to -10,000 \"at the present time (2004)\").",
+              "A|The level is -10,000 and the turn is the first day the change is higher than the day before; the book says \"about\" and gives no trigger (R4 #1073)",
+              "X|The book gives no sell rule here; the exit used is the declared choice below.",
+              "A|Sell at the close of the day the change reaches +9,000, the book's overbought band (p.130). The book gives no sell rule and calls such readings probably too early for aggressive selling (R4 #1073)",
+              "A|21 trading days back. The book's sentence says \"22 days before\", read as counting today (R4 #1073)"],
+            "Opened on 31 Dec 2026 (R4 #1275). NYSE advances/declines (extra_data/us, 1965-2020); US only, because the printed levels belong to the NYSE issue count of 2004 and earlier years moved in narrower ranges (p.130), so there are few or no signals before the late 1990s. No book result.", None),
         // ---- Ch 7: sentiment and volatility
         d("apta_trin", "TRIN climactic levels", "Ch 7 · TRIN", NotTestable("thresholds change over time (\"It might be necessary ... to re-evaluate buying parameters from time to time\", p.153); buy at the level or after a peak is optional"), &[], false,
             &["F|10-day average TRIN 1.30 (past) / 1.50 (recent), 35-day average 1.30-1.35 (p.152)"], "No fixed rule.", None),
@@ -336,8 +343,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Applies the book's neutral-to-somewhat-positive rule set at all times. Not included (judgement): choosing 6-19 / 12-26 by the 50-day MA trend, bypassing the first sell without negative divergences, the 50-day MA back-up stop, trendline and cycle confirmations (p.174-196). No published statistics.", None),
         d("apta_macd_judgement", "MACD trend-adaptive rules (divergences, bypassed sells)", "Ch 8 · MACD", NotTestable("trend is \"actually, a somewhat subjective exercise\" (p.174); divergences, trendlines and cycles are chart judgement"), &[], false,
             &["F|Trend by the 50-day MA: very positive -> 6-19 buy; neutral -> 12-26 buy, 19-39 sell; negative -> 12-26 both (p.175)", "X|Bypass the first sell if no negative divergences; always take the second (p.177, 196)"], "Judgement layers of the MACD method.", None),
-        d("apta_macd_fullsell", "Full-fledged MACD sell (19-39 falling below 0)", "Ch 8 · More active selling", NotTestable("no re-entry rule (\"you might await buy signals from more rapid MACD combinations\", p.185)"), &[], false,
-            &["X|19-39 MACD falling and below 0 = stay out; cancelled when it turns up (p.185)"], "Exit filter only.", None),
+        d("apta_macd_fullsell", "Full-fledged MACD sell (19-39 falling below 0) as a stay-out filter", "Ch 8 · More active selling", Live, &[], false,
+            &["X|Sell at the close when the 19-39 day MACD line is falling and below 0: \"a full-fledged MACD sell signal\" (p.185).",
+              "E|Buy at the close when the MACD line turns up, even below 0: the signal \"is cancelled when the MACD line turns up\" (p.185).",
+              "A|Buy at the cancellation. The book adds that \"you might await buy signals from more rapid MACD combinations\" (p.185) (R4 #1073)",
+              "A|Falling / turning up = lower / higher than the day before; an unchanged line keeps the position (R4 #1073)"],
+            "Opened on 31 Dec 2026 (R4 #1275). Exponential averages as in the other Appel MACD cards (p.136). No book result.", None),
+        d("apta_ma50_pullback", "Buy the dip to the 10-day average in a rising 50-day trend", "Ch 3 · The intermediate-term moving average", Live, &[], false,
+            &["E|\"When intermediate trends are strong, the strategy of choice is usually to buy when prices fall to or below the shorter-term moving averages.\" (p.45) Buy on the close.",
+              "A|Strong = the 50-day simple average is higher than 10 days earlier; the book gives no measure (R4 #1073)",
+              "A|The shorter-term average is the 10-day simple average, the one the page's chart discusses (R4 #1073)",
+              "X|The book gives no sell rule here; the exit used is the declared choice below.",
+              "A|Sell at the close of the day the 50-day average is no longer higher than 10 days earlier; the book gives no exit (R4 #1073)",
+              "A|Long only: the mirrored selling rule for downtrends (p.45) is not traded (R4 #1073)"],
+            "Added on 31 Dec 2026 (R4 #1275). No book result.", None),
         // ---- Ch 4 and 9: chart patterns, channels
         d("apta_patterns", "Chart patterns, wedges, angle changes", "Ch 4 · Power tool chart patterns", NotTestable("discretionary chart reading (trendlines, wedges, head and shoulders)"), &[], false,
             &["E|Buy at lower wedge boundary / when the upper trendline is penetrated (p.70-71)"], "Chart reading.", None),
@@ -363,6 +382,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "apta_nhnl" => ("apta_nhnl", "NYSE New High / New Low", ""),
         "apta_nhnl_nse" => ("apta_nhnl", "NYSE New High / New Low", "NSE counts"),
         "apta_weekly_impulse" | "apta_ad_roc" => ("apta_breadth", "Breadth models", ""),
+        "apta_ma50_pullback" => ("apta_ma", "Moving average crossings", "10-day pullback in a rising 50-day"),
         "apta_trin" | "apta_vix35" | "apta_mrv" => ("apta_vol", "Sentiment and volatility", ""),
         "apta_macd" | "apta_macd_judgement" | "apta_macd_fullsell" => ("apta_macd", "MACD", ""),
         "apta_patterns" | "apta_ma_channels" => ("apta_charts", "Chart reading", ""),
@@ -379,7 +399,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "apta_triple_mom" => vec![p("r1", "ROC 1 days", 5., 2., 10., 1.), p("r2", "ROC 2 days", 15., 10., 20., 1.), p("r3", "ROC 3 days", 25., 20., 40., 1.), p("level", "Sum crosses %", 4., 0., 10., 0.5)],
         "apta_roc15" => vec![p("n", "ROC days", 15., 5., 30., 1.), p("level", "Crosses %", 0., -2., 2., 0.5)],
         "apta_six_best" | "apta_six_worst" => vec![p("may_day", "May date (last trading day on or before)", 4., 1., 15., 1.)],
-        "apta_nhnl" | "apta_nhnl_nse" => vec![p("exit", "Sell strictly below % (70, 75, 80, 85, 90)",85.,70.,90.,5.), p("entry_strict", "Entry: 0 at/above 90%, 1 above 90%",0.,0.,1.,1.)],
+        "apta_nhnl" | "apta_nhnl_nse" => vec![p("exit", "Sell strictly below % (70, 75, 80, 85, 90)",85.,70.,90.,5.), p("entry_strict", "Entry: 0 at/above 90%, 1 above 90%",0.,0.,1.,1.),
+            p("entry", "Entry rule: 0 the 90% model, 1 below 25% then up 10 points, 2 back up through 30%, 3 up through 70%",0.,0.,3.,1.), p("alt_exit", "Entry rules 1-3 only: sell on a fall through % (70 or 80)",70.,70.,80.,10.)],
         "apta_breadth_impulse" | "apta_breadth_impulse_nse" => impulse(),
         "apta_breadth_macd" | "apta_breadth_macd_nse" => {
             let mut v = impulse();
@@ -392,7 +413,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("vxo", "Use the old VIX (VXO, S&P 100 options; US only): 1 yes, 0 no", 0., 0., 1., 1.)],
         "apta_mrv" => vec![p("avg_n", "Weeks in average", 10., 5., 20., 1.), p("lo", "Average must reach %", 3., 2., 4., 0.25), p("hi", "Not above %", 6., 4., 8., 0.5),
             p("drop", "Buy after a decline from the peak of", 0.5, 0.25, 1., 0.25), p("hold", "Hold weeks [book silent]", 52., 5., 52., 1.)],
-        "apta_nasdaq_nyse_rs" => vec![p("n", "Weeks in the ratio's average", 10., 4., 30., 1.)],
+        "apta_nasdaq_nyse_rs" => vec![p("n", "Weeks in the ratio's average", 10., 4., 30., 1.), p("monetary", "Also require the 3/5-year yield filter to be favourable: 1 yes, 0 no", 0., 0., 1., 1.)],
+        "apta_macd_fullsell" => vec![],
+        "apta_ad_roc" => vec![p("n", "Days back", 21., 10., 22., 1.), p("low", "Arm at or below minus", 10000., 5000., 12000., 500.), p("high", "Sell at or above plus", 9000., 5000., 12000., 500.)],
+        "apta_ma50_pullback" => vec![p("ma", "Trend average days", 50., 30., 100., 5.), p("short", "Pullback average days", 10., 5., 21., 1.), p("slope", "Rising over days", 10., 1., 20., 1.)],
         "apta_monetary" => vec![],
         "apta_macd" => vec![p("bf", "Buy MACD fast EMA", 12., 6., 13., 1.), p("bs", "Buy MACD slow EMA", 26., 19., 26., 1.), p("bsig", "Buy signal line EMA", 9., 6., 9., 1.),
             p("sf", "Sell MACD fast EMA", 19., 12., 19., 1.), p("ss", "Sell MACD slow EMA", 39., 26., 39., 1.), p("ssig", "Sell signal line EMA", 9., 6., 9., 1.),
@@ -424,7 +448,32 @@ pub fn nhnl_input_issue(id: &str, x: &Ctx, from: usize, to: usize) -> Option<&'s
 pub fn nhnl_params_issue(p: &Params) -> Option<&'static str> {
     let exit=p.get("exit").copied().unwrap_or(85.);
     let strict=p.get("entry_strict").copied().unwrap_or(0.);
-    if ![70.,75.,80.,85.,90.].contains(&exit) || ![0.,1.].contains(&strict) {Some("Choose a printed exit level and entry equality option.")} else {None}
+    let entry=p.get("entry").copied().unwrap_or(0.);
+    let alt=p.get("alt_exit").copied().unwrap_or(70.);
+    if ![70.,75.,80.,85.,90.].contains(&exit) || ![0.,1.].contains(&strict) || ![0.,1.,2.,3.].contains(&entry) || ![70.,80.].contains(&alt) {Some("Choose a printed exit level and entry equality option.")} else {None}
+}
+
+/// Weekly means of the 3- and 5-year yields: the number of weeks before the first bar, all the means, and for each later one the bar it is known on.
+fn monetary_weeks(x: &Ctx) -> Option<(usize, Vec<f64>, Vec<usize>)> {
+    let (past, y) = super::history(x, &["DGS3", "DGS5"])?; // R4 #933
+    let (y3, y5) = (&y[0], &y[1]);
+    let mean = |a: usize, b: usize| { let v: Vec<f64> = (a..b).filter(|&j| y3[j].is_finite() && y5[j].is_finite()).map(|j| (y3[j] + y5[j]) / 2.).collect(); (!v.is_empty()).then(|| v.iter().sum::<f64>() / v.len() as f64) };
+    let week = |d: &str| (days(d) + 3).div_euclid(7);
+    // the yields' own complete weeks before the week of the first bar; that week's earlier prints join its mean below
+    let old: Vec<i64> = super::full_series("DGS3").map_or(vec![], |m| m.keys().take(past).map(|d| week(d)).collect());
+    let (mut avg, mut at, mut a) = (vec![], vec![], 0);
+    while a < past && old[a] < week(&x.r[0].date) {
+        let b = a + old[a..].iter().take_while(|w| **w == old[a]).count();
+        avg.extend(mean(a, b));
+        a = b;
+    }
+    let h_weeks = avg.len();
+    let wk = bars(x, 1);
+    for (k, &i) in wk.iter().enumerate() {
+        let start = if k == 0 { a } else { past + wk[k - 1] + 1 };
+        if let Some(v) = mean(start, past + i + 1).filter(|_| i + 1 < x.r.len()) { avg.push(v); at.push(i + 1); }
+    }
+    Some((h_weeks, avg, at))
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -447,6 +496,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let average=|i:usize| { let (mut sum,mut correction)=(0.0,0.0);
                 for j in i-9..=i { let v=h[j]/(h[j]+l[j]); let y=v-correction; let t=sum+y; correction=(t-sum)-y; sum=t; }
                 sum/10. };
+            let entry=g("entry") as u8;
+            if entry>0 {
+                let level=g("alt_exit")/100.;
+                let mut low=f64::INFINITY; // entry 1: lowest average since it fell below 25%
+                let mut step=|j:usize| -> (bool,bool) {
+                    if j<10 {return (false,false);}
+                    let (a,q)=(average(j),average(j-1));
+                    if !a.is_finite()||!q.is_finite() {low=f64::INFINITY; return (false,false);}
+                    let buy=match entry { 1 => { if a<0.25 {low=low.min(a);} let fire=a>=low+0.10-1e-12; if fire {low=f64::INFINITY;} fire }
+                        2 => q<0.30 && a>=0.30, _ => q<=0.70 && a>0.70 };
+                    (buy, q>=level && a<level)
+                };
+                let mut held=(0..past).fold(false,|held,j| { let (b,s)=step(j); if held {!s} else {b} });
+                return Some(run_long(x,&daily,from,to,|_,i,h| {
+                    let (b,s)=step(past+i);
+                    if held {held=!s; None} else if !h && b {Some("new-high ratio buy signal".into())} else if h && s {Some("new-high ratio fell through the exit level".into())} else {None}
+                }));
+            }
             let enters=|avg:f64| if g("entry_strict")>=1. {avg>0.9} else {avg>=0.9};
             // R4 #926: a purchase standing before the window is not entered; a data gap leaves it unknown, so clears it
             let mut held=(9..past+from).fold(false,|held,i| { let a=average(i); if !a.is_finite() { false } else if held { !(a<g("exit")/100.) } else { enters(a) } });
@@ -631,35 +698,32 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let avg: Vec<f64> = (0..r.len()).map(|k| if k + 1 >= n { r[k + 1 - n..=k].iter().sum::<f64>() / n as f64 } else { f64::NAN }).collect();
             // R4 #926: a purchase still standing from the weeks before bar 0 is not entered; wait for its sell
             let mut held = (0..h).fold(false, |held, k| if !on(r[k]) || !on(avg[k]) { held } else if held { r[k] >= avg[k] } else { r[k] > avg[k] });
-            run_long(x, &wk, from, to, |k, _, holding| {
-                let (k, h) = (h + k, holding);
-                if held { held = !(on(r[k]) && on(avg[k]) && r[k] < avg[k]); return None; }
-                if !on(r[k]) || !on(avg[k]) { None }
-                else if !h && r[k] > avg[k] { Some("Nasdaq/NYSE ratio above its ten-week average: buy at the week's close".into()) }
-                else if h && r[k] < avg[k] { Some("Nasdaq/NYSE ratio below its ten-week average: sell at the week's close".into()) }
+            // option (p.40): long only while the yield filter is favourable too, both read at the week's close
+            let joint = g("monetary") > 0.5;
+            let money = if joint { Some(monetary_weeks(x)?) } else { None };
+            let (mut m, mut fav) = (33, false);
+            let mut yields = |upto: Option<usize>| money.as_ref().is_none_or(|(hw, v, at)| {
+                while m < v.len() && (m < *hw || upto.is_some_and(|i| at[m - hw] <= i)) {
+                    if v[m] < v[m - 33] - 1e-9 { fav = true } else if v[m] > v[m - 33] + 1e-9 { fav = false }
+                    m += 1;
+                }
+                fav
+            });
+            let mut rs = held;
+            held = held && yields(None);
+            run_long(x, &wk, from, to, |k, i, holding| {
+                let k = h + k;
+                if on(r[k]) && on(avg[k]) { if r[k] > avg[k] { rs = true } else if r[k] < avg[k] { rs = false } }
+                let long = yields(Some(i)) && rs;
+                if held { held = long; None }
+                else if !holding && long { Some(if joint { "Nasdaq/NYSE ratio and yield filter both favourable: buy at the week's close" } else { "Nasdaq/NYSE ratio above its ten-week average: buy at the week's close" }.into()) }
+                else if holding && !long { Some(if joint { "Nasdaq/NYSE ratio or yield filter unfavourable: sell at the week's close" } else { "Nasdaq/NYSE ratio below its ten-week average: sell at the week's close" }.into()) }
                 else { None }
             })
         }
         "apta_monetary" => {
             // lane K1: weekly mean of the 3- and 5-year yields against 33 weeks earlier (p.37); R4 #372 fill on the next week's first close
-            let (past, y) = super::history(x, &["DGS3", "DGS5"])?; // R4 #933
-            let (y3, y5) = (&y[0], &y[1]);
-            let mean = |a: usize, b: usize| { let v: Vec<f64> = (a..b).filter(|&j| y3[j].is_finite() && y5[j].is_finite()).map(|j| (y3[j] + y5[j]) / 2.).collect(); (!v.is_empty()).then(|| v.iter().sum::<f64>() / v.len() as f64) };
-            let week = |d: &str| (days(d) + 3).div_euclid(7);
-            // the yields' own complete weeks before the week of the first bar; that week's earlier prints join its mean below
-            let old: Vec<i64> = super::full_series("DGS3").map_or(vec![], |m| m.keys().take(past).map(|d| week(d)).collect());
-            let (mut avg, mut at, mut a) = (vec![], vec![], 0);
-            while a < past && old[a] < week(&x.r[0].date) {
-                let b = a + old[a..].iter().take_while(|w| **w == old[a]).count();
-                avg.extend(mean(a, b));
-                a = b;
-            }
-            let h_weeks = avg.len();
-            let wk = bars(x, 1);
-            for (k, &i) in wk.iter().enumerate() {
-                let start = if k == 0 { a } else { past + wk[k - 1] + 1 };
-                if let Some(v) = mean(start, past + i + 1).filter(|_| i + 1 < x.r.len()) { avg.push(v); at.push(i + 1); }
-            }
+            let (h_weeks, avg, at) = monetary_weeks(x)?;
             // R4 #926: a buy still in force from the history weeks is not entered
             let mut held = (33..h_weeks).fold(false, |h, k| if avg[k] < avg[k - 33] - 1e-9 { true } else if avg[k] > avg[k - 33] + 1e-9 { false } else { h });
             run_long(x, &at, from, to, |k, _, h| {
@@ -668,6 +732,51 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 else if held { held = !(avg[k] > avg[k - 33] + 1e-9); None }
                 else if !h && avg[k] < avg[k - 33] - 1e-9 { Some("3/5-year yield average below 33 weeks earlier: buy".into()) }
                 else if h && avg[k] > avg[k - 33] + 1e-9 { Some("3/5-year yield average above 33 weeks earlier: sell".into()) }
+                else { None }
+            })
+        }
+        "apta_macd_fullsell" => {
+            let line: Vec<f64> = ema(c, 19).iter().zip(&ema(c, 39)).map(|(a, b)| a - b).collect();
+            run_long(x, &daily, from, to, |_, i, h| {
+                if i == 0 || !on(line[i - 1]) { return None; }
+                if h && line[i] < 0.0 && line[i] < line[i - 1] { Some("19-39 MACD falling below 0".into()) }
+                else if !h && line[i] > line[i - 1] { Some("19-39 MACD turned up".into()) }
+                else { None }
+            })
+        }
+        "apta_ad_roc" => {
+            let Some((past, ad)) = super::history(x, NYSE) else { return Some(vec![]) };
+            let net: Vec<f64> = ad[0].iter().zip(&ad[1]).map(|(a, d)| a - d).collect();
+            let n = u("n");
+            // change of the A-D line over n days = the sum of the last n daily net advances; a missing day leaves it unknown
+            let roc = |j: usize| if j + 1 >= n { net[j + 1 - n..=j].iter().sum::<f64>() } else { f64::NAN };
+            let (low, high) = (-g("low"), g("high"));
+            let (mut armed, mut prev) = (false, f64::NAN);
+            let mut step = |j: usize| -> (bool, bool) {
+                let v = roc(j);
+                if !on(v) { (armed, prev) = (false, f64::NAN); return (false, false); }
+                let buy = armed && v > prev;
+                if buy { armed = false }
+                if v <= low { armed = true }
+                prev = v;
+                (buy, v >= high)
+            };
+            let mut held = (0..past).fold(false, |h, j| { let (b, s) = step(j); if h { !s } else { b } });
+            run_long(x, &daily, from, to, |_, i, h| {
+                let (b, s) = step(past + i);
+                if held { held = !s; None }
+                else if !h && b { Some("A-D line change turned up from oversold".into()) }
+                else if h && s { Some("A-D line change reached the overbought level".into()) }
+                else { None }
+            })
+        }
+        "apta_ma50_pullback" => {
+            let (ma, short, slope) = (super::apwms::sma(c, u("ma")), super::apwms::sma(c, u("short")), u("slope"));
+            run_long(x, &daily, from, to, |_, i, h| {
+                if i < slope || !on(ma[i - slope]) || !on(short[i]) { return None; }
+                let rising = ma[i] > ma[i - slope];
+                if !h && rising && c[i] <= short[i] { Some("close at or below the short average in a rising trend".into()) }
+                else if h && !rising { Some("trend average no longer rising".into()) }
                 else { None }
             })
         }
@@ -739,6 +848,19 @@ mod tests {
         let t=run("apta_nhnl", &x, 10, 24, &Params::new()).unwrap();
         assert!(t.is_empty());
     }
+    #[test]
+    fn r4_1275_cards_date_signal_i_on_the_exit_bar() {
+        // rises, then falls: the trade closes (or is open at the last bar)
+        let px: Vec<f64> = (0..300).map(|i| 100. + if i < 200 { i as f64 + (i % 7) as f64 } else { 400. - i as f64 }).collect();
+        let r = rows(&px);
+        let x = Ctx::new(&r, &r, &[]);
+        for id in ["apta_macd_fullsell", "apta_ma50_pullback"] {
+            let got = run(id, &x, 0, 299, &Params::new()).unwrap();
+            assert!(!got.is_empty(), "{id}");
+            for t in &got { assert_eq!(t.signal_i, t.exit_i, "{id}"); }
+        }
+    }
+
     #[test]
     fn nhnl_terminal_bar_entry_is_reported_as_open() {
         let mut r=rows(&[100.; 12]); for row in &mut r {row.ticker="SPX".into();} r[11].close=103.;r[11].open=103.;r[11].high=103.;r[11].low=103.;

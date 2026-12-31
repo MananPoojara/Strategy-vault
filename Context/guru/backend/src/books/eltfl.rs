@@ -214,6 +214,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("zone", "Buy this many percent of the channel width above the line", if id == "eltfl_channel_quarter" { 25. } else { 0. }, 0., 50., 25.),
             p("fail", "Entry: 0 = limit at the line, 1 = next open after a bar that fails to make a new low", 0., 0., 1., 1.),
         ]).map(|mut v: Vec<ParamDef>| {
+            if id == "eltfl_trendline_channel" {
+                v.push(p("weekly", "1 = weekly bars: a week touches the line and closes in its upper half (short: lower), in at the next week's open, stop under that week's low (Gujral and Khemariya p.81-82)", 0., 0., 1., 1.));
+            }
             if id == "eltfl_channel_quarter" {
                 v.push(p("confirm", "1 = only after the short term has turned: the last close above the high of the bar before (short: below its low). Khoo p.80-82", 0., 0., 1., 1.));
                 v.push(p("range", "1 = sideways range instead of a sloping channel: the two minor lows (highs) within 3 percent, the line flat (Navarro p.136-137)", 0., 0., 1., 1.));
@@ -456,6 +459,51 @@ fn trendline(x: &Ctx, from: usize, to: usize, k: usize, zone: f64, fail: bool, c
     pos.done(to, x.c[to])
 }
 
+/// Gujral pp.81-82: the trendline rule on weekly bars with a strong-close week, previous-week stop, channel-line target.
+fn weekly_line(x: &Ctx, from: usize, to: usize, k: usize) -> Vec<Trade> {
+    let (w, last) = crate::books::btp::weekly(x.r);
+    // (side, lows, closes) with shorts mirrored
+    let charts = [1.0, -1.0].map(|s: f64| (s,
+        w.iter().map(|r| if s > 0.0 { r.low } else { -r.high }).collect::<Vec<_>>(),
+        w.iter().map(|r| if s > 0.0 { r.high } else { -r.low }).collect::<Vec<_>>(),
+        w.iter().map(|r| s * r.close).collect::<Vec<_>>()));
+    let pivots = charts.each_ref().map(|c| (k..w.len().saturating_sub(k)).filter(|&i| (i - k..=i + k).all(|j| j == i || c.1[i] < c.1[j])).collect::<Vec<_>>());
+    let mut pos = crate::books::tselhs::Book::new();
+    let (mut order, mut stop) = (None::<(f64, f64)>, f64::NAN); // (side, stop) to take at this open
+    let mut line = (0usize, 0.0, 0.0, 0.0); // anchor week, price there, slope, channel width
+    let mut wk = 0; // the week of session t
+    for t in 0..=to {
+        while last[wk] < t { wk += 1; }
+        if t >= from.max(1) {
+            if let Some((s, st)) = order.take() {
+                if pos.side() == 0.0 && s * (x.o[t] - st) > 0.0 { pos.enter(s, t, x.o[t], "open"); stop = st; }
+            }
+            let s = pos.side();
+            if s != 0.0 {
+                let target = s * (line.1 + line.2 * (wk - line.0) as f64 + line.3);
+                let (worse, better) = if s > 0.0 { (x.l[t], x.h[t]) } else { (x.h[t], x.l[t]) };
+                if s * (worse - stop) <= 0.0 { pos.exit(t, if s * (x.o[t] - stop) <= 0.0 { x.o[t] } else { stop }, "previous week's low"); }
+                else if s * (better - target) >= 0.0 { pos.exit(t, if s * (x.o[t] - target) >= 0.0 { x.o[t] } else { target }, "channel line"); }
+            }
+        }
+        if t != last[wk] || t >= to || pos.side() != 0.0 { continue; }
+        let mut fills = vec![];
+        for (n, (s, l, h, c)) in charts.iter().enumerate() {
+            let known = pivots[n].partition_point(|&i| i + k < wk);
+            if known < 2 { continue; }
+            let (a, b) = (pivots[n][known - 2], pivots[n][known - 1]);
+            if l[b] <= l[a] { continue; }
+            let m = (l[b] - l[a]) / (b - a) as f64;
+            let at = |i: usize| l[a] + m * (i - a) as f64;
+            if (a..wk).any(|i| c[i] < at(i)) || !(l[wk] <= at(wk) && c[wk] > at(wk) && c[wk] > (h[wk] + l[wk]) / 2.0) { continue; }
+            let width = (a..=b).map(|i| h[i] - at(i)).fold(f64::MIN, f64::max);
+            fills.push(((*s, s * l[wk]), (a, l[a], m, width)));
+        }
+        if let [(o, ln)] = fills[..] { order = Some(o); line = ln; }
+    }
+    pos.done(to, x.c[to])
+}
+
 /// p.79-80: fade a breakout on the first day without a new extreme.
 fn false_break(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, off: f64) -> Vec<Trade> {
     let mut pos = crate::books::tselhs::Book::new();
@@ -542,6 +590,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "eltfl_false_break" => Some(false_break(x, from, to, u("n"), g("tol"), g("ticks") * tick(x))),
         "eltfl_tail" => Some(tail(x, from, to, u("n"), g("tol"), g("long"))),
         "eltfl_sperandeo_123" => Some(if g("pivots") >= 0.5 { isolated_123(x, from, to) } else { sperandeo(x, from, to, u("move"), u("k"), g("entry") > 2.0) }),
+        "eltfl_trendline_channel" if g("weekly") > 0.0 => Some(weekly_line(x, from, to, u("k"))),
         "eltfl_trendline_channel" | "eltfl_channel_quarter" => Some(trendline(x, from, to, u("k"), g("zone") / 100.0, id == "eltfl_trendline_channel" && g("fail") > 0.0, id == "eltfl_channel_quarter" && g("confirm") > 0.0, id == "eltfl_channel_quarter" && g("range") > 0.0)),
         "eltfl_adx_wake" => Some(adx_wake(x, from, to, u("n"), g("rise"))),
         "eltfl_fi2" => {

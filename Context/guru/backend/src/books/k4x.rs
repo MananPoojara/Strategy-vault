@@ -28,13 +28,16 @@ pub struct Fb { pub day: Vec<usize>, pub stamp: Vec<u16>, pub last: Vec<bool>, p
 pub fn hhmm(m: u16) -> i64 { (m / 60 * 100 + m % 60) as i64 }
 
 /// N-minute bars of the futures minutes of daily rows `from..=to` (days without futures minutes are skipped). None: no futures file.
-pub fn fut_bars(x: &Ctx, from: usize, to: usize, n: u16) -> Option<Fb> {
+pub fn fut_bars(x: &Ctx, from: usize, to: usize, n: u16) -> Option<Fb> { bars(x, from, to, n, false) }
+/// R4 #851 / #1289: `fut_bars` for a card that reads no volume: complete blank-volume futures sessions count, with volume 0.
+pub fn fut_bars_prices(x: &Ctx, from: usize, to: usize, n: u16) -> Option<Fb> { bars(x, from, to, n, true) }
+fn bars(x: &Ctx, from: usize, to: usize, n: u16, blank: bool) -> Option<Fb> {
     // K5 (17 Dec 2026, REV-1216l): without a futures series (SPY, SPX) the context's own 1-minute bars are used, volume 0 (the held SPY / SPX minute files carry none)
     if x.fut.is_none() && x.minutes.is_none() { return None; }
     let mut b = Fb { day: vec![], stamp: vec![], last: vec![], o: vec![], h: vec![], l: vec![], c: vec![], v: vec![], date: vec![], m: vec![], fut: x.fut.is_some(), ticker: String::new() };
     for i in from..=to.min(x.r.len().saturating_sub(1)) {
         let r = &x.r[i];
-        let Some((m, mv)) = (match x.fut { Some(f) => f.fut_day(&r.date), None => crate::intraday_w2b::day(x, i).filter(|d| !d.is_empty()).map(|d| { let z = vec![0.0; d.len()]; (d, z) }) }) else { continue };
+        let Some((m, mv)) = (match x.fut { Some(f) if blank => f.cut_with_blank_days(&r.ticker, 15 * 60 + 30).day(&r.date).filter(|d| !d.is_empty()).map(|d| { let z = vec![0.0; d.len()]; (d, z) }), Some(f) => f.fut_day(&r.date), None => crate::intraday_w2b::day(x, i).filter(|d| !d.is_empty()).map(|d| { let z = vec![0.0; d.len()]; (d, z) }) }) else { continue };
         let (open, close) = (crate::intraday::session_open(&r.ticker, &r.date), crate::intraday_ep::session_close(&r.ticker));
         let bars = crate::intraday_ep::nbars(&m, open, n, close);
         let nb = bars.len();

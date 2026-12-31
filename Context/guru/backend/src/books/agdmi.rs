@@ -26,7 +26,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
-        "agdmi_daily" => Some(vec![p("len", "DMI/ADX length (Wilder's 14; the article states none)", 14., 5., 40., 1.), p("trend", "ADX level that counts as a trend (article 25)", 25., 10., 50., 1.)]),
+        "agdmi_daily" => Some(vec![p("len", "DMI/ADX length (Wilder's 14; the article states none)", 14., 5., 40., 1.), p("trend", "ADX level that counts as a trend (article 25)", 25., 10., 50., 1.),
+            p("extreme", "1 = Wilder's extreme-point confirmation (the card); 0 = enter and reverse at the crossover bar's close (Gujral and Khemariya p.52-53 print no extreme point)", 1., 0., 1., 1.)]),
         _ => None,
     }
 }
@@ -64,13 +65,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| s.iter().find(|d| d.key == k).unwrap().def);
     let (n, lvl) = (g("len").round() as usize, g("trend"));
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let extreme = g("extreme") >= 0.5;
     let (pdi, mdi, adx) = dmi(h, l, c, n);
     let mut out = vec![];
     let mut pos: Option<(f64, usize, f64)> = None; // dir, entry bar, entry price
     let mut peak_seen = false;
     let mut pend: Option<(f64, f64)> = None; // direction, extreme level from the crossover bar
     let kind = "stop";
-    let mk = |d: f64, e: usize, ep: f64, xi: usize, xp: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: e.saturating_sub(1), open, exits: vec![] };
+    let mk = |d: f64, e: usize, ep: f64, xi: usize, xp: f64, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: if extreme { kind } else { "close" }, signal_i: if extreme { e.saturating_sub(1) } else { xi }, open, exits: vec![] };
     for t in 1..=to {
         if t >= from {
             if let Some((d, ext)) = pend.take() {
@@ -88,8 +90,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 else if adx[t].is_finite() && adx[t] > lvl { peak_seen = true; }
             }
             if t < to && !pdi[t - 1].is_nan() && !mdi[t - 1].is_nan() {
-                if pdi[t - 1] <= mdi[t - 1] && pdi[t] > mdi[t] { pend = Some((1.0, h[t])); }
-                else if mdi[t - 1] <= pdi[t - 1] && mdi[t] > pdi[t] { pend = Some((-1.0, l[t])); }
+                let cross = if pdi[t - 1] <= mdi[t - 1] && pdi[t] > mdi[t] { Some((1.0, h[t])) } else if mdi[t - 1] <= pdi[t - 1] && mdi[t] > pdi[t] { Some((-1.0, l[t])) } else { None };
+                if extreme { pend = cross.or(pend); }
+                else if let Some((d, _)) = cross {
+                    if let Some((pd_, e, ep)) = pos.filter(|p| p.0 != d) { out.push(mk(pd_, e, ep, t, c[t], "opposite signal", false)); pos = None; }
+                    if pos.is_none() { pos = Some((d, t, c[t])); peak_seen = false; }
+                }
             }
         }
     }
@@ -108,6 +114,9 @@ mod tests {
         assert!(run("agdmi_x", &x, 0, 299, &Params::default()).is_none());
         let t = run("agdmi_daily", &x, 0, 299, &Params::default()).unwrap();
         for z in &t { assert!(z.exit_i >= z.legs[0].i); }
+        let t = run("agdmi_daily", &x, 0, 299, &Params::from([("extreme".into(), 0.)])).unwrap();
+        assert!(!t.is_empty());
+        for z in &t { assert_eq!(z.signal_i, z.exit_i); } // the bar the exit fired on
     }
 }
 
