@@ -10,7 +10,7 @@ const HAMMER: &str = "tfcyu_hammer";
 const PUP: &str = "tfcyu_pup";
 const MINIPUP: &str = "tfcyu_minipup";
 const DAILY: [(&str, &str); 3] = [
-    (HAMMER, "[2 counted unstated choices (R4 #1260, #1270); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.99-101 and 224-225): a hammer (tail at least twice the body) after three or more red candles; the next candle must close at or above the high of the hammer candle: buy at that close. Target the 5-day average, or the lower Bollinger band (20, 2) when the hammer closed below it; stop the low of the hammer body. Short = the shooting star mirror (close at or below the low of the star). This is the close-confirmed form of pdf 101: the form of pdf 224-225 (an intraday trigger above the hammer body) is not run, because on daily bars the order of entry and stop inside the bar is unknown for more than a third of its fills (R4 #240, #1270). Choices: (1) the tail is also longer than the other shadow; (2) 'way below' the band = a hammer close below it."),
+    (HAMMER, "[3 counted unstated choices (R4 #1260, #1270); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.99-101 and 224-225): a hammer (tail at least twice the body) after three or more red candles; the next candle must close at or above the high of the hammer candle: buy at that close. Target the 5-day average, or the lower Bollinger band (20, 2) when the hammer closed below it; stop the low of the hammer body. Short = the shooting star mirror (close at or below the low of the star). This is the close-confirmed form of pdf 101: the form of pdf 224-225 (an intraday trigger above the hammer body) is not run, because on daily bars the order of entry and stop inside the bar is unknown for more than a third of its fills (R4 #240, #1270). A day that touches both the stop and the target counts as the stop. Choices: (1) the tail is also longer than the other wick; (2) 'way below' the band = a hammer close below it; (3) of the two printed stops (hammer body low, or the lower band) the body low is used."),
     (PUP, "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.104, 114-121): with the 5- and 15-day averages in a trend, the 5-average goes flat, the stochastics (15, 3, 5) cross back up and a candle closes through the 5-average: buy that close; trail by a close under the 5-average; inverse pup = the mirror. Run on daily bars ('any time frame'). Choices: (1) flat = the 5-average moved less than the 15-average over the 3 bars before; (2) the 15-average still trends = it moved in the trend's direction over those 3 bars; (3) the stochastic cross is on this bar or one of the 2 before; (4) volume = above the average of the 20 bars before."),
     (MINIPUP, "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.104, 116-118, 121-123): with the averages rising, %D (15, 3) stalls while the slow line (5) rises, the pullback holds the 5-average and %D turns up again instead of crossing down: buy; the break of the 5-average is the stop (read as a close), the upper Bollinger band (20, 2) the target; mirror for the short. Run on daily bars. Choices: (1) stall = %D did not rise on the bar before while the slow line did; (2) holds = that bar reached the 5-average and both closes stayed on the trend side; (3) volume = above the average of the 20 bars before; (4) rising = both the 5- and 15-day average rose on the entry bar."),
 ];
@@ -120,7 +120,7 @@ fn daily_setups(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     };
     let mut out = Vec::new();
     let mut held: Option<(f64, usize, f64)> = None; // side, entry bar, stop (hammer)
-    let mk = |s: f64, e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir: s, legs: vec![Leg { i: e, px: c[e], w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
+    let mk = |s: f64, e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir: s, legs: vec![Leg { i: e, px: c[e], w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: i, open, exits: vec![] };
     for i in 30..n {
         if let Some((s, e, stop)) = held {
             let mut ex: Option<(f64, &str)> = None;
@@ -341,5 +341,6 @@ mod tests {
         let t = daily_setups(HAMMER, &Ctx::new(&r, &r, &[]), 0, 35);
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (34, 16.3, 35, 16.));
+        assert_eq!(t[0].signal_i, 35); // the exit bar
     }
 }
