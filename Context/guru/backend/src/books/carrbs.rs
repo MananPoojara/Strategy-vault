@@ -33,6 +33,18 @@ const NEW: [(&str, &str, &str, &str, &str); 6] = [
         "the pivot low is a new three-month closing low 6 to 20 bars back, not undercut since"),
 ];
 
+/// Measurable setup conditions of the book that the card does not test (named on the card; no calculation).
+fn left_out(id: &str) -> &'static str {
+    match id {
+        PULL => "Measurable setup conditions of the book that the printed screen leaves out, so the card does not test them (p.159-160): higher lows over at least three months; a stochastic(5,3) dip to 20 or below.",
+        BULLDIV => "Measurable setup conditions of the book that the printed screen leaves out, so the card does not test them (p.171-172): a rising 200 SMA; price below the 50 SMA; at least two price lows five or more trading days apart.",
+        RELIEF => "Measurable setup conditions of the book that the printed screen leaves out, so the card does not test them (p.195): a falling 50 SMA; a rally up into the 20 or 50 SMA; a stochastic(5) rise to 80 or above.",
+        BEARDIV => "Measurable setup conditions of the book that the printed screen leaves out, so the card does not test them (p.199-200): a falling 200 SMA; price above the 50 SMA; at least two price highs five or more trading days apart.",
+        GAP => "Measurable setup conditions of the book that the printed screen leaves out, so the card does not test them (p.203-204): the gap comes only after a significant new high (highest price for at least three months); a steadily rising 50 SMA; price above the 50 SMA for at least the past 40 trading days.",
+        _ => "",
+    }
+}
+
 fn new_card(&(id, name, chapter, screen, choice): &(&'static str, &'static str, &'static str, &'static str, &'static str)) -> StrategyDef {
     let short = ![PULL, BULLDIV].contains(&id);
     let n = if id == GAP || !choice.is_empty() { 4 } else { 3 };
@@ -42,7 +54,12 @@ fn new_card(&(id, name, chapter, screen, choice): &(&'static str, &'static str, 
         let own = if choice.is_empty() { String::new() } else { format!(" (4) {choice}.") };
         format!("(1) the $0.02/$0.05 offset is read as 0.1%; (2) ATR is the simple average of 14 true ranges; (3) on the entry day the stop is assumed hit after the fill (worst case).{own}")
     };
-    let notes = format!("[Declared adaptation (R4 #340) + {n} unstated choices (#339); UNVERIFIED] The printed screen is the entry filter (R4 #1332); the by-eye wording beside it (chart patterns, \"some kind of\" candle) is left out. The book prints chart examples only, no trade list. US stocks (S&P 500 basket); price and volume floors apply to the stored adjusted series. Entry order (p.228) and exits (p.233, p.236, p.237) as on the Blue Sky card: {choices}{} A setup whose 2 x ATR is over 8% of the entry price is skipped (p.233).", if short { " Borrowing cost and availability of shares to short are not modelled." } else { "" });
+    let filter = if id == BLUESEA {
+        "The five printed parameters are the entry filter, as on the Blue Sky card (R4 #1332); the printed screen beside them and by-eye wording are not used.".to_string()
+    } else {
+        format!("The printed screen is the entry filter (R4 #1332); the by-eye wording beside it (chart patterns, \"some kind of\" candle) is left out. {}", left_out(id))
+    };
+    let notes = format!("[Declared adaptation (R4 #340) + {n} unstated choices (#339); UNVERIFIED] {filter} The book prints chart examples only, no trade list. US stocks (S&P 500 basket); price and volume floors apply to the stored adjusted series. Entry order (p.228) and exits (p.233, p.236, p.237) as on the Blue Sky card: {choices}{} A setup whose 2 x ATR is over 8% of the entry price is skipped (p.233).", if short { " Borrowing cost and availability of shares to short are not modelled." } else { "" });
     let entry: &'static str = match id {
         GAP => "E|Sell stop at the gap day's low; a later open below it: a limit order at that price (p.228)",
         _ if short => "E|Sell stop $0.02 or $0.05 below the prior day's low on the next day; a gap below it: a limit order at that price, a scratch if never filled (p.228)",
