@@ -153,7 +153,8 @@ fn simulate(x: &Ctx, from: usize, to: usize, e: &[Option<En>], r: &Rules) -> Vec
     out
 }
 
-fn heavier(x: &Ctx, i: usize) -> bool { i > 0 && matches!((x.r[i].volume, x.r[i - 1].volume), (Some(a), Some(b)) if a > b) }
+/// Volume 0 is a missing figure in old histories, never a base to be heavier than.
+fn heavier(x: &Ctx, i: usize) -> bool { i > 0 && matches!((x.r[i].volume, x.r[i - 1].volume), (Some(a), Some(b)) if a > b && b > 0) }
 fn top(v: &[f64], a: usize, b: usize) -> f64 { v[a..b].iter().copied().fold(f64::MIN, f64::max) }
 fn bottom(v: &[f64], a: usize, b: usize) -> f64 { v[a..b].iter().copied().fold(f64::MAX, f64::min) }
 /// Sign of close[b] - close[a] (0 when equal or not available).
@@ -329,7 +330,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if level.is_nan() {
                     let res = top(h, i - 20, i);
                     if c[i] > res && heavier(x, i) && !(c[i] < m[i]) { level = res; }
-                } else if l[i] <= level && matches!((x.r[i].volume, x.r[i - 1].volume), (Some(a), Some(b)) if a < b) { pulled = true; }
+                } else if l[i] <= level && matches!((x.r[i].volume, x.r[i - 1].volume), (Some(a), Some(b)) if a > 0 && a < b) { pulled = true; }
             }
         }
         "swhot_tail" => {
