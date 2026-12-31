@@ -1932,6 +1932,8 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
 pub fn check_native(def:&StrategyDef,ticker:&str,evidence:&NativeEvidence)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,evidence.market()==Market::UnitedStates){return Some(issue);}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
+    // R4 #240, lead review of 246c749a3: the next reversal level is also reached within the entry day too often on India stocks (US stocks 0.1 %)
+    if def.id=="gnwss_ten_point" && evidence.market()==Market::India {return Some(Issue{status:"not_testable",note:"Not published for Indian stocks: the next 10-point reversal level is also reached within the entry day in 6.3 to 7.5 % of trades (limit 5 %), and daily prices do not show which came first.".into()});}
     let p=policy(def);
     if let Some(issue)=intraday_p1_symbol_issue(def,ticker,true){return Some(issue);} // intraday phase 1
     if let Some(issue)=options_p2_symbol_issue(def,ticker,true){return Some(issue);} // options phase 2
