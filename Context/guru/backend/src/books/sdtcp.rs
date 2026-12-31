@@ -10,10 +10,12 @@ use super::rbtie::mk;
 pub const REVIEWED: &[&str] = &["sdtcp_nbar", "sdtcp_nr7id", "sdtcp_donchian",
     "sdtcp_3lpb", "sdtcp_market_structure", "sdtcp_bar_groups", "sdtcp_matching", "sdtcp_wr7od",
     "sdtcp_abc", "sdtcp_fractal", "sdtcp_gartley", "sdtcp_bat", "sdtcp_butterfly", "sdtcp_crab",
-    "sdtcp_lrc", "sdtcp_pitchfork", "sdtcp_fib_bands", "sdtcp_arc"];
-const PATTERNS: [&str; 15] = ["sdtcp_3lpb", "sdtcp_market_structure", "sdtcp_bar_groups", "sdtcp_matching", "sdtcp_wr7od",
+    "sdtcp_lrc", "sdtcp_pitchfork", "sdtcp_fib_bands", "sdtcp_arc",
+    "sdtcp_three_hills", "sdtcp_spike_ledge", "sdtcp_v_top", "sdtcp_dragon", "sdtcp_sea_horse"];
+const PATTERNS: [&str; 20] = ["sdtcp_3lpb", "sdtcp_market_structure", "sdtcp_bar_groups", "sdtcp_matching", "sdtcp_wr7od",
     "sdtcp_abc", "sdtcp_fractal", "sdtcp_gartley", "sdtcp_bat", "sdtcp_butterfly", "sdtcp_crab",
-    "sdtcp_lrc", "sdtcp_pitchfork", "sdtcp_fib_bands", "sdtcp_arc"];
+    "sdtcp_lrc", "sdtcp_pitchfork", "sdtcp_fib_bands", "sdtcp_arc",
+    "sdtcp_three_hills", "sdtcp_spike_ledge", "sdtcp_v_top", "sdtcp_dragon", "sdtcp_sea_horse"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! common { () => { " One position at a time; exits are tested from the bar after the entry bar (daily bars cannot show the order of moves inside the entry bar); when a stop and a target are both inside one bar, the stop is taken. Stop entries fill at the level or at the open when the bar gaps through it; the same for stop exits and targets. One tick = 0.01 on US prices, 0.05 on NSE. The book's examples are Russell 2000 e-mini tick charts and daily/weekly US stocks ('any time-frame'): daily ETFs, US/India indices and stocks are a declared application. No printed results. The book's other patterns have their own cards or are not yet coded." } }
@@ -35,6 +37,11 @@ const LRC: &str = "[Declared readings] Least-squares line over the closes of the
 const PF: &str = "[Declared readings] Standard fork through the last three swings A, B, C (a swing has 5 bars each side; not printed). A bar that trades at or below the lower line and closes above it is bought at that close (the fill at the touch is not printed); stop one tick below that bar (the distance is not printed); target the median line's value on the signal bar. Short mirror on the upper line. Schiff forks are not coded. When a stop and a target are both inside one bar, the stop is taken.";
 const FIB: &str = "[Declared readings] EMA 34 of closes (21 and 89 also printed) and an 8-bar exponential average of the true range; outer band 4.23. After at least 1 close below the lower outer band (the number of bars is not printed), the first close back inside: buy stop one tick above that bar, live 3 bars (p.xix); stop one tick below the lowest low since price closed outside; target the average on the signal bar. Short mirror. When a stop and a target are both inside one bar, the stop is taken.";
 const ARC: &str = "[Declared readings] A vertical rise = a swing high 30% or more above the lowest low of the 60 bars before it (not printed). A failed test = a later, lower swing high (5 bars each side); short at the close that confirms the second one; stop 2 ticks above the peak; target 62% of the rise down from the peak. The trend-line entry is not coded. Short side only. When a stop and a target are both inside one bar, the stop is taken.";
+const HILLS: &str = "[Declared readings] Swing = 5 bars each side. Three hills = the last two completed swings plus the current one: each gives back 50-61.8% of its rise, with rising lows and a rising top. The line runs from the start of the first hill to the low of the third; short at the first close below it, while that close is above the target. Stop one tick above the top; target = top less 62% of the whole rise. The second (long) trade after the fall is not coded.";
+const LEDGE: &str = "[Declared readings] Spike = a new 20-bar low (short side: high). Ledge = the 4 to 20 bars after it that hold that low, with at least two highs within 0.1% of the ledge high and two lows within 0.1% of its low. After a close above the ledge, buy one tick above that bar, live 3 bars (p.xix); stop one tick below the ledge. Target = the gap level when the spike bar gapped, else the last swing high (5 bars each side) before the spike.";
+const VTOP: &str = "[Declared readings] A sharp rally = a high 20% or more above the lowest low of the 60 bars before it. The line joins that low to the latest swing low (2 bars each side) before the high. After a close below the line, sell one tick under that bar's low, live 3 bars (p.xix). Stop one tick above the high of the V (the printed longer-term stop: the stop above the trend line is often hit on the entry day, and daily prices cannot order the two). Target = the low where the rally began. Short side only.";
+const DRAGON: &str = "[Declared readings] Swing = 5 bars each side. Head and hump are swing highs, the first leg low between them; the hump gives back 38-50% of the first leg. Second leg 0.618 to 1.27 of the first, its low within 5% of the first low. Buy at the first close above the line from head to hump (the book's aggressive entry). Stop one tick below the lower leg; targets 127% of the second leg and the head, half each. Oscillator divergence, key reversal bar and volume are not tested. Mirror short.";
+const SEA: &str = "[Declared readings] Swing = 5 bars each side. A fall from A to B and a return to C of 38-50%, then a close above C after a low D under B. Buy one tick above that bar, live 3 bars (p.xix); stop one tick below B (the low in the book's examples); target C plus the C-to-D range. The steepness of the fall is not tested. Mirror short.";
 const DON: &str = concat!("[Declared readings] 4 weeks = 20 trading days. Long on a stop at the highest high of the 20 bars before today ('Enter long ... when price exceeds the highest high of a 4-week range'), short at the 20-bar lowest low; a day that crosses both is skipped. Target = 2 x Wilder ATR(14) from the entry price (the book: '1.5 to 2 Average True Ranges'; the ATR period is not printed; 1.5 is an option), using the ATR known at the previous close. Stop = the channel's mid-point when the trade is entered ('Protect trades at mid-channel level'; the 10-day low/high alternative is not used). The mid-channel is fixed when the order is placed, as in the worked example (\"Place a 'stop' order at mid channel above the trade entry bar\"); the general text names the channel line, so this is one more unstated choice. After an exit the next breakout re-enters.", common!());
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -104,6 +111,25 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("sdtcp_arc", "Parabolic arc: short the second failed test of the peak, target 62% of the rise", &[
             "E|\"Enter a 'short' trade at the second failed attempt to test the peak\" (p.176)",
             "X|\"Protect the trade by placing few ticks above the high point\"; \"Most 'Parabolic arc' patterns have a significant correction of 62% from the top\" (p.176)"], ARC),
+        d("sdtcp_three_hills", "Three hills: short the close below the line under three rising hills, target 62% of the rise", &[
+            "F|\"Each hill retraces to a minimum of 0.5 to 0.618\" (p.180)",
+            "E|\"The first trade occurs on the close below the trend line\" (p.180)",
+            "X|\"The first trade target (Short) is 62% of prior swing length\"; stop above the B level (p.180)"], HILLS),
+        d("sdtcp_spike_ledge", "Spike and ledge: trade the break of the flat ledge after a climax bar", &[
+            "F|\"a series of bars with matching lows and highs within a certain number of bars, namely 20\" (p.188)",
+            "E|\"Wait for a clear breakdown or breakout and enter at the low (or high) of this bar\" (p.188)",
+            "X|\"Place a 'stop' order on the opposite side of the 'Ledge' pattern\"; target the gap level or the prior major swing (p.188)"], LEDGE),
+        d("sdtcp_v_top", "V top: short after a sharp rally breaks its line, target where it began", &[
+            "E|\"A close below the trend line signals a breakdown\" (p.222)",
+            "X|\"A target is set at the 'swing low' of the pattern before the rally\"; \"A longer-term stop would be above the high\" (p.222)"], VTOP),
+        d("sdtcp_dragon", "Dragon: two legs under a hump, buy the close above the head-to-hump line", &[
+            "F|The hump is \"38% to 50% of the range from head to the low of the first leg\" (p.246)",
+            "E|\"Aggressive traders enter a 'long' trade when the price closes above the trend line\" (p.246)",
+            "X|\"Targets are usually at 127% of the second leg range and another target is set at near the 'head level\" (p.246)"], DRAGON),
+        d("sdtcp_sea_horse", "Sea Horse: after a lower low, buy the close back above the retracement high", &[
+            "F|\"the retracement occurs from 38% to 50% of the prior swing\" (p.252)",
+            "E|\"Wait for the prices to close above the retracement level at C\" (p.252)",
+            "X|\"Place a 'stop' order below the 'swing low' prior to the retracement level\" (p.252)"], SEA),
     ]
 }
 
@@ -127,6 +153,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "sdtcp_pitchfork" => Some(("sdtcp_pitchfork", "Duddella pitchfork", "median line")),
         "sdtcp_fib_bands" => Some(("sdtcp_fib_bands", "Duddella Fibonacci bands", "EMA 34, 4.23")),
         "sdtcp_arc" => Some(("sdtcp_arc", "Duddella parabolic arc", "30% rise, 62%")),
+        "sdtcp_three_hills" => Some(("sdtcp_three_hills", "Duddella three hills", "62% target")),
+        "sdtcp_spike_ledge" => Some(("sdtcp_spike_ledge", "Duddella spike and ledge", "20-bar spike")),
+        "sdtcp_v_top" => Some(("sdtcp_v_top", "Duddella V top", "20% in 60 bars")),
+        "sdtcp_dragon" => Some(("sdtcp_dragon", "Duddella Dragon", "127% and head")),
+        "sdtcp_sea_horse" => Some(("sdtcp_sea_horse", "Duddella Sea Horse", "38-50% return")),
         _ => None,
     }
 }
@@ -136,7 +167,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let swing = || p("swing", "Swing: bars each side (5)", 5., 2., 20., 1.);
     match id {
         "sdtcp_lrc" => Some(vec![p("n", "Channel length, bars (12; to 15)", 12., 12., 15., 1.), p("width", "Channel width, standard deviations (2)", 2., 1., 3., 0.5)]),
-        "sdtcp_pitchfork" => Some(vec![swing()]),
+        "sdtcp_pitchfork" | "sdtcp_three_hills" | "sdtcp_dragon" | "sdtcp_sea_horse" => Some(vec![swing()]),
+        "sdtcp_spike_ledge" => Some(vec![swing(), p("spike", "Spike: new low (high) of this many bars (20)", 20., 5., 100., 5.), p("tol", "Ledge highs and lows match within, % (0.1)", 0.1, 0., 1., 0.05)]),
+        "sdtcp_v_top" => Some(vec![p("swing", "Swing: bars each side (2)", 2., 1., 10., 1.), p("rise", "Sharp rally, % (20)", 20., 10., 100., 5.), p("within", "Rally measured over this many bars (60)", 60., 20., 250., 10.)]),
         "sdtcp_fib_bands" => Some(vec![p("avg", "EMA length (34; 21, 89 printed)", 34., 21., 89., 1.), p("outer", "Outer band, x average true range (4.23)", 4.23, 1.62, 4.23, 0.01),
             p("outside", "Closes outside the band before the return, at least (1)", 1., 1., 5., 1.)]),
         "sdtcp_arc" => Some(vec![swing(), p("rise", "Vertical rise, % (30)", 30., 10., 100., 5.), p("within", "Rise measured over this many bars (60)", 60., 20., 250., 10.)]),
@@ -355,7 +388,7 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
                 }
             }
         }
-        "sdtcp_abc" | "sdtcp_fractal" | "sdtcp_gartley" | "sdtcp_bat" | "sdtcp_butterfly" | "sdtcp_crab" | "sdtcp_lrc" | "sdtcp_pitchfork" | "sdtcp_fib_bands" => {
+        "sdtcp_abc" | "sdtcp_fractal" | "sdtcp_gartley" | "sdtcp_bat" | "sdtcp_butterfly" | "sdtcp_crab" | "sdtcp_lrc" | "sdtcp_pitchfork" | "sdtcp_fib_bands" | "sdtcp_spike_ledge" | "sdtcp_dragon" | "sdtcp_sea_horse" => {
             // the short side is the long side on negated prices
             let sides: &[f64] = if id == "sdtcp_fractal" && g("short") < 1. { &[1.] } else { &[1., -1.] };
             for &d in sides {
@@ -366,6 +399,9 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
                     "sdtcp_lrc" => lrc(&hi, &lo, &cl, t, g),
                     "sdtcp_pitchfork" => fork(&hi, &lo, &cl, t, g),
                     "sdtcp_fib_bands" => fib(&hi, &lo, &cl, t, g),
+                    "sdtcp_spike_ledge" => ledge(&hi, &lo, &cl, t, g),
+                    "sdtcp_dragon" => dragon(&hi, &lo, &cl, t, g),
+                    "sdtcp_sea_horse" => sea_horse(&hi, &lo, &cl, t, g),
                     _ => swung(id, &hi, &lo, t, g),
                 };
                 for (i, mut o) in found {
@@ -377,6 +413,8 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
             }
         }
         "sdtcp_arc" => for (i, o) in arc(h, l, c, t, g) { out[i].push(o); },
+        "sdtcp_three_hills" => for (i, o) in three_hills(h, l, c, t, g) { out[i].push(o); },
+        "sdtcp_v_top" => for (i, o) in v_top(h, l, c, t, g) { out[i].push(o); },
         _ => {
             let (tn, pct) = (g("trend").round().max(0.) as usize, g("pct") / 100.);
             for i in 6.max(tn.saturating_sub(1))..n {
@@ -576,6 +614,118 @@ fn arc(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> V
     out
 }
 
+/// Short at the close below the line under three rising hills (p.180).
+fn three_hills(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+    let s = g("swing").round().max(1.) as usize;
+    let (mut out, mut z, mut used) = (vec![], vec![], None);
+    for i in 0..h.len() {
+        pivot(h, l, i, s, &mut z);
+        let w = if z.last().is_some_and(|p: &(usize, f64, f64)| p.2 > 0.) { &z[..z.len() - 1] } else { &z[..] };
+        let [.., a, h1, l1, h2, l2] = w else { continue };
+        let back = |top: f64, low: f64, from: f64| (0.5..=0.618).contains(&((top - low) / (top - from)));
+        if !(h2.1 > h1.1 && a.1 < l1.1 && l1.1 < l2.1 && back(h1.1, l1.1, a.1) && back(h2.1, l2.1, l1.1)) { continue; }
+        if used == Some(l2.0) || i <= l2.0 || c[i] >= a.1 + (l2.1 - a.1) / (l2.0 - a.0) as f64 * (i - a.0) as f64 { continue; }
+        used = Some(l2.0);
+        let top = h[l2.0 + 1..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let tg = top - 0.62 * (top - a.1);
+        if top > h2.1 && c[i] > tg { out.push((i, Ord3 { d: -1., stp: top + tick, tg: Some(tg), ..Default::default() })); }
+    }
+    out
+}
+
+/// Short below the bar that breaks the line under a sharp rally (p.222).
+fn v_top(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+    let (s, n, rise) = (g("swing").round().max(1.) as usize, g("within").round().max(1.) as usize, g("rise"));
+    let (mut out, mut z, mut used) = (vec![], vec![], None);
+    for i in 0..h.len() {
+        pivot(h, l, i, s, &mut z);
+        let mut k = (i + 1).saturating_sub(n);
+        for j in k + 1..=i { if h[j] > h[k] { k = j; } }
+        if k == i || used == Some(k) { continue; }
+        let mut b = k.saturating_sub(n);
+        for j in b + 1..=k { if l[j] < l[b] { b = j; } }
+        if (h[k] / l[b] - 1.) * 100. < rise { continue; }
+        let Some(&(j, v, _)) = z.iter().rev().find(|p: &&(usize, f64, f64)| p.2 < 0. && b < p.0 && p.0 < k) else { continue };
+        if c[i] >= l[b] + (v - l[b]) / (j - b) as f64 * (i - b) as f64 { continue; }
+        used = Some(k);
+        let (lvl, stp) = (l[i] - tick, h[k] + tick);
+        if l[b] < lvl && lvl < stp { out.push((i, Ord3 { d: -1., lvl: Some(lvl), stp, tg: Some(l[b]), ..Default::default() })); }
+    }
+    out
+}
+
+/// Long side of spike and ledge (p.188): climax low, a flat ledge, then a close above it.
+fn ledge(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+    let (s, n, tol) = (g("swing").round().max(1.) as usize, g("spike").round().max(1.) as usize, g("tol") / 100.);
+    let (mut out, mut z, mut spike) = (vec![], vec![], None);
+    let min = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
+    for i in 0..h.len() {
+        pivot(h, l, i, s, &mut z);
+        if let Some(j) = spike.filter(|&j| (5..=21).contains(&(i - j))) {
+            let (hs, ls) = (&h[j + 1..i], &l[j + 1..i]);
+            let (top, bot) = (hs.iter().copied().fold(f64::NEG_INFINITY, f64::max), min(ls));
+            if c[i] > top && bot >= l[j] && hs.iter().filter(|&&v| v >= top - tol * top.abs()).count() >= 2
+                && ls.iter().filter(|&&v| v <= bot + tol * bot.abs()).count() >= 2 {
+                spike = None;
+                let lvl = h[i] + tick;
+                let tg = if j > 0 && h[j] < l[j - 1] { Some(l[j - 1]) } else { z.iter().rev().find(|p: &&(usize, f64, f64)| p.2 > 0. && p.0 < j).map(|p| p.1) };
+                if let Some(tg) = tg.filter(|&v| v > lvl) { out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp: bot - tick, tg: Some(tg), ..Default::default() })); }
+            }
+        }
+        if i >= n && l[i] < min(&l[i - n..i]) { spike = Some(i); }
+    }
+    out
+}
+
+/// (bar of A, A, B, bar of C, C): high, low, high with C giving back 38-50% of A-B; refreshed at each new swing high.
+type Hump = Option<(usize, f64, f64, usize, f64)>;
+
+fn hump(h: &[f64], l: &[f64], i: usize, s: usize, z: &mut Vec<(usize, f64, f64)>, wait: Hump) -> Hump {
+    if !pivot(h, l, i, s, z) { return wait; }
+    match z[..] {
+        [.., a, b, c] if c.2 > 0. => (a.1 > c.1 && c.1 > b.1 && (0.38..=0.50).contains(&((c.1 - b.1) / (a.1 - b.1)))).then_some((a.0, a.1, b.1, c.0, c.1)),
+        _ => wait,
+    }
+}
+
+/// Long side of the Dragon (p.246): a close above the head-to-hump line after the second leg.
+fn dragon(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+    let s = g("swing").round().max(1.) as usize;
+    let (mut out, mut z, mut wait): (Vec<(usize, Ord3)>, Vec<(usize, f64, f64)>, Hump) = (vec![], vec![], None);
+    for i in 0..h.len() {
+        wait = hump(h, l, i, s, &mut z, wait);
+        let Some((ai, a, b, ci, top)) = wait else { continue };
+        if i <= ci { continue; }
+        let (mut at, mut low) = (ci + 1, l[ci + 1]);
+        for k in ci + 2..=i { if l[k] < low { (at, low) = (k, l[k]); } }
+        if low < top - 1.27 * (a - b) || h[ci + 1..=i].iter().any(|&v| v > a) { wait = None; continue; }
+        if top - low >= 0.618 * (a - b) && (low - b).abs() <= 0.05 * b.abs() && i > at && c[i] > a + (top - a) / (ci - ai) as f64 * (i - ai) as f64 {
+            wait = None;
+            let mut tgs = [low + 1.27 * (top - low), a];
+            tgs.sort_by(f64::total_cmp);
+            let mut tgs = tgs.into_iter().filter(|&v| v > c[i]);
+            if let Some(tg) = tgs.next() { out.push((i, Ord3 { d: 1., stp: b.min(low) - tick, tg: Some(tg), more: [tgs.next(), None], ..Default::default() })); }
+        }
+    }
+    out
+}
+
+/// Long side of the Sea Horse (p.252): a lower low under B, then a close back above C.
+fn sea_horse(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+    let s = g("swing").round().max(1.) as usize;
+    let (mut out, mut z, mut wait): (Vec<(usize, Ord3)>, Vec<(usize, f64, f64)>, Hump) = (vec![], vec![], None);
+    for i in 0..h.len() {
+        wait = hump(h, l, i, s, &mut z, wait);
+        let Some((_, _, b, ci, top)) = wait else { continue };
+        if i <= ci || c[i] <= top { continue; }
+        wait = None;
+        let low = l[ci + 1..=i].iter().copied().fold(f64::INFINITY, f64::min);
+        let (lvl, tg) = (h[i] + tick, top + (top - low));
+        if low < b && tg > lvl { out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp: b - tick, tg: Some(tg), ..Default::default() })); }
+    }
+    out
+}
+
 /// One position at a time; stop entries live 3 bars (p.xix) and an order pair hit on both sides in one bar is dropped;
 /// exits from the bar after entry, stop before target unless the open has passed the target (R4 #934).
 fn run_orders(x: &Ctx, from: usize, to: usize, (sig, ex): Signals) -> Vec<Trade> {
@@ -728,5 +878,5 @@ mod tests {
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "sdtcp" && crate::books::sdtcp::reviewed(def.id),
     label: "Pattern setups shown on e-mini tick charts and US stock charts with no results; daily ETFs, US/India indices and stocks are a declared application.",
-    basis: "Suri Duddella, Trade Chart Patterns Like The Pros (2007) p.28-35, 124-127 (independent check authors/titles-1030/K8w/k8_ref.py); p.9-10, 14-18, 20-26, 36-38, 63, 66-90, 134-138, 150-151, 176 (authors/conv-1123/codes-sdtcp/ref1.py)",
+    basis: "Suri Duddella, Trade Chart Patterns Like The Pros (2007) p.28-35, 124-127 (independent check authors/titles-1030/K8w/k8_ref.py); p.9-10, 14-18, 20-26, 36-38, 63, 66-90, 134-138, 150-151, 176, 180, 188, 222, 246, 252 (authors/conv-1123/codes-sdtcp/ref1.py)",
 };
