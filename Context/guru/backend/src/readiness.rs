@@ -161,6 +161,10 @@ fn minute_window<'a>(ctx:&Ctx<'a>,def:&StrategyDef,p:&Params)->Option<(&'a str,&
         let (a,b)=crate::intraday_ep6::held(ctx.r,m.first(),m.last());
         return (a<b).then(||(ctx.r[a].date.as_str(),ctx.r[b-1].date.as_str(),""));
     }
+    if def.id=="rlhhd_3pb" && crate::books::rlhhd::intraday(p) { // R4 #1258: the daily-filter option trades only the held minutes
+        let (a,b)=crate::intraday_ep6::held(ctx.r,m.first(),m.last());
+        return (a<b).then(||(ctx.r[a].date.as_str(),ctx.r[b-1].date.as_str(),""));
+    }
     minute_path(ctx,def,p).then(||(m.first(),m.last(),""))
 }
 
@@ -946,6 +950,7 @@ pub fn check_basket(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Pa
     }
     // ---- intraday phase 1: minute-path rules need this ticker's 1-minute bars over the whole window
     let minute_path=minute_path(ctx,def,p);
+    if def.id=="rlhhd_3pb" && crate::books::rlhhd::intraday(p) && ctx.minutes.is_none() { return issue("needs_data","The 13-minute option needs 1-minute bars; none are loaded for this instrument."); }
     if minute_path && ctx.minutes.is_none() { return issue("needs_data","This day-trade rule needs real 1-minute bars to know which price came first during the day; none are loaded for this instrument. No daily-bar substitute is used."); }
     if let Some((first,last,kind))=minute_window(ctx,def,p) {
         let ticker=ctx.r[0].ticker.as_str();
