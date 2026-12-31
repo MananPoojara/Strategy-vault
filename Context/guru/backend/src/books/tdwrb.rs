@@ -41,7 +41,7 @@ fn trades(o: &[f64], h: &[f64], l: &[f64], c: &[f64], tick: f64, k: f64, from: u
             let d = -(trend as f64);
             let tr = h[i].max(c[i - 1]) - l[i].min(c[i - 1]);
             if used != Some(sw) && d * (c[i] - p) > E && tr > E && tr >= 2. * (h[i - 1] - l[i - 1]) - E {
-                let stop = if d > 0. { l[i - 1].min(c[i - 2]) - x.dollars(i, 3. * tick) } else { h[i - 1].max(c[i - 2]) + x.dollars(i, 3. * tick) };
+                let stop = if d > 0. { l[i - 1].min(c[i - 2]) - 3. * tick } else { h[i - 1].max(c[i - 2]) + 3. * tick };
                 let risk = d * (c[i] - stop);
                 if risk > E {
                     used = Some(sw);
