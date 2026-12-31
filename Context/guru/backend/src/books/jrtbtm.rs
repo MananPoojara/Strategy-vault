@@ -67,12 +67,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "A|[4 unstated choices] (1) 5-minute bars (the book day-trades five or ten minute charts, p.151); (2) higher (lower) open = above (below) the previous bar's open; (3) the order works on the next bar only; (4) the scalp is closed by the book's violation method, whose first stop is the reversal bar's other extreme",
               TNT_VIOLATION, "X|Day trade: square-off at the close of the session's last bar."]) },
         StrategyDef { book: TNT1, notes: TNT1_SRC, ..def!("jr_tnt_trap", "Trapping an established trend: touch of the 4-day average of lows (highs), close back on the trend side, break of that bar", "Electronic Trading TNT I · trapping", Status::Live,
-            &["F|Established trend: \"A breakout of the first Ross hook following a 1-2-3 high or low\" (p.135), the 1-2-3 and hook as jr_hook_std; the trading-range and ledge route is judged from the chart and not coded",
+            &["F|Established trend: \"A breakout of the first Ross hook following a 1-2-3 high or low\" (p.135), the 1-2-3 and hook as jr_hook_std, except that the hook stays valid until it is broken or a newer 1-2-3 breaks out (the page sets no time limit). Scope: only this route; the trading-range and ledge route is judged from the chart and not coded",
               "F|\"Each day of an uptrend, take a 4 day simple moving average of the low (last 4 lows / 4), or in a downtrend, a 4 day simple moving average of the high\" (p.137)",
               "E|A daily bar that touches the average and closes on the trend side: buy a breakout of its high, one tick above (sell below its low) (p.138-139)",
               "E|\"We will not enter a trade if prices gap over our entry price\" (p.64): no trade when the day opens at or past the order",
               "F|\"If prices retrace and close beyond the trend line, scratch the trade from your mind\" (p.138): no further order until a new hook breakout",
-              "A|[4 unstated choices] (1) the trend also ends when the opposite hook breaks out; (2) only the 1-2-3 and Ross hook route to a trend is coded; (3) \"a tight stop\" (p.138) and the exit = the book's violation method; (4) the order works on the next day only",
+              "A|[3 unstated choices] (1) the trend also ends when the opposite hook breaks out; (2) \"a tight stop\" (p.138) and the exit = the book's violation method; (3) the order works on the next day only",
               TNT_VIOLATION]) },
     ]
 }
@@ -212,9 +212,10 @@ fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>, 
 
 /// Per bar: a Ross hook of an up (first) / down 1-2-3 was broken on it, i.e. a trend was established (TNT I p.135).
 fn hook_breaks(x: &Ctx, to: usize, tick: f64) -> [Vec<bool>; 2] {
+    let eps = tick - 1e-9; // an exact one-tick touch breaks, and clears the hook
     [1.0, -1.0].map(|d| {
-        let hk = super::joe_ross_rules::formations(x, to, d, &|_| tick).1;
-        (0..=to).map(|k| hk[k].is_some_and(|a| (if d > 0.0 { x.h[k] } else { -x.l[k] }) >= snap(a.level + tick))).collect()
+        let hk = super::joe_ross_rules::formations_life(x, to, d, &|_| eps, usize::MAX).1;
+        (0..=to).map(|k| hk[k].is_some_and(|a| (if d > 0.0 { x.h[k] } else { -x.l[k] }) >= a.level + eps)).collect()
     })
 }
 
@@ -450,6 +451,11 @@ mod tests {
         std::fs::write(dir.join("T.m1idx.csv"), idx).unwrap();
         std::fs::write(dir.join("T.m1.csv"), body).unwrap();
         x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(), "T").unwrap())));
+        // TNT I p.135: no time limit on the hook breakout, so an unlimited hook only adds bars to the 3-bar one
+        let life = |n| crate::books::joe_ross_rules::formations_life(&x, rows.len() - 1, 1.0, &|_| 0.01, n).1;
+        let (short, long) = (life(3), life(usize::MAX));
+        assert!(short.iter().zip(&long).all(|(a, b)| a.is_none() || b.is_some_and(|b| b.level == a.unwrap().level)));
+        assert!(long.iter().flatten().count() > short.iter().flatten().count());
         let t = trap(&x, 0, rows.len() - 1);
         assert!(t.len() > 20 && t.iter().any(|z| z.dir > 0.0) && t.iter().any(|z| z.dir < 0.0), "{}", t.len());
         for z in &t {
