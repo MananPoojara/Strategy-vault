@@ -1,5 +1,5 @@
 //! Marc Rivalland, "Marc Rivalland on Swing Trading" (catalogue row D044396): the point-and-figure signals and the two ways of
-//! combining them with swing charts (R4 #1055 rows 866, 871-874). Lane K4, 28 Dec 2026. NOT COMPILED. Column engine of pnf.rs,
+//! combining them with swing charts (R4 #1055 rows 866, 871-874). Lane K4, 28 Dec 2026. Column engine of pnf.rs,
 //! swing chart of rvsw.rs.
 use super::dotip::{level, level_low, price_of};
 use super::pnf::{davis_level, ext, opp, step, Col};
@@ -7,7 +7,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 const IDS: [&str; 5] = ["rvpnf_bullish_signal", "rvpnf_high_pole", "rvpnf_shakeout", "rvpnf_index_filter", "rvpnf_integrated"];
 const BOOK: &str = super::rvsw::BOOK;
-const NOTE: &str = "R4 #1055, NOT COMPILED. Rivalland's 3-box point-and-figure chart of daily highs and lows; the box sizes are Dorsey's standard ladder (our reading; the book picks a box per chart). Printed results have not been compared.";
+const NOTE: &str = "R4 #1055. Rivalland's 3-box point-and-figure chart of daily highs and lows; the box sizes are Dorsey's standard ladder (our reading; the book picks a box per chart). Trades match an independent reference on SPX, NDX and SPY; printed results have not been compared.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id: &'static str, name: &'static str, dir: &'static str, rules: &'static [&'static str]| StrategyDef { id, name, group: "Point-and-figure patterns (3-box)",
