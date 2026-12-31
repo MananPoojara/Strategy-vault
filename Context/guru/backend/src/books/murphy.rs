@@ -9,7 +9,8 @@ use crate::books::pnf::{step, timing, Col};
 /// R4 #1234 (lane K4). Demand Index (pdf p.518-520) is not here: the book prints no formula.
 const LIVE: &[&str] = &["jjmtafm_fan", "jjmtafm_retrace", "jjmtafm_speedline", "jjmtafm_measured_move", "jjmtafm_bb_target", "jjmtafm_madiff_pullback",
     "jjmtafm_gap_dip", "jjmtafm_keltner_dip", "jjmtafm_crb_bond", "jjmtafm_open_arms", "jjmtafm_open_arms_nse", "pnf_column_ma",
-    "jjmtafm_demand_index", "jjmtafm_feb_break", "jjmtafm_silver_jan"];
+    "jjmtafm_demand_index", "jjmtafm_feb_break", "jjmtafm_silver_jan",
+    "jjmtafm_pivot_day"];
 const NYSE: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"];
 const NSE: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines", "NSE_ADV_DEC.AdvVolume", "NSE_ADV_DEC.DecVolume"];
 
@@ -65,6 +66,14 @@ fn cards() -> Vec<StrategyDef> {
             "E|'Silver has a low in January with higher prices into March' (pdf p.418): buy at the close of the first trading day of January",
             "X|Vault reading of 'into March': sell at the close of the first trading day of March. No stop"],
             "UNVERIFIED, no result printed. 2 unstated choices (R4 #1235): entry day and exit day. Silver futures."),
+        d("jjmtafm_pivot_day", "Intraday pivot points: stop at the previous day's high, late stop at today's high", "Ch 16 · The use of intraday pivot points (p.407-408)", &[], &[
+            "F|'some traders try to anticipate where a market will close by the use of pivot points' (p.407). 'The idea is to use pivot points only as a timing device when the trader believes a market is topping or bottoming' (p.407)",
+            "E|'if the market opens above the previous day's close, but is below the previous day's high, a buy stop is placed above the previous day's high' (p.408); 'No action is generally taken during the first 30 minutes of trading'; mirror for sales",
+            "E|'At 35 minutes before the close, if no position has been taken, a buy stop is placed above the current day's high, with a protective stop under today's open' (p.408); mirror",
+            "X|'If the buy stop is elected, a protective sell stop is placed below the current day's low' (p.408); mirror",
+            "X|'As a final requirement on a buy signal, prices must close above both the previous day's closing price and today's opening price' (p.408): otherwise out at that close; mirror",
+            "X|A confirmed position is held with its stop until the stop or an opposite signal (our choice)"],
+            "UNVERIFIED, no result printed. 3 unstated choices: (1) after a confirming close the page names no exit: held until the stop or an opposite signal; (2) the orders are placed every day, although the page wants a market the trader believes is topping or bottoming; (3) the late order is placed only on days that met the opening condition. 'Above' / 'under' a level = one tick beyond. The midday time and the narrowing of pivots during the day (p.407-408) have no stated level and are not coded. A stop already passed when trading is first allowed fills at that minute's open; on the entry minute only its close is tested against the protective stop."),
         d("pnf_column_ma", "Point and figure column averages: 10 / 20 column crossover", "Ch 11 · P&F moving averages (pdf p.340)", &[], &[
             "E|'finding an average price for each column ... averaged over 10 and 20 columns. The moving averages are used in the same way as on bar charts'", "X|Stop and reverse on the opposite crossover"],
             "UNVERIFIED, no result printed. 2 unstated choices (R4 #1234): 2.7 % log boxes (one printed example) with a 3-box reversal; next-open fill."),
@@ -110,6 +119,72 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_column_ma" => vec![p("box", "Box, percent (log chart)", 2.7, 0.5, 10., 0.1)],
         _ => vec![],
     })
+}
+
+/// p.407-408. Buy side shown; `d` = -1 mirrors it. One entry a day, one position at a time.
+fn pivot_day(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    if x.minutes.is_none() { return vec![]; }
+    let tick = x.market_tick();
+    let done = |d: f64, e: usize, ep: f64, i: usize, xp: f64, why: &str, open: bool| { let mut t = crate::intraday::day_trade(d, e, ep, i, xp, why, "stop", open); t.signal_i = e; t };
+    let (mut out, mut pos) = (vec![], None::<(f64, usize, f64, f64)>); // direction, entry bar, entry price, stop
+    for i in from.max(1)..=to {
+        let m = crate::intraday_w2b::full_day(x, i).unwrap_or_default();
+        let Some(open) = m.first().map(|z| (z.m, z.o)) else {
+            // no usable minutes: the resting protective stop is still tested on the daily bar
+            if let Some((d, e, ep, stop)) = pos {
+                if d * (stop - if d > 0. { x.l[i] } else { x.h[i] }) >= -1e-9 { out.push(done(d, e, ep, i, if d > 0. { x.o[i].min(stop) } else { x.o[i].max(stop) }, "stop", false)); pos = None; }
+            }
+            continue;
+        };
+        let t = &x.r[i].ticker;
+        let start = crate::intraday::session_open(t, &x.r[i].date);
+        let close = if !t.starts_with("NIFTY") && crate::nyse_early::early_close(&x.r[i].date) { 13 * 60 } else { crate::intraday_ep::session_close(t) };
+        let (ph, pl, pc) = (x.h[i - 1], x.l[i - 1], x.c[i - 1]);
+        let side = if open.1 > pc && open.1 < ph { 1. } else if open.1 < pc && open.1 > pl { -1. } else { 0. };
+        let late_from = if crate::intraday::forced(i) { crate::intraday::late_bar(i).unwrap_or(0) } else { 0 };
+        let (mut hi, mut lo) = (f64::MIN, f64::MAX); // of the minutes already over
+        let (mut order, mut late, mut entered) = ((side != 0.).then(|| if side > 0. { ph + tick } else { pl - tick }), false, false);
+        for z in &m {
+            if !late && z.m + 35 >= close {
+                late = true;
+                if !entered && side != 0. && hi > f64::MIN { order = Some(if side > 0. { hi + tick } else { lo - tick }); }
+            }
+            if z.m >= late_from {
+                // prices turned so that "up" is the direction of the order or of the position
+                let up = |d: f64, v: f64| if d > 0. { v >= -1e-9 } else { -v >= -1e-9 };
+                let armed = order.filter(|_| !entered && z.m >= start + 30);
+                let hit = armed.filter(|&lv| up(side, if side > 0. { z.h } else { z.l } - lv));
+                // already in that direction: today's signal is taken
+                if hit.is_some() && pos.is_some_and(|p| p.0 == side) { entered = true; }
+                if let Some((d, e, ep, stop)) = pos {
+                    // an opposite order nearer than the stop takes the position out first
+                    let level = match armed { Some(lv) if side == -d => if d > 0. { stop.max(lv) } else { stop.min(lv) }, _ => stop };
+                    if up(d, level - if d > 0. { z.l } else { z.h }) {
+                        let px = if d > 0. { z.o.min(level) } else { z.o.max(level) };
+                        out.push(done(d, e, ep, i, px, if hit.is_some() && side == -d && level != stop { "opposite signal" } else { "stop" }, false));
+                        pos = None;
+                    }
+                }
+                if let (Some(lv), None, false) = (hit, pos, entered) {
+                    let px = if side > 0. { z.o.max(lv) } else { z.o.min(lv) };
+                    // late order: under today's open; first order: under the day's low so far
+                    let under = if late { open.1 } else if side > 0. { lo.min(z.o) } else { hi.max(z.o) };
+                    let stop = under - side * tick;
+                    entered = true;
+                    if up(side, stop - z.c) { out.push(done(side, i, px, i, stop, "stop on the entry minute", false)); }
+                    else { pos = Some((side, i, px, stop)); }
+                }
+            }
+            hi = hi.max(z.h); lo = lo.min(z.l);
+        }
+        // the closing requirement, on the entry day only
+        if let Some((d, e, ep, _)) = pos.filter(|p| p.1 == i) {
+            let c = x.c[i];
+            if !(d * (c - pc) > 0. && d * (c - open.1) > 0.) { out.push(done(d, e, ep, i, c, "close did not confirm", false)); pos = None; }
+        }
+    }
+    if let Some((d, e, ep, _)) = pos { out.push(done(d, e, ep, to, x.c[to], "open", true)); }
+    out
 }
 
 /// One position at a time; `px` is the fill on bar `i`.
@@ -239,6 +314,7 @@ fn seasonal(x: &Ctx, from: usize, to: usize, d: f64, in_day: f64, out_month: u32
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !LIVE.contains(&id) || from >= to || to >= x.r.len() { return None; }
+    if id == "jjmtafm_pivot_day" { return Some(pivot_day(x, from, to)); }
     // the ratio is against the bond market: no other contract
     if id == "jjmtafm_crb_bond" && crate::futures::ctx_market(x).map_or(true, |m| m.sym != "&ZB") { return Some(vec![]); }
     let g = |k: &str, v: f64| p.get(k).copied().unwrap_or(v);
@@ -449,9 +525,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "jjmtafm" && LIVE.contains(&def.id) && !["jjmtafm_crb_bond", "jjmtafm_feb_break", "jjmtafm_silver_jan"].contains(&def.id),
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "jjmtafm" && LIVE.contains(&def.id) && !["jjmtafm_crb_bond", "jjmtafm_feb_break", "jjmtafm_silver_jan", "jjmtafm_pivot_day"].contains(&def.id),
     label: "Murphy states these tools for any market; indices, ETFs and stocks run them as printed. UNVERIFIED (no printed result).",
     basis: "Murphy, Technical Analysis of the Financial Markets (1999), pdf p.112-526",
+};
+
+pub const ADMISSION_PIVOT: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == "jjmtafm" && def.id == "jjmtafm_pivot_day",
+    label: "Murphy's intraday pivot-point rule, run on the 1-minute bars of SPY and on the NIFTY 50 near-month futures minutes (FUT1). UNVERIFIED (no printed result).",
+    basis: "Murphy, Technical Analysis of the Financial Markets (1999), p.407-408; independent check authors/code-k5cr/pivot_ref.py",
 };
 
 #[cfg(test)]
@@ -486,7 +568,7 @@ mod tests {
             crate::Row { ticker: "T".into(), date: row.date.clone(), open: o, high: o.max(c) + 0.5, low: o.min(c) - 0.5, close: c, volume: Some(1000.) }
         }).collect();
         let px = Ctx::new(&p, &p, &[]);
-        for id in LIVE.iter().filter(|id| !id.contains("open_arms") && !id.contains("crb")) {
+        for id in LIVE.iter().filter(|id| !id.contains("open_arms") && !id.contains("crb") && **id != "jjmtafm_pivot_day") {
             let x = if *id == "pnf_column_ma" { &px } else if ["jjmtafm_madiff_pullback", "jjmtafm_gap_dip"].contains(id) { &wx } else { &x };
             let t = run(id, x, 0, r.len() - 1, &Params::new()).unwrap();
             assert!(!t.is_empty(), "{id}");
@@ -494,6 +576,41 @@ mod tests {
             assert!(t.iter().all(|t| t.legs[0].i <= t.exit_i && t.exit_px.is_finite() && t.legs[0].px.is_finite()), "{id}");
         }
     }
+    /// One SPY day after a day with high 101, low 99, close 100. Minutes from 09:30.
+    fn pivot(bars: &[(u16, f64, f64, f64, f64)], close: f64) -> Vec<Trade> {
+        let row = |d: &str, c: f64| crate::Row { ticker: "SPY".into(), date: d.into(), open: 100., high: 101., low: 99., close: c, volume: None };
+        let rows: &'static [crate::Row] = Box::leak(vec![row("2020-01-07", 100.), row("2020-01-08", close)].into_boxed_slice());
+        let mut x = Ctx::new(rows, rows, &[]);
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!("jjmpiv{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        std::fs::create_dir_all(&dir).unwrap();
+        let head = "Date,Time,Open,High,Low,Close\n";
+        let body: String = bars.iter().map(|b| format!("2020-01-08,{:02}:{:02},{},{},{},{}\n", b.0 / 60, b.0 % 60, b.1, b.2, b.3, b.4)).collect();
+        std::fs::write(dir.join("T.m1idx.csv"), format!("Date,offset,bytes\n2020-01-08,{},{}\n", head.len(), body.len())).unwrap();
+        std::fs::write(dir.join("T.m1.csv"), format!("{head}{body}")).unwrap();
+        x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(), "T").unwrap())));
+        pivot_day(&x, 0, 1)
+    }
+
+    #[test]
+    fn pivot_stop_waits_thirty_minutes_and_the_close_must_confirm() {
+        // opens between the prior close and high; the early break is ignored, the 10:00 one fills at 101.01, stop under the low 99.8
+        let day = [(570, 100.5, 101.5, 99.8, 100.6), (600, 100.8, 101.2, 100.7, 101.1), (700, 101.1, 102., 101., 101.9)];
+        let t = pivot(&day, 101.9);
+        assert_eq!((t.len(), t[0].dir, t[0].open), (1, 1., true));
+        assert!((t[0].legs[0].px - 101.01).abs() < 1e-9);
+        let t = pivot(&day, 100.4);
+        assert_eq!((t[0].reason.as_str(), t[0].exit_px), ("close did not confirm", 100.4));
+    }
+
+    #[test]
+    fn pivot_late_order_is_over_the_day_high_with_the_stop_under_the_open() {
+        // never above 101 before 15:25; then over the day high 100.9, later down through the open
+        let t = pivot(&[(570, 100.5, 100.9, 100.4, 100.6), (925, 100.8, 100.95, 100.7, 100.9), (930, 100.9, 100.9, 100.2, 100.3)], 100.3);
+        assert_eq!(t.len(), 1);
+        assert!((t[0].legs[0].px - 100.91).abs() < 1e-9 && (t[0].exit_px - 100.49).abs() < 1e-9 && t[0].reason == "stop");
+    }
+
     #[test]
     fn demand_index_sign_and_one_february_break_a_year() {
         let row = |i: usize, c: f64, date: String| crate::Row { ticker: "&ZC".into(), date, open: c, high: c + 1., low: c - 1., close: c, volume: Some(500.) };
