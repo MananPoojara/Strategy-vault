@@ -1245,6 +1245,7 @@ fn base_policy(def:&StrategyDef)->Policy {
         let mut p=requirement("declared_index_timing", &["index", "etf"], "Equis MS72PRFT.DTA record 93 and MetaStock 7.2 Chaikin example; R4 #353. Actual NIFTY 50 and SPY only, subject to history checks; other indices, ETFs, stocks and baskets remain unreviewed.");
         p.market_adaptation=true; return p;
     }
+    if def.id==crate::books::nctg::NNM {let mut p=requirement("declared_index_timing", &["index"], "Kleinman, The New Commodity Trading Guide (2009) pp.99-110, Natural Number Method (R4 #1323): the book trades US commodity futures; NIFTY 50 futures are a declared application, not the author's test.");p.market_adaptation=true;return p;} // lane K5
     if def.id=="scsaitta_volma" {return requirement("futures",&["futures","index"],SCSAITTA_BASIS);} // lane IN2 (R4 #340): the T-bond contract, plus the declared India index adaptation
     if let Some(basis)=crate::futures::k4893_basis(def.id) {let mut p=requirement("index_etf_or_stock", &["index","etf","individual_stock"], basis);p.market_adaptation=true;return p;} // R4 #893 (7)
     if !crate::futures::is_dual(def.id) {if let Some(basis)=crate::futures::card_basis(def) {return requirement("futures",&["futures"],basis);}} // lane F1 (R4 #293): the named continuous contract
