@@ -129,6 +129,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
     v.push(d(BLEV, "Soybean tops and bottoms from the monthly MACD detrend lines", "Ch.7 Three dimensional analysis (soybeans)", "Long/Short", Status::Live, BLEV_RULES, BLEV_NOTE));
     v.push(d(BCCI, "Soybean Primary Cycle turns with the 40-day CCI and 8-day RSI", "Ch.7 Three dimensional analysis (soybeans)", "Long/Short",
         Status::NotTestable("held, R4 #240: entry and protective stop on one day in unknown order in 41 of 561 trades (7.3%) on &ZS daily bars"), BCCI_RULES, ""));
+    v.push(d("brosc_bond_4week", "T-bond 4-week cycle turns, three lots", "Ch.11 Commodity Channel Index", "Long/Short",
+        Status::NotTestable("held, R4 #1313: more than 4 details are not printed"), &[
+            "E|Buy 15 or more days after the last 4-week cycle low: 10-day detrend below -.80, smoothed CCI below -35 turns up, buy above that day's high (p.170); sell is the mirror with a 5-day count, .90 and 60 (p.177)",
+            "X|Stop beyond the extreme of the cycle; three contracts left one by one (pp.170-178)",
+        ], ""));
     v.push(d(SP4, "S&P 4-year cycle bottoms with the 30-month CCI", "Ch.11 Commodity Channel Index", "Long", Status::Live, SP4_RULES, SP4_NOTE));
     v.push(d(OIL, "Soybean oil seasonal turns with the 30-week CCI", "Ch.11 Commodity Channel Index", "Long/Short", Status::Live, OIL_RULES, OIL_NOTE));
     v.push(d(STOCH, "T-bond Primary Cycle bottoms with the weekly slow stochastic", "Ch.12 Stochastic", "Long", Status::Live, STOCH_RULES, STOCH_NOTE));
@@ -137,7 +142,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let f = ("brosc_cycle", "Bressert oscillator cycle turns");
     if let Some(y) = YEN.iter().find(|y| y.0 == id) { return Some((f.0, f.1, y.2)); }
-    match id { SP4 => Some((f.0, f.1, "30-month CCI, S&P")), OIL => Some((f.0, f.1, "30-week CCI, soybean oil")), STOCH => Some((f.0, f.1, "Slow stochastic, T-bonds")), BLEV => Some((f.0, f.1, "Monthly MACD detrend levels, soybeans")), BCCI => Some((f.0, f.1, "40-day CCI with RSI, soybeans")), BOND => Some((f.0, f.1, "Smoothed 3-day RSI, T-bonds")), GOLD => Some((f.0, f.1, "MACD detrend, weekly gold")), _ => None }
+    match id { SP4 => Some((f.0, f.1, "30-month CCI, S&P")), OIL => Some((f.0, f.1, "30-week CCI, soybean oil")), STOCH => Some((f.0, f.1, "Slow stochastic, T-bonds")), BLEV => Some((f.0, f.1, "Monthly MACD detrend levels, soybeans")), "brosc_bond_4week" => Some((f.0, f.1, "Smoothed 5-day CCI, three lots, T-bonds")), BCCI => Some((f.0, f.1, "40-day CCI with RSI, soybeans")), BOND => Some((f.0, f.1, "Smoothed 3-day RSI, T-bonds")), GOLD => Some((f.0, f.1, "MACD detrend, weekly gold")), _ => None }
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| Some(vec![ParamDef { key, label, def, min, max, step }]);
