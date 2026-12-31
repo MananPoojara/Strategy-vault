@@ -1178,6 +1178,7 @@ const CLOSE_EXITS: &[(&str, &[&str])] = &[
     ("calendar day 2 of the next month", &["dhankar_india_tom"]),
     ("close", &["ukalm_day_of_week"]),
     ("close below the lowest close", &["kbttm_donchian32"]),
+    ("close back through the 3x3", &["drepo_double_repo_failure"]),
     ("close beyond the .618 level", &["drepo_double_repo"]),
     ("close beyond the mean", &["whqcci_quad"]),
     ("close inside the bands", &["msftp_plan2_idrb_bollinger"]),
