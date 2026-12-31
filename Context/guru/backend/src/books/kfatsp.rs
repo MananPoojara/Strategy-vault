@@ -28,10 +28,19 @@ pub fn future_pair(i: usize) -> ((&'static str, &'static str), (&'static str, &'
     all(&INDEX).chain(all(&RATES)).nth(i).unwrap_or((INDEX[0], INDEX[1]))
 }
 pub fn future_index(p: &Params) -> usize { num(p, "pair", 0.).round().clamp(0., 30.) as usize }
+/// Chapter 8, market-neutral slope ranking: home builders, the Dow 30 (today's list in the vault) and interest-rate futures.
+pub const BUILDERS: &str = "kfat_mn_builders";
+pub const DOW: &str = "kfat_mn_dow";
+pub const RATESMN: &str = "kfat_mn_rates";
+pub fn is_neutral(id: &str) -> bool { id == BUILDERS || id == DOW || id == RATESMN }
+const BUILDER_SYMS: [&str; 5] = ["LEN", "PHM", "KBH", "TOL", "HOV"];
+const DOW_SYMS: [&str; 30] = ["AAPL", "AMGN", "AXP", "BA", "CAT", "CRM", "CSCO", "CVX", "DIS", "DOW", "GS", "HD", "HON", "IBM", "INTC", "JNJ", "JPM", "KO", "MCD", "MMM", "MRK", "MSFT", "NKE", "PG", "TRV", "UNH", "V", "VZ", "WBA", "WMT"];
+/// (future, currency future that converts its points). Euribor, short sterling and the Bobl are not held.
+const MN_RATES: [(&str, &str); 6] = [("&GE", ""), ("&ZB", ""), ("&ZN", ""), ("&ZF", ""), ("&FGBL", "&6E"), ("&LLG", "&6B")];
 pub fn cross_index(p: &Params) -> usize { num(p, "pair", 4.).round().clamp(0., (CROSS.len() - 1) as f64) as usize }
 /// The commodity legs' back-adjusted high, low, close and unadjusted close, attached to the SPY calendar.
 pub fn commodity_series(data: &std::collections::BTreeMap<String, Vec<crate::Row>>, extra: &mut std::collections::BTreeMap<(String, String), std::collections::BTreeMap<String, f64>>) {
-    for sym in CROSS.iter().map(|c| c.0).chain(INDEX.iter().chain(&RATES).flat_map(|&(s, fx)| [s, fx])) {
+    for sym in CROSS.iter().map(|c| c.0).chain(INDEX.iter().chain(&RATES).chain(&MN_RATES).flat_map(|&(s, fx)| [s, fx])) {
         let Some(t) = crate::futures::MARKETS.iter().find(|m| m.sym == sym).map(crate::futures::ticker) else { continue };
         let Some(rows) = data.get(&t) else { continue };
         for (field, f) in [("High", (|r: &crate::Row| r.high) as fn(&crate::Row) -> f64), ("Low", |r| r.low), ("Close", |r| r.close)] {
@@ -53,14 +62,14 @@ pub const PAIRS: &[(&str, &str, &str, &str)] = &[
     ("KBH", "us_sp500_past", "HOV", "us_russell2000_past"), ("TOL", "us_russell2000_past", "HOV", "us_russell2000_past"),
 ];
 const AIRLINES: usize = 3;
-pub fn is_pair(id: &str) -> bool { id == PAIR || id == RATIO || id == PLGC || id == STRESS || id == FUT }
+pub fn is_pair(id: &str) -> bool { id == PAIR || id == RATIO || id == PLGC || id == STRESS || id == FUT || is_neutral(id) }
 pub fn pair_index(p: &Params) -> usize { num(p, "pair", 0.).round().clamp(0., (PAIRS.len() - 1) as f64) as usize }
 pub fn key(sym: &str, field: &str) -> String { format!("PAIR.{sym}.{field}") }
 /// The stocks' daily high, low and close from the basket files, attached to the SPY calendar (exact date).
 pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), std::collections::BTreeMap<String, f64>)> {
     let mut out = Vec::new();
     let mut done = std::collections::BTreeSet::new();
-    for &(a, ba, b, bb) in PAIRS.iter().chain([&DELL]).chain(&CROSS.iter().map(|&(_, s, b)| (s, b, s, b)).collect::<Vec<_>>()) {
+    for &(a, ba, b, bb) in PAIRS.iter().chain([&DELL]).chain(&CROSS.iter().map(|&(_, s, b)| (s, b, s, b)).chain(DOW_SYMS.iter().map(|&s| (s, "us_dow30", s, "us_dow30"))).collect::<Vec<_>>()) {
         for (sym, basket) in [(a, ba), (b, bb)] {
             let q = format!("basket:{basket}:{sym}");
             if !done.insert(sym) || !cat.contains(&q) { continue; }
@@ -79,6 +88,8 @@ const RATIO_NOTE: &str = "[2 card-specific unstated choices (R4 #339); unverifie
 const PLGC_NOTE: &str = "[4 card-specific unstated choices (R4 #339); unverified] (1) 'turns up' = the average is higher than the day before; signal and fill are the same day's close; (2) the ratio is taken from the unadjusted closes of the held continuous contracts (the book uses the ratio of the nearest delivery); P&L uses the back-adjusted closes; (3) the ATR period is 120 days, the one printed for the Dell / HP ratio (pdf p.178); (4) gold contracts are rounded to the nearest whole contract, never fewer than 1.";
 const STRESS_NOTE: &str = "[3 card-specific unstated choices (R4 #339); unverified] (1) the true range is the standard one (as in the other Kaufman pair cards); (2) the shares are rounded to whole shares, never fewer than 1; (3) the commodity is the one Norgate continuous contract (back-adjusted for the indicator and the P&L, unadjusted price for the percent filter and the exposure), joined by exact date with the stock on the SPY calendar. The book trades the two at the same close. Of the book's mining and oil stocks ABX, GG, IAG, BVN and RTP are not held. The $25 per contract cost is the run's cost setting, not coded.";
 const FUT_NOTE: &str = "[4 card-specific unstated choices (R4 #339); unverified] (1) the true range is the standard one; (2) leg 2's contracts are rounded to whole contracts, never fewer than 1; (3) 'volatility above the threshold' is read as either leg above it (the book says so for the mining pairs, pdf p.223); (4) a European contract's points are turned into US dollars at the Norgate euro or pound future's unadjusted close on the entry day, held for the whole trade. Russell 2000 and Bobl futures are not held, so their pairs are left out. Legs are joined by exact date on the SPY calendar. The $25 per contract cost is the run's cost setting, not coded.";
+const MN_NOTE: &str = "[4 card-specific unstated choices (R4 #339); unverified] (1) ranking and fill at the same day's close, one trade while the two lists stay unchanged (so the cost setting is charged on the whole book at a change, not only on the names that changed); (2) equal money on every stock leg, reset daily; the price index starts at 100 on each stock's first close of 2000 (p.279); (3) ties go to list order; (4) the volatility filter drops a stock on its own 10-day volatility, and a day with too few stocks left keeps the position. The $0.005 per share cost is the run's cost setting, not coded.";
+const MNR_NOTE: &str = "[4 card-specific unstated choices (R4 #339); unverified] (1) ranking and fill at the same day's close; contracts are fixed while the two lists stay unchanged and are fractional; (2) equal risk = the same n-day average true range in US dollars on every leg; (3) the slope is taken on price changes as a percent of the unadjusted price (a back-adjusted series has no price ratio); (4) a European contract's points are turned into US dollars at the Norgate euro or pound future's close on the entry day (the book uses fixed rates 1.30 and 1.45). Euribor, short sterling and Bobl futures are not held: six of the book's nine markets are ranked. Eurodollar data end in 2023. The $50 per round turn cost is the run's cost setting, not coded.";
 const NOTE: &str = "[3 card-specific unstated choices (R4 #339); unverified] (1) the true range is the standard largest of high minus low, high minus the previous close and the previous close minus low (the printed sentence says 'the high minus the previous low', pdf p.56, which is not a true range); (2) the second leg's shares, 100 x ATR of leg 1 / ATR of leg 2, are rounded to whole shares and never fewer than 1; (3) the ATR is the average of the last n true ranges ending on the signal day, n = the stochastic period (pdf p.56). Signal and fill are the same day's close, as in the book's trade list (Table 3.3, pdf p.55). The book's airline pairs that use American Airlines (AMR) are left out: no AMR file is held, so three of its six pairs run. Its low-volatility filter is tested but not adopted and is not coded. Target-volatility scaling of the portfolio is not coded (each pair is its own account).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -106,7 +117,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|sell leg 1 and buy leg 2 when the stress indicator is above 95, the reverse below 5: index futures with a 7-day period and a 3 percent volatility filter (pdf pp.253-254), interest-rate futures with a 5-day period, \"entry thresholds of 95 and 5\" and a 1 percent filter (pdf pp.263-265)",
             "X|exit when the stress indicator crosses 50 (pdf p.216, the Chapter 6 rules that Chapter 7 applies)",
             "F|filter: the average true range over the same period divided by price is above the threshold on the entry day, else the signal is dropped (pdf p.253)",
-            "E|size: 10 contracts of leg 1, leg 2 sized to the same average true range in US dollars (pdf pp.216, 221)"], FUT_NOTE)]
+            "E|size: 10 contracts of leg 1, leg 2 sized to the same average true range in US dollars (pdf pp.216, 221)"], FUT_NOTE),
+        card(BUILDERS, "Market-neutral home builders: buy the two weakest and sell the two strongest 8-day slopes", &[
+            "E|\"Find the 8-day slope of each index series. Rank the stocks according to their slope. Choose the two strongest markets to sell short and the two weakest to buy\" (pdf p.282); LEN PHM KBH TOL HOV (pdf pp.278-279)",
+            "X|a stock is closed or reversed when the ranking moves it out of its list (pdf p.282)",
+            "E|size: equal dollars in every stock (pdf pp.280-282)"], MN_NOTE),
+        card(DOW, "Market-neutral Dow stocks: buy the eight weakest and sell the eight strongest 15-day slopes", &[
+            "E|rank the Dow stocks by the regression slope of their price index; buy the weakest zone, sell the strongest zone; 15-day slope and a 2 percent low-volatility filter (pdf pp.292-296), eight stocks in each zone, the book's better choice over thirteen (pdf p.297)",
+            "X|a stock is closed or reversed when the ranking moves it out of its zone",
+            "E|size: equal dollars in every stock (pdf p.292). Members are today's Dow 30 list in the vault, not dated membership (survivorship bias); the book uses 29 of the 30"], MN_NOTE),
+        card(RATESMN, "Market-neutral interest-rate futures: buy the two weakest and sell the two strongest 4-day slopes", &[
+            "E|rank the rate futures by slope, two markets in the buy zone and two in the sell zone, 4-day slope: \"the 4-day calculation period and only two markets in each zone, is the best combination\" (pdf p.302)",
+            "X|a market is closed or reversed when the ranking moves it out of its zone",
+            "E|size: each position adjusted so that all have the same risk (pdf p.299)"], MNR_NOTE)]
 }
 fn card(id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
     StrategyDef { id, name, group: "Kaufman · Alpha Trading", session: 0, dir: "Long/Short", status: Status::Live,
@@ -116,6 +139,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         RATIO | PLGC => Some(("kfatratio", "Kaufman ratio trend", "Dell/HP 200-day, platinum/gold 60-day")),
         STRESS => Some(("kfatstress", "Kaufman stress indicator", "10 / 95-5 / 50")),
         FUT => Some(("kfatstress", "Kaufman stress indicator", "indices 7, rates 5 / 95-5 / 50")),
+        BUILDERS => Some(("kfatmn", "Kaufman market-neutral slope ranking", "8 days, 2 long 2 short")),
+        DOW => Some(("kfatmn", "Kaufman market-neutral slope ranking", "15 days, 8 long 8 short, 2% filter")),
+        RATESMN => Some(("kfatmn", "Kaufman market-neutral slope ranking", "4 days, 2 long 2 short")),
         _ => None,
     } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -136,6 +162,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("n", "Days of the stochastics, stress and true range (0 = the book's: 7 indices, 5 rates)", 0., 0., 60., 1.), p("th", "Entry: stress above this (and below 100 minus this)", 95., 50., 99., 1.),
             p("ex", "Exit level of the stress indicator", 50., 30., 70., 5.), p("q", "Contracts of leg 1", 10., 1., 100., 1.),
             p("filter", "Volatility filter, percent of price (-1 = the book's: 3 indices, 1 rates; 0 = off)", -1., -1., 10., 0.5)]);
+    }
+    if is_neutral(id) {
+        let (n, k, max, filter) = if id == BUILDERS { (8., 2., 2., 0.) } else if id == DOW { (15., 8., 15., 2.) } else { (4., 2., 3., 0.) };
+        let mut v = vec![p("n", "Days of the regression slope that ranks the markets", n, 2., 60., 1.), p("k", "Markets bought and markets sold short", k, 1., max, 1.)];
+        if id != RATESMN { v.push(p("filter", "Low-volatility filter: 10-day annualised volatility in percent below which a stock is not traded (0 = off)", filter, 0., 30., 1.)); }
+        return Some(v);
     }
     if id != PAIR { return None; }
     Some(vec![p("pair", "Pair (0 LCC/CAL, 1 LCC/LUV, 2 CAL/LUV, 3-12 home builders: LEN-PHM, LEN-KBH, LEN-TOL, LEN-HOV, PHM-KBH, PHM-TOL, PHM-HOV, KBH-TOL, KBH-HOV, TOL-HOV)", 0., 0., 12., 1.),
@@ -158,6 +190,7 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Optio
             let set = StressSet { n: 10., filter: 0. };
             Some(stress_trade(x, (sym, ""), (stock, ""), false, set, from, to, p))
         }
+        BUILDERS | DOW | RATESMN => Some(neutral(id, x, from, to, p)),
         FUT => {
             let i = future_index(p);
             let (a, b) = future_pair(i);
@@ -234,6 +267,112 @@ fn stress_trade(x: &Ctx, a: (&str, &str), b: (&str, &str), fut: bool, set: Stres
     }
     if let Some((ke, dir, s0, q2)) = pos {
         out.push(mk(j[ke], j[j.len() - 1], dir, s0, q2, "still open at the last bar (marked at its close)".into(), true)?);
+    }
+    Ok(out)
+}
+
+/// Least-squares slope of `y` against 0, 1, 2 ... (up to a constant factor shared by all series of one length).
+pub fn slope(y: &[f64]) -> f64 {
+    let m = (y.len() as f64 - 1.) / 2.;
+    y.iter().enumerate().map(|(i, v)| (i as f64 - m) * v).sum()
+}
+/// The `k` lowest-slope markets (bought) and the `k` highest (sold), each sorted; None with fewer than 2k ranked. Ties: list order.
+pub fn ranked(s: &[Option<f64>], k: usize) -> Option<(Vec<usize>, Vec<usize>)> {
+    let mut v: Vec<(f64, usize)> = s.iter().enumerate().filter_map(|(i, s)| s.map(|s| (s, i))).collect();
+    if k == 0 || v.len() < 2 * k { return None; }
+    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let side = |it: &[(f64, usize)]| { let mut o: Vec<usize> = it.iter().map(|x| x.1).collect(); o.sort_unstable(); o };
+    Some((side(&v[..k]), side(&v[v.len() - k..])))
+}
+/// Daily ranking; one trade lasts as long as the two lists stay the same, and changes at that day's close.
+fn neutral(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
+    if x.r.first().map(|r| r.ticker.as_str()) != Some("SPY") {
+        return Err("not_testable: this ranking runs only on the SPY calendar".into());
+    }
+    let fut = id == RATESMN;
+    let names: Vec<&str> = if id == BUILDERS { BUILDER_SYMS.to_vec() } else if id == DOW { DOW_SYMS.to_vec() } else { MN_RATES.iter().map(|r| r.0).collect() };
+    let get = |s: &str, f: &str| x.series(&key(s, f)).ok_or_else(|| format!("needs_data: the {s} prices are not loaded in this engine; no price is filled in"));
+    let close = names.iter().map(|s| get(s, "Close")).collect::<Result<Vec<_>, _>>()?;
+    let n = num(p, "n", 8.).round().max(2.) as usize;
+    let k = num(p, "k", 2.).round().max(1.) as usize;
+    let filter = num(p, "filter", 0.);
+    // each market's own traded days, so a market that lists later joins when it has n + 1 closes
+    let days: Vec<Vec<usize>> = close.iter().map(|c| (0..=to).filter(|&i| c[i].is_finite()).collect()).collect();
+    let base: Vec<f64> = (0..names.len()).map(|m| days[m].iter().find(|&&i| x.r[i].date.as_str() >= "2000-01-03").map_or(f64::NAN, |&i| close[m][i])).collect();
+    // futures: index = 100 + price change since the base, in percent of the unadjusted price (back-adjusted levels have no ratio)
+    let raw = if fut { names.iter().map(|s| get(s, "RAW")).collect::<Result<Vec<_>, _>>()? } else { close.clone() };
+    let (mut high, mut low) = (vec![], vec![]);
+    let (mut market, mut fx) = (vec![], vec![]);
+    if fut {
+        for &(s, cur) in &MN_RATES {
+            high.push(get(s, "High")?);
+            low.push(get(s, "Low")?);
+            market.push(crate::futures::MARKETS.iter().find(|m| m.sym == s).ok_or_else(|| format!("needs_data: the {s} contract is not defined"))?);
+            fx.push(if cur.is_empty() { None } else { Some(get(cur, "RAW")?) });
+        }
+    }
+    let lists = |i: usize| {
+        let s: Vec<Option<f64>> = (0..names.len()).map(|m| {
+            let d = &days[m];
+            let at = d.binary_search(&i).ok()?;
+            if at < n { return None; }
+            if filter > 0. {
+                if at < 10 { return None; }
+                let r: Vec<f64> = (at - 9..=at).map(|j| close[m][d[j]] / close[m][d[j - 1]] - 1.).collect();
+                let mean = r.iter().sum::<f64>() / 10.;
+                if (r.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / 9. * 252.).sqrt() * 100. < filter { return None; }
+            }
+            let win = &d[at + 1 - n..=at];
+            let y: Vec<f64> = if fut {
+                win.iter().map(|&j| (close[m][j] - close[m][win[0]]) / raw[m][i] * 100.).collect()
+            } else {
+                if !(base[m] > 0.) || x.r[win[0]].date.as_str() < "2000-01-03" { return None; }
+                win.iter().map(|&j| close[m][j] / base[m] * 100.).collect()
+            };
+            Some(slope(&y)).filter(|v| v.is_finite())
+        }).collect();
+        ranked(&s, k)
+    };
+    let close_trade = |e: usize, xi: usize, long: &[usize], short: &[usize], open: bool| -> Result<crate::options::Pos, String> {
+        let why = if open { "still open at the last bar (marked at its close)" } else { "exit: the ranking changed at this close" };
+        let list = |v: &[usize]| v.iter().map(|&m| names[m]).collect::<Vec<_>>().join(" ");
+        let reason = format!("buy {}, sell {} at the {} close; {why}", list(long), list(short), x.r[e].date);
+        let pos = if fut {
+            // contracts so that every market carries the same average true range in US dollars
+            let mut legs = vec![];
+            for (&m, sign) in long.iter().map(|m| (m, 1.)).chain(short.iter().map(|m| (m, -1.))) {
+                let d = &days[m];
+                let at = d.binary_search(&e).map_err(|_| "calculation_unavailable: a leg without a bar at entry".to_string())?;
+                let pick = |v: &[f64]| d[at.saturating_sub(n + 1)..=at].iter().map(|&j| v[j]).collect::<Vec<_>>();
+                let (h, l, c) = (pick(high[m]), pick(low[m]), pick(close[m]));
+                let range = atr(&h, &l, &c, c.len() - 1, n).filter(|v| *v > 0.).ok_or_else(|| format!("calculation_unavailable: no true range for {}", names[m]))?;
+                let usd = market[m].usd.iter().rev().find(|(d, _)| *d <= x.r[e].date.as_str()).map(|v| v.1)
+                    .and_then(|v| Some(v * fx[m].map_or(Some(1.), |s| Some(s[e]).filter(|v| v.is_finite() && *v > 0.))?))
+                    .ok_or_else(|| format!("needs_data: no US$ value of a {} point on {}", names[m], x.r[e].date))?;
+                legs.push(Leg { qty: sign * 1000. / (range * usd), px: close[m], base: raw[m], mult: usd });
+            }
+            spread::position(&legs, 1., e, xi, reason, open)
+        } else {
+            let legs: Vec<(&[f64], f64)> = long.iter().map(|&m| (close[m], 1.)).chain(short.iter().map(|&m| (close[m], -1.))).collect();
+            spread::rebalanced(&legs, 1., e, xi, reason, open)
+        };
+        pos.ok_or_else(|| format!("calculation_unavailable: a leg has no price on {} or {}", x.r[e].date, x.r[xi].date))
+    };
+    let mut out = Vec::new();
+    let mut held: Option<(usize, Vec<usize>, Vec<usize>)> = None;
+    for i in from..=to {
+        // a day without a full ranking, or without a price for a held leg, leaves the position as it is
+        let Some((long, short)) = lists(i) else { continue };
+        if let Some((e, l, s)) = &held {
+            if *l == long && *s == short { continue; }
+            if l.iter().chain(s).any(|&m| !close[m][i].is_finite()) { continue; }
+            out.push(close_trade(*e, i, l, s, false)?);
+        }
+        held = Some((i, long, short));
+    }
+    if let Some((e, l, s)) = held {
+        let last = (e..=to).rev().find(|&i| l.iter().chain(&s).all(|&m| close[m][i].is_finite())).unwrap_or(e);
+        out.push(close_trade(e, last, &l, &s, true)?);
     }
     Ok(out)
 }
@@ -353,6 +492,13 @@ mod tests {
         let r = [1., 1., 1., 1., 2., 2., 0.5, 0.5, 0.5, 3., 3.];
         assert_eq!(turns(&r, 3, 0), vec![(6, 9, -1., false), (9, 10, 1., true)]);
         assert_eq!(turns(&r, 3, 7), vec![(9, 10, 1., true)]);
+    }
+    #[test]
+    fn the_ranking_buys_the_falling_and_sells_the_rising() {
+        assert!(slope(&[1., 2., 3.]) > 0. && slope(&[3., 2., 1.]) < 0. && slope(&[2., 2., 2.]) == 0.);
+        let s = [Some(3.), None, Some(-1.), Some(0.), Some(5.)];
+        assert_eq!(ranked(&s, 2), Some((vec![2, 3], vec![0, 4])));
+        assert_eq!(ranked(&s, 3), None);
     }
     #[test]
     fn the_futures_pairs_are_21_index_then_10_rate() {

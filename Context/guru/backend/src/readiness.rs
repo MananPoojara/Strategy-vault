@@ -889,7 +889,7 @@ pub fn check_basket(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Pa
                 if def.id==books::revdk::PAIR { // lane K4
                     return issue("not_testable", format!("Not published on {}. The Royal Dutch / Shell pair holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
                 }
-                if def.id==books::kfatsp::PAIR || def.id==books::kfatsp::RATIO || def.id==books::kfatsp::STRESS || def.id==books::kfatsp::FUT { // lane K4
+                if def.id==books::kfatsp::PAIR || def.id==books::kfatsp::RATIO || def.id==books::kfatsp::STRESS || def.id==books::kfatsp::FUT || books::kfatsp::is_neutral(def.id) { // lane K4
                     return issue("not_testable", format!("Not published on {}. The Kaufman stock pairs (airlines, home builders, Dell / HP, commodity and stock, futures pairs) hold two actual stocks and run only on the SPY calendar. Open it on SPY for the results.", row.ticker));
                 }
                 if def.id==books::aqfin::PAIR { // lane K5
