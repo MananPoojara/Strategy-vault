@@ -1434,6 +1434,7 @@ const CARDS_F1D: &[(&str, &str, &str)] = &[
     ("lwicw_bond_month_day1", "&ZB", "Larry Williams, Inner Circle Workshop notes (2000) p.43: T-bond first-trading-day-of-the-month trades (3-day exit, $1,400 stop), with and without the gold filter; run on the Norgate T-bond continuous contract with the Norgate gold contract as Data2 (R4 #293 (1), (3)), lane F1D."),
     ("lwicw_bond_month_day1_gold", "&ZB", "Larry Williams, Inner Circle Workshop notes (2000) p.43: T-bond first-trading-day-of-the-month trades (3-day exit, $1,400 stop), with and without the gold filter; run on the Norgate T-bond continuous contract with the Norgate gold contract as Data2 (R4 #293 (1), (3)), lane F1D."),
     ("lwicw_bond_holidays", "&ZB", "Larry Williams, Inner Circle Workshop notes (2000) p.34-35: the T-bond holiday trades (open or close entries a set number of trading days before or after 8 US holidays, $1,400 stop, first profitable opening), DAY T-BONDS 01/10/78-07/06/99; run on the Norgate T-bond continuous contract ($1,400 = 1.4 points; R4 #293 (1), (3)), lane F1D."),
+    ("lwlts_eom_bonds", "&ZB", LWB10),
     ("lwlts_oops_buy_bonds", "&ZB", LWB),
     ("lwlts_oops_sell_bonds_wed", "&ZB", LWB),
     ("lwlts_oops_buy_bonds_ma9", "&ZB", LWB),
