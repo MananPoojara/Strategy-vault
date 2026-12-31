@@ -319,7 +319,7 @@ pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_thr
     "fgsmc_short_option", "fgsmc_covered_put", "fgsmc_iv_hv", "kltmv_vol_premium", "kltmv_report_straddle", "kltmv_ratio_write", "kltmv_ratio_spread", "kltmv_backspread", // lane K4 (R4 #1192)
     "as51_opt_comb_sl", "as51_opt_mom_sell", // R4 #1228
     "fgtofd_butterfly", "bobb_m1_straddle", // lane K4 (R4 #1056)
-    "elm98_full", "elm98_six", "elm98_four", "elm98_two", "optecp_protective_put", "leglien_itm_covered_call", "elcim_naked_write", "javivol_skew_trade", "mcmil_skew", "mcmil_strangle",
+    "elm98_full", "elm98_six", "elm98_four", "elm98_two", "optecp_protective_put", "leglien_itm_covered_call", "elcim_naked_write", "elcim_reversal_put", "javivol_skew_trade", "mcmil_skew", "mcmil_strangle",
     "rubpi_box_spread", "rubpi_smile_spread", "rubpi_price_bounds",
     "ats_large_range_day_combo", "skmi_bull_call_spread", "lovfx_strangle_swap"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute
 
