@@ -23,12 +23,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Sell (or hedge) when the swing chart signals a change of trend to the downside (p.187)",
             "X|2 percent stop, lowered to entry once the market has moved 2 percent in favour; back long on the stop or on a change of trend up (p.187)",
             "F|Ignore signals after 7 December (p.187)",
-        ], "R4 #1055 (row 876). Rivalland p.187-189, written for the FTSE. The trades shown are the hedge only; the gain from holding is not included. Trades match an independent reference; the printed 1995 and 1998 FTSE sales are not compared."),
+        ], "R4 #1055 (row 876). Rivalland p.187-189, written for the FTSE. The trades shown are the hedge only; the gain from holding is not included. Trades match an independent reference; the printed 1995 and 1998 FTSE sales are not compared. [2 counted unstated choices] (1) complex swings are not coded in the swing chart (rvsw_swing_chart note, reading 1); (2) the swing chart has no trend until the first breach of a confirmed swing point."),
         hedge_def(HEDGE_B, "Rivalland Plan B: hedge a long holding on a downward linear-phase signal", &[
-            "E|Sell only when the swing chart signals a downward linear phase (p.187)",
+            "E|Sell only when the swing chart signals a downward linear phase (p.187): the first countertrend swing after the change of trend, with the 14-day average of closes still falling at the close before (pp.83-84)",
             "X|2 percent stop; back long on the stop, a change of trend up, or after a 15 percent fall (p.187)",
             "F|Ignore signals after 7 December (p.187)",
-        ], "R4 #1055 (row 877). Rivalland p.187-189, written for the FTSE; the author calls the 15 percent an arbitrary choice. The trades shown are the hedge only. Every downward continuation signal of the chart is taken while no hedge is open."),
+        ], "R4 #1055 (row 877). Rivalland p.187-189, written for the FTSE; the author calls the 15 percent an arbitrary choice. The trades shown are the hedge only. [3 counted unstated choices] (1) complex swings are not coded in the swing chart (rvsw_swing_chart note, reading 1); (2) the swing chart has no trend until the first breach of a confirmed swing point; (3) a continuation order and a change of trend on one day: the change of trend is taken."),
     ];
     v.insert(0, StrategyDef { id: ID, name: "Rivalland modified Gann swing chart (3-bar set-up, 1-bar trigger), equity-percent stops and targets", group: "Swing charting", session: 0,
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
@@ -193,7 +193,9 @@ fn hedge(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let chart = engine(x, from, to, &sp, &mut phases, &mut vec![]);
     let late = |i: usize| { let md = &x.r[i].date[5..10]; &md[..2] == "12" && md > "12-07" };
     let ups: Vec<(usize, f64)> = chart.iter().filter(|t| t.dir > 0. && !late(t.legs[0].i)).map(|t| (t.legs[0].i, t.legs[0].px)).collect();
-    let signals: Vec<(usize, f64)> = if id == HEDGE_A { chart.iter().filter(|t| t.dir < 0.).map(|t| (t.legs[0].i, t.legs[0].px)).collect() } else { phases.iter().filter(|s| s.2 < 0.).map(|s| (s.0, s.1)).collect() };
+    // pp.83-84: a linear phase = the first continuation signal, the 14-day average still moving that way at the close before
+    let falling = |i: usize| i >= 15 && x.c[i - 1] < x.c[i - 15]; // 14-day average at i-1 below the one at i-2
+    let signals: Vec<(usize, f64)> = if id == HEDGE_A { chart.iter().filter(|t| t.dir < 0.).map(|t| (t.legs[0].i, t.legs[0].px)).collect() } else { phases.iter().filter(|s| s.2 < 0. && s.3 && falling(s.0)).map(|s| (s.0, s.1)).collect() };
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out: Vec<Trade> = vec![];
     let mut free = 0usize; // bar of the last exit
