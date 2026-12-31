@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn valleys_exactly_five_percent_apart_still_count() {
         // valleys 9.9 + 0.1 = 10.00 and 10.50 (lows are close - 0.1)
-        assert!(first("vgcp_double_bottom", &[20., 15., 10.1, 12., 10.6, 14.]).is_some());
+        assert!(first("vgcp_double_bottom", &[20., 15., 10.1, 12., 10.6, 11., 14.]).is_some());
     }
     #[test]
     fn each_line_pattern_buys_its_own_breakout() {
