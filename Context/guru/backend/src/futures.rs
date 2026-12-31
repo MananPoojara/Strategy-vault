@@ -1840,7 +1840,7 @@ const CARDS_Q428: &[(&str, &str, &str)] = &[
     ("ftm_rg_feedback", "&KC", "Futures Magazine Aug 2003 p.56: the feedback breakout on a basket of gold, yen, T-note and coffee futures 1980-2003 (329 trades, 46.81%, average $1,241.63); run on each of the Norgate Gold (&GC), Yen (&6J), 10-Year T-Note (&ZN, from 1982) and Coffee (&KC) continuous contracts separately."),
     ("mrina_xstoch14", "&ZB", "Mrina source p.5: the 14-bar stochastic cross on T-bond futures 1/1/86-11/10/96 (37 trades, 84%, $203.38 a trade, net $7,525); run on the Norgate US T-Bond continuous contract (&ZB)."),
     ("hwdti_ma_sar", "&ZB", "Helweg & Stendahl, Dynamic Trading Indicators Table 6.1 p.137: the moving-average / SAR system on T-bond futures 22 Aug 1977-31 Dec 1999 (105 trades, 38.1%, average +$603.88); run on the Norgate US T-Bond continuous contract (&ZB, from 1978-03-10)."),
-    ("jfeot_sma_cross", "&6E", "p.225 example: long above an average with a 100-pip stop (option pips), on the Norgate Euro FX continuous contract (&6E) as the only held euro market; a declared application."),
+    ("jfeot_sma_cross", "&6E", "Declared application on a future, not a test of the book: its Test I (92/50-day averages) is on spot USD/JPY and its 10-day sample system (pdf 186-187) on daily EUR/USD; run on the Norgate Euro FX continuous contract (&6E). Option pips: the p.225 example of a 100-pip stop."),
     ("jfeot_stoch", "&6B", "Table 8.8 p.219: the stochastic system on daily GBP/USD Jan 2002-May 2004 (84 trades, 44%, +0.2672 points); GBP/USD spot is not held, so the card runs on the Norgate British pound futures contract (&6B) as a declared #340 adaptation."),
     ("adbld_es_daily", "&ES", "Builder-BonusStrategies.pdf p.6: the daily system on E-mini S&P futures 3/17/2000-3/15/2010 ($146,763; one contract, $25 a trade); run on the Norgate E-mini S&P 500 continuous contract (&ES), the market the source trades."),
     ("krftj_pro", "&ZB", "FTJ03 p.5: the journal plan on daily T-bond futures 1 Jan-7 Oct 1998 (three contracts, 30 trades, 19 winners, +$26,437.50); run on the Norgate US T-Bond continuous contract (&ZB)."),
@@ -2120,6 +2120,7 @@ pub fn home(id: &str, t: &str) -> Option<String> {
     let on = of_ticker(t).is_some_and(|m| ms.iter().any(|h| h.sym == m.sym));
     let names = |f: fn(&Market) -> String| ms.iter().map(|m| f(m)).collect::<Vec<_>>().join(", ");
     if let Some(h) = held(id, t) { return Some(format!("Not published on {t}: {h}; this card runs only on {} ({LABEL})", names(ticker))); }
+    if id == "jfeot_sma_cross" && !on { return Some(format!("Not published on {t}: the book tests spot currency pairs; this card is admitted on Euro FX only, {} ({LABEL})", names(ticker))); }
     (!on).then(|| format!("Not published on {t}: the source trades {} futures; this card runs only on {} ({LABEL})", names(|m| m.name.to_string()), names(ticker)))
 }
 

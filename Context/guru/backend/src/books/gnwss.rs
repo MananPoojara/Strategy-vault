@@ -118,8 +118,9 @@ fn top(per: &[Per], k: usize, n: usize) -> f64 { if n == 0 || k < n { f64::NAN }
 fn bot(per: &[Per], k: usize, n: usize) -> f64 { if n == 0 || k < n { f64::NAN } else { per[k - n..k].iter().fold(f64::MAX, |a, p| a.min(p.l)) } }
 
 #[derive(Clone, Copy)]
-struct Pos { d: f64, e: usize, px: f64, kind: &'static str, sg: usize, st: f64 }
-fn shut(out: &mut Vec<Trade>, t: Pos, i: usize, px: f64, why: &str) { out.push(mk(t.d, t.e, t.px, t.kind, i, px, why, false, t.sg)); }
+struct Pos { d: f64, e: usize, px: f64, kind: &'static str, st: f64 }
+/// `sig`: the bar on whose close or level the exit fired (the bar before `i` for a next-open exit).
+fn shut(out: &mut Vec<Trade>, t: Pos, sig: usize, i: usize, px: f64, why: &str) { out.push(mk(t.d, t.e, t.px, t.kind, i, px, why, false, sig)); }
 /// The position's resting stop hit on bar `i`; on the entry bar only after a fill at the open (else the order in the day is unknown).
 fn stopped(x: &Ctx, t: &Pos, i: usize, level: f64) -> Option<f64> {
     if i < t.e || (i == t.e && t.kind != "open") { None } else if t.d > 0. { stop_dn(x, i, level) } else { stop_up(x, i, level) }
@@ -157,7 +158,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     // the entry at the open comes first within its own bar
                     if t.st.is_finite() && i >= if nxt { t.e } else { t.e + 1 } {
                         let hit = if t.d > 0. { stop_dn(x, i, t.st) } else { stop_up(x, i, t.st) };
-                        if let Some(px) = hit { shut(&mut out, t, i, px, "stop 3 points beyond the run's extreme"); cur = None; }
+                        if let Some(px) = hit { shut(&mut out, t, i, i, px, "stop 3 points beyond the run's extreme"); cur = None; }
                     }
                 }
                 if !done { continue; }
@@ -165,11 +166,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if i >= to || k < n { continue; }
                 if cur.is_some_and(|t| t.d == want) { continue; }
                 let (ei, ep) = if nxt { (i + 1, o[i + 1]) } else { (i, c[i]) };
-                if let Some(t) = cur.take() { shut(&mut out, t, ei, ep, "opposite run of three closes"); }
+                if let Some(t) = cur.take() { shut(&mut out, t, i, ei, ep, "opposite run of three closes"); }
                 let ext = if want > 0. { bot(&per, k + 1, n + 1) } else { top(&per, k + 1, n + 1) };
                 let st = if stop > 0. { ext - want * stop * ep } else { f64::NAN };
                 if st.is_finite() && want * (ep - st) <= 0. { continue; } // the open is already through the stop: no entry
-                cur = Some(Pos { d: want, e: ei, px: ep, kind, sg: i, st });
+                cur = Some(Pos { d: want, e: ei, px: ep, kind, st });
             }
         }
         "gnwss_month_low" => {
@@ -180,7 +181,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 // a short is closed only by the long entry below
                 if let Some(t) = cur.filter(|t| t.d > 0.) {
                     if let Some(px) = stopped(x, &t, i, bot(&per, k, 1) - stop * t.px) {
-                        shut(&mut out, t, i, px, "under the previous month's low");
+                        shut(&mut out, t, i, i, px, "under the previous month's low");
                         cur = None;
                         continue;
                     }
@@ -188,15 +189,15 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 let short = bot(&per, k, m);
                 if cur.is_none_or(|t| t.d < 0.) {
                     if let Some(px) = stop_up(x, i, top(&per, k, 1)) {
-                        if let Some(t) = cur.take() { shut(&mut out, t, i, px, "over the previous month's high"); }
-                        cur = Some(Pos { d: 1., e: i, px, kind: "stop", sg: i.saturating_sub(1), st: f64::NAN });
+                        if let Some(t) = cur.take() { shut(&mut out, t, i, i, px, "over the previous month's high"); }
+                        cur = Some(Pos { d: 1., e: i, px, kind: "stop", st: f64::NAN });
                         continue;
                     }
                 }
                 if m > 0 && cur.is_none_or(|t| t.d > 0.) {
                     if let Some(px) = stop_dn(x, i, short) {
-                        if let Some(t) = cur.take() { shut(&mut out, t, i, px, "under the months' bottoms"); }
-                        cur = Some(Pos { d: -1., e: i, px, kind: "stop", sg: i.saturating_sub(1), st: f64::NAN });
+                        if let Some(t) = cur.take() { shut(&mut out, t, i, i, px, "under the months' bottoms"); }
+                        cur = Some(Pos { d: -1., e: i, px, kind: "stop", st: f64::NAN });
                     }
                 }
             }
@@ -211,13 +212,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     Some(t) => {
                         let under = t.st; // NaN unless the stop option is on
                         let level = if under > low { under } else { low };
-                        if let Some(px) = stopped(x, &t, i, level) { shut(&mut out, t, i, px, if under > low { "stop under the old top" } else { "under the old low" }); cur = None; }
+                        if let Some(px) = stopped(x, &t, i, level) { shut(&mut out, t, i, i, px, if under > low { "stop under the old top" } else { "under the old low" }); cur = None; }
                     }
                     None => {
                         let old = top(&per, k, n);
                         if let Some(px) = stop_up(x, i, old * (1. + beyond)) {
                             let st = if stop > 0. { old - stop * px } else { f64::NAN };
-                            cur = Some(Pos { d: 1., e: i, px, kind: "stop", sg: i.saturating_sub(1), st });
+                            cur = Some(Pos { d: 1., e: i, px, kind: "stop", st });
                         }
                     }
                 }
@@ -233,8 +234,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 let turn = if d >= 0. && (d > 0. || l[i] <= sell) { stop_dn(x, i, sell).map(|px| (-1., px)) } else { None }
                     .or_else(|| if d <= 0. { stop_up(x, i, buy).map(|px| (1., px)) } else { None });
                 if let Some((nd, px)) = turn.filter(|_| cur.is_none_or(|t| i > t.e)) {
-                    if let Some(t) = cur.take() { shut(&mut out, t, i, px, "10-point stop, reversed"); }
-                    cur = Some(Pos { d: nd, e: i, px, kind: "stop", sg: i - 1, st: f64::NAN });
+                    if let Some(t) = cur.take() { shut(&mut out, t, i, i, px, "10-point stop, reversed"); }
+                    cur = Some(Pos { d: nd, e: i, px, kind: "stop", st: f64::NAN });
                     (hi, lo) = (h[i], l[i]);
                 } else {
                     hi = hi.max(h[i]);
@@ -259,12 +260,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 let crossed = up.is_finite() && h[i] >= up;
                 if i >= from {
                     if new_week && ((trend > 0 && lows == need) || (trend < 0 && highs == need)) && cur.is_none() {
-                        cur = Some(Pos { d: trend as f64, e: i, px: o[i], kind: "open", sg: i - 1, st: f64::NAN });
+                        cur = Some(Pos { d: trend as f64, e: i, px: o[i], kind: "open", st: f64::NAN });
                     }
                     if let Some(t) = cur {
                         let level = if t.d > 0. { down - stop * t.px } else { up };
                         let hit = if t.d > 0. { stop_dn(x, i, level) } else { stop_up(x, i, level) };
-                        if let Some(px) = hit.filter(|_| i >= t.e) { shut(&mut out, t, i, px, "main trend turned"); cur = None; }
+                        if let Some(px) = hit.filter(|_| i >= t.e) { shut(&mut out, t, i, i, px, "main trend turned"); cur = None; }
                     }
                 }
                 if broke && !crossed { trend = -1; } else if crossed && !broke { trend = 1; }
@@ -278,14 +279,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     None => {
                         let lim = high * (1. - buy);
                         if l[i] <= lim {
-                            cur = Some(Pos { d: 1., e: i, px: o[i].min(lim), kind: "limit", sg: i - 1, st: f64::NAN });
+                            cur = Some(Pos { d: 1., e: i, px: o[i].min(lim), kind: "limit", st: f64::NAN });
                             low = f64::NAN;
                         }
                     }
                     Some(t) => {
                         if low.is_finite() {
                             if let Some(px) = stop_up(x, i, low * (1. + rally)) {
-                                shut(&mut out, t, i, px, "sold on the next rally after a 10-point reaction");
+                                shut(&mut out, t, i, i, px, "sold on the next rally after a 10-point reaction");
                                 (cur, high, low) = (None, h[i], f64::NAN);
                                 continue;
                             }
@@ -311,7 +312,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
                 if i < from { continue; }
                 if let Some(t) = cur {
-                    if let Some(px) = stopped(x, &t, i, t.st) { shut(&mut out, t, i, px, "stop beyond the run's extreme"); cur = None; }
+                    if let Some(px) = stopped(x, &t, i, t.st) { shut(&mut out, t, i, i, px, "stop beyond the run's extreme"); cur = None; }
                 }
                 if let Some((d, ext)) = armed.as_mut() {
                     let d = *d;
@@ -320,8 +321,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     if turned && i < to && cur.is_none_or(|t| t.d != d) {
                         let px = o[i + 1];
                         if d * (px - *ext) > 0. {
-                            if let Some(t) = cur.take() { shut(&mut out, t, i + 1, px, "opposite culmination"); }
-                            cur = Some(Pos { d, e: i + 1, px, kind: "open", sg: i, st: *ext });
+                            if let Some(t) = cur.take() { shut(&mut out, t, i, i + 1, px, "opposite culmination"); }
+                            cur = Some(Pos { d, e: i + 1, px, kind: "open", st: *ext });
                         }
                         armed = None;
                     }
@@ -336,7 +337,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             for i in from..=to {
                 let (y, m) = (yof[i], mof[i]);
                 if let Some(t) = cur {
-                    if let Some(px) = stopped(x, &t, i, bot(&mon, m, 1) - stop * t.px) { shut(&mut out, t, i, px, "under the previous month's low"); cur = None; }
+                    if let Some(px) = stopped(x, &t, i, bot(&mon, m, 1) - stop * t.px) { shut(&mut out, t, i, i, px, "under the previous month's low"); cur = None; }
                     continue;
                 }
                 // latest completed year followed by another completed year, whose own low was the lowest of `n` years
@@ -345,7 +346,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if low_year == used || yr[low_year + 1..y].iter().any(|p| p.l < yr[low_year].l) { continue; }
                 if let Some(px) = stop_up(x, i, yr[low_year + 1].h * (1. + over)) {
                     used = low_year;
-                    cur = Some(Pos { d: 1., e: i, px, kind: "stop", sg: i.saturating_sub(1), st: f64::NAN });
+                    cur = Some(Pos { d: 1., e: i, px, kind: "stop", st: f64::NAN });
                 }
             }
         }
@@ -366,22 +367,22 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
                 if i < from { continue; }
                 if let Some(t) = cur {
-                    if let Some(px) = stopped(x, &t, i, t.st).filter(|_| t.st.is_finite()) { shut(&mut out, t, i, px, "stop beyond the extreme"); cur = None; }
+                    if let Some(px) = stopped(x, &t, i, t.st).filter(|_| t.st.is_finite()) { shut(&mut out, t, i, i, px, "stop beyond the extreme"); cur = None; }
                 }
                 let sig = if peak.is_some_and(|k| i == k + wait) { peak.take().map(|k| (-1., h[k])) }
                     else if floor.is_some_and(|k| i == k + wait) { floor.take().map(|k| (1., l[k])) } else { None };
                 let Some((d, ext)) = sig else { continue };
                 if i >= to || cur.is_some_and(|t| t.d == d) { continue; }
                 let px = o[i + 1];
-                if let Some(t) = cur.take() { shut(&mut out, t, i + 1, px, "opposite top or bottom"); }
+                if let Some(t) = cur.take() { shut(&mut out, t, i, i + 1, px, "opposite top or bottom"); }
                 let st = if stop > 0. { ext - d * stop * px } else { f64::NAN };
                 if st.is_finite() && d * (px - st) <= 0. { continue; }
-                cur = Some(Pos { d, e: i + 1, px, kind: "open", sg: i, st });
+                cur = Some(Pos { d, e: i + 1, px, kind: "open", st });
             }
         }
         _ => return None,
     }
-    if let Some(t) = cur { out.push(mk(t.d, t.e, t.px, t.kind, to, c[to], "open", true, t.sg)); }
+    if let Some(t) = cur { out.push(mk(t.d, t.e, t.px, t.kind, to, c[to], "open", true, to)); }
     Some(out)
 }
 
@@ -401,12 +402,13 @@ mod tests {
         assert_eq!(t.len(), 2);
         assert!(t[0].dir > 0. && t[0].legs[0].i == 5 && t[0].legs[0].px == x.o[5] && t[0].exit_i == 8 && t[0].exit_px == x.o[8]);
         assert!(t[1].dir < 0. && t[1].legs[0].i == 8 && t[1].open);
+        assert_eq!((t[0].signal_i, t[1].signal_i), (7, 8)); // next-open exit: the close before; open row: the last bar
         // the stop: lowest low of the run's four bars (bar 1 low 9) minus 3 percent of the 12.5 entry; a later bar trading to 5 stops the long there
         let mut r2 = rows(&[10., 10., 11., 12., 13., 13.5, 13.6]);
         r2[6].low = 5.;
         let x2 = Ctx::new(&r2, &r2, &[]);
         let s = run("gnwss_rule_of_three", &x2, 0, r2.len() - 1, &Params::new()).unwrap();
-        assert!(s[0].dir > 0. && s[0].exit_i == 6 && (s[0].exit_px - (9. - 0.03 * x2.o[5])).abs() < 1e-9 && !s[0].open);
+        assert!(s[0].dir > 0. && s[0].exit_i == 6 && (s[0].exit_px - (9. - 0.03 * x2.o[5])).abs() < 1e-9 && !s[0].open && s[0].signal_i == 6);
         // an unchanged close ends the run
         let flat = rows(&[10., 11., 12., 12., 13., 14.]);
         let xf = Ctx::new(&flat, &flat, &[]);
