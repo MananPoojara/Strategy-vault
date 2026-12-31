@@ -150,7 +150,7 @@ fn minute_path(ctx:&Ctx,def:&StrategyDef,p:&Params)->bool {crate::instrument_pol
 /// R4 #989: cards that decide on the FUT1 minutes in their own code (the #416 wrapper cards are fut1::applies).
 const FUT_READERS:&[&str]=&[
     "aanto_trend_one", "tfcyu_gapfill", "acbff_fut_2hl_2", "acbff_fut_2hl_3", "acbff_fut_5c1_perp", "acbff_fut_5c_perp",
-    "acbff_fut_rx_filter", "adtfl_orb5", "aktorb_orb5", "atm03_fut_or_rev", "atm04_fut_vomund",
+    "acbff_fut_rx_filter", "adtfl_orb5", "adtfl_reversal5", "adtfl_vwap5", "adtfl_red_green5", "aktorb_orb5", "atm03_fut_or_rev", "atm04_fut_vomund",
     "atm10_fut_one_pct", "bbttw_fast_dance", "bellafiore_gman_pullback", "bk51362_m15", "bk51362_m30",
     "bytob_ten_oclock_bulls", "dmpub_epfft1", "dmpub_epfft5", "dmpub_fm4", "dmpub_poly4",
     "dturbo_ft", "jbudt_volspike", "kho5_sd_scalp", "ncfta_rsi_cross", "ndt1_neural_dt1",
