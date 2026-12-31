@@ -1,6 +1,6 @@
 //! Walter Bressert, The Power of Oscillator/Cycle Combinations (1991, D050837): the oscillator setup + price trigger cards
 //! (R4 #1313). Book id `brosc`; the 3-10 oscillator sell card stays in brosc.rs. Weekly signals become resting stop orders
-//! that are worked day by day. brosc_bond_rsi3 is held (R4 #240); its engine run is commit c336c5e5d. Lane K5, 31 Dec 2026.
+//! that are worked day by day. brosc_bond_rsi3 and brosc_bean_cci are held (R4 #240). Lane K5, 31 Dec 2026.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::lc3::bars;
 use super::msws::{ema, sma};
@@ -8,6 +8,8 @@ use super::tselhs::Book;
 
 const BOND: &str = "brosc_bond_rsi3";
 const GOLD: &str = "brosc_gold_cycle";
+const BLEV: &str = "brosc_bean_levels";
+const BCCI: &str = "brosc_bean_cci";
 const TURN: &str = "brosc_detrend_turn";
 const CROSS: &str = "brosc_detrend_cross";
 const EXTREME: &str = "brosc_detrend_extreme";
@@ -67,7 +69,7 @@ const YPRICE_RULES: &[&str] = &[
 ];
 macro_rules! yen {
     () => {
-        "Run on Norgate CME Japanese yen (&6J, back-adjusted), 1979-2020; the book studied weekly yen charts to 1990. Prices show as US cents per yen; the levels are differences in US cents per 100 yen, the book's unit. The protective stop at the price extreme is printed (pp.89, 93); we count the extreme from the last opposite oscillator signal. Not printed for the yen, our choices: (1) the exit is the one p.143 prints for bonds, the opposite setup and its trigger; (2) a waiting order is withdrawn when the oscillator signals the other way."
+        "Run on Norgate CME Japanese yen (&6J, back-adjusted), 1979-2020; the book studied weekly yen charts to 1990. Prices show as US cents per yen; the levels are differences in US cents per 100 yen, the book's unit. Our choices: (1) the exit is the one p.143 prints for bonds, the opposite setup and its trigger, which also withdraws a waiting order of the other side; (2) the printed stop beyond the price extreme (pp.89, 93) is counted from the last opposite oscillator signal."
     };
 }
 fn yen_note(id: &str) -> &'static str {
@@ -81,6 +83,18 @@ fn yen_note(id: &str) -> &'static str {
     }
 }
 
+const BLEV_RULES: &[&str] = &[
+    "F|Soybeans. Monthly MACD 26, 12, 9; the oscillator is MACD minus its signal line, Sell Line .26 and Buy Line -.113 dollars a bushel (p.104)",
+    "E|Short: the monthly oscillator is above .26 and turns down; sell below the low of that month. Long: below -.113 and turns up; buy above the high of that month (p.104). Weekly option: with the last full month beyond the line, buy on an upward cross of the weekly oscillator over its 8-week average, sell on a weekly downturn (p.106). Stop beyond the price extreme since the last opposite oscillator signal",
+    "X|The stop, or the trigger of the opposite setup (the p.143 exit applied to soybeans), which also opens the opposite position",
+];
+const BCCI_RULES: &[&str] = &[
+    "F|Daily soybeans. 40-day CCI, Sell Line 150, Buy Line -150, 4-day average of the CCI; 8-day RSI with lines 70 and 30 (p.109)",
+    "E|Short: the CCI rose above 150 and the RSI above 70, the CCI turns down; sell below the low of that day. Long: the CCI fell below -150 and the RSI below 30, the CCI crosses above its average; buy above the high of that day (pp.109-110)",
+    "X|Stop at the price extreme of the CCI swing; or the trigger of the opposite setup (the p.143 exit applied to soybeans), which also opens the opposite position",
+];
+const BLEV_NOTE: &str = "Run on Norgate CBOT soybeans (&ZS, back-adjusted), 1977-2020; the book studied monthly charts 1961-90. The levels are read as dollars a bushel (the data is in cents); back-adjustment keeps price differences. The levels were computed from the 1973 high and the low after it, so trades near those years carry hindsight. Not printed, our choices: (1) MACD 26, 12, 9, printed for gold (p.118); (2) the exit is the one p.143 prints for bonds; (3) the protective stop is the price extreme since the last opposite oscillator signal; (4) in the weekly option the monthly condition is read from the last full month. The opposite signal also withdraws a waiting order (part of choice 2).";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef { id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: "brosc", rules, notes, claim: None };
     let mut v = vec![
@@ -90,17 +104,21 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ];
     let rules = [TURN_RULES, CROSS_RULES, EXTREME_RULES, KISS_RULES, Y310_RULES, YPRICE_RULES];
     v.extend(YEN.iter().zip(rules).map(|(y, r)| d(y.0, y.1, "Ch.6 Detrending oscillators (yen)", "Long/Short", Status::Live, r, yen_note(y.0))));
+    v.push(d(BLEV, "Soybean tops and bottoms from the monthly MACD detrend lines", "Ch.7 Three dimensional analysis (soybeans)", "Long/Short", Status::Live, BLEV_RULES, BLEV_NOTE));
+    v.push(d(BCCI, "Soybean Primary Cycle turns with the 40-day CCI and 8-day RSI", "Ch.7 Three dimensional analysis (soybeans)", "Long/Short",
+        Status::NotTestable("held, R4 #240: entry and protective stop on one day in unknown order in 41 of 561 trades (7.3%) on &ZS daily bars"), BCCI_RULES, ""));
     v
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let f = ("brosc_cycle", "Bressert oscillator cycle turns");
     if let Some(y) = YEN.iter().find(|y| y.0 == id) { return Some((f.0, f.1, y.2)); }
-    match id { BOND => Some((f.0, f.1, "Smoothed 3-day RSI, T-bonds")), GOLD => Some((f.0, f.1, "MACD detrend, weekly gold")), _ => None }
+    match id { BLEV => Some((f.0, f.1, "Monthly MACD detrend levels, soybeans")), BCCI => Some((f.0, f.1, "40-day CCI with RSI, soybeans")), BOND => Some((f.0, f.1, "Smoothed 3-day RSI, T-bonds")), GOLD => Some((f.0, f.1, "MACD detrend, weekly gold")), _ => None }
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| Some(vec![ParamDef { key, label, def, min, max, step }]);
     match id {
         GOLD => p("wait", "Weeks the buy order stays working (book: by the second)", 2., 1., 4., 1.),
+        BLEV => p("weekly", "Entry chart: 0 monthly, 1 weekly", 0., 0., 1., 1.),
         CROSS => p("wait", "Weeks the order stays working (book: by the fifth)", 5., 1., 8., 1.),
         Y310 => p("sell", "Sell line (first or second printed line)", 1.29, 1.29, 2.44, 1.15),
         _ => None,
@@ -212,6 +230,85 @@ fn gold_events(x: &Ctx, to: usize, wait: usize) -> Vec<Vec<Ev>> {
     ev
 }
 
+/// An oscillator signal known at the close of bar `b`: withdraws the other side's orders and, for a full setup
+/// (stop, last working day), places the break of the bar, which also closes the opposite position.
+fn signal_at(ev: &mut [Vec<Ev>], b: &Bar, up: bool, setup: Option<(f64, usize)>) {
+    ev[b.1].push(Ev::Turn { down: !up });
+    if let Some((stop, until)) = setup {
+        let lvl = if up { b.3 } else { b.4 };
+        ev[b.1].extend([Ev::Out { up: !up, lvl }, Ev::Enter { up, lvl, stop, until }]);
+    }
+}
+
+/// Calendar months as bars.
+fn months(x: &Ctx, to: usize) -> Vec<Bar> {
+    let mut v: Vec<Bar> = vec![];
+    for b in bars(x, to, false) {
+        match v.last_mut() {
+            Some(m) if x.r[m.1].date[..7] == x.r[b.1].date[..7] => { m.1 = b.1; m.3 = m.3.max(b.3); m.4 = m.4.min(b.4); m.5 = b.5; }
+            _ => v.push(b),
+        }
+    }
+    v
+}
+
+/// Price extreme of bars i..=w on the losing side of a new position.
+fn extreme(bs: &[Bar], i: usize, w: usize, up: bool) -> f64 {
+    let s = &bs[i..=w];
+    if up { s.iter().fold(f64::INFINITY, |m, b| m.min(b.4)) } else { s.iter().fold(f64::NEG_INFINITY, |m, b| m.max(b.3)) }
+}
+
+fn bean_levels_events(x: &Ctx, to: usize, weekly: bool) -> Vec<Vec<Ev>> {
+    let detrend = |b: &[Bar]| macd_spread(&b.iter().map(|b| b.5 / 100.).collect::<Vec<_>>());
+    let mo = months(x, to);
+    let md = detrend(&mo);
+    let bs = if weekly { bars(x, to, true) } else { mo.clone() };
+    let d = if weekly { detrend(&bs) } else { md.clone() };
+    let cx = sma(&d, 8);
+    let mut ev = vec![vec![]; to + 1];
+    let (mut last, mut m) = ([0usize; 2], 0);
+    for w in 26..bs.len() {
+        // last month that is complete at this bar (the current one only in the monthly run)
+        while m + 1 < mo.len() && (mo[m + 1].1 < bs[w].1 || (!weekly && mo[m + 1].1 == bs[w].1)) { m += 1; }
+        let turn = signal(&d, None, w);
+        // weekly bottoms take the crossover, everything else the turn of the line
+        let s = if weekly { let c = signal(&d, Some(&cx), w); if c > 0 { 1 } else if turn < 0 { -1 } else { 0 } } else { turn };
+        if s == 0 { continue; }
+        let up = s > 0;
+        let level = if !weekly { md[w - 1] } else if mo[m].1 < bs[w].1 { md[m] } else { f64::NAN };
+        let ok = m >= 26 && if up { level < -0.113 } else { level > 0.26 };
+        let stop = extreme(&bs, last[usize::from(up)], w, up);
+        last[usize::from(!up)] = w;
+        signal_at(&mut ev, &bs[w], up, ok.then_some((stop, usize::MAX)));
+    }
+    ev
+}
+
+fn bean_cci_events(x: &Ctx, to: usize) -> Vec<Vec<Ev>> {
+    let bs = bars(x, to, false);
+    let c = super::whqcci::cci(&x.h[..=to], &x.l[..=to], &x.c[..=to], 40);
+    let r = super::as51ts::rsi(&x.c[..=to], 8);
+    let cx = sma(&c, 4);
+    let mut ev = vec![vec![]; to + 1];
+    // the current swing of the CCI on one side of zero: start, CCI and RSI extremes
+    let (mut start, mut peak, mut rpeak) = (0, 0f64, 50f64);
+    for i in 1..=to {
+        if !(c[i].is_finite() && c[i - 1].is_finite()) { continue; }
+        // the swing before today: a cross of the average may come after CCI is back through zero
+        let side = if c[i - 1] > 0. { 1. } else { -1. };
+        if i < 2 || (c[i - 2] > 0.) != (c[i - 1] > 0.) { start = i - 1; peak = 0.; rpeak = 50.; }
+        peak = if side > 0. { peak.max(c[i - 1]) } else { peak.min(c[i - 1]) };
+        if r[i - 1].is_finite() { rpeak = if side > 0. { rpeak.max(r[i - 1]) } else { rpeak.min(r[i - 1]) }; }
+        if side > 0. && peak > 150. && rpeak > 70. && signal(&c, None, i) < 0 {
+            signal_at(&mut ev, &bs[i], false, Some((extreme(&bs, start, i, false), usize::MAX)));
+        }
+        if side < 0. && peak < -150. && rpeak < 30. && signal(&c, Some(&cx), i) > 0 {
+            signal_at(&mut ev, &bs[i], true, Some((extreme(&bs, start, i, true), usize::MAX)));
+        }
+    }
+    ev
+}
+
 /// Oscillator signal at week w: +1 up, -1 down, 0 none. `cross` = crossing of the average, else a turn of the line.
 fn signal(d: &[f64], cx: Option<&[f64]>, w: usize) -> i8 {
     let (up, down) = match cx {
@@ -255,8 +352,6 @@ fn yen_events(id: &str, x: &Ctx, to: usize, p: &Params) -> Vec<Vec<Ev>> {
         let s = match id { CROSS => signal(&d, Some(&cx), w), EXTREME => signal(&line, None, w), _ => signal(&d, None, w) };
         if s == 0 { continue; }
         let (up, side) = (s > 0, f64::from(s));
-        let day = wk[w].1;
-        ev[day].push(Ev::Turn { down: !up });
         let ok = match id {
             CROSS => side * d[w - 1] < 0.,
             EXTREME => if up { lo < buy } else { hi > sell },
@@ -268,10 +363,8 @@ fn yen_events(id: &str, x: &Ctx, to: usize, p: &Params) -> Vec<Vec<Ev>> {
         let since = &wk[last[usize::from(up)]..=w];
         let stop = if up { since.iter().fold(f64::INFINITY, |m, b| m.min(b.4)) } else { since.iter().fold(f64::NEG_INFINITY, |m, b| m.max(b.3)) };
         last[usize::from(!up)] = w;
-        if !ok { continue; }
-        let lvl = if up { wk[w].3 } else { wk[w].4 };
         let until = if id == CROSS { until(&wk, w, wait) } else { usize::MAX };
-        ev[day].extend([Ev::Out { up: !up, lvl }, Ev::Enter { up, lvl, stop, until }]);
+        signal_at(&mut ev, &wk[w], up, ok.then_some((stop, until)));
     }
     ev
 }
@@ -279,7 +372,9 @@ fn yen_events(id: &str, x: &Ctx, to: usize, p: &Params) -> Vec<Vec<Ev>> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
     let ev = if id == GOLD { gold_events(x, to, p.get("wait").copied().unwrap_or(2.).max(1.) as usize) }
-        else if YEN.iter().any(|y| y.0 == id) { yen_events(id, x, to, p) } else { return None };
+        else if YEN.iter().any(|y| y.0 == id) { yen_events(id, x, to, p) }
+        else if id == BLEV { bean_levels_events(x, to, p.get("weekly").copied().unwrap_or(0.) >= 0.5) }
+        else if id == BCCI { bean_cci_events(x, to) } else { return None };
     Some(work(x, from, to, &ev))
 }
 
