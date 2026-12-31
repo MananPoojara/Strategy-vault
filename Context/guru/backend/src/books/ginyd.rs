@@ -49,10 +49,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (c, mp, ep) = (x.c[i], s.pos, s.ep());
         let mut q = vec![];
         let c1 = rg[i] < lr[i];
-        if c1 && c > ma[i] { q.push(ord(K::Buy, Ty::Stop(x.h[i] + off), "NR11long")); }
-        if c1 && c < ma[i] { q.push(ord(K::Short, Ty::Stop(x.l[i] - off), "NR11short")); }
-        if mp == -1 { q.push(ord(K::XS, Ty::Stop(ep + risk / bpv), "$RS")); }
-        if mp == 1 { q.push(ord(K::XL, Ty::Stop(ep - risk / bpv), "$SL")); }
+        if c1 && c > ma[i] { q.push(ord(K::Buy, Ty::Stop(x.h[i] + x.dollars(i, off)), "NR11long")); }
+        if c1 && c < ma[i] { q.push(ord(K::Short, Ty::Stop(x.l[i] - x.dollars(i, off)), "NR11short")); }
+        if mp == -1 { q.push(ord(K::XS, Ty::Stop(ep + x.dollars(i, risk / bpv)), "$RS")); }
+        if mp == 1 { q.push(ord(K::XL, Ty::Stop(ep - x.dollars(i, risk / bpv)), "$SL")); }
         if mp1 != mp { nbars = 1.; } else { nbars += 1.; }
         if c > ep + pt * atr[i] && nbars > dfe { ptl = true; }
         if c < ep - pt * atr[i] && nbars > dfe { pts = true; }

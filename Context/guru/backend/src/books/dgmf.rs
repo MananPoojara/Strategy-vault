@@ -731,12 +731,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ma = sma(c, u("ma")); let pts = g("pts"); let off = g("off");
             let llv15 = llv(c, u("llv"));
             let hh_ll = hhv(&llv15, u("llv"));
-            let el = if id == "dgmf_200dma_1pt" { bools(n, |i| fin(ma[i]) && c[i] >= ma[i] + pts) } else { no.clone() };
+            let el = if id == "dgmf_200dma_1pt" { bools(n, |i| fin(ma[i]) && c[i] >= ma[i] + x.dollars(i, pts)) } else { no.clone() };
             let xl = if id == "dgmf_200dma_1pt" {
                 let hh = hhv(c, u("hhv")); let fr = g("frac");
                 bools(n, |i| i >= 1 && ((fin(llv15[i - 1]) && c[i] <= llv15[i - 1] - off) || (fin(hh[i]) && c[i] <= fr * hh[i])))
             } else { no.clone() };
-            let es = bools(n, |i| fin(ma[i]) && c[i] <= ma[i] - pts);
+            let es = bools(n, |i| fin(ma[i]) && c[i] <= ma[i] - x.dollars(i, pts));
             let xs = bools(n, |i| fin(hh_ll[i]) && c[i] >= hh_ll[i] + off);
             (Sig { el, xl, es, xs }, close)
         }
