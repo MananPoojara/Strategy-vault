@@ -6,7 +6,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak", "eltfl_common_gap", "eltfl_exhaustion_gap", "eltfl_half_back"];
 
 const BREAKOUT: &[&str] = &[
     "E|\"More cautious traders buy after an upside breakout and place a stop in the middle of a congestion area ... Reverse this procedure in downtrends.\" (p.79)",
@@ -94,6 +94,21 @@ const VOL_DRY: &[&str] = &[
 const VOL_PEAK: &[&str] = &[
     "E|\"When a market rises to a new peak on lower volume than its previous peak, look for a shorting opportunity.\" (p.171) The book says this works less well at bottoms; short side only.",
     "X|Cover at the first price low that forms after the entry.",
+];
+
+const COMMON_GAP: &[&str] = &[
+    "F|A common gap opens inside a trading range (p.97-98).",
+    "E|When an up gap stops making new highs, sell short (p.99-100). Down gap mirrored.",
+    "X|Protective stop beyond the high (low) of the past few days; take profits at the far rim of the gap (p.99-100).",
+];
+const EXHAUSTION_GAP: &[&str] = &[
+    "F|A gap after a long uptrend (p.100).",
+    "E|\"When you identify an upside exhaustion gap, sell short and place a protective stop above the latest high.\" (p.100) Downside mirrored.",
+    "X|\"Stay short as long as prices continue to reach new lows and cover the day after prices fail to make a new low.\" (p.100)",
+];
+const HALF_BACK: &[&str] = &[
+    "E|A market that rallies and retraces 50 percent of the move is bought there (p.192). Declines mirrored.",
+    "X|Back at the top of the rally, or reversed by the opposite order.",
 ];
 
 const ADX_WAKE: &[&str] = &[
@@ -210,6 +225,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "p.171-172. Book prints no test results. Three unstated choices: the trend is the slope of weekly MACD-Histogram and the dip (rally) is a lower (higher) close; in at the next open; out at the next open after the weekly slope turns against the trade. No stop is printed. Needs real volume."),
         d("eltfl_vol_peak", "Short a new price peak made on lower volume", "Sec 32 · Volume", "Short", Live, true, VOL_PEAK,
           "p.171. Book prints no test results. Three unstated choices: a peak is a high above the 2 bars on each side and its volume is that day's; in at the next open once the peak is confirmed; cover at the next open once a price low (2 bars each side) has formed after the entry. No stop is printed. Needs real volume."),
+        d("eltfl_common_gap", "Fade a common gap back to its far rim", "Sec 22 · Gaps", "Long/Short", Live, false, COMMON_GAP,
+          "p.97-100. Book prints no test results. Three unstated choices: in a trading range = the gap day stays inside the high-low range of the 20 days before; stopped making new highs (lows) = the first day without one; in at the next open. The stop is one tick beyond the extreme since the gap. If the stop and the rim are both inside one day, the stop is taken."),
+        d("eltfl_exhaustion_gap", "Trade against an exhaustion gap", "Sec 22 · Gaps", "Long/Short", Live, false, EXHAUSTION_GAP,
+          "p.100. Book prints no test results. Three unstated choices: a long uptrend = the close before the gap is above the close 60 days earlier; exhausted = the first day without a new high; in at the next open. Downtrends mirrored."),
+        d("eltfl_half_back", "Buy the 50 percent retracement", "Sec 36 · Retracements", "Long/Short", Live, false, HALF_BACK,
+          "p.192. Book prints no test results. Three unstated choices: the move runs between the last price low and the last price high (2 bars on each side), known once confirmed; the order is a limit at half way (the open if the day starts beyond it), one per move, dropped if the start of the move is passed first; out at the top of the move, or reversed. 61.8 percent is the printed alternative. No stop is printed."),
         d("eltfl_elderray", "Elder-ray stand-alone", "Sec 41 · Elder-ray", "Long/Short", NotTestable(minor),
           false, &["E|\"When Bear Power ticks up, place a buy order above the high of the last two days ... Once long, place a protective stop below the latest minor low.\" (p.225)", "X|\"A sell signal is given when prices reach a new high but Bull Power reaches a lower peak\" (p.226)"], "pp.220-227."),
         d("eltfl_indicator_signals", "MA / MACD / MACD-Histogram / Directional / ROC / RSI / OBV signals", "Sec 25-33 · Indicators", "Long/Short", NotTestable(minor),
@@ -244,6 +265,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "eltfl_wmr_swing" => ("el_williams", "Elder Williams %R", "Failure swing"),
         "eltfl_vol_dry" => ("el_volume", "Elder Volume", "Drying volume"),
         "eltfl_vol_peak" => ("el_volume", "Elder Volume", "Lower-volume peak"),
+        "eltfl_common_gap" => ("el_gaps", "Elder gaps", "Common gap fade"),
+        "eltfl_exhaustion_gap" => ("el_gaps", "Elder gaps", "Exhaustion gap"),
+        "eltfl_half_back" => ("el_retracement", "Elder retracements", "50 percent"),
         "eltfl_channels" => ("el_channel", "Elder channels", "Buy below the average"),
         "eltfl_sroc" | "eltfl_sroc_short" => ("eltfl_sroc", "Smoothed Rate of Change", if id == "eltfl_sroc" { "Long" } else { "Short (not testable)" }),
         "eltfl_elderray" | "eltfl_indicator_signals" | "eltfl_parabolic" => ("eltfl_tools", "Elder indicator signals", "Not testable"),
@@ -343,6 +367,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("below", "Percent below that average", 25., 10., 50., 5.),
         ]),
         "eltfl_vol_peak" => Some(vec![p("k", "Bars on each side of a price peak or low", 2., 1., 5., 1.)]),
+        "eltfl_common_gap" => Some(vec![p("range", "Days of the trading range before the gap", 20., 5., 60., 5.)]),
+        "eltfl_exhaustion_gap" => Some(vec![p("trend", "Days of the trend before the gap", 60., 20., 250., 10.)]),
+        "eltfl_half_back" => Some(vec![
+            p("back", "Percent of the move given back (book: 50 or 61.8)", 50., 38.2, 61.8, 11.8),
+            p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.),
+        ]),
         "eltfl_roc7" => Some(vec![p("n", "Rate of Change days", 7., 3., 30., 1.)]),
         "eltfl_channels" => Some(vec![
             p("ema", "Channel EMA length", 13., 5., 40., 1.),
@@ -496,6 +526,91 @@ fn fade(x: &Ctx, from: usize, to: usize, len: usize, fit: usize, cover: f64) -> 
             let up = x.h[y] > e[y] * (1.0 + w[y]) && x.h[t] <= x.h[y];
             let down = x.l[y] < e[y] * (1.0 - w[y]) && x.l[t] >= x.l[y];
             pending = match (up, down) { (true, false) => Some(-1.0), (false, true) => Some(1.0), _ => None };
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// p.99-100: against a full gap on the first day it makes no new extreme; stop beyond the extreme since the gap.
+/// Common (`trend` false): the gap day stays inside the n-day range, target the far rim. Exhaustion: a gap after an n-day
+/// move, out at the open after the first day without a new extreme in the trade's favour.
+fn gap_fade(x: &Ctx, from: usize, to: usize, n: usize, trend: bool, tick: f64) -> Vec<Trade> {
+    // high / low in the gap's own direction: d = +1 reads an up gap, -1 reads a down gap upside down
+    let top = |i: usize, d: f64| if d > 0.0 { x.h[i] } else { -x.l[i] };
+    let bot = |i: usize, d: f64| if d > 0.0 { x.l[i] } else { -x.h[i] };
+    let mut pos = crate::books::tselhs::Book::new();
+    let (mut stop, mut rim) = (f64::NAN, f64::NAN);
+    let mut gaps: Vec<(usize, f64)> = vec![]; // open gaps still waiting for the day without a new extreme
+    let mut pending: Option<(f64, f64, f64)> = None; // trade side, stop, rim
+    let mut leave = false;
+    for t in from.max(n + 1)..=to {
+        if std::mem::take(&mut leave) { pos.exit_next(t, x.o[t], "no new extreme"); }
+        if let Some((s, st, r)) = pending.take() {
+            if pos.side() != s && s * (x.o[t] - st) > 0.0 && (trend || s * (r - x.o[t]) > 0.0) {
+                pos.enter(s, t, x.o[t], "next open");
+                (stop, rim) = (st, r);
+            }
+        }
+        let s = pos.side();
+        if s != 0.0 {
+            if if s > 0.0 { x.l[t] <= stop } else { x.h[t] >= stop } {
+                pos.exit(t, if s * (x.o[t] - stop) < 0.0 { x.o[t] } else { stop }, "protective stop");
+            } else if !trend && if s > 0.0 { x.h[t] >= rim } else { x.l[t] <= rim } {
+                pos.exit(t, if s * (x.o[t] - rim) > 0.0 { x.o[t] } else { rim }, "far rim of the gap");
+            } else if trend && pos.entry_bar().is_some_and(|e| t >= e) && if s < 0.0 { x.l[t] >= x.l[t - 1] } else { x.h[t] <= x.h[t - 1] } {
+                leave = t < to;
+            }
+        }
+        let mut signal = None;
+        gaps.retain(|&(g, d)| {
+            let edge = top(g - 1, d);
+            if (g..=t).any(|i| bot(i, d) <= edge) { return false; } // closed before it could be traded
+            if top(t, d) > top(t - 1, d) { return true; }
+            let ext = (g..=t).map(|i| top(i, d)).fold(f64::MIN, f64::max);
+            signal = Some((-d, d * ext + d * tick, d * edge));
+            false
+        });
+        if t < to { pending = signal; }
+        for d in [1.0, -1.0] {
+            let gap = bot(t, d) > top(t - 1, d);
+            let fits = if trend { d * (x.c[t - 1] - x.c[t - 1 - n]) > 0.0 } else { top(t, d) <= (t - n..t).map(|i| top(i, d)).fold(f64::MIN, f64::max) };
+            if gap && fits { gaps.push((t, d)); }
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// p.192: limit at `share` of the last swing-to-swing move, out at the move's end.
+fn half_back(x: &Ctx, from: usize, to: usize, share: f64, k: usize) -> Vec<Trade> {
+    let swing = |v: &[f64], j: usize, up: bool| j >= k && (j - k..=j + k).all(|i| i == j || if up { v[i] < v[j] } else { v[i] > v[j] });
+    let mut pos = crate::books::tselhs::Book::new();
+    let (mut lo, mut hi): (Option<usize>, Option<usize>) = (None, None);
+    let mut order: Option<(f64, f64, f64, f64)> = None; // side, limit, start of the move, its end
+    let mut target = f64::NAN;
+    for t in from..=to {
+        if let Some((d, px, start, end)) = order {
+            if pos.side() != d && if d > 0.0 { x.l[t] <= px } else { x.h[t] >= px } {
+                pos.enter(d, t, if d * (x.o[t] - px) < 0.0 { x.o[t] } else { px }, "limit");
+                target = end;
+                order = None;
+            } else if d * (if d > 0.0 { x.l[t] } else { x.h[t] } - start) <= 0.0 {
+                order = None;
+            }
+        }
+        let d = pos.side();
+        if d != 0.0 && pos.entry_bar() != Some(t) && if d > 0.0 { x.h[t] >= target } else { x.l[t] <= target } {
+            pos.exit(t, if d * (x.o[t] - target) > 0.0 { x.o[t] } else { target }, "top of the move");
+        }
+        if t < 2 * k { continue; }
+        let j = t - k;
+        // a new confirmed high ends a rally from the last low; a new confirmed low ends a decline from the last high
+        for up in [true, false] {
+            if !swing(if up { &x.h } else { &x.l }, j, up) { continue; }
+            if up { hi = Some(j) } else { lo = Some(j) }
+            let (a, b, d) = if up { (lo, hi, 1.0) } else { (hi, lo, -1.0) };
+            let (Some(a), Some(b)) = (a, b) else { continue };
+            let (start, end) = if up { (x.l[a], x.h[b]) } else { (x.h[a], x.l[b]) };
+            if a < b && d * (end - start) > 0.0 { order = Some((d, end - share * (end - start), start, end)); }
         }
     }
     pos.done(to, x.c[to])
@@ -946,6 +1061,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let low = |t: usize, _: f64, entry: usize| t >= k && t - k >= entry && swing(&x.l, t - k, false);
             Some(flip(x, from, to, &sig, &low, "price low formed"))
         }
+        "eltfl_common_gap" => Some(gap_fade(x, from, to, u("range"), false, tick(x))),
+        "eltfl_exhaustion_gap" => Some(gap_fade(x, from, to, u("trend"), true, tick(x))),
+        "eltfl_half_back" => Some(half_back(x, from, to, g("back") / 100.0, u("k"))),
         "eltfl_channels" => Some(channel(x, from, to, u("ema"), u("fit"), g("cover"))),
         "eltfl_sroc" => {
             let e = ema(&x.c, u("ema"));
@@ -1029,6 +1147,23 @@ mod tests {
         let t = flip(&x, 0, 7, &|t| match t { 1 => Some(1.0), 3 => Some(-1.0), _ => None }, &|t, _, _| t == 5, "done");
         let got: Vec<_> = t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.exit_px)).collect();
         assert_eq!(got, vec![(1.0, 2, 4, 104.0), (-1.0, 4, 6, 106.0)]);
+    }
+    #[test]
+    fn gap_fade_and_half_retracement() {
+        let day = |i: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(1.0) };
+        // flat 10..12, then a day with range up to 12 before it, gap up inside the 5-day range, no new high, back to the rim
+        let mut r: Vec<Row> = (0..6).map(|i| day(i, 11.0, if i == 1 { 20.0 } else { 12.0 }, 10.0, 11.0)).collect();
+        r.push(day(6, 13.0, 14.0, 12.5, 13.5));
+        r.push(day(7, 13.5, 13.8, 12.8, 13.0));
+        r.push(day(8, 13.0, 13.2, 11.8, 12.0));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = gap_fade(&x, 0, 8, 5, false, 0.01);
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (-1.0, 8, 8, 12.0));
+        // rally 5 -> 15 between a swing low and a swing high: bought half way, sold back at 15
+        let p = [(8.0, 7.0), (6.0, 5.0), (8.0, 7.0), (12.0, 11.0), (15.0, 13.0), (14.0, 12.0), (12.0, 9.0), (16.0, 12.0)];
+        let r: Vec<Row> = p.iter().enumerate().map(|(i, &(h, l))| day(i, l + 0.5, h, l, l + 0.5)).collect();
+        let t = half_back(&Ctx::new(&r, &r, &[]), 0, 7, 0.5, 1);
+        assert_eq!((t[0].dir, t[0].legs[0].px, t[0].exit_px, t[0].exit_i), (1.0, 9.5, 15.0, 7));
     }
     #[test]
     fn fade_judges_a_breakout_against_that_days_channel() {
