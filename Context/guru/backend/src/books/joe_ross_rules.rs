@@ -213,13 +213,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("jr_rrh_l", "Reverse Ross Hook with 3x3 DMAC · Long", "Electronic Trading TNT III · Trend reversal", "Long", TNT3,
             &["F|In a downtrend with a Ross Hook (the jr_hook_std hook): a correction forms the Reverse Ross Hook, then the low of the Ross Hook is approached on lower than previous volume and not taken out (TNT III PDF pp.100-101, 108)",
               "E|Buy one tick above the Reverse Ross Hook once the 3-bar average of closes displaced 3 bars has turned over before the point is taken out; no fill on a gap over it (PDF pp.103-104)",
-              "X|[Not from this book] stop one tick beyond the high of the failed test; cancelled if the Ross Hook point is reached on the entry day",
+              "X|[Not from this book] stop one tick beyond the high of the failed test, working from the entry day",
               STD_X],
             "[UNVERIFIED, no book table. 4 counted choices (R4 #1272): (1) Reverse Ross Hook = the extreme of the correction once a later bar fails to go further; (2) lower volume = average volume of the rally to the test below the average of as many bars ending at the Ross Hook bar; (3) stop beyond the failed test; (4) the standard exits.]"),
         def!("jr_rrh_s", "Reverse Ross Hook with 3x3 DMAC · Short", "Electronic Trading TNT III · Trend reversal", "Short", TNT3,
             &["F|In a uptrend with a Ross Hook (the jr_hook_std hook): a correction forms the Reverse Ross Hook, then the high of the Ross Hook is approached on lower than previous volume and not taken out (TNT III PDF pp.100-101, 108)",
               "E|Sell one tick below the Reverse Ross Hook once the 3-bar average of closes displaced 3 bars has turned over before the point is taken out; no fill on a gap over it (PDF pp.103-104)",
-              "X|[Not from this book] stop one tick beyond the low of the failed test; cancelled if the Ross Hook point is reached on the entry day",
+              "X|[Not from this book] stop one tick beyond the low of the failed test, working from the entry day",
               STD_X],
             "[UNVERIFIED, no book table. 4 counted choices (R4 #1272): (1) Reverse Ross Hook = the extreme of the correction once a later bar fails to go further; (2) lower volume = average volume of the rally to the test below the average of as many bars ending at the Ross Hook bar; (3) stop beyond the failed test; (4) the standard exits.]"),
     ];
@@ -1179,7 +1179,7 @@ fn reverse_hook(x: &Ctx, u: f64, hooks: &[Option<Armed>], tick: &dyn Fn(usize) -
             if let Some(t) = t.filter(|&t| ok && k >= 6 && hi(k - 1) < hi(t) && dm(k) < dm(k - 1)) {
                 let n = t - r;
                 if m + 1 >= n && matches!((vol(r + 1, t), vol(m + 1 - n, m)), (Some(a), Some(b)) if a < b) {
-                    out[k] = Some(Armed { level: -u * u * lo(r), p3: -u * u * hi(t), p1: -u * u * hi(m) });
+                    out[k] = Some(Armed { level: -u * u * lo(r), p3: -u * u * hi(t), p1: f64::NAN });
                 }
             }
             // the Ross Hook point taken out, or the Reverse Ross Hook taken out (with or without the signals): over
