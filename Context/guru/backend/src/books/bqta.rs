@@ -282,7 +282,7 @@ fn chapters(id: &str, x: &Ctx, from: usize, mut to: usize, p: &Params) -> Vec<Tr
         }
         pos = Some((e, stop, hi));
     }
-    if let Some((e, ..)) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "close", signal_i: e, open: true, exits: vec![] }); }
+    if let Some((e, ..)) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "close", signal_i: to, open: true, exits: vec![] }); }
     out
 }
 
@@ -316,7 +316,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 _ => {}
             }
         }
-        if let Some(e) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "close", signal_i: e, open: true, exits: vec![] }); }
+        if let Some(e) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "close", signal_i: to, open: true, exits: vec![] }); }
         return Some(out);
     }
     if id == RSI_ID {
@@ -335,7 +335,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 _ => {}
             }
         }
-        if let Some(e) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: x.c[e], w: 1.0 }], exit_i: to, exit_px: x.c[to], reason: "open".into(), entry_kind: "close", signal_i: e, open: true, exits: vec![] }); }
+        if let Some(e) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: x.c[e], w: 1.0 }], exit_i: to, exit_px: x.c[to], reason: "open".into(), entry_kind: "close", signal_i: to, open: true, exits: vec![] }); }
         return Some(out);
     }
     let (n, lb, ls) = (g("n", 5.).max(2.) as usize, g("buy", -1.1), g("sell", 1.2));
@@ -363,7 +363,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         zp = zt;
     }
-    if let Some(e) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "close", signal_i: e, open: true, exits: vec![] }); }
+    if let Some(e) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "close", signal_i: to, open: true, exits: vec![] }); }
     Some(out)
 }
 
@@ -396,7 +396,7 @@ mod tests {
         let x = Ctx::new(&rr, &rr, &[]);
         for (id, ..) in CH_IDS.iter().filter(|t| t.0 != "bqta_diffusion") {
             let t = run(id, &x, 0, rr.len() - 1, &Params::new()).unwrap();
-            assert!(!t.is_empty() && t.iter().all(|t| t.exit_i >= t.legs[0].i), "{id}");
+            assert!(!t.is_empty() && t.iter().all(|t| t.exit_i >= t.legs[0].i && t.signal_i == t.exit_i), "{id}");
             if *id == "bqta_maxloss" { assert!(t.iter().filter(|t| t.reason == "maximum loss stop").all(|t| t.exit_px <= t.legs[0].px * 0.95 + 1e-9)); }
         }
     }
