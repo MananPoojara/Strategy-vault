@@ -9,7 +9,7 @@
 use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use super::swsp::week_ends;
 /// Admitted ids (authors/fpjackson/admission/is_ref.py (header)).
-pub const REVIEWED: &[&str] = &["fpjis_key_ma1", "fpjis_sr1", "fpjis_sr2", "fpjis_ma15", "fpjis_ma30_first", "fpjis_line", "fpjis_dow_rule3", "fpjis_ma25", "fpjis_ma27", "fpjis_ma3", "fpjis_thrust"];
+pub const REVIEWED: &[&str] = &["fpjis_key_ma1", "fpjis_sr1", "fpjis_sr2", "fpjis_ma15", "fpjis_ma30_first", "fpjis_line", "fpjis_dow_rule3", "fpjis_ma25", "fpjis_ma27", "fpjis_ma3", "fpjis_thrust", "fpjis_power_bottom"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings] Weeks are calendar weeks; a week's close is its last trading day. MA = simple 10-week average of weekly closes; the figure calculated at the end of week j is plotted three weeks later, so the level used during week w is MA(w-3) = L, with penetration P = square root of L / 4 (PDF 89). Each weekend a stop good for the next week only (PDF 89, 95): long, or flat after an up signal, sell stop at L - P; short, or flat after a down signal, buy stop at L + P; before the first signal both. Stops fill at the level, or at the open of the day that gaps through it (daily bars inside the week); one Pre per week, and a week whose day touches both levels before any signal gives none. A Pre always closes the open position (Get Out, PDF 89). Key MA-1 (book default): the new side is taken when the moving average turns the same way - 'the MA calculated this week drops below last week's calculation' (PDF 90, 93): if last week's figure already turned, the Pre stop itself reverses the position; otherwise the trade is entered at the close of the first later week whose figure turns that way while that Pre is still the latest one. The midweek inference of the turn (PDF 94) is not used. Unstated in the book, card-specific choices (R4 #408): (1) weeks are calendar weeks and a week's close is its last trading day; (2) the average is the simple 10-week mean; (3) one Pre per week; (4) a week whose day touches both levels before any signal gives none; (5) under Key MA-1 the entry is at the close of the first later week whose figure turns; (6) the midweek inference of the turn is not used. Honest total: 6 card-specific choices (audit count 7; item 'stops fill at the level, or at the open of a gap day' is an engine default, #404). Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): stop fill at the level or at the open of the day that gaps through it; no costs; the data window. Option mode 1: buy and sell on the Pre signals alone (PDF 91), stop and reverse. The book's other keys (SR, Thrust, Repeat, double bottom) are not applied. Signals are tracked from the first week the vault holds; trades open only inside the test window; a position still open on the last bar is marked at its close.";
@@ -76,6 +76,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Stop order one Thrust beyond this week's high, the pattern week's range with column B as the maximum, \"good for the next week only\" (PDF 198-200); mirrored at tops",
               "X|The opposite Thrust signal reverses (PDF 200)"],
             "[Declared readings] Column B is read at the price the order is added to (unstated, 1 choice). Test of bottom: the close within column B of either of the last two bottoms or of an SR or Key 25-26 bottom of the past year, or the week's range overlaps one of the last two bottom weeks. Weekly stock course; runs on indices, ETFs and India stocks are a declared application."),
+        def("fpjis_power_bottom", "I-S Power Bottom: rally, test of the low, higher high, pullback, repeat buy (mirrored at tops)",
+            &["F|Rally from the low of a downtrend, reaction to near that low, new high above the first rally, pullback (PDF 154)",
+              "E|Repeat Buy of Key MA-3 on the pullback (PDF 154, 161), mirrored as the Power Top",
+              "X|\"hold for the Long Trend to a Reversal Signal\" (PDF 154); by default out as soon as the pullback gives a Pre signal instead (PDF 155-157)"],
+            "[Declared readings] Swings are the square-root swings; near the low is the test zone of column B. Unstated choices: (1) the second high above the first is enough (slight overlap allowed); (2) only the Key MA-3 repeat signal counts; (3) the average stop offset of Key MA-3 also filters the entry. Weekly stock course; runs on indices, ETFs and India stocks are a declared application."),
     ]
 }
 
@@ -85,12 +90,15 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fpjis_sr2" => Some(("fpjis_sr2", "Jackson I-S SR2", "test of swing point")),
         "fpjis_ma15" => Some(("fpjis_ma15", "Jackson I-S MA15", "15-week average turn")),
         "fpjis_ma30_first" => Some(("fpjis_ma30_first", "Jackson I-S MA30", "price crosses 30 before 10")),
-        "fpjis_line" => Some(("fpjis_line", "Jackson I-S LINE", "weekly line breakout")), _ => None }
+        "fpjis_line" => Some(("fpjis_line", "Jackson I-S LINE", "weekly line breakout")),
         "fpjis_dow_rule3" => Some(("fpjis_dow_rule3", "Jackson I-S Dow Rule 3", "5% rise, 2% clear")),
         "fpjis_ma25" => Some(("fpjis_ma25", "Jackson I-S Key MA-25", "stretched, back to the average")),
         "fpjis_ma27" => Some(("fpjis_ma27", "Jackson I-S Key MA-27", "top-week reversal")),
         "fpjis_ma3" => Some(("fpjis_ma3", "Jackson I-S Key MA-3", "repeat signal at the average")),
         "fpjis_thrust" => Some(("fpjis_thrust", "Jackson I-S Key T-1", "weekly Thrust")),
+        "fpjis_power_bottom" => Some(("fpjis_power_bottom", "Jackson I-S Power Bottom", "repeat buy after a higher high")),
+        _ => None,
+    }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -112,6 +120,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("at_once", "1 = sell at once, 0 = wait for the column B thrust (PDF 136)", 0., 0., 1., 1.)]),
         "fpjis_ma3" => Some(vec![p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.)]),
         "fpjis_thrust" => Some(vec![]),
+        "fpjis_power_bottom" => Some(vec![p("weeks", "Moving average, weeks (book 10)", 10., 2., 52., 1.),
+            p("exit", "1 = out on the Pre signal (PDF 157), 0 = out on the reversal signal", 1., 0., 1., 1.)]),
         _ => None,
     }
 }
@@ -384,7 +394,7 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
             let wc: Vec<f64> = weeks.iter().map(|w| c[w.1]).collect();
             let ma = sma(&wc, n);
             let mut trend = vec![0.; to + 1]; // position of the Key MA-1 card at each day's open
-            for t in run_trades("fpjis_key_ma1", x, 0, to, &Params::new()).unwrap_or_default() {
+            for t in run("fpjis_key_ma1", x, 0, to, &Params::new()).unwrap_or_default() {
                 for v in &mut trend[t.legs[0].i + 1..=t.exit_i] { *v = t.dir; }
             }
             let mut stop = 0.;
@@ -476,6 +486,58 @@ fn keys(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> V
                 if ((tob || cpr) && last2.iter().any(|p| p.2)) || t15 {
                     let edge = if j == 0 { hi } else { lo };
                     order[j] = Some(edge + d * (hi - lo).min(col(edge, B)));
+                }
+            }
+        }
+        "fpjis_power_bottom" => {
+            let n = g("weeks").round().max(2.) as usize;
+            let ma = sma(&weeks.iter().map(|w| c[w.1]).collect::<Vec<_>>(), n);
+            // position of a Key MA-1 card at each day's open: the reversal signal (mode 0) or the Pre alone (mode 1)
+            let held = |mode: f64| {
+                let mut at = vec![0.; to + 1];
+                for t in run("fpjis_key_ma1", x, 0, to, &Params::from([("mode".into(), mode)])).unwrap_or_default() {
+                    for v in &mut at[t.legs[0].i + 1..=t.exit_i] { *v = t.dir; }
+                }
+                at
+            };
+            let (trend, pre) = (held(0.), held(1.));
+            let out = if g("exit") >= 0.5 { &pre } else { &trend };
+            let (mut sw, mut piv, mut armed) = (Swings::default(), Vec::<(f64, i8, f64)>::new(), [None::<f64>; 2]);
+            for k in 0..weeks.len() {
+                for i in weeks[k].0..=weeks[k].1 {
+                    let t = trend[i];
+                    if b.pos.is_some_and(|p| out[i] == -p.0) { b.close(i, o[i], "signal against the position", false); }
+                    let side = if t > 0. { 0 } else { 1 };
+                    if k >= n && t != 0. && pre[i] == t && b.pos.is_none() {
+                        if armed[side].is_some() {
+                            let m = ma[k - 1];
+                            let ph = h[weeks[k - 1].0..=weeks[k - 1].1].iter().copied().fold(f64::MIN, f64::max);
+                            let pl = l[weeks[k - 1].0..=weeks[k - 1].1].iter().copied().fold(f64::MAX, f64::min);
+                            let near = if t > 0. { pl <= m + col(m, B) / 2. } else { ph >= m - col(m, B) / 2. };
+                            let edge = if t > 0. { ph } else { pl };
+                            let trig = edge + t * col(edge, B) / 2.;
+                            if near && t * (trig - (m - t * 0.125)) > 0. && if t > 0. { h[i] >= trig } else { l[i] <= trig } {
+                                b.open(t, i, if t > 0. { o[i].max(trig) } else { o[i].min(trig) });
+                                armed[side] = None;
+                            }
+                        }
+                    }
+                    let was = sw.leg;
+                    sw.day(h[i], l[i]);
+                    if sw.leg != was && sw.leg != 0 {
+                        if let Some(v) = if sw.leg > 0 { sw.bot } else { sw.top } { piv.push((v, sw.leg, t)); }
+                    }
+                    for (j, d) in [1f64, -1.].into_iter().enumerate() {
+                        if armed[j].is_some_and(|c| if d > 0. { l[i] < c } else { h[i] > c }) { armed[j] = None; }
+                        // A, B, C: the three pivots ending with the reaction, whether or not the new high / low is already a pivot
+                        let drop = usize::from(piv.len() >= 4 && piv.last().is_some_and(|p| f64::from(p.1) == -d));
+                        let Some(at) = (piv.len() - drop).checked_sub(3) else { continue };
+                        let (a, mid, rc) = (piv[at], piv[at + 1], piv[at + 2]);
+                        if f64::from(a.1) == d && a.2 == -d && (rc.0 - a.0).abs() <= col(a.0, B)
+                            && if d > 0. { h[i] > mid.0 && l[i] >= rc.0 } else { l[i] < mid.0 && h[i] <= rc.0 } {
+                            armed[j] = Some(rc.0);
+                        }
+                    }
                 }
             }
         }
