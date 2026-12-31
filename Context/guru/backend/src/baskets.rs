@@ -231,6 +231,12 @@ impl Catalogue {
         adjust_distributions(&mut rows,self.entries[key].evidence.market());
         Ok(rows)
     }
+    /// The same for basket portfolios, which admit a file by its actual dates like `basket_rows`.
+    pub(crate) fn adjusted_basket_rows(&self,key:&str)->Result<Vec<Row>,String>{
+        let mut rows=self.basket_rows(key)?;
+        adjust_distributions(&mut rows,self.entries[key].evidence.market());
+        Ok(rows)
+    }
     fn read_rows(&self,key:&str,strict_coverage:bool)->Result<Vec<Row>,String>{
         let entry=self.entries.get(key).ok_or("Unknown qualified basket symbol")?;
         let path=self.root.join(&entry.path).canonicalize().map_err(|_|"Native source CSV unavailable")?;
