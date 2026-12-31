@@ -6,7 +6,7 @@ pub const BOOK: &str = "gassp";
 const GROUP: &str = "Angell · Small Stocks for Big Profits";
 const FAMILY: &str = "Angell small stocks";
 
-const CARDS: [(&str, &str, bool, &[&str], &str); 8] = [
+const CARDS: [(&str, &str, bool, &[&str], &str); 6] = [
     ("gassp_new_low_close_high", "New 52-week low closing near the high of the day: buy", false,
         &["E|\"The stock makes a one-day new low and closes at the top of the day's range\" (p.115); the same at a 52-week low (p.60); \"closed near the higher end of its range\" (selling climax, p.96)",
           "E|Option vol_mult: \"the volume on the bottom day typically doubles or even triples normal daily volume\" (p.59)",
@@ -17,17 +17,10 @@ const CARDS: [(&str, &str, bool, &[&str], &str); 8] = [
           "E|Volume 2 to 3 times normal (p.74, p.59)",
           "X|\"That low must hold\" (p.74): stop at the signal day's low; otherwise out at the close after the holding time"],
         "[4 counted unstated choices; UNVERIFIED] (1) run = 3 lower lows in a row, the signal day included; (2) 'close on its high' = close in the top tenth of the range; (3) holding time 63 sessions (no profit exit printed); (4) normal volume = the previous 50-day average. Volume multiple 2 (printed 2 to 3). Entry at the next open. One position at a time."),
-    ("gassp_seasonal_low_price", "Low-priced stock near its 52-week low, bought mid-October to mid-December, sold in January", false,
-        &["E|Buy low-priced stocks near their 52-week lows between mid-October and mid-December (pp.120-122)",
-          "X|\"Sell in January\" (p.122)"],
-        "[4 counted unstated choices; UNVERIFIED] (1) low-priced = close under 10 in the stock's currency (the price is split-adjusted, so a later split makes an old price look low: a bias in favour of the card; for Indian stocks set max_price yourself); (2) near the low = within 10% of the lowest low of 252 sessions; (3) 'sell in January' = the last close of January; (4) mid-month = the 15th. The first qualifying close of a season buys at the next open."),
     ("gassp_osc5", "5-day oscillator: buy above 70, sell below 30", false,
         &["E|X = highest high of 5 days - open 5 days back; Y = last close - lowest low of 5 days; (X+Y) x 100 / ((HH - LL) x 2); \"readings above 70 are considered bullish\" (p.127)",
           "X|\"below 30 are considered bearish\" (p.127): sell (the opposite level as the exit, R4 #1269)"],
         "[1 counted unstated choice; UNVERIFIED] The bearish reading is the exit (the book calls it bearish, not an exit order). Long only. Both orders at the next open (no fill printed)."),
-    ("gassp_pivot_breakout", "Pivot breakout numbers: buy stop at 2X - low, sell stop at 2X - high", false,
-        &["E|X = (high + low + close) / 3; buy above 2X - day's low (p.128)", "X|Sell below 2X - day's high (p.128), the numbers renewed every day"],
-        "[1 counted unstated choice; UNVERIFIED] Numbers from the previous day, resting stop orders, a gap fills at the open. If the entry day also trades to the sell level the daily bar does not give the order: counted as stopped that day."),
     ("gassp_strength_climax", "One-day strength below 25: selling-climax buy, 5-day range stops", false,
         &["E|(close - low) x 100 / (high - low); a selling climax is \"when the 1-day strength number falls under 25 percent\" (p.129)",
           "X|Stop 50% of the 5-day average range below the low of the day; trailing stop about 65% of the range, only raised (p.136)"],
@@ -57,7 +50,6 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "gassp_new_low_close_high" => vec![top(75.), hold, vm(0., 0.)],
         "gassp_key_reversal" => vec![p("run", "Lower lows in a row", 3., 1., 10., 1.), top(90.), hold, vm(2., 1.)],
-        "gassp_seasonal_low_price" => vec![p("max_price", "Close under (stock's currency)", 10., 1., 100., 1.), p("near", "Within this % of the 52-week low", 10., 0., 50., 5.)],
         "gassp_weekday_strength" => vec![p("limit", "1 = day limit at the prior day's low instead of the next open", 0., 0., 1., 1.)],
         _ => vec![],
     })
@@ -92,16 +84,7 @@ fn entry(id: &str, x: &Ctx, t: usize, p: &Params) -> Option<(usize, f64, &'stati
             let run = g("run", 3.).max(1.) as usize;
             (t >= run && (t + 1 - run..=t).all(|i| x.l[i] < x.l[i - 1]) && top(90.) && volume(g("vol_mult", 2.))).then_some(open)
         }
-        "gassp_seasonal_low_price" => {
-            let md = x.r[t].date.get(5..)?;
-            let low = low_252_incl(x, t)?;
-            (("10-15"..="12-15").contains(&md) && x.c[t] < g("max_price", 10.) && !below(low * (1. + g("near", 10.) / 100.), x.c[t])).then_some(open)
-        }
         "gassp_osc5" => (t >= 4 && dm_gt(osc5(x, t), 70., 70.)).then_some(open),
-        "gassp_pivot_breakout" => {
-            let level = 2. * (x.h[t] + x.l[t] + x.c[t]) / 3. - x.l[t];
-            (x.h[t] > x.l[t] && x.h[e] > level).then_some((e, x.o[e].max(level), "stop"))
-        }
         "gassp_strength_climax" => (t >= 4 && x.h[t] > x.l[t] && below(strength(x, t), 25.)).then_some(open),
         "gassp_weekday_strength" => {
             let level = match weekday(x, e) { 1 => 10., 2 => 25., 3 => 12.5, 4 => 14., 5 => 17.5, _ => return None };
@@ -117,7 +100,6 @@ fn entry(id: &str, x: &Ctx, t: usize, p: &Params) -> Option<(usize, f64, &'stati
         _ => None,
     }
 }
-fn low_252_incl(x: &Ctx, t: usize) -> Option<f64> { (t >= 251).then(|| x.l[t - 251..=t].iter().copied().fold(f64::MAX, f64::min)) }
 /// 5-day average range ending at t.
 fn range5(x: &Ctx, t: usize) -> f64 { (t - 4..=t).map(|i| x.h[i] - x.l[i]).sum::<f64>() / 5. }
 
@@ -130,15 +112,7 @@ fn exit(id: &str, x: &Ctx, e: usize, to: usize, p: &Params) -> Option<(usize, f6
             (e..=to).find_map(|i| if x.l[i] <= stop { Some((i, x.o[i].min(stop), "stop at the signal day's low", i)) }
                 else { (i >= last).then_some((i, x.c[i], "holding time over", i)) })
         }
-        // the first January after the purchase; its last close is known from the calendar
-        "gassp_seasonal_low_price" => (e..to).find(|&i| x.r[i].date.get(5..7) == Some("01") && x.r[i + 1].date.get(5..7) != Some("01"))
-            .map(|i| (i, x.c[i], "last close of January", i)),
         "gassp_osc5" => (e..to).find(|&i| below(osc5(x, i), 30.)).map(|i| (i + 1, x.o[i + 1], "5-day oscillator below 30", i)),
-        "gassp_pivot_breakout" => (e..=to).find_map(|i| {
-            let q = i - 1;
-            let level = 2. * (x.h[q] + x.l[q] + x.c[q]) / 3. - x.h[q];
-            (x.l[i] <= level).then(|| (i, if i == e { level } else { x.o[i].min(level) }, "pivot sell number", i))
-        }),
         _ => {
             let mut stop = x.l[s] - 0.5 * range5(x, s);
             for i in e..=to {
