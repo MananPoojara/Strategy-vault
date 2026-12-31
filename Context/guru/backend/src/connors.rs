@@ -1295,6 +1295,7 @@ const RECOUNT: &[(&str, &str)] = &[
     ("lhqi_ma30_5", "5: cross on closes; average includes the day; exits before entries; wait for the next cross; fill"),
     ("gibson_shen_spread", "5: percentile window; 192-month warm-up; earnings lag; bill series; fill"),
     ("elcim_naked_write", "3: the 26-week average as the change-of-trend level and strike; tight-band test; month window"),
+    ("elcim_plan_a", "3: average downside swing; weekly close marks the stock; next-open fill"),
     ("elcim_reversal_put", "3: divergence peaks as zero-line stretches; how cheap the put must be; month"),
     ("rvsw_long_tail_put", "3: box scale; strike at or below the close; held to expiry"),
     ("tywew_credit_spread", "4: how support / resistance is drawn; its 25-session window; sideways test; entry day"),

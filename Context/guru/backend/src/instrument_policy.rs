@@ -549,6 +549,7 @@ pub fn reviewed_cash_rule(def:&StrategyDef)->bool {
         || (def.book=="kfsc" && crate::books::kfsc::reviewed_hv_rule(def.id))
         || (def.book=="ehrs" && crate::books::ehrs::reviewed_sinetrend(def.id))
         || (def.book=="elcim" && def.id==crate::books::elcim_account::ID)
+        || (def.book=="elcim" && def.id==crate::books::elcim_plan::PLAN)
         || (def.book=="hbiab" && crate::books::hbiab_reviewed::reviewed(def.id))
         || reviewed_kestner_stock(def)
         || bernstein_g1_reviewed(def)
@@ -775,6 +776,7 @@ pub fn policy(def:&StrategyDef)->Policy {
     // R4 #376/#1073: re-opened on the Nifty indices but never source-admitted. Not a reviewed_cash_rule, so the gate withhold still applies everywhere else.
     if matches!(def.id,"masmt_vakkur_may_oct"|"mjlbb_mae3_50") && p.requirement=="source_review_required" {p.requirement="index";p.allowed_types=&["index"];}
     if t2w_money_flow(def) {p=stock("Swing Traders Edge / RVT manuals: a US stock-universe method with a dollar money-flow floor (R4 #759).");}
+    if def.id=="elcim_plan_a" {p=stock("Come Into My Trading Room pp.259-260: a stock trading plan (Dow-type stocks), run on real US stocks (R4 #1180).");p.preferred_basket=Some("us_dow30");}
     if def.id=="jcmtt_high_fade" {p=stock("Mastering the Trade pp.40-42: a setup the author uses on individual stocks; its 25-cent stop is a US dollar amount (R4 #1044).");p.preferred_basket=Some("us_sp500");}
     p.native_currency_constraint=match (def.book,def.id) {
         ("jcmtt","jcmtt_high_fade")=>Some("Mastering the Trade p.41 places the stop 25 cents above the all-time high on a US stock. Cents are not converted to rupees (R4 #1044)."),
@@ -786,6 +788,7 @@ pub fn policy(def:&StrategyDef)->Policy {
         ("ats","ats_cbp")=>Some("Advanced Trading Strategies Chapter 11 filters US momentum stocks above USD 20. The executable min_price parameter is compared directly with INR stock prices; a local currency specification is missing."),
         ("ats","ats_15min_adx_breakout_equities")=>Some("Advanced Trading Strategies p.164 requires a US equity price above USD 40 and stock execution ticks. Comparing a literal min_price with INR prices or substituting a generic tick does not preserve this source rule."),
         ("p_tools_tactics","pvtt_key_buy")=>Some("Tools & Tactics Ch.14-15 use US stocks at $20-$40 with a 1/8 USD buy offset, 1/16 USD stop offsets and a $1 break-even rule. The runner's literal USD amounts do not establish an INR offset or the NSE tick."),
+        ("elcim","elcim_plan_a")=>Some("Trading Plan A (Come Into My Trading Room p.259) is for US stocks and is run on real US stocks only (R4 #1180)."),
         ("jbhsms","jbhsms_fri_mon")=>Some("Friday-Monday (Bernstein, Hot Stock Market Strategies ch.8): the entry penetration and the dollar stop are US amounts per share; no INR version is given."),
         _ if jb_g3_gap(def)=>Some("Hot Stock Market Strategies Tables 6.1-6.3 give the gap sizes and penetrations in US cents per share (IBM, EBAY). Cents cannot become rupees; no INR version is given."),
         _=>None,
