@@ -35,7 +35,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Held 25 sessions (the book's one-month measure; an unstated choice)"], DIP_NOTE),
         mk(LOW, "SPAR low-risk buy: smoothed NYSE breadth spikes to -650 or lower, buy after higher lows", Status::Live, &[
             "F|\"ADS must generate a spike low below -650 after having retreated from a positive reading without an uptick day\"",
-            "F|\"buy when ADS has set two additional lows that are both higher than the low-risk qualifier and both are below -200\"; after any other path \"make a trading buy only after the third rising low\"",
+            "E|\"buy when ADS has set two additional lows that are both higher than the low-risk qualifier and both are below -200\"; after any other path \"make a trading buy only after the third rising low\"",
             "X|Held 25 sessions (an unstated choice)"], LOW_NOTE),
         mk(BEL, "SPAR believe buy: smoothed NYSE breadth runs from below zero to +625, buy the second day after its high", Status::Live, &[
             "F|\"ADS reach a +625 level or greater, and ... there must be fast run-up to the high with ADS at a negative level within 10 trading days prior to the spike\"",
