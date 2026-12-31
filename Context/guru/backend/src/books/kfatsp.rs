@@ -168,7 +168,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("filter", "Volatility filter, percent of price (-1 = the book's: 3 indices, 1 rates; 0 = off)", -1., -1., 10., 0.5)]);
     }
     if is_neutral(id) {
-        let (n, k, max, filter) = if id == BUILDERS { (8., 2., 2., 0.) } else if id == DOW { (15., 8., 15., 2.) } else { (4., 2., 3., 0.) };
+        let (n, k, max, filter) = neutral_defaults(id);
         let mut v = vec![p("n", "Days of the regression slope that ranks the markets", n, 2., 60., 1.), p("k", "Markets bought and markets sold short", k, 1., max, 1.)];
         if id != RATESMN { v.push(p("filter", "Low-volatility filter: 10-day annualised volatility in percent below which a stock is not traded (0 = off)", filter, 0., 30., 1.)); }
         return Some(v);
@@ -311,6 +311,11 @@ pub fn ranked(s: &[Option<f64>], k: usize) -> Option<(Vec<usize>, Vec<usize>)> {
     Some((side(&v[..k]), side(&v[v.len() - k..])))
 }
 /// Daily ranking; one trade lasts as long as the two lists stay the same, and changes at that day's close.
+/// (slope days, names a side, most a side, volatility filter %) of a market-neutral card.
+fn neutral_defaults(id: &str) -> (f64, f64, f64, f64) {
+    if id == BUILDERS { (8., 2., 2., 0.) } else if id == DOW { (15., 8., 15., 2.) } else { (4., 2., 3., 0.) }
+}
+
 fn neutral(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
     if x.r.first().map(|r| r.ticker.as_str()) != Some("SPY") {
         return Err("not_testable: this ranking runs only on the SPY calendar".into());
@@ -319,9 +324,10 @@ fn neutral(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<
     let names: Vec<&str> = if id == BUILDERS { BUILDER_SYMS.to_vec() } else if id == DOW { DOW_SYMS.to_vec() } else { MN_RATES.iter().map(|r| r.0).collect() };
     let get = |s: &str, f: &str| x.series(&key(s, f)).ok_or_else(|| format!("needs_data: the {s} prices are not loaded in this engine; no price is filled in"));
     let close = names.iter().map(|s| get(s, "Close")).collect::<Result<Vec<_>, _>>()?;
-    let n = num(p, "n", 8.).round().max(2.) as usize;
-    let k = num(p, "k", 2.).round().max(1.) as usize;
-    let filter = num(p, "filter", 0.);
+    let (dn, dk, _, df) = neutral_defaults(id);
+    let n = num(p, "n", dn).round().max(2.) as usize;
+    let k = num(p, "k", dk).round().max(1.) as usize;
+    let filter = num(p, "filter", df);
     // each market's own traded days, so a market that lists later joins when it has n + 1 closes
     let days: Vec<Vec<usize>> = close.iter().map(|c| (0..=to).filter(|&i| c[i].is_finite()).collect()).collect();
     let base: Vec<f64> = (0..names.len()).map(|m| days[m].iter().find(|&&i| x.r[i].date.as_str() >= "2000-01-03").map_or(f64::NAN, |&i| close[m][i])).collect();
