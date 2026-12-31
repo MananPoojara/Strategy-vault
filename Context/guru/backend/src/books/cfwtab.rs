@@ -11,7 +11,7 @@
 use crate::books::lc3::{bars, high_first, hi, lo, sma, Pos};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
-pub const REVIEWED: &[&str] = &["cfwtab_ma918", "cfwtab_stoch", "cfwtab_gap", "cfwtab_chan", "cfwtab_se4", "cfwtab_ukr", "cfwtab_hhll"];
+pub const REVIEWED: &[&str] = &["cfwtab_ma918", "cfwtab_stoch", "cfwtab_gap", "cfwtab_chan", "cfwtab_se4", "cfwtab_ukr", "cfwtab_hhll", "cfwtab_se1", "cfwtab_se2", "cfwtab_se3"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const TS: &str = "[Declared readings] TradeStation conventions: 'crosses over' = above today and at or below yesterday; 'on Close' = filled at the signal bar's close; 'next bar at market' = the next bar's open; a stop order lives for the next bar only and fills at its price, or at the open when the open is already beyond it; when both a buy and a sell stop are hit in one bar, the extreme nearer the open is taken as reached first (TradeStation's bar path). '1 point' = one tick of the instrument (0.01 US, 0.05 NSE). One position; an opposite entry reverses; a same-direction entry while in a position is ignored. No costs or slippage.";
@@ -46,6 +46,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|PercentR = 100 - ((Highest(High,Length) - Close) / (Highest(High,Length) - Lowest(Low,Length))) x 100, 0 when the range is 0 (Chart 2, p.81)",
             "X|Reversal only (SPF 3: 'Stops None, Exits None')"],
           "Book: Coca-Cola weekly 1/9/70-8/8/97 (Table 1 p.89: 25 trades, 44% profitable). Default weekly bars (Monday-based calendar weeks); p.weekly=0 runs the same code on daily bars. 'At market' after a bar's close = the next bar's first open. The 50-bar stops are computed from the 50 completed bars before the current one and are checked day by day inside the week (buy stop first if one day touches both). 'IncludeStrategy: Exit on 8/1/97' only ends the book's test and is not applied."),
+        d("cfwtab_se1", "S&E 1: 30-bar average turns up buy, turns down sell, always in (weekly)", "Ch.4 Profile of a Winning Strategy (p.78-80)", "Long/Short",
+          &["E|\"IF CurrentBar > 1 and Average(Close,AvgLen) > Average(Close,AvgLen)[1] Then Buy at market;\" AvgLen(30) (SPF 1, p.79)",
+            "X|\"... < Average(Close,AvgLen)[1] Then Sell at market;\" (p.79) - reversal only ('Stops None, Exits None')"],
+          "Book: Coca-Cola weekly 1/9/70-8/8/97 (p.79-80: 32% profitable, $0.48 a trade), shown by the author as a set-up that needs an entry. Default weekly bars; p.weekly=0 runs daily bars. 'At market' = the next bar's first open. MaxBarsBack 50 (p.79): the first signal is on the 52nd bar."),
+        d("cfwtab_se2", "S&E 2: 30-bar average direction with %R(10) below 20 buy / above 80 sell (weekly)", "Ch.4 Profile of a Winning Strategy (p.82-83)", "Long/Short",
+          &["E|\"... Average(Close,AvgLen) > Average(Close,AvgLen)[1] and PercentR(PrctRLen) < BuyLvl Then Buy at market;\" AvgLen(30), PrctRLen(10), BuyLvl(20), SellLvl(80) (SPF 2, p.82)",
+            "X|\"... < Average(Close,AvgLen)[1] and PercentR(PrctRLen) > SellLvl Then Sell at market;\" (p.82) - reversal only"],
+          "Book: Coca-Cola weekly 1/9/70-8/8/97 (p.82-83: 67% profitable, $3.01 a trade). Default weekly bars; p.weekly=0 runs daily bars. 'At market' = the next bar's first open. MaxBarsBack 50."),
+        d("cfwtab_se3", "S&E 3: S&E 2 entered on a stop 1 tick beyond the previous bar (weekly)", "Ch.4 Profile of a Winning Strategy (p.83-85)", "Long/Short",
+          &["E|\"... PercentR(PrctRLen) < BuyLvl Then Buy at high + 1 point stop;\" (PS 3, p.83); 'the bar breakout would only be in force while %R is below 20%' (p.84)",
+            "X|\"... PercentR(PrctRLen) > SellLvl Then Sell at low - 1 point stop;\" (p.83) - reversal only"],
+          "Book: Coca-Cola weekly 1/9/70-8/8/97 (p.83: over $5 a trade); the author rejects it because it can miss a whole move (p.84). The stop lives for the next bar only; 1 point = one tick. Only one side can rest at a time, so no result depends on the order inside a day. Default weekly bars; p.weekly=0 runs daily bars. MaxBarsBack 50."),
         d("cfwtab_ukr", "Up-key-reversal breakout: new 10-day low with an up close, buy 1 tick over its high next day, out on the 8th close", "Ch.6 The Art of Strategy Design - In Practice (p.113-118)", "Long",
           &["E|\"Condition1 = Low < Lowest(Low,LL)[1]; Condition2 = Close > Close[1]; If Currentbar > 1 and Condition1 and Condition2 then Buy at High + 1 point stop;\" Inputs: BSI(5),LL(10) (UKR Breakouts 2, SPF 2, p.117); optimised 'low of today being lower than the lowest low of the last 10 days; coupled with holding the trade for 8 days' (PS 5, p.118)",
             "X|\"IF BarsSinceEntry(0) = BSI then Exitlong on Close;\" (p.117) with BSI = 8 (PS 5): out on the close 8 bars after the entry bar",
@@ -69,7 +81,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let f = match id {
         "cfwtab_ma918" => "9/18 MA cross", "cfwtab_stoch" => "Stochastic cross", "cfwtab_gap" => "Gap open breakout", "cfwtab_chan" => "Channel breakout",
-        "cfwtab_se4" => "MA direction + %R", "cfwtab_ukr" => "Up key reversal", "cfwtab_hhll" => "HHLL weekly breakout", "cfwtab_rangeleader" => "RangeLeader",
+        "cfwtab_se4" => "MA direction + %R", "cfwtab_se1" => "S&E 1 average turns", "cfwtab_se2" => "S&E 2 average + %R", "cfwtab_se3" => "S&E 3 average + %R stop entry", "cfwtab_ukr" => "Up key reversal", "cfwtab_hhll" => "HHLL weekly breakout", "cfwtab_rangeleader" => "RangeLeader",
         _ => return None,
     };
     let id = REVIEWED.iter().chain(["cfwtab_rangeleader"].iter()).copied().find(|r| *r == id)?;
@@ -79,10 +91,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
-        "cfwtab_ma918" => Some(vec![p("slope", "1 = a cross counts only when both averages move with the trade (Dow Theory & charting course p.693); a cross that fails the test is ignored, so the old position stays open (our reading: the page prints only when to buy and sell)", 0., 0., 1., 1.)]),
+        "cfwtab_ma918" => Some(vec![p("fast", "Fast average (printed 9; 12/39 is tested on p.159)", 9., 2., 100., 1.), p("slow", "Slow average (printed 18)", 18., 3., 200., 1.), p("slope", "1 = a cross counts only when both averages move with the trade (Dow Theory & charting course p.693); a cross that fails the test is ignored, so the old position stays open (our reading: the page prints only when to buy and sell)", 0., 0., 1., 1.)]),
         "cfwtab_chan" => Some(vec![p("len", "Channel bars (SPF 4: 50; weekly test: 10)", 50., 2., 200., 1.), p("weekly", "Weekly bars (1) - the book's second test", 0., 0., 1., 1.)]),
-        "cfwtab_se4" => Some(vec![p("weekly", "Weekly bars (1 = book) / daily (0)", 1., 0., 1., 1.)]),
-        "cfwtab_ukr" => Some(vec![p("bsi", "Bars held after entry (book optimum 8)", 8., 1., 30., 1.), p("ll", "Low look-back (book 10)", 10., 1., 50., 1.)]),
+        "cfwtab_se4" => Some(vec![p("weekly", "Weekly bars (1 = book) / daily (0)", 1., 0., 1., 1.), p("failsafe", "50-bar high/low stops (1 = S&E 4 modified, 0 = S&E 4, p.85)", 1., 0., 1., 1.)]),
+        "cfwtab_se1" | "cfwtab_se2" | "cfwtab_se3" => Some(vec![p("weekly", "Weekly bars (1 = book) / daily (0)", 1., 0., 1., 1.)]),
+        "cfwtab_ukr" => Some(vec![p("bsi", "Bars held after entry (book optimum 8; 0 = the entry bar's close, p.111)", 8., 0., 30., 1.), p("ll", "Low look-back (book 10)", 10., 1., 50., 1.)]),
         "cfwtab_stoch" => Some(vec![p("smooth", "0 = legacy TradeStation SlowK/SlowD (default, decision 191), 1 = 3-bar simple averages", 0., 0., 1., 1.)]),
         "cfwtab_hhll" => Some(vec![p("hh", "Buy-stop channel weeks HH (author's choice 20; SPF 1: 50)", 20., 2., 100., 1.), p("ll", "Sell-stop channel weeks LL (book 50)", 50., 2., 100., 1.),
             p("long", "Long only (1): the 50-week low only exits (p.142)", 0., 0., 1., 1.), p("close", "Close-confirmed entries (1): the week's close beyond the channel, filled at that close (p.142)", 0., 0., 1., 1.)]),
@@ -139,7 +152,7 @@ fn chan(x: &Ctx, from: usize, to: usize, n: usize, weekly: bool) -> Vec<Trade> {
     p.done(to, x.c[to])
 }
 
-fn se4(x: &Ctx, from: usize, to: usize, weekly: bool) -> Vec<Trade> {
+fn se4(x: &Ctx, from: usize, to: usize, weekly: bool, failsafe: bool) -> Vec<Trade> {
     let b = bars(x, to, weekly);
     let bc: Vec<f64> = b.iter().map(|z| z.5).collect();
     let (bh, bl): (Vec<f64>, Vec<f64>) = (b.iter().map(|z| z.3).collect(), b.iter().map(|z| z.4).collect());
@@ -152,7 +165,7 @@ fn se4(x: &Ctx, from: usize, to: usize, weekly: bool) -> Vec<Trade> {
         let (s, e) = (b[w].0, b[w].1);
         if pend != 0. && s >= from { p.enter(pend, s, x.o[s], "open"); }
         pend = 0.;
-        if w >= 50 {
+        if w >= 50 && failsafe {
             let (bs, ss) = (hi(&bh, w - 50, w - 1) + t, lo(&bl, w - 50, w - 1) - t);
             for dd in s.max(from)..=e {
                 if p.side() != 1. && x.h[dd] >= bs { p.enter(1., dd, x.o[dd].max(bs), "stop"); }
@@ -162,6 +175,36 @@ fn se4(x: &Ctx, from: usize, to: usize, weekly: bool) -> Vec<Trade> {
         if w < 30 || ma[w - 1].is_nan() || pr[w - 1].is_nan() { continue; }
         if ma[w] > ma[w - 1] && pr[w] > 20. && pr[w - 1] <= 20. { pend = 1.; }
         if ma[w] < ma[w - 1] && pr[w] < 80. && pr[w - 1] >= 80. { pend = -1.; }
+    }
+    p.done(to, x.c[to])
+}
+
+/// S&E 1, 2, 3 (p.79-83): average direction; 2 adds the %R zone; 3 enters on a stop beyond the signal bar.
+fn se123(x: &Ctx, from: usize, to: usize, weekly: bool, kind: u8) -> Vec<Trade> {
+    let b = bars(x, to, weekly);
+    let bc: Vec<f64> = b.iter().map(|z| z.5).collect();
+    let (bh, bl): (Vec<f64>, Vec<f64>) = (b.iter().map(|z| z.3).collect(), b.iter().map(|z| z.4).collect());
+    let ma = sma(&bc, 30);
+    let pr = pct_r(&bh, &bl, &bc, 10);
+    let t = x.market_tick();
+    let mut p = Pos::new();
+    let mut pend = 0.;
+    for w in 1..b.len() {
+        let (s, e) = (b[w].0, b[w].1);
+        if pend != 0. {
+            if kind < 3 { if s >= from { p.enter(pend, s, x.o[s], "open"); } } else {
+                let lv = if pend > 0. { bh[w - 1] + t } else { bl[w - 1] - t };
+                for dd in s.max(from)..=e {
+                    let hit = if pend > 0. { crate::connors::dm_ge(x.h[dd], lv, x.h[dd]) } else { crate::connors::dm_ge(lv, x.l[dd], x.l[dd]) };
+                    if hit { p.enter(pend, dd, if pend > 0. { x.o[dd].max(lv) } else { x.o[dd].min(lv) }, "stop"); break; }
+                }
+            }
+        }
+        pend = 0.;
+        if w < 51 { continue; }
+        let (up, dn) = (crate::connors::dm_gt(ma[w], ma[w - 1], bc[w]), crate::connors::dm_gt(ma[w - 1], ma[w], bc[w]));
+        if up && (kind == 1 || pr[w] < 20.) { pend = 1.; }
+        if dn && (kind == 1 || pr[w] > 80.) { pend = -1.; }
     }
     p.done(to, x.c[to])
 }
@@ -309,16 +352,17 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let c = &x.c;
     Some(match id {
-        "cfwtab_ma918" => { let (f, s, slope) = (sma(c, 9), sma(c, 18), g("slope") >= 0.5); let both = |i: usize, d: f64| !slope || (i > 0 && (f[i] - f[i - 1]) * d > 0. && (s[i] - s[i - 1]) * d > 0.); close_sar(x, from, to, &|i| if cross_up(&f, &s, i, c[i]) && both(i, 1.) { 1. } else if cross_dn(&f, &s, i, c[i]) && both(i, -1.) { -1. } else { 0. }) }
+        "cfwtab_ma918" => { let (f, s, slope) = (sma(c, g("fast").round().max(1.) as usize), sma(c, g("slow").round().max(1.) as usize), g("slope") >= 0.5); let both = |i: usize, d: f64| !slope || (i > 0 && (f[i] - f[i - 1]) * d > 0. && (s[i] - s[i - 1]) * d > 0.); close_sar(x, from, to, &|i| if cross_up(&f, &s, i, c[i]) && both(i, 1.) { 1. } else if cross_dn(&f, &s, i, c[i]) && both(i, -1.) { -1. } else { 0. }) }
         "cfwtab_stoch" => {
             let (k, dd) = if g("smooth") > 0.5 { let k = sma(&pct_r(&x.h, &x.l, c, 10), 3); let dd = sma(&k, 3); (k, dd) } else { super::kfbpm::slow_kd(x, 10, false) };
             close_sar(x, from, to, &|i| if dd[i] < 35. && cross_up(&k, &dd, i, 100.) { 1. } else if dd[i] > 65. && cross_dn(&k, &dd, i, 100.) { -1. } else { 0. })
         }
         "cfwtab_gap" => gap(x, from, to),
         "cfwtab_chan" => chan(x, from, to, g("len").round().max(1.) as usize, g("weekly") > 0.5),
-        "cfwtab_se4" => se4(x, from, to, g("weekly") > 0.5),
+        "cfwtab_se4" => se4(x, from, to, g("weekly") > 0.5, g("failsafe") > 0.5),
+        "cfwtab_se1" | "cfwtab_se2" | "cfwtab_se3" => se123(x, from, to, g("weekly") > 0.5, id.as_bytes()[id.len() - 1] - b'0'),
         "cfwtab_hhll" => hhll(x, from, to, g("hh").round().max(1.) as usize, g("ll").round().max(1.) as usize, g("long") > 0.5, g("close") > 0.5),
-        "cfwtab_ukr" => ukr(x, from, to, g("bsi").round().max(1.) as usize, g("ll").round().max(1.) as usize),
+        "cfwtab_ukr" => ukr(x, from, to, g("bsi").round().max(0.) as usize, g("ll").round().max(1.) as usize),
         _ => return None,
     })
 }
