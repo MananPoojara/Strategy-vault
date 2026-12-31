@@ -144,13 +144,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|\"On the daily chart, I prefer to see at least four bars making up the formation from 1-3\" (Trading by the Book p.97): point 1 to point 3 at least 4 bars; \"The number two point does not have to be a significant high or low\" (p.371)",
               "E|\"I will enter this market if prices reach one tick higher than the number 2 point\" (TBTB p.80), from the bar after point 3 is confirmed; no fill on a gap over the entry (LoC p.12); a bar reaching point 1 cancels the order",
               "X|\"My stop will be placed one tick lower than the number 3 point\" (TBTB p.80)",
-              STD_X],
+              STD_X,
+              "E|[Options, off by default: Lafferty, Single Stock Futures p.128-131] trendline=1: point 2 must break the prior trend line; stop_point1=1: stop beyond point 1 (\"ideally placed back just beyond the #1 point\", p.130); target_half=1: \"the 50 percent retracement level of that trend\" (p.130-131), replacing the standard exits. [4 trend-line choices] the prior trend starts at the highest high (short side mirrored: lowest low) of the trend_bars = 60 bars before point 1; the line joins it to the latest later swing point (one bar each side); a trade past the line breaks it, no close needed; the 50 % is measured from that start to point 1"],
             "Formation definitions: The Law of Charts (also TNT I-III, By the Minute). Stop and 4-bar minimum: Trading by the Book. The \"major or intermediate turning point / 50% retracement\" context (LoC p.12) is a judgement and is not applied. Daily index/ETF/stock runs are a declared application. [Unstated choices, honest count 7 (R4 #400/#408)] (1) a bar at or below point 1 nullifies the formation and becomes the new point 1 [declared]; (2) point 2 is confirmed by a lower-high bar and a lower-low bar in any order within 3 bars; (3) point 3 is confirmed within 1-2 bars; (4) one tick is the instrument's tick size; (5) the standard exits are [Not from the book]: hold 3 / 5 / 10 bars; (6) trailing stop 2 x Wilder ATR(5) of the previous bar; (7) first up close exit."),
         def!("jr_123_std_s", "1-2-3 high breakout with standard exits · Short", "Law of Charts · 1-2-3 (standard exits)", "Short", LOC,
             &["F|1-2-3 high (Law of Charts p.2-3): point 1 = highest high since the last breakout (a bar at or above it nullifies); point 2 = lowest low after it, confirmed within three bars by a higher high and a higher low bar; point 3 = highest high after point 2 (below point 1), confirmed within two bars by a lower high and a lower low bar; at least 4 bars from 1 to 3",
               "E|Sell one tick below point 2 from the bar after point 3 is confirmed; no fill on a gap through the entry; a bar reaching point 1 cancels the order",
               "X|Stop one tick above point 3 (TBTB p.80, mirror)",
-              STD_X],
+              STD_X,
+              "E|[Options, off by default: Lafferty, Single Stock Futures p.128-131] trendline=1: point 2 must break the prior trend line; stop_point1=1: stop beyond point 1 (\"ideally placed back just beyond the #1 point\", p.130); target_half=1: \"the 50 percent retracement level of that trend\" (p.130-131), replacing the standard exits. [4 trend-line choices] the prior trend starts at the highest high (short side mirrored: lowest low) of the trend_bars = 60 bars before point 1; the line joins it to the latest later swing point (one bar each side); a trade past the line breaks it, no close needed; the 50 % is measured from that start to point 1"],
             "Mirror of jr_123_std_l. Cash-index shorts are hypothetical exposure. [Unstated choices, honest count 6 (R4 #400/#408)] (1) the confirmation of the high formation mirrors the low formation; (2) one tick is the instrument's tick size; (3) the standard exits are [Not from the book]; (4) hold 3 / 5 / 10 bars; (5) trailing stop 2 x Wilder ATR(5) of the previous bar; (6) first down close exit (shorts; first up close for longs)."),
         def!("jr_hook_std_l", "Ross Hook after a 1-2-3 breakout with standard exits · Long", "Law of Charts · Ross Hook (standard exits)", "Long", LOC,
             &["F|[Option cci = 1, off by default] the CCI(30) filter of Trading the Ross Hook p.174-177. CCI rule 2 left out: entering ahead of the hook by the Trader's Trick is not coded",
@@ -314,7 +316,12 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jr_sne_l" | "jr_sne_s" => vec![p("correction", "Wait for a correction bar (1 = TNT I p.231; 0 = By the Minute 1999 recap) ", 1.0, 0.0, 1.0, 1.0), tick()],
         "jr_bb2_l" | "jr_bb2_s" => vec![p("len", "Average and band length (9 = TNT III; 20 = German Band III)", 9.0, 5.0, 30.0, 1.0), p("sd", "Standard deviations", 2.0, 1.0, 3.0, 0.5),
             p("band_exit", "Exit on a reversal bar at the band (1 = book)", 1.0, 0.0, 1.0, 1.0), tick()],
-        "jr_123_std_l" | "jr_123_std_s" | "jr_hook_2tt_l" | "jr_hook_2tt_s" | "jr_rrh_l" | "jr_rrh_s" => std(),
+        "jr_123_std_l" | "jr_123_std_s" => { let mut v = std(); v.extend([
+            p("trendline", "Lafferty p.128-131: 1 = #2 must break the prior trend line", 0.0, 0.0, 1.0, 1.0),
+            p("stop_point1", "Lafferty p.130: 1 = stop beyond point 1, not point 3", 0.0, 0.0, 1.0, 1.0),
+            p("target_half", "Lafferty p.130-131: 1 = exit at a 50 % retracement of the prior trend (replaces the standard exits)", 0.0, 0.0, 1.0, 1.0),
+            p("trend_bars", "Bars before point 1 searched for the start of the prior trend (choice)", 60.0, 5.0, 250.0, 5.0)]); v }
+        "jr_hook_2tt_l" | "jr_hook_2tt_s" | "jr_rrh_l" | "jr_rrh_s" => std(),
         "jr_camel_std_l" | "jr_camel_std_s" => vec![
             p("flat_pct", "[Not from the book] the 15-bar average is flat unless it moved more than this % of price over 3 bars", 0.1, 0.0, 1.0, 0.05),
             p("thirds", "1 = exit a third at the cost-covering level, a third at the objective, trail the last third (p.197); 0 = trail all", 0.0, 0.0, 1.0, 1.0),
@@ -444,9 +451,38 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if id.starts_with("jr_hook_2tt") { lv = second_time(x, d, &lv, &tick); }
             if id.starts_with("jr_rrh") { lv = reverse_hook(x, -d, &formations(x, to, -d, &tick).1, &tick); }
             if id.starts_with("jr_hook_std") && g("cci") >= 0.5 { cci_filter(x, to, d, &mut lv, &tick); }
-            std_trades(x, from, to, d, &lv, hook, g("exit").round() as i64, g("hold").round().max(1.0) as usize, &atr5, &tick)
+            let (mut tg, mut mode) = (Vec::new(), g("exit").round() as i64);
+            if id.starts_with("jr_123") {
+                if g("trendline") >= 0.5 || g("target_half") >= 0.5 { tg = trend_break(x, d, &mut lv, g("trend_bars").round().max(5.0) as usize, g("trendline") >= 0.5); }
+                if g("stop_point1") >= 0.5 { for a in lv.iter_mut().flatten() { a.p3 = a.p1; } }
+                if g("target_half") >= 0.5 { mode = -1; } else { tg.clear(); }
+            }
+            std_trades(x, from, to, d, &lv, hook, mode, g("hold").round().max(1.0) as usize, &atr5, &tick, &tg)
         }
     })
+}
+
+/// Lafferty, Single Stock Futures p.128-131 (R4 #1223): #2 breaks the trend line that ran before #1. The prior trend starts at the
+/// highest high (mirror: lowest low) of the `n` bars before #1; the line joins it to the latest later swing high (above both
+/// neighbours) before #1; broken when a high from #1 to the order bar passes it. Returns the per-bar 50 % retracement target.
+fn trend_break(x: &Ctx, d: f64, lv: &mut [Option<Armed>], n: usize, need_break: bool) -> Vec<f64> {
+    let lo = |i: usize| if d > 0.0 { x.l[i] } else { -x.h[i] };
+    let hi = |i: usize| if d > 0.0 { x.h[i] } else { -x.l[i] };
+    let mut tg = vec![f64::NAN; lv.len()];
+    for k in 0..lv.len() {
+        let Some(a) = lv[k] else { continue };
+        let found = (0..k).rev().find(|&i| lo(i) == a.p1).and_then(|one| {
+            let start = (one.saturating_sub(n)..one).fold(None, |b: Option<usize>, i| if b.is_none_or(|b| hi(i) >= hi(b)) { Some(i) } else { b })?;
+            let second = (start + 1..one).rev().find(|&i| hi(i) > hi(i - 1) && hi(i) > hi(i + 1) && hi(i) < hi(start));
+            let broke = second.is_some_and(|s| {
+                let slope = (hi(s) - hi(start)) / (s - start) as f64;
+                (one..k).any(|i| hi(i) > hi(start) + slope * (i - start) as f64)
+            });
+            (broke || !need_break).then(|| { let half = a.p1 + (hi(start) - a.p1) / 2.0; if d > 0.0 { half } else { -half } })
+        });
+        match found { Some(t) => tg[k] = t, None => lv[k] = None }
+    }
+    tg
 }
 
 /// Camelback (ch.23): orders for bar k come from the bars up to k-1; the stop trails the previous bars' extremes from the bar after entry.
@@ -1285,7 +1321,7 @@ fn cci_filter(x: &Ctx, to: usize, d: f64, lv: &mut [Option<Armed>], tick: &dyn F
 /// Entries from a flat book at the working level + 1 tick (no fill through a gap; a 1-2-3 order is cancelled by a
 /// bar reaching point 1), with the book's initial stop and the user's standard exits.
 #[allow(clippy::too_many_arguments)]
-fn std_trades(x: &Ctx, from: usize, to: usize, d: f64, lv: &[Option<Armed>], hook: bool, mode: i64, hold: usize, atr5: &[f64], tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
+fn std_trades(x: &Ctx, from: usize, to: usize, d: f64, lv: &[Option<Armed>], hook: bool, mode: i64, hold: usize, atr5: &[f64], tick: &dyn Fn(usize) -> f64, tg: &[f64]) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let s = |v: f64| if d > 0.0 { v } else { -v }; // back from the mirrored scale
     let past = |a: f64, b: f64| if d > 0.0 { a <= b } else { a >= b }; // a at or beyond the stop b
@@ -1306,6 +1342,10 @@ fn std_trades(x: &Ctx, from: usize, to: usize, d: f64, lv: &[Option<Armed>], hoo
             }
             if stop.is_finite() && past(o[k], stop) { out.push(trade(p, k, o[k], k, why)); pos = None; continue; }
             if stop.is_finite() && past(if d > 0.0 { l[k] } else { h[k] }, stop) { out.push(trade(p, k, stop, k, why)); pos = None; continue; }
+            if p.tgt.is_finite() && d * (if d > 0.0 { h[k] } else { l[k] } - p.tgt) >= 0.0 {
+                out.push(trade(p, k, if d * (o[k] - p.tgt) > 0.0 { o[k] } else { p.tgt }, k, "target"));
+                pos = None; continue;
+            }
             if mode == 0 && k >= p.e + hold { out.push(trade(p, k, c[k], k, &format!("{hold} bars held"))); pos = None; continue; }
             if mode == 2 && (if d > 0.0 { c[k] > c[k - 1] } else { c[k] < c[k - 1] }) {
                 out.push(trade(p, k, c[k], k, if d > 0.0 { "first up close" } else { "first down close" }));
@@ -1319,10 +1359,14 @@ fn std_trades(x: &Ctx, from: usize, to: usize, d: f64, lv: &[Option<Armed>], hoo
         if !(if d > 0.0 { h[k] >= e } else { l[k] <= e }) { continue; }
         if !hook && (if d > 0.0 { l[k] <= s(a.p1) } else { h[k] >= s(a.p1) }) { continue; } // point 1 reached: cancelled
         let stop = if hook { f64::NAN } else { s(a.p3) - d * tick(k) };
-        let p = Pos { dir: d, e: k, px: e, stop, tgt: f64::NAN, kind: "stop" };
+        let tgt = tg.get(k).copied().unwrap_or(f64::NAN);
+        if tgt.is_finite() && d * (tgt - e) <= 0.0 { continue; } // the entry is already at or past the target
+        let p = Pos { dir: d, e: k, px: e, stop, tgt, kind: "stop" };
         best = e;
         trail = f64::NAN;
         if stop.is_finite() && past(c[k], stop) { out.push(trade(&p, k, stop, k, "initial stop")); continue; }
+        // a buy stop below the target: the bar's high past the target comes after the entry
+        if tgt.is_finite() && d * (if d > 0.0 { h[k] } else { l[k] } - tgt) >= 0.0 { out.push(trade(&p, k, tgt, k, "target")); continue; }
         pos = Some(p);
     }
     if let Some(p) = pos { out.push(open_trade(&p, x, to)); }
@@ -1348,7 +1392,7 @@ mod tests {
         for k in 2..5 { hk[k] = Some(Armed { level: 10.0, p3: f64::NAN, p1: f64::NAN }); }
         let out = second_time(&x, 1.0, &hk, &|_| 0.01);
         assert_eq!((0..h.len()).filter(|&k| out[k].is_some()).collect::<Vec<_>>(), vec![7]);
-        let t = std_trades(&x, 0, h.len() - 1, 1.0, &out, true, 0, 3, &atr(&r, 5), &|_| 0.01);
+        let t = std_trades(&x, 0, h.len() - 1, 1.0, &out, true, 0, 3, &atr(&r, 5), &|_| 0.01, &[]);
         assert!(t.len() == 1 && t[0].legs[0].i == 7 && (t[0].legs[0].px - 10.01).abs() < 1e-9 && t[0].signal_i == t[0].exit_i);
     }
 
@@ -1364,7 +1408,7 @@ mod tests {
             let mut hk = vec![None; h.len()];
             for k in 7..10 { hk[k] = Some(Armed { level: 20.0, p3: f64::NAN, p1: f64::NAN }); }
             let lv = reverse_hook(&x, 1.0, &hk, &|_| 0.01);
-            std_trades(&x, 0, h.len() - 1, -1.0, &lv, false, 0, 3, &atr(&r, 5), &|_| 0.01)
+            std_trades(&x, 0, h.len() - 1, -1.0, &lv, false, 0, 3, &atr(&r, 5), &|_| 0.01, &[])
         };
         let t = run(500.0);
         assert!(t.len() == 1 && t[0].legs[0].i == 12 && (t[0].legs[0].px - 15.99).abs() < 1e-9 && t[0].signal_i == t[0].exit_i, "{:?}", t.iter().map(|t| (t.legs[0].i, t.legs[0].px)).collect::<Vec<_>>());
