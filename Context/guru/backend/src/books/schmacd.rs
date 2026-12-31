@@ -342,7 +342,7 @@ fn pullback_state(h: &[f64], l: &[f64], c: &[f64], line: &[f64], up: &[i8], tol:
 
 /// Bullish divergence on lows `l` and indicator `ind` (call with negated series for bearish): per bar, the stop of a signal.
 /// `zone` finite: first indicator low under it, second above it. `double`: the pair before diverged too (p.172).
-fn divergence(l: &[f64], ind: &[f64], k: usize, zone: f64, inside: bool, double: bool) -> Vec<Option<f64>> {
+pub(crate) fn divergence(l: &[f64], ind: &[f64], k: usize, zone: f64, inside: bool, double: bool) -> Vec<Option<f64>> {
     let mut out = vec![None; l.len()];
     let diverges = |a: usize, b: usize| l[b] < l[a] && ind[b] > ind[a];
     let (mut a, mut a0, mut armed) = (None::<usize>, None::<usize>, None::<usize>);
