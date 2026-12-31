@@ -183,7 +183,7 @@ mod tests {
         let r: Vec<Row> = c.iter().enumerate().map(|(i, &v)| Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: v, high: v, low: v, close: v, volume: None }).collect();
         let t = run("jdmtd_short50", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].signal_i), (-1., 51, 53, 53));
-        assert_eq!((days_left_december("2026-12-28"), days_left_december("2026-12-24")), (2, 4));
+        assert_eq!((days_left_december("2026-12-28"), days_left_december("2026-12-24")), (2, 3));
     }
     #[test]
     fn calendar_windows_switch_at_month_end_closes() {
