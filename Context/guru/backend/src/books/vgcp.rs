@@ -8,7 +8,7 @@ const ID: &str = "vgcp_double_bottom";
 const NOTE: &str = "[1 counted unstated choice (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.29-31, 131-134, 205, 208, 215-217): a downward short-term price trend (up to three months), two minor lows (no lower low about five days either side) within about 5 percent of each other, a buy stop a penny above the highest peak between them, void if price closes below the lower bottom first, a stop a penny below the lower bottom and a 10 percent profit target, not trailed. The distance between the valleys is not a rule, so none is applied. Choice: (1) the downward trend is a first valley closing below the close 20 bars earlier. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { Double, Ascending, Descending, Symmetrical, Rectangle, Triple, PreThrowback, Busted, Ugly, TripleTop }
+enum Kind { Double, Ascending, Descending, Symmetrical, Rectangle, Triple, PreThrowback, Busted, Ugly, TripleTop, Throwback, PreBottom }
 
 /// (id, pattern, name, pattern rule, entry rule, exit rule, counted choices)
 const CARDS: &[(&str, Kind, &str, &str, &str, &str, u8)] = &[
@@ -48,12 +48,22 @@ const CARDS: &[(&str, Kind, &str, &str, &str, &str, u8)] = &[
         "F|\"Price bottoms at A and then bounces to form a higher bottom, B (at least 5 percent higher)\" (PDF p.135)",
         "E|A close above the peak between the two bottoms confirms (PDF p.135); bought at the next open",
         "X|Stop a penny below the pattern bottom and a 10 percent target, the basic setup's (PDF pp.205, 215)", 3),
+    ("vgcp_throwback", Kind::Throwback, "Bulkowski throwback buy: double bottom breaks out, returns, then recovers",
+        "F|A double bottom breaks out (close above the peak between) and price returns to that price within 30 days (PDF pp.232-233)",
+        "E|\"Wait for a throwback. After the throwback completes, take a position\": option C, a close above the highest peak between breakout and throwback low (A: close above the pattern top; B: buy stop above the latest minor high) (PDF pp.232-233)",
+        "X|Stop a penny below the throwback low; 10 percent target", 4),
+    ("vgcp_double_bottom_prethrowback", Kind::PreBottom, "Bulkowski double bottom before the throwback: three higher closes, buy stop, trail under each low",
+        "F|A double bottom and three higher closes in the three days before the breakout, else no trade (PDF pp.234-235)",
+        "E|\"Place a buy stop at the confirmation price\" (PDF p.235)",
+        "X|\"Place a stop below the prior candle's low. Trail the stop higher by raising it each day as a higher low appears\" (PDF pp.235-236)", 1),
 ];
 
 fn note(id: &str) -> &'static str {
     match id {
         ID => NOTE,
         "vgcp_triple_bottom" => "[3 counted unstated choices (R4 #1278); UNVERIFIED, no card-level book table] (1) near the same price = within 5 percent, the double bottom's figure; (2) downward trend = the first valley closes below the close 20 bars before; (3) the order stands until it fills, a close falls below the pattern or a newer pattern replaces it. Minor low = about five days (printed). Stop and target on one day: the stop.",
+        "vgcp_throwback" => "[4 counted unstated choices; UNVERIFIED, no book table] (1) downward trend = the first valley closes below the close 20 bars before; (2) option C as the default, which the page says often does best (for ascending triangles); (3) the page prints no stop: a penny below the throwback low; (4) no profit exit: the basic setup's 10 percent target. 30 days are calendar days. A close below the pattern drops the setup. Options A and C buy the next open. Stop and target on one day: the stop.",
+        "vgcp_double_bottom_prethrowback" => "[1 counted unstated choice; UNVERIFIED, no book table] (1) downward trend = the first valley closes below the close 20 bars before. The stop counts if the entry day trades below it, though daily bars do not give the order. Options: a bar two or more times the average height of the prior 20 raises the stop to a penny below its middle; sell at the close of day four (PDF p.236).",
         "vgcp_busted_down" => "[4 counted unstated choices (R4 #1278); UNVERIFIED] (1) flat = within 2 percent, sloping = more; (2) a triangle or rectangle is the last two minor highs and two minor lows, alternating, and a triple top the last three highs within that tolerance; (3) downward breakout = a close below the lowest low of the pattern; (4) the page prints no profit exit: the basic setup's 10 percent target. Stop and target on one day: the stop.",
         "vgcp_ugly_double_bottom" => "[3 counted unstated choices (R4 #1278); UNVERIFIED] (1) stop and target taken from the basic setup, the page printing none; (2) downward trend = the first valley closes below the close 20 bars before; (3) entry at the open after the confirming close. Stop and target on one day: the stop.",
         _ => "[3 counted unstated choices (R4 #1278); UNVERIFIED, no card-level book table] (1) flat = the two pivots within 2 percent, sloping = more than that; (2) the pattern is the last two minor highs and the last two minor lows, alternating, its lines drawn through them; (3) the order stands until it fills, a close falls below the pattern, the falling line meets the bottom or a newer pattern replaces it. Minor high and low = about five days (printed). Stop and target on one day: the stop.",
@@ -74,6 +84,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let k = kind(id)?;
     if k == Kind::PreThrowback { return Some(vec![]); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if k == Kind::Throwback { return Some(vec![p("confirm", "Throwback done: 1 = close above the pattern top (A), 2 = buy stop above the latest minor high (B), 3 = close above the peak before the low (C)", 3., 1., 3., 1.)]); }
+    if k == Kind::PreBottom { return Some(vec![
+        p("tall", "Tall bar (2x the 20-bar average height): stop a penny below its middle (PDF p.236; 1 = on)", 0., 0., 1., 1.),
+        p("day4", "Sell at the close of the fourth day (PDF p.236; 1 = on)", 0., 0., 1., 1.),
+    ]); }
     Some(vec![
         p("target", "Profit target, percent (printed 10)", 10., 5., 20., 5.),
         p("stop5", "Stop 5 percent below the buy price instead of the pattern bottom (PDF p.216; 1 = on)", 0., 0., 1., 1.),
@@ -140,6 +155,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let k = kind(id)?;
     if from >= to || to >= x.r.len() { return None; }
     let g = |key: &str, def: f64| p.get(key).copied().unwrap_or(def);
+    if k == Kind::Throwback || k == Kind::PreBottom { return Some(after_bottom(k, x, from, to, &g)); }
     let pre = k == Kind::PreThrowback;
     let target = if pre { 0.05 } else { g("target", 10.) / 100. };
     let (stop5, skip5, trail) = (g("stop5", 0.) >= 0.5, g("skip5", 0.) >= 0.5, g("trail", 0.) >= 0.5);
@@ -219,6 +235,82 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// The two setups of ch.20 on a double bottom: after the throwback, and before it.
+fn after_bottom(k: Kind, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) -> f64) -> Vec<Trade> {
+    let tb = k == Kind::Throwback;
+    let (confirm, tall, day4) = (g("confirm", 3.).round() as u8, g("tall", 0.) >= 0.5, g("day4", 0.) >= 0.5);
+    let day = |i: usize| crate::books::cbpst::day_number(&x.r[i].date);
+    let w = 5usize;
+    let (mut hs, mut ls): (Vec<usize>, Vec<usize>) = (vec![], vec![]);
+    let mut armed: Option<(usize, Pat)> = None; // armed bar, double bottom not yet broken out
+    let mut out_of: Option<(usize, Pat, usize, bool)> = None; // breakout bar, pattern, lowest bar since, returned to the breakout price
+    let mut next_open: Option<(usize, f64)> = None; // signal bar, stop
+    let mut pos: Option<Open> = None;
+    let mut out: Vec<Trade> = Vec::new();
+    let mk = |o: &Open, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: o.e, px: o.px, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: if tb && confirm != 2 { "open" } else { "stop" }, signal_i: o.sig, open, exits: vec![] };
+    for t in from..=to {
+        let mut enter: Option<(f64, f64, usize)> = None; // fill, stop, signal bar
+        if let Some(o) = &pos {
+            let hit = if x.o[t] <= o.stop { Some((x.o[t], "stop")) } else if x.o[t] >= o.tgt { Some((x.o[t], "target")) } else if x.l[t] <= o.stop { Some((o.stop, "stop")) }
+                else if x.h[t] >= o.tgt { Some((o.tgt, "target")) } else if day4 && t >= o.e + 3 { Some((x.c[t], "day four")) } else { None };
+            if let Some((px, why)) = hit { out.push(mk(o, t, px, why, false)); pos = None; }
+        } else if let Some((sig, stop)) = next_open.take() {
+            if x.o[t] > stop { enter = Some((x.o[t], stop, sig)); }
+        } else if tb && confirm == 2 {
+            if let Some((brk, _, low, true)) = out_of {
+                if let Some(&m) = hs.last().filter(|&&m| m >= brk) {
+                    let level = x.h[m] + PENNY;
+                    if x.h[t] >= level { enter = Some((x.o[t].max(level), x.l[low] - PENNY, brk)); out_of = None; }
+                }
+            }
+        } else if !tb {
+            if let Some((sig, pat)) = armed {
+                let level = pat.level(t);
+                if x.h[t] >= level {
+                    armed = None;
+                    if t >= 4 && (t - 3..t).all(|i| x.c[i] > x.c[i - 1]) { enter = Some((x.o[t].max(level), x.l[t - 1] - PENNY, sig)); }
+                }
+            }
+        }
+        if let Some((fill, stop, sig)) = enter {
+            let o = Open { e: t, px: fill, stop, tgt: if tb { fill * 1.1 } else { f64::MAX }, sig };
+            if x.l[t] <= stop { out.push(mk(&o, t, stop, "stop", false)); }
+            else if x.h[t] >= o.tgt { out.push(mk(&o, t, o.tgt, "target", false)); }
+            else { pos = Some(o); }
+        }
+        // the pre-throwback stop moves at the close, for the next bar
+        if let Some(o) = pos.as_mut().filter(|_| !tb) {
+            o.stop = o.stop.max(x.l[t] - PENNY);
+            if tall && t >= 20 && x.h[t] - x.l[t] >= 2. * (t - 20..t).map(|i| x.h[i] - x.l[i]).sum::<f64>() / 20. { o.stop = o.stop.max((x.h[t] + x.l[t]) / 2. - PENNY); }
+        }
+        if armed.is_some_and(|(_, pat)| x.c[t] < pat.bottom) { armed = None; }
+        if let Some((brk, pat, low, returned)) = out_of.as_mut() {
+            if x.l[t] < x.l[*low] || *low == *brk { *low = t; }
+            *returned |= x.l[t] <= pat.top && day(t) - day(*brk) <= 30;
+            if x.c[t] < pat.bottom || (!*returned && day(t) - day(*brk) > 30) { out_of = None; }
+            else if *returned && confirm != 2 {
+                let level = if confirm == 1 { pat.top } else { (*brk..=*low).map(|i| x.h[i]).fold(f64::MIN, f64::max) };
+                if x.c[t] > level { if pos.is_none() { next_open = Some((t, x.l[*low] - PENNY)); } out_of = None; }
+            }
+        }
+        if tb { if let Some((_, pat)) = armed { if x.c[t] > pat.top { out_of = Some((t, pat, t, false)); armed = None; } } }
+        if t >= from + 2 * w {
+            let m = t - w;
+            let low = (m - w..m).all(|i| x.l[i] > x.l[m]) && (m + 1..=t).all(|i| x.l[i] >= x.l[m]);
+            if (m - w..m).all(|i| x.h[i] < x.h[m]) && (m + 1..=t).all(|i| x.h[i] <= x.h[m]) { hs.push(m); }
+            if low {
+                ls.push(m);
+                if let Some(pat) = detect(Kind::Double, x, &hs, &ls) {
+                    let broken = (pat.i..=t).any(|i| x.c[i] < pat.bottom || if tb { x.c[i] > pat.top } else { x.h[i] >= pat.level(i) });
+                    if !broken && pos.is_none() { armed = Some((t, pat)); }
+                }
+            }
+        }
+    }
+    if let Some(o) = &pos { out.push(mk(o, to, x.c[to], "open", true)); }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -269,5 +361,15 @@ mod tests {
         // the rectangle breaks down under 10 percent, then closes above its top
         assert!(first("vgcp_busted_down", &[20., 30., 25., 30., 25., 30., 24., 33.]).is_some_and(|v| v > 30.1));
         assert_eq!(first("vgcp_busted_down", &[20., 30., 25., 30., 25., 30., 20., 33.]), None);
+    }
+    #[test]
+    fn double_bottom_before_and_after_the_throwback() {
+        // breakout through 24.1, up to 26, back to 23.9, then up
+        let p = [30., 20., 24., 20.4, 26., 23.9, 30.];
+        let entry = |confirm: f64| { let r = path(&p); let q: Params = [("confirm".to_string(), confirm)].into_iter().collect(); run("vgcp_throwback", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &q).unwrap()[0].legs[0].px };
+        assert!(entry(1.) < 25. && entry(2.) > 26. && entry(3.) > 26., "{} {} {}", entry(1.), entry(2.), entry(3.));
+        assert!(first("vgcp_double_bottom_prethrowback", &[30., 20., 24., 20.4, 30.]).is_some());
+        // no three higher closes before the breakout: no trade
+        assert_eq!(first("vgcp_double_bottom_prethrowback", &[30., 20., 24., 20.4, 22., 21.5, 30.]), None);
     }
 }
