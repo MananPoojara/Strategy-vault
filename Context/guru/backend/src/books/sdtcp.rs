@@ -135,7 +135,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Wait for the prices to close above the retracement level at C\" (p.252)",
             "X|\"Place a 'stop' order below the 'swing low' prior to the retracement level\" (p.252)"], SEA),
     ];
-    v.extend(min::catalogue());
+    v.extend(min::cards());
     v
 }
 

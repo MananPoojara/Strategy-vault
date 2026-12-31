@@ -11,7 +11,7 @@ const FLOOR: &str = "[Declared readings] Pivot PP = (H+L+C)/3 of the prior sessi
 const HOUR: &str = "[Declared readings] First-hour range = the first 60 minutes (15 and 30 also named on p.48, setting range); PP, R1, S1 from its high, low and close. Three counted choices: (1) a strong (weak) market = a one-minute close above the first-hour high (below its low), first of the two; (2) the pullback is bought (sold) by a limit at PP from the next minute; (3) no stop is printed for this form, so it ends at the last minute's close if R1 (S1) is not reached. The breakout form of the p.49 example (targets R2, R3, stop a few ticks under PP) is not coded.";
 const ZONE: &str = "[Declared readings] PP = (H+L+C)/3 and DR = H-L of the prior session; support S1 = PP-0.5DR to 0.618DR, resistance the mirror. Four counted choices: (1) the order sits at the near edge of the band (0.5; setting entry 0.618 = far edge); (2) the exit is the near edge of the opposite band (setting target); (3) both sides, whichever level trades first after price was inside them, one trade a day; (4) no stop is printed, so it ends at the last minute's close. The page's zone-probability study of open and close is not coded.";
 
-pub fn catalogue() -> Vec<StrategyDef> {
+pub fn cards() -> Vec<StrategyDef> {
     let d = |id, name, rules, notes| StrategyDef { id, name, group: "Duddella Trade Chart Patterns", session: 0, dir: "Both", status: Status::Live,
         needs_volume: false, needs_vix: false, needs_series: &[], book: "sdtcp", rules, notes, claim: None };
     vec![
