@@ -2267,7 +2267,7 @@ fn rsi_rotation<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &
                     let why = if s == 0. { Some("score 50 - RSI is zero".to_string()) }
                         else if s * pl.dir < 0. { Some(format!("score 50 - RSI changed sign ({s:.1})")) }
                         else if !top[k].contains(&a) { Some(format!("score {s:.1}: rank below 5")) } else { None };
-                    if let Some(why) = why { pl.x = k + 1; pl.xo = true; pl.xwhy = format!("{why} at the close of {}", x.r[k].date); continue; }
+                    if let Some(why) = why { let (xi, gone) = m.exit_at(a, k + 1); pl.x = xi; pl.xo = !gone; pl.xwhy = format!("{why} at the close of {}", x.r[k].date); continue; }
                 }
                 if k == m.last[a] && m.exit_at(a, k + 1).1 { pl.x = k; pl.xo = false; pl.xwhy = "the stock's price file ends".into(); continue; }
                 still.push((j, a));
