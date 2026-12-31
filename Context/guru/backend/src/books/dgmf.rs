@@ -731,12 +731,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ma = sma(c, u("ma")); let pts = g("pts"); let off = g("off");
             let llv15 = llv(c, u("llv"));
             let hh_ll = hhv(&llv15, u("llv"));
-            let el = if id == "dgmf_200dma_1pt" { bools(n, |i| fin(ma[i]) && c[i] >= ma[i] + pts) } else { no.clone() };
+            let el = if id == "dgmf_200dma_1pt" { bools(n, |i| fin(ma[i]) && c[i] >= ma[i] + x.dollars(i, pts)) } else { no.clone() };
             let xl = if id == "dgmf_200dma_1pt" {
                 let hh = hhv(c, u("hhv")); let fr = g("frac");
                 bools(n, |i| i >= 1 && ((fin(llv15[i - 1]) && c[i] <= llv15[i - 1] - off) || (fin(hh[i]) && c[i] <= fr * hh[i])))
             } else { no.clone() };
-            let es = bools(n, |i| fin(ma[i]) && c[i] <= ma[i] - pts);
+            let es = bools(n, |i| fin(ma[i]) && c[i] <= ma[i] - x.dollars(i, pts));
             let xs = bools(n, |i| fin(hh_ll[i]) && c[i] >= hh_ll[i] + off);
             (Sig { el, xl, es, xs }, close)
         }
@@ -790,7 +790,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "dgmf_ma200_2vol" => {
             let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(NAN)).collect();
             let ma = sma(c, u("ma")); let va = sma(&v, u("ma"));
-            let ok = |i: usize| i >= 5 && fin(ma[i - 5]) && c[i] > 5. && v[i] > 2. * va[i];
+            let ok = |i: usize| i >= 5 && fin(ma[i - 5]) && x.printed(i, c[i]) > 5. && v[i] > 2. * va[i];
             let el = bools(n, |i| ok(i) && c[i] > ma[i] && c[i - 5] < ma[i - 5]); let es = bools(n, |i| ok(i) && c[i] < ma[i] && c[i - 5] > ma[i - 5]);
             (Sig { xl: es.clone(), xs: el.clone(), el, es }, close)
         }
@@ -805,7 +805,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "dgmf_high60_trail" => {
             let k = u("n"); let filt = g("filt") >= 0.5; let prev = back(&hhv(h, if filt || g("prior") >= 0.5 { k } else { k - 1 }), 1); let top = hhv(h, k); let tr = 1. - g("trail") / 100.;
             let (fa, sl, w13, w34) = (ema(c, 12), ema(c, 26), wma(c, 13), wma(c, 34));
-            let ok = |i: usize| { let y = fa[i] - sl[i]; y > 0. && y > fa[i - 1] - sl[i - 1] && c[i] > w13[i] && c[i] > w34[i] && x.r[i].volume.map_or(false, |v| v * c[i] > 250_000.) };
+            let ok = |i: usize| { let y = fa[i] - sl[i]; y > 0. && y > fa[i - 1] - sl[i - 1] && c[i] > w13[i] && c[i] > w34[i] && x.r[i].volume.map_or(false, |v| v * x.printed(i, c[i]) > 250_000.) };
             let el = bools(n, |i| i >= 1 && c[i] > prev[i] && c[i - 1] < prev[i] && h[i] == top[i] && (!filt || ok(i)));
             let mut xl = vec![false; n]; let mut peak = NAN;
             // the trail follows the highest close since the entry bar (p.135 tool works off closes)

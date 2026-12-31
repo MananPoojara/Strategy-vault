@@ -86,7 +86,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let arm = armed || beyond;
                 let mut ns = stop;
                 if arm {
-                    if dd > 0.0 { ns = ns.max(ep).max(x.l[k] - tick); } else { ns = ns.min(ep).min(x.h[k] + tick); }
+                    if dd > 0.0 { ns = ns.max(ep).max(x.l[k] - x.dollars(k, tick)); } else { ns = ns.min(ep).min(x.h[k] + x.dollars(k, tick)); }
                 }
                 pos = Some((dd, ei, ep, ns, arm));
             }
@@ -94,7 +94,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if k == to { break; }
         let s = signal(&d, &w, k, ob, sect);
         if s != 0 && pos.is_none() {
-            let (lvl, stop) = if s > 0 { (x.h[k] + tick, x.l[k] - tick) } else { (x.l[k] - tick, x.h[k] + tick) };
+            let (lvl, stop) = if s > 0 { (x.h[k] + x.dollars(k, tick), x.l[k] - x.dollars(k, tick)) } else { (x.l[k] - x.dollars(k, tick), x.h[k] + x.dollars(k, tick)) };
             pend = Some((s, lvl, stop));
         }
     }

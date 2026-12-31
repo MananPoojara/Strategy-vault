@@ -342,7 +342,7 @@ fn pullback_state(h: &[f64], l: &[f64], c: &[f64], line: &[f64], up: &[i8], tol:
 
 /// Bullish divergence on lows `l` and indicator `ind` (call with negated series for bearish): per bar, the stop of a signal.
 /// `zone` finite: first indicator low under it, second above it. `double`: the pair before diverged too (p.172).
-fn divergence(l: &[f64], ind: &[f64], k: usize, zone: f64, inside: bool, double: bool) -> Vec<Option<f64>> {
+pub(crate) fn divergence(l: &[f64], ind: &[f64], k: usize, zone: f64, inside: bool, double: bool) -> Vec<Option<f64>> {
     let mut out = vec![None; l.len()];
     let diverges = |a: usize, b: usize| l[b] < l[a] && ind[b] > ind[a];
     let (mut a, mut a0, mut armed) = (None::<usize>, None::<usize>, None::<usize>);
@@ -423,8 +423,14 @@ fn osc_signals(id: &str, x: &Ctx, sup: &[f64], res: &[f64], g_: &dyn Fn(&str) ->
     let zoned = (id == "schmacd_rsi_div" || id == "schmacd_stoch_div") && g_("zone") >= 0.5;
     let (lo, hi) = if id == "schmacd_rsi_div" { (30.0, 70.0) } else { (20.0, 80.0) };
     let double = id == "schmacd_mhist_div" && g_("double") >= 0.5;
-    let up = divergence(&x.l, &ind, k, if zoned { lo } else { f64::NAN }, true, double);
-    let down = divergence(&neg(&x.h), &neg(&ind), k, if zoned { -hi } else { f64::NAN }, id != "schmacd_rsi_div", double);
+    // R4 #1363: Elder's peaks (rows 2171/2172) = the histogram crosses zero between them; off by default
+    let (up, down) = if id == "schmacd_mhist_div" && g_("zero") >= 0.5 {
+        use crate::books::elcim_opt::bear_div;
+        (bear_div(&neg(&ind), &neg(&x.l)).into_iter().map(|v| v.map(|l| -l)).collect::<Vec<_>>(), bear_div(&ind, &x.h).into_iter().map(|v| v.map(|h| -h)).collect())
+    } else {
+        (divergence(&x.l, &ind, k, if zoned { lo } else { f64::NAN }, true, double),
+         divergence(&neg(&x.h), &neg(&ind), k, if zoned { -hi } else { f64::NAN }, id != "schmacd_rsi_div", double))
+    };
     for t in 0..n {
         if let Some(stop) = up[t] { sig[t] = Some((sig_open(1.0, stop), 0.0)); }
         else if let Some(stop) = down[t] { sig[t] = Some((sig_open(-1.0, -stop), 0.0)); }
@@ -781,7 +787,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "schmacd_climax" => return Some(vec![vol(100.), p("days", "Closes in a row in the run", 8., 2., 20., 1.), k()]),
         "schmacd_common_gap" => return Some(vec![k(), p("len", "Days of the volume average", 20., 5., 100., 1.), p("more", "Volume increase still allowed, percent", 0., 0., 100., 5.), p("confirm", "0 = support / resistance break, 1 = 1-2-3 reversal", 0., 0., 1., 1.)]),
         "schmacd_macd_div" => return Some(vec![k(), p("osc", "1 = 5-day less 10-day simple average instead of MACD (Rotella pdf 251)", 0., 0., 1., 1.)]),
-        "schmacd_mhist_div" => return Some(vec![k(), p("double", "1 = double divergence only (p.163)", 0., 0., 1., 1.)]),
+        "schmacd_mhist_div" => return Some(vec![k(), p("double", "1 = double divergence only (p.163)", 0., 0., 1., 1.),
+            p("zero", "1 = Elder's form: the histogram crosses zero between the two peaks, stop at the latest extreme (Come Into My Trading Room pp.106-107); swing strength and double are then not used", 0., 0., 1., 1.)]),
         "schmacd_rank" => return Some(vec![k(), p("days", "Days a breakout, RSI cross or divergence keeps its points (book silent)", 1., 1., 20., 1.)]),
         "schmacd_rsi_levels" => return Some(vec![k(), p("len", "RSI days (14; 9, 25, 7 named)", 14., 2., 50., 1.), p("lo", "Lower line (30; bear 20, bull 40)", 30., 5., 50., 5.), p("hi", "Upper line (70; bear 60, bull 80)", 70., 50., 95., 5.)]),
         "schmacd_rsi_div" => return Some(vec![k(), p("len", "RSI days (9 in the example)", 9., 2., 50., 1.), p("zone", "1 = first bottom below 30 and second above it; sells: first top above 70 (p.169-170)", 0., 0., 1., 1.)]),

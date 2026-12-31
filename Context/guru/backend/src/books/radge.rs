@@ -219,8 +219,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 if cur.is_none() && i < to && i >= 1 && e[i].is_finite() && e[i - 1].is_finite() && h[i] > l[i] {
                     let q = 0.25 * (h[i] - l[i]);
-                    if e[i] > e[i - 1] && c[i] - l[i] <= q { pend = Some((1., r8(h[i] + tick), r8(l[i] - tick))); }
-                    else if e[i] < e[i - 1] && h[i] - c[i] <= q { pend = Some((-1., r8(l[i] - tick), r8(h[i] + tick))); }
+                    if e[i] > e[i - 1] && c[i] - l[i] <= q { pend = Some((1., r8(h[i] + x.dollars(i, tick)), r8(l[i] - x.dollars(i, tick)))); }
+                    else if e[i] < e[i - 1] && h[i] - c[i] <= q { pend = Some((-1., r8(l[i] - x.dollars(i, tick)), r8(h[i] + x.dollars(i, tick)))); }
                 }
             }
             if let Some((mut t, _)) = cur { t.exit_i = to; t.exit_px = c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }

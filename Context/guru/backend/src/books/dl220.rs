@@ -54,10 +54,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         // orders placed at the close of day d-1 from the alert on days d-2 and d-1
         let (t, y) = (d - 1, d - 2);
         if x.l[t] > ema[t] && x.l[y] > ema[y] {
-            let lv = x.h[t].max(x.h[y]) + off;
+            let lv = x.h[t].max(x.h[y]) + x.dollars(t, off);
             if x.o[d] >= lv { pos = Some((1.0, d, x.o[d])); } else if x.h[d] >= lv { pos = Some((1.0, d, lv)); }
         } else if x.h[t] < ema[t] && x.h[y] < ema[y] {
-            let lv = x.l[t].min(x.l[y]) - off;
+            let lv = x.l[t].min(x.l[y]) - x.dollars(t, off);
             if x.o[d] <= lv { pos = Some((-1.0, d, x.o[d])); } else if x.l[d] <= lv { pos = Some((-1.0, d, lv)); }
         }
     }

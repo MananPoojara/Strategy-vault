@@ -325,6 +325,8 @@ pub struct Ctx<'a> {
     /// The benchmark's close aligned by date (NaN where it has no bar) and its own 63-day simple moving average aligned the same way
     /// (computed on the benchmark's own bars, so gaps in this ticker do not change it); used by the beta-trend card (atm01_beta, Q479).
     pub bench_c: Vec<f64>,
+    /// The benchmark's high and low aligned by date (NaN where it has no bar), for an index swing chart (books/rvpnf.rs).
+    pub bench_hl: Vec<(f64, f64)>,
     pub bench_ma63: Vec<f64>,
     /// Trusted market of a server-qualified native stock (set only by the server from catalogue evidence; None for
     /// index/ETF series). Used for the instrument's real tick in stock runs: NSE 0.05 INR, US 0.01 USD.
@@ -433,6 +435,10 @@ impl<'a> Ctx<'a> {
                 let at: std::collections::HashMap<&str, f64> = bench.iter().zip(hv(&bc, 100)).map(|(b, d)| (b.date.as_str(), d)).collect();
                 r.iter().map(|x| at.get(x.date.as_str()).copied().unwrap_or(f64::NAN)).collect()
             },
+            bench_hl: {
+                let at: std::collections::HashMap<&str, (f64, f64)> = bench.iter().map(|b| (b.date.as_str(), (b.high, b.low))).collect();
+                r.iter().map(|x| at.get(x.date.as_str()).copied().unwrap_or((f64::NAN, f64::NAN))).collect()
+            },
             bench_c: {
                 let at: std::collections::HashMap<&str, f64> = bench.iter().map(|b| (b.date.as_str(), b.close)).collect();
                 r.iter().map(|x| at.get(x.date.as_str()).copied().unwrap_or(f64::NAN)).collect()
@@ -456,6 +462,11 @@ impl<'a> Ctx<'a> {
             r,
         }
     }
+    /// A price or price difference of bar `i` in the stored (printed) dollars: what price floors, dollar amounts and
+    /// dollar volume read on a stock whose earlier bars are adjusted for a payout (R4 #1342). Elsewhere it is `v`.
+    pub fn printed(&self, i: usize, v: f64) -> f64 { crate::baskets::stored_price(&self.r[i], v) }
+    /// A fixed dollar amount of the book, as it reads on bar `i`'s adjusted prices (R4 #1342).
+    pub fn dollars(&self, i: usize, amount: f64) -> f64 { amount / self.printed(i, 1.0) }
     /// Real execution tick of a native stock: NSE 0.05 INR, US decimal 0.01 USD (None = not a native stock).
     /// Adaptation: the Connors books used 1/8-dollar stock ticks.
     pub fn stock_tick(&self) -> Option<f64> {
@@ -1173,6 +1184,7 @@ const CLOSE_EXITS: &[(&str, &[&str])] = &[
     ("calendar day 2 of the next month", &["dhankar_india_tom"]),
     ("close", &["ukalm_day_of_week"]),
     ("close below the lowest close", &["kbttm_donchian32"]),
+    ("close back through the 3x3", &["drepo_double_repo_failure"]),
     ("close beyond the .618 level", &["drepo_double_repo"]),
     ("close beyond the mean", &["whqcci_quad"]),
     ("close inside the bands", &["msftp_plan2_idrb_bollinger"]),
@@ -1289,6 +1301,9 @@ const RECOUNT: &[(&str, &str)] = &[
     ("ttdms_dmi_adx", "5: length 14; stop at the crossover bar; three rises; ADX as a mean; fill"),
     ("lhqi_ma30_5", "5: cross on closes; average includes the day; exits before entries; wait for the next cross; fill"),
     ("gibson_shen_spread", "5: percentile window; 192-month warm-up; earnings lag; bill series; fill"),
+    ("elcim_naked_write", "3: the 26-week average as the change-of-trend level and strike; tight-band test; month window"),
+    ("elcim_plan_a", "3: average downside swing; weekly close marks the stock; next-open fill"),
+    ("elcim_reversal_put", "3: divergence peaks as zero-line stretches; how cheap the put must be; month"),
     ("rvsw_long_tail_put", "3: box scale; strike at or below the close; held to expiry"),
     ("tywew_credit_spread", "4: how support / resistance is drawn; its 25-session window; sideways test; entry day"),
     ("tywew_naked_put", "4: how support is drawn; its 20-session window; entry day; IV percentile filter left out"),

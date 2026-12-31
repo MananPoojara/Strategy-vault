@@ -476,7 +476,7 @@ fn day90(e: &[f64; 8]) -> f64 {
 pub fn stock_series(cat: &crate::baskets::Catalogue) -> Vec<(&'static str, BTreeMap<String, f64>)> {
     let mut t = Tally::new();
     for m in cat.members("us_sp500_past") {
-        if let Ok(r) = cat.ranking_rows(&m.key) { add_stock(&mut t, &r); }
+        if let Ok(r) = cat.adjusted_rows(&m.key) { add_stock(&mut t, &r); }
     }
     let pick = |f: &dyn Fn(&[f64; 8]) -> Option<f64>| t.iter().filter_map(|(d, e)| f(e).map(|v| (d.clone(), v))).collect::<BTreeMap<_, _>>();
     let all = [
@@ -1161,7 +1161,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if !r[i].is_finite() { continue; }
                 if r[i] > 70.0 { peak = peak.max(r[i]); }
                 if r[i] < 50.0 { peak = 0.0; }
-                order = (peak > 0.0 && r[i] <= peak - drop && x.c[i] > t[i]).then(|| x.h[i] + tick);
+                order = (peak > 0.0 && r[i] <= peak - drop && x.c[i] > t[i]).then(|| x.h[i] + x.dollars(i, tick));
             }
             finish(&mut out, cur, x, to);
             out
@@ -1317,8 +1317,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if i == to { break; }
                 buy = None; sell = None;
                 if i >= 1 {
-                    if x.l[i] < x.l[i - 1] && x.h[i] < x.h[i - 1] && x.c[i] < x.o[i] { buy = Some(x.h[i] + off); }
-                    if x.h[i] > x.h[i - 1] && x.l[i] > x.l[i - 1] && x.c[i] > x.o[i] { sell = Some(x.l[i] - off); }
+                    if x.l[i] < x.l[i - 1] && x.h[i] < x.h[i - 1] && x.c[i] < x.o[i] { buy = Some(x.h[i] + x.dollars(i, off)); }
+                    if x.h[i] > x.h[i - 1] && x.l[i] > x.l[i - 1] && x.c[i] > x.o[i] { sell = Some(x.l[i] - x.dollars(i, off)); }
                 }
                 xs = cur.as_ref().map(|t| if t.dir > 0.0 { x.l[i] } else { x.h[i] });
             }

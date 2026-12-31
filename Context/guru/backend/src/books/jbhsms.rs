@@ -300,9 +300,9 @@ pub fn fri_mon(x: &Ctx, from: usize, to: usize, pen: f64, stop_pct: f64, stop_pt
             continue;
         }
         let d = if x.c[s] > x.o[s] { 1.0 } else { -1.0 };
-        let lvl = if d > 0.0 { x.h[s] + pen } else { x.l[s] - pen };
+        let lvl = if d > 0.0 { x.h[s] + x.dollars(s, pen) } else { x.l[s] - x.dollars(s, pen) };
         if let Some(px) = stop_fill(x, i, d, lvl) {
-            sl = if stop_pts > 0.0 { px - d * stop_pts } else if stop_pct > 0.0 { px * (1.0 - d * stop_pct / 100.0) } else { f64::NAN };
+            sl = if stop_pts > 0.0 { px - d * x.dollars(i, stop_pts) } else if stop_pct > 0.0 { px * (1.0 - d * stop_pct / 100.0) } else { f64::NAN };
             let t = new_trade(d, i, px, "stop", s);
             if sl.is_finite() && hit_after_entry(x, i, d, lvl, sl) { out.push(finish(t, i, sl, i, "Stop loss (entry day)")); }
             else { cur = Some(t); }

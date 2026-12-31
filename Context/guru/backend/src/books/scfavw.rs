@@ -48,7 +48,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if s > 0. && le(l[t], stop) { let px = o[t].min(stop); pos.exit(t, px, "below the swing bottom"); pos.enter(-1., t, px, "stop"); entered = true; }
             else if s < 0. && ge(h[t], stop) { let px = o[t].max(stop); pos.exit(t, px, "above the swing top"); pos.enter(1., t, px, "stop"); entered = true; }
             else if s == 0. {
-                let (bu, se) = (top + tk, bot - tk);
+                let (bu, se) = (top + x.dollars(t, tk), bot - x.dollars(t, tk));
                 let (hu, hd) = (top.is_finite() && ge(h[t], bu), bot.is_finite() && le(l[t], se));
                 if hu && (!hd || high_first(o[t], h[t], l[t])) { pos.enter(1., t, o[t].max(bu), "stop"); entered = true; }
                 else if hd { pos.enter(-1., t, o[t].min(se), "stop"); entered = true; }
@@ -70,10 +70,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         cw = (cw.0.max(h[t]), cw.1.min(l[t]));
         // 3. the protective stop for the next day
         let s = pos.side();
-        if s > 0. && (entered || (new_bot && !stop.is_finite())) { stop = bot - tk; }
-        else if s > 0. && new_bot { stop = stop.max(bot - tk); }
-        else if s < 0. && (entered || (new_top && !stop.is_finite())) { stop = top + tk; }
-        else if s < 0. && new_top { stop = stop.min(top + tk); }
+        if s > 0. && (entered || (new_bot && !stop.is_finite())) { stop = bot - x.dollars(t, tk); }
+        else if s > 0. && new_bot { stop = stop.max(bot - x.dollars(t, tk)); }
+        else if s < 0. && (entered || (new_top && !stop.is_finite())) { stop = top + x.dollars(t, tk); }
+        else if s < 0. && new_top { stop = stop.min(top + x.dollars(t, tk)); }
         else if s == 0. { stop = f64::NAN; }
     }
     Some(pos.done(to, x.c[to]))

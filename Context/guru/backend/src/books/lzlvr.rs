@@ -64,10 +64,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if !(x.l[t] <= x.l[t - 1] && x.c[t] > x.c[t - 1] && v(t) > v(t - 1) && x.c[t] > sma[t]) { continue; }
         let e = t + 1;
         if x.o[e] > x.c[t] || x.l[e] < x.l[t] { continue; }
-        let trig = x.h[t] + inc;
+        let trig = x.h[t] + x.dollars(t, inc);
         if x.h[e] < trig { continue; }
         let ep = trig;
-        let mut stop = ep - st;
+        let mut stop = ep - x.dollars(t, st);
+        let (one, three8) = (x.dollars(t, 1.), x.dollars(t, 0.375));
         let mut be_next = false;
         let mut half_px: Option<f64> = None;
         let mut last = e; let mut rest = x.c[e]; let mut why = "time exit";
@@ -77,8 +78,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             last = j;
             if be_next { stop = stop.max(ep); }
             if x.l[j] <= stop { rest = if j == e { stop } else { x.o[j].min(stop) }; why = "stop"; done = true; break; }
-            if half_px.is_none() && x.h[j] >= ep + 1. { half_px = Some(ep + 1.); }
-            if x.h[j] >= ep + 0.375 { be_next = true; } // book-literal 3/8, not tied to the stop-size option
+            if half_px.is_none() && x.h[j] >= ep + one { half_px = Some(ep + one); }
+            if x.h[j] >= ep + three8 { be_next = true; } // book-literal 3/8, not tied to the stop-size option
             rest = x.c[j];
         }
         if !done && end == to && e + hold - 1 > to { why = "open"; }
@@ -96,7 +97,7 @@ fn plain(x: &Ctx, from: usize, to: usize, near: f64, inc: f64) -> Vec<Trade> {
         let (h, l, c) = (x.h[e - 1], x.l[e - 1], x.c[e - 1]);
         if h <= l { continue; }
         let d = if h - c <= near * (h - l) && x.o[e] < c { 1. } else if c - l <= near * (h - l) && x.o[e] > c { -1. } else { continue };
-        let trig = c + d * inc;
+        let trig = c + d * x.dollars(e - 1, inc);
         if d * (if d > 0. { x.h[e] } else { x.l[e] }) < d * trig { continue; }
         out.push(day_trade(d, e, trig, e, x.c[e], "close of the entry day", "stop", false));
     }

@@ -24,7 +24,7 @@ pub fn dow_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), std
     for sym in ["MO", "IBM", "HPQ", "RTX", "DIS", "GT", "XOM", "CVX"] {
         let key = format!("basket:us_sp500_past:{sym}");
         if !cat.contains(&key) { continue; }
-        match cat.rows(&key) {
+        match cat.adjusted_rows(&key) {
             Ok(rows) => out.push((("SPY".to_string(), dow_key(sym)), rows.into_iter().map(|r| (r.date, r.close)).collect())),
             Err(e) => eprintln!("warning: revdk stock {key} not loaded: {e}"),
         }

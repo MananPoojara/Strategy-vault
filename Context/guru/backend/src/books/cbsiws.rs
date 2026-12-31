@@ -94,7 +94,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let first_of_month = i > 0 && x.r[i].date[0..7] != x.r[i - 1].date[0..7];
                 if first_of_month {
                     let last = if k > 0 && we[k - 1] < i { Some(k - 1) } else { None }; // last completed week before today
-                    if let Some(kl) = last { *st = st.max(ma[kl] - off); }
+                    if let Some(kl) = last { *st = st.max(ma[kl] - x.dollars(kl, off)); }
                 }
                 if x.l[i] <= *st {
                     let (mut t, st) = cur.take().unwrap();
@@ -104,7 +104,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         if !week_end { continue; }
         if let Some((t, st)) = cur.as_mut() {
-            if ma[k] >= t.legs[0].px + off { *st = st.max(t.legs[0].px); }
+            if ma[k] >= t.legs[0].px + x.dollars(k, off) { *st = st.max(t.legs[0].px); }
             continue;
         }
         if k == 0 { continue; }

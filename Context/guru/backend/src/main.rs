@@ -902,7 +902,7 @@ fn select_context<'a>(st:&'a State,q:&BTreeMap<String,String>)->Result<SelectedC
     if let Some(c)=st.ctxs.get(ticker){return Ok(SelectedContext::Preloaded(c));}
     if let Some(evidence)=st.baskets.native_evidence(ticker){
         for key in ["from","to"] {if q.get(key).is_some_and(|value|!value.is_empty()&&!baskets::valid_date(value)){return Err(format!("needs_data: Native requested {key} must be a valid YYYY-MM-DD date; no date is repaired."));}}
-        return st.baskets.rows(ticker).map(|rows|SelectedContext::Native{rows,evidence});
+        return st.baskets.adjusted_rows(ticker).map(|rows|SelectedContext::Native{rows,evidence});
     }
     Err(format!("unknown ticker {ticker}"))
 }
@@ -924,7 +924,7 @@ fn chart_ohlc_json(st:&State,q:&BTreeMap<String,String>)->Result<String,String>{
 /// rule needs begins later moves to the first fully covered date, with a plain note (see readiness::auto_start).
 /// Returns (start, end, notes): the end moves earlier only when a required input ends first (see readiness::auto_end).
 fn admit(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Result<(usize,usize,Auto),readiness::Issue>{
-    admit_span(ctx,d,from,to,p,selected,st,q).map(|(s,e,mut a)|{a.scale=futures::price_scale_note(&ctx.r[s].ticker,&ctx.r[s].date).or_else(||futures::evening_open_note(d.id,&ctx.r[s].ticker));if selected.evidence().is_some(){a.quote=quote_bar_note(ctx.r,s,e);}(s,e,a)})
+    admit_span(ctx,d,from,to,p,selected,st,q).map(|(s,e,mut a)|{a.scale=futures::price_scale_note(&ctx.r[s].ticker,&ctx.r[s].date).or_else(||futures::evening_open_note(d.id,&ctx.r[s].ticker));if let Some(ev)=selected.evidence(){let paid=(ev.market()==baskets::Market::UnitedStates).then(||baskets::distribution_note(&ctx.r[s].ticker)).flatten();a.quote=Some([quote_bar_note(ctx.r,s,e),paid].into_iter().flatten().collect::<Vec<_>>().join(" ")).filter(|n|!n.is_empty());}(s,e,a)})
 }
 /// R4 #884: a label only, when the run window of a stock holds bars of a 20+ run with open=low=close below the high (or the mirror). Both forms count into one run.
 fn quote_bar_note(r:&[Row],s:usize,e:usize)->Option<String>{
@@ -1371,7 +1371,7 @@ fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize, p: &connors::P
         return books::rbhetf::us_start(ctx).map(|f| from.max(f));
     }
     // R4 #967: the card needs the minutes, so its run starts on their first day (a data limit)
-    let from = match ctx.minutes { Some(m) if d.id == books::dobf2::ID || books::apwms::HALF_HOUR.contains(&d.id) => from.max(ctx.r.partition_point(|r| r.date.as_str() < m.first())), _ => from };
+    let from = match ctx.minutes { Some(m) if d.id == books::dobf2::ID || d.id == "jjmtafm_pivot_day" || books::apwms::HALF_HOUR.contains(&d.id) => from.max(ctx.r.partition_point(|r| r.date.as_str() < m.first())), _ => from };
     if !d.needs_vix {
         return Some(from);
     }

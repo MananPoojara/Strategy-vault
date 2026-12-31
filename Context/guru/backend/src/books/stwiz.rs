@@ -47,7 +47,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for t in from.max(21)..=to {
         if ![o[t], h[t], l[t], c[t]].iter().all(|v| v.is_finite()) { continue; }
         if let Some((d, sg)) = sig.take() { if pos.is_none() {
-            pos = Some((d, t, o[t], sg, o[t] - d * stp, d * be)); arm = false; } }
+            pos = Some((d, t, o[t], sg, o[t] - d * x.dollars(t, stp), d * x.dollars(t, be))); arm = false; } }
         if let Some((d, e, ep, sg, mut st, bet)) = pos {
             let mut exit: Option<(f64, &'static str)> = None;
             if (d > 0. && o[t] <= st) || (d < 0. && o[t] >= st) { exit = Some((o[t], "stop (gap at the open)")); }
@@ -68,8 +68,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let Some(avg) = avg.map(|s| s / 20.) else { continue };
             let rng = h[t] - l[t];
             if avg > avf && v > avg * vx {
-                if c[t] - c[t - 1] >= net && c[t] > 5. && c[t] >= h[t] - 0.1 * rng { sig = Some((1., t)); }
-                else if c[t] - c[t - 1] <= -net && c[t] > 8. && c[t] <= l[t] + 0.1 * rng { sig = Some((-1., t)); }
+                if x.printed(t, c[t] - c[t - 1]) >= net && x.printed(t, c[t]) > 5. && c[t] >= h[t] - 0.1 * rng { sig = Some((1., t)); }
+                else if x.printed(t, c[t] - c[t - 1]) <= -net && x.printed(t, c[t]) > 8. && c[t] <= l[t] + 0.1 * rng { sig = Some((-1., t)); }
             }
         }
     }

@@ -96,7 +96,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let ax = adx(h, l, c, na);
     let signal = |i: usize| -> bool {
         if i < 2 || [f3[i], f13[i], mav20[i], s10[i], s20[i], ax[i]].iter().any(|v| v.is_nan()) { return false; }
-        let base = mav20[i] >= 500_000. && c[i] > 12. && ax[i] > 30.;
+        let base = mav20[i] >= 500_000. && x.printed(i, c[i]) > 12. && ax[i] > 30.;
         if d > 0. { base && c[i] > s10[i] && c[i] > s20[i] && h[i] < h[i - 1] && h[i - 1] < h[i - 2] && f3[i] <= 0. && f13[i] >= 0. }
         else { base && c[i] < s10[i] && c[i] < s20[i] && l[i] > l[i - 1] && l[i - 1] > l[i - 2] && f3[i] >= 0. && f13[i] <= 0. }
     };

@@ -506,7 +506,7 @@ fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vco
     // which stop fills first when both are touched on a bar: the one nearer the open
     let both = |t: usize, bs: f64, ss: f64| if (bs - x.o[t]).abs() <= (x.o[t] - ss).abs() { 1i8 } else { -1 };
     for t in n..=to {
-        let (bs, ss) = (hh[t - 1] + tick, ll[t - 1] - tick);
+        let (bs, ss) = (hh[t - 1] + x.dollars(t, tick), ll[t - 1] - x.dollars(t, tick));
         let (hb, hs) = (x.h[t] >= bs, x.l[t] <= ss);
         let held = vdir; // the virtual position at the open
         // virtual always-in system

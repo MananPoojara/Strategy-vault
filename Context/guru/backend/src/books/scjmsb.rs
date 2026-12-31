@@ -50,8 +50,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let e = pos.entry_bar().unwrap_or(i);
             if e < i {
                 // R4 #979: the article fixes the stop at the price figured with the entry order (bars through e - 1)
-                let prot = hi(&x.h, if printed { t } else { e - 1 }, prot_n) + tick;
-                let prof = hi(&x.h, t, prof_n) + tick;
+                let prot = hi(&x.h, if printed { t } else { e - 1 }, prot_n) + x.dollars(t, tick);
+                let prof = hi(&x.h, t, prof_n) + x.dollars(t, tick);
                 let stop = if pos.entry_px() > prof { prot.min(prof) } else { prot };
                 if let Some(px) = stop_fill(x, i, 1., stop) { pos.exit(i, px, "channel stop"); continue; }
             }
@@ -61,7 +61,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         let (m, d) = md(x, t);
         if (m == 5 && d > 14 || m == 6 || m == 7) && i < to {
-            if let Some(px) = stop_fill(x, i, -1., lo(&x.l, t, ent) - 6. * tick) { pos.enter(-1., i, px, "stop"); }
+            if let Some(px) = stop_fill(x, i, -1., lo(&x.l, t, ent) - x.dollars(i, 6. * tick)) { pos.enter(-1., i, px, "stop"); }
         }
     }
     Some(pos.done(to, x.c[to]))

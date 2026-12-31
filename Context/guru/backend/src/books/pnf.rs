@@ -120,7 +120,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn pct_above_series(cat: &crate::baskets::Catalogue) -> Option<std::collections::BTreeMap<String, f64>> {
     let mut count: std::collections::BTreeMap<String, (u32, u32)> = Default::default(); // above, with data
     for m in cat.members("us_sp500") {
-        let rows = match cat.ranking_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {PCT} not built: {} {e}", m.key); return None; } };
+        let rows = match cat.adjusted_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {PCT} not built: {} {e}", m.key); return None; } };
         let mut sum = 0.0;
         for i in 0..rows.len() {
             sum += rows[i].close;
@@ -156,7 +156,7 @@ fn bull_key(b: i64) -> String { if b == 2 { BULL.into() } else { format!("{BULL}
 pub fn bullish_series(cat: &crate::baskets::Catalogue) -> Vec<(String, std::collections::BTreeMap<String, f64>)> {
     let mut count: Vec<std::collections::BTreeMap<String, (u32, u32)>> = vec![Default::default(); 10]; // on a buy, with a signal
     for m in cat.members("us_sp500") {
-        let rows = match cat.ranking_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {BULL} not built: {} {e}", m.key); return Vec::new(); } };
+        let rows = match cat.adjusted_rows(&m.key) { Ok(r) => r, Err(e) => { eprintln!("warning: {BULL} not built: {} {e}", m.key); return Vec::new(); } };
         for (b, count) in (1..).zip(&mut count) {
             for (r, s) in rows.iter().zip(buy_states(rows.iter().map(|r| (r.high, r.low)), b as f64)) {
                 if let Some(buy) = s { let c = count.entry(r.date.clone()).or_default(); c.0 += buy as u32; c.1 += 1; }
@@ -180,7 +180,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let fill = p("fill", "Fill at the signal day's close instead of the next open (1 = yes)", 0., 0., 1., 1.);
     let boxes = p("box", "Box, percent (declared adaptation: the book uses dollar boxes)", 2., 1., 10., 1.);
     Some(match id {
-        "pnf_davis" => vec![p("pattern", "1 rising bottom, 2 triple, 3 ascending triple, 4 spread triple, 5 triangle", 2., 1., 5., 1.), short],
+        "pnf_davis" => vec![p("pattern", "1 rising bottom, 2 triple, 3 ascending triple, 4 spread triple, 5 triangle, 6 triple with rising lows", 2., 1., 6., 1.),
+            p("early", "Pattern 2 only: enter on the first reversal when 3 boxes are gained (Rivalland p.136-137)", 0., 0., 1., 1.), short],
         "pnf_catapult" => vec![p("half", "Half on the throwback, half on the double top (1 = yes)", 0., 0., 1., 1.), short],
         "pnf_shakeout" => vec![p("trend", "Require the uptrend and the first sell signal of it (0 = off: the pattern as Dorsey's Trading Tips p.36 prints it)", 1., 0., 1., 1.)],
         "pnf_trendline" => vec![short, p("hold", "Hold until the opposite trend line breaks, not the next simple signal (Dorsey p.110-115; 1 = yes)", 0., 0., 1., 1.)],
@@ -217,11 +218,11 @@ pub(crate) fn step(cols: &mut Vec<Col>, hb: i64, lb: i64) -> bool {
     false
 }
 /// The far end of a column and its near end, mirrored for the bearish side (`d` = +1 bullish, -1 bearish).
-fn ext(c: Col, d: i64) -> i64 { if d > 0 { c.hi } else { -c.lo } }
-fn opp(c: Col, d: i64) -> i64 { if d > 0 { c.lo } else { -c.hi } }
+pub(crate) fn ext(c: Col, d: i64) -> i64 { if d > 0 { c.hi } else { -c.lo } }
+pub(crate) fn opp(c: Col, d: i64) -> i64 { if d > 0 { c.lo } else { -c.hi } }
 
 /// Level (mirrored) the current column has to pass for Davis pattern `n`, or None when the earlier columns do not fit.
-fn davis_level(cols: &[Col], n: i64, d: i64) -> Option<i64> {
+pub(crate) fn davis_level(cols: &[Col], n: i64, d: i64) -> Option<i64> {
     let l = cols.len();
     let x = |k: usize| (l > k).then(|| ext(cols[l - 1 - k], d)); // same-direction columns: k = 2, 4, 6, 8 back
     let o = |k: usize| (l > k).then(|| opp(cols[l - 1 - k], d)); // opposite columns: k = 1, 3 back
@@ -238,6 +239,7 @@ fn davis_level(cols: &[Col], n: i64, d: i64) -> Option<i64> {
             tops[first..=last].iter().any(|&t| t < top).then_some(top)
         }
         5 => (a < x(4)? && o(1)? > o(3)?).then_some(a),
+        6 => (x(4)? == a && o(1)? > o(3)?).then_some(a), // Rivalland p.118-128: triple top with rising lows (falling highs for the short)
         _ => None,
     }
 }
@@ -411,6 +413,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         match id {
             "pnf_davis" => if flat {
                 if let Some(lv) = davis_level(&cols, pattern, d).filter(|&lv| passed(lv)) { buy = Some((d, fill(lv), 1., None)); }
+                // jump in early: two equal tops, a higher low, and at least 3 boxes between the reversal box and the breakout box
+                if buy.is_none() && g("early", 0.) >= 0.5 && pattern == 2 && created && n >= 5 {
+                    let e = |k: usize| ext(cols[n - 1 - k], d);
+                    let o = |k: usize| opp(cols[n - 1 - k], d);
+                    if e(2) == e(4) && o(1) > o(3) && e(2) + 1 - (opp(cur, d) + 2) >= 3 { buy = Some((d, turn, 1., None)); }
+                }
             },
             "pnf_trendline" => if flat && line_break != 0 { buy = Some((line_break, line_px, 1., None)); },
             "pnf_short_rally" => {

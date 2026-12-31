@@ -100,9 +100,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             // next day's stop from this close
             if let Some(ps) = pos.as_mut() {
                 let d = ps.0;
-                let tr = m20[t] - d * (a20[t] + 0.05);
+                let tr = m20[t] - d * (a20[t] + x.dollars(t, 0.05));
                 if tr.is_finite() && d * (tr - ps.4) > 0. { ps.4 = tr; }
-                if be1 && d * ((if d > 0. { h[t] } else { l[t] }) - ps.2) >= 1. && d * (ps.2 - ps.4) > 0. { ps.4 = ps.2; }
+                if be1 && d * ((if d > 0. { h[t] } else { l[t] }) - ps.2) >= x.dollars(t, 1.) && d * (ps.2 - ps.4) > 0. { ps.4 = ps.2; }
             }
             continue;
         }
@@ -110,19 +110,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         for d in [1., -1.] {
             let ready = if pattern == 0 { setup(t - 1, d) } else { t >= 2 && setup(t - 2, d) && candle(t - 1, d) };
             if (d > 0. && side == 2) || (d < 0. && side == 1) || !ready { continue; }
-            let off = if pattern == 0 { 0.01 } else { 0.05 };
+            let off = x.dollars(t - 1, if pattern == 0 { 0.01 } else { 0.05 });
             let stp = if d > 0. { h[t - 1] + off } else { l[t - 1] - off };
             if d * ((if d > 0. { h[t] } else { l[t] }) - stp) < 0. { continue; }
             let gap = d * (o[t] - stp) > 0.;
             let fill = if gap { o[t] } else { stp };
-            if d * (fill - stp) > 0.25 + 1e-9 { continue; }
+            if d * (fill - stp) > x.dollars(t, 0.25) + 1e-9 { continue; }
             // hammer: stop under the entry day's bar only (p.115)
             let k = if pattern == 3 { t } else { t - 1 };
-            let st = if d > 0. { l[t].min(l[k]) - 0.05 } else { h[t].max(h[k]) + 0.05 };
+            let st = if d > 0. { l[t].min(l[k]) - x.dollars(t, 0.05) } else { h[t].max(h[k]) + x.dollars(t, 0.05) };
             let mut ps = (d, t, fill, if gap { "open" } else { "stop" }, st, None);
-            let tr = m20[t] - d * (a20[t] + 0.05);
+            let tr = m20[t] - d * (a20[t] + x.dollars(t, 0.05));
             if tr.is_finite() && d * (tr - ps.4) > 0. { ps.4 = tr; }
-            if be1 && d * ((if d > 0. { h[t] } else { l[t] }) - fill) >= 1. && d * (fill - ps.4) > 0. { ps.4 = fill; }
+            if be1 && d * ((if d > 0. { h[t] } else { l[t] }) - fill) >= x.dollars(t, 1.) && d * (fill - ps.4) > 0. { ps.4 = fill; }
             pos = Some(ps);
             break;
         }
@@ -176,13 +176,13 @@ fn climactic(x: &Ctx, from: usize, to: usize, side: i64) -> Vec<Trade> {
             for d in [1., -1.] {
                 if (d > 0. && side == 2) || (d < 0. && side == 1) { continue; }
                 let Some((ext, size)) = setup(t - 1, d) else { continue };
-                let stp = if d > 0. { h[t - 1] + 0.05 } else { l[t - 1] - 0.05 };
+                let stp = if d > 0. { h[t - 1] + x.dollars(t - 1, 0.05) } else { l[t - 1] - x.dollars(t - 1, 0.05) };
                 if d * ((if d > 0. { h[t] } else { l[t] }) - stp) < 0. { continue; }
                 let gap = d * (o[t] - stp) > 0.;
                 let fill = if gap { o[t] } else { stp };
                 let tg = if d > 0. { (ext + 0.4 * size).min(m20[t - 1]) } else { (ext - 0.4 * size).max(m20[t - 1]) };
-                if d * (fill - stp) > 0.25 + 1e-9 || d * (tg - fill) <= 0. { continue; }
-                let st = if d > 0. { l[t] - 0.05 } else { h[t] + 0.05 };
+                if d * (fill - stp) > x.dollars(t, 0.25) + 1e-9 || d * (tg - fill) <= 0. { continue; }
+                let st = if d > 0. { l[t] - x.dollars(t, 0.05) } else { h[t] + x.dollars(t, 0.05) };
                 pos = Some((d, t, fill, if gap { "open" } else { "stop" }, st, ext, size));
                 break;
             }

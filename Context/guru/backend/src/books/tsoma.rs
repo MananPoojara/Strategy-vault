@@ -55,7 +55,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (v21, ma200, mf, ms, m3, m5) = (sma(&vol, 21), sma(c, 200), sma(c, fast), sma(c, slow), sma(c, 3), sma(c, 5));
     let cr = crsi(c);
     let setup = |i: usize| -> bool {
-        c[i] > 5. && v21[i] >= 250_000. && x.hv100[i] > 30. && c[i] > ma200[i] && (mf[i] / ms[i] - 1.) * 100. <= -y
+        x.printed(i, c[i]) > 5. && v21[i] >= 250_000. && x.hv100[i] > 30. && c[i] > ma200[i] && (mf[i] / ms[i] - 1.) * 100. <= -y
     };
     let mut out = vec![];
     let mut pos: Option<(usize, f64)> = None;

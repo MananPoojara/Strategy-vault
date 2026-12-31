@@ -88,7 +88,7 @@ fn gaps(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         // week k-1 is a gap week (opened above week k-2's high), week k opens below its high
         let gap_hi = hi(&x.h, s1, e1);
         if !(x.o[s1] > hi(&x.h, s0, e0)) || !(x.o[s] < gap_hi) { continue; }
-        let lv = gap_hi + tick;
+        let lv = gap_hi + x.dollars(s, tick);
         for i in s..=e.min(to) { if x.h[i] >= lv { pos.enter(1., i, x.o[i].max(lv), "stop"); break; } }
     }
     pos.done(to, x.c[to])

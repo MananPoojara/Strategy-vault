@@ -83,7 +83,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let su = if k[i] <= 20. { 1. } else if k[i] >= 80. { -1. } else { 0. };
         if su != 0. && a7[i].is_finite() && a14[i].is_finite() {
             let a = a7[i].max(a14[i]);
-            let q = if su > 0. { Ord { d: 1., px: h[i] + a, stop: l[i] - tick, atr: a } } else { Ord { d: -1., px: l[i] - a, stop: h[i] + tick, atr: a } };
+            let q = if su > 0. { Ord { d: 1., px: h[i] + a, stop: l[i] - x.dollars(i, tick), atr: a } } else { Ord { d: -1., px: l[i] - a, stop: h[i] + x.dollars(i, tick), atr: a } };
             let in_dir = pos.map_or(false, |z| z.0 == su);
             pend = match pend {
                 _ if in_dir => None,                                                            // already in that direction

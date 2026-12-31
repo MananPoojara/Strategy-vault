@@ -361,7 +361,7 @@ fn daily_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str, f64) ->
                     if sell { ride(x, to, 1., e, px, kind, stop, top) } else { Trade { entry_kind: kind, ..dip_ride(x, to, e, px, stop, top, trail) } }
                 };
                 if bid > 0. {
-                    (i > k && l[i] <= top - bid).then(|| { let px = o[i].min(top - bid); take(i, px, px - bid, "limit") })
+                    (i > k && l[i] <= top - x.dollars(i, bid)).then(|| { let bid = x.dollars(i, bid); let px = o[i].min(top - bid); take(i, px, px - bid, "limit") })
                 } else {
                     (i >= k + 3 && i <= k + 10 && c[i] < c[i - 1] && c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3]).then(|| take(i, c[i], l[i], "close"))
                 }

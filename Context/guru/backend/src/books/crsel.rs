@@ -57,7 +57,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let cr = crsi(c);
     let setup = |i: usize| -> bool {
         if i + 1 < n || !cr[i].is_finite() { return false; }
-        let liq = if id == ETF { v21[i] >= 125_000. && vmin21[i] >= 50_000. } else { v21[i] >= g("vmin") && c[i] >= 5. };
+        let liq = if id == ETF { v21[i] >= 125_000. && vmin21[i] >= 50_000. } else { v21[i] >= g("vmin") && x.printed(i, c[i]) >= 5. };
         let w = &cr[i + 1 - n..=i];
         if !w.iter().all(|v| v.is_finite()) { return false; }
         let avg = w.iter().sum::<f64>() / n as f64;

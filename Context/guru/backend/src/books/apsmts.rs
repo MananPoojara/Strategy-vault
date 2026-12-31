@@ -300,9 +300,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
             run_ls(x, &daily, from, to, lo, |_, i| {
                 if !fin(ma[i]) {
                     None
-                } else if c[i] > ma[i] * (1.0 + f) + pts {
+                } else if c[i] > ma[i] * (1.0 + f) + x.dollars(i, pts) {
                     Some((1, "close above the moving average".into()))
-                } else if c[i] < ma[i] * (1.0 - f) - pts {
+                } else if c[i] < ma[i] * (1.0 - f) - x.dollars(i, pts) {
                     Some((-1, "close below the moving average".into()))
                 } else {
                     None
@@ -471,10 +471,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                     (lo_c, hi_c) = (c[i], c[i]);
                     return None;
                 }
-                if st <= 0 && c[i] >= (if pts > 0.0 { lo_c + pts } else { lo_c * up }) {
+                if st <= 0 && c[i] >= (if pts > 0.0 { lo_c + x.dollars(i, pts) } else { lo_c * up }) {
                     (st, hi_c) = (1, c[i]);
                     Some((1, "close above the lowest close since the last signal by the filter".into()))
-                } else if st >= 0 && c[i] <= (if pts > 0.0 { hi_c - pts } else { hi_c * dn }) {
+                } else if st >= 0 && c[i] <= (if pts > 0.0 { hi_c - x.dollars(i, pts) } else { hi_c * dn }) {
                     (st, lo_c) = (-1, c[i]);
                     Some((-1, "close below the highest close since the last signal by the filter".into()))
                 } else {
@@ -795,7 +795,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                 if !fin(ma[i]) {
                     return None;
                 }
-                let band = if pts > 0.0 { pts } else { ma[i] * pct };
+                let band = if pts > 0.0 { x.dollars(i, pts) } else { ma[i] * pct };
                 if c[i] <= ma[i] - band {
                     Some((1, "close a full band below the moving average".into()))
                 } else if c[i] >= ma[i] + band {

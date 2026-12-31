@@ -6,7 +6,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak"];
 
 const BREAKOUT: &[&str] = &[
     "E|\"More cautious traders buy after an upside breakout and place a stop in the middle of a congestion area ... Reverse this procedure in downtrends.\" (p.79)",
@@ -43,6 +43,57 @@ const EMA_DIP: &[&str] = &[
     "E|\"Buy when prices dip near or slightly below the moving average.\" Short: \"Sell short when prices rally toward or slightly above the EMA\" (p.125)",
     "X|\"place a protective stop below the latest minor low and move the stop to the break-even point as soon as prices close above their EMA.\" Short: above the latest minor high; lower it when prices close below the EMA (p.125)",
     "X|[Book silent] No profit target: the trade is also closed at the next open after the EMA turns against it.",
+];
+
+const ROC7: &[&str] = &[
+    "E|\"When the trend is up, buy whenever ROC declines below its centerline and ticks up.\" (p.148) \"When the trend is down, sell short whenever ROC rallies above its centerline and ticks down.\"",
+    "X|[Book silent for this rule] No exit is printed: out at the next open after weekly MACD-Histogram turns against the trade (Triple Screen, p.243).",
+];
+const TS_STOCH: &[&str] = &[
+    "F|Screen one: the slope of weekly MACD-Histogram (p.237).",
+    "E|\"When weekly MACD-Histogram rises but daily Stochastic falls below 30, it identifies an oversold area, a buying opportunity. When the weekly MACD-Histogram declines but daily Stochastic rises above 70, it identifies ... a shorting opportunity.\" (p.240)",
+    "E|Screen three: the trailing buy-stop one tick above the latest bar's high, lowered each day (sell-stop mirrored) (p.241).",
+    "X|Stop one tick below the low of the trade day or the previous day, whichever is lower (shorts mirrored); stay until the weekly trend reverses or stopped out (p.243).",
+];
+const CHANNEL: &[&str] = &[
+    "F|Channel = 13-day EMA plus and minus a percent of it that holds about 95 percent of prices (p.249-250; fitted on the 100 days before, R4 #1183).",
+    "E|\"Go long below the moving average when the channel is rising, and take profits at the upper channel line. Go short when the channel is falling, and take profits at the lower channel line.\" (p.251)",
+    "X|The opposite wall (p.251); a fill of the opposite order reverses the trade. No stop is printed.",
+];
+
+const SROC_DIV: &[&str] = &[
+    "F|S-ROC = 21-day Rate of Change of the 13-day EMA of closes (p.150).",
+    "E|\"A bearish divergence between S-ROC and price gives a strong signal to sell short.\" (p.150) \"A bullish divergence gives a strong signal to cover shorts and buy.\" (p.151)",
+    "X|The opposite divergence reverses the trade. No stop is printed.",
+];
+const WMR_DIV: &[&str] = &[
+    "E|\"A bullish divergence occurs when Wm%R falls below its lower reference line, rallies, and then cannot decline below that line when prices slide again.\" (p.155) Bearish mirrored at the upper line (p.154).",
+    "E|\"When you identify a bullish divergence, go long and place a protective stop below the recent price low.\" (p.155) Short mirrored, stop above the recent price high.",
+    "X|The protective stop, or the opposite divergence.",
+];
+const FI_DIV: &[&str] = &[
+    "F|Force Index = volume x the change of the close, smoothed by a 2-day EMA (p.232); 13 days is the intermediate-term version.",
+    "E|\"A bullish divergence occurs when prices fall to a new low while Force Index makes a more shallow bottom.\" (p.232) Bearish: a new high with a lower second top.",
+    "X|The opposite divergence reverses the trade. No stop is printed.",
+];
+
+const FADE: &[&str] = &[
+    "F|Channel = 13-day EMA plus and minus a percent of it that holds about 95 percent of prices (p.249-250).",
+    "E|\"Professionals like to fade them - trade against them. They sell short as soon as an upside breakout stalls and buy when a downside breakout stops reaching new lows.\" (p.250)",
+    "X|The return to the moving average. No stop is printed.",
+];
+const WMR_SWING: &[&str] = &[
+    "E|\"When Wm%R stops rising in the middle of a rally and turns down without reaching its upper reference line, it produces a failure swing ... a sell signal.\" (p.155) Buy mirrored in a decline.",
+    "X|The opposite failure swing reverses the trade.",
+];
+const VOL_DRY: &[&str] = &[
+    "F|Low volume = at least 25 percent below the average of the past two weeks (p.171).",
+    "E|\"When the dip continues but volume shrinks ... the reaction is nearing an end and the uptrend is ready to resume. This identifies a good buying opportunity.\" (p.171) After volume shrinks in a rally against a downtrend, sell short (p.172).",
+    "X|Out when weekly MACD-Histogram turns against the trade.",
+];
+const VOL_PEAK: &[&str] = &[
+    "E|\"When a market rises to a new peak on lower volume than its previous peak, look for a shorting opportunity.\" (p.171) The book says this works less well at bottoms; short side only.",
+    "X|Cover at the first price low that forms after the entry.",
 ];
 
 const ADX_WAKE: &[&str] = &[
@@ -141,8 +192,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
           false, &["E|\"Sell short when S-ROC turns down from above its centerline.\" (p.150)"], "p.150."),
         d("eltfl_ts_fi", "Triple Screen (1993) · Force Index second screen", "Sec 43 · Triple Screen", "Long/Short", NotTestable("second-screen rule 'as long as it does not fall to a new multiweek low' gives no number of weeks; the 2002 version without this clause is elcim_ts_fi"),
           true, &["F|\"When the weekly MACD-Histogram rises, the 2-day EMA of Force Index gives buy signals when it falls below its centerline, as long as it does not fall to a new multiweek low.\" (p.239)", "X|\"if a trader is long and Force Index becomes positive ... he may sell and take profits\" (p.242)"], "pp.239-242."),
-        d("eltfl_ts_stoch", "Triple Screen (1993) · Stochastic / Williams %R second screen", "Sec 43 · Triple Screen", "Long/Short", NotTestable("Stochastic version not fixed (Fast or Slow, window 5 or 14-21, which line; Sec 30 uses 20/80 lines, Sec 43 uses 30/70); Williams %R window '4- or 5-day' with no levels"),
-          false, &["F|\"When weekly MACD-Histogram rises but daily Stochastic falls below 30, it identifies an oversold area, a buying opportunity.\" (p.240)", "X|\"Stochastic rises to 70 percent, he may sell and take profits\" (p.243)"], "pp.157-161, 240-243."),
+        d("eltfl_ts_stoch", "Triple Screen (1993) · weekly MACD-Histogram + daily Stochastic", "Sec 43 · Triple Screen", "Long/Short", Live, false, TS_STOCH,
+          "pp.237-243. Book prints no test results. Two unstated choices: the Stochastic is the 5-bar Slow one the book calls popular (p.157), and both its lines must be in the 30 / 70 zone. Weekly MACD-Histogram, orders, stop and exit as the Elder-ray version of this system."),
+        d("eltfl_roc7", "7-day Rate of Change dip in the weekly trend", "Sec 28 · Momentum", "Long/Short", Live, false, ROC7,
+          "p.146-148. Book prints no result for this rule. Two unstated choices: in at the next open; out at the next open after weekly MACD-Histogram turns against the trade. The trend is the slope of weekly MACD-Histogram (p.237), updated daily. No stop is printed or added."),
+        d("eltfl_sroc_div", "Smoothed Rate of Change divergence", "Sec 28 · Momentum", "Long/Short", Live, false, SROC_DIV,
+          "p.150-151. Book prints no test results. Three unstated choices: a price low (high) is below (above) the 2 bars on each side and S-ROC is read at those two bars; the signal is the first S-ROC up-tick (down-tick) once the second low is confirmed, filled at the next open; the trade is held until the opposite divergence reverses it. No stop is printed, so trades can last years."),
+        d("eltfl_wmr_div", "7-day Williams %R divergence with a stop", "Sec 29 · Williams %R", "Long/Short", Live, false, WMR_DIV,
+          "p.153-155. Book prints no test results. Reference lines 10 and 90 percent. Three unstated choices: price lows (highs) with 2 bars on each side, the second one lower (higher), %R read at those bars; the first %R up-tick (down-tick) once it is confirmed, filled at the next open; also closed by the opposite divergence. The stop is one tick beyond the second low (high), as printed."),
+        d("eltfl_fi_div", "Force Index divergence", "Sec 42 · Force Index", "Long/Short", Live, true, FI_DIV,
+          "p.232-233. Book prints no test results. 2-day EMA by default, 13 as the option. Three unstated choices: price lows (highs) with 2 bars on each side, Force Index read at those bars; the first up-tick (down-tick) once the second is confirmed, filled at the next open; held until the opposite divergence reverses it. No stop is printed, so trades can last years. Needs real volume."),
+        d("eltfl_channel_fade", "Fade a stalled breakout from the channel", "Sec 45 · Channels", "Long/Short", Live, false, FADE,
+          "p.249-251. Book prints no test results. Three unstated choices: a breakout has stalled after one day without a new high (low); in at the next open; out at the previous day's 13-day EMA, the return to normal the text describes. The width is fitted on the 100 days before each day (p.249-250). No stop is printed, so a runaway move is held until prices return."),
+        d("eltfl_wmr_swing", "7-day Williams %R failure swing", "Sec 29 · Williams %R", "Long/Short", Live, false, WMR_SWING,
+          "p.153-155. Book prints no test results. Reference lines 10 and 90 percent. Three unstated choices: the middle of a rally is a %R peak in the upper half but below the upper line (mirrored for lows); in at the next open; the trade is held until the opposite failure swing reverses it. No stop is printed."),
+        d("eltfl_vol_dry", "Drying volume on a move against the weekly trend", "Sec 32 · Volume", "Long/Short", Live, true, VOL_DRY,
+          "p.171-172. Book prints no test results. Three unstated choices: the trend is the slope of weekly MACD-Histogram and the dip (rally) is a lower (higher) close; in at the next open; out at the next open after the weekly slope turns against the trade. No stop is printed. Needs real volume."),
+        d("eltfl_vol_peak", "Short a new price peak made on lower volume", "Sec 32 · Volume", "Short", Live, true, VOL_PEAK,
+          "p.171. Book prints no test results. Three unstated choices: a peak is a high above the 2 bars on each side and its volume is that day's; in at the next open once the peak is confirmed; cover at the next open once a price low (2 bars each side) has formed after the entry. No stop is printed. Needs real volume."),
         d("eltfl_elderray", "Elder-ray stand-alone", "Sec 41 · Elder-ray", "Long/Short", NotTestable(minor),
           false, &["E|\"When Bear Power ticks up, place a buy order above the high of the last two days ... Once long, place a protective stop below the latest minor low.\" (p.225)", "X|\"A sell signal is given when prices reach a new high but Bull Power reaches a lower peak\" (p.226)"], "pp.220-227."),
         d("eltfl_indicator_signals", "MA / MACD / MACD-Histogram / Directional / ROC / RSI / OBV signals", "Sec 25-33 · Indicators", "Long/Short", NotTestable(minor),
@@ -150,8 +217,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "pp.121-205. The 'old mechanical' MA system (p.125) gives no MA length and is described as obsolete."),
         d("eltfl_parabolic", "Parabolic (Wilder) as an exit", "Sec 44 · Parabolic", "Long/Short", NotTestable("Elder uses Parabolic only to trail stops in a trade 'entered using any method' and says 'Do not use it as an automatic trading method' (p.246)"),
           false, &["X|\"AF increases by 0.02 each day the rally reaches a new high ... up to the maximum of 0.20\" (p.244-245)"], "pp.244-247."),
-        d("eltfl_channels", "Moving-average channels / Bollinger bands", "Sec 45 · Channels", "Long/Short", NotTestable("channel coefficient is fitted 'until a channel contains 90 percent to 95 percent of the price action' and readjusted; Bollinger rules use 'very narrow' bands"),
-          false, &["E|\"Go long below the moving average when the channel is rising, and take profits at the upper channel line.\" (p.251)"], "pp.247-253."),
+        d("eltfl_channels", "Buy below the average of a rising channel, sell at the upper line", "Sec 45 · Channels", "Long/Short", Live, false, CHANNEL,
+          "p.249-251. Three unstated choices: rising (falling) = the 13-day EMA above (below) the day before; the order is a limit at the previous day's EMA (the open if the day starts beyond it); an opposite order that fills closes the trade and reverses it. The width is fitted on the 100 days before each day. No target on the entry day; no stop is printed, so a trade can wait long for its wall."),
     ]
 }
 
@@ -168,9 +235,18 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "eltfl_fi2" => ("el_force_index", "Elder Force Index", "13-day EMA trend, trailing stop (1993)"),
         "eltfl_ts_elderray" => ("el_triple_screen", "Elder Triple Screen", "1993 · Elder-ray"),
         "eltfl_ts_fi" => ("el_triple_screen", "Elder Triple Screen", "1993 · Force Index (not testable)"),
-        "eltfl_ts_stoch" => ("el_triple_screen", "Elder Triple Screen", "1993 · Stochastic (not testable)"),
+        "eltfl_ts_stoch" => ("el_triple_screen", "Elder Triple Screen", "1993 · Stochastic"),
+        "eltfl_roc7" => ("el_momentum", "Elder Momentum", "7-day ROC dip"),
+        "eltfl_sroc_div" => ("el_momentum", "Elder Momentum", "S-ROC divergence"),
+        "eltfl_wmr_div" => ("el_williams", "Elder Williams %R", "7-day divergence"),
+        "eltfl_fi_div" => ("el_force_index", "Elder Force Index", "Divergence"),
+        "eltfl_channel_fade" => ("el_channel", "Elder channels", "Fade the breakout"),
+        "eltfl_wmr_swing" => ("el_williams", "Elder Williams %R", "Failure swing"),
+        "eltfl_vol_dry" => ("el_volume", "Elder Volume", "Drying volume"),
+        "eltfl_vol_peak" => ("el_volume", "Elder Volume", "Lower-volume peak"),
+        "eltfl_channels" => ("el_channel", "Elder channels", "Buy below the average"),
         "eltfl_sroc" | "eltfl_sroc_short" => ("eltfl_sroc", "Smoothed Rate of Change", if id == "eltfl_sroc" { "Long" } else { "Short (not testable)" }),
-        "eltfl_elderray" | "eltfl_indicator_signals" | "eltfl_parabolic" | "eltfl_channels" => ("eltfl_tools", "Elder indicator signals", "Not testable"),
+        "eltfl_elderray" | "eltfl_indicator_signals" | "eltfl_parabolic" => ("eltfl_tools", "Elder indicator signals", "Not testable"),
         _ => return None,
     })
 }
@@ -234,6 +310,45 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("ticks", "Ticks beyond the bar for orders and stops", 1., 0., 2., 1.),
             p("weekly", "Weekly bar: 0 = updated daily with the current week (book, p.135), 1 = completed weeks only", 0., 0., 1., 1.),
         ]),
+        "eltfl_ts_stoch" => Some(vec![
+            p("n", "Stochastic days", 5., 3., 30., 1.),
+            p("zone", "Buy zone below this (sell zone = 100 minus it)", 30., 10., 45., 5.),
+            p("ticks", "Ticks beyond the bar for orders and stops", 1., 0., 2., 1.),
+        ]),
+        "eltfl_sroc_div" => Some(vec![
+            p("ema", "EMA length", 13., 5., 30., 1.),
+            p("roc", "Rate of Change days", 21., 5., 40., 1.),
+            p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.),
+        ]),
+        "eltfl_wmr_div" => Some(vec![
+            p("n", "Williams %R days", 7., 4., 28., 1.),
+            p("line", "Lower reference line, percent of the range (upper = 100 minus it)", 10., 5., 30., 5.),
+            p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.),
+        ]),
+        "eltfl_fi_div" => Some(vec![
+            p("len", "Force Index EMA days (book: 2 or 13)", 2., 2., 13., 11.),
+            p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.),
+        ]),
+        "eltfl_channel_fade" => Some(vec![
+            p("ema", "Channel EMA length", 13., 5., 40., 1.),
+            p("fit", "Days the channel width is fitted on", 100., 50., 250., 10.),
+            p("cover", "Percent of those days inside the channel", 95., 90., 95., 1.),
+        ]),
+        "eltfl_wmr_swing" => Some(vec![
+            p("n", "Williams %R days", 7., 4., 28., 1.),
+            p("line", "Lower reference line, percent of the range (upper = 100 minus it)", 10., 5., 30., 5.),
+        ]),
+        "eltfl_vol_dry" => Some(vec![
+            p("days", "Volume average days", 10., 5., 30., 1.),
+            p("below", "Percent below that average", 25., 10., 50., 5.),
+        ]),
+        "eltfl_vol_peak" => Some(vec![p("k", "Bars on each side of a price peak or low", 2., 1., 5., 1.)]),
+        "eltfl_roc7" => Some(vec![p("n", "Rate of Change days", 7., 3., 30., 1.)]),
+        "eltfl_channels" => Some(vec![
+            p("ema", "Channel EMA length", 13., 5., 40., 1.),
+            p("fit", "Days the channel width is fitted on", 100., 50., 250., 10.),
+            p("cover", "Percent of those days inside the channel", 95., 90., 95., 1.),
+        ]),
         "eltfl_sroc" => Some(vec![
             p("ema", "S-ROC EMA length", 13., 5., 30., 1.),
             p("roc", "S-ROC rate-of-change length", 21., 5., 40., 1.),
@@ -246,6 +361,144 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = run_trades(id, x, from, to, p)?;
     crate::books::relabel::apply(&mut out, p, params(id), &[("2-day Force Index", "{fi}-day Force Index")]);
     Some(out)
+}
+
+/// p.156-157: 5-bar Slow Stochastic: %K = 3-day sums (the Fast %D), %D = its 3-day average.
+fn slow_stoch(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>) {
+    let len = x.c.len();
+    let (mut up, mut range) = (vec![f64::NAN; len], vec![f64::NAN; len]);
+    for t in n.max(1) - 1..len {
+        let lo = x.l[t + 1 - n..=t].iter().copied().fold(f64::MAX, f64::min);
+        let hi = x.h[t + 1 - n..=t].iter().copied().fold(f64::MIN, f64::max);
+        (up[t], range[t]) = (x.c[t] - lo, hi - lo);
+    }
+    let sum3 = |v: &[f64], t: usize| v[t - 2] + v[t - 1] + v[t];
+    let k: Vec<f64> = (0..len).map(|t| if t < 2 { f64::NAN } else { 100.0 * sum3(&up, t) / sum3(&range, t) }).collect();
+    let d: Vec<f64> = (0..len).map(|t| if t < 2 { f64::NAN } else { sum3(&k, t) / 3.0 }).collect();
+    (k, d)
+}
+
+/// p.251: limit at the previous EMA in the direction of its slope, target the opposite wall of the fitted channel.
+fn channel(x: &Ctx, from: usize, to: usize, len: usize, fit: usize, cover: f64) -> Vec<Trade> {
+    let e = ema(&x.c, len);
+    let widths = channel_widths(x, &e, fit, cover);
+    let mut pos = crate::books::tselhs::Book::new();
+    for t in from.max(fit + 1)..=to {
+        let y = t - 1;
+        let width = widths[t];
+        if !width.is_finite() { continue; }
+        let slope = if e[y] > e[y - 1] { 1.0 } else if e[y] < e[y - 1] { -1.0 } else { 0.0 };
+        let d = pos.side();
+        if slope != 0.0 && slope != d && if slope > 0.0 { x.l[t] <= e[y] } else { x.h[t] >= e[y] } {
+            pos.enter(slope, t, if slope * (x.o[t] - e[y]) < 0.0 { x.o[t] } else { e[y] }, "limit");
+            continue;
+        }
+        if d != 0.0 {
+            let wall = e[y] * (1.0 + d * width);
+            if if d > 0.0 { x.h[t] >= wall } else { x.l[t] <= wall } {
+                pos.exit(t, if d * (x.o[t] - wall) > 0.0 { x.o[t] } else { wall }, "opposite channel wall");
+            }
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// Trade price / indicator divergences: in at the next open, reversed by the opposite one; `stop` = ticks beyond the second
+/// price low (high); `line` = the indicator's first trough must be below it and the second above (mirrored for tops).
+fn diverge(x: &Ctx, from: usize, to: usize, ind: &[f64], k: usize, line: Option<f64>, stop: Option<f64>) -> Vec<Trade> {
+    let neg = |v: &[f64]| v.iter().map(|q| -q).collect::<Vec<f64>>();
+    let bull = crate::books::schmacd::divergence(&x.l, ind, k, line.unwrap_or(f64::NAN), true, false);
+    let bear = crate::books::schmacd::divergence(&neg(&x.h), &neg(ind), k, line.map_or(f64::NAN, |z| z - 100.0), true, false);
+    let mut pos = crate::books::tselhs::Book::new();
+    let (mut pending, mut level): (Option<(f64, f64)>, f64) = (None, f64::NAN);
+    for t in from..=to {
+        if let Some((d, lv)) = pending.take() {
+            // an open already beyond the stop is no trade, but still ends the opposite one
+            if stop.is_some() && d * (x.o[t] - lv) <= 0.0 {
+                if pos.side() == -d { pos.exit_next(t, x.o[t], "opposite divergence"); }
+            } else if pos.side() != d {
+                pos.enter(d, t, x.o[t], "next open");
+                level = lv;
+            }
+        }
+        let d = pos.side();
+        if stop.is_some() && d != 0.0 && if d > 0.0 { x.l[t] <= level } else { x.h[t] >= level } {
+            pos.exit(t, if d * (x.o[t] - level) < 0.0 { x.o[t] } else { level }, "protective stop");
+        }
+        if t < to {
+            let off = stop.unwrap_or(0.0);
+            pending = match (bull[t], bear[t]) {
+                (Some(low), None) => Some((1.0, low - off)),
+                (None, Some(high)) => Some((-1.0, -high + off)),
+                _ => None,
+            };
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// Where the close sits in the n-day range, 0 = at the low (Williams %R upside down).
+fn range_pos(x: &Ctx, n: usize) -> Vec<f64> {
+    (0..x.c.len()).map(|i| {
+        if i + 1 < n { return f64::NAN; }
+        let lo = x.l[i + 1 - n..=i].iter().copied().fold(f64::MAX, f64::min);
+        let hi = x.h[i + 1 - n..=i].iter().copied().fold(f64::MIN, f64::max);
+        100.0 * (x.c[i] - lo) / (hi - lo)
+    }).collect()
+}
+
+/// Day t's channel half-width as a share of the EMA: the share that held `cover` percent of the `fit` days before t.
+fn channel_widths(x: &Ctx, e: &[f64], fit: usize, cover: f64) -> Vec<f64> {
+    let need: Vec<f64> = (0..e.len()).map(|i| (x.h[i] / e[i] - 1.0).max(1.0 - x.l[i] / e[i])).collect();
+    let rank = ((fit as f64 * cover / 100.0).ceil() as usize).clamp(1, fit);
+    (0..e.len()).map(|t| {
+        if t < fit || need[t - fit..t].iter().any(|v| !v.is_finite()) { return f64::NAN; }
+        let mut s = need[t - fit..t].to_vec();
+        s.sort_by(f64::total_cmp);
+        s[rank - 1]
+    }).collect()
+}
+
+/// Signal at a close, filled at the next open; an opposite signal reverses, `done(t, side, entry bar)` closes.
+fn flip(x: &Ctx, from: usize, to: usize, sig: &dyn Fn(usize) -> Option<f64>, done: &dyn Fn(usize, f64, usize) -> bool, why: &str) -> Vec<Trade> {
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut pending: Option<f64> = None; // side to hold from the next open, 0 = none
+    for t in from..=to {
+        match pending.take() {
+            Some(d) if d == 0.0 => pos.exit_next(t, x.o[t], why),
+            Some(d) => pos.enter(d, t, x.o[t], "next open"),
+            None => {}
+        }
+        if t == to { break; }
+        let d = pos.side();
+        pending = sig(t).filter(|&s| s != d).or_else(|| pos.entry_bar().filter(|&e| done(t, d, e)).map(|_| 0.0));
+    }
+    pos.done(to, x.c[to])
+}
+
+/// p.250: against a breakout once it makes no new extreme, out at the average.
+fn fade(x: &Ctx, from: usize, to: usize, len: usize, fit: usize, cover: f64) -> Vec<Trade> {
+    let e = ema(&x.c, len);
+    let w = channel_widths(x, &e, fit, cover);
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut pending: Option<f64> = None;
+    for t in from.max(1)..=to {
+        if let Some(d) = pending.take() {
+            // an open already back at the average leaves nothing to trade
+            if d * (e[t - 1] - x.o[t]) > 0.0 { pos.enter(d, t, x.o[t], "next open"); }
+        }
+        let d = pos.side();
+        if d != 0.0 && if d > 0.0 { x.h[t] >= e[t - 1] } else { x.l[t] <= e[t - 1] } {
+            pos.exit(t, if d * (x.o[t] - e[t - 1]) > 0.0 { x.o[t] } else { e[t - 1] }, "back to the average");
+        }
+        if t < to && t >= 2 {
+            let y = t - 1;
+            let up = x.h[y] > e[y] * (1.0 + w[y]) && x.h[t] <= x.h[y];
+            let down = x.l[y] < e[y] * (1.0 - w[y]) && x.l[t] >= x.l[y];
+            pending = match (up, down) { (true, false) => Some(-1.0), (false, true) => Some(1.0), _ => None };
+        }
+    }
+    pos.done(to, x.c[to])
 }
 
 fn adx_wake(x: &Ctx, from: usize, to: usize, n: usize, rise: f64) -> Vec<Trade> {
@@ -619,6 +872,81 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             Some(simulate(x, from, to, &Rules { sides: both, trig: &trig, keep: &alive, exit: &reversed, entry: Entry::Stop(off),
                 exit_next_open: true, protect: Protect::TwoBar(off), exit_reason: "weekly MACD-Histogram reversed" }))
         }
+        "eltfl_ts_stoch" => {
+            let (k, d) = slow_stoch(x, u("n"));
+            let (z, off) = (g("zone"), g("ticks") * tick(x));
+            let wk = weekly(x);
+            let slope = weekly_hist_today(x, &wk);
+            let trig = |i: usize, s: f64| slope[i] == s as i8 && if s > 0.0 { k[i] < z && d[i] < z } else { k[i] > 100.0 - z && d[i] > 100.0 - z };
+            let reversed = |i: usize, s: f64| slope[i] == -(s as i8);
+            let alive = |i: usize, s: f64| !reversed(i, s);
+            Some(simulate(x, from, to, &Rules { sides: both, trig: &trig, keep: &alive, exit: &reversed, entry: Entry::Stop(off),
+                exit_next_open: true, protect: Protect::TwoBar(off), exit_reason: "weekly MACD-Histogram reversed" }))
+        }
+        "eltfl_roc7" => {
+            let n = u("n");
+            let r: Vec<f64> = (0..x.c.len()).map(|i| if i >= n { x.c[i] / x.c[i - n] - 1.0 } else { f64::NAN }).collect();
+            let wk = weekly(x);
+            let slope = weekly_hist_today(x, &wk);
+            // below the centerline after a fall, then up (short mirrored)
+            let trig = |i: usize, s: f64| i > 1 && slope[i] == s as i8 && s * r[i - 1] < 0.0 && s * (r[i - 1] - r[i - 2]) <= 0.0 && s * (r[i] - r[i - 1]) > 0.0;
+            let reversed = |i: usize, s: f64| slope[i] == -(s as i8);
+            Some(simulate(x, from, to, &Rules { sides: both, trig: &trig, keep: &never, exit: &reversed, entry: Entry::NextOpen,
+                exit_next_open: true, protect: Protect::None, exit_reason: "weekly MACD-Histogram reversed" }))
+        }
+        "eltfl_sroc_div" => {
+            let e = ema(&x.c, u("ema"));
+            let n = u("roc");
+            let s: Vec<f64> = (0..e.len()).map(|i| if i >= n { e[i] / e[i - n] - 1.0 } else { f64::NAN }).collect();
+            Some(diverge(x, from, to, &s, u("k"), None, None))
+        }
+        "eltfl_fi_div" => Some(diverge(x, from, to, &ema(&force(x), u("len")), u("k"), None, None)),
+        "eltfl_wmr_div" => {
+            // the book's scale upside down: where the close sits in the range, 0 = at the low
+            let n = u("n");
+            let r = range_pos(x, n);
+            Some(diverge(x, from, to, &r, u("k"), Some(g("line")), Some(tick(x))))
+        }
+        "eltfl_channel_fade" => Some(fade(x, from, to, u("ema"), u("fit"), g("cover"))),
+        "eltfl_wmr_swing" => {
+            let (r, line) = (range_pos(x, u("n")), g("line"));
+            let sig = |t: usize| {
+                if t < 2 { return None; }
+                let (a, b, c) = (r[t - 2], r[t - 1], r[t]);
+                if b > a && c < b && b > 50.0 && b < 100.0 - line { Some(-1.0) }
+                else if b < a && c > b && b < 50.0 && b > line { Some(1.0) }
+                else { None }
+            };
+            Some(flip(x, from, to, &sig, &|_, _, _| false, "opposite failure swing"))
+        }
+        "eltfl_vol_dry" => {
+            let (n, share) = (u("days"), 1.0 - g("below") / 100.0);
+            let v: Vec<f64> = x.r.iter().map(|r| r.volume.filter(|&v| v > 0.0).unwrap_or(f64::NAN)).collect();
+            let wk = weekly(x);
+            let slope = weekly_hist_today(x, &wk);
+            let sig = |t: usize| {
+                if t < n || !(v[t] <= share * v[t - n..t].iter().sum::<f64>() / n as f64) { return None; }
+                if slope[t] == 1 && x.c[t] < x.c[t - 1] { Some(1.0) } else if slope[t] == -1 && x.c[t] > x.c[t - 1] { Some(-1.0) } else { None }
+            };
+            Some(flip(x, from, to, &sig, &|t, d, _| slope[t] == -(d as i8), "weekly MACD-Histogram reversed"))
+        }
+        "eltfl_vol_peak" => {
+            let k = u("k");
+            let swing = |v: &[f64], j: usize, up: bool| j >= k && (j - k..=j + k).all(|i| i == j || if up { v[i] < v[j] } else { v[i] > v[j] });
+            let mut signal = vec![false; x.c.len()];
+            let mut last: Option<usize> = None;
+            for t in 2 * k..x.c.len() {
+                let j = t - k;
+                if swing(&x.h, j, true) {
+                    signal[t] = last.is_some_and(|a| x.h[j] > x.h[a] && x.r[j].volume.zip(x.r[a].volume).is_some_and(|(now, then)| now > 0.0 && now < then));
+                    last = Some(j);
+                }
+            }
+            let sig = |t: usize| signal[t].then_some(-1.0);
+            let low = |t: usize, _: f64, entry: usize| t >= k && t - k >= entry && swing(&x.l, t - k, false);
+            Some(flip(x, from, to, &sig, &low, "price low formed"))
+        }
+        "eltfl_channels" => Some(channel(x, from, to, u("ema"), u("fit"), g("cover"))),
         "eltfl_sroc" => {
             let e = ema(&x.c, u("ema"));
             let n = u("roc");
@@ -665,6 +993,59 @@ mod tests {
         let h = macd_hist(&v, 12, 26, 9);
         let want = if h[k] > h[k - 1] { 1 } else if h[k] < h[k - 1] { -1 } else { 0 };
         assert_eq!(live[i], want);
+    }
+    #[test]
+    fn slow_stochastic_and_channel_orders() {
+        let day = |i: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(1.0) };
+        // every close three quarters up its range: both slow lines are 75
+        let r: Vec<Row> = (0..12).map(|i| day(i, 100.0, 101.0, 97.0, 100.0)).collect();
+        let (k, d) = slow_stoch(&Ctx::new(&r, &r, &[]), 5);
+        assert!((k[11] - 75.0).abs() < 1e-9 && (d[11] - 75.0).abs() < 1e-9);
+        // a rising average: the limit at yesterday's EMA fills on the dip, the next rally takes the upper wall
+        let mut r: Vec<Row> = (0..12).map(|i| { let c = 100.0 + i as f64; day(i, c, c + 1.0, c - 1.0, c) }).collect();
+        r.push(day(12, 111.0, 112.0, 100.0, 112.0));
+        r.push(day(13, 109.0, 130.0, 109.0, 120.0));
+        let x = Ctx::new(&r, &r, &[]);
+        let y = ema(&x.c, 3);
+        let t = channel(&x, 12, 13, 3, 5, 95.0);
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].reason.as_str()), (1.0, 12, 13, "opposite channel wall"));
+        assert!((t[0].legs[0].px - y[11]).abs() < 1e-9 && t[0].exit_px > y[12]);
+    }
+    #[test]
+    fn divergence_enters_next_open_and_stops_under_the_second_low() {
+        // two price lows (bars 3 and 8), the second lower with a higher indicator; then a fall through it
+        let lows = [10., 9., 8., 5., 8., 9., 8., 7., 4., 6., 7., 7., 7., 3.];
+        let r: Vec<Row> = lows.iter().enumerate().map(|(i, &l)| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: l + 1.0, high: l + 2.0, low: l, close: l + 1.0, volume: Some(1.0) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let ind = [0., 0., 0., -9., -5., -4., -4., -4., -6., -5., -4., -3., -2., -1.];
+        let t = diverge(&x, 0, 13, &ind, 2, None, Some(0.01));
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].reason.as_str()), (1.0, 11, 13, "protective stop"));
+        assert!((t[0].exit_px - 3.99).abs() < 1e-9);
+    }
+    #[test]
+    fn signals_fill_next_open_and_reverse() {
+        let r: Vec<Row> = (0..8).map(|i| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: 100.0 + i as f64, high: 110.0, low: 90.0, close: 100.0, volume: Some(1.0) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = flip(&x, 0, 7, &|t| match t { 1 => Some(1.0), 3 => Some(-1.0), _ => None }, &|t, _, _| t == 5, "done");
+        let got: Vec<_> = t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.exit_px)).collect();
+        assert_eq!(got, vec![(1.0, 2, 4, 104.0), (-1.0, 4, 6, 106.0)]);
+    }
+    #[test]
+    fn fade_judges_a_breakout_against_that_days_channel() {
+        let day = |i: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "SPY".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(1.0) };
+        // flat 99..101 around 100; `top` and `close` make day 10, day 11 adds no new high, day 12 opens above the average
+        let run = |top: f64, close: f64| {
+            let mut r: Vec<Row> = (0..10).map(|i| day(i, 100.0, 101.0, 99.0, 100.0)).collect();
+            r.push(day(10, 100.0, top, 99.5, close));
+            r.push(day(11, 100.8, 101.0, 100.6, 100.8));
+            r.push(day(12, 100.9, 101.0, 100.7, 100.8));
+            let x = Ctx::new(&r, &r, &[]);
+            fade(&x, 0, 12, 3, 5, 95.0)
+        };
+        // above the day before's channel (101) but inside its own day's (the average rose to 100.5): no breakout
+        assert!(run(101.2, 101.0).is_empty());
+        let t = run(103.0, 100.0);
+        assert_eq!((t[0].dir, t[0].legs[0].i), (-1.0, 12));
     }
     #[test]
     fn congestion_break_and_fade() {

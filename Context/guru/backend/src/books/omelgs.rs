@@ -42,7 +42,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         stop = f64::NAN;
         if i == to || i < 5 { continue; }
         if pos.side() == 0. { buy = l[i] < lo(l, i - 5, i - 1) && c[i] > c[i - 1]; }
-        else if h[i] > hi(h, i - 5, i - 1) && c[i] < c[i - 1] { stop = l[i] - off; }
+        else if h[i] > hi(h, i - 5, i - 1) && c[i] < c[i - 1] { stop = l[i] - x.dollars(i, off); }
     }
     Some(pos.done(to, c[to]))
 }

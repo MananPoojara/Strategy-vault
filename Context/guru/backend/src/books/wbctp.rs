@@ -53,7 +53,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if let Some((d, e, ep, st)) = pos {
             if i > e {
                 let w = &(if d > 0. { l } else { h })[i.saturating_sub(nb)..i];
-                let trail = if d > 0. { w.iter().copied().fold(f64::INFINITY, f64::min) - tick } else { w.iter().copied().fold(f64::NEG_INFINITY, f64::max) + tick };
+                let trail = if d > 0. { w.iter().copied().fold(f64::INFINITY, f64::min) - x.dollars(i, tick) } else { w.iter().copied().fold(f64::NEG_INFINITY, f64::max) + x.dollars(i, tick) };
                 let st = if d > 0. { st.max(trail) } else { st.min(trail) };
                 if (d > 0. && l[i] <= st) || (d < 0. && h[i] >= st) {
                     out.push(mk(d, e, ep, "stop", i, if d > 0. { o[i].min(st) } else { o[i].max(st) }, "stop", false, i)); pos = None;
@@ -62,7 +62,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         } else if let Some((d, px, s0)) = pend {
             if (d > 0. && h[i] >= px) || (d < 0. && l[i] <= px) {
                 let ep = if d > 0. { o[i].max(px) } else { o[i].min(px) };
-                let st = if d > 0. { l[s0..=i].iter().copied().fold(f64::INFINITY, f64::min) - tick } else { h[s0..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max) + tick };
+                let st = if d > 0. { l[s0..=i].iter().copied().fold(f64::INFINITY, f64::min) - x.dollars(i, tick) } else { h[s0..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max) + x.dollars(i, tick) };
                 pos = Some((d, i, ep, st)); pend = None;
             }
         }
@@ -70,8 +70,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if pos.is_some() { pend = None; continue; }
         let up = r[i] > r[i - 1] && r[i - 1] < 30.;
         let dn = shorts && r[i] < r[i - 1] && r[i - 1] > 70.;
-        if up { pend = Some((1., h[i] + tick, lo_start[i - 1])); }
-        else if dn { pend = Some((-1., l[i] - tick, hi_start[i - 1])); }
+        if up { pend = Some((1., h[i] + x.dollars(i, tick), lo_start[i - 1])); }
+        else if dn { pend = Some((-1., l[i] - x.dollars(i, tick), hi_start[i - 1])); }
         else if cancel { if let Some((d, ..)) = pend { if (d > 0. && r[i] < r[i - 1]) || (d < 0. && r[i] > r[i - 1]) { pend = None; } } }
     }
     if let Some((d, e, ep, _)) = pos { out.push(mk(d, e, ep, "stop", to, c[to], "open", true, to)); }

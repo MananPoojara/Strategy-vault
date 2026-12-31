@@ -258,7 +258,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         if i as i64 - k >= mn as i64 {
                             let hi = h[run.clone()].iter().copied().fold(f64::NEG_INFINITY, f64::max);
                             let lo = l[run].iter().copied().fold(f64::INFINITY, f64::min);
-                            pend = Some((d, (h[i] + tick, l[i] - tick), (lo - tick, hi + tick), Some(pct * (hi - lo))));
+                            pend = Some((d, (h[i] + x.dollars(i, tick), l[i] - x.dollars(i, tick)), (lo - x.dollars(i, tick), hi + x.dollars(i, tick)), Some(pct * (hi - lo))));
                             until = i + g("life").round().max(1.) as usize;
                             break;
                         }
@@ -266,7 +266,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 "sdtcp_nr7id" => {
                     if i >= 7 && (i - 6..i).all(|j| h[i] - l[i] < h[j] - l[j]) && h[i - 1] > h[i] && l[i - 1] < l[i] {
-                        let off = g("off");
+                        let off = x.dollars(i, g("off"));
                         pend = Some((0, (h[i] + off, l[i] - off), (l[i], h[i]), None));
                     }
                 }
@@ -294,6 +294,8 @@ type Signals = (Vec<Vec<Ord3>>, Vec<Vec<f64>>);
 
 fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
     let (o, h, l, c, n, t) = (&x.o, &x.h, &x.l, &x.c, x.r.len(), x.market_tick());
+    // R4 #1342: a tick is a fixed dollar amount of the signal bar's printed price
+    let tk: Vec<f64> = (0..n).map(|i| x.dollars(i, t)).collect();
     let (mut out, mut ex): Signals = (vec![vec![]; n], vec![vec![]; n]);
     let max = |v: &[f64]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let min = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
@@ -315,7 +317,7 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
                 if let Some((bl, bh, nu)) = new {
                     boxes.push((bl, bh));
                     if nu != up {
-                        let (d, stp) = if nu { (1., bl - t) } else { (-1., bh + t) };
+                        let (d, stp) = if nu { (1., bl - tk[i]) } else { (-1., bh + tk[i]) };
                         out[i].push(Ord3 { rng: Some(mult * (bh - bl)), ..q(d, None, stp) });
                     }
                     up = nu;
@@ -334,7 +336,7 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
                     if (c[i] - trg) * d > 0. {
                         wait[s] = None;
                         ex[i].push(d);
-                        out[i] = vec![q(d, None, ext - d * t)];
+                        out[i] = vec![q(d, None, ext - d * tk[i])];
                     }
                 }
                 let a = i - 2;
@@ -370,10 +372,10 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
                     _ => continue,
                 };
                 for (d, at) in sides {
-                    let lvl = at + d * t;
+                    let lvl = at + d * tk[i];
                     let pool = if d > 0. { &sh } else { &sl };
                     let Some(&tg) = pool.iter().rev().find(|&&v| (v - lvl) * d > 0.) else { continue };
-                    let stp = if d > 0. { min(&l[i + 1 - size..=i]) - t } else { max(&h[i + 1 - size..=i]) + t };
+                    let stp = if d > 0. { min(&l[i + 1 - size..=i]) - tk[i] } else { max(&h[i + 1 - size..=i]) + tk[i] };
                     out[i].push(Ord3 { tg: Some(tg), ..q(d, Some(lvl), stp) });
                 }
             }
@@ -388,7 +390,7 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
                     if (if d > 0. { l[i] < pl } else { h[i] > ph }) || i - j > 3 { wait[s] = None; continue; }
                     if if d > 0. { c[i] > ph } else { c[i] < pl } {
                         wait[s] = None;
-                        let (lvl, stp) = if d > 0. { (h[i] + t, pl - t) } else { (l[i] - t, ph + t) };
+                        let (lvl, stp) = if d > 0. { (h[i] + tk[i], pl - tk[i]) } else { (l[i] - tk[i], ph + tk[i]) };
                         out[i].push(Ord3 { rng: Some(h[i] - l[i]), two: true, ..q(d, Some(lvl), stp) });
                     }
                 }
@@ -406,14 +408,14 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
                 let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<_>>();
                 let (hi, lo, cl) = if d > 0. { (h.clone(), l.clone(), c.clone()) } else { (neg(l), neg(h), neg(c)) };
                 let found = match id {
-                    "sdtcp_fractal" => fractal(&hi, &lo, &cl, t, d, g),
-                    "sdtcp_lrc" => lrc(&hi, &lo, &cl, t, g),
-                    "sdtcp_pitchfork" => fork(&hi, &lo, &cl, t, g),
-                    "sdtcp_fib_bands" => fib(&hi, &lo, &cl, t, g),
-                    "sdtcp_spike_ledge" => ledge(&hi, &lo, &cl, t, g),
-                    "sdtcp_dragon" => dragon(&hi, &lo, &cl, t, g),
-                    "sdtcp_sea_horse" => sea_horse(&hi, &lo, &cl, t, g),
-                    _ => swung(id, &hi, &lo, t, g),
+                    "sdtcp_fractal" => fractal(&hi, &lo, &cl, &tk, d, g),
+                    "sdtcp_lrc" => lrc(&hi, &lo, &cl, &tk, g),
+                    "sdtcp_pitchfork" => fork(&hi, &lo, &cl, &tk, g),
+                    "sdtcp_fib_bands" => fib(&hi, &lo, &cl, &tk, g),
+                    "sdtcp_spike_ledge" => ledge(&hi, &lo, &cl, &tk, g),
+                    "sdtcp_dragon" => dragon(&hi, &lo, &cl, &tk, g),
+                    "sdtcp_sea_horse" => sea_horse(&hi, &lo, &cl, &tk, g),
+                    _ => swung(id, &hi, &lo, &tk, g),
                 };
                 for (i, mut o) in found {
                     o.d = d;
@@ -423,9 +425,9 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
                 }
             }
         }
-        "sdtcp_arc" => for (i, o) in arc(h, l, c, t, g) { out[i].push(o); },
-        "sdtcp_three_hills" => for (i, o) in three_hills(h, l, c, t, g) { out[i].push(o); },
-        "sdtcp_v_top" => for (i, o) in v_top(h, l, c, t, g) { out[i].push(o); },
+        "sdtcp_arc" => for (i, o) in arc(h, l, c, &tk, g) { out[i].push(o); },
+        "sdtcp_three_hills" => for (i, o) in three_hills(h, l, c, &tk, g) { out[i].push(o); },
+        "sdtcp_v_top" => for (i, o) in v_top(h, l, c, &tk, g) { out[i].push(o); },
         _ => {
             let (tn, pct) = (g("trend").round().max(0.) as usize, g("pct") / 100.);
             for i in 6.max(tn.saturating_sub(1))..n {
@@ -434,7 +436,7 @@ fn signals(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Signals {
                 let m = if tn > 0 { c[i + 1 - tn..=i].iter().sum::<f64>() / tn as f64 } else { 0. };
                 for d in [1., -1.] {
                     if tn > 0 && (c[i] - m) * d <= 0. { continue; }
-                    let (lvl, stp) = if d > 0. { (h[i] + t, l[i] - t) } else { (l[i] - t, h[i] + t) };
+                    let (lvl, stp) = if d > 0. { (h[i] + tk[i], l[i] - tk[i]) } else { (l[i] - tk[i], h[i] + tk[i]) };
                     out[i].push(Ord3 { tg: Some(lvl + d * pct * r), ..q(d, Some(lvl), stp) });
                 }
             }
@@ -459,7 +461,7 @@ fn pivot(h: &[f64], l: &[f64], i: usize, s: usize, z: &mut Vec<(usize, f64, f64)
 }
 
 /// Long-side AB=CD and XABCD patterns (p.63, p.74-88): (signal bar, order).
-fn swung(id: &str, h: &[f64], l: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn swung(id: &str, h: &[f64], l: &[f64], tick: &[f64], g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let s = g("swing").round().max(1.) as usize;
     let (mut out, mut z, mut wait) = (vec![], vec![], None);
     // B of XA, C of AB, D = (A - D) / XA
@@ -482,7 +484,7 @@ fn swung(id: &str, h: &[f64], l: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> 
                     let (a, b, c) = (z[n - 3].1, z[n - 2].1, z[n - 1].1);
                     let ci = i - s;
                     if c > a && b > c && (b - c) / (b - a) >= g("minret") && h[ci + 1..=i].iter().all(|&v| v <= b) && l[ci + 1..=i].iter().all(|&v| v >= c) {
-                        out.push((i, Ord3 { d: 1., lvl: Some(b + tick), stp: c - tick, tg: Some(c + (b - a)), ..Default::default() }));
+                        out.push((i, Ord3 { d: 1., lvl: Some(b + tick[i]), stp: c - tick[i], tg: Some(c + (b - a)), ..Default::default() }));
                     }
                 }
             } else if n >= 4 && z[n - 1].2 > 0. {
@@ -498,11 +500,11 @@ fn swung(id: &str, h: &[f64], l: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> 
         if low < a - rd.1 * (a - x) || h[ci + 1..=i].iter().any(|&v| v > c) { wait = None; continue; }
         if low <= a - rd.0 * (a - x) && i > at && h[i] > h[i - 1] {
             wait = None;
-            let lvl = h[i] + tick;
+            let lvl = h[i] + tick[i];
             let tgs: Vec<f64> = match id { "sdtcp_gartley" => vec![c, a], "sdtcp_crab" => vec![b, c, a], _ => vec![a] }
                 .into_iter().filter(|&v| v > lvl).collect();
             if tgs.is_empty() { continue; }
-            let stp = if id == "sdtcp_bat" { x } else { low } - tick;
+            let stp = if id == "sdtcp_bat" { x } else { low } - tick[i];
             out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp, tg: Some(tgs[0]), more: [tgs.get(1).copied(), tgs.get(2).copied()], ..Default::default() }));
         }
     }
@@ -510,7 +512,7 @@ fn swung(id: &str, h: &[f64], l: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> 
 }
 
 /// Long-side five-bar fractal (p.66-67); `d` < 0 = run on negated prices for the short side, whose stop is the trigger bar's (p.68).
-fn fractal(h: &[f64], l: &[f64], c: &[f64], tick: f64, d: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn fractal(h: &[f64], l: &[f64], c: &[f64], tick: &[f64], d: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let (s, n) = (g("swing").round().max(1.) as usize, g("down").round().max(0.) as usize);
     let (mut out, mut z, mut wait): (Vec<(usize, Ord3)>, Vec<(usize, f64, f64)>, Option<(usize, f64)>) = (vec![], vec![], None);
     let min = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
@@ -520,9 +522,9 @@ fn fractal(h: &[f64], l: &[f64], c: &[f64], tick: f64, d: f64, g: &dyn Fn(&str) 
             if l[i] < floor || i - j > 3 { wait = None; }
             else if c[i] > h[i - 1] {
                 wait = None;
-                let lvl = h[i] + tick;
+                let lvl = h[i] + tick[i];
                 if let Some(&(_, tg, _)) = z.iter().rev().find(|p| p.2 > 0. && p.1 > lvl) {
-                    let stp = if d > 0. { floor } else { l[i] } - tick;
+                    let stp = if d > 0. { floor } else { l[i] } - tick[i];
                     out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp, tg: Some(tg), ..Default::default() }));
                 }
             }
@@ -538,7 +540,7 @@ fn fractal(h: &[f64], l: &[f64], c: &[f64], tick: f64, d: f64, g: &dyn Fn(&str) 
 }
 
 /// Long-side regression channel breakout (p.134): (signal bar, order). Short side = negated prices.
-fn lrc(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn lrc(h: &[f64], l: &[f64], c: &[f64], tick: &[f64], g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let (n, width) = (g("n").round().max(2.) as usize, g("width"));
     let max = |v: &[f64]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let min = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
@@ -552,14 +554,14 @@ fn lrc(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> V
         let sd = (y.iter().enumerate().map(|(x, v)| (v - my - b * (x as f64 - mx)).powi(2)).sum::<f64>() / n as f64).sqrt();
         if c[i] <= my + b * (n as f64 - mx) + width * sd { continue; }
         let low = min(&l[i - n..i]);
-        let (tg, lvl) = (low + max(&h[i - 2 * n..i - n]) - min(&l[i - 2 * n..i - n]), h[i] + tick);
-        if tg > lvl { out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp: low - tick, tg: Some(tg), ..Default::default() })); }
+        let (tg, lvl) = (low + max(&h[i - 2 * n..i - n]) - min(&l[i - 2 * n..i - n]), h[i] + tick[i]);
+        if tg > lvl { out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp: low - tick[i], tg: Some(tg), ..Default::default() })); }
     }
     out
 }
 
 /// Long-side pitchfork (p.138): a bar that touches the lower line and closes above it, target the median line.
-fn fork(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn fork(h: &[f64], l: &[f64], c: &[f64], tick: &[f64], g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let s = g("swing").round().max(1.) as usize;
     let (mut out, mut z) = (vec![], vec![]);
     for i in 0..h.len() {
@@ -568,13 +570,13 @@ fn fork(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> 
         let slope = ((b.1 + e.1) / 2. - a.1) / ((b.0 + e.0) as f64 / 2. - a.0 as f64);
         let at = |p: (usize, f64, f64)| p.1 + slope * (i as f64 - p.0 as f64);
         let (low, tg) = (at(b).min(at(e)), at(a));
-        if i > e.0 && l[i] <= low && low < c[i] && tg > c[i] { out.push((i, Ord3 { d: 1., stp: l[i] - tick, tg: Some(tg), ..Default::default() })); }
+        if i > e.0 && l[i] <= low && low < c[i] && tg > c[i] { out.push((i, Ord3 { d: 1., stp: l[i] - tick[i], tg: Some(tg), ..Default::default() })); }
     }
     out
 }
 
 /// Long-side Fibonacci bands (p.150-151): first close back inside the lower outer band.
-fn fib(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn fib(h: &[f64], l: &[f64], c: &[f64], tick: &[f64], g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let (len, outer, need) = (g("avg").round().max(1.) as usize, g("outer"), g("outside").round().max(1.) as usize);
     let ema = |v: &[f64], n: usize| {
         let mut e = v.first().copied().unwrap_or(0.);
@@ -586,10 +588,10 @@ fn fib(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> V
     for i in 0..c.len() {
         if c[i] < ma[i] - outer * tr[i] { start = start.or(Some(i)); continue; }
         if let Some(j) = start.take() {
-            let lvl = h[i] + tick;
+            let lvl = h[i] + tick[i];
             if i - j >= need && i >= len && ma[i] > lvl {
                 let low = l[j..=i].iter().copied().fold(f64::INFINITY, f64::min);
-                out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp: low - tick, tg: Some(ma[i]), ..Default::default() }));
+                out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp: low - tick[i], tg: Some(ma[i]), ..Default::default() }));
             }
         }
     }
@@ -597,7 +599,7 @@ fn fib(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> V
 }
 
 /// Short at the second lower swing high after a vertical rise (p.176).
-fn arc(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn arc(h: &[f64], l: &[f64], c: &[f64], tick: &[f64], g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let (s, n, rise) = (g("swing").round().max(1.) as usize, g("within").round().max(1.) as usize, g("rise"));
     let (mut out, mut z) = (vec![], vec![]);
     // (peak, base of the rise, peak's bar, failed tests)
@@ -616,7 +618,7 @@ fn arc(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> V
                 p.3 += 1;
                 if p.3 == 2 {
                     let tg = p.0 - 0.62 * (p.0 - p.1);
-                    if c[i] > tg { out.push((i, Ord3 { d: -1., stp: p.0 + 2. * tick, tg: Some(tg), ..Default::default() })); }
+                    if c[i] > tg { out.push((i, Ord3 { d: -1., stp: p.0 + 2. * tick[i], tg: Some(tg), ..Default::default() })); }
                     peak = None;
                 }
             }
@@ -626,7 +628,7 @@ fn arc(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> V
 }
 
 /// Short at the close below the line under three rising hills (p.180).
-fn three_hills(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn three_hills(h: &[f64], l: &[f64], c: &[f64], tick: &[f64], g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let s = g("swing").round().max(1.) as usize;
     let (mut out, mut z, mut used) = (vec![], vec![], None);
     for i in 0..h.len() {
@@ -639,13 +641,13 @@ fn three_hills(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f
         used = Some(l2.0);
         let top = h[l2.0 + 1..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let tg = top - 0.62 * (top - a.1);
-        if top > h2.1 && c[i] > tg { out.push((i, Ord3 { d: -1., stp: top + tick, tg: Some(tg), ..Default::default() })); }
+        if top > h2.1 && c[i] > tg { out.push((i, Ord3 { d: -1., stp: top + tick[i], tg: Some(tg), ..Default::default() })); }
     }
     out
 }
 
 /// Short below the bar that breaks the line under a sharp rally (p.222).
-fn v_top(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn v_top(h: &[f64], l: &[f64], c: &[f64], tick: &[f64], g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let (s, n, rise) = (g("swing").round().max(1.) as usize, g("within").round().max(1.) as usize, g("rise"));
     let (mut out, mut z, mut used) = (vec![], vec![], None);
     for i in 0..h.len() {
@@ -659,14 +661,14 @@ fn v_top(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) ->
         let Some(&(j, v, _)) = z.iter().rev().find(|p: &&(usize, f64, f64)| p.2 < 0. && b < p.0 && p.0 < k) else { continue };
         if c[i] >= l[b] + (v - l[b]) / (j - b) as f64 * (i - b) as f64 { continue; }
         used = Some(k);
-        let (lvl, stp) = (l[i] - tick, h[k] + tick);
+        let (lvl, stp) = (l[i] - tick[i], h[k] + tick[i]);
         if l[b] < lvl && lvl < stp { out.push((i, Ord3 { d: -1., lvl: Some(lvl), stp, tg: Some(l[b]), ..Default::default() })); }
     }
     out
 }
 
 /// Long side of spike and ledge (p.188): climax low, a flat ledge, then a close above it.
-fn ledge(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn ledge(h: &[f64], l: &[f64], c: &[f64], tick: &[f64], g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let (s, n, tol) = (g("swing").round().max(1.) as usize, g("spike").round().max(1.) as usize, g("tol") / 100.);
     let (mut out, mut z, mut spike) = (vec![], vec![], None);
     let min = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
@@ -678,9 +680,9 @@ fn ledge(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) ->
             if c[i] > top && bot >= l[j] && hs.iter().filter(|&&v| v >= top - tol * top.abs()).count() >= 2
                 && ls.iter().filter(|&&v| v <= bot + tol * bot.abs()).count() >= 2 {
                 spike = None;
-                let lvl = h[i] + tick;
+                let lvl = h[i] + tick[i];
                 let tg = if j > 0 && h[j] < l[j - 1] { Some(l[j - 1]) } else { z.iter().rev().find(|p: &&(usize, f64, f64)| p.2 > 0. && p.0 < j).map(|p| p.1) };
-                if let Some(tg) = tg.filter(|&v| v > lvl) { out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp: bot - tick, tg: Some(tg), ..Default::default() })); }
+                if let Some(tg) = tg.filter(|&v| v > lvl) { out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp: bot - tick[i], tg: Some(tg), ..Default::default() })); }
             }
         }
         if i >= n && l[i] < min(&l[i - n..i]) { spike = Some(i); }
@@ -700,7 +702,7 @@ fn hump(h: &[f64], l: &[f64], i: usize, s: usize, z: &mut Vec<(usize, f64, f64)>
 }
 
 /// Long side of the Dragon (p.246): a close above the head-to-hump line after the second leg.
-fn dragon(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn dragon(h: &[f64], l: &[f64], c: &[f64], tick: &[f64], g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let s = g("swing").round().max(1.) as usize;
     let (mut out, mut z, mut wait): (Vec<(usize, Ord3)>, Vec<(usize, f64, f64)>, Hump) = (vec![], vec![], None);
     for i in 0..h.len() {
@@ -715,14 +717,14 @@ fn dragon(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -
             let mut tgs = [low + 1.27 * (top - low), a];
             tgs.sort_by(f64::total_cmp);
             let mut tgs = tgs.into_iter().filter(|&v| v > c[i]);
-            if let Some(tg) = tgs.next() { out.push((i, Ord3 { d: 1., stp: b.min(low) - tick, tg: Some(tg), more: [tgs.next(), None], ..Default::default() })); }
+            if let Some(tg) = tgs.next() { out.push((i, Ord3 { d: 1., stp: b.min(low) - tick[i], tg: Some(tg), more: [tgs.next(), None], ..Default::default() })); }
         }
     }
     out
 }
 
 /// Long side of the Sea Horse (p.252): a lower low under B, then a close back above C.
-fn sea_horse(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
+fn sea_horse(h: &[f64], l: &[f64], c: &[f64], tick: &[f64], g: &dyn Fn(&str) -> f64) -> Vec<(usize, Ord3)> {
     let s = g("swing").round().max(1.) as usize;
     let (mut out, mut z, mut wait): (Vec<(usize, Ord3)>, Vec<(usize, f64, f64)>, Hump) = (vec![], vec![], None);
     for i in 0..h.len() {
@@ -731,8 +733,8 @@ fn sea_horse(h: &[f64], l: &[f64], c: &[f64], tick: f64, g: &dyn Fn(&str) -> f64
         if i <= ci || c[i] <= top { continue; }
         wait = None;
         let low = l[ci + 1..=i].iter().copied().fold(f64::INFINITY, f64::min);
-        let (lvl, tg) = (h[i] + tick, top + (top - low));
-        if low < b && tg > lvl { out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp: b - tick, tg: Some(tg), ..Default::default() })); }
+        let (lvl, tg) = (h[i] + tick[i], top + (top - low));
+        if low < b && tg > lvl { out.push((i, Ord3 { d: 1., lvl: Some(lvl), stp: b - tick[i], tg: Some(tg), ..Default::default() })); }
     }
     out
 }

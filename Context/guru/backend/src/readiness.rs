@@ -476,7 +476,7 @@ mod chaikin_candidate_readiness_tests {
 pub fn bad_bar(r: &crate::Row) -> bool { ![r.open,r.high,r.low,r.close].iter().all(|n| n.is_finite() && *n > 0.0) || r.low > r.high || r.open < r.low || r.open > r.high || r.close < r.low || r.close > r.high }
 
 pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -> Option<Issue> {
-    if crate::books::schmacd::basket_only(def.id) { return issue("not_testable", crate::books::schmacd::BASKET_ONLY); }
+    if let Some(why) = crate::books::basket_only(def.id) { return issue("not_testable", why); }
     check_basket(ctx, def, from, to, p)
 }
 /// Every check of `check` except "basket only": the ranked basket admits its members through this.
@@ -515,6 +515,12 @@ pub fn check_basket(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Pa
     }
     if def.id=="tamnt_trend_alignment" && ctx.r.first().map_or(true,|r|r.ticker!="SPY" && !crate::fut1::applies(def.id,&r.ticker)) { // lane K6 R4 #1093: minutes held, no stock minutes
         return issue("not_testable","The trend-alignment trade is run on the 1-minute bars of SPY and, on NIFTY 50, on the near-month futures minutes (FUT1). The book trades stocks, for which no minute bars are held, so every other symbol is refused.".to_string());
+    }
+    if def.id=="nctg_nnm" && ctx.r.first().map_or(true,|r|!crate::fut1::applies(def.id,&r.ticker)) { // lane K5 R4 #1323b
+        return issue("not_testable","The Natural Number Method is run only on the NIFTY 50 near-month futures 1-minute series (FUT1). The book trades US commodity futures, whose intraday bars are not held. NIFTYBANK is held: the order inside one minute cannot be known on 20% of its trades (#240). Every other symbol is refused.".to_string());
+    }
+    if def.id=="jjmtafm_pivot_day" && ctx.r.first().map_or(true,|r|r.ticker!="SPY" && !crate::fut1::applies(def.id,&r.ticker)) { // lane K5, R4 #1234
+        return issue("not_testable","Murphy's intraday pivot rule is run on the 1-minute bars of SPY and, on NIFTY 50, on the near-month futures minutes (FUT1). No other symbol's minutes are used.".to_string());
     }
     if def.id=="ticbt_ma_sar" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K6 R4 #501
         return issue("not_testable","The Acar-Lequeux moving-average stop-and-reverse is run on the 1-minute bars of SPY resampled to N-minute bars (the book tests spot FX). It also runs on NIFTY 50 on the near-month futures minutes (FUT1, tradable, #476). The NSE cash-index minutes are not a tradable series, so every other symbol is refused.".to_string());

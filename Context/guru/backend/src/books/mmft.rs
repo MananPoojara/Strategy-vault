@@ -143,13 +143,13 @@ fn oscillators(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
                     pos = None;
                 }
             } else if let Some(d) = low_day.filter(|_| i >= from) {
-                let level = h[d] + tick;
+                let level = h[d] + x.dollars(d, tick);
                 let fill = if o[i] <= level { (h[i] >= level).then_some(level) } else {
                     // opened above the level: only a break of the first hour's high counts
-                    first.as_ref().map(|v| v[i] + tick).filter(|lv| h[i] >= *lv)
+                    first.as_ref().map(|v| v[i] + x.dollars(i, tick)).filter(|lv| h[i] >= *lv)
                 };
                 if let Some(px) = fill {
-                    let stop = l[d] - tick;
+                    let stop = l[d] - x.dollars(d, tick);
                     if if o[i] <= stop { c[i] <= stop } else { l[i] <= stop } { push(&mut ps, i, px, 1.0, i, stop, "stop", false); }
                     else { pos = Some((i, px, stop, false)); }
                     low_day = None;
@@ -158,7 +158,7 @@ fn oscillators(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
             // at the close
             if let Some((e, px, stop, mut half)) = pos {
                 if !half && against[i] { push(&mut ps, e, px, 0.5, i, c[i], "half out: oscillator stretched the other way", false); half = true; }
-                let trail = l[i.saturating_sub(n_trail - 1)..=i].iter().copied().fold(f64::MAX, f64::min) - tick;
+                let trail = l[i.saturating_sub(n_trail - 1)..=i].iter().copied().fold(f64::MAX, f64::min) - x.dollars(i, tick);
                 pos = Some((e, px, stop.max(trail), half));
             }
             if lined(i) { signal = Some(i); }

@@ -82,7 +82,7 @@ fn run_new(x: &Ctx, from: usize, to: usize, long: bool) -> Vec<Trade> {
     let mut t = from + 1;
     while t <= to {
         if !setup(t) { t += 1; continue; }
-        let trig = if long { h[t - 1] + off } else { l[t - 1] };
+        let trig = if long { h[t - 1] + x.dollars(t, off) } else { l[t - 1] };
         let (gap, hit) = if long { (o[t] >= trig, h[t] >= trig) } else { (o[t] < trig, l[t] < trig) };
         if !hit { t += 1; continue; }
         let (ep, kind) = if gap { (o[t], "open") } else { (trig, "stop") };

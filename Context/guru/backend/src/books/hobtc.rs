@@ -34,7 +34,7 @@ fn swing_hi(h: &[f64], k: usize) -> bool { k >= 1 && k + 1 < h.len() && h[k] > h
 fn swing_lo(l: &[f64], k: usize) -> bool { k >= 1 && k + 1 < l.len() && l[k] < l[k - 1] && l[k] < l[k + 1] }
 
 /// The long rule on bars (o, h, l, c); shorts call it on the negated mirror.
-fn long(o: &[f64], h: &[f64], l: &[f64], c: &[f64], tick: f64, tol: f64, off: f64, to: usize) -> Vec<T> {
+fn long(o: &[f64], h: &[f64], l: &[f64], c: &[f64], tick: &dyn Fn(usize) -> f64, tol: f64, off: f64, to: usize) -> Vec<T> {
     let mut out = vec![];
     let mut t = 2usize;
     while t <= to {
@@ -50,7 +50,7 @@ fn long(o: &[f64], h: &[f64], l: &[f64], c: &[f64], tick: f64, tol: f64, off: f6
         if !(r786 >= r618 - tl && r786 <= r50 + tl) { t += 1; continue; }
         let zhi = r50.max(r786);
         let zlo = r618.min(r786);
-        let stoplvl = zlo - off * tick;
+        let stoplvl = zlo - off * tick(t);
         // armed from the close of bar t
         let mut touched = l[t] <= zhi + tl;
         if l[t] < stoplvl { t += 1; continue; }
@@ -58,7 +58,7 @@ fn long(o: &[f64], h: &[f64], l: &[f64], c: &[f64], tick: f64, tol: f64, off: f6
         let mut entered: Option<(usize, f64)> = None;
         while u <= to {
             if touched {
-                let trig = h[u - 1] + tick;
+                let trig = h[u - 1] + tick(u - 1);
                 if h[u] >= trig { let ep = o[u].max(trig); if ep > stoplvl { entered = Some((u, ep)); } break; }
             }
             if l[u] < stoplvl || (!touched && h[u] > cp) { break; }
@@ -114,7 +114,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (o, h, l, c): (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) = if dir > 0.0 { (x.o.clone(), x.h.clone(), x.l.clone(), x.c.clone()) }
             else { (x.o.iter().map(|v| -v).collect(), x.l.iter().map(|v| -v).collect(), x.h.iter().map(|v| -v).collect(), x.c.iter().map(|v| -v).collect()) };
         let _ = n;
-        for z in long(&o, &h, &l, &c, tick, tol, off, to) {
+        for z in long(&o, &h, &l, &c, &|i| x.dollars(i, tick), tol, off, to) {
             if z.ei < from { continue; }
             let s = dir;
             let ex: Vec<(usize, f64, f64)> = z.ex.iter().map(|e| (e.0, s * e.1, e.2)).collect();
@@ -145,7 +145,7 @@ mod tests {
     fn zone_touch_then_buy_above_the_previous_high_and_half_exits() {
         let (o, h, l, c) = bars();
         // swing lows 1 (99), 4 (104); swing high 6 (120). A=99, B=104, C=120: .5=109.5, .618=107.4..., .786 of B:C = 120-.786*16=107.42
-        let z = long(&o, &h, &l, &c, 0.01, 0.0, 1.0, 11);
+        let z = long(&o, &h, &l, &c, &|_| 0.01, 0.0, 1.0, 11);
         assert_eq!(z.len(), 1, "{}", z.len());
         let t = &z[0];
         assert_eq!(t.ei, 9);

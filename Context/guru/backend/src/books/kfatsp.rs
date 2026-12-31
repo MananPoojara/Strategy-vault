@@ -75,7 +75,7 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
         for (sym, basket) in [(a, ba), (b, bb)] {
             let q = format!("basket:{basket}:{sym}");
             if !done.insert(sym) || !cat.contains(&q) { continue; }
-            match cat.ranking_rows(&q) {
+            match cat.adjusted_rows(&q) {
                 Ok(rows) => for (field, f) in [("High", (|r: &crate::Row| r.high) as fn(&crate::Row) -> f64), ("Low", |r| r.low), ("Close", |r| r.close)] {
                     out.push((("SPY".to_string(), key(sym, field)), rows.iter().map(|r| (r.date.clone(), f(r))).collect()));
                 },
