@@ -29,13 +29,22 @@ const PULL: &str = "fmstk_ema50_pullback";
 const SECTOR: &str = "fmstk_sector_two_days";
 const SETUPS: [&str; 6] = [FAILSQ, HOLE, RINSE, SMA8, PULL, SECTOR];
 pub const DAILY: [&str; 16] = [YEAR_END, QUARTER, ROLL, BOX, VIXB, VOLB, SQZ, OBV, FIB, TIERS, FAILSQ, HOLE, RINSE, SMA8, PULL, SECTOR];
+// R4 #1194 batch 4 (lane K2, 1 Jan 2027): day cards on 1-minute bars, SPY and NIFTY FUT1. Reference authors/conv-1123/k2fm/ref4.py.
+const FIRST: &str = "fmstk_first_session";
+const FHFAIL: &str = "fmstk_fh_failure";
+const RBREAK: &str = "fmstk_reverse_break";
+const FOF: &str = "fmstk_failure_of_failure";
+const ELEVEN: &str = "fmstk_eleven_am";
+pub const DAY: [&str; 5] = [FIRST, FHFAIL, RBREAK, FOF, ELEVEN];
+/// SPY minutes and NIFTY FUT1 only (intraday_ep::K6_SPY and fut1 lists name the same ids).
+pub const MINUTE: [&str; 6] = [ID, FIRST, FHFAIL, RBREAK, FOF, ELEVEN];
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| DAILY.contains(&def.id),
     label: "Farley writes about the US indices, their ETFs and futures and liquid US stocks; runs on other series, India included, are a declared application, not the author's test.",
     basis: "Farley, The Master Swing Trader Toolkit (2010), R4 #1194: the pages of each card read by the coding lane, own reference authors/conv-1123/k2fm/ref.py.",
 };
 
-const NOTE: &str = "[HELD: honest count 6, see the status text (#339/#400/#468 a). Original 4:] The book prints the range (first hour), the entry (a few cents beyond it, any time later), the stop (15% to 20% of the range height behind the range edge: 20% is run, the printed 15% is reachable with sf), the target (the last major swing of the last two days of 15-minute bars in the trade direction), the 3:1 reward/risk test and the 'already trending' exclusion; it prints no test results. (1) 'A few cents' is 3 cents beyond the range edge (buf). (2) 'Last major swing' = the most recent 15-minute bar of the two previous sessions whose high (low) is above (below) the highs (lows) of the two bars on each side; it is the target only if it lies beyond the entry, and the 3:1 test then applies; with no such swing the trade is taken with the tight trailing stop. (3) 'Tight trailing stop' = half the initial risk (entry minus stop) behind the best price since entry (tr), checked from the minute after entry, otherwise out at the last minute's close. (4) 'Already trending' = the first hour (09:30-10:30, twelve 5-minute bars) has no 5-minute swing high or no 5-minute swing low (a bar whose high/low is beyond both neighbours); such days are skipped. One trade a day, a buy-stop or sell-stop at range edge + 3 cents filled at the level or the minute's open when it opened through; the first side touched is taken, both in one minute = no trade; a stop and a target in one minute = the stop. US ETF minute bars (SPY) only, a declared ETF application of the book's liquid stocks and ETFs (R4 #340); no costs.";
+const NOTE: &str = "[4 counted unstated choices (#339/#400), reopened by R4 #1194] Printed: the range is the first hour, the entry a few cents beyond it at any later time, the stop 15% to 20% of the range height inside the range edge (the printed 15% is the default), the target the last major swing of the last two days of 15-minute bars or else a tight trailing stop, out at the close, a profit of at least three times the risk, no already-trending stocks. Ours: (1) a few cents is 3 cents; (2) a major swing is a 15-minute bar beyond the two bars on each side, used only when beyond the entry; (3) the tight trail is half the initial risk behind the best price; (4) already trending means no 5-minute swing high or low in the first hour. One trade a day, first side touched, both sides in one minute = no trade, stop before target in one minute. SPY minutes and NIFTY 50 futures minutes only; no costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, needs_vix, notes, rules| StrategyDef { id, name, group, session: 0, dir, status: Status::Live, needs_volume: false, needs_vix, needs_series: &[], book: BOOK, notes, claim: None, rules };
@@ -80,17 +89,32 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "[3 counted unstated choices (#339/#400)] The range is the 20-session high and low, neither set in the last 5 sessions; the fill is at the close. Hammer or doji candles are 'often' printed and are not required. The holding time is the printed three to five sessions, run as 5.",
           &["F|In a sideways pattern price thrusts beyond support or resistance and closes back inside (p.249, 252, Figure 10.10; PDF p.270, 273)", "E|Trade toward the other side of the range, at that close (p.252; fill: our choice)", "X|Out after five sessions: the imbalance lasts three to five sessions (p.253)"]),
         d(SMA8, "Downtrend short: rallies capped by the 8-day average, out on a close above it", "Capital Preservation", "Short", false,
-          "[3 counted unstated choices (#339/#400)] A downtrend is a close below the 50-day EMA; the trigger is a session that reaches the 8-day SMA and closes back under it; the fill is at that close.",
-          &["F|A downtrend in which the eight-day SMA acts as stubborn resistance (p.289, Figure 12.3; PDF p.310)", "E|Sell short at the close of a session that tests the average and fails under it (trend test, trigger and fill: our choices)", "X|Cover at the first close above the 8-day SMA (p.289)"]),
+          "[4 counted unstated choices (#339/#400)] A downtrend is a close below the 50-day EMA; the trigger is a session that reaches the 8-day SMA and closes back under it; the fill is at that close; the cover at the first close above the 8-day SMA is our reading of the eBay example, which covers for the calendar and the index low and only describes the later close above the average.",
+          &["F|A downtrend in which the eight-day SMA acts as stubborn resistance (p.289, Figure 12.3; PDF p.310)", "E|Sell short at the close of a session that tests the average and fails under it (trend test, trigger and fill: our choices)", "X|Cover at the first close above the 8-day SMA (our reading of the eBay example)"]),
         d(PULL, "First pullback to the 50-day EMA after a new breakout", "Survivalist Trading Strategies", "Long", false,
-          "[3 counted unstated choices (#339/#400)] A new breakout is a close above the high of the 60 sessions before and above the 50-day EMA; the order waits up to 60 sessions; the exit (first close under the average, or the high made after the breakout) is ours. The limit is the prior session's average. The target is not taken on the fill day. The 60-minute reversal form of entry is not coded.",
+          "[3 counted unstated choices (#339/#400)] A new breakout is a close above the high of the 60 sessions before and above the 50-day EMA; the order waits up to 60 sessions; the exit (first close under the average, or the high made after the breakout) is ours. The limit is the prior session's average. The target is not taken on the fill day. The 60-minute reversal form of entry is not coded. Options, all off by default, add the book's general advice on filters, stops and exits.",
           &["F|A new breakout, later thrown back to the 50-day EMA; this can take days or weeks (p.133; PDF p.154)", "E|Buy as the selloff hits the average: limit at the 50-day EMA, a gap below fills at the open (p.133)", "X|Out at the first close below the average, or at the post-breakout high (our choice: no exit is printed)"]),
         d(SECTOR, "Sector rotation: buy after two down days, sell short after two up days", "Capital Preservation", "Long/Short", false,
           "[2 counted unstated choices (#339/#400)] A down (up) day is a lower (higher) close; the fill is at the second day's close and the trade ends at the next close. The book writes about sectors; sector ETFs (XLB, XLE, XLF, XLI, XLK, XLP, XLU, XLV, XLY) are the author's use.",
           &["F|Sectors rotate: look for them to recover after two down days or to sell off after two up days (p.219; PDF p.240)", "E|Buy at the close of the second down day, sell short at the close of the second up day (fill: our choice)", "X|Out at the next close (our choice: no exit is printed)"]),
+        d(FIRST, "First session of the month: join a steady early rise and hold to the close", "Mastering the Intraday Market", "Long", false,
+          "[4 counted unstated choices (#339/#400)] The rise is judged at 10:30; steady means the first hour closes above the open with at most one 5-minute close under the prior bar's low; the buy is at that minute's close. No stop is printed and none is added; out at the close. SPY minutes and NIFTY 50 futures minutes only; no costs.",
+          &["F|The first session of a new month or quarter keeps a positive bias; steady rallies with few or no pullbacks can be ridden to the closing bell (p.59; PDF p.80)", "E|Buy at the 10:30 close when the first hour rose with at most one pullback (time, pullback test and fill: our choices)", "X|Out at the closing bell (p.59)"]),
+        d(FHFAIL, "Failed first-hour breakout: the index leaves the range and falls back inside", "Mastering the Intraday Market", "Long/Short", false,
+          "[4 counted unstated choices (#339/#400)] The first break of the first-hour range must fail within 30 minutes: a minute close back inside; the fill is at that close, the stop at the extreme of the excursion, the exit at the close. SPY minutes and NIFTY 50 futures minutes only; no costs.",
+          &["F|A downside swing often follows when index futures break above the first-hour range, chop for a few minutes and fall back; real rallies often start after a breakdown (p.244-245; PDF p.265-266)", "E|Trade back inside at the first minute close within the range (time limit and fill: our choices)", "X|Stop at the excursion extreme, else out at the close (our choices)"]),
+        d(RBREAK, "Reverse break line: after a gap, a break toward the prior close runs to the gap fill line", "Mastering the Intraday Market", "Long/Short", false,
+          "[3 counted unstated choices (#339/#400)] A gap is an open more than 0.25% from the prior close and still open after the first hour; a resting order at the range side nearest the prior close trades toward it (skipped when the price is already past it); no stop is printed, out at the close if the prior close is not reached. SPY minutes and NIFTY 50 futures minutes only; no costs.",
+          &["F|After a gap the first-hour range side nearest the gap fill line is the reverse break line; breaking it is likely to accelerate price to the prior close (p.259-260; PDF p.280-281)", "E|Stop order at the reverse break line, against the gap (smallest gap and fill: our choices)", "X|Target the prior close, else out at the close"]),
+        d(FOF, "Failure of a failure: back across the reverse break line, with the gap", "Mastering the Intraday Market", "Long/Short", false,
+          "[3 counted unstated choices (#339/#400)] Same gap test; a minute must close beyond the reverse break line, a later one must close back across it (the fill); the stop is 0.1% beyond the line, the target the gap day's high (low) so far, else out at the close. SPY minutes and NIFTY 50 futures minutes only; no costs.",
+          &["F|When price pushes back across the reverse break line it sets up a retest of the high after an up gap or the low after a down gap (p.260; PDF p.281)", "E|Buy (sell short) at the first minute close back across the line, with the gap (fill: our choice)", "X|Stop just beyond the line, target the day's high or low (stop distance: our choice)"]),
+        d(ELEVEN, "11 a.m. countertrend: trade against the morning direction 90 minutes after the open", "Mastering the Intraday Market", "Long/Short", false,
+          "[3 counted unstated choices (#339/#400)] Any move from the open counts as a direction; the fill is at the 11:00 minute close; no stop is printed, out at the close. SPY minutes and NIFTY 50 futures minutes only; no costs.",
+          &["F|Intraday price tends to reverse direction about 90 minutes after the open (p.313, glossary; PDF p.334)", "E|At 11:00 trade against the direction from the open (size of the move and fill: our choices)", "X|Out at the close (our choice)"]),
     ];
-    v.push(StrategyDef { id: ID, name: "First Hour Range Breaks: stop-entry beyond the first-hour range, stop 20% of range height, swing target (3:1 test)", group: "Survivalist Trading Strategies", session: 0,
-        dir: "Long/Short", status: Status::NotTestable("Held (REV-1216b, R4 #339/#468 a): the card is coded and checked, but the printed rule leaves at least 6 details unstated and each needs an invented value: (1) 'a few cents' = 3 cents; (2) 'the last major swing' = a 2-bar fractal on 15-minute bars; (3) 'a tight trailing stop' = 0.5 x the initial risk; (4) 'already trending / not swinging back and forth' = no 5-minute swing high or no 5-minute swing low in the first hour; (5) 'the last two days' = the two previous sessions (a same-day swing would be a different rule); (6) the swing-target trades are also flat at the close, which the book states only for the trailing case. Also chosen: 20% inside the printed 15-20%, one trade a day, first side touched. Code kept in books/fmstk.rs for release review; page 147-148."), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+    v.push(StrategyDef { id: ID, name: "First Hour Range Breaks: stop-entry beyond the first-hour range, stop 15% of range height, swing target (3:1 test)", group: "Survivalist Trading Strategies", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"Calculate the height of the first hour range\"; the range is the high and low of the first hour (09:30-10:30); stocks already trending at the end of the first hour and not swinging back and forth should not be traded (p.147-148)",
             "E|\"Buy when price rallies above the high of the first hour range, or sell short when it falls under the range low. Add a few cents to the upper and lower end of the range\" (p.147)",
@@ -138,12 +162,22 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         HOLE => return Some(vec![p("big", "Unfilled gap in 14-day average ranges (our choice)", 0.5, 0.1, 2., 0.1), p("trend", "Trend EMA, days (our choice)", 50., 10., 200., 10.), p("hold", "Sessions held at most (our choice)", 10., 1., 40., 1.)]),
         RINSE => return Some(vec![p("range", "Sessions of the range (our choice)", 20., 10., 60., 5.), p("quiet", "Sessions without a new range extreme (our choice)", 5., 1., 9., 1.), p("hold", "Sessions held (printed 3 to 5)", 5., 1., 10., 1.)]),
         SMA8 => return Some(vec![p("len", "Short average, days (printed 8)", 8., 3., 20., 1.), p("trend", "Trend EMA, days (our choice)", 50., 10., 200., 10.)]),
-        PULL => return Some(vec![p("level", "Sessions of the breakout high (our choice)", 60., 10., 250., 5.), p("wait", "Sessions the order waits (our choice)", 60., 5., 250., 5.)]),
+        PULL => return Some(vec![p("level", "Sessions of the breakout high (our choice)", 60., 10., 250., 5.), p("wait", "Sessions the order waits (our choice)", 60., 5., 250., 5.),
+            p("avg", "Average length, days (printed 50; 200 for the sector-fund version)", 50., 20., 200., 10.), p("above200", "1 = only above the 200-day average (option)", 0., 0., 1., 1.), p("trend_up", "1 = only when the average is higher than 20 sessions earlier (option)", 0., 0., 1., 1.),
+            p("calm", "Skip after a bar wider than this many 14-day average ranges; 0 = off", 0., 0., 4., 0.5), p("expweek", "1 = no entry in options expiry week (option)", 0., 0., 1., 1.), p("osc", "1 = only with the 14-day stochastic turning up from under 20 (option)", 0., 0., 1., 1.),
+            p("hold", "Time stop, sessions; 0 = off", 0., 0., 100., 1.), p("stop", "Stop, % below the fill (book: 2, 5 or 10); 0 = off", 0., 0., 10., 1.), p("rr", "Smallest reward/risk, needs a stop (book p.208: 3); 0 = off", 0., 0., 5., 0.5),
+            p("spike", "Take profit on an up bar this many average ranges wide; 0 = off", 0., 0., 4., 0.5), p("high3", "1 = out at the close of a three-day high (option)", 0., 0., 1., 1.), p("at200", "1 = out at the 200-day average overhead (option)", 0., 0., 1., 1.),
+            p("reentry", "After a stop, buy back once on a close above the average within this many sessions; 0 = off", 0., 0., 20., 1.)]),
         SECTOR => return Some(vec![p("hold", "Sessions held (our choice)", 1., 1., 10., 1.)]),
+        FIRST => return Some(vec![p("pull", "5-minute closes under the prior bar's low allowed in the first hour (our choice)", 1., 0., 5., 1.)]),
+        FHFAIL => return Some(vec![p("wait", "Minutes outside the range before the failure no longer counts (our choice)", 30., 5., 120., 5.)]),
+        RBREAK => return Some(vec![p("gap", "Smallest opening gap, % of the prior close (our choice)", 0.25, 0., 2., 0.05)]),
+        FOF => return Some(vec![p("gap", "Smallest opening gap, % of the prior close (our choice)", 0.25, 0., 2., 0.05), p("sd", "Stop beyond the line, % of price (our choice)", 0.1, 0.02, 1., 0.02)]),
+        ELEVEN => return Some(vec![p("move", "Smallest move from the open at 11:00, % (our choice: any)", 0., 0., 2., 0.1)]),
         ID => {}
         _ => return None,
     }
-    Some(vec![p("buf", "Entry buffer beyond the range, dollars (a few cents: 0.03)", 0.03, 0.01, 0.10, 0.01), p("sf", "Stop as a fraction of the range height (printed 0.15 to 0.20)", 0.20, 0.15, 0.20, 0.025),
+    Some(vec![p("buf", "Entry buffer beyond the range, dollars (a few cents: 0.03)", 0.03, 0.01, 0.10, 0.01), p("sf", "Stop as a fraction of the range height (printed 0.15 to 0.20)", 0.15, 0.15, 0.20, 0.025),
               p("rr", "Minimum reward/risk (printed 3)", 3., 1., 5., 0.5), p("tr", "Tight trailing stop as a fraction of the initial risk", 0.5, 0.25, 1., 0.25)])
 }
 
@@ -416,16 +450,14 @@ fn setups(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let max = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max);
     let min = |v: &[f64]| v.iter().copied().fold(f64::MAX, f64::min);
-    let ma = match id { HOLE => ema(c, n("trend", 50.)), SMA8 => ema(c, n("trend", 50.)), PULL => ema(c, 50), _ => vec![] };
+    let ma = match id { HOLE => ema(c, n("trend", 50.)), SMA8 => ema(c, n("trend", 50.)), _ => vec![] };
     let len = n("len", 8.);
     let sma = |i: usize| c[i + 1 - len..=i].iter().sum::<f64>() / len as f64;
-    let start = match id { FAILSQ => 1, HOLE => n("trend", 50.).max(15), RINSE => n("range", 20.), SMA8 => n("trend", 50.).max(len), PULL => n("level", 60.).max(50), _ => 2 };
+    let start = match id { FAILSQ => 1, HOLE => n("trend", 50.).max(15), RINSE => n("range", 20.), SMA8 => n("trend", 50.).max(len), _ => 2 };
     // support (FAILSQ): level, phase 0 waiting, 1 broken, 2 squeezed back; bar of the first break
     let (mut sup, mut phase, mut broke) = (f64::NAN, 0u8, 0usize);
-    // PULL: (bar of the last breakout, high since it)
-    let mut arm: Option<(usize, f64)> = None;
     let (mut out, mut cur): (Vec<Trade>, Option<(Trade, f64)>) = (vec![], None);
-    let first = if id == FAILSQ || id == PULL { start } else { from.max(start) };
+    let first = if id == FAILSQ { start } else { from.max(start) };
     for i in first..=to {
         if let Some((t, level)) = cur.take() {
             let (e, d) = (t.legs[0].i, t.dir);
@@ -433,7 +465,6 @@ fn setups(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
                 FAILSQ => (c[i] > level).then_some((c[i], "close back above support")),
                 HOLE => if d * (c[i] - level) < 0. { Some((c[i], "gap filled (close)")) } else { (i >= e + n("hold", 10.)).then_some((c[i], "holding period (close)")) },
                 SMA8 => (c[i] > sma(i) + TIE).then_some((c[i], "close above the short average")),
-                PULL => if o[i] >= level { Some((o[i], "target at open")) } else if h[i] >= level { Some((level, "target")) } else { (c[i] < ma[i]).then_some((c[i], "close below the 50 EMA")) },
                 _ => (i >= e + n("hold", if id == RINSE { 5. } else { 1. })).then_some((c[i], "holding period (close)")),
             };
             match exit { Some((px, why)) => out.push(finish(t, i, px, i, why)), None => cur = Some((t, level)) }
@@ -466,22 +497,6 @@ fn setups(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
                 }
             }
             SMA8 => { if c[i] < ma[i] && h[i] >= sma(i) - TIE && c[i] < sma(i) - TIE { cur = at_close(-1., 0.); } }
-            PULL => {
-                if let Some((b, peak)) = arm {
-                    let px = ma[i - 1];
-                    if i - b > n("wait", 60.) { arm = None; }
-                    else if l[i] <= px {
-                        arm = None; // only the first return counts
-                        if i >= from {
-                            let (fill, kind) = if o[i] < px { (o[i], "open") } else { (px, "limit") };
-                            let t = new_trade(1., i, fill, kind, i - 1);
-                            if c[i] < ma[i] { out.push(finish(t, i, c[i], i, "close below the 50 EMA")); } else { cur = Some((t, peak)); }
-                            continue;
-                        }
-                    } else { arm = Some((b, peak.max(h[i]))); }
-                }
-                if c[i] > max(&h[i - n("level", 60.)..i]) && c[i] > ma[i] { arm = Some((i, h[i])); }
-            }
             _ => {
                 if c[i] < c[i - 1] && c[i - 1] < c[i - 2] { cur = at_close(1., 0.); }
                 else if c[i] > c[i - 1] && c[i - 1] > c[i - 2] { cur = at_close(-1., 0.); }
@@ -492,14 +507,97 @@ fn setups(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     out
 }
 
+/// First pullback to the average after a new breakout. Options (R4 #1194(4), general advice of the book): 0 = off.
+fn pull(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let (level, wait, avg) = (g("level", 60.).round().max(1.) as usize, g("wait", 60.), g("avg", 50.).round().max(2.) as usize);
+    let (above200, trend, calm, expweek, osc) = (g("above200", 0.) > 0., g("trend_up", 0.) > 0., g("calm", 0.), g("expweek", 0.) > 0., g("osc", 0.) > 0.);
+    let (hold, stop_pc, rr, spike) = (g("hold", 0.).round() as usize, g("stop", 0.) / 100., g("rr", 0.), g("spike", 0.));
+    let (high3, at200, again_for) = (g("high3", 0.) > 0., g("at200", 0.) > 0., g("reentry", 0.).round() as usize);
+    let ma = ema(c, avg);
+    let sma200 = |i: usize| c[i + 1 - 200..=i].iter().sum::<f64>() / 200.;
+    let max = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max);
+    let range = |i: usize| (i - 14..i).map(|j| h[j] - l[j]).sum::<f64>() / 14.; // 14 sessions before i
+    let k14 = |i: usize| { let lo = l[i - 13..=i].iter().copied().fold(f64::MAX, f64::min); let w = max(&h[i - 13..=i]) - lo; if w > 0. { 100. * (c[i] - lo) / w } else { 50. } };
+    let start = level.max(avg).max(if above200 || at200 { 200 } else { 0 }).max(if trend || calm > 0. || spike > 0. || osc { 21 } else { 0 });
+    let mut arm: Option<(usize, f64)> = None; // (bar of the last breakout, high since it)
+    let mut again: Option<(usize, f64)> = None; // (last bar of a re-entry, target)
+    let (mut out, mut cur): (Vec<Trade>, Option<(Trade, f64)>) = (vec![], None);
+    // exits of one bar; the fill bar passes `later` = false (no target there)
+    let exit = |t: &Trade, target: f64, i: usize, later: bool| -> Option<(f64, &'static str)> {
+        let e = t.legs[0].i;
+        let stop = if stop_pc > 0. { t.legs[0].px * (1. - stop_pc) } else { f64::MIN };
+        if later && o[i] <= stop { return Some((o[i], "stop at open")); }
+        if l[i] <= stop { return Some((stop, "stop")); } // a buy limit fills on the way down, so a lower low comes after it
+        if later {
+            if o[i] >= target { return Some((o[i], "target at open")); }
+            if at200 && sma200(i - 1) > t.legs[0].px && h[i] >= sma200(i - 1) && sma200(i - 1) < target { return Some((o[i].max(sma200(i - 1)), "200-day average")); }
+            if h[i] >= target { return Some((target, "target")); }
+        }
+        if c[i] < ma[i] { return Some((c[i], "close below the average")); }
+        if later && spike > 0. && c[i] > o[i] && h[i] - l[i] >= spike * range(i) { return Some((c[i], "wide up bar (close)")); }
+        if later && high3 && h[i] > max(&h[i - 3..i]) { return Some((c[i], "three-day high (close)")); }
+        (hold > 0 && i >= e + hold).then_some((c[i], "holding period (close)"))
+    };
+    for i in start..=to {
+        if let Some((t, target)) = cur.take() {
+            match exit(&t, target, i, true) {
+                Some((px, why)) => { if why.starts_with("stop") && again_for > 0 && t.reason.is_empty() { again = Some((i + again_for, target)); } out.push(finish(t, i, px, i, why)) }
+                None => cur = Some((t, target)),
+            }
+            continue;
+        }
+        if let Some((until, target)) = again {
+            if i > until { again = None; }
+            else if c[i] > ma[i] && c[i] < target && i >= from && i < to {
+                again = None;
+                let mut t = new_trade(1., i, c[i], "close", i);
+                t.reason = "reentry".into(); // one re-entry only
+                cur = Some((t, target));
+                continue;
+            }
+        }
+        if let Some((b, peak)) = arm {
+            let px = ma[i - 1];
+            if (i - b) as f64 > wait { arm = None; }
+            else if l[i] <= px {
+                arm = None; // only the first return counts
+                let j = i - 1;
+                let ok = (!above200 || c[j] > sma200(j)) && (!trend || ma[j] > ma[j - 20])
+                    && (calm <= 0. || h[j] - l[j] <= calm * range(j))
+                    && (!expweek || { let (d, f) = (ymd(&x.r[i].date).1, third_friday(&x.r[i].date)); d + 4 < f || d > f })
+                    && (!osc || ((j - 2..=j).any(|m| k14(m) < 20.) && k14(j) > k14(j - 1)));
+                if i >= from && ok {
+                    let (fill, kind) = if o[i] < px { (o[i], "open") } else { (px, "limit") };
+                    if rr <= 0. || stop_pc <= 0. || peak - fill >= rr * fill * stop_pc {
+                        again = None;
+                        let t = new_trade(1., i, fill, kind, j);
+                        match exit(&t, peak, i, false) {
+                            Some((px, why)) => { if why == "stop" && again_for > 0 { again = Some((i + again_for, peak)); } out.push(finish(t, i, px, i, why)) }
+                            None => cur = Some((t, peak)),
+                        }
+                        continue;
+                    }
+                }
+            } else { arm = Some((b, peak.max(h[i]))); }
+        }
+        if c[i] > max(&h[i - level..i]) && c[i] > ma[i] { arm = Some((i, h[i])); }
+    }
+    mark_open(&mut out, cur.map(|c| c.0), x, to);
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
     match id { VOLB | SQZ | OBV => return Some(flow(id, x, from, to, p)), FIB => return Some(fib(x, from, to, p)), TIERS => return Some(tiers(x, from, to, p)), _ => {} }
+    if id == PULL { return Some(pull(x, from, to, p)); }
     if SETUPS.contains(&id) { return Some(setups(id, x, from, to, p)); }
     if DAILY.contains(&id) { return Some(daily(id, x, from, to, p)); }
+    if DAY.contains(&id) { return Some(day_cards(id, x, from, to, p)); }
     if id != ID { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
-    let (buf, sf, rr, tr) = (g("buf", 0.03), g("sf", 0.20), g("rr", 3.), g("tr", 0.5));
+    let (buf, sf, rr, tr) = (g("buf", 0.03), g("sf", 0.15), g("rr", 3.), g("tr", 0.5));
     let Some(mm) = x.minutes else { return Some(vec![]) };
     let mut out = Vec::new();
     for i in from.max(2)..=to {
@@ -570,6 +668,79 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         out.push(day_trade(dir, i, ep, i, xp, why, "stop", false));
     }
     Some(out)
+}
+
+fn day_cards(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let Some(mm) = x.minutes else { return vec![] };
+    let mut out = Vec::new();
+    for i in from.max(1)..=to {
+        let (date, ticker) = (&x.r[i].date, &x.r[i].ticker);
+        if id == FIRST && date[..7] == x.r[i - 1].date[..7] { continue; }
+        let open = session_open(ticker, date);
+        let day = |d: &str| -> Option<Vec<Bar1>> { let v: Vec<Bar1> = mm.day(d)?.into_iter().filter(|b| b.m >= open).collect(); if v.is_empty() { None } else { Some(v) } };
+        let Some(mins) = day(date) else { continue };
+        let n = mins.len();
+        let span = if id == ELEVEN { 90 } else { 60 };
+        let Some(fe) = mins.iter().rposition(|b| b.m < open + span) else { continue };
+        if mins[fe].m < open + span - 5 || fe + 1 >= n { continue; }
+        let (hi, lo) = hl(&mins, (0, fe));
+        // (entry minute, direction, price, stop, target, order kind)
+        let entry: Option<(usize, f64, f64, Option<f64>, Option<f64>, &str)> = match id {
+            FIRST => {
+                let b5 = slots(&mins[..=fe], open, 5);
+                let pulls = b5.windows(2).filter(|w| mins[w[1].1].c < hl(&mins, w[0]).1).count();
+                (mins[fe].c > mins[0].o && pulls as f64 <= g("pull", 1.)).then(|| (fe, 1., mins[fe].c, None, None, "close"))
+            }
+            ELEVEN => {
+                let mv = (mins[fe].c / mins[0].o - 1.) * 100.;
+                (mv.abs() > g("move", 0.)).then(|| (fe, -mv.signum(), mins[fe].c, None, None, "close"))
+            }
+            // the break is a minute close outside the range, the failure a later close back inside
+            FHFAIL => (fe + 1..n).find(|&j| mins[j].c > hi || mins[j].c < lo).and_then(|j| {
+                let up = mins[j].c > hi;
+                let k = (j + 1..n).take_while(|&k| mins[k].m as f64 <= mins[j].m as f64 + g("wait", 30.)).find(|&k| if up { mins[k].c < hi } else { mins[k].c > lo })?;
+                let (h, l) = hl(&mins, (j, k));
+                Some((k, if up { -1. } else { 1. }, mins[k].c, Some(if up { h } else { l }), None, "close"))
+            }),
+            _ => {
+                // gap days: the range side nearest the prior close is the reverse break line
+                let pc = x.c[i - 1];
+                let gap = (mins[0].o / pc - 1.) * 100.;
+                if gap.abs() <= g("gap", 0.25) { continue; }
+                let d = gap.signum(); // +1 gap up
+                let line = if d > 0. { lo } else { hi };
+                if (line - pc) * d <= 0. { continue; } // the gap was filled inside the first hour
+                if id == RBREAK {
+                    (fe + 1..n).find(|&j| if d > 0. { mins[j].l < line } else { mins[j].h > line }).and_then(|j| {
+                        let ep = if d > 0. { mins[j].o.min(line) } else { mins[j].o.max(line) };
+                        ((ep - pc) * d > 0.).then_some((j, -d, ep, None, Some(pc), "stop"))
+                    })
+                } else {
+                    (fe + 1..n).find(|&j| (mins[j].c - line) * d < 0.).and_then(|j| {
+                        let k = (j + 1..n).find(|&k| (mins[k].c - line) * d > 0.)?;
+                        let ep = mins[k].c;
+                        let (h, l) = hl(&mins, (0, k));
+                        let t = if d > 0. { h } else { l };
+                        ((t - ep) * d > 0.).then_some((k, d, ep, Some(line * (1. - d * g("sd", 0.1) / 100.)), Some(t), "close"))
+                    })
+                }
+            }
+        };
+        let Some((f, dir, ep, stop, target, kind)) = entry else { continue };
+        let close_fill = kind == "close";
+        // the entry minute is walked for a resting order; stop before target inside one minute
+        let mut done: Option<(f64, &str)> = None;
+        for (q, b) in mins.iter().enumerate().skip(if close_fill { f + 1 } else { f }) {
+            let em = q == f;
+            let (adverse, fav) = if dir > 0. { (b.l, b.h) } else { (b.h, b.l) };
+            if let Some(s) = stop { if (adverse - s) * dir <= 0. { done = Some((if em || (b.o - s) * dir > 0. { s } else { b.o }, "stop")); break; } }
+            if let Some(t) = target { if (fav - t) * dir >= 0. { done = Some((if em || (b.o - t) * dir < 0. { t } else { b.o }, "target")); break; } }
+        }
+        let (xp, why) = done.unwrap_or((mins[n - 1].c, "day end"));
+        out.push(day_trade(dir, i, ep, i, xp, why, kind, false));
+    }
+    out
 }
 
 #[cfg(test)]
