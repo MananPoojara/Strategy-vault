@@ -33,7 +33,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy signals are given when two successive closing prices are above the top of the channel; sell signals occur when two successive closings fall under the bottom of the channel.\" (Fig 9.8 caption, p.213)",
             "F|\"the system will so indicate by showing two successive price closings outside the channel (i.e., not touching either extreme of the channel, and not within the channel at all)\" (p.212)",
             "X|[Read, B] Sell signal = close the long and go short, buy signal = cover and go long (the charts show alternating B / S signals; book silent on reversing)"],
-          "Differs from jb624_mac2_sar (6-2-4 MAC: whole bars outside the channel, 10-high/8-low); here two CLOSES outside. Further bars outside in the same direction are not new signals. No results printed. Book markets: futures (T-bonds, S&P, soybean meal, cattle, ...); vault = index swap. Fill at the close of the bar that completes the signal (book silent on the order). Long/short stop-and-reverse; p.long_only=1 keeps only the longs. [Unstated choices, honest count 3 (R4 #400/#408)] (1) a sell signal closes the long and reverses short [Read, B]; (2) the fill is at the close of the bar completing the signal; (3) further bars outside in the same direction are not new signals."),
+          "Differs from jb624_mac2_sar (6-2-4 MAC: whole bars outside the channel, 10-high/8-low); here two CLOSES outside. p.whole=1 is Bernstein, How to Trade the New Single Stock Futures p.164-165: two whole price bars above / below the channel, stop and reverse. Further bars outside in the same direction are not new signals. No results printed. Book markets: futures (T-bonds, S&P, soybean meal, cattle, ...); vault = index swap. Fill at the close of the bar that completes the signal (book silent on the order). Long/short stop-and-reverse; p.long_only=1 keeps only the longs. [Unstated choices, honest count 3 (R4 #400/#408)] (1) a sell signal closes the long and reverses short [Read, B]; (2) the fill is at the close of the bar completing the signal; (3) further bars outside in the same direction are not new signals."),
         d("jbcaf_cycles", "Cycle lengths, time windows, cycle tops and bottoms", "Ch.1-5, 13-15", "Long/Short",
           NotTestable("cycle lows/highs and their time windows are identified by eye ('the cycle method is still somewhat subject to interpretation', p.261); cycle data are futures (needs futures contracts)"),
           &["E|Enter at the time window of an expected cycle low / high with a timing signal (Ch.6-12)"], "Listed so the pipeline knows these pages were read."),
@@ -71,7 +71,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
                                    p("long_only", "Long only (1) / long-short (0)", 0., 0., 1., 1.), p("kd_exit", "Also exit on %K/%D cross (rule 1-2 reading)", 0., 0., 1., 1.),
                                    p("lines", "Lines that must cross back: 2 = both, 1 = either one (glossary reading)", 2., 1., 2., 1.)],
         "jbcaf_mac_10h8l" => vec![p("h", "MA of highs", 10., 3., 30., 1.), p("l", "MA of lows", 8., 3., 30., 1.), p("k", "Successive closes outside", 2., 1., 5., 1.),
-                                  p("long_only", "Long only (1) / long-short (0)", 0., 0., 1., 1.)],
+                                  p("long_only", "Long only (1) / long-short (0)", 0., 0., 1., 1.),
+                                  p("whole", "Whole bars outside, not closes (0/1; Bernstein 2002 p.165)", 0., 0., 1., 1.)],
         _ => return None,
     })
 }
@@ -178,12 +179,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             for i in 0..n {
                 if i + 1 < kk { continue; }
                 // a close within float noise of the average touches it (not outside)
-                let above = (i + 1 - kk..=i).all(|j| mh[j].is_finite() && x.c[j] - mh[j] > 1e-9 * mh[j].abs());
-                let below = (i + 1 - kk..=i).all(|j| ml[j].is_finite() && ml[j] - x.c[j] > 1e-9 * ml[j].abs());
+                let (lo, hi) = if g("whole") >= 0.5 { (&x.l, &x.h) } else { (&x.c, &x.c) }; // R4 #1266 row 5582
+                let above = (i + 1 - kk..=i).all(|j| mh[j].is_finite() && lo[j] - mh[j] > 1e-9 * mh[j].abs());
+                let below = (i + 1 - kk..=i).all(|j| ml[j].is_finite() && ml[j] - hi[j] > 1e-9 * ml[j].abs());
                 let s = if above { 1 } else if below { -1 } else { 0 };
                 if s != 0 && s != last { sig[i] = Some(s); last = s; }
             }
-            machine(x, from, to, &sig, None, long_only, ["two closes above the 10-bar MA of highs", "two closes below the 8-bar MA of lows", ""])
+            machine(x, from, to, &sig, None, long_only, if g("whole") >= 0.5 { ["two whole bars above the 10-bar MA of highs", "two whole bars below the 8-bar MA of lows", ""] } else { ["two closes above the 10-bar MA of highs", "two closes below the 8-bar MA of lows", ""] })
         }
         _ => return None,
     })

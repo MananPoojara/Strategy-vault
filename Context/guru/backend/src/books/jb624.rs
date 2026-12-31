@@ -173,7 +173,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let mac = || vec![p("mah", "MA of highs (bars)", 10., 5., 20., 1.), p("mal", "MA of lows (bars)", 8., 4., 20., 1.), p("bars", "Consecutive complete bars for a trigger", 2., 1., 4., 1.)];
     Some(match id {
-        "jb624_pmf" => vec![p("exit", "0 = break-even at PT1 then trail after PT2, 1 = take profit at PT1", 0., 0., 1., 1.), p("units", "Position units (1, 2 or 3)", 1., 1., 3., 1.)],
+        "jb624_pmf" => vec![p("exit", "0 = break-even at PT1 then trail after PT2, 1 = take profit at PT1, 2 = hold to the opposite signal (Bernstein 2002 p.136-139)", 0., 0., 2., 1.), p("units", "Position units (1, 2 or 3)", 1., 1., 3., 1.)],
         "jb624_cot" => vec![p("long", "Average of commercial net (reports)", 19., 5., 40., 1.), p("short", "Average of that average (reports)", 9., 3., 20., 1.)],
         "jb624_mac2_sar" => mac(),
         "jb624_mac2_stop" => { let mut v = mac(); v.push(p("stop_w", "Stop = this many channel widths", 2., 0.5, 4., 0.5)); v }
@@ -375,7 +375,8 @@ fn pmf_setup(x: &Ctx, mom: &[f64], j: usize, d: f64) -> Option<(usize, usize, f6
     Some((a, c, e))
 }
 
-fn pmf(x: &Ctx, from: usize, to: usize, at_pt1: bool, units: usize) -> Vec<Trade> {
+fn pmf(x: &Ctx, from: usize, to: usize, exit: usize, units: usize) -> Vec<Trade> {
+    let at_pt1 = exit == 1;
     let n = x.c.len();
     let mom: Vec<f64> = (0..n).map(|i| if i >= 28 { x.c[i] - x.c[i - 28] } else { 0.0 }).collect();
     let mut out = vec![];
@@ -383,6 +384,19 @@ fn pmf(x: &Ctx, from: usize, to: usize, at_pt1: bool, units: usize) -> Vec<Trade
     let mut cur: Option<(Trade, f64, f64, f64, bool, bool, usize)> = None;
     let mut used = [usize::MAX; 2];
     for i in from..=to {
+        // R4 #1266 row 5577: no targets or stops, the position reverses on the opposite divergence signal
+        if exit == 2 {
+            for (k, d) in [(0usize, 1.0), (1, -1.0)] {
+                if i >= to || cur.as_ref().is_some_and(|z| z.0.dir == d) { continue; }
+                let Some((a, _, e)) = pmf_setup(x, &mom, i, d) else { continue };
+                if used[k] == a || !(d * mom[i] > -e) { continue; }
+                used[k] = a;
+                if let Some(z) = cur.take() { out.push(finish(z.0, i, x.c[i], i, "Opposite divergence signal")); }
+                cur = Some((new_trade(d, i, x.c[i], "close", i), 0.0, 0.0, 0.0, false, false, units));
+                break;
+            }
+            continue;
+        }
         if let Some((mut t, stop_mom, range, mut best, mut hit1, mut hit2, mut left)) = cur.take() {
             let (d, e) = (t.dir, t.legs[0].px);
             let gain = |px: f64| d * (px - e);
@@ -451,7 +465,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = Vec::new();
     let mut cur: Option<Trade> = None;
     match id {
-        "jb624_pmf" => out = pmf(x, from, to, g("exit") >= 0.5, u("units")),
+        "jb624_pmf" => out = pmf(x, from, to, g("exit").round() as usize, u("units")),
         "jb624_cot" => {
             let (Some(net), Some(seq)) = (x.series("COT_COMMNET.CommNet"), x.series("COT_COMMNET.Seq")) else { return Some(out) };
             let want = cot_dual_ma(net, seq, to, u("long"), u("short"));
@@ -892,8 +906,11 @@ mod tests {
             r.push(row(&format!("2006-{:02}-{:02}", 1 + i / 28, 1 + i % 28), c, c + 1., c - 1., c));
         }
         let x = Ctx::new(&r, &r, &[]);
-        let t = pmf(&x, 0, 106, false, 1);
+        let t = pmf(&x, 0, 106, 0, 1);
         assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].open), (1, -1.0, 104, true));
+        // exit 2 takes the same entry and sets no target or stop
+        let t = pmf(&x, 0, 106, 2, 1);
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].open), (1, 104, true));
     }
 
     #[test]
