@@ -6,6 +6,14 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "tfcyu";
 const ID: &str = "tfcyu_gartley";
 const GAP: &str = "tfcyu_gap_overnight";
+const HAMMER: &str = "tfcyu_hammer";
+const PUP: &str = "tfcyu_pup";
+const MINIPUP: &str = "tfcyu_minipup";
+const DAILY: [(&str, &str); 3] = [
+    (HAMMER, "[2 counted unstated choices (R4 #1260, #1270); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.99-101 and 224-225): a hammer (tail at least twice the body) after three or more red candles; the next candle must close at or above the high of the hammer candle: buy at that close. Target the 5-day average, or the lower Bollinger band (20, 2) when the hammer closed below it; stop the low of the hammer body. Short = the shooting star mirror (close at or below the low of the star). This is the close-confirmed form of pdf 101: the form of pdf 224-225 (an intraday trigger above the hammer body) is not run, because on daily bars the order of entry and stop inside the bar is unknown for more than a third of its fills (R4 #240, #1270). Choices: (1) the tail is also longer than the other shadow; (2) 'way below' the band = a hammer close below it."),
+    (PUP, "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.104, 114-121): with the 5- and 15-day averages in a trend, the 5-average goes flat, the stochastics (15, 3, 5) cross back up and a candle closes through the 5-average: buy that close; trail by a close under the 5-average; inverse pup = the mirror. Run on daily bars ('any time frame'). Choices: (1) flat = the 5-average moved less than the 15-average over the 3 bars before; (2) the 15-average still trends = it moved in the trend's direction over those 3 bars; (3) the stochastic cross is on this bar or one of the 2 before; (4) volume = above the average of the 20 bars before."),
+    (MINIPUP, "[4 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D000732 pdf p.104, 116-118, 121-123): with the averages rising, %D (15, 3) stalls while the slow line (5) rises, the pullback holds the 5-average and %D turns up again instead of crossing down: buy; the break of the 5-average is the stop (read as a close), the upper Bollinger band (20, 2) the target; mirror for the short. Run on daily bars. Choices: (1) stall = %D did not rise on the bar before while the slow line did; (2) holds = that bar reached the 5-average and both closes stayed on the trend side; (3) volume = above the average of the 20 bars before; (4) rising = both the 5- and 15-day average rose on the entry bar."),
+];
 const GAP_NOTE: &str = "[3 counted unstated choices (R4 #1260); UNVERIFIED, no printed trade list or statistic] Printed (Yu, D001140 pdf p.61-62, 96-97): when a stock closes at or just short of its intraday high on volume, hold it overnight for the gap and sell the next morning. The day is a gain day (the page sizes the risk as a 50 percent retracement of the day's gain; that is a loss to bear, not a stop, so no stop is added). Choices: (1) just short = the close within 10 percent of the day's range from the high; (2) on volume = above the average of the 20 days before; (3) next morning = the next open. jenkbr_close_high is another rule (it needs a 20-day breakout on a double range, no volume). One stock at a time, daily bars, no costs. Run on a single stock, not as a scan.";
 
 const COMMON: &str = "Appendix A (Duddella, pdf p.239-252). Printed: swing points are 1-bar pivots (a swing high has a lower high before and after, a swing low a higher low; the printed words 'lower-low' for the low swing are read as a misprint). Consecutive pivots of one side keep the more extreme. Bearish = the mirror image. Run on SPY and indexes with the tick of the market (0.01, NSE 0.05); US stocks are refused because the tick offsets are fixed amounts and our stock closes are split-adjusted (R4 #166, #488a, #1260). A stop or target fills at the open when the market opens beyond it; the stop is taken first when one bar reaches both. No performance table is printed. UNVERIFIED.";
@@ -47,9 +55,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"When a stock closes at or just short of its intraday high on volume, then we consider it a potential gap play\" (D001140 pdf p.61): buy at that close.",
             "X|Sell the next morning, at the next open (p.61-62).",
         ] },
+        daily(HAMMER, "Daily hammer / shooting star, confirmed by the next close", &[
+            "E|\"The next candle needs to close at or above the high of the hammer candle to trigger\" (p.101); after at least three red candles. Short: a close below the low of the shooting star (p.100).",
+            "X|Target the 5-period daily average, or the lower band when the hammer formed way below it; stop the daily hammer body low (p.225).",
+        ]),
+        daily(PUP, "PUP breakout (daily): flat 5-average, stochastic cross, close through the 5-average", &[
+            "E|\"When the stochastics cross back up, this triggers the buyers, who push the stock back up through the 5-period moving average with a candle close\" (p.120).",
+            "X|\"Trail the 5-period moving average candle close\" (p.120).",
+        ]),
+        daily(MINIPUP, "Mini pup (daily): %D stalls and turns up, the 5-average holds", &[
+            "E|\"When the 5-period moving average holds firmly, this causes the %d to slope up instead of crossing down\" (p.123).",
+            "X|\"The 5-period moving average is the line in the sand and trail stop on breaks. The Bollinger bands are the nominal targets\" (p.123).",
+        ]),
     ]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == GAP { return Some((GAP, "Gap play", "daily overnight")); } NOTES.iter().find(|n| n.0 == id).map(|n| match n.0 { "tfcyu_butterfly" => (n.0, "Butterfly pattern", "daily"), "tfcyu_abc" => (n.0, "ABC pattern", "daily"), "tfcyu_abcd" => (n.0, "AB=CD pattern", "daily"), _ => ("tfcyu", "Harmonic patterns", "daily Gartley") }) }
+fn daily(id: &'static str, name: &'static str, rules: &'static [&'static str]) -> StrategyDef {
+    StrategyDef { id, name, group: "Yu · Trading Full Circle (daily setups)", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: id != HAMMER, needs_vix: false, needs_series: &[], book: BOOK, notes: DAILY.iter().find(|n| n.0 == id).unwrap().1, claim: None, rules }
+}
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == GAP { return Some((GAP, "Gap play", "daily overnight")); } if id == HAMMER { return Some((HAMMER, "Hammer / shooting star", "daily")); } if id == PUP { return Some((PUP, "PUP breakout", "daily")); } if id == MINIPUP { return Some((MINIPUP, "Mini pup", "daily")); } NOTES.iter().find(|n| n.0 == id).map(|n| match n.0 { "tfcyu_butterfly" => (n.0, "Butterfly pattern", "daily"), "tfcyu_abc" => (n.0, "ABC pattern", "daily"), "tfcyu_abcd" => (n.0, "AB=CD pattern", "daily"), _ => ("tfcyu", "Harmonic patterns", "daily Gartley") }) }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
@@ -72,6 +95,89 @@ fn gap_overnight(x: &Ctx, from: usize, to: usize, near: f64, vol: f64) -> Vec<Tr
         let (exit_i, exit_px) = if open { (to, x.c[to]) } else { (i + 1, x.o[i + 1]) };
         out.push(Trade { dir: 1., legs: vec![Leg { i, px: c, w: 1. }], exit_i, exit_px, reason: if open { "open" } else { "next open" }.into(), entry_kind: "close", signal_i: i, open, exits: vec![] });
     }
+    out
+}
+
+/// Hammer (confirmed by the next close), pup and mini pup; one position at a time, entries and trail exits at the close.
+fn daily_setups(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let n = to + 1; let (o, h, l, c) = (&x.o[..n], &x.h[..n], &x.l[..n], &x.c[..n]);
+    let (ma5, ma15) = (crate::connors::sma(c, 5), crate::connors::sma(c, 15));
+    let raw: Vec<f64> = (0..n).map(|i| {
+        if i < 14 { return f64::NAN; }
+        let hi = h[i - 14..=i].iter().copied().fold(f64::MIN, f64::max);
+        let lo = l[i - 14..=i].iter().copied().fold(f64::MAX, f64::min);
+        if hi == lo { 50. } else { 100. * (c[i] - lo) / (hi - lo) }
+    }).collect();
+    let k = crate::connors::sma(&raw, 3); let slow = crate::connors::sma(&k, 5);
+    let band = |i: usize, side: f64| -> f64 {
+        let w = &c[i - 19..=i];
+        let m = w.iter().sum::<f64>() / 20.;
+        m + side * 2. * (w.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / 20.).sqrt()
+    };
+    let loud = |i: usize| -> bool {
+        let Some(v) = x.r[i].volume else { return false };
+        (i - 20..i).map(|q| x.r[q].volume).sum::<Option<f64>>().is_some_and(|sum| v > sum / 20.)
+    };
+    let mut out = Vec::new();
+    let mut held: Option<(f64, usize, f64)> = None; // side, entry bar, stop (hammer)
+    let mk = |s: f64, e: usize, i: usize, px: f64, why: &str, open: bool| Trade { dir: s, legs: vec![Leg { i: e, px: c[e], w: 1. }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
+    for i in 30..n {
+        if let Some((s, e, stop)) = held {
+            let mut ex: Option<(f64, &str)> = None;
+            if id == HAMMER {
+                let far = s * (c[e - 1] - band(e - 1, -s)) < 0.;
+                let tgt = if far { band(i - 1, -s) } else { ma5[i - 1] };
+                let why = if far { "target (band)" } else { "target (5-day average)" };
+                if s * (o[i] - stop) <= 0. { ex = Some((o[i], "stop (hammer body)")); }
+                else if if s > 0. { l[i] <= stop } else { h[i] >= stop } { ex = Some((stop, "stop (hammer body)")); }
+                else if s * (o[i] - tgt) >= 0. { ex = Some((o[i], why)); }
+                else if if s > 0. { h[i] >= tgt } else { l[i] <= tgt } { ex = Some((tgt, why)); }
+            } else {
+                if id == MINIPUP {
+                    let tgt = band(i - 1, s);
+                    if s * (o[i] - tgt) >= 0. { ex = Some((o[i], "target (band)")); }
+                    else if if s > 0. { h[i] >= tgt } else { l[i] <= tgt } { ex = Some((tgt, "target (band)")); }
+                }
+                if ex.is_none() && s * (c[i] - ma5[i]) < 0. { ex = Some((c[i], "close through the 5-day average")); }
+            }
+            if let Some((px, why)) = ex { out.push(mk(s, e, i, px, why, false)); held = None; }
+        }
+        if held.is_some() || i < from { continue; }
+        for s in [1.0f64, -1.0] {
+            let up = s > 0.;
+            if id == HAMMER {
+                let j = i - 1;
+                let body = (c[j] - o[j]).abs();
+                let tail = if up { o[j].min(c[j]) - l[j] } else { h[j] - o[j].max(c[j]) };
+                let other = if up { h[j] - o[j].max(c[j]) } else { o[j].min(c[j]) - l[j] };
+                if !(tail > 0. && tail >= 2. * body - 1e-9 && tail > other) { continue; }
+                if !(j - 3..j).all(|q| s * (c[q] - o[q]) < 0.) { continue; }
+                if s * (c[i] - if up { h[j] } else { l[j] }) < 0. { continue; }
+                let stop = if up { o[j].min(c[j]) } else { o[j].max(c[j]) };
+                let tgt = if s * (c[j] - band(j, -s)) < 0. { band(i, -s) } else { ma5[i] };
+                if s * (tgt - c[i]) <= 0. || s * (c[i] - stop) <= 0. { continue; }
+                held = Some((s, i, stop));
+                break;
+            }
+            if !loud(i) || s * (ma5[i] - ma15[i]) <= 0. { continue; }
+            let ok = if id == PUP {
+                let (d5, d15) = (ma5[i - 1] - ma5[i - 4], ma15[i - 1] - ma15[i - 4]);
+                s * d15 > 0. && d5.abs() < d15.abs()
+                    && s * (c[i] - ma5[i]) > 0. && s * (c[i - 1] - ma5[i - 1]) <= 0.
+                    && s * (k[i] - slow[i]) > 0. && (i - 3..i).any(|q| s * (k[q] - slow[q]) <= 0.)
+            } else {
+                s * (ma5[i] - ma5[i - 1]) > 0. && s * (ma15[i] - ma15[i - 1]) > 0.
+                    && s * (k[i - 1] - k[i - 2]) <= 0. && s * (slow[i - 1] - slow[i - 2]) > 0.
+                    && s * (k[i - 1] - slow[i - 1]) >= 0. && s * (k[i] - slow[i]) >= 0.
+                    && if up { l[i - 1] <= ma5[i - 1] } else { h[i - 1] >= ma5[i - 1] }
+                    && s * (c[i - 1] - ma5[i - 1]) >= 0. && s * (c[i] - ma5[i]) >= 0.
+                    && s * (k[i] - k[i - 1]) > 0.
+                    && s * (band(i, s) - c[i]) > 0.
+            };
+            if ok { held = Some((s, i, 0.)); break; }
+        }
+    }
+    if let Some((s, e, _)) = held { out.push(mk(s, e, to, c[to], "open", true)); }
     out
 }
 
@@ -117,6 +223,7 @@ fn abcd(side: i8, p: &[(bool, usize, f64)]) -> bool {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
     if id == GAP { return Some(gap_overnight(x, from, to, p.get("near").copied().unwrap_or(0.1), p.get("vol").copied().unwrap_or(1.))); }
+    if DAILY.iter().any(|n| n.0 == id) { return Some(daily_setups(id, x, from, to)); }
     if !NOTES.iter().any(|n| n.0 == id) { return None; }
     let tick: f64 = if x.r[0].ticker.starts_with("NIFTY") { 0.05 } else { 0.01 };
     let flag = |k: &str| p.get(k).copied().unwrap_or(0.) >= 0.5;
@@ -222,5 +329,17 @@ mod tests {
         let t = gap_overnight(&Ctx::new(&r, &r, &[]), 0, 22, 0.1, 1.);
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].open), (20, 10.9, 21, 11.2, false));
+    }
+    #[test]
+    fn hammer_enters_at_the_confirming_close_and_stops_at_the_body_low() {
+        let bar = |k: usize, o: f64, h: f64, l: f64, c: f64| crate::Row { ticker: "AAA".into(), date: format!("2020-{:02}-{:02}", k / 28 + 1, k % 28 + 1), open: o, high: h, low: l, close: c, volume: Some(100.) };
+        let mut r: Vec<crate::Row> = (0..30).map(|k| bar(k, 20., 20.5, 19.5, 20.)).collect();
+        for (k, o) in [(30, 20.), (31, 19.), (32, 18.)] { r.push(bar(k, o, o, o - 1., o - 1.)); } // three red candles
+        r.push(bar(33, 16., 16.3, 15., 16.2)); // hammer: tail 1.0, body 0.2
+        r.push(bar(34, 16.2, 16.5, 16.1, 16.3)); // closes at the hammer high 16.3
+        r.push(bar(35, 16.3, 16.35, 15.5, 15.6)); // trades through the body low 16.0
+        let t = daily_setups(HAMMER, &Ctx::new(&r, &r, &[]), 0, 35);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (34, 16.3, 35, 16.));
     }
 }
