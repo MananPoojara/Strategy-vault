@@ -2001,8 +2001,8 @@ const TDEXO_DAY: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.288-311:
 const CARDS_K5TD: &[(&str, &str, &str)] = &[("tdexo_exit_one", "&ES", TDEXO), ("tdexo_camouflage", "&ES", TDEXO_DAY), ("tdexo_range_projection_fade", "&ES", TDEXO_DAY), ("tdexo_fib_range", "&ES", TDEXO_DAY)];
 const FXMIR: &str = "The Forex Miracle (Kaplan) System 2, pdf pp.46-49 and examples pp.50-60: daily Heiken Ashi bars with a 14-day EMA, run on the Norgate continuous euro FX, British pound and Australian dollar futures standing in for EUR/USD, GBP/USD and AUD/USD of the examples (pip = 0.0001 of the futures price). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 const KLDST: &str = "Day Trading and Swing Trading the Currency Market (Lien, 2008) Ch.9 channel strategy, pdf pp.140-141: daily bars (Rule 1 allows them), run on the Norgate continuous euro FX, British pound and Australian dollar futures (R4 #471/#603, #1235)";
-const KLDSTF: &str = "Day Trading and Swing Trading the Currency Market (Lien, 2008) Ch.9 false-breakout filter, pdf pp.149-151: daily bars, run on the Norgate continuous euro FX, British pound and Australian dollar futures (R4 #1311)";
-const CARDS_K4KL: &[(&str, &str, &str)] = &[("kldst_channel", "&6E", KLDST), ("kldst_channel", "&6B", KLDST), ("kldst_channel", "&6A", KLDST), ("kldst_false_breakout", "&6E", KLDSTF), ("kldst_false_breakout", "&6B", KLDSTF), ("kldst_false_breakout", "&6A", KLDSTF)];
+const KLDSTF: &str = "Day Trading and Swing Trading the Currency Market (Lien, 2008) Ch.9 false-breakout filter, pdf pp.149-151: daily bars, run on the Norgate continuous Australian dollar future only (R4 #1311, #1328)";
+const CARDS_K4KL: &[(&str, &str, &str)] = &[("kldst_channel", "&6E", KLDST), ("kldst_channel", "&6B", KLDST), ("kldst_channel", "&6A", KLDST), ("kldst_false_breakout", "&6A", KLDSTF)];
 const JJM_SEAS: &str = "Murphy, Technical Analysis of the Financial Markets (1999), Ch.14 seasonal cycles, pdf pp.417-418: a futures season";
 const JJM_CRB: &str = "Murphy, Technical Analysis of the Financial Markets, pdf pp.473-475: the CRB / Treasury bond ratio, traded on the Norgate US T-Bond continuous future against the CRB index (held 1994-01-03 to 2020-09-11; choose a window without a missing CRB day). Norgate continuous futures; roll method not stated by the vendor.";
 const CARDS_K4JJ: &[(&str, &str, &str)] = &[("jjmtafm_feb_break", "&ZC", JJM_SEAS), ("jjmtafm_feb_break", "&ZW", JJM_SEAS), ("jjmtafm_feb_break", "&ZS", JJM_SEAS), ("jjmtafm_silver_jan", "&SI", JJM_SEAS), ("jjmtafm_crb_bond", "&ZB", JJM_CRB)];
@@ -2575,5 +2575,15 @@ mod weir_card_tests {
     fn gold_and_duration_run_on_their_own_contracts_only() {
         assert_eq!(super::card_markets("weir_steep_gold"), ["&GC"]);
         assert_eq!(super::card_markets("weir_duration"), ["&ZB", "&ZN"]);
+    }
+}
+
+#[cfg(test)]
+mod k4_kldst_admission_tests {
+    #[test]
+    fn false_breakout_runs_on_the_australian_dollar_only() {
+        // R4 #1328: the euro and pound exceed the 5% same-day limit (#240)
+        let on: Vec<&str> = super::CARDS_K4KL.iter().filter(|c| c.0 == "kldst_false_breakout").map(|c| c.1).collect();
+        assert_eq!(on, ["&6A"]);
     }
 }
