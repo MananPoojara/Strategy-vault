@@ -208,7 +208,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         _ => return None,
     }
     Some(vec![p("buf", "Entry buffer beyond the range, dollars (a few cents: 0.03)", 0.03, 0.01, 0.10, 0.01), p("sf", "Stop as a fraction of the range height (printed 0.15 to 0.20)", 0.15, 0.15, 0.20, 0.025),
-              p("rr", "Minimum reward/risk (printed 3)", 3., 1., 5., 0.5), p("tr", "Tight trailing stop as a fraction of the initial risk", 0.5, 0.25, 1., 0.25)])
+              p("rr", "Minimum reward/risk (printed 3)", 3., 1., 5., 0.5), p("tr", "Tight trailing stop as a fraction of the initial risk", 0.5, 0.25, 1., 0.25),
+              p("cents", "Flat stop this many cents behind the entry, US only (book p.214: 20, 50, 100); 0 = off", 0., 0., 100., 10.)])
 }
 
 /// (first minute index, last minute index) of the n-minute bars of the session, counted from the open
@@ -778,6 +779,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id != ID { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (buf, sf, rr, tr) = (g("buf", 0.03), g("sf", 0.15), g("rr", 3.), g("tr", 0.5));
+    let cents = g("cents", 0.) / 100.;
     let Some(mm) = x.minutes else { return Some(vec![]) };
     let mut out = Vec::new();
     for i in from.max(2)..=to {
@@ -824,7 +826,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if bd { entry = Some((j, -1., mins[j].o.min(dn))); break; }
         }
         let Some((f, dir, ep)) = entry else { continue };
-        let stop = if dir > 0. { hi - sf * h } else { lo + sf * h };
+        // p.214: flat cents stop behind the entry; a cents amount means nothing on a rupee series
+        if cents > 0. && ticker.starts_with("NIFTY") { continue; }
+        let stop = if cents > 0. { ep - dir * cents } else if dir > 0. { hi - sf * h } else { lo + sf * h };
         let risk = (ep - stop) * dir;
         if risk <= 0. { continue; }
         let swing = if dir > 0. { swh.last().copied().filter(|&s| s > ep) } else { swl.last().copied().filter(|&s| s < ep) };
