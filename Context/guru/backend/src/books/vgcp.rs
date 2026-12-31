@@ -94,7 +94,8 @@ const TREND: usize = 20;
 fn detect(k: Kind, x: &Ctx, hs: &[usize], ls: &[usize]) -> Option<Pat> {
     let hi = |a: usize, b: usize| (a..=b).map(|i| x.h[i]).fold(f64::MIN, f64::max);
     let lo = |a: usize, b: usize| (a..=b).map(|i| x.l[i]).fold(f64::MAX, f64::min);
-    let near = |v: &[f64], tol: f64| v.iter().cloned().fold(f64::MIN, f64::max) / v.iter().cloned().fold(f64::MAX, f64::min) - 1.0 <= tol;
+    // (max - min) / min, not max / min - 1: the live double bottom accepts exactly 5 percent (10.50 against 10.00)
+    let near = |v: &[f64], tol: f64| { let (hi, lo) = v.iter().fold((f64::MIN, f64::MAX), |(h, l), &x| (h.max(x), l.min(x))); (hi - lo) / lo <= tol };
     let down = |a: usize| a >= TREND && x.c[a] < x.c[a - TREND];
     let flat = |px: f64, bottom: f64, i: usize| Pat { i, px, slope: 0.0, bottom, top: px };
     match k {
@@ -245,6 +246,11 @@ mod tests {
     fn first(id: &str, points: &[f64]) -> Option<f64> {
         let r = path(points);
         run(id, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap().first().map(|t| (t.legs[0].px * 100.).round() / 100.)
+    }
+    #[test]
+    fn valleys_exactly_five_percent_apart_still_count() {
+        // valleys 9.9 + 0.1 = 10.00 and 10.50 (lows are close - 0.1)
+        assert!(first("vgcp_double_bottom", &[20., 15., 10.1, 12., 10.6, 14.]).is_some());
     }
     #[test]
     fn each_line_pattern_buys_its_own_breakout() {
