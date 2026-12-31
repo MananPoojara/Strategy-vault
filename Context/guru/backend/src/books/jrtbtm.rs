@@ -446,6 +446,11 @@ mod tests {
         }
     }
 
+    #[test]
+    fn minute_rules_are_admitted() {
+        for d in catalogue().iter().filter(|d| INTRA.contains(&d.id)) { assert!(crate::instrument_policy::intraday_p1(d), "{}", d.id); }
+    }
+
     fn is(z: &Trade, d: f64, ep: f64, xp: f64, why: &str) {
         assert!(z.dir == d && (z.legs[0].px - ep).abs() < 1e-9 && (z.exit_px - xp).abs() < 1e-9 && z.reason == why, "{z:?}");
     }
