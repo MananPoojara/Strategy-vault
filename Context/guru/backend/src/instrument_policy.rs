@@ -2423,7 +2423,7 @@ mod tests {
                     for t in ["SPY","QQQ","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none(),"{t}");}
                     continue;
                 }
-                if d.id=="bobb_m1_straddle" || d.id=="fgtofd_butterfly" || matches!(d.id,"fgsmc_short_option"|"fgsmc_covered_put"|"fgsmc_iv_hv")||crate::books::kltmv::OPTS.contains(&d.id) { // real options: underlying with a chain
+                if d.id=="bobb_m1_straddle" || d.id=="fgtofd_butterfly" || matches!(d.id,"mtpos_collar"|"mtpos_covered_straddle"|"mtpos_covered_spread") || matches!(d.id,"fgsmc_short_option"|"fgsmc_covered_put"|"fgsmc_iv_hv")||crate::books::kltmv::OPTS.contains(&d.id) { // real options: underlying with a chain
                     assert_eq!(policy(d).requirement,"options_underlying");
                     continue;
                 }
