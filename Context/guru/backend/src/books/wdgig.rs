@@ -541,13 +541,14 @@ fn run_double(x: &Ctx, from: usize, to: usize, near: f64, pen: f64) -> Vec<Trade
     let off = |i: usize| raw[i] - x.c[i];
     let h: Vec<f64> = (0..=to).map(|i| x.h[i] + off(i)).collect();
     let l: Vec<f64> = (0..=to).map(|i| x.l[i] + off(i)).collect();
-    let lv = swings(&h, &l, to, 0.025, 3, 0.06);
+    let lv = swing_legs(&h, &l, to, 0.025, 3, 0.06);
     let (mut tops, mut bots) = ([f64::NAN; 2], [f64::NAN; 2]); // [the one before, last]
     let (mut out, mut cur) = (vec![], None::<Trade>);
     for i in 1..=to {
-        let (top, bot) = lv[i - 1];
-        if !top.is_nan() && top != tops[1] { tops = [tops[1], top]; }
-        if !bot.is_nan() && bot != bots[1] { bots = [bots[1], bot]; }
+        let (top, bot, leg) = lv[i - 1];
+        let turned = leg != if i > 1 { lv[i - 2].2 } else { 0 };
+        if turned && leg == -1 { tops = [tops[1], top]; }
+        if turned && leg == 1 { bots = [bots[1], bot]; }
         if i < from { continue; }
         let buy = if (tops[1] - tops[0]).abs() <= near + 1e-9 { tops[0].max(tops[1]) * (1.0 + pen) - off(i) } else { f64::NAN };
         let sell = if (bots[1] - bots[0]).abs() <= near + 1e-9 { bots[0].min(bots[1]) * (1.0 - pen) - off(i) } else { f64::NAN };
@@ -569,6 +570,11 @@ fn run_double(x: &Ctx, from: usize, to: usize, near: f64, pen: f64) -> Vec<Trade
 
 /// Swing levels known at the close of each day: (last Top, last Bottom), NaN until set.
 pub fn swings(h: &[f64], l: &[f64], to: usize, sw: f64, days: usize, fast: f64) -> Vec<(f64, f64)> {
+    swing_legs(h, l, to, sw, days, fast).into_iter().map(|(t, b, _)| (t, b)).collect()
+}
+
+/// `swings` with the leg: a change to -1 is a new Top, to 1 a new Bottom (also when its price equals the one before).
+fn swing_legs(h: &[f64], l: &[f64], to: usize, sw: f64, days: usize, fast: f64) -> Vec<(f64, f64, i8)> {
     let mut v = Vec::with_capacity(to + 1);
     let (mut top, mut bot) = (f64::NAN, f64::NAN);
     let (mut leg, mut ext) = (0i8, 0usize); // 1 = up leg from a Bottom (ext = highest high), -1 = down leg (ext = lowest low)
@@ -592,7 +598,7 @@ pub fn swings(h: &[f64], l: &[f64], to: usize, sw: f64, days: usize, fast: f64) 
                 else if ok_dn(hi0, k) { top = h[hi0]; leg = -1; ext = (hi0..=k).fold(hi0, |a, j| if l[j] < l[a] { j } else { a }); }
             }
         }
-        v.push((top, bot));
+        v.push((top, bot, leg));
     }
     v
 }
@@ -641,6 +647,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn two_tops_at_the_same_price_are_two_tops() {
+        let h = [100., 110., 104., 110., 104.];
+        let l = [99., 109., 100., 109., 100.];
+        let tops = swing_legs(&h, &l, 4, 0.05, 1, 0.).windows(2).filter(|w| w[1].2 == -1 && w[0].2 != -1).count();
+        assert_eq!(tops, 2);
+    }
     #[test]
     fn thrust_sell_side_is_the_mirror_of_the_buy_side() {
         let h: Vec<f64> = (0..300).map(|i| 400. + 12. * (i as f64 / 7.).sin() + (i % 5) as f64).collect();
