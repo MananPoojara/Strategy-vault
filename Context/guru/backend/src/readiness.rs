@@ -973,7 +973,9 @@ pub fn check_basket(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Pa
         return issue("not_testable","This rule reads the trend breadth of US stocks; there is no Indian equivalent in the source, so it runs on US instruments only (instrument policy).");
     }
     // lane K3 (lead 20:57 blocker): US published series (FRED DGS10/DTB3, held NYSE breadth) have no Indian counterpart, so an Indian context is refused by the instrument policy, never reported as missing data
-    if matches!(def.id,"cgscy_yield_curve"|"capttm_haurlan"|"apbtm_weekly_breadth"|"apta_monetary"|"lkqts_rate_timing"|"hbqts_fvx"|"hbqts_diffusion"|"hbqts_zscore_diffusion") && india(ctx) {
+    if matches!(def.id,"cgscy_yield_curve"|"capttm_haurlan"|"apbtm_weekly_breadth"|"apta_monetary"|"lkqts_rate_timing"|"hbqts_fvx"|"hbqts_diffusion"|"hbqts_zscore_diffusion") && india(ctx)
+        || def.id=="apta_ad_roc" && india(ctx)
+        || def.id=="apta_nasdaq_nyse_rs" && p.get("monetary").is_some_and(|&v|v>0.5) && india(ctx) {
         if def.id=="hbqts_zscore_diffusion" { return issue("not_testable","This rule reads a z-score index of US energy stocks; there is no Indian equivalent in the source, so it runs on US instruments only (instrument policy)."); }
         if def.id=="hbqts_diffusion" { return issue("not_testable","This rule reads the advance-decline counts of the current S&P 500 stocks; there is no Indian equivalent in the source, so it runs on US instruments only (instrument policy)."); }
         return issue("not_testable","This rule reads US published series (FRED Treasury yields, or the NYSE advance-decline counts); there is no Indian equivalent in the source, so it runs on US instruments only (instrument policy).");
