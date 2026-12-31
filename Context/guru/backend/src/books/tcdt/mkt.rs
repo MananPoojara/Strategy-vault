@@ -126,6 +126,28 @@ pub(super) const TABS: &[Tab] = &[
         "B24 67 147 75 3529|B58 66 139 141 2329|S29 66 135 184 729|S12 58 158 124 490;B24 50 400 105 3529|B58 64 246 217 4239|S29 58 268 249 1569|S12 50 448 238 1260;B24 75 361 125 5759|B58 57 355 288 4039|S29 52 392 253 2339|S12 58 408 292 1400;B24 67 898 315 11849|B58 57 657 367 11279|B29 52 652 566 640|S12 33 940 463 50",
         "",
         ""] },
+    Tab { id: "tcdt_bearhook_mkt", name: "Bear Hook ORB · other markets", pat: Pat::BearHook, page: "p.274", def: "F|Bear Hook (Day 2): opens below the previous day's low and closes above the previous day's close, with a narrower range than the previous day (printed pp.271-273).", m: [
+        "S8 75 812 515 1469|S24 67 355 652 7593|S30 70 435 146 7890|S17 65 440 125 4093",
+        "S14 43 481 315 362|S28 36 668 297 1325|S20 60 510 159 4850|S13 62 470 312 2200",
+        "B16 63 63 92 80|S34 41 209 97 1584|S28 63 200 167 1928|S16 81 155 124 1644",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""] },
+    Tab { id: "tcdt_bullhook_mkt", name: "Bull Hook ORB · other markets", pat: Pat::BullHook, page: "p.279", def: "F|Bull Hook (Day 2): opens above the previous day's high and closes below the previous day's close, with a narrower range than the previous day (printed pp.277, 279).", m: [
+        "B17 71 515 825 2062|B23 74 584 776 5281|S24 58 497 690 62|S13 62 519 712 593",
+        "S10 60 327 265 900|B23 65 231 300 1075|S19 63 273 203 1862|S7 57 340 191 787",
+        "B21 76 148 92 1912|B37 78 155 117 3560|S37 50 192 144 2054|S22 68 161 188 1108",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""] },
 ];
 
 /// Printed p.128, eurodollar inside day held 1 / 2 / 3 days (1984-89), same four levels.
@@ -184,6 +206,8 @@ fn notes() -> &'static [(&'static [&'static str], &'static str)] {
             let gap = match t.pat {
                 Pat::Bnr2 => " Gap to the book: our runs win about 5 points less often (median of 112 printed rows) with about 0.85 times as many trades; causes not proven.",
                 Pat::Bnr3 => " Gap to the book: our runs win about 3 points less often (median of 112 printed rows) with about 0.93 times as many trades; causes not proven.",
+                Pat::BearHook => " The book prints no test years for this table, so no gap to our runs is measured. Beans: the two lines under the open are labelled -10 cents (20 trades) and -5 cents (13 trades); the closer level must trade more often, so they are read as swapped (both sell).",
+                Pat::BullHook => " The book prints no test years for this table, so no gap to our runs is measured.",
                 _ => GAP,
             };
             let mut n = format!("{PRINTED}{gap} Printed {}.", t.page);
@@ -196,7 +220,7 @@ fn notes() -> &'static [(&'static [&'static str], &'static str)] {
                 }
             } else {
                 n += " Levels in quote units, larger/smaller:";
-                for (m, text) in MKTS.iter().zip(t.m) { n += &format!(" {} {}/{}: {}.", m.0, m.1, m.2, text.replace('|', "; ")); }
+                for (m, text) in MKTS.iter().zip(t.m).filter(|x| !x.1.is_empty()) { n += &format!(" {} {}/{}: {}.", m.0, m.1, m.2, text.replace('|', "; ")); }
             }
             if t.pat == Pat::Id { n += &format!(" Eurodollar held 1, 2, 3 days (p.128, parameter hold): {}.", GE_HOLD.join(" / ").replace('|', "; ")); }
             let rules: &'static [&'static str] = Box::leak(vec![t.def, ENTRY, EXIT].into_boxed_slice());
@@ -245,7 +269,7 @@ pub(super) fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Opti
     let (lvl, printed, doji, r1) = match tab {
         Some(t) => {
             let Some((l, s, _)) = rows(t, sym, hold).and_then(|r| r.get(row).copied()) else {
-                crate::fut1::refuse("not_testable: the book prints no such table row for this market (2 and 3 Bar NR: bonds, beans, cattle, eurodollar, yen, crude, gold; exits 0, 1, 2, 5 days)".into());
+                crate::fut1::refuse("not_testable: the book prints no such table row for this market (2 and 3 Bar NR: bonds, beans, cattle, eurodollar, yen, crude, gold, exits 0, 1, 2, 5 days; hooks: bonds, beans, cattle)".into());
                 return Some(vec![]);
             };
             (l, s, 0.0, 0.0)
