@@ -9,6 +9,7 @@
 //! an instrument swap only. level_mode = 1 (labelled option) uses the book's own Chapter 1 "Stretch" instead.
 use crate::connors::{Claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
+mod mkt;
 pub const BOOK: &str = "tcdt";
 /// Admitted ids (authors/crabel/admission/SOURCE-CONTRACT.md).
 pub const REVIEWED: &[&str] = &["tcdt_oc_pattern", "tcdt_oc_rangeexp", "tcdt_cc_pattern"];
@@ -437,6 +438,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         _ => fam("tcdt_other", "Crabel · ORB concepts (not testable)"),
     };
     let label = ORBS.iter().find(|o| o.id == id).map(|o| o.name).or_else(|| catalogue_name(id)).unwrap_or("");
+    let label = if label.is_empty() { mkt::ids().find(|i| i.0 == id).map_or("", |i| i.1) } else { label };
     Some((f, n, label))
 }
 fn catalogue_name(id: &str) -> Option<&'static str> {
@@ -457,6 +459,7 @@ fn level_params(v: &mut Vec<ParamDef>) {
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if let Some(v) = mkt::params(id) { return Some(v); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if let Some(o) = ORBS.iter().find(|o| o.id == id) {
         let mut v = vec![
@@ -598,6 +601,7 @@ fn orb_fill_m(x: &Ctx, i: usize, lvl: f64, mode: f64, mult: f64, sn: usize, side
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("tcdt_") { return None; }
+    if mkt::ids().any(|i| i.0 == id) { return mkt::run(id, x, from, to, p); }
     let defs = params(id)?;
     if to >= x.r.len() || from > to { return Some(vec![]); }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| defs.iter().find(|d| d.key == k).map_or(0.0, |d| d.def));
