@@ -456,6 +456,9 @@ impl<'a> Ctx<'a> {
             r,
         }
     }
+    /// A price or price difference of bar `i` in the stored (printed) dollars: what price floors, dollar amounts and
+    /// dollar volume read on a stock whose earlier bars are adjusted for a payout (R4 #1342). Elsewhere it is `v`.
+    pub fn printed(&self, i: usize, v: f64) -> f64 { crate::baskets::stored_price(&self.r[i], v) }
     /// Real execution tick of a native stock: NSE 0.05 INR, US decimal 0.01 USD (None = not a native stock).
     /// Adaptation: the Connors books used 1/8-dollar stock ticks.
     pub fn stock_tick(&self) -> Option<f64> {

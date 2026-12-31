@@ -1123,7 +1123,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut out = Vec::new();
             for i in from.max(1)..=to {
                 let k = i - 1;
-                if !(adx[k] > lim) || (eq && !(c[k] > g("min_price") && hv[k] >= g("min_hv"))) {
+                if !(adx[k] > lim) || (eq && !(x.printed(k, c[k]) > g("min_price") && hv[k] >= g("min_hv"))) {
                     continue;
                 }
                 let (dir, entry, stop, fills, stops) = if pdi[k] > mdi[k] {

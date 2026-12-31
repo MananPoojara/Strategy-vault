@@ -476,7 +476,7 @@ fn day90(e: &[f64; 8]) -> f64 {
 pub fn stock_series(cat: &crate::baskets::Catalogue) -> Vec<(&'static str, BTreeMap<String, f64>)> {
     let mut t = Tally::new();
     for m in cat.members("us_sp500_past") {
-        if let Ok(r) = cat.ranking_rows(&m.key) { add_stock(&mut t, &r); }
+        if let Ok(r) = cat.adjusted_rows(&m.key) { add_stock(&mut t, &r); }
     }
     let pick = |f: &dyn Fn(&[f64; 8]) -> Option<f64>| t.iter().filter_map(|(d, e)| f(e).map(|v| (d.clone(), v))).collect::<BTreeMap<_, _>>();
     let all = [

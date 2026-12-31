@@ -130,9 +130,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (pdi, mdi, adx) = dmi3(x, adx_n);
     let k = fast_k(x, k_n);
     let sig = |s: usize| s >= from && adx[s] >= adx_min && if dir > 0. {
-        pdi[s] > mdi[s] && x.c[s] > price && k[s] < lvl
+        pdi[s] > mdi[s] && x.printed(s, x.c[s]) > price && k[s] < lvl
     } else {
-        mdi[s] > pdi[s] && x.c[s] > price && k[s] > lvl
+        mdi[s] > pdi[s] && x.printed(s, x.c[s]) > price && k[s] > lvl
     };
     let mut out = vec![];
     let mut cur: Option<(Trade, f64)> = None; // (trade, stop)

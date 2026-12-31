@@ -68,8 +68,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let Some(avg) = avg.map(|s| s / 20.) else { continue };
             let rng = h[t] - l[t];
             if avg > avf && v > avg * vx {
-                if c[t] - c[t - 1] >= net && c[t] > 5. && c[t] >= h[t] - 0.1 * rng { sig = Some((1., t)); }
-                else if c[t] - c[t - 1] <= -net && c[t] > 8. && c[t] <= l[t] + 0.1 * rng { sig = Some((-1., t)); }
+                if x.printed(t, c[t] - c[t - 1]) >= net && x.printed(t, c[t]) > 5. && c[t] >= h[t] - 0.1 * rng { sig = Some((1., t)); }
+                else if x.printed(t, c[t] - c[t - 1]) <= -net && x.printed(t, c[t]) > 8. && c[t] <= l[t] + 0.1 * rng { sig = Some((-1., t)); }
             }
         }
     }

@@ -196,7 +196,7 @@ fn stock_study_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -
     let r2 = &x.rsi2;
     let filtered = usd_filter(id) || g("universe") >= 0.5;
     let liquid = |i: usize| -> bool {
-        !filtered || (i + 1 >= 100 && c[i] > 5.0 && x.r[i + 1 - 100..=i].iter().map(|r| r.volume.unwrap_or(0.0)).sum::<f64>() / 100.0 >= 250_000.0)
+        !filtered || (i + 1 >= 100 && x.printed(i, c[i]) > 5.0 && x.r[i + 1 - 100..=i].iter().map(|r| r.volume.unwrap_or(0.0)).sum::<f64>() / 100.0 >= 250_000.0)
     };
     let high10 = |i: usize| i + 1 >= 10 && c[i + 1 - 10..=i].iter().all(|&v| c[i] >= v);
     let signal = |i: usize| -> bool {

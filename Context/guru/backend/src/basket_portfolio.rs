@@ -872,7 +872,7 @@ fn member_outcome(
     let mut single = single.clone();
     single.insert("from".into(), used_from.clone());
     single.insert("to".into(), used_to.clone());
-    let rows = match st.baskets.basket_rows(key) {
+    let rows = match st.baskets.adjusted_rows(key) {
         Ok(rows) => rows,
         Err(note) => return MemberOutcome::Failed(note.to_string()),
     };
@@ -947,7 +947,7 @@ fn member_scores(st: &State, admitted: &AdmittedMember, params: &crate::connors:
     let mut single = single.clone();
     single.insert("from".into(), used_from.clone());
     single.insert("to".into(), used_to.clone());
-    let rows = st.baskets.basket_rows(key).map_err(|note| note.to_string())?;
+    let rows = st.baskets.adjusted_rows(key).map_err(|note| note.to_string())?;
     let selected = crate::SelectedContext::Native { rows, evidence: st.baskets.native_evidence(key).unwrap() };
     let held = selected.context(st);
     let (ctx, start, end, _) = crate::resolve_context(&held, &single)?;
@@ -1107,7 +1107,7 @@ fn admit_member(
             }
         }
         let mut item = coverage(member, "excluded", String::new());
-        let rows = match st.baskets.basket_rows(&member.key) {
+        let rows = match st.baskets.adjusted_rows(&member.key) {
             Ok(rows) => rows,
             Err(note) => {
                 item.first.clear();

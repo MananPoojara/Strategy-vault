@@ -902,7 +902,7 @@ fn select_context<'a>(st:&'a State,q:&BTreeMap<String,String>)->Result<SelectedC
     if let Some(c)=st.ctxs.get(ticker){return Ok(SelectedContext::Preloaded(c));}
     if let Some(evidence)=st.baskets.native_evidence(ticker){
         for key in ["from","to"] {if q.get(key).is_some_and(|value|!value.is_empty()&&!baskets::valid_date(value)){return Err(format!("needs_data: Native requested {key} must be a valid YYYY-MM-DD date; no date is repaired."));}}
-        return st.baskets.rows(ticker).map(|rows|SelectedContext::Native{rows,evidence});
+        return st.baskets.adjusted_rows(ticker).map(|rows|SelectedContext::Native{rows,evidence});
     }
     Err(format!("unknown ticker {ticker}"))
 }

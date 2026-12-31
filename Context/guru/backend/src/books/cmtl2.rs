@@ -361,7 +361,7 @@ fn share_above(stocks: impl Iterator<Item = Vec<(String, f64)>>, n: usize, min: 
 
 pub fn above50_series(cat: &crate::baskets::Catalogue) -> Option<std::collections::BTreeMap<String, f64>> {
     let members = cat.members("us_sp500_past");
-    let stocks = members.iter().filter_map(|m| match cat.ranking_rows(&m.key) {
+    let stocks = members.iter().filter_map(|m| match cat.adjusted_rows(&m.key) {
         Ok(r) => Some(r.iter().map(|r| (r.date.clone(), r.close)).collect()),
         Err(e) => { eprintln!("warning: {ABOVE50}: {} left out: {e}", m.key); None }
     });
