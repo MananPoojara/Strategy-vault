@@ -41,7 +41,7 @@ fn tighten(one: &Fb, five: &Fb, from: usize) -> Vec<Trade> {
             let tgt = a15[ref_q];
             let best = if d > 0.0 { one.h[t] } else { one.l[t] };
             let (px, why, at_close) = if d * (best - tgt) >= 0.0 { (if d * (one.o[t] - tgt) >= 0.0 { one.o[t] } else { tgt }, "target (15-bar average)", false) }
-                else if j > was && d * (five.c[q] - a5[q]) < 0.0 { (one.c[t], "close beyond the 5-bar average", true) }
+                else if j > was && d * gap(five.c[q], a5[q]) < 0.0 { (one.c[t], "close beyond the 5-bar average", true) }
                 else if one.last[t] { (one.c[t], "day end", true) }
                 else { continue };
             out.push(one.emit(crate::intraday::day_trade(d, one.day[e], one.c[e], one.day[t], px, why, "close", false), e, true, t, at_close));
@@ -51,9 +51,9 @@ fn tighten(one: &Fb, five: &Fb, from: usize) -> Vec<Trade> {
         if one.day[t] < from || one.last[t] || q == used || five.day[q] != one.day[t] { continue; }
         for d in [1.0f64, -1.0] {
             let m = |v: f64| if d > 0.0 { v } else { 100.0 - v };
-            let setup = d * (a15[q - 1] - a15[q - 4]) < 0.0 && d * (a5[q] - a15[q]) < 0.0 && d * (a5[q] - a5[q - 1]) > 0.0 && d * (five.c[q] - a5[q]) > 0.0
+            let setup = d * gap(a15[q - 1], a15[q - 4]) < 0.0 && d * gap(a5[q], a15[q]) < 0.0 && d * gap(a5[q], a5[q - 1]) > 0.0 && d * gap(five.c[q], a5[q]) > 0.0
                 && m(k5[q]) >= 20.0 && (q - 3..q).any(|i| m(k5[i]) < 20.0) && d * gap(k5[q], s5[q]) > 0.0;
-            if setup && d * gap(k1[t], s1[t]) > 0.0 && d * gap(k1[t - 1], s1[t - 1]) <= 0.0 && d * (a15[q] - one.c[t]) > 0.0 {
+            if setup && d * gap(k1[t], s1[t]) > 0.0 && d * gap(k1[t - 1], s1[t - 1]) <= 0.0 && d * gap(a15[q], one.c[t]) > 0.0 {
                 pos = Some((d, t));
                 used = q;
                 break;
