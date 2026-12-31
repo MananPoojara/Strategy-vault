@@ -251,7 +251,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if cur.is_none() {
                     let d = side(s);
                     if d != 0. {
-                        let stop = if d > 0. { ll(&x.l, s, 3) - tick } else { hh(&x.h, s, 3) + tick };
+                        let stop = if d > 0. { ll(&x.l, s, 3) - x.dollars(i, tick) } else { hh(&x.h, s, 3) + x.dollars(i, tick) };
                         let fill = x.o[i];
                         if (x.c[s] - stop) * d <= risk * atr3[s] && (fill - stop) * d > 0. {
                             cur = Some((trade(d, i, fill, "open", s), stop, fill + d * tp * atr3[s]));

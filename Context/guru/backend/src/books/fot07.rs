@@ -205,8 +205,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     else if c[t] < ma20[t] { ords.push(o(-1., K::Lim, c[t] + 1.5 * a14[t], "short limit, close + 1.5 ATR")); }
                 }
                 "fot07_bb_squeeze" => if t >= 118 && bw[t] <= lo(&bw, t - 99, t) && bwd[t] < 2.5 * a10[t] {
-                    ords.push(o(1., K::Stop, h[t] + tick, "buy stop, high + tick"));
-                    ords.push(o(-1., K::Stop, l[t] - tick, "short stop, low - tick"));
+                    ords.push(o(1., K::Stop, h[t] + x.dollars(t, tick), "buy stop, high + tick"));
+                    ords.push(o(-1., K::Stop, l[t] - x.dollars(t, tick), "short stop, low - tick"));
                 },
                 _ => return None,
             }

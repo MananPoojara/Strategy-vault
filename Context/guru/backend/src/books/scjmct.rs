@@ -63,8 +63,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let e = pos.entry_bar().unwrap_or(i);
             if e < i {
                 // stops placed at t's close (not on the entry day itself: e == i is excluded above)
-                let prot = lo(&x.l, t, 3) - tick;
-                let prof = lo(&x.l, t, 8) - tick;
+                let prot = lo(&x.l, t, 3) - x.dollars(t, tick);
+                let prof = lo(&x.l, t, 8) - x.dollars(t, tick);
                 let stop = if pos.entry_px() <= prof { prot.max(prof) } else { prot };
                 if let Some(px) = stop_fill(x, i, -1., stop) { pos.exit(i, px, "channel stop"); continue; }
             }
@@ -73,7 +73,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             continue;
         }
         if m == 8 && i < to {
-            if let Some(px) = stop_fill(x, i, 1., hi(&x.h, t, 5) + tick) { pos.enter(1., i, px, "stop"); }
+            if let Some(px) = stop_fill(x, i, 1., hi(&x.h, t, 5) + x.dollars(i, tick)) { pos.enter(1., i, px, "stop"); }
         }
     }
     Some(pos.done(to, x.c[to]))

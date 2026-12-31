@@ -1161,7 +1161,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if !r[i].is_finite() { continue; }
                 if r[i] > 70.0 { peak = peak.max(r[i]); }
                 if r[i] < 50.0 { peak = 0.0; }
-                order = (peak > 0.0 && r[i] <= peak - drop && x.c[i] > t[i]).then(|| x.h[i] + tick);
+                order = (peak > 0.0 && r[i] <= peak - drop && x.c[i] > t[i]).then(|| x.h[i] + x.dollars(i, tick));
             }
             finish(&mut out, cur, x, to);
             out

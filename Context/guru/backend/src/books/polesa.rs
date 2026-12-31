@@ -18,7 +18,7 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
     for (sym, basket, ticker) in LEGS {
         let bk = format!("basket:{basket}:{ticker}");
         if !cat.contains(&bk) { continue; }
-        match cat.rows(&bk) {
+        match cat.adjusted_rows(&bk) {
             Ok(rows) => out.push((("SPY".to_string(), key(sym)), rows.into_iter().map(|r| (r.date, r.close)).collect())),
             Err(e) => eprintln!("warning: polesa stock {bk} not loaded: {e}"),
         }

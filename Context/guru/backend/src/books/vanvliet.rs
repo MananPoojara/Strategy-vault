@@ -23,7 +23,7 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
         for sym in pairs.iter().flat_map(|(a, b)| [*a, *b]) {
             let key = format!("basket:{basket}:{sym}");
             if !cat.contains(&key) { continue; }
-            match cat.rows(&key) {
+            match cat.adjusted_rows(&key) {
                 Ok(rows) => out.push(((anchor.to_string(), pair_key(sym)), rows.into_iter().map(|r| (r.date, r.close)).collect())),
                 Err(e) => eprintln!("warning: vvqmm_pairs stock {key} not loaded: {e}"),
             }
@@ -33,7 +33,7 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
     for sym in ["BRK.B", "WFC", "JPM", "BAC", "C", "AXP", "USB", "GS", "MET"] {
         let key = format!("basket:us_sp500:{sym}");
         if !cat.contains(&key) { continue; }
-        match cat.rows(&key) {
+        match cat.adjusted_rows(&key) {
             Ok(rows) => out.push((("XLF".to_string(), pair_key(sym)), rows.into_iter().map(|r| (r.date, r.close)).collect())),
             Err(e) => eprintln!("warning: bqta stock {key} not loaded: {e}"),
         }
@@ -42,7 +42,7 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
     for sym in super::zvts::SYMS {
         let key = format!("basket:nifty50:{sym}");
         if !cat.contains(&key) || out.iter().any(|(k, _)| k.0 == "NIFTY 50" && k.1 == pair_key(sym)) { continue; }
-        match cat.rows(&key) {
+        match cat.adjusted_rows(&key) {
             Ok(rows) => out.push((("NIFTY 50".to_string(), pair_key(sym)), rows.into_iter().map(|r| (r.date, r.close)).collect())),
             Err(e) => eprintln!("warning: zvts stock {key} not loaded: {e}"),
         }

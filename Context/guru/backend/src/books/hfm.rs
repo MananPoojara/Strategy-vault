@@ -325,7 +325,7 @@ fn und_trades(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64
         })
         .collect();
     let trig = |w: usize, d: f64| if d > 0.0 { wh[w] * (1.0 + off) } else { wl[w] * (1.0 - off) };
-    let stop_of = |w: usize, d: f64| if d > 0.0 { wl[w] - tick } else { wh[w] + tick };
+    let stop_of = |w: usize, d: f64| if d > 0.0 { wl[w] - x.dollars(wk[w][0], tick) } else { wh[w] + x.dollars(wk[w][0], tick) };
     let mut cur: Option<(Trade, f64, usize, f64)> = None; // trade, stop, last bar, reversal week extreme
     let mut used = usize::MAX; // reversal week already traded
     for i in from..=to {

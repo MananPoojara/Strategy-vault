@@ -47,7 +47,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for t in from.max(21)..=to {
         if ![o[t], h[t], l[t], c[t]].iter().all(|v| v.is_finite()) { continue; }
         if let Some((d, sg)) = sig.take() { if pos.is_none() {
-            pos = Some((d, t, o[t], sg, o[t] - d * stp, d * be)); arm = false; } }
+            pos = Some((d, t, o[t], sg, o[t] - d * x.dollars(t, stp), d * x.dollars(t, be))); arm = false; } }
         if let Some((d, e, ep, sg, mut st, bet)) = pos {
             let mut exit: Option<(f64, &'static str)> = None;
             if (d > 0. && o[t] <= st) || (d < 0. && o[t] >= st) { exit = Some((o[t], "stop (gap at the open)")); }

@@ -568,7 +568,7 @@ fn reversal(x: &Ctx, from: usize, to: usize, n: usize, tick: f64) -> Vec<Trade> 
     let mut cur: Option<Trade> = None;
     let mk = |dir, i, px| Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] };
     for i in from.max(n)..=to {
-        let (up, dn) = (hh(x, i, n) + tick, ll(x, i, n) - tick);
+        let (up, dn) = (hh(x, i, n) + x.dollars(i, tick), ll(x, i, n) - x.dollars(i, tick));
         let hit = match cur.as_ref().map(|t| t.dir) {
             None => stop_entry(x, i, up, dn),
             Some(d) if d > 0.0 => stop_entry(x, i, f64::INFINITY, dn),
@@ -634,12 +634,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let bo = |b: &Bo, from: usize, levels: &dyn Fn(usize) -> Option<(f64, f64)>, size: &dyn Fn(f64, f64, f64) -> f64|
                 if ep6 { breakout_ep6(x, &nv, b, from, to, levels, size) } else { breakout(x, &nv, b, from, to, levels, size) };
             if id != "cov_turtle_s1" || g("filter") == 0.0 {
-                return Some(bo(&b, from, &|i| Some((hh(x, i, e) + tick, ll(x, i, e) - tick)), &size));
+                return Some(bo(&b, from, &|i| Some((hh(x, i, e) + x.dollars(i, tick), ll(x, i, e) - x.dollars(i, tick))), &size));
             }
             // Shadow System 1: every 20-day breakout as a single unit, 2N stop, 10-day exit, all signals taken, from the first bar.
             let fs = u("failsafe");
             let sb = Bo { units: 1, ..b };
-            let shadow = bo(&sb, 0, &|i| Some((hh(x, i, e) + tick, ll(x, i, e) - tick)), &|_, _, _| 1.0);
+            let shadow = bo(&sb, 0, &|i| Some((hh(x, i, e) + x.dollars(i, tick), ll(x, i, e) - x.dollars(i, tick))), &|_, _, _| 1.0);
             let (mut won, mut fresh) = (vec![None; x.r.len()], vec![false; x.r.len()]);
             for t in shadow.iter() {
                 fresh[t.legs[0].i] = true;
@@ -647,8 +647,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             let warm = fs.max(e);
             let levels = |i: usize| -> Option<(f64, f64)> {
-                if won[i] == Some(true) { (i >= warm).then(|| (hh(x, i, fs) + tick, ll(x, i, fs) - tick)) }
-                else if fresh[i] { Some((hh(x, i, e) + tick, ll(x, i, e) - tick)) } else { None }
+                if won[i] == Some(true) { (i >= warm).then(|| (hh(x, i, fs) + x.dollars(i, tick), ll(x, i, fs) - x.dollars(i, tick))) }
+                else if fresh[i] { Some((hh(x, i, e) + x.dollars(i, tick), ll(x, i, e) - x.dollars(i, tick))) } else { None }
             };
             bo(&Bo { entry: warm, ..b }, from, &levels, &size)
         }
@@ -659,7 +659,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let b = Bo { entry: e, exit: if trend { u("exit") } else { 0 }, hold: if trend { 0 } else { u("hold") }, stop: if trend { g("stop_n") } else { 0.0 }, add: 0.0, units: 1, tick, reenter: false };
             let levels = |i: usize| {
                 let (a, z) = (f[i - 1], s[i - 1]);
-                (a.is_finite() && z.is_finite() && a != z).then(|| if a > z { (hh(x, i, e) + tick, f64::NEG_INFINITY) } else { (f64::INFINITY, ll(x, i, e) - tick) })
+                (a.is_finite() && z.is_finite() && a != z).then(|| if a > z { (hh(x, i, e) + x.dollars(i, tick), f64::NEG_INFINITY) } else { (f64::INFINITY, ll(x, i, e) - x.dollars(i, tick)) })
             };
             let size = |nn: f64, fill: f64, _| g("risk") / 100.0 * fill / nn;
             breakout(x, &nv, &b, from, to, &levels, &size)
@@ -671,7 +671,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let b = Bo { entry: e, exit: u("exit"), hold: 0, stop: 0.0, add: 0.0, units: 1, tick, reenter: false };
             let risk = g("risk") / 100.0;
             let size = |atr: f64, fill: f64, stop: f64| risk * fill / (fill - stop).abs().max(2.0 * atr);
-            breakout(x, &a, &b, from, to, &|i| Some((hh(x, i, e) + tick, ll(x, i, e) - tick)), &size)
+            breakout(x, &a, &b, from, to, &|i| Some((hh(x, i, e) + x.dollars(i, tick), ll(x, i, e) - x.dollars(i, tick))), &size)
         }
         "cov_wott_atr_cbo" | "cov_wott_bollinger_cbo" | "cov_tfm_bollinger_75" => {
             let (m, ma) = (u("ma"), x.sma_n(u("ma")).into_owned());

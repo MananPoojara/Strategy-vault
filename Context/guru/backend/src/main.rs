@@ -924,7 +924,7 @@ fn chart_ohlc_json(st:&State,q:&BTreeMap<String,String>)->Result<String,String>{
 /// rule needs begins later moves to the first fully covered date, with a plain note (see readiness::auto_start).
 /// Returns (start, end, notes): the end moves earlier only when a required input ends first (see readiness::auto_end).
 fn admit(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Result<(usize,usize,Auto),readiness::Issue>{
-    admit_span(ctx,d,from,to,p,selected,st,q).map(|(s,e,mut a)|{a.scale=futures::price_scale_note(&ctx.r[s].ticker,&ctx.r[s].date).or_else(||futures::evening_open_note(d.id,&ctx.r[s].ticker));if selected.evidence().is_some(){a.quote=quote_bar_note(ctx.r,s,e);}(s,e,a)})
+    admit_span(ctx,d,from,to,p,selected,st,q).map(|(s,e,mut a)|{a.scale=futures::price_scale_note(&ctx.r[s].ticker,&ctx.r[s].date).or_else(||futures::evening_open_note(d.id,&ctx.r[s].ticker));if let Some(ev)=selected.evidence(){let paid=(ev.market()==baskets::Market::UnitedStates).then(||baskets::distribution_note(&ctx.r[s].ticker)).flatten();a.quote=Some([quote_bar_note(ctx.r,s,e),paid].into_iter().flatten().collect::<Vec<_>>().join(" ")).filter(|n|!n.is_empty());}(s,e,a)})
 }
 /// R4 #884: a label only, when the run window of a stock holds bars of a 20+ run with open=low=close below the high (or the mirror). Both forms count into one run.
 fn quote_bar_note(r:&[Row],s:usize,e:usize)->Option<String>{

@@ -36,7 +36,7 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
     for sym in SYMS {
         let key = format!("basket:us_sp500:{sym}");
         if !cat.contains(&key) { continue; }
-        match cat.rows(&key) {
+        match cat.adjusted_rows(&key) {
             Ok(rows) => out.push((("SPY".to_string(), pair_key(sym)), rows.into_iter().map(|r| (r.date, r.close)).collect())),
             Err(e) => eprintln!("warning: pliuqt stock {key} not loaded: {e}"),
         }

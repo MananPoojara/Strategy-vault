@@ -889,7 +889,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     continue;
                 }
                 if let Some(r) = (d..(d + r3).min(n)).find(|&k| c[k] < o[k]) {
-                    orders.push(ord(-1.0, Fill::Stop(l[r] - tk), r, r + 1, r + ew, h[r]));
+                    orders.push(ord(-1.0, Fill::Stop(l[r] - x.dollars(r, tk)), r, r + 1, r + ew, h[r]));
                 }
             }
             sim(x, orders, &kit(), from, to)
@@ -904,7 +904,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // bottom bar b = r-k-1 is an N-day low, then k higher closes, then the reversal bar r
                 let rally = (rmin..=rmax).any(|k| r > k + 1 && x.lowest_low(r - k - 1, bl) && (r - k..r).all(|j| c[j] > c[j - 1]));
                 if rally {
-                    orders.push(ord(1.0, Fill::Stop(h[r] + tk), r, r + 1, r + 1, l[r]));
+                    orders.push(ord(1.0, Fill::Stop(h[r] + x.dollars(r, tk)), r, r + 1, r + 1, l[r]));
                 }
             }
             sim(x, orders, &kit(), from, to)
@@ -948,10 +948,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     continue; // not the largest or second largest range
                 }
                 if c[t] < f[t] && c[t] < s[t] && c[t] > o[t] {
-                    let lv = h[t] + tk;
+                    let lv = h[t] + x.dollars(t, tk);
                     orders.push(ord(1.0, Fill::Stop(lv), t, t + 1, t + ew, lv - m * rg));
                 } else if c[t] > f[t] && c[t] > s[t] && c[t] < o[t] {
-                    let lv = l[t] - tk;
+                    let lv = l[t] - x.dollars(t, tk);
                     orders.push(ord(-1.0, Fill::Stop(lv), t, t + 1, t + ew, lv + m * rg));
                 }
             }
@@ -965,9 +965,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     continue;
                 }
                 if long_only && x.lowest_low(s, lb) && x.close_ge(s, 1.0 - cp) {
-                    orders.push(ord(1.0, Fill::Stop(h[s] + tk), s, s + 1, s + ed, l[s]));
+                    orders.push(ord(1.0, Fill::Stop(h[s] + x.dollars(s, tk)), s, s + 1, s + ed, l[s]));
                 } else if short_only && x.highest_high(s, lb) && x.close_le(s, cp) {
-                    orders.push(ord(-1.0, Fill::Stop(l[s] - tk), s, s + 1, s + ed, h[s]));
+                    orders.push(ord(-1.0, Fill::Stop(l[s] - x.dollars(s, tk)), s, s + 1, s + ed, h[s]));
                 }
             }
             sim(x, orders, &kit(), from, to)
@@ -981,9 +981,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let trend = adx[i] > am && if long { pd[i] > md[i] } else { md[i] > pd[i] };
                 if trend && (i - 2..=i).all(|b| leg(b) || inside(b)) && (i - 2..=i).filter(|&b| inside(b)).count() <= 1 {
                     if long {
-                        orders.push(ord(1.0, Fill::Stop(h[i] + tk), i, i + 1, i + 1, l[i]));
+                        orders.push(ord(1.0, Fill::Stop(h[i] + x.dollars(i, tk)), i, i + 1, i + 1, l[i]));
                     } else {
-                        orders.push(ord(-1.0, Fill::Stop(l[i] - tk), i, i + 1, i + 1, h[i]));
+                        orders.push(ord(-1.0, Fill::Stop(l[i] - x.dollars(i, tk)), i, i + 1, i + 1, h[i]));
                     }
                 }
             }
@@ -1001,9 +1001,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     // EP6: on a minute-resolved condition-3 bar the breakout counts only after the bar has traded through day two's
                     // low (high): condition 3 first, as the book orders it
                     if long {
-                        orders.push(Ord { arm: l[d2], ..ord(1.0, Fill::Stop(h[d2] + tk), k, k, k + ew, l[d2] - tk) });
+                        orders.push(Ord { arm: l[d2], ..ord(1.0, Fill::Stop(h[d2] + x.dollars(d2, tk)), k, k, k + ew, l[d2] - x.dollars(d2, tk)) });
                     } else {
-                        orders.push(Ord { arm: h[d2], ..ord(-1.0, Fill::Stop(l[d2] - tk), k, k, k + ew, h[d2] + tk) });
+                        orders.push(Ord { arm: h[d2], ..ord(-1.0, Fill::Stop(l[d2] - x.dollars(d2, tk)), k, k, k + ew, h[d2] + x.dollars(d2, tk)) });
                     }
                 }
             }
@@ -1087,9 +1087,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             for s in 0..n {
                 if adx[s] > am && hs[s] / hl[s] < rmax && if long { pd[s] > md[s] } else { md[s] > pd[s] } {
                     if long {
-                        orders.push(ord(1.0, Fill::Stop(h[s] + tk), s, s + 1, s + 1, l[s]));
+                        orders.push(ord(1.0, Fill::Stop(h[s] + x.dollars(s, tk)), s, s + 1, s + 1, l[s]));
                     } else {
-                        orders.push(ord(-1.0, Fill::Stop(l[s] - tk), s, s + 1, s + 1, h[s]));
+                        orders.push(ord(-1.0, Fill::Stop(l[s] - x.dollars(s, tk)), s, s + 1, s + 1, h[s]));
                     }
                 }
             }

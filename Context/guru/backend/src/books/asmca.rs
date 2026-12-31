@@ -42,7 +42,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for i in from.max(adv + 1)..=to {
         let (up, lo) = (mh[i - adv], ml[i - adv]);
         if !(up.is_finite() && lo.is_finite()) { continue; }
-        let (bs, ss) = (up.max(x.h[i - 1]) + tick, lo.min(x.l[i - 1]) - tick);
+        let (bs, ss) = (up.max(x.h[i - 1]) + x.dollars(i, tick), lo.min(x.l[i - 1]) - x.dollars(i, tick));
         match pos {
             None => {
                 let (hb, hs) = (x.h[i] >= bs - EPS, x.l[i] <= ss + EPS);
