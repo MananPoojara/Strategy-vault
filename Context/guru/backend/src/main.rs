@@ -3469,6 +3469,12 @@ mod tests {
                 other_path += 1;
                 continue;
             }
+            if d.id.starts_with("tcdt_") && d.id.ends_with("_mkt") {
+                // lane K5: Crabel tables for their printed futures markets only (books::tcdt::mkt tests); NIFTY is refused
+                assert!(backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()).unwrap_err().starts_with("not_testable"),"{}",d.id);
+                other_path += 1;
+                continue;
+            }
             if books::rotation::is_rotation(d.id) {
                 // lane K28: several ETFs on one account (books::rotation tests, k28_ref.py); refused off the SPY calendar
                 assert!(backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()).unwrap_err().starts_with("not_testable"),"{}",d.id);
