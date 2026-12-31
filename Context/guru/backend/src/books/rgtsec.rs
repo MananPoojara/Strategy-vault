@@ -51,6 +51,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
         mk("rgt_cbo12", "Channel breakout N=12 (stop and reverse)", "Ch. 11 · Al Gerebizza analysis", "Long/Short", live,
             &["E|\"Buy at Highest (high,N) stop; Sell at Lowest (Low,N) stop;\" (p.319), N=12", "X|Stop and reverse"],
             "p.319: Yen 1/2/80-9/14/98, no costs: $169,638.75, 189 trades, 45% win, avg 897.56, DD $12,787.50, PF 2.26 (Swiss franc best N=24)."),
+        mk("rgt_band", "40-day average +/- band: sell the upper band, buy the lower", "Interviews · Watson", "Long/Short", live,
+            &["F|\"Take a daily bond chart and look at a 40-day moving average, drawing a band at plus or minus 3%\" (p.173); S&P: \"a 5% to 6% range of the 40-day moving average\" (p.174)",
+              "E|\"When the market trades at the top of that 3% range, it is either time to lighten up on long positions, drop the duration below my benchmark, or short the market. The converse is true at the bottom\" (p.173)",
+              "X|Stop and reverse at the opposite band (our reading: the book prints no other exit)"],
+            "Our reading, not a printed system: the book says lighten up, shorten duration or short; we go short (long) on a close beyond the band, filled at the next open, and hold until the opposite band. Widths: bonds 3%, S&P 5% (6% option). The band is read on the unadjusted contract price. No result is printed."),
+        mk("rgt_drechsler", "Drechsler: MACD, SlowK and RSI all turning together, 3-day stop, ATR target", "Interviews · Drechsler", "Long/Short", live,
+            &["E|\"17/9/5 Moving Average Convergence Divergence rising; Five day SlowK rising; Both a 9 day and 3 day RSI rising\" (p.95); short is the mirror image; SlowK smoothed 3 days (p.85)",
+              "X|\"My stop is placed one tick away from the previous three day low or high\" (p.85)",
+              "F|No trade if \"the stop is greater than two times the average true range\" (p.85)",
+              "X|\"a target price based on the three-day average true range\" (p.96)"],
+            "Choices: (1) target = 100% of the 3-day ATR from the fill (the percentage is not printed); (2) the filter's average true range is also 3 days; (3) rising = above the day before; the MACD line is 9 minus 17. Signal at the close, fill at the next open, no trade if that open is already past the stop; stop and target on one bar count as the stop. Left out: his 2.5% of capital limit and his own judgement of each setup (\"an art form\"). No result is printed."),
         mk("rgt_discretionary", "Interviewed traders' methods (CANSLIM, Gann, Market Profile, Keltner, Fibonacci, momentum retracement, Micro-M/W)", "Interviews", "Long/Short",
             Status::NotTestable("judgement: base patterns, divergences, Gann levels, Market Profile value areas, proprietary Keltner channels, unspecified indicator lengths and discretionary exits"),
             &["E|Herb Drechsler: MACD 17/9/5, 5-day SlowK, 9- and 3-day RSI all rising + discretion; exits 'an art form' (p.79-80)",
@@ -68,6 +79,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "rgt_cbo_dollar" => ("rgt_breakout", "Channel breakouts", "Dollar filter"),
         "rgt_ma3" => ("rgt_ma", "Moving average crossover", "10/15/25"),
         "rgt_taylor" => ("rgt_taylor", "Taylor trading", "Shell system"),
+        "rgt_band" => ("rgt_band", "Moving average bands", "40-day +/- %"),
+        "rgt_drechsler" => ("rgt_drechsler", "Momentum agreement", "Drechsler"),
         "rgt_discretionary" => ("rgt_other", "Interviews", "Not testable"),
         _ => return None,
     })
@@ -85,6 +98,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "rgt_taylor" => vec![p("key", "Key (low lookback)", 10., 3., 30., 1.), p("pts", "NPts (price units, 3 points)", 0.03, 0., 5., 0.01),
             p("pt1", "Pt1", 0., 0., 4., 1.), p("pt2", "Pt2", 1., 0., 4., 1.), p("pt3", "Pt3", 2., 0., 4., 1.), p("blev", "BLev", 0.4, 0.1, 0.9, 0.05),
             p("slev", "SLev", 0.8, 0.1, 0.95, 0.05), p("ct", "Ct (days in sequence)", 3., 2., 7., 1.), p("hold", "BarsSinceEntry > hold -> exit at close", 1., 0., 10., 1.)],
+        "rgt_band" => vec![p("len", "Moving average days", 40., 10., 100., 1.), p("pct", "Band %: 0 = as printed for the market (bonds 3, S&P 5)", 0., 0., 10., 0.5)],
+        "rgt_drechsler" => vec![p("target", "Target, % of the 3-day ATR", 100., 25., 300., 25.), p("maxrisk", "No trade if the stop is farther than this many 3-day ATR", 2., 0.5, 5., 0.5)],
         _ => return None,
     })
 }
@@ -197,6 +212,58 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
         }
+        "rgt_band" => {
+            // levels on the unadjusted contract price; fills on the traded series
+            let raw = x.series("RAW.Close")?;
+            let pct = match g("pct") { v if v > 0. => v, _ => if crate::futures::ctx_market(x).is_some_and(|m| m.sym == "&SP") { 5. } else { 3. } } / 100.;
+            let len = u("len");
+            let avg = sma(raw, len);
+            let mut tgt = vec![0i8; n];
+            let mut want = 0i8;
+            for i in 0..n {
+                if i + 1 >= len { if raw[i] > avg[i] * (1. + pct) { want = -1 } else if raw[i] < avg[i] * (1. - pct) { want = 1 } }
+                tgt[i] = want;
+            }
+            if from >= to { return Some(out); }
+            out = super::rbtie::target_trades(x, &tgt, from, to, true, "opposite band");
+        }
+        "rgt_drechsler" => {
+            let (tp, risk, tick) = (g("target") / 100., g("maxrisk"), x.market_tick());
+            let (fast, slow) = (crate::books::atm03::ema(&x.c, 9), crate::books::atm03::ema(&x.c, 17));
+            let macd: Vec<f64> = fast.iter().zip(&slow).map(|(a, b)| a - b).collect();
+            let fk: Vec<f64> = (0..n).map(|i| if i < 4 { f64::NAN } else { let (h, l) = (hh(&x.h, i, 5), ll(&x.l, i, 5)); if h > l { (x.c[i] - l) / (h - l) * 100. } else { f64::NAN } }).collect();
+            let sk: Vec<f64> = (0..n).map(|i| if i < 2 { f64::NAN } else { fk[i - 2..=i].iter().sum::<f64>() / 3. }).collect();
+            let (r9, r3) = (crate::connors::rsi(&x.c, 9), crate::connors::rsi(&x.c, 3));
+            let atr3 = sma(&true_range(x.r), 3);
+            // 17 bars of warm-up for the slow average
+            let side = |i: usize| -> f64 {
+                if i < 17 { return 0.; }
+                let all = |d: f64| [&macd, &sk, &r9, &r3].iter().all(|v| (v[i] - v[i - 1]) * d > 0.);
+                if all(1.) { 1. } else if all(-1.) { -1. } else { 0. }
+            };
+            let mut cur: Option<(Trade, f64, f64)> = None;
+            for i in from.max(1)..=to {
+                let s = i - 1;
+                if cur.is_none() {
+                    let d = side(s);
+                    if d != 0. {
+                        let stop = if d > 0. { ll(&x.l, s, 3) - tick } else { hh(&x.h, s, 3) + tick };
+                        let fill = x.o[i];
+                        if (x.c[s] - stop) * d <= risk * atr3[s] && (fill - stop) * d > 0. {
+                            cur = Some((trade(d, i, fill, "open", s), stop, fill + d * tp * atr3[s]));
+                        }
+                    }
+                }
+                if let Some((t, stop, goal)) = cur.as_ref() {
+                    let (d, stop, goal) = (t.dir, *stop, *goal);
+                    let (worst, best) = if d > 0. { (x.l[i], x.h[i]) } else { (x.h[i], x.l[i]) };
+                    let hit = if (x.o[i] - stop) * d <= 0. { Some((x.o[i], "stop")) } else if (x.o[i] - goal) * d >= 0. { Some((x.o[i], "target")) }
+                        else if (worst - stop) * d <= 0. { Some((stop, "stop")) } else if (best - goal) * d >= 0. { Some((goal, "target")) } else { None };
+                    if let Some((px, why)) = hit { close(cur.take().unwrap().0, i, px, why, &mut out); }
+                }
+            }
+            if let Some((mut t, ..)) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+        }
         _ => return None,
     }
     Some(out)
@@ -232,6 +299,26 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let ts = run("rgt_taylor", &x, 12, 39, &Params::new()).unwrap();
         assert!(ts.iter().all(|t| t.legs[0].i != 17), "{ts:?}");
+    }
+    #[test]
+    fn band_reads_the_unadjusted_close_and_fills_next_open() {
+        let r = rows(60);
+        let mut x = Ctx::new(&r, &r, &[]);
+        let mut raw = vec![100.; 60];
+        raw[45] = 110.; raw[50] = 90.;
+        x.extra.insert("RAW.Close".into(), raw);
+        let t = run("rgt_band", &x, 41, 59, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i)).collect::<Vec<_>>(), vec![(-1., 46), (1., 51)]);
+        assert_eq!((t[0].exit_i, t[0].signal_i), (51, 50));
+    }
+    #[test]
+    fn drechsler_stop_sits_a_tick_under_the_three_day_low() {
+        let mut r = rows(40);
+        for i in 0..40 { let c = 100. + 0.02 * (i * i) as f64; r[i].open = c - 0.5; r[i].close = c; r[i].high = c + 0.5; r[i].low = c - 1.; }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("rgt_drechsler", &x, 20, 39, &Params::new()).unwrap();
+        let f = &t[0];
+        assert!(f.dir > 0. && f.signal_i == f.exit_i && f.reason == "target", "{f:?}");
     }
     #[test]
     fn ma3_reverses_on_alignment() {
