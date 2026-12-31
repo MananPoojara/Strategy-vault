@@ -619,7 +619,8 @@ fn widner(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                 out.push(crate::books::rbtie::mk(1., e, px, "close", i, c[i], why, false, i));
                 cur = None;
             }
-            None => if wso[i] > a[i] + 1e-9 || b[i] > 95. + 1e-9 { // sixths: an exact tie is not "above" cur = Some((i, c[i])); reached = false; },
+            // values are sixths: an exact tie is not "above"
+            None => if wso[i] > a[i] + 1e-9 || b[i] > 95. + 1e-9 { cur = Some((i, c[i])); reached = false; },
         }
     }
     if let Some((e, px)) = cur { out.push(crate::books::rbtie::mk(1., e, px, "close", to, c[to], "open", true, to)); }
