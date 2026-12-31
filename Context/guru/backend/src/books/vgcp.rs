@@ -1,5 +1,5 @@
-//! Thomas Bulkowski, "Visual Guide to Chart Patterns" (Bloomberg 2012; catalogue row D010799; book id `vgcp`), ch.12 Double Bottoms (PDF pp.131-134), ch.18 basic buy setup (pp.205, 208, 215-217): audit report
-//! audit-reads/reports/D010799.md. Daily bars of US stocks. Lane K5 (19 Dec 2026, TA category). One counted choice (R4 #1152): unverified.
+//! Thomas Bulkowski, "Visual Guide to Chart Patterns" (Bloomberg 2012; catalogue row D010799; book id `vgcp`), ch.8-13 patterns (PDF pp.71-145), ch.18 basic buy setup (pp.205-253): audit report
+//! audit-reads/reports/D010799.md. Daily bars of US stocks. Lane K5 (19 Dec 2026, TA category). Double bottom: one counted choice (R4 #1152); the other patterns R4 #1278. All unverified.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "vgcp";
@@ -7,63 +7,215 @@ const ID: &str = "vgcp_double_bottom";
 
 const NOTE: &str = "[1 counted unstated choice (#339/#400, #1152); UNVERIFIED] Printed (PDF pp.29-31, 131-134, 205, 208, 215-217): a downward short-term price trend (up to three months), two minor lows (no lower low about five days either side) within about 5 percent of each other, a buy stop a penny above the highest peak between them, void if price closes below the lower bottom first, a stop a penny below the lower bottom and a 10 percent profit target, not trailed. The distance between the valleys is not a rule, so none is applied. Choice: (1) the downward trend is a first valley closing below the close 20 bars earlier. US stocks only; the held stocks are survivors (#239). The book's own figures are not reproduced.";
 
-pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: ID, name: "Bulkowski double bottom: buy stop a penny above the pattern top, stop a penny below its bottom, 10% target", group: "Bulkowski · Visual Guide to Chart Patterns", session: 0,
-        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
-        rules: &[
-            "F|\"Look for two valleys that bottom near the same price. Near means within about 5 percent.\" Short-term trend down; minor low = valley separated by about five days from a lower low (PDF pp.30-31, 131)",
-            "E|\"Place a buy stop a penny above the top trendline\" / \"the basic double bottom setup uses a buy stop a penny above the top of the chart pattern\"; \"Price must close above the highest peak between the two bottoms\" (PDF pp.133, 205, 208)",
-            "X|\"Once into the trade, place a stop a penny below the bottom of the chart pattern\"; \"I used a 10 percent profit target to exit ... I did not trail the stop higher\" (PDF pp.205, 215)"],
-        notes: NOTE, claim: None }]
-}
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("vgcp_double_bottom", "Bulkowski double bottom buy stop", "valleys within 5 percent, 10 percent target")) }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id != ID { return None; }
-    Some(vec![ParamDef { key: "target", label: "Profit target, percent (printed 10)", def: 10., min: 5., max: 20., step: 5. }])
+#[derive(Clone, Copy, PartialEq)]
+enum Kind { Double, Ascending, Descending, Symmetrical, Rectangle, Triple, PreThrowback, Busted, Ugly, TripleTop }
+
+/// (id, pattern, name, pattern rule, entry rule, exit rule, counted choices)
+const CARDS: &[(&str, Kind, &str, &str, &str, &str, u8)] = &[
+    (ID, Kind::Double, "Bulkowski double bottom: buy stop a penny above the pattern top, stop a penny below its bottom, 10% target",
+        "F|\"Look for two valleys that bottom near the same price. Near means within about 5 percent.\" Short-term trend down; minor low = valley separated by about five days from a lower low (PDF pp.30-31, 131)",
+        "E|\"Place a buy stop a penny above the top trendline\" / \"the basic double bottom setup uses a buy stop a penny above the top of the chart pattern\"; \"Price must close above the highest peak between the two bottoms\" (PDF pp.133, 205, 208)",
+        "X|\"Once into the trade, place a stop a penny below the bottom of the chart pattern\"; \"I used a 10 percent profit target to exit ... I did not trail the stop higher\" (PDF pp.205, 215)", 1),
+    ("vgcp_asc_triangle", Kind::Ascending, "Bulkowski ascending triangle: buy stop above the flat top, stop below the pattern, 10% target",
+        "F|Flat top (minor highs at nearly the same price) over a rising line of minor lows, price crossing from side to side (PDF pp.86-87)",
+        "E|\"Place a buy stop a penny above the top trendline to catch the upward breakout\" (PDF p.205)",
+        "X|\"Once into the trade, place a stop a penny below the bottom of the chart pattern\"; 10 percent target (PDF pp.205, 215)", 3),
+    ("vgcp_desc_triangle", Kind::Descending, "Bulkowski descending triangle, upward breakout: buy stop above the falling top line, 10% target",
+        "F|Flat bottom (minor lows) under a falling line of minor highs, price crossing from side to side (PDF pp.98-99)",
+        "E|Buy stop a penny above the down-sloping top trendline (PDF p.205)",
+        "X|Stop a penny below the bottom of the pattern; 10 percent target (PDF pp.205, 215)", 3),
+    ("vgcp_sym_triangle", Kind::Symmetrical, "Bulkowski symmetrical triangle: buy stop above the falling top line, 10% target",
+        "F|Falling minor highs and rising minor lows; the triangle is longer than three weeks, or it is a pennant (PDF pp.109-111)",
+        "E|Buy stop a penny above the top trendline (PDF p.205)",
+        "X|Stop a penny below the bottom of the pattern; 10 percent target (PDF pp.205, 215)", 3),
+    ("vgcp_rectangle", Kind::Rectangle, "Bulkowski rectangle: buy stop a penny above the top, stop a penny below the bottom, 10% target",
+        "F|Two horizontal, or nearly so, trendlines with at least two touches each (PDF pp.71-72)",
+        "E|\"Place a buy order a penny above the top of the chart pattern\" (PDF p.212)",
+        "X|\"If the order fills, place a stop a penny below the bottom of the chart pattern\"; 10 percent target (PDF pp.212, 215)", 3),
+    ("vgcp_triple_bottom", Kind::Triple, "Bulkowski triple bottom: buy stop above the confirmation price, stop below the lowest valley, 10% target",
+        "F|Three minor lows near the same price after a downward short-term trend (PDF pp.143-144)",
+        "E|Buy stop a penny above the highest peak between the three bottoms (PDF pp.144, 205)",
+        "X|Stop a penny below the lowest valley; 10 percent target (PDF pp.205, 215)", 3),
+    ("vgcp_rect_prethrowback", Kind::PreThrowback, "Bulkowski rectangle before the throwback: buy stop above the top, out at +5% or after three bars",
+        "F|A rectangle; stocks priced $5 or more (PDF pp.71-72, 236-238)",
+        "E|Buy stop a penny above the top; a gap over it buys at the open (PDF p.237)",
+        "X|Out at 5 percent above the entry price (at the open if it gaps over), else at the close three bars after entry; no exit on the entry day, no stop (PDF pp.237-238)", 3),
+    ("vgcp_busted_down", Kind::Busted, "Bulkowski busted downward breakout: a drop of 10% or less, then a close above the pattern top",
+        "F|A triangle, rectangle or triple top breaks out downward and the stock drops 10 percent or less below it (PDF pp.248, 253)",
+        "E|\"Price closes above the top of the chart pattern. Buy at the open the next day\" (PDF p.248)",
+        "X|\"Place a stop below the bottom of the chart pattern\" (PDF p.253); 10 percent target", 4),
+    ("vgcp_ugly_double_bottom", Kind::Ugly, "Bulkowski ugly double bottom: second bottom 5% or more higher, buy on a close above the peak between",
+        "F|\"Price bottoms at A and then bounces to form a higher bottom, B (at least 5 percent higher)\" (PDF p.135)",
+        "E|A close above the peak between the two bottoms confirms (PDF p.135); bought at the next open",
+        "X|Stop a penny below the pattern bottom and a 10 percent target, the basic setup's (PDF pp.205, 215)", 3),
+];
+
+fn note(id: &str) -> &'static str {
+    match id {
+        ID => NOTE,
+        "vgcp_triple_bottom" => "[3 counted unstated choices (R4 #1278); UNVERIFIED, no card-level book table] (1) near the same price = within 5 percent, the double bottom's figure; (2) downward trend = the first valley closes below the close 20 bars before; (3) the order stands until it fills, a close falls below the pattern or a newer pattern replaces it. Minor low = about five days (printed). Stop and target on one day: the stop.",
+        "vgcp_busted_down" => "[4 counted unstated choices (R4 #1278); UNVERIFIED] (1) flat = within 2 percent, sloping = more; (2) a triangle or rectangle is the last two minor highs and two minor lows, alternating, and a triple top the last three highs within that tolerance; (3) downward breakout = a close below the lowest low of the pattern; (4) the page prints no profit exit: the basic setup's 10 percent target. Stop and target on one day: the stop.",
+        "vgcp_ugly_double_bottom" => "[3 counted unstated choices (R4 #1278); UNVERIFIED] (1) stop and target taken from the basic setup, the page printing none; (2) downward trend = the first valley closes below the close 20 bars before; (3) entry at the open after the confirming close. Stop and target on one day: the stop.",
+        _ => "[3 counted unstated choices (R4 #1278); UNVERIFIED, no card-level book table] (1) flat = the two pivots within 2 percent, sloping = more than that; (2) the pattern is the last two minor highs and the last two minor lows, alternating, its lines drawn through them; (3) the order stands until it fills, a close falls below the pattern, the falling line meets the bottom or a newer pattern replaces it. Minor high and low = about five days (printed). Stop and target on one day: the stop.",
+    }
 }
 
+pub fn catalogue() -> Vec<StrategyDef> {
+    CARDS.iter().map(|c| StrategyDef { id: c.0, name: c.2, group: "Bulkowski · Visual Guide to Chart Patterns", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: Box::leak(Box::new([c.3, c.4, c.5])), notes: note(c.0), claim: None }).collect()
+}
+fn kind(id: &str) -> Option<Kind> { CARDS.iter().find(|c| c.0 == id).map(|c| c.1) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    let c = CARDS.iter().find(|c| c.0 == id)?;
+    Some((c.0, c.2.split(':').next().unwrap_or(c.2), if id == ID { "valleys within 5 percent, 10 percent target" } else { "book default" }))
+}
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    let k = kind(id)?;
+    if k == Kind::PreThrowback { return Some(vec![]); }
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    Some(vec![
+        p("target", "Profit target, percent (printed 10)", 10., 5., 20., 5.),
+        p("stop5", "Stop 5 percent below the buy price instead of the pattern bottom (PDF p.216; 1 = on)", 0., 0., 1., 1.),
+        p("skip5", "Skip a fill more than 5 percent above the breakout (PDF p.208; 1 = on)", 0., 0., 1., 1.),
+        p("trail", "Stop under the prior minor low, raised on a close above the prior minor high (PDF pp.217-218; 1 = on)", 0., 0., 1., 1.),
+    ])
+}
+
+/// A found pattern: the top line through (bar, price) with `slope` per bar, the lowest low, the highest high.
+#[derive(Clone, Copy)]
+struct Pat { i: usize, px: f64, slope: f64, bottom: f64, top: f64 }
+impl Pat { fn level(&self, k: usize) -> f64 { self.px + self.slope * (k as f64 - self.i as f64) + PENNY } }
+
+const PENNY: f64 = 0.01;
+const FLAT: f64 = 0.02;
+const TREND: usize = 20;
+
+fn detect(k: Kind, x: &Ctx, hs: &[usize], ls: &[usize]) -> Option<Pat> {
+    let hi = |a: usize, b: usize| (a..=b).map(|i| x.h[i]).fold(f64::MIN, f64::max);
+    let lo = |a: usize, b: usize| (a..=b).map(|i| x.l[i]).fold(f64::MAX, f64::min);
+    // (max - min) / min, not max / min - 1: the live double bottom accepts exactly 5 percent (10.50 against 10.00)
+    let near = |v: &[f64], tol: f64| { let (hi, lo) = v.iter().fold((f64::MIN, f64::MAX), |(h, l), &x| (h.max(x), l.min(x))); (hi - lo) / lo <= tol };
+    let down = |a: usize| a >= TREND && x.c[a] < x.c[a - TREND];
+    let flat = |px: f64, bottom: f64, i: usize| Pat { i, px, slope: 0.0, bottom, top: px };
+    match k {
+        Kind::Double | Kind::Ugly => {
+            let [.., a, b] = *ls else { return None };
+            let fits = if k == Kind::Double { near(&[x.l[a], x.l[b]], 0.05) } else { x.l[b] >= x.l[a] * 1.05 };
+            (fits && down(a)).then(|| flat(hi(a + 1, b - 1), x.l[a].min(x.l[b]), b))
+        }
+        Kind::Triple => {
+            let [.., a, b, c] = *ls else { return None };
+            (near(&[x.l[a], x.l[b], x.l[c]], 0.05) && down(a)).then(|| flat(hi(a + 1, c - 1), lo(a, c), c))
+        }
+        Kind::TripleTop => {
+            let [.., a, b, c] = *hs else { return None };
+            near(&[x.h[a], x.h[b], x.h[c]], FLAT).then(|| flat(hi(a, c), lo(a, c), c))
+        }
+        Kind::Busted => [Kind::Ascending, Kind::Descending, Kind::Symmetrical, Kind::Rectangle, Kind::TripleTop].iter().find_map(|&k| detect(k, x, hs, ls)),
+        _ => {
+            let ([.., h1, h2], [.., l1, l2]) = (hs, ls) else { return None };
+            let (h1, h2, l1, l2) = (*h1, *h2, *l1, *l2);
+            if !((h1 < l1 && l1 < h2 && h2 < l2) || (l1 < h1 && h1 < l2 && l2 < h2)) { return None; }
+            let (flat_h, flat_l) = (near(&[x.h[h1], x.h[h2]], FLAT), near(&[x.l[l1], x.l[l2]], FLAT));
+            let falls = !flat_h && x.h[h2] < x.h[h1];
+            let rises = !flat_l && x.l[l2] > x.l[l1];
+            let fits = match k {
+                Kind::Ascending => flat_h && rises,
+                Kind::Descending => falls && flat_l,
+                Kind::Symmetrical => falls && rises && h2.max(l2) - h1.min(l1) >= 15,
+                _ => flat_h && flat_l,
+            };
+            if !fits { return None; }
+            let (a, b) = (h1.min(l1), h2.max(l2));
+            let (i, px, slope) = if falls { (h2, x.h[h2], (x.h[h2] - x.h[h1]) / (h2 - h1) as f64) } else { (h2, x.h[h1].max(x.h[h2]), 0.0) };
+            Some(Pat { i, px, slope, bottom: lo(a, b), top: hi(a, b) })
+        }
+    }
+}
+
+struct Open { e: usize, px: f64, stop: f64, tgt: f64, sig: usize }
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != ID || from >= to || to >= x.r.len() { return None; }
-    let target = p.get("target").copied().unwrap_or(10.) / 100.;
-    let (w, tr, penny) = (5usize, 20usize, 0.01);
-    let mut valleys: Vec<usize> = Vec::new();
-    let mut order: Option<(usize, f64, f64)> = None; // armed bar, buy stop price, bottom
-    let mut pos: Option<(usize, f64, f64, f64, usize)> = None; // entry bar, fill, stop, target, armed bar
+    let k = kind(id)?;
+    if from >= to || to >= x.r.len() { return None; }
+    let g = |key: &str, def: f64| p.get(key).copied().unwrap_or(def);
+    let pre = k == Kind::PreThrowback;
+    let target = if pre { 0.05 } else { g("target", 10.) / 100. };
+    let (stop5, skip5, trail) = (g("stop5", 0.) >= 0.5, g("skip5", 0.) >= 0.5, g("trail", 0.) >= 0.5);
+    let close_entry = matches!(k, Kind::Busted | Kind::Ugly);
+    let w = 5usize;
+    let (mut hs, mut ls): (Vec<usize>, Vec<usize>) = (vec![], vec![]);
+    let mut order: Option<(usize, Pat, bool)> = None; // armed bar, pattern, (busted) broke down
+    let mut next_open: Option<(usize, Pat)> = None;
+    let mut pos: Option<Open> = None;
     let mut out: Vec<Trade> = Vec::new();
-    let mk = |e: usize, epx: f64, a: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "stop", signal_i: a, open, exits: vec![] };
+    let mk = |o: &Open, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: o.e, px: o.px, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: if close_entry { "open" } else { "stop" }, signal_i: o.sig, open, exits: vec![] };
     for t in from..=to {
         // exits and fills on bar t from what stood at the close of t-1
-        if let Some((e, fill, stop, tgt, a)) = pos {
-            let hit = if x.o[t] <= stop { Some((x.o[t], "stop")) } else if x.o[t] >= tgt { Some((x.o[t], "target")) } else if x.l[t] <= stop { Some((stop, "stop")) }
-                else if x.h[t] >= tgt { Some((tgt, "target")) } else { None };
-            if let Some((px, why)) = hit { out.push(mk(e, fill, a, t, px, why, false)); pos = None; }
-        } else if let Some((a, bs, bottom)) = order {
-            if x.h[t] >= bs {
-                let fill = x.o[t].max(bs); let (stop, tgt) = (bottom - penny, fill * (1. + target));
+        let mut enter: Option<(f64, f64, usize)> = None; // fill, pattern bottom, signal bar
+        if let Some(o) = &pos {
+            let hit = if x.o[t] <= o.stop { Some((x.o[t], "stop")) } else if x.o[t] >= o.tgt { Some((x.o[t], "target")) } else if x.l[t] <= o.stop { Some((o.stop, "stop")) }
+                else if x.h[t] >= o.tgt { Some((o.tgt, "target")) } else if pre && t >= o.e + 3 { Some((x.c[t], "three bars held")) } else { None };
+            if let Some((px, why)) = hit { out.push(mk(o, t, px, why, false)); pos = None; }
+        } else if let Some((sig, pat)) = next_open.take() {
+            enter = Some((x.o[t], pat.bottom, sig));
+        } else if let Some((sig, pat, _)) = order.filter(|_| !close_entry) {
+            let level = pat.level(t);
+            if level <= pat.bottom { order = None; }
+            else if x.h[t] >= level {
+                let fill = x.o[t].max(level);
                 order = None;
-                if x.l[t] <= stop { out.push(mk(t, fill, a, t, stop, "stop", false)); }
-                else if x.h[t] >= tgt { out.push(mk(t, fill, a, t, tgt, "target", false)); }
-                else { pos = Some((t, fill, stop, tgt, a)); }
-            } else if x.c[t] < bottom { order = None; }
+                if !(skip5 && fill > level * 1.05) && !(pre && fill < 5.0) { enter = Some((fill, pat.bottom, sig)); }
+            } else if x.c[t] < pat.bottom { order = None; }
         }
-        // a valley five bars back becomes known now
-        if t >= from + 2 * w && t >= w {
+        if let Some((fill, bottom, sig)) = enter {
+            let prior = ls.last().map(|&i| x.l[i] - PENNY).filter(|&v| v < fill);
+            let stop = if pre { f64::MIN } else if stop5 { fill * 0.95 } else if let Some(v) = prior.filter(|_| trail) { v } else { bottom - PENNY };
+            let o = Open { e: t, px: fill, stop, tgt: fill * (1. + target), sig };
+            if close_entry && fill <= stop { /* opens through the stop: no trade */ }
+            else if x.l[t] <= stop { out.push(mk(&o, t, stop, "stop", false)); }
+            else if !pre && x.h[t] >= o.tgt { out.push(mk(&o, t, o.tgt, "target", false)); }
+            else { pos = Some(o); }
+        }
+        // the trailing stop moves at the close, for the next bar
+        if trail { if let (Some(o), Some(&h), Some(&l)) = (pos.as_mut(), hs.last(), ls.last()) { if x.c[t] > x.h[h] { o.stop = o.stop.max(x.l[l] - PENNY); } } }
+        // close-confirmed entries
+        if let Some((_, pat, broke)) = order.as_mut().filter(|_| close_entry) {
+            if k == Kind::Ugly {
+                if x.c[t] > pat.top { if pos.is_none() { next_open = Some((t, *pat)); } order = None; }
+                else if x.c[t] < pat.bottom { order = None; }
+            } else if !*broke {
+                if x.c[t] < pat.bottom { *broke = true; if x.l[t] < pat.bottom * 0.9 { order = None; } } else if x.c[t] > pat.top { order = None; }
+            } else if x.l[t] < pat.bottom * 0.9 { order = None; }
+            else if x.c[t] > pat.top { if pos.is_none() { next_open = Some((t, *pat)); } order = None; }
+        }
+        // a pivot five bars back becomes known now
+        if t >= from + 2 * w {
             let m = t - w;
-            if m >= w && (m - w..m).all(|k| x.l[k] > x.l[m]) && (m + 1..=t).all(|k| x.l[k] >= x.l[m]) {
-                if let Some(&a) = valleys.last() {
-                    let (la, lb) = (x.l[a], x.l[m]);
-                    if a >= tr && x.c[a] < x.c[a - tr] && (la - lb).abs() / la.min(lb) <= 0.05 {
-                        let peak = (a + 1..m).map(|k| x.h[k]).fold(f64::MIN, f64::max);
-                        let bottom = la.min(lb);
-                        let broke = (a + 1..=t).any(|k| x.h[k] >= peak + penny) || (a + 1..=t).any(|k| x.c[k] < bottom);
-                        if !broke && pos.is_none() { order = Some((t, peak + penny, bottom)); }
-                    }
+            let low = (m - w..m).all(|i| x.l[i] > x.l[m]) && (m + 1..=t).all(|i| x.l[i] >= x.l[m]);
+            let high = (m - w..m).all(|i| x.h[i] < x.h[m]) && (m + 1..=t).all(|i| x.h[i] <= x.h[m]);
+            if low { ls.push(m); }
+            if high { hs.push(m); }
+            let uses_lows = matches!(k, Kind::Double | Kind::Triple | Kind::Ugly);
+            // a busted pattern already broken down is followed to its end
+            if (low || (high && !uses_lows)) && !order.is_some_and(|o| o.2) {
+                if let Some(pat) = detect(k, x, &hs, &ls) {
+                    let from_i = pat.i;
+                    let broken = match k {
+                        Kind::Busted => false,
+                        Kind::Ugly => (from_i..=t).any(|i| x.c[i] > pat.top || x.c[i] < pat.bottom),
+                        _ => (from_i..=t).any(|i| x.h[i] >= pat.level(i) || x.c[i] < pat.bottom),
+                    };
+                    // busted: the bars already past must not have closed above the top, or fallen 10% once below the bottom
+                    let mut down_out = false;
+                    let dead = k == Kind::Busted && !(from_i..=t).all(|i| { down_out |= x.c[i] < pat.bottom; x.c[i] <= pat.top && !(down_out && x.l[i] < pat.bottom * 0.9) });
+                    if !broken && !dead && pos.is_none() { order = Some((t, pat, down_out)); }
                 }
-                valleys.push(m);
             }
         }
     }
-    if let Some((e, fill, _, _, a)) = pos { out.push(mk(e, fill, a, to, x.c[to], "open", true)); }
+    if let Some(o) = &pos { out.push(mk(o, to, x.c[to], "open", true)); }
     Some(out)
 }
 
@@ -84,5 +236,38 @@ mod tests {
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1, "{:?}", t.iter().map(|t| (t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px, t.reason.clone())).collect::<Vec<_>>());
         assert!(t[0].reason == "target" && t[0].legs[0].px > 24.0 && (t[0].exit_px / t[0].legs[0].px - 1.1).abs() < 1e-9);
+    }
+
+    fn path(points: &[f64]) -> Vec<Row> {
+        let mut c = vec![points[0]];
+        for w in points.windows(2) { for i in 1..=10 { c.push(w[0] + (w[1] - w[0]) * i as f64 / 10.); } }
+        c.iter().enumerate().map(|(i, v)| Row { ticker: "basket:us_sp500:XYZ".into(), date: format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: *v, high: *v + 0.1, low: *v - 0.1, close: *v, volume: None }).collect()
+    }
+    fn first(id: &str, points: &[f64]) -> Option<f64> {
+        let r = path(points);
+        run(id, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap().first().map(|t| (t.legs[0].px * 100.).round() / 100.)
+    }
+    #[test]
+    fn valleys_exactly_five_percent_apart_still_count() {
+        // valleys 9.9 + 0.1 = 10.00 and 10.50 (lows are close - 0.1)
+        assert!(first("vgcp_double_bottom", &[20., 15., 10.1, 12., 10.6, 11., 14.]).is_some());
+    }
+    #[test]
+    fn each_line_pattern_buys_its_own_breakout() {
+        // rise, then high 30 / low / high / low, then break out (open = close here, so the breakout bar gaps over 30.11 and fills at its open)
+        assert_eq!(first("vgcp_rectangle", &[20., 30., 25., 30., 25., 33.]), Some(30.6));
+        assert_eq!(first("vgcp_rect_prethrowback", &[20., 30., 25., 30., 25., 33.]), Some(30.6));
+        assert_eq!(first("vgcp_asc_triangle", &[20., 30., 24., 30., 27., 33.]), Some(30.6));
+        assert!(first("vgcp_desc_triangle", &[20., 30., 25., 28., 25., 26., 33.]).is_some_and(|v| v < 28.0));
+        assert!(first("vgcp_sym_triangle", &[20., 30., 24., 28., 26., 26.2, 33.]).is_some_and(|v| v < 28.0));
+        assert_eq!(first("vgcp_rectangle", &[20., 30., 24., 30., 27., 33.]), None);
+    }
+    #[test]
+    fn triple_bottom_ugly_double_bottom_and_busted_breakout() {
+        assert_eq!(first("vgcp_triple_bottom", &[35., 30., 25., 29., 25., 28., 25., 33.]), Some(29.8));
+        assert!(first("vgcp_ugly_double_bottom", &[35., 25., 20., 24., 22., 23., 28.]).is_some_and(|v| v > 24.1));
+        // the rectangle breaks down under 10 percent, then closes above its top
+        assert!(first("vgcp_busted_down", &[20., 30., 25., 30., 25., 30., 24., 33.]).is_some_and(|v| v > 30.1));
+        assert_eq!(first("vgcp_busted_down", &[20., 30., 25., 30., 25., 30., 20., 33.]), None);
     }
 }
