@@ -95,6 +95,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             super::msws::REVERSE_PARAM]),
         "kzmzn_timed_exit" => Some(vec![p("delay", "Exit delay in bars (4)", 4., 1., 50., 1.), p("edge", "Delay counted from: 0 = the last signal bar (trailing edge), 1 = the first (leading edge)", 0., 0., 1., 1.)]),
         "kzmzn_breakout_range2" => Some(vec![p("lb", "Look-back and holding bars (opt1; 2 to 20 searched, none printed as the value)", 10., 2., 20., 1.)]),
+        "kzmzn_cci_lambert" => Some(vec![p("pring", "Pring p.251: 1 = CCI(20), buy when it rises back through -100, sell when it falls back through +100", 0., 0., 1., 1.)]),
         "kzmzn_fibfo" => Some(vec![p("low", "Buy: the level crosses above the oscillator (opt1)", -0.3, -4., 4., 0.1), p("high", "Sell: the oscillator crosses above (opt2)", 0.3, -4., 4., 0.1)]),
         "kzmzn_inertia" => Some(vec![p("reg", "Inertia regression periods (9)", 9., 2., 50., 1.), p("rvi", "RVI periods (17)", 17., 2., 50., 1.), p("avg", "Average of Inertia, exponential (13)", 13., 2., 50., 1.), p("sd", "Standard deviation length inside the RVI (not printed; Dorsey 1993: 10)", 10., 2., 50., 1.)]),
         "kzmzn_karnish_fosc" => Some(vec![p("n", "Forecast Oscillator periods (13)", 13., 2., 50., 1.), p("low", "Buy: the level crosses above the oscillator (-3.4)", -3.4, -15., 0., 0.1), p("high", "Sell: the oscillator crosses above (3.4)", 3.4, 0., 15., 0.1)]),
@@ -713,6 +714,11 @@ fn k2_run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<T
             let fo = super::dgmf::forecast_osc(&x.c, g("n", 13.).round().max(2.) as usize);
             let (lo, hi) = (vec![g("low", -3.4); n], vec![g("high", 3.4); n]);
             (rev((0..n).map(|i| cross(&lo, &fo, i)).collect(), (0..n).map(|i| cross(&fo, &hi, i)).collect()), true)
+        }
+        "kzmzn_cci_lambert" if g("pring", 0.) >= 0.5 => {
+            let a = f("CCI(20)");
+            let (up, dn) = (vec![100.; n], vec![-100.; n]);
+            (rev((0..n).map(|i| cross(&a, &dn, i)).collect(), (0..n).map(|i| cross(&up, &a, i)).collect()), true)
         }
         "kzmzn_cci_lambert" => {
             let a = f("CCI(14)");

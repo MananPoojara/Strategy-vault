@@ -91,7 +91,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "wwnc_vol" => vec![p("atr_n", "ATR days", 7., 3., 30., 1.), p("c", "Constant C (ARC = ATR x C)", 3.0, 2.8, 3.1, 0.05),
             p("init", "Start-up virtual trade (-1 short as the book's worksheet, 1 long)", -1., -1., 1., 2.)],
         "wwnc_dmi" => vec![p("n", "DI days", 14., 5., 40., 1.), p("int_di", "Drop DI decimals as the book (1) or not (0)", 1., 0., 1., 1.),
-            p("di_exit", "Exit at the close when the DI of the position's side is above this (0 = off; Kirkpatrick p.301: 35)", 0., 0., 60., 1.)],
+            p("di_exit", "Exit at the close when the DI of the position's side is above this (0 = off; Kirkpatrick p.301: 35)", 0., 0., 60., 1.),
+            p("pring", "Pring p.199-200: 0 = off; 1 = 8-day EMAs of +DI and -DI crossing; 2 = DI cross only when ADX is at or below 25 and rising", 0., 0., 2., 1.)],
         "wwnc_tbp" => vec![p("mf_lag", "Momentum factor: close minus close N days ago", 2., 1., 10., 1.)],
         "wwnc_rt" => vec![p("trail_n", "Trend-mode trailing stop: extreme of the previous N days", 2., 1., 10., 1.),
             p("margin", "Points added beyond HBOP/LBOP and the trailing stop (book p.82: 'varias centésimas'; 0 = exact)", 0., 0., 5., 0.05),
@@ -109,6 +110,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let u = |k: &str| g(k).round().max(1.) as usize;
     Some(match id {
         "wwnc_vol" => vol_system(x, from, to, u("atr_n"), g("c"), if g("init") > 0. { 1. } else { -1. }),
+        "wwnc_dmi" if g("pring") >= 0.5 => pring_dmi(x, from, to, u("n"), g("pring") >= 1.5),
         "wwnc_dmi" => dmi_system(x, from, to, u("n"), g("int_di") >= 0.5, g("di_exit")),
         "wwnc_tbp" => tbp_system_ep6(x, from, to, u("mf_lag"), on),
         "wwnc_rt" => rt_system_ep6(x, from, to, u("trail_n"), g("margin"), g("trail_day0") >= 0.5, None, on),
@@ -198,6 +200,36 @@ fn dmi_system(x: &Ctx, from: usize, to: usize, n: usize, int_di: bool, di_exit: 
                 pending = if s != pos { Some((s, if s > 0. { x.h[i] } else { x.l[i] }, i)) } else { None };
             }
             last = s;
+        }
+    }
+    finish(cur, &mut out, x, to);
+    out
+}
+
+/// R4 #1337 (mpmm p.199-200), both at the close and without the extreme point rule, which Pring does not restate.
+/// `filter` off: 8-day EMAs of the DIs cross. On: a DI cross is taken on the first day ADX is <= 25 and above the day
+/// before; the opposite DI cross closes the position.
+fn pring_dmi(x: &Ctx, from: usize, to: usize, n: usize, filter: bool) -> Vec<Trade> {
+    let (mut p, mut m, adx) = super::lebtc::dmi3(x, n);
+    if !filter {
+        for v in [&mut p, &mut m] {
+            let mut e = f64::NAN;
+            for y in v.iter_mut() { if y.is_finite() { e = if e.is_finite() { e + 2. / 9. * (*y - e) } else { *y }; } *y = e; }
+        }
+    }
+    let (mut out, mut cur) = (vec![], None);
+    let (mut last, mut armed) = (0i8, false); // armed = a cross not yet taken
+    for i in 1..=to {
+        let s: i8 = if p[i] > m[i] { 1 } else if p[i] < m[i] { -1 } else { 0 };
+        if s == 0 { continue; }
+        if last != 0 && s != last {
+            if i >= from { close_t(&mut cur, &mut out, i, x.c[i], "opposite DI cross"); }
+            armed = true;
+        }
+        last = s;
+        if armed && (!filter || (adx[i] <= 25. && adx[i] > adx[i - 1])) {
+            armed = false;
+            if i >= from { cur = Some(open_t(s as f64, i, x.c[i], "close", i)); }
         }
     }
     finish(cur, &mut out, x, to);
