@@ -19,7 +19,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
        
         rules: &["E|\"On the third Friday of each month ... sell the at-the-money put\", the strike closest below the index, expiring the third Friday of the following month (p.58)",
                  "X|held to expiry (settled at intrinsic value on the last trading day), then the next month's put is sold at that close (p.58)",
-                 "F|the cash that secures the put is held in 3-month T-bills and earns their rate (p.58, CBOE PUT index)"],
+                 "F|the cash that secures the put is held in 3-month T-bills and earns their rate (p.58, CBOE PUT index)",
+                 "F|p.second = 1 is another book's rule (Thomsett, Put Option Strategies, p.192 'the closest out-of-the-money position', two months): first strike below the price, second monthly expiry"],
         notes: "Options phase 2: real option prices, no pricing model. [4 counted unstated choices, numbered singly (#339/#400/#404): (1) collateral = the strike held in T-bills; (2) the T-bill rate = FRED DTB3 of the previous bar; (3) simple actual/365 interest; (4) a strike equal to the close counts as 'below'. Engine conventions, not counted (options.rs rule of 24 Oct 2026): the sale and the marks use the 16:00 mid ((bid+ask)/2, volume > 0), the next day when untraded; selling at the mid credits half the bid/ask spread each month (not measured).] Labelled, not counted: the S&P 500 index options (SPX) are not held, so the card sells the SPY put (SPY option data 2008/2011-2025; declared application, R4 #340); the first put is written on the first expiry day inside the test window; the expiring put settles at intrinsic value on the SPY close (SPY pays dividends, SPX options settle on the index). Dividends are not in the underlying move (not used: the put has no underlying leg). Each month is one trade; return = (premium kept - intrinsic at expiry + T-bill interest on the strike) / underlying close at entry. Printed (labelled printed, not ours): $100 grew to just under $200 against about $124 for the S&P 500 total return, 1 Jan 2000 to 31 Dec 2012 (p.58); SPY options start 2008, so that period is not reproducible here. Ours on SPY puts (labelled, run 20 Dec 2026, 0.00 cost): 1 Jan 2008 to 31 Dec 2012, 59 trades, $100 grew to about $130 (5.4 percent a year, worst drawdown 34.0 percent) against SPY price-only -1.7 percent in total, 2008-2012; 2008 to 12 Dec 2025, 214 closed trades, 79.9 percent winners, $100 to about $335 (7.0 percent a year, worst drawdown 34.0 percent) against SPY price-only $471 (9.0 percent a year, worst drawdown 53.0 percent). The printed 2000-2012 figures cover other years, SPX options and the total-return index, so they are not a like-for-like check.",
         claim: None }]
 }
@@ -28,14 +29,17 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     (id == PUTWRITE).then_some(("rhoads_options", "Option-writing indexes", "Rule"))
 }
 
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { (id == PUTWRITE).then(Vec::new) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == PUTWRITE).then(|| vec![ParamDef { key: "second", label: "Thomsett's put (Put Option Strategies p.192): first strike below the price, second monthly expiry (0 = off)", def: 0., min: 0., max: 1., step: 1. }])
+}
 
-pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
+pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {
     use crate::options::{self as opt, Contract};
     if id != PUTWRITE { return None; }
     let Some(chain) = x.options else { return Some(Err(crate::books::oiss::NO_CHAIN.into())) };
     let Some(rate) = x.series("DTB3") else { return Some(Err("needs the 3-month T-bill rate (DTB3)".into())) };
     let mut w = opt::Window::new(chain, x, 8);
+    let second = p.get("second").copied().unwrap_or(0.0) >= 0.5;
     let mut out = Vec::new();
     let (mut i, mut armed) = (from, false);
     while i <= to {
@@ -43,8 +47,10 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) 
         let day = w.at(i);
         // start on the first expiry day (the third Friday) inside the window; after an exit the next put is tried on each day until it fills
         if !armed { armed = opt::expiries(day).iter().any(|&e| opt::ltd(x, e) == today); }
-        let pick = armed.then(|| opt::expiries(day).into_iter().find(|&e| opt::ltd(x, e) > today)).flatten().and_then(|e| {
-            strike_at_or_below(&opt::strikes(day, e, true), x.c[i]).map(|strike| Contract { expiry: e, put: true, strike })
+        let pick = armed.then(|| opt::expiries(day).into_iter().filter(|&e| opt::ltd(x, e) > today).nth(second as usize)).flatten().and_then(|e| {
+            let ks = opt::strikes(day, e, true);
+            let strike = if second { ks.iter().copied().filter(|k| *k < x.c[i]).last() } else { strike_at_or_below(&ks, x.c[i]) };
+            strike.map(|strike| Contract { expiry: e, put: true, strike })
         });
         let Some((c, px0)) = pick.and_then(|c| w.quote(i, c).and_then(|q| q.fill_close()).map(|v| (c, v))) else { i += 1; continue };
         let (j, mut pnl, why, open, marks) = opt::follow(&mut w, x, c, -1.0, i, px0, to, &mut |_| None);
