@@ -28,6 +28,8 @@ const SMA8: &str = "fmstk_sma8_short";
 const CGAP: &str = "fmstk_cont_gap";
 const WRANGE: &str = "fmstk_weekly_range";
 const STEALTH: &str = "fmstk_stealth_break";
+pub const RS: &str = "fmstk_rs_list";
+pub const RS_ONLY: &str = "Runs on a stock basket only: the scan keeps the stocks near their 52-week high or low and ranks them against each other by distance from the 200-day average (p.79-80).";
 const PULL: &str = "fmstk_ema50_pullback";
 const SECTOR: &str = "fmstk_sector_two_days";
 const SETUPS: [&str; 6] = [FAILSQ, HOLE, RINSE, SMA8, PULL, SECTOR];
@@ -42,7 +44,7 @@ pub const DAY: [&str; 6] = [STEALTH, FIRST, FHFAIL, RBREAK, FOF, ELEVEN];
 /// SPY minutes and NIFTY FUT1 only (intraday_ep::K6_SPY and fut1 lists name the same ids).
 pub const MINUTE: [&str; 7] = [STEALTH, ID, FIRST, FHFAIL, RBREAK, FOF, ELEVEN];
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| DAILY.contains(&def.id),
+    reviewed: |def: &crate::connors::StrategyDef| DAILY.contains(&def.id) || def.id == RS,
     label: "Farley writes about the US indices, their ETFs and futures and liquid US stocks; runs on other series, India included, are a declared application, not the author's test.",
     basis: "Farley, The Master Swing Trader Toolkit (2010), R4 #1194: the pages of each card read by the coding lane, own reference authors/conv-1123/k2fm/ref.py.",
 };
@@ -100,6 +102,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d(CGAP, "Continuation gap limit: buy the first return into a gap at the middle of a three-wave move", "Mastering the Intraday Market", "Long/Short", false,
           "[4 counted unstated choices (#339/#400)] Printed: three distinct trend waves, a gap around the 50% level of the whole move, a limit order inside the gap, a bounce of at least 38% of the countertrend wave. Ours: (1) a wave is a new 5-bar swing high inside the 120 sessions after the lowest low; (2) around means within 10% of the move from its middle; (3) the limit is in the middle of the gap; (4) the stop is a close through the far side of the gap. Shorts mirrored. The defensive entry (wait for a strong turn) is not coded.",
           &["F|Three distinct trend waves and an unfilled gap around the 50% level of the move: the continuation gap (p.247; PDF p.268)", "E|Limit order inside the gap, filled on the first return; a gap through fills at the open (p.248)", "X|Out at a 38% retracement of the countertrend wave (p.19-20), or on a close through the gap (our choice)"]),
+        d(RS, "Relative strength list: stocks near 52-week highs or lows ranked against the 200-day average", "Cycles, Shocks, and Seasonality", "Long/Short", false,
+          "[4 counted unstated choices (#339/#400)] Basket only. Printed: keep the top 25% by percent of the 52-week high (strength) or the bottom 25% by percent of the 52-week low (weakness), then sort by percent above or below the 200-day average, EMA preferred; the lists can be rebuilt every day. The author calls the scan a starting point and prints no order, so the trade is our reading. Our choices: 20 stocks per side; rebuilt at the last close of the month; a stock is sold or covered when it is no longer on its list; orders fill at the next open.",
+          &["F|Strength list: the stocks in the top 25% by (1+(close-52-week high)/52-week high)x100 (p.80)", "F|Weakness list: the bottom 25% by (1+(close-52-week low)/52-week low)x100 (p.80)", "F|Sort by (close-200-day EMA)/200-day EMA x100 (p.79)", "E|At the month-end close buy the 20 strongest above the average and short the 20 weakest below it, at the next open (our reading)", "X|Leave at the next open after a month end at which the stock is not on its list (our reading)"]),
         d(WRANGE, "Weekly range after a breakout: three reduced buys in the lower half", "Positions, Markets, and Trading Styles", "Long", false,
           "[4 counted unstated choices (#339/#400)] Printed: a weekly breakout, then a sideways range, three reduced-size buys over weeks in its lower half (75, 74, 73 against support 73), a stop just under the range (near 72). The spacing (support, a quarter and a half of the range above it) and the stop a quarter of the range under support follow that example. Ours: (1) a breakout is a weekly close above the high of the 52 weeks before; (2) the range is set when 3 full weeks pass without a lower low; (3) the orders wait 12 weeks; (4) the exit is the top of the range.",
           &["F|A weekly breakout that rallies and drops into a trading range (p.194; PDF p.215)", "E|Three equal limit buys in the lower half of the range, down to support (p.194)", "X|Stop just under the range (p.194); out at the range top (our choice)"]),
@@ -154,6 +159,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         SMA8 => (SMA8, "Eight-day average short (Farley)", "rally capped by the 8 SMA"),
         PULL => (PULL, "First 50 EMA pullback (Farley)", "limit at the 50 EMA"),
         CGAP => (CGAP, "Continuation gap (Farley)", "limit inside a mid-move gap"),
+        RS => (RS, "Relative strength list (Farley)", "ranked against the 200-day average"),
         WRANGE => (WRANGE, "Weekly range (Farley)", "three buys in the lower half"),
         STEALTH => (STEALTH, "Stealth breakout (Farley)", "crawl into a tested level"),
         SECTOR => (SECTOR, "Two-day sector rotation (Farley)", "two days one way"),
@@ -189,6 +195,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("spike", "Take profit on an up bar this many average ranges wide; 0 = off", 0., 0., 4., 0.5), p("high3", "1 = out at the close of a three-day high (option)", 0., 0., 1., 1.), p("at200", "1 = out at the 200-day average overhead (option)", 0., 0., 1., 1.),
             p("reentry", "After a stop, buy back once on a close above the average within this many sessions; 0 = off", 0., 0., 20., 1.)]),
         CGAP => return Some(vec![p("k", "Bars on each side of a wave high (our choice)", 5., 2., 20., 1.), p("band", "Gap within this % of the move from its middle (our choice)", 10., 2., 30., 2.), p("depth", "Limit this far up the gap, 0 = far side (our choice)", 0.5, 0., 1., 0.25)]),
+        RS => return Some(vec![p("n", "Stocks held per side (our choice)", 20., 1., 50., 1.)]),
         WRANGE => return Some(vec![p("level", "Weeks of the breakout high (our choice)", 52., 10., 104., 1.), p("hold", "Weeks without a lower low that set the range (our choice)", 3., 1., 10., 1.), p("life", "Weeks the orders wait (our choice)", 12., 1., 52., 1.)]),
         STEALTH => return Some(vec![p("near", "A session tests the level within this % (our choice)", 0.25, 0.05, 1., 0.05), p("bars", "15-minute bars of the crawl (our choice)", 3., 2., 8., 1.)]),
         SECTOR => return Some(vec![p("hold", "Sessions held (our choice)", 1., 1., 10., 1.)]),
@@ -666,6 +673,47 @@ fn cont_gap(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
 }
 
 /// Three limit buys in the lower half of the range that follows a weekly breakout. Levels come from completed weeks only.
+/// p.79-80: per scan day each member's (% of 52-week high, % of 52-week low, % from the 200-day EMA), at month ends only.
+pub fn rs_scores(x: &Ctx) -> Vec<(usize, [f64; 3])> {
+    let e = ema(&x.c, 200);
+    (251..x.r.len()).filter(|&t| month_end(x, t)).map(|t| {
+        let hi = x.h[t - 251..=t].iter().cloned().fold(f64::MIN, f64::max);
+        let lo = x.l[t - 251..=t].iter().cloned().fold(f64::MAX, f64::min);
+        (t, [x.c[t] / hi * 100., x.c[t] / lo * 100., (x.c[t] - e[t]) / e[t] * 100.])
+    }).collect()
+}
+fn month_end(x: &Ctx, t: usize) -> bool { x.r.get(t + 1).is_some_and(|n| n.date[..7] != x.r[t].date[..7]) }
+/// One list per member for the ranked choice: the EMA distance of the stocks that pass the 52-week filter that day
+/// (top quarter by % of high and above the average, or bottom quarter by % of low and below it).
+pub fn rs_filter(members: &[Vec<(String, [f64; 3])>]) -> Vec<Vec<(String, f64)>> {
+    let mut by_day: std::collections::BTreeMap<&str, Vec<(usize, [f64; 3])>> = Default::default();
+    for (m, s) in members.iter().enumerate() { for (d, v) in s { by_day.entry(d).or_default().push((m, *v)); } }
+    let mut out = vec![vec![]; members.len()];
+    for (date, mut list) in by_day {
+        let quarter = list.len().div_ceil(4);
+        list.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]).then(a.0.cmp(&b.0)));
+        let mut keep: Vec<(usize, f64)> = list.iter().take(quarter).filter(|a| a.1[2] > 0.).map(|a| (a.0, a.1[2])).collect();
+        list.sort_by(|a, b| a.1[1].total_cmp(&b.1[1]).then(a.0.cmp(&b.0)));
+        keep.extend(list.iter().take(quarter).filter(|a| a.1[2] < 0.).map(|a| (a.0, a.1[2])));
+        for (m, score) in keep { out[m].push((date.to_string(), score)); }
+    }
+    out
+}
+/// One basket member: at each month end hold it (long above the average, short below) while it makes the list.
+pub fn run_rs(x: &Ctx, from: usize, to: usize, on: &dyn Fn(usize) -> bool) -> Vec<Trade> {
+    let e = ema(&x.c, 200);
+    let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
+    for t in from..to {
+        if !month_end(x, t) { continue; }
+        let want = if on(t) { (x.c[t] - e[t]).signum() } else { 0. };
+        if cur.as_ref().is_some_and(|c| c.dir == want) { continue; }
+        if let Some(c) = cur.take() { out.push(finish(c, t + 1, x.o[t + 1], t, "off the list")); }
+        if want != 0. { cur = Some(new_trade(want, t + 1, x.o[t + 1], "open", t)); }
+    }
+    mark_open(&mut out, cur, x, to);
+    out
+}
+
 fn weekly_range(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (level, hold, life) = (g("level", 52.).round().max(1.) as usize, g("hold", 3.).round().max(1.) as usize, g("life", 12.).round() as usize);
@@ -720,6 +768,7 @@ fn weekly_range(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
     match id { VOLB | SQZ | OBV => return Some(flow(id, x, from, to, p)), FIB => return Some(fib(x, from, to, p)), TIERS => return Some(tiers(x, from, to, p)), _ => {} }
+    if id == RS { return Some(vec![]); } // basket only: run_rs
     if id == WRANGE { return Some(weekly_range(x, from, to, p)); }
     if id == CGAP { return Some(cont_gap(x, from, to, p)); }
     if id == PULL { return Some(pull(x, from, to, p)); }
@@ -909,6 +958,14 @@ fn day_cards(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn rs_filter_keeps_the_strong_top_quarter_and_the_weak_bottom_quarter() {
+        let m = |high: f64, low: f64, ema: f64| vec![("d".to_string(), [high, low, ema])];
+        let got = super::rs_filter(&[m(99., 180., 12.), m(98., 170., 30.), m(60., 101., -20.), m(70., 150., -5.), m(80., 160., 3.)]);
+        let kept: Vec<Option<f64>> = got.iter().map(|g| g.first().map(|x| x.1)).collect();
+        // quarter of 5 = 2: by % of high members 0 and 1, by % of low members 2 and 3
+        assert_eq!(kept, [Some(12.), Some(30.), Some(-20.), Some(-5.), None]);
+    }
     #[test]
     fn fmstk_batch2_trades_are_ordered() {
         let r = super::super::sctraub::tests::bars(1500);
