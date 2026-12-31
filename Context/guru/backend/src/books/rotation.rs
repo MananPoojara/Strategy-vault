@@ -454,8 +454,15 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             let fill = |k: usize| if next { crate::connors::next_real(x, k, n - 1) } else { Some(k) };
             let Some(mut b) = fill(s) else { return (ev, false) };
             ev.push(Ev { k: b, open: next, hold: q.clone(), why: "half of the portfolio in stocks and half in Treasury bonds (start)".into() });
+            let calendar = p.get("calendar").is_some_and(|&v| v > 0.5);
+            let mut half = crate::books::bgii::half_year(&x.r[b].date);
             for k in s + 1..n {
                 if k < b || !u.all(&[k]) { continue; }
+                if calendar {
+                    let now = crate::books::bgii::half_year(&x.r[k].date);
+                    if now != half { half = now; ev.push(Ev { k, open: next, hold: q.clone(), why: "half-yearly restore to halves".into() }); }
+                    continue;
+                }
                 let px = |a: usize| if next { u.o[a][b] } else { u.c[a][b] };
                 let (v, w) = (u.c[0][k] / px(0), u.c[1][k] / px(1));
                 let share = v / (v + w);
