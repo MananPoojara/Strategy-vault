@@ -233,7 +233,7 @@ pub fn bernstein_g1_reviewed(def:&StrategyDef)->bool {
 }
 fn bernstein_g1_label(def:&StrategyDef)->Option<&'static str> {
     if !bernstein_g1_reviewed(def) {return None;}
-    Some(match def.book {_ if def.id=="jb624_fri_mon"=>JB624_FRIMON_LABEL!(), "jb624"=>JB624_LABEL!(), "jbcaf"=>JBCAF_LABEL!(), _=>JBSSF_LABEL!()})
+    Some(match def.book {_ if def.id=="jb624_fri_mon"=>JB624_FRIMON_LABEL!(), _ if def.id=="jbssf_mac_3c"=>"Profit in the Futures Markets shows this rule on futures charts (coffee, silver, Swiss franc); index, ETF and stock runs (US and India) are a declared application, not the author's test.", "jb624"=>JB624_LABEL!(), "jbcaf"=>JBCAF_LABEL!(), _=>JBSSF_LABEL!()})
 }
 fn bernstein_g1_policy(def:&StrategyDef)->Option<Policy> {
     if !bernstein_g1_reviewed(def) {return None;}
@@ -4041,7 +4041,7 @@ mod tests {
             assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }
         // Held: discretionary, intraday, futures/COT data, or incomplete in the book.
-        for d in all.iter().filter(|d|!want.contains(&d.id)&&d.id!="jb624_cot") { // jb624_cot: commodity futures listing
+        for d in all.iter().filter(|d|!want.contains(&d.id)&&d.id!="jb624_cot"&&crate::futures::card_markets(d.id).is_empty()) { // jb624_cot: commodity futures listing
             assert!(!reviewed_cash_rule(d));assert_eq!(policy(d).requirement,"source_review_required","{}",d.id);
         }
         assert!(!reviewed_cash_rule(&def("jb624_pop","jbudt")));
