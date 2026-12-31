@@ -214,7 +214,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if s[k] != 0 { w = s[k]; since = k; }
                 if len > 0 && k - since >= len { w = 0; }
                 let mut pl = Plan { trail: trail(d, pv[k], off), ..NONE };
-                if z.s + 60 <= z.close && d != w as f64 { pl.ent[0] = pivot_entry(w, z.c, pv[k], off); }
+                if before_last_hour(z, &x.r[z.i]) && d != w as f64 { pl.ent[0] = pivot_entry(w, z.c, pv[k], off); }
                 pl
             })
         }
@@ -229,7 +229,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if s[k] != 0 { w = s[k]; }
                 let ok = match f[k].1 { Some(0) => both, Some(t) => t == w, None => false };
                 let mut pl = Plan { trail: trail(d, pv[k], tick), ..NONE };
-                if ok && z.s + 60 <= z.close && d != w as f64 { pl.ent[0] = pivot_entry(w, z.c, pv[k], tick); }
+                if ok && before_last_hour(z, &x.r[z.i]) && d != w as f64 { pl.ent[0] = pivot_entry(w, z.c, pv[k], tick); }
                 pl
             })
         }
@@ -304,11 +304,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// A new order is still allowed: the bar ends an hour or more before the close (13:00 on NYSE half days).
+fn before_last_hour(z: &Bn, day: &crate::Row) -> bool {
+    let close = if !day.ticker.starts_with("NIFTY") && crate::nyse_early::early_close(&day.date) { 13 * 60 } else { z.close };
+    z.s + 60 <= close
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     fn bar(k: usize, h: f64, l: f64) -> Bn {
         Bn { i: 0, s: 572 + 2 * k as u16, o: l, h, l, c: h, m: vec![], first: k == 0, last: false, open: 570, close: 960 }
+    }
+    #[test]
+    fn last_hour_of_a_half_day_is_before_13() {
+        let day = |date: &str| crate::Row { ticker: "SPY".into(), date: date.into(), open: 1., high: 1., low: 1., close: 1., volume: None };
+        let mut z = bar(0, 1., 1.);
+        z.s = 722;
+        assert!(before_last_hour(&z, &day("2001-07-02")) && !before_last_hour(&z, &day("2001-07-03")));
     }
     #[test]
     fn pivot_is_known_n_bars_after_its_bar() {
