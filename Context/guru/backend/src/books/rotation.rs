@@ -17,7 +17,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["cgtdd_rel_strength", "kbttm_rotation", "dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "ggeai_cppi", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "ddiv_portfolios", "bkmei_age_mix", "tywew_sector_sma50", "bkmess_age_mix", "bkmess_safety_first", "hpifd_small_value", "bkmess_70_20_10"]; // + lane K2 (R4 #1046, D051140): point-and-figure relative-strength switches; + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "mwusmg_best_alpha", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "ddiv_portfolios", "bkmei_age_mix", "tywew_sector_sma50", "bkmess_age_mix", "bkmess_safety_first", "hpifd_small_value", "bkmess_70_20_10"]; // + lane K2 (R4 #1046, D051140): point-and-figure relative-strength switches; + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -355,6 +355,57 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 ev.push(Ev { k: k + 1, open: true, hold, why });
             }
             (ev, false)
+        }
+        "mwusmg_best_alpha" => {
+            // Weiss Approach 4 (pp.104-107): each week end rank by 30-day alpha; two holdings, sold below the top 10% or 5% under the fill price.
+            const N: usize = 30;
+            let na = u.names.len();
+            let spy = u.names.iter().position(|&s| s == ANCHOR).unwrap();
+            let last: Vec<usize> = u.c.iter().map(|c| c.iter().rposition(|&v| ok(v)).unwrap_or(0)).collect();
+            let reg = |a: usize, k: usize| -> Option<(f64, f64)> {
+                if k < N || !(k - N..=k).all(|j| ok(u.c[a][j]) && ok(u.c[spy][j])) { return None; }
+                let r = |i: usize| (k + 1 - N..=k).map(|t| u.c[i][t] / u.c[i][t - 1] - 1.).collect::<Vec<f64>>();
+                let (y, m) = (r(a), r(spy));
+                let (ym, mm) = (y.iter().sum::<f64>() / N as f64, m.iter().sum::<f64>() / N as f64);
+                let var: f64 = m.iter().map(|v| (v - mm).powi(2)).sum();
+                let beta = y.iter().zip(&m).map(|(a, b)| (a - ym) * (b - mm)).sum::<f64>() / var;
+                Some((ym - beta * mm, beta))
+            };
+            let mut admit: Vec<Option<bool>> = vec![None; na];
+            let mut held: Vec<(usize, f64)> = vec![];
+            for k in 0..to {
+                if !week_end(x, k) { continue; }
+                let next = (k + 1..n).find(|&j| week_end(x, j)).unwrap_or(n - 1);
+                let mut score = vec![f64::NAN; na];
+                for a in 0..na {
+                    let Some((alpha, beta)) = reg(a, k) else { continue };
+                    let kept = *admit[a].get_or_insert(beta < 1.5);
+                    if kept && (last[a] > next || last[a] == n - 1) { score[a] = alpha; }
+                }
+                if k < from { continue; }
+                let mut list = u.rank(&score);
+                list.retain(|&a| score[a].is_finite());
+                if list.len() < 20 { continue; }
+                let mut why = String::new();
+                let mut stay = vec![];
+                for &(h, bp) in &held {
+                    let place = list.iter().position(|&a| a == h);
+                    if u.c[h][k] / bp - 1. < -0.05 { why += &format!("{} is {} under its purchase price; ", name(h), pct(u.c[h][k] / bp - 1.)); }
+                    else if place.map_or(true, |q| 10 * (q + 1) > list.len()) { why += &format!("{} {}; ", name(h), place.map_or("left the list".to_string(), |q| format!("fell to number {} of {}", q + 1, list.len()))); }
+                    else { stay.push((h, bp)); }
+                }
+                if stay.len() == 2 { continue; }
+                let sold = stay.len() < held.len();
+                let new: Vec<usize> = list.iter().copied().filter(|&a| !stay.iter().any(|s| s.0 == a) && ok(u.o[a][k + 1])).take(2 - stay.len()).collect();
+                let kept: Vec<(usize, f64)> = stay.iter().map(|s| (s.0, 1.)).collect();
+                let why = format!("week ending {}: {why}bought {} of {} funds by 30-day alpha", x.r[k].date, new.iter().map(|&a| format!("{} (number {})", name(a), list.iter().position(|&b| b == a).unwrap() + 1)).collect::<Vec<_>>().join(" and "), list.len());
+                // sells first, then buys: a fund sold on the 5% rule may be bought again at the same open
+                if sold { ev.push(Ev { k: k + 1, open: true, hold: kept.clone(), why: why.clone() }); }
+                let w = 1. / new.len() as f64;
+                ev.push(Ev { k: k + 1, open: true, hold: kept.into_iter().chain(new.iter().map(|&a| (a, w))).collect(), why });
+                held = stay.into_iter().chain(new.iter().map(|&a| (a, u.o[a][k + 1]))).collect();
+            }
+            (ev, true)
         }
         "fkpp_permanent" | "fkpp_permanent_yearly" => {
             // Harry Browne's Permanent Portfolio (Bauman, Forbidden Knowledge pp.268-271; the _yearly id: Mark Tier, Becoming Rich, pdf p.312, rebalanced every year). u = [SPY, TLT, GLD, TBILL]: 25% each at the first bar all four exist (close fill); at each calendar year's last
@@ -977,6 +1028,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "fasi_6040" => vec!["SPY", "AGG"],
             "iaa_simpleton" => vec!["SPY", "IWM", "EFA", "SHY"],
             "mwusmg_401k_rotation" => vec!["SPY", "QQQ", "IWM", "EFA", "AGG", BILLS],
+            "mwusmg_best_alpha" => super::mwusmg::ALPHA_FUNDS.to_vec(),
             "gadm_abs_sp500" => vec!["SPY", "AGG"],
             "gadm_appb_abs" => vec![match p.get("asset").copied().unwrap_or(0.).round() as i64 { 1 => "EFA", 2 => "GLD", _ => "SPY" }, BILLS],
             "maetf_eafe_sp" => vec!["EFA", "SPY"],
@@ -2975,6 +3027,21 @@ mod tests {
         assert!(!bought(&ev).contains(&1) && bought(&ev).contains(&2));
         assert!(bought(&control).contains(&1), "with beta 1 the strongest trend (QQQ) is bought");
         assert!(crate::gate::get("mwusmg_401k_rotation").is_some_and(|g| g.verdict == "unverified" && g.allowed == Some(&["SPY"][..])));
+    }
+    #[test]
+    fn weiss_best_alpha_buys_the_two_highest_alphas_and_sells_below_the_top_tenth() {
+        // 25 funds moving with SPY plus their own drift; fund 1 leads until bar 100, then falls behind everything
+        let n = 160;
+        let spy = rows("SPY", &(0..n).map(|k| 100. + (k as f64 / 3.).sin()).collect::<Vec<_>>());
+        let x = Ctx::new(&spy, &spy, &[]);
+        let c: Vec<Vec<f64>> = (0..25).map(|a| {
+            let mut v = 100.;
+            (0..n).map(|k| { if k > 0 && a > 0 { let d = if a == 1 { if k < 100 { 0.01 } else { -0.004 } } else { 0.0002 * (25 - a) as f64 / 25. }; v *= spy[k].close / spy[k - 1].close + d; } if a == 0 { spy[k].close } else { v } }).collect()
+        }).collect();
+        let u = U { names: crate::books::mwusmg::ALPHA_FUNDS[..25].to_vec(), o: c.clone(), c };
+        let (ev, keep) = events("mwusmg_best_alpha", &x, &u, 0, n - 1, &Params::new());
+        assert!(keep && ev[0].hold.len() == 2 && ev[0].hold[0] == (1, 0.5) && ev[0].hold[1].0 == 2);
+        assert!(!ev.last().unwrap().hold.iter().any(|h| h.0 == 1), "the fallen leader is sold");
     }
     #[test]
     fn sell_in_may_switches_at_april_and_october_closes_and_values_each_etf_at_its_own_close() {
