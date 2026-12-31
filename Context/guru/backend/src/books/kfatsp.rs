@@ -22,12 +22,13 @@ pub const FUT: &str = "kfat_stress_pairs";
 const INDEX: [(&str, &str); 7] = [("&ES", ""), ("&NQ", ""), ("&YM", ""), ("&FESX", "&6E"), ("&FDAX", "&6E"), ("&FCE", "&6E"), ("&LFT", "&6B")];
 const RATES: [(&str, &str); 5] = [("&ZB", ""), ("&ZN", ""), ("&ZF", ""), ("&FGBL", "&6E"), ("&LLG", "&6B")];
 const INDEX_PAIRS: usize = 21;
-/// Pair `i`: 0..21 the index pairs, 21..31 the rate pairs.
+const INFLATION: [((&str, &str), (&str, &str)); 2] = [(("&CL", ""), ("&6E", "")), (("&6E", ""), ("&GC", ""))];
+/// Pair `i`: 0..21 the index pairs, 21..31 the rate pairs, 31..33 Chapter 4's inflation pairs.
 pub fn future_pair(i: usize) -> ((&'static str, &'static str), (&'static str, &'static str)) {
     let all = |v: &'static [(&'static str, &'static str)]| (0..v.len()).flat_map(move |a| (a + 1..v.len()).map(move |b| (v[a], v[b])));
-    all(&INDEX).chain(all(&RATES)).nth(i).unwrap_or((INDEX[0], INDEX[1]))
+    all(&INDEX).chain(all(&RATES)).chain(INFLATION).nth(i).unwrap_or((INDEX[0], INDEX[1]))
 }
-pub fn future_index(p: &Params) -> usize { num(p, "pair", 0.).round().clamp(0., 30.) as usize }
+pub fn future_index(p: &Params) -> usize { num(p, "pair", 0.).round().clamp(0., 32.) as usize }
 /// Chapter 8, market-neutral slope ranking: home builders, the Dow 30 (today's list in the vault) and interest-rate futures.
 pub const BUILDERS: &str = "kfat_mn_builders";
 pub const DOW: &str = "kfat_mn_dow";
@@ -40,7 +41,7 @@ const MN_RATES: [(&str, &str); 6] = [("&GE", ""), ("&ZB", ""), ("&ZN", ""), ("&Z
 pub fn cross_index(p: &Params) -> usize { num(p, "pair", 4.).round().clamp(0., (CROSS.len() - 1) as f64) as usize }
 /// The commodity legs' back-adjusted high, low, close and unadjusted close, attached to the SPY calendar.
 pub fn commodity_series(data: &std::collections::BTreeMap<String, Vec<crate::Row>>, extra: &mut std::collections::BTreeMap<(String, String), std::collections::BTreeMap<String, f64>>) {
-    for sym in CROSS.iter().map(|c| c.0).chain(INDEX.iter().chain(&RATES).chain(&MN_RATES).flat_map(|&(s, fx)| [s, fx])) {
+    for sym in ["&CL", "&6E", "&GC"].into_iter().chain(CROSS.iter().map(|c| c.0)).chain(INDEX.iter().chain(&RATES).chain(&MN_RATES).flat_map(|&(s, fx)| [s, fx])) {
         let Some(t) = crate::futures::MARKETS.iter().find(|m| m.sym == sym).map(crate::futures::ticker) else { continue };
         let Some(rows) = data.get(&t) else { continue };
         for (field, f) in [("High", (|r: &crate::Row| r.high) as fn(&crate::Row) -> f64), ("Low", |r| r.low), ("Close", |r| r.close)] {
@@ -117,7 +118,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|sell leg 1 and buy leg 2 when the stress indicator is above 95, the reverse below 5: index futures with a 7-day period and a 3 percent volatility filter (pdf pp.253-254), interest-rate futures with a 5-day period, \"entry thresholds of 95 and 5\" and a 1 percent filter (pdf pp.263-265)",
             "X|exit when the stress indicator crosses 50 (pdf p.216, the Chapter 6 rules that Chapter 7 applies)",
             "F|filter: the average true range over the same period divided by price is above the threshold on the entry day, else the signal is dropped (pdf p.253)",
-            "E|size: 10 contracts of leg 1, leg 2 sized to the same average true range in US dollars (pdf pp.216, 221)"], FUT_NOTE),
+            "E|size: 10 contracts of leg 1, leg 2 sized to the same average true range in US dollars (pdf pp.216, 221)",
+            "F|option, off by default (Chapter 4 momentum difference, no filter): index pairs 4 days, enter at +-40, exit 0 (pdf p.147); rate pairs +-50, exit 0, period left open in the book, 4 used (pdf p.260); pairs 31-32 (crude/EURUSD, EURUSD/gold) 5 days, +-50, exit 10, the text also names 20 (pdf p.141)"], FUT_NOTE),
         card(BUILDERS, "Market-neutral home builders: buy the two weakest and sell the two strongest 8-day slopes", &[
             "E|\"Find the 8-day slope of each index series. Rank the stocks according to their slope. Choose the two strongest markets to sell short and the two weakest to buy\" (pdf p.282); LEN PHM KBH TOL HOV (pdf pp.278-279)",
             "X|a stock is closed or reversed when the ranking moves it out of its list (pdf p.282)",
@@ -159,8 +161,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("filter", "Volatility filter: average true range as percent of price (0 = off; book 3)", 0., 0., 10., 0.5)]);
     }
     if id == FUT {
-        return Some(vec![p("pair", "Pair (0-20 index pairs of ES NQ YM FESX FDAX FCE LFT in that order; 21-30 rate pairs of ZB ZN ZF FGBL LLG)", 0., 0., 30., 1.),
-            p("n", "Days of the stochastics, stress and true range (0 = the book's: 7 indices, 5 rates)", 0., 0., 60., 1.), p("th", "Entry: stress above this (and below 100 minus this)", 95., 50., 99., 1.),
+        return Some(vec![p("pair", "Pair (0-20 index pairs of ES NQ YM FESX FDAX FCE LFT in that order; 21-30 rate pairs of ZB ZN ZF FGBL LLG; 31 crude/EURUSD, 32 EURUSD/gold)", 0., 0., 32., 1.),
+            p("momentum", "Chapter 4 rule: plain stochastic difference (indices 4 days, 40/0; rates 4 days, 50/0; pairs 31-32 always, 5 days, 50/10)", 0., 0., 1., 1.),
+            p("n", "Days of the stochastics, stress and true range (0 = the book's: 7 indices, 5 rates; momentum rule 4, inflation 5)", 0., 0., 60., 1.), p("th", "Entry: stress above this (and below 100 minus this)", 95., 50., 99., 1.),
             p("ex", "Exit level of the stress indicator", 50., 30., 70., 5.), p("q", "Contracts of leg 1", 10., 1., 100., 1.),
             p("filter", "Volatility filter, percent of price (-1 = the book's: 3 indices, 1 rates; 0 = off)", -1., -1., 10., 0.5)]);
     }
@@ -188,30 +191,36 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Optio
         PLGC => Some(ratio_metals(x, from, to, p)),
         STRESS => {
             let (sym, stock, _) = CROSS[cross_index(p)];
-            let set = StressSet { n: 10., filter: 0. };
+            let set = StressSet { n: 10., filter: 0., momentum: None };
             Some(stress_trade(x, (sym, ""), (stock, ""), false, set, from, to, p))
         }
         BUILDERS | DOW | RATESMN => Some(neutral(id, x, from, to, p)),
         FUT => {
             let i = future_index(p);
             let (a, b) = future_pair(i);
-            let set = if i < INDEX_PAIRS { StressSet { n: 7., filter: 3. } } else { StressSet { n: 5., filter: 1. } };
+            let m = |n, th, ex| StressSet { n, filter: 0., momentum: Some((th, ex)) };
+            let set = if i >= INDEX_PAIRS + 10 { m(5., 50., 10.) }
+                else if num(p, "momentum", 0.) >= 0.5 { m(4., if i < INDEX_PAIRS { 40. } else { 50. }, 0.) }
+                else if i < INDEX_PAIRS { StressSet { n: 7., filter: 3., momentum: None } } else { StressSet { n: 5., filter: 1., momentum: None } };
             Some(stress_trade(x, a, b, true, set, from, to, p))
         }
         _ => None,
     }
 }
 
+fn difference(a: [&[f64]; 3], b: [&[f64]; 3], n: usize) -> Vec<f64> {
+    (0..a[0].len()).map(|k| stochastic(a[0], a[1], a[2], k, n).zip(stochastic(b[0], b[1], b[2], k, n)).map_or(f64::NAN, |(s1, s2)| s1 - s2)).collect()
+}
 /// Stochastic of the difference of the two stochastics, per joint position; NaN until both windows are full.
 pub fn stress(a: [&[f64]; 3], b: [&[f64]; 3], n: usize) -> Vec<f64> {
-    let d: Vec<f64> = (0..a[0].len()).map(|k| stochastic(a[0], a[1], a[2], k, n).zip(stochastic(b[0], b[1], b[2], k, n)).map_or(f64::NAN, |(s1, s2)| s1 - s2)).collect();
+    let d = difference(a, b, n);
     (0..d.len()).map(|k| {
         if k + 1 < n || d[k + 1 - n..=k].iter().any(|v| v.is_nan()) { return f64::NAN; }
         stochastic(&d, &d, &d, k, n).unwrap_or(f64::NAN)
     }).collect()
 }
 /// The book's period and filter of the chosen pair.
-struct StressSet { n: f64, filter: f64 }
+struct StressSet { n: f64, filter: f64, momentum: Option<(f64, f64)> }
 /// Leg 1 is a futures contract; leg 2 is a stock (`fut` = false) or a futures contract. A leg = (symbol, currency future or "").
 fn stress_trade(x: &Ctx, a: (&str, &str), b: (&str, &str), fut: bool, set: StressSet, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
     if x.r.first().map(|r| r.ticker.as_str()) != Some("SPY") {
@@ -232,34 +241,43 @@ fn stress_trade(x: &Ctx, a: (&str, &str), b: (&str, &str), fut: bool, set: Stres
     };
     let (ua, ub) = (|i: usize| money(ma, fxa, i), |i: usize| mb.map_or(Some(1.), |m| money(m, fxb, i)));
     let pick = |k: &str, d: f64| Some(num(p, k, 0.)).filter(|v| *v > 0.).unwrap_or(d);
-    let (n, th, ex) = (pick("n", set.n).round().max(2.) as usize, num(p, "th", 95.), num(p, "ex", 50.));
+    let n = pick("n", set.n).round().max(2.) as usize;
+    // entry above `hi` (short) or below `lo` (long); a short exits at or below `out_s`, a long at or above `out_l`
+    let (hi, lo, out_s, out_l) = match set.momentum {
+        Some((th, ex)) => (th, -th, ex, -ex),
+        None => { let (th, ex) = (num(p, "th", 95.), num(p, "ex", 50.)); (th, 100. - th, ex, ex) }
+    };
+    let what = if set.momentum.is_some() { "stochastic difference" } else { "stress" };
     let (q1, filter) = (num(p, "q", 10.).round().max(1.), Some(num(p, "filter", set.filter)).filter(|v| *v >= 0.).unwrap_or(set.filter));
     let mut j = spread::joint(&v);
     for f in [fxa, fxb].into_iter().flatten() { j.retain(|&i| f[i].is_finite() && f[i] > 0.); }
     j.retain(|&i| i <= to);
     let c: Vec<Vec<f64>> = v.iter().map(|s| j.iter().map(|&i| s[i]).collect()).collect();
-    let st = stress([&c[0], &c[1], &c[2]], [&c[4], &c[5], &c[6]], n);
+    let st = match set.momentum {
+        Some(_) => difference([&c[0], &c[1], &c[2]], [&c[4], &c[5], &c[6]], n),
+        None => stress([&c[0], &c[1], &c[2]], [&c[4], &c[5], &c[6]], n),
+    };
     let mut out = Vec::new();
     let mut pos: Option<(usize, f64, f64, f64)> = None; // (joint index of entry, dir, stress, shares)
     let mk = |e: usize, xi: usize, dir: f64, s0: f64, q2: f64, why: String, open: bool| {
         let (Some(m1), Some(m2)) = (ua(e), ub(e)) else { return Err(format!("needs_data: no contract multiplier on {}", x.r[e].date)) };
         let legs = [Leg { qty: q1, px: v[2], base: v[3], mult: m1 }, Leg { qty: -q2, px: v[6], base: v[7], mult: m2 }];
         let (s1, s2) = if dir > 0. { ("buy", "sell") } else { ("sell", "buy") };
-        let reason = format!("{s1} {q1} {sym}, {s2} {q2} {stock} at the {} close (stress {s0:.2}); {why}", x.r[e].date);
+        let reason = format!("{s1} {q1} {sym}, {s2} {q2} {stock} at the {} close ({what} {s0:.2}); {why}", x.r[e].date);
         spread::position(&legs, dir, e, xi, reason, open).ok_or_else(|| format!("calculation_unavailable: no positive gross exposure on {}", x.r[e].date))
     };
     for (k, &i) in j.iter().enumerate() {
         let s = st[k];
         if s.is_nan() { continue; }
         if let Some((ke, dir, s0, q2)) = pos {
-            if if dir < 0. { s <= ex } else { s >= ex } {
-                out.push(mk(j[ke], i, dir, s0, q2, format!("exit: the stress indicator crossed {ex} ({s:.2}) at the {} close", x.r[i].date), false)?);
+            if if dir < 0. { s <= out_s } else { s >= out_l } {
+                out.push(mk(j[ke], i, dir, s0, q2, format!("exit: the {what} returned to {s:.2} at the {} close", x.r[i].date), false)?);
                 pos = None;
             }
             continue;
         }
         if i < from { continue; }
-        let dir = if s > th { -1. } else if s < 100. - th { 1. } else { continue };
+        let dir = if s > hi { -1. } else if s < lo { 1. } else { continue };
         let Some((ta, tb)) = atr(&c[0], &c[1], &c[2], k, n).zip(atr(&c[4], &c[5], &c[6], k, n)) else { continue };
         if filter > 0. && !(ta / c[3][k] * 100. > filter || tb / c[7][k] * 100. > filter) { continue; }
         let (Some(m1), Some(m2)) = (ua(i), ub(i)) else { continue };
@@ -507,6 +525,7 @@ mod tests {
         assert_eq!(future_pair(INDEX_PAIRS - 1), (INDEX[5], INDEX[6]));
         assert_eq!(future_pair(INDEX_PAIRS), (RATES[0], RATES[1]));
         assert_eq!(future_pair(30), (RATES[3], RATES[4]));
+        assert_eq!(future_pair(32), INFLATION[1]);
     }
     #[test]
     fn stress_is_the_stochastic_of_the_stochastic_difference() {
