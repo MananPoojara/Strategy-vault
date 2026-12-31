@@ -1,5 +1,5 @@
 //! Strategy-specific raw-native exact-decimal binding. No legacy quote/parser changes.
-use super::{NativeEvidence,clean_prices,parse_csv_fields,parse_rows,Row};
+use super::{NativeEvidence,adjust_distributions,clean_prices,distributions,parse_csv_fields,parse_rows,Market,Row};
 use std::fmt;
 
 pub(crate) const NUMERIC_CONVENTION: &str = "raw_native_decimal_bounded_window_sums_v4";
@@ -91,6 +91,11 @@ fn exact_raw_decimal(identity:&DecimalIdentity)->Result<crate::unit_exposure_ari
     }
     if !value.positive() {return Err(CloseIssue::NonpositiveOrNonfinite);}
     Ok(value)
+}
+
+/// Table factors carry at most 6 decimals (tested), so this is exact.
+fn scaled_by_factor(value:&crate::unit_exposure_arithmetic::ExactValue,factor:f64)->Result<crate::unit_exposure_arithmetic::ExactValue,DataError> {
+    value.scale((factor*1e6).round() as u32).divide(1_000_000).map_err(|_|DataError::Source("MACS payout factor cannot be applied exactly".into()))
 }
 
 #[derive(Clone,Debug)]
@@ -185,7 +190,16 @@ pub(super) fn from_verified_catalogue(key:&str,symbol:&str,evidence:&NativeEvide
     let closes=witness_prefix(text,&rows,to)?;
     let report=WitnessReport{arithmetic_convention:NUMERIC_CONVENTION,qualified_ticker:key.into(),symbol:symbol.into(),
                             csv_sha256:csv_sha256.into(),through_source_i:to,checked_close_rows:closes.len(),closes};
-    let exact_raw_closes=report.closes.iter().map(|w|w.exact_raw_close.clone()).collect();
+    let mut exact_raw_closes:Vec<_>=report.closes.iter().map(|w|w.exact_raw_close.clone()).collect();
+    // R4 #1342: the run's rows are payout-adjusted, so these are too (the report keeps the raw witnesses).
+    if evidence.market()==Market::UnitedStates {
+        for (row,close) in rows.iter().zip(&mut exact_raw_closes) {
+            for (ex,factor) in distributions().get(symbol).into_iter().flatten() {
+                if row.date<*ex { *close=scaled_by_factor(close,*factor)?; }
+            }
+        }
+    }
+    adjust_distributions(&mut rows,evidence.market());
     Ok(ValidatedSeries{rows,report,exact_raw_closes,provenance_json})
 }
 
@@ -243,6 +257,19 @@ mod tests {
     fn raw_binding_rejects_duplicate_columns_and_wrong_row_mapping() {
         let duplicate="date,open,high,low,close,close,volume\n2000-01-03,1,2,0.5,1,1,0\n2000-01-04,1,2,0.5,1,1,0\n";assert!(witness_prefix(duplicate,&parse_rows(duplicate,"AAPL").unwrap(),0).is_err());
         let text="date,open,high,low,close,volume\n2000-01-03,1,2,0.5,1,0\n2000-01-04,1,2,0.5,1,0\n";let mut rows=parse_rows(text,"AAPL").unwrap();rows[0].date="2000-01-04".into();assert!(witness_prefix(text,&rows,0).is_err());
+    }
+    #[test]
+    fn payout_factor_reaches_rows_and_exact_closes() {
+        let text="date,open,high,low,close,volume\n2004-11-12,30,31,29,29.97,0\n2004-11-15,27,28,26,27.39,0\n";
+        let s=from_verified_catalogue("basket:us_sp500:MSFT","MSFT",&NativeEvidence::us_test_fixture(),"{}".into(),&"0".repeat(64),text,1).unwrap();
+        assert_eq!(s.rows()[0].close.to_bits(),(29.97_f64*0.901283).to_bits());
+        assert_eq!(s.rows()[1].close,27.39);
+        // 29.97 x 0.901283 = 27.01145151
+        for (close,token) in s.exact_raw_closes().iter().zip(["27.01145151","27.39"]) {
+            assert_eq!(close.signed_cmp(&exact_raw_decimal(&decimal_identity(token).unwrap()).unwrap()),Ordering::Equal);
+        }
+        assert_eq!(s.report().closes[0].source_close,29.97);
+        assert!(super::super::distribution_table::DISTRIBUTIONS.iter().all(|e|((e.2*1e6).round()/1e6).to_bits()==e.2.to_bits()));
     }
     #[test]
     fn exact_decimal_exponent_application_uses_bounded_integer_operations() {
