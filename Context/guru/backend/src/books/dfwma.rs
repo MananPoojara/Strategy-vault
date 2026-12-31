@@ -21,7 +21,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    Some(vec![p("fast", "Fast weighted average (printed 5)", 5., 2., 50., 1.), p("slow", "Slow weighted average (printed 20)", 20., 3., 200., 1.)])
+    Some(vec![p("fast", "Fast weighted average (printed 5)", 5., 2., 50., 1.), p("slow", "Slow weighted average (printed 20)", 20., 3., 200., 1.),
+        p("loss", "Maximum loss stop, % of the entry price; 0 = none (Kilon, D050224 PDF p.220)", 0., 0., 10., 1.)])
 }
 
 fn wma(c: &[f64], n: usize, i: usize) -> f64 {
@@ -36,11 +37,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (f, s) = (g("fast", 5.).round().max(1.) as usize, g("slow", 20.).round().max(2.) as usize);
     if f >= s { return Some(Vec::new()); }
     let c = &x.c;
+    let loss = g("loss", 0.).max(0.) / 100.;
     let mut out = Vec::new();
     let mut cur: Option<(f64, usize, f64)> = None;
     let sg = |t: usize| { let v = wma(c, f, t) - wma(c, s, t); if v > 1e-9 { 1. } else if v < -1e-9 { -1. } else { 0. } };
     let mut last = sg(from.max(s) - 1); // last non-zero side; a tie keeps the previous side (no cross)
     for t in from.max(s)..=to {
+        // R4 #1236 row 5041: a standing stop from the bar after the entry; flat until the next cross
+        if let Some((d, e, ep)) = cur.filter(|&(_, e, _)| loss > 0. && t > e) {
+            let stop = ep - d * loss * (ep - crate::fut1::offset(e));
+            let px = if d * (x.o[t] - stop) <= 0. { Some(x.o[t]) } else if d * (if d > 0. { x.l[t] } else { x.h[t] } - stop) <= 0. { Some(stop) } else { None };
+            if let Some(px) = px { out.push(Trade { dir: d, legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: t, exit_px: px, reason: "maximum loss".into(), entry_kind: "close", signal_i: t, open: false, exits: vec![] }); cur = None; }
+        }
         let dir = sg(t);
         if dir == 0. { continue; }
         let crossed = last != 0. && dir != last;

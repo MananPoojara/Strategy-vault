@@ -30,7 +30,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
         ENV => Some(vec![p("n", "Moving average days (suggested: 5)", 5., 2., 100., 1.), p("pct", "Band width in percent (printed 2)", 2., 0.1, 20., 0.1)]),
-        HLB => Some(vec![p("n", "Days of the two averages (not stated; default 20)", 20., 2., 100., 1.)]),
+        HLB => Some(vec![p("n", "Days of the two averages (not stated; default 20)", 20., 2., 100., 1.), p("shift", "Days the averages are moved forward (1 = Krausz HiLo activator with n = 3)", 0., 0., 5., 1.)]),
         _ => None,
     }
 }
@@ -42,14 +42,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let n = g("n").round().max(2.) as usize;
     let pct = if id == ENV { g("pct") / 100. } else { 0. };
     let (h, l, c) = (&x.h, &x.l, &x.c);
+    // R4 #1236 row 5075, default off: close against the averages of `shift` days before
+    let sh = if id == HLB { g("shift").round().max(0.) as usize } else { 0 };
     let avg = |v: &[f64], i: usize| v[i + 1 - n..=i].iter().sum::<f64>() / n as f64;
     let mut out: Vec<Trade> = Vec::new();
     let mut cur: Option<(f64, usize)> = None;
     let close = |out: &mut Vec<Trade>, d: f64, e: usize, i: usize, open: bool| out.push(Trade { dir: d, legs: vec![Leg { i: e, px: c[e], w: 1. }], exit_i: i, exit_px: c[i], reason: if open { "open".into() } else { "reversed".into() }, entry_kind: "close", signal_i: i, open, exits: vec![] });
-    for i in from.max(n - 1)..=to {
+    for i in from.max(n - 1 + sh)..=to {
         let want = if id == ENV { let ma = avg(c, i); let w = pct * (ma - crate::fut1::offset(i)); // R4 #423: 2 percent of the raw price level of the contract held (offset 0 off Norgate)
             if c[i] > ma + w + 1e-12 { -1. } else if c[i] < ma - w - 1e-12 { 1. } else { 0. } }
-            else if c[i] > avg(h, i) + 1e-12 { 1. } else if c[i] < avg(l, i) - 1e-12 { -1. } else { 0. };
+            else if c[i] > avg(h, i - sh) + 1e-12 { 1. } else if c[i] < avg(l, i - sh) - 1e-12 { -1. } else { 0. };
         if want != 0. && cur.map_or(true, |t| t.0 != want) {
             if let Some((d, e)) = cur { close(&mut out, d, e, i, false); }
             cur = Some((want, i));

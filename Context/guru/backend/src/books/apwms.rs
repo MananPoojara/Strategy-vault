@@ -295,7 +295,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "apwms_haurlan_long" | "apwms_haurlan_long_nse" => vec![p("k", "Smoothing constant", 0.01, 0.005, 0.05, 0.005), p("stab", "Stabilization days", 200., 0., 400., 10.), side()],
         "apwms_haurlan_int" | "apwms_haurlan_int_nse" => vec![p("k", "Smoothing constant", 0.1, 0.05, 0.3, 0.01), p("stab", "Stabilization days", 20., 0., 100., 5.), side()],
         "apwms_haurlan_short" | "apwms_haurlan_short_nse" => vec![p("k", "Smoothing constant", 0.5, 0.2, 0.8, 0.05), p("stab", "Stabilization days", 3., 0., 20., 1.),
-            p("confirm", "Days above/below zero to confirm", 2., 1., 5., 1.), side()],
+            p("confirm", "Days above/below zero to confirm", 2., 1., 5., 1.), side(),
+            p("long", "Buy above this level (with short: 100 and -150, one day, D050224 PDF p.489); 0 = the zero rule", 0., 0., 500., 10.), p("short", "Sell below this level; 0 = the zero rule", 0., -500., 0., 10.)],
         _ => return None,
     })
 }
@@ -413,8 +414,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
             let n_seen = seen(&p);
             let stab = g("stab").round().max(0.0) as usize;
             let conf = if id.contains("_short") { u("confirm") } else { 1 };
+            // R4 #1236 row 5074, default off: the short term's printed levels, no confirmation days
+            let (long, short) = if id.contains("_short") { (g("long"), g("short")) } else { (0., 0.) };
             let side = |j: usize| -> i8 {
                 if !h[j].is_finite() || n_seen[j] <= stab { return 0; }
+                if long != 0. || short != 0. { return if h[j] > long { 1 } else if h[j] < short { -1 } else { 0 }; }
                 if all_last(&h, j, conf, |v| v > 0.0) { 1 } else if all_last(&h, j, conf, |v| v < 0.0) { -1 } else { 0 }
             };
             standing_run(past, &side, "Haurlan index above zero", "Haurlan index below zero")
