@@ -258,7 +258,7 @@ pub fn trend(x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
             (pos, leave) = (None, None);
         }
         if let Some((d, level, fep, j)) = order.take() {
-            if d * ((if d > 0.0 { x.l[k] } else { x.h[k] }) - level) <= 0.0 {
+            if d * ((if d > 0.0 { x.l[k] } else { x.h[k] }) - level) <= 1e-9 { // an average of prices can miss an exact touch by rounding
                 let px = if d * (x.o[k] - level) <= 0.0 { x.o[k] } else { level };
                 pos = Some((d, k, px, fep));
                 used = (d, j);
