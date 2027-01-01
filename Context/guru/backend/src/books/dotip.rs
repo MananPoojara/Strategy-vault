@@ -7,7 +7,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "dotip";
 const ID: &str = "dotip_double_top";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 4 counted unstated readings (#339/#400)] Printed (PDF pp.32-40): a daily high/low point-and-figure chart on the standard box scale (a quarter point per box up to $5, a half point from $5 to $20, one point from $20 to $100, two points from $100 to $200, four points above $200; the book stresses these changes are not percentages) with the 3-box reversal and at least 3 boxes in a column; buy signal: an X column exceeds the previous X column (a double top, 'the simplest of all buy signals'); sell signal: an O column exceeds (falls below) the previous O column (a double bottom). The book reports 14 signals in the Dow Jones 20 Bond Average since 1992, 11 of them profitable (p.103); the bond average is not in the vault, so that is not compared. Run on the US ETFs in the vault, whose prices are real dollar prices (a fixed dollar scale on split-adjusted stock prices is not read, R4 #166). Unstated: (1) the chart starts with the first close as an X, the box ladder is the table above at each price (a column keeps one box size because boxes are counted on the ladder), and a day is one chart move (a column is extended when the high fills a new box, otherwise the low is tested for a reversal, and mirrored); (2) a signal acts the day a column first passes the previous column of its kind, filled at the price of the first box past it or at the open if it gaps through (a high fills an X box at or above its price, a low fills an O box only at or below its price, D051140 pdf pp.44, 46); (3) long and flat: a buy signal opens a long, a sell signal closes it, shorting on the double bottom is option p.short = 1 (the book also sells short); (4) one unit, no costs, a long open at the end of the data is marked at the last close. The book's second rule (buy the first 3-box reversal up after 18 or more Os straight down, the double bottom as stop), the bullish percent index and the 5-day moving average filters are not coded. The other options come from Jeremy du Plessis, The Definitive Guide to Point and Figure (D016386; R4 #1190), all off by default: percentage boxes, closes only, column averages, the vertical-count target, a second exit chart, the parabolic, the 45-degree line, the band squeeze, a second box size and look-left; his filter by the bullish percent chart is not coded. Readings behind them: fills at the box line (or that close for closes-only and the parabolic turn), the squeeze is judged on the columns before the breakout, the 45-degree line starts one box beyond the extreme so far.";
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 4 counted unstated readings (#339/#400)] Printed (PDF pp.32-40): a daily high/low point-and-figure chart on the standard box scale (a quarter point per box up to $5, a half point from $5 to $20, one point from $20 to $100, two points from $100 to $200, four points above $200; the book stresses these changes are not percentages) with the 3-box reversal and at least 3 boxes in a column; buy signal: an X column exceeds the previous X column (a double top, 'the simplest of all buy signals'); sell signal: an O column exceeds (falls below) the previous O column (a double bottom). The book reports 14 signals in the Dow Jones 20 Bond Average since 1992, 11 of them profitable (p.103); the bond average is not in the vault, so that is not compared. Run on the US ETFs in the vault, whose prices are real dollar prices (a fixed dollar scale on split-adjusted stock prices is not read, R4 #166). Unstated: (1) the chart starts with the first close as an X, the box ladder is the table above at each price (a column keeps one box size because boxes are counted on the ladder), and a day is one chart move (a column is extended when the high fills a new box, otherwise the low is tested for a reversal, and mirrored); (2) a signal acts the day a column first passes the previous column of its kind, filled at the price of the first box past it or at the open if it gaps through (a high fills an X box at or above its price, a low fills an O box only at or below its price, D051140 pdf pp.44, 46); (3) long and flat: a buy signal opens a long, a sell signal closes it, shorting on the double bottom is option p.short = 1 (the book also sells short); (4) one unit, no costs, a long open at the end of the data is marked at the last close. The book's second rule (buy the first 3-box reversal up after 18 or more Os straight down, the double bottom as stop), the bullish percent index and the 5-day moving average filters are not coded. The other options come from Jeremy du Plessis, The Definitive Guide to Point and Figure (D016386; R4 #1190), all off by default: percentage boxes, closes only, column averages, the vertical-count target, a second exit chart, the parabolic, the 45-degree line, the band squeeze, a second box size and look-left; his filter by the bullish percent chart is not coded. Readings behind them: fills at the box line (or that close for closes-only and the parabolic turn), with daily high / low every filter sees the current column only up to the signal box and the second box size as it stood at the previous day, the squeeze is judged on the columns before the breakout, the 45-degree line starts one box beyond the extreme so far.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Dorsey point-and-figure: buy when an X column exceeds the previous X column, sell when an O column exceeds the previous O column", group: "Dorsey · Trading Tips", session: 0,
@@ -155,7 +155,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             armed = 0.;
         }
         let turned = far.as_mut().and_then(|c| c.add(data(i)));
+        // high/low: today's whole range can come after the fill, so the second chart is read as it stood yesterday
+        let was = near.as_ref().map(|c| c.signal);
         if let Some(c) = near.as_mut() { c.add(data(i)); }
+        let second_side = if close { near.as_ref().map(|c| c.signal) } else { was };
         if let Some((pd, e, epx)) = pos {
             if i > e {
                 if let Some((at, cancel)) = goal {
@@ -172,7 +175,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         let prev_same = (0..n - 1).rev().find(|&k| cols[k].0 == cols[n - 1].0);
         let Some(ps) = prev_same else { continue };
-        let mut signal: Option<(f64, f64, &str)> = None; // direction, price, reason
+        let mut signal: Option<(f64, f64, &str, i64)> = None; // direction, price, reason, signal box
         // look left: an entry must pass every column of that side within the window, an exit only the previous one
         let wide = |up: bool| if look_left == 0 || matches!(pos, Some((pd, _, _)) if (pd > 0.) != up) { ps } else {
             let c = (n - 1).saturating_sub(look_left)..n - 1;
@@ -182,10 +185,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (pb, psl) = (wide(true), wide(false));
         if cur.0 && cur.2 > cols[pb].2 && (created || old_hi <= cols[pb].2) {
             // buy signal: the current X column passes the previous X column's top
-            signal = Some((1., buy_at(price_of(cols[pb].2 + 1)), "double top buy signal"));
+            signal = Some((1., buy_at(price_of(cols[pb].2 + 1)), "double top buy signal", cols[pb].2 + 1));
         } else if !cur.0 && cur.1 < cols[psl].1 && (created || old_lo >= cols[psl].1) {
             // first box below the passed one
-            signal = Some((-1., sell_at(price_of(cols[psl].1 - 1)), "double bottom sell signal"));
+            signal = Some((-1., sell_at(price_of(cols[psl].1 - 1)), "double bottom sell signal", cols[psl].1 - 1));
         }
         if poles && signal.is_none() && n >= 4 {
             // a column that beat the one before by 3+ boxes, then more than half of it given back
@@ -193,19 +196,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let half = (pole.2 - pole.1 + 1) / 2 + 1;
             if !cur.0 && pole.2 >= before.2 + 3 {
                 let at = pole.2 - half;
-                if cur.1 <= at && (created || old_lo > at) { signal = Some((-1., sell_at(price_of(at)), "high pole warning")); }
+                if cur.1 <= at && (created || old_lo > at) { signal = Some((-1., sell_at(price_of(at)), "high pole warning", at)); }
             } else if cur.0 && pole.1 <= before.1 - 3 {
                 let at = pole.1 + half;
-                if cur.2 >= at && (created || old_hi < at) { signal = Some((1., buy_at(price_of(at)), "low pole warning")); }
+                if cur.2 >= at && (created || old_hi < at) { signal = Some((1., buy_at(price_of(at)), "low pole warning", at)); }
             }
         }
         let turn = if sar > 0 { parabolic(cols.iter().map(|c| (price_of(c.2), price_of(c.1)))) } else { 0. };
         if sar == 2 {
-            signal = (sar_was != 0. && turn != sar_was).then(|| (turn, x.c[i], "parabolic turn"));
+            signal = (sar_was != 0. && turn != sar_was).then(|| (turn, x.c[i], "parabolic turn", if turn > 0. { cur.2 } else { cur.1 }));
         }
         sar_was = turn;
-        let Some((d, px, why)) = signal else { continue };
-        if sar == 1 && d != turn { continue; }
+        let Some((d, px, why, at_box)) = signal else { continue };
+        // the filters see the current column as it stood at the signal box (closes only: the whole day is that box's close)
+        let mut seen = cols.clone();
+        if !close { if d > 0. { seen[n - 1].2 = at_box; } else { seen[n - 1].1 = at_box; } }
+        let (cols, cur) = (&seen, seen[n - 1]);
+        if sar == 1 && d != parabolic(cols.iter().map(|c| (price_of(c.2), price_of(c.1)))) { continue; }
         if ma > 0. {
             let ema_to = |len: f64, m: usize| { let a = 2. / (len + 1.); let mid = |c: &(bool, i64, i64)| (price_of(c.1) + price_of(c.2)) / 2.; cols[1..m].iter().fold(mid(&cols[0]), |e, c| e + a * (mid(c) - e)) };
             let ema = |len: f64| ema_to(len, n);
@@ -227,7 +234,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if (d < 0. && cur.1 > line) || (d > 0. && cur.2 < line) { continue; }
         }
         if squeeze > 1 && !squeezed(&cols[..n - 1], squeeze) { continue; }
-        if near.as_ref().is_some_and(|c| c.signal != d) { continue; }
+        if second_side.is_some_and(|side| side != d) { continue; }
         goal = None;
         if rr > 0. || target {
             // vertical count: 3 x the boxes of the first column off the base's extreme; risk to the last opposite column
@@ -317,6 +324,15 @@ mod tests {
         let go = |ma: f64, slow: f64| run(ID, &Ctx::new(&r, &r, &[]), 0, 4, &Params::from([("box".into(), 1.), ("data".into(), 1.), ("ma".into(), ma), ("ma_slow".into(), slow)])).unwrap().len();
         assert_eq!(go(20., 0.), 1);
         assert_eq!((go(1., 20.), go(20., 1.)), (1, 0));
+    }
+    #[test]
+    fn a_filter_does_not_see_past_the_signal_box() {
+        // the buy is at 56; the day runs on to 199, which would lift the 1-column average over the 50-column one
+        let days = [(90.0, 89.5), (89.0, 40.0), (55.0, 45.0), (54.0, 50.0), (199.0, 52.0)];
+        let r: Vec<Row> = days.iter().enumerate().map(|(i, (h, l))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 3), open: 53., high: *h, low: *l, close: *h - 0.1, volume: None }).collect();
+        let go = |p: Params| run(ID, &Ctx::new(&r, &r, &[]), 0, 4, &p).unwrap().len();
+        assert_eq!(go(Params::new()), 1);
+        assert_eq!(go(Params::from([("ma".into(), 1.), ("ma_slow".into(), 50.)])), 0);
     }
     #[test]
     fn the_double_top_options() {
