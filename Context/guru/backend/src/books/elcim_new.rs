@@ -194,7 +194,7 @@ fn fb_div(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                 let back = d * x.c[i] > a.0;
                 let not_against = wk.at[i].is_some_and(|k| wcolor[k] as f64 != -d);
                 if !entered && cur.is_none() && i >= from && divergence && back && not_against && color[i] as f64 != -d {
-                    let stop = d * c.0 - d * tick(x);
+                    let stop = d * c.0 - d * x.dollars(i, tick(x));
                     cur = Some((made(d, i, x.c[i], "close"), stop));
                     entered = true;
                 }
@@ -250,7 +250,7 @@ fn fallen_angel(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         }
         let rising = k >= 1 && avg[k] > avg[k - 1];
         if cur.is_none() && i >= from && i < to && low <= peak * 0.1 && k >= low_week + 13 && rising {
-            let (px, stop) = (x.o[i + 1], low - tick(x));
+            let (px, stop) = (x.o[i + 1], low - x.dollars(i, tick(x)));
             // the order starts on the next day's open, the exits from that bar on
             let mut targets: Vec<f64> = vec![];
             for &h in highs.iter().rev() {
