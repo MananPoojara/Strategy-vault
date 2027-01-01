@@ -723,7 +723,7 @@ mod tests {
         Some(txt.lines().skip(1).filter_map(|l| {
             let f: Vec<&str> = l.split(',').collect();
             let n = |k: usize| f[k].parse::<f64>().unwrap();
-            (f[0] >= a && f[0] <= b).then(|| Row { ticker: "F".into(), date: f[0].into(), open: n(1), high: n(2), low: n(3), close: n(4), volume: None })
+            (f[0] >= a && f[0] <= b).then(|| Row { ticker: "FUT".into(), date: f[0].into(), open: n(1), high: n(2), low: n(3), close: n(4), volume: None })
         }).collect())
     }
     /// (closed trades, net USD after $100 per trade, winners) on a manual's own data, default parameters.
