@@ -315,6 +315,12 @@ pub fn tradable_check_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if let Some(home)=crate::books::gsfl::home(def.id).filter(|h| *h!=ticker) { // lane K1 (R4 #1211)
         return Some(Issue{status:"needs_data",note:format!("This card runs on {home} only, the ETF standing in for what the book trades; no result is published for {ticker}.")});
     }
+    if def.id=="fgsmc_util_yield" && ticker!="XLU" { // lane K1 (R4 #1192)
+        return Some(Issue{status:"needs_data",note:format!("This rule buys a utilities holding against bond yields and runs on XLU only; no result is published for {ticker}.")});
+    }
+    if def.id=="fgsmc_dca" && !matches!(ticker,"SPY"|"QQQ") {
+        return Some(Issue{status:"needs_data",note:format!("This monthly savings plan stands in for a growth fund on QQQ and SPY only; no result is published for {ticker}.")});
+    }
     if def.id=="cgtdd_put_call" && ticker!="SPY" && ticker!=crate::futures::SPX_TICKER {
         return Some(Issue{status:"needs_data",note:format!("Goslin's put/call rule times the US stock market, so it runs on the S&P 500 index and SPY only; no result is published for {ticker}.")});
     }
@@ -791,6 +797,7 @@ pub fn policy(def:&StrategyDef)->Policy {
         ("ats","ats_cbp")=>Some("Advanced Trading Strategies Chapter 11 filters US momentum stocks above USD 20. The executable min_price parameter is compared directly with INR stock prices; a local currency specification is missing."),
         ("ats","ats_15min_adx_breakout_equities")=>Some("Advanced Trading Strategies p.164 requires a US equity price above USD 40 and stock execution ticks. Comparing a literal min_price with INR prices or substituting a generic tick does not preserve this source rule."),
         ("p_tools_tactics","pvtt_key_buy")=>Some("Tools & Tactics Ch.14-15 use US stocks at $20-$40 with a 1/8 USD buy offset, 1/16 USD stop offsets and a $1 break-even rule. The runner's literal USD amounts do not establish an INR offset or the NSE tick."),
+        ("fgsmc","fgsmc_mom60"|"fgsmc_day30"|"fgsmc_stoch_pullback")=>Some("The Stock Market Course screens US stocks; this card runs on real US stocks only (R4 #1192)."),
         ("elcim","elcim_plan_a")=>Some("Trading Plan A (Come Into My Trading Room p.259) is for US stocks and is run on real US stocks only (R4 #1180)."),
         ("jbhsms","jbhsms_fri_mon")=>Some("Friday-Monday (Bernstein, Hot Stock Market Strategies ch.8): the entry penetration and the dollar stop are US amounts per share; no INR version is given."),
         _ if jb_g3_gap(def)=>Some("Hot Stock Market Strategies Tables 6.1-6.3 give the gap sizes and penetrations in US cents per share (IBM, EBAY). Cents cannot become rupees; no INR version is given."),
@@ -804,7 +811,7 @@ pub fn policy(def:&StrategyDef)->Policy {
 /// User decision 2026-10-21: stock rules whose only stock hold was the book's USD price filter run on US stocks
 /// (the filter is applied in USD as printed); Indian stocks stay held.
 pub fn usd_price_rule_on_us_stock(def:&StrategyDef,market:Market)->bool {
-    market==Market::UnitedStates && (matches!((def.book,def.id),("afactor","afactor_baseline"|"afactor_spx_down")|("r3r4","r3r4_lowprice"|"r3r4_lowprice_scale")) || jb_g3_gap(def) || cbp_us(def) || t2w_money_flow(def) || def.id=="jcmtt_high_fade" || def.id=="elcim_plan_a")
+    market==Market::UnitedStates && (matches!((def.book,def.id),("afactor","afactor_baseline"|"afactor_spx_down")|("r3r4","r3r4_lowprice"|"r3r4_lowprice_scale")) || jb_g3_gap(def) || cbp_us(def) || t2w_money_flow(def) || def.id=="jcmtt_high_fade" || def.id=="elcim_plan_a" || matches!(def.id,"fgsmc_mom60"|"fgsmc_day30"|"fgsmc_stoch_pullback"))
 }
 /// The R3/R4 Low Priced rules ARE the USD 1-15 band: they run on US stocks only (refusal text for every other instrument).
 pub const R3R4_LOWPRICE_HELD:&str="R3/R4 Low Priced Rules are defined by the stock closing above USD 1 and below USD 15: the dollar price band is the strategy itself, so it runs only on actual US stocks. It stays held on Indian stocks (an INR 1-15 band would be a different strategy, not the book's) and on indices/ETFs. No results are published.";
@@ -1423,6 +1430,9 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="lzlvr_resume_trend" {return stock("Leizman, Short-Term Trading, Long-Term Profits, Ch.6 Low-Volume Resume Trend (pdf pp.152-154): US stocks only (the point stops and increments are US dollar amounts); a daily set-up on actual stocks with point stops (the book prefers listed stocks under 200,000 shares a day, not applied, declared R4 #340); UNVERIFIED");} // lane K3 16 Dec 2026 D055490
     if def.id=="kpidb_inside_day" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Koppel, The Mentally Tough Online Trader, Part 3 inside-day breakout (pdf pp.202, 213, 221): the book trades stocks on daily bars; run on daily bars of an index, ETF or stock as a declared application (R4 #340); the book states no profit exit (close of the entry day is a labelled choice); UNVERIFIED");} // lane K3 16 Dec 2026 D054019
     if def.id=="hywkd_hint26" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Hoyle, The Game in Wall Street, Hint 26 weekday rule with the Hint 21 seasons (pp.69, 73): the book trades the big pool stocks; run on daily bars of an index, ETF or stock as a declared application (R4 #340); UNVERIFIED");} // lane K3 16 Dec 2026 D044672
+    if def.id=="fgsmc_dca" {return etf("Fontanills & Gentile, The Stock Market Course (pdf pp.111-113): monthly purchases of an aggressive growth fund, which is not held; QQQ and SPY stand in (declared adaptation, R4 #1192).");}
+    if def.id=="fgsmc_util_yield" {return etf("Fontanills & Gentile, The Stock Market Course (pdf p.124): utility stocks against bond yields; run on XLU against the 30-year Treasury yield (R4 #1192).");}
+    if matches!(def.id,"fgsmc_mom60"|"fgsmc_day30"|"fgsmc_stoch_pullback") {return stock("Fontanills & Gentile, The Stock Market Course (pdf pp.135, 374): screens of US stocks; run on real US stocks only (R4 #1192).");}
     if def.id=="vlpbs_buy_setup" {return stock("Velez, Strategies for Profiting on Every Trade, daily Pristine Buy Set-up (pp.22-25, 73-78, 91, 217-222): US stocks only (the 0.01 tick and the 0.625 gap are US dollar amounts, user mandate that dollar-amount rules are US only); a swing set-up on daily bars of actual stocks (the book screens stocks over $4 with over 1 million shares a day; the price file carries no such screen here, declared R4 #340); UNVERIFIED");} // lane K3 16 Dec 2026 D038123
     if def.id=="pptrw_ttt_weekly" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Piper, The Way to Trade, Ch.10 TTT weekly system (p.74): the book runs it on the FTSE 100 and S&P 500 weekly charts; run on weekly bars built from the daily bars of an index, ETF or stock as a declared application (R4 #340), the 50-point breakeven scaled to 1 percent of the entry price (#380); UNVERIFIED");} // lane K3 16 Dec 2026 D001010
     if def.id=="mgswng_bb2050" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Migliorino, Swing Trading, Ch.8 (p.53): Bollinger 20/50 band contacts on daily closes; the book runs Italian stocks, run on daily bars of an index, ETF or stock as a declared application (R4 #340); UNVERIFIED");} // lane K3 16 Dec 2026 D056792

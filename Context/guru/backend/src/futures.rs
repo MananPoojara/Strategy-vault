@@ -233,11 +233,13 @@ pub const INDEX_SERIES: &[(&str, &str)] = &[("$COMP", "NASDAQ_COMP"), ("$NYA", "
 /// Lane PG (14 Nov 2026): daily HIGHS of the three Dow averages for stad7_dow (STAD Vol 7 Dow Theory: Data2-4 new highs).
 /// $DJT mirrored by lane PG (SOURCES norgate-us-indices-20200908-pg); $DJI (PF) and $DJU (PB) were already mirrored.
 pub const INDEX_HIGHS: &[(&str, &str)] = &[("$DJI", "DJ_IND_HIGH"), ("$DJT", "DJ_TRANS_HIGH"), ("$DJU", "DJ_UTIL_HIGH"), ("$XAU", "XAU_HIGH")];
+/// Lane K1: index volume for fgsmc_nasdaq_share (a zero is a missing volume).
+pub const INDEX_VOLUMES: &[(&str, &str)] = &[("$COMP", "NASDAQ_VOL"), ("$NYA", "NYSE_VOL")];
 /// Lane K6: XAU lows, for the true range in Ruggiero GA rule 1909.
 pub const INDEX_LOWS: &[(&str, &str)] = &[("$XAU", "XAU_LOW")];
 pub fn load_index_highs(dir: &std::path::Path) -> BTreeMap<(String, String), BTreeMap<String, f64>> {
     let mut out = BTreeMap::new();
-    for ((file, name), column) in INDEX_HIGHS.iter().map(|x| (x, "High")).chain(INDEX_LOWS.iter().map(|x| (x, "Low"))) {
+    for ((file, name), column) in INDEX_HIGHS.iter().map(|x| (x, "High")).chain(INDEX_LOWS.iter().map(|x| (x, "Low"))).chain(INDEX_VOLUMES.iter().map(|x| (x, "Volume"))) {
         let Ok(text) = std::fs::read_to_string(dir.join(format!("{file}.csv"))).or_else(|_| std::fs::read_to_string(dir.with_file_name(ADDED_INDICES).join(format!("{file}.csv")))) else { eprintln!("warning: index {file} highs not loaded from {}", dir.display()); continue };
         let mut lines = text.lines();
         let head = crate::parse_csv_fields(lines.next().unwrap_or(""));
@@ -246,7 +248,7 @@ pub fn load_index_highs(dir: &std::path::Path) -> BTreeMap<(String, String), BTr
             let f = crate::parse_csv_fields(l);
             let d = f.get(di)?;
             let date = (d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit())).then(|| format!("{}-{}-{}", &d[..4], &d[4..6], &d[6..]))?;
-            Some((date, crate::parse_csv_number(f.get(hi)?).ok().filter(|v| v.is_finite())?))
+            Some((date, crate::parse_csv_number(f.get(hi)?).ok().filter(|v| v.is_finite() && *v > 0.)?))
         }).collect();
         println!("index {file} highs -> {name}: {} days", m.len());
         out.insert(("*".to_string(), name.to_string()), m);
