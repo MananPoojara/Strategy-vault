@@ -183,7 +183,7 @@ fn end_series(ctx:&Ctx,def:&StrategyDef,p:&Params)->Vec<String> {
     let pair=|a:&str,b:&str|vec![format!("PAIR.{a}.Close"),format!("PAIR.{b}.Close")];
     let kfat=|a:&str,b:&str|vec![books::kfatsp::key(a,"Close"),books::kfatsp::key(b,"Close")];
     match def.id {
-        "phbt_vix_bb"=>vol("Close"),
+        "phbt_vix_bb"|"phbt_vix_bb_macd"=>vol("Close"),
         "phbt_vix45_weekly"=>vol(if set("basis")>=0.5 {"Close"} else {"High"}),
         "aqfin_voting_pair"=>{let l=books::aqfin::PAIRS;let (a,b,_)=l[set("pair").round().clamp(0.,(l.len()-1) as f64) as usize];pair(a,b)}
         "kfat_stoch_pairs"=>{let (a,_,b,_)=books::kfatsp::PAIRS[books::kfatsp::pair_index(p)];kfat(a,b)}

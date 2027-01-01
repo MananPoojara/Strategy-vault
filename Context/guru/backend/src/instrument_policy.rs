@@ -312,8 +312,8 @@ pub const M3_DJI:&[&str]=&["acbff_rx15", "agtsic_p10", "atm01_bad_compromise", "
 /// The tradable-vs-cash refusals (#177 minutes, #179 daily). check() and readiness::check() decide this first, before any
 /// data-coverage check, so a withdrawn (rule, ticker) pair always shows this reason. Ticker routing only; no calculation.
 pub fn tradable_check_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
-    if let Some(home)=crate::books::gsfl::home(def.id).filter(|h| *h!=ticker) { // lane K1 (R4 #1211)
-        return Some(Issue{status:"needs_data",note:format!("This card runs on {home} only, the ETF standing in for what the book trades; no result is published for {ticker}.")});
+    if let Some(home)=crate::books::gsfl::home(def.id).filter(|h| !h.contains(&ticker)) { // lane K1 (R4 #1211)
+        return Some(Issue{status:"needs_data",note:format!("This card runs on {} only, the ETF standing in for what the book trades; no result is published for {ticker}.",home.join(", "))});
     }
     if def.id=="cgtdd_put_call" && ticker!="SPY" && ticker!=crate::futures::SPX_TICKER {
         return Some(Issue{status:"needs_data",note:format!("Goslin's put/call rule times the US stock market, so it runs on the S&P 500 index and SPY only; no result is published for {ticker}.")});
