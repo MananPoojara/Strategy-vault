@@ -1009,18 +1009,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             _ if id == "tdperl_rebo" => run_rebo(x, &b, g("k"), from, to),
             "tdperl_diff" => run_pattern(x, &b, u("hold").max(1), from, to, &|i| {
                 let down = |j: usize| b.c[j] < b.c[j - 1];
+                // differences of prices: float noise must not turn a tie into "larger"
+                let gt = |x: f64, y: f64| crate::connors::dm_gt(x, y, b.c[i]);
                 let hit = match u("pattern") {
                     1 => down(i) && b.c[i - 1] > b.c[i - 2],
                     2 => down(i) && b.c[i - 1] > b.c[i - 2] && down(i - 2) && down(i - 3),
                     _ if g("rule") >= 0.5 => {
                         // 1997: close - low (mirrored: high - close) against the day before
                         let d = |j: usize| b.c[j] - b.l[j];
-                        if g("side") >= 0.5 { b.c[i] > b.c[i - 1] && b.c[i - 1] > b.c[i - 2] && b.th[i] - b.c[i] < b.th[i - 1] - b.c[i - 1] }
-                        else { down(i) && down(i - 1) && d(i) > d(i - 1) }
+                        if g("side") >= 0.5 { b.c[i] > b.c[i - 1] && b.c[i - 1] > b.c[i - 2] && gt(b.th[i - 1] - b.c[i - 1], b.th[i] - b.c[i]) }
+                        else { down(i) && down(i - 1) && gt(d(i), d(i - 1)) }
                     }
                     _ => {
                         let (bp, sp) = (|j: usize| b.c[j] - b.tl[j], |j: usize| b.th[j] - b.c[j]);
-                        down(i) && down(i - 1) && bp(i) > bp(i - 1) && sp(i) < sp(i - 1)
+                        down(i) && down(i - 1) && gt(bp(i), bp(i - 1)) && gt(sp(i - 1), sp(i))
                     }
                 };
                 hit.then_some((b.c[i], "close"))

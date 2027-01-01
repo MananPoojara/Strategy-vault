@@ -130,12 +130,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Buy side (pdf 104-105): a recent low = the latest low below the days before and after it; go back to the last day with a still lower low (200 days, pdf 114); the highest high between is the Critical Price; levels = low + 0.382 / 0.618 of the difference, and the Magnet Price (that day's close). Sell side mirrored.",
             "E|Break of the 0.382 level by 2 ticks, qualified by any one of: a down close the day before; an open beyond the level with 2 ticks of follow-through; the level lying beyond yesterday's buying pressure (pdf 105-106, 113). Filled where the last condition is met.",
             "X|Target the next level (0.618 or the Magnet, whichever is nearer); else out at the first close back through 0.382. All three printed cancellations on the next day (pdf 113-114): open back through the level; open against and a close through the other side's level broken yesterday; no new extreme beyond the entry day's (out at that close)."],
-          "3 unstated choices: what a recent low is, trading the 0.382 level first, the close-back exit. One position at a time; a day that triggers both sides is skipped. No result printed."),
+          "4 unstated choices: what a recent low is, trading the 0.382 level first, the close-back exit, a day that triggers both sides is skipped. One position at a time. No result printed."),
         d("tdnmtt_abs_retrace", "TD Absolute Retracement: 0.618 x high to 0.382 x high", "Ch 5 · TD Retracements", "Long/Short", Live, &[
             "F|Levels from the highest high so far: x 0.618 and x 0.382; from the lowest low: x 1.382 and x 1.618. If the next day gaps away from the extreme, that day's close is used instead (pdf 114-119).",
             "E|A close through 0.618 x high (sold short) or 1.382 x low (bought), with the line qualifiers, at that close.",
             "X|Target 0.382 x high (1.618 x low); else out at the first close back through the entry level."],
-          "2 unstated choices: the high and low count from the first bar of our data, the close-back exit. Signals are few. No result printed."),
+          "3 unstated choices: the high and low count from the first bar of our data, the fill at that close, the close-back exit. Signals are few. No result printed."),
         d("tdnmtt_tdma1", "TD Moving Average I", "Ch 7 · TD moving averages", "Long/Short", Live, &[
             "F|A low above all 12 prior lows shows the 5-day average of lows for 4 days, that day included; a high below all 12 prior highs shows the average of highs (scan pp.136-137).",
             "E|A close through the shown average, confirmed by the next open beyond that level (Fig 7.1): down through the average of lows = short, up through the average of highs = long; filled at the confirming open [not printed].",
@@ -640,7 +640,8 @@ fn range_break(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         let j = i - 1;
         let extra = if c[j] > o[j] { h[j] } else if c[j] < o[j] { l[j] } else { c[j] };
         let half = (h[j] + l[j] + c[j] + extra) / 2.;
-        let d = if o[i] > half - l[j] { 1.0 } else if o[i] < half - h[j] { -1.0 } else { return None };
+        // an open on the level is not outside it; dm_gt keeps float noise from making a tie a signal
+        let d = if crate::connors::dm_gt(o[i], half - l[j], o[i]) { 1.0 } else if crate::connors::dm_gt(half - h[j], o[i], o[i]) { -1.0 } else { return None };
         Some(exit(entry(d, i, o[i], "open"), i, c[i], "close of the entry day"))
     }).collect()
 }
@@ -662,7 +663,7 @@ impl Side {
             else if o > level { o + t }
             else if level > demand { brk.max(demand + t) }
             else { return None };
-        (h >= at).then_some(at)
+        crate::connors::dm_ge(h, at, h).then_some(at) // a stop at exactly the high fills; float noise must not block it
     }
 }
 
