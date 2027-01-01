@@ -341,6 +341,8 @@ const NO_DATA: &[(&str, &str, &str, &[&str])] = &[
 ];
 
 pub const ABOVE50: &str = "SP500_PCT_ABOVE50";
+/// R4 #1056 (masmt p.93-94): the same count over 200 days.
+pub const ABOVE200: &str = "SP500_PCT_ABOVE200";
 
 /// Percent of the basket's stocks closing above their own n-day average, on days with at least `min` stocks counted.
 fn share_above(stocks: impl Iterator<Item = Vec<(String, f64)>>, n: usize, min: u32) -> std::collections::BTreeMap<String, f64> {
@@ -359,13 +361,13 @@ fn share_above(stocks: impl Iterator<Item = Vec<(String, f64)>>, n: usize, min: 
     count.into_iter().filter(|(_, v)| v.1 >= min).map(|(d, v)| (d, 100. * v.0 as f64 / v.1 as f64)).collect()
 }
 
-pub fn above50_series(cat: &crate::baskets::Catalogue) -> Option<std::collections::BTreeMap<String, f64>> {
+pub fn above_series(cat: &crate::baskets::Catalogue, n: usize) -> Option<std::collections::BTreeMap<String, f64>> {
     let members = cat.members("us_sp500_past");
     let stocks = members.iter().filter_map(|m| match cat.adjusted_rows(&m.key) {
         Ok(r) => Some(r.iter().map(|r| (r.date.clone(), r.close)).collect()),
-        Err(e) => { eprintln!("warning: {ABOVE50}: {} left out: {e}", m.key); None }
+        Err(e) => { eprintln!("warning: share above {n}-day average: {} left out: {e}", m.key); None }
     });
-    Some(share_above(stocks, 50, 100)).filter(|s| !s.is_empty())
+    Some(share_above(stocks, n, 100)).filter(|s| !s.is_empty())
 }
 
 fn above50(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {

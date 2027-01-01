@@ -8,7 +8,7 @@ use crate::intraday_ep::{day_bars, BarN, Fill};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak", "eltfl_common_gap", "eltfl_exhaustion_gap", "eltfl_half_back", "eltfl_nhnl_div", "eltfl_nhnl_flat", "eltfl_ad_div", "eltfl_head_shoulders", "eltfl_hs_failed", "eltfl_climax_retest", "eltfl_channel_return"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak", "eltfl_common_gap", "eltfl_exhaustion_gap", "eltfl_half_back", "eltfl_nhnl_div", "eltfl_nhnl_flat", "eltfl_ad_div", "eltfl_head_shoulders", "eltfl_hs_failed", "eltfl_climax_retest", "eltfl_channel_return", "eltfl_nhnl_cross", "eltfl_trin_div", "eltfl_obv_range", "eltfl_flat_channel", "eltfl_line_retest", "eltfl_rectangle", "eltfl_rsi_line", "eltfl_two_channels"];
 
 const BREAKOUT: &[&str] = &[
     "E|\"More cautious traders buy after an upside breakout and place a stop in the middle of a congestion area ... Reverse this procedure in downtrends.\" (p.79)",
@@ -144,6 +144,38 @@ const CLIMAX_RETEST: &[&str] = &[
     "E|\"If the market falls to a new low and the volume reaches a new high, that bottom is likely to be retested or exceeded. A 'climax bottom' is almost always retested on low volume, offering an excellent buying opportunity.\" (p.171)",
     "F|Low volume = at least 25 percent below the average of the past two weeks (p.171).",
     "X|Back at the top of the rally that followed the climax. No stop is printed.",
+];
+const NHNL_CROSS: &[&str] = &[
+    "E|\"If NH-NL stays negative for several months but then rallies above its centerline\", \"look for buying opportunities, using oscillators for precise timing\"; the reverse to short (p.200)",
+    "X|no exit is printed; closed when NH-NL returns to the other side of its centerline",
+];
+const TRIN_DIV: &[&str] = &[
+    "E|\"A bearish divergence between TRIN and the stock market gives a strong sell signal\"; \"A bullish divergence between TRIN and the stock market gives a strong buy signal\" (p.206)",
+    "X|no exit is printed; held until the opposite divergence",
+];
+const OBV_RANGE: &[&str] = &[
+    "E|\"When prices are in a trading range and OBV breaks out to a new high, it gives a buy signal\"; a new low, a signal to sell short (p.174)",
+    "X|no exit is printed; held until the opposite signal",
+];
+const FLAT_CHANNEL: &[&str] = &[
+    "E|\"When a channel is relatively flat, the market is almost always a good buy near the bottom of its trading channel\" (p.250)",
+    "X|\"and a good sell near the top\" (p.250)",
+];
+const LINE_RETEST: &[&str] = &[
+    "E|\"After a very steep uptrend is broken, prices often rally again\" and \"touch their old uptrendline from below\": \"a near-perfect shorting opportunity\"; reverse for downtrends (p.92)",
+    "X|no target is printed; a stop beyond the old high, or the opposite signal",
+];
+const RECTANGLE: &[&str] = &[
+    "E|\"buy at the lower boundary and sell short at the upper boundary. Oscillators can help you decide when prices are ready to reverse\" (p.109)",
+    "X|\"place your protective stop slightly below that rectangle\"; \"take profits at the first sign of a reversal\" (p.109)",
+];
+const RSI_LINE: &[&str] = &[
+    "E|\"When RSI breaks its downtrendline, place an order to buy above the price trendline\"; the reverse to sell short (p.166)",
+    "X|no exit is printed; held until the opposite order fills",
+];
+const TWO_CHANNELS: &[&str] = &[
+    "E|\"Go long when prices are rising from the bottom to the top of the channel on both weekly and daily charts\"; short when sinking on both (p.255)",
+    "X|no exit is printed; closed when the two charts stop agreeing",
 ];
 const GAP_DAY: &[&str] = &[
     "E|\"Savvy day-traders tend to sell short higher openings and buy lower openings\", \"only after indicators tell you that the force behind the opening gap has been spent\" (p.101)",
@@ -286,6 +318,22 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "p.105. Book prints no test results. Three unstated choices: the pattern as in the head-and-shoulders card; the breakout is a close beyond the head, traded at the next open; slightly below the top of the head is one tick. Only the stop closes the trade."),
         d("eltfl_climax_retest", "Buy the quiet retest of a climax bottom", "Sec 32 · Volume", "Long", Live, true, CLIMAX_RETEST,
           "p.171. Book prints no test results. Three unstated choices: new low and new volume high = of the past 20 days; a retest is a later day back down to the climax day's high or lower, in at the next open; out at the highest high between the climax and the retest. No stop is printed. Needs real volume."),
+        StrategyDef { needs_series: &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"], ..d("eltfl_nhnl_cross", "New High-New Low crosses its centerline after months on one side", "Sec 37 · New High-New Low Index", "Long/Short", Live, false, NHNL_CROSS,
+          "p.200, point 5, on NYSE new highs minus new lows. Three unstated choices: 'several months' is 60 trading days; the oscillator for timing is the 5-day Slow Stochastic %D, below 30 to buy and above 70 to short (one trade per crossing, at the next open); no exit is printed, so the trade is closed at the next open after NH-NL is back on the other side of zero. Such long one-sided spells are rare, so there are very few trades (SPY 2, QQQ none). Book prints no result.") },
+        StrategyDef { needs_series: &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"], ..d("eltfl_trin_div", "Traders' Index (TRIN) divergence", "Sec 38 · TRIN", "Long/Short", Live, false, TRIN_DIV,
+          "p.205-206, points 5 and 6. TRIN is the 13-day EMA of NYSE (advances / declines) / (advancing volume / declining volume), read upside down as the book plots it, against this instrument's highs and lows. Three unstated choices: a price low (high) is a bar beyond the 2 bars on each side; the trade is entered at the next open after the indicator ticks back up (down); it is held until the opposite divergence. The volume figures are blank for 20 Aug 2019, so the run ends on 19 Aug 2019. Book prints no result.") },
+        d("eltfl_obv_range", "On-Balance Volume breaks out while prices stay in a trading range", "Sec 34 · Volume", "Long/Short", Live, true, OBV_RANGE,
+          "p.174 point 3. Three unstated choices: a trading range is the breakout card's congestion area (the last 10 days, two separate days within 0.5% of the top and two of the bottom) with today's close still inside it, and an OBV new high or low is beyond those same 10 days; in at the next open; no exit is printed, so the trade is held until the opposite signal. With no stop a short can use up the whole account and the run ends there (NIFTY 50: 8 Feb 2000). Book prints no result."),
+        d("eltfl_flat_channel", "Flat channel: buy at the lower line, sell at the upper line", "Sec 45 · Channels", "Long/Short", Live, false, FLAT_CHANNEL,
+          "p.250, Appel's rule 1. Three unstated choices (the channel is the 13-day EMA with the width that holds 95% of the last 100 days, as on the other channel cards): flat = the average moved at most 1% in the last 10 days; 'near' = a limit at the previous day's line (the open if it opens beyond); no stop is printed and none is added, the trade is closed at the opposite line and reversed there if the channel is still flat. Nothing is closed on the entry day. Book prints no result."),
+        d("eltfl_line_retest", "Pullback to a broken steep trendline: short it from below (mirror: buy)", "Sec 21 · Trendlines", "Long/Short", Live, false, LINE_RETEST,
+          "p.92. Four unstated choices: a minor low (high) is a bar beyond the 3 bars on each side; 'very steep' is Figure 21-3's acceleration, the line through the last two minor lows being steeper than the one through the two before; the stop is one tick beyond the old high; (4) the pullback may come any number of days after the break, until a new high past the old one or a newer minor low (mirror: a new low or a newer minor high). The first close beyond the line is the break; the order is a limit at the line. No target is printed: a trade ends at its stop or on the opposite signal, so it can last years. With no target, a short can use up the account and the run then stops. Book prints no result."),
+        d("eltfl_rectangle", "Inside a rectangle: buy the lower boundary, short the upper, timed by Stochastic", "Sec 23 · Chart Patterns", "Long/Short", Live, false, RECTANGLE,
+          "p.109. Three unstated choices: the rectangle is the breakout card's congestion area (10 days, two separate days within 0.5% of each wall); the oscillator is the 5-day Slow Stochastic %D turning from below 30 (above 70) on a day that reaches the wall; profits are taken at the next open after %D first turns back. The stop is one tick outside the rectangle (printed). Entry at the next open. Book prints no result."),
+        d("eltfl_rsi_line", "RSI breaks its trendline: stop order beyond the price trendline", "Sec 31 · Relative Strength Index", "Long/Short", Live, false, RSI_LINE,
+          "p.166. Four unstated choices: 7-day RSI (the book's Figure 31-2); a minor high (low) is a bar beyond the 3 bars on each side, and a trendline runs through the last two; no exit is printed, so the trade is held until the opposite order fills; (4) the armed buy or sell order has no time limit and its level follows the newest price trendline, until it fills or the opposite order is armed. With no stop, a short can use up the account and the run then stops (NIFTY 50: 5 Feb 2007). Book prints no result."),
+        d("eltfl_two_channels", "Weekly and daily channels agree: long from the bottom toward the top, short the reverse", "Sec 45 · Channels", "Long/Short", Live, false, TWO_CHANNELS,
+          "p.255. Three unstated choices: both channels are the 13-bar EMA with the width that holds 95% of the last 100 bars; prices are 'rising from the bottom to the top' from a touch of the lower line until the upper line is touched; the trade is closed at the next open when the two charts stop agreeing. The weekly chart counts completed weeks only. Book prints no result."),
         d("eltfl_gap_day", "Day trade: fade the opening gap once its momentum turns, out at the previous day's high or low", "Day trading", "Long/Short", Live, false, GAP_DAY,
           "p.101, written for S&P 500 futures; run on SPY 1-minute bars. Printed: a gap is an opening outside the previous day's range; sell a higher opening and buy a lower one, only after indicators show its force is spent; the gap closes when price touches the previous day's high (low). Three unstated choices: 'force spent' is the first tick of the 5-minute MACD-Histogram (12, 26, 9) against the gap; entry at the open of the next 5-minute bar (no trade if the gap has closed by then); no stop is printed and none is added, so a trade that does not reach its target leaves at the day's last price. Book prints no result."),
         d("eltfl_channel_return", "Buy the return to the average after a channel breakout", "Sec 45 · Channels", "Long/Short", Live, false, CHANNEL_RETURN,
@@ -330,12 +378,20 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "eltfl_nhnl_div" => ("el_breadth", "Elder breadth", "NH-NL divergence"),
         "eltfl_nhnl_flat" => ("el_breadth", "Elder breadth", "NH-NL on a flat day"),
         "eltfl_ad_div" => ("el_breadth", "Elder breadth", "A/D divergence"),
+        "eltfl_nhnl_cross" => ("el_breadth", "Elder breadth", "NH-NL zero cross"),
+        "eltfl_trin_div" => ("el_breadth", "Elder breadth", "TRIN divergence"),
         "eltfl_head_shoulders" => ("el_patterns", "Elder chart patterns", "Head and shoulders"),
         "eltfl_hs_failed" => ("el_patterns", "Elder chart patterns", "Failed head and shoulders"),
         "eltfl_climax_retest" => ("el_volume", "Elder Volume", "Climax retest"),
         "eltfl_channel_return" => ("el_channel", "Elder channels", "Return to the average"),
         "eltfl_gap_day" => ("el_daytrade", "Elder day trade", "Fade the opening gap"),
         "eltfl_channels" => ("el_channel", "Elder channels", "Buy below the average"),
+        "eltfl_flat_channel" => ("el_channel", "Elder channels", "Flat channel, line to line"),
+        "eltfl_two_channels" => ("el_channel", "Elder channels", "Weekly and daily together"),
+        "eltfl_line_retest" => ("el_trendline", "Elder trendlines", "Pullback to a broken steep line"),
+        "eltfl_rectangle" => ("el_patterns", "Elder chart patterns", "Trade inside a rectangle"),
+        "eltfl_rsi_line" => ("el_tools_rsi", "Elder Relative Strength Index", "RSI trendline break"),
+        "eltfl_obv_range" => ("el_volume", "Elder Volume", "OBV breaks out of a price range"),
         "eltfl_sroc" | "eltfl_sroc_short" => ("eltfl_sroc", "Smoothed Rate of Change", if id == "eltfl_sroc" { "Long" } else { "Short (not testable)" }),
         "eltfl_elderray" | "eltfl_indicator_signals" | "eltfl_parabolic" => ("eltfl_tools", "Elder indicator signals", "Not testable"),
         _ => return None,
@@ -452,7 +508,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "eltfl_ad_div" => Some(vec![p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.)]),
         "eltfl_head_shoulders" | "eltfl_hs_failed" => Some(vec![p("k", "Bars on each side of a peak or trough", 2., 1., 5., 1.)]),
         "eltfl_climax_retest" => Some(vec![p("days", "Days for the new low and the new volume high", 20., 10., 60., 5.)]),
-        "eltfl_gap_day" => Some(vec![]),
+        "eltfl_gap_day" | "eltfl_two_channels" => Some(vec![]),
+        "eltfl_line_retest" | "eltfl_rsi_line" => Some(vec![p("k", "Bars on each side of a minor high or low", 3., 1., 5., 1.)]),
+        "eltfl_rectangle" => Some(vec![p("n", "Days of the rectangle", 10., 5., 60., 5.)]),
+        "eltfl_obv_range" => Some(vec![p("n", "Days of the trading range and of the OBV high or low", 10., 5., 60., 5.)]),
+        "eltfl_flat_channel" => Some(vec![p("flat", "Flat: the average moved at most this many percent in 10 days", 1., 0.25, 3., 0.25)]),
+        "eltfl_nhnl_cross" => Some(vec![p("months", "Days NH-NL must have stayed on one side before it crosses", 60., 20., 120., 10.)]),
+        "eltfl_trin_div" => Some(vec![p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.)]),
         "eltfl_channel_return" => Some(vec![
             p("ema", "Average days", 13., 5., 50., 1.),
             p("fit", "Days the channel width is fitted on", 100., 50., 200., 10.),
@@ -734,8 +796,9 @@ fn range_pos(x: &Ctx, n: usize) -> Vec<f64> {
 }
 
 /// Day t's channel half-width as a share of the EMA: the share that held `cover` percent of the `fit` days before t.
-fn channel_widths(x: &Ctx, e: &[f64], fit: usize, cover: f64) -> Vec<f64> {
-    let need: Vec<f64> = (0..e.len()).map(|i| (x.h[i] / e[i] - 1.0).max(1.0 - x.l[i] / e[i])).collect();
+fn channel_widths(x: &Ctx, e: &[f64], fit: usize, cover: f64) -> Vec<f64> { widths_of(&x.h, &x.l, e, fit, cover) }
+fn widths_of(h: &[f64], l: &[f64], e: &[f64], fit: usize, cover: f64) -> Vec<f64> {
+    let need: Vec<f64> = (0..e.len()).map(|i| (h[i] / e[i] - 1.0).max(1.0 - l[i] / e[i])).collect();
     let rank = ((fit as f64 * cover / 100.0).ceil() as usize).clamp(1, fit);
     (0..e.len()).map(|t| {
         if t < fit || need[t - fit..t].iter().any(|v| !v.is_finite()) { return f64::NAN; }
@@ -1199,6 +1262,209 @@ fn ema_dip(x: &Ctx, from: usize, to: usize, n: usize, near: f64, off: f64) -> Ve
     pos.done(to, x.c[to])
 }
 
+/// p.200 point 5: after `months` days on one side of zero NH-NL crosses over; the Slow Stochastic times one entry.
+fn nhnl_cross(x: &Ctx, from: usize, to: usize, s: &[f64], months: usize) -> Vec<Trade> {
+    let (_, sd) = slow_stoch(x, 5);
+    let mut sig = vec![None; s.len()];
+    let (mut side, mut run, mut armed) = (0.0, 0usize, 0.0);
+    for t in 0..s.len() {
+        if !s[t].is_finite() { (side, run, armed) = (0.0, 0, 0.0); continue; }
+        let now = if s[t] > 0.0 { 1.0 } else if s[t] < 0.0 { -1.0 } else { 0.0 };
+        if now != 0.0 {
+            if now != side {
+                armed = if side != 0.0 && run >= months { now } else { 0.0 };
+                (side, run) = (now, 0);
+            }
+            run += 1;
+        }
+        if armed > 0.0 && sd[t] < 30.0 || armed < 0.0 && sd[t] > 70.0 { sig[t] = Some(armed); armed = 0.0; }
+    }
+    flip(x, from, to, &|t| sig[t], &|t, d, _| d * s[t] < 0.0, "NH-NL back across its centerline")
+}
+
+/// p.174: OBV to a new n-day high (low) while the close is still inside the congestion area.
+fn obv_range(x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
+    let mut sum = 0.0;
+    let obv: Vec<f64> = (0..x.c.len()).map(|i| match x.r[i].volume {
+        Some(v) if v > 0.0 => { if i > 0 && x.c[i] != x.c[i - 1] { sum += v * (x.c[i] - x.c[i - 1]).signum(); } sum }
+        _ => f64::NAN,
+    }).collect();
+    let sig = |t: usize| {
+        let (top, bot) = congestion(x, t, n, 0.5)?;
+        let w = &obv[t - n..t];
+        if x.c[t] > top || x.c[t] < bot || !obv[t].is_finite() || w.iter().any(|v| !v.is_finite()) { return None; }
+        if w.iter().all(|&v| obv[t] > v) { Some(1.0) } else if w.iter().all(|&v| obv[t] < v) { Some(-1.0) } else { None }
+    };
+    flip(x, from, to, &sig, &|_, _, _| false, "")
+}
+
+/// p.250: limit orders at yesterday's channel lines while the average is flat.
+fn flat_channel(x: &Ctx, from: usize, to: usize, flat: f64) -> Vec<Trade> {
+    let e = ema(&x.c, 13);
+    let widths = channel_widths(x, &e, 100, 95.0);
+    let mut pos = crate::books::tselhs::Book::new();
+    for t in from.max(101)..=to {
+        let y = t - 1;
+        let w = widths[t];
+        if !w.is_finite() { continue; }
+        let (low, high) = (e[y] * (1.0 - w), e[y] * (1.0 + w));
+        let calm = (e[y] / e[y - 10] - 1.0).abs() <= flat;
+        // the fill at a line: the line, or the open if the day opens beyond it
+        let at = |d: f64| { let line = if d > 0.0 { low } else { high }; if d * (x.o[t] - line) < 0.0 { x.o[t] } else { line } };
+        let hit = |d: f64| if d > 0.0 { x.l[t] <= low } else { x.h[t] >= high };
+        let d = pos.side();
+        if d != 0.0 {
+            if hit(-d) {
+                if calm { pos.enter(-d, t, at(-d), "limit"); } else { pos.exit(t, at(-d), "opposite line"); }
+            }
+        } else if calm && hit(1.0) != hit(-1.0) {
+            // both lines in one day: the order inside the day is unknown, no new trade
+            let s = if hit(1.0) { 1.0 } else { -1.0 };
+            pos.enter(s, t, at(s), "limit");
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// Bars of `v` below (`low`) or above the `k` bars on each side, as (bar) list.
+fn minor(v: &[f64], k: usize, low: bool) -> Vec<usize> {
+    (k..v.len().saturating_sub(k)).filter(|&i| (i - k..=i + k).all(|j| j == i || if low { v[i] < v[j] } else { v[i] > v[j] })).collect()
+}
+fn on_line(v: &[f64], a: usize, b: usize, i: usize) -> f64 { v[a] + (v[b] - v[a]) / (b - a) as f64 * (i - a) as f64 }
+
+/// p.92: a steeper (accelerated) trendline is broken on a close; fade the first pullback to it.
+fn line_retest(x: &Ctx, from: usize, to: usize, k: usize, off: f64) -> Vec<Trade> {
+    let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
+    // chart 0: rising lows, short the retest; chart 1: the negated chart, long
+    let charts = [(-1.0, x.o.clone(), x.h.clone(), x.l.clone(), x.c.clone()), (1.0, neg(&x.o), neg(&x.l), neg(&x.h), neg(&x.c))];
+    let lows: Vec<Vec<usize>> = charts.iter().map(|c| minor(&c.3, k, true)).collect();
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut stop = f64::NAN;
+    let mut used = [None; 2];
+    for t in from.max(1)..=to {
+        let mut fills = vec![];
+        for (n, (side, o, h, l, c)) in charts.iter().enumerate() {
+            let known = lows[n].partition_point(|&i| i + k < t);
+            if known < 3 { continue; }
+            let (a, b, z) = (lows[n][known - 3], lows[n][known - 2], lows[n][known - 1]);
+            if used[n] == Some(z) || !(l[b] > l[a] && l[z] > l[b]) || (l[z] - l[b]) / (z - b) as f64 <= (l[b] - l[a]) / (b - a) as f64 { continue; }
+            let Some(br) = (z + 1..t).find(|&i| c[i] < on_line(l, b, z, i)) else { continue };
+            let top = h[b..=br].iter().copied().fold(f64::MIN, f64::max);
+            // a new high after the break ends the setup
+            if h[br + 1..t].iter().any(|&v| v > top) { continue; }
+            let line = on_line(l, b, z, t);
+            if h[t] < line { continue; }
+            used[n] = Some(z);
+            let px = o[t].max(line);
+            let s = top + x.dollars(t, off);
+            if px < s { fills.push((*side, -side * px, -side * s)); }
+        }
+        // both charts on one day: order inside the day unknown, no trade
+        if let [(d, px, s)] = fills[..] {
+            if pos.side() != d { pos.enter(d, t, px, "limit"); stop = s; }
+        }
+        let d = pos.side();
+        if d != 0.0 && if d > 0.0 { x.l[t] <= stop } else { x.h[t] >= stop } {
+            pos.exit(t, if d * (x.o[t] - stop) < 0.0 && pos.entry_bar() != Some(t) { x.o[t] } else { stop }, "protective stop");
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// p.109: trade between the walls of a congestion area on a Stochastic turn.
+fn rectangle(x: &Ctx, from: usize, to: usize, n: usize, off: f64) -> Vec<Trade> {
+    let (_, sd) = slow_stoch(x, 5);
+    let mut pos = crate::books::tselhs::Book::new();
+    let (mut order, mut leave, mut stop): (Option<(f64, f64)>, bool, f64) = (None, false, f64::NAN);
+    for t in from.max(n + 1)..=to {
+        if std::mem::take(&mut leave) { pos.exit_next(t, x.o[t], "first turn of the Stochastic"); }
+        if let Some((d, s)) = order.take() {
+            if d * (x.o[t] - s) > 0.0 { pos.enter(d, t, x.o[t], "next open"); stop = s; }
+        }
+        let d = pos.side();
+        if d != 0.0 && if d > 0.0 { x.l[t] <= stop } else { x.h[t] >= stop } {
+            pos.exit(t, if d * (x.o[t] - stop) < 0.0 { x.o[t] } else { stop }, "protective stop");
+        }
+        if t == to { break; }
+        let d = pos.side();
+        if d != 0.0 {
+            leave = d * (sd[t] - sd[t - 1]) < 0.0;
+        } else if let Some((top, bot)) = congestion(x, t, n, 0.5) {
+            if x.c[t] > top || x.c[t] < bot { continue; }
+            if x.l[t] <= bot * 1.005 && sd[t - 1] < 30.0 && sd[t] > sd[t - 1] { order = Some((1.0, bot - x.dollars(t, off))); }
+            else if x.h[t] >= top * 0.995 && sd[t - 1] > 70.0 && sd[t] < sd[t - 1] { order = Some((-1.0, top + x.dollars(t, off))); }
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// p.166: after an RSI trendline break, a stop order beyond the price trendline.
+fn rsi_line(x: &Ctx, from: usize, to: usize, k: usize, off: f64) -> Vec<Trade> {
+    let r = crate::connors::rsi(&x.c, 7);
+    let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<f64>>();
+    // chart 0: falling highs, buy; chart 1: negated, sell short
+    let charts = [(1.0, x.o.clone(), x.h.clone(), x.c.clone(), r.clone()), (-1.0, neg(&x.o), neg(&x.l), neg(&x.c), neg(&r))];
+    let peaks: Vec<(Vec<usize>, Vec<usize>)> = charts.iter().map(|c| (minor(&c.2, k, false), minor(&c.4, k, false))).collect();
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut armed = [false; 2];
+    // the last two peaks known at the close of t, if they fall
+    let falling_pair = |p: &[usize], v: &[f64], t: usize| {
+        let known = p.partition_point(|&i| i + k <= t);
+        (known >= 2).then(|| (p[known - 2], p[known - 1])).filter(|&(a, b)| v[b] < v[a])
+    };
+    for t in from.max(8)..=to {
+        let mut fills = vec![];
+        for (n, (side, o, h, _, _)) in charts.iter().enumerate() {
+            if !armed[n] { continue; }
+            let Some((a, b)) = falling_pair(&peaks[n].0, h, t - 1) else { continue };
+            let level = on_line(h, a, b, t) + x.dollars(t, off);
+            if h[t] >= level { fills.push((n, *side, side * o[t].max(level))); }
+        }
+        if let [(n, d, px)] = fills[..] {
+            armed[n] = false;
+            if pos.side() != d { pos.enter(d, t, px, "stop"); }
+        }
+        for (n, (_, _, h, c, ind)) in charts.iter().enumerate() {
+            let Some((a, b)) = falling_pair(&peaks[n].1, ind, t - 1) else { continue };
+            let broke = ind[t] > on_line(ind, a, b, t) && ind[t - 1] <= on_line(ind, a, b, t - 1);
+            if !broke { continue; }
+            let Some((pa, pb)) = falling_pair(&peaks[n].0, h, t) else { continue };
+            if c[t] < on_line(h, pa, pb, t) { armed[n] = true; armed[1 - n] = false; }
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// +1 from a touch of the lower channel line until the upper one is touched, -1 the reverse.
+fn channel_leg(h: &[f64], l: &[f64], c: &[f64]) -> Vec<f64> {
+    let e = ema(c, 13);
+    let w = widths_of(h, l, &e, 100, 95.0);
+    let mut leg = 0.0;
+    (0..c.len()).map(|t| {
+        if t > 0 && w[t].is_finite() {
+            let (down, up) = (l[t] <= e[t - 1] * (1.0 - w[t]), h[t] >= e[t - 1] * (1.0 + w[t]));
+            if down != up { leg = if down { 1.0 } else { -1.0 }; }
+        }
+        leg
+    }).collect()
+}
+
+/// p.255: both the weekly and the daily chart on the same leg of their channels.
+fn two_channels(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let wk = weekly(x);
+    let (mut wh, mut wl) = (vec![f64::MIN; wk.close.len()], vec![f64::MAX; wk.close.len()]);
+    let mut i = 0;
+    for t in 0..x.c.len() {
+        if i < wk.close.len() {
+            (wh[i], wl[i]) = (wh[i].max(x.h[t]), wl[i].min(x.l[t]));
+            if wk.at[t] == Some(i) { i += 1; }
+        }
+    }
+    let (week, day) = (channel_leg(&wh, &wl, &wk.close), channel_leg(&x.h, &x.l, &x.c));
+    let agree = |t: usize| wk.at[t].map_or(0.0, |w| if week[w] == day[t] { day[t] } else { 0.0 });
+    flip(x, from, to, &|t| Some(agree(t)).filter(|&s| s != 0.0), &|t, d, _| agree(t) != d, "the two charts no longer agree")
+}
+
 /// p.101: fade an opening outside yesterday's range after the 5-minute MACD-Histogram ticks against it; target yesterday's high or low.
 fn gap_day(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let mut out = vec![];
@@ -1368,6 +1634,24 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let line: Vec<f64> = a.iter().zip(d).map(|(a, d)| if (a - d).is_finite() { sum += a - d; sum } else { f64::NAN }).collect();
             Some(diverge(x, from, to, &line, u("k"), None, None))
         }
+        "eltfl_nhnl_cross" => {
+            let (Some(nh), Some(nl)) = (x.series("NYSE_NEW_HIGHS"), x.series("NYSE_NEW_LOWS")) else { return Some(vec![]) };
+            let s: Vec<f64> = nh.iter().zip(nl).map(|(a, b)| a - b).collect();
+            Some(nhnl_cross(x, from, to, &s, u("months")))
+        }
+        "eltfl_trin_div" => {
+            let (Some(a), Some(d), Some(av), Some(dv)) = (x.series("NYSE_ADV_DEC.Advances"), x.series("NYSE_ADV_DEC.Declines"), x.series("NYSE_ADV_DEC.AdvVolume"), x.series("NYSE_ADV_DEC.DecVolume")) else { return Some(vec![]) };
+            let trin: Vec<f64> = (0..a.len()).map(|i| (a[i] / d[i]) / (av[i] / dv[i])).collect();
+            // p.205: plotted upside down, so a "lower peak" is a higher TRIN
+            let line: Vec<f64> = ema(&trin, 13).iter().map(|v| -v).collect();
+            Some(diverge(x, from, to, &line, u("k"), None, None))
+        }
+        "eltfl_obv_range" => Some(obv_range(x, from, to, u("n"))),
+        "eltfl_flat_channel" => Some(flat_channel(x, from, to, g("flat") / 100.0)),
+        "eltfl_line_retest" => Some(line_retest(x, from, to, u("k"), tick(x))),
+        "eltfl_rectangle" => Some(rectangle(x, from, to, u("n"), tick(x))),
+        "eltfl_rsi_line" => Some(rsi_line(x, from, to, u("k"), tick(x))),
+        "eltfl_two_channels" => Some(two_channels(x, from, to)),
         "eltfl_head_shoulders" => Some(head_shoulders(x, from, to, u("k"))),
         "eltfl_hs_failed" => Some(hs_failed(x, from, to, u("k"), tick(x))),
         "eltfl_climax_retest" => Some(climax_retest(x, from, to, u("days"))),
