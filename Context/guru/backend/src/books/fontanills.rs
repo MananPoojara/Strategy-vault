@@ -651,12 +651,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "fgsmc_stoch_pullback" => { // lane K1 (R4 #1192)
             let (n, recent) = (ni("n", 14.), ni("recent", 63.));
+            // rounded so that an exact tie (%K = %D, %K = 20) is not decided by float noise
+            let tie = |v: f64| (v * 1e9).round() / 1e9;
             let k: Vec<f64> = (0..c.len()).map(|i| {
                 if i + 1 < n { return f64::NAN; }
                 let (hh, ll) = (h[i + 1 - n..=i].iter().fold(f64::MIN, |a, &z| a.max(z)), l[i + 1 - n..=i].iter().fold(f64::MAX, |a, &z| a.min(z)));
-                if hh > ll { 100. * (c[i] - ll) / (hh - ll) } else { f64::NAN }
+                if hh > ll { tie(100. * (c[i] - ll) / (hh - ll)) } else { f64::NAN }
             }).collect();
-            let d: Vec<f64> = (0..c.len()).map(|i| if i >= 2 { (k[i] + k[i - 1] + k[i - 2]) / 3. } else { f64::NAN }).collect();
+            let d: Vec<f64> = (0..c.len()).map(|i| if i >= 2 { tie((k[i] + k[i - 1] + k[i - 2]) / 3.) } else { f64::NAN }).collect();
             let ma = sma(c, 200);
             let mut support = f64::NAN;
             for i in from.max(251)..to {
