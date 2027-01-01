@@ -871,12 +871,11 @@ fn spring(x: &Ctx, from: usize, to: usize, pct: f64, open_base: bool) -> Vec<Tra
         if !(2..=4).all(|k| r < range(i - k)) { continue; }
         let base = if open_base { o[i] } else { c[i - 1] };
         let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
-        let s = crate::fut1::minute_shift(&x.r[i].date); // futures minutes are raw, the daily bars back-adjusted
-        let lv = [Level { up: true, px: base + pct * r - s }, Level { up: false, px: base - pct * r - s }];
+        let lv = [Level { up: true, px: base + pct * r }, Level { up: false, px: base - pct * r }];
         let Touch::Hit { k, bar, px } = first_touch(&m, 0, &lv) else { continue };
         let mut fill = |k: usize, bar: usize, px: f64| {
             book.at_touch(&x.r[i].ticker, &m[bar], px);
-            book.enter(if k == 0 { 1.0 } else { -1.0 }, i, px + s, "stop", "opposite signal");
+            book.enter(if k == 0 { 1.0 } else { -1.0 }, i, px, "stop", "opposite signal");
         };
         fill(k, bar, px);
         // the other stop stays live: reached later the same day it is the opposite signal
