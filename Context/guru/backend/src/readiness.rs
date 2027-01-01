@@ -840,6 +840,8 @@ pub fn check_basket(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Pa
     }
     // atm00_fourplay: sized on the multi-unit account since lane K44 (books::units); the former calculation_unavailable hold is gone
     if def.id=="tdperl_rebo" && p.get("path").is_some_and(|v|*v<0.5) {return issue("needs_data","REBO requires source-supported stop/reversal sequencing. Daily OHLC cannot order both touched stop levels, and the current runner's one-reversal-per-day/skip-both-hit choices are not established by the reviewed source. Intraday execution evidence is required; no modeled path is published as fact.");}
+    // #240: run on daily bars, these settings meet both REBO levels on 4-36 % of days (qualifier=1 alone never does)
+    if def.id=="tdperl_rebo" && ["base","range","fade"].iter().any(|k|p.get(*k).is_some_and(|v|*v>=0.5)) {return issue("needs_data","These REBO settings (base, range, fade) run on daily bars, where both levels often trade on the same day and the order is unknown. No result is published.");}
     if def.id=="ss_turtle_soup" {return issue("needs_data","Turtle Soup's recovery entry must follow the new low/high break. The current daily-bar runner uses final extrema to qualify entry and set its stop without establishing that sequence. Intraday or source-supported causal execution data is required.");}
     if def.id.starts_with("ss_study_") && p.get("overlap").is_some_and(|v|*v>0.) {return issue("calculation_unavailable","Overlapping study observations are not a sequential single-position account. Portfolio sizing and overlapping mark-to-market accounting are unsupported; equity, risk statistics and optimization are withheld in overlap mode.");}
     let usd_stock=ctx.native_market.is_some_and(|m|crate::instrument_policy::usd_price_rule_on_us_stock(def,m));
@@ -1094,6 +1096,14 @@ const STRUCTURAL_PROBE:&[&str]=&["atm03_cmo_srsi","cov_tf_mechanica_89_13","cov_
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn rebo_daily_settings_with_unknown_order_are_refused() {
+        let r=rows();let ctx=Ctx::new(&r,&r,&[]);
+        let def=books::tdperl::catalogue().into_iter().find(|d|d.id=="tdperl_rebo").unwrap();
+        for k in ["base","range","fade"] {
+            assert!(check(&ctx,&def,0,4,&Params::from([(k.to_string(),1.0)])).unwrap().note.contains("order is unknown"),"{k}");
+        }
+    }
     #[test]
     fn four_burns_requires_real_valid_prior_history_without_shortening_it() {
         let mut bars:Vec<Row>=(0..450).map(|i|Row{ticker:"AAPL".into(),date:format!("{i:04}"),open:100.,high:101.,low:99.,close:100.,volume:None}).collect();
