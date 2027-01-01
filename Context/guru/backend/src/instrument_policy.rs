@@ -461,7 +461,7 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
 /// Option rules run on the real monthly-option chain of the underlying (src/options.rs): NSE index options from the
 /// F&O bhavcopy (NIFTY 2001-2026, BANKNIFTY 2005-2026) and SPY/QQQ/IWM options (2008/2011-2025). Each id runs only where
 /// its rule can be priced. Evidence: data-survey/PHASE2-REPORT.md.
-pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"kltmv"|"fgsmc"|"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"mtpos"|"wolfhf"|"optecp"|"leglien"|"elcim"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"rubpi"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98"|"fgtofd"|"bobb"|"fontanills_tocw"|"mcmil"|"ats"|"skmi"|"lovfx")}
+pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"kltmv"|"fgsmc"|"oiss"|"otvt"|"ccl08"|"mahrs"|"gmsmc"|"rhoads"|"mtpos"|"wolfhf"|"optecp"|"leglien"|"elcim"|"elsss"|"javivol"|"sdwcs"|"tywew"|"rvsw"|"rubpi"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98"|"fgtofd"|"bobb"|"fontanills_tocw"|"mcmil"|"ats"|"skmi"|"lovfx")}
 pub fn options_tickers(id:&str)->&'static [&'static str] {
     match id {
         "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"gmsmc_put_call"|"sdwcs_put_spread"|"sdwcs_call_spread"|"fontanills_jobs_straddle"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
@@ -474,6 +474,7 @@ pub fn options_tickers(id:&str)->&'static [&'static str] {
         "mtpos_collar"|"mtpos_covered_straddle"|"mtpos_covered_spread"=>&["SPY","QQQ","IWM"], // lane K2 (R4 #1293): ETFs stand in for the book's single stocks
         "optecp_protective_put"=>&["IWM"], // lane K2: the Russell 2000 fund and its puts stand in for the index (declared, R4 #340)
         "elcim_naked_write" | "elcim_reversal_put"=>&["SPY","QQQ","IWM"], // lane K6 (R4 #1180)
+        "elsss_put_write"=>&["SPY","QQQ","IWM"], // lane K6 (R4 #1188)
         "rvsw_long_tail_put"=>&["SPY","QQQ","IWM"], // lane K6 (R4 #1055): no single-stock options held
         "tywew_naked_put"|"tywew_credit_spread"|"ccl08_weekly_rsi_options"|"mahrs_covered_calls"|"ccl08_quick_scalp"|"fotol_covered_call"|"fotol_monthend_call"
             |"hfm_und"|"hfm_und_long"|"hfm_und_short"|"otvt_diz_short_strangle"|"fgtofd_butterfly"|"bobb_m1_straddle"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // hfm_und: lane K34, close fills only; otvt_diz: lane K54
@@ -876,13 +877,14 @@ fn schwager_policy(def:&StrategyDef)->Option<Policy> {
 // ---------------------------------------------------------------- Elder (eltfl, elcim) 2026-10-23
 // Admission only for the ids in each module's REVIEWED list (authors/elder/admission/SOURCE-CONTRACT.md); kept in one block to merge.
 pub fn elder_reviewed(def:&StrategyDef)->bool {
-    use crate::books::{eltfl,elcim};
-    match def.book {"eltfl"=>eltfl::REVIEWED.contains(&def.id),"elcim"=>elcim::REVIEWED.contains(&def.id),_=>false}
+    use crate::books::{eltfl,elcim,elsss_cards};
+    match def.book {"eltfl"=>eltfl::REVIEWED.contains(&def.id),"elcim"=>elcim::REVIEWED.contains(&def.id),"elsss"=>elsss_cards::REVIEWED.contains(&def.id),_=>false}
 }
 const ELDER_LABEL:&str="Alexander Elder shows these rules on futures and stock charts (gold, the Nikkei, US stocks); index, ETF and stock runs (US and India) are a declared application, not the author's test. Weekly bars are calendar weeks built from the daily bars. One tick is the instrument's real tick (0.01 in the US, 0.05 on NSE). Force Index needs volume: windows without volume show a data message. Cash-index shorts are hypothetical. Elder prints no test results.";
 fn elder_policy(def:&StrategyDef)->Option<Policy> {
     if !elder_reviewed(def) {return None;}
     let basis=match def.book {
+        "elsss"=>"Elder, Sell and Sell Short (2008) p.67-68: buy below weekly value once the average flattens, target the value zone (his example is a US stock; R4 #1188).",
         "eltfl" if def.id=="eltfl_adx_wake"=>"Elder, Directional System ADX wake-up (Spanish edition, Vivir del trading, PDF p.172-173). No independent reference ledger and no printed result; unverified.",
         "eltfl" if def.id=="eltfl_ema_dip"=>"Elder, Trading for a Living (1993) p.125-126: trade from the side of the 13-day EMA slope, buy the dip to (sell the rally to) the average, stop beyond the latest minor low or high, break-even after a close beyond the average. No independent printed result; unverified.",
         "eltfl" if def.id=="eltfl_trendline_channel"||def.id=="eltfl_channel_quarter"=>"Elder, Trading for a Living (1993) p.92-93: buy at the rising trendline (or in the lower quarter of the channel), target at the parallel channel line, out on a close beyond the trendline; mirrored in downtrends. The minor points are a declared rule; the book draws lines by eye. No independent printed result; unverified.",
@@ -1339,6 +1341,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if crate::books::cmtl2::RULES_1027.contains(&def.id) && def.id!="cmtl2_ad_ratio_fade" {let mut p=requirement("index_or_etf",&["index","etf"],"CMT Level II trading rules (R4 #1027): the book shows them on futures and index charts; run on indexes and funds, a declared adaptation; UNVERIFIED");p.market_adaptation=true;return p;} // lane K4
     if def.id=="cmtl2_ad_ratio_fade" {let mut p=requirement("index_or_etf",&["index","etf"],"CMT Level II, Connors advance/decline ratio (p.519): NYSE breadth traded on the S&P 500; UNVERIFIED");p.market_adaptation=true;return p;} // lane K4
     if crate::books::cmtl2::CARDS.contains(&def.id) {let mut p=requirement("index_or_etf",&["index","etf"],crate::books::cmtl2::BASIS);p.market_adaptation=true;return p;} // lane K1 R4 #1022
+    if def.id==crate::books::elsss::NH_ID {let mut p=requirement("index_or_etf",&["index","etf"],"Elder, Sell and Sell Short (2008) p.21: US new highs minus new lows against the S&P 500 (R4 #1188).");p.market_adaptation=true;return p;}
     if def.book==crate::books::cmtl2::BOOK {let mut p=requirement("index_or_etf",&["index","etf"],"CMT Level II rules on a major index (Woodshedder ROC method; R4 #1005: Ned Davis stochastic, breadth thrust, Force Index spike): run on index and ETF closes, India indices as a declared adaptation (R4 #340); UNVERIFIED");p.market_adaptation=true;return p;} // lane K1 catalogue-1214 D041908
     if def.id=="tywew_ema15_30" {return etf("Kraft, Trade Your Way to Wealth, Chapter 8 p.114: the 15-day / 30-day exponential average crossover is described on the QQQQ ETF (and ETFs generally); run on the actual QQQ ETF only; UNVERIFIED");} // lane K2 D058172
     if def.book==crate::books::itcwb::BOOK {return etf("Index Trading Course Workbook p.119: the DIA Monthly Expiration System trades the DIA ETF (the Dow Jones Industrials ETF) and reads the Dow index close; run on the actual DIA ETF only; UNVERIFIED");} // lane K2 D056918
@@ -1938,6 +1941,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}
     // lane K1, R4 #1022: US data against the S&P 500; the earnings yield needs the index level itself
     if crate::books::cmtl2::CARDS.contains(&def.id) && (native_stock || !(ticker=="SPX" || (ticker=="SPY" && def.id!="cmtl2_earnings_yield_rates"))) {return Some(Issue{status:"needs_data",note:format!("This CMT Level II indicator reads US market data against the S&P 500 (the earnings-yield rule needs the index itself); {ticker} is not offered.")});}
+    if def.id==crate::books::elsss::NH_ID && (native_stock || !matches!(ticker,"SPX"|"SPY")) {return Some(Issue{status:"needs_data",note:format!("This rule reads US new highs and new lows against the S&P 500; {ticker} is not offered.")});}
     if def.book=="apta" && def.id=="apta_nhnl" && (ticker!="SPX" || native_stock) {return Some(Issue{status:"needs_data",note:"This local Appel application requires the actual SPX index context and NYSE new-high/new-low counts; no other instrument is admitted.".into()});}
     // R4 #893 (7): these two had no futures route, and the cash admission gives them none
     if crate::futures::is_dual(def.id) && crate::futures::is_futures(ticker) && !matches!(def.id,"tywew_ema15_30"|"winston_ma15m") {return None;} // R4 #367 (2): futures contract admitted; readiness (futures::home) keeps it to the book's own market
