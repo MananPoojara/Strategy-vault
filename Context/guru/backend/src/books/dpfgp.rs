@@ -38,43 +38,43 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"use an arithmetic box size which is 1 % of the range of OBV values\"; 3-box reversal (p.382 of the file)",
             "E|The buy signal on the OBV chart, \"analysed and interpreted in exactly the same way as any other Point and Figure chart\" (p.382); here the double-top buy (an X column passes the previous X column)",
             "X|\"take profits or sell on the first OBV sell signal\" (R4 #1190, p.382): the double-bottom sell"],
-        notes: "Readings the book does not state: the 1 % box is taken from the OBV range of the last 250 days (option span) and the chart is redrawn from that window each day; the buy signal is the double top (the page also shows a broken down trend line and a triple top); fills at the next open. Long only; the adding on later double tops is not run.", claim: None },
+        notes: "[3 counted unstated choices (R4 #1190); UNVERIFIED] Readings the book does not state: the 1 % box is taken from the OBV range of the last 250 days (option span) and the chart is redrawn from that window each day; the buy signal is the double top (the page also shows a broken down trend line and a triple top); fills at the next open. Long only; the adding on later double tops is not run.", claim: None },
     StrategyDef { id: SEMI, name: "du Plessis: 1-box semi-catapult, the breakout of a sideways pattern in an uptrend", group: "du Plessis · Point and Figure", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|1-box reversal log chart with the one-step-back: a reversal of one box shares the column when the column holds a single box (pp.96-98)",
             "E|Buy when an X breaks above the highest X of a sideways pattern entered from below (pp.155-157)",
             "X|Shallow pattern (\"perhaps 2 to 4 boxes deep\"): stop one box below the low of the pattern; deep pattern: one box below the pivot row, the row with most filled boxes (p.365). In profit: the mirror-image sell signal"],
-        notes: "Readings the book does not state: chart of closes only, dealt at the next open; box 1 %; a pattern is at least 3 columns wide (the printed 3-column example); shallow means up to 4 boxes; the pattern under the resistance starts at the column that first set it; exit in profit on the mirror-image sell. Long only.", claim: None },
+        notes: "[4 counted unstated choices (R4 #1190); UNVERIFIED, no tested result printed] (1) a pattern is at least 3 columns wide (the simple 3-column example, p.157); (2) shallow means up to 4 boxes; (3) exit in profit on the mirror-image sell; (4) dealt at the next open. Chart of closes, box 1 % (pp.397, 534). The pattern under the resistance starts at the column that first set it, and is entered from below (a continuation). Long only.", claim: None },
     StrategyDef { id: FUL, name: "du Plessis: 1-box fulcrum bottom, the catapult out of a base after a fall", group: "du Plessis · Point and Figure", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|1-box reversal log chart with the one-step-back: a reversal of one box shares the column when the column holds a single box (pp.96-98)",
             "E|After a fall into the congestion, buy when an X exceeds the highest X within it (pp.201-205); the fall is at least the pattern's height",
-            "X|Shallow pattern (\"perhaps 2 to 4 boxes deep\"): stop one box below the low of the pattern; deep pattern: one box below the pivot row, the row with most filled boxes (p.365). In profit: the mirror-image sell signal"],
-        notes: "Readings the book does not state: chart of closes only, dealt at the next open; box 1 %; a pattern is at least 3 columns wide (the printed 3-column example); shallow means up to 4 boxes; the pattern under the resistance starts at the column that first set it; exit in profit on the mirror-image sell. Long only.", claim: None },
+            "X|Stop one box below the pivot row, the row with most filled boxes (p.365, fulcrum bottoms). In profit: the mirror-image sell signal"],
+        notes: "[4 counted unstated choices (R4 #1190); UNVERIFIED, no tested result printed] (1) a pattern is at least 3 columns wide; (2) the fall into the congestion is at least the pattern's height; (3) exit in profit on the mirror-image sell; (4) dealt at the next open. Chart of closes, box 1 % (pp.397, 534). The pattern under the resistance starts at the column that first set it. Long only.", claim: None },
     StrategyDef { id: ROLL, name: "du Plessis: 3-box log chart re-optimised every month on the past year, double-top buy, double-bottom sell", group: "du Plessis · Point and Figure", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"3-box reversal charts only. Log scale charts only. Box size range from 0.5% to 5% ... Test using close only and the high/low construction methods\" over one year, moved forward a month at a time (pp.394-397)",
             "E|\"Buy on first occurrence of a double-top buy signal. Ignore any subsequent double-top buys.\" (p.394)",
             "X|\"Sell on first occurrence of a double-bottom sell\"; 1.5% commission a side in the test, and \"you must exclude any unrealised profit or loss\" (pp.394, 397)"],
-        notes: "Readings the book does not state: the year is 250 days and the chart is re-chosen at the first day of each month; the test sums percent returns at closes; equal results keep the smaller box, close-only first; no trade in a month when no box closed a trade; an open trade stays and waits for the sell of the new chart; dealt at the next open. The book also allows choosing weekly or daily.", claim: None },
+        notes: "[4 counted unstated choices (R4 #1190); UNVERIFIED] Readings the book does not state: the year is 250 days and the chart is re-chosen at the first day of each month; the test sums percent returns at the printed middle price; equal results keep the smaller box, close-only first; no trade in a month when no box closed a trade; an open trade stays and waits for the sell of the new chart; dealt at the next open. The book also allows choosing weekly or daily.", claim: None },
     StrategyDef { id: BP, name: "du Plessis: double-top buy in an S&P 500 stock while the Bullish Percent chart is on a buy signal and in X's", group: "du Plessis · Point and Figure", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[super::pnf::BULL], book: BOOK,
         rules: &[
-            "F|Bullish Percent: the share of index members whose last point-and-figure signal is a buy, itself drawn as a 3-box chart (p.425)",
+            "F|Bullish Percent: the share of index members whose last point-and-figure signal is a buy, itself drawn as a 1 point x 3 chart (pp.424-425)",
             "E|\"A double-top buy on the bullish percent chart is a signal to look for buying opportunities within the constituents of the index.\" A reversal into O's stops buying; a reversal back into X's resumes it (p.425)",
             "X|\"close long positions\" when the column of O's falls below the previous column of O's (p.425)"],
-        notes: "Readings the book does not state: the share is bought on a double-top buy of its own close-only chart (log boxes, 3-box); that chart uses the same box as the members' charts behind the Bullish Percent (2 percent; the book shows 1 and 2); it is also sold on its own double-bottom sell; dealt at the next open. The level on the 0 to 100 scale (below 30, above 70) is left to risk judgement and not run; no shorts. Today's members only (survivorship).", claim: None }]
+        notes: "[4 counted unstated choices (R4 #1190); UNVERIFIED] Readings the book does not state: the share is bought on a double-top buy of its own close-only chart (log boxes, 3-box); that chart uses the same box as the members' charts behind the Bullish Percent (2 percent; the book shows 1 and 2); members' signals are close-only; it is also sold on its own double-bottom sell; dealt at the next open. The level on the 0 to 100 scale (below 30, above 70) is left to risk judgement and not run; no shorts. Today's members only (survivorship).", claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { BP => Some(("dpfgp_bp_filter", "Bullish percent status filter", "double-top buy while the index chart is bullish")), ID => Some(("dpfgp_ch7_sp100", "P&F log-scale double top buy, Table 7-4 parameters", "per-stock box size, chart type and stop")), OBV => Some(("dpfgp_obv", "P&F of on-balance volume", "1 % of the 250-day range, 3-box")), SEMI => Some(("dpfgp_semicatapult", "1-box semi-catapult", "log 1-box chart of closes, box 1 %")), FUL => Some(("dpfgp_fulcrum", "1-box fulcrum bottom", "log 1-box chart of closes, box 1 %")), ROLL => Some(("dpfgp_rolling", "P&F box size re-chosen monthly", "best of box 0.5-5 % over the past year")), _ => None } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == BP { return Some(vec![ParamDef { key: "box", label: "Box of the share and member charts, percent", def: 2., min: 1., max: 10., step: 1. }]); }
     if id == OBV { return Some(vec![ParamDef { key: "span", label: "Days whose OBV range sets the 1 % box", def: 250., min: 20., max: 750., step: 10. }]); }
-    if id == SEMI || id == FUL { return Some(vec![ParamDef { key: "box", label: "Box size, percent", def: 1., min: 0.2, max: 5., step: 0.1 },
+    if id == SEMI || id == FUL { let mut v = vec![ParamDef { key: "box", label: "Box size, percent", def: 1., min: 0.2, max: 5., step: 0.1 },
         ParamDef { key: "width", label: "Fewest columns in the pattern, breakout column included", def: 3., min: 3., max: 30., step: 1. },
-        ParamDef { key: "shallow", label: "Deepest pattern, boxes, stopped under its low; deeper ones under the pivot row", def: 4., min: 2., max: 30., step: 1. }]); }
+        ParamDef { key: "shallow", label: "Deepest pattern, boxes, stopped under its low; deeper ones under the pivot row", def: 4., min: 2., max: 30., step: 1. }]; if id == FUL { v.pop(); } return Some(v); }
     if id == ROLL { return Some(vec![ParamDef { key: "span", label: "Days tested to choose the box (printed: one year)", def: 250., min: 60., max: 750., step: 10. }]); }
     if id != ID { return None; }
     Some(vec![ParamDef { key: "cost", label: "Commission per side, percent of price (printed 1.5)", def: 1.5, min: 0., max: 3., step: 0.5 },
@@ -184,14 +184,14 @@ fn dt_columns(bars: impl Iterator<Item = (i64, i64)>) -> Vec<(i8, bool)> {
     out
 }
 
-/// R4 #1190 / row 2692: `bp` is the Bullish Percent by bar (NaN before it exists), drawn in boxes of 2 points.
+/// R4 #1190 / row 2692: `bp` is the Bullish Percent by bar (NaN before it exists), drawn in boxes of 1 point (p.424).
 fn run_bp(x: &Ctx, from: usize, to: usize, pct: f64, bp: &[f64]) -> Vec<Trade> {
     let mut out = Vec::new();
     let Some(start) = bp.iter().position(|v| v.is_finite()) else { return out };
     if start >= to { return out; }
     let own = log_signals(x, 0, to, pct, false);
     let mut last = bp[start];
-    let index = dt_columns(bp[start..=to].iter().map(|&v| { if v.is_finite() { last = v; } (((last / 2.) + 1e-9).floor() as i64, ((last / 2.) - 1e-9).ceil() as i64) }));
+    let index = dt_columns(bp[start..=to].iter().map(|&v| { if v.is_finite() { last = v; } ((last + 1e-9).floor() as i64, (last - 1e-9).ceil() as i64) }));
     let mut pos: Option<(usize, usize)> = None; // entry bar, signal bar
     let mk = |(e, s): (usize, usize), t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: s, open, exits: vec![] };
     let mut bull = false; // the last signal of the index chart was a buy
@@ -236,7 +236,7 @@ fn best_chart(x: &Ctx, a: usize, b: usize) -> Option<(f64, bool)> {
         for hl in [false, true] {
             let (mut entry, mut sum, mut n) = (None, 0., 0);
             for (j, s) in log_signals(x, a, b, pct, hl).into_iter().enumerate() {
-                let px = x.c[a + j];
+                let px = (x.h[a + j] + x.l[a + j]) / 2.; // pdf 394: prices dealt are the middle price of the period
                 match (s, entry) {
                     (1, None) => entry = Some(px),
                     (-1, Some(e)) => { sum += px * 0.985 / (e * 1.015) - 1.; n += 1; entry = None; }
@@ -354,7 +354,7 @@ fn run_one_box(x: &Ctx, from: usize, to: usize, fulcrum: bool, box_pct: f64, wid
         let fell = cols[..=j].iter().any(|c| c.hi >= r + (r - low));
         let ok = if fulcrum { fell } else { cols[j].lo < low };
         if !ok { continue; }
-        let stop = if r - low <= shallow { low - 1 } else {
+        let stop = if !fulcrum && r - low <= shallow { low - 1 } else {
             let filled = |b: i64| cols[j..n - 1].iter().filter(|c| c.lo <= b && b <= c.hi).count();
             (low..=r).max_by_key(|&b| (filled(b), -b)).unwrap_or(low) - 1
         };
