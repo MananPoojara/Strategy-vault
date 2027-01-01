@@ -57,14 +57,16 @@ pub const REOPEN: &[&str] = &["jb30d_gap_tick", // R4 #1075: the book's futures 
     "tamnt_trend_alignment", "kdta_crabel_stretch", "kftsm_zones",
     // R4 #1323b (lane K5): Kleinman natural numbers on futures minutes, held overnight, NIFTY 50 and NIFTYBANK
     "nctg_nnm", "jjmtafm_pivot_day",
+    // R4 #1198 (lane K6): Kleinman reversal-day system on futures minutes, NIFTY 50 only
+    "kltmv_reversal_day",
     // R4 #1194 (lane K2): Farley day cards, raw futures minutes, NIFTY 50 only
     "fmstk_stealth_break", "fmstk_fhrb", "fmstk_first_session", "fmstk_fh_failure", "fmstk_reverse_break", "fmstk_failure_of_failure", "fmstk_eleven_am",
     // R4 #1197 (lane K2): Person pivot day trades, raw futures minutes, NIFTY 50 only
     "jpcppt_pivot_fade", "jpcppt_pivot_break", "jpcppt_pivot_retest", "jpcppt_day_pivot", "jpcppt_jackhammer"];
 /// Q536 sweep: minute-resolved (EP6) cards opened on both India pairs; they get the Q536 label.
-pub const Q536_MIN: &[&str] = &["bfmmx_nql4", "lgsc_sstda_fpo", "jmls_ma_cross_30m", "atm01_deep_pockets", "eichb_rsi_sar", "tamnt_trend_alignment", "kdta_crabel_stretch", "kftsm_zones", "nctg_nnm", "jjmtafm_pivot_day"];
+pub const Q536_MIN: &[&str] = &["kltmv_reversal_day", "bfmmx_nql4", "lgsc_sstda_fpo", "jmls_ma_cross_30m", "atm01_deep_pockets", "eichb_rsi_sar", "tamnt_trend_alignment", "kdta_crabel_stretch", "kftsm_zones", "nctg_nnm", "jjmtafm_pivot_day"];
 /// Ids re-opened on NIFTY 50 only (the NIFTYBANK pair was never withdrawn).
-pub const NIFTY_ONLY: &[&str] = &["jmls_ma_cross_30m", "eichb_rsi_sar", "kdta_gap_3bar", "jb30d_gap_tick", "tamnt_trend_alignment", "kdta_crabel_stretch", "kftsm_zones", "nctg_nnm", "jjmtafm_pivot_day", "fmstk_stealth_break", "fmstk_fhrb", "fmstk_first_session", "fmstk_fh_failure", "fmstk_reverse_break", "fmstk_failure_of_failure", "fmstk_eleven_am", "jpcppt_pivot_fade", "jpcppt_pivot_break", "jpcppt_pivot_retest", "jpcppt_day_pivot", "jpcppt_jackhammer"];
+pub const NIFTY_ONLY: &[&str] = &["kltmv_reversal_day", "jmls_ma_cross_30m", "eichb_rsi_sar", "kdta_gap_3bar", "jb30d_gap_tick", "tamnt_trend_alignment", "kdta_crabel_stretch", "kftsm_zones", "nctg_nnm", "jjmtafm_pivot_day", "fmstk_stealth_break", "fmstk_fhrb", "fmstk_first_session", "fmstk_fh_failure", "fmstk_reverse_break", "fmstk_failure_of_failure", "fmstk_eleven_am", "jpcppt_pivot_fade", "jpcppt_pivot_break", "jpcppt_pivot_retest", "jpcppt_day_pivot", "jpcppt_jackhammer"];
 /// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
 pub const Q536_IDS: &[&str] = &["ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1"];
 /// Q536: multi-leg cards run only inside the units account (books::units::run_any opens units_scope): every unit is then priced on the contract held at its own entry bar.
