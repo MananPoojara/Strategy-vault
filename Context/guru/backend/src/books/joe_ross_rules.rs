@@ -748,7 +748,7 @@ fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, pr
     // Rule 9: stopped at the other side of the ledge, take that breakout, with the first entry as its stop
     let flip = |p: &Pos, hi: f64, lo: f64, px: f64, k: usize| {
         let d = -p.dir;
-        (px == p.stop && (if p.dir > 0.0 { px < lo } else { px > hi }) || (px - p.stop) * p.dir < 0.0)
+        ((if p.dir > 0.0 { p.stop <= lo } else { p.stop >= hi }) && (px - p.stop) * p.dir <= 0.0)
             .then(|| Pos { dir: d, e: k, px, stop: p.px, tgt: if d > 0.0 { hi + (hi - lo) } else { lo - (hi - lo) }, kind: "stop" })
     };
     for k in from..=to {
