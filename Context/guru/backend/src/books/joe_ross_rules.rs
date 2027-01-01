@@ -15,6 +15,8 @@
 //!     the bar's extreme and the stop by the close; after a limit entry the stop by the extreme and the target by the close.
 use crate::connors::{atr, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
+#[path = "jrtbtb.rs"]
+mod jrtbtb;
 #[path = "jrtnt3.rs"]
 mod jrtnt3;
 
@@ -33,6 +35,8 @@ pub const REVIEWED: &[&str] = &[
     "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_hook_2tt_l", "jr_hook_2tt_s", "jr_rrh_l", "jr_rrh_s", "jr_camel_std_l", "jr_camel_std_s",
     "jr_gimmee_std_l", "jr_gimmee_std_s", "jr_bb123_std_l", "jr_bb123_std_s", "jr_rhythm_std_l",
     "jr_gap_bar", "jr_weekly_rev", "jr_second_break",
+    "jr_tbtb_double_cross", "jr_tbtb_second_side", "jr_tbtb_inner_envelope", "jr_tbtb_three_test",
+    "jr_tbtb_trend", "jr_tbtb_envelope",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) || super::joe_ross_at4::REVIEWED.contains(&id) }
 /// All of them read the open (gap tests, stops filled at a gapped open, day-4 open exit).
@@ -82,8 +86,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"Our profit objective is an amount equal to the height of the ledge\" measured from the ledge boundary (34800 - 455 = 34345, p.246)",
               "X|\"If our target objective is not hit on the third day, we place it as a regular market stop order the fourth day ... filled on or about the open\" (p.246): exit at the open of day 4 (entry day = day 1)",
               "E|[Option prior_leg = 1, off by default] only the order in the direction of the leg before the ledge is an entry (Law of Charts article PDF 6-7: trade the breakout in the direction of the prior trend); the other side is still the protective stop. [Declared] that leg = the swing direction on the bar before the ledge's first bar",
-              "X|Not used [account-dependent or not numeric]: the doubled reversing stop (Rules 3 and 9), \"move our stop as quickly as possible to breakeven\" (p.246)"],
-            "Trading by the Book Part V, OCR pages 238-246; also German Futures-Trading PDF 249-257. Book: US futures, daily. Default tick = 0.015% of price, the book's S&P ratio (0.05 at 348.00, p.246); tick_pct -1 = 0.01% on an index/ETF or the real stock tick, p.match_pct = a wider match in % of price [labelled options, not from the book]. A different, book-literal ledge from the Law of Charts ledge (jr_ledge, held). Index, ETF and stock runs are a declared application. [Unstated choices, honest count 9 (R4 #400/#408)] (1) the ledge is the longest window of 3-10 bars [declared reading]; (2) the swing convention for the legs [declared]; (3) the tick is 0.015% of price; (4) stop-limit orders give no fill when the open is already beyond the order [declared]; (5) when both sides trade on one bar the side nearer the open fills first; (6) out means closed beyond the ledge boundary [declared]; (7) match_ticks defaults to 2; (8) the doubled reversing stop is not used; (9) the exit is at the open of day 4."),
+              "X|Not used [account-dependent or not numeric]: the doubled reversing stop (Rules 3 and 9) unless p.reverse = 1, \"move our stop as quickly as possible to breakeven\" (p.246)"],
+            "Trading by the Book Part V, OCR pages 238-246; also German Futures-Trading PDF 249-257. Book: US futures, daily. Default tick = 0.015% of price, the book's S&P ratio (0.05 at 348.00, p.246); tick_pct -1 = 0.01% on an index/ETF or the real stock tick, p.match_pct = a wider match in % of price [labelled options, not from the book]. A different, book-literal ledge from the Law of Charts ledge (jr_ledge, held). Index, ETF and stock runs are a declared application. [3 counted unstated choices (recount 1 Jan 2027, R4 #1197; the former 9 included printed rules and engine conventions)] (1) the ledge is the longest window of 3-10 bars; (2) the swing convention for the legs; (3) out of the congestion means closed beyond its boundary. Also declared: the percent tick, a bar through both orders fills the side nearer the open and stops it. Published only on indices and ETFs where at most 5% of trades go through both orders on the entry bar."),
         def!("jr_sne_l", "Simple count: three higher highs · Long", "Electronic Trading TNT I · ch.27 Trend finding", "Long", TNT1,
             &["F|\"We must see three bars in a row of higher highs\" (TNT I p.231): three bars each with a higher high than the bar before",
               "E|\"WE WILL ATTEMPT TO BUY A BREAKOUT OF THE THIRD HIGH PROVIDED THE MARKET CORRECTS ONE OR MORE OF THE BARS BY MAKING A LOWER LOW ONCE THREE HIGHS ARE IN PLACE\" (p.231): after a bar with a lower low than its predecessor (the third-high bar itself may be that bar, p.231 chart), buy one tick above the third high",
@@ -119,6 +123,45 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|In the next week sell one tick below that week's low (buy above its high) on a stop; a week that opens at or through that price is a gap and gives no trade (pdf 311-312).",
               "X|\"Once the trade shows any profit at all, you place a stop at no worse than breakeven\" (pdf 311); watched on daily bars (pdf 312)."],
             "[4 counted unstated choices (R4 #1272); UNVERIFIED, no printed trade list or statistic] (1) up move = the signal week closes above the close 4 weeks before; (2) the order works for the next week only; (3) first stop = one tick beyond the signal week's other extreme (entry day: read from the close); (4) scalp = out on the close of the last day of the entry week. The breakeven stop works from the day after entry, the trade-through itself having shown a profit."),
+        def!("jr_tbtb_double_cross", "Offset average pierced and pierced back: trade the side of the second close", "Trading by the Book · Part II", "Long/Short", TBTB,
+            &["F|\"I use the 3 day moving average offset 3 days when a market is moving steeply.\" (pdf 90)",
+              "E|\"If a close penetrates the moving average it is a signal of imminent change. If it then turns around and re-penetrates in the opposite direction, then an extra strong signal is given to trade in the direction of the close.\" (pdf 90)",
+              "X|No exit and no stop are printed for this entry; the chapter's own trade exit is a close through an offset moving average (pdf 89)."],
+            "[4 counted unstated choices (R4 #1196); UNVERIFIED, no printed trade list or statistic] (1) steep = the 5 closes before the first penetration on the same side of the average; (2) the close back comes within 3 bars; (3) entry at the next open; (4) out at the next open after a close through this same average against the trade."),
+        def!("jr_tbtb_second_side", "Second side breakout: skip the first break of a congestion, enter when price breaks the other side", "Trading by the Book · Part III", "Long/Short", TBTB,
+            &["F|\"It doesn't matter how short or long the congestion is, as long as it can be seen to be moving sideways. Normally, this will take a minimum of 3-4 bars\" (pdf 148)",
+              "E|\"avoid taking the first breakout of a congestion or range\"; after it has come back across, \"Sell it as it breaks the lows of that congestion\" (buy the break of its highs) (pdf 148)",
+              "X|No exit and no stop are printed; none is added."],
+            "[3 counted unstated choices (R4 #1196); UNVERIFIED, no printed trade list or statistic] (1) sideways = four closes inside the range of a measuring bar (the author's own congestion of jr_second_break), its high and low are the two sides, one tick beyond; (2) the second side stays armed until a new congestion forms; (3) out on the close 5 bars after entry. A bar through both sides gives no trade. The book itself says that on daily charts a position trader takes the first breakout and reverses (pdf 149): that form is the card jr_second_break."),
+        def!("jr_tbtb_inner_envelope", "Inner envelope bounce: buy back inside the lower part of a young congestion (mirror at the top)", "Trading by the Book · Part V", "Long/Short", TBTB,
+            &["F|\"The inner envelope is determined as .146 above the range low and as .146 below the range high.\" (pdf 249); used in a congestion of days 11 to 24 (pdf 247-248)",
+              "E|\"if prices were to enter into the inner envelope (dashed line) and then come out again, a profitable trade could have been made\" (pdf 248): buy stop one tick above the lower inner line, for the next day; mirror at the upper line (pdf 249)",
+              "X|\"a protective stop just below the low of the range\" (pdf 249)",
+              "X|\"The initial objective for these trades is always 50% of the distance between the upper and lower extremes of the inner envelope\"; then the stop goes to the low of that bar and follows each new higher low (pdf 250)",
+              "X|\"The final objective is to exit at such time as the opposite inner envelope is penetrated\" (pdf 250)"],
+            "The author calls it \"a high risk trade, one I don't highly recommend\" (pdf 249). [4 counted unstated choices; UNVERIFIED, no printed trade list or statistic] (1) the range = high and low of its first 10 bars; (2) it ends on a close outside or after bar 24, and the next one is the last 10 bars; (3) the stop one tick beyond the range; (4) a new higher low = a low above the low of the bar before. Exits work from the day after entry, the stop before the objective. A bar in both inner envelopes gives no order."),
+        def!("jr_tbtb_three_test", "Three test entry: weekly oscillator direction, daily %D turning out of the other zone, one-day breakout", "Trading by the Book · Part IV", "Long/Short", TBTB,
+            &["F|Weekly: the 10 week average minus the 20 week average, smoothed by 10 (pdf 136-138), the week taken to date; \"A segment of the weekly oscillator is up or down when it moves .01 or more in value\" (pdf 157), read as any move",
+              "F|Daily: %D, the 3 day mean of the 5 day %K; \"70% or above is overbought. 30% or lower is oversold.\" (pdf 152)",
+              "E|\"If the weekly segment is pointing up, and the daily oscillator is in oversold territory and is pointing up, or is coming out of the oversold area, I place a buy stop order just above the previous day's high.\" (pdf 158); mirror to sell",
+              "E|On a new weekly signal, enter when %D has already been at the other zone and is not at the zone in the trade direction (pdf 157)",
+              "X|\"a protective sell stop 1 tick below yesterday's low\" (pdf 158); mirror",
+              "X|\"I move my protective stop to breakeven as soon as possible\", then \"progressively to the number 3 (III) points\" (pdf 157). No other exit is used."],
+            "[3 counted unstated choices (R4 #1196); UNVERIFIED, no printed trade list or statistic] (1) breakeven after the first close in profit; (2) a point 3 = a low below the lows on both sides of it (mirror); (3) \"already been\" oversold = the last of the two zones %D touched. The intraday breakout refinement, adding and the later stop variants are not used."),
+        def!("jr_tbtb_trend", "Established trend entry: buy the 0.618 retracement or the 4 day average of the lows (mirror)", "Trading by the Book · Part III", "Long/Short", TBTB,
+            &["F|\"higher highs and higher lows, following a breakout from a range, or following the breakout from a recognizable low\" with \"at least one recognizable retracement or congestion\" (pdf 118); mirror (pdf 119)",
+              "E|\"The calculation in an uptrend is: FEP = High - (High - Low) x .618\" and \"I place a mental order at the .618 retracement\" (pdf 122)",
+              "E|\"If prices do not retrace that far and start back in the direction of the trend, I then try to enter at a price that is between the FEP and the AEP\", the 4 day average of the lows moved one day forward (pdf 122)",
+              "X|\"if prices retrace and close beyond the FEP, I scratch the trade\" (pdf 122): out at the next open",
+              "X|The chapter prints no other exit; his own (pdf 89) is a close through a moving average offset forward, 7 days offset 5 in the bond example. No stop is printed, none is added."],
+            "[3 counted unstated choices (R4 #1196); UNVERIFIED, no printed trade list or statistic] (1) a swing = a high or low with three bars on each side that do not pass it, the leg runs from the last one to the furthest price since; (2) price has turned when a bar after that extreme has a higher high than the bar before (mirror), and the order then sits at the average if it is between the two; (3) the exit average is the 7 by 5 of the bond example. One entry per leg."),
+        def!("jr_tbtb_envelope", "Range envelope breakout: a close .236 of the range outside it", "Trading by the Book · Part I", "Long/Short", TBTB,
+            &["F|A range of at least 21 bars \"characterized in this book by a minimum of two swings\" (pdf 15, 21); envelope = .236 of its initial height outside each end (pdf 22)",
+              "E|A close at or beyond a line, bought or sold on that close (pdf 22); the other side of the same range reverses (pdf 35)",
+              "X|\"My Objective Point (OP) for the trade will be equal to an expansion of the last A,B,C swing prior to the breakout\": B - A + C (pdf 31); 1.618 times the leg if the breakout already passed it",
+              "X|Back inside the range on the first three attempts: \"I will immediately exit this trade\" and set a new range boundary (pdf 33)",
+              "X|From the fourth attempt the stop is one tick beyond a .618 retracement of the range (pdf 34). The envelope's other line (pdf 22) is the catastrophic stop, which these two always reach first."],
+            "[4 counted unstated choices (R4 #1196); UNVERIFIED, no printed trade list or statistic] (1) the first high and low are those of the first 21 bars whose closes cross the middle at least twice (the two swings); (2) A, B, C are the last swings with three bars on each side, and with no such swing ahead of price there is no objective; (3) the new boundary after a failed break is its furthest price, with the envelope still sized on the initial height; (4) back inside = the range end trades, from the day after entry, and the stop works before the objective. The two-bar momentum exit and the later trailing stops are not used. Setting: a resting stop order at the line (pdf 26) instead of the close."),
         def!("jr_second_break", "Breakout on the other side: take the first breakout of a congestion, reverse when it fails", "Electronic Trading TNT III · Reversing", "Long/Short", TNT3,
             &["F|Congestion: four closes inside the range of a measuring bar (pdf 99-100).",
               "E|On daily bars take the first breakout; a resting stop reverses the trade when prices break the other side (pdf 320-321). If already out, enter that breakout.",
@@ -253,6 +296,12 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "jr_zulu" => ("jr_zulu", "ZULU gap reversal", "Long/Short"),
         "jr_ambush" => ("jr_ambush", "AMBUSH gap fade", "Long/Short"),
+        "jr_tbtb_double_cross" => ("jr_tbtb_double_cross", "Offset average double penetration", "Long/Short"),
+        "jr_tbtb_second_side" => ("jr_tbtb_second_side", "Second side breakout", "Long/Short"),
+        "jr_tbtb_inner_envelope" => ("jr_tbtb_inner_envelope", "Inner envelope bounce", "Long/Short"),
+        "jr_tbtb_three_test" => ("jr_tbtb_three_test", "Three test entry", "Long/Short"),
+        "jr_tbtb_trend" => ("jr_tbtb_trend", "Established trend entry", "Long/Short"),
+        "jr_tbtb_envelope" => ("jr_tbtb_envelope", "Range envelope breakout", "Long/Short"),
         "jr_ledge_tbtb" => ("jr_ledge_tbtb", "Ledge straddle (Trading by the Book)", "Long/Short"),
         "jr_sne_l" => ("jr_sne", "Simple count (successive new extremes)", "Long"),
         "jr_sne_s" => ("jr_sne", "Simple count (successive new extremes)", "Short"),
@@ -298,6 +347,12 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let std = || vec![p("exit", "[Not from the book] exit: 0 = close after hold bars, 1 = 2 x ATR(5) trailing stop, 2 = first up close (shorts: first down close)", 0.0, 0.0, 2.0, 1.0),
         p("hold", "[Not from the book] bars held for exit 0 (3 / 5 / 10)", 5.0, 3.0, 10.0, 1.0), tick()];
     Some(match id {
+        "jr_tbtb_double_cross" => vec![],
+        "jr_tbtb_trend" => vec![p("swing", "Bars on each side of a swing high or low (choice)", 3.0, 1.0, 10.0, 1.0)],
+        "jr_tbtb_inner_envelope" => vec![tick()],
+        "jr_tbtb_envelope" => vec![p("at_line", "Entry: 0 = on the close beyond the line, 1 = resting stop order at the line (p.26)", 0.0, 0.0, 1.0, 1.0), tick()],
+        "jr_tbtb_three_test" => vec![tick()],
+        "jr_tbtb_second_side" => vec![p("hold", "Bars held before the exit on the close (choice)", 5.0, 1.0, 20.0, 1.0), tick()],
         "jr_gap_bar" => vec![tick()],
         "jr_weekly_rev" => vec![p("look", "Weeks back for the trend: the signal week closes above (below) that close (choice)", 4.0, 2.0, 12.0, 1.0), tick()],
         "jr_second_break" => vec![p("hold", "Bars held before the exit on the close (choice)", 5.0, 1.0, 20.0, 1.0), tick()],
@@ -311,6 +366,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("against_ticks", "Entry ticks beyond the ledge against the current leg (book at least 3)", 3.0, 1.0, 5.0, 1.0),
             p("match_pct", "[Not from the book] wider match: highs/lows within this % of price instead of match_ticks (0 = off, book)", 0.0, 0.0, 0.5, 0.05),
             p("prior_leg", "Trade only in the direction of the leg before the ledge (Law of Charts article PDF 6-7); the other side stays the protective stop (option, off by default)", 0.0, 0.0, 1.0, 1.0),
+            p("reverse", "Reverse once when stopped at the other side of the ledge (Rules 3 and 9, p.238-239; off by default)", 0.0, 0.0, 1.0, 1.0),
             book_tick(0.015, "1 tick = % of the previous close: 0.015 = the book's S&P 500 futures (0.05 point at 348.00, TBTB p.246: 34800 - 34795); -1 = auto (0.01% on an index/ETF, the real tick on a stock) [declared]")],
         "jr_sne_vol_l" | "jr_sne_vol_s" => vec![p("correction", "Wait for a correction bar before arming the break (0 = break of the third high at once, p.141 primary entry; 1 = hook fallback only)", 0.0, 0.0, 1.0, 1.0), p("avg_bars", "Average volatility bars before entry (book 5)", 5.0, 3.0, 10.0, 1.0), p("trail_pct", "Trail: % of the maximum open profit locked in (book 50)", 50.0, 25.0, 75.0, 5.0), tick()],
         "jr_sne_l" | "jr_sne_s" => vec![p("correction", "Wait for a correction bar (1 = TNT I p.231; 0 = By the Minute 1999 recap) ", 1.0, 0.0, 1.0, 1.0), tick()],
@@ -392,7 +448,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !REVIEWED.contains(&id) || to >= x.c.len() || from > to {
         return None;
     }
+    if id == "jr_tbtb_double_cross" { return Some(jrtbtb::double_cross(x, from, to)); } // no order level, so no tick setting
     let g = |k: &str| getp(id, p, k);
+    if id == "jr_tbtb_trend" { return Some(jrtbtb::trend(x, from, to, g("swing").round().max(1.0) as usize)); } // limit orders, no tick
     let tp = g("tick_pct");
     let c = &x.c;
     // one tick for orders worked during bar k (k >= 1)
@@ -404,11 +462,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             zulu(x, from, to, g("target_ticks"), g("stop_ticks"), &tick, crate::intraday_ep6::on(id, p)) // EP6 (#243, lane K63)
         }
         "jr_camelback" => camelback(x, from, to, &tick),
+        // a stock's cents go through x.dollars, so they read right on split-adjusted bars (R4 #1379)
+        "jr_tbtb_second_side" => jrtbtb::second_side(x, from, to, &|k| if tp < 0.0 && x.stock_tick().is_some() { x.dollars(k - 1, tick(k)) } else { tick(k) }, g("hold").round().max(1.0) as usize),
+        "jr_tbtb_envelope" => jrtbtb::envelope(x, from, to, &|k| if tp < 0.0 && x.stock_tick().is_some() { x.dollars(k - 1, tick(k)) } else { tick(k) }, g("at_line") >= 0.5, crate::intraday_ep6::on(id, p)),
+        "jr_tbtb_inner_envelope" => jrtbtb::inner_envelope(x, from, to, &|k| if tp < 0.0 && x.stock_tick().is_some() { x.dollars(k - 1, tick(k)) } else { tick(k) }, crate::intraday_ep6::on(id, p)),
+        "jr_tbtb_three_test" => jrtbtb::three_test(x, from, to, &|k| if tp < 0.0 && x.stock_tick().is_some() { x.dollars(k - 1, tick(k)) } else { tick(k) }, crate::intraday_ep6::on(id, p)),
         "jr_gap_bar" => jrtnt3::gap_bar(x, from, to, &tick, crate::intraday_ep6::on(id, p)),
         "jr_weekly_rev" => jrtnt3::weekly_reversal(x, from, to, &tick, g("look").round().max(1.0) as usize),
         "jr_second_break" => jrtnt3::second_break(x, from, to, &tick, g("hold").round().max(1.0) as usize, crate::intraday_ep6::on(id, p)),
         "jr_ambush" => ambush(x, from, to, g("target_ticks"), g("stop_ticks"), g("days").round().max(1.0) as usize, &tick),
-        "jr_ledge_tbtb" => ledge(x, from, to, g("match_ticks"), g("match_pct"), g("with_ticks"), g("against_ticks"), g("prior_leg") >= 0.5, &tick),
+        "jr_ledge_tbtb" => ledge(x, from, to, g("match_ticks"), g("match_pct"), g("with_ticks"), g("against_ticks"), g("prior_leg") >= 0.5, g("reverse") >= 0.5, &tick),
         "jr_sne_l" | "jr_sne_s" => {
             let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
             let lv = sne_levels(x, to, d, g("correction") >= 0.5, &tick);
@@ -670,7 +733,7 @@ fn ledge_at(x: &Ctx, t: usize, earliest: usize, tol: f64) -> Option<(f64, f64, u
     None
 }
 
-fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, prior_leg: bool, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
+fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, prior_leg: bool, reverse: bool, tick: &dyn Fn(usize) -> f64) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let lg = legs(x, to);
     // first bar of the leg two legs before the current one, for every bar (Rule 10)
@@ -681,6 +744,13 @@ fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, pr
         start2[t] = if starts.len() >= 3 { starts[starts.len() - 3] } else { 0 };
     }
     let (mut out, mut pos): (Vec<Trade>, Option<(Pos, f64, f64)>) = (Vec::new(), None); // (pos, ledge hi, ledge lo)
+    let mut turned = false; // the open position is itself the reversal
+    // Rule 9: stopped at the other side of the ledge, take that breakout, with the first entry as its stop
+    let flip = |p: &Pos, hi: f64, lo: f64, px: f64, k: usize| {
+        let d = -p.dir;
+        ((if p.dir > 0.0 { p.stop <= lo } else { p.stop >= hi }) && (px - p.stop) * p.dir <= 0.0)
+            .then(|| Pos { dir: d, e: k, px, stop: p.px, tgt: if d > 0.0 { hi + (hi - lo) } else { lo - (hi - lo) }, kind: "stop" })
+    };
     for k in from..=to {
         if let Some((p, hi, lo)) = &mut pos {
             let day = k - p.e + 1;
@@ -691,7 +761,14 @@ fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, pr
             }
             if let Some((px, why)) = bar_exit(x, k, p.dir, p.stop, p.tgt) {
                 out.push(trade(p, k, px, k, why));
+                // a moved stop lies inside or beyond the ledge on the trade's side and is not reversed (p.246)
+                let r = (reverse && !turned && why != "target").then(|| flip(p, *hi, *lo, px, k)).flatten();
+                let (h_, l_) = (*hi, *lo);
                 pos = None;
+                if let Some(q) = r {
+                    turned = true;
+                    match entry_bar_exit(x, k, &q) { Some((v, w)) => out.push(trade(&q, k, v, k, w)), None => pos = Some((q, h_, l_)) }
+                }
                 continue;
             }
             // Rule 7: after two bars out of the ledge (closed beyond it), stop one tick beyond the second bar
@@ -704,6 +781,7 @@ fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, pr
             }
             continue;
         }
+        turned = false;
         let t = k - 1;
         let tk = tick(k);
         let tol = if mp > 0.0 { c[t] * mp / 100.0 } else { mt * tk };
@@ -731,6 +809,10 @@ fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, pr
                 // the entry side is nearer the open, so the stop side traded after the entry
                 let p = mk(if bh { 1.0 } else { -1.0 });
                 out.push(trade(&p, k, p.stop, k, "stop (both sides traded on the entry bar)"));
+                if let Some(q) = reverse.then(|| flip(&p, hi, lo, p.stop, k)).flatten() {
+                    turned = true;
+                    match entry_bar_exit(x, k, &q) { Some((v, w)) => out.push(trade(&q, k, v, k, w)), None => pos = Some((q, hi, lo)) }
+                }
                 continue;
             }
         }
@@ -739,6 +821,10 @@ fn ledge(x: &Ctx, from: usize, to: usize, mt: f64, mp: f64, wt: f64, at: f64, pr
                 let d = if buy - o[k] <= o[k] - sell { 1.0 } else { -1.0 };
                 let p = mk(d);
                 out.push(trade(&p, k, p.stop, k, "stop (both sides traded on the entry bar)"));
+                if let Some(q) = reverse.then(|| flip(&p, hi, lo, p.stop, k)).flatten() {
+                    turned = true;
+                    match entry_bar_exit(x, k, &q) { Some((v, w)) => out.push(trade(&q, k, v, k, w)), None => pos = Some((q, hi, lo)) }
+                }
                 continue;
             }
             (true, false) => mk(1.0),
@@ -1506,6 +1592,11 @@ mod tests {
         let t = run("jr_ledge_tbtb", &x, 0, v.len() - 1, &p).unwrap();
         let last = t.last().unwrap();
         assert_eq!((last.legs[0].i, last.exit_i, last.dir, last.reason.as_str()), (13, 13, 1.0, "stop (both sides traded on the entry bar)"));
+        let mut p = p;
+        p.insert("reverse".into(), 1.0);
+        let t = run("jr_ledge_tbtb", &x, 0, v.len() - 1, &p).unwrap();
+        let (a, b) = (&t[t.len() - 2], &t[t.len() - 1]);
+        assert_eq!((b.dir, b.legs[0].i, b.legs[0].px), (-1.0, 13, a.exit_px));
     }
     #[test]
     fn rhythm_cycle_low_matches_the_printed_example_and_ignores_a_dip_in_the_second_count() {
