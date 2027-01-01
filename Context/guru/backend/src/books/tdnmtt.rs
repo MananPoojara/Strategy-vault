@@ -13,7 +13,7 @@ pub const BOOK: &str = "tdnmtt";
 // tdnmtt_pressure stays off REVIEWED: five open choices, one more than allowed (R4 #468a, #1085).
 pub const REVIEWED: &[&str] = &["tdnmtt_seq_long", "tdnmtt_seq_short", "tdnmtt_combo1_long", "tdnmtt_combo1_short", "tdnmtt_combo2_long", "tdnmtt_combo2_short",
     "tdnmtt_plurality", "tdnmtt_tdst", "tdnmtt_tdt", "tdnmtt_pivot", "tdnmtt_tdma1", "tdnmtt_tdma2", "tdnmtt_tj", "tdnmtt_carrie", "tdnmtt_meghan", "tdnmtt_rocke",
-    "tdnmtt_spring_lv_pr", "tdnmtt_lv", "tdnmtt_point_reversal",
+    "tdnmtt_lv", "tdnmtt_point_reversal",
     "tdnmtt_roc", "tdnmtt_rei", "tdnmtt_demarker",
     "tdnmtt_fib_intraday", "tdnmtt_double_point", "tdnmtt_channels", "tdnmtt_double_range", "tdnmtt_range_break", "tdnmtt_level10",
     "tdnmtt_rel_retrace", "tdnmtt_abs_retrace"];
@@ -84,7 +84,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Coil (Fig 6.6): yesterday's true range is less than the true range of each of the 3 days before it.",
             "E|Buy stop at yesterday's close plus 0.28 x yesterday's true range, sell stop at the close less the same (Fig 6.7 names 0.28 as the usual multiplier and 0.382 as another); a gap fills at the open. The order of the two stops is read from 1-minute bars: the first one reached fills, the other reached later that day reverses it; a minute reaching both skips the day [not printed].",
             "X|Held until the opposite signal [not printed].",
-            "N|Runs on SPY 1-minute bars and on the NIFTY 50 and NIFTYBANK futures minutes only: on daily bars both stops trade on 16 to 50 percent of signal days, so the order is unknown. A day without minute bars places no order; an open position is kept."], "4 unstated choices: that example of the shell, today's open or yesterday's close as base, exit, days that fill both sides. No result printed."),
+            "A|Runs on SPY 1-minute bars and on the NIFTY 50 and NIFTYBANK futures minutes only: on daily bars both stops trade on 16 to 50 percent of signal days, so the order is unknown. A day without minute bars places no order; an open position is kept."], "4 unstated choices: that example of the shell, today's open or yesterday's close as base, exit, days that fill both sides. No result printed."),
         d("tdnmtt_lv", "TD LV (close beyond 11 prior highs or lows)", "Ch 6 · Price breakouts", "Long/Short", Live, &[
             "E|Buy: yesterday's close below the close 4 days before it, today's close above all 11 prior highs, and the next open above that level. Sell is the mirror with the 11 prior lows.",
             "F|Filled at the confirming open [not printed].",

@@ -399,11 +399,11 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if matches!(def.id,"kdta_gap_3bar"|"kdta_crabel_stretch") { // lane K6, R4 #1047 (#472/#476), #1199
         return Some(Issue{status:"needs_data",note:format!("This day trade runs on the tradable SPY 1-minute bars and the NIFTY futures 1-minute series only; {ticker} cash-index minutes are never used (R4 #472, #476), so no {ticker} result is published.")});
     }
-    if def.id=="tdnmtt_spring_lv_pr" { // lane K4, R4 #1410 (#240)
-        return Some(Issue{status:"needs_data",note:format!("Not published on {ticker}: TD Spring rests a buy stop and a sell stop together, and daily bars do not show which traded first (both trade on 16 to 50 percent of signal days). It runs on SPY 1-minute bars and on the NIFTY 50 and NIFTYBANK futures minutes only.")});
-    }
     if crate::intraday_ep::k5_us(def.id) { // lane K5 (REV-1217a, R4 #476): SPY and the NIFTY futures run, the SPX cash-index minutes are a comparison only
         return Some(Issue{status:"needs_data",note:format!("The tradable run of this rule is SPY (US minutes) and the NIFTY 50 / NIFTYBANK futures 1-minute series; the {ticker} cash-index minutes are a comparison only (R4 #476, #177a), so no {ticker} result is published.")});
+    }
+    if def.id=="tdnmtt_spring_lv_pr" { // lane K4, R4 #1410 (#240)
+        return Some(Issue{status:"needs_data",note:format!("Not published on {ticker}: TD Spring rests a buy stop and a sell stop together, and daily bars do not show which traded first (both trade on 16 to 50 percent of signal days). It runs on SPY 1-minute bars and on the NIFTY 50 and NIFTYBANK futures minutes only.")});
     }
     if crate::intraday_ep::m1(def.id) { // lane M1
         if def.book=="dmpub" || def.book=="tmem" || def.book=="pvbs" {return Some(Issue{status:"needs_data",note:format!("This rule runs on the NIFTY 50 and NIFTYBANK futures 1-minute series (lane DI; bars or daily bars built from it) as a declared adaptation of a US e-mini S&P rule (lane K2); {ticker} has no futures minute series, so no result is published.")});}
