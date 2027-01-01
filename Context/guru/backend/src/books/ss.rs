@@ -1399,7 +1399,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "ss_study_rocrsi_buy" => vec![p("rsi_len", "LBR/RSI period", 3.0, 2.0, 6.0, 1.0), p("level", "LBR/RSI below", 30.0, 10.0, 40.0, 5.0), rexit(), overlap()],
         "ss_study_rocrsi_sell" => vec![p("rsi_len", "LBR/RSI period", 3.0, 2.0, 6.0, 1.0), p("level", "LBR/RSI above", 70.0, 60.0, 90.0, 5.0), rexit(), overlap()],
         "ss_study_fresh_roc_buy" | "ss_study_fresh_roc_sell" => vec![p("roc_len", "ROC period", 2.0, 1.0, 5.0, 1.0), mexit(1.0, 1.0, 2.0), overlap()],
-        "ss_study_oops_buy" | "ss_study_oops_sell" => vec![mexit(1.0, 0.0, 3.0), overlap()],
+        "ss_study_oops_buy" | "ss_study_oops_sell" => vec![mexit(1.0, 0.0, 3.0), overlap(), p("back", "Prior low/high of N days ago (1 = Moore; 2, 3 = DeMark TD Open, New Market Timing Techniques pdf 132, with exit 0)", 1.0, 1.0, 3.0, 1.0)],
         "ss_study_oops_adx_gapper_buy" | "ss_study_oops_adx_gapper_sell" => vec![p("adx_len", "ADX period", 12.0, 7.0, 21.0, 1.0), p("di_len", "Trend +DI/-DI period", 28.0, 10.0, 40.0, 2.0), p("adx_min", "ADX above", 30.0, 20.0, 40.0, 5.0), mexit(1.0, 0.0, 3.0), overlap()],
         "ss_study_fresh_adx_buy" | "ss_study_fresh_adx_sell" => vec![p("adx_len", "ADX period (not stated; 14 as in A.11)", 14.0, 7.0, 21.0, 1.0), p("adx_min", "ADX above", 30.0, 20.0, 40.0, 5.0),
             p("fresh", "1 = only when yesterday's close was not a setup close (the table titles say Fresh; p.227 does not define it)", 0.0, 0.0, 1.0, 1.0), 
@@ -1806,13 +1806,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                     let (pd, md, _) = dmi3(x.r, u("di_len"));
                     (pd, md, dmi3(x.r, u("adx_len")).2, g("adx_min"))
                 });
-                for j in 1..=to {
+                let back = if filt.is_none() { u("back").max(1) } else { 1 };
+                for j in back..=to {
                     let d = j - 1;
+                    let r = j - back; // bar whose low/high is the trigger
                     if let Some((pd, md, adx, am)) = &filt {
                         if !(adx[d] > *am && dir * (pd[d] - md[d]) > 0.0) { continue; }
                     }
-                    if buy && o[j] < l[d] && h[j] >= l[d] { v.push(ord(1.0, Fill::Stop(l[d]), d, j, j)); }
-                    if !buy && o[j] > h[d] && l[j] <= h[d] { v.push(ord(-1.0, Fill::Stop(h[d]), d, j, j)); }
+                    if buy && o[j] < l[r] && h[j] >= l[r] { v.push(ord(1.0, Fill::Stop(l[r]), d, j, j)); }
+                    if !buy && o[j] > h[r] && l[j] <= h[r] { v.push(ord(-1.0, Fill::Stop(h[r]), d, j, j)); }
                 }
             } else if id.contains("fresh_adx") {
                 let (pd, md, adx) = dmi3(x.r, u("adx_len"));
