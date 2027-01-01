@@ -975,20 +975,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (confirm, closes, april) = (id == "jpcppt_ppma_close" && on("confirm"), id == "jpcppt_comas" && on("closes"), id == "jpcppt_comas" && on("april"));
     let n = if closes { 5 } else { n };
     let c = &x.c;
-    let pp: Vec<f64> = (0..c.len()).map(|i| (r4(x.h[i]) + r4(x.l[i]) + r4(c[i])) / 3.).collect();
+    let pp: Vec<f64> = (0..c.len()).map(|i| (x.h[i] + x.l[i] + c[i]) / 3.).collect();
     // average of n pivots ending today (or ending yesterday with prior)
-    let ma: Vec<f64> = (0..c.len()).map(|i| { let e = if prior { i } else { i + 1 }; if e < n { f64::NAN } else { snap(pp[e - n..e].iter().sum::<f64>() / n as f64) } }).collect();
-    let two: Vec<f64> = (0..c.len()).map(|i| if i == 0 { f64::NAN } else { snap((r4(c[i]) + r4(c[i - 1])) / 2.) }).collect();
-    let one: Vec<f64> = pp.iter().map(|&v| snap(v)).collect();
-    let close: Vec<f64> = c.iter().map(|&v| r4(v)).collect();
-    let line: &[f64] = if closes { &two } else if id == "jpcppt_comas" { &one } else { &close };
+    let ma: Vec<f64> = (0..c.len()).map(|i| { let e = if prior { i } else { i + 1 }; if e < n { f64::NAN } else { pp[e - n..e].iter().sum::<f64>() / n as f64 } }).collect();
+    let two: Vec<f64> = (0..c.len()).map(|i| if i == 0 { f64::NAN } else { (c[i] + c[i - 1]) / 2. }).collect();
+    let line: &[f64] = if closes { &two } else if id == "jpcppt_comas" { &pp } else { c };
     // +1 / -1 by line above / below the average, kept on ties; None until the first difference
     let mut st: Vec<Option<i8>> = vec![None; c.len()];
     let mut s = None;
     for i in 0..c.len() {
-        if ma[i].is_finite() && line[i].is_finite() && line[i] != ma[i] {
+        if ma[i].is_finite() && line[i].is_finite() && (line[i] - ma[i]).abs() > 1e-9 * ma[i].abs() { // closer than that is a tie
             let now = if line[i] > ma[i] { 1 } else { -1 };
-            if !confirm || (i > 0 && if now > 0 { r4(c[i]) > r4(x.h[i - 1]) } else { r4(c[i]) < r4(x.l[i - 1]) }) { s = Some(now); }
+            if !confirm || (i > 0 && if now > 0 { c[i] > x.h[i - 1] } else { c[i] < x.l[i - 1] }) { s = Some(now); }
         }
         st[i] = s;
     }
