@@ -617,13 +617,15 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (ml, mm_, r) = (sma(c, u("ma_l")), sma(c, u("ma_m")), rsi(c, u("rsi_n")));
             let tz = if g("tsz") > 0. { g("tsz") } else { x.market_tick() };
             let (lb, drop, off, p1, ch, p2, be) = (u("rsi_lb"), g("rsi_drop"), g("off") * tz, g("p1") * tz, u("ch"), g("p2") * tz, g("be") * tz);
+            // R4 #1379: printed tick distances in the stored price units of bar k
+            let d = |k: usize, v: f64| x.dollars(k, v);
             sim(bars, start, to, mm, tk, |k, pos| {
                 let mut v = vec![];
                 if k < lb { return v; }
-                if pos.mp == 0 && gt(c[k], ml[k]) && gt(c[k], mm_[k]) && lt(r[k], r[k - lb] - drop) { v.push(o(K::Buy, Ty::StopOpen, off, "Entry")); }
+                if pos.mp == 0 && gt(c[k], ml[k]) && gt(c[k], mm_[k]) && lt(r[k], r[k - lb] - drop) { v.push(o(K::Buy, Ty::StopOpen, d(k, off), "Entry")); }
                 if pos.mp == 1 {
-                    if c[k] > pos.ep + p1 { v.push(o(K::Xl, Ty::Stop, lowest(l, k, ch), "10-day low")); }
-                    if c[k] > pos.ep + p2 { v.push(o(K::Xl, Ty::Stop, pos.ep + be, "Breakeven")); }
+                    if c[k] > pos.ep + d(k, p1) { v.push(o(K::Xl, Ty::Stop, lowest(l, k, ch), "10-day low")); }
+                    if c[k] > pos.ep + d(k, p2) { v.push(o(K::Xl, Ty::Stop, pos.ep + d(k, be), "Breakeven")); }
                 }
                 v
             })

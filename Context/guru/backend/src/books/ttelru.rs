@@ -74,7 +74,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if i == 0 { continue; }
                 let sig = if l[i] < l[i - 1] && c[i] > c[i - 1] { 1. } else if h[i] > h[i - 1] && c[i] < c[i - 1] { -1. } else { 0. };
                 if sig == 0. { continue; }
-                if !lim { pos.enter(sig, i, c[i], "close"); } else if i < to { pend = Some((sig, c[i] - sig * 5. * tick)); }
+                if !lim { pos.enter(sig, i, c[i], "close"); } else if i < to { pend = Some((sig, c[i] - sig * x.dollars(i, 5. * tick))); }
             }
         }
         "ttelru_xbar_hl" => {
@@ -104,7 +104,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 if pos.entry_bar() == Some(i.wrapping_sub(8)) && i >= 8 { pos.exit(i, c[i], "8 bars"); }
                 if i == to { continue; }
-                if over(&v, &z, i) { pend = Some((1., c[i] - off)); } else if under(&v, &z, i) { pend = Some((-1., l[i] + off)); }
+                if over(&v, &z, i) { pend = Some((1., c[i] - x.dollars(i, off))); } else if under(&v, &z, i) { pend = Some((-1., l[i] + x.dollars(i, off))); }
             }
         }
         _ => return None,

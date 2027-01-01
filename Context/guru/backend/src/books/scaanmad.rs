@@ -43,7 +43,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         if i == to || i == 0 || !m[i - 1].is_finite() { continue; }
         let s = pos.side();
-        if s != -1.0 && m[i] < m[i - 1] { st = Some((-1.0, x.l[i] - k)); } else if s != 1.0 && m[i] > m[i - 1] { st = Some((1.0, x.h[i] + k)); }
+        if s != -1.0 && m[i] < m[i - 1] { st = Some((-1.0, x.l[i] - x.dollars(i, k))); } else if s != 1.0 && m[i] > m[i - 1] { st = Some((1.0, x.h[i] + x.dollars(i, k))); }
     }
     Some(pos.done(to, x.c[to]))
 }

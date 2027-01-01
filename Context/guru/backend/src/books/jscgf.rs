@@ -551,7 +551,7 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
                 if !ma[i].is_finite() { continue; }
                 if !hi.is_finite() { hi = ma[i]; lo = ma[i]; }
                 hi = hi.max(ma[i]); lo = lo.min(ma[i]);
-                let (up, dn) = if turn > 0.0 { (lo * (1.0 + turn), hi * (1.0 - turn)) } else { (lo + step, hi - step) };
+                let (up, dn) = if turn > 0.0 { (lo * (1.0 + turn), hi * (1.0 - turn)) } else { (lo + x.dollars(i, step), hi - x.dollars(i, step)) };
                 let s = if held <= 0 && ma[i] >= up { 1 } else if held >= 0 && ma[i] <= dn { -1 } else { 0 };
                 if s != 0 { sig[i] = s; held = s; hi = ma[i]; lo = ma[i]; }
             }

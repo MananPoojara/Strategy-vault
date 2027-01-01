@@ -40,8 +40,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (b4, s17) = (sma(c, 4), sma(c, 17));
     Some(run_ts(x, from, to, |i, st, _now, next| {
         if i == 0 { return; }
-        if st.pos != 1 && d[i] > 0. && d[i - 1] <= 0. && c[i] > b4[i] { next.push(o(A::Buy, P::Lim(c[i] - fade), "B")); }
-        if st.pos != -1 && d[i] < 0. && d[i - 1] >= 0. && c[i] < s17[i] { next.push(o(A::Sell, P::Lim(c[i] + fade), "S")); }
+        if st.pos != 1 && d[i] > 0. && d[i - 1] <= 0. && c[i] > b4[i] { next.push(o(A::Buy, P::Lim(c[i] - x.dollars(i, fade)), "B")); }
+        if st.pos != -1 && d[i] < 0. && d[i - 1] >= 0. && c[i] < s17[i] { next.push(o(A::Sell, P::Lim(c[i] + x.dollars(i, fade)), "S")); }
     }))
 }
 

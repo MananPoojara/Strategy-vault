@@ -41,10 +41,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if i < 2 { return; }
         let mp = st.pos;
         let (bbuy1, ssell1, rebuy1, resell1, gorebuy1, goresell1) = (bbuy, ssell, rebuy, resell, gorebuy, goresell);
-        if mp < 1 { lxstop = l[i].min(l[i - 1]).min(l[i - 2]) - add; }
-        if mp > -1 { sxstop = h[i].max(h[i - 1]).max(h[i - 2]) + add; }
-        if bbuy1 < NONE_HI && h[i] >= bbuy1 { lxstop = (l[i] - add).min(lxstop); gorebuy = true; }
-        if ssell1 > 0. && l[i] <= ssell1 { sxstop = (h[i] + add).max(sxstop); goresell = true; }
+        if mp < 1 { lxstop = l[i].min(l[i - 1]).min(l[i - 2]) - x.dollars(i, add); }
+        if mp > -1 { sxstop = h[i].max(h[i - 1]).max(h[i - 2]) + x.dollars(i, add); }
+        if bbuy1 < NONE_HI && h[i] >= bbuy1 { lxstop = (l[i] - x.dollars(i, add)).min(lxstop); gorebuy = true; }
+        if ssell1 > 0. && l[i] <= ssell1 { sxstop = (h[i] + x.dollars(i, add)).max(sxstop); goresell = true; }
         if mp == 1 { next.push(o(A::Xl, P::Stop(lxstop), "InitialStop")); }
         if mp == -1 { next.push(o(A::Xs, P::Stop(sxstop), "InitialStop ")); }
         if adx[i] > 30. && adx[i] > adx[i - 1] {
@@ -67,8 +67,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if pp > 0. || (l[i] < l[i - 2] && l[i] < l[i - 1] && h[i] < xma[i]) { rebuy = NONE_HI; gorebuy = false; }
             if rebuy < NONE_HI { next.push(o(A::Buy, P::Stop(rebuy), "HG Re-Buy")); }
         }
-        if setbuy && l[i] <= xma[i] { bbuy = h[i] + add; }
-        if setsell && h[i] >= xma[i] { ssell = l[i] - add; }
+        if setbuy && l[i] <= xma[i] { bbuy = h[i] + x.dollars(i, add); }
+        if setsell && h[i] >= xma[i] { ssell = l[i] - x.dollars(i, add); }
         if bbuy < NONE_HI { next.push(o(A::Buy, P::Stop(bbuy), "Cashproof")); rebuy = bbuy; }
         if ssell > 0. { next.push(o(A::Sell, P::Stop(ssell), "Cashproof ")); resell = ssell; }
         mp_prev = mp;
