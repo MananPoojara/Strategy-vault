@@ -82,29 +82,29 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"If RSI surpasses a previous high, it's a bullish sign; if it surpasses a previous low, it's a bearish sign\" (pdf p.307)",
               "X|The opposite signal (stop and reverse)"],
             note!("[3 unstated choices] (1) 14-day RSI (Wilder); (2) previous high / low = the last swing of the RSI with 5 lower / higher days on each side; (3) fills at the next open.")),
-        live("fgsmc_dca", "Monthly dollar-cost averaging: buy the same amount each month, never sell", "fgsmc", "The Stock Market Course · Fund investing (pdf p.111-113)", "Long", false,
+        live("fgsmc_dca", "Monthly dollar-cost averaging: buy the same amount each month, never sell", "The Stock Market Course · Fund investing (pdf p.111-113)", "fgsmc", "Long", false,
             &["E|\"Save on a monthly deposit plan with an aggressive growth fund. Since you're investing once a month, you'll automatically utilize dollar-cost averaging\" (pdf p.111)",
               "X|never sold"],
             note!("[3 unstated choices] The day (the first trading day of the month), no exit, and the fill at that close. The book's aggressive growth fund is not held: QQQ and SPY stand in. Shown as ONE open position of equal-money purchases valued at the last close: the return is value over money invested.")),
-        StrategyDef { needs_series: &["DGS30"], ..live("fgsmc_util_yield", "Utilities against bond yields: hold XLU while the 30-year yield is falling", "fgsmc", "The Stock Market Course · Sectors (pdf p.124)", "Long", false,
+        StrategyDef { needs_series: &["DGS30"], ..live("fgsmc_util_yield", "Utilities against bond yields: hold XLU while the 30-year yield is falling", "The Stock Market Course · Sectors (pdf p.124)", "fgsmc", "Long", false,
             &["E|\"Utilities tend to appreciate in value as bond yields go down\" (pdf p.124): buy XLU the next open once the 30-year yield is lower than 20 days earlier",
               "X|\"the stocks go down when bond yields go up\": sell the next open once it is higher than 20 days earlier"],
             note!("[2 unstated choices] The 20-day span and the next-open fill. The yield is read as of the previous day. Where the 30-year series has no print (2002-2006) the card is flat.")) },
-        live("fgsmc_mom60", "Momentum screen: a stock up 20% in 60 days is bought, down 20% is sold short", "fgsmc", "The Stock Market Course · Momentum investing (pdf p.135)", "Long/Short", false,
+        live("fgsmc_mom60", "Momentum screen: a stock up 20% in 60 days is bought, down 20% is sold short", "The Stock Market Course · Momentum investing (pdf p.135)", "fgsmc", "Long/Short", false,
             &["E|\"Look for price increases or decreases of 20%+ in the past 60 days.\" (pdf p.135): trade with the move at the next open",
               "X|closed at the close after 60 trading days"],
             note!("[3 unstated choices] The 60-day holding period, 60 trading (not calendar) days, and the next-open fill. US stocks only; each stock is run on its own, so no ranking is needed.")),
-        live("fgsmc_day30", "One-day momentum: a move of more than 30% on strong volume is followed for five days", "fgsmc", "The Stock Market Course · Momentum investing (pdf p.135)", "Long/Short", true,
+        live("fgsmc_day30", "One-day momentum: a move of more than 30% on strong volume is followed for five days", "The Stock Market Course · Momentum investing (pdf p.135)", "fgsmc", "Long/Short", true,
             &["E|\"look for price increases or decreases of more than 30% since yesterday\" and \"Check for strong volume\" (pdf p.135): trade with the move at the next open",
               "X|closed at the close after 5 trading days"],
             note!("[3 unstated choices] Strong volume is twice the average of the 50 days before; 5 days held; next-open fill. US stocks only.")),
-        live("fgsmc_stoch_pullback", "Stochastics pullback: a 52-week-high stock that dipped, above its 200-day average, turning up from oversold", "fgsmc", "The Stock Market Course · Stock selection (pdf p.300, 374, 385-386)", "Long", false,
+        live("fgsmc_stoch_pullback", "Stochastics pullback: a 52-week-high stock that dipped, above its 200-day average, turning up from oversold", "The Stock Market Course · Stock selection (pdf p.300, 374, 385-386)", "fgsmc", "Long", false,
             &["F|14-day stochastics, %K and its 3-day average %D, 20 and 80 levels (pdf p.300)",
               "E|\"stocks that have recently made 52-week highs and that then pull back to some area of support but do not break below their 200-day moving average. I use an oscillator called stochastics to help me enter the trade.\" (pdf p.374): %K crosses above %D from below 20, buy the next open",
               "X|\"if the stock breaks the support of where I originally entered\" (pdf p.385): a close below that low, sell the next open",
               "X|stochastics turning down takes a profit (pdf p.386): %K crosses below %D from above 80, sell the next open"],
             note!("[4 unstated choices] Recently = the 52-week high was set 1 to 63 days ago; support = the lowest low since that high; the turn = a %K/%D cross from below 20 (above 80 to leave); next-open fill. Fundamentals, the book's first sell signal, are not run. US stocks only.")),
-        StrategyDef { needs_series: &["NASDAQ_VOL", "NYSE_VOL"], ..live("fgsmc_nasdaq_share", "Nasdaq volume share: leave the market while Nasdaq volume is rising against NYSE volume", "fgsmc", "The Stock Market Course · Market indicators (pdf p.321)", "Long", false,
+        StrategyDef { needs_series: &["NASDAQ_VOL", "NYSE_VOL"], ..live("fgsmc_nasdaq_share", "Nasdaq volume share: leave the market while Nasdaq volume is rising against NYSE volume", "The Stock Market Course · Market indicators (pdf p.321)", "fgsmc", "Long", false,
             &["F|Nasdaq daily volume as a percent of NYSE daily volume, 50-day average",
               "X|\"an increase of Nasdaq volume (more activity in smaller issues), is a typical sign of a late-stage bull market\" (pdf p.321): sell the next open once the average is 20% above its level a year earlier",
               "E|buy back the next open once it no longer is"],
@@ -628,8 +628,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "fgsmc_util_yield" => { // lane K1 (R4 #1192)
             let Some(y) = x.series("DGS30") else { return Some(out) };
             let n = ni("n", 20.);
+            // a bond-market holiday keeps the last print (at most five bars old); a longer hole has no yield
+            let at = |j: usize| (j.saturating_sub(5)..=j).rev().map(|k| y[k]).find(|v| v.is_finite()).unwrap_or(f64::NAN);
             for i in from.max(n + 1)..to {
-                let d = y[i - 1] - y[i - 1 - n];
+                let d = at(i - 1) - at(i - 1 - n);
                 if cur.is_none() && d < 0. { cur = Some(trade(1., i + 1, o[i + 1], "open", i)); }
                 else if (d > 0. || d.is_nan()) && cur.is_some() { close(cur.take().unwrap(), i + 1, o[i + 1], i, "yield no longer falling · next open", &mut out); }
             }
