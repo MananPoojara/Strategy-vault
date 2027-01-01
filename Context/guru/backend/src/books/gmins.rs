@@ -69,7 +69,7 @@ pub fn insync(x: &Ctx) -> Vec<f64> {
         }
         let k1 = s.max(1);
         if k1 > e { continue; }
-        let raw: Vec<f64> = (k1..=e).map(|k| ((h[k] + l[k]) * 0.5 - (h[k - 1] + l[k - 1]) * 0.5) / (vol[k].unwrap().max(1000.) / (h[k] - l[k]).max(tick))).collect();
+        let raw: Vec<f64> = (k1..=e).map(|k| ((h[k] + l[k]) * 0.5 - (h[k - 1] + l[k - 1]) * 0.5) / (vol[k].unwrap().max(1000.) / (h[k] - l[k]).max(x.dollars(k, tick)))).collect();
         for (j, v) in xavg(&raw, 13).into_iter().enumerate() { eom[k1 + j] = v * 100000.; }
     }
     let sd = sdev(c, 20, 0.);

@@ -160,7 +160,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let rng: Vec<f64> = (0..c.len()).map(|i| if g("true_range") >= 0.5 && i > 0 { h[i].max(c[i - 1]) - l[i].min(c[i - 1]) } else { h[i] - l[i] }).collect();
     let fig = |i: usize| -> f64 {
         if i < n + 1 { return f64::NAN; }
-        roundup(rng[i - n..i].iter().sum::<f64>() / n as f64 * pct, tick)
+        roundup(rng[i - n..i].iter().sum::<f64>() / n as f64 * pct, x.dollars(i, tick))
     };
     let lv = |i: usize| { let f = fig(i); (o[i] + f, o[i] - f) };
     Some(match id {

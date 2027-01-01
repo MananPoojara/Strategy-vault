@@ -52,7 +52,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         else if m == 3 { bear = bear && c[i] < l[i - 1]; bull = bull && c[i] > h[i - 1]; }
         let d = pos.side();
         if d != 0.0 { let a = (i + 1).saturating_sub(tr); stop = if d < 0.0 { hi(h, a, i) } else { lo(l, a, i) }; }
-        if bear && d != -1.0 { order = Some((-1.0, h[i] + k)); } else if bull && d != 1.0 { order = Some((1.0, l[i] - k)); }
+        if bear && d != -1.0 { order = Some((-1.0, h[i] + x.dollars(i, k))); } else if bull && d != 1.0 { order = Some((1.0, l[i] - x.dollars(i, k))); }
     }
     Some(pos.done(to, c[to]))
 }

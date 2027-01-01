@@ -23,7 +23,7 @@ fn stopped(x: &Ctx, k: usize, p: Pos) -> Option<f64> {
 /// R4 #240/#243: stop entry at `level`, protective stop the same day. A day whose outcome depends on the order of the two is
 /// walked on the real minutes; without them the stop counts only if the close is past it. An open beyond `level` fills there.
 /// Returns (entry price, stop fill, how the day was decided).
-fn same_day(x: &Ctx, k: usize, d: f64, level: f64, stop: f64, on: bool) -> (f64, Option<f64>, Day) {
+pub(super) fn same_day(x: &Ctx, k: usize, d: f64, level: f64, stop: f64, on: bool) -> (f64, Option<f64>, Day) {
     let (o, h, l, c) = (x.o[k], x.h[k], x.l[k], x.c[k]);
     let open = past(-d, o, level).then_some(o);
     let touched = past(d, if d > 0.0 { l } else { h }, stop);

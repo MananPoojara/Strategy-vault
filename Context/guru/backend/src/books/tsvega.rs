@@ -44,8 +44,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if k[i] > ob && dn { ssu = lowest(&x.l, 2, i); sstop = x.h[i]; sp = 0.; }
         if st.pos == 1 { bp = sul + 1. } else { bp += 1. }
         if st.pos == -1 { sp = sul + 1. } else { sp += 1. }
-        if bp <= sul { next.push(o(A::Buy, P::Stop(bsu + pt), "LE")); }
-        if sp <= sul { next.push(o(A::Sell, P::Stop(ssu - pt), "SE")); }
+        if bp <= sul { next.push(o(A::Buy, P::Stop(bsu + x.dollars(i, pt)), "LE")); }
+        if sp <= sul { next.push(o(A::Sell, P::Stop(ssu - x.dollars(i, pt)), "SE")); }
         if dn && k[i] > os { bp = sul; next.push(o(A::Xl, P::Mkt, "LX")); }
         if up && k[i] < ob { sp = sul; next.push(o(A::Xs, P::Mkt, "SX")); }
         next.push(o(A::Xl, P::Stop(bstop), "LX stop"));

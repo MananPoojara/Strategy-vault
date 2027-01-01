@@ -6,7 +6,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak", "eltfl_common_gap", "eltfl_exhaustion_gap", "eltfl_half_back"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak", "eltfl_common_gap", "eltfl_exhaustion_gap", "eltfl_half_back", "eltfl_nhnl_div", "eltfl_nhnl_flat", "eltfl_ad_div", "eltfl_head_shoulders", "eltfl_hs_failed", "eltfl_climax_retest", "eltfl_channel_return"];
 
 const BREAKOUT: &[&str] = &[
     "E|\"More cautious traders buy after an upside breakout and place a stop in the middle of a congestion area ... Reverse this procedure in downtrends.\" (p.79)",
@@ -110,6 +110,42 @@ const HALF_BACK: &[&str] = &[
     "E|A market that rallies and retraces 50 percent of the move is bought there (p.192). Declines mirrored.",
     "X|Back at the top of the rally, or reversed by the opposite order.",
     "F|p.192 describes what many traders do (\"Many traders watch price retracements ... traders try to add to long positions when the market retraces 50 percent\"); the author does not recommend it himself.",
+];
+
+const NHNL_DIV: &[&str] = &[
+    "E|\"If NH-NL traces a more shallow bottom while the market declines to a new low, it creates a bullish divergence ... If the latest low in NH-NL is near -100 ... a major upside reversal is near.\" (p.199)",
+    "E|\"If the last peak in NH-NL is about +100 or less, then a major reversal is probably at hand and it is time to get short.\" (p.199)",
+    "E|\"A rise in NH-NL shows that it is safe to hold long positions ... If NH-NL declines while the broad market stays flat or rallies, it is time to take profits on short-term long positions ... If the market continues to fall but NH-NL rises, the downtrend is in question-it is time to cover shorts.\" (p.199, point 3; applied with option exit = 1)",
+    "X|Reversed by the opposite divergence.",
+];
+const NHNL_FLAT: &[&str] = &[
+    "E|\"If NH-NL rises on a flat day, it flashes a bullish message and gives a buy signal ... When NH-NL falls on a flat day, it gives a signal to sell short.\" (p.199)",
+    "E|\"A rise in NH-NL shows that it is safe to hold long positions ... If NH-NL declines while the broad market stays flat or rallies, it is time to take profits on short-term long positions ... If the market continues to fall but NH-NL rises, the downtrend is in question-it is time to cover shorts.\" (p.199, point 3; applied with option exit = 1)",
+    "X|Reversed by the opposite signal.",
+];
+const AD_DIV: &[&str] = &[
+    "E|\"If the stock market reaches a new peak but the A/D line reaches a lower peak than during the previous rally ... the rally may be near its end. When the market falls to a new low but the A/D line traces a more shallow bottom ... the bear move is nearing an end.\" (p.207)",
+    "X|Reversed by the opposite divergence.",
+];
+
+const HEAD_SHOULDERS: &[&str] = &[
+    "E|\"When you sell short into the right shoulder, place your stop at the top of the head.\" (p.104) Bottoms mirrored.",
+    "F|Low volume on the right shoulder (p.103): less than on the left shoulder.",
+    "F|\"Make that order 'stop-and-reverse' - if stopped out of the short position, reverse and go long\" (p.104) is not tested on this card: the reversed trade would start inside the day at the head with its stop one tick away, and daily bars cannot order that. The card 'Failed head and shoulders' tests the reversal from the close.",
+    "X|\"The distance from the top of the head to the neckline (A) provides a target for the decline\" (p.103), or the stop at the top of the head.",
+];
+const HS_FAILED: &[&str] = &[
+    "E|\"When prices rise above the head, it is time to cover shorts, reverse, and go long.\" (p.105) Bottoms mirrored.",
+    "X|\"Place a protective stop slightly below the top of the head.\" (p.105) No target is printed.",
+];
+const CLIMAX_RETEST: &[&str] = &[
+    "E|\"If the market falls to a new low and the volume reaches a new high, that bottom is likely to be retested or exceeded. A 'climax bottom' is almost always retested on low volume, offering an excellent buying opportunity.\" (p.171)",
+    "F|Low volume = at least 25 percent below the average of the past two weeks (p.171).",
+    "X|Back at the top of the rally that followed the climax. No stop is printed.",
+];
+const CHANNEL_RETURN: &[&str] = &[
+    "E|\"It is normal for the market to return to its moving average after an upside penetration, offering an excellent buying opportunity.\" (p.250, Appel) Downtrends mirrored.",
+    "X|\"Sell your long position when the market returns to the top of the channel.\" (p.250) No stop is printed.",
 ];
 
 const ADX_WAKE: &[&str] = &[
@@ -232,6 +268,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "p.100. Book prints no test results. Three unstated choices: a long uptrend = the close before the gap is above the close 60 days earlier; exhausted = the first day without a new high; in at the next open. Downtrends mirrored."),
         d("eltfl_half_back", "Buy the 50 percent retracement", "Sec 36 · Retracements", "Long/Short", Live, false, HALF_BACK,
           "p.192. Book prints no test results. Three unstated choices: the move runs between the last price low and the last price high (2 bars on each side), known once confirmed; the order is a limit at half way (the open if the day starts beyond it), one per move, dropped if the start of the move is passed first; out at the top of the move, or reversed. 61.8 percent is the printed alternative. No stop is printed."),
+        StrategyDef { needs_series: &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"], ..d("eltfl_nhnl_div", "New High-New Low divergence", "Sec 37 · New High-New Low Index", "Long/Short", Live, false, NHNL_DIV,
+          "p.199. Book prints no test results. NYSE daily new 52-week highs minus new lows against this instrument's highs and lows. Three unstated choices: a price low (high) is a bar beyond the 2 bars on each side; the trade is entered at the next open after NH-NL ticks back up (down); it is held until the opposite divergence. The book's 'about 100' level is used for both sides (option level).") },
+        StrategyDef { needs_series: &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"], ..d("eltfl_nhnl_flat", "New High-New Low turn on a flat day", "Sec 37 · New High-New Low Index", "Long/Short", Live, false, NHNL_FLAT,
+          "p.199. Book prints no test results. Three unstated choices: a flat day is a close within 0.1% of the previous close; NH-NL rises (falls) when above (below) the previous day; in at the next open and held until the opposite signal. NYSE counts.") },
+        StrategyDef { needs_series: &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"], ..d("eltfl_ad_div", "Advance/Decline line divergence", "Sec 38 · Advance/Decline", "Long/Short", Live, false, AD_DIV,
+          "p.207. Book prints no test results. The running sum of NYSE advances minus declines against this instrument's highs and lows. Three unstated choices: a price low (high) is a bar beyond the 2 bars on each side; the trade is entered at the next open after the line ticks back up (down); it is held until the opposite divergence.") },
+        d("eltfl_head_shoulders", "Head and shoulders: short the right shoulder", "Sec 23 · Chart Patterns", "Long/Short", Live, true, HEAD_SHOULDERS,
+          "p.102-104. Book prints no test results. Three unstated choices: peaks and troughs are bars beyond the 2 bars on each side, and the left shoulder must top the peak before it; shoulder volume is read on the peak day; in at the next open once the right shoulder is confirmed. Needs real volume."),
+        d("eltfl_hs_failed", "Failed head and shoulders (Hound of the Baskervilles)", "Sec 23 · Chart Patterns", "Long/Short", Live, true, HS_FAILED,
+          "p.105. Book prints no test results. Three unstated choices: the pattern as in the head-and-shoulders card; the breakout is a close beyond the head, traded at the next open; slightly below the top of the head is one tick. Only the stop closes the trade."),
+        d("eltfl_climax_retest", "Buy the quiet retest of a climax bottom", "Sec 32 · Volume", "Long", Live, true, CLIMAX_RETEST,
+          "p.171. Book prints no test results. Three unstated choices: new low and new volume high = of the past 20 days; a retest is a later day back down to the climax day's high or lower, in at the next open; out at the highest high between the climax and the retest. No stop is printed. Needs real volume."),
+        d("eltfl_channel_return", "Buy the return to the average after a channel breakout", "Sec 45 · Channels", "Long/Short", Live, false, CHANNEL_RETURN,
+          "p.250. Book prints no test results. Three unstated choices: sharply rising = the 13-day EMA is above its value 5 days earlier; a penetration is a high above the upper line; the order waits at the previous day's average until the average stops rising. The channel holds 95 percent of the past 100 days. No stop is printed."),
         d("eltfl_elderray", "Elder-ray stand-alone", "Sec 41 · Elder-ray", "Long/Short", NotTestable(minor),
           false, &["E|\"When Bear Power ticks up, place a buy order above the high of the last two days ... Once long, place a protective stop below the latest minor low.\" (p.225)", "X|\"A sell signal is given when prices reach a new high but Bull Power reaches a lower peak\" (p.226)"], "pp.220-227."),
         d("eltfl_indicator_signals", "MA / MACD / MACD-Histogram / Directional / ROC / RSI / OBV signals", "Sec 25-33 · Indicators", "Long/Short", NotTestable(minor),
@@ -269,6 +319,13 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "eltfl_common_gap" => ("el_gaps", "Elder gaps", "Common gap fade"),
         "eltfl_exhaustion_gap" => ("el_gaps", "Elder gaps", "Exhaustion gap"),
         "eltfl_half_back" => ("el_retracement", "Elder retracements", "50 percent"),
+        "eltfl_nhnl_div" => ("el_breadth", "Elder breadth", "NH-NL divergence"),
+        "eltfl_nhnl_flat" => ("el_breadth", "Elder breadth", "NH-NL on a flat day"),
+        "eltfl_ad_div" => ("el_breadth", "Elder breadth", "A/D divergence"),
+        "eltfl_head_shoulders" => ("el_patterns", "Elder chart patterns", "Head and shoulders"),
+        "eltfl_hs_failed" => ("el_patterns", "Elder chart patterns", "Failed head and shoulders"),
+        "eltfl_climax_retest" => ("el_volume", "Elder Volume", "Climax retest"),
+        "eltfl_channel_return" => ("el_channel", "Elder channels", "Return to the average"),
         "eltfl_channels" => ("el_channel", "Elder channels", "Buy below the average"),
         "eltfl_sroc" | "eltfl_sroc_short" => ("eltfl_sroc", "Smoothed Rate of Change", if id == "eltfl_sroc" { "Long" } else { "Short (not testable)" }),
         "eltfl_elderray" | "eltfl_indicator_signals" | "eltfl_parabolic" => ("eltfl_tools", "Elder indicator signals", "Not testable"),
@@ -374,6 +431,24 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("back", "Percent of the move given back (book: 50 or 61.8)", 50., 38.2, 61.8, 11.8),
             p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.),
         ]),
+        "eltfl_nhnl_div" => Some(vec![
+            p("level", "Short only if the NH-NL peak is at most this, buy only if the low is at least minus this (book: about 100)", 100., 50., 5000., 50.),
+            p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.),
+            p("exit", "1 = also take profits when NH-NL turns against the trade (p.199 point 3)", 0., 0., 1., 1.),
+        ]),
+        "eltfl_nhnl_flat" => Some(vec![
+            p("flat", "A flat day: close within this percent of the previous close", 0.1, 0., 1., 0.05),
+            p("exit", "1 = also take profits when NH-NL turns against the trade (p.199 point 3)", 0., 0., 1., 1.),
+        ]),
+        "eltfl_ad_div" => Some(vec![p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.)]),
+        "eltfl_head_shoulders" | "eltfl_hs_failed" => Some(vec![p("k", "Bars on each side of a peak or trough", 2., 1., 5., 1.)]),
+        "eltfl_climax_retest" => Some(vec![p("days", "Days for the new low and the new volume high", 20., 10., 60., 5.)]),
+        "eltfl_channel_return" => Some(vec![
+            p("ema", "Average days", 13., 5., 50., 1.),
+            p("fit", "Days the channel width is fitted on", 100., 50., 200., 10.),
+            p("cover", "Percent of prices inside the channel", 95., 80., 99., 1.),
+            p("slope", "Days over which the average must rise", 5., 1., 20., 1.),
+        ]),
         "eltfl_roc7" => Some(vec![p("n", "Rate of Change days", 7., 3., 30., 1.)]),
         "eltfl_channels" => Some(vec![
             p("ema", "Channel EMA length", 13., 5., 40., 1.),
@@ -440,9 +515,15 @@ fn diverge(x: &Ctx, from: usize, to: usize, ind: &[f64], k: usize, line: Option<
     let neg = |v: &[f64]| v.iter().map(|q| -q).collect::<Vec<f64>>();
     let bull = crate::books::schmacd::divergence(&x.l, ind, k, line.unwrap_or(f64::NAN), true, false);
     let bear = crate::books::schmacd::divergence(&neg(&x.h), &neg(ind), k, line.map_or(f64::NAN, |z| z - 100.0), true, false);
+    diverge_run(x, from, to, &bull, &bear, stop, &|_, _| false)
+}
+
+fn diverge_run(x: &Ctx, from: usize, to: usize, bull: &[Option<f64>], bear: &[Option<f64>], stop: Option<f64>, leave: &dyn Fn(usize, f64) -> bool) -> Vec<Trade> {
     let mut pos = crate::books::tselhs::Book::new();
     let (mut pending, mut level): (Option<(f64, f64)>, f64) = (None, f64::NAN);
+    let mut out = false;
     for t in from..=to {
+        if std::mem::take(&mut out) { pos.exit_next(t, x.o[t], "NH-NL turned against the trade"); }
         if let Some((d, lv)) = pending.take() {
             // an open already beyond the stop is no trade, but still ends the opposite one
             if stop.is_some() && d * (x.o[t] - lv) <= 0.0 {
@@ -463,7 +544,171 @@ fn diverge(x: &Ctx, from: usize, to: usize, ind: &[f64], k: usize, line: Option<
                 (None, Some(high)) => Some((-1.0, -high + off)),
                 _ => None,
             };
+            // an opposite divergence at the same close reverses instead
+            if d != 0.0 && pending.is_none_or(|p| p.0 == d) && leave(t, d) { (out, pending) = (true, None); }
         }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// p.199 point 3: NH-NL down while the market is not (leave a long), NH-NL up while the market falls (leave a short).
+fn nhnl_leave(x: &Ctx, s: &[f64], t: usize, d: f64) -> bool {
+    t > 0 && if d > 0.0 { s[t] < s[t - 1] && x.c[t] >= x.c[t - 1] } else { s[t] > s[t - 1] && x.c[t] < x.c[t - 1] }
+}
+
+/// Divergences kept only if the indicator's second trough is at least -level (second peak at most +level).
+fn nhnl_div(x: &Ctx, from: usize, to: usize, s: &[f64], k: usize, level: f64, exit: bool) -> Vec<Trade> {
+    let neg = |v: &[f64]| v.iter().map(|q| -q).collect::<Vec<f64>>();
+    let keep = |price: &[f64], ind: &[f64]| {
+        let mut out = crate::books::schmacd::divergence(price, ind, k, f64::NAN, true, false);
+        for t in 0..out.len() {
+            out[t] = out[t].filter(|&v| (0..=t).rev().find(|&b| price[b] == v).is_some_and(|b| ind[b] >= -level));
+        }
+        out
+    };
+    diverge_run(x, from, to, &keep(&x.l, s), &keep(&neg(&x.h), &neg(s)), None, &|t, d| exit && nhnl_leave(x, s, t, d))
+}
+
+fn flat_day(x: &Ctx, from: usize, to: usize, s: &[f64], flat: f64, exit: bool) -> Vec<Trade> {
+    let sig = |t: usize| {
+        if t == 0 || !((x.c[t] / x.c[t - 1] - 1.0).abs() <= flat) { return None; }
+        if s[t] > s[t - 1] { Some(1.0) } else if s[t] < s[t - 1] { Some(-1.0) } else { None }
+    };
+    flip(x, from, to, &sig, &|t, d, _| exit && nhnl_leave(x, s, t, d), "NH-NL turned against the trade")
+}
+
+/// p.102-104: tops confirmed at each bar (d = -1 short; d = +1 is the mirrored bottom):
+/// (signal bar, trade side, head price, neckline bar 1, price 1, bar 2, price 2, head bar).
+struct Shoulders { t: usize, d: f64, head: f64, i1: usize, n1: f64, i2: usize, n2: f64, at: usize }
+impl Shoulders {
+    fn neck(&self, i: usize) -> f64 { self.n1 + (self.n2 - self.n1) * (i as f64 - self.i1 as f64) / (self.i2 - self.i1) as f64 }
+    fn target(&self, i: usize) -> f64 { self.neck(i) + self.d * (self.neck(self.at) - self.head).abs() }
+}
+fn shoulders(x: &Ctx, k: usize) -> Vec<Shoulders> {
+    let mut found = vec![];
+    for d in [-1.0, 1.0] {
+        // "up" = away from the neckline: highs for a top, lows upside down for a bottom
+        let up = |i: usize| if d < 0.0 { x.h[i] } else { -x.l[i] };
+        let down = |i: usize| if d < 0.0 { x.l[i] } else { -x.h[i] };
+        let mut peaks: Vec<usize> = vec![];
+        for t in 2 * k..x.c.len() {
+            let j = t - k;
+            if !(j - k..=t).all(|i| i == j || up(i) < up(j)) { continue; }
+            peaks.push(j);
+            let [.., before, left, head, right] = peaks[..] else { continue };
+            if !(up(left) > up(before) && up(head) > up(left) && up(right) < up(head)) { continue; }
+            if !x.r[right].volume.zip(x.r[left].volume).is_some_and(|(r, l)| r > 0.0 && r < l) { continue; }
+            let trough = |a: usize, b: usize| (a + 1..b).min_by(|&p, &q| down(p).total_cmp(&down(q)));
+            let (Some(i1), Some(i2)) = (trough(left, head), trough(head, right)) else { continue };
+            let price = |i: usize| -d * down(i);
+            let s = Shoulders { t, d, head: -d * up(head), i1, n1: price(i1), i2, n2: price(i2), at: head };
+            if up(right) > -d * s.neck(right) { found.push(s); }
+        }
+    }
+    found.sort_by_key(|s| s.t);
+    found
+}
+
+fn head_shoulders(x: &Ctx, from: usize, to: usize, k: usize) -> Vec<Trade> {
+    let found = shoulders(x, k);
+    let mut next = found.iter().skip_while(|s| s.t + 1 < from.max(1)).peekable();
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut live: Option<&Shoulders> = None;
+    for t in from.max(1)..=to {
+        while next.peek().is_some_and(|s| s.t < t) {
+            let s = next.next().unwrap();
+            // the open must lie between the head (stop) and the target
+            if s.t == t - 1 && pos.side() == 0.0 && s.d * (x.o[t] - s.head) > 0.0 && s.d * (s.target(s.t) - x.o[t]) > 0.0 {
+                pos.enter(s.d, t, x.o[t], "next open");
+                live = Some(s);
+            }
+        }
+        let d = pos.side();
+        let Some(s) = live.filter(|_| d != 0.0) else { continue };
+        let goal = s.target(t - 1);
+        if if d > 0.0 { x.l[t] <= s.head } else { x.h[t] >= s.head } {
+            pos.exit(t, if d * (x.o[t] - s.head) < 0.0 { x.o[t] } else { s.head }, "stop at the top of the head");
+        } else if if d > 0.0 { x.h[t] >= goal } else { x.l[t] <= goal } {
+            pos.exit(t, if d * (x.o[t] - goal) > 0.0 { x.o[t] } else { goal }, "head-to-neckline target");
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// p.105: the pattern's head is passed at a close: trade that way, stop one tick back inside the head.
+fn hs_failed(x: &Ctx, from: usize, to: usize, k: usize, tick: f64) -> Vec<Trade> {
+    let found = shoulders(x, k);
+    let mut next = found.iter().peekable();
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut armed: Option<&Shoulders> = None;
+    let mut pending: Option<(f64, f64)> = None; // side, stop
+    let mut stop = f64::NAN;
+    for t in 0..=to {
+        if let Some((s, st)) = pending.take() {
+            if t >= from && pos.side() != s && s * (x.o[t] - st) > 0.0 { pos.enter(s, t, x.o[t], "next open"); stop = st; }
+        }
+        let d = pos.side();
+        if d != 0.0 && if d > 0.0 { x.l[t] <= stop } else { x.h[t] >= stop } {
+            pos.exit(t, if d * (x.o[t] - stop) < 0.0 { x.o[t] } else { stop }, "protective stop");
+        }
+        while next.peek().is_some_and(|s| s.t <= t) { armed = next.next(); }
+        if let Some(s) = armed {
+            let side = -s.d; // against the pattern
+            if side * (x.c[t] - s.head) > 0.0 {
+                if t < to { pending = Some((side, s.head - side * x.dollars(t, tick))); }
+                armed = None;
+            } else if if side > 0.0 { x.l[t] <= s.target(t) } else { x.h[t] >= s.target(t) } {
+                armed = None; // the pattern worked
+            }
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// p.171: new n-day low on the heaviest volume of n days; buy the first quiet day back at that bar.
+fn climax_retest(x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
+    let v: Vec<f64> = x.r.iter().map(|r| r.volume.filter(|&v| v > 0.0).unwrap_or(f64::NAN)).collect();
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut climax: Option<(usize, bool, f64)> = None; // bar, has left the bar, top of the rally since
+    let mut pending: Option<f64> = None; // target
+    let mut target = f64::NAN;
+    for t in n..=to {
+        if let Some(goal) = pending.take() {
+            if t >= from && pos.side() == 0.0 && x.o[t] < goal { pos.enter(1.0, t, x.o[t], "next open"); target = goal; }
+        }
+        if pos.side() > 0.0 && x.h[t] >= target { pos.exit(t, x.o[t].max(target), "top of the rally"); }
+        if (t - n..t).all(|i| x.l[t] < x.l[i] && v[t] > v[i]) { climax = Some((t, false, f64::MIN)); continue; }
+        let Some((c, left, top)) = climax else { continue };
+        let top = top.max(x.h[t]);
+        climax = Some((c, left, top));
+        if x.l[t] > x.h[c] { climax = Some((c, true, top)); continue; }
+        if left && v[t] <= 0.75 * v[t - 10.min(t)..t].iter().sum::<f64>() / 10.min(t) as f64 {
+            if t < to { pending = Some(top); }
+            climax = None;
+        }
+    }
+    pos.done(to, x.c[to])
+}
+
+/// p.250: after a push through a rising channel, buy at the average, sell at the upper line (mirrored).
+fn channel_return(x: &Ctx, from: usize, to: usize, len: usize, fit: usize, cover: f64, slope: usize) -> Vec<Trade> {
+    let e = ema(&x.c, len);
+    let w = channel_widths(x, &e, fit, cover);
+    let mut pos = crate::books::tselhs::Book::new();
+    let mut order = 0.0;
+    for t in from.max(slope + 1)..=to {
+        let y = t - 1;
+        let d = pos.side();
+        if d != 0.0 {
+            let line = e[y] * (1.0 + d * w[y]);
+            if if d > 0.0 { x.h[t] >= line } else { x.l[t] <= line } { pos.exit(t, if d * (x.o[t] - line) > 0.0 { x.o[t] } else { line }, "channel line"); }
+        } else if order != 0.0 && if order > 0.0 { x.l[t] <= e[y] } else { x.h[t] >= e[y] } {
+            pos.enter(order, t, if order * (x.o[t] - e[y]) < 0.0 { x.o[t] } else { e[y] }, "limit at the average");
+            order = 0.0;
+        }
+        let trend = if e[t] > e[t - slope] { 1.0 } else if e[t] < e[t - slope] { -1.0 } else { 0.0 };
+        if order != trend { order = 0.0; }
+        if trend != 0.0 && if trend > 0.0 { x.h[t] > e[t] * (1.0 + w[t]) } else { x.l[t] < e[t] * (1.0 - w[t]) } { order = trend; }
     }
     pos.done(to, x.c[to])
 }
@@ -1066,6 +1311,22 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "eltfl_exhaustion_gap" => Some(gap_fade(x, from, to, u("trend"), true, tick(x))),
         "eltfl_half_back" => Some(half_back(x, from, to, g("back") / 100.0, u("k"))),
         "eltfl_channels" => Some(channel(x, from, to, u("ema"), u("fit"), g("cover"))),
+        "eltfl_nhnl_div" | "eltfl_nhnl_flat" => {
+            let (Some(nh), Some(nl)) = (x.series("NYSE_NEW_HIGHS"), x.series("NYSE_NEW_LOWS")) else { return Some(vec![]) };
+            let s: Vec<f64> = nh.iter().zip(nl).map(|(a, b)| a - b).collect();
+            let exit = g("exit") == 1.0;
+            Some(if id == "eltfl_nhnl_div" { nhnl_div(x, from, to, &s, u("k"), g("level"), exit) } else { flat_day(x, from, to, &s, g("flat") / 100.0, exit) })
+        }
+        "eltfl_ad_div" => {
+            let (Some(a), Some(d)) = (x.series("NYSE_ADV_DEC.Advances"), x.series("NYSE_ADV_DEC.Declines")) else { return Some(vec![]) };
+            let mut sum = 0.0;
+            let line: Vec<f64> = a.iter().zip(d).map(|(a, d)| if (a - d).is_finite() { sum += a - d; sum } else { f64::NAN }).collect();
+            Some(diverge(x, from, to, &line, u("k"), None, None))
+        }
+        "eltfl_head_shoulders" => Some(head_shoulders(x, from, to, u("k"))),
+        "eltfl_hs_failed" => Some(hs_failed(x, from, to, u("k"), tick(x))),
+        "eltfl_climax_retest" => Some(climax_retest(x, from, to, u("days"))),
+        "eltfl_channel_return" => Some(channel_return(x, from, to, u("ema"), u("fit"), g("cover"), u("slope"))),
         "eltfl_sroc" => {
             let e = ema(&x.c, u("ema"));
             let n = u("roc");
@@ -1299,5 +1560,38 @@ mod tests {
         // FI2 positive at close of 32 -> exit at open of 33
         assert_eq!(t.exit_i, 33);
         assert_eq!(t.exit_px, r[33].open);
+    }
+
+    #[test]
+    fn nhnl_flat_day_reverses_and_divergence_respects_the_level() {
+        let row = |i: usize, l: f64| Row { ticker: "SPX".into(), date: format!("2001-01-{:02}", i + 1), open: 100., high: 110., low: l, close: 100., volume: None };
+        // flat closes: NH-NL up at bar 1 buys at bar 2's open, down at bar 3 reverses at bar 4's open
+        let r: Vec<Row> = (0..6).map(|i| row(i, 90.)).collect();
+        let t = flat_day(&Ctx::new(&r, &r, &[]), 0, 5, &[0., 5., 5., 1., 1., 1.], 0.001, false);
+        assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(1.0, 2, 4), (-1.0, 4, 5)]);
+        // exit = 1: the long bought at bar 2's open leaves at bar 4's open after NH-NL falls on an unchanged close at bar 3
+        let r2: Vec<Row> = (0..6).map(|i| Row { close: if i == 1 { 100. } else if i == 3 { 101. } else { 100. }, ..row(i, 90.) }).collect();
+        let t = flat_day(&Ctx::new(&r2, &r2, &[]), 0, 5, &[0., 5., 5., 1., 1., 1.], 0.001, true);
+        assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(1.0, 2, 4)]);
+        // lows 95 then 90 with a shallower NH-NL bottom (-80): bought; the same shape at -800/-400 is not
+        let l = [99., 98., 95., 98., 99., 98., 90., 98., 99., 99.];
+        let r: Vec<Row> = l.iter().enumerate().map(|(i, &l)| row(i, l)).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let s = [0., 0., -200., 0., 0., 0., -80., -10., 0., 0.];
+        assert_eq!(nhnl_div(&x, 0, 9, &s, 2, 100., false).len(), 1);
+        let deep: Vec<f64> = s.iter().map(|v| v * 5.0).collect();
+        assert_eq!(nhnl_div(&x, 0, 9, &deep, 2, 100., false).len(), 0);
+    }
+
+    #[test]
+    fn head_and_shoulders_top_is_shorted_to_its_target_and_a_close_above_the_head_reverses() {
+        let row = |i: usize, h: f64, v: f64| Row { ticker: "SPX".into(), date: format!("2001-01-{:02}", i + 1), open: h - 1., high: h, low: h - 2., close: h - 1., volume: Some(v) };
+        // peaks: 100 (before), 110 (left, volume 9), 120 (head), 111 (right, volume 5), then down
+        let h = [90., 95., 100., 95., 96., 104., 110., 104., 102., 110., 120., 108., 102., 106., 111., 106., 104., 100., 92., 80.];
+        let r: Vec<Row> = h.iter().enumerate().map(|(i, &h)| row(i, h, if i == 14 { 5. } else { 9. })).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = head_shoulders(&x, 0, h.len() - 1, 2);
+        assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i)).collect::<Vec<_>>(), vec![(-1.0, 17)]);
+        assert!(hs_failed(&x, 0, h.len() - 1, 2, 0.01).is_empty());
     }
 }

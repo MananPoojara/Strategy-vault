@@ -9,7 +9,7 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::books::mpts::sma;
 
-pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_trin21", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */, "fgsmc_max_pain" /* lane K4, R4 #1192, #1220 */, "fgsmc_short_option", "fgsmc_covered_put", "fgsmc_iv_hv", "fgsmc_premium_ratio" /* lane K4, R4 #1192 */];
+pub const REVIEWED: &[&str] = &["fgitc_volex", "fgitc_rocadx", "fgitc_trin21", "fgitc_qqqvol", "fgitc_ema1020", "fgitsm_revvolex", "fgitsm_volspike", "fgsmc_ma50_200", "fgsmc_trin_extreme", "fgsmc_seven_down", "fgsmc_capitulation", "fgsmc_accumulation", "fgsmc_obv_range", "fgsmc_rsi_extreme", "fgsmc_dca", "fgsmc_util_yield", "fgsmc_mom60", "fgsmc_day30", "fgsmc_stoch_pullback", "fgsmc_nasdaq_share", "fgtofd_ema20_50", "fgsmc_vix" /* lane K75, R4 #279 (3) */, "fgtofd_roc34", "fgtofd_putvol", "fgtofd_butterfly" /* lane K4, R4 #1056 */, "fgsmc_max_pain" /* lane K4, R4 #1192, #1220 */, "fgsmc_short_option", "fgsmc_covered_put", "fgsmc_iv_hv", "fgsmc_premium_ratio" /* lane K4, R4 #1192 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! note { ($s:expr) => { concat!($s, " [Declared conventions, not from the book] A run starts flat; history before the window builds the indicators; an open trade is marked at the window's last close; one unit, no commissions. Index, ETF and stock runs (US and India) are a declared application where the book used another market; cash-index shorts are hypothetical.") }; }
@@ -58,6 +58,57 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"My favorites are the 50-day and 200-day moving averages ... if it moves above, it's a buy signal\" (p.257)",
               "X|\"If the 50-day drops below the 200-day, it's a sell signal\" (p.257)"],
             note!("Simple averages ('most technicians seem to favor the simple moving average', p.256); signal and fill at the close [book silent]; long or cash (a sell signal is not said to open a short). Equal averages keep the position.")),
+        StrategyDef { needs_series: &["TRIN"], ..live("fgsmc_trin_extreme", "TRIN extremes: buy when the daily TRIN reaches 1.5, take profits when it falls to 0.35", "Market breadth, the Arms index (pdf p.222-223)", "fgsmc", "Long", false,
+            &["E|\"A reading of 1.5 indicates an unsustainable level of selling. Contrarian move would be to buy\" (pdf p.223)",
+              "X|\"A low reading of 0.35 would indicate 'irrational exuberance.' Perhaps it's time to take some profits?\" (pdf p.223)"],
+            note!("[2 unstated choices] (1) the day's closing TRIN, not an intraday reading; (2) fill at the next open. A close of 0.35 is rare, so trades last long. TRIN is held 1965-03-01 to 2020-02-10.")) },
+        live("fgsmc_seven_down", "Seven down closes in a row: buy, sell at the return to the 20-day average", "Pattern reversals (pdf p.361)", "fgsmc", "Long", false,
+            &["E|\"If the market is down seven days in a row, it's probably oversold and you can start looking for a return to the median\" (pdf p.361)",
+              "X|Sell at the next open after a close at or above the average (the book's 'median')"],
+            note!("[2 unstated choices] (1) the median = the 20-day simple average of closes; (2) fills at the next open. A down day is a close below the prior close.")),
+        live("fgsmc_capitulation", "Volume capitulation: volume three times the previous day after a decline", "Capitulation (pdf p.282)", "fgsmc", "Long", true,
+            &["E|\"If the volume triples, that's a healthy sign that the market is about to turn around\" (pdf p.282)",
+              "X|Sell after 20 trading days"],
+            note!("[3 unstated choices] (1) a decline = the previous close is below the close 20 days before it, any size; (2) sell at the close 20 days after entry; (3) entry at the next open.")),
+        live("fgsmc_accumulation", "Accumulation: double the average volume while the price barely moves", "Volume (pdf p.222; double on p.409)", "fgsmc", "Long", true,
+            &["E|\"Large volume with no price movement indicates stock is being accumulated\" (pdf p.222); \"volume at least double\" the average (pdf p.409)",
+              "X|Sell after 20 trading days"],
+            note!("[4 unstated choices] (1) the average = the 50 days before the signal day; (2) no price movement = close within 0.5% of the prior close; (3) sell at the close 20 days after entry; (4) entry at the next open.")),
+        live("fgsmc_obv_range", "On-balance volume in a flat range: buy under accumulation, sell under distribution", "Ch.9 · On-balance volume (pdf p.279-280)", "fgsmc", "Long", true,
+            &["E|\"If a stock is channeling sideways on average volume, a trader would look at OBV to see if there's a net accumulation occurring\" (pdf p.279)",
+              "X|\"Why would you want to buy if there's an overall trend of distribution underway?\" (pdf p.280): sell when the range is flat and OBV has fallen"],
+            note!("[3 unstated choices] (1) flat = the highest and lowest close of the last 20 days are within 10%; (2) accumulation / distribution = OBV above / below its value 20 days before; (3) fills at the next open. The average-volume condition is not tested.")),
+        live("fgsmc_rsi_extreme", "RSI new extreme: long when the RSI passes its previous high, short when it passes its previous low", "Oscillators, RSI (pdf p.307)", "fgsmc", "Long/Short", false,
+            &["E|\"If RSI surpasses a previous high, it's a bullish sign; if it surpasses a previous low, it's a bearish sign\" (pdf p.307)",
+              "X|The opposite signal (stop and reverse)"],
+            note!("[3 unstated choices] (1) 14-day RSI (Wilder); (2) previous high / low = the last swing of the RSI with 5 lower / higher days on each side; (3) fills at the next open.")),
+        live("fgsmc_dca", "Monthly dollar-cost averaging: buy the same amount each month, never sell", "The Stock Market Course · Fund investing (pdf p.111-113)", "fgsmc", "Long", false,
+            &["E|\"Save on a monthly deposit plan with an aggressive growth fund. Since you're investing once a month, you'll automatically utilize dollar-cost averaging\" (pdf p.111)",
+              "X|never sold"],
+            note!("[3 unstated choices] The day (the first trading day of the month), no exit, and the fill at that close. The book's aggressive growth fund is not held: QQQ and SPY stand in. Shown as ONE open position of equal-money purchases valued at the last close: the return is value over money invested.")),
+        StrategyDef { needs_series: &["DGS30"], ..live("fgsmc_util_yield", "Utilities against bond yields: hold XLU while the 30-year yield is falling", "The Stock Market Course · Sectors (pdf p.124)", "fgsmc", "Long", false,
+            &["E|\"Utilities tend to appreciate in value as bond yields go down\" (pdf p.124): buy XLU the next open once the 30-year yield is lower than 20 days earlier",
+              "X|\"the stocks go down when bond yields go up\": sell the next open once it is higher than 20 days earlier"],
+            note!("[2 unstated choices] The 20-day span and the next-open fill. The yield is read as of the previous day. Where the 30-year series has no print (2002-2006) the card is flat.")) },
+        live("fgsmc_mom60", "Momentum screen: a stock up 20% in 60 days is bought, down 20% is sold short", "The Stock Market Course · Momentum investing (pdf p.135)", "fgsmc", "Long/Short", false,
+            &["E|\"Look for price increases or decreases of 20%+ in the past 60 days.\" (pdf p.135): trade with the move at the next open",
+              "X|closed at the close after 60 trading days"],
+            note!("[3 unstated choices] The 60-day holding period, 60 trading (not calendar) days, and the next-open fill. US stocks only; each stock is run on its own, so no ranking is needed.")),
+        live("fgsmc_day30", "One-day momentum: a move of more than 30% on strong volume is followed for five days", "The Stock Market Course · Momentum investing (pdf p.135)", "fgsmc", "Long/Short", true,
+            &["E|\"look for price increases or decreases of more than 30% since yesterday\" and \"Check for strong volume\" (pdf p.135): trade with the move at the next open",
+              "X|closed at the close after 5 trading days"],
+            note!("[3 unstated choices] Strong volume is twice the average of the 50 days before; 5 days held; next-open fill. US stocks only.")),
+        live("fgsmc_stoch_pullback", "Stochastics pullback: a 52-week-high stock that dipped, above its 200-day average, turning up from oversold", "The Stock Market Course · Stock selection (pdf p.300, 374, 385-386)", "fgsmc", "Long", false,
+            &["F|14-day stochastics, %K and its 3-day average %D, 20 and 80 levels (pdf p.300)",
+              "E|\"stocks that have recently made 52-week highs and that then pull back to some area of support but do not break below their 200-day moving average. I use an oscillator called stochastics to help me enter the trade.\" (pdf p.374): %K crosses above %D from below 20, buy the next open",
+              "X|\"if the stock breaks the support of where I originally entered\" (pdf p.385): a close below that low, sell the next open",
+              "X|stochastics turning down takes a profit (pdf p.386): %K crosses below %D from above 80, sell the next open"],
+            note!("[4 unstated choices] Recently = the 52-week high was set 1 to 63 days ago; support = the lowest low since that high; the turn = a %K/%D cross from below 20 (above 80 to leave); next-open fill. Fundamentals, the book's first sell signal, are not run. US stocks only.")),
+        StrategyDef { needs_series: &["NASDAQ_VOL", "NYSE_VOL"], ..live("fgsmc_nasdaq_share", "Nasdaq volume share: leave the market while Nasdaq volume is rising against NYSE volume", "The Stock Market Course · Market indicators (pdf p.321)", "fgsmc", "Long", false,
+            &["F|Nasdaq daily volume as a percent of NYSE daily volume, 50-day average",
+              "X|\"an increase of Nasdaq volume (more activity in smaller issues), is a typical sign of a late-stage bull market\" (pdf p.321): sell the next open once the average is 20% above its level a year earlier",
+              "E|buy back the next open once it no longer is"],
+            note!("[4 unstated choices] The size of the rise (50-day average 20% above a year earlier), out of the market rather than short, back in when the rise ends, next-open fill. Volumes are the Nasdaq Composite and NYSE Composite (Norgate), to September 2020.")) },
         live("fgtofd_ema20_50", "20/50-day EMA crossover, entry and exit at the next open (XLF example)", "Ch.5 · Technical analysis (p.100-101)", "fgtofd", "Long", false,
             &["E|\"enter a long position in XLF (financials ETF) the day after the 20-day EMA crosses up over the 50-day EMA\" (p.100)",
               "X|\"One exit signal includes a cross of the 20-day EMA down below the 50-day EMA\" (p.100); example exit \"at the next open\" (p.101)"],
@@ -149,6 +200,18 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fgitsm_revvolex" => ("fgitsm_revvolex", "Reverse VolEx", "9, 1.3, 10%"),
         "fgitsm_volspike" => ("fgitsm_volspike", "Volume spike", "3x 30-day"),
         "fgsmc_ma50_200" => ("fgsmc_ma50_200", "Fontanills 50/200", "50/200"),
+        "fgsmc_trin_extreme" => ("fgsmc_trin_extreme", "Fontanills TRIN extremes", "1.5 / 0.35"),
+        "fgsmc_seven_down" => ("fgsmc_seven_down", "Fontanills seven down days", "20-day average"),
+        "fgsmc_capitulation" => ("fgsmc_capitulation", "Fontanills capitulation", "3x volume"),
+        "fgsmc_accumulation" => ("fgsmc_accumulation", "Fontanills accumulation", "2x volume, flat price"),
+        "fgsmc_obv_range" => ("fgsmc_obv_range", "Fontanills OBV range", "20 days, 10%"),
+        "fgsmc_rsi_extreme" => ("fgsmc_rsi_extreme", "Fontanills RSI extreme", "14, 5-bar swing"),
+        "fgsmc_dca" => ("fgsmc_dca", "Fontanills monthly averaging", "Never sells"),
+        "fgsmc_util_yield" => ("fgsmc_util_yield", "Fontanills utilities vs yields", "20 days"),
+        "fgsmc_mom60" => ("fgsmc_mom60", "Fontanills 60-day momentum", "20%"),
+        "fgsmc_day30" => ("fgsmc_day30", "Fontanills one-day momentum", "30%"),
+        "fgsmc_stoch_pullback" => ("fgsmc_stoch_pullback", "Fontanills stochastics pullback", "14, 20/80"),
+        "fgsmc_nasdaq_share" => ("fgsmc_nasdaq_share", "Fontanills Nasdaq volume share", "+20% in a year"),
         "fgtofd_ema20_50" => ("fgtofd_ema20_50", "Fontanills 20/50 EMA", "20/50"),
         "fgtofd_sector_tilt" => ("fgtofd_sector_tilt", "Fontanills sector SPDR tilt", "3-month rank, SPY 50/200"),
         "fgsmc_max_pain" => ("fgsmc_max_pain", "Fontanills max pain", "4 days before expiry"),
@@ -176,8 +239,22 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fgitc_qqqvol" => vec![p("target", "Profit target % (book: 3.5)", 3.5, 0.5, 20., 0.5)],
         "fgitc_ema1020" => vec![p("s", "Short EMA (book: 10)", 10., 2., 100., 1.), p("l", "Long EMA (book: 20)", 20., 3., 250., 1.), p("stop", "Stop % (book: 15)", 15., 1., 50., 1.)],
         "fgitsm_volspike" => vec![p("mult", "Spike = volume above x times average (book: 3)", 3., 1.5, 10., 0.5), p("n", "Average volume days (book: 30)", 30., 5., 200., 1.)],
-        "fgsmc_vix" => vec![p("buy", "Buy above (book: 30)", 30., 10., 80., 1.), p("sell", "Sell below (book: 20; Niederhoffer: 25)", 20., 5., 60., 1.), p("src", "0 = VXO, the book's OEX index (default); 1 = the market's volatility index (US VIX, India VIX)", 0., 0., 1., 1.)],
-        "fgsmc_ma50_200" => vec![p("s", "Short average (book: 50)", 50., 2., 200., 1.), p("l", "Long average (book: 200)", 200., 3., 400., 1.)],
+        "fgsmc_vix" => vec![p("buy", "Buy above (book: 30; p.333: near 60 at a true bottom)", 30., 10., 80., 1.), p("sell", "Sell below (book: 20; Niederhoffer: 25)", 20., 5., 60., 1.), p("src", "0 = VXO, the book's OEX index (default); 1 = the market's volatility index (US VIX, India VIX)", 0., 0., 1., 1.)],
+        "fgsmc_ma50_200" => vec![p("s", "Short average (book: 50)", 50., 2., 200., 1.), p("l", "Long average (book: 200)", 200., 3., 400., 1.),
+            p("stop", "Loss cut % from the buy price, on the close (0 = none; book p.128-129: 7-8, never past 10; p.136: 5)", 0., 0., 10., 1.),
+            p("lens", "Averages: 0 = short/long above; 1 = 5/10/200 (p.277); 2 = 10/50/200 (title of Figure 9.10, p.279)", 0., 0., 2., 1.)],
+        "fgsmc_dca" => vec![],
+        "fgsmc_util_yield" => vec![p("n", "Days over which the yield fell or rose", 20., 5., 120., 5.)],
+        "fgsmc_mom60" => vec![p("move", "Move in 60 days, % (book: 20)", 20., 5., 100., 5.), p("hold", "Days held", 60., 1., 250., 1.)],
+        "fgsmc_day30" => vec![p("move", "Move since yesterday, % (book: 30)", 30., 5., 100., 5.), p("mult", "Volume times the 50-day average", 2., 1., 10., 0.5), p("hold", "Days held", 5., 1., 60., 1.)],
+        "fgsmc_stoch_pullback" => vec![p("n", "Stochastics days (book: often 14)", 14., 5., 30., 1.), p("recent", "52-week high at most this many days ago", 63., 5., 250., 1.)],
+        "fgsmc_nasdaq_share" => vec![p("rise", "Share's 50-day average above a year earlier, %", 20., 5., 100., 5.)],
+        "fgsmc_trin_extreme" => vec![p("buy", "Buy at or above (book: 1.5)", 1.5, 1.0, 4., 0.1), p("sell", "Sell at or below (book: 0.35)", 0.35, 0.1, 1., 0.05)],
+        "fgsmc_seven_down" => vec![p("days", "Down closes in a row (book: 7)", 7., 3., 12., 1.), p("ma", "Sell at the average of this many days", 20., 5., 200., 5.)],
+        "fgsmc_capitulation" => vec![p("mult", "Volume times the previous day (book: 3)", 3., 1.5, 10., 0.5), p("hold", "Days held", 20., 1., 120., 1.)],
+        "fgsmc_accumulation" => vec![p("mult", "Volume times the 50-day average (book: 2)", 2., 1.5, 10., 0.5), p("move", "Price move at most %", 0.5, 0.1, 3., 0.1), p("hold", "Days held", 20., 1., 120., 1.)],
+        "fgsmc_obv_range" => vec![p("range", "Flat range at most %", 10., 2., 30., 1.), p("n", "Days", 20., 5., 100., 5.)],
+        "fgsmc_rsi_extreme" => vec![p("n", "RSI days", 14., 2., 50., 1.), p("s", "Swing: days on each side", 5., 2., 20., 1.)],
         "fgtofd_ema20_50" => vec![p("s", "Short EMA (book: 20)", 20., 2., 100., 1.), p("l", "Long EMA (book: 50)", 50., 3., 250., 1.),
             p("short", "1 = also sell short on the cross down (Gujral p.218-219; off by default)", 0., 0., 1., 1.),
             p("envelope", "1 = longs also exit when the close crosses the 5% envelope round the 25-day average, either band, next open (Gujral p.219-220; which card carries it and the close basis are our choices; off)", 0., 0., 1., 1.),
@@ -453,7 +530,21 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "fgsmc_ma50_200" | "fgtofd_ema20_50" => {
             let nx = id == "fgtofd_ema20_50";
             let (short, env, weekly) = (nx && g("short", 0.) >= 0.5, nx && g("envelope", 0.) >= 0.5, nx && g("weekly", 0.) >= 0.5);
-            let st = if !nx { state(&sma(c, ni("s", 50.)), &sma(c, ni("l", 200.))) } else if !weekly { state(&ema(c, ni("s", 20.)), &ema(c, ni("l", 50.))) } else {
+            let lens = if nx { 0 } else { g("lens", 0.).round() as u8 };
+            let maxloss = if nx { 0. } else { g("stop", 0.) / 100. };
+            let st = if lens > 0 {
+                // "the 5 passes above the 10, and then the 10 passes above the 200": the middle average's cross of the 200 signals
+                let (a, b, l) = if lens == 1 { (sma(c, 5), sma(c, 10), sma(c, 200)) } else { (sma(c, 10), sma(c, 50), sma(c, 200)) };
+                let mut s = None;
+                (0..c.len()).map(|i| {
+                    if i > 0 && l[i - 1].is_finite() {
+                        s = s.or(Some(-1));
+                        if b[i] > l[i] && b[i - 1] <= l[i - 1] && a[i] > b[i] { s = Some(1); }
+                        if b[i] < l[i] && b[i - 1] >= l[i - 1] && a[i] < b[i] { s = Some(-1); }
+                    }
+                    s
+                }).collect()
+            } else if !nx { state(&sma(c, ni("s", 50.)), &sma(c, ni("l", 200.))) } else if !weekly { state(&ema(c, ni("s", 20.)), &ema(c, ni("l", 50.))) } else {
                 // state of the last completed week, changing on that week's last session
                 let (w, last) = super::btp::weekly(x.r);
                 let wc: Vec<f64> = w.iter().map(|r| r.close).collect();
@@ -471,6 +562,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     else { cur = Some(t); }
                 }
                 pending = false;
+                if maxloss > 0. && cur.as_ref().is_some_and(|t| c[i] <= t.legs[0].px * (1. - maxloss)) { close(cur.take().unwrap(), i, c[i], i, "loss cut from the buy price", &mut out); }
                 if env && cur.as_ref().map_or(false, |t| t.dir > 0.) {
                     let (up, dn) = (|j: usize| c[j] > mid[j] * 1.05, |j: usize| c[j] < mid[j] * 0.95);
                     pending = (up(i) && !up(i - 1)) || (dn(i) && !dn(i - 1));
@@ -484,6 +576,116 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
                 pending = false;
                 if d > 0. || short { cur = Some(trade(d, fi, px, kind, i)); stop = c[i] * (1. - 0.03 * d); }
+            }
+        }
+        "fgsmc_trin_extreme" | "fgsmc_seven_down" | "fgsmc_capitulation" | "fgsmc_accumulation" | "fgsmc_obv_range" | "fgsmc_rsi_extreme" => { // lane K1 (R4 #1192)
+            let n = c.len();
+            let trin = if id == "fgsmc_trin_extreme" { let Some(t) = x.series("TRIN") else { return Some(out) }; Some(t) } else { None };
+            let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+            let mut obv = vec![0.; n];
+            for i in 1..n { obv[i] = obv[i - 1] + if c[i] > c[i - 1] { v[i] } else if c[i] < c[i - 1] { -v[i] } else { 0. }; }
+            let rs = crate::connors::rsi(c, ni("n", 14.));
+            let (days, ma, hold, look, swing) = (ni("days", 7.), ni("ma", 20.), ni("hold", 20.), ni("n", 20.), ni("s", 5.));
+            let avg = sma(c, ma);
+            let (mut run, mut hi, mut lo) = (0usize, f64::NAN, f64::NAN);
+            for i in 1..to {
+                run = if c[i] < c[i - 1] { run + 1 } else { 0 };
+                // +1 buy, -1 sell (close the long; the RSI card also sells short)
+                let sig: i8 = match id {
+                    "fgsmc_trin_extreme" => { let t = trin.as_ref().unwrap()[i]; if t >= g("buy", 1.5) { 1 } else if t <= g("sell", 0.35) { -1 } else { 0 } }
+                    "fgsmc_seven_down" => if cur.is_some() { if c[i] >= avg[i] { -1 } else { 0 } } else if run >= days { 1 } else { 0 },
+                    "fgsmc_capitulation" => if i > 20 && c[i - 1] < c[i - 21] && v[i] >= g("mult", 3.) * v[i - 1] && v[i - 1] > 0. { 1 } else { 0 },
+                    "fgsmc_accumulation" => if i >= 50 && v[i] >= g("mult", 2.) * v[i - 50..i].iter().sum::<f64>() / 50. && (c[i] / c[i - 1] - 1.).abs() <= g("move", 0.5) / 100. { 1 } else { 0 },
+                    "fgsmc_obv_range" => if i < look { 0 } else {
+                        let w = &c[i + 1 - look..=i];
+                        let (mn, mx) = w.iter().fold((f64::MAX, f64::MIN), |a, &z| (a.0.min(z), a.1.max(z)));
+                        if mx / mn - 1. > g("range", 10.) / 100. { 0 } else if obv[i] > obv[i - look] { 1 } else if obv[i] < obv[i - look] { -1 } else { 0 }
+                    },
+                    _ => {
+                        if i >= 2 * swing {
+                            let (j, w) = (i - swing, &rs[i - 2 * swing..=i]);
+                            if w.iter().all(|z| z.is_finite()) {
+                                if w.iter().filter(|&&z| z >= rs[j]).count() == 1 { hi = rs[j]; }
+                                if w.iter().filter(|&&z| z <= rs[j]).count() == 1 { lo = rs[j]; }
+                            }
+                        }
+                        if rs[i] > hi && rs[i - 1] <= hi { 1 } else if rs[i] < lo && rs[i - 1] >= lo { -1 } else { 0 }
+                    }
+                };
+                if i < from { continue; }
+                let timed = matches!(id, "fgsmc_capitulation" | "fgsmc_accumulation");
+                if timed && cur.as_ref().is_some_and(|t| i >= t.legs[0].i + hold) { close(cur.take().unwrap(), i, c[i], i, "held the set number of days", &mut out); continue; }
+                let both = id == "fgsmc_rsi_extreme";
+                if sig == -1 && cur.as_ref().is_some_and(|t| t.dir > 0.) { close(cur.take().unwrap(), i + 1, o[i + 1], i, "exit signal · next open", &mut out); }
+                else if sig == 1 && cur.as_ref().is_some_and(|t| t.dir < 0.) { close(cur.take().unwrap(), i + 1, o[i + 1], i, "exit signal · next open", &mut out); }
+                if cur.is_none() && (sig == 1 || (both && sig == -1)) { cur = Some(trade(sig as f64, i + 1, o[i + 1], "open", i)); }
+            }
+        }
+        "fgsmc_dca" => {
+            let buys: Vec<usize> = (from..=to).filter(|&i| i > 0 && x.r[i].date[..7] != x.r[i - 1].date[..7]).collect();
+            cur = super::jbsmsw::accumulate(x, &buys);
+        }
+        "fgsmc_util_yield" => { // lane K1 (R4 #1192)
+            let Some(y) = x.series("DGS30") else { return Some(out) };
+            let n = ni("n", 20.);
+            // a bond-market holiday keeps the last print (at most five bars old); a longer hole has no yield
+            let at = |j: usize| (j.saturating_sub(5)..=j).rev().map(|k| y[k]).find(|v| v.is_finite()).unwrap_or(f64::NAN);
+            for i in from.max(n + 1)..to {
+                let d = at(i - 1) - at(i - 1 - n);
+                if cur.is_none() && d < 0. { cur = Some(trade(1., i + 1, o[i + 1], "open", i)); }
+                else if (d > 0. || d.is_nan()) && cur.is_some() { close(cur.take().unwrap(), i + 1, o[i + 1], i, "yield no longer falling · next open", &mut out); }
+            }
+        }
+        "fgsmc_mom60" | "fgsmc_day30" => { // lane K1 (R4 #1192)
+            let day = id == "fgsmc_day30";
+            let (back, move_, hold) = if day { (1, g("move", 30.) / 100., ni("hold", 5.)) } else { (60, g("move", 20.) / 100., ni("hold", 60.)) };
+            let v = vol(x);
+            for i in from.max(if day { 50 } else { 60 })..=to {
+                if cur.as_ref().is_some_and(|t| i >= t.legs[0].i + hold) { close(cur.take().unwrap(), i, c[i], i, "held the set number of days", &mut out); continue; }
+                if cur.is_some() || i == to { continue; }
+                let ch = c[i] / c[i - back] - 1.;
+                if day && !(v[i] >= g("mult", 2.) * v[i - 50..i].iter().sum::<f64>() / 50.) { continue; }
+                let d = if day { if ch > move_ { 1. } else if ch < -move_ { -1. } else { continue } } else if ch >= move_ { 1. } else if ch <= -move_ { -1. } else { continue };
+                cur = Some(trade(d, i + 1, o[i + 1], "open", i));
+            }
+        }
+        "fgsmc_stoch_pullback" => { // lane K1 (R4 #1192)
+            let (n, recent) = (ni("n", 14.), ni("recent", 63.));
+            let k: Vec<f64> = (0..c.len()).map(|i| {
+                if i + 1 < n { return f64::NAN; }
+                let (hh, ll) = (h[i + 1 - n..=i].iter().fold(f64::MIN, |a, &z| a.max(z)), l[i + 1 - n..=i].iter().fold(f64::MAX, |a, &z| a.min(z)));
+                if hh > ll { 100. * (c[i] - ll) / (hh - ll) } else { f64::NAN }
+            }).collect();
+            let d: Vec<f64> = (0..c.len()).map(|i| if i >= 2 { (k[i] + k[i - 1] + k[i - 2]) / 3. } else { f64::NAN }).collect();
+            let ma = sma(c, 200);
+            // above by more than float noise, so that an exact tie (%K = %D, %K = 20) counts as a tie
+            let gt = |a: f64, b: f64| a > b + 1e-9;
+            let mut support = f64::NAN;
+            for i in from.max(251)..to {
+                if cur.is_some() {
+                    let why = if c[i] < support { "closed below the entry support · next open" } else if gt(d[i], k[i]) && d[i - 1].is_finite() && !gt(d[i - 1], k[i - 1]) && gt(k[i - 1], 80.) { "stochastics turned down · next open" } else { continue };
+                    close(cur.take().unwrap(), i + 1, o[i + 1], i, why, &mut out);
+                    continue;
+                }
+                if !(gt(k[i], d[i]) && d[i - 1].is_finite() && !gt(k[i - 1], d[i - 1]) && gt(20., k[i - 1])) { continue; }
+                // the latest bar holding the 52-week high
+                let j = (i - 251..=i).fold(i - 251, |a, z| if h[z] >= h[a] { z } else { a });
+                if j == i || i - j > recent || !(j..=i).all(|z| c[z] > ma[z]) { continue; }
+                support = l[j + 1..=i].iter().fold(f64::MAX, |a, &z| a.min(z));
+                cur = Some(trade(1., i + 1, o[i + 1], "open", i));
+            }
+        }
+        "fgsmc_nasdaq_share" => { // lane K1 (R4 #1192)
+            let (Some(nq), Some(ny)) = (x.series("NASDAQ_VOL"), x.series("NYSE_VOL")) else { return Some(out) };
+            let r: Vec<f64> = (0..c.len()).map(|i| nq[i] / ny[i]).collect();
+            // mean of the days that have both volumes, at least 40 of the last 50
+            let avg = |i: usize| { let w: Vec<f64> = r[i + 1 - 50..=i].iter().copied().filter(|z| z.is_finite()).collect(); if w.len() >= 40 { w.iter().sum::<f64>() / w.len() as f64 } else { f64::NAN } };
+            let rise = 1. + g("rise", 20.) / 100.;
+            for i in from.max(49 + 252)..to {
+                let (now, then) = (avg(i), avg(i - 252));
+                let calm = now.is_finite() && then.is_finite() && now < then * rise;
+                if cur.is_none() && calm { cur = Some(trade(1., i + 1, o[i + 1], "open", i)); }
+                else if cur.is_some() && !calm { close(cur.take().unwrap(), i + 1, o[i + 1], i, "Nasdaq share rising · next open", &mut out); }
             }
         }
         "fgsmc_premium_ratio" => { // lane K4 (R4 #1192 row 2839)
@@ -677,6 +879,65 @@ mod tests {
         assert_eq!(live, REVIEWED);
     }
     #[test]
+    fn k1_fgsmc_seven_down_capitulation_and_rsi() {
+        let mk = |cl: &[f64], vol: &[f64]| -> Vec<crate::Row> { cl.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "SPY".into(), date: format!("2020-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: c, high: c + 1., low: c - 1., close: c, volume: Some(vol.get(i).copied().unwrap_or(100.)) }).collect() };
+        let go = |id: &str, r: &[crate::Row], p: &[(&str, f64)]| run(id, &Ctx::new(r, r, &[]), 0, r.len() - 1, &p.iter().map(|&(k, v)| (k.to_string(), v)).collect()).unwrap();
+        // seven down closes from day 1, buy day 8 open; day 9 closes above the 5-day average, sell day 10 open
+        let r = mk(&[100., 99., 98., 97., 96., 95., 94., 93., 92., 99., 101., 101.], &[]);
+        let t = go("fgsmc_seven_down", &r, &[("ma", 5.)]);
+        assert_eq!(t.iter().map(|z| (z.legs[0].i, z.exit_i, z.open)).collect::<Vec<_>>(), vec![(8, 10, false)]);
+        // falling 25 days, volume triples on day 22: buy day 23, out at the close 3 days later
+        let cl: Vec<f64> = (0..30).map(|i| 200. - i as f64).collect();
+        let mut vol = vec![100.; 30]; vol[22] = 300.;
+        let t = go("fgsmc_capitulation", &mk(&cl, &vol), &[("hold", 3.)]);
+        assert_eq!(t.iter().map(|z| (z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(23, 26)]);
+        // an RSI swing high and low, then each passed once: stop and reverse
+        let t = go("fgsmc_rsi_extreme", &mk(&[10., 11., 10., 11., 14., 15., 13., 12., 13., 14., 18., 20., 14., 10., 8., 8.], &[]), &[("n", 2.), ("s", 2.)]);
+        assert!(!t.is_empty() && t.windows(2).all(|w| w[0].dir != w[1].dir && w[0].exit_i == w[1].legs[0].i));
+    }
+    #[test]
+    fn k1_fgsmc_batch2() {
+        let mk = |cl: &[f64], vol: &[f64]| -> Vec<crate::Row> { cl.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "SPY".into(), date: format!("{}-{:02}-{:02}", 2000 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: c, high: c + 1., low: c - 1., close: c, volume: Some(vol.get(i).copied().unwrap_or(100.)) }).collect() };
+        let pm = |p: &[(&str, f64)]| -> Params { p.iter().map(|&(k, v)| (k.to_string(), v)).collect() };
+        let ix = |t: &[Trade]| t.iter().map(|z| (z.legs[0].i, z.exit_i, z.dir)).collect::<Vec<_>>();
+        // one purchase on the first bar of each month, never sold
+        let r = mk(&[100.; 60], &[]);
+        let t = run("fgsmc_dca", &Ctx::new(&r, &r, &[]), 0, 59, &Params::new()).unwrap();
+        assert_eq!(t[0].legs.iter().map(|l| l.i).collect::<Vec<_>>(), vec![28, 56]);
+        // yield falls into bar 3 and rises into bar 5: in at the bar-5 open (yield read one day late), out at the bar-7 open
+        let r = mk(&[10.; 10], &[]);
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("DGS30".into(), vec![5., 5., 5., 4., 4., 6., 6., 6., 6., 6.]);
+        assert_eq!(ix(&run("fgsmc_util_yield", &x, 0, 9, &pm(&[("n", 2.)])).unwrap())[0], (5, 7, 1.));
+        // one day up 40% on triple volume
+        let mut cl = vec![10.; 60]; for i in 52..60 { cl[i] = 14.; }
+        let mut vol = vec![100.; 60]; vol[52] = 300.;
+        let r = mk(&cl, &vol);
+        assert_eq!(ix(&run("fgsmc_day30", &Ctx::new(&r, &r, &[]), 0, 59, &pm(&[("hold", 3.)])).unwrap()), vec![(53, 56, 1.)]);
+        // 20% in 60 days
+        let mut cl = vec![10.; 70]; for i in 62..70 { cl[i] = 13.; }
+        let r = mk(&cl, &[]);
+        assert_eq!(ix(&run("fgsmc_mom60", &Ctx::new(&r, &r, &[]), 0, 69, &pm(&[("hold", 3.)])).unwrap())[0], (63, 66, 1.));
+        // rising trend, new high, dip, turn up from oversold: buy; the later close below the dip's low sells
+        let mut cl: Vec<f64> = (0..300).map(|i| 100. + i as f64).collect();
+        cl.extend([390., 381., 372., 363., 366., 370., 350., 349.]);
+        let r = mk(&cl, &[]);
+        let t = run("fgsmc_stoch_pullback", &Ctx::new(&r, &r, &[]), 0, cl.len() - 1, &Params::new()).unwrap();
+        assert_eq!(ix(&t), vec![(305, 307, 1.)]);
+        // 5% loss cut on the 50/200 card
+        let cl = [10., 10., 10., 10., 9., 12., 13., 12., 11., 11.];
+        let r = mk(&cl, &[]);
+        let t = run("fgsmc_ma50_200", &Ctx::new(&r, &r, &[]), 0, 9, &pm(&[("s", 2.), ("l", 4.), ("stop", 5.)])).unwrap();
+        assert_eq!((t[0].exit_px, t[0].reason.as_str()), (11., "loss cut from the buy price"));
+        // Nasdaq volume share jumps: out at the next open
+        let r = mk(&[10.; 400], &[]);
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("NYSE_VOL".into(), vec![100.; 400]);
+        x.extra.insert("NASDAQ_VOL".into(), (0..400).map(|i| if i < 350 { 50. } else { 90. }).collect());
+        let t = run("fgsmc_nasdaq_share", &x, 0, 399, &Params::new()).unwrap();
+        assert!(t.len() == 1 && t[0].legs[0].i == 302 && !t[0].open, "{:?}", ix(&t));
+    }
+    #[test]
     fn vix_30_buy_20_out_next_open() {
         // lane K75: VXO closes 25, 31 (buy day 2 open), 35 (held), 19 (sell day 4 open), 32 on the window's last bar (no fill)
         let r: Vec<crate::Row> = (0..6).map(|i| crate::Row { ticker: "SPY".into(), date: format!("2020-01-{:02}", i + 1), open: 100. + i as f64, high: 110., low: 90., close: 101. + i as f64, volume: None }).collect();
@@ -694,7 +955,7 @@ mod tests {
 // Admission only for the module REVIEWED lists (authors/fontanills/admission/SOURCE-CONTRACT.md); kept in one block to merge.
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"fgitc"|"fgitsm"|"fgsmc"|"fgtofd") && (crate::books::fontanills::reviewed(def.id)),
+    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"fgitc"|"fgitsm"|"fgsmc"|"fgtofd") && (crate::books::fontanills::reviewed(def.id)) && !matches!(def.id,"fgsmc_dca"|"fgsmc_util_yield"|"fgsmc_mom60"|"fgsmc_day30"|"fgsmc_stoch_pullback"),
     label: "Fontanills and Gentile show these rules on SPY, the S&P 500, QQQQ, DIA, XLF and US stocks; other index, ETF and stock runs (US and India) are a declared application, not the authors' test.",
     basis: "George A. Fontanills and Tom Gentile: The Index Trading Course (2006) Volex bands, ROC/ADX momentum, QQQQ volume and 10/20 EMA systems (p.162-188, 321-323); Interactive Technical Trading Seminar manual Reverse VolEx and volume-spike systems (Ch.10, 12); The Stock Market Course 50/200 crossover (p.257); Trading Options For Dummies 20/50 EMA crossover (p.100-101); reviewed in authors/fontanills/admission/SOURCE-CONTRACT.md with independent chronological ledgers. Band-day, fill, ADX length and EMA start are declared readings; one unit, no pyramiding. Cash-index shorts are hypothetical exposure.",
 };
