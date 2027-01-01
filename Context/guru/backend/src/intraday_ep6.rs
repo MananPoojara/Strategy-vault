@@ -203,7 +203,7 @@ pub const IDS: &[&str] = &[
     "stad2_adxdiff", "stad5_stochob", "stad6_adxmac", "stad6_asi", "stad8_ryanshope", "stad8_stampede", "stad9_dyf", "stad9_obvrev", "stad9_redrover", // Q474 (K3)
     // the Active Trader TSL simulator (books::atm00 levels_ep6: stop and target on one bar)
     "atm01_five_for_five", "atm01_deep_pockets",
-    "jr_gap_bar", "jr_second_break", // lane K6, R4 #1272: stop entry and stop on one day
+    "jr_gap_bar", "jr_second_break", "jr_tbtb_inner_envelope", "jr_tbtb_three_test", "jr_tbtb_envelope", // lane K6, R4 #1272 / #1196: stop entry and stop on one day
     // Dave Landry's swing patterns (books::dlost manage_ep6: entry, stop and the 2-for-1 half-off target)
     "dlost_simple_pb", "dlost_tko", "dlost_dtko", "dlost_tpp", "dlost_bow_tie",
     // Burns inside-day breakout (books::jbid: both day-2 stops; stop and target 1 on one day)
@@ -318,7 +318,7 @@ const INDIA231_NOTE: &str = "The cash-index minute result of this pair is withdr
 /// #243: ids HELD. The five thin ids (M6: over 5% order-dependent, fewer than 10 trades inside the minute window), and EP6 ids
 /// whose resolved path has more than 5% ambiguous-minute trades (#175).
 pub const HELD: &[(&str, &str)] = &[
-    ("btp2_gipsons_short", THIN), ("dl10b_rgs", THIN), ("jr_ledge_tbtb", THIN), ("ws5_gap_window_intraday", THIN), ("ws5_outside_window", THIN),
+    ("btp2_gipsons_short", THIN), ("dl10b_rgs", THIN), ("ws5_gap_window_intraday", THIN), ("ws5_outside_window", THIN),
     ("lwlts_mon_gap_t1000", CASH177B), ("lwlts_oops_buy_ma9", CASH177B), ("lwlts_oops_sell_thu", CASH177B), ("lwlts_talon_sp", CASH177B), ("lwlts_hh5", CASH177B), ("lwlts_hh20", CASH177B), ("lwnl_aug97_td7_sell_bail", CASH177B), ("lwnl_nov97_td17_buy_7d", CASH177B),
     ("lwnl_aug97_td2_sell_7d", AMB), ("lwnl_jan_rally", AMB), ("lwnl_jul97_td17_buy", AMB), ("lwnl_jul97_td4_buy", AMB), ("lwnl_nov97_td18_buy_7d", AMB),
     // wave 3 (lane K62): Bernstein's S&P-point day-of-week stops (#246 (a): #177b on the resolved versions)
@@ -349,13 +349,20 @@ pub const TICKER308_OK: &[(&str, &[&str])] = &[("tbpk_first_prize",
     // lane I2 (R4 #392): Lien's RSI rollercoaster; unresolved (convention or ambiguous) share <= 5% of trades, authors/conv-1123/I2w/share.out
     ("klhpt_rsi_coaster", &["AGG", "EEM", "EFA", "EWA", "EWC", "EWH", "EWI", "EWJ", "EWK", "EWL", "EWM", "EWO", "EWP", "EWQ", "EWU", "EWW", "EZA", "FXI",
     "GLD", "IEI", "SPX", "SPY", "TLT", "VNQ", "XLB", "XLF", "XLP", "XLU", "XLV", "NIFTY 50", "NIFTYBANK", "NIFTY BANK", "NIFTYIT", "NIFTYMIDCAP100", "NIFTYMIDCAPSELECT",
-    "NIFTY MIDCAP 100", "NIFTY MIDCAP SELECT", "NIFTY IT"])];
+    "NIFTY MIDCAP 100", "NIFTY MIDCAP SELECT", "NIFTY IT"]),
+    // lane K6 (R4 #1196): share left to the daily convention <= 5%, all index/ETF files, 1 Jan 2027
+    ("jr_ledge_tbtb", &["DJI", "EEM", "EFA", "EWA", "EWC", "EWD", "EWG", "EWI", "EWJ", "EWK", "EWL", "EWM", "EWN", "EWO", "EWQ", "EWS", "EWT", "EWU", "EWW", "EWY", "EWZ", "EZA", "EZU",
+        "FXI", "IEF", "IEI", "IWM", "LQD", "MDY", "NDX", "QQQ", "SHY", "SMH", "SPX", "SPY", "TLH", "TLT", "VNQ", "XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY",
+        "NIFTY 50", "NIFTYBANK", "NIFTY BANK", "NIFTYIT", "NIFTY IT", "NIFTYMIDCAP100", "NIFTY MIDCAP 100", "NIFTYMIDCAPSELECT", "NIFTY MIDCAP SELECT"]),
+    ("jr_tbtb_inner_envelope", &["SPY", "SPX", "NIFTYBANK", "NIFTY BANK"]),
+    ("jr_tbtb_three_test", &["SPY", "SPX", "EWO", "NIFTY 50", "NIFTYBANK", "NIFTY BANK"])];
+const JRTB_NOTE: &str = "Not published on this ticker (decisions #175, #240, #308): this rule enters at a stop and its protective stop can trade the same day, which a daily bar cannot order. It is published only on the indices and ETFs where at most 5% of its trades are left to the daily convention. On this ticker more are, or it is a single stock: no stock has 1-minute files and the share is not measured per stock.";
 const RSIC308_NOTE: &str = "Not published on this ticker (decisions #175, #240, #308, lane I2): the half target and the stop can both trade on the entry or a held day, which a daily bar cannot order. It is published only on the indices and ETFs where at most 5% of its trades are left to the daily convention (the order-dependent days that real 1-minute files do not settle, measured over the default history; DJI over its published window, 2016 on: 5 of 78 trades, 6.41%). On this ticker more than 5% are (DIA, DJI, EPP, EWD, EWG, EWN, EWS, EWT, EWY, EWZ, EZU, IEF, IWM, LQD, MDY, NDX, QQQ, SHY, SMH, TLH, XLE, XLI, XLK, XLY), or it is a single stock: no stock has 1-minute files and the share is not measured per stock, so stocks are refused.";
 const TICKER308_NOTE: &str = "Not published on this ticker (decisions #175, #240, #308, lane X2): this rule enters at a stop and its initial stop can trade the same day, which a daily bar cannot order. It is published only on the indices and ETFs where at most 5% of its trades depend on that order (measured over the default history) or where 1-minute files settle it. On this ticker more than 5% do (AGG 2 of 20, EFA 2 of 22, EWA 2 of 26, EWQ 3 of 34, EWS 1 of 19, EWY 2 of 25, IEF 2 of 19, IEI 1 of 16, IWM 2 of 25, LQD 2 of 16, NDX 2 of 16, NIFTYMIDCAP100 1 of 17, QQQ 2 of 16, VNQ 3 of 28, XLE 2 of 29, XLF 4 of 29, XLP 2 of 24, XLY 2 of 22), or it is a single stock: no stock has 1-minute files and the share is not measured per stock, so stocks are refused.";
 
 /// The hold or minute-window refusal for (id, ticker), if any (instrument_policy::tradable_check_issue).
 pub fn held_note(id: &str, ticker: &str) -> Option<&'static str> {
-    if TICKER308_OK.iter().any(|z| z.0 == id && !z.1.contains(&ticker)) { return Some(if id == "klhpt_rsi_coaster" { RSIC308_NOTE } else { TICKER308_NOTE }); }
+    if TICKER308_OK.iter().any(|z| z.0 == id && !z.1.contains(&ticker)) { return Some(match id { "klhpt_rsi_coaster" => RSIC308_NOTE, "tbpk_first_prize" => TICKER308_NOTE, _ => JRTB_NOTE }); }
     if let Some(&(_, n)) = HELD.iter().find(|h| h.0 == id) { return Some(n); }
     let nse = if ticker == "NIFTY BANK" { "NIFTYBANK" } else { ticker };
     if INDIA231.contains(&(id, nse)) { return Some(INDIA231_NOTE); }
