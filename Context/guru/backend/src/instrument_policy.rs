@@ -1932,6 +1932,7 @@ pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue
     let signal=match def.id {"kbttm_pilot"|"kbttm_pilot24"|"kbttm_stoch_avg"=>"a US index","apwms_ma10_nyse"|"apwms_osc10_28"=>"the NYSE Composite","apwms_nvi1200"=>"NYSE advances, declines and volume","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
     (!us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is {signal}, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})
 }
+const ATR_PULLBACK_HELD:&str="Not published here: the first target is also reached on the entry day in more than 5 % of trades (US and NIFTY 50 stocks included), and daily prices do not show which came first.";
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
     if crate::books::apwms::HALF_HOUR.contains(&def.id) && ticker!="NIFTY 50" {return Some(Issue{status:"needs_data",note:format!("This half-hour rule is ported to NIFTY 50 minute data (the US minutes of the book are not held) and runs on NIFTY 50 only; {ticker} is not offered.")});}
@@ -1941,6 +1942,8 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     // R4 #240, #1374, #1375: same-bar order unknown above 5 % on these US series; Indian markets are refused as a whole (check_native has the stocks)
     if def.id=="fpjis_ma3" && (matches!(ticker,"QQQ"|"SMH"|"SPX"|"NDX"|"DJI"|"LQD"|"AGG"|"XLU"|"DIA") || ticker.starts_with("NIFTY") || crate::preloaded_market(ticker)==Some(Market::India)) {return Some(Issue{status:"not_testable",note:"Not published here: the entry and the exit level are both reached on the entry day in more than 5 % of trades (Indian markets: measured on the NIFTY 50 stocks), and daily prices do not show which came first.".into()});}
+    // R4 #240: the first target is reached on the entry day, order unknown, in over 5 % of trades (US stocks 7.0 %, NIFTY 50 stocks 9.1 %, these ten US series 5.7 to 7.4 %)
+    if def.id=="elcim_atr_pullback" && (native_stock || matches!(ticker,"QQQ"|"SPX"|"NDX"|"DJI"|"VNQ"|"LQD"|"EWW"|"XLK"|"XLP"|"XLU") || ticker.starts_with("NIFTY") || crate::preloaded_market(ticker)==Some(Market::India)) {return Some(Issue{status:"not_testable",note:ATR_PULLBACK_HELD.into()});}
     if matches!(def.id,"pnf_highlow"|"pnf_ad10"|"pnf_pct10"|"pnf_bullish_pct") && (native_stock || !matches!(ticker,"SPY"|"QQQ"|"DIA"|"IWM"|"MDY")) {return Some(Issue{status:"needs_data",note:format!("This breadth rule reads US market breadth and is admitted on US index ETFs only (SPY, QQQ, DIA, IWM, MDY); {ticker} is not offered.")});}
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}
     // lane K1, R4 #1022: US data against the S&P 500; the earnings yield needs the index level itself
@@ -2006,6 +2009,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
 pub fn check_native(def:&StrategyDef,ticker:&str,evidence:&NativeEvidence)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,evidence.market()==Market::UnitedStates){return Some(issue);}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
+    if def.id=="elcim_atr_pullback" {return Some(Issue{status:"not_testable",note:ATR_PULLBACK_HELD.into()});}
     // R4 #240, lead review of 246c749a3: the next reversal level is also reached within the entry day too often on India stocks (US stocks 0.1 %)
     if def.id=="gnwss_ten_point" && evidence.market()==Market::India {return Some(Issue{status:"not_testable",note:"Not published for Indian stocks: the next 10-point reversal level is also reached within the entry day in 6.3 to 7.5 % of trades (limit 5 %), and daily prices do not show which came first.".into()});}
     if def.id=="sdtcp_wr7od" && evidence.market()==Market::India {return Some(Issue{status:"not_testable",note:"Not published for Indian stocks: the target and the stop are both inside one day in 5.4 % of trades (limit 5 %), and daily prices do not show which came first.".into()});}

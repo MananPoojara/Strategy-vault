@@ -377,6 +377,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
 mod tests {
     use super::*;
     #[test]
+    fn atr_pullback_is_refused_on_series_over_five_percent() {
+        let d = catalogue().into_iter().find(|d| d.id == "elcim_atr_pullback").unwrap();
+        assert!(crate::instrument_policy::check(&d, "SPY", false).is_none());
+        assert!(crate::instrument_policy::check(&d, "QQQ", false).is_some());
+        assert!(crate::instrument_policy::check(&d, "AAPL", true).is_some());
+    }
+    #[test]
     fn a_flat_average_is_a_range_and_a_trend_is_not() {
         let flat: Vec<f64> = (0..100).map(|i| 100. + (i % 5) as f64).collect();
         let up: Vec<f64> = (0..100).map(|i| i as f64).collect();
