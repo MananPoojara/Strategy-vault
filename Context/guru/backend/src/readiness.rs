@@ -79,7 +79,8 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 // K5 (28 Dec 2026, R4 #1073): ss_arms_index_5ma_nse is a 5-day average of the day's TRIN (books/ss.rs, not filled); a missing breadth day blanks that window (no order), and the day-count exit still runs.
 // K5 (28 Dec 2026, R4 #1080): ss_arms_index_5ma is the same 5-day TRIN average on NYSE breadth; 2019-08-20 has no TRIN, which blanks that window only (no order, day-count exit still runs).
 // K1 (28 Dec 2026, R4 #1080): the two cmtl2 NYSE volume cards run their window over the days that have volumes (R4 #933), nothing filled; the position is kept on a blank day.
-const GAP_FIXED_WINDOW:&[&str]=&["cmtl2_supply_demand_volume","cmtl2_adv_volume_brackets","jcmtt_trin","jcmtt_vix","ss_arms_index_5ma","ss_arms_index_5ma_nse","masmt_merriman_lev","masmt_vl4_lev","mrina_im_groups","jctra_intermarket_ma","jctra_intermarket_three","apwms_ma10_nyse","apwms_osc10_28","mwusmg_best_alpha","mzwws_double_barreled","ptjmt_cvr4","ptjmt_cvr4_friday","masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_appb_abs","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate"];
+// K1 (1 Jan 2027): fgsmc_trin_extreme reads one day's TRIN (no signal on a blank day), fgsmc_nasdaq_share averages the days that have both volumes,
+const GAP_FIXED_WINDOW:&[&str]=&["cmtl2_supply_demand_volume","cmtl2_adv_volume_brackets","jcmtt_trin","jcmtt_vix","ss_arms_index_5ma","ss_arms_index_5ma_nse","masmt_merriman_lev","masmt_vl4_lev","mrina_im_groups","jctra_intermarket_ma","jctra_intermarket_three","apwms_ma10_nyse","apwms_osc10_28","mwusmg_best_alpha","mzwws_double_barreled","ptjmt_cvr4","ptjmt_cvr4_friday","masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_appb_abs","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate","fgsmc_trin_extreme","fgsmc_nasdaq_share"];
 // K2 (24 Dec 2026, lead 05:31): these cards carry the position over a day without a VIX bar (books::rhvix), so an interior VIX gap must not move the start.
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 // K6 (29 Dec 2026, R4 #1176; girules added by K4): these cards read a monthly series (one value per month, books::full_series), so the day-by-day
@@ -183,7 +184,7 @@ fn end_series(ctx:&Ctx,def:&StrategyDef,p:&Params)->Vec<String> {
     let pair=|a:&str,b:&str|vec![format!("PAIR.{a}.Close"),format!("PAIR.{b}.Close")];
     let kfat=|a:&str,b:&str|vec![books::kfatsp::key(a,"Close"),books::kfatsp::key(b,"Close")];
     match def.id {
-        "phbt_vix_bb"=>vol("Close"),
+        "phbt_vix_bb"|"phbt_vix_bb_macd"=>vol("Close"),
         "phbt_vix45_weekly"=>vol(if set("basis")>=0.5 {"Close"} else {"High"}),
         "aqfin_voting_pair"=>{let l=books::aqfin::PAIRS;let (a,b,_)=l[set("pair").round().clamp(0.,(l.len()-1) as f64) as usize];pair(a,b)}
         "kfat_stoch_pairs"=>{let (a,_,b,_)=books::kfatsp::PAIRS[books::kfatsp::pair_index(p)];kfat(a,b)}
@@ -842,6 +843,8 @@ pub fn check_basket(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Pa
     if def.id=="tdperl_rebo" && p.get("path").is_some_and(|v|*v<0.5) {return issue("needs_data","REBO requires source-supported stop/reversal sequencing. Daily OHLC cannot order both touched stop levels, and the current runner's one-reversal-per-day/skip-both-hit choices are not established by the reviewed source. Intraday execution evidence is required; no modeled path is published as fact.");}
     // #240: run on daily bars, these settings meet both REBO levels on 4-36 % of days (qualifier=1 alone never does)
     if def.id=="tdperl_rebo" && ["base","range","fade"].iter().any(|k|p.get(*k).is_some_and(|v|*v>=0.5)) {return issue("needs_data","These REBO settings (base, range, fade) run on daily bars, where both levels often trade on the same day and the order is unknown. No result is published.");}
+    // #240: both sides qualify on 7-10 % of signal days (US stocks 7.6 %, US ETFs 7.3-10.1 %, Indian indices 6.5-9.7 %)
+    if def.id=="tdnmtt_rel_retrace" && p.get("basis").is_none_or(|v|*v<0.5) {return issue("needs_data","The intraday break runs on daily bars, where the buy and sell levels both qualify on 7-10 % of signal days and the order is unknown. No result is published; basis=1 (close beyond the level, then the next open) can be run.");}
     if def.id=="ss_turtle_soup" {return issue("needs_data","Turtle Soup's recovery entry must follow the new low/high break. The current daily-bar runner uses final extrema to qualify entry and set its stop without establishing that sequence. Intraday or source-supported causal execution data is required.");}
     if def.id.starts_with("ss_study_") && p.get("overlap").is_some_and(|v|*v>0.) {return issue("calculation_unavailable","Overlapping study observations are not a sequential single-position account. Portfolio sizing and overlapping mark-to-market accounting are unsupported; equity, risk statistics and optimization are withheld in overlap mode.");}
     let usd_stock=ctx.native_market.is_some_and(|m|crate::instrument_policy::usd_price_rule_on_us_stock(def,m));
@@ -1096,6 +1099,13 @@ const STRUCTURAL_PROBE:&[&str]=&["atm03_cmo_srsi","cov_tf_mechanica_89_13","cov_
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn rel_retrace_intraday_break_is_refused() {
+        let r=rows();let ctx=Ctx::new(&r,&r,&[]);
+        let def=books::tdnmtt::catalogue().into_iter().find(|d|d.id=="tdnmtt_rel_retrace").unwrap();
+        assert!(check(&ctx,&def,0,4,&Params::new()).unwrap().note.contains("order is unknown"));
+        assert!(check(&ctx,&def,0,4,&Params::from([("basis".to_string(),1.0)])).is_none_or(|i|!i.note.contains("order is unknown")));
+    }
     #[test]
     fn rebo_daily_settings_with_unknown_order_are_refused() {
         let r=rows();let ctx=Ctx::new(&r,&r,&[]);
