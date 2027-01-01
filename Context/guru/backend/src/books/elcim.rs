@@ -275,6 +275,7 @@ pub fn simulate(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
             let e = p.t.legs[0].i;
             match r.protect {
                 Protect::TwoBar(tk) if j == e && e > 0 => {
+                    let tk = x.dollars(e, tk);
                     p.stop = if d > 0.0 { l[e].min(l[e - 1]) - tk } else { h[e].max(h[e - 1]) + tk };
                 }
                 Protect::SafeZone(..) if j + 1 < c.len() => {
@@ -302,6 +303,7 @@ pub fn simulate(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
             if let Some((d, _)) = pend.take() {
                 if (r.keep)(j, d) {
                     if let Entry::Stop(off) = r.entry {
+                        let off = x.dollars(j, off);
                         pend = Some((d, if d > 0.0 { h[j] + off } else { l[j] - off }));
                     }
                     continue;
@@ -310,7 +312,10 @@ pub fn simulate(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
             for &d in r.sides {
                 if (r.trig)(j, d) {
                     match r.entry {
-                        Entry::Stop(off) => pend = Some((d, if d > 0.0 { h[j] + off } else { l[j] - off })),
+                        Entry::Stop(off) => {
+                            let off = x.dollars(j, off); // a tick in that bar's printed dollars (R4 #1342, #1379)
+                            pend = Some((d, if d > 0.0 { h[j] + off } else { l[j] - off }));
+                        }
                         Entry::NextOpen => open_entry = Some((d, j)),
                         Entry::Close => pos = Some(new(d, j, c[j], "close", j)),
                     }

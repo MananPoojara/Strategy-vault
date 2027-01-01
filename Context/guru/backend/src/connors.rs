@@ -325,6 +325,8 @@ pub struct Ctx<'a> {
     /// The benchmark's close aligned by date (NaN where it has no bar) and its own 63-day simple moving average aligned the same way
     /// (computed on the benchmark's own bars, so gaps in this ticker do not change it); used by the beta-trend card (atm01_beta, Q479).
     pub bench_c: Vec<f64>,
+    /// The benchmark's high and low aligned by date (NaN where it has no bar), for an index swing chart (books/rvpnf.rs).
+    pub bench_hl: Vec<(f64, f64)>,
     pub bench_ma63: Vec<f64>,
     /// Trusted market of a server-qualified native stock (set only by the server from catalogue evidence; None for
     /// index/ETF series). Used for the instrument's real tick in stock runs: NSE 0.05 INR, US 0.01 USD.
@@ -432,6 +434,10 @@ impl<'a> Ctx<'a> {
                 let bc: Vec<f64> = bench.iter().map(|b| b.close).collect();
                 let at: std::collections::HashMap<&str, f64> = bench.iter().zip(hv(&bc, 100)).map(|(b, d)| (b.date.as_str(), d)).collect();
                 r.iter().map(|x| at.get(x.date.as_str()).copied().unwrap_or(f64::NAN)).collect()
+            },
+            bench_hl: {
+                let at: std::collections::HashMap<&str, (f64, f64)> = bench.iter().map(|b| (b.date.as_str(), (b.high, b.low))).collect();
+                r.iter().map(|x| at.get(x.date.as_str()).copied().unwrap_or((f64::NAN, f64::NAN))).collect()
             },
             bench_c: {
                 let at: std::collections::HashMap<&str, f64> = bench.iter().map(|b| (b.date.as_str(), b.close)).collect();
@@ -1295,6 +1301,12 @@ const RECOUNT: &[(&str, &str)] = &[
     ("ttdms_dmi_adx", "5: length 14; stop at the crossover bar; three rises; ADX as a mean; fill"),
     ("lhqi_ma30_5", "5: cross on closes; average includes the day; exits before entries; wait for the next cross; fill"),
     ("gibson_shen_spread", "5: percentile window; 192-month warm-up; earnings lag; bill series; fill"),
+    ("elcim_naked_write", "3: the 26-week average as the change-of-trend level and strike; tight-band test; month window"),
+    ("elcim_plan_a", "3: average downside swing; weekly close marks the stock; next-open fill"),
+    ("elsss_nhnl_downspike", "3: bull market = 26-week average rising; out when it stops rising; next-open fills"),
+    ("elsss_put_write", "4: histogram turn as 'stopped falling'; 5-day touch window; first strike below; no sale without 10%"),
+    ("elsss_value_rally", "4: test for the average flattening; daily close below weekly value; lower edge of the zone; next-open fill"),
+    ("elcim_reversal_put", "3: divergence peaks as zero-line stretches; how cheap the put must be; month"),
     ("rvsw_long_tail_put", "3: box scale; strike at or below the close; held to expiry"),
     ("tywew_credit_spread", "4: how support / resistance is drawn; its 25-session window; sideways test; entry day"),
     ("tywew_naked_put", "4: how support is drawn; its 20-session window; entry day; IV percentile filter left out"),

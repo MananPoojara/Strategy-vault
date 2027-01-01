@@ -351,7 +351,7 @@ fn double(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 
 /// Per bar, the side of the last break of one average's closes: +1 above the last secondary high, -1 below the last
 /// secondary low, 0 before either. A counter move is secondary after 15 bars and one third of the swing before it.
-fn secondary_breaks(c: &[f64]) -> Vec<i8> {
+pub(crate) fn secondary_breaks(c: &[f64], line: Option<(usize, f64)>) -> Vec<i8> {
     let n = c.len();
     let mut out = vec![0i8; n];
     if n < 16 { return out; }
@@ -377,6 +377,11 @@ fn secondary_breaks(c: &[f64]) -> Vec<i8> {
         }
         if high.is_some_and(|h| c[i] > h) { side = 1; }
         if low.is_some_and(|l| c[i] < l) { side = -1; }
+        // a "line": the last `bars` closes within `width` of the lowest, left by today's close
+        if let Some((bars, width)) = line.filter(|&(b, _)| i >= b) {
+            let (lo, hi) = c[i - bars..i].iter().fold((f64::MAX, f64::MIN), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+            if hi - lo <= lo * width { if c[i] > hi { side = 1; } else if c[i] < lo { side = -1; } }
+        }
         out[i] = side;
     }
     out
@@ -725,7 +730,7 @@ fn more(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Tra
     }
     if id == "dowch_dow" {
         let Some(tr) = x.series("DJ_TRANSPORT").filter(|t| t.len() == x.c.len()) else { return Some(vec![]) };
-        let (a, b) = (secondary_breaks(&x.c), secondary_breaks(tr));
+        let (a, b) = (secondary_breaks(&x.c, None), secondary_breaks(tr, None));
         let mut pos = 0i8;
         let tgt: Vec<i8> = a.iter().zip(&b).map(|(a, b)| { if *a == 1 && *b == 1 { pos = 1; } else if *a == -1 && *b == -1 { pos = 0; } pos }).collect();
         return Some(target_trades(x, &tgt, from, to, true, "both averages below their secondary lows"));
@@ -826,7 +831,7 @@ mod tests {
         let mut c: Vec<f64> = (0..41).map(|i| 100. + i as f64).collect();
         c.extend((1..=20).map(|i| 140. - i as f64));
         c.extend((1..=30).map(|i| 120. + i as f64));
-        let s = secondary_breaks(&c);
+        let s = secondary_breaks(&c, None);
         assert_eq!((s[60], s[80], s[81]), (0, 0, 1));
     }
     #[test]

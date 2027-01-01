@@ -6,7 +6,7 @@
 //! Reading: claude-continuation-20261020/authors/person/agents/. The Commodity Trader's Almanac (with Hirsch) is `hcta`.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
-pub const REVIEWED: &[&str] = &["jpcppt_ppma_close", "jpcppt_comas", "jpfxc_equal_opposite", "jpfxc_line_div", "jpfxc_fib_reject", "jpcgt_p3t", "jpcgt_fri1030", "jpcgt_ma_test", "jpcgt_star_engulf", "jpcgt_pillar"];
+pub const REVIEWED: &[&str] = &["jpcppt_ppma_close", "jpcppt_comas", "jpcppt_condition_change", "jpcppt_stoch_hook", "jpcppt_stoch_div", "jpcppt_three_up", "jpcppt_ppma_3_5", "jpfxc_equal_opposite", "jpfxc_line_div", "jpfxc_fib_reject", "jpcgt_p3t", "jpcgt_fri1030", "jpcgt_ma_test", "jpcgt_star_engulf", "jpcgt_pillar"];
 /// R4 #1232: the three daily rules of the Complete Guide (the two minute rules are admitted by the intraday block).
 pub const ADMISSION_CGT: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |d| d.book == "jpcgt" && reviewed(d.id) && !crate::intraday_ep::K6_SPY.contains(&d.id),
@@ -34,6 +34,29 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"as the pivot point crosses above the three-period moving averages, it alerts us that the internal market condition is changing to bullish\" (p.169); \"triggered a sell signal when the pivot point crossed beneath the three-period moving average\" (p.173)",
               "X|\"A crossover provides both the entry and the exit signals\" (p.168); \"When a crossover occurs, traders should liquidate the entire position\" (p.171)"],
             note!("Pivot = (H+L+C)/3 of each day; the average is the simple 3-day mean of the pivot including today. Signals and fills at the close; equal values are no cross. The book's further 'set of rules or conditions' (closes above both averages, higher highs, candle patterns, pivot support targets) is not stated as a rule and is not applied; the half-position exit when the averages separate 'too far' is not run. [Unstated choices, honest count 6 (R4 #400/#408)] (1) the pivot average is the simple 3-day mean including today; (2) signals and fills at the close; (3) equal values are no cross; (4) the first cross opens the first trade; (5) an open trade is marked at the window's last close; (6) the soft rules of the book are not applied.")),
+        live("jpcppt_condition_change", "Change of conditions: higher high and low, close above the open and above the prior high turns long; mirrored", "Ch.2 · Trend conditions (p.83-84)", "jpcppt",
+            &["E|\"higher highs, higher lows, higher closes than opens, and, once again, the most important feature of all, higher closes than a prior period's high\" (p.84)",
+              "X|No exit is printed: the position is held until the mirrored change (stop and reverse)"],
+            "[Unstated choices, 2] (1) One bar with all four features is enough (option n). (2) Signals and fills at the close. Daily bars are a declared application."),
+        live("jpcppt_stoch_hook", "Stochastic hook: %K crosses %D beyond 20 / 80 and both lines close back inside", "Ch.3 · Stochastics (p.95-96)", "jpcppt",
+            &["F|%K over 14 periods, %D its 3-period average (p.95)",
+              "E|\"When the readings are below 20, percent, once %K crosses above %D, and once both lines close back up above the 20 percent level, then a 'hook' buy signal is generated\"; the sell mirrors at 80 (p.96)",
+              "X|No exit is printed: the position is held until the opposite hook"],
+            "[Unstated choices, 3] (1) Both lines are beyond the level before the cross; the signal lapses if %K falls back across %D first. (2) Exit at the opposite hook. (3) Fill at the close. Daily bars are a declared application."),
+        live("jpcppt_stoch_div", "Stochastic divergence: higher price peak with a lower %D, sell the first lower closing low; buy mirrored", "Ch.3 · Stochastics patterns (p.100-102)", "jpcppt",
+            &["E|\"The first peak in prices should correspond with a peak in the %K and %D reading above the 80 percent level\"; a significantly higher second price peak with a lower stochastic peak (p.101-102)",
+              "E|\"Enter on the close of the first lower closing low or the next open.\" (p.102)",
+              "X|\"The protective stop should initially be placed above the high of the secondary high.\" (p.102)"],
+            "A lower closing low is a close below the prior bar's low (the p.102 example). [Unstated choices, 4] (1) The first peak is a swing with 3 bars on each side; the second is the highest high since. (2) 'Significantly higher' = any higher (option sig, % higher). (3) The stochastic peaks are compared on %D. (4) Exit at the stop or the opposite signal. Daily bars are a declared application."),
+        live("jpcppt_three_up", "Three up candles after five down ones, the low at the pivot support", "Ch.11 · Back-testing ideas (p.280)", "jpcppt",
+            &["E|\"a sequence of three positive values after a succession of, say, five negative (-) values, and if the low of a given candle is within two ticks, or 5 percent of, the average daily range on a 10-day average, then a buy signal is triggered\" (p.280)",
+              "X|\"an average holding period of, say, seven or eight periods or until the market forms a lower close than open ... and if that time period closes below the prior time period's low\" (p.280)"],
+            "[Unstated choices, 3] (1) The level is the daily pivot first support S-1 (from the prior bar). (2) The 'given candle' is the third up candle. (3) Buy at its close. Long only, as printed. Daily bars are a declared application."),
+        live("jpcppt_ppma_3_5", "Three-period pivot average crossing the five-period one at the first pivot support / resistance", "Ch.11 · Back-testing ideas (p.280)", "jpcppt",
+            &["E|\"After a series of lower closing lows, once the three-period moving average crosses above the five-period moving average and if the market was within five points above or below a pivot point first support level (S-1) target number, then a buy signal would be generated.\" (p.280)",
+              "E|The sell mirrors at R-1 (p.280)",
+              "X|No exit is printed: our reading is the opposite cross of the two averages"],
+            "[Unstated choices, 4] (1) A series = 3 lower closes in a row since the last cross (higher for the sale). (2) Five points scaled by price = 0.4% (about five S&P points at the book's time). (3) 'The market' = the close of the cross bar. (4) Exit at the opposite cross. p.stoch = 1 adds the printed filter: the latest stochastic hook (14, 3; 20 / 80) points the same way. Daily bars are a declared application."),
         held("jpcppt_hcd", "High close doji / low close doji / jackhammer at pivot support or resistance", "Ch.7-8 (p.187-256)", "jpcppt",
             NotTestable("needs an 'extended trend' and 'oversold' context and an exit 'near a key pivot point resistance number'; the doji is defined as close = open (p.280), which rarely happens on daily index data"), &["E|Buy a close above the doji's high near pivot support; stop-close-only below the doji low (p.216)"]),
         held("jpcppt_ideas", "Back-testing ideas: three up candles after five down, 3/5-period pivot-average cross near S-1/R-1", "Ch.11 (p.279-290)", "jpcppt",
@@ -86,6 +109,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "jpcppt_ppma_close" => ("jpcppt_ppma_close", "Person pivot-average close", "3-day pivot average"),
         "jpcppt_comas" => ("jpcppt_comas", "Person COMAS crossover", "pivot / 3-day pivot average"),
+        "jpcppt_condition_change" => ("jpcppt_condition_change", "Person change of conditions", "higher high and low, close above prior high"),
+        "jpcppt_stoch_hook" => ("jpcppt_stoch_hook", "Person stochastic hook", "%K/%D cross and close back inside 20/80"),
+        "jpcppt_stoch_div" => ("jpcppt_stoch_div", "Person stochastic divergence", "higher peak, lower %D"),
+        "jpcppt_three_up" => ("jpcppt_three_up", "Person three up after five down", "low at daily S1"),
+        "jpcppt_ppma_3_5" => ("jpcppt_ppma_3_5", "Person 3/5 pivot-average cross", "cross near S1 / R1"),
         "jpfxc_equal_opposite" => ("jpfxc_equal_opposite", "Person equal-and-opposite candles", "weekly pivot levels"),
         "jpfxc_line_div" => ("jpfxc_line_div", "Person trend-line break after divergence", "stochastic divergence"),
         "jpfxc_fib_reject" => ("jpfxc_fib_reject", "Person 38% rejection", "Fibonacci retracement"),
@@ -103,6 +131,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
         "jpcppt_ppma_close" | "jpcppt_comas" => vec![p("n", "Pivot average days (book: 3)", 3., 2., 50., 1.), p("prior", "Average of the previous days only (0 = includes today, book chart)", 0., 0., 1., 1.)],
+        "jpcppt_condition_change" => vec![p("n", "Bars in a row that must show the change", 1., 1., 5., 1.)],
+        "jpcppt_stoch_hook" => vec![],
+        "jpcppt_stoch_div" => vec![p("k", "First peak: bars on each side", 3., 1., 10., 1.), p("sig", "Second peak at least this % higher", 0., 0., 5., 0.25), p("next_open", "1 = enter at the next open (also printed)", 0., 0., 1., 1.)],
+        "jpcppt_three_up" => vec![p("hold", "Bars held (printed 7 or 8)", 7., 7., 8., 1.)],
+        "jpcppt_ppma_3_5" => vec![p("near", "Distance to S1 / R1, % of price", 0.4, 0.05, 2., 0.05), p("series", "Lower (higher) closes in a row", 3., 1., 6., 1.), p("stoch", "1 = also need the stochastic hook", 0., 0., 1., 1.)],
         "jpfxc_equal_opposite" => vec![p("equal", "Smaller body at least this share of the larger", 0.9, 0.5, 1., 0.05), p("near", "Near a pivot level: average ranges", 0.25, 0.05, 1., 0.05), p("adr", "Average daily range, days", 10., 5., 50., 1.), p("pips", "Stop beyond the pair, pips", 10., 1., 100., 1.), p("next_open", "1 = enter at the next open", 0., 0., 1., 1.)],
         "jpfxc_line_div" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("stoch", "Stochastic length (book: 14)", 14., 5., 30., 1.), p("bars", "Time exit after N bars (0 = hard stop beyond the peak)", 0., 0., 10., 1.), p("ticks", "Ticks beyond the level", 1., 1., 10., 1.)],
         "jpfxc_fib_reject" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("tol", "Retracement within this of the ratio", 0.05, 0.01, 0.1, 0.01), p("ratio", "Retracement ratio (book: 0.382)", 0.382, 0.3, 0.7, 0.001), p("ext", "Target: projection of A-B from C", 1., 0.618, 2.618, 0.001)],
@@ -391,6 +424,160 @@ fn trade(d: f64, i: usize, px: f64) -> Trade {
     Trade { dir: d, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "close", signal_i: i, open: false, exits: vec![] }
 }
 
+/// Fast stochastics of p.95: %K over 14 bars and its 3-bar average.
+fn stoch_kd(x: &Ctx) -> (Vec<f64>, Vec<f64>) {
+    let k: Vec<f64> = (0..x.c.len()).map(|i| {
+        if i < 13 { return f64::NAN; }
+        let (hi, lo) = (x.h[i - 13..=i].iter().fold(f64::MIN, |a, &v| a.max(r4(v))), x.l[i - 13..=i].iter().fold(f64::MAX, |a, &v| a.min(r4(v))));
+        if hi > lo { snap(100. * (r4(x.c[i]) - lo) / (hi - lo)) } else { 50. }
+    }).collect();
+    let d = (0..k.len()).map(|i| if i < 15 { f64::NAN } else { snap((k[i] + k[i - 1] + k[i - 2]) / 3.) }).collect();
+    (k, d)
+}
+/// +1 / -1 on the bar a stochastic hook completes (p.96).
+fn hooks(k: &[f64], d: &[f64]) -> Vec<i8> {
+    let mut out = vec![0i8; k.len()];
+    for (dir, level) in [(1.0f64, 20.), (-1.0, 80.)] {
+        let mut armed = false;
+        for i in 16..k.len() {
+            let over = |j: usize| dir * (k[j] - d[j]) > 0.;
+            let inside = |v: f64| dir * (v - level) > 0.;
+            if over(i) && !over(i - 1) && dir * (k[i - 1] - level) < 0. && dir * (d[i - 1] - level) < 0. { armed = true; }
+            if !over(i) { armed = false; }
+            if armed && inside(k[i]) && inside(d[i]) { out[i] = dir as i8; armed = false; }
+        }
+    }
+    out
+}
+/// Stop-and-reverse at the close on each signal against the position.
+fn reverse_on(x: &Ctx, from: usize, to: usize, sig: &[i8], why: &str) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut cur: Option<Trade> = None;
+    for i in from..=to {
+        if sig[i] == 0 || cur.as_ref().is_some_and(|t| t.dir == sig[i] as f64) { continue; }
+        if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = why.into(); out.push(t); }
+        cur = Some(trade(sig[i] as f64, i, x.c[i]));
+    }
+    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+/// The daily cards of chapters 2, 3 and 11 (R4 #1197).
+fn cct(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let schema = params(id).unwrap_or_default();
+    let g = |k: &str| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or_else(|| schema.iter().find(|q| q.key == k).map_or(0., |q| q.def));
+    let n = x.c.len();
+    let col = |v: &[f64]| -> Vec<f64> { v.iter().map(|&v| r4(v)).collect() };
+    let (o, h, l, c) = (col(&x.o), col(&x.h), col(&x.l), col(&x.c));
+    // daily pivot support 1 (d = 1) or resistance 1 (d = -1) of bar i
+    let level = |i: usize, d: f64| { let pp = (h[i - 1] + l[i - 1] + c[i - 1]) / 3.; snap(2. * pp - if d > 0. { h[i - 1] } else { l[i - 1] }) };
+    match id {
+        "jpcppt_condition_change" => {
+            let bars = g("n").round().max(1.) as usize;
+            let is = |i: usize, d: f64| { let (a, b) = if d > 0. { (&h, &l) } else { (&l, &h) }; d * (a[i] - a[i - 1]) > 0. && d * (b[i] - b[i - 1]) > 0. && d * (c[i] - o[i]) > 0. && d * (c[i] - a[i - 1]) > 0. };
+            let sig: Vec<i8> = (0..n).map(|i| if i < bars { 0 } else if (i + 1 - bars..=i).all(|j| is(j, 1.)) { 1 } else if (i + 1 - bars..=i).all(|j| is(j, -1.)) { -1 } else { 0 }).collect();
+            reverse_on(x, from, to, &sig, "conditions changed")
+        }
+        "jpcppt_stoch_hook" => { let (k, d) = stoch_kd(x); reverse_on(x, from, to, &hooks(&k, &d), "opposite hook") }
+        "jpcppt_stoch_div" => {
+            let (k, d) = stoch_kd(x);
+            let (w, sig_pct, next_open) = (g("k").round().max(1.) as usize, g("sig") / 100., g("next_open") >= 0.5);
+            // signal[i] = (dir, stop) decided at the close of bar i
+            let mut sig: Vec<Option<(f64, f64)>> = vec![None; n];
+            for dir in [-1.0f64, 1.0] {
+                let (peak, level80) = if dir < 0. { (&h, 80.) } else { (&l, 20.) };
+                // v further out than q: higher for a top, lower for a bottom
+                let past = |v: f64, q: f64| dir * (q - v) > 0.;
+                let back = |i: usize| dir * (c[i] - if dir < 0. { l[i - 1] } else { h[i - 1] }) > 0.;
+                let ext = |v: &[f64], a: usize, b: usize| v[a..=b].iter().fold(v[a], |m, &y| if past(y, m) { y } else { m });
+                let mut p1 = None;
+                for i in 16..n {
+                    let j = i - w;
+                    if j >= w && swing(peak, j, w, dir < 0.) { p1 = Some(j); }
+                    let Some(a) = p1 else { continue };
+                    if a < 15 || i <= a + w || !back(i) { continue; }
+                    let b = (a + 1..i).fold(a + 1, |m, y| if past(peak[y], peak[m]) { y } else { m });
+                    // the first lower closing low (higher closing high) after the second peak
+                    if (b + 1..i).any(back) || !past(peak[b], peak[a] * (1. - dir * sig_pct)) { continue; }
+                    let around = (a - w, a + w);
+                    let first = past(ext(&k, around.0, around.1), level80) && past(ext(&d, around.0, around.1), level80);
+                    if first && past(ext(&d, around.0, around.1), ext(&d, b.saturating_sub(w).max(a + 1), i)) {
+                        sig[i] = Some((dir, snap(peak[b] - dir * x.dollars(b, x.market_tick()))));
+                    }
+                }
+            }
+            let mut out = vec![];
+            let mut pos: Option<Open> = None;
+            let kind = if next_open { "open" } else { "close" };
+            for t in from..=to {
+                if let Some(p) = pos.take() {
+                    match stopped(x, t, p.d, p.stop) { Some(q) => out.push(close_out(p, t, q, "stop", kind, false)), None => pos = Some(p) }
+                }
+                let s = if next_open { if t > from { sig[t - 1] } else { None } } else { sig[t] };
+                let Some((dir, stop)) = s else { continue };
+                if pos.as_ref().is_some_and(|p| p.d == dir) { continue; }
+                let e = if next_open { x.o[t] } else { x.c[t] };
+                if let Some(p) = pos.take() { out.push(close_out(p, t, e, "opposite signal", kind, false)); }
+                if dir * (e - stop) <= 0. { continue; }
+                let p = Open { d: dir, i: t, e, stop, half: None };
+                match next_open.then(|| stopped(x, t, dir, stop)).flatten() { Some(q) => out.push(close_out(p, t, q, "stop", kind, false)), None => pos = Some(p) }
+            }
+            if let Some(p) = pos { out.push(close_out(p, to, x.c[to], "open", kind, true)); }
+            out
+        }
+        "jpcppt_three_up" => {
+            let hold = g("hold").round().max(1.) as usize;
+            let mut out = vec![];
+            let mut cur: Option<Trade> = None;
+            for i in from.max(10)..=to {
+                if let Some(mut t) = cur.take() {
+                    let why = if c[i] < o[i] && c[i] < l[i - 1] { Some("down bar under the prior low") } else if i >= t.legs[0].i + hold { Some("time") } else { None };
+                    match why { Some(w) => { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = w.into(); out.push(t); continue; } None => cur = Some(t) }
+                }
+                if cur.is_some() || !(i - 2..=i).all(|j| c[j] > o[j]) || !(i - 7..=i - 3).all(|j| c[j] < o[j]) { continue; }
+                let range = (i - 10..i).map(|j| h[j] - l[j]).sum::<f64>() / 10.;
+                if (l[i] - level(i, 1.)).abs() <= 0.05 * range + 1e-9 { cur = Some(trade(1., i, x.c[i])); }
+            }
+            if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+            out
+        }
+        _ => {
+            let (near, series, need_stoch) = (g("near") / 100., g("series").round().max(1.) as usize, g("stoch") >= 0.5);
+            let pp: Vec<f64> = (0..n).map(|i| (h[i] + l[i] + c[i]) / 3.).collect();
+            let avg = |i: usize, m: usize| snap(pp[i + 1 - m..=i].iter().sum::<f64>() / m as f64);
+            let (k, d) = stoch_kd(x);
+            let hook = hooks(&k, &d);
+            let mut out = vec![];
+            let mut cur: Option<Trade> = None;
+            // side of the 3-day against the 5-day average, the longest run of falls / rises since the last cross, the last hook
+            let (mut side, mut fall, mut rise, mut down, mut up, mut last_hook) = (0.0f64, 0usize, 0usize, 0usize, 0usize, 0i8);
+            for i in 1..=to {
+                fall = if c[i] < c[i - 1] { fall + 1 } else { 0 };
+                rise = if c[i] > c[i - 1] { rise + 1 } else { 0 };
+                down = down.max(fall);
+                up = up.max(rise);
+                if hook[i] != 0 { last_hook = hook[i]; }
+                if i < 4 { continue; }
+                let gap = avg(i, 3) - avg(i, 5);
+                if gap == 0. { continue; }
+                let now = gap.signum();
+                if side != 0. && now != side {
+                    if i >= from {
+                        if let Some(mut t) = cur.take_if(|t| t.dir != now) { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = "averages crossed back".into(); out.push(t); }
+                        let had = if now > 0. { down } else { up };
+                        let lv = level(i, now);
+                        if cur.is_none() && had >= series && (c[i] - lv).abs() <= near * lv.abs() && (!need_stoch || last_hook as f64 == now) { cur = Some(trade(now, i, x.c[i])); }
+                    }
+                    down = fall;
+                    up = rise;
+                }
+                side = now;
+            }
+            if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+            out
+        }
+    }
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.r.len() { return None; }
     if id.starts_with("jpfxc_") { return Some(forex(id, x, from, to, p)); }
@@ -407,6 +594,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             _ => return None,
         });
     }
+    if !matches!(id, "jpcppt_ppma_close" | "jpcppt_comas") { return Some(cct(id, x, from, to, p)); }
     let n = p.get("n").copied().unwrap_or(3.).round().max(1.) as usize;
     let prior = p.get("prior").copied().unwrap_or(0.) >= 0.5;
     let c = &x.c;

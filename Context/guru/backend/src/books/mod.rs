@@ -123,3 +123,8 @@ mod window_end_tests;
 mod open_beyond_target_tests;
 #[cfg(test)]
 mod ties937_tests;
+
+/// Cards that only exist as a ranked stock basket, with the reason shown for a single instrument.
+pub fn basket_only(id: &str) -> Option<&'static str> {
+    if schmacd::basket_only(id) { Some(schmacd::BASKET_ONLY) } else if id == fmstk::RS { Some(fmstk::RS_ONLY) } else { None }
+}

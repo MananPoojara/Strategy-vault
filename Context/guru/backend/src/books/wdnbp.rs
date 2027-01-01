@@ -97,7 +97,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 /// New Dow Barometer on closes. `rule1` false = Rule 2 only.
-pub fn ndb(c: &[f64], o: &[f64], from: usize, to: usize, sw: f64, pen: f64, rule1: Option<(f64, f64, f64)>, next_open: bool) -> Vec<Trade> {
+pub fn ndb(c: &[f64], o: &[f64], from: usize, to: usize, sw: f64, pen: f64, rule1: Option<(f64, f64, f64)>, next_open: bool, rule3: Option<(f64, f64)>) -> Vec<Trade> {
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
     let (mut leg, mut ext) = (0i8, 0usize); // leg 1 = Upswing (last pivot a Bottom), -1 = Downswing
@@ -145,7 +145,18 @@ pub fn ndb(c: &[f64], o: &[f64], from: usize, to: usize, sw: f64, pen: f64, rule
                 if tested && c[i] <= hw * (1.0 - rise) && !bots.is_empty() { sig = -1; why = "Sell Rule 1 (test of Top, 5% decline)"; }
             } }
         }
-        if sig == 0 {
+        // Jackson's account of Rule 3 (alone, Rules 1-2 off): a Bottom more than `brk` under the last one, then a `rise` rally that also clears one of the three before by `pen`
+        if let Some((brk, rise)) = rule3 {
+            let low = match leg { -1 => Some((c[ext], bots.len())), 1 => bots.last().map(|&b| (b, bots.len() - 1)), _ => None };
+            if let Some((lw, nb)) = low {
+                if nb > 0 && lw < bots[nb - 1] * (1.0 - brk) && c[i] >= lw * (1.0 + rise) && bots[..nb].iter().rev().take(3).any(|&b| c[i] >= b * (1.0 + pen)) { sig = 1; why = "Buy Rule 3 (new low Bottom)"; }
+            }
+            let high = match leg { 1 => Some((c[ext], tops.len())), -1 => tops.last().map(|&t| (t, tops.len() - 1)), _ => None };
+            if sig == 0 { if let Some((hw, nt)) = high {
+                if nt > 0 && hw > tops[nt - 1] * (1.0 + brk) && c[i] <= hw * (1.0 - rise) && tops[..nt].iter().rev().take(3).any(|&t| c[i] <= t * (1.0 - pen)) { sig = -1; why = "Sell Rule 3 (new high Top)"; }
+            } }
+        }
+        if sig == 0 && rule3.is_none() {
             if tops.last().is_some_and(|&t| c[i] >= t * (1.0 + pen)) { sig = 1; why = "Buy Rule 2 (2% above last Top)"; }
             else if bots.last().is_some_and(|&b| c[i] <= b * (1.0 - pen)) { sig = -1; why = "Sell Rule 2 (2% below last Bottom)"; }
         }
@@ -172,7 +183,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map(|d| d.def).unwrap_or(0.0));
     let rule1 = if id == "wdnbp_ndb" { Some((g("test_in") / 100.0, g("test_out") / 100.0, g("rise") / 100.0)) } else { None };
-    Some(ndb(&x.c, &x.o, from, to, g("swing") / 100.0, g("pen") / 100.0, rule1, g("next_open") >= 0.5))
+    Some(ndb(&x.c, &x.o, from, to, g("swing") / 100.0, g("pen") / 100.0, rule1, g("next_open") >= 0.5, None))
 }
 
 #[cfg(test)]
@@ -183,12 +194,12 @@ mod tests {
         // top 100, bottom 90, top 99, test low 91 (within 2.5% above 90), rally to 95.55 = 91*1.05
         // (the 91 close is also a 5% decline from the 99 top that tested 100 -> Sell Rule 1 first)
         let c = [100., 95., 90., 94., 99., 95., 91., 94., 95.6, 96.];
-        let t = ndb(&c, &c, 0, 9, 0.04, 0.02, Some((0.025, 0.015, 0.05)), false);
+        let t = ndb(&c, &c, 0, 9, 0.04, 0.02, Some((0.025, 0.015, 0.05)), false, None);
         assert_eq!(t.len(), 2);
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i), (-1.0, 6, 8));
         assert_eq!((t[1].dir, t[1].legs[0].i), (1.0, 8));
         // Rule 2 only: 2% above the last Top (99 -> 100.98) never reached
-        assert!(ndb(&c, &c, 0, 9, 0.04, 0.02, None, false).is_empty());
+        assert!(ndb(&c, &c, 0, 9, 0.04, 0.02, None, false, None).is_empty());
     }
 }
 
