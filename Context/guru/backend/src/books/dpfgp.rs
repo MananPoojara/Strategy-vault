@@ -82,6 +82,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 /// Run one stock. Fills (default, R4 0j): a close-only chart signals on the close and fills at the next open; a high/low chart fills in the bar at the box level, buy at max(open, level), sell at min(open, level).
+/// The two 1-box patterns are plain chart patterns: any real index, ETF or stock, as a declared application.
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.id == SEMI || def.id == FUL,
+    label: "du Plessis draws these 1-box patterns on shares and indices; run on indices, ETFs and stocks, US and India, as a declared application.",
+    basis: "Jeremy du Plessis, The Definitive Guide to Point and Figure: semi-catapult (PDF pp.155-157), fulcrum (pp.201-205), stops and exits (p.365); UNVERIFIED (no printed result compared).",
+};
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == OBV && from < to && to < x.r.len() { return Some(run_obv(x, from, to, p.get("span").copied().unwrap_or(250.).round().max(2.) as usize)); }
     if (id == SEMI || id == FUL) && from < to && to < x.r.len() {
@@ -193,7 +200,7 @@ fn run_bp(x: &Ctx, from: usize, to: usize, pct: f64, bp: &[f64]) -> Vec<Trade> {
     let mut last = bp[start];
     let index = dt_columns(bp[start..=to].iter().map(|&v| { if v.is_finite() { last = v; } ((last + 1e-9).floor() as i64, (last - 1e-9).ceil() as i64) }));
     let mut pos: Option<(usize, usize)> = None; // entry bar, signal bar
-    let mk = |(e, s): (usize, usize), t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: s, open, exits: vec![] };
+    let mk = |(e, _): (usize, usize), t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: if open { t } else { t - 1 }, open, exits: vec![] };
     let mut bull = false; // the last signal of the index chart was a buy
     for t in start..to {
         let (sig, up) = index[t - start];
@@ -253,7 +260,7 @@ fn best_chart(x: &Ctx, a: usize, b: usize) -> Option<(f64, bool)> {
 fn run_rolling(x: &Ctx, from: usize, to: usize, span: usize) -> Vec<Trade> {
     let mut out = Vec::new();
     let mut pos: Option<(usize, usize)> = None; // entry bar, signal bar
-    let mk = |(e, s): (usize, usize), t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: s, open, exits: vec![] };
+    let mk = |(e, _): (usize, usize), t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: if open { t } else { t - 1 }, open, exits: vec![] };
     let mut i = from.max(span);
     while i < to {
         let month = &x.r[i].date[..7];
@@ -284,7 +291,7 @@ fn run_obv(x: &Ctx, from: usize, to: usize, span: usize) -> Vec<Trade> {
     }
     let mut out = Vec::new();
     let mut pos: Option<(usize, usize)> = None; // entry bar, signal bar
-    let mk = |(e, s): (usize, usize), t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: s, open, exits: vec![] };
+    let mk = |(e, _): (usize, usize), t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: if open { t } else { t - 1 }, open, exits: vec![] };
     for i in from.max(span - 1)..to {
         match (obv_signal(&obv[i + 1 - span..=i]), pos) {
             (1, None) => pos = Some((i + 1, i)),
@@ -334,7 +341,7 @@ fn run_one_box(x: &Ctx, from: usize, to: usize, fulcrum: bool, box_pct: f64, wid
     let mut cols = vec![Col { up: true, lo: 0, hi: 0 }];
     let mut pos: Option<(usize, i64)> = None; // entry bar, stop box
     let mut out = Vec::new();
-    let mk = |e: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: e - 1, open, exits: vec![] };
+    let mk = |e: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: if open { t } else { t - 1 }, open, exits: vec![] };
     for i in from + 1..to {
         let v = (x.c[i].ln() - base) / step;
         let last = cols[cols.len() - 1];
@@ -409,5 +416,23 @@ mod tests {
         let mut r2 = r.clone(); for q in &mut r2 { q.ticker = "basket:us_sp500:ZZZ".into(); }
         let x2 = Ctx::new(&r2, &r2, &[]);
         assert!(run(ID, &x2, 0, r2.len() - 1, &Params::new()).unwrap().is_empty());
+    }
+    #[test]
+    fn new_cards_date_the_signal_on_the_exit_bar() {
+        // a fixed-seed random walk, so all the charts buy and sell
+        let (mut seed, mut v) = (7u64, 100.0f64);
+        let r: Vec<Row> = (0..3000).map(|i| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let up = (seed >> 63) == 0;
+            v *= if up { 1.015 } else { 1. / 1.015 };
+            Row { date: format!("{}-{:02}-{:02}", 2000 + i / 336, i / 28 % 12 + 1, i % 28 + 1), volume: Some(if up { 200. } else { 150. }), ..row(0, v) }
+        }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let bp: Vec<f64> = r.iter().map(|q| (q.close / 2.).rem_euclid(100.)).collect();
+        let sets = [run_obv(&x, 1, r.len() - 1, 250), run_rolling(&x, 1, r.len() - 1, 250), run_bp(&x, 1, r.len() - 1, 2., &bp), run_one_box(&x, 1, r.len() - 1, false, 1., 3, 4)];
+        for (n, t) in sets.iter().enumerate() {
+            assert!(!t.is_empty(), "set {n} made no trade");
+            for z in t { assert_eq!(z.signal_i, if z.open { z.exit_i } else { z.exit_i - 1 }, "set {n}"); }
+        }
     }
 }
