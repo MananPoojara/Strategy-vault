@@ -12,7 +12,7 @@ const CARDS: &[Card] = &[
      &["E|Buy a pullback near the 21-day EMA minus 1 ATR (13 days); mirror short (p.93-94, chart p.94)", "X|Stop at least 1 ATR from the entry; a third out at +1, +2 and +3 ATR (p.94)"],
      &["the trend is up while the 21-day EMA rises (down for shorts)", "an open already past the limit fills at the open"]),
     ("elcim_atr3", "Three-ATR extreme: buy the rejected low, sell when +2 ATR fails", "Ch 41 · Channels", "Long", false,
-     &["E|A false downside breakout reaches -3 ATR and rejects that low: buy (21-day EMA, p.170 area E)", "X|Prices stabbed outside +3 ATR and could not hold above +2 ATR: take profits (p.170)"],
+     &["E|A false downside breakout reaches -3 ATR and rejects that low: buy (21-day EMA, p.169 area E)", "X|Prices stabbed outside +3 ATR and could not hold above +2 ATR: take profits (p.169)"],
      &["rejected = the same day closes back above the -3 ATR line", "cannot hold = the first close below +2 ATR after a high above +3 ATR", "fill at the next open"]),
     ("elcim_stoch_range", "Stochastic reference lines in a trading range", "Ch 26 · Stochastic", "Long/Short", false,
      &["F|5-day slow Stochastic, reference lines 20 and 80 (p.96-97)", "E|Buy when it rises above the lower line, sell when it sinks below the upper (p.97), in a trading range: the EMA has not made a new high or low in a month (p.63)", "X|Use protective stops in a range (p.97): none is printed, so the opposite signal closes"],
@@ -43,8 +43,8 @@ const CARDS: &[Card] = &[
        "X|Stop below the low; take profits near the upper channel line (26-day EMA, 6 % envelope, p.229)"],
      &["the old low is the lowest low of the earlier below-zero stretch of the histogram", "fill at that bar's close", "stop one tick below the new low", "the whole position leaves at the channel line"]),
     ("elcim_fallen_angel", "Fallen angels: down 90 %, weekly average turning up", "Ch 53 · Profit targets", "Long", false,
-     &["E|Stocks that fell over 90 % from their peaks, stopped declining, with a rising weekly EMA (p.218-219)", "X|Stop near the latest bottom; first target the previous intermediate rally high (p.218-219)"],
-     &["stopped declining = no new low for 13 weeks", "rally high = the latest weekly high that tops the 8 weeks on each side, above the price; the whole position leaves there", "stop one tick below the lowest low since the peak", "fill at the next open"]),
+     &["E|Stocks that fell over 90 % from their peaks, stopped declining, with a rising weekly EMA (p.218-219)", "X|Stop near the latest bottom; first target the previous intermediate rally high, the next one the one before it (p.218-219)"],
+     &["stopped declining = no new low for 13 weeks", "rally high = a weekly high that tops the 8 weeks on each side; half leaves at the latest one above the price, half at the one before it that is higher (all at the first if there is none)", "stop one tick below the lowest low since the peak", "fill at the next open"]),
 ];
 
 pub const ANGEL: &str = "elcim_fallen_angel";
@@ -216,12 +216,28 @@ fn fallen_angel(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         if wk.at[i] == Some(whigh.len()) { whigh.push(hi); hi = f64::MIN; }
     }
     let (mut peak, mut low, mut low_week) = (f64::MIN, f64::MAX, 0usize);
-    let (mut highs, mut out, mut cur): (Vec<f64>, Vec<Trade>, Option<(Trade, f64, f64)>) = (vec![], vec![], None);
+    let (mut highs, mut out, mut cur): (Vec<f64>, Vec<Trade>, Option<(Trade, f64, Vec<f64>)>) = (vec![], vec![], None);
     for i in 0..=to {
-        if let Some((t, stop, target)) = cur.take() {
-            if x.l[i] <= stop { out.push(close(t, i, x.o[i].min(stop), "stop", i)); }
-            else if x.h[i] >= target { out.push(close(t, i, x.o[i].max(target), "rally high", i)); }
-            else { cur = Some((t, stop, target)); }
+        if let Some((mut t, stop, mut targets)) = cur.take() {
+            let left = |t: &Trade| 1. - t.exits.iter().map(|p| p.2).sum::<f64>();
+            let mut why = "rally high";
+            if x.l[i] <= stop {
+                let w = left(&t);
+                t.exits.push((i, x.o[i].min(stop), w));
+                why = "stop";
+            } else {
+                while targets.first().is_some_and(|&v| x.h[i] >= v) {
+                    let v = targets.remove(0);
+                    let w = if targets.is_empty() { left(&t) } else { 0.5 };
+                    t.exits.push((i, x.o[i].max(v), w));
+                }
+            }
+            if left(&t) < 1e-9 {
+                let px = t.exits.iter().map(|p| p.1 * p.2).sum();
+                out.push(close(t, i, px, why, i));
+            } else {
+                cur = Some((t, stop, targets));
+            }
         }
         if x.h[i] > peak { (peak, low) = (x.h[i], f64::MAX); }
         let week_end = wk.at[i].is_some() && wk.at[i] != i.checked_sub(1).and_then(|j| wk.at[j]);
@@ -236,12 +252,20 @@ fn fallen_angel(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         if cur.is_none() && i >= from && i < to && low <= peak * 0.1 && k >= low_week + 13 && rising {
             let (px, stop) = (x.o[i + 1], low - tick(x));
             // the order starts on the next day's open, the exits from that bar on
-            if let Some(&target) = highs.iter().rev().find(|&&h| h > px) {
-                if px > stop { cur = Some((made(1., i + 1, px, "open"), stop, target)); }
+            let mut targets: Vec<f64> = vec![];
+            for &h in highs.iter().rev() {
+                if targets.len() < 2 && h > targets.last().copied().unwrap_or(px) { targets.push(h); }
             }
+            if !targets.is_empty() && px > stop { cur = Some((made(1., i + 1, px, "open"), stop, targets)); }
         }
     }
-    if let Some((t, ..)) = cur { out.push(Trade { exit_i: to, exit_px: x.c[to], signal_i: to, ..t }); }
+    if let Some((mut t, ..)) = cur {
+        let w = 1. - t.exits.iter().map(|p| p.2).sum::<f64>();
+        let px = t.exits.iter().map(|p| p.1 * p.2).sum::<f64>() + w * x.c[to];
+        if !t.exits.is_empty() { t.exits.push((to, x.c[to], w)); }
+        (t.exit_i, t.exit_px, t.signal_i) = (to, px, to);
+        out.push(t);
+    }
     out
 }
 
