@@ -21,12 +21,14 @@ mod gap;
 #[path = "kdta/reversals.rs"]
 mod reversals;
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_m2", "kdta_bank_loans", "kdta_misery", "kdta_zweig_fed", "kdta_dow_theory", "kdta_pcr_ratio", "kdta_kaeppel", "kdta_three_steps", "kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_macd_above0", "kdta_roc14", "kdta_rsi_drop10", "kdta_force7", "kdta_mfi7", "kdta_rsi_swing", "kdta_popsteckle2", "kdta_rs_alpha", "kdta_rs_slope", "kdta_gold_djia", "kdta_note_spx", "kdta_three_crows", "kdta_island", "kdta_dead_cat", "kdta_naked_bar", "kdta_hook", "kdta_double", "kdta_rectangle", "kdta_hns", "kdta_wedge", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */, "kdta_crabel_4day", "kdta_crabel_nr", "kdta_hikkake", "kdta_breakaway_gap", "kdta_three_inside", "kdta_three_outside", "kdta_starc" /* lane K6, R4 #1034 / #1035 */];
+pub const REVIEWED: &[&str] = &["kdta_hughes", "kdta_haurlan_zero", "kdta_arms11", "kdta_absolute_breadth", "kdta_hughes_nse", "kdta_haurlan_zero_nse", "kdta_arms11_nse", "kdta_absolute_breadth_nse", "kdta_m2", "kdta_bank_loans", "kdta_misery", "kdta_zweig_fed", "kdta_dow_theory", "kdta_pcr_ratio", "kdta_kaeppel", "kdta_three_steps", "kdta_climax", "kdta_above30w", "kdta_bullish_pct", "kdta_90day", "kdta_yield_ratio", "kdta_ad_sma30", "kdta_mcclellan", "kdta_summation", "kdta_zweig_reversal", "kdta_ad21", "kdta_pullback200", "kdta_ndr_nhnl", "kdta_hl_logic", "kdta_decennial", "kdta_thanksgiving", "kdta_mon_fri", "kdta_macd_above0", "kdta_roc14", "kdta_rsi_drop10", "kdta_force7", "kdta_mfi7", "kdta_rsi_swing", "kdta_popsteckle2", "kdta_rs_alpha", "kdta_rs_slope", "kdta_gold_djia", "kdta_note_spx", "kdta_three_crows", "kdta_island", "kdta_dead_cat", "kdta_naked_bar", "kdta_hook", "kdta_double", "kdta_rectangle", "kdta_hns", "kdta_wedge", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */, "kdta_crabel_4day", "kdta_crabel_nr", "kdta_hikkake", "kdta_breakaway_gap", "kdta_three_inside", "kdta_three_outside", "kdta_starc" /* lane K6, R4 #1034 / #1035 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
 const NYSE_NHNL: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"];
 const NSE_AD: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines"];
+const NYSE_ADU: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.Unchanged"];
+const NSE_ADU: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines", "NSE_ADV_DEC.Unchanged"];
 const NYSE_TR: &[&str] = &["NYSE_TRIN"];
 const NSE_TR: &[&str] = &["NSE_TRIN"];
 
@@ -117,6 +119,26 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"Traditionally, the long only signal levels in this oscillator were to buy when the index rose above 0.659\"",
               "X|\"and sell when it declined below 0.366\""],
             if nse { concat!(breadth_note!(), "NSE twin. [Unstated choices, honest count 2 (R4 #400/#408)] (1) the fill timing is not stated by the book (the close of the signal day is used); (2) the rule is long-flat only, with no short side.") } else { concat!(breadth_note!(), close_note!(), "Book: 'With these limits, however, this method has not had a signal since 1994' (p.142); the 4-6 day average the authors found profitable is a labelled option (param ma, default 10). Not the same rule as Zweig's own 10-day A/D >= 2 (mzwws). Fill: close.") }));
+        for (id, name, src, dir, page, rules, note) in [
+            (id!("kdta_hughes", "kdta_hughes_nse"), id!("Hughes breadth oscillator: 10-day average crosses zero · NYSE", "Hughes breadth oscillator: 10-day average crosses zero · NSE"), if nse { NSE_ADU } else { NYSE_ADU }, "Long/Short", "Ch 8 · Hughes breadth oscillator (p.140)",
+                &["E|\"When the ratio rises above or declines below zero, a buy or sell signal is generated respectively\" (p.140): (advances - declines) / issues traded, 10-day simple average; buy when it crosses above zero",
+                  "X|Sell and go short when it crosses below zero (shorts = 0: go to cash)"] as &[&str],
+                concat!(breadth_note!(), close_note!(), "2 unstated choices (R4 #1036): the smoothing length (10-day simple average); the sell signal also opens a short. Issues traded = advances + declines + unchanged. The book says results turned negative after April 2002.")),
+            (id!("kdta_haurlan_zero", "kdta_haurlan_zero_nse"), id!("Haurlan average of A-D crosses zero · NYSE", "Haurlan average of A-D crosses zero · NSE"), ad, "Long/Short", "Ch 8 · Haurlan index (p.136)",
+                &["E|\"crossovers in each of the Haurlan averages through zero give reliable signals\" (p.136): buy when the 20-day exponential average of advances minus declines crosses above zero (ema = 3 or 200 for the other two)",
+                  "X|Sell and go short when it crosses below zero (shorts = 0: go to cash)"] as &[&str],
+                concat!(breadth_note!(), close_note!(), "2 unstated choices (R4 #1036): which of the 3 / 20 / 200-day averages (20); the sell signal also opens a short.")),
+            (id!("kdta_arms11", "kdta_arms11_nse"), id!("11-day Arms Index average crosses 0.800 · NYSE", "11-day Arms Index average crosses 0.800 · NSE"), tr, "Long/Short", "Ch 8 · Arms Index (p.145)",
+                &["E|\"buy and sell the market as the 11-day moving average of the Arms Index crosses 0.800\" (p.145): buy when the average falls below 0.800 (low readings are bullish)",
+                  "X|Sell and go short when it rises above 0.800"] as &[&str],
+                concat!(arms_note!(), "2 unstated choices (R4 #1036): which crossing buys (flip = 1 turns it round); simple average. The book: since 2000 this method has consistently lost money.")),
+            (id!("kdta_absolute_breadth", "kdta_absolute_breadth_nse"), id!("Absolute breadth index above its 2-day EMA plus 81% · NYSE", "Absolute breadth index above its 2-day EMA plus 81% · NSE"), if nse { NSE_ADU } else { NYSE_ADU }, "Long", "Ch 8 · Absolute breadth index (p.141)",
+                &["E|\"this index crossed the previous day's two-day exponential moving average plus 81%\" (p.141): |advances - declines| / issues traded rises above 1.81 x yesterday's 2-day EMA of itself; buy",
+                  "X|Sell 13 sessions later (the book: longs were held an average of 13 days); a new signal while long is ignored"] as &[&str],
+                concat!(breadth_note!(), close_note!(), "2 unstated choices (R4 #1036): the cross is a buy (side = -1 sells short instead); the exit after 13 sessions.")),
+        ] {
+            v.push(StrategyDef { id, name, group: page, session: 0, dir, status: Live, needs_volume: false, needs_vix: false, needs_series: src, book: BOOK, rules, notes: note, claim: None });
+        }
         v.push(d(id!("kdta_haurlan20", "kdta_haurlan20_nse"), if nse { "Haurlan 20-day EMA of A-D, buy below -200 / sell above +200 · NSE" } else { "Haurlan 20-day EMA of A-D, buy below -200 / sell above +200 · NYSE" },
             "Ch 8 · Haurlan index, Carroll levels (p.136)", "Long", Live, false, ad,
             &["F|\"He calculated a 20-day exponential moving average of advances minus declines\" (Haurlan, p.135-136)",
@@ -279,18 +301,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
         nt("kdta_popsteckle", "Popsteckle (Steckler / Bernstein)", "Ch 18 · ADX (p.448)", "Long",
            "setup needs judgement (\"Recent low volatility in price action (dull action)\", \"breaks upward out of congestion\") and states no exit",
            &["F|Setup rules 1-6 (p.448): 14-day ADX < 20, 8-day %K rising above 70, 8-week %K rising above 50, bullish market, breakout on volume 50% above its 50-day SMA"]),
-        nt("kdta_hughes", "Hughes breadth oscillator zero cross", "Ch 8 · Hughes breadth oscillator (p.140)", "Long/Short",
-           "the smoothing length is not given (\"traditionally smoothed with a moving average\")",
-           &["E|\"When the ratio rises above or declines below zero, a buy or sell signal is generated respectively\" (p.140)"]),
-        nt("kdta_haurlan_zero", "Haurlan averages zero crossings", "Ch 8 · Haurlan index (p.136)", "Long/Short",
-           "Carroll's zero-crossing rule is cited without its side (long-only or reversing) or which of the 3/20/200-day averages; the 3-day rules are \"generated\" by Haurlan but not stated",
-           &["E|\"crossovers in each of the Haurlan averages through zero give reliable signals\" (p.136)"]),
-        nt("kdta_arms11", "Colby 11-day Arms Index average crossing 0.800", "Ch 8 · Arms Index (p.145)", "Long/Short",
-           "the direction of each crossing is not stated (\"buy and sell the market as the 11-day moving average of the Arms Index crosses 0.800\")",
-           &["E|\"the method proposed by Colby (2003) is to buy and sell the market as the 11-day moving average of the Arms Index crosses 0.800\" (p.145)"]),
-        nt("kdta_absolute_breadth", "Absolute breadth index vs two-day EMA + 81%", "Ch 8 · Absolute breadth index (p.141)", "Long/Short",
-           "the signal side and exit are not stated (\"a profitable signal was generated when this index crossed the previous day's two-day exponential moving average plus 81%\")",
-           &["F|\"the absolute breadth index uses the absolute difference of the advances minus declines divided by the total issues traded\" (p.140-141)"]),
         nt("kdta_mama_fama", "MAMA / FAMA crossover", "Ch 14 · Moving averages (p.283)", "Long/Short",
            "the MESA adaptive moving average formulas are not given in the book (\"the calculation of these moving averages is complicated\")",
            &["E|\"A buy or sell signal is generated when the MAMA crosses the FAMA\" (p.283)"]),
@@ -356,8 +366,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_mfi7" => ("kdta_osc", "K&D oscillator rules", "Money Flow Index"),
         "kdta_rsi_swing" => ("kdta_osc", "K&D oscillator rules", "RSI failure swing"),
         "kdta_popsteckle2" => ("kdta_osc", "K&D oscillator rules", "Popsteckle"),
-        "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" => ("kdta_breadth", "K&D breadth systems", mkt),
-        "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
+        "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" | "kdta_hughes" | "kdta_haurlan_zero" | "kdta_absolute_breadth" => ("kdta_breadth", "K&D breadth systems", mkt),
+        "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" | "kdta_arms11" => ("kdta_arms", "K&D Arms Index systems", mkt),
         "kdta_decennial" | "kdta_thanksgiving" | "kdta_mon_fri" | "kdta_oj_june" => ("kdta_calendar", "K&D seasonal", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_yield_ratio" => ("kdta_funds", "K&D flow of funds", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
         "kdta_pcr_ratio" | "kdta_kaeppel" | "kdta_cot_bond" => ("kdta_sentiment2", "K&D sentiment", R1038.iter().find(|c| c.0 == base).map_or("", |c| c.1)),
@@ -411,6 +421,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("norm", "0 = raw |A - D| (book rule); 1 = |A - D| / (A + D) (book's suggestion p.138)", 0.0, 0.0, 1.0, 1.0)],
         "kdta_zweig_thrust" => vec![p("ma", "SMA of A/(A+D) (book 10; authors' 4-6 option)", 10.0, 3.0, 20.0, 1.0), p("buy", "Buy above", 0.659, 0.5, 0.8, 0.001), p("sell", "Sell below", 0.366, 0.2, 0.5, 0.001)],
         "kdta_haurlan20" => vec![p("ema", "EMA length of A-D", 20.0, 5.0, 60.0, 1.0), p("buy", "Buy below", -200.0, -1000.0, 0.0, 10.0), p("sell", "Sell above", 200.0, 0.0, 1000.0, 10.0), p("time_stop", "Time stop in bars (0 = none)", 0.0, 0.0, 200.0, 1.0)],
+        "kdta_hughes" => vec![p("ma", "SMA length of the ratio", 10.0, 1.0, 50.0, 1.0), p("shorts", "Reverse to short (1) or cash (0)", 1.0, 0.0, 1.0, 1.0)],
+        "kdta_haurlan_zero" => vec![p("ema", "EMA length of A-D (book 3, 20, 200)", 20.0, 3.0, 200.0, 1.0), p("shorts", "Reverse to short (1) or cash (0)", 1.0, 0.0, 1.0, 1.0)],
+        "kdta_arms11" => vec![p("ma", "SMA length of the Arms Index (book 11)", 11.0, 3.0, 30.0, 1.0), p("level", "Level crossed (book 0.800)", 0.8, 0.5, 1.5, 0.001), p("flip", "0 = buy below, sell above; 1 = the reverse", 0.0, 0.0, 1.0, 1.0)],
+        "kdta_absolute_breadth" => vec![p("pct", "Above the previous EMA by (%)", 81.0, 10.0, 200.0, 1.0), p("ema", "EMA length (book 2)", 2.0, 2.0, 10.0, 1.0), p("hold", "Sessions held", 13.0, 1.0, 60.0, 1.0), p("side", "1 = buy the cross, -1 = sell short", 1.0, -1.0, 1.0, 2.0)],
         "kdta_haurlan200" => vec![p("ema", "EMA length of A-D", 200.0, 50.0, 400.0, 10.0), p("buy", "Buy below", -550.0, -2000.0, 0.0, 10.0), p("sell", "Sell above", 550.0, 0.0, 2000.0, 10.0), p("time_stop", "Time stop in bars (0 = none; authors' test 50)", 0.0, 0.0, 200.0, 1.0)],
         "kdta_arms265" => vec![p("level", "Arms Index above", 2.65, 1.5, 4.0, 0.05), p("hold", "Bars held (book 252; authors' 40)", 252.0, 10.0, 504.0, 1.0)],
         "kdta_arms_ext" => vec![p("low", "Arms Index below", 0.523, 0.3, 0.8, 0.001), p("high", "Arms Index above", 1.444, 1.1, 2.5, 0.001), p("hold", "Bars held after the last signal (a year = 252)", 252.0, 10.0, 504.0, 1.0)],
@@ -941,6 +955,33 @@ fn ratio_side(a: &std::collections::BTreeMap<String, f64>, b: &std::collections:
     out
 }
 
+/// R4 #1036: +1 on the bar a breadth reading crosses to the buy side, -1 to the sell side, else 0.
+/// `c` is advances, declines[, unchanged] or the Arms Index.
+fn breadth_events(base: &str, c: &[Vec<f64>], g: &dyn Fn(&str) -> f64) -> Vec<i8> {
+    let n = c[0].len();
+    let per_issue = |i: usize, v: f64| { let t = c[0][i] + c[1][i] + c[2][i]; if t > 0.0 { v / t } else { f64::NAN } };
+    let (v, level): (Vec<f64>, Vec<f64>) = match base {
+        "kdta_hughes" => (sma(&(0..n).map(|i| per_issue(i, c[0][i] - c[1][i])).collect::<Vec<_>>(), g("ma") as usize), vec![0.0; n]),
+        "kdta_haurlan_zero" => (ema(&(0..n).map(|i| c[0][i] - c[1][i]).collect::<Vec<_>>(), g("ema") as usize), vec![0.0; n]),
+        "kdta_arms11" => (sma(&c[0], g("ma") as usize), vec![g("level"); n]),
+        _ => {
+            let abi: Vec<f64> = (0..n).map(|i| per_issue(i, (c[0][i] - c[1][i]).abs())).collect();
+            let e = ema(&abi, g("ema") as usize);
+            let k = 1.0 + g("pct") / 100.0;
+            (abi, (0..n).map(|i| if i > 0 { e[i - 1] * k } else { f64::NAN }).collect())
+        }
+    };
+    // low Arms readings are the bullish ones
+    let flip = base == "kdta_arms11" && g("flip") < 0.5;
+    (0..n).map(|i| {
+        if i == 0 || !(v[i].is_finite() && v[i - 1].is_finite() && level[i].is_finite() && level[i - 1].is_finite()) { return 0; }
+        let up = v[i] > level[i] && v[i - 1] <= level[i - 1];
+        let down = v[i] < level[i] && v[i - 1] >= level[i - 1];
+        let e = if up { 1 } else if down { -1 } else { 0 };
+        if flip { -e } else { e }
+    }).collect()
+}
+
 fn drive(x: &Ctx, from: usize, to: usize, mut f: impl FnMut(usize, i8, usize) -> Option<(i8, String)>) -> Vec<Trade> {
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
@@ -1465,6 +1506,26 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let sig: Vec<bool> = (0..n).map(|i| cross(past + i) && end.map_or(true, |e| past + i > e)).collect();
             hold_bars(x, from, to, &sig, hold, false, "10-day Arms average breaks above 1.266")
         }
+        "kdta_hughes" | "kdta_haurlan_zero" | "kdta_arms11" | "kdta_absolute_breadth" => {
+            let names = match base { "kdta_arms11" => if nse { NSE_TR } else { NYSE_TR }, "kdta_haurlan_zero" => if nse { NSE_AD } else { NYSE_AD }, _ => if nse { NSE_ADU } else { NYSE_ADU } };
+            let Some((past, cols)) = super::history(x, names) else { return Some(vec![]) }; // R4 #933
+            let refs: Vec<&[f64]> = cols.iter().map(|c| c.as_slice()).collect();
+            let ev: Vec<i8> = super::own_rows(&refs, 0, |c| breadth_events(base, c, &g));
+            if base == "kdta_absolute_breadth" {
+                let (hold, side) = (g("hold") as usize, g("side") as i8);
+                drive(x, from, to, |i, d, e| {
+                    if d != 0 { return (i >= e + hold).then(|| (0, format!("{hold} sessions held"))); }
+                    (ev[past + i] == 1).then(|| (side, "absolute breadth above its EMA plus the margin".into()))
+                })
+            } else {
+                let off = if base == "kdta_arms11" || g("shorts") >= 0.5 { -1 } else { 0 };
+                drive(x, from, to, |i, d, _| match ev[past + i] {
+                    1 => (d != 1).then(|| (1, "cross to the buy side".into())),
+                    -1 => (d == 1 || (off == -1 && d == 0)).then(|| (off, "cross to the sell side".into())),
+                    _ => None,
+                })
+            }
+        }
         _ => r1038_trades(id, x, from, to, &g),
     };
     Some(out)
@@ -1653,5 +1714,19 @@ mod i2_dump {
                 writeln!(f, "kdta_crabel_inside,{t},{},{},{},{},{},{}", z.dir, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px, z.open).unwrap();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod breadth_cross_test {
+    use super::breadth_events;
+
+    #[test]
+    fn low_arms_readings_buy_and_the_absolute_index_needs_the_margin() {
+        let g = |k: &str| match k { "ma" => 1.0, "level" => 0.8, "ema" => 2.0, "pct" => 81.0, _ => 0.0 };
+        assert_eq!(breadth_events("kdta_arms11", &[vec![1.0, 0.7, 0.9]], &g), vec![0, 1, -1]);
+        // |A - D| / issues = 0.1, 0.1, 0.5: only the last is above 1.81 x the previous EMA
+        let c = [vec![55.0, 55.0, 75.0], vec![45.0, 45.0, 25.0], vec![0.0, 0.0, 0.0]];
+        assert_eq!(breadth_events("kdta_absolute_breadth", &c, &g), vec![0, 0, 1]);
     }
 }
