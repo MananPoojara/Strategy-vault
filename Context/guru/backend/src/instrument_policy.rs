@@ -421,6 +421,9 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if def.book=="jpcgt" && crate::intraday_ep::K6_SPY.contains(&def.id) { // lane K6, R4 #1232
         return Some(Issue{status:"needs_data",note:format!("Person's day trade is written for S&P futures; it runs on the tradable SPY 1-minute bars only (R4 #476), so no result is published for {ticker}.")});
     }
+    if def.book=="jpcppt" && crate::intraday_ep::K6_SPY.contains(&def.id) { // lane K2, R4 #1197
+        return Some(Issue{status:"needs_data",note:format!("Person's day trade runs on the tradable SPY 1-minute bars and the NIFTY 50 futures 1-minute series only, so no result is published for {ticker}.")});
+    }
     if def.book==crate::books::fmstk::BOOK && crate::books::fmstk::MINUTE.contains(&def.id) { // lane K2, R4 #1194
         return Some(Issue{status:"needs_data",note:format!("Farley's day trade runs on the tradable SPY 1-minute bars and the NIFTY 50 futures 1-minute series only, so no result is published for {ticker}.")});
     }
@@ -2396,7 +2399,7 @@ mod tests {
             // the newer entry must admit only these ids, and the book's other routes must not admit them.
             const NEW_IDS:&[&str]=&["sbma_p73_rsi34","sbma_p73_rsi51_short","sbma_p73_200_rsi65","fejmma_barnes_5pct","kfsc_stoch","ch_ntt_qstick_zero","ch_ntt_cmo_zero","ch_ntt_cmo_ma",crate::books::nkms2::CHAIKIN_ID,"gtlypt_rsi12_ma45","gtlypt_obv_ma39" /* R4 #1018: gtlypt::ADMISSION_OSC */,"kfsc_regression_band","sbma_ema10_sma50","kfsc_trendline","kfsc_dow_theory","kfsc_momentum_trend","kfsc_macd_divergence","kfsc_stoch_divergence","kfsc_channel","kfsc_fib_time","jpcgt_ma_test","jpcgt_star_engulf","jpcgt_pillar","skmi_pe10","skmi_sector_rotation","skmi_five_signals","pnwmm_volume_movers"];
             let new_entry=admitted.iter().all(|d|NEW_IDS.contains(&d.id));
-            for d in all.iter().filter(|d|books.contains(&d.book) && !SHARED.contains(&d.book) && d.id!="jctra_joint_high" /* R4 #1210: own route, DJI and DIA only */ && d.id!="lovfx_strangle_swap" /* R4 #1252: real options, own route */ && !crate::intraday_ep::m1(d.id) && !(matches!(d.book,"atm10"|"fmstk" /* K2 R4 #1194 day cards */) && crate::intraday_ep::id(d.id)) && reviewed_cash_rule(d)!=(a.reviewed)(d)
+            for d in all.iter().filter(|d|books.contains(&d.book) && !SHARED.contains(&d.book) && d.id!="jctra_joint_high" /* R4 #1210: own route, DJI and DIA only */ && d.id!="lovfx_strangle_swap" /* R4 #1252: real options, own route */ && !crate::intraday_ep::m1(d.id) && !(matches!(d.book,"atm10"|"fmstk"|"jpcppt" /* K2 R4 #1194 day cards */) && crate::intraday_ep::id(d.id)) && reviewed_cash_rule(d)!=(a.reviewed)(d)
                 && !(new_entry && NEW_IDS.contains(&d.id) && crate::books::ADMISSIONS.iter().any(|o|!std::ptr::eq(*o,*a) && (o.reviewed)(d))) && !(new_entry && !NEW_IDS.contains(&d.id)) && !(!new_entry && NEW_IDS.contains(&d.id))) {other.push((d.book,d.id));}
             for d in admitted {
                 assert_eq!(admission(d).map(|x|x.label),Some(a.label),"{}",d.id);
@@ -3798,12 +3801,16 @@ mod tests {
     fn person_review_admits_exact_ids_on_indices_etfs_and_stocks() {
         use crate::books::{jperson,hcta};
         let all:Vec<StrategyDef>=jperson::catalogue().into_iter().chain(hcta::catalogue()).collect();
-        let mut want:Vec<&str>=jperson::REVIEWED.iter().chain(hcta::REVIEWED).copied().filter(|i|!crate::intraday_ep::K6_SPY.contains(i)).collect(); // the two jpcgt day trades are SPY only, checked below
+        let mut want:Vec<&str>=jperson::REVIEWED.iter().chain(hcta::REVIEWED).copied().filter(|i|!crate::intraday_ep::K6_SPY.contains(i)).collect(); // the minute day trades are admitted by the intraday block, checked below
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d) && !hcta::GOLD_GLD.contains(&d.id) && !crate::intraday_ep::K6_SPY.contains(&d.id)).map(|d|d.id).collect(); // lane K74: hcta::ADMISSION_GLD (GLD only)
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|matches!(d.id,"jpcgt_p3t"|"jpcgt_fri1030")) {
             assert!(check(d,"SPY",false).is_none(),"{}",d.id);
             for t in ["QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
+        }
+        for d in all.iter().filter(|d|d.book=="jpcppt" && crate::intraday_ep::K6_SPY.contains(&d.id)) { // R4 #1197 day trades: SPY and NIFTY futures
+            for t in ["SPY","NIFTY 50"] {assert!(check(d,t,false).is_none(),"{} {t} {:?}",d.id,check(d,t,false).map(|i|i.note));}
+            for t in ["QQQ","SPX","NDX","DJI","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
         }
         for d in all.iter().filter(|d|want.contains(&d.id)) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);

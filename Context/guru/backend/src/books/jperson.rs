@@ -6,7 +6,7 @@
 //! Reading: claude-continuation-20261020/authors/person/agents/. The Commodity Trader's Almanac (with Hirsch) is `hcta`.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
-pub const REVIEWED: &[&str] = &["jpcppt_ppma_close", "jpcppt_comas", "jpcppt_condition_change", "jpcppt_stoch_hook", "jpcppt_stoch_div", "jpcppt_three_up", "jpcppt_ppma_3_5", "jpfxc_equal_opposite", "jpfxc_line_div", "jpfxc_fib_reject", "jpcgt_p3t", "jpcgt_fri1030", "jpcgt_ma_test", "jpcgt_star_engulf", "jpcgt_pillar"];
+pub const REVIEWED: &[&str] = &["jpcppt_ppma_close", "jpcppt_comas", "jpcppt_condition_change", "jpcppt_stoch_hook", "jpcppt_stoch_div", "jpcppt_three_up", "jpcppt_ppma_3_5", "jpcppt_pivot_fade", "jpcppt_pivot_break", "jpcppt_pivot_retest", "jpcppt_day_pivot", "jpcppt_jackhammer", "jpfxc_equal_opposite", "jpfxc_line_div", "jpfxc_fib_reject", "jpcgt_p3t", "jpcgt_fri1030", "jpcgt_ma_test", "jpcgt_star_engulf", "jpcgt_pillar"];
 /// R4 #1232: the three daily rules of the Complete Guide (the two minute rules are admitted by the intraday block).
 pub const ADMISSION_CGT: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |d| d.book == "jpcgt" && reviewed(d.id) && !crate::intraday_ep::K6_SPY.contains(&d.id),
@@ -57,6 +57,28 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|The sell mirrors at R-1 (p.280)",
               "X|No exit is printed: our reading is the opposite cross of the two averages"],
             "[Unstated choices, 4] (1) A series = 3 lower closes in a row since the last cross (higher for the sale). (2) Five points scaled by price = 0.4% (about five S&P points at the book's time). (3) 'The market' = the close of the cross bar. (4) Exit at the opposite cross. p.stoch = 1 adds the printed filter: the latest stochastic hook (14, 3; 20 / 80) points the same way. Daily bars are a declared application."),
+        live("jpcppt_pivot_fade", "Buy the daily pivot support, sell and go short at the resistance, day trade", "Ch.5-6 · Pivot points (p.182)", "jpcppt",
+            &["E|\"One popular application of the pivot point concept is to go long or cover any short positions at either of the two support levels or to go short or sell at the projected resistance levels.\" (PDF p.198)",
+              "F|\"PP = (H + L + C) divided by 3 ... R-1 = (PP × 2) – L ... R-2 = PP + H – L ... S-1 = (PP × 2) – H ... S-2 = PP – H + L\" (PDF p.198)"],
+            "[Readings, not from the book; 3 choices] (1) Level: S-1 and R-1 (p.level = 2: S-2 and R-2). (2) Resting orders from the open; a session that opens beyond a level fills at the open. (3) The position reverses at the other level and what is open ends with the session (a day trade). No stop is printed."),
+        live("jpcppt_pivot_break", "Break of the first pivot support or resistance, profit at the second, day trade", "Ch.6 · Pivot points (p.182-183)", "jpcppt",
+            &["E|\"Another technique is to trade the breakout of the first support or resistance levels.\" (PDF p.198)",
+              "X|\"If prices do break through the S-1 or R-1 level, traders have a new target at the R-2 or S-2 level to take profits.\" (PDF p.198-199)"],
+            "[Readings, not from the book; 3 choices] (1) A break is a touch: a stop order at S-1 / R-1, filled at the open when the session opens beyond it; none when the open is already past S-2 / R-2. (2) One trade per side per day, one position at a time. (3) A target not reached ends with the session (a day trade). No stop is printed."),
+        live("jpcppt_pivot_retest", "Gap above the pivot in an up-trend: buy the pullback to the pivot (short mirrored), day trade", "Ch.5 · Predicting highs and lows (p.132)", "jpcppt",
+            &["E|\"In an up-trending market, if the market gaps higher above the pivot point, then a retracement back to the pivot will attract buyers.\" (PDF p.148)",
+              "F|\"in a bearish market, the highs should be lower and the lows should be lower than those of the preceding time frame\" (PDF p.148)"],
+            "[Readings, not from the book; 4 choices] (1) Up-trend: yesterday's high and low both above the day before's (bearish mirrored). (2) Gap: the session opens above yesterday's close and above the pivot. (3) A resting limit at the pivot, first touch. (4) Held to the close. No stop is printed."),
+        live("jpcppt_day_pivot", "Bullish pivot day: buy near S-1 after the averages cross and a higher closing high, exit at R-2", "Ch.5 · Pivot points (p.137-139)", "jpcppt",
+            &["E|\"The trigger to go long was after the crossover of the moving average one candle after 11:30, as prices established a higher closing high.\" (PDF p.154)",
+              "F|\"If there is a bullish bias, then S-1 up to R-2 will be the potential range. Therefore, we are looking to take buy signals at support\" (PDF p.155)",
+              "X|\"The exit was triggered on the first lower closing low and was confirmed by a close back under the moving averages.\"; \"as a day trader, your time is your exit point\" (PDF p.155)"],
+            "[Readings, not from the book; 4 choices] (1) Bias: yesterday's pivot above the 3-day average of the pivot (below = bearish: sell near R-1, target S-2). (2) Near: within 0.1% of S-1, reached earlier in the session (p.near). (3) 15-minute bars. (4) Averages: the bar's pivot crossing its 3-bar average (Ch.6); the signal is the first such bar that also closes above the prior bar's high."),
+        live("jpcppt_jackhammer", "Jackhammer: an afternoon hammer under the morning low that closes back at it, day trade", "Ch.8 · Setups and triggers (p.246-250)", "jpcppt",
+            &["E|\"The hammer formed is a secondary low with the close at or near the primary low's low.\" ... \"Buy on the close of the hammer or the next time periods' open; initial risk is a regular stop below the hammer's low.\" (PDF p.263)",
+              "F|\"The lower part, or the shadow, should be at least twice the length of the real body.\" \"It should have little or no upper shadow\" (PDF p.210)",
+              "X|\"Place hard stop below the low of the hammer candle.\" (PDF p.266); the exit on the first lower closing low (PDF p.264)"],
+            "[Readings, not from the book; 4 choices] (1) Primary low: the lowest low before midday (12:00 New York, 12:15 India). (2) At or near: the close within 0.1% of it or above it inside the morning range (p.near). (3) Little upper shadow: at most a tenth of the bar's range. (4) 5-minute bars, as the figures; one trade a day, at the hammer's close. Left out: the page also says the market \"consolidates or trades sideways for a bit\" between the primary low and the sell-off; it gives no measure, so that condition is not tested."),
         held("jpcppt_hcd", "High close doji / low close doji / jackhammer at pivot support or resistance", "Ch.7-8 (p.187-256)", "jpcppt",
             NotTestable("needs an 'extended trend' and 'oversold' context and an exit 'near a key pivot point resistance number'; the doji is defined as close = open (p.280), which rarely happens on daily index data"), &["E|Buy a close above the doji's high near pivot support; stop-close-only below the doji low (p.216)"]),
         held("jpcppt_ideas", "Back-testing ideas: three up candles after five down, 3/5-period pivot-average cross near S-1/R-1", "Ch.11 (p.279-290)", "jpcppt",
@@ -114,6 +136,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jpcppt_stoch_div" => ("jpcppt_stoch_div", "Person stochastic divergence", "higher peak, lower %D"),
         "jpcppt_three_up" => ("jpcppt_three_up", "Person three up after five down", "low at daily S1"),
         "jpcppt_ppma_3_5" => ("jpcppt_ppma_3_5", "Person 3/5 pivot-average cross", "cross near S1 / R1"),
+        "jpcppt_pivot_fade" => ("jpcppt_pivot_fade", "Person pivot fade", "buy S1, sell R1, SPY / NIFTY minutes"),
+        "jpcppt_pivot_break" => ("jpcppt_pivot_break", "Person pivot breakout", "S1/R1 break to S2/R2"),
+        "jpcppt_pivot_retest" => ("jpcppt_pivot_retest", "Person pivot retest", "gap then pullback to the pivot"),
+        "jpcppt_day_pivot" => ("jpcppt_day_pivot", "Person pivot day", "buy near S1 on a bullish day"),
+        "jpcppt_jackhammer" => ("jpcppt_jackhammer", "Person jackhammer", "afternoon hammer under the morning low"),
         "jpfxc_equal_opposite" => ("jpfxc_equal_opposite", "Person equal-and-opposite candles", "weekly pivot levels"),
         "jpfxc_line_div" => ("jpfxc_line_div", "Person trend-line break after divergence", "stochastic divergence"),
         "jpfxc_fib_reject" => ("jpfxc_fib_reject", "Person 38% rejection", "Fibonacci retracement"),
@@ -136,6 +163,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jpcppt_stoch_div" => vec![p("k", "First peak: bars on each side", 3., 1., 10., 1.), p("sig", "Second peak at least this % higher", 0., 0., 5., 0.25), p("next_open", "1 = enter at the next open (also printed)", 0., 0., 1., 1.)],
         "jpcppt_three_up" => vec![p("hold", "Bars held (printed 7 or 8)", 7., 7., 8., 1.)],
         "jpcppt_ppma_3_5" => vec![p("near", "Distance to S1 / R1, % of price", 0.4, 0.05, 2., 0.05), p("series", "Lower (higher) closes in a row", 3., 1., 6., 1.), p("stoch", "1 = also need the stochastic hook", 0., 0., 1., 1.)],
+        "jpcppt_pivot_fade" => vec![p("level", "1 = S1 / R1, 2 = S2 / R2", 1., 1., 2., 1.)],
+        "jpcppt_pivot_break" | "jpcppt_pivot_retest" => vec![],
+        "jpcppt_day_pivot" => vec![p("near", "Distance to S1 / R1, % of price", 0.1, 0., 1., 0.05)],
+        "jpcppt_jackhammer" => vec![p("near", "Close to the morning low, % of price", 0.1, 0., 1., 0.05)],
         "jpfxc_equal_opposite" => vec![p("equal", "Smaller body at least this share of the larger", 0.9, 0.5, 1., 0.05), p("near", "Near a pivot level: average ranges", 0.25, 0.05, 1., 0.05), p("adr", "Average daily range, days", 10., 5., 50., 1.), p("pips", "Stop beyond the pair, pips", 10., 1., 100., 1.), p("next_open", "1 = enter at the next open", 0., 0., 1., 1.)],
         "jpfxc_line_div" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("stoch", "Stochastic length (book: 14)", 14., 5., 30., 1.), p("bars", "Time exit after N bars (0 = hard stop beyond the peak)", 0., 0., 10., 1.), p("ticks", "Ticks beyond the level", 1., 1., 10., 1.)],
         "jpfxc_fib_reject" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("tol", "Retracement within this of the ratio", 0.05, 0.01, 0.1, 0.01), p("ratio", "Retracement ratio (book: 0.382)", 0.382, 0.3, 0.7, 0.001), p("ext", "Target: projection of A-B from C", 1., 0.618, 2.618, 0.001)],
@@ -262,6 +293,136 @@ fn fri1030(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     out
 }
 
+/// R4 #1197: the five minute day trades of Candlestick and Pivot Point Trading Triggers. Levels come from the daily bars before the session.
+fn person_day(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    use crate::intraday::Bar1;
+    let schema = params(id).unwrap_or_default();
+    let g = |k: &str| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or_else(|| schema.iter().find(|q| q.key == k).map_or(0., |q| q.def));
+    let bar = |s: &[Bar1]| [s[0].o, s.iter().fold(f64::MIN, |a, z| a.max(z.h)), s.iter().fold(f64::MAX, |a, z| a.min(z.l)), s[s.len() - 1].c];
+    let pivot = |j: usize| (x.h[j] + x.l[j] + x.c[j]) / 3.;
+    // the fill of a resting order: the level, or the open when the minute opened through it (`d` = the side on which the level is crossed)
+    let through = |d: f64, o: f64, level: f64| if d * (o - level) >= 0. { o } else { level };
+    let mut out = vec![];
+    for i in from.max(3)..=to {
+        let open = crate::intraday::session_open(&x.r[i].ticker, &x.r[i].date);
+        let Some(mut m) = crate::intraday_w2b::day(x, i) else { continue };
+        m.retain(|z| z.m >= open);
+        // bars counted from the market's own open
+        let chunk = |n: u16| m.chunk_by(move |a, b| (a.m - open) / n == (b.m - open) / n);
+        let Some(last) = m.last() else { continue };
+        let (h, l) = (x.h[i - 1], x.l[i - 1]);
+        let pp = pivot(i - 1);
+        let (r1, s1, r2, s2) = (snap(2. * pp - l), snap(2. * pp - h), snap(pp + h - l), snap(pp - h + l));
+        let mut put = |d: f64, e: f64, q: f64, why: &str, kind: &'static str| out.push(crate::intraday::day_trade(d, i, e, i, q, why, kind, false));
+        match id {
+            "jpcppt_pivot_fade" => {
+                let (lo, hi) = if g("level") >= 1.5 { (s2, r2) } else { (s1, r1) };
+                let mut pos: Option<(f64, f64)> = None;
+                for z in &m {
+                    let (buy, sell) = (z.l <= lo, z.h >= hi);
+                    match pos {
+                        None if buy => pos = Some((1., through(-1., z.o, lo))),
+                        None if sell => pos = Some((-1., through(1., z.o, hi))),
+                        Some((d, e)) if (d > 0. && sell) || (d < 0. && buy) => {
+                            let q = through(d, z.o, if d > 0. { hi } else { lo });
+                            put(d, e, q, "other level", "limit");
+                            pos = Some((-d, q));
+                        }
+                        _ => {}
+                    }
+                }
+                if let Some((d, e)) = pos { put(d, e, last.c, "close", "limit"); }
+            }
+            "jpcppt_pivot_break" => {
+                let sides = [(1.0f64, r1, r2), (-1.0, s1, s2)];
+                let mut done = [false; 2];
+                let mut pos: Option<(f64, f64, f64)> = None; // dir, entry, target
+                for z in &m {
+                    if let Some((d, e, t)) = pos {
+                        if d * (if d > 0. { z.h } else { z.l } - t) >= 0. { put(d, e, through(d, z.o, t), "target", "stop"); pos = None; }
+                        continue; // the entry minute's own range is not read for the target
+                    }
+                    for (k, (d, level, target)) in sides.into_iter().enumerate() {
+                        if done[k] || pos.is_some() || d * (if d > 0. { z.h } else { z.l } - level) < 0. { continue; }
+                        done[k] = true;
+                        let e = through(d, z.o, level);
+                        if d * (target - e) > 0. { pos = Some((d, e, target)); }
+                    }
+                }
+                if let Some((d, e, _)) = pos { put(d, e, last.c, "close", "stop"); }
+            }
+            "jpcppt_pivot_retest" => {
+                let d = if h > x.h[i - 2] && l > x.l[i - 2] { 1. } else if h < x.h[i - 2] && l < x.l[i - 2] { -1. } else { continue };
+                let (o, level) = (m[0].o, snap(pp));
+                if !(d * (o - x.c[i - 1]) > 0. && d * (o - level) > 0.) { continue; }
+                if m.iter().any(|z| d * (if d > 0. { z.l } else { z.h } - level) <= 0.) { put(d, level, last.c, "close", "limit"); }
+            }
+            "jpcppt_day_pivot" => {
+                let mean = (pivot(i - 1) + pivot(i - 2) + pivot(i - 3)) / 3.;
+                let d = if snap(pp) > snap(mean) { 1.0f64 } else if snap(pp) < snap(mean) { -1. } else { continue };
+                let (near, target, at) = (g("near") / 100., if d > 0. { r2 } else { s2 }, if d > 0. { s1 } else { r1 });
+                let mut b: Vec<[f64; 4]> = vec![];
+                let (mut reached, mut pos) = (false, None::<f64>);
+                let mut side: Option<f64> = None; // last bar's pivot above (+1) or below its average
+                let mut crossed = false;
+                'day: for s in chunk(15) {
+                    if let Some(e) = pos {
+                        for z in s {
+                            if d * (if d > 0. { z.h } else { z.l } - target) >= 0. { put(d, e, through(d, z.o, target), "target", "close"); pos = None; break 'day; }
+                        }
+                    }
+                    let cur = bar(s);
+                    b.push(cur);
+                    let j = b.len() - 1;
+                    let reach = if d > 0. { cur[2] <= at * (1. + near) } else { cur[1] >= at * (1. - near) };
+                    reached |= reach;
+                    if j < 2 { continue; }
+                    let tp = |q: [f64; 4]| (q[1] + q[2] + q[3]) / 3.;
+                    let avg = (tp(b[j]) + tp(b[j - 1]) + tp(b[j - 2])) / 3.;
+                    let now = if tp(cur) > avg { Some(1.) } else if tp(cur) < avg { Some(-1.) } else { side };
+                    // the crossover is an event: it stays good while the pivot stays on that side
+                    crossed = now == Some(d) && (crossed || side == Some(-d));
+                    side = now;
+                    match pos {
+                        Some(e) => {
+                            let lcl = d * (cur[3] - if d > 0. { b[j - 1][2] } else { b[j - 1][1] }) < 0.;
+                            if lcl && d * (cur[3] - avg) < 0. { put(d, e, cur[3], "lower closing low", "close"); pos = None; break; }
+                        }
+                        None => if reached && crossed && d * (cur[3] - if d > 0. { b[j - 1][1] } else { b[j - 1][2] }) > 0. && d * (target - cur[3]) > 0. { pos = Some(cur[3]); }
+                    }
+                }
+                if let Some(e) = pos { put(d, e, last.c, "close", "close"); }
+            }
+            _ => {
+                let midday = if x.r[i].ticker.starts_with("NIFTY") { 735 } else { 720 };
+                let (near, bars) = (g("near") / 100., chunk(5).collect::<Vec<_>>());
+                let morning: Vec<[f64; 4]> = bars.iter().filter(|s| s[0].m < midday).map(|s| bar(s)).collect();
+                if morning.is_empty() { continue; }
+                let low = morning.iter().fold(f64::MAX, |a, q| a.min(q[2]));
+                let high = morning.iter().fold(f64::MIN, |a, q| a.max(q[1]));
+                let mut pos: Option<(f64, f64)> = None; // entry, stop
+                let mut prev: Option<[f64; 4]> = None;
+                for s in bars {
+                    let cur = bar(s);
+                    if let Some((e, stop)) = pos {
+                        if let Some(z) = s.iter().find(|z| z.l <= stop) { put(1., e, through(-1., z.o, stop), "stop", "close"); pos = None; break; }
+                        if prev.is_some_and(|q| cur[3] < q[2]) { put(1., e, cur[3], "lower closing low", "close"); pos = None; break; }
+                    } else if s[0].m >= midday {
+                        let (body, lower, upper) = ((cur[3] - cur[0]).abs(), cur[0].min(cur[3]) - cur[2], cur[1] - cur[0].max(cur[3]));
+                        let hammer = lower > 0. && lower >= 2. * body && upper <= 0.1 * (cur[1] - cur[2]);
+                        if hammer && cur[2] < low && cur[3] >= low * (1. - near) && cur[3] <= high {
+                            let stop = snap(cur[2] - x.market_tick());
+                            pos = Some((cur[3], stop));
+                        }
+                    }
+                    prev = Some(cur);
+                }
+                if let Some((e, _)) = pos { put(1., e, last.c, "close", "close"); }
+            }
+        }
+    }
+    out
+}
 struct Open { d: f64, i: usize, e: f64, stop: f64, half: Option<(usize, f64)> }
 fn close_out(p: Open, i: usize, q: f64, why: &str, kind: &'static str, open: bool) -> Trade {
     let px = p.half.map_or(q, |(_, h)| (h + q) / 2.);
@@ -594,6 +755,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             _ => return None,
         });
     }
+    if crate::intraday_ep::K6_SPY.contains(&id) { return Some(person_day(id, x, from, to, p)); }
     if !matches!(id, "jpcppt_ppma_close" | "jpcppt_comas") { return Some(cct(id, x, from, to, p)); }
     let n = p.get("n").copied().unwrap_or(3.).round().max(1.) as usize;
     let prior = p.get("prior").copied().unwrap_or(0.) >= 0.5;
@@ -811,7 +973,7 @@ mod tests {
 // Admission only for the module REVIEWED lists (authors/person/admission/SOURCE-CONTRACT.md); kept in one block to merge.
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"jpcppt"|"jpfxc"|"hcta") && (crate::books::jperson::reviewed(def.id) || crate::books::hcta::reviewed(def.id)),
+    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book,"jpcppt"|"jpfxc"|"hcta") && !crate::intraday_ep::K6_SPY.contains(&def.id) /* the jpcppt day trades come in by the intraday block */ && (crate::books::jperson::reviewed(def.id) || crate::books::hcta::reviewed(def.id)),
     label: "John L. Person shows the pivot rules on forex, futures and stock charts, and the Commodity Trader's Almanac trades S&P 500 futures; index, ETF and stock runs (US and India) on daily bars are a declared application, not the author's test. Cash-index shorts are hypothetical exposure.",
     basis: "John L. Person, Candlestick and Pivot Point Trading Triggers (2007) p.161-174: close or pivot crossing the three-day pivot average, stop and reverse; Hirsch & Person, Commodity Trader's Almanac 2010 p.126-127: the four S&P 500 calendar trades (Nth trading day, fixed hold). Reviewed in authors/person/admission/SOURCE-CONTRACT.md with independent chronological ledgers. Close fills; no costs; the book's futures results are not reproduced.",
 };
