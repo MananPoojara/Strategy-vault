@@ -1200,7 +1200,7 @@ mod tests {
     fn joe_ross_rules_refuse_stale_us_index_opens() {
         let at=|t:&str,y:&str|{let mut r=rows();for (i,x) in r.iter_mut().enumerate(){x.ticker=t.into();x.date=format!("{y}-01-0{}",i+2);}r};
         for (t,y,refused) in [("SPX","2013",true),("SPX","2014",false),("NDX","2000",true),("DJI","2015",true),("NIFTY 50","1995",false),("SPY","1994",false)] {
-            for id in books::joe_ross_rules::REVIEWED { if crate::intraday_ep6::held_note(id,"SPY").is_some() {continue;} // K59 #243: held (intraday_ep6::HELD)
+            for id in books::joe_ross_rules::REVIEWED { if crate::intraday_ep6::held_note(id,"SPY").is_some() || crate::intraday_ep6::held_note(id,t).is_some() {continue;} // K59 #243: held (intraday_ep6::HELD)
                 let r=at(t,y);let ctx=Ctx::new(&r,&r,&r);
                 assert_eq!(check(&ctx,&definition(id),0,4,&Params::new()).is_some(),refused||(crate::instrument_policy::m3_withdrawn(id,t)&&!crate::instrument_policy::m3_released(id,t)),"{id} {t} {y}"); // #179, Q420
             }
