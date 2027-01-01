@@ -1,4 +1,5 @@
-//! Elder, "The New Trading for a Living" (2014, D080816): the twelve CODE rows of R4 #1183 (READ2 rows 2515-2551).
+//! Elder, "The New Trading for a Living" (2014, D080816): the twelve CODE rows of R4 #1183 (READ2 rows 2515-2551)
+//! and elcim_thermo_quiet (row 2497, Come Into My Trading Room pp.174-176, R4 #1180).
 //! Page numbers are BOOK pages. Daily bars; one position at a time. Weekly values are those of the last completed week.
 //! Lane K3. Reference: authors/conv-1123/K3-elcim/ref.py.
 use crate::books::elcim::{ema, force, macd_hist, tick, weekly};
@@ -42,6 +43,9 @@ const CARDS: &[Card] = &[
      &["E|A new low with a shallower histogram bottom, the histogram having crossed above zero between; buy the first non-red bar closing back above the old low, weekly Impulse not red (p.229)",
        "X|Stop below the low; take profits near the upper channel line (26-day EMA, 6 % envelope, p.229)"],
      &["the old low is the lowest low of the earlier below-zero stretch of the histogram", "fill at that bar's close", "stop one tick below the new low", "the whole position leaves at the channel line"]),
+    ("elcim_thermo_quiet", "Quiet market: Thermometer low for five days, go with the trend", "Ch 38 · Market Thermometer", "Long/Short", false,
+     &["F|Temperature: 0 on an inside day, else the larger extension of yesterday's range; 22-day EMA (p.163-164, Come Into My Trading Room)", "E|Thermometer below its EMA for five to seven days: get ready for an explosive move, trade with the trend (p.164-165)", "X|Take profits when the Thermometer rises to triple its average (p.163)"],
+     &["five days (the book prints five to seven)", "trend = the close against its 22-day EMA, one entry per quiet spell", "fill at the next open (entry and exit)"]),
     ("elcim_fallen_angel", "Fallen angels: down 90 %, weekly average turning up", "Ch 53 · Profit targets", "Long", false,
      &["E|Stocks that fell over 90 % from their peaks, stopped declining, with a rising weekly EMA (p.218-219)", "X|Stop near the latest bottom; first target the previous intermediate rally high, the next one the one before it (p.218-219)"],
      &["stopped declining = no new low for 13 weeks", "rally high = a weekly high that tops the 8 weeks on each side; half leaves at the latest one above the price, half at the one before it that is higher (all at the first if there is none)", "stop one tick below the lowest low since the peak", "fill at the next open"]),
@@ -75,6 +79,12 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> { CARDS.iter().any(|c| c.0 == id).then(Vec::new) }
 
 fn sma_back(v: &[f64], i: usize, n: usize) -> f64 { if i < n { f64::NAN } else { v[i - n..i].iter().sum::<f64>() / n as f64 } }
+
+/// Market Thermometer (p.174 formula): 0 on an inside day, else the larger extension beyond yesterday's range.
+fn thermometer(h: &[f64], l: &[f64]) -> Vec<f64> {
+    (0..h.len()).map(|i| if i == 0 { f64::NAN } else if h[i] < h[i - 1] && l[i] > l[i - 1] { 0. }
+        else if h[i] - h[i - 1] > l[i - 1] - l[i] { (h[i] - h[i - 1]).abs() } else { (l[i - 1] - l[i]).abs() }).collect()
+}
 
 /// +1 green, -1 red, 0 blue: slopes of the 13 EMA and of MACD-Histogram 12-26-9.
 fn impulse(c: &[f64]) -> Vec<i8> {
@@ -368,6 +378,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
                 next_open(x, from, to, entry, |i, t| !free(i, t.dir))
             }
         }
+        "elcim_thermo_quiet" => {
+            let t = thermometer(&x.h, &x.l);
+            let (line, trend) = (ema(&t, 22), ema(c, 22));
+            let mut run = 0;
+            let quiet: Vec<usize> = (0..n).map(|i| { run = if t[i] < line[i] { run + 1 } else { 0 }; run }).collect();
+            next_open(x, from, to, |i| if quiet[i] != 5 { 0. } else if c[i] > trend[i] { 1. } else if c[i] < trend[i] { -1. } else { 0. }, |i, _| t[i] >= 3. * line[i])
+        }
         "elcim_fb_div" => fb_div(x, from, to),
         _ => fallen_angel(x, from, to),
     })
@@ -391,7 +408,8 @@ mod tests {
     }
     #[test]
     fn every_card_counts_at_most_four_choices() {
-        assert_eq!(CARDS.len(), 12);
+        assert_eq!(CARDS.len(), 13);
+        assert_eq!(&thermometer(&[10., 12., 11., 11.], &[8., 9., 9.5, 7.])[1..], &[2., 0., 2.5]);
         assert!(CARDS.iter().all(|c| !c.6.is_empty() && c.6.len() <= 4));
         assert!(catalogue().iter().all(|d| family_of(d.id).is_some() && params(d.id).is_some()));
     }
