@@ -6,7 +6,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak", "eltfl_common_gap", "eltfl_exhaustion_gap", "eltfl_half_back"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak", "eltfl_common_gap", "eltfl_exhaustion_gap", "eltfl_half_back", "eltfl_nhnl_div", "eltfl_nhnl_flat", "eltfl_ad_div"];
 
 const BREAKOUT: &[&str] = &[
     "E|\"More cautious traders buy after an upside breakout and place a stop in the middle of a congestion area ... Reverse this procedure in downtrends.\" (p.79)",
@@ -110,6 +110,20 @@ const HALF_BACK: &[&str] = &[
     "E|A market that rallies and retraces 50 percent of the move is bought there (p.192). Declines mirrored.",
     "X|Back at the top of the rally, or reversed by the opposite order.",
     "F|p.192 describes what many traders do (\"Many traders watch price retracements ... traders try to add to long positions when the market retraces 50 percent\"); the author does not recommend it himself.",
+];
+
+const NHNL_DIV: &[&str] = &[
+    "E|\"If NH-NL traces a more shallow bottom while the market declines to a new low, it creates a bullish divergence ... If the latest low in NH-NL is near -100 ... a major upside reversal is near.\" (p.199)",
+    "E|\"If the last peak in NH-NL is about +100 or less, then a major reversal is probably at hand and it is time to get short.\" (p.199)",
+    "X|Reversed by the opposite divergence.",
+];
+const NHNL_FLAT: &[&str] = &[
+    "E|\"If NH-NL rises on a flat day, it flashes a bullish message and gives a buy signal ... When NH-NL falls on a flat day, it gives a signal to sell short.\" (p.199)",
+    "X|Reversed by the opposite signal.",
+];
+const AD_DIV: &[&str] = &[
+    "E|\"If the stock market reaches a new peak but the A/D line reaches a lower peak than during the previous rally ... the rally may be near its end. When the market falls to a new low but the A/D line traces a more shallow bottom ... the bear move is nearing an end.\" (p.207)",
+    "X|Reversed by the opposite divergence.",
 ];
 
 const ADX_WAKE: &[&str] = &[
@@ -232,6 +246,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "p.100. Book prints no test results. Three unstated choices: a long uptrend = the close before the gap is above the close 60 days earlier; exhausted = the first day without a new high; in at the next open. Downtrends mirrored."),
         d("eltfl_half_back", "Buy the 50 percent retracement", "Sec 36 · Retracements", "Long/Short", Live, false, HALF_BACK,
           "p.192. Book prints no test results. Three unstated choices: the move runs between the last price low and the last price high (2 bars on each side), known once confirmed; the order is a limit at half way (the open if the day starts beyond it), one per move, dropped if the start of the move is passed first; out at the top of the move, or reversed. 61.8 percent is the printed alternative. No stop is printed."),
+        StrategyDef { needs_series: &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"], ..d("eltfl_nhnl_div", "New High-New Low divergence", "Sec 37 · New High-New Low Index", "Long/Short", Live, false, NHNL_DIV,
+          "p.199. Book prints no test results. NYSE daily new 52-week highs minus new lows against this instrument's highs and lows. Three unstated choices: a price low (high) is a bar beyond the 2 bars on each side; the trade is entered at the next open after NH-NL ticks back up (down); it is held until the opposite divergence. The book's 'about 100' level is used for both sides (option level).") },
+        StrategyDef { needs_series: &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"], ..d("eltfl_nhnl_flat", "New High-New Low turn on a flat day", "Sec 37 · New High-New Low Index", "Long/Short", Live, false, NHNL_FLAT,
+          "p.199. Book prints no test results. Three unstated choices: a flat day is a close within 0.1% of the previous close; NH-NL rises (falls) when above (below) the previous day; in at the next open and held until the opposite signal. NYSE counts.") },
+        StrategyDef { needs_series: &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"], ..d("eltfl_ad_div", "Advance/Decline line divergence", "Sec 38 · Advance/Decline", "Long/Short", Live, false, AD_DIV,
+          "p.207. Book prints no test results. The running sum of NYSE advances minus declines against this instrument's highs and lows. Three unstated choices: a price low (high) is a bar beyond the 2 bars on each side; the trade is entered at the next open after the line ticks back up (down); it is held until the opposite divergence.") },
         d("eltfl_elderray", "Elder-ray stand-alone", "Sec 41 · Elder-ray", "Long/Short", NotTestable(minor),
           false, &["E|\"When Bear Power ticks up, place a buy order above the high of the last two days ... Once long, place a protective stop below the latest minor low.\" (p.225)", "X|\"A sell signal is given when prices reach a new high but Bull Power reaches a lower peak\" (p.226)"], "pp.220-227."),
         d("eltfl_indicator_signals", "MA / MACD / MACD-Histogram / Directional / ROC / RSI / OBV signals", "Sec 25-33 · Indicators", "Long/Short", NotTestable(minor),
@@ -269,6 +289,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "eltfl_common_gap" => ("el_gaps", "Elder gaps", "Common gap fade"),
         "eltfl_exhaustion_gap" => ("el_gaps", "Elder gaps", "Exhaustion gap"),
         "eltfl_half_back" => ("el_retracement", "Elder retracements", "50 percent"),
+        "eltfl_nhnl_div" => ("el_breadth", "Elder breadth", "NH-NL divergence"),
+        "eltfl_nhnl_flat" => ("el_breadth", "Elder breadth", "NH-NL on a flat day"),
+        "eltfl_ad_div" => ("el_breadth", "Elder breadth", "A/D divergence"),
         "eltfl_channels" => ("el_channel", "Elder channels", "Buy below the average"),
         "eltfl_sroc" | "eltfl_sroc_short" => ("eltfl_sroc", "Smoothed Rate of Change", if id == "eltfl_sroc" { "Long" } else { "Short (not testable)" }),
         "eltfl_elderray" | "eltfl_indicator_signals" | "eltfl_parabolic" => ("eltfl_tools", "Elder indicator signals", "Not testable"),
@@ -374,6 +397,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("back", "Percent of the move given back (book: 50 or 61.8)", 50., 38.2, 61.8, 11.8),
             p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.),
         ]),
+        "eltfl_nhnl_div" => Some(vec![
+            p("level", "Short only if the NH-NL peak is at most this, buy only if the low is at least minus this (book: about 100)", 100., 50., 5000., 50.),
+            p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.),
+        ]),
+        "eltfl_nhnl_flat" => Some(vec![p("flat", "A flat day: close within this percent of the previous close", 0.1, 0., 1., 0.05)]),
+        "eltfl_ad_div" => Some(vec![p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.)]),
         "eltfl_roc7" => Some(vec![p("n", "Rate of Change days", 7., 3., 30., 1.)]),
         "eltfl_channels" => Some(vec![
             p("ema", "Channel EMA length", 13., 5., 40., 1.),
@@ -440,6 +469,10 @@ fn diverge(x: &Ctx, from: usize, to: usize, ind: &[f64], k: usize, line: Option<
     let neg = |v: &[f64]| v.iter().map(|q| -q).collect::<Vec<f64>>();
     let bull = crate::books::schmacd::divergence(&x.l, ind, k, line.unwrap_or(f64::NAN), true, false);
     let bear = crate::books::schmacd::divergence(&neg(&x.h), &neg(ind), k, line.map_or(f64::NAN, |z| z - 100.0), true, false);
+    diverge_run(x, from, to, &bull, &bear, stop)
+}
+
+fn diverge_run(x: &Ctx, from: usize, to: usize, bull: &[Option<f64>], bear: &[Option<f64>], stop: Option<f64>) -> Vec<Trade> {
     let mut pos = crate::books::tselhs::Book::new();
     let (mut pending, mut level): (Option<(f64, f64)>, f64) = (None, f64::NAN);
     for t in from..=to {
@@ -466,6 +499,27 @@ fn diverge(x: &Ctx, from: usize, to: usize, ind: &[f64], k: usize, line: Option<
         }
     }
     pos.done(to, x.c[to])
+}
+
+/// Divergences kept only if the indicator's second trough is at least -level (second peak at most +level).
+fn nhnl_div(x: &Ctx, from: usize, to: usize, s: &[f64], k: usize, level: f64) -> Vec<Trade> {
+    let neg = |v: &[f64]| v.iter().map(|q| -q).collect::<Vec<f64>>();
+    let keep = |price: &[f64], ind: &[f64]| {
+        let mut out = crate::books::schmacd::divergence(price, ind, k, f64::NAN, true, false);
+        for t in 0..out.len() {
+            out[t] = out[t].filter(|&v| (0..=t).rev().find(|&b| price[b] == v).is_some_and(|b| ind[b] >= -level));
+        }
+        out
+    };
+    diverge_run(x, from, to, &keep(&x.l, s), &keep(&neg(&x.h), &neg(s)), None)
+}
+
+fn flat_day(x: &Ctx, from: usize, to: usize, s: &[f64], flat: f64) -> Vec<Trade> {
+    let sig = |t: usize| {
+        if t == 0 || !((x.c[t] / x.c[t - 1] - 1.0).abs() <= flat) { return None; }
+        if s[t] > s[t - 1] { Some(1.0) } else if s[t] < s[t - 1] { Some(-1.0) } else { None }
+    };
+    flip(x, from, to, &sig, &|_, _, _| false, "NH-NL turn on a flat day")
 }
 
 /// Where the close sits in the n-day range, 0 = at the low (Williams %R upside down).
@@ -1066,6 +1120,17 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "eltfl_exhaustion_gap" => Some(gap_fade(x, from, to, u("trend"), true, tick(x))),
         "eltfl_half_back" => Some(half_back(x, from, to, g("back") / 100.0, u("k"))),
         "eltfl_channels" => Some(channel(x, from, to, u("ema"), u("fit"), g("cover"))),
+        "eltfl_nhnl_div" | "eltfl_nhnl_flat" => {
+            let (Some(nh), Some(nl)) = (x.series("NYSE_NEW_HIGHS"), x.series("NYSE_NEW_LOWS")) else { return Some(vec![]) };
+            let s: Vec<f64> = nh.iter().zip(nl).map(|(a, b)| a - b).collect();
+            Some(if id == "eltfl_nhnl_div" { nhnl_div(x, from, to, &s, u("k"), g("level")) } else { flat_day(x, from, to, &s, g("flat") / 100.0) })
+        }
+        "eltfl_ad_div" => {
+            let (Some(a), Some(d)) = (x.series("NYSE_ADV_DEC.Advances"), x.series("NYSE_ADV_DEC.Declines")) else { return Some(vec![]) };
+            let mut sum = 0.0;
+            let line: Vec<f64> = a.iter().zip(d).map(|(a, d)| if (a - d).is_finite() { sum += a - d; sum } else { f64::NAN }).collect();
+            Some(diverge(x, from, to, &line, u("k"), None, None))
+        }
         "eltfl_sroc" => {
             let e = ema(&x.c, u("ema"));
             let n = u("roc");
@@ -1299,5 +1364,22 @@ mod tests {
         // FI2 positive at close of 32 -> exit at open of 33
         assert_eq!(t.exit_i, 33);
         assert_eq!(t.exit_px, r[33].open);
+    }
+
+    #[test]
+    fn nhnl_flat_day_reverses_and_divergence_respects_the_level() {
+        let row = |i: usize, l: f64| Row { ticker: "SPX".into(), date: format!("2001-01-{:02}", i + 1), open: 100., high: 110., low: l, close: 100., volume: None };
+        // flat closes: NH-NL up at bar 1 buys at bar 2's open, down at bar 3 reverses at bar 4's open
+        let r: Vec<Row> = (0..6).map(|i| row(i, 90.)).collect();
+        let t = flat_day(&Ctx::new(&r, &r, &[]), 0, 5, &[0., 5., 5., 1., 1., 1.], 0.001);
+        assert_eq!(t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), vec![(1.0, 2, 4), (-1.0, 4, 5)]);
+        // lows 95 then 90 with a shallower NH-NL bottom (-80): bought; the same shape at -800/-400 is not
+        let l = [99., 98., 95., 98., 99., 98., 90., 98., 99., 99.];
+        let r: Vec<Row> = l.iter().enumerate().map(|(i, &l)| row(i, l)).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let s = [0., 0., -200., 0., 0., 0., -80., -10., 0., 0.];
+        assert_eq!(nhnl_div(&x, 0, 9, &s, 2, 100.).len(), 1);
+        let deep: Vec<f64> = s.iter().map(|v| v * 5.0).collect();
+        assert_eq!(nhnl_div(&x, 0, 9, &deep, 2, 100.).len(), 0);
     }
 }
