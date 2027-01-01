@@ -135,7 +135,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             (id!("kdta_absolute_breadth", "kdta_absolute_breadth_nse"), id!("Absolute breadth index above its 2-day EMA plus 81% · NYSE", "Absolute breadth index above its 2-day EMA plus 81% · NSE"), if nse { NSE_ADU } else { NYSE_ADU }, "Long", "Ch 8 · Absolute breadth index (p.141)",
                 &["E|\"this index crossed the previous day's two-day exponential moving average plus 81%\" (p.141): |advances - declines| / issues traded rises above 1.81 x yesterday's 2-day EMA of itself; buy",
                   "X|Sell 13 sessions later (the book: longs were held an average of 13 days); a new signal while long is ignored"] as &[&str],
-                concat!(breadth_note!(), close_note!(), "2 unstated choices (R4 #1036): the cross is a buy (side = -1 sells short instead); the exit after 13 sessions.")),
+                concat!(breadth_note!(), close_note!(), "2 unstated choices (R4 #1036): the cross is a buy (side = -1 sells short instead); the exit after 13 sessions. The printed results are two different things (p.141): longs only, 1932-2000, beat buy-and-hold by 35.1%; the +153.4% against -18.9% of April 2000 - January 2005 was made on the SHORT side, held 2.6 days, which this default long card does not reproduce.")),
         ] {
             v.push(StrategyDef { id, name, group: page, session: 0, dir, status: Live, needs_volume: false, needs_vix: false, needs_series: src, book: BOOK, rules, notes: note, claim: None });
         }
