@@ -82,8 +82,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|A breakout that follows through is held until the opposite TDST signal [not printed]; all fills on the close [not printed]."], "Reading, 2 unstated choices (R4 #1085). No result printed."),
         d("tdnmtt_spring_lv_pr", "TD Spring (breakout from a coiled range)", "Ch 6 · Price breakouts", "Long/Short", Live, &[
             "F|Coil (Fig 6.6): yesterday's true range is less than the true range of each of the 3 days before it.",
-            "E|Buy stop at yesterday's close plus 0.28 x yesterday's true range, sell stop at the close less the same (Fig 6.7 names 0.28 as the usual multiplier and 0.382 as another); a gap fills at the open. A day filling both is skipped [not printed].",
-            "X|Held until the opposite signal [not printed]."], "4 unstated choices: that example of the shell, today's open or yesterday's close as base, exit, days that fill both sides. No result printed."),
+            "E|Buy stop at yesterday's close plus 0.28 x yesterday's true range, sell stop at the close less the same (Fig 6.7 names 0.28 as the usual multiplier and 0.382 as another); a gap fills at the open. The order of the two stops is read from 1-minute bars: the first one reached fills, the other reached later that day reverses it; a minute reaching both skips the day [not printed].",
+            "X|Held until the opposite signal [not printed].",
+            "N|Runs on SPY 1-minute bars and on the NIFTY 50 and NIFTYBANK futures minutes only: on daily bars both stops trade on 16 to 50 percent of signal days, so the order is unknown. A day without minute bars places no order; an open position is kept."], "4 unstated choices: that example of the shell, today's open or yesterday's close as base, exit, days that fill both sides. No result printed."),
         d("tdnmtt_lv", "TD LV (close beyond 11 prior highs or lows)", "Ch 6 · Price breakouts", "Long/Short", Live, &[
             "E|Buy: yesterday's close below the close 4 days before it, today's close above all 11 prior highs, and the next open above that level. Sell is the mirror with the 11 prior lows.",
             "F|Filled at the confirming open [not printed].",
@@ -857,22 +858,31 @@ fn turn(pos: &mut Option<Trade>, out: &mut Vec<Trade>, d: f64, i: usize, px: f64
     *pos = Some(entry(d, i, px, kind));
 }
 
+/// R4 #1410: the order of the two stops is read from 1-minute bars (NIFTY: the futures minutes, fut1). A minute reaching
+/// both without opening through one has no known order: the day is skipped. A day without minute data places no order.
 fn spring(x: &Ctx, from: usize, to: usize, pct: f64, open_base: bool) -> Vec<Trade> {
+    use crate::intraday::{first_touch, Level, Touch};
+    if x.minutes.is_none() { return vec![]; }
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let range = |i: usize| h[i].max(c[i - 1]) - l[i].min(c[i - 1]);
-    let (mut pos, mut out) = (None, vec![]);
+    let mut book = crate::intraday_ep::Book::default();
     for i in from.max(6)..=to {
         let r = range(i - 1);
         if !(2..=4).all(|k| r < range(i - k)) { continue; }
         let base = if open_base { o[i] } else { c[i - 1] };
-        let (up, dn) = (base + pct * r, base - pct * r);
-        let (buy, sell) = (h[i] > up, l[i] < dn);
-        if buy == sell { continue; }
-        let (d, px) = if buy { (1.0, o[i].max(up)) } else { (-1.0, o[i].min(dn)) };
-        turn(&mut pos, &mut out, d, i, px, "stop");
+        let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
+        let s = crate::fut1::minute_shift(&x.r[i].date); // futures minutes are raw, the daily bars back-adjusted
+        let lv = [Level { up: true, px: base + pct * r - s }, Level { up: false, px: base - pct * r - s }];
+        let Touch::Hit { k, bar, px } = first_touch(&m, 0, &lv) else { continue };
+        let mut fill = |k: usize, bar: usize, px: f64| {
+            book.at_touch(&x.r[i].ticker, &m[bar], px);
+            book.enter(if k == 0 { 1.0 } else { -1.0 }, i, px + s, "stop", "opposite signal");
+        };
+        fill(k, bar, px);
+        // the other stop stays live: reached later the same day it is the opposite signal
+        if let Touch::Hit { bar, px, .. } = first_touch(&m, bar, &lv[1 - k..2 - k]) { fill(1 - k, bar, px); }
     }
-    if let Some(t) = pos { out.push(still_open(t, x, to)); }
-    out
+    book.finish(to, c[to])
 }
 
 /// Signals confirmed by the next open beyond their level; `signals(i)` gives (side, level) pairs at the close of bar i.
@@ -1141,6 +1151,30 @@ mod tests {
     use super::*;
     use crate::Row;
     fn row(i: usize, o: f64, h: f64, l: f64, c: f64) -> Row { Row { ticker: "T".into(), date: format!("{:04}-01-01", 1900 + i), open: o, high: h, low: l, close: c, volume: None } }
+    /// R4 #1410: day 5 is the coil (range 2), day 6 rests 100.56 / 99.44. The two stops fill in the order of the minutes;
+    /// one minute reaching both (without opening through one) places nothing.
+    #[test]
+    fn spring_takes_the_stop_order_from_minutes() {
+        let run = |name: &str, mins: &[(f64, f64, f64, f64)]| {
+            let rows: Vec<crate::Row> = (0..7).map(|k| {
+                let w = if k < 5 { 5.0 } else { 1.0 };
+                crate::Row { ticker: "SPY".into(), date: format!("2020-01-0{}", k + 1), open: 100.0, high: 100.0 + w, low: 100.0 - w, close: 100.0, volume: None }
+            }).collect();
+            let rows: &'static [crate::Row] = Box::leak(rows.into_boxed_slice());
+            let body: String = mins.iter().enumerate().map(|(k, m)| format!("2020-01-07,09:{},{},{},{},{}\n", 30 + k, m.0, m.1, m.2, m.3)).collect();
+            let dir = std::env::temp_dir().join(format!("tdspring{name}{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("T.m1idx.csv"), format!("Date,offset,bytes\n2020-01-07,0,{}\n", body.len())).unwrap();
+            std::fs::write(dir.join("T.m1.csv"), format!("{body}")).unwrap();
+            let mut x = Ctx::new(rows, rows, &[]);
+            x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(), "T").unwrap())));
+            spring(&x, 0, 6, 0.28, false)
+        };
+        let t = run("a", &[(100.0, 100.7, 99.9, 100.5), (100.5, 100.5, 99.3, 99.5)]);
+        assert_eq!(t.iter().map(|z| (z.dir, (z.legs[0].px * 100.0).round())).collect::<Vec<_>>(), [(1.0, 10056.0), (-1.0, 9944.0)]);
+        assert!(run("b", &[(100.0, 100.7, 99.3, 100.0)]).is_empty());
+    }
+
     #[test]
     fn fib_intraday_and_range_break_fill_and_exit() {
         // prior true range 100..110: buy level 103.82, target 106.18
