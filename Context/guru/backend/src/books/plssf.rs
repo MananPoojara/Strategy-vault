@@ -151,7 +151,7 @@ fn stretch(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
             (q.exit_i, q.exit_px, q.signal_i, q.reason) = (t, x.c[t], t, "opposite signal".into());
             out.push(q);
         }
-        let stop = if s > 0. { x.l[t] - tick } else { x.h[t] + tick };
+        let stop = if s > 0. { x.l[t] - x.dollars(t, tick) } else { x.h[t] + x.dollars(t, tick) };
         cur = Some((Trade { dir: s, legs: vec![Leg { i: t, px: x.c[t], w: 1. }], exit_i: t, exit_px: f64::NAN, reason: String::new(), entry_kind: "close", signal_i: t, open: false, exits: vec![] }, stop));
     }
     if let Some((mut q, _)) = cur { (q.exit_i, q.exit_px, q.signal_i, q.open, q.reason) = (to, x.c[to], to, true, "open".into()); out.push(q); }

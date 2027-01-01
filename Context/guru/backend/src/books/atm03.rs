@@ -406,7 +406,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (m, sd, k, keep) = (sma(c, u("n")), stdev(c, u("n")), g("k"), 1. - g("fixed") / 100.);
             let (mut out, mut cur) = (vec![], None::<Trade>);
             for i in from.max(1)..=to {
-                let (up, dn) = (m[i - 1] + k * sd[i - 1] + 0.01, m[i - 1] - k * sd[i - 1] - 0.01);
+                let cent = x.dollars(i, 0.01); // one printed cent (R4 #1384)
+                let (up, dn) = (m[i - 1] + k * sd[i - 1] + cent, m[i - 1] - k * sd[i - 1] - cent);
                 if let Some(t) = cur.take() {
                     let lvl = if g("fixed") > 0. { dn.max(t.legs[0].px * keep) } else { dn };
                     if x.l[i] <= lvl { out.push(done(t, i, o[i].min(lvl), i, "stop below the lower band or the fixed stop")); } else { cur = Some(t); }

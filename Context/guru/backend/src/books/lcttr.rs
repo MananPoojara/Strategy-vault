@@ -53,7 +53,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut exited = false;
         if let Some((d, e, ep, p2, p3, tg, cp, sd, hit_cp, win, best)) = cur.as_mut() {
             if t > *e {
-                let stop = if *win { *best - *d * *sd } else if *hit_cp { *ep } else { *p3 - *d * tk };
+                let stop = if *win { *best - *d * *sd } else if *hit_cp { *ep } else { *p3 - *d * x.dollars(t, tk) };
                 let (hi, lo) = if *d > 0. { (h[t], l[t]) } else { (-l[t], -h[t]) };
                 let (dd, tgv) = (*d, *tg);
                 let (hit, day) = crate::intraday_ep6::stop_target(x, t, dd, stop, tgv, on, ("Trident stop", "Trident target"), || {
@@ -65,7 +65,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if let Some((px, why)) = hit { let mut z = mk(*d, *e, *ep, "stop", t, px, why, false, t); crate::intraday_ep6::mark(&mut z, od); out.push(z); exited = true; }
                 else {
                     if hi >= *d * *cp { *hit_cp = true; }
-                    if hi >= *d * (*p2 + *d * tk) { *win = true; }
+                    if hi >= *d * (*p2 + *d * x.dollars(t, tk)) { *win = true; }
                     *best = if *d > 0. { best.max(h[t]) } else { best.min(l[t]) };
                 }
             }

@@ -337,7 +337,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let star = if dir > 0. { x.l[sig - 1] } else { x.h[sig - 1] };
         // hammer / shooting star: a resting stop just outside the pattern bar, not a close beyond the star
         if on("stop") && (k == 1 || k == 3) {
-            let level = if dir > 0. { x.l[sig] - x.market_tick() } else { x.h[sig] + x.market_tick() };
+            let level = if dir > 0. { x.l[sig] - x.dollars(sig, x.market_tick()) } else { x.h[sig] + x.dollars(sig, x.market_tick()) };
             let hit = (i + 1..=(i + hold).min(to)).find(|&t| if dir > 0. { x.l[t] <= level } else { x.h[t] >= level });
             let exit_i = hit.unwrap_or((i + hold).min(to));
             let exit_px = match hit { Some(t) => if dir > 0. { x.o[t].min(level) } else { x.o[t].max(level) }, None => x.c[exit_i] };

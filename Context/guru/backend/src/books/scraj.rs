@@ -38,6 +38,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for t in from.max(1)..to {
         if !(h[t] - l[t] > mult * (h[t - 1] - l[t - 1])) { continue; }
         let i = t + 1;
+        let k = x.dollars(t, k);
         if c[t] > o[t] && h[i] >= h[t] + k { pos.enter(1.0, i, o[i].max(h[t] + k), "stop"); pos.exit(i, c[i], "close"); }
         else if c[t] < o[t] && l[i] <= l[t] - k { pos.enter(-1.0, i, o[i].min(l[t] - k), "stop"); pos.exit(i, c[i], "close"); }
     }

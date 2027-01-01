@@ -514,8 +514,9 @@ fn moving_channel(x: &Ctx, from: usize, to: usize, n: usize, w: f64) -> Vec<Trad
     b.done()
 }
 /// Nofri congestion phase (Kaufman 5th ed. pp.155-156). All fills on the close; `tol` merges "almost unchanged" days.
-fn nofri(x: &Ctx, from: usize, to: usize, tol: f64, cancel: bool, waits: bool, stop: bool) -> Vec<Trade> {
+fn nofri(x: &Ctx, from: usize, to: usize, ticks: f64, cancel: bool, waits: bool, stop: bool) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let tol = ticks * x.market_tick();
     let mut b = Bk::new(x, from, to);
     let mut days: Vec<(usize, i8)> = vec![]; // counted bar, direction from the counted bar before it
     let (mut top, mut bot) = (None::<f64>, None::<f64>);
@@ -546,7 +547,7 @@ fn nofri(x: &Ctx, from: usize, to: usize, tol: f64, cancel: bool, waits: bool, s
         if broke && cancel { (top, bot) = (None, None); }
         let dir = match days.last() {
             None => 0,
-            Some(&(k, _)) if (c[i] - c[k]).abs() <= tol + 1e-9 => 2,
+            Some(&(k, _)) if (c[i] - c[k]).abs() <= x.dollars(i, tol) + 1e-9 => 2,
             Some(&(k, _)) => if c[i] > c[k] { 1 } else { -1 },
         };
         let counted = dir != 2;
@@ -1938,7 +1939,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm_directional_parabolic" => directional_parabolic(x, from, to, u("level") == 1, u("revision") == 1),
         "kftsm_regression_channel" => regression_channel(x, from, to, g("swing") / 100., u("reverse") == 1),
         "kftsm_season_windows" => season_windows(x, from, to, u("year") == 1),
-        "kftsm_nofri" => nofri(x, from, to, g("ticks") * x.market_tick(), u("cancel") == 1, u("nowait") == 0, u("stop") == 1),
+        "kftsm_nofri" => nofri(x, from, to, g("ticks"), u("cancel") == 1, u("nowait") == 0, u("stop") == 1),
         "kftsm_outside_day" => outside_day(x, from, to, u("length").max(1), u("hold").max(1), u("stop_ref") == 1),
         "kftsm_donchian_4wk" => donchian_weeks(x, from, to, u("weeks").max(1) as i64),
         "kftsm_weekly_channel" => weekly_channel(x, from, to, u("weeks").max(1)),

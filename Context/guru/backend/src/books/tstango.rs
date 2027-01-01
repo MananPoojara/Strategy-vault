@@ -154,11 +154,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(run_ts_pp(x, from, to, |i, st, next| {
         let mp = st.pos;
         if i >= 2 {
-            if mp < 1 { lxstop = l[i].min(l[i - 1]).min(l[i - 2]) - add; }
-            if mp > -1 { sxstop = h[i].max(h[i - 1]).max(h[i - 2]) + add; }
+            if mp < 1 { lxstop = l[i].min(l[i - 1]).min(l[i - 2]) - x.dollars(i, add); }
+            if mp > -1 { sxstop = h[i].max(h[i - 1]).max(h[i - 2]) + x.dollars(i, add); }
         }
-        if bbuy1 < 99999. && h[i] >= bbuy1 { lxstop = f64::min(l[i] - add, lxstop); gorebuy = true; }
-        if ssell1 > 0. && l[i] <= ssell1 { sxstop = f64::max(h[i] + add, sxstop); goresell = true; }
+        if bbuy1 < 99999. && h[i] >= bbuy1 { lxstop = f64::min(l[i] - x.dollars(i, add), lxstop); gorebuy = true; }
+        if ssell1 > 0. && l[i] <= ssell1 { sxstop = f64::max(h[i] + x.dollars(i, add), sxstop); goresell = true; }
         next.push(o(A::Xl, P::Stop(lxstop), "LX"));
         next.push(o(A::Xs, P::Stop(sxstop), "SX"));
         if i > 0 && adx[i] > cutoff && adx[i] > adx[i - 1] {
@@ -181,8 +181,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if st.last_profit > 0. || (i >= 2 && l[i] < l[i - 2] && l[i] < l[i - 1] && h[i] < xma[i]) { rebuy = 99999.; gorebuy = false; }
             if rebuy < 99999. { next.push(o(A::Buy, P::Stop(rebuy), "Re-Buy")); }
         }
-        if setbuy && l[i] <= xma[i] { bbuy = h[i] + add; }
-        if setsell && h[i] >= xma[i] { ssell = l[i] - add; }
+        if setbuy && l[i] <= xma[i] { bbuy = h[i] + x.dollars(i, add); }
+        if setsell && h[i] >= xma[i] { ssell = l[i] - x.dollars(i, add); }
         if bbuy < 99999. { next.push(o(A::Buy, P::Stop(bbuy), "Buy-1")); rebuy = bbuy; }
         if ssell > 0. { next.push(o(A::Sell, P::Stop(ssell), "Sell-2")); resell = ssell; }
         bbuy1 = bbuy; ssell1 = ssell; rebuy1 = rebuy; resell1 = resell; gorebuy1 = gorebuy; goresell1 = goresell; mp1 = mp;
