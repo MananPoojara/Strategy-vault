@@ -2589,7 +2589,7 @@ fn main() {
     for (k,m) in books::kdta::stock_series(&baskets) {extra.entry(("*".into(),k.into())).or_insert(m);} // lane K5: Kirkpatrick p.164-169, S&P 500 stock-group breadth
     if let Some(m)=books::pnf::pct_above_series(&baskets) {extra.entry(("*".into(),books::pnf::PCT.into())).or_insert(m);} // lane K2: percent of S&P 500 members above 10 weeks
     for (k,m) in books::pnf::bullish_series(&baskets) {extra.entry(("*".into(),k)).or_insert(m);}
-    if let Some(m)=books::cmtl2::above50_series(&baskets) {extra.entry(("*".into(),books::cmtl2::ABOVE50.into())).or_insert(m);}
+    for (n,key) in [(50,books::cmtl2::ABOVE50),(200,books::cmtl2::ABOVE200)] { if let Some(m)=books::cmtl2::above_series(&baskets,n) {extra.entry(("*".into(),key.into())).or_insert(m);} }
     for (k,m) in books::vanvliet::pair_series(&baskets) {extra.entry(k).or_insert(m);}
     for (k,m) in books::aqfin::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K5: the voting / non-voting share classes of the aqfin pairs rule // lane P1: the declared pairs' stock closes on the SPY / NIFTY 50 calendar
     for (k,m) in books::revdk::dow_series(&baskets) {extra.entry(k).or_insert(m);} // lane K4: the eight stocks of Reverre's five Dow pairs
