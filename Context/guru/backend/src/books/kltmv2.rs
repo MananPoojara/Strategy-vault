@@ -12,10 +12,9 @@ const THIRD: &str = "kltmv_third_reversal";
 const OI: &str = "kltmv_oi_trend";
 const DAY: &str = "kltmv_reversal_day";
 const STRONG: &str = "kltmv_strong_weak";
-const ROUND: &str = "kltmv_round_number";
-pub const IDS: &[&str] = &[CORN, ENERGY, WHEAT, FALSE_BREAK, THIRD, OI, DAY, STRONG, ROUND];
+pub const IDS: &[&str] = &[CORN, ENERGY, WHEAT, FALSE_BREAK, THIRD, OI, DAY, STRONG];
 /// Cards the instrument policy admits beyond the futures rows (futures::CARDS).
-pub const CASH: &[&str] = &[FALSE_BREAK, THIRD, ROUND];
+pub const CASH: &[&str] = &[FALSE_BREAK, THIRD];
 
 const N_CORN: &str = "Unstated choices (2): (1) a date with no session: Saturday = the Friday close, Sunday = the Monday close, else the next session (the author's own rule for his dates in his later book); (2) the 15 cent stop and 15 cent target (his 'simple optimizing rule') are used, not the trailing stop he also mentions. Declared: continuous corn in place of the named delivery months; the orders work from the day after the entry, the stop first when one day reaches both; a trade still open at the next sale date or purchase date is closed there. The author calls the corn dates less reliable than the wheat dates.";
 const N_ENERGY: &str = "Unstated choices (2): (1) bought at the close of the first session of March; (2) sold at the close of the first session of May. No stop is printed and none is added. The author reports a March low and a rise into May in more than 80% of years (his research, not reproduced here). Continuous heating oil and RBOB gasoline.";
@@ -25,7 +24,6 @@ const N_THIRD: &str = "Unstated choices (2): (1) a reversal day makes a new 20-d
 const N_OI: &str = "Unstated choices (3): (1) the price trend is the close against the close 20 days before; (2) open interest is rising or falling against its value 20 days before; (3) the position is closed when open interest stops rising. Rules 5 and 6 (trading ranges) are not run: the range is not defined. Open interest = all NSE futures on the index, a day's figure is used from the next open. Expiry days lower open interest.";
 const N_DAY: &str = "Unstated choice (1): the author trades only days he judges to be trending; every day is traded. Bars of 18 minutes (his choice; 15 to 45 allowed), 23 and 30 bar simple averages and a 9 bar RSI that run on across days. A set-up bar is the first close above both averages after a close below both; the buy stop is one tick above its high and holds to the end of that day or until the opposite set-up (mirror for sales). RSI is read on the set-up bar. The opposite signal is the first stop; his 4%-of-equity cap is position sizing and is not run. When one minute reaches both the entry and the stop, the stop is taken.";
 const N_STRONG: &str = "Unstated choices (4): (1) strength is the percent change; (2) over 20 days; (3) each market's own trend is its close against its 20-day average; (4) the position is closed when the market is no longer the stronger (weaker) or its trend turns. Gold and silver, the book's pair: each market is traded on its own card, long as the stronger, short as the weaker. Signals at the close, filled at the next close. Changes are measured on the back-adjusted series against the unadjusted price.";
-const N_ROUND: &str = "Unstated choices (3): (1) significant numbers are steps of one tenth of the price's power of ten (400, 410; 22,000, 23,000); (2) the book's example as shares of the number: buy stop 0.25% above (401), protective stop 1% below (396), mirrored for sales; (3) held until the protective stop or the opposite order fills. On futures the number is read on the unadjusted price of the day before. When one day reaches both orders the sale is taken.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, needs_series: &'static [&'static str], rules, notes| StrategyDef {
@@ -59,13 +57,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d(STRONG, "Relative strength: buy the stronger of gold and silver, sell the weaker, each with its own trend", "Kleinman · Secret 23 (pdf p.272)", "Long/Short", &[], &[
             "E|\"follow the trend of each market and always buy the strong one and sell the weak one\" (p.272)",
             "X|the position is closed when that no longer holds"], N_STRONG),
-        d(ROUND, "Round-number breakout: buy stop just above a significant number, stop just below it", "Kleinman · Stop orders (pdf p.61)", "Long/Short", &[], &[
-            "E|\"if a trader believes gold can trade above the psychologically significant $400 mark ... He places a buy stop at 401\" (p.61)",
-            "X|\"the trader can place a sell stop at, say, 396, to limit losses\" (p.61)"], N_ROUND),
     ]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    let v = match id { CORN => "Corn dates", ENERGY => "Energy spring low", WHEAT => "Wheat harvest low", FALSE_BREAK => "False breakout", THIRD => "Third reversal", OI => "Open interest trend", DAY => "Day trend reversal", STRONG => "Stronger of a pair", ROUND => "Round-number breakout", _ => return None };
+    let v = match id { CORN => "Corn dates", ENERGY => "Energy spring low", WHEAT => "Wheat harvest low", FALSE_BREAK => "False breakout", THIRD => "Third reversal", OI => "Open interest trend", DAY => "Day trend reversal", STRONG => "Stronger of a pair", _ => return None };
     Some(("kltmv_rules", "Kleinman rules", v))
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -79,7 +74,6 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         OI => vec![p("price", "Price trend, days", 20., 2., 250., 1.), p("oi", "Open interest change, days", 20., 2., 250., 1.)],
         DAY => vec![p("bar", "Bar, minutes", 18., 15., 45., 1.), p("fast", "Fast average", 23., 5., 60., 1.), p("slow", "Slow average", 30., 10., 100., 1.)],
         STRONG => vec![p("len", "Strength and trend, days", 20., 5., 250., 1.)],
-        ROUND => vec![p("buy", "Entry beyond the number, %", 0.25, 0., 2., 0.05), p("stop", "Stop on the other side, %", 1., 0.1, 5., 0.05)],
         _ => return None,
     })
 }
@@ -217,40 +211,8 @@ fn strong_weak(x: &Ctx, from: usize, to: usize, n: usize) -> Option<Vec<Trade>> 
     Some(pos.done(to, a[to]))
 }
 
-/// The nearest round number strictly above (`up`) or below `p`: steps of one tenth of its power of ten.
-fn round_level(p: f64, up: bool) -> f64 {
-    let step = 10f64.powf(p.log10().floor() - 1.);
-    let k = p / step;
-    if up { ((k + 1e-9).floor() + 1.) * step } else { ((k - 1e-9).ceil() - 1.) * step }
-}
-fn round_number(x: &Ctx, from: usize, to: usize, off: f64, stop: f64) -> Vec<Trade> {
-    let mut pos = Book::new();
-    let mut guard = 0.;
-    // futures bars are back-adjusted: the round number is read on the traded (unadjusted) price
-    let raw = crate::futures::ctx_market(x).and_then(|_| x.series("RAW.Close"));
-    for t in from.max(1)..=to {
-        let shift = raw.map_or(0., |r| r[t - 1] - x.c[t - 1]);
-        let p = x.c[t - 1] + shift;
-        if !(p > 0.) { continue; }
-        let (up, dn) = (round_level(p, true), round_level(p, false));
-        let (buy, sell) = (up * (1. + off) - shift, dn * (1. - off) - shift);
-        let held = pos.side();
-        if held != 0. {
-            if let Some(px) = hit(x, t, held, guard, true) { pos.exit(t, px, "Stop"); }
-        }
-        if t == to { break; }
-        // the sale first: on a day that reaches both orders the order within the day is unknown
-        if x.l[t] <= sell && pos.side() >= 0. && held >= 0. {
-            pos.enter(-1., t, x.o[t].min(sell), "stop");
-            guard = dn * (1. + stop) - shift;
-        } else if x.h[t] >= buy && pos.side() <= 0. && held <= 0. {
-            pos.enter(1., t, x.o[t].max(buy), "stop");
-            guard = up * (1. - stop) - shift;
-        }
-    }
-    pos.done(to, x.c[to])
-}
-
+/// Shifted futures prices carry float noise: a price exactly at an order level fills it.
+const EPS: f64 = 1e-6;
 /// Day cards on N-minute bars; fills walk the 1-minute bars inside each.
 fn day_trades(fb: &super::k4x::Fb, from: usize, fast: usize, slow: usize, tick: f64) -> Vec<Trade> {
     let n = fb.c.len();
@@ -278,7 +240,7 @@ fn day_trades(fb: &super::k4x::Fb, from: usize, fast: usize, slow: usize, tick: 
                     // the stop: the opposite signal's level, or the trailing stop when nearer
                     let opp = order[if d > 0. { 1 } else { 0 }];
                     let s = match (opp, trail) { (Some(a), Some(b)) => Some(if d > 0. { a.max(b) } else { a.min(b) }), (a, b) => a.or(b) };
-                    if let Some(s) = s.filter(|&s| if d > 0. { m.l <= s } else { m.h >= s }) {
+                    if let Some(s) = s.filter(|&s| if d > 0. { m.l <= s + EPS } else { m.h >= s - EPS }) {
                         let px = if d > 0. { m.o.min(s) } else { m.o.max(s) };
                         out.push(day_trade(d, i, e, px, "Stop"));
                         pos = None;
@@ -287,12 +249,12 @@ fn day_trades(fb: &super::k4x::Fb, from: usize, fast: usize, slow: usize, tick: 
                 if pos.is_none() {
                     for (j, d) in [(0, 1.), (1, -1.)] {
                         let Some(lv) = order[j] else { continue };
-                        if !(if d > 0. { m.h >= lv } else { m.l <= lv }) { continue; }
+                        if !(if d > 0. { m.h >= lv - EPS } else { m.l <= lv + EPS }) { continue; }
                         order[j] = None;
                         if !take[j] { continue; }
                         let px = if d > 0. { m.o.max(lv) } else { m.o.min(lv) };
                         // the same minute reaching the stop too is taken as stopped (order unknown)
-                        match order[1 - j].filter(|&s| if d > 0. { m.l <= s } else { m.h >= s }) {
+                        match order[1 - j].filter(|&s| if d > 0. { m.l <= s + EPS } else { m.h >= s - EPS }) {
                             Some(s) => out.push(day_trade(d, i, px, s, "Stop (same minute)")),
                             None => pos = Some((d, px, None)),
                         }
@@ -311,7 +273,7 @@ fn day_trades(fb: &super::k4x::Fb, from: usize, fast: usize, slow: usize, tick: 
         }
         let (Some(a), Some(b)) = (sma(k, fast), sma(k, slow)) else { continue };
         let c = fb.c[k];
-        let now = if c > a && c > b { 1. } else if c < a && c < b { -1. } else { continue };
+        let now = if c > a + EPS && c > b + EPS { 1. } else if c < a - EPS && c < b - EPS { -1. } else { continue };
         if side != 0. && now != side {
             let j = if now > 0. { 0 } else { 1 };
             order[j] = Some(if now > 0. { fb.h[k] + tick } else { fb.l[k] - tick });
@@ -345,7 +307,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         THIRD => third_reversal(x, from, to, u("move"), u("count")),
         OI => x.series(super::mhnats::FUT_OI).map_or(vec![], |oi| oi_trend(x, oi, from, to, u("price"), u("oi"))),
         STRONG => strong_weak(x, from, to, u("len")).unwrap_or_default(),
-        ROUND => round_number(x, from, to, g("buy") / 100., g("stop") / 100.),
         _ => {
             let tick = if x.r[from].ticker.starts_with("NIFTY") { 0.05 } else { 0.01 };
             // bars from the start of the file so that the averages are warm at `from`
@@ -376,11 +337,10 @@ mod tests {
         assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].signal_i), (1, 1, 401., 3, 416., 3));
     }
     #[test]
-    fn round_levels_and_daily_rules_keep_one_position() {
-        assert_eq!((round_level(400., true), round_level(399., true), round_level(400., false), round_level(22000., true)), (410., 400., 390., 23000.));
+    fn daily_rules_keep_one_position() {
         let r = super::super::sctraub::tests::bars(1500);
         let x = Ctx::new(&r, &r, &[]);
-        for id in [FALSE_BREAK, THIRD, ROUND] {
+        for id in [FALSE_BREAK, THIRD] {
             let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
             for z in &t { assert!(z.signal_i == z.exit_i, "{id}: signal_i is the exit bar"); }
             for w in t.windows(2) { assert!(w[1].legs[0].i >= w[0].exit_i, "{id}"); }
