@@ -713,6 +713,7 @@ pub const COMP_CARDS: &[&str] = &["kbttm_rotation", "ndbrm_nasdaq_ad" /* Ned Dav
     // lane I2 (R4 #394): Masonson's Nasdaq Composite 1971-2002 moving-average SAR tests (All About Market Timing p.143-145), fills at the close
     "masmt_ma20_sar", "masmt_ma25w_sar",
     "kpss_ndx_nov_jun" /* lane K2, R4 #394: Kirkpatrick Table 8.4 OTC/NDX 1971-2007, close-to-close */,
+    "cmtl1_nasdaq_ma_slope" /* lane K1 row sweep: Ned Davis slope of the 200-day average, signals on closes */,
     // lane I2 (R4 #394): Glen Larson, Nasdaq Composite 200-day band (p.294) and Mulloy, MACD-DEMA1 on the weekly Nasdaq Composite (S&C V.12:1 Figure 2)
     "sglr_nasdaq_ma200_band", "scpmdm_macd",
     "kbttm_donchian32" /* Q426d (K1, 28 Nov 2026): Brown, 32-day close Donchian on the Nasdaq Composite 12/29/95-12/23/05, next-close fills */];
