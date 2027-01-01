@@ -6,7 +6,7 @@
 //! Reading: claude-continuation-20261020/authors/person/agents/. The Commodity Trader's Almanac (with Hirsch) is `hcta`.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
-pub const REVIEWED: &[&str] = &["jpcppt_ppma_close", "jpcppt_comas", "jpcppt_condition_change", "jpcppt_stoch_hook", "jpcppt_stoch_div", "jpcppt_three_up", "jpcppt_ppma_3_5", "jpcppt_pivot_fade", "jpcppt_pivot_break", "jpcppt_pivot_retest", "jpcppt_day_pivot", "jpcppt_jackhammer", "jpfxc_equal_opposite", "jpfxc_line_div", "jpfxc_fib_reject", "jpcgt_p3t", "jpcgt_fri1030", "jpcgt_ma_test", "jpcgt_star_engulf", "jpcgt_pillar"];
+pub const REVIEWED: &[&str] = &["jpcppt_ppma_close", "jpcppt_comas", "jpcppt_condition_change", "jpcppt_stoch_hook", "jpcppt_stoch_div", "jpcppt_three_up", "jpcppt_ppma_3_5", "jpcppt_pivot_fade", "jpcppt_pivot_break", "jpcppt_pivot_retest", "jpcppt_day_pivot", "jpcppt_jackhammer", "jpcppt_hcd", "jpcppt_cot", "jpcppt_line_hold", "jpcppt_channel_fail", "jpcppt_gap_band", "jpfxc_equal_opposite", "jpfxc_line_div", "jpfxc_fib_reject", "jpcgt_p3t", "jpcgt_fri1030", "jpcgt_ma_test", "jpcgt_star_engulf", "jpcgt_pillar"];
 /// R4 #1232: the three daily rules of the Complete Guide (the two minute rules are admitted by the intraday block).
 pub const ADMISSION_CGT: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |d| d.book == "jpcgt" && reviewed(d.id) && !crate::intraday_ep::K6_SPY.contains(&d.id),
@@ -79,8 +79,30 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|\"The lower part, or the shadow, should be at least twice the length of the real body.\" \"It should have little or no upper shadow\" (PDF p.210)",
               "X|\"Place hard stop below the low of the hammer candle.\" (PDF p.266); the exit on the first lower closing low (PDF p.264)"],
             "[Readings, not from the book; 4 choices] (1) Primary low: the lowest low before midday (12:00 New York, 12:15 India). (2) At or near: the close within 0.1% of it or above it inside the morning range (p.near). (3) Little upper shadow: at most a tenth of the bar's range. (4) 5-minute bars, as the figures; one trade a day, at the hammer's close. Left out: the page also says the market \"consolidates or trades sideways for a bit\" between the primary low and the sell-off; it gives no measure, so that condition is not tested."),
-        held("jpcppt_hcd", "High close doji / low close doji / jackhammer at pivot support or resistance", "Ch.7-8 (p.187-256)", "jpcppt",
-            NotTestable("needs an 'extended trend' and 'oversold' context and an exit 'near a key pivot point resistance number'; the doji is defined as close = open (p.280), which rarely happens on daily index data"), &["E|Buy a close above the doji's high near pivot support; stop-close-only below the doji low (p.216)"]),
+        live("jpcppt_hcd", "High close doji / low close doji at the daily pivot support or resistance", "Ch.8 · High close doji, low close doji (p.216, 230)", "jpcppt",
+            &["E|\"Buy on the close or on the next open after a new closing high is made from the previous doji candle high, especially when the market is against a key pivot point support target number.\" (PDF p.232)",
+              "E|\"Sell on the close or the next time period's open once a new closing low is made from the previous time period's doji's low\" (PDF p.246)",
+              "X|\"Place stops below the lowest low point of the doji. Stops should be initially placed as a stop-close-only\"; \"Sell or exit ... a candle that makes a lower closing low near a key pivot point resistance number.\" (PDF p.232)",
+              "X|Short side: stop-close-only above the doji's high; \"Buy or exit on the open of the first candle after the previous candle makes a higher closing high\" (PDF p.246)"],
+            "[Readings, not from the book; 4 choices] (1) Doji: body at most 10% of the bar's range (p.body). (2) Near: the doji's low (high) within 5% of the 10-day average range of S-1 (R-1) of that bar, the measure printed for another set-up (p.280; p.near). (3) Extended trend: the doji's close under (over) the close 10 days earlier. (4) The doji stays valid 5 bars (p.valid). A lower closing low is a close under the prior bar's low, a higher closing high a close over the prior bar's high. One position at a time. Daily bars are a declared application."),
+        StrategyDef { needs_series: COT_SERIES, dir: "Long", ..live("jpcppt_cot", "COT: large speculators and commercials on one side, small traders two to one on the other", "Ch.2 · Commitments of Traders (p.72)", "jpcppt",
+            &["E|\"If non-commercials are net long, commercials are net long, and the nonreportable positions category is net short by at least a two-to-one margin, look at buying opportunities.\" (PDF p.88)",
+              "E|\"If non-commercials are net short, commercials are net short, and the nonreportable positions category is net long by at least a two-to-one margin, look at buying opportunities.\" (PDF p.88, as printed: also a buy)",
+              "X|No exit is printed: our reading is the first close at which neither condition holds"],
+            "[Readings, not from the book; 3 choices] (1) No trend or timing filter is added (the page leaves both to the trader). (2) Bought at the close of the first day the released report qualifies. (3) Sold when neither condition holds. p.mirror = 1 sells short on the second condition, which the page prints as a buy. The third guideline (small traders 'neutral') gives no measure and is left out. S&P 500 futures positions, run on SPY.") },
+        live("jpcppt_line_hold", "Buy the held trend line from the lowest low, sell the line from the highest high", "Ch.2 · Trend lines (p.82-84)", "jpcppt",
+            &["E|\"you start with the lowest low point and then draw the line up until the next corrective low point\" (PDF p.98)",
+              "E|\"As the market kept bouncing near that support line ... it advanced higher\"; a line from the peak to the next lower high means \"you want to focus on selling opportunities\" (PDF p.98)",
+              "X|No exit is printed: our reading is a close through the line, or the opposite signal"],
+            "[Readings, not from the book; 4 choices] (1) Corrective low (high): 3 bars on each side (p.k). (2) The lowest low (highest high) of the last 120 bars (p.window). (3) Bounce: the low comes down to within 0.5% of the line (or through it) and the close is above it, no close through it since the corrective point (p.near). (4) Exit: a close through the line of the entry, or the opposite signal."),
+        StrategyDef { dir: "Short", ..live("jpcppt_channel_fail", "Failed consolidation: after a rise, closes that stay below a sideways channel turn short", "Ch.2 · Conditional change (p.86)", "jpcppt",
+            &["E|\"once the market traded below the consolidation sideways channel support—more specifically, closed below that level and remained below the channel support level—you had sufficient evidence to identify that the market's bullish condition had changed.\" (PDF p.102)",
+              "X|No exit is printed: our reading is a close back above the channel support"],
+            "[Readings, not from the book; 4 choices] (1) Channel: 10 bars whose whole range is at most 4 average daily ranges of the 10 bars before (p.len, p.width). (2) A rise: the close before the channel above the close 20 bars earlier. (3) 'Remained below': 2 closes in a row (p.stay). (4) Exit: a close back above the support. The figure is a 5-minute chart; daily bars are a declared application.") },
+        live("jpcppt_gap_band", "Gap band: price too far from its moving average, trade back to it", "Ch.2 · Moving averages (p.88-90)", "jpcppt",
+            &["E|\"when the prices gap too far away from the moving averages or bands and give a trader an opportunity\" to trade the return (PDF p.105)",
+              "X|the price returns \"back toward the moving averages for a short-term price swing\" (PDF p.105); no stop is printed"],
+            "[Readings, not from the book; 3 choices] (1) Average: 20-bar simple (10 and 20 are named; p.n). (2) Too far: the close 2 average daily ranges (10 days) from it; the author asks 'at what distance' and gives none (p.dist). (3) Bought or sold at that close, closed at the first close back at the average."),
         held("jpcppt_ideas", "Back-testing ideas: three up candles after five down, 3/5-period pivot-average cross near S-1/R-1", "Ch.11 (p.279-290)", "jpcppt",
             NotTestable("offered as ideas to program ('you can program your own system'), with 'say' parameters and no fixed exit"), &["E|Ideas only"]),
         live("jpfxc_equal_opposite", "Equal-and-opposite candles at a weekly pivot level", "Ch.3 · Equal-and-opposite (printed p.119-121)", "jpfxc",
@@ -141,6 +163,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jpcppt_pivot_retest" => ("jpcppt_pivot_retest", "Person pivot retest", "gap then pullback to the pivot"),
         "jpcppt_day_pivot" => ("jpcppt_day_pivot", "Person pivot day", "buy near S1 on a bullish day"),
         "jpcppt_jackhammer" => ("jpcppt_jackhammer", "Person jackhammer", "afternoon hammer under the morning low"),
+        "jpcppt_hcd" => ("jpcppt_hcd", "Person high / low close doji", "doji at daily S1 / R1"),
+        "jpcppt_cot" => ("jpcppt_cot", "Person COT alignment", "specs and commercials one side, small traders 2:1"),
+        "jpcppt_line_hold" => ("jpcppt_line_hold", "Person trend-line bounce", "line from the lowest low"),
+        "jpcppt_channel_fail" => ("jpcppt_channel_fail", "Person failed consolidation", "closes stay below the channel"),
+        "jpcppt_gap_band" => ("jpcppt_gap_band", "Person gap band", "far from the 20-bar average"),
         "jpfxc_equal_opposite" => ("jpfxc_equal_opposite", "Person equal-and-opposite candles", "weekly pivot levels"),
         "jpfxc_line_div" => ("jpfxc_line_div", "Person trend-line break after divergence", "stochastic divergence"),
         "jpfxc_fib_reject" => ("jpfxc_fib_reject", "Person 38% rejection", "Fibonacci retracement"),
@@ -167,6 +194,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "jpcppt_pivot_break" | "jpcppt_pivot_retest" => vec![],
         "jpcppt_day_pivot" => vec![p("near", "Distance to S1 / R1, % of price", 0.1, 0., 1., 0.05)],
         "jpcppt_jackhammer" => vec![p("near", "Close to the morning low, % of price", 0.1, 0., 1., 0.05)],
+        "jpcppt_hcd" => vec![p("near", "Distance to S1 / R1, % of the 10-day average range", 5., 0., 100., 5.), p("body", "Doji: body at most this % of the range", 10., 0., 30., 1.), p("valid", "Bars the doji stays valid", 5., 1., 20., 1.), p("next_open", "1 = enter at the next open (also printed)", 0., 0., 1., 1.), p("any_exit", "1 = exit a long on any lower closing low (p.201)", 0., 0., 1., 1.)],
+        "jpcppt_cot" => vec![p("mirror", "1 = sell short on the second condition", 0., 0., 1., 1.)],
+        "jpcppt_line_hold" => vec![p("k", "Corrective low: bars on each side", 3., 1., 10., 1.), p("window", "Bars searched for the lowest low", 120., 20., 500., 10.), p("near", "Touch: distance to the line, % of price", 0.5, 0., 3., 0.1)],
+        "jpcppt_channel_fail" => vec![p("len", "Channel bars", 10., 5., 40., 1.), p("width", "Channel range: average daily ranges", 4., 1., 10., 0.5), p("stay", "Closes that stay below", 2., 1., 5., 1.)],
+        "jpcppt_gap_band" => vec![p("n", "Moving average bars (10 or 20 named)", 20., 5., 200., 1.), p("dist", "Distance: average daily ranges", 2., 0.5, 10., 0.25)],
         "jpfxc_equal_opposite" => vec![p("equal", "Smaller body at least this share of the larger", 0.9, 0.5, 1., 0.05), p("near", "Near a pivot level: average ranges", 0.25, 0.05, 1., 0.05), p("adr", "Average daily range, days", 10., 5., 50., 1.), p("pips", "Stop beyond the pair, pips", 10., 1., 100., 1.), p("next_open", "1 = enter at the next open", 0., 0., 1., 1.)],
         "jpfxc_line_div" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("stoch", "Stochastic length (book: 14)", 14., 5., 30., 1.), p("bars", "Time exit after N bars (0 = hard stop beyond the peak)", 0., 0., 10., 1.), p("ticks", "Ticks beyond the level", 1., 1., 10., 1.)],
         "jpfxc_fib_reject" => vec![p("k", "Swing: bars on each side", 3., 1., 10., 1.), p("tol", "Retracement within this of the ratio", 0.05, 0.01, 0.1, 0.01), p("ratio", "Retracement ratio (book: 0.382)", 0.382, 0.3, 0.7, 0.001), p("ext", "Target: projection of A-B from C", 1., 0.618, 2.618, 0.001)],
@@ -179,6 +211,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     })
 }
 
+const COT_SERIES: &[&str] = &["COT_138741.CommLong", "COT_138741.CommShort", "COT_138741.NonCommLong", "COT_138741.NonCommShort", "COT_138741.NonReptLong", "COT_138741.NonReptShort"];
 const TICK: f64 = 0.01;
 /// A price as quoted (4 decimals) and a computed level (millionths): a low equal to a stop must compare equal.
 fn r4(v: f64) -> f64 { (v * 1e4).round() / 1e4 }
@@ -622,7 +655,19 @@ fn reverse_on(x: &Ctx, from: usize, to: usize, sig: &[i8], why: &str) -> Vec<Tra
     if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
     out
 }
-/// The daily cards of chapters 2, 3 and 11 (R4 #1197).
+/// In at the close when `want` takes a side, out at the close when it changes (0 = flat).
+fn hold_while(x: &Ctx, from: usize, to: usize, want: impl Fn(usize) -> f64, why: &str) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut cur: Option<Trade> = None;
+    for i in from..=to {
+        let w = want(i);
+        if let Some(mut t) = cur.take_if(|t| t.dir != w) { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = why.into(); out.push(t); }
+        if cur.is_none() && w != 0. { cur = Some(trade(w, i, x.c[i])); }
+    }
+    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
+}
+/// The daily cards of chapters 2, 3, 8 and 11 (R4 #1197).
 fn cct(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let schema = params(id).unwrap_or_default();
     let g = |k: &str| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or_else(|| schema.iter().find(|q| q.key == k).map_or(0., |q| q.def));
@@ -683,6 +728,118 @@ fn cct(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
                 match next_open.then(|| stopped(x, t, dir, stop)).flatten() { Some(q) => out.push(close_out(p, t, q, "stop", kind, false)), None => pos = Some(p) }
             }
             if let Some(p) = pos { out.push(close_out(p, to, x.c[to], "open", kind, true)); }
+            out
+        }
+        "jpcppt_hcd" => {
+            let (near, body, valid, next_open, any_exit) = (g("near") / 100., g("body") / 100., g("valid").round().max(1.) as usize, g("next_open") >= 0.5, g("any_exit") >= 0.5);
+            let adr = |i: usize| (i - 10..i).map(|j| h[j] - l[j]).sum::<f64>() / 10.;
+            // S1 / R1 of bar i reached closely enough by the bar's low / high
+            let at = |i: usize, d: f64| ((if d > 0. { l[i] } else { h[i] }) - level(i, d)).abs() <= near * adr(i) + 1e-9;
+            let doji = |i: usize, d: f64| h[i] > l[i] && (c[i] - o[i]).abs() <= body * (h[i] - l[i]) + 1e-9 && d * (c[i - 10] - c[i]) > 0. && at(i, d);
+            let mut sig: Vec<Option<(f64, f64)>> = vec![None; n];
+            for d in [1.0f64, -1.0] {
+                let mut armed: Option<usize> = None;
+                for i in 10..n {
+                    if let Some(j) = armed {
+                        let (top, stop) = if d > 0. { (h[j], l[j]) } else { (l[j], h[j]) };
+                        if i - j > valid { armed = None; }
+                        else if d * (c[i] - top) > 0. { sig[i] = Some((d, stop)); armed = None; }
+                    }
+                    if doji(i, d) { armed = Some(i); }
+                }
+            }
+            let mut out = vec![];
+            let mut pos: Option<Open> = None;
+            let mut cover = false;
+            for t in from.max(11)..=to {
+                let at_bar = if next_open { if t > from.max(11) { sig[t - 1] } else { None } } else { sig[t] };
+                let enter = |px: f64| at_bar.filter(|&(d, stop)| d * (px - stop) > 0.).map(|(d, stop)| Open { d, i: t, e: px, stop, half: None });
+                if next_open && pos.is_none() { pos = enter(x.o[t]); }
+                if let Some(p) = pos.take() {
+                    let why = if cover { Some(("higher closing high", x.o[t])) }
+                        else if p.d * (c[t] - p.stop) < 0. { Some(("close beyond the doji", x.c[t])) }
+                        else if p.d > 0. && c[t] < l[t - 1] && (any_exit || at(t, -1.)) { Some(("lower closing low", x.c[t])) }
+                        else { None };
+                    match why { Some((w, px)) => out.push(close_out(p, t, px, w, if cover { "open" } else { "close" }, false)), None => pos = Some(p) }
+                }
+                cover = pos.as_ref().is_some_and(|p| p.d < 0. && c[t] > h[t - 1]);
+                if !next_open && pos.is_none() { pos = enter(x.c[t]); }
+            }
+            if let Some(p) = pos { out.push(close_out(p, to, x.c[to], "open", "close", true)); }
+            out
+        }
+        "jpcppt_cot" => {
+            let (Some(cl), Some(cs), Some(sl), Some(ss), Some(nl), Some(ns)) = (x.series(COT_SERIES[0]), x.series(COT_SERIES[1]), x.series(COT_SERIES[2]), x.series(COT_SERIES[3]), x.series(COT_SERIES[4]), x.series(COT_SERIES[5])) else { return vec![] };
+            let mirror = g("mirror") >= 0.5;
+            hold_while(x, from, to, |i| {
+                if ![cl[i], cs[i], sl[i], ss[i], nl[i], ns[i]].iter().all(|v| v.is_finite()) { return 0.; }
+                if sl[i] > ss[i] && cl[i] > cs[i] && ns[i] >= 2. * nl[i] { 1. }
+                else if sl[i] < ss[i] && cl[i] < cs[i] && nl[i] >= 2. * ns[i] { if mirror { -1. } else { 1. } }
+                else { 0. }
+            }, "condition ended")
+        }
+        "jpcppt_line_hold" => {
+            let (k, window, near) = (g("k").round().max(1.) as usize, g("window").round().max(2.) as usize, g("near") / 100.);
+            // the line of side d on bar i as (anchor, corrective point), once the corrective point is known
+            let line = |i: usize, d: f64| -> Option<(usize, usize)> {
+                let v = if d > 0. { &l } else { &h };
+                let a = (i + 1 - window..=i).fold(i + 1 - window, |m, j| if d * (v[m] - v[j]) > 0. { j } else { m });
+                let b = (a + 1..i.saturating_sub(k)).find(|&j| d * (v[j] - v[a]) > 0. && swing(v, j, k, d < 0.))?;
+                Some((a, b))
+            };
+            let value = |(a, b): (usize, usize), i: usize, d: f64| { let v = if d > 0. { &l } else { &h }; snap(v[a] + (v[b] - v[a]) * (i - a) as f64 / (b - a) as f64) };
+            let mut out = vec![];
+            let mut cur: Option<(Trade, (usize, usize))> = None;
+            for i in from.max(window)..=to {
+                let sig = [1.0f64, -1.0].into_iter().find_map(|d| {
+                    let ln = line(i, d)?;
+                    let v = value(ln, i, d);
+                    let touch = d * ((if d > 0. { l[i] } else { h[i] }) - v) <= near * v.abs() && d * (c[i] - v) > 0.;
+                    (touch && (ln.1..i).all(|j| d * (c[j] - value(ln, j, d)) >= 0.)).then_some((d, ln))
+                });
+                if let Some((mut t, ln)) = cur.take() {
+                    let why = if t.dir * (c[i] - value(ln, i, t.dir)) < 0. { Some("line broken") } else if sig.is_some_and(|s| s.0 != t.dir) { Some("opposite line") } else { None };
+                    match why { Some(w) => { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = w.into(); out.push(t); } None => cur = Some((t, ln)) }
+                }
+                if let (None, Some((d, ln))) = (&cur, sig) { cur = Some((trade(d, i, x.c[i]), ln)); }
+            }
+            if let Some((mut t, _)) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+            out
+        }
+        "jpcppt_channel_fail" => {
+            let (len, width, stay) = (g("len").round().max(2.) as usize, g("width"), g("stay").round().max(1.) as usize);
+            let mut out = vec![];
+            let mut cur: Option<(Trade, f64)> = None;
+            for i in from.max(len + stay + 21)..=to {
+                if let Some((mut t, support)) = cur.take() {
+                    if c[i] > support { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = "back above the channel".into(); out.push(t); continue; }
+                    cur = Some((t, support));
+                    continue;
+                }
+                let first = i + 1 - stay - len;
+                let top = h[first..first + len].iter().fold(f64::MIN, |a, &v| a.max(v));
+                let support = l[first..first + len].iter().fold(f64::MAX, |a, &v| a.min(v));
+                let adr = (first - 10..first).map(|j| h[j] - l[j]).sum::<f64>() / 10.;
+                if top - support <= width * adr + 1e-9 && c[first - 1] > c[first - 21] && c[first + len..=i].iter().all(|&v| v < support) {
+                    cur = Some((trade(-1., i, x.c[i]), support));
+                }
+            }
+            if let Some((mut t, _)) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+            out
+        }
+        "jpcppt_gap_band" => {
+            let (m, dist) = (g("n").round().max(2.) as usize, g("dist"));
+            let mut out = vec![];
+            let mut cur: Option<Trade> = None;
+            for i in from.max(m).max(10)..=to {
+                let avg = snap(c[i + 1 - m..=i].iter().sum::<f64>() / m as f64);
+                if let Some(mut t) = cur.take() {
+                    if t.dir * (c[i] - avg) >= 0. { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = "back at the average".into(); out.push(t); } else { cur = Some(t); continue; }
+                }
+                let adr = (i - 10..i).map(|j| h[j] - l[j]).sum::<f64>() / 10.;
+                if (c[i] - avg).abs() >= dist * adr - 1e-9 && c[i] != avg { cur = Some(trade((avg - c[i]).signum(), i, x.c[i])); }
+            }
+            if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
             out
         }
         "jpcppt_three_up" => {

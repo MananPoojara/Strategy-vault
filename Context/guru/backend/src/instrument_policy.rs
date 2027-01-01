@@ -1283,6 +1283,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if crate::books::rotation::is_rotation(def.id) {let mut p=etf(crate::books::rotation::futures_universe(def.id).map_or(ROTATION_BASIS,|u|u.1));p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
     if crate::books::rotation::is_basket(def.id) {let basis=if def.id=="atm10_weak_rotation" {crate::books::rotation::KNAPP_BASIS} else {BASKET_BASIS};let mut p=requirement("index_or_etf",&["index","etf"],basis);p.market_adaptation=true;return p;} // lane K56 EP5 block
     if def.id=="kftsm_cot_jiler" {let mut p=requirement("etf",&["etf"],"Kaufman pp.351-353: a futures report rule; run on SPY with the S&P 500 futures positions as a declared adaptation.");p.market_adaptation=true;return p;}
+    if def.id=="jpcppt_cot" {let mut p=requirement("etf",&["etf"],"Person p.88: a futures report rule; run on SPY with the S&P 500 futures positions as a declared adaptation (R4 #1197).");p.market_adaptation=true;return p;}
     if def.id=="bscot_cot_ma" {let mut p=requirement("etf",&["etf"],"Briese, The Commitments of Traders Bible, Ch.9: the rule was tested on S&P 500 futures; run on SPY at its own open as a declared adaptation (R4 #799).");p.market_adaptation=true;return p;}
     if def.id==crate::books::ecqt::PAIR {return requirement("etf",&["etf"],ECQT_PAIR_BASIS);} // lane P1: Chan's GLD/GDX pair on the GLD context
     if crate::books::mcmop::is_spread(def.id) {let mut p=index(crate::books::mcmop::POLICY_BASIS);p.market_adaptation=true;return p;} // lane K2 (R4 #1021)
@@ -1930,6 +1931,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
     if crate::books::apwms::HALF_HOUR.contains(&def.id) && ticker!="NIFTY 50" {return Some(Issue{status:"needs_data",note:format!("This half-hour rule is ported to NIFTY 50 minute data (the US minutes of the book are not held) and runs on NIFTY 50 only; {ticker} is not offered.")});}
     if def.id=="kftsm_cot_jiler" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("This card reads the S&P 500 futures positions report and runs on SPY only; {ticker} is not offered.")});}
+    if def.id=="jpcppt_cot" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("Person reads the futures positions report; this card runs on SPY with the S&P 500 futures positions; {ticker} is not offered.")});}
     if def.id=="bscot_cot_ma" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("Briese tests the large-speculator COT crossover on S&P 500 futures; this card runs on SPY only (R4 #799); {ticker} is not offered.")});}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     // R4 #240, #1374, #1375: same-bar order unknown above 5 % on these US series; Indian markets are refused as a whole (check_native has the stocks)
@@ -2386,7 +2388,7 @@ mod tests {
             // the newer entry must admit only these ids, and the book's other routes must not admit them.
             const NEW_IDS:&[&str]=&["sbma_p73_rsi34","sbma_p73_rsi51_short","sbma_p73_200_rsi65","fejmma_barnes_5pct","kfsc_stoch","ch_ntt_qstick_zero","ch_ntt_cmo_zero","ch_ntt_cmo_ma",crate::books::nkms2::CHAIKIN_ID,"gtlypt_rsi12_ma45","gtlypt_obv_ma39" /* R4 #1018: gtlypt::ADMISSION_OSC */,"kfsc_regression_band","sbma_ema10_sma50","kfsc_trendline","kfsc_dow_theory","kfsc_momentum_trend","kfsc_macd_divergence","kfsc_stoch_divergence","kfsc_channel","kfsc_fib_time","jpcgt_ma_test","jpcgt_star_engulf","jpcgt_pillar","skmi_pe10","skmi_sector_rotation","skmi_five_signals","pnwmm_volume_movers"];
             let new_entry=admitted.iter().all(|d|NEW_IDS.contains(&d.id));
-            for d in all.iter().filter(|d|books.contains(&d.book) && !SHARED.contains(&d.book) && d.id!="jctra_joint_high" /* R4 #1210: own route, DJI and DIA only */ && d.id!="lovfx_strangle_swap" /* R4 #1252: real options, own route */ && !crate::intraday_ep::m1(d.id) && !(matches!(d.book,"atm10"|"fmstk"|"jpcppt" /* K2 R4 #1194 day cards */) && crate::intraday_ep::id(d.id)) && reviewed_cash_rule(d)!=(a.reviewed)(d)
+            for d in all.iter().filter(|d|books.contains(&d.book) && !SHARED.contains(&d.book) && d.id!="jpcppt_cot" /* SPY-only report rule, checked in the Person test */ && d.id!="jctra_joint_high" /* R4 #1210: own route, DJI and DIA only */ && d.id!="lovfx_strangle_swap" /* R4 #1252: real options, own route */ && !crate::intraday_ep::m1(d.id) && !(matches!(d.book,"atm10"|"fmstk"|"jpcppt" /* K2 R4 #1194 day cards */) && crate::intraday_ep::id(d.id)) && reviewed_cash_rule(d)!=(a.reviewed)(d)
                 && !(new_entry && NEW_IDS.contains(&d.id) && crate::books::ADMISSIONS.iter().any(|o|!std::ptr::eq(*o,*a) && (o.reviewed)(d))) && !(new_entry && !NEW_IDS.contains(&d.id)) && !(!new_entry && NEW_IDS.contains(&d.id))) {other.push((d.book,d.id));}
             for d in admitted {
                 assert_eq!(admission(d).map(|x|x.label),Some(a.label),"{}",d.id);
@@ -2482,6 +2484,7 @@ mod tests {
                     for t in ["SPY","NIFTY 50"] {assert!(check(d,t,false).is_some(),"{t}");}
                     continue;
                 }
+                if d.id=="jpcppt_cot" { continue; } // SPY-only report rule, checked in the Person test
                 if d.id=="hgrail_bracket" { // R4 #986: SPY only
                     assert_eq!(policy(d).requirement,"declared_index_timing");
                     assert!(check(d,"SPY",false).is_none());
@@ -3799,7 +3802,8 @@ mod tests {
             for t in ["SPY","NIFTY 50"] {assert!(check(d,t,false).is_none(),"{} {t} {:?}",d.id,check(d,t,false).map(|i|i.note));}
             for t in ["QQQ","SPX","NDX","DJI","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
         }
-        for d in all.iter().filter(|d|want.contains(&d.id)) {
+        for t in ["QQQ","SPX","NIFTY 50"] {assert!(check(all.iter().find(|d|d.id=="jpcppt_cot").unwrap(),t,false).is_some(),"{t}");}
+        for d in all.iter().filter(|d|want.contains(&d.id) && d.id!="jpcppt_cot") {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
