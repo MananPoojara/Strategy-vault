@@ -14,7 +14,7 @@ use crate::intraday_ep6::{self as ep6, Ev, Seg};
 
 pub const BOOK: &str = "jr_tbtm";
 /// Coded minute rules (admitted through intraday_ep::K80 on the four minute tickers).
-pub const INTRA: &[&str] = &["jr_tbtm_shrl", "jr_tbtm_3day", "jr_tnt_revscalp", "jr_tnt_trap"];
+pub const INTRA: &[&str] = &["jr_tbtm_shrl", "jr_tbtm_3day", "jr_tbtm_segment_count", "jr_tnt_revscalp", "jr_tnt_trap"];
 /// Daily futures cards (admitted through futures::CARDS_K4TTM).
 pub const DAILY: &[&str] = &["jr_tbtm_segments"];
 
@@ -46,6 +46,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|p.level 0 (default) = the group extreme, \"The stronger trade may come as a result of a breakout of the highest high or lowest low of the last three bars\" (PDF 54); p.level 1 = yesterday's high / low, \"I may enter based upon a non-gap breakout of yesterday's high or low\" (PDF 112) [labelled option]",
               "A|Read: buy stop one tick above the level, sell stop one tick below, both working from the session's first minute; an opening minute at or beyond a level nullifies that side for the day; each side fills at most once a day; the violation stop has no reference bar on the session's first 5-minute bar, so it starts on the second [Unstated choices, honest count 7 (R4 #400/#408)] (1) 5-minute session-aligned bars are built from the 1-minute file; (2) an opening minute at or beyond a level nullifies that side for the day; (3) each side fills at most once a day; (4) the violation stop has no reference bar on the first 5-minute bar, so it starts on the second; (5) one tick is the instrument's tick (US 0.01, NSE 0.05); (6) square-off at the close of the session's last bar; (7) p.level 0 (the group extreme) is the default, yesterday's high / low being the labelled option .",
               VIOLATION, DAYTRADE, READ]),
+        def!("jr_tbtm_segment_count", "Segment Counting day trade (5-minute): three higher lows joined by segments -> buy the high of the third; violation exit", "Trading by the Minute · counting methods", Status::Live,
+            &["E|\"the Segment Counting Method needs only 3 Higher Lows. You attempt to buy the breakout of the high of the bar representing the #3 segment ... there may be several intervening bars between the connected lows ... 3 segments AND a breakout by the very next bar or you must rephrase the count by shifting 1 segment to the right\"; mirrored with lower highs (PDF 354-355)",
+              "E|\"The segment line is drawn from bar to bar until we get a bar that makes a lower low than the previous bar. At that point, the segment line is moved\" to that bar; \"If a bar ever goes lower than the original low, we can no longer count segments in the same direction\" (PDF 174-182)",
+              "E|p.count 1 = the True Correction Method, \"The only difference is when you begin to apply\" the count: the first segment needs a higher low AND a higher high on the same bar (PDF 354-355) [option, off]",
+              "A|Read: the count starts at the session's first bar and again on the bar after an exit; a low below the first low starts it again from that bar [3 unstated choices] (1) where the count starts; (2) 5-minute session bars; (3) the violation method and the square-off are the exit, as on the other day trades of this book",
+              VIOLATION, DAYTRADE, READ]),
         def!("jr_tbtm_snem", "Successive New Extremes (simple count)", "Trading by the Minute · counting methods",
             Status::NotTestable("Duplicate of jr_sne_l / jr_sne_s (Electronic Trading TNT I ch.27): the same count; this book's verbal rule without a correction bar (PDF 352) is already that card's labelled option p.correction 0."), &[]),
         def!("jr_tbtm_major", "Major entry signals: trading range, 1-2-3, ledge and Ross hook breakouts", "Trading by the Minute · major entry signals",
@@ -56,7 +62,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"connect the highest high of the latest leg to the first correction high\", later correction highs only if the line stays as steep or steepens; a high through the line ends the series (1991 PDF 158-162)",
               "E|\"try to sell a single contract upon a breakout of the low of each day in which the market moved upward towards the trend line ... not to trade if prices gapped below my sell point\"; a resting sell stop one tick below every Ross hook; each fill is one more contract. Uptrends mirrored.",
               "X|Stop 10 ticks from the entry; never beyond the previous day's high (+1 tick); breakeven at the close once a contract shows $50; half of the open profit protected once it shows $100. Each contract has its own stop.",
-              "A|Daily soybean oil (&ZL), dollars by the contract's point value. A correction day = one that fails to make a new low (the book's Ross hook definition). In the fill bar the stop counts if it is touched after an open on the good side of it, or if the close is beyond it. [Unstated choices, count 2 (R4 #1105c)] (1) the latest leg's highest high = the highest of the last 20 bars; (2) 'be on guard and tighten stops' on a day closing against the trade adds nothing to the printed stops. Segment Counting and True Correction, on the same pages, are not coded."]),
+              "A|Daily soybean oil (&ZL), dollars by the contract's point value. A correction day = one that fails to make a new low (the book's Ross hook definition). In the fill bar the stop counts if it is touched after an open on the good side of it, or if the close is beyond it. [Unstated choices, count 2 (R4 #1105c)] (1) the latest leg's highest high = the highest of the last 20 bars; (2) 'be on guard and tighten stops' on a day closing against the trade adds nothing to the printed stops. Segment Counting and True Correction, on the same pages, are coded on jr_tbtm_segment_count."]),
         def!("jr_tbtm_mm1991", "The 1991 day-trade plan: 10-tick stop, $70-$100 per contract out, breakeven, 50% protection", "Trading by the Minute (1991) · stops, trading plan",
             Status::NotTestable("Held: the exits are dollars per futures contract and contract sets ('take profits at or about $100', a mental stop 10 ticks away, 1991 PDF 25-26, 31). On the S&P contract of the book ($500 a point) that is a 0.14-0.20 point target and a 0.50 point stop; from 2018 on, 57-98% of the vault's SPX minutes span 0.70 points (K80w), so most trades would depend on the order inside one minute (decision #175)."), &[]),
         // R4 #1329: two TNT I rules on the same violation-method machine, filed under that book
@@ -79,10 +85,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let pd = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    let bar = || pd("bar", "Bar length in minutes (5, the book's day-trading chart)", 5., 1., 60., 1.);
+    let doji = || pd("exit", "Exit: 0 = violation method; 1 = stop just beyond the last doji's far end, instead (PDF 164-165, 244, 264)", 0., 0., 1., 1.);
     Some(match id {
-        "jr_tbtm_shrl" => vec![pd("bar", "Bar length in minutes (5, the book's day-trading chart)", 5., 1., 60., 1.)],
-        "jr_tbtm_3day" => vec![pd("bar", "Bar length in minutes for the violation exit (5)", 5., 1., 60., 1.),
-            pd("level", "Entry level: 0 = last three days' highest high / lowest low as a group (PDF 54); 1 = yesterday's high / low (PDF 112)", 0., 0., 1., 1.)],
+        "jr_tbtm_shrl" => vec![bar(), doji()],
+        "jr_tbtm_segment_count" => vec![bar(), pd("count", "0 = Segment Counting (PDF 354-355); 1 = True Correction: segment 1 needs a higher low and a higher high", 0., 0., 1., 1.), doji()],
+        "jr_tbtm_3day" => vec![bar(),
+            pd("level", "Entry level: 0 = last three days' highest high / lowest low as a group (PDF 54); 1 = yesterday's high / low (PDF 112)", 0., 0., 1., 1.),
+            doji(), pd("hold", "0 = out at the close; 1 = carry a profitable trade overnight, out when a correction lasts more than three daily bars (PDF 188-190)", 0., 0., 1., 1.)],
         "jr_tnt_revscalp" => vec![pd("bar", "Bar length in minutes (5; the book also names 10)", 5., 1., 60., 1.)],
         "jr_tnt_trap" => vec![],
         "jr_tbtm_segments" => vec![pd("leg", "Bars that hold the latest leg's extreme", 20., 5., 100., 1.)],
@@ -111,7 +121,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id == "jr_tnt_trap" { return Some(trap(x, from, to)); }
     let g = |k: &str| super::jb624::getp(id, p, k);
     let n = g("bar").round().clamp(1., 60.) as u16;
-    Some(day_trades(x, from, to, n, if id == "jr_tbtm_3day" { Some(g("level") >= 0.5) } else { None }, id == "jr_tnt_revscalp"))
+    let rule = match id {
+        "jr_tbtm_3day" => Rule::ThreeDay { yday: g("level") >= 0.5, hold: g("hold") >= 0.5 },
+        "jr_tbtm_segment_count" => Rule::Segments { tcm: g("count") >= 0.5 },
+        "jr_tnt_revscalp" => Rule::Scalp,
+        _ => Rule::Sagging,
+    };
+    Some(day_trades(x, from, to, n, rule, !matches!(rule, Rule::Scalp) && g("exit") >= 0.5))
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -154,9 +170,29 @@ fn walk(s: &mut W, segs: &[Seg], i: usize) -> Vec<Ev> {
 /// A level one tick past a price, as the decimal it stands for (112.32 - 0.01 is stored below 112.31 and misses an exact touch).
 fn snap(v: f64) -> f64 { (v * 1e6).round() / 1e6 }
 
-/// Both rules, one session at a time: `three_day` None = Sagging Highs / Rising Lows; Some(yesterday) = the three-day breakout
-/// (false: the group extreme, true: yesterday's high / low).
-fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>, scalp: bool) -> Vec<Trade> {
+#[derive(Clone, Copy)]
+enum Rule { Sagging, ThreeDay { yday: bool, hold: bool }, Segments { tcm: bool }, Scalp }
+
+/// One side of the segment count, written for rising lows (the short side passes negated highs and lows).
+#[derive(Clone)]
+struct Count { origin: f64, pts: Vec<f64>, armed: bool }
+impl Default for Count { fn default() -> Self { Count { origin: f64::INFINITY, pts: vec![], armed: false } } }
+impl Count {
+    /// One closed bar. `first` = the bar may start segment 1 (True Correction). True when it completes segment 3.
+    fn step(&mut self, lo: f64, first: bool) -> bool {
+        if std::mem::take(&mut self.armed) && !self.pts.is_empty() { self.origin = self.pts.remove(0); } // not taken: one segment right
+        if lo < self.origin { self.origin = lo; self.pts.clear(); return false; }
+        while self.pts.last().is_some_and(|&p| p > lo) { self.pts.pop(); } // the segment line moves down to the lower low
+        if lo > self.pts.last().copied().unwrap_or(self.origin) && (first || !self.pts.is_empty()) {
+            self.pts.push(lo);
+            self.armed = self.pts.len() == 3;
+        }
+        self.armed
+    }
+}
+
+/// The day trades, one session at a time (the three-day breakout may carry a winner overnight).
+fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, rule: Rule, doji: bool) -> Vec<Trade> {
     let tick = x.market_tick();
     let mut out = vec![];
     let push = |out: &mut Vec<Trade>, q: Pos, xi: usize, px: f64, why: &str, amb: bool| {
@@ -164,46 +200,83 @@ fn day_trades(x: &Ctx, from: usize, to: usize, n: u16, three_day: Option<bool>, 
         if amb || q.amb { z.reason.push_str(super::as51ts::AMB); }
         out.push(z);
     };
+    let mut busy = 0; // last day of a position carried overnight
     for i in from.max(3)..=to {
+        if i <= busy { continue; }
         let Some((_, _, m, v)) = crate::intraday_ep::day_bars(x, i, n) else { continue };
-        let mut s = W { lv: [f64::NAN; 2], stops: [f64::NAN; 2], oco: three_day.is_none(), ..W::default() };
-        if let Some(yday) = three_day {
+        let oco = !matches!(rule, Rule::ThreeDay { .. });
+        let mut s = W { lv: [f64::NAN; 2], stops: [f64::NAN; 2], oco, ..W::default() };
+        if let Rule::ThreeDay { yday, .. } = rule {
             let (hh, ll) = if yday { (x.h[i - 1], x.l[i - 1]) } else { (x.h[i - 3].max(x.h[i - 2]).max(x.h[i - 1]), x.l[i - 3].min(x.l[i - 2]).min(x.l[i - 1])) };
             let op = m[0].o;
             let (up, dn) = (snap(hh + tick), snap(ll - tick));
             s.lv = [if op >= up { f64::NAN } else { up }, if op <= dn { f64::NAN } else { dn }];
         }
         let mut prev = m[0].o;
+        let mut counts = [Count::default(), Count::default()];
+        let mut doji_stop = [f64::NAN; 2];
         for (k, b) in v.iter().enumerate() {
             s.stops = if k == 0 { [f64::NAN; 2] } else { [v[k - 1].l - tick, v[k - 1].h + tick] };
+            if doji { if doji_stop[0].is_finite() { s.stops[0] = doji_stop[0]; } if doji_stop[1].is_finite() { s.stops[1] = doji_stop[1]; } }
             s.stops = s.stops.map(snap);
-            if let Some(q) = s.pos.as_mut() { q.stop = s.stops[if q.d > 0.0 { 0 } else { 1 }]; }
+            // exit = doji keeps the entry stop until a doji closes; the violation method trails the previous bar
+            if let Some(q) = s.pos.as_mut() {
+                let side = if q.d > 0.0 { 0 } else { 1 };
+                if !doji { q.stop = s.stops[side]; } else if doji_stop[side].is_finite() { q.stop = doji_stop[side]; }
+            }
+            let flat = s.pos.is_none();
             // TNT I p.60/p.64: no entry when the bar opens at or past the order
-            if scalp { if b.o >= s.lv[0] { s.lv[0] = f64::NAN; } if b.o <= s.lv[1] { s.lv[1] = f64::NAN; } }
+            if matches!(rule, Rule::Scalp) { if b.o >= s.lv[0] { s.lv[0] = f64::NAN; } if b.o <= s.lv[1] { s.lv[1] = f64::NAN; } }
             let (amb, w) = ep6::walk_minutes(&m[b.a..b.b], prev, std::mem::take(&mut s), &|st: &mut W, g: &[Seg]| walk(st, g, i));
             s = w;
-            for (q, px) in std::mem::take(&mut s.done) { push(&mut out, q, i, px, if q.d > 0.0 { "lower low" } else { "higher high" }, amb); }
+            let traded = !flat || !s.done.is_empty() || s.pos.is_some();
+            for (q, px) in std::mem::take(&mut s.done) { push(&mut out, q, i, px, if doji { "stop" } else if q.d > 0.0 { "lower low" } else { "higher high" }, amb); }
             if amb { if let Some(q) = s.pos.as_mut() { q.amb = true; } }
             prev = b.c;
             let last = k + 1 == v.len();
+            if (b.c - b.o).abs() <= tick + 1e-9 && s.pos.is_some() { doji_stop = [b.l - tick, b.h + tick]; }
             if let Some(mut q) = s.pos {
                 if (q.d > 0.0 && b.c < b.o) || (q.d < 0.0 && b.c > b.o) { q.rev += 1; }
                 s.pos = Some(q);
-                let why = if q.rev >= 2 { Some("second reversal bar") } else if last { Some("square-off") } else { None };
-                if let Some(why) = why { push(&mut out, q, i, b.c, why, false); s.pos = None; }
+                let carry = last && matches!(rule, Rule::ThreeDay { hold: true, .. }) && q.d * (b.c - q.ep) > 0.0;
+                if carry {
+                    let (z, end) = carried(x, q, i, to, tick);
+                    out.push(z);
+                    busy = end;
+                    s.pos = None;
+                } else {
+                    let why = if !doji && q.rev >= 2 { Some("second reversal bar") } else if last { Some("square-off") } else { None };
+                    if let Some(why) = why { push(&mut out, q, i, b.c, why, false); s.pos = None; }
+                }
+            } else {
+                doji_stop = [f64::NAN; 2];
             }
-            if three_day.is_none() {
-                s.lv = [f64::NAN; 2];
-                if s.pos.is_none() && !last && k >= 3 {
-                    let (h, l) = (|j: usize| v[j].h, |j: usize| v[j].l);
-                    if scalp {
-                        let run = |up: bool| v[k - 3..k].iter().all(|z| if up { z.c > z.o } else { z.c < z.o });
-                        if run(false) && b.c > b.o && b.o < v[k - 1].o { s.lv[0] = snap(h(k) + tick); }
-                        if run(true) && b.c < b.o && b.o > v[k - 1].o { s.lv[1] = snap(l(k) - tick); }
-                        continue;
+            match rule {
+                Rule::ThreeDay { .. } => {}
+                Rule::Sagging | Rule::Scalp => {
+                    s.lv = [f64::NAN; 2];
+                    if s.pos.is_none() && !last && k >= 3 {
+                        let (h, l) = (|j: usize| v[j].h, |j: usize| v[j].l);
+                        if matches!(rule, Rule::Scalp) {
+                            let run = |up: bool| v[k - 3..k].iter().all(|z| if up { z.c > z.o } else { z.c < z.o });
+                            if run(false) && b.c > b.o && b.o < v[k - 1].o { s.lv[0] = snap(h(k) + tick); }
+                            if run(true) && b.c < b.o && b.o > v[k - 1].o { s.lv[1] = snap(l(k) - tick); }
+                            continue;
+                        }
+                        if l(k - 3) < l(k - 2) && l(k - 2) < l(k - 1) && l(k - 1) < l(k) { s.lv[0] = snap(h(k) + tick); }
+                        if h(k - 3) > h(k - 2) && h(k - 2) > h(k - 1) && h(k - 1) > h(k) { s.lv[1] = snap(l(k) - tick); }
                     }
-                    if l(k - 3) < l(k - 2) && l(k - 2) < l(k - 1) && l(k - 1) < l(k) { s.lv[0] = snap(h(k) + tick); }
-                    if h(k - 3) > h(k - 2) && h(k - 2) > h(k - 1) && h(k - 1) > h(k) { s.lv[1] = snap(l(k) - tick); }
+                }
+                Rule::Segments { tcm } => {
+                    s.lv = [f64::NAN; 2];
+                    if traded || s.pos.is_some() {
+                        counts = Default::default(); // "once you have a breakout you trade the trend and stop counting"
+                    } else {
+                        let p = if k == 0 { b } else { &v[k - 1] };
+                        let up = counts[0].step(b.l, !tcm || (b.l > p.l && b.h > p.h));
+                        let dn = counts[1].step(-b.h, !tcm || (b.h < p.h && b.l < p.l));
+                        if !last { if up { s.lv[0] = snap(b.h + tick); } if dn { s.lv[1] = snap(b.l - tick); } }
+                    }
                 }
             }
         }
@@ -336,6 +409,34 @@ fn ttm(o: &[f64], h: &[f64], l: &[f64], c: &[f64], tick: f64, usd50: f64, leg: u
     out
 }
 
+/// PDF 188-190: a winner at the close is carried. Stop one tick beyond the point where the last correction ended (first the
+/// entry day's extreme); out at the close when a correction (daily lower lows) lasts more than three bars. Returns the exit day.
+fn carried(x: &Ctx, q: Pos, i: usize, to: usize, tick: f64) -> (Trade, usize) {
+    let d = q.d;
+    let adverse = |j: usize| if d > 0.0 { x.l[j] } else { -x.h[j] };
+    let mut stop = adverse(i) - tick; // in adverse space: price * d
+    let (mut len, mut low) = (0, f64::INFINITY);
+    let done = |j: usize, px: f64, why: &str, open: bool| {
+        let mut z = day_trade(d, q.ei, q.ep, j, px, why, "stop", false);
+        z.open = open;
+        if q.amb { z.reason.push_str(super::as51ts::AMB); }
+        (z, j)
+    };
+    for j in i + 1..=to {
+        if d * x.o[j] <= stop { return done(j, x.o[j], "overnight stop (gap, open)", false); }
+        if adverse(j) <= stop { return done(j, d * stop, "overnight stop", false); }
+        if adverse(j) < adverse(j - 1) {
+            len += 1;
+            low = low.min(adverse(j));
+            if len > 3 { return done(j, x.c[j], "correction longer than three bars", false); }
+        } else if len > 0 {
+            stop = stop.max(low - tick);
+            (len, low) = (0, f64::INFINITY);
+        }
+    }
+    done(to, x.c[to], "open", true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -348,7 +449,7 @@ mod tests {
         let bars = [(100.0, 101.0, 99.0, 100.5), (100.5, 101.2, 99.5, 101.0), (101.0, 101.5, 100.0, 101.4), (101.4, 101.8, 100.5, 101.6),
             (101.6, 102.5, 101.5, 102.0), (102.0, 102.6, 101.7, 101.9), (101.9, 102.4, 101.8, 101.85), (101.85, 102.0, 101.6, 101.9)];
         let (x, _rows) = ctx(&bars);
-        let t = day_trades(&x, 0, 3, 5, None, false);
+        let t = day_trades(&x, 0, 3, 5, Rule::Sagging, false);
         assert_eq!(t.len(), 1, "{t:?}");
         is(&t[0], 1.0, 101.81, 101.85, "second reversal bar");
     }
@@ -359,7 +460,7 @@ mod tests {
         let bars = [(100.0, 101.0, 99.0, 100.5), (100.5, 101.2, 99.5, 101.0), (101.0, 101.5, 100.0, 101.4), (101.4, 101.8, 100.5, 101.6),
             (101.6, 102.5, 101.5, 102.4), (102.4, 102.6, 101.2, 101.3)];
         let (x, _rows) = ctx(&bars);
-        let t = day_trades(&x, 0, 3, 5, None, false);
+        let t = day_trades(&x, 0, 3, 5, Rule::Sagging, false);
         is(&t[0], 1.0, 101.81, 101.49, "lower low");
     }
 
@@ -369,11 +470,11 @@ mod tests {
     fn three_day_breakout_fill_and_gap_nullifies() {
         let bars = [(104.0, 104.5, 103.9, 104.4), (104.4, 105.5, 104.3, 105.4), (105.4, 106.0, 105.3, 105.9)];
         let (x, _rows) = ctx(&bars);
-        let t = day_trades(&x, 3, 3, 5, Some(false), false);
+        let t = day_trades(&x, 3, 3, 5, Rule::ThreeDay { yday: false, hold: false }, false);
         is(&t[0], 1.0, 105.01, 105.9, "square-off");
         let bars = [(105.5, 106.0, 105.4, 105.9), (105.9, 106.5, 105.8, 106.4)];
         let (x, _rows) = ctx(&bars);
-        assert!(day_trades(&x, 3, 3, 5, Some(false), false).is_empty());
+        assert!(day_trades(&x, 3, 3, 5, Rule::ThreeDay { yday: false, hold: false }, false).is_empty());
     }
 
     /// K80_OUT=<csv> VAULT_US=.. VAULT_IDX=.. VAULT_M1_DIR=.. cargo test --release k80_dump -- --ignored; then
@@ -388,7 +489,7 @@ mod tests {
             let mut x = Ctx::new(&rows, &rows, &[]);
             x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(&std::env::var("VAULT_M1_DIR").unwrap(), t).unwrap())));
             let from = rows.partition_point(|r| r.date.as_str() < x.minutes.unwrap().first());
-            for (id, kv) in [("jr_tbtm_shrl", ""), ("jr_tbtm_3day", ""), ("jr_tbtm_3day", "level=1")] {
+            for (id, kv) in [("jr_tbtm_shrl", ""), ("jr_tbtm_3day", ""), ("jr_tbtm_3day", "level=1"), ("jr_tbtm_segment_count", ""), ("jr_tbtm_segment_count", "count=1")] {
                 let mut p = Params::new();
                 if let Some((k, v)) = kv.split_once('=') { p.insert(k.into(), v.parse().unwrap()); }
                 for z in run(id, &x, from, rows.len() - 1, &p).unwrap() {
@@ -396,6 +497,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Three higher lows with a bar between them, not successive; a lower low moves the segment line down to it.
+    #[test]
+    fn segment_count_takes_non_successive_lows() {
+        let mut c = Count::default();
+        let got: Vec<bool> = [10.0, 11.0, 12.0, 11.5, 13.0].iter().map(|&l| c.step(l, true)).collect();
+        assert_eq!(got, [false, false, false, false, true]); // points 11, 11.5, 13
+        assert_eq!(c.pts, [11.0, 11.5, 13.0]);
+        assert!(c.step(14.0, true), "not taken: one segment right, the next higher low is the new third");
+        assert!(!c.step(9.0, true) && c.pts.is_empty(), "below the first low: start again");
     }
 
     /// Fall, one correction day (a line forms from the leg's high), then the break of its low: one short at 95.99, out at
@@ -415,7 +527,7 @@ mod tests {
     fn reversal_bar_scalp_sells_the_break() {
         let bars = [(100.0, 101.0, 99.9, 100.8), (100.8, 102.0, 100.7, 101.8), (101.8, 103.0, 101.7, 102.8), (102.9, 103.2, 102.0, 102.2), (102.2, 102.3, 101.0, 101.2)];
         let (x, _rows) = ctx(&bars);
-        let t = day_trades(&x, 0, 3, 5, None, true);
+        let t = day_trades(&x, 0, 3, 5, Rule::Scalp, false);
         assert_eq!(t.len(), 1, "{t:?}");
         is(&t[0], -1.0, 101.99, 101.2, "square-off");
         assert_eq!(t[0].signal_i, t[0].exit_i);
@@ -423,7 +535,7 @@ mod tests {
         let mut gap = bars;
         gap[4] = (101.9, 102.0, 101.0, 101.2);
         let (x, _rows) = ctx(&gap);
-        assert!(day_trades(&x, 0, 3, 5, None, true).is_empty());
+        assert!(day_trades(&x, 0, 3, 5, Rule::Scalp, false).is_empty());
     }
 
     /// Random days, one minute per day equal to the daily bar: every trade starts on the day after a bar that touched the
