@@ -8,7 +8,7 @@ use crate::intraday_ep::{day_bars, BarN, Fill};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
-pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak", "eltfl_common_gap", "eltfl_exhaustion_gap", "eltfl_half_back", "eltfl_nhnl_div", "eltfl_nhnl_flat", "eltfl_ad_div", "eltfl_head_shoulders", "eltfl_hs_failed", "eltfl_climax_retest", "eltfl_channel_return"];
+pub const REVIEWED: &[&str] = &["eltfl_fi2", "eltfl_ts_elderray", "eltfl_sroc", "eltfl_adx_wake", "eltfl_ema_dip", "eltfl_congestion_break", "eltfl_false_break", "eltfl_tail", "eltfl_sperandeo_123", "eltfl_trendline_channel", "eltfl_channel_quarter", "eltfl_roc7", "eltfl_ts_stoch", "eltfl_channels", "eltfl_sroc_div", "eltfl_wmr_div", "eltfl_fi_div", "eltfl_channel_fade", "eltfl_wmr_swing", "eltfl_vol_dry", "eltfl_vol_peak", "eltfl_common_gap", "eltfl_exhaustion_gap", "eltfl_half_back", "eltfl_nhnl_div", "eltfl_nhnl_flat", "eltfl_ad_div", "eltfl_head_shoulders", "eltfl_hs_failed", "eltfl_climax_retest", "eltfl_channel_return", "eltfl_nhnl_cross", "eltfl_trin_div"];
 
 const BREAKOUT: &[&str] = &[
     "E|\"More cautious traders buy after an upside breakout and place a stop in the middle of a congestion area ... Reverse this procedure in downtrends.\" (p.79)",
@@ -144,6 +144,14 @@ const CLIMAX_RETEST: &[&str] = &[
     "E|\"If the market falls to a new low and the volume reaches a new high, that bottom is likely to be retested or exceeded. A 'climax bottom' is almost always retested on low volume, offering an excellent buying opportunity.\" (p.171)",
     "F|Low volume = at least 25 percent below the average of the past two weeks (p.171).",
     "X|Back at the top of the rally that followed the climax. No stop is printed.",
+];
+const NHNL_CROSS: &[&str] = &[
+    "E|\"If NH-NL stays negative for several months but then rallies above its centerline\", \"look for buying opportunities, using oscillators for precise timing\"; the reverse to short (p.200)",
+    "X|no exit is printed; closed when NH-NL returns to the other side of its centerline",
+];
+const TRIN_DIV: &[&str] = &[
+    "E|\"A bearish divergence between TRIN and the stock market gives a strong sell signal\"; \"A bullish divergence between TRIN and the stock market gives a strong buy signal\" (p.206)",
+    "X|no exit is printed; held until the opposite divergence",
 ];
 const GAP_DAY: &[&str] = &[
     "E|\"Savvy day-traders tend to sell short higher openings and buy lower openings\", \"only after indicators tell you that the force behind the opening gap has been spent\" (p.101)",
@@ -286,6 +294,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "p.105. Book prints no test results. Three unstated choices: the pattern as in the head-and-shoulders card; the breakout is a close beyond the head, traded at the next open; slightly below the top of the head is one tick. Only the stop closes the trade."),
         d("eltfl_climax_retest", "Buy the quiet retest of a climax bottom", "Sec 32 · Volume", "Long", Live, true, CLIMAX_RETEST,
           "p.171. Book prints no test results. Three unstated choices: new low and new volume high = of the past 20 days; a retest is a later day back down to the climax day's high or lower, in at the next open; out at the highest high between the climax and the retest. No stop is printed. Needs real volume."),
+        StrategyDef { needs_series: &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"], ..d("eltfl_nhnl_cross", "New High-New Low crosses its centerline after months on one side", "Sec 37 · New High-New Low Index", "Long/Short", Live, false, NHNL_CROSS,
+          "p.200, point 5, on NYSE new highs minus new lows. Three unstated choices: 'several months' is 60 trading days; the oscillator for timing is the 5-day Slow Stochastic %D, below 30 to buy and above 70 to short (one trade per crossing, at the next open); no exit is printed, so the trade is closed at the next open after NH-NL is back on the other side of zero. Such long one-sided spells are rare, so there are very few trades (SPY 2, QQQ none). Book prints no result.") },
+        StrategyDef { needs_series: &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"], ..d("eltfl_trin_div", "Traders' Index (TRIN) divergence", "Sec 38 · TRIN", "Long/Short", Live, false, TRIN_DIV,
+          "p.205-206, points 5 and 6. TRIN is the 13-day EMA of NYSE (advances / declines) / (advancing volume / declining volume), read upside down as the book plots it, against this instrument's highs and lows. Three unstated choices: a price low (high) is a bar beyond the 2 bars on each side; the trade is entered at the next open after the indicator ticks back up (down); it is held until the opposite divergence. The volume figures are blank for 20 Aug 2019, so the run ends on 19 Aug 2019. Book prints no result.") },
         d("eltfl_gap_day", "Day trade: fade the opening gap once its momentum turns, out at the previous day's high or low", "Day trading", "Long/Short", Live, false, GAP_DAY,
           "p.101, written for S&P 500 futures; run on SPY 1-minute bars. Printed: a gap is an opening outside the previous day's range; sell a higher opening and buy a lower one, only after indicators show its force is spent; the gap closes when price touches the previous day's high (low). Three unstated choices: 'force spent' is the first tick of the 5-minute MACD-Histogram (12, 26, 9) against the gap; entry at the open of the next 5-minute bar (no trade if the gap has closed by then); no stop is printed and none is added, so a trade that does not reach its target leaves at the day's last price. Book prints no result."),
         d("eltfl_channel_return", "Buy the return to the average after a channel breakout", "Sec 45 · Channels", "Long/Short", Live, false, CHANNEL_RETURN,
@@ -330,6 +342,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "eltfl_nhnl_div" => ("el_breadth", "Elder breadth", "NH-NL divergence"),
         "eltfl_nhnl_flat" => ("el_breadth", "Elder breadth", "NH-NL on a flat day"),
         "eltfl_ad_div" => ("el_breadth", "Elder breadth", "A/D divergence"),
+        "eltfl_nhnl_cross" => ("el_breadth", "Elder breadth", "NH-NL zero cross"),
+        "eltfl_trin_div" => ("el_breadth", "Elder breadth", "TRIN divergence"),
         "eltfl_head_shoulders" => ("el_patterns", "Elder chart patterns", "Head and shoulders"),
         "eltfl_hs_failed" => ("el_patterns", "Elder chart patterns", "Failed head and shoulders"),
         "eltfl_climax_retest" => ("el_volume", "Elder Volume", "Climax retest"),
@@ -453,6 +467,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "eltfl_head_shoulders" | "eltfl_hs_failed" => Some(vec![p("k", "Bars on each side of a peak or trough", 2., 1., 5., 1.)]),
         "eltfl_climax_retest" => Some(vec![p("days", "Days for the new low and the new volume high", 20., 10., 60., 5.)]),
         "eltfl_gap_day" => Some(vec![]),
+        "eltfl_nhnl_cross" => Some(vec![p("months", "Days NH-NL must have stayed on one side before it crosses", 60., 20., 120., 10.)]),
+        "eltfl_trin_div" => Some(vec![p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.)]),
         "eltfl_channel_return" => Some(vec![
             p("ema", "Average days", 13., 5., 50., 1.),
             p("fit", "Days the channel width is fitted on", 100., 50., 200., 10.),
@@ -1199,6 +1215,26 @@ fn ema_dip(x: &Ctx, from: usize, to: usize, n: usize, near: f64, off: f64) -> Ve
     pos.done(to, x.c[to])
 }
 
+/// p.200 point 5: after `months` days on one side of zero NH-NL crosses over; the Slow Stochastic times one entry.
+fn nhnl_cross(x: &Ctx, from: usize, to: usize, s: &[f64], months: usize) -> Vec<Trade> {
+    let (_, sd) = slow_stoch(x, 5);
+    let mut sig = vec![None; s.len()];
+    let (mut side, mut run, mut armed) = (0.0, 0usize, 0.0);
+    for t in 0..s.len() {
+        if !s[t].is_finite() { (side, run, armed) = (0.0, 0, 0.0); continue; }
+        let now = if s[t] > 0.0 { 1.0 } else if s[t] < 0.0 { -1.0 } else { 0.0 };
+        if now != 0.0 {
+            if now != side {
+                armed = if side != 0.0 && run >= months { now } else { 0.0 };
+                (side, run) = (now, 0);
+            }
+            run += 1;
+        }
+        if armed > 0.0 && sd[t] < 30.0 || armed < 0.0 && sd[t] > 70.0 { sig[t] = Some(armed); armed = 0.0; }
+    }
+    flip(x, from, to, &|t| sig[t], &|t, d, _| d * s[t] < 0.0, "NH-NL back across its centerline")
+}
+
 /// p.101: fade an opening outside yesterday's range after the 5-minute MACD-Histogram ticks against it; target yesterday's high or low.
 fn gap_day(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let mut out = vec![];
@@ -1366,6 +1402,18 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (Some(a), Some(d)) = (x.series("NYSE_ADV_DEC.Advances"), x.series("NYSE_ADV_DEC.Declines")) else { return Some(vec![]) };
             let mut sum = 0.0;
             let line: Vec<f64> = a.iter().zip(d).map(|(a, d)| if (a - d).is_finite() { sum += a - d; sum } else { f64::NAN }).collect();
+            Some(diverge(x, from, to, &line, u("k"), None, None))
+        }
+        "eltfl_nhnl_cross" => {
+            let (Some(nh), Some(nl)) = (x.series("NYSE_NEW_HIGHS"), x.series("NYSE_NEW_LOWS")) else { return Some(vec![]) };
+            let s: Vec<f64> = nh.iter().zip(nl).map(|(a, b)| a - b).collect();
+            Some(nhnl_cross(x, from, to, &s, u("months")))
+        }
+        "eltfl_trin_div" => {
+            let (Some(a), Some(d), Some(av), Some(dv)) = (x.series("NYSE_ADV_DEC.Advances"), x.series("NYSE_ADV_DEC.Declines"), x.series("NYSE_ADV_DEC.AdvVolume"), x.series("NYSE_ADV_DEC.DecVolume")) else { return Some(vec![]) };
+            let trin: Vec<f64> = (0..a.len()).map(|i| (a[i] / d[i]) / (av[i] / dv[i])).collect();
+            // p.205: plotted upside down, so a "lower peak" is a higher TRIN
+            let line: Vec<f64> = ema(&trin, 13).iter().map(|v| -v).collect();
             Some(diverge(x, from, to, &line, u("k"), None, None))
         }
         "eltfl_head_shoulders" => Some(head_shoulders(x, from, to, u("k"))),
