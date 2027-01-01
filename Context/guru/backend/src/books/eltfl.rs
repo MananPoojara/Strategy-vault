@@ -131,6 +131,7 @@ const AD_DIV: &[&str] = &[
 const HEAD_SHOULDERS: &[&str] = &[
     "E|\"When you sell short into the right shoulder, place your stop at the top of the head.\" (p.104) Bottoms mirrored.",
     "F|Low volume on the right shoulder (p.103): less than on the left shoulder.",
+    "F|\"Make that order 'stop-and-reverse' - if stopped out of the short position, reverse and go long\" (p.104) is not tested on this card: the reversed trade would start inside the day at the head with its stop one tick away, and daily bars cannot order that. The card 'Failed head and shoulders' tests the reversal from the close.",
     "X|\"The distance from the top of the head to the neckline (A) provides a target for the decline\" (p.103), or the stop at the top of the head.",
 ];
 const HS_FAILED: &[&str] = &[
