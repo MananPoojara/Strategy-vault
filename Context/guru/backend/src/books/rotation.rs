@@ -16,7 +16,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["cgtdd_rel_strength", "kbttm_rotation", "dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "ggeai_cppi", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["cgtdd_rel_strength", "kbttm_rotation", "kbttm_tlt_shy", "dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "ggeai_cppi", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "mwusmg_best_alpha", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios", "pnf_rs_pair", "pnf_rs_columns", "pnf_rs_matrix", "ddiv_portfolios", "bkmei_age_mix", "tywew_sector_sma50", "bkmess_age_mix", "bkmess_safety_first", "hpifd_small_value", "bkmess_70_20_10"]; // + lane K2 (R4 #1046, D051140): point-and-figure relative-strength switches; + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -121,6 +121,20 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
     let me: Vec<usize> = (0..n).filter(|&k| month_end(x, k)).collect();
     let name = |a: usize| u.names[a];
     match id {
+        "kbttm_tlt_shy" => {
+            // TLT's own 32-day close Donchian, traded on the next close; nothing before its first signal
+            let st = super::kbttm::donchian_state(&u.c[0], 32);
+            let mut last = 0i8;
+            for k in from..=to {
+                let s = if k > 0 { st[k - 1] } else { 0 };
+                if s == 0 || s == last { continue; }
+                let hold = usize::from(s != 1);
+                if !u.c[hold][k].is_finite() { continue; }
+                last = s;
+                ev.push(Ev { k, open: false, hold: vec![(hold, 1.)], why: format!("TLT 32-day close Donchian turned {}", if s == 1 { "up" } else { "down" }) });
+            }
+            (ev, true)
+        }
         "kbttm_rotation" => {
             // signals on the second series, traded on the next close; a standing signal is taken on the first day (#933)
             let (mix, st) = (p.get("mix").copied().unwrap_or(0.).round() as i64, super::kbttm::donchian_state(&u.c[1], p.get("n").copied().unwrap_or(32.).round().max(2.) as usize));
@@ -1040,6 +1054,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "gadm_appb_abs" => vec![match p.get("asset").copied().unwrap_or(0.).round() as i64 { 1 => "EFA", 2 => "GLD", _ => "SPY" }, BILLS],
             "maetf_eafe_sp" => vec!["EFA", "SPY"],
             "maetf_ultimate" => vec!["AGG", "ICF", "EFA", "SPY", BILLS, "IWM", "IWF", "IWD", "IWO", "IWN"],
+            "kbttm_tlt_shy" => vec!["TLT", "SHY"],
             "alpha_rising_assets" => RISING.to_vec(),
             "alpha_dyn_treasuries" => TREASURY.to_vec(),
             // universe=1: sector ETFs in place of the Fidelity Select funds of pdf 270-271 (not held; declared adaptation)

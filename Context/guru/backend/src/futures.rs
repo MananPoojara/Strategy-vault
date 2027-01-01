@@ -269,6 +269,21 @@ pub fn load_indices(dir: &std::path::Path) -> BTreeMap<(String, String), BTreeMa
             Some((date, crate::parse_csv_number(f.get(ci)?).ok().filter(|v| v.is_finite())?))
         }).collect();
         println!("index {file} -> {name}: {} days", m.len());
+        // lane K4 (kbttm): stochastics on these three also need the daily high and low
+        if matches!(*file, "$COMP" | "$XOI" | "$SPX") {
+            let mut lines = text.lines();
+            let head = crate::parse_csv_fields(lines.next().unwrap_or(""));
+            for (col, part) in [("High", "HIGH"), ("Low", "LOW")] {
+                let Some(i) = head.iter().position(|h| h == col) else { continue };
+                let v = text.lines().skip(1).filter_map(|l| {
+                    let f = crate::parse_csv_fields(l);
+                    let d = f.get(di)?;
+                    (d.len() == 8).then_some(())?;
+                    Some((format!("{}-{}-{}", &d[..4], &d[4..6], &d[6..]), crate::parse_csv_number(f.get(i)?).ok().filter(|v| v.is_finite())?))
+                }).collect();
+                out.insert(("*".to_string(), format!("{name}_{part}")), v);
+            }
+        }
         out.insert(("*".to_string(), name.to_string()), m);
     }
     out

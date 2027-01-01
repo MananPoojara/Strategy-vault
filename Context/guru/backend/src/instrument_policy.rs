@@ -1276,6 +1276,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     if let Some(p)=schwager_policy(def) {return p;}
     if let Some(p)=elder_policy(def) {return p;} // Elder block
     if let Some(p)=pring_policy(def) {return p;} // Pring block
+    if def.id=="kbttm_stoch_avg" {return requirement("individual_stock", &["individual_stock"], "Kedrick F. Brown, Trend Trading (2006), PDF p.128-130: Chevron, traded on its basket with the XOI and S&P 500 indexes.");}
+    if matches!(def.id,"kbttm_pilot"|"kbttm_pilot24") {return requirement("individual_stock", &["individual_stock"], "Kedrick F. Brown, Trend Trading (2006), PDF p.116-124: a US stock traded on the NASDAQ Composite's signal.");}
     if def.id=="kbttm_rotation" {return requirement("declared_index_timing", &["index"], "Constance Brown, Technical Analysis for the Trading Professional, PDF p.206-208: signals on the NASDAQ Composite, holdings NASDAQ Composite and S&P 500; run on the Nasdaq Composite (Norgate $COMP) calendar.");} // lane K5
     if crate::books::rotation::is_rotation(def.id) {let mut p=etf(crate::books::rotation::futures_universe(def.id).map_or(ROTATION_BASIS,|u|u.1));p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
     if crate::books::rotation::is_basket(def.id) {let basis=if def.id=="atm10_weak_rotation" {crate::books::rotation::KNAPP_BASIS} else {BASKET_BASIS};let mut p=requirement("index_or_etf",&["index","etf"],basis);p.market_adaptation=true;return p;} // lane K56 EP5 block
@@ -1920,12 +1922,13 @@ pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue
     // lane K6, R4 #1026: the book's $1500 stop is a US-dollar amount
     if def.id=="putg_bollinger_a" && !us {return Some(Issue{status:"needs_data",note:format!("The book's $1500 stop is a US-dollar amount on the S&P future, so this card runs on US markets only; {ticker} is not offered.")});}
     // R4 #1082: the same for cmtl2's two US breadth cards
-    let signal=match def.id {"apwms_ma10_nyse"|"apwms_osc10_28"=>"the NYSE Composite","apwms_nvi1200"=>"NYSE advances, declines and volume","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
+    let signal=match def.id {"kbttm_pilot"|"kbttm_pilot24"|"kbttm_stoch_avg"=>"a US index","apwms_ma10_nyse"|"apwms_osc10_28"=>"the NYSE Composite","apwms_nvi1200"=>"NYSE advances, declines and volume","cmtl2_breadth_thrust"=>"NYSE advances and declines","cmtl2_above50"=>"the share of S&P 500 stocks above their 50-day average",_=>return None};
     (!us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is {signal}, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})
 }
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
     if crate::books::apwms::HALF_HOUR.contains(&def.id) && ticker!="NIFTY 50" {return Some(Issue{status:"needs_data",note:format!("This half-hour rule is ported to NIFTY 50 minute data (the US minutes of the book are not held) and runs on NIFTY 50 only; {ticker} is not offered.")});}
+    if def.id=="kbttm_stoch_avg" && ticker.rsplit(':').next()!=Some("CVX") {return Some(Issue{status:"needs_data",note:format!("This card trades Chevron with the basket printed on PDF p.129: choose CVX; {ticker} is not offered.")});}
     if def.id=="kftsm_cot_jiler" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("This card reads the S&P 500 futures positions report and runs on SPY only; {ticker} is not offered.")});}
     if def.id=="bscot_cot_ma" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("Briese tests the large-speculator COT crossover on S&P 500 futures; this card runs on SPY only (R4 #799); {ticker} is not offered.")});}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
