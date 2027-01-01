@@ -7,7 +7,9 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{day_trade, Bar1};
 
 pub const IDS: &[&str] = &["brooks_first_bear_bar", "brooks_exhaustion", "brooks_large_bear_bar", "brooks_breakout_mode", "brooks_small_pullback",
-    "brooks_trending_range", "brooks_late_breakout", "brooks_failed_swing", "brooks_breakout_test", "brooks_ema90_1m"];
+    "brooks_trending_range", "brooks_late_breakout", "brooks_failed_swing", "brooks_breakout_test", "brooks_ema90_1m",
+    // K1, 01 Jan 2027 (R4 #1141, #1146): D033599 limit entries; reference authors/conv-1123/K1-rowsweep-brgap-ref.py
+    "brgap_barbwire_fade", "brgap_pullback_60", "brgap_close_limit", "brgap_micro_gap", "brgap_prior_low", "brgap_bear_close", "brgap_ledge", "brgap_swing_low"];
 
 const NOTE: &str = "Brooks gives price-action guidance and prints no results for this setup; nothing here is a reported figure. The tests of trend, bar size and the other choices are ours and are listed above. SPY 1-minute bars; no costs.";
 
@@ -18,7 +20,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { id, name, group, session: 0, dir: "Both",
             status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book, rules, notes: NOTE, claim: None }
     };
-    vec![
+    let mut v = vec![
         d("brooks_first_bear_bar", "Brooks: in a strong trend buy the close of the first bear bar below the average", &[
             "E|buy the close of the first bear trend bar closing below the 20 EMA, once a day; mirror short (PDF p.323)",
             "X|stop one bar height away, target the trend's extreme, else the close",
@@ -60,12 +62,48 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|1-minute bar touches the 90 EMA in a trend: stop entry beyond the bar with the trend (PDF pp.281-285)",
             "X|risk the bar's height, target the day's extreme, else the close",
             "F|[Choice] trend = 72 of the last 90 closes beyond the EMA; order good for one minute; every touch is taken; the day-extreme target is ours and is dropped when the fill is already past it"]),
-    ]
+        d("brgap_barbwire_fade", "Brooks barbwire: fade the breakout bar, reverse if the fade fails", &[
+            "E|3 overlapping 5-minute bars with a doji, then a trend bar out by more than 2 ticks: stop 1 tick beyond it against the breakout, next bar; mirror (PDF pp.416-417, 433)",
+            "X|after the entry bar, stop and reverse 1 tick beyond its other side; scalp 20 cents, else the close",
+            "F|[Choice] largely overlapping = shared by half of each bar; tick = 1 cent; exactly the last 3 bars; scalp 20 cents (printed 10-30)"]),
+        d("brgap_pullback_60", "Brooks: buy a 60 percent pullback in a bull trend", &[
+            "E|limit at a 60 percent retracement from the last swing low to the trend's high; mirror short (PDF p.530)",
+            "X|stop 1 cent beyond the swing low, target the old extreme, else the close",
+            "F|[Choice] trend = 7 of 10 closes beyond the EMA; swing low = lower than 2 bars each side; 60 of the printed 60-70 percent"]),
+        d("brgap_close_limit", "Brooks: limit buy at the close of a strong bull trend bar in a bull spike", &[
+            "E|after 2 strong bull trend bars, limit at the last close, next bar; mirror short (PDF p.525)",
+            "X|at the close (the page prints no stop and no target)",
+            "F|[Choice] spike = 2 bars in a row; strong = body at least half the range; exit at the close"]),
+        d("brgap_micro_gap", "Brooks micro gap: limit buy just above the high before the breakout bar", &[
+            "E|in a bull trend a strong bar closes above the prior high: limit 1 cent above that high, next bar; mirror short (PDF p.525)",
+            "X|at the close (the page prints no stop and no target)",
+            "F|[Choice] trend = 7 of 10 closes beyond the EMA; breakout bar = strong trend bar closing beyond the prior high; 1 cent; exit at the close"]),
+        d("brgap_prior_low", "Brooks: limit buy at the low of the prior bar in a bull spike", &[
+            "E|after 2 strong bull trend bars, limit at the last low, next bar; mirror short (PDF p.525)",
+            "X|at the close (the page prints no stop and no target)",
+            "F|[Choice] spike = 2 strong bars; exit at the close"]),
+        d("brgap_bear_close", "Brooks: buy a bear close after strong bull trend bars", &[
+            "E|2 strong bull trend bars at the start of a swing, then a bear bar: buy its close; mirror short (PDF p.527)",
+            "X|at the close (the page prints no stop and no target)",
+            "F|[Choice] strong = body at least half the range; start of a swing = the first of the two bars reaches the EMA; exit at the close"]),
+        d("brgap_ledge", "Brooks ledge: limit buy above a bottom made of equal lows", &[
+            "E|2 or more identical lows at the bottom of a small range: limit 1 cent above them, next bar; mirror short (PDF p.527)",
+            "X|at the close (the page prints no stop and no target)",
+            "F|[Choice] within the last 5 bars; small = at most a quarter of the average daily range of 20 days; 1 cent; exit at the close"]),
+        d("brgap_swing_low", "Brooks: limit buy below a swing low in a bull trend", &[
+            "E|bull trend: limit 1 cent below the last swing low, next bar; mirror short (PDF pp.529-530)",
+            "X|at the close (the page prints no stop and no target)",
+            "F|[Choice] trend = 7 of 10 closes beyond the EMA; swing low = lower than 2 bars each side; 1 cent; exit at the close"]),
+    ];
+    for s in v.iter_mut().filter(|s| s.id.starts_with("brgap")) {
+        (s.book, s.group) = ("brgap", "Brooks Trading Price Action Trading Ranges · day trades");
+    }
+    v
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let d = catalogue().into_iter().find(|d| d.id == id)?;
-    Some((d.id, d.name, if d.book == "brooks" { "Trading Price Action Trends" } else { "Trading Price Action Reversals" }))
+    Some((d.id, d.name, match d.book { "brooks" => "Trading Price Action Trends", "brgap" => "Trading Price Action Trading Ranges", _ => "Trading Price Action Reversals" }))
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -297,7 +335,119 @@ fn day_trades(id: &str, d: &Day, i: usize, adr: Option<f64>, out: &mut Vec<Trade
                 (top, bot) = (top.max(z.h), bot.min(z.l));
             }
         }
+        _ if id.starts_with("brgap") => d.limit_cards(id, i, adr, out),
         _ => {}
+    }
+}
+
+impl Day {
+    /// Bar j is a swing low (s > 0) or high: beyond both neighbours on each side.
+    fn pivot(&self, j: usize, s: f64) -> bool {
+        let lo = |k: usize| if s > 0.0 { self.b[k].2 } else { self.b[k].1 };
+        j >= 2 && j + 2 < self.b.len() && [j - 2, j - 1, j + 1, j + 2].iter().all(|&k| (lo(k) - lo(j)) * s > EPS)
+    }
+
+    /// D033599 limit entries (pp.525-530) and the barbwire fade: an order set at the close of bar k works in bar k+1.
+    fn limit_cards(&self, id: &str, i: usize, adr: Option<f64>, out: &mut Vec<Trade>) {
+        let (hi, lo) = (|k: usize, s: f64| if s > 0.0 { self.b[k].1 } else { self.b[k].2 }, |k: usize, s: f64| if s > 0.0 { self.b[k].2 } else { self.b[k].1 });
+        let strong = |k: usize, s: f64| self.trend_bar(k, s);
+        let mut free = 0usize;
+        for k in 0..self.b.len().saturating_sub(1) {
+            let (o, _, _, c, first, _) = self.b[k];
+            let (a, z) = (self.b[k + 1].4, self.b[k + 1].5);
+            if id == "brgap_barbwire_fade" {
+                if k < 3 { continue; }
+                let w = k - 3..k;
+                let overlap = w.clone().map(|j| self.b[j].1).fold(f64::MAX, f64::min) - w.clone().map(|j| self.b[j].2).fold(f64::MIN, f64::max);
+                let wire = w.clone().all(|j| { let r = self.b[j].1 - self.b[j].2; r > 0.0 && overlap >= 0.5 * r - EPS })
+                    && w.clone().any(|j| (self.b[j].3 - self.b[j].0).abs() <= 0.02 + EPS);
+                if !wire { continue; }
+                for s in [1.0f64, -1.0] { // s = the breakout direction; the trade is against it
+                    let edge = w.clone().map(|j| hi(j, s) * s).fold(f64::MIN, f64::max) * s;
+                    if (c - o) * s <= 0.02 + EPS || (hi(k, s) - edge) * s <= 0.02 + EPS { continue; }
+                    let q = -s;
+                    let Some((n, fill)) = self.hit(a, z, q, lo(k, s) - s * 0.01) else { continue };
+                    if n < free { continue; }
+                    let back = hi(k + 1, s) + s * 0.01; // known once the entry bar has closed
+                    let tgt = fill + q * 0.20;
+                    let (mut res, mut rev) = ((self.m[self.m.len() - 1].c, self.m.len() - 1, "square-off"), None);
+                    for (j, m) in self.m.iter().enumerate().skip(n + 1) {
+                        if j >= z && touch(s, if s > 0.0 { m.h } else { m.l }, back) {
+                            let px = if s > 0.0 { m.o.max(back) } else { m.o.min(back) };
+                            (res, rev) = ((px, j, "stop"), Some((px, j)));
+                            break;
+                        }
+                        if touch(q, if q > 0.0 { m.h } else { m.l }, tgt) {
+                            res = (if q > 0.0 { m.o.max(tgt) } else { m.o.min(tgt) }, j, "target");
+                            break;
+                        }
+                    }
+                    out.push(day_trade(q, i, fill, i, res.0, res.2, "stop", false));
+                    free = res.1 + 1;
+                    if let Some((px, j)) = rev {
+                        let (xp, e, why) = self.exit(j, true, s, lo(k + 1, s) - s * 0.01, Some(px + s * 0.20));
+                        out.push(day_trade(s, i, px, i, xp, why, "stop", false));
+                        free = e + 1;
+                    }
+                }
+                continue;
+            }
+            // (first minute, order of the side, side, limit, stop, target)
+            let mut cand: Option<(usize, f64, f64, f64, Option<f64>, Option<f64>)> = None;
+            for s in [1.0f64, -1.0] {
+                let two = k >= 1 && strong(k, s) && strong(k - 1, s);
+                let swing = |end: usize| (2..end).rev().find(|&j| self.pivot(j, s));
+                let order: Option<(f64, Option<f64>, Option<f64>)> = match id {
+                    "brgap_pullback_60" => {
+                        let top = (0..=k).fold(0, |t, j| if (hi(j, s) - hi(t, s)) * s >= 0.0 { j } else { t });
+                        swing((k.saturating_sub(1)).min(top)).filter(|_| self.trend(top, s)).and_then(|j| {
+                            let (high, low) = (hi(top, s), lo(j, s));
+                            let level = high - 0.6 * (high - low);
+                            ((high - low) * s > 0.0 && (top + 1..=k).all(|q| (lo(q, s) - level) * s > EPS))
+                                .then_some((level, Some(low - s * 0.01), Some(high)))
+                        })
+                    }
+                    "brgap_close_limit" => two.then_some((c, None, None)),
+                    "brgap_prior_low" => two.then_some((lo(k, s), None, None)),
+                    "brgap_micro_gap" => (k >= 1 && self.trend(k, s) && strong(k, s) && (c - hi(k - 1, s)) * s > EPS)
+                        .then(|| (hi(k - 1, s) + s * 0.01, None, None)),
+                    "brgap_ledge" => adr.filter(|_| k >= 4).and_then(|adr| {
+                        let w = k - 4..=k;
+                        let end = w.clone().map(|j| lo(j, s) * s).fold(f64::MAX, f64::min) * s;
+                        let size = w.clone().map(|j| self.b[j].1).fold(f64::MIN, f64::max) - w.clone().map(|j| self.b[j].2).fold(f64::MAX, f64::min);
+                        (w.clone().filter(|&j| (lo(j, s) - end).abs() < EPS).count() >= 2 && size <= 0.25 * adr + EPS)
+                            .then_some((end + s * 0.01, None, None))
+                    }),
+                    "brgap_swing_low" => swing(k.saturating_sub(1)).filter(|&j| self.trend(k, s) && (j + 1..=k).all(|q| (lo(q, s) - lo(j, s)) * s >= -EPS))
+                        .map(|j| (lo(j, s) - s * 0.01, None, None)),
+                    _ => {
+                        if id == "brgap_bear_close" && k >= 2 && (c - o) * s < 0.0 && strong(k - 1, s) && strong(k - 2, s)
+                            && (lo(k - 2, s) - self.ema[k - 2]) * s <= EPS && first >= free {
+                            let (xp, e, why) = self.exit(self.b[k + 1].4, false, s, -s * f64::INFINITY, None);
+                            out.push(day_trade(s, i, c, i, xp, why, "close", false));
+                            free = e + 1;
+                        }
+                        None
+                    }
+                };
+                if let Some((level, stop, tgt)) = order {
+                    let n = (a..z).find(|&n| touch(-s, if s > 0.0 { self.m[n].l } else { self.m[n].h }, level));
+                    if let Some(n) = n {
+                        // the side hit first; in one minute the long order
+                        if cand.map_or(true, |x| (n, -s) < (x.0, x.1)) { cand = Some((n, -s, s, level, stop, tgt)); }
+                    }
+                }
+            }
+            if let Some((n, _, s, level, stop, tgt)) = cand {
+                let fill = if s > 0.0 { self.m[n].o.min(level) } else { self.m[n].o.max(level) };
+                let stop = stop.unwrap_or(-s * f64::INFINITY);
+                if n >= free && (fill - stop) * s > 0.0 {
+                    let (xp, e, why) = self.exit(n, true, s, stop, tgt);
+                    out.push(day_trade(s, i, fill, i, xp, why, "limit", false));
+                    free = e + 1;
+                }
+            }
+        }
     }
 }
 
@@ -338,5 +488,17 @@ mod tests {
         day_trades("brooks_trending_range", &Day::new(m).unwrap(), 3, Some(2.5), &mut out);
         assert_eq!(out.len(), 1);
         assert!((out[0].legs[0].px - 101.01).abs() < 1e-9 && (out[0].exit_px - 102.01).abs() < 1e-9 && out[0].reason == "target");
+    }
+
+    /// Two strong bull bars, then a dip to the last one's close: bought there and held to the close, as no stop is printed.
+    #[test]
+    fn limit_at_the_close_of_the_spike_bar() {
+        let mut m = flat(30, 100.0);
+        for k in 0..10 { let p = 100.0 + 0.1 * k as f64; m[k] = Bar1 { m: 570 + k as u16, o: p, h: p + 0.1, l: p, c: p + 0.1 }; }
+        for k in 10..30 { (m[k].o, m[k].h, m[k].l, m[k].c) = (101.0, 101.2, 101.0, 101.0); }
+        let mut out = vec![];
+        day_trades("brgap_close_limit", &Day::new(m).unwrap(), 3, None, &mut out);
+        assert_eq!(out.len(), 1);
+        assert!((out[0].legs[0].px - 101.0).abs() < 1e-9 && out[0].reason == "square-off");
     }
 }
