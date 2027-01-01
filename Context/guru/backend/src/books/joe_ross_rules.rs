@@ -35,7 +35,8 @@ pub const REVIEWED: &[&str] = &[
     "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s", "jr_hook_2tt_l", "jr_hook_2tt_s", "jr_rrh_l", "jr_rrh_s", "jr_camel_std_l", "jr_camel_std_s",
     "jr_gimmee_std_l", "jr_gimmee_std_s", "jr_bb123_std_l", "jr_bb123_std_s", "jr_rhythm_std_l",
     "jr_gap_bar", "jr_weekly_rev", "jr_second_break",
-    "jr_tbtb_double_cross", "jr_tbtb_second_side",
+    "jr_tbtb_double_cross", "jr_tbtb_second_side", "jr_tbtb_inner_envelope", "jr_tbtb_three_test",
+    "jr_tbtb_trend",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) || super::joe_ross_at4::REVIEWED.contains(&id) }
 /// All of them read the open (gap tests, stops filled at a gapped open, day-4 open exit).
@@ -132,6 +133,28 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"avoid taking the first breakout of a congestion or range\"; after it has come back across, \"Sell it as it breaks the lows of that congestion\" (buy the break of its highs) (pdf 148)",
               "X|No exit and no stop are printed; none is added."],
             "[3 counted unstated choices (R4 #1196); UNVERIFIED, no printed trade list or statistic] (1) sideways = four closes inside the range of a measuring bar (the author's own congestion of jr_second_break), its high and low are the two sides, one tick beyond; (2) the second side stays armed until a new congestion forms; (3) out on the close 5 bars after entry. A bar through both sides gives no trade. The book itself says that on daily charts a position trader takes the first breakout and reverses (pdf 149): that form is the card jr_second_break."),
+        def!("jr_tbtb_inner_envelope", "Inner envelope bounce: buy back inside the lower part of a young congestion (mirror at the top)", "Trading by the Book · Part V", "Long/Short", TBTB,
+            &["F|\"The inner envelope is determined as .146 above the range low and as .146 below the range high.\" (pdf 249); used in a congestion of days 11 to 24 (pdf 247-248)",
+              "E|\"if prices were to enter into the inner envelope (dashed line) and then come out again, a profitable trade could have been made\" (pdf 248): buy stop one tick above the lower inner line, for the next day; mirror at the upper line (pdf 249)",
+              "X|\"a protective stop just below the low of the range\" (pdf 249)",
+              "X|\"The initial objective for these trades is always 50% of the distance between the upper and lower extremes of the inner envelope\"; then the stop goes to the low of that bar and follows each new higher low (pdf 250)",
+              "X|\"The final objective is to exit at such time as the opposite inner envelope is penetrated\" (pdf 250)"],
+            "The author calls it \"a high risk trade, one I don't highly recommend\" (pdf 249). [4 counted unstated choices; UNVERIFIED, no printed trade list or statistic] (1) the range = high and low of its first 10 bars; (2) it ends on a close outside or after bar 24, and the next one is the last 10 bars; (3) the stop one tick beyond the range; (4) a new higher low = a low above the low of the bar before. Exits work from the day after entry, the stop before the objective. A bar in both inner envelopes gives no order."),
+        def!("jr_tbtb_three_test", "Three test entry: weekly oscillator direction, daily %D turning out of the other zone, one-day breakout", "Trading by the Book · Part IV", "Long/Short", TBTB,
+            &["F|Weekly: the 10 week average minus the 20 week average, smoothed by 10 (pdf 136-138), the week taken to date; \"A segment of the weekly oscillator is up or down when it moves .01 or more in value\" (pdf 157), read as any move",
+              "F|Daily: %D, the 3 day mean of the 5 day %K; \"70% or above is overbought. 30% or lower is oversold.\" (pdf 152)",
+              "E|\"If the weekly segment is pointing up, and the daily oscillator is in oversold territory and is pointing up, or is coming out of the oversold area, I place a buy stop order just above the previous day's high.\" (pdf 158); mirror to sell",
+              "E|On a new weekly signal, enter when %D has already been at the other zone and is not at the zone in the trade direction (pdf 157)",
+              "X|\"a protective sell stop 1 tick below yesterday's low\" (pdf 158); mirror",
+              "X|\"I move my protective stop to breakeven as soon as possible\", then \"progressively to the number 3 (III) points\" (pdf 157). No other exit is used."],
+            "[3 counted unstated choices (R4 #1196); UNVERIFIED, no printed trade list or statistic] (1) breakeven after the first close in profit; (2) a point 3 = a low below the lows on both sides of it (mirror); (3) \"already been\" oversold = the last of the two zones %D touched. The intraday breakout refinement, adding and the later stop variants are not used."),
+        def!("jr_tbtb_trend", "Established trend entry: buy the 0.618 retracement or the 4 day average of the lows (mirror)", "Trading by the Book · Part III", "Long/Short", TBTB,
+            &["F|\"higher highs and higher lows, following a breakout from a range, or following the breakout from a recognizable low\" with \"at least one recognizable retracement or congestion\" (pdf 118); mirror (pdf 119)",
+              "E|\"The calculation in an uptrend is: FEP = High - (High - Low) x .618\" and \"I place a mental order at the .618 retracement\" (pdf 122)",
+              "E|\"If prices do not retrace that far and start back in the direction of the trend, I then try to enter at a price that is between the FEP and the AEP\", the 4 day average of the lows moved one day forward (pdf 122)",
+              "X|\"if prices retrace and close beyond the FEP, I scratch the trade\" (pdf 122): out at the next open",
+              "X|The chapter prints no other exit; his own (pdf 89) is a close through a moving average offset forward, 7 days offset 5 in the bond example. No stop is printed, none is added."],
+            "[3 counted unstated choices (R4 #1196); UNVERIFIED, no printed trade list or statistic] (1) a swing = a high or low with three bars on each side that do not pass it, the leg runs from the last one to the furthest price since; (2) price has turned when a bar after that extreme has a higher high than the bar before (mirror), and the order then sits at the average if it is between the two; (3) the exit average is the 7 by 5 of the bond example. One entry per leg."),
         def!("jr_second_break", "Breakout on the other side: take the first breakout of a congestion, reverse when it fails", "Electronic Trading TNT III · Reversing", "Long/Short", TNT3,
             &["F|Congestion: four closes inside the range of a measuring bar (pdf 99-100).",
               "E|On daily bars take the first breakout; a resting stop reverses the trade when prices break the other side (pdf 320-321). If already out, enter that breakout.",
@@ -268,6 +291,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jr_ambush" => ("jr_ambush", "AMBUSH gap fade", "Long/Short"),
         "jr_tbtb_double_cross" => ("jr_tbtb_double_cross", "Offset average double penetration", "Long/Short"),
         "jr_tbtb_second_side" => ("jr_tbtb_second_side", "Second side breakout", "Long/Short"),
+        "jr_tbtb_inner_envelope" => ("jr_tbtb_inner_envelope", "Inner envelope bounce", "Long/Short"),
+        "jr_tbtb_three_test" => ("jr_tbtb_three_test", "Three test entry", "Long/Short"),
+        "jr_tbtb_trend" => ("jr_tbtb_trend", "Established trend entry", "Long/Short"),
         "jr_ledge_tbtb" => ("jr_ledge_tbtb", "Ledge straddle (Trading by the Book)", "Long/Short"),
         "jr_sne_l" => ("jr_sne", "Simple count (successive new extremes)", "Long"),
         "jr_sne_s" => ("jr_sne", "Simple count (successive new extremes)", "Short"),
@@ -314,6 +340,9 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         p("hold", "[Not from the book] bars held for exit 0 (3 / 5 / 10)", 5.0, 3.0, 10.0, 1.0), tick()];
     Some(match id {
         "jr_tbtb_double_cross" => vec![],
+        "jr_tbtb_trend" => vec![p("swing", "Bars on each side of a swing high or low (choice)", 3.0, 1.0, 10.0, 1.0)],
+        "jr_tbtb_inner_envelope" => vec![tick()],
+        "jr_tbtb_three_test" => vec![tick()],
         "jr_tbtb_second_side" => vec![p("hold", "Bars held before the exit on the close (choice)", 5.0, 1.0, 20.0, 1.0), tick()],
         "jr_gap_bar" => vec![tick()],
         "jr_weekly_rev" => vec![p("look", "Weeks back for the trend: the signal week closes above (below) that close (choice)", 4.0, 2.0, 12.0, 1.0), tick()],
@@ -411,6 +440,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     if id == "jr_tbtb_double_cross" { return Some(jrtbtb::double_cross(x, from, to)); } // no order level, so no tick setting
     let g = |k: &str| getp(id, p, k);
+    if id == "jr_tbtb_trend" { return Some(jrtbtb::trend(x, from, to, g("swing").round().max(1.0) as usize)); } // limit orders, no tick
     let tp = g("tick_pct");
     let c = &x.c;
     // one tick for orders worked during bar k (k >= 1)
@@ -424,6 +454,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "jr_camelback" => camelback(x, from, to, &tick),
         // a stock's cents go through x.dollars, so they read right on split-adjusted bars (R4 #1379)
         "jr_tbtb_second_side" => jrtbtb::second_side(x, from, to, &|k| if tp < 0.0 && x.stock_tick().is_some() { x.dollars(k - 1, tick(k)) } else { tick(k) }, g("hold").round().max(1.0) as usize),
+        "jr_tbtb_inner_envelope" => jrtbtb::inner_envelope(x, from, to, &|k| if tp < 0.0 && x.stock_tick().is_some() { x.dollars(k - 1, tick(k)) } else { tick(k) }, crate::intraday_ep6::on(id, p)),
+        "jr_tbtb_three_test" => jrtbtb::three_test(x, from, to, &|k| if tp < 0.0 && x.stock_tick().is_some() { x.dollars(k - 1, tick(k)) } else { tick(k) }, crate::intraday_ep6::on(id, p)),
         "jr_gap_bar" => jrtnt3::gap_bar(x, from, to, &tick, crate::intraday_ep6::on(id, p)),
         "jr_weekly_rev" => jrtnt3::weekly_reversal(x, from, to, &tick, g("look").round().max(1.0) as usize),
         "jr_second_break" => jrtnt3::second_break(x, from, to, &tick, g("hold").round().max(1.0) as usize, crate::intraday_ep6::on(id, p)),

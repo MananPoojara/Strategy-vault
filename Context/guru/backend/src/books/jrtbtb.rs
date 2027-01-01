@@ -2,6 +2,7 @@
 //! second side breakout (pdf 148-149). Daily bars. Lane K6.
 use crate::connors::{Ctx, Trade};
 use crate::intraday::day_trade;
+use crate::intraday_ep6::{mark, Day};
 
 /// Side of each close against the 3-bar average of closes moved 3 bars forward (1 above, -1 below; a tie keeps the side).
 fn sides(c: &[f64]) -> Vec<i8> {
@@ -81,6 +82,221 @@ pub fn second_side(x: &Ctx, from: usize, to: usize, tick: &dyn Fn(usize) -> f64,
     out
 }
 
+/// pdf 248-250. The range is the high and low of its first 10 bars; it lives while closes stay inside, up to bar 24.
+/// From bar 11, a bar that enters an inner envelope (14.6% inside an extreme) arms a stop one tick back inside that line
+/// for the next day; initial stop one tick beyond the range extreme. Objective half way across the inner envelope, then the
+/// stop follows each higher low; out at the opposite inner line. Exits work from the day after entry, the stop first.
+pub fn inner_envelope(x: &Ctx, from: usize, to: usize, tick: &dyn Fn(usize) -> f64, on: bool) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut range: Option<(usize, f64, f64)> = None; // first bar, high, low
+    let mut armed: Option<(f64, f64, f64, f64, f64)> = None; // direction, entry level, stop, objective, final exit
+    // direction, entry bar, price, stop, objective, final exit, trailing
+    let mut pos: Option<(f64, usize, f64, f64, f64, f64, bool)> = None;
+    let mut first = Day::Plain;
+    let trade = |d: f64, e: usize, px: f64, k: usize, v: f64, why: &str, open: bool, day: Day| {
+        let mut t = day_trade(d, e, px, k, v, why, "stop", open);
+        t.signal_i = k;
+        mark(&mut t, day);
+        t
+    };
+    for k in from..=to {
+        if let Some((d, e, px, stop, mid, last, trail)) = pos {
+            let (worst, best, prior) = if d > 0.0 { (x.l[k], x.h[k], x.l[k - 1]) } else { (x.h[k], x.l[k], x.h[k - 1]) };
+            let exit = if d * (x.o[k] - stop) <= 0.0 { Some((x.o[k], "stop (gap)")) }
+                else if d * (worst - stop) <= 0.0 { Some((stop, "stop")) }
+                else if d * (x.o[k] - last) >= 0.0 { Some((x.o[k], "opposite inner line (gap)")) }
+                else if d * (best - last) >= 0.0 { Some((last, "opposite inner line")) }
+                else { None };
+            match exit {
+                Some((v, why)) => { out.push(trade(d, e, px, k, v, why, false, first)); pos = None; }
+                None => {
+                    let reached = !trail && d * (best - mid) >= 0.0;
+                    let higher = trail && d * (worst - prior) > 0.0;
+                    let stop = if (reached || higher) && d * (worst - stop) > 0.0 { worst } else { stop };
+                    pos = Some((d, e, px, stop, mid, last, trail || reached));
+                }
+            }
+        } else if let Some((d, level, stop, mid, last)) = armed {
+            if d * ((if d > 0.0 { x.h[k] } else { x.l[k] }) - level) >= 0.0 {
+                let (px, hit, day) = super::jrtnt3::same_day(x, k, d, level, stop, on);
+                match hit {
+                    Some(v) => out.push(trade(d, k, px, k, v, "stop", false, day)),
+                    None => { pos = Some((d, k, px, stop, mid, last, false)); first = day; }
+                }
+            }
+        }
+        armed = None;
+        if let Some((s, hi, lo)) = range {
+            if x.c[k] > hi || x.c[k] < lo || k - s + 1 > 24 { range = None; }
+        }
+        if range.is_none() && k >= from + 9 {
+            let s = k - 9;
+            range = Some((s, x.h[s..=k].iter().fold(f64::MIN, |a, &b| a.max(b)), x.l[s..=k].iter().fold(f64::MAX, |a, &b| a.min(b))));
+        }
+        let Some((s, hi, lo)) = range else { continue };
+        if pos.is_some() || k - s + 1 < 11 || k >= to { continue; }
+        let (low_line, high_line) = (lo + 0.146 * (hi - lo), hi - 0.146 * (hi - lo));
+        let t = tick(k + 1);
+        armed = match (x.l[k] < low_line, x.h[k] > high_line) {
+            (true, false) => Some((1.0, low_line + t, lo - t, (low_line + high_line) / 2.0, high_line)),
+            (false, true) => Some((-1.0, high_line - t, hi + t, (low_line + high_line) / 2.0, low_line)),
+            _ => None,
+        };
+    }
+    if let Some((d, e, px, ..)) = pos { out.push(trade(d, e, px, to, x.c[to], "open", true, first)); }
+    out
+}
+
+/// pdf 136-138: 10 minus 20 week average of the closes, smoothed over 10. Per day, with the week taken to date:
+/// 1 when the smoothed line is above last week's, -1 below, 0 flat or not yet defined.
+fn segments(x: &Ctx, to: usize) -> Vec<i8> {
+    let (w, last) = crate::books::btp::weekly(&x.r[..=to]);
+    let closes: Vec<f64> = w.iter().map(|b| b.close).collect();
+    let diff = |j: usize, now: f64| {
+        let sum = |n: usize| closes[j + 1 - n..j].iter().sum::<f64>() + now;
+        sum(10) / 10.0 - sum(20) / 20.0
+    };
+    let mut k = 0;
+    (0..=to).map(|i| {
+        while last[k] < i { k += 1; }
+        if k < 29 { return 0; }
+        // the 10-term average moves by (newest difference - the one that drops out) / 10
+        let step = diff(k, x.c[i]) - diff(k - 10, closes[k - 10]);
+        if step > 1e-9 { 1 } else if step < -1e-9 { -1 } else { 0 }
+    }).collect()
+}
+
+/// %D: the 3-day mean of the 5-day raw %K, in percent (pdf 152).
+fn percent_d(x: &Ctx) -> Vec<f64> {
+    let k: Vec<f64> = (0..x.c.len()).map(|i| if i < 4 { f64::NAN } else {
+        let lo = x.l[i - 4..=i].iter().fold(f64::MAX, |a, &b| a.min(b));
+        let hi = x.h[i - 4..=i].iter().fold(f64::MIN, |a, &b| a.max(b));
+        if hi > lo { 100.0 * (x.c[i] - lo) / (hi - lo) } else { 50.0 }
+    }).collect();
+    (0..k.len()).map(|i| if i < 2 { f64::NAN } else { (k[i] + k[i - 1] + k[i - 2]) / 3.0 }).collect()
+}
+
+/// pdf 152-158: trade with the weekly segment when %D leaves the other zone (or, on a new weekly signal, when %D was
+/// there last). Day order one tick beyond the signal day, stop one tick beyond its other end; breakeven after a close
+/// in profit, then one tick beyond each new three-bar pivot (point 3).
+pub fn three_test(x: &Ctx, from: usize, to: usize, tick: &dyn Fn(usize) -> f64, on: bool) -> Vec<Trade> {
+    let (seg, d) = (segments(x, to), percent_d(x));
+    let mut out = vec![];
+    let mut pos: Option<(f64, usize, f64, f64)> = None; // direction, entry bar, price, stop
+    let mut armed: Option<(f64, f64, f64)> = None; // direction, entry level, stop
+    let mut last_zone = 0i8; // 1 = %D was last at or below 30, -1 = at or above 70
+    let mut first = Day::Plain;
+    let trade = |(dir, e, px, _): (f64, usize, f64, f64), k: usize, v: f64, why: &str, open: bool, day: Day| {
+        let mut t = day_trade(dir, e, px, k, v, why, "stop", open);
+        t.signal_i = k;
+        mark(&mut t, day);
+        t
+    };
+    for k in 0..=to {
+        if let Some(p) = pos {
+            let (dir, e, px, stop) = p;
+            let worst = if dir > 0.0 { x.l[k] } else { x.h[k] };
+            if dir * (worst - stop) <= 0.0 {
+                let v = if dir * (x.o[k] - stop) <= 0.0 { x.o[k] } else { stop };
+                out.push(trade(p, k, v, "stop", false, first));
+                pos = None;
+            } else {
+                let mut stop = stop;
+                if dir * (x.c[k] - px) > 0.0 && dir * (px - stop) > 0.0 { stop = px; }
+                // bar k confirms a pivot at k-1
+                let m = k - 1;
+                let pivot = if dir > 0.0 { x.l[m] < x.l[m - 1] && x.l[m] < x.l[k] } else { x.h[m] > x.h[m - 1] && x.h[m] > x.h[k] };
+                if m > e && pivot {
+                    let beyond = if dir > 0.0 { x.l[m] - tick(k) } else { x.h[m] + tick(k) };
+                    if dir * (beyond - stop) > 0.0 { stop = beyond; }
+                }
+                pos = Some((dir, e, px, stop));
+            }
+        } else if let Some((dir, level, stop)) = armed {
+            if dir * ((if dir > 0.0 { x.h[k] } else { x.l[k] }) - level) >= 0.0 {
+                let (px, hit, day) = super::jrtnt3::same_day(x, k, dir, level, stop, on);
+                let p = (dir, k, px, stop);
+                match hit {
+                    Some(v) => out.push(trade(p, k, v, "stop", false, day)),
+                    None => { pos = Some(p); first = day; }
+                }
+            }
+        }
+        armed = None;
+        if d[k] <= 30.0 { last_zone = 1 } else if d[k] >= 70.0 { last_zone = -1 }
+        if pos.is_some() || k < from.max(1) || k >= to || seg[k] == 0 { continue; }
+        let dir = seg[k] as f64;
+        // mirrored view of %D: for a short, 100 - %D
+        let (now, before) = if dir > 0.0 { (d[k], d[k - 1]) } else { (100.0 - d[k], 100.0 - d[k - 1]) };
+        let turned = before <= 30.0 && now > before;
+        let new_signal = seg[k - 1] != seg[k] && last_zone == seg[k];
+        if !(now < 70.0 && (turned || new_signal)) { continue; }
+        let t = tick(k + 1);
+        armed = Some(if dir > 0.0 { (dir, x.h[k] + t, x.l[k] - t) } else { (dir, x.l[k] - t, x.h[k] + t) });
+    }
+    if let Some(p) = pos { out.push(trade(p, to, x.c[to], "open", true, first)); }
+    out
+}
+
+/// pdf 118-128: in an established trend (rising swing highs and lows) a limit order at the 0.618 retracement of the latest
+/// leg; once price turns back before it, at the 4-day average of the lows moved one day forward (mirror for shorts).
+/// Out at the next open after a close beyond 0.618 or through the 7-day average moved 5 days forward.
+pub fn trend(x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
+    let mut out = vec![];
+    let (mut lows, mut highs): (Vec<usize>, Vec<usize>) = (vec![], vec![]); // confirmed swing bars
+    let mut order: Option<(f64, f64, f64, usize)> = None; // direction, level, 0.618 point, swing the leg starts from
+    let mut pos: Option<(f64, usize, f64, f64)> = None; // direction, entry bar, price, 0.618 point
+    let mut leave: Option<&str> = None;
+    let mut used = (0.0, 0);
+    // close against the average: 7 closes ending 5 bars back
+    let side = |k: usize| x.c[k] - x.c[k - 11..=k - 5].iter().sum::<f64>() / 7.0;
+    for k in 0..=to {
+        if let (Some((d, e, px, _)), Some(why)) = (pos, leave) {
+            let mut t = day_trade(d, e, px, k, x.o[k], why, "limit", false);
+            t.signal_i = k - 1;
+            out.push(t);
+            (pos, leave) = (None, None);
+        }
+        if let Some((d, level, fep, j)) = order.take() {
+            if d * ((if d > 0.0 { x.l[k] } else { x.h[k] }) - level) <= 0.0 {
+                let px = if d * (x.o[k] - level) <= 0.0 { x.o[k] } else { level };
+                pos = Some((d, k, px, fep));
+                used = (d, j);
+            }
+        }
+        if let Some((d, _, _, fep)) = pos {
+            if d * (x.c[k] - fep) < 0.0 { leave = Some("close beyond 0.618") }
+            else if k >= 12 && d * side(k) < 0.0 && d * side(k - 1) >= 0.0 { leave = Some("close through the average") }
+        }
+        if k >= 2 * n {
+            let m = k - n;
+            if (m - n..m).all(|i| x.l[m] < x.l[i]) && (m + 1..=k).all(|i| x.l[m] <= x.l[i]) { lows.push(m) }
+            if (m - n..m).all(|i| x.h[m] > x.h[i]) && (m + 1..=k).all(|i| x.h[m] >= x.h[i]) { highs.push(m) }
+        }
+        if pos.is_some() || k + 1 < from.max(4) || k >= to || lows.len() < 2 || highs.len() < 2 { continue; }
+        let (l1, l0) = (lows[lows.len() - 1], lows[lows.len() - 2]);
+        let (h1, h0) = (highs[highs.len() - 1], highs[highs.len() - 2]);
+        let d = if x.l[l1] > x.l[l0] && x.h[h1] > x.h[h0] { 1.0 } else if x.l[l1] < x.l[l0] && x.h[h1] < x.h[h0] { -1.0 } else { continue };
+        let (j, start, far): (usize, f64, &[f64]) = if d > 0.0 { (l1, x.l[l1], &x.h) } else { (h1, x.h[h1], &x.l) };
+        if used == (d, j) { continue; }
+        let e = (j + 1..=k).fold(j, |a, i| if d * (far[i] - far[a]) > 0.0 { i } else { a });
+        if e == j { continue; }
+        let ext = far[e];
+        let fep = ext - 0.618 * (ext - start);
+        if (e..=k).any(|i| d * (x.c[i] - fep) < 0.0) { continue; }
+        let turned = (e + 1..=k).any(|i| d * (far[i] - far[i - 1]) > 0.0);
+        let aep = (k - 3..=k).map(|i| if d > 0.0 { x.l[i] } else { x.h[i] }).sum::<f64>() / 4.0;
+        let level = if turned && d * (aep - fep) > 0.0 && d * (ext - aep) > 0.0 { aep } else { fep };
+        order = Some((d, level, fep, j));
+    }
+    if let Some((d, e, px, _)) = pos {
+        let mut t = day_trade(d, e, px, to, x.c[to], "open", "limit", true);
+        t.signal_i = to;
+        out.push(t);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -110,9 +326,45 @@ mod tests {
     }
 
     #[test]
+    fn inner_envelope_buys_the_way_back_and_leaves_at_the_far_line() {
+        // range 100-200 in ten bars: inner lines 114.6 and 185.4, half way 150
+        let mut v = vec![(150., 200., 100., 150.); 10];
+        v.push((130., 135., 110., 130.)); // bar 11 dips below 114.6
+        v.push((120., 130., 112., 125.)); // opens above 115.6: filled at the open
+        v.push((130., 160., 128., 155.)); // half way: stop to 128
+        v.push((160., 190., 150., 180.)); // far line
+        let r = rows(&v);
+        let t_ = inner_envelope(&Ctx::new(&r, &r, &[]), 0, 13, &|_| 1.0, false);
+        assert_eq!(t_.iter().map(t).collect::<Vec<_>>(), vec![(1.0, 11, 120., 13, 185.4, 13)]);
+    }
+
+    #[test]
+    fn weekly_segment_follows_the_smoothed_line_and_percent_d_is_a_three_day_mean() {
+        // 40 one-day weeks: flat, then rising
+        let mut r = rows(&(0..40).map(|i| { let c = if i < 31 { 100. } else { 100. + (i - 30) as f64 }; (c, c + 1., c - 1., c) }).collect::<Vec<_>>());
+        for (i, row) in r.iter_mut().enumerate() { row.date = format!("{}-{:02}-{:02}", 2000 + i / 12, i % 12 + 1, 3); }
+        let x = Ctx::new(&r, &r, &[]);
+        let s = segments(&x, 39);
+        assert_eq!((s[28], s[29], s[31], s[39]), (0, 0, 1, 1));
+        assert!((percent_d(&x)[10] - 50.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn trend_buys_the_retracement_and_scratches_on_a_close_beyond_it() {
+        // highs 13, 15 and lows 11, 12 rise; leg 12 to 18, 0.618 point 14.292
+        let r = rows(&[(10.5, 11., 10., 10.5), (12.5, 13., 12., 12.5), (11.5, 12., 11., 11.5), (13.5, 15., 13., 14.5), (13., 14., 12., 12.5),
+            (15., 18., 14., 17.), (16., 16.5, 14., 15.), (14., 15., 12.5, 13.), (13.5, 14., 13., 13.5)]);
+        let v = trend(&Ctx::new(&r, &r, &[]), 0, 8, 1);
+        assert_eq!(v.len(), 1);
+        let (d, e, px, j, out, s) = t(&v[0]);
+        assert_eq!((d, e, j, out, s), (1.0, 6, 8, 13.5, 7));
+        assert!((px - 14.292).abs() < 1e-9);
+    }
+
+    #[test]
     fn both_cards_run_with_their_own_default_params() {
         let r = rows(&[(10., 11., 9., 10.); 12]);
-        for id in ["jr_tbtb_double_cross", "jr_tbtb_second_side"] {
+        for id in ["jr_tbtb_double_cross", "jr_tbtb_second_side", "jr_tbtb_inner_envelope", "jr_tbtb_three_test", "jr_tbtb_trend"] {
             let p = super::super::params(id).unwrap().iter().map(|d| (d.key.into(), d.def)).collect();
             assert!(super::super::run(id, &Ctx::new(&r, &r, &[]), 0, 11, &p).is_some(), "{id}");
         }
