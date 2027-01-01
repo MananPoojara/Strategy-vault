@@ -651,23 +651,23 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "fgsmc_stoch_pullback" => { // lane K1 (R4 #1192)
             let (n, recent) = (ni("n", 14.), ni("recent", 63.));
-            // rounded so that an exact tie (%K = %D, %K = 20) is not decided by float noise
-            let tie = |v: f64| (v * 1e9).round() / 1e9;
             let k: Vec<f64> = (0..c.len()).map(|i| {
                 if i + 1 < n { return f64::NAN; }
                 let (hh, ll) = (h[i + 1 - n..=i].iter().fold(f64::MIN, |a, &z| a.max(z)), l[i + 1 - n..=i].iter().fold(f64::MAX, |a, &z| a.min(z)));
-                if hh > ll { tie(100. * (c[i] - ll) / (hh - ll)) } else { f64::NAN }
+                if hh > ll { 100. * (c[i] - ll) / (hh - ll) } else { f64::NAN }
             }).collect();
-            let d: Vec<f64> = (0..c.len()).map(|i| if i >= 2 { tie((k[i] + k[i - 1] + k[i - 2]) / 3.) } else { f64::NAN }).collect();
+            let d: Vec<f64> = (0..c.len()).map(|i| if i >= 2 { (k[i] + k[i - 1] + k[i - 2]) / 3. } else { f64::NAN }).collect();
             let ma = sma(c, 200);
+            // above by more than float noise, so that an exact tie (%K = %D, %K = 20) counts as a tie
+            let gt = |a: f64, b: f64| a > b + 1e-9;
             let mut support = f64::NAN;
             for i in from.max(251)..to {
                 if cur.is_some() {
-                    let why = if c[i] < support { "closed below the entry support · next open" } else if k[i] < d[i] && k[i - 1] >= d[i - 1] && k[i - 1] > 80. { "stochastics turned down · next open" } else { continue };
+                    let why = if c[i] < support { "closed below the entry support · next open" } else if gt(d[i], k[i]) && d[i - 1].is_finite() && !gt(d[i - 1], k[i - 1]) && gt(k[i - 1], 80.) { "stochastics turned down · next open" } else { continue };
                     close(cur.take().unwrap(), i + 1, o[i + 1], i, why, &mut out);
                     continue;
                 }
-                if !(k[i] > d[i] && k[i - 1] <= d[i - 1] && k[i - 1] < 20.) { continue; }
+                if !(gt(k[i], d[i]) && d[i - 1].is_finite() && !gt(k[i - 1], d[i - 1]) && gt(20., k[i - 1])) { continue; }
                 // the latest bar holding the 52-week high
                 let j = (i - 251..=i).fold(i - 251, |a, z| if h[z] >= h[a] { z } else { a });
                 if j == i || i - j > recent || !(j..=i).all(|z| c[z] > ma[z]) { continue; }
