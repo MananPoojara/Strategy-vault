@@ -25,7 +25,7 @@ const N_THIRD: &str = "Unstated choices (2): (1) a reversal day makes a new 20-d
 const N_OI: &str = "Unstated choices (3): (1) the price trend is the close against the close 20 days before; (2) open interest is rising or falling against its value 20 days before; (3) the position is closed when open interest stops rising. Rules 5 and 6 (trading ranges) are not run: the range is not defined. Open interest = all NSE futures on the index, a day's figure is used from the next open. Expiry days lower open interest.";
 const N_DAY: &str = "Unstated choice (1): the author trades only days he judges to be trending; every day is traded. Bars of 18 minutes (his choice; 15 to 45 allowed), 23 and 30 bar simple averages and a 9 bar RSI that run on across days. A set-up bar is the first close above both averages after a close below both; the buy stop is one tick above its high and holds to the end of that day or until the opposite set-up (mirror for sales). RSI is read on the set-up bar. The opposite signal is the first stop; his 4%-of-equity cap is position sizing and is not run. When one minute reaches both the entry and the stop, the stop is taken.";
 const N_STRONG: &str = "Unstated choices (4): (1) strength is the percent change; (2) over 20 days; (3) each market's own trend is its close against its 20-day average; (4) the position is closed when the market is no longer the stronger (weaker) or its trend turns. Gold and silver, the book's pair: each market is traded on its own card, long as the stronger, short as the weaker. Signals at the close, filled at the next close. Changes are measured on the back-adjusted series against the unadjusted price.";
-const N_ROUND: &str = "Unstated choices (3): (1) significant numbers are steps of one tenth of the price's power of ten (400, 410; 22,000, 23,000); (2) the book's example as shares of the number: buy stop 0.25% above (401), protective stop 1% below (396), mirrored for sales; (3) held until the protective stop or the opposite order fills. Run on indices and funds, where the round number is the traded price (futures here are back-adjusted). When one day reaches both orders the sale is taken.";
+const N_ROUND: &str = "Unstated choices (3): (1) significant numbers are steps of one tenth of the price's power of ten (400, 410; 22,000, 23,000); (2) the book's example as shares of the number: buy stop 0.25% above (401), protective stop 1% below (396), mirrored for sales; (3) held until the protective stop or the opposite order fills. On futures the number is read on the unadjusted price of the day before. When one day reaches both orders the sale is taken.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, needs_series: &'static [&'static str], rules, notes| StrategyDef {
@@ -226,11 +226,14 @@ fn round_level(p: f64, up: bool) -> f64 {
 fn round_number(x: &Ctx, from: usize, to: usize, off: f64, stop: f64) -> Vec<Trade> {
     let mut pos = Book::new();
     let mut guard = 0.;
+    // futures bars are back-adjusted: the round number is read on the traded (unadjusted) price
+    let raw = crate::futures::ctx_market(x).and_then(|_| x.series("RAW.Close"));
     for t in from.max(1)..=to {
-        let p = x.c[t - 1];
+        let shift = raw.map_or(0., |r| r[t - 1] - x.c[t - 1]);
+        let p = x.c[t - 1] + shift;
         if !(p > 0.) { continue; }
         let (up, dn) = (round_level(p, true), round_level(p, false));
-        let (buy, sell) = (up * (1. + off), dn * (1. - off));
+        let (buy, sell) = (up * (1. + off) - shift, dn * (1. - off) - shift);
         let held = pos.side();
         if held != 0. {
             if let Some(px) = hit(x, t, held, guard, true) { pos.exit(t, px, "Stop"); }
@@ -239,10 +242,10 @@ fn round_number(x: &Ctx, from: usize, to: usize, off: f64, stop: f64) -> Vec<Tra
         // the sale first: on a day that reaches both orders the order within the day is unknown
         if x.l[t] <= sell && pos.side() >= 0. && held >= 0. {
             pos.enter(-1., t, x.o[t].min(sell), "stop");
-            guard = dn * (1. + stop);
+            guard = dn * (1. + stop) - shift;
         } else if x.h[t] >= buy && pos.side() <= 0. && held <= 0. {
             pos.enter(1., t, x.o[t].max(buy), "stop");
-            guard = up * (1. - stop);
+            guard = up * (1. - stop) - shift;
         }
     }
     pos.done(to, x.c[to])
