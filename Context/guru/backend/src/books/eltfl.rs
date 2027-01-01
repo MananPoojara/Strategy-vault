@@ -3,6 +3,8 @@
 //! Source, extraction and verification: library/eltfl/README.md. Uses the helpers in books/elcim.rs.
 use super::elcim::{ema, falling, force, macd_hist, rising, simulate, tick, weekly, Entry, Protect, Rules};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::intraday::{day_trade, filled, Bar1};
+use crate::intraday_ep::{day_bars, BarN, Fill};
 
 pub const BOOK: &str = "eltfl";
 /// Elder author review (23 Oct 2026, authors/elder/admission/SOURCE-CONTRACT.md): admitted on indices, ETFs and stocks.
@@ -143,6 +145,10 @@ const CLIMAX_RETEST: &[&str] = &[
     "F|Low volume = at least 25 percent below the average of the past two weeks (p.171).",
     "X|Back at the top of the rally that followed the climax. No stop is printed.",
 ];
+const GAP_DAY: &[&str] = &[
+    "E|\"Savvy day-traders tend to sell short higher openings and buy lower openings\", \"only after indicators tell you that the force behind the opening gap has been spent\" (p.101)",
+    "X|S&P 500 futures that open higher \"almost always sink during the day and touch their previous day's high\"; lower openings rally to the previous day's low (p.101)",
+];
 const CHANNEL_RETURN: &[&str] = &[
     "E|\"It is normal for the market to return to its moving average after an upside penetration, offering an excellent buying opportunity.\" (p.250, Appel) Downtrends mirrored.",
     "X|\"Sell your long position when the market returns to the top of the channel.\" (p.250) No stop is printed.",
@@ -280,6 +286,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "p.105. Book prints no test results. Three unstated choices: the pattern as in the head-and-shoulders card; the breakout is a close beyond the head, traded at the next open; slightly below the top of the head is one tick. Only the stop closes the trade."),
         d("eltfl_climax_retest", "Buy the quiet retest of a climax bottom", "Sec 32 · Volume", "Long", Live, true, CLIMAX_RETEST,
           "p.171. Book prints no test results. Three unstated choices: new low and new volume high = of the past 20 days; a retest is a later day back down to the climax day's high or lower, in at the next open; out at the highest high between the climax and the retest. No stop is printed. Needs real volume."),
+        d("eltfl_gap_day", "Day trade: fade the opening gap once its momentum turns, out at the previous day's high or low", "Day trading", "Long/Short", Live, false, GAP_DAY,
+          "p.101, written for S&P 500 futures; run on SPY 1-minute bars. Printed: a gap is an opening outside the previous day's range; sell a higher opening and buy a lower one, only after indicators show its force is spent; the gap closes when price touches the previous day's high (low). Three unstated choices: 'force spent' is the first tick of the 5-minute MACD-Histogram (12, 26, 9) against the gap; entry at the open of the next 5-minute bar (no trade if the gap has closed by then); no stop is printed and none is added, so a trade that does not reach its target leaves at the day's last price. Book prints no result."),
         d("eltfl_channel_return", "Buy the return to the average after a channel breakout", "Sec 45 · Channels", "Long/Short", Live, false, CHANNEL_RETURN,
           "p.250. Book prints no test results. Three unstated choices: sharply rising = the 13-day EMA is above its value 5 days earlier; a penetration is a high above the upper line; the order waits at the previous day's average until the average stops rising. The channel holds 95 percent of the past 100 days. No stop is printed."),
         d("eltfl_elderray", "Elder-ray stand-alone", "Sec 41 · Elder-ray", "Long/Short", NotTestable(minor),
@@ -326,6 +334,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "eltfl_hs_failed" => ("el_patterns", "Elder chart patterns", "Failed head and shoulders"),
         "eltfl_climax_retest" => ("el_volume", "Elder Volume", "Climax retest"),
         "eltfl_channel_return" => ("el_channel", "Elder channels", "Return to the average"),
+        "eltfl_gap_day" => ("el_daytrade", "Elder day trade", "Fade the opening gap"),
         "eltfl_channels" => ("el_channel", "Elder channels", "Buy below the average"),
         "eltfl_sroc" | "eltfl_sroc_short" => ("eltfl_sroc", "Smoothed Rate of Change", if id == "eltfl_sroc" { "Long" } else { "Short (not testable)" }),
         "eltfl_elderray" | "eltfl_indicator_signals" | "eltfl_parabolic" => ("eltfl_tools", "Elder indicator signals", "Not testable"),
@@ -443,6 +452,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "eltfl_ad_div" => Some(vec![p("k", "Bars on each side of a price low or high", 2., 1., 5., 1.)]),
         "eltfl_head_shoulders" | "eltfl_hs_failed" => Some(vec![p("k", "Bars on each side of a peak or trough", 2., 1., 5., 1.)]),
         "eltfl_climax_retest" => Some(vec![p("days", "Days for the new low and the new volume high", 20., 10., 60., 5.)]),
+        "eltfl_gap_day" => Some(vec![]),
         "eltfl_channel_return" => Some(vec![
             p("ema", "Average days", 13., 5., 50., 1.),
             p("fit", "Days the channel width is fitted on", 100., 50., 200., 10.),
@@ -1189,6 +1199,41 @@ fn ema_dip(x: &Ctx, from: usize, to: usize, n: usize, near: f64, off: f64) -> Ve
     pos.done(to, x.c[to])
 }
 
+/// p.101: fade an opening outside yesterday's range after the 5-minute MACD-Histogram ticks against it; target yesterday's high or low.
+fn gap_day(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut past: Vec<f64> = vec![]; // five-minute closes of the sessions before
+    for i in from.saturating_sub(10)..=to {
+        let Some((_, _, m, b)) = day_bars(x, i, 5) else { continue };
+        if i >= from.max(1) && past.len() >= 300 { out.extend(gap_day_trade(x, i, &m, &b, &past)) }
+        past.extend(b.iter().map(|z| z.c));
+        past.drain(..past.len().saturating_sub(300));
+    }
+    out
+}
+
+fn gap_day_trade(x: &Ctx, i: usize, m: &[Bar1], b: &[BarN], past: &[f64]) -> Option<Trade> {
+    let o = m[0].o;
+    let (d, level) = if o > x.h[i - 1] { (-1.0, x.h[i - 1]) } else if o < x.l[i - 1] { (1.0, x.l[i - 1]) } else { return None };
+    let mut c = past.to_vec();
+    c.extend(b.iter().map(|z| z.c));
+    let hist = macd_hist(&c, 12, 26, 9);
+    let j = (1..b.len().saturating_sub(1)).find(|&j| d * (hist[past.len() + j] - hist[past.len() + j - 1]) > 0.0)?;
+    let k = b[j + 1].a;
+    let reached = |q: &Bar1| if d < 0.0 { q.l <= level } else { q.h >= level };
+    let (q0, ep) = (&m[k], m[k].o);
+    // the gap already closed before the entry
+    if m[..k].iter().any(reached) || d * (level - ep) <= 0.0 { return None; }
+    let (xm, xp, xf, why) = match m[k..].iter().find(|q| reached(q)) {
+        Some(q) => {
+            let px = if d < 0.0 { q.o.min(level) } else { q.o.max(level) };
+            (q.m, px, Fill::level(q, px), "gap closed")
+        }
+        None => { let q = &m[m.len() - 1]; (q.m, q.c, Fill::Close, "end of day") }
+    };
+    Some(filled(&x.r[i].ticker, day_trade(d, i, ep, i, xp, why, "market", false), (q0.m, Fill::Open), (xm, xf)))
+}
+
 fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if super::elcim::validate_with(&schema, p).is_some() || from > to || to >= x.c.len() {
@@ -1327,6 +1372,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "eltfl_hs_failed" => Some(hs_failed(x, from, to, u("k"), tick(x))),
         "eltfl_climax_retest" => Some(climax_retest(x, from, to, u("days"))),
         "eltfl_channel_return" => Some(channel_return(x, from, to, u("ema"), u("fit"), g("cover"), u("slope"))),
+        "eltfl_gap_day" => Some(gap_day(x, from, to)),
         "eltfl_sroc" => {
             let e = ema(&x.c, u("ema"));
             let n = u("roc");
