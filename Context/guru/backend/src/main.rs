@@ -2585,6 +2585,7 @@ fn main() {
         extra.entry(("*".into(), books::kmtld::MDM_STATE.into())).or_insert_with(|| spy.iter().zip(books::kmtld::state_series(spy)).map(|(r, f)| (r.date.clone(), f)).collect());
     }
     for (k, m) in books::mptae::breadth(data) { extra.entry(("*".into(), k.into())).or_insert(m); } // Pring p.592-595, p.714-715
+    if let Ok(r) = baskets.adjusted_rows("basket:us_sp500_past:INTC") { extra.entry(("*".into(), books::kbttm::INTC.into())).or_insert_with(|| r.iter().map(|r| (r.date.clone(), r.close)).collect()); } // lane K4: kbttm_pilot signal 4
     for (k,m) in books::kdta::stock_series(&baskets) {extra.entry(("*".into(),k.into())).or_insert(m);} // lane K5: Kirkpatrick p.164-169, S&P 500 stock-group breadth
     if let Some(m)=books::pnf::pct_above_series(&baskets) {extra.entry(("*".into(),books::pnf::PCT.into())).or_insert(m);} // lane K2: percent of S&P 500 members above 10 weeks
     for (k,m) in books::pnf::bullish_series(&baskets) {extra.entry(("*".into(),k)).or_insert(m);}

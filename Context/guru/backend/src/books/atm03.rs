@@ -356,7 +356,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let tick = || p("tick", "'One cent' / one tick added to the stop (price units)", 0.01, 0., 1., 0.01);
     Some(match id {
-        "atm03_bb60" => vec![p("n", "Bollinger lookback", 60., 10., 200., 5.), p("k", "Standard deviations", 2., 0.5, 4., 0.25)],
+        "atm03_bb60" => vec![p("n", "Bollinger lookback", 60., 10., 200., 5.), p("k", "Standard deviations", 2., 0.5, 4., 0.25),
+            p("tick", "1 = Kedrick Brown's form (Trend Trading PDF p.105): long only, stops one cent beyond the bands of the previous close", 0., 0., 1., 1.), p("fixed", "Brown form only: extra fixed stop, % below entry (0 = off; no size is printed)", 0., 0., 30., 0.5)],
         "atm03_pullback6" => vec![p("pct", "Limit % below the close", 6., 1., 15., 0.5)],
         "atm03_pullback_fut" => vec![p("drop", "Close-to-close drop %", 4., 1., 10., 0.5), p("target", "Profit % (on the close)", 5., 1., 15., 0.5), p("stop", "Stop-loss %", 5., 1., 15., 0.5)],
         "atm03_tpe" | "atm03_tpe_ls" => vec![p("ma", "Trend SMA", 100., 25., 200., 25.), p("atr_n", "ATR length", 10., 5., 30., 1.), p("atr_k", "ATR multiple", 4., 1., 8., 0.5), p("target", "Profit % (on the close)", 5., 1., 15., 0.5)],
@@ -401,6 +402,19 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     Some(match id {
         "atm03_shirley" => shirley(x, from, to, g("stop"), g("floor"), g("off"), g("once") >= 0.5).0, // lane K75
+        "atm03_bb60" if g("tick") >= 0.5 => {
+            let (m, sd, k, keep) = (sma(c, u("n")), stdev(c, u("n")), g("k"), 1. - g("fixed") / 100.);
+            let (mut out, mut cur) = (vec![], None::<Trade>);
+            for i in from.max(1)..=to {
+                let (up, dn) = (m[i - 1] + k * sd[i - 1] + 0.01, m[i - 1] - k * sd[i - 1] - 0.01);
+                if let Some(t) = cur.take() {
+                    let lvl = if g("fixed") > 0. { dn.max(t.legs[0].px * keep) } else { dn };
+                    if x.l[i] <= lvl { out.push(done(t, i, o[i].min(lvl), i, "stop below the lower band or the fixed stop")); } else { cur = Some(t); }
+                } else if x.h[i] >= up { cur = Some(new_trade(1., i, o[i].max(up), "stop")); }
+            }
+            finish(&mut out, cur, x, to);
+            out
+        }
         "atm03_bb60" => {
             let (m, sd, k) = (sma(c, u("n")), stdev(c, u("n")), g("k"));
             by_open(x, from, to, |i, _, _| {
