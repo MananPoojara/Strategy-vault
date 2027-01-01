@@ -50,7 +50,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 /// Equal-money purchases never sold. The engine carries one open position, so N purchases are N legs of weight 1/N:
 /// its return is value / money invested - 1.
-fn accumulate(x: &Ctx, buys: &[usize]) -> Option<Trade> {
+pub(crate) fn accumulate(x: &Ctx, buys: &[usize]) -> Option<Trade> {
     let &first = buys.first()?;
     let mut t = new_trade(1.0, first, x.c[first], "close", first);
     t.legs = buys.iter().map(|&i| Leg { i, px: x.c[i], w: 1.0 / buys.len() as f64 }).collect();

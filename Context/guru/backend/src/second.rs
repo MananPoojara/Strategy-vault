@@ -143,6 +143,9 @@ fn legacy(x: &Ctx) -> Vec<(String, &'static str, Kind)> {
     if us && x.native_market.is_none() && matches!(t, "SPY" | "DIA") { // Gary Smith cards (lane K1, R4 #1211): Dow, S&P, Nasdaq 100, Russell closes
         for s in ["DIA", "SPY", "QQQ", "IWM"] { v.push((format!("GSFL.{s}"), s, Kind::Close)); }
     }
+    if us && x.native_market.is_none() && crate::books::gsfl::SECTORS.contains(&t) { // Gary Smith sector cards
+        for s in crate::books::gsfl::SECTORS { v.push((format!("GSFL.{s}"), s, Kind::Close)); }
+    }
     if let Some(p) = parent(x) { v.push(("STR_DATA2".into(), p, Kind::Close)); }
     if let Some(b) = benchmark(x) { v.push(("BENCH_HV100".into(), b, Kind::Hv100)); } // prap1: HV of the S&P 500 symbol's own bars (AFL)
     if let Some(b) = benchmark(x) { // K52 cards (#223): the benchmark's own fields, carried (TradeStation Data2 / MetaStock Security())

@@ -8,6 +8,7 @@ use crate::intraday::{day_trade, session_open, Bar1};
 pub const BOOK: &str = "gsfl";
 const ID: &str = "gsfl_mtorb";
 const REF_PX: f64 = 1300.;
+pub const SECTORS: [&str; 9] = ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#364/#380) + 4 counted unstated choices (#339/#400)] The book trades the S&P 500 futures day session in 1996-1998 and prints the Futures Truth result of the system (264 trades, 43.2% winners, average trade $367 after $100 costs, 1996-1998); this card runs SPY (the tradable S&P 500 ETF) one-minute bars from 2000, as the labelled ETF application of the futures rule (R4 #340; a cash index cannot substitute for futures prices, so SPX is not offered); the printed 1996-1998 figures cannot be reproduced and are not compared. (1) The '300-point stop' is Futures Truth's S&P convention of hundredths of an index point (300 = 3.00 index points, $1,500 at $500 a point; consistent with the printed average win of $1,765), carried price-relative: stop = 3.00 x previous close / 1,300 (the 1998 S&P level; SPY is about a tenth of the index, so the ratio is kept). (2) 'Average true range of the past 10 trading days' = the simple mean of the ten daily true ranges before the day, each = max(high, previous close) - min(low, previous close) (the book's definition, p.211). (3) The reversal: each side can be entered once a day by its stop level (buy stop at open + 30% ATR, sell stop at open - 60% ATR); after a stop-out the opposite side can still be entered when its level is touched; a minute that touches both levels with no position = no trade. (4) Same-minute stop-and-reverse is not taken: after a stop-out inside a minute the opposite side is looked for from the NEXT minute (documented, conservative). Session open = the first one-minute bar's open; fills at the level or at the minute's open when it opened through; stop before level in one minute = the stop; the position is closed at the last minute's close. Mondays and Tuesdays only (calendar weekday of the date); no costs.";
 
@@ -36,6 +37,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("gsfl_quarter_end", "Small caps over the last trading day of the quarter", "Long", &[],
             &["F|IWM only", "E|\"long small-cap growth on the last trading day of each quarter\", bought the day before (What Works in Online Trading pdf p.126; How I Trade p.114)", "X|out on the close of the last trading day of the quarter (p.114)"],
             "1 unstated choice: IWM stands for the small-cap growth fund. Option two=1 buys two days before the last day (How I Trade p.114 calls it best). IWM data starts May 2000, so the ten quarters to March 1999 in the book were not checked. Runs on IWM only."),
+        d("gsfl_thanksgiving_sector", "Friday before Thanksgiving: the strongest sector near its 52-week high, sell the fifth day of January", "Long", &[],
+            &["F|sector ETFs XLB XLE XLF XLI XLK XLP XLU XLV XLY", "E|\"buy a fund on the Friday before Thanksgiving that is trading at or near its 52-week highs and has had strong momentum over the prior four weeks\" (pdf p.165)", "X|out on the fifth trading day of January (pdf p.165)"],
+            "4 unstated choices: (1) near the high = within 2% of the highest close of 252 days; (2) one sector, the strongest of those near their high over 20 days; (3) fill at Friday's close; (4) out at the fifth January day, the earliest the book names (it says not to hurry). Sector ETFs stand in for sector funds (declared). Trades only the ETF that wins: run it on each of the nine."),
+        d("gsfl_january_sector", "January barometer: the strongest sector of the first six days, held four months", "Long", &[],
+            &["F|sector ETFs XLB XLE XLF XLI XLK XLP XLU XLV XLY", "E|\"invested in the sector that shows the most momentum (percentage gain) over the first five to seven trading days of the new year\" (pdf p.163)", "X|held two to six months (pdf p.163)"],
+            "3 unstated choices: (1) 6 days (book 5 to 7); (2) held 4 months (book 2 to 6); (3) fill at the sixth day's close. Sector ETFs stand in for sector funds (declared); the picks the book prints for 1994-1999 are mostly older than these ETFs. Trades only the ETF that wins: run it on each of the nine."),
         d("gsfl_eqpcr_75", "CBOE equity-only put/call ratio 0.75 or higher: buy for one year", "Long/Short", &["CBOE_EQ_PCR"],
             &["F|SPY only", "E|\"In its entire history ... only 11 times that the daily equity-only put/call ratio has hit .75 or higher ... one year out. Factoring out multiple signals ... within 30 days of each other\" (p.83)", "X|out after one year (p.83)"],
             "2 unstated choices: (1) fill at the signal day's close; (2) \"one year out\" = the first close a calendar year later. SPY stands for the S&P 500. Ratio data is held 2003-10 to 2019-10, so none of the printed signals can be checked, and 0.75 is reached far more often than in the book (11 times in the whole history it quotes; 626 of 3967 days held from 2004 on). Option levels=1: buy at 0.90 or more, sell short below 0.40 (Fosback levels quoted by Ford, Trade Like a Pro, pdf p.222-223). Runs on SPY only."),
@@ -46,20 +53,21 @@ fn d(id: &'static str, name: &'static str, dir: &'static str, needs_series: &'st
     StrategyDef { id, name, group: "Momentum patterns", session: 0, dir, status: Status::Live, needs_volume: false, needs_vix: false, needs_series, book: BOOK, rules, notes, claim: None }
 }
 
-/// The tradable instrument each daily card runs on.
-pub fn home(id: &str) -> Option<&'static str> {
-    match id { "gsfl_vbottom" | "gsfl_late_surge" | "gsfl_eqpcr_75" => Some("SPY"), "gsfl_friday" | "gsfl_monday_break" => Some("DIA"), "gsfl_quarter_end" => Some("IWM"), _ => None }
+/// The tradable instruments each daily card runs on.
+pub fn home(id: &str) -> Option<&'static [&'static str]> {
+    match id { "gsfl_vbottom" | "gsfl_late_surge" | "gsfl_eqpcr_75" => Some(&["SPY"]), "gsfl_friday" | "gsfl_monday_break" => Some(&["DIA"]), "gsfl_quarter_end" => Some(&["IWM"]),
+        "gsfl_thanksgiving_sector" | "gsfl_january_sector" => Some(&SECTORS), _ => None }
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { 
     let (label, m) = match id {
         ID => ("Smith S&P day trade system", "Monday/Tuesday opening range breakout"),
         "gsfl_vbottom" => ("Smith V-bottom", "close"), "gsfl_late_surge" => ("Smith late-day surge", "close"), "gsfl_friday" => ("Smith Friday strength", "close"),
-        "gsfl_monday_break" => ("Smith Monday momentum break", "close"), "gsfl_quarter_end" => ("Smith quarter-end small caps", "close"), "gsfl_eqpcr_75" => ("Smith put/call 0.75", "close"),
+        "gsfl_monday_break" => ("Smith Monday momentum break", "close"), "gsfl_quarter_end" => ("Smith quarter-end small caps", "close"), "gsfl_thanksgiving_sector" => ("Smith Thanksgiving sector", "close"), "gsfl_january_sector" => ("Smith January sector", "close"), "gsfl_eqpcr_75" => ("Smith put/call 0.75", "close"),
         _ => return None,
     };
     Some((if id == ID { "gsfl" } else { family(id) }, label, m))
 }
-fn family(id: &str) -> &'static str { match id { "gsfl_vbottom" => "gsfl_vbottom", "gsfl_late_surge" => "gsfl_late_surge", "gsfl_friday" => "gsfl_friday", "gsfl_monday_break" => "gsfl_monday_break", "gsfl_quarter_end" => "gsfl_quarter_end", _ => "gsfl_eqpcr_75" } }
+fn family(id: &str) -> &'static str { match id { "gsfl_vbottom" => "gsfl_vbottom", "gsfl_late_surge" => "gsfl_late_surge", "gsfl_friday" => "gsfl_friday", "gsfl_thanksgiving_sector" => "gsfl_thanksgiving_sector", "gsfl_january_sector" => "gsfl_january_sector", "gsfl_monday_break" => "gsfl_monday_break", "gsfl_quarter_end" => "gsfl_quarter_end", _ => "gsfl_eqpcr_75" } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if home(id).is_some() {
@@ -69,9 +77,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             "gsfl_friday" => vec![p("up", "Both up at least, percent", 0.75, 0.25, 2.0, 0.25)],
             "gsfl_monday_break" => vec![p("fall", "Friday down at least, percent", 1.5, 0.5, 3.0, 0.25)],
             "gsfl_quarter_end" => vec![p("two", "1 = buy two days before the last day", 0., 0., 1., 1.)],
+            "gsfl_thanksgiving_sector" => vec![p("near", "Within this many percent of the 52-week high (book: at or near)", 2., 0., 5., 1.)],
+            "gsfl_january_sector" => vec![p("days", "First trading days of the year (book 5 to 7)", 6., 5., 7., 1.), p("months", "Months held (book 2 to 6)", 4., 2., 6., 1.)],
             _ => vec![p("levels", "0 = buy at 0.75; 1 = buy at 0.90, sell short below 0.40", 0., 0., 1., 1.)],
         };
-        if !matches!(id, "gsfl_quarter_end" | "gsfl_eqpcr_75") {
+        if momentum(id) {
             v.push(p("off", "Out on this reaction from the highest close, percent (book 3 to 4)", 3.5, 3., 4., 0.5));
             v.push(p("scale", "1 = start with a third, add a third at +1% and +2%", 0., 0., 1., 1.));
             v.push(p("selling_day", "1 = sell half on a true selling day, the rest on a second within a week", 0., 0., 1., 1.));
@@ -79,9 +89,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         return Some(v);
     }
     if id != ID { return None; }
-    Some(vec![p("up", "Long trigger, share of ATR(10) above the open (printed 0.30)", 0.30, 0.1, 1.0, 0.05), p("dn", "Short trigger, share of ATR(10) below the open (printed 0.60)", 0.60, 0.1, 1.0, 0.05),
+    Some(vec![p("pruitt", "1 = Pruitt: every weekday, plus entries on a retracement from 75% to 25% of the prior true range around the pivot", 0., 0., 1., 1.), p("up", "Long trigger, share of ATR(10) above the open (printed 0.30)", 0.30, 0.1, 1.0, 0.05), p("dn", "Short trigger, share of ATR(10) below the open (printed 0.60)", 0.60, 0.1, 1.0, 0.05),
               p("stop", "Stop in index points at 1,300 (printed 300 hundredths = 3.00)", 3., 1., 8., 0.5)])
 }
+
+/// the cards that share the momentum exit and its options
+fn momentum(id: &str) -> bool { matches!(id, "gsfl_vbottom" | "gsfl_late_surge" | "gsfl_friday" | "gsfl_monday_break") }
 
 /// day of week of a YYYY-MM-DD date, 0 = Monday
 fn weekday(d: &str) -> Option<u32> {
@@ -100,9 +113,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (u, dn, sp) = (g("up", 0.30), g("dn", 0.60), g("stop", 3.));
     let Some(mm) = x.minutes else { return Some(vec![]) };
     let mut out = Vec::new();
+    let pruitt = g("pruitt", 0.) == 1.;
     for i in from.max(11)..=to {
         let (date, ticker) = (&x.r[i].date, &x.r[i].ticker);
-        if !matches!(weekday(date), Some(0) | Some(1)) { continue; }
+        if !pruitt && !matches!(weekday(date), Some(0) | Some(1)) { continue; }
         let Some(day) = mm.day(date) else { continue };
         let open = session_open(ticker, date);
         let m: Vec<Bar1> = day.into_iter().filter(|b| b.m >= open).collect();
@@ -112,10 +126,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (upl, dnl) = (o + u * atr, o - dn * atr);
         let stop_d = sp * x.c[i - 1] / REF_PX;
         let (mut long_done, mut short_done) = (false, false);
+        // Pruitt: trigger at the prior pivot +/- 75% of the prior true range, entry back at pivot +/- 25% (p.221)
+        let pivot = (x.h[i - 1] + x.l[i - 1] + x.c[i - 1]) / 3.;
+        let tr = x.h[i - 1].max(x.c[i - 2]) - x.l[i - 1].min(x.c[i - 2]);
+        let (mut armed_s, mut armed_l, mut re_long, mut re_short) = (false, false, false, false);
         let mut pos: Option<(f64, f64, f64)> = None; // (dir, entry, stop)
         let mut j = 0usize;
         while j < m.len() {
             let b = &m[j];
+            // a trigger counts from the next minute on: the order inside one minute is unknown
+            let (was_s, was_l) = (armed_s, armed_l);
+            armed_s |= pruitt && b.h >= pivot + 0.75 * tr;
+            armed_l |= pruitt && b.l <= pivot - 0.75 * tr;
             if let Some((d, ep, st)) = pos {
                 let hit = if d > 0. { b.l <= st } else { b.h >= st };
                 if hit {
@@ -130,6 +152,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if bu && bd { break; }
             if bu { long_done = true; let ep = b.o.max(upl); pos = Some((1., ep, ep - stop_d)); }
             else if bd { short_done = true; let ep = b.o.min(dnl); pos = Some((-1., ep, ep + stop_d)); }
+            else if was_l && !re_long && b.h >= pivot - 0.25 * tr { re_long = true; let ep = b.o.max(pivot - 0.25 * tr); pos = Some((1., ep, ep - stop_d)); }
+            else if was_s && !re_short && b.l <= pivot + 0.25 * tr { re_short = true; let ep = b.o.min(pivot + 0.25 * tr); pos = Some((-1., ep, ep + stop_d)); }
             // the entry minute: the stop is tested inside it as well
             if let Some((d, ep, st)) = pos {
                 if (d > 0. && b.l <= st) || (d < 0. && b.h >= st) {
@@ -155,6 +179,7 @@ fn daily(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let pcr = x.series("CBOE_EQ_PCR");
     let qqq = x.series("GSFL.QQQ");
     let mut counted: Option<usize> = None; // last put/call signal that counted
+    let sectors: Option<Vec<&[f64]>> = SECTORS.iter().map(|s| x.series(&format!("GSFL.{s}"))).collect();
     let signal = |i: usize, counted: &mut Option<usize>| -> f64 {
         let yes = match id {
             "gsfl_vbottom" => {
@@ -179,6 +204,19 @@ fn daily(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
                 // entry the day before the last trading day of a quarter (two=1: two days before)
                 let last = i + 1 + g("two", 0.) as usize;
                 last + 1 <= to && matches!(month(last), "03" | "06" | "09" | "12") && month(last + 1) != month(last)
+            }
+            "gsfl_thanksgiving_sector" => {
+                // Friday 16-22 November = the Friday before the fourth Thursday
+                let dom: u32 = x.r[i].date.get(8..10).and_then(|v| v.parse().ok()).unwrap_or(0);
+                month(i) == "11" && day(i) == Some(4) && (16..=22).contains(&dom) && i >= 251 && sectors.as_ref().is_some_and(|f| {
+                    let near = |s: &[f64]| s[i] >= s[i - 251..=i].iter().cloned().fold(f64::MIN, f64::max) * (1. - g("near", 2.) / 100.);
+                    let mom = |s: &[f64]| s[i] / s[i - 20] - 1.;
+                    near(c) && mom(c) > 0. && f.iter().all(|s| !near(s) || mom(s) <= mom(c))
+                })
+            }
+            "gsfl_january_sector" => {
+                let n = g("days", 6.) as usize;
+                i >= n && month(i) == "01" && month(i - n) == "12" && month(i + 1 - n) == "01" && sectors.as_ref().is_some_and(|f| f.iter().all(|s| s[i] / s[i - n] <= c[i] / c[i - n]))
             }
             "gsfl_eqpcr_75" => {
                 let Some(r) = pcr else { return 0. };
@@ -207,12 +245,20 @@ fn daily(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         let scale = g("scale", 0.) == 1.;
         let mut legs = vec![leg(i, e, if scale { 1. / 3. } else { 1. })];
         let (mut peak, mut done) = (e, None);
-        let sells = g("selling_day", 0.) == 1. && !matches!(id, "gsfl_quarter_end" | "gsfl_eqpcr_75");
+        let sells = g("selling_day", 0.) == 1. && momentum(id);
         let mut half: Option<usize> = None; // bar of the first true selling day
         for k in i + 1..=to {
             let why = match id {
                 "gsfl_quarter_end" => (k == i + 1 + g("two", 0.) as usize).then_some("last day of the quarter"),
                 "gsfl_eqpcr_75" => (days_between(&x.r[i].date, &x.r[k].date) >= 365).then_some("one year"),
+                // fifth trading day of January
+                "gsfl_thanksgiving_sector" => (k >= 5 && month(k - 4) == "01" && month(k - 5) == "12").then_some("fifth day of January"),
+                "gsfl_january_sector" => {
+                    let ym = |t: usize| { let d = &x.r[t].date; (d[0..4].parse::<i32>().unwrap_or(0) * 12 + d[5..7].parse::<i32>().unwrap_or(0), d[8..10].parse::<i32>().unwrap_or(0)) };
+                    let ((a, ad), (b, bd)) = (ym(i), ym(k));
+                    let m = g("months", 4.) as i32;
+                    (b - a > m || (b - a == m && bd >= ad)).then_some("months held")
+                }
                 _ => {
                     peak = peak.max(c[k]);
                     if k == i + 1 && c[k] <= e { Some("no follow-through") } else if c[k] <= peak * (1. - g("off", 3.5) / 100.) { Some("reaction from the high") } else { None }
