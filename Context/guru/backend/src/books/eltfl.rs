@@ -109,6 +109,7 @@ const EXHAUSTION_GAP: &[&str] = &[
 const HALF_BACK: &[&str] = &[
     "E|A market that rallies and retraces 50 percent of the move is bought there (p.192). Declines mirrored.",
     "X|Back at the top of the rally, or reversed by the opposite order.",
+    "F|p.192 describes what many traders do (\"Many traders watch price retracements ... traders try to add to long positions when the market retraces 50 percent\"); the author does not recommend it himself.",
 ];
 
 const ADX_WAKE: &[&str] = &[
@@ -456,7 +457,7 @@ fn diverge(x: &Ctx, from: usize, to: usize, ind: &[f64], k: usize, line: Option<
             pos.exit(t, if d * (x.o[t] - level) < 0.0 { x.o[t] } else { level }, "protective stop");
         }
         if t < to {
-            let off = stop.unwrap_or(0.0);
+            let off = x.dollars(t, stop.unwrap_or(0.0));
             pending = match (bull[t], bear[t]) {
                 (Some(low), None) => Some((1.0, low - off)),
                 (None, Some(high)) => Some((-1.0, -high + off)),
@@ -567,7 +568,7 @@ fn gap_fade(x: &Ctx, from: usize, to: usize, n: usize, trend: bool, tick: f64) -
             if (g..=t).any(|i| bot(i, d) <= edge) { return false; } // closed before it could be traded
             if top(t, d) > top(t - 1, d) { return true; }
             let ext = (g..=t).map(|i| top(i, d)).fold(f64::MIN, f64::max);
-            signal = Some((-d, d * ext + d * tick, d * edge));
+            signal = Some((-d, d * ext + d * x.dollars(t, tick), d * edge));
             false
         });
         if t < to { pending = signal; }
@@ -669,7 +670,7 @@ fn congestion_break(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, off: f6
         } else if pos.side() != 0.0 {
             let d = pos.side();
             if let Some((top, bot)) = area {
-                let new = if far_stop { if d > 0.0 { bot - off } else { top + off } } else { (top + bot) / 2.0 };
+                let new = if far_stop { if d > 0.0 { bot - x.dollars(t, off) } else { top + x.dollars(t, off) } } else { (top + bot) / 2.0 };
                 if d * (new - stop) > 0.0 && d * (x.c[t - 1] - new) > 0.0 { stop = new; }
             }
         }
@@ -681,7 +682,7 @@ fn congestion_break(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, off: f6
         if pos.side() == 0.0 {
             if let Some((top, bot)) = area {
                 order = if x.c[t] > top { 1.0 } else if x.c[t] < bot { -1.0 } else { 0.0 };
-                if order != 0.0 { stop = if far_stop { if order > 0.0 { bot - off } else { top + off } } else { (top + bot) / 2.0 }; }
+                if order != 0.0 { stop = if far_stop { if order > 0.0 { bot - x.dollars(t, off) } else { top + x.dollars(t, off) } } else { (top + bot) / 2.0 }; }
             }
         }
     }
@@ -893,7 +894,7 @@ fn false_break(x: &Ctx, from: usize, to: usize, n: usize, tol: f64, off: f64) ->
         }
         if let Some((s, peak, mid)) = broke {
             let ext = if s > 0.0 { x.h[t] } else { x.l[t] };
-            if s * (ext - peak) > 0.0 { broke = Some((s, ext, mid)); } else { order = -s; stop = peak + s * off; target = mid; broke = None; }
+            if s * (ext - peak) > 0.0 { broke = Some((s, ext, mid)); } else { order = -s; stop = peak + s * x.dollars(t, off); target = mid; broke = None; }
         } else if let Some((top, bot)) = congestion(x, t, n, tol) {
             let (up, down) = (x.h[t] > top, x.l[t] < bot);
             if up != down { broke = Some(if up { (1.0, x.h[t], (top + bot) / 2.0) } else { (-1.0, x.l[t], (top + bot) / 2.0) }); }
@@ -921,7 +922,7 @@ fn ema_dip(x: &Ctx, from: usize, to: usize, n: usize, near: f64, off: f64) -> Ve
                 let extreme = if d > 0.0 { &x.l } else { &x.h };
                 let found = (1..t.saturating_sub(1)).rev()
                     .filter(|&k| d * (extreme[k - 1] - extreme[k]) > 0.0 && d * (extreme[k + 1] - extreme[k]) > 0.0)
-                    .map(|k| extreme[k] - d * off).find(|s| d * (px - s) > 0.0);
+                    .map(|k| extreme[k] - d * x.dollars(k, off)).find(|s| d * (px - s) > 0.0);
                 if let Some(s) = found {
                     pos.enter(d, t, px, "limit");
                     stop = s;
