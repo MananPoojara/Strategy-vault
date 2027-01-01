@@ -203,7 +203,7 @@ pub const IDS: &[&str] = &[
     "stad2_adxdiff", "stad5_stochob", "stad6_adxmac", "stad6_asi", "stad8_ryanshope", "stad8_stampede", "stad9_dyf", "stad9_obvrev", "stad9_redrover", // Q474 (K3)
     // the Active Trader TSL simulator (books::atm00 levels_ep6: stop and target on one bar)
     "atm01_five_for_five", "atm01_deep_pockets",
-    "jr_gap_bar", "jr_second_break", "jr_tbtb_inner_envelope", "jr_tbtb_three_test", // lane K6, R4 #1272 / #1196: stop entry and stop on one day
+    "jr_gap_bar", "jr_second_break", "jr_tbtb_inner_envelope", "jr_tbtb_three_test", "jr_tbtb_envelope", // lane K6, R4 #1272 / #1196: stop entry and stop on one day
     // Dave Landry's swing patterns (books::dlost manage_ep6: entry, stop and the 2-for-1 half-off target)
     "dlost_simple_pb", "dlost_tko", "dlost_dtko", "dlost_tpp", "dlost_bow_tie",
     // Burns inside-day breakout (books::jbid: both day-2 stops; stop and target 1 on one day)

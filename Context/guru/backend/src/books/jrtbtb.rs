@@ -297,6 +297,102 @@ pub fn trend(x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
     out
 }
 
+/// pdf 19-38: the range is fixed when 21 bars have two swings; a close .236 of that height outside is a breakout.
+/// Back into the range on attempts 1-3 exits at once and widens the range; from the fourth the stop is the .618
+/// retracement. Objective B - A + C of the last swing (1.618 times the leg if already passed).
+pub fn envelope(x: &Ctx, from: usize, to: usize, tick: &dyn Fn(usize) -> f64, at_line: bool, on: bool) -> Vec<Trade> {
+    struct Range { hi: f64, lo: f64, h: f64, up: u32, down: u32 }
+    struct P { d: f64, e: usize, px: f64, stop: f64, target: Option<f64>, far: f64, attempt: u32, day: Day }
+    let mut out = vec![];
+    let mut range: Option<Range> = None;
+    let mut pos: Option<P> = None;
+    let mut since = from; // first bar a new range may use
+    let (mut lows, mut highs): (Vec<usize>, Vec<usize>) = (vec![], vec![]); // confirmed 3-bar swing bars
+    let trade = |p: &P, k: usize, v: f64, why: &str, open: bool| {
+        let mut t = day_trade(p.d, p.e, p.px, k, v, why, if at_line { "stop" } else { "close" }, open);
+        t.signal_i = k;
+        mark(&mut t, p.day);
+        t
+    };
+    // B - A + C of the last swing in direction d, if it lies beyond the entry price
+    let target = |d: f64, px: f64, lows: &[usize], highs: &[usize]| -> Option<f64> {
+        let (with, against) = if d > 0.0 { (lows, highs) } else { (highs, lows) };
+        let at = |i: usize, trough: bool| if trough == (d > 0.0) { x.l[i] } else { x.h[i] };
+        let c = *with.last()?;
+        let b = *against.iter().rev().find(|&&i| i < c)?;
+        let a = *with.iter().rev().find(|&&i| i < b)?;
+        let leg = at(b, false) - at(a, true);
+        if d * leg <= 0.0 { return None; }
+        [1.0, 1.618].iter().map(|f| at(c, true) + f * leg).find(|&v| d * (v - px) > 0.0)
+    };
+    let stop_for = |d: f64, r: &Range, attempt: u32, t: f64| match (attempt, d > 0.0) {
+        (1..=3, true) => r.hi, (1..=3, false) => r.lo,
+        (_, true) => r.hi - 0.618 * (r.hi - r.lo) - t, (_, false) => r.lo + 0.618 * (r.hi - r.lo) + t,
+    };
+    for k in from..=to {
+        if let Some(p) = pos.as_mut() {
+            p.far = if p.d > 0.0 { p.far.max(x.h[k]) } else { p.far.min(x.l[k]) };
+            let (worst, best) = if p.d > 0.0 { (x.l[k], x.h[k]) } else { (x.h[k], x.l[k]) };
+            let d = p.d;
+            let exit = if d * (x.o[k] - p.stop) <= 0.0 { Some((x.o[k], false, "stop (gap)")) }
+                else if d * (worst - p.stop) <= 0.0 { Some((p.stop, false, if p.attempt < 4 { "back into the range" } else { "stop at 0.618" })) }
+                else if let Some(v) = p.target.filter(|&v| d * (best - v) >= 0.0) { Some((if d * (x.o[k] - v) >= 0.0 { x.o[k] } else { v }, true, "objective")) }
+                else { None };
+            if let Some((v, done, why)) = exit {
+                out.push(trade(p, k, v, why, false));
+                match range.as_mut() {
+                    Some(r) if !done && p.attempt < 4 => if d > 0.0 { r.hi = r.hi.max(p.far) } else { r.lo = r.lo.min(p.far) },
+                    _ => { range = None; since = k + 1; }
+                }
+                pos = None;
+            }
+        }
+        if k >= 6 {
+            let m = k - 3;
+            if (m - 3..m).all(|i| x.l[m] < x.l[i]) && (m + 1..=k).all(|i| x.l[m] <= x.l[i]) { lows.push(m) }
+            if (m - 3..m).all(|i| x.h[m] > x.h[i]) && (m + 1..=k).all(|i| x.h[m] >= x.h[i]) { highs.push(m) }
+        }
+        let mut broke = None; // direction and price of a new breakout on this bar
+        if let Some(r) = range.as_mut() {
+            let (up, down) = (r.hi + 0.236 * r.h, r.lo - 0.236 * r.h);
+            if at_line && pos.is_none() {
+                let (u, d) = (x.h[k] >= up, x.l[k] <= down);
+                if u != d { broke = Some(if u { (1.0, x.o[k].max(up)) } else { (-1.0, x.o[k].min(down)) }) }
+            } else if !at_line {
+                if x.c[k] >= up { broke = Some((1.0, x.c[k])) } else if x.c[k] <= down { broke = Some((-1.0, x.c[k])) }
+            }
+        }
+        if let Some((d, level)) = broke {
+            if pos.as_ref().map_or(true, |p| p.d != d) {
+                if let Some(p) = pos.take() { out.push(trade(&p, k, x.c[k], "breakout of the other side", false)); }
+                let r = range.as_mut().unwrap();
+                let attempt = { let n = if d > 0.0 { &mut r.up } else { &mut r.down }; *n += 1; *n };
+                let stop = stop_for(d, r, attempt, tick(k.max(1)));
+                let mut p = P { d, e: k, px: level, stop, target: None, far: if d > 0.0 { x.h[k] } else { x.l[k] }, attempt, day: Day::Plain };
+                if at_line {
+                    let line = if d > 0.0 { r.hi + 0.236 * r.h } else { r.lo - 0.236 * r.h };
+                    let (px, hit, day) = super::jrtnt3::same_day(x, k, d, line, stop, on);
+                    (p.px, p.day) = (px, day);
+                    p.target = target(d, px, &lows, &highs);
+                    match hit { Some(v) => out.push(trade(&p, k, v, "back into the range", false)), None => pos = Some(p) }
+                } else {
+                    p.target = target(d, level, &lows, &highs);
+                    pos = Some(p);
+                }
+            }
+        }
+        if range.is_none() && pos.is_none() && k + 1 >= since + 21 {
+            let s = k - 20;
+            let hi = x.h[s..=k].iter().fold(f64::MIN, |a, &b| a.max(b));
+            let lo = x.l[s..=k].iter().fold(f64::MAX, |a, &b| a.min(b));
+            let above: Vec<bool> = x.c[s..=k].iter().filter(|&&c| c != (hi + lo) / 2.0).map(|&c| c > (hi + lo) / 2.0).collect();
+            if above.windows(2).filter(|w| w[0] != w[1]).count() >= 2 { range = Some(Range { hi, lo, h: hi - lo, up: 0, down: 0 }) }
+        }
+    }
+    if let Some(p) = pos { out.push(trade(&p, to, x.c[to], "open", true)); }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -362,9 +458,22 @@ mod tests {
     }
 
     #[test]
+    fn envelope_takes_the_close_beyond_the_line_to_its_objective_or_out_at_the_range() {
+        // 24 bars swinging 101..109 (range 100-110, lines 97.64 and 112.36), then a close at 113
+        let mut v: Vec<(f64, f64, f64, f64)> = (0..24).map(|i| { let c = [105., 107., 109., 107., 105., 103., 101., 103.][i % 8]; (c, c + 1., c - 1., c) }).collect();
+        v.push((111., 113.5, 110.5, 113.));
+        let run = |last| { let mut w = v.clone(); w.push(last); let r = rows(&w); envelope(&Ctx::new(&r, &r, &[]), 0, 25, &|_| 0.1, false, false) };
+        let a = run((114., 117., 113., 116.));
+        assert_eq!((a.len(), a[0].dir, a[0].legs[0].i, a[0].legs[0].px, a[0].exit_i), (1, 1.0, 24, 113., 25));
+        assert!((a[0].exit_px - 116.18).abs() < 1e-9); // 1.618 x 10 + 100: the plain 110 is already passed
+        let b = run((112., 112.5, 109., 111.));
+        assert_eq!((b[0].exit_px, b[0].reason.as_str()), (110., "back into the range"));
+    }
+
+    #[test]
     fn both_cards_run_with_their_own_default_params() {
         let r = rows(&[(10., 11., 9., 10.); 12]);
-        for id in ["jr_tbtb_double_cross", "jr_tbtb_second_side", "jr_tbtb_inner_envelope", "jr_tbtb_three_test", "jr_tbtb_trend"] {
+        for id in ["jr_tbtb_double_cross", "jr_tbtb_second_side", "jr_tbtb_inner_envelope", "jr_tbtb_three_test", "jr_tbtb_trend", "jr_tbtb_envelope"] {
             let p = super::super::params(id).unwrap().iter().map(|d| (d.key.into(), d.def)).collect();
             assert!(super::super::run(id, &Ctx::new(&r, &r, &[]), 0, 11, &p).is_some(), "{id}");
         }
