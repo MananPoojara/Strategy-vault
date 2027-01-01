@@ -529,6 +529,7 @@ fn options_p2_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opti
 pub fn reviewed_cash_rule(def:&StrategyDef)->bool {
     if intraday_p1(def) {return true;} // intraday phase 1
     if options_p2(def) {return true;} // options phase 2
+    if def.id=="tdnmtt_leader" {return true;} // R4 #1227 row 4680: stocks only, so outside the DeMark index_etf_or_stock table
     if cbp_us(def) {return true;} // connors-final block: CBP on US data with the literal $20
     ((def.book=="hbqts" && member(def.id,&["hbqts_ma5_25","hbqts_ma1_36","hbqts_limit_entry","hbqts_fixed_interval","hbqts_profit_target","hbqts_entry_id1","hbqts_bb_breakout","hbqts_cgo","hbqts_stoch_rsi","hbqts_dpo","hbqts_dom","hbqts_macd_daily","hbqts_cmo"])) ||
     (def.book=="kftsm" && member(def.id,&["kftsm_hurst_phase","kftsm_gustafson","kftsm_dmi2_colby","kftsm_pivot_reverse","kftsm_reversal_day_buy","kftsm_monday_fade","kftsm_runs_trend","kftsm_drf_ad","kftsm_counter_2ma","kftsm_rvi","kftsm_cambridge_hook","kftsm_two_ma_price","kftsm_two_trend","kftsm_cot_jiler","kftsm_early_patterns","kftsm_orb_day","kftsm_pf" /* lane K75, R4 #277 (1) */,"kftsm_ma","kftsm_exp","kftsm_lrs","kftsm_lr_forecast","kftsm_weekday","kftsm_lr_r2" /* Ch 6, R4 #1001 */,"kftsm_ndb","kftsm_bb_ma","kftsm_momentum_fade","kftsm_ma_pct_band","kftsm_ma_tr_band","kftsm_triple_smooth","kftsm_vol_breakout","kftsm_keltner","kftsm_hh_ma","kftsm_hh_cross","kftsm_hh_channel","kftsm_mod_3ma","kftsm_4_9_18","kftsm_month_end","kftsm_hirsch"]))) || reviewed_adaptive_rule(def)
@@ -1456,6 +1457,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="fpjis_dow_lines" {return index("Jackson, I-S Method, Summary of Dow Theory page 2 (PDF 14-16; page 1 is missing from the scan): stated for the two Dow averages; run on the Dow Jones Industrial Average with the Norgate $DJT series, a declared adaptation (R4 #340); UNVERIFIED (no printed result)");} // lane K3, R4 #1200
     if def.id=="dowch_colby" || def.id=="dowch_dow" {return index("Edwards, Magee and Bassetti, Technical Analysis of Stock Trends, Ch.5 (pdf p.100): the Colby rule is stated for the Dow industrials (INDU) and transports (TRAN); run on the Dow Jones Industrial Average with the Norgate $DJT series, a declared adaptation (R4 #340); UNVERIFIED (no printed result)");} // lane K4 19 Dec 2026 D012578/D042147
     if def.id=="prunden_ptp" {return index("Pruden, The Three Skills of Top Trading, Appendix A (PDF p.42): the Primary Trend Projector is stated for the three Dow averages (industrials, transportation, utilities); run on the Dow Jones Industrial Average with the Norgate $DJT and $DJU series, a declared adaptation (R4 #340); UNVERIFIED (no printed result)");} // lane K6 15 Dec 2026 D056726
+    if def.id=="tdnmtt_leader" {return stock("DeMark, New Market Timing Techniques pp.298-300: a stock against its market; single stocks only.");}
     if def.id==crate::books::rgcts::KODAK {let mut p=requirement("individual_stock", &["individual_stock"], "Ruggiero, Cybernetic Trading Strategies, pp.39-40 and Table 1.12: a model for one stock, Eastman Kodak (EKDKQ in the S&P 500 current and past basket), with silver as the second series; other stocks give no trades; UNVERIFIED (the printed table is not reproduced)."); p.preferred_basket=Some("us_sp500_past"); return p;}
     if def.id==crate::books::rgcts::USLIFE {let mut p=requirement("individual_stock", &["individual_stock"], "Ruggiero, Cybernetic Trading Strategies, p.40: a model for one stock, U.S. Life Corporation (USH-199706 in the S&P 500 current and past basket), with T-Bonds as the second series; UNVERIFIED (no test period is printed)."); p.preferred_basket=Some("us_sp500_past"); return p;}
     if def.id=="revdk_close_fade" {let mut p=requirement("individual_stock", &["individual_stock"], "Reverre, The Complete Arbitrage Deskbook, Chapter 10 pp.493-497: the 2.5 percent close-to-close fade on the 30 Dow Jones stocks 1998-99 (Table 10-9 counts and both dollar profits agree on 11 of 30 names; unverified); here the US Dow 30 basket is the stock route (dated 1997-99 membership is not held), one share per stock."); p.preferred_basket=Some("us_dow30"); return p;}
@@ -2133,7 +2135,6 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         // ---- end Guppy MetaStock Formula Index held
         // ---- Jason Perl block (26 Oct 2026, lane B): held Live rules
         // tdperl_setup_long / _short: admitted by tdperl::ADMISSION (lane R2B, R4 #297: rule 3 read as not applied)
-        "tdperl_diff_up"|"tdperl_diff_down"|"tdperl_clopwin_long"|"tdperl_clopwin_short"=>"Held: not a trade rule. Perl presents TD Differential and TD Clopwin as forecasts of the next price bar (p.26, 165-166) with no stop or exit; the vault's next-close measurement tests the forecast, not a trading strategy from the book.",
         // tdperl_rebo: runs on 1-minute bars (K25, 3 Nov 2026), admitted by the intraday block
         // ---- end Jason Perl held
         // ---- STAD leftovers block (26 Oct 2026, lane B): held Live rules
@@ -2817,11 +2818,8 @@ mod tests {
     fn perl_held_rules_have_plain_card_reasons() {
         use crate::books::{tdperl};
         let all:Vec<StrategyDef>=tdperl::catalogue().into_iter().collect();
-        for id in [/* tdperl_rebo: intraday block (K25); tdperl_setup_long/_short: lane R2B (R4 #297) */ "tdperl_diff_up", "tdperl_diff_down", "tdperl_clopwin_long", "tdperl_clopwin_short"] {
-            let d=all.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id} missing"));
-            assert!(d.status==crate::connors::Status::Live && !reviewed_cash_rule(d) && held_reason(id).is_some_and(|r|r.starts_with("Held: ")),"{id}");
-        }
-        for id in ["tdperl_setup_long", "tdperl_setup_short"] { // lane R2B (R4 #297)
+        // lane R2B (R4 #297); R4 #1227 lifted the four pattern holds
+        for id in ["tdperl_setup_long", "tdperl_setup_short", "tdperl_diff_up", "tdperl_diff_down", "tdperl_clopwin_long", "tdperl_clopwin_short"] {
             let d=all.iter().find(|d|d.id==id).unwrap();
             assert!(reviewed_cash_rule(d) && held_reason(id).is_none(),"{id}");
         }

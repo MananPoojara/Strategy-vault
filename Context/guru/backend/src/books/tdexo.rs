@@ -55,19 +55,21 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == CAMO || id == PROJ { return Some(vec![]); }
     if id == FIB { return Some(vec![p("factor", "Multiple of the true range (1.618; the book also names 2.00)", 1.618, 0.5, 4., 0.001),
         p("average", "Range: 0 = previous day, 1 = average of the previous three days", 0., 0., 1., 1.), p("close", "Trigger: 0 = high / low beyond the level, 1 = close beyond it", 0., 0., 1., 1.)]); }
-    reviewed(id).then(|| vec![ParamDef { key: "tick", label: "Tick size of the market (E-mini S&P 500 0.25)", def: 0.25, min: 0.0001, max: 5., step: 0.0001 }])
+    reviewed(id).then(|| vec![ParamDef { key: "tick", label: "Tick size of the market (E-mini S&P 500 0.25)", def: 0.25, min: 0.0001, max: 5., step: 0.0001 },
+        p("range", "1 = last bar wider than the one before (p.292, default), 0 = no range test (DeMark, New Market Timing Techniques, pdf 169)", 1., 0., 1., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !mine(id) || from >= to || to >= x.r.len() { return None; }
     if id != ID { return Some(day_patterns(id, x, from, to, p)); }
     let tick = p.get("tick").copied().filter(|v| v.is_finite() && *v > 0.).unwrap_or(0.25);
+    let need_wide = p.get("range").copied().unwrap_or(1.) >= 0.5;
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out = vec![];
     for i in 4.max(from)..=to {
         let tr2 = h[i - 2].max(c[i - 3]) - l[i - 2].min(c[i - 3]);
         let wide = h[i - 1] - l[i - 1] > tr2;
-        if !wide { continue; }
+        if need_wide && !wide { continue; }
         if c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3] && c[i - 3] < c[i - 4] && o[i] > c[i - 1] && l[i] < c[i - 1] {
             let lvl = if c[i - 1] - l[i - 1] > c[i - 2] - l[i - 2] { c[i - 1] - tick } else { l[i - 1] - tick };
             if l[i] <= lvl { out.push(day_trade(1., i, lvl, i, c[i], "close", "limit", i == to)); }

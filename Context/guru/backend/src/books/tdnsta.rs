@@ -86,7 +86,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("entry", "Entry: 1 close of 13, 2 price flip, 3 two-day range flip", 1., 1., 3., 1.),
             p("stop", "Stop: 1 true range of the lowest day, 2 close-to-low of that day", 1., 1., 2., 1.),
         ]),
-        "tdnsta_gaps" => Some(vec![p("day", "Day after the gap whose close must be the extreme (printed 8, 9 or 10)", 8., 8., 10., 1.)]),
+        "tdnsta_gaps" => Some(vec![p("day", "Day after the gap whose close must be the extreme (printed 8, 9 or 10)", 8., 8., 10., 1.), p("monday", "1 = only gaps opened on a Monday (New Market Timing Techniques, pdf 164)", 0., 0., 1., 1.)]),
         "tdnsta_ma1355" => Some(vec![p("fast", "Short average", 13., 5., 21., 1.), p("slow", "Long average", 55., 34., 65., 1.)]),
         "tdnsta_ma521" => Some(vec![p("filter", "1 = both averages beyond the two-day high/low average", 0., 0., 1., 1.)]),
         _ if id.starts_with("tdnsta_") && catalogue().iter().any(|s| s.id == id) => Some(vec![]),
@@ -99,14 +99,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let defs = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| defs.iter().find(|d| d.key == k).unwrap().def).round() as usize;
     match id {
-        "tdnsta_gaps" => return Some(gaps(x, from, to, g("day").min(10))),
+        "tdnsta_gaps" => return Some(gaps(x, from, to, g("day").min(10), g("monday") == 1)),
         "tdnsta_ma1355" => return Some(ma_turn(x, from, to, g("fast").max(1), g("slow").max(1))),
         "tdnsta_ma521" => return Some(ma_projected(x, from, to, g("filter") == 1)),
         _ => {}
     }
     let short = id == "tdnsta_seq_short";
     let cfg = Cfg { ver: Ver::Nsta, setup_n: g("setup_n").max(5), look: g("look").max(1), cd_n: g("cd_n").max(8), cd_look: g("cd_look").max(1),
-        mult: 0., q13: 0, term_open: false, cnt_close: g("cnt") == 2 };
+        mult: 0., q13: 0, term_open: false, term_low: false, cnt_close: g("cnt") == 2 };
     let ex = ExitCfg { nsta: true, entry: g("entry") as u8, stop_kind: g("stop") as u8, stop_closes: 1, e3_true: false };
     Some(run_countdown(x, from, to, short, &cfg, &ex))
 }
@@ -118,10 +118,11 @@ fn flip(pos: &mut Option<Trade>, out: &mut Vec<Trade>, d: f64, i: usize, px: f64
     *pos = Some(entry(d, i, px, kind));
 }
 
-fn gaps(x: &Ctx, from: usize, to: usize, day: usize) -> Vec<Trade> {
+fn gaps(x: &Ctx, from: usize, to: usize, day: usize, monday: bool) -> Vec<Trade> {
     let (h, l, c) = (&x.h, &x.l, &x.c);
     reversing(x, from.max(12), to, |i| {
         let g = i - 11;
+        if monday && crate::books::cbpst::weekday(&x.r[g].date) != 1 { return None; }
         let extreme = |d: f64| (g..g + day).all(|k| (c[g + day] - c[k]) * d > 0.);
         let up = l[g..=i].iter().all(|&v| v > h[g - 1]) && extreme(1.0);
         let down = h[g..=i].iter().all(|&v| v < l[g - 1]) && extreme(-1.0);
@@ -198,7 +199,7 @@ pub(crate) struct Cfg { pub ver: Ver, pub setup_n: usize, pub look: usize, pub c
     /// recycle multiplier (1997 rules): a new setup replaces the active one only if 1 <= range ratio < mult
     pub mult: f64,
     /// 1997 Sequential 13th-day qualifier: 0 off, 1 close13 <= close8, 2 low13 <= close8
-    pub q13: u8, pub term_open: bool,
+    pub q13: u8, pub term_open: bool, pub term_low: bool,
     /// Nsta only: countdown compares with the close `cd_look` bars earlier instead of its low
     pub cnt_close: bool }
 
@@ -227,7 +228,7 @@ pub(crate) fn countdowns(b: &Bars, own: &[u32], opp: &[u32], cfg: &Cfg) -> Vec<S
         if j < cfg.cd_look.max(1) { return false; }
         let k = a.counted.len();
         let last13 = k + 1 == cfg.cd_n;
-        let below = b.c[j] <= b.l[j - cfg.cd_look] || (cfg.term_open && last13 && b.o[j] <= b.l[j - cfg.cd_look]);
+        let below = b.c[j] <= b.l[j - cfg.cd_look] || (cfg.term_open && last13 && b.o[j] <= b.l[j - cfg.cd_look]) || (cfg.term_low && last13 && b.l[j] <= b.l[j - cfg.cd_look]);
         match cfg.ver {
             Ver::Nsta => b.c[j] < if cfg.cnt_close { b.c[j - cfg.cd_look] } else { b.l[j - cfg.cd_look] },
             Ver::Nmtt => {
@@ -447,7 +448,7 @@ mod tests {
         let r = rows(&c); let x = Ctx::new(&r, &r, &[]);
         let b = Bars::new(&x, r.len() - 1, false); let m = Bars::new(&x, r.len() - 1, true);
         let (own, opp) = (setups(&b, 4), setups(&m, 4));
-        let cfg = Cfg { ver: Ver::Nsta, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, mult: 0., q13: 0, term_open: false, cnt_close: false };
+        let cfg = Cfg { ver: Ver::Nsta, setup_n: 9, look: 4, cd_n: 13, cd_look: 2, mult: 0., q13: 0, term_open: false, term_low: false, cnt_close: false };
         let s = countdowns(&b, &own, &opp, &cfg);
         // setup day 1 = bar 6, day 9 = bar 14; intersection fails in a steep fall (high = c+1 < lows of days 3+ earlier),
         // so countdown cannot start until intersection: none here.
