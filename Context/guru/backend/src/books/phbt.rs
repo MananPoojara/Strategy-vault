@@ -4,7 +4,7 @@
 //! put/call, Rydex or survey data are NeedsData; judgement material is NotTestable. Sources: library/phbt/.
 use crate::connors::{sma, claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 /// Admitted ids (authors/headley/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["phbt_volume_bb" /* R4 #265 (1), lane K68 */, "phbt_vix_bb", "phbt_vix_bb_weekly" /* K2, R4 #619 (b) */, "phbt_vix45_weekly", "phbt_accel_daily", "phbt_accel_weekly", "phbt_accel_monthly", "phbt_rs_lines", "phbt_pc_weekly80" /* K1, held-sentiment triage 25 Dec */];
+pub const REVIEWED: &[&str] = &["phbt_volume_bb" /* R4 #265 (1), lane K68 */, "phbt_vix_bb", "phbt_vix_bb_weekly" /* K2, R4 #619 (b) */, "phbt_vix45_weekly", "phbt_accel_daily", "phbt_accel_weekly", "phbt_accel_monthly", "phbt_rs_lines", "phbt_pc_weekly80" /* K1, held-sentiment triage 25 Dec */, "phbt_vix_bb_macd", "phbt_pc_8040", "phbt_pc_bb", "phbt_pc_up1", "phbt_pc_ma10_60" /* K1, R4 #1222 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const BOOK: &str = "phbt";
@@ -38,10 +38,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         mk("phbt_vix_bb", "VIX Bollinger Band system (OEX vs VIX)", "Ch. 3 · The CBOE Volatility Index", "Long/Short", Status::Live, vix_rules,
             "Book: S&P 100 (OEX) daily 01/02/1990-09/24/2001 with the CBOE VIX of the time (OEX-based, today's VXO: src = 1 reads VXO_OHLC; default src = 0 = the server's VIX: CBOE VIX in the US, India VIX in India). $OEX (1982-08 to 2020-09) is held in the Norgate index folder but not yet on the page (P39): verified on SPX (the S&P 500 has the same constituents' top end; point P&L differs, counts and win% comparable). India: NIFTY 50 + India VIX (from 2008/2009 in the vault). Figure 3.5's MACD trend-filter variant is not coded (filter not specified).",
             claim("50", "32%", "9.99 OEX points (net 499.56; avg win 50.03 / avg loss -8.85)", "132 bars winners / 8 bars losers", "OEX daily 01/02/1990-09/24/2001, Fig 3.4 p.43")),
-        mk("phbt_vix_bb_macd", "VIX Bollinger system with long-term (MACD) trend filter", "Ch. 3 · The CBOE Volatility Index", "Long/Short",
-            Status::NotTestable("the filter is only described as \"buy parameters on higher VIX readings if the S&P 100 Index (OEX) has a MACD signal that momentum is favorable\" (p.42-43); MACD settings and the 'favorable' condition (and any sell-side filter) are not given"),
-            &["F|\"only follow buy parameters on higher VIX readings if the S&P 100 Index (OEX) has a Moving Average Convergence Divergence (MACD - see Chapter 4) signal that momentum is favorable\" (p.42-43)", "E|Otherwise as phbt_vix_bb (p.39-40)"],
-            "Book result Fig 3.5 p.43: 55 trades, 49% profitable, net 285.95 OEX points, OEX daily 01/02/1990-09/24/2001.", None),
+        mk("phbt_vix_bb_macd", "VIX Bollinger system with long-term (MACD) trend filter", "Ch. 3 · The CBOE Volatility Index", "Long/Short", Status::Live,
+            &["E|\"only follow buy parameters on higher VIX readings if the S&P 100 Index (OEX) has a Moving Average Convergence Divergence (MACD - see Chapter 4) signal that momentum is favorable\" (p.42-43); entries otherwise as phbt_vix_bb (p.39-40), filled at the signal close",
+              "X|As phbt_vix_bb: out if unprofitable exactly five bars after entry, or reversed by an opposite signal that passes the filter (p.39-40)",
+              "F|MACD = 12-bar minus 26-bar exponential average of the charted index close, signal line = 9-bar exponential average of it; the settings are printed on p.109.",
+              "F|Unstated choices (3): (1) favorable = MACD above its signal line at the signal close (p.110 calls that crossing the buy); (2) the sell side is mirrored (MACD below its signal line); (3) a signal that fails the filter is ignored: it neither opens nor closes a trade."],
+            "Book Fig 3.5 p.43 (OEX 01/02/1990-09/24/2001): 55 trades, 49% profitable, net 285.95 OEX points, winners held 19 bars on average against 132 without the filter. That points to an exit the book does not print (perhaps the filter also closes trades); it is not coded, so the list here is not the book's. OEX is not on the page: run on SPX.",
+            claim("55", "49%", "285.95 OEX points net", "19 bars winners", "OEX daily 01/02/1990-09/24/2001, Fig 3.5 p.43")),
         StrategyDef { needs_series: &["VXO_OHLC.Close"], ..mk("phbt_vix_bb_weekly", "Weekly VIX Bollinger reversal with price confirmation", "Ch. 11 · OEX options strategy", "Long/Short", Status::Live,
             &["E|\"when the VIX sees a close outside these Bollinger Bands followed by the next week's close back into the band, then you have a contrarian buy signal (if coming from above the upper band ...) or a sell signal (if coming from below the bottom band ...)\"; bands: 20 weeks, plus and minus one standard deviation (p.165).",
               "E|\"only take such signals when accompanied by technical price confirmation ... buy if the close this week is above the high of the prior week, or sell if the close this week is below the low of last week\" (p.166). The signal is complete at this week's close; the default fills it at the next day's open.",
@@ -79,6 +82,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|Unstated choices (4): (1) weekly ratio = the last daily ratio of the Monday-Friday week, as on a weekly chart; (2) the confirmation window is not stated: after a week above the level the buy stays pending until the first weekly close above the high of the week five weeks earlier (the same week counts); (3) fills at the next session's open, because the day's ratio is published after the close (next_open = 0 fills at that week's close, as the book's list does); (4) readings while long are ignored.",
               "F|Data: Cboe equity put/call volumes (put / call), 17 October 2003 to 4 October 2019, from Cboe's two published files; where they overlap the current file is used (they differ by up to 0.15 on a day). No new signal can arise outside those dates. The book's 1990-2001 trades cannot be compared."],
             "Book trade list Fig 1.8/1.10 p.15-17 (Nasdaq weekly 1990-2001): 8 trades, 7 winners; e.g. buy 11/16/90 350.85 -> 5/17/91 481.37. The data here starts after that window. The book traded the Nasdaq Composite.", claim("8", "88% (7/8)", "", "", "Nasdaq Composite weekly 07/30/1982-09/21/2001, Fig 1.10 p.17")) },
+        StrategyDef { needs_series: &[CBOE_PCR], ..mk("phbt_pc_8040", "Equity put/call 80% buy / 40% sell with 5-day price confirmation", "Ch. 1 · The CBOE Equity Put/Call Ratio", "Long/Short", Status::Live,
+            &["E|\"if we buy when the CBOE equity put/call ratio reaches 80 percent, followed within the next 10 days or less by a close above the highs of five trading days earlier\" (p.5); \"Similarly, we will look for sell signals at the 40 percent mark, confirmed by a close less than the lower of five days previously\" (p.5)", "X|Exit not stated: a trade is closed by the opposite signal (and at the first open after the put/call data end).", "F|Unstated choices (4): (1) exit by the opposite signal; (2) the 10-day window is printed for the buy only and is mirrored for the sell; (3) the reading day itself may confirm; (4) fills at the next open. A signal in the direction already held is ignored.", "F|Data: Cboe equity put/call volume ratio (put / call), 17 October 2003 to 4 October 2019; no new signal outside those dates. The book tests end in 2001, so no trade can be compared. US markets; the book trades the Nasdaq Composite, other charted markets are a declared application."],
+            "Book Fig 1.2 p.6 (Nasdaq Composite 1990-2001): 334 trades, 54% profitable, net 1555.96 points, average 3 bars in winners and in losers. Three-bar trades point to another exit the book does not print, so this list is not the book's.", None) },
+        StrategyDef { needs_series: &[CBOE_PCR], ..mk("phbt_pc_bb", "Equity put/call Bollinger system, long and short", "Ch. 1 · The CBOE Equity Put/Call Ratio", "Long/Short", Status::Live,
+            &["E|Long Entry: Close < BollingerBand(Close,21,2) and Close[1] > BollingerBand(Close,21,2)[1] or Close[2] > ... [2] or Close[3] > ... [3] (p.14; Close = the put/call ratio)", "E|\"A close below the lower Bollinger Band and a return back above it suggests a sell signal\" (p.7). \"You implement your buy order on the following morning's opening price\" (p.9).", "X|Long: BarsSinceEntry=15; short: BarsSinceEntry=2 (program p.14; the text on p.8 says 8 days for sells, option hold_short); or reversed by an opposite signal (p.8).", "F|[reading] Long = the ratio is below its upper band today and closed above it on at least one of the 3 days before. The printed short line uses the same \"2\" band, mixes AND and OR without brackets and has no condition for today, so it cannot be run as written: the short is coded as the mirror of the long on the lower band.", "F|[reading] Holding days count from the signal day and the exit is at that day's close. Entries fill at the next open. A signal in the direction already held is ignored. Band = 21-day average plus and minus 2 population standard deviations.", "F|Options, off: ma_filter = long only above and short only below the 50-day average of the market (p.11-13; the book does not print the exact filter rule); stop5 = out at the close once unprofitable 5 or more days after the signal, then no new signal until 15 days after it (p.14).", "F|Data: Cboe equity put/call volume ratio (put / call), 17 October 2003 to 4 October 2019; no new signal outside those dates. The book tests end in 2001, so no trade can be compared. US markets; the book trades the Nasdaq Composite, other charted markets are a declared application."],
+            "Book: p.8 says 89 buy signals since 1990, 73% profitable; Fig 1.7 p.13 (with the 50-day filter) 114 trades, 70%, net 3532.37 Nasdaq points. Neither can be compared: the data here start in 2003.", None) },
+        StrategyDef { needs_series: &[CBOE_PCR], ..mk("phbt_pc_up1", "Market up over 1% with equity put/call 0.67 or higher", "Ch. 1 · The CBOE Equity Put/Call Ratio", "Long", Status::Live,
+            &["E|\"if the market rallies by more than 1 percent on a given day, yet the CBOE equity put/call ratio is 67 percent or greater\" (p.21): buy", "X|Exit not stated: out at the close of the 15th trading day after the signal, the holding time the chapter prints for put/call buys (p.8).", "F|Unstated choices (2): (1) the 15-day exit; (2) fills at the next open. Signals while long are ignored.", "F|Data: Cboe equity put/call volume ratio (put / call), 17 October 2003 to 4 October 2019; no new signal outside those dates. The book tests end in 2001, so no trade can be compared. US markets; the book trades the Nasdaq Composite, other charted markets are a declared application."],
+            "Book Fig 1.15 p.21: 14 trades, 57% profitable, net 908.73 Nasdaq points, average 16 bars in winners and 7 in losers, so the exit used here is not the book's.", None) },
+        StrategyDef { needs_series: &[CBOE_PCR], ..mk("phbt_pc_ma10_60", "10-day average equity put/call rising above 60%", "Ch. 1 · The CBOE Equity Put/Call Ratio", "Long", Status::Live,
+            &["E|\"the 10-day moving average of the CBOE equity put/call ratio rising above 60 percent ... you should buy at the next morning's open\" (p.24)", "X|Exit not stated: out at the close of the 15th trading day after the signal, the holding time the chapter prints for put/call buys (p.8).", "F|Unstated choice (1): the 15-day exit. Signals while long are ignored.", "F|Data: Cboe equity put/call volume ratio (put / call), 17 October 2003 to 4 October 2019; no new signal outside those dates. The book tests end in 2001, so no trade can be compared. US markets; the book trades the Nasdaq Composite, other charted markets are a declared application."],
+            "Book Table 1.2 p.26 gives the Dow's gain 1 to 12 months after four signals of the 1990s; it is a statistic, not a trade list.", None) },
         mk("phbt_rydex_bb", "Rydex (Nova+OTC)/Ursa ratio Bollinger system", "Ch. 2 · Rydex mutual fund flows", "Long/Short",
             Status::NeedsData("Rydex Nova, OTC and Ursa fund asset totals, daily (not in the vault; no Indian equivalent)"),
             &["E|Buy if the RYDEX (Nova+OTC)/Ursa ratio has a close below the lower 21-day Bollinger Band (-2 sd) followed by a close back above it (p.29)", "X|Hold 30 days, or close if unprofitable after five trading days, or on a sell signal (p.29)", "E|Sell on a close above the upper band (+2 sd) followed by a close back below (p.29)", "X|Hold the short 15 days, or close if unprofitable after five days, or on a new buy signal (p.29)"],
@@ -116,14 +131,16 @@ const RS_NOTE: &str = "[Declared readings] Weekly bars (Monday-Friday weeks buil
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "phbt_vix_bb" => ("phbt_vix", "Headley VIX timing", "21-day Bollinger, 5/10-day lag"),
-        "phbt_vix_bb_macd" => ("phbt_vix", "Headley VIX timing", "with MACD trend filter (not specified)"),
+        "phbt_vix_bb_macd" => ("phbt_vix", "Headley VIX timing", "with MACD trend filter"),
         "phbt_vix_bb_weekly" => ("phbt_vix", "Headley VIX timing", "weekly 20/1 Bollinger, price confirmation"),
         "phbt_vix45_weekly" => ("phbt_vix", "Headley VIX timing", "weekly VIX > 45, 35-week hold"),
         "phbt_accel_daily" => ("phbt_accel", "Acceleration Bands", "daily"),
         "phbt_accel_weekly" => ("phbt_accel", "Acceleration Bands", "weekly"),
         "phbt_accel_monthly" => ("phbt_accel", "Acceleration Bands", "monthly"),
         "phbt_volume_bb" => ("phbt_volume", "Volume Bollinger", "QQQ / SPY own volume"),
-        "phbt_pc_bb_long" | "phbt_pc_weekly80" => ("phbt_pc", "Put/call ratio", if id == "phbt_pc_bb_long" { "daily Bollinger buy" } else { "weekly > 80%" }),
+        "phbt_pc_bb_long" | "phbt_pc_weekly80" | "phbt_pc_8040" | "phbt_pc_bb" | "phbt_pc_up1" | "phbt_pc_ma10_60" => ("phbt_pc", "Put/call ratio", match id {
+            "phbt_pc_bb_long" => "daily Bollinger buy", "phbt_pc_weekly80" => "weekly > 80%", "phbt_pc_8040" => "daily 80% / 40%",
+            "phbt_pc_bb" => "daily Bollinger long and short", "phbt_pc_up1" => "up day with high ratio", _ => "10-day average above 60%" }),
         "phbt_rydex_bb" => ("phbt_flows", "Rydex flows", "Bollinger"),
         "phbt_ii_bb" | "phbt_ii_cross" | "phbt_consensus_bb" | "phbt_surveys_other" => ("phbt_surveys", "Sentiment surveys", match id {
             "phbt_ii_bb" => "Investors Intelligence Bollinger", "phbt_ii_cross" => "II bulls/bears cross", "phbt_consensus_bb" => "Consensus Bollinger", _ => "AAII / Market Vane / composite" }),
@@ -137,7 +154,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
         "phbt_rs_lines" => Some(vec![]),
-        "phbt_vix_bb" => Some(vec![
+        "phbt_vix_bb" | "phbt_vix_bb_macd" => Some(vec![
             p("bb_n", "VIX Bollinger length", 21., 10., 40., 1.), p("bb_k", "VIX Bollinger standard deviations", 2., 1., 3., 0.25),
             p("ma_n", "Index confirmation SMA", 10., 5., 30., 1.), p("lag_long", "Buy lag after the VIX close back inside (bars)", 5., 0., 15., 1.),
             p("lag_short", "Sell lag after the VIX close back inside (bars)", 10., 0., 20., 1.), p("hold", "Exit if unprofitable exactly N bars after entry", 5., 2., 15., 1.),
@@ -156,6 +173,23 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "phbt_accel_daily" | "phbt_accel_weekly" | "phbt_accel_monthly" => Some(vec![
             p("len", "Band average length (bars)", 20., 10., 40., 1.), p("factor", "Band width factor", 2., 1., 4., 0.5),
             p("confirm", "Consecutive closes above the upper band", 2., 1., 4., 1.),
+        ]),
+        "phbt_pc_8040" => Some(vec![
+            p("buy_level", "Buy setup: put/call at or above", 0.8, 0.6, 1.2, 0.01), p("sell_level", "Sell setup: put/call at or below", 0.4, 0.2, 0.6, 0.01),
+            p("window", "Days allowed for the price confirmation", 10., 1., 20., 1.), p("look", "Close beyond the high/low N days ago", 5., 1., 10., 1.),
+        ]),
+        "phbt_pc_bb" => Some(vec![
+            p("bb_n", "Put/call Bollinger length", 21., 10., 40., 1.), p("bb_k", "Put/call Bollinger standard deviations", 2., 1., 3., 0.25),
+            p("hold", "Long exit: trading days after the signal", 15., 2., 30., 1.), p("hold_short", "Short exit: trading days after the signal (text: 8)", 2., 1., 15., 1.),
+            p("ma_filter", "1 = 50-day average trend filter", 0., 0., 1., 1.), p("stop5", "1 = out when unprofitable after 5 days, pause to day 15", 0., 0., 1., 1.),
+        ]),
+        "phbt_pc_up1" => Some(vec![
+            p("up_pct", "Market up more than (%)", 1., 0.5, 3., 0.25), p("level", "Put/call at or above", 0.67, 0.5, 1., 0.01),
+            p("hold", "Exit at the close N trading days after the signal day", 15., 2., 30., 1.),
+        ]),
+        "phbt_pc_ma10_60" => Some(vec![
+            p("avg_n", "Put/call average length", 10., 5., 21., 1.), p("level", "Average rises above", 0.6, 0.45, 0.9, 0.01),
+            p("hold", "Exit at the close N trading days after the signal day", 15., 2., 30., 1.),
         ]),
         "phbt_pc_weekly80" => Some(vec![
             p("level", "Weekly equity put/call ratio above", 0.8, 0.6, 1.2, 0.01), p("look", "Close above the high N weeks ago", 5., 1., 10., 1.),
@@ -189,6 +223,83 @@ pub(crate) fn bands(v: &[f64], n: usize, k: f64) -> (Vec<f64>, Vec<f64>) {
         lo[i] = m[i] - k * sd;
     }
     (up, lo)
+}
+
+/// MACD(12,26) minus its 9-bar signal line (p.109); both averages start at the first bar.
+fn macd_hist(c: &[f64]) -> Vec<f64> {
+    let ema = |v: &[f64], n: f64| { let mut e = v.first().copied().unwrap_or(0.); v.iter().map(|z| { e += 2. / (n + 1.) * (z - e); e }).collect::<Vec<_>>() };
+    let line: Vec<f64> = ema(c, 12.).iter().zip(ema(c, 26.)).map(|(a, b)| a - b).collect();
+    line.iter().zip(ema(&line, 9.)).map(|(a, s)| a - s).collect()
+}
+
+/// Last day of the Cboe equity put/call series.
+const PCR_END: &str = "2019-10-04";
+
+/// Daily put/call cards (Ch. 1): signal on the close of bar i, fill at the open of i + 1. `v[past + i]` = ratio of bar i.
+fn pc_daily(id: &str, x: &Ctx, v: &[f64], past: usize, from: usize, to: usize, g: &dyn Fn(&str) -> f64, out: &mut Vec<Trade>) {
+    let u = |k: &str| g(k).round().max(0.) as usize;
+    let (up, lo, avg) = match id {
+        "phbt_pc_bb" => { let (a, b) = bands(v, u("bb_n").max(2), g("bb_k")); (a, b, vec![]) }
+        "phbt_pc_ma10_60" => (vec![], vec![], sma(v, u("avg_n").max(1))),
+        _ => (vec![], vec![], vec![]),
+    };
+    let ma50 = if id == "phbt_pc_bb" && g("ma_filter") >= 0.5 { sma(&x.c, 50) } else { vec![] };
+    let stop5 = id == "phbt_pc_bb" && g("stop5") >= 0.5;
+    let mut cur: Option<Trade> = None;
+    // phbt_pc_8040: last bar with a buy / sell reading that has not yet been confirmed; stop5: no signal before `resume`
+    let (mut buy_at, mut sell_at, mut resume): (Option<usize>, Option<usize>, usize) = (None, None, 0);
+    for i in from..=to {
+        let r = v[past + i];
+        if let Some(t) = cur.as_ref() {
+            let held = i - t.signal_i;
+            let hold = match id { "phbt_pc_8040" => usize::MAX, "phbt_pc_bb" if t.dir < 0. => u("hold_short").max(1), _ => u("hold").max(1) };
+            if held == hold {
+                out.push(close_t(cur.take().unwrap(), i, x.c[i], i, "time exit, days after the signal"));
+            } else if stop5 && held >= 5 && t.dir * (x.c[i] - t.legs[0].px) < 0. {
+                resume = t.signal_i + 15;
+                out.push(close_t(cur.take().unwrap(), i, x.c[i], i, "unprofitable 5 or more days after the signal"));
+            }
+        }
+        if i == to { break; }
+        if id == "phbt_pc_8040" && x.r[i].date.as_str() > PCR_END {
+            if let Some(t) = cur.take() { out.push(close_t(t, i + 1, x.o[i + 1], i, "put/call data ended")); }
+            continue;
+        }
+        let dir = match id {
+            "phbt_pc_8040" => {
+                if r >= g("buy_level") { buy_at = Some(i); }
+                if r <= g("sell_level") { sell_at = Some(i); }
+                let (w, n) = (u("window"), u("look").max(1));
+                if i < n { continue; }
+                let long = buy_at.is_some_and(|a| i - a <= w) && x.c[i] > x.h[i - n];
+                let short = sell_at.is_some_and(|a| i - a <= w) && x.c[i] < x.l[i - n];
+                if long { buy_at = None; 1. } else if short { sell_at = None; -1. } else { continue }
+            }
+            "phbt_pc_bb" => {
+                if past + i < 3 { continue; }
+                let k = past + i;
+                if r < up[k] && (1..=3).any(|d| v[k - d] > up[k - d]) { 1. }
+                else if r > lo[k] && (1..=3).any(|d| v[k - d] < lo[k - d]) { -1. }
+                else { continue }
+            }
+            "phbt_pc_up1" => {
+                if i == 0 || !(x.c[i] > x.c[i - 1] * (1. + g("up_pct") / 100.) && r >= g("level")) { continue; }
+                1.
+            }
+            _ => {
+                let k = past + i;
+                if k == 0 || !(avg[k] > g("level") && avg[k - 1] <= g("level")) { continue; }
+                1.
+            }
+        };
+        if i < resume || (!ma50.is_empty() && !(dir * (x.c[i] - ma50[i]) > 0.)) { continue; }
+        if cur.as_ref().is_some_and(|t| t.dir == dir) { continue; }
+        if let Some(t) = cur.take() { out.push(close_t(t, i + 1, x.o[i + 1], i, "reversed by an opposite put/call signal")); }
+        let mut t = open_t(dir, i + 1, x.o[i + 1], "open");
+        t.signal_i = i;
+        cur = Some(t);
+    }
+    finish(out, cur, x, to);
 }
 
 /// Days since 1970-01-01 for "YYYY-MM-DD" (proleptic Gregorian).
@@ -265,13 +376,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let vol_name = |field: &str| if g("src") >= 0.5 { format!("VXO_OHLC.{field}") } else { format!("VIX.{field}") };
     let mut out = vec![];
     match id {
-        "phbt_vix_bb" => {
+        "phbt_vix_bb" | "phbt_vix_bb_macd" => {
             let Some((past, v)) = super::history(x, &[&vol_name("Close")]) else { return Some(out) }; // R4 #933
             let v = &v[0];
             let (bn, ma_n, ll, ls, hold) = (u("bb_n").max(2), u("ma_n").max(1), u("lag_long"), u("lag_short"), u("hold").max(1));
             let side = g("side").round();
             let (up, lo) = bands(v, bn, g("bb_k"));
             let ma = sma(&x.c, ma_n);
+            let hist = if id == "phbt_vix_bb_macd" { macd_hist(&x.c) } else { vec![] };
             let mut cur: Option<Trade> = None;
             for i in from.max(ll.max(ls) + 1)..=to {
                 if let Some(t) = cur.as_ref() {
@@ -284,6 +396,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 let long = x.c[i] > ma[i] && v[a] < up[a] && v[a - 1] > up[a - 1];
                 let short = x.c[i] < ma[i] && v[b] > lo[b] && v[b - 1] < lo[b - 1];
                 let dir = if long { 1. } else if short { -1. } else { continue };
+                if !hist.is_empty() && !(dir * hist[i] > 0.) { continue; } // MACD filter card
                 if cur.as_ref().is_some_and(|t| t.dir == dir) { continue; }
                 if let Some(t) = cur.take() {
                     out.push(close_t(t, i, x.c[i], i, if dir > 0. { "reversed by a VIX buy signal" } else { "reversed by a VIX sell signal" }));
@@ -425,6 +538,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
             finish(&mut out, cur, x, to);
         }
+        "phbt_pc_8040" | "phbt_pc_bb" | "phbt_pc_up1" | "phbt_pc_ma10_60" => {
+            let Some((past, y)) = super::history(x, &[CBOE_PCR]) else { return Some(out) };
+            pc_daily(id, x, &y[0], past, from, to, &g, &mut out);
+        }
         "phbt_pc_bb_long" => {
             let Some((past, y)) = super::history(x, &[PCR]) else { return Some(out) }; // R4 #933
             let v = &y[0];
@@ -498,6 +615,20 @@ mod tests {
         let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
         let mp = (5 * doy + 2) / 153; let d = doy - (153 * mp + 2) / 5 + 1; let m = if mp < 10 { mp + 3 } else { mp - 9 };
         (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
+    }
+    #[test]
+    fn pc_up1_needs_the_up_day_and_the_ratio_and_pc_ma10_needs_the_cross() {
+        let mut r = rows(40);
+        r[20].close = 102.; // +2% with a high ratio on bar 20
+        let mut x = Ctx::new(&r, &r, &[]);
+        let mut v = vec![0.5; 40];
+        v[20] = 1.7; // the 10-day average goes from 0.5 to 0.62 on this bar
+        x.extra.insert(CBOE_PCR.into(), v);
+        for id in ["phbt_pc_up1", "phbt_pc_ma10_60"] {
+            let t = run(id, &x, 0, 39, &Params::new()).unwrap();
+            assert_eq!(t.len(), 1, "{id} {t:?}");
+            assert_eq!((t[0].legs[0].i, t[0].exit_i), (21, 35), "{id}");
+        }
     }
     #[test]
     fn pc_bb_long_buys_next_open_after_a_close_back_under_the_band_and_exits_15_days_after_the_signal() {
