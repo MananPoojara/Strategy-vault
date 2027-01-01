@@ -16,7 +16,9 @@ pub const REVIEWED: &[&str] = &["tdperl_seq13_long", "tdperl_seq13_short", "tdpe
     "tdperl_tdline_long", "tdperl_clop_long", "tdperl_clop_short" /* intraday wave 2b: daily bars decide every trade */,
     /* lanes R2B/R2E (13 Nov 2026, R4 #297, #309 (3)): Perl's TD Setup trade; rule 3 read as within 0.5 x ATR(10) of TDST, open-through target first (2 labelled readings) */
     "tdperl_setup_long", "tdperl_setup_short",
-    "tdperl_trend", "tdperl_linefade", "tdperl_retrace", "tdperl_tdma1" /* R4 #1333 */];
+    "tdperl_trend", "tdperl_linefade", "tdperl_retrace", "tdperl_tdma1" /* R4 #1333 */,
+    // R4 #1227 rows 4677, 4678: holds lifted, DeMark's own book (1997) prints the same patterns
+    "tdperl_diff_up", "tdperl_diff_down", "tdperl_clopwin_long", "tdperl_clopwin_short"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NO_EXIT: &str = "One counted choice (R4 #1136): the exit is the completed opposite signal of the same count. Perl p.49 speaks of closing a profitable trade on \"a signal in the opposite direction\", says there isn't always one, and leaves the take-profit to the trader (p.48). The TD risk-level stop is printed.";
@@ -130,11 +132,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("tdperl_diff_up", "TD Differential up arrow · next-bar test", "Ch 10 · TD Differential", "Long", Live,
           &["F|Buying pressure = close - true low; selling pressure = true high - close (p.165).",
             "E|Up arrow (p.165): \"1. There must be two consecutive closes, each one less than the one prior, 2. Buying pressure for the current price bar must exceed buying pressure from the previous price bar, and 3. Selling pressure for the current price bar must be less than selling pressure from the previous price bar.\" Buy at the close.",
-            "X|The book's forecast horizon (p.165): \"it suggests that the high of the next price bar will be greater than the high of the current price bar, or at the very least, that the next price bar's close will be above the current price bar's close\": exit at the next close (a test of the stated forecast, not a book trading rule)."],
+            "X|The book's forecast horizon (p.165): \"it suggests that the high of the next price bar will be greater than the high of the current price bar, or at the very least, that the next price bar's close will be above the current price bar's close\": exit at the next close (a test of the stated forecast, not a book trading rule).",
+            "A|DeMark, New Market Timing Techniques (1997) pp.273-276: two down closes and a larger close-low than the day before mean the low is likely not exceeded the next day. p.rule=1; p.side, p.pattern, p.hold are his other printed forms."],
           "Forecast test. Book prints no statistics."),
         d("tdperl_diff_down", "TD Differential down arrow · next-bar test", "Ch 10 · TD Differential", "Short", Live,
           &["E|Down arrow (p.166): two consecutive higher closes, selling pressure above the prior bar's, buying pressure below the prior bar's. Sell at the close.",
-            "X|Forecast (p.166): \"the next price bar's close will be beneath the current price bar's close\": exit at the next close."],
+            "X|Forecast (p.166): \"the next price bar's close will be beneath the current price bar's close\": exit at the next close.",
+            "A|DeMark (1997) pp.273-276: the mirror with high-close (p.rule=1); p.side, p.pattern, p.hold are his other printed forms."],
           "Forecast test. Book prints no statistics."),
         d("tdperl_clop_long", "TD Clop buy · same-day test", "Ch 1 · alternative entries", "Long", Live,
           &["E|p.25: \"1. The open of the current price bar must be below the close and open of the previous price bar, and 2. The market must subsequently trade above both the open and close of the previous bar.\" Buy stop at max(previous open, previous close).",
@@ -146,11 +150,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "Forecast test. The printed condition 1 (p.38) is garbled; the sell rule is the mirror of the buy rule."),
         d("tdperl_clopwin_long", "TD Clopwin buy · next-bar test", "Ch 1 · alternative entries", "Long", Live,
           &["E|p.26: \"1. The open and close of the current price bar must be contained within the open and close range of the previous price bar, and 2. The close of the current price bar must be above the close of the prior price bar.\" Buy at the close. [Book silent] 'contained' inclusive.",
-            "X|\"increases the probability that upside momentum will be sustained into the next price bar\": exit at the next close (forecast test)."],
+            "X|\"increases the probability that upside momentum will be sustained into the next price bar\": exit at the next close (forecast test).",
+            "A|DeMark (1997) pp.237-238 prints the same containment and calls it a low-risk buy entry: p.test=1 reads the reference day's close against its open, p.confirm=1 waits for the next day's higher high."],
           "Forecast test."),
         d("tdperl_clopwin_short", "TD Clopwin sell · next-bar test", "Ch 1 · alternative entries", "Short", Live,
           &["E|p.38: open and close inside the previous bar's open-close range; close below the prior close. Sell at the close.",
-            "X|Exit at the next close (forecast test)."],
+            "X|Exit at the next close (forecast test).",
+            "A|DeMark (1997) pp.237-238: low-risk sell entry; p.test=1 and p.confirm=1 as on the buy card."],
           "Forecast test."),
         d("tdperl_dwave", "TD D-Wave: buy or sell the break of wave 1 or wave 3 at its 1.618 target", "Ch 3 · TD D-Wave", "Long/Short", Live,
           &["F|Up wave 1: \"a twenty-one–bar–low close\", then \"a thirteen-bar–high close\"; wave 2 an 8-bar-low close, wave 3 a 21-bar-high close, wave 4 a 13-bar-low close, wave 5 a 34-bar-high close, then A (13-bar low), B (8-bar high), C (21-bar low); a down sequence is the mirror (p.107-110).",
@@ -215,8 +221,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id == "tdperl_dwave" { return Some(vec![]); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == "tdperl_dwave" { return Some(vec![p("counts", "0 = Perl 2008 on closes (default), 1 = DeMark 1997: 21/8/5/13/8/21/13-day counts on highs and lows", 0., 0., 1., 1.)]); }
     let setup = || vec![p("setup_n", "TD Setup bars", 9., 7., 11., 1.), p("look", "Setup: close vs close N bars earlier", 4., 3., 5., 1.)];
     let cd = |entry: bool| {
         let mut v = setup();
@@ -252,11 +258,26 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
                 p("prox", "Rule 3 'close proximity': bar-9 close within this many ATR(10) of TDST (vault reading 0.5; 0 = off)", 0.5, 0., 3., 0.25)]);
             v
         }
-        "tdperl_tdline_long" => vec![p("level", "TD Point level", 1., 1., 5., 1.)],
-        "tdperl_tdline_short" => vec![p("level", "TD Point level", 1., 1., 5., 1.), // + intraday wave 3: path
+        "tdperl_tdline_long" => vec![p("level", "TD Point level", 1., 1., 5., 1.), p("gap", "1 = TD Line Gap (DeMark 1997 pdf 102)", 0., 0., 1., 1.),
+            p("basis", "0 = intraday break (default), 1 = close beyond the line, then an open beyond it (DeMark 1997 pdf 111-112)", 0., 0., 1., 1.), p("fade", "With basis 1: trade against a break the next open fails to confirm", 0., 0., 1., 1.)],
+        "tdperl_tdline_short" => vec![p("level", "TD Point level", 1., 1., 5., 1.), p("gap", "1 = TD Line Gap (DeMark 1997 pdf 102; daily bars)", 0., 0., 1., 1.),
+            p("basis", "0 = intraday break (default), 1 = close beyond the line, then an open beyond it (DeMark 1997 pdf 111-112; daily bars)", 0., 0., 1., 1.), p("fade", "With basis 1: trade against a break the next open fails to confirm", 0., 0., 1., 1.), // + intraday wave 3: path
             p("path", "1 = real 1-minute bars (default; days without minute data make no trade), 0 = [Not from the book] daily bar path (adverse break first)", 1., 0., 1., 1.)],
         "tdperl_rebo" => vec![p("k", "Breakout fraction of prior true range", 0.382, 0.236, 0.618, 0.118), // + K25: path
-            p("path", "1 = real 1-minute bars (default; days without minute data open no position), 0 = [Not from the book] daily bar path", 1., 0., 1., 1.)],
+            p("path", "1 = real 1-minute bars (default; days without minute data open no position), 0 = [Not from the book] daily bar path", 1., 0., 1., 1.),
+            // DeMark 1997 pdf 122-124; any of these runs on daily bars
+            p("base", "0 = today's open (default), 1 = yesterday's close (no fill when the day does not trade the level)", 0., 0., 1., 1.),
+            p("range", "0 = prior true range (default), 1 = smallest true range of 4 days, 2 = three-day true high less true low", 0., 0., 2., 1.),
+            p("qualifier", "1 = upside only after a down close, downside only after an up close", 0., 0., 1., 1.),
+            p("fade", "1 = sell the upper level and buy the lower", 0., 0., 1., 1.)],
+        "tdperl_diff_up" | "tdperl_diff_down" => vec![
+            p("rule", "0 = Perl 2008 (buying and selling pressure), 1 = DeMark 1997 (close-low / high-close only)", 0., 0., 1., 1.),
+            p("side", "With rule 1: 0 reversal after two closes against, 1 continuation after two closes with the trade and a smaller difference (1997)", 0., 0., 1., 1.),
+            p("pattern", "0 TD Differential, 1 close pattern, 2 Williams valise (both 1997)", 0., 0., 2., 1.),
+            p("hold", "Exit at the close N bars later (1997: within three days)", 1., 1., 3., 1.)],
+        "tdperl_clopwin_long" | "tdperl_clopwin_short" => vec![
+            p("test", "0 = close vs prior close (Perl), 1 = reference day's close vs its open (DeMark 1997)", 0., 0., 1., 1.),
+            p("confirm", "1 = wait for the next bar to exceed the signal bar's extreme, exit that close (1997)", 0., 0., 1., 1.)],
         _ if id.starts_with("tdperl_") && catalogue().iter().any(|s| s.id == id) => vec![],
         _ => return None,
     })
@@ -531,7 +552,11 @@ fn run_setup(x: &Ctx, b: &Bars, look: usize, sn: u32, rr: f64, c9: bool, prox: f
 struct Brk { q: bool, i: usize, level: f64, fill: f64, target: f64, p1: usize, p2: usize }
 
 /// Qualified upside breaks of TD Supply Lines on bars `b` (demand-line downside breaks on mirrored bars).
-fn line_breaks(b: &Bars, lvl: usize) -> Vec<Brk> {
+fn line_breaks(b: &Bars, lvl: usize) -> Vec<Brk> { line_breaks_1997(b, lvl, false, false, &mut vec![]) }
+
+/// DeMark 1997: `gap` joins the TD point to the first later lap (pdf 102); `critical` needs a close beyond the line and then
+/// an open beyond it, and pushes the days where the open failed into `failed` (pdf 111-112).
+fn line_breaks_1997(b: &Bars, lvl: usize, gap: bool, critical: bool, failed: &mut Vec<usize>) -> Vec<Brk> {
     let n = b.n();
     let point = |p: usize| p >= lvl && p + lvl < n && (1..=lvl).all(|k| b.h[p] > b.h[p - k] && b.h[p] > b.h[p + k]);
     let mut pts: Vec<usize> = vec![];
@@ -540,11 +565,23 @@ fn line_breaks(b: &Bars, lvl: usize) -> Vec<Brk> {
     for i in 0..n {
         // a point at p is confirmed by the close of p+lvl and usable from bar p+lvl+1
         if i > lvl && point(i - 1 - lvl) { pts.push(i - 1 - lvl); }
-        let Some(&p1) = pts.last() else { continue };
-        let Some(&p2) = pts.iter().rev().skip(1).find(|&&p| b.h[p] > b.h[p1]) else { continue };
+        let pair = if gap {
+            pts.iter().rev().find_map(|&p| (p + 1..i).find(|&g| b.h[g] < b.c[g - 1]).filter(|&g| b.h[g] < b.h[p]).map(|g| (g, p)))
+        } else {
+            pts.last().and_then(|&p1| pts.iter().rev().skip(1).find(|&&p| b.h[p] > b.h[p1]).map(|&p2| (p1, p2)))
+        };
+        let Some((p1, p2)) = pair else { continue };
         if broken == Some((p2, p1)) || i < 2 { continue; }
         let line = |j: usize| b.h[p1] + (b.h[p1] - b.h[p2]) / (p1 - p2) as f64 * (j as f64 - p1 as f64);
         let lv = line(i);
+        if critical {
+            if !(b.c[i - 1] > line(i - 1) && b.c[i - 2] <= line(i - 2)) { continue; }
+            broken = Some((p2, p1));
+            if b.o[i] <= lv { failed.push(i); continue; }
+            let j = (p2..i).rev().min_by(|&p, &q| b.tl[p].partial_cmp(&b.tl[q]).unwrap()).unwrap();
+            out.push(Brk { q: true, i, level: lv, fill: b.o[i], target: lv + (line(j) - b.tl[j]), p1, p2 });
+            continue;
+        }
         if b.h[i] <= lv { continue; }
         broken = Some((p2, p1));
         let q1 = b.c[i - 1] < b.c[i - 2];
@@ -558,9 +595,12 @@ fn line_breaks(b: &Bars, lvl: usize) -> Vec<Brk> {
     out
 }
 
-fn run_lines(x: &Ctx, b: &Bars, m: &Bars, lvl: usize, from: usize, to: usize) -> Vec<Trade> {
-    let ups = line_breaks(b, lvl).into_iter().filter(|k| k.q).collect::<Vec<_>>();
-    let downs: Vec<Brk> = line_breaks(m, lvl).into_iter().filter(|k| k.q).collect::<Vec<_>>(); // mirrored: qualified opposite (adverse) breaks
+fn run_lines(x: &Ctx, b: &Bars, m: &Bars, lvl: usize, gap: bool, critical: bool, fade: bool, from: usize, to: usize) -> Vec<Trade> {
+    let mut failed = vec![];
+    let mut ups = line_breaks_1997(b, lvl, gap, critical, &mut failed);
+    ups.retain(|k| k.q);
+    let mut downs: Vec<Brk> = line_breaks_1997(m, lvl, gap, critical, &mut vec![]); // mirrored: qualified opposite (adverse) breaks
+    downs.retain(|k| k.q);
     let mut out = vec![];
     let mut cur: Option<(Trade, Brk)> = None;
     let (mut ui, mut di) = (0, 0);
@@ -589,6 +629,16 @@ fn run_lines(x: &Ctx, b: &Bars, m: &Bars, lvl: usize, from: usize, to: usize) ->
         }
     }
     finish(cur.map(|c| c.0), x, to, &mut out);
+    if fade {
+        // [Not from the book] exit of a faded failure: the close of the same day
+        for i in failed.into_iter().filter(|&i| i >= from) {
+            if out.iter().any(|t| t.legs[0].i <= i && i <= t.exit_i) { continue; } // one position at a time
+            let t = Trade { dir: -b.s, legs: vec![Leg { i, px: b.px(b.o[i]), w: 1. }], exit_i: i, exit_px: b.px(b.c[i]),
+                reason: "Failed critical-price break faded: close of the day".into(), entry_kind: "open", signal_i: i, open: false, exits: vec![] };
+            out.push(t);
+        }
+        out.sort_by_key(|t| t.legs[0].i);
+    }
     out
 }
 
@@ -674,6 +724,39 @@ fn run_rebo(x: &Ctx, b: &Bars, k: f64, from: usize, to: usize) -> Vec<Trade> {
         if let Some((dir, px)) = new {
             if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = "Opposite REBO break".into(); out.push(t); }
             cur = Some(Trade { dir, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
+        }
+    }
+    finish(cur, x, to, &mut out);
+    out
+}
+
+/// DeMark 1997 REBO settings (pdf 122-124) on daily bars, stop-and-reverse.
+#[allow(clippy::too_many_arguments)]
+fn run_rebo_1997(x: &Ctx, b: &Bars, k: f64, prev: bool, range: u8, qualifier: bool, fade: bool, from: usize, to: usize) -> Vec<Trade> {
+    let mut out = vec![];
+    let mut cur: Option<Trade> = None;
+    for i in from.max(4)..=to {
+        let tr = |j: usize| b.th[j] - b.tl[j];
+        let r = match range {
+            1 => (i - 4..i).map(tr).fold(f64::INFINITY, f64::min),
+            2 => b.th[i - 3..i].iter().copied().fold(f64::NEG_INFINITY, f64::max) - b.tl[i - 3..i].iter().copied().fold(f64::INFINITY, f64::min),
+            _ => tr(i - 1),
+        };
+        let base = if prev { b.c[i - 1] } else { b.o[i] };
+        let hits: Vec<(f64, f64)> = [1.0f64, -1.0].into_iter().filter_map(|side| {
+            let level = base + side * k * r;
+            let touched = (if side > 0. { b.h[i] >= level } else { b.l[i] <= level }) && (!prev || (b.l[i] <= level && b.h[i] >= level));
+            let ok = !qualifier || (b.c[i - 2] - b.c[i - 1]) * side > 0.;
+            (touched && ok).then_some((if fade { -side } else { side }, level))
+        }).collect();
+        let new = match &cur {
+            Some(t) => hits.iter().find(|h| h.0 != t.dir).copied(),
+            None => (hits.len() == 1).then(|| hits[0]),
+        };
+        if let Some((dir, px)) = new {
+            if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = "Opposite REBO level".into(); out.push(t); }
+            let kind = if fade { "limit" } else { "stop" };
+            cur = Some(Trade { dir, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: kind, signal_i: i, open: false, exits: vec![] });
         }
     }
     finish(cur, x, to, &mut out);
@@ -887,7 +970,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if from > to || to >= x.c.len() || !catalogue().iter().any(|d| d.id == id && d.status == Status::Live) { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
     let u = |k: &str| g(k).round().max(0.) as usize;
-    if id == "tdperl_dwave" { return Some(run_dwave(x, from, to)); }
+    if id == "tdperl_dwave" { return Some(run_dwave(x, from, to, g("counts") >= 0.5)); }
     let short = id.ends_with("_short") || id.ends_with("_down");
     let b = Bars::new(x, to, short);
     let m = Bars::new(x, to, !short);
@@ -918,22 +1001,47 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     } else {
         match base {
             "tdperl_setup" => run_setup(x, &b, u("look").max(1), u("setup_n") as u32, g("rr"), g("c9_lt_c8") >= 0.5, g("prox"), from, to),
-            "tdperl_tdline" if id == "tdperl_tdline_short" && g("path") >= 0.5 => run_lines_minutes(x, &b, &m, u("level").max(1), from, to), // intraday wave 3
-            "tdperl_tdline" => run_lines(x, &b, &m, u("level").max(1), from, to),
+            "tdperl_tdline" if id == "tdperl_tdline_short" && g("path") >= 0.5 && !["gap", "basis", "fade"].iter().any(|k| g(k) >= 0.5) => run_lines_minutes(x, &b, &m, u("level").max(1), from, to), // intraday wave 3
+            "tdperl_tdline" => run_lines(x, &b, &m, u("level").max(1), g("gap") >= 0.5, g("basis") >= 0.5, g("fade") >= 0.5, from, to),
+            _ if id == "tdperl_rebo" && ["base", "range", "qualifier", "fade"].iter().any(|k| g(k) >= 0.5) =>
+                run_rebo_1997(x, &b, g("k"), g("base") >= 0.5, g("range").round() as u8, g("qualifier") >= 0.5, g("fade") >= 0.5, from, to),
             _ if id == "tdperl_rebo" && g("path") >= 0.5 => run_rebo_minutes(x, &b, g("k"), from, to), // K25: minute path
             _ if id == "tdperl_rebo" => run_rebo(x, &b, g("k"), from, to),
-            "tdperl_diff" => run_pattern(x, &b, 1, from, to, &|i| {
-                let (bp, sp) = (|j: usize| b.c[j] - b.tl[j], |j: usize| b.th[j] - b.c[j]);
-                (b.c[i] < b.c[i - 1] && b.c[i - 1] < b.c[i - 2] && bp(i) > bp(i - 1) && sp(i) < sp(i - 1)).then_some((b.c[i], "close"))
+            "tdperl_diff" => run_pattern(x, &b, u("hold").max(1), from, to, &|i| {
+                let down = |j: usize| b.c[j] < b.c[j - 1];
+                // differences of prices: float noise must not turn a tie into "larger"
+                let gt = |x: f64, y: f64| crate::connors::dm_gt(x, y, b.c[i]);
+                let hit = match u("pattern") {
+                    1 => down(i) && b.c[i - 1] > b.c[i - 2],
+                    2 => down(i) && b.c[i - 1] > b.c[i - 2] && down(i - 2) && down(i - 3),
+                    _ if g("rule") >= 0.5 => {
+                        // 1997: close - low (mirrored: high - close) against the day before
+                        let d = |j: usize| b.c[j] - b.l[j];
+                        if g("side") >= 0.5 { b.c[i] > b.c[i - 1] && b.c[i - 1] > b.c[i - 2] && gt(b.th[i - 1] - b.c[i - 1], b.th[i] - b.c[i]) }
+                        else { down(i) && down(i - 1) && gt(d(i), d(i - 1)) }
+                    }
+                    _ => {
+                        let (bp, sp) = (|j: usize| b.c[j] - b.tl[j], |j: usize| b.th[j] - b.c[j]);
+                        down(i) && down(i - 1) && gt(bp(i), bp(i - 1)) && gt(sp(i - 1), sp(i))
+                    }
+                };
+                hit.then_some((b.c[i], "close"))
             }),
             "tdperl_clop" => run_pattern(x, &b, 0, from, to, &|i| {
                 let lv = b.o[i - 1].max(b.c[i - 1]);
                 (b.o[i] < b.c[i - 1] && b.o[i] < b.o[i - 1] && b.h[i] > lv).then_some((lv, "stop"))
             }),
-            "tdperl_clopwin" => run_pattern(x, &b, 1, from, to, &|i| {
-                let (po, pc) = (b.o[i - 1], b.c[i - 1]);
-                (b.o[i].max(b.c[i]) <= po.max(pc) && b.o[i].min(b.c[i]) >= po.min(pc) && b.c[i] > pc).then_some((b.c[i], "close"))
-            }),
+            "tdperl_clopwin" => {
+                let inside = |i: usize| {
+                    let (po, pc) = (b.o[i - 1], b.c[i - 1]);
+                    b.o[i].max(b.c[i]) <= po.max(pc) && b.o[i].min(b.c[i]) >= po.min(pc) && if g("test") >= 0.5 { pc > po } else { b.c[i] > pc }
+                };
+                if g("confirm") >= 0.5 {
+                    run_pattern(x, &b, 0, from, to, &|i| (inside(i - 1) && b.h[i] > b.h[i - 1]).then_some((b.o[i].max(b.h[i - 1]), "stop")))
+                } else {
+                    run_pattern(x, &b, 1, from, to, &|i| inside(i).then_some((b.c[i], "close")))
+                }
+            },
             _ => return None,
         }
     })
@@ -942,77 +1050,81 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 // ---------------------------------------------------------------- D-Wave (p.107-121)
 
 /// Per bar, the (target, stop) of a wave break on closes `c` (negated closes give the down sequence).
-fn dwave(c: &[f64]) -> Vec<Option<(f64, f64)>> {
+fn dwave(c: &[f64]) -> Vec<Option<(f64, f64)>> { dwave_hl(c, c, false) }
+
+/// `old` = DeMark 1997 (pdf 166): day counts 21/8/5/13/8/21/13 on highs and lows, wave 5 projected with wave 1.
+fn dwave_hl(h: &[f64], l: &[f64], old: bool) -> Vec<Option<(f64, f64)>> {
+    let [k1, k2, k3, k4, k5] = if old { [8, 5, 13, 8, 21] } else { [13, 8, 21, 13, 34] };
     let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, a.abs().max(b.abs()));
-    let hi = |i: usize, n: usize| i + 1 >= n && c[i + 1 - n..i].iter().all(|&v| gt(c[i], v));
-    let lo = |i: usize, n: usize| i + 1 >= n && c[i + 1 - n..i].iter().all(|&v| gt(v, c[i]));
+    let hi = |i: usize, n: usize| i + 1 >= n && h[i + 1 - n..i].iter().all(|&v| gt(h[i], v));
+    let lo = |i: usize, n: usize| i + 1 >= n && l[i + 1 - n..i].iter().all(|&v| gt(v, l[i]));
     // waves: 0 = origin found, 1..5, then A, B, C
     const A: u8 = 6;
     const B: u8 = 7;
     const C: u8 = 8;
-    let mut out = vec![None; c.len()];
+    let mut out = vec![None; h.len()];
     let mut w: Option<u8> = None;
     let (mut o, mut oi) = (0.0, 0);
     let (mut p1, mut l2, mut p3, mut l4, mut p5, mut la) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     let (mut done1, mut done3) = (false, false);
-    for i in 0..c.len() {
-        let v = c[i];
-        if w.is_some_and(|w| w != 0) && gt(o, v) { w = None; } // below the origin: start again
+    for i in 0..h.len() {
+        let (v, u) = (h[i], l[i]);
+        if w.is_some_and(|w| w != 0) && gt(o, u) { w = None; } // below the origin: start again
         // the wave 1 break, shared by waves 2 and 3
         if matches!(w, Some(2) | Some(3)) {
-            if w == Some(2) { l2 = f64::min(l2, v); } else { p3 = f64::max(p3, v); }
+            if w == Some(2) { l2 = f64::min(l2, u); } else { p3 = f64::max(p3, v); }
             if gt(v, p1) && !done1 { out[i] = Some((o + 1.618 * (p1 - o), l2)); done1 = true; }
         }
         match w {
             None => {}
             Some(0) => {
-                if !gt(v, o) { o = v; oi = i; }
-                else if hi(i, 13) { w = Some(1); p1 = c[oi..=i].iter().copied().fold(f64::MIN, f64::max); }
+                if !gt(u, o) { o = u; oi = i; }
+                else if hi(i, k1) { w = Some(1); p1 = h[oi..=i].iter().copied().fold(f64::MIN, f64::max); }
             }
             Some(1) => {
                 p1 = f64::max(p1, v);
-                if lo(i, 8) { w = Some(2); l2 = v; done1 = false; }
+                if lo(i, k2) { w = Some(2); l2 = u; done1 = false; }
             }
-            Some(2) => { if hi(i, 21) { w = Some(3); p3 = v; done3 = false; } }
-            Some(3) => { if lo(i, 13) && gt(p3, p1) { w = Some(4); l4 = v; } }
+            Some(2) => { if hi(i, k3) { w = Some(3); p3 = v; done3 = false; } }
+            Some(3) => { if lo(i, k4) && gt(p3, p1) { w = Some(4); l4 = u; } }
             Some(4) => {
-                if gt(l2, v) { w = Some(2); l2 = v; } // rule 6: wave 2 moves here
+                if gt(l2, u) { w = Some(2); l2 = u; } // rule 6: wave 2 moves here
                 else {
-                    l4 = f64::min(l4, v);
-                    if hi(i, 34) {
+                    l4 = f64::min(l4, u);
+                    if hi(i, k5) {
                         w = Some(5); p5 = v;
-                        if gt(v, p3) && !done3 { out[i] = Some((l2 + 1.618 * (p3 - l2), l4)); done3 = true; }
+                        if gt(v, p3) && !done3 { out[i] = Some((l2 + 1.618 * if old { p1 - o } else { p3 - l2 }, l4)); done3 = true; }
                     }
                 }
             }
             Some(5) => {
                 p5 = f64::max(p5, v);
-                if gt(v, p3) && !done3 { out[i] = Some((l2 + 1.618 * (p3 - l2), l4)); done3 = true; }
-                if lo(i, 13) && gt(p5, p3) { w = Some(A); la = v; }
+                if gt(v, p3) && !done3 { out[i] = Some((l2 + 1.618 * if old { p1 - o } else { p3 - l2 }, l4)); done3 = true; }
+                if lo(i, 13) && gt(p5, p3) { w = Some(A); la = u; }
             }
             Some(A) => {
                 if gt(v, p5) { w = Some(5); p5 = v; }
-                else { la = f64::min(la, v); if hi(i, 8) { w = Some(B); } }
+                else { la = f64::min(la, u); if hi(i, 8) { w = Some(B); } }
             }
             Some(B) => {
                 if gt(v, p5) { w = Some(5); p5 = v; }
-                else if lo(i, 21) { w = if gt(la, v) { None } else { Some(C) }; }
+                else if lo(i, 21) { w = if gt(la, u) { None } else { Some(C) }; }
             }
             _ => {
-                if gt(la, v) { w = None; }
+                if gt(la, u) { w = None; }
                 else if gt(v, p5) { w = Some(5); p5 = v; }
             }
         }
-        if w.is_none() && lo(i, 21) { w = Some(0); o = v; oi = i; }
+        if w.is_none() && lo(i, 21) { w = Some(0); o = u; oi = i; }
     }
     out
 }
 
 /// One position, long or short; signals, targets and stops are read on the close and filled at the next open.
-fn run_dwave(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+fn run_dwave(x: &Ctx, from: usize, to: usize, old: bool) -> Vec<Trade> {
     let c: Vec<f64> = x.c[..=to].to_vec();
-    let up = dwave(&c);
-    let down = dwave(&c.iter().map(|v| -v).collect::<Vec<_>>());
+    let neg = |v: &[f64]| v.iter().map(|a| -a).collect::<Vec<_>>();
+    let (up, down) = if old { (dwave_hl(&x.h[..=to], &x.l[..=to], true), dwave_hl(&neg(&x.l[..=to]), &neg(&x.h[..=to]), true)) } else { (dwave(&c), dwave(&neg(&c))) };
     let mut out = vec![];
     let mut pos: Option<(Trade, f64, f64)> = None; // trade, target and stop in its own direction's sign
     let mut pend: Option<(f64, f64, f64)> = None;
